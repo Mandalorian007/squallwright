@@ -1,0 +1,738 @@
+# Stormwright: the exact rules
+
+Status: **proposed by rules-spec (wave 0), pending PM acceptance.** Every choice the design left open is
+listed in [§16 Proposed decisions](#16-proposed-decisions) so the PM can accept or change each one by number.
+
+Sources: [design.md](design.md) (canonical) and [situations.md](situations.md) (the nine test cases).
+Types: [`src/rules/types.ts`](../src/rules/types.ts). Section ids (R-x.y) are referenced from the types
+and the fixtures.
+
+Words used precisely:
+
+- **must / never** are rules. Numbers are exact.
+- **Reading order** means by row (`y` ascending), then column (`x` ascending).
+- **Direction order** means N, E, S, W.
+- **Unit** means any wright or Drowned on the board. **Ally** and **enemy** are from the wrights' side.
+- "**Turn**" is one full round: telegraph through round end. "**Your turn**" is the player phase.
+
+---
+
+## 1. The board (R-1)
+
+**R-1.1 Size.** Battles are 8×8. The situations are 6×6. Nothing in the rules depends on the size.
+
+**R-1.2 Coordinates.** `(x, y)`: `x` is the column (0 = west), `y` is the row (0 = north). Maps are
+listed north row first, so a map listing reads like a top-down plan.
+
+**R-1.3 Directions.** N = (0,−1), E = (+1,0), S = (0,+1), W = (−1,0). "Down" in the situations means S,
+"east" means E. Left of a direction is its counter-clockwise neighbour: left(N)=W, left(E)=N,
+left(S)=E, left(W)=S; right is the opposite of left.
+
+**R-1.4 Isometric orientation.** The renderer draws tile (x, y) at screen
+`((x − y)·w/2, (x + y)·h/2)`. So (0,0) is the top corner of the diamond, +x (E) runs down-right and
++y (S) runs down-left, and N points up-right on screen. A map listing rotated 45° clockwise is the
+screen view. (The rules never use screen space; this only fixes the convention for the board lane.)
+
+**R-1.5 Distance and lines.** "Adjacent" means orthogonally adjacent (4 neighbours) unless the rule
+says "ring". Distance is Manhattan unless the rule says Chebyshev. "In a line" means the same row or
+column; "k tiles in direction d from P" is `P + k·d`.
+
+**R-1.6 Bands.** A *band* is one full row (axis `row`, index = y) or one full column (axis `col`,
+index = x). Weather cards act on bands.
+
+---
+
+## 2. Tiles (R-2)
+
+| Kind | Legend | Walk | Conducts | Push into it | Notes |
+|---|---|---|---|---|---|
+| Ground (moss) | `g` | yes | no | enter | |
+| Wet ground | `d` | yes | **yes** | enter | Ground with `wet > 0` (R-2.3) |
+| Water (river) | `w` | yes (wading) | **yes** | enter; ground Drowned are **mired** | Sits lower than land (render only) |
+| Ice | `i` | yes | **no, and blocks Arc** | enter, then **slide** | |
+| Chasm | `c` | no | no | **fall**: dies, except fliers and bosses | Fliers may hover over it |
+| Rock | `r` | no | no | **bump**: the pushed unit takes 1 | Indestructible |
+| Mountain | `M` | no | no | as rock | Same rules as rock (P-14) |
+| House | `h` | no | no | **bump**: the pushed unit takes 1 and the house is hit | Indestructible; every hit costs 1 glass (R-12) |
+
+**R-2.1 Occupancy.** At most one unit per tile. A size-2 unit occupies its 2×2 footprint. Units stand
+only on ground, wet ground, water and ice (fliers also over chasm). Rock, mountain and house tiles never
+hold units.
+
+**R-2.2 Conducting tile.** A tile *conducts* iff it is water, or ground with `wet > 0`, **and** it holds
+no frozen unit (an ice block) **and** it is not part of a boss footprint. Ice never conducts.
+
+**R-2.3 Wetness.** Rain sets `wet = 2` on ground tiles. At the start of every weather step (R-10.4),
+every ground tile with `wet > 0` loses 1; tiles reaching 0 dry out. So rain in turn N leaves the ground
+wet for **your next two turns** (N+1 and N+2), matching "rows turn wet for 2 turns". A map `d` tile
+starts at `wet = 2`. Flooding or digging a wet tile turns it to water and clears `wet`.
+
+**R-2.4 Tile changes.** Water → ice (Rime, Frost). Ground/wet → water (Tidecaller flood, Dredger dig).
+Ice is permanent for the battle. Nothing creates or removes chasm, rock, mountain or house.
+
+---
+
+## 3. Units (R-3)
+
+**R-3.1 Fields.** Every unit has HP, max HP, a side, a size (1 or 2) and these flags from its
+definition: **braced** (can't be pushed, pulled or slid), **flier** (no falls, no mire, no slides, may
+hover over chasm), **boss**, **armor** (damage taken is reduced by this, minimum 0) and **drinks
+lightning** (Siphon). State flags: **frozen** (R-8), **mired** (R-6.4), **charge** (Siphon).
+
+**R-3.2 Death.** A unit at 0 HP or less dies at once and is removed from the board with its intent.
+A Drowned removed by any cause (damage, fall, eaten) counts as a **kill**. A boss phase change is not a
+death (R-11.8).
+
+**R-3.3 Wrights down.** A wright at 0 HP, fallen or eaten is **down**: removed from the board for the
+rest of the battle. It returns at full HP in the next battle. If all three wrights are down, the battle
+and the run are lost (R-12.4). (P-29)
+
+---
+
+## 4. Wrights (R-4)
+
+**R-4.1 Stats.** Wren, Osric and Hesper each have **3 HP** and **move 3**. (P-03)
+
+**R-4.2 Moving.** A move is up to 3 orthogonal steps. Steps may enter ground, wet ground, water and ice
+(walking on ice never slides). Steps may pass through other wrights but never through Drowned or boss
+footprints. The destination must be an empty walkable tile other than the start. The `move` event's
+path is the BFS shortest path, expanding neighbours in direction order (first found wins).
+Walking into water does not mire. Moving has no other effect (no hazards trigger on a walk), which is
+why moves can be undone (R-13.1).
+
+**R-4.3 Move then act.** Each wright may move once and act once per turn, in that order. Moving is
+optional; acting is optional; acting ends that wright's movement for the turn (a wright that acted can't
+move). You may interleave wrights freely (move Wren, act Osric, act Wren). A frozen wright can neither
+move nor act. (P-04)
+
+**R-4.4 Abilities.** One action = one ability use. The action names a target tile `(x, y)`.
+
+| Ability | Wright | Target | Effect |
+|---|---|---|---|
+| **Bolt** | Wren | Any tile 1–4 tiles away in one of the 4 directions, not a house, rock or mountain. Units in between don't block (it falls from the sky). | Lightning **strike** for **2** at the target (R-7). |
+| **Gust** | Osric | The adjacent tile in the chosen direction d (must be on the board). | Push every unit on the **3 tiles** `Osric + 1d, +2d, +3d` one tile in d, **farthest first** (R-6). Terrain in the line doesn't stop the wind. |
+| **Draft** | Osric | The tile of the **first unit** found 1–3 tiles away in direction d; it must be **2 or 3** away (an adjacent first unit makes that direction illegal). | Pull that unit **1 tile toward Osric** (a push in the opposite direction, R-6). |
+| **Rime** | Hesper | An **adjacent** tile holding a non-frozen unit (not the Engine), or adjacent **water** with no unit. | A unit there is **frozen** (R-8). Otherwise the water becomes **ice**. |
+
+Gust and Draft are both Osric's; he uses one of them per turn.
+
+**R-4.5 Upgrades** (charge cores, R-14.3). Each changes exactly this:
+
+| Upgrade | Wright | Exact effect |
+|---|---|---|
+| **Arc** | Wren | Chains may **jump one gap**: from a chain tile C, if the next tile n = C+d doesn't conduct and the tile after, m = C+2d, does, the chain continues to m. The gap n can't be ice, can't hold a frozen unit and can't hold a Siphon. Units on n are not hit. Jumps can repeat from any chain tile. Applies to every chain the squad's Bolt makes (not to weather or Engine lightning). |
+| **Grounded** | Wren | Bolt (its strike and its chain) deals **0 to wrights**. Weather and Engine lightning still hurt them. |
+| **Squall** | Osric | Gust pushes **2 tiles** instead of 1 (line and Crosswind flanks). Draft is unchanged. |
+| **Crosswind** | Osric | After the line, Gust also pushes the unit on each tile **beside Osric**: the one at `Osric + left(d)` is pushed toward left(d), then the one at `Osric + right(d)` toward right(d). |
+| **Shatter** | Hesper | A **frozen Drowned** that takes damage from any source takes **+2** (before armor), and the hit breaks the ice: it thaws. Frozen wrights stay immune. |
+| **Glacier** | Hesper | Rime also affects the next tile in the same direction (`Hesper + 2d`), if that tile is a legal Rime tile on its own. |
+
+The squad owns upgrades, not individual battles: every upgrade bought stays for the run.
+
+---
+
+## 5. Damage (R-5)
+
+`damage(U, base, source)` resolves in this order:
+
+1. **Grounded:** if source is `bolt`, U is a wright and the squad has Grounded → amount 0.
+2. **Frozen:** if U is frozen: if U is a Drowned and the squad has Shatter → amount = base + 2 and U
+   thaws after this hit; otherwise amount 0 (ice blocks all damage).
+3. **Armor:** amount = max(0, amount − armor).
+4. HP −= amount. Emit `damage` (with `mods`), then `thaw` (Shatter), then `death`/`wrightDown` if HP ≤ 0.
+
+Lightning that reaches a Siphon never calls `damage`: it feeds it (R-7.4).
+
+**Damage numbers:** Bolt 2 · Squall strike 2 · Engine strike 2 · bump 1 · spawn block 1 · Drowned attacks
+per §11. A house is never "damaged": it is **hit** (R-12.1).
+
+---
+
+## 6. Push, pull, slide, bump, fall (R-6)
+
+All forced movement (Gust, Crosswind, Draft, weather Gust) uses one procedure,
+`forcedMove(U, d, steps, cause)`:
+
+1. If U is frozen → `pushResisted` (frozen). If U is braced → `pushResisted` (braced). If U is a boss →
+   `pushResisted` (boss). Stop.
+2. Repeat:
+   1. `to = U + d`. If `to` is off the board → `pushEdge`, stop. **Edges stop a push with no damage.**
+   2. If `to` holds a unit V:
+      - V is a Maelstrom in phase 1 → U is **eaten** (`eaten`, then death / down). Stop.
+      - Otherwise **bump**: `bump` event, `damage(U, 1, bump)`, then `damage(V, 1, bump)`. V does
+        not move. Stop.
+   3. If `to` is rock or mountain → `bump`, `damage(U, 1, bump)`. Stop.
+   4. If `to` is a house → `bump`, `damage(U, 1, bump)`, then the house is **hit** (R-12.1). Stop.
+   5. U enters `to` (`push` event, with cause `slide` if this step is a slide).
+   6. Chasm and U is not a flier → `fall`, U dies. Stop.
+   7. Water, U is a ground Drowned (not flier, not boss) → U is **mired** (`mired`).
+   8. Ice and U is not a flier → the next iteration is a **slide**: it does not use up a step and
+      continues in d until U enters a non-ice tile or is stopped.
+   9. Otherwise, one step is used. If no steps remain, stop.
+
+**R-6.1 No chain pushes.** A pushed unit never pushes another; it bumps it.
+
+**R-6.2 Bump damage order.** The moving unit takes its 1 first, then the obstacle. Either may die.
+
+**R-6.3 Multi-unit pushes** (Gust line, weather Gust) resolve one unit at a time, **leading unit first**
+(farthest from Osric; for weather, farthest along d), each to completion, so a whole row slides together
+and a blocked leader is bumped by the unit behind it.
+
+**R-6.4 Mired.** A ground Drowned pushed or pulled into water is mired: at the next telegraph it does not
+move (it still picks a target from where it stands), then the flag clears (`unmired`). Wrights, fliers
+and bosses are never mired. Walking into water never mires.
+
+**R-6.5 Fliers** (the Siphon) can be pushed and pulled, never fall, never slide, never mire.
+
+---
+
+## 7. Lightning: strikes and chains (R-7)
+
+`strike(T, damage, source)`; source is `bolt`, `squall` or `engine`:
+
+1. Emit `strike`.
+2. If T holds a non-frozen lightning-drinker (Siphon) → it is fed (R-7.4). Stop.
+3. If T does not conduct (R-2.2) → if a unit is on T, `damage(unit, damage, source)`. Stop.
+4. Otherwise build the **chain**: breadth-first from T over orthogonally adjacent conducting tiles,
+   expanding tiles in queue order and neighbours in direction order. Each newly reached tile emits a
+   `chain` segment `{from, to, depth, jump}`. A tile holding a Siphon is reached (and joins the chain)
+   but **is not expanded**: the chain dead-ends there. With Arc (bolt only), a tile also tries a
+   one-tile jump in each direction where the plain neighbour failed (R-4.5).
+5. When the chain is complete, walk the reached tiles in the order they were reached: a Siphon is fed;
+   any other unit takes `damage(unit, damage, source)`. Deaths happen as they come; the chain's tile
+   set was fixed in step 4, so deaths don't change it.
+
+**R-7.1 Who it hits.** Everyone on the chain: Drowned, wrights (friendly fire, Wren included) and the
+target tile's unit. Each unit is hit at most once per strike.
+
+**R-7.2 What breaks a chain.** Non-conducting tiles, ice, frozen units (ice blocks) and boss
+footprints. Siphons stop it on their tile.
+
+**R-7.3 Bosses.** A strike on a boss footprint tile hits the boss once. Footprints never conduct.
+
+**R-7.4 Siphon feeding.** A fed Siphon takes no damage and gains 1 charge (max 2) (`siphonFed`). Its
+telegraphed attack damage is always `1 + charge` and updates live, so the board shows it. After it
+attacks, its charge returns to 0. A frozen Siphon is an ice block, not a drinker.
+
+**R-7.5 Grounded** zeroes Bolt damage to wrights only (R-5). Squall and Engine lightning ignore it.
+
+---
+
+## 8. Freezing (R-8)
+
+**R-8.1 Frozen** (from Rime or Frost) means: takes no damage (except Shatter on Drowned), can't be
+pushed, pulled or slid (an anchored ice block; bumps into it hurt only the mover), can't be eaten by the
+Maelstrom, skips its attack (`attackSkipped`), can't move or act (wrights), and its tile does not
+conduct.
+
+**R-8.2 Thaw.** All frozen units thaw at **round end** (after surfacing). So a freeze in your turn or in
+the weather step lasts through that turn's Drowned attacks. Shatter thaws on the hit that shatters.
+
+**R-8.3 Freezing a wright** is legal: it shields that wright through the Drowned step but it can't act
+or move for the rest of your turn.
+
+---
+
+## 9. The Almanac (R-9)
+
+**R-9.1 Cards.** Each card is rolled when drawn (R-9.4) and shown with every tile it will touch.
+
+| Card | Footprint | Resolves in the weather step |
+|---|---|---|
+| **Rain** | 1 band (axis row or col) | Ground tiles in the band get `wet = 2` (`wet` event). Other tiles unchanged. |
+| **Gust** | 1 band and a direction d; E/W act on a row, N/S on a column | Every unit in the band is `forcedMove(U, d, 1, weather)`, leading unit first (farthest along d; ties by the other axis ascending). Braced, frozen and boss units resist. |
+| **Frost** | 1 band | Water tiles in the band become ice (`tile`). A non-flier unit standing on such a water tile is frozen (`freeze`, cause frost). Fliers over water are not frozen. |
+| **Squall** | 3 marked tiles | In mark order, `strike(mark, 2, squall)` (chains, R-7). |
+| **Fog** | 1 of this turn's spawn marks | Nothing in the weather step. While Fog is posted, that mark is **hidden** (R-11.3). |
+| **Calm** | none | Nothing; sets `wideNext` (R-9.3). |
+
+**R-9.2 Weather hits everyone.** Wrights, Drowned and bosses alike (the rules above say who resists).
+
+**R-9.3 Calm.** The next card drawn after a Calm resolves is **wide**: 2 bands instead of 1 (the
+rolled band b and b+1, or b−1 if b is the last band), 6 Squall marks instead of 3, 2 hidden marks
+instead of 1. A Calm drawn while `wideNext` is set does nothing more (no stacking; the flag stays for
+the next non-Calm card).
+
+**R-9.4 Rolling a card** (all draws from `rng.weather`, in exactly this order):
+
+- **Rain:** axis = pick([row, col]); b = int(0, size−1).
+- **Gust:** d = pick([N, E, S, W]); axis = row if d is E/W, else col; b = int(0, size−1).
+- **Frost:** axis = pick([row, col]); eligible = bands on that axis containing water; if none, the
+  other axis; b = pick(eligible), or int(0, size−1) if no water anywhere.
+- **Squall:** candidates = tiles in reading order that are not house, rock, mountain or chasm;
+  shuffle, take the first 3 (6 if wide).
+- **Fog:** candidates = indices of this turn's spawn marks; shuffle, the first 1 (2 if wide) become
+  hidden. No marks → nothing hidden.
+- **Calm:** no draws.
+
+**R-9.5 The deck.** At battle start the deck is the region's card list expanded in list order (e.g.
+Rain ×4 then Gust ×3 …) and shuffled with `rng.deck`. Each turn's almanac step draws the top card.
+If the deck is empty, the discard is shuffled (`rng.deck`) to form a new deck (`reshuffled: true`).
+A card goes to the discard after it resolves.
+
+**R-9.6 Default decks** (content, proposed):
+
+| Region | Rain | Gust | Frost | Squall | Fog | Calm |
+|---|---|---|---|---|---|---|
+| Reedwater | 4 | 3 | 2 | 1 | 1 | 2 |
+| Gale Cliffs | 2 | 5 | 1 | 2 | 1 | 2 |
+| Rime Fens | 2 | 2 | 4 | 1 | 2 | 2 |
+| Drowned Bay | 2 | 2 | 2 | 2 | 2 | 2 |
+
+The M1 battle uses Rain, Gust, Frost and Calm only (Reedwater deck minus Squall and Fog).
+
+---
+
+## 10. Turn order (R-10)
+
+**R-10.1 Battle start.** `newBattle` places the map's terrain and Drowned (order numbers 1, 2, … in map
+order) and builds the deck. Phase **deploy**: each wright is placed on a distinct deploy tile (`deploy`
+action; wrights start on the first three deploy tiles). `confirmDeploy` emits `battleStart` and begins
+turn 1. (P-36)
+
+**R-10.2 Beginning turn t:**
+
+1. **Telegraph** (`step telegraph`). Bosses first (by order), then the other Drowned by order. Each one,
+   in turn, sees the positions of the ones before it:
+   - mired → doesn't move, clears mired (`unmired`);
+   - otherwise moves and chooses its intent by R-11.2 (`enemyMove`, `intent`).
+   Then **spawn marks** are placed for this turn (R-11.3; none on the final turn) (`spawnMarked`).
+2. **Almanac** (`step almanac`). Draw and roll the card (R-9), apply Fog hiding (`almanacDraw`).
+3. **Your move** (`step player`). Every wright's moved/acted flags reset. `turnStart` is snapshotted.
+
+**R-10.3 Your move.** Any number of `move`, `undoMove`, `ability` and one `rewind` per battle, then
+`endTurn`. Nothing happens on its own in this phase.
+
+**R-10.4 `endTurn`:**
+
+4. **Weather** (`step weather`). Wet ground dries by 1 (`dry` for tiles reaching 0). Then the posted
+   card resolves (`weather`, then its effects). The card goes to the discard. A Calm sets `wideNext`
+   (`calm`).
+5. **The Drowned act** (`step drowned`). Bosses first (by order), then the others by order. Each living
+   Drowned with an intent: if frozen → `attackSkipped`; otherwise its intent resolves (R-11.2).
+   **Final turn:** if `turnLimit > 0` and `turn = turnLimit`, the battle is **won** now (`battleWon
+   survived`): no surface, no round end.
+6. **Surface** (`step surface`). Each mark in placement order: if any unit occupies the tile, that unit
+   takes `damage(1, spawnBlock)` and the spawn is cancelled (`spawnBlocked`); otherwise a new Drowned of
+   the mark's kind appears (`surface`, order = next order number, no intent until the next telegraph).
+   Hidden marks surface the same way. Marks are then cleared.
+7. **Round end** (`step roundEnd`). Every frozen unit thaws (`thaw`).
+8. Begin turn t+1 (R-10.2).
+
+**R-10.5 Stopping.** A house hit that empties the glass, or the third wright going down, ends the
+battle **immediately** as lost: nothing after it resolves, in that action or that step. A boss-defeat
+win (R-12.3) is checked after each action and each step. Loss is checked first.
+
+**R-10.6 Order numbers.** Drowned act in ascending `order` within their group; the board shows each
+intent's number. Surfaced Drowned get the next numbers, in mark order.
+
+---
+
+## 11. The Drowned (R-11)
+
+**R-11.1 Stats** (proposed numbers; the design gives HP only):
+
+| Drowned | HP | Move | Attack | Flags |
+|---|---|---|---|---|
+| Brine beetle | 2 | 3 | melee 1 (one adjacent tile) | |
+| Spitter | 2 | 2 | lob 1 at any tile 2–4 away (Chebyshev), over units | |
+| Shellback | 3 | 2 | melee 2 | braced, armor 1 |
+| Siphon | 2 | 3 | melee 1 + charge | flier, drinks lightning |
+| Tidecaller | 2 | 2 | flood a 2×2 with a tile within 3 (Chebyshev) | |
+| **The Maelstrom** (boss) | 8 | 0 | pull (R-11.8) | size 2, braced, boss |
+| **The Engine** (boss, phase 2) | 6 | 0 | 3 lightning strikes for 2 | size 2, braced, boss, can't be frozen |
+| The Dredger (boss, provisional) | 6 | 2 | line of 3 for 1, digs ground to water | boss |
+| The Anchor (boss, provisional) | 8 | 0 | line of 3 for 2 | braced, armor 1, boss |
+| The Choir (boss, provisional) | 3 singers × 3 | 1 | each floods a 2×2 (as Tidecaller) | boss (all three) |
+
+**R-11.2 Intents and how they resolve.** Signal orange on the tiles they will hit.
+
+- **melee** `{dx, dy}` — relative: it **moves with the unit**. Hits the tile `unit + (dx,dy)` (nothing if
+  off the board). This is why pushing a beetle makes it "swing at grass".
+- **lob** `{x, y}` — fixed tile: moving the spitter **doesn't change its aim**.
+- **flood** `{x, y}` — fixed 2×2: in reading order, a house is hit; ground (wet or dry) becomes water.
+  Units on the tiles take nothing and are not mired.
+- **pull** — the Maelstrom eats every unit in its ring (R-11.8).
+- **line** `{dir, length, damage, dig}` — relative: tiles `unit + k·dir`, k = 1..length on the board.
+  Each in order: a unit takes `damage(attack)`, a house is hit; then, if dig, ground becomes water.
+- **strikes** `{tiles}` — fixed: `strike(tile, 2, engine)` for each, in order.
+
+A melee/lob/line hit on a tile with a unit damages that unit whatever its side: **Drowned hit each
+other.** On a house it is a house hit. On an empty tile nothing happens.
+
+**R-11.3 Spawn marks.** At each telegraph with `turn < turnLimit` (or every turn when `turnLimit = 0`),
+`k = spawnSchedule[turn−1]` (missing index → last entry for boss battles, 0 otherwise) marks are placed.
+Candidates are spawn-zone tiles in reading order that are ground or wet, empty and unmarked; they are
+shuffled with `rng.spawn` and the first k taken. Each mark's kind is `pickWeighted(rng.spawn,
+enemyPool)`, drawn mark by mark after the tiles. Marks show where, not what. Fog hides marks (R-9.1):
+a hidden mark is not drawn and not forecast, but surfaces and blocks as usual.
+
+**R-11.4 Telegraph AI.** Deterministic, seeded only for ties. For each Drowned U:
+
+1. **Destinations** R: tiles reachable in ≤ move steps (BFS like R-4.2, but Drowned may pass through
+   Drowned and never through wrights; fliers may also cross and stop over chasm), plus U's own tile.
+   Mired, braced-immobile (move 0) and frozen units have R = {own tile}.
+2. **Options** at each destination D (D in reading order, then option order):
+   - melee: the 4 adjacent tiles in direction order (on the board);
+   - lob: every tile at Chebyshev distance 2–4 from D, reading order;
+   - flood: every on-board 2×2 (by top-left, reading order) with a tile within Chebyshev 3 of D;
+   - line: the 4 directions;
+   - pull: one option; strikes: see R-11.8.
+3. **Value V** of what an option hits, summed over its tiles:
+   house **+10**, wright **+6**, another Drowned or a boss **−10**, empty **0**.
+   Flood adds **+1** per ground tile it turns to water and **+2** per wright standing in it (instead of
+   +6, as floods don't hurt). Dig adds **+1** per ground tile dug.
+4. **Score** `S = 100·V − dist(D, nearest house) − 2·[D is spawn-marked] + 2·[Siphon and D conducts]`.
+   dist is Manhattan to the nearest house tile (nearest wright if no houses; 0 if neither).
+5. Keep the options with the highest S. If several, take index `int(rng.ai, 0, n−1)` in enumeration
+   order. Move to D (`enemyMove` with the BFS path) and set the intent (`intent`).
+
+**R-11.5 Each Drowned.**
+
+- **Brine beetle** — "goes for whatever is warm": houses first, then wrights. Counter: push it so the
+  hit lands on nothing.
+- **Spitter** — lob at a fixed tile; kill it, moving it doesn't help.
+- **Shellback** — braced (Gust, Draft and weather never move it) and armor 1 (bumps do 0 to it, Bolt
+  does 1). Counter: freeze it (immune, skips its hit) or, with Shatter, freeze then hit: 2 + 2 − 1 = 3
+  kills it from full.
+- **Siphon** — floats; **all lightning feeds it** (Bolt, Squall, Engine): no damage, +1 charge, chains
+  dead-end on it. Killed by bumps, other Drowned, the Maelstrom, or Shatter. Its AI likes conducting
+  tiles. Counter: gust it out of the water first.
+- **Tidecaller** — floods a 2×2 each turn: houses in it are hit, ground in it becomes water (which
+  conducts your chains).
+
+**R-11.6 Surfacing** is R-10.4 step 6.
+
+**R-11.7 Region bosses (provisional, revisit at M3).** The Dredger (Reedwater): moves, telegraphs a
+3-tile `line` (1 damage, dig). The Anchor (Gale Cliffs): never moves; a 3-tile `line` for 2 from its
+tile; you move everything else. The Choir (Rime Fens): three singers, each telegraphs a flood; all three
+are bosses, and the battle is won when all three are dead. Region boss battles have no turn limit and
+are won by killing the boss (R-12.3).
+
+**R-11.8 The Maelstrom and the Engine.**
+
+- Size-2 footprint (the 2×2 "mouth"); never moves; braced; boss; acts first.
+- **Ring:** the 12 tiles at Chebyshev distance exactly 1 from the footprint (diagonal corners included).
+- **Pull** (its intent every turn): units in the ring, in reading order: a frozen unit resists
+  (`pushResisted frozen`); any other non-boss unit is **eaten** (`eaten`, then `death` / `wrightDown`).
+  Eating doesn't heal or hurt the Maelstrom. Its own Drowned are eaten as readily as wrights.
+- A unit **pushed into** a footprint tile in phase 1 is eaten too (R-6 step 2.2).
+- Bolt or Squall on any footprint tile hits it once. It can be frozen (Rime): then it skips its pull.
+- **Phase 2.** When the Maelstrom would drop to 0 HP, excess damage is discarded and it becomes **the
+  Engine** (`bossPhase`): same footprint, 6/6 HP, no intent until the next telegraph, can't be frozen.
+  Units pushed into the Engine **bump** it (it takes 1). Each telegraph it picks 3 strike tiles greedily:
+  candidates are tiles that aren't house, rock, mountain, chasm or footprint; the value of a tile is the
+  sum over the units its chain would reach now (wright +6, Drowned −3); pick the highest (ties:
+  `rng.ai`), repeat for 3 distinct tiles. Breaking the Engine wins the battle and the run.
+
+---
+
+## 12. The storm-glass, houses, winning and losing (R-12)
+
+**R-12.1 House hit.** A house is hit by a Drowned attack, a bump into it, a flood or a dig on it. Each
+hit: glass −1 (`houseHit` with before/after), the house's `hits` +1. Houses are never destroyed and can
+be hit again (a dark window still has people behind it). Lightning never hits houses (they aren't
+targetable and never conduct).
+
+**R-12.2 The glass** is 7 marks for the whole run, carried between battles. Glass 0 ends the run.
+
+**R-12.3 Winning a battle.** Regular battles: survive the Drowned step of turn 5 (`turnLimit = 5`)
+with glass above 0. Region boss battles (`turnLimit = 0`): kill every boss unit. The final battle:
+break the Engine. Killing all the Drowned early doesn't end a regular battle (new ones keep surfacing).
+
+**R-12.4 Losing.** Glass reaches 0, or all three wrights are down → the battle and the run are lost.
+
+---
+
+## 13. Undo, Stillwater and previews (R-13)
+
+**R-13.1 Undo a move.** `undoMove(wright)` is legal while that wright has moved and not acted, no
+ability has resolved since its move (`moveSeq > lastAbilitySeq`), and its old tile is empty. It returns
+the wright to its old tile (`undoMove`) with its move restored. Abilities can't be undone.
+
+**R-13.2 Stillwater** ("the guild may rewrite one hour per storm"). `rewind` restores the state at the
+start of this player phase, once per battle (`rewindsLeft` 1 → 0). Legal only if something has
+happened since the turn started. It doesn't undo the turn's telegraph, card or spawns.
+
+**R-13.3 Previews.** `previewAction(s, a)` is exactly `applyAction(s, a)` on a copy. Abilities use no
+randomness, so a preview always equals the result. `forecastTurn(s)` runs `endTurn` on a copy **with
+Fog-hidden marks removed** and returns the events through the end of the surface step (or the battle
+end). The board shows these. The only way a forecast differs from the real turn is what Fog hides; any
+other difference is a P0 bug.
+
+**R-13.4 Legal actions** are listed in a canonical order: deploys (wren, osric, hesper; deploy tiles in
+reading order) and confirmDeploy; in the player phase, per wright (wren, osric, hesper): moves
+(destinations in reading order), abilities (bolt targets in reading order; gust N, E, S, W; draft N, E,
+S, W; rime N, E, S, W), undoMove; then rewind; then endTurn. Run actions: chooseRegion (content order),
+continue, pickUpgrade (in id order), skipUpgrade.
+
+---
+
+## 14. The run (R-14)
+
+**R-14.1 Route.** Choose Reedwater, Gale Cliffs and Rime Fens in any order. Each region is **3
+battles then its boss**. After all three, the **Drowned Bay**: one final battle, the Maelstrom then the
+Engine. Breaking the Engine wins the run. (Prototype: Reedwater plus the Maelstrom.)
+
+**R-14.2 Between battles.** Wrights return at full HP. A battle won with **no house hit** restores
+**1 glass** (to max 7) (`glassRestored`), because "houses feed the barometer". (P-32)
+
+**R-14.3 Charge cores.** Each region boss drops **one charge core** and a page of the guild's records.
+A core buys one upgrade of your choice (any wright, not yet owned). So a full run buys 3 of the 6.
+
+**R-14.4 Flow.** `chooseRegion` → battle (stage `battle`) → on win, stage `reward` → `continue` → next
+battle, or after the boss `upgrade` (`pickUpgrade` / `skipUpgrade`) → `chooseRegion` (or the Bay once
+all three are done). A loss → stage `lost`. Breaking the Engine → `won`.
+
+**R-14.5 Seeds.** A run has a seed string. Everything random is derived from it **by name**, so the
+order you play regions in doesn't change what you meet:
+
+- map choice for a region: shuffle the region's map pool with `createRng(seed + '/maps/' + region)`,
+  take the first 3, then the boss map;
+- battle seed: `seed + '/battle/' + region + '/' + index`;
+- each battle forks four streams from `createRng(battleSeed)`: `ai`, `weather`, `deck`, `spawn`.
+
+**R-14.6 The Daily Squall** (D-006): the run seed is `stormwright-daily:v1:YYYY-MM-DD` for the UTC
+date (`dailySeed(date)` in `rng.ts`), computed with no network. Everyone gets the same maps, decks,
+spawns and AI rolls that day. A standard run's seed is chosen by the controller (outside the rules).
+
+---
+
+## 15. Randomness (R-15)
+
+All randomness is `src/rules/rng.ts` (sfc32, FNV-1a string seeds, splitmix expansion, `fork(state,
+label)` which never advances its parent). Player actions draw nothing. Draws happen only in:
+telegraph (`ai`), spawn marks (`spawn`), card rolls and Fog (`weather`), deck shuffles (`deck`). The
+stream states live in `BattleState.rng`, so a saved game resumes exactly.
+
+---
+
+## 16. Proposed decisions
+
+Each is a choice where the design is silent. Accept by number.
+
+| # | Decision | Why |
+|---|---|---|
+| P-01 | Coordinates (x col, y row, 0,0 north-west); N/E/S/W as R-1.3; iso screen mapping R-1.4. | Matches situations.md; one convention for rules and board. |
+| P-02 | Tie-breaks use reading order and direction order N, E, S, W everywhere; AI ties use `rng.ai`. | Two engines must agree. |
+| P-03 | Every wright: 3 HP, move 3. Water, wet and ice are walkable at cost 1. Wrights pass through wrights, not Drowned. | Situations use moves of up to 3, including a wade through water (sit. 3). |
+| P-04 | Move then act; acting ends movement; free interleaving between wrights. | Into the Breach feel; simple undo. |
+| P-05 | Bolt is a sky strike: 1–4 tiles in a line, ignores units in between, can't target houses, rock or mountains. | Sit. 2 bolts (2,1) over the beetle at (1,1). Lightning never hits houses, so no mis-tap costs glass. |
+| P-06 | Chains: orthogonal BFS over conducting tiles; the chain is fixed first, then damage in reach order; each unit hit once. | Readable preview; matches every chain in the situations. |
+| P-07 | Siphons drink all lightning (Bolt, Squall, Engine): no damage, +1 charge (max 2), attack 1 + charge; chains dead-end on them but other branches continue. | "Chains stop on it and feed it"; a fed Siphon visibly gets worse. |
+| P-08 | Frozen = immune, anchored, skips its attack, can't act, doesn't conduct, can't be eaten; thaws at round end. | Sit. 3 (ice block stops the chain), sit. 4 (the bump doesn't thaw it; it still skips). |
+| P-09 | Rime reaches an orthogonally adjacent tile only; targets a unit or empty water. Glacier adds the next tile in line. | Consistent with every other ability. See F-1. |
+| P-10 | Gust: the 3 tiles in front, farthest first; terrain doesn't block wind. Squall (upgrade) = 2 tiles. Crosswind = also push the units beside Osric outward. | Sit. 4, 6, 7, 9. |
+| P-11 | Draft: the first unit 1–3 tiles away; legal only if it is 2–3 away; pull 1. | Sit. 2 (2 away), sit. 5 (3 away). |
+| P-12 | Push procedure R-6: no chain-pushes; bump 1 to both; board edges stop pushes without damage; chasm falls; water mires ground Drowned; ice slides (pushes only). | Design's tile rules, made exact. Edge = wall keeps the island readable. |
+| P-13 | Houses are indestructible and every hit costs 1 glass, including repeat hits. | Sit. 7 line 2 hits one house twice for glass 2 → 0. |
+| P-14 | Mountain has the same rules as rock (keep as a visual variant, or drop it). | The design only names rock. |
+| P-15 | Weather acts on bands: Rain, Gust and Frost on 1 row/column (2 when wide); Squall on 3 marks (6); Fog hides 1 mark (2). | Sit. 4 (gust on row 3), sit. 5 (frost on the row 2 river), sit. 6 (rain on row 3). See X-2. |
+| P-16 | Squall and Engine lightning chain exactly like a Bolt; Grounded doesn't protect from them. | One physics for lightning: "Every rule has a reason". |
+| P-17 | Wet = your next two turns (decrement at the start of each weather step). | "Rows turn wet for 2 turns." |
+| P-18 | Frost turns band water to ice and freezes non-fliers standing in it; ice is permanent. | Design table; sit. 5. |
+| P-19 | Calm doubles the next card's footprint; no stacking. | Design table. |
+| P-20 | One deck per region (R-9.6), seeded shuffle, discard reshuffled when empty, a card drawn every turn including turn 1. | Data-driven deck. |
+| P-21 | Turn order R-10 exactly: telegraph after deploy; spawns marked and surfacing in the same turn; no marks on the final turn; the battle is won after the final turn's Drowned step. | Design turn order; sit. 1 and 7. |
+| P-22 | Melee and line intents are relative and move with the unit; lob, flood and strikes are fixed tiles. | Sit. 3, 7, 9 ("swings at grass"); spitter "moving it won't change its aim". |
+| P-23 | Telegraph AI scoring R-11.4 (house 10, wright 6, Drowned −10, closer to houses, avoid marks; Siphons like water; seeded ties). | Deterministic, readable, "goes for whatever is warm". |
+| P-24 | Drowned numbers in R-11.1 (beetle 1 dmg move 3; spitter lob 1 at Chebyshev 2–4; shellback dmg 2, armor 1; siphon flier; tidecaller flood reach 3). | Design gives HP only; sit. 5 and 7 spitter aims fit Chebyshev 2–4. |
+| P-25 | Maelstrom ring = the 12 tiles around the mouth, diagonals included; pulled or pushed-in units are eaten (removed); no heal; frozen units resist. | Sit. 8 pulls the beetle at the diagonal (4,1). |
+| P-26 | Maelstrom phase 2 = the Engine (6 HP, 3 telegraphed chaining strikes a turn); breaking it wins the run. | "First the eye, then the Engine itself as a board-wide hazard." |
+| P-27 | Region bosses as R-11.7, marked provisional until M3. | Unblocks content without locking design. |
+| P-28 | A unit on a spawn mark at surfacing takes 1 (any side, modifiers apply) and the spawn is cancelled for good. | Sit. 1. |
+| P-29 | A wright at 0 HP, fallen or eaten is out for the battle and returns at full HP next battle; all three down loses the run. | Sit. 8 "wright lost"; keeps glass as the run's only health. |
+| P-30 | Undo a move until an ability resolves after it; Stillwater rewinds the turn once per battle. | Design "Calm rewind / Stillwater: one hour per storm". |
+| P-31 | Preview = applyAction on a copy; `forecastTurn` simulates endTurn with Fog-hidden marks removed. | "The board tells the truth"; Fog is the one sanctioned unknown. |
+| P-32 | A battle won with no house hit restores 1 glass (max 7). | "Houses feed the barometer"; gives a reason to play clean. Open: Q-3. |
+| P-33 | Seeds derived by name (R-14.5) so region order doesn't change the battles. | Daily fairness. |
+| P-34 | The rules API is bound to content once: `createRules(content)` returns `applyAction(state, action)` etc. | Keeps the 2-argument `applyAction` in CLAUDE.md while rules never import content data (D-004). |
+| P-35 | Loss (glass 0, all wrights down) stops resolution immediately; boss-defeat win is checked after each action and step; loss wins ties. | Deterministic end. |
+| P-36 | A deploy phase: wrights are placed on the map's deploy tiles before turn 1; the Drowned telegraph after. | Into the Breach; makes turn 1 a real decision. |
+| P-37 | Shatter applies to any damage to a frozen Drowned (bolt, bump, attack, spawn block) and thaws it. | "Frozen enemies take +2" vs "can't be hurt": see X-1. |
+| P-38 | Grounded zeroes all Bolt damage to wrights, strike and chain. | "Turns off friendly fire for your lightning." |
+| P-39 | Arc jumps exactly one non-conducting tile in a straight line; not ice, frozen units or Siphons. | Sit. 9; "ice breaks chains, including your own". |
+| P-40 | Battles last 5 turns; region boss and final battles have no turn limit and end on the boss's defeat (or a loss). | Situations show "Turn n / 5"; bosses must be beaten to drop cores. |
+
+## 17. Design contradictions (both readings, one recommendation)
+
+| # | Contradiction | Reading A | Reading B | Recommend |
+|---|---|---|---|---|
+| X-1 | Rime: frozen units "can't be hurt"; Shatter: "frozen enemies take +2". | Shatter overrides immunity for Drowned. | Shatter adds 2 to the hit that lands after the thaw. | **A** (P-37): immune unless Shatter; Shatter hits for +2 and thaws. Keeps "freeze it, then shatter" a one-turn combo. |
+| X-2 | Gust card "every unbraced unit slides" (board-wide) vs sit. 4 "gust east on row 3". | Board-wide. | Banded. | **Banded** (P-15): the situations are the spec, and a whole-board shove every Gust would swamp the board. Same for "Rows turn wet": 1 band, 2 after a Calm. |
+| X-3 | Upgrades are charge cores "that wash up after each battle" vs "each region boss drops a charge core". | A core after every battle (12 per run for 6 upgrades). | One core per region boss (3 per run). | **B** (R-14.3): matches sit. 9 ("one charge core to spend before the next region") and makes the choice matter. See Q-2. |
+| X-4 | "40-minute runs" and "5-minute battles" vs 3 regions × (3 battles + boss) + the Bay = 13 battles (~65 min). | Keep 3 + boss per region. | 2 + boss per region (10 battles). | **A** for now (it's stated twice); Q-1 for the user. |
+| X-5 | "Squall" is both a weather card and Osric's upgrade. | Keep both names. | Rename the upgrade (e.g. "Gale"). | **Rename the upgrade** (Q-5); ids stay distinct either way (`squall` upgrade vs `squall` card kind). |
+| X-6 | Ice "slides units" and is "walkable". | Walkers slide too. | Only forced movement slides. | **B** (P-12): you never lose control of a walk; pushes on ice are the payoff. |
+| X-7 | Grounded: "wrights immune to her chains" vs "turns friendly fire off for your lightning". | Chain only. | The whole Bolt. | **Whole Bolt** (P-38). |
+| X-8 | "Chains stop on it" (Siphon). | The whole bolt is absorbed. | The chain dead-ends at the Siphon; other branches continue. | **B** (P-07): local and previewable. Sit. 3 holds either way. |
+
+## 18. Situation conflicts (flagged)
+
+All nine situations hold under these rules, with every rating as written (appendices A–I). These are the
+places where the situation text and the rules don't line up word for word:
+
+| # | Situation | Issue | Recommended fix |
+|---|---|---|---|
+| F-1 | 2 ("Ice the river"), 4 ("Freeze the west beetle") | Hesper casts Rime on a **diagonal** tile with no move stated: (3,3)→(2,2) and (1,2)→(2,3). Rime is orthogonal (P-09). | **Situation fix:** add the move. Sit. 2: F → (3,2), then Rime (2,2). Sit. 4: F → (2,2), then freeze B1. Outcomes and ratings are unchanged (checked). Alternative rule fix: Rime reaches the 8 neighbours; not recommended (no other ability uses diagonals; Glacier's second tile gets odd). |
+| F-2 | 5 (best line, "the frost freezes B1") | Drafting B1 to (1,2) already moves its melee swing to (1,3), which is empty grass. The frost does freeze it, but the house is safe even without the frost, so the line doesn't teach what the title says. | **Situation fix (soft):** to make the frost essential, give B1 a lob-style threat or put a wright on (1,3). Simplest: leave the situation as is; rating holds. |
+| F-3 | 7 (best line, "stopped by the braced H") | With a 1-tile Gust, B moves to (2,3) and is not stopped by anything; H only matters under the Squall upgrade (then B bumps H: B −1, H 0 from armor and frozen). | **Wording fix only:** "B → (2,3), next to the braced H." |
+| F-4 | 6 | No Almanac card is given for this turn (the rain was last turn). | Fixture uses Calm. Add "Almanac: Calm" to the situation. |
+| F-5 | 8, 9 | No Almanac card is given. | Fixture uses Calm. |
+| F-6 | 3 ("Freeze it, then bolt") | Hesper's walk (5,2)→(2,2) must wade through (3,2) water; any land path is 9 steps. | None needed under P-03 (water is walkable). Flagged so nobody makes water impassable. |
+| F-7 | 8 | The beetle B1 at (4,1) is only "adjacent" to the mouth diagonally. | None needed under P-25 (ring includes diagonals). Flagged because "adjacent" elsewhere is orthogonal. |
+
+## 19. Open questions for the user
+
+- **Q-1** Run length: 13 battles (3 regions × 4, plus the Bay) is about an hour at 5 minutes a battle.
+  Keep it, or cut to 2 battles + boss per region to hit 40 minutes?
+- **Q-2** Charge cores: one per region boss (3 per run, 3 of 6 upgrades; recommended), or one per
+  battle?
+- **Q-3** Can the glass ever go back up? Proposed: +1 for a battle with no house hit (P-32).
+- **Q-4** What does losing a wright cost? Proposed: out for that battle only; all three down ends the
+  run (P-29).
+- **Q-5** Rename Osric's "Squall" upgrade so it doesn't share a name with the Squall card?
+- **Q-6** Rime range: orthogonal (recommended, with the two situation edits in F-1) or all 8
+  neighbours?
+- **Q-7** The region bosses (Dredger, Anchor, Choir) and the Bay's structure are sketched (R-11.7,
+  R-14.1). Do you want to shape them before M3?
+
+---
+
+## Appendix: the nine situations, resolved
+
+Notation: `S` Wren, `G` Osric, `F` Hesper (3 HP each). Each line lists the actions in order, then
+`endTurn` and what each step does. "Kills / glass / wright damage" is the outcome the fixtures assert.
+
+### A. Situation 1 — Block the surface (turn 1/5, glass 7, Calm, marks (4,1) and (1,1))
+
+Board: house (2,4). B beetle (2,3) 2 HP, melee (0,+1) → (2,4) house.
+
+- **Kill the beetle (ok).** S at (2,0) bolts (2,3): 3 S, ground → hits B for 2 → B dies (kill 1).
+  Weather: Calm. Drowned: none. Surface: (4,1) empty → beetle; (1,1) empty → beetle.
+  → 1 kill, glass 7, 0 damage, 2 Drowned on the board. **ok ✓**
+- **Block both spawns (bad).** G (3,2)→(4,1) (2 steps). F (0,2)→(1,1) (2 steps). Weather Calm. Drowned:
+  B hits (2,4) house → glass 6. Surface: (4,1) holds G → G takes 1 (3→2), cancelled; (1,1) holds F →
+  F 3→2, cancelled. → 0 kills, glass −1, 2 wright damage. **bad ✓**
+- **Kill it and block both (best).** Bolt B (dies), G → (4,1), F → (1,1). No attacks. Both spawns
+  blocked, G and F take 1 each. → 1 kill, glass 7, 2 damage, empty board. **best ✓**
+
+### B. Situation 2 — Get her out of the chain (turn 2/5, glass 4, Calm)
+
+River: (1,1) (2,1) (2,2) (2,3) (3,3) (4,3). B1 (1,1) melee (−1,0) → (0,1) = S. B2 (2,3) → (2,4) house.
+B3 (4,3) → (4,4) house. F at (3,3) in the river.
+
+- **Bolt the river now (bad).** S (0,1) bolts (2,1): 2 E, over B1 (P-05). Water conducts → chain BFS from
+  (2,1): N (2,0) g no; E (3,1) g no; S (2,2) ✓ depth 1; W (1,1) ✓ depth 1. From (2,2): S (2,3) ✓ 2.
+  From (1,1): nothing new. From (2,3): E (3,3) ✓ 3. From (3,3): E (4,3) ✓ 4. Reach order (2,1),
+  (2,2), (1,1), (2,3), (3,3), (4,3): B1 dies, B2 dies, F 3→1, B3 dies. Calm; no attackers left.
+  → 3 kills, glass 4, 2 damage. **bad ✓** ("drops to 1 HP")
+- **Draft her out, then bolt (best).** G (3,1) drafts S: (3,2) empty, (3,3) F at distance 2 → F pulled
+  to (3,2) (ground). S bolts (2,1): same chain, F not on it → B1, B2, B3 die. F has not acted.
+  → 3 kills, 0 damage, F's action unused. **best ✓**
+- **Ice the river (bad).** Under P-09 F must first step to (3,2) (F-1), then Rime (2,2) (water → ice).
+  S bolts (2,1): (2,2) is ice → chain is (2,1), (1,1) only → B1 dies. Drowned: B2 hits (2,4), B3 hits
+  (4,4) → glass 4→2. → 1 kill, glass −2. **bad ✓**
+
+### C. Situation 3 — The Siphon drinks the bolt (turn 3/5, glass 5, Calm)
+
+River: (1,1) (2,1) (3,1) (3,2) (3,3) (4,3). Q siphon (2,1) melee (0,+1) → (2,2). B1 (3,3) → (3,4) house.
+B2 (4,3) → (4,4) house.
+
+- **Bolt the river (bad).** S (0,1) bolts (1,1). Chain from (1,1): E (2,1) ✓ — Siphon: reached, not
+  expanded. No other neighbours conduct. Effects: (1,1) empty; Q fed (charge 0→1, its intent becomes
+  2 damage on (2,2), an empty tile). Drowned: Q hits (2,2) (nothing); B1 → house, B2 → house: glass
+  5→3. → 0 kills, glass −2. **bad ✓**
+- **Gust it out, then bolt (best).** G (2,0) gusts S: line (2,1), (2,2), (2,3), farthest first; only Q
+  at (2,1) → (2,2) ground (fliers never mire). S bolts (1,1): chain (1,1) → (2,1) → (3,1) → (3,2) →
+  (3,3) → (4,3): B1 and B2 die. Drowned: Q's melee moved with it: (2,2)+(0,1) = (2,3), grass.
+  → 2 kills, 0 damage, glass 5. **best ✓**
+- **Freeze it, then bolt (bad).** F (5,2) → (4,2) → (3,2) (wading) → (2,2) (F-6); Rime Q (2,1, N of
+  F) → frozen. S bolts (1,1): (2,1) holds a frozen unit → doesn't conduct → chain is (1,1) alone, empty.
+  Drowned: Q frozen, skips. B1, B2 hit houses → glass 3. → 0 kills, glass −2. **bad ✓**
+
+### D. Situation 4 — Let the wind finish it (turn 3/5, glass 5, Gust E on row 3)
+
+Chasm (5,1)–(5,4). Houses (2,4), (4,4). B1 (2,3) → (2,4), B2 (4,3) → (4,4). G (1,3) is on row 3.
+
+- **Bolt the west beetle (best).** S (2,0) bolts (2,3), 3 S, ground → B1 dies. Weather: row 3 units
+  leading first (x descending): B2 (4,3) → (5,3) chasm → falls (kill). G (1,3) → (2,3) (empty now).
+  → 2 kills, 0 damage. **best ✓**
+- **Gust the whole row east (bad).** G (1,3) gusts E: line (2,3), (3,3), (4,3), farthest first: B2 →
+  (5,3) falls; B1 → (3,3). Weather: B1 (3,3) → (4,3); G (1,3) → (2,3). Drowned: B1 melee (4,3)+(0,1) =
+  (4,4) house → glass 4. → 1 kill, glass −1. **bad ✓**
+- **Freeze the west beetle (bad).** Under P-09 F first steps (1,2) → (2,2) (F-1), then freezes B1
+  (2,3, S of her). Weather: B2 → (5,3) falls; B1 frozen → resists; G (1,3) → (2,3) occupied by the
+  ice block → bump: G 3→2, B1 immune. Drowned: B1 frozen, skips. → 1 kill, G −1, B1 survives. **bad ✓**
+
+### E. Situation 5 — Let the frost lock them (turn 4/5, glass 4, Frost on row 2)
+
+River (1,2)–(4,2). Houses (1,4), (4,4). B1 (1,3) → (1,4). B2 (4,3) → (4,4). P spitter (5,0) lob (1,4)
+(Chebyshev 4, in range).
+
+- **Bolt a beetle, freeze the spitter (bad).** S (4,0) bolts (4,3), 3 S → B2 dies. F (5,1) freezes P
+  (N of her). Weather: row 2 water → ice; nobody stands in it. Drowned: B1 → (1,4) house → glass 3; P
+  frozen, skips. → 1 kill, glass −1. **bad ✓**
+- **Draft one in, bolt the spitter (bad).** G (1,0) drafts S: (1,1) empty, (1,2) empty, (1,3) B1 at 3
+  → pulled to (1,2) water → mired. S bolts (5,0), 1 E → P dies. Weather: (1,2)–(4,2) → ice; B1 stands
+  in that water → frozen. Drowned: B1 frozen; B2 → (4,4) house → glass 3. → 1 kill, glass −1. **bad ✓**
+- **Draft, bolt, freeze (best).** Draft B1 to (1,2) as above. S bolts B2 → dies. F freezes P. Weather:
+  B1 frozen. Drowned: B1 skips, P skips. → 1 kill, glass 4, every attack stopped. **best ✓**
+  (F-2: B1's swing at (1,3) would have hit grass even without the frost.)
+
+### F. Situation 6 — Soaked ground (turn 3/5, glass 5, row 3 wet, Calm)
+
+Row 3 wet (`wet = 2`). Houses (0,4), (2,4), (5,4). B1 (0,3) → (0,4), B3 (5,3) → (5,4), P spitter (2,2)
+lob (2,4). F (4,3) on the wet row.
+
+- **Bolt the wet row (bad).** S (3,0) bolts (3,3), 3 S: wet conducts → the chain covers (0,3)–(5,3).
+  B1 dies, F 3→1, B3 dies. Weather: Calm (wet 2→1 first). Drowned: P → (2,4) house → glass 4.
+  → 2 kills, F −2, glass −1. **bad ✓**
+- **Freeze the spitter, bolt the row (ok).** F (4,3) → (3,2) (2 steps) and freezes P (W of her). Bolt
+  (3,3): B1, B3 die; nobody else on the row. P frozen, skips. → 2 kills, 0 damage, glass 5, P alive.
+  **ok ✓**
+- **Step off, shove it on, bolt (best).** F → (4,2). G (2,1) gusts S: line (2,2), (2,3), (2,4): P (2,2)
+  → (2,3) wet ground. Bolt (3,3): chain (0,3)–(5,3) hits B1, P, B3 → all die. → 3 kills, 0 damage.
+  **best ✓**
+
+### G. Situation 7 — Last turn: ignore the kills (turn 5/5, glass 2, Calm)
+
+Houses (1,4), (3,4), (4,4). H shellback (1,3) 3 HP melee 2 (0,+1) → (1,4). B (3,3) → (3,4). P spitter
+(5,0) lob (4,4).
+
+- **Take the kills (bad).** S (3,0) bolts B (3,3) → dies. F (0,3) freezes H (E of her). Drowned: H
+  skips; P → (4,4) → glass 1. Final turn → won on glass 1. → 1 kill, glass −1. **bad ✓**
+- **Shove the beetle down (bad).** S bolts P (5,0), 2 E → dies. F freezes H. G (4,2) → (3,2), gusts S:
+  line (3,3), (3,4), (3,5): B (3,3) → (3,4) is a house → bump: B 2→1, house hit → glass 1. Drowned: H
+  skips; B hits (3,4) again → glass 0 → **lost**. **bad ✓** ("Glass hits 0")
+- **Shove the beetle sideways (best).** S bolts P → dies. F freezes H. G (4,2) → (4,3), gusts W: line
+  (3,3), (2,3), (1,3) farthest first: H frozen and braced → resists; (2,3) empty; B (3,3) → (2,3).
+  Drowned: H skips; B's swing (2,3)+(0,1) = (2,4) grass. Final turn → **won**, glass 2. **best ✓**
+  (F-3: B isn't actually "stopped" by H with a 1-tile gust.)
+
+### H. Situation 8 — The Maelstrom pulls (boss turn 3, glass 4, Calm)
+
+Mouth (2,2)–(3,3), M 3/8 HP. Ring = the 12 tiles around it, including (1,2) (G) and the diagonal
+(4,1) (B1). Houses (5,0), (0,5). B1 (4,1) → (3,1). B2 (5,1) melee (0,−1) → (5,0) house.
+
+- **All-in on the boss (bad).** S (5,3) bolts (3,3), 2 W, a footprint tile → M 3→1. Drowned: M acts
+  first: ring in reading order: B1 (4,1) eaten (kill), G (1,2) eaten (down; eating is not damage, so wright damage stays 0). B2 → (5,0) house →
+  glass 3. → wright lost, glass −1. **bad ✓**
+- **Step out, hit the boss (ok).** G (1,2) → (0,1) (out of the ring). S bolts M → 1. Drowned: M eats B1.
+  B2 → house → glass 3. → 1 kill, glass −1. **ok ✓**
+- **Step out, kill the outlier (best).** G → (0,1). S bolts (5,1), 2 N → B2 dies. Drowned: M eats B1.
+  → 2 kills, 0 damage, glass 4. **best ✓**
+
+### I. Situation 9 — Same turn, three upgrades (glass 5, Calm)
+
+Water (1,1), (3,1), (4,1), (1,2). Houses (1,0), (3,2), (3,5). Chasm (5,4), (5,5). B1 (1,1) melee
+(0,−1) → (1,0) house. B2 (3,1) → (3,2) house. B3 (3,4) → (3,5) house.
+
+- **Take Arc (best).** S (5,1) bolts (4,1), 1 W. Chain: (4,1) → W (3,1) depth 1. From (3,1): N (3,0) g,
+  E visited, S (3,2) house, W (2,1) ground → **Arc**: (2,1) is not ice/frozen/Siphon and (1,1) conducts →
+  jump to (1,1) depth 2. From (1,1): S (1,2) ✓ depth 3. Hits B2, B1 → both die. G (1,4) gusts E: line
+  (2,4), (3,4), (4,4): B3 → (4,4). Drowned: B3's swing (4,5) grass. → 2 kills, glass 5. **best ✓**
+- **Take Grounded (bad).** Same bolt: no jump → chain (4,1), (3,1) → B2 dies. Gust B3 → (4,4).
+  Drowned: B1 → (1,0) house → glass 4. → 1 kill, glass −1. **bad ✓**
+- **Take Squall (ok).** Bolt → B2 dies. G gusts E with 2 tiles: B3 (3,4) → (4,4) → (5,4) chasm → falls.
+  Drowned: B1 → house → glass 4. → 2 kills, glass −1. **ok ✓**
