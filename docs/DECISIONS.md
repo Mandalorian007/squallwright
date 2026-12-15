@@ -1,0 +1,27 @@
+# Decisions
+
+PM-only and append-only. Lanes propose decisions in their logs; the PM records them here. To reverse a decision, add a new one that supersedes it.
+
+## D-001 · Engine and delivery (2026-12-15)
+Stormwright is built on `@thunderclap-engine/engine` from npm (`^2.2.1`), never a local link. It ships as a static Vite build to GitHub Pages through GitHub Actions (`pages.yml`), repo `Mandalorian007/stormwright`, with `base: './'`.
+
+## D-002 · WebGPU only (2026-12-15)
+The engine has no fallback, so the game needs Chrome or Edge 113+ or Safari 26+. On anything else, show the engine's unsupported screen, styled in the game's palette and naming the browsers that work.
+
+## D-003 · Scaffold from Graveward (2026-12-15)
+Use Graveward's toolchain and process: pnpm 10, Node 22, TS strict, Vite, Vitest, Playwright, Biome, the check scripts (boundaries, public, dist), the e2e lock, hashed e2e ports, `pnpm gate` and the Biome PostToolUse hook. The layout is a flat `src/` (`rules/`, `content/`, `game/`, `scenes/`, `render/`, `fx/`, `ui/`, `audio/`, `stormwatch/`), with `@game/*` mapped to `src/*`.
+
+## D-004 · The rules are pure and deterministic (2026-12-15)
+`src/rules/` has no imports beyond itself and `src/content/` data types. The only randomness is `src/rules/rng.ts`, which wraps nothing from the engine so it runs in Node; it must match the engine's `createRandom` semantics only if a lane proves that's needed. `applyAction(state, action)` returns the new state plus an ordered event list, and the renderer animates events and never re-derives rules. The nine situations in `docs/situations.md` are the first scenario tests. Where the written rules and a situation's intended outcome disagree, the lane flags it and the PM rules on it here.
+
+## D-005 · Render approach is provisional: 3D orthographic diorama (2026-12-15)
+The design calls for a diorama of thick slate blocks lit only by lamps, charge and signal light. That fits real 3D (extruded blocks, point lights, bloom) under a fixed orthographic isometric camera better than flat painted sprites, and it lets us use the engine's Weather and Lightning, which need a depth camera. The render spike (wave 0) must confirm or overturn this with screenshots and measured frame times (desktop and a 667×375 phone viewport) before wave 1 builds on it.
+
+## D-006 · Daily storm is local (2026-12-15)
+Stormwatch has no daily or seed service. The Daily Squall seed is derived in the game from the UTC date (`stormwright-daily:v1:YYYY-MM-DD`), with no network. Stormwatch is an optional event reporter behind `src/stormwatch/config.ts`, which ships `null`. Onboarding to the hub (a manifest in the stormwatch repo) is deferred and needs the user's approval.
+
+## D-007 · No integration branch; fresh worktrees per round (2026-12-15)
+Lanes branch from current `main` into a fresh worktree each round (`ws/<lane>` or `ws/w<N>-<lane>`), and merge `main` into their branch before hand-back. The PM merges each lane into `main` with `--no-ff` as "Merge ws/<lane>: <player-facing change>", only after the gate passes on the merged result. Pages deploys from `main`.
+
+## D-008 · e2e ports and lock (2026-12-15)
+Stormwright's e2e ports are hashed per worktree into 5600–5999, and dev ports are assigned in each brief (5400–5599), so neither collides with the sibling games. The e2e lock is machine-wide and shared with the other Thunderclap games where their lock path allows, since they all compete for one GPU.
