@@ -16,4 +16,4 @@
 |---|---|---|---|
 | foundation | ws/foundation | merged | 258d64e |
 | rules-spec | ws/rules-spec | running | |
-| render-spike | ws/render-spike | running | |
+| render-spike | ws/render-spike | merged | 4efa5aa |
