@@ -1,0 +1,90 @@
+# Testing
+
+| Layer | Where | Proves | Who runs it |
+|---|---|---|---|
+| Rules unit | `src/rules/**/*.test.ts` | each rule, the seeded rng, determinism per seed | every lane (`pnpm check`) |
+| Situations | `src/rules/situations/*.test.ts` | the nine situations in `docs/situations.md` resolve as written (D-004) | every lane (`pnpm check`) |
+| Content | `src/content/*.test.ts` | ids unique and referenced; data matches `docs/design.md` | every lane |
+| Shell unit | `src/game/*.test.ts` | dev route parsing, palette | every lane |
+| Render (fake GPU) | `src/render/**/*.test.ts`, `src/fx/**/*.test.ts` | builds with no validation errors on the engine's fake device (`@thunderclap-engine/engine/testing`); draw-call budgets | every lane |
+| UI (happy-dom) | `src/ui/**/*.test.ts` | panels render; keyboard and pointer picks | every lane |
+| Scripts | `scripts/*.test.ts` | the boundary, public and lock checks catch what they should | every lane |
+| e2e | `tests/e2e/*.spec.ts` | the real game in headless WebGPU: boot, scenes, routes, fit, no console errors, no foreign requests | a lane runs its own specs; the PM runs the full suite on `main` |
+
+## e2e rules
+- Headless Chromium with `--enable-unsafe-webgpu`, plus `--use-angle=metal` on macOS.
+- **One browser run at a time on this machine:** every run takes the e2e lock (below). If the lock is held, wait. Never kill another lane's browser.
+- Ports are hashed per worktree (below), with `--strictPort`. Never reuse another worktree's server.
+- Wait on state (`expect` on `#app[data-scene]` or `data-ready`, or reads of `window.__sw`), never on sleeps or frame counts. Hold a game key across two frames.
+- The fixture (`tests/e2e/fixtures.ts`) fails any test that:
+  - logs a console error or a page error (unless the spec allows it with `allowErrors`);
+  - logs a `[layout]` warning, or leaves a layout overflow (`window.__swOverflows()`);
+  - asks for anything off the test server's origin. Such a request is aborted, so it never reaches the network.
+- Browser e2e runs locally only. CI runs `check` and `build`. `.github/workflows/e2e.yml` runs the suite by hand, for spot checks.
+- **The SwiftShader caveat:** without a GPU (GitHub's Linux runners, or a headless Linux box), Chromium falls back to SwiftShader, a software WebGPU.
+  - It is slow. Both sibling games saw their suites time out on it, so the frame-paced checks cannot be trusted there.
+  - It renders a little differently, so pixel checks may drift by a step.
+  - The macOS run on Metal is the real gate. A failure seen only under SwiftShader is a lead to check on Metal, not a verdict.
+
+## The e2e lock
+`scripts/e2e-lock.mjs` allows one browser run at a time across every checkout on the machine, and across the sibling games (D-008).
+- `playwright.config.ts` takes the lock when it loads, before the build and the servers start, so a second run waits in the queue and says every 30 s who it is waiting for.
+- The lock file is `<tmpdir>/graveward-e2e.lock`, the same file and JSON format as Graveward's copy of the script, so a Stormwright run and a Graveward run queue behind each other. A holder is recorded as `stormwright:<checkout>`.
+- A dead holder, a lock older than 45 minutes or a half-written file is taken over. The lock is released when the run exits.
+
+Commands and settings:
+- `pnpm e2e:lock` (or `node scripts/e2e-lock.mjs status`) shows who holds the lock and for how long.
+- `node scripts/e2e-lock.mjs run -- <cmd>` waits for a turn, then runs `<cmd>` inside it.
+- `E2E_NO_LOCK=1` skips the lock (CI only). `E2E_LOCK_FILE` moves it. `E2E_LOCK_WAIT_MINUTES` and `E2E_LOCK_STALE_MINUTES` tune it.
+
+## The gate
+`pnpm gate` is everything a branch must pass before it merges, in order. It stops at the first failure and prints a summary.
+1. `pnpm build`: typecheck, `vite build`, `scripts/check-dist.mjs`.
+2. `pnpm check`.
+3. The Playwright suite against that build, inside the lock.
+
+Extra arguments go to Playwright, so a lane runs `pnpm gate tests/e2e/<its spec>.ts`.
+
+## Servers and ports (D-008)
+Each run starts two web servers:
+- `vite preview` of the production build, which is what players get. Its env is pinned to `NODE_ENV=production`.
+- the dev server, with `NODE_ENV=development`, for the dev routes.
+
+Ports come from `tests/e2e/ports.ts`:
+- The bases are 5600 (preview) and 5601 (dev). The offset is 0 for the main checkout and a stable hash of the worktree path for a worktree, in steps of 2 up to 398. Every e2e port therefore falls in 5600–5999.
+- If a pair is taken, the run moves to the next free pair. `E2E_PORT_OFFSET` forces an offset.
+- Dev servers for looking (not e2e) use the brief's port, 5400–5599.
+- `E2E_SKIP_BUILD=1` reuses `dist/`.
+- A second Vite dev server will not start while one runs for the same checkout, so stop your own dev server before running e2e.
+
+## The kit (`tests/e2e/fixtures.ts`, `tests/e2e/helpers.ts`)
+- `test` and `expect` come from `fixtures.ts`, with the guards above.
+- `boot(page, url?)` opens the preview build (or `DEV_URL` plus a query) and waits for `#app[data-ready="true"]`.
+- `sw(page)` reads `window.__sw.state()` (dev only): `{ scene, ready, version }`.
+- `screen(page, name)` is `#app[data-scene="<name>"]` (`title`, `battle`, `dev:<name>`, `unsupported`).
+- `button(page, name)` finds a button by its words.
+- `frames(page)` waits two animation frames.
+- `pixel(page, x, y)` is the on-screen colour from a real screenshot, canvas included.
+- `shot(page, name)` writes `docs/design/screens/local/<name>.png` (git-ignored), once fonts and two frames have settled.
+
+## Dev routes (dev server only; inert in production)
+- `?scene=<name>` opens `title`, `battle` or `src/scenes/dev/<name>.ts` (owned by the lane that adds it), and marks `#app[data-scene="dev:<name>"]`.
+- `?seed=<n>`: the battle's seed. `?situation=<1-9>`: a rules situation. Both are parsed in `src/game/routes.ts`, handed to the battle scene, and wired by the battle lane.
+- `?nogpu`: the unsupported-WebGPU screen.
+- `window.__sw`: `{ state(), routes, ctx, start(), toTitle() }` (`src/game/dev.ts`).
+
+## Shell specs
+| Spec | Server | Covers |
+|---|---|---|
+| `smoke.spec.ts` | preview + dev | See the list below. |
+
+`smoke.spec.ts` covers:
+- The title boots with a version stamp, the boot splash gone, and no `__sw`.
+- Start, and Enter, open the battle once.
+- Both bundled faces load, from the game's origin only.
+- The dev routes are inert in the build.
+- The build loads under `/stormwright/`.
+- The probe sees title, then battle.
+- `?scene`, `?seed` and `?situation` reach the shell.
+- `?nogpu` shows the palette's unsupported screen, which names the browsers that work.
+- The title fits 1280×720 and 667×375, with Start at 44 px or more and the field showing exactly deep sea (`#0c1819`).
