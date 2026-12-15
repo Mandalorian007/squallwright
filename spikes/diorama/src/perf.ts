@@ -34,7 +34,8 @@ export interface SpikeProbe {
   ready: boolean;
   mode: string;
   error: string | null;
-  start(): void;
+  /** Begin a window; `gpu` also samples `renderer.timing` every frame (default true). */
+  start(gpu?: boolean): void;
   stop(): PerfReport;
   [k: string]: unknown;
 }
@@ -81,14 +82,14 @@ export function installPerf(mode: string, renderer: Renderer | null): SpikeProbe
     ready: false,
     mode,
     error: null,
-    start() {
+    start(gpuOn = true) {
       n = 0;
       g = 0;
       c = 0;
       last = 0;
       t0 = performance.now();
       recording = true;
-      if (renderer) renderer.timingEvery = 1;
+      if (renderer) renderer.timingEvery = gpuOn ? 1 : 0;
     },
     stop() {
       recording = false;

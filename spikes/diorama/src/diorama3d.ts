@@ -398,8 +398,9 @@ export async function startDiorama(root: HTMLElement): Promise<void> {
     }
     return t1 >= t0 && t1 >= 0 ? t0 : Infinity;
   };
+  /** Pick box top: a house's roof blocks the tiles behind it, except while seeing through. */
   const colTop = (tile: Tile) =>
-    tile.kind === 'house' ? tile.top + HOUSE_H + ROOF_H : tile.kind === 'water' ? WATER_Y : tile.kind === 'chasm' ? LAND_Y : tile.top;
+    tile.kind === 'house' && !seeThrough ? tile.top + HOUSE_H + ROOF_H : tile.kind === 'water' ? WATER_Y : tile.kind === 'chasm' ? LAND_Y : tile.top;
   /** Pick box bottom: a chasm is picked by a lid at land height, not down at the sea. */
   const colBottom = (tile: Tile) => (tile.kind === 'chasm' ? LAND_Y - 0.02 : SEA_Y);
   /** The point a tile's centre is drawn at (its top; a chasm's lid). */
@@ -424,10 +425,13 @@ export async function startDiorama(root: HTMLElement): Promise<void> {
     const d = ray.dir;
     let best = Infinity;
     let bestTile: Tile | null = null;
-    for (const u of units) {
+    // Units first (their silhouette box); faded units while seeing through don't catch taps.
+    for (const u of seeThrough ? [] : units) {
       const tile = tileAt(u.x, u.z)!;
-      const h = u.kind === 'wren' || u.kind === 'hesper' ? 0.95 : 0.5;
-      const tt = slab(o, d, [wx(u.x) - 0.4, tile.top, wz(u.z) - 0.4], [wx(u.x) + 0.4, tile.top + h, wz(u.z) + 0.4]);
+      const tall = u.kind === 'wren' || u.kind === 'hesper';
+      const r = tall ? 0.22 : 0.36;
+      const h = tall ? 0.95 : 0.42;
+      const tt = slab(o, d, [wx(u.x) - r, tile.top, wz(u.z) - r], [wx(u.x) + r, tile.top + h, wz(u.z) + r]);
       if (tt < best) {
         best = tt;
         bestTile = tile;

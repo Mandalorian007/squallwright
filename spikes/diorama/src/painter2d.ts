@@ -346,7 +346,7 @@ export async function startPainter(root: HTMLElement): Promise<void> {
   const pick = (cx: number, cy: number): { tile: Tile; how: 'unit' | 'probe' | 'nearest' } | null => {
     surface.clientToLogical(cx, cy, logical);
     camera.screenToWorld(logical.x, logical.y, 0, world);
-    for (let i = 0; i < units.length; i++) {
+    for (let i = 0; i < (seeThrough ? 0 : units.length); i++) {
       const s = unitSprites[i]!;
       if (Math.abs(world.x - s.x) < 22 && world.y < s.y + SPR / 2 - 24 && world.y > s.y - 10) return { tile: tileAt(units[i]!.x, units[i]!.z)!, how: 'unit' };
     }
