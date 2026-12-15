@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Stormwright render spike</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0c1819; overflow: hidden; }
+      #app { position: fixed; inset: 0; }
+      #mode { position: fixed; top: 8px; left: 8px; z-index: 10; font: 12px system-ui, sans-serif; color: #ddd2b3; opacity: 0.75; }
+      #mode a { color: #ffc56b; }
+      body.shot #mode { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="mode"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "stormwright-diorama-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Wave-0 render spike: the 3D orthographic diorama vs the 2D iso painter, measured.",
+  "scripts": {
+    "dev": "vite --port 5402 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit",
+    "measure": "node scripts/e2e-lock.mjs run -- node scripts/measure.mjs"
+  },
+  "dependencies": {
+    "@thunderclap-engine/engine": "^2.2.1"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "playwright": "^1.64.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  },
+  "packageManager": "pnpm@10.27.0",
+  "engines": { "node": ">=22" }
+}
