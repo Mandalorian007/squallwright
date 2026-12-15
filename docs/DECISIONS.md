@@ -28,3 +28,12 @@ Stormwright's e2e ports are hashed per worktree into 5600–5999, and dev ports 
 
 ## D-009 · Shell look and shared lock (2026-12-15)
 The title and shell use tonemap `none`, because ACES crushed the deep sea to near black. Post settings for the battle belong to the board lane and are settled by the render spike. The e2e lock reuses Graveward's `graveward-e2e.lock`. Renaming it to a neutral `thunderclap-e2e.lock` across all the games is deferred: it would mean editing the sibling repos, which are read-only to this project.
+
+## D-010 · Render approach settled: 3D orthographic diorama (2026-12-15, supersedes D-005's provisional status)
+The render spike (`docs/research/render-spike.md`) confirmed D-005. 3D gives real block sides, lower water, lamp falloff, shadows and the engine's `Weather` and `Lightning`. On an M4 it costs about 1.2–2.1 ms of GPU time per frame, at both 1280×720 and 667×375. Follow-ups for wave 1:
+- The tile-to-tile charge arc is built by the game, because the engine's `Lightning` only strikes from the sky.
+- A tap snaps to the nearest legal tile when a tile centre is hidden.
+- Hold-to-see-through fades houses, units and hills.
+- The Drowned's eye glow counts as Signal light, and nothing else may glow.
+- The spike's look is too bright and minty. Wave 1 must push it toward the design: dark wet slate, desaturated moss and a black sea, so the lamps and lightning carry the scene.
+- Measuring on a real phone remains an open risk until M1.
