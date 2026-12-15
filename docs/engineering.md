@@ -10,17 +10,18 @@
 
 | Command | Runs |
 |---|---|
-| `pnpm check` | typecheck (three configs, below), lint, `check:boundaries`, `check:public`, unit tests |
+| `pnpm check` | typecheck (four configs, below), lint, `check:boundaries`, `check:public`, unit tests |
 | `pnpm build` | typecheck, `vite build` to `dist/`, `check:dist` |
 | `pnpm gate` | build, then check, then the e2e suite inside the lock (`docs/testing.md`) |
 | `pnpm fix` | Biome with `--write` |
 
-The typecheck runs three configs:
-- `tsconfig.json` covers the game.
+The typecheck runs four configs:
+- `tsconfig.json` covers the game, without its tests.
+- `tsconfig.test.json` covers the game's unit tests, which may also use `node:` modules (fixture files, golden values).
 - `tsconfig.node.json` covers the configs, scripts and e2e.
 - `tsconfig.rules.json` covers `src/rules/` with no DOM library and no ambient types, so the compiler rejects a browser global in the rules.
 
-`spikes/` is out of all three, and out of Biome, Vite and Vitest. Each spike is a standalone package with its own `pnpm install`, not part of the workspace. `check:public` still scans the spikes.
+`spikes/` is out of all four, and out of Biome, Vite and Vitest. Each spike is a standalone package with its own `pnpm install`, not part of the workspace. `check:public` still scans the spikes.
 
 ## The checks
 - **`check:boundaries`** (`scripts/check-boundaries.mjs`, D-004):

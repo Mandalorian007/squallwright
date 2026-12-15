@@ -18,5 +18,5 @@
     }
   },
   "include": ["globals.d.ts", "src"],
-  "exclude": ["node_modules", "dist", "spikes"]
+  "exclude": ["node_modules", "dist", "spikes", "src/**/*.test.ts"]
 }
