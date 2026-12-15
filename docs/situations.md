@@ -237,4 +237,4 @@ Units: S(5,1) · G(1,4) · F(0,3) · B1 beetle (1,1) m:(0,-1) · B2 beetle (3,1)
 
 ---
 
-**Note for the engine:** a few of these lines were scripted by hand for the board and simplify the rules a little. Example: in 4, "Gust the whole row east", one gust moves two units different distances. When the real engine resolves these, treat the outcome ratings as the spec, and flag any line where the rules as written give a different result.
+**Note for the engine:** a few of these lines were scripted by hand for the board and may simplify the rules a little. When the real engine resolves these, treat the outcome ratings as the spec, and flag any line where the rules as written give a different result.
