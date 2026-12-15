@@ -181,6 +181,8 @@ export async function startPainter(root: HTMLElement): Promise<void> {
     post: {
       bloom: { enabled: true, intensity: 0.7, threshold: 1.0, knee: 0.35, scatter: 0.65 },
       mist: { enabled: false },
+      // On by default in the engine's settings: a radial glow from a top-right source.
+      godRays: { enabled: false },
     },
   });
   if (!ctx) {
