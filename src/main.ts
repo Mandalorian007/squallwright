@@ -1,0 +1,116 @@
+/**
+ * Boot: the engine, then the scene stack, which opens the title (Start goes to the battle).
+ *
+ * Without WebGPU the engine shows its unsupported screen (which names the browsers that work),
+ * restyled in the game's palette by game/styles.ts, and nothing else runs.
+ *
+ * Dev routes (inert in production builds; game/routes.ts):
+ *   ?scene=<name>      `title`, `battle`, or `scenes/dev/<name>.ts` (each lane adds its own;
+ *                      no registration)
+ *   ?seed=<n>          the battle's seed
+ *   ?situation=<1-9>   a rules situation for the battle (parsed; the battle lane wires it)
+ *   ?nogpu             show the unsupported-WebGPU screen
+ *   window.__sw        the probe: state(), routes, ctx, start(), toTitle() (game/dev.ts)
+ *
+ * `#app` carries `data-version` (package version + short commit), `data-ready="true"` once the
+ * first scene is up, and `data-scene` (title, battle, dev:<name>) for the tests.
+ */
+import './game/fonts';
+import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
+import type { Scene } from '@thunderclap-engine/engine/core';
+import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { exposeDev, exposeOverflows } from './game/dev';
+import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
+import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
+import { ensureShellStyles } from './game/styles';
+import { createBattleScene } from './scenes/battle';
+import { createTitleScene } from './scenes/title';
+
+type DevSceneModule = { default: (ctx: SwCtx, routes: DevRoutes) => Scene<unknown, Frame, Camera> };
+
+async function main(root: HTMLElement): Promise<void> {
+  const routes = import.meta.env.DEV ? parseDevRoutes(location.search) : NO_ROUTES;
+  // Before createGame: the unsupported screen it may show is restyled by this sheet.
+  ensureShellStyles(document);
+
+  const ctx = await createGame(engineOptions(root, { forceUnsupported: routes.noGpu }));
+  // No WebGPU: the engine has already shown its screen.
+  if (!ctx) {
+    dropBootShell();
+    root.dataset.scene = 'unsupported';
+    return;
+  }
+
+  const show = async (scene: Scene<unknown, Frame, Camera>, name: string) => {
+    ctx.stack.clear();
+    await ctx.stack.push(scene);
+    root.dataset.scene = name;
+  };
+  const toBattle = () =>
+    show(createBattleScene(ctx, { seed: routes.seed, situation: routes.situation }), 'battle');
+  const toTitle = () =>
+    show(
+      createTitleScene(ctx, {
+        version: __APP_VERSION__,
+        onStart: () => void toBattle(),
+      }),
+      'title',
+    );
+
+  exposeOverflows(ctx);
+  if (import.meta.env.DEV) {
+    exposeDev({
+      state: () => ({
+        scene: root.dataset.scene ?? null,
+        ready: root.dataset.ready === 'true',
+        version: root.dataset.version ?? '',
+      }),
+      routes,
+      ctx,
+      start: toBattle,
+      toTitle,
+    });
+  }
+
+  let opened = false;
+  if (import.meta.env.DEV && routes.scene) {
+    if (routes.scene === 'battle') {
+      await toBattle();
+      opened = true;
+    } else if (routes.scene !== 'title') {
+      const mods = import.meta.glob<DevSceneModule>('./scenes/dev/*.ts');
+      const load = mods[`./scenes/dev/${routes.scene}.ts`];
+      if (load) {
+        await show((await load()).default(ctx, routes), `dev:${routes.scene}`);
+        opened = true;
+      } else {
+        const known = Object.keys(mods).join(', ') || 'none';
+        console.warn(`no dev scene "${routes.scene}"; known: ${known}`);
+      }
+    }
+  }
+  if (!opened) await toTitle();
+
+  ctx.loop.start();
+  dropBootShell();
+  root.dataset.ready = 'true';
+}
+
+/** The HTML's own name and loading line (index.html), up until the game draws. */
+function dropBootShell(): void {
+  document.getElementById('sw-boot')?.remove();
+}
+
+const root = document.getElementById('app');
+if (!root) throw new Error('#app missing');
+// Which build this is, for a bug report and for the tests ("0.0.1+abc1234").
+root.dataset.version = __APP_VERSION__;
+main(root).catch((err: unknown) => {
+  console.error(err);
+  dropBootShell();
+  // The engine shows its own message for the cases it knows; anything else gets the crash card.
+  if (root.querySelector('.engine-msg')) return;
+  const card = installCrashScreen({ root, title: GAME_TITLE, reload: () => location.reload() });
+  card.report(err, { fatal: true });
+  card.dispose();
+});
