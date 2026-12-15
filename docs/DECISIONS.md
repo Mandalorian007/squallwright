@@ -25,3 +25,6 @@ Lanes branch from current `main` into a fresh worktree each round (`ws/<lane>` o
 
 ## D-008 · e2e ports and lock (2026-12-15)
 Stormwright's e2e ports are hashed per worktree into 5600–5999, and dev ports are assigned in each brief (5400–5599), so neither collides with the sibling games. The e2e lock is machine-wide and shared with the other Thunderclap games where their lock path allows, since they all compete for one GPU.
+
+## D-009 · Shell look and shared lock (2026-12-15)
+The title and shell use tonemap `none`, because ACES crushed the deep sea to near black. Post settings for the battle belong to the board lane and are settled by the render spike. The e2e lock reuses Graveward's `graveward-e2e.lock`. Renaming it to a neutral `thunderclap-e2e.lock` across all the games is deferred: it would mean editing the sibling repos, which are read-only to this project.
