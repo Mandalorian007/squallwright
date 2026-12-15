@@ -201,3 +201,96 @@ describe('check-boundaries', () => {
     expect(run({ 'scripts/x.mjs': `${rnd}();\nimport { y } from '../src/scenes/y';` })).toEqual([]);
   });
 });
+
+describe('the controller (C9)', () => {
+  const save = `${eng}/save`;
+  const withSave = new Set([...entry, save]);
+
+  it('passes a controller on rules, content and the save entry', () => {
+    expect(
+      run(
+        {
+          'src/game/controller/controller.ts': [
+            `import { createSaveStore } from '${save}';`,
+            `import type { RulesApi } from '../../rules/types';`,
+            `import { createRng } from '@game/rules/rng';`,
+            `import { content } from '../../content/index';`,
+            `import { replay } from './replay';`,
+            'export const DEV = import.meta.env.DEV;',
+          ].join('\n'),
+          'src/game/controller/replay.ts': 'export const replay = 1;',
+          'src/game/controller/controller.test.ts': `import { it } from 'vitest';\nimport { x } from 'node:fs';`,
+          'src/rules/types.ts': 'export type RulesApi = 1;',
+          'src/rules/rng.ts': 'export const createRng = 1;',
+          'src/content/index.ts': 'export const content = 1;',
+          'src/scenes/battle.ts': `import { createController } from '../game/controller';`,
+          'src/main.ts': `import { replay } from '@game/game/controller/replay';`,
+        },
+        withSave,
+      ),
+    ).toEqual([]);
+  });
+
+  it('flags another engine entry, a package or another folder of the game', () => {
+    const p = run(
+      {
+        'src/game/controller/a.ts': [
+          `import { SceneStack } from '${eng}/core';`,
+          `import { z } from 'zod';`,
+          `import { PALETTE } from '../palette';`,
+          `import { draw } from '../../render/board';`,
+        ].join('\n'),
+        'src/game/palette.ts': 'export const PALETTE = 1;',
+        'src/render/board.ts': 'export const draw = 1;',
+      },
+      withSave,
+    );
+    expect(p.map((s) => s.split('  ')[0])).toEqual([
+      'src/game/controller/a.ts:1',
+      'src/game/controller/a.ts:2',
+      'src/game/controller/a.ts:3',
+      'src/game/controller/a.ts:4',
+    ]);
+    expect(p[0]).toContain('controller/ may use only');
+    expect(p[1]).toContain('imports no package');
+    expect(p[2]).toContain('controller/ imports only');
+    expect(p[3]).toContain('controller/ imports only');
+    // Tests may use vitest and node builtins, nothing else.
+    expect(run({ 'src/game/controller/a.test.ts': `import { z } from 'zod';` })).toHaveLength(1);
+  });
+
+  it('flags the DOM in controller code, not in its tests', () => {
+    const p = run({
+      'src/game/controller/a.ts': [
+        'const w = window.innerWidth;',
+        `// document in a comment is fine`,
+        `const el = document.createElement('div');`,
+        'requestAnimationFrame(() => {});',
+      ].join('\n'),
+    });
+    expect(p.map((s) => s.split('  ')[0])).toEqual([
+      'src/game/controller/a.ts:1',
+      'src/game/controller/a.ts:3',
+      'src/game/controller/a.ts:4',
+    ]);
+    expect(p.every((s) => s.includes('the DOM'))).toBe(true);
+    expect(run({ 'src/game/controller/a.test.ts': 'document.body;' })).toEqual([]);
+  });
+
+  it('keeps the presentation, rules and content from importing the controller', () => {
+    const files: Record<string, string> = {
+      'src/game/controller/index.ts': 'export const createController = 1;',
+    };
+    for (const area of ['render', 'fx', 'ui', 'audio', 'stormwatch']) {
+      files[`src/${area}/a.ts`] = `import { createController } from '../game/controller';`;
+    }
+    files['src/rules/a.ts'] = `import type { C } from '@game/game/controller/index';`;
+    const p = run(files);
+    for (const area of ['render', 'fx', 'ui', 'audio', 'stormwatch']) {
+      expect(p.some((s) => s.startsWith(`src/${area}/a.ts:1`) && s.includes('only scenes'))).toBe(
+        true,
+      );
+    }
+    expect(p.some((s) => s.startsWith('src/rules/a.ts:1') && s.includes('only scenes'))).toBe(true);
+  });
+});
