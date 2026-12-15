@@ -20,4 +20,4 @@ Each wave ends with a critic pass. No build is shown to the user without measure
 
 ## Waves
 - **Wave 0** (`docs/workstreams/_wave0.md`): foundation, rules-spec, render-spike.
-- **Wave 1** (M1): planned once wave 0 is merged. Likely lanes are rules-core, board, units, fx-weather, hud, input-camera, content-reedwater, audio and critic.
+- **Wave 1** (M1, `docs/workstreams/_wave1.md`): rules-core, content, controller, board, units, fx, hud, audio, battle; then a critic.

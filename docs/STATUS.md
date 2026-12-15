@@ -1,7 +1,7 @@
 # Status
 
 ## Now
-2026-12-15: Wave 0 running. foundation is merged (258d64e), gate green, deployed to https://mandalorian007.github.io/stormwright/ (title screen only). rules-spec and render-spike are still running.
+2026-12-15: Wave 0 is merged: foundation, render-spike (3D diorama, D-010) and rules-spec (accepted, D-011). Wave 1 (M1, one true battle) launched with 9 lanes. Live site: title screen only.
 
 ## What is checked, and how
 - `pnpm gate` on main: build, check (31 unit tests), and e2e (10 smoke tests) all pass.
@@ -14,6 +14,13 @@
 ## Lanes
 | Lane | Branch | State | Last hash |
 |---|---|---|---|
-| foundation | ws/foundation | merged | 258d64e |
-| rules-spec | ws/rules-spec | running | |
-| render-spike | ws/render-spike | merged | 4efa5aa |
+| foundation, render-spike, rules-spec | (wave 0) | merged | 258d64e, 4efa5aa, f44f9d7 |
+| rules-core | ws/rules-core | running | |
+| content | ws/content | running | |
+| controller | ws/controller | running | |
+| board | ws/board | running | |
+| units | ws/units | running | |
+| fx | ws/fx | running | |
+| hud | ws/hud | running | |
+| audio | ws/audio | running | |
+| battle | ws/battle | running | |
