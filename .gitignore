@@ -1,7 +1,14 @@
 node_modules/
 dist/
+/build/
+*.zip
 .DS_Store
+.env
+.env.*
 *.log
-.env*
-docs/design/screens/local/
+test-results/
+playwright-report/
+.vite/
+coverage/
 .claude/worktrees/
+docs/design/screens/local/
