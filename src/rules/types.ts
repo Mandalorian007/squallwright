@@ -535,6 +535,10 @@ export interface BattleSetup {
   glass: number;
   glassMax: number;
   upgrades: UpgradeId[];
+  /** Overrides content.regions[map.region].deck (situations and dev scenes have no region). */
+  deck?: { kind: WeatherKind; count: number }[];
+  /** Overrides content.regions[map.region].enemyPool. */
+  enemyPool?: { def: UnitDefId; weight: number }[];
   /**
    * Optional mid-battle start (situations): skips deploy and the first telegraph and starts in
    * the player phase of `turn` with exactly these units, intents, spawns and card.

@@ -716,7 +716,7 @@ Mouth (2,2)–(3,3), M 3/8 HP. Ring = the 12 tiles around it, including (1,2) (G
 (4,1) (B1). Houses (5,0), (0,5). B1 (4,1) → (3,1). B2 (5,1) melee (0,−1) → (5,0) house.
 
 - **All-in on the boss (bad).** S (5,3) bolts (3,3), 2 W, a footprint tile → M 3→1. Drowned: M acts
-  first: ring in reading order: B1 (4,1) eaten (kill), G (1,2) eaten (down, 3 damage). B2 → (5,0) house →
+  first: ring in reading order: B1 (4,1) eaten (kill), G (1,2) eaten (down; eating is not damage, so wright damage stays 0). B2 → (5,0) house →
   glass 3. → wright lost, glass −1. **bad ✓**
 - **Step out, hit the boss (ok).** G (1,2) → (0,1) (out of the ring). S bolts M → 1. Drowned: M eats B1.
   B2 → house → glass 3. → 1 kill, glass −1. **ok ✓**
