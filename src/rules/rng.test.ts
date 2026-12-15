@@ -24,7 +24,9 @@ describe('rng', () => {
   test('golden stream is frozen (saves and the Daily Squall depend on it)', () => {
     expect(hashString('stormwright')).toBe(3944141271);
     expect(hashString('')).toBe(2166136261);
-    expect(draw(createRng('stormwright'), 4)).toEqual([427158020, 911160487, 3372008055, 3761216280]);
+    expect(draw(createRng('stormwright'), 4)).toEqual([
+      427158020, 911160487, 3372008055, 3761216280,
+    ]);
     expect(draw(createRng(42), 2)).toEqual([1028872839, 2516511472]);
     expect(draw(fork(createRng('p'), 'ai'), 2)).toEqual([2172055058, 2787770671]);
   });
@@ -85,7 +87,12 @@ describe('rng', () => {
     expect(() => nextInt(st, 4, 3)).toThrow(RangeError);
     expect(['x', 'y', 'z']).toContain(pick(st, ['x', 'y', 'z']));
     expect(() => pick(st, [])).toThrow(RangeError);
-    expect(pickWeighted(st, [{ item: 'only', weight: 0 }, { item: 'w', weight: 1 }])).toBe('w');
+    expect(
+      pickWeighted(st, [
+        { item: 'only', weight: 0 },
+        { item: 'w', weight: 1 },
+      ]),
+    ).toBe('w');
     const arr = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
     const shuffled = shuffle(createRng('sh'), [...arr]);
     expect([...shuffled].sort((a, b) => a - b)).toEqual(arr);

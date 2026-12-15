@@ -314,14 +314,7 @@ export type DamageSource =
 export type Cause = 'move' | 'gust' | 'crosswind' | 'draft' | 'weather' | 'slide';
 
 export type BattleStep =
-  | 'deploy'
-  | 'telegraph'
-  | 'almanac'
-  | 'player'
-  | 'weather'
-  | 'drowned'
-  | 'surface'
-  | 'roundEnd';
+  'deploy' | 'telegraph' | 'almanac' | 'player' | 'weather' | 'drowned' | 'surface' | 'roundEnd';
 
 export type GameEvent =
   // flow
@@ -344,7 +337,13 @@ export type GameEvent =
   /** One forced step of `unit` from `from` to `to`. */
   | { type: 'push'; unit: UnitId; from: Coord; to: Coord; dir: Dir; cause: Cause }
   /** The unit could not be moved (braced, frozen, boss). */
-  | { type: 'pushResisted'; unit: UnitId; at: Coord; dir: Dir; reason: 'braced' | 'frozen' | 'boss' }
+  | {
+      type: 'pushResisted';
+      unit: UnitId;
+      at: Coord;
+      dir: Dir;
+      reason: 'braced' | 'frozen' | 'boss';
+    }
   /** Stopped at the board edge: nothing happens (no damage). */
   | { type: 'pushEdge'; unit: UnitId; at: Coord; dir: Dir }
   | {
@@ -375,7 +374,13 @@ export type GameEvent =
     }
   | { type: 'death'; unit: UnitId; at: Coord; side: Side; def: UnitDefId }
   | { type: 'wrightDown'; unit: UnitId }
-  | { type: 'houseHit'; at: Coord; cause: DamageSource | 'flood'; glassBefore: number; glassAfter: number }
+  | {
+      type: 'houseHit';
+      at: Coord;
+      cause: DamageSource | 'flood';
+      glassBefore: number;
+      glassAfter: number;
+    }
   // cold (R-8)
   | { type: 'freeze'; unit: UnitId; at: Coord; cause: 'rime' | 'frost' }
   | { type: 'thaw'; unit: UnitId; at: Coord; cause: 'roundEnd' | 'shatter' }
@@ -557,7 +562,11 @@ export interface BattleSetup {
 // their arguments and use no clock, DOM or Math.random.
 // ---------------------------------------------------------------------------------------------
 
-export type NewRun = (opts: { seed: string; mode: 'standard' | 'daily'; date: string | null }) => GameState;
+export type NewRun = (opts: {
+  seed: string;
+  mode: 'standard' | 'daily';
+  date: string | null;
+}) => GameState;
 export type NewBattle = (setup: BattleSetup) => BattleState;
 export type ApplyAction = (state: GameState, action: Action) => ApplyResult;
 /** Same result as applyAction, on a copy (R-13.3). */
