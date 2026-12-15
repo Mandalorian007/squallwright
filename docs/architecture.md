@@ -14,8 +14,8 @@ Companions: [rules.md](rules.md) (what the rules do), [`src/rules/types.ts`](../
 |---|---|---|---|---|
 | `src/rules/` | The pure rules: state, actions, events, rng, AI. Runs in Node. | rules-core | never | never |
 | `src/content/` | Data: units, abilities, upgrades, maps, regions and decks, as JSON plus a typed loader. | content-reedwater | never | never |
-| `src/controller/` | The battle and run controller: holds `GameState`, history, undo, the preview cache, saving, and the event queue the view plays. **New folder** (see Requests). | battle | `save` only | never |
 | `src/game/` | The shell: engine options, palette, fonts, styles, routes (foundation). | PM | yes | yes |
+| `src/game/controller/` | The battle and run controller: holds `GameState`, history, undo, the preview cache, saving, and the event queue the view plays. No DOM, no render. | battle | `save` only | never |
 | `src/scenes/` | Scenes on the engine stack: title, battle, run map, dev scenes. Wires controller → render/ui/fx/audio and input → controller. | battle | yes | yes |
 | `src/render/` | The diorama: board, tiles, units, telegraphs, camera. Draws a state; plays events. | board | yes | canvas |
 | `src/fx/` | Weather and impact effects (rain, gust, frost, lightning arcs, splashes). | board / fx | yes | no |
@@ -64,7 +64,7 @@ Rules, enforced by `scripts/check-boundaries.mjs` and the compilers:
 | **C7** | Situations | `src/rules/situations/fixtures.ts` | `SITUATIONS: Situation[]`, `setupOf(situation, line): BattleSetup` |
 | **C8** | Save format | controller | `{ version: 1, state: GameState }` in the engine save store |
 | **C9** | Import boundaries | §2; `scripts/check-boundaries.mjs` | |
-| **C10** | Controller API | `src/controller/` | §5 |
+| **C10** | Controller API | `src/game/controller/` | §5 |
 
 ### C2: the rules API (exact signatures)
 
@@ -164,6 +164,6 @@ interface Controller {
 
 ## 8. Requests this document makes
 
-- `src/controller/` is a new folder: the PM must add it to the plan and to the boundary script's
-  rules (controller may import rules, content and the engine `save` entry only).
+- `src/game/controller/` sits inside the shell folder (the brief names `game` as the controller). The
+  boundary script should hold it to rules, content and the engine `save` entry, with no DOM.
 - `src/rules/index.ts` (the `createRules` implementation) is wave 1's (rules-core).
