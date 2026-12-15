@@ -37,3 +37,15 @@ The render spike (`docs/research/render-spike.md`) confirmed D-005. 3D gives rea
 - The Drowned's eye glow counts as Signal light, and nothing else may glow.
 - The spike's look is too bright and minty. Wave 1 must push it toward the design: dark wet slate, desaturated moss and a black sea, so the lamps and lightning carry the scene.
 - Measuring on a real phone remains an open risk until M1.
+
+## D-011 · Rules spec and contracts accepted (2026-12-15)
+`docs/rules.md` (R-1 to R-15), `docs/architecture.md` (C1–C10) and `src/rules/types.ts` are accepted as contracts. Further details:
+- **Proposals:** P-01 to P-40 (rules.md §16) are accepted as written.
+- **Contradictions:** X-1 to X-8 (§17) take the recommended readings.
+- **Situation fixes:** F-1 to F-7 (§18) are accepted. The added Rime moves in situations 2 and 4, the wording fix for situation 7 and the Calm cards for situations 6, 8 and 9 go into `docs/situations.md` (rules-core edits that text).
+- **Defaults pending the user:** the following stand until the user says otherwise.
+  - Glass refills +1 after a clean battle (Q-3).
+  - A downed wright is out for that battle only (Q-4).
+  - Rime is orthogonal (Q-6).
+  - Run length (Q-1), charge cores (Q-2), the rename of Osric's "Squall" upgrade (Q-5) and the bosses (Q-7) are asked of the user. None of them blocks M1.
+- **C11 added:** the view layers in `src/game/view.ts`. The scene owns the event queue and drives render, fx, ui and audio through it. The views never call rules or the controller.

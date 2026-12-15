@@ -1,7 +1,7 @@
 # Stormwright: architecture and contracts
 
-Status: **proposed by rules-spec (wave 0), pending PM acceptance.** Once accepted, the contracts
-(C1–C10) are PM-owned: lanes propose changes under Requests, they don't make them.
+Status: **accepted by the PM (D-011, 2026-12-15).** The contracts
+(C1–C11) are PM-owned: lanes propose changes under Requests, they don't make them.
 
 Companions: [rules.md](rules.md) (what the rules do), [`src/rules/types.ts`](../src/rules/types.ts)
 (the types), [DECISIONS.md](DECISIONS.md) (D-004 pure rules, D-006 Daily Squall).
@@ -65,6 +65,7 @@ Rules, enforced by `scripts/check-boundaries.mjs` and the compilers:
 | **C8** | Save format | controller | `{ version: 1, state: GameState }` in the engine save store |
 | **C9** | Import boundaries | §2; `scripts/check-boundaries.mjs` | |
 | **C10** | Controller API | `src/game/controller/` | §5 |
+| **C11** | View layers | `src/game/view.ts` (PM-owned, types only) | `RenderLayer`, `FxLayer`, `UiLayer`, `AudioLayer`, `Pick`, `UiIntent`; the scene drives them |
 
 ### C2: the rules API (exact signatures)
 
