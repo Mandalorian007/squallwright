@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Stormwright</title>
+    <!-- Share cards: og:url must be absolute. No og:image yet (a captured title card comes later). -->
+    <meta name="description" content="Three wrights hold back the Drowned by aiming the storm, while the valley's storm-glass falls with every house that's hit. A free turn-based weather tactics game that plays in your browser." />
+    <meta name="theme-color" content="#0c1819" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Stormwright" />
+    <meta property="og:title" content="Stormwright" />
+    <meta property="og:description" content="Three wrights hold back the Drowned by aiming the storm. A free turn-based weather tactics game in your browser." />
+    <meta property="og:url" content="https://mandalorian007.github.io/stormwright/" />
+    <meta name="twitter:card" content="summary" />
+    <!-- A lamp-gold bolt on deep sea, drawn inline: no image file, no /favicon.ico request. -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1819'/%3E%3Cpath d='M18 4 8 18h7l-2 10 11-15h-7z' fill='%23ffc56b' stroke='%23091213' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0c1819;
+        overflow: hidden;
+        touch-action: none;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+      /* The name and a loading line, shown by the HTML alone while the scripts download (main.ts
+         removes it once the title is up). The game's face replaces the fallback when it loads. */
+      #sw-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background: #0c1819;
+        color: #e6e0cf;
+        font-family: 'Instrument Sans', system-ui, sans-serif;
+        text-align: center;
+        pointer-events: none;
+      }
+      #sw-boot h1 {
+        margin: 0;
+        font: 900 clamp(56px, 17vmin, 184px) / 0.9 'Big Shoulders Display', 'Arial Narrow',
+          sans-serif;
+        text-transform: uppercase;
+      }
+      #sw-boot p {
+        margin: 0;
+        font-size: 14px;
+        color: #ddd2b3;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <div id="sw-boot">
+        <h1>Stormwright</h1>
+        <p>The storm is gathering…</p>
+      </div>
+    </main>
+    <noscript>Stormwright needs JavaScript and a browser with WebGPU.</noscript>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

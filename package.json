@@ -1,0 +1,45 @@
+{
+  "name": "stormwright",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Stormwright: a turn-based weather tactics game. Three storm-wrights defend a drowned coast on 8x8 isometric boards by reading the Almanac and aiming the weather. Browser game (WebGPU) on the Thunderclap engine.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "pnpm typecheck && vite build && node scripts/check-dist.mjs",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.rules.json",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "fix": "biome check --write .",
+    "check": "pnpm typecheck && pnpm lint && pnpm check:boundaries && pnpm check:public && pnpm test",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:public": "node scripts/check-public.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
+    "e2e:lock": "node scripts/e2e-lock.mjs status",
+    "gate": "node scripts/gate.mjs"
+  },
+  "dependencies": {
+    "@fontsource/big-shoulders-display": "^5.3.1",
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@thunderclap-engine/engine": "^2.2.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.4",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.6.6",
+    "@webgpu/types": "^0.1.74",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5",
+    "vitest": "^5.0.5"
+  },
+  "packageManager": "pnpm@10.27.0",
+  "engines": {
+    "node": ">=22"
+  }
+}
