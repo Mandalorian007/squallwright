@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["globals.d.ts", "src/rules"],
+  "exclude": ["node_modules", "dist", "spikes", "src/rules/**/*.test.ts"]
+}
