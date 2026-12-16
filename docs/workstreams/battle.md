@@ -108,3 +108,36 @@ Other lanes are building rules, content, controller and every view layer in para
 3. **PM:** a settings slot for the Drowned speed (it's session-only now).
 4. **PM:** `src/game/dev.ts` `SwState` has no battle field. I expose the probe as `__sw.battle` from main.ts, without editing dev.ts.
 5. **PM:** `title.ts` was edited under the D-014 grant: Continue first, Start becomes "New run", and the confirm key only starts when no button has focus.
+
+### 2026-12-15: the bossPhase fix, and D-021 (real fx and HUD)
+
+**Done**
+- Merged main at 26eef8c.
+- **The failing bot test was a shadow gap, not a rules bug.** On the-eye, seed `a`, action 18 (`ability wren bolt (3,4)`), the Engine (d1, phase 1) took `damage hpAfter 0` and then `bossPhase {unit: d1, phase: 2, hp: 6}`. The state is right: the Engine rises into phase 2 at full health, with no death event. The event shadow didn't know `bossPhase`, so it kept hp 0. It now applies `bossPhase` (hp = `e.hp`). I added a unit test for that case.
+- **D-021:**
+  - `RenderLayer.camera` is used directly. `cameraOf` and the local `BoardCamera` are gone.
+  - `createFx` from `src/fx` is in. The stub board's `core` is the renderer's retained `RenderCore`, made with fx's `retainedCore()` so the two share it.
+  - `createUi(ctx, { audio })` (HudLayer) is in, with `SwAudio` as the mixer.
+  - My pause and result panels and their CSS are deleted. The HUD's Pause raises `pause`, and the scene holds until `resume`. `quit` goes to the title. `continue` goes to the next battle; after a loss it retries the battle, and after M1 or a won situation it goes to the title. `speed` sets the Drowned pace.
+  - `setForecast` runs after every settle. `setHelp` says "Tap again to confirm" (touch, armed), the Stillwater confirm and the deploy line. `setSpeed` runs on enter.
+  - The HUD takes End turn's two taps, so the scene dispatches `endTurn` as soon as it's raised.
+  - Event playback groups with fx's `beats()` (`groupEvents` is now that function).
+  - Escape, Back and the phone going to the background open the HUD's pause panel by clicking its Pause button (there is no `openPause` on HudLayer).
+  - A reload on a result panel now goes on to the next battle (won) or starts fresh (lost), because the HUD only opens the result from events.
+- e2e now drives the HUD's buttons by role and class, and adds a deploy screenshot.
+
+**Verified**
+- `pnpm check`: 323 tests pass. `pnpm build` passes, and check-dist is ok.
+- e2e battle + smoke + mobile, under the lock: 31 passed.
+  - Situation 1 by touch took 8.5 s wall. Playback: bolt 0.77 s, each move 0.25 s, Drowned turn 2.43 s.
+  - Latency: handler median 0.7 ms (max 28 ms, on the dispatching tap). Tap to frame: median 36 ms against a 31 ms headless frame.
+  - Bot battle, seed 5 on millrace: won in 27.5 s wall, 26 actions, 5 turns. Drowned turns took 3.55, 3.35, 3.17, 2.80 and 1.15 s.
+- I read the screenshots cold: deploy with Begin, the bolt preview at four sizes, pause, and the HUD's result panel.
+
+**Stubs that remain:** only `src/scenes/stubs/render.ts` (board). fx and ui are swapped and deleted.
+
+**Requests (these replace requests 1–3 above; D-021 resolved them)**
+1. **hud: deploy.** The HUD's End turn is disabled outside the player phase, so it can't confirm a deploy. Until it raises `endTurn` in deploy, with a "Begin" label, the scene shows its own Begin button (testid `begin`) at the foot of the board. Then I'll delete mine.
+2. **hud:** expose `openPause()` on HudLayer. For now, the scene clicks `.sw-turn button[aria-label="Pause"]` for Escape, Back and backgrounding.
+3. **PM (engine.ts):** add `Escape` to the input's `globalKeys`. A focused button currently swallows Escape. The workaround is that the scene blurs a HUD button after a pointer click (`detail > 0`, outside panels).
+4. **hud:** D-021 says the HUD saves the Drowned-act speed, but `speed` is a plain `let` in hud.ts that resets to 1 on reload. The scene keeps it for the session and calls `setSpeed` on enter.
