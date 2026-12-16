@@ -200,3 +200,6 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - The Frost card has no boss exception. It can ice a singer's pool and freeze the singer. The card is shown a turn ahead, so this is a tool for the player, and it stays.
   - The unspent charge core after the final is harmless and stays.
   - `check-boundaries.mjs` gets a named exemption for sw.ts's `fetch` (open request).
+- **Flashes (fx2):**
+  - One shared flash governor (src/fx/flash.ts) with a 0.5 s minimum gap between flashes; 0.34 s still let local brightness reach 4 per second. The decay is a smooth (1−a)².
+  - The e2e asserts at most 3 flashes per second. Squall, phase 2 and the heaviest moment sit at that limit, so any new bright effect must go through the governor.

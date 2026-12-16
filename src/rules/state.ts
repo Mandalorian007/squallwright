@@ -74,6 +74,8 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
     spawnZone: s.spawnZone,
     spawns: s.spawns.map((m) => ({ ...m })),
     spawnSchedule: s.spawnSchedule,
+    ...(s.spawnCycle ? { spawnCycle: s.spawnCycle } : {}),
+    ...(s.spawnCap !== undefined ? { spawnCap: s.spawnCap } : {}),
     enemyPool: s.enemyPool,
     turn: s.turn,
     turnLimit: s.turnLimit,
