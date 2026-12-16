@@ -191,3 +191,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - `Cause` gains `'drag'`.
 - Balance: the route target (45–65%) binds. Region bosses sit at 93–99% from a full glass, because runs reach them with 3–5 glass left; the real route wins 51% (300 seeds). Bosses now end most lost runs (87 of 147), as D-022 wants.
 - Until the board draws the drag lane and the frost flood (board3), the new intents are not fully shown. No playtest link goes out until they are.
+- **Runs (runwire):**
+  - PD-RW1: the tutorial teaches the run's first battle, whatever map it drew.
+  - PD-RW2: reaching an end screen empties the save.
+  - Old M1 single-battle saves play out and then return to the title; they are not migrated.
