@@ -153,13 +153,13 @@ describe('HUD', () => {
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
     expect(end?.textContent).toMatch(/Confirm/);
-    expect(end?.textContent).toMatch(/\d wrights? yet to act/);
+    expect(end?.textContent).toMatch(/\d can still act/);
     const b = state.battle;
     if (!b) throw new Error('no battle');
     const done = b.units.map((u) => (u.side === 'wright' ? { ...u, acted: true } : u));
     hud.sync({ ...state, battle: { ...b, units: done } });
     expect(end?.className).toContain('sw-hb--primary');
-    expect(end?.textContent).not.toMatch(/yet to act/);
+    expect(end?.textContent).not.toMatch(/can still act/);
     expect(q('.sw-wcard[data-state="done"]')).toBeTruthy();
   });
 
@@ -180,7 +180,7 @@ describe('HUD', () => {
     expect(bolt.hasAttribute('data-aiming')).toBe(true);
     // Armed, the button is the ability's panel (input3): numbers, effect, what to tap.
     expect(q('.sw-abil__who')?.textContent).toBe('Wren: aiming Bolt');
-    expect(bolt.textContent).toMatch(/2 damage · range 4/);
+    expect(bolt.textContent).toMatch(/Hits 2 · range 4/);
     expect(bolt.textContent).toMatch(/Bolt a tile and its water/);
     expect(bolt.textContent).toMatch(/Tap a marked tile/);
     expect(move?.getAttribute('aria-pressed')).toBe('false');

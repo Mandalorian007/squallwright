@@ -457,6 +457,11 @@ ${PL} .sw-ctl__sub { line-height: 1.05; }
 ${PL} .sw-abtn__stat { white-space: normal; }
 ${PL} .sw-end { height: 100%; justify-content: flex-end; }
 ${PL} .sw-end__btn { min-height: 50px; flex: none; }
+/* The narrowest landscape phones (667 px: 100 px columns): End turn and Confirm on one line. */
+@media (max-width: 720px) {
+  ${PL} .sw-end__btn { font-size: 17px; letter-spacing: 0; }
+  ${PL} .sw-abil__confirm { font-size: 10.5px; padding: 0 1px; }
+}
 ${PL} .sw-end__fc { font-size: 11px; line-height: 1.2; background: ${CARD_BG}; border-radius: 4px; padding: 1px 3px; }
 /* The readout floats over the sea, top left: a card only while it says something. Up to three
    lines of 12 px in its 44 px. */

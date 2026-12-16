@@ -598,7 +598,13 @@ describe('words for the run (words lane)', () => {
     }, /^text\.daily\.outcomes\.wrightsDown: is missing/);
   });
 
-  test('screens: every heading has a title and a note', () => {
+  test('screens: every heading has a title, and only the core screen a note', () => {
+    expectIssue((c) => {
+      c.t.screens.mend.note = 'The storm-glass gets 2 marks back.';
+    }, /^text\.screens\.mend/);
+    expectIssue((c) => {
+      c.t.ui.idle.act = 'Tap a wright, any wright at all, to move or to act, then end the turn.';
+    }, /^text\.ui\.idle\.act: is a nudge/);
     expectIssue((c) => {
       c.t.screens.upgrade.title = 'A charge core.';
     }, /^text\.screens\.upgrade\.title: is a label/);

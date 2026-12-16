@@ -184,7 +184,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     // End turn warns once that a wright can still act, then ends on the second tap.
     await tap(page, endTurn(page));
     await expect(endTurn(page)).toContainText('Confirm');
-    await expect(endTurn(page)).toContainText('yet to act');
+    await expect(endTurn(page)).toContainText('can still act');
     expect((await history(page)).some((a) => a.type === 'endTurn')).toBe(false);
     await shot(page, 'input2/06-end-turn-warns');
     await tap(page, endTurn(page));
@@ -450,7 +450,7 @@ for (const [w, h] of [
       await tap(page, bolt);
       await expect(bolt).toHaveAttribute('aria-pressed', 'true');
       await expect(bolt).toHaveAttribute('data-aiming', '');
-      await expect(bolt).toContainText('2 damage · range 4');
+      await expect(bolt).toContainText('Hits 2 · range 4');
       await expect(bolt).toContainText('Bolt a tile and its water');
       await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
       await expect(card(page, 'Wren')).toHaveAttribute('aria-pressed', 'true');

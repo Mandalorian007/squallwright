@@ -153,6 +153,11 @@ export interface UiText {
   endTurn: { skip: string; confirm: string };
   /** A chip's label (a few words) and what it means (one short sentence). */
   tags: Record<UiTagId, { label: string; tip: string }>;
+  /**
+   * The idle nudge (ui/idle.ts), written for a finger; a mouse reads "Click". `act`: a wright
+   * can still act. `end`: they are all done. One or two short sentences, 12 words at most.
+   */
+  idle?: { act: string; end: string };
 }
 
 export interface DailyText {
@@ -205,8 +210,12 @@ export interface ContentText {
     /** The line under it, leading to a new run. */
     again: string;
   };
-  /** Between-battle screen headings (D-014: one screen each). `mend` is D-020's reward choice. */
-  screens: Record<'route' | 'reward' | 'record' | 'upgrade' | 'mend', ScreenText>;
+  /**
+   * Between-battle screen headings, only the ones the run flow shows: the record page's eyebrow,
+   * the core screen's heading and note, and the mend card's name (D-020). The mend card counts
+   * its own marks from the run, so it has no note to go stale.
+   */
+  screens: { record: { title: string }; upgrade: ScreenText; mend: { title: string } };
   /**
    * Result screen flavor, 6 or more lines each; the game picks one by seed. `clean`: won with no
    * house hit. `won`: won with a house hit. `lost`: the battle was lost.

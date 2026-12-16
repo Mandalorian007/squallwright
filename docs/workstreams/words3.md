@@ -20,6 +20,38 @@ under the lock; main merged in before hand-back.
 
 ## Log
 
+### Third pass: idle lines, screen notes, the 667 columns (PM asks)
+
+- **Idle nudges** moved from `src/ui/idle.ts` into `text.ui.idle` (`act`, `end`) in `text.json`.
+  The wording is unchanged. The block is optional in the type, checked when present (75
+  characters, 12 words at most), and `idle.ts` keeps the same two lines as a fallback.
+- **Screen notes** that screens2 listed as unused or wrong are gone from `text.json`:
+  `screens.route`, `screens.reward`, `screens.record.note`, and `screens.mend.note` (it said a
+  mend gives 2 marks back, which the mend screen does not do). `screens` is now `record.title`,
+  `upgrade.title` + `upgrade.note`, `mend.title`, and the validator rejects a stray note. This
+  touched `src/content/types.ts` and `src/content/validate.ts`, at the PM's request.
+- **667 x 375 columns (about 100 px).** Before and after:
+
+  | Where | Before | After |
+  | --- | --- | --- |
+  | Ability numbers | "2 damage · range 4" (two lines) | "Hits 2 · range 4" (one line) |
+  | End turn, first tap | "3 wrights yet to act" (two lines) | "3 can still act" (one line) |
+  | End turn, first tap, all acted, no forecast | "Tap again to end" | "Tap again" |
+  | End turn button | "END / TURN" on two lines | one line |
+  | Confirm in the ability rail | clipped at the edge | whole word |
+
+  The last two are type size, not words: "End turn" is already the shortest true label. A media
+  query for landscape phones up to 720 px wide sets End turn to 17 px with no letter spacing and
+  the rail Confirm to 10.5 px. Wider phones are untouched.
+- At 667 the armed panel now reads: name, "Hits 2 · range 4" (one line), the outcome (one line
+  for "Touches no one" or "Kills the beetle"; "Hits the beetle for 2" takes two), and
+  "Confirm, or tap another tile" (two lines).
+- Seen on screen at 667 x 375 in a headed run: the armed Bolt panel, the End turn button, the
+  armed End turn ("Confirm / 3 can still act"), the rail Confirm. Measured only, not seen: the
+  other outcome strings' widths.
+- `tests/e2e/input2.spec.ts` follows the two changed strings. DECISIONS (input2) still quotes
+  "N wrights yet to act"; that file is the PM's.
+
 ### Second pass: say it once (PM ruling, after input3 landed)
 
 The PM ruled on the duplicate between the readout line and input3's ability panel: the panel owns
@@ -208,3 +240,11 @@ Assumed:
 - input lane: the reason notes for Undo and Rewind live in the HUD (`whyNoUndo`, `whyNoRewind`),
   not in the scene's `missNote`. If the scene should own every help line, it can take them over
   through a new `HudExtra`.
+- input and readout lanes: two tests in `tests/e2e/input2.spec.ts` ("C2: tapping the aimed
+  ability keeps it aimed" and "pick, arm, target, confirm") fail on main without this lane's
+  changes. They expect the help line "can't reach there" and get "Aiming Bolt. Tap a marked tile
+  to see what it does."
+- board5: at 667 x 375 the line under End turn ("If you end now: houses safe") takes two lines
+  and sits close under Rewind turn. A layout matter, not a wording one.
+- PM: the input2 entry in DECISIONS quotes "N wrights yet to act"; it now reads "N can still
+  act".

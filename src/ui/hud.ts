@@ -306,7 +306,10 @@ interface AbilityButton {
 
 const ABILITY_DEFS = loadContent().abilities;
 
-/** "2 damage · range 4", "Range 2-3": the numbers of an ability, from its definition. */
+/**
+ * "Hits 2 · range 4", "Range 2 to 3": the numbers of an ability, from its definition. Short
+ * enough for one line of the narrowest landscape column (88 px of 11 px type).
+ */
 function abilityStat(a: AbilityId): string {
   const d = ABILITY_DEFS[a];
   if (!d) return '';
@@ -316,7 +319,7 @@ function abilityStat(a: AbilityId): string {
       : d.minRange <= 1
         ? `range ${d.maxRange}`
         : `range ${d.minRange} to ${d.maxRange}`;
-  const out = d.damage > 0 ? `${d.damage} damage · ${range}` : range;
+  const out = d.damage > 0 ? `hits ${d.damage} · ${range}` : range;
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
@@ -1440,12 +1443,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       text(
         endSub,
         idle > 0
-          ? `${idle} ${idle === 1 ? 'wright' : 'wrights'} yet to act`
+          ? `${idle} can still act`
           : forecast
             ? forecast.warn
               ? (forecast.parts[0]?.text ?? '')
               : 'Houses safe'
-            : 'Tap again to end',
+            : 'Tap again',
       );
       flag(endBtn, 'idle', idle > 0);
       attr(
