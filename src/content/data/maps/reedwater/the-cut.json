@@ -72,26 +72,22 @@
   "units": [
     {
       "def": "beetle",
-      "x": 6,
-      "y": 1
+      "x": 4,
+      "y": 0
     },
     {
       "def": "spitter",
-      "x": 7,
-      "y": 6
+      "x": 3,
+      "y": 7
     }
   ],
-  "spawnSchedule": [1, 1, 0, 0],
+  "spawnSchedule": [0, 0, 1, 0],
   "turnLimit": 5,
   "blurb": "A landslip split the village in two. The wind comes straight up the cut.",
   "teaches": "Two chasms down the middle and a gust-heavy deck: push the Drowned in, and keep your own wrights off the edge when the Almanac shows wind. Shellbacks are braced, so the wind and Osric never move them.",
   "enemyPool": [
     {
       "def": "beetle",
-      "weight": 3
-    },
-    {
-      "def": "spitter",
       "weight": 1
     },
     {

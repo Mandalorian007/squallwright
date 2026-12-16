@@ -3,11 +3,15 @@
 // are optional reading for the scene, the HUD and the dev scenes.
 
 import type {
+  AbilityDef,
   AbilityId,
+  BattleResult,
   Content,
   MapDef,
   MapId,
+  RegionId,
   UnitDefId,
+  UpgradeDef,
   UpgradeId,
   WeatherKind,
 } from '../rules/types';
@@ -52,13 +56,130 @@ export interface WeatherText {
   tip: string;
 }
 
+/** An ability as stored in abilities.json: the rules' `AbilityDef` plus HUD copy. */
+export interface AbilityEntry extends AbilityDef {
+  /** 3–6 words for the phone ability button, no full stop ("Bolt a tile and its water"). */
+  action: string;
+  /** One plain sentence: what it does, shorter than `text` (the inspect card on a phone). */
+  effect: string;
+}
+
+/** An upgrade as stored in upgrades.json: the rules' `UpgradeDef` plus upgrade-screen copy. */
+export interface UpgradeEntry extends UpgradeDef {
+  /** One line for the upgrade screen, naming the wright ("Osric's Gust pushes two tiles…"). */
+  effect: string;
+}
+
+/** A heading and the one line under it, for a between-battles screen. */
+export interface ScreenText {
+  title: string;
+  note: string;
+}
+
+/** A page from the guild's records, dropped by a region boss (design.md "Story beats"). */
+export interface RecordPage {
+  title: string;
+  /** Paragraphs, 60–90 words in all. */
+  body: string[];
+  /** Who wrote it, as a record would sign it. */
+  hand: string;
+}
+
+export type WonReason = Extract<BattleResult, { outcome: 'won' }>['reason'];
+export type LostReason = Extract<BattleResult, { outcome: 'lost' }>['reason'];
+
+/** The tutorial's cue ids, one line of help each (D-014: one line on screen at a time). */
+export const TUTORIAL_IDS = [
+  'selectWright',
+  'preview',
+  'almanac',
+  'intents',
+  'push',
+  'chain',
+  'glass',
+  'endTurn',
+  'spawn',
+  'houseHit',
+] as const;
+export type TutorialId = (typeof TUTORIAL_IDS)[number];
+
+/** The four regions of a run, the Bay last (rules R-14). Each needs an intro in text.regions. */
+export const STORY_REGION_IDS = ['reedwater', 'gale-cliffs', 'rime-fens', 'drowned-bay'] as const;
+
+export const DAILY_LABEL_IDS = [
+  'turns',
+  'glass',
+  'houses',
+  'kills',
+  'streak',
+  'best',
+  'attempts',
+] as const;
+export type DailyLabelId = (typeof DAILY_LABEL_IDS)[number];
+
+export interface DailyText {
+  /** "Daily Squall". */
+  title: string;
+  /** The line under the title. */
+  note: string;
+  /** Result card labels (short, no full stop). */
+  labels: Record<DailyLabelId, string>;
+  /** Result card outcome, two or three words, by the battle's end reason. */
+  outcomes: Record<WonReason | LostReason, string>;
+  /**
+   * Streak lines. `many` and `won` carry `{n}` for the count (2 or more): replace it, e.g.
+   * `text.daily.streak.many.replace('{n}', String(n))`.
+   */
+  streak: { none: string; one: string; many: string; won: string };
+  /** Button: copy the share text. */
+  share: string;
+  /** Shown after a copy. */
+  copied: string;
+  /** Button: play today's squall again. */
+  retry: string;
+  /** Today is finished. */
+  done: string;
+}
+
 export interface ContentText {
   units: Record<UnitDefId, UnitText>;
   weather: Record<WeatherKind, WeatherText>;
+  /** Region intros, two sentences at most, by region id (every region in regions.json has one). */
+  regions: Record<RegionId, { intro: string }>;
+  /**
+   * The guild's records, in the order they are found: the first region boss beaten drops page 0,
+   * the second page 1, the third page 2. Regions are played in any order, so the pages are not
+   * tied to a region, and the story reads right on every route.
+   */
+  records: RecordPage[];
+  run: {
+    /** The run-won epilogue, as paragraphs. */
+    epilogue: string[];
+    /** The run-won heading. */
+    won: string;
+    /** The run-lost heading. */
+    lostTitle: string;
+    /** The run-lost line, by reason. */
+    lost: Record<LostReason, string>;
+    /** The line under it, leading to a new run. */
+    again: string;
+  };
+  /** Between-battle screen headings (D-014: one screen each). `mend` is D-020's reward choice. */
+  screens: Record<'route' | 'reward' | 'record' | 'upgrade' | 'mend', ScreenText>;
+  /**
+   * Result screen flavor, 6 or more lines each; the game picks one by seed. `clean`: won with no
+   * house hit. `won`: won with a house hit. `lost`: the battle was lost.
+   */
+  results: Record<'clean' | 'won' | 'lost', string[]>;
+  /** Tutorial cues: one sentence each, 12 words at most. */
+  tutorial: Record<TutorialId, string>;
+  daily: DailyText;
 }
 
 /** Everything `loadContent()` returns. Assignable to `Content`. */
 export interface ContentPack extends Content {
+  abilities: Record<AbilityId, AbilityEntry>;
+  upgrades: Record<UpgradeId, UpgradeEntry>;
   maps: Record<MapId, MapEntry>;
   text: ContentText;
 }

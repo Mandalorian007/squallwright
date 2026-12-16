@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { FIRST_MAP, loadContent, mapStats, SANDBOX_MAP, setupForMap } from './index';
+import {
+  FIRST_MAP,
+  loadContent,
+  mapStats,
+  recordPage,
+  resultLine,
+  SANDBOX_MAP,
+  setupForMap,
+} from './index';
 import type { MapEntry } from './types';
 
 const content = loadContent();
@@ -144,5 +152,36 @@ describe('map stats', () => {
   test('no two maps share a layout', () => {
     const layouts = new Set(maps.map((m) => m.rows.join('/')));
     expect(layouts.size).toBe(maps.length);
+  });
+});
+
+describe('run words', () => {
+  test('resultLine is stable per seed and covers the lines', () => {
+    const t = content.text;
+    expect(resultLine(t, 'won', 'abc')).toBe(resultLine(t, 'won', 'abc'));
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) seen.add(resultLine(t, 'lost', `seed-${i}`));
+    expect(seen.size).toBe(t.results.lost.length);
+    for (const l of seen) expect(t.results.lost).toContain(l);
+  });
+
+  test('recordPage follows the order found, clamped', () => {
+    const t = content.text;
+    expect(recordPage(t, 1)).toBe(t.records[0]);
+    expect(recordPage(t, 3)).toBe(t.records[2]);
+    expect(recordPage(t, 0)).toBe(t.records[0]);
+    expect(recordPage(t, 9)).toBe(t.records[2]);
+  });
+
+  test('every ability and upgrade has its HUD lines', () => {
+    for (const a of Object.values(content.abilities)) {
+      expect(a.action.split(' ').length).toBeLessThanOrEqual(6);
+      expect(a.effect).toMatch(/\.$/);
+    }
+    for (const u of Object.values(content.upgrades)) expect(u.effect).toMatch(/\.$/);
+  });
+
+  test('every region in regions.json has an intro', () => {
+    for (const id of Object.keys(content.regions)) expect(content.text.regions[id]).toBeDefined();
   });
 });

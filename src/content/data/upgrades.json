@@ -3,36 +3,42 @@
     "id": "arc",
     "wright": "wren",
     "name": "Arc",
-    "text": "Your chains jump a one-tile gap of dry ground."
+    "text": "Your chains jump a one-tile gap of dry ground.",
+    "effect": "Wren's chains jump a one-tile gap of dry ground."
   },
   "grounded": {
     "id": "grounded",
     "wright": "wren",
     "name": "Grounded",
-    "text": "Your lightning no longer hurts wrights."
+    "text": "Your lightning no longer hurts wrights.",
+    "effect": "Wren's lightning no longer hurts the wrights."
   },
   "headwind": {
     "id": "headwind",
     "wright": "osric",
     "name": "Headwind",
-    "text": "Gust pushes two tiles instead of one."
+    "text": "Gust pushes two tiles instead of one.",
+    "effect": "Osric's Gust pushes two tiles instead of one."
   },
   "crosswind": {
     "id": "crosswind",
     "wright": "osric",
     "name": "Crosswind",
-    "text": "Gust also pushes the units on either side of you outward."
+    "text": "Gust also pushes the units on either side of you outward.",
+    "effect": "Osric's Gust also pushes the units beside him outward."
   },
   "shatter": {
     "id": "shatter",
     "wright": "hesper",
     "name": "Shatter",
-    "text": "Frozen Drowned take 2 more from any hit, and the hit breaks the ice."
+    "text": "Frozen Drowned take 2 more from any hit, and the hit breaks the ice.",
+    "effect": "A frozen Drowned takes 2 more from the next hit, which thaws it."
   },
   "glacier": {
     "id": "glacier",
     "wright": "hesper",
     "name": "Glacier",
-    "text": "Rime also reaches the tile behind the first."
+    "text": "Rime also reaches the tile behind the first.",
+    "effect": "Hesper's Rime also reaches the next tile in line."
   }
 }

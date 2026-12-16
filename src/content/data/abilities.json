@@ -7,7 +7,9 @@
     "minRange": 1,
     "maxRange": 4,
     "damage": 2,
-    "size": 1
+    "size": 1,
+    "action": "Bolt a tile and its water",
+    "effect": "Lightning hits a tile for 2, and everyone on water or wet ground joined to it."
   },
   "gust": {
     "id": "gust",
@@ -17,7 +19,9 @@
     "minRange": 1,
     "maxRange": 1,
     "damage": 0,
-    "size": 3
+    "size": 3,
+    "action": "Push the next 3 tiles",
+    "effect": "Every unit in the 3 tiles ahead of Osric slides one tile away."
   },
   "draft": {
     "id": "draft",
@@ -27,7 +31,9 @@
     "minRange": 2,
     "maxRange": 3,
     "damage": 0,
-    "size": 1
+    "size": 1,
+    "action": "Pull one unit closer",
+    "effect": "The first unit 2 or 3 tiles away is pulled one tile toward Osric."
   },
   "rime": {
     "id": "rime",
@@ -37,6 +43,8 @@
     "minRange": 1,
     "maxRange": 1,
     "damage": 0,
-    "size": 1
+    "size": 1,
+    "action": "Freeze a unit or water",
+    "effect": "Freezes the unit beside Hesper, or turns the water beside her to ice."
   }
 }

@@ -45,6 +45,8 @@ export function engineOptions(
         confirm: [{ key: 'Enter' }, { key: 'Space' }],
         back: [{ key: 'Escape' }],
       },
+      // A clicked HUD button must not swallow Escape (battle Requests).
+      buttonKeys: ['Escape'],
     },
     ...extra,
   };
