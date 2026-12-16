@@ -14,43 +14,6 @@ function matches(got: GameEvent, want: Partial<GameEvent>): boolean {
   return true;
 }
 
-const at = (x: number, y: number) => ({ x, y });
-const died = (unit: string): Partial<GameEvent> => ({ type: 'death', unit });
-
-/**
- * Fixture event lists whose ORDER disagrees with docs/rules.md (flagged under Requests in the
- * brief's log; the fixture data is left as written). Each entry is the same events in the order
- * the rules give, and the test checks both that the sets agree and that this order holds.
- *
- * - 5 "Bolt a beetle, freeze the spitter": B1 (order 1) acts before P (order 3) (R-10.6), so its
- *   house hit comes before P's attackSkipped.
- * - 6, all three lines: deaths come in chain reach order (R-7 step 5). The BFS from (3,3) expands
- *   E before W (direction order), so (4,3), (2,3), (5,3), (1,3), (0,3): B3 dies before B1, and P
- *   (pushed to (2,3), depth 1) dies first.
- */
-const ORDER_FIX: Record<string, Partial<GameEvent>[]> = {
-  '5/Bolt a beetle, freeze the spitter': [
-    died('B2'),
-    { type: 'freeze', unit: 'P', cause: 'rime' },
-    { type: 'houseHit', at: at(1, 4) },
-    { type: 'attackSkipped', unit: 'P', reason: 'frozen' },
-  ],
-  '6/Bolt the wet row': [died('B3'), died('B1'), { type: 'houseHit', at: at(2, 4) }],
-  '6/Freeze the spitter, bolt the row': [
-    died('B3'),
-    died('B1'),
-    { type: 'attackSkipped', unit: 'P', reason: 'frozen' },
-  ],
-  '6/Step off, shove it on, bolt': [
-    { type: 'push', unit: 'P', from: at(2, 2), to: at(2, 3), dir: 'S' },
-    died('P'),
-    died('B3'),
-    died('B1'),
-  ],
-};
-
-const key = (e: Partial<GameEvent>) => JSON.stringify(e);
-
 describe('the nine situations', () => {
   SITUATIONS.forEach((s, si) => {
     describe(`${s.id}. ${s.name}`, () => {
@@ -70,10 +33,8 @@ describe('the nine situations', () => {
             if (live && u.hp !== undefined) expect(live.hp, `${u.id} hp`).toBe(u.hp);
           }
           // Listed events appear in this order, others in between.
-          const fix = ORDER_FIX[`${s.id}/${line.name}`];
-          if (fix) expect(fix.map(key).sort()).toEqual((e.events ?? []).map(key).sort());
           let from = 0;
-          for (const want of fix ?? e.events ?? []) {
+          for (const want of e.events ?? []) {
             let found = -1;
             for (let i = from; i < events.length; i++) {
               if (matches(events[i]!, want)) {

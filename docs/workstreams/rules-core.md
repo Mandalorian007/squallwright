@@ -106,3 +106,56 @@ Contracts: C1–C5, C7. Decisions: D-004, D-011.
 - R-1: Fix the `BattleStats.wrightDamage` comment in types.ts to match PD-2. If remaining HP should count for eaten or fallen wrights, say so and I'll add it.
 - R-2: Reorder the situation 5 and 6 fixture events as above. Then drop `ORDER_FIX` from situations.test.ts.
 - R-3: Adopt PD-1 to PD-15 into `docs/rules.md` or `docs/DECISIONS.md` as you see fit.
+
+## Log: follow-up (D-019 folding, fixtures, balance)
+
+**Done**
+- `docs/rules.md` now carries PD-1 to PD-15 at their sections, each citing D-019: R-3.4, R-5.1, R-6.0,
+  R-7.6, R-8.4, R-9.5a, R-10.1, R-11.3a, R-11.4a, R-11.8a, R-13.1 to R-13.3 and R-14.4.
+- `BattleStats.wrightDamage` comment in `types.ts` now says it counts `damage` events on wrights only.
+- Situation 5 and 6 fixture events are now in the order the rules emit them, and `ORDER_FIX` is gone.
+- `rules.test.ts` adds two tests:
+  - Fog: the hidden mark is left out of `spawnMarked` and out of `forecastTurn`, but it still surfaces.
+  - Calm: the next card is wide (2 adjacent bands, 12 wet tiles), and only that one.
+- `pnpm balance` (`scripts/balance.ts`) plays the controller bot (`chooseBotAction`) on the real rules
+  and content. It runs 100 seeds per Reedwater map in about 3 s. Usage: `pnpm balance -- <seeds> [map ids]`.
+
+**Balance (100 seeds per map, controller bot)**
+
+Estimated minutes = player actions × 6 s + enemy-phase events × 0.4 s.
+
+| Map | Kind | Bot wins | Turns | Player actions | Enemy events | Glass lost | Est. min |
+|---|---|---|---|---|---|---|---|
+| millrace | battle | 100% | 5.0 | 22.9 | 48.2 | 1.3 | 2.6 |
+| reedbeds | battle | 68% | 4.9 | 24.0 | 70.2 | 5.2 | 2.9 |
+| sluice | battle | 60% | 4.5 | 21.7 | 53.6 | 5.6 | 2.5 |
+| the-cut | battle | 69% | 4.8 | 23.3 | 50.6 | 4.4 | 2.7 |
+| weir | battle | 65% | 4.8 | 23.8 | 63.8 | 5.2 | 2.8 |
+| the-eye | final | 54% | 29.7 | 93.6 | 265.0 | 5.1 | 11.1 |
+
+All losses are glass losses, except 3 on the-eye where all the wrights went down. The baseline before
+tuning was millrace 100%, reedbeds 98%, sluice 19%, the-cut 2%, weir 2% and the-eye 0%.
+
+**Tuning (content only; the rules are unchanged)**
+- reedbeds: spawn schedule [2,2,1,1]; pool beetle 2, spitter 2.
+- sluice: spawn schedule [1,1,0,0]; pool beetle 4, spitter 1; removed the beetle at (5,7).
+- the-cut: spawn schedule [1,1,0,0]; removed the shellback at (5,4); pool beetle 3, spitter 1,
+  shellback 1; deploy tiles reordered so the wrights start covering the houses.
+- weir: spawn schedule [1,0,1,0]; pool beetle 3, spitter 1, siphon 1, tidecaller 1; deploy tiles
+  reordered.
+- the-eye: no spawns; the Maelstrom plus its two teaching beetles; deploy tiles reordered. The boss HP
+  is unchanged (8 + 6, P-26).
+- millrace is left as it was: it is the tutorial, so 100% is intended.
+
+**Findings and requests**
+- The bot stalls on the-eye. It casts Rime on the Maelstrom almost every turn, and a frozen boss takes 0
+  bolt damage, so its battles run about 30 turns (11 min estimated). A competent line needs about 7 bolt
+  turns, which is about 4 to 5 minutes, inside D-014.
+  - Request (controller lane): the bot should not freeze a boss it is trying to kill.
+  - Design question for the PM: should the Maelstrom be `freezable: false`? That would also remove the
+    "freeze to skip the pull" answer from situation 8's space.
+  - I did not tune the-eye harder around this bot weakness.
+- The glass economy is tight. A won battle costs the bot about 4 to 5 glass, but the run has only 7.
+  Even with +1 for a clean battle, a 4-battle region plus the Bay would not survive at these rates. A
+  human player should lose much less, but the PM should check run-level balance (`run` stage soak)
+  before M1. Ways to loosen it are fewer spawns in battles 2 and 3, or restoring 1 glass on every win.
