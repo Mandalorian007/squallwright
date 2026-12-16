@@ -81,6 +81,26 @@ function startRunBattle(c: Content, run: RunState): BattleState {
   });
 }
 
+/** Marks a won battle mends (R-14.2, D-020). */
+export const MEND_WIN = 1;
+/** Marks a clean win (no house hit) mends. */
+export const MEND_CLEAN = 2;
+/** Marks "Mend the glass" mends when a charge core is spent on it (R-14.3a). */
+export const MEND_CORE = 2;
+
+/** Restore up to `marks` glass, never above the max; emits `glassRestored` if anything changed. */
+function mend(run: RunState, marks: number, ev: GameEvent[]): void {
+  if (run.glass >= run.glassMax || marks <= 0) return;
+  const before = run.glass;
+  run.glass = Math.min(run.glassMax, run.glass + marks);
+  ev.push({ type: 'glassRestored', glassBefore: before, glassAfter: run.glass });
+}
+
+/** Is there anything to spend a core on: an open upgrade, or a glass that can be mended? */
+function canSpendCore(c: Content, run: RunState): boolean {
+  return run.cores > 0 && (openUpgrades(c, run).length > 0 || run.glass < run.glassMax);
+}
+
 /** After a battle action: fold a finished battle into the run (R-14.2-R-14.4). */
 export function settleBattle(g: GameState, ev: GameEvent[]): void {
   const run = g.run;
@@ -98,11 +118,8 @@ export function settleBattle(g: GameState, ev: GameEvent[]): void {
     return;
   }
   t.battlesWon++;
-  if (b.stats.housesHit === 0 && run.glass < run.glassMax) {
-    const before = run.glass;
-    run.glass = Math.min(run.glassMax, run.glass + 1);
-    ev.push({ type: 'glassRestored', glassBefore: before, glassAfter: run.glass });
-  }
+  // Mending (R-14.2, D-020): a win restores 1 mark, a clean win (no house hit) 2.
+  mend(run, b.stats.housesHit === 0 ? MEND_CLEAN : MEND_WIN, ev);
   if (b.kind !== 'battle') {
     run.cores++;
     ev.push({ type: 'coreGained', cores: run.cores });
@@ -122,7 +139,7 @@ function toChooseRegion(g: GameState): void {
   g.battle = null;
 }
 
-/** Apply a run action (chooseRegion, startBattle, continue, pickUpgrade, skipUpgrade). */
+/** Apply a run action (chooseRegion, startBattle, continue, pickUpgrade, mendGlass, skipUpgrade). */
 export function applyRunAction(
   c: Content,
   input: GameState,
@@ -148,7 +165,7 @@ export function applyRunAction(
       if (run.battleIndex < region.battles) {
         run.battleIndex++;
         g.battle = startRunBattle(c, run);
-      } else if (run.cores > 0 && openUpgrades(c, run).length > 0) {
+      } else if (canSpendCore(c, run)) {
         run.stage = 'upgrade';
         g.battle = null;
       } else {
@@ -162,7 +179,15 @@ export function applyRunAction(
       run.upgrades.push(action.upgrade);
       run.cores--;
       ev.push({ type: 'upgradePicked', upgrade: action.upgrade });
-      if (run.cores === 0 || openUpgrades(c, run).length === 0) toChooseRegion(g);
+      if (!canSpendCore(c, run)) toChooseRegion(g);
+      break;
+    }
+    case 'mendGlass': {
+      if (run.stage !== 'upgrade' || run.cores <= 0) throw illegal(action, 'no core to spend');
+      if (run.glass >= run.glassMax) throw illegal(action, 'the glass is full');
+      run.cores--;
+      mend(run, MEND_CORE, ev);
+      if (!canSpendCore(c, run)) toChooseRegion(g);
       break;
     }
     case 'skipUpgrade': {
@@ -186,6 +211,7 @@ export function legalRunActions(c: Content, run: RunState): Action[] {
     out.push({ type: 'continue' });
   } else if (run.stage === 'upgrade' && run.cores > 0) {
     for (const u of openUpgrades(c, run)) out.push({ type: 'pickUpgrade', upgrade: u });
+    if (run.glass < run.glassMax) out.push({ type: 'mendGlass' });
     out.push({ type: 'skipUpgrade' });
   }
   return out;

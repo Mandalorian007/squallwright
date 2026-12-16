@@ -1,10 +1,17 @@
-// Balance report: the controller bot plays every Reedwater map with the real rules and content,
-// N seeds each, and prints the win rate, turns, actions, glass lost and an estimated battle length
-// (D-014: player actions × 6 s + enemy-phase events × 0.4 s, target about 5 minutes).
+// Balance report: the controller bot plays the real rules and content.
 //
-//   pnpm balance            100 seeds per map
-//   pnpm balance -- 20      20 seeds per map
-//   pnpm balance -- 50 weir 50 seeds, one map
+// 1. Battles: every Reedwater map, N seeds each, from a full glass. Win rate, turns, actions,
+//    glass lost and an estimated battle length (D-014: player actions × 6 s + enemy-phase events
+//    × 0.4 s, target about 5 minutes).
+// 2. Full runs (D-020): the bot plays whole runs through the real run flow, so the glass carries
+//    over and mending (R-14.2) is applied by the rules. Two lines:
+//    - "Reedwater in order": every regular map in the region's pool order, then the boss map;
+//    - "10-battle stand-in": the run length of D-013 (10 battles), the regular maps cycled, then
+//      the boss map. Only Reedwater exists yet, so this stands in for three regions plus the Bay.
+//
+//   pnpm balance            100 seeds per map and per run line
+//   pnpm balance -- 20      20 seeds
+//   pnpm balance -- 50 weir 50 seeds, one map (and no run lines)
 //
 // The game modules are loaded through Vite's module runner, so `@game/*`, JSON imports and
 // extensionless paths resolve exactly as they do in the app and the tests.
@@ -31,10 +38,50 @@ const { chooseBotAction } = await load('./src/game/controller/bot.ts');
 
 const pack = content.loadContent();
 const rules = createRules(pack);
+const region: Any = pack.regions.reedwater;
 const maps: Any[] = Object.values(pack.maps).filter(
   (m: Any) =>
     m.region === 'reedwater' && m.id !== 'sandbox' && (only.length === 0 || only.includes(m.id)),
 );
+
+/** Player actions and enemy-phase events of one or more battles, and the glass they mended. */
+interface Tally {
+  actions: number;
+  enemyEvents: number;
+  mended: number;
+}
+const tally = (): Tally => ({ actions: 0, enemyEvents: 0, mended: 0 });
+const minutesOf = (t: Tally) => (t.actions * 6 + t.enemyEvents * 0.4) / 60;
+
+/**
+ * Play the bot with `r` (a RulesApi) until the battle in `state` ends, or, in a run, until the
+ * run leaves the battle stage (which settles the battle and applies mending). `t` collects counts.
+ */
+function playBattle(r: Any, state: Any, rng: Any, t: Tally): Any {
+  for (let n = 0; n < 3000; n++) {
+    const b = state.battle;
+    if (!b) break;
+    if (state.run ? state.run.stage !== 'battle' : b.phase === 'won' || b.phase === 'lost') break;
+    const a = chooseBotAction(r, state, rng);
+    if (!a) break;
+    const res = r.applyAction(state, a);
+    if (b.phase === 'player') t.actions++;
+    if (a.type === 'endTurn' || a.type === 'confirmDeploy') {
+      // Everything after the player's commit until the next player step is the enemy phase.
+      const k = res.events.findIndex((e: Any) => e.type === 'step' && e.step === 'player');
+      t.enemyEvents += (k < 0 ? res.events : res.events.slice(0, k)).filter(
+        (e: Any) => e.type !== 'step',
+      ).length;
+    }
+    for (const e of res.events) {
+      if (e.type === 'glassRestored') t.mended += e.glassAfter - e.glassBefore;
+    }
+    state = res.state;
+  }
+  return state;
+}
+
+// --- 1. Battles -------------------------------------------------------------------------------
 
 interface Row {
   map: string;
@@ -44,9 +91,17 @@ interface Row {
   actions: number;
   enemyEvents: number;
   glassLost: number;
+  wonGlassLost: number;
   minutes: number;
+  /** Minutes of each battle, for the median. */
+  each: number[];
   reasons: Record<string, number>;
 }
+
+const median = (xs: number[]) => {
+  const ys = xs.slice().sort((a, b) => a - b);
+  return ys.length === 0 ? 0 : ys[(ys.length - 1) >> 1]!;
+};
 
 const rows: Row[] = [];
 for (const map of maps) {
@@ -58,56 +113,131 @@ for (const map of maps) {
     actions: 0,
     enemyEvents: 0,
     glassLost: 0,
+    wonGlassLost: 0,
     minutes: 0,
+    each: [],
     reasons: {},
   };
   for (let i = 0; i < seeds; i++) {
     const setup = content.setupForMap(pack, map.id, { seed: `balance/${map.id}/${i}` });
-    let state: Any = { version: 1, run: null, battle: rules.newBattle(setup) };
-    const rng = createRng(`balance-bot/${map.id}/${i}`);
-    let actions = 0;
-    let enemyEvents = 0;
-    for (let n = 0; n < 3000; n++) {
-      const phase = state.battle.phase;
-      if (phase === 'won' || phase === 'lost') break;
-      const a = chooseBotAction(rules, state, rng);
-      if (!a) break;
-      const res = rules.applyAction(state, a);
-      if (phase === 'player') actions++;
-      if (a.type === 'endTurn' || a.type === 'confirmDeploy') {
-        // Everything after the player's commit until the next player step is the enemy phase.
-        const k = res.events.findIndex((e: Any) => e.type === 'step' && e.step === 'player');
-        enemyEvents += (k < 0 ? res.events : res.events.slice(0, k)).filter(
-          (e: Any) => e.type !== 'step',
-        ).length;
-      }
-      state = res.state;
-    }
+    const t = tally();
+    const state = playBattle(
+      rules,
+      { version: 1, run: null, battle: rules.newBattle(setup) },
+      createRng(`balance-bot/${map.id}/${i}`),
+      t,
+    );
     const b = state.battle;
     const res = b.result ?? { outcome: 'none', reason: 'cap' };
-    if (b.phase === 'won') r.won++;
+    if (b.phase === 'won') {
+      r.won++;
+      r.wonGlassLost += setup.glass - b.glass;
+    }
     r.reasons[res.reason] = (r.reasons[res.reason] ?? 0) + 1;
     r.turns += b.turn;
-    r.actions += actions;
-    r.enemyEvents += enemyEvents;
+    r.actions += t.actions;
+    r.enemyEvents += t.enemyEvents;
     r.glassLost += setup.glass - b.glass;
-    r.minutes += (actions * 6 + enemyEvents * 0.4) / 60;
+    r.minutes += minutesOf(t);
+    r.each.push(minutesOf(t));
   }
   rows.push(r);
 }
 
-const f = (x: number, d = 1) => (x / seeds).toFixed(d);
-console.log(`Balance: ${seeds} seeds per map, controller bot, real rules and content\n`);
+const f = (x: number, n = seeds, d = 1) => (n === 0 ? '-' : (x / n).toFixed(d));
+const pct = (x: number, n = seeds) => `${Math.round((100 * x) / n)}%`;
+console.log(`Balance: ${seeds} seeds, controller bot, real rules and content\n`);
 console.log(
-  '| Map | Kind | Bot wins | Turns | Player actions | Enemy events | Glass lost | Est. min | Ends |',
+  '| Map | Kind | Bot wins | Turns | Player actions | Enemy events | Glass lost | Lost in wins | Est. min | Median min | Ends |',
 );
-console.log('|---|---|---|---|---|---|---|---|---|');
+console.log('|---|---|---|---|---|---|---|---|---|---|---|');
 for (const r of rows) {
   const ends = Object.entries(r.reasons)
     .sort((a, b) => b[1] - a[1])
     .map(([k, v]) => `${k} ${v}`)
     .join(', ');
   console.log(
-    `| ${r.map} | ${r.kind} | ${Math.round((100 * r.won) / seeds)}% | ${f(r.turns)} | ${f(r.actions)} | ${f(r.enemyEvents)} | ${f(r.glassLost)} | ${f(r.minutes)} | ${ends} |`,
+    `| ${r.map} | ${r.kind} | ${pct(r.won)} | ${f(r.turns)} | ${f(r.actions)} | ${f(r.enemyEvents)} | ${f(r.glassLost)} | ${f(r.wonGlassLost, r.won)} | ${f(r.minutes)} | ${median(r.each).toFixed(1)} | ${ends} |`,
   );
+}
+
+// --- 2. Full runs -----------------------------------------------------------------------------
+
+if (only.length === 0) {
+  const regular: string[] = region.mapPool.slice();
+  const cycled: string[] = [];
+  for (let i = 0; cycled.length < 9; i++) cycled.push(regular[i % regular.length]!);
+  const lines: { name: string; order: string[] }[] = [
+    { name: 'Reedwater in order', order: [...regular, region.bossMap] },
+    { name: '10-battle stand-in', order: [...cycled, region.bossMap] },
+  ];
+
+  const table: string[] = [];
+  const notes: string[] = [];
+  for (const line of lines) {
+    // The region plays every map of the line in order: the regular maps are its battles, the last
+    // one its boss. The run flow itself (glass carry-over, mending, stages) is the real one.
+    const runRegion = { ...region, battles: line.order.length - 1, bossMap: line.order.at(-1) };
+    const runRules = createRules({ ...pack, regions: { [region.id]: runRegion } });
+    let won = 0;
+    let glassLeft = 0;
+    let glassEnd = 0;
+    let battlesWon = 0;
+    let wonGlassLost = 0;
+    let minutes = 0;
+    const t = tally();
+    const lostAt: Record<string, number> = {};
+    let stalled = 0;
+    for (let i = 0; i < seeds; i++) {
+      let state = runRules.newRun({ seed: `balance-run/${i}`, mode: 'standard', date: null });
+      state.run.regionMaps[region.id] = line.order.slice();
+      const rng = createRng(`balance-run-bot/${i}`);
+      const runTally = tally();
+      for (let n = 0; n < 200; n++) {
+        const stage = state.run.stage;
+        if (stage === 'won' || stage === 'lost') break;
+        if (stage === 'battle') {
+          const before = state.run.glass;
+          state = playBattle(runRules, state, rng, runTally);
+          if (state.run.stage === 'battle') {
+            stalled++; // hit the action cap: count it, and stop this run
+            break;
+          }
+          if (state.run.stage === 'lost') {
+            const at = state.run.battleIndex + 1;
+            lostAt[at] = (lostAt[at] ?? 0) + 1;
+          } else wonGlassLost += before - state.battle.glass;
+          continue;
+        }
+        const a = chooseBotAction(runRules, state, rng);
+        if (!a) break;
+        state = runRules.applyAction(state, a).state;
+      }
+      const run = state.run;
+      if (run.stage === 'won') won++;
+      if (run.glass > 0) glassLeft++;
+      glassEnd += run.glass;
+      battlesWon += run.totals.battlesWon;
+      minutes += minutesOf(runTally);
+      t.mended += runTally.mended;
+    }
+    table.push(
+      `| ${line.name} | ${line.order.length} | ${pct(won)} | ${pct(glassLeft)} | ${f(glassEnd)} | ${f(battlesWon)} | ${f(wonGlassLost, battlesWon)} | ${f(t.mended, battlesWon)} | ${f(minutes)} |`,
+    );
+    const where = Object.entries(lostAt)
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([k, v]) => `battle ${k}: ${v}`)
+      .join(', ');
+    notes.push(
+      `${line.name}: runs lost at ${where || 'none'}${stalled ? `; ${stalled} stalled at the action cap` : ''}`,
+    );
+  }
+  console.log(`\nFull runs: ${seeds} seeds, glass carried over, mending applied by the rules\n`);
+  console.log(
+    '| Run | Battles | Runs won | Glass left | Glass at end | Battles won | Lost per won battle | Mended per win | Est. min |',
+  );
+  console.log('|---|---|---|---|---|---|---|---|---|');
+  for (const l of table) console.log(l);
+  console.log('');
+  for (const n of notes) console.log(n);
 }

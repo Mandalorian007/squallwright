@@ -1,0 +1,97 @@
+// The share text: a short, spoiler-free summary of a squall, Wordle-style. It names no map, no
+// tile and no move, only how the day went:
+//
+//   Stormwright · Daily Squall #1
+//   2026-12-15 · Coast held
+//   Turns 5/5 · Glass 5/7 · Houses 9/11
+//   🟩🟩🟧🟩🟥
+//   🟨🟨🟨🟨🟨⬛⬛
+//
+// Row one is the turns: 🟩 no glass lost, 🟧 one mark, 🟥 two or more, ⬛ a turn never reached.
+// Row two is the storm-glass at the end: 🟨 a mark left, ⬛ a mark broken. Always under 200
+// characters (UTF-16 units, the strictest count). Copying is local: no network.
+
+import type { DailyResult } from './record';
+
+export const SHARE_MAX = 200;
+
+/** The outcome in two or three words. */
+export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
+  if (r.won) return r.reason === 'survived' ? 'Coast held' : 'Storm broken';
+  return r.reason === 'glassEmpty' ? 'Glass shattered' : 'Wrights fell';
+}
+
+export function turnRow(r: Pick<DailyResult, 'turnLoss' | 'turnLimit' | 'turns'>): string {
+  const n = Math.min(Math.max(r.turnLimit, r.turns), 8);
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const lost = r.turnLoss[i];
+    s += i >= r.turns || lost === undefined ? '⬛' : lost === 0 ? '🟩' : lost === 1 ? '🟧' : '🟥';
+  }
+  return s;
+}
+
+export function glassRow(r: Pick<DailyResult, 'glass' | 'glassMax'>): string {
+  const max = Math.min(r.glassMax, 10);
+  const left = Math.max(0, Math.min(r.glass, max));
+  return '🟨'.repeat(left) + '⬛'.repeat(max - left);
+}
+
+/** The share text for a squall's result. `number` is the squall number (#1 on the first day). */
+export function shareText(r: DailyResult, number: number): string {
+  const title =
+    number >= 1 ? `Stormwright · Daily Squall #${number}` : 'Stormwright · Daily Squall';
+  const turns = r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`;
+  const text = [
+    title,
+    `${r.date} · ${outcomeWords(r)}`,
+    `Turns ${turns} · Glass ${r.glass}/${r.glassMax} · Houses ${r.housesSaved}/${r.houses}`,
+    turnRow(r),
+    glassRow(r),
+  ].join('\n');
+  return text.length <= SHARE_MAX ? text : text.slice(0, SHARE_MAX);
+}
+
+/** What `copyText` managed. 'manual': nothing worked, so show the text for the player to copy. */
+export type CopyOutcome = 'copied' | 'fallback' | 'manual';
+
+/** The browser bits `copyText` uses, injectable for tests. */
+export interface CopyEnv {
+  clipboard?: { writeText(text: string): Promise<void> } | null;
+  document?: Document | null;
+}
+
+/**
+ * Copy text to the clipboard: `navigator.clipboard` first, then a hidden textarea and
+ * `execCommand('copy')` (older browsers, or no secure context). Never throws.
+ */
+export async function copyText(text: string, env?: CopyEnv): Promise<CopyOutcome> {
+  const clip = env ? env.clipboard : globalThis.navigator?.clipboard;
+  const doc = env ? env.document : globalThis.document;
+  if (clip) {
+    try {
+      await clip.writeText(text);
+      return 'copied';
+    } catch {
+      // Denied or unavailable: fall through.
+    }
+  }
+  if (doc?.body) {
+    const ta = doc.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    ta.style.pointerEvents = 'none';
+    doc.body.append(ta);
+    try {
+      ta.select();
+      if (doc.execCommand('copy')) return 'fallback';
+    } catch {
+      // execCommand can throw in some browsers.
+    } finally {
+      ta.remove();
+    }
+  }
+  return 'manual';
+}

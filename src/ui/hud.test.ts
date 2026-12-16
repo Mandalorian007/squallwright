@@ -1,24 +1,29 @@
 // @vitest-environment happy-dom
+import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SwCtx } from '../game/engine';
 import type { UiIntent } from '../game/view';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
-import { createHud, type HudAudio, type HudLayer } from './hud';
+import { createHud, type HudAudio, type HudExtra, type HudLayer } from './hud';
 import { battleOf } from './testing';
 
 let root: HTMLElement;
 let overlay: ReturnType<typeof createOverlay>;
 let hud: HudLayer;
 let intents: UiIntent[];
+let extras: HudExtra[];
 let state: GameState;
+let storage: MemoryStorage;
 
 function make(audio?: HudAudio): void {
   hud?.dispose();
-  hud = createHud({ ui: overlay } as unknown as SwCtx, { audio });
+  hud = createHud({ ui: overlay } as unknown as SwCtx, { audio, storage });
   intents = [];
+  extras = [];
   hud.onIntent((i) => intents.push(i));
+  hud.onExtra((e) => extras.push(e));
   hud.sync(state);
 }
 
@@ -26,6 +31,7 @@ beforeEach(() => {
   root = document.createElement('div');
   document.body.append(root);
   overlay = createOverlay({ parent: root });
+  storage = new MemoryStorage();
   state = { version: 1, run: null, battle: battleOf(SITUATIONS[4] as (typeof SITUATIONS)[number]) };
   make();
 });
@@ -54,6 +60,31 @@ describe('HUD', () => {
     expect(intents.map((i) => i.kind)).toEqual(['hoverEndTurn']);
     end?.click();
     expect(intents.map((i) => i.kind)).toContain('endTurn');
+  });
+
+  it('in deploy, End turn reads Begin and confirms in one tap', () => {
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    hud.sync({ ...state, battle: { ...b, phase: 'deploy' } });
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    expect(end?.textContent).toContain('Begin');
+    expect(end?.disabled).toBe(false);
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(intents.map((i) => i.kind)).toEqual(['endTurn']);
+    hud.setBusy(true);
+    expect(end?.textContent).toContain('Skip');
+    hud.setBusy(false);
+    hud.sync(state);
+    expect(end?.textContent).toContain('End turn');
+  });
+
+  it('openPause opens the pause panel as the Pause button does', () => {
+    hud.openPause();
+    expect(intents.map((i) => i.kind)).toEqual(['pause']);
+    expect(byText('Resume')).toBeTruthy();
+    byText('Resume')?.click();
+    expect(extras.map((e) => e.kind)).toContain('resume');
   });
 
   it('plays a step banner and a house hit with durations', () => {
@@ -99,5 +130,63 @@ describe('HUD', () => {
 
   it('hides the mute toggle with no audio', () => {
     expect(root.querySelector('button[aria-label^="Sound"]')).toBeNull();
+  });
+
+  it('keeps the Drowned-act speed in its own save slot', () => {
+    expect(hud.speed).toBe(1);
+    root.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
+    byText('2×')?.click();
+    expect(extras).toContainEqual({ kind: 'speed', speed: 2 });
+    expect(hud.speed).toBe(2);
+    expect(storage.getItem('thunderclap:stormwright:hud')).toContain('2');
+    make();
+    expect(hud.speed).toBe(2);
+    hud.setSpeed(1);
+    make();
+    expect(hud.speed).toBe(1);
+  });
+
+  it('pause has resume, speed and quit', () => {
+    root.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
+    expect(intents.map((i) => i.kind)).toContain('pause');
+    expect(byText('1×')).toBeTruthy();
+    byText('Resume')?.click();
+    root.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
+    byText('Quit to title')?.click();
+    expect(extras.map((e) => e.kind)).toContain('quit');
+  });
+
+  it('hides the help line while a turn banner shows (one message at a time)', () => {
+    hud.setHelp('Tap Wren.');
+    const read = () => q('.sw-read')?.textContent ?? '';
+    expect(read()).toContain('Tap Wren.');
+    hud.play([{ type: 'step', step: 'drowned', turn: 1 } as GameEvent], state);
+    expect(read()).not.toContain('Tap Wren.');
+    hud.update(5);
+    expect(read()).toContain('Tap Wren.');
+  });
+
+  it('shows a result panel with glass lost, mending and Continue', () => {
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    b.stats.housesHit = 0;
+    hud.play(
+      [
+        { type: 'battleWon', reason: 'survived' },
+        { type: 'glassRestored', glassBefore: 5, glassAfter: 6 },
+      ] as GameEvent[],
+      state,
+    );
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Glass lost');
+    expect(text).toContain('glass mends 1');
+    byText('Continue')?.click();
+    expect(extras.map((e) => e.kind)).toContain('continue');
+  });
+
+  it('shows the loss panel the same way', () => {
+    hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
+    expect(document.body.textContent).toContain('The glass is empty');
+    expect(byText('Continue')).toBeTruthy();
   });
 });

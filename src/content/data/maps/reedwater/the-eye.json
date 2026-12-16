@@ -77,19 +77,14 @@
     },
     {
       "def": "beetle",
-      "x": 6,
-      "y": 3
-    },
-    {
-      "def": "beetle",
       "x": 1,
       "y": 3
     }
   ],
-  "spawnSchedule": [0],
+  "spawnSchedule": [0, 0, 0, 0, 0, 0, 0, 1],
   "turnLimit": 0,
   "blurb": "The Maelstrom turns in the middle of the mere. It eats whatever comes close.",
-  "teaches": "The mouth eats everything in the ring around it, Drowned included: push the Drowned into the ring and stay out of it. The houses sit in the corners, out of its reach; break the eye, then the Engine.",
+  "teaches": "The mouth eats everything in the ring around it, Drowned included: push the Drowned into the ring and stay out of it. The houses sit in the corners, out of its reach; break the eye, then the Engine. From turn 8 the Drowned surface every turn, so a slow siege bleeds the glass.",
   "enemyPool": [
     {
       "def": "beetle",

@@ -1,0 +1,462 @@
+/**
+ * Board event playback (architecture §4). `play` turns a group of events into tweens on the view
+ * models and returns the group's length in seconds; `update` advances them. Events of one group
+ * play together, except that one unit's steps (a slide is several pushes) play in sequence.
+ * `sync` (in index.ts) cancels everything and snaps to the state.
+ *
+ * Lightning (`strike`, `chain`) and weather belong to fx; the board returns 0 for them.
+ */
+import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
+import { HEX, lin3 } from './colors';
+import { SEA_Y } from './layout';
+import { type BoardModel, copyUnit, newUnitView, type TileView, type UnitView } from './model';
+
+/** Default timings (architecture §4), seconds. */
+export const TIMING = {
+  movePerTile: 0.12,
+  pushPerTile: 0.15,
+  bump: 0.2,
+  damage: 0.3,
+  death: 0.4,
+  houseHit: 0.5,
+  tile: 0.25,
+  freeze: 0.25,
+  intent: 0.2,
+  surface: 0.4,
+} as const;
+
+type AnimKind =
+  'path' | 'step' | 'bump' | 'hit' | 'die' | 'fall' | 'eaten' | 'surface' | 'shake' | 'flash';
+
+interface Anim {
+  kind: AnimKind;
+  start: number;
+  dur: number;
+  unit: UnitView | null;
+  tile: TileView | null;
+  path: Coord[] | null;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  done: boolean;
+}
+
+const RIME = lin3(HEX.rime);
+const TIDE = lin3(HEX.tide, 2.5);
+const SIGNAL = lin3(HEX.signal);
+
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+export class Playback {
+  private anims: Anim[] = [];
+  private clock = 0;
+  /** Per unit: when its next step may start within the current group. */
+  private readonly busyUntil = new Map<UnitId, number>();
+
+  constructor(private readonly model: BoardModel) {}
+
+  get busy(): boolean {
+    return this.anims.length > 0;
+  }
+
+  cancel(): void {
+    this.anims.length = 0;
+    this.busyUntil.clear();
+  }
+
+  private add(
+    kind: AnimKind,
+    start: number,
+    dur: number,
+    unit: UnitView | null,
+    tile: TileView | null = null,
+  ): Anim {
+    const a: Anim = {
+      kind,
+      start,
+      dur,
+      unit,
+      tile,
+      path: null,
+      ax: 0,
+      ay: 0,
+      bx: 0,
+      by: 0,
+      done: false,
+    };
+    this.anims.push(a);
+    return a;
+  }
+
+  /** When `unit` can start its next step in this group. */
+  private slot(id: UnitId): number {
+    return Math.max(this.clock, this.busyUntil.get(id) ?? this.clock);
+  }
+
+  private face(u: UnitView, dx: number, dy: number): void {
+    if (dx === 0 && dy === 0) return;
+    u.facing = Math.atan2(-dy, dx);
+  }
+
+  play(events: readonly GameEvent[], state: GameState): number {
+    this.busyUntil.clear();
+    let end = this.clock;
+    const m = this.model;
+    const at = (e: Anim) => {
+      end = Math.max(end, e.start + e.dur);
+      if (e.unit) this.busyUntil.set(e.unit.id, e.start + e.dur);
+    };
+    for (const e of events) {
+      switch (e.type) {
+        case 'move':
+        case 'enemyMove': {
+          const u = m.byId.get(e.unit);
+          if (!u || e.path.length < 2) break;
+          const a = this.add('path', this.slot(u.id), TIMING.movePerTile * (e.path.length - 1), u);
+          a.path = e.path;
+          u.pose = 'move';
+          at(a);
+          break;
+        }
+        case 'undoMove': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          const a = this.add('path', this.slot(u.id), TIMING.movePerTile, u);
+          a.path = [e.from, e.to];
+          at(a);
+          break;
+        }
+        case 'deploy': {
+          const u = m.byId.get(e.unit);
+          if (u) {
+            u.x = e.at.x;
+            u.y = e.at.y;
+          }
+          break;
+        }
+        case 'push': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          const a = this.add('step', this.slot(u.id), TIMING.pushPerTile, u);
+          a.ax = e.from.x;
+          a.ay = e.from.y;
+          a.bx = e.to.x;
+          a.by = e.to.y;
+          at(a);
+          break;
+        }
+        case 'bump': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          const a = this.add('bump', this.slot(u.id), TIMING.bump, u);
+          a.ax = e.at.x;
+          a.ay = e.at.y;
+          a.bx = e.into.at.x;
+          a.by = e.into.at.y;
+          at(a);
+          if (e.into.kind === 'tile') {
+            const t = m.tile(e.into.at.x, e.into.at.y);
+            if (t) this.flash(t, SIGNAL, a.start, TIMING.bump, 0.4);
+          }
+          break;
+        }
+        case 'damage': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          // Overlaps the next event: it starts with this group and lasts 0.3 s.
+          const a = this.add('hit', this.slot(u.id), TIMING.damage, u);
+          a.ax = e.hpAfter;
+          at(a);
+          break;
+        }
+        case 'death': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          const a = this.add('die', this.slot(u.id), TIMING.death, u);
+          at(a);
+          break;
+        }
+        case 'fall': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          const a = this.add('fall', this.slot(u.id), TIMING.death, u);
+          at(a);
+          break;
+        }
+        case 'eaten': {
+          const u = m.byId.get(e.unit);
+          const by = m.byId.get(e.by);
+          if (!u) break;
+          const a = this.add('eaten', this.slot(u.id), TIMING.death, u);
+          a.ax = u.x;
+          a.ay = u.y;
+          a.bx = by ? by.x + (by.size - 1) / 2 : u.x;
+          a.by = by ? by.y + (by.size - 1) / 2 : u.y;
+          at(a);
+          break;
+        }
+        case 'tile': {
+          const t = m.tile(e.at.x, e.at.y);
+          if (!t) break;
+          t.kind = e.to;
+          if (e.to !== 'ground') t.wet = 0;
+          m.terrainVersion++;
+          const a = this.flash(t, e.to === 'ice' ? RIME : TIDE, this.clock, TIMING.tile, 1);
+          at(a);
+          break;
+        }
+        case 'wet':
+        case 'dry': {
+          for (const p of e.tiles) {
+            const t = m.tile(p.x, p.y);
+            if (t && t.kind === 'ground') t.wet = e.type === 'wet' ? e.turns : 0;
+          }
+          m.terrainVersion++;
+          break;
+        }
+        case 'freeze':
+        case 'thaw': {
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          u.frozen = e.type === 'freeze';
+          const t = m.tile(e.at.x, e.at.y);
+          const a = t
+            ? this.flash(t, RIME, this.slot(u.id), TIMING.freeze, 0.8)
+            : this.add('flash', this.clock, TIMING.freeze, null);
+          end = Math.max(end, a.start + a.dur);
+          break;
+        }
+        case 'mired':
+        case 'unmired': {
+          const u = m.byId.get(e.unit);
+          if (u) u.mired = e.type === 'mired';
+          break;
+        }
+        case 'siphonFed': {
+          const u = m.byId.get(e.unit);
+          if (u) u.charge = e.chargeAfter;
+          break;
+        }
+        case 'houseHit': {
+          const t = m.tile(e.at.x, e.at.y);
+          if (!t) break;
+          t.hits++;
+          const a = this.add('shake', this.clock, TIMING.houseHit, null, t);
+          at(a);
+          break;
+        }
+        case 'intent': {
+          const u = m.byId.get(e.unit);
+          if (u) u.intent = e.intent;
+          end = Math.max(end, this.clock + TIMING.intent);
+          break;
+        }
+        case 'spawnMarked':
+          m.spawns = e.marks;
+          end = Math.max(end, this.clock + TIMING.intent);
+          break;
+        case 'almanacDraw':
+        case 'weather':
+          m.card = e.card;
+          break;
+        case 'surface': {
+          const s = findUnit(state, e.unit);
+          let u = m.byId.get(e.unit);
+          if (!u) {
+            u = newUnitView(e.unit);
+            m.byId.set(e.unit, u);
+            m.units.push(u);
+          }
+          if (s) copyUnit(u, s);
+          u.def = e.def;
+          u.x = e.at.x;
+          u.y = e.at.y;
+          u.intent = null;
+          u.alpha = 0;
+          u.lift = -0.6;
+          m.spawns = m.spawns.filter((p) => p.x !== e.at.x || p.y !== e.at.y);
+          const a = this.add('surface', this.slot(u.id), TIMING.surface, u);
+          at(a);
+          break;
+        }
+        case 'spawnBlocked':
+          m.spawns = m.spawns.filter((p) => p.x !== e.at.x || p.y !== e.at.y);
+          break;
+        case 'bossPhase': {
+          const u = m.byId.get(e.unit);
+          if (u) {
+            u.def = e.def;
+            u.hp = e.hp;
+            u.maxHp = e.hp;
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+    return Math.max(0, end - this.clock);
+  }
+
+  private flash(t: TileView, c: ArrayLike<number>, start: number, dur: number, k: number): Anim {
+    t.flashColor[0] = c[0]! * k;
+    t.flashColor[1] = c[1]! * k;
+    t.flashColor[2] = c[2]! * k;
+    return this.add('flash', start, dur, null, t);
+  }
+
+  update(dt: number): void {
+    this.clock += dt;
+    const now = this.clock;
+    let w = 0;
+    for (let i = 0; i < this.anims.length; i++) {
+      const a = this.anims[i]!;
+      if (now < a.start) {
+        this.anims[w++] = a;
+        continue;
+      }
+      const f = a.dur > 0 ? Math.min(1, (now - a.start) / a.dur) : 1;
+      this.apply(a, f);
+      if (f < 1) this.anims[w++] = a;
+    }
+    this.anims.length = w;
+  }
+
+  private apply(a: Anim, f: number): void {
+    const u = a.unit;
+    switch (a.kind) {
+      case 'path': {
+        if (!u || !a.path) break;
+        const p = a.path;
+        const segs = p.length - 1;
+        const s = Math.min(segs - 1e-6, f * segs);
+        const i = Math.floor(s);
+        const k = s - i;
+        const p0 = p[i]!;
+        const p1 = p[i + 1]!;
+        u.x = p0.x + (p1.x - p0.x) * k;
+        u.y = p0.y + (p1.y - p0.y) * k;
+        u.lift = Math.sin(k * Math.PI) * 0.08;
+        this.face(u, p1.x - p0.x, p1.y - p0.y);
+        if (f >= 1) {
+          u.x = p[segs]!.x;
+          u.y = p[segs]!.y;
+          u.lift = 0;
+          u.pose = 'idle';
+        }
+        break;
+      }
+      case 'step': {
+        if (!u) break;
+        const k = ease(f);
+        u.x = a.ax + (a.bx - a.ax) * k;
+        u.y = a.ay + (a.by - a.ay) * k;
+        break;
+      }
+      case 'bump': {
+        if (!u) break;
+        const k = Math.sin(f * Math.PI) * 0.28;
+        u.x = a.ax + (a.bx - a.ax) * k;
+        u.y = a.ay + (a.by - a.ay) * k;
+        u.hit = Math.max(u.hit, f < 1 ? 1 - f : 0);
+        break;
+      }
+      case 'hit': {
+        if (!u) break;
+        u.hp = a.ax;
+        u.hit = f < 1 ? 1 - f : 0;
+        u.pose = f < 1 ? 'hit' : 'idle';
+        break;
+      }
+      case 'die': {
+        if (!u) break;
+        u.alpha = 1 - f;
+        u.lift = -0.3 * f;
+        u.pose = 'die';
+        if (f >= 1) u.gone = true;
+        break;
+      }
+      case 'fall': {
+        if (!u) break;
+        u.lift = (SEA_Y - 0.4) * f * f;
+        u.alpha = f < 0.7 ? 1 : 1 - (f - 0.7) / 0.3;
+        if (f >= 1) u.gone = true;
+        break;
+      }
+      case 'eaten': {
+        if (!u) break;
+        const k = ease(f);
+        u.x = a.ax + (a.bx - a.ax) * k;
+        u.y = a.ay + (a.by - a.ay) * k;
+        u.scale = 1 - 0.85 * k;
+        u.lift = -0.2 * k;
+        if (f >= 1) u.gone = true;
+        break;
+      }
+      case 'surface': {
+        if (!u) break;
+        const k = ease(f);
+        u.lift = -0.6 * (1 - k);
+        u.alpha = Math.min(1, f * 2);
+        break;
+      }
+      case 'shake': {
+        if (a.tile) a.tile.shake = 1 - f;
+        break;
+      }
+      case 'flash': {
+        if (a.tile) a.tile.flash = 1 - f;
+        break;
+      }
+    }
+  }
+}
+
+function findUnit(state: GameState, id: UnitId): Unit | null {
+  const units = state.battle?.units;
+  if (!units) return null;
+  for (const u of units) if (u.id === id) return u;
+  return null;
+}
+
+/** Events that start a new beat: a step change, a unit acting, a strike, a card drawn. */
+const BEAT_STARTS = new Set<GameEvent['type']>([
+  'step',
+  'move',
+  'enemyMove',
+  'undoMove',
+  'deploy',
+  'cast',
+  'attack',
+  'strike',
+  'almanacDraw',
+  'weather',
+  'intent',
+  'spawnMarked',
+  'surface',
+]);
+
+/**
+ * Split one action's events into the groups `play` takes: a new group at every beat start
+ * (a step, a unit acting, a strike, a card), everything after it rides along (its chains,
+ * pushes, damage and deaths). Consecutive intents and spawn marks share one group.
+ */
+export function groupEvents(events: readonly GameEvent[]): GameEvent[][] {
+  const groups: GameEvent[][] = [];
+  let cur: GameEvent[] = [];
+  let prev: GameEvent['type'] | null = null;
+  for (const e of events) {
+    const marks =
+      (e.type === 'intent' || e.type === 'spawnMarked') &&
+      (prev === 'intent' || prev === 'spawnMarked');
+    if (BEAT_STARTS.has(e.type) && !marks && cur.length > 0) {
+      groups.push(cur);
+      cur = [];
+    }
+    cur.push(e);
+    prev = e.type;
+  }
+  if (cur.length > 0) groups.push(cur);
+  return groups;
+}

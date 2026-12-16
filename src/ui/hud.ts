@@ -12,6 +12,7 @@
  *
  * DOM writes are cached (written only on change); `update(dt)` allocates nothing.
  */
+import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
 import type { SwCtx } from '../game/engine';
@@ -77,6 +78,35 @@ export interface HudAudio {
 export interface HudOptions {
   /** The audio layer, for the mute toggle and the pause panel's volume sliders. */
   audio?: HudAudio;
+  /**
+   * Where the HUD's own settings (the Drowned-act speed) persist. Default: the engine save store
+   * on the host's storage. Tests pass a `MemoryStorage`, or `null` for memory only.
+   */
+  storage?: StorageLike | null;
+}
+
+/** What the HUD saves under its own key (D-016, D-021), next to the audio mixer. */
+export interface HudSettings {
+  speed: 1 | 2;
+}
+
+/** The HUD's save slot: `thunderclap:stormwright:hud`. */
+export const HUD_SAVE = { game: 'stormwright', slot: 'hud' } as const;
+
+const isHudSettings = (v: unknown): v is HudSettings =>
+  typeof v === 'object' &&
+  v !== null &&
+  ((v as HudSettings).speed === 1 || (v as HudSettings).speed === 2);
+
+function openSettings(storage: StorageLike | null | undefined): SaveStore<HudSettings> {
+  return createSaveStore<HudSettings>({
+    ...HUD_SAVE,
+    version: 1,
+    defaults: () => ({ speed: 1 }),
+    schema: isHudSettings,
+    debounceMs: 0,
+    ...(storage !== undefined ? { storage, autoFlush: false } : {}),
+  });
 }
 
 /** `UiLayer` plus the HUD's optional extras. Callers that only know C11 use `UiLayer`. */
@@ -87,8 +117,18 @@ export interface HudLayer extends UiLayer {
   setForecast(preview: Preview | null): void;
   /** One line of help in the readout strip (D-014: at most one on screen). null hides it. */
   setHelp(text: string | null): void;
-  /** The Drowned-act speed the pause panel shows. */
+  /**
+   * The Drowned-act speed (1 or 2), as saved. Read it once at battle start; the pause panel
+   * raises `{ kind: 'speed' }` when the player changes it (already saved by then).
+   */
+  readonly speed: 1 | 2;
+  /** Set the Drowned-act speed the pause panel shows, and save it. */
   setSpeed(speed: 1 | 2): void;
+  /**
+   * Open the pause panel exactly as the Pause button does: it raises `{ kind: 'pause' }`, and
+   * the panel says `resume` when it closes. For Escape, Back and the phone going to the background.
+   */
+  openPause(): void;
 }
 
 const BANNER_S = 1.1;
@@ -151,6 +191,7 @@ interface AbilityButton {
 
 export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const audio = opts.audio ?? null;
+  const settings = openSettings(opts.storage);
   ensureHudStyles();
   const ui = ctx.ui;
   const layout = ui.layout;
@@ -178,7 +219,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let armed = false;
   let lastPointer = '';
   let help: string | null = null;
-  let speed: 1 | 2 = 1;
+  let speed: 1 | 2 = settings.get().speed;
+  const saveSpeed = (s: 1 | 2) => {
+    speed = s;
+    if (settings.get().speed !== s) settings.set({ speed: s });
+  };
   /** Glass as the HUD shows it: moves with houseHit during play, snaps to the state on sync. */
   let glassShown = -1;
   let cardKey = '';
@@ -432,7 +477,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const end = h('div', { class: 'sw-hud sw-end' }, endFc, endBtn);
   endBtn.addEventListener('pointerdown', pointer);
   endBtn.addEventListener('pointerenter', (e) => {
-    if (e.pointerType === 'mouse' && canEnd()) raiseEndHover(true);
+    if (e.pointerType === 'mouse' && playing()) raiseEndHover(true);
   });
   endBtn.addEventListener('pointerleave', (e) => {
     if (e.pointerType === 'mouse' && !armed) raiseEndHover(false);
@@ -485,7 +530,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       handles.push(layout.add(els[name], { place: p.place, order: p.order, id: `hud-${name}` }));
     }
   });
-  const offLayout = layout.onChange(() => placeFloats());
+  const offLayout = layout.onChange(() => {
+    placeFloats();
+    render(); // the form factor decides where the forecast shows
+  });
 
   // ---- Panels ----
   let panel: PanelHandle | null = null;
@@ -543,6 +591,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function openPause(): void {
+    disarm();
     emit({ kind: 'pause' });
     closePanel();
     const one = h(
@@ -556,7 +605,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       '2×',
     );
     const pick = (s: 1 | 2) => {
-      speed = s;
+      saveSpeed(s);
       one.setAttribute('aria-pressed', String(s === 1));
       two.setAttribute('aria-pressed', String(s === 2));
       emitExtra({ kind: 'speed', speed: s });
@@ -616,7 +665,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           h(
             'div',
             { class: 'sw-seg' },
-            h('span', { class: 'sw-seg__label' }, 'Drowned act'),
+            h('span', { class: 'sw-seg__label' }, 'Drowned act speed'),
             one,
             two,
           ),
@@ -662,7 +711,18 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     });
   }
 
-  function openResult(outcome: 'won' | 'lost', reason: string, b: BattleState): void {
+  /**
+   * The result panel, for a win and a loss: what the glass lost, what is left (after any mending
+   * the run did, from `glassRestored`), houses saved, Drowned sunk, wrights hurt, and Continue.
+   * Continue raises `{ kind: 'continue' }`: on a win the run goes on, on a loss it is over.
+   */
+  function openResult(
+    outcome: 'won' | 'lost',
+    reason: string,
+    b: BattleState,
+    state: GameState,
+    mended: number,
+  ): void {
     closePanel();
     const words = resultWords(outcome, reason);
     let houses = 0;
@@ -672,24 +732,37 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       houses++;
       if (t.hits === 0) safe++;
     }
-    const clean = outcome === 'won' && b.stats.housesHit === 0;
+    const lost = b.stats.housesHit;
+    const left = state.run ? state.run.glass : b.glass;
+    const max = state.run ? state.run.glassMax : b.glassMax;
+    const stat = (dt: string, dd: string, tone?: 'bad') =>
+      [h('dt', {}, dt), h('dd', tone ? { 'data-tone': tone } : {}, dd)] as const;
+    const mendLine =
+      mended > 0
+        ? `${lost === 0 ? 'No house hit: the' : 'The'} glass mends ${mended}.`
+        : outcome === 'won' && lost === 0
+          ? 'No house hit.'
+          : null;
     const content = h(
       'div',
-      { class: 'sw-panel' },
+      { class: 'sw-panel sw-result', 'data-outcome': outcome },
       h('h2', { class: 'sw-panel__title' }, words.title),
       h('p', { class: 'sw-panel__note' }, words.note),
       h(
         'dl',
         { class: 'sw-panel__stats' },
-        h('dt', {}, 'Storm-glass'),
-        h('dd', {}, `${b.glass} / ${b.glassMax}`),
-        h('dt', {}, 'Houses saved'),
-        h('dd', {}, `${safe} / ${houses}`),
-        h('dt', {}, 'Drowned sunk'),
-        h('dd', {}, String(b.stats.kills)),
+        ...stat('Glass lost', String(lost), lost > 0 ? 'bad' : undefined),
+        ...stat('Glass left', `${left} / ${max}`),
+        ...stat('Houses saved', `${safe} / ${houses}`),
+        ...stat('Drowned sunk', String(b.stats.kills)),
+        ...stat('Health lost', String(b.stats.wrightDamage)),
       ),
-      clean ? h('p', { class: 'sw-panel__good' }, 'No house hit: the glass refills 1.') : null,
-      h('p', { class: 'sw-panel__note' }, 'Saved. A good place to stop.'),
+      mendLine ? h('p', { class: 'sw-panel__good' }, mendLine) : null,
+      h(
+        'p',
+        { class: 'sw-panel__note' },
+        outcome === 'won' ? 'Saved. A good place to stop.' : 'The run ends here.',
+      ),
       h(
         'div',
         { class: 'sw-panel__row' },
@@ -744,7 +817,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return u && u.side === 'wright' ? u : null;
   };
   const playing = (): boolean => !busy && battle()?.phase === 'player';
-  const canEnd = (): boolean => playing();
+  /** Deploy (R-3): End turn reads Begin and confirms the deploy in one tap; it has no risk. */
+  const deploying = (): boolean => !busy && battle()?.phase === 'deploy';
+  const canEnd = (): boolean => playing() || deploying();
 
   /** UndoMove's legality (R-13.1) read from the state: selected wright first, then the latest. */
   function undoTarget(): UnitId | null {
@@ -794,6 +869,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return;
     }
     if (!canEnd()) return;
+    if (deploying()) {
+      emit({ kind: 'endTurn' });
+      return;
+    }
     if (armed) {
       armed = false;
       raiseEndHover(false);
@@ -830,11 +909,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       cardKey = key;
       setGlyph(almGlyph, c?.kind ?? null);
     }
-    text(almName, c ? WEATHER_NAME[c.kind] : 'No card');
-    text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'Drawn each turn');
+    // Before turn 1 (deploy) there is no card yet: one line says when the first comes.
+    text(almName, c ? WEATHER_NAME[c.kind] : 'No card yet');
+    text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'First draw at turn 1');
     text(almFx, c ? weatherEffect(c) : 'The Almanac draws at the start of each turn.');
-    text(almShort, c ? weatherShort(c) : 'Drawn each turn.');
-    text(almNext, `Next: ${nextCardLine(c, b.almanac.wideNext)}`);
+    text(almShort, c ? weatherShort(c) : '');
+    show(almShort, !!c);
+    text(almNext, c ? `Next: ${nextCardLine(c, b.almanac.wideNext)}` : '');
+    show(almNext, !!c);
     attr(
       almanac,
       'aria-label',
@@ -904,7 +986,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const id = u && isWright(u.def) ? u.def : null;
     const list = id ? WRIGHT_ABILITIES[id] : [];
     const canAct = !!u && playing() && !u.acted && !u.frozen;
-    show(abilHint, !id);
+    // The rail's own hint is a second help line: it steps aside while setHelp has one up.
+    show(abilHint, !id && !busy && bannerLeft <= 0 && readMode() !== 'help');
     show(abilWho, !!id);
     if (id)
       text(
@@ -945,7 +1028,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     text(undoSub, ut && isWright(ut) ? WRIGHT_NAME[ut] : 'Move');
   }
 
-  function renderEnd(b: BattleState): void {
+  function renderEnd(): void {
     const showFc = forecast !== null;
     if (busy) {
       text(endWord, 'Skip');
@@ -969,26 +1052,52 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       );
       disable(endBtn, false);
     } else {
-      text(endWord, 'End turn');
-      text(endSub, '');
+      text(endWord, deploying() ? 'Begin' : 'End turn');
+      // Portrait has no line under End turn: when the readout line is busy with something else,
+      // the forecast rides in the button itself.
+      text(
+        endSub,
+        portrait() && forecast && playing() && readMode() !== 'forecast'
+          ? forecast.warn
+            ? (forecast.parts[0]?.text ?? '')
+            : 'Houses safe'
+          : '',
+      );
       attr(endBtn, 'class', 'sw-hb sw-hb--primary sw-end__btn');
       disable(endBtn, !canEnd());
     }
-    text(endFc, showFc && forecast ? forecast.text : b.phase === 'player' ? '' : '');
+    text(endFc, showFc && forecast ? forecast.text : '');
     flag(endFc, 'warn', !!forecast?.warn);
     show(endFc, showFc);
+  }
+
+  const portrait = (): boolean => layout.formFactor === 'phone-portrait';
+
+  /**
+   * What the one readout line carries (D-014: at most one message on screen). A turn banner or
+   * busy playback hides the help line; in portrait, where End turn has no room for the forecast
+   * under it, the line falls back to the forecast.
+   */
+  function readMode(): 'action' | 'forecast' | 'help' | 'none' {
+    if (action) return 'action';
+    if (forecast && (armed || endHover)) return 'forecast';
+    const quiet = !busy && bannerLeft <= 0;
+    if (help && quiet) return 'help';
+    if (forecast && quiet && portrait()) return 'forecast';
+    return 'none';
   }
 
   function renderReadout(): void {
     let lead = '';
     let parts: Readout['parts'] = [];
     let isHelp = false;
-    if (action) {
+    const mode = readMode();
+    if (mode === 'action' && action) {
       parts = action.parts;
-    } else if (forecast && (armed || endHover)) {
+    } else if (mode === 'forecast' && forecast) {
       lead = forecast.lead ?? '';
       parts = forecast.parts;
-    } else if (help) {
+    } else if (mode === 'help' && help) {
       parts = [{ text: help, tone: 'plain' }];
       isHelp = true;
     }
@@ -1016,7 +1125,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     renderUnits(b);
     renderAbilities(b);
     renderControls(b);
-    renderEnd(b);
+    renderEnd();
     renderReadout();
   }
 
@@ -1027,11 +1136,47 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const m = ff === 'desktop' || ff === 'tablet' ? 12 : 6;
     banner.style.transform = `translate(${Math.round(r.x + r.width / 2)}px, ${Math.round(r.y + m)}px) translateX(-50%)`;
     banner.style.maxWidth = `${Math.max(120, r.width - 2 * m)}px`;
-    const w = Math.min(ff === 'desktop' || ff === 'tablet' ? 300 : 230, r.width - 2 * m);
-    insp.style.width = `${Math.max(140, w)}px`;
-    insp.style.left = `${Math.round(r.x + m)}px`;
-    insp.style.top = 'auto';
-    insp.style.bottom = `${Math.round(floatHost.clientHeight - (r.y + r.height) + m)}px`;
+    placeInspect();
+  }
+
+  /**
+   * The inspect card never sits on the board. With rails (landscape, desktop) it lives in the
+   * left rail: under the storm-glass when it fits above the ability bar, else over the top of the
+   * rail (the Almanac and glass come back when it closes). In portrait it spans the board's
+   * width at the foot of the board's space, above the wright cards, where the board leaves room.
+   */
+  function placeInspect(): void {
+    if (insp.hidden) return;
+    const r = layout.freeRect;
+    const rail = layout.state.regions.left;
+    const s = insp.style;
+    if (!rail || layout.formFactor === 'phone-portrait') {
+      const m = 6;
+      s.width = `${Math.max(140, Math.round(r.width - 2 * m))}px`;
+      s.maxHeight = '';
+      s.minHeight = '';
+      s.left = `${Math.round(r.x + m)}px`;
+      s.top = 'auto';
+      s.bottom = `${Math.round(floatHost.clientHeight - (r.y + r.height) + m)}px`;
+      return;
+    }
+    const pad = layout.formFactor === 'phone-landscape' ? 6 : 10;
+    s.width = `${Math.round(rail.width - 2 * pad)}px`;
+    s.left = `${Math.round(rail.x + pad)}px`;
+    s.bottom = 'auto';
+    s.maxHeight = `${Math.round(rail.height - 2 * pad)}px`;
+    const host = floatHost.getBoundingClientRect();
+    const below = glass.getBoundingClientRect().bottom - host.top + pad;
+    const floor = abilities.getBoundingClientRect().top - host.top - pad;
+    s.minHeight = '';
+    const hgt = insp.offsetHeight;
+    if (below + hgt <= floor) {
+      s.top = `${Math.round(below)}px`;
+      return;
+    }
+    // Over the rail's top: cover the Almanac and the glass whole, so nothing half-shows below.
+    s.top = `${Math.round(rail.y + pad)}px`;
+    s.minHeight = `${Math.round(below - pad - (rail.y + pad))}px`;
   }
 
   // ---- Inspect ----
@@ -1088,8 +1233,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         h('div', { class: 'sw-insp__line', 'data-intent': l.intent ? '' : null }, l.text),
       ),
     );
-    placeFloats();
     show(insp, true);
+    placeInspect();
   }
 
   function actRank(b: BattleState, u: Unit): string {
@@ -1123,6 +1268,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     attr(banner, 'data-step', step.step);
     flag(banner, 'on', true);
     bannerLeft = BANNER_S;
+    render(); // the banner is the one message now: the help line steps aside
   }
 
   placeFloats();
@@ -1138,6 +1284,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     play(events, state) {
       let t = 0;
       const b = state.battle;
+      let result: { outcome: 'won' | 'lost'; reason: string } | null = null;
+      let mended = 0;
       for (const e of events) {
         switch (e.type) {
           case 'step':
@@ -1161,6 +1309,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             break;
           }
           case 'glassRestored': {
+            mended += e.glassAfter - e.glassBefore;
             glassShown = e.glassAfter;
             const m = marks[e.glassAfter - 1];
             if (m) {
@@ -1174,7 +1323,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           }
           case 'battleWon':
           case 'battleLost':
-            if (b) openResult(e.type === 'battleWon' ? 'won' : 'lost', e.reason, b);
+            result = { outcome: e.type === 'battleWon' ? 'won' : 'lost', reason: e.reason };
             break;
           case 'rewind':
             ui.toasts.show('Stillwater: the turn runs back.', { duration: 2200 });
@@ -1183,12 +1332,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             break;
         }
       }
+      // After the loop: the run's mending (glassRestored) follows the battle's end event.
+      if (result && b) openResult(result.outcome, result.reason, b, state, mended);
       return t;
     },
     update(dt) {
       if (bannerLeft > 0) {
         bannerLeft -= dt;
-        if (bannerLeft <= 0) flag(banner, 'on', false);
+        if (bannerLeft <= 0) {
+          flag(banner, 'on', false);
+          render(); // the help line may come back
+        }
       }
     },
     dispose() {
@@ -1200,6 +1354,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         for (const hd of handles) hd.remove();
       });
       layout.setForms(null);
+      settings.dispose();
       banner.remove();
       insp.remove();
       intentSubs.clear();
@@ -1246,8 +1401,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       help = t;
       render();
     },
+    get speed() {
+      return speed;
+    },
+    openPause,
     setSpeed(s) {
-      speed = s;
+      saveSpeed(s);
     },
   };
   return layer;
