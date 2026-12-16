@@ -249,3 +249,10 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - The help line is 14–15 px, weight 600.
   - Idle nudge: after 20 quiet seconds, once per battle, the next thing to tap gets the existing charge outline.
   - Boss battles show "Turn N, no turn limit". There is no boss countdown, because the rules have none and the board tells the truth.
+- **Board signalling (board4):**
+  - Selection uses two layers, never drawn together. Move range is unlit slate with a bone outline; ability range is charge corner brackets over a faint charge fill.
+  - The selected wright gets an unlit bone ring and a tile outline, never a glowing bracket, and there is no white flood anywhere.
+  - In an aimed preview the struck tile is the only bright mark. Each unit that loses HP shows an upright "-N" (charge on Drowned, signal on wrights) above its health plate, and a kill shows a charge cross. Push, path and ghost marks are unlit bone.
+  - An orange ring is a hit, with ×N where hits stack. An orange ground plate with chevrons is a spawn. A striped band with its own sign (drops, flakes, arrows, bolt) is weather. A prevented hit dims to an unlit ghost.
+  - Every board tap flashes its tile for 0.35 s: bone if refused, muted bone for a move, charge for an ability.
+  - Quiet marks light themselves at low intensity, so house lamps can't blow them out.
