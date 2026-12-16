@@ -255,7 +255,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - In an aimed preview the struck tile is the only bright mark. Each unit that loses HP shows an upright "-N" (charge on Drowned, signal on wrights) above its health plate, and a kill shows a charge cross. Push, path and ghost marks are unlit bone.
   - An orange ring is a hit, with ×N where hits stack. An orange ground plate with chevrons is a spawn. A striped band with its own sign (drops, flakes, arrows, bolt) is weather. A prevented hit dims to an unlit ghost.
   - Every board tap flashes its tile for 0.35 s: bone if refused, muted bone for a move, charge for an ability.
-  - Quiet marks light themselves at low intensity, so house lamps can't blow them out.
+  - Quiet marks light themselves at low intensity, so house lamps can't blow them out (superseded by "Selection marks (glow5)" below: selection marks are matte and scene-lit).
 - **Perf gate (perf3):** D-025 (p95 ≤ 22 ms, ≤ 1% of frames over 33 ms, 4× CPU) gates player rows only: title, run, battle-idle, and the bot-free boss rows (mill-dam-idle, blowhole-idle, still-pool-idle, the-eye-idle, via `&hand=1`). Bot and dev rows are flags. A failure counts only on a quiet machine (load average ≤ 6), and every perf report states the load it ran at. The units row warms up for 7.5 s, so it measures steady state. `PERF_REPEAT` and `PERF_PROFILE_VIEWPORT` are available for investigation.
 - **Words (words3):** the action readout names any harm the end of turn brings to a wright ("end turn: Wren down"), a bolt that breaks the Maelstrom says it wakes the Engine and a banner marks it, and pushes that go nowhere say "nothing moves". Gust words give real slide distances. The result panel counts "Houses standing" on a win (houses are hit, never destroyed) and "Houses untouched" on a loss, shows "Wrights down", names the Anchor and the Choir, and says "Saved" only when a standard run goes on.
 - **Say it once (words3):** the armed ability's panel says what the action does: who it hits, kills or pushes, a boss it breaks, a bump, or "nothing moves". The readout line says only the board after it ("After this bolt: houses hit 2 → 0 · Wren safe"). The line under End turn hides while an action is armed. A switched-off Undo or Rewind turn answers a tap with its reason on the help line. The result panel counts "Houses standing" on a win, "Houses untouched" on a loss, and "Wrights down".
@@ -266,7 +266,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Overlay light (board4b):** overlay marks draw on their own light layer (`MARK_LAYER` 2), and the house lamps light only layer 1, so no overlay can be pushed to white. Sea roughness is 0.35 and glossy water 0.3.
 - **Overlay layers (board4b):**
   - Move range: unlit slate fill with a bone hairline (amended by "Overlay layers (board4c)" below).
-  - Skill targets: charge brackets, the only selection layer that glows.
+  - Skill targets: charge brackets, the only selection layer that glows (superseded by "Selection marks (glow5)" below: no selection mark glows).
   - Selection ring: thin, quiet bone.
   - Squall: a faint charge hatch and a dim bolt glyph.
   - Deploy: a quiet bone tint.
@@ -279,8 +279,23 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - While an ability waits for Confirm, the button warns "Can't undo".
   - The loss modal's button reads "See the run", the battle result says "Houses hit" (not "Glass lost"), and the Daily card says "Houses untouched".
 - **Generous taps (tap4, amends D-012):** when the ray finds no unit and no lit tile, a tap within 22 px of a lit tile or a unit's body picks it, lit tiles first. Inside the inner half of a bare tile only a direct hit counts. Off the board, the nearest tile within 44 px picks it.
-- **Aim zoom on every phone (tap4, amends board5's portrait aim zoom):** a touch select zooms (up to 1.5) whenever the zoom-1 tile is under 44 px high, in landscape and portrait. The wright and her lit tiles stay on screen and clear of the HUD; every unit and house stays clear of the HUD or goes off screen. Below 1.12 it doesn't zoom.
+- **Aim zoom on every phone (tap4, amends board5's portrait aim zoom):** a touch select zooms (up to 1.5) whenever the zoom-1 tile is under 44 px high, in landscape and portrait. The wright and her lit tiles stay on screen and clear of the HUD; every unit and house stays clear of the HUD or goes off screen (amended by "Aim zoom keeps every threat seen (aim5)" below). Below 1.12 it doesn't zoom.
 - **HUD keepout from the DOM (tap4):** the camera's HUD keepout is read from the DOM. Every widget that can cover the board carries `.sw-hud` or `.sw-float`.
 - **Portrait pitch (tap4, amends readout's 45°):** phone portrait may pitch up to 56°.
-- **Overlay layers (board4c):** the move range is an unlit bone wash with a whole bone frame on a dark keyline, inset per tile. This replaces board4b's "unlit slate fill with a bone hairline". Water and sea sit on light layer 4 (`WATER_LAYER`), which the house lamps don't light, so no lamp specular lies on the water.
+- **Overlay layers (board4c):** the move range is an unlit bone wash with a whole bone frame on a dark keyline, inset per tile (superseded by "Selection marks (glow5)" below: it is now a matte, scene-lit bone wash). This replaces board4b's "unlit slate fill with a bone hairline". Water and sea sit on light layer 4 (`WATER_LAYER`), which the house lamps don't light, so no lamp specular lies on the water.
 - **Audio (audio4):** every output bus (music, sfx, ui) is kept live by a silent constant source, so a volume change between sounds lands before the next sound (Chrome freezes gain ramps on idle nodes). "Silent" in the music e2e means below 2^-24 at the output.
+- **Aim zoom keeps every threat seen (aim5, amends tap4):** while a wright is selected, the frame keeps all of these fully on screen and clear of the HUD:
+  - every unit and every house;
+  - every tile a Drowned intent hits, with its badge;
+  - every spawn and squall mark;
+  - her lit tiles.
+  The zoom is the largest that allows it, up to 1.5, and there is no zoom below 1.12. Units and houses may no longer leave the screen.
+- **Aim frame centres in the free area (aim5):** the aim frame centres in the free area between the HUD elements; in portrait, in the gap between the top and bottom HUD.
+- **Idle "threats" frame (aim5):** a zoom when nothing is selected is declined for now; revisit after the next playtest.
+- **Selection marks (glow5):** no selection overlay has emissive. In this engine any emissive blooms, because the bloom threshold gates only scene colour.
+  - Matte marks: hover, move range, skill targets, the selected ring, path, push and ghost marks, deploy tiles, the tap flash and the tutorial cue. They are scene-lit on `MARK_LAYER`, their albedo is set so each shows at a fixed level under the moon, and they cast no shadow.
+  - Move range: a matte bone wash with a whole frame on a dark keyline.
+  - Skill targets: matte corner brackets in the charge hue (charge squared in linear, a pale gold).
+  - A unit on a skill target gets a charge ring at its feet, drawn without a depth test so the unit can't hide it.
+  - Deploy tiles: a quiet bone tint.
+  - The title's storm cell sits on a light layer the moon skips. It is a dark silhouette lit only by its own flash.

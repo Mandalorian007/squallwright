@@ -31,6 +31,11 @@ export interface Assets {
   ghost: Material;
   /** Marks drawn over the board (hover, reach, intents, preview): blended, two-sided. */
   mark: Material;
+  /**
+   * As `mark`, but drawn over the scene without a depth test (glow5): a skill target's ring at
+   * a unit's feet, which the unit's model would otherwise hide.
+   */
+  markTop: Material;
   cube: Mesh;
   /** Unit sphere (radius 0.5). */
   ball: Mesh;
@@ -222,6 +227,14 @@ export function createAssets(renderer: Renderer): Assets {
     alphaMode: 'blend',
     doubleSided: true,
   });
+  const markTop = createStandardMaterial(renderer, {
+    label: 'board-mark-top',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 1,
+    alphaMode: 'blend',
+    doubleSided: true,
+    depthTest: false,
+  });
 
   const mk = (g: Geometry, label: string) => renderer.createMesh({ ...g, label });
 
@@ -371,6 +384,7 @@ export function createAssets(renderer: Renderer): Assets {
     sea,
     ghost,
     mark,
+    markTop,
     cube: mk(box(), 'board-cube'),
     ball: mk(icosphere({ radius: 0.5, subdivisions: 2 }), 'board-ball'),
     rod: mk(cylinder({ radius: 0.5, height: 1, segments: [10, 1] }), 'board-rod'),

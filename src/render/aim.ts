@@ -6,8 +6,16 @@
  *
  *   - every lit tile (its top, out to `TILE_INSET` of the way to its corners) is on screen,
  *     inside the screen's padding, and clear of every HUD rect;
- *   - every other thing that matters (a unit's feet and body, a house) is either off screen or
- *     clear of every HUD rect: never half hidden under a card or a button.
+ *   - every point that must be seen (aim5: each unit's feet, body and plate, each house, each
+ *     tile a Drowned intent hits and its badge, each spawn mark) is on screen, inside the
+ *     padding, and clear of every HUD rect. While a wright is picked the player still sees
+ *     every threat;
+ *   - every other kept point is either off screen or clear of every HUD rect: never half
+ *     hidden under a card or a button.
+ *
+ * Of the placements that fit at the chosen zoom, it takes the one centred in the room the
+ * HUD leaves (aim5): the box slides along each axis as far as it can both ways, and sits in
+ * the middle, so in portrait the board centres in the gap between the top and bottom HUD.
  *
  * Points are in view space (x right, y up), so a zoom `z` maps them to CSS px as
  * `sx = (vx - left) / u`, `sy = (top - vy) / u` with `u = u0 / z`. The answer is that `left`,
@@ -22,6 +30,10 @@ const KEEP_GAP = 3;
 const Z_STEP = 0.04;
 /** Placements tried per axis between the extremes, besides the HUD-edge ones. */
 const SAMPLES = 13;
+/** CSS px per step when the centring slides the box to find how far it may go (aim5). */
+const SLIDE = 2;
+/** A centred placement this close (CSS px) to the first fit keeps the first fit. */
+const SLIDE_MIN = 1;
 
 export class AimSolver {
   /** Lit tile centres, view space (x, y pairs). */
@@ -30,6 +42,9 @@ export class AimSolver {
   /** Other points to keep out from under the HUD, view space (x, y pairs). */
   private readonly keep: Float64Array;
   nKeep = 0;
+  /** Points that must stay on screen and clear of the HUD (aim5), view space (x, y pairs). */
+  private readonly must: Float64Array;
+  nMust = 0;
   /** HUD rects, CSS px (x0, y0, x1, y1). */
   private readonly rects: Float64Array;
   nRects = 0;
@@ -47,9 +62,10 @@ export class AimSolver {
   private readonly order: Int32Array;
   private readonly score: Float64Array;
 
-  constructor(capTiles = 128, capKeep = 320, capRects = 48) {
+  constructor(capTiles = 128, capKeep = 320, capRects = 48, capMust = 1024) {
     this.tiles = new Float64Array(capTiles * 2);
     this.keep = new Float64Array(capKeep * 2);
+    this.must = new Float64Array(capMust * 2);
     this.rects = new Float64Array(capRects * 4);
     const cap = SAMPLES + 2 + capRects * 2;
     this.cx = new Float64Array(cap);
@@ -61,6 +77,7 @@ export class AimSolver {
   begin(): void {
     this.nTiles = 0;
     this.nKeep = 0;
+    this.nMust = 0;
     this.ax0 = Infinity;
     this.ax1 = -Infinity;
     this.ay0 = Infinity;
@@ -93,6 +110,18 @@ export class AimSolver {
     this.keep[this.nKeep * 2] = vx;
     this.keep[this.nKeep * 2 + 1] = vy;
     this.nKeep++;
+  }
+
+  /**
+   * A point (view space) that must stay on screen and clear of the HUD (aim5): a threat, a
+   * unit, a house. It grows the aim box, so the frame holds it.
+   */
+  mustSee(vx: number, vy: number): void {
+    if (this.nMust * 2 >= this.must.length) return;
+    this.must[this.nMust * 2] = vx;
+    this.must[this.nMust * 2 + 1] = vy;
+    this.nMust++;
+    this.span(vx, vy);
   }
 
   /** A HUD rect, CSS px. */
@@ -139,6 +168,13 @@ export class AimSolver {
       const sy = by + (this.ay1 - t[i * 2 + 1]!) / u;
       if (sx - hw < pad || sx + hw > sw - pad || sy - hh < pad || sy + hh > sh - pad) return false;
       if (this.covered(sx, sy, hw, hh)) return false;
+    }
+    const m = this.must;
+    for (let i = 0; i < this.nMust; i++) {
+      const sx = bx + (m[i * 2]! - this.ax0) / u;
+      const sy = by + (this.ay1 - m[i * 2 + 1]!) / u;
+      if (sx < pad || sx > sw - pad || sy < pad || sy > sh - pad) return false;
+      if (this.covered(sx, sy, KEEP_GAP, KEEP_GAP)) return false;
     }
     const k = this.keep;
     for (let i = 0; i < this.nKeep; i++) {
@@ -213,14 +249,63 @@ export class AimSolver {
         const bx = this.cx[i]!;
         const by = this.cy[j]!;
         if (this.fits(bx, by, u, sw, sh, pad, hw, hh)) {
+          // Centre in the room the HUD leaves: x, then y, then x again (the y move may
+          // open or close room across).
+          let cx = this.slide(bx, by, 0, u, sw, sh, pad, hw, hh);
+          const cy = this.slide(cx, by, 1, u, sw, sh, pad, hw, hh);
+          cx = this.slide(cx, cy, 0, u, sw, sh, pad, hw, hh);
           this.z = z;
-          this.left = this.ax0 - bx * u;
-          this.top = this.ay1 + by * u;
+          this.left = this.ax0 - cx * u;
+          this.top = this.ay1 + cy * u;
           return true;
         }
       }
     }
     return false;
+  }
+
+  /**
+   * The middle of the run of placements along one axis (0 x, 1 y) that fit, through the
+   * fitting (bx, by): slide each way in `SLIDE` px steps while it still fits. Returns that axis's
+   * new coordinate (the old one when the middle is within `SLIDE_MIN`).
+   */
+  private slide(
+    bx: number,
+    by: number,
+    axis: number,
+    u: number,
+    sw: number,
+    sh: number,
+    pad: number,
+    hw: number,
+    hh: number,
+  ): number {
+    const at = axis === 0 ? bx : by;
+    const limit = axis === 0 ? sw : sh;
+    let lo = at;
+    let hi = at;
+    for (let d = SLIDE; d <= limit; d += SLIDE) {
+      const v = at - d;
+      if (
+        !(axis === 0
+          ? this.fits(v, by, u, sw, sh, pad, hw, hh)
+          : this.fits(bx, v, u, sw, sh, pad, hw, hh))
+      )
+        break;
+      lo = v;
+    }
+    for (let d = SLIDE; d <= limit; d += SLIDE) {
+      const v = at + d;
+      if (
+        !(axis === 0
+          ? this.fits(v, by, u, sw, sh, pad, hw, hh)
+          : this.fits(bx, v, u, sw, sh, pad, hw, hh))
+      )
+        break;
+      hi = v;
+    }
+    const mid = (lo + hi) / 2;
+    return Math.abs(mid - at) < SLIDE_MIN ? at : mid;
   }
 
   /**

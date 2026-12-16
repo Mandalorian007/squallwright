@@ -95,7 +95,14 @@ const MOON = lin3('#a9c2cc', 1.2);
 const CLEAR = lin(HEX.deepSea, 1, 0.32);
 /** The flash's light in the cloud and on the water where the bolt lands. */
 const CHARGE_LIGHT = lin3(HEX.charge, 1);
-const CLOUD_TOP = mixLin(HEX.slate, HEX.bone, 0.1, 0.8);
+/**
+ * The cell's light layer (glow5). The moon skips it, so the lumps are flat silhouettes in the
+ * ambient, a dark mass on the sky, not moonlit balls (the moon's sheen on the anvil read as a pale
+ * blob in the corner of a landscape phone, and as teal blobs over the title in portrait). The
+ * flash's lights still reach it, so the cell lights up when it strikes.
+ */
+const CLOUD_LAYER = 8;
+const CLOUD_TOP = mixLin(HEX.slate, HEX.deepSea, 0.1, 0.62);
 const CLOUD = mixLin(HEX.slate, HEX.deepSea, 0.2, 0.62);
 const CLOUD_LOW = mixLin(HEX.slate, HEX.deepSea, 0.55, 0.45);
 const CURTAIN = mixLin(HEX.slate, HEX.gale, 0.25, 0.7, 0.2);
@@ -240,6 +247,7 @@ export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}):
     lights.ambient.set(AMBIENT);
     lights.sun.direction = [-0.42, -0.7, -0.58];
     lights.sun.color = MOON;
+    lights.sun.layers = ~CLOUD_LAYER >>> 0;
     lights.sun.shadow = { extent: 9, size: 1024 };
     const cloudLight: PointLight = {
       position: new Float32Array(3),
@@ -282,6 +290,7 @@ export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}):
   const drawClouds = (): void => {
     const a = built!.assets;
     drawer.receiveShadow = false;
+    drawer.layers = CLOUD_LAYER;
     for (let i = 0; i < CLOUDS.length; i++) {
       const c = CLOUDS[i]!;
       // A slow boil in the cell (held still under reduced motion).
@@ -298,6 +307,7 @@ export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}):
       curtainT[i]!.setPosition(storm.x + c[0], SEA_Y + STORM.base / 2, storm.z + c[1]);
       drawer.meshAt(curtainT[i]!, a.cube, a.ghost, CURTAIN, 0.6, false);
     }
+    drawer.layers = 1;
     drawer.receiveShadow = true;
   };
 
