@@ -68,7 +68,7 @@ With no `initial`, `createController` resumes from `save`, and starts from `{ ve
 - Save: round trip, including a reloaded controller mid-turn. A version mismatch (three shapes), a payload that isn't a state, corrupt JSON, a foreign envelope, a newer envelope, and storage that throws on access are all discarded without a crash, with a dev warning. A failed write warns.
 - Soak: 200 seeded bot battles through the controller, saving to MemoryStorage. None throws, and every battle ends (about 60% won and 40% lost on the fake). Sampled steps check that the cached preview equals a fresh `previewAction`, that the forecast equals a fresh `forecastTurn`, and that the dispatched events and state equal the preview, which is the P0 truth check. Each battle also replays to the same final state and resumes from the save to the same state. Ten whole fake runs (two battles each, with rewards and upgrades) play with every state deep-frozen.
 - The boundary script flags a non-save engine entry, any other package, a local import outside controller, rules or content, DOM use, and any of render, fx, ui, audio, rules, content or stormwatch importing the controller.
-- `pnpm check` (138 tests) and `pnpm build` pass after merging main (f42c10d).
+- `pnpm check` (138 tests) and `pnpm build` pass after merging main (0b97152, which includes the D-015 types change at 3e1eb4f). The fake has no `squall` and builds no `UnitDef`/`MapDef` fields that changed, so it needed no edit.
 
 ### Assumed (not verified)
 - Everything was tested against the fake rules only, because rules-core had not landed on main. The real `applyAction` is assumed to throw a RangeError on illegal actions and to never mutate its input (C2).
@@ -79,7 +79,7 @@ With no `initial`, `createController` resumes from `save`, and starts from `{ ve
 - The save schema is a loose type guard (`{ version: number, state: object | null }`). The rules own the state's shape, so a deeper check belongs to the rules (e.g. `isGameState`), if anywhere.
 
 ### Open issues
-- A real-rules soak: once `src/rules/index.ts` lands, run `soak()` and `replay()` against `createRules(content)` (one new test file, about 20 lines). The nine situation lines should also run through the controller with preview equal to apply.
+- A real-rules soak: once `src/rules/index.ts` lands, run `soak()` and `replay()` against `createRules(loadContent())`, using `setupForMap()` from `@game/content` for setups (one new test file, about 20 lines). The nine situation lines should also run through the controller with preview equal to apply.
 - The bot is slow-ish (about 80 ms per fake battle) because it previews and forecasts each candidate. The soak test takes about 20 s, with a 120 s timeout.
 - `fake-rules.ts` is about 900 lines of scaffolding. Delete it, or keep it for unit tests, once the real rules are stable.
 
