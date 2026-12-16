@@ -73,9 +73,14 @@ const C = {
   // bloom's threshold, so none of them glow.
   /** Hover and pending outlines: crisp bone hairlines (no white floods). */
   hover: lin(HEX.bone, 0.8, QK),
-  /** Move range: a calm neutral; never charge, so it can't be read as an ability. */
-  reach: lin(HEX.bone, 0.2, QK),
-  reachFill: lin(HEX.slate, 0.5),
+  /**
+   * Move range: a calm neutral; never charge, so it can't be read as an ability. A bone wash
+   * and a whole bone frame on a dark slate keyline, inset so each tile reads on its own; all
+   * self-lit far under bloom (board4c: the slate fill alone vanished on a phone).
+   */
+  reach: lin(HEX.bone, 0.85, QK),
+  reachFill: lin(HEX.bone, 0.3, QK),
+  reachKey: lin(HEX.outline, 0.8),
   /** Ability range: charge corner brackets, the player's lightning, quiet until aimed. */
   aim: lin(HEX.charge, 0.85, QK),
   aimFill: lin(HEX.charge, 0.1, QK),
@@ -960,7 +965,7 @@ export class Overlays {
   }
 
   // ── Selection: two layers that never mix (playtest: "is that move or skill?").
-  //    Move range: a calm, unlit slate fill with a bone hairline. Ability range: charge
+  //    Move range: an unlit bone wash and a whole bone frame on a dark keyline. Ability range: charge
   //    hairlines over a faint charge fill. Only one shows at a time; the selected wright's tile
   //    is always marked, with a bone ring under its feet.
   private selection(d: Drawer): void {
@@ -970,8 +975,9 @@ export class Overlays {
     if (!aiming) {
       for (let i = 0; i < s.reach.length; i++) {
         const p = s.reach[i]!;
-        this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.94);
-        this.flat(d, 'thinFrame', p.x, p.y, C.reach, quiet(C.reach), 0.9, 0.002);
+        this.flat(d, 'quad', p.x, p.y, C.reachFill, quiet(C.reachFill), 0.86);
+        this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.9, 0.002);
+        this.flat(d, 'frame', p.x, p.y, C.reach, quiet(C.reach), 0.84, 0.003);
       }
     }
     for (let i = 0; i < s.targets.length; i++) {
