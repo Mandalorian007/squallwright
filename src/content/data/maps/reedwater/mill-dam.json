@@ -1,0 +1,86 @@
+{
+  "id": "mill-dam",
+  "name": "The Mill Dam",
+  "region": "reedwater",
+  "kind": "boss",
+  "rows": [
+    "gggggggg",
+    "gggggggg",
+    "gggggggg",
+    "rggggggr",
+    "gwwwwwwg",
+    "gggggggg",
+    "ghggggrh",
+    "rgggghgg"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 5,
+      "y": 6
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 1
+    }
+  ],
+  "units": [
+    {
+      "def": "maelstrom",
+      "x": 3,
+      "y": 1
+    },
+    {
+      "def": "beetle",
+      "x": 0,
+      "y": 2
+    }
+  ],
+  "spawnSchedule": [0, 1, 0],
+  "turnLimit": 0,
+  "blurb": "The Maelstrom broke through the mill dam. The Drowned must wade the leat to reach the village.",
+  "teaches": "The leat (row 4) is one long line of water between the spawns and the houses. A bolt anywhere on it hits everyone wading, and a push north from its middle puts a Drowned in the Maelstrom's ring to be eaten. Frost turns the leat to ice, and then a push along it slides. Lighter than the Eye: one beetle, and one more on turn 2.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 2
+    },
+    {
+      "def": "spitter",
+      "weight": 1
+    }
+  ]
+}

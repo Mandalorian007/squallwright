@@ -95,16 +95,36 @@
   },
   "regions": {
     "reedwater": {
-      "intro": "Rivers, reed beds and the first mill towns to flood. Rain comes often here, and wet ground carries a bolt."
+      "intro": "Rivers, reed beds and the first mill towns to flood. Rain comes often here, and wet ground carries a bolt.",
+      "boss": "The Maelstrom at the mill dam",
+      "at": {
+        "x": 22,
+        "y": 22
+      }
     },
     "gale-cliffs": {
-      "intro": "The old sea wall, split by chasms and scoured by wind. Anything not braced will move, so move it toward the edge."
+      "intro": "The old sea wall, split by chasms and scoured by wind. Anything not braced will move, so move it toward the edge.",
+      "boss": "The Maelstrom in the blowhole",
+      "at": {
+        "x": 54,
+        "y": 12
+      }
     },
     "rime-fens": {
-      "intro": "Hesper kept the lanterns here before the fens froze. Ice breaks chains, and the Drowned sing new water out of the reeds."
+      "intro": "Hesper kept the lanterns here before the fens froze. Ice breaks chains, and the Drowned sing new water out of the reeds.",
+      "boss": "The Maelstrom in the still pool",
+      "at": {
+        "x": 80,
+        "y": 26
+      }
     },
     "drowned-bay": {
-      "intro": "The bay floor, laid bare by the turning tide. The Maelstrom waits at the bottom, and the Engine turns under it."
+      "intro": "The bay floor, laid bare by the turning tide. The Maelstrom waits at the bottom, and the Engine turns under it.",
+      "boss": "The Maelstrom and the Engine",
+      "at": {
+        "x": 50,
+        "y": 50
+      }
     }
   },
   "records": [

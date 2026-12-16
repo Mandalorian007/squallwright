@@ -4,18 +4,19 @@
 
 import type { BattleSetup, MapId, UpgradeId } from '../rules/types';
 import abilities from './data/abilities.json';
+import theEye from './data/maps/drowned-bay/the-eye.json';
 import galeCliffsBlowhole from './data/maps/gale-cliffs/blowhole.json';
 import galeCliffsNeedles from './data/maps/gale-cliffs/needles.json';
 import galeCliffsSeaWall from './data/maps/gale-cliffs/sea-wall.json';
 import galeCliffsTheLight from './data/maps/gale-cliffs/the-light.json';
 import galeCliffsTheStair from './data/maps/gale-cliffs/the-stair.json';
 import galeCliffsWindbreak from './data/maps/gale-cliffs/windbreak.json';
+import millDam from './data/maps/reedwater/mill-dam.json';
 import millrace from './data/maps/reedwater/millrace.json';
 import reedbeds from './data/maps/reedwater/reedbeds.json';
 import sandbox from './data/maps/reedwater/sandbox.json';
 import sluice from './data/maps/reedwater/sluice.json';
 import theCut from './data/maps/reedwater/the-cut.json';
-import theEye from './data/maps/reedwater/the-eye.json';
 import weir from './data/maps/reedwater/weir.json';
 import rimeFensBlackIce from './data/maps/rime-fens/black-ice.json';
 import rimeFensFloodmeadow from './data/maps/rime-fens/floodmeadow.json';
@@ -42,6 +43,7 @@ export type {
   PoolEntry,
   RawContent,
   RecordPage,
+  RegionText,
   ScreenText,
   TutorialId,
   UnitText,
@@ -66,7 +68,7 @@ export function rawContent(): RawContent {
       { path: 'reedwater/sluice.json', data: sluice },
       { path: 'reedwater/the-cut.json', data: theCut },
       { path: 'reedwater/weir.json', data: weir },
-      { path: 'reedwater/the-eye.json', data: theEye },
+      { path: 'reedwater/mill-dam.json', data: millDam },
       { path: 'reedwater/sandbox.json', data: sandbox },
       { path: 'gale-cliffs/sea-wall.json', data: galeCliffsSeaWall },
       { path: 'gale-cliffs/the-stair.json', data: galeCliffsTheStair },
@@ -80,6 +82,7 @@ export function rawContent(): RawContent {
       { path: 'rime-fens/reed-maze.json', data: rimeFensReedMaze },
       { path: 'rime-fens/black-ice.json', data: rimeFensBlackIce },
       { path: 'rime-fens/still-pool.json', data: rimeFensStillPool },
+      { path: 'drowned-bay/the-eye.json', data: theEye },
     ],
   };
 }

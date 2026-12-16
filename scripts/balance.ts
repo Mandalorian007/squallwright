@@ -11,8 +11,8 @@
 //    - "<Region> in order" for every region: its whole pool in order, then its boss map, as a run
 //      of that region alone from a full glass; "<Region> as played": the region as a run plays it
 //      (its battle count, maps drawn from its pool, then the boss);
-//    - "Every region, Reedwater last": the real run flow over every region, the bot choosing the
-//      order of the free ones, Reedwater last because its boss is the final until the Bay exists.
+//    - "Full run, real route": the real run flow over every region, the bot choosing the order of
+//      the free ones, then the Drowned Bay's final (D-024).
 //
 //   pnpm balance            100 seeds per map and per run line
 //   pnpm balance -- 20      20 seeds
@@ -233,45 +233,14 @@ if (runRegions.length > 0) {
       won: doneWith(region.id),
     });
   }
-  if (only.length === 0 && pack.regions.reedwater) {
-    // The route as D-024 sets it: every free region (2 battles, then its boss) in the bot's order,
-    // then the Drowned Bay with the final alone. Until content has a region with order 'last', it
-    // is stood in: the Bay holds the-eye as the final, and Reedwater's boss is the-eye played as a
-    // region boss (kind 'boss', so it drops a core) until Reedwater gets its own boss map.
-    const hasBay = (Object.values(pack.regions) as Any[]).some((r) => r.order === 'last');
-    let routePack: Any = pack;
-    if (!hasBay) {
-      const reed: Any = pack.regions.reedwater;
-      const eye: Any = pack.maps[reed.bossMap];
-      const boss = { ...eye, id: `${eye.id}-boss`, kind: 'boss' };
-      routePack = {
-        ...pack,
-        maps: { ...pack.maps, [boss.id]: boss },
-        regions: {
-          ...pack.regions,
-          reedwater: { ...reed, bossMap: boss.id },
-          bay: { ...reed, id: 'bay', name: 'Bay', order: 'last', battles: 0, mapPool: [] },
-        },
-      };
-    }
-    const routeRegions = Object.values(routePack.regions) as Any[];
+  if (only.length === 0) {
+    // Every region in one run, the real route (R-14.1, D-024): the bot picks the order of the
+    // free regions, then the Bay holds the final.
+    const all = Object.values(pack.regions) as Any[];
     lines.push({
-      name: hasBay ? 'Route (D-024)' : 'Route (D-024, stand-in Bay)',
-      battles: routeRegions.reduce((n, r) => n + r.battles + 1, 0),
-      rules: createRules(routePack),
-      prep: () => {},
-      won: (run) => run.stage === 'won',
-    });
-    // Every region in one run, the real flow (the bot picks the order of the free ones), with
-    // Reedwater last because its boss is the run's final until the Bay exists.
-    const regions: Any = {};
-    for (const r of Object.values(pack.regions) as Any[])
-      regions[r.id] = r.id === 'reedwater' ? { ...r, order: 'last' } : r;
-    const all = Object.values(regions) as Any[];
-    lines.push({
-      name: 'Every region, Reedwater last',
+      name: 'Full run, real route',
       battles: all.reduce((n, r) => n + r.battles + 1, 0),
-      rules: createRules({ ...pack, regions }),
+      rules,
       prep: () => {},
       won: (run) => run.stage === 'won',
     });
