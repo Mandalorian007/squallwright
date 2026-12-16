@@ -1,21 +1,24 @@
 /**
- * The HUD's grid per form factor (D-012: phones first). The board is the `fill` region; nothing
- * the HUD places ever sits on it, except the banner and the inspect card, which float at its
- * edges.
+ * The HUD's layout per form factor (D-012: phones first).
  *
- * - **Phone landscape** (844×390, 667×375; the primary layout): narrow full-height rails left
- *   and right. Left: the Almanac card and the storm-glass at the top, the ability bar at the
- *   bottom (left thumb); the inspect card opens over the top of this rail, never on the board. Right: turn and pause at the top, the wrights, then undo, rewind and End turn at the
- *   bottom (right thumb). A one-line strip over the board carries the readout or the help line.
- * - **Desktop / tablet**: the same shape with wider rails (checked last).
+ * - **Phone landscape** (844×390, 667×375, 932×430; the primary layout, board5): the board is a
+ *   diamond, so the HUD lives in the corners its bounding box leaves empty, and there is no top
+ *   band. Every widget has a fixed rect (`landscapeRects`):
+ *   - top left: the readout or help line, over the sea beside the board's far corner; under it a
+ *     narrow column with the Almanac, the storm-glass and, at the bottom, the picked wright's
+ *     commands (left thumb). The inspect card opens over this column.
+ *   - top right: turn, mute and pause; under them the three wrights, then undo, rewind and End
+ *     turn at the bottom (right thumb).
+ *   The camera fits the board's outline against these rects (`hudKeepouts`, src/render/frame.ts),
+ *   so the board may run beside and between them but never under one.
+ * - **Desktop / tablet**: rails left and right and a one-line strip over the board.
  * - **Phone portrait** (390×844): slim strips above and below the board. Above: Almanac, glass,
- *   turn, pause. Below: the readout line, the wrights, a row for the picked wright's commands (Move, the
- *   abilities, Confirm, Cancel), then undo, rewind, End turn.
+ *   turn, pause. Below: the readout line, the wrights, a row for the picked wright's commands
+ *   (Move, the abilities, Confirm, Cancel), then undo, rewind, End turn.
  *
  * Everything is in CSS px (`units: 'css'`) so text and targets keep their size on any screen.
- * The layout reads the safe-area insets itself; the grid sits inside them.
  */
-import type { FormFactor, LayoutSpec, Placement } from '@thunderclap-engine/engine/ui';
+import type { FormFactor, LayoutSpec, LayoutState, Placement } from '@thunderclap-engine/engine/ui';
 
 const RAILS = ['left top right', 'left fill right'];
 
@@ -37,15 +40,13 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
     units: 'css',
   },
   'phone-landscape': {
-    // Narrow rails (about 140 px at 844 wide) so the board gets the width; every button in them
-    // still keeps its 44 px target.
-    columns: [{ frac: 0.165, min: 128, max: 150 }, 'fill', { frac: 0.165, min: 128, max: 150 }],
-    // The top band is 44 px: the help line in it is a tap target (D-023), and the turn banner
-    // fills it one line high. The board is width-bound here, so the board loses no size.
-    rows: [44, 'fill'],
-    areas: RAILS,
+    // No rails and no band: the widgets are placed by rect (`landscapeRects`), and the board has
+    // the whole screen to be fitted into (`hudKeepouts`).
+    columns: ['fill'],
+    rows: ['fill'],
+    areas: ['fill'],
     tapMin: 44,
-    pad: 6,
+    pad: 0,
     units: 'css',
   },
   'phone-portrait': {
@@ -62,16 +63,129 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
 export type WidgetName =
   'almanac' | 'glass' | 'turn' | 'units' | 'abilities' | 'controls' | 'end' | 'readout';
 
+export interface HudRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** Margin from the screen's edge (inside the safe area) and the gap between blocks, CSS px. */
+const SIDE_FRAC = 0.142;
+const READ_FRAC = 0.36;
+const M = 4;
+const GAP = 4;
+/** The top corners' floats: one 44 px tap row. */
+const TOP_H = 44;
+/** The Almanac takes what the commands under it can spare, between these. */
+const ALMANAC_MIN = 56;
+const ALMANAC_MAX = 96;
+const GLASS_H = 34;
+/** Room the picked wright's commands need: Move and Cancel, an armed ability's panel, the other. */
+const ABIL_MIN = 216;
+const CARD_H = 44;
+const TURN_W = 132;
+const END_H = 50;
+/** Room over End turn for two lines of forecast. */
+const FORECAST_H = 30;
+/** The least screen height (inside the margins) with room for that forecast. */
+const FORECAST_ROOM = 350;
+
+/**
+ * Phone landscape: every widget's rect for a `width`×`height` overlay with safe-area `safe`.
+ * `left` and `right` are the two side columns whole (what the camera keeps the board out of).
+ */
+export function landscapeRects(
+  width: number,
+  height: number,
+  safe: Insets,
+): Record<WidgetName | 'left' | 'right', HudRect> {
+  const x0 = safe.left + M;
+  const x1 = width - safe.right - M;
+  const y0 = safe.top + M;
+  const y1 = height - safe.bottom - M;
+  const w = x1 - x0;
+  // The side columns. A phone screen in landscape is short, so on most the board's size is set
+  // by the screen's height and the columns may take the width the board cannot use; on a narrow
+  // one (667 px) they are as slim as two 44 px buttons side by side.
+  const side = Math.max(100, Math.min(132, Math.round(w * SIDE_FRAC)));
+  // The readout runs out over the sea towards the board's far corner.
+  const read = Math.max(236, Math.min(310, Math.round(w * READ_FRAC)));
+  const top = y0 + TOP_H + GAP;
+  const almanacH = Math.max(
+    ALMANAC_MIN,
+    Math.min(ALMANAC_MAX, y1 - top - GLASS_H - 2 * GAP - ABIL_MIN),
+  );
+  const glassY = top + almanacH + GAP;
+  const abilY = glassY + GLASS_H + GAP;
+  const unitsH = 3 * CARD_H + 2 * GAP;
+  // A short screen has no room for the forecast over End turn: the readout line carries it.
+  const endH = y1 - y0 >= FORECAST_ROOM ? END_H + GAP + FORECAST_H : END_H;
+  const rx = x1 - side;
+  return {
+    readout: { x: x0, y: y0, width: read, height: TOP_H },
+    almanac: { x: x0, y: top, width: side, height: almanacH },
+    glass: { x: x0, y: glassY, width: side, height: GLASS_H },
+    abilities: { x: x0, y: abilY, width: side, height: Math.max(0, y1 - abilY) },
+    turn: { x: x1 - TURN_W, y: y0, width: TURN_W, height: TOP_H },
+    units: { x: rx, y: top, width: side, height: unitsH },
+    controls: { x: rx, y: y1 - endH - GAP - 44, width: side, height: 44 },
+    end: { x: rx, y: y1 - endH, width: side, height: endH },
+    left: { x: x0, y: top, width: side, height: Math.max(0, y1 - top) },
+    right: { x: rx, y: top, width: side, height: Math.max(0, y1 - top) },
+  };
+}
+
+/** Phone landscape: whether the forecast has room over End turn (else the readout carries it). */
+export function landscapeForecastFits(height: number, safe: Insets): boolean {
+  return height - safe.top - safe.bottom - 2 * M >= FORECAST_ROOM;
+}
+
+/**
+ * The HUD blocks the board must stay clear of, for a form whose widgets are placed by rect
+ * (phone landscape). Null for the forms that dock in rails and strips: there the layout's free
+ * rect is the board's space.
+ */
+export function hudKeepouts(
+  form: FormFactor,
+  width: number,
+  height: number,
+  safe: Insets,
+): HudRect[] | null {
+  if (form !== 'phone-landscape') return null;
+  const r = landscapeRects(width, height, safe);
+  return [r.readout, r.turn, r.left, r.right];
+}
+
 type Place = Partial<Record<FormFactor | 'default', Placement>>;
+
+const free = (name: WidgetName): Placement => ({
+  region: 'free',
+  reason: 'phone landscape places the HUD in the corners the board leaves (board5)',
+  rect: (l: LayoutState) => landscapeRects(l.width, l.height, l.safeArea)[name],
+});
+
+const place = (name: WidgetName, wide: Placement, tall: Placement): Place => ({
+  default: wide,
+  'phone-portrait': tall,
+  'phone-landscape': free(name),
+});
 
 /** Where each widget sits per form factor, and its order within the region. */
 export const HUD_PLACES: Readonly<Record<WidgetName, { place: Place; order: number }>> = {
-  almanac: { place: { default: 'left', 'phone-portrait': 'top' }, order: 0 },
-  glass: { place: { default: 'left', 'phone-portrait': 'top' }, order: 1 },
-  abilities: { place: { default: 'left', 'phone-portrait': 'bottom' }, order: 2 },
-  turn: { place: { default: 'right', 'phone-portrait': 'top' }, order: 3 },
-  units: { place: { default: 'right', 'phone-portrait': 'cardLane' }, order: 4 },
-  controls: { place: { default: 'right', 'phone-portrait': 'bottom' }, order: 5 },
-  end: { place: { default: 'right', 'phone-portrait': 'bottom' }, order: 6 },
-  readout: { place: { default: 'top', 'phone-portrait': 'captionLane' }, order: 7 },
+  almanac: { place: place('almanac', 'left', 'top'), order: 0 },
+  glass: { place: place('glass', 'left', 'top'), order: 1 },
+  abilities: { place: place('abilities', 'left', 'bottom'), order: 2 },
+  turn: { place: place('turn', 'right', 'top'), order: 3 },
+  units: { place: place('units', 'right', 'cardLane'), order: 4 },
+  controls: { place: place('controls', 'right', 'bottom'), order: 5 },
+  end: { place: place('end', 'right', 'bottom'), order: 6 },
+  readout: { place: place('readout', 'top', 'captionLane'), order: 7 },
 };

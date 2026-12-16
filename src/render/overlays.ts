@@ -6,11 +6,13 @@
  * Colour rules (docs/design.md): signal orange only for an enemy hit on a tile; charge for your
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
+import type { Mesh } from '@thunderclap-engine/engine/render';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
 import { GLOW, HEX, lin } from './colors';
 import type { Drawer, Rgba } from './draw';
+import { HitDiff } from './hit-diff';
 import {
   type Attacker,
   CATCH,
@@ -26,9 +28,19 @@ import {
   intentTiles,
   MAX_LANES,
   type Pointer,
+  SOAK,
 } from './intents';
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
+
+/** Quiet marks: colour scale, and the self-light that brings them back (sum stays < 1). */
+const QK = 0.4;
+const QUIET = 1.1;
+/**
+ * A quiet mark's emissive. The emissive pass ignores the mark's alpha, so it is scaled by it
+ * here: a faint fill stays faint instead of turning into a flood.
+ */
+const quiet = (c: Rgba): number => QUIET * (c[3] ?? 1);
 
 const C = {
   signal: lin(HEX.signal),
@@ -37,22 +49,52 @@ const C = {
   chargeFill: lin(HEX.charge, 0.14),
   deploy: lin(HEX.bone, 0.75),
   targetFill: lin(HEX.charge, 0.2),
-  targetDot: lin(HEX.bone, 0.9),
   bone: lin(HEX.bone, 0.55),
-  hover: lin(HEX.whitewash, 0.85),
-  reach: lin(HEX.whitewash, 0.32),
-  reachFill: lin(HEX.whitewash, 0.06),
+  // The quiet marks below are drawn dim and self-lit (`QUIET`), not lit by the scene: a lamp
+  // beside a tile used to blow a pale mark out to white (playtest). Self-light stays far under
+  // bloom's threshold, so none of them glow.
+  /** Hover and pending outlines: crisp bone hairlines (no white floods). */
+  hover: lin(HEX.bone, 0.8, QK),
+  /** Move range: a calm neutral; never charge, so it can't be read as an ability. */
+  reach: lin(HEX.bone, 0.3, QK),
+  reachFill: lin(HEX.slate, 0.35),
+  /** Ability range: charge corner brackets, the player's lightning, quiet until aimed. */
+  aim: lin(HEX.charge, 0.85, QK),
+  aimFill: lin(HEX.charge, 0.1, QK),
+  /** The selected wright: a bone ring under its feet and a frame on its tile. */
+  selRing: lin(HEX.bone, 0.9, QK),
+  selFrame: lin(HEX.bone, 0.5, QK),
+  /** A planned move's path and end: bone (moving shows no charge). */
+  path: lin(HEX.bone, 0.85, QK),
   rime: lin(HEX.rime, 0.9),
   rimeFill: lin(HEX.rime, 0.22),
   gale: lin(HEX.gale, 0.3),
-  push: lin(HEX.whitewash, 0.95),
-  ghost: lin(HEX.whitewash, 0.4),
-  kill: lin(HEX.whitewash, 0.95),
-  pipLost: lin(HEX.signal, 1),
+  push: lin(HEX.bone, 0.95, QK),
+  ghost: lin(HEX.bone, 0.6, QK),
+  kill: lin(HEX.charge, 0.95),
   edge: lin(HEX.outline, 0.9),
-  pipKeep: lin(HEX.whitewash, 1),
   tide: lin(HEX.tide, 0.5, 2),
+  /** The water a dig or flood leaves: tide, lifted to read on the night board. Unlit. */
+  water: lin(HEX.tide, 0.62, 2.6),
+  ripple: lin(HEX.whitewash, 0.35),
+  /** A hit this preview averts: the ring's ghost, unlit. */
+  averted: lin(HEX.signal, 0.28),
+  /** The chain over a tile it only passes: links, no fill, no frame. */
+  link: lin(HEX.signal, 0.7, 0.75),
+  /** A spawn mark's ground stain. */
+  spawnFill: lin(HEX.signal, 0.16),
+  /** Rain: tide streaks and drops, unlit (wet, not cold, not wind). */
+  rain: lin(HEX.tide, 0.75, 3.2),
+  drops: lin(HEX.whitewash, 0.5),
+  /** Frost: rime, stronger than a frost tile's fill so the band reads cold at a glance. */
+  frost: lin(HEX.rime, 0.42),
 };
+
+/** Badge glyphs run ×2..×6 (assets.badges). */
+const BADGE_MAX = 6;
+/** Screen-right in world xz under the camera's yaw (the camera looks along (-1, -, -1)). */
+const RIGHT_X = Math.SQRT1_2;
+const RIGHT_Z = -Math.SQRT1_2;
 
 /** The camera's yaw: an upright mark turned by it faces the camera. */
 const YAW = Math.PI / 4;
@@ -74,6 +116,9 @@ interface Mark {
     | 'hatch'
     | 'ring'
     | 'dashFrame'
+    | 'hitRing'
+    | 'flake'
+    | 'thinFrame'
     | 'zigzag';
   x: number;
   y: number;
@@ -86,7 +131,15 @@ interface Mark {
   emissive: number;
   /** 0: steady; 1: blink (lost pips, house hits). */
   blink: number;
+  /** A mesh not in the named set (damage numbers); overrides `mesh`. */
+  direct?: Mesh;
 }
+
+/** What a board tap did: refused, or accepted as a move or an ability target. */
+export type TapKind = 'refused' | 'move' | 'ability';
+
+/** How long a tap flash lasts, seconds. */
+const FLASH_S = 0.35;
 
 export interface Selection {
   unit: string;
@@ -96,6 +149,13 @@ export interface Selection {
 
 export class Overlays {
   hoverTile: Coord | null = null;
+  /** The last board tap's flash (input3: no silent taps). `flashAt` < 0: start on next draw. */
+  private flashX = 0;
+  private flashY = 0;
+  private flashKind: TapKind | null = null;
+  private flashAt = -1;
+  private readonly flashC: [number, number, number, number] = [0, 0, 0, 0];
+  private readonly flashFill: [number, number, number, number] = [0, 0, 0, 0];
   sel: Selection | null = null;
   private marks: Mark[] = [];
   /** House tiles a preview hits (their windows dim in the preview). */
@@ -103,6 +163,21 @@ export class Overlays {
   /** Tutorial cue (D-023): tiles and a unit outlined in charge; null when off. */
   cueTiles: readonly Coord[] | null = null;
   cueUnit: string | null = null;
+  /** 0 under reduced motion: marks hold still (spawn chevrons, rain). */
+  motion = 1;
+  /** Which hits the previewed action averts or adds (C13). Its state is set by the layer. */
+  readonly diff = new HitDiff();
+  /**
+   * Where the Anchor's chain leaves its model toward world (dx, dz), into `out` (units lane's
+   * `chainPointToward`); null or false: the chain starts at the footprint's edge.
+   */
+  chainFrom: ((id: string, dx: number, dz: number, out: number[]) => boolean) | null = null;
+  /** Drowned hits per tile this frame (a unit's hits count on its footprint's top-left). */
+  private hits = new Uint8Array(0);
+  /** The intent that last counted a tile: one intent counts a unit once (C7). */
+  private stamp = new Uint16Array(0);
+  private intentNo = 0;
+  private lastPreview: Preview | null = null;
 
   constructor(
     private readonly a: Assets,
@@ -192,15 +267,15 @@ export class Overlays {
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
     this.deploy(d, time);
     this.band(d, time);
-    this.spawns(d, pulse);
+    this.spawns(d, time);
     this.intents(d, time, pulse);
     this.selection(d);
     this.preview(d, time);
     const h = this.hoverTile;
     if (h && this.model.tile(h.x, h.y)) {
       if (this.isTarget(h.x, h.y)) {
-        // The chosen tile: the one legal tile that glows (charge is focus).
-        this.flat(d, 'quad', h.x, h.y, C.chargeFill, 0.3, 0.9);
+        // An ability tile under the pointer: charge brackets and a hairline, no flood.
+        this.flat(d, 'thinFrame', h.x, h.y, C.aim, quiet(C.aim), 0.94, 0.004);
         this.flat(
           d,
           'brackets',
@@ -209,11 +284,47 @@ export class Overlays {
           C.charge,
           GLOW.chargeSoft * (0.8 + 0.4 * pulse),
           0.94,
-          0.004,
+          0.005,
         );
-      } else this.flat(d, 'frame', h.x, h.y, C.hover, 0, 1, 0.004);
+      } else this.flat(d, 'thinFrame', h.x, h.y, C.hover, quiet(C.hover), 0.96, 0.004);
     }
+    this.flash(d, time);
     this.cue(d, time);
+  }
+
+  /** Flash the tile a tap landed on: refused taps soft bone, accepted ones the mode's colour. */
+  tapFlash(x: number, y: number, kind: TapKind): void {
+    this.flashX = x;
+    this.flashY = y;
+    this.flashKind = kind;
+    this.flashAt = -1;
+  }
+
+  private flash(d: Drawer, time: number): void {
+    const k = this.flashKind;
+    if (!k || !this.model.tile(this.flashX, this.flashY)) return;
+    if (this.flashAt < 0) this.flashAt = time;
+    const t = (time - this.flashAt) / FLASH_S;
+    if (t >= 1) {
+      this.flashKind = null;
+      return;
+    }
+    const fade = (1 - t) * (1 - t);
+    const src = k === 'ability' ? C.aim : k === 'move' ? C.path : C.hover;
+    const c = this.flashC;
+    const f = this.flashFill;
+    for (let i = 0; i < 3; i++) {
+      c[i] = src[i]!;
+      f[i] = src[i]!;
+    }
+    c[3] = src[3]! * fade;
+    // A refused tap is the softest: a faint fill under the outline, never a flood.
+    f[3] = (k === 'refused' ? 0.1 : 0.16) * fade;
+    const e = quiet(c) + (k === 'ability' ? GLOW.chargeSoft * 0.5 * fade : 0);
+    // The outline grows a touch as it fades, so the eye catches the spot.
+    const s = 0.9 + 0.1 * t;
+    this.flat(d, 'quad', this.flashX, this.flashY, f, quiet(f), 0.94);
+    this.flat(d, 'thinFrame', this.flashX, this.flashY, c, e, s, 0.007);
   }
 
   // ── Deploy tiles: "the lit tiles". An unlit pale tint and a bone frame that breathes a
@@ -281,39 +392,73 @@ export class Overlays {
     d.mesh(this.a.brackets, this.a.mark, cx, y, cz, s, 1, s, 0, C.charge, 1, glow, false);
   }
 
-  // ── The Almanac's weather band: hatching over the rows/columns it will hit ───────────────
+  // ── The Almanac's weather band: striped rows or columns ("the striped line"), each kind
+  //    its own stripes and its own sign (critic2 C12): rain is wet tide streaks with falling
+  //    drops, frost is rime stripes with flakes, gust is pale stripes with sliding arrows. A
+  //    squall marks its tiles with a charge bolt, the lightning it will be.
   private band(d: Drawer, time: number): void {
     const card: AlmanacCard | null = this.model.card;
     if (!card) return;
     const m = this.model;
+    const a = this.a;
     if (card.kind === 'squall') {
       for (let i = 0; i < card.marks.length; i++) {
         const p = card.marks[i]!;
         this.flat(d, 'brackets', p.x, p.y, C.charge, GLOW.chargeSoft * 0.6, 0.82);
-        this.flat(d, 'hatch', p.x, p.y, C.gale, 0.1, 1, 0.002);
+        const wx = this.space.wx(p.x);
+        const wz = this.space.wz(p.y);
+        const wy = this.topAt(p.x, p.y) + 0.42;
+        d.mesh(a.bolt, a.mark, wx - 0.02, wy, wz - 0.02, 1.3, 1.3, 1.3, YAW, C.edge, 1, 0, false);
+        d.mesh(a.bolt, a.mark, wx, wy, wz, 1.1, 1.1, 1.1, YAW, C.charge, 1, GLOW.chargeSoft, false);
       }
       return;
     }
     if (card.kind !== 'rain' && card.kind !== 'gust' && card.kind !== 'frost') return;
-    const c = card.kind === 'frost' ? C.rimeFill : C.gale;
+    const c = card.kind === 'frost' ? C.frost : card.kind === 'rain' ? C.rain : C.gale;
+    const glow = card.kind === 'frost' ? 0.35 : 0;
+    const fall = this.motion > 0 ? (time * 0.9) % 1 : 0.5;
     for (let b = 0; b < card.bands.length; b++) {
       const idx = card.bands[b]!;
       const n = card.axis === 'row' ? m.w : m.h;
       for (let i = 0; i < n; i++) {
         const x = card.axis === 'row' ? i : idx;
         const y = card.axis === 'row' ? idx : i;
-        this.flat(d, 'hatch', x, y, c, card.kind === 'frost' ? 0.2 : 0.08, 1, 0.002);
-        if (card.kind === 'gust' && card.dir && i % 2 === 1) {
+        if (!m.tile(x, y)) continue;
+        this.flat(d, 'hatch', x, y, c, glow, 1, 0.002);
+        const wx = this.space.wx(x);
+        const wz = this.space.wz(y);
+        const top = this.topAt(x, y);
+        if (card.kind === 'rain') {
+          // Drops fall through a short column over the tile and fade as they land.
+          const k = (fall + i * 0.37) % 1;
+          d.mesh(
+            a.drops,
+            a.mark,
+            wx,
+            top + 0.75 - k * 0.5,
+            wz,
+            0.8,
+            0.8,
+            0.8,
+            YAW,
+            C.drops,
+            1 - k * 0.7,
+            0,
+            false,
+          );
+        } else if (card.kind === 'frost' && i % 2 === 0) {
+          this.flat(d, 'flake', x, y, C.rime, GLOW.rime * 0.5, 0.8, 0.012, YAW);
+        } else if (card.kind === 'gust' && card.dir && i % 2 === 1) {
           const dx = DIR_X[card.dir];
           const dy = DIR_Y[card.dir];
-          const slide = ((time * 0.8) % 1) * 0.4 - 0.2;
+          const slide = this.motion > 0 ? ((time * 0.8) % 1) * 0.4 - 0.2 : 0;
           const rot = Math.atan2(-dy, dx);
           d.mesh(
-            this.a.arrow,
-            this.a.mark,
-            this.space.wx(x) + dx * slide,
-            this.topAt(x, y) + 0.05,
-            this.space.wz(y) + dy * slide,
+            a.arrow,
+            a.mark,
+            wx + dx * slide,
+            top + 0.05,
+            wz + dy * slide,
             0.5,
             1,
             0.5,
@@ -328,22 +473,70 @@ export class Overlays {
     }
   }
 
-  // ── Spawn marks: a signal ring where a Drowned will surface (hidden ones never shown) ─────
-  private spawns(d: Drawer, pulse: number): void {
+  // ── Spawn marks: where a Drowned will surface (hidden ones never shown). A ground stain and
+  //    chevrons rising out of it, standing up to face the camera: no ring, so it never reads as
+  //    an attack (critic2 C5; the tutorial calls attacks "orange rings" and spawns "orange
+  //    ground marks"). The shape carries it under red-green loss too (a11y R1).
+  private spawns(d: Drawer, time: number): void {
     const s = this.model.spawns;
+    const a = this.a;
     for (let i = 0; i < s.length; i++) {
       const m = s[i]!;
       if (m.hidden) continue;
-      this.flat(d, 'ring', m.x, m.y, C.signal, GLOW.signalFill + 0.25 * pulse, 1, 0.01);
-      this.flat(d, 'ring', m.x, m.y, C.signal, GLOW.signalFill * 0.6, 0.55, 0.01);
-      // A centre diamond, so a spawn isn't only "a yellow ring" under red-green loss (a11y R1).
-      this.flat(d, 'quad', m.x, m.y, C.signal, GLOW.signalFill, 0.13, 0.012, YAW);
+      this.flat(d, 'quad', m.x, m.y, C.spawnFill, GLOW.signalFill * 0.4, 0.62, 0, YAW);
+      this.flat(d, 'frame', m.x, m.y, C.signal, GLOW.signalFill, 0.62, 0.004, YAW);
+      const wx = this.space.wx(m.x);
+      const wz = this.space.wz(m.y);
+      const top = this.topAt(m.x, m.y);
+      for (let k = 0; k < 3; k++) {
+        // Each chevron climbs 0.36 and fades out at the top; three out of phase.
+        const ph = this.motion > 0 ? (time * 0.55 + k / 3) % 1 : k / 3;
+        const y = top + 0.14 + ph * 0.36;
+        const fade = Math.min(1, ph * 4) * (1 - ph * 0.75);
+        const sc = 0.9 - ph * 0.25;
+        d.mesh(
+          a.chevronEdge,
+          a.mark,
+          wx - 0.02,
+          y,
+          wz - 0.02,
+          sc,
+          sc,
+          sc,
+          YAW,
+          C.edge,
+          fade,
+          0,
+          false,
+        );
+        d.mesh(
+          a.chevron,
+          a.mark,
+          wx,
+          y,
+          wz,
+          sc,
+          sc,
+          sc,
+          YAW,
+          C.signal,
+          fade,
+          GLOW.signal * fade,
+          false,
+        );
+      }
     }
   }
 
   // ── Intents: signal fills on each target tile, an arrow or arc from the attacker ──────────
   private intents(d: Drawer, time: number, pulse: number): void {
     const units = this.model.units;
+    const n = this.model.w * this.model.h;
+    if (this.hits.length !== n) {
+      this.hits = new Uint8Array(n);
+      this.stamp = new Uint16Array(n);
+    }
+    this.hits.fill(0);
     for (let i = 0; i < units.length; i++) {
       const u = units[i]!;
       // A conductive boss standing in water: the water's ripple runs on under it, so the
@@ -357,6 +550,88 @@ export class Overlays {
       if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen) continue;
       this.intent(d, u, u.intent, time, pulse);
     }
+    this.badges(d);
+  }
+
+  /** Count one intent's hit on (x, y): a unit's on its footprint's top-left, once per intent. */
+  private count(x: number, y: number): void {
+    const m = this.model;
+    const v = m.unitAt(x, y);
+    const cx = v ? Math.round(v.x) : x;
+    const cy = v ? Math.round(v.y) : y;
+    if (cx < 0 || cy < 0 || cx >= m.w || cy >= m.h) return;
+    const i = cy * m.w + cx;
+    if (this.stamp[i] === this.intentNo && this.hits[i]! > 0) return;
+    this.stamp[i] = this.intentNo;
+    this.hits[i] = Math.min(255, this.hits[i]! + 1);
+  }
+
+  /**
+   * "×N" where N Drowned hits land on one tile, house or unit (critic2 C7): one ring can hide
+   * two hits. While an action is previewed, N is what lands after it (the hit diff). The badge
+   * stands beside the house's target or over the unit, turned to the camera, with a dark edge.
+   */
+  private badges(d: Drawer): void {
+    const m = this.model;
+    const a = this.a;
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        const i = y * m.w + x;
+        const base = this.hits[i]!;
+        if (base === 0) continue;
+        const n = Math.min(BADGE_MAX, base - this.diff.averted(x, y) + this.diff.added(x, y));
+        if (n < 2) continue;
+        const t = m.tile(x, y);
+        if (!t) continue;
+        const v = m.unitAt(x, y);
+        let wx = this.space.wx(x);
+        let wz = this.space.wz(y);
+        let wy: number;
+        let side = 0.34;
+        if (t.kind === 'house') wy = LAND_Y + HOUSE_H + ROOF_H + 0.24;
+        else if (v) {
+          wx += (v.size - 1) / 2;
+          wz += (v.size - 1) / 2;
+          wy = topOf(t.kind) + (v.side === 'wright' ? 1.05 : 0.7) * (v.size === 2 ? 1.5 : 1);
+          side = 0.3 * v.size + 0.08;
+        } else {
+          wy = topOf(t.kind) + 0.38;
+        }
+        wx += RIGHT_X * side;
+        wz += RIGHT_Z * side;
+        const g = n - 2;
+        d.mesh(
+          a.badgeEdges[g]!,
+          a.mark,
+          wx - 0.02,
+          wy,
+          wz - 0.02,
+          1.15,
+          1.15,
+          1.15,
+          YAW,
+          C.edge,
+          1,
+          0,
+          false,
+        );
+        d.mesh(
+          a.badges[g]!,
+          a.mark,
+          wx,
+          wy,
+          wz,
+          1.15,
+          1.15,
+          1.15,
+          YAW,
+          C.signal,
+          1,
+          GLOW.signal,
+          false,
+        );
+      }
+    }
   }
 
   /** A frost tile (the Choir): rime, not signal. Cold, dashed like every Drowned telegraph. */
@@ -366,13 +641,79 @@ export class Overlays {
     // Houses are untouched by the song: frame only.
     if (t.kind !== 'house') this.flat(d, 'quad', x, y, C.rimeFill, 0, 0.92);
     this.flat(d, 'dashFrame', x, y, C.rime, GLOW.rime * (0.6 + 0.4 * pulse), 0.92, 0.003);
+    // A flake: frozen, not struck (the ring is for hits).
+    this.flat(d, 'flake', x, y, C.rime, GLOW.rime * (0.7 + 0.3 * pulse), 1, 0.01, YAW);
   }
 
-  /** A tile the Anchor's chain runs over without catching: two links, no fill. */
-  private chainTile(d: Drawer, x: number, y: number, pulse: number, rot: number): void {
-    const e = GLOW.signal * (0.5 + 0.3 * pulse);
-    this.flat(d, 'ring', x, y, C.signal, e, 0.34, 0.01, rot);
-    this.flat(d, 'dashFrame', x, y, C.signal, e * 0.6, 0.6, 0.003);
+  /**
+   * The water a dig or flood leaves (C9): a tide pool with two ripples where ground turns to
+   * water. Unlit: what the tile becomes, not a light.
+   */
+  private waterTile(d: Drawer, x: number, y: number, time: number): void {
+    if (this.model.tile(x, y)?.kind !== 'ground') return;
+    this.flat(d, 'quad', x, y, C.water, 0, 0.9, 0.004);
+    const ph = this.motion > 0 ? (time * 0.5) % 1 : 0.5;
+    for (let k = 0; k < 2; k++) {
+      const r = ((ph + k * 0.5) % 1) * 0.7 + 0.35;
+      this.flat(d, 'ring', x, y, C.ripple, 0, r, 0.008, 0);
+    }
+  }
+
+  /**
+   * A tile the Anchor's chain runs over without catching: links along the lane, nothing else.
+   * No fill, no frame, no ring, barely lit: it reads as a chain lying there, not a hit.
+   */
+  private chainTile(d: Drawer, x: number, y: number, rot: number): void {
+    const lx = Math.cos(rot) * 0.32;
+    const lz = -Math.sin(rot) * 0.32;
+    const wx = this.space.wx(x);
+    const wz = this.space.wz(y);
+    const wy = this.topAt(x, y) + ABOVE + 0.01;
+    for (let k = -1; k <= 1; k++) {
+      d.mesh(
+        this.a.link,
+        this.a.mark,
+        wx + lx * k,
+        wy,
+        wz + lz * k,
+        1,
+        1,
+        1,
+        rot,
+        C.link,
+        1,
+        GLOW.signalFill * 0.5,
+        false,
+      );
+    }
+  }
+
+  /** Links from world point (x0, y0, z0) down to tile (tx, ty)'s top: the chain as thrown. */
+  private chainSpan(d: Drawer, x0: number, y0: number, z0: number, tx: number, ty: number): void {
+    const x1 = this.space.wx(tx);
+    const z1 = this.space.wz(ty);
+    const y1 = this.topAt(tx, ty) + ABOVE + 0.02;
+    const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
+    const n = Math.max(1, Math.round(len / 0.3));
+    const rot = Math.atan2(-(z1 - z0), x1 - x0);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      d.mesh(
+        this.a.link,
+        this.a.mark,
+        x0 + (x1 - x0) * t,
+        y0 + (y1 - y0) * t,
+        z0 + (z1 - z0) * t,
+        1,
+        1,
+        1,
+        rot,
+        C.link,
+        1,
+        GLOW.signalFill * 0.5,
+        false,
+      );
+    }
   }
 
   /** Where the chain drags what it caught: one arrow per tile, and how it ends. */
@@ -398,6 +739,10 @@ export class Overlays {
       const by = (y + m.by) / 2;
       this.flat(d, 'burst', bx, by, C.signal, GLOW.signal, 0.5, 0.06);
     }
+    // Where it ends up: the same ghost frame a push preview leaves (C9: "pulled to here").
+    if (m.steps > 0 && !(m.fall && m.bx === m.x && m.by === m.y)) {
+      this.flat(d, 'frame', x, y, C.ghost, quiet(C.ghost), 0.82, 0.004);
+    }
   }
 
   /**
@@ -405,15 +750,26 @@ export class Overlays {
    * apart from charge brackets and reach frames by shape, a11y R1). A house gets no fill, so
    * its lamp glow and the threat don't merge, and a target over its roof instead.
    */
-  private hitTile(d: Drawer, x: number, y: number, pulse: number): void {
+  private hitTile(d: Drawer, x: number, y: number, pulse: number, flags: number): void {
     const t = this.model.tile(x, y);
     if (!t) return;
     const house = t.kind === 'house';
-    if (!house) {
+    // The previewed action stops every hit here (C13): the ring's ghost, unlit, no target.
+    if (this.diff.cleared(x, y)) {
+      this.flat(d, 'dashFrame', x, y, C.averted, 0, 0.92, 0.003);
+      if (!house) this.flat(d, 'hitRing', x, y, C.averted, 0, 1, 0.006, YAW);
+      return;
+    }
+    // A flood only soaks: ground turns to water (drawn by waterTile), a unit takes nothing.
+    const soak = (flags & SOAK) !== 0 && !house;
+    if (!house && !(flags & DIG)) {
       this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
     }
     this.flat(d, 'dashFrame', x, y, C.signal, GLOW.signal * (0.6 + 0.4 * pulse), 0.92, 0.003);
     if (house) this.target(d, x, y, pulse);
+    else if (!soak) {
+      this.flat(d, 'hitRing', x, y, C.signal, GLOW.signal * (0.75 + 0.25 * pulse), 1, 0.008, YAW);
+    }
   }
 
   /** The house-threat target, standing over the roof and turned to face the camera. */
@@ -443,6 +799,8 @@ export class Overlays {
     at.fy = u.y;
     this.sinkD = d;
     this.sinkPulse = pulse;
+    this.sinkTime = time;
+    this.intentNo = (this.intentNo + 1) & 0xffff || 1;
     this.sinkRot = it.kind === 'line' ? (it.dir === 'N' || it.dir === 'S' ? Math.PI / 2 : 0) : 0;
     intentTiles(at, it, this.sink, this.board);
     this.sinkD = null;
@@ -452,14 +810,30 @@ export class Overlays {
       if (intentDrag(at, it, this.board, this.drag, lane)) this.dragMarks(d, this.drag);
       if (!intentPointer(at, it, p, lane)) continue;
       if (p.kind === 'arc') this.lobArc(d, p.ax, p.ay, p.bx, p.by, time);
-      else this.arrow(d, p.ax, p.ay, p.bx, p.by, C.signal, GLOW.signal, 0.5);
+      else if (it.kind === 'line' && it.drag && this.chainStart(u, p)) {
+        // The chain leaves the anchor on the model's side facing the lane (units2 ask 2).
+        const c = this.chainAt;
+        this.chainSpan(d, c[0]!, c[1]!, c[2]!, p.bx, p.by);
+      } else this.arrow(d, p.ax, p.ay, p.bx, p.by, C.signal, GLOW.signal, 0.5);
     }
   }
+
+  /** The Anchor's chain point toward lane pointer `p`, into `chainAt`. */
+  private chainStart(u: UnitView, p: Pointer): boolean {
+    const f = this.chainFrom;
+    if (!f) return false;
+    const dx = this.space.wx(p.bx) - this.space.wx(p.ax);
+    const dz = this.space.wz(p.by) - this.space.wz(p.ay);
+    return f(u.id, dx, dz, this.chainAt);
+  }
+
+  private readonly chainAt = [0, 0, 0];
 
   private readonly attacker: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
   private readonly pointer: Pointer = { kind: 'arrow', ax: 0, ay: 0, bx: 0, by: 0 };
   private sinkD: Drawer | null = null;
   private sinkPulse = 0;
+  private sinkTime = 0;
   private sinkRot = 0;
   private readonly drag: DragMark = {
     x: 0,
@@ -477,13 +851,18 @@ export class Overlays {
   private readonly sink: HitSink = (x, y, flags) => {
     const d = this.sinkD;
     if (!d) return;
-    if (flags & FROST) this.frostTile(d, x, y, this.sinkPulse);
-    else if (flags & CHAIN && !(flags & CATCH))
-      this.chainTile(d, x, y, this.sinkPulse, this.sinkRot);
-    else this.hitTile(d, x, y, this.sinkPulse);
-    if (flags & DIG && this.model.tile(x, y)?.kind === 'ground') {
-      this.flat(d, 'hatch', x, y, C.tide, 0, 0.8, 0.006);
+    if (flags & FROST) {
+      this.frostTile(d, x, y, this.sinkPulse);
+      return;
     }
+    if (flags & CHAIN && !(flags & CATCH)) {
+      this.chainTile(d, x, y, this.sinkRot);
+      return;
+    }
+    if (flags & DIG && !this.diff.cleared(x, y)) this.waterTile(d, x, y, this.sinkTime);
+    this.hitTile(d, x, y, this.sinkPulse, flags);
+    // A flood hits only a house; everything else hits what stands there.
+    if (!(flags & SOAK) || this.model.tile(x, y)?.kind === 'house') this.count(x, y);
   };
 
   /**
@@ -530,21 +909,25 @@ export class Overlays {
     }
   }
 
-  // ── Selection: the unit's tile, its reach (dim frames) and its targets (charge brackets) ──
+  // ── Selection: two layers that never mix (playtest: "is that move or skill?").
+  //    Move range: a calm, unlit slate fill with a bone hairline. Ability range: charge
+  //    hairlines over a faint charge fill. Only one shows at a time; the selected wright's tile
+  //    is always marked, with a bone ring under its feet.
   private selection(d: Drawer): void {
     const s = this.sel;
     if (!s) return;
-    for (let i = 0; i < s.reach.length; i++) {
-      const p = s.reach[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.9);
-      this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.86, 0.002);
+    const aiming = s.targets.length > 0;
+    if (!aiming) {
+      for (let i = 0; i < s.reach.length; i++) {
+        const p = s.reach[i]!;
+        this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.94);
+        this.flat(d, 'thinFrame', p.x, p.y, C.reach, quiet(C.reach), 0.9, 0.002);
+      }
     }
-    // Legal tiles (move, deploy, targets): an unlit pale tint and a small diamond at the centre,
-    // never a glow (critic P1-4). Only the hovered legal tile lights up, in draw().
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.targetFill, 0, 0.9);
-      this.flat(d, 'quad', p.x, p.y, C.targetDot, 0, 0.2, 0.002, Math.PI / 4);
+      this.flat(d, 'quad', p.x, p.y, C.aimFill, quiet(C.aimFill), 0.94);
+      this.flat(d, 'brackets', p.x, p.y, C.aim, quiet(C.aim), 0.86, 0.003);
     }
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
@@ -552,19 +935,37 @@ export class Overlays {
       const uy = Math.round(u.y);
       const sz = u.size;
       const a = this.a;
+      const wx = this.space.wx(ux) + (sz - 1) / 2;
+      const wz = this.space.wz(uy) + (sz - 1) / 2;
+      const y = this.topAt(ux, uy) + ABOVE;
       d.mesh(
-        a.brackets,
+        a.thinFrame,
         a.mark,
-        this.space.wx(ux) + (sz - 1) / 2,
-        this.topAt(ux, uy) + ABOVE + 0.006,
-        this.space.wz(uy) + (sz - 1) / 2,
-        sz * 1.02,
+        wx,
+        y + 0.004,
+        wz,
+        sz * 0.96,
         1,
-        sz * 1.02,
+        sz * 0.96,
         0,
-        C.charge,
+        C.selFrame,
         1,
-        GLOW.charge,
+        quiet(C.selFrame),
+        false,
+      );
+      d.mesh(
+        a.ring,
+        a.mark,
+        wx,
+        y + 0.01,
+        wz,
+        sz * 1.15,
+        1,
+        sz * 1.15,
+        0,
+        C.selRing,
+        1,
+        quiet(C.selRing),
         false,
       );
     }
@@ -572,47 +973,76 @@ export class Overlays {
 
   // ── Preview: built once from the preview's events, drawn statically ──────────────────────
   setPreview(p: Preview | null): void {
+    if (p === this.lastPreview && p !== null) return;
+    this.lastPreview = p;
     this.marks = [];
     this.previewHouses = [];
+    this.diff.setPreview(p);
     if (!p) return;
+    this.newHits();
     const pos = new Map<string, Coord>();
     for (const u of this.model.units) pos.set(u.id, { x: Math.round(u.x), y: Math.round(u.y) });
     const hp = new Map<string, { hp: number; max: number; before: number }>();
     for (const u of this.model.units) hp.set(u.id, { hp: u.hp, max: u.maxHp, before: u.hp });
     for (const e of p.events) this.previewEvent(e, pos, hp);
-    // Damage pips: for every unit that lost HP, its remaining pips plus the lost ones blinking.
+    // The HP each affected unit loses, as "-N" over its head (above readout's health plate,
+    // which blinks the lost pips). A kill gets the cross from its death event instead.
     for (const [id, h] of hp) {
-      if (h.hp >= h.before) continue;
+      if (h.hp >= h.before || h.hp <= 0) continue;
       const at = pos.get(id);
       const u = this.model.byId.get(id);
       if (!at || !u) continue;
+      const n = Math.min(6, h.before - h.hp);
       const top =
-        this.topAt(at.x, at.y) + (u.side === 'wright' ? 1.38 : 0.86) * (u.size === 2 ? 1.6 : 1);
-      const n = h.max;
-      const w = 0.13;
-      const gap = 0.04;
-      const span = n * w + (n - 1) * gap;
-      const cx = this.space.wx(at.x) + (u.size - 1) / 2;
-      const cz = this.space.wz(at.y) + (u.size - 1) / 2;
-      for (let i = 0; i < n; i++) {
-        const o = -span / 2 + i * (w + gap) + w / 2;
-        const lost = i >= h.hp && i < h.before;
-        if (i >= h.before) continue;
-        this.marks.push({
-          mesh: 'cube',
-          x: cx - o * Math.SQRT1_2,
-          y: top,
-          z: cz + o * Math.SQRT1_2,
-          sx: w,
-          sy: 0.07,
-          sz: w,
-          rot: Math.PI / 4,
-          c: lost ? C.pipLost : C.pipKeep,
-          emissive: lost ? GLOW.signal : 0.4,
-          blink: lost ? 1 : 0,
-        });
+        this.topAt(at.x, at.y) + (u.side === 'wright' ? 1.2 : 0.75) * (u.size === 2 ? 1.6 : 1);
+      const y = top + 0.75;
+      const x = this.space.wx(at.x) + (u.size - 1) / 2;
+      const z = this.space.wz(at.y) + (u.size - 1) / 2;
+      // Your harm to a Drowned is charge; harm to a wright is a threat, signal.
+      const c = u.side === 'wright' ? C.signal : C.charge;
+      const e = u.side === 'wright' ? GLOW.signal : GLOW.chargeSoft;
+      this.number(this.a.minusEdges[n - 1]!, x - 0.02, y, z - 0.02, C.edge, 0);
+      this.number(this.a.minus[n - 1]!, x, y, z, c, e);
+    }
+  }
+
+  private number(m: Mesh, x: number, y: number, z: number, c: Rgba, emissive: number): void {
+    this.marks.push({
+      mesh: 'quad',
+      direct: m,
+      x,
+      y,
+      z,
+      sx: 1.3,
+      sy: 1.3,
+      sz: 1.3,
+      rot: YAW,
+      c,
+      emissive,
+      blink: 0,
+    });
+  }
+
+  /**
+   * Hits the previewed action adds (C13): a tile it pushes a Drowned's aim onto, or a unit it
+   * moves into a strike. Outlined, blinking, no fill: "this is new".
+   */
+  private newHits(): void {
+    const m = this.model;
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        if (this.diff.added(x, y) === 0) continue;
+        this.mark('dashFrame', x, y, C.signal, GLOW.signal, 0.92, 0.004, 0, 1);
+        if (m.tile(x, y)?.kind !== 'house') {
+          this.mark('hitRing', x, y, C.signal, GLOW.signal, 1, 0.008, YAW, 1);
+        }
       }
     }
+  }
+
+  /** The board changed under the preview (sync or play): the next one recounts. */
+  resetPreview(): void {
+    this.lastPreview = null;
   }
 
   private mark(
@@ -648,8 +1078,11 @@ export class Overlays {
   ): void {
     switch (e.type) {
       case 'strike':
-        this.mark('brackets', e.at.x, e.at.y, C.charge, GLOW.charge, 0.95, 0.004);
-        this.mark('quad', e.at.x, e.at.y, C.chargeFill, 0.4, 0.9);
+        // The struck tile: the one pending focus, so it is the brightest mark (charge brackets
+        // over a hairline), but no flood that hides the tile under it.
+        this.mark('brackets', e.at.x, e.at.y, C.charge, GLOW.charge * 0.6, 0.95, 0.004);
+        this.mark('thinFrame', e.at.x, e.at.y, C.aim, quiet(C.aim), 0.9, 0.006);
+        this.mark('quad', e.at.x, e.at.y, C.aimFill, quiet(C.aimFill), 0.9);
         break;
       case 'chain': {
         this.mark('brackets', e.to.x, e.to.y, C.charge, GLOW.chargeSoft, 0.8, 0.004);
@@ -676,12 +1109,23 @@ export class Overlays {
       }
       case 'move':
       case 'enemyMove': {
+        const mine = e.type === 'move';
         for (let i = 1; i < e.path.length; i++) {
           const p = e.path[i]!;
-          this.mark('ball', p.x, p.y, C.charge, GLOW.chargeSoft, 0.1, 0.06);
+          this.mark(
+            'ball',
+            p.x,
+            p.y,
+            mine ? C.path : C.charge,
+            mine ? quiet(C.path) : GLOW.chargeSoft,
+            0.1,
+            0.06,
+          );
         }
         const last = e.path[e.path.length - 1];
         if (last) pos.set(e.unit, { x: last.x, y: last.y });
+        // The pending destination: a crisp outline where the wright will stand.
+        if (mine && last) this.mark('thinFrame', last.x, last.y, C.path, quiet(C.path), 0.9, 0.006);
         break;
       }
       case 'push': {
@@ -692,12 +1136,12 @@ export class Overlays {
           e.from.x + dx * 0.5,
           e.from.y + dy * 0.5,
           C.push,
-          0.5,
+          quiet(C.push),
           0.8,
           0.05,
           Math.atan2(-dy, dx),
         );
-        this.mark('frame', e.to.x, e.to.y, C.ghost, 0.3, 0.82, 0.004);
+        this.mark('thinFrame', e.to.x, e.to.y, C.ghost, quiet(C.ghost), 0.86, 0.004);
         pos.set(e.unit, { x: e.to.x, y: e.to.y });
         break;
       }
@@ -720,7 +1164,7 @@ export class Overlays {
           sz: 0.6,
           rot: 0,
           c: C.push,
-          emissive: 0.6,
+          emissive: quiet(C.push),
           blink: 0,
         });
         break;
@@ -733,10 +1177,10 @@ export class Overlays {
       }
       case 'death':
       case 'fall':
-        this.mark('cross', e.at.x, e.at.y, C.kill, 0.6, 0.7, 0.5);
+        this.mark('cross', e.at.x, e.at.y, C.kill, GLOW.chargeSoft, 0.8, 0.5);
         break;
       case 'eaten':
-        this.mark('cross', e.from.x, e.from.y, C.kill, 0.6, 0.7, 0.5);
+        this.mark('cross', e.from.x, e.from.y, C.kill, GLOW.chargeSoft, 0.8, 0.5);
         break;
       case 'houseHit':
         this.mark('frame', e.at.x, e.at.y, C.signal, GLOW.signal, 1, 0.004, 0, 1);
@@ -761,7 +1205,7 @@ export class Overlays {
       const m = this.marks[i]!;
       const k = m.blink ? blink : 1;
       d.mesh(
-        this.a[m.mesh],
+        m.direct ?? this.a[m.mesh],
         this.a.mark,
         m.x,
         m.y,

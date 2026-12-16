@@ -20,12 +20,15 @@ import type { SwCtx } from '../game/engine';
 import { onResize, safeInsets } from '../game/mobile';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
+import { hudKeepouts } from '../ui/layout';
 import { createAssets } from './assets';
 import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
+import { fitFrame } from './frame';
 import { HealthPips } from './health';
+import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
 import { Occlusion, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
@@ -147,12 +150,18 @@ export function createRender(ctx: SwCtx): BoardView {
   const setMotion = (reduced: boolean): void => {
     cam.snap = reduced;
     terrain.motion = reduced ? 0 : 1;
+    if (overlaysRef) overlaysRef.motion = reduced ? 0 : 1;
   };
+  let overlaysRef: Overlays | null = null;
   setMotion(prefersReducedMotion());
   const offMotion = onReducedMotion(setMotion);
   const units: UnitModels = createUnitModels(renderer);
   const board = boardQuery(model);
   const overlays = new Overlays(assets, model, space, board);
+  overlays.motion = terrain.motion;
+  overlaysRef = overlays;
+  // The Anchor's chain leaves its model's anchor ring on the lane's side (units2 ask 2).
+  overlays.chainFrom = (id, dx, dz, out) => units.chainPointToward(id, dx, dz, out);
   const playback = new Playback(model);
   const occl = new Occlusion(model, board);
   terrain.fade = occl.tileFade;
@@ -191,8 +200,51 @@ export function createRender(ctx: SwCtx): BoardView {
   /** The board's space: the HUD's free rect, inside the safe area. Reused. */
   const fitRect = { x: 0, y: 0, width: 0, height: 0 };
 
+  /** The whole screen inside the safe area: where a health plate may show in phone landscape. */
+  const safeRect = { x: 0, y: 0, width: 0, height: 0 };
+  let plateRect = fitRect;
+  // Phone landscape (board5): the HUD sits in the screen's corners, and the board's outline is
+  // fitted against its blocks (frame.ts). Solved when the screen or the board changes only.
+  const snug = { x: 0, y: 0, width: 0, height: 0 };
+  let snugKey = -1;
+
   const fitCamera = (): void => {
     if (cw <= 0 || ch <= 0) measure();
+    const ff = ctx.ui.layout.formFactor;
+    if (ff === 'phone-landscape' && space.w > 0) {
+      // One number that moves when any input does (no per-frame string).
+      const key =
+        cw +
+        ch * 4099 +
+        (inset.top + inset.left * 31 + inset.right * 961) * 7.5 +
+        inset.bottom * 0.37 +
+        space.w * 0.011 +
+        space.h * 0.0013;
+      if (key !== snugKey) {
+        snugKey = key;
+        safeRect.x = inset.left;
+        safeRect.y = inset.top;
+        safeRect.width = Math.max(0, cw - inset.left - inset.right);
+        safeRect.height = Math.max(0, ch - inset.top - inset.bottom);
+        const keep = hudKeepouts(ff, cw, ch, inset) ?? [];
+        const fr = fitFrame(safeRect, keep, space.w, space.h).rect;
+        snug.x = fr.x;
+        snug.y = fr.y;
+        snug.width = fr.width;
+        snug.height = fr.height;
+      }
+      fitRect.x = snug.x;
+      fitRect.y = snug.y;
+      fitRect.width = snug.width;
+      fitRect.height = snug.height;
+      plateRect = safeRect;
+      cam.topBand = 0;
+      cam.fit(cw, ch, fitRect);
+      budget(ff);
+      return;
+    }
+    snugKey = -1;
+    plateRect = fitRect;
     const f = ctx.ui.layout.freeRect;
     // A free rect too small to hold a board (layout not resolved yet) means the whole canvas.
     const useFree = f.width >= 120 && f.height >= 120;
@@ -206,12 +258,41 @@ export function createRender(ctx: SwCtx): BoardView {
     fitRect.height = Math.max(0, y1 - y0);
     // The HUD's step banners (TELEGRAPH, the Drowned act) hang from the free rect's top; keep
     // the board's land below them. Banner: margin 6 (phone) or 12, ~66 px tall, plus a gap.
-    const ff = ctx.ui.layout.formFactor;
     // Only portrait floats them there: with rails they fill the HUD's own top band, off the board.
     const band = ff === 'phone-portrait' ? 6 + BANNER_H + 4 : 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.fit(cw, ch, fitRect);
     budget(ff);
+  };
+
+  // The aim zoom (board5): after a touch select has focused a wright, the camera frames her and
+  // every tile lit for her (reach, then an armed ability's targets), so none is off screen. A
+  // pinch or a drag hands the camera back to the player until the next select.
+  const AIM_COMFORT_PX = 56;
+  let aimTile: Coord | null = null;
+  let aimZoom = 1.5;
+  const aim = (): void => {
+    const at = aimTile;
+    if (!at) return;
+    fitCamera();
+    cam.aimBegin();
+    cam.aimAdd(space.wx(at.x), space.wz(at.y));
+    const sel = selection;
+    if (sel) {
+      for (let i = 0; i < sel.reach.length; i++) {
+        const c = sel.reach[i]!;
+        cam.aimAdd(space.wx(c.x), space.wz(c.y));
+      }
+      for (let i = 0; i < sel.targets.length; i++) {
+        const c = sel.targets[i]!;
+        cam.aimAdd(space.wx(c.x), space.wz(c.y));
+      }
+    }
+    // Tiles already a comfortable size (phone landscape, desktop): the select focus's own cap
+    // holds, and a board that fills its space does not move. Small tiles (portrait): zoom in as
+    // far as the lit tiles allow.
+    const comfy = cam.tileBasePx >= AIM_COMFORT_PX;
+    cam.aimFrame(comfy ? Math.min(aimZoom, cam.focusCap()) : aimZoom);
   };
 
   // GPU budget on phones and tablets: the scene renders at most PHONE_DPR device px per CSS
@@ -525,6 +606,11 @@ export function createRender(ctx: SwCtx): BoardView {
       }
       const cx = space.wx(u.x) + (u.size - 1) / 2;
       const cz = space.wz(u.y) + (u.size - 1) / 2;
+      // The Anchor faces along its throw, so one anchor sits on each lane (units2 ask 3).
+      const it = u.intent;
+      if (it && it.kind === 'line' && it.drag && !u.frozen) {
+        u.facing = Math.atan2(-DIR_Y[it.dir], DIR_X[it.dir]);
+      }
       units.place(u.id, cx, feetAt(u) + u.lift, cz, u.facing + Math.PI / 2);
       const marching = u.pose === 'move';
       if (marching !== u.marching) {
@@ -613,19 +699,21 @@ export function createRender(ctx: SwCtx): BoardView {
       },
       focus(tile, zoom = 1.5) {
         if (!tile) {
+          aimTile = null;
           cam.resetView();
           return;
         }
-        fitCamera();
-        const t = model.tile(tile.x, tile.y);
-        const z = Math.min(zoom, cam.focusCap());
-        cam.setZoom(z, space.wx(tile.x), space.wz(tile.y), t ? standOf(t.kind) + 0.4 : 0);
+        aimTile = { x: tile.x, y: tile.y };
+        aimZoom = zoom;
+        aim();
       },
       panBy(dx, dy) {
+        aimTile = null;
         fitCamera();
         cam.panBy(dx, dy);
       },
       zoomAt(px, py, factor) {
+        aimTile = null;
         fitCamera();
         cam.zoomAt(px, py, factor);
       },
@@ -646,6 +734,8 @@ export function createRender(ctx: SwCtx): BoardView {
       model.sync(b);
       syncModels(true);
       // The preview was of the old state.
+      overlays.diff.setState(state);
+      overlays.resetPreview();
       overlays.setPreview(null);
       health.setPreview(null, model.units);
     },
@@ -653,6 +743,8 @@ export function createRender(ctx: SwCtx): BoardView {
     play(events: readonly GameEvent[], state: GameState): number {
       const secs = playback.play(events, state);
       syncModels(false);
+      overlays.diff.setState(state);
+      overlays.resetPreview();
       for (const e of events) {
         if (e.type !== 'cast' && e.type !== 'attack') continue;
         if (!units.has(e.unit)) continue;
@@ -708,7 +800,7 @@ export function createRender(ctx: SwCtx): BoardView {
         drawUnits();
         lightUnits();
         if (see < 0.5) units.render(frame);
-        health.frame(model.units, fitRect, see >= 0.5);
+        health.frame(model.units, plateRect, see >= 0.5);
       }
       drawer.frame = null;
     },
@@ -716,12 +808,18 @@ export function createRender(ctx: SwCtx): BoardView {
     pick,
 
     select(sel): void {
+      const moved = sel !== selection;
       selection = sel;
       overlays.sel = sel;
+      if (moved && aimTile) aim();
     },
 
     hover(tile): void {
       overlays.hoverTile = tile;
+    },
+
+    tapFlash(tile, kind): void {
+      overlays.tapFlash(tile.x, tile.y, kind);
     },
 
     showPreview(preview: Preview | null): void {

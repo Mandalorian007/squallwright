@@ -355,40 +355,64 @@ test.describe('a11y evidence', () => {
       await page.evaluate((m) => (window as unknown as { __swFx: Fx }).__swFx.run(m), moment);
       const t: number[] = [];
       const cells: number[][] = [];
-      // Sample until the moment is over and enough frames came back: under load more frames read
-      // back black between presents (skipped below), so the loop runs on rather than come up
-      // short (the gate once got 58 of the 60 needed).
+      // Each sample is read inside the animation frame that drew it, stamped with that frame's
+      // own (fake-clock) time: the engine's frame callback was queued before this one, so both
+      // run in the same task and the readback sees the texture just drawn. Reading after
+      // `runFor` instead raced the present, and under load a read could land on a stale or
+      // blank buffer and put a sample at the wrong moment of the flash (a phantom flash).
+      // `__a11yArm` queues one readback for the next animation frame; each step collects the
+      // last one and queues the next.
+      type Sample = { ts: number; out: number[]; busy: boolean } | null;
+      await page.evaluate(
+        ([w, h]) => {
+          const win = window as unknown as {
+            __a11yRb?: OffscreenCanvasRenderingContext2D;
+            __a11yFrame?: Sample;
+            __a11yArm?: () => void;
+            __swFx: Fx;
+          };
+          win.__a11yArm = () => {
+            win.__a11yFrame = null;
+            requestAnimationFrame((ts) => {
+              const c = document.querySelector('#app canvas') as HTMLCanvasElement;
+              win.__a11yRb ??= new OffscreenCanvas(w, h).getContext('2d', {
+                willReadFrequently: true,
+              }) as OffscreenCanvasRenderingContext2D;
+              const g = win.__a11yRb;
+              g.drawImage(c, 0, 0, w, h);
+              const d = g.getImageData(0, 0, w, h).data;
+              const lin = (v: number) => {
+                const s = v / 255;
+                return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+              };
+              const out: number[] = [];
+              for (let p = 0; p < d.length; p += 4)
+                out.push(
+                  0.2126 * lin(d[p] as number) +
+                    0.7152 * lin(d[p + 1] as number) +
+                    0.0722 * lin(d[p + 2] as number),
+                );
+              win.__a11yFrame = { ts, out, busy: win.__swFx.busy() };
+            });
+          };
+          win.__a11yArm();
+        },
+        [W, H] as const,
+      );
+      let ts0: number | null = null;
+      // Sample until the moment is over and enough frames came back.
       for (let i = 0; i < 600; i++) {
         await page.clock.runFor(1000 / 60);
-        const frame = await page.evaluate(
-          ([w, h]) => {
-            const c = document.querySelector('#app canvas') as HTMLCanvasElement;
-            const win = window as unknown as { __a11yRb?: OffscreenCanvasRenderingContext2D };
-            win.__a11yRb ??= new OffscreenCanvas(w, h).getContext('2d', {
-              willReadFrequently: true,
-            }) as OffscreenCanvasRenderingContext2D;
-            const g = win.__a11yRb;
-            g.drawImage(c, 0, 0, w, h);
-            const d = g.getImageData(0, 0, w, h).data;
-            const lin = (v: number) => {
-              const s = v / 255;
-              return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-            };
-            const out: number[] = [];
-            for (let p = 0; p < d.length; p += 4)
-              out.push(
-                0.2126 * lin(d[p] as number) +
-                  0.7152 * lin(d[p + 1] as number) +
-                  0.0722 * lin(d[p + 2] as number),
-              );
-            const busy = (window as unknown as { __swFx: Fx }).__swFx.busy();
-            return { out, busy };
-          },
-          [W, H] as const,
-        );
-        // A frame read between presents comes back black: skip it rather than count a flash.
-        if (frame.out.reduce((a, b) => a + b, 0) / frame.out.length < 0.005) continue;
-        t.push(i / 60);
+        const frame = await page.evaluate(() => {
+          const win = window as unknown as { __a11yFrame?: Sample; __a11yArm: () => void };
+          const f = win.__a11yFrame ?? null;
+          win.__a11yArm();
+          return f;
+        });
+        // No frame ran in this step, or it read back blank: skip it rather than count a flash.
+        if (!frame || frame.out.reduce((a, b) => a + b, 0) / frame.out.length < 0.005) continue;
+        ts0 ??= frame.ts;
+        t.push((frame.ts - ts0) / 1000);
         cells.push(frame.out);
         if (!frame.busy && i > 90 && cells.length > 90) break;
       }

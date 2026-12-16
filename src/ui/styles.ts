@@ -127,6 +127,12 @@ ${PP} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; }
   white-space: nowrap; }
 ${PL} .sw-turn__text { font-size: 16px; min-width: 0; display: flex; flex-direction: column; line-height: 1; }
 ${PL} .sw-turn__word { font-size: 10px; letter-spacing: 0.12em; color: var(--sw-whitewash); }
+/* "no limit" under a boss battle's bare turn number: small plain words, never a glow. */
+.sw-turn__sub { margin-left: 0.5em; font-family: var(--sw-font-body); font-weight: 600; font-size: 12px;
+  letter-spacing: 0; text-transform: none; color: var(--sw-whitewash); white-space: nowrap; }
+.sw-turn__sub[hidden] { display: none; }
+${PL} .sw-turn__sub { margin: 1px 0 0; font-size: 10px; line-height: 1; white-space: normal; }
+${PP} .sw-turn__sub { margin-left: 0.4em; font-size: 11px; }
 .sw-turn__btns { display: flex; gap: 2px; flex: none; }
 .sw-turn__btns .sw-hb { min-width: 44px; padding: 0 8px; }
 ${PL} .sw-turn { padding: 0; gap: 2px; }
@@ -293,7 +299,8 @@ ${PP} .sw-end__fc { display: none; }
 .sw-read__part[data-tone="good"] { color: var(--sw-bone); font-weight: 600; }
 .sw-read__part[data-tone="bad"] { color: var(--sw-lamp); font-weight: 600; }
 .sw-read[data-help] .sw-read__part { white-space: normal; }
-.sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-style: italic; }
+/* The help line is the thing to read (screens2): upright, a touch heavier, never italic. */
+.sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-weight: 600; }
 /* The help line is a tap target while it shows help (D-023): the whole band, 44 px high. */
 .sw-read[data-help] { pointer-events: auto; cursor: pointer; }
 .sw-read[data-more] .sw-read__body::after { content: 'Next \\203A'; display: inline-block; margin-left: 0.6em;
@@ -319,6 +326,9 @@ ${PP} .sw-end__fc { display: none; }
   @keyframes sw-nudge-still { 0%, 60% { text-decoration: underline; } 100% { text-decoration: none; } }
 }
 ${PHONE} .sw-read { font-size: 13px; padding: 0 8px; }
+/* Help reads a size up on a phone; two lines at 1.15 still sit inside the 44 px band. */
+${PL} .sw-read[data-help] { font-size: 14px; }
+${PP} .sw-read[data-help] { font-size: 15px; }
 
 /* ---- Floating: banner and inspect card (positioned in code from layout.freeRect) ---- */
 .sw-float { position: absolute; left: 0; top: 0; pointer-events: none; }
@@ -407,6 +417,53 @@ ${PL} .sw-panel:has(.sw-pause) { max-width: 600px; }
 ${PL} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__stats dd { font-size: 17px; }
+
+/* ---- Phone landscape (board5): the HUD in the corners the board's diamond leaves ----
+   Every widget is placed by rect (layout.ts landscapeRects) and fills it. Kept after the
+   per-widget rules so it wins. */
+${PL} .sw-alm { overflow: hidden; }
+${PL} .sw-alm { height: 100%; padding: 4px 6px 4px 6px; gap: 2px; justify-content: flex-start; }
+${PL} .sw-alm .sw-label { font-size: 11px; line-height: 1; letter-spacing: 0.08em; }
+${PL} .sw-alm__head { gap: 5px; }
+${PL} .sw-alm .sw-glyph { width: 26px; height: 26px; }
+${PL} .sw-alm__name { font-size: 17px; }
+${PL} .sw-alm__band { font-size: 12px; line-height: 1.05; }
+${PL} .sw-alm__short { font-size: 11px; line-height: 1.2; }
+${PL} .sw-alm__next { font-size: 11px; line-height: 1.2; padding-top: 2px; }
+${PL} .sw-alm__more { display: none; }
+${PL} .sw-glass { height: 100%; padding: 3px 6px 4px; gap: 3px; justify-content: center; }
+${PL} .sw-glass .sw-label { line-height: 1; }
+${PL} .sw-glass__num { font-size: 15px; }
+${PL} .sw-glass__mark { height: 9px; min-width: 5px; border-radius: 2px; }
+${PL} .sw-turn { height: 100%; padding: 0 0 0 8px; background: ${CARD_BG}; border-radius: 4px; }
+${PL} .sw-units { height: 100%; gap: 4px; }
+${PL} .sw-wcard { flex: 1 1 0; min-height: 44px; padding: 2px 5px 2px 6px; gap: 1px 4px; }
+${PL} .sw-wcard__name { font-size: 15px; }
+${PL} .sw-pip { width: 8px; height: 8px; }
+${PL} .sw-wcard__hp { gap: 2px; }
+${PL} .sw-wcard__state { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
+${PL} .sw-abil { height: 100%; justify-content: flex-end; gap: 4px; }
+${PL} .sw-abil__who { font-size: 11px; }
+${PL} .sw-abil__hint { font-size: 11px; align-self: flex-start; }
+${PL} .sw-abtn { min-height: 44px; padding: 3px 5px; }
+${PL} .sw-abtn__name { font-size: 15px; }
+${PL} .sw-abtn__text, ${PL} .sw-abtn__tip, ${PL} .sw-abtn__stat { font-size: 11px; line-height: 1.15; }
+${PL} .sw-abil__move { padding: 2px 5px; }
+${PL} .sw-abil__confirm { font-size: 13px; padding: 2px; min-height: 44px; }
+${PL} .sw-ctl { height: 100%; gap: 4px; }
+${PL} .sw-ctl .sw-hb { font-size: 12px; line-height: 1; padding: 2px; min-width: 44px; }
+${PL} .sw-ctl__lines { align-items: center; text-align: center; line-height: 1; }
+${PL} .sw-ctl__sub { line-height: 1.05; }
+${PL} .sw-abtn__stat { white-space: normal; }
+${PL} .sw-end { height: 100%; justify-content: flex-end; }
+${PL} .sw-end__btn { min-height: 50px; flex: none; }
+${PL} .sw-end__fc { font-size: 11px; line-height: 1.2; background: ${CARD_BG}; border-radius: 4px; padding: 1px 3px; }
+/* The readout floats over the sea, top left: a card only while it says something. Up to three
+   lines of 12 px in its 44 px. */
+${PL} .sw-read { font-size: 12px; padding: 0 6px; background: ${CARD_BG}; border: 1px solid var(--sw-slate);
+  border-radius: 4px; }
+${PL} .sw-read__line { -webkit-line-clamp: 3; line-clamp: 3; line-height: 1.12; }
+${PL} .sw-insp { padding: 4px 5px; }
 
 /* ---- a11y (docs/workstreams/a11y.md): additive only, kept last so it wins ---- */
 .sw-vol:focus-visible, .sw-panel button:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 2px; }

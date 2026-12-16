@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, shot } from './helpers';
+import { boot, DEV_URL, shot, skipPlaybackUntil } from './helpers';
 
 type Win = { __sw: { battle: { state(): { battle: { phase: string } | null } } | null } };
 
@@ -50,6 +50,7 @@ for (const [width, height, name] of [
     await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
 
     const card = page.getByTestId('daily-card');
+    await skipPlaybackUntil(page, '[data-testid="daily-card"]', { timeout: 220_000 });
     await expect(card).toBeVisible({ timeout: 220_000 });
     const phase = await page.evaluate(
       () => (window as unknown as Win).__sw.battle?.state().battle?.phase,
@@ -64,6 +65,10 @@ for (const [width, height, name] of [
 
     // Play it again: the same squall, and the card then counts two tries.
     await card.getByRole('button', { name: 'Play it again' }).click();
+    await skipPlaybackUntil(page, '[data-testid="daily-card"]', {
+      text: 'best of 2 tries',
+      timeout: 220_000,
+    });
     await expect(page.getByTestId('daily-card')).toBeVisible({ timeout: 220_000 });
     await expect(page.getByTestId('daily-card')).toContainText('best of 2 tries');
     // Same squall (number and date); the card keeps the better of the two tries, so the

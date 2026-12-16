@@ -350,7 +350,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     go.disabled = !picked;
     const hint =
       open.length > 1
-        ? 'Tap a region to read it. Any order; the Bay comes last.'
+        ? 'Pick a region, then Set out. Any order; the Bay comes last.'
         : open.length === 1 && picked?.last
           ? 'The last region. Break the Engine.'
           : null;
@@ -417,7 +417,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     };
     chip('Drowned sunk', String(r.kills));
     chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
-    if (r.core) chip('A charge core washed up', null, 'core');
+    if (r.core) chip('charge core: an upgrade or a mend', '+1', 'core');
     if (r.page) chip('A page from the guild’s records', null, 'page');
     center.append(chips);
     const other = ctl.legal().filter((a) => a.type !== 'continue');
@@ -486,7 +486,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'mend',
         'The storm-glass',
         content.text.screens.mend.title,
-        `+${to - run.glass}: from ${run.glass} to ${to} of ${run.glassMax}.`,
+        `Mends ${to - run.glass} ${to - run.glass === 1 ? 'mark' : 'marks'}: ${run.glass} to ${to} of ${run.glassMax}.`,
       );
       b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
     }
@@ -502,7 +502,18 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       ? [button('sw-run__ghost', 'Keep the core', () => dispatch(choices.skip!))]
       : [];
     for (const k of keep) k.dataset.testid = 'run-skip';
-    return [shop, foot(null, ...others(choices.other), ...keep, go)];
+    // What the lamp button will do, in words, before it is pressed; and what keeping means.
+    const later = regionsOf(content, run, []).some((r) => !r.done && !r.last);
+    let hint: string;
+    if (chosen && pickedCore === 'mend') hint = 'Spends the core. The storm-glass is mended now.';
+    else if (chosen) {
+      const u = choices.upgrades.find((c) => c.id === pickedCore);
+      const who = u ? (content.units[u.wright]?.name ?? u.wright) : 'the wright';
+      hint = `Spends the core. ${who} keeps ${u?.name ?? 'it'} for the rest of the run.`;
+    } else if (!choices.skip) hint = 'Tap a card to pick it.';
+    else if (later) hint = 'Tap a card to pick it, or keep the core until the next boss falls.';
+    else hint = 'Tap a card to pick it. Only the Bay is left: spend the core now.';
+    return [shop, foot(hint, ...others(choices.other), ...keep, go)];
   };
 
   const wrightName = (w: WrightId): string => {
