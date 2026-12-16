@@ -1,10 +1,17 @@
-import type { Frame, Material, Mesh, Transform } from '@thunderclap-engine/engine/render';
+import type {
+  Frame,
+  InstanceParams,
+  Material,
+  Mesh,
+  Transform,
+} from '@thunderclap-engine/engine/render';
 import { describe, expect, it } from 'vitest';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import { rules } from '../rules/test/scenario';
 import type { Action, Coord, GameState, TileKind } from '../rules/types';
 import type { Assets } from './assets';
 import { boardQuery } from './board-query';
+import { HEX, lin } from './colors';
 import { Drawer } from './draw';
 import { BoardSpace, LAND_Y, topOf, WATER_Y } from './layout';
 import { BoardModel } from './model';
@@ -34,6 +41,9 @@ interface Seen {
   x: number;
   y: number;
   z: number;
+  /** The tint (linear RGBA, copied) and emissive it was drawn with. */
+  c: number[];
+  e: number;
 }
 
 function rig(state: GameState) {
@@ -45,9 +55,16 @@ function rig(state: GameState) {
   const o = new Overlays(a, model, space, boardQuery(model));
   const seen: Seen[] = [];
   const frame = {
-    mesh(m: Mesh, _mat: Material, t: Transform) {
+    mesh(m: Mesh, _mat: Material, t: Transform, ip?: InstanceParams) {
       const p = t.position;
-      seen.push({ mesh: (m as unknown as { key: string }).key, x: p.x, y: p.y, z: p.z });
+      seen.push({
+        mesh: (m as unknown as { key: string }).key,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        c: ip?.tint ? Array.from(ip.tint as ArrayLike<number>) : [1, 1, 1, 1],
+        e: ip?.emissive ?? 0,
+      });
     },
   } as unknown as Frame;
   const d = new Drawer();
@@ -160,5 +177,96 @@ describe('Overlays: every legal target shows brackets (critic5: Rime showed none
     o.sel = { unit: 'x', reach: [], targets: [tile] };
     seen = draw();
     expect(seen.some((m) => m.mesh === 'brackets')).toBe(true);
+  });
+});
+
+/** A colour's hue: its linear RGB over its largest channel. */
+const hue = (c: ArrayLike<number>): number[] => {
+  const m = Math.max(c[0]!, c[1]!, c[2]!, 1e-9);
+  return [c[0]! / m, c[1]! / m, c[2]! / m];
+};
+const sameHue = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => {
+  const x = hue(a);
+  const y = hue(b);
+  return Math.abs(x[0]! - y[0]!) + Math.abs(x[1]! - y[1]!) + Math.abs(x[2]! - y[2]!) < 0.03;
+};
+
+/** Charge-bolt fx: the bolt's chain (zigzag), and a squall's bolt and hatch (the bolt to come). */
+const BOLT_FX = new Set(['zigzag', 'bolt', 'hatch']);
+
+/**
+ * Only these glow (glow5, glyph9): signal (the Drowned's threats, harm to a wright), rime, and
+ * charge on the lightning's own fx. The lamps are the houses', not marks.
+ */
+function mayGlow(m: Seen): boolean {
+  if (sameHue(m.c, lin(HEX.signal)) || sameHue(m.c, lin(HEX.rime))) return true;
+  return BOLT_FX.has(m.mesh) && sameHue(m.c, lin(HEX.charge));
+}
+
+describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed white)', () => {
+  it('draws every preview glyph and mark matte unless it is signal, rime or the bolt chain', () => {
+    let previews = 0;
+    let glyphs = 0;
+    let skulls = 0;
+    const kinds = new Set<string>();
+    for (const st of states()) {
+      if (!st.battle) continue;
+      const { o, draw } = rig(st);
+      for (const m of draw()) {
+        if (m.e > 0)
+          expect(
+            mayGlow(m),
+            `idle mark ${m.mesh} glows at ${m.e} in ${m.c.map((v) => v.toFixed(3))}`,
+          ).toBe(true);
+      }
+      for (const a of rules.legalActions(st)) {
+        if (a.type !== 'ability' && a.type !== 'move') continue;
+        const p = rules.previewAction(st, a);
+        o.setPreview(p);
+        previews++;
+        for (const e of p.events) kinds.add(e.type);
+        for (const m of draw()) {
+          if (m.mesh.startsWith('minus') || m.mesh.startsWith('skull')) glyphs++;
+          if (m.mesh === 'skull') {
+            skulls++;
+            // The kill mark is matte bone on a Drowned (marks6, glyph9).
+            if (m.e > 0) expect(sameHue(m.c, lin(HEX.signal)), 'skull glows').toBe(true);
+          }
+          if (m.e > 0) {
+            expect(mayGlow(m), `${a.type} preview mark ${m.mesh} glows at ${m.e}`).toBe(true);
+          }
+        }
+        o.setPreview(null);
+      }
+    }
+    expect(previews).toBeGreaterThan(200);
+    expect(glyphs).toBeGreaterThan(20);
+    expect(skulls).toBeGreaterThan(5);
+    for (const k of ['death', 'damage', 'push', 'freeze', 'chain'])
+      expect(kinds.has(k), k).toBe(true);
+  });
+
+  it('marks a kill with one skull over the unit, not a cross on its tile', () => {
+    for (const st of states()) {
+      if (!st.battle) continue;
+      for (const a of rules.legalActions(st)) {
+        if (a.type !== 'ability') continue;
+        const p = rules.previewAction(st, a);
+        const deaths = new Set(
+          p.events
+            .filter((e) => e.type === 'death' && e.side === 'drowned')
+            .map((e) => e.type === 'death' && e.unit),
+        );
+        if (deaths.size === 0) continue;
+        const { o, draw } = rig(st);
+        o.setPreview(p);
+        const seen = draw();
+        expect(seen.filter((m) => m.mesh === 'skull').length).toBe(deaths.size);
+        expect(seen.filter((m) => m.mesh === 'skullEdge').length).toBe(deaths.size);
+        expect(seen.some((m) => m.mesh === 'cross')).toBe(false);
+        return;
+      }
+    }
+    throw new Error('no kill preview found');
   });
 });

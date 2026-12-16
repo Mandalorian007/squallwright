@@ -91,6 +91,10 @@ export interface Assets {
   minus: Mesh[];
   /** Their dark edges. */
   minusEdges: Mesh[];
+  /** A skull standing in the XY plane, 0.39 tall, centred: "this dies" (glyph9). */
+  skull: Mesh;
+  /** The skull's dark backing: its whole silhouette, filled and grown; shows in its eyes. */
+  skullEdge: Mesh;
   /** A flat square outline like `frame`, with a hairline 0.035 line (hover, pending, reach). */
   thinFrame: Mesh;
   destroy(): void;
@@ -193,6 +197,38 @@ function badgeGlyph(n: number, w: number, minus = false): Geometry {
     c: upright(dx + W / 2, -H / 4, H / 2 + w, w, Math.PI / 2, w),
   };
   for (const k of SEGMENTS[n] ?? '') parts.push(seg[k]!);
+  return mergeGeometry(...parts);
+}
+
+/** The skull glyph's pixels, top row first ('#' bone, '.' empty). */
+const SKULL = ['.#####.', '#######', '#..#..#', '#..#..#', '###.###', '.#####.', '.#.#.#.'];
+/** Its backing: the same outline with every hole filled, so the eyes and teeth show dark. */
+const SKULL_BACK = ['.#####.', '#######', '#######', '#######', '#######', '.#####.', '.#####.'];
+
+/**
+ * A pixel glyph in the XY plane, centred: each run of '#' in a row is one box, `p` per pixel,
+ * grown by `grow` on every side, `t` deep.
+ */
+function pixelGlyph(rows: readonly string[], p: number, grow: number, t: number): Geometry {
+  const parts: Geometry[] = [];
+  const w = rows[0]!.length;
+  const h = rows.length;
+  for (let r = 0; r < h; r++) {
+    const row = rows[r]!;
+    let c = 0;
+    while (c < w) {
+      if (row[c] !== '#') {
+        c++;
+        continue;
+      }
+      let e = c;
+      while (e < w && row[e] === '#') e++;
+      const cx = ((c + e) / 2 - w / 2) * p;
+      const cy = (h / 2 - r - 0.5) * p;
+      parts.push(upright(cx, cy, (e - c) * p + 2 * grow, p + 2 * grow, 0, t));
+      c = e;
+    }
+  }
   return mergeGeometry(...parts);
 }
 
@@ -416,6 +452,8 @@ export function createAssets(renderer: Renderer): Assets {
       mk(badgeGlyph(n, 0.1, true), `board-minus-edge-${n}`),
     ),
     thinFrame: mk(thinFrameG, 'board-thin-frame'),
+    skull: mk(pixelGlyph(SKULL, 0.056, 0.001, 0.05), 'board-skull'),
+    skullEdge: mk(pixelGlyph(SKULL_BACK, 0.056, 0.026, 0.1), 'board-skull-edge'),
     destroy() {
       for (const m of [
         assets.cube,
@@ -447,6 +485,8 @@ export function createAssets(renderer: Renderer): Assets {
         ...assets.minus,
         ...assets.minusEdges,
         assets.thinFrame,
+        assets.skull,
+        assets.skullEdge,
       ]) {
         m.destroy?.();
       }

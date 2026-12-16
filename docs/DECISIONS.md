@@ -349,3 +349,8 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Situations may have more than one best line (squad8):**
   - Situation 6 now has two: "Frost the spitter, bolt the row" and "Step off, shove it on, bolt".
   - This amends the one-best-line convention.
+- **Kill mark (glyph9):**
+  - A previewed kill shows a matte bone skull above the target's plate (signal on a wright), plus the X on its pips.
+  - No preview glyph or mark glows except signal, rime and the charge bolt fx (chain zigzag, squall bolt, hatch). Enemy steps, stuck pushes, flood tiles and gust arrows are matte.
+  - Preview glyphs are fitted each frame inside the safe area and clear of the HUD keepouts.
+  - Idle wrights: with nothing armed or previewed, a wright model in front of another wright (10% cover) ghosts. The picked wright never fades, and no Drowned fades for this.

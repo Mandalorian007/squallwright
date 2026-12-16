@@ -12,6 +12,7 @@ import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
 import { GLOW, HEX, lin, lin3 } from './colors';
 import type { Drawer, Rgba } from './draw';
+import { fitGlyph, type GlyphRect } from './glyph-fit';
 import { HitDiff } from './hit-diff';
 import {
   type Attacker,
@@ -135,6 +136,12 @@ const C = {
   /** The water a dig or flood leaves: tide, lifted to read on the night board. Unlit. */
   water: lin(HEX.tide, 0.62, 2.6),
   ripple: lin(HEX.whitewash, 0.35),
+  /** A tile a preview floods: tide, matte (glyph9: it glowed at 0.1, and every emissive blooms). */
+  tideMark: matte(HEX.tide, 0.55, 0.6),
+  /** A Drowned's previewed step: the charge hue, matte (glyph9: was a charge glow). */
+  enemyStep: matte(CHARGE_HUE, 0.9, 0.4),
+  /** A push that goes nowhere: a bone frame, matte (glyph9: was bone at a 0.2 glow). */
+  stuck: matte(HEX.bone, 0.7, 0.3),
   /** A hit this preview averts: the ring's ghost, unlit. */
   averted: lin(HEX.signal, 0.28),
   /**
@@ -207,7 +214,21 @@ interface Mark {
   blink: number;
   /** A mesh not in the named set (damage numbers); overrides `mesh`. */
   direct?: Mesh;
+  /**
+   * A standing glyph ("-N", the kill skull) with its centre at (ax, ay, az): kept on screen
+   * and clear of the HUD each frame (glyph9). The glyph and its edge share one centre.
+   */
+  glyph?: boolean;
+  ax?: number;
+  ay?: number;
+  az?: number;
 }
+
+/** A preview glyph's half-size, world units at scale 1.3: its box with the dark edge. */
+const GLYPH_HW = 0.4;
+const GLYPH_HH = 0.32;
+/** Clear space kept round a glyph inside the screen area, CSS px. */
+const GLYPH_PAD = 4;
 
 /** What a board tap did: refused, or accepted as a move or an ability target. */
 export type TapKind = 'refused' | 'move' | 'ability';
@@ -257,6 +278,20 @@ export class Overlays {
   private stamp = new Uint16Array(0);
   private intentNo = 0;
   private lastPreview: Preview | null = null;
+  /** Units the preview kills, and where: one skull each (fall then death counts once). */
+  private readonly dead = new Map<string, Coord>();
+  /**
+   * World point → CSS px on the canvas (the camera's). Null (tests): glyphs are not fitted.
+   */
+  toScreen: ((x: number, y: number, z: number, out: { px: number; py: number }) => void) | null =
+    null;
+  /** Where a preview glyph may sit on screen (the safe area), and the HUD rects it must clear. */
+  glyphArea: GlyphRect | null = null;
+  glyphKeep: readonly GlyphRect[] | null = null;
+  private readonly gp = { px: 0, py: 0 };
+  private readonly gq = { px: 0, py: 0 };
+  private readonly gShift = { dx: 0, dy: 0 };
+  private readonly gArea: GlyphRect = { x: 0, y: 0, width: 0, height: 0 };
 
   constructor(
     private readonly a: Assets,
@@ -568,7 +603,7 @@ export class Overlays {
             rot,
             C.gale,
             1,
-            0.1,
+            0, // matte (glyph9): it glowed at 0.1, and in this engine every emissive blooms
             false,
           );
         }
@@ -1132,6 +1167,7 @@ export class Overlays {
     for (const u of this.model.units) pos.set(u.id, { x: Math.round(u.x), y: Math.round(u.y) });
     const hp = new Map<string, { hp: number; max: number; before: number }>();
     for (const u of this.model.units) hp.set(u.id, { hp: u.hp, max: u.maxHp, before: u.hp });
+    this.dead.clear();
     for (const e of p.events) this.previewEvent(e, pos, hp);
     // The HP each affected unit loses, as "-N" over its head (above readout's health plate,
     // which blinks the lost pips). A kill gets the cross from its death event instead.
@@ -1141,20 +1177,43 @@ export class Overlays {
       const u = this.model.byId.get(id);
       if (!at || !u) continue;
       const n = Math.min(6, h.before - h.hp);
-      const top =
-        this.topAt(at.x, at.y) + (u.side === 'wright' ? 1.2 : 0.75) * (u.size === 2 ? 1.6 : 1);
-      const y = top + 0.75;
-      const x = this.space.wx(at.x) + (u.size - 1) / 2;
-      const z = this.space.wz(at.y) + (u.size - 1) / 2;
-      // Harm to a wright is a threat, signal; your harm to a Drowned is a matte bone number.
-      const c = u.side === 'wright' ? C.signal : C.harm;
-      const e = u.side === 'wright' ? GLOW.signal : 0;
-      this.number(this.a.minusEdges[n - 1]!, x - 0.02, y, z - 0.02, C.edge, 0);
-      this.number(this.a.minus[n - 1]!, x, y, z, c, e);
+      this.glyph(this.a.minus[n - 1]!, this.a.minusEdges[n - 1]!, u, at);
+    }
+    // A kill: a skull where the number would be, over the plate (whose pips show the X), so the
+    // pips never hide it (glyph9, critic8: a flat cross lay behind the pips, and it bloomed).
+    for (const [id, at] of this.dead) {
+      const u = this.model.byId.get(id);
+      if (u) this.glyph(this.a.skull, this.a.skullEdge, u, at);
     }
   }
 
-  private number(m: Mesh, x: number, y: number, z: number, c: Rgba, emissive: number): void {
+  /**
+   * A standing glyph over unit `u` at tile `at`, on its dark edge. Harm to a wright is a threat,
+   * signal; your harm to a Drowned is matte bone (marks6), and a kill is too (glyph9).
+   */
+  private glyph(m: Mesh, edge: Mesh, u: UnitView, at: Coord): void {
+    const top =
+      this.topAt(at.x, at.y) + (u.side === 'wright' ? 1.2 : 0.75) * (u.size === 2 ? 1.6 : 1);
+    const y = top + 0.75;
+    const x = this.space.wx(at.x) + (u.size - 1) / 2;
+    const z = this.space.wz(at.y) + (u.size - 1) / 2;
+    const c = u.side === 'wright' ? C.signal : C.harm;
+    const e = u.side === 'wright' ? GLOW.signal : 0;
+    this.number(edge, x - 0.02, y, z - 0.02, C.edge, 0, x, y, z);
+    this.number(m, x, y, z, c, e, x, y, z);
+  }
+
+  private number(
+    m: Mesh,
+    x: number,
+    y: number,
+    z: number,
+    c: Rgba,
+    emissive: number,
+    ax: number,
+    ay: number,
+    az: number,
+  ): void {
     this.marks.push({
       mesh: 'quad',
       direct: m,
@@ -1168,7 +1227,40 @@ export class Overlays {
       c,
       emissive,
       blink: 0,
+      glyph: true,
+      ax,
+      ay,
+      az,
     });
+  }
+
+  /**
+   * The world shift that keeps a glyph centred at (ax, ay, az) on screen and clear of the HUD
+   * (glyph9), into `gShift` as world (dx along screen-right, dy up). Zero without a camera.
+   */
+  private fitGlyphAt(ax: number, ay: number, az: number): void {
+    const s = this.gShift;
+    s.dx = 0;
+    s.dy = 0;
+    const to = this.toScreen;
+    const area = this.glyphArea;
+    if (!to || !area || area.width <= 0 || area.height <= 0) return;
+    const p = this.gp;
+    const q = this.gq;
+    to(ax, ay, az, p);
+    to(ax, ay + 1, az, q);
+    const up = p.py - q.py;
+    to(ax + RIGHT_X, ay, az + RIGHT_Z, q);
+    const right = q.px - p.px;
+    if (!(up > 1e-3) || !(right > 1e-3)) return;
+    const g = this.gArea;
+    g.x = area.x + GLYPH_PAD;
+    g.y = area.y + GLYPH_PAD;
+    g.width = area.width - 2 * GLYPH_PAD;
+    g.height = area.height - 2 * GLYPH_PAD;
+    fitGlyph(p.px, p.py, GLYPH_HW * 1.3 * right, GLYPH_HH * 1.3 * up, g, this.glyphKeep, s);
+    s.dx /= right;
+    s.dy /= -up;
   }
 
   /**
@@ -1262,15 +1354,7 @@ export class Overlays {
         const mine = e.type === 'move';
         for (let i = 1; i < e.path.length; i++) {
           const p = e.path[i]!;
-          this.mark(
-            'ball',
-            p.x,
-            p.y,
-            mine ? C.path : C.charge,
-            mine ? 0 : GLOW.chargeSoft,
-            0.1,
-            0.06,
-          );
+          this.mark('ball', p.x, p.y, mine ? C.path : C.enemyStep, 0, 0.1, 0.06);
         }
         const last = e.path[e.path.length - 1];
         if (last) pos.set(e.unit, { x: last.x, y: last.y });
@@ -1297,7 +1381,7 @@ export class Overlays {
       }
       case 'pushResisted':
       case 'pushEdge':
-        this.mark('frame', e.at.x, e.at.y, C.bone, 0.2, 0.7, 0.004);
+        this.mark('frame', e.at.x, e.at.y, C.stuck, 0, 0.7, 0.004);
         break;
       case 'bump': {
         const ix = e.into.at.x;
@@ -1327,10 +1411,10 @@ export class Overlays {
       }
       case 'death':
       case 'fall':
-        this.mark('cross', e.at.x, e.at.y, C.kill, GLOW.chargeSoft, 0.8, 0.5);
+        if (!this.dead.has(e.unit)) this.dead.set(e.unit, e.at);
         break;
       case 'eaten':
-        this.mark('cross', e.from.x, e.from.y, C.kill, GLOW.chargeSoft, 0.8, 0.5);
+        if (!this.dead.has(e.unit)) this.dead.set(e.unit, e.from);
         break;
       case 'houseHit':
         this.mark('frame', e.at.x, e.at.y, C.houseSignal, HOUSE_GLOW, 1, 0.004, 0, 1);
@@ -1342,7 +1426,7 @@ export class Overlays {
       case 'tile':
         if (e.to === 'ice')
           this.mark('quad', e.at.x, e.at.y, C.rimeFill, GLOW.rime * 0.5, 0.9, 0.06);
-        else if (e.to === 'water') this.mark('quad', e.at.x, e.at.y, C.tide, 0.1, 0.9, 0.004);
+        else if (e.to === 'water') this.mark('quad', e.at.x, e.at.y, C.tideMark, 0, 0.9, 0.004);
         break;
       default:
         break;
@@ -1354,12 +1438,22 @@ export class Overlays {
     for (let i = 0; i < this.marks.length; i++) {
       const m = this.marks[i]!;
       const k = m.blink ? blink : 1;
+      let x = m.x;
+      let y = m.y;
+      let z = m.z;
+      if (m.glyph) {
+        this.fitGlyphAt(m.ax!, m.ay!, m.az!);
+        const s = this.gShift;
+        x += s.dx * RIGHT_X;
+        z += s.dx * RIGHT_Z;
+        y += s.dy;
+      }
       d.mesh(
         m.direct ?? this.a[m.mesh],
         this.a.mark,
-        m.x,
-        m.y,
-        m.z,
+        x,
+        y,
+        z,
         m.sx,
         m.sy,
         m.sz,
