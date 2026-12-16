@@ -14,7 +14,8 @@
 // (the e2e lock goes with its run), and the gate is red.
 //
 // The e2e step queues for the lock before Playwright starts (so the queue wait is shown apart
-// from the suite) and reuses the build from step 1.
+// from the suite), reuses the build from step 1 and runs with E2E_SHOTS=0: the evidence
+// screenshots (docs/design/screens/local) are for lanes, not for the gate.
 // Extra arguments go to Playwright: `pnpm gate tests/e2e/boot.spec.ts`.
 // GATE_SERIAL=1 runs the steps one after another, as the gate did before.
 import { spawn } from 'node:child_process';
