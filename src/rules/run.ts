@@ -1,0 +1,192 @@
+// The run (R-14): regions, maps and seeds by name, rewards, charge cores and upgrades.
+
+import { newBattle } from './battle';
+import { createRng, shuffle } from './rng';
+import { cloneGame, illegal } from './state';
+import type {
+  Action,
+  BattleState,
+  Content,
+  GameEvent,
+  GameState,
+  MapId,
+  RegionDef,
+  RegionId,
+  RunState,
+  UpgradeId,
+} from './types';
+
+/** The maps of a region (R-14.5): its pool shuffled by name, the first `battles`, then the boss. */
+export function regionMaps(seed: string, region: RegionDef): MapId[] {
+  const pool = shuffle(createRng(`${seed}/maps/${region.id}`), region.mapPool.slice());
+  return [...pool.slice(0, region.battles), region.bossMap];
+}
+
+/** `newRun` (C2): stage chooseRegion, a full glass, maps for every region already chosen. */
+export function newRun(
+  c: Content,
+  opts: { seed: string; mode: 'standard' | 'daily'; date: string | null },
+): GameState {
+  const maps: Record<RegionId, MapId[]> = {};
+  for (const r of Object.values(c.regions)) maps[r.id] = regionMaps(opts.seed, r);
+  const run: RunState = {
+    seed: opts.seed,
+    mode: opts.mode,
+    date: opts.date,
+    glass: 7,
+    glassMax: 7,
+    stage: 'chooseRegion',
+    regionsDone: [],
+    region: null,
+    battleIndex: 0,
+    regionMaps: maps,
+    upgrades: [],
+    cores: 0,
+    pages: [],
+    totals: { kills: 0, housesHit: 0, wrightDamage: 0, wrightsDown: 0, battlesWon: 0 },
+  };
+  return { version: 1, run, battle: null };
+}
+
+/** Regions open to choose now (content order): the free ones not done, then the last one. */
+export function openRegions(c: Content, run: RunState): RegionId[] {
+  const all = Object.values(c.regions);
+  const free = all.filter((r) => r.order === 'free' && !run.regionsDone.includes(r.id));
+  if (free.length > 0) return free.map((r) => r.id);
+  return all.filter((r) => r.order === 'last' && !run.regionsDone.includes(r.id)).map((r) => r.id);
+}
+
+/** Upgrades not yet owned, in id order. */
+export function openUpgrades(c: Content, run: RunState): UpgradeId[] {
+  return (Object.keys(c.upgrades) as UpgradeId[])
+    .filter((u) => !run.upgrades.includes(u))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+function startRunBattle(c: Content, run: RunState): BattleState {
+  const region = run.region ? c.regions[run.region] : undefined;
+  if (!region) throw new RangeError(`no region ${run.region}`);
+  const mapId = run.regionMaps[region.id]?.[run.battleIndex];
+  const map = mapId ? c.maps[mapId] : undefined;
+  if (!map) throw new RangeError(`region ${region.id}: no map at ${run.battleIndex}`);
+  run.stage = 'battle';
+  return newBattle(c, {
+    map,
+    seed: `${run.seed}/battle/${region.id}/${run.battleIndex}`,
+    glass: run.glass,
+    glassMax: run.glassMax,
+    upgrades: run.upgrades.slice(),
+    deck: region.deck,
+    enemyPool: region.enemyPool,
+  });
+}
+
+/** After a battle action: fold a finished battle into the run (R-14.2-R-14.4). */
+export function settleBattle(g: GameState, ev: GameEvent[]): void {
+  const run = g.run;
+  const b = g.battle;
+  if (!run || !b || run.stage !== 'battle') return;
+  if (b.phase !== 'won' && b.phase !== 'lost') return;
+  run.glass = b.glass;
+  const t = run.totals;
+  t.kills += b.stats.kills;
+  t.housesHit += b.stats.housesHit;
+  t.wrightDamage += b.stats.wrightDamage;
+  t.wrightsDown += b.stats.wrightsDown;
+  if (b.phase === 'lost') {
+    run.stage = 'lost';
+    return;
+  }
+  t.battlesWon++;
+  if (b.stats.housesHit === 0 && run.glass < run.glassMax) {
+    const before = run.glass;
+    run.glass = Math.min(run.glassMax, run.glass + 1);
+    ev.push({ type: 'glassRestored', glassBefore: before, glassAfter: run.glass });
+  }
+  if (b.kind !== 'battle') {
+    run.cores++;
+    ev.push({ type: 'coreGained', cores: run.cores });
+    if (run.region) {
+      run.pages.push(run.region);
+      run.regionsDone.push(run.region);
+    }
+  }
+  run.stage = b.kind === 'final' ? 'won' : 'reward';
+}
+
+function toChooseRegion(g: GameState): void {
+  const run = g.run!;
+  run.stage = 'chooseRegion';
+  run.region = null;
+  run.battleIndex = 0;
+  g.battle = null;
+}
+
+/** Apply a run action (chooseRegion, startBattle, continue, pickUpgrade, skipUpgrade). */
+export function applyRunAction(
+  c: Content,
+  input: GameState,
+  action: Action,
+): { state: GameState; events: GameEvent[] } {
+  if (!input.run) throw illegal(action, 'no run');
+  const g = cloneGame(input);
+  const run = g.run!;
+  const ev: GameEvent[] = [];
+  switch (action.type) {
+    case 'chooseRegion': {
+      if (run.stage !== 'chooseRegion') throw illegal(action, 'not choosing a region');
+      if (!openRegions(c, run).includes(action.region)) throw illegal(action, 'region not open');
+      run.region = action.region;
+      run.battleIndex = 0;
+      g.battle = startRunBattle(c, run);
+      break;
+    }
+    case 'continue': {
+      if (run.stage !== 'reward') throw illegal(action, 'nothing to continue');
+      const region = run.region ? c.regions[run.region] : undefined;
+      if (!region) throw illegal(action, 'no region');
+      if (run.battleIndex < region.battles) {
+        run.battleIndex++;
+        g.battle = startRunBattle(c, run);
+      } else if (run.cores > 0 && openUpgrades(c, run).length > 0) {
+        run.stage = 'upgrade';
+        g.battle = null;
+      } else {
+        toChooseRegion(g);
+      }
+      break;
+    }
+    case 'pickUpgrade': {
+      if (run.stage !== 'upgrade' || run.cores <= 0) throw illegal(action, 'no core to spend');
+      if (!openUpgrades(c, run).includes(action.upgrade)) throw illegal(action, 'not available');
+      run.upgrades.push(action.upgrade);
+      run.cores--;
+      ev.push({ type: 'upgradePicked', upgrade: action.upgrade });
+      if (run.cores === 0 || openUpgrades(c, run).length === 0) toChooseRegion(g);
+      break;
+    }
+    case 'skipUpgrade': {
+      if (run.stage !== 'upgrade') throw illegal(action, 'not choosing an upgrade');
+      toChooseRegion(g);
+      break;
+    }
+    default:
+      // startBattle is never legal: chooseRegion and continue start battles directly.
+      throw illegal(action, 'not a legal run action now');
+  }
+  return { state: g, events: ev };
+}
+
+/** Run actions legal now, canonical order (R-13.4). */
+export function legalRunActions(c: Content, run: RunState): Action[] {
+  const out: Action[] = [];
+  if (run.stage === 'chooseRegion') {
+    for (const r of openRegions(c, run)) out.push({ type: 'chooseRegion', region: r });
+  } else if (run.stage === 'reward') {
+    out.push({ type: 'continue' });
+  } else if (run.stage === 'upgrade' && run.cores > 0) {
+    for (const u of openUpgrades(c, run)) out.push({ type: 'pickUpgrade', upgrade: u });
+    out.push({ type: 'skipUpgrade' });
+  }
+  return out;
+}
