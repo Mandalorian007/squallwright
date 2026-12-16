@@ -67,7 +67,7 @@ import {
 } from './battle-model';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
-import { firstRunBattle, runLabel, sceneFor, tutorialMap } from './flow';
+import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 
 export interface BattleOptions {
@@ -656,6 +656,9 @@ export function createBattleScene(
     // A run's battle: the rules have already settled it into the run (reward, lost or won, and
     // the save holds that), so Continue opens the run scene on it.
     if (s.run) {
+      // The run ended with this battle: the slot is emptied now, not on the end screen, so a
+      // reload from here offers no Continue for a run that is over.
+      if (save && runOver(s)) discard(save);
       onward = { kind: 'run', state: s };
       return;
     }
@@ -717,7 +720,7 @@ export function createBattleScene(
 
   function exit(to: Exit) {
     if (to.kind === 'title') save?.flush();
-    if (save && to.kind !== 'title') writeSave(save, to.state);
+    if (save && to.kind !== 'title' && !runOver(to.state)) writeSave(save, to.state);
     opts.onExit?.(to);
   }
 

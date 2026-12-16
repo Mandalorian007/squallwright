@@ -1,5 +1,6 @@
 import { measureFlashes } from '@game/game/a11y/flash';
 import { describe, expect, it } from 'vitest';
+import { FLASH_GAP as BATTLE_GAP } from '../../fx/flash';
 import { FLASH_DECAY, FLASH_GAP, FlashGovernor, STRIKES, StrikeClock } from './flash';
 
 const DT = 1 / 60;
@@ -15,15 +16,20 @@ describe('FlashGovernor', () => {
     expect(g.onsets).toBe(2);
   });
 
-  it('never starts more than three flashes in any second, even when hammered', () => {
+  it('uses the same gap as the battle governor (D-026)', () => {
+    expect(FLASH_GAP).toBe(BATTLE_GAP);
+    expect(FLASH_GAP).toBe(0.5);
+  });
+
+  it('never starts more than two flashes in any second, even when hammered', () => {
     const g = new FlashGovernor();
     const onsets: number[] = [];
     for (let i = 0; i < 600; i++) {
       if (g.trigger(1)) onsets.push(i * DT);
       g.update(DT);
     }
-    for (let i = 0; i + 3 < onsets.length; i++) {
-      expect(onsets[i + 3] - onsets[i]).toBeGreaterThan(1);
+    for (let i = 0; i + 2 < onsets.length; i++) {
+      expect(onsets[i + 2] - onsets[i]).toBeGreaterThan(1);
     }
   });
 
@@ -71,6 +77,6 @@ describe('the clock driving the governor', () => {
     }
     const r = measureFlashes(t, lum);
     expect(r.passes).toBe(true);
-    expect(r.maxPerSecond).toBeLessThanOrEqual(3);
+    expect(r.maxPerSecond).toBeLessThanOrEqual(2);
   });
 });

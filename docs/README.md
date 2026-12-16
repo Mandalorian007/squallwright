@@ -12,9 +12,9 @@
 | File | What | Written by |
 |---|---|---|
 | [design.md](design.md) | Canonical vision | the user (from the design artifact) |
-| [situations.md](situations.md) | The nine situations, which are also the rules' first tests, plus the three region-boss situations (101–103) | the user; bosses added by the bosses lane |
+| [situations.md](situations.md) | The nine situations, which are also the rules' first tests, plus the four region-boss situations (101–104) | the user; bosses added by the bosses lane |
 | [rules.md](rules.md) | The exact rules, with every ambiguity resolved, the region bosses included (R-11.7) | rules-spec, accepted by the PM (D-011); brought up to date by rulesdoc |
-| [architecture.md](architecture.md) | Module contracts (C1–C11), boundaries, the view and title-backdrop contracts | rules-spec and foundation, accepted by the PM; brought up to date by rulesdoc |
+| [architecture.md](architecture.md) | Module contracts (C1–C12), boundaries, the view and title-backdrop contracts | rules-spec and foundation, accepted by the PM; brought up to date by rulesdoc |
 | [engineering.md](engineering.md) | Toolchain, branches, the gate | foundation |
 | [testing.md](testing.md) | Unit, scenario and e2e tests | foundation |
 | [PLAN.md](PLAN.md) | Milestones and waves | PM |

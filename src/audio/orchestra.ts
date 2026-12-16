@@ -26,7 +26,7 @@ import {
   type Tier,
   type VoiceId,
 } from './score';
-import { bell, bp, hit, hp, layerEnd, lp, noise, tone } from './synth';
+import { bell, bp, formant, hit, hp, layerEnd, lp, noise, tone, type Vowel } from './synth';
 
 /** Sample rate of every rendered music buffer. */
 export const MUSIC_RATE = 22050;
@@ -297,6 +297,66 @@ export function voiceLayers(voice: VoiceId, midi: number, o: NoteOpts): Layer[] 
           },
         ),
       ];
+    case 'choir':
+    case 'hum': {
+      // Sung voices (formant synthesis): two singers a few cents apart on each note. The Choir
+      // sings `ah` in its melody and swells; it hums `oo` under everything.
+      const vowel: Vowel = voice === 'choir' ? 'a' : 'u';
+      const env = L ? seam(xf) : sus(voice === 'choir' ? 0.16 : 0.5, 0.7, 0.85, 0.3);
+      const level = voice === 'choir' ? 1.1 : 1.5;
+      return [-6, 7].flatMap((cents, k) =>
+        formant(snap(f * 2 ** (cents / 1200)), vowel, env, {
+          start,
+          gate: o.dur,
+          vibrato: { rate: snap(4.8 + k * 0.6), depth: voice === 'choir' ? 13 : 8 },
+          gain: level * g * (k ? 0.8 : 1),
+          pan: pan + (k ? 0.25 : -0.25),
+          top: TOP,
+        }),
+      );
+    }
+    case 'churn':
+      // The Dredger's engine: a wet grinding pulse.
+      return [
+        tone('sawtooth', f, hit(Math.max(0.25, o.dur * 0.8), 0.01), {
+          start,
+          filter: lp(clampF(Math.min(420, f * 5)), clampF(f * 1.5), 2),
+          tremolo: { rate: 13, depth: 0.55 },
+          gain: 0.3 * g,
+          pan,
+        }),
+        noise('brown', 71, hit(Math.max(0.2, o.dur * 0.7), 0.01), {
+          start,
+          filter: bp(230, 1.6),
+          tremolo: { rate: 9, depth: 0.6 },
+          gain: 0.35 * g,
+          pan: -pan,
+        }),
+      ];
+    case 'chain': {
+      // The Anchor's chain: three iron links knocking, a little apart.
+      const out: Layer[] = [];
+      for (let k = 0; k < 3; k++) {
+        const fk = clampF(f * (1 + [0, 0.29, -0.13][k]!));
+        const p = pan + (k - 1) * 0.2;
+        out.push(
+          bell(fk, 0.12, {
+            start: start + k * 0.055,
+            ratio: 3.71,
+            index: 2.2,
+            gain: 0.2 * g,
+            pan: p,
+          }),
+          noise('white', 81 + k, hit(0.01, 0.001), {
+            start: start + k * 0.055,
+            filter: bp(clampF(fk * 2), 2.5),
+            gain: 0.1 * g,
+            pan: p,
+          }),
+        );
+      }
+      return out;
+    }
     case 'surf': {
       const env: Envelope = {
         attack: o.dur * 0.45,
@@ -372,7 +432,14 @@ export const LONG_NOTE_BEATS = 1.5;
 export const NOTE_GATES = { short: 0.85, long: 2.4 } as const;
 
 /** Voices that hold while gated (the rest ring out by themselves, so one render serves both). */
-export const HELD_VOICES: ReadonlySet<VoiceId> = new Set(['reed', 'whistle', 'horn', 'bowed']);
+export const HELD_VOICES: ReadonlySet<VoiceId> = new Set([
+  'reed',
+  'whistle',
+  'horn',
+  'bowed',
+  'choir',
+  'hum',
+]);
 
 /** One melody note of a theme (mono; the director pans it). */
 export function noteSpec(t: Theme, midi: number, length: 'short' | 'long'): SoundSpec {

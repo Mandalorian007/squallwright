@@ -23,6 +23,9 @@ export const THEME_IDS = [
   'drowned-bay',
   'maelstrom',
   'engine',
+  'dredger',
+  'anchor',
+  'choir',
 ] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -54,7 +57,11 @@ export type VoiceId =
   | 'tom'
   | 'tick'
   | 'shaker'
-  | 'surf';
+  | 'surf'
+  | 'choir'
+  | 'hum'
+  | 'churn'
+  | 'chain';
 
 /** One note in a stem or a stinger. Times are in beats. */
 export interface NoteEv {
@@ -953,6 +960,304 @@ function title(): Theme {
 }
 
 /** Every theme, built once. */
+// ---------------------------------------------------------------------------- region bosses
+
+/*
+ * Each region boss plays a boss treatment of its region's theme: the same key, mode and grid
+ * (so a theme change from the region lands on the bar), the region's motifs on a heavier
+ * voice, and a shared boss pulse (a war drum and a low pedal) under the boss's own sound: the
+ * Dredger's churning engine, the Anchor's chain, the Choir's voices. A boss battle never drops
+ * below the act tier (`LEVEL.bossFloor`), so act is the boss's groove and calm its breath.
+ */
+
+/** The shared boss pulse: a war drum with a pickup into each bar. */
+function bossDrum(bars: number, perBar: number, busy: boolean, gain = 1): NoteEv[] {
+  const hits: [number, number][] =
+    perBar === 3
+      ? busy
+        ? [
+            [0, 1],
+            [1, 0.55],
+            [2, 0.7],
+            [2.5, 0.6],
+          ]
+        : [
+            [0, 1],
+            [2.5, 0.55],
+          ]
+      : busy
+        ? [
+            [0, 1],
+            [1, 0.6],
+            [2, 0.85],
+            [3, 0.6],
+            [3.5, 0.7],
+          ]
+        : [
+            [0, 1],
+            [2, 0.75],
+            [3.5, 0.5],
+          ];
+  return perc(
+    'drum',
+    bars,
+    perBar,
+    hits.map(([t, g]) => [t, g * gain] as const),
+  );
+}
+
+/**
+ * The Dredger: Reedwater's D dorian at 72, dragged down into the mud. A grinding churn in
+ * 3+3+2 under the hurdy-gurdy, a diminished turn (Dm, B dim, C, Dm), and the shanty on the reed
+ * a register lower. When the glass runs low, a minor second grinds on top.
+ */
+function dredger(): Theme {
+  const base = reedwater();
+  const root = base.root;
+  const mode = base.mode;
+  const bars = 4;
+  const L = bars * 4;
+  const chords = [0, 5, -1, 0];
+  const r = patternRand(404);
+  const bed: NoteEv[] = [held('drone', L, 38, 0.85), held('drone', L, 33, 0.45, -0.2)];
+  chords.forEach((c, b) => {
+    for (const m of triad(root, mode, c, -1)) bed.push(ev('pad', b * 4, m, 4, 0.3));
+  });
+  /** The engine: 3+3+2 eighths on the low D, with ghosts when `ghosts`. */
+  const churn = (gain: number, ghosts: boolean): NoteEv[] => {
+    const out: NoteEv[] = [];
+    chords.forEach((c, b) => {
+      const m = degMidi(root, mode, c) - 12;
+      for (const [t, g] of [
+        [0, 1],
+        [1.5, 0.8],
+        [3, 0.9],
+      ] as const)
+        out.push(ev('churn', b * 4 + t, m, 1, gain * g, -0.2));
+      if (ghosts)
+        for (const t of [0.5, 2, 2.5, 3.5])
+          out.push(ev('churn', b * 4 + t, m, 0.5, gain * 0.45, 0.3));
+    });
+    return out;
+  };
+  const drops = (density: number, gain: number): NoteEv[] => {
+    const out: NoteEv[] = [];
+    chords.forEach((c, b) => {
+      const tones = triad(root, mode, c);
+      for (let e = 0; e < 8; e++) {
+        if (r() > density) continue;
+        const m = tones[Math.floor(r() * 3)]!;
+        out.push(ev('pluck', b * 4 + e * 0.5, m, 1, gain * (e % 2 ? 0.7 : 1), r() * 1.2 - 0.6));
+      }
+    });
+    return out;
+  };
+  const roots = (gain: number, step: number): NoteEv[] => {
+    const out: NoteEv[] = [];
+    chords.forEach((c, b) => {
+      for (let t = 0; t < 4; t += step)
+        out.push(ev('sub', b * 4 + t, degMidi(root, mode, c) - 24, step, gain));
+    });
+    return out;
+  };
+  const calm = [...churn(0.5, false), ...drops(0.2, 0.6)];
+  const act = [
+    ...churn(0.65, false),
+    ...drops(0.25, 0.55),
+    ...bossDrum(bars, 4, false, 0.9),
+    ...roots(0.65, 2),
+  ];
+  const dire = [
+    ...churn(0.75, true),
+    ...drops(0.35, 0.5),
+    ...bossDrum(bars, 4, true),
+    ...perc('tom', 1, 0, [
+      [L - 1, 0.7],
+      [L - 0.5, 0.9],
+    ]),
+    ...roots(0.75, 1),
+    ev('tremolo', 0, 50, L, 0.45, -0.3),
+    ev('tremolo', 0, 51, L, 0.35, 0.3),
+  ];
+  return {
+    ...base,
+    id: 'dredger',
+    name: 'The Dredger',
+    line: 'Reedwater dragged into the mud: a churning engine in 3+3+2, the shanty low on the reed.',
+    melodyGain: 0.95,
+    shifts: [0, 0, 2, -3],
+    rest: [2, 4],
+    bed,
+    tiers: { calm, act, dire },
+    fen: false,
+  };
+}
+
+/**
+ * The Anchor: Gale Cliffs' A mixolydian at 96 in three, gone heavy. Low bowed fifths for the
+ * shellback's bulk, an iron toll and a chain that hauls on the last beat of each bar; the
+ * gale's tunes on a low bowed voice. A, F#m, G, then home through E.
+ */
+function anchor(): Theme {
+  const base = galeCliffs();
+  const root = base.root;
+  const mode = base.mode;
+  const bars = 8;
+  const L = bars * 3;
+  const chords = [0, 0, -2, -2, -1, -1, 0, 4];
+  const bed: NoteEv[] = [
+    held('bowed', L, 33, 0.75, -0.2),
+    held('bowed', L, 40, 0.55, 0.2),
+    ev('iron', 0, 45, 3, 0.5, -0.3),
+    ev('iron', 12, 45, 3, 0.45, 0.3),
+    ev('harmonic', 6, 76, 6, 0.3, 0.5),
+    ev('harmonic', 18, 73, 6, 0.3, -0.5),
+  ];
+  const arps = (gain: number, every: number): NoteEv[] => {
+    const out: NoteEv[] = [];
+    chords.forEach((c, b) => {
+      if (b % every) return;
+      const t = triad(root, mode, c, -1);
+      [t[0]!, t[1]!, t[2]!, t[0]! + 12].forEach((m, i) => {
+        out.push(ev('pluck', b * 3 + i * 0.25, m, 1.5, gain * (1 - i * 0.1), -0.5 + i * 0.3));
+      });
+    });
+    return out;
+  };
+  /** The chain hauled: links knocking at `beats` in every bar. */
+  const haul = (beats: readonly number[], gain: number): NoteEv[] => {
+    const out: NoteEv[] = [];
+    for (let b = 0; b < bars; b++)
+      beats.forEach((t, i) => {
+        out.push(ev('chain', b * 3 + t, 84 + ((b + i) % 3) * 2, 0.5, gain, ((b % 2) - 0.5) * 0.8));
+      });
+    return out;
+  };
+  const roots = (gain: number): NoteEv[] =>
+    chords.map((c, b) => ev('sub', b * 3, degMidi(root, mode, c) - 24, 3, gain));
+  const calm = [...arps(0.6, 2), ...haul([2.5], 0.4)];
+  const act = [
+    ...arps(0.5, 1),
+    ...bossDrum(bars, 3, false, 0.9),
+    ...haul([2, 2.5], 0.5),
+    ...roots(0.65),
+  ];
+  const ostinato: NoteEv[] = [];
+  chords.forEach((c, b) => {
+    const m = degMidi(root, mode, c) - 24;
+    [0, 7, 0, 12, 7, 0].forEach((iv, k) => {
+      ostinato.push(ev('bowed', b * 3 + k * 0.5, m + 12 + iv, 0.5, 0.4, k % 2 ? 0.25 : -0.25));
+    });
+  });
+  const dire = [
+    ...arps(0.45, 1),
+    ...bossDrum(bars, 3, true),
+    // Hemiola on the toms: three against the bar of three.
+    ...perc('tom', bars, 3, [
+      [0.5, 0.45],
+      [1.5, 0.8],
+      [2.5, 0.5],
+    ]),
+    ...haul([1, 2, 2.5], 0.55),
+    ...ostinato,
+    ...roots(0.75),
+  ];
+  return {
+    ...base,
+    id: 'anchor',
+    name: 'The Anchor',
+    line: 'Gale Cliffs gone heavy: low bowed fifths, an iron toll and the chain hauled every bar.',
+    melodyVoice: 'bowed',
+    melodyGain: 0.9,
+    shifts: [0, 0, 4, -3],
+    rest: [2, 4],
+    bed,
+    tiers: { calm, act, dire },
+    fen: false,
+  };
+}
+
+/**
+ * The Choir: Rime Fens' E aeolian at 60, sung. The linked Tidecallers hum `oo` chords
+ * (Em, C, Am, Bm) under the fens' celesta; a sung `ah` answers when the Drowned act, and the
+ * rime motifs are sung by a voice. When the glass runs low the hum closes to a minor second.
+ */
+function choir(): Theme {
+  const base = rimeFens();
+  const root = base.root;
+  const mode = base.mode;
+  const bars = 4;
+  const L = bars * 4;
+  const chords = [0, 5, 3, 4];
+  const r = patternRand(505);
+  const bed: NoteEv[] = [held('pad', L, 40, 0.6)];
+  chords.forEach((c, b) => {
+    triad(root, mode, c, -1).forEach((m, i) => {
+      bed.push(ev('hum', b * 4, m, 4, 0.4, (i - 1) * 0.3));
+    });
+  });
+  bed.push(ev('glass', 2.5, 83, 2, 0.3, 0.6), ev('glass', 10.5, 79, 2, 0.25, -0.6));
+  const figure = [0, 4, 2, 4, 0, 4, 3, 4];
+  const ostinato = (gain: number, step: number): NoteEv[] => {
+    const out: NoteEv[] = [];
+    let k = 0;
+    for (let t = 0; t < L; t += step) {
+      const d = figure[k % figure.length]!;
+      k++;
+      if (step >= 1 && r() < 0.25) continue;
+      out.push(ev('celesta', t, degMidi(root, mode, d) + 12, 1, gain, k % 2 ? 0.45 : -0.45));
+    }
+    return out;
+  };
+  /** The answer: an `ah` chord on beat 3 of the given bars. */
+  const answer = (every: number, gain: number): NoteEv[] => {
+    const out: NoteEv[] = [];
+    chords.forEach((c, b) => {
+      if (b % every !== every - 1) return;
+      triad(root, mode, c).forEach((m, i) => {
+        out.push(ev('choir', b * 4 + 2, m, 2, gain * (i ? 0.8 : 1), (i - 1) * 0.4));
+      });
+    });
+    return out;
+  };
+  const heart = (gain: number, every: number): NoteEv[] => {
+    const out: NoteEv[] = [];
+    for (let t = 0; t < L; t += every) {
+      out.push(ev('sub', t, 28, 0.5, gain));
+      out.push(ev('sub', t + 0.4, 28, 0.5, gain * 0.6));
+    }
+    return out;
+  };
+  const calm = ostinato(0.55, 1);
+  const act = [
+    ...ostinato(0.5, 1),
+    ...answer(2, 0.45),
+    ...heart(0.75, 4),
+    ...bossDrum(bars, 4, false, 0.6),
+  ];
+  const dire = [
+    ...ostinato(0.4, 0.5),
+    ...answer(1, 0.5),
+    ...heart(0.85, 2),
+    ...bossDrum(bars, 4, true, 0.75),
+    ev('hum', 0, 52, L, 0.4, -0.3),
+    ev('hum', 0, 53, L, 0.35, 0.3),
+  ];
+  return {
+    ...base,
+    id: 'choir',
+    name: 'The Choir',
+    line: 'Rime Fens sung: oo chords under the celesta, an ah that answers, the rime tunes on a voice.',
+    melodyVoice: 'choir',
+    melodyGain: 0.9,
+    shifts: [0, 0, 7],
+    rest: [2, 4],
+    bed,
+    tiers: { calm, act, dire },
+    fen: false,
+  };
+}
+
 export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   title: title(),
   reedwater: reedwater(),
@@ -961,6 +1266,9 @@ export const THEMES: Readonly<Record<ThemeId, Theme>> = {
   'drowned-bay': drownedBay(),
   maelstrom: maelstrom(),
   engine: engine(),
+  dredger: dredger(),
+  anchor: anchor(),
+  choir: choir(),
 };
 
 /** Seconds per beat and the stem loop length. */
@@ -1091,7 +1399,13 @@ export function tensionLevel(i: TensionInput): number {
 }
 
 /** Boss unit defs with their own music. */
-const BOSS_THEMES: Readonly<Record<string, ThemeId>> = { maelstrom: 'maelstrom', engine: 'engine' };
+const BOSS_THEMES: Readonly<Record<string, ThemeId>> = {
+  maelstrom: 'maelstrom',
+  engine: 'engine',
+  dredger: 'dredger',
+  anchor: 'anchor',
+  singer: 'choir',
+};
 
 /** The theme a region plays (unknown regions fall back to Reedwater). */
 export function regionTheme(region: RegionId | null | undefined): ThemeId {
