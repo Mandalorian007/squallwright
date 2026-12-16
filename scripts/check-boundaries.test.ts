@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkFiles, ENGINE, importsOf } from './check-boundaries.mjs';
+import { checkFiles, ENGINE, FETCH, importsOf, NETWORK_EXEMPT } from './check-boundaries.mjs';
 
 // Bad examples are built from pieces so this file passes the check itself.
 const eng = ENGINE;
@@ -195,6 +196,50 @@ describe('check-boundaries', () => {
     );
     expect(q).toHaveLength(3);
     expect(q.every((s) => s.includes('no runtime network calls'))).toBe(true);
+  });
+
+  it('catches fetch in every form, not only a call', () => {
+    const f = ['fe', 'tch'].join('');
+    const bad = [
+      `void ${f}('/x');`,
+      `const { ${f} } = self;`,
+      `const { ${f}: net } = scope;`,
+      `const { caches, ${f}: net } = scope;`,
+      `const g = ${f};`,
+      `run(${f});`,
+      `self.${f}('/x');`,
+      `const g = globalThis.${f};`,
+      `const g = self['${f}'];`,
+      `${f}.call(self, req);`,
+    ];
+    for (const line of bad) {
+      expect(line).toMatch(FETCH);
+      const p = run({ 'src/game/a.ts': line });
+      expect(p, line).toHaveLength(1);
+      expect(p[0]).toContain('no runtime network calls');
+    }
+    const fine = [
+      `self.addEventListener('${f}', on);`,
+      `  ${f}: (request: Request) => Promise<Response>;`,
+      `const prefetched = 1;`,
+      `// ${f}('/x') in a comment`,
+    ];
+    for (const line of fine) expect(run({ 'src/game/a.ts': line }), line).toEqual([]);
+  });
+
+  it('exempts only the named offline worker, only for fetch (D-025)', () => {
+    expect([...NETWORK_EXEMPT.keys()]).toEqual(['src/game/offline/sw.ts']);
+    const real = readFileSync(new URL('../src/game/offline/sw.ts', import.meta.url), 'utf8');
+    // The real worker passes under its own name and is caught anywhere else.
+    expect(run({ 'src/game/offline/sw.ts': real })).toEqual([]);
+    const moved = run({ 'src/game/offline/other.ts': real });
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.every((s) => s.includes('no runtime network calls'))).toBe(true);
+    // The exemption covers fetch only: any other connection in the worker is still caught.
+    const socket = ['Web', 'Socket'].join('');
+    const p = run({ 'src/game/offline/sw.ts': `${real}\nnew ${socket}('wss://x');` });
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain(socket);
   });
 
   it('ignores files outside src for the layering rules', () => {

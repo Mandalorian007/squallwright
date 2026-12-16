@@ -95,6 +95,12 @@
         font-size: 14px;
         color: #ddd2b3;
       }
+      /* The "still loading" hint (the inline script below shows it after a while). */
+      #sw-boot .sw-boot__slow {
+        max-width: 30em;
+        padding: 0 24px;
+        color: rgba(221, 210, 179, 0.72);
+      }
     </style>
   </head>
   <body>
@@ -102,8 +108,17 @@
       <div id="sw-boot">
         <h1>Stormwright</h1>
         <p>The storm is gathering…</p>
+        <p class="sw-boot__slow" hidden>Still loading. A slow connection can take a minute. If nothing happens, update your browser.</p>
       </div>
     </main>
+    <!-- A first load that takes long gets a hint (src/game/boot). A classic script, so it runs
+         even where the game's module cannot. main.ts removes #sw-boot once the game is up. -->
+    <script>
+      setTimeout(() => {
+        var hint = document.querySelector('#sw-boot .sw-boot__slow');
+        if (hint) hint.hidden = false;
+      }, 8000);
+    </script>
     <noscript>Stormwright needs JavaScript and a browser with WebGPU.</noscript>
     <!-- The page guards CSS cannot do (no long-press menu, selection or two-finger page moves),
          before the game boots. src/game/mobile.ts. -->

@@ -20,6 +20,7 @@
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:public": "node scripts/check-public.mjs",
     "check:dist": "node scripts/check-dist.mjs",
+    "smoke:live": "node scripts/smoke-live.mjs",
     "e2e:lock": "node scripts/e2e-lock.mjs status",
     "gate": "node scripts/gate.mjs",
     "balance": "node scripts/balance.ts",
