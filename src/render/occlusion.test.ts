@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TileKind } from '../rules/types';
+import { boardQuery } from './board-query';
 import { BoardModel, newTileView, newUnitView, type UnitView } from './model';
 import { Occlusion, type UnitBox } from './occlusion';
 
@@ -47,7 +48,7 @@ describe('occlusion', () => {
       [2, 2],
     ]);
     unit(m, 'b', 3, 3, 'drowned');
-    const o = new Occlusion(m);
+    const o = new Occlusion(m, boardQuery(m));
     settle(o);
     expect(o.tileFade[4 * 8 + 4]).toBe(1);
     expect(o.tileFade[2 * 8 + 2]).toBe(0);
@@ -57,7 +58,7 @@ describe('occlusion', () => {
     const m = board([[3, 4]], 'mountain');
     const b = unit(m, 'b', 0, 0, 'drowned');
     b.intent = { kind: 'lob', x: 3, y: 3, damage: 1 };
-    const o = new Occlusion(m);
+    const o = new Occlusion(m, boardQuery(m));
     settle(o);
     expect(o.tileFade[4 * 8 + 3]).toBe(1);
   });
@@ -66,7 +67,7 @@ describe('occlusion', () => {
     const m = board([]);
     unit(m, 'b', 3, 3, 'drowned');
     unit(m, 'w', 4, 4, 'wright');
-    const o = new Occlusion(m);
+    const o = new Occlusion(m, boardQuery(m));
     settle(o);
     expect(o.unitFade[1]).toBe(1);
     expect(o.unitFade[0]).toBe(0);
@@ -75,14 +76,14 @@ describe('occlusion', () => {
   it('leaves a clear board alone, and stops while seeing through', () => {
     const m = board([[4, 4]]);
     unit(m, 'b', 3, 3, 'drowned');
-    const o = new Occlusion(m);
+    const o = new Occlusion(m, boardQuery(m));
     settle(o);
     o.enabled = false;
     settle(o);
     expect(o.tileFade[4 * 8 + 4]).toBe(0);
     const clear = board([[0, 7]]);
     unit(clear, 'b', 3, 3, 'drowned');
-    const o2 = new Occlusion(clear);
+    const o2 = new Occlusion(clear, boardQuery(clear));
     settle(o2);
     expect(Math.max(...o2.tileFade)).toBe(0);
   });

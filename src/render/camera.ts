@@ -189,6 +189,9 @@ export class BoardCamera {
     this.panY = this.panYTo;
   }
 
+  /** How tall the free rect is: 0 landscape or square, 1 a phone in portrait (eased). */
+  tall = 0;
+
   /** The current pitch, radians (30° landscape, up to 45° in a tall free rect). */
   get currentPitch(): number {
     return this.pitch;
@@ -309,6 +312,7 @@ export class BoardCamera {
     this.fb = this.topBand;
     // Portrait: ease the pitch up and the side margin in as the free rect grows tall.
     const tall = smooth((fh / fw - TALL_FROM) / (TALL_TO - TALL_FROM));
+    this.tall = tall;
     const pitch = PITCH + (PITCH_TALL - PITCH) * tall;
     if (Math.abs(pitch - this.pitch) > 1e-6) this.aim(pitch);
     this.mx = MARGIN + (MARGIN_TALL - MARGIN) * tall;

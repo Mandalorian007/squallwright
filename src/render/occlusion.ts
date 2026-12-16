@@ -12,7 +12,7 @@
  * rect covers enough of a target's rect.
  */
 import type { Coord } from '../rules/types';
-import { type Attacker, intentTiles } from './intents';
+import { type Attacker, type BoardQuery, intentTiles } from './intents';
 import { HOUSE_H, LAND_Y, MOUNTAIN_H, ROCK_H, ROOF_H, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
 
@@ -66,7 +66,10 @@ export class Occlusion {
   private wx0 = 0;
   private wz0 = 0;
 
-  constructor(private readonly model: BoardModel) {}
+  constructor(
+    private readonly model: BoardModel,
+    private readonly board: BoardQuery,
+  ) {}
 
   private readonly markHit = (x: number, y: number): void => {
     const m = this.model;
@@ -156,7 +159,7 @@ export class Occlusion {
           at.size = u.size;
           at.fx = u.x;
           at.fy = u.y;
-          intentTiles(at, u.intent, this.markHit);
+          intentTiles(at, u.intent, this.markHit, this.board);
         }
       }
       for (let i = 0; i < m.spawns.length; i++) this.markHit(m.spawns[i]!.x, m.spawns[i]!.y);
