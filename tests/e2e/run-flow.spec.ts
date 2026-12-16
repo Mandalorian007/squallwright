@@ -149,7 +149,7 @@ test.describe('run flow', () => {
     await tid(page, 'run-set-out').click();
     await tid(page, 'dev-lose').click();
     expect(await stage(page)).toBe('lost');
-    await expect(tid(page, 'run-lost')).toContainText('glass ran dry');
+    await expect(tid(page, 'run-lost')).toContainText('storm-glass is empty');
     await expect(tid(page, 'run-totals')).toBeVisible();
   });
 
