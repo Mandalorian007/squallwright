@@ -94,18 +94,18 @@ function resetProgress(store: ProgressStore): void;
 ```
 `step` returns the same object while a cue stays up, so `if (cue !== last) hud.setHelp(cue?.text ?? null)` is enough.
 
-**Wiring for the battle scene**
-1. On enter: `const store = createSaveStore(tutorialStoreOptions())` (engine `save` entry), then `const tutorial = createTutorial(DEFAULT_TUTORIAL, { progress: loadProgress(store), onProgress: (p) => saveProgress(store, p) })`. Pass `{ mapId: FIRST_MAP }` from content if preferred.
-2. Call `tutorial.step(controller.state, events, { selection, preview })`:
-   - once when the battle is shown (events `[]`, so the deploy cue comes up);
-   - after each dispatch, **once its events have finished playing** (or been skipped), with that dispatch's events;
-   - after every selection, ability choice or ability-target preview change, with `[]`. `preview` is the `previewAction` result of the aimed target; pass null for move hovers and the end-turn forecast.
-3. Show it: `hud.setHelp(cue?.text ?? null)` when the cue object changes. A tap on the help line calls `tutorial.tap()` and shows what it returns (the HUD needs to raise that tap: see Requests).
-4. Highlight: `highlight.tiles` → a charge outline on those tiles (render), `highlight.unit` → the unit's selection ring pulsing (render), `highlight.hudPart` → the HUD part outlined (HUD). All optional; the line alone still teaches.
-5. While events play (`setBusy(true)`), keep the line hidden or as is; do not call `step` mid-playback.
-6. Settings: "Replay the tutorial" calls `resetProgress(store)` (or `tutorial.reset()`).
+**Wiring for the battle scene** (against `src/scenes/battle.ts` as merged on main at 52efb98)
+1. On enter: `const store = createSaveStore(tutorialStoreOptions())` (engine `save` entry), then `const tutorial = createTutorial({ mapId: FIRST_MAP }, { progress: loadProgress(store), onProgress: (p) => saveProgress(store, p) })`.
+2. Call `tutorial.step(state(), events, { selection: { unit: sel.unit, ability: sel.ability }, preview })`:
+   - at the end of `applySelection` (with `[]`), where `preview` is the one just passed to `showPreview` (the armed ability's preview; pass null when the armed action is a move). This covers the first show (the deploy cue), every selection, every ability choice, and the `settle` auto-pick;
+   - in `onSettled`, with the events of the dispatch that just finished playing: keep them in a `let lastEvents` set in `dispatch` next to `queue.push`, pass them, then clear them. Never mid-playback.
+3. One line (D-014): `showHelp` keeps its own action lines first (Stillwater confirm, "Tap again to confirm"), then the cue: `rewindArmed ? ... : sel.armed && touch ? 'Tap again to confirm.' : (cue?.text ?? null)`. On Millrace the cue's deploy line can replace the scene's "Place your wrights on the lit tiles, then Begin."; keep the scene line on other maps or once the tutorial is finished.
+4. A tap on the help line calls `tutorial.tap()`, then `showHelp()` (the HUD needs to raise that tap: see Requests).
+5. Highlight: `highlight.tiles` -> a charge outline on those tiles (render), `highlight.unit` -> the unit's selection ring pulsing (render), `highlight.hudPart` -> the HUD part outlined (HUD). All optional; the line alone still teaches.
+6. Bot mode (`opts.bot`): do not create the tutorial.
+7. Settings: "Replay the tutorial" calls `resetProgress(store)` (or `tutorial.reset()`).
 
-**Verified:** 9 unit tests on real Millrace (scripted line, highlights, no repeats, one at a time, finish → silent forever, save store round trip with the engine's `createSaveStore` and `MemoryStorage`, resume mid-battle without repeating, reset, other maps silent, junk saves start fresh, bot games on 4 more seeds). The dev scene was played in Chromium at 1280×720 and 667×375 through turn one: the cue sequence matches the tests, no overflows, no console errors (screens in `docs/design/screens/local/tutorial/`). `pnpm check` (310 tests) and `pnpm build` pass.
+**Verified:** 10 unit tests (including the battle scene's auto-picked lone ability) on real Millrace (scripted line, highlights, no repeats, one at a time, finish → silent forever, save store round trip with the engine's `createSaveStore` and `MemoryStorage`, resume mid-battle without repeating, reset, other maps silent, junk saves start fresh, bot games on 4 more seeds). The dev scene was played in Chromium at 1280×720 and 667×375 through turn one: the cue sequence matches the tests, no overflows, no console errors (screens in `docs/design/screens/local/tutorial/`). `pnpm check` (338 tests, after merging main) and `pnpm build` pass.
 
 **Assumed:** the battle scene's selection model is C11's `{ unit, ability }`; "first preview" means an ability preview, not a move hover. "Finished Millrace" means played to won or lost. The cue text is mine until content takes it.
 
