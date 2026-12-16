@@ -85,6 +85,16 @@ export interface RecordPage {
   hand: string;
 }
 
+/** A region's words for the run's valley map (text.regions[id]). */
+export interface RegionText {
+  /** Two sentences at most. */
+  intro: string;
+  /** Who waits at the end of it: the region boss, or the final for the Bay. A label. */
+  boss?: string;
+  /** Where its label sits on the valley map, in the map's 100×64 box. */
+  at?: { x: number; y: number };
+}
+
 export type WonReason = Extract<BattleResult, { outcome: 'won' }>['reason'];
 export type LostReason = Extract<BattleResult, { outcome: 'lost' }>['reason'];
 
@@ -145,7 +155,7 @@ export interface ContentText {
   units: Record<UnitDefId, UnitText>;
   weather: Record<WeatherKind, WeatherText>;
   /** Region intros, two sentences at most, by region id (every region in regions.json has one). */
-  regions: Record<RegionId, { intro: string }>;
+  regions: Record<RegionId, RegionText>;
   /**
    * The guild's records, in the order they are found: the first region boss beaten drops page 0,
    * the second page 1, the third page 2. Regions are played in any order, so the pages are not

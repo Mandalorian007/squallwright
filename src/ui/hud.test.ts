@@ -2,11 +2,21 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { loadContent } from '../content';
 import type { SwCtx } from '../game/engine';
+import { PALETTE } from '../game/palette';
+import type { HudPart as CueHudPart } from '../game/tutorial/cues';
 import type { UiIntent } from '../game/view';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
-import { createHud, type HudAudio, type HudExtra, type HudLayer } from './hud';
+import {
+  createHud,
+  HUD_PARTS,
+  type HudAudio,
+  type HudExtra,
+  type HudLayer,
+  type HudPart,
+} from './hud';
 import { battleOf } from './testing';
 
 let root: HTMLElement;
@@ -188,5 +198,93 @@ describe('HUD', () => {
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
     expect(document.body.textContent).toContain('The glass is empty');
     expect(byText('Continue')).toBeTruthy();
+  });
+
+  it('highlights one named part at a time, and clears with null', () => {
+    const lit = () => [...root.querySelectorAll('[data-hl]')];
+    hud.highlight('almanac');
+    expect(lit()).toEqual([q('.sw-alm')]);
+    hud.highlight('glass');
+    expect(lit()).toEqual([q('.sw-glass')]);
+    hud.highlight('abilities');
+    expect(lit()).toEqual([q('.sw-abil')]);
+    hud.highlight('endTurn');
+    expect(lit()).toEqual([q('button.sw-end__btn')]);
+    hud.highlight('forecast');
+    expect(lit()).toHaveLength(1);
+    hud.highlight(null);
+    expect(lit()).toEqual([]);
+  });
+
+  it('marks the forecast where it shows', () => {
+    hud.setForecast({
+      events: [],
+      summary: { kills: 0, housesHit: 1, wrightDamage: 0, glassAfter: 6 },
+    } as unknown as Parameters<HudLayer['setForecast']>[0]);
+    hud.highlight('forecast');
+    const lit = root.querySelector('[data-hl]');
+    expect(
+      lit === q('.sw-end__fc') || lit === q('.sw-read') || lit === q('button.sw-end__btn'),
+    ).toBe(true);
+    expect(lit?.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('names the same parts as the tutorial cues', () => {
+    const cueParts: readonly CueHudPart[] = HUD_PARTS;
+    const ours: readonly HudPart[] = [
+      'almanac',
+      'glass',
+      'endTurn',
+      'abilities',
+      'forecast',
+    ] satisfies CueHudPart[];
+    expect(new Set(cueParts)).toEqual(new Set(ours));
+  });
+
+  it('raises helpTap when the help line is tapped, and only then', () => {
+    const read = q('.sw-read') as HTMLElement;
+    read.click();
+    expect(extras.map((e) => e.kind)).not.toContain('helpTap');
+    hud.setHelp('Orange shows where each Drowned will strike.');
+    expect(read.getAttribute('role')).toBe('button');
+    read.click();
+    expect(extras.map((e) => e.kind)).toEqual(['helpTap']);
+    read.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(extras.filter((e) => e.kind === 'helpTap')).toHaveLength(2);
+    hud.setHelp(null);
+    expect(read.hasAttribute('role')).toBe(false);
+    read.click();
+    expect(extras.filter((e) => e.kind === 'helpTap')).toHaveLength(2);
+  });
+
+  it('reports non-negative safe insets', () => {
+    const s = hud.safeInsets();
+    for (const k of ['top', 'right', 'bottom', 'left'] as const) {
+      expect(s[k]).toBeGreaterThanOrEqual(0);
+      expect(Number.isInteger(s[k])).toBe(true);
+    }
+  });
+
+  it('uses content words and the palette wright colours', () => {
+    const c = loadContent();
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    const wren = b.units.find((u) => u.id === 'wren');
+    if (!wren) throw new Error('no wren');
+    const card = [...root.querySelectorAll<HTMLElement>('.sw-wcard')][0];
+    expect(card?.style.getPropertyValue('--sw-wright')).toBe(PALETTE.wren);
+    hud.setSelection({ unit: 'wren', ability: null });
+    const btn = q('.sw-abtn');
+    expect(btn?.textContent).toContain('Bolt');
+    expect(
+      btn?.textContent?.includes(c.abilities.bolt?.action ?? '?') ||
+        btn?.textContent?.includes(c.abilities.bolt?.effect ?? '?'),
+    ).toBe(true);
+    const withUp = { ...state, battle: { ...b, upgrades: ['arc' as const] } };
+    hud.inspect({ kind: 'unit', unit: 'wren', x: wren.x, y: wren.y }, withUp);
+    const insp = q('.sw-insp');
+    expect(insp?.getAttribute('data-wright')).toBe('wren');
+    expect(insp?.textContent).toContain(c.abilities.bolt?.effect ?? '?');
+    expect(insp?.textContent).toContain(c.upgrades.arc?.effect ?? '?');
   });
 });

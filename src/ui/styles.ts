@@ -1,7 +1,8 @@
 /**
  * The HUD's stylesheet, installed once. Palette and fonts come from the shell's CSS vars
  * (`--sw-*`, src/game/styles.ts), so this file names no colour the palette doesn't have, apart
- * from the wrights' identity stripes (words.ts WRIGHT_COLOR) and alpha mixes of palette colours.
+ * from alpha mixes of palette colours. The wrights' identity colours (words.ts WRIGHT_COLOR) are
+ * PALETTE.wren/osric/hesper (D-023), set per card as `--sw-wright`.
  *
  * Phone landscape is the primary layout (D-012); the desktop rules widen it, and the portrait
  * rules fold the rails into strips. Form factor comes from `.tc-overlay[data-form-factor]`.
@@ -212,6 +213,20 @@ ${PP} .sw-end__fc { display: none; }
 .sw-read__part[data-tone="good"] { color: var(--sw-bone); font-weight: 600; }
 .sw-read__part[data-tone="bad"] { color: var(--sw-lamp); font-weight: 600; }
 .sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-style: italic; }
+/* The help line is a tap target while it shows help (D-023): the whole band, 44 px high. */
+.sw-read[data-help] { pointer-events: auto; cursor: pointer; }
+.sw-read[data-help]:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: -2px; }
+.sw-read[data-help]:active .sw-read__body { color: var(--sw-bone); }
+.sw-read[data-help] .sw-read__body { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; text-align: center; }
+
+/* ---- Tutorial highlight (D-023): a charge outline that breathes. Charge is the wrights' own
+   light, so it may glow; one part at a time. ---- */
+.sw-hud [data-hl], .sw-hud[data-hl] { outline: 2px solid var(--sw-charge); outline-offset: 1px;
+  animation: sw-hl 1.4s ease-in-out infinite; }
+@keyframes sw-hl { 0%, 100% { outline-color: var(--sw-charge); box-shadow: 0 0 10px rgba(255, 241, 194, 0.45); }
+  50% { outline-color: rgba(255, 241, 194, 0.35); box-shadow: 0 0 0 rgba(255, 241, 194, 0); } }
+@media (prefers-reduced-motion: reduce) { .sw-hud [data-hl], .sw-hud[data-hl] { animation: none; } }
 .sw-read__sep { color: ${MUTED}; }
 ${PHONE} .sw-read { font-size: 13px; padding: 0 8px; }
 
@@ -228,6 +243,14 @@ ${PHONE} .sw-read { font-size: 13px; padding: 0 8px; }
 ${PHONE} .sw-banner { padding: 4px 12px 5px; }
 ${PHONE} .sw-banner__title { font-size: 22px; }
 ${PHONE} .sw-banner__note { font-size: 11px; }
+/* In the top band (with rails): one line, as high as the band, so it covers no tile. */
+.sw-banner[data-band] { display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 0 14px; overflow: hidden; }
+.sw-banner[data-band] .sw-banner__title { font-size: 26px; flex: none; }
+.sw-banner[data-band] .sw-banner__note { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+${PL} .sw-banner[data-band] { gap: 8px; padding: 0 10px; }
+${PL} .sw-banner[data-band] .sw-banner__title { font-size: 20px; }
+${PL} .sw-banner[data-band] .sw-banner__note { font-size: 12px; }
 .sw-insp { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; overflow: hidden;
   background: var(--sw-deep-sea); }
 .sw-insp[hidden] { display: none; }
@@ -236,6 +259,9 @@ ${PHONE} .sw-banner__note { font-size: 11px; }
 .sw-insp__meta { font-size: 12px; color: ${MUTED}; }
 .sw-insp__line { font-size: 13px; line-height: 1.3; }
 .sw-insp__line[data-intent] { color: var(--sw-signal); font-weight: 600; }
+.sw-insp[data-wright] { border-left: 3px solid var(--sw-wright); }
+.sw-insp[data-wright] .sw-insp__name { color: var(--sw-wright); }
+.sw-insp__line[data-upgrade] { color: var(--sw-whitewash); }
 ${PHONE} .sw-insp { padding: 6px 8px; }
 ${PHONE} .sw-insp__name { font-size: 17px; }
 ${PHONE} .sw-insp__line { font-size: 12px; }

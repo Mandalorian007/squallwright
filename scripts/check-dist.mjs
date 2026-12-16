@@ -20,6 +20,12 @@
 // src/stormwatch/config.ts is set, that one https origin is allowed (and must be in
 // the bundle), and the last line says so. While it is null the bundle holds no hub address.
 //
+// Must: play offline once loaded (src/game/offline/, the offline lane). dist/sw.js exists, its
+// precache list (the `const SW_CONFIG = {...};` line) names exactly the other files in dist/,
+// all relative, and its cache name is this game's. The worker never reaches off the game's
+// origin: no address (the check above), no importScripts, and its fetch handler keeps the
+// same-origin guard. index.html's apple-touch-icon is the rasterized PNG, and it is in dist/.
+//
 // Exit 1 and print every problem as `file: what`.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
@@ -89,6 +95,48 @@ function walk(dir, out = []) {
   return out;
 }
 
+/** The offline worker and its precache list against what is really in dist/. */
+function checkOffline(rels) {
+  const out = [];
+  const swPath = join(dist, 'sw.js');
+  if (!existsSync(swPath)) return ['sw.js: missing (the offline worker, vite.config.ts)'];
+  const sw = readFileSync(swPath, 'utf8');
+  const line = sw.match(/^const SW_CONFIG = (\{.*\});$/m);
+  let config = null;
+  try {
+    config = line ? JSON.parse(line[1]) : null;
+  } catch {
+    // Reported below.
+  }
+  if (!config || !Array.isArray(config.files)) return ['sw.js: no readable SW_CONFIG line'];
+  const listed = new Set(config.files);
+  const built = new Set(rels.filter((r) => r !== 'sw.js' && !r.endsWith('.map')));
+  for (const f of built) if (!listed.has(f)) out.push(`sw.js: ${f} is built but not precached`);
+  for (const f of listed) {
+    if (!built.has(f)) out.push(`sw.js: precaches ${f}, which is not in dist/`);
+    if (/^\/|^\.\.|:|\/\//.test(f)) out.push(`sw.js: precache entry ${f} is not relative`);
+  }
+  if (!listed.has(config.index) || config.index !== 'index.html') {
+    out.push('sw.js: the page (index.html) is not its fallback');
+  }
+  if (typeof config.cache !== 'string' || !config.cache.startsWith(config.prefix ?? '\0')) {
+    out.push(`sw.js: cache ${config.cache} is not under its prefix ${config.prefix}`);
+  }
+  if (config.prefix !== 'stormwright-offline-') {
+    out.push(`sw.js: cache prefix ${config.prefix} is not this game's (stormwright-offline-)`);
+  }
+  if (/\bimportScripts\b/.test(sw)) out.push('sw.js: importScripts (the worker loads nothing)');
+  if (!sw.includes('url.origin !== origin')) {
+    out.push("sw.js: the fetch handler's same-origin guard is gone");
+  }
+  const html = readFileSync(join(dist, 'index.html'), 'utf8');
+  const touch = html.match(/<link rel="apple-touch-icon"[^>]*href="\.\/([^"]+)"/);
+  if (!touch) out.push('index.html: the apple-touch-icon is not the built PNG');
+  else if (!built.has(touch[1]))
+    out.push(`index.html: apple-touch-icon ${touch[1]} is not in dist/`);
+  return out;
+}
+
 if (!existsSync(join(dist, 'index.html'))) {
   console.error(`check-dist: no build at ${relative(root, dist) || dist} (run pnpm build)`);
   process.exit(1);
@@ -132,6 +180,7 @@ for (const file of files) {
     problems.push(`${rel}: an address off the game's origin (${hit})`);
   }
 }
+problems.push(...checkOffline(files.map((f) => relative(dist, f).replaceAll('\\', '/'))));
 if (scripts === 0) problems.push('no script in the build');
 else if (!hasVersion) problems.push(`no script holds the app version (${version}+<commit>)`);
 if (hub.origin && !hasHub) problems.push(`Stormwatch is on but no file holds ${hub.origin}`);
@@ -142,7 +191,7 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-dist: ok (${files.length} files, ${scripts} scripts; no dev routes, scenes or handles; version ${version}+<commit> baked in)`,
+  `check-dist: ok (${files.length} files, ${scripts} scripts; no dev routes, scenes or handles; offline worker precaches every file; version ${version}+<commit> baked in)`,
 );
 console.log(
   hub.origin

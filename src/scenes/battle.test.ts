@@ -322,10 +322,10 @@ describe('rules, bot and the event shadow', () => {
 });
 
 describe('flow', () => {
-  it('M1 is millrace, one more battle, then the Eye', () => {
+  it('M1 is millrace, one more battle, then the Reedwater boss', () => {
     const maps = m1Maps(content);
     expect(maps[0]).toBe('millrace');
-    expect(maps[maps.length - 1]).toBe('the-eye');
+    expect(maps[maps.length - 1]).toBe(content.regions.reedwater!.bossMap);
     expect(maps.length).toBe(3);
   });
 

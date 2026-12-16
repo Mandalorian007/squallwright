@@ -159,3 +159,17 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - P-RF1: the glass is mended only on the core screen; the reward screen just shows what the win mended.
   - P-RF2: after a boss, reward, then the record page, then the core screen.
   - P-RF3: every run choice takes two taps, pick then confirm.
+
+## D-025 · Balance settled, perf gate, offline, bot (2026-12-15)
+- **Balance accepted:** the full real route wins 49% (100 seeds) with the bot's own run choices, inside D-022's range. For now the region bosses are near-free Maelstrom stand-ins (bay PD-B1), and the-eye starts with the Maelstrom alone (PD-B2). Boss names say "the Maelstrom" until the real bosses (Dredger, Anchor, Choir) ship in M3 (PD-B3). When a real boss lands, it is tuned so that the route stays at 45–65%.
+- **Bot:** it mends the glass when 2 or more marks are missing (PD-B1). The Shatter exemption is dropped from its boss-freeze rule (PD-B2). Boss battles can stall for hundreds of turns under the bot; this is a bot heuristic gap, not a rule. No turn limit is added.
+- **Perf gate:**
+  - At 4× CPU on phone viewports, p95 must be at most 22 ms, with no more than 1% of frames over 33 ms. First-use stalls are reported separately. The alloc probe flags anything over 8 KB a frame, warning only, and turns fatal once the fx/units/battle allocation fixes land.
+  - The tap-to-frame latency assertion in battle.spec is load-sensitive. It must measure against the page's own measured frame interval with a sane floor, never wall time under contention.
+- **Offline:**
+  - PD-O1: an update waits for Restart, or for every tab to close; it never auto-skips waiting.
+  - PD-O2: navigation falls back to the cached page after 4 s.
+  - The worker's same-origin `fetch` is exempt from the boundary check by name, and only there.
+  - The iOS apple-touch PNG has landed (D-018).
+- **HUD:** `UiLayer.highlight?`, `safeInsets?`, `HudPart` and `ScreenInsets` are adopted (C11, additive).
+- **Integrate:** PD-I1, the daily never runs the tutorial, and PD-I2, the daily's result panel hides "Quit to title", are accepted. The help line may wrap to two lines.

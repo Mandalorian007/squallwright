@@ -22,7 +22,9 @@
     "check:dist": "node scripts/check-dist.mjs",
     "e2e:lock": "node scripts/e2e-lock.mjs status",
     "gate": "node scripts/gate.mjs",
-    "balance": "node scripts/balance.ts"
+    "balance": "node scripts/balance.ts",
+    "perf": "playwright test -c tests/perf/playwright.config.ts",
+    "soak:run": "node scripts/soak-run.ts"
   },
   "dependencies": {
     "@fontsource/big-shoulders-display": "^5.3.1",

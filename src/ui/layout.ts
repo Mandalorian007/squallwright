@@ -21,7 +21,7 @@ const RAILS = ['left top right', 'left fill right'];
 export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
   desktop: {
     columns: [{ frac: 0.21, min: 236, max: 300 }, 'fill', { frac: 0.21, min: 236, max: 300 }],
-    rows: [40, 'fill'],
+    rows: [44, 'fill'],
     areas: RAILS,
     tapMin: 44,
     pad: 10,
@@ -29,7 +29,7 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
   },
   tablet: {
     columns: [{ frac: 0.21, min: 220, max: 290 }, 'fill', { frac: 0.21, min: 220, max: 290 }],
-    rows: [40, 'fill'],
+    rows: [44, 'fill'],
     areas: RAILS,
     tapMin: 44,
     pad: 10,
@@ -39,7 +39,9 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
     // Narrow rails (about 140 px at 844 wide) so the board gets the width; every button in them
     // still keeps its 44 px target.
     columns: [{ frac: 0.165, min: 128, max: 150 }, 'fill', { frac: 0.165, min: 128, max: 150 }],
-    rows: [30, 'fill'],
+    // The top band is 44 px: the help line in it is a tap target (D-023), and the turn banner
+    // fills it one line high. The board is width-bound here, so the board loses no size.
+    rows: [44, 'fill'],
     areas: RAILS,
     tapMin: 44,
     pad: 6,
@@ -47,7 +49,7 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
   },
   'phone-portrait': {
     columns: ['fill'],
-    rows: [72, 'fill', 30, 56, 60],
+    rows: [72, 'fill', 44, 56, 60],
     areas: ['top', 'fill', 'captionLane', 'cardLane', 'bottom'],
     tapMin: 44,
     pad: 4,
