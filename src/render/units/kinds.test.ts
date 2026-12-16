@@ -1,20 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { AFFINE_FLOATS, affine, apply, mul, pivotTrs, trs } from './affine';
-import { buildKinds, UNIT_KINDS } from './kinds';
+import { BIG_KINDS, buildKinds, MODEL_KINDS } from './kinds';
 import { POSE_FLOATS, release, windup } from './pose';
 
 const kinds = buildKinds();
 const WRIGHTS = ['wren', 'osric', 'hesper'] as const;
-const DROWNED = ['beetle', 'spitter', 'shellback', 'siphon', 'tidecaller', 'maelstrom'] as const;
-const height = (k: (typeof UNIT_KINDS)[number]) => kinds[k].extent.maxY;
-const width = (k: (typeof UNIT_KINDS)[number]) => {
+const DROWNED = [
+  'beetle',
+  'spitter',
+  'shellback',
+  'siphon',
+  'tidecaller',
+  'maelstrom',
+  'engine',
+] as const;
+const height = (k: (typeof MODEL_KINDS)[number]) => kinds[k].extent.maxY;
+const width = (k: (typeof MODEL_KINDS)[number]) => {
   const e = kinds[k].extent;
   return Math.max(e.maxX - e.minX, e.maxZ - e.minZ);
 };
 
 describe('unit silhouettes', () => {
   it('report', () => {
-    for (const k of UNIT_KINDS) {
+    for (const k of MODEL_KINDS) {
       const e = kinds[k].extent;
       console.log(
         k.padEnd(11),
@@ -45,21 +53,29 @@ describe('unit silhouettes', () => {
   });
 
   it('every unit fits its footprint', () => {
-    for (const k of UNIT_KINDS) {
+    for (const k of MODEL_KINDS) {
       const e = kinds[k].extent;
-      const half = k === 'maelstrom' ? 1 : 0.55;
+      const half = BIG_KINDS.includes(k) ? 1 : 0.55;
       for (const v of [e.minX, e.maxX, e.minZ, e.maxZ])
         expect(Math.abs(v)).toBeLessThanOrEqual(half);
       expect(e.minY).toBeGreaterThanOrEqual(-0.04);
     }
   });
 
+  it('bosses fill their 2 × 2 footprint and stand taller than any small Drowned', () => {
+    const small = DROWNED.filter((d) => !BIG_KINDS.includes(d));
+    for (const k of BIG_KINDS) {
+      expect(width(k)).toBeGreaterThan(1.8);
+      expect(height(k)).toBeGreaterThan(Math.max(...small.map(height)));
+    }
+  });
+
   it('keeps triangle counts phone-sized', () => {
-    for (const k of UNIT_KINDS) expect(kinds[k].extent.triangles).toBeLessThan(3000);
+    for (const k of MODEL_KINDS) expect(kinds[k].extent.triangles).toBeLessThan(3000);
   });
 
   it('joint trees are well formed and every joint is used or a parent', () => {
-    for (const k of UNIT_KINDS) {
+    for (const k of MODEL_KINDS) {
       const { joints, groups } = kinds[k].def;
       expect(joints[0]!.parent).toBe(-1);
       joints.forEach((j, i) => {
@@ -82,7 +98,7 @@ describe('unit silhouettes', () => {
   });
 
   it('animators write finite poses through a whole act, hit and walk', () => {
-    for (const k of UNIT_KINDS) {
+    for (const k of MODEL_KINDS) {
       const n = kinds[k].def.joints.length;
       const out = { pose: new Float32Array(n * POSE_FLOATS), glow: new Float32Array(4) };
       for (let i = 0; i <= 20; i++) {

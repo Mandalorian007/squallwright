@@ -13,6 +13,7 @@ import type {
   Renderer,
 } from '@thunderclap-engine/engine/render';
 import { Transform } from '@thunderclap-engine/engine/render';
+import type { Coord } from '../rules/types';
 import type { Assets } from './assets';
 import { GLOW, HEX, lin, lin3, mixLin } from './colors';
 import type { Drawer } from './draw';
@@ -58,6 +59,10 @@ const T = {
 const LAMP = lin3(HEX.lamp, 1);
 
 export class Terrain {
+  /** House tiles the shown preview hits, once per hit (set from the overlays; may repeat). */
+  previewHits: readonly Coord[] = [];
+  /** Scratch tint for a window the preview would put out (no per-frame allocation). */
+  private readonly losing = new Float32Array(4);
   private readonly bodies: InstanceList;
   private readonly dryTops: InstanceList;
   private readonly wetTops: InstanceList;
@@ -313,9 +318,28 @@ export class Terrain {
     // A hit house loses one window per hit; a dark window still has people behind it.
     let lit = 0;
     const flicker = 0.92 + 0.08 * Math.sin(time * 9 + x * 3.1 + y * 1.7);
+    // A preview that hits this house dims the windows it would put out, blinking with the
+    // preview's signal frame, so the cost reads on the house itself before you commit.
+    let pending = 0;
+    const ph = this.previewHits;
+    for (let i = 0; i < ph.length; i++) if (ph[i]!.x === x && ph[i]!.y === y) pending++;
+    const dim = 0.12 + 0.18 * (0.5 + 0.5 * Math.sin(time * 7));
+    let litK = 0;
     for (let i = 0; i < 4; i++) {
       const on = i >= hits;
+      const losing = on && i < hits + pending;
       if (on) lit++;
+      const glow = losing ? dim : 1;
+      if (on) litK += glow;
+      let tint: ArrayLike<number> = on ? T.lamp : T.dark;
+      if (losing) {
+        // Most of the way to a dark pane, breathing back a little with the blink.
+        const w = this.losing;
+        const k = 0.25 + 0.5 * dim;
+        for (let c = 0; c < 3; c++) w[c] = T.dark[c]! + (T.lamp[c]! - T.dark[c]!) * k;
+        w[3] = 1;
+        tint = w;
+      }
       const side = i < 2;
       const o = (i % 2 === 0 ? -1 : 1) * 0.14;
       const px = side ? wx + w / 2 + 0.006 : wx + o;
@@ -333,9 +357,9 @@ export class Terrain {
         0.15,
         sz,
         0,
-        on ? T.lamp : T.dark,
+        tint,
         on ? 1 : alpha,
-        on ? GLOW.lampWindow * flicker : 0,
+        on ? GLOW.lampWindow * flicker * glow : 0,
         false,
       );
     }
@@ -346,7 +370,7 @@ export class Terrain {
       p[1] = LAND_Y + 0.35;
       p[2] = wz0 + 0.5;
       const c = l.color as Float32Array;
-      const k = 1.5 * (lit / 4) * flicker;
+      const k = 1.5 * (litK / 4) * flicker;
       c[0] = LAMP[0] * k;
       c[1] = LAMP[1] * k;
       c[2] = LAMP[2] * k;

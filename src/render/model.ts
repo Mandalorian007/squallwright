@@ -5,6 +5,7 @@
 import type {
   AlmanacCard,
   BattleState,
+  Coord,
   Intent,
   Side,
   SpawnMark,
@@ -108,6 +109,8 @@ export class BoardModel {
   readonly byId = new Map<UnitId, UnitView>();
   spawns: readonly SpawnMark[] = [];
   card: AlmanacCard | null = null;
+  /** The map's deploy tiles, marked while the deploy phase is open (empty otherwise). */
+  deploy: readonly Coord[] = [];
   /** Bumped whenever a tile's kind or wetness changes: the terrain lists rebuild. */
   terrainVersion = 0;
 
@@ -144,6 +147,7 @@ export class BoardModel {
       this.byId.clear();
       this.spawns = [];
       this.card = null;
+      this.deploy = [];
       this.terrainVersion++;
       return;
     }
@@ -177,6 +181,7 @@ export class BoardModel {
     for (const id of [...this.byId.keys()]) if (!keep.has(id)) this.byId.delete(id);
     this.spawns = b.spawns;
     this.card = b.almanac.current;
+    this.deploy = b.phase === 'deploy' ? b.deploy : [];
   }
 }
 
