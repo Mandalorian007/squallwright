@@ -80,7 +80,7 @@ Other lanes are building rules, content, controller and every view layer in para
 - Bot battle, seed 5 on millrace: won in 28.8 s wall, 26 actions over 5 turns.
   - The Drowned turns played 3.80, 3.57, 3.23, 2.93 and 1.43 s.
   - They now run at `DROWNED_PACE` 1.4×. At 1× with the real rules they measured 2.0 to 5.3 s, over D-014's 2 to 4 s.
-- Input latency: the handler takes 0.2 ms (median; max 1.0 ms). The highlight is in the next rendered frame: 81 ms median here, where headless frames were 58 ms apart. A headed 60 fps measurement is still to do (the critic pass).
+- Input latency: the handler takes 0.2-0.3 ms (median; max 1.1 ms). The highlight is in the next rendered frame. On the final run, tap-to-frame was 16.3 ms median, with headless frames 23 ms apart. A busier earlier run measured 81 ms against 58 ms frames. A headed 60 fps measurement is still to do (the critic pass).
 - `pnpm check` (298 tests) and `pnpm build` pass. e2e battle + smoke + mobile: 31 passed.
 
 **Verified vs assumed**
