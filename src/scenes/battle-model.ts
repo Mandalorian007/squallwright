@@ -1,0 +1,235 @@
+/**
+ * The battle scene's input model: pure functions over the state and the legal actions, with no
+ * DOM, engine or timing. The scene asks this module what a tap means; it never builds an action
+ * itself, so every action it dispatches is one `controller.legal()` listed (CLAUDE.md: "the
+ * board tells the truth"; architecture §3 C2: an illegal action is a bug).
+ */
+import type { Pick } from '../game/view';
+import type {
+  AbilityId,
+  Action,
+  Coord,
+  GameEvent,
+  GameState,
+  Preview,
+  Unit,
+  UnitId,
+} from '../rules/types';
+
+/** C10 (docs/architecture.md §5), exactly. The scene talks to the controller through this. */
+export interface Controller {
+  readonly state: GameState;
+  dispatch(action: Action): GameEvent[];
+  preview(action: Action): Preview;
+  forecast(): Preview;
+  legal(): Action[];
+  canUndoMove(unit: UnitId): boolean;
+  subscribe(fn: (events: GameEvent[], state: GameState) => void): () => void;
+}
+
+/** What the player has picked so far. `armed` is a touch first tap waiting for its second. */
+export interface Selection {
+  unit: UnitId | null;
+  ability: AbilityId | null;
+  armed: Action | null;
+  /** True when `settle` chose the ability, not the player: a tap on another wright selects it. */
+  auto?: boolean;
+}
+
+export const NO_SELECTION: Selection = Object.freeze({ unit: null, ability: null, armed: null });
+
+export type Device = 'mouse' | 'touch' | 'pen';
+
+/** What a tap means. The scene applies it. */
+export type TapResult =
+  /** The selection changed (select, deselect, cancel an ability). */
+  | { kind: 'select'; sel: Selection; cue: 'select' | 'cancel' }
+  /** Touch first tap on a legal target: show its preview and wait for a second tap. */
+  | { kind: 'arm'; sel: Selection; action: Action }
+  /** Do it. `sel` is the selection after the action resolves. */
+  | { kind: 'dispatch'; action: Action; sel: Selection }
+  /** Show what is there (a Drowned, a tile). The selection is kept. */
+  | { kind: 'inspect'; pick: Pick }
+  | { kind: 'none' };
+
+export const actionKey = (a: Action): string => JSON.stringify(a);
+
+export const sameAction = (a: Action | null, b: Action | null): boolean =>
+  a !== null && b !== null && actionKey(a) === actionKey(b);
+
+export function unitById(state: GameState, id: UnitId | null): Unit | undefined {
+  if (id === null) return undefined;
+  return state.battle?.units.find((u) => u.id === id);
+}
+
+/** The unit standing on (x, y), size-2 footprints included. */
+export function unitOn(state: GameState, x: number, y: number): Unit | undefined {
+  return state.battle?.units.find(
+    (u) => x >= u.x && x < u.x + u.size && y >= u.y && y < u.y + u.size,
+  );
+}
+
+/** Where `unit` may move (or, in the deploy phase, be placed). Canonical order. */
+export function reachOf(legal: readonly Action[], unit: UnitId): Coord[] {
+  const out: Coord[] = [];
+  for (const a of legal) {
+    if ((a.type === 'move' || a.type === 'deploy') && a.unit === unit) out.push({ x: a.x, y: a.y });
+  }
+  return out;
+}
+
+/** The tiles `unit` may aim `ability` at. */
+export function targetsOf(legal: readonly Action[], unit: UnitId, ability: AbilityId): Coord[] {
+  const out: Coord[] = [];
+  for (const a of legal) {
+    if (a.type === 'ability' && a.unit === unit && a.ability === ability) {
+      out.push({ x: a.x, y: a.y });
+    }
+  }
+  return out;
+}
+
+/** Abilities `unit` can use right now (at least one legal target), in legal order. */
+export function abilitiesOf(legal: readonly Action[], unit: UnitId): AbilityId[] {
+  const out: AbilityId[] = [];
+  for (const a of legal) {
+    if (a.type === 'ability' && a.unit === unit && !out.includes(a.ability)) out.push(a.ability);
+  }
+  return out;
+}
+
+/** The legal move or deploy of `unit` to (x, y), if there is one. */
+export function moveTo(legal: readonly Action[], unit: UnitId, x: number, y: number) {
+  return legal.find(
+    (a) => (a.type === 'move' || a.type === 'deploy') && a.unit === unit && a.x === x && a.y === y,
+  );
+}
+
+export function abilityAt(
+  legal: readonly Action[],
+  unit: UnitId,
+  ability: AbilityId,
+  x: number,
+  y: number,
+) {
+  return legal.find(
+    (a) =>
+      a.type === 'ability' && a.unit === unit && a.ability === ability && a.x === x && a.y === y,
+  );
+}
+
+/** The legal action of this exact shape, or undefined (never build one that isn't listed). */
+export function findLegal(legal: readonly Action[], action: Action): Action | undefined {
+  const k = actionKey(action);
+  return legal.find((a) => actionKey(a) === k);
+}
+
+/**
+ * The selection the scene should hold for a wright with nothing else chosen: once it can no
+ * longer move and it has exactly one usable ability, that ability is picked for it, so a moved
+ * Wren is one tap from her Bolt.
+ */
+export function settle(legal: readonly Action[], sel: Selection): Selection {
+  if (sel.unit === null) return NO_SELECTION;
+  if (sel.ability !== null) {
+    // An ability with no targets left (it acted, it froze) falls back to the bare unit.
+    if (targetsOf(legal, sel.unit, sel.ability).length === 0) {
+      return { unit: sel.unit, ability: null, armed: null };
+    }
+    return sel;
+  }
+  if (reachOf(legal, sel.unit).length > 0) return sel;
+  const abilities = abilitiesOf(legal, sel.unit);
+  if (abilities.length === 1) {
+    return { unit: sel.unit, ability: abilities[0]!, armed: null, auto: true };
+  }
+  return sel;
+}
+
+const select = (unit: UnitId | null, ability: AbilityId | null = null): Selection =>
+  unit === null ? NO_SELECTION : { unit, ability, armed: null };
+
+/** What stays selected once `action` is done: the wright after a move, nothing otherwise. */
+export function selectionAfter(action: Action): Selection {
+  return action.type === 'move' ? select(action.unit) : NO_SELECTION;
+}
+
+/**
+ * A tap on the board. `pick` is what lies under the finger (null: the sea or the sky); touch
+ * taps need two taps on the same target to act (design: "the first tap previews, the second
+ * confirms"); a mouse click acts at once, because hovering already showed the preview.
+ */
+export function resolveTap(
+  state: GameState,
+  legal: readonly Action[],
+  sel: Selection,
+  pick: Pick | null,
+  device: Device,
+): TapResult {
+  const b = state.battle;
+  if (!b || (b.phase !== 'player' && b.phase !== 'deploy')) return { kind: 'none' };
+  if (pick === null) {
+    return sel.unit === null
+      ? { kind: 'none' }
+      : { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
+  }
+  const there = pick.kind === 'unit' ? unitById(state, pick.unit) : unitOn(state, pick.x, pick.y);
+  const tile =
+    there && pick.kind === 'unit' ? { x: there.x, y: there.y } : { x: pick.x, y: pick.y };
+  const own = there?.side === 'wright' ? there : undefined;
+
+  const act = (action: Action, after: Selection): TapResult =>
+    device === 'touch' && !sameAction(sel.armed, action)
+      ? { kind: 'arm', sel: { ...sel, armed: action }, action }
+      : { kind: 'dispatch', action, sel: after };
+
+  if (sel.unit !== null && sel.ability !== null) {
+    // An ability the game picked never swallows a tap on another wright: that changes who acts.
+    if (sel.auto && own && own.id !== sel.unit && !sel.armed) {
+      return { kind: 'select', sel: select(own.id), cue: 'select' };
+    }
+    const a = abilityAt(legal, sel.unit, sel.ability, tile.x, tile.y);
+    if (a) return act(a, selectionAfter(a));
+    if (own && own.id !== sel.unit) return { kind: 'select', sel: select(own.id), cue: 'select' };
+    // Anything else steps back to the bare wright (one level of cancel).
+    return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
+  }
+
+  if (sel.unit !== null) {
+    const a = moveTo(legal, sel.unit, tile.x, tile.y);
+    if (a) return act(a, selectionAfter(a));
+    if (own) {
+      if (own.id === sel.unit) return { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
+      return { kind: 'select', sel: select(own.id), cue: 'select' };
+    }
+    if (there) return { kind: 'inspect', pick };
+    return { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
+  }
+
+  if (own) return { kind: 'select', sel: select(own.id), cue: 'select' };
+  return { kind: 'inspect', pick };
+}
+
+/** The tile a hover or an armed tap points at, as the action it would be (or undefined). */
+export function actionUnder(
+  legal: readonly Action[],
+  sel: Selection,
+  state: GameState,
+  pick: Pick | null,
+): Action | undefined {
+  if (pick === null || sel.unit === null) return undefined;
+  const there = pick.kind === 'unit' ? unitById(state, pick.unit) : undefined;
+  const x = there ? there.x : pick.x;
+  const y = there ? there.y : pick.y;
+  if (sel.ability !== null) return abilityAt(legal, sel.unit, sel.ability, x, y);
+  return moveTo(legal, sel.unit, x, y);
+}
+
+/** What `render.select` should draw for a selection. */
+export function highlightOf(legal: readonly Action[], sel: Selection) {
+  if (sel.unit === null) return null;
+  if (sel.ability !== null) {
+    return { unit: sel.unit, reach: [], targets: targetsOf(legal, sel.unit, sel.ability) };
+  }
+  return { unit: sel.unit, reach: reachOf(legal, sel.unit), targets: [] };
+}
