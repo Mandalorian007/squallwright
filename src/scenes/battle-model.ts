@@ -120,6 +120,22 @@ export function abilityAt(
   );
 }
 
+/**
+ * The legal `ability` of `unit` aimed at the unit `on`. A pick names a unit by its origin tile,
+ * but a size-2 boss stands on four, and a wright lined up with its far row or column has its
+ * legal targets there and none at the origin. So: the origin when that is legal, else the
+ * footprint tile that is, in reading order. (Every footprint tile hits the boss the same way.)
+ */
+export function abilityOn(legal: readonly Action[], unit: UnitId, ability: AbilityId, on: Unit) {
+  for (let dy = 0; dy < on.size; dy++) {
+    for (let dx = 0; dx < on.size; dx++) {
+      const a = abilityAt(legal, unit, ability, on.x + dx, on.y + dy);
+      if (a) return a;
+    }
+  }
+  return undefined;
+}
+
 /** The legal action of this exact shape, or undefined (never build one that isn't listed). */
 export function findLegal(legal: readonly Action[], action: Action): Action | undefined {
   const k = actionKey(action);
@@ -195,7 +211,9 @@ export function resolveTap(
     if (sel.auto && own && own.id !== sel.unit && !sel.armed) {
       return { kind: 'select', sel: select(own.id), cue: 'select' };
     }
-    const a = abilityAt(legal, sel.unit, sel.ability, tile.x, tile.y);
+    const a =
+      abilityAt(legal, sel.unit, sel.ability, tile.x, tile.y) ??
+      (there && pick.kind === 'unit' ? abilityOn(legal, sel.unit, sel.ability, there) : undefined);
     if (a) return act(a, selectionAfter(a));
     if (own && own.id !== sel.unit) return { kind: 'select', sel: select(own.id), cue: 'select' };
     // A miss while a target waits for its second tap only drops the target: still aiming.
@@ -234,7 +252,12 @@ export function actionUnder(
   const there = pick.kind === 'unit' ? unitById(state, pick.unit) : undefined;
   const x = there ? there.x : pick.x;
   const y = there ? there.y : pick.y;
-  if (sel.ability !== null) return abilityAt(legal, sel.unit, sel.ability, x, y);
+  if (sel.ability !== null) {
+    return (
+      abilityAt(legal, sel.unit, sel.ability, x, y) ??
+      (there ? abilityOn(legal, sel.unit, sel.ability, there) : undefined)
+    );
+  }
   return moveTo(legal, sel.unit, x, y);
 }
 

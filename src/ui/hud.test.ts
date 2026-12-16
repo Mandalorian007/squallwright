@@ -115,7 +115,9 @@ describe('HUD', () => {
     const tags = [...document.querySelectorAll('.sw-insp__tag')].map((t) => t.textContent);
     expect(tags).toEqual(['Wounded', 'Chain', 'Never moves']);
     expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/half health/);
-    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(/^Chain north: .* Chain south: /);
+    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(
+      /^Chain up-right: .* Chain down-left: /,
+    );
     expect(document.body.textContent).toContain('It can’t be frozen.');
     hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
     expect(q('.sw-insp__hp')?.hidden).toBe(true);
@@ -279,6 +281,21 @@ describe('HUD', () => {
     expect(read()).not.toContain('Tap Wren.');
     hud.update(5);
     expect(read()).toContain('Tap Wren.');
+  });
+
+  it('"Your move" never covers a help line', () => {
+    const read = () => q('.sw-read')?.textContent ?? '';
+    const on = () => q('.sw-banner')?.hasAttribute('data-on') ?? false;
+    hud.setHelp('Tap Wren.');
+    hud.play([{ type: 'step', step: 'player', turn: 2 } as GameEvent], state);
+    expect(on()).toBe(false);
+    expect(read()).toContain('Tap Wren.');
+    hud.setHelp(null);
+    hud.play([{ type: 'step', step: 'player', turn: 3 } as GameEvent], state);
+    expect(on()).toBe(true);
+    hud.setHelp('Tap a lit tile.');
+    expect(on()).toBe(false);
+    expect(read()).toContain('Tap a lit tile.');
   });
 
   it('banners are short, halve at 2x, and Your move goes on the first wright tap', () => {

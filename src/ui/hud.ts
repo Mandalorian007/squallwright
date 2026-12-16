@@ -32,6 +32,7 @@ import type {
   WrightId,
 } from '../rules/types';
 import { setGlyph, weatherGlyph } from './glyphs';
+import { openHowTo } from './howto';
 import { HUD_FORMS, HUD_PLACES, type WidgetName } from './layout';
 import { type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
@@ -163,7 +164,11 @@ export interface HudLayer extends UiLayer {
   /** The end-turn forecast, shown under End turn without waiting for a tap. null hides it. */
   setForecast(preview: Preview | null): void;
   /** One line of help in the readout strip (D-014: at most one on screen). null hides it. */
-  setHelp(text: string | null): void;
+  /**
+   * `more`: the line is a note that the next tap on it moves past (a tutorial note), so it
+   * carries a small "Next" chip that says so.
+   */
+  setHelp(text: string | null, more?: boolean): void;
   /**
    * What the selected wright can do and what waits for a confirm (input2). null: unknown, and
    * the HUD falls back to what the state alone says (every ability of a ready wright is on).
@@ -574,7 +579,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     {
       class: 'sw-hb',
       type: 'button',
-      'aria-label': 'Stillwater: rewind this turn',
+      'aria-label': 'Rewind turn (Stillwater): run this turn back',
       on: {
         click: () => {
           disarm();
@@ -583,7 +588,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       },
     },
     icon(ICON_REWIND),
-    h('span', { class: 'sw-ctl__lines' }, 'Stillwater', rewindSub),
+    h('span', { class: 'sw-ctl__lines' }, 'Rewind turn', rewindSub),
   );
   const controls = h('div', { class: 'sw-hud sw-ctl' }, undoBtn, rewindBtn);
 
@@ -617,6 +622,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     h('span', { class: 'sw-read__line' }, readLead, readBody),
   );
   let readKey = '';
+  let helpMore = false;
   // The help line is tappable (D-023: a tutorial note goes on tap). Only while it shows help.
   const helpTap = () => {
     if (readMode() === 'help') emitExtra({ kind: 'helpTap' });
@@ -843,6 +849,19 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             },
           },
           'Quit to title',
+        ),
+        // clarity: the how-to cards open over the pause panel and close back to it.
+        h(
+          'button',
+          {
+            class: 'sw-hb',
+            type: 'button',
+            'data-testid': 'pause-howto',
+            on: {
+              click: () => openHowTo(ui.stack, floatHost.ownerDocument, loadContent().text.howto),
+            },
+          },
+          'How to play',
         ),
       ),
       h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),
@@ -1090,7 +1109,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       marks.push(m);
       glassMarks.append(m);
     }
-    const n = glassShown < 0 ? b.glass : glassShown;
+    // A won battle's glass is the run's, mended (critic C16: the panel said 3/7, this said 2/7).
+    const held = b.phase === 'won' && game?.run ? game.run.glass : b.glass;
+    const n = glassShown < 0 ? held : glassShown;
     for (let i = 0; i < marks.length; i++) {
       const m = marks[i] as HTMLElement;
       show(m, i < b.glassMax);
@@ -1312,6 +1333,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       parts = [{ text: help, tone: 'plain' }];
       isHelp = true;
     }
+    flag(readout, 'more', isHelp && helpMore);
     const key = `${lead}|${isHelp}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
     if (key === readKey) return;
     readKey = key;
@@ -1536,7 +1558,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       }
       const w = tileWords(t);
       text(inspName, w.name);
-      text(inspMeta, `Row ${target.y + 1} · column ${target.x + 1}`);
+      // clarity (critic C11): no "Row 4 · column 2"; nothing on the board is numbered.
+      text(inspMeta, 'Ground');
       lines.push({ text: w.text });
       const c = b.almanac.current;
       if (c && hitsTile(c, target.x, target.y)) {
@@ -1629,6 +1652,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function showBanner(step: GameEvent & { type: 'step' }, b: BattleState | null): void {
     const words = stepBanner(step.step);
     if (!words) return;
+    // "Your move" never covers a help line (clarity, critic C6): the line already says what to do.
+    if (step.step === 'player' && help) {
+      if (bannerLeft > 0) hideBanner();
+      return;
+    }
     text(bannerTitle, words.title);
     const t = b ? turnLabel({ turn: step.turn, turnLimit: b.turnLimit }) : `Turn ${step.turn}`;
     text(bannerNote, step.step === 'player' ? `${t} · ${words.note}` : words.note);
@@ -1771,9 +1799,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
     },
     inspect,
-    setHelp(t) {
+    setHelp(t, more = false) {
       help = t;
-      render();
+      helpMore = more && t !== null;
+      // A line that arrives under "Your move" takes its place at once (critic C6).
+      if (t && bannerLeft > 0 && banner.getAttribute('data-step') === 'player') hideBanner();
+      else render();
     },
     setCommand(c) {
       command = c;

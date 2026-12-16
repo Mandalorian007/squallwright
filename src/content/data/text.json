@@ -244,22 +244,43 @@
     ]
   },
   "tutorial": {
-    "deploy": "Your wrights start on the lit tiles: swap them, or tap Begin.",
+    "deploy": "Guard the houses until the storm passes: swap wrights, then tap Begin.",
     "selectWright": "Tap a wright to see where they can go.",
-    "move": "Tap a lit tile to move, and undo it until they act.",
-    "ability": "Pick an ability, then tap a target to see what happens.",
+    "move": "Tap a lit tile to move, or an ability to act here.",
+    "ability": "Pick an ability, then tap a marked tile to see what happens.",
     "preview": "This is what will happen: tap the tile again to do it.",
     "almanac": "The Almanac's weather hits everyone, and it lands before the Drowned act.",
-    "intents": "Orange marks show where each Drowned will strike.",
+    "intents": "Orange rings show what each Drowned will hit this turn.",
     "push": "Arrows show each push, and Drowned pushed into a chasm sink.",
     "chain": "Lightning runs through water and hits everyone in it, wrights too.",
     "friendlyFire": "Careful, this hurts your own wright: the storm doesn't pick sides.",
-    "glass": "Each house hit drops the storm-glass, your health for the whole run.",
+    "glass": "Each house hit drops the storm-glass: empty, and the run is lost.",
     "endTurn": "End the turn when you're done: the weather strikes, then the Drowned.",
-    "spawn": "New Drowned rise on the marked tiles when the turn ends.",
+    "spawn": "New Drowned rise on the orange ground marks when the turn ends.",
     "blocked": "A wright stood on the mark, so nothing rose there.",
     "forecast": "The forecast under End turn shows what happens if you stop now.",
     "houseHit": "A house was hit, and the glass dropped a mark."
+  },
+  "howto": {
+    "title": "How to play",
+    "cards": [
+      {
+        "title": "Guard the houses",
+        "text": "Hold out until the last turn. Each house hit drops the storm-glass, your health for the whole run."
+      },
+      {
+        "title": "Read the orange",
+        "text": "Orange rings show what each Drowned hits when you end the turn. Ground marks show where more rise."
+      },
+      {
+        "title": "Aim the storm",
+        "text": "Tap a wright to move, then pick an ability and tap a target. The top line says what will happen."
+      },
+      {
+        "title": "Use the weather",
+        "text": "The Almanac's weather hits everyone before the Drowned act. Push the Drowned into it or a chasm."
+      }
+    ]
   },
   "daily": {
     "title": "Daily Squall",

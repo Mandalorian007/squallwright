@@ -249,6 +249,9 @@ ${PP} .sw-end__fc { display: none; }
 .sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-style: italic; }
 /* The help line is a tap target while it shows help (D-023): the whole band, 44 px high. */
 .sw-read[data-help] { pointer-events: auto; cursor: pointer; }
+.sw-read[data-more] .sw-read__body::after { content: 'Next \\203A'; display: inline-block; margin-left: 0.6em;
+  padding: 1px 8px; border: 1px solid var(--sw-bone); border-radius: 10px; font-style: normal;
+  font-size: 0.86em; font-weight: 600; color: var(--sw-bone); white-space: nowrap; }
 .sw-read[data-help]:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: -2px; }
 .sw-read[data-help]:active .sw-read__body { color: var(--sw-bone); }
 
@@ -333,7 +336,11 @@ ${PL} .sw-panel:has(.sw-result), ${PL} .sw-result { max-width: 560px; }
 .sw-panel__good { color: var(--sw-lamp); font-size: 14px; margin: 0; }
 .sw-panel__row { display: flex; gap: 8px; flex-wrap: wrap; }
 .sw-panel__row .sw-hb { flex: 1 1 auto; }
-.sw-panel .sw-alm__fx { font-size: 15px; }
+/* clarity: the opened Almanac card. Its glyph had no size here (it filled the panel and pushed the
+   name and Close off it), and the phone rails' "hide the effect line" rule also hid it here. */
+.sw-panel .sw-glyph { width: 44px; height: 44px; flex: none; }
+.sw-panel p.sw-alm__fx { font-size: 15px; display: block !important; margin: 0; color: var(--sw-whitewash); }
+.sw-panel .sw-alm__name { font-size: 30px; }
 .sw-seg { display: flex; gap: 6px; align-items: center; }
 .sw-seg__label { flex: 1 1 auto; font-size: 14px; }
 .sw-vol { flex: 0 1 180px; min-width: 120px; min-height: 44px; accent-color: var(--sw-bone); cursor: pointer; }

@@ -31,6 +31,16 @@ const hit = (): GameEvent =>
   }) as GameEvent;
 
 describe('readPreview', () => {
+  it("says a braced unit won't move when a push reaches it", () => {
+    const r = readPreview(
+      prev([
+        { type: 'pushResisted', unit: 'B1', at: { x: 2, y: 2 }, dir: 'E', reason: 'braced' },
+      ] as GameEvent[]),
+      false,
+    );
+    expect(r.parts.map((p) => p.text)).toContain("1 won't move");
+  });
+
   it('reads an action: kills, hurts, houses and wright harm', () => {
     const r = readPreview(
       prev(

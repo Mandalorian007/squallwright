@@ -9,6 +9,7 @@
  * The JS heap is read after a forced GC on each side of the warm window.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { join } from 'node:path';
 import type { Browser } from '@playwright/test';
 import type { PerfConfig, PerfScene, PerfViewport } from './config';
@@ -43,6 +44,8 @@ export async function measure(
     heapStartKB: 0,
     heapEndKB: 0,
     loadMs: 0,
+    firstFrameMs: null,
+    loadAvg: loadavg()[0] ?? 0,
     errors,
   };
   try {
@@ -63,7 +66,17 @@ export async function measure(
     const t0 = Date.now();
     await page.goto(`${baseUrl}${scene.query ? `?${scene.query}` : ''}`);
     await page.locator('#app[data-ready="true"]').waitFor({ state: 'attached', timeout: 60_000 });
-    if (scene.ready) await page.waitForFunction(scene.ready, null, { timeout: 60_000 });
+    if (scene.setup) await page.evaluate(`(${scene.setup.toString()})()`);
+    if (scene.ready) {
+      // Polled every animation frame: the time it first holds is the scene's first frame, ms
+      // from navigation (performance.now's origin), in the page's own clock.
+      const at = await page.waitForFunction(
+        `(${scene.ready.toString()})() ? performance.now() : 0`,
+        null,
+        { timeout: 60_000, polling: 'raf' },
+      );
+      if (scene.firstFrame) row.firstFrameMs = (await at.jsonValue()) as number;
+    }
     row.loadMs = Date.now() - t0;
 
     await page.evaluate(async (url) => {
@@ -118,7 +131,7 @@ export async function measure(
     row.warm.gpuMs = warmup.gpuMs;
     row.warm.gpuSource = warmup.gpuSource;
 
-    if (cfg.profile && throttle === 1 && vp.id === cfg.profile.viewport) {
+    if (cfg.profile && throttle === cfg.profile.throttle && vp.id === cfg.profile.viewport) {
       await cdp.send('HeapProfiler.startSampling', {
         samplingInterval: 512,
         includeObjectsCollectedByMajorGC: true,
@@ -166,20 +179,31 @@ export function allocSites(
 ): { total: number; top: AllocSite[] } {
   const by = new Map<string, AllocSite>();
   let total = 0;
-  const walk = (n: HeapNode) => {
+  const placeOf = (n: HeapNode) => {
+    const { url, lineNumber } = n.callFrame;
+    const path = url.replace(/^[a-z]+:\/\/[^/]+\//, '').replace(/\?.*$/, '');
+    return path ? `${path}:${lineNumber + 1}` : '';
+  };
+  const walk = (n: HeapNode, parent: HeapNode | null) => {
     if (n.selfSize > 0) {
       total += n.selfSize;
-      const { functionName, url, lineNumber } = n.callFrame;
-      const path = url.replace(/^[a-z]+:\/\/[^/]+\//, '').replace(/\?.*$/, '');
-      const where = path ? `${path}:${lineNumber + 1}` : '(native)';
+      const { functionName } = n.callFrame;
+      let where = placeOf(n);
+      // A native (Math.hypot, Array.from, ...) is named by its caller: that is where to fix it.
+      if (!where) {
+        const from = parent ? placeOf(parent) : '';
+        where = from
+          ? `(native) from ${parent?.callFrame.functionName || '(anonymous)'} ${from}`
+          : '(native)';
+      }
       const key = `${functionName}@${where}`;
       const site = by.get(key) ?? { fn: functionName, where, bytesPerFrame: 0 };
       site.bytesPerFrame += n.selfSize;
       by.set(key, site);
     }
-    for (const c of n.children) walk(c);
+    for (const c of n.children) walk(c, n);
   };
-  walk(profile.head);
+  walk(profile.head, null);
   const top = [...by.values()]
     .map((s) => ({ ...s, bytesPerFrame: s.bytesPerFrame / frames }))
     .sort((a, b) => b.bytesPerFrame - a.bytesPerFrame);

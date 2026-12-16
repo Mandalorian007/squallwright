@@ -140,32 +140,38 @@ export const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = Object.fromEn
   ]),
 ) as Record<WeatherKind, string>;
 
+/**
+ * Directions as the player sees them (clarity, critic C11): the board is a diamond on screen, so
+ * the rules' north is up and to the right. The camera pans and zooms but never turns.
+ */
 const DIR_WORD: Readonly<Record<Dir, string>> = {
-  N: 'north',
-  E: 'east',
-  S: 'south',
-  W: 'west',
+  N: 'up-right',
+  E: 'down-right',
+  S: 'down-left',
+  W: 'up-left',
 };
 
 export function dirWord(d: Dir): string {
   return DIR_WORD[d];
 }
 
-/** "Row 4", "Rows 4–5", "Column 2": what the card touches, 1-based as the board labels it. */
+/** "The striped line", "3 marked tiles": what the card touches, as the board shows it. */
 export function bandLabel(card: AlmanacCard): string {
   if (card.kind === 'squall') return `${card.marks.length} marked tiles`;
-  if (card.kind === 'fog') return card.hide === 1 ? '1 spawn mark' : `${card.hide} spawn marks`;
+  if (card.kind === 'fog')
+    return card.hide === 0
+      ? 'Nothing to hide'
+      : card.hide === 1
+        ? '1 spawn mark'
+        : `${card.hide} spawn marks`;
   if (card.kind === 'calm' || card.axis === null || card.bands.length === 0) return 'No tiles';
-  const word = card.axis === 'row' ? 'Row' : 'Column';
-  const nums = [...card.bands].sort((a, b) => a - b).map((b) => b + 1);
-  if (nums.length === 1) return `${word} ${nums[0]}`;
-  return `${word}s ${nums.join('–')}`;
+  // No row or column numbers: the board shows none. The band is the striped line on the board.
+  return card.bands.length === 1 ? 'The striped line' : 'The striped lines';
 }
 
 /** What the card does, in plain words (desktop and the inspect card). */
 export function weatherEffect(card: AlmanacCard): string {
-  const band = card.axis === 'col' ? 'column' : 'row';
-  const bands = card.bands.length > 1 ? `those ${band}s` : `that ${band}`;
+  const bands = card.bands.length > 1 ? 'the striped lines' : 'the striped line';
   switch (card.kind) {
     case 'rain':
       return `Ground in ${bands} turns wet for 2 turns. Wet ground carries lightning.`;
@@ -179,9 +185,11 @@ export function weatherEffect(card: AlmanacCard): string {
     case 'squall':
       return `Lightning hits ${card.marks.length} marked tiles for 2. It chains through water.`;
     case 'fog':
-      return card.hide === 1
-        ? 'Hides one spawn mark. A Drowned still rises there.'
-        : `Hides ${card.hide} spawn marks. Drowned still rise there.`;
+      return card.hide === 0
+        ? 'Nothing to hide this turn.'
+        : card.hide === 1
+          ? 'Hides one spawn mark. A Drowned still rises there.'
+          : `Hides ${card.hide} spawn marks. Drowned still rise there.`;
     case 'calm':
       return 'Nothing happens. The next card hits twice as wide.';
   }
@@ -199,7 +207,7 @@ export function weatherShort(card: AlmanacCard): string {
     case 'squall':
       return 'Lightning on the marks for 2.';
     case 'fog':
-      return 'Hides a spawn mark.';
+      return card.hide === 0 ? 'Nothing to hide this turn.' : 'Hides a spawn mark.';
     case 'calm':
       return 'Nothing. Next card is wide.';
   }

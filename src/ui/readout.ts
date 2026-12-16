@@ -72,11 +72,14 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   const frozen = new Set<UnitId>();
   let pushed = 0;
   const pushedIds = new Set<UnitId>();
+  // Units a push reached but could not move (braced, frozen, a boss): the readout says so (C14).
+  const held = new Set<UnitId>();
   for (const e of ev) {
     if (e.type === 'damage' && !isWright(e.unit) && e.amount > 0) hurt.add(e.unit);
     else if (e.type === 'death' && e.side === 'drowned') killed.add(e.unit);
     else if (e.type === 'eaten' && !isWright(e.unit)) killed.add(e.unit);
     else if (e.type === 'freeze' && !isWright(e.unit)) frozen.add(e.unit);
+    else if (e.type === 'pushResisted') held.add(e.unit);
     else if (e.type === 'push' && !pushedIds.has(e.unit)) {
       pushedIds.add(e.unit);
       pushed++;
@@ -102,6 +105,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     if (parts.length === 0 && pushed > 0) {
       parts.push({ text: `moves ${pushed}`, tone: 'plain' });
     }
+    if (held.size > 0) parts.push({ text: `${held.size} won't move`, tone: 'plain' });
     parts.push(housePart);
   }
 

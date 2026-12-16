@@ -300,7 +300,7 @@ export default function createTutorialDevScene(
     }
     const threat = new Set<string>();
     for (const u of b.units)
-      if (u.side === 'drowned') for (const c of intentTiles(u)) threat.add(key(c));
+      if (u.side === 'drowned') for (const c of intentTiles(b, u)) threat.add(key(c));
     const marks = new Set(b.spawns.filter((s) => !s.hidden).map(key));
     const hl = new Set((cue?.highlight?.tiles ?? []).map(key));
     const pv = new Set<string>();
