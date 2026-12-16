@@ -5,8 +5,9 @@
  * - The Dredger (size 1): a barge-hulled creature with a bucket ladder at its bow and a gantry
  *   mast crowned with bone spikes and one eye: the only size-1 boss, so it stands tallest of the
  *   small Drowned.
- * - The Anchor (size 2): a Shellback grown huge, barnacled, a ship's anchor planted at its bow
- *   and chained to its keel. `ANCHOR_CHAIN_POINT` is where its drag chain leaves.
+ * - The Anchor (size 2): a Shellback grown huge, barnacled, with two ship's anchors, one at its
+ *   bow and one at its stern, both chained to its keel: it throws its chain both ways along its
+ *   line. `ANCHOR_CHAIN_POINTS` are where the two chains leave (fore, then aft).
  * - The Choir singer (size 1): a tall, thin, hooded Tidecaller in a frosted pool, its hood
  *   tipped back and its mouth open to the sky. The Choir sways together on the shared clock.
  *
@@ -295,23 +296,45 @@ export function animateDredger(a: AnimIn, out: AnimOut): void {
 
 // ── The Anchor (2×2) ─────────────────────────────────────────────────────────────────────────
 
-const AN = { root: 0, shell: 1, head: 2, legs: 3, anchor: 4, chain: 5, crack: 6 } as const;
+const AN = {
+  root: 0,
+  shell: 1,
+  head: 2,
+  legs: 3,
+  anchor: 4,
+  anchorAft: 5,
+  chain: 6,
+  crack: 7,
+} as const;
 
-/** The anchor's crown: it stands at the bow's left corner (model space, before scale). */
+/**
+ * The two anchors' crowns (model space, before scale): the bow anchor at the bow's left corner,
+ * the stern anchor at the stern's right, the point mirror of it through the shell's centre.
+ */
 const ANC = [-0.64, 0.06, 0.7] as const;
-/** The anchor's plane, along its arms: x turned 45° toward −z. */
+const ANC_AFT = [0.64, 0.06, -0.76] as const;
+/** The anchors' plane, along their arms: x turned 45° toward −z. */
 const ARM_YAW = Math.PI / 4;
 const AX = Math.cos(ARM_YAW);
 const AZ = -Math.sin(ARM_YAW);
 const RING_Y = 0.8;
 
+type V3 = readonly [number, number, number];
 /**
- * Where the Anchor's drag chain leaves its model: the ring at the top of its anchor, in model
- * space (tile units, origin at the 2 × 2 footprint's centre, facing +z, before `UNIT_SCALE`).
- * At runtime `UnitModels.chainPoint` gives it in world space, posed.
+ * Where the Anchor's two drag chains leave its model: the rings at the tops of its anchors, in
+ * model space (tile units, origin at the 2 × 2 footprint's centre, facing +z, before
+ * `UNIT_SCALE`). `fore` is the bow anchor (toward its facing), `aft` the stern anchor (behind).
+ * At runtime `UnitModels.chainPoint(id, out, end)` gives either in world space, posed.
  */
-export const ANCHOR_CHAIN_POINT: readonly [number, number, number] = [ANC[0], RING_Y, ANC[2]];
-export const ANCHOR_CHAIN_JOINT = 'anchor';
+export const ANCHOR_CHAIN_POINTS: { readonly fore: V3; readonly aft: V3 } = {
+  fore: [ANC[0], RING_Y, ANC[2]],
+  aft: [ANC_AFT[0], RING_Y, ANC_AFT[2]],
+};
+/** The bow chain point (`ANCHOR_CHAIN_POINTS.fore`). */
+export const ANCHOR_CHAIN_POINT: V3 = ANCHOR_CHAIN_POINTS.fore;
+/** The joints each anchor hangs from, fore then aft. */
+export const ANCHOR_CHAIN_JOINTS = { fore: 'anchor', aft: 'anchorAft' } as const;
+export const ANCHOR_CHAIN_JOINT = ANCHOR_CHAIN_JOINTS.fore;
 
 const DOME_R = 0.94;
 const DOME_Y0 = 0.16;
@@ -338,68 +361,9 @@ const KEEL_PATH: number[] = (() => {
   return out;
 })();
 
-export function buildAnchor(): ModelDef {
-  const b = new ModelBuilder();
-  const root = b.joint('root', -1, 0, 0, 0);
-  const shell = b.joint('shell', root, 0, 0.3, 0);
-  const head = b.joint('head', shell, 0, 0.2, 0.74);
-  const legs = b.joint('legs', root, 0, 0.12, 0);
-  const anchor = b.joint(ANCHOR_CHAIN_JOINT, shell, ANC[0], ANC[1], ANC[2]);
-  const chain = b.joint('chain', shell, 0, 0.8, -0.1);
-  const crk = b.joint('crack', shell, 0.1, 0.4, -0.05);
-
-  // The body under it, then the great shell: keel up, strakes, wreck plates, barnacle crust.
-  b.ball(shell, C.drownedBody, { at: [0, 0.17, 0], size: [1.62, 0.3, 1.66] }, 1);
-  // A low dome, not a drum: a quarter ellipse from the rim (y 0.16) to the crown (y 0.82).
-  b.lathe(shell, C.bone, SHELL_PROFILE, { at: [0, 0, -0.05], size: [1, 1, 0.98] }, 18);
-  b.ring(shell, C.rust, { at: [0, 0.3, -0.05], size: [1, 1, 0.98] }, 0.92, 0.03, 22);
-  b.ring(shell, C.rust, { at: [0, 0.56, -0.05], size: [1, 1, 0.98] }, 0.75, 0.025, 20);
-  // The keel of a wreck, upturned along the ridge, with iron rivets either side.
-  b.tube(shell, C.wood, KEEL_PATH, 0.045, { at: [0, 0, -0.05] }, 5);
-  for (let i = 0; i < 4; i++) {
-    const z = -0.5 + i * 0.3;
-    const y = domeY(z) + 0.01;
-    for (const x of [-0.09, 0.09]) {
-      b.box(shell, C.iron, { at: [x, y, z - 0.05], size: [0.05, 0.04, 0.05] });
-    }
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * TAU + 0.2;
-    b.box(shell, i % 3 === 0 ? C.rust : C.iron, {
-      at: [Math.sin(a) * 0.9, 0.33, -0.04 + Math.cos(a) * 0.86],
-      size: [0.3, 0.16, 0.05],
-      rot: [-0.45, a, 0.1 * ((i % 3) - 1)],
-    });
-  }
-  barnacles(b, shell, 16, 0, DOME_Y0, -0.05, DOME_R - 0.02, DOME_H, DOME_R - 0.04, 9, 2.2);
-  // The head: wide and low under the bow rim, a bone brow, four eyes.
-  b.ball(head, C.drownedBody, { at: [0.12, 0.2, 0.8], size: [0.62, 0.24, 0.3] });
-  b.box(head, C.bone, { at: [0.12, 0.3, 0.86], size: [0.58, 0.05, 0.12], rot: [0.3, 0, 0] });
-  for (const [x, y, s] of [
-    [0.02, 0.23, 0.085],
-    [0.22, 0.23, 0.085],
-    [-0.1, 0.2, 0.065],
-    [0.34, 0.2, 0.065],
-  ] as const) {
-    b.ball(head, C.drownedEye, { at: [x, y, 0.93], size: s, glow: 'eye', power: EYE }, 0);
-  }
-  // Four legs, splayed like pilings, with iron feet.
-  for (const lx of [-1, 1]) {
-    for (const z of [-0.6, 0.48]) {
-      b.cyl(
-        legs,
-        C.drownedBody,
-        { at: [lx * 0.76, 0.14, z], size: [0.22, 0.24, 0.24], rot: [0, 0, lx * 0.55] },
-        0.4,
-        0.6,
-        6,
-      );
-      b.ball(legs, C.iron, { at: [lx * 0.84, 0.04, z], size: [0.24, 0.07, 0.26] }, 0);
-    }
-  }
-
-  // The anchor, planted at the bow: shank, stock, ring, curved arms and palms.
-  const [cx, cy, cz] = ANC;
+/** A ship's anchor crowned at `c`: shank, wood stock, ring, curved arms and palms. */
+function plantAnchor(b: B, anchor: number, c: V3): void {
+  const [cx, cy, cz] = c;
   b.cyl(
     anchor,
     C.iron,
@@ -434,7 +398,7 @@ export function buildAnchor(): ModelDef {
     const u = -0.27 + (k / 8) * 0.54;
     arm.push(cx + u * AX, cy + 0.04 + 1.7 * u * u, cz + u * AZ);
   }
-  b.tube(anchor, C.iron, arm, 0.035, { at: [0, 0, 0] }, 6);
+  b.tube(anchor, C.iron, arm, 0.035, { at: [0, 0, 0] }, 4);
   for (const s of [-1, 1]) {
     b.cyl(
       anchor,
@@ -450,10 +414,11 @@ export function buildAnchor(): ModelDef {
     );
   }
   b.ball(anchor, C.rust, { at: [cx, cy + 0.04, cz], size: [0.1, 0.08, 0.1] }, 0);
-  barnacles(b, anchor, 3, cx, 0.3, cz, 0.04, 0.2, 0.04, 2, 1.2);
+  barnacles(b, anchor, 2, cx, 0.3, cz, 0.04, 0.2, 0.04, 2, 1.2);
+}
 
-  // The chain: links from the anchor's ring back over the shell to the keel.
-  const path = [cx, RING_Y + 0.03, cz, -0.45, 0.72, 0.46, -0.24, 0.79, 0.18, 0, 0.84, -0.06];
+/** Iron links along a path of x, y, z triples, about 0.1 apart, alternating their turn. */
+function chainLinks(b: B, chain: number, path: readonly number[]): void {
   const pts: number[] = [];
   for (let i = 0; i + 3 < path.length; i += 3) {
     const [x0, y0, z0, x1, y1, z1] = path.slice(i, i + 6) as [
@@ -464,7 +429,7 @@ export function buildAnchor(): ModelDef {
       number,
       number,
     ];
-    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 0.085));
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 0.1));
     for (let k = 0; k < n; k++) {
       const f = k / n;
       pts.push(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, z0 + (z1 - z0) * f);
@@ -474,15 +439,109 @@ export function buildAnchor(): ModelDef {
     const x = pts[i * 3]!;
     const y = pts[i * 3 + 1]!;
     const z = pts[i * 3 + 2]!;
-    const nx = pts[i * 3 + 3] ?? 0;
-    const nz = pts[i * 3 + 5] ?? -0.06;
+    const nx = pts[i * 3 + 3] ?? path[path.length - 3]!;
+    const nz = pts[i * 3 + 5] ?? path[path.length - 1]!;
     const yaw = Math.atan2(nx - x, nz - z);
-    b.geo(chain, torus({ radius: 0.04, tube: 0.013, segments: [4, 6], color: lin4(C.iron) }), {
+    b.geo(chain, torus({ radius: 0.04, tube: 0.013, segments: [3, 4], color: lin4(C.iron) }), {
       at: [x, y, z],
       size: [0.75, 1, 1.25],
       rot: [i % 2 ? Math.PI / 2 : 0, yaw, i % 2 ? 0 : 0.3],
     });
   }
+}
+
+export function buildAnchor(): ModelDef {
+  const b = new ModelBuilder();
+  const root = b.joint('root', -1, 0, 0, 0);
+  const shell = b.joint('shell', root, 0, 0.3, 0);
+  const head = b.joint('head', shell, 0, 0.2, 0.74);
+  const legs = b.joint('legs', root, 0, 0.12, 0);
+  const anchor = b.joint(ANCHOR_CHAIN_JOINTS.fore, shell, ANC[0], ANC[1], ANC[2]);
+  const anchorAft = b.joint(ANCHOR_CHAIN_JOINTS.aft, shell, ANC_AFT[0], ANC_AFT[1], ANC_AFT[2]);
+  const chain = b.joint('chain', shell, 0, 0.8, -0.1);
+  const crk = b.joint('crack', shell, 0.1, 0.4, -0.05);
+
+  // The body under it, then the great shell: keel up, strakes, wreck plates, barnacle crust.
+  b.ball(shell, C.drownedBody, { at: [0, 0.17, 0], size: [1.62, 0.3, 1.66] }, 1);
+  // A low dome, not a drum: a quarter ellipse from the rim (y 0.16) to the crown (y 0.82).
+  b.lathe(shell, C.bone, SHELL_PROFILE, { at: [0, 0, -0.05], size: [1, 1, 0.98] }, 14);
+  b.ring(shell, C.rust, { at: [0, 0.3, -0.05], size: [1, 1, 0.98] }, 0.92, 0.03, 22);
+  b.ring(shell, C.rust, { at: [0, 0.56, -0.05], size: [1, 1, 0.98] }, 0.75, 0.025, 20);
+  // The keel of a wreck, upturned along the ridge, with iron rivets either side.
+  b.tube(shell, C.wood, KEEL_PATH, 0.045, { at: [0, 0, -0.05] }, 5);
+  for (let i = 0; i < 4; i++) {
+    const z = -0.5 + i * 0.3;
+    const y = domeY(z) + 0.01;
+    for (const x of [-0.09, 0.09]) {
+      b.box(shell, C.iron, { at: [x, y, z - 0.05], size: [0.05, 0.04, 0.05] });
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU + 0.2;
+    b.box(shell, i % 3 === 0 ? C.rust : C.iron, {
+      at: [Math.sin(a) * 0.9, 0.33, -0.04 + Math.cos(a) * 0.86],
+      size: [0.3, 0.16, 0.05],
+      rot: [-0.45, a, 0.1 * ((i % 3) - 1)],
+    });
+  }
+  barnacles(b, shell, 11, 0, DOME_Y0, -0.05, DOME_R - 0.02, DOME_H, DOME_R - 0.04, 9, 2.2);
+  // The head: wide and low under the bow rim, a bone brow, four eyes.
+  b.ball(head, C.drownedBody, { at: [0.12, 0.2, 0.8], size: [0.62, 0.24, 0.3] });
+  b.box(head, C.bone, { at: [0.12, 0.3, 0.86], size: [0.58, 0.05, 0.12], rot: [0.3, 0, 0] });
+  for (const [x, y, s] of [
+    [0.02, 0.23, 0.085],
+    [0.22, 0.23, 0.085],
+    [-0.1, 0.2, 0.065],
+    [0.34, 0.2, 0.065],
+  ] as const) {
+    b.ball(head, C.drownedEye, { at: [x, y, 0.93], size: s, glow: 'eye', power: EYE }, 0);
+  }
+  // Four legs, splayed like pilings, with iron feet.
+  for (const lx of [-1, 1]) {
+    for (const z of [-0.6, 0.48]) {
+      b.cyl(
+        legs,
+        C.drownedBody,
+        { at: [lx * 0.76, 0.14, z], size: [0.22, 0.24, 0.24], rot: [0, 0, lx * 0.55] },
+        0.4,
+        0.6,
+        6,
+      );
+      b.ball(legs, C.iron, { at: [lx * 0.84, 0.04, z], size: [0.24, 0.07, 0.26] }, 0);
+    }
+  }
+
+  // The anchors, planted at bow and stern, each chained over the shell to the keel.
+  plantAnchor(b, anchor, ANC);
+  plantAnchor(b, anchorAft, ANC_AFT);
+  chainLinks(b, chain, [
+    ANC[0],
+    RING_Y + 0.03,
+    ANC[2],
+    -0.45,
+    0.72,
+    0.46,
+    -0.24,
+    0.79,
+    0.18,
+    0,
+    0.84,
+    -0.06,
+  ]);
+  chainLinks(b, chain, [
+    ANC_AFT[0],
+    RING_Y + 0.03,
+    ANC_AFT[2],
+    0.45,
+    0.72,
+    -0.56,
+    0.24,
+    0.79,
+    -0.28,
+    0,
+    0.84,
+    -0.1,
+  ]);
   b.ball(chain, C.iron, { at: [0, 0.84, -0.08], size: [0.12, 0.07, 0.12] }, 0);
 
   // The crack: across the shell's crown toward the camera side.
@@ -520,13 +579,15 @@ export function animateAnchor(a: AnimIn, out: AnimOut): void {
   nudge(p, AN.head, 0, 0.006 * br, 0.012 * Math.sin(t * 0.5), 0, 0.1 * Math.sin(t * 0.37), 0);
   nudge(p, AN.chain, 0, 0.005 * Math.sin(t * 1.3), 0, 0, 0, 0.02 * Math.sin(t * 0.9));
   nudge(p, AN.anchor, 0, 0, 0, 0, 0, 0.015 * Math.sin(t * 0.7));
+  nudge(p, AN.anchorAft, 0, 0, 0, 0, 0, -0.015 * Math.sin(t * 0.7 + 1));
   // It never walks, but if pushed it shifts its weight.
   nudge(p, AN.legs, 0, 0.01 * a.gait, 0);
-  // Drag: throw the anchor up and forward, then haul it home hard.
+  // Drag: throw both anchors up and out, fore and aft along its line, then haul them home hard.
   const w = windup(a.act);
   const r = release(a.act);
   nudge(p, AN.shell, 0, 0.03 * w, 0.04 * w - 0.07 * r, 0.1 * w - 0.12 * r, 0, 0);
   nudge(p, AN.anchor, 0, 0.12 * w - 0.03 * r, 0.06 * w, 0.25 * w - 0.1 * r, 0, -0.2 * w);
+  nudge(p, AN.anchorAft, 0, 0.12 * w - 0.03 * r, -0.06 * w, -0.25 * w + 0.1 * r, 0, 0.2 * w);
   nudge(p, AN.chain, 0, 0.03 * w - 0.02 * r, 0, 0, 0, 0);
   nudge(p, AN.head, 0, 0, 0.06 * w - 0.04 * r, 0.15 * w, 0, 0);
   const h = jolt(a.hit);

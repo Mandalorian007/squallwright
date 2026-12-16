@@ -3,8 +3,8 @@
  * silhouette tests can measure the models without a GPU.
  */
 import {
-  ANCHOR_CHAIN_JOINT,
-  ANCHOR_CHAIN_POINT,
+  ANCHOR_CHAIN_JOINTS,
+  ANCHOR_CHAIN_POINTS,
   animateAnchor,
   animateDredger,
   animateSinger,
@@ -99,8 +99,11 @@ export interface KindSpec {
   extent: ModelExtent;
   /** Points a light should sit at (lantern, rod tip, fed core). */
   light: Light | null;
-  /** Where a chain leaves the model (the Anchor's drag chain): a joint and a model point. */
-  chain: { joint: number; at: readonly [number, number, number] } | null;
+  /**
+   * Where chains leave the model (the Anchor's two drag chains: fore, then aft), each a joint
+   * and a model point. Empty for a kind with none.
+   */
+  chains: readonly { joint: number; at: readonly [number, number, number] }[];
 }
 
 function lightAt(
@@ -150,10 +153,19 @@ function scaled(e: ModelExtent, s: number): ModelExtent {
   };
 }
 
-function withChain(s: KindSpec): KindSpec {
-  const joint = s.def.joints.findIndex((d) => d.name === ANCHOR_CHAIN_JOINT);
-  if (joint < 0) throw new Error('unit chain: no anchor joint');
-  return { ...s, chain: { joint, at: ANCHOR_CHAIN_POINT } };
+function withChains(s: KindSpec): KindSpec {
+  const at = (name: string) => {
+    const joint = s.def.joints.findIndex((d) => d.name === name);
+    if (joint < 0) throw new Error(`unit chain: no joint ${name}`);
+    return joint;
+  };
+  return {
+    ...s,
+    chains: [
+      { joint: at(ANCHOR_CHAIN_JOINTS.fore), at: ANCHOR_CHAIN_POINTS.fore },
+      { joint: at(ANCHOR_CHAIN_JOINTS.aft), at: ANCHOR_CHAIN_POINTS.aft },
+    ],
+  };
 }
 
 /** Every kind's model and animator, built once (exported for the silhouette tests). */
@@ -171,7 +183,7 @@ export function buildKinds(): Record<ModelKind, KindSpec> {
       scale,
       extent: scaled(measure(def), scale),
       light: light(def),
-      chain: null,
+      chains: [],
     };
   };
   return {
@@ -192,7 +204,7 @@ export function buildKinds(): Record<ModelKind, KindSpec> {
     maelstrom: spec('maelstrom', buildMaelstrom(), animateMaelstrom),
     engine: spec('engine', buildEngine(), animateEngine),
     dredger: spec('dredger', buildDredger(), animateDredger),
-    anchor: withChain(spec('anchor', buildAnchor(), animateAnchor)),
+    anchor: withChains(spec('anchor', buildAnchor(), animateAnchor)),
     singer: spec('singer', buildSinger(), animateSinger),
   };
 }

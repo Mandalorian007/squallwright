@@ -38,3 +38,39 @@ Give each an idle animation, a hurt reaction and the existing pose hooks (attack
 ---
 
 ## Log
+
+### 2026-12-15: the three region bosses get real models
+
+**What landed** (all in `src/render/units/`, plus the dev gallery):
+- `bosses.ts` (new): build and animate functions for the Dredger, the Anchor and the Choir singer.
+  - **Dredger** (size 1, scale 1.18, h 0.85): a barge hull with a bucket ladder and toothed scoop at the bow, a gantry mast with rope stays, and a bone crown with one eye on top. It is the tallest small Drowned. Act: hoist the ladder, then drive it down (the dig). Drips and crab legs.
+  - **Anchor** (size 2, w 1.93, h 0.89, the tallest Drowned): a huge barnacled Shellback. The shell is a low dome under an upturned wreck keel, ringed with rust strakes and wreck plates. Its head is wide and low with four eyes. There are **two** ship's anchors, one at the bow-left and one at the stern-right (point mirrors), and each is chained over the shell to the keel. Act: both anchors are thrown up and out, fore and aft, then hauled home.
+  - **Choir singer** (size 1, h 0.83): tall, thin and hooded, in a frosted tide puddle. The hood is tipped back, and the mouth is an open ring with an eye-glow throat facing the sky. The Choir shares one sway, taken from a shared clock, so the three move in step. Under reduced motion (`motionScale` / `onReducedMotion`) the sway is 0. Act: the hood goes back, the arms open and the puddle spreads.
+  - **Wounded** (all three, eased 0..1): the unit leans or sags, the eye glow dims and falters, and a crack joint grows out of the shell (outline-colour bars).
+- `pose.ts`: `AnimIn` gains `wounded` (0..1), `world` (the shared clock, held while frozen) and `motion` (0 under reduced motion).
+- `kinds.ts`: the new kinds are `dredger | anchor | singer`, with `REGION_BOSS_KINDS`, `isBigKind(kind)` and `BIG_KINDS` now including `anchor`. `KindSpec.chains` holds the chain points (fore, aft).
+- `drowned.ts`: `barnacles(...)` is exported and takes a `scale`.
+- `index.ts` (the UnitModels contract adds):
+  - `setStatus(id, { frozen?, mired?, charge?, wounded? })`, where `wounded` means hp × 2 ≤ maxHp.
+  - `chainPoint(id, out: number[3], end: 'fore' | 'aft' = 'fore'): boolean` gives the world position of the posed anchor ring.
+  - `chainPointToward(id, dx, dz, out): boolean` picks the chain end that leads toward the world direction (dx, dz).
+  - New exports: `ANCHOR_CHAIN_POINTS: { fore, aft }` (model space, before `UNIT_SCALE`, facing +z), plus `ANCHOR_CHAIN_POINT` (= fore), `REGION_BOSS_KINDS`, `isBigKind` and `UNIT_SCALE`.
+  - The pose list adds `'wounded'`.
+  - Hit box, frozen shell and mire size use `isBigKind`.
+- `src/scenes/dev/units.ts`: the gallery shows all 12 kinds plus two extra singers, so the whole Choir sways together. A **Wounded** button toggles the wounded look. Big kinds are framed by `isBigKind`.
+
+**Route:** `?scene=units` (`&close=anchor|dredger|singer`, `&pose=wounded`, `&sil=1`). The bosses also appear in `?scene=maps&map=mill-dam|blowhole|still-pool`.
+
+**Verified:**
+- Unit tests for footprints, heights, triangles (Anchor 2.9k, below the 3k cap), glow-only-eye, the new boss laws and the reduced-motion sway.
+- `pnpm check` and `pnpm build`.
+- Headed gallery screenshots at 844×390, read cold.
+
+**Assumed:** the board places 2 × 2 units at the footprint centre and turns their facing toward the telegraphed line, so fore and aft lie along the line.
+
+**Requests (board3):**
+1. Pass `wounded: u.hp * 2 <= u.maxHp` in `units.setStatus`.
+2. For the Anchor's two-way drag lanes, start each lane at `units.chainPointToward(id, dx, dz, out)`, where (dx, dz) is that lane's world direction. You can also use `chainPoint(id, out, 'fore' | 'aft')` directly.
+3. Face the Anchor along its throw line, so the bow anchor sits on one side and the stern anchor on the other.
+
+**Proposed decisions:** none. Nothing that glows is new: Signal eyes only. Rime blue is used on the singer's frost shards, which fits the Rime Fens frost song.

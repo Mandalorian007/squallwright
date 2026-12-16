@@ -31,7 +31,8 @@
  *   busy(id): boolean;                               // moving or mid-motion
  *   hitBox(id, min: number[3], max: number[3]): boolean;
  *   glowPoint(id, out: number[3]): number;           // light strength 0 = none
- *   chainPoint(id, out: number[3]): boolean;         // where a drag chain leaves (the Anchor)
+ *   chainPoint(id, out: number[3], end?: 'fore' | 'aft'): boolean; // where a drag chain leaves
+ *   chainPointToward(id, dx, dz, out: number[3]): boolean; // the Anchor's chain end facing (dx, dz)
  *   silhouette: boolean;                             // solid black, no glow (dev)
  *   readonly drawCalls: number;                      // batches issued last render
  *   readonly triangles: number;                      // triangles issued last render
@@ -65,7 +66,7 @@ import { lin4, UNIT_HEX } from './colors';
 import { buildKinds, isBigKind, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
 
-export { ANCHOR_CHAIN_POINT } from './bosses';
+export { ANCHOR_CHAIN_POINT, ANCHOR_CHAIN_POINTS } from './bosses';
 export {
   BIG_KINDS,
   buildKinds,
@@ -136,10 +137,16 @@ export interface UnitModels {
   hitBox(id: string, min: number[], max: number[]): boolean;
   glowPoint(id: string, out: number[]): number;
   /**
-   * Where the unit's chain leaves its model, in world space and posed (the Anchor's anchor
-   * ring; `ANCHOR_CHAIN_POINT` in model space). False for a kind with no chain, or unplaced.
+   * Where one of the unit's chains leaves its model, in world space and posed: the Anchor's bow
+   * anchor ring (`fore`, toward its facing, the default) or its stern one (`aft`), which are
+   * `ANCHOR_CHAIN_POINTS` in model space. False for a kind with no chain, or unplaced.
    */
-  chainPoint(id: string, out: number[]): boolean;
+  chainPoint(id: string, out: number[], end?: 'fore' | 'aft'): boolean;
+  /**
+   * The chain end that leads toward world direction (dx, dz), e.g. a throw's lane: whichever of
+   * fore and aft lies further that way from the unit's centre. False as for `chainPoint`.
+   */
+  chainPointToward(id: string, dx: number, dz: number, out: number[]): boolean;
   silhouette: boolean;
   readonly drawCalls: number;
   readonly triangles: number;
@@ -596,9 +603,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       return strength * (1 - 0.7 * r.freezeK);
     },
 
-    chainPoint(id, out) {
+    chainPoint(id, out, end = 'fore') {
       const r = recs.get(id);
-      const c = r?.spec.chain;
+      const c = r?.spec.chains[end === 'aft' ? 1 : 0];
       if (!r || !c || !r.placed || r.dead) return false;
       const m = r.joints;
       const o = c.joint * AFFINE_FLOATS;
@@ -606,6 +613,26 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       out[0] = m[o]! * lx + m[o + 1]! * ly + m[o + 2]! * lz + m[o + 3]!;
       out[1] = m[o + 4]! * lx + m[o + 5]! * ly + m[o + 6]! * lz + m[o + 7]!;
       out[2] = m[o + 8]! * lx + m[o + 9]! * ly + m[o + 10]! * lz + m[o + 11]!;
+      return true;
+    },
+
+    chainPointToward(id, dx, dz, out) {
+      if (!this.chainPoint(id, out, 'fore')) return false;
+      const fx = out[0]!;
+      const fy = out[1]!;
+      const fz = out[2]!;
+      if (!this.chainPoint(id, out, 'aft')) {
+        out[0] = fx;
+        out[1] = fy;
+        out[2] = fz;
+        return true;
+      }
+      // The two ends straddle the centre, so the sign of (fore − aft)·d picks the end.
+      if ((fx - out[0]!) * dx + (fz - out[2]!) * dz >= 0) {
+        out[0] = fx;
+        out[1] = fy;
+        out[2] = fz;
+      }
       return true;
     },
 

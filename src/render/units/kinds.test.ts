@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AFFINE_FLOATS, affine, apply, mul, pivotTrs, trs } from './affine';
-import { ANCHOR_CHAIN_POINT } from './bosses';
+import { ANCHOR_CHAIN_POINTS } from './bosses';
 import { BIG_KINDS, buildKinds, MODEL_KINDS, REGION_BOSS_KINDS } from './kinds';
 import { type AnimIn, POSE_FLOATS, release, windup } from './pose';
 
@@ -183,13 +183,21 @@ describe('region bosses', () => {
     expect(roll(rest({ world: 1.7, motion: 0 }))).toBeCloseTo(0);
   });
 
-  it('the Anchor exports a chain point on its anchor, inside its footprint', () => {
-    const c = kinds.anchor.chain!;
-    expect(kinds.anchor.def.joints[c.joint]!.name).toBe('anchor');
-    expect(c.at).toEqual(ANCHOR_CHAIN_POINT);
-    for (const v of [c.at[0], c.at[2]]) expect(Math.abs(v * kinds.anchor.scale)).toBeLessThan(1);
-    expect(c.at[1] * kinds.anchor.scale).toBeLessThan(height('anchor'));
-    expect(kinds.dredger.chain).toBeNull();
+  it('the Anchor exports two chain points, fore and aft, on its anchors, inside its footprint', () => {
+    const [fore, aft] = kinds.anchor.chains;
+    expect(kinds.anchor.chains).toHaveLength(2);
+    expect(kinds.anchor.def.joints[fore!.joint]!.name).toBe('anchor');
+    expect(kinds.anchor.def.joints[aft!.joint]!.name).toBe('anchorAft');
+    expect(fore!.at).toEqual(ANCHOR_CHAIN_POINTS.fore);
+    expect(aft!.at).toEqual(ANCHOR_CHAIN_POINTS.aft);
+    // On opposite sides along its line: the bow ahead (+z), the stern behind.
+    expect(fore!.at[2]).toBeGreaterThan(0.4);
+    expect(aft!.at[2]).toBeLessThan(-0.4);
+    for (const c of [fore!, aft!]) {
+      for (const v of [c.at[0], c.at[2]]) expect(Math.abs(v * kinds.anchor.scale)).toBeLessThan(1);
+      expect(c.at[1] * kinds.anchor.scale).toBeLessThan(height('anchor'));
+    }
+    expect(kinds.dredger.chains).toHaveLength(0);
   });
 });
 
