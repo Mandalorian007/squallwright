@@ -1,0 +1,69 @@
+/**
+ * How long fx needs for each event before the scene may go on (C11: `play` returns the longest
+ * in its group). These are the beats the eye needs, not the full life of every mote: sparks and
+ * dust keep fading under the next group. Pure, so the scene's pacing is testable.
+ */
+import type { GameEvent } from '../rules/types';
+
+export function fxDuration(e: GameEvent): number {
+  switch (e.type) {
+    case 'strike':
+      return 0.3;
+    case 'chain':
+      return 0.1;
+    case 'siphonFed':
+      return 0.35;
+    case 'push':
+      return 0.15;
+    case 'bump':
+      return 0.2;
+    case 'fall':
+      return 0.45;
+    case 'eaten':
+      return 0.4;
+    case 'mired':
+      return 0.25;
+    case 'death':
+      return 0.45;
+    case 'houseHit':
+      return 0.5;
+    case 'freeze':
+      return 0.3;
+    case 'thaw':
+      return 0.25;
+    case 'tile':
+      return 0.25;
+    case 'wet':
+      return 0.3;
+    case 'dry':
+      return 0.2;
+    case 'weather':
+      switch (e.card.kind) {
+        case 'rain':
+        case 'gust':
+        case 'frost':
+          return 0.55;
+        case 'fog':
+        case 'calm':
+          return 0.6;
+        case 'squall':
+          return 0.25;
+      }
+      return 0;
+    case 'bossPhase':
+      return 1.2;
+    case 'surface':
+      return 0.3;
+    case 'attack':
+      return e.intent.kind === 'lob' ? 0.35 : e.intent.kind === 'flood' ? 0.3 : 0;
+    default:
+      return 0;
+  }
+}
+
+/** A group's length: its longest event. */
+export function groupDuration(events: readonly GameEvent[]): number {
+  let d = 0;
+  for (const e of events) d = Math.max(d, fxDuration(e));
+  return d;
+}
