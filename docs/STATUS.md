@@ -15,15 +15,15 @@
 | Lane | Branch | State | Last hash |
 |---|---|---|---|
 | foundation, render-spike, rules-spec | (wave 0) | merged | 258d64e, 4efa5aa, f44f9d7 |
-| rules-core | ws/rules-core | merged | 608aeed |
+| rules-core | ws/rules-core | merged (follow-up running: glass economy) | 608aeed, 0664c4c |
 | content | ws/content | merged | 06255d4 (+ D-015 3e1eb4f) |
 | controller | ws/controller | merged | 836020a |
 | board | ws/board | running | |
 | units | ws/units | merged | 33c4039 |
-| fx | ws/fx | running | |
-| hud | ws/hud | running | |
+| fx | ws/fx | merged | 95ef12d |
+| hud | ws/hud | merged (follow-up queued: layout) | 8e14efa |
 | audio | ws/audio | merged | 99f1f77 |
-| battle | ws/battle | running | |
+| battle | ws/battle | returned: merge held, bot event-shadow test red on merged main | b35bc4d |
 | mobile-shell | ws/mobile-shell | merged | c303391 |
 
 ### Critic notes queued (wave 1)

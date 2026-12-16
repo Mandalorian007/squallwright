@@ -5,7 +5,7 @@
  * answers `toScreen`. Picking, selection, previews and see-through are no-ops. Never shipped:
  * only src/scenes/dev/fx.ts imports it.
  */
-import { mat4, type Scene } from '@thunderclap-engine/engine/core';
+import { mat4 } from '@thunderclap-engine/engine/core';
 import { box, cylinder, extrude, icosphere } from '@thunderclap-engine/engine/geom';
 import {
   createStandardMaterial,
@@ -339,10 +339,12 @@ export function createStandIn(ctx: SwCtx): StandIn {
 
   const pt = { x: 0, y: 0, z: 0 };
   const clear = linearRgb(HEX.deepSea);
-  const core = {} as Scene;
+  const core = retainedCore(renderer);
 
   return {
     core,
+    // The stand-in has a fixed camera; the board lane's render layer provides the real one.
+    camera: { zoom: 1, focus() {}, panBy() {}, zoomAt() {} },
     tileTop,
     setInset(right: number, bottom: number) {
       insetR = Math.min(0.6, Math.max(0, right));
