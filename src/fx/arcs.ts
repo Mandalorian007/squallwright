@@ -18,6 +18,7 @@ const REJAG = 0.05;
 const HOT = 7;
 const FLAG_JUMP = 1;
 const FLAG_PULL = 2;
+const CHARGE = C.charge;
 
 export class Arcs {
   private readonly d = new Float32Array(MAX * STRIDE);
@@ -71,7 +72,9 @@ export class Arcs {
 
   private rejag(o: number): void {
     const d = this.d;
-    const len = Math.hypot(d[o + 3]! - d[o]!, d[o + 5]! - d[o + 2]!);
+    const lx = d[o + 3]! - d[o]!;
+    const lz = d[o + 5]! - d[o + 2]!;
+    const len = Math.sqrt(lx * lx + lz * lz);
     const j = Math.min(0.2, 0.09 + len * 0.05);
     for (let s = 0; s < SEGS - 1; s++) {
       const p = o + HEAD + s * 3;
@@ -86,9 +89,9 @@ export class Arcs {
     if (t < 0) return 0;
     const k = t / life;
     if (k >= 1) return 0;
-    const head = t < 0.1 ? 1 : (1 - k) * (1 - k);
-    const flicker = 0.75 + 0.25 * Math.sin(t * 90);
-    return head * flicker;
+    // A smooth fade, no brightness flicker (WCAG 2.3.1, fx2): the crackle is in the shape
+    // (`rejag`), which moves the light about without flashing it.
+    return t < 0.1 ? 1 : (1 - k) * (1 - k);
   }
 
   update(dt: number): void {
@@ -135,7 +138,11 @@ export class Arcs {
 
   render(glow: Batch): void {
     const d = this.d;
-    const [cr, cg, cb] = C.charge;
+    const v = glow.v;
+    v[6] = CHARGE[0];
+    v[7] = CHARGE[1];
+    v[8] = CHARGE[2];
+    v[9] = 1;
     for (let i = 0; i < this.n; i++) {
       const o = i * STRIDE;
       if (d[o + 8]! > 0) continue;
@@ -157,7 +164,8 @@ export class Arcs {
       let px = ax;
       let py = ay;
       let pz = az;
-      const thick = 0.028 + 0.018 * w;
+      v[10] = HOT * w;
+      v[11] = 0.028 + 0.018 * w;
       for (let s = 1; s <= SEGS; s++) {
         const t = s / SEGS;
         let x = ax + (bx - ax) * t;
@@ -169,7 +177,13 @@ export class Arcs {
           y += d[p + 1]!;
           z += d[p + 2]!;
         }
-        glow.seg(px, py, pz, x, y, z, thick, cr, cg, cb, 1, HOT * w);
+        v[0] = px;
+        v[1] = py;
+        v[2] = pz;
+        v[3] = x;
+        v[4] = y;
+        v[5] = z;
+        glow.seg();
         px = x;
         py = y;
         pz = z;
