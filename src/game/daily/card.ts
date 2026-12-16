@@ -1,11 +1,13 @@
 // The Daily Squall's result card (DOM): outcome, the day's numbers, the share text with a Copy
 // button, and the streaks. The dev scene shows it, and the battle scene can mount the same card
 // over its result screen. Phone-first: 44 px targets, palette colours only; the caller places it
-// inside the safe area.
+// inside the safe area. Its words come from `text.daily` (src/content/data/text.json).
 
+import { loadContent } from '../../content';
+import type { DailyText } from '../../content/types';
 import { PALETTE as P } from '../palette';
 import type { DailyResult, Streaks } from './record';
-import { type CopyOutcome, copyText, outcomeWords, shareText } from './share';
+import { type CopyOutcome, copyText, shareText } from './share';
 
 const CSS = `
 .swdc { box-sizing: border-box; width: 100%; max-width: 420px; padding: 14px 16px 16px;
@@ -47,6 +49,8 @@ export interface DailyCardOptions {
   action?: { label: string; run: () => void } | null;
   /** Injected for tests. */
   copy?: (text: string) => Promise<CopyOutcome>;
+  /** The card's words. Default: `text.daily` from the content pack. */
+  words?: DailyText;
 }
 
 export interface DailyCard {
@@ -56,7 +60,27 @@ export interface DailyCard {
   dispose(): void;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const count = (line: string, n: number) => line.replace('{n}', String(n));
+
+/** The streak line from `text.daily.streak`, plus the tries when there was more than one. */
+export function streakLine(w: DailyText, st: Streaks | null | undefined, attempts = 1): string {
+  const bits: string[] = [];
+  if (st) {
+    bits.push(
+      st.played <= 0
+        ? w.streak.none
+        : st.played === 1
+          ? w.streak.one
+          : count(w.streak.many, st.played),
+    );
+    if (st.won >= 2) bits.push(count(w.streak.won, st.won));
+  }
+  if (attempts > 1)
+    bits.push(
+      `Your ${w.labels.best.toLowerCase()} of ${attempts} ${w.labels.attempts.toLowerCase()}.`,
+    );
+  return bits.join(' ');
+}
 
 /** Build the card into `parent`. Adds its style sheet once per document. */
 export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): DailyCard {
@@ -68,6 +92,7 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     doc.head.append(style);
   }
   const r = opts.result;
+  const w = opts.words ?? loadContent().text.daily;
   const text = shareText(r, opts.number);
   const el = doc.createElement('section');
   el.className = 'swdc';
@@ -89,9 +114,9 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     el,
     'p',
     'swdc__kicker',
-    `Daily Squall${opts.number >= 1 ? ` #${opts.number}` : ''} · ${r.date}`,
+    `${w.title}${opts.number >= 1 ? ` #${opts.number}` : ''} · ${r.date}`,
   );
-  const title = add(el, 'h2', 'swdc__title', outcomeWords(r));
+  const title = add(el, 'h2', 'swdc__title', w.outcomes[r.reason]);
   title.dataset.won = String(r.won);
 
   const stats = add(el, 'div', 'swdc__stats');
@@ -100,15 +125,15 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     add(s, 'b', '', value);
     add(s, 'span', '', label);
   };
-  stat(r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`, 'Turns');
-  stat(`${r.glass}/${r.glassMax}`, 'Glass');
-  stat(`${r.housesSaved}/${r.houses}`, 'Houses');
+  stat(r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`, w.labels.turns);
+  stat(`${r.glass}/${r.glassMax}`, w.labels.glass);
+  stat(`${r.housesSaved}/${r.houses}`, w.labels.houses);
 
   const share = add(el, 'pre', 'swdc__share', text);
   share.dataset.testid = 'daily-share';
 
   const row = add(el, 'div', 'swdc__row');
-  const copyBtn = add(row, 'button', '', 'Copy');
+  const copyBtn = add(row, 'button', '', w.share);
   copyBtn.type = 'button';
   copyBtn.dataset.testid = 'daily-copy';
   const note = doc.createElement('span');
@@ -120,14 +145,14 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     void copy(text).then((how) => {
       if (!alive) return;
       if (how === 'manual') {
-        note.textContent = 'Select the text to copy it.';
+        note.textContent = w.manual;
         const range = doc.createRange();
         range.selectNodeContents(share);
         const sel = doc.getSelection();
         sel?.removeAllRanges();
         sel?.addRange(range);
       } else {
-        note.textContent = 'Copied.';
+        note.textContent = w.copied;
       }
     });
   });
@@ -139,13 +164,8 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   }
   row.append(note);
 
-  const st = opts.streaks;
-  if (st || (opts.attempts ?? 1) > 1) {
-    const bits: string[] = [];
-    if (st) bits.push(`Streak: ${plural(st.played, 'day')} played`, `${st.won} won`);
-    if ((opts.attempts ?? 1) > 1) bits.push(`best of ${opts.attempts} tries`);
-    add(el, 'p', 'swdc__streak', `${bits.join(' · ')}.`);
-  }
+  const streak = streakLine(w, opts.streaks, opts.attempts ?? 1);
+  if (streak) add(el, 'p', 'swdc__streak', streak);
 
   parent.append(el);
   return {

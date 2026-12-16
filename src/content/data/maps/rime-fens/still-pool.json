@@ -4,45 +4,45 @@
   "region": "rime-fens",
   "kind": "boss",
   "rows": [
-    "ggggrggg",
-    "ghgggghg",
-    "gwiiiiwg",
-    "gwiggiwg",
-    "gwiggiwg",
-    "gwiiiiwg",
-    "ggggggrg",
-    "gghggggg"
+    "hggrgggg",
+    "gggggggg",
+    "gwwwwwwg",
+    "giggggig",
+    "ggggwggg",
+    "ggiiwigg",
+    "ggggggrh",
+    "hggggggg"
   ],
   "deploy": [
     {
-      "x": 0,
-      "y": 6
-    },
-    {
       "x": 1,
       "y": 6
     },
     {
-      "x": 0,
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 1,
       "y": 7
     },
     {
-      "x": 1,
+      "x": 2,
       "y": 7
     }
   ],
   "spawnZone": [
     {
-      "x": 0,
-      "y": 0
-    },
-    {
-      "x": 3,
+      "x": 6,
       "y": 0
     },
     {
       "x": 7,
       "y": 0
+    },
+    {
+      "x": 0,
+      "y": 3
     },
     {
       "x": 7,
@@ -50,35 +50,37 @@
     },
     {
       "x": 7,
-      "y": 6
-    },
-    {
-      "x": 5,
       "y": 7
     },
     {
-      "x": 7,
+      "x": 4,
       "y": 7
-    },
-    {
-      "x": 0,
-      "y": 3
     }
   ],
   "units": [
     {
-      "def": "maelstrom",
-      "x": 3,
-      "y": 3
+      "def": "singer",
+      "x": 2,
+      "y": 2
+    },
+    {
+      "def": "singer",
+      "x": 5,
+      "y": 2
+    },
+    {
+      "def": "singer",
+      "x": 4,
+      "y": 5
     },
     {
       "def": "beetle",
-      "x": 5,
-      "y": 6
+      "x": 6,
+      "y": 7
     }
   ],
-  "spawnSchedule": [0],
+  "spawnSchedule": [1, 0],
   "turnLimit": 0,
-  "blurb": "The Maelstrom turns in a ring of ice. Push the Drowned onto the ice and they skate into its mouth.",
-  "teaches": "The ring is all ice, so a push toward the Maelstrom from the moat skates straight into the mouth. Frost turns the moat to more ice; wrights must stay off the ring."
+  "blurb": "The Choir sings in the still pool: three Drowned voices that flood the fen, then freeze it.",
+  "teaches": "Three singers stand in the water and never move. On odd turns they flood, on even turns they freeze water to ice. Water carries lightning between them, so one bolt can reach the whole Choir while they are linked. Strike before the frost cuts the links."
 }
