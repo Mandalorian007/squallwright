@@ -36,6 +36,7 @@
  *   silhouette: boolean;                             // solid black, no glow (dev)
  *   xray: boolean;                                   // hidden units show through (default on)
  *   setXray(id: string, on: boolean): void;          // leave one unit out of the x-ray
+ *   setFade(id: string, alpha: number): void;        // ghost a unit that hides another (1 = solid)
  *   readonly drawCalls: number;                      // batches issued last render
  *   readonly triangles: number;                      // triangles issued last render
  *   update(dt: number): void;
@@ -159,6 +160,13 @@ export interface UnitModels {
   xray: boolean;
   /** Leave one unit out of the x-ray (a ghost, a preview, a unit the board fades). Default on. */
   setXray(id: string, on: boolean): void;
+  /**
+   * Ghost a unit that stands in front of something the player needs to see (the board's
+   * occlusion fade). `alpha` 1 is solid (the default), lower lets the scene show through; the
+   * unit eases to it over about a fifth of a second. A ghosted unit is drawn blended, without
+   * depth, so what it hides is seen through it and is not x-rayed.
+   */
+  setFade(id: string, alpha: number): void;
   readonly drawCalls: number;
   readonly triangles: number;
   update(dt: number): void;
@@ -237,6 +245,9 @@ interface Rec {
   world: number;
   /** Shown through whatever hides it. */
   xray: boolean;
+  /** Opacity now and where it is easing to (`setFade`). */
+  fade: number;
+  fadeTo: number;
   // Per-frame output.
   root: Float32Array;
   joints: Float32Array;
@@ -254,6 +265,8 @@ interface Group {
   matrices: Float32Array;
   params: Float32Array;
   count: number;
+  /** The same group for ghosted units (`setFade`), drawn blended. */
+  ghost: { matrices: Float32Array; params: Float32Array; count: number };
 }
 
 const ease = (k: number) => k * k * (3 - 2 * k);
@@ -292,6 +305,15 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     alphaMode: 'blend',
   });
 
+  /** Ghosted units (`setFade`): the same matte surface, blended. */
+  const ghost: Material = createStandardMaterial(renderer, {
+    label: 'units-ghost',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 0.82,
+    metallic: 0,
+    alphaMode: 'blend',
+  });
+
   const groups: Record<ModelKind, Group[]> = {} as Record<ModelKind, Group[]>;
   const meshes: Mesh[] = [];
   for (const kind of MODEL_KINDS) {
@@ -307,6 +329,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         matrices: new Float32Array(cap * AFFINE_FLOATS),
         params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
         count: 0,
+        ghost: {
+          matrices: new Float32Array(cap * AFFINE_FLOATS),
+          params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
+          count: 0,
+        },
       };
     });
   }
@@ -434,6 +461,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         woundK: 0,
         world: tick[CLOCK]!,
         xray: true,
+        fade: 1,
+        fadeTo: 1,
         root: affine(),
         joints: new Float32Array(n * AFFINE_FLOATS),
         local: affine(),
@@ -598,6 +627,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       get(id).xray = on;
     },
 
+    setFade(id, alpha) {
+      const r = recs.get(id);
+      if (r) r.fadeTo = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+    },
+
     busy(id) {
       const r = get(id);
       return r.moving || r.act >= 0 || r.hit >= 0 || (r.die >= 0 && !r.dead);
@@ -682,7 +716,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       // Indexed loops throughout: for-of iterators cost ~5 KB a frame here (perf lane).
       for (let ki = 0; ki < MODEL_KINDS.length; ki++) {
         const gl = groups[MODEL_KINDS[ki]!];
-        for (let gi = 0; gi < gl.length; gi++) gl[gi]!.count = 0;
+        for (let gi = 0; gi < gl.length; gi++) {
+          gl[gi]!.count = 0;
+          gl[gi]!.ghost.count = 0;
+        }
       }
       shell.count = 0;
       mire.count = 0;
@@ -705,20 +742,26 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           tint[1] = (1 - 0.12 * f) * (1 + flash * 0.9);
           tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
         }
-        tint[3] = 1;
+        // A ghosted unit goes to its groups' blended batches (never in the silhouette view).
+        const ghosted = !sil && r.fade < 0.995;
+        tint[3] = ghosted ? r.fade : 1;
         for (let gi = 0; gi < gs.length; gi++) {
           const g = gs[gi]!;
-          const i = g.count++;
+          const b = ghosted ? g.ghost : g;
+          const i = b.count++;
           for (let k = 0; k < AFFINE_FLOATS; k++) {
-            g.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
+            b.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
           }
-          ip.emissive = sil || g.power === 0 ? 0 : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f);
-          writeInstanceParams(g.params, i * INSTANCE_PARAM_FLOATS, ip);
+          ip.emissive =
+            sil || g.power === 0
+              ? 0
+              : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f) * (ghosted ? r.fade : 1);
+          writeInstanceParams(b.params, i * INSTANCE_PARAM_FLOATS, ip);
         }
         const e = r.spec.extent;
         // The x-ray: standing units only (not one dying or going over the edge). Its box is the
         // unit's tile column, a hair inside the tile so a bank or a wall on the edge counts.
-        if (seeThrough && r.xray && r.die < 0 && r.fall === 0) {
+        if (seeThrough && r.xray && !ghosted && r.die < 0 && r.fall === 0) {
           xbox[0] = r.x;
           xbox[1] = r.z;
           xbox[2] = r.y + Math.min(0, e.minY) - 0.05;
@@ -768,10 +811,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         const gl = groups[MODEL_KINDS[ki]!];
         for (let gi = 0; gi < gl.length; gi++) {
           const g = gl[gi]!;
-          if (g.count === 0) continue;
-          frame.meshes(g.mesh, solid, g);
-          draws++;
-          tris += g.triangles * g.count;
+          if (g.count > 0) {
+            frame.meshes(g.mesh, solid, g);
+            draws++;
+            tris += g.triangles * g.count;
+          }
+          if (g.ghost.count > 0) {
+            frame.meshes(g.mesh, ghost, g.ghost);
+            draws++;
+            tris += g.triangles * g.ghost.count;
+          }
         }
       }
       if (mire.count > 0) {
@@ -821,6 +870,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     r.freezeK = Math.min(1, Math.max(0, r.freezeK + (r.frozen ? dt : -dt) * 5));
     r.mireK = Math.min(1, Math.max(0, r.mireK + (r.mired ? dt : -dt) * 4));
     r.chargeK += (r.charge - r.chargeK) * Math.min(1, dt * 6);
+    if (r.fade !== r.fadeTo) {
+      r.fade += (r.fadeTo - r.fade) * Math.min(1, dt * 12);
+      if (Math.abs(r.fade - r.fadeTo) < 0.005) r.fade = r.fadeTo;
+    }
     r.woundK = Math.min(1, Math.max(0, r.woundK + (r.wounded ? dt : -dt) * 2.5));
     const frozen = r.frozen;
     // Facing.
