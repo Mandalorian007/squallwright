@@ -569,11 +569,18 @@ const ATTACK_KEYS: Record<string, readonly string[]> = {
   none: [],
 };
 
+/** Optional attack keys (bosses lane, R-12.x proposals): the Choir's frost, the Anchor's drag. */
+const ATTACK_OPTIONAL: Record<string, readonly string[]> = {
+  flood: ['frost'],
+  line: ['drag'],
+};
+
 function checkUnit(c: Check, id: string, v: unknown): void {
   const p = `units.${id}`;
   const u = c.obj(v, p);
   if (!u) return;
-  c.keys(u, p, UNIT_KEYS);
+  // `conductive` (bosses lane, R-12.x proposal): optional.
+  c.keys(u, p, UNIT_KEYS, ['conductive']);
   if (u.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
   c.label(u.name, `${p}.name`);
   c.oneOf(u.side, `${p}.side`, ['wright', 'drowned'] as const);
@@ -584,13 +591,16 @@ function checkUnit(c: Check, id: string, v: unknown): void {
   for (const f of ['braced', 'flier', 'boss', 'drinksLightning'] as const)
     c.bool(u[f], `${p}.${f}`);
   if (u.freezable !== undefined) c.bool(u.freezable, `${p}.freezable`);
+  if (u.conductive !== undefined && c.bool(u.conductive, `${p}.conductive`))
+    if (u.conductive === true && u.boss !== true)
+      c.fail(`${p}.conductive`, 'only bosses are marked conductive');
   if (u.nextPhase !== null && typeof u.nextPhase !== 'string')
     c.fail(`${p}.nextPhase`, 'must be a unit id or null');
 
   const atk = c.obj(u.attack, `${p}.attack`);
   if (atk && c.oneOf(atk.kind, `${p}.attack.kind`, Object.keys(ATTACK_KEYS))) {
     const q = `${p}.attack`;
-    c.keys(atk, q, ['kind', ...(ATTACK_KEYS[atk.kind] ?? [])]);
+    c.keys(atk, q, ['kind', ...(ATTACK_KEYS[atk.kind] ?? [])], ATTACK_OPTIONAL[atk.kind] ?? []);
     switch (atk.kind) {
       case 'melee':
         c.int(atk.damage, `${q}.damage`, 1);
@@ -607,11 +617,13 @@ function checkUnit(c: Check, id: string, v: unknown): void {
       case 'flood':
         c.oneOf(atk.size, `${q}.size`, [2] as const);
         c.int(atk.reach, `${q}.reach`, 1, BOARD);
+        if (atk.frost !== undefined) c.bool(atk.frost, `${q}.frost`);
         break;
       case 'line':
         c.int(atk.length, `${q}.length`, 1, BOARD);
         c.int(atk.damage, `${q}.damage`, 0);
         c.bool(atk.dig, `${q}.dig`);
+        if (atk.drag !== undefined) c.int(atk.drag, `${q}.drag`, 0, BOARD);
         break;
       case 'strikes':
         c.int(atk.count, `${q}.count`, 1);

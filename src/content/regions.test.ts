@@ -21,12 +21,6 @@ const near = (x: number, y: number): [number, number][] => [
   [x, y + 1],
   [x - 1, y],
 ];
-const DIRS: [number, number][] = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-];
 
 /**
  * Where a unit pushed one tile from (x, y) in (dx, dy) ends up, by terrain alone (R-6: ice slides
@@ -50,11 +44,15 @@ function pushEnd(m: MapEntry, x: number, y: number, dx: number, dy: number): str
 const REGIONS = {
   'gale-cliffs': {
     boss: 'blowhole',
+    bossDef: 'anchor',
+    bosses: 1,
     pool: ['sea-wall', 'the-stair', 'windbreak', 'needles', 'the-light'],
     deck: { rain: 2, gust: 5, frost: 1, squall: 2, fog: 1, calm: 2 },
   },
   'rime-fens': {
     boss: 'still-pool',
+    bossDef: 'singer',
+    bosses: 3,
     pool: ['lantern-mere', 'ice-road', 'floodmeadow', 'reed-maze', 'black-ice'],
     deck: { rain: 2, gust: 2, frost: 4, squall: 1, fog: 2, calm: 2 },
   },
@@ -69,10 +67,11 @@ describe('the new regions (D-013)', () => {
       expect(Object.fromEntries(r.deck.map((d) => [d.kind, d.count]))).toEqual(want.deck);
       for (const mid of r.mapPool) expect(map(mid)).toMatchObject({ region: id, kind: 'battle' });
     });
-    test(`${id}: the boss map is the Maelstrom on new terrain (stand-in until M3)`, () => {
+    test(`${id}: the boss map is the region's own boss on new terrain (M3, bosses lane)`, () => {
       const b = map(want.boss);
       expect(b).toMatchObject({ region: id, kind: 'boss', turnLimit: 0 });
-      expect(b.units.filter((u) => u.def === 'maelstrom')).toHaveLength(1);
+      expect(b.units.filter((u) => u.def === 'maelstrom')).toHaveLength(0);
+      expect(b.units.filter((u) => u.def === want.bossDef)).toHaveLength(want.bosses);
       expect(b.rows.join('/')).not.toBe(map('the-eye').rows.join('/'));
     });
   }
@@ -150,17 +149,13 @@ describe('Gale Cliffs: each map is about the wind and the edge', () => {
     expect(pushEnd(m, 1, 2, 1, 0)).toBe('fall');
   });
 
-  test('blowhole: cliffs on the edges and the mouth in the middle, houses out of its ring', () => {
+  test('blowhole: cliffs on the edges, the Anchor in the middle, a house on one chain line', () => {
     const m = map('blowhole');
-    const boss = m.units.find((u) => u.def === 'maelstrom')!;
+    const boss = m.units.find((u) => u.def === 'anchor')!;
     expect(mapStats(m).chasm).toBeGreaterThanOrEqual(6);
-    m.rows.forEach((r, y) => {
-      [...r].forEach((t, x) => {
-        if (t !== 'h') return;
-        const ring = x >= boss.x - 1 && x <= boss.x + 2 && y >= boss.y - 1 && y <= boss.y + 2;
-        expect(ring, `house (${x},${y})`).toBe(false);
-      });
-    });
+    // The chain runs west along the Anchor's top row: the house there must be blocked each turn.
+    expect(at(m, boss.x - 2, boss.y)).toBe('h');
+    expect(at(m, boss.x - 1, boss.y)).toBe('g');
   });
 });
 
@@ -209,20 +204,14 @@ describe('Rime Fens: each map is about frost, ice and freezing', () => {
     expect(m.rows.slice(0, 6).join('')).not.toContain('h'); // the houses wait south of the pond
   });
 
-  test('still-pool: the ring is ice, so a push toward the mouth from the moat skates in', () => {
+  test('still-pool: the Choir stands in the pool; two singers share water, one stands apart', () => {
     const m = map('still-pool');
-    const boss = m.units.find((u) => u.def === 'maelstrom')!;
-    for (let y = boss.y - 1; y <= boss.y + 2; y++)
-      for (let x = boss.x - 1; x <= boss.x + 2; x++) {
-        const inner = x >= boss.x && x <= boss.x + 1 && y >= boss.y && y <= boss.y + 1;
-        if (!inner) expect(at(m, x, y), `(${x},${y})`).toBe('i');
-      }
-    for (const [dx, dy] of DIRS) {
-      // From the moat tile two out from the mouth's edge, one push carries a unit to the mouth.
-      const x = dx === 0 ? boss.x : dx > 0 ? boss.x + 3 : boss.x - 2;
-      const y = dy === 0 ? boss.y : dy > 0 ? boss.y + 3 : boss.y - 2;
-      expect(pushEnd(m, x, y, -dx, -dy), `from (${x},${y})`).toBe('g'); // footprint ground
-    }
+    const singers = m.units.filter((u) => u.def === 'singer');
+    for (const u of singers) expect(at(m, u.x, u.y), `(${u.x},${u.y})`).toBe('w');
+    const [a, b] = singers;
+    expect(a!.y).toBe(b!.y);
+    for (let x = a!.x; x <= b!.x; x++) expect(at(m, x, a!.y)).toBe('w');
+    expect(mapStats(m).ice).toBeGreaterThanOrEqual(4);
   });
 });
 
@@ -278,14 +267,14 @@ describe('the run route: three free regions, then the Bay', () => {
     }
   });
 
-  test('the Reedwater boss is the Maelstrom by the leat, lighter than the Eye', () => {
+  test('the Reedwater boss is the Dredger north of the leat, lighter than the Eye', () => {
     const m = map('mill-dam');
     expect(m).toMatchObject({ region: 'reedwater', kind: 'boss', turnLimit: 0 });
-    expect(m.units.filter((u) => u.def === 'maelstrom')).toHaveLength(1);
+    expect(m.units.filter((u) => u.def === 'dredger')).toHaveLength(1);
     expect(m.rows[4]).toBe('gwwwwwwg'); // the leat, one line of water across the board
-    const boss = m.units.find((u) => u.def === 'maelstrom')!;
-    // The leat runs just south of the ring, so a push north from its middle lands in the ring.
-    expect(boss.y + 2 + 1).toBe(4);
+    const boss = m.units.find((u) => u.def === 'dredger')!;
+    // The Dredger starts north of the leat, a move away from wading into it.
+    expect(boss.y).toBeLessThan(4);
     const eye = mapStats(map('the-eye'));
     const dam = mapStats(m);
     expect(dam.drowned + dam.spawns).toBeLessThanOrEqual(eye.drowned + 2);

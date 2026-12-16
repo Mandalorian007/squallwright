@@ -59,7 +59,7 @@
   ],
   "units": [
     {
-      "def": "maelstrom",
+      "def": "dredger",
       "x": 3,
       "y": 1
     },
@@ -71,8 +71,8 @@
   ],
   "spawnSchedule": [0, 1, 0],
   "turnLimit": 0,
-  "blurb": "The Maelstrom broke through the mill dam. The Drowned must wade the leat to reach the village.",
-  "teaches": "The leat (row 4) is one long line of water between the spawns and the houses. A bolt anywhere on it hits everyone wading, and a push north from its middle puts a Drowned in the Maelstrom's ring to be eaten. Frost turns the leat to ice, and then a push along it slides. Lighter than the Eye: one beetle, and one more on turn 2.",
+  "blurb": "The Dredger broke the mill dam. It digs new channels toward the village, and the Drowned wade in after it.",
+  "teaches": "The Dredger digs a line of three each turn: ground becomes water, and anything in the line takes 1. Water conducts, and so does the Dredger while it stands in it: a bolt on the leat runs through everyone wading, the Dredger too. Its own channels are the way to reach it.",
   "enemyPool": [
     {
       "def": "beetle",
