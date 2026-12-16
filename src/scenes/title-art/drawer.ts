@@ -31,6 +31,11 @@ export class TitleDrawer extends Drawer {
     this.params.receiveShadow = on;
   }
 
+  /** The light-layer mask of the next meshes (the base Drawer's own params never reach here). */
+  override set layers(mask: number) {
+    this.params.layers = mask;
+  }
+
   /** A transform turned `rotY` about y, for a mesh that never turns (see `meshTurned`). */
   static turned(rotY: number): Transform {
     return new Transform().setQuaternion(0, Math.sin(rotY / 2), 0, Math.cos(rotY / 2));
