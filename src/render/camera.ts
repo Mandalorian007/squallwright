@@ -431,6 +431,11 @@ export class BoardCamera {
     return screenRay(this.camera, px / this.cw, py / this.ch, this.ray);
   }
 
+  /** A tile's width across its diamond at zoom 1, CSS px (0 before the first fit). */
+  get tileBasePx(): number {
+    return this.u0 > 0 ? Math.SQRT2 / this.u0 : 0;
+  }
+
   /** The on-screen size of one tile's top (CSS px across its diamond, x and y). */
   tileSizePx(): { w: number; h: number } {
     // A tile's top diamond spans sqrt(2) view units across and sqrt(2)·sin(pitch) down.

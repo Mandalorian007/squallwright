@@ -442,7 +442,9 @@ ${PL} .sw-abil__move { padding: 2px 5px; }
 ${PL} .sw-abil__confirm { font-size: 13px; padding: 2px; min-height: 44px; }
 ${PL} .sw-ctl { height: 100%; gap: 4px; }
 ${PL} .sw-ctl .sw-hb { font-size: 12px; line-height: 1; padding: 2px; min-width: 44px; }
-${PL} .sw-ctl__lines { align-items: center; text-align: center; }
+${PL} .sw-ctl__lines { align-items: center; text-align: center; line-height: 1; }
+${PL} .sw-ctl__sub { line-height: 1.05; }
+${PL} .sw-abtn__stat { white-space: normal; }
 ${PL} .sw-end { height: 100%; justify-content: flex-end; }
 ${PL} .sw-end__btn { min-height: 50px; flex: none; }
 ${PL} .sw-end__fc { font-size: 11px; line-height: 1.2; background: ${CARD_BG}; border-radius: 4px; padding: 1px 3px; }

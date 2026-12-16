@@ -261,6 +261,7 @@ export function createRender(ctx: SwCtx): BoardView {
   // The aim zoom (board5): after a touch select has focused a wright, the camera frames her and
   // every tile lit for her (reach, then an armed ability's targets), so none is off screen. A
   // pinch or a drag hands the camera back to the player until the next select.
+  const AIM_COMFORT_PX = 56;
   let aimTile: Coord | null = null;
   let aimZoom = 1.5;
   const aim = (): void => {
@@ -280,7 +281,11 @@ export function createRender(ctx: SwCtx): BoardView {
         cam.aimAdd(space.wx(c.x), space.wz(c.y));
       }
     }
-    cam.aimFrame(Math.min(aimZoom, Math.max(1, cam.focusCap())));
+    // Tiles already a comfortable size (phone landscape, desktop): the select focus's own cap
+    // holds, and a board that fills its space does not move. Small tiles (portrait): zoom in as
+    // far as the lit tiles allow.
+    const comfy = cam.tileBasePx >= AIM_COMFORT_PX;
+    cam.aimFrame(comfy ? Math.min(aimZoom, cam.focusCap()) : aimZoom);
   };
 
   // GPU budget on phones and tablets: the scene renders at most PHONE_DPR device px per CSS

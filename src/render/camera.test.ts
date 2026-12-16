@@ -85,4 +85,47 @@ describe('BoardCamera fit', () => {
     // Portrait: the free rect's sides are the screen's edges, and the cap still holds (input3).
     expect(fitted(CASES[3]).cam.focusCap()).toBe(1);
   });
+
+  it('the aim zoom frames the lit tiles and never puts one off screen (board5)', () => {
+    const c = CASES[3];
+    const { cam, at } = fitted(c);
+    const base = cam.tileSizePx().w;
+    // A wright near the left corner and four tiles round her.
+    const tiles = [
+      [-2.5, 2.5],
+      [-3.5, 2.5],
+      [-1.5, 2.5],
+      [-2.5, 1.5],
+      [-2.5, 3.5],
+    ] as const;
+    cam.aimBegin();
+    for (const [x, z] of tiles) cam.aimAdd(x, z);
+    cam.aimFrame(1.6);
+    cam.settle();
+    cam.fit(c.cw, c.ch, c.free);
+    expect(cam.zoom).toBeCloseTo(1.6);
+    expect(cam.tileSizePx().w).toBeGreaterThan(base * 1.5);
+    const f = c.free;
+    for (const [x, z] of tiles) {
+      for (const [dx, dz] of [
+        [-0.5, -0.5],
+        [0.5, -0.5],
+        [-0.5, 0.5],
+        [0.5, 0.5],
+      ] as const) {
+        const p = at(x + dx, 0, z + dz);
+        expect(p.x).toBeGreaterThanOrEqual(f.x - 0.5);
+        expect(p.x).toBeLessThanOrEqual(f.x + f.width + 0.5);
+        expect(p.y).toBeGreaterThanOrEqual(f.y + c.band - 0.5);
+        expect(p.y).toBeLessThanOrEqual(f.y + f.height + 0.5);
+      }
+    }
+    // Tiles from corner to corner: no zoom can hold them, so the whole board shows.
+    cam.aimBegin();
+    cam.aimAdd(-3.5, 3.5);
+    cam.aimAdd(3.5, -3.5);
+    cam.aimFrame(1.6);
+    cam.settle();
+    expect(cam.zoom).toBe(1);
+  });
 });
