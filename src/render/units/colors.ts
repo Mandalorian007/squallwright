@@ -1,0 +1,60 @@
+/**
+ * The units' colours. The palette (game/palette.ts) and the design's supporting colours
+ * (docs/design.md: Drowned body, eye glow, ice, gale) come first; the wrights' own colours are
+ * from their model notes. The few material tones the notes need and the palette lacks (copper,
+ * brass, skin, dark leather) are muted to sit in the dark wet slate (D-010) and are listed in the
+ * units Log as a palette request.
+ */
+import { linearRgb, PALETTE } from '../../game/palette';
+
+export const UNIT_HEX = {
+  // Palette.
+  deepSea: PALETTE.deepSea,
+  slate: PALETTE.slate,
+  moss: PALETTE.moss,
+  tide: PALETTE.tide,
+  bone: PALETTE.bone,
+  whitewash: PALETTE.whitewash,
+  charge: PALETTE.charge,
+  rime: PALETTE.rime,
+  outline: PALETTE.outline,
+  // docs/design.md supporting colours.
+  drownedBody: '#22302f',
+  drownedEye: '#86f5e8',
+  ice: '#c4e6f3',
+  gale: '#d3efe4',
+  roof: '#46525c',
+  // The wrights' colours (docs/design.md).
+  wren: '#f2d98c',
+  osric: '#cfeee2',
+  hesper: '#a8e1ff',
+  // Material tones from the model notes, muted.
+  mustard: '#c9a04a',
+  mustardDark: '#8f6f2c',
+  copper: '#b0673a',
+  brass: '#a88540',
+  skin: '#b89a84',
+  leather: '#2b2724',
+  cloth: '#3d4a4c',
+  clothDark: '#263133',
+  canvas: '#8d8672',
+  rope: '#a48c5e',
+  sail: '#bcd8cb',
+  cloak: '#4b6375',
+  cloakDark: '#33465a',
+  fur: '#c9c0a8',
+  wood: '#4a3b2c',
+  glass: '#26393b',
+  iron: '#4a5450',
+  rust: '#6a4a36',
+  bile: '#4d6a3a',
+  silt: '#5d5a46',
+} as const;
+
+export type UnitHex = keyof typeof UNIT_HEX;
+
+/** Linear RGBA for a unit colour (vertex colours are linear). */
+export function lin4(hex: string, a = 1): [number, number, number, number] {
+  const c = linearRgb(hex);
+  return [c.r, c.g, c.b, a];
+}

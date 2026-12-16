@@ -34,7 +34,7 @@ export type WrightId = 'wren' | 'osric' | 'hesper';
 /** Content ids. Strings so content can grow without a contract change. */
 export type UnitDefId = string; // 'wren' | 'osric' | 'hesper' | 'beetle' | 'spitter' | ...
 export type AbilityId = 'bolt' | 'gust' | 'draft' | 'rime';
-export type UpgradeId = 'arc' | 'grounded' | 'squall' | 'crosswind' | 'shatter' | 'glacier';
+export type UpgradeId = 'arc' | 'grounded' | 'headwind' | 'crosswind' | 'shatter' | 'glacier';
 export type MapId = string;
 export type RegionId = string; // 'reedwater' | 'gale-cliffs' | 'rime-fens' | 'drowned-bay'
 
@@ -454,6 +454,8 @@ export interface UnitDef {
   boss: boolean;
   /** Lightning feeds it instead of hurting it; chains stop on it (Siphon). */
   drinksLightning: boolean;
+  /** Rime can freeze it. Absent means true; the Engine sets false (R-11, D-015). */
+  freezable?: boolean;
   attack: AttackDef;
   /** Wrights: their abilities. */
   abilities: AbilityId[];
@@ -501,6 +503,12 @@ export interface MapDef {
   spawnSchedule: number[];
   /** 5 for regular battles, 0 for boss/final. */
   turnLimit: number;
+  /** Overrides the region's spawn table for this map (D-015). */
+  enemyPool?: { def: UnitDefId; weight: number }[];
+  /** Overrides the region's Almanac deck for this map (D-015). */
+  deck?: { kind: WeatherKind; count: number }[];
+  /** One-line player-facing description. */
+  blurb?: string;
 }
 
 export interface RegionDef {

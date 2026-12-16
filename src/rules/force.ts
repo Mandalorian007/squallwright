@@ -1,0 +1,115 @@
+// Forced movement (R-6): push, pull, slide, bump, fall, mire, and the Maelstrom's mouth.
+
+import { damage, houseHit, removeUnit } from './damage';
+import { DX, DY } from './geom';
+import { type Ctx, defOf, inBounds, isEater, tileAt, unitAt } from './state';
+import type { Cause, Dir, Unit } from './types';
+
+/** A unit is eaten by the Maelstrom: `eaten`, then death / down (R-11.8). */
+export function eat(ctx: Ctx, u: Unit, by: Unit): void {
+  ctx.ev.push({ type: 'eaten', unit: u.id, by: by.id, from: { x: u.x, y: u.y } });
+  removeUnit(ctx, u);
+}
+
+/** Is the unit still on the board? */
+const alive = (ctx: Ctx, u: Unit): boolean => ctx.s.units.includes(u);
+
+/** `forcedMove(U, d, steps, cause)` exactly as R-6. */
+export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Cause): void {
+  const s = ctx.s;
+  const def = defOf(ctx.c, u);
+  const here = () => ({ x: u.x, y: u.y });
+  // 1. Resist.
+  if (u.frozen || def.braced || def.boss) {
+    const reason = u.frozen ? 'frozen' : def.braced ? 'braced' : 'boss';
+    ctx.ev.push({ type: 'pushResisted', unit: u.id, at: here(), dir: d, reason });
+    return;
+  }
+  let left = steps;
+  let sliding = false;
+  // 2. Step until stopped.
+  while (left > 0 && alive(ctx, u)) {
+    const tx = u.x + DX[d];
+    const ty = u.y + DY[d];
+    // 2.1 Edge: stops with no damage.
+    if (!inBounds(s, tx, ty)) {
+      ctx.ev.push({ type: 'pushEdge', unit: u.id, at: here(), dir: d });
+      return;
+    }
+    // 2.2 A unit: eaten by the eye, else a bump.
+    const v = unitAt(s, tx, ty);
+    if (v) {
+      if (isEater(ctx.c, v)) {
+        eat(ctx, u, v);
+        return;
+      }
+      ctx.ev.push({
+        type: 'bump',
+        unit: u.id,
+        at: here(),
+        dir: d,
+        into: { kind: 'unit', unit: v.id, at: { x: tx, y: ty } },
+      });
+      damage(ctx, u, 1, 'bump');
+      if (alive(ctx, v)) damage(ctx, v, 1, 'bump');
+      return;
+    }
+    const t = tileAt(s, tx, ty);
+    // 2.3 Rock or mountain.
+    if (t.kind === 'rock' || t.kind === 'mountain') {
+      ctx.ev.push({
+        type: 'bump',
+        unit: u.id,
+        at: here(),
+        dir: d,
+        into: { kind: 'tile', tile: t.kind, at: { x: tx, y: ty } },
+      });
+      damage(ctx, u, 1, 'bump');
+      return;
+    }
+    // 2.4 House: the mover takes 1, then the house is hit.
+    if (t.kind === 'house') {
+      ctx.ev.push({
+        type: 'bump',
+        unit: u.id,
+        at: here(),
+        dir: d,
+        into: { kind: 'tile', tile: 'house', at: { x: tx, y: ty } },
+      });
+      damage(ctx, u, 1, 'bump');
+      houseHit(ctx, tx, ty, 'bump');
+      return;
+    }
+    // 2.5 Enter.
+    const from = here();
+    u.x = tx;
+    u.y = ty;
+    ctx.ev.push({
+      type: 'push',
+      unit: u.id,
+      from,
+      to: { x: tx, y: ty },
+      dir: d,
+      cause: sliding ? 'slide' : cause,
+    });
+    // 2.6 Chasm.
+    if (t.kind === 'chasm' && !def.flier) {
+      ctx.ev.push({ type: 'fall', unit: u.id, at: { x: tx, y: ty } });
+      removeUnit(ctx, u);
+      return;
+    }
+    // 2.7 Water mires a ground Drowned.
+    if (t.kind === 'water' && u.side === 'drowned' && !def.flier && !def.boss) {
+      u.mired = true;
+      ctx.ev.push({ type: 'mired', unit: u.id, at: { x: tx, y: ty } });
+    }
+    // 2.8 Ice: the next iteration is a slide and uses no step.
+    if (t.kind === 'ice' && !def.flier) {
+      sliding = true;
+      continue;
+    }
+    // 2.9 A step is used.
+    sliding = false;
+    left--;
+  }
+}

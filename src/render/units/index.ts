@@ -1,0 +1,766 @@
+/**
+ * The units: procedural 3D models of the three wrights and six Drowned, posed and drawn as
+ * instanced batches. The board lane owns the RenderLayer and calls this.
+ *
+ * ```ts
+ * type UnitKind = 'wren' | 'osric' | 'hesper' | 'beetle' | 'spitter' | 'shellback' | 'siphon'
+ *   | 'tidecaller' | 'maelstrom';
+ * type UnitPose = 'idle' | 'move' | 'act' | 'hit' | 'die' | 'frozen' | 'mired' | 'fed';
+ * type MoveStyle = 'walk' | 'slide' | 'fall';
+ *
+ * function unitKindOf(def: string): UnitKind | null;   // a rules UnitDefId to a model
+ * function facingOf(dir: 'N' | 'E' | 'S' | 'W'): number; // a rules Dir to a yaw (radians)
+ * function createUnitModels(renderer: Renderer, opts?: UnitModelsOptions): UnitModels;
+ *
+ * interface UnitModelsOptions { capacity?: number }  // units per kind, default 16
+ *
+ * interface UnitModels {
+ *   add(id: string, kind: UnitKind): void;           // hidden until placed
+ *   remove(id: string): void;
+ *   has(id: string): boolean;
+ *   place(id, x, y, z, yaw?): void;                  // snap; cancels a move
+ *   moveTo(id, x, y, z, opts?: { secs?, style?, queue? }): number;  // seconds until it lands
+ *   face(id, yaw, secs = 0.18): void;
+ *   play(id, 'act' | 'hit' | 'die'): number;         // seconds the motion takes
+ *   setStatus(id, { frozen?, mired?, charge? }): void;
+ *   revive(id): void;                                // undo a die (undo, previews)
+ *   pose(id, pose: UnitPose): number;                // gallery convenience
+ *   setMarching(id, on): void;                       // walk in place
+ *   busy(id): boolean;                               // moving or mid-motion
+ *   hitBox(id, min: number[3], max: number[3]): boolean;
+ *   glowPoint(id, out: number[3]): number;           // light strength 0 = none
+ *   silhouette: boolean;                             // solid black, no glow (dev)
+ *   readonly drawCalls: number;                      // batches issued last render
+ *   readonly triangles: number;                      // triangles issued last render
+ *   update(dt: number): void;
+ *   render(frame: Frame): void;
+ *   destroy(): void;
+ * }
+ * ```
+ *
+ * World space follows the board: a tile is 1 × 1, rules (x, y) is world (x, z), and `y` is the
+ * top of the tile the unit stands on. A 2 × 2 unit (the Maelstrom) is placed at the centre of
+ * its footprint. Yaw 0 faces +z (rules S); `facingOf` maps the rest.
+ *
+ * Cost: each kind is a few meshes, one per (joint, glow); every unit of a kind shares them, so
+ * a frame issues one draw per mesh of each kind on the board, plus one for frozen shells and one
+ * for mire rings. `update` and `render` allocate nothing.
+ */
+
+import { flatShade, icosphere, torus } from '@thunderclap-engine/engine/geom';
+import type { Frame, Material, Mesh, Renderer } from '@thunderclap-engine/engine/render';
+import {
+  createStandardMaterial,
+  INSTANCE_PARAM_FLOATS,
+  type InstanceParams,
+  writeInstanceParams,
+} from '@thunderclap-engine/engine/render';
+import { AFFINE_FLOATS, affine, mul, pivotTrs, trs } from './affine';
+import { GLOWS } from './build';
+import { lin4, UNIT_HEX } from './colors';
+import { buildKinds, type KindSpec, UNIT_KINDS, type UnitKind } from './kinds';
+import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
+
+export { buildKinds, UNIT_KINDS, type UnitKind } from './kinds';
+
+export type UnitPose = 'idle' | 'move' | 'act' | 'hit' | 'die' | 'frozen' | 'mired' | 'fed';
+export const UNIT_POSES: readonly UnitPose[] = [
+  'idle',
+  'move',
+  'act',
+  'hit',
+  'die',
+  'frozen',
+  'mired',
+  'fed',
+];
+
+export type MoveStyle = 'walk' | 'slide' | 'fall';
+
+export interface MoveOptions {
+  /** Seconds for the move (default: 0.24 s a tile walking, 0.2 s sliding, 0.7 s falling). */
+  secs?: number;
+  /** walk: steps and turns to face the way; slide: shoved, keeps facing; fall: drops out. */
+  style?: MoveStyle;
+  /** Queue after the current move instead of starting from where the unit is now. */
+  queue?: boolean;
+}
+
+export interface UnitStatus {
+  frozen?: boolean;
+  mired?: boolean;
+  /** Siphon charge 0..2 (shown as the fed glow). */
+  charge?: number;
+}
+
+export interface UnitModelsOptions {
+  /** Most units of one kind at once (default 16). */
+  capacity?: number;
+}
+
+export interface UnitModels {
+  add(id: string, kind: UnitKind): void;
+  remove(id: string): void;
+  has(id: string): boolean;
+  place(id: string, x: number, y: number, z: number, yaw?: number): void;
+  moveTo(id: string, x: number, y: number, z: number, opts?: MoveOptions): number;
+  face(id: string, yaw: number, secs?: number): void;
+  play(id: string, motion: 'act' | 'hit' | 'die'): number;
+  setStatus(id: string, status: UnitStatus): void;
+  revive(id: string): void;
+  pose(id: string, pose: UnitPose): number;
+  setMarching(id: string, on: boolean): void;
+  busy(id: string): boolean;
+  hitBox(id: string, min: number[], max: number[]): boolean;
+  glowPoint(id: string, out: number[]): number;
+  silhouette: boolean;
+  readonly drawCalls: number;
+  readonly triangles: number;
+  update(dt: number): void;
+  render(frame: Frame): void;
+  destroy(): void;
+}
+
+/** Rules unit defs to models (anything unknown draws nothing; the board can warn). */
+export function unitKindOf(def: string): UnitKind | null {
+  return (UNIT_KINDS as readonly string[]).includes(def) ? (def as UnitKind) : null;
+}
+
+/** Rules Dir to yaw: S faces +z (toward the camera's left-front), E +x, N −z, W −x. */
+export function facingOf(dir: 'N' | 'E' | 'S' | 'W'): number {
+  return dir === 'S' ? 0 : dir === 'E' ? Math.PI / 2 : dir === 'N' ? Math.PI : -Math.PI / 2;
+}
+
+/** Motion lengths in seconds. */
+export const ACT_SECS = 0.75;
+export const HIT_SECS = 0.42;
+export const DIE_SECS = 0.95;
+
+// ── Runtime ──────────────────────────────────────────────────────────────────────────────────
+
+const MAX_QUEUE = 12;
+
+interface Rec {
+  id: string;
+  kind: UnitKind;
+  spec: KindSpec;
+  placed: boolean;
+  phase: number;
+  // Where it stands and faces.
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  yawFrom: number;
+  yawTo: number;
+  yawT: number;
+  yawDur: number;
+  // The move in flight and the queue behind it (x, y, z, secs, style).
+  moving: boolean;
+  fx: number;
+  fy: number;
+  fz: number;
+  tx: number;
+  ty: number;
+  tz: number;
+  mt: number;
+  mDur: number;
+  mStyle: MoveStyle;
+  queue: Float32Array;
+  queued: number;
+  // Clocks.
+  t: number;
+  gait: number;
+  stride: number;
+  marching: boolean;
+  act: number;
+  hit: number;
+  die: number;
+  dead: boolean;
+  fallen: boolean;
+  fall: number;
+  // Status, set and eased.
+  frozen: boolean;
+  mired: boolean;
+  charge: number;
+  freezeK: number;
+  mireK: number;
+  chargeK: number;
+  // Per-frame output.
+  root: Float32Array;
+  joints: Float32Array;
+  local: Float32Array;
+  anim: AnimIn;
+  out: AnimOut;
+}
+
+interface Group {
+  mesh: Mesh;
+  joint: number;
+  glow: number;
+  power: number;
+  triangles: number;
+  matrices: Float32Array;
+  params: Float32Array;
+  count: number;
+}
+
+const ease = (k: number) => k * k * (3 - 2 * k);
+const clamp01 = (k: number) => (k < 0 ? 0 : Math.min(k, 1));
+const STYLE_CODE: Record<MoveStyle, number> = { walk: 0, slide: 1, fall: 2 };
+const CODE_STYLE: readonly MoveStyle[] = ['walk', 'slide', 'fall'];
+
+function hashPhase(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return ((h >>> 0) / 4294967296) * 40;
+}
+
+function angleLerp(a: number, b: number, k: number): number {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * k;
+}
+
+export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {}): UnitModels {
+  const cap = opts.capacity ?? 16;
+  const kinds = buildKinds();
+
+  const solid: Material = createStandardMaterial(renderer, {
+    label: 'units-solid',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 0.82,
+    metallic: 0,
+  });
+  const glass: Material = createStandardMaterial(renderer, {
+    label: 'units-ice',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 0.2,
+    metallic: 0,
+    alphaMode: 'blend',
+  });
+
+  const groups: Record<UnitKind, Group[]> = {} as Record<UnitKind, Group[]>;
+  const meshes: Mesh[] = [];
+  for (const kind of UNIT_KINDS) {
+    groups[kind] = kinds[kind].def.groups.map((g, i) => {
+      const mesh = renderer.createMesh({ ...g.geometry, label: `unit-${kind}-${i}` });
+      meshes.push(mesh);
+      return {
+        mesh,
+        joint: g.joint,
+        glow: GLOWS.indexOf(g.glow),
+        power: g.power,
+        triangles: g.geometry.indices.length / 3,
+        matrices: new Float32Array(cap * AFFINE_FLOATS),
+        params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
+        count: 0,
+      };
+    });
+  }
+  // The frozen shell: a faceted rime crystal sized to each unit.
+  const shellGeo = flatShade(
+    icosphere({ radius: 0.5, subdivisions: 1, color: lin4(UNIT_HEX.ice) }),
+  );
+  const shellMesh = renderer.createMesh({ ...shellGeo, label: 'unit-ice-shell' });
+  const shellTris = shellGeo.indices.length / 3;
+  const mireGeo = flatShade(
+    torus({ radius: 0.5, tube: 0.06, segments: [4, 18], color: lin4(UNIT_HEX.silt) }),
+  );
+  const mireMesh = renderer.createMesh({ ...mireGeo, label: 'unit-mire' });
+  const mireTris = mireGeo.indices.length / 3;
+  meshes.push(shellMesh, mireMesh);
+  const total = cap * UNIT_KINDS.length;
+  const shell = {
+    matrices: new Float32Array(total * AFFINE_FLOATS),
+    params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
+    count: 0,
+  };
+  const mire = {
+    matrices: new Float32Array(total * AFFINE_FLOATS),
+    params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
+    count: 0,
+  };
+
+  const recs = new Map<string, Rec>();
+  const live: Rec[] = [];
+  const counts: Record<UnitKind, number> = {} as Record<UnitKind, number>;
+  for (const k of UNIT_KINDS) counts[k] = 0;
+
+  // Reused scratch.
+  const tint = new Float32Array(4);
+  const ip: InstanceParams = { tint, emissive: 0, castShadow: true, receiveShadow: true };
+  const shellTint = lin4(UNIT_HEX.rime, 0.42);
+  const shellP: InstanceParams = {
+    tint: shellTint,
+    emissive: 0.35,
+    castShadow: false,
+    receiveShadow: false,
+  };
+  const mireP: InstanceParams = { tint: [1, 1, 1, 1], emissive: 0, castShadow: false };
+  const tmp = affine();
+  const tmp2 = affine();
+
+  const get = (id: string): Rec => {
+    const r = recs.get(id);
+    if (!r) throw new Error(`units: no unit ${id}`);
+    return r;
+  };
+
+  const api: UnitModels = {
+    silhouette: false,
+    drawCalls: 0,
+    triangles: 0,
+
+    add(id, kind) {
+      if (recs.has(id)) api.remove(id);
+      if (counts[kind] >= cap) throw new Error(`units: more than ${cap} ${kind}`);
+      counts[kind]++;
+      const spec = kinds[kind];
+      const n = spec.def.joints.length;
+      const r: Rec = {
+        id,
+        kind,
+        spec,
+        placed: false,
+        phase: hashPhase(id),
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        yawFrom: 0,
+        yawTo: 0,
+        yawT: 1,
+        yawDur: 0,
+        moving: false,
+        fx: 0,
+        fy: 0,
+        fz: 0,
+        tx: 0,
+        ty: 0,
+        tz: 0,
+        mt: 0,
+        mDur: 0,
+        mStyle: 'walk',
+        queue: new Float32Array(MAX_QUEUE * 5),
+        queued: 0,
+        t: 0,
+        gait: 0,
+        stride: 0,
+        marching: false,
+        act: -1,
+        hit: -1,
+        die: -1,
+        dead: false,
+        fallen: false,
+        fall: 0,
+        frozen: false,
+        mired: false,
+        charge: 0,
+        freezeK: 0,
+        mireK: 0,
+        chargeK: 0,
+        root: affine(),
+        joints: new Float32Array(n * AFFINE_FLOATS),
+        local: affine(),
+        anim: { t: 0, phase: 0, gait: 0, stride: 0, act: -1, hit: -1, charge: 0, mired: 0 },
+        out: { pose: new Float32Array(n * POSE_FLOATS), glow: new Float32Array(GLOWS.length) },
+      };
+      r.anim.phase = r.phase;
+      recs.set(id, r);
+      live.push(r);
+    },
+
+    remove(id) {
+      const r = recs.get(id);
+      if (!r) return;
+      recs.delete(id);
+      counts[r.kind]--;
+      const i = live.indexOf(r);
+      if (i >= 0) live.splice(i, 1);
+    },
+
+    has: (id) => recs.has(id),
+
+    place(id, x, y, z, yaw) {
+      const r = get(id);
+      r.placed = true;
+      r.moving = false;
+      r.queued = 0;
+      r.fallen = false;
+      r.fall = 0;
+      r.x = x;
+      r.y = y;
+      r.z = z;
+      if (yaw !== undefined) {
+        r.yaw = yaw;
+        r.yawTo = yaw;
+        r.yawT = 1;
+      }
+    },
+
+    moveTo(id, x, y, z, o = {}) {
+      const r = get(id);
+      const style = o.style ?? 'walk';
+      const dist = Math.hypot(
+        x - (o.queue && r.moving ? r.tx : r.x),
+        z - (o.queue && r.moving ? r.tz : r.z),
+      );
+      const secs =
+        o.secs ?? (style === 'fall' ? 0.7 : Math.max(0.12, dist * (style === 'walk' ? 0.24 : 0.2)));
+      if (o.queue && r.moving && r.queued < MAX_QUEUE) {
+        const q = r.queued * 5;
+        r.queue[q] = x;
+        r.queue[q + 1] = y;
+        r.queue[q + 2] = z;
+        r.queue[q + 3] = secs;
+        r.queue[q + 4] = STYLE_CODE[style];
+        r.queued++;
+        let left = r.mDur - r.mt;
+        for (let i = 0; i < r.queued; i++) left += r.queue[i * 5 + 3]!;
+        return left;
+      }
+      r.placed = true;
+      r.queued = 0;
+      startMove(r, x, y, z, secs, style);
+      return secs;
+    },
+
+    face(id, yaw, secs = 0.18) {
+      const r = get(id);
+      r.yawFrom = r.yaw;
+      r.yawTo = yaw;
+      r.yawT = 0;
+      r.yawDur = secs;
+      if (secs <= 0) {
+        r.yaw = yaw;
+        r.yawT = 1;
+      }
+    },
+
+    play(id, motion) {
+      const r = get(id);
+      if (motion === 'act') {
+        r.act = 0;
+        return ACT_SECS;
+      }
+      if (motion === 'hit') {
+        r.hit = 0;
+        return HIT_SECS;
+      }
+      r.die = 0;
+      return DIE_SECS;
+    },
+
+    setStatus(id, s) {
+      const r = get(id);
+      if (s.frozen !== undefined) r.frozen = s.frozen;
+      if (s.mired !== undefined) r.mired = s.mired;
+      if (s.charge !== undefined) r.charge = Math.max(0, Math.min(2, s.charge));
+    },
+
+    revive(id) {
+      const r = get(id);
+      r.dead = false;
+      r.die = -1;
+      r.fallen = false;
+      r.fall = 0;
+    },
+
+    pose(id, p) {
+      const r = get(id);
+      switch (p) {
+        case 'idle':
+          api.revive(id);
+          r.marching = false;
+          r.frozen = false;
+          r.mired = false;
+          r.charge = 0;
+          r.act = -1;
+          r.hit = -1;
+          return 0;
+        case 'move':
+          r.marching = true;
+          return 0;
+        case 'act':
+        case 'hit':
+        case 'die':
+          if (p !== 'die') api.revive(id);
+          return api.play(id, p);
+        case 'frozen':
+          r.frozen = true;
+          return 0.25;
+        case 'mired':
+          r.mired = true;
+          return 0.25;
+        case 'fed':
+          r.charge = r.charge >= 2 ? 1 : r.charge + 1;
+          return 0.3;
+      }
+    },
+
+    setMarching(id, on) {
+      get(id).marching = on;
+    },
+
+    busy(id) {
+      const r = get(id);
+      return r.moving || r.act >= 0 || r.hit >= 0 || (r.die >= 0 && !r.dead);
+    },
+
+    hitBox(id, min, max) {
+      const r = recs.get(id);
+      if (!r?.placed || r.dead) return false;
+      const e = r.spec.extent;
+      const rad = Math.min(e.radius, r.kind === 'maelstrom' ? 1 : 0.55);
+      min[0] = r.x - rad;
+      min[1] = r.y + e.minY;
+      min[2] = r.z - rad;
+      max[0] = r.x + rad;
+      max[1] = r.y + e.maxY;
+      max[2] = r.z + rad;
+      return true;
+    },
+
+    glowPoint(id, out) {
+      const r = recs.get(id);
+      const l = r?.spec.light;
+      if (!r || !l || !r.placed || r.dead) return 0;
+      const m = r.joints;
+      const o = l.joint * AFFINE_FLOATS;
+      const [lx, ly, lz] = l.at;
+      out[0] = m[o]! * lx + m[o + 1]! * ly + m[o + 2]! * lz + m[o + 3]!;
+      out[1] = m[o + 4]! * lx + m[o + 5]! * ly + m[o + 6]! * lz + m[o + 7]!;
+      out[2] = m[o + 8]! * lx + m[o + 9]! * ly + m[o + 10]! * lz + m[o + 11]!;
+      const g = r.out.glow[l.glow]!;
+      const strength = l.strength > 0 ? l.strength * g : r.chargeK * 0.5;
+      return strength * (1 - 0.7 * r.freezeK);
+    },
+
+    update(dt) {
+      const d = Math.min(dt, 0.1);
+      for (const r of live) step(r, d);
+    },
+
+    render(frame) {
+      let draws = 0;
+      let tris = 0;
+      for (const kind of UNIT_KINDS) for (const g of groups[kind]) g.count = 0;
+      shell.count = 0;
+      mire.count = 0;
+      const sil = api.silhouette;
+      for (const r of live) {
+        if (!r.placed || r.dead) continue;
+        const gs = groups[r.kind];
+        // Tint: white (vertex colours), a pale flash when hit, cool when frozen.
+        const flash = r.hit >= 0 ? (1 - r.hit) * (1 - r.hit) * 0.55 : 0;
+        const f = r.freezeK;
+        if (sil) {
+          tint[0] = 0;
+          tint[1] = 0;
+          tint[2] = 0;
+        } else {
+          tint[0] = (1 - 0.3 * f) * (1 + flash);
+          tint[1] = (1 - 0.12 * f) * (1 + flash * 0.9);
+          tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
+        }
+        tint[3] = 1;
+        for (const g of gs) {
+          const i = g.count++;
+          for (let k = 0; k < AFFINE_FLOATS; k++) {
+            g.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
+          }
+          ip.emissive = sil || g.power === 0 ? 0 : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f);
+          writeInstanceParams(g.params, i * INSTANCE_PARAM_FLOATS, ip);
+        }
+        const e = r.spec.extent;
+        if (f > 0.01) {
+          const w = Math.min(e.radius * 2 + 0.12, r.kind === 'maelstrom' ? 2 : 1.05);
+          const h = (e.maxY - Math.max(0, e.minY)) * 1.08 + 0.06;
+          const s = 0.6 + 0.4 * f;
+          trs(tmp, r.x, r.y + h * 0.5 * s - 0.02, r.z, 0, r.yaw + 0.4, 0, w * s, h * s, w * s);
+          shell.matrices.set(tmp, shell.count * AFFINE_FLOATS);
+          shellTint[3] = sil ? 0 : 0.42 * f;
+          shellP.emissive = 0.3 * f;
+          writeInstanceParams(shell.params, shell.count * INSTANCE_PARAM_FLOATS, shellP);
+          shell.count++;
+        }
+        if (r.mireK > 0.01 && !sil) {
+          const w = Math.min(e.radius * 2 + 0.1, r.kind === 'maelstrom' ? 1.9 : 0.95);
+          const s = r.mireK;
+          trs(tmp, r.x, r.y + 0.01, r.z, 0, 0, 0, w * s, 0.6, w * s);
+          mire.matrices.set(tmp, mire.count * AFFINE_FLOATS);
+          writeInstanceParams(mire.params, mire.count * INSTANCE_PARAM_FLOATS, mireP);
+          mire.count++;
+        }
+      }
+      for (const kind of UNIT_KINDS) {
+        for (const g of groups[kind]) {
+          if (g.count === 0) continue;
+          frame.meshes(g.mesh, solid, g);
+          draws++;
+          tris += g.triangles * g.count;
+        }
+      }
+      if (mire.count > 0) {
+        frame.meshes(mireMesh, solid, mire);
+        draws++;
+        tris += mireTris * mire.count;
+      }
+      if (shell.count > 0 && !sil) {
+        frame.meshes(shellMesh, glass, shell);
+        draws++;
+        tris += shellTris * shell.count;
+      }
+      (api as { drawCalls: number }).drawCalls = draws;
+      (api as { triangles: number }).triangles = tris;
+    },
+
+    destroy() {
+      for (const m of meshes) m.destroy?.();
+      recs.clear();
+      live.length = 0;
+    },
+  };
+
+  function startMove(r: Rec, x: number, y: number, z: number, secs: number, style: MoveStyle) {
+    r.fx = r.x;
+    r.fy = r.y;
+    r.fz = r.z;
+    r.tx = x;
+    r.ty = y;
+    r.tz = z;
+    r.mt = 0;
+    r.mDur = Math.max(0.01, secs);
+    r.mStyle = style;
+    r.moving = true;
+    if (style === 'walk' && (Math.abs(x - r.x) > 1e-3 || Math.abs(z - r.z) > 1e-3)) {
+      api.face(r.id, Math.atan2(x - r.x, z - r.z), 0.14);
+    }
+  }
+
+  function step(r: Rec, dt: number) {
+    // Status easing.
+    r.freezeK = clamp01(r.freezeK + (r.frozen ? dt : -dt) * 5);
+    r.mireK = clamp01(r.mireK + (r.mired ? dt : -dt) * 4);
+    r.chargeK += (r.charge - r.chargeK) * Math.min(1, dt * 6);
+    const frozen = r.frozen;
+    // Facing.
+    if (r.yawT < 1) {
+      r.yawT = Math.min(1, r.yawT + dt / Math.max(0.01, r.yawDur));
+      r.yaw = angleLerp(r.yawFrom, r.yawTo, ease(r.yawT));
+    }
+    // Movement.
+    let walking = r.marching && !frozen;
+    let lean = 0;
+    if (r.moving) {
+      r.mt += dt;
+      const k = clamp01(r.mt / r.mDur);
+      const style = r.mStyle;
+      const kk = style === 'walk' ? k : style === 'slide' ? 1 - (1 - k) * (1 - k) : k;
+      r.x = r.fx + (r.tx - r.fx) * kk;
+      r.z = r.fz + (r.tz - r.fz) * kk;
+      if (style === 'fall') {
+        // Over the edge, then down: the board's chasm takes it.
+        const edge = Math.min(1, k / 0.35);
+        r.x = r.fx + (r.tx - r.fx) * ease(edge);
+        r.z = r.fz + (r.tz - r.fz) * ease(edge);
+        r.fall = k < 0.35 ? 0 : ((k - 0.35) / 0.65) ** 2;
+        r.y = r.fy + (r.ty - r.fy) * k;
+      } else {
+        r.y = r.fy + (r.ty - r.fy) * kk;
+      }
+      if (style === 'walk') walking = true;
+      if (style === 'slide') lean = -0.25 * (1 - k);
+      if (k >= 1) {
+        r.moving = false;
+        if (style === 'fall') {
+          r.fallen = true;
+          r.dead = true;
+        }
+        if (r.queued > 0) {
+          const q = r.queue;
+          startMove(r, q[0]!, q[1]!, q[2]!, q[3]!, CODE_STYLE[q[4]!]!);
+          q.copyWithin(0, 5, r.queued * 5);
+          r.queued--;
+        }
+      }
+    }
+    // Clocks: frozen units hold still, and so does the walk cycle.
+    if (!frozen) {
+      r.t += dt;
+      r.gait += ((walking ? 1 : 0) - r.gait) * Math.min(1, dt * 10);
+      r.stride += dt * 11 * r.gait;
+      if (r.act >= 0) r.act = r.act + dt / ACT_SECS >= 1 ? -1 : r.act + dt / ACT_SECS;
+    }
+    if (r.hit >= 0) r.hit = r.hit + dt / HIT_SECS >= 1 ? -1 : r.hit + dt / HIT_SECS;
+    if (r.die >= 0 && !r.dead) {
+      r.die = Math.min(1, r.die + dt / DIE_SECS);
+      if (r.die >= 1) r.dead = true;
+    }
+    // Animate.
+    const a = r.anim;
+    a.t = r.t;
+    a.gait = r.gait;
+    a.stride = r.stride;
+    a.act = r.act;
+    a.hit = r.hit;
+    a.charge = r.chargeK;
+    a.mired = r.mireK;
+    r.out.glow.fill(1);
+    r.spec.animate(a, r.out);
+    // Root: position, facing, recoil, die, mire, fall.
+    const hk = r.hit >= 0 ? (1 - r.hit) * (1 - r.hit) : 0;
+    const dk = r.die >= 0 ? ease(r.die) : 0;
+    const sink = 0.09 * r.mireK + 0.45 * dk * dk + 2.2 * r.fall;
+    const back = 0.07 * hk;
+    const bx = -Math.sin(r.yaw) * back;
+    const bz = -Math.cos(r.yaw) * back;
+    const shrink = 1 - 0.35 * dk - 0.5 * r.fall;
+    const wobble = r.die >= 0 ? 0.1 * Math.sin(r.die * 26) * (1 - dk) : 0;
+    trs(
+      r.root,
+      r.x + bx,
+      r.y - sink,
+      r.z + bz,
+      lean - 0.12 * hk - 0.9 * dk * dk + 0.5 * r.fall,
+      r.yaw,
+      wobble,
+      shrink * r.spec.scale,
+      shrink * r.spec.scale * (1 - 0.06 * r.mireK),
+      shrink * r.spec.scale,
+    );
+    // Joints, parents first.
+    const def = r.spec.def;
+    const pose = r.out.pose;
+    for (let j = 0; j < def.joints.length; j++) {
+      const jd = def.joints[j]!;
+      const o = j * POSE_FLOATS;
+      pivotTrs(
+        r.local,
+        jd.pivot[0],
+        jd.pivot[1],
+        jd.pivot[2],
+        pose[o]!,
+        pose[o + 1]!,
+        pose[o + 2]!,
+        pose[o + 3]!,
+        pose[o + 4]!,
+        pose[o + 5]!,
+        pose[o + 6]!,
+        pose[o + 7]!,
+        pose[o + 8]!,
+      );
+      if (jd.parent < 0) {
+        mul(r.joints, r.root, r.local, j * AFFINE_FLOATS);
+      } else {
+        const po = jd.parent * AFFINE_FLOATS;
+        for (let k = 0; k < AFFINE_FLOATS; k++) tmp2[k] = r.joints[po + k]!;
+        mul(r.joints, tmp2, r.local, j * AFFINE_FLOATS);
+      }
+    }
+  }
+
+  return api;
+}
