@@ -5,30 +5,34 @@
   "kind": "battle",
   "rows": [
     "gggggggg",
-    "ghgggrhg",
+    "grggggrg",
     "giiiiiig",
     "giicciig",
     "giicciig",
     "giiiiiig",
-    "gggghggg",
-    "gggggggg"
+    "ghgghggg",
+    "gggggghg"
   ],
   "deploy": [
     {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 7,
+      "y": 4
+    },
+    {
       "x": 2,
-      "y": 6
-    },
-    {
-      "x": 3,
-      "y": 6
-    },
-    {
-      "x": 5,
-      "y": 6
+      "y": 7
     },
     {
       "x": 3,
       "y": 7
+    },
+    {
+      "x": 0,
+      "y": 5
     }
   ],
   "spawnZone": [
@@ -37,7 +41,11 @@
       "y": 0
     },
     {
-      "x": 3,
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 2,
       "y": 0
     },
     {
@@ -45,44 +53,40 @@
       "y": 0
     },
     {
+      "x": 5,
+      "y": 0
+    },
+    {
       "x": 7,
       "y": 0
     },
     {
       "x": 0,
-      "y": 3
+      "y": 2
     },
     {
       "x": 7,
-      "y": 3
-    },
-    {
-      "x": 0,
-      "y": 5
-    },
-    {
-      "x": 7,
-      "y": 5
+      "y": 2
     }
   ],
   "units": [
     {
       "def": "beetle",
-      "x": 2,
+      "x": 3,
       "y": 0
     },
     {
-      "def": "beetle",
-      "x": 7,
-      "y": 4
+      "def": "siphon",
+      "x": 6,
+      "y": 0
     },
     {
       "def": "spitter",
       "x": 0,
-      "y": 4
+      "y": 1
     }
   ],
-  "spawnSchedule": [2, 1, 1, 0],
+  "spawnSchedule": [2, 2, 2, 0],
   "turnLimit": 5,
   "blurb": "The pond froze around its spring. Anything that slides toward the middle goes through.",
   "teaches": "An ice sheet around a hole. A push toward the middle skates a Drowned into the hole from three tiles away; the wind does the same to wrights standing on the ice."

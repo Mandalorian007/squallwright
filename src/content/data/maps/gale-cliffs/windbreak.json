@@ -86,7 +86,7 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [1, 1, 1, 1],
+  "spawnSchedule": [2, 1, 1, 1],
   "turnLimit": 5,
   "blurb": "A dry stone wall breaks the wind. Throw the Drowned against it and the stones do the rest.",
   "teaches": "A wall with two gaps. Every push into the stones is 1 damage, so two bumps kill a beetle; shellbacks shrug off bumps (armor), so freeze them in the gap."

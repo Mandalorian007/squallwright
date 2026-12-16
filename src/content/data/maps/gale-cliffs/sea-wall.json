@@ -76,7 +76,7 @@
       "y": 1
     },
     {
-      "def": "spitter",
+      "def": "beetle",
       "x": 2,
       "y": 0
     },
@@ -86,7 +86,7 @@
       "y": 4
     }
   ],
-  "spawnSchedule": [2, 1, 1, 0],
+  "spawnSchedule": [1, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "The old sea wall is gone. On the east side the cliff drops straight to the bay.",
   "teaches": "The whole east side is cliff and the houses sit on the edge. Push or gust the Drowned east and they fall; a wright on the edge in an east wind falls too."

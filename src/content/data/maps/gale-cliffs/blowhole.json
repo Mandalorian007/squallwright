@@ -4,13 +4,13 @@
   "region": "gale-cliffs",
   "kind": "boss",
   "rows": [
-    "ccgggghg",
+    "cccggggg",
     "cgggrggg",
     "gggggggc",
     "ghgwwggc",
     "gggwwggc",
     "gggggggg",
-    "grggggrg",
+    "grgggghg",
     "gghggggg"
   ],
   "deploy": [
@@ -33,10 +33,6 @@
   ],
   "spawnZone": [
     {
-      "x": 2,
-      "y": 0
-    },
-    {
       "x": 3,
       "y": 0
     },
@@ -45,20 +41,24 @@
       "y": 0
     },
     {
-      "x": 7,
-      "y": 5
-    },
-    {
-      "x": 7,
-      "y": 6
-    },
-    {
-      "x": 7,
-      "y": 7
-    },
-    {
       "x": 5,
-      "y": 7
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 1
+    },
+    {
+      "x": 2,
+      "y": 1
     }
   ],
   "units": [
@@ -70,15 +70,15 @@
     {
       "def": "beetle",
       "x": 6,
-      "y": 4
+      "y": 1
     },
     {
       "def": "shellback",
-      "x": 6,
-      "y": 1
+      "x": 5,
+      "y": 0
     }
   ],
-  "spawnSchedule": [0, 1, 0, 1, 0],
+  "spawnSchedule": [0],
   "turnLimit": 0,
   "blurb": "The Maelstrom turns in the blowhole. The wind feeds it whatever stands in its way.",
   "teaches": "The Maelstrom on a windy headland: gusts carry the Drowned into its ring and mouth, and carry wrights there too. Shellbacks are braced, so they must walk in."
