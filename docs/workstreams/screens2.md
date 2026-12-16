@@ -46,4 +46,20 @@ Other lanes' files, surgical: `src/scenes/title.ts` (Continue's CSS only); `src/
 
 ## Log
 
-See the hand-back entry at the end of this file.
+### Hand-back
+
+**Landed** (branch `ws/screens2`, main merged in at 1b85d04):
+- Title Continue is two deliberate lines (the word, then the place beneath it) in a button that grows to fit; the pair below it wraps.
+- `tests/e2e/buttons.spec.ts`: no button's text spills its box on the title, the nine run screens and the won/lost result panels, at 844x390, 667x375, 390x844, 1024x768 and 1280x720.
+- Run screens: the foot line says what the picked card does and what happens next; the core chip, mend card, region hint and upgrade note are reworded; "Hurt taken" is "Damage taken".
+- Battle HUD: "Rewind turn" in the toast and aria-label; "no limit" under the turn number in a boss battle; the help line is upright, heavier and 14 to 15 px; an idle nudge after 20 quiet seconds, once per battle, as the charge outline on the next thing to tap.
+
+**How to see it:** `?scene=run&seed=1` then `__swRun.jump('upgrade')` and so on; the title with a saved run; `?scene=maps&map=mill-dam&hand=1` for the boss turn rail.
+
+**Checked by eye** (headed shots): title Continue at 320x568, 667x375, 390x844; result panel, boss reward, upgrade and region map at 667x375 and 390x844; the help line at both; "no limit" in the turn rail at 844x390.
+
+**Checked by unit tests only:** the idle nudge outline and the rewind toast in a live battle. My shot script did not get past Begin, so neither was seen headed.
+
+**Gate:** `pnpm check` and `pnpm build` pass. Under the e2e lock: run-flow, runwire, daily-play, hud, hud4, hud-bounds, mobile, a11y and buttons, 63 passed.
+
+**Open:** the weather legend (board4 not merged; see Requests).
