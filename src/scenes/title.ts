@@ -1,17 +1,56 @@
 /**
  * The title: the name in Big Shoulders Display over the deep-sea field, a lamp-gold rule, the
- * one line of what the game is, and Start. DOM in the overlay's panels layer; the canvas only
- * clears to deep sea.
+ * one line of what the game is, then the ways in (D-014): Continue (when a run is saved), New
+ * run (Start when nothing is saved), and the Daily Squall. A small "Replay the tutorial" sits in
+ * the corner. DOM in the overlay's panels layer; the canvas only clears to deep sea.
  */
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import type { SwCtx } from '../game/engine';
-import { linearRgb, PALETTE } from '../game/palette';
+import { linearRgb, PALETTE as P } from '../game/palette';
 
 export const TAGLINE =
   "Three wrights hold back the Drowned by aiming the storm, while the valley's storm-glass falls with every house that's hit.";
 
-const SEA = linearRgb(PALETTE.deepSea);
+const SEA = linearRgb(P.deepSea);
+const MUTED = 'rgba(221, 210, 179, 0.72)';
+
+/** The title's own additions to the shell's `.sw-screen` / `.sw-btn` (game/styles.ts). */
+const CSS = `
+.sw-title__actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  width: min(100%, 360px); }
+.sw-title__actions .sw-btn { width: 100%; }
+.sw-title__pair { display: flex; gap: 10px; }
+.sw-title__pair > .sw-btn { flex: 1 1 0; min-width: 0; padding: 0 12px; }
+.sw-btn.sw-btn--quiet { color: ${P.bone}; background: transparent; border-color: ${P.moss}; }
+@media (hover: hover) {
+  .sw-btn.sw-btn--quiet:hover { background: ${P.slate}; }
+}
+.sw-btn.sw-btn--quiet:active { background: ${P.slate}; }
+.sw-title__corner {
+  position: absolute;
+  left: max(clamp(4px, 1.2vmin, 14px), var(--sw-safe-left));
+  bottom: max(clamp(0px, 0.6vmin, 10px), var(--sw-safe-bottom));
+  display: flex; align-items: center; gap: 6px;
+}
+.sw-title__link { min-height: 44px; min-width: 44px; padding: 0 10px; background: none; border: 0;
+  font: 13px/1 inherit; font-family: inherit; color: ${MUTED}; text-decoration: underline;
+  text-underline-offset: 3px; cursor: pointer; touch-action: manipulation; pointer-events: auto; }
+.sw-title__link:focus-visible { outline: 2px solid ${P.whitewash}; outline-offset: 2px; }
+.sw-title__link:disabled { text-decoration: none; cursor: default; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sw-title__actions { width: min(100%, 520px); gap: 8px; }
+  .sw-title__actions .sw-btn { min-height: 46px; }
+}
+`;
+
+function ensureStyle(doc: Document) {
+  if (doc.getElementById('sw-title-style')) return;
+  const st = doc.createElement('style');
+  st.id = 'sw-title-style';
+  st.textContent = CSS;
+  doc.head.append(st);
+}
 
 export interface TitleOptions {
   version: string;
@@ -22,21 +61,37 @@ export interface TitleOptions {
    */
   continueLabel?: string | null;
   onContinue?(): void;
+  /** The Daily Squall (D-014): a button after New run, labelled `dailyLabel`. */
+  onDaily?(): void;
+  dailyLabel?: string | null;
+  /** "Replay the tutorial": forget the tutorial's progress, so Millrace teaches again. */
+  onReplayTutorial?(): void;
 }
 
 export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown, Frame, Camera> {
   let el: HTMLElement | null = null;
   // Enter on the focused button is both a click and a `confirm`: start once.
   let started = false;
-  const start = () => {
+  const once = (fn: () => void) => () => {
     if (started) return;
     started = true;
-    opts.onStart();
+    fn();
   };
+  const start = once(() => opts.onStart());
   return {
     name: 'title',
     enter() {
       const doc = ctx.ui.layers.panels.ownerDocument;
+      ensureStyle(doc);
+      const btn = (text: string, testid: string, run: () => void, quiet = false) => {
+        const b = doc.createElement('button');
+        b.type = 'button';
+        b.className = quiet ? 'sw-btn sw-btn--quiet' : 'sw-btn';
+        b.dataset.testid = testid;
+        b.textContent = text;
+        b.addEventListener('click', run);
+        return b;
+      };
       el = doc.createElement('section');
       el.className = 'sw-screen sw-title';
       el.dataset.testid = 'title';
@@ -48,33 +103,55 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       const tag = doc.createElement('p');
       tag.className = 'sw-title__tag';
       tag.textContent = TAGLINE;
-      const button = doc.createElement('button');
-      button.type = 'button';
-      button.className = 'sw-btn';
-      button.dataset.testid = 'start';
-      button.textContent = 'Start';
-      button.addEventListener('click', start);
+
+      const actions = doc.createElement('div');
+      actions.className = 'sw-title__actions';
       const label = opts.continueLabel;
       const resume = label != null && opts.onContinue ? opts.onContinue : null;
+      const startBtn = btn(resume ? 'New run' : 'Start', 'start', start, !!resume);
+      const dailyBtn = opts.onDaily
+        ? btn(
+            opts.dailyLabel ?? 'Daily Squall',
+            'daily',
+            once(() => opts.onDaily?.()),
+            true,
+          )
+        : null;
       if (resume) {
-        const c = doc.createElement('button');
-        c.type = 'button';
-        c.className = 'sw-btn';
-        c.dataset.testid = 'continue';
-        c.textContent = label ? `Continue · ${label}` : 'Continue';
-        c.addEventListener('click', () => {
-          if (started) return;
-          started = true;
-          resume();
-        });
-        button.textContent = 'New run';
-        el.append(name, rule, tag, c);
+        // Continue leads; New run and the Daily Squall share the row under it.
+        actions.append(btn(label ? `Continue · ${label}` : 'Continue', 'continue', once(resume)));
+        const pair = doc.createElement('div');
+        pair.className = 'sw-title__pair';
+        pair.append(startBtn);
+        if (dailyBtn) pair.append(dailyBtn);
+        actions.append(pair);
+      } else {
+        actions.append(startBtn);
+        if (dailyBtn) actions.append(dailyBtn);
       }
+
       const version = doc.createElement('p');
       version.className = 'sw-title__version';
       version.textContent = `v${opts.version}`;
-      if (resume) el.append(button, version);
-      else el.append(name, rule, tag, button, version);
+      el.append(name, rule, tag, actions, version);
+
+      if (opts.onReplayTutorial) {
+        const replay = opts.onReplayTutorial;
+        const corner = doc.createElement('div');
+        corner.className = 'sw-title__corner';
+        const link = doc.createElement('button');
+        link.type = 'button';
+        link.className = 'sw-title__link';
+        link.dataset.testid = 'replay-tutorial';
+        link.textContent = 'Replay the tutorial';
+        link.addEventListener('click', () => {
+          replay();
+          link.textContent = 'The tutorial will play again.';
+          link.disabled = true;
+        });
+        corner.append(link);
+        el.append(corner);
+      }
       ctx.ui.layers.panels.append(el);
       started = false;
     },
