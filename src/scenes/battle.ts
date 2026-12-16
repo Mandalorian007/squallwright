@@ -416,8 +416,24 @@ export function createBattleScene(
     return events;
   }
 
-  function onSettled(s: GameState) {
+  /** The events that end a battle and fill its result panel (the HUD opens it on these). */
+  const END_EVENTS = new Set<GameEvent['type']>([
+    'battleWon',
+    'battleLost',
+    'glassRestored',
+    'coreGained',
+  ]);
+
+  function onSettled(s: GameState, skipped = false) {
     fastPlayback = false;
+    // A skip drops the groups not yet played, the battle's end among them: the HUD would never
+    // open its result panel and the battle would have no way on. Play just the end now.
+    const ended = s.battle?.phase === 'won' || s.battle?.phase === 'lost';
+    if (skipped && ended && !doc.querySelector('.sw-result')) {
+      const end = lastEvents.filter((e) => END_EVENTS.has(e.type));
+      ui.play(end, s);
+      audio.play(end, s);
+    }
     const h = history[history.length - 1];
     if (h) h.seconds = Math.round(playSeconds * 100) / 100;
     // The tutorial hears the dispatch's events now they have played (applySelection steps it).
