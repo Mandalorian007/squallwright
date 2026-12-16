@@ -2,10 +2,10 @@
  * The render layer (C11 RenderLayer): the night diorama, its camera, picking, telegraphs,
  * preview drawing and event playback. `createRender(ctx)` builds it; the battle scene drives it.
  *
- * Beyond C11 (D-012, for the battle lane): `setZoom`, `panBy`, `resetView`, `tileSizePx`,
- * `renderCore` (the typed core; C11's `core` is the same object). See docs/workstreams/board.md.
+ * C11 as amended by D-021: `core` is the RenderCore, `camera` is the BoardCameraControl battle
+ * drives (focus, panBy, zoomAt), and `tileTop` gives fx the height of a tile's top. Dev and
+ * measure extras: `setZoom`, `panBy`, `resetView`, `tileSizePx`. See docs/workstreams/board.md.
  */
-import type { Scene } from '@thunderclap-engine/engine/core';
 import { clonePostSettings, type PostSettings } from '@thunderclap-engine/engine/post';
 import {
   createRenderCore,
@@ -17,7 +17,7 @@ import {
 } from '@thunderclap-engine/engine/render';
 import type { SwCtx } from '../game/engine';
 import { onResize, safeInsets } from '../game/mobile';
-import type { Pick, RenderLayer } from '../game/view';
+import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import { createAssets } from './assets';
 import { BoardCamera } from './camera';
@@ -35,8 +35,10 @@ export { groupEvents, TIMING } from './playback';
 
 /** What the battle lane can drive beyond C11 (D-012). */
 export interface BoardView extends RenderLayer {
-  /** The typed retained core (C11 types `core` as a Scene; it is this object). */
+  /** The same object as `core` (kept for the dev scenes). */
   readonly renderCore: RenderCore;
+  readonly camera: BoardCameraControl;
+  tileTop(x: number, y: number): number;
   /** Ease to zoom `z` (1 = whole board, up to 2.5), centred on `focus` if given. */
   setZoom(z: number, focus?: Coord): void;
   /** Pan by a drag of (dx, dy) CSS px. */
@@ -478,8 +480,35 @@ export function createRender(ctx: SwCtx): BoardView {
   };
 
   const layer: BoardView = {
-    core: core as unknown as Scene,
+    core,
     renderCore: core,
+    camera: {
+      get zoom() {
+        return cam.targetZoom;
+      },
+      focus(tile, zoom = 1.5) {
+        if (!tile) {
+          cam.resetView();
+          return;
+        }
+        fitCamera();
+        const t = model.tile(tile.x, tile.y);
+        cam.setZoom(zoom, space.wx(tile.x), space.wz(tile.y), t ? standOf(t.kind) + 0.4 : 0);
+      },
+      panBy(dx, dy) {
+        fitCamera();
+        cam.panBy(dx, dy);
+      },
+      zoomAt(px, py, factor) {
+        fitCamera();
+        cam.zoomAt(px, py, factor);
+      },
+    },
+
+    tileTop(x: number, y: number): number {
+      const t = model.tile(Math.round(x), Math.round(y));
+      return t ? topOf(t.kind) : SEA_Y;
+    },
     get busy() {
       return playback.busy;
     },

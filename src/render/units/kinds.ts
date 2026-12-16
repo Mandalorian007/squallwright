@@ -89,9 +89,9 @@ function lightAt(
  * well above them. A model may overhang its tile edge slightly (|x|,|z| <= 0.55).
  */
 export const UNIT_SCALE: Record<UnitKind, number> = {
-  wren: 1.15,
-  osric: 1.15,
-  hesper: 1.15,
+  wren: 1.32,
+  osric: 1.18,
+  hesper: 1.32,
   beetle: 1.12,
   spitter: 1.35,
   shellback: 1.15,

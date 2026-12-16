@@ -58,8 +58,9 @@ export class BoardCamera {
   private fz = -1;
   private fpx = Number.NaN;
   private fpy = Number.NaN;
-  /** View units per CSS px at the current zoom (valid after `fit`). */
+  /** View units per CSS px at the current zoom (valid after `fit`), and at zoom 1. */
   unitsPerPx = 0.01;
+  private u0 = 0;
 
   constructor(private readonly space: BoardSpace) {
     const cam = Camera.perspective(1, 1, 1, 100);
@@ -148,12 +149,39 @@ export class BoardCamera {
     return this.zoomTo;
   }
 
-  /** Keep the board centre within half the board of the view centre. */
+  /**
+   * Keep the board filling the view: pan only as far as the zoomed board overhangs the free
+   * rect (plus the margin), so a focus near an edge stops at the edge instead of clipping it.
+   * Before the first fit (no free rect yet) the old loose clamp applies.
+   */
   private clampPan(): void {
-    const lx = this.bw / 2;
-    const ly = this.bh / 2;
+    let lx = this.bw / 2;
+    let ly = this.bh / 2;
+    if (this.u0 > 0 && this.fw > 0) {
+      const u = this.u0 / this.zoomTo;
+      const mx = this.fw * u * MARGIN;
+      const my = this.fh * u * MARGIN;
+      lx = Math.max(0, (this.bw - this.fw * u) / 2 + mx);
+      ly = Math.max(0, (this.bh - this.fh * u) / 2 + my);
+    }
     this.panXTo = Math.max(-lx, Math.min(lx, this.panXTo));
     this.panYTo = Math.max(-ly, Math.min(ly, this.panYTo));
+  }
+
+  /** Pinch or wheel: scale by `factor` keeping CSS px point (px, py) still, at once. */
+  zoomAt(px: number, py: number, factor: number): void {
+    if (this.u0 <= 0) return;
+    const z0 = this.zoom;
+    const z1 = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z0 * factor));
+    const u = this.u0 / z0;
+    const u1 = this.u0 / z1;
+    const fcx = this.fx + this.fw / 2;
+    const fcy = this.fy + this.fh / 2;
+    this.zoomTo = z1;
+    this.panXTo = this.panX + (px - fcx) * (u - u1);
+    this.panYTo = this.panY + (py - fcy) * (u1 - u);
+    this.clampPan();
+    this.settle();
   }
 
   update(dt: number): void {
@@ -205,8 +233,9 @@ export class BoardCamera {
     this.fz = this.zoom;
     this.fpx = this.panX;
     this.fpy = this.panY;
-    const u =
-      Math.max(this.bw / (fw * (1 - 2 * MARGIN)), this.bh / (fh * (1 - 2 * MARGIN))) / this.zoom;
+    this.u0 = Math.max(this.bw / (fw * (1 - 2 * MARGIN)), this.bh / (fh * (1 - 2 * MARGIN)));
+    this.clampPan();
+    const u = this.u0 / this.zoom;
     this.unitsPerPx = u;
     // The centre (board centre plus pan) lands on the free rect's centre.
     const cx = this.bcx + this.panX;
