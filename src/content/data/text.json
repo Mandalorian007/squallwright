@@ -1,0 +1,96 @@
+{
+  "units": {
+    "wren": {
+      "fullName": "Wren Tallow",
+      "title": "Stormcaller",
+      "lore": "The guild's last lightning-hand. Her copper rod was pulled from the Engine itself.",
+      "tip": "Bolt the water and everyone standing in it gets hit, your own wrights too."
+    },
+    "osric": {
+      "fullName": "Osric Vane",
+      "title": "Galewright",
+      "lore": "A sailmaker before the guild took him. He doesn't apologize for anything he pushes off a cliff.",
+      "tip": "Push a Drowned so its hit lands on nothing, or into the sea."
+    },
+    "hesper": {
+      "fullName": "Hesper Rime",
+      "title": "Frostwarden",
+      "lore": "Kept the fen lanterns until the fens froze over. The tide has noticed.",
+      "tip": "Freeze what you can't kill. Ice stops a chain dead."
+    },
+    "beetle": {
+      "fullName": "Brine beetle",
+      "title": "Drowned",
+      "lore": "Scavengers wearing wreck-plate. They go for whatever is warm.",
+      "tip": "Its hit moves with it. Push it so the hit lands on nothing."
+    },
+    "spitter": {
+      "fullName": "Spitter",
+      "title": "Drowned",
+      "lore": "Packs its sac with silt and lobs it over walls.",
+      "tip": "Moving it won't change its aim. Kill it or freeze it."
+    },
+    "shellback": {
+      "fullName": "Shellback",
+      "title": "Drowned",
+      "lore": "An old one, grown into a hull. Braces like an anchor.",
+      "tip": "Can't be pushed and takes 1 less damage. Freeze it."
+    },
+    "siphon": {
+      "fullName": "Siphon",
+      "title": "Drowned",
+      "lore": "The Engine's lightning made them, and now they eat it.",
+      "tip": "Lightning feeds it and stops there. Gust it out of the water first."
+    },
+    "tidecaller": {
+      "fullName": "Tidecaller",
+      "title": "Drowned",
+      "lore": "Sings water up out of dry ground.",
+      "tip": "Its floods hit houses, but the new water carries your chains."
+    },
+    "maelstrom": {
+      "fullName": "The Maelstrom",
+      "title": "The Engine's eye",
+      "lore": "The Engine's eye, still turning on the floor of the bay.",
+      "tip": "It eats everything around its mouth, its own included. Keep clear and let it feed."
+    },
+    "engine": {
+      "fullName": "The Engine",
+      "title": "The Tempest Engine",
+      "lore": "The machine that let the guild write weather. It cracked the Tidewall.",
+      "tip": "Its strikes chain through water. Break it and the storm ends."
+    }
+  },
+  "weather": {
+    "rain": {
+      "name": "Rain",
+      "text": "Ground in the marked band turns wet for 2 turns. Wet ground carries lightning.",
+      "tip": "Bolt a soaked crowd."
+    },
+    "gust": {
+      "name": "Gust",
+      "text": "Every unit in the marked band slides one tile with the wind.",
+      "tip": "Line the Drowned up over a chasm."
+    },
+    "frost": {
+      "name": "Frost",
+      "text": "Water in the marked band freezes, and anything standing in it is frozen.",
+      "tip": "Pull the Drowned into the river first."
+    },
+    "squall": {
+      "name": "Squall",
+      "text": "Lightning hits the marked tiles for 2 and chains through water.",
+      "tip": "Shove the Drowned onto the marks."
+    },
+    "fog": {
+      "name": "Fog",
+      "text": "One place the Drowned will rise is hidden.",
+      "tip": "Keep a wright in reserve."
+    },
+    "calm": {
+      "name": "Calm",
+      "text": "Nothing happens, but the next card covers twice as much.",
+      "tip": "Set up for next turn."
+    }
+  }
+}
