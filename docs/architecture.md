@@ -330,8 +330,8 @@ interface TitleBackdrop {
 - The flash has at most one onset per 0.34 s (`FLASH_GAP`). Under reduced motion the camera holds
   still and the flash is halved. Only the lamp windows and the charge bolt glow.
 - `update` and `render` allocate nothing.
-- As of this pass only the dev route `?scene=title-art` (`src/scenes/dev/title-art.ts`) mounts it;
-  `src/scenes/title.ts` doesn't yet.
+- `src/scenes/title.ts` mounts it on enter, passes `update` and `render` through, and disposes it
+  on exit. The dev route `?scene=title-art` (`src/scenes/dev/title-art.ts`) mounts it with a seed.
 
 ## 10. Requests this document makes
 

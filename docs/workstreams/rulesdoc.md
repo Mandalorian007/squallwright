@@ -80,7 +80,7 @@ main. Hand back a concise report that lists every doc/code disagreement found.
   `almanac.ts`, `run.ts`, `types.ts`, `content/validate.ts` and `content/data/*.json`.
 - The three boss situations were traced by a throwaway test that dumped each line's events. That test
   was deleted; no code changed. The appendices match those traces and the fixtures' asserted outcomes.
-- `pnpm check` passes.
+- `pnpm check` passes, before and after merging main (which brought in runwire, D-026's run notes).
 
 ### Findings: doc/code disagreements
 
@@ -139,10 +139,9 @@ this pass.
     `history`, `isLegal`, `reset`, `ControllerOptions`, `EMPTY_STATE` and the save helpers. The cache
     key is `${seq}|action` checked against the state's identity, not identity plus action. §2 listed
     five rules where the script has eight. The §8 requests had already landed. Doc wrong; fixed.
-16. **The title backdrop isn't mounted on the title.** D-025 says the title scene passes update and
-    render through to `mountTitleBackdrop`. On main, only the dev route (`src/scenes/dev/title-art.ts`)
-    mounts it; `src/scenes/title.ts` doesn't. Either the wiring is still to come or it was dropped.
-    Code-side; noted in architecture.md §9.
+16. **The title backdrop wiring (resolved).** At base a3ff7d1 only the dev route mounted
+    `mountTitleBackdrop`. The runwire merge on main wires it into `src/scenes/title.ts` as D-025
+    says. architecture.md §9 describes the wired state. No action needed.
 
 ### Requests
 
@@ -152,5 +151,3 @@ this pass.
 - **PM:** confirm the Frost card freezing a singer's pool is intended (finding 9). If not, give the
   card the same boss exception as the song (rules-core).
 - **PM:** D-021's `BoardCamera` should read `BoardCameraControl` (finding 11), if you touch it again.
-- **title-art / integrate:** wire `mountTitleBackdrop` into `src/scenes/title.ts`, or record that it
-  stays dev-only (finding 16).

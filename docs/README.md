@@ -36,7 +36,7 @@ Every lane has one brief with its log below it. Read [workstreams/_common.md](wo
 |---|---|
 | Common and waves | [_common](workstreams/_common.md) · [_wave0](workstreams/_wave0.md) · [_wave1](workstreams/_wave1.md) |
 | Wave 0 | [foundation](workstreams/foundation.md) · [render-spike](workstreams/render-spike.md) · [rules-spec](workstreams/rules-spec.md) |
-| Rules and content | [rules-core](workstreams/rules-core.md) · [content](workstreams/content.md) · [controller](workstreams/controller.md) · [bosses](workstreams/bosses.md) · [bay](workstreams/bay.md) · [regions](workstreams/regions.md) · [run-flow](workstreams/run-flow.md) · [rulesdoc](workstreams/rulesdoc.md) |
+| Rules and content | [rules-core](workstreams/rules-core.md) · [content](workstreams/content.md) · [controller](workstreams/controller.md) · [bosses](workstreams/bosses.md) · [bay](workstreams/bay.md) · [regions](workstreams/regions.md) · [run-flow](workstreams/run-flow.md) · [runwire](workstreams/runwire.md) · [rulesdoc](workstreams/rulesdoc.md) |
 | Board, effects, sound | [board](workstreams/board.md) · [board2](workstreams/board2.md) · [units](workstreams/units.md) · [fx](workstreams/fx.md) · [audio](workstreams/audio.md) · [music](workstreams/music.md) · [title-art](workstreams/title-art.md) · [perf](workstreams/perf.md) |
 | HUD and shell | [hud](workstreams/hud.md) · [hud2](workstreams/hud2.md) · [hud3](workstreams/hud3.md) · [mobile-shell](workstreams/mobile-shell.md) · [battle](workstreams/battle.md) · [integrate](workstreams/integrate.md) · [tutorial](workstreams/tutorial.md) · [a11y](workstreams/a11y.md) · [offline](workstreams/offline.md) · [daily](workstreams/daily.md) |
 | Words | [words](workstreams/words.md) · [words2](workstreams/words2.md) |
