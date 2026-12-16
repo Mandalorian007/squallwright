@@ -139,10 +139,11 @@ function optionValue(ctx: Ctx, intent: Intent, tiles: Coord[], self: Unit, selfA
     const t = tileAt(s, p.x, p.y);
     const o = occupant(ctx, p.x, p.y, self, selfAt);
     if (intent.kind === 'flood') {
-      // Floods hurt nobody: house +10, ground turned to water +1, a wright standing in it +2.
+      // House +10, ground turned to water +1, a wright standing in it +2 (instead of +6, as floods
+      // don't hurt), another Drowned -10 as for any option (R-11.4 step 3).
       if (t.kind === 'house') v += 10;
       else if (t.kind === 'ground') v += 1;
-      if (o && o.side === 'wright') v += 2;
+      if (o && o !== self) v += o.side === 'wright' ? 2 : -10;
       continue;
     }
     if (t.kind === 'house') v += 10;
