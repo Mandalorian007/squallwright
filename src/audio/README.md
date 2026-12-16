@@ -22,6 +22,11 @@ Procedural sound and music. There are no audio files: every sound is a synth spe
 | `drowned-bay` | A Drowned Bay battle | D phrygian, 66 bpm. Sea drone and surf, low horn pedals and war drums. |
 | `maelstrom` | A battle with the Maelstrom on the board | D phrygian dominant, 84 bpm. A whirling saw figure, toms in 3+3+2 and horn stabs. |
 | `engine` | The Maelstrom's second phase (`bossPhase`) | D locrian on the same grid. Iron pistons, gear ticks and an anvil; the whirl returns when dire. |
+| `dredger` | A battle with the Dredger (Reedwater's boss) | Reedwater's key and grid, dragged into the mud: a wet churning engine in 3+3+2, a diminished turn, the shanty low on the reed, a minor second grinding when dire. |
+| `anchor` | A battle with the Anchor (Gale Cliffs' boss) | Gale Cliffs' key and grid, gone heavy: low bowed fifths, an iron toll, the chain hauled every bar, the gale's tunes on a low bowed voice; a tom hemiola when dire. |
+| `choir` | A battle with the Choir (the singers, Rime Fens' boss) | Rime Fens' key and grid, sung: formant voices hum `oo` chords under the celesta, an `ah` chord answers, the rime tunes sung by a voice. |
+
+The region bosses share a boss pulse (a war drum with a pickup into each bar, and a low pedal) and their region's key, mode and grid. So the move from the region's theme lands on the bar, and their act tier, where a boss battle sits (`LEVEL.bossFloor`), is the boss's groove. The Choir's voices are formant synthesis (`formant` in `synth.ts`): sawtooth voices through parallel band-passes at each vowel's formants.
 
 Each battle theme has three tension tiers, crossfaded by the engine's intensity on the beat:
 
@@ -76,7 +81,7 @@ musicStats(): DirectorStats;                   // dev: theme, tier, voices
 - **Voice cap: 16.**
   - Up to 4 stems per theme, so 8 during a theme crossfade.
   - Up to 4 melody notes; the oldest is cut short.
-  - Up to 2 stingers.
+  - Up to 2 stingers. The same stinger asked again while it still rings plays once. A theme starting from silence waits for a ringing stinger's tail and then fades in over 2 beats.
   - Up to 2 fen sounds.
 
   A typical moment uses 4 to 6 voices. The update loop does not allocate per frame; it allocates only once per phrase.

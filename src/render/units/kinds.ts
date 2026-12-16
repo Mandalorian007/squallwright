@@ -2,6 +2,16 @@
  * Every unit kind's model, animator and measured extent. Pure geometry: runs in Node, so the
  * silhouette tests can measure the models without a GPU.
  */
+import {
+  ANCHOR_CHAIN_JOINTS,
+  ANCHOR_CHAIN_POINTS,
+  animateAnchor,
+  animateDredger,
+  animateSinger,
+  buildAnchor,
+  buildDredger,
+  buildSinger,
+} from './bosses';
 import { GLOWS, type ModelDef, type ModelExtent, measure } from './build';
 import {
   animateBeetle,
@@ -38,7 +48,10 @@ export type UnitKind =
   | 'shellback'
   | 'siphon'
   | 'tidecaller'
-  | 'maelstrom';
+  | 'maelstrom'
+  | 'dredger'
+  | 'anchor'
+  | 'singer';
 
 export const UNIT_KINDS: readonly UnitKind[] = [
   'wren',
@@ -50,16 +63,23 @@ export const UNIT_KINDS: readonly UnitKind[] = [
   'siphon',
   'tidecaller',
   'maelstrom',
+  'dredger',
+  'anchor',
+  'singer',
 ];
 
 /**
- * Every kind with a model: the gallery's nine plus the Engine, the Maelstrom's second phase
+ * Every kind with a model: the gallery's twelve plus the Engine, the Maelstrom's second phase
  * (it takes the Maelstrom's place on the board, so the gallery does not list it).
  */
 export type ModelKind = UnitKind | 'engine';
 export const MODEL_KINDS: readonly ModelKind[] = [...UNIT_KINDS, 'engine'];
 /** Kinds that stand on a 2 × 2 footprint (placed at its centre; |x|, |z| up to 1). */
-export const BIG_KINDS: readonly ModelKind[] = ['maelstrom', 'engine'];
+export const BIG_KINDS: readonly ModelKind[] = ['maelstrom', 'engine', 'anchor'];
+/** The region bosses (D-026): they show the wounded look at half HP. */
+export const REGION_BOSS_KINDS: readonly ModelKind[] = ['dredger', 'anchor', 'singer'];
+/** True for a kind that stands on a 2 × 2 footprint. */
+export const isBigKind = (k: ModelKind): boolean => BIG_KINDS.includes(k);
 
 // ── Kinds ────────────────────────────────────────────────────────────────────────────────────
 
@@ -79,6 +99,11 @@ export interface KindSpec {
   extent: ModelExtent;
   /** Points a light should sit at (lantern, rod tip, fed core). */
   light: Light | null;
+  /**
+   * Where chains leave the model (the Anchor's two drag chains: fore, then aft), each a joint
+   * and a model point. Empty for a kind with none.
+   */
+  chains: readonly { joint: number; at: readonly [number, number, number] }[];
 }
 
 function lightAt(
@@ -110,6 +135,9 @@ export const UNIT_SCALE: Record<ModelKind, number> = {
   tidecaller: 1.25,
   maelstrom: 1.05,
   engine: 1.05,
+  dredger: 1.32,
+  anchor: 1.0,
+  singer: 1.25,
 };
 
 function scaled(e: ModelExtent, s: number): ModelExtent {
@@ -125,6 +153,21 @@ function scaled(e: ModelExtent, s: number): ModelExtent {
   };
 }
 
+function withChains(s: KindSpec): KindSpec {
+  const at = (name: string) => {
+    const joint = s.def.joints.findIndex((d) => d.name === name);
+    if (joint < 0) throw new Error(`unit chain: no joint ${name}`);
+    return joint;
+  };
+  return {
+    ...s,
+    chains: [
+      { joint: at(ANCHOR_CHAIN_JOINTS.fore), at: ANCHOR_CHAIN_POINTS.fore },
+      { joint: at(ANCHOR_CHAIN_JOINTS.aft), at: ANCHOR_CHAIN_POINTS.aft },
+    ],
+  };
+}
+
 /** Every kind's model and animator, built once (exported for the silhouette tests). */
 export function buildKinds(): Record<ModelKind, KindSpec> {
   const spec = (
@@ -134,7 +177,14 @@ export function buildKinds(): Record<ModelKind, KindSpec> {
     light: (d: ModelDef) => Light | null = () => null,
   ): KindSpec => {
     const scale = UNIT_SCALE[kind];
-    return { def, animate, scale, extent: scaled(measure(def), scale), light: light(def) };
+    return {
+      def,
+      animate,
+      scale,
+      extent: scaled(measure(def), scale),
+      light: light(def),
+      chains: [],
+    };
   };
   return {
     wren: spec('wren', buildWren(), animateWren, (d) =>
@@ -153,5 +203,8 @@ export function buildKinds(): Record<ModelKind, KindSpec> {
     tidecaller: spec('tidecaller', buildTidecaller(), animateTidecaller),
     maelstrom: spec('maelstrom', buildMaelstrom(), animateMaelstrom),
     engine: spec('engine', buildEngine(), animateEngine),
+    dredger: spec('dredger', buildDredger(), animateDredger),
+    anchor: withChains(spec('anchor', buildAnchor(), animateAnchor)),
+    singer: spec('singer', buildSinger(), animateSinger),
   };
 }

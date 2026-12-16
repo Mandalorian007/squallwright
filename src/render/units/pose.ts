@@ -25,6 +25,12 @@ export interface AnimIn {
   charge: number;
   /** 0..1 blend toward the mired pose. */
   mired: number;
+  /** 0..1 blend toward the wounded look (hp × 2 ≤ maxHp; the region bosses use it). */
+  wounded: number;
+  /** Shared seconds, the same for every unit (stops for a frozen one): for moving in step. */
+  world: number;
+  /** Motion scale: 1, or 0 under reduced motion (game/a11y). Scales shared sways. */
+  motion: number;
 }
 
 export interface AnimOut {

@@ -74,6 +74,8 @@ export function frostSong(ctx: Ctx, tiles: Coord[]): void {
     const u = unitAt(s, p.x, p.y);
     if (u && !u.frozen && !defOf(ctx.c, u).flier && canFreeze(ctx.c, u)) {
       u.frozen = true;
+      // The song's ice holds a wright through the next player turn (R-11.7f).
+      if (u.side === 'wright') u.iceHolds = true;
       ctx.ev.push({ type: 'freeze', unit: u.id, at: { x: u.x, y: u.y }, cause: 'frost' });
     }
   }
