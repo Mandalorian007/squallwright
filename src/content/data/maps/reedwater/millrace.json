@@ -1,0 +1,108 @@
+{
+  "id": "millrace",
+  "name": "Millrace",
+  "region": "reedwater",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "gggrgggg",
+    "gwwhwggg",
+    "ggwwwggg",
+    "gggggggg",
+    "gggggggc",
+    "gggggghc",
+    "gggggggc"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 5
+    },
+    {
+      "x": 3,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 5
+    },
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 1,
+      "y": 1
+    },
+    {
+      "x": 5,
+      "y": 1
+    },
+    {
+      "x": 6,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 1,
+      "y": 4
+    },
+    {
+      "x": 5,
+      "y": 4
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 4
+    }
+  ],
+  "spawnSchedule": [2, 1, 1, 0],
+  "turnLimit": 5,
+  "blurb": "The mill sits in its own race. Anything that wants it has to wade.",
+  "teaches": "The tutorial, shaped after situation 1. Turn 1 has two beetles and two spawn marks within reach: one beetle must wade the race to reach the mill (bolt it), the other comes for the farm on the chasm edge (push it off), and a wright on a mark blocks it for 1 HP. Later beetles meet the same two lessons.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 1
+    }
+  ],
+  "deck": [
+    {
+      "kind": "rain",
+      "count": 3
+    },
+    {
+      "kind": "gust",
+      "count": 2
+    },
+    {
+      "kind": "frost",
+      "count": 1
+    },
+    {
+      "kind": "calm",
+      "count": 2
+    }
+  ]
+}
