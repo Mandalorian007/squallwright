@@ -58,10 +58,17 @@ import {
 import { AFFINE_FLOATS, affine, mul, pivotTrs, trs } from './affine';
 import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
-import { buildKinds, type KindSpec, UNIT_KINDS, type UnitKind } from './kinds';
+import { buildKinds, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
 
-export { buildKinds, UNIT_KINDS, type UnitKind } from './kinds';
+export {
+  BIG_KINDS,
+  buildKinds,
+  MODEL_KINDS,
+  type ModelKind,
+  UNIT_KINDS,
+  type UnitKind,
+} from './kinds';
 
 export type UnitPose = 'idle' | 'move' | 'act' | 'hit' | 'die' | 'frozen' | 'mired' | 'fed';
 export const UNIT_POSES: readonly UnitPose[] = [
@@ -99,7 +106,7 @@ export interface UnitModelsOptions {
 }
 
 export interface UnitModels {
-  add(id: string, kind: UnitKind): void;
+  add(id: string, kind: ModelKind): void;
   remove(id: string): void;
   has(id: string): boolean;
   place(id: string, x: number, y: number, z: number, yaw?: number): void;
@@ -122,8 +129,8 @@ export interface UnitModels {
 }
 
 /** Rules unit defs to models (anything unknown draws nothing; the board can warn). */
-export function unitKindOf(def: string): UnitKind | null {
-  return (UNIT_KINDS as readonly string[]).includes(def) ? (def as UnitKind) : null;
+export function unitKindOf(def: string): ModelKind | null {
+  return (MODEL_KINDS as readonly string[]).includes(def) ? (def as ModelKind) : null;
 }
 
 /** Rules Dir to yaw: S faces +z (toward the camera's left-front), E +x, N −z, W −x. */
@@ -142,7 +149,7 @@ const MAX_QUEUE = 12;
 
 interface Rec {
   id: string;
-  kind: UnitKind;
+  kind: ModelKind;
   spec: KindSpec;
   placed: boolean;
   phase: number;
@@ -241,9 +248,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     alphaMode: 'blend',
   });
 
-  const groups: Record<UnitKind, Group[]> = {} as Record<UnitKind, Group[]>;
+  const groups: Record<ModelKind, Group[]> = {} as Record<ModelKind, Group[]>;
   const meshes: Mesh[] = [];
-  for (const kind of UNIT_KINDS) {
+  for (const kind of MODEL_KINDS) {
     groups[kind] = kinds[kind].def.groups.map((g, i) => {
       const mesh = renderer.createMesh({ ...g.geometry, label: `unit-${kind}-${i}` });
       meshes.push(mesh);
@@ -271,7 +278,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   const mireMesh = renderer.createMesh({ ...mireGeo, label: 'unit-mire' });
   const mireTris = mireGeo.indices.length / 3;
   meshes.push(shellMesh, mireMesh);
-  const total = cap * UNIT_KINDS.length;
+  const total = cap * MODEL_KINDS.length;
   const shell = {
     matrices: new Float32Array(total * AFFINE_FLOATS),
     params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
@@ -285,8 +292,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
 
   const recs = new Map<string, Rec>();
   const live: Rec[] = [];
-  const counts: Record<UnitKind, number> = {} as Record<UnitKind, number>;
-  for (const k of UNIT_KINDS) counts[k] = 0;
+  const counts: Record<ModelKind, number> = {} as Record<ModelKind, number>;
+  for (const k of MODEL_KINDS) counts[k] = 0;
 
   // Reused scratch.
   const tint = new Float32Array(4);
@@ -546,7 +553,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     render(frame) {
       let draws = 0;
       let tris = 0;
-      for (const kind of UNIT_KINDS) for (const g of groups[kind]) g.count = 0;
+      for (const kind of MODEL_KINDS) for (const g of groups[kind]) g.count = 0;
       shell.count = 0;
       mire.count = 0;
       const sil = api.silhouette;
@@ -595,7 +602,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           mire.count++;
         }
       }
-      for (const kind of UNIT_KINDS) {
+      for (const kind of MODEL_KINDS) {
         for (const g of groups[kind]) {
           if (g.count === 0) continue;
           frame.meshes(g.mesh, solid, g);

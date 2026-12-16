@@ -32,8 +32,10 @@ export const ACTION_WORDS = { min: 3, max: 6 } as const;
 export const MAX_EFFECT = 100;
 /** A tutorial cue: one sentence of at most this many words (D-014: one line of help). */
 export const MAX_CUE_WORDS = 12;
-/** A record page's length, in words, across its paragraphs. */
-export const RECORD_WORDS = { min: 60, max: 90 } as const;
+/** A tutorial cue's length: the help line holds about two short lines at 667×375. */
+export const MAX_CUE_CHARS = 75;
+/** A record page's length, in words, across its paragraphs (one phone screen). */
+export const RECORD_WORDS = { min: 40, max: 60 } as const;
 /** Longest record or epilogue paragraph, in characters. */
 export const MAX_PARAGRAPH = 320;
 /** Result screen flavor: at least this many lines per kind, each at most MAX_FLAVOR characters. */
@@ -440,11 +442,14 @@ function checkStory(c: Check, text: Obj, regions: Obj): void {
       c.fail(`${p}.intro`, 'is more than two sentences');
   }
 
-  // One page per region boss: every region but the Bay.
-  const bosses = STORY_REGION_IDS.length - 1;
+  // One page per region boss (every region but the Bay), then the final's page.
+  const bosses = STORY_REGION_IDS.length;
   const pages = c.arr(text.records, 'text.records', bosses);
   if (pages && pages.length !== bosses)
-    c.fail('text.records', `needs exactly ${bosses} pages, one per region boss`);
+    c.fail(
+      'text.records',
+      `needs exactly ${bosses} pages, one per region boss and one for the final`,
+    );
   pages?.forEach((v, i) => {
     const p = `text.records[${i}]`;
     const page = c.exact(v, p, ['title', 'body', 'hand']);
@@ -505,6 +510,8 @@ function checkScreens(c: Check, text: Obj): void {
       if (typeof v !== 'string') continue;
       if (words(v) > MAX_CUE_WORDS)
         c.fail(p, `is ${words(v)} words; a cue is ${MAX_CUE_WORDS} at most`);
+      if (v.length > MAX_CUE_CHARS)
+        c.fail(p, `is ${v.length} characters; a cue is ${MAX_CUE_CHARS} at most`);
       if (sentences(v) !== 1) c.fail(p, 'must be one sentence');
     }
 
