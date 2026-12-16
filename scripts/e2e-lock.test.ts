@@ -2,7 +2,19 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readHolder, release, staleReason, tryTake } from './e2e-lock.mjs';
+import {
+  aheadOf,
+  dequeue,
+  enqueue,
+  LOW_AGES_MINUTES,
+  priorityOf,
+  queueDir,
+  readHolder,
+  readQueue,
+  release,
+  staleReason,
+  tryTake,
+} from './e2e-lock.mjs';
 
 let dir = '';
 let file = '';
@@ -79,5 +91,69 @@ describe('e2e lock', () => {
       if (before === undefined) delete process.env.E2E_LOCK_OWNER;
       else process.env.E2E_LOCK_OWNER = before;
     }
+  });
+});
+
+describe('e2e lock queue', () => {
+  const ticket = (pid: number, priority: 'high' | 'normal' | 'low', since: number) => ({
+    pid,
+    checkout: `c${pid}`,
+    cmd: 'test',
+    since,
+    priority,
+  });
+
+  it('orders waiters by priority, then by when they joined', () => {
+    enqueue(ticket(1, 'normal', 100), file);
+    enqueue(ticket(2, 'low', 50), file);
+    enqueue(ticket(3, 'high', 300), file);
+    enqueue(ticket(4, 'normal', 200), file);
+    const q = readQueue({ file, now: 400, isAlive: live });
+    expect(q.map((t) => t.pid)).toEqual([3, 1, 4, 2]);
+    expect(aheadOf(3, { file, now: 400, isAlive: live })).toBeNull();
+    expect(aheadOf(1, { file, now: 400, isAlive: live })?.pid).toBe(3);
+  });
+
+  it('drops the tickets of dead waiters', () => {
+    enqueue(ticket(1, 'high', 100), file);
+    enqueue(ticket(2, 'normal', 200), file);
+    expect(aheadOf(2, { file, isAlive: (pid) => pid !== 1 })).toBeNull();
+    expect(existsSync(join(queueDir(file), '1.json'))).toBe(false);
+  });
+
+  it('a low waiter counts as normal once it has waited long enough', () => {
+    enqueue(ticket(1, 'low', 0), file);
+    enqueue(ticket(2, 'normal', 1000), file);
+    const soon = readQueue({ file, now: 2000, isAlive: live }).map((t) => t.pid);
+    expect(soon).toEqual([2, 1]);
+    const later = LOW_AGES_MINUTES * 60_000 + 1;
+    expect(readQueue({ file, now: later, isAlive: live }).map((t) => t.pid)).toEqual([1, 2]);
+  });
+
+  it('a waiter without a ticket (an older copy) is never blocked by the queue', () => {
+    enqueue(ticket(1, 'high', 100), file);
+    // The old format knows nothing of tickets: it takes a free lock when its poll wins.
+    expect(tryTake({ file, pid: 9, isAlive: live })).toBeNull();
+    // And a ticket holder that is not queued is not "behind" anyone.
+    expect(aheadOf(9, { file, isAlive: live })).toBeNull();
+    dequeue(1, file);
+    expect(readQueue({ file, isAlive: live })).toEqual([]);
+  });
+
+  it('reads a ticket with an unknown priority as normal', () => {
+    enqueue({ ...ticket(1, 'normal', 1), priority: 'urgent' as 'high' }, file);
+    expect(readQueue({ file, isAlive: live })[0]?.priority).toBe('normal');
+  });
+
+  it('picks the priority from the env, the checkout and the command', () => {
+    const wt = '/r/stormwright/.claude/worktrees/lane';
+    expect(priorityOf({ env: { E2E_LOCK_PRIORITY: 'low' }, cwd: '/r/stormwright', argv: [] })).toBe(
+      'low',
+    );
+    expect(priorityOf({ env: {}, cwd: '/r/stormwright', argv: ['gate.mjs'] })).toBe('high');
+    expect(priorityOf({ env: {}, cwd: wt, argv: ['gate.mjs'] })).toBe('normal');
+    expect(
+      priorityOf({ env: {}, cwd: wt, argv: ['cli.js', '-c', 'tests/perf/playwright.config.ts'] }),
+    ).toBe('low');
   });
 });

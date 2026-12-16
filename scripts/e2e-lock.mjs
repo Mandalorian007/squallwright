@@ -19,18 +19,41 @@
 // than 10 s old (a half-written file). The lock is released when the process exits, however
 // it exits; a SIGKILLed holder leaves a file whose pid is dead, which the next run takes over.
 //
-//   node scripts/e2e-lock.mjs status        who holds the lock, and for how long
+// The queue (gatespeed): every waiter also writes a ticket into <lock file>.queue/<pid>.json,
+// and takes a free lock only when no live ticket ranks ahead of it: priority first (high, then
+// normal, then low), then the time it joined. Without it the turn went to whichever poll came
+// first, and a run could lose for 40 min to newer arrivals. A waiter with no ticket (Graveward's
+// copy, or an older checkout of this script) still takes a free lock when its poll wins: it
+// counts as normal and is never shut out, so the two formats share one lock file.
+//
+// Priority (E2E_LOCK_PRIORITY=high|normal|low): when unset, a run from a main checkout (not
+// under .claude/worktrees/) is high, so the integrator's gate and reruns go next; a perf run
+// (tests/perf) is low, and becomes normal after LOW_AGES_MINUTES of waiting so it is never
+// starved.
+//
+//   node scripts/e2e-lock.mjs status        who holds the lock, for how long, and who waits
 //   node scripts/e2e-lock.mjs run -- <cmd>  wait for a turn, run <cmd> inside it, release
 //
 // Environment:
 //   E2E_LOCK_FILE          the lock file (default <tmpdir>/graveward-e2e.lock, shared, D-008)
 //   E2E_LOCK_WAIT_MINUTES  the longest a run waits for its turn (default 40)
 //   E2E_LOCK_STALE_MINUTES a held lock older than this is stale (default 45)
+//   E2E_LOCK_PRIORITY      high, normal or low (default: see Priority above)
 //   E2E_LOCK_OWNER         a pid whose lock counts as ours (set by `run` and the gate for the
 //                          Playwright child they start)
 //   E2E_NO_LOCK=1          skip the lock (CI, where the machine is the run's own)
-import { spawn } from 'node:child_process';
-import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +72,8 @@ const minutesEnv = (name, fallback) => {
 export const WAIT_MINUTES = minutesEnv('E2E_LOCK_WAIT_MINUTES', 40);
 export const STALE_MINUTES = minutesEnv('E2E_LOCK_STALE_MINUTES', 45);
 const HALF_WRITTEN_MS = 10_000;
+/** A low-priority waiter counts as normal after this long, so it is never starved. */
+export const LOW_AGES_MINUTES = 15;
 
 /**
  * The holder written in `file`, or null when there is none or it cannot be read.
@@ -152,6 +177,110 @@ export function tryTake(opts = {}) {
   return readHolder(file) ?? { pid: -1, checkout: '?', since: Date.now(), cmd: '?' };
 }
 
+// -------------------------------------------------------------------------------- queue ----
+
+/** @typedef {'high' | 'normal' | 'low'} Priority */
+/** @typedef {{ pid: number; checkout: string; since: number; cmd: string; priority: Priority }} Ticket */
+
+/** The waiters' tickets live beside the lock file. */
+export const queueDir = (file = LOCK_FILE) => `${file}.queue`;
+
+const RANK = { high: 0, normal: 1, low: 2 };
+
+/**
+ * This run's priority: E2E_LOCK_PRIORITY, else high from a main checkout, low for perf runs.
+ * @param {{ env?: Record<string, string | undefined>; cwd?: string; argv?: string[] }} [opts]
+ * @returns {Priority}
+ */
+export function priorityOf(opts = {}) {
+  const env = opts.env ?? process.env;
+  const p = env.E2E_LOCK_PRIORITY;
+  if (p === 'high' || p === 'normal' || p === 'low') return p;
+  const argv = (opts.argv ?? process.argv).join(' ');
+  if (/tests[\\/]perf/.test(argv)) return 'low';
+  const cwd = (opts.cwd ?? process.cwd()).replaceAll('\\', '/');
+  return cwd.includes('/.claude/worktrees/') ? 'normal' : 'high';
+}
+
+/**
+ * Join the queue (or refresh this run's ticket).
+ * @param {Ticket} t
+ * @param {string} [file]
+ */
+export function enqueue(t, file = LOCK_FILE) {
+  const dir = queueDir(file);
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${dir}/${t.pid}.json`, JSON.stringify(t));
+  } catch {
+    // No queue (a read-only temp dir): the run still waits, as an untracked waiter.
+  }
+}
+
+/**
+ * Leave the queue.
+ * @param {number} pid
+ * @param {string} [file]
+ */
+export function dequeue(pid, file = LOCK_FILE) {
+  try {
+    unlinkSync(`${queueDir(file)}/${pid}.json`);
+  } catch {
+    // Not queued.
+  }
+}
+
+/**
+ * The live waiters, first in line first. Tickets of dead processes are removed.
+ * @param {{ file?: string; now?: number; isAlive?: (pid: number) => boolean }} [opts]
+ * @returns {Ticket[]}
+ */
+export function readQueue(opts = {}) {
+  const file = opts.file ?? LOCK_FILE;
+  const isAlive = opts.isAlive ?? alive;
+  const now = opts.now ?? Date.now();
+  const dir = queueDir(file);
+  /** @type {Ticket[]} */
+  const out = [];
+  let names = [];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return out;
+  }
+  for (const n of names) {
+    if (!n.endsWith('.json')) continue;
+    let t = null;
+    try {
+      t = JSON.parse(readFileSync(`${dir}/${n}`, 'utf8'));
+    } catch {
+      continue; // Being written: seen on the next poll.
+    }
+    if (!t || typeof t.pid !== 'number' || typeof t.since !== 'number') continue;
+    if (!isAlive(t.pid)) {
+      dequeue(t.pid, file);
+      continue;
+    }
+    out.push({ ...t, priority: RANK[t.priority] === undefined ? 'normal' : t.priority });
+  }
+  const rank = (t) =>
+    t.priority === 'low' && now - t.since > LOW_AGES_MINUTES * 60_000
+      ? RANK.normal
+      : RANK[t.priority];
+  return out.sort((a, b) => rank(a) - rank(b) || a.since - b.since || a.pid - b.pid);
+}
+
+/**
+ * The live ticket ahead of `pid` in the queue, or null when `pid` is first in line.
+ * @param {number} pid
+ * @param {{ file?: string; now?: number; isAlive?: (pid: number) => boolean }} [opts]
+ */
+export function aheadOf(pid, opts = {}) {
+  const q = readQueue(opts);
+  const first = q[0];
+  return first && first.pid !== pid && q.some((t) => t.pid === pid) ? first : null;
+}
+
 /**
  * Give the lock back, if this process holds it.
  * @param {string} [file]
@@ -169,11 +298,15 @@ export function release(file = LOCK_FILE, pid = process.pid) {
 const mins = (ms) => `${(ms / 60_000).toFixed(1)} min`;
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** How often a waiter looks again (shorter than the old 2 s, to win a free lock from untracked waiters). */
+const POLL_MS = 1000;
 
-function waitingLine(h, waited) {
+function waitingLine(h, waited, priority = 'normal') {
+  const n = readQueue().length;
   return (
-    `e2e-lock: waiting for a turn at the browser; pid ${h.pid} (${h.checkout}: ${h.cmd}) has ` +
-    `held it for ${mins(Date.now() - h.since)}. Waited ${mins(waited)} of at most ${WAIT_MINUTES} min.`
+    `e2e-lock: waiting for a turn at the browser (${priority} priority, ${n} in the queue); ` +
+    `pid ${h.pid} (${h.checkout}: ${h.cmd}) for ${mins(Date.now() - h.since)}. ` +
+    `Waited ${mins(waited)} of at most ${WAIT_MINUTES} min.`
   );
 }
 
@@ -193,24 +326,60 @@ function holdUntilExit() {
 }
 
 /**
+ * One poll of the queue: null when this process now holds the lock, else what it waits for
+ * (the holder, or the ticket ahead of it).
+ * @param {Ticket} ticket
+ * @returns {Holder | null}
+ */
+function poll(ticket) {
+  const h = readHolder();
+  if (h && ownPids(ticket.pid).includes(h.pid)) return null;
+  const ahead = aheadOf(ticket.pid);
+  if (ahead) {
+    enqueue(ticket); // A cleared queue folder (tmp cleanup) must not lose our place.
+    return h && !staleReason() ? h : { ...ahead, cmd: `next in line: ${ahead.cmd}` };
+  }
+  return tryTake();
+}
+
+function joinQueue() {
+  /** @type {Ticket} */
+  const ticket = {
+    pid: process.pid,
+    checkout: `stormwright:${basename(process.cwd())}`,
+    since: Date.now(),
+    cmd: process.argv.slice(1).join(' ').slice(0, 200),
+    priority: priorityOf(),
+  };
+  enqueue(ticket);
+  process.on('exit', () => dequeue(ticket.pid));
+  return ticket;
+}
+
+/**
  * Wait (blocking) for this process's turn, then hold the lock until the process exits. For
  * `playwright.config.ts`, which Playwright loads synchronously.
  */
 export function takeTurnSync() {
   if (process.env.E2E_NO_LOCK) return;
   const t0 = Date.now();
+  const ticket = joinQueue();
   let said = 0;
   for (;;) {
-    const h = tryTake();
+    const h = poll(ticket);
     if (!h) break;
     const waited = Date.now() - t0;
-    if (waited > WAIT_MINUTES * 60_000) throw timeoutError(h, waited);
+    if (waited > WAIT_MINUTES * 60_000) {
+      dequeue(ticket.pid);
+      throw timeoutError(h, waited);
+    }
     if (said === 0 || Date.now() - said >= 30_000) {
       said = Date.now();
-      console.log(waitingLine(h, waited));
+      console.log(waitingLine(h, waited, ticket.priority));
     }
-    sleepSync(2000);
+    sleepSync(POLL_MS);
   }
+  dequeue(ticket.pid);
   if (said) console.log(`e2e-lock: our turn, after ${mins(Date.now() - t0)}.`);
   holdUntilExit();
 }
@@ -219,18 +388,23 @@ export function takeTurnSync() {
 export async function takeTurn() {
   if (process.env.E2E_NO_LOCK) return;
   const t0 = Date.now();
+  const ticket = joinQueue();
   let said = 0;
   for (;;) {
-    const h = tryTake();
+    const h = poll(ticket);
     if (!h) break;
     const waited = Date.now() - t0;
-    if (waited > WAIT_MINUTES * 60_000) throw timeoutError(h, waited);
+    if (waited > WAIT_MINUTES * 60_000) {
+      dequeue(ticket.pid);
+      throw timeoutError(h, waited);
+    }
     if (said === 0 || Date.now() - said >= 30_000) {
       said = Date.now();
-      console.log(waitingLine(h, waited));
+      console.log(waitingLine(h, waited, ticket.priority));
     }
-    await sleep(2000);
+    await sleep(POLL_MS);
   }
+  dequeue(ticket.pid);
   if (said) console.log(`e2e-lock: our turn, after ${mins(Date.now() - t0)}.`);
   holdUntilExit();
 }
@@ -265,6 +439,68 @@ export async function runLocked(cmd, args, env = {}) {
 
 // ---------------------------------------------------------------------------------- CLI ----
 
+/**
+ * Browser runs on this machine that wait without a ticket (best effort, from `ps`): lock
+ * runners, gates and Playwright mains that are neither the holder, nor under it, nor queued.
+ */
+function untrackedRuns(holder, queue) {
+  let rows = [];
+  try {
+    rows = execFileSync('ps', ['-axo', 'pid=,ppid=,etime=,command='], { encoding: 'utf8' })
+      .split('\n')
+      .map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/))
+      .filter((m) => m !== null)
+      .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), etime: m[3], cmd: m[4] }));
+  } catch {
+    return [];
+  }
+  const parent = new Map(rows.map((r) => [r.pid, r.ppid]));
+  const queued = new Set(queue.map((t) => t.pid));
+  const under = (pid, set) => {
+    for (let p = pid, n = 0; p > 1 && n < 64; p = parent.get(p) ?? 0, n++)
+      if (set.has(p)) return true;
+    return false;
+  };
+  const runs = rows.filter(
+    (r) =>
+      r.pid !== process.pid &&
+      /^\S*node\b/.test(r.cmd) &&
+      /e2e-lock\.mjs run|scripts\/gate\.mjs|@playwright\/test\/cli\.js test/.test(r.cmd),
+  );
+  const runPids = new Set(runs.map((r) => r.pid));
+  const holderSet = new Set([holder]);
+  const ancestorsOfHolder = new Set();
+  for (let p = holder, n = 0; p > 1 && n < 64; p = parent.get(p) ?? 0, n++)
+    ancestorsOfHolder.add(p);
+  const waiting = runs
+    .filter(
+      (r) => !under(r.pid, holderSet) && !ancestorsOfHolder.has(r.pid) && !under(r.pid, queued),
+    )
+    .filter((r) => !under(parent.get(r.pid) ?? 0, runPids)); // the outermost run only
+  const cwd = new Map();
+  if (waiting.length > 0) {
+    try {
+      const out = execFileSync(
+        'lsof',
+        ['-a', '-d', 'cwd', '-Fpn', '-p', waiting.map((r) => r.pid).join(',')],
+        { encoding: 'utf8' },
+      );
+      let pid = 0;
+      for (const l of out.split('\n')) {
+        if (l.startsWith('p')) pid = Number(l.slice(1));
+        else if (l.startsWith('n')) cwd.set(pid, l.slice(1));
+      }
+    } catch {
+      // No lsof: the checkout shows as '?'.
+    }
+  }
+  return waiting.map((r) => ({
+    ...r,
+    checkout: cwd.has(r.pid) ? basename(cwd.get(r.pid)) : '?',
+    cmd: r.cmd.slice(0, 120),
+  }));
+}
+
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const [verb, ...rest] = process.argv.slice(2);
@@ -277,6 +513,21 @@ if (isMain) {
         `e2e-lock: held by pid ${h.pid} (${h.checkout}: ${h.cmd}) for ${mins(Date.now() - h.since)}` +
           (why ? `; stale: ${why}` : ''),
       );
+    }
+    const q = readQueue();
+    if (q.length === 0) console.log('e2e-lock: nobody in the queue');
+    else console.log(`e2e-lock: ${q.length} in the queue, next first:`);
+    q.forEach((t, i) => {
+      console.log(
+        `  ${i + 1}. ${t.checkout}  ${t.priority}  waiting ${mins(Date.now() - t.since)}  ` +
+          `pid ${t.pid}: ${t.cmd}`,
+      );
+    });
+    const others = untrackedRuns(h?.pid ?? -1, q);
+    if (others.length > 0) {
+      console.log('e2e-lock: also waiting, without a ticket (older copies of this script):');
+      for (const o of others)
+        console.log(`  - ${o.checkout}  running ${o.etime}  pid ${o.pid}: ${o.cmd}`);
     }
   } else if (verb === 'run') {
     const argv = rest[0] === '--' ? rest.slice(1) : rest;
