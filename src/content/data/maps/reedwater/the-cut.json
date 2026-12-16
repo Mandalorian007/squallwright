@@ -15,24 +15,24 @@
   ],
   "deploy": [
     {
-      "x": 0,
-      "y": 2
+      "x": 2,
+      "y": 4
     },
     {
-      "x": 1,
-      "y": 2
-    },
-    {
-      "x": 0,
+      "x": 5,
       "y": 4
     },
     {
       "x": 1,
-      "y": 4
+      "y": 2
     },
     {
       "x": 1,
-      "y": 5
+      "y": 4
+    },
+    {
+      "x": 5,
+      "y": 3
     }
   ],
   "spawnZone": [
@@ -76,17 +76,12 @@
       "y": 1
     },
     {
-      "def": "shellback",
-      "x": 5,
-      "y": 4
-    },
-    {
       "def": "spitter",
       "x": 7,
       "y": 6
     }
   ],
-  "spawnSchedule": [1, 1, 1, 1],
+  "spawnSchedule": [1, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "A landslip split the village in two. The wind comes straight up the cut.",
   "teaches": "Two chasms down the middle and a gust-heavy deck: push the Drowned in, and keep your own wrights off the edge when the Almanac shows wind. Shellbacks are braced, so the wind and Osric never move them.",
@@ -97,11 +92,11 @@
     },
     {
       "def": "spitter",
-      "weight": 2
+      "weight": 1
     },
     {
       "def": "shellback",
-      "weight": 2
+      "weight": 1
     }
   ],
   "deck": [

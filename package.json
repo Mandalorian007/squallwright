@@ -21,7 +21,8 @@
     "check:public": "node scripts/check-public.mjs",
     "check:dist": "node scripts/check-dist.mjs",
     "e2e:lock": "node scripts/e2e-lock.mjs status",
-    "gate": "node scripts/gate.mjs"
+    "gate": "node scripts/gate.mjs",
+    "balance": "node scripts/balance.ts"
   },
   "dependencies": {
     "@fontsource/big-shoulders-display": "^5.3.1",
