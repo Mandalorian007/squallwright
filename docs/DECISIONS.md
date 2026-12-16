@@ -65,3 +65,13 @@ A phone is the primary target. Desktop is supported but secondary.
 - **Name clash (Q-5):** Osric's "Squall" upgrade is renamed **Headwind**. "Squall" means only the weather card.
 - **Bosses (Q-7):** the bosses (Dredger, Anchor, Choir) are proposed by a lane in M3, and the PM decides. The user playtests.
 - **Defaults confirmed:** D-011's defaults for Q-3, Q-4 and Q-6 now stand as decisions.
+
+## D-014 · Designed for short phone sessions (2026-12-15, user: "phone first means design… shorter sessions")
+The phone player is the player we design for. A session is one battle.
+- **Battle length:** a battle must fit in about 5 minutes. Playtests that run past 6 minutes are a design bug, to be fixed with fewer turns, fewer units or a smaller board footprint. Do not fix them by speeding up animations.
+- **Fast pacing:** animations stay readable but quick, about 2 to 4 seconds of event playback per player turn. Skip is always available, and the "Drowned act" phase gets a 2× speed option in pause.
+- **Every battle ends at a clean stop:** the result screen is a natural place to quit. The run saves itself; quitting from anywhere and resuming loses nothing (C8). The title shows **Continue · Reedwater, battle 2 of 3** as its first button.
+- **A full run (10 battles, D-013) is played over several sittings,** not one. Between battles, choices are a single screen each: reward, upgrade and route. There are no long menus.
+- **Daily Squall is one battle:** a single seeded battle of about 5 minutes is the ideal phone check-in. It moves up from M3 polish to M2 scope.
+- **Teach in play, not in text:** the first battle is the tutorial (situation 1 shapes map 1), with at most one line of help on screen at a time.
+- **No session-length timers or pressure:** the player sets the pace. The game never punishes a long pause.
