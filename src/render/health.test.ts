@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { HealthPips, headOf, previewLoss, ROW } from './health';
+import { HealthPips, previewLoss, ROW } from './health';
 import { newUnitView, type UnitView } from './model';
 
 const unit = (id: string, hp: number, maxHp = hp, def = 'beetle'): UnitView => {
@@ -20,6 +20,7 @@ function layer(at: { px: number; py: number } = { px: 100, py: 80 }) {
   const h = new HealthPips(parent, (_u, out) => {
     out.px = at.px;
     out.py = at.py;
+    return true;
   });
   const plates = () => [...h.host.querySelectorAll<HTMLElement>('.sw-hp')].filter((p) => !p.hidden);
   const pips = (p: HTMLElement) =>
@@ -145,9 +146,5 @@ describe('HealthPips', () => {
     h.frame([a, b], RECT, false);
     expect(plates()).toHaveLength(2);
     expect(h.host.querySelectorAll('.sw-hp')).toHaveLength(2);
-  });
-
-  it('puts wrights higher than the Drowned', () => {
-    expect(headOf(unit('w', 3, 3, 'hesper'))).toBeGreaterThan(headOf(unit('b', 2)));
   });
 });

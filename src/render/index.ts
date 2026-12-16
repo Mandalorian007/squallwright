@@ -25,6 +25,7 @@ import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
+import { HealthPips } from './health';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
 import { Occlusion, type UnitBox } from './occlusion';
@@ -206,7 +207,8 @@ export function createRender(ctx: SwCtx): BoardView {
     // The HUD's step banners (TELEGRAPH, the Drowned act) hang from the free rect's top; keep
     // the board's land below them. Banner: margin 6 (phone) or 12, ~66 px tall, plus a gap.
     const ff = ctx.ui.layout.formFactor;
-    const band = (ff === 'desktop' || ff === 'tablet' ? 12 : 6) + BANNER_H + 4;
+    // Only portrait floats them there: with rails they fill the HUD's own top band, off the board.
+    const band = ff === 'phone-portrait' ? 6 + BANNER_H + 4 : 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.fit(cw, ch, fitRect);
     budget(ff);
@@ -267,6 +269,14 @@ export function createRender(ctx: SwCtx): BoardView {
     out.y1 = out.y0 + box.h * k;
     return true;
   };
+  // Health pips over every unit's head (readout): a DOM layer under the HUD.
+  const headBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
+  const health = new HealthPips(ctx.ui.layers.layout, (u, out) => {
+    if (!unitBox(u, headBox)) return false;
+    cam.toScreen(headBox.cx, headBox.y1, headBox.cz, out);
+    return true;
+  });
+
   /** A unit faded for occlusion (it loses picks to what stands behind it). */
   const fadedUnit = (i: number): boolean => i < occl.unitFade.length && occl.unitFade[i]! > 0.5;
 
@@ -633,6 +643,7 @@ export function createRender(ctx: SwCtx): BoardView {
       syncModels(true);
       // The preview was of the old state.
       overlays.setPreview(null);
+      health.setPreview(null, model.units);
     },
 
     play(events: readonly GameEvent[], state: GameState): number {
@@ -687,6 +698,7 @@ export function createRender(ctx: SwCtx): BoardView {
         drawUnits();
         lightUnits();
         if (see < 0.5) units.render(frame);
+        health.frame(model.units, fitRect, see >= 0.5);
       }
       drawer.frame = null;
     },
@@ -704,6 +716,7 @@ export function createRender(ctx: SwCtx): BoardView {
 
     showPreview(preview: Preview | null): void {
       overlays.setPreview(preview);
+      health.setPreview(preview, model.units);
     },
 
     setSeeThrough(on: boolean): void {
@@ -751,6 +764,7 @@ export function createRender(ctx: SwCtx): BoardView {
     dispose(): void {
       offResize();
       offMotion();
+      health.dispose();
       playback.cancel();
       units.destroy();
       terrain.destroy();

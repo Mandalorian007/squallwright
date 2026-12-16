@@ -2,17 +2,21 @@
  * The board camera: an orthographic iso view (45° yaw) fitted to the board inside the space the
  * HUD leaves (`ctx.ui.layout.freeRect`), landscape or portrait alike (D-012).
  *
- * Pitch is 30° wherever the free rect is landscape or square. In a tall free rect (portrait
- * phones) the board is width-bound and the rect's height is mostly empty, so the pitch eases up
- * to 45°: the same tile width, half again the tile height, and a far easier tap (board2 log).
- * Portrait also trims the side margin. Neither changes anything on a landscape screen.
+ * The frame is the land, not the scenery (readout log): at zoom 1 the 8×8 diamond runs to
+ * within a few px of the free rect's sides. Above the land the frame keeps headroom for the
+ * tallest unit on the far corner tile and its health plate; below it, a sliver of the island's
+ * side. The sea and the rest of the island's sides run off under the HUD.
  *
- * A banner band along the top of the free rect (the HUD's step banners) is kept clear of the
- * board's land: only the hills' slack above the land may sit under it.
+ * Pitch is 30° when the height is what binds. When the width binds and height is left over, the
+ * pitch rises to use it, up to 45°: the same tile width, a taller tile and an easier tap
+ * (board2 did this for portrait; it now holds for any free rect).
+ *
+ * A banner band along the top of the free rect (the HUD's floating step banners, portrait) is
+ * kept clear of the board's land: only the headroom above the land may sit under it.
  *
  * Zoom and pan (the design's phone rules) ease towards a target: `setZoom(z, focus)`,
- * `panBy(dx, dy)` in CSS px, `resetView()`. Zoom 1 is the whole board with margins; pan is
- * clamped so some of the board always stays in view.
+ * `panBy(dx, dy)` in CSS px, `resetView()`. Zoom 1 is the whole land; pan is clamped so some of
+ * the board always stays in view.
  *
  * The projection is rebuilt only when the canvas size, the free rect or the eased view change;
  * a still frame costs a few comparisons. Screen units are 0..1 over the canvas.
@@ -20,28 +24,28 @@
 import { mat4 } from '@thunderclap-engine/engine/core';
 import { createRay, type Ray, screenRay } from '@thunderclap-engine/engine/input';
 import { Camera, type CameraPoint } from '@thunderclap-engine/engine/render';
-import { type BoardSpace, MOUNTAIN_H, SEA_Y } from './layout';
+import type { BoardSpace } from './layout';
 
 const PITCH = (30 * Math.PI) / 180;
-const PITCH_TALL = (45 * Math.PI) / 180;
-/** Free-rect aspects (h / w) where the pitch starts and finishes easing up. */
-const TALL_FROM = 1.05;
-const TALL_TO = 1.5;
+const PITCH_MAX = (45 * Math.PI) / 180;
 const YAW = Math.PI / 4;
 const CAM_DIST = 40;
-/** Margin round the board at zoom 1, as a fraction of the free rect's size. */
-const MARGIN = 0.06;
-/** Side margin in a tall free rect: the width is what binds there. */
-const MARGIN_TALL = 0.03;
+/** Clear CSS px between the frame and the free rect's sides, and its top and bottom, at zoom 1. */
+const EDGE_X = 6;
+const EDGE_Y = 4;
+/**
+ * Headroom over the far corner tile's centre (world units): the tallest wright (1.75) and her
+ * health plate. Taller than a hill (1.05) on that corner.
+ */
+const HEAD = 2.05;
+/** How much of the island's side shows under the land's near corner (world units). */
+const SKIRT = 0.3;
+/** A select focus this close to the whole board is not worth the camera moving. */
+const FOCUS_MIN = 1.12;
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 2.5;
 /** Easing rate (1/s): the view covers ~95% of the way in 0.3 s. */
 const EASE = 10;
-
-const smooth = (t: number): number => {
-  const k = Math.max(0, Math.min(1, t));
-  return k * k * (3 - 2 * k);
-};
 
 export interface FreeRect {
   x: number;
@@ -84,8 +88,6 @@ export class BoardCamera {
   private pitch = PITCH;
   private landTop = 0;
   private boxTop = 0;
-  /** Side margin in use (fraction of the free rect's width). */
-  private mx = MARGIN;
   /** Screen-y shift (CSS px at zoom 1) of the board centre below the free rect's centre. */
   private offY = 0;
   /** CSS px at the free rect's top that the board's land keeps clear of (the banner band). */
@@ -119,7 +121,11 @@ export class BoardCamera {
     this.measureBoard();
   }
 
-  /** The board's view-space box (re-run when the board size changes). */
+  /**
+   * The frame's view-space box (re-run when the board size changes): the land's diamond across;
+   * from a sliver of the island's side under the near corner up to the headroom over the far
+   * corner tile.
+   */
   measureBoard(): void {
     const v = this.camera.view;
     const hw = this.space.w / 2;
@@ -127,23 +133,23 @@ export class BoardCamera {
     let x0 = Infinity;
     let x1 = -Infinity;
     let y0 = Infinity;
-    let y1 = -Infinity;
     let land = -Infinity;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 4; i++) {
       const x = i & 1 ? hw : -hw;
       const z = i & 2 ? hh : -hh;
-      // The island's sides go down into the sea; frame from just under land to the hills.
-      const y = i & 4 ? MOUNTAIN_H : SEA_Y * 0.45;
-      const vx = v[0]! * x + v[4]! * y + v[8]! * z + v[12]!;
-      const vy = v[1]! * x + v[5]! * y + v[9]! * z + v[13]!;
+      const vx = v[0]! * x + v[8]! * z + v[12]!;
+      const vy = v[1]! * x + v[9]! * z + v[13]!;
       if (vx < x0) x0 = vx;
       if (vx > x1) x1 = vx;
       if (vy < y0) y0 = vy;
-      if (vy > y1) y1 = vy;
-      // The land's own top corner (no hills): what the banner band must not cover.
-      const ly = v[1]! * x + v[9]! * z + v[13]!;
-      if (ly > land) land = ly;
+      // The land's own top corner: what the banner band must not cover.
+      if (vy > land) land = vy;
     }
+    // The camera sits off the +x +z corner, so tile (0, 0) is the far one: a unit's head there
+    // is the highest thing the frame must hold.
+    const head = v[1]! * (0.5 - hw) + v[5]! * HEAD + v[9]! * (0.5 - hh) + v[13]!;
+    const y1 = Math.max(land, head);
+    y0 -= v[5]! * SKIRT;
     this.landTop = land;
     this.boxTop = y1;
     this.bcx = (x0 + x1) / 2;
@@ -151,6 +157,19 @@ export class BoardCamera {
     this.bw = x1 - x0;
     this.bh = y1 - y0;
     this.fz = -1;
+  }
+
+  /**
+   * CSS px of height the frame needs at `pitch` when the land spans the free rect's width
+   * (`u` view units per px): the land and the skirt, under the headroom or the banner band,
+   * whichever reaches lower. From the board's size alone, so the fit can search before aiming.
+   */
+  private heightAt(pitch: number, u: number): number {
+    const s = Math.sin(pitch);
+    const c = Math.cos(pitch);
+    const land = ((this.space.w + this.space.h) / Math.SQRT2) * s;
+    const head = Math.max(0, HEAD * c - (Math.SQRT2 / 2) * s);
+    return Math.max(EDGE_Y + head / u, this.topBand) + (land + SKIRT * c) / u + EDGE_Y;
   }
 
   /** Ease towards zoom `z` (1..2.5), centred on world point (wx, wz) if given. */
@@ -208,8 +227,8 @@ export class BoardCamera {
     let ly = this.bh / 2;
     if (this.u0 > 0 && this.fw > 0) {
       const u = this.u0 / this.zoomTo;
-      const mx = this.fw * u * this.mx;
-      const my = this.fh * u * MARGIN;
+      const mx = EDGE_X * u;
+      const my = EDGE_Y * u;
       // A zoomed board that fits the rect's width keeps both corners inside it (under a side
       // rail is out of sight); wider than the rect, it pans as far as it overhangs plus margin.
       const over = (this.bw - this.fw * u) / 2;
@@ -223,7 +242,9 @@ export class BoardCamera {
   /**
    * The largest zoom (>= 1) at which the board's box stays inside the free rect on each axis
    * the HUD hems in: a rail at the side (landscape) or a strip above or below (portrait). The
-   * select focus stops there (critic P1-5); a pinch may go further on purpose.
+   * select focus stops there (critic P1-5); a pinch may go further on purpose. Where the land
+   * already fills that space the cap is 1: a zoom of a few percent only moves tiles under the
+   * finger.
    */
   focusCap(): number {
     if (this.u0 <= 0 || this.fw <= 0) return MAX_ZOOM;
@@ -236,7 +257,7 @@ export class BoardCamera {
       const land = this.bh - (this.boxTop - this.landTop);
       z = Math.min(z, (Math.max(1, this.fh - this.topBand) * this.u0) / Math.max(1e-6, land));
     }
-    return Math.max(MIN_ZOOM, z);
+    return z < FOCUS_MIN ? MIN_ZOOM : z;
   }
 
   /** Pinch or wheel: scale by `factor` keeping CSS px point (px, py) still, at once. */
@@ -307,25 +328,33 @@ export class BoardCamera {
     this.fpx = this.panX;
     this.fpy = this.panY;
     this.fb = this.topBand;
-    // Portrait: ease the pitch up and the side margin in as the free rect grows tall.
-    const tall = smooth((fh / fw - TALL_FROM) / (TALL_TO - TALL_FROM));
-    const pitch = PITCH + (PITCH_TALL - PITCH) * tall;
-    if (Math.abs(pitch - this.pitch) > 1e-6) this.aim(pitch);
-    this.mx = MARGIN + (MARGIN_TALL - MARGIN) * tall;
-    // Zoom 1: the box fits the free rect within the margins, and its land clears the banner
-    // band (the hills above the land may overlap it). The band moves the window's top edge,
-    // which changes the scale, which changes how far the hills reach: settle it in a few steps.
-    const my = fh * MARGIN;
-    const ux = this.bw / (fw * (1 - 2 * this.mx));
-    let edge = my;
-    let u0 = Math.max(ux, this.bh / (fh - 2 * my));
-    for (let i = 0; i < 4; i++) {
-      const slack = (this.boxTop - this.landTop) / u0;
-      edge = Math.max(my, this.topBand - slack);
-      u0 = Math.max(ux, this.bh / Math.max(1, fh - my - edge));
+    // Width-bound with height to spare: raise the pitch until the frame fills the height (the
+    // needed height grows with pitch, so bisect), up to 45°.
+    const ux = this.bw / Math.max(1, fw - 2 * EDGE_X);
+    let pitch = PITCH;
+    if (this.heightAt(PITCH_MAX, ux) <= fh) pitch = PITCH_MAX;
+    else if (this.heightAt(PITCH, ux) < fh) {
+      let lo = PITCH;
+      let hi = PITCH_MAX;
+      for (let i = 0; i < 14; i++) {
+        const mid = (lo + hi) / 2;
+        if (this.heightAt(mid, ux) <= fh) lo = mid;
+        else hi = mid;
+      }
+      pitch = lo;
     }
+    if (Math.abs(pitch - this.pitch) > 1e-6) this.aim(pitch);
+    // Zoom 1: the frame fits the free rect inside the edges, and its land clears the banner
+    // band (the headroom above the land may overlap it).
+    const slack = this.boxTop - this.landTop;
+    const u0 = Math.max(
+      ux,
+      this.bh / Math.max(1, fh - 2 * EDGE_Y),
+      (this.bh - slack) / Math.max(1, fh - EDGE_Y - this.topBand),
+    );
+    const edge = Math.max(EDGE_Y, this.topBand - slack / u0);
     this.u0 = u0;
-    // Centre the box in what is left, or lower it just enough when there is height to spare.
+    // Centre the frame in what is left, or lower it just enough to clear the band.
     const boxPx = this.bh / u0;
     this.offY = Math.max(0, edge + boxPx / 2 - fh / 2);
     this.clampPan();

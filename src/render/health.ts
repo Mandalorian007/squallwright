@@ -54,31 +54,6 @@ export function previewLoss(
 /** Pips per row; a unit with more health wraps to a second row and adds its number. */
 export const ROW = 8;
 
-/**
- * How far over a unit's feet its plate sits (world units): just above each model's head
- * (render/units measured extents), so the plate reads as that unit's and stays off its body.
- */
-const HEAD: Readonly<Record<string, number>> = {
-  wren: 1.46,
-  osric: 1.11,
-  hesper: 1.75,
-  beetle: 0.43,
-  spitter: 0.66,
-  shellback: 0.6,
-  siphon: 0.81,
-  tidecaller: 0.74,
-  maelstrom: 0.86,
-  engine: 0.88,
-};
-
-/** The height of a unit's head over its feet (world units). */
-export function headOf(u: Pick<UnitView, 'def' | 'side' | 'size'>): number {
-  return HEAD[u.def] ?? (u.side === 'wright' ? 1.4 : u.size === 2 ? 0.9 : 0.75);
-}
-
-/** The tallest head: what the camera leaves room for above the far corner of the land. */
-export const HEAD_MAX = 1.75;
-
 const STYLE_ID = 'sw-health-styles';
 const BONE = PALETTE.bone;
 const CSS = `
@@ -164,11 +139,12 @@ export class HealthPips {
 
   /**
    * `parent` is the overlay layer the plates live in (the layer goes in first, under the HUD).
-   * `project` writes the screen point (CSS px on the canvas) of a unit's head into `out`.
+   * `project` writes the screen point (CSS px on the canvas) of the top of a unit's head into
+   * `out`, or returns false when the unit has no place on the board right now.
    */
   constructor(
     parent: HTMLElement,
-    private readonly project: (u: UnitView, out: { px: number; py: number }) => void,
+    private readonly project: (u: UnitView, out: { px: number; py: number }) => boolean,
   ) {
     this.doc = parent.ownerDocument;
     ensureStyles(this.doc);
@@ -207,8 +183,8 @@ export class HealthPips {
       }
       n++;
       let show = !tuck && u.alpha > 0.5;
+      if (show && !this.project(u, this.scr)) show = false;
       if (show) {
-        this.project(u, this.scr);
         const px = Math.round(this.scr.px * 2) / 2;
         const py = Math.round(this.scr.py * 2) / 2 - GAP;
         show =
