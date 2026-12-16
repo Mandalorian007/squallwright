@@ -34,7 +34,7 @@ describe('the fake RulesApi keeps the contract the controller relies on', () => 
     let s = rules.applyAction(fakeBattleState(rules, 'f'), { type: 'confirmDeploy' }).state;
     const seq0 = s.battle?.seq;
     const move = rules.legalActions(s).find((a) => a.type === 'move');
-    if (!move || move.type !== 'move') throw new Error('no move');
+    if (move?.type !== 'move') throw new Error('no move');
     s = rules.applyAction(s, move).state;
     const seq1 = s.battle?.seq;
     s = rules.applyAction(s, { type: 'undoMove', unit: move.unit }).state;
