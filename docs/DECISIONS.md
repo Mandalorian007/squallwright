@@ -172,3 +172,4 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - The worker's same-origin `fetch` is exempt from the boundary check by name, and only there.
   - The iOS apple-touch PNG has landed (D-018).
 - **HUD:** `UiLayer.highlight?`, `safeInsets?`, `HudPart` and `ScreenInsets` are adopted (C11, additive).
+- **Integrate:** PD-I1, the daily never runs the tutorial, and PD-I2, the daily's result panel hides "Quit to title", are accepted. The help line may wrap to two lines.
