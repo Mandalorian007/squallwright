@@ -1,0 +1,370 @@
+// Targeted rule tests beyond the situations: upgrades, bosses, win paths, undo and rewind, fog,
+// Calm, determinism and the run flow.
+
+import { describe, expect, it } from 'vitest';
+import { createRules } from './index';
+import { TEST_CONTENT } from './test/content';
+import { walkBattle } from './test/walk';
+import type {
+  Action,
+  AlmanacCard,
+  BattleSetup,
+  GameEvent,
+  GameState,
+  Intent,
+  MapDef,
+  UpgradeId,
+} from './types';
+
+const rules = createRules(TEST_CONTENT);
+
+const calm: AlmanacCard = {
+  kind: 'calm',
+  wide: false,
+  axis: null,
+  bands: [],
+  dir: null,
+  marks: [],
+  hide: 0,
+};
+
+function board(rows: string[], kind: MapDef['kind'] = 'battle', turnLimit = 5): MapDef {
+  return {
+    id: 'test-board',
+    name: 'Test board',
+    region: 'test-fens',
+    kind,
+    rows,
+    deploy: [],
+    spawnZone: [],
+    units: [],
+    spawnSchedule: [0],
+    turnLimit,
+  };
+}
+
+const OPEN = ['gggggg', 'gggggg', 'gggggg', 'gggggg', 'gggggg', 'gggggg'];
+
+type U = { id: string; def: string; x: number; y: number; hp?: number; intent?: Intent | null };
+
+function setup(
+  units: U[],
+  o: {
+    rows?: string[];
+    kind?: MapDef['kind'];
+    turn?: number;
+    upgrades?: UpgradeId[];
+    card?: AlmanacCard;
+    glass?: number;
+  } = {},
+): GameState {
+  const s: BattleSetup = {
+    map: board(o.rows ?? OPEN, o.kind ?? 'battle', o.kind && o.kind !== 'battle' ? 0 : 5),
+    seed: 'rules-test',
+    glass: o.glass ?? 7,
+    glassMax: 7,
+    upgrades: o.upgrades ?? [],
+    deck: [{ kind: 'calm', count: 4 }],
+    enemyPool: [{ def: 'beetle', weight: 1 }],
+    start: { turn: o.turn ?? 1, units, spawns: [], card: o.card ?? calm },
+  };
+  return { version: 1, run: null, battle: rules.newBattle(s) };
+}
+
+const wren = (x: number, y: number): U => ({ id: 'wren', def: 'wren', x, y });
+const osric = (x: number, y: number): U => ({ id: 'osric', def: 'osric', x, y });
+const hesper = (x: number, y: number): U => ({ id: 'hesper', def: 'hesper', x, y });
+const still: Intent | null = null;
+
+function play(state: GameState, actions: Action[]) {
+  const events: GameEvent[] = [];
+  for (const a of actions) {
+    const r = rules.applyAction(state, a);
+    state = r.state;
+    events.push(...r.events);
+  }
+  return { state, events };
+}
+
+const unit = (s: GameState, id: string) => s.battle!.units.find((u) => u.id === id);
+const bolt = (x: number, y: number): Action => ({
+  type: 'ability',
+  unit: 'wren',
+  ability: 'bolt',
+  x,
+  y,
+});
+
+describe('upgrades', () => {
+  it('Headwind: Gust pushes two tiles', () => {
+    const s = setup(
+      [
+        osric(0, 3),
+        hesper(5, 5),
+        wren(5, 0),
+        { id: 'B', def: 'beetle', x: 1, y: 3, intent: still },
+      ],
+      {
+        upgrades: ['headwind'],
+      },
+    );
+    const { state } = play(s, [{ type: 'ability', unit: 'osric', ability: 'gust', x: 1, y: 3 }]);
+    expect(unit(state, 'B')).toMatchObject({ x: 3, y: 3 });
+  });
+
+  it('Grounded: a chain through Wren does her no harm', () => {
+    const rows = ['gggggg', 'gggggg', 'gggggg', 'dddddd', 'gggggg', 'gggggg'];
+    const units = [
+      wren(0, 3),
+      osric(5, 5),
+      hesper(4, 5),
+      { id: 'B', def: 'beetle', x: 3, y: 3, intent: still },
+    ];
+    const plain = play(setup(units, { rows }), [bolt(3, 3)]).state;
+    expect(unit(plain, 'wren')!.hp).toBe(1);
+    const grounded = play(setup(units, { rows, upgrades: ['grounded'] }), [bolt(3, 3)]);
+    expect(unit(grounded.state, 'wren')!.hp).toBe(3);
+    expect(grounded.events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'wren', amount: 0, mods: ['grounded'] }),
+    );
+  });
+
+  it('Shatter: a frozen Drowned takes two more and thaws', () => {
+    const units = [
+      wren(3, 0),
+      osric(5, 5),
+      hesper(3, 2),
+      { id: 'S', def: 'shellback', x: 3, y: 3, intent: still },
+    ];
+    const { state, events } = play(setup(units, { upgrades: ['shatter'] }), [
+      { type: 'ability', unit: 'hesper', ability: 'rime', x: 3, y: 3 },
+      bolt(3, 3),
+    ]);
+    expect(unit(state, 'S')).toBeUndefined();
+    expect(events).toContainEqual(expect.objectContaining({ type: 'thaw', unit: 'S' }));
+  });
+
+  it('without Shatter, a frozen Drowned takes nothing', () => {
+    const units = [
+      wren(3, 0),
+      osric(5, 5),
+      hesper(3, 2),
+      { id: 'S', def: 'shellback', x: 3, y: 3, intent: still },
+    ];
+    const { state } = play(setup(units), [
+      { type: 'ability', unit: 'hesper', ability: 'rime', x: 3, y: 3 },
+      bolt(3, 3),
+    ]);
+    expect(unit(state, 'S')).toMatchObject({ hp: 3, frozen: true });
+  });
+
+  it('Glacier: Rime also freezes the tile beyond', () => {
+    const rows = ['gggggg', 'gggggg', 'gggggg', 'gggwgg', 'gggggg', 'gggggg'];
+    const units = [
+      wren(0, 0),
+      osric(5, 0),
+      hesper(3, 2),
+      { id: 'B', def: 'beetle', x: 3, y: 4, intent: still },
+    ];
+    const rime: Action = { type: 'ability', unit: 'hesper', ability: 'rime', x: 3, y: 3 };
+    const plain = play(setup(units, { rows }), [rime]).state;
+    expect(plain.battle!.tiles[3 * 6 + 3]!.kind).toBe('ice');
+    expect(unit(plain, 'B')!.frozen).toBe(false);
+    const glacier = play(setup(units, { rows, upgrades: ['glacier'] }), [rime]).state;
+    expect(unit(glacier, 'B')!.frozen).toBe(true);
+  });
+});
+
+describe('ice slides', () => {
+  it('a pushed unit slides across ice and stops on the first non-ice tile', () => {
+    const rows = ['gggggg', 'gggggg', 'gggggg', 'giiigg', 'gggggg', 'gggggg'];
+    const s = setup(
+      [
+        osric(0, 3),
+        wren(5, 5),
+        hesper(4, 5),
+        { id: 'B', def: 'beetle', x: 1, y: 3, intent: still },
+      ],
+      { rows },
+    );
+    const { state, events } = play(s, [
+      { type: 'ability', unit: 'osric', ability: 'gust', x: 1, y: 3 },
+    ]);
+    expect(unit(state, 'B')).toMatchObject({ x: 4, y: 3 });
+    expect(events.filter((e) => e.type === 'push' && e.cause === 'slide')).toHaveLength(2);
+  });
+});
+
+describe('bosses and win paths', () => {
+  it('the Maelstrom becomes the Engine at 0 HP; breaking the Engine wins', () => {
+    const units: U[] = [
+      wren(3, 0),
+      osric(0, 5),
+      hesper(5, 5),
+      { id: 'M', def: 'maelstrom', x: 2, y: 3, hp: 2, intent: still },
+    ];
+    const first = play(setup(units, { kind: 'final' }), [bolt(3, 3)]);
+    expect(first.events.map((e) => e.type)).toContain('bossPhase');
+    expect(unit(first.state, 'M')).toMatchObject({ def: 'engine', hp: 6, phase: 2 });
+    expect(first.state.battle!.phase).toBe('player');
+
+    const engine: U[] = [
+      wren(3, 0),
+      osric(0, 5),
+      hesper(5, 5),
+      { id: 'E', def: 'engine', x: 2, y: 3, hp: 2, intent: still },
+    ];
+    const s = setup(engine, { kind: 'final' });
+    unit(s, 'E')!.phase = 2;
+    const end = play(s, [bolt(3, 3)]);
+    expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'engineBroken' });
+  });
+
+  it('the Engine cannot be frozen', () => {
+    const s = setup(
+      [
+        wren(0, 0),
+        osric(5, 0),
+        hesper(2, 2),
+        { id: 'E', def: 'engine', x: 2, y: 3, intent: still },
+      ],
+      { kind: 'final' },
+    );
+    const rime = rules.legalActions(s).filter((a) => a.type === 'ability' && a.ability === 'rime');
+    expect(rime).toEqual([]);
+  });
+
+  it('killing the Dredger wins its battle', () => {
+    const s = setup(
+      [
+        wren(3, 0),
+        osric(0, 5),
+        hesper(5, 5),
+        { id: 'D', def: 'dredger', x: 3, y: 3, hp: 2, intent: still },
+      ],
+      { kind: 'boss' },
+    );
+    const end = play(s, [bolt(3, 3)]);
+    expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'bossDefeated' });
+    expect(end.events.at(-1)).toMatchObject({ type: 'battleWon' });
+  });
+
+  it('a regular battle is won by surviving the last turn', () => {
+    const s = setup([wren(0, 0), osric(5, 0), hesper(0, 5)], { turn: 5 });
+    const end = play(s, [{ type: 'endTurn' }]);
+    expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'survived' });
+  });
+
+  it('losing the last wright loses the battle', () => {
+    const s = setup([
+      wren(0, 0),
+      { id: 'B', def: 'beetle', x: 0, y: 1, intent: { kind: 'melee', dx: 0, dy: -1, damage: 1 } },
+    ]);
+    unit(s, 'wren')!.hp = 1;
+    // Only Wren is on the board, so one melee hit ends it.
+    const end = play(s, [{ type: 'endTurn' }]);
+    expect(end.state.battle!.result).toMatchObject({ outcome: 'lost', reason: 'wrightsDown' });
+    expect(rules.legalActions(end.state)).toEqual([]);
+  });
+});
+
+describe('undo and rewind', () => {
+  it('undoMove is legal after a move and not after an ability', () => {
+    const s = setup([
+      wren(3, 0),
+      osric(5, 0),
+      hesper(0, 5),
+      { id: 'B', def: 'beetle', x: 3, y: 3, intent: still },
+    ]);
+    const moved = play(s, [{ type: 'move', unit: 'wren', x: 3, y: 1 }]).state;
+    expect(rules.legalActions(moved)).toContainEqual({ type: 'undoMove', unit: 'wren' });
+    const back = play(moved, [{ type: 'undoMove', unit: 'wren' }]).state;
+    expect(unit(back, 'wren')).toMatchObject({ x: 3, y: 0, moved: false });
+    const acted = play(moved, [bolt(3, 3)]).state;
+    expect(rules.legalActions(acted)).not.toContainEqual({ type: 'undoMove', unit: 'wren' });
+  });
+
+  it('Stillwater rewinds to the turn start once per battle', () => {
+    const s = setup([
+      wren(3, 0),
+      osric(5, 0),
+      hesper(0, 5),
+      { id: 'B', def: 'beetle', x: 3, y: 3, intent: still },
+    ]);
+    expect(rules.legalActions(s)).not.toContainEqual({ type: 'rewind' });
+    const after = play(s, [bolt(3, 3)]).state;
+    expect(rules.legalActions(after)).toContainEqual({ type: 'rewind' });
+    const back = play(after, [{ type: 'rewind' }]).state;
+    expect(unit(back, 'B')).toMatchObject({ hp: 2 });
+    expect(back.battle!.rewindsLeft).toBe(0);
+    const again = play(back, [bolt(3, 3)]).state;
+    expect(rules.legalActions(again)).not.toContainEqual({ type: 'rewind' });
+    expect(() => rules.applyAction(again, { type: 'rewind' })).toThrow(RangeError);
+  });
+
+  it('illegal actions throw a RangeError and never change the state', () => {
+    const s = setup([wren(3, 0), osric(5, 0), hesper(0, 5)]);
+    const before = JSON.stringify(s);
+    expect(() => rules.applyAction(s, { type: 'move', unit: 'wren', x: 5, y: 5 })).toThrow(
+      RangeError,
+    );
+    expect(() => rules.applyAction(s, { type: 'continue' })).toThrow(RangeError);
+    expect(() => rules.applyAction(s, { type: 'startBattle' })).toThrow();
+    rules.applyAction(s, bolt(3, 3));
+    expect(JSON.stringify(s)).toBe(before);
+  });
+});
+
+describe('determinism', () => {
+  it('the same setup and actions give byte-identical states and events', () => {
+    const map = TEST_CONTENT.maps['marsh-b']!;
+    const runs = [0, 1].map(() => {
+      const log: string[] = [];
+      const end = walkBattle('det', map, { onStep: (s) => log.push(JSON.stringify(s.events)) });
+      return { end: JSON.stringify(end), log: log.join('\n') };
+    });
+    expect(runs[0]).toEqual(runs[1]);
+  });
+
+  it('a JSON round trip mid-battle changes nothing', () => {
+    const map = TEST_CONTENT.maps['marsh-c']!;
+    const actions: Action[] = [];
+    const states: GameState[] = [];
+    walkBattle('json', map, {
+      onStep: (s) => {
+        actions.push(s.action);
+        states.push(s.before);
+      },
+    });
+    expect(actions.length).toBeGreaterThan(10);
+    for (let i = 0; i < actions.length; i += 3) {
+      const a = rules.applyAction(states[i]!, actions[i]!);
+      const b = rules.applyAction(JSON.parse(JSON.stringify(states[i])) as GameState, actions[i]!);
+      expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+    }
+  });
+});
+
+describe('the run', () => {
+  it('starts at region choice, plays battles, and ends when a battle is lost', () => {
+    let s = rules.newRun({ seed: 'run', mode: 'standard', date: null });
+    expect(s.run!.stage).toBe('chooseRegion');
+    expect(rules.legalActions(s)).toEqual([{ type: 'chooseRegion', region: 'test-fens' }]);
+    s = rules.applyAction(s, { type: 'chooseRegion', region: 'test-fens' }).state;
+    expect(s.run!.stage).toBe('battle');
+    expect(s.battle!.phase).toBe('deploy');
+    // Same seed, same run.
+    const t = rules.applyAction(rules.newRun({ seed: 'run', mode: 'standard', date: null }), {
+      type: 'chooseRegion',
+      region: 'test-fens',
+    }).state;
+    expect(JSON.stringify(t)).toBe(JSON.stringify(s));
+    // Lose it by ending turns.
+    s = rules.applyAction(s, { type: 'confirmDeploy' }).state;
+    for (let i = 0; i < 20 && s.run!.stage === 'battle'; i++) {
+      s = rules.applyAction(s, { type: 'endTurn' }).state;
+    }
+    expect(s.run!.stage).toBe('lost');
+    expect(rules.legalActions(s)).toEqual([]);
+  });
+});
