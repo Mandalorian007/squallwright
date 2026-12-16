@@ -1,0 +1,201 @@
+/**
+ * The run between battles (`?scene=run`, dev server): a whole run walked by taps on the real
+ * rules, with the battles won or lost by the gallery's stand-in buttons. Region map, set out,
+ * reward, the boss page, spending a core, the next region, the Bay, the run won; and a run lost.
+ * Every tap target is at least 44 px, and the fixture fails any overflow or console error.
+ *
+ * Screenshots (git-ignored) of every screen at the four reference viewports go to
+ * docs/design/screens/local/run-flow/.
+ */
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, frames, screen, shot } from './helpers';
+
+const VIEWPORTS = [
+  { name: '844x390', width: 844, height: 390, phone: true },
+  { name: '667x375', width: 667, height: 375, phone: true },
+  { name: '390x844', width: 390, height: 844, phone: true },
+  { name: '1280x720', width: 1280, height: 720, phone: false },
+] as const;
+
+const JUMPS = [
+  'chooseRegion',
+  'battle',
+  'reward',
+  'bossReward',
+  'page',
+  'upgrade',
+  'secondRegion',
+  'bay',
+  'won',
+  'lost',
+] as const;
+
+const tid = (page: Page, id: string) => page.locator(`[data-testid="${id}"]`);
+
+const runScreen = (page: Page) =>
+  page.evaluate(() => document.querySelector<HTMLElement>('[data-testid="run"]')?.dataset.screen);
+
+const stage = (page: Page) =>
+  page.evaluate(
+    () =>
+      (
+        window as unknown as { __swRun: { state(): { run: { stage: string } | null } } }
+      ).__swRun.state().run?.stage,
+  );
+
+/** Every visible button on the page is at least 44 by 44 CSS px. */
+async function tapTargets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const small: string[] = [];
+    for (const b of document.querySelectorAll<HTMLElement>('#app button, [data-testid] button')) {
+      const r = b.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (getComputedStyle(b).visibility === 'hidden') continue;
+      if (r.width < 44 - 0.5 || r.height < 44 - 0.5)
+        small.push(
+          `${b.dataset.testid ?? b.textContent} ${r.width.toFixed(0)}x${r.height.toFixed(0)}`,
+        );
+    }
+    return small;
+  });
+}
+
+async function open(page: Page): Promise<void> {
+  await boot(page, `${DEV_URL}?scene=run&seed=1`);
+  await expect(screen(page, 'dev:run')).toBeAttached();
+  await expect(tid(page, 'run')).toBeVisible();
+}
+
+test.describe('run flow', () => {
+  test('a whole run, played by taps', async ({ page }) => {
+    await open(page);
+    expect(await runScreen(page)).toBe('chooseRegion');
+    await expect(tid(page, 'run-strip')).toContainText('0 of 4 regions held');
+
+    // The first open region is chosen already; tapping another shows its deck.
+    await tid(page, 'run-region-gale-cliffs').click();
+    await expect(tid(page, 'run-region-detail')).toContainText('Gale Cliffs');
+    await tid(page, 'run-region-reedwater').click();
+    await expect(tid(page, 'run-region-detail')).toContainText('Reedwater');
+    await tid(page, 'run-set-out').click();
+    expect(await stage(page)).toBe('battle');
+    await expect(tid(page, 'dev-battle')).toBeVisible();
+
+    // Battle 1: two houses hit, so no glass mended on this rule set.
+    await tid(page, 'dev-win-hit').click();
+    await expect(tid(page, 'run-reward')).toBeVisible();
+    await expect(tid(page, 'run-strip')).toContainText('battle 1 of 3');
+    await expect(page.locator('.sw-run__foot')).toContainText('Next: battle 2 of 3');
+    await tid(page, 'run-continue').click();
+
+    // Battle 2: clean; the next is the boss.
+    await tid(page, 'dev-win').click();
+    await expect(tid(page, 'run-mended')).toBeVisible();
+    await expect(page.locator('.sw-run__foot')).toContainText('the boss, battle 3 of 3');
+    await tid(page, 'run-continue').click();
+
+    // The boss: a page, then the core.
+    await tid(page, 'dev-win').click();
+    await expect(tid(page, 'run-reward')).toContainText('Boss beaten');
+    await tid(page, 'run-read-page').click();
+    await expect(tid(page, 'run-page')).toContainText('page 1 of 3');
+    await tid(page, 'run-continue').click();
+    expect(await stage(page)).toBe('upgrade');
+    await expect(tid(page, 'run-upgrade')).toBeVisible();
+    await expect(tid(page, 'run-take')).toBeDisabled();
+    await tid(page, 'run-pick-arc').click();
+    await expect(tid(page, 'run-take')).toHaveText(/Take Arc/i);
+    await tid(page, 'run-take').click();
+
+    // Back on the map: the Reedwater is held, two regions are left before the Bay.
+    expect(await stage(page)).toBe('chooseRegion');
+    await expect(tid(page, 'run-strip')).toContainText('1 of 4 regions held');
+    await expect(tid(page, 'run-region-reedwater')).toBeDisabled();
+
+    for (const region of ['gale-cliffs', 'rime-fens']) {
+      await tid(page, `run-region-${region}`).click();
+      await tid(page, 'run-set-out').click();
+      for (let i = 0; i < 3; i++) {
+        await tid(page, 'dev-win').click();
+        if (i === 2) {
+          await tid(page, 'run-read-page').click();
+          await tid(page, 'run-continue').click();
+          // The upgrade already owned is marked; keep this core.
+          await expect(tid(page, 'run-pick-arc')).toBeDisabled();
+          await tid(page, 'run-skip').click();
+        } else {
+          await tid(page, 'run-continue').click();
+        }
+      }
+    }
+
+    // The Bay comes last, alone.
+    await expect(tid(page, 'run-strip')).toContainText('3 of 4 regions held');
+    await tid(page, 'run-region-drowned-bay').click();
+    await tid(page, 'run-set-out').click();
+    await tid(page, 'dev-win').click();
+    expect(await stage(page)).toBe('won');
+    await expect(tid(page, 'run-won')).toBeVisible();
+    await expect(tid(page, 'run-totals')).toContainText('10');
+    expect(await tapTargets(page)).toEqual([]);
+
+    await tid(page, 'run-new').click();
+    expect(await stage(page)).toBe('chooseRegion');
+  });
+
+  test('a run lost ends on the lost screen', async ({ page }) => {
+    await open(page);
+    await tid(page, 'run-set-out').click();
+    await tid(page, 'dev-lose').click();
+    expect(await stage(page)).toBe('lost');
+    await expect(tid(page, 'run-lost')).toContainText('glass ran dry');
+    await expect(tid(page, 'run-totals')).toBeVisible();
+  });
+
+  test('a core can mend the glass instead of an upgrade', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() =>
+      (window as unknown as { __swRun: { jump(j: string): void } }).__swRun.jump('upgrade'),
+    );
+    await expect(tid(page, 'run-pick-mend')).toBeVisible();
+    await tid(page, 'run-pick-mend').click();
+    await expect(tid(page, 'run-take')).toHaveText(/Mend/i);
+    await tid(page, 'run-take').click();
+    expect(await stage(page)).toBe('chooseRegion');
+    await expect(tid(page, 'run-strip')).toContainText('7/7');
+  });
+
+  test('the confirm key takes the chosen option', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('Enter');
+    await frames(page);
+    await expect.poll(() => stage(page)).toBe('battle');
+  });
+});
+
+for (const vp of VIEWPORTS) {
+  test.describe(`run screens at ${vp.name}`, () => {
+    test.use({
+      viewport: { width: vp.width, height: vp.height },
+      ...(vp.phone ? { deviceScaleFactor: 3, isMobile: true, hasTouch: true } : {}),
+    });
+
+    test('every screen fits, with 44 px tap targets', async ({ page }) => {
+      await open(page);
+      for (const jump of JUMPS) {
+        await page.evaluate(
+          (j) => (window as unknown as { __swRun: { jump(j: string): void } }).__swRun.jump(j),
+          jump,
+        );
+        await frames(page);
+        const overflows = await page.evaluate(() =>
+          (window as unknown as { __swOverflows(): unknown[] }).__swOverflows(),
+        );
+        expect(overflows, `${jump} overflows`).toEqual([]);
+        expect(await tapTargets(page), `${jump} tap targets`).toEqual([]);
+        await shot(page, `run-flow/${jump}-${vp.name}`);
+      }
+    });
+  });
+}

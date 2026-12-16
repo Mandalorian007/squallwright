@@ -19,7 +19,7 @@ describe('sound bank', () => {
 
   it('loops are loops and one-shots are short', () => {
     for (const [name, d] of Object.entries(BANK)) {
-      if (name.startsWith('amb.') || name === 'music.drone' || name === 'music.pulse') {
+      if (name.startsWith('amb.')) {
         expect(d.spec.loop, name).toBeTruthy();
       } else {
         expect(d.spec.loop, name).toBeFalsy();

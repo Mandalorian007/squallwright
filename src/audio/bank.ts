@@ -1048,49 +1048,10 @@ const ambience = {
 
 // ------------------------------------------------------------------------------ music
 
-/** The music bed's drone: D and A on a reedy, hurdy-gurdy-like voice. */
-const DRONE_LEN = 16;
-const droneLayers = [38, 45, 50].flatMap((m, i) =>
-  [1, 1.003].map((d, k) =>
-    tone(k === 0 ? 'sawtooth' : 'triangle', loopSafeFreq(hz(m) * d, DRONE_LEN), HOLD, {
-      filter: lp(520 - i * 60),
-      gain: (k === 0 ? 0.3 : 0.45) / (1 + i * 0.5),
-      tremolo: { rate: loopSafeFreq(0.0625 * (i + 1), DRONE_LEN), depth: 0.35 },
-      pan: (i - 1) * 0.35 * (k === 0 ? 1 : -1),
-    }),
-  ),
-);
-
-/** A slow pulse for tension: a muffled drum on each half bar. */
-const PULSE_LEN = 4;
-const pulseLayers = [0, 1, 2, 3].flatMap((b) => [
-  tone('sine', 62, hit(0.5), { freqEnd: 40, glide: 0.15, start: b, gain: b % 2 ? 0.55 : 0.9 }),
-  noise('brown', 220 + b, hit(0.2), { filter: lp(140), start: b, gain: 0.4 }),
-]);
-
-/** The shanty voice's notes (D dorian, D3 to D5). */
-export const MELODY_NOTES = [50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74] as const;
-
-/** A reed voice: something between a concertina and a fiddle, far off in the rain. */
-function reedNote(midi: number): SoundSpec {
-  const f = hz(midi);
-  const env = {
-    attack: 0.12,
-    hold: 0.25,
-    decay: 1.4,
-    sustain: 0,
-    release: 0.05,
-    curve: 'exp' as const,
-  };
-  return oneShot(
-    [
-      tone('sawtooth', f, env, { filter: lp(f * 3.5), vibrato: { rate: 5, depth: 9 }, gain: 0.35 }),
-      tone('square', f * 1.002, env, { filter: lp(f * 2.5), gain: 0.18 }),
-      tone('sine', f / 2, env, { gain: 0.25 }),
-    ],
-    0.5,
-  );
-}
+/*
+ * The themes themselves are rendered by the music director (`orchestra.ts`); the bank keeps
+ * only the fen life Reedwater scatters between its phrases.
+ */
 
 /** Fen life between phrases: a frog. */
 const frog = oneShot(
@@ -1109,13 +1070,8 @@ const curlew = oneShot(
 );
 
 const music = {
-  'music.drone': def(loopSpec(DRONE_LEN, droneLayers, 0.5), 'music', 2, 1),
-  'music.pulse': def(loopSpec(PULSE_LEN, pulseLayers, 0.55), 'music', 2, 1),
   'music.frog': def(frog, 'music', 3, 2),
   'music.curlew': def(curlew, 'music', 3, 2),
-  ...Object.fromEntries(
-    MELODY_NOTES.map((m) => [`music.note.${m}`, def(reedNote(m), 'music', 3, 3)]),
-  ),
 } satisfies Record<string, SoundDef>;
 
 /** Every sound in the game, by name. */

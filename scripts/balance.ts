@@ -1,17 +1,23 @@
 // Balance report: the controller bot plays the real rules and content.
 //
-// 1. Battles: every Reedwater map, N seeds each, from a full glass. Win rate, turns, actions,
-//    glass lost and an estimated battle length (D-014: player actions × 6 s + enemy-phase events
+// 1. Battles: every region's maps, N seeds each, from a full glass. Win rate, turns, actions,
+//    glass lost, the share of battles that lost 2 or more glass (D-022) and an estimated length (D-014: player actions × 6 s + enemy-phase events
 //    × 0.4 s, target about 5 minutes).
 // 2. Full runs (D-020): the bot plays whole runs through the real run flow, so the glass carries
 //    over and mending (R-14.2) is applied by the rules. Two lines:
 //    - "Reedwater in order": every regular map in the region's pool order, then the boss map;
 //    - "10-battle stand-in": the run length of D-013 (10 battles), the regular maps cycled, then
 //      the boss map. Only Reedwater exists yet, so this stands in for three regions plus the Bay.
+//    - "<Region> in order" for every region: its whole pool in order, then its boss map, as a run
+//      of that region alone from a full glass; "<Region> as played": the region as a run plays it
+//      (its battle count, maps drawn from its pool, then the boss);
+//    - "Every region, Reedwater last": the real run flow over every region, the bot choosing the
+//      order of the free ones, Reedwater last because its boss is the final until the Bay exists.
 //
 //   pnpm balance            100 seeds per map and per run line
 //   pnpm balance -- 20      20 seeds
 //   pnpm balance -- 50 weir 50 seeds, one map (and no run lines)
+//   pnpm balance -- gale-cliffs   one region's maps and its run line (ids mix freely)
 //
 // The game modules are loaded through Vite's module runner, so `@game/*`, JSON imports and
 // extensionless paths resolve exactly as they do in the app and the tests.
@@ -38,10 +44,8 @@ const { chooseBotAction } = await load('./src/game/controller/bot.ts');
 
 const pack = content.loadContent();
 const rules = createRules(pack);
-const region: Any = pack.regions.reedwater;
 const maps: Any[] = Object.values(pack.maps).filter(
-  (m: Any) =>
-    m.region === 'reedwater' && m.id !== 'sandbox' && (only.length === 0 || only.includes(m.id)),
+  (m: Any) => !m.dev && (only.length === 0 || only.includes(m.id) || only.includes(m.region)),
 );
 
 /** Player actions and enemy-phase events of one or more battles, and the glass they mended. */
@@ -92,6 +96,8 @@ interface Row {
   enemyEvents: number;
   glassLost: number;
   wonGlassLost: number;
+  /** Battles that lost 2 or more glass (D-022: at least a third should). */
+  lost2: number;
   minutes: number;
   /** Minutes of each battle, for the median. */
   each: number[];
@@ -114,6 +120,7 @@ for (const map of maps) {
     enemyEvents: 0,
     glassLost: 0,
     wonGlassLost: 0,
+    lost2: 0,
     minutes: 0,
     each: [],
     reasons: {},
@@ -138,6 +145,7 @@ for (const map of maps) {
     r.actions += t.actions;
     r.enemyEvents += t.enemyEvents;
     r.glassLost += setup.glass - b.glass;
+    if (setup.glass - b.glass >= 2) r.lost2++;
     r.minutes += minutesOf(t);
     r.each.push(minutesOf(t));
   }
@@ -148,37 +156,96 @@ const f = (x: number, n = seeds, d = 1) => (n === 0 ? '-' : (x / n).toFixed(d));
 const pct = (x: number, n = seeds) => `${Math.round((100 * x) / n)}%`;
 console.log(`Balance: ${seeds} seeds, controller bot, real rules and content\n`);
 console.log(
-  '| Map | Kind | Bot wins | Turns | Player actions | Enemy events | Glass lost | Lost in wins | Est. min | Median min | Ends |',
+  '| Map | Kind | Bot wins | Turns | Player actions | Enemy events | Glass lost | Lost 2+ | Lost in wins | Est. min | Median min | Ends |',
 );
-console.log('|---|---|---|---|---|---|---|---|---|---|---|');
+console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const r of rows) {
   const ends = Object.entries(r.reasons)
     .sort((a, b) => b[1] - a[1])
     .map(([k, v]) => `${k} ${v}`)
     .join(', ');
   console.log(
-    `| ${r.map} | ${r.kind} | ${pct(r.won)} | ${f(r.turns)} | ${f(r.actions)} | ${f(r.enemyEvents)} | ${f(r.glassLost)} | ${f(r.wonGlassLost, r.won)} | ${f(r.minutes)} | ${median(r.each).toFixed(1)} | ${ends} |`,
+    `| ${r.map} | ${r.kind} | ${pct(r.won)} | ${f(r.turns)} | ${f(r.actions)} | ${f(r.enemyEvents)} | ${f(r.glassLost)} | ${pct(r.lost2)} | ${f(r.wonGlassLost, r.won)} | ${f(r.minutes)} | ${median(r.each).toFixed(1)} | ${ends} |`,
   );
 }
 
 // --- 2. Full runs -----------------------------------------------------------------------------
 
-if (only.length === 0) {
-  const regular: string[] = region.mapPool.slice();
-  const cycled: string[] = [];
-  for (let i = 0; cycled.length < 9; i++) cycled.push(regular[i % regular.length]!);
-  const lines: { name: string; order: string[] }[] = [
-    { name: 'Reedwater in order', order: [...regular, region.bossMap] },
-    { name: '10-battle stand-in', order: [...cycled, region.bossMap] },
-  ];
+const runRegions: Any[] = Object.values(pack.regions).filter(
+  (r: Any) => only.length === 0 || only.includes(r.id),
+);
+if (runRegions.length > 0) {
+  /** A run line: its rules, how many battles it has, and when it counts as won. */
+  interface Line {
+    name: string;
+    battles: number;
+    rules: Any;
+    /** Set up the new run (fix a region's maps), or nothing. */
+    prep(state: Any): void;
+    /** Won: the run is won, or this line's last region is done. */
+    won(run: Any): boolean;
+  }
+  const lines: Line[] = [];
+  const doneWith = (id: string) => (run: Any) =>
+    run.stage === 'won' || run.regionsDone.includes(id);
+  for (const region of runRegions) {
+    // Every map of the pool in order, then the boss: one run of this region alone.
+    const order: string[] = [...region.mapPool, region.bossMap];
+    const one = (o: string[]) => {
+      const runRegion = { ...region, battles: o.length - 1, bossMap: o.at(-1) };
+      return createRules({ ...pack, regions: { [region.id]: runRegion } });
+    };
+    lines.push({
+      name: `${region.name} in order`,
+      battles: order.length,
+      rules: one(order),
+      prep: (st) => {
+        st.run.regionMaps[region.id] = order.slice();
+      },
+      won: doneWith(region.id),
+    });
+    // The region as a run plays it: its own battle count from its pool, then the boss.
+    lines.push({
+      name: `${region.name} as played`,
+      battles: region.battles + 1,
+      rules: createRules({ ...pack, regions: { [region.id]: region } }),
+      prep: () => {},
+      won: doneWith(region.id),
+    });
+    if (region.id !== 'reedwater') continue;
+    const cycled: string[] = [];
+    for (let i = 0; cycled.length < 9; i++) cycled.push(region.mapPool[i % region.mapPool.length]!);
+    const stand = [...cycled, region.bossMap];
+    lines.push({
+      name: '10-battle stand-in',
+      battles: stand.length,
+      rules: one(stand),
+      prep: (st) => {
+        st.run.regionMaps[region.id] = stand.slice();
+      },
+      won: doneWith(region.id),
+    });
+  }
+  if (only.length === 0 && pack.regions.reedwater) {
+    // Every region in one run, the real flow (the bot picks the order of the free ones), with
+    // Reedwater last because its boss is the run's final until the Bay exists.
+    const regions: Any = {};
+    for (const r of Object.values(pack.regions) as Any[])
+      regions[r.id] = r.id === 'reedwater' ? { ...r, order: 'last' } : r;
+    const all = Object.values(regions) as Any[];
+    lines.push({
+      name: 'Every region, Reedwater last',
+      battles: all.reduce((n, r) => n + r.battles + 1, 0),
+      rules: createRules({ ...pack, regions }),
+      prep: () => {},
+      won: (run) => run.stage === 'won',
+    });
+  }
 
   const table: string[] = [];
   const notes: string[] = [];
   for (const line of lines) {
-    // The region plays every map of the line in order: the regular maps are its battles, the last
-    // one its boss. The run flow itself (glass carry-over, mending, stages) is the real one.
-    const runRegion = { ...region, battles: line.order.length - 1, bossMap: line.order.at(-1) };
-    const runRules = createRules({ ...pack, regions: { [region.id]: runRegion } });
+    const runRules = line.rules;
     let won = 0;
     let glassLeft = 0;
     let glassEnd = 0;
@@ -190,12 +257,12 @@ if (only.length === 0) {
     let stalled = 0;
     for (let i = 0; i < seeds; i++) {
       let state = runRules.newRun({ seed: `balance-run/${i}`, mode: 'standard', date: null });
-      state.run.regionMaps[region.id] = line.order.slice();
+      line.prep(state);
       const rng = createRng(`balance-run-bot/${i}`);
       const runTally = tally();
-      for (let n = 0; n < 200; n++) {
+      for (let n = 0; n < 400; n++) {
         const stage = state.run.stage;
-        if (stage === 'won' || stage === 'lost') break;
+        if (stage === 'lost' || line.won(state.run)) break;
         if (stage === 'battle') {
           const before = state.run.glass;
           state = playBattle(runRules, state, rng, runTally);
@@ -204,7 +271,7 @@ if (only.length === 0) {
             break;
           }
           if (state.run.stage === 'lost') {
-            const at = state.run.battleIndex + 1;
+            const at = state.run.totals.battlesWon + 1;
             lostAt[at] = (lostAt[at] ?? 0) + 1;
           } else wonGlassLost += before - state.battle.glass;
           continue;
@@ -214,7 +281,7 @@ if (only.length === 0) {
         state = runRules.applyAction(state, a).state;
       }
       const run = state.run;
-      if (run.stage === 'won') won++;
+      if (line.won(run)) won++;
       if (run.glass > 0) glassLeft++;
       glassEnd += run.glass;
       battlesWon += run.totals.battlesWon;
@@ -222,7 +289,7 @@ if (only.length === 0) {
       t.mended += runTally.mended;
     }
     table.push(
-      `| ${line.name} | ${line.order.length} | ${pct(won)} | ${pct(glassLeft)} | ${f(glassEnd)} | ${f(battlesWon)} | ${f(wonGlassLost, battlesWon)} | ${f(t.mended, battlesWon)} | ${f(minutes)} |`,
+      `| ${line.name} | ${line.battles} | ${pct(won)} | ${pct(glassLeft)} | ${f(glassEnd)} | ${f(battlesWon)} | ${f(wonGlassLost, battlesWon)} | ${f(t.mended, battlesWon)} | ${f(minutes)} |`,
     );
     const where = Object.entries(lostAt)
       .sort((a, b) => Number(a[0]) - Number(b[0]))

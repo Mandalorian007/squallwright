@@ -19,12 +19,12 @@ import { createFx } from '../fx';
 import { chooseBotAction, createController, createRunSave, type RunSave } from '../game/controller';
 import type { SwCtx } from '../game/engine';
 import type { CreateFx, CreateRender } from '../game/view';
+import { createRender } from '../render';
 import { createRules } from '../rules';
 import type { RngState } from '../rules/rng';
 import type { Action, Content, GameState, RulesApi } from '../rules/types';
 import { createUi, type HudLayer, type HudOptions } from '../ui';
 import type { Controller } from './battle-model';
-import { createStubRender } from './stubs/render';
 
 export interface BattleDeps {
   loadContent(): Content;
@@ -49,7 +49,7 @@ export const DEPS: BattleDeps = {
   createController,
   chooseBotAction: (rules, state, rng) => chooseBotAction(rules, state, rng),
   openSave,
-  createRender: createStubRender,
+  createRender,
   createFx,
   createUi,
   createAudio,

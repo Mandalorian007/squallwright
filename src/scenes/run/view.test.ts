@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { loadContent } from '../../content';
+import { createController } from '../../game/controller';
+import { createRules } from '../../rules';
+import type { Action } from '../../rules/types';
+import { finishBattle, runContent } from './testing';
+import { coreChoicesOf, progressOf, regionsOf, rewardOf, screenOf, totalsOf } from './view';
+
+function makeRun(seed = 'run-flow-test') {
+  const content = runContent();
+  const rules = createRules(content);
+  const ctl = createController(rules, {
+    initial: rules.newRun({ seed, mode: 'standard', date: null }),
+  });
+  return { content, ctl };
+}
+
+describe('run content stand-ins', () => {
+  it('fills the run out to three free regions and a last one, keeping real regions', () => {
+    const real = loadContent();
+    const c = runContent(real);
+    const regions = Object.values(c.regions);
+    expect(regions.filter((r) => r.order === 'free')).toHaveLength(3);
+    expect(regions.filter((r) => r.order === 'last')).toHaveLength(1);
+    for (const id of Object.keys(real.regions))
+      expect(c.regions[id]?.name).toBe(real.regions[id]?.name);
+    for (const r of regions)
+      expect(c.maps[r.bossMap]?.kind).toBe(r.order === 'last' ? 'final' : 'boss');
+  });
+});
+
+describe('run screens on the real rules', () => {
+  it('chooseRegion lists every region, open ones from the legal actions, with decks', () => {
+    const { content, ctl } = makeRun();
+    expect(screenOf(ctl.state)).toBe('chooseRegion');
+    const regions = regionsOf(content, ctl.state.run!, ctl.legal());
+    expect(regions.filter((r) => r.open).map((r) => r.id)).toEqual(
+      Object.values(content.regions)
+        .filter((r) => r.order === 'free')
+        .map((r) => r.id),
+    );
+    const reed = regions.find((r) => r.id === 'reedwater')!;
+    expect(reed.blurb).toMatch(/rain/i);
+    expect(reed.battles).toBe(3);
+    expect(reed.deck.reduce((n, d) => n + d.count, 0)).toBeGreaterThan(0);
+    expect(regions.find((r) => r.last)?.open).toBe(false);
+  });
+
+  it('the strip counts battle N of 3 and marks the boss', () => {
+    const { content, ctl } = makeRun();
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    let p = progressOf(content, ctl.state.run!);
+    expect(p.regionName).toBe('The Reedwater');
+    expect(p.battleLabel).toBe('battle 1 of 3');
+    expect(p.pips.map((x) => x.state)).toEqual(['now', 'todo', 'todo']);
+    expect(p.pips[2]?.boss).toBe(true);
+    finishBattle(ctl, { outcome: 'won' });
+    p = progressOf(content, ctl.state.run!);
+    expect(p.pips.map((x) => x.state)).toEqual(['done', 'todo', 'todo']);
+  });
+
+  it('reward shows the glass the rules mended: +2 clean, less after houses were hit', () => {
+    const { content, ctl } = makeRun();
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    finishBattle(ctl, { outcome: 'won', housesHit: 3 });
+    expect(screenOf(ctl.state)).toBe('reward');
+    const r = rewardOf(content, ctl.state)!;
+    expect(r.clean).toBe(false);
+    expect(r.housesHit).toBe(3);
+    expect(r.glassBefore).toBe(4);
+    expect(r.glassAfter).toBe(ctl.state.run!.glass);
+    expect(r.mended).toBe(r.glassAfter - r.glassBefore);
+    expect(r.mended).toBe(1); // D-020: a win mends 1
+    expect(r.core).toBe(false);
+    expect(r.page).toBeNull();
+    expect(r.next).toBe('Next: battle 2 of 3');
+
+    ctl.dispatch({ type: 'continue' });
+    finishBattle(ctl, { outcome: 'won' });
+    const clean = rewardOf(content, ctl.state)!;
+    expect(clean.clean).toBe(true);
+    expect(clean.mended).toBe(2); // a clean win mends 2
+    expect(clean.next).toBe('Next: the boss, battle 3 of 3');
+  });
+
+  it('a region boss pays a core and a page, then the core screen offers every upgrade', () => {
+    const { content, ctl } = makeRun();
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    for (let i = 0; i < 2; i++) {
+      finishBattle(ctl, { outcome: 'won' });
+      ctl.dispatch({ type: 'continue' });
+    }
+    expect(ctl.state.battle?.kind).toBe('boss');
+    finishBattle(ctl, { outcome: 'won', housesHit: 2 });
+    const r = rewardOf(content, ctl.state)!;
+    expect(r.core).toBe(true);
+    expect(r.page?.number).toBe(1);
+    expect(r.page?.of).toBe(3);
+    // The first page found is the guild's first record, whichever region it came from.
+    expect(r.page?.page.title).toBe(content.text.records[0]?.title);
+    expect(r.next).toBe('Next: spend your charge core');
+
+    ctl.dispatch({ type: 'continue' });
+    expect(screenOf(ctl.state)).toBe('upgrade');
+    const choices = coreChoicesOf(content, ctl.state.run!, ctl.legal());
+    expect(choices.upgrades).toHaveLength(6);
+    expect(choices.upgrades.map((u) => u.wright)).toEqual([
+      'wren',
+      'wren',
+      'osric',
+      'osric',
+      'hesper',
+      'hesper',
+    ]);
+    expect(choices.upgrades.every((u) => u.open && !u.owned && u.text.length > 0)).toBe(true);
+    expect(choices.skip).not.toBeNull();
+    expect(choices.other).toEqual([]);
+
+    ctl.dispatch({ type: 'pickUpgrade', upgrade: 'arc' });
+    expect(screenOf(ctl.state)).toBe('chooseRegion');
+    expect(ctl.state.run!.upgrades).toEqual(['arc']);
+    const after = regionsOf(content, ctl.state.run!, ctl.legal());
+    expect(after.find((x) => x.id === 'reedwater')?.done).toBe(true);
+    expect(after.find((x) => x.id === 'reedwater')?.open).toBe(false);
+  });
+
+  it('with the glass below the max, the core screen offers Mend the glass (D-020)', () => {
+    const { content, ctl } = makeRun();
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    for (let i = 0; i < 2; i++) {
+      finishBattle(ctl, { outcome: 'won', housesHit: 3 });
+      ctl.dispatch({ type: 'continue' });
+    }
+    finishBattle(ctl, { outcome: 'won', housesHit: 3 });
+    ctl.dispatch({ type: 'continue' });
+    const run = ctl.state.run!;
+    expect(run.glass).toBeLessThan(run.glassMax);
+    const choices = coreChoicesOf(content, run, ctl.legal());
+    expect(choices.mend).toEqual({ action: { type: 'mendGlass' }, marks: 2 });
+    const before = run.glass;
+    ctl.dispatch(choices.mend!.action);
+    expect(ctl.state.run!.glass).toBe(Math.min(run.glassMax, before + 2));
+    expect(ctl.state.run!.cores).toBe(0);
+    expect(screenOf(ctl.state)).toBe('chooseRegion');
+  });
+
+  it('a whole run: three regions, then the Bay, ends won with totals', () => {
+    const { content, ctl } = makeRun('whole-run');
+    let guard = 0;
+    while (ctl.state.run!.stage !== 'won' && guard++ < 60) {
+      const stage = ctl.state.run!.stage;
+      if (stage === 'chooseRegion') {
+        const open = regionsOf(content, ctl.state.run!, ctl.legal()).filter((r) => r.open);
+        ctl.dispatch({ type: 'chooseRegion', region: open[0]!.id });
+      } else if (stage === 'battle') finishBattle(ctl, { outcome: 'won' });
+      else if (stage === 'reward') ctl.dispatch({ type: 'continue' });
+      else if (stage === 'upgrade') {
+        const c = coreChoicesOf(content, ctl.state.run!, ctl.legal());
+        const pick = c.upgrades.find((u) => u.open);
+        ctl.dispatch(pick ? { type: 'pickUpgrade', upgrade: pick.id } : (c.skip as Action));
+      }
+    }
+    const run = ctl.state.run!;
+    expect(run.stage).toBe('won');
+    expect(run.regionsDone).toHaveLength(4);
+    expect(run.totals.battlesWon).toBe(10);
+    const rows = totalsOf(run);
+    expect(rows.find((r) => r.key === 'battlesWon')?.value).toBe('10');
+    expect(rows.find((r) => r.key === 'glass')?.value).toBe('7 / 7');
+  });
+
+  it('a loss ends the run on the lost screen with the reason', () => {
+    const { ctl } = makeRun('lose');
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    finishBattle(ctl, { outcome: 'lost' });
+    expect(ctl.state.battle?.phase).toBe('lost');
+    expect(screenOf(ctl.state)).toBe('lost');
+    expect(ctl.state.battle?.result).toEqual({ outcome: 'lost', reason: 'glassEmpty' });
+  });
+});

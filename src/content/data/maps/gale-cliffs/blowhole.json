@@ -1,0 +1,75 @@
+{
+  "id": "blowhole",
+  "name": "The Blowhole",
+  "region": "gale-cliffs",
+  "kind": "boss",
+  "rows": [
+    "cccggggg",
+    "cgggrggg",
+    "gggggggc",
+    "ghgwwggc",
+    "gggwwggc",
+    "gggggggg",
+    "grgggghg",
+    "gghggggg"
+  ],
+  "deploy": [
+    {
+      "x": 1,
+      "y": 5
+    },
+    {
+      "x": 0,
+      "y": 5
+    },
+    {
+      "x": 1,
+      "y": 7
+    },
+    {
+      "x": 0,
+      "y": 7
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 1
+    },
+    {
+      "x": 2,
+      "y": 1
+    }
+  ],
+  "units": [
+    {
+      "def": "maelstrom",
+      "x": 3,
+      "y": 3
+    }
+  ],
+  "spawnSchedule": [0, 0, 1, 0],
+  "turnLimit": 0,
+  "blurb": "The Maelstrom turns in the blowhole. The wind feeds it whatever stands in its way.",
+  "teaches": "The Maelstrom on a windy headland: gusts carry the Drowned into its ring and mouth, and carry wrights there too. Shellbacks are braced, so they must walk in."
+}
