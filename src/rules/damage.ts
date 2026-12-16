@@ -1,0 +1,121 @@
+// Damage, death, house hits and Siphon feeding (R-3.2, R-3.3, R-5, R-7.4, R-11.8, R-12.1).
+
+import { type Ctx, defOf, hasUpgrade, lose } from './state';
+import type { DamageSource, Unit } from './types';
+
+type Mod = 'frozen' | 'armor' | 'grounded' | 'shatter';
+
+/**
+ * Remove a unit from the board (R-3.2): `death`, then `wrightDown` for a wright. A Drowned counts
+ * as a kill. The third wright down loses the battle at once (R-10.5).
+ */
+export function removeUnit(ctx: Ctx, u: Unit): void {
+  const s = ctx.s;
+  const i = s.units.indexOf(u);
+  if (i < 0) return;
+  s.units.splice(i, 1);
+  ctx.ev.push({ type: 'death', unit: u.id, at: { x: u.x, y: u.y }, side: u.side, def: u.def });
+  if (u.side === 'drowned') {
+    s.stats.kills++;
+    return;
+  }
+  s.stats.wrightsDown++;
+  ctx.ev.push({ type: 'wrightDown', unit: u.id });
+  if (!s.units.some((w) => w.side === 'wright')) lose(ctx, 'wrightsDown');
+}
+
+/** `damage(U, base, source)` exactly as R-5. */
+export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): void {
+  const s = ctx.s;
+  const def = defOf(ctx.c, u);
+  const mods: Mod[] = [];
+  let amount = base;
+  let shattered = false;
+
+  // 1. Grounded
+  if (source === 'bolt' && u.side === 'wright' && hasUpgrade(s, 'grounded')) {
+    amount = 0;
+    mods.push('grounded');
+  }
+  // 2. Frozen
+  if (u.frozen) {
+    if (u.side === 'drowned' && hasUpgrade(s, 'shatter')) {
+      amount = base + 2;
+      mods.push('shatter');
+      shattered = true;
+    } else {
+      amount = 0;
+      mods.push('frozen');
+    }
+  }
+  // 3. Armor
+  if (def.armor > 0 && amount > 0) {
+    amount = Math.max(0, amount - def.armor);
+    mods.push('armor');
+  }
+
+  const hpBefore = u.hp;
+  // The Maelstrom never dies in phase 1: excess damage is discarded and it becomes the Engine.
+  const phaseChange = def.nextPhase !== null && u.phase === 1 && hpBefore - amount <= 0;
+  if (phaseChange) amount = hpBefore;
+  u.hp = hpBefore - amount;
+  if (u.side === 'wright') s.stats.wrightDamage += amount;
+  ctx.ev.push({
+    type: 'damage',
+    unit: u.id,
+    at: { x: u.x, y: u.y },
+    source,
+    base,
+    amount,
+    hpBefore,
+    hpAfter: u.hp,
+    mods,
+  });
+  // 4. Shatter thaw, then death.
+  if (shattered) {
+    u.frozen = false;
+    ctx.ev.push({ type: 'thaw', unit: u.id, at: { x: u.x, y: u.y }, cause: 'shatter' });
+  }
+  if (phaseChange) {
+    const next = ctx.c.units[def.nextPhase!];
+    if (!next) throw new RangeError(`unknown next phase ${def.nextPhase}`);
+    u.def = next.id;
+    u.hp = next.hp;
+    u.maxHp = next.hp;
+    u.phase = 2;
+    u.intent = null;
+    u.frozen = false;
+    ctx.ev.push({ type: 'bossPhase', unit: u.id, phase: 2, def: next.id, hp: next.hp });
+    return;
+  }
+  if (u.hp <= 0) removeUnit(ctx, u);
+}
+
+/** A house is hit (R-12.1): glass −1. Glass 0 loses at once (R-10.5). */
+export function houseHit(ctx: Ctx, x: number, y: number, cause: DamageSource | 'flood'): void {
+  const s = ctx.s;
+  const t = s.tiles[y * s.width + x]!;
+  t.hits++;
+  const glassBefore = s.glass;
+  s.glass = Math.max(0, s.glass - 1);
+  s.stats.housesHit++;
+  ctx.ev.push({ type: 'houseHit', at: { x, y }, cause, glassBefore, glassAfter: s.glass });
+  if (s.glass <= 0) lose(ctx, 'glassEmpty');
+}
+
+/** Lightning feeds a Siphon (R-7.4): +1 charge (max 2); its telegraphed damage follows. */
+export function feed(ctx: Ctx, u: Unit): void {
+  const def = defOf(ctx.c, u);
+  const chargeBefore = u.charge;
+  u.charge = Math.min(2, u.charge + 1);
+  if (u.intent && u.intent.kind === 'melee' && def.attack.kind === 'melee') {
+    u.intent.damage = def.attack.damage + u.charge;
+  }
+  ctx.ev.push({
+    type: 'siphonFed',
+    unit: u.id,
+    at: { x: u.x, y: u.y },
+    chargeBefore,
+    chargeAfter: u.charge,
+  });
+}

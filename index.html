@@ -2,7 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Phone first (D-012): edge to edge under the notch (the safe-area insets pad the HUD), and no
+         page zoom; the engine blocks pinch and double-tap on top of this. The manifest and Apple's
+         home-screen tags are added by vite.config.ts (src/game/manifest.ts). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
+    <meta name="color-scheme" content="dark" />
     <title>Stormwright</title>
     <!-- Share cards: og:url must be absolute. No og:image yet (a captured title card comes later). -->
     <meta name="description" content="Three wrights hold back the Drowned by aiming the storm, while the valley's storm-glass falls with every house that's hit. A free turn-based weather tactics game that plays in your browser." />
@@ -16,17 +24,48 @@
     <!-- A lamp-gold bolt on deep sea, drawn inline: no image file, no /favicon.ico request. -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1819'/%3E%3Cpath d='M18 4 8 18h7l-2 10 11-15h-7z' fill='%23ffc56b' stroke='%23091213' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <style>
+      /* The page never acts like a page (D-012): no scroll, rubber-band or pull-to-refresh, no
+         text selection, long-press callout or tap flash, no font boosting. The root is the
+         dynamic viewport (100dvh), so the board is never under the address bar. */
       html,
       body {
         margin: 0;
-        height: 100%;
+        width: 100%;
+        height: 100dvh;
         background: #0c1819;
         overflow: hidden;
+        overscroll-behavior: none;
         touch-action: none;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      body {
+        position: fixed;
+        inset: 0;
+      }
+      canvas {
+        touch-action: none;
+        -webkit-user-drag: none;
+        outline: none;
+      }
+      input,
+      textarea,
+      [contenteditable='true'] {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
       }
       #app {
         position: fixed;
-        inset: 0;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100dvh;
+        overflow: hidden;
       }
       /* The name and a loading line, shown by the HTML alone while the scripts download (main.ts
          removes it once the title is up). The game's face replaces the fallback when it loads. */
@@ -47,7 +86,7 @@
       }
       #sw-boot h1 {
         margin: 0;
-        font: 900 clamp(56px, 17vmin, 184px) / 0.9 'Big Shoulders Display', 'Arial Narrow',
+        font: 900 clamp(48px, min(17vmin, 15vw), 184px) / 0.9 'Big Shoulders Display', 'Arial Narrow',
           sans-serif;
         text-transform: uppercase;
       }
@@ -66,6 +105,13 @@
       </div>
     </main>
     <noscript>Stormwright needs JavaScript and a browser with WebGPU.</noscript>
+    <!-- The page guards CSS cannot do (no long-press menu, selection or two-finger page moves),
+         before the game boots. src/game/mobile.ts. -->
+    <script type="module">
+      import { guardPage } from './src/game/mobile.ts';
+
+      guardPage();
+    </script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
