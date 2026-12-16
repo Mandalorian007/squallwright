@@ -25,12 +25,13 @@
 import { mat4 } from '@thunderclap-engine/engine/core';
 import { createRay, type Ray, screenRay } from '@thunderclap-engine/engine/input';
 import { Camera, type CameraPoint } from '@thunderclap-engine/engine/render';
+import { AimSolver } from './aim';
 import { EDGE_X, EDGE_Y, HEAD, PITCH, PITCH_MAX, SKIRT } from './frame';
 import type { BoardSpace } from './layout';
 
 const YAW = Math.PI / 4;
 const CAM_DIST = 40;
-/** Clear CSS px kept round the lit tiles when the camera frames them (`aimFrame`). */
+/** Clear CSS px kept between the lit tiles and the screen's edges when the camera frames them. */
 const AIM_PAD = 10;
 /** A select focus this close to the whole board is not worth the camera moving. */
 const FOCUS_MIN = 1.12;
@@ -38,6 +39,20 @@ export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 2.5;
 /** Easing rate (1/s): the view covers ~95% of the way in 0.3 s. */
 const EASE = 10;
+const ORIGIN = [0, 0, 0] as const;
+const UP = [0, 1, 0] as const;
+
+/** Slots of the eased view state (one Float64Array, so the hot path stores no boxed numbers). */
+const Z = 0;
+const ZT = 1;
+const PX = 2;
+const PY = 3;
+const PXT = 4;
+const PYT = 5;
+/** Last fitted view: zoom, pan x, pan y. */
+const FZ = 6;
+const FPX = 7;
+const FPY = 8;
 
 export interface FreeRect {
   x: number;
@@ -49,6 +64,7 @@ export interface FreeRect {
 export class BoardCamera {
   readonly camera: Camera;
   private readonly proj = mat4.create();
+  private readonly eye = new Float64Array(3);
   private readonly pt: CameraPoint = { x: 0, y: 0, z: 0 };
   readonly ray: Ray = createRay();
   /** Board centre and half-extent in view space (x right, y up), at zoom 1. */
@@ -56,13 +72,8 @@ export class BoardCamera {
   private bcy = 0;
   private bw = 1;
   private bh = 1;
-  /** Current and target zoom, and pan (view units, added to the centre). */
-  zoom = 1;
-  private zoomTo = 1;
-  private panX = 0;
-  private panY = 0;
-  private panXTo = 0;
-  private panYTo = 0;
+  /** Zoom and pan, current and target (pan in view units, added to the centre). */
+  private readonly st = new Float64Array(9);
   /** Last fitted inputs: refit only when they change. */
   private cw = 0;
   private ch = 0;
@@ -70,14 +81,11 @@ export class BoardCamera {
   private fy = 0;
   private fw = 0;
   private fh = 0;
-  private fz = -1;
-  private fpx = Number.NaN;
-  private fpy = Number.NaN;
-  /** The aim box (view units): what `aimFrame` keeps on screen. */
-  private ax0 = Infinity;
-  private ax1 = -Infinity;
-  private ay0 = Infinity;
-  private ay1 = -Infinity;
+  private layoutDirty = true;
+  /** The aim zoom's solver (tap4): lit tiles, things to keep clear, the HUD's rects. */
+  readonly aimer = new AimSolver();
+  /** True while the view is an aim frame: the pan clamp leaves it be. */
+  private aimed = false;
   /** View units per CSS px at the current zoom (valid after `fit`), and at zoom 1. */
   unitsPerPx = 0.01;
   private u0 = 0;
@@ -90,8 +98,15 @@ export class BoardCamera {
   /** CSS px at the free rect's top that the board's land keeps clear of (the banner band). */
   topBand = 0;
   private fb = -1;
+  /**
+   * The steepest pitch the fit may rise to when the width binds (radians). 45° by default;
+   * phone portrait raises it so the tall free rect buys taller tiles (tap4).
+   */
+  pitchMax = PITCH_MAX;
+  private fpm = -1;
   /** Reduced motion: jump to each zoom and pan goal instead of easing. */
   snap = false;
+  private readonly sizeOut = { w: 0, h: 0 };
 
   constructor(private readonly space: BoardSpace) {
     const cam = Camera.perspective(1, 1, 1, 100);
@@ -103,18 +118,27 @@ export class BoardCamera {
     cam.screen.width = 1;
     cam.screen.height = 1;
     this.camera = cam;
+    this.st[Z] = 1;
+    this.st[ZT] = 1;
+    this.st[FZ] = -1;
+    this.st[FPX] = Number.NaN;
+    this.st[FPY] = Number.NaN;
     this.aim(PITCH);
+  }
+
+  /** The current (eased) zoom. */
+  get zoom(): number {
+    return this.st[Z]!;
   }
 
   /** Point the camera down at `pitch` and re-measure the board's box. */
   private aim(pitch: number): void {
     this.pitch = pitch;
-    const eye = [
-      Math.sin(YAW) * Math.cos(pitch) * CAM_DIST,
-      Math.sin(pitch) * CAM_DIST,
-      Math.cos(YAW) * Math.cos(pitch) * CAM_DIST,
-    ];
-    this.camera.lookAt(eye, [0, 0, 0]);
+    const e = this.eye;
+    e[0] = Math.sin(YAW) * Math.cos(pitch) * CAM_DIST;
+    e[1] = Math.sin(pitch) * CAM_DIST;
+    e[2] = Math.cos(YAW) * Math.cos(pitch) * CAM_DIST;
+    this.camera.lookAt(e, ORIGIN, UP);
     this.measureBoard();
   }
 
@@ -153,7 +177,7 @@ export class BoardCamera {
     this.bcy = (y0 + y1) / 2;
     this.bw = x1 - x0;
     this.bh = y1 - y0;
-    this.fz = -1;
+    this.layoutDirty = true;
   }
 
   /**
@@ -171,59 +195,67 @@ export class BoardCamera {
 
   /** Ease towards zoom `z` (1..2.5), centred on world point (wx, wz) if given. */
   setZoom(z: number, wx?: number, wz?: number, wy = 0): void {
-    this.zoomTo = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+    const st = this.st;
+    this.aimed = false;
+    st[ZT] = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
     if (wx !== undefined && wz !== undefined) {
       const v = this.camera.view;
       const vx = v[0]! * wx + v[4]! * wy + v[8]! * wz + v[12]!;
       const vy = v[1]! * wx + v[5]! * wy + v[9]! * wz + v[13]!;
-      this.panXTo = vx - this.bcx;
-      this.panYTo = vy - this.bcy;
-    } else if (this.zoomTo === 1) {
-      this.panXTo = 0;
-      this.panYTo = 0;
+      st[PXT] = vx - this.bcx;
+      st[PYT] = vy - this.bcy;
+    } else if (st[ZT] === 1) {
+      st[PXT] = 0;
+      st[PYT] = 0;
     }
     this.clampPan();
   }
 
   /** Pan by a drag of (dx, dy) CSS px: the board follows the finger. */
   panBy(dx: number, dy: number): void {
-    this.panXTo -= dx * this.unitsPerPx;
-    this.panYTo += dy * this.unitsPerPx;
+    this.aimed = false;
+    this.st[PXT] = this.st[PXT]! - dx * this.unitsPerPx;
+    this.st[PYT] = this.st[PYT]! + dy * this.unitsPerPx;
     this.clampPan();
   }
 
   resetView(): void {
-    this.zoomTo = 1;
-    this.panXTo = 0;
-    this.panYTo = 0;
+    this.aimed = false;
+    this.st[ZT] = 1;
+    this.st[PXT] = 0;
+    this.st[PYT] = 0;
   }
 
   /** Snap the eased view to its target (sync, tests). */
   settle(): void {
-    this.zoom = this.zoomTo;
-    this.panX = this.panXTo;
-    this.panY = this.panYTo;
+    const st = this.st;
+    st[Z] = st[ZT]!;
+    st[PX] = st[PXT]!;
+    st[PY] = st[PYT]!;
   }
 
-  /** The current pitch, radians (30° landscape, up to 45° in a tall free rect). */
+  /** The current pitch, radians (30° landscape, up to `pitchMax` in a tall free rect). */
   get currentPitch(): number {
     return this.pitch;
   }
 
   get targetZoom(): number {
-    return this.zoomTo;
+    return this.st[ZT]!;
   }
 
   /**
    * Keep the board filling the view: pan only as far as the zoomed board overhangs the free
    * rect (plus the margin), so a focus near an edge stops at the edge instead of clipping it.
-   * Before the first fit (no free rect yet) the old loose clamp applies.
+   * Before the first fit (no free rect yet) the old loose clamp applies. An aim frame (tap4) is
+   * left as solved: it already keeps what matters on screen and clear of the HUD.
    */
   private clampPan(): void {
+    if (this.aimed) return;
+    const st = this.st;
     let lx = this.bw / 2;
     let ly = this.bh / 2;
     if (this.u0 > 0 && this.fw > 0) {
-      const u = this.u0 / this.zoomTo;
+      const u = this.u0 / st[ZT]!;
       const mx = EDGE_X * u;
       const my = EDGE_Y * u;
       // A zoomed board that fits the rect's width keeps both corners inside it (under a side
@@ -232,8 +264,8 @@ export class BoardCamera {
       lx = over <= 0 ? Math.min(-over, mx) : over + mx;
       ly = Math.max(0, (this.bh - this.fh * u) / 2 + my);
     }
-    this.panXTo = Math.max(-lx, Math.min(lx, this.panXTo));
-    this.panYTo = Math.max(-ly, Math.min(ly, this.panYTo));
+    st[PXT] = Math.max(-lx, Math.min(lx, st[PXT]!));
+    st[PYT] = Math.max(-ly, Math.min(ly, st[PYT]!));
   }
 
   /**
@@ -256,86 +288,126 @@ export class BoardCamera {
   }
 
   /**
-   * The aim zoom (board5): frame a set of tiles, say a wright and the tiles her armed ability
-   * can reach. `aimBegin`, then `aimAdd` for each tile, then `aimFrame`. The camera eases to
-   * the largest zoom (up to `maxZoom`) that keeps every added tile, and a unit standing on it,
-   * inside the free rect; where that is hardly a zoom at all it shows the whole board instead.
-   * So a tile that was added is never off screen.
+   * The aim zoom (board5, tap4): frame a wright and the tiles lit for her. `aimBegin`, then
+   * `aimAdd` for each lit tile, `aimKeep` for each unit and house that must never sit under the
+   * HUD, `aimRect` for each HUD rect, then `aimFrame`. The camera eases to the largest zoom (up
+   * to `maxZoom`) at which every lit tile is on screen and clear of the HUD, and nothing kept
+   * is under it (src/render/aim.ts); where that is hardly a zoom at all it shows the whole
+   * board instead. So a tile that was added is never off screen or covered.
    */
   aimBegin(): void {
-    this.ax0 = Infinity;
-    this.ax1 = -Infinity;
-    this.ay0 = Infinity;
-    this.ay1 = -Infinity;
+    this.aimer.begin();
+    this.aimer.clearRects();
   }
 
-  /** Add the tile whose centre is world (wx, wz) to the aim box. */
+  /** Add the tile whose centre is world (wx, wz) to the aim. */
   aimAdd(wx: number, wz: number): void {
     const v = this.camera.view;
+    const a = this.aimer;
     for (let i = 0; i < 4; i++) {
       const x = wx + (i & 1 ? 0.5 : -0.5);
       const z = wz + (i & 2 ? 0.5 : -0.5);
-      const vx = v[0]! * x + v[8]! * z + v[12]!;
-      const vy = v[1]! * x + v[9]! * z + v[13]!;
-      if (vx < this.ax0) this.ax0 = vx;
-      if (vx > this.ax1) this.ax1 = vx;
-      if (vy < this.ay0) this.ay0 = vy;
-      if (vy > this.ay1) this.ay1 = vy;
+      a.span(v[0]! * x + v[8]! * z + v[12]!, v[1]! * x + v[9]! * z + v[13]!);
     }
+    a.tile(v[0]! * wx + v[8]! * wz + v[12]!, v[1]! * wx + v[9]! * wz + v[13]!);
     // A unit on the tile, and its health plate.
-    const head = v[1]! * wx + v[5]! * HEAD + v[9]! * wz + v[13]!;
-    if (head > this.ay1) this.ay1 = head;
+    a.span(v[0]! * wx + v[8]! * wz + v[12]!, v[1]! * wx + v[5]! * HEAD + v[9]! * wz + v[13]!);
+  }
+
+  /** A world point (a unit's feet or body, a house) that may leave the screen but not hide. */
+  aimKeep(wx: number, wy: number, wz: number): void {
+    const v = this.camera.view;
+    this.aimer.keepOut(
+      v[0]! * wx + v[4]! * wy + v[8]! * wz + v[12]!,
+      v[1]! * wx + v[5]! * wy + v[9]! * wz + v[13]!,
+    );
+  }
+
+  /** A HUD rect (CSS px, relative to the canvas) the aim keeps its tiles and units out of. */
+  aimRect(x: number, y: number, w: number, h: number): void {
+    this.aimer.rect(x, y, w, h);
   }
 
   aimFrame(maxZoom: number): void {
-    if (this.u0 <= 0 || this.fw <= 0 || this.ax1 < this.ax0) return;
-    const w = Math.max(1e-6, this.ax1 - this.ax0);
-    const hgt = Math.max(1e-6, this.ay1 - this.ay0);
-    const roomX = Math.max(1, this.fw - 2 * AIM_PAD);
-    const roomY = Math.max(1, this.fh - this.topBand - 2 * AIM_PAD);
-    const z = Math.min(maxZoom, MAX_ZOOM, (roomX * this.u0) / w, (roomY * this.u0) / hgt);
-    if (z < FOCUS_MIN) {
+    if (this.u0 <= 0 || this.fw <= 0) return;
+    const a = this.aimer;
+    // The banner band (portrait) is HUD too, while it shows.
+    if (this.topBand > 0) a.rect(this.fx, this.fy, this.fw, this.topBand);
+    const half = Math.SQRT2 / this.u0 / 2;
+    const idealX = this.fx + this.fw / 2;
+    const idealY = this.fy + this.topBand + (this.fh - this.topBand) / 2;
+    const zMax = Math.min(maxZoom, MAX_ZOOM);
+    const ok =
+      zMax >= FOCUS_MIN &&
+      a.solve(
+        this.u0,
+        zMax,
+        FOCUS_MIN,
+        this.cw,
+        this.ch,
+        AIM_PAD,
+        idealX,
+        idealY,
+        half,
+        half * Math.sin(this.pitch),
+      );
+    if (!ok) {
       this.resetView();
       return;
     }
+    // Turn the solved screen placement into a pan: at zoom z the projection puts view point
+    // (bcx + pan) at the free rect's centre (lowered by offY / z).
+    const st = this.st;
+    const z = a.z;
     const u = this.u0 / z;
-    this.zoomTo = z;
-    // The box's centre goes to the centre of the free rect under the banner band.
-    this.panXTo = (this.ax0 + this.ax1) / 2 - this.bcx;
-    this.panYTo = (this.ay0 + this.ay1) / 2 - this.bcy - (this.offY / z - this.topBand / 2) * u;
-    this.clampPan();
+    const fcx = this.fx + this.fw / 2;
+    const fcy = this.fy + this.fh / 2 + this.offY / z;
+    st[ZT] = z;
+    st[PXT] = a.left + fcx * u - this.bcx;
+    st[PYT] = a.top - fcy * u - this.bcy;
+    this.aimed = true;
+  }
+
+  /** Whether the view is an aim frame (no pinch or drag since). */
+  get aiming(): boolean {
+    return this.aimed;
   }
 
   /** Pinch or wheel: scale by `factor` keeping CSS px point (px, py) still, at once. */
   zoomAt(px: number, py: number, factor: number): void {
     if (this.u0 <= 0) return;
-    const z0 = this.zoom;
+    const st = this.st;
+    this.aimed = false;
+    const z0 = st[Z]!;
     const z1 = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z0 * factor));
     const u = this.u0 / z0;
     const u1 = this.u0 / z1;
     const fcx = this.fx + this.fw / 2;
     const fcy0 = this.fy + this.fh / 2 + this.offY / z0;
     const fcy1 = this.fy + this.fh / 2 + this.offY / z1;
-    this.zoomTo = z1;
-    this.panXTo = this.panX + (px - fcx) * (u - u1);
-    this.panYTo = this.panY + (fcy0 - py) * u - (fcy1 - py) * u1;
+    st[ZT] = z1;
+    st[PXT] = st[PX]! + (px - fcx) * (u - u1);
+    st[PYT] = st[PY]! + (fcy0 - py) * u - (fcy1 - py) * u1;
     this.clampPan();
     this.settle();
   }
 
+  /** Ease the view towards its target. Allocation-free. */
   update(dt: number): void {
+    const st = this.st;
     const k = this.snap ? 1 : 1 - Math.exp(-EASE * dt);
-    this.zoom += (this.zoomTo - this.zoom) * k;
-    this.panX += (this.panXTo - this.panX) * k;
-    this.panY += (this.panYTo - this.panY) * k;
-    if (Math.abs(this.zoom - this.zoomTo) < 1e-4) this.zoom = this.zoomTo;
-    if (Math.abs(this.panX - this.panXTo) < 1e-5) this.panX = this.panXTo;
-    if (Math.abs(this.panY - this.panYTo) < 1e-5) this.panY = this.panYTo;
+    st[Z] = st[Z]! + (st[ZT]! - st[Z]!) * k;
+    st[PX] = st[PX]! + (st[PXT]! - st[PX]!) * k;
+    st[PY] = st[PY]! + (st[PYT]! - st[PY]!) * k;
+    if (Math.abs(st[Z]! - st[ZT]!) < 1e-4) st[Z] = st[ZT]!;
+    if (Math.abs(st[PX]! - st[PXT]!) < 1e-5) st[PX] = st[PXT]!;
+    if (Math.abs(st[PY]! - st[PYT]!) < 1e-5) st[PY] = st[PYT]!;
   }
 
   /**
    * Refit the projection to a canvas of cw×ch CSS px with the free rect `free` (CSS px relative
-   * to the canvas). Cheap when nothing changed.
+   * to the canvas). Cheap when nothing changed: the pitch and scale are solved only when the
+   * layout changes, and an eased zoom or pan only rewrites the projection. Allocation-free.
    */
   fit(cw: number, ch: number, free: FreeRect): void {
     if (cw <= 0 || ch <= 0) return;
@@ -350,38 +422,71 @@ export class BoardCamera {
       fw = cw;
       fh = ch;
     }
+    const st = this.st;
     if (
-      this.topBand === this.fb &&
-      cw === this.cw &&
-      ch === this.ch &&
-      fx === this.fx &&
-      fy === this.fy &&
-      fw === this.fw &&
-      fh === this.fh &&
-      this.zoom === this.fz &&
-      this.panX === this.fpx &&
-      this.panY === this.fpy
+      this.layoutDirty ||
+      this.topBand !== this.fb ||
+      this.pitchMax !== this.fpm ||
+      cw !== this.cw ||
+      ch !== this.ch ||
+      fx !== this.fx ||
+      fy !== this.fy ||
+      fw !== this.fw ||
+      fh !== this.fh
     ) {
+      this.cw = cw;
+      this.ch = ch;
+      this.fx = fx;
+      this.fy = fy;
+      this.fw = fw;
+      this.fh = fh;
+      this.fb = this.topBand;
+      this.fpm = this.pitchMax;
+      this.solveLayout();
+      this.layoutDirty = false;
+      st[FZ] = -1;
+    } else if (st[Z] === st[FZ] && st[PX] === st[FPX] && st[PY] === st[FPY]) {
       return;
     }
-    this.cw = cw;
-    this.ch = ch;
-    this.fx = fx;
-    this.fy = fy;
-    this.fw = fw;
-    this.fh = fh;
-    this.fz = this.zoom;
-    this.fpx = this.panX;
-    this.fpy = this.panY;
-    this.fb = this.topBand;
+    st[FZ] = st[Z]!;
+    st[FPX] = st[PX]!;
+    st[FPY] = st[PY]!;
+    const zoom = st[Z]!;
+    const u = this.u0 / zoom;
+    this.unitsPerPx = u;
+    // The centre (board centre plus pan) lands on the free rect's centre, less the band shift
+    // (which fades as you zoom in, where the pan clamp already keeps the board in view).
+    const fcx = fx + fw / 2;
+    const fcy = fy + fh / 2 + this.offY / zoom;
+    const left = this.bcx + st[PX]! - fcx * u;
+    const top = this.bcy + st[PY]! + fcy * u;
+    // mat4.ortho(proj, left, left + cw·u, top − ch·u, top, 1, 2·CAM_DIST), written in place.
+    const p = this.proj;
+    const near = 1;
+    const far = CAM_DIST * 2;
+    p[0] = 2 / (cw * u);
+    p[5] = 2 / (ch * u);
+    p[10] = -1 / (far - near);
+    p[12] = -(2 * left + cw * u) / (cw * u);
+    p[13] = -(2 * top - ch * u) / (ch * u);
+    p[14] = -near / (far - near);
+    p[15] = 1;
+    this.camera.setProjection(p);
+  }
+
+  /** Pitch, zoom-1 scale and band shift for the current free rect and board (layout only). */
+  private solveLayout(): void {
+    const fw = this.fw;
+    const fh = this.fh;
     // Width-bound with height to spare: raise the pitch until the frame fills the height (the
-    // needed height grows with pitch, so bisect), up to 45°.
+    // needed height grows with pitch, so bisect), up to `pitchMax`.
     const ux = this.bw / Math.max(1, fw - 2 * EDGE_X);
+    const pmax = Math.max(PITCH, this.pitchMax);
     let pitch = PITCH;
-    if (this.heightAt(PITCH_MAX, ux) <= fh) pitch = PITCH_MAX;
+    if (this.heightAt(pmax, ux) <= fh) pitch = pmax;
     else if (this.heightAt(PITCH, ux) < fh) {
       let lo = PITCH;
-      let hi = PITCH_MAX;
+      let hi = pmax;
       for (let i = 0; i < 14; i++) {
         const mid = (lo + hi) / 2;
         if (this.heightAt(mid, ux) <= fh) lo = mid;
@@ -404,18 +509,6 @@ export class BoardCamera {
     const boxPx = this.bh / u0;
     this.offY = Math.max(0, edge + boxPx / 2 - fh / 2);
     this.clampPan();
-    const u = this.u0 / this.zoom;
-    this.unitsPerPx = u;
-    // The centre (board centre plus pan) lands on the free rect's centre, less the band shift
-    // (which fades as you zoom in, where the pan clamp already keeps the board in view).
-    const cx = this.bcx + this.panX;
-    const cy = this.bcy + this.panY;
-    const fcx = fx + fw / 2;
-    const fcy = fy + fh / 2 + this.offY / this.zoom;
-    const left = cx - fcx * u;
-    const top = cy + fcy * u;
-    mat4.ortho(this.proj, left, left + cw * u, top - ch * u, top, 1, CAM_DIST * 2);
-    this.camera.setProjection(this.proj);
   }
 
   /** World point → CSS px relative to the canvas. */
@@ -436,12 +529,17 @@ export class BoardCamera {
     return this.u0 > 0 ? Math.SQRT2 / this.u0 : 0;
   }
 
-  /** The on-screen size of one tile's top (CSS px across its diamond, x and y). */
+  /** A tile's height down its diamond at zoom 1, CSS px (0 before the first fit). */
+  get tileBaseHeightPx(): number {
+    return this.u0 > 0 ? (Math.SQRT2 * Math.sin(this.pitch)) / this.u0 : 0;
+  }
+
+  /** The on-screen size of one tile's top (CSS px across its diamond, x and y). Reused object. */
   tileSizePx(): { w: number; h: number } {
     // A tile's top diamond spans sqrt(2) view units across and sqrt(2)·sin(pitch) down.
-    return {
-      w: Math.SQRT2 / this.unitsPerPx,
-      h: (Math.SQRT2 * Math.sin(this.pitch)) / this.unitsPerPx,
-    };
+    const o = this.sizeOut;
+    o.w = Math.SQRT2 / this.unitsPerPx;
+    o.h = (Math.SQRT2 * Math.sin(this.pitch)) / this.unitsPerPx;
+    return o;
   }
 }
