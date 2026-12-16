@@ -138,6 +138,8 @@ export function outcomeParts(
   }
   if (iced > 0) out.push({ text: 'water turns to ice', tone: 'plain' });
   if (out.length === 0) out.push({ text: 'touches no one', tone: 'plain' });
+  // The blow that ends the battle says so where the thumb is (polish11, critic10).
+  if (ev.some((e) => e.type === 'battleWon')) out.push({ text: 'battle won', tone: 'good' });
   const first = out[0];
   if (first) first.text = cap(first.text);
   return out;

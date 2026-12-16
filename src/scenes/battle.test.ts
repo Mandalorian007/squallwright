@@ -126,6 +126,37 @@ describe('battle-model: taps', () => {
     );
   });
 
+  it('reachWhy names what blocks a first-in-line ability (polish11, critic10)', () => {
+    const g = structuredClone(sit1State());
+    const b = g.battle!;
+    const w = b.units.find((u) => u.id === 'wren')!;
+    const foe = b.units.find((u) => u.side === 'drowned' && u.size === 1)!;
+    // Clear a column for the test: the wright at its foot, water next, the Drowned past it.
+    const x = b.width - 1;
+    const y0 = b.height - 1;
+    for (const u of b.units) if (u.x === x) u.x = 0;
+    w.x = x;
+    w.y = y0;
+    foe.x = x;
+    foe.y = y0 - 2;
+    for (let y = 0; y < b.height; y++) b.tiles[y * b.width + x]!.kind = 'ground';
+    b.tiles[(y0 - 1) * b.width + x]!.kind = 'water';
+    const r = { min: 1, max: 4 };
+    const at = [{ x, y: y0 - 2 }];
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('water in the way stops the frost first');
+    b.tiles[(y0 - 1) * b.width + x]!.kind = 'ground';
+    const osric = b.units.find((u) => u.id === 'osric')!;
+    osric.x = x;
+    osric.y = y0 - 1;
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('Osric in the way stops the frost first');
+    expect(reachWhy(g, 'wren', 'draft', at, { min: 2, max: 4 })).toBe(
+      'Osric in the way takes the pull first',
+    );
+    osric.x = -9;
+    foe.frozen = true;
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('already frozen');
+  });
+
   it('every action a tap yields is in legal()', () => {
     const b = s.battle!;
     const legalKeys = new Set(legal.map(key));

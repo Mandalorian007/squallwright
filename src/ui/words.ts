@@ -169,20 +169,43 @@ export function dirWord(d: Dir): string {
   return DIR_WORD[d];
 }
 
+/**
+ * A line with each number that ends a phrase held to the word before it by a non-breaking
+ * space, so a narrow box never leaves "1" alone on a line ("Wren takes / 1", critic10). A
+ * number that leads its words ("2 houses hit") already wraps with them; other spaces break.
+ */
+export function keepNumbers(t: string): string {
+  return t.replace(/ (\d+)(?=\s*[.,;:·)→]|\s*$)/g, '\u00a0$1');
+}
+
 /** "On striped tiles", "3 marked tiles": what the card touches, as the board shows it. */
 export function bandLabel(card: AlmanacCard): string {
-  if (card.kind === 'squall') return `${card.marks.length} marked tiles`;
+  if (card.kind === 'squall') {
+    return card.marks.length === 0 ? 'No marks' : plural(card.marks.length, 'marked tile');
+  }
   if (card.kind === 'fog')
-    return card.hide === 0
-      ? 'Nothing to hide'
-      : card.hide === 1
-        ? '1 spawn mark'
-        : `${card.hide} spawn marks`;
-  if (card.kind === 'calm' || card.axis === null || card.bands.length === 0) return 'No tiles';
+    return card.hide === 0 ? 'Nothing to hide' : plural(card.hide, 'spawn mark');
+  if (card.kind === 'calm') return 'Next card is wide';
+  if (card.axis === null || card.bands.length === 0) return 'No tiles';
   // No row or column numbers: the board shows none. The band is striped on the board, and the
   // label says plainly that the weather falls there (ux10, critic9: "The striped line" was cryptic).
   return 'On striped tiles';
 }
+
+/**
+ * The Almanac card's band line, a wide card included (polish11, critic10: a wide Fog with nothing
+ * to hide read "Nothing to hide, wide"). Only a banded card says "wide": a Squall's and a Fog's
+ * counts already carry it.
+ */
+export function almanacBand(card: AlmanacCard): string {
+  const label = bandLabel(card);
+  return card.wide && label === 'On striped tiles' ? 'On wide stripes' : label;
+}
+
+/** A banded card (Rain, Gust, Frost) with no band on this board. */
+const unbanded = (card: AlmanacCard): boolean =>
+  (card.kind === 'rain' || card.kind === 'gust' || card.kind === 'frost') &&
+  (card.axis === null || card.bands.length === 0);
 
 /**
  * What this turn's weather will do to the units, read from the end-turn forecast's own events
@@ -267,6 +290,7 @@ export function weatherEffect(
   forecast?: readonly GameEvent[] | null,
 ): string {
   const bands = card.bands.length > 1 ? 'the striped lines' : 'the striped line';
+  if (unbanded(card)) return 'It falls on no tiles this turn.';
   switch (card.kind) {
     case 'rain':
       return `Ground in ${bands} turns wet for 2 turns. Wet ground carries lightning.`;
@@ -279,7 +303,9 @@ export function weatherEffect(
     case 'frost':
       return `Water in ${bands} freezes. Anything standing in it is frozen.`;
     case 'squall':
-      return `Lightning hits ${card.marks.length} marked tiles for 2. It chains through water.`;
+      return card.marks.length === 0
+        ? 'No tiles to mark this turn.'
+        : `Lightning hits ${plural(card.marks.length, 'marked tile')} for 2. It chains through water.`;
     case 'fog':
       return card.hide === 0
         ? 'Nothing to hide this turn.'
@@ -297,6 +323,7 @@ export function weatherShort(
   b?: BattleState | null,
   forecast?: readonly GameEvent[] | null,
 ): string {
+  if (unbanded(card)) return 'Falls on no tiles.';
   switch (card.kind) {
     case 'rain':
       return 'Ground turns wet. Wet ground conducts.';
@@ -309,7 +336,7 @@ export function weatherShort(
     case 'frost':
       return 'Water freezes, and who stands in it.';
     case 'squall':
-      return 'Lightning on the marks for 2.';
+      return card.marks.length === 0 ? 'No tiles to mark.' : 'Lightning on the marks for 2.';
     case 'fog':
       return card.hide === 0 ? 'Nothing to hide this turn.' : 'Hides a spawn mark.';
     case 'calm':

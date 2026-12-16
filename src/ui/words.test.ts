@@ -11,6 +11,7 @@ const anchorWounded = Math.floor(anchorHp / 2);
 
 import {
   ABILITY_NAME,
+  almanacBand,
   bandLabel,
   coldNote,
   drownedNote,
@@ -79,7 +80,46 @@ describe('the Almanac in words', () => {
     expect(bandLabel(card({ axis: 'col', bands: [1, 4] }))).toBe('On striped tiles');
     expect(
       bandLabel(card({ kind: 'squall', axis: null, bands: [], marks: [{ x: 1, y: 1 }] })),
-    ).toBe('1 marked tiles');
+    ).toBe('1 marked tile');
+  });
+
+  it('every card variant reads as plain words, wide and empty ones included (polish11)', () => {
+    const kinds = ['rain', 'gust', 'frost', 'squall', 'fog', 'calm'] as const;
+    const mark = { x: 1, y: 1 };
+    const seen: string[] = [];
+    for (const kind of kinds)
+      for (const wide of [false, true])
+        for (const bands of [[], [3], [3, 4]])
+          for (const n of [0, 1, 2, 3, 6]) {
+            const c = card({
+              kind,
+              wide,
+              axis: bands.length > 0 && kind !== 'squall' && kind !== 'fog' ? 'row' : null,
+              bands: kind === 'squall' || kind === 'fog' || kind === 'calm' ? [] : bands,
+              dir: kind === 'gust' ? 'E' : null,
+              marks: kind === 'squall' ? Array.from({ length: n }, () => mark) : [],
+              hide: kind === 'fog' ? n : 0,
+            });
+            seen.push(
+              bandLabel(c),
+              almanacBand(c),
+              weatherEffect(c),
+              weatherShort(c),
+              weatherEffect(c, battleOf(SITUATIONS[0]!), []),
+            );
+          }
+    for (const t of seen) {
+      expect(t, t).not.toMatch(/undefined|null|NaN|\$\{/);
+      // No empty template: a count of 0, a stray comma or space, "nothing … wide".
+      expect(t, t).not.toMatch(/\b0 |^,|, *$|,,| ,| {2}|^\s|\s$/);
+      expect(t, t).not.toMatch(/(nothing|no) [^.]*, wide/i);
+      expect(t, t).not.toMatch(/\b1 \w+s\b/);
+      expect(t.length, t).toBeGreaterThan(0);
+    }
+    expect(almanacBand(card({ kind: 'fog', axis: null, bands: [], hide: 0, wide: true }))).toBe(
+      'Nothing to hide',
+    );
+    expect(almanacBand(card({ wide: true, bands: [3, 4] }))).toBe('On wide stripes');
   });
 
   it('says what a gust does and which way', () => {

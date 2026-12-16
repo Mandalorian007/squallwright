@@ -414,7 +414,8 @@ describe('HUD', () => {
     hud.setSelection({ unit: act.unit, ability: act.ability });
     const p = rules.previewAction(state, act);
     hud.showPreview(p);
-    const line = q('.sw-read')?.textContent ?? '';
+    // Numbers hold to their words with non-breaking spaces (polish11): read them as spaces.
+    const line = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ');
     expect(line).toMatch(/^After this \w+:/);
     const before = fc.summary.housesHit;
     const after = rules.forecastTurn(p.state).summary.housesHit;
@@ -442,7 +443,8 @@ describe('HUD', () => {
     // Never the forecast from before the action; the one the rules give after it.
     expect(fcLine()).toBe('');
     const after = rules.forecastTurn(p.state).summary.housesHit;
-    const line = q('.sw-read')?.textContent ?? '';
+    // Numbers hold to their words with non-breaking spaces (polish11): read them as spaces.
+    const line = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ');
     expect(line).toMatch(/^After this \w+:/);
     if (after === 0 && fc.summary.housesHit === 0) expect(line).toContain('houses safe');
     // Let go of the preview and the standing forecast is back.
@@ -566,7 +568,9 @@ describe('HUD', () => {
     const glass = state.battle!.glass;
     const after = rules.applyAction(state, a).state.battle!.glass;
     expect(glass - after).toBe(1);
-    expect(q('.sw-read')?.textContent ?? '').toMatch(/^Costs 1 glass now · then /);
+    expect((q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ')).toMatch(
+      /^Costs 1 glass now · then /,
+    );
     const pending = root.querySelectorAll('.sw-glass__mark[data-pending]');
     expect(pending).toHaveLength(1);
     expect(root.querySelectorAll('.sw-glass__mark[data-on]:not([data-pending])')).toHaveLength(
@@ -759,9 +763,9 @@ describe('HUD', () => {
 
 describe('an armed ability says its numbers once (ux10, critic9)', () => {
   it('drops the hit the stat line already gives', () => {
-    expect(aimedShort('draft')).toBe('Pulls 2 tiles');
+    expect(aimedShort('draft')).toBe('Pulls the first unit 2 tiles');
     expect(aimedShort('gust')).toBe('Pushes 1 tile');
-    expect(aimedShort('rime')).toBe('Freezes');
+    expect(aimedShort('rime')).toBe('Freezes the first unit or water');
     expect(aimedShort('bolt')).toBe('Bolt a tile and its water');
   });
 });

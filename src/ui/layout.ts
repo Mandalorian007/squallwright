@@ -91,7 +91,8 @@ const GLASS_H = 34;
 /** Room the picked wright's commands need: Move and Cancel, an armed ability's panel, the other. */
 const ABIL_MIN = 216;
 const CARD_H = 44;
-const TURN_W = 132;
+/** Room for the turn number and "no limit" on one line beside sound and pause (polish11). */
+const TURN_W = 148;
 const END_H = 50;
 /**
  * Room over End turn for the forecast: up to four lines of 11 px type, as much as the right
