@@ -16,11 +16,12 @@
 |---|---|---|---|
 | foundation, render-spike, rules-spec | (wave 0) | merged | 258d64e, 4efa5aa, f44f9d7 |
 | rules-core | ws/rules-core | running | |
-| content | ws/content | running | |
+| content | ws/content | merged | 06255d4 (+ D-015 3e1eb4f) |
 | controller | ws/controller | running | |
 | board | ws/board | running | |
 | units | ws/units | running | |
 | fx | ws/fx | running | |
 | hud | ws/hud | running | |
-| audio | ws/audio | running | |
+| audio | ws/audio | merged | 99f1f77 |
 | battle | ws/battle | running | |
+| mobile-shell | ws/mobile-shell | running | |

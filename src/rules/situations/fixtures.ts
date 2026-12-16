@@ -891,7 +891,7 @@ const sit9: Situation = {
     {
       name: 'Take Squall',
       rating: 'ok',
-      upgrades: ['squall'],
+      upgrades: ['headwind'],
       actions: [bolt(4, 1), gust(2, 4), endTurn],
       expect: {
         kills: 2,

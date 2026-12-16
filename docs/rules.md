@@ -122,7 +122,7 @@ Gust and Draft are both Osric's; he uses one of them per turn.
 |---|---|---|
 | **Arc** | Wren | Chains may **jump one gap**: from a chain tile C, if the next tile n = C+d doesn't conduct and the tile after, m = C+2d, does, the chain continues to m. The gap n can't be ice, can't hold a frozen unit and can't hold a Siphon. Units on n are not hit. Jumps can repeat from any chain tile. Applies to every chain the squad's Bolt makes (not to weather or Engine lightning). |
 | **Grounded** | Wren | Bolt (its strike and its chain) deals **0 to wrights**. Weather and Engine lightning still hurt them. |
-| **Squall** | Osric | Gust pushes **2 tiles** instead of 1 (line and Crosswind flanks). Draft is unchanged. |
+| **Headwind** (id `headwind`) | Osric | Gust pushes **2 tiles** instead of 1 (line and Crosswind flanks). Draft is unchanged. |
 | **Crosswind** | Osric | After the line, Gust also pushes the unit on each tile **beside Osric**: the one at `Osric + left(d)` is pushed toward left(d), then the one at `Osric + right(d)` toward right(d). |
 | **Shatter** | Hesper | A **frozen Drowned** that takes damage from any source takes **+2** (before armor), and the hit breaks the ice: it thaws. Frozen wrights stay immune. |
 | **Glacier** | Hesper | Rime also affects the next tile in the same direction (`Hesper + 2d`), if that tile is a legal Rime tile on its own. |
@@ -522,7 +522,7 @@ Each is a choice where the design is silent. Accept by number.
 | P-07 | Siphons drink all lightning (Bolt, Squall, Engine): no damage, +1 charge (max 2), attack 1 + charge; chains dead-end on them but other branches continue. | "Chains stop on it and feed it"; a fed Siphon visibly gets worse. |
 | P-08 | Frozen = immune, anchored, skips its attack, can't act, doesn't conduct, can't be eaten; thaws at round end. | Sit. 3 (ice block stops the chain), sit. 4 (the bump doesn't thaw it; it still skips). |
 | P-09 | Rime reaches an orthogonally adjacent tile only; targets a unit or empty water. Glacier adds the next tile in line. | Consistent with every other ability. See F-1. |
-| P-10 | Gust: the 3 tiles in front, farthest first; terrain doesn't block wind. Squall (upgrade) = 2 tiles. Crosswind = also push the units beside Osric outward. | Sit. 4, 6, 7, 9. |
+| P-10 | Gust: the 3 tiles in front, farthest first; terrain doesn't block wind. Headwind (upgrade) = 2 tiles. Crosswind = also push the units beside Osric outward. | Sit. 4, 6, 7, 9. |
 | P-11 | Draft: the first unit 1–3 tiles away; legal only if it is 2–3 away; pull 1. | Sit. 2 (2 away), sit. 5 (3 away). |
 | P-12 | Push procedure R-6: no chain-pushes; bump 1 to both; board edges stop pushes without damage; chasm falls; water mires ground Drowned; ice slides (pushes only). | Design's tile rules, made exact. Edge = wall keeps the island readable. |
 | P-13 | Houses are indestructible and every hit costs 1 glass, including repeat hits. | Sit. 7 line 2 hits one house twice for glass 2 → 0. |
@@ -576,7 +576,7 @@ places where the situation text and the rules don't line up word for word:
 |---|---|---|---|
 | F-1 | 2 ("Ice the river"), 4 ("Freeze the west beetle") | Hesper casts Rime on a **diagonal** tile with no move stated: (3,3)→(2,2) and (1,2)→(2,3). Rime is orthogonal (P-09). | **Situation fix:** add the move. Sit. 2: F → (3,2), then Rime (2,2). Sit. 4: F → (2,2), then freeze B1. Outcomes and ratings are unchanged (checked). Alternative rule fix: Rime reaches the 8 neighbours; not recommended (no other ability uses diagonals; Glacier's second tile gets odd). |
 | F-2 | 5 (best line, "the frost freezes B1") | Drafting B1 to (1,2) already moves its melee swing to (1,3), which is empty grass. The frost does freeze it, but the house is safe even without the frost, so the line doesn't teach what the title says. | **Situation fix (soft):** to make the frost essential, give B1 a lob-style threat or put a wright on (1,3). Simplest: leave the situation as is; rating holds. |
-| F-3 | 7 (best line, "stopped by the braced H") | With a 1-tile Gust, B moves to (2,3) and is not stopped by anything; H only matters under the Squall upgrade (then B bumps H: B −1, H 0 from armor and frozen). | **Wording fix only:** "B → (2,3), next to the braced H." |
+| F-3 | 7 (best line, "stopped by the braced H") | With a 1-tile Gust, B moves to (2,3) and is not stopped by anything; H only matters under the Headwind upgrade (then B bumps H: B −1, H 0 from armor and frozen). | **Wording fix only:** "B → (2,3), next to the braced H." |
 | F-4 | 6 | No Almanac card is given for this turn (the rain was last turn). | Fixture uses Calm. Add "Almanac: Calm" to the situation. |
 | F-5 | 8, 9 | No Almanac card is given. | Fixture uses Calm. |
 | F-6 | 3 ("Freeze it, then bolt") | Hesper's walk (5,2)→(2,2) must wade through (3,2) water; any land path is 9 steps. | None needed under P-03 (water is walkable). Flagged so nobody makes water impassable. |
@@ -734,5 +734,5 @@ Water (1,1), (3,1), (4,1), (1,2). Houses (1,0), (3,2), (3,5). Chasm (5,4), (5,5)
   (2,4), (3,4), (4,4): B3 → (4,4). Drowned: B3's swing (4,5) grass. → 2 kills, glass 5. **best ✓**
 - **Take Grounded (bad).** Same bolt: no jump → chain (4,1), (3,1) → B2 dies. Gust B3 → (4,4).
   Drowned: B1 → (1,0) house → glass 4. → 1 kill, glass −1. **bad ✓**
-- **Take Squall (ok).** Bolt → B2 dies. G gusts E with 2 tiles: B3 (3,4) → (4,4) → (5,4) chasm → falls.
+- **Take Headwind (ok).** Bolt → B2 dies. G gusts E with 2 tiles: B3 (3,4) → (4,4) → (5,4) chasm → falls.
   Drowned: B1 → house → glass 4. → 2 kills, glass −1. **ok ✓**
