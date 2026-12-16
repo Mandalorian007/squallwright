@@ -183,12 +183,11 @@ test.describe('music', () => {
         const got: number[] = [];
         w.__swLoaf = got;
         w.__swObs = new PerformanceObserver((list) => {
-          // The engine's unlock on the tap is not the render.
+          // The render's own tasks (timer yields and their promise chains), not the board's
+          // frame callbacks or the engine's unlock on the tap.
           for (const e of list.getEntries() as unknown as {
             scripts: { duration: number; invokerType: string }[];
           }[])
-            // The render's own tasks (timer yields and their promise chains), not the board's
-            // frame callbacks or the engine's unlock on the tap.
             for (const sc of e.scripts)
               if (sc.invokerType === 'user-callback' || sc.invokerType === 'resolve-promise')
                 got.push(sc.duration);
