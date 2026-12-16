@@ -15,6 +15,7 @@ import {
   type RenderCore,
 } from '@thunderclap-engine/engine/render';
 import type { SwCtx } from '../game/engine';
+import { onResize, safeInsets } from '../game/mobile';
 import type { Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import { createAssets } from './assets';
@@ -131,10 +132,38 @@ export function createRender(ctx: SwCtx): BoardView {
   const scr = { px: 0, py: 0 };
   const canvas = ctx.surface.canvas;
 
+  // The canvas size and the safe-area insets, read on resize only (no per-frame DOM reads).
+  let cw = 0;
+  let ch = 0;
+  const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+  const measure = (): void => {
+    cw = canvas.clientWidth || canvas.width;
+    ch = canvas.clientHeight || canvas.height;
+    const s = safeInsets();
+    inset.top = s.top;
+    inset.right = s.right;
+    inset.bottom = s.bottom;
+    inset.left = s.left;
+  };
+  measure();
+  const offResize = onResize(measure);
+  /** The board's space: the HUD's free rect, inside the safe area. Reused. */
+  const fitRect = { x: 0, y: 0, width: 0, height: 0 };
+
   const fitCamera = (): void => {
-    const cw = canvas.clientWidth || canvas.width;
-    const ch = canvas.clientHeight || canvas.height;
-    cam.fit(cw, ch, ctx.ui.layout.freeRect);
+    if (cw <= 0 || ch <= 0) measure();
+    const f = ctx.ui.layout.freeRect;
+    // A free rect too small to hold a board (layout not resolved yet) means the whole canvas.
+    const useFree = f.width >= 120 && f.height >= 120;
+    const x0 = Math.max(useFree ? f.x : 0, inset.left);
+    const y0 = Math.max(useFree ? f.y : 0, inset.top);
+    const x1 = Math.min(useFree ? f.x + f.width : cw, cw - inset.right);
+    const y1 = Math.min(useFree ? f.y + f.height : ch, ch - inset.bottom);
+    fitRect.x = x0;
+    fitRect.y = y0;
+    fitRect.width = Math.max(0, x1 - x0);
+    fitRect.height = Math.max(0, y1 - y0);
+    cam.fit(cw, ch, fitRect);
   };
 
   const resize = (w: number, h: number): void => {
@@ -442,6 +471,7 @@ export function createRender(ctx: SwCtx): BoardView {
     },
 
     dispose(): void {
+      offResize();
       playback.cancel();
       terrain.destroy();
       assets.destroy();
