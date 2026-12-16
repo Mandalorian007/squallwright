@@ -7,6 +7,9 @@
  * Next picks which), and the eight poses. In board view a pose button poses every unit; in
  * close view only the one in focus.
  *
+ * The region bosses stand on the bottom rows: the Dredger, the Anchor (2 × 2) and the Choir, three
+ * singers in a row that sway together (`wounded` toggles their half-HP look).
+ *
  * Query (for screenshots): `&sil=1`, `&close=<kind>`, `&pose=<pose>`, `&spin=0`.
  * Probe: `window.__swUnits` (ready, drawCalls, unitDraws, triangles, units).
  */
@@ -28,6 +31,7 @@ import { lin4, UNIT_HEX } from '../../render/units/colors';
 import {
   createUnitModels,
   facingOf,
+  isBigKind,
   UNIT_KINDS,
   UNIT_POSES,
   type UnitKind,
@@ -42,18 +46,26 @@ const MARGIN = 0.06;
 const SEA_Y = -0.7;
 const wx = (x: number) => x - SIZE / 2 + 0.5;
 
-/** Where each unit stands (tile x, z); the Maelstrom's is the corner of its 2 × 2. */
+/** Where each unit stands (tile x, z); a 2 × 2's is the corner of its footprint. */
 const SPOTS: Record<UnitKind, [number, number]> = {
-  wren: [1, 1],
-  osric: [3, 1],
-  hesper: [5, 1],
-  beetle: [1, 3],
-  spitter: [3, 3],
-  shellback: [5, 3],
-  siphon: [1, 5],
-  tidecaller: [3, 5],
-  maelstrom: [5, 5],
+  wren: [1, 0],
+  osric: [3, 0],
+  hesper: [5, 0],
+  beetle: [1, 2],
+  spitter: [3, 2],
+  shellback: [5, 2],
+  siphon: [7, 2],
+  tidecaller: [7, 0],
+  maelstrom: [5, 4],
+  dredger: [0, 4],
+  anchor: [2, 4],
+  singer: [1, 7],
 };
+/** The rest of the Choir: two more singers beside the first (they sway in step). */
+const CHOIR: readonly (readonly [string, number, number])[] = [
+  ['singer-2', 3, 7],
+  ['singer-3', 5, 7],
+];
 
 const lin3 = (hex: string, k = 1): [number, number, number] => {
   const c = linearRgb(hex);
@@ -132,12 +144,16 @@ export default function unitsGallery(
   // ── Units ───────────────────────────────────────────────────────────────────────────────────
   const centre = (k: UnitKind): [number, number] => {
     const [x, z] = SPOTS[k];
-    return k === 'maelstrom' ? [wx(x) + 0.5, wx(z) + 0.5] : [wx(x), wx(z)];
+    return isBigKind(k) ? [wx(x) + 0.5, wx(z) + 0.5] : [wx(x), wx(z)];
   };
   for (const k of UNIT_KINDS) {
     units.add(k, k);
     const [x, z] = centre(k);
     units.place(k, x, 0, z, Number(q.get('yaw') ?? facingOf('S')));
+  }
+  for (const [id, x, z] of CHOIR) {
+    units.add(id, 'singer');
+    units.place(id, wx(x), 0, wx(z), Number(q.get('yaw') ?? facingOf('S')));
   }
 
   // ── Lights: D-010's dark wet slate under a cold sun ────────────────────────────────────────
@@ -191,12 +207,12 @@ export default function unitsGallery(
     let yBottom = SEA_Y;
     if (focus) {
       const [fx, fz] = centre(focus);
-      const r = focus === 'maelstrom' ? 1.05 : 0.6;
+      const r = isBigKind(focus) ? 1.05 : 0.6;
       cx0 = fx - r;
       cx1 = fx + r;
       cz0 = fz - r;
       cz1 = fz + r;
-      yTop = focus === 'maelstrom' ? 0.8 : 1.4;
+      yTop = isBigKind(focus) ? 0.9 : 1.4;
       yBottom = -0.1;
     }
     for (const x of [cx0, cx1])
@@ -238,6 +254,7 @@ export default function unitsGallery(
   const targets = (): readonly UnitKind[] => (focus ? [focus] : UNIT_KINDS);
   const doPose = (p: UnitPose) => {
     for (const k of targets()) units.pose(k, p);
+    if (!focus || focus === 'singer') for (const [id] of CHOIR) units.pose(id, p);
   };
   const applyLook = () => {
     units.silhouette = silhouette;
@@ -339,7 +356,8 @@ export default function unitsGallery(
     update(dt) {
       if (spin) {
         yaw += dt * 0.6;
-        for (const k of UNIT_KINDS) units.face(k, yaw, 0);
+        for (let i = 0; i < UNIT_KINDS.length; i++) units.face(UNIT_KINDS[i]!, yaw, 0);
+        for (let i = 0; i < CHOIR.length; i++) units.face(CHOIR[i]![0], yaw, 0);
       }
       units.update(dt);
       acc += dt;

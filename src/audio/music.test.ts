@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acquireDirector,
   MusicDirector,
+  primeStinger,
   primeTheme,
   releaseDirector,
   type ThemeBuffers,
@@ -162,6 +163,36 @@ describe('music director', () => {
     await fake.inGesture(() => engine.unlock());
     d.update(1 / 60);
     expect(d.theme).toBe('reedwater');
+  });
+
+  it('one stinger asked twice while it rings plays once', async () => {
+    const { d, run, fake, engine } = await rig();
+    primeStinger(engine, 'regionChosen', fakeBuffer(3.2, 2));
+    primeStinger(engine, 'glassMended', fakeBuffer(3.4, 2));
+    const before = fake.played.length;
+    // The run scene and the layer's sync both tell of the same region choice.
+    d.stinger('regionChosen');
+    d.stinger('regionChosen');
+    run(0.5);
+    d.stinger('regionChosen', 0.2);
+    expect(fake.played.length - before).toBe(1);
+    // A different stinger still plays, and the same one plays again once it has rung out.
+    d.stinger('glassMended');
+    expect(fake.played.length - before).toBe(2);
+    run(3);
+    d.stinger('regionChosen');
+    expect(fake.played.length - before).toBe(3);
+  });
+
+  it('a theme from silence waits for a ringing stinger, then fades in', async () => {
+    const { d, run, engine } = await rig();
+    primeStinger(engine, 'battleWon', fakeBuffer(3.2, 2));
+    d.stinger('battleWon');
+    d.setTheme('reedwater');
+    run(1);
+    expect(d.stats().theme).toBeNull();
+    run(2);
+    expect(d.stats().theme).toBe('reedwater');
   });
 
   it('one director per engine, shared by layers', async () => {

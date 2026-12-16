@@ -1,7 +1,7 @@
 /**
  * The title's sky flash and its timing, held to the flash limit (WCAG 2.3.1; docs/workstreams/
- * a11y.md R2): at most three onsets a second by construction, and each a smooth monotone decay
- * with no flicker. Plain arithmetic, no engine: tested in Node.
+ * a11y.md R2): at most two onsets a second by construction (the battle's gap, D-026), and each a
+ * smooth monotone decay with no flicker. Plain arithmetic, no engine: tested in Node.
  *
  *   FlashGovernor  one envelope: `trigger(k)` starts a flash unless one started under
  *                  FLASH_GAP seconds ago (then it is dropped: no retrigger, no step up);
@@ -10,8 +10,13 @@
  *                  strike, always at least FLASH_GAP apart.
  */
 
-/** No new flash may start sooner than this after the last onset (≤ 3 a second). */
-export const FLASH_GAP = 0.34;
+import { FLASH_GAP } from '../../fx/flash';
+
+/**
+ * No new flash may start sooner than this after the last onset: the one gap the whole game uses
+ * (src/fx/flash.ts, 0.5 s, D-026), so the title can't flash faster than a battle.
+ */
+export { FLASH_GAP };
 /** A flash decays to nothing over this long. */
 export const FLASH_DECAY = 0.45;
 
@@ -78,7 +83,7 @@ export const STRIKES: StrikeTiming = {
   gapMin: 3.6,
   gapMax: 7.5,
   doubleChance: 0.3,
-  doubleMin: 0.5,
+  doubleMin: 0.6,
   doubleMax: 0.85,
 };
 

@@ -93,6 +93,36 @@ describe('themes', () => {
     expect([a.bpm, a.beatsPerBar]).toEqual([b.bpm, b.beatsPerBar]);
   });
 
+  it('each region boss shares its region grid and key, so the boss theme lands on the bar', () => {
+    const pairs = [
+      ['dredger', 'reedwater'],
+      ['anchor', 'gale-cliffs'],
+      ['choir', 'rime-fens'],
+    ] as const;
+    for (const [boss, region] of pairs) {
+      const a = THEMES[boss];
+      const b = THEMES[region];
+      expect([a.bpm, a.beatsPerBar, a.root, a.mode], boss).toEqual([
+        b.bpm,
+        b.beatsPerBar,
+        b.root,
+        b.mode,
+      ]);
+      // A boss treatment, not a copy: its stems differ.
+      expect(JSON.stringify(a.tiers.act), boss).not.toBe(JSON.stringify(b.tiers.act));
+    }
+  });
+
+  it('the Choir sings: formant voices in its stems and its melody', () => {
+    const t = THEMES.choir;
+    const voices = new Set(
+      [...t.bed, ...(t.tiers.act ?? []), ...(t.tiers.dire ?? [])].map((n) => n.voice),
+    );
+    expect(voices.has('hum')).toBe(true);
+    expect(voices.has('choir')).toBe(true);
+    expect(t.melodyVoice).toBe('choir');
+  });
+
   it('patterns are deterministic', () => {
     const a = patternRand(42);
     const b = patternRand(42);
@@ -201,6 +231,11 @@ describe('layer selection', () => {
     expect(themeFor(gs(battle({ regionId: 'drowned-bay' })))).toBe('drowned-bay');
     expect(themeFor(gs(battle({ kind: 'boss', units: [{ def: 'maelstrom' }] })))).toBe('maelstrom');
     expect(themeFor(gs(battle({ kind: 'boss', units: [{ def: 'engine' }] })))).toBe('engine');
+    const boss = (def: string, regionId: string) =>
+      themeFor(gs(battle({ kind: 'boss', regionId, units: [{ def: 'drowned' }, { def }] })));
+    expect(boss('dredger', 'reedwater')).toBe('dredger');
+    expect(boss('anchor', 'gale-cliffs')).toBe('anchor');
+    expect(boss('singer', 'rime-fens')).toBe('choir');
     expect(themeFor(gs(battle({ phase: 'won' })))).toBeNull();
     expect(themeFor(gs(battle({ phase: 'lost' })))).toBeNull();
     expect(regionTheme(null)).toBe('reedwater');
