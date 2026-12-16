@@ -383,21 +383,29 @@ export class Overlays {
     }
   }
 
-  /** A dotted parabola from (ax, ay) to tile (bx, by); the dots drift towards the target. */
+  /**
+   * A dashed signal parabola from the spitter's nozzle to tile (bx, by), ending on the hit
+   * tile's frame (critic P1-8). Dashes are runs of close dots (the mark meshes turn only about
+   * y, so a tilted stroke can't follow the curve); the pattern creeps toward the target.
+   */
   private lobArc(d: Drawer, ax: number, ay: number, bx: number, by: number, time: number): void {
-    const N = 9;
+    const N = 36;
+    const DASH = 3;
+    const PERIOD = 5;
     const x0 = this.space.wx(ax);
     const z0 = this.space.wz(ay);
     const x1 = this.space.wx(bx);
     const z1 = this.space.wz(by);
     const ta = this.model.tile(Math.round(ax), Math.round(ay));
-    const y0 = (ta ? standOf(ta.kind) : 0) + 0.4;
-    const y1 = this.topAt(bx, by) + 0.05;
+    const y0 = (ta ? standOf(ta.kind) : 0) + 0.45;
+    const y1 = this.topAt(bx, by) + ABOVE;
     const dist = Math.hypot(x1 - x0, z1 - z0);
-    const hgt = 0.5 + dist * 0.35;
-    const drift = (time * 0.6) % (1 / N);
-    for (let i = 0; i < N; i++) {
-      const t = i / N + drift;
+    // Low enough that the fall onto the target stays readable past a house's roof.
+    const hgt = 0.6 + dist * 0.15;
+    const shift = Math.floor(time * 8) % PERIOD;
+    for (let i = 0; i <= N; i++) {
+      if ((i + PERIOD - shift) % PERIOD >= DASH) continue;
+      const t = i / N;
       const x = x0 + (x1 - x0) * t;
       const z = z0 + (z1 - z0) * t;
       const y = y0 + (y1 - y0) * t + 4 * hgt * t * (1 - t);
@@ -407,9 +415,9 @@ export class Overlays {
         x,
         y,
         z,
-        0.075,
-        0.075,
-        0.075,
+        0.06,
+        0.06,
+        0.06,
         0,
         C.signal,
         1,
@@ -429,8 +437,7 @@ export class Overlays {
       this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.86, 0.002);
     }
     // Legal tiles (move, deploy, targets): an unlit pale tint and a small diamond at the centre,
-    // never a glow (critic P1-4: corner brackets on neighbouring tiles met as glowing X's). Only
-    // the hovered legal tile lights up, below.
+    // never a glow (critic P1-4). Only the hovered legal tile lights up, in draw().
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
       this.flat(d, 'quad', p.x, p.y, C.targetFill, 0, 0.9);
