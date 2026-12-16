@@ -62,9 +62,12 @@ Give each an idle animation, a hurt reaction and the existing pose hooks (attack
 **Route:** `?scene=units` (`&close=anchor|dredger|singer`, `&pose=wounded`, `&sil=1`). The bosses also appear in `?scene=maps&map=mill-dam|blowhole|still-pool`.
 
 **Verified:**
-- Unit tests for footprints, heights, triangles (Anchor 2.9k, below the 3k cap), glow-only-eye, the new boss laws and the reduced-motion sway.
-- `pnpm check` and `pnpm build`.
-- Headed gallery screenshots at 844×390, read cold.
+- Unit tests: footprints, heights, triangles (Anchor 2.9k, below the 3k cap), glow-only-eye, the new boss laws, reduced-motion sway, and the two chain points (fore at +z, aft at −z, inside the footprint).
+- `pnpm check` (618 tests) and `pnpm build`, both after merging main (with bosstune).
+- Board and battle e2e under the lock: 22 passed.
+- Headed screenshots, read cold: the gallery (plus `close=`, `pose=wounded`, `sil=1`) and the three boss maps at 844×390 and 390×844, saved in `docs/design/screens/local/units2/`.
+- Perf, `units` scene, 844×390 at 1×: p95 18.6 ms, GPU 4.06 ms; passes.
+  - Update allocation is about 15.8 KB/frame, against about 14 KB before (perf.md). The gallery now has 5 more units, and no new allocating code was added in `step` or `render`.
 
 **Assumed:** the board places 2 × 2 units at the footprint centre and turns their facing toward the telegraphed line, so fore and aft lie along the line.
 
@@ -72,5 +75,9 @@ Give each an idle animation, a hurt reaction and the existing pose hooks (attack
 1. Pass `wounded: u.hp * 2 <= u.maxHp` in `units.setStatus`.
 2. For the Anchor's two-way drag lanes, start each lane at `units.chainPointToward(id, dx, dz, out)`, where (dx, dz) is that lane's world direction. You can also use `chainPoint(id, out, 'fore' | 'aft')` directly.
 3. Face the Anchor along its throw line, so the bow anchor sits on one side and the stern anchor on the other.
+
+**Open issues:**
+- At phone scale on the maps, the singers are small and slim. They read as hooded figures in rings, but they are the least prominent boss.
+- The Anchor's two anchors sit on a diagonal: the bow anchor at the bow-left, the stern anchor at the stern-right. If board3 wants lanes to start on the unit's centre line, use the footprint edge midpoints instead of the rings.
 
 **Proposed decisions:** none. Nothing that glows is new: Signal eyes only. Rime blue is used on the singer's frost shards, which fits the Rime Fens frost song.
