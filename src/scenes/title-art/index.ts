@@ -30,6 +30,7 @@ import {
   Lights,
   type PointLight,
   type RenderCore,
+  Transform,
 } from '@thunderclap-engine/engine/render';
 import { Bolts } from '../../fx/bolts';
 import { effectScale, readView } from '../../fx/budget';
@@ -122,7 +123,23 @@ export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}):
   const scrim: Scrim = mountScrim(opts.layer ?? ctx.ui.layers.hud);
   const cam = new TitleCamera();
   const drawer = new TitleDrawer();
-  const cloudTurn = CLOUDS.map((_, i) => TitleDrawer.turned(i * 0.7));
+  // One transform per fixed part, turned and scaled once: a frame only moves the clouds and
+  // the curtains with the cell (no per-frame numbers cross a call; see TitleDrawer.meshAt).
+  const cloudT = CLOUDS.map((c, i) =>
+    TitleDrawer.turned(i * 0.7).setScale(c[3] * 2, c[4] * 2, c[5] * 2),
+  );
+  const cloudCol = CLOUDS.map((c) => (c[1] < 3.6 ? CLOUD_LOW : c[1] > 8.5 ? CLOUD_TOP : CLOUD));
+  const curtainT = CURTAINS.map((c) => new Transform().setScale(c[2], STORM.base, c[3]));
+  const riseT = RISE_TILES.flatMap((w) => {
+    const x = worldX(w[0]);
+    const z = worldZ(w[1]);
+    return [
+      new Transform()
+        .setPosition(x, LAND_Y + RISE_H / 2 - 0.05, z)
+        .setScale(0.965, RISE_H - 0.1, 0.965),
+      new Transform().setPosition(x, LAND_Y + RISE_H - 0.05, z).setScale(0.965, 0.1, 0.965),
+    ];
+  });
   const governor = new FlashGovernor();
   const clock = new StrikeClock(opts.seed ?? 7);
   const canvas = ctx.surface.canvas;
@@ -263,70 +280,31 @@ export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}):
   };
 
   const drawClouds = (): void => {
+    const a = built!.assets;
     drawer.receiveShadow = false;
     for (let i = 0; i < CLOUDS.length; i++) {
       const c = CLOUDS[i]!;
       // A slow boil in the cell (held still under reduced motion).
       const roll = motion * 0.1 * Math.sin(time * 0.21 + i * 1.7);
-      const col = c[1] < 3.6 ? CLOUD_LOW : c[1] > 8.5 ? CLOUD_TOP : CLOUD;
-      drawer.meshTurned(
-        cloudTurn[i]!,
-        built!.assets.ball,
-        built!.assets.solid,
+      cloudT[i]!.setPosition(
         storm.x + c[0] + roll,
         SEA_Y + c[1] + roll * 0.4,
         storm.z + c[2] - roll * 0.5,
-        c[3] * 2,
-        c[4] * 2,
-        c[5] * 2,
-        col,
-        1,
-        0,
-        false,
       );
+      drawer.meshAt(cloudT[i]!, a.ball, a.solid, cloudCol[i]!, 1, false);
     }
-    const a = built!.assets;
     for (let i = 0; i < CURTAINS.length; i++) {
       const c = CURTAINS[i]!;
-      const h = STORM.base;
-      drawer.mesh(
-        a.cube,
-        a.ghost,
-        storm.x + c[0],
-        SEA_Y + h / 2,
-        storm.z + c[1],
-        c[2],
-        h,
-        c[3],
-        0.6,
-        CURTAIN,
-        1,
-        0,
-        false,
-      );
+      curtainT[i]!.setPosition(storm.x + c[0], SEA_Y + STORM.base / 2, storm.z + c[1]);
+      drawer.meshAt(curtainT[i]!, a.cube, a.ghost, CURTAIN, 0.6, false);
     }
     drawer.receiveShadow = true;
   };
 
   const drawRise = (): void => {
     const a = built!.assets;
-    for (let i = 0; i < RISE_TILES.length; i++) {
-      const w = RISE_TILES[i]!;
-      const x = worldX(w[0]);
-      const z = worldZ(w[1]);
-      drawer.mesh(
-        a.cube,
-        a.solid,
-        x,
-        LAND_Y + RISE_H / 2 - 0.05,
-        z,
-        0.965,
-        RISE_H - 0.1,
-        0.965,
-        0,
-        RISE_SIDE,
-      );
-      drawer.mesh(a.cube, a.solid, x, LAND_Y + RISE_H - 0.05, z, 0.965, 0.1, 0.965, 0, RISE_TOP);
+    for (let i = 0; i < riseT.length; i++) {
+      drawer.meshAt(riseT[i]!, a.cube, a.solid, i & 1 ? RISE_TOP : RISE_SIDE, 1, true);
     }
   };
 

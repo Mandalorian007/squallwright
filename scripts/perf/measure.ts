@@ -35,6 +35,7 @@ export async function measure(
   const errors: string[] = [];
   const row: Row = {
     scene: scene.id,
+    kind: scene.kind,
     viewport: vp.id,
     dpr: vp.dpr,
     phone: vp.phone,

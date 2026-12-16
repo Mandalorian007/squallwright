@@ -15,12 +15,18 @@
  *   PERF_PROFILE=0                     skip the sampled allocation profile
  *   PERF_PROFILE_CPU=1                 the throttle the profile runs at (on 844x390 only)
  *   PERF_PROFILE_TOP=8                 allocation sites listed per profiled row
+ *   PERF_REPEAT=1                      measure each row this many times (noisy rows, repeat runs)
+ *   PERF_PROFILE_VIEWPORT=844x390      the viewport the profile runs on
  *   PERF_HEADLESS=1                    run headless (numbers are not comparable to headed)
  */
+
+import type { RowKind } from './report';
 
 /** A scene to measure. `ready` and `drive` run in the page (serialised: no closures). */
 export interface PerfScene {
   id: string;
+  /** Player rows are gated; bot and dev rows only flag (report.ts `RowKind`). */
+  kind: RowKind;
   /** The dev server query, without `?` (empty: the title). */
   query: string;
   /**
@@ -57,9 +63,13 @@ export interface PerfViewport {
 // biome-ignore lint/suspicious/noExplicitAny: the page's dev globals are untyped here.
 type Win = any;
 
+/** The region bosses' maps and the-eye: each gets a bot row and a bot-free (player) row. */
+export const BOSS_MAPS = ['mill-dam', 'blowhole', 'still-pool', 'the-eye'] as const;
+
 export const SCENES: PerfScene[] = [
   {
     id: 'fx-heaviest',
+    kind: 'dev',
     query: 'scene=fx',
     what: "fx: the staged 'heaviest' moment (squall, boss phase, chains, wide rain), on repeat",
     ready: () => (window as Win).__swFx,
@@ -71,6 +81,7 @@ export const SCENES: PerfScene[] = [
   },
   {
     id: 'fx-s6',
+    kind: 'dev',
     query: 'scene=fx',
     what: 'fx: situation 6 best line (move, gust, bolt chain, three deaths) from real rules, on repeat',
     ready: () => (window as Win).__swFx,
@@ -82,18 +93,21 @@ export const SCENES: PerfScene[] = [
   },
   {
     id: 'units',
+    kind: 'dev',
     query: 'scene=units',
     what: 'units: every wright and Drowned on a full board, turntable on',
     ready: () => (window as Win).__swUnits?.ready,
   },
   {
     id: 'hud',
+    kind: 'dev',
     query: 'scene=hud',
     what: 'hud: the HUD over the stand-in board, Millrace from real rules, idle',
     ready: () => (window as Win).__swHud,
   },
   {
     id: 'title',
+    kind: 'player',
     query: '',
     what: 'title: the title screen over its backdrop (diorama, storm, governed strikes), idle',
     // The backdrop's veil lifts once its first frame is drawn (scenes/title-art/scrim.ts).
@@ -102,6 +116,7 @@ export const SCENES: PerfScene[] = [
   },
   {
     id: 'battle',
+    kind: 'bot',
     query: 'scene=battle&seed=1&bot=1',
     ready: () => {
       const sw = (window as unknown as { __sw?: { battle?: { state(): unknown } | null } }).__sw;
@@ -112,6 +127,7 @@ export const SCENES: PerfScene[] = [
   },
   {
     id: 'battle-idle',
+    kind: 'player',
     query: 'scene=battle&seed=1',
     ready: () => {
       const sw = (window as unknown as { __sw?: { battle?: { state(): unknown } | null } }).__sw;
@@ -121,6 +137,7 @@ export const SCENES: PerfScene[] = [
   },
   {
     id: 'run',
+    kind: 'player',
     query: 'seed=1',
     what: 'run: the real route, title then New run, the region map (choose a region), idle',
     setup: () => (document.querySelector('[data-testid="start"]') as HTMLElement | null)?.click(),
@@ -128,14 +145,24 @@ export const SCENES: PerfScene[] = [
       document.querySelector('#app[data-scene="run"]') &&
       document.querySelector('[data-testid="run"]'),
   },
-  ...['mill-dam', 'blowhole', 'still-pool', 'the-eye'].map(
-    (map): PerfScene => ({
+  ...BOSS_MAPS.flatMap((map): PerfScene[] => [
+    {
       id: map,
+      kind: 'bot',
       query: `scene=maps&map=${map}&seed=1`,
       what: `${map}: the boss map as a real battle (scenes/dev/maps.ts), the controller bot plays`,
       ready: () => document.querySelector('#app[data-scene="dev:maps"]'),
-    }),
-  ),
+    },
+    {
+      id: `${map}-idle`,
+      kind: 'player',
+      query: `scene=maps&map=${map}&seed=1&bot=0`,
+      what: `${map}-idle: the boss map as a real battle with no bot, waiting on the player`,
+      ready: () =>
+        document.querySelector('#app[data-scene="dev:maps"]') &&
+        document.querySelector('.sw-battle'),
+    },
+  ]),
 ];
 
 export const VIEWPORTS: PerfViewport[] = [
@@ -160,6 +187,8 @@ export interface PerfConfig {
   scenes: PerfScene[];
   viewports: PerfViewport[];
   throttles: number[];
+  /** Each (scene, viewport, throttle) is measured this many times in a row. */
+  repeat: number;
   /** First-use window right after load, driver on: cold hitches are reported apart. */
   coldMs: number;
   /** Driven, between cold and warm: GPU time is read here (its readbacks allocate). */
@@ -203,6 +232,7 @@ export function perfConfig(): PerfConfig {
     scenes: SCENES.filter((s) => (scenes ? scenes.includes(s.id) : s.enabled !== false)),
     viewports: VIEWPORTS.filter((v) => !vps || vps.includes(v.id)),
     throttles: thr ? thr.map(Number) : THROTTLES,
+    repeat: Math.floor(num('PERF_REPEAT', 1)),
     coldMs: num('PERF_COLD_MS', 2500),
     warmupMs: num('PERF_WARMUP_MS', 2000),
     measureMs: num('PERF_MEASURE_MS', 5000),
@@ -219,7 +249,7 @@ export function perfConfig(): PerfConfig {
       process.env.PERF_PROFILE === '0'
         ? null
         : {
-            viewport: '844x390',
+            viewport: process.env.PERF_PROFILE_VIEWPORT || '844x390',
             throttle: num('PERF_PROFILE_CPU', 1),
             ms: 2000,
             top: num('PERF_PROFILE_TOP', 8),

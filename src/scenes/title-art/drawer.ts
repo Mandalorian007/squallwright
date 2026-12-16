@@ -79,25 +79,15 @@ export class TitleDrawer extends Drawer {
     this.emit(mesh, mat, this.own, c, alpha, emissive, shadow);
   }
 
-  /** As `mesh`, with `t` (from `turned`) already carrying the turn. */
-  meshTurned(
-    t: Transform,
-    mesh: Mesh,
-    mat: Material,
-    x: number,
-    y: number,
-    z: number,
-    sx: number,
-    sy: number,
-    sz: number,
-    c: Rgba,
-    alpha: number,
-    emissive: number,
-    shadow: boolean,
-  ): void {
+  /**
+   * Draw `mesh` through `t` as it stands: the caller keeps one Transform per fixed part (a cloud,
+   * a curtain, a rise block) with its turn and scale set once, and moves it only when it moves.
+   * Only object and small-integer arguments cross this call, so it boxes no numbers (perf3: the
+   * clouds' 13-argument `meshTurned` boxed about 1.4 KB a frame of doubles).
+   */
+  meshAt(t: Transform, mesh: Mesh, mat: Material, c: Rgba, alpha: number, shadow: boolean): void {
     if (!this.frame) return;
-    t.setPosition(x, y, z).setScale(sx, sy, sz);
-    this.emit(mesh, mat, t, c, alpha, emissive, shadow);
+    this.emit(mesh, mat, t, c, alpha, 0, shadow);
   }
 
   private turn(rotY: number, tilt: number): void {
