@@ -629,7 +629,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
 
     setFade(id, alpha) {
       const r = recs.get(id);
-      if (r) r.fadeTo = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+      if (r) r.fadeTo = Math.max(0, Math.min(1, alpha));
     },
 
     busy(id) {

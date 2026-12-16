@@ -534,7 +534,10 @@ export function createBattleScene(
     lastDevice = kind;
     const pick = render.pick(px, py);
     if (gameInputLocked()) {
-      if (queue.busy) audio.cue('invalid');
+      if (queue.busy) {
+        audio.cue('invalid');
+        if (pick) render.tapFlash?.(pick, 'refused');
+      }
       return;
     }
     if (pick === null) render.camera.focus(null);
@@ -553,6 +556,18 @@ export function createBattleScene(
       ? { kind: 'dispatch', action: sel.armed!, sel: selectionAfter(sel.armed!) }
       : resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
     armedAt = r.kind === 'arm' ? { px, py } : null;
+    // No board tap is silent (board4): its tile flashes, bone for a refusal, muted for a move
+    // or a pick, charge while an ability is aimed.
+    if (pick) {
+      const aimed =
+        r.kind === 'arm' || r.kind === 'dispatch'
+          ? (r.kind === 'arm' ? r.sel.armed : r.action)?.type === 'ability'
+          : sel.ability !== null;
+      render.tapFlash?.(
+        pick,
+        r.kind === 'miss' || r.kind === 'none' ? 'refused' : aimed ? 'ability' : 'move',
+      );
+    }
     switch (r.kind) {
       case 'select':
         inspect(null);

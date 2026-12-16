@@ -4,7 +4,7 @@ import { fitFrame, PITCH, PITCH_MAX } from './frame';
 
 const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
 
-function fit(w: number, h: number) {
+function frameAt(w: number, h: number) {
   const keep = hudKeepouts('phone-landscape', w, h, NONE);
   if (!keep) throw new Error('no keepouts');
   const f = fitFrame({ x: 0, y: 0, width: w, height: h }, keep, 8, 8);
@@ -14,15 +14,15 @@ function fit(w: number, h: number) {
 
 describe('fitFrame (board5): the board against the HUD in phone landscape', () => {
   it('fills the height of a short, wide phone at the 30° pitch', () => {
-    const a = fit(844, 390);
+    const a = frameAt(844, 390);
     expect(a.tw).toBeGreaterThan(71);
     expect(a.f.pitch).toBeLessThan(PITCH + 0.02);
-    const b = fit(932, 430);
+    const b = frameAt(932, 430);
     expect(b.tw).toBeGreaterThan(79);
   });
 
   it('raises the pitch where the width binds, for a taller tile', () => {
-    const a = fit(667, 375);
+    const a = frameAt(667, 375);
     expect(a.tw).toBeGreaterThan(55);
     expect(a.th).toBeGreaterThan(38.5);
     expect(a.f.pitch).toBeGreaterThan(PITCH);
@@ -37,7 +37,7 @@ describe('fitFrame (board5): the board against the HUD in phone landscape', () =
       [740, 360],
       [568, 320],
     ] as const) {
-      const { f } = fit(w, h);
+      const { f } = frameAt(w, h);
       expect(f.rect.x).toBeGreaterThanOrEqual(-0.01);
       expect(f.rect.y).toBeGreaterThanOrEqual(-0.01);
       expect(f.rect.x + f.rect.width).toBeLessThanOrEqual(w + 0.01);
@@ -46,7 +46,7 @@ describe('fitFrame (board5): the board against the HUD in phone landscape', () =
   });
 
   it('keeps the land’s side corners out of the side columns', () => {
-    const { f, keep } = fit(844, 390);
+    const { f, keep } = frameAt(844, 390);
     const left = keep[2]!;
     const right = keep[3]!;
     // The land spans the frame's width less the edge margins and the unit bodies.
