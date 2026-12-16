@@ -326,8 +326,7 @@ ${PP} .sw-end__fc { display: none; }
   @keyframes sw-nudge-still { 0%, 60% { text-decoration: underline; } 100% { text-decoration: none; } }
 }
 ${PHONE} .sw-read { font-size: 13px; padding: 0 8px; }
-/* Help reads a size up on a phone; two lines at 1.15 still sit inside the 44 px band. */
-${PL} .sw-read[data-help] { font-size: 14px; }
+/* Help reads a size up in phone portrait; landscape sets its own under the board5 rules below. */
 ${PP} .sw-read[data-help] { font-size: 15px; }
 
 /* ---- Floating: banner and inspect card (positioned in code from layout.freeRect) ---- */
@@ -422,12 +421,14 @@ ${PHONE} .sw-panel__stats dd { font-size: 17px; }
    Every widget is placed by rect (layout.ts landscapeRects) and fills it. Kept after the
    per-widget rules so it wins. */
 ${PL} .sw-alm { overflow: hidden; }
-${PL} .sw-alm { height: 100%; padding: 4px 6px 4px 6px; gap: 2px; justify-content: flex-start; }
+${PL} .sw-alm { height: 100%; padding: 3px 6px; gap: 2px; justify-content: flex-start; }
 ${PL} .sw-alm .sw-label { font-size: 11px; line-height: 1; letter-spacing: 0.08em; }
 ${PL} .sw-alm__head { gap: 5px; }
 ${PL} .sw-alm .sw-glyph { width: 26px; height: 26px; }
 ${PL} .sw-alm__name { font-size: 17px; }
-${PL} .sw-alm__band { font-size: 12px; line-height: 1.05; }
+/* A two-word band wraps in the slimmest column (667 px): label, name and two band lines are
+   the least the card shows, and they fit its 56 px floor. */
+${PL} .sw-alm__band { font-size: 12px; line-height: 1; }
 ${PL} .sw-alm__short { font-size: 11px; line-height: 1.2; }
 ${PL} .sw-alm__next { font-size: 11px; line-height: 1.2; padding-top: 2px; }
 ${PL} .sw-alm__more { display: none; }
@@ -468,6 +469,10 @@ ${PL} .sw-end__fc { font-size: 11px; line-height: 1.2; background: ${CARD_BG}; b
 ${PL} .sw-read { font-size: 12px; padding: 0 6px; background: ${CARD_BG}; border: 1px solid var(--sw-slate);
   border-radius: 4px; }
 ${PL} .sw-read__line { -webkit-line-clamp: 3; line-clamp: 3; line-height: 1.12; }
+/* Help (screens2) is heavier and a size up, but 14 px cannot hold three lines in this 44 px
+   card without cutting descenders: 13 px is the most that fits. */
+${PL} .sw-read[data-help] { font-size: 13px; }
+${PL} .sw-read[data-help] .sw-read__line { line-height: 1.07; }
 ${PL} .sw-insp { padding: 4px 5px; }
 
 /* ---- a11y (docs/workstreams/a11y.md): additive only, kept last so it wins ---- */
