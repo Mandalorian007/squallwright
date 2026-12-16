@@ -6,6 +6,12 @@
  * CSS vars for other lanes, on the overlay root and on `#app`:
  *   --sw-font-display, --sw-font-body   the bundled faces (game/fonts.ts)
  *   --sw-<palette name>                 each palette colour, e.g. --sw-deep-sea, --sw-lamp
+ *
+ * And on `:root` (so any element can read them), the safe-area insets (D-012), CSS px:
+ *   --sw-safe-top, --sw-safe-right, --sw-safe-bottom, --sw-safe-left
+ * These follow `env(safe-area-inset-*)`, or the engine's `--tc-safe-*` when set (emulation in
+ * tests). Pad HUD edges with them: `padding-left: max(12px, var(--sw-safe-left))`.
+ * game/mobile.ts gives the same numbers to TS, with the orientation and a resize hook.
  */
 import type { ThemeOverrides } from '@thunderclap-engine/engine/ui';
 import { FONT_BODY, FONT_DISPLAY } from './fonts';
@@ -88,7 +94,15 @@ const ENGINE_MSG_CSS = `
 }
 `;
 
+/** The insets as CSS vars; `--tc-safe-*` overrides (the engine's emulation hook) win. */
+const SAFE_VARS = (['top', 'right', 'bottom', 'left'] as const)
+  .map((side) => `--sw-safe-${side}: var(--tc-safe-${side}, env(safe-area-inset-${side}, 0px));`)
+  .join('\n  ');
+
 const SHELL_CSS = `
+:root {
+  ${SAFE_VARS}
+}
 html, body { background: ${P.deepSea}; }
 #app, .tc-overlay {
   ${VARS}
@@ -102,6 +116,10 @@ html, body { background: ${P.deepSea}; }
   justify-content: center;
   gap: clamp(8px, 2.2vmin, 24px);
   padding: clamp(12px, 4vmin, 48px);
+  padding-top: max(clamp(12px, 4vmin, 48px), var(--sw-safe-top));
+  padding-right: max(clamp(12px, 4vmin, 48px), var(--sw-safe-right));
+  padding-bottom: max(clamp(12px, 4vmin, 48px), var(--sw-safe-bottom));
+  padding-left: max(clamp(12px, 4vmin, 48px), var(--sw-safe-left));
   box-sizing: border-box;
   text-align: center;
   color: ${P.bone};
@@ -145,13 +163,18 @@ html, body { background: ${P.deepSea}; }
   border: 2px solid ${P.outline};
   border-radius: 3px;
   cursor: pointer;
+  touch-action: manipulation;
 }
-.sw-btn:hover { background: ${P.charge}; }
+/* Hover only where there is one: a tap must not leave the button lit (D-012). */
+@media (hover: hover) {
+  .sw-btn:hover { background: ${P.charge}; }
+}
+.sw-btn:active { background: ${P.charge}; transform: translateY(1px); }
 .sw-btn:focus-visible { outline: 2px solid ${P.whitewash}; outline-offset: 3px; }
 .sw-title__version {
   position: absolute;
-  right: clamp(8px, 2vmin, 20px);
-  bottom: clamp(6px, 1.6vmin, 16px);
+  right: max(clamp(8px, 2vmin, 20px), var(--sw-safe-right));
+  bottom: max(clamp(6px, 1.6vmin, 16px), var(--sw-safe-bottom));
   margin: 0;
   font-size: 12px;
   color: ${MUTED};
