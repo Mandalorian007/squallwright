@@ -271,3 +271,10 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - Squall: a faint charge hatch and a dim bolt glyph.
   - Deploy: a quiet bone tint.
   - Threatened house: a self-lit signal frame.
+- **HUD layout and words (hud4):**
+  - The forecast band takes the spare height and is clipped at 4 lines; it never overlaps Undo or Rewind.
+  - In landscape and the side-rail layouts the inspect card sits under the storm-glass. It never covers the Almanac or the glass, lets taps through, and closes on the next press.
+  - A deploy tap places the wright at once, with no arm-then-Confirm step.
+  - A disabled ability says what it needs (e.g. "Needs a target in a line within 4").
+  - While an ability waits for Confirm, the button warns "Can't undo".
+  - The loss modal's button reads "See the run", the battle result says "Houses hit" (not "Glass lost"), and the Daily card says "Houses untouched".
