@@ -55,6 +55,13 @@ async function botBattle(page: Page): Promise<GameState> {
     { timeout: 200_000, polling: 100 },
   );
   const end = (await battleState(page))!;
+  // A won battle that goes on to the reward has one win screen: the run's (osric9). A loss, or
+  // the run's last battle, still shows the result panel with its Continue.
+  if (end.run?.stage === 'reward') {
+    await expect(page.locator('.sw-result')).toHaveCount(0);
+    await expect(screen(page, 'run')).toBeAttached({ timeout: 20_000 });
+    return end;
+  }
   const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
   await expect(go).toBeVisible({ timeout: 20_000 });
   await go.click();

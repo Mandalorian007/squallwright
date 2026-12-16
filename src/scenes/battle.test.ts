@@ -256,6 +256,20 @@ describe('battle-model: the command flow (input2)', () => {
     expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBe('Tap a wright to pick them.');
   });
 
+  it('an empty shore with only a Fog-hidden mark says so, not who can still act', () => {
+    const fog = structuredClone(s);
+    const b = fog.battle!;
+    b.units = b.units.filter((u) => u.side === 'wright');
+    b.spawns = [{ x: 7, y: 7, def: b.spawns[0]?.def ?? 'beetle', hidden: true }];
+    const L = rules.legalActions(fog);
+    expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe(
+      'A Drowned will surface somewhere hidden. End the turn or stand guard.',
+    );
+    // A shown mark is somewhere to stand: the usual line comes back.
+    b.spawns[0]!.hidden = false;
+    expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe('Tap a wright to pick them.');
+  });
+
   it('with nothing left to do, the command line points at End turn', () => {
     expect(canStillAct(legal).sort()).toEqual(['hesper', 'osric', 'wren']);
     const none = legal.filter((a) => a.type !== 'move' && a.type !== 'ability');

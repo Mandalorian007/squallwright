@@ -60,6 +60,7 @@ import {
   nextCardLine,
   phaseWords,
   resultPanel,
+  resultWords,
   stepBanner,
   tagWords,
   tileAt,
@@ -1933,7 +1934,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         if (u.mired) lines.push({ text: 'Mired: stuck in the water for a turn.' });
         if (u.frozen)
           lines.push({
-            text: 'Frozen: skips its attack. Any hit shatters the ice for 2 more; a push slides it.',
+            text: 'Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more. A push slides it until it bumps.',
           });
         for (const t of tags) {
           if (t === 'wounded') {
@@ -2077,6 +2078,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return STEP_S;
   }
 
+  /** "Shore cleared": the battle's end words, held until the scene moves on to the reward. */
+  function showWinBanner(reason: string, b: BattleState): void {
+    const words = resultWords('won', reason, b.kind === 'boss' ? b.regionId : null);
+    text(bannerTitle, words.title);
+    text(bannerNote, words.note);
+    attr(banner, 'data-step', 'won');
+    flag(banner, 'on', true);
+    bannerLeft = Number.POSITIVE_INFINITY;
+    render();
+  }
+
   function hideBanner(): void {
     bannerLeft = 0;
     flag(banner, 'on', false);
@@ -2185,7 +2197,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       // covers the turning point.
       if (woke && !result) t = Math.max(t, showPhaseBanner(woke));
       // After the loop: the run's mending (glassRestored) follows the battle's end event.
-      if (result && b) openResult(result.outcome, result.reason, b, state, mended);
+      if (result && b) {
+        // One win screen (osric9, critic P3): a run's won battle goes straight on to the run's
+        // reward screen, which shows the glass, the mend and the spoils. The HUD only says why it
+        // was won, in the banner, while the battle scene holds a beat before it moves on.
+        if (result.outcome === 'won' && state.run?.stage === 'reward')
+          showWinBanner(result.reason, b);
+        else openResult(result.outcome, result.reason, b, state, mended);
+      }
       return t;
     },
     update(dt) {
