@@ -7,6 +7,8 @@
  * number the state does not carry (Bolt's range, Gust's line), the number is the one fixed in
  * docs/rules.md R-4.4.
  */
+
+import { loadContent } from '../content';
 import type {
   AbilityId,
   AlmanacCard,
@@ -38,130 +40,95 @@ export const WRIGHT_COLOR: Readonly<Record<WrightId, string>> = {
   hesper: '#a8e1ff',
 };
 
-export const WRIGHT_NAME: Readonly<Record<WrightId, string>> = {
-  wren: 'Wren',
-  osric: 'Osric',
-  hesper: 'Hesper',
-};
+/** Names and copy come from the content pack (src/content/data/*.json and text.json). */
+const CONTENT = loadContent();
 
-export const WRIGHT_ROLE: Readonly<Record<WrightId, string>> = {
-  wren: 'Stormcaller',
-  osric: 'Galewright',
-  hesper: 'Frostwarden',
-};
+export const WRIGHT_NAME: Readonly<Record<WrightId, string>> = Object.fromEntries(
+  WRIGHT_IDS.map((id) => [id, CONTENT.units[id]?.name ?? id]),
+) as Record<WrightId, string>;
 
-/** Each wright's abilities, in the order the bar shows them (R-4.4). */
-export const WRIGHT_ABILITIES: Readonly<Record<WrightId, readonly AbilityId[]>> = {
-  wren: ['bolt'],
-  osric: ['gust', 'draft'],
-  hesper: ['rime'],
-};
+export const WRIGHT_ROLE: Readonly<Record<WrightId, string>> = Object.fromEntries(
+  WRIGHT_IDS.map((id) => [id, CONTENT.text.units[id]?.title ?? '']),
+) as Record<WrightId, string>;
 
-export const ABILITY_NAME: Readonly<Record<AbilityId, string>> = {
-  bolt: 'Bolt',
-  gust: 'Gust',
-  draft: 'Draft',
-  rime: 'Rime',
-};
+/** Each wright's abilities, in the order the bar shows them (from its unit def). */
+export const WRIGHT_ABILITIES: Readonly<Record<WrightId, readonly AbilityId[]>> =
+  Object.fromEntries(
+    WRIGHT_IDS.map((id): [WrightId, readonly AbilityId[]] => [
+      id,
+      CONTENT.units[id]?.abilities ?? [],
+    ]),
+  ) as unknown as Record<WrightId, readonly AbilityId[]>;
 
-/** One line under the ability's name (desktop). */
-export const ABILITY_TEXT: Readonly<Record<AbilityId, string>> = {
-  bolt: 'Strike a tile up to 4 away for 2. Chains through water and wet ground.',
-  gust: 'Push every unit in the next 3 tiles one tile away.',
-  draft: 'Pull one unit 2 or 3 away a tile toward Osric.',
-  rime: 'Freeze a unit next to Hesper, or turn water to ice.',
-};
+const ABILITY_IDS = Object.keys(CONTENT.abilities) as AbilityId[];
 
-/** The same, in a few words (phones). */
-export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = {
+export const ABILITY_NAME: Readonly<Record<AbilityId, string>> = Object.fromEntries(
+  ABILITY_IDS.map((id) => [id, CONTENT.abilities[id]?.name ?? id]),
+) as Record<AbilityId, string>;
+
+/** One line under the ability's name (desktop and the inspect card). */
+export const ABILITY_TEXT: Readonly<Record<AbilityId, string>> = Object.fromEntries(
+  ABILITY_IDS.map((id) => [id, CONTENT.abilities[id]?.text ?? '']),
+) as Record<AbilityId, string>;
+
+/**
+ * The same, in a few words, for the phone ability bar. Content has no short form yet (Requests,
+ * hud.md), so these stay here; an id content adds later falls back to its name.
+ */
+const SHORT: Readonly<Record<string, string>> = {
   bolt: '2, chains in water',
   gust: 'Push a line of 3',
   draft: 'Pull one closer',
   rime: 'Freeze or ice',
 };
+export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEntries(
+  ABILITY_IDS.map((id) => [id, SHORT[id] ?? ABILITY_NAME[id]]),
+) as Record<AbilityId, string>;
 
-export const UPGRADE_NAME: Readonly<Record<UpgradeId, string>> = {
-  arc: 'Arc',
-  grounded: 'Grounded',
-  squall: 'Headwind',
-  crosswind: 'Crosswind',
-  shatter: 'Shatter',
-  glacier: 'Glacier',
-};
+const UPGRADE_IDS = Object.keys(CONTENT.upgrades) as UpgradeId[];
 
-export const UPGRADE_TEXT: Readonly<Record<UpgradeId, string>> = {
-  arc: 'Bolt chains jump one gap.',
-  grounded: 'Bolt never hurts a wright.',
-  squall: 'Gust pushes two tiles.',
-  crosswind: 'Gust also pushes the units beside Osric.',
-  shatter: 'Frozen Drowned take 2 more.',
-  glacier: 'Rime covers two tiles.',
-};
+export const UPGRADE_NAME: Readonly<Record<UpgradeId, string>> = Object.fromEntries(
+  UPGRADE_IDS.map((id) => [id, CONTENT.upgrades[id]?.name ?? id]),
+) as Record<UpgradeId, string>;
 
-export const UPGRADE_WRIGHT: Readonly<Record<UpgradeId, WrightId>> = {
-  arc: 'wren',
-  grounded: 'wren',
-  squall: 'osric',
-  crosswind: 'osric',
-  shatter: 'hesper',
-  glacier: 'hesper',
-};
+export const UPGRADE_TEXT: Readonly<Record<UpgradeId, string>> = Object.fromEntries(
+  UPGRADE_IDS.map((id) => [id, CONTENT.upgrades[id]?.text ?? '']),
+) as Record<UpgradeId, string>;
 
-const DROWNED_NAME: Readonly<Record<string, string>> = {
-  beetle: 'Brine beetle',
-  spitter: 'Spitter',
-  shellback: 'Shellback',
-  siphon: 'Siphon',
-  tidecaller: 'Tidecaller',
-  maelstrom: 'The Maelstrom',
-  engine: 'The Engine',
-  dredger: 'The Dredger',
-  anchor: 'The Anchor',
-  choir: 'The Choir',
-};
+export const UPGRADE_WRIGHT: Readonly<Record<UpgradeId, WrightId>> = Object.fromEntries(
+  UPGRADE_IDS.map((id) => [id, CONTENT.upgrades[id]?.wright ?? 'wren']),
+) as Record<UpgradeId, WrightId>;
 
-const DROWNED_NOTE: Readonly<Record<string, string>> = {
-  beetle: 'Push it so the hit lands on nothing.',
-  spitter: 'Moving it won’t change its aim. Kill it.',
-  shellback: 'Can’t be pushed. Takes 1 less damage. Freeze it.',
-  siphon: 'Lightning feeds it. Gust it out of the water.',
-  tidecaller: 'Its floods are your chain paths.',
-  maelstrom: 'Let it eat its own.',
-  engine: 'Break it to end the storm.',
-};
-
-/** A unit's name for the HUD: the wright's name, or the Drowned's kind. */
+/** A unit's name for the HUD, from its def. */
 export function unitName(def: string): string {
-  if (isWright(def)) return WRIGHT_NAME[def];
-  return DROWNED_NAME[def] ?? def.charAt(0).toUpperCase() + def.slice(1);
+  return CONTENT.units[def]?.name ?? def.charAt(0).toUpperCase() + def.slice(1);
 }
 
 /** The short name used inside sentences ("Wren takes 1", "beetle"). */
 export function unitShort(def: string): string {
   if (isWright(def)) return WRIGHT_NAME[def];
-  const n = DROWNED_NAME[def] ?? def;
+  const n = unitName(def);
   return n
     .replace(/^The /, 'the ')
     .replace(/^Brine /, '')
     .toLowerCase();
 }
 
+/** How to beat a Drowned (or use a wright), from text.json. */
 export function drownedNote(def: string): string | null {
-  return DROWNED_NOTE[def] ?? null;
+  return CONTENT.text.units[def]?.tip ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------
 // The Almanac
 // ---------------------------------------------------------------------------------------------
 
-export const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = {
-  rain: 'Rain',
-  gust: 'Gust',
-  frost: 'Frost',
-  squall: 'Headwind',
-  fog: 'Fog',
-  calm: 'Calm',
-};
+export const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = Object.fromEntries(
+  (Object.keys(CONTENT.text.weather) as WeatherKind[]).map((k) => [
+    k,
+    CONTENT.text.weather[k]?.name ?? k,
+  ]),
+) as Record<WeatherKind, string>;
 
 const DIR_WORD: Readonly<Record<Dir, string>> = {
   N: 'north',
@@ -400,4 +367,9 @@ export function resultWords(
   if (reason === 'wrightsDown')
     return { title: 'The wrights are down', note: 'No one is left to aim the storm.' };
   return { title: 'The glass is empty', note: 'The sea comes in over the Lowmere.' };
+}
+
+/** A one-line tip for an Almanac card, from text.json ("Bolt a soaked crowd."). */
+export function weatherTip(kind: WeatherKind): string | null {
+  return CONTENT.text.weather[kind]?.tip ?? null;
 }

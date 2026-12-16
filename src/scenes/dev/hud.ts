@@ -12,12 +12,12 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { h } from '@thunderclap-engine/engine/ui';
+import { createAudioLayer, type SwAudio } from '../../audio';
 import { exposeOverflows } from '../../game/dev';
 import type { SwCtx } from '../../game/engine';
 import { linearRgb, PALETTE } from '../../game/palette';
 import type { DevRoutes } from '../../game/routes';
 import type { Pick } from '../../game/view';
-import { createRng } from '../../rules/rng';
 import { SITUATIONS, type Situation } from '../../rules/situations/fixtures';
 import type {
   BattleState,
@@ -31,108 +31,10 @@ import type {
 } from '../../rules/types';
 import type { HudLayer } from '../../ui';
 import { createHud } from '../../ui';
+import { battleOf } from '../../ui/testing';
 
 const SEA = linearRgb(PALETTE.deepSea);
 const SVG_NS = 'http://www.w3.org/2000/svg';
-
-const MAX_HP: Record<string, number> = {
-  wren: 3,
-  osric: 3,
-  hesper: 3,
-  beetle: 2,
-  spitter: 2,
-  shellback: 3,
-  siphon: 2,
-  tidecaller: 2,
-  maelstrom: 8,
-};
-
-const TILE_OF: Record<string, TileKind> = {
-  g: 'ground',
-  d: 'ground',
-  w: 'water',
-  i: 'ice',
-  c: 'chasm',
-  r: 'rock',
-  M: 'mountain',
-  h: 'house',
-};
-
-/** A BattleState for a situation, by hand (the rules lane's newBattle does this for real). */
-export function battleOf(s: Situation): BattleState {
-  const rows = s.map.rows;
-  const width = rows[0]?.length ?? 0;
-  const height = rows.length;
-  const tiles: Tile[] = [];
-  for (const row of rows) {
-    for (const ch of row) {
-      tiles.push({ kind: TILE_OF[ch] ?? 'ground', wet: ch === 'd' ? 2 : 0, hits: 0 });
-    }
-  }
-  for (const w of s.wet ?? []) {
-    const t = tiles[w.y * width + w.x];
-    if (t) t.wet = w.turns;
-  }
-  let order = 0;
-  const units: Unit[] = s.units.map((u) => {
-    const wright = u.def === 'wren' || u.def === 'osric' || u.def === 'hesper';
-    const max = MAX_HP[u.def] ?? 2;
-    return {
-      id: u.id,
-      def: u.def,
-      side: wright ? 'wright' : 'drowned',
-      x: u.x,
-      y: u.y,
-      size: u.def === 'maelstrom' ? 2 : 1,
-      hp: u.hp ?? max,
-      maxHp: max,
-      frozen: false,
-      mired: false,
-      charge: 0,
-      order: wright ? 0 : ++order,
-      moved: false,
-      acted: false,
-      moveFrom: null,
-      moveSeq: -1,
-      intent: u.intent ?? null,
-      phase: 1,
-    };
-  });
-  const rng = createRng(`hud-${s.id}`);
-  const b: BattleState = {
-    mapId: s.map.id,
-    regionId: s.map.region,
-    kind: s.map.kind,
-    width,
-    height,
-    tiles,
-    units,
-    deploy: [],
-    spawnZone: [],
-    spawns: s.spawns.map((m) => ({ ...m })),
-    spawnSchedule: [0],
-    enemyPool: [],
-    turn: s.turn,
-    turnLimit: s.map.turnLimit,
-    phase: 'player',
-    glass: s.glass,
-    glassMax: 7,
-    almanac: { deck: [], discard: [], current: { ...s.card }, wideNext: false },
-    upgrades: [],
-    rewindsLeft: 1,
-    turnStart: null,
-    seq: 0,
-    lastAbilitySeq: -1,
-    nextOrder: order + 1,
-    nextUnitNum: 1,
-    rng: { ai: rng, weather: { ...rng }, deck: { ...rng }, spawn: { ...rng } },
-    stats: { kills: 0, housesHit: 0, wrightDamage: 0, wrightsDown: 0 },
-    result: null,
-  };
-  const { turnStart: _t, ...snap } = b;
-  b.turnStart = structuredClone(snap);
-  return b;
-}
 
 function preview(state: GameState, events: GameEvent[]): Preview {
   let housesHit = 0;
@@ -169,10 +71,10 @@ export default function createHudDevScene(
   routes: DevRoutes,
 ): Scene<unknown, Frame, Camera> {
   let hud: HudLayer | null = null;
+  let audio: SwAudio | null = null;
   let state: GameState = { version: 1, run: null, battle: null };
   let sit = SITUATIONS[(routes.situation ?? 5) - 1] ?? (SITUATIONS[0] as Situation);
   let selUnit: UnitId | null = null;
-  let selAbility: string | null = null;
   let pending = 0;
   let queue: { events: GameEvent[]; after: () => void }[] = [];
   let busy = false;
@@ -316,7 +218,6 @@ export default function createHudDevScene(
 
   function select(id: UnitId | null, ability: string | null = null): void {
     selUnit = id;
-    selAbility = ability;
     hud?.setSelection({ unit: id, ability });
     drawBoard();
   }
@@ -374,7 +275,7 @@ export default function createHudDevScene(
         {
           type: 'houseHit',
           at: { x: i % bs.width, y: Math.floor(i / bs.width) },
-          cause: 'melee',
+          cause: 'attack',
           glassBefore: before,
           glassAfter: Math.max(0, before - 1),
         },
@@ -388,16 +289,17 @@ export default function createHudDevScene(
   }
 
   const fires: Record<string, () => void> = {
-    turn: () =>
-      play([step('weather')], () => {}) ||
-      play([step('drowned')]) ||
-      houseHit() ||
-      play([step('surface')]) ||
+    turn: () => {
+      play([step('weather')]);
+      play([step('drowned')]);
+      houseHit();
+      play([step('surface')]);
       play([step('telegraph')], () => {
         b().turn = Math.min(b().turn + 1, b().turnLimit || 99);
-      }) ||
-      play([step('almanac')]) ||
-      play([step('player')]),
+      });
+      play([step('almanac')]);
+      play([step('player')]);
+    },
     houseHit,
     glassRestored: () => {
       const bs = b();
@@ -440,7 +342,7 @@ export default function createHudDevScene(
     forecastWarn: () =>
       hud?.setForecast(
         preview(state, [
-          { type: 'houseHit', at: { x: 1, y: 4 }, cause: 'lob', glassBefore: 4, glassAfter: 3 },
+          { type: 'houseHit', at: { x: 1, y: 4 }, cause: 'attack', glassBefore: 4, glassAfter: 3 },
         ]),
       ),
     forecastSafe: () => hud?.setForecast(preview(state, [])),
@@ -528,7 +430,8 @@ export default function createHudDevScene(
   return {
     name: 'dev:hud',
     enter() {
-      hud = createHud(ctx);
+      audio = createAudioLayer(ctx.audio, 1);
+      hud = createHud(ctx, { audio });
       offs.push(
         hud.onIntent((i) => {
           log.push(i.kind);
@@ -602,6 +505,8 @@ export default function createHudDevScene(
       offs.length = 0;
       hud?.dispose();
       hud = null;
+      audio?.dispose();
+      audio = null;
       svg.remove();
       devBtn.remove();
       queue = [];

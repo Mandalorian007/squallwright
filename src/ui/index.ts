@@ -3,9 +3,12 @@
  * talks to it only through `UiLayer`; `HudLayer` adds optional extras (see hud.ts).
  */
 import type { CreateUi } from '../game/view';
+import type { HudLayer, HudOptions } from './hud';
 import { createHud } from './hud';
 
-export type { HudExtra, HudLayer } from './hud';
+export type { HudAudio, HudBus, HudExtra, HudLayer, HudOptions } from './hud';
 export { createHud } from './hud';
 
-export const createUi: CreateUi = (ctx) => createHud(ctx);
+/** C11's factory. The optional second argument hands in the audio layer (mute and volume). */
+export const createUi = ((ctx, opts?: HudOptions): HudLayer =>
+  createHud(ctx, opts)) satisfies CreateUi;

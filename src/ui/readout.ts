@@ -93,7 +93,7 @@ export function readPreview(p: Preview, forecast: boolean): Readout {
   }
 
   if (forecast && p.summary.kills > 0) {
-    parts.push({ text: `${plural(p.summary.kills, 'Drowned', 'Drowned')} lost`, tone: 'good' });
+    parts.push({ text: `${plural(p.summary.kills, 'Drowned', 'Drowned')} sink`, tone: 'good' });
   }
   if (won && !lost) parts.push({ text: 'the battle is won', tone: 'good' });
 

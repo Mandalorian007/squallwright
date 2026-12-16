@@ -110,9 +110,9 @@ ${PP} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; }
 .sw-turn__text { font-family: var(--sw-font-display); font-weight: 900; font-size: 22px; text-transform: uppercase;
   white-space: nowrap; }
 ${PL} .sw-turn__text { font-size: 18px; }
-${PP} .sw-turn { flex-direction: column; height: 100%; padding: 0; gap: 2px; justify-content: center; }
-${PP} .sw-turn__text { font-size: 14px; }
-${PP} .sw-turn .sw-hb { min-height: 40px; }
+.sw-turn__btns { display: flex; gap: 2px; }
+${PP} .sw-turn { flex-direction: column; height: 100%; padding: 0; gap: 0; justify-content: center; }
+${PP} .sw-turn__text { font-size: 14px; line-height: 20px; }
 
 /* ---- Wright cards ---- */
 .sw-units { display: flex; flex-direction: column; gap: 6px; }
@@ -239,6 +239,7 @@ ${PHONE} .sw-insp__line { font-size: 12px; }
 .sw-panel .sw-alm__fx { font-size: 15px; }
 .sw-seg { display: flex; gap: 6px; align-items: center; }
 .sw-seg__label { flex: 1 1 auto; font-size: 14px; }
+.sw-vol { flex: 0 1 180px; min-width: 120px; min-height: 44px; accent-color: var(--sw-bone); cursor: pointer; }
 ${PHONE} .sw-panel { gap: 8px; }
 ${PHONE} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__stats dd { font-size: 17px; }

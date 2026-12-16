@@ -58,11 +58,26 @@ import {
   WRIGHT_ROLE,
   weatherEffect,
   weatherShort,
+  weatherTip,
 } from './words';
 
 /** What the HUD raises that C11's `UiIntent` has no kind for yet (Requests, hud.md). */
 export type HudExtra =
   { kind: 'continue' } | { kind: 'quit' } | { kind: 'resume' } | { kind: 'speed'; speed: 1 | 2 };
+
+/** The mixer levers the HUD drives. Structural, so the HUD never imports src/audio (SwAudio fits). */
+export type HudBus = 'master' | 'music' | 'sfx';
+export interface HudAudio {
+  readonly muted: boolean;
+  setMuted(muted: boolean): void;
+  volume(bus: HudBus): number;
+  setVolume(bus: HudBus, volume: number): void;
+}
+
+export interface HudOptions {
+  /** The audio layer, for the mute toggle and the pause panel's volume sliders. */
+  audio?: HudAudio;
+}
 
 /** `UiLayer` plus the HUD's optional extras. Callers that only know C11 use `UiLayer`. */
 export interface HudLayer extends UiLayer {
@@ -96,6 +111,8 @@ function icon(paths: readonly string[]): SVGSVGElement {
 const ICON_UNDO = ['M9 14L4 9l5-5', 'M4 9h10a6 6 0 0 1 0 12h-3'];
 const ICON_REWIND = ['M12 3a9 9 0 1 1-8.5 6', 'M3 3v6h6', 'M12 8v4l3 2'];
 const ICON_PAUSE = ['M9 5v14', 'M15 5v14'];
+const ICON_SOUND = ['M4 9v6h4l5 4V5L8 9H4z', 'M16 9a4 4 0 0 1 0 6', 'M19 6a8 8 0 0 1 0 12'];
+const ICON_MUTED = ['M4 9v6h4l5 4V5L8 9H4z', 'M16 9l5 6', 'M21 9l-5 6'];
 const ICON_CLOSE = ['M6 6l12 12', 'M18 6L6 18'];
 
 // Cached DOM writes.
@@ -132,7 +149,8 @@ interface AbilityButton {
   ability: AbilityId | null;
 }
 
-export function createHud(ctx: SwCtx): HudLayer {
+export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
+  const audio = opts.audio ?? null;
   ensureHudStyles();
   const ui = ctx.ui;
   const layout = ui.layout;
@@ -225,7 +243,40 @@ export function createHud(ctx: SwCtx): HudLayer {
     },
     icon(ICON_PAUSE),
   );
-  const turn = h('div', { class: 'sw-hud sw-turn' }, turnText, pauseBtn);
+  // Always reachable (beside pause): one tap mutes everything. Hidden with no audio handle.
+  const muteBtn = h('button', {
+    class: 'sw-hb sw-hb--ghost',
+    type: 'button',
+    on: {
+      click: () => {
+        if (!audio) return;
+        audio.setMuted(!audio.muted);
+        renderMute();
+      },
+    },
+  });
+  let muteShown: boolean | null = null;
+  function renderMute(): void {
+    if (!audio) {
+      muteBtn.hidden = true;
+      return;
+    }
+    if (audio.muted === muteShown) return;
+    muteShown = audio.muted;
+    muteBtn.replaceChildren(icon(muteShown ? ICON_MUTED : ICON_SOUND));
+    muteBtn.setAttribute(
+      'aria-label',
+      muteShown ? 'Sound off. Tap to turn on' : 'Sound on. Tap to mute',
+    );
+    muteBtn.setAttribute('aria-pressed', String(muteShown));
+  }
+  renderMute();
+  const turn = h(
+    'div',
+    { class: 'sw-hud sw-turn' },
+    turnText,
+    h('div', { class: 'sw-turn__btns' }, muteBtn, pauseBtn),
+  );
 
   // ---- Wright cards ----
   const units = h('div', { class: 'sw-hud sw-units' });
@@ -462,6 +513,9 @@ export function createHud(ctx: SwCtx): HudLayer {
         card ? weatherEffect(card) : 'The Almanac draws at the start of each turn.',
       ),
       h('p', { class: 'sw-panel__note' }, WEATHER_WHEN),
+      card && weatherTip(card.kind)
+        ? h('p', { class: 'sw-panel__note' }, `Tip: ${weatherTip(card.kind)}`)
+        : '',
       h('p', { class: 'sw-panel__note' }, nextCardLine(card, b?.almanac.wideNext ?? false)),
       h(
         'div',
@@ -506,11 +560,49 @@ export function createHud(ctx: SwCtx): HudLayer {
     const resume = () => {
       closePanel();
     };
+    const sound: HTMLElement[] = [];
+    if (audio) {
+      const mute = h('button', { class: 'sw-hb', type: 'button' });
+      const showMute = () => {
+        mute.textContent = audio.muted ? 'Sound off' : 'Sound on';
+        mute.setAttribute('aria-pressed', String(audio.muted));
+        renderMute();
+      };
+      mute.addEventListener('click', () => {
+        audio.setMuted(!audio.muted);
+        showMute();
+      });
+      showMute();
+      sound.push(
+        h('div', { class: 'sw-seg' }, h('span', { class: 'sw-seg__label' }, 'Sound'), mute),
+      );
+      const buses: [HudBus, string][] = [
+        ['master', 'Volume'],
+        ['music', 'Music'],
+        ['sfx', 'Effects'],
+      ];
+      for (const [bus, label] of buses) {
+        const input = h('input', {
+          class: 'sw-vol',
+          type: 'range',
+          min: '0',
+          max: '100',
+          step: '5',
+          value: String(Math.round(audio.volume(bus) * 100)),
+          'aria-label': label,
+        }) as HTMLInputElement;
+        input.addEventListener('input', () => audio.setVolume(bus, Number(input.value) / 100));
+        sound.push(
+          h('label', { class: 'sw-seg' }, h('span', { class: 'sw-seg__label' }, label), input),
+        );
+      }
+    }
     const content = h(
       'div',
       { class: 'sw-panel' },
       h('h2', { class: 'sw-panel__title' }, 'Paused'),
       h('div', { class: 'sw-seg' }, h('span', { class: 'sw-seg__label' }, 'Drowned act'), one, two),
+      ...sound,
       h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),
       h(
         'div',
@@ -774,7 +866,11 @@ export function createHud(ctx: SwCtx): HudLayer {
       flag(c.state, 'ready', state === 'ready' || state === 'moved');
       attr(c.el, 'data-state', state);
       attr(c.el, 'aria-pressed', String(sel.unit === id));
-      attr(c.el, 'aria-label', `${WRIGHT_NAME[id]}, ${hp} of 3 health, ${st.toLowerCase()}`);
+      attr(
+        c.el,
+        'aria-label',
+        `${WRIGHT_NAME[id]}, ${hp} of ${u?.maxHp ?? 3} health, ${st.toLowerCase()}`,
+      );
       disable(c.el, !u || busy);
       const ups = b.upgrades.filter((x) => UPGRADE_WRIGHT[x] === id).map((x) => UPGRADE_NAME[x]);
       const kit = WRIGHT_ABILITIES[id].map((a) => ABILITY_NAME[a]).join(' · ');
