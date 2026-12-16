@@ -1,5 +1,6 @@
 /**
- * `?scene=units`: the unit gallery. Every wright and Drowned on a slate tile of a full 8 × 8
+ * `?scene=units`: the unit gallery. Every wright and Drowned (and the Engine, the Maelstrom's
+ * second phase) on a slate tile of a full 8 × 8
  * board, under the board's lighting and camera, so each one is seen at the size it plays at
  * (a tile is about 45–60 px wide on a phone in landscape).
  *
@@ -26,11 +27,13 @@ import { linearRgb, PALETTE } from '../../game/palette';
 import type { DevRoutes } from '../../game/routes';
 import { lin4, UNIT_HEX } from '../../render/units/colors';
 import {
+  BIG_KINDS,
+  buildKinds,
   createUnitModels,
   facingOf,
-  UNIT_KINDS,
+  MODEL_KINDS,
+  type ModelKind,
   UNIT_POSES,
-  type UnitKind,
   type UnitPose,
 } from '../../render/units/index';
 
@@ -42,18 +45,24 @@ const MARGIN = 0.06;
 const SEA_Y = -0.7;
 const wx = (x: number) => x - SIZE / 2 + 0.5;
 
-/** Where each unit stands (tile x, z); the Maelstrom's is the corner of its 2 × 2. */
-const SPOTS: Record<UnitKind, [number, number]> = {
+/**
+ * Where each model stands (tile x, z); a big one's is the corner of its 2 × 2. Every model kind
+ * is here, the Engine (the Maelstrom's second phase) included, so a new kind fails to compile
+ * until it has a spot.
+ */
+const SPOTS: Record<ModelKind, [number, number]> = {
   wren: [1, 1],
   osric: [3, 1],
   hesper: [5, 1],
-  beetle: [1, 3],
-  spitter: [3, 3],
-  shellback: [5, 3],
-  siphon: [1, 5],
-  tidecaller: [3, 5],
-  maelstrom: [5, 5],
+  beetle: [7, 1],
+  spitter: [1, 3],
+  shellback: [3, 3],
+  siphon: [5, 3],
+  tidecaller: [7, 3],
+  maelstrom: [1, 5],
+  engine: [4, 5],
 };
+const isBig = (k: ModelKind): boolean => BIG_KINDS.includes(k);
 
 const lin3 = (hex: string, k = 1): [number, number, number] => {
   const c = linearRgb(hex);
@@ -130,11 +139,13 @@ export default function unitsGallery(
   tiles.set(tiles.count, t, { tint: lin4(PALETTE.deepSea), emissive: 0.6, castShadow: false });
 
   // ── Units ───────────────────────────────────────────────────────────────────────────────────
-  const centre = (k: UnitKind): [number, number] => {
+  const centre = (k: ModelKind): [number, number] => {
     const [x, z] = SPOTS[k];
-    return k === 'maelstrom' ? [wx(x) + 0.5, wx(z) + 0.5] : [wx(x), wx(z)];
+    return isBig(k) ? [wx(x) + 0.5, wx(z) + 0.5] : [wx(x), wx(z)];
   };
-  for (const k of UNIT_KINDS) {
+  // Measured heights, for the close view's frame.
+  const kinds = buildKinds();
+  for (const k of MODEL_KINDS) {
     units.add(k, k);
     const [x, z] = centre(k);
     units.place(k, x, 0, z, Number(q.get('yaw') ?? facingOf('S')));
@@ -172,7 +183,7 @@ export default function unitsGallery(
   ];
   camera.lookAt(eye, [0, 0, 0]);
   const proj = mat4.create();
-  let focus: UnitKind | null = null;
+  let focus: ModelKind | null = null;
   const BAR_PX = 104;
   const fitCamera = () => {
     const w = surface.canvas.clientWidth || innerWidth;
@@ -191,12 +202,12 @@ export default function unitsGallery(
     let yBottom = SEA_Y;
     if (focus) {
       const [fx, fz] = centre(focus);
-      const r = focus === 'maelstrom' ? 1.05 : 0.6;
+      const r = isBig(focus) ? 1.05 : 0.6;
       cx0 = fx - r;
       cx1 = fx + r;
       cz0 = fz - r;
       cz1 = fz + r;
-      yTop = focus === 'maelstrom' ? 0.8 : 1.4;
+      yTop = Math.max(0.8, Math.min(1.6, kinds[focus].extent.maxY + 0.05));
       yBottom = -0.1;
     }
     for (const x of [cx0, cx1])
@@ -235,7 +246,7 @@ export default function unitsGallery(
   let acc = 0;
   let frames = 0;
 
-  const targets = (): readonly UnitKind[] => (focus ? [focus] : UNIT_KINDS);
+  const targets = (): readonly ModelKind[] => (focus ? [focus] : MODEL_KINDS);
   const doPose = (p: UnitPose) => {
     for (const k of targets()) units.pose(k, p);
   };
@@ -308,8 +319,8 @@ export default function unitsGallery(
           applyLook();
         }),
         button('next', 'Next', () => {
-          const i = focus ? UNIT_KINDS.indexOf(focus) : -1;
-          focus = UNIT_KINDS[(i + 1) % UNIT_KINDS.length]!;
+          const i = focus ? MODEL_KINDS.indexOf(focus) : -1;
+          focus = MODEL_KINDS[(i + 1) % MODEL_KINDS.length]!;
           applyLook();
         }),
       );
@@ -321,8 +332,8 @@ export default function unitsGallery(
       }
       root.append(style, info, name, bar);
       ctx.ui.layers.panels.append(root);
-      const close = q.get('close') as UnitKind | null;
-      if (close && UNIT_KINDS.includes(close)) focus = close;
+      const close = q.get('close') as ModelKind | null;
+      if (close && MODEL_KINDS.includes(close)) focus = close;
       const pose = q.get('pose') as UnitPose | null;
       if (pose && UNIT_POSES.includes(pose)) doPose(pose);
       applyLook();
@@ -339,7 +350,7 @@ export default function unitsGallery(
     update(dt) {
       if (spin) {
         yaw += dt * 0.6;
-        for (const k of UNIT_KINDS) units.face(k, yaw, 0);
+        for (let i = 0; i < MODEL_KINDS.length; i++) units.face(MODEL_KINDS[i]!, yaw, 0);
       }
       units.update(dt);
       acc += dt;

@@ -58,7 +58,7 @@ import {
 import { AFFINE_FLOATS, affine, mul, pivotTrs, trs } from './affine';
 import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
-import { buildKinds, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
+import { BIG_KINDS, buildKinds, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
 
 export {
@@ -120,6 +120,12 @@ export interface UnitModels {
   busy(id: string): boolean;
   hitBox(id: string, min: number[], max: number[]): boolean;
   glowPoint(id: string, out: number[]): number;
+  /**
+   * Fade a unit toward `alpha` (1 opaque) over ~0.15 s: the board fades a model standing in
+   * front of something it must keep readable (critic P1-6). A faded unit draws blended, without
+   * a shadow, and keeps its glow.
+   */
+  setFade(id: string, alpha: number): void;
   silhouette: boolean;
   readonly drawCalls: number;
   readonly triangles: number;
@@ -191,6 +197,11 @@ interface Rec {
   mired: boolean;
   charge: number;
   freezeK: number;
+  /** Occlusion fade: current alpha and its goal (1 opaque). */
+  fade: number;
+  fadeTo: number;
+  /** A 2 × 2 kind (the Maelstrom, the Engine). */
+  big: boolean;
   mireK: number;
   chargeK: number;
   // Per-frame output.
@@ -201,8 +212,16 @@ interface Rec {
   out: AnimOut;
 }
 
+interface Instances {
+  matrices: Float32Array;
+  params: Float32Array;
+  count: number;
+}
+
 interface Group {
   mesh: Mesh;
+  /** The faded instances of this group (blended). */
+  faded: Instances;
   joint: number;
   glow: number;
   power: number;
@@ -247,6 +266,14 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     metallic: 0,
     alphaMode: 'blend',
   });
+  // A unit faded so what stands behind it reads (occlusion): the same look, blended.
+  const ghost: Material = createStandardMaterial(renderer, {
+    label: 'units-faded',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 0.82,
+    metallic: 0,
+    alphaMode: 'blend',
+  });
 
   const groups: Record<ModelKind, Group[]> = {} as Record<ModelKind, Group[]>;
   const meshes: Mesh[] = [];
@@ -263,6 +290,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         matrices: new Float32Array(cap * AFFINE_FLOATS),
         params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
         count: 0,
+        faded: {
+          matrices: new Float32Array(cap * AFFINE_FLOATS),
+          params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
+          count: 0,
+        },
       };
     });
   }
@@ -366,6 +398,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         mired: false,
         charge: 0,
         freezeK: 0,
+        fade: 1,
+        fadeTo: 1,
+        big: BIG_KINDS.includes(kind),
         mireK: 0,
         chargeK: 0,
         root: affine(),
@@ -520,7 +555,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       const r = recs.get(id);
       if (!r?.placed || r.dead) return false;
       const e = r.spec.extent;
-      const rad = Math.min(e.radius, r.kind === 'maelstrom' ? 1 : 0.55);
+      const rad = Math.min(e.radius, r.big ? 1 : 0.55);
       min[0] = r.x - rad;
       min[1] = r.y + e.minY;
       min[2] = r.z - rad;
@@ -545,6 +580,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       return strength * (1 - 0.7 * r.freezeK);
     },
 
+    setFade(id, alpha) {
+      const r = recs.get(id);
+      if (r) r.fadeTo = clamp01(alpha);
+    },
+
     update(dt) {
       const d = Math.min(dt, 0.1);
       for (let i = 0; i < live.length; i++) step(live[i]!, d);
@@ -556,7 +596,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       // Indexed loops throughout: for-of iterators cost ~5 KB a frame here (perf lane).
       for (let ki = 0; ki < MODEL_KINDS.length; ki++) {
         const gl = groups[MODEL_KINDS[ki]!];
-        for (let gi = 0; gi < gl.length; gi++) gl[gi]!.count = 0;
+        for (let gi = 0; gi < gl.length; gi++) {
+          gl[gi]!.count = 0;
+          gl[gi]!.faded.count = 0;
+        }
       }
       shell.count = 0;
       mire.count = 0;
@@ -577,19 +620,22 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           tint[1] = (1 - 0.12 * f) * (1 + flash * 0.9);
           tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
         }
-        tint[3] = 1;
+        const faded = !sil && r.fade < 0.985;
+        tint[3] = faded ? r.fade : 1;
+        ip.castShadow = !faded;
         for (let gi = 0; gi < gs.length; gi++) {
           const g = gs[gi]!;
-          const i = g.count++;
+          const into: Instances = faded ? g.faded : g;
+          const i = into.count++;
           for (let k = 0; k < AFFINE_FLOATS; k++) {
-            g.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
+            into.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
           }
           ip.emissive = sil || g.power === 0 ? 0 : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f);
-          writeInstanceParams(g.params, i * INSTANCE_PARAM_FLOATS, ip);
+          writeInstanceParams(into.params, i * INSTANCE_PARAM_FLOATS, ip);
         }
         const e = r.spec.extent;
         if (f > 0.01) {
-          const w = Math.min(e.radius * 2 + 0.12, r.kind === 'maelstrom' ? 2 : 1.05);
+          const w = Math.min(e.radius * 2 + 0.12, r.big ? 2 : 1.05);
           const h = (e.maxY - Math.max(0, e.minY)) * 1.08 + 0.06;
           const s = 0.6 + 0.4 * f;
           trs(tmp, r.x, r.y + h * 0.5 * s - 0.02, r.z, 0, r.yaw + 0.4, 0, w * s, h * s, w * s);
@@ -600,7 +646,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           shell.count++;
         }
         if (r.mireK > 0.01 && !sil) {
-          const w = Math.min(e.radius * 2 + 0.1, r.kind === 'maelstrom' ? 1.9 : 0.95);
+          const w = Math.min(e.radius * 2 + 0.1, r.big ? 1.9 : 0.95);
           const s = r.mireK;
           trs(tmp, r.x, r.y + 0.01, r.z, 0, 0, 0, w * s, 0.6, w * s);
           mire.matrices.set(tmp, mire.count * AFFINE_FLOATS);
@@ -612,10 +658,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         const gl = groups[MODEL_KINDS[ki]!];
         for (let gi = 0; gi < gl.length; gi++) {
           const g = gl[gi]!;
-          if (g.count === 0) continue;
-          frame.meshes(g.mesh, solid, g);
-          draws++;
-          tris += g.triangles * g.count;
+          if (g.count > 0) {
+            frame.meshes(g.mesh, solid, g);
+            draws++;
+            tris += g.triangles * g.count;
+          }
+          if (g.faded.count > 0) {
+            frame.meshes(g.mesh, ghost, g.faded);
+            draws++;
+            tris += g.triangles * g.faded.count;
+          }
         }
       }
       if (mire.count > 0) {
@@ -659,6 +711,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     // Status easing.
     r.freezeK = clamp01(r.freezeK + (r.frozen ? dt : -dt) * 5);
     r.mireK = clamp01(r.mireK + (r.mired ? dt : -dt) * 4);
+    // Occlusion fade: ~0.15 s either way, quick but seen.
+    const fd = r.fadeTo - r.fade;
+    r.fade = Math.abs(fd) <= dt * 6 ? r.fadeTo : r.fade + Math.sign(fd) * dt * 6;
     r.chargeK += (r.charge - r.chargeK) * Math.min(1, dt * 6);
     const frozen = r.frozen;
     // Facing.

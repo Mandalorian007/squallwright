@@ -6,10 +6,20 @@
  * Colour rules (docs/design.md): signal orange only for an enemy hit on a tile; charge for your
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
-import type { AlmanacCard, Coord, Dir, GameEvent, Intent, Preview } from '../rules/types';
+import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import type { Assets } from './assets';
 import { GLOW, HEX, lin } from './colors';
 import type { Drawer, Rgba } from './draw';
+import {
+  type Attacker,
+  DIG,
+  DIR_X,
+  DIR_Y,
+  type HitSink,
+  intentPointer,
+  intentTiles,
+  type Pointer,
+} from './intents';
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
 
@@ -36,9 +46,6 @@ const C = {
   pipKeep: lin(HEX.whitewash, 1),
   tide: lin(HEX.tide, 0.5, 2),
 };
-
-const DIR_X: Record<Dir, number> = { N: 0, E: 1, S: 0, W: -1 };
-const DIR_Y: Record<Dir, number> = { N: -1, E: 0, S: 1, W: 0 };
 
 /** The camera's yaw: an upright mark turned by it faces the camera. */
 const YAW = Math.PI / 4;
@@ -365,54 +372,40 @@ export class Overlays {
     d.mesh(a.target, a.mark, wx, wy, wz, 1, 1, 1, YAW, C.signal, 1, glow, false);
   }
 
+  /**
+   * One intent, from the table in intents.ts: every tile it hits gets a hit mark, a tile it digs
+   * gets a tide hatch as well (it will turn to water), and its pointer draws as an arrow or a
+   * lob arc. No allocation: the sink and the scratch attacker and pointer live on the class.
+   */
   private intent(d: Drawer, u: UnitView, it: Intent, time: number, pulse: number): void {
-    const ux = Math.round(u.x);
-    const uy = Math.round(u.y);
-    switch (it.kind) {
-      case 'melee': {
-        const tx = ux + it.dx;
-        const ty = uy + it.dy;
-        this.hitTile(d, tx, ty, pulse);
-        const sx = Math.max(ux, Math.min(ux + u.size - 1, tx));
-        const sy = Math.max(uy, Math.min(uy + u.size - 1, ty));
-        this.arrow(d, sx, sy, tx, ty, C.signal, GLOW.signal, 0.5);
-        break;
-      }
-      case 'lob': {
-        this.hitTile(d, it.x, it.y, pulse);
-        this.lobArc(d, u.x, u.y, it.x, it.y, time);
-        break;
-      }
-      case 'flood': {
-        for (let j = 0; j < 4; j++) this.hitTile(d, it.x + (j & 1), it.y + (j >> 1), pulse);
-        break;
-      }
-      case 'pull': {
-        for (let yy = uy - 1; yy <= uy + u.size; yy++) {
-          for (let xx = ux - 1; xx <= ux + u.size; xx++) {
-            const inside = xx >= ux && yy >= uy && xx < ux + u.size && yy < uy + u.size;
-            if (!inside) this.hitTile(d, xx, yy, pulse);
-          }
-        }
-        break;
-      }
-      case 'line': {
-        const dx = DIR_X[it.dir];
-        const dy = DIR_Y[it.dir];
-        // The line starts next to the footprint on the side it faces.
-        const sx = dx > 0 ? ux + u.size - 1 : ux;
-        const sy = dy > 0 ? uy + u.size - 1 : uy;
-        for (let k = 1; k <= it.length; k++) this.hitTile(d, sx + dx * k, sy + dy * k, pulse);
-        this.arrow(d, sx, sy, sx + dx, sy + dy, C.signal, GLOW.signal, 0.5);
-        break;
-      }
-      case 'strikes': {
-        for (let k = 0; k < it.tiles.length; k++)
-          this.hitTile(d, it.tiles[k]!.x, it.tiles[k]!.y, pulse);
-        break;
-      }
-    }
+    const at = this.attacker;
+    at.x = Math.round(u.x);
+    at.y = Math.round(u.y);
+    at.size = u.size;
+    at.fx = u.x;
+    at.fy = u.y;
+    this.sinkD = d;
+    this.sinkPulse = pulse;
+    intentTiles(at, it, this.sink);
+    this.sinkD = null;
+    const p = this.pointer;
+    if (!intentPointer(at, it, p)) return;
+    if (p.kind === 'arc') this.lobArc(d, p.ax, p.ay, p.bx, p.by, time);
+    else this.arrow(d, p.ax, p.ay, p.bx, p.by, C.signal, GLOW.signal, 0.5);
   }
+
+  private readonly attacker: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
+  private readonly pointer: Pointer = { kind: 'arrow', ax: 0, ay: 0, bx: 0, by: 0 };
+  private sinkD: Drawer | null = null;
+  private sinkPulse = 0;
+  private readonly sink: HitSink = (x, y, flags) => {
+    const d = this.sinkD;
+    if (!d) return;
+    this.hitTile(d, x, y, this.sinkPulse);
+    if (flags & DIG && this.model.tile(x, y)?.kind === 'ground') {
+      this.flat(d, 'hatch', x, y, C.tide, 0, 0.8, 0.006);
+    }
+  };
 
   /**
    * A dashed signal parabola from the spitter's nozzle to tile (bx, by), ending on the hit

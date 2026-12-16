@@ -31,6 +31,7 @@ import {
   WATER_Y,
 } from './layout';
 import type { BoardModel } from './model';
+import { TERRAIN_FADE } from './occlusion';
 
 /** The column bottoms sink into the sea. */
 const BASE_Y = SEA_Y + 0.25;
@@ -63,6 +64,8 @@ const LAMP = lin3(HEX.lamp, 1);
 export class Terrain {
   /** House tiles the shown preview hits, once per hit (set from the overlays; may repeat). */
   previewHits: readonly Coord[] = [];
+  /** Occlusion fade per tile, 0..1 (occlusion.ts); null for none. */
+  fade: Float32Array | null = null;
   /** 1 normally, 0 under reduced motion: scales the hit house's shake (the flash stays). */
   motion = 1;
   /** Scratch tint for a window the preview would put out (no per-frame allocation). */
@@ -158,15 +161,19 @@ export class Terrain {
     d.receiveShadow = true;
 
     const m = this.model;
-    const ghost = see > 0.001;
-    const alpha = 1 - 0.78 * see;
-    const solid = ghost ? a.ghost : a.solid;
+    const fade = this.fade;
     this.lampCount = 0;
     for (let y = 0; y < m.h; y++) {
       for (let x = 0; x < m.w; x++) {
         const tile = m.tiles[y * m.w + x]!;
         const wx = this.space.wx(x);
         const wz = this.space.wz(y);
+        // See-through fades every hill and house; occlusion fades only the ones in the way.
+        const occ = fade ? (fade[y * m.w + x] ?? 0) * TERRAIN_FADE : 0;
+        const tsee = Math.max(see, occ);
+        const ghost = tsee > 0.001;
+        const alpha = 1 - 0.78 * tsee;
+        const solid = ghost ? a.ghost : a.solid;
         switch (tile.kind) {
           case 'water': {
             const bob = Math.sin(time * 1.1 + x * 0.9 + y * 0.7) * 0.018;
@@ -257,7 +264,7 @@ export class Terrain {
             break;
           }
           case 'house':
-            this.house(d, x, y, wx, wz, tile.hits, tile.shake, time, see);
+            this.house(d, x, y, wx, wz, tile.hits, tile.shake, time, tsee, see > 0.001);
             break;
           default:
             break;
@@ -276,6 +283,8 @@ export class Terrain {
     shake: number,
     time: number,
     see: number,
+    /** Seeing through (lit windows go too); an occlusion fade keeps them. */
+    through: boolean,
   ): void {
     const a = this.a;
     const ghost = see > 0.001;
@@ -350,7 +359,7 @@ export class Terrain {
       const pz = side ? wz + o : wz + w / 2 + 0.006;
       const sx = side ? 0.012 : 0.12;
       const sz = side ? 0.12 : 0.012;
-      if (ghost && on) continue;
+      if (through && on) continue;
       d.mesh(
         a.cube,
         on ? a.solid : mat,
@@ -367,7 +376,7 @@ export class Terrain {
         false,
       );
     }
-    if (this.lampCount < MAX_LAMPS && lit > 0 && !ghost) {
+    if (this.lampCount < MAX_LAMPS && lit > 0 && !through) {
       const l = this.lamps[this.lampCount++]!;
       const p = l.position as Float32Array;
       p[0] = wx0 + 0.5;

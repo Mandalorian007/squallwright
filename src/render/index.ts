@@ -26,6 +26,7 @@ import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
+import { Occlusion, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
 import { Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
@@ -150,6 +151,8 @@ export function createRender(ctx: SwCtx): BoardView {
   const units: UnitModels = createUnitModels(renderer);
   const overlays = new Overlays(assets, model, space);
   const playback = new Playback(model);
+  const occl = new Occlusion(model);
+  terrain.fade = occl.tileFade;
   const lights = new Lights();
   lights.ambient.set(AMBIENT);
   lights.sun.direction = [-0.42, -0.7, -0.58];
@@ -243,6 +246,28 @@ export function createRender(ctx: SwCtx): BoardView {
     return a + (b - a) * fx + (c - a) * fy;
   };
 
+  /** A unit's box for the occlusion pass: its model's measured box, or the stand-in's. */
+  const unitBox = (u: UnitView, out: UnitBox): boolean => {
+    out.cx = space.wx(u.x) + (u.size - 1) / 2;
+    out.cz = space.wz(u.y) + (u.size - 1) / 2;
+    if (units.has(u.id)) {
+      if (!units.hitBox(u.id, boxMin, boxMax)) return false;
+      const half = Math.max((boxMax[0]! - boxMin[0]!) / 2, (boxMax[2]! - boxMin[2]!) / 2);
+      out.r = Math.min(Math.max(0.25, half), 0.4 * u.size);
+      out.y0 = Math.max(boxMin[1]!, feetAt(u) + u.lift);
+      out.y1 = boxMax[1]!;
+      return true;
+    }
+    const box = u.side === 'wright' ? WRIGHT_BOX : DROWNED_BOX;
+    const k = u.size === 2 ? 1.6 : 1;
+    out.r = box.r * k + (u.size - 1) * 0.3;
+    out.y0 = feetAt(u) + u.lift;
+    out.y1 = out.y0 + box.h * k;
+    return true;
+  };
+  /** A unit faded for occlusion (it loses picks to what stands behind it). */
+  const fadedUnit = (i: number): boolean => i < occl.unitFade.length && occl.unitFade[i]! > 0.5;
+
   // ── Picking ──────────────────────────────────────────────────────────────────────────────
   /** Ray vs axis-aligned box; the entry distance or -1. */
   const rayBox = (
@@ -324,11 +349,15 @@ export function createRender(ctx: SwCtx): BoardView {
     if (!cam.rayAt(px, py)) return null;
     let bestT = Infinity;
     let hitUnit: UnitView | null = null;
+    // A unit faded for occlusion only wins when no unfaded unit is under the tap.
+    let fadedT = Infinity;
+    let fadedHit: UnitView | null = null;
     let hx = -1;
     let hy = -1;
     // Units first: their silhouettes stand over the tiles (D-010). Seeing through, none.
     if (see < 0.5) {
-      for (const u of model.units) {
+      for (let i = 0; i < model.units.length; i++) {
+        const u = model.units[i]!;
         if (u.gone || u.alpha < 0.3) continue;
         let t: number;
         if (units.has(u.id) && units.hitBox(u.id, boxMin, boxMax)) {
@@ -350,10 +379,20 @@ export function createRender(ctx: SwCtx): BoardView {
           const fy = feetAt(u) + u.lift;
           t = rayBox(cx - r, fy, cz - r, cx + r, fy + box.h * k, cz + r);
         }
-        if (t >= 0 && t < bestT) {
+        if (t < 0) continue;
+        if (fadedUnit(i)) {
+          if (t < fadedT) {
+            fadedT = t;
+            fadedHit = u;
+          }
+        } else if (t < bestT) {
           bestT = t;
           hitUnit = u;
         }
+      }
+      if (!hitUnit && fadedHit) {
+        hitUnit = fadedHit;
+        bestT = fadedT;
       }
     }
     // Tiles: each column from the sea (chasms: a lid at land height) to its solid top.
@@ -361,7 +400,8 @@ export function createRender(ctx: SwCtx): BoardView {
     for (let y = 0; y < model.h; y++) {
       for (let x = 0; x < model.w; x++) {
         const tile = model.tile(x, y)!;
-        const top = solidTop(tile.kind, see >= 0.5);
+        // A hill or house faded for occlusion is see-through to taps as well.
+        const top = solidTop(tile.kind, see >= 0.5 || occl.tileFade[y * model.w + x]! > 0.5);
         const bottom = tile.kind === 'chasm' ? LAND_Y - 0.02 : SEA_Y;
         const wx = space.wx(x);
         const wz = space.wz(y);
@@ -510,7 +550,8 @@ export function createRender(ctx: SwCtx): BoardView {
       if (see < 0.5 && units.has(u.id)) continue;
       const cx = space.wx(u.x) + (u.size - 1) / 2;
       const cz = space.wz(u.y) + (u.size - 1) / 2;
-      drawUnit(drawer, assets, u, cx, feetAt(u) + u.lift, cz, Math.max(ghost, 0.5 * see), time);
+      const occ = i < occl.unitFade.length ? occl.unitFade[i]! * 0.88 : 0;
+      drawUnit(drawer, assets, u, cx, feetAt(u) + u.lift, cz, Math.max(ghost, occ), time);
     }
   };
 
@@ -613,6 +654,18 @@ export function createRender(ctx: SwCtx): BoardView {
       const k = 1 - Math.exp(-14 * dt);
       see += (seeTo - see) * k;
       if (Math.abs(see - seeTo) < 1e-3) see = seeTo;
+      // Occlusion: fade what stands in front of a unit or a threatened tile (critic P1-6).
+      if (model.w > 0) {
+        occl.enabled = seeTo === 0;
+        occl.update(dt, cam.currentPitch, unitBox, overlays.cueTiles);
+        const us = model.units;
+        for (let i = 0; i < us.length; i++) {
+          const u = us[i]!;
+          if (!units.has(u.id)) continue;
+          const f = i < occl.unitFade.length ? occl.unitFade[i]! : 0;
+          units.setFade(u.id, 1 - f * (1 - UNIT_FADE_ALPHA));
+        }
+      }
     },
 
     render(frame: Frame, _alpha: number): void {
