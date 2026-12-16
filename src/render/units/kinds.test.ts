@@ -18,7 +18,7 @@ describe('unit silhouettes', () => {
       const e = kinds[k].extent;
       console.log(
         k.padEnd(11),
-        `h ${e.maxY.toFixed(2)} w ${(e.maxX - e.minX).toFixed(2)} d ${(e.maxZ - e.minZ).toFixed(2)}`,
+        `y ${e.minY.toFixed(2)} h ${e.maxY.toFixed(2)} w ${(e.maxX - e.minX).toFixed(2)} d ${(e.maxZ - e.minZ).toFixed(2)}`,
         `x ${e.minX.toFixed(2)}..${e.maxX.toFixed(2)} z ${e.minZ.toFixed(2)}..${e.maxZ.toFixed(2)} r ${e.radius.toFixed(2)} tris ${e.triangles} groups ${kinds[k].def.groups.length}`,
       );
     }

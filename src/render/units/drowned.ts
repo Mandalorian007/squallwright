@@ -230,15 +230,15 @@ export function buildShellback(): ModelDef {
 
   b.ball(hull, C.drownedBody, { at: [0, 0.12, 0], size: [0.72, 0.16, 0.8] });
   // The hull: keel up, strakes along its sides, crusted with barnacles.
-  b.ball(hull, C.bone, { at: [0, 0.2, 0], size: [0.84, 0.48, 0.88] }, 1);
+  b.ball(hull, C.bone, { at: [0, 0.24, 0], size: [0.84, 0.46, 0.88] }, 1);
   for (const [y, w] of [
     [0.17, 0.85],
     [0.29, 0.72],
   ] as const) {
     b.ring(hull, C.rust, { at: [0, y, 0], size: [1, 1, 1.05] }, w / 2, 0.018, 16);
   }
-  b.box(hull, C.wood, { at: [0, 0.43, -0.02], size: [0.06, 0.05, 0.72] });
-  b.box(hull, C.iron, { at: [0, 0.45, 0.33], size: [0.05, 0.08, 0.06], rot: [0.5, 0, 0] });
+  b.box(hull, C.wood, { at: [0, 0.465, 0], size: [0.06, 0.05, 0.66] });
+  b.box(hull, C.iron, { at: [0, 0.47, 0.32], size: [0.05, 0.08, 0.06], rot: [0.5, 0, 0] });
   barnacles(b, hull, 9, 0, 0.22, -0.02, 0.36, 0.22, 0.4, 2);
   // A low head under the bow rim.
   b.ball(head, C.drownedBody, { at: [0, 0.12, 0.37], size: [0.3, 0.14, 0.16] });
@@ -251,12 +251,12 @@ export function buildShellback(): ModelDef {
       b.cyl(
         legs,
         C.drownedBody,
-        { at: [sx * 0.36, 0.06, z], size: [0.1, 0.16, 0.1], rot: [0, 0, sx * 0.6] },
+        { at: [sx * 0.36, 0.085, z], size: [0.1, 0.16, 0.1], rot: [0, 0, sx * 0.6] },
         0.45,
         0.6,
         5,
       );
-      b.ball(legs, C.iron, { at: [sx * 0.41, 0.02, z], size: [0.11, 0.05, 0.12] }, 0);
+      b.ball(legs, C.iron, { at: [sx * 0.41, 0.03, z], size: [0.11, 0.05, 0.12] }, 0);
     }
   }
   return b.build();
