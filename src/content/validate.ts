@@ -254,7 +254,10 @@ export function validateContent(raw: RawContent): ContentPack {
         if (seen.has(mid)) c.fail(q, `"${String(mid)}" is listed twice`);
         seen.add(mid);
         const m = maps[mid as string];
-        if (!m) return void c.fail(q, `"${String(mid)}" is not a map`);
+        if (!m) {
+          c.fail(q, `"${String(mid)}" is not a map`);
+          return;
+        }
         pooled.add(m.id);
         if (m.region !== id) c.fail(q, `"${m.id}" belongs to region "${m.region}"`);
         if (m.kind !== 'battle') c.fail(q, `"${m.id}" is a ${m.kind} map, not a battle`);
@@ -510,7 +513,10 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
     let ok = rows.length === BOARD;
     rows.forEach((r, y) => {
       const q = `${p}.rows[${y}]`;
-      if (typeof r !== 'string') return void (ok = c.fail(q, 'must be a string'));
+      if (typeof r !== 'string') {
+        ok = c.fail(q, 'must be a string');
+        return;
+      }
       if (r.length !== BOARD) ok = c.fail(q, `must be ${BOARD} tiles wide (is ${r.length})`);
       [...r].forEach((ch, x) => {
         if (!TILE_CODES.includes(ch))
@@ -564,9 +570,14 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
     if (!o) return;
     c.keys(o, q, ['def', 'x', 'y']);
     const def = units[o.def as string] as Obj | undefined;
-    if (!def) return void c.fail(`${q}.def`, `"${String(o.def)}" is not a unit`);
-    if (def.side !== 'drowned')
-      return void c.fail(`${q}.def`, `"${String(o.def)}" is a wright; wrights deploy`);
+    if (!def) {
+      c.fail(`${q}.def`, `"${String(o.def)}" is not a unit`);
+      return;
+    }
+    if (def.side !== 'drowned') {
+      c.fail(`${q}.def`, `"${String(o.def)}" is a wright; wrights deploy`);
+      return;
+    }
     if (def.boss === true) bosses++;
     if (typeof def.nextPhase === 'string') phased++;
     if (!c.int(o.x, `${q}.x`, 0, BOARD - 1) || !c.int(o.y, `${q}.y`, 0, BOARD - 1)) return;
@@ -591,7 +602,9 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
 
   // Turns and spawns.
   const sched = c.arr(m.spawnSchedule, `${p}.spawnSchedule`);
-  sched?.forEach((n, i) => c.int(n, `${p}.spawnSchedule[${i}]`, 0, BOARD));
+  sched?.forEach((n, i) => {
+    c.int(n, `${p}.spawnSchedule[${i}]`, 0, BOARD);
+  });
   const most = sched ? Math.max(0, ...sched.filter((n): n is number => typeof n === 'number')) : 0;
   if (most > zone.length)
     c.fail(`${p}.spawnZone`, `has ${zone.length} tiles but a turn marks ${most}`);
