@@ -63,6 +63,8 @@ const LAMP = lin3(HEX.lamp, 1);
 export class Terrain {
   /** House tiles the shown preview hits, once per hit (set from the overlays; may repeat). */
   previewHits: readonly Coord[] = [];
+  /** 1 normally, 0 under reduced motion: scales the hit house's shake (the flash stays). */
+  motion = 1;
   /** Scratch tint for a window the preview would put out (no per-frame allocation). */
   private readonly losing = new Float32Array(4);
   private readonly bodies: InstanceList;
@@ -279,7 +281,7 @@ export class Terrain {
     const ghost = see > 0.001;
     const alpha = 1 - 0.8 * see;
     const mat = ghost ? a.ghost : a.solid;
-    const s = shake > 0 ? Math.sin(time * 70) * 0.05 * shake : 0;
+    const s = shake > 0 ? Math.sin(time * 70) * 0.05 * shake * this.motion : 0;
     const wx = wx0 + s;
     const wz = wz0 - s * 0.5;
     const w = 0.62;

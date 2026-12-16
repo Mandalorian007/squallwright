@@ -15,6 +15,7 @@ import {
   type PointLight,
   type RenderCore,
 } from '@thunderclap-engine/engine/render';
+import { onReducedMotion, prefersReducedMotion } from '../game/a11y';
 import type { SwCtx } from '../game/engine';
 import { onResize, safeInsets } from '../game/mobile';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
@@ -139,6 +140,13 @@ export function createRender(ctx: SwCtx): BoardView {
   ctx.setCamera(cam.camera);
   const drawer = new Drawer();
   const terrain = new Terrain(renderer, assets, model, space);
+  // Reduced motion (a11y R4): the camera snaps to its goals and hit houses don't shake.
+  const setMotion = (reduced: boolean): void => {
+    cam.snap = reduced;
+    terrain.motion = reduced ? 0 : 1;
+  };
+  setMotion(prefersReducedMotion());
+  const offMotion = onReducedMotion(setMotion);
   const units: UnitModels = createUnitModels(renderer);
   const overlays = new Overlays(assets, model, space);
   const playback = new Playback(model);
@@ -687,6 +695,7 @@ export function createRender(ctx: SwCtx): BoardView {
 
     dispose(): void {
       offResize();
+      offMotion();
       playback.cancel();
       units.destroy();
       terrain.destroy();

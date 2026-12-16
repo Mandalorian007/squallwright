@@ -91,6 +91,8 @@ export class BoardCamera {
   /** CSS px at the free rect's top that the board's land keeps clear of (the banner band). */
   topBand = 0;
   private fb = -1;
+  /** Reduced motion: jump to each zoom and pan goal instead of easing. */
+  snap = false;
 
   constructor(private readonly space: BoardSpace) {
     const cam = Camera.perspective(1, 1, 1, 100);
@@ -250,7 +252,7 @@ export class BoardCamera {
   }
 
   update(dt: number): void {
-    const k = 1 - Math.exp(-EASE * dt);
+    const k = this.snap ? 1 : 1 - Math.exp(-EASE * dt);
     this.zoom += (this.zoomTo - this.zoom) * k;
     this.panX += (this.panXTo - this.panX) * k;
     this.panY += (this.panYTo - this.panY) * k;
