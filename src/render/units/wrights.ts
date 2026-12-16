@@ -15,6 +15,18 @@ import { type AnimIn, type AnimOut, jolt, nudge, release, resetPose, squash, win
 
 const HALF_PI = Math.PI / 2;
 
+/**
+ * Each wright stands on a flat disc in her identity colour, the same colour as the band on her
+ * HUD card (PALETTE.wren / osric / hesper, D-023), so at phone size the board and the cards
+ * agree on who is who (units4; critic3 tapped Osric for Wren). Matte and unlit: a material,
+ * never a light. An outline-coloured rim holds it off the moss.
+ */
+export const BASE_R = 0.3;
+function identityBase(b: ModelBuilder, root: number, hex: string): void {
+  b.cyl(root, hex, { at: [0, 0.008, 0], size: [BASE_R * 2, 0.016, BASE_R * 2] }, 0.5, 0.5, 20);
+  b.ring(root, C.outline, { at: [0, 0.01, 0] }, BASE_R, 0.014, 20);
+}
+
 // ── Wren ─────────────────────────────────────────────────────────────────────────────────────
 
 const W = { root: 0, legL: 1, legR: 2, torso: 3, head: 4, armR: 5, armL: 6, rod: 7 } as const;
@@ -22,6 +34,7 @@ const W = { root: 0, legL: 1, legR: 2, torso: 3, head: 4, armR: 5, armL: 6, rod:
 export function buildWren(): ModelDef {
   const b = new ModelBuilder();
   const root = b.joint('root', -1, 0, 0, 0);
+  identityBase(b, root, C.idWren);
   const legL = b.joint('legL', root, -0.07, 0.3, 0);
   const legR = b.joint('legR', root, 0.07, 0.3, 0);
   const torso = b.joint('torso', root, 0, 0.3, 0);
@@ -190,6 +203,7 @@ const FAN_R = 0.185;
 export function buildOsric(): ModelDef {
   const b = new ModelBuilder();
   const root = b.joint('root', -1, 0, 0, 0);
+  identityBase(b, root, C.idOsric);
   const legL = b.joint('legL', root, OX - 0.09, 0.28, 0);
   const legR = b.joint('legR', root, OX + 0.09, 0.28, 0);
   const torso = b.joint('torso', root, OX, 0.28, 0);
@@ -385,6 +399,7 @@ const HOOK = [0.12, 1.2, 0.06] as const;
 export function buildHesper(): ModelDef {
   const b = new ModelBuilder();
   const root = b.joint('root', -1, 0, 0, 0);
+  identityBase(b, root, C.idHesper);
   const torso = b.joint('torso', root, 0, 0.1, 0);
   const hem = b.joint('hem', torso, 0, 0.14, 0);
   const head = b.joint('head', torso, 0, 0.64, 0);

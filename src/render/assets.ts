@@ -200,13 +200,13 @@ export function createAssets(renderer: Renderer): Assets {
   const glossy = createStandardMaterial(renderer, {
     label: 'board-glossy',
     baseColorFactor: [1, 1, 1, 1],
-    roughness: 0.18,
+    roughness: 0.3,
     metallic: 0.05,
   });
   const sea = createStandardMaterial(renderer, {
     label: 'board-sea',
     baseColorFactor: [1, 1, 1, 1],
-    roughness: 0.12,
+    roughness: 0.35,
     metallic: 0.0,
   });
   const ghost = createStandardMaterial(renderer, {
