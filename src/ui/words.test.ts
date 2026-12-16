@@ -385,11 +385,11 @@ describe('the result panel (qa 9 to 12, 16)', () => {
   it('after the final it offers the end, not a place to stop', () => {
     const won = resultPanel('won', 'engineBroken', battle({ kind: 'final' }), run('won'), 1);
     expect(won.title).toBe('The Engine is broken');
-    expect(won.foot).toBeNull();
-    expect(won.go).toBe('See the end');
+    expect(won.foot).toBe('The coast holds. The run is won.');
+    expect(won.go).toBe('Continue');
     const lost = resultPanel('lost', 'wrightsDown', battle({ kind: 'final' }), run('lost'), 0);
     expect(lost.foot).toBe('The run ends here.');
-    expect(lost.go).toBe('See the end');
+    expect(lost.go).toBe('Continue');
   });
 
   it('claims "Saved" only for a standard run that goes on', () => {

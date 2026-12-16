@@ -812,13 +812,17 @@ export function resultPanel(
   const foot = !run
     ? null
     : over
-      ? run.stage === 'lost'
-        ? 'The run ends here.'
-        : null
+      ? !standard
+        ? null
+        : run.stage === 'lost'
+          ? 'The run ends here.'
+          : 'The coast holds. The run is won.'
       : standard && outcome === 'won'
         ? 'Saved. A good place to stop.'
         : null;
-  const go = over && standard ? 'See the end' : 'Continue';
+  // One word on the way out everywhere (the e2e suites and the daily card find it by name); the
+  // foot line is what says where it leads.
+  const go = 'Continue';
   return { ...words, stats, good, foot, go };
 }
 
