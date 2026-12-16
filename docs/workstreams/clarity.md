@@ -181,7 +181,7 @@ run, go back to the title and press New run.
   notes with the Next chip, the how-to cards from the title, the New-run ask and Keep my run, the
   opened Almanac card, the region map chips.
 - At 390×844: the how-to card and the Next chip.
-- e2e: see the hand-back report for the spec results.
+- e2e under the lock: battle, daily-play, run-flow, runwire, hud and hud4 specs, 40 passed. Other specs were not run.
 
 **Assumed, not seen on screen**
 - "Click" for mouse players, "won't move" and the banner rule: unit-tested only.
