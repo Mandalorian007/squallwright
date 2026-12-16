@@ -1191,11 +1191,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return n;
   }
 
-  /** No Drowned stands on the board (only spawn marks may be pending). */
+  /**
+   * No Drowned stands on the board and no shown mark is pending: nothing is left for a wright to
+   * kill or block (a mark hidden in Fog may still surface). With a shown mark, the confirm stays:
+   * a wright can still stand on it (situation 1).
+   */
   function noDrowned(): boolean {
     const b = battle();
     if (!b) return false;
     for (const u of b.units) if (u.side === 'drowned') return false;
+    for (const m of b.spawns) if (!m.hidden) return false;
     return true;
   }
 
@@ -1235,8 +1240,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
       return;
     }
-    // No Drowned on the board, only marks still to surface: nothing a wright does now can be
-    // wasted, so End turn needs no "can still act" confirm (squad8).
+    // No Drowned on the board and no shown mark: nothing a wright does now can be wasted, so End
+    // turn needs no "can still act" confirm (squad8).
     if (noDrowned()) {
       raiseEndHover(false);
       emit({ kind: 'endTurn' });

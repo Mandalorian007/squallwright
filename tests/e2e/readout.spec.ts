@@ -210,7 +210,8 @@ test.describe('previews on the pips (844×390)', () => {
     let ps = await plates(page);
     const beetle = byUnit(ps).get('B')!;
     expect(beetle.kill).toBe(true);
-    expect(beetle.pips).toEqual(['lose', 'lose']);
+    // Situation beetles start wounded, 2 of 3 HP: two pips the bolt takes, one already gone.
+    expect(beetle.pips).toEqual(['lose', 'lose', 'off']);
     // Nobody else is touched by this bolt.
     for (const p of ps) if (p.unit !== 'B') expect(p.losing).toBe(0);
     await shot(page, 'readout/e2e-preview-kill');
