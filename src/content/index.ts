@@ -28,7 +28,13 @@ import regions from './data/regions.json';
 import text from './data/text.json';
 import units from './data/units.json';
 import upgrades from './data/upgrades.json';
-import type { ContentPack, ContentText, MapEntry, RawContent } from './types';
+import {
+  type ContentPack,
+  type ContentText,
+  type MapEntry,
+  type RawContent,
+  STORY_REGION_IDS,
+} from './types';
 import { validateContent } from './validate';
 
 export type {
@@ -179,8 +185,17 @@ export function resultLine(
   return lines[(h >>> 0) % lines.length] ?? '';
 }
 
+/** Region bosses, one record page each. The page after them is the final's. */
+const REGION_PAGES = STORY_REGION_IDS.length - 1;
+
 /** A record page by how many region bosses the run has beaten (1 → the first page). */
 export function recordPage(text: Pick<ContentText, 'records'>, bossesBeaten: number) {
   const pages = text.records;
-  return pages[Math.min(Math.max(bossesBeaten, 1), pages.length) - 1] ?? null;
+  const n = Math.min(pages.length, REGION_PAGES);
+  return pages[Math.min(Math.max(bossesBeaten, 1), n) - 1] ?? null;
+}
+
+/** The last record page, found when the Engine breaks (after the three region pages). */
+export function finalPage(text: Pick<ContentText, 'records'>) {
+  return text.records[REGION_PAGES] ?? null;
 }
