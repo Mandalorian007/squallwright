@@ -1,11 +1,13 @@
 /**
- * The units: procedural 3D models of the three wrights and six Drowned, posed and drawn as
- * instanced batches. The board lane owns the RenderLayer and calls this.
+ * The units: procedural 3D models of the three wrights, six Drowned and four bosses, posed and
+ * drawn as instanced batches. The board lane owns the RenderLayer and calls this.
  *
  * ```ts
  * type UnitKind = 'wren' | 'osric' | 'hesper' | 'beetle' | 'spitter' | 'shellback' | 'siphon'
- *   | 'tidecaller' | 'maelstrom';
- * type UnitPose = 'idle' | 'move' | 'act' | 'hit' | 'die' | 'frozen' | 'mired' | 'fed';
+ *   | 'tidecaller' | 'maelstrom' | 'dredger' | 'anchor' | 'singer';
+ * type ModelKind = UnitKind | 'engine';
+ * type UnitPose = 'idle' | 'move' | 'act' | 'hit' | 'die' | 'frozen' | 'mired' | 'fed'
+ *   | 'wounded';
  * type MoveStyle = 'walk' | 'slide' | 'fall';
  *
  * function unitKindOf(def: string): UnitKind | null;   // a rules UnitDefId to a model
@@ -22,13 +24,15 @@
  *   moveTo(id, x, y, z, opts?: { secs?, style?, queue? }): number;  // seconds until it lands
  *   face(id, yaw, secs = 0.18): void;
  *   play(id, 'act' | 'hit' | 'die'): number;         // seconds the motion takes
- *   setStatus(id, { frozen?, mired?, charge? }): void;
+ *   setStatus(id, { frozen?, mired?, charge?, wounded? }): void;  // wounded: hp × 2 ≤ maxHp
  *   revive(id): void;                                // undo a die (undo, previews)
  *   pose(id, pose: UnitPose): number;                // gallery convenience
  *   setMarching(id, on): void;                       // walk in place
  *   busy(id): boolean;                               // moving or mid-motion
  *   hitBox(id, min: number[3], max: number[3]): boolean;
  *   glowPoint(id, out: number[3]): number;           // light strength 0 = none
+ *   chainPoint(id, out: number[3], end?: 'fore' | 'aft'): boolean; // where a drag chain leaves
+ *   chainPointToward(id, dx, dz, out: number[3]): boolean; // the Anchor's chain end facing (dx, dz)
  *   silhouette: boolean;                             // solid black, no glow (dev)
  *   readonly drawCalls: number;                      // batches issued last render
  *   readonly triangles: number;                      // triangles issued last render
@@ -39,8 +43,8 @@
  * ```
  *
  * World space follows the board: a tile is 1 × 1, rules (x, y) is world (x, z), and `y` is the
- * top of the tile the unit stands on. A 2 × 2 unit (the Maelstrom) is placed at the centre of
- * its footprint. Yaw 0 faces +z (rules S); `facingOf` maps the rest.
+ * top of the tile the unit stands on. A 2 × 2 unit (the Maelstrom, the Engine, the Anchor) is
+ * placed at the centre of its footprint. Yaw 0 faces +z (rules S); `facingOf` maps the rest.
  *
  * Cost: each kind is a few meshes, one per (joint, glow); every unit of a kind shares them, so
  * a frame issues one draw per mesh of each kind on the board, plus one for frozen shells and one
@@ -55,22 +59,28 @@ import {
   type InstanceParams,
   writeInstanceParams,
 } from '@thunderclap-engine/engine/render';
+import { motionScale, onReducedMotion } from '../../game/a11y/motion';
 import { AFFINE_FLOATS, affine, mul, pivotTrs, trs } from './affine';
 import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
-import { BIG_KINDS, buildKinds, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
+import { buildKinds, isBigKind, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
 
+export { ANCHOR_CHAIN_POINT, ANCHOR_CHAIN_POINTS } from './bosses';
 export {
   BIG_KINDS,
   buildKinds,
+  isBigKind,
   MODEL_KINDS,
   type ModelKind,
+  REGION_BOSS_KINDS,
   UNIT_KINDS,
+  UNIT_SCALE,
   type UnitKind,
 } from './kinds';
 
-export type UnitPose = 'idle' | 'move' | 'act' | 'hit' | 'die' | 'frozen' | 'mired' | 'fed';
+export type UnitPose =
+  'idle' | 'move' | 'act' | 'hit' | 'die' | 'frozen' | 'mired' | 'fed' | 'wounded';
 export const UNIT_POSES: readonly UnitPose[] = [
   'idle',
   'move',
@@ -80,6 +90,7 @@ export const UNIT_POSES: readonly UnitPose[] = [
   'frozen',
   'mired',
   'fed',
+  'wounded',
 ];
 
 export type MoveStyle = 'walk' | 'slide' | 'fall';
@@ -98,6 +109,11 @@ export interface UnitStatus {
   mired?: boolean;
   /** Siphon charge 0..2 (shown as the fed glow). */
   charge?: number;
+  /**
+   * At half HP or below (hp × 2 ≤ maxHp, R-12.x.0). The region bosses lean, crack and dim;
+   * other kinds ignore it.
+   */
+  wounded?: boolean;
 }
 
 export interface UnitModelsOptions {
@@ -121,11 +137,16 @@ export interface UnitModels {
   hitBox(id: string, min: number[], max: number[]): boolean;
   glowPoint(id: string, out: number[]): number;
   /**
-   * Fade a unit toward `alpha` (1 opaque) over ~0.15 s: the board fades a model standing in
-   * front of something it must keep readable (critic P1-6). A faded unit draws blended, without
-   * a shadow, and keeps its glow.
+   * Where one of the unit's chains leaves its model, in world space and posed: the Anchor's bow
+   * anchor ring (`fore`, toward its facing, the default) or its stern one (`aft`), which are
+   * `ANCHOR_CHAIN_POINTS` in model space. False for a kind with no chain, or unplaced.
    */
-  setFade(id: string, alpha: number): void;
+  chainPoint(id: string, out: number[], end?: 'fore' | 'aft'): boolean;
+  /**
+   * The chain end that leads toward world direction (dx, dz), e.g. a throw's lane: whichever of
+   * fore and aft lies further that way from the unit's centre. False as for `chainPoint`.
+   */
+  chainPointToward(id: string, dx: number, dz: number, out: number[]): boolean;
   silhouette: boolean;
   readonly drawCalls: number;
   readonly triangles: number;
@@ -196,14 +217,13 @@ interface Rec {
   frozen: boolean;
   mired: boolean;
   charge: number;
+  wounded: boolean;
   freezeK: number;
-  /** Occlusion fade: current alpha and its goal (1 opaque). */
-  fade: number;
-  fadeTo: number;
-  /** A 2 × 2 kind (the Maelstrom, the Engine). */
-  big: boolean;
   mireK: number;
   chargeK: number;
+  woundK: number;
+  /** The shared clock as this unit last saw it (it stops while the unit is frozen). */
+  world: number;
   // Per-frame output.
   root: Float32Array;
   joints: Float32Array;
@@ -212,16 +232,8 @@ interface Rec {
   out: AnimOut;
 }
 
-interface Instances {
-  matrices: Float32Array;
-  params: Float32Array;
-  count: number;
-}
-
 interface Group {
   mesh: Mesh;
-  /** The faded instances of this group (blended). */
-  faded: Instances;
   joint: number;
   glow: number;
   power: number;
@@ -266,14 +278,6 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     metallic: 0,
     alphaMode: 'blend',
   });
-  // A unit faded so what stands behind it reads (occlusion): the same look, blended.
-  const ghost: Material = createStandardMaterial(renderer, {
-    label: 'units-faded',
-    baseColorFactor: [1, 1, 1, 1],
-    roughness: 0.82,
-    metallic: 0,
-    alphaMode: 'blend',
-  });
 
   const groups: Record<ModelKind, Group[]> = {} as Record<ModelKind, Group[]>;
   const meshes: Mesh[] = [];
@@ -290,11 +294,6 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         matrices: new Float32Array(cap * AFFINE_FLOATS),
         params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
         count: 0,
-        faded: {
-          matrices: new Float32Array(cap * AFFINE_FLOATS),
-          params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
-          count: 0,
-        },
       };
     });
   }
@@ -321,6 +320,13 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
     count: 0,
   };
+
+  // The shared clock and the motion scale (reduced motion cuts shared sways).
+  let clock = 0;
+  let motion = motionScale(0);
+  const offMotion = onReducedMotion((on) => {
+    motion = on ? 0 : 1;
+  });
 
   const recs = new Map<string, Rec>();
   const live: Rec[] = [];
@@ -397,16 +403,28 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         frozen: false,
         mired: false,
         charge: 0,
+        wounded: false,
         freezeK: 0,
-        fade: 1,
-        fadeTo: 1,
-        big: BIG_KINDS.includes(kind),
         mireK: 0,
         chargeK: 0,
+        woundK: 0,
+        world: clock,
         root: affine(),
         joints: new Float32Array(n * AFFINE_FLOATS),
         local: affine(),
-        anim: { t: 0, phase: 0, gait: 0, stride: 0, act: -1, hit: -1, charge: 0, mired: 0 },
+        anim: {
+          t: 0,
+          phase: 0,
+          gait: 0,
+          stride: 0,
+          act: -1,
+          hit: -1,
+          charge: 0,
+          mired: 0,
+          wounded: 0,
+          world: 0,
+          motion: 1,
+        },
         out: { pose: new Float32Array(n * POSE_FLOATS), glow: new Float32Array(GLOWS.length) },
       };
       r.anim.phase = r.phase;
@@ -500,6 +518,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (s.frozen !== undefined) r.frozen = s.frozen;
       if (s.mired !== undefined) r.mired = s.mired;
       if (s.charge !== undefined) r.charge = Math.max(0, Math.min(2, s.charge));
+      if (s.wounded !== undefined) r.wounded = s.wounded;
     },
 
     revive(id) {
@@ -519,6 +538,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           r.frozen = false;
           r.mired = false;
           r.charge = 0;
+          r.wounded = false;
           r.act = -1;
           r.hit = -1;
           return 0;
@@ -539,6 +559,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         case 'fed':
           r.charge = r.charge >= 2 ? 1 : r.charge + 1;
           return 0.3;
+        case 'wounded':
+          r.wounded = !r.wounded;
+          return 0.4;
       }
     },
 
@@ -555,7 +578,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       const r = recs.get(id);
       if (!r?.placed || r.dead) return false;
       const e = r.spec.extent;
-      const rad = Math.min(e.radius, r.big ? 1 : 0.55);
+      const rad = Math.min(e.radius, isBigKind(r.kind) ? 1 : 0.55);
       min[0] = r.x - rad;
       min[1] = r.y + e.minY;
       min[2] = r.z - rad;
@@ -580,13 +603,42 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       return strength * (1 - 0.7 * r.freezeK);
     },
 
-    setFade(id, alpha) {
+    chainPoint(id, out, end = 'fore') {
       const r = recs.get(id);
-      if (r) r.fadeTo = clamp01(alpha);
+      const c = r?.spec.chains[end === 'aft' ? 1 : 0];
+      if (!r || !c || !r.placed || r.dead) return false;
+      const m = r.joints;
+      const o = c.joint * AFFINE_FLOATS;
+      const [lx, ly, lz] = c.at;
+      out[0] = m[o]! * lx + m[o + 1]! * ly + m[o + 2]! * lz + m[o + 3]!;
+      out[1] = m[o + 4]! * lx + m[o + 5]! * ly + m[o + 6]! * lz + m[o + 7]!;
+      out[2] = m[o + 8]! * lx + m[o + 9]! * ly + m[o + 10]! * lz + m[o + 11]!;
+      return true;
+    },
+
+    chainPointToward(id, dx, dz, out) {
+      if (!this.chainPoint(id, out, 'fore')) return false;
+      const fx = out[0]!;
+      const fy = out[1]!;
+      const fz = out[2]!;
+      if (!this.chainPoint(id, out, 'aft')) {
+        out[0] = fx;
+        out[1] = fy;
+        out[2] = fz;
+        return true;
+      }
+      // The two ends straddle the centre, so the sign of (fore − aft)·d picks the end.
+      if ((fx - out[0]!) * dx + (fz - out[2]!) * dz >= 0) {
+        out[0] = fx;
+        out[1] = fy;
+        out[2] = fz;
+      }
+      return true;
     },
 
     update(dt) {
       const d = Math.min(dt, 0.1);
+      clock += d;
       for (let i = 0; i < live.length; i++) step(live[i]!, d);
     },
 
@@ -596,10 +648,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       // Indexed loops throughout: for-of iterators cost ~5 KB a frame here (perf lane).
       for (let ki = 0; ki < MODEL_KINDS.length; ki++) {
         const gl = groups[MODEL_KINDS[ki]!];
-        for (let gi = 0; gi < gl.length; gi++) {
-          gl[gi]!.count = 0;
-          gl[gi]!.faded.count = 0;
-        }
+        for (let gi = 0; gi < gl.length; gi++) gl[gi]!.count = 0;
       }
       shell.count = 0;
       mire.count = 0;
@@ -620,22 +669,19 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           tint[1] = (1 - 0.12 * f) * (1 + flash * 0.9);
           tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
         }
-        const faded = !sil && r.fade < 0.985;
-        tint[3] = faded ? r.fade : 1;
-        ip.castShadow = !faded;
+        tint[3] = 1;
         for (let gi = 0; gi < gs.length; gi++) {
           const g = gs[gi]!;
-          const into: Instances = faded ? g.faded : g;
-          const i = into.count++;
+          const i = g.count++;
           for (let k = 0; k < AFFINE_FLOATS; k++) {
-            into.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
+            g.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
           }
           ip.emissive = sil || g.power === 0 ? 0 : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f);
-          writeInstanceParams(into.params, i * INSTANCE_PARAM_FLOATS, ip);
+          writeInstanceParams(g.params, i * INSTANCE_PARAM_FLOATS, ip);
         }
         const e = r.spec.extent;
         if (f > 0.01) {
-          const w = Math.min(e.radius * 2 + 0.12, r.big ? 2 : 1.05);
+          const w = Math.min(e.radius * 2 + 0.12, isBigKind(r.kind) ? 2 : 1.05);
           const h = (e.maxY - Math.max(0, e.minY)) * 1.08 + 0.06;
           const s = 0.6 + 0.4 * f;
           trs(tmp, r.x, r.y + h * 0.5 * s - 0.02, r.z, 0, r.yaw + 0.4, 0, w * s, h * s, w * s);
@@ -646,7 +692,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           shell.count++;
         }
         if (r.mireK > 0.01 && !sil) {
-          const w = Math.min(e.radius * 2 + 0.1, r.big ? 1.9 : 0.95);
+          const w = Math.min(e.radius * 2 + 0.1, isBigKind(r.kind) ? 1.9 : 0.95);
           const s = r.mireK;
           trs(tmp, r.x, r.y + 0.01, r.z, 0, 0, 0, w * s, 0.6, w * s);
           mire.matrices.set(tmp, mire.count * AFFINE_FLOATS);
@@ -658,16 +704,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         const gl = groups[MODEL_KINDS[ki]!];
         for (let gi = 0; gi < gl.length; gi++) {
           const g = gl[gi]!;
-          if (g.count > 0) {
-            frame.meshes(g.mesh, solid, g);
-            draws++;
-            tris += g.triangles * g.count;
-          }
-          if (g.faded.count > 0) {
-            frame.meshes(g.mesh, ghost, g.faded);
-            draws++;
-            tris += g.triangles * g.faded.count;
-          }
+          if (g.count === 0) continue;
+          frame.meshes(g.mesh, solid, g);
+          draws++;
+          tris += g.triangles * g.count;
         }
       }
       if (mire.count > 0) {
@@ -685,6 +725,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     },
 
     destroy() {
+      offMotion();
       for (const m of meshes) m.destroy?.();
       recs.clear();
       live.length = 0;
@@ -711,10 +752,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     // Status easing.
     r.freezeK = clamp01(r.freezeK + (r.frozen ? dt : -dt) * 5);
     r.mireK = clamp01(r.mireK + (r.mired ? dt : -dt) * 4);
-    // Occlusion fade: ~0.15 s either way, quick but seen.
-    const fd = r.fadeTo - r.fade;
-    r.fade = Math.abs(fd) <= dt * 6 ? r.fadeTo : r.fade + Math.sign(fd) * dt * 6;
     r.chargeK += (r.charge - r.chargeK) * Math.min(1, dt * 6);
+    r.woundK = clamp01(r.woundK + (r.wounded ? dt : -dt) * 2.5);
     const frozen = r.frozen;
     // Facing.
     if (r.yawT < 1) {
@@ -760,6 +799,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     // Clocks: frozen units hold still, and so does the walk cycle.
     if (!frozen) {
       r.t += dt;
+      r.world = clock;
       r.gait += ((walking ? 1 : 0) - r.gait) * Math.min(1, dt * 10);
       r.stride += dt * 11 * r.gait;
       if (r.act >= 0) r.act = r.act + dt / ACT_SECS >= 1 ? -1 : r.act + dt / ACT_SECS;
@@ -778,6 +818,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     a.hit = r.hit;
     a.charge = r.chargeK;
     a.mired = r.mireK;
+    a.wounded = r.woundK;
+    a.world = r.world;
+    a.motion = motion;
     r.out.glow.fill(1);
     r.spec.animate(a, r.out);
     // Root: position, facing, recoil, die, mire, fall.

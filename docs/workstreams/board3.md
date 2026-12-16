@@ -142,4 +142,10 @@ Note: the brief's worktree path is written as `<repo>/.claude/worktrees/board3` 
 
 ### Requests
 
-- None blocking.
+- **Units lane (units2/units3):** units2's merge dropped my `setFade(id, alpha)` from
+  `src/render/units/index.ts`, so faded units no longer turn see-through. Houses, rocks and
+  mountains still fade. `Occlusion.unitFade[i]` is ready. Please add `setFade(id, alpha)` back
+  (a ghost blend material, alpha `1 - f * (1 - UNIT_FADE_ALPHA)`); the call site is marked in
+  `src/render/index.ts`.
+- Done here after units2 landed: `setStatus` now gets `wounded: hp * 2 <= maxHp`.
+  `chainPointToward` for lane starts and facing the Anchor along its throw are still follow-ups.

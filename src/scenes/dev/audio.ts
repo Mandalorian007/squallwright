@@ -52,6 +52,9 @@ function fakeState(kind: WeatherKind | null): GameState {
         { id: 'osric', x: 2, y: 6 },
         { id: 'hesper', x: 1, y: 6 },
         { id: 'd1', x: 5, y: 2 },
+        { id: 'b1', x: 2, y: 1, def: 'singer' },
+        { id: 'b2', x: 4, y: 0, def: 'anchor' },
+        { id: 'b3', x: 6, y: 3, def: 'dredger' },
       ],
       almanac: { current: kind ? card(kind) : null },
     },
@@ -147,6 +150,88 @@ const GROUPS: [string, GameEvent[][]][] = [
       [{ type: 'attack', unit: 'd1', intent: { kind: 'pull' } as never, tiles: [c(4, 4)] }],
       [{ type: 'bossPhase', unit: 'd1', phase: 2, def: 'maelstrom' as never, hp: 6 }],
     ],
+  ],
+  [
+    'The Anchor drags',
+    [
+      [
+        {
+          type: 'attack',
+          unit: 'b2',
+          intent: { kind: 'line', dir: 'w', length: 4, damage: 0, dig: false, drag: 2 } as never,
+          tiles: [c(3, 0), c(2, 0), c(1, 0), c(0, 0)],
+        },
+        { type: 'push', unit: 'd1', from: c(1, 0), to: c(2, 0), dir: 'e' as never, cause: 'drag' },
+      ],
+      [
+        { type: 'push', unit: 'd1', from: c(2, 0), to: c(3, 0), dir: 'e' as never, cause: 'drag' },
+        {
+          type: 'bump',
+          unit: 'd1',
+          at: c(3, 0),
+          dir: 'e' as never,
+          into: { kind: 'unit', unit: 'b2', at: c(4, 0) },
+        },
+      ],
+    ],
+  ],
+  [
+    'The Dredger digs',
+    [
+      [
+        {
+          type: 'attack',
+          unit: 'b3',
+          intent: { kind: 'line', dir: 's', length: 4, damage: 1, dig: true } as never,
+          tiles: [c(6, 4), c(6, 5), c(6, 6), c(6, 7)],
+        },
+        ...[4, 5, 6, 7].map(
+          (y): GameEvent => ({
+            type: 'tile',
+            at: c(6, y),
+            from: 'ground',
+            to: 'water',
+            cause: 'dig',
+          }),
+        ),
+      ],
+    ],
+  ],
+  [
+    'The Choir floods',
+    [
+      [
+        {
+          type: 'attack',
+          unit: 'b1',
+          intent: { kind: 'flood', x: 2, y: 2 } as never,
+          tiles: [c(2, 2), c(3, 2), c(2, 3), c(3, 3)],
+        },
+        { type: 'tile', at: c(2, 2), from: 'ground', to: 'water', cause: 'flood' },
+        { type: 'tile', at: c(3, 3), from: 'ground', to: 'water', cause: 'flood' },
+      ],
+    ],
+  ],
+  [
+    'The Choir freezes',
+    [
+      [
+        {
+          type: 'attack',
+          unit: 'b1',
+          intent: { kind: 'flood', x: 2, y: 2, frost: true } as never,
+          tiles: [c(2, 2), c(3, 2), c(2, 3), c(3, 3)],
+        },
+        ...[c(2, 2), c(3, 2), c(3, 3)].map(
+          (at): GameEvent => ({ type: 'tile', at, from: 'water', to: 'ice', cause: 'frost' }),
+        ),
+        { type: 'freeze', unit: 'osric', at: c(2, 3), cause: 'frost' },
+      ],
+    ],
+  ],
+  [
+    'A singer falls',
+    [[{ type: 'death', unit: 'b1', at: c(2, 1), side: 'drowned', def: 'singer' as never }]],
   ],
   [
     'Wright falls',
@@ -334,18 +419,15 @@ export default function audioScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknow
       const families = new Map<string, string[]>();
       for (const name of Object.keys(BANK)) {
         if (name.startsWith('ui.')) continue;
-        const fam = name.startsWith('music.note.') ? 'notes' : (name.split('.')[0] ?? name);
+        const fam = name.split('.')[0] ?? name;
         const list = families.get(fam) ?? [];
         list.push(name);
         families.set(fam, list);
       }
       root.append(h('h2', 'Every sound'));
-      for (const [fam, names] of families) {
+      for (const names of families.values()) {
         const r = row();
-        for (const name of names) {
-          const label = fam === 'notes' ? name.slice('music.note.'.length) : name;
-          r.append(btn(label, () => a.sound(name), `sound-${name}`));
-        }
+        for (const name of names) r.append(btn(name, () => a.sound(name), `sound-${name}`));
         root.append(r);
       }
 

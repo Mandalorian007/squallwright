@@ -1,12 +1,14 @@
 /**
- * `?scene=units`: the unit gallery. Every wright and Drowned (and the Engine, the Maelstrom's
- * second phase) on a slate tile of a full 8 × 8
+ * `?scene=units`: the unit gallery. Every wright and Drowned on a slate tile of a full 8 × 8
  * board, under the board's lighting and camera, so each one is seen at the size it plays at
  * (a tile is about 45–60 px wide on a phone in landscape).
  *
  * Buttons: turntable, silhouette (solid black on deep sea), close (one unit fills the view,
  * Next picks which), and the eight poses. In board view a pose button poses every unit; in
  * close view only the one in focus.
+ *
+ * The region bosses stand on the bottom rows: the Dredger, the Anchor (2 × 2) and the Choir, three
+ * singers in a row that sway together (`wounded` toggles their half-HP look).
  *
  * Query (for screenshots): `&sil=1`, `&close=<kind>`, `&pose=<pose>`, `&spin=0`.
  * Probe: `window.__swUnits` (ready, drawCalls, unitDraws, triangles, units).
@@ -27,13 +29,12 @@ import { linearRgb, PALETTE } from '../../game/palette';
 import type { DevRoutes } from '../../game/routes';
 import { lin4, UNIT_HEX } from '../../render/units/colors';
 import {
-  BIG_KINDS,
-  buildKinds,
   createUnitModels,
   facingOf,
-  MODEL_KINDS,
-  type ModelKind,
+  isBigKind,
+  UNIT_KINDS,
   UNIT_POSES,
+  type UnitKind,
   type UnitPose,
 } from '../../render/units/index';
 
@@ -45,24 +46,26 @@ const MARGIN = 0.06;
 const SEA_Y = -0.7;
 const wx = (x: number) => x - SIZE / 2 + 0.5;
 
-/**
- * Where each model stands (tile x, z); a big one's is the corner of its 2 × 2. Every model kind
- * is here, the Engine (the Maelstrom's second phase) included, so a new kind fails to compile
- * until it has a spot.
- */
-const SPOTS: Record<ModelKind, [number, number]> = {
-  wren: [1, 1],
-  osric: [3, 1],
-  hesper: [5, 1],
-  beetle: [7, 1],
-  spitter: [1, 3],
-  shellback: [3, 3],
-  siphon: [5, 3],
-  tidecaller: [7, 3],
-  maelstrom: [1, 5],
-  engine: [4, 5],
+/** Where each unit stands (tile x, z); a 2 × 2's is the corner of its footprint. */
+const SPOTS: Record<UnitKind, [number, number]> = {
+  wren: [1, 0],
+  osric: [3, 0],
+  hesper: [5, 0],
+  beetle: [1, 2],
+  spitter: [3, 2],
+  shellback: [5, 2],
+  siphon: [7, 2],
+  tidecaller: [7, 0],
+  maelstrom: [5, 4],
+  dredger: [0, 4],
+  anchor: [2, 4],
+  singer: [1, 7],
 };
-const isBig = (k: ModelKind): boolean => BIG_KINDS.includes(k);
+/** The rest of the Choir: two more singers beside the first (they sway in step). */
+const CHOIR: readonly (readonly [string, number, number])[] = [
+  ['singer-2', 3, 7],
+  ['singer-3', 5, 7],
+];
 
 const lin3 = (hex: string, k = 1): [number, number, number] => {
   const c = linearRgb(hex);
@@ -139,16 +142,18 @@ export default function unitsGallery(
   tiles.set(tiles.count, t, { tint: lin4(PALETTE.deepSea), emissive: 0.6, castShadow: false });
 
   // ── Units ───────────────────────────────────────────────────────────────────────────────────
-  const centre = (k: ModelKind): [number, number] => {
+  const centre = (k: UnitKind): [number, number] => {
     const [x, z] = SPOTS[k];
-    return isBig(k) ? [wx(x) + 0.5, wx(z) + 0.5] : [wx(x), wx(z)];
+    return isBigKind(k) ? [wx(x) + 0.5, wx(z) + 0.5] : [wx(x), wx(z)];
   };
-  // Measured heights, for the close view's frame.
-  const kinds = buildKinds();
-  for (const k of MODEL_KINDS) {
+  for (const k of UNIT_KINDS) {
     units.add(k, k);
     const [x, z] = centre(k);
     units.place(k, x, 0, z, Number(q.get('yaw') ?? facingOf('S')));
+  }
+  for (const [id, x, z] of CHOIR) {
+    units.add(id, 'singer');
+    units.place(id, wx(x), 0, wx(z), Number(q.get('yaw') ?? facingOf('S')));
   }
 
   // ── Lights: D-010's dark wet slate under a cold sun ────────────────────────────────────────
@@ -183,7 +188,7 @@ export default function unitsGallery(
   ];
   camera.lookAt(eye, [0, 0, 0]);
   const proj = mat4.create();
-  let focus: ModelKind | null = null;
+  let focus: UnitKind | null = null;
   const BAR_PX = 104;
   const fitCamera = () => {
     const w = surface.canvas.clientWidth || innerWidth;
@@ -202,12 +207,12 @@ export default function unitsGallery(
     let yBottom = SEA_Y;
     if (focus) {
       const [fx, fz] = centre(focus);
-      const r = isBig(focus) ? 1.05 : 0.6;
+      const r = isBigKind(focus) ? 1.05 : 0.6;
       cx0 = fx - r;
       cx1 = fx + r;
       cz0 = fz - r;
       cz1 = fz + r;
-      yTop = Math.max(0.8, Math.min(1.6, kinds[focus].extent.maxY + 0.05));
+      yTop = isBigKind(focus) ? 0.9 : 1.4;
       yBottom = -0.1;
     }
     for (const x of [cx0, cx1])
@@ -246,9 +251,10 @@ export default function unitsGallery(
   let acc = 0;
   let frames = 0;
 
-  const targets = (): readonly ModelKind[] => (focus ? [focus] : MODEL_KINDS);
+  const targets = (): readonly UnitKind[] => (focus ? [focus] : UNIT_KINDS);
   const doPose = (p: UnitPose) => {
     for (const k of targets()) units.pose(k, p);
+    if (!focus || focus === 'singer') for (const [id] of CHOIR) units.pose(id, p);
   };
   const applyLook = () => {
     units.silhouette = silhouette;
@@ -319,8 +325,8 @@ export default function unitsGallery(
           applyLook();
         }),
         button('next', 'Next', () => {
-          const i = focus ? MODEL_KINDS.indexOf(focus) : -1;
-          focus = MODEL_KINDS[(i + 1) % MODEL_KINDS.length]!;
+          const i = focus ? UNIT_KINDS.indexOf(focus) : -1;
+          focus = UNIT_KINDS[(i + 1) % UNIT_KINDS.length]!;
           applyLook();
         }),
       );
@@ -332,8 +338,8 @@ export default function unitsGallery(
       }
       root.append(style, info, name, bar);
       ctx.ui.layers.panels.append(root);
-      const close = q.get('close') as ModelKind | null;
-      if (close && MODEL_KINDS.includes(close)) focus = close;
+      const close = q.get('close') as UnitKind | null;
+      if (close && UNIT_KINDS.includes(close)) focus = close;
       const pose = q.get('pose') as UnitPose | null;
       if (pose && UNIT_POSES.includes(pose)) doPose(pose);
       applyLook();
@@ -350,7 +356,8 @@ export default function unitsGallery(
     update(dt) {
       if (spin) {
         yaw += dt * 0.6;
-        for (let i = 0; i < MODEL_KINDS.length; i++) units.face(MODEL_KINDS[i]!, yaw, 0);
+        for (let i = 0; i < UNIT_KINDS.length; i++) units.face(UNIT_KINDS[i]!, yaw, 0);
+        for (let i = 0; i < CHOIR.length; i++) units.face(CHOIR[i]![0], yaw, 0);
       }
       units.update(dt);
       acc += dt;

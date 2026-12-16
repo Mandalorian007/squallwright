@@ -27,7 +27,7 @@ import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
-import { Occlusion, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
+import { Occlusion, type UnitBox } from './occlusion';
 import { Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
@@ -485,7 +485,12 @@ export function createRender(ctx: SwCtx): BoardView {
           u.facing + Math.PI / 2,
         );
       } else if (full) units.revive(u.id);
-      units.setStatus(u.id, { frozen: u.frozen, mired: u.mired, charge: u.charge });
+      units.setStatus(u.id, {
+        frozen: u.frozen,
+        mired: u.mired,
+        charge: u.charge,
+        wounded: u.hp * 2 <= u.maxHp,
+      });
       if (!full) continue;
       units.setMarching(u.id, false);
       u.marching = false;
@@ -660,13 +665,8 @@ export function createRender(ctx: SwCtx): BoardView {
       if (model.w > 0) {
         occl.enabled = seeTo === 0;
         occl.update(dt, cam.currentPitch, unitBox, overlays.cueTiles);
-        const us = model.units;
-        for (let i = 0; i < us.length; i++) {
-          const u = us[i]!;
-          if (!units.has(u.id)) continue;
-          const f = i < occl.unitFade.length ? occl.unitFade[i]! : 0;
-          units.setFade(u.id, 1 - f * (1 - UNIT_FADE_ALPHA));
-        }
+        // Model units: `occl.unitFade[i]` is ready for a `units.setFade(id, alpha)` (alpha
+        // 1 - f * (1 - UNIT_FADE_ALPHA)); units/** is the units lane's (board3 log, Requests).
       }
     },
 
