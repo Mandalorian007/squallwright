@@ -12,9 +12,10 @@
 //   - the manifest parses, its start_url and scope sit under the base, every icon it names and
 //     the apple-touch PNG load as images;
 //   - the service worker's scope is the base path and it activates;
-//   - Start opens the region map, Set out opens a battle, and the battle paints for a moment.
+//   - Start reaches a battle (straight in for a first-timer; by the region map and Set out once
+//     the tutorial is done), and the battle paints for a moment.
 // Second visit, offline (the worker serves everything): reload, then a new tab, each boots to the
-// title; Start and Set out reach a battle again.
+// title; Start reaches a battle again.
 // Throughout: no console error, no page error, no response of 400 or more, no failed request and
 // no request off the site's own origin.
 //
@@ -151,11 +152,26 @@ async function main() {
   };
   const toBattle = async (page, tag) => {
     await page.getByRole('button', { name: /^(Start|New run)$/ }).click();
-    await page.waitForSelector('#app[data-scene="run"]', { state: 'attached', timeout: 15_000 });
-    await tid(page, 'run').waitFor({ timeout: 10_000 });
-    const strip = (await tid(page, 'run-strip').innerText()).replace(/\s+/g, ' ').trim();
-    await shot(page, `${tag}-regions`);
-    await tid(page, 'run-set-out').click();
+    // A first-timer's Start opens the first battle itself; the region map comes once the tutorial
+    // has been played. New run over a saved run asks first.
+    await page.waitForSelector(
+      '#app[data-scene="run"], #app[data-scene="battle"], [data-testid="new-run-confirm"]',
+      { state: 'attached', timeout: 15_000 },
+    );
+    if ((await tid(page, 'new-run-confirm').count()) > 0) {
+      await tid(page, 'new-run-confirm').click();
+      await page.waitForSelector('#app[data-scene="run"], #app[data-scene="battle"]', {
+        state: 'attached',
+        timeout: 15_000,
+      });
+    }
+    let strip = null;
+    if ((await scene(page)) === 'run') {
+      await tid(page, 'run').waitFor({ timeout: 10_000 });
+      strip = (await tid(page, 'run-strip').innerText()).replace(/\s+/g, ' ').trim();
+      await shot(page, `${tag}-regions`);
+      await tid(page, 'run-set-out').click();
+    }
     await page.waitForSelector('#app[data-scene="battle"]', { state: 'attached', timeout: 20_000 });
     // Let it paint for a while: a shader or pipeline error shows up in the console here.
     await page.waitForTimeout(2500);
@@ -230,10 +246,10 @@ async function main() {
       }),
     );
     if (scope !== base) fail(`[online] service worker scope ${scope}, not ${base}`);
-    const strip = await step('Start opens the region map and Set out opens a battle', () =>
-      toBattle(page, 'online'),
+    const strip = await step('Start reaches a battle', () => toBattle(page, 'online'));
+    notes.push(
+      strip === null ? '    first battle opened from the title' : `    region map: "${strip}"`,
     );
-    notes.push(`    region map: "${strip}"`);
     const version = await page.evaluate(
       () => document.getElementById('app')?.dataset.version ?? null,
     );
@@ -251,7 +267,7 @@ async function main() {
       if (!controlled) throw new Error('the page is not controlled by the worker');
     });
     await shot(page, 'offline-title');
-    await step('offline: Start and Set out still reach a battle', () => toBattle(page, 'offline'));
+    await step('offline: Start still reaches a battle', () => toBattle(page, 'offline'));
     await step('offline: a new tab boots to the title', async () => {
       const second = await context.newPage();
       await second.goto(base, { waitUntil: 'load' });
