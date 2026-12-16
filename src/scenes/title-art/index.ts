@@ -28,6 +28,8 @@ import {
   DEPTH_FORMAT,
   type Frame,
   Lights,
+  type Material,
+  type Mesh,
   type PointLight,
   type RenderCore,
 } from '@thunderclap-engine/engine/render';
@@ -40,7 +42,7 @@ import type { SwCtx } from '../../game/engine';
 import { boardPost } from '../../render';
 import { createAssets } from '../../render/assets';
 import { HEX, lin, lin3, mixLin } from '../../render/colors';
-import { Drawer } from '../../render/draw';
+import { Drawer, type Rgba } from '../../render/draw';
 import { BoardSpace, LAND_Y, SEA_Y } from '../../render/layout';
 import { BoardModel, newTileView } from '../../render/model';
 import { Terrain } from '../../render/terrain';
@@ -117,11 +119,37 @@ interface Built {
   strikeLight: PointLight;
 }
 
+/**
+ * The board's Drawer, turning each mesh by quaternion. `Drawer.mesh` turns through the engine's
+ * `Transform.setAxisAngle`, whose `Math.hypot` allocates on every call: about 3 KB a frame here
+ * (perf2). `meshTilt` with no tilt is the same turn about y, built from sin and cos. Drop this
+ * once render/draw.ts does the same (a perf2 request).
+ */
+class TitleDrawer extends Drawer {
+  override mesh(
+    mesh: Mesh,
+    mat: Material,
+    x: number,
+    y: number,
+    z: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    rotY: number,
+    c: Rgba,
+    alpha = 1,
+    emissive = 0,
+    shadow = true,
+  ): void {
+    this.meshTilt(mesh, mat, x, y, z, sx, sy, sz, rotY, 0, c, alpha, emissive, shadow);
+  }
+}
+
 export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}): TitleBackdrop {
   const renderer = ctx.renderer;
   const scrim: Scrim = mountScrim(opts.layer ?? ctx.ui.layers.hud);
   const cam = new TitleCamera();
-  const drawer = new Drawer();
+  const drawer = new TitleDrawer();
   const governor = new FlashGovernor();
   const clock = new StrikeClock(opts.seed ?? 7);
   const canvas = ctx.surface.canvas;
