@@ -4,8 +4,7 @@ Status: **accepted (D-011), with D-019 to D-026 folded in.** Every choice the de
 listed in [§16 Proposed decisions](#16-proposed-decisions); P-01 to P-40 were accepted as written
 (D-011). The region bosses (R-11.7 to R-11.7f) are the bosses lane's R-12.x proposals, accepted in
 D-026, with the bosstune lane's amendments (the Anchor's two-way chain, R-11.7e; the spawn cycle and
-cap, R-11.3b) folded in by the rules3 pass. The bosstune amendments are in the code but have no
-decision number yet. Where this document and `src/rules/` disagreed at a pass, the code was taken
+cap, R-11.3b; D-026, "Boss tuning") folded in by the rules3 pass. Where this document and `src/rules/` disagreed at a pass, the code was taken
 as the truth; the differences are listed in [`docs/workstreams/rulesdoc.md`](workstreams/rulesdoc.md)
 and [`docs/workstreams/rules3.md`](workstreams/rules3.md).
 

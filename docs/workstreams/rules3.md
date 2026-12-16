@@ -36,3 +36,90 @@ You are the rules3 lane of Stormwright.
 **Hand back:** a concise report covering what changed in the docs, code divergences with their repros, and the proposed DECISIONS text.
 
 ---
+
+## Log
+
+### What landed
+
+- **`docs/rules.md`**
+  - The bosstune spec is folded in. R-12.20 to R-12.25 became the rewritten **R-11.7e** (the Anchor:
+    16 HP, can't be frozen, chain thrown both ways, bite 1 then drag 2, wounded drag 3, order of the
+    two ends, AI value). The R-11.3 amendment became **R-11.3b** (`spawnCycle`, `spawnCap`). R-12.26
+    (the blowhole map) is content; R-11.7e's last paragraph names its layout. The mapping table under
+    R-11.7 carries the bosstune numbers.
+  - Stale spots fixed against the code: R-3.1 and R-4.4 (the Anchor isn't freezable), R-8.1 (drag;
+    `canFreeze`), R-11.1 (the Anchor's row), R-11.2 and R-11.4 (the two-way line and its two AI
+    options), R-11.3 (when nothing is placed), R-14.3 (a skipped core is kept), R-14.4 (rewritten as
+    the stage list: the `upgrade` stage stays while a core can be spent; the Bay is chosen with
+    `chooseRegion`), R-14.6 (the Daily Squall is one battle built in `src/game/daily`, not a run).
+  - Appendix J (Dredger line is 4), K (102 rewritten to the fixture: 10 of 16 HP, both ways, bite)
+    and a new M (104, "Both ways at once"). §18 and the appendix intro count four boss scenarios.
+- **`docs/architecture.md`**
+  - Module map brought up to date (new files, `scripts/`, four boss fixtures).
+  - §2: rule 6 catches `fetch` in every form; the offline worker's exemption is `NETWORK_EXEMPT`.
+  - §7: optional fields need no version bump; `looksLikeState`; the daily record.
+  - §8: the board overlays and the tutorial highlight; the `BoardCameraControl` name settled.
+  - New §9 the scenes (title, run scene and its region map, battle, `data-scene`), §11 offline,
+    §12 the build and release checks (`check`, `build`, `check:dist`, `gate`, `smoke:live`).
+    The title backdrop is now §10 and Requests §13.
+- **`src/rules/types.ts`**: comments only (R-12.x → R-11.7x and R-11.3b, `freezable`, `seq`,
+  `pages`, `deploy`).
+- **Fixture 101**: the fixture was wrong, the content (a line of 4) is right. Now `length: 4`. On
+  its 6×6 board the fourth tile is off the edge, so no expected event changed. `bosses.test.ts`
+  gained one test: every boss fixture's line intent matches its unit's content attack.
+
+### How to see it
+
+`pnpm exec vitest run src/rules/situations` (69 tests). Read rules.md R-11.3b, R-11.7e, R-14.4,
+R-14.6, appendices J, K, M; architecture.md §1, §2, §8, §9, §11, §12.
+
+### Contracts
+
+Edited under the brief's delegation: `docs/rules.md`, `docs/architecture.md`, comments in
+`src/rules/types.ts`. No type, signature or rule changed. `docs/DECISIONS.md` untouched.
+
+### Verified and assumed
+
+- Verified by reading the code and tests: every rules.md section named in the brief against
+  `src/rules/` (Dredger, Anchor, Choir, the drag cause, frost on flood, conductive, run stages,
+  reward, upgrade, core, the daily, the save shape). Appendices K and M follow the fixtures line by
+  line, and the fixtures pass.
+- Verified by reading only (not run): `scripts/smoke-live.mjs` (it needs the live site).
+- No rule in `src/rules/` was found to be wrong.
+
+### Proposed decisions
+
+1. **D-021, a note:** the camera interface is `BoardCameraControl` in `src/game/view.ts`; the name
+   `BoardCamera` in D-021's text is the old one. No rename.
+2. **D-026 "Boss tuning", an addition:** the chain bites for 1 before the drag (R-12.22), the Anchor
+   has 16 HP, a wounded Anchor drags 3, and the spec is now rules.md R-11.7e and R-11.3b
+   (appendices K and M; fixture 104). Drop "to be folded into docs/rules.md at the next rules pass".
+3. **D-014, a note:** the Daily Squall is one battle built by `src/game/daily/setup.ts`
+   (rules.md R-14.6). `newRun({ mode: 'daily' })` is accepted by the rules but unused by the game;
+   keep it or drop it in a later rules pass.
+4. **D-026 "Flashes", a question:** the title backdrop keeps its own governor at a 0.34 s gap
+   (`src/scenes/title-art/flash.ts`), while the battle's is 0.5 s because 0.34 s "still let local
+   brightness reach 4 per second". Either the title moves to 0.5 s or the decision says why it may
+   differ.
+
+### Open issues
+
+- The board and the words don't yet tell the truth about the bosses on this branch:
+  `src/render/overlays.ts` draws only `dir`'s end of a two-way chain, as all `length` tiles;
+  `src/ui/words.ts` says "Hits the 4 tiles east of it for 1"; the frost song reads as a flood; and
+  `src/game/tutorial/cues.ts:intentTiles` has the same one-way line. board3 and hud4 carry the
+  first three. Repro: `?situation=` doesn't reach 104, so open the blowhole boss and compare the
+  telegraph with `forecast()`.
+- `retainedCore` is still exported from `src/fx/index.ts` (line 65), used there and by
+  `src/fx/dev/standin.ts`. `RenderLayer.core` replaced it (D-021). Not edited.
+
+### Requests
+
+- **content:** `src/content/data/maps/reedwater/mill-dam.json` `teaches` says "digs a line of
+  three"; the Dredger digs 4 (5 wounded).
+- **PM, `docs/situations.md`:** 101 says `l:(S,3,1)` (it is 4); 102 still describes the old Anchor
+  (12/12 HP, `l:(W,4,0)`, no bite, one way); the intro says "fixtures 101–103" and 104 is missing.
+  Appendices J, K and M in rules.md have the current text.
+- **PM, `docs/README.md`:** the architecture row says "C1–C11"; it is C1–C12.
+- **tutorial:** `intentTiles` should use the rules' own tiles for a `both` line.
+- **bosses or bosstune:** the fixtures' `appendix` strings still say "R-12.x"; R-11.7d/e/f now.
