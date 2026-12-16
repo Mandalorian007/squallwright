@@ -104,31 +104,47 @@ describe('Continue', () => {
 
   it('is null with no run saved, or with only another game or slot', () => {
     const s = new MemoryStorage();
-    expect(savedRun(s)).toBeNull();
+    expect(savedRun(null, s)).toBeNull();
     s.setItem(saveKey('other-game', 'run'), '{}');
     s.setItem(saveKey(RUN_SAVE.game, 'settings'), '{}');
-    expect(savedRun(s)).toBeNull();
-    expect(savedRun(null)).toBeNull();
+    expect(savedRun(null, s)).toBeNull();
+    expect(savedRun(null, null)).toBeNull();
   });
 
   it('reports a saved run with the label and time from its sidecar', () => {
     const s = new MemoryStorage();
     s.setItem(key, '{}');
-    expect(savedRun(s)).toEqual({ label: null, savedAt: 0 });
+    expect(savedRun(null, s)).toEqual({ label: null, savedAt: 0 });
     s.setItem(
       `${key}:meta`,
       JSON.stringify({ v: 1, t: 1234, size: 2, label: 'Reedwater, battle 2 of 3' }),
     );
-    const run = savedRun(s);
+    const run = savedRun(null, s);
     expect(run).toEqual({ label: 'Reedwater, battle 2 of 3', savedAt: 1234 });
     expect(run && continueLabel(run)).toBe('Continue · Reedwater, battle 2 of 3');
+  });
+
+  it('reads the run store: an emptied slot is no run, a live one is', async () => {
+    const { createRunSave, discard, writeSave } = await import('./controller');
+    const s = new MemoryStorage();
+    const run = createRunSave({ storage: s, debounceMs: 0, autoFlush: false });
+    const { createFakeRules, fakeBattleState } = await import('./controller');
+    writeSave(run, fakeBattleState(createFakeRules(), 'continue'));
+    run.flush();
+    expect(savedRun(run, s)).not.toBeNull();
+    discard(run);
+    expect(s.getItem(saveKey(RUN_SAVE.game, RUN_SAVE.slot))).not.toBeNull();
+    expect(savedRun(run, s)).toBeNull();
+    // Without the store only the slot's presence is known.
+    expect(savedRun(null, s)).not.toBeNull();
+    run.dispose();
   });
 
   it('still offers Continue when the sidecar is broken', () => {
     const s = new MemoryStorage();
     s.setItem(key, '{}');
     s.setItem(`${key}:meta`, '{not json');
-    const run = savedRun(s);
+    const run = savedRun(null, s);
     expect(run).toEqual({ label: null, savedAt: 0 });
     expect(run && continueLabel(run)).toBe('Continue');
   });

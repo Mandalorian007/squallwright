@@ -200,24 +200,43 @@ export interface SavedRun {
   savedAt: number;
 }
 
+/** What `savedRun` reads from the run's store: the controller's `RunSave` fits. */
+export interface RunReader {
+  get(): { state: unknown } | null | undefined;
+  readonly savedAt?: number;
+}
+
 /**
- * The saved run for the title's Continue button, or null when there is none. Reads only the
- * engine's own slot listing and the store's sidecar (`<key>:meta`), never the run itself, so it
- * is cheap enough to call on every title enter. `storage` defaults to the engine host's.
+ * The saved run for the title's Continue button, or null when there is none.
+ *
+ * Pass the run's store (the controller's `RunSave`, from `createRunSave()`): an emptied slot
+ * (`discard` writes `{ state: null }`) is then no run. Without it, only the slot's presence is
+ * known, so a finished run would still offer Continue. The label comes from the store's sidecar
+ * (`<key>:meta`) when it writes one (`SaveStoreOptions.meta`). Cheap: call it on every title
+ * enter. `storage` defaults to the engine host's.
  */
 export function savedRun(
+  run: RunReader | null = null,
   storage: StorageLike | null = defaultHost().storage.open(),
 ): SavedRun | null {
   if (!storage) return null;
   if (!listSlots(RUN_SAVE.game, storage).includes(RUN_SAVE.slot)) return null;
-  const out: SavedRun = { label: null, savedAt: 0 };
+  if (run) {
+    try {
+      const data = run.get();
+      if (!data || data.state === null || data.state === undefined) return null;
+    } catch {
+      return null;
+    }
+  }
+  const out: SavedRun = { label: null, savedAt: run?.savedAt ?? 0 };
   try {
     const raw = storage.getItem(`${saveKey(RUN_SAVE.game, RUN_SAVE.slot)}:meta`);
     const meta: unknown = raw ? JSON.parse(raw) : null;
     if (meta && typeof meta === 'object') {
       const m = meta as { label?: unknown; t?: unknown };
       if (typeof m.label === 'string' && m.label.trim()) out.label = m.label.trim();
-      if (typeof m.t === 'number' && Number.isFinite(m.t)) out.savedAt = m.t;
+      if (!out.savedAt && typeof m.t === 'number' && Number.isFinite(m.t)) out.savedAt = m.t;
     }
   } catch {
     // A sidecar that does not parse still means a run is saved: Continue without a label.
