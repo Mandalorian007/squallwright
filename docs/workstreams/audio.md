@@ -29,7 +29,7 @@ Contracts: C11 `AudioLayer` and `CreateAudio` (export `createAudio` from `src/au
 - `src/audio/music.ts`: the battle bed. It has a drone, a tension pulse, seeded shanty phrases, and frogs and a curlew.
 - `src/audio/index.ts`: `createAudio` (C11) and `createAudioLayer(engine, seed)`. Together they handle mixer persistence, the reverb room, ambience, music, ducking and cues.
 - `src/scenes/dev/audio.ts`: the sound board.
-- Tests: `bank.test.ts`, `cues.test.ts`, `mix.test.ts`, `music.test.ts` and `index.test.ts`, 27 tests in all. `index.test.ts` drives the real `AudioEngine` on the engine's fake AudioContext.
+- Tests: `bank.test.ts`, `cues.test.ts`, `mix.test.ts`, `music.test.ts` and `index.test.ts`, 25 tests in all. `index.test.ts` drives the real `AudioEngine` on the engine's fake AudioContext.
 
 ### How to see (hear) it
 `NODE_ENV=development pnpm exec vite --port 5415 --strictPort --host 127.0.0.1`, then open `/?scene=audio`. Any tap unlocks sound. The board has these controls:
@@ -137,7 +137,7 @@ How the layer reads C11:
 
 ### Verified vs assumed
 - **Verified:**
-  - `pnpm check` passes with 129 tests, 27 of them audio. `pnpm build` and check-dist pass.
+  - `pnpm check` passes with 129 tests, 25 of them audio. `pnpm build` and check-dist pass.
   - All 87 specs pass `validateSpec`. They were rendered in headless Chromium: no NaNs, peaks 0.35 to 0.9, the whole bank in about 0.7 s.
   - `?scene=audio` at 1280×720 and 667×375 reaches "Sound is on" and plays every event group with no console errors. The only warnings are the engine's own "warm" render-pass ones, which other scenes show too.
   - Mute and a music level survive a reload: the key `thunderclap:stormwright:audio` is written.
