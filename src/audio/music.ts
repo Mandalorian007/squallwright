@@ -73,8 +73,15 @@ export const canRender = (): boolean =>
 
 const yieldFrame = () => new Promise<void>((r) => setTimeout(r, 0));
 
-/** Render a spec, fold its overhang onto a `loop`-second head (if given) and set its level. */
-async function renderTo(spec: SoundSpec, level: number, loop?: number): Promise<AudioBuffer> {
+/**
+ * Render a spec, fold its overhang onto a `loop`-second head (if given) and set its peak to
+ * `level` (null: leave it for the caller).
+ */
+async function renderTo(
+  spec: SoundSpec,
+  level: number | null,
+  loop?: number,
+): Promise<AudioBuffer> {
   const raw = await renderSound(spec);
   const rate = raw.sampleRate;
   const channels: Float32Array[] = [];
@@ -82,7 +89,7 @@ async function renderTo(spec: SoundSpec, level: number, loop?: number): Promise<
     const data = raw.getChannelData(c);
     channels.push(loop === undefined ? data : wrapTail(data, Math.round(loop * rate)));
   }
-  levelTo(channels, level);
+  if (level !== null) levelTo(channels, level);
   if (loop === undefined) return raw;
   const out = new AudioBuffer({
     length: channels[0]!.length,
@@ -94,14 +101,28 @@ async function renderTo(spec: SoundSpec, level: number, loop?: number): Promise<
   return out;
 }
 
-/** Render every stem and melody note of a theme, yielding between buffers. */
+const channelsOf = (b: AudioBuffer): Float32Array[] => {
+  const out: Float32Array[] = [];
+  for (let c = 0; c < b.numberOfChannels; c++) out.push(b.getChannelData(c));
+  return out;
+};
+
+/**
+ * Render every stem and melody note of a theme, yielding between buffers. The tier stems are
+ * levelled together (one gain for all three), so the score's own balance holds: a dire tier
+ * written louder than the calm one plays louder.
+ */
 export async function renderTheme(t: Theme): Promise<ThemeBuffers> {
   const stems: ThemeBuffers['stems'] = [];
+  const tiers: Float32Array[] = [];
   for (const s of themeStems(t)) {
-    const level = s.key === 'bed' ? LEVELS.bed : LEVELS.tier;
-    stems.push({ key: s.key, buffer: await renderTo(s.spec, level, s.loop) });
+    const bed = s.key === 'bed';
+    const buffer = await renderTo(s.spec, bed ? LEVELS.bed : null, s.loop);
+    if (!bed) tiers.push(...channelsOf(buffer));
+    stems.push({ key: s.key, buffer });
     await yieldFrame();
   }
+  levelTo(tiers, LEVELS.tier);
   const notes = new Map<number, AudioBuffer>();
   const held = HELD_VOICES.has(t.melodyVoice);
   for (const midi of melodyNotes(t)) {

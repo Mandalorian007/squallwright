@@ -35,7 +35,7 @@ const TOP = MUSIC_RATE / 2 - 600;
 const clampF = (f: number) => Math.min(TOP, Math.max(20, f));
 
 /** Peak levels each rendered buffer is normalised to. The music bus then sits under sfx. */
-export const LEVELS = { bed: 0.3, tier: 0.3, note: 0.32, stinger: 0.5 } as const;
+export const LEVELS = { bed: 0.18, tier: 0.18, note: 0.2, stinger: 0.35 } as const;
 
 /** A sustained envelope with a gate (note-off at `gate`). */
 const sus = (attack: number, release: number, sustain = 0.85, decay = 0.2): Envelope => ({
