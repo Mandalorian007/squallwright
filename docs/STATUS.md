@@ -24,4 +24,4 @@
 | hud | ws/hud | running | |
 | audio | ws/audio | merged | 99f1f77 |
 | battle | ws/battle | running | |
-| mobile-shell | ws/mobile-shell | running | |
+| mobile-shell | ws/mobile-shell | merged | c303391 |
