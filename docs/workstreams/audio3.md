@@ -44,16 +44,16 @@ All from `tests/e2e/music.spec.ts`, headless Chromium.
   | engine default (-1 dB, ratio 20) | 1.139 → 1.031 (clips) | +0.57 dB | +0.57 dB | 0.454 → 0.484 |
   | audio3 (-12 dB, knee 8, ratio 12, trim 0.565) | 1.139 → 0.733 | +0.01 dB | +0.01 dB | 0.454 → 0.454 |
 
-- **Boss themes on a 4× CPU throttle** (headless idle p95 is already 117–367 ms there, so the longest render task is the useful figure):
+- **Boss themes on a 4× CPU throttle** (after merging main; two runs; headless idle p95 117–133 ms):
 
-  | theme | ready | longest task | one whole stem the old way |
-  |---|---|---|---|
-  | dredger | 2.2 s (was 7.6 s) | 49 ms | 519 ms |
-  | anchor | 3.0 s | 279 ms (one task; most are 10–20 ms) | 1476 ms |
-  | choir | 2.5 s | 7 ms | 183 ms |
-  | reedwater / gale-cliffs / rime-fens | 2.3 / 1.6 / 1.7 s | 116 / 30 / 54 ms | |
+  | theme | ready (wall) | render work on the main thread | longest render task | one whole stem the old way |
+  |---|---|---|---|---|
+  | dredger | 1.7 s (was 7.6 s) | 53–183 ms | 14–70 ms | 457–544 ms |
+  | anchor | 1.6 s (was 4.6–17 s in gates) | 224–302 ms | 31–41 ms | 923–936 ms |
+  | choir | 2.0 s | 44–111 ms | 19 ms | 134–191 ms |
 
   Playing p95 equals idle (buffer playback). Boss themes are also prepared ahead on the reward screen, so in a run they are normally ready before the boss battle opens.
+- **The throttle test is no longer load-fragile.** The PM's gate saw anchor ready in 17.1 s against a 15 s wall-clock bound. Wall time counts every yielded frame and the audio thread's offline render, so it swings with the machine's load. The test now asserts render work instead: main-thread task time from CDP `Performance.getMetrics`, less the board's idle rate, must stay under 3 s (measured: ≤ 0.3 s). It also asserts the longest render-own task (LoAF timer/promise scripts, not the board's frame callbacks) against a whole-stem render measured moments apart under the same load (< 0.5×). Wall-clock ready is logged only.
 - **Chunked vs whole render** (5 themes, 20 stems): max sample difference ≤ 4.0e-3, difference energy -36 to -145 dB (the quiet tails a chunk ends after).
 - **Spikes:** 55 music buffers (all stems, notes and stingers) scanned, 0 one-sample spikes (reedwater had 2 per loop before). The sfx scan counts noise peaks in 18 of 78 noisy sounds; those are the sounds' character, not clicks (all sfx starts and ends are 0).
 - **Silence at the output** (an analyser on the master limiter, with the theme playing and a bolt and a ui cue every 150 ms): default 0.543; master 0 → 0; music 0 and effects 0 → 0 (was 0.009, the ui bus); muted → 0; music 0 alone 0.543; effects 0 alone 0.160 (the music).
@@ -74,7 +74,7 @@ All from `tests/e2e/music.spec.ts`, headless Chromium.
 
 ### Open issues
 
-- The anchor's first render has one 279 ms task at 4× (a chunk with a long held noise layer). It is prepared on the reward screen before the boss, so it does not land in a battle; a later pass could split long noise layers by time.
+- Region themes can still have one long task at 4× (gale-cliffs 272–290 ms: a chunk holding a long noise layer alone). A later pass could split long noise layers by time. Boss themes stay under 70 ms.
 - Under a 4× throttle headless, the board's own idle frames are about 130 ms p95 (WebGPU in headless is slow), so frame budgets in the throttle test are relative to idle; the longest single render task is the useful number.
 
 ### Requests / upstream asks

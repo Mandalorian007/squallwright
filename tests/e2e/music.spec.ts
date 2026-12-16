@@ -185,10 +185,13 @@ test.describe('music', () => {
         w.__swObs = new PerformanceObserver((list) => {
           // The engine's unlock on the tap is not the render.
           for (const e of list.getEntries() as unknown as {
-            scripts: { duration: number; sourceFunctionName: string }[];
+            scripts: { duration: number; invokerType: string }[];
           }[])
+            // The render's own tasks (timer yields and their promise chains), not the board's
+            // frame callbacks or the engine's unlock on the tap.
             for (const sc of e.scripts)
-              if (sc.sourceFunctionName !== 'onGesture') got.push(sc.duration);
+              if (sc.invokerType === 'user-callback' || sc.invokerType === 'resolve-promise')
+                got.push(sc.duration);
         });
         w.__swObs.observe({ type: 'long-animation-frame' });
       });
@@ -198,19 +201,32 @@ test.describe('music', () => {
         w.__swObs?.disconnect();
         return Math.max(0, ...(w.__swLoaf ?? []));
       });
+    /**
+     * Main-thread work so far (ms of tasks, at the throttle): the render's own cost. Wall time to
+     * ready also counts every yielded frame and the audio thread's offline render, so it swings
+     * with the machine's load (a gate once saw 17 s where runs give 3–5 s); this does not.
+     */
+    await cdp.send('Performance.enable');
+    const work = async () => {
+      const { metrics } = await cdp.send('Performance.getMetrics');
+      return (metrics.find((m) => m.name === 'TaskDuration')?.value ?? 0) * 1000;
+    };
     /** Start a theme from silence; frames while it renders, then while it plays. */
     const measure = async (id: string) => {
       await page.getByTestId('theme-stop').click();
       await expect.poll(async () => (await stats()).theme, { timeout: 30_000 }).toBeNull();
       await watch();
+      const w0 = await work();
       const t0 = Date.now();
       await page.getByTestId(`theme-${id}`).click();
       const during = await frames(1500);
       await expect.poll(async () => (await stats()).theme, { timeout: 60_000 }).toBe(id);
       const ready = Date.now() - t0;
+      // Less the board's own frames over the same time (its rate measured at idle).
+      const busy = (await work()) - w0 - idleRate * ready;
       const task = await longest();
       const playing = await frames(4000);
-      return { ready, render: Math.max(...during), task, play: p95(playing) };
+      return { ready, busy, render: Math.max(...during), task, play: p95(playing) };
     };
     /**
      * The old way, for the record: the sync work of rendering each stem whole (`renderSound` on
@@ -222,8 +238,13 @@ test.describe('music', () => {
         return p.wholeStemTask(id as 'dredger');
       }, id);
     // The board's own frames at 4x, with no music: the baseline.
+    const i0 = await work();
+    const it0 = Date.now();
     const idle = p95(await frames(3000));
-    const lines = [`idle p95 ${idle.toFixed(0)} ms at 4x`];
+    const idleRate = ((await work()) - i0) / (Date.now() - it0);
+    const lines = [
+      `idle p95 ${idle.toFixed(0)} ms at 4x, board work ${(idleRate * 100).toFixed(0)}% of the time`,
+    ];
     const pairs = [
       ['dredger', 'reedwater'],
       ['anchor', 'gale-cliffs'],
@@ -238,18 +259,20 @@ test.describe('music', () => {
         [boss, b],
       ] as const)
         lines.push(
-          `${id}: ready ${m.ready} ms, longest task ${m.task.toFixed(0)} ms, worst frame while ` +
+          `${id}: ready ${m.ready} ms, main-thread work ${m.busy.toFixed(0)} ms, longest task ${m.task.toFixed(0)} ms, worst frame while ` +
             `rendering ${m.render.toFixed(0)} ms, playing p95 ${m.play.toFixed(0)} ms`,
         );
       lines.push(`${boss}: one whole stem render (the old way) was a ${old.toFixed(0)} ms task`);
       // Playing a theme is buffer playback: no cost over the board's own frames.
       expect.soft(b.play, boss).toBeLessThanOrEqual(idle * 1.25 + 8);
-      // Rendering is chunked: no task near the old whole-stem one, and none over two frames of a
-      // 30 fps phone at this throttle (4 x 33 ms of a desktop core is about a phone's frame).
-      expect.soft(b.task, boss).toBeLessThan(Math.max(66 * 4, old * 0.6));
+      // Rendering is chunked: its longest task is well under the old whole-stem one, measured
+      // moments apart under the same load (a ratio, so the machine's load cancels).
+      expect.soft(b.task, boss).toBeLessThan(old * 0.5);
       expect.soft(b.render, boss).toBeLessThan(Math.max(r.render, idle) * 1.6 + 50);
-      // Ready well inside a battle's opening on a slow phone (the old theme plays on meanwhile).
-      expect.soft(b.ready, boss).toBeLessThan(10_000);
+      // The render's work, not wall time, which swings with the machine's load. Under 3 s of
+      // main-thread work at 4x keeps a boss theme ready well inside a battle's opening on a slow
+      // phone (the old theme plays on meanwhile); the boss is also prepared on the reward screen.
+      expect.soft(b.busy, boss).toBeLessThan(3000);
     }
     console.log(lines.join('\n'));
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
