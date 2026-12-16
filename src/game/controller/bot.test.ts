@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadContent } from '../../content';
+import { loadContent, setupForMap } from '../../content';
 import { createRules } from '../../rules/index';
 import { createRng, type RngState } from '../../rules/rng';
 import type {
@@ -12,8 +12,11 @@ import type {
   UpgradeId,
 } from '../../rules/types';
 import {
+  BOSS_DAMAGE,
+  bossInPlay,
   chooseBotAction,
   chooseRunAction,
+  isBossUnit,
   MEND_MISSING,
   REGION_ORDER,
   scoreAction,
@@ -110,6 +113,60 @@ describe('chooseBotAction', () => {
     expect(scorePreview(b, fake({ ...zero, wrightDamage: 1 }))).toBeLessThan(0);
     expect(scorePreview(b, fake({ ...zero, kills: 1 }))).toBeGreaterThan(0);
     expect(threatOf(rules, s)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('boss fights', () => {
+  const pack = loadContent();
+  const battleOf = (map: string) =>
+    real.newBattle(setupForMap(pack, map, { seed: `boss/${map}` })) as BattleState;
+
+  it('knows a boss by its size, or by never being spawned in a boss battle', () => {
+    const b = battleOf('blowhole');
+    const mouth = b.units.find((u) => u.side === 'drowned') as BattleState['units'][number];
+    expect(mouth.size).toBe(2);
+    expect(isBossUnit(b, mouth)).toBe(true);
+    expect(bossInPlay(b)).toBe(true);
+    // A size-1 boss (the bosses lane's Dredger or Choir): not in the battle's enemy pool.
+    const small = { ...mouth, id: 'd9', def: 'dredger', size: 1 as const };
+    expect(isBossUnit({ ...b, units: [small] }, small)).toBe(true);
+    // A Drowned the battle can spawn is no boss, nor is anything in a regular battle but size 2.
+    const pooled = { ...small, def: b.enemyPool[0]?.def ?? 'beetle' };
+    expect(isBossUnit({ ...b, enemyPool: [{ def: pooled.def, weight: 1 }] }, pooled)).toBe(false);
+    expect(isBossUnit({ ...b, kind: 'battle' }, small)).toBe(false);
+    const wren = b.units.find((u) => u.side === 'wright');
+    if (wren) expect(isBossUnit(b, wren)).toBe(false);
+    expect(bossInPlay(battleOf('weir'))).toBe(false);
+  });
+
+  it('values boss damage above a wright hurt, and a won battle above all', () => {
+    const b = battleOf('blowhole');
+    const mouth = b.units.find((u) => isBossUnit(b, u)) as BattleState['units'][number];
+    const s: GameState = { version: 1, run: null, battle: b };
+    const p = real.previewAction(s, { type: 'confirmDeploy' });
+    const zero = { housesHit: 0, kills: 0, wrightDamage: 0, wrightsDown: 0 };
+    const hit = {
+      type: 'damage' as const,
+      unit: mouth.id,
+      at: { x: mouth.x, y: mouth.y },
+      source: 'bump' as const,
+      base: 1,
+      amount: 1,
+      hpBefore: 8,
+      hpAfter: 7,
+      mods: [],
+    };
+    // A wright bumped into the boss for 1, the boss hurt for 1: worth it.
+    const bump: Preview = { ...p, summary: { ...zero, wrightDamage: 1 }, events: [hit] };
+    expect(BOSS_DAMAGE).toBeGreaterThan(6);
+    expect(scorePreview(b, bump)).toBeGreaterThan(0);
+    const won: Preview = {
+      ...p,
+      summary: { ...zero, wrightDamage: 2 },
+      events: [],
+      state: { ...p.state, battle: { ...(p.state.battle as BattleState), phase: 'won' } },
+    };
+    expect(scorePreview(b, won)).toBeGreaterThan(400);
   });
 });
 
@@ -287,6 +344,37 @@ describe('bot full runs', () => {
     expect(won).toBeGreaterThan(0);
     expect(spent.has('pickUpgrade')).toBe(true);
   }, 120_000);
+
+  it('finishes every boss fight in under 150 actions (bot2: the stalls are gone)', () => {
+    // Every boss and final map, from a full glass, as `pnpm balance` plays it. The bot used to
+    // lose Wren to a careless step and then stall for hundreds of turns with nothing able to hurt
+    // the boss (the worst was 3236 actions). 300 seeds of every boss map now end within 115.
+    const pack = loadContent();
+    const bossMaps = Object.values(pack.maps).filter((m) => !m.dev && m.kind !== 'battle');
+    expect(bossMaps.length).toBeGreaterThanOrEqual(4);
+    for (const map of bossMaps) {
+      let won = 0;
+      for (let i = 0; i < 12; i++) {
+        const setup = setupForMap(pack, map.id, { seed: `balance/${map.id}/${i}` });
+        let state: GameState = { version: 1, run: null, battle: real.newBattle(setup) };
+        const rng = createRng(`balance-bot/${map.id}/${i}`);
+        let actions = 0;
+        while (actions < 400) {
+          const b = state.battle as BattleState;
+          if (b.phase === 'won' || b.phase === 'lost') break;
+          const a = chooseBotAction(real, state, rng);
+          if (!a) break;
+          if (b.phase === 'player') actions++;
+          state = real.applyAction(state, a).state;
+        }
+        const phase = state.battle?.phase;
+        expect(['won', 'lost'], `${map.id} seed ${i}`).toContain(phase);
+        expect(actions, `${map.id} seed ${i}`).toBeLessThan(150);
+        if (phase === 'won') won++;
+      }
+      expect(won, map.id).toBeGreaterThan(6);
+    }
+  }, 60_000);
 
   it('plays fake runs through the core screen to the end, deterministically', () => {
     const r = createFakeRules();
