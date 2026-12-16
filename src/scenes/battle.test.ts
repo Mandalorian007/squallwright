@@ -268,6 +268,28 @@ describe('rules, bot and the event shadow', () => {
     expect(b.stats.wrightDamage).toBe(best.expect.wrightDamage);
   });
 
+  it('a boss phase resets HP after the damage that emptied it', () => {
+    const s = sit1State();
+    const after = structuredClone(s);
+    after.battle!.units.find((u) => u.id === 'B')!.hp = 6;
+    const ev = [
+      {
+        type: 'damage',
+        unit: 'B',
+        at: { x: 2, y: 3 },
+        source: 'bolt',
+        base: 2,
+        amount: 2,
+        hpBefore: 2,
+        hpAfter: 0,
+        mods: [],
+      },
+      { type: 'bossPhase', unit: 'B', phase: 2, def: 'beetle', hp: 6 },
+    ] as GameEvent[];
+    expect(eventMismatches(s, ev, after)).toEqual([]);
+    expect(eventMismatches(s, ev.slice(0, 1), after)).toEqual(['B hp 0 by events, 6 in state']);
+  });
+
   it('the shadow catches events that lie', () => {
     const s = sit1State();
     const r = rules.applyAction(s, { type: 'move', unit: 'osric', x: 4, y: 1 });

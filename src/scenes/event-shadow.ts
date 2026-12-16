@@ -70,6 +70,12 @@ export function eventMismatches(
       case 'death':
         s.units.delete(e.unit);
         break;
+      case 'bossPhase': {
+        // A boss at 0 HP rises into its next phase (the Engine's phase 2) at full HP, no death.
+        const u = s.units.get(e.unit);
+        if (u) u.hp = e.hp;
+        break;
+      }
       case 'freeze':
       case 'thaw': {
         const u = s.units.get(e.unit);
