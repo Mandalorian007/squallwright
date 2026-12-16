@@ -1,5 +1,6 @@
 // The wrights' abilities (R-4.4) and upgrades (R-4.5): targets and resolution.
 
+import { damage } from './damage';
 import { forcedMove } from './force';
 import { DIRS, DX, DY, dirTo, leftOf, opposite, rightOf } from './geom';
 import { strike } from './lightning';
@@ -74,13 +75,23 @@ function rimeable(ctx: Ctx, x: number, y: number): boolean {
   return tileAt(ctx.s, x, y).kind === 'water';
 }
 
-/** Rime: an adjacent legal Rime tile. N, E, S, W. */
+/**
+ * Rime: in each direction, the first tile 1–3 away that holds a unit or is water (R-4.4). It is
+ * the target if it is a legal Rime tile on its own; otherwise (a frozen unit, the Engine or the
+ * Anchor) that direction has none. Terrain doesn't stop the frost. N, E, S, W.
+ */
 function rimeTargets(ctx: Ctx, w: Unit): Target[] {
+  const a = abilityDef(ctx.c, 'rime');
   const out: Target[] = [];
   for (const d of DIRS) {
-    const x = w.x + DX[d];
-    const y = w.y + DY[d];
-    if (rimeable(ctx, x, y)) out.push({ x, y, dir: d });
+    for (let k = 1; k <= a.maxRange; k++) {
+      const x = w.x + DX[d] * k;
+      const y = w.y + DY[d] * k;
+      if (!inBounds(ctx.s, x, y)) break;
+      if (!unitAt(ctx.s, x, y) && tileAt(ctx.s, x, y).kind !== 'water') continue;
+      if (k >= a.minRange && rimeable(ctx, x, y)) out.push({ x, y, dir: d });
+      break;
+    }
   }
   return out;
 }
@@ -112,10 +123,20 @@ export function findTarget(
   return null;
 }
 
-/** Freeze a unit or ice a water tile at (x, y) (Rime). */
+/**
+ * Rime at (x, y): a Drowned is hit first (R-4.4; it isn't frozen yet, so no shatter), and if it
+ * lives it is frozen. A wright is only frozen. Empty water becomes ice.
+ */
 function rimeTile(ctx: Ctx, x: number, y: number): void {
   const u = unitAt(ctx.s, x, y);
   if (u) {
+    if (u.side === 'drowned') {
+      const hit = abilityDef(ctx.c, 'rime').damage;
+      if (hit > 0) damage(ctx, u, hit, 'rime');
+      if (!ctx.s.units.includes(u)) return;
+      // A boss hit to its next phase is no longer the unit Rime aimed at (R-11.8).
+      if (u.frozen || !canFreeze(ctx.c, u)) return;
+    }
     u.frozen = true;
     // A frozen wright can neither move nor act for the rest of the turn (R-8.3).
     if (u.side === 'wright') u.acted = true;
@@ -160,7 +181,11 @@ export function resolveAbility(ctx: Ctx, w: Unit, ability: AbilityId, t: Target)
       // The line: farthest first (R-6.3). Terrain doesn't stop the wind.
       const line: Coord[] = [];
       for (let k = a.size; k >= 1; k--) line.push({ x: w.x + DX[d] * k, y: w.y + DY[d] * k });
-      for (const u of unitsOn(ctx, line)) {
+      const movers = unitsOn(ctx, line);
+      // The wind hits the first unit in the line (nearest Osric) before anything moves.
+      const first = movers[movers.length - 1];
+      if (first && a.damage > 0) damage(ctx, first, a.damage, 'gust');
+      for (const u of movers) {
         if (s.units.includes(u)) forcedMove(ctx, u, d, steps, 'gust');
       }
       // Crosswind: the unit beside Osric on the left, then on the right, pushed outward.
@@ -176,17 +201,20 @@ export function resolveAbility(ctx: Ctx, w: Unit, ability: AbilityId, t: Target)
       return;
     }
     case 'draft': {
+      // Pulled up to `size` tiles toward Osric, never into him (R-4.4). Ice and frozen units
+      // slide on as any push does.
       const a = abilityDef(ctx.c, 'draft');
       const u = unitAt(s, t.x, t.y);
-      if (u) forcedMove(ctx, u, opposite(d), a.size, 'draft');
+      const dist = Math.abs(t.x - w.x) + Math.abs(t.y - w.y);
+      if (u) forcedMove(ctx, u, opposite(d), Math.min(a.size, dist - 1), 'draft');
       return;
     }
     case 'rime': {
       rimeTile(ctx, t.x, t.y);
-      // Glacier: the next tile in line too, if it is a legal Rime tile on its own.
+      // Glacier: the tile behind the target too, if it is a legal Rime tile on its own.
       if (hasUpgrade(s, 'glacier')) {
-        const x = w.x + DX[d] * 2;
-        const y = w.y + DY[d] * 2;
+        const x = t.x + DX[d];
+        const y = t.y + DY[d];
         if (rimeable(ctx, x, y)) rimeTile(ctx, x, y);
       }
       return;

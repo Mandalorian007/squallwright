@@ -17,7 +17,10 @@ export const SHARE_MAX = 200;
 
 /** The outcome in two or three words. */
 export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
-  if (r.won) return r.reason === 'survived' ? 'Coast held' : 'Storm broken';
+  if (r.won) {
+    if (r.reason === 'shoreCleared') return 'Shore cleared';
+    return r.reason === 'survived' ? 'Coast held' : 'Storm broken';
+  }
   return r.reason === 'glassEmpty' ? 'Glass shattered' : 'Wrights fell';
 }
 

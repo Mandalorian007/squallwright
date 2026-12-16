@@ -19,14 +19,15 @@ export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Caus
   const s = ctx.s;
   const def = defOf(ctx.c, u);
   const here = () => ({ x: u.x, y: u.y });
-  // 1. Resist.
-  if (u.frozen || def.braced || def.boss) {
-    const reason = u.frozen ? 'frozen' : def.braced ? 'braced' : 'boss';
+  // 1. Resist. A frozen unit doesn't: it slides as an ice block (R-6.6).
+  if (def.braced || def.boss) {
+    const reason = def.braced ? 'braced' : 'boss';
     ctx.ev.push({ type: 'pushResisted', unit: u.id, at: here(), dir: d, reason });
     return;
   }
   let left = steps;
   let sliding = false;
+  const block = u.frozen;
   // 2. Step until stopped.
   while (left > 0 && alive(ctx, u)) {
     const tx = u.x + DX[d];
@@ -98,13 +99,14 @@ export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Caus
       removeUnit(ctx, u);
       return;
     }
-    // 2.7 Water mires a ground Drowned.
-    if (t.kind === 'water' && u.side === 'drowned' && !def.flier && !def.boss) {
+    // 2.7 Water mires a ground Drowned and ends the move (not an ice block, which slides on).
+    if (t.kind === 'water' && u.side === 'drowned' && !def.flier && !def.boss && !block) {
       u.mired = true;
       ctx.ev.push({ type: 'mired', unit: u.id, at: { x: tx, y: ty } });
+      return; // the water holds it: the move ends here
     }
-    // 2.8 Ice: the next iteration is a slide and uses no step.
-    if (t.kind === 'ice' && !def.flier) {
+    // 2.8 Ice, or a frozen unit anywhere: the next iteration is a slide and uses no step.
+    if (block || (t.kind === 'ice' && !def.flier)) {
       sliding = true;
       continue;
     }

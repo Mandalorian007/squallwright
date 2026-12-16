@@ -34,11 +34,13 @@ const calm = {
 const S = (x: number, y: number): SituationUnit => ({ id: 'wren', def: 'wren', x, y });
 const G = (x: number, y: number): SituationUnit => ({ id: 'osric', def: 'osric', x, y });
 const F = (x: number, y: number): SituationUnit => ({ id: 'hesper', def: 'hesper', x, y });
+// A beetle here starts wounded at 2 HP (of 3), as in the nine situations, so one bolt kills it.
 const unit = (id: string, def: string, x: number, y: number, intent: Intent): SituationUnit => ({
   id,
   def,
   x,
   y,
+  ...(def === 'beetle' ? { hp: 2 } : {}),
   intent,
 });
 
@@ -123,10 +125,13 @@ const dredger: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'D', alive: true, hp: 5 },
+          { id: 'D', alive: true, hp: 3 },
           { id: 'B', alive: true, hp: 2 },
         ],
-        events: [{ type: 'attackSkipped', unit: 'D', reason: 'frozen' }],
+        events: [
+          { type: 'damage', unit: 'D', source: 'rime', amount: 2 },
+          { type: 'attackSkipped', unit: 'D', reason: 'frozen' },
+        ],
       },
     },
     {
@@ -140,11 +145,12 @@ const dredger: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'D', alive: true, hp: 3 },
+          { id: 'D', alive: true, hp: 1 },
           { id: 'B', alive: false },
         ],
         events: [
           { type: 'damage', unit: 'D', amount: 2 },
+          { type: 'damage', unit: 'D', source: 'rime', amount: 2 },
           { type: 'freeze', unit: 'D', cause: 'rime' },
           { type: 'attackSkipped', unit: 'D', reason: 'frozen' },
         ],
@@ -247,16 +253,17 @@ const anchor: Situation = {
         wrightDamage: 0,
         wrightsDown: 0,
         outcome: null,
+        // Gust's hit leaves the beetle on 1, so the chain's bite kills it before the drag: the
+        // chain is spent on a Drowned and never reaches the house.
         units: [
-          { id: 'A', alive: true, hp: 7 },
+          { id: 'A', alive: true, hp: 8 },
           { id: 'B', alive: false },
         ],
         events: [
+          { type: 'damage', unit: 'B', amount: 1, source: 'gust' },
           { type: 'push', unit: 'B', from: at(2, 1), to: at(2, 2), dir: 'S', cause: 'gust' },
           { type: 'damage', unit: 'B', amount: 1, source: 'attack' },
-          { type: 'bump', unit: 'B', dir: 'E' },
           { type: 'death', unit: 'B' },
-          { type: 'damage', unit: 'A', amount: 1, source: 'bump' },
         ],
       },
     },
@@ -324,11 +331,12 @@ const anchorBoth: Situation = {
           { id: 'A', alive: true, hp: 8 },
           { id: 'B', alive: false },
         ],
+        // Gust's hit leaves the beetle on 1: the east bite kills it before any drag.
         events: [
+          { type: 'damage', unit: 'B', amount: 1, source: 'gust' },
           { type: 'push', unit: 'B', from: at(6, 3), to: at(6, 2), dir: 'N', cause: 'gust' },
           { type: 'damage', unit: 'B', amount: 1, source: 'attack' },
-          { type: 'push', unit: 'B', from: at(6, 2), to: at(5, 2), dir: 'W', cause: 'drag' },
-          { type: 'fall', unit: 'B', at: at(5, 2) },
+          { type: 'death', unit: 'B' },
           house(0, 2),
         ],
       },
@@ -343,15 +351,20 @@ const anchorBoth: Situation = {
         wrightDamage: 0,
         wrightsDown: 0,
         outcome: null,
+        // Frozen Wren is something the chain can't hurt: it drags her into the Anchor, she takes
+        // nothing, and the Anchor takes the bump. The west house is never reached.
         units: [
-          { id: 'A', alive: true, hp: 8 },
+          { id: 'A', alive: true, hp: 7 },
           { id: 'B', alive: false },
           { id: 'wren', alive: true, hp: 3 },
         ],
         events: [
           { type: 'freeze', unit: 'wren', cause: 'rime' },
-          { type: 'fall', unit: 'B', at: at(5, 2) },
-          { type: 'pushResisted', unit: 'wren', dir: 'E', reason: 'frozen' },
+          { type: 'death', unit: 'B' },
+          { type: 'damage', unit: 'wren', amount: 0, mods: ['frozen'] },
+          { type: 'push', unit: 'wren', from: at(1, 2), to: at(2, 2), dir: 'E', cause: 'drag' },
+          { type: 'bump', unit: 'wren', dir: 'E' },
+          { type: 'damage', unit: 'A', amount: 1, source: 'bump' },
         ],
       },
     },
@@ -414,22 +427,26 @@ const choir: Situation = {
       },
     },
     {
-      name: 'Freeze the house-singer first: the ice takes the bolt',
+      // The ice is a block, so the bolt can't run the pool to C2; it shatters C1 instead, which
+      // thaws it, and the thawed singer floods the house.
+      name: 'Freeze the house-singer first: the shatter thaws it',
       rating: 'bad',
       actions: [rime(1, 2), bolt(1, 2), endTurn],
       expect: {
         kills: 0,
-        glassLost: 0,
+        glassLost: 1,
         wrightDamage: 0,
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'C1', alive: true, hp: 8 },
+          { id: 'C1', alive: true, hp: 2 },
           { id: 'C2', alive: true, hp: 8 },
         ],
         events: [
-          { type: 'damage', unit: 'C1', amount: 0, mods: ['frozen'] },
-          { type: 'attackSkipped', unit: 'C1', reason: 'frozen' },
+          { type: 'damage', unit: 'C1', source: 'rime', amount: 2 },
+          { type: 'damage', unit: 'C1', amount: 4, mods: ['shatter'] },
+          { type: 'thaw', unit: 'C1', cause: 'shatter' },
+          house(0, 0),
         ],
       },
     },
@@ -444,12 +461,13 @@ const choir: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'C1', alive: true, hp: 6 },
+          { id: 'C1', alive: true, hp: 4 },
           { id: 'C2', alive: true, hp: 6 },
           { id: 'C3', alive: true, hp: 8 },
         ],
         events: [
           { type: 'damage', unit: 'C2', amount: 2 },
+          { type: 'damage', unit: 'C1', source: 'rime', amount: 2 },
           { type: 'attackSkipped', unit: 'C1', reason: 'frozen' },
         ],
       },

@@ -1191,6 +1191,19 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return n;
   }
 
+  /**
+   * No Drowned stands on the board and no shown mark is pending: nothing is left for a wright to
+   * kill or block (a mark hidden in Fog may still surface). With a shown mark, the confirm stays:
+   * a wright can still stand on it (situation 1).
+   */
+  function noDrowned(): boolean {
+    const b = battle();
+    if (!b) return false;
+    for (const u of b.units) if (u.side === 'drowned') return false;
+    for (const m of b.spawns) if (!m.hidden) return false;
+    return true;
+  }
+
   // ---- End turn: two taps ----
   function raiseEndHover(on: boolean): void {
     if (endHover === on) return;
@@ -1225,6 +1238,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       raiseEndHover(false);
       emit({ kind: 'endTurn' });
       render();
+      return;
+    }
+    // No Drowned on the board and no shown mark: nothing a wright does now can be wasted, so End
+    // turn needs no "can still act" confirm (squad8).
+    if (noDrowned()) {
+      raiseEndHover(false);
+      emit({ kind: 'endTurn' });
       return;
     }
     if (lastPointer === 'mouse' && forecast && !forecast.warn) {
@@ -1898,7 +1918,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             lines.push({ text: `${UPGRADE_NAME[up]}: ${UPGRADE_TEXT[up]}`, upgrade: true });
         if (u.frozen)
           lines.push({
-            text: `Frozen: can’t move or act, can’t be hurt. ${
+            text: `Frozen: can’t move or act, can’t be hurt, slides if pushed. ${
               u.iceHolds ? 'Stays frozen through your next turn.' : 'Thaws when this turn ends.'
             }`,
           });
@@ -1911,6 +1931,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         tags = unitTags(u);
         lines.push({ text: intentWords(b, u, u.intent), intent: true });
         if (u.mired) lines.push({ text: 'Mired: stuck in the water for a turn.' });
+        if (u.frozen)
+          lines.push({
+            text: 'Frozen: skips its attack. Any hit shatters the ice for 2 more; a push slides it.',
+          });
         for (const t of tags) {
           if (t === 'wounded') {
             const w = woundedWords(u.def);

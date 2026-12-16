@@ -51,7 +51,13 @@ export const SCREEN_IDS = ['record', 'upgrade', 'mend'] as const;
 /** The screens with a line under the heading. The others are a title only. */
 const SCREEN_NOTES: readonly string[] = ['upgrade'];
 const LOST_REASONS = ['glassEmpty', 'wrightsDown'] as const;
-const END_REASONS = ['survived', 'bossDefeated', 'engineBroken', ...LOST_REASONS] as const;
+const END_REASONS = [
+  'survived',
+  'shoreCleared',
+  'bossDefeated',
+  'engineBroken',
+  ...LOST_REASONS,
+] as const;
 
 const words = (s: string): number => s.trim().split(/\s+/).length;
 const sentences = (s: string): number => (s.match(/[.!?](\s|$)/g) ?? []).length;
@@ -239,11 +245,13 @@ export function validateContent(raw: RawContent): ContentPack {
     const maxOk = c.int(a.maxRange, `${p}.maxRange`, 1, BOARD - 1);
     if (minOk && maxOk && (a.minRange as number) > (a.maxRange as number))
       c.fail(`${p}.minRange`, 'must not be more than maxRange');
-    if (c.int(a.damage, `${p}.damage`, 0) && (id === 'bolt') !== (a.damage as number) > 0)
-      c.fail(
-        `${p}.damage`,
-        id === 'bolt' ? 'Bolt must deal damage' : 'only Bolt deals damage (R-5)',
-      );
+    // Bolt must hit; Gust and Rime may (R-4.4); Draft never does.
+    if (c.int(a.damage, `${p}.damage`, 0)) {
+      if (id === 'bolt' && (a.damage as number) <= 0)
+        c.fail(`${p}.damage`, 'Bolt must deal damage');
+      if (id === 'draft' && (a.damage as number) > 0)
+        c.fail(`${p}.damage`, 'Draft deals no damage (R-4.4)');
+    }
     c.int(a.size, `${p}.size`, 1, BOARD);
   }
   for (const [uid, v] of Object.entries(units)) {

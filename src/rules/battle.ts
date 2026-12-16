@@ -15,7 +15,7 @@ import { createRng, fork } from './rng';
 import {
   BattleOver,
   type Ctx,
-  checkBossWin,
+  checkWin,
   cloneBattle,
   defOf,
   fromSnapshot,
@@ -241,7 +241,7 @@ function endTurn(ctx: Ctx, forecast: boolean): void {
   s.turnStart = null;
   stepEv(ctx, 'weather');
   weatherStep(ctx);
-  if (checkBossWin(ctx)) return;
+  if (checkWin(ctx)) return;
 
   stepEv(ctx, 'drowned');
   for (const u of actOrder(ctx)) if (s.units.includes(u)) attackUnit(ctx, u);
@@ -249,11 +249,11 @@ function endTurn(ctx: Ctx, forecast: boolean): void {
     win(ctx, 'survived');
     return;
   }
-  if (checkBossWin(ctx)) return;
+  if (checkWin(ctx)) return;
 
   stepEv(ctx, 'surface');
   surfaceStep(ctx);
-  if (checkBossWin(ctx)) return;
+  if (checkWin(ctx)) return;
   if (forecast) return;
 
   stepEv(ctx, 'roundEnd');
@@ -426,7 +426,7 @@ export function applyBattleAction(
         s.lastAbilitySeq = s.seq;
         w.acted = true;
         resolveAbility(ctx, w, action.ability, t);
-        checkBossWin(ctx);
+        checkWin(ctx);
         break;
       }
       case 'endTurn': {
@@ -460,7 +460,9 @@ export function forecastBattle(
 ): { state: BattleState; events: GameEvent[] } {
   const ctx: Ctx = { c, s: cloneBattle(input), ev: [] };
   if (ctx.s.phase !== 'player') return { state: ctx.s, events: [] };
-  ctx.s.spawns = ctx.s.spawns.filter((m) => !m.hidden);
+  const shown = ctx.s.spawns.filter((m) => !m.hidden);
+  ctx.hiddenMarks = ctx.s.spawns.length - shown.length;
+  ctx.s.spawns = shown;
   try {
     endTurn(ctx, true);
   } catch (e) {

@@ -88,7 +88,7 @@ const ABILITY_NEEDS: Readonly<Record<string, string>> = {
   bolt: 'Needs a target in a line within 4',
   gust: 'Needs a tile ahead to push into',
   draft: 'Needs a unit 2–3 tiles off in a line',
-  rime: 'Needs a unit or water next to her',
+  rime: 'Needs a unit or water within 3 in a line',
 };
 export function abilityNeed(a: AbilityId): string {
   return ABILITY_NEEDS[a] ?? 'No target from here';
@@ -748,6 +748,8 @@ export function resultWords(
     }
     if (reason === 'engineBroken')
       return { title: 'The Engine is broken', note: 'The storm is over.' };
+    if (reason === 'shoreCleared')
+      return { title: 'Shore cleared', note: 'No Drowned are left. The tide goes out.' };
     return { title: 'The valley holds', note: 'The tide goes out. For now.' };
   }
   if (reason === 'wrightsDown')

@@ -276,7 +276,7 @@ describe('chooseRunAction', () => {
 
   it('follows UPGRADE_PRIORITY past owned upgrades, and an upgrade order given as an option', () => {
     expect([...UPGRADE_PRIORITY].sort()).toEqual(
-      ['arc', 'crosswind', 'glacier', 'grounded', 'headwind', 'shatter'].sort(),
+      ['arc', 'crosswind', 'glacier', 'grounded', 'headwind', 'splinter'].sort(),
     );
     const owned = UPGRADE_PRIORITY.slice(0, 2);
     const state = upgradeStage(7, owned);

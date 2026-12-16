@@ -174,7 +174,8 @@ describe('tutorial on Millrace', () => {
       'blocked', // the turn played out: Wren held the mark
     ]);
     expect(h.state.battle?.turn).toBe(2);
-    expect(h.state.battle?.stats.kills).toBe(2);
+    // Beetles have 3 HP (squad8): the chain sinks one, the other is left wounded.
+    expect(h.state.battle?.stats.kills).toBe(1);
   });
 
   it('points at the right things', () => {

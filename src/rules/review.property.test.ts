@@ -17,7 +17,7 @@ import type { Action, BattleState, GameEvent, GameState, UpgradeId } from './typ
 
 const content = loadContent();
 const rules = createRules(content);
-const ALL: UpgradeId[] = ['arc', 'grounded', 'headwind', 'crosswind', 'shatter', 'glacier'];
+const ALL: UpgradeId[] = ['arc', 'grounded', 'headwind', 'crosswind', 'splinter', 'glacier'];
 
 function deepFreeze<T>(o: T): T {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) {

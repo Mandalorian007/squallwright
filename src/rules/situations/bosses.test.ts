@@ -250,7 +250,7 @@ describe('R-12.2x the Anchor', () => {
         ['gggggggg', 'gggggggg', 'hggggggh', 'gggggggg', 'gggggggg', 'gggggggg'],
         [
           { id: 'A', def: 'anchor', x: 3, y: 2, intent: content2('E') },
-          { id: 'B', def: 'beetle', x: 6, y: 2, intent: null },
+          { id: 'B', def: 'beetle', x: 6, y: 2, hp: 2, intent: null },
         ],
       ),
     );
@@ -309,6 +309,7 @@ describe('R-12.2x the Anchor', () => {
             def: 'beetle',
             x: 1,
             y: 2,
+            hp: 2,
             intent: { kind: 'melee', dx: 0, dy: -1, damage: 1 },
           },
         ],
@@ -327,7 +328,14 @@ describe('R-12.2x the Anchor', () => {
     const b = battleOf(
       board(BLANK, [
         { id: 'A', def: 'anchor', x: 4, y: 2, intent: chainW() },
-        { id: 'B', def: 'beetle', x: 0, y: 2, intent: { kind: 'melee', dx: 0, dy: -1, damage: 1 } },
+        {
+          id: 'B',
+          def: 'beetle',
+          x: 0,
+          y: 2,
+          hp: 2,
+          intent: { kind: 'melee', dx: 0, dy: -1, damage: 1 },
+        },
       ]),
     );
     const { state } = endTurn(b);

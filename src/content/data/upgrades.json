@@ -27,12 +27,12 @@
     "text": "Gust also pushes the units on either side of you outward.",
     "effect": "Osric's Gust also pushes the units beside him outward."
   },
-  "shatter": {
-    "id": "shatter",
+  "splinter": {
+    "id": "splinter",
     "wright": "hesper",
-    "name": "Shatter",
-    "text": "Frozen Drowned take 2 more from any hit, and the hit breaks the ice.",
-    "effect": "A frozen Drowned takes 2 more from the next hit, which thaws it."
+    "name": "Splinter",
+    "text": "When a frozen Drowned shatters, each Drowned next to it takes 1.",
+    "effect": "A shattering Drowned hits each Drowned next to it for 1."
   },
   "glacier": {
     "id": "glacier",

@@ -10,13 +10,13 @@
       "fullName": "Osric Vane",
       "title": "Galewright",
       "lore": "A sailmaker before the guild took him. He doesn't apologize for anything he pushes off a cliff.",
-      "tip": "Push a Drowned so its hit lands on nothing, or into the sea."
+      "tip": "Gust hits the first in line for 1. Slam a Drowned into rock or sea."
     },
     "hesper": {
       "fullName": "Hesper Rime",
       "title": "Frostwarden",
       "lore": "Kept the fen lanterns until the fens froze over. The tide has noticed.",
-      "tip": "Freeze what you can't kill. Ice stops a chain dead."
+      "tip": "Freeze it, then hit it: a frozen Drowned takes 2 more."
     },
     "beetle": {
       "fullName": "Brine beetle",
@@ -87,7 +87,7 @@
     },
     "gust": {
       "name": "Gust",
-      "text": "Every unit in the marked band slides one tile with the wind. Braced, frozen and boss units hold.",
+      "text": "Every unit in the marked band slides one tile with the wind. Frozen ones slide until stopped. Braced and boss units hold.",
       "tip": "Line the Drowned up over a chasm."
     },
     "frost": {
@@ -241,7 +241,7 @@
     "preview": "This is what will happen: tap the tile again to do it.",
     "almanac": "The Almanac's weather hits everyone, and it lands before the Drowned act.",
     "intents": "Orange rings show what each Drowned will hit this turn.",
-    "push": "Arrows show each push, and Drowned pushed into a chasm sink.",
+    "push": "Gust hits the first for 1, then pushes; chasms sink Drowned.",
     "chain": "Lightning runs through water and hits everyone in it, wrights too.",
     "friendlyFire": "Careful, this hurts your own wright: the storm doesn't pick sides.",
     "glass": "Each house hit drops the storm-glass: empty, and the run is lost.",
@@ -256,7 +256,7 @@
     "cards": [
       {
         "title": "Guard the houses",
-        "text": "Hold out until the last turn. Each house hit drops the storm-glass, your health for the whole run."
+        "text": "Sink every Drowned or hold to the last turn. Each house hit drops the storm-glass, the run's health."
       },
       {
         "title": "Read the orange",
@@ -286,6 +286,7 @@
     },
     "outcomes": {
       "survived": "Coast held",
+      "shoreCleared": "Shore cleared",
       "bossDefeated": "Storm broken",
       "engineBroken": "Storm broken",
       "glassEmpty": "Glass shattered",

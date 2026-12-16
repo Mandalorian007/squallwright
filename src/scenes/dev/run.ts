@@ -164,7 +164,7 @@ export default function createRunDevScene(
       case 'bay':
       case 'won':
         free.forEach((id, i) => {
-          clearRegion(id, ['arc', 'headwind', 'shatter'][i] ?? null);
+          clearRegion(id, ['arc', 'headwind', 'splinter'][i] ?? null);
         });
         if (steps === 'won') {
           const last = Object.values(content.regions).find((r) => r.order === 'last');

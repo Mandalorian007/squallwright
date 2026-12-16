@@ -254,7 +254,7 @@ export const UPGRADE_IDS: readonly UpgradeId[] = [
   'grounded',
   'headwind',
   'crosswind',
-  'shatter',
+  'splinter',
   'glacier',
 ];
 export const WEATHER_KINDS: readonly WeatherKind[] = [

@@ -33,9 +33,9 @@ describe('numbers match docs/rules.md', () => {
 
   test('the Drowned', () => {
     const u = content.units;
-    expect(u.beetle).toMatchObject({ hp: 2, move: 3, attack: { kind: 'melee', damage: 1 } });
+    expect(u.beetle).toMatchObject({ hp: 3, move: 3, attack: { kind: 'melee', damage: 1 } });
     expect(u.spitter).toMatchObject({
-      hp: 2,
+      hp: 3,
       move: 2,
       attack: { kind: 'lob', damage: 1, minRange: 2, maxRange: 4 },
     });
@@ -47,11 +47,11 @@ describe('numbers match docs/rules.md', () => {
     expect(u.engine).toMatchObject({ hp: 6, size: 2, boss: true, braced: true });
   });
 
-  test('abilities: Bolt reaches 1–4 for 2 damage; the rest move or freeze', () => {
+  test('abilities: Bolt 2, Gust hits 1 then pushes, Draft pulls 2, Rime bites 2 and freezes', () => {
     expect(content.abilities.bolt).toMatchObject({ minRange: 1, maxRange: 4, damage: 2 });
-    expect(content.abilities.gust).toMatchObject({ damage: 0, size: 3 });
-    expect(content.abilities.draft).toMatchObject({ damage: 0, minRange: 2, maxRange: 3 });
-    expect(content.abilities.rime).toMatchObject({ damage: 0, minRange: 1, maxRange: 1 });
+    expect(content.abilities.gust).toMatchObject({ damage: 1, size: 3 });
+    expect(content.abilities.draft).toMatchObject({ damage: 0, size: 2, minRange: 2, maxRange: 3 });
+    expect(content.abilities.rime).toMatchObject({ damage: 2, minRange: 1, maxRange: 3 });
   });
 
   test('upgrades: two per wright; Osric’s first is called Headwind (D-013)', () => {
