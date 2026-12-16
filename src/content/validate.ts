@@ -36,7 +36,7 @@ export const MAX_CUE_WORDS = 12;
 /** A tutorial cue's length: the help line holds about two short lines at 667×375. */
 export const MAX_CUE_CHARS = 75;
 /** "How to play": this many cards, each MAX_EFFECT characters at most. */
-export const HOWTO_CARDS = { min: 3, max: 4 } as const;
+export const HOWTO_CARDS = { min: 3, max: 5 } as const;
 /** A record page's length, in words, across its paragraphs (one phone screen). */
 export const RECORD_WORDS = { min: 40, max: 60 } as const;
 /** Longest record or epilogue paragraph, in characters. */

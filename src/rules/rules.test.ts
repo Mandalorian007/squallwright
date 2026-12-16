@@ -199,6 +199,120 @@ describe('ice slides', () => {
   });
 });
 
+describe("Osric's kills (osric9)", () => {
+  const gust = (x: number, y: number): Action => ({
+    type: 'ability',
+    unit: 'osric',
+    ability: 'gust',
+    x,
+    y,
+  });
+  const draft = (x: number, y: number): Action => ({
+    type: 'ability',
+    unit: 'osric',
+    ability: 'draft',
+    x,
+    y,
+  });
+
+  it('Draft yanks a Drowned for 1, then pulls it 2', () => {
+    const s = setup([
+      osric(0, 3),
+      wren(5, 5),
+      hesper(4, 5),
+      { id: 'B', def: 'beetle', x: 4, y: 3, intent: still },
+    ]);
+    const { state, events } = play(s, [draft(4, 3)]);
+    expect(unit(state, 'B')).toMatchObject({ x: 2, y: 3, hp: 2 });
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'B', source: 'draft', amount: 1 }),
+    );
+  });
+
+  it('Draft only pulls a wright: it still rescues', () => {
+    const s = setup([
+      osric(0, 3),
+      wren(3, 3),
+      hesper(4, 5),
+      { id: 'B', def: 'beetle', x: 5, y: 0, intent: still },
+    ]);
+    const { state, events } = play(s, [draft(3, 3)]);
+    expect(unit(state, 'wren')).toMatchObject({ x: 1, y: 3, hp: 3 });
+    expect(events.some((e) => e.type === 'damage')).toBe(false);
+  });
+
+  it('Draft into a rock: the yank and a 2 bump kill a full beetle', () => {
+    const rows = ['gggggg', 'gggggg', 'gggggg', 'grgggg', 'gggggg', 'gggggg'];
+    const s = setup(
+      [
+        osric(0, 3),
+        wren(5, 5),
+        hesper(4, 5),
+        { id: 'B', def: 'beetle', x: 3, y: 3, intent: still },
+      ],
+      { rows },
+    );
+    const { state, events } = play(s, [draft(3, 3)]);
+    expect(unit(state, 'B')).toBeUndefined();
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'B', source: 'bump', amount: 2 }),
+    );
+  });
+
+  it('a bump hits a Drowned for 2 and a wright for 1', () => {
+    const s = setup([
+      osric(3, 0),
+      wren(5, 5),
+      hesper(3, 4),
+      { id: 'B', def: 'beetle', x: 3, y: 3, intent: still },
+    ]);
+    // The wind's 1 (3 → 2), then B is pushed into Hesper: B takes 2 and dies, Hesper takes 1.
+    const { state, events } = play(s, [gust(3, 1)]);
+    expect(unit(state, 'B')).toBeUndefined();
+    expect(unit(state, 'hesper')!.hp).toBe(2);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'B', source: 'bump', amount: 2 }),
+    );
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'hesper', source: 'bump', amount: 1 }),
+    );
+  });
+
+  it('Drowned into Drowned: both take 2', () => {
+    const s = setup([
+      osric(0, 3),
+      wren(5, 5),
+      hesper(4, 5),
+      { id: 'B1', def: 'beetle', x: 3, y: 3, intent: still },
+      { id: 'B2', def: 'beetle', x: 4, y: 3, intent: still },
+    ]);
+    const { state } = play(s, [gust(1, 3)]);
+    expect(unit(state, 'B1')).toBeUndefined(); // 1 from the wind, 2 from the bump
+    expect(unit(state, 'B2')).toMatchObject({ x: 4, y: 3, hp: 1 });
+  });
+
+  it('a frozen Drowned slides, and a bump shatters it (2 + 2); the one it hits takes 2', () => {
+    const s = setup([
+      osric(0, 3),
+      wren(5, 5),
+      hesper(4, 5),
+      { id: 'B0', def: 'beetle', x: 1, y: 3, intent: still },
+      { id: 'B1', def: 'beetle', x: 2, y: 3, intent: still },
+      { id: 'B2', def: 'beetle', x: 5, y: 3, intent: still },
+    ]);
+    // Freeze B1 by hand, so the wind's hit lands on B0 (the first unit) and B1 only slides.
+    s.battle!.units.find((u) => u.id === 'B1')!.frozen = true;
+    const { state, events } = play(s, [gust(1, 3)]);
+    expect(events.filter((e) => e.type === 'push' && e.unit === 'B1')).toHaveLength(2);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'B1', amount: 4, mods: ['shatter'] }),
+    );
+    expect(unit(state, 'B1')).toBeUndefined();
+    expect(unit(state, 'B2')!.hp).toBe(1);
+    expect(unit(state, 'B0')).toMatchObject({ x: 2, y: 3, hp: 2 });
+  });
+});
+
 describe('bosses and win paths', () => {
   it('the Maelstrom becomes the Engine at 0 HP; breaking the Engine wins', () => {
     const units: U[] = [

@@ -1,5 +1,5 @@
 /**
- * "How to play": three or four short cards, one at a time, each a small drawing and a couple of
+ * "How to play": three to five short cards, one at a time, each a small drawing and a couple of
  * sentences (copy: text.json `howto`). Always reachable: the title's corner and the pause panel
  * open it. Pure DOM; the drawings are inline SVG built here (flat palette fills, nothing glows).
  *
@@ -433,6 +433,33 @@ const ART: Draw[] = [
         'stroke-linecap': 'round',
       }),
     ),
+  ],
+  // Freeze, push, shatter: a wright's wind slides a frozen Drowned (rime flake) along a row into
+  // another Drowned. The bump shatters the frozen one (-4: 2 + 2) and hurts the other (-2).
+  (d) => [
+    tile(d, 20, 72, P.moss),
+    tile(d, 40, 62, P.moss),
+    tile(d, 60, 52, P.moss),
+    tile(d, 80, 42, P.moss),
+    tile(d, 100, 32, P.moss),
+    wright(d, 20, 74),
+    ...[0, 1].map((i) =>
+      svg(d, 'line', {
+        x1: 30 + i * 4,
+        y1: 58 + i * 8,
+        x2: 44 + i * 4,
+        y2: 51 + i * 8,
+        stroke: P.bone,
+        'stroke-width': 2.5,
+        'stroke-linecap': 'round',
+      }),
+    ),
+    drowned(d, 46, 64),
+    flake(d, 46, 52, 7),
+    arrow(d, 56, 54, 78, 43, P.bone),
+    drowned(d, 100, 34),
+    damage(d, 72, 30, '-4'),
+    damage(d, 120, 22, '-2'),
   ],
 ];
 

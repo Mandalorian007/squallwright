@@ -4,11 +4,17 @@ Nine turns from across a run, cut down to 6×6 boards, plus four region-boss tur
 
 ## Conventions
 
-**Rules summary (situation scale):** Bolt does 2 and chains through water and wet ground · Gust hits the first unit for 1, then pushes a line 1 tile · Draft pulls up to 2 tiles · Rime reaches the first unit or water up to 3 away: a Drowned takes 2 and freezes · A frozen Drowned takes +2 from the next hit and thaws · Frozen units slide when pushed · Water stops a pushed Drowned · Ice breaks chains · Bump does 1 to both · House hit is −1 glass · No Drowned and no mark left wins the battle at once ("Shore cleared").
+**Rules summary (situation scale):** Bolt does 2 and chains through water and wet ground · Gust hits the first unit for 1, then pushes a line 1 tile · Draft reaches the first unit 2–4 away; a Drowned takes 1, then it is pulled up to 2 tiles · Rime reaches the first unit or water up to 4 away: a Drowned takes 2 and freezes · A frozen Drowned takes +2 from the next hit and thaws · Frozen units slide when pushed · Water stops a pushed Drowned · Ice breaks chains · A bump hits a Drowned for 2 and a wright or a boss for 1 · House hit is −1 glass · No Drowned and no mark left wins the battle at once ("Shore cleared").
 
 **Drowned HP in the situations:** a beetle or spitter has 3 HP in a real battle, but every beetle and spitter on these boards starts **wounded at 2 HP**, so one bolt still kills it and each puzzle turns on where things stand, not on HP sums. A `2HP` below means 2 of 3.
 
 **Changes for every-wright-kills (squad8).** Gust, Draft and Rime can now kill, shatter is baseline and an empty shore wins at once. Each situation that changed has a short note under its table saying which lines changed and why. The full resolution is in `docs/rules.md`, Appendix A–M.
+
+**Changes for Osric's kills (osric9).** Draft hits a Drowned for 1 before it pulls (a wright takes nothing, so Draft still rescues) and reaches 2–4 tiles; a bump hits a Drowned for 2 (a wright or a boss still 1); Rime reaches 1–4. Every line's outcome in all thirteen situations is unchanged (the fixtures run on the new numbers and the scenario tests pass as written), so no rating moved. The notes that changed:
+- **2. Get her out of the chain:** Draft on Hesper still does her no harm: the yank hits only the Drowned.
+- **5. Let the frost lock them:** the drafted B1 takes the yank (2→1) and still stops mired at (1,2); it lives, so the frost still has to hold it.
+- **7. Last turn: ignore the kills:** in "Shove the beetle down" the bump into the house now does 2 to B (it died either way); the house is still hit, so the line is still bad.
+- **102 and 104 (the Anchor):** a Drowned dragged into the Anchor takes 2; the Anchor, a boss, still takes 1.
 
 **Coordinates:** `(x, y)`, with x as the column (0 = left) and y as the row (0 = top). Maps are listed top row first.
 

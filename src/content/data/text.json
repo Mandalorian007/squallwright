@@ -269,6 +269,10 @@
       {
         "title": "Use the weather",
         "text": "The Almanac's weather hits everyone before the Drowned act. Push the Drowned into it or a chasm."
+      },
+      {
+        "title": "Freeze, push, shatter",
+        "text": "Frozen Drowned take 2 more from any hit. A bump hurts both sides. Frozen units slide till they bump."
       }
     ]
   },
