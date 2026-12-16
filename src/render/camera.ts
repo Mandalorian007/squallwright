@@ -203,11 +203,33 @@ export class BoardCamera {
       const u = this.u0 / this.zoomTo;
       const mx = this.fw * u * this.mx;
       const my = this.fh * u * MARGIN;
-      lx = Math.max(0, (this.bw - this.fw * u) / 2 + mx);
+      // A zoomed board that fits the rect's width keeps both corners inside it (under a side
+      // rail is out of sight); wider than the rect, it pans as far as it overhangs plus margin.
+      const over = (this.bw - this.fw * u) / 2;
+      lx = over <= 0 ? Math.min(-over, mx) : over + mx;
       ly = Math.max(0, (this.bh - this.fh * u) / 2 + my);
     }
     this.panXTo = Math.max(-lx, Math.min(lx, this.panXTo));
     this.panYTo = Math.max(-ly, Math.min(ly, this.panYTo));
+  }
+
+  /**
+   * The largest zoom (>= 1) at which the board's box stays inside the free rect on each axis
+   * the HUD hems in: a rail at the side (landscape) or a strip above or below (portrait). The
+   * select focus stops there (critic P1-5); a pinch may go further on purpose.
+   */
+  focusCap(): number {
+    if (this.u0 <= 0 || this.fw <= 0) return MAX_ZOOM;
+    const HEM = 8;
+    let z = MAX_ZOOM;
+    if (this.fx > HEM || this.cw - this.fx - this.fw > HEM) {
+      z = Math.min(z, (this.fw * this.u0) / this.bw);
+    }
+    if (this.fy > HEM || this.ch - this.fy - this.fh > HEM) {
+      const land = this.bh - (this.boxTop - this.landTop);
+      z = Math.min(z, (Math.max(1, this.fh - this.topBand) * this.u0) / Math.max(1e-6, land));
+    }
+    return Math.max(MIN_ZOOM, z);
   }
 
   /** Pinch or wheel: scale by `factor` keeping CSS px point (px, py) still, at once. */

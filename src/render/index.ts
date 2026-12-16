@@ -548,7 +548,8 @@ export function createRender(ctx: SwCtx): BoardView {
         }
         fitCamera();
         const t = model.tile(tile.x, tile.y);
-        cam.setZoom(zoom, space.wx(tile.x), space.wz(tile.y), t ? standOf(t.kind) + 0.4 : 0);
+        const z = Math.min(zoom, cam.focusCap());
+        cam.setZoom(z, space.wx(tile.x), space.wz(tile.y), t ? standOf(t.kind) + 0.4 : 0);
       },
       panBy(dx, dy) {
         fitCamera();
