@@ -9,6 +9,7 @@ import { createHud } from './hud';
 export type {
   HudAudio,
   HudBus,
+  HudCommand,
   HudExtra,
   HudLayer,
   HudOptions,
@@ -16,7 +17,7 @@ export type {
   ScreenInsets,
 } from './hud';
 export { createHud, HUD_PARTS } from './hud';
-export { DEPLOY_HELP } from './words';
+export { ABILITY_NAME, DEPLOY_HELP } from './words';
 
 /** C11's factory. The optional second argument hands in the audio layer (mute and volume). */
 export const createUi = ((ctx, opts?: HudOptions): HudLayer =>
