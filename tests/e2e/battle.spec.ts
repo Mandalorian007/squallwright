@@ -75,8 +75,18 @@ async function tapTile(page: Page, x: number, y: number): Promise<void> {
   await frames(page);
 }
 
-async function tapButton(page: Page, id: string): Promise<void> {
-  await page.getByTestId(id).tap();
+/** The HUD's buttons (src/ui) by what they say, and the scene's own Begin (deploy). */
+const HUD = {
+  'ability-bolt': (page: Page) => page.locator('button.sw-abtn', { hasText: 'Bolt' }),
+  'end-turn': (page: Page) => page.locator('button.sw-end__btn'),
+  undo: (page: Page) => page.getByRole('button', { name: 'Undo move' }),
+  begin: (page: Page) => page.getByTestId('begin'),
+  pause: (page: Page) => page.getByRole('button', { name: 'Pause' }),
+  continue: (page: Page) => page.locator('.sw-panel').getByRole('button', { name: 'Continue' }),
+} as const;
+
+async function tapButton(page: Page, id: keyof typeof HUD): Promise<void> {
+  await HUD[id](page).tap();
   await frames(page);
 }
 
@@ -241,9 +251,11 @@ test.describe('phone, touch (844×390)', () => {
     await boot(page, DEV_URL);
     await page.evaluate(() => localStorage.clear());
     await openBattle(page, 'seed=11');
-    // Begin (two taps), then one move.
-    await tapButton(page, 'end-turn');
-    await tapButton(page, 'end-turn');
+    // Deploy: place the wrights (or keep where they stand), then Begin; then one move.
+    await expect(HUD.begin(page)).toBeVisible();
+    await shot(page, 'battle/phone-844x390-deploy');
+    await tapButton(page, 'begin');
+    await expect(HUD.begin(page)).toBeHidden();
     await idle(page);
     const move = (await probe(page, (p) => p.legal())).find((a) => a.type === 'move')!;
     await probe(page, (p) => p.legal()); // warm
@@ -278,7 +290,7 @@ test.describe('phone, touch (844×390)', () => {
     );
     const wall = (Date.now() - t0) / 1000;
     await idle(page);
-    await expect(page.getByTestId('result')).toBeVisible();
+    await expect(HUD.continue(page)).toBeVisible();
     const b = (await state(page)).battle!;
     const hist = await probe(page, (p) => p.history());
     const turns = hist.filter((h) => h.action.type === 'endTurn');
@@ -307,7 +319,7 @@ test.describe('desktop, mouse (1280×720)', () => {
       await frames(page);
     };
     await click(2, 0);
-    await page.getByTestId('ability-bolt').click();
+    await HUD['ability-bolt'](page).click();
     await click(2, 3);
     await idle(page);
     await click(3, 2);
@@ -316,8 +328,11 @@ test.describe('desktop, mouse (1280×720)', () => {
     await click(0, 2);
     await click(1, 1);
     await idle(page);
-    await page.getByTestId('end-turn').hover();
-    await page.getByTestId('end-turn').click();
+    // A mouse click ends at once when the hovered forecast is safe; otherwise it confirms.
+    await HUD['end-turn'](page).hover();
+    await HUD['end-turn'](page).click();
+    await frames(page);
+    if ((await probe(page, (q) => q.history().length)) === 3) await HUD['end-turn'](page).click();
     await idle(page);
     const b = (await state(page)).battle!;
     expect(b.stats.kills).toBe(1);
@@ -366,17 +381,19 @@ for (const [w, h, touch] of [
         await frames(page);
       };
       await tap(2, 0);
-      if (touch) await page.getByTestId('ability-bolt').tap();
-      else await page.getByTestId('ability-bolt').click();
+      if (touch) await HUD['ability-bolt'](page).tap();
+      else await HUD['ability-bolt'](page).click();
       const b = await tileAt(page, 2, 3);
       if (touch) await page.touchscreen.tap(b.x, b.y);
       else await page.mouse.move(b.x, b.y);
       await frames(page);
       await shot(page, `battle/${w}x${h}-bolt-preview`);
-      await page.keyboard.press('Escape');
-      await page.keyboard.press('Escape');
-      await page.keyboard.press('Escape');
-      await frames(page);
+      // Escape steps back through the selection, then opens the HUD's pause panel.
+      for (let i = 0; i < 5 && !(await probe(page, (q) => q.paused())); i++) {
+        await page.keyboard.press('Escape');
+        await frames(page);
+      }
+      expect(await probe(page, (q) => q.paused())).toBe(true);
       await shot(page, `battle/${w}x${h}-pause`);
     });
   });

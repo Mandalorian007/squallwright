@@ -97,7 +97,11 @@ let drownedSpeed: 1 | 2 = 1;
 const DROWNED_PACE = 1.4;
 
 /** The scene's marker fills the stage and takes no input (the HUD owns every panel, D-021). */
-const STYLE = '.sw-battle { position:absolute; inset:0; pointer-events:none; }';
+const STYLE = `
+.sw-battle { position:absolute; inset:0; pointer-events:none; }
+.sw-battle__begin[hidden] { display:none; }
+.sw-battle__begin { position:absolute; left:0; top:0; pointer-events:auto; min-width:96px; min-height:44px; }
+`;
 
 function ensureStyle(doc: Document) {
   if (doc.getElementById('sw-battle-style')) return;
@@ -187,6 +191,7 @@ export function createBattleScene(
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
     showPreview(sel.armed ? controller.preview(sel.armed) : null);
     showHelp();
+    showBegin();
     // The select zoom is for phones (D-012); a mouse player has the room, and a camera easing
     // under the pointer would move the next click.
     if (focus && sel.unit && sel.unit !== was && lastDevice !== 'mouse') {
@@ -206,8 +211,27 @@ export function createBattleScene(
         ? 'Tap Stillwater again to run the turn back.'
         : sel.armed && lastDevice !== 'mouse'
           ? 'Tap again to confirm.'
-          : null,
+          : state().battle?.phase === 'deploy' && !opts.bot
+            ? 'Place your wrights on the lit tiles, then Begin.'
+            : null,
     );
+  }
+
+  /**
+   * Deploy (R-3): the HUD's End turn only ends player turns, so the scene shows its own Begin
+   * until the HUD takes confirmDeploy (Requests, battle.md). It sits at the foot of the board.
+   */
+  let beginBtn: HTMLButtonElement | null = null;
+  function showBegin() {
+    const btn = beginBtn;
+    if (!btn) return;
+    const on = !queue.busy && !ended && !opts.bot && state().battle?.phase === 'deploy';
+    if (btn.hidden === on) btn.hidden = !on;
+    if (!on) return;
+    const r = ctx.ui.layout.freeRect;
+    const x = Math.round(r.x + r.width / 2 - btn.offsetWidth / 2);
+    const y = Math.round(r.y + r.height - btn.offsetHeight - 10);
+    btn.style.transform = `translate(${x}px, ${y}px)`;
   }
 
   /** The end-turn forecast under End turn, whenever the player could end the turn. */
@@ -541,16 +565,42 @@ export function createBattleScene(
       ui.setSpeed(drownedSpeed);
       queue = new EventQueue({
         players: [render, fx, ui, audio],
-        onBusy: (b) => ui.setBusy(b),
+        onBusy: (b) => {
+          ui.setBusy(b);
+          showBegin();
+        },
         onSettled,
       });
       for (const l of [render, fx, ui, audio]) l.sync(startState);
       offs.push(ui.onIntent(onIntent), ui.onExtra(onExtra));
+      const begin = doc.createElement('button');
+      begin.type = 'button';
+      begin.className = 'sw-hb sw-hb--primary sw-battle__begin';
+      begin.dataset.testid = 'begin';
+      begin.textContent = 'Begin';
+      begin.hidden = true;
+      begin.addEventListener('click', () => onIntent({ kind: 'endTurn' }));
+      ctx.ui.layers.layout.append(begin);
+      beginBtn = begin;
+      offs.push(() => {
+        begin.remove();
+        beginBtn = null;
+      }, ctx.ui.layout.onChange(showBegin));
       offs.push(bindGestures(canvas, gestures, now));
       const onDown = (e: PointerEvent) => {
         lastDevice =
           e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse';
       };
+      // A pointer click leaves focus on the HUD button, and the engine gives Escape to a focused
+      // button, not to `back`. Drop that focus so Escape still steps back (Requests: globalKeys).
+      // Keyboard clicks (detail 0) and the panels keep their focus.
+      const onClick = (e: MouseEvent) => {
+        const el = doc.activeElement;
+        if (e.detail > 0 && el instanceof HTMLButtonElement && !el.closest('.sw-panel-host'))
+          el.blur();
+      };
+      doc.addEventListener('click', onClick);
+      offs.push(() => doc.removeEventListener('click', onClick));
       doc.addEventListener('pointerdown', onDown, { capture: true });
       offs.push(() => doc.removeEventListener('pointerdown', onDown, { capture: true }));
       sel = NO_SELECTION;
