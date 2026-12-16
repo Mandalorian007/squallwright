@@ -93,8 +93,13 @@ const ABIL_MIN = 216;
 const CARD_H = 44;
 const TURN_W = 132;
 const END_H = 50;
-/** Room over End turn for two lines of forecast. */
-const FORECAST_H = 30;
+/**
+ * Room over End turn for the forecast: up to four lines of 11 px type, as much as the right
+ * column can spare between the wrights' cards and Undo/Rewind (hud4: it used to overflow up
+ * over them).
+ */
+const FORECAST_MIN = 30;
+const FORECAST_MAX = 56;
 /** The least screen height (inside the margins) with room for that forecast. */
 const FORECAST_ROOM = 350;
 
@@ -127,7 +132,9 @@ export function landscapeRects(
   const abilY = glassY + GLASS_H + GAP;
   const unitsH = 3 * CARD_H + 2 * GAP;
   // A short screen has no room for the forecast over End turn: the readout line carries it.
-  const endH = y1 - y0 >= FORECAST_ROOM ? END_H + GAP + FORECAST_H : END_H;
+  const spare = y1 - (top + unitsH + GAP) - 44 - GAP - END_H - 2 * GAP;
+  const fcH = Math.max(FORECAST_MIN, Math.min(FORECAST_MAX, spare));
+  const endH = y1 - y0 >= FORECAST_ROOM ? END_H + GAP + fcH : END_H;
   const rx = x1 - side;
   return {
     readout: { x: x0, y: y0, width: read, height: TOP_H },

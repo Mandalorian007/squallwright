@@ -194,14 +194,14 @@ describe('HUD', () => {
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: 'bolt' });
     expect(confirm?.hidden).toBe(false);
     expect(move?.hidden).toBe(true);
-    expect(confirm?.getAttribute('aria-label')).toBe('Confirm Bolt');
+    expect(confirm?.getAttribute('aria-label')).toMatch(/^Confirm Bolt\. Can’t undo/);
     confirm?.click();
     expect(extras.map((e) => e.kind)).toEqual(['confirm']);
 
     hud.setCommand({ canMove: false, usable: [], confirm: null });
     hud.setSelection({ unit: 'wren', ability: null });
     expect(bolt.disabled).toBe(true);
-    expect(bolt.textContent).toMatch(/No target from here/);
+    expect(bolt.textContent).toMatch(/Needs a target in a line within 4/);
     expect(move?.disabled).toBe(true);
     // Off, not silent: the rail hears the tap and asks the scene, which says why (input3).
     extras.length = 0;
@@ -498,7 +498,7 @@ describe('HUD', () => {
       state,
     );
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Glass lost');
+    expect(text).toContain('Houses hit');
     expect(text).toContain('glass mends 1');
     byText('Continue')?.click();
     expect(extras.map((e) => e.kind)).toContain('continue');

@@ -48,6 +48,7 @@ import {
   ABILITY_NAME,
   ABILITY_SHORT,
   ABILITY_TEXT,
+  abilityNeed,
   bandLabel,
   coldNote,
   drownedNote,
@@ -586,6 +587,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // rail taller and the ability buttons stay under the thumb (critic P1-6).
   // Confirm does what the second tap on the tile does, for players who look for a button. It
   // takes the name's place in the head row, so it never pushes the ability buttons down.
+  /** Under Confirm for an ability: Undo goes once it is used (hud4); Rewind turn stays. */
+  const confirmSub = h('span', { class: 'sw-abil__confirm-sub' }, 'Can’t undo');
   const confirmBtn = h(
     'button',
     {
@@ -593,7 +596,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       type: 'button',
       on: { click: () => emitExtra({ kind: 'confirm' }) },
     },
-    'Confirm',
+    h('span', { class: 'sw-abil__confirm-word' }, 'Confirm'),
+    confirmSub,
   );
   confirmBtn.hidden = true;
   // Move is a choice like the abilities, so "what can I do" is one list of labelled buttons.
@@ -1214,8 +1218,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       setGlyph(almGlyph, c?.kind ?? null);
     }
     // Before turn 1 (deploy) there is no card yet: one line says when the first comes.
-    text(almName, c ? WEATHER_NAME[c.kind] : 'No card yet');
-    text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'First draw at turn 1');
+    text(almName, c ? WEATHER_NAME[c.kind] : 'None yet');
+    text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'Starts turn 1');
     // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
     const fc = forecastNow?.events;
     text(almFx, c ? weatherEffect(c, b, fc) : 'The Almanac draws at the start of each turn.');
@@ -1313,13 +1317,29 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // The rail's own hint is a second help line: it steps aside while setHelp has one up.
     // Portrait: the commands have a row of their own, and the hint says what the row is for.
     const tall = layout.formFactor === 'phone-portrait';
-    text(abilHint, tall ? 'Pick a wright to see what they can do.' : 'Tap a wright to act');
-    show(abilHint, !id && !busy && bannerLeft <= 0 && (tall ? playing() : readMode() !== 'help'));
+    // Deploy (hud4): a picked wright has no Move or abilities yet, only where to stand.
+    const placing = deploying() && !!id;
+    const tapWord = lastPointer === 'mouse' ? 'Click' : 'Tap';
+    text(
+      abilHint,
+      placing && id
+        ? `${tapWord} a lit tile to place ${WRIGHT_NAME[id]}`
+        : tall
+          ? 'Pick a wright to see what they can do.'
+          : 'Tap a wright to act',
+    );
+    show(
+      abilHint,
+      placing || (!id && !busy && bannerLeft <= 0 && (tall ? playing() : readMode() !== 'help')),
+    );
     const waiting = canAct && !busy ? (command?.confirm ?? null) : null;
     const canMove = canAct && (command ? command.canMove : !u?.moved);
     const moving = canMove && sel.ability === null;
-    show(abilWho, !!id);
-    show(abilAct, !!id);
+    // The commands wear the picked wright's colour band, as its card does (hud4).
+    attr(abilities, 'data-wright', id);
+    if (id) abilities.style.setProperty('--sw-wright', WRIGHT_COLOR[id]);
+    show(abilWho, !!id && !placing);
+    show(abilAct, !!id && !placing);
     show(confirmBtn, waiting !== null);
     show(moveBtn, waiting === null);
     attr(moveBtn, 'aria-pressed', String(moving));
@@ -1335,9 +1355,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         'aria-label',
         waiting === 'move'
           ? 'Confirm move'
-          : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}`,
+          : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}. Can’t undo after this; Rewind turn still works.`,
       );
     }
+    show(confirmSub, waiting !== null && waiting !== 'move');
     if (id)
       text(
         abilWho,
@@ -1359,8 +1380,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       const btn = abilButtons[i] as AbilityButton;
       const a = list[i] ?? null;
       btn.ability = a;
-      show(btn.el, a !== null);
-      if (!a) continue;
+      show(btn.el, a !== null && !placing);
+      if (!a || placing) continue;
       // Aiming: the chosen ability says so, and stays chosen when tapped again (critic2 C2).
       // Armed, the button is the ability's panel (input3): its numbers, what it does and what
       // to tap; once a target waits, who it touches, in the rules' own preview.
@@ -1381,7 +1402,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         pending
           ? outcome
           : empty
-            ? 'No target from here'
+            ? abilityNeed(a)
             : !aiming && (layout.formFactor === 'desktop' || layout.formFactor === 'tablet')
               ? ABILITY_TEXT[a]
               : ABILITY_SHORT[a],
@@ -1403,7 +1424,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         btn.el,
         'aria-label',
         `${ABILITY_NAME[a]}: ${
-          pending ? `${outcome}. ` : aiming ? 'aiming. ' : empty ? 'no target from here. ' : ''
+          pending
+            ? `${outcome}. `
+            : aiming
+              ? 'aiming. '
+              : empty
+                ? `no target from here. ${abilityNeed(a)}. `
+                : ''
         }${ABILITY_TEXT[a]}`,
       );
       // No target from here: off, but a tap still gets an answer through the rail (input3).
@@ -1577,10 +1604,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function fitRail(): void {
     const rail = almanac.parentElement;
     almanac.removeAttribute('data-fit');
-    if (!rail || portrait()) return;
-    // Phone landscape gives the card a fixed rect: it sheds lines until its own text fits.
-    const box = landscape() ? almanac : rail;
-    for (let n = 1; n <= FIT_STEPS.length && box.scrollHeight > box.clientHeight + 1; n++) {
+    if (!rail) return;
+    // Phone landscape and portrait give the card a fixed rect: it sheds lines until its own
+    // text fits (hud4: portrait cut the third line in half).
+    const box = landscape() || portrait() ? almanac : rail;
+    // A line squeezed inside the card counts as not fitting too: half a line is worse than none.
+    const over = (): boolean =>
+      box.scrollHeight > box.clientHeight + 1 ||
+      (!almShort.hidden && almShort.scrollHeight > almShort.clientHeight + 2);
+    for (let n = 1; n <= FIT_STEPS.length && over(); n++) {
       almanac.setAttribute('data-fit', FIT_STEPS.slice(0, n).join(' '));
     }
   }
@@ -1698,19 +1730,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     s.width = `${Math.round(rail.width - 2 * pad)}px`;
     s.left = `${Math.round(rail.x + pad)}px`;
     s.bottom = 'auto';
-    s.maxHeight = `${Math.round(rail.height - 2 * pad)}px`;
     const host = floatHost.getBoundingClientRect();
     const below = glass.getBoundingClientRect().bottom - host.top + gap;
-    const floor = abilities.getBoundingClientRect().top - host.top - gap;
     s.minHeight = '';
-    const hgt = insp.offsetHeight;
-    if (below + hgt <= floor) {
-      s.top = `${Math.round(below)}px`;
-      return;
-    }
-    // Over the rail's top: cover the Almanac and the glass whole, so nothing half-shows below.
-    s.top = `${Math.round(rail.y + pad)}px`;
-    s.minHeight = `${Math.round(below - gap - (rail.y + pad))}px`;
+    // The Almanac and the glass are never covered (hud4): the card sits under the glass, over
+    // the commands if it must. It lets taps through and goes at the next tap or action.
+    s.top = `${Math.round(below)}px`;
+    s.maxHeight = `${Math.max(0, Math.round(rail.y + rail.height - pad - below))}px`;
   }
 
   // ---- Inspect ----

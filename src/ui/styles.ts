@@ -96,7 +96,9 @@ ${PP} .sw-alm .sw-glyph { width: 28px; height: 28px; }
 ${PP} .sw-alm__name { font-size: 18px; }
 ${PP} .sw-alm__band { font-size: 12px; }
 ${PP} .sw-alm__fx, ${PP} .sw-alm__when, ${PP} .sw-alm__next { display: none; }
-${PP} .sw-alm__short { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Two lines at most, whole words (hud4); hud.ts fitRail sheds the line if the card is too short. */
+${PP} .sw-alm__short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-clamp: 2; overflow: hidden; font-size: 11px; line-height: 1.2; }
 
 /* ---- Storm-glass ---- */
 .sw-glass { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
@@ -202,7 +204,11 @@ ${PP} .sw-pip { width: 8px; height: 8px; }
   justify-content: center; text-align: left; padding: 4px 10px; }
 .sw-abil__move[data-aiming] { background: var(--sw-bone); color: var(--sw-outline); }
 .sw-abil__move[data-aiming] .sw-abtn__text { color: var(--sw-outline); font-weight: 600; }
-.sw-abil__confirm { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 900; text-transform: uppercase; }
+.sw-abil__confirm { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 900; text-transform: uppercase;
+  flex-direction: column; gap: 0; line-height: 1.05; }
+.sw-abil__confirm-sub { font-family: var(--sw-font-body); font-size: 10px; font-weight: 600; letter-spacing: 0;
+  text-transform: none; line-height: 1.1; }
+.sw-abil__confirm-sub[hidden] { display: none; }
 .sw-abtn[data-aiming] { background: var(--sw-bone); color: var(--sw-outline); }
 .sw-abtn[data-aiming] .sw-abtn__text { color: var(--sw-outline); font-weight: 600; }
 /* The armed ability is its own panel (input3): name and numbers, what it does, what to tap. */
@@ -241,7 +247,8 @@ ${PP} .sw-abil__head { display: contents; }
 ${PP} .sw-abil__who { display: none; }
 /* Every command is one flex item of the row, so Move, the abilities and Confirm share it evenly. */
 ${PP} .sw-abil__row { display: contents; }
-${PP} .sw-abtn { flex: 1 1 0; min-width: 0; padding: 2px 6px; min-height: 44px; }
+${PP} .sw-abtn { flex: 1 1 0; min-width: 0; padding: 2px 6px; min-height: 44px; gap: 0; }
+${PP} .sw-abtn__head { line-height: 1.05; }
 ${PP} .sw-abtn__name { font-size: 15px; }
 /* The panel takes the room in the row; the buttons beside it keep their thumb width. */
 ${PP} .sw-abtn[data-aiming] { flex: 2.4 1 0; gap: 0; justify-content: center; }
@@ -249,8 +256,10 @@ ${PP} .sw-abtn__tip { font-size: 11px; white-space: nowrap; overflow: hidden; te
 ${PP} .sw-abtn[data-pending] .sw-abtn__tip { display: none; }
 ${PP} .sw-abil .sw-abtn[data-pending] .sw-abtn__text { white-space: normal; display: -webkit-box;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-${PP} .sw-abil .sw-abtn__text { font-size: 11px; max-width: 100%; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; }
+/* Two lines, never cut mid-word (hud4: "Push the next 3 ti…"). */
+${PP} .sw-abil .sw-abtn__text { font-size: 11px; line-height: 1.15; max-width: 100%; white-space: normal;
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-clamp: 2; }
 ${PP} .sw-abil__cancel { width: 44px; flex: none; padding: 0; order: 3; }
 ${PP} .sw-abil__cancel-word { display: none; }
 ${PP} .sw-abil__act { display: contents; }
@@ -260,6 +269,10 @@ ${PL} .sw-abil__move { padding: 2px 6px; }
 ${PP} .sw-abil__confirm { flex: 1 1 0; padding: 2px 6px; font-size: 15px; }
 ${PP} .sw-abil__hint { flex: 1 1 auto; text-align: center; }
 .sw-abil__hint { font-size: 12px; color: ${MUTED}; line-height: 1.3; align-self: center; }
+/* The picked wright's colour band on its commands and its name, as on its card (hud4). */
+.sw-abil[data-wright] .sw-abtn, .sw-abil[data-wright] .sw-abil__move {
+  border-left: 4px solid var(--sw-wright); }
+.sw-abil[data-wright] .sw-abil__who { color: var(--sw-wright); font-weight: 700; }
 
 /* ---- Undo, rewind, end turn ---- */
 .sw-ctl { display: flex; gap: 6px; }
@@ -464,6 +477,10 @@ ${PL} .sw-end__btn { min-height: 50px; flex: none; }
   ${PL} .sw-abil__confirm { font-size: 10.5px; padding: 0 1px; }
 }
 ${PL} .sw-end__fc { font-size: 11px; line-height: 1.2; background: ${CARD_BG}; border-radius: 4px; padding: 1px 3px; }
+/* hud4: the forecast keeps to its own box over End turn and never spills up over Undo/Rewind. */
+${PL} .sw-end__fc { flex: 0 1 auto; min-height: 0; overflow: hidden; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; }
+${PL} .sw-end__fc[hidden] { display: none; }
 /* The readout floats over the sea, top left: a card only while it says something. Up to three
    lines of 12 px in its 44 px. */
 ${PL} .sw-read { font-size: 12px; padding: 0 6px; background: ${CARD_BG}; border: 1px solid var(--sw-slate);

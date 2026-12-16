@@ -82,7 +82,8 @@ const HUD = {
   undo: (page: Page) => page.getByRole('button', { name: 'Undo move' }),
   begin: (page: Page) => page.locator('button.sw-end__btn', { hasText: 'Begin' }),
   pause: (page: Page) => page.getByRole('button', { name: 'Pause' }),
-  continue: (page: Page) => page.locator('.sw-panel').getByRole('button', { name: 'Continue' }),
+  continue: (page: Page) =>
+    page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ }),
 } as const;
 
 async function tapButton(page: Page, id: keyof typeof HUD): Promise<void> {
@@ -445,7 +446,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     expect((await state(page)).battle?.mapId).toBe('millrace');
     expect((await state(page)).battle?.phase).toBe('deploy');
     // The tutorial's own deploy line (no words entry) takes the scene's deploy line's place.
-    await expect(help(page)).toHaveText(/Guard the houses until the storm passes/);
+    await expect(help(page)).toHaveText(/Guard the houses: tap a wright, then a lit tile/);
     await shot(page, 'integrate/tutorial-844x390-deploy');
     await tapButton(page, 'begin');
     await idle(page);

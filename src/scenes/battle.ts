@@ -49,7 +49,14 @@ import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState, Preview } from '../rules/types';
-import { ABILITY_NAME, DEPLOY_HELP, type HudExtra, type HudLayer, WRIGHT_NAME } from '../ui';
+import {
+  ABILITY_NAME,
+  abilityNeed,
+  DEPLOY_HELP,
+  type HudExtra,
+  type HudLayer,
+  WRIGHT_NAME,
+} from '../ui';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
   abilitiesOf,
@@ -443,7 +450,12 @@ export function createBattleScene(
       fresh: cueFresh,
       sel,
       live: sel.unit !== null && canStillAct(L).includes(sel.unit),
-      deploy: s.battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : null,
+      deploy:
+        s.battle?.phase === 'deploy' && !opts.bot
+          ? sel.unit !== null
+            ? `${device === 'mouse' ? 'Click' : 'Tap'} a lit tile to place ${wrightName(sel.unit)} there, or tap Begin.`
+            : DEPLOY_HELP
+          : null,
       device,
     });
     ui.setHelp(
@@ -578,9 +590,11 @@ export function createBattleScene(
         missNote =
           r.ability !== null
             ? `${abilityName(r.ability)} can't reach there. Tap a marked tile, or Cancel.`
-            : reachOf(legal(), sel.unit!).length > 0
-              ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
-              : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
+            : state().battle?.phase === 'deploy'
+              ? `${wrightName(sel.unit!)} can't start there. Tap a lit tile.`
+              : reachOf(legal(), sel.unit!).length > 0
+                ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
+                : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
         showHelp();
         ui.nudgeHelp();
         audio.cue('invalid');
@@ -666,8 +680,8 @@ export function createBattleScene(
           // No target from here: say so (input3: no tap goes unanswered).
           missNote =
             reachOf(L, i.unit).length > 0
-              ? `${abilityName(ability as never)} has no target from here. Move first, or pick another.`
-              : `${abilityName(ability as never)} has no target from here.`;
+              ? `${abilityName(ability as never)} has no target from here. ${abilityNeed(ability as never)}. Move first.`
+              : `${abilityName(ability as never)} has no target from here. ${abilityNeed(ability as never)}.`;
           showHelp();
           ui.nudgeHelp();
           audio.cue('invalid');
@@ -966,6 +980,9 @@ export function createBattleScene(
       const onDown = (e: PointerEvent) => {
         lastDevice =
           e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse';
+        // The inspect card goes at the next press anywhere (hud4): it never outstays the tap that
+        // opened it. A tap that inspects again reopens it when the finger lifts.
+        if (inspected) inspect(null);
       };
       doc.addEventListener('pointerdown', onDown, { capture: true });
       offs.push(() => doc.removeEventListener('pointerdown', onDown, { capture: true }));

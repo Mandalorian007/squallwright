@@ -12,14 +12,52 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { boot, DEV_URL, frames, shot } from './helpers';
 
-type Win = { __swHud: { fire(name: string): void; setHelp(text: string | null): void } };
+type Win = {
+  __swHud: {
+    fire(name: string): void;
+    setHelp(text: string | null): void;
+    inspect(x: number, y: number): void;
+    inspectUnit(id: string): void;
+  };
+};
 
 const VIEWPORTS = [
   [844, 390],
   [667, 375],
   [390, 844],
+  [360, 780],
   [1280, 720],
 ] as const;
+
+type Rect = { l: number; t: number; r: number; b: number } | null;
+
+/** The on-screen rect of the first visible match, or null. */
+function rectOf(page: Page, sel: string): Promise<Rect> {
+  return page.evaluate((s) => {
+    const el = [...document.querySelectorAll<HTMLElement>(s)].find(
+      (e) => !e.closest('[hidden]') && e.getClientRects().length > 0,
+    );
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { l: r.left, t: r.top, r: r.right, b: r.bottom };
+  }, sel);
+}
+
+const overlaps = (a: Rect, b: Rect): boolean =>
+  !!a && !!b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+
+/** No text in these is cut off: each fits its own box (hud4, critic P2-6). */
+function clipped(page: Page, sel: string): Promise<string[]> {
+  return page.evaluate(
+    (s) =>
+      [...document.querySelectorAll<HTMLElement>(s)]
+        .filter((e) => !e.closest('[hidden]') && e.getClientRects().length > 0)
+        // Display type sits on a line-height under 1, so its own glyphs overhang a px or two.
+        .filter((e) => e.scrollHeight > e.clientHeight + 3 || e.scrollWidth > e.clientWidth + 1)
+        .map((e) => `${e.className}: ${e.textContent}`),
+    sel,
+  );
+}
 
 const HELP =
   'Orange shows where each Drowned will strike after your move. Every hit is shown first.';
@@ -104,6 +142,52 @@ for (const [width, height] of VIEWPORTS) {
       });
       expect(mark?.bg).toBe('rgb(168, 225, 255)');
       expect(mark?.shadow).toBe('none');
+    });
+
+    test('the forecast keeps clear of Undo and Rewind, and an inspect card of the Almanac', async ({
+      page,
+    }) => {
+      await boot(page, `${DEV_URL}?scene=hud`);
+      await page.waitForFunction(() => (window as unknown as Win).__swHud != null);
+      await frames(page);
+      for (const name of ['Osric', 'Wren', 'Hesper']) {
+        await page.locator('.sw-wcard', { hasText: new RegExp(name, 'i') }).click();
+        await frames(page);
+        const fc = await rectOf(page, '.sw-end__fc');
+        for (const ctl of ['.sw-ctl button:first-child', '.sw-ctl button:last-child']) {
+          const c = await rectOf(page, ctl);
+          expect(c, ctl).not.toBeNull();
+          expect(overlaps(fc, c), `forecast over ${ctl} with ${name}`).toBe(false);
+        }
+        if (name === 'Osric') await shot(page, `hud4/e2e-${width}x${height}-forecast`);
+        // Nothing cut short: the forecast, the ability words, the Almanac's lines.
+        expect(
+          await clipped(page, '.sw-end__fc, .sw-abtn__text, .sw-alm__short, .sw-alm__name'),
+          name,
+        ).toEqual([]);
+      }
+
+      // A tile or a unit inspected: the Almanac and the storm-glass stay in sight.
+      for (const open of [
+        () => page.evaluate(() => (window as unknown as Win).__swHud.inspect(3, 3)),
+        () => page.evaluate(() => (window as unknown as Win).__swHud.inspectUnit('wren')),
+      ]) {
+        await open();
+        await frames(page);
+        const card = await rectOf(page, '.sw-insp');
+        expect(card).not.toBeNull();
+        for (const part of ['.sw-alm', '.sw-glass']) {
+          const r = await rectOf(page, part);
+          expect(r, part).not.toBeNull();
+          expect(overlaps(card, r), `inspect card over ${part}`).toBe(false);
+        }
+        expect(
+          await page.evaluate(
+            () => getComputedStyle(document.querySelector('.sw-insp')!).pointerEvents,
+          ),
+        ).toBe('none');
+      }
+      await shot(page, `hud4/e2e-${width}x${height}-inspect`);
     });
 
     test('the action readout and a long help line fit their band', async ({ page }) => {
