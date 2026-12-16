@@ -556,6 +556,7 @@ export function createBattleScene(
               ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
               : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
         showHelp();
+        ui.nudgeHelp();
         audio.cue('invalid');
         break;
       case 'arm':
@@ -635,7 +636,16 @@ export function createBattleScene(
         } else if (targetsOf(L, i.unit, ability as never).length > 0) {
           applySelection({ unit: i.unit, ability: ability as never, armed: null });
           audio.cue('select');
-        } else audio.cue('invalid');
+        } else {
+          // No target from here: say so (input3: no tap goes unanswered).
+          missNote =
+            reachOf(L, i.unit).length > 0
+              ? `${abilityName(ability as never)} has no target from here. Move first, or pick another.`
+              : `${abilityName(ability as never)} has no target from here.`;
+          showHelp();
+          ui.nudgeHelp();
+          audio.cue('invalid');
+        }
         break;
       }
       case 'cancel':
@@ -707,6 +717,12 @@ export function createBattleScene(
         // The Move button: back to the lit tiles, whatever was aimed.
         if (gameInputLocked() || sel.unit === null) break;
         if (reachOf(legal(), sel.unit).length === 0) {
+          const u = unitById(state(), sel.unit);
+          missNote = u?.moved
+            ? `${wrightName(sel.unit)} has moved. Pick an ability, or Cancel.`
+            : `${wrightName(sel.unit)} can't move from here.`;
+          showHelp();
+          ui.nudgeHelp();
           audio.cue('invalid');
           break;
         }

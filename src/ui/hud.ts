@@ -34,6 +34,7 @@ import type {
 import { setGlyph, weatherGlyph } from './glyphs';
 import { openHowTo } from './howto';
 import { HUD_FORMS, HUD_PLACES, type WidgetName } from './layout';
+import { outcomeWords } from './outcome';
 import { type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
 import {
@@ -175,6 +176,11 @@ export interface HudLayer extends UiLayer {
    */
   setCommand(command: HudCommand | null): void;
   /**
+   * The last tap changed nothing the player can see (the same line twice, a tile out of reach):
+   * the help line moves once, so every tap is answered (input3).
+   */
+  nudgeHelp(): void;
+  /**
    * The Drowned-act speed (1 or 2), as saved. Read it once at battle start; the pause panel
    * raises `{ kind: 'speed' }` when the player changes it (already saved by then).
    */
@@ -281,7 +287,27 @@ interface AbilityButton {
   el: HTMLButtonElement;
   name: HTMLElement;
   text: HTMLElement;
+  /** Damage and range, shown while the ability is armed (input3). */
+  stat: HTMLElement;
+  /** What the next tap does, shown while the ability is armed (input3). */
+  tip: HTMLElement;
   ability: AbilityId | null;
+}
+
+const ABILITY_DEFS = loadContent().abilities;
+
+/** "2 damage · range 4", "Range 2-3": the numbers of an ability, from its definition. */
+function abilityStat(a: AbilityId): string {
+  const d = ABILITY_DEFS[a];
+  if (!d) return '';
+  const range =
+    d.minRange === d.maxRange
+      ? `range ${d.maxRange}`
+      : d.minRange <= 1
+        ? `range ${d.maxRange}`
+        : `range ${d.minRange}-${d.maxRange}`;
+  const out = d.damage > 0 ? `${d.damage} damage · ${range}` : range;
+  return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
 export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
@@ -306,6 +332,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let sel: { unit: UnitId | null; ability: string | null } = { unit: null, ability: null };
   let busy = false;
   let action: Readout | null = null;
+  /** The action preview itself: the armed ability's panel names who it touches (input3). */
+  let actionPreview: Preview | null = null;
   let forecast: Readout | null = null;
   /** The end-turn forecast as handed to setForecast (what action readouts are read against). */
   let forecastNow: Preview | null = null;
@@ -476,15 +504,22 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   for (let i = 0; i < 2; i++) {
     const name = h('span', { class: 'sw-abtn__name' });
     const txt = h('span', { class: 'sw-abtn__text' });
+    const stat = h('span', { class: 'sw-abtn__stat' });
+    const tip = h('span', { class: 'sw-abtn__tip' });
+    stat.hidden = true;
+    tip.hidden = true;
     const b: AbilityButton = {
       el: h(
         'button',
         { class: 'sw-hb sw-abtn', type: 'button', 'aria-pressed': 'false' },
-        name,
+        h('span', { class: 'sw-abtn__head' }, name, stat),
         txt,
+        tip,
       ),
       name,
       text: txt,
+      stat,
+      tip,
       ability: null,
     };
     b.el.addEventListener('pointerdown', pointer);
@@ -551,6 +586,37 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // One row for Move (or Confirm, while a tap waits) with Cancel always beside it.
   const abilAct = h('div', { class: 'sw-abil__act' }, moveBtn, confirmBtn, cancelBtn);
   const abilities = h('div', { class: 'sw-hud sw-abil' }, abilHead, abilHint, abilAct, abilRow);
+  // A switched-off button swallows its tap, so the rail hears it instead (the buttons let it
+  // through, see styles) and asks the scene, which says why nothing can happen (input3).
+  abilities.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('button')) return;
+    const on = (el: HTMLElement): boolean => {
+      if (el.hidden) return false;
+      const r = el.getBoundingClientRect();
+      return (
+        e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+      );
+    };
+    if (moveBtn.hasAttribute('data-spent') && on(moveBtn)) {
+      emitExtra({ kind: 'move' });
+      return;
+    }
+    for (const b of abilButtons) {
+      if (sel.unit && b.ability && b.el.hasAttribute('data-empty') && on(b.el)) {
+        emit({ kind: 'chooseAbility', unit: sel.unit, ability: b.ability });
+        return;
+      }
+    }
+    // Any other switched-off command (the wright has acted): the line above says who is next.
+    if (on(moveBtn) || abilButtons.some((b) => on(b.el))) nudge();
+  });
+
+  function nudge(): void {
+    readout.removeAttribute('data-nudge');
+    // Reading the box restarts the animation when the attribute comes back.
+    void readout.offsetWidth;
+    readout.setAttribute('data-nudge', '');
+  }
 
   // ---- Undo and rewind ----
   const undoSub = h('span', { class: 'sw-ctl__sub' }, 'Move');
@@ -1184,7 +1250,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // The rail's own hint is a second help line: it steps aside while setHelp has one up.
     // Portrait: the commands have a row of their own, and the hint says what the row is for.
     const tall = layout.formFactor === 'phone-portrait';
-    text(abilHint, tall ? 'Pick a wright. Their moves show here.' : 'Tap a wright to act');
+    text(abilHint, tall ? 'Pick a wright to see what they can do.' : 'Tap a wright to act');
     show(abilHint, !id && !busy && bannerLeft <= 0 && (tall ? playing() : readMode() !== 'help'));
     const waiting = canAct && !busy ? (command?.confirm ?? null) : null;
     const canMove = canAct && (command ? command.canMove : !u?.moved);
@@ -1196,6 +1262,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     attr(moveBtn, 'aria-pressed', String(moving));
     flag(moveBtn, 'aiming', moving);
     disable(moveBtn, !canMove);
+    // A wright that could act but has no step left: a tap on Move still gets an answer from the
+    // scene, through the rail (input3: no tap does nothing without a word).
+    flag(moveBtn, 'spent', canAct && !canMove);
     text(moveText, moving ? 'Tap a lit tile' : canMove ? 'Walk first' : u?.moved ? 'Moved' : '');
     if (waiting !== null) {
       attr(
@@ -1215,10 +1284,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             ? `${WRIGHT_NAME[id]} is frozen`
             : !canAct
               ? WRIGHT_NAME[id]
-              : canMove
-                ? `${WRIGHT_NAME[id]}: move or act`
-                : `${WRIGHT_NAME[id]}: can act`,
+              : sel.ability !== null
+                ? `${WRIGHT_NAME[id]}: aiming ${ABILITY_NAME[sel.ability as AbilityId] ?? ''}`
+                : canMove
+                  ? `${WRIGHT_NAME[id]}: move or act`
+                  : `${WRIGHT_NAME[id]}: can act`,
       );
+    const armedNow = canAct && sel.ability !== null;
+    const mouse = lastPointer === 'mouse';
     for (let i = 0; i < abilButtons.length; i++) {
       const btn = abilButtons[i] as AbilityButton;
       const a = list[i] ?? null;
@@ -1226,27 +1299,51 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       show(btn.el, a !== null);
       if (!a) continue;
       // Aiming: the chosen ability says so, and stays chosen when tapped again (critic2 C2).
+      // Armed, the button is the ability's panel (input3): its numbers, what it does and what
+      // to tap; once a target waits, who it touches, in the rules' own preview.
       const aiming = canAct && sel.ability === a;
       const empty = canAct && !aiming && !!command && !command.usable.includes(a);
+      const pending = aiming && !busy && actionPreview !== null;
+      const outcome = pending
+        ? outcomeWords(b, actionPreview?.events ?? [], a === 'draft' ? 'pulls' : 'pushes')
+        : '';
+      // The other ability steps aside while one is armed, and goes while a target waits.
+      show(btn.el, !(armedNow && !aiming && waiting !== null));
+      flag(btn.el, 'aside', armedNow && !aiming);
       text(btn.name, ABILITY_NAME[a]);
+      text(btn.stat, abilityStat(a));
+      show(btn.stat, aiming);
       text(
         btn.text,
-        aiming
-          ? 'Aiming: tap a target'
+        pending
+          ? outcome
           : empty
             ? 'No target from here'
-            : layout.formFactor === 'desktop' || layout.formFactor === 'tablet'
+            : !aiming && (layout.formFactor === 'desktop' || layout.formFactor === 'tablet')
               ? ABILITY_TEXT[a]
               : ABILITY_SHORT[a],
       );
+      text(
+        btn.tip,
+        !pending
+          ? `${mouse ? 'Click' : 'Tap'} a marked tile`
+          : waiting !== null
+            ? 'Confirm, or tap another tile'
+            : 'Click to cast',
+      );
+      show(btn.tip, aiming);
       attr(btn.el, 'aria-pressed', String(sel.ability === a));
       flag(btn.el, 'aiming', aiming);
+      flag(btn.el, 'pending', pending);
       flag(btn.el, 'empty', empty);
       attr(
         btn.el,
         'aria-label',
-        `${ABILITY_NAME[a]}: ${aiming ? 'aiming. ' : empty ? 'no target from here. ' : ''}${ABILITY_TEXT[a]}`,
+        `${ABILITY_NAME[a]}: ${
+          pending ? `${outcome}. ` : aiming ? 'aiming. ' : empty ? 'no target from here. ' : ''
+        }${ABILITY_TEXT[a]}`,
       );
+      // No target from here: off, but a tap still gets an answer through the rail (input3).
       disable(btn.el, !canAct || empty);
     }
     show(cancelBtn, !!id && !busy);
@@ -1788,7 +1885,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       sel = { unit: s.unit, ability: s.ability };
       // The player has started their move: "Your move" has done its job.
       if (s.unit && bannerLeft > 0 && banner.getAttribute('data-step') === 'player') hideBanner();
-      if (s.ability === null && action) action = null;
+      if (s.ability === null && action) {
+        action = null;
+        actionPreview = null;
+      }
       render();
     },
     showPreview(p) {
@@ -1797,6 +1897,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         hoverForecast = true;
       } else {
         action = p ? readAction(p) : null;
+        actionPreview = p;
       }
       render();
     },
@@ -1827,6 +1928,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       command = c;
       render();
     },
+    nudgeHelp: nudge,
     highlight(part) {
       hlPart = part;
       renderHighlight();

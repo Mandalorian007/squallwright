@@ -32,6 +32,11 @@ const CSS = `
   font-family: var(--sw-font-display); font-weight: 700; font-size: 16px; letter-spacing: 0.02em;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.05; }
 .sw-hb:disabled { opacity: 0.42; cursor: default; }
+/* A tap on a switched-off command reaches the rail, which says why (input3). */
+.sw-abil button:disabled { pointer-events: none; }
+.sw-abil { pointer-events: auto; }
+/* A press shows at once, before the game answers (input3). */
+.sw-hb:active:not(:disabled), .sw-wcard:active:not(:disabled) { transform: scale(0.96); border-color: var(--sw-bone); }
 .sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 1px; }
 .sw-hb[aria-pressed="true"] { border-color: var(--sw-lamp); box-shadow: inset 0 0 0 1px var(--sw-lamp); }
 .sw-hud [hidden], .sw-panel [hidden] { display: none !important; }
@@ -194,11 +199,31 @@ ${PP} .sw-pip { width: 8px; height: 8px; }
 .sw-abil__confirm { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 900; text-transform: uppercase; }
 .sw-abtn[data-aiming] { background: var(--sw-bone); color: var(--sw-outline); }
 .sw-abtn[data-aiming] .sw-abtn__text { color: var(--sw-outline); font-weight: 600; }
+/* The armed ability is its own panel (input3): name and numbers, what it does, what to tap. */
+.sw-abtn__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 0 8px; width: 100%; min-width: 0; }
+.sw-abtn__stat { font-family: var(--sw-font-body); font-weight: 600; font-size: 11px; letter-spacing: 0;
+  white-space: nowrap; }
+.sw-abtn__tip { font-family: var(--sw-font-body); font-weight: 700; font-size: 12px; letter-spacing: 0;
+  line-height: 1.2; }
+.sw-abtn[data-aiming] { gap: 2px; }
+/* A target waits: the panel says who it touches and steps back a shade, so Confirm is the one
+   filled button on the rail. Still pressed: the lamp edge stays. */
+.sw-abtn[data-pending] { background: var(--sw-deep-sea); color: var(--sw-bone); }
+.sw-abtn[data-pending] .sw-abtn__text { color: var(--sw-whitewash); font-weight: 600; }
+.sw-abtn[data-pending] .sw-abtn__tip { color: ${MUTED}; font-weight: 400; }
+/* The other ability while one is armed: its name only. */
+.sw-abtn[data-aside] .sw-abtn__text { display: none; }
+.sw-abtn[data-aside] { min-height: 44px; }
 ${PL} .sw-abil { gap: 4px; }
 ${PL} .sw-abil__row { gap: 4px; }
 ${PL} .sw-abtn { min-height: 46px; padding: 3px 6px; }
 ${PL} .sw-abtn__name { font-size: 16px; }
 ${PL} .sw-abtn__text { font-size: 11px; }
+${PL} .sw-abtn__tip { font-size: 11px; }
+${PL} .sw-abtn__stat { font-size: 10px; }
+${PL} .sw-abtn[data-aside] { min-height: 44px; }
+${PL} .sw-abil__confirm { font-size: 14px; letter-spacing: 0; padding: 2px 4px; min-height: 48px; }
 ${PL} .sw-abil__cancel { width: 44px; padding: 0; }
 ${PL} .sw-abil__cancel-word { display: none; }
 /* Portrait (input3): the bottom strip is two rows. The picked wright's commands get a full row
@@ -208,9 +233,16 @@ ${PP} .tc-region[data-region="bottom"] { flex-wrap: wrap; align-content: flex-st
 ${PP} .sw-abil { flex-direction: row; flex: 0 0 100%; min-width: 0; height: 52px; align-items: stretch; gap: 4px; }
 ${PP} .sw-abil__head { display: contents; }
 ${PP} .sw-abil__who { display: none; }
-${PP} .sw-abil__row { flex-direction: row; gap: 4px; flex: 1 1 auto; min-width: 0; }
+/* Every command is one flex item of the row, so Move, the abilities and Confirm share it evenly. */
+${PP} .sw-abil__row { display: contents; }
 ${PP} .sw-abtn { flex: 1 1 0; min-width: 0; padding: 2px 6px; min-height: 44px; }
 ${PP} .sw-abtn__name { font-size: 15px; }
+/* The panel takes the room in the row; the buttons beside it keep their thumb width. */
+${PP} .sw-abtn[data-aiming] { flex: 2.4 1 0; gap: 0; justify-content: center; }
+${PP} .sw-abtn__tip { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+${PP} .sw-abtn[data-pending] .sw-abtn__tip { display: none; }
+${PP} .sw-abil .sw-abtn[data-pending] .sw-abtn__text { white-space: normal; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 ${PP} .sw-abil .sw-abtn__text { font-size: 11px; max-width: 100%; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
 ${PP} .sw-abil__cancel { width: 44px; flex: none; padding: 0; order: 3; }
@@ -278,6 +310,14 @@ ${PP} .sw-end__fc { display: none; }
   50% { outline-color: rgba(255, 241, 194, 0.35); box-shadow: 0 0 0 rgba(255, 241, 194, 0); } }
 @media (prefers-reduced-motion: reduce) { .sw-hud [data-hl], .sw-hud[data-hl] { animation: none; } }
 .sw-read__sep { color: ${MUTED}; }
+/* The last tap changed nothing else: the line moves once (input3). */
+.sw-read[data-nudge] .sw-read__line { animation: sw-nudge 0.28s ease-out 1; }
+@keyframes sw-nudge { 0% { transform: translateX(0); } 25% { transform: translateX(-5px); }
+  60% { transform: translateX(4px); } 100% { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .sw-read[data-nudge] .sw-read__line { animation: sw-nudge-still 0.4s linear 1; }
+  @keyframes sw-nudge-still { 0%, 60% { text-decoration: underline; } 100% { text-decoration: none; } }
+}
 ${PHONE} .sw-read { font-size: 13px; padding: 0 8px; }
 
 /* ---- Floating: banner and inspect card (positioned in code from layout.freeRect) ---- */
