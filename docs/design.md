@@ -60,7 +60,7 @@ Weather resolves **before** enemies attack, so a forecast gust or freeze can bre
 - **Water, wet ground:** conduct lightning. Ground enemies pushed into water are mired for a turn.
 - **Ice:** walkable, slides units, and breaks chains, including your own.
 - **Chasm:** anything pushed in falls to the sea, except bosses and fliers.
-- **Bumps:** a pushed unit hitting anything deals 1 to both. A bump into a house hits the house.
+- **Bumps:** a pushed unit hitting anything deals 1 to both. A bump into a house hits the house. *(Superseded by "Osric's kills (osric9)" in DECISIONS.md: a bump deals 2 to a Drowned and 1 to a wright or a boss.)*
 
 ### Playing on a phone
 
@@ -91,7 +91,7 @@ The guild's last lightning-hand. Her copper rod was pulled from the Engine itsel
 
 A sailmaker before the guild took him. Fights with a bellows-fan the size of a door and doesn't apologize for anything he pushes off a cliff.
 
-- **Gust · Draft:** push every unit in a 3-tile line one tile, or pull one unit a tile toward him.
+- **Gust · Draft:** push every unit in a 3-tile line one tile, or pull one unit a tile toward him. *(Superseded by squad8 and osric9: Gust hits the first unit for 1 before it pushes; Draft deals 1 to a Drowned before it pulls, a wright is pulled unhurt, and it reaches 2–4.)*
 - **Upgrades:** Squall (push two tiles) · Crosswind (also push to the sides)
 - **Model notes:** sailcloth fan in a brass ring that blurs to a disc when he casts · barrel chest and rope sash, the widest wright · scarf streams with the wind · rolled sleeves, anchor tattoo, sailmaker's apron
 
@@ -99,7 +99,7 @@ A sailmaker before the guild took him. Fights with a bellows-fan the size of a d
 
 Kept the fen lanterns until the fens froze over. Her cold slows the tide, and the tide has noticed.
 
-- **Rime:** freeze a unit (skips its attack, can't be hurt) or turn water to ice (walkable, breaks chains). *(Superseded by "Every wright kills (squad8)" in DECISIONS.md: Rime reaches the first unit or water 1–3 tiles away in a line, and a Drowned takes 2, then freezes. Frozen units slide when pushed.)*
+- **Rime:** freeze a unit (skips its attack, can't be hurt) or turn water to ice (walkable, breaks chains). *(Superseded by "Every wright kills (squad8)" in DECISIONS.md: Rime reaches the first unit or water 1–3 tiles away in a line (1–4 since osric9), and a Drowned takes 2, then freezes. Frozen units slide when pushed.)*
 - **Upgrades:** Shatter (frozen enemies take +2) · Glacier (Rime covers two tiles) *(Superseded by squad8: shatter is baseline, and Splinter replaces the Shatter upgrade.)*
 - **Model notes:** crook and fen lantern, the highest light on the board · curled hood, the tallest silhouette · fur collar, veil and glowing eyes · layered slate-blue cloak with an icicle hem
 

@@ -339,8 +339,8 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - This supersedes the older R-12.3 reading that killing all the Drowned early doesn't end a regular battle.
 - **Every wright kills (squad8, from the playtest note "only the bolt character feels good"):**
   - Gust hits the first unit for 1 before it pushes.
-  - Draft pulls 2. A ground Drowned forced into water is mired and stops.
-  - Rime reaches the first unit or water 1–3 tiles away in a line. A Drowned takes 2, then freezes. This supersedes adjacent-only Rime.
+  - Draft pulls 2. A ground Drowned forced into water is mired and stops. (Amended by "Osric's kills (osric9)" below: Draft deals 1 to a Drowned and reaches 2–4.)
+  - Rime reaches the first unit or water 1–3 tiles away in a line. A Drowned takes 2, then freezes. This supersedes adjacent-only Rime. (Amended by osric9: Rime reaches 1–4.)
   - Shatter is baseline: a frozen Drowned takes +2 from any hit and thaws.
   - Frozen units slide when pushed, and a bump on a frozen Drowned shatters it. Frozen wrights take nothing. This supersedes "frozen units can't be pushed".
   - Splinter replaces the Shatter upgrade: a shattering Drowned hits each adjacent Drowned for 1. This supersedes Shatter as an upgrade (design.md's Hesper upgrades line is marked).
@@ -354,3 +354,10 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - No preview glyph or mark glows except signal, rime and the charge bolt fx (chain zigzag, squall bolt, hatch). Enemy steps, stuck pushes, flood tiles and gust arrows are matte.
   - Preview glyphs are fitted each frame inside the safe area and clear of the HUD keepouts.
   - Idle wrights: with nothing armed or previewed, a wright model in front of another wright (10% cover) ghosts. The picked wright never fades, and no Drowned fades for this.
+- **Osric's kills (osric9):**
+  - Draft deals 1 to a Drowned before it pulls (a wright is pulled unhurt) and reaches 2–4.
+  - A bump deals 2 to a Drowned and 1 to a wright or a boss.
+  - Rime reaches 1–4.
+  - Spawns: sluice [0,1,1,0], the-cut and weir [0,1,1,0], the-stair [0,1,0,0].
+  - Measured at 30 seeds: Osric 28–35% of kills in every column, Wren ≤50%, Hesper ≥23%, Draft 13–14% of killing blows. Run wins: strong 24/30, novice 9/30.
+  - A won run battle goes straight to the reward screen after a 1.8 s "Shore cleared" banner. Losses, the run's last battle and the Daily Squall keep the result panel.
