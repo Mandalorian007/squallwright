@@ -208,6 +208,7 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
     let previews = 0;
     let glyphs = 0;
     let skulls = 0;
+    let wrightSkulls = 0;
     const kinds = new Set<string>();
     for (const st of states()) {
       if (!st.battle) continue;
@@ -229,8 +230,10 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
           if (m.mesh.startsWith('minus') || m.mesh.startsWith('skull')) glyphs++;
           if (m.mesh === 'skull') {
             skulls++;
-            // The kill mark is matte bone on a Drowned (marks6, glyph9).
-            if (m.e > 0) expect(sameHue(m.c, lin(HEX.signal)), 'skull glows').toBe(true);
+            // The kill mark is matte: bone on a Drowned (marks6, glyph9), signal paint with no
+            // emissive on a wright (ux10, critic9: it bloomed orange).
+            expect(m.e, `skull glows at ${m.e}`).toBe(0);
+            if (sameHue(m.c, lin(HEX.signal))) wrightSkulls++;
           }
           if (m.e > 0) {
             expect(mayGlow(m), `${a.type} preview mark ${m.mesh} glows at ${m.e}`).toBe(true);
@@ -242,6 +245,8 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
     expect(previews).toBeGreaterThan(200);
     expect(glyphs).toBeGreaterThan(20);
     expect(skulls).toBeGreaterThan(5);
+    // The walk reaches a preview that downs a wright, so its skull is checked too.
+    expect(wrightSkulls).toBeGreaterThan(0);
     for (const k of ['death', 'damage', 'push', 'freeze', 'chain'])
       expect(kinds.has(k), k).toBe(true);
   });

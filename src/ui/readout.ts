@@ -32,9 +32,15 @@ function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+export interface Harm {
+  id: UnitId;
+  lost: number;
+  down: boolean;
+}
+
 /** Per-wright HP lost and who goes down, from the events. */
-function wrightHarm(events: readonly GameEvent[]): { id: UnitId; lost: number; down: boolean }[] {
-  const out: { id: UnitId; lost: number; down: boolean }[] = [];
+function wrightHarm(events: readonly GameEvent[]): Harm[] {
+  const out: Harm[] = [];
   for (const id of WRIGHT_IDS) {
     let lost = 0;
     let down = false;
@@ -111,8 +117,10 @@ export function forecastGlass(
  *
  * An action reads the board after it, and nothing of the action itself: "After this bolt: houses
  * hit 2 → 0 · Wren safe". Who the action kills, hits and pushes is said once, on the armed
- * ability's panel (`outcome.ts`); this line is the end of the turn that would follow, set against
- * the forecast under End turn so the two never disagree. An action that ends the battle says so.
+ * ability's panel, except harm to a wright: the action's own harm and the turn's end are summed,
+ * so a wright the action downs never reads "safe" (ux10). Drowned outcomes stay on the panel
+ * (`outcome.ts`); this line is the end of the turn that would follow, set against the forecast
+ * under End turn so the two never disagree. An action that ends the battle says so.
  */
 export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext): Readout {
   const parts: ReadoutPart[] = [];
@@ -171,9 +179,13 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
         text: cleared ? 'clears the shore: battle won' : 'the battle is won',
         tone: 'good',
       });
+      // The action's own harm to a wright still reads, even on a win (ux10).
+      for (const w of wrightHarm(ev)) parts.push(harmPart(w));
     }
     if (!won && !lost) {
-      const delta = endTurnDelta(ctx?.before ?? null, ctx?.after ?? null);
+      // The action's own harm to a wright counts with the turn's end (ux10, critic9 P1: a bolt
+      // that chains through Osric's water read "Osric safe" while it downed him).
+      const delta = endTurnDelta(ctx?.before ?? null, ctx?.after ?? null, wrightHarm(ev));
       const a = ctx?.after;
       if (cost > 0 && a && delta.length > 0 && !isLost(a)) {
         // Then the end of the turn, as a count: "houses hit 2 → 1" beside a glass lost now
@@ -217,7 +229,11 @@ const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
  * it is made), and one the action gets out of harm reads "Wren safe". Empty when either forecast
  * is missing.
  */
-export function endTurnDelta(before: Preview | null, after: Preview | null): ReadoutPart[] {
+export function endTurnDelta(
+  before: Preview | null,
+  after: Preview | null,
+  now: readonly Harm[] = [],
+): ReadoutPart[] {
   if (!before || !after) return [];
   if (isLost(after)) return [{ text: 'the battle is lost', tone: 'bad' }];
   const out: ReadoutPart[] = [];
@@ -242,8 +258,17 @@ export function endTurnDelta(before: Preview | null, after: Preview | null): Rea
   for (const id of WRIGHT_IDS) {
     const name = WRIGHT_NAME[id];
     const w = will.find((x) => x.id === id);
-    if (w) out.push({ text: w.down ? `${name} down` : `${name} takes ${w.lost}`, tone: 'bad' });
-    else if (was.some((x) => x.id === id)) out.push({ text: `${name} safe`, tone: 'good' });
+    const n = now.find((x) => x.id === id);
+    if (w || n) {
+      // Harm from the action itself and from the turn's end, summed: one clause per wright.
+      const lost = (w?.lost ?? 0) + (n?.lost ?? 0);
+      out.push(harmPart({ id, lost, down: !!(w?.down || n?.down) }));
+    } else if (was.some((x) => x.id === id)) out.push({ text: `${name} safe`, tone: 'good' });
   }
   return out;
+}
+
+function harmPart(w: Harm): ReadoutPart {
+  const name = WRIGHT_NAME[w.id as keyof typeof WRIGHT_NAME];
+  return { text: w.down ? `${name} down` : `${name} takes ${w.lost}`, tone: 'bad' };
 }

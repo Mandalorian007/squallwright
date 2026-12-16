@@ -1198,7 +1198,9 @@ export class Overlays {
     const x = this.space.wx(at.x) + (u.size - 1) / 2;
     const z = this.space.wz(at.y) + (u.size - 1) / 2;
     const c = u.side === 'wright' ? C.signal : C.harm;
-    const e = u.side === 'wright' ? GLOW.signal : 0;
+    // Every skull is matte (ux10, critic9: a downed wright's skull bloomed orange); a wright's
+    // skull keeps signal's colour as paint only. A wright's "-N" is the threat light.
+    const e = u.side === 'wright' && m !== this.a.skull ? GLOW.signal : 0;
     this.number(edge, x - 0.02, y, z - 0.02, C.edge, 0, x, y, z);
     this.number(m, x, y, z, c, e, x, y, z);
   }
