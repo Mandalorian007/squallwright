@@ -3,9 +3,9 @@
  * the HUD places ever sits on it, except the banner and the inspect card, which float at its
  * edges.
  *
- * - **Phone landscape** (844×390, 667×375; the primary layout): full-height rails left and right.
- *   Left: the Almanac card and the storm-glass at the top, the ability bar at the bottom (left
- *   thumb). Right: turn and pause at the top, the wrights, then undo, rewind and End turn at the
+ * - **Phone landscape** (844×390, 667×375; the primary layout): narrow full-height rails left
+ *   and right. Left: the Almanac card and the storm-glass at the top, the ability bar at the
+ *   bottom (left thumb); the inspect card opens over the top of this rail, never on the board. Right: turn and pause at the top, the wrights, then undo, rewind and End turn at the
  *   bottom (right thumb). A one-line strip over the board carries the readout or the help line.
  * - **Desktop / tablet**: the same shape with wider rails (checked last).
  * - **Phone portrait** (390×844): slim strips above and below the board. Above: Almanac, glass,
@@ -36,7 +36,9 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
     units: 'css',
   },
   'phone-landscape': {
-    columns: [{ frac: 0.22, min: 148, max: 196 }, 'fill', { frac: 0.22, min: 156, max: 200 }],
+    // Narrow rails (about 140 px at 844 wide) so the board gets the width; every button in them
+    // still keeps its 44 px target.
+    columns: [{ frac: 0.165, min: 128, max: 150 }, 'fill', { frac: 0.165, min: 128, max: 150 }],
     rows: [30, 'fill'],
     areas: RAILS,
     tapMin: 44,

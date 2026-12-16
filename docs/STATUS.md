@@ -25,6 +25,12 @@
 | audio | ws/audio | merged | 99f1f77 |
 | battle | ws/battle | running: fix event-shadow test, swap real fx/hud, D-021 | b35bc4d |
 | mobile-shell | ws/mobile-shell | merged | c303391 |
+| run-flow | ws/run-flow | running (wave 2): region choice, reward, upgrade, story, run end screens | |
+| regions | ws/regions | running (wave 2): Gale Cliffs and Rime Fens maps, boss proposals | |
+| tutorial | ws/tutorial | running (wave 2): Millrace teaching cues, pure module | |
+| daily | ws/daily | running (wave 2): Daily Squall setup, streak, share text | |
+| perf | ws/perf | running (wave 2): pnpm perf (phone viewports, 4x throttle), full-run soak | |
+| music | ws/music | running (wave 2): region themes, boss music, stingers | |
 
 ### Critic notes queued (wave 1)
 - Units: the wrights read small next to the Drowned at phone scale. The heroes should be at least as tall as a beetle. Check this in the real board.
