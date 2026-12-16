@@ -26,4 +26,120 @@ Gate: `pnpm check`, `pnpm build`, and the battle, board and a11y e2e under the l
 
 ## Log
 
-(in progress)
+Note: the brief's worktree path is written as `<repo>/.claude/worktrees/board3` so that
+`check:public` does not flag a home path.
+
+### What landed (ws/board3)
+
+- `src/render/intents.ts` (new): the Drowned intents as data. `INTENTS` is a mapped type over
+  `Intent['kind']`, so a new kind fails the build until it has an entry. Each entry has
+  `tiles(u, it, hit, board)`, optional `pointer(u, it, out, lane)` and optional
+  `drag(u, it, board, out, lane)`. Tile flags: `DIG` (turns to water), `FROST` (sung cold),
+  `CHAIN` (chain passes over), `CATCH` (chain stops here). An unknown kind at run time still shows
+  any `x, y` or `tiles` it carries, and warns once in dev.
+- `src/render/board-query.ts` (new): `boardQuery(model)` gives `kind`, `unitAt`, `resists`
+  (frozen, braced or boss), `flier`, `eater`, `def` and `conducting` (a conductive, unfrozen
+  boss on water or wet ground). Unit traits come from `loadContent()`.
+- **Boss telegraphs (P0, board truth):**
+  - Anchor `line` with `drag`, including `both: true` (R-12.20): each lane runs from its own
+    footprint edge to its first unit or house (same test as `chainCatch`).
+    - Tiles the chain only passes over get a dim ring and dashed frame, with no fill.
+    - The catch tile gets the full signal hit mark.
+    - A caught unit gets one arrow per tile it will be dragged, simulated with R-6 on the view:
+      edge stop, bump into a unit, rock, mountain or house (burst mark), chasm fall or eaten by
+      the eye (kill cross), ice slide.
+    - A resisting unit (frozen, braced or boss) gets no arrow.
+    - Each lane has its own pointer.
+  - Flood with `frost: true` (the Choir): a rime-blue fill and dashed rime frame on the 2×2,
+    in place of signal. A house tile gets only the frame.
+  - A conductive boss standing in water or on wet ground gets two tide rings under it, the same
+    quiet ripple language as water. They are unlit, so they don't count as a fourth light.
+- `src/render/occlusion.ts` (new; critic P1-6):
+  - A house, rock or mountain, or a unit, standing in front of a unit, threatened tile, spawn or
+    cue tile fades when it covers at least 22% of that target's screen rect (analytic boxes, no
+    GPU readback).
+  - Terrain eases to 0.72 see-through and keeps its lit windows.
+  - Faded units draw with a blend "ghost" material at 0.38 alpha.
+  - Picking treats a faded tile column as see-through, and a faded unit wins only if no unfaded
+    unit is under the pointer.
+  - Allocation-free.
+- `src/render/overlays.ts`: draws every intent through the table (no per-kind switch any more).
+- `src/render/terrain.ts`: per-tile `fade` input.
+- `src/render/camera.ts`: `currentPitch` getter.
+- `src/render/index.ts`: wiring.
+- Tests: `intents.test.ts` (11) and `occlusion.test.ts` (4). These cover the two-way chain on
+  blowhole's layout with its chasm fall, a bump against the Anchor, a house catch, a braced
+  resist, the frost flags, and the conducting rules.
+- Before the units2 handover I edited `src/render/units/index.ts`: `setFade(id, alpha)`, faded
+  instances drawn with a ghost material, and `big` replacing `kind === 'maelstrom'` so the Engine
+  counts as big. I also added the `engine` model to `src/scenes/dev/units.ts`. Both edits are
+  small and both lanes now belong to units2.
+
+### How to see it
+
+- `?scene=maps&map=blowhole`: the Anchor's two lanes, catch and drag arrow.
+- `?scene=maps&map=still-pool`: the frost flood in rime, and the singers' tide rings.
+- `?scene=maps&map=mill-dam`: the Dredger's dig hatch.
+- `?scene=battle&situation=6`: occlusion; the houses in front of a threatened tile fade.
+
+### Plug-in points for new bosses and intents
+
+- An `INTENTS` entry in `src/render/intents.ts`: tiles, pointer, drag and lanes (`MAX_LANES`).
+- `BoardQuery` if a new intent needs to know more about the board.
+- New tile flags are drawn in `Overlays.sink`.
+- Event playback: the `src/render/playback.ts` switch (no default, so a new event type fails the
+  type check), and `Overlays.previewEvent` for the forecast (default ignore).
+- Models: `unitKindOf` and `MODEL_KINDS` in `src/render/units/` (units2).
+
+### Verified
+
+- `pnpm check`: 586 tests pass.
+- `pnpm build` and check-dist: ok.
+- The battle, board and a11y e2e: see the hand-back report.
+- Headed shots (`docs/design/screens/local/board3/`, git-ignored):
+  - blowhole: two lanes, a catch on the west lane with its drag arrow, and the east lane running
+    over the chasm;
+  - still-pool: the frost flood reads rime, clearly not signal;
+  - mill-dam.
+- GPU p50, before (e438ecb) and after (this branch, which also includes main's fx2 and hud4):
+
+  | Viewport | s3 | s6 | s7 | mill |
+  | --- | --- | --- | --- | --- |
+  | 844×390 | 1.79 → 1.90 | 1.90 → 2.03 | 1.88 → 2.01 | 1.83 → 1.99 |
+  | 667×375 | 1.42 → 1.50 | 1.50 → 1.53 | 1.48 → 1.52 | 1.44 → 1.50 |
+  | 390×844 | 1.77 → 1.79 | 1.87 → 1.90 | 1.86 → 1.89 | — |
+
+  All are far under budget. The landscape +0.1 ms is not isolated from main's fx2 changes.
+
+### Assumed (not seen in a shot)
+
+- A drag ending in a chasm fall or an eater, and a resisted catch: unit tested, not shot.
+- A unit pushed into lane 2 by lane 1's drag (R-12.21 computes lane 2 when it fires): not
+  modelled. The Anchor's drag only pulls along lane 1, so I believe this can't happen.
+
+### Open issues and follow-ups
+
+- **Portrait sky (goal 2): not done.** A far-coast backdrop (headlands and cloud banks behind the
+  board, shown only in a tall view) was built. It could not be seen in the 390×844 shot (too dark,
+  or under the fog sheet), so I removed it rather than ship an unverified change. Next step: a
+  lighter tint above the fog, verified by a shot.
+- **Perf (goal 5):** this hand-back has no `pnpm perf` byte run. The new code allocates nothing
+  per frame (scratch objects, shared `START`, indexed loops).
+  - Known non-frame allocations: `rayBox` and `nearestTile` per pick, `toScreen` per call,
+    `highlight` array maps, and `syncModels`/`model.sync` Set or spread on sync.
+- The chain's pass-over tiles still read close to hit tiles at a glance. Consider dimming them
+  further.
+- Queued from the coordinator (critic2 P1s and the units2 asks, after this merges):
+  - C9: show each boss's result;
+  - C7: ×N badges;
+  - C5: spawn mark shape;
+  - C13: dim averted hits;
+  - C15: portrait right-corner clip;
+  - C12: rain and frost bands;
+  - units2: `wounded` in `setStatus`, `chainPointToward` for lane starts, and facing the Anchor
+    along its throw.
+  - C10 (x-ray) moved to units3.
+
+### Requests
+
+- None blocking.
