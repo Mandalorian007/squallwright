@@ -135,7 +135,8 @@ async function e2e() {
   await takeTurn();
   if (checkFailed) return false;
   const started = Date.now();
-  const r = run(['pnpm', 'exec', 'playwright', 'test', ...extra].join(' '), {
+  const quote = (a) => `'${a.replaceAll("'", `'\\''`)}'`;
+  const r = run(['pnpm exec playwright test', ...extra.map(quote)].join(' '), {
     env: { E2E_SKIP_BUILD: '1', E2E_SHOTS: '0', E2E_LOCK_OWNER: String(process.pid) },
   });
   e2eKill = r.kill;
