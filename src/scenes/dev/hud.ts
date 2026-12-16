@@ -1,11 +1,15 @@
 /**
- * `?scene=hud`: the HUD over a stand-in board, for building and screenshotting it without the
- * battle lane. The board is a flat SVG diamond drawn from a rules situation
- * (src/rules/situations/fixtures.ts, `?situation=1-9`, default 5), built by hand since this lane
- * does not run the rules. Tap a tile or unit to inspect it; tap a wright to select it.
+ * `?scene=hud`: the HUD over a stand-in board, driven by the real rules. By default it starts
+ * Millrace (`createRules(loadContent())`, `setupForMap('millrace')`), auto-deploys the wrights and
+ * plays the real event stream; `?situation=1-9` loads a rules situation instead (built by hand by
+ * src/ui/testing.ts, then played by the same rules).
  *
- * The Dev button (top-left of the board) fires sample events and previews. The same levers are
- * on `window.__swHud` for the e2e and screenshots: `fire(name)`, `situation(n)`, `select(id)`.
+ * Tap a wright to select it, tap a tile to move there. Pick an ability, tap a target once to see
+ * the real `previewAction` readout, and tap it again to do it. End turn shows `forecastTurn`.
+ *
+ * The Dev button fires the synthetic events the rules can't reach on demand (a win, a loss, a
+ * banner). The same levers are on `window.__swHud` for the screenshots: `fire(name)`,
+ * `situation(n)`, `millrace()`, `select(id, ability)`, `tap(x, y)`, `inspect(x, y)`.
  *
  * Dev only: main.ts loads `scenes/dev/*` behind `import.meta.env.DEV`.
  */
@@ -13,21 +17,25 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { h } from '@thunderclap-engine/engine/ui';
 import { createAudioLayer, type SwAudio } from '../../audio';
+import { loadContent, setupForMap } from '../../content';
 import { exposeOverflows } from '../../game/dev';
 import type { SwCtx } from '../../game/engine';
 import { linearRgb, PALETTE } from '../../game/palette';
 import type { DevRoutes } from '../../game/routes';
 import type { Pick } from '../../game/view';
+import { createRules } from '../../rules';
 import { SITUATIONS, type Situation } from '../../rules/situations/fixtures';
 import type {
+  AbilityId,
+  Action,
   BattleState,
   GameEvent,
   GameState,
-  Preview,
   Tile,
   TileKind,
   Unit,
   UnitId,
+  WrightId,
 } from '../../rules/types';
 import type { HudLayer } from '../../ui';
 import { createHud } from '../../ui';
@@ -36,36 +44,6 @@ import { battleOf } from '../../ui/testing';
 const SEA = linearRgb(PALETTE.deepSea);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function preview(state: GameState, events: GameEvent[]): Preview {
-  let housesHit = 0;
-  let kills = 0;
-  let wrightDamage = 0;
-  let wrightsDown = 0;
-  for (const e of events) {
-    if (e.type === 'houseHit') housesHit++;
-    else if (e.type === 'death' && e.side === 'drowned') kills++;
-    else if (
-      e.type === 'damage' &&
-      (e.unit === 'wren' || e.unit === 'osric' || e.unit === 'hesper')
-    )
-      wrightDamage += e.amount;
-    else if (e.type === 'wrightDown') wrightsDown++;
-  }
-  return { state, events, summary: { housesHit, kills, wrightDamage, wrightsDown } };
-}
-
-const dmg = (unit: UnitId, amount: number, hp: number): GameEvent => ({
-  type: 'damage',
-  unit,
-  at: { x: 0, y: 0 },
-  source: 'bolt',
-  base: amount,
-  amount,
-  hpBefore: hp,
-  hpAfter: hp - amount,
-  mods: [],
-});
-
 export default function createHudDevScene(
   ctx: SwCtx,
   routes: DevRoutes,
@@ -73,8 +51,15 @@ export default function createHudDevScene(
   let hud: HudLayer | null = null;
   let audio: SwAudio | null = null;
   let state: GameState = { version: 1, run: null, battle: null };
-  let sit = SITUATIONS[(routes.situation ?? 5) - 1] ?? (SITUATIONS[0] as Situation);
+  const content = loadContent();
+  const rules = createRules(content);
+  let source = routes.situation ? `Situation ${routes.situation}` : 'Millrace';
   let selUnit: UnitId | null = null;
+  let selAbility: AbilityId | null = null;
+  /** The ability target the last tap previewed: a second tap on it commits. */
+  let armedAt: string | null = null;
+  let targets = new Set<string>();
+  let moves = new Set<string>();
   let pending = 0;
   let queue: { events: GameEvent[]; after: () => void }[] = [];
   let busy = false;
@@ -141,7 +126,13 @@ export default function createHudDevScene(
           c &&
           ((c.axis === 'row' && c.bands.includes(y)) || (c.axis === 'col' && c.bands.includes(x)));
         if (band) poly.setAttribute('stroke', PALETTE.bone);
-        poly.addEventListener('click', () => pickAt(x, y));
+        const k = `${x},${y}`;
+        if (targets.has(k) || moves.has(k)) {
+          poly.setAttribute('stroke', PALETTE.whitewash);
+          poly.setAttribute('stroke-width', k === armedAt ? '3' : '2');
+          poly.setAttribute('stroke-dasharray', k === armedAt ? '' : '5 3');
+        }
+        poly.addEventListener('click', () => tap(x, y));
         svg.append(poly);
         if (t.kind === 'house') {
           const win = document.createElementNS(SVG_NS, 'rect');
@@ -183,7 +174,8 @@ export default function createHudDevScene(
       g.append(circ, lab);
       g.addEventListener('click', (e) => {
         e.stopPropagation();
-        pickUnit(u);
+        if (selAbility && targets.has(`${u.x},${u.y}`)) tap(u.x, u.y);
+        else pickUnit(u);
       });
       svg.append(g);
       if (u.intent && (u.intent.kind === 'melee' || u.intent.kind === 'lob')) {
@@ -218,19 +210,132 @@ export default function createHudDevScene(
 
   function select(id: UnitId | null, ability: string | null = null): void {
     selUnit = id;
+    selAbility = ability as AbilityId | null;
+    armedAt = null;
+    targets = new Set();
+    moves = new Set();
+    if (id && state.battle?.phase === 'player') {
+      for (const a of rules.legalActions(state)) {
+        if (a.type === 'ability' && a.unit === id && a.ability === selAbility)
+          targets.add(`${a.x},${a.y}`);
+        else if (a.type === 'move' && a.unit === id && !selAbility) moves.add(`${a.x},${a.y}`);
+      }
+    }
     hud?.setSelection({ unit: id, ability });
     drawBoard();
   }
 
-  function load(s: Situation): void {
-    sit = s;
-    state = { version: 1, run: null, battle: battleOf(s) };
+  function begin(next: GameState, events: GameEvent[]): void {
+    queue = [];
+    pendingAfter = null;
+    state = next;
     select(null);
     hud?.inspect(null, state);
     hud?.showPreview(null);
     hud?.setForecast(null);
     hud?.sync(state);
     drawBoard();
+    if (events.length) playEvents(events);
+    else refreshForecast();
+  }
+
+  function load(s: Situation): void {
+    source = `Situation ${s.id}: ${s.name}`;
+    begin({ version: 1, run: null, battle: battleOf(s) }, []);
+  }
+
+  /** Millrace through the real rules, with the wrights auto-deployed on the first legal tiles. */
+  function millrace(seed = 'hud'): void {
+    source = 'Millrace';
+    let st: GameState = {
+      version: 1,
+      run: null,
+      battle: rules.newBattle(setupForMap(content, 'millrace', { seed })),
+    };
+    const events: GameEvent[] = [];
+    const placed = new Set<WrightId>();
+    for (const w of ['wren', 'osric', 'hesper'] as WrightId[]) {
+      const legal = rules.legalActions(st);
+      const a = legal.find((x) => x.type === 'deploy' && x.unit === w && !placed.has(w));
+      if (!a) continue;
+      const r = rules.applyAction(st, a);
+      st = r.state;
+      events.push(...r.events);
+      placed.add(w);
+    }
+    if (rules.legalActions(st).some((x) => x.type === 'confirmDeploy')) {
+      const r = rules.applyAction(st, { type: 'confirmDeploy' });
+      st = r.state;
+      events.push(...r.events);
+    }
+    begin(st, events);
+  }
+
+  function legal(a: Action): boolean {
+    const key = JSON.stringify(a);
+    return rules.legalActions(state).some((x) => JSON.stringify(x) === key);
+  }
+
+  function apply(a: Action): void {
+    if (!legal(a)) {
+      log.push(`illegal ${a.type}`);
+      return;
+    }
+    const r = rules.applyAction(state, a);
+    state = r.state;
+    const keep = a.type === 'move' ? selUnit : null;
+    select(keep);
+    hud?.inspect(null, state);
+    hud?.showPreview(null);
+    hud?.setForecast(null);
+    playEvents(r.events);
+  }
+
+  function refreshForecast(): void {
+    const bs = state.battle;
+    hud?.setForecast(bs && bs.phase === 'player' ? rules.forecastTurn(state) : null);
+  }
+
+  /** Split at each step, as the battle scene will, and play the groups in order. */
+  function playEvents(events: GameEvent[]): void {
+    let group: GameEvent[] = [];
+    for (const e of events) {
+      if (e.type === 'step' && group.length) {
+        play(group);
+        group = [];
+      }
+      group.push(e);
+    }
+    if (group.length) play(group);
+    if (!busy) settle();
+  }
+
+  function settle(): void {
+    hud?.sync(state);
+    drawBoard();
+    refreshForecast();
+  }
+
+  /** A board tap: move, preview an ability, or commit the previewed one. */
+  function tap(x: number, y: number): void {
+    const key = `${x},${y}`;
+    if (busy) return;
+    if (selUnit && selAbility && targets.has(key)) {
+      const a: Action = { type: 'ability', unit: selUnit, ability: selAbility, x, y };
+      if (armedAt === key) {
+        apply(a);
+        return;
+      }
+      armedAt = key;
+      hud?.showPreview(rules.previewAction(state, a));
+      drawBoard();
+      return;
+    }
+    if (selUnit && !selAbility && moves.has(key)) {
+      apply({ type: 'move', unit: selUnit, x, y });
+      return;
+    }
+    pickAt(x, y);
   }
 
   /** Play one group the way the battle scene will: wait max(play), then sync. */
@@ -243,6 +348,7 @@ export default function createHudDevScene(
     if (!g) {
       busy = false;
       hud?.setBusy(false);
+      settle();
       return;
     }
     if (!busy) {
@@ -251,77 +357,58 @@ export default function createHudDevScene(
     }
     g.after();
     pending = hud?.play(g.events, state) ?? 0;
-    pendingAfter = () => {
-      hud?.sync(state);
-      drawBoard();
-      next();
-    };
+    pendingAfter = () => next();
   }
   let pendingAfter: (() => void) | null = null;
 
-  const step = (s: Parameters<typeof stepEv>[0]) => stepEv(s);
-  function stepEv(
-    s: 'telegraph' | 'almanac' | 'player' | 'weather' | 'drowned' | 'surface',
-  ): GameEvent {
-    return { type: 'step', step: s, turn: b().turn };
-  }
+  const firstDrowned = () => b().units.find((u) => u.side === 'drowned' && u.hp > 0) ?? null;
 
-  function houseHit(): void {
-    const bs = b();
-    const i = bs.tiles.findIndex((t) => t.kind === 'house' && t.hits === 0);
-    const before = bs.glass;
-    play(
-      [
-        {
-          type: 'houseHit',
-          at: { x: i % bs.width, y: Math.floor(i / bs.width) },
-          cause: 'attack',
-          glassBefore: before,
-          glassAfter: Math.max(0, before - 1),
-        },
-      ],
-      () => {
-        if (i >= 0) (bs.tiles[i] as Tile).hits++;
-        bs.glass = Math.max(0, before - 1);
-        bs.stats.housesHit++;
-      },
-    );
+  /** The first legal ability action whose preview kills or hurts, else any legal ability. */
+  function bestAbility(): Action | null {
+    let fallback: Action | null = null;
+    for (const a of rules.legalActions(state)) {
+      if (a.type !== 'ability') continue;
+      fallback ??= a;
+      const p = rules.previewAction(state, a);
+      if (p.summary.kills > 0) return a;
+      if (!fallback || p.events.some((e) => e.type === 'damage')) fallback = a;
+    }
+    return fallback;
   }
 
   const fires: Record<string, () => void> = {
-    turn: () => {
-      play([step('weather')]);
-      play([step('drowned')]);
-      houseHit();
-      play([step('surface')]);
-      play([step('telegraph')], () => {
-        b().turn = Math.min(b().turn + 1, b().turnLimit || 99);
-      });
-      play([step('almanac')]);
-      play([step('player')]);
+    /** Real: end the turn through the rules and play what comes back. */
+    endTurn: () => apply({ type: 'endTurn' }),
+    /** Real: select a wright and ability, and preview the best-looking target. */
+    preview: () => {
+      const a = bestAbility();
+      if (a?.type !== 'ability') return;
+      select(a.unit, a.ability);
+      tap(a.x, a.y);
     },
-    houseHit,
-    glassRestored: () => {
-      const bs = b();
-      const before = bs.glass;
-      play(
-        [
-          {
-            type: 'glassRestored',
-            glassBefore: before,
-            glassAfter: Math.min(bs.glassMax, before + 1),
-          },
-        ],
-        () => {
-          bs.glass = Math.min(bs.glassMax, before + 1);
-        },
-      );
+    /** Real: commit whatever is previewed. */
+    commit: () => {
+      if (armedAt) {
+        const [x, y] = armedAt.split(',').map(Number) as [number, number];
+        tap(x, y);
+      }
     },
+    /** Real: move the first wright that can to its first legal tile. */
+    move: () => {
+      const a = rules.legalActions(state).find((x) => x.type === 'move');
+      if (a?.type === 'move') {
+        select(a.unit);
+        tap(a.x, a.y);
+      }
+    },
+    millrace: () => millrace(),
+    /** Synthetic: the step banner alone. */
+    banner: () => play([{ type: 'step', step: 'drowned', turn: b().turn }]),
+    /** Synthetic: the result panels (the rules take a full battle to get there). */
     won: () =>
       play([{ type: 'battleWon', reason: 'survived' }], () => {
         b().phase = 'won';
         b().result = { outcome: 'won', reason: 'survived' };
-        b().stats.kills = 4;
       }),
     lost: () =>
       play([{ type: 'battleLost', reason: 'glassEmpty' }], () => {
@@ -329,38 +416,6 @@ export default function createHudDevScene(
         b().phase = 'lost';
         b().result = { outcome: 'lost', reason: 'glassEmpty' };
       }),
-    preview: () => {
-      select('wren', 'bolt');
-      hud?.showPreview(
-        preview(state, [
-          dmg('B2', 2, 2),
-          { type: 'death', unit: 'B2', at: { x: 4, y: 3 }, side: 'drowned', def: 'beetle' },
-          dmg('hesper', 1, 3),
-        ]),
-      );
-    },
-    forecastWarn: () =>
-      hud?.setForecast(
-        preview(state, [
-          { type: 'houseHit', at: { x: 1, y: 4 }, cause: 'attack', glassBefore: 4, glassAfter: 3 },
-        ]),
-      ),
-    forecastSafe: () => hud?.setForecast(preview(state, [])),
-    clearPreview: () => {
-      hud?.showPreview(null);
-      hud?.setForecast(null);
-    },
-    moved: () => {
-      const w = b().units.find((u) => u.id === 'osric');
-      if (!w) return;
-      w.moveFrom = { x: w.x, y: w.y };
-      w.moved = true;
-      b().seq++;
-      w.moveSeq = b().seq;
-      w.y = Math.min(w.y + 1, b().height - 1);
-      hud?.sync(state);
-      drawBoard();
-    },
     busy: () => {
       busy = !busy;
       hud?.setBusy(busy);
@@ -368,10 +423,9 @@ export default function createHudDevScene(
     help: () => hud?.setHelp('Tap Wren, then tap a beetle to bolt it.'),
     noHelp: () => hud?.setHelp(null),
     inspectDrowned: () => {
-      const u = b().units.find((x) => x.side === 'drowned');
+      const u = firstDrowned();
       if (u) pickUnit(u);
     },
-    inspectTile: () => pickAt(1, 4),
   };
 
   function openDev(): void {
@@ -416,7 +470,7 @@ export default function createHudDevScene(
       content: h(
         'div',
         { class: 'sw-panel' },
-        h('p', { class: 'sw-panel__note' }, `Situation ${sit.id}: ${sit.name}`),
+        h('p', { class: 'sw-panel__note' }, source),
         grid,
         h('p', { class: 'sw-panel__note' }, log.slice(-4).join(' · ')),
       ),
@@ -446,37 +500,23 @@ export default function createHudDevScene(
               select(selUnit);
               hud?.showPreview(null);
               break;
+            case 'hoverEndTurn':
+              // The HUD shows what it is handed while armed: the real forecast.
+              hud?.showPreview(i.on ? rules.forecastTurn(state) : null);
+              break;
+            case 'hoverAbility':
+              break;
             case 'endTurn':
-              fires.turn?.();
+              apply({ type: 'endTurn' });
               break;
             case 'skip':
               pending = 0;
               break;
-            case 'undoMove': {
-              const w = b().units.find((u) => u.id === i.unit);
-              if (w?.moveFrom) {
-                w.x = w.moveFrom.x;
-                w.y = w.moveFrom.y;
-                w.moved = false;
-                w.moveFrom = null;
-                w.moveSeq = -1;
-                hud?.sync(state);
-                drawBoard();
-              }
+            case 'undoMove':
+              apply({ type: 'undoMove', unit: i.unit });
               break;
-            }
             case 'rewind':
-              play([{ type: 'rewind', rewindsLeft: 0 }], () => {
-                const t = b().turnStart;
-                state = {
-                  ...state,
-                  battle: {
-                    ...structuredClone(t as Omit<BattleState, 'turnStart'>),
-                    turnStart: t,
-                    rewindsLeft: 0,
-                  },
-                };
-              });
+              apply({ type: 'rewind' });
               break;
             default:
               break;
@@ -487,7 +527,9 @@ export default function createHudDevScene(
       );
       ctx.ui.layers.hud.append(svg);
       ctx.ui.layers.layout.append(devBtn);
-      load(sit);
+      const sit = routes.situation ? SITUATIONS[routes.situation - 1] : undefined;
+      if (sit) load(sit);
+      else millrace();
       exposeOverflows(ctx);
       (window as unknown as { __swHud: unknown }).__swHud = {
         fire: (name: string) => fires[name]?.(),
@@ -495,7 +537,11 @@ export default function createHudDevScene(
           const s = SITUATIONS[n - 1];
           if (s) load(s);
         },
+        millrace: (seed?: string) => millrace(seed),
         select: (id: string | null, ability: string | null = null) => select(id, ability),
+        tap: (x: number, y: number) => tap(x, y),
+        state: () => state,
+        busy: () => busy,
         inspect: (x: number, y: number) => pickAt(x, y),
         log,
       };
