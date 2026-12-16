@@ -224,9 +224,11 @@ ${PP} .sw-pip { width: 8px; height: 8px; }
 .sw-abtn[data-pending] { background: var(--sw-deep-sea); color: var(--sw-bone); }
 .sw-abtn[data-pending] .sw-abtn__text { color: var(--sw-whitewash); font-weight: 600; }
 .sw-abtn[data-pending] .sw-abtn__tip { color: ${MUTED}; font-weight: 400; }
-/* The other ability while one is armed: its name only. */
-.sw-abtn[data-aside] .sw-abtn__text { display: none; }
-.sw-abtn[data-aside] { min-height: 44px; }
+/* The other ability while one is armed: its name and one line (hud5: a bare "DRAFT" said
+   nothing), what it does or what it needs. */
+.sw-abtn[data-aside] .sw-abtn__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 100%; }
+.sw-abtn[data-aside] { min-height: 44px; gap: 0; }
 ${PL} .sw-abil { gap: 4px; }
 ${PL} .sw-abil__row { gap: 4px; }
 ${PL} .sw-abtn { min-height: 46px; padding: 3px 6px; }
@@ -463,11 +465,21 @@ ${PL} .sw-abtn { min-height: 44px; padding: 3px 5px; }
 ${PL} .sw-abtn__name { font-size: 15px; }
 ${PL} .sw-abtn__text, ${PL} .sw-abtn__tip, ${PL} .sw-abtn__stat { font-size: 11px; line-height: 1.15; }
 ${PL} .sw-abil__move { padding: 2px 5px; }
+/* hud5: at 667 wide the Move button is 52 px: its name fits at 13 px. */
+@media (max-width: 700px) { ${PL} .sw-abil__move .sw-abtn__name { font-size: 13px; letter-spacing: 0; } }
 ${PL} .sw-abil__confirm { font-size: 13px; padding: 2px; min-height: 44px; }
 ${PL} .sw-ctl { height: 100%; gap: 4px; }
 ${PL} .sw-ctl .sw-hb { font-size: 12px; line-height: 1; padding: 2px; min-width: 44px; }
 ${PL} .sw-ctl__lines { align-items: center; text-align: center; line-height: 1; }
 ${PL} .sw-ctl__sub { line-height: 1.05; }
+/* hud5: one word over one short line, centred, legible in a 48 px button at 667 px. */
+${PL} .sw-ctl__long { display: none; }
+${PL} .sw-ctl .sw-hb { font-size: 13px; }
+${PL} .sw-ctl__lines { gap: 2px; white-space: nowrap; }
+/* The Almanac's name keeps to one line ("None yet" wrapped at 667 px and overflowed the card);
+   with no card yet the empty glyph steps aside to give it the room. */
+${PL} .sw-alm__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${PL} .sw-alm[data-none] .sw-glyph { display: none; }
 ${PL} .sw-abtn__stat { white-space: normal; }
 ${PL} .sw-end { height: 100%; justify-content: flex-end; }
 ${PL} .sw-end__btn { min-height: 50px; flex: none; }

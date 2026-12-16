@@ -775,8 +775,9 @@ export interface ResultPanel {
 
 /**
  * Everything the result panel says, from the finished battle and the run it settled into.
- *  - Houses (qa 11): a house is never knocked down, only hit, so a win counts houses standing
- *    (all of them) and the glass rows carry the cost. A loss counts the houses never hit.
+ *  - Houses (qa 11, hud5): a house is never knocked down, only hit, and each hit is one mark of
+ *    glass. So the panel counts hits only ("Houses hit"), beside the glass they cost; a count of
+ *    houses ("untouched 1 / 2" beside "hit 7") read as if the numbers disagreed.
  *  - Wrights (qa 10): a wright eaten or felled is counted as down; "Health lost" alone read 0
  *    after all three were eaten.
  *  - The run (qa 9, 16): "Saved" only when a standard run goes on; a finished run offers its end.
@@ -789,13 +790,6 @@ export function resultPanel(
   mended: number,
 ): ResultPanel {
   const words = resultWords(outcome, reason, b.kind === 'boss' ? b.regionId : null);
-  let houses = 0;
-  let untouched = 0;
-  for (const t of b.tiles) {
-    if (t.kind !== 'house') continue;
-    houses++;
-    if (t.hits === 0) untouched++;
-  }
   const lost = b.stats.housesHit;
   const stats: ResultStat[] = [
     // "Houses hit", as the run's own totals say it (hud4): each hit is one mark of glass lost.
@@ -804,9 +798,6 @@ export function resultPanel(
       label: 'Glass left',
       value: `${run ? run.glass : b.glass} / ${run ? run.glassMax : b.glassMax}`,
     },
-    outcome === 'won'
-      ? { label: 'Houses standing', value: `${houses} / ${houses}` }
-      : { label: 'Houses untouched', value: `${untouched} / ${houses}` },
     { label: 'Drowned sunk', value: String(b.stats.kills) },
   ];
   const down = b.stats.wrightsDown;

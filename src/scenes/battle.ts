@@ -55,6 +55,8 @@ import {
   DEPLOY_HELP,
   type HudExtra,
   type HudLayer,
+  unitName,
+  unitShort,
   WRIGHT_NAME,
 } from '../ui';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
@@ -69,6 +71,7 @@ import {
   highlightOf,
   NO_SELECTION,
   reachOf,
+  reachWhy,
   resolveTap,
   type Selection,
   selectionAfter,
@@ -470,9 +473,14 @@ export function createBattleScene(
   function showCommand() {
     if (sel.unit === null || state().battle?.phase !== 'player') return ui.setCommand(null);
     const L = legal();
+    // hud5: while a move waits for Confirm, the abilities read from the previewed spot.
+    const moving = sel.armed?.type === 'move' ? sel.armed : null;
     ui.setCommand({
       canMove: reachOf(L, sel.unit).length > 0,
       usable: abilitiesOf(L, sel.unit),
+      afterMove: moving
+        ? abilitiesOf(rules.legalActions(controller.preview(moving).state), sel.unit)
+        : null,
       confirm:
         sel.armed && lastDevice !== 'mouse'
           ? sel.armed.type === 'ability'
@@ -588,14 +596,23 @@ export function createBattleScene(
         break;
       case 'miss':
         missNote =
-          r.ability !== null
-            ? `${abilityName(r.ability)} can't reach there. Tap a marked tile, or Cancel.`
-            : state().battle?.phase === 'deploy'
-              ? `${wrightName(sel.unit!)} can't start there. Tap a lit tile.`
-              : reachOf(legal(), sel.unit!).length > 0
-                ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
-                : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
-        showHelp();
+          r.why === 'wright'
+            ? `${wrightName(sel.unit!)} is aiming ${abilityName(r.ability!)}. Cancel first to pick another wright.`
+            : r.why === 'waiting'
+              ? `${wrightName(sel.unit!)}'s move waits: Confirm or Cancel it first.`
+              : r.ability !== null
+                ? reachNote(r.ability, r.on ?? null, pick)
+                : state().battle?.phase === 'deploy'
+                  ? `${wrightName(sel.unit!)} can't start there. Tap a lit tile.`
+                  : reachOf(legal(), sel.unit!).length > 0
+                    ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
+                    : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
+        {
+          const said = missNote;
+          showHelp();
+          // A waiting move or target holds the readout with its preview: the note goes over it.
+          if (sel.armed && said) ui.sayNote?.(said);
+        }
         ui.nudgeHelp();
         audio.cue('invalid');
         break;
@@ -617,6 +634,35 @@ export function createBattleScene(
         break;
     }
     mark(t0);
+  }
+
+  /** Why the aimed ability can't take this tap (hud5): "Bolt can't reach the beetle: not in a line." */
+  function reachNote(
+    ability: NonNullable<Selection['ability']>,
+    on: string | null,
+    pick: Pick | null,
+  ) {
+    const s = state();
+    const u = on ? unitById(s, on) : undefined;
+    const tiles: { x: number; y: number }[] = [];
+    if (u) {
+      for (let dy = 0; dy < u.size; dy++)
+        for (let dx = 0; dx < u.size; dx++) tiles.push({ x: u.x + dx, y: u.y + dy });
+    } else if (pick) tiles.push({ x: pick.x, y: pick.y });
+    const def = content.abilities[ability];
+    const why = reachWhy(s, sel.unit!, ability, tiles, {
+      min: def?.minRange ?? 1,
+      max: def?.maxRange ?? 1,
+    });
+    const name = u ? unitName(u.def) : '';
+    const what = !u
+      ? 'there'
+      : u.side === 'wright'
+        ? name
+        : name.startsWith('The ')
+          ? `the ${name.slice(4)}`
+          : `the ${unitShort(u.def)}`;
+    return `${abilityName(ability)} can't reach ${what}: ${why}. Tap a marked tile, or Cancel.`;
   }
 
   function onHover(p: { px: number; py: number } | null) {

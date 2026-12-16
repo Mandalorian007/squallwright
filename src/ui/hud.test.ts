@@ -482,7 +482,7 @@ describe('HUD', () => {
   it('a battle with no run does not claim to be saved (qa 16)', () => {
     hud.play([{ type: 'battleWon', reason: 'survived' } as GameEvent], state);
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Houses standing');
+    expect(text).toContain('Houses hit');
     expect(text).not.toMatch(/Saved/);
   });
 

@@ -14,6 +14,7 @@ import {
   NO_SELECTION,
   nextWright,
   reachOf,
+  reachWhy,
   resolveTap,
   type Selection,
   settle,
@@ -86,6 +87,43 @@ describe('battle-model: taps', () => {
     // The aiming wright itself is the one board tap that steps back.
     const self = resolveTap(s, legal, sel, { kind: 'unit', unit: 'wren', x: 0, y: 0 }, 'touch');
     expect(self).toMatchObject({ kind: 'select', sel: { unit: 'wren', ability: null } });
+  });
+
+  it('aiming, a tap on another wright is refused with a word, never a switch (hud5)', () => {
+    const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    const osric = s.battle!.units.find((u) => u.id === 'osric')!;
+    const at = { kind: 'unit' as const, unit: 'osric', x: osric.x, y: osric.y };
+    expect(resolveTap(s, legal, sel, at, 'touch')).toEqual({
+      kind: 'miss',
+      ability: 'bolt',
+      on: 'osric',
+      why: 'wright',
+    });
+    // With a target waiting, too: the waiting target stays.
+    const first = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
+    if (first.kind !== 'arm') throw new Error('expected arm');
+    expect(resolveTap(s, legal, first.sel, at, 'touch')).toMatchObject({ kind: 'miss' });
+  });
+
+  it('while a move waits, a tap on a Drowned opens no card over Confirm (hud5)', () => {
+    const osric: Selection = { unit: 'osric', ability: null, armed: null };
+    const first = resolveTap(s, legal, osric, { kind: 'tile', x: 4, y: 1 }, 'touch');
+    if (first.kind !== 'arm') throw new Error('expected arm');
+    const r = resolveTap(s, legal, first.sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
+    expect(r).toEqual({ kind: 'miss', ability: null, on: 'B', why: 'waiting' });
+  });
+
+  it('reachWhy says why a target is out of reach (hud5)', () => {
+    const wren = s.battle!.units.find((u) => u.id === 'wren')!;
+    const r = { min: 1, max: 4 };
+    const at = (dx: number, dy: number) => [{ x: wren.x + dx, y: wren.y + dy }];
+    expect(reachWhy(s, 'wren', 'bolt', at(1, 1), r)).toBe('not in a line');
+    expect(reachWhy(s, 'wren', 'bolt', at(6, 0), r)).toBe('out of range (4)');
+    expect(reachWhy(s, 'wren', 'draft', at(1, 0), { min: 2, max: 3 })).toBe('too close (2 to 3)');
+    expect(reachWhy(s, 'wren', 'bolt', at(2, 0), r)).toBe('blocked');
+    expect(reachWhy(s, 'wren', 'rime', at(1, 0), { min: 1, max: 1 })).toBe(
+      'nothing to freeze there',
+    );
   });
 
   it('every action a tap yields is in legal()', () => {
@@ -269,8 +307,11 @@ describe('battle-model: the command flow (input2)', () => {
       text: note.text,
       more: true,
     });
-    // The player tapped on with a wright picked: the command line is back.
-    expect(helpLine({ ...base, cue: note })).toEqual({ text: base.hint, more: false });
+    // hud5: a wright picked keeps the note (an action would send it away unread) ...
+    expect(helpLine({ ...base, cue: note })).toEqual({ text: note.text, more: true });
+    // ... and only a tap waiting for Confirm takes the line back.
+    const waits = { ...wren, armed: reachMove('wren') };
+    expect(helpLine({ ...base, cue: note, sel: waits })).toEqual({ text: base.hint, more: false });
     // Nothing else to say (the Drowned's go): the note stays.
     expect(helpLine({ ...base, cue: note, hint: null }).text).toBe(note.text);
     // An instruction keeps the line, except while a tap waits for Confirm.

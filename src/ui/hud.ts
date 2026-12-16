@@ -111,6 +111,11 @@ export interface HudCommand {
    * null: nothing waits, and Confirm is hidden.
    */
   confirm: string | null;
+  /**
+   * While a move waits for Confirm (hud5): the abilities that will have a target from the
+   * previewed tile, so their reasons speak of where the wright is going. null: no move waits.
+   */
+  afterMove?: readonly string[] | null;
 }
 
 export type { HudPart, ScreenInsets };
@@ -189,6 +194,12 @@ export interface HudLayer extends UiLayer {
    * the help line moves once, so every tap is answered (input3).
    */
   nudgeHelp(): void;
+  /**
+   * Why the last tap did nothing, over a waiting action's readout too (hud5): with a move or a
+   * target waiting for Confirm, the readout shows the preview, so a refusal would go unheard.
+   * The note stays until the selection or the preview changes, or the line is tapped.
+   */
+  sayNote?(text: string): void;
   /**
    * The Drowned-act speed (1 or 2), as saved. Read it once at battle start; the pause panel
    * raises `{ kind: 'speed' }` when the player changes it (already saved by then).
@@ -271,6 +282,9 @@ const turnNumber = (label: string): string => label.slice(5).replace(/ /g, '');
 function text(el: Element, s: string): void {
   if (el.textContent !== s) el.textContent = s;
 }
+/** The least height the inspect card takes under the storm-glass before it moves right (hud5). */
+const INSPECT_MIN = 96;
+
 function flag(el: HTMLElement | SVGElement, name: string, on: boolean): void {
   if (on !== el.hasAttribute(`data-${name}`)) el.toggleAttribute(`data-${name}`, on);
 }
@@ -685,7 +699,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       },
     },
     icon(ICON_REWIND),
-    h('span', { class: 'sw-ctl__lines' }, 'Rewind turn', rewindSub),
+    // Phone landscape drops " turn" (hud5: at 667 px "Rewind turn / 1 left" made three lines).
+    h(
+      'span',
+      { class: 'sw-ctl__lines' },
+      h('span', {}, 'Rewind', h('span', { class: 'sw-ctl__long' }, ' turn')),
+      rewindSub,
+    ),
   );
   const controls = h('div', { class: 'sw-hud sw-ctl' }, undoBtn, rewindBtn);
   // A switched-off button swallows its tap, so the row hears it instead (the buttons let it
@@ -1219,6 +1239,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     // Before turn 1 (deploy) there is no card yet: one line says when the first comes.
     text(almName, c ? WEATHER_NAME[c.kind] : 'None yet');
+    flag(almanac, 'none', !c);
     text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'Starts turn 1');
     // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
     const fc = forecastNow?.events;
@@ -1386,7 +1407,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       // Armed, the button is the ability's panel (input3): its numbers, what it does and what
       // to tap; once a target waits, who it touches, in the rules' own preview.
       const aiming = canAct && sel.ability === a;
-      const empty = canAct && !aiming && !!command && !command.usable.includes(a);
+      const after = waiting === 'move' ? (command?.afterMove ?? null) : null;
+      const readyAfter = after !== null && after.includes(a);
+      const empty = canAct && !aiming && !!command && !(after ?? command.usable).includes(a);
       const pending = aiming && !busy && actionPreview !== null;
       const outcome = pending
         ? outcomeWords(b, actionPreview?.events ?? [], a === 'draft' ? 'pulls' : 'pushes')
@@ -1403,9 +1426,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           ? outcome
           : empty
             ? abilityNeed(a)
-            : !aiming && (layout.formFactor === 'desktop' || layout.formFactor === 'tablet')
-              ? ABILITY_TEXT[a]
-              : ABILITY_SHORT[a],
+            : readyAfter
+              ? 'After this move: ready'
+              : !aiming && (layout.formFactor === 'desktop' || layout.formFactor === 'tablet')
+                ? ABILITY_TEXT[a]
+                : ABILITY_SHORT[a],
       );
       text(
         btn.tip,
@@ -1527,9 +1552,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
    * under it, the line falls back to the forecast.
    */
   function readMode(): 'action' | 'forecast' | 'help' | 'none' {
+    // A refusal (a switched-off control, a tap that did nothing) is the answer to the last tap.
+    if (ctlNote && !busy) return 'help';
     if (action) return 'action';
     if (forecast && (armed || endHover)) return 'forecast';
-    if (ctlNote) return 'help';
     const quiet = !busy && bannerLeft <= 0;
     if ((help || idleNudge) && quiet) return 'help';
     if (forecast && quiet && fcInLine()) return 'forecast';
@@ -1593,6 +1619,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     renderReadout();
     fitRail();
     renderHighlight();
+    // The commands may have grown under an open card: it moves off them (hud5).
+    placeInspect();
   }
 
   /**
@@ -1703,16 +1731,20 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   /**
-   * The inspect card never sits on the board. With rails (landscape, desktop) it lives in the
-   * left rail: under the storm-glass when it fits above the ability bar, else over the top of the
-   * rail (the Almanac and glass come back when it closes). In portrait it spans the board's
-   * width at the foot of the board's space, above the wright cards, where the board leaves room.
+   * The inspect card never sits on the board. With rails (landscape, desktop) it lives in a side
+   * column and never covers the Almanac, the glass or a command (hud5): Move, the abilities,
+   * Confirm, Cancel, Undo and Rewind. Under the storm-glass while the left column has the room
+   * above the picked wright's commands; else in the right column, over the wrights' cards (they
+   * are not commands: a tap passes through the card to them), above Undo and Rewind. In
+   * portrait it spans the board's width at the foot of the board's space, above the wright
+   * cards; the commands live in the strip below.
    */
   function placeInspect(): void {
     if (insp.hidden) return;
     const r = layout.freeRect;
     const wide = landscape();
     const rail = wide ? rects().left : layout.state.regions.left;
+    const right = wide ? rects().right : layout.state.regions.right;
     const s = insp.style;
     if (!rail || layout.formFactor === 'phone-portrait') {
       const m = 6;
@@ -1724,19 +1756,37 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       s.bottom = `${Math.round(floatHost.clientHeight - (r.y + r.height) + m)}px`;
       return;
     }
-    // Phone landscape: the left column's rect is already inside the margins.
+    // Phone landscape: the column rects are already inside the margins.
     const pad = wide ? 0 : 10;
     const gap = wide ? 4 : pad;
-    s.width = `${Math.round(rail.width - 2 * pad)}px`;
-    s.left = `${Math.round(rail.x + pad)}px`;
-    s.bottom = 'auto';
     const host = floatHost.getBoundingClientRect();
-    const below = glass.getBoundingClientRect().bottom - host.top + gap;
+    s.bottom = 'auto';
     s.minHeight = '';
-    // The Almanac and the glass are never covered (hud4): the card sits under the glass, over
-    // the commands if it must. It lets taps through and goes at the next tap or action.
-    s.top = `${Math.round(below)}px`;
-    s.maxHeight = `${Math.max(0, Math.round(rail.y + rail.height - pad - below))}px`;
+    const below = glass.getBoundingClientRect().bottom - host.top + gap;
+    const cmdTop = topOfShown(abilities, rail.y + rail.height - pad + host.top) - host.top - gap;
+    let top = below;
+    let bottom = cmdTop;
+    let col = rail;
+    if (bottom - top < INSPECT_MIN && right) {
+      // The right column: from under the turn row down to Undo and Rewind.
+      col = right;
+      top = turn.getBoundingClientRect().bottom - host.top + gap;
+      bottom = topOfShown(controls, right.y + right.height - pad + host.top) - host.top - gap;
+    }
+    s.width = `${Math.round(col.width - 2 * pad)}px`;
+    s.left = `${Math.round(col.x + pad)}px`;
+    s.top = `${Math.round(top)}px`;
+    s.maxHeight = `${Math.max(0, Math.round(bottom - top))}px`;
+  }
+
+  /** The top (client px) of the first shown button in `el`, or `fallback` when none shows. */
+  function topOfShown(el: HTMLElement, fallback: number): number {
+    let top = fallback;
+    for (const b of el.querySelectorAll('button')) {
+      const r = b.getBoundingClientRect();
+      if (r.height > 0 && r.top < top) top = r.top;
+    }
+    return top;
   }
 
   // ---- Inspect ----
@@ -2139,6 +2189,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
     },
     nudgeHelp: nudge,
+    sayNote(t) {
+      ctlNote = t;
+      render();
+    },
     highlight(part) {
       hlPart = part;
       renderHighlight();
