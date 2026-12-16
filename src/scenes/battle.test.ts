@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadContent } from '../content';
 import { chooseBotAction, createController } from '../game/controller';
+import { createRules } from '../rules';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState } from '../rules/types';
@@ -17,10 +18,9 @@ import { EventQueue, groupEvents, type Player } from './event-queue';
 import { eventMismatches } from './event-shadow';
 import { m1Maps, newM1Battle, nextM1, progressLabel } from './flow';
 import { type GestureHandlers, Gestures, HOLD_MS, SLOP } from './gestures';
-import { createStubRules } from './stubs/rules';
 
 const content = loadContent();
-const rules = createStubRules(content);
+const rules = createRules(content);
 const sit1 = SITUATIONS.find((s) => s.id === 1)!;
 const best = sit1.lines.find((l) => l.rating === 'best')!;
 const sit1State = (): GameState => ({
@@ -237,7 +237,7 @@ describe('gestures', () => {
   });
 });
 
-describe('stub rules and the event shadow', () => {
+describe('rules, bot and the event shadow', () => {
   it("situation 1's best line gives the fixture's result", () => {
     let s = sit1State();
     for (const a of best.actions) {

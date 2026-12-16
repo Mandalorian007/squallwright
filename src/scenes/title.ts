@@ -54,13 +54,14 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       button.dataset.testid = 'start';
       button.textContent = 'Start';
       button.addEventListener('click', start);
-      const resume = opts.continueLabel && opts.onContinue ? opts.onContinue : null;
+      const label = opts.continueLabel;
+      const resume = label != null && opts.onContinue ? opts.onContinue : null;
       if (resume) {
         const c = doc.createElement('button');
         c.type = 'button';
         c.className = 'sw-btn';
         c.dataset.testid = 'continue';
-        c.textContent = `Continue · ${opts.continueLabel}`;
+        c.textContent = label ? `Continue · ${label}` : 'Continue';
         c.addEventListener('click', () => {
           if (started) return;
           started = true;

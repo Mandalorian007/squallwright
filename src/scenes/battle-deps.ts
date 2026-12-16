@@ -3,7 +3,7 @@
  * real lane's export as it lands on main, then deletes the stub file (docs/workstreams/battle.md).
  *
  *   loadContent        content lane   src/content/index.ts      real (merged)
- *   createRules        rules-core     src/rules/index.ts        STUB
+ *   createRules        rules-core     src/rules/index.ts        real (merged)
  *   createController   controller     src/game/controller/      real (merged)
  *   chooseBotAction    controller     src/game/controller/      real (merged)
  *   openSave           controller     src/game/controller/save  real (merged)
@@ -17,12 +17,12 @@ import { createAudio } from '../audio';
 import { loadContent } from '../content';
 import { chooseBotAction, createController, createRunSave, type RunSave } from '../game/controller';
 import type { CreateAudio, CreateFx, CreateRender, CreateUi } from '../game/view';
+import { createRules } from '../rules';
 import type { RngState } from '../rules/rng';
 import type { Action, Content, GameState, RulesApi } from '../rules/types';
 import type { Controller } from './battle-model';
 import { createStubFx } from './stubs/fx';
 import { createStubRender } from './stubs/render';
-import { createStubRules } from './stubs/rules';
 import { createStubUi } from './stubs/ui';
 
 export interface BattleDeps {
@@ -42,7 +42,7 @@ export interface BattleDeps {
 
 export const DEPS: BattleDeps = {
   loadContent,
-  createRules: createStubRules,
+  createRules,
   createController,
   chooseBotAction: (rules, state, rng) => chooseBotAction(rules, state, rng),
   openSave,
@@ -55,7 +55,7 @@ export const DEPS: BattleDeps = {
 let runSave: RunSave | null = null;
 
 /** One store per page; writes are synchronous so a reload right after an action resumes it. */
-function openSave(): RunSave | null {
+export function openSave(): RunSave | null {
   try {
     runSave ??= createRunSave({ debounceMs: 0 });
   } catch {

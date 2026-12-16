@@ -17,6 +17,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { discard, resume, writeSave } from '../game/controller';
 import type { SwCtx } from '../game/engine';
+import { onBackground, onForeground, savedRun } from '../game/mobile';
 import { PALETTE } from '../game/palette';
 import type { AudioLayer, FxLayer, Pick, RenderLayer, UiIntent, UiLayer } from '../game/view';
 import { createRng } from '../rules/rng';
@@ -89,6 +90,11 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
 
 /** The "Drowned act" playback speed, kept for the session (D-014: 2× in pause). */
 let drownedSpeed = 1;
+/**
+ * The Drowned turn plays a little brisker than the player's own actions, to keep it inside
+ * D-014's 2-4 s (measured: 2.0-5.0 s at 1×, so 1.6-4.0 s at this pace).
+ */
+const DROWNED_PACE = 1.25;
 
 const STYLE = `
 .sw-battle { position:absolute; inset:0; pointer-events:none; }
@@ -548,6 +554,15 @@ export function createBattleScene(
       marker.dataset.testid = 'battle';
       ctx.ui.layers.panels.append(marker);
       offs.push(() => marker.remove());
+      // The phone sends the page to the background (D-014): pause the battle and its sound. Back
+      // in the foreground the sound returns and the pause panel stays up for the player.
+      offs.push(
+        onBackground(() => {
+          openPause();
+          ctx.audio.pause();
+        }),
+        onForeground(() => ctx.audio.unpause()),
+      );
       startState = initialState();
       controller = DEPS.createController(rules, { initial: startState, save });
       if (save) writeSave(save, startState);
@@ -592,7 +607,7 @@ export function createBattleScene(
         dispatch(a);
       }
       if (!paused) {
-        const step = dt * (fastPlayback ? drownedSpeed : 1);
+        const step = dt * (fastPlayback ? DROWNED_PACE * drownedSpeed : 1);
         if (queue.busy) playSeconds += step;
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
@@ -645,7 +660,12 @@ export function createBattleScene(
 /** For the title's Continue: the label of the saved battle, or null when there is none. */
 export function savedRunLabel(): string | null {
   const save = DEPS.openSave();
-  const s = save ? resume(save) : null;
+  if (!save) return null;
+  // D-018: a discarded slot holds { state: null }; savedRun reads that as no run.
+  const run = savedRun(save);
+  if (!run) return null;
+  const s = resume(save);
   if (!s?.battle) return null;
-  return progressLabel(contentAndRules().content, s) ?? 'the battle';
+  // "" means a run is saved but has no label: the title shows a plain "Continue".
+  return progressLabel(contentAndRules().content, s) ?? run.label ?? '';
 }

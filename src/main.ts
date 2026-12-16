@@ -23,6 +23,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { exposeDev, exposeOverflows } from './game/dev';
 import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
+import { keepSaved } from './game/mobile';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { ensureShellStyles } from './game/styles';
 import {
@@ -31,6 +32,7 @@ import {
   createBattleScene,
   savedRunLabel,
 } from './scenes/battle';
+import { openSave } from './scenes/battle-deps';
 import { createTitleScene } from './scenes/title';
 
 type DevSceneModule = { default: (ctx: SwCtx, routes: DevRoutes) => Scene<unknown, Frame, Camera> };
@@ -85,6 +87,9 @@ async function main(root: HTMLElement): Promise<void> {
     );
   };
 
+  // The run's save store flushes whenever the page goes to the background (D-014).
+  const runSave = openSave();
+  if (runSave) keepSaved(runSave);
   exposeOverflows(ctx);
   if (import.meta.env.DEV) {
     const handle = {
