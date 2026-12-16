@@ -23,6 +23,11 @@ export class Drawer {
     receiveShadow: true,
   };
 
+  /** Whether the next meshes receive the sun's shadow (off for the sea and its fog sheets). */
+  set receiveShadow(on: boolean) {
+    this.p.receiveShadow = on;
+  }
+
   /**
    * Draw `mesh` at (x, y, z) scaled (sx, sy, sz), turned `rotY` radians about y, tinted `c`
    * (linear RGBA) with its alpha multiplied by `alpha`, glowing at `emissive`.

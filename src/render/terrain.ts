@@ -52,7 +52,7 @@ const T = {
   lamp: lin(HEX.lamp),
   dark: lin(HEX.outline, 1, 1.4),
   sea: lin(HEX.deepSea, 1, 0.55),
-  fog: lin(HEX.deepSea, 0.3, 0.9),
+  fog: lin(HEX.deepSea, 0.62, 0.9),
 };
 
 const LAMP = lin3(HEX.lamp, 1);
@@ -141,11 +141,12 @@ export class Terrain {
     f.list(this.wetTops);
     f.list(this.iceTops);
 
-    // The black sea, and thin fog sheets lying on it so the columns fade into the dark.
+    // The black sea, and one fog sheet lying on it so the columns fade into the dark. One sheet,
+    // not a stack: each is a full-screen blended layer (three cost ~1 ms GPU at phone size).
+    d.receiveShadow = false;
     d.mesh(a.quad, a.sea, 0, SEA_Y, 0, 80, 1, 80, 0, T.sea, 1, 0, false);
-    for (let i = 0; i < 3; i++) {
-      d.mesh(a.quad, a.ghost, 0, SEA_Y + 0.22 + i * 0.26, 0, 80, 1, 80, 0, T.fog, 1, 0, false);
-    }
+    d.mesh(a.quad, a.ghost, 0, SEA_Y + 0.5, 0, 80, 1, 80, 0, T.fog, 1, 0, false);
+    d.receiveShadow = true;
 
     const m = this.model;
     const ghost = see > 0.001;

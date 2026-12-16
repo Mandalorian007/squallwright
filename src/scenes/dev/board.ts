@@ -756,6 +756,9 @@ export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown
             light: 0.6,
           });
       if (weather) weather.anchor = [0, 0, 0];
+      // Perf A/B (dev): `&noao`, `&nobloom` switch those post passes off.
+      if (location.search.includes('noao')) ctx.post.set({ ao: { enabled: false } as never });
+      if (location.search.includes('nobloom')) ctx.post.set({ bloom: { enabled: false } as never });
       panel = buildPanel();
       input();
       probe = perfProbe(ctx);
