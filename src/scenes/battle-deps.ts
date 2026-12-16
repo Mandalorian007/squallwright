@@ -4,9 +4,9 @@
  *
  *   loadContent        content lane   src/content/index.ts      real (merged)
  *   createRules        rules-core     src/rules/index.ts        STUB
- *   createController   controller     src/game/controller/      STUB
- *   chooseBotAction    controller     src/game/controller/      STUB
- *   openSave           controller     (C8 store)                STUB
+ *   createController   controller     src/game/controller/      real (merged)
+ *   chooseBotAction    controller     src/game/controller/      real (merged)
+ *   openSave           controller     src/game/controller/save  real (merged)
  *   createRender       board          src/render/index.ts       STUB
  *   createFx           fx             src/fx/index.ts           STUB
  *   createUi           hud            src/ui/index.ts           STUB
@@ -15,23 +15,23 @@
 
 import { createAudio } from '../audio';
 import { loadContent } from '../content';
+import { chooseBotAction, createController, createRunSave, type RunSave } from '../game/controller';
 import type { CreateAudio, CreateFx, CreateRender, CreateUi } from '../game/view';
 import type { RngState } from '../rules/rng';
 import type { Action, Content, GameState, RulesApi } from '../rules/types';
 import type { Controller } from './battle-model';
-import { chooseStubBotAction } from './stubs/bot';
-import { createStubController } from './stubs/controller';
 import { createStubFx } from './stubs/fx';
 import { createStubRender } from './stubs/render';
 import { createStubRules } from './stubs/rules';
-import { openStubSave, type RunSave } from './stubs/save';
 import { createStubUi } from './stubs/ui';
 
 export interface BattleDeps {
   loadContent(): Content;
   createRules(content: Content): RulesApi;
-  createController(rules: RulesApi, opts: { initial: GameState }): Controller;
-  chooseBotAction(rules: RulesApi, state: GameState, rng: RngState): Action;
+  /** Saves after every dispatch when `save` is given (C8). */
+  createController(rules: RulesApi, opts: { initial: GameState; save: RunSave | null }): Controller;
+  /** Null when there is nothing to do. */
+  chooseBotAction(rules: RulesApi, state: GameState, rng: RngState): Action | null;
   /** The run's save slot (C8), or null where storage is not wanted. */
   openSave(): RunSave | null;
   createRender: CreateRender;
@@ -43,14 +43,26 @@ export interface BattleDeps {
 export const DEPS: BattleDeps = {
   loadContent,
   createRules: createStubRules,
-  createController: createStubController,
-  chooseBotAction: chooseStubBotAction,
-  openSave: openStubSave,
+  createController,
+  chooseBotAction: (rules, state, rng) => chooseBotAction(rules, state, rng),
+  openSave,
   createRender: createStubRender,
   createFx: createStubFx,
   createUi: createStubUi,
   createAudio,
 };
+
+let runSave: RunSave | null = null;
+
+/** One store per page; writes are synchronous so a reload right after an action resumes it. */
+function openSave(): RunSave | null {
+  try {
+    runSave ??= createRunSave({ debounceMs: 0 });
+  } catch {
+    return null;
+  }
+  return runSave;
+}
 
 let content: Content | null = null;
 let rules: RulesApi | null = null;

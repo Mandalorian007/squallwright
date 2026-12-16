@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadContent } from '../content';
+import { chooseBotAction, createController } from '../game/controller';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState } from '../rules/types';
@@ -16,8 +17,6 @@ import { EventQueue, groupEvents, type Player } from './event-queue';
 import { eventMismatches } from './event-shadow';
 import { m1Maps, newM1Battle, nextM1, progressLabel } from './flow';
 import { type GestureHandlers, Gestures, HOLD_MS, SLOP } from './gestures';
-import { chooseStubBotAction } from './stubs/bot';
-import { createStubController } from './stubs/controller';
 import { createStubRules } from './stubs/rules';
 
 const content = loadContent();
@@ -261,12 +260,13 @@ describe('stub rules and the event shadow', () => {
   it('bot battles on every M1 map finish, with events that tell the truth', () => {
     for (let i = 0; i < m1Maps(content).length; i++) {
       for (const seed of ['a', 'b']) {
-        const c = createStubController(rules, { initial: newM1Battle(content, rules, i, seed) });
+        const c = createController(rules, { initial: newM1Battle(content, rules, i, seed) });
         const rng = createRng(`bot:${seed}`);
         let n = 0;
         while (c.state.battle!.phase === 'deploy' || c.state.battle!.phase === 'player') {
           const before = c.state;
-          const a = chooseStubBotAction(rules, c.state, rng);
+          const a = chooseBotAction(rules, c.state, rng);
+          if (!a) break;
           expect(c.legal().map(key)).toContain(key(a));
           const events = c.dispatch(a);
           expect(eventMismatches(before, events, c.state)).toEqual([]);

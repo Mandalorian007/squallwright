@@ -15,6 +15,7 @@
  */
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { discard, resume, writeSave } from '../game/controller';
 import type { SwCtx } from '../game/engine';
 import { PALETTE } from '../game/palette';
 import type { AudioLayer, FxLayer, Pick, RenderLayer, UiIntent, UiLayer } from '../game/view';
@@ -130,7 +131,7 @@ export function createBattleScene(
 
   function initialState(): GameState {
     if (opts.start) return opts.start;
-    const saved = opts.fresh ? null : save?.get().state;
+    const saved = opts.fresh || !save ? null : resume(save);
     if (saved?.battle) return saved;
     return freshState();
   }
@@ -211,7 +212,6 @@ export function createBattleScene(
     render.select(null);
     const events = controller.dispatch(ok);
     const after = controller.state;
-    save?.set({ version: 1, state: after });
     if (import.meta.env.DEV) {
       const bad = eventMismatches(before, events, after);
       if (bad.length) {
@@ -483,7 +483,7 @@ export function createBattleScene(
     const next = won && !situation ? nextM1(content, rules, s) : null;
     const lastOfM1 = won && place !== null && next === null;
     // The run is over (lost, or M1 done): nothing to continue.
-    if (save && (!won || lastOfM1)) save.clear();
+    if (save && (!won || lastOfM1)) discard(save);
     const why =
       b.result?.outcome === 'lost'
         ? b.result.reason === 'glassEmpty'
@@ -543,8 +543,8 @@ export function createBattleScene(
     enter() {
       ensureStyle(doc);
       startState = initialState();
-      controller = DEPS.createController(rules, { initial: startState });
-      save?.set({ version: 1, state: startState });
+      controller = DEPS.createController(rules, { initial: startState, save });
+      if (save) writeSave(save, startState);
       render = DEPS.createRender(ctx);
       fx = DEPS.createFx(ctx, render);
       ui = DEPS.createUi(ctx);
@@ -595,9 +595,11 @@ export function createBattleScene(
           if (botWait <= 0) {
             botWait = 0.15;
             const b = state().battle;
-            if (b && (b.phase === 'player' || b.phase === 'deploy')) {
-              dispatch(DEPS.chooseBotAction(rules, state(), botRng));
-            }
+            const a =
+              b && (b.phase === 'player' || b.phase === 'deploy')
+                ? DEPS.chooseBotAction(rules, state(), botRng)
+                : null;
+            if (a) dispatch(a);
           }
         }
       } else {
@@ -637,7 +639,7 @@ export function createBattleScene(
 /** For the title's Continue: the label of the saved battle, or null when there is none. */
 export function savedRunLabel(): string | null {
   const save = DEPS.openSave();
-  const s = save?.get().state ?? null;
+  const s = save ? resume(save) : null;
   if (!s?.battle) return null;
   return progressLabel(contentAndRules().content, s) ?? 'the battle';
 }
