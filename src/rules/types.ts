@@ -66,7 +66,7 @@ export interface Unit {
   /** Top-left tile of the footprint. */
   x: number;
   y: number;
-  /** Footprint edge length: 1, or 2 for the Maelstrom/Engine (R-11.8). */
+  /** Footprint edge length: 1, or 2 for the Maelstrom/Engine and the Anchor (R-11.7, R-11.8). */
   size: 1 | 2;
   hp: number;
   maxHp: number;
@@ -76,7 +76,7 @@ export interface Unit {
   mired: boolean;
   /** Siphon only: stored lightning, 0..2 (R-11.5). */
   charge: number;
-  /** Drowned act order within the non-boss group; lower acts first (R-10.6). Wrights: 0. */
+  /** Drowned act order (bosses included); lower acts first (R-10.6). Wrights: 0. */
   order: number;
   /** Wrights: has moved this turn. */
   moved: boolean;
@@ -276,7 +276,7 @@ export interface RunState {
   regionsDone: RegionId[];
   /** The region being played, or null between regions. */
   region: RegionId | null;
-  /** 0-based battle index within the current region (regular battles 0..2, boss 3). */
+  /** 0-based battle index within the current region (regular battles 0..battles-1, then the boss). */
   battleIndex: number;
   /** Map ids chosen for each region (seeded; independent of region order). */
   regionMaps: Record<RegionId, MapId[]>;
@@ -564,7 +564,7 @@ export interface RegionDef {
   blurb?: string;
   /** 'free' regions are chosen in any order; the 'last' region is played after all others. */
   order: 'free' | 'last';
-  /** Regular battles per run in this region (3; 0 for the Bay). */
+  /** Regular battles per run in this region (2; 0 for the Bay, D-024). */
   battles: number;
   mapPool: MapId[];
   bossMap: MapId;

@@ -200,49 +200,42 @@ export class Particles {
       const batch = isGlow ? glow : soft;
       // Soft: a quick fade in, then out. Glow: emissive dies away with the particle.
       const fade = Math.min(1, k * 8) * (1 - k);
-      const alpha = isGlow ? 1 : d[A + o]! * fade;
-      const e = isGlow ? d[E + o]! * (1 - k * k) : d[E + o]! * fade;
+      const v = batch.v;
+      v[6] = d[R + o]!;
+      v[7] = d[G + o]!;
+      v[8] = d[B + o]!;
+      v[9] = isGlow ? 1 : d[A + o]! * fade;
+      v[10] = isGlow ? d[E + o]! * (1 - k * k) : d[E + o]! * fade;
       const st = d[STRETCH + o]!;
       if (st > 0) {
         const vx = d[VX + o]!;
         const vy = d[VY + o]!;
         const vz = d[VZ + o]!;
-        const sp = Math.hypot(vx, vy, vz);
+        const sp = Math.sqrt(vx * vx + vy * vy + vz * vz);
         if (sp > 1e-4) {
           const half = (st * sp) / 2;
           const ux = (vx / sp) * half;
           const uy = (vy / sp) * half;
           const uz = (vz / sp) * half;
-          batch.seg(
-            x - ux,
-            y - uy,
-            z - uz,
-            x + ux,
-            y + uy,
-            z + uz,
-            size,
-            d[R + o]!,
-            d[G + o]!,
-            d[B + o]!,
-            alpha,
-            e,
-          );
+          v[0] = x - ux;
+          v[1] = y - uy;
+          v[2] = z - uz;
+          v[3] = x + ux;
+          v[4] = y + uy;
+          v[5] = z + uz;
+          v[11] = size;
+          batch.seg();
           continue;
         }
       }
-      batch.box(
-        x,
-        y,
-        z,
-        size,
-        size * d[FLAT + o]!,
-        size,
-        d[R + o]!,
-        d[G + o]!,
-        d[B + o]!,
-        alpha,
-        e,
-      );
+      v[0] = x;
+      v[1] = y;
+      v[2] = z;
+      v[3] = size;
+      v[4] = size * d[FLAT + o]!;
+      v[5] = size;
+      v[11] = 0;
+      batch.box();
     }
   }
 }
