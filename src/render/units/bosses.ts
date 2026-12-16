@@ -313,6 +313,31 @@ const RING_Y = 0.8;
 export const ANCHOR_CHAIN_POINT: readonly [number, number, number] = [ANC[0], RING_Y, ANC[2]];
 export const ANCHOR_CHAIN_JOINT = 'anchor';
 
+const DOME_R = 0.94;
+const DOME_Y0 = 0.16;
+const DOME_H = 0.66;
+/** The shell's height at distance `r` from its axis. */
+function domeY(r: number): number {
+  const c = Math.min(1, Math.abs(r) / DOME_R);
+  return DOME_Y0 + DOME_H * Math.sqrt(1 - c * c);
+}
+const SHELL_PROFILE: number[] = (() => {
+  const out = [DOME_R - 0.04, 0.1];
+  for (let i = 0; i <= 7; i++) {
+    const t = (i / 7) * (Math.PI / 2);
+    out.push(i === 7 ? 0 : DOME_R * Math.cos(t), DOME_Y0 + DOME_H * Math.sin(t));
+  }
+  return out;
+})();
+const KEEL_PATH: number[] = (() => {
+  const out: number[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const z = -0.72 + (i / 8) * 1.44;
+    out.push(0, domeY(z) + 0.015, z);
+  }
+  return out;
+})();
+
 export function buildAnchor(): ModelDef {
   const b = new ModelBuilder();
   const root = b.joint('root', -1, 0, 0, 0);
@@ -325,12 +350,18 @@ export function buildAnchor(): ModelDef {
 
   // The body under it, then the great shell: keel up, strakes, wreck plates, barnacle crust.
   b.ball(shell, C.drownedBody, { at: [0, 0.17, 0], size: [1.62, 0.3, 1.66] }, 1);
-  b.ball(shell, C.bone, { at: [0, 0.4, -0.05], size: [1.84, 0.76, 1.8] }, 2);
-  b.ring(shell, C.rust, { at: [0, 0.3, -0.05], size: [1, 1, 0.98] }, 0.89, 0.03, 22);
-  b.ring(shell, C.rust, { at: [0, 0.56, -0.05], size: [1, 1, 0.98] }, 0.84, 0.025, 22);
-  b.box(shell, C.wood, { at: [0, 0.77, -0.05], size: [0.12, 0.08, 1.1] });
+  // A low dome, not a drum: a quarter ellipse from the rim (y 0.16) to the crown (y 0.82).
+  b.lathe(shell, C.bone, SHELL_PROFILE, { at: [0, 0, -0.05], size: [1, 1, 0.98] }, 18);
+  b.ring(shell, C.rust, { at: [0, 0.3, -0.05], size: [1, 1, 0.98] }, 0.92, 0.03, 22);
+  b.ring(shell, C.rust, { at: [0, 0.56, -0.05], size: [1, 1, 0.98] }, 0.75, 0.025, 20);
+  // The keel of a wreck, upturned along the ridge, with iron rivets either side.
+  b.tube(shell, C.wood, KEEL_PATH, 0.045, { at: [0, 0, -0.05] }, 5);
   for (let i = 0; i < 4; i++) {
-    b.box(shell, C.iron, { at: [0, 0.82, -0.5 + i * 0.3], size: [0.07, 0.05, 0.06] });
+    const z = -0.5 + i * 0.3;
+    const y = domeY(z) + 0.01;
+    for (const x of [-0.09, 0.09]) {
+      b.box(shell, C.iron, { at: [x, y, z - 0.05], size: [0.05, 0.04, 0.05] });
+    }
   }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * TAU + 0.2;
@@ -340,7 +371,7 @@ export function buildAnchor(): ModelDef {
       rot: [-0.45, a, 0.1 * ((i % 3) - 1)],
     });
   }
-  barnacles(b, shell, 16, 0, 0.4, -0.05, 0.86, 0.36, 0.84, 9, 2.2);
+  barnacles(b, shell, 16, 0, DOME_Y0, -0.05, DOME_R - 0.02, DOME_H, DOME_R - 0.04, 9, 2.2);
   // The head: wide and low under the bow rim, a bone brow, four eyes.
   b.ball(head, C.drownedBody, { at: [0.12, 0.2, 0.8], size: [0.62, 0.24, 0.3] });
   b.box(head, C.bone, { at: [0.12, 0.3, 0.86], size: [0.58, 0.05, 0.12], rot: [0.3, 0, 0] });
