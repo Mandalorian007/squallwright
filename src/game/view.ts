@@ -14,8 +14,7 @@
  * A layer must be able to `sync` to any state at any time with no animation (load, undo,
  * skip). `play` starts an animation and returns its length; it must not block.
  */
-import type { Scene } from '@thunderclap-engine/engine/core';
-import type { Frame } from '@thunderclap-engine/engine/render';
+import type { Frame, RenderCore } from '@thunderclap-engine/engine/render';
 import type { GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import type { SwCtx } from './engine';
 
@@ -34,10 +33,26 @@ export interface ViewLayer {
   dispose(): void;
 }
 
+/** Zoom to a selected wright, pinch, drag, tap the sea to zoom out (D-012, D-021). */
+export interface BoardCameraControl {
+  /** The zoom the camera is at or easing to (1 = the whole board). */
+  readonly zoom: number;
+  /** Ease to centre `tile` at `zoom` (default 1.5), or back to the whole board with null. */
+  focus(tile: { x: number; y: number } | null, zoom?: number): void;
+  /** Drag: move the view by a screen delta, at once. */
+  panBy(dx: number, dy: number): void;
+  /** Pinch or wheel: scale by `factor` keeping (px, py) fixed, at once. */
+  zoomAt(px: number, py: number, factor: number): void;
+}
+
 /** src/render: the diorama, camera, picking, telegraphs and preview drawing. */
 export interface RenderLayer extends ViewLayer {
   /** The retained engine core the diorama lives in. fx attaches Weather and Lightning to it. */
-  readonly core: Scene;
+  readonly core: RenderCore;
+  /** Camera control for the phone rules (D-012, D-021). Points are CSS px on the canvas. */
+  readonly camera: BoardCameraControl;
+  /** Height of the tile top at (x, y) in world units, so effects sit on raised tiles. */
+  tileTop?(x: number, y: number): number;
   /** Draw the diorama into the frame (sets frame.lights). Called first in the scene's render. */
   render(frame: Frame, alpha: number): void;
   /** Screen point (CSS px, relative to the canvas) → what is drawn there, or null (sea, sky). */

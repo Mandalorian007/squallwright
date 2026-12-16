@@ -109,3 +109,18 @@ PD-1 to PD-15 in `docs/workstreams/rules-core.md` (Log) are accepted as written.
 
 A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` comment and reorders the situation 5 and 6 fixture events so `ORDER_FIX` can be deleted.
 **Balance flag for M1:** random play almost always loses on the glass. The real-rules bot win rate on Reedwater maps must be measured. The target is about 60–70% for the bot, so a thoughtful player usually wins and a careless one sometimes doesn't.
+
+## D-020 · Glass economy and the boss freeze (2026-12-15)
+- The bot loses about 4–5 storm-glass marks per Reedwater battle. With 7 marks across a 10-battle run, that loses almost every run. The glass must last the run.
+- **Mending:** winning a battle restores 1 mark, and a clean win (no house lost) restores 2, never above the glass max. "Mend the glass" (+2) joins the reward choices.
+- **Target:** the bot loses at most 3 marks per regular battle, and a full bot run of 10 battles ends with glass left in at least half of seeds. Rules-core tunes spawns and content, then adds a full-run line to `pnpm balance`.
+- The Maelstrom stays freezable (situation 8 depends on it). The bot must not freeze a boss it is trying to kill: that is a bot fix in the controller, not a rules change.
+
+## D-021 · View contract C11 amendments (2026-12-15)
+- `RenderLayer.core` is typed as the engine's `RenderCore`, not `Scene`. fx's `retainedCore()` workaround can then go.
+- `RenderLayer` gains `readonly camera: BoardCamera` (select zoom, pinch and pan, tap the sea to zoom out). The board lane defines `BoardCamera` in `src/render/` and battle uses only that interface.
+- `RenderLayer` gains an optional `tileTop?(x, y): number`, so effects sit on raised tiles.
+- The HUD's extended surface (`HudLayer`, `HudOptions`, `HudExtra`) is adopted the way `SwAudio` extends `AudioLayer`. C11's `UiLayer` stays minimal and battle uses `createUi(ctx, { audio })`.
+- **The HUD owns the pause and result panels.** Battle deletes its own and handles `onExtra` (continue, quit, resume, speed). The Drowned-act speed is saved by the HUD next to the audio mixer.
+- **Event playback** groups events with fx's `beats()` (`src/fx/beats.ts`): a new beat at each chain depth, with each bolt's results in the beat of the arc that reached them.
+- fx draws the wet film, rime creep and ice shells. The board draws tiles, houses and telegraphs.
