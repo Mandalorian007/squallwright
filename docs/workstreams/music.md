@@ -56,7 +56,7 @@ Contracts: C11 `AudioLayer` and `createAudio(ctx): SwAudio` stay compatible; add
 ### The music
 | Theme | Sound |
 |---|---|
-| Title | D dorian waltz, 76 bpm, 3/4. Harp and bowed thirds; the reed sings the Stormwright theme. |
+| Title | D dorian waltz, 76 bpm, 3/4. Harp and bowed thirds; the reed sings the Squallwright theme. |
 | Reedwater | D dorian, 72 bpm. Hurdy-gurdy drone, raindrop harp, a shanty reed, frogs and a curlew. Calm is the drone and harp. Act adds frame drum and bowed thirds. Dire adds the war drum and the reed an octave up. |
 | Gale Cliffs | A mixolydian, 96 bpm, 3/4. Open bowed fifths and wind, with a tin whistle over a reel of toms. |
 | Rime Fens | E aeolian, 60 bpm. Glass and celesta over a cold pad. Clockwork ticks tighten as the tension rises. |

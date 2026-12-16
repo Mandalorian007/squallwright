@@ -1,4 +1,4 @@
-# Stormwright
+# Squallwright
 
 Weather tactics in the Into the Breach mold: three wrights hold back the Drowned by aiming the storm.
 

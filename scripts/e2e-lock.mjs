@@ -7,7 +7,7 @@
 // suites at once at load 20, 62 browser processes).
 //
 // Shared with Graveward (D-008): the default lock file is the very one Graveward's copy of this
-// script uses (<tmpdir>/graveward-e2e.lock, same JSON holder format), so a Stormwright run and a
+// script uses (<tmpdir>/graveward-e2e.lock, same JSON holder format), so a Squallwright run and a
 // Graveward run queue behind each other instead of fighting over the GPU.
 //
 // How: a lock file in the system temp folder holding the run's pid, its checkout, its command
@@ -187,7 +187,7 @@ export function tryTake(opts = {}) {
       const fd = openSync(file, 'wx');
       const holder = {
         pid,
-        checkout: opts.checkout ?? `stormwright:${basename(process.cwd())}`,
+        checkout: opts.checkout ?? `squallwright:${basename(process.cwd())}`,
         since: opts.now ?? Date.now(),
         cmd: opts.cmd ?? process.argv.slice(1).join(' ').slice(0, 200),
         ...(opts.shared ? { shared: true } : {}),
@@ -430,7 +430,7 @@ function joinQueue() {
   /** @type {Ticket} */
   const ticket = {
     pid: process.pid,
-    checkout: `stormwright:${basename(process.cwd())}`,
+    checkout: `squallwright:${basename(process.cwd())}`,
     since: Date.now(),
     cmd: process.argv.slice(1).join(' ').slice(0, 200),
     priority: priorityOf(),

@@ -50,7 +50,7 @@ export function noGpuCopy(
   if (opts.inApp) footer.push('You opened this inside another app. Open the link in your browser.');
   if (opts.detail) footer.push(`Details: ${opts.detail}`);
   return {
-    heading: 'Stormwright needs WebGPU',
+    heading: 'Squallwright needs WebGPU',
     body: [
       'This browser didn’t let the game use WebGPU, which it needs to draw the coast. It plays in:',
     ],

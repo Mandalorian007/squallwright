@@ -42,7 +42,7 @@ export interface Viewport {
 }
 
 /** The run's save slot (C8, docs/architecture.md section 7). */
-export const RUN_SAVE = { game: 'stormwright', slot: 'run' } as const;
+export const RUN_SAVE = { game: 'squallwright', slot: 'run' } as const;
 
 /** Wider than tall is landscape; a square counts as landscape (the board's preferred shape). */
 export function orientationOf(width: number, height: number): Orientation {

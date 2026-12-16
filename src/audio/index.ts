@@ -12,7 +12,7 @@
  *
  * Mixing: the engine's buses. `music` (themes and stingers), `sfx` (events and the ambience) and `ui`
  * (cues) feed `master`. The mixer (volumes and mutes) persists through the engine save store
- * at `thunderclap:stormwright:audio`. Big events duck the music under its own bus-scale key.
+ * at `thunderclap:squallwright:audio`. Big events duck the music under its own bus-scale key.
  * Audio unlocks on the first gesture (the engine's `attach`, done by `createGame`).
  */
 import { type AudioEngine, persistMixer, rng, type Voice } from '@thunderclap-engine/engine/audio';
@@ -44,7 +44,7 @@ export type UiCue = Parameters<AudioLayer['cue']>[0];
 export type MixBus = 'master' | 'music' | 'sfx';
 
 /** The save-store key the mixer persists under. */
-export const MIXER_KEY = 'stormwright';
+export const MIXER_KEY = 'squallwright';
 const DUCK_KEY = 'sw-duck';
 /** Music gain at full duck. */
 const DUCK_DEPTH = 0.7;

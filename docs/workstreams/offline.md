@@ -8,7 +8,7 @@ Contracts: CLAUDE.md non-negotiable 7 (no runtime network calls), D-001 (relativ
    - Precache every built asset: JS, CSS, fonts, the manifest and the icon. Generate the list at build time from Vite's output, either through a tiny plugin of your own or a hand-written worker with an injected manifest. Don't add a large dependency without strong reason; if you do add one, justify it in your log.
    - Cache-first for hashed assets. index.html is network-first with a cache fallback, so new deploys arrive.
    - Version caches by build and delete old ones on activate.
-   - Scope it relative, so it works under the /stormwright/ subpath.
+   - Scope it relative, so it works under the /squallwright/ subpath.
    - Register it only in production builds (`import.meta.env.PROD`); never in dev or e2e dev servers.
 2. **Update flow.** When a new version is waiting, the game shows nothing mid-battle. On the title screen it may show a small "Update ready · Restart" line; expose a hook for that, `onUpdateReady(fn)` in a module you own. Saves must survive the update: the engine save store uses localStorage, so confirm nothing clears it.
 3. **check-dist.**
@@ -29,7 +29,7 @@ Contracts: CLAUDE.md non-negotiable 7 (no runtime network calls), D-001 (relativ
 **What landed**
 - `src/game/offline/sw.ts`: the worker, `swMain(scope, config)`. It's self-contained, and the build writes its own source into `dist/sw.js`.
   - **install** precaches every built file with `cache: 'reload'`.
-  - **activate** deletes only this game's older caches (`stormwright-offline-*`). Every game on github.io shares one origin, and Last Rune's and Graveward's caches are left alone.
+  - **activate** deletes only this game's older caches (`squallwright-offline-*`). Every game on github.io shares one origin, and Last Rune's and Graveward's caches are left alone.
   - **fetch** handles only GET requests on the same origin and under the scope. Pages (navigations, `./`, `./index.html`) are network-first with a 4 s timeout, then fall back to this build's cached index.html. Precached files are cache-first, and a cache miss goes to the network without being stored. Anything else gets no `respondWith`, so the worker never caches or proxies a cross-origin request.
   - It never calls `clients.claim()`: the load that installs it stays on the network.
 - `src/game/offline/build.ts`: `precacheFiles`, `swConfig` and `workerSource`. The cache name is the prefix plus a sha256 of every built file's name and bytes, so any change produces a new worker. The config sits on one `const SW_CONFIG = {...};` line, which check-dist reads.
@@ -37,7 +37,7 @@ Contracts: CLAUDE.md non-negotiable 7 (no runtime network calls), D-001 (relativ
 - `src/game/offline/icon-png.ts`: a small rasterizer for the icon's SVG subset (rect, and path with M L H V Q T Z), plus a PNG encoder (deflate is passed in). It produces `dist/apple-touch-icon.png` at 180 px from `manifest.ts`'s `iconSvg()`, so the icon keeps one source, and nothing is committed (D-018). No dependency was added.
 - `vite.config.ts` (additive):
   - `offlineWorker()` (build only) emits the PNG and sw.js and points index.html's apple-touch-icon at the PNG.
-  - `pagesSubPathPreview()` makes `vite preview` also serve dist/ under `/stormwright/`, as Pages does. A worker's own requests skip `page.route`, so without it smoke.spec's sub-path test registered an HTML fallback as the worker and failed on a console MIME error.
+  - `pagesSubPathPreview()` makes `vite preview` also serve dist/ under `/squallwright/`, as Pages does. A worker's own requests skip `page.route`, so without it smoke.spec's sub-path test registered an HTML fallback as the worker and failed on a console MIME error.
 - `scripts/check-dist.mjs`, new `checkOffline`:
   - sw.js exists;
   - its precache list equals dist/ minus sw.js (and source maps), and every entry is relative;

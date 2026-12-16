@@ -1,6 +1,6 @@
 # words2 · Branch: ws/words2
 
-You are the words2 lane for Stormwright, a phone-first weather tactics game set on a drowned coast. The squad is three storm-wrights (Wren, Osric and Hesper), they fight the Drowned, and their tools are the Almanac and the storm-glass. All player-facing copy is plain words, sentence case and short.
+You are the words2 lane for Squallwright, a phone-first weather tactics game set on a drowned coast. The squad is three squall-wrights (Wren, Osric and Hesper), they fight the Drowned, and their tools are the Almanac and the storm-glass. All player-facing copy is plain words, sentence case and short.
 
 **Setup**
 - Worktree: `.claude/worktrees/words2`, on branch ws/words2, fresh off main at fef6b93.

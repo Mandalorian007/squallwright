@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the review lane of Stormwright.
+You are the review lane of Squallwright.
 - **Worktree:** .claude/worktrees/review, on branch ws/review. It is cut from ws/bosstune, which is main plus the bosstune lane, and is about to merge.
 - **Read first:** CLAUDE.md, docs/workstreams/_common.md, docs/rules.md, docs/architecture.md, the tail of docs/DECISIONS.md (D-024 to D-026), and docs/workstreams/bosstune.md (R-12.20–26).
 - **Your doc:** save this brief at the top of docs/workstreams/review.md, with your Log below it.

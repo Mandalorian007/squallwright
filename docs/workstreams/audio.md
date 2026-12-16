@@ -104,7 +104,7 @@ All sound is rendered offline from code at boot, in four yielding groups, in abo
 - **Fen:** frogs and an occasional curlew fill the gaps, panned wide.
 - **Ducking:** big events duck the music bed under its own bus-scale key (`sw-duck`). It drops to 30% in about 80 ms, holds 0.6 s and recovers over about 1.4 s. The battle end stops the bed.
 
-**Mixer.** The engine's master, music, sfx and ui buses are persisted with `persistMixer(ctx.audio, { game: 'stormwright' })`. They are saved through the engine save store at key `thunderclap:stormwright:audio`, guarded against double binding. Audio unlocks on the first gesture: `createGame` attaches the engine. Loops started before unlock begin when it unlocks, and one-shots before unlock are dropped by the engine.
+**Mixer.** The engine's master, music, sfx and ui buses are persisted with `persistMixer(ctx.audio, { game: 'squallwright' })`. They are saved through the engine save store at key `thunderclap:squallwright:audio`, guarded against double binding. Audio unlocks on the first gesture: `createGame` attaches the engine. Loops started before unlock begin when it unlocks, and one-shots before unlock are dropped by the engine.
 
 ### Contracts exposed
 ```ts
@@ -125,7 +125,7 @@ export interface SwAudio extends AudioLayer {
   sound(name: string, opts?: { gain?: number; rate?: number; pan?: number }): void; // dev
   setTension(t: number): void;
 }
-export const MIXER_KEY = 'stormwright';
+export const MIXER_KEY = 'squallwright';
 // src/audio/cues.ts (pure)
 export function planCues(events: readonly GameEvent[], state: GameState, rand?: () => number): CuePlan;
 ```
@@ -140,7 +140,7 @@ How the layer reads C11:
   - `pnpm check` passes with 129 tests, 25 of them audio. `pnpm build` and check-dist pass.
   - All 87 specs pass `validateSpec`. They were rendered in headless Chromium: no NaNs, peaks 0.35 to 0.9, the whole bank in about 0.7 s.
   - `?scene=audio` at 1280×720 and 667×375 reaches "Sound is on" and plays every event group with no console errors. The only warnings are the engine's own "warm" render-pass ones, which other scenes show too.
-  - Mute and a music level survive a reload: the key `thunderclap:stormwright:audio` is written.
+  - Mute and a music level survive a reload: the key `thunderclap:squallwright:audio` is written.
   - Every `GameEvent` type is covered by `cues.test.ts`; `pushEdge`, `dry` and `calm` are deliberately silent.
   - Screenshots are in `docs/design/screens/local/audio/` (git-ignored).
 - **Assumed:**
@@ -149,7 +149,7 @@ How the layer reads C11:
   - Boss defs are `maelstrom` and `engine` (content `units.json`). Attack sounds follow intent kind, not def.
 
 ### Proposed decisions
-- Mixer persistence lives in the audio layer (`persistMixer` with game `stormwright`) and not in `engine.ts`'s options. If the PM would rather set `mixerKey` in `engineOptions`, delete the call in `setup()`; the WeakSet guard makes either safe.
+- Mixer persistence lives in the audio layer (`persistMixer` with game `squallwright`) and not in `engine.ts`'s options. If the PM would rather set `mixerKey` in `engineOptions`, delete the call in `setup()`; the WeakSet guard makes either safe.
 - `play()` hold lengths stay short (≤ 0.8 s), so sound never slows the board. Thunder tails run under the next groups.
 
 ### Open issues

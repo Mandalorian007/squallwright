@@ -1,4 +1,4 @@
-# Thunderclap engine: a usage guide for Stormwright
+# Thunderclap engine: a usage guide for Squallwright
 
 Researched 2026-12-15 against `~/repos/thunderclap-engine` at HEAD `689b2ee release: 2.2.1`.
 Reference consumer: The Last Rune (`~/repos/last-rune`), a shipped game on GitHub Pages.
@@ -7,7 +7,7 @@ Notation:
 - **[V]** = VERIFIED, seen in code or docs (path given, relative to the engine repo unless stated).
 - **[I]** = INFERRED, my reading or recommendation and not confirmed by running code.
 
-Paths below are relative to `thunderclap-engine/` unless they start with `last-rune/`, `stormwatch/` or `stormwright/`.
+Paths below are relative to `thunderclap-engine/` unless they start with `last-rune/`, `stormwatch/` or `squallwright/`.
 
 ---
 
@@ -61,11 +61,11 @@ Note: the README "Status" section is stale (it says 1.1.0). Trust `package.json`
 ### 2.1 Package and versions [V]
 - `last-rune/package.json`: `"@thunderclap-engine/engine": "^2.2.1"`, from npm.
 - Engine toolchain (`package.json`): Node >= 22, `packageManager: pnpm@10.27.0`, TypeScript ^7, Vite ^8, Vitest ^5, Biome. Match these major versions.
-- The engine changelog says the npm package and the Rust server crates must be pinned together. That only matters for the server, so Stormwright (client only) can ignore it. [V] `CHANGELOG.md` 2.0.0; [I] not relevant to us
+- The engine changelog says the npm package and the Rust server crates must be pinned together. That only matters for the server, so Squallwright (client only) can ignore it. [V] `CHANGELOG.md` 2.0.0; [I] not relevant to us
 
 ### 2.2 Scaffolding option [V] `README.md`, `scripts/create-game.*`
-From an engine clone: `pnpm create-game ../stormwright-app --template puzzle` (templates: `puzzle | platformer | first-person | third-person | arena-2d-server`). By default this writes a `link:` dependency to the local clone. Pass `--engine "^2.2.1"` to get an npm range instead.
-- **Do not run this inside the engine repo as part of Stormwright work** without checking: it runs from the engine clone. [I] It is safer to hand-copy the template's files (`templates/puzzle/{package.json,vite.config.ts,tsconfig.json,CLAUDE.md,src/ctx.ts}`) and switch the dependency to `^2.2.1`.
+From an engine clone: `pnpm create-game ../squallwright-app --template puzzle` (templates: `puzzle | platformer | first-person | third-person | arena-2d-server`). By default this writes a `link:` dependency to the local clone. Pass `--engine "^2.2.1"` to get an npm range instead.
+- **Do not run this inside the engine repo as part of Squallwright work** without checking: it runs from the engine clone. [I] It is safer to hand-copy the template's files (`templates/puzzle/{package.json,vite.config.ts,tsconfig.json,CLAUDE.md,src/ctx.ts}`) and switch the dependency to `^2.2.1`.
 - The `puzzle` template is the closest fit: a 2D, turn-free, rules-pure layout with `src/rules` tested apart from `src/scenes`. [I]
 
 ### 2.3 tsconfig (copy last-rune's) [V] `last-rune/tsconfig.json`
@@ -88,12 +88,12 @@ Add `@webgpu/types` as a devDependency. [V]
 import { defineConfig } from 'vite';
 export default defineConfig({ base: './', build: { target: 'es2022' } });
 ```
-`base: './'` makes every asset URL relative, so the same build works at `https://<user>.github.io/stormwright/`, on itch, or at a domain root. You do not need `/<repo>/`.
+`base: './'` makes every asset URL relative, so the same build works at `https://<user>.github.io/squallwright/`, on itch, or at a domain root. You do not need `/<repo>/`.
 
 ### 2.5 Import rules [V] `README.md` design rules, `last-rune/CLAUDE.md`
 - Import only public entry points (`@thunderclap-engine/engine/<subpath>`), never `.../src/...` or `dist` internals. last-rune enforces this with a `check:boundaries` script.
 - Never patch `node_modules` or vendor engine code. Report engine gaps upstream.
-- The engine never imports a game, and it holds no game nouns (no "tile type", "unit", "turn"). Game concepts live in Stormwright.
+- The engine never imports a game, and it holds no game nouns (no "tile type", "unit", "turn"). Game concepts live in Squallwright.
 
 ---
 
@@ -107,7 +107,7 @@ import type { Frame } from '@thunderclap-engine/engine/render';
 
 const ctx = await createGame({
   root: document.getElementById('app')!,       // the engine creates the canvas inside root
-  title: 'Stormwright',
+  title: 'Squallwright',
   design: { width: 1920, height: 1080 },
   input: { bindings: { select: [{ gesture: 'tap' }, { key: 'Enter' }], back: [{ key: 'Escape' }] } },
 });
@@ -123,7 +123,7 @@ if (ctx) {                                     // null = no WebGPU; the unsuppor
 }
 ```
 
-### 3.2 The tactics demo's options (closest to Stormwright) [V] `demos/tactics/main.ts`
+### 3.2 The tactics demo's options (closest to Squallwright) [V] `demos/tactics/main.ts`
 ```ts
 const engine = await createGame({
   root: document.getElementById('app')!,
@@ -230,11 +230,11 @@ This is a much bigger decision: it means meshes instead of sprites, and the iso 
 
 ---
 
-## 6. Architecture boundaries for Stormwright
+## 6. Architecture boundaries for Squallwright
 
-- **Rules engine:** pure TS in `src/rules/`, `(state, action) => { state, events }`. Its only engine import is `createRandom` from `/core`. No time, no `Math.random`, no DOM. JSON data from `data/`. Tested with Vitest. This matches `docs/design.md` and the template house rules. [V] `templates/puzzle/CLAUDE.md`, `stormwright/docs/design.md`
+- **Rules engine:** pure TS in `src/rules/`, `(state, action) => { state, events }`. Its only engine import is `createRandom` from `/core`. No time, no `Math.random`, no DOM. JSON data from `data/`. Tested with Vitest. This matches `docs/design.md` and the template house rules. [V] `templates/puzzle/CLAUDE.md`, `squallwright/docs/design.md`
 - **Random:** store the `Random.state` (`Uint32Array`) in game state, or re-derive it from `(seed, turn)`, so replays and saves can be restored exactly. Use `fork('enemy-ai')`, `fork('weather')` and so on to keep streams independent. [V API; I approach]
-- **No ECS, no turn helpers:** the `actors` module is for 3D crowds. The tactics demo writes its own `rules.ts` (Dijkstra move range). Stormwright owns turns, phases, the Almanac and the event log. `/nav` `reachable`/`findPath` could serve movement range, but a hand-written 8x8 BFS is simpler and keeps the rules engine free of engine imports. [V demo; I recommendation]
+- **No ECS, no turn helpers:** the `actors` module is for 3D crowds. The tactics demo writes its own `rules.ts` (Dijkstra move range). Squallwright owns turns, phases, the Almanac and the event log. `/nav` `reachable`/`findPath` could serve movement range, but a hand-written 8x8 BFS is simpler and keeps the rules engine free of engine imports. [V demo; I recommendation]
 - **Presentation:** rules emit events, and a presenter turns them into tweens and particles (`tweens.to(...).then(next)`). Input is blocked while the event queue plays. [I]
 - **Per-frame allocations:** the house rule is zero per frame. Reuse `DrawParams` objects and scratch vectors. [V] `templates/puzzle/CLAUDE.md`
 - **Saves:** `createSaveStore` with a schema and version, holding the in-progress run and almanac unlocks. [V]
@@ -283,7 +283,7 @@ expect(g.ctx.game.turn).toBe(1);
 5. **The README Status section is stale** (it says 1.1.0). [V]
 6. **iPad/WebKit bugs fixed in 2.0.2 to 2.2.1:** an unconfigured canvas after the tab was backgrounded, blank snapshots, the crash card showing for background noise. Stay on 2.2.1 or later. [V] `CHANGELOG.md`
 7. **The engine's own CLAUDE.md is about its PM/worktree workflow** (`ws/<name>` branches, never push or merge main, gates `pnpm check` + `pnpm test:e2e`, no flake retries). It is not consumer guidance. Consumer rules come from the template CLAUDE.md and last-rune: pnpm only, public imports only, no engine patches, pure rules, procedural art, localStorage only, no secrets or runtime network calls, worktree agents never merge to main. [V] `CLAUDE.md`, `templates/puzzle/CLAUDE.md`, `last-rune/CLAUDE.md`
-8. **VISION rule 6, "nothing on spec":** engine features arrive with the game that needs them. If Stormwright needs, for example, 2D weather, the route is an upstream request, not a local fork. [V] `docs/VISION.md`
+8. **VISION rule 6, "nothing on spec":** engine features arrive with the game that needs them. If Squallwright needs, for example, 2D weather, the route is an upstream request, not a local fork. [V] `docs/VISION.md`
 9. **A string seed is rehashed on every `hash2` call.** In hot loops, pass a number (`seedKey('daily-2026-12-15')`). [V] `src/core/README.md`
 
 ---
@@ -293,7 +293,7 @@ expect(g.ctx.game.turn).toBe(1);
 - **Stormwatch is not a weather service.** It is Thunderclap Gaming's Discord bot and game-events hub (repo `~/repos/stormwatch`, Convex backend). [V] `stormwatch/README.md`
 - **Engine client** (since 2.2.0): `@thunderclap-engine/engine/stormwatch`, with `createStormwatch({ hubUrl, gameId })` giving `.transport`, `startDiscordSignIn`, `completeSignIn`, `signInMethod()`, `me()`, `pending()`. It pairs with `createEvents` from `/events` (an outbox with retry and dead letters; event envelopes have a UUIDv7 id, `game_id`, `player_id`, `seq`, `payload`). The transport must send the player key (`createStormwatch(...).transport` does this for you). A game that never imports it ships none of it. [V] `src/stormwatch/README.md`, `CHANGELOG.md` 2.1.0/2.2.0
 - **Onboarding a game:** add a manifest at `stormwatch/src/features/games/<game>.ts`. Event names are `<game_id>.<event>` in the past tense. Payloads are at most 4 KiB and carry facts, not rewards. run_xp is capped at 20 grants a day. [V] `stormwatch/docs/onboarding-a-game.md`
-- **No "daily storm" or daily-seed feature exists** in Stormwatch or the engine. [V] grep across repos. The **Daily Squall** must therefore be derived on the client, e.g. `createRandom('stormwright-daily-' + utcDateString)`, the same for every player because the PRNG is identical across browsers. It can be *reported* as `stormwright.daily_squall_completed { date, score, turns }`. [I]
+- **No "daily storm" or daily-seed feature exists** in Stormwatch or the engine. [V] grep across repos. The **Daily Squall** must therefore be derived on the client, e.g. `createRandom('squallwright-daily-' + utcDateString)`, the same for every player because the PRNG is identical across browsers. It can be *reported* as `squallwright.daily_squall_completed { date, score, turns }`. [I]
 - No Stormwatch references in thunder-forge, foundry, hearth, vision, thunderbot or thunderquest. [V] grep
 
 ---
@@ -301,7 +301,7 @@ expect(g.ctx.game.turn).toBe(1);
 ## 11. Suggested project skeleton [I]
 
 ```
-stormwright/
+squallwright/
   index.html            <canvas>, font links
   vite.config.ts        base: './'
   src/main.ts           createGame + push title scene

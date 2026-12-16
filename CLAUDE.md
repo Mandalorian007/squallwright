@@ -1,6 +1,6 @@
-# Stormwright
+# Squallwright
 
-A turn-based weather tactics game in the Into the Breach mold. Three storm-wrights defend a drowned coast on 8×8 isometric boards by reading the Almanac and aiming the weather. It runs in the browser on WebGPU, built on the Thunderclap engine (`@thunderclap-engine/engine` from npm), and ships on GitHub Pages (https://mandalorian007.github.io/stormwright/).
+A turn-based weather tactics game in the Into the Breach mold. Three squall-wrights defend a drowned coast on 8×8 isometric boards by reading the Almanac and aiming the weather. It runs in the browser on WebGPU, built on the Thunderclap engine (`@thunderclap-engine/engine` from npm), and ships on GitHub Pages (https://mandalorian007.github.io/squallwright/).
 
 **Read first, in order:**
 1. `docs/README.md` (the hub)

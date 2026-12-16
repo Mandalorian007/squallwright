@@ -27,7 +27,7 @@ Contracts: C8, C9 and C10. Decisions: D-004 and D-011.
 
 ### What landed
 - `src/game/controller/controller.ts`: `createController` (C10), with history, cached preview, forecast and legal, and save after every dispatch.
-- `src/game/controller/save.ts`: the run save (C8) on `@thunderclap-engine/engine/save`, slot `stormwright`/`run`, payload `{ version: 1, state }`.
+- `src/game/controller/save.ts`: the run save (C8) on `@thunderclap-engine/engine/save`, slot `squallwright`/`run`, payload `{ version: 1, state }`.
 - `src/game/controller/replay.ts`: `replay` and `battleState`.
 - `src/game/controller/bot.ts`: the seeded bot, plus its scoring helpers.
 - `src/game/controller/fake-rules.ts`: a toy RulesApi that keeps the C2 contract (8×8 map, three wrights, bolt, gust, rime, two Drowned kinds, spawns, deck, undo and rewind, and a two-battle run). This is test scaffolding: swap in the real rules once rules-core lands.

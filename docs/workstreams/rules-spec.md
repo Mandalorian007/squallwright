@@ -66,7 +66,7 @@ Decisions: D-004, D-006.
   - `shuffle<T>(st, arr: T[]): T[]` (in place)
   - `fork(parent, label: string): RngState` (does not advance the parent)
   - `cloneRng(st): RngState` · `hashString(s): number`
-  - `dailySeed('YYYY-MM-DD'): string` = `stormwright-daily:v1:<date>`
+  - `dailySeed('YYYY-MM-DD'): string` = `squallwright-daily:v1:<date>`
 - C7: `SITUATIONS: Situation[]`, `setupOf(situation, line): BattleSetup` and `SITUATION_DECK`.
 - `BattleSetup` gained optional `deck` and `enemyPool` overrides, because situation boards have no region in content.
 

@@ -81,7 +81,7 @@ export function showScreen(
   // The boot shell (index.html) must not sit over the screen.
   doc.getElementById('sw-boot')?.remove();
   showMessageScreen(root, {
-    eyebrow: 'Stormwright',
+    eyebrow: 'Squallwright',
     heading: copy.heading,
     body: copy.body,
     list: copy.list,

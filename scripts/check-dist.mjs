@@ -7,7 +7,7 @@
 // handle (`window.__sw`) all sit behind `import.meta.env.DEV`, so the bundler drops them. A
 // marker found here means some code reads a dev route or sets a dev handle outside that guard.
 //
-// Must: load from any sub-path. GitHub Pages serves the game at /stormwright/, so index.html may
+// Must: load from any sub-path. GitHub Pages serves the game at /squallwright/, so index.html may
 // not point at a root-absolute address (`src="/…"`, `href="/…"`): every URL is relative
 // (base: './', D-001).
 //
@@ -126,8 +126,8 @@ function checkOffline(rels) {
   if (typeof config.cache !== 'string' || !config.cache.startsWith(config.prefix ?? '\0')) {
     out.push(`sw.js: cache ${config.cache} is not under its prefix ${config.prefix}`);
   }
-  if (config.prefix !== 'stormwright-offline-') {
-    out.push(`sw.js: cache prefix ${config.prefix} is not this game's (stormwright-offline-)`);
+  if (config.prefix !== 'squallwright-offline-') {
+    out.push(`sw.js: cache prefix ${config.prefix} is not this game's (squallwright-offline-)`);
   }
   if (/\bimportScripts\b/.test(sw)) out.push('sw.js: importScripts (the worker loads nothing)');
   if (!sw.includes('url.origin !== origin')) {
@@ -174,7 +174,7 @@ for (const file of files) {
   }
   if (rel === 'index.html') {
     for (const m of text.matchAll(ROOT_ABSOLUTE)) {
-      problems.push(`${rel}: a root-absolute URL, which breaks under /stormwright/ (${m[0]})`);
+      problems.push(`${rel}: a root-absolute URL, which breaks under /squallwright/ (${m[0]})`);
     }
   }
   for (const hit of new Set(text.match(ADDRESS) ?? [])) {

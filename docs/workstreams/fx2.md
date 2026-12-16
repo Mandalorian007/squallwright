@@ -1,6 +1,6 @@
 # fx2 · Flash safety, allocations, pre-warm, weather truth
 
-You are the fx2 lane of Stormwright, a phone-first turn-based weather tactics game built on the Thunderclap WebGPU engine. You continue the fx lane's work in src/fx: particles, bolts, chains, the sky flash, rain, wet film, rime and ice.
+You are the fx2 lane of Squallwright, a phone-first turn-based weather tactics game built on the Thunderclap WebGPU engine. You continue the fx lane's work in src/fx: particles, bolts, chains, the sky flash, rain, wet film, rime and ice.
 
 - Worktree: .claude/worktrees/fx2
 - Branch: ws/fx2, fresh off main at fef6b93

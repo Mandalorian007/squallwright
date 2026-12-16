@@ -1,4 +1,4 @@
-# Stormwright: architecture and contracts
+# Squallwright: architecture and contracts
 
 Status: **accepted by the PM (D-011, 2026-12-15),** with the additive amendments of D-021 (view
 contract), D-023 (tutorial highlights), D-024 (the Bay region), D-025 (HUD insets, offline, title
@@ -208,13 +208,13 @@ const EMPTY_STATE: GameState;     // { version: 1, run: null, battle: null }
 
 ## 7. Save format and versioning (C8)
 
-- The run lives in one slot through the engine save store (`createSaveStore({ game: 'stormwright',
+- The run lives in one slot through the engine save store (`createSaveStore({ game: 'squallwright',
   slot: 'run', ... })`, `createRunSave` in `src/game/controller/save.ts`). Nothing touches storage
   directly (CLAUDE.md 7, boundary rule 5).
 - The other slots, each its own store so wiping a run never loses them: `hud` (the HUD's settings,
   `HUD_SAVE` in `src/ui/hud.ts`), `daily` (the daily record, `src/game/daily/record.ts`), `tutorial`
   (tutorial progress, `src/game/tutorial/progress.ts`), and the audio mixer, persisted by the engine
-  under the game key `stormwright` (`MIXER_KEY` in `src/audio/index.ts`).
+  under the game key `squallwright` (`MIXER_KEY` in `src/audio/index.ts`).
 - The payload is `{ version: 1, state: GameState }`. `GameState.version` is the rules-state version
   (also 1). Because all of `GameState` is plain data and includes the rng streams and `turnStart`,
   saving after **every** dispatch makes a reload resume exactly mid-turn, Stillwater included.
@@ -412,7 +412,7 @@ Once the game has loaded, it plays with no network.
   `dist/sw.js` as `(<swMain source>)(self, <config>)`, so it is self-contained: no imports, only its
   two arguments.
   - install: precache every built file into one cache named for the build
-    (`stormwright-offline-<hash>`).
+    (`squallwright-offline-<hash>`).
   - activate: delete this game's older caches, by that prefix, and no other game's (every game on
     the Pages origin shares one Cache Storage).
   - fetch: GET only, this origin only, under the worker's scope only. The page is network first,
@@ -444,7 +444,7 @@ Once the game has loaded, it plays with no network.
   route read, **any** read of the page query (`location.search`, `URLSearchParams`: the shipped
   game reads none), a dev scene's path or chunk, or a `dev:<name>` scene name;
 - a build-time global left unreplaced, or no baked version (`<version>+<commit>`);
-- a root-absolute URL in `index.html` (Pages serves the game under `/stormwright/`, D-001);
+- a root-absolute URL in `index.html` (Pages serves the game under `/squallwright/`, D-001);
 - any address off the game's own origin, Google fonts included. The Stormwatch hub's origin is
   allowed only when `STORMWATCH_HUB_URL` is set, and the dev hub override never.
 

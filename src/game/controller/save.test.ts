@@ -4,7 +4,7 @@ import { createController } from './controller';
 import { createFakeRules, fakeBattleState } from './fake-rules';
 import { createRunSave, discard, type ResumeMiss, resume, writeSave } from './save';
 
-const KEY = 'thunderclap:stormwright:run';
+const KEY = 'thunderclap:squallwright:run';
 const open = (storage: MemoryStorage) =>
   createRunSave({ storage, debounceMs: 0, autoFlush: false });
 const envelope = (d: unknown, v = 1) => JSON.stringify({ v, t: 0, d });

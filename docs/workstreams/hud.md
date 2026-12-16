@@ -107,14 +107,14 @@ export interface HudLayer extends UiLayer {
   3. **One message (D-014).** `readMode()` picks the single thing the readout line shows, in order: action preview, armed forecast, help, then (portrait only) the passive forecast. Help is hidden while busy or while a turn banner is up, and comes back when the banner ends. The rail hint "Tap a wright to act" also steps aside while busy, during a banner, and when a help line is up.
   4. **Result panel (win and loss).** It shows glass lost (`stats.housesHit`), glass left (`run.glass` when there is a run, else `battle.glass`), houses saved, Drowned sunk and health lost. When the same `play()` batch carries `glassRestored`, it adds a mending line ("The glass mends N"). It has Continue and Quit to title. The panel opens after the whole event batch, so the run's mending, which follows `battleWon`, is counted.
   5. **Pause panel.** Resume, Drowned act speed (1× / 2×), Sound on/off, Volume / Music / Effects, and Quit to title. Opening it disarms a pending End turn confirm.
-  6. **Saved speed.** The Drowned-act speed persists through the engine save store under its own key, `thunderclap:stormwright:hud` (`HUD_SAVE`), with `{ speed: 1 | 2 }` and version 1. This is the same store the audio mixer uses (D-016).
+  6. **Saved speed.** The Drowned-act speed persists through the engine save store under its own key, `thunderclap:squallwright:hud` (`HUD_SAVE`), with `{ speed: 1 | 2 }` and version 1. This is the same store the audio mixer uses (D-016).
 - `src/ui/hud.test.ts`: tests for saved speed, pause controls, help hidden during a banner, the result panel on a win (with mending) and on a loss, and Continue and Quit. 31 UI tests.
 
 #### Contract additions (additive to the adopted surface)
 ```ts
 export interface HudOptions { audio?: HudAudio; storage?: StorageLike | null }  // storage: tests only
 export interface HudSettings { speed: 1 | 2 }
-export const HUD_SAVE = { game: 'stormwright', slot: 'hud' } as const;
+export const HUD_SAVE = { game: 'squallwright', slot: 'hud' } as const;
 export interface HudLayer extends UiLayer {
   // …as before, plus:
   readonly speed: 1 | 2;          // the saved Drowned-act speed: read once at battle start

@@ -156,8 +156,8 @@ export interface HudSettings {
   speed: 1 | 2;
 }
 
-/** The HUD's save slot: `thunderclap:stormwright:hud`. */
-export const HUD_SAVE = { game: 'stormwright', slot: 'hud' } as const;
+/** The HUD's save slot: `thunderclap:squallwright:hud`. */
+export const HUD_SAVE = { game: 'squallwright', slot: 'hud' } as const;
 
 const isHudSettings = (v: unknown): v is HudSettings =>
   typeof v === 'object' &&

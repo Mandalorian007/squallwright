@@ -2,7 +2,7 @@
 
 ## Tooling
 - pnpm 10 (`packageManager` is pinned), Node 22 or later (`.nvmrc`), TypeScript 7 in strict mode.
-- Vite 8 with `base: './'`, so the build loads from any sub-path, such as `/stormwright/` on Pages.
+- Vite 8 with `base: './'`, so the build loads from any sub-path, such as `/squallwright/` on Pages.
 - Vitest 5: tests sit next to their code as `*.test.ts` and run in Node by default. A test that needs the DOM starts with `// @vitest-environment happy-dom`.
 - Playwright runs the e2e tests on headless WebGPU (see `docs/testing.md`).
 - Biome lints and formats. A hook in `.claude/settings.json` formats each file as an agent edits it.

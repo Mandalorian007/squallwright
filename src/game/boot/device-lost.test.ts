@@ -58,7 +58,7 @@ describe('saveMemory', () => {
     expect(m.mark(1234)).toBe(true);
     expect(saveMemory(storage).last()).toBe(1234);
     expect([...Array(storage.length).keys()].map((i) => storage.key(i))).toContain(
-      'thunderclap:stormwright:boot',
+      'thunderclap:squallwright:boot',
     );
   });
 });

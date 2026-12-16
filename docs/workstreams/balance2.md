@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the balance2 lane of Stormwright.
+You are the balance2 lane of Squallwright.
 
 - Worktree: .claude/worktrees/balance2, branch ws/balance2, off origin/main.
 - Read CLAUDE.md, docs/workstreams/_common.md, docs/design.md, docs/rules.md, the tail of docs/DECISIONS.md (D-024 to D-026), docs/workstreams/bosstune.md and the critic2 log.

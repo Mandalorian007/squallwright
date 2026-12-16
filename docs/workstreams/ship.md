@@ -1,6 +1,6 @@
 # Workstream: ship
 
-You are the ship lane of Stormwright. It is a phone-first WebGPU game that ships to GitHub Pages at https://mandalorian007.github.io/stormwright/ from the public repo Mandalorian007/stormwright. Pushes to main deploy through the Pages workflow.
+You are the ship lane of Squallwright. It is a phone-first WebGPU game that ships to GitHub Pages at https://mandalorian007.github.io/squallwright/ from the public repo Mandalorian007/squallwright. Pushes to main deploy through the Pages workflow.
 
 - Worktree: `.claude/worktrees/ship`, branch `ws/ship`, off main at 631a9bf.
 - Follow `docs/workstreams/_common.md`.
@@ -36,8 +36,8 @@ You are the ship lane of Stormwright. It is a phone-first WebGPU game that ships
 
 - **Boot.** The title boots and WebGPU has a real adapter. The page reports version `0.0.1+9bec7a2`.
 - **Fonts.** Big Shoulders Display 900 and Instrument Sans 400 are in use, served as same-origin `.woff2`.
-- **Manifest.** It parses, its start_url and scope sit under `/stormwright/`, and every icon plus the apple-touch PNG loads as an image.
-- **Service worker.** Its scope is exactly `https://mandalorian007.github.io/stormwright/`, and it activates.
+- **Manifest.** It parses, its start_url and scope sit under `/squallwright/`, and every icon plus the apple-touch PNG loads as an image.
+- **Service worker.** Its scope is exactly `https://mandalorian007.github.io/squallwright/`, and it activates.
 - **Online flow.** Start opens the region map ("The Lowmere, 0 of 4 regions held, 7/7"), and Set out opens a battle (the deploy step, turn 1/5).
 - **Offline.** A reload is served by the worker and reaches the title with Continue, New run and Daily Squall #2. New run then Set out reaches a battle, and a new tab boots to the title.
 - **Errors and requests.** There were no console errors, no page errors and no 4xx/5xx. No request failed, none went outside the base path or off the origin, and none was anything but GET.

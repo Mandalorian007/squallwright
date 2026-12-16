@@ -13,7 +13,7 @@ import { boot, DEV_URL, shot, skipPlaybackUntil } from './helpers';
 
 type Win = { __sw: { battle: { state(): { battle: { phase: string } | null } } | null } };
 
-const RUN_SLOT = 'thunderclap:stormwright:run';
+const RUN_SLOT = 'thunderclap:squallwright:run';
 
 /** Every visible control in the result panel sits inside the viewport, at 44 px or more. */
 async function reachable(page: Page, width: number, height: number): Promise<void> {
@@ -57,7 +57,7 @@ for (const [width, height, name] of [
     );
     expect(['won', 'lost']).toContain(phase);
     const text = (await page.getByTestId('daily-share').textContent()) ?? '';
-    expect(text).toMatch(/^Stormwright · Daily Squall #\d+\n/);
+    expect(text).toMatch(/^Squallwright · Daily Squall #\d+\n/);
     await reachable(page, width, height);
     // A squall is never saved into the run slot (PD-D5).
     expect(await page.evaluate((k) => localStorage.getItem(k), RUN_SLOT)).toBeNull();
@@ -124,7 +124,7 @@ test.describe('the title (844×390)', () => {
 
     // Replay the tutorial forgets what was seen (the deploy cue was seen on the battle above).
     const seen = () =>
-      page.evaluate(() => localStorage.getItem('thunderclap:stormwright:tutorial') ?? '');
+      page.evaluate(() => localStorage.getItem('thunderclap:squallwright:tutorial') ?? '');
     await expect.poll(seen).toContain('deploy');
     const replay = page.getByTestId('replay-tutorial');
     const box = await replay.boundingBox();

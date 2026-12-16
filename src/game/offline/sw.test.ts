@@ -3,10 +3,10 @@
  * precaches, which requests it answers and how, and that it never touches another origin.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { CACHE_PREFIX, precacheFiles, swConfig, workerSource } from './build';
+import { CACHE_PREFIX, precacheFiles, RETIRED_PREFIXES, swConfig, workerSource } from './build';
 import type { SwCache, SwFetchEvent } from './sw';
 
-const SCOPE = 'https://example.github.io/stormwright/';
+const SCOPE = 'https://example.github.io/squallwright/';
 const FILES = precacheFiles([
   'index.html',
   'assets/index-abc.js',
@@ -91,7 +91,12 @@ describe('the offline worker', () => {
   it("deletes its own old caches on activate, never another game's", async () => {
     const w = boot({
       cache: 'new',
-      existing: [`${CACHE_PREFIX}old`, 'last-rune-v3', 'graveward-cache'],
+      existing: [
+        `${CACHE_PREFIX}old`,
+        `${RETIRED_PREFIXES[0]}abc`,
+        'last-rune-v3',
+        'graveward-cache',
+      ],
     });
     await w.lifecycle('install');
     await w.lifecycle('activate');
@@ -147,7 +152,7 @@ describe('the offline worker', () => {
     await w.lifecycle('install');
     w.network.length = 0;
     expect(await w.request('https://hub.example.com/report')).toBeNull();
-    expect(await w.request('https://evil.example/stormwright/assets/index-abc.js')).toBeNull();
+    expect(await w.request('https://evil.example/squallwright/assets/index-abc.js')).toBeNull();
     expect(await w.request('https://example.github.io/last-rune/index.html')).toBeNull();
     expect(await w.request(`${SCOPE}assets/index-abc.js`, { method: 'POST' })).toBeNull();
     // Not precached, same origin: left to the browser too.

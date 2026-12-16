@@ -8,7 +8,7 @@
 // most honest headed). First visit, online:
 //   - the page boots to the title (`#app[data-scene="title"]`), WebGPU is real (an adapter, no
 //     unsupported screen), the heading shows and the two bundled font faces are in use;
-//   - every same-origin request stays under the base path (GitHub Pages serves /stormwright/);
+//   - every same-origin request stays under the base path (GitHub Pages serves /squallwright/);
 //   - the manifest parses, its start_url and scope sit under the base, every icon it names and
 //     the apple-touch PNG load as images;
 //   - the service worker's scope is the base path and it activates;
@@ -25,7 +25,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const PAGES_URL = 'https://mandalorian007.github.io/stormwright/';
+export const PAGES_URL = 'https://mandalorian007.github.io/squallwright/';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -148,7 +148,7 @@ async function main() {
     await page.waitForSelector('#app[data-ready="true"]', { state: 'attached', timeout: 30_000 });
     const s = await scene(page);
     if (s !== 'title') throw new Error(`booted to scene "${s}", not the title`);
-    await page.getByRole('heading', { name: 'Stormwright' }).waitFor({ timeout: 10_000 });
+    await page.getByRole('heading', { name: 'Squallwright' }).waitFor({ timeout: 10_000 });
   };
   const toBattle = async (page, tag) => {
     await page.getByRole('button', { name: /^(Start|New run)$/ }).click();

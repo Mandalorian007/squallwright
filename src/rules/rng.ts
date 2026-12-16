@@ -136,5 +136,5 @@ export function cloneRng(st: RngState): RngState {
  */
 export function dailySeed(utcDate: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(utcDate)) throw new RangeError(`dailySeed: bad date ${utcDate}`);
-  return `stormwright-daily:v1:${utcDate}`;
+  return `squallwright-daily:v1:${utcDate}`;
 }

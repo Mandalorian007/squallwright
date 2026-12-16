@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the tap4 lane of Stormwright. Playtest: "map needs to take up more screen, too hard to tap
+You are the tap4 lane of Squallwright. Playtest: "map needs to take up more screen, too hard to tap
 what I want."
 
 - Worktree `.claude/worktrees/tap4`, branch `ws/tap4`. Dev port 5457.

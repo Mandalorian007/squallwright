@@ -84,7 +84,7 @@ export function createController(rules: RulesApi, opts: ControllerOptions = {}):
 
   const persist = () => {
     if (save && !writeSave(save, state)) {
-      const msg = `stormwright save: write failed (${save.status.error ?? 'unknown'})`;
+      const msg = `squallwright save: write failed (${save.status.error ?? 'unknown'})`;
       if (opts.warn) opts.warn(msg);
       else if (import.meta.env.DEV) console.warn(msg);
     }

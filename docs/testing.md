@@ -29,7 +29,7 @@
 ## The e2e lock
 `scripts/e2e-lock.mjs` allows one browser run at a time across every checkout on the machine, and across the sibling games (D-008).
 - `playwright.config.ts` takes the lock when it loads, before the build and the servers start, so a second run waits in the queue and says every 30 s who it is waiting for.
-- The lock file is `<tmpdir>/graveward-e2e.lock`, the same file and JSON format as Graveward's copy of the script, so a Stormwright run and a Graveward run queue behind each other. A holder is recorded as `stormwright:<checkout>`.
+- The lock file is `<tmpdir>/graveward-e2e.lock`, the same file and JSON format as Graveward's copy of the script, so a Squallwright run and a Graveward run queue behind each other. A holder is recorded as `squallwright:<checkout>`.
 - A dead holder, a lock older than 45 minutes or a half-written file is taken over. The lock is released when the run exits.
 
 Commands and settings:
@@ -84,7 +84,7 @@ Ports come from `tests/e2e/ports.ts`:
 - Start, and Enter, open the battle once.
 - Both bundled faces load, from the game's origin only.
 - The dev routes are inert in the build.
-- The build loads under `/stormwright/`.
+- The build loads under `/squallwright/`.
 - The probe sees title, then battle.
 - `?scene`, `?seed` and `?situation` reach the shell.
 - `?nogpu` shows the palette's unsupported screen, which names the browsers that work.

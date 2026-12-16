@@ -88,7 +88,7 @@ for (const phone of PHONES) {
     test('a double tap does not zoom, and a tap on Start opens the battle', async ({ page }) => {
       await boot(page);
       // The name lets taps through to the canvas: double-tap the screen where it is.
-      const box = await page.getByRole('heading', { name: 'Stormwright' }).boundingBox();
+      const box = await page.getByRole('heading', { name: 'Squallwright' }).boundingBox();
       if (!box) throw new Error('no title name');
       const x = box.x + box.width / 2;
       const y = box.y + box.height / 2;

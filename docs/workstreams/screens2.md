@@ -1,6 +1,6 @@
 # screens2: the screens between battles, read cold
 
-You are the screens2 lane of Stormwright. Worktree `.claude/worktrees/screens2`, branch `ws/screens2`, dev port 5454.
+You are the screens2 lane of Squallwright. Worktree `.claude/worktrees/screens2`, branch `ws/screens2`, dev port 5454.
 
 **Brief**
 1. Cold review, then fix: play a run as a first-timer at 844×390 and 390×844 through the reward, upgrade, mend, region map, record and title Continue screens. For each: does a first-time player know what this screen is for, what each choice does, and what happens next? Fix copy and layout in `src/scenes/run/*` and the run-flow styles, and copy in `src/content/data/text.json`.

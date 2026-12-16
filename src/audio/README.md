@@ -15,7 +15,7 @@ Procedural sound and music. There are no audio files: every sound is a synth spe
 
 | Id | Played when | Sound |
 |---|---|---|
-| `title` | The title screen (the scene calls `setTheme('title')`) | D dorian waltz, 76 bpm, 3/4. Harp, bowed thirds and the reed singing the Stormwright theme. |
+| `title` | The title screen (the scene calls `setTheme('title')`) | D dorian waltz, 76 bpm, 3/4. Harp, bowed thirds and the reed singing the Squallwright theme. |
 | `reedwater` | A Reedwater battle | D dorian, 72 bpm. Hurdy-gurdy drone, raindrop harp, shanty reed, frogs and a curlew. |
 | `gale-cliffs` | A Gale Cliffs battle | A mixolydian, 96 bpm, 3/4. Open bowed fifths, wind harmonics and a tin whistle over a reel of toms. |
 | `rime-fens` | A Rime Fens battle | E aeolian, 60 bpm. Glass and celesta over a cold pad, with clockwork ticks as it tightens. |

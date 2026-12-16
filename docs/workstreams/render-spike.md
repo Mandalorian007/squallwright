@@ -5,7 +5,7 @@ Decisions: D-005 (provisional; your job is to confirm or overturn it).
 
 **Why:** the design wants "a diorama, not a map: isometric stone blocks with thick sides. Water sits lower than land", "every board is a small island of wet slate blocks sitting on a black sea, lit only by house lamps and lightning", and "three lights only". The engine research found that `Weather` and `Lightning` need a depth/3D camera, while `createTileLayer` iso painter mode is 2D.
 
-**Goal:** answer, with screenshots and numbers, how Stormwright's board should be drawn on Thunderclap, so that it looks like the design and holds 60 fps on a phone-sized viewport.
+**Goal:** answer, with screenshots and numbers, how Squallwright's board should be drawn on Thunderclap, so that it looks like the design and holds 60 fps on a phone-sized viewport.
 
 **Items**
 1. Build the 3D orthographic isometric approach, using `demos/arpg/` and Graveward's renderer as references:

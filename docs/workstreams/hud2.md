@@ -1,5 +1,5 @@
 # hud2 · Branch: ws/hud2 · Base: main 841774c · Port: 5430
-You are the hud2 lane of Stormwright, a phone-first turn-based iso weather-tactics game. You continue the hud lane's work on the battle HUD (DOM, in src/ui).
+You are the hud2 lane of Squallwright, a phone-first turn-based iso weather-tactics game. You continue the hud lane's work on the battle HUD (DOM, in src/ui).
 
 - Worktree: .claude/worktrees/hud2
 - Branch: ws/hud2, fresh off main at 841774c

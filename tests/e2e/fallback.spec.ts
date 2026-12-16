@@ -2,7 +2,7 @@
  * The fallback lane (src/game/boot/): every phone gets the game or a clear screen.
  *
  *   - No `navigator.gpu`, an adapter that comes back null, and a device that is refused all end
- *     on the game's "Stormwright needs WebGPU" screen (production build), in the palette, with
+ *     on the game's "Squallwright needs WebGPU" screen (production build), in the palette, with
  *     the visitor's platform first and 44 px buttons; never a blank canvas or a crash card.
  *   - A lost device rebuilds once by a reload (the run's save kept, Continue on the title), and
  *     a second loss soon after shows "The lights went out" (dev server: `__swBoot.loseDevice`,
@@ -33,7 +33,7 @@ async function expectNoGpuScreen(page: Page, detail: string): Promise<void> {
   const card = page.locator('.sw-fallback .engine-msg__card');
   await expect(card).toBeVisible();
   await expect(screen(page, 'unsupported')).toBeAttached();
-  await expect(page.getByRole('heading', { name: 'Stormwright needs WebGPU' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Squallwright needs WebGPU' })).toBeVisible();
   await expect(card).toContainText('Safari, on iOS 26 or newer');
   await expect(card).toContainText('Chrome or Samsung Internet');
   await expect(card).toContainText(`Details: ${detail}`);
@@ -127,7 +127,7 @@ test.describe('device loss (dev server)', () => {
     // A new run opens on the region map (the run scene); its save is written from there.
     await expect(page.locator('#app[data-scene="run"], #app[data-scene="battle"]')).toBeAttached();
     const saved = () =>
-      page.evaluate(() => localStorage.getItem('thunderclap:stormwright:run') !== null);
+      page.evaluate(() => localStorage.getItem('thunderclap:squallwright:run') !== null);
     await expect.poll(saved).toBe(true);
 
     // First loss: relight (a reload), and the title offers the run again.

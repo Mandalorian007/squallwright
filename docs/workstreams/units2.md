@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the units2 lane of Stormwright, a phone-first iso weather-tactics game on the Thunderclap WebGPU engine, with procedural art only and no asset files.
+You are the units2 lane of Squallwright, a phone-first iso weather-tactics game on the Thunderclap WebGPU engine, with procedural art only and no asset files.
 
 - Worktree: `.claude/worktrees/units2`, branch ws/units2, off main at a3ff7d1.
 - Follow docs/workstreams/_common.md. Dev port: 5436.

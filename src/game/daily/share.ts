@@ -1,7 +1,7 @@
 // The share text: a short, spoiler-free summary of a squall, Wordle-style. It names no map, no
 // tile and no move, only how the day went:
 //
-//   Stormwright · Daily Squall #1
+//   Squallwright · Daily Squall #1
 //   2026-12-15 · Coast held
 //   Turns 5/5 · Glass 5/7 · Houses 9/11
 //   🟩🟩🟧🟩🟥
@@ -43,7 +43,7 @@ export function glassRow(r: Pick<DailyResult, 'glass' | 'glassMax'>): string {
 /** The share text for a squall's result. `number` is the squall number (#1 on the first day). */
 export function shareText(r: DailyResult, number: number): string {
   const title =
-    number >= 1 ? `Stormwright · Daily Squall #${number}` : 'Stormwright · Daily Squall';
+    number >= 1 ? `Squallwright · Daily Squall #${number}` : 'Squallwright · Daily Squall';
   const turns = r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`;
   const text = [
     title,

@@ -1,6 +1,6 @@
 # Sibling games: how real games consume Thunderclap (research, 2026-12-15)
 
-_A read-only review of the three local games on `@thunderclap-engine/engine`, written to scaffold Stormwright. The engine API itself is covered in `engine.md` (another lane); this file is about **practice**: scaffold, process, tests, deploy, and the scars._
+_A read-only review of the three local games on `@thunderclap-engine/engine`, written to scaffold Squallwright. The engine API itself is covered in `engine.md` (another lane); this file is about **practice**: scaffold, process, tests, deploy, and the scars._
 
 Games reviewed:
 
@@ -113,9 +113,9 @@ The **rules / presentation split** is identical in all three and is enforced by 
 | Post | bloom, vignette, grade via `post` | bloom, god rays | light bloom |
 | Source | VERIFIED `graveward/docs/DECISIONS.md` D-002 | VERIFIED `last-rune/docs/architecture.md` C5/C7 | VERIFIED `hearth-wild/docs/DECISIONS.md` (~line 31) |
 
-**None of the three draws an isometric tile board.** The closest reference for Stormwright's 8×8 board is the engine's own **`thunderclap-engine/demos/tactics/`** (VERIFIED `README.md`): diamond tiles painted on a canvas atlas at boot, elevation as stacked risers, everything as sprites of one material in painter's order (`tx + ty`), Dijkstra move overlay, `ui.anchors` damage captions, `createFlowField` AI, and an iso-inverse pointer pick that tries each elevation top-down. It notes `createTileLayer` cannot stagger a diamond or lift tiles, so it uses a sorted sprite list. (Engine lane should cover the API; flagged here because it changes the template choice for *rendering*.)
+**None of the three draws an isometric tile board.** The closest reference for Squallwright's 8×8 board is the engine's own **`thunderclap-engine/demos/tactics/`** (VERIFIED `README.md`): diamond tiles painted on a canvas atlas at boot, elevation as stacked risers, everything as sprites of one material in painter's order (`tx + ty`), Dijkstra move overlay, `ui.anchors` damage captions, `createFlowField` AI, and an iso-inverse pointer pick that tries each elevation top-down. It notes `createTileLayer` cannot stagger a diamond or lift tiles, so it uses a sorted sprite list. (Engine lane should cover the API; flagged here because it changes the template choice for *rendering*.)
 
-**Last Rune is the closest *gameplay-shape* sibling** (INFERRED): a turn-based board where the rules return a deterministic **render trace** (`simulate()` → ordered bolt segments `{from, to, charge, colour, t0, t1}`) that the view animates as a lightning ribbon (VERIFIED `last-rune/docs/architecture.md` C2). That is almost exactly Stormwright's "chain lightning through wet tiles" problem, and its `scenes/altar/` handles cell picking, drag/tap/long-press on touch, hover previews and a "strike" timeline.
+**Last Rune is the closest *gameplay-shape* sibling** (INFERRED): a turn-based board where the rules return a deterministic **render trace** (`simulate()` → ordered bolt segments `{from, to, charge, colour, t0, t1}`) that the view animates as a lightning ribbon (VERIFIED `last-rune/docs/architecture.md` C2). That is almost exactly Squallwright's "chain lightning through wet tiles" problem, and its `scenes/altar/` handles cell picking, drag/tap/long-press on touch, hover previews and a "strike" timeline.
 
 ### UI / HUD (VERIFIED cliff notes §2, engine-conventions.md, graveward `ui/`)
 - DOM overlay, never engine-drawn text. Panels through **`ctx.ui.stack.push`** (focus trap, Esc / pad B closes, PadNav). Built with `h()`/`button()`.
@@ -141,7 +141,7 @@ All procedural: each sound is an engine `SoundSpec` (oscillators, seeded noise, 
 
 ### Saves, network, Stormwatch
 - One `createSaveStore({game, slot, version, migrations, defaults, schema, host})`; nothing else may touch `localStorage` (boundary check). Show `persistent === false` and `loadResult === 'recovered'` to the player.
-- All three report to the **Stormwatch** hub (`https://opulent-cat-636.convex.site`) via the engine's `stormwatch`/`events` entries, from `games/<name>/stormwatch/` only; `config.ts` holds `STORMWATCH_HUB_URL` (null = kill switch) and `STORMWATCH_GAME_ID` (permanent once the hub sees it). e2e routes the hub origin to an in-test stand-in; dev servers only talk to a fake hub via `?sw_hub=`. Hub-side changes are "the user's to do or to approve, never an agent's" (VERIFIED `graveward/docs/stormwatch.md`). Relevant because Stormwright plans a Daily Squall via Stormwatch.
+- All three report to the **Stormwatch** hub (`https://opulent-cat-636.convex.site`) via the engine's `stormwatch`/`events` entries, from `games/<name>/stormwatch/` only; `config.ts` holds `STORMWATCH_HUB_URL` (null = kill switch) and `STORMWATCH_GAME_ID` (permanent once the hub sees it). e2e routes the hub origin to an in-test stand-in; dev servers only talk to a fake hub via `?sw_hub=`. Hub-side changes are "the user's to do or to approve, never an agent's" (VERIFIED `graveward/docs/stormwatch.md`). Relevant because Squallwright plans a Daily Squall via Stormwatch.
 
 ---
 
@@ -175,7 +175,7 @@ Bases **5300 (preview) / 5301 (dev)**; offset 0 for the main checkout, else `sha
 - `node scripts/e2e-lock.mjs status`; `node scripts/e2e-lock.mjs run -- <cmd>`; env `E2E_NO_LOCK=1` (CI only), `E2E_LOCK_WAIT_MINUTES` (40), `E2E_LOCK_STALE_MINUTES` (45), `E2E_LOCK_FILE`.
 - Hearthwild's gate also **refuses to start when the machine is busy** (`tests/e2e/kit/machine.ts` scans `ps` for other checkouts' Playwright and Vite) and re-runs each failed browser test alone as a labelled "re-check".
 - Last Rune has **no lock and no gate** (it predates the lesson).
-- **Note (INFERRED):** the lock files are per-game, so a Graveward run and a Stormwright run would not queue against each other, and all three games share the 5300 port band (the probe walks past taken ports, so this is safe but noisy). Stormwright should pick its own band and decide deliberately whether to share a lock name with the siblings.
+- **Note (INFERRED):** the lock files are per-game, so a Graveward run and a Squallwright run would not queue against each other, and all three games share the 5300 port band (the probe walks past taken ports, so this is safe but noisy). Squallwright should pick its own band and decide deliberately whether to share a lock name with the siblings.
 
 ### Commands (VERIFIED)
 ```sh
@@ -265,14 +265,14 @@ From workstream logs, DECISIONS and STATUS (VERIFIED, file cited):
 - **Phone touch on a letterboxed canvas and panel shape rules**: Hearthwild `ui/touch.ts`, `docs/engine-conventions.md` (best one-page conventions checklist), D-044 panel rules.
 
 ### Files to copy from Graveward (and what to change)
-| File | Change for Stormwright |
+| File | Change for Squallwright |
 |---|---|
 | `package.json` | name/description; keep scripts verbatim; swap fonts to `@fontsource/big-shoulders-display` + `@fontsource/instrument-sans` (INFERRED package names, check npm) |
 | `pnpm-workspace.yaml`, `.gitignore`, `globals.d.ts` | as is |
-| `tsconfig.json`, `tsconfig.node.json` | `@game/*` → `./games/stormwright/*` |
-| `biome.json` | drop the `pitch-demo.html` ignore or point it at the Stormwright design artifact copy |
-| `vite.config.ts` | alias + `rules` chunk regex to `games[\\/]stormwright[\\/](?:rules|content)` |
-| `index.html` | title, OG tags (`mandalorian007.github.io/stormwright/`), boot splash id/colours (`#0c1819` deep sea), favicon SVG |
+| `tsconfig.json`, `tsconfig.node.json` | `@game/*` → `./games/squallwright/*` |
+| `biome.json` | drop the `pitch-demo.html` ignore or point it at the Squallwright design artifact copy |
+| `vite.config.ts` | alias + `rules` chunk regex to `games[\\/]squallwright[\\/](?:rules|content)` |
+| `index.html` | title, OG tags (`mandalorian007.github.io/squallwright/`), boot splash id/colours (`#0c1819` deep sea), favicon SVG |
 | `.claude/settings.json` | as is (Biome format-on-edit hook) |
 | `playwright.config.ts` | lock import as is; consider a different port band |
 | `tests/e2e/ports.ts` | choose bases outside 5300–5399 (e.g. 5600/5601) so siblings never collide (INFERRED) |
@@ -280,25 +280,25 @@ From workstream logs, DECISIONS and STATUS (VERIFIED, file cited):
 | `scripts/check-boundaries.mjs` (+ test) | keep rules; adjust the `content/lines` exception and folder names |
 | `scripts/check-public.mjs` (+ test) | as is |
 | `scripts/check-dist.mjs` | `__gw` → `__sw`, dev route names, `SITE`, dev scenes dir, hub config path |
-| `scripts/e2e-lock.mjs` (+ test), `scripts/gate.mjs` | lock file name (`stormwright-e2e.lock`, or a shared name across games) |
+| `scripts/e2e-lock.mjs` (+ test), `scripts/gate.mjs` | lock file name (`squallwright-e2e.lock`, or a shared name across games) |
 | `.github/workflows/ci.yml`, `pages.yml`, `e2e.yml` | comments/URLs only |
-| `CLAUDE.md` | rewrite non-negotiables for Stormwright (three lights only, orange = enemy intent only, rules pure + seeded, procedural art, stay in lane, NODE_ENV) |
+| `CLAUDE.md` | rewrite non-negotiables for Squallwright (three lights only, orange = enemy intent only, rules pure + seeded, procedural art, stay in lane, NODE_ENV) |
 | `docs/README.md`, `engineering.md`, `testing.md`, `architecture.md` (structure), `DECISIONS.md`/`PLAN.md`/`STATUS.md` (skeletons) | rewrite content, keep the shape |
 | `docs/workstreams/_common.md` | rename paths/handles; keep the 8 steps and the Log format |
 | `games/graveward/main.ts`, `game/{ctx,flow,save,settings,input,touch,pause-audio,fonts,dev,panels,styles}.ts`, `scenes/pause.ts` | as patterns for the shell lane, not verbatim |
 | `games/graveward/stormwatch/` + `docs/stormwatch.md` | for the Daily Squall; start with `STORMWATCH_HUB_URL = null` |
 | `scripts/social/` | for the share card once the title exists |
 
-Start Stormwright's M0 the way Graveward's did: one commit with scaffold, the design record (`docs/design.md` already exists; consider storing the design artifact HTML verbatim as the look reference), `architecture.md` contracts, `rules/types.ts` + `rules/rng.ts` stubs with final signatures, and wave-1 briefs.
+Start Squallwright's M0 the way Graveward's did: one commit with scaffold, the design record (`docs/design.md` already exists; consider storing the design artifact HTML verbatim as the look reference), `architecture.md` contracts, `rules/types.ts` + `rules/rng.ts` stubs with final signatures, and wave-1 briefs.
 
 ---
 
 ## Open questions
 1. **Render path**: 2D iso sprites as in `demos/tactics` (one draw call, canvas-baked atlas, simplest picking) or true 3D blocks as in Graveward (thick slate sides, real lamp/lightning lights and bloom, perspective camera)? The design's "diorama… thick sides… lit only by house lamps and lightning" could support either. This decision drives which sibling's art code is relevant.
-2. **Shared e2e lock across games?** Each game currently locks only itself. Should Stormwright use a cross-game lock name so it queues behind Graveward/Hearthwild runs on this machine?
-3. **Port band** for Stormwright's e2e (siblings all start at 5300).
+2. **Shared e2e lock across games?** Each game currently locks only itself. Should Squallwright use a cross-game lock name so it queues behind Graveward/Hearthwild runs on this machine?
+3. **Port band** for Squallwright's e2e (siblings all start at 5300).
 4. **Stormwatch**: does the Daily Squall need new hub event types? That is hub-side work the user must approve.
-5. **Repo name / Pages path**: is it `Mandalorian007/stormwright` (→ `/stormwright/`)? And does Pages get enabled with source "GitHub Actions" before the first push?
+5. **Repo name / Pages path**: is it `Mandalorian007/squallwright` (→ `/squallwright/`)? And does Pages get enabled with source "GitHub Actions" before the first push?
 6. **Integration branch from day one** (`pm/merge`, which the brief template's `Base:` line assumes) or merge lanes straight to `main` as Graveward does now?
 
 ---

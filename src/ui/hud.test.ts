@@ -344,7 +344,7 @@ describe('HUD', () => {
     byText('2×')?.click();
     expect(extras).toContainEqual({ kind: 'speed', speed: 2 });
     expect(hud.speed).toBe(2);
-    expect(storage.getItem('thunderclap:stormwright:hud')).toContain('2');
+    expect(storage.getItem('thunderclap:squallwright:hud')).toContain('2');
     make();
     expect(hud.speed).toBe(2);
     hud.setSpeed(1);

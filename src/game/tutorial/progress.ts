@@ -37,12 +37,12 @@ export function isProgress(v: unknown): v is TutorialProgress {
 }
 
 /**
- * Options for the engine's `createSaveStore` (slot `thunderclap:stormwright:tutorial`). Spread
+ * Options for the engine's `createSaveStore` (slot `thunderclap:squallwright:tutorial`). Spread
  * extra options (tests: `storage: new MemoryStorage()`, `debounceMs: 0`) over the result.
  */
 export function tutorialStoreOptions() {
   return {
-    game: 'stormwright',
+    game: 'squallwright',
     slot: 'tutorial',
     version: TUTORIAL_SAVE_VERSION,
     defaults: emptyProgress,

@@ -1,9 +1,9 @@
 {
-  "name": "stormwright",
+  "name": "squallwright",
   "private": true,
   "version": "0.0.1",
   "type": "module",
-  "description": "Stormwright: a turn-based weather tactics game. Three storm-wrights defend a drowned coast on 8x8 isometric boards by reading the Almanac and aiming the weather. Browser game (WebGPU) on the Thunderclap engine.",
+  "description": "Squallwright: a turn-based weather tactics game. Three squall-wrights defend a drowned coast on 8x8 isometric boards by reading the Almanac and aiming the weather. Browser game (WebGPU) on the Thunderclap engine.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",

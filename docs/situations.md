@@ -1,4 +1,4 @@
-# Stormwright: situations
+# Squallwright: situations
 
 Nine turns from across a run, cut down to 6×6 boards, plus four region-boss turns (Phase 7; one of them is 8×6). Each one has three lines of play, and exactly one of them is the best line. These are copied from the design board (https://claude.ai/artifact/HohLzNG3rVZumga9fhpRkq), where you can play them out. They are meant to be the rules engine's first headless test cases: set up the board, apply a line, and check the outcome.
 

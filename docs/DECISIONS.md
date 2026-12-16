@@ -3,7 +3,7 @@
 PM-only and append-only. Lanes propose decisions in their logs; the PM records them here. To reverse a decision, add a new one that supersedes it.
 
 ## D-001 · Engine and delivery (2026-12-15)
-Stormwright is built on `@thunderclap-engine/engine` from npm (`^2.2.1`), never a local link. It ships as a static Vite build to GitHub Pages through GitHub Actions (`pages.yml`), repo `Mandalorian007/stormwright`, with `base: './'`.
+Squallwright is built on `@thunderclap-engine/engine` from npm (`^2.2.1`), never a local link. It ships as a static Vite build to GitHub Pages through GitHub Actions (`pages.yml`), repo `Mandalorian007/squallwright`, with `base: './'`.
 
 ## D-002 · WebGPU only (2026-12-15)
 The engine has no fallback, so the game needs Chrome or Edge 113+ or Safari 26+. On anything else, show the engine's unsupported screen, styled in the game's palette and naming the browsers that work.
@@ -18,13 +18,13 @@ Use Graveward's toolchain and process: pnpm 10, Node 22, TS strict, Vite, Vitest
 The design calls for a diorama of thick slate blocks lit only by lamps, charge and signal light. That fits real 3D (extruded blocks, point lights, bloom) under a fixed orthographic isometric camera better than flat painted sprites, and it lets us use the engine's Weather and Lightning, which need a depth camera. The render spike (wave 0) must confirm or overturn this with screenshots and measured frame times (desktop and a 667×375 phone viewport) before wave 1 builds on it.
 
 ## D-006 · Daily storm is local (2026-12-15)
-Stormwatch has no daily or seed service. The Daily Squall seed is derived in the game from the UTC date (`stormwright-daily:v1:YYYY-MM-DD`), with no network. Stormwatch is an optional event reporter behind `src/stormwatch/config.ts`, which ships `null`. Onboarding to the hub (a manifest in the stormwatch repo) is deferred and needs the user's approval.
+Stormwatch has no daily or seed service. The Daily Squall seed is derived in the game from the UTC date (`squallwright-daily:v1:YYYY-MM-DD`), with no network. Stormwatch is an optional event reporter behind `src/stormwatch/config.ts`, which ships `null`. Onboarding to the hub (a manifest in the stormwatch repo) is deferred and needs the user's approval.
 
 ## D-007 · No integration branch; fresh worktrees per round (2026-12-15)
 Lanes branch from current `main` into a fresh worktree each round (`ws/<lane>` or `ws/w<N>-<lane>`), and merge `main` into their branch before hand-back. The PM merges each lane into `main` with `--no-ff` as "Merge ws/<lane>: <player-facing change>", only after the gate passes on the merged result. Pages deploys from `main`.
 
 ## D-008 · e2e ports and lock (2026-12-15)
-Stormwright's e2e ports are hashed per worktree into 5600–5999, and dev ports are assigned in each brief (5400–5599), so neither collides with the sibling games. The e2e lock is machine-wide and shared with the other Thunderclap games where their lock path allows, since they all compete for one GPU.
+Squallwright's e2e ports are hashed per worktree into 5600–5999, and dev ports are assigned in each brief (5400–5599), so neither collides with the sibling games. The e2e lock is machine-wide and shared with the other Thunderclap games where their lock path allows, since they all compete for one GPU.
 
 ## D-009 · Shell look and shared lock (2026-12-15)
 The title and shell use tonemap `none`, because ACES crushed the deep sea to near black. Post settings for the battle belong to the board lane and are settled by the render spike. The e2e lock reuses Graveward's `graveward-e2e.lock`. Renaming it to a neutral `thunderclap-e2e.lock` across all the games is deferred: it would mean editing the sibling repos, which are read-only to this project.
@@ -373,3 +373,11 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Win wording (polish11):** the wording is "Clears the shore: battle won" or "Breaks the <boss>: battle won". The ability panel adds "battle won". A won preview dims the dying Drowned's rings and the pending spawn marks.
 - **Ended battle (polish11):** once a battle is won or lost, Undo, Rewind and End turn fade and take no input.
 - **Card band copy (polish11):** "Wide" applies only to striped cards ("On wide stripes"). Cards with no tiles say so in plain words.
+
+## D-027 · The game is renamed Squallwright (2026-12-16)
+- **Why:** the old name, Stormwright, sat too close to the hub's name, Stormwatch. Squallwright keeps the weather-trade sense and reads as its own word.
+- **Where it lives:** the repo is now Mandalorian007/squallwright and Pages serves https://mandalorian007.github.io/squallwright/. The old URL is gone (404). The local checkout folder keeps its old name for now; no script depends on it.
+- **The job title:** the three wrights are squall-wrights (was storm-wrights). "Wrights", the Drowned, the Almanac and the storm-glass are unchanged, and so is the hub, Stormwatch.
+- **Save keys:** every engine save slot moves from `thunderclap:stormwright:*` to `thunderclap:squallwright:*` (run, daily, tutorial, hud, boot, audio, and their `:meta`/`:backup` sidecars). A one-time migration at startup (`src/game/save-migration.ts`) copies each old key to the new one when the new one is empty, then removes the old key. Storage is per origin and the new URL is on the same origin, so a player's old saves are still there and carry over.
+- **Offline cache:** the prefix is now `squallwright-offline-`. The worker's activate also deletes every cache under the old `stormwright-offline-` prefix.
+- **Daily seed:** the seed string is now `squallwright-daily:v1:<date>`, so every daily board changes. Accepted before launch. The hub event is now `squallwright.battle_ended`.

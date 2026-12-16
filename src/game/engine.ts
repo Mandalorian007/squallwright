@@ -10,7 +10,7 @@ import { neutralPostSettings } from '@thunderclap-engine/engine/post';
 import { PALETTE } from './palette';
 import { ensureShellStyles, THEME } from './styles';
 
-export const GAME_TITLE = 'Stormwright';
+export const GAME_TITLE = 'Squallwright';
 
 /** The game's input actions. The battle lane adds its own. */
 export type Action = 'confirm' | 'back';

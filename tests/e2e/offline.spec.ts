@@ -42,7 +42,7 @@ test.describe('offline (production build)', () => {
       await expect(page.locator('#app[data-ready="true"]')).toBeAttached();
       await expect(screen(page, 'title')).toBeAttached();
       expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
-      await expect(page.getByRole('heading', { name: 'Stormwright' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Squallwright' })).toBeVisible();
       // The bundled faces came from the cache too.
       await page.evaluate(() => document.fonts.ready);
       expect(

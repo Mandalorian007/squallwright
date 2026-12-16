@@ -32,14 +32,14 @@ const isSaveData = (v: unknown): v is SaveData =>
 const empty = (): SaveData => ({ version: SAVE_VERSION, state: null });
 
 /**
- * Open the run slot (`thunderclap:stormwright:run`). Tests pass `storage: new MemoryStorage()`,
+ * Open the run slot (`thunderclap:squallwright:run`). Tests pass `storage: new MemoryStorage()`,
  * `debounceMs: 0` and `autoFlush: false`.
  */
 export function createRunSave(
   opts: { storage?: StorageLike | null; debounceMs?: number; autoFlush?: boolean } = {},
 ): RunSave {
   return createSaveStore<SaveData>({
-    game: 'stormwright',
+    game: 'squallwright',
     slot: 'run',
     version: 1,
     defaults: empty,
@@ -84,7 +84,7 @@ export function resume(
   try {
     data = save.get();
   } catch (e) {
-    devWarn(`stormwright save: could not read the run slot (${String(e)})`, opts.warn);
+    devWarn(`squallwright save: could not read the run slot (${String(e)})`, opts.warn);
     opts.onMiss?.('invalid');
     return null;
   }
@@ -94,7 +94,7 @@ export function resume(
   }
   if (data.version !== SAVE_VERSION || (data.state as { version?: unknown }).version !== 1) {
     devWarn(
-      `stormwright save: discarded a v${data.version} save (state v${String((data.state as { version?: unknown }).version)}); this build reads v${SAVE_VERSION}`,
+      `squallwright save: discarded a v${data.version} save (state v${String((data.state as { version?: unknown }).version)}); this build reads v${SAVE_VERSION}`,
       opts.warn,
     );
     discard(save);
@@ -102,7 +102,7 @@ export function resume(
     return null;
   }
   if (!looksLikeState(data.state)) {
-    devWarn('stormwright save: discarded a save that is not a game state', opts.warn);
+    devWarn('squallwright save: discarded a save that is not a game state', opts.warn);
     discard(save);
     opts.onMiss?.('invalid');
     return null;

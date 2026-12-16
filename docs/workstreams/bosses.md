@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the bosses lane of Stormwright, an Into-the-Breach-style weather-tactics game. Its rules are a pure, deterministic engine in src/rules: no DOM, no Math.random, seeded through rng.ts, `applyAction(state, action) → {state, events}`. The board must tell the truth, so every boss move is telegraphed before the player commits.
+You are the bosses lane of Squallwright, an Into-the-Breach-style weather-tactics game. Its rules are a pure, deterministic engine in src/rules: no DOM, no Math.random, seeded through rng.ts, `applyAction(state, action) → {state, events}`. The board must tell the truth, so every boss move is telegraphed before the player commits.
 
 - Worktree: `.claude/worktrees/bosses`
 - Branch: ws/bosses, fresh off main at fef6b93
