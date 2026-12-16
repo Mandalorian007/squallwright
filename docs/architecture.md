@@ -135,8 +135,9 @@ interface Controller {
 - **History.** The controller keeps the list of `(action, events)` since the battle started, for
   the dev log and replay tests. Undo is never a controller pop: `undoMove` and `rewind` are rule
   actions (R-13), so they are saved and seeded like everything else.
-- **Preview cache.** Keyed by `state.battle.seq` plus `JSON.stringify(action)`; cleared on every
-  dispatch. `forecast()` and `legal()` are cached by `seq` alone. Hover never recomputes.
+- **Preview cache.** It is keyed by the state object's identity plus `JSON.stringify(action)`, and cleared on
+  every dispatch. `forecast()` and `legal()` are cached by state identity alone. Hover never recomputes.
+  `seq` alone is not a safe key, because it repeats after `undoMove` and `rewind` (D-017).
 - **Replays.** A battle is reproducible from `(BattleSetup, actions[])`. Wave 1 tests rely on it.
 
 ## 6. Content: JSON location and loading (C6)
