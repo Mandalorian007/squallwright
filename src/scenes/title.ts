@@ -16,6 +16,12 @@ const SEA = linearRgb(PALETTE.deepSea);
 export interface TitleOptions {
   version: string;
   onStart(): void;
+  /**
+   * When a run is saved (D-014): the first button reads "Continue · <label>" and calls
+   * `onContinue`; Start becomes the second ("New run").
+   */
+  continueLabel?: string | null;
+  onContinue?(): void;
 }
 
 export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown, Frame, Camera> {
@@ -48,10 +54,26 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       button.dataset.testid = 'start';
       button.textContent = 'Start';
       button.addEventListener('click', start);
+      const resume = opts.continueLabel && opts.onContinue ? opts.onContinue : null;
+      if (resume) {
+        const c = doc.createElement('button');
+        c.type = 'button';
+        c.className = 'sw-btn';
+        c.dataset.testid = 'continue';
+        c.textContent = `Continue · ${opts.continueLabel}`;
+        c.addEventListener('click', () => {
+          if (started) return;
+          started = true;
+          resume();
+        });
+        button.textContent = 'New run';
+        el.append(name, rule, tag, c);
+      }
       const version = doc.createElement('p');
       version.className = 'sw-title__version';
       version.textContent = `v${opts.version}`;
-      el.append(name, rule, tag, button, version);
+      if (resume) el.append(button, version);
+      else el.append(name, rule, tag, button, version);
       ctx.ui.layers.panels.append(el);
       started = false;
     },
@@ -60,7 +82,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       el = null;
     },
     update() {
-      if (ctx.input.pressed('confirm')) start();
+      // Enter on a focused button is already its click; with nothing focused it starts.
+      if (ctx.input.pressed('confirm') && !el?.contains(el.ownerDocument.activeElement)) start();
     },
     render(frame) {
       frame.clearColor.r = SEA.r;

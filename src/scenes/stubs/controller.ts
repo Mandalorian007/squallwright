@@ -4,8 +4,9 @@
  * and the cache is dropped on every dispatch. No save (the real one writes through the engine
  * save store). Delete once `src/game/controller.ts` is in.
  */
-import type { Controller } from '../battle-model';
+
 import type { Action, GameEvent, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
+import type { Controller } from '../battle-model';
 
 export interface StubControllerOptions {
   initial: GameState;

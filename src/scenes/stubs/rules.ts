@@ -880,7 +880,7 @@ export function createStubRules(content: Content): RulesApi {
     previewAction: (s, a) => summarize(applyAction(s, a)),
     forecastTurn(state) {
       const b = state.battle;
-      if (!b || b.phase !== 'player')
+      if (b?.phase !== 'player')
         return {
           state,
           events: [],

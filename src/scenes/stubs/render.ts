@@ -19,6 +19,7 @@ import type {
   TileKind,
   UnitId,
 } from '../../rules/types';
+import type { BoardCamera } from '../battle-model';
 
 const SEA = linearRgb(PALETTE.deepSea);
 
@@ -104,7 +105,7 @@ interface Shown {
   intent: BattleState['units'][number]['intent'];
 }
 
-export function createStubRender(ctx: SwCtx): RenderLayer {
+export function createStubRender(ctx: SwCtx): RenderLayer & { camera: BoardCamera } {
   const doc = ctx.ui.layers.hud.ownerDocument;
   const surface = ctx.surface.canvas as HTMLCanvasElement;
   const canvas = doc.createElement('canvas');
@@ -130,6 +131,16 @@ export function createStubRender(ctx: SwCtx): RenderLayer {
   let tw = 48;
   let ox = 0;
   let oy = 0;
+  // Camera: zoom about the canvas centre, then pan (CSS px). `goal` eases; gestures snap.
+  const cam = { zoom: 1, panX: 0, panY: 0 };
+  const goal = { zoom: 1, panX: 0, panY: 0 };
+  let base = { tw: 48, ox: 0, oy: 0 };
+  const clampCam = (c: typeof cam) => {
+    c.zoom = Math.min(2.5, Math.max(1, c.zoom));
+    const lim = (c.zoom - 1) * 0.5 + 0.25;
+    c.panX = Math.min(cw * lim, Math.max(-cw * lim, c.panX));
+    c.panY = Math.min(ch * lim, Math.max(-ch * lim, c.panY));
+  };
 
   function layout() {
     const w = surface.clientWidth || 1;
@@ -151,9 +162,11 @@ export function createStubRender(ctx: SwCtx): RenderLayer {
     const H = battle?.height ?? 8;
     const span = (W + H) / 2;
     // The board sits between the HUD bands: 12% top, 20% bottom.
-    tw = Math.min((w * 0.92) / span, (h * 0.68) / (span / 2 + 0.6));
-    ox = w / 2 + ((H - W) * tw) / 4;
-    oy = h * 0.14 + tw * 0.4;
+    const btw = Math.min((w * 0.92) / span, (h * 0.68) / (span / 2 + 0.6));
+    base = { tw: btw, ox: w / 2 + ((H - W) * btw) / 4, oy: h * 0.14 + btw * 0.4 };
+    tw = base.tw * cam.zoom;
+    ox = w / 2 + (base.ox - w / 2) * cam.zoom + cam.panX;
+    oy = h / 2 + (base.oy - h / 2) * cam.zoom + cam.panY;
     g?.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -417,7 +430,47 @@ export function createStubRender(ctx: SwCtx): RenderLayer {
     core,
     sync,
     play,
+    camera: {
+      get zoom() {
+        return goal.zoom;
+      },
+      focus(tile, zoom = 1.5) {
+        if (!tile) {
+          goal.zoom = 1;
+          goal.panX = 0;
+          goal.panY = 0;
+          return;
+        }
+        // Where the tile sits at zoom 1 with no pan; pan so it lands mid-board.
+        const p0x = base.ox + ((tile.x - tile.y) * base.tw) / 2;
+        const p0y = base.oy + ((tile.x + tile.y) * base.tw) / 4;
+        goal.zoom = zoom;
+        goal.panX = -(p0x - cw / 2) * zoom;
+        goal.panY = -(p0y - ch / 2) * zoom;
+        clampCam(goal);
+      },
+      panBy(dx, dy) {
+        cam.panX += dx;
+        cam.panY += dy;
+        clampCam(cam);
+        Object.assign(goal, cam);
+      },
+      zoomAt(px, py, factor) {
+        const z = Math.min(2.5, Math.max(1, cam.zoom * factor));
+        const wx = (px - cw / 2 - cam.panX) / cam.zoom;
+        const wy = (py - ch / 2 - cam.panY) / cam.zoom;
+        cam.panX = px - cw / 2 - wx * z;
+        cam.panY = py - ch / 2 - wy * z;
+        cam.zoom = z;
+        clampCam(cam);
+        Object.assign(goal, cam);
+      },
+    },
     update(dt) {
+      const k = 1 - Math.exp(-dt * 12);
+      cam.zoom += (goal.zoom - cam.zoom) * k;
+      cam.panX += (goal.panX - cam.panX) * k;
+      cam.panY += (goal.panY - cam.panY) * k;
       for (const u of units.values()) if (u.dur > 0 && u.t < u.dur) u.t += dt;
       if (flash) {
         flash.t -= dt;

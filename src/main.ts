@@ -8,9 +8,11 @@
  *   ?scene=<name>      `title`, `battle`, or `scenes/dev/<name>.ts` (each lane adds its own;
  *                      no registration)
  *   ?seed=<n>          the battle's seed
- *   ?situation=<1-9>   a rules situation for the battle (parsed; the battle lane wires it)
+ *   ?situation=<1-9>   a rules situation for the battle, from its start
+ *   ?bot=1             the controller's bot plays the battle (read here; not in game/routes.ts)
  *   ?nogpu             show the unsupported-WebGPU screen
- *   window.__sw        the probe: state(), routes, ctx, start(), toTitle() (game/dev.ts)
+ *   window.__sw        the probe: state(), routes, ctx, start(), toTitle() (game/dev.ts), and
+ *                      `battle`, the live battle's probe (scenes/battle.ts BattleProbe) or null
  *
  * `#app` carries `data-version` (package version + short commit), `data-ready="true"` once the
  * first scene is up, and `data-scene` (title, battle, dev:<name>) for the tests.
@@ -23,7 +25,12 @@ import { exposeDev, exposeOverflows } from './game/dev';
 import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { ensureShellStyles } from './game/styles';
-import { createBattleScene } from './scenes/battle';
+import {
+  type BattleOptions,
+  type BattleProbe,
+  createBattleScene,
+  savedRunLabel,
+} from './scenes/battle';
 import { createTitleScene } from './scenes/title';
 
 type DevSceneModule = { default: (ctx: SwCtx, routes: DevRoutes) => Scene<unknown, Frame, Camera> };
@@ -46,20 +53,41 @@ async function main(root: HTMLElement): Promise<void> {
     await ctx.stack.push(scene);
     root.dataset.scene = name;
   };
-  const toBattle = () =>
-    show(createBattleScene(ctx, { seed: routes.seed, situation: routes.situation }), 'battle');
-  const toTitle = () =>
-    show(
+  const bot = import.meta.env.DEV && new URLSearchParams(location.search).get('bot') === '1';
+  let probe: BattleProbe | null = null;
+  const battle = (extra: Partial<BattleOptions> = {}) => {
+    const scene = createBattleScene(ctx, {
+      seed: routes.seed,
+      situation: routes.situation,
+      bot,
+      ...extra,
+      onExit: (to) => {
+        if (to.kind === 'title') void toTitle();
+        else void battle({ start: to.state });
+      },
+    });
+    probe = scene.probe;
+    return show(scene, 'battle');
+  };
+  const toBattle = () => battle();
+  const toTitle = () => {
+    probe = null;
+    // Dev runs (situations, bots) never offer to continue the player's save.
+    const label = routes.situation || bot ? null : savedRunLabel();
+    return show(
       createTitleScene(ctx, {
         version: __APP_VERSION__,
-        onStart: () => void toBattle(),
+        onStart: () => void battle({ fresh: true }),
+        continueLabel: label,
+        onContinue: () => void battle(),
       }),
       'title',
     );
+  };
 
   exposeOverflows(ctx);
   if (import.meta.env.DEV) {
-    exposeDev({
+    const handle = {
       state: () => ({
         scene: root.dataset.scene ?? null,
         ready: root.dataset.ready === 'true',
@@ -69,7 +97,12 @@ async function main(root: HTMLElement): Promise<void> {
       ctx,
       start: toBattle,
       toTitle,
-    });
+      /** The live battle's probe, or null off the battle (scenes/battle.ts). */
+      get battle() {
+        return probe;
+      },
+    };
+    exposeDev(handle);
   }
 
   let opened = false;

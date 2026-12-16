@@ -4,7 +4,7 @@
  * nothing helps. Seeded, so a bot battle replays. Delete once the controller lane is in.
  */
 import { nextInt, type RngState } from '../../rules/rng';
-import type { Action, GameState, RulesApi } from '../../rules/types';
+import type { Action, GameEvent, GameState, RulesApi } from '../../rules/types';
 
 export function chooseStubBotAction(rules: RulesApi, state: GameState, rng: RngState): Action {
   const legal = rules.legalActions(state);
@@ -31,12 +31,8 @@ export function chooseStubBotAction(rules: RulesApi, state: GameState, rng: RngS
   return best[nextInt(rng, 0, best.length - 1)]!;
 }
 
-function countDamageToDrowned(events: readonly { type: string }[]): number {
+function countDamageToDrowned(events: readonly GameEvent[]): number {
   let n = 0;
-  for (const e of events) {
-    if (e.type === 'damage' && 'unit' in e && typeof e.unit === 'string' && e.unit.startsWith('d')) {
-      n += (e as { amount: number }).amount;
-    }
-  }
+  for (const e of events) if (e.type === 'damage' && e.unit?.startsWith('d')) n += e.amount;
   return n;
 }
