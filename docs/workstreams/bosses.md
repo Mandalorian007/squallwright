@@ -236,9 +236,9 @@ Out-of-lane edits, flagged for review:
     - 18 unit tests
     - a seeded random walk on each real boss map
 
-**How to see it:** start a run, or with the dev route, load `?scene=battle&map=mill-dam` (or blowhole, still-pool). Until render adds models, the bosses draw with the stand-in shape.
+**How to see it:** start a run, or with the dev route, load `?scene=maps&map=mill-dam` (or blowhole, still-pool). Until render adds models, the bosses draw with the stand-in shape.
 
-**Balance** (`pnpm balance -- 300`, after merging bot2 at 12ea785)
+**Balance** (`pnpm balance -- 300`, after merging bot2 at 12ee785)
 
 | Map | Bot wins | Turns | Glass lost | Lost 2+ | Est. min (median) |
 |---|---|---|---|---|---|
