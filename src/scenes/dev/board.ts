@@ -721,6 +721,8 @@ export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown
       if (!game || !selected) return;
       // Two taps: the first previews what this tile means, the second commits it.
       const a = game.actionAt(state, selUnit, hit.x, hit.y);
+      const at = { x: hit.x, y: hit.y };
+      layer.tapFlash?.(at, !a ? 'refused' : a.type === 'ability' ? 'ability' : 'move');
       if (!a) {
         selected = false;
         pending = null;
