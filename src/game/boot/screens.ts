@@ -134,8 +134,8 @@ export function showNoGpu(root: HTMLElement, opts: { detail?: string; reload?: (
   });
   const reload = opts.reload ?? (() => location.reload());
   return showScreen(root, 'unsupported', copy, [
-    { label: 'Copy link', quiet: true, onClick: (b) => void copyLink(b) },
     { label: 'Try again', onClick: reload },
+    { label: 'Copy link', quiet: true, onClick: (b) => void copyLink(b) },
   ]);
 }
 
