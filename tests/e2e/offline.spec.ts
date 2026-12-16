@@ -49,9 +49,9 @@ test.describe('offline (production build)', () => {
         await page.evaluate(() => document.fonts.check("900 48px 'Big Shoulders Display'")),
       ).toBe(true);
 
+      // A first-timer's Start opens the first battle itself (clarity, critic C4).
       await button(page, 'Start').click();
-      await expect(screen(page, 'run')).toBeAttached();
-      await expect(page.getByTestId('run')).toBeVisible();
+      await expect(screen(page, 'battle')).toBeAttached();
       await frames(page);
     } finally {
       await context.setOffline(false);
