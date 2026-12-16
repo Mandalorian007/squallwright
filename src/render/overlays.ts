@@ -36,6 +36,11 @@ import type { BoardModel, UnitView } from './model';
 /** Quiet marks: colour scale, and the self-light that brings them back (sum stays < 1). */
 const QK = 0.4;
 const QUIET = 1.1;
+/**
+ * A quiet mark's emissive. The emissive pass ignores the mark's alpha, so it is scaled by it
+ * here: a faint fill stays faint instead of turning into a flood.
+ */
+const quiet = (c: Rgba): number => QUIET * (c[3] ?? 1);
 
 const C = {
   signal: lin(HEX.signal),
@@ -270,7 +275,7 @@ export class Overlays {
     if (h && this.model.tile(h.x, h.y)) {
       if (this.isTarget(h.x, h.y)) {
         // An ability tile under the pointer: charge brackets and a hairline, no flood.
-        this.flat(d, 'thinFrame', h.x, h.y, C.aim, QUIET, 0.94, 0.004);
+        this.flat(d, 'thinFrame', h.x, h.y, C.aim, quiet(C.aim), 0.94, 0.004);
         this.flat(
           d,
           'brackets',
@@ -281,7 +286,7 @@ export class Overlays {
           0.94,
           0.005,
         );
-      } else this.flat(d, 'thinFrame', h.x, h.y, C.hover, QUIET, 0.96, 0.004);
+      } else this.flat(d, 'thinFrame', h.x, h.y, C.hover, quiet(C.hover), 0.96, 0.004);
     }
     this.flash(d, time);
     this.cue(d, time);
@@ -315,10 +320,10 @@ export class Overlays {
     c[3] = src[3]! * fade;
     // A refused tap is the softest: a faint fill under the outline, never a flood.
     f[3] = (k === 'refused' ? 0.1 : 0.16) * fade;
-    const e = k === 'ability' ? QUIET + GLOW.chargeSoft * fade : QUIET;
+    const e = quiet(c) + (k === 'ability' ? GLOW.chargeSoft * 0.5 * fade : 0);
     // The outline grows a touch as it fades, so the eye catches the spot.
     const s = 0.9 + 0.1 * t;
-    this.flat(d, 'quad', this.flashX, this.flashY, f, QUIET, 0.94);
+    this.flat(d, 'quad', this.flashX, this.flashY, f, quiet(f), 0.94);
     this.flat(d, 'thinFrame', this.flashX, this.flashY, c, e, s, 0.007);
   }
 
@@ -736,7 +741,7 @@ export class Overlays {
     }
     // Where it ends up: the same ghost frame a push preview leaves (C9: "pulled to here").
     if (m.steps > 0 && !(m.fall && m.bx === m.x && m.by === m.y)) {
-      this.flat(d, 'frame', x, y, C.ghost, QUIET, 0.82, 0.004);
+      this.flat(d, 'frame', x, y, C.ghost, quiet(C.ghost), 0.82, 0.004);
     }
   }
 
@@ -916,13 +921,13 @@ export class Overlays {
       for (let i = 0; i < s.reach.length; i++) {
         const p = s.reach[i]!;
         this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.94);
-        this.flat(d, 'thinFrame', p.x, p.y, C.reach, QUIET, 0.9, 0.002);
+        this.flat(d, 'thinFrame', p.x, p.y, C.reach, quiet(C.reach), 0.9, 0.002);
       }
     }
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.aimFill, QUIET, 0.94);
-      this.flat(d, 'brackets', p.x, p.y, C.aim, QUIET, 0.86, 0.003);
+      this.flat(d, 'quad', p.x, p.y, C.aimFill, quiet(C.aimFill), 0.94);
+      this.flat(d, 'brackets', p.x, p.y, C.aim, quiet(C.aim), 0.86, 0.003);
     }
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
@@ -945,7 +950,7 @@ export class Overlays {
         0,
         C.selFrame,
         1,
-        QUIET,
+        quiet(C.selFrame),
         false,
       );
       d.mesh(
@@ -960,7 +965,7 @@ export class Overlays {
         0,
         C.selRing,
         1,
-        QUIET,
+        quiet(C.selRing),
         false,
       );
     }
@@ -1076,8 +1081,8 @@ export class Overlays {
         // The struck tile: the one pending focus, so it is the brightest mark (charge brackets
         // over a hairline), but no flood that hides the tile under it.
         this.mark('brackets', e.at.x, e.at.y, C.charge, GLOW.charge * 0.6, 0.95, 0.004);
-        this.mark('thinFrame', e.at.x, e.at.y, C.aim, QUIET, 0.9, 0.006);
-        this.mark('quad', e.at.x, e.at.y, C.aimFill, QUIET, 0.9);
+        this.mark('thinFrame', e.at.x, e.at.y, C.aim, quiet(C.aim), 0.9, 0.006);
+        this.mark('quad', e.at.x, e.at.y, C.aimFill, quiet(C.aimFill), 0.9);
         break;
       case 'chain': {
         this.mark('brackets', e.to.x, e.to.y, C.charge, GLOW.chargeSoft, 0.8, 0.004);
@@ -1112,7 +1117,7 @@ export class Overlays {
             p.x,
             p.y,
             mine ? C.path : C.charge,
-            mine ? QUIET : GLOW.chargeSoft,
+            mine ? quiet(C.path) : GLOW.chargeSoft,
             0.1,
             0.06,
           );
@@ -1120,7 +1125,7 @@ export class Overlays {
         const last = e.path[e.path.length - 1];
         if (last) pos.set(e.unit, { x: last.x, y: last.y });
         // The pending destination: a crisp outline where the wright will stand.
-        if (mine && last) this.mark('thinFrame', last.x, last.y, C.path, QUIET, 0.9, 0.006);
+        if (mine && last) this.mark('thinFrame', last.x, last.y, C.path, quiet(C.path), 0.9, 0.006);
         break;
       }
       case 'push': {
@@ -1131,12 +1136,12 @@ export class Overlays {
           e.from.x + dx * 0.5,
           e.from.y + dy * 0.5,
           C.push,
-          QUIET,
+          quiet(C.push),
           0.8,
           0.05,
           Math.atan2(-dy, dx),
         );
-        this.mark('thinFrame', e.to.x, e.to.y, C.ghost, QUIET, 0.86, 0.004);
+        this.mark('thinFrame', e.to.x, e.to.y, C.ghost, quiet(C.ghost), 0.86, 0.004);
         pos.set(e.unit, { x: e.to.x, y: e.to.y });
         break;
       }
@@ -1159,7 +1164,7 @@ export class Overlays {
           sz: 0.6,
           rot: 0,
           c: C.push,
-          emissive: QUIET,
+          emissive: quiet(C.push),
           blink: 0,
         });
         break;

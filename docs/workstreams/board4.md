@@ -74,6 +74,15 @@ stuff". All of the fix is in `overlays.ts` and `assets.ts`.
   - Overlays' own blinking 3D HP pips are removed, because readout's plate blinks the lost pips.
 - **Moving.** The planned path is unlit bone balls (no charge while moving), and the destination
   gets a bone hairline. An enemy's previewed move keeps its charge path.
+- **Quiet marks are self-lit.** The engine's standard material has no unlit mode, so the mark
+  material is lit by the house lamps. The first after-shots showed pale move and aim marks next
+  to a house blown out to white, and that brightness is what the playtester saw. Every quiet
+  mark is now drawn at 0.4× its colour, with 1.1× of that as emissive. Lamps barely move it, and
+  its emissive brightness stays far under bloom's 1.0 threshold. The quiet marks are move range,
+  hover, selection, path, push, ghost and the ability-range brackets.
+- **Ability range is charge corner brackets** over a faint charge fill. Move range is a slate
+  fill with a full hairline. The two differ in shape as well as colour, so nobody has to tell
+  bone from charge on a phone.
 - **Palette.** Only charge (abilities and the strike focus) and signal (threats) are lit. Move,
   selection, hover, push and ghost marks are all unlit bone or slate.
 
