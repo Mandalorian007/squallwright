@@ -1,8 +1,8 @@
 /**
  * Boot: the engine, then the scene stack, which opens the title (Start goes to the battle).
  *
- * Without WebGPU the engine shows its unsupported screen (which names the browsers that work),
- * restyled in the game's palette by game/styles.ts, and nothing else runs.
+ * Without WebGPU the game's screen (game/boot) names the browsers that work, and nothing else
+ * runs. A lost device rebuilds once by a reload, then shows a screen; the run's save is kept.
  *
  * Dev routes (inert in production builds; game/routes.ts):
  *   ?scene=<name>      `title`, `battle`, or `scenes/dev/<name>.ts` (each lane adds its own;
@@ -22,6 +22,7 @@ import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { loadContent } from './content';
+import { guardDevice, showUnsupported } from './game/boot';
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
 import { exposeDev, exposeOverflows } from './game/dev';
 import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
@@ -51,9 +52,10 @@ async function main(root: HTMLElement): Promise<void> {
   ensureShellStyles(document);
 
   const ctx = await createGame(engineOptions(root, { forceUnsupported: routes.noGpu }));
-  // No WebGPU: the engine has already shown its screen.
+  // No WebGPU (no API, adapter or device): the game's screen replaces the engine's (game/boot).
   if (!ctx) {
     dropBootShell();
+    showUnsupported(root);
     root.dataset.scene = 'unsupported';
     return;
   }
@@ -107,6 +109,8 @@ async function main(root: HTMLElement): Promise<void> {
   // The run's save store flushes whenever the page goes to the background (D-014).
   const runSave = openSave();
   if (runSave) keepSaved(runSave);
+  // Device loss: flush the run, rebuild once by a reload, then a screen (game/boot).
+  guardDevice(ctx, root, () => runSave?.flush());
   exposeOverflows(ctx);
   if (import.meta.env.DEV) {
     const handle = {
