@@ -135,7 +135,7 @@ export const UNIT_SCALE: Record<ModelKind, number> = {
   tidecaller: 1.25,
   maelstrom: 1.05,
   engine: 1.05,
-  dredger: 1.18,
+  dredger: 1.32,
   anchor: 1.0,
   singer: 1.25,
 };

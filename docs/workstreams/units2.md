@@ -81,3 +81,14 @@ Give each an idle animation, a hurt reaction and the existing pose hooks (attack
 - The Anchor's two anchors sit on a diagonal: the bow anchor at the bow-left, the stern anchor at the stern-right. If board3 wants lanes to start on the unit's centre line, use the footprint edge midpoints instead of the rings.
 
 **Proposed decisions:** none. Nothing that glows is new: Signal eyes only. Rime blue is used on the singer's frost shards, which fits the Rime Fens frost song.
+
+### 2026-12-15 (later): boss silhouettes at phone size (critic2 C8 / P1-F)
+
+- **Dredger:** scale 1.18 → 1.32, with the mast and crown lowered so its height stays 0.85. It now fills its tile (0.95 × 1.0, against the Shellback's 1.05). The crown eye is bigger. The flat silhouette is a box barge with a mast and yard, a spiked crown and a bucket ladder; no other Drowned has a mast.
+- **Choir singer:** its arms are raised to the sky in a V, with bone fingers. The silhouette is a thin hooded spike with a V over a ring of water, unlike any dome. Scale stays 1.25 (h 0.83), because the Dredger must stay the tallest small Drowned.
+- **Anchor:** unchanged. It is a 2 × 2 dome with an anchor on each side.
+- Verified:
+  - Silhouette view (`?scene=units&sil=1`): all three bosses differ from each other and from the beetle, spitter and Shellback domes.
+  - `mill-dam` and `still-pool` at 844×390: the singers' raised arms read at phone size.
+  - Screenshots `docs/design/screens/local/units2/v2-*.png`.
+- Open: on mill-dam the bot's deploy puts Wren in front of the Dredger, so it is partly hidden there (C10, occlusion, belongs to board).

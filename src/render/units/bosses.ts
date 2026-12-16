@@ -70,7 +70,7 @@ const DR = {
 } as const;
 
 /** The bucket ladder: from its sprocket at the bow down and forward to the scoop. */
-const LADDER_TOP = [0.12, 0.42, 0.08] as const;
+const LADDER_TOP = [0.12, 0.42, 0.05] as const;
 const LADDER_DY = -0.36;
 const LADDER_DZ = 0.29;
 const LADDER_LEN = Math.hypot(LADDER_DY, LADDER_DZ);
@@ -87,7 +87,7 @@ export function buildDredger(): ModelDef {
   const boom = b.joint('boom', hull, LADDER_TOP[0], LADDER_TOP[1], LADDER_TOP[2]);
   const buckets = b.joint('buckets', boom, LADDER_TOP[0], LADDER_TOP[1], LADDER_TOP[2]);
   const mast = b.joint('mast', hull, 0, 0.38, -0.17);
-  const crown = b.joint('crown', mast, 0, 0.66, -0.17);
+  const crown = b.joint('crown', mast, 0, 0.58, -0.17);
   const drips = b.joint('drips', hull, 0, 0.17, 0);
   const crk = b.joint('crack', hull, 0, 0.28, -0.04);
 
@@ -159,13 +159,13 @@ export function buildDredger(): ModelDef {
   }
 
   // The gantry mast: an iron pole and a yard, stays to the deck and a hoist to the ladder.
-  b.cyl(mast, C.iron, { at: [0, 0.52, -0.17], size: [0.045, 0.3, 0.045] }, 0.4, 0.5, 6);
-  b.box(mast, C.wood, { at: [0, 0.6, -0.17], size: [0.3, 0.028, 0.028] });
+  b.cyl(mast, C.iron, { at: [0, 0.48, -0.17], size: [0.05, 0.22, 0.05] }, 0.4, 0.5, 6);
+  b.box(mast, C.wood, { at: [0, 0.53, -0.17], size: [0.34, 0.03, 0.03] });
   for (const sx2 of [-1, 1]) {
     b.tube(
       mast,
       C.rope,
-      [sx2 * 0.14, 0.6, -0.17, sx2 * 0.2, 0.39, -0.29],
+      [sx2 * 0.16, 0.53, -0.17, sx2 * 0.2, 0.39, -0.29],
       0.008,
       { at: [0, 0, 0] },
       4,
@@ -174,20 +174,20 @@ export function buildDredger(): ModelDef {
   b.tube(
     mast,
     C.rope,
-    [0, 0.64, -0.15, 0.06, 0.55, 0.0, sx, 0.33, 0.17],
+    [0, 0.56, -0.15, 0.06, 0.5, 0.0, sx, 0.33, 0.14],
     0.008,
     { at: [0, 0, 0] },
     4,
   );
   // The crown: a bone ring with five spikes round one lookout eye.
-  b.ring(crown, C.bone, { at: [0, 0.66, -0.17] }, 0.07, 0.016, 10);
+  b.ring(crown, C.bone, { at: [0, 0.58, -0.17] }, 0.08, 0.018, 10);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * TAU + 0.3;
     b.cyl(
       crown,
       i % 2 ? C.bone : C.whitewash,
       {
-        at: [Math.sin(a) * 0.075, 0.69, -0.17 + Math.cos(a) * 0.075],
+        at: [Math.sin(a) * 0.085, 0.61, -0.17 + Math.cos(a) * 0.085],
         size: [0.03, 0.065, 0.03],
         rot: [Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.35],
       },
@@ -196,7 +196,7 @@ export function buildDredger(): ModelDef {
       4,
     );
   }
-  b.ball(crown, C.drownedEye, { at: [0, 0.68, -0.17], size: 0.06, glow: 'eye', power: EYE }, 0);
+  b.ball(crown, C.drownedEye, { at: [0, 0.6, -0.17], size: 0.08, glow: 'eye', power: EYE }, 0);
 
   // Drips off the hull's lip.
   for (let i = 0; i < 6; i++) {
@@ -691,7 +691,7 @@ export function buildSinger(): ModelDef {
   for (const x of [-0.035, 0.035]) {
     b.ball(hood, C.drownedEye, { at: [x, 0.455, 0.11], size: 0.035, glow: 'eye', power: EYE }, 0);
   }
-  // Long thin arms hanging open at its sides, bone fingers spread.
+  // Long thin arms raised to the sky in a V, bone fingers spread: the Choir's sign.
   for (const [j, s] of [
     [armL, -1],
     [armR, 1],
@@ -699,7 +699,7 @@ export function buildSinger(): ModelDef {
     b.tube(
       j,
       C.drownedBody,
-      [s * 0.08, 0.39, 0.01, s * 0.15, 0.31, 0.04, s * 0.18, 0.19, 0.07],
+      [s * 0.08, 0.39, 0.01, s * 0.16, 0.47, 0.03, s * 0.23, 0.58, 0.05],
       0.02,
       { at: [0, 0, 0] },
       5,
@@ -709,12 +709,12 @@ export function buildSinger(): ModelDef {
         j,
         C.bone,
         {
-          at: [s * (0.185 + f * 0.012), 0.15, 0.07 + f * 0.015],
-          size: [0.02, 0.08, 0.02],
-          rot: [-f * 0.25, 0, s * 0.25],
+          at: [s * (0.24 + f * 0.012), 0.615, 0.05 + f * 0.015],
+          size: [0.02, 0.07, 0.02],
+          rot: [-f * 0.25, 0, -s * (0.5 + f * 0.15)],
         },
-        0.5,
         0,
+        0.5,
         4,
       );
     }
