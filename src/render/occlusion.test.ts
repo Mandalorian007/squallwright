@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TileKind } from '../rules/types';
 import { boardQuery } from './board-query';
 import { BoardModel, newTileView, newUnitView, type UnitView } from './model';
-import { Occlusion, type UnitBox } from './occlusion';
+import { Occlusion, previewTouched, type UnitBox } from './occlusion';
 
 const PITCH = (30 * Math.PI) / 180;
 
@@ -86,5 +86,66 @@ describe('occlusion', () => {
     const o2 = new Occlusion(clear, boardQuery(clear));
     settle(o2);
     expect(Math.max(...o2.tileFade)).toBe(0);
+  });
+
+  it('never fades a unit the armed ability can target, or one the preview touches', () => {
+    const m = board([]);
+    unit(m, 'w', 3, 3, 'wright');
+    unit(m, 'b', 4, 4, 'drowned');
+    const o = new Occlusion(m, boardQuery(m));
+    // A tall wright behind a beetle: the beetle in front fades.
+    const tall = (u: UnitView, out: UnitBox): boolean => {
+      box(u, out);
+      out.y1 = u.side === 'wright' ? 1.6 : 0.9;
+      return true;
+    };
+    o.update(0.05, PITCH, tall, null);
+    expect(o.unitFade[1]).toBe(1);
+    // Aiming at the beetle keeps it solid.
+    o.keepTiles = [{ x: 4, y: 4 }];
+    o.update(0.05, PITCH, tall, null);
+    expect(o.unitFade[1]).toBe(0);
+    o.keepTiles = null;
+    o.keepIds = new Set(['b']);
+    o.update(0.05, PITCH, tall, null);
+    expect(o.unitFade[1]).toBe(0);
+    o.keepIds = null;
+    o.update(0.05, PITCH, tall, null);
+    expect(o.unitFade[1]).toBe(1);
+  });
+
+  it('lists the units a preview hurts, moves, freezes or removes', () => {
+    const m = board([]);
+    const a = unit(m, 'a', 1, 1, 'drowned');
+    a.hp = 2;
+    const b = unit(m, 'b', 2, 2, 'drowned');
+    b.hp = 2;
+    const c = unit(m, 'c', 3, 3, 'drowned');
+    c.hp = 2;
+    const d = unit(m, 'd', 4, 4, 'drowned');
+    d.hp = 2;
+    const e = unit(m, 'e', 5, 5, 'drowned');
+    e.hp = 2;
+    const after = [
+      { id: 'a', hp: 2, x: 1, y: 1, frozen: false },
+      { id: 'b', hp: 1, x: 2, y: 2, frozen: false },
+      { id: 'c', hp: 2, x: 3, y: 4, frozen: false },
+      { id: 'd', hp: 2, x: 4, y: 4, frozen: true },
+    ];
+    expect([...previewTouched(m.units, after)].sort()).toEqual(['b', 'c', 'd', 'e']);
+    expect(previewTouched(m.units, undefined).size).toBe(0);
+  });
+
+  it('fades terrain, never a unit, for a tutorial cue tile', () => {
+    const m = board([[4, 5]]);
+    unit(m, 'w', 4, 4, 'wright');
+    const o = new Occlusion(m, boardQuery(m));
+    for (let i = 0; i < 10; i++) o.update(0.05, PITCH, box, [{ x: 3, y: 3 }]);
+    expect(o.unitFade[0]).toBe(0);
+    // The same tile as an intent's hit fades the wright standing in front of it.
+    const b = unit(m, 'b', 0, 3, 'drowned');
+    b.intent = { kind: 'lob', x: 3, y: 3, damage: 1 };
+    o.update(0.05, PITCH, box, null);
+    expect(o.unitFade[0]).toBe(1);
   });
 });
