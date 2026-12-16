@@ -9,8 +9,10 @@ import {
   abilitiesOf,
   canStillAct,
   flowHint,
+  helpLine,
   highlightOf,
   NO_SELECTION,
+  nextWright,
   reachOf,
   resolveTap,
   type Selection,
@@ -152,8 +154,14 @@ describe('battle-model: the command flow (input2)', () => {
     if (first.kind !== 'arm') throw new Error('expected arm');
     const miss = resolveTap(s, legal, first.sel, { kind: 'tile', x: 7, y: 7 }, 'touch');
     expect(miss).toMatchObject({ kind: 'select', sel: { unit: 'osric', armed: null } });
-    // Unarmed, the same miss lets the wright go.
-    expect(resolveTap(s, legal, osric, { kind: 'tile', x: 7, y: 7 }, 'touch')).toMatchObject({
+    // Unarmed, the same miss keeps the wright and says why (input3): it still has things to do.
+    expect(resolveTap(s, legal, osric, { kind: 'tile', x: 7, y: 7 }, 'touch')).toEqual({
+      kind: 'miss',
+      ability: null,
+    });
+    // A wright with nothing left lets go, as before.
+    const spent = legal.filter((a) => !('unit' in a) || a.unit !== 'osric');
+    expect(resolveTap(s, spent, osric, { kind: 'tile', x: 7, y: 7 }, 'touch')).toMatchObject({
       kind: 'select',
       sel: NO_SELECTION,
     });
@@ -217,6 +225,67 @@ describe('battle-model: the command flow (input2)', () => {
     expect(flowHint(s, none, NO_SELECTION, 'touch', name)).toBe(
       'No wright can do more. End the turn.',
     );
+  });
+
+  it('once a wright is spent, the command line names who is left', () => {
+    const left = legal.filter((a) => !('unit' in a) || a.unit !== 'wren');
+    expect(flowHint(s, left, NO_SELECTION, 'touch', name)).toBe(
+      'Tap Osric or Hesper: both can still act.',
+    );
+    const wren: Selection = { unit: 'wren', ability: null, armed: null };
+    expect(flowHint(s, left, wren, 'touch', name)).toBe('Tap Osric or Hesper next.');
+    expect(nextWright(left, wren)).toBe('osric');
+    expect(nextWright(left, NO_SELECTION)).toBe('osric');
+    expect(nextWright(left, { unit: 'osric', ability: null, armed: null })).toBeNull();
+    const last = left.filter((a) => !('unit' in a) || a.unit !== 'osric');
+    expect(flowHint(s, last, NO_SELECTION, 'mouse', name, (u) => `the ${u}`)).toBe(
+      'Click the hesper: they can still act.',
+    );
+  });
+
+  it('the help line always carries an instruction, cue or no cue', () => {
+    const wren: Selection = { unit: 'wren', ability: null, armed: null };
+    const base = {
+      rewind: false,
+      note: null,
+      hint: 'Tap a lit tile to move.',
+      cue: null,
+      fresh: false,
+      sel: wren,
+      live: true,
+      deploy: null,
+      device: 'touch' as const,
+    };
+    const note = { id: 'intents', text: 'Orange shows the strikes.', dismiss: 'onTap' as const };
+    const task = {
+      id: 'move',
+      text: 'Tap a lit tile to move there.',
+      dismiss: 'onAction' as const,
+    };
+    expect(helpLine(base)).toEqual({ text: base.hint, more: false });
+    // A note has the line when it arrives, and while no wright is in hand.
+    expect(helpLine({ ...base, cue: note, fresh: true })).toEqual({ text: note.text, more: true });
+    expect(helpLine({ ...base, cue: note, sel: NO_SELECTION })).toEqual({
+      text: note.text,
+      more: true,
+    });
+    // The player tapped on with a wright picked: the command line is back.
+    expect(helpLine({ ...base, cue: note })).toEqual({ text: base.hint, more: false });
+    // Nothing else to say (the Drowned's go): the note stays.
+    expect(helpLine({ ...base, cue: note, hint: null }).text).toBe(note.text);
+    // An instruction keeps the line, except while a tap waits for Confirm.
+    expect(helpLine({ ...base, cue: task }).text).toBe(task.text);
+    const armed = { ...wren, armed: reachMove('wren') };
+    expect(helpLine({ ...base, cue: task, sel: armed }).text).toBe(base.hint);
+    expect(helpLine({ ...base, cue: task, sel: armed, device: 'mouse' }).text).toBe(task.text);
+    // "End the turn" yields while a wright with something left is in hand.
+    const end = { id: 'endTurn', text: 'End the turn.', dismiss: 'onAction' as const };
+    expect(helpLine({ ...base, cue: end }).text).toBe(base.hint);
+    expect(helpLine({ ...base, cue: end, live: false }).text).toBe(end.text);
+    // A miss and a waiting rewind come first.
+    expect(helpLine({ ...base, cue: note, fresh: true, note: 'No.' }).text).toBe('No.');
+    expect(helpLine({ ...base, rewind: true }).text).toMatch(/^Tap Rewind turn again/);
+    expect(helpLine({ ...base, cue: note, hint: null, deploy: 'Swap.' }).text).toBe('Swap.');
   });
 
   function reachMove(unit: string): Action {
