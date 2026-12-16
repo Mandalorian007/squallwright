@@ -49,14 +49,16 @@ import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState, Preview } from '../rules/types';
-import { ABILITY_NAME, DEPLOY_HELP, type HudExtra, type HudLayer } from '../ui';
+import { ABILITY_NAME, DEPLOY_HELP, type HudExtra, type HudLayer, WRIGHT_NAME } from '../ui';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
   abilitiesOf,
   actionUnder,
   type Controller,
+  canStillAct,
   findLegal,
   flowHint,
+  helpLine,
   highlightOf,
   NO_SELECTION,
   reachOf,
@@ -355,9 +357,15 @@ export function createBattleScene(
   }
 
   const abilityName = (a: NonNullable<Selection['ability']>): string => ABILITY_NAME[a] ?? a;
+  const wrightName = (id: string): string => (WRIGHT_NAME as Record<string, string>)[id] ?? id;
 
   /** Mirror the selection on the board and HUD; preview the armed action from the cache. */
   let missNote: string | null = null;
+  // The cue on screen arrived with the last change: a note keeps the line until the next tap.
+  let cueFresh = false;
+
+  // The select zoom is on: dropping the selection undoes it.
+  let selectZoomed = false;
 
   function applySelection(next: Selection, focus = true) {
     const was = sel.unit;
@@ -367,13 +375,22 @@ export function createBattleScene(
     showCommand();
     const preview = sel.armed ? controller.preview(sel.armed) : null;
     showPreview(preview);
+    cueFresh = false;
     stepTutorial(preview && sel.armed?.type !== 'move' ? preview : null);
     showHelp();
     // The select zoom is for phones (D-012); a mouse player has the room, and a camera easing
     // under the pointer would move the next click.
     if (focus && sel.unit && sel.unit !== was && lastDevice !== 'mouse') {
       const u = unitById(state(), sel.unit);
-      if (u) render.camera.focus({ x: u.x, y: u.y }, 1.5);
+      if (u) {
+        render.camera.focus({ x: u.x, y: u.y }, 1.5);
+        selectZoomed = true;
+      }
+    } else if (selectZoomed && !sel.unit) {
+      // The wright is done or put down: give the whole board back, so the prompt that names
+      // the next wright points at one the player can see (input3; portrait crops the sides).
+      render.camera.focus(null);
+      selectZoomed = false;
     }
   }
 
@@ -400,6 +417,7 @@ export function createBattleScene(
   function showCue(next: TutorialCue | null) {
     if (next === cue) return;
     cue = next;
+    cueFresh = true;
     const h = cue?.highlight;
     render.highlight?.(h?.tiles ?? null, h?.unit ?? null);
     ui.highlight?.(h?.hudPart ?? null);
@@ -412,23 +430,27 @@ export function createBattleScene(
   function showHelp() {
     const s = state();
     const device = lastDevice === 'mouse' ? 'mouse' : 'touch';
-    const hint = opts.bot ? null : flowHint(s, legal(), sel, device, abilityName);
+    const L = legal();
+    const hint = opts.bot ? null : flowHint(s, L, sel, device, abilityName, wrightName);
     // Why the last tap did nothing, until the next thing happens.
     const note = missNote;
     missNote = null;
-    const waits = rewindArmed || note !== null || (sel.armed && lastDevice !== 'mouse');
-    const line = rewindArmed
-      ? 'Tap Rewind turn again to run the turn back.'
-      : note
-        ? note
-        : sel.armed && hint
-          ? hint
-          : (cue?.text ?? (s.battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : hint));
+    const { text: line, more } = helpLine({
+      rewind: rewindArmed,
+      note,
+      hint,
+      cue,
+      fresh: cueFresh,
+      sel,
+      live: sel.unit !== null && canStillAct(L).includes(sel.unit),
+      deploy: s.battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : null,
+      device,
+    });
     ui.setHelp(
       // A mouse player clicks (critic C16): the lines are written for a finger.
       line && lastDevice === 'mouse' && !COARSE ? forMouse(line) : line,
       // A tutorial note goes on a tap: the line says so ("Next").
-      !waits && cue?.dismiss === 'onTap',
+      more,
     );
   }
 
@@ -538,8 +560,14 @@ export function createBattleScene(
         audio.cue(r.cue);
         break;
       case 'miss':
-        missNote = `${abilityName(r.ability)} can't reach there. Tap a marked tile, or Cancel.`;
+        missNote =
+          r.ability !== null
+            ? `${abilityName(r.ability)} can't reach there. Tap a marked tile, or Cancel.`
+            : reachOf(legal(), sel.unit!).length > 0
+              ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
+              : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
         showHelp();
+        ui.nudgeHelp();
         audio.cue('invalid');
         break;
       case 'arm':
@@ -619,7 +647,16 @@ export function createBattleScene(
         } else if (targetsOf(L, i.unit, ability as never).length > 0) {
           applySelection({ unit: i.unit, ability: ability as never, armed: null });
           audio.cue('select');
-        } else audio.cue('invalid');
+        } else {
+          // No target from here: say so (input3: no tap goes unanswered).
+          missNote =
+            reachOf(L, i.unit).length > 0
+              ? `${abilityName(ability as never)} has no target from here. Move first, or pick another.`
+              : `${abilityName(ability as never)} has no target from here.`;
+          showHelp();
+          ui.nudgeHelp();
+          audio.cue('invalid');
+        }
         break;
       }
       case 'cancel':
@@ -691,6 +728,12 @@ export function createBattleScene(
         // The Move button: back to the lit tiles, whatever was aimed.
         if (gameInputLocked() || sel.unit === null) break;
         if (reachOf(legal(), sel.unit).length === 0) {
+          const u = unitById(state(), sel.unit);
+          missNote = u?.moved
+            ? `${wrightName(sel.unit)} has moved. Pick an ability, or Cancel.`
+            : `${wrightName(sel.unit)} can't move from here.`;
+          showHelp();
+          ui.nudgeHelp();
           audio.cue('invalid');
           break;
         }

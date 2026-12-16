@@ -178,7 +178,11 @@ describe('HUD', () => {
 
     hud.setSelection({ unit: 'wren', ability: 'bolt' });
     expect(bolt.hasAttribute('data-aiming')).toBe(true);
-    expect(bolt.textContent).toMatch(/Aiming/);
+    // Armed, the button is the ability's panel (input3): numbers, effect, what to tap.
+    expect(q('.sw-abil__who')?.textContent).toBe('Wren: aiming Bolt');
+    expect(bolt.textContent).toMatch(/2 damage · range 4/);
+    expect(bolt.textContent).toMatch(/Bolt a tile and its water/);
+    expect(bolt.textContent).toMatch(/Tap a marked tile/);
     expect(move?.getAttribute('aria-pressed')).toBe('false');
     move?.click();
     expect(extras.map((e) => e.kind)).toEqual(['move']);
@@ -199,7 +203,60 @@ describe('HUD', () => {
     expect(bolt.disabled).toBe(true);
     expect(bolt.textContent).toMatch(/No target from here/);
     expect(move?.disabled).toBe(true);
+    // Off, not silent: the rail hears the tap and asks the scene, which says why (input3).
+    extras.length = 0;
+    q('.sw-abil')?.dispatchEvent(
+      new MouseEvent('click', { clientX: 0, clientY: 0, bubbles: true }),
+    );
+    expect(extras.map((e) => e.kind)).toEqual(['move']);
     expect(q('.sw-abil__who')?.textContent).toBe('Wren: can act');
+  });
+
+  it('a waiting target turns the armed ability into the outcome, in words (input3)', () => {
+    const rules = createRules(loadContent());
+    const act = rules
+      .legalActions(state)
+      .find((a) => a.type === 'ability' && rules.previewAction(state, a).summary.kills > 0);
+    if (act?.type !== 'ability') throw new Error('no killing ability in situation 4');
+    hud.setSelection({ unit: act.unit, ability: act.ability });
+    hud.setCommand({ canMove: true, usable: [act.ability], confirm: act.ability });
+    hud.showPreview(rules.previewAction(state, act));
+    const btn = q<HTMLButtonElement>('.sw-abtn[data-pending]');
+    expect(btn).toBeTruthy();
+    expect(btn?.getAttribute('aria-pressed')).toBe('true');
+    expect(btn?.textContent).toMatch(/Kills the |kills the /);
+    expect(btn?.textContent).toMatch(/Confirm, or tap another tile/);
+    expect(q<HTMLButtonElement>('button.sw-abil__confirm')?.hidden).toBe(false);
+    // Stepping back to aiming brings the effect line back.
+    hud.setCommand({ canMove: true, usable: [act.ability], confirm: null });
+    hud.showPreview(null);
+    expect(q('.sw-abtn[data-pending]')).toBeNull();
+    expect(q('.sw-abtn[data-aiming]')?.textContent).toMatch(/Tap a marked tile/);
+  });
+
+  it('the help line can be nudged when a tap changes nothing else (input3)', () => {
+    hud.setHelp("Bolt can't reach there.");
+    hud.nudgeHelp();
+    expect(q('.sw-read')?.hasAttribute('data-nudge')).toBe(true);
+  });
+
+  it('the card of the next wright that can act is pointed at (input3)', () => {
+    const next = () => q('.sw-wcard[data-next]')?.textContent ?? null;
+    // Nobody picked: the first wright.
+    expect(next()).toMatch(/^Wren/);
+    // A wright with something left in hand: no pointer.
+    hud.setSelection({ unit: 'wren', ability: null });
+    expect(next()).toBeNull();
+    // Wren has acted and is still picked: the pointer moves on.
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    const acted = b.units.map((u) => (u.id === 'wren' ? { ...u, acted: true } : u));
+    hud.sync({ ...state, battle: { ...b, units: acted } });
+    expect(next()).toMatch(/^Osric/);
+    // Everyone spent: nothing to point at.
+    const done = b.units.map((u) => (u.side === 'wright' ? { ...u, acted: true } : u));
+    hud.sync({ ...state, battle: { ...b, units: done } });
+    expect(next()).toBeNull();
   });
 
   it('openPause opens the pause panel as the Pause button does', () => {

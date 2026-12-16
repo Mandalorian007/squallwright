@@ -91,8 +91,8 @@ function harness(tutorial: Tutorial, map = 'millrace', seed = 'tut') {
 type H = ReturnType<typeof harness>;
 
 /**
- * Turn 1 of Millrace (seed 'tut'), as a first player might: read the notes, then Hesper steps out
- * of the gust line, Osric blows the shore beetle into the chasm, Wren stands on the spawn mark and
+ * Turn 1 of Millrace (seed 'tut'), as a first player might: read the notes, then Hesper steps
+ * aside, Osric blows the shore beetle into the chasm, Wren stands on the spawn mark and
  * bolts the race, which chains to the beetle wading at the mill, and the turn ends.
  */
 function playTurnOne(h: H, opts: { readNotes: boolean }) {
@@ -104,8 +104,8 @@ function playTurnOne(h: H, opts: { readNotes: boolean }) {
   ids.push(h.dispatch({ type: 'move', unit: 'hesper', x: 4, y: 6 })?.id);
   ids.push(h.select('osric')?.id);
   ids.push(h.choose('gust')?.id);
-  ids.push(h.aim(4, 5)?.id);
-  ids.push(h.dispatch({ type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 5 })?.id);
+  ids.push(h.aim(5, 5)?.id);
+  ids.push(h.dispatch({ type: 'ability', unit: 'osric', ability: 'gust', x: 5, y: 5 })?.id);
   ids.push(h.select('wren')?.id);
   ids.push(h.dispatch({ type: 'move', unit: 'wren', x: 1, y: 4 })?.id);
   ids.push(h.choose('bolt')?.id);
@@ -253,6 +253,8 @@ describe('tutorial on Millrace', () => {
     const t = createTutorial();
     const h = harness(t);
     h.start();
+    // Hesper deploys by the race (the default puts her a row back): she swaps with Osric.
+    h.dispatch({ type: 'deploy', unit: 'hesper', x: 4, y: 5 });
     h.dispatch({ type: 'confirmDeploy' });
     for (let i = 0; i < 4; i++) h.tap();
     h.select('hesper');
