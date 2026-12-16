@@ -57,7 +57,13 @@ export class Backdrop {
     // Headlands rise out of the sea fog; sunk a little in a half-tall view.
     const sink = (1 - k) * 2;
     for (let i = 0; i < HEADLANDS.length; i++) {
-      const [al, back, hw, h, dp] = HEADLANDS[i]!;
+      // Index, not destructure: an array pattern runs the iterator protocol (a per-frame object).
+      const r = HEADLANDS[i]!;
+      const al = r[0];
+      const back = r[1];
+      const hw = r[2];
+      const h = r[3];
+      const dp = r[4];
       const y = SEA_Y - sink;
       d.mesh(
         a.cube,
@@ -76,7 +82,12 @@ export class Backdrop {
       );
     }
     for (let i = 0; i < BANKS.length; i++) {
-      const [al, back, y, hw, hh] = BANKS[i]!;
+      const r = BANKS[i]!;
+      const al = r[0];
+      const back = r[1];
+      const y = r[2];
+      const hw = r[3];
+      const hh = r[4];
       d.mesh(
         a.ball,
         a.ghost,
