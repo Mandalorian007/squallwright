@@ -105,6 +105,13 @@
       </div>
     </main>
     <noscript>Stormwright needs JavaScript and a browser with WebGPU.</noscript>
+    <!-- The page guards CSS cannot do (no long-press menu, selection or two-finger page moves),
+         before the game boots. src/game/mobile.ts. -->
+    <script type="module">
+      import { guardPage } from './src/game/mobile.ts';
+
+      guardPage();
+    </script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

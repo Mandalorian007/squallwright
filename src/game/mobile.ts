@@ -19,6 +19,7 @@
  *   onForeground(fn)      it is back
  *   keepSaved(store)      flush a save store (anything with `flush()`) on every background
  *   savedRun()            the title's Continue: is a run saved, and its label if it wrote one
+ *   guardPage()           the page guards CSS cannot do (index.html runs it before the game boots)
  */
 import type { HostInsets, HostLifecycle, HostSafeArea } from '@thunderclap-engine/engine/host';
 import {
@@ -229,6 +230,50 @@ export function continueLabel(run: SavedRun): string {
   return run.label ? `Continue · ${run.label}` : 'Continue';
 }
 
+// ---------------------------------------------------------------------------------------------
+// Page guards: what CSS cannot stop. index.html calls this once, before the game boots.
+
+/** True for an element the player may type in (selection and the menu stay theirs there). */
+function editable(target: EventTarget | null): boolean {
+  const el = target as Element | null;
+  if (!el || typeof el.closest !== 'function') return false;
+  return el.closest('input, textarea, select, [contenteditable="true"]') !== null;
+}
+
+let unguard: (() => void) | null = null;
+
+/**
+ * Stops the browser acting on the page (D-012), on top of the CSS in index.html and the engine's
+ * zoom block (pinch, double-tap, ctrl+wheel):
+ *   - the long-press and right-click menu (Android shows it on a long press, which is "hold to
+ *     see through"), and text selection and drags starting outside a text field;
+ *   - a two-finger move on the page (iOS Safari ignores `user-scalable=no`): the game reads
+ *     its own pinch from pointer events, which this does not touch.
+ * Idempotent; returns the undo.
+ */
+export function guardPage(doc: Document = document): () => void {
+  if (unguard) return unguard;
+  const block = (e: Event) => {
+    if (!editable(e.target)) e.preventDefault();
+  };
+  const multiTouch = (e: TouchEvent) => {
+    if (e.touches.length > 1 && e.cancelable) e.preventDefault();
+  };
+  doc.addEventListener('contextmenu', block);
+  doc.addEventListener('selectstart', block);
+  doc.addEventListener('dragstart', block);
+  doc.addEventListener('touchmove', multiTouch, { passive: false });
+  const off = () => {
+    doc.removeEventListener('contextmenu', block);
+    doc.removeEventListener('selectstart', block);
+    doc.removeEventListener('dragstart', block);
+    doc.removeEventListener('touchmove', multiTouch);
+    unguard = null;
+  };
+  unguard = off;
+  return off;
+}
+
 /** Test seam: forget the cached page facets and drop every resize listener. */
 export function resetMobileForTests(): void {
   detachResize?.();
@@ -236,4 +281,5 @@ export function resetMobileForTests(): void {
   resizeFns.clear();
   safeArea = null;
   lifecycle = null;
+  unguard?.();
 }

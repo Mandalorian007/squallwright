@@ -133,3 +133,28 @@ describe('Continue', () => {
     expect(run && continueLabel(run)).toBe('Continue');
   });
 });
+
+describe('page guards', () => {
+  it('blocks the menu, selection and drags outside text fields, once', async () => {
+    const { guardPage } = await import('./mobile');
+    const off = guardPage();
+    expect(guardPage()).toBe(off);
+    const div = document.createElement('div');
+    const input = document.createElement('input');
+    document.body.append(div, input);
+    for (const type of ['contextmenu', 'selectstart', 'dragstart']) {
+      const onDiv = new Event(type, { bubbles: true, cancelable: true });
+      div.dispatchEvent(onDiv);
+      expect(onDiv.defaultPrevented).toBe(true);
+      const onInput = new Event(type, { bubbles: true, cancelable: true });
+      input.dispatchEvent(onInput);
+      expect(onInput.defaultPrevented).toBe(false);
+    }
+    off();
+    const after = new Event('contextmenu', { bubbles: true, cancelable: true });
+    div.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+    div.remove();
+    input.remove();
+  });
+});
