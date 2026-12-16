@@ -37,8 +37,18 @@ export interface AllocSite {
   bytesPerFrame: number;
 }
 
+/**
+ * Who the row stands for (the D-025 decision): `player` rows are what a player runs (title, run,
+ * a battle waiting on the player, each boss map with no bot) and are the only ones gated; `bot`
+ * rows add the dev bot's thinking (a worst case) and `dev` rows are staged dev scenes: both only
+ * flag a breach.
+ */
+export type RowKind = 'player' | 'bot' | 'dev';
+
 export interface Row {
   scene: string;
+  /** Default `player` (rows written before the kinds existed). */
+  kind?: RowKind;
   viewport: string;
   dpr: number;
   phone: boolean;
@@ -92,16 +102,21 @@ export function verdict(row: Row, cfg: Pick<PerfConfig, 'gate' | 'flags'>): Verd
     fail.push('no frames measured');
     return { fail, flags };
   }
-  const gated = cfg.gate.throttles.includes(row.throttle) && (row.phone || !cfg.gate.phoneOnly);
-  if (gated && w.frame.p95 > cfg.gate.p95Ms) {
-    fail.push(`p95 ${f1(w.frame.p95)} ms > ${cfg.gate.p95Ms} ms at ${row.throttle}x`);
+  const kind = row.kind ?? 'player';
+  const held = cfg.gate.throttles.includes(row.throttle) && (row.phone || !cfg.gate.phoneOnly);
+  const breach: string[] = [];
+  if (held && w.frame.p95 > cfg.gate.p95Ms) {
+    breach.push(`p95 ${f1(w.frame.p95)} ms > ${cfg.gate.p95Ms} ms at ${row.throttle}x`);
   }
   const share = long33Share(w);
-  if (gated && share > cfg.gate.long33Share) {
-    fail.push(
+  if (held && share > cfg.gate.long33Share) {
+    breach.push(
       `${pct(share)} of frames over 33 ms > ${pct(cfg.gate.long33Share)} at ${row.throttle}x`,
     );
   }
+  // Only player rows gate; a bot or dev row over the line is worth a look, not a failure.
+  if (kind === 'player') fail.push(...breach);
+  else for (const b of breach) flags.push(`${b} (${kind} row, not gated)`);
   if (w.long33 > 0) flags.push(`${w.long33} warm frame(s) over 33 ms`);
   const budget = cfg.flags.allocBytesPerFrame;
   if (w.precise) {
@@ -141,13 +156,13 @@ export function markdown(rows: Row[], cfg: PerfConfig, meta: Record<string, stri
   for (const [k, v] of Object.entries(meta)) out.push(`- ${k}: ${v}`);
   out.push(
     `- windows: cold ${cfg.coldMs} ms (from load, driver on), warm-up ${cfg.warmupMs} ms, measured ${cfg.measureMs} ms`,
-    `- gate: warm p95 ≤ ${cfg.gate.p95Ms} ms and at most ${pct(cfg.gate.long33Share)} of frames over 33 ms, at ${cfg.gate.throttles.join('/')}x CPU throttle${cfg.gate.phoneOnly ? ' on phone viewports' : ''}${cfg.gate.failOnAlloc ? '; allocation over budget fails' : ''}`,
+    `- gate (player rows only; bot and dev rows flag): warm p95 ≤ ${cfg.gate.p95Ms} ms and at most ${pct(cfg.gate.long33Share)} of frames over 33 ms, at ${cfg.gate.throttles.join('/')}x CPU throttle${cfg.gate.phoneOnly ? ' on phone viewports' : ''}${cfg.gate.failOnAlloc ? '; allocation over budget fails' : ''}`,
     `- flags: allocation over ${cfg.flags.allocBytesPerFrame} B/frame, heap growth over ${cfg.flags.heapGrowthKB} KB, cold frames over ${cfg.flags.hitchMs} ms`,
     '',
     'Load is the 1-minute load average when the row started. p50/p95/>33 ms read the warm window; KB/frame is update plus render allocation (means). First frame is navigation to the scene first drawn, in the page clock. Frame, CPU and GPU columns are mean / p95 / max ms over the warm window. Alloc is mean / p95 bytes per frame in the update and render phases (GC-free frames). GPU is from the warm-up (timestamp queries; `(q)` marks queue timing), since its readbacks allocate. Heap is the JS heap after a forced GC on each side of the warm window: growth there is retained, not JIT warm-up.',
     '',
-    '| scene | viewport | cpu | load | p50 ms | p95 ms | >33 ms | KB/frame | first frame ms | frame ms | >33 | update ms | render ms | GPU ms | alloc upd B | alloc ren B | heap KB | cold max ms (>33) | verdict |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| scene | kind | viewport | cpu | load | p50 ms | p95 ms | >33 ms | KB/frame | first frame ms | frame ms | >33 | update ms | render ms | GPU ms | alloc upd B | alloc ren B | heap KB | cold max ms (>33) | verdict |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
   );
   for (const r of rows) {
     const w = r.warm;
@@ -155,7 +170,7 @@ export function markdown(rows: Row[], cfg: PerfConfig, meta: Record<string, stri
     const status = v.fail.length > 0 ? '**FAIL**' : v.flags.length > 0 ? 'flag' : 'ok';
     const gpu = w?.gpuMs ? `${cell(w.gpuMs, 2)}${w.gpuSource === 'queue' ? ' (q)' : ''}` : '–';
     out.push(
-      `| ${r.scene} | ${r.viewport}@${r.dpr} | ${r.throttle}x | ${r.loadAvg?.toFixed(1) ?? '–'} | ${w ? f1(w.frame.p50) : '–'} | ${w ? f1(w.frame.p95) : '–'} | ${w ? pct(long33Share(w)) : '–'} | ${w ? (kbPerFrame(w)?.toFixed(1) ?? '–') : '–'} | ${r.firstFrameMs != null ? r.firstFrameMs.toFixed(0) : '–'} | ${cell(w?.frame)} | ${w?.long33 ?? '–'} | ${cell(w?.updateMs, 2)} | ${cell(w?.renderMs, 2)} | ${gpu} | ${bytes(w?.allocUpdate, w?.precise)} | ${bytes(w?.allocRender, w?.precise)} | ${r.heapStartKB.toFixed(0)} → ${r.heapEndKB.toFixed(0)} | ${r.cold ? `${f1(r.cold.frame.max)} (${r.cold.long33})` : '–'} | ${status} |`,
+      `| ${r.scene} | ${r.kind ?? 'player'} | ${r.viewport}@${r.dpr} | ${r.throttle}x | ${r.loadAvg?.toFixed(1) ?? '–'} | ${w ? f1(w.frame.p50) : '–'} | ${w ? f1(w.frame.p95) : '–'} | ${w ? pct(long33Share(w)) : '–'} | ${w ? (kbPerFrame(w)?.toFixed(1) ?? '–') : '–'} | ${r.firstFrameMs != null ? r.firstFrameMs.toFixed(0) : '–'} | ${cell(w?.frame)} | ${w?.long33 ?? '–'} | ${cell(w?.updateMs, 2)} | ${cell(w?.renderMs, 2)} | ${gpu} | ${bytes(w?.allocUpdate, w?.precise)} | ${bytes(w?.allocRender, w?.precise)} | ${r.heapStartKB.toFixed(0)} → ${r.heapEndKB.toFixed(0)} | ${r.cold ? `${f1(r.cold.frame.max)} (${r.cold.long33})` : '–'} | ${status} |`,
     );
   }
   const notes = rows

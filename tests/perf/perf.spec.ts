@@ -13,13 +13,19 @@ let order = 0;
 for (const scene of cfg.scenes) {
   for (const vp of cfg.viewports) {
     for (const throttle of cfg.throttles) {
-      const n = order++;
-      test(`${scene.id} ${vp.id}@${vp.dpr} ${throttle}x`, async ({ browser, baseURL }) => {
-        const row = await measure(browser, baseURL ?? '/', scene, vp, throttle, cfg);
-        writeRow(cfg, row, n);
-        const v = verdict(row, cfg);
-        expect(v.fail, [...v.fail, ...row.errors].join('; ')).toEqual([]);
-      });
+      for (let r = 0; r < cfg.repeat; r++) {
+        const n = order++;
+        const again = cfg.repeat > 1 ? ` #${r + 1}` : '';
+        test(`${scene.id} ${vp.id}@${vp.dpr} ${throttle}x${again}`, async ({
+          browser,
+          baseURL,
+        }) => {
+          const row = await measure(browser, baseURL ?? '/', scene, vp, throttle, cfg);
+          writeRow(cfg, row, n);
+          const v = verdict(row, cfg);
+          expect(v.fail, [...v.fail, ...row.errors].join('; ')).toEqual([]);
+        });
+      }
     }
   }
 }

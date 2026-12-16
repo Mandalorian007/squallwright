@@ -35,6 +35,7 @@ export async function measure(
   const errors: string[] = [];
   const row: Row = {
     scene: scene.id,
+    kind: scene.kind,
     viewport: vp.id,
     dpr: vp.dpr,
     phone: vp.phone,
@@ -118,7 +119,7 @@ export async function measure(
 
     // Warm-up: still driven; only the GPU time is kept from it.
     await start(cfg.gpuEvery);
-    await page.waitForTimeout(cfg.warmupMs);
+    await page.waitForTimeout(scene.warmupMs ?? cfg.warmupMs);
     const warmup = await stop(page);
 
     // Warm: frame times and allocations, GPU timing off. Heap after a forced GC on each side,

@@ -1,6 +1,8 @@
 /**
  * Immediate-mode drawing without allocation: one scratch Transform and one scratch params object,
- * reused for every `frame.mesh` call (the engine copies them at call time).
+ * reused for every `frame.mesh` call (the engine copies them at call time). The scratch Transform
+ * is turned only when the turn changes: every engine turn setter normalises with `Math.hypot`,
+ * which allocates per call (perf2/perf3; an upstream ask), and most meshes are unturned.
  */
 import {
   type Frame,
@@ -22,6 +24,9 @@ export class Drawer {
     castShadow: true,
     receiveShadow: true,
   };
+  /** The turn `t` holds now (a new Transform is unturned). */
+  private heldY = 0;
+  private heldTilt = 0;
 
   /** Whether the next meshes receive the sun's shadow (off for the sea and its fog sheets). */
   set receiveShadow(on: boolean) {
@@ -49,7 +54,8 @@ export class Drawer {
   ): void {
     const f = this.frame;
     if (!f) return;
-    this.t.setPosition(x, y, z).setScale(sx, sy, sz).setAxisAngle(0, 1, 0, rotY);
+    this.turnTo(rotY, 0);
+    this.t.setPosition(x, y, z).setScale(sx, sy, sz);
     const tint = this.tint;
     tint[0] = c[0]!;
     tint[1] = c[1]!;
@@ -79,15 +85,8 @@ export class Drawer {
   ): void {
     const f = this.frame;
     if (!f) return;
-    // q = qY(rotY) * qX(tilt)
-    const cy = Math.cos(rotY / 2);
-    const sy2 = Math.sin(rotY / 2);
-    const cx = Math.cos(tilt / 2);
-    const sx2 = Math.sin(tilt / 2);
-    this.t
-      .setPosition(x, y, z)
-      .setScale(sx, sy, sz)
-      .setQuaternion(cy * sx2, sy2 * cx, -sy2 * sx2, cy * cx);
+    this.turnTo(rotY, tilt);
+    this.t.setPosition(x, y, z).setScale(sx, sy, sz);
     const tint = this.tint;
     tint[0] = c[0]!;
     tint[1] = c[1]!;
@@ -96,5 +95,18 @@ export class Drawer {
     this.p.emissive = emissive;
     this.p.castShadow = shadow;
     f.mesh(mesh, mat, this.t, this.p);
+  }
+
+  /** Turn `t` by `rotY` about y then `tilt` about the turned x axis, unless it already is. */
+  private turnTo(rotY: number, tilt: number): void {
+    if (rotY === this.heldY && tilt === this.heldTilt) return;
+    this.heldY = rotY;
+    this.heldTilt = tilt;
+    // q = qY(rotY) * qX(tilt)
+    const cy = Math.cos(rotY / 2);
+    const sy = Math.sin(rotY / 2);
+    const cx = Math.cos(tilt / 2);
+    const sx = Math.sin(tilt / 2);
+    this.t.setQuaternion(cy * sx, sy * cx, -sy * sx, cy * cx);
   }
 }

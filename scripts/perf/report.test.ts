@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PerfConfig, perfConfig } from './config';
+import { BOSS_MAPS, type PerfConfig, perfConfig, SCENES } from './config';
 import { markdown, type Row, summary, verdict, type Window } from './report';
 
 const stats = (mean: number, p95 = mean, max = p95) => ({ n: 300, mean, p50: mean, p95, max });
@@ -99,6 +99,63 @@ describe('perf verdict', () => {
   });
 });
 
+describe('perf gate: player rows gate, bot and dev rows flag (D-025, perf2 decision)', () => {
+  it('fails a player row over the line', () => {
+    const v = verdict(row({ kind: 'player', warm: win(24, { long33: 9 }) }), cfg);
+    expect(v.fail).toHaveLength(2);
+  });
+
+  it('flags, never fails, a bot or dev row over the line', () => {
+    for (const kind of ['bot', 'dev'] as const) {
+      const v = verdict(row({ kind, warm: win(24, { long33: 9 }) }), cfg);
+      expect(v.fail).toEqual([]);
+      expect(v.flags).toContain(`p95 24.0 ms > 20 ms at 4x (${kind} row, not gated)`);
+      expect(v.flags.join('\n')).toMatch(
+        /3\.0% of frames over 33 ms > 1\.0% at 4x \(.* row, not gated\)/,
+      );
+    }
+  });
+
+  it('does not flag a bot row as over the line at 1x or on desktop', () => {
+    expect(verdict(row({ kind: 'bot', warm: win(24), throttle: 1 }), cfg).flags).toEqual([]);
+    expect(verdict(row({ kind: 'bot', warm: win(24), phone: false }), cfg).flags).toEqual([]);
+  });
+
+  it('gates exactly the player scenes: title, run, battle-idle and each boss map with no bot', () => {
+    const player = SCENES.filter((s) => s.kind === 'player').map((s) => s.id);
+    expect(player.sort()).toEqual(
+      ['title', 'run', 'battle-idle', ...BOSS_MAPS.map((m) => `${m}-idle`)].sort(),
+    );
+    expect(
+      SCENES.filter((s) => s.kind === 'bot')
+        .map((s) => s.id)
+        .sort(),
+    ).toEqual(['battle', ...BOSS_MAPS].sort());
+  });
+
+  it('runs each boss map twice: with the bot (a flag) and with it off (gated)', () => {
+    for (const map of BOSS_MAPS) {
+      const bot = SCENES.find((s) => s.id === map);
+      const idle = SCENES.find((s) => s.id === `${map}-idle`);
+      expect(bot?.query).toBe(`scene=maps&map=${map}&seed=1`);
+      expect(idle?.query).toBe(`scene=maps&map=${map}&seed=1&hand=1`);
+      expect(idle?.drive).toBeUndefined();
+    }
+    // No gated row turns the bot on: not `?bot=1`, and a maps row has it off.
+    for (const s of SCENES.filter((x) => x.kind === 'player')) {
+      expect(s.query).not.toMatch(/bot=1/);
+      if (s.query.startsWith('scene=maps')) expect(s.query).toMatch(/&hand=1$/);
+    }
+  });
+
+  it('shows the kind in the table and the notes', () => {
+    const md = markdown([row({ kind: 'bot', warm: win(30) })], cfg, {});
+    expect(md).toMatch(/^\| fx-heaviest \| bot \| 844x390@3/m);
+    expect(md).not.toContain('**FAIL**');
+    expect(md).toContain('(bot row, not gated)');
+  });
+});
+
 describe('perf report', () => {
   it('writes one table line per row and notes for the failures', () => {
     const md = markdown([row(), row({ warm: win(30) })], cfg, { commit: 'abc' });
@@ -122,7 +179,7 @@ describe('perf report', () => {
       .split('\n')
       .find((l) => l.startsWith('| fx-heaviest'));
     expect(line).toMatch(
-      /^\| fx-heaviest \| 844x390@3 \| 4x \| 6\.3 \| 16\.7 \| 19\.0 \| 1\.0% \| 3\.0 \| 812 \|/,
+      /^\| fx-heaviest \| player \| 844x390@3 \| 4x \| 6\.3 \| 16\.7 \| 19\.0 \| 1\.0% \| 3\.0 \| 812 \|/,
     );
     expect(summary([r], cfg)).toMatch(/first 812 ms {2}load 6\.3/);
   });
@@ -186,5 +243,12 @@ describe('perf allocation sites', () => {
     );
     expect(md).toContain('**fx-heaviest 844x390**: 800 B/frame in all');
     expect(md).toContain('| 600 | tick | src/fx/storm.ts:10 |');
+  });
+});
+
+describe('per-row warm-up', () => {
+  it('measures units from about 10 s after load, once V8 has optimised its animators (units3)', () => {
+    const units = SCENES.find((s) => s.id === 'units');
+    expect(units?.warmupMs).toBeGreaterThanOrEqual(7500);
   });
 });
