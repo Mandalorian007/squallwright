@@ -260,6 +260,10 @@ export class Playback {
         case 'weather':
           m.card = e.card;
           break;
+        case 'step':
+          // The deploy marks go out as soon as the battle moves past deploy.
+          if (e.step !== 'deploy') m.deploy = [];
+          break;
         case 'surface': {
           const s = findUnit(state, e.unit);
           let u = m.byId.get(e.unit);

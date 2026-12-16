@@ -66,7 +66,11 @@ for (const [width, height, name] of [
     await card.getByRole('button', { name: 'Play it again' }).click();
     await expect(page.getByTestId('daily-card')).toBeVisible({ timeout: 220_000 });
     await expect(page.getByTestId('daily-card')).toContainText('best of 2 tries');
-    expect(await page.getByTestId('daily-share').textContent()).toBe(text);
+    // Same squall (number and date); the card keeps the better of the two tries, so the
+    // result lines may differ when the replay does better.
+    const again = (await page.getByTestId('daily-share').textContent()) ?? '';
+    expect(again.split('\n')[0]).toBe(text.split('\n')[0]);
+    expect(again.split('\n')[1]?.split(' · ')[0]).toBe(text.split('\n')[1]?.split(' · ')[0]);
 
     await page.locator('.sw-result').getByRole('button', { name: 'Continue' }).click();
     await expect(page.locator('#app[data-scene="title"]')).toBeAttached();

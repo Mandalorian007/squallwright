@@ -5,12 +5,14 @@
 import { GLOWS, type ModelDef, type ModelExtent, measure } from './build';
 import {
   animateBeetle,
+  animateEngine,
   animateMaelstrom,
   animateShellback,
   animateSiphon,
   animateSpitter,
   animateTidecaller,
   buildBeetle,
+  buildEngine,
   buildMaelstrom,
   buildShellback,
   buildSiphon,
@@ -50,6 +52,15 @@ export const UNIT_KINDS: readonly UnitKind[] = [
   'maelstrom',
 ];
 
+/**
+ * Every kind with a model: the gallery's nine plus the Engine, the Maelstrom's second phase
+ * (it takes the Maelstrom's place on the board, so the gallery does not list it).
+ */
+export type ModelKind = UnitKind | 'engine';
+export const MODEL_KINDS: readonly ModelKind[] = [...UNIT_KINDS, 'engine'];
+/** Kinds that stand on a 2 × 2 footprint (placed at its centre; |x|, |z| up to 1). */
+export const BIG_KINDS: readonly ModelKind[] = ['maelstrom', 'engine'];
+
 // ── Kinds ────────────────────────────────────────────────────────────────────────────────────
 
 export interface Light {
@@ -88,7 +99,7 @@ function lightAt(
  * is 45-60 px) the Drowned need to fill their tile to read, and the wrights need to stand
  * well above them. A model may overhang its tile edge slightly (|x|,|z| <= 0.55).
  */
-export const UNIT_SCALE: Record<UnitKind, number> = {
+export const UNIT_SCALE: Record<ModelKind, number> = {
   wren: 1.32,
   osric: 1.18,
   hesper: 1.32,
@@ -98,6 +109,7 @@ export const UNIT_SCALE: Record<UnitKind, number> = {
   siphon: 1.4,
   tidecaller: 1.25,
   maelstrom: 1.05,
+  engine: 1.05,
 };
 
 function scaled(e: ModelExtent, s: number): ModelExtent {
@@ -114,9 +126,9 @@ function scaled(e: ModelExtent, s: number): ModelExtent {
 }
 
 /** Every kind's model and animator, built once (exported for the silhouette tests). */
-export function buildKinds(): Record<UnitKind, KindSpec> {
+export function buildKinds(): Record<ModelKind, KindSpec> {
   const spec = (
-    kind: UnitKind,
+    kind: ModelKind,
     def: ModelDef,
     animate: Animator,
     light: (d: ModelDef) => Light | null = () => null,
@@ -140,5 +152,6 @@ export function buildKinds(): Record<UnitKind, KindSpec> {
     ),
     tidecaller: spec('tidecaller', buildTidecaller(), animateTidecaller),
     maelstrom: spec('maelstrom', buildMaelstrom(), animateMaelstrom),
+    engine: spec('engine', buildEngine(), animateEngine),
   };
 }

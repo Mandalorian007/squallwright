@@ -10,7 +10,7 @@ import type { AlmanacCard, Coord, Dir, GameEvent, Intent, Preview } from '../rul
 import type { Assets } from './assets';
 import { GLOW, HEX, lin } from './colors';
 import type { Drawer, Rgba } from './draw';
-import { type BoardSpace, standOf, topOf } from './layout';
+import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
 
 const C = {
@@ -18,6 +18,9 @@ const C = {
   signalFill: lin(HEX.signal, 0.34),
   charge: lin(HEX.charge),
   chargeFill: lin(HEX.charge, 0.14),
+  deploy: lin(HEX.bone, 0.75),
+  targetFill: lin(HEX.charge, 0.2),
+  targetDot: lin(HEX.bone, 0.9),
   bone: lin(HEX.bone, 0.55),
   hover: lin(HEX.whitewash, 0.85),
   reach: lin(HEX.whitewash, 0.32),
@@ -29,12 +32,16 @@ const C = {
   ghost: lin(HEX.whitewash, 0.4),
   kill: lin(HEX.whitewash, 0.95),
   pipLost: lin(HEX.signal, 1),
+  edge: lin(HEX.outline, 0.9),
   pipKeep: lin(HEX.whitewash, 1),
   tide: lin(HEX.tide, 0.5, 2),
 };
 
 const DIR_X: Record<Dir, number> = { N: 0, E: 1, S: 0, W: -1 };
 const DIR_Y: Record<Dir, number> = { N: -1, E: 0, S: 1, W: 0 };
+
+/** The camera's yaw: an upright mark turned by it faces the camera. */
+const YAW = Math.PI / 4;
 
 /** Lift above a tile's top so marks never z-fight it. */
 const ABOVE = 0.012;
@@ -51,7 +58,9 @@ interface Mark {
     | 'cube'
     | 'ball'
     | 'hatch'
-    | 'ring';
+    | 'ring'
+    | 'dashFrame'
+    | 'zigzag';
   x: number;
   y: number;
   z: number;
@@ -77,6 +86,9 @@ export class Overlays {
   private marks: Mark[] = [];
   /** House tiles a preview hits (their windows dim in the preview). */
   previewHouses: Coord[] = [];
+  /** Tutorial cue (D-023): tiles and a unit outlined in charge; null when off. */
+  cueTiles: readonly Coord[] | null = null;
+  cueUnit: string | null = null;
 
   constructor(
     private readonly a: Assets,
@@ -154,15 +166,104 @@ export class Overlays {
     );
   }
 
+  private isTarget(x: number, y: number): boolean {
+    const t = this.sel?.targets;
+    if (!t) return false;
+    for (let i = 0; i < t.length; i++) if (t[i]!.x === x && t[i]!.y === y) return true;
+    return false;
+  }
+
   draw(d: Drawer, time: number): void {
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+    this.deploy(d, time);
     this.band(d, time);
     this.spawns(d, pulse);
     this.intents(d, time, pulse);
-    this.selection(d, pulse);
+    this.selection(d);
     this.preview(d, time);
     const h = this.hoverTile;
-    if (h && this.model.tile(h.x, h.y)) this.flat(d, 'frame', h.x, h.y, C.hover, 0.2, 1, 0.004);
+    if (h && this.model.tile(h.x, h.y)) {
+      if (this.isTarget(h.x, h.y)) {
+        // The chosen tile: the one legal tile that glows (charge is focus).
+        this.flat(d, 'quad', h.x, h.y, C.chargeFill, 0.3, 0.9);
+        this.flat(
+          d,
+          'brackets',
+          h.x,
+          h.y,
+          C.charge,
+          GLOW.chargeSoft * (0.8 + 0.4 * pulse),
+          0.94,
+          0.004,
+        );
+      } else this.flat(d, 'frame', h.x, h.y, C.hover, 0, 1, 0.004);
+    }
+    this.cue(d, time);
+  }
+
+  // ── Deploy tiles: "the lit tiles". An unlit pale tint and a bone frame that breathes a
+  //    little; no emissive (critic P1-4), so the three lights stay three.
+  private deploy(d: Drawer, time: number): void {
+    const tiles = this.model.deploy;
+    if (tiles.length === 0) return;
+    const breathe = 0.5 + 0.5 * Math.sin(time * 2.2);
+    for (let i = 0; i < tiles.length; i++) {
+      const p = tiles[i]!;
+      if (!this.model.tile(p.x, p.y)) continue;
+      const held = this.model.unitAt(p.x, p.y) !== null;
+      const k = held ? 0.55 : 1;
+      this.flat(d, 'quad', p.x, p.y, C.targetFill, 0, 0.9);
+      this.flat(d, 'frame', p.x, p.y, C.deploy, 0, 0.8 + 0.03 * breathe * k, 0.003);
+    }
+  }
+
+  // ── Tutorial cue (D-023): charge brackets on the cued tiles, a charge frame round the cued
+  //    unit's whole footprint, both pulsing so the eye goes there first.
+  private cue(d: Drawer, time: number): void {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+    // Peaks at full charge (it blooms: this is focus, which charge owns), dips to soft.
+    const glow = GLOW.chargeSoft + (GLOW.charge - GLOW.chargeSoft) * pulse;
+    const tiles = this.cueTiles;
+    if (tiles) {
+      for (let i = 0; i < tiles.length; i++) {
+        const p = tiles[i]!;
+        if (!this.model.tile(p.x, p.y)) continue;
+        this.flat(d, 'quad', p.x, p.y, C.chargeFill, 0.4 + 0.3 * pulse, 0.94, 0.001);
+        this.flat(d, 'frame', p.x, p.y, C.charge, glow, 0.94, 0.007);
+        this.flat(d, 'brackets', p.x, p.y, C.charge, glow, 1.06 + 0.05 * pulse, 0.008);
+      }
+    }
+    if (this.cueUnit === null) return;
+    const u = this.model.unitById(this.cueUnit);
+    if (!u || u.gone) return;
+    const ux = Math.round(u.x);
+    const uy = Math.round(u.y);
+    const n = u.size;
+    const cx = this.space.wx(ux) + (n - 1) / 2;
+    const cz = this.space.wz(uy) + (n - 1) / 2;
+    let top = 0;
+    for (let yy = uy; yy < uy + n; yy++)
+      for (let xx = ux; xx < ux + n; xx++) top = Math.max(top, this.topAt(xx, yy));
+    const y = top + ABOVE + 0.009;
+    // A frame on the footprint, and brackets that breathe out past it (a unit stands on the
+    // frame and hides some of it; the brackets stay clear of its feet).
+    const s = n * (1.18 + 0.08 * pulse);
+    d.mesh(
+      this.a.frame,
+      this.a.mark,
+      cx,
+      y,
+      cz,
+      n * 0.96,
+      1,
+      n * 0.96,
+      0,
+      C.charge,
+      1,
+      glow,
+      false,
+    );
+    d.mesh(this.a.brackets, this.a.mark, cx, y, cz, s, 1, s, 0, C.charge, 1, glow, false);
   }
 
   // ── The Almanac's weather band: hatching over the rows/columns it will hit ───────────────
@@ -220,6 +321,8 @@ export class Overlays {
       if (m.hidden) continue;
       this.flat(d, 'ring', m.x, m.y, C.signal, GLOW.signalFill + 0.25 * pulse, 1, 0.01);
       this.flat(d, 'ring', m.x, m.y, C.signal, GLOW.signalFill * 0.6, 0.55, 0.01);
+      // A centre diamond, so a spawn isn't only "a yellow ring" under red-green loss (a11y R1).
+      this.flat(d, 'quad', m.x, m.y, C.signal, GLOW.signalFill, 0.13, 0.012, YAW);
     }
   }
 
@@ -233,10 +336,33 @@ export class Overlays {
     }
   }
 
+  /**
+   * A tile the Drowned will hit: a signal fill and a dashed signal frame (the dashes set it
+   * apart from charge brackets and reach frames by shape, a11y R1). A house gets no fill, so
+   * its lamp glow and the threat don't merge, and a target over its roof instead.
+   */
   private hitTile(d: Drawer, x: number, y: number, pulse: number): void {
-    if (!this.model.tile(x, y)) return;
-    this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
-    this.flat(d, 'frame', x, y, C.signal, GLOW.signal * (0.6 + 0.4 * pulse), 0.92, 0.003);
+    const t = this.model.tile(x, y);
+    if (!t) return;
+    const house = t.kind === 'house';
+    if (!house) {
+      this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
+    }
+    this.flat(d, 'dashFrame', x, y, C.signal, GLOW.signal * (0.6 + 0.4 * pulse), 0.92, 0.003);
+    if (house) this.target(d, x, y, pulse);
+  }
+
+  /** The house-threat target, standing over the roof and turned to face the camera. */
+  private target(d: Drawer, x: number, y: number, pulse: number): void {
+    const a = this.a;
+    const wx = this.space.wx(x);
+    const wz = this.space.wz(y);
+    const wy = LAND_Y + HOUSE_H + ROOF_H + 0.24;
+    // The camera looks along (-1, -, -1): its edge sits a hair further away than the glyph.
+    const back = 0.02;
+    d.mesh(a.targetEdge, a.mark, wx - back, wy, wz - back, 1, 1, 1, YAW, C.edge, 1, 0, false);
+    const glow = GLOW.signal * (0.7 + 0.3 * pulse);
+    d.mesh(a.target, a.mark, wx, wy, wz, 1, 1, 1, YAW, C.signal, 1, glow, false);
   }
 
   private intent(d: Drawer, u: UnitView, it: Intent, time: number, pulse: number): void {
@@ -288,21 +414,29 @@ export class Overlays {
     }
   }
 
-  /** A dotted parabola from (ax, ay) to tile (bx, by); the dots drift towards the target. */
+  /**
+   * A dashed signal parabola from the spitter's nozzle to tile (bx, by), ending on the hit
+   * tile's frame (critic P1-8). Dashes are runs of close dots (the mark meshes turn only about
+   * y, so a tilted stroke can't follow the curve); the pattern creeps toward the target.
+   */
   private lobArc(d: Drawer, ax: number, ay: number, bx: number, by: number, time: number): void {
-    const N = 9;
+    const N = 36;
+    const DASH = 3;
+    const PERIOD = 5;
     const x0 = this.space.wx(ax);
     const z0 = this.space.wz(ay);
     const x1 = this.space.wx(bx);
     const z1 = this.space.wz(by);
     const ta = this.model.tile(Math.round(ax), Math.round(ay));
-    const y0 = (ta ? standOf(ta.kind) : 0) + 0.4;
-    const y1 = this.topAt(bx, by) + 0.05;
+    const y0 = (ta ? standOf(ta.kind) : 0) + 0.45;
+    const y1 = this.topAt(bx, by) + ABOVE;
     const dist = Math.hypot(x1 - x0, z1 - z0);
-    const hgt = 0.5 + dist * 0.35;
-    const drift = (time * 0.6) % (1 / N);
-    for (let i = 0; i < N; i++) {
-      const t = i / N + drift;
+    // Low enough that the fall onto the target stays readable past a house's roof.
+    const hgt = 0.6 + dist * 0.15;
+    const shift = Math.floor(time * 8) % PERIOD;
+    for (let i = 0; i <= N; i++) {
+      if ((i + PERIOD - shift) % PERIOD >= DASH) continue;
+      const t = i / N;
       const x = x0 + (x1 - x0) * t;
       const z = z0 + (z1 - z0) * t;
       const y = y0 + (y1 - y0) * t + 4 * hgt * t * (1 - t);
@@ -312,9 +446,9 @@ export class Overlays {
         x,
         y,
         z,
-        0.075,
-        0.075,
-        0.075,
+        0.06,
+        0.06,
+        0.06,
         0,
         C.signal,
         1,
@@ -325,27 +459,20 @@ export class Overlays {
   }
 
   // ── Selection: the unit's tile, its reach (dim frames) and its targets (charge brackets) ──
-  private selection(d: Drawer, pulse: number): void {
+  private selection(d: Drawer): void {
     const s = this.sel;
     if (!s) return;
     for (let i = 0; i < s.reach.length; i++) {
       const p = s.reach[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.reachFill, 0.05, 0.9);
-      this.flat(d, 'frame', p.x, p.y, C.reach, 0.1, 0.86, 0.002);
+      this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.9);
+      this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.86, 0.002);
     }
+    // Legal tiles (move, deploy, targets): an unlit pale tint and a small diamond at the centre,
+    // never a glow (critic P1-4). Only the hovered legal tile lights up, in draw().
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.chargeFill, 0.25, 0.9);
-      this.flat(
-        d,
-        'brackets',
-        p.x,
-        p.y,
-        C.charge,
-        GLOW.chargeSoft * (0.7 + 0.5 * pulse),
-        0.92,
-        0.003,
-      );
+      this.flat(d, 'quad', p.x, p.y, C.targetFill, 0, 0.9);
+      this.flat(d, 'quad', p.x, p.y, C.targetDot, 0, 0.2, 0.002, Math.PI / 4);
     }
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
@@ -454,20 +581,20 @@ export class Overlays {
         break;
       case 'chain': {
         this.mark('brackets', e.to.x, e.to.y, C.charge, GLOW.chargeSoft, 0.8, 0.004);
-        // A bar between the two tile centres.
+        // A zigzag between the two tile centres (a11y R1: a lightning stroke, not a plain bar).
         const x0 = this.space.wx(e.from.x);
         const z0 = this.space.wz(e.from.y);
         const x1 = this.space.wx(e.to.x);
         const z1 = this.space.wz(e.to.y);
         const y = Math.max(this.topAt(e.from.x, e.from.y), this.topAt(e.to.x, e.to.y)) + 0.18;
         this.marks.push({
-          mesh: 'cube',
+          mesh: 'zigzag',
           x: (x0 + x1) / 2,
           y,
           z: (z0 + z1) / 2,
           sx: Math.hypot(x1 - x0, z1 - z0),
-          sy: 0.035,
-          sz: 0.035,
+          sy: 1,
+          sz: 1,
           rot: Math.atan2(-(z1 - z0), x1 - x0),
           c: C.charge,
           emissive: GLOW.charge,

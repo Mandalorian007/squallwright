@@ -471,8 +471,13 @@ export function animateTidecaller(a: AnimIn, out: AnimOut): void {
 
 // ── The Maelstrom (2×2) ──────────────────────────────────────────────────────────────────────
 
-const MS = { root: 0, ring: 1, teeth: 2, eye: 3, iris: 4 } as const;
+const MS = { root: 0, ring: 1, teeth: 2, eye: 3, iris: 4, whirl: 5, ribs: 6 } as const;
 
+/**
+ * A boss reads at phone scale by its crown: six wreck ribs curl up out of the collar round the
+ * eye, and a foam-streaked whirl fills the rest of the 2 × 2 footprint, so the mouth's ring is
+ * visibly the size of the tiles it holds.
+ */
 export function buildMaelstrom(): ModelDef {
   const b = new ModelBuilder();
   const root = b.joint('root', -1, 0, 0, 0);
@@ -480,7 +485,20 @@ export function buildMaelstrom(): ModelDef {
   const teeth = b.joint('teeth', ring, 0, 0.15, 0);
   const eye = b.joint('eye', root, 0, 0.3, 0);
   const iris = b.joint('iris', eye, 0, 0.3, 0);
+  const whirl = b.joint('whirl', root, 0, 0, 0);
+  const ribs = b.joint('ribs', ring, 0, 0.2, 0);
 
+  // The whirl: a low dark-water skirt out to the footprint, streaked with foam arcs.
+  b.lathe(whirl, C.tide, [0.94, 0.0, 0.9, 0.04, 0.78, 0.07, 0.7, 0.05], { at: [0, 0, 0] }, 24);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU;
+    const r = 0.76 + 0.05 * (i % 3);
+    b.box(whirl, i % 2 ? C.gale : C.bone, {
+      at: [Math.sin(a) * r, 0.06 + 0.01 * (i % 2), Math.cos(a) * r],
+      size: [0.24 - 0.04 * (i % 3), 0.02, 0.035],
+      rot: [0, a + 1.15, 0],
+    });
+  }
   // The ring: a wreck-plate collar round the mouth.
   b.ring(ring, C.drownedBody, { at: [0, 0.12, 0] }, 0.74, 0.16, 20);
   for (let i = 0; i < 12; i++) {
@@ -492,6 +510,26 @@ export function buildMaelstrom(): ModelDef {
     });
   }
   barnacles(b, ring, 10, 0, 0.12, 0, 0.82, 0.12, 0.82, 5);
+  // The crown: six wreck ribs, bone over iron, curling up and in over the eye.
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.26;
+    const sa = Math.sin(a);
+    const ca = Math.cos(a);
+    const tall = i % 2 ? 0.66 : 0.78;
+    const path: number[] = [];
+    for (let k = 0; k <= 5; k++) {
+      const t = k / 5;
+      const r = 0.84 - 0.06 * t - 0.2 * t * t * t;
+      path.push(sa * r, tall * Math.sin(t * 1.35) * 1.03, ca * r);
+    }
+    b.tube(ribs, i % 3 === 0 ? C.whitewash : C.bone, path, 0.045, { at: [0, 0, 0] }, 5);
+    // A band of iron where each rib leaves the collar.
+    b.box(ribs, C.iron, {
+      at: [sa * 0.84, 0.05, ca * 0.84],
+      size: [0.14, 0.07, 0.12],
+      rot: [0, a, 0],
+    });
+  }
   // Teeth: two rows of bone, angled in and up.
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * TAU + (i % 2) * 0.1;
@@ -530,9 +568,12 @@ export function animateMaelstrom(a: AnimIn, out: AnimOut): void {
   const p = out.pose;
   resetPose(p);
   const t = a.t + a.phase;
-  // Still turning.
+  // Still turning: the whirl fastest, the collar slow against it.
+  nudge(p, MS.whirl, 0, 0, 0, 0, t * 0.6, 0);
   nudge(p, MS.teeth, 0, 0, 0, 0, t * 0.35, 0);
   nudge(p, MS.ring, 0, 0, 0, 0, -t * 0.08, 0);
+  const breathe = 1 + 0.025 * Math.sin(t * 0.9 + 1);
+  squash(p, MS.ribs, breathe, 1 / breathe, breathe);
   // The eye roves.
   nudge(
     p,
@@ -552,8 +593,141 @@ export function animateMaelstrom(a: AnimIn, out: AnimOut): void {
   nudge(p, MS.teeth, 0, -0.04 * r, 0, 0, Math.max(a.act, 0) * 3, 0);
   squash(p, MS.iris, 1 + 0.5 * w - 0.2 * r, 1, 1 + 0.5 * w - 0.2 * r);
   squash(p, MS.teeth, 1 - 0.12 * r, 1 + 0.15 * w, 1 - 0.12 * r);
+  // The ribs open on the wind-up and clench on the pull.
+  squash(p, MS.ribs, 1 + 0.08 * w - 0.1 * r, 1 + 0.06 * w - 0.08 * r, 1 + 0.08 * w - 0.1 * r);
+  nudge(p, MS.whirl, 0, 0, 0, 0, Math.max(a.act, 0) * 4, 0);
   const h = jolt(a.hit);
   squash(p, MS.eye, 1 - 0.08 * h, 1 - 0.12 * h, 1 - 0.08 * h);
+  squash(p, MS.ribs, 1 + 0.06 * h, 1 - 0.1 * h, 1 + 0.06 * h);
   squash(p, MS.iris, 1 - 0.4 * h, 1, 1 - 0.4 * h);
   out.glow[2] = 1 + 0.6 * w + 0.4 * r + 0.1 * Math.sin(t * 2);
+}
+
+// ── The Engine (2×2): the Maelstrom's second phase ─────────────────────────────────────────
+
+const EN = { root: 0, drum: 1, gear: 2, core: 3, p0: 4, p1: 5, p2: 6 } as const;
+const PYLON_A = [0.35, 0.35 + TAU / 3, 0.35 + (2 * TAU) / 3] as const;
+
+/**
+ * The Tempest Engine, cracked open: a riveted iron drum sunk in the bay floor, a great cog
+ * turning on its lid round a brass core, and three copper coil pylons that call the strikes.
+ * Its only light is the Drowned eye-glow in the core and the coil tips (counted as Signal).
+ */
+export function buildEngine(): ModelDef {
+  const b = new ModelBuilder();
+  const root = b.joint('root', -1, 0, 0, 0);
+  const drum = b.joint('drum', root, 0, 0.15, 0);
+  const gear = b.joint('gear', drum, 0, 0.34, 0);
+  const core = b.joint('core', drum, 0, 0.32, 0);
+  const pylons = [0, 1, 2].map((i) =>
+    b.joint(`pylon${i}`, drum, Math.sin(PYLON_A[i]!) * 0.62, 0.34, Math.cos(PYLON_A[i]!) * 0.62),
+  );
+
+  // The drum: iron, banded in rust, sunk in a skirt of wreck and four buttress fins that give
+  // the base a hard, cornered outline against the round tiles of the Maelstrom it was.
+  b.lathe(
+    drum,
+    C.iron,
+    [0.92, 0.0, 0.86, 0.05, 0.74, 0.1, 0.72, 0.28, 0.66, 0.32, 0.0, 0.32],
+    { at: [0, 0, 0] },
+    18,
+  );
+  b.ring(drum, C.rust, { at: [0, 0.12, 0] }, 0.74, 0.035, 18);
+  b.ring(drum, C.rust, { at: [0, 0.26, 0] }, 0.72, 0.03, 18);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + Math.PI / 4;
+    b.box(drum, C.drownedBody, {
+      at: [Math.sin(a) * 0.96, 0.13, Math.cos(a) * 0.96],
+      size: [0.12, 0.2, 0.4],
+      rot: [0.3, a, 0],
+    });
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU + 0.5;
+    b.box(drum, i % 2 ? C.rust : C.iron, {
+      at: [Math.sin(a) * 0.74, 0.2, Math.cos(a) * 0.74],
+      size: [0.22, 0.16, 0.05],
+      rot: [0.2 * (i % 2 ? 1 : -1), a, 0.12],
+    });
+  }
+  barnacles(b, drum, 10, 0, 0.1, 0, 0.8, 0.08, 0.8, 3);
+  // The gear: a brass ring of teeth on the lid, with three spokes.
+  b.ring(gear, C.brass, { at: [0, 0.34, 0] }, 0.5, 0.05, 18);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    b.box(gear, C.brass, {
+      at: [Math.sin(a) * 0.58, 0.34, Math.cos(a) * 0.58],
+      size: [0.1, 0.08, 0.1],
+      rot: [0, a, 0],
+    });
+  }
+  for (let i = 0; i < 3; i++) {
+    b.box(gear, C.iron, {
+      at: [0, 0.34, 0],
+      size: [0.96, 0.04, 0.06],
+      rot: [0, (i / 3) * Math.PI, 0],
+    });
+  }
+  // The core: a stepped copper tower, banded in brass, cracked open at the top on the eye.
+  b.lathe(
+    core,
+    C.copper,
+    [0.26, 0.0, 0.24, 0.1, 0.17, 0.14, 0.15, 0.28, 0.11, 0.32, 0.0, 0.32],
+    { at: [0, 0.3, 0] },
+    10,
+  );
+  b.ring(core, C.brass, { at: [0, 0.4, 0] }, 0.23, 0.03, 12);
+  b.ring(core, C.brass, { at: [0, 0.58, 0] }, 0.14, 0.025, 10);
+  b.ball(
+    core,
+    C.drownedEye,
+    { at: [0, 0.68, 0], size: [0.22, 0.18, 0.22], glow: 'eye', power: 1.2 },
+    1,
+  );
+  b.box(core, C.outline, { at: [0, 0.77, 0.0], size: [0.04, 0.02, 0.16] });
+  // Three coil pylons, tapered copper wound with brass, tipped with eye-glow; an iron strut
+  // runs from each down to the core's collar.
+  for (let i = 0; i < 3; i++) {
+    const j = pylons[i]!;
+    const a = PYLON_A[i]!;
+    const px = Math.sin(a) * 0.62;
+    const pz = Math.cos(a) * 0.62;
+    b.cyl(j, C.iron, { at: [px, 0.34, pz], size: [0.24, 0.06, 0.24] }, 0.5, 0.5, 8);
+    b.cyl(j, C.copper, { at: [px, 0.54, pz], size: [0.15, 0.38, 0.15] }, 0.3, 0.5, 8);
+    for (let k = 0; k < 4; k++) {
+      const d = 0.2 - k * 0.02;
+      b.cyl(j, C.brass, { at: [px, 0.42 + k * 0.08, pz], size: [d, 0.035, d] }, 0.5, 0.5, 8);
+    }
+    b.tube(
+      j,
+      C.iron,
+      [px * 0.92, 0.7, pz * 0.92, px * 0.6, 0.74, pz * 0.6, px * 0.25, 0.62, pz * 0.25],
+      0.025,
+      { at: [0, 0, 0] },
+      4,
+    );
+    b.ball(j, C.drownedEye, { at: [px, 0.78, pz], size: 0.12, glow: 'eye', power: 1.5 }, 1);
+  }
+  return b.build();
+}
+
+export function animateEngine(a: AnimIn, out: AnimOut): void {
+  const p = out.pose;
+  resetPose(p);
+  const t = a.t + a.phase;
+  // The cog grinds round; the pylons pump in turn; the drum shudders.
+  nudge(p, EN.gear, 0, 0, 0, 0, t * 0.5, 0);
+  nudge(p, EN.drum, 0, 0.006 * Math.sin(t * 13), 0, 0, 0, 0.006 * Math.sin(t * 7));
+  const pumps = [EN.p0, EN.p1, EN.p2] as const;
+  for (let i = 0; i < 3; i++)
+    nudge(p, pumps[i]!, 0, 0.03 * Math.max(0, Math.sin(t * 2.2 + (i * TAU) / 3)), 0);
+  // Strikes: the pylons rise and the core flares, then they slam down.
+  const w = windup(a.act);
+  const r = release(a.act);
+  for (let i = 0; i < 3; i++) nudge(p, pumps[i]!, 0, 0.08 * w - 0.05 * r, 0);
+  nudge(p, EN.gear, 0, 0, 0, 0, Math.max(a.act, 0) * 5, 0);
+  squash(p, EN.core, 1 + 0.15 * w, 1 + 0.2 * w - 0.1 * r, 1 + 0.15 * w);
+  const h = jolt(a.hit);
+  nudge(p, EN.drum, 0.03 * h, -0.02 * h, 0, 0, 0, 0.08 * h);
+  out.glow[2] = 1 + 0.8 * w + 0.5 * r + 0.15 * Math.sin(t * 3);
 }
