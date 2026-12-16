@@ -76,5 +76,5 @@ Mid-lane change (coordinator): bosstune's Anchor throws its chain both ways alon
 Screenshots (git-ignored) are in `docs/design/screens/local/hud4/`.
 
 ### Requests
-- **units4:** a small wright-colour marker (ring or base disc, not glowing) under each figure, so the ability panel's colour band ties to a figure on the board, not only to the card.
-- **PM:** note in DECISIONS: the help line stays 13 px in phone landscape (see 3). The loss button reads "See the run". The modal says "Houses hit", matching the run screens. Deploy places on one tap.
+- **units4:** done on main (identity discs, merged into ws/hud4). The HUD band uses the same `WRIGHT_COLOR`, so card, panel and disc agree.
+- **PM:** main's "Landscape help line" entry already fixes 13 px and agrees with 3. Still to log: the loss button reads "See the run"; the modal says "Houses hit", as the run screens do; deploy places on one tap.
