@@ -46,6 +46,10 @@ const FORBIDDEN_TEXT = [
   [/__APP_(?:VERSION|COMMIT)__/g, 'a build-time global left unreplaced'],
   [/fonts\.(?:googleapis|gstatic)\.com/g, 'a font fetched from the network'],
   [/\bsw_hub\b/g, 'the dev-only Stormwatch hub override'],
+  // The shipped game reads no query at all: every route (`?scene=title-art`, `?bot=1`, `?seed=`,
+  // `?situation=`, a dev scene's own `?keep`/`?fixture`) is dev-only, whatever form reads it.
+  [/\blocation\.search\b|\bURLSearchParams\b/g, 'a page query read (every route is dev-only)'],
+  [/["'`]dev:[a-z][\w-]*["'`]/g, 'a dev scene name (src/scenes/dev/)'],
 ];
 
 /** Absolute addresses in the bundle. XML namespaces are names, never fetched. */

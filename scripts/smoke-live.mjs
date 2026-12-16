@@ -1,0 +1,284 @@
+#!/usr/bin/env node
+// Smoke-test a deployed build (`pnpm smoke:live [url] [--expect <commit>] [--headless] [--out <dir>]`).
+// --expect fails unless the page's version (`#app[data-version]`, `<version>+<commit>`) is that
+// commit, so a release can tell the new build from a stale one. Read-only: it
+// loads the site like a first-time player and never writes to it. Defaults to the Pages URL.
+//
+// One fresh browser profile, Chromium with WebGPU (headed by default, as WebGPU on this machine is
+// most honest headed). First visit, online:
+//   - the page boots to the title (`#app[data-scene="title"]`), WebGPU is real (an adapter, no
+//     unsupported screen), the heading shows and the two bundled font faces are in use;
+//   - every same-origin request stays under the base path (GitHub Pages serves /stormwright/);
+//   - the manifest parses, its start_url and scope sit under the base, every icon it names and
+//     the apple-touch PNG load as images;
+//   - the service worker's scope is the base path and it activates;
+//   - Start opens the region map, Set out opens a battle, and the battle paints for a moment.
+// Second visit, offline (the worker serves everything): reload, then a new tab, each boots to the
+// title; Start and Set out reach a battle again.
+// Throughout: no console error, no page error, no response of 400 or more, no failed request and
+// no request off the site's own origin.
+//
+// Screenshots go to docs/design/screens/local/ship/ (git-ignored) unless --out says otherwise.
+// Exit 0 when every check passed, 1 otherwise; every finding is printed.
+import { mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+export const PAGES_URL = 'https://mandalorian007.github.io/stormwright/';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** `argv` (after the script) to options. */
+export function parseArgs(argv) {
+  const opts = {
+    url: PAGES_URL,
+    headless: false,
+    out: join(root, 'docs/design/screens/local/ship'),
+    expect: null,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--headless') opts.headless = true;
+    else if (a === '--out') opts.out = resolve(argv[++i] ?? opts.out);
+    else if (a === '--expect') opts.expect = argv[++i] ?? null;
+    else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
+    else opts.url = a;
+  }
+  const u = new URL(opts.url);
+  if (!u.pathname.endsWith('/')) u.pathname += '/';
+  u.search = '';
+  u.hash = '';
+  opts.url = u.href;
+  return opts;
+}
+
+/** Same origin and under the base path, or a scheme that never leaves the page. */
+export function placeOf(url, base) {
+  const u = new URL(url);
+  if (['data:', 'blob:', 'about:', 'chrome-extension:'].includes(u.protocol)) return 'local';
+  const b = new URL(base);
+  if (u.origin !== b.origin) return 'foreign';
+  return u.pathname.startsWith(b.pathname) ? 'base' : 'outside-base';
+}
+
+/** `0.0.1+9bec7a2` is commit `9bec7a2` (or any longer or shorter prefix of the same hash). */
+export function versionIs(version, commit) {
+  const sha = String(version ?? '').split('+')[1] ?? '';
+  const want = commit.trim().toLowerCase();
+  return sha.length >= 7 && want.length >= 7 && (sha.startsWith(want) || want.startsWith(sha));
+}
+
+function webgpuArgs() {
+  const args = ['--enable-unsafe-webgpu'];
+  if (process.platform === 'darwin') args.push('--use-angle=metal');
+  if (process.platform === 'linux') {
+    args.push(
+      '--use-angle=swiftshader',
+      '--enable-features=Vulkan',
+      '--use-webgpu-adapter=swiftshader',
+    );
+  }
+  return args;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const { chromium } = await import('@playwright/test');
+  const base = opts.url;
+  /** @type {string[]} */
+  const problems = [];
+  /** @type {string[]} */
+  const notes = [];
+  const fail = (what) => problems.push(what);
+  const pass = (what) => notes.push(`ok  ${what}`);
+  mkdirSync(opts.out, { recursive: true });
+  let phase = 'online';
+
+  const browser = await chromium.launch({ headless: opts.headless, args: webgpuArgs() });
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    serviceWorkers: 'allow',
+  });
+  const seen = new Set();
+  context.on('request', (req) => {
+    const where = placeOf(req.url(), base);
+    if (where === 'foreign') fail(`[${phase}] request off the site's origin: ${req.url()}`);
+    if (where === 'outside-base') fail(`[${phase}] request outside the base path: ${req.url()}`);
+    if (req.method() !== 'GET' && where !== 'local') {
+      fail(`[${phase}] a ${req.method()} request (the smoke is read-only): ${req.url()}`);
+    }
+    seen.add(req.url());
+  });
+  context.on('response', (res) => {
+    if (res.status() >= 400) fail(`[${phase}] HTTP ${res.status()}: ${res.url()}`);
+  });
+  context.on('requestfailed', (req) => {
+    fail(`[${phase}] request failed (${req.failure()?.errorText}): ${req.url()}`);
+  });
+  const watch = (page) => {
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') fail(`[${phase}] console error: ${msg.text()}`);
+    });
+    page.on('pageerror', (err) => fail(`[${phase}] page error: ${err.message}`));
+  };
+  context.on('page', watch);
+
+  const tid = (page, id) => page.locator(`[data-testid="${id}"]`);
+  const scene = (page) => page.evaluate(() => document.getElementById('app')?.dataset.scene);
+  const shot = async (page, name) => {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(opts.out, `live-${name}.png`) });
+  };
+  /** Run a step; a throw becomes a finding and the rest of the phase is skipped. */
+  const step = async (what, fn) => {
+    try {
+      const r = await fn();
+      pass(what);
+      return r;
+    } catch (err) {
+      fail(`[${phase}] ${what}: ${String(err?.message ?? err).split('\n')[0]}`);
+      throw err;
+    }
+  };
+
+  const toTitle = async (page) => {
+    await page.waitForSelector('#app[data-ready="true"]', { state: 'attached', timeout: 30_000 });
+    const s = await scene(page);
+    if (s !== 'title') throw new Error(`booted to scene "${s}", not the title`);
+    await page.getByRole('heading', { name: 'Stormwright' }).waitFor({ timeout: 10_000 });
+  };
+  const toBattle = async (page, tag) => {
+    await page.getByRole('button', { name: /^(Start|New run)$/ }).click();
+    await page.waitForSelector('#app[data-scene="run"]', { state: 'attached', timeout: 15_000 });
+    await tid(page, 'run').waitFor({ timeout: 10_000 });
+    const strip = (await tid(page, 'run-strip').innerText()).replace(/\s+/g, ' ').trim();
+    await shot(page, `${tag}-regions`);
+    await tid(page, 'run-set-out').click();
+    await page.waitForSelector('#app[data-scene="battle"]', { state: 'attached', timeout: 20_000 });
+    // Let it paint for a while: a shader or pipeline error shows up in the console here.
+    await page.waitForTimeout(2500);
+    await shot(page, `${tag}-battle`);
+    return strip;
+  };
+
+  const page = await context.newPage();
+  try {
+    phase = 'online';
+    await step('first visit boots to the title', async () => {
+      await page.goto(base, { waitUntil: 'load' });
+      await toTitle(page);
+    });
+    await shot(page, 'online-title');
+    await step('WebGPU is real (an adapter, no unsupported screen)', async () => {
+      const ok = await page.evaluate(async () => {
+        const gpu = /** @type {any} */ (navigator).gpu;
+        return !!gpu && !!(await gpu.requestAdapter());
+      });
+      if (!ok) throw new Error('no WebGPU adapter in this browser');
+    });
+    await step('the bundled fonts are in use', async () => {
+      await page.evaluate(() => document.fonts.ready);
+      const faces = await page.evaluate(() => ({
+        display: document.fonts.check("900 48px 'Big Shoulders Display'"),
+        sans: document.fonts.check("400 16px 'Instrument Sans'"),
+      }));
+      if (!faces.display || !faces.sans) throw new Error(`faces loaded: ${JSON.stringify(faces)}`);
+      const woff = [...seen].filter((u) => u.endsWith('.woff2'));
+      if (woff.length === 0) throw new Error('no .woff2 requested from the site');
+    });
+    await step('manifest, its icons and the apple-touch PNG load under the base', async () => {
+      const links = await page.evaluate(() => ({
+        manifest: document.querySelector('link[rel="manifest"]')?.getAttribute('href') ?? null,
+        touch: document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') ?? null,
+      }));
+      if (!links.manifest) throw new Error('no <link rel="manifest">');
+      if (!links.touch) throw new Error('no <link rel="apple-touch-icon">');
+      const manifestUrl = new URL(links.manifest, base).href;
+      const res = await context.request.get(manifestUrl);
+      if (!res.ok()) throw new Error(`manifest HTTP ${res.status()}`);
+      const m = await res.json();
+      for (const key of ['start_url', 'scope']) {
+        if (m[key] === undefined) throw new Error(`manifest has no ${key}`);
+        const at = new URL(m[key], manifestUrl).href;
+        if (placeOf(at, base) !== 'base') throw new Error(`manifest ${key} ${at} is off the base`);
+      }
+      const icons = [...(m.icons ?? []).map((i) => i.src), links.touch];
+      if (icons.length < 2) throw new Error('the manifest names no icons');
+      for (const src of icons) {
+        const at = new URL(src, src === links.touch ? base : manifestUrl).href;
+        if (at.startsWith('data:')) continue;
+        if (placeOf(at, base) !== 'base') throw new Error(`icon ${at} is off the base`);
+        const r = await context.request.get(at);
+        const type = r.headers()['content-type'] ?? '';
+        if (!r.ok() || !type.startsWith('image/')) {
+          throw new Error(`icon ${at}: HTTP ${r.status()} ${type}`);
+        }
+      }
+    });
+    const scope = await step('the service worker activates with the base as its scope', () =>
+      page.evaluate(async () => {
+        const reg = await navigator.serviceWorker.ready;
+        const sw = reg.active;
+        if (sw && sw.state !== 'activated') {
+          await new Promise((done) =>
+            sw.addEventListener('statechange', () => sw.state === 'activated' && done(null)),
+          );
+        }
+        return reg.scope;
+      }),
+    );
+    if (scope !== base) fail(`[online] service worker scope ${scope}, not ${base}`);
+    const strip = await step('Start opens the region map and Set out opens a battle', () =>
+      toBattle(page, 'online'),
+    );
+    notes.push(`    region map: "${strip}"`);
+    const version = await page.evaluate(
+      () => document.getElementById('app')?.dataset.version ?? null,
+    );
+    notes.push(`    version: ${version}`);
+    if (opts.expect && !versionIs(version, opts.expect)) {
+      fail(`[online] the site runs ${version}, not commit ${opts.expect} (Pages not updated yet?)`);
+    }
+
+    phase = 'offline';
+    await context.setOffline(true);
+    await step('second visit offline: reload boots to the title from the worker', async () => {
+      await page.goto(base, { waitUntil: 'load' });
+      await toTitle(page);
+      const controlled = await page.evaluate(() => navigator.serviceWorker.controller !== null);
+      if (!controlled) throw new Error('the page is not controlled by the worker');
+    });
+    await shot(page, 'offline-title');
+    await step('offline: Start and Set out still reach a battle', () => toBattle(page, 'offline'));
+    await step('offline: a new tab boots to the title', async () => {
+      const second = await context.newPage();
+      await second.goto(base, { waitUntil: 'load' });
+      await toTitle(second);
+      await second.close();
+    });
+  } catch {
+    // The step that threw is already a finding; the rest of the run is skipped.
+  } finally {
+    await context.setOffline(false).catch(() => {});
+    await browser.close();
+  }
+
+  console.log(`smoke:live ${base}`);
+  for (const n of notes) console.log(`  ${n}`);
+  console.log(`  screenshots: ${opts.out}`);
+  if (problems.length > 0) {
+    console.error(`smoke:live: ${problems.length} problem(s)`);
+    for (const p of [...new Set(problems)]) console.error(`  ${p}`);
+    process.exit(1);
+  }
+  console.log('smoke:live: ok');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(`smoke:live: ${err?.stack ?? err}`);
+    process.exit(1);
+  });
+}
