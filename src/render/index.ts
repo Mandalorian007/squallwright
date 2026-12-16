@@ -15,6 +15,7 @@ import {
   type PointLight,
   type RenderCore,
 } from '@thunderclap-engine/engine/render';
+import { onReducedMotion, prefersReducedMotion } from '../game/a11y';
 import type { SwCtx } from '../game/engine';
 import { onResize, safeInsets } from '../game/mobile';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
@@ -29,11 +30,14 @@ import { Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
 import { Terrain } from './terrain';
-import { createUnitModels, type UnitModels, unitKindOf } from './units';
+import { createUnitModels, type ModelKind, type UnitModels, unitKindOf } from './units';
 
 export { groupEvents, TIMING } from './playback';
 
 /** What the battle lane can drive beyond C11 (D-012). */
+/** The HUD step banner's height, CSS px (title and note), for the board's top band. */
+const BANNER_H = 66;
+
 export interface BoardView extends RenderLayer {
   /** The same object as `core` (kept for the dev scenes). */
   readonly renderCore: RenderCore;
@@ -49,6 +53,7 @@ export interface BoardView extends RenderLayer {
   zoom(): { current: number; target: number };
   /** One tile's top diamond on screen now, CSS px (width across, height down). */
   tileSizePx(): { w: number; h: number };
+  highlight(tiles: readonly Coord[] | null, unit: UnitId | null): void;
   /** True while playback is still moving things. */
   readonly busy: boolean;
 }
@@ -105,6 +110,15 @@ const MOON = lin3('#a9c2cc', 1.35);
 const CLEAR = lin(HEX.deepSea, 1, 0.32);
 const FLASH_FILL = [0, 0, 0, 1];
 const MAX_UNIT_LIGHTS = 4;
+/** The shell's backbuffer cap (src/game/engine.ts `surface.maxDpr`). */
+const ENGINE_MAX_DPR = 2;
+/**
+ * Scene resolution on phones and tablets, in device px per CSS px. 1.5 against 2 took GPU p50
+ * from 3.3 to 2.1 ms at 844x390 (board2 log); the edges stay clean at phone pixel density.
+ */
+const PHONE_DPR = 1.5;
+/** AO spiral samples on phones and tablets (the engine's phone tier; default 12). */
+const PHONE_AO_SAMPLES = 6;
 const CHARGE_LIGHT = lin3(HEX.charge, 2.2);
 const RIME_LIGHT = lin3(HEX.rime, 1.6);
 
@@ -116,6 +130,8 @@ export function createRender(ctx: SwCtx): BoardView {
   const prevCamera = ctx.camera;
   const prevPost = clonePostSettings(ctx.post.settings);
   ctx.post.set(boardPost());
+  const prevAoSamples = ctx.post.quality.aoSamples;
+  const prevScale = renderer.resolutionOptions.scale;
 
   const space = new BoardSpace();
   const model = new BoardModel();
@@ -124,6 +140,13 @@ export function createRender(ctx: SwCtx): BoardView {
   ctx.setCamera(cam.camera);
   const drawer = new Drawer();
   const terrain = new Terrain(renderer, assets, model, space);
+  // Reduced motion (a11y R4): the camera snaps to its goals and hit houses don't shake.
+  const setMotion = (reduced: boolean): void => {
+    cam.snap = reduced;
+    terrain.motion = reduced ? 0 : 1;
+  };
+  setMotion(prefersReducedMotion());
+  const offMotion = onReducedMotion(setMotion);
   const units: UnitModels = createUnitModels(renderer);
   const overlays = new Overlays(assets, model, space);
   const playback = new Playback(model);
@@ -175,7 +198,27 @@ export function createRender(ctx: SwCtx): BoardView {
     fitRect.y = y0;
     fitRect.width = Math.max(0, x1 - x0);
     fitRect.height = Math.max(0, y1 - y0);
+    // The HUD's step banners (TELEGRAPH, the Drowned act) hang from the free rect's top; keep
+    // the board's land below them. Banner: margin 6 (phone) or 12, ~66 px tall, plus a gap.
+    const ff = ctx.ui.layout.formFactor;
+    const band = (ff === 'desktop' || ff === 'tablet' ? 12 : 6) + BANNER_H + 4;
+    cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.fit(cw, ch, fitRect);
+    budget(ff);
+  };
+
+  // GPU budget on phones and tablets: the scene renders at most PHONE_DPR device px per CSS
+  // px (the post stack upscales), and AO takes fewer samples. Changes on a resize or rotation
+  // only; setResolution reallocates targets, so it runs when the target scale moves.
+  let budgetScale = -1;
+  const budget = (ff: string): void => {
+    const small = ff !== 'desktop';
+    const dpr = Math.min(ENGINE_MAX_DPR, globalThis.devicePixelRatio || 1);
+    const scale = small ? Math.min(1, PHONE_DPR / dpr) : prevScale;
+    if (scale === budgetScale) return;
+    budgetScale = scale;
+    renderer.setResolution({ scale });
+    ctx.post.setQuality({ aoSamples: small ? PHONE_AO_SAMPLES : prevAoSamples });
   };
 
   const resize = (w: number, h: number): void => {
@@ -330,6 +373,17 @@ export function createRender(ctx: SwCtx): BoardView {
         }
       }
     }
+    // A tap inside an occupied tile's top diamond picks the unit standing on that tile, even
+    // when another unit's model stands in front of it (critic P1-1): the tile is the truth.
+    if (hx >= 0 && see < 0.5) {
+      const r = cam.ray;
+      const hitY = r.origin[1]! + r.dir[1]! * tileT;
+      const top = solidTop(model.tile(hx, hy)!.kind, false);
+      const on = model.unitAt(hx, hy);
+      if (on && !on.gone && on.alpha >= 0.3 && Math.abs(hitY - top) < 0.02) {
+        return { kind: 'unit', unit: on.id, x: Math.round(on.x), y: Math.round(on.y) };
+      }
+    }
     // A unit wins unless a tile column stands clearly in front of it.
     if (hitUnit && bestT <= tileT + 0.35) {
       return {
@@ -369,7 +423,7 @@ export function createRender(ctx: SwCtx): BoardView {
   /** Models follow the view: add the new, drop the removed, refresh status. */
   const syncModels = (full: boolean): void => {
     stale.length = 0;
-    for (const id of modelIds) if (!model.unitById(id)) stale.push(id);
+    for (const id of modelIds.keys()) if (!model.unitById(id)) stale.push(id);
     for (const id of stale) {
       units.remove(id);
       modelIds.delete(id);
@@ -377,9 +431,17 @@ export function createRender(ctx: SwCtx): BoardView {
     for (const u of model.units) {
       const kind = unitKindOf(u.def);
       if (!kind) continue;
-      if (!units.has(u.id)) {
+      // A boss changing phase (the Maelstrom becomes the Engine) changes its model too.
+      if (!units.has(u.id) || modelIds.get(u.id) !== kind) {
         units.add(u.id, kind);
-        modelIds.add(u.id);
+        modelIds.set(u.id, kind);
+        units.place(
+          u.id,
+          space.wx(u.x) + (u.size - 1) / 2,
+          feetAt(u),
+          space.wz(u.y) + (u.size - 1) / 2,
+          u.facing + Math.PI / 2,
+        );
       } else if (full) units.revive(u.id);
       units.setStatus(u.id, { frozen: u.frozen, mired: u.mired, charge: u.charge });
       if (!full) continue;
@@ -388,7 +450,8 @@ export function createRender(ctx: SwCtx): BoardView {
       u.shown = u.pose;
     }
   };
-  const modelIds = new Set<string>();
+  /** The model kind each unit id holds. */
+  const modelIds = new Map<string, ModelKind>();
 
   /** Per frame: place every model where playback has its view, pose it, light it. */
   const driveUnits = (dt: number): void => {
@@ -493,7 +556,8 @@ export function createRender(ctx: SwCtx): BoardView {
         }
         fitCamera();
         const t = model.tile(tile.x, tile.y);
-        cam.setZoom(zoom, space.wx(tile.x), space.wz(tile.y), t ? standOf(t.kind) + 0.4 : 0);
+        const z = Math.min(zoom, cam.focusCap());
+        cam.setZoom(z, space.wx(tile.x), space.wz(tile.y), t ? standOf(t.kind) + 0.4 : 0);
       },
       panBy(dx, dy) {
         fitCamera();
@@ -560,6 +624,7 @@ export function createRender(ctx: SwCtx): BoardView {
       frame.lights = lights;
       drawer.frame = frame;
       if (model.w > 0) {
+        terrain.previewHits = overlays.previewHouses;
         terrain.draw(drawer, time, see);
         for (let i = 0; i < terrain.lampCount; i++) lights.points.push(terrain.lamps[i]!);
         drawFlashes();
@@ -588,6 +653,11 @@ export function createRender(ctx: SwCtx): BoardView {
 
     setSeeThrough(on: boolean): void {
       seeTo = on ? 1 : 0;
+    },
+
+    highlight(tiles, unit): void {
+      overlays.cueTiles = tiles && tiles.length > 0 ? tiles.map((t) => ({ x: t.x, y: t.y })) : null;
+      overlays.cueUnit = unit;
     },
 
     toScreen(x: number, y: number, height = 0): { px: number; py: number } {
@@ -625,12 +695,15 @@ export function createRender(ctx: SwCtx): BoardView {
 
     dispose(): void {
       offResize();
+      offMotion();
       playback.cancel();
       units.destroy();
       terrain.destroy();
       assets.destroy();
       ctx.setCamera(prevCamera);
       ctx.post.set(prevPost);
+      ctx.post.setQuality({ aoSamples: prevAoSamples });
+      renderer.setResolution({ scale: prevScale });
       renderer.core = prevCore;
       core.destroy();
     },

@@ -1,0 +1,140 @@
+/**
+ * Every HUD control stays on screen (hud3, critic P1-6), at the four checked viewports: with each
+ * wright selected and each of its abilities armed, every visible HUD button lies inside the
+ * viewport and is at least 44 px. Also: the Almanac label clears the card's top edge (a11y R5),
+ * the storm-glass marks are rime, an action readout leads with the action and reads the
+ * end-turn change (critic P1-2), and a long help line wraps inside its band.
+ *
+ * Runs in the dev scene `?scene=hud` (the real HUD over the real rules). Screenshots
+ * (git-ignored) go to docs/design/screens/local/hud3/.
+ */
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, frames, shot } from './helpers';
+
+type Win = { __swHud: { fire(name: string): void; setHelp(text: string | null): void } };
+
+const VIEWPORTS = [
+  [844, 390],
+  [667, 375],
+  [390, 844],
+  [1280, 720],
+] as const;
+
+const HELP =
+  'Orange shows where each Drowned will strike after your move. Every hit is shown first.';
+
+interface Box {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Every visible button (and role=button) in the HUD and its floats. */
+function hudButtons(page: Page): Promise<Box[]> {
+  return page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.sw-hud button, button.sw-hud, .sw-hud[role="button"]',
+      ),
+    ]
+      .filter((b) => !b.closest('[hidden]') && b.offsetParent !== null)
+      .map((b) => {
+        const r = b.getBoundingClientRect();
+        const name = (b.getAttribute('aria-label') || b.textContent || b.className).trim();
+        return { name: name.slice(0, 30), x: r.x, y: r.y, w: r.width, h: r.height };
+      }),
+  );
+}
+
+async function inBounds(page: Page, width: number, height: number, what: string): Promise<void> {
+  const boxes = await hudButtons(page);
+  expect(boxes.length, what).toBeGreaterThan(4);
+  for (const b of boxes) {
+    const at = `${what}: ${b.name} at ${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.w)}×${Math.round(b.h)}`;
+    expect(b.x, at).toBeGreaterThanOrEqual(-0.5);
+    expect(b.y, at).toBeGreaterThanOrEqual(-0.5);
+    expect(b.x + b.w, at).toBeLessThanOrEqual(width + 0.5);
+    expect(b.y + b.h, at).toBeLessThanOrEqual(height + 0.5);
+    expect(Math.min(b.w, b.h), at).toBeGreaterThanOrEqual(43.5);
+  }
+}
+
+for (const [width, height] of VIEWPORTS) {
+  const touch = width < 1000;
+  test.describe(`HUD at ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+
+    test('every HUD button is on screen with any wright and ability armed', async ({ page }) => {
+      await boot(page, `${DEV_URL}?scene=hud`);
+      await page.waitForFunction(() => (window as unknown as Win).__swHud != null);
+      await frames(page);
+      await inBounds(page, width, height, 'nothing selected');
+
+      for (const name of ['Wren', 'Osric', 'Hesper']) {
+        await page.locator('.sw-wcard', { hasText: new RegExp(name, 'i') }).click();
+        await inBounds(page, width, height, `${name} selected`);
+        const abilities = page.locator('.sw-abtn:visible');
+        const n = await abilities.count();
+        expect(n, name).toBeGreaterThan(0);
+        for (let i = 0; i < n; i++) {
+          await abilities.nth(i).click();
+          await frames(page);
+          await inBounds(page, width, height, `${name} ability ${i + 1} armed`);
+        }
+        if (name === 'Osric') await shot(page, `hud3/e2e-${width}x${height}-osric-armed`);
+        await page.locator('.sw-abil__cancel').click();
+      }
+
+      // a11y R5: the Almanac label sits clear of its card's top edge.
+      const gap = await page.evaluate(() => {
+        const card = document.querySelector('.sw-alm')?.getBoundingClientRect();
+        const label = document.querySelector('.sw-alm .sw-label')?.getBoundingClientRect();
+        return card && label ? label.top - card.top : -1;
+      });
+      expect(gap).toBeGreaterThanOrEqual(4);
+
+      // The glass is rime blue (design.md palette), flat: no glow.
+      const mark = await page.evaluate(() => {
+        const m = document.querySelector('.sw-glass__mark[data-on]');
+        const s = m ? getComputedStyle(m) : null;
+        return s ? { bg: s.backgroundColor, shadow: s.boxShadow } : null;
+      });
+      expect(mark?.bg).toBe('rgb(168, 225, 255)');
+      expect(mark?.shadow).toBe('none');
+    });
+
+    test('the action readout and a long help line fit their band', async ({ page }) => {
+      await boot(page, `${DEV_URL}?scene=hud&situation=3`);
+      await page.waitForFunction(() => (window as unknown as Win).__swHud != null);
+      await page.evaluate(() => (window as unknown as Win).__swHud.fire('preview'));
+      const read = page.locator('.sw-read');
+      await expect(read).toHaveText(/^This \w+:/);
+      // Situation 3: the bolt kills 2, and the forecast's 2 house hits drop to 0.
+      await expect(read).toContainText('end turn: houses hit 2 → 0');
+      await expect(read).not.toContainText('houses safe');
+      const fits = () =>
+        page.evaluate(() => {
+          const r = document.querySelector('.sw-read') as HTMLElement;
+          const line = document.querySelector('.sw-read__line') as HTMLElement;
+          const box = r.getBoundingClientRect();
+          const l = line.getBoundingClientRect();
+          return {
+            clipped: line.scrollHeight > line.clientHeight + 1,
+            inside: l.top >= box.top - 0.5 && l.bottom <= box.bottom + 0.5,
+            onScreen: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+          };
+        });
+      expect(await fits()).toEqual({ clipped: false, inside: true, onScreen: true });
+      await shot(page, `hud3/e2e-${width}x${height}-action`);
+
+      await page.locator('.sw-abil__cancel').click();
+      await page.evaluate((t) => (window as unknown as Win).__swHud.setHelp(t), HELP);
+      await expect(page.locator('.sw-read[data-help]')).toContainText(HELP);
+      expect(await fits()).toEqual({ clipped: false, inside: true, onScreen: true });
+      await shot(page, `hud3/e2e-${width}x${height}-help`);
+    });
+  });
+}

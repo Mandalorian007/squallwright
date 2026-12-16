@@ -173,3 +173,11 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - The iOS apple-touch PNG has landed (D-018).
 - **HUD:** `UiLayer.highlight?`, `safeInsets?`, `HudPart` and `ScreenInsets` are adopted (C11, additive).
 - **Integrate:** PD-I1, the daily never runs the tutorial, and PD-I2, the daily's result panel hides "Quit to title", are accepted. The help line may wrap to two lines.
+- **Board (board2):**
+  - On phones and tablets the board renders at 1.5 device-pixel ratio with 6 AO samples; desktop keeps full quality.
+  - The camera tilts from 30° toward 45° as the screen gets taller than it is wide.
+  - `RenderLayer.highlight?` is adopted.
+- **Words (words2):**
+  - The guild's records have four pages; the fourth comes from the final.
+  - A tutorial cue is one sentence of at most 12 words and 75 characters, enforced by the validator.
+- **Title backdrop (title-art):** `mountTitleBackdrop(ctx, opts?)` returns `{ update, render, dispose, ready }`. The engine only updates the top scene, so the title scene passes update and render through to it (P-title-art-1).
