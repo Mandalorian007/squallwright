@@ -103,3 +103,45 @@ describe('perf report', () => {
     expect(summary([row(), row({ warm: win(30) })], cfg)).toMatch(/1 of 2 rows FAIL/);
   });
 });
+
+describe('perf allocation sites', () => {
+  const node = (fn: string, url: string, line: number, self: number, children: unknown[] = []) => ({
+    callFrame: { functionName: fn, url, lineNumber: line },
+    selfSize: self,
+    children,
+  });
+
+  it('sums self sizes by function, per frame, largest first', async () => {
+    const { allocSites } = await import('./measure');
+    const head = node('(root)', '', 0, 0, [
+      node('tick', 'http://127.0.0.1:5601/src/fx/storm.ts?t=1', 9, 4000, [
+        node('push', 'http://127.0.0.1:5601/src/fx/storm.ts?t=1', 20, 1000),
+      ]),
+      node('tick', 'http://127.0.0.1:5601/src/fx/storm.ts?t=1', 9, 2000),
+      node('(V8 API)', '', 0, 1000),
+    ]);
+    const r = allocSites({ head } as never, 10);
+    expect(r.total).toBe(800);
+    expect(r.top[0]).toEqual({ fn: 'tick', where: 'src/fx/storm.ts:10', bytesPerFrame: 600 });
+    expect(r.top.map((s) => s.where)).toEqual([
+      'src/fx/storm.ts:10',
+      'src/fx/storm.ts:21',
+      '(native)',
+    ]);
+  });
+
+  it('lists the sites in the report', () => {
+    const md = markdown(
+      [
+        row({
+          allocSites: [{ fn: 'tick', where: 'src/fx/storm.ts:10', bytesPerFrame: 600 }],
+          allocTotalPerFrame: 800,
+        }),
+      ],
+      cfg,
+      {},
+    );
+    expect(md).toContain('**fx-heaviest 844x390**: 800 B/frame in all');
+    expect(md).toContain('| 600 | tick | src/fx/storm.ts:10 |');
+  });
+});

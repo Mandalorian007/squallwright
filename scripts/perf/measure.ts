@@ -2,15 +2,17 @@
  * Measure one (scene, viewport, throttle) in a fresh browser context: load the scene with the CPU
  * throttle already on, install the probe (src/game/perf-probe.ts) from the dev server, then
  *   cold     record from the first driven frame (first-use pipelines, shader compiles, GC);
- *   warm-up  keep driving, record nothing;
- *   warm     record the window the gate reads.
- * The JS heap is read after a forced GC before the cold window and after the warm one.
+ *   warm-up  keep driving; only the GPU time (`renderer.timing`) is kept from it;
+ *   warm     frame times and allocations, the window the gate reads (GPU timing off: its
+ *            readbacks allocate about 4.7 KB a frame, which would read as the game's);
+ *   profile  at 1x on one viewport, a sampled heap profile names who allocates.
+ * The JS heap is read after a forced GC on each side of the warm window.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser } from '@playwright/test';
 import type { PerfConfig, PerfScene, PerfViewport } from './config';
-import type { Row, Window } from './report';
+import type { AllocSite, Row, Window } from './report';
 
 /** The probe module, as the dev server serves it. */
 const PROBE_URL = '/src/game/perf-probe.ts';
@@ -72,13 +74,24 @@ export async function measure(
       const m = await import(/* @vite-ignore */ url);
       if (!w.__swPerf) m.installPerfProbe(w.__sw.ctx);
     }, PROBE_URL);
-    row.heapStartKB = await heapKB();
+    const start = (gpuEvery: number) =>
+      page.evaluate(
+        (g) =>
+          (
+            window as unknown as { __swPerf: { start(o: { gpuEvery: number }): void } }
+          ).__swPerf.start({ gpuEvery: g }),
+        gpuEvery,
+      );
 
-    // Cold: the probe and the driver start on the same tick.
+    // Cold: the probe and the driver start on the same tick. GPU timing off: its readbacks
+    // allocate, and would be counted as the game's.
     await page.evaluate(
       ({ src, every }) => {
-        const w = window as unknown as { __swPerf: { start(): void }; __perfDrive?: number };
-        w.__swPerf.start();
+        const w = window as unknown as {
+          __swPerf: { start(o: { gpuEvery: number }): void };
+          __perfDrive?: number;
+        };
+        w.__swPerf.start({ gpuEvery: 0 });
         if (src) {
           const drive = new Function(`return (${src})`)() as () => void;
           drive();
@@ -89,17 +102,40 @@ export async function measure(
     );
     await page.waitForTimeout(cfg.coldMs);
     row.cold = await stop(page);
+
+    // Warm-up: still driven; only the GPU time is kept from it.
+    await start(cfg.gpuEvery);
     await page.waitForTimeout(cfg.warmupMs);
-    await page.evaluate(() =>
-      (window as unknown as { __swPerf: { start(): void } }).__swPerf.start(),
-    );
+    const warmup = await stop(page);
+
+    // Warm: frame times and allocations, GPU timing off. Heap after a forced GC on each side,
+    // both warm, so JIT warm-up does not read as growth.
+    row.heapStartKB = await heapKB();
+    await start(0);
     await page.waitForTimeout(cfg.measureMs);
     row.warm = await stop(page);
+    row.heapEndKB = await heapKB();
+    row.warm.gpuMs = warmup.gpuMs;
+    row.warm.gpuSource = warmup.gpuSource;
+
+    if (cfg.profile && throttle === 1 && vp.id === cfg.profile.viewport) {
+      await cdp.send('HeapProfiler.startSampling', {
+        samplingInterval: 512,
+        includeObjectsCollectedByMajorGC: true,
+        includeObjectsCollectedByMinorGC: true,
+      });
+      await start(0);
+      await page.waitForTimeout(cfg.profile.ms);
+      const frames = (await stop(page)).frames;
+      const { profile } = (await cdp.send('HeapProfiler.stopSampling')) as { profile: HeapProfile };
+      const sites = allocSites(profile, Math.max(1, frames));
+      row.allocTotalPerFrame = sites.total;
+      row.allocSites = sites.top.slice(0, cfg.profile.top);
+    }
     await page.evaluate(() => {
       const w = window as unknown as { __perfDrive?: number };
       if (w.__perfDrive) clearInterval(w.__perfDrive);
     });
-    row.heapEndKB = await heapKB();
   } catch (e) {
     errors.push(`measure: ${String(e).slice(0, 300)}`);
   } finally {
@@ -112,6 +148,42 @@ function stop(page: import('@playwright/test').Page): Promise<Window> {
   return page.evaluate(() =>
     (window as unknown as { __swPerf: { stop(): Window } }).__swPerf.stop(),
   );
+}
+
+interface HeapNode {
+  callFrame: { functionName: string; url: string; lineNumber: number };
+  selfSize: number;
+  children: HeapNode[];
+}
+interface HeapProfile {
+  head: HeapNode;
+}
+
+/** Sum a sampling heap profile's self sizes by function, largest first, per frame. */
+export function allocSites(
+  profile: HeapProfile,
+  frames: number,
+): { total: number; top: AllocSite[] } {
+  const by = new Map<string, AllocSite>();
+  let total = 0;
+  const walk = (n: HeapNode) => {
+    if (n.selfSize > 0) {
+      total += n.selfSize;
+      const { functionName, url, lineNumber } = n.callFrame;
+      const path = url.replace(/^[a-z]+:\/\/[^/]+\//, '').replace(/\?.*$/, '');
+      const where = path ? `${path}:${lineNumber + 1}` : '(native)';
+      const key = `${functionName}@${where}`;
+      const site = by.get(key) ?? { fn: functionName, where, bytesPerFrame: 0 };
+      site.bytesPerFrame += n.selfSize;
+      by.set(key, site);
+    }
+    for (const c of n.children) walk(c);
+  };
+  walk(profile.head);
+  const top = [...by.values()]
+    .map((s) => ({ ...s, bytesPerFrame: s.bytesPerFrame / frames }))
+    .sort((a, b) => b.bytesPerFrame - a.bytesPerFrame);
+  return { total: total / frames, top };
 }
 
 /** Rows live one file each, so a worker restart after a failed row loses nothing. */

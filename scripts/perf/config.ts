@@ -7,7 +7,11 @@
  *   PERF_THROTTLES=4                   only these CPU throttle rates
  *   PERF_COLD_MS / PERF_WARMUP_MS / PERF_MEASURE_MS   the three windows, ms
  *   PERF_P95_MS=20                     the gate: warm p95 frame time limit, ms
+ *   PERF_ALLOC_BUDGET=2048             flag update or render allocating more B/frame (the
+ *                                      engine alone allocates about 1.6 KB a frame, idle)
  *   PERF_FAIL_ON_ALLOC=1               also fail rows whose update/render allocate over budget
+ *   PERF_GPU_EVERY=1                   GPU timing sample every N frames (0: off)
+ *   PERF_PROFILE=0                     skip the sampled allocation profile
  *   PERF_HEADLESS=1                    run headless (numbers are not comparable to headed)
  */
 
@@ -111,7 +115,7 @@ export interface PerfConfig {
   throttles: number[];
   /** First-use window right after load, driver on: cold hitches are reported apart. */
   coldMs: number;
-  /** Driven but not recorded, between cold and warm. */
+  /** Driven, between cold and warm: GPU time is read here (its readbacks allocate). */
   warmupMs: number;
   /** The warm window the gate reads. */
   measureMs: number;
@@ -126,11 +130,18 @@ export interface PerfConfig {
   flags: {
     /** Mean bytes per frame, update or render, above which a row is flagged. */
     allocBytesPerFrame: number;
-    /** Heap retained after a forced GC, end minus start, KB, above which a row is flagged. */
+    /** Heap retained after a forced GC across the warm window, KB, above which a row is flagged. */
     heapGrowthKB: number;
     /** A cold-window frame over this many ms is a first-use hitch. */
     hitchMs: number;
   };
+  /** GPU timing sample every N frames (`renderer.timingEvery`); 0 leaves it off. */
+  gpuEvery: number;
+  /**
+   * After the warm window, a sampled allocation profile (CDP HeapProfiler, GC'd objects
+   * included) names the functions that allocate: at 1x, on this viewport only.
+   */
+  profile: { viewport: string; ms: number; top: number } | null;
   headless: boolean;
   outDir: string;
 }
@@ -144,7 +155,7 @@ export function perfConfig(): PerfConfig {
     viewports: VIEWPORTS.filter((v) => !vps || vps.includes(v.id)),
     throttles: thr ? thr.map(Number) : THROTTLES,
     coldMs: num('PERF_COLD_MS', 2500),
-    warmupMs: num('PERF_WARMUP_MS', 1500),
+    warmupMs: num('PERF_WARMUP_MS', 2000),
     measureMs: num('PERF_MEASURE_MS', 5000),
     gate: {
       p95Ms: num('PERF_P95_MS', 20),
@@ -152,7 +163,9 @@ export function perfConfig(): PerfConfig {
       phoneOnly: true,
       failOnAlloc: process.env.PERF_FAIL_ON_ALLOC === '1',
     },
-    flags: { allocBytesPerFrame: 256, heapGrowthKB: 512, hitchMs: 33.4 },
+    flags: { allocBytesPerFrame: num('PERF_ALLOC_BUDGET', 2048), heapGrowthKB: 256, hitchMs: 33.4 },
+    gpuEvery: process.env.PERF_GPU_EVERY !== undefined ? Number(process.env.PERF_GPU_EVERY) : 1,
+    profile: process.env.PERF_PROFILE === '0' ? null : { viewport: '844x390', ms: 2000, top: 8 },
     headless: process.env.PERF_HEADLESS === '1',
     outDir: 'docs/design/screens/local/perf',
   };

@@ -28,6 +28,15 @@ export interface Window {
   precise: boolean;
 }
 
+/** A function the sampled allocation profile caught allocating. */
+export interface AllocSite {
+  fn: string;
+  /** `path:line` (dev server paths; engine lines are in Vite's prebundled deps). */
+  where: string;
+  /** Bytes per rendered frame over the profile window. */
+  bytesPerFrame: number;
+}
+
 export interface Row {
   scene: string;
   viewport: string;
@@ -44,6 +53,10 @@ export interface Row {
   /** Load to `ready`, ms. */
   loadMs: number;
   errors: string[];
+  /** The sampled allocation profile, when this row ran one. */
+  allocSites?: AllocSite[];
+  /** All sampled allocation per frame in the profile window (every source, drivers included). */
+  allocTotalPerFrame?: number;
 }
 
 export interface Verdict {
@@ -109,7 +122,7 @@ export function markdown(rows: Row[], cfg: PerfConfig, meta: Record<string, stri
     `- gate: warm p95 ≤ ${cfg.gate.p95Ms} ms at ${cfg.gate.throttles.join('/')}x CPU throttle${cfg.gate.phoneOnly ? ' on phone viewports' : ''}${cfg.gate.failOnAlloc ? '; allocation over budget fails' : ''}`,
     `- flags: allocation over ${cfg.flags.allocBytesPerFrame} B/frame, heap growth over ${cfg.flags.heapGrowthKB} KB, cold frames over ${cfg.flags.hitchMs} ms`,
     '',
-    'Frame, CPU and GPU columns are mean / p95 / max ms over the warm window. Alloc is mean / p95 bytes per frame in the update and render phases (GC-free frames). Heap is the JS heap after a forced GC, before the cold window and after the warm one.',
+    'Frame, CPU and GPU columns are mean / p95 / max ms over the warm window. Alloc is mean / p95 bytes per frame in the update and render phases (GC-free frames). GPU is from the warm-up (timestamp queries; `(q)` marks queue timing), since its readbacks allocate. Heap is the JS heap after a forced GC on each side of the warm window: growth there is retained, not JIT warm-up.',
     '',
     '| scene | viewport | cpu | frame ms | >33 | update ms | render ms | GPU ms | alloc upd B | alloc ren B | heap KB | cold max ms (>33) | verdict |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
@@ -131,6 +144,27 @@ export function markdown(rows: Row[], cfg: PerfConfig, meta: Record<string, stri
     for (const { r, v } of notes) {
       const all = [...v.fail.map((s) => `FAIL ${s}`), ...v.flags];
       out.push(`- ${r.scene} ${r.viewport} ${r.throttle}x: ${all.join('; ')}`);
+    }
+  }
+  const profiled = rows.filter((r) => r.allocSites && r.allocSites.length > 0);
+  if (profiled.length > 0) {
+    out.push(
+      '',
+      '## Who allocates (sampled, 1x)',
+      '',
+      'CDP sampling heap profile over the profile window, collected objects included: bytes per frame by function (self size), all sources (engine, game, the perf driver).',
+    );
+    for (const r of profiled) {
+      out.push(
+        '',
+        `**${r.scene} ${r.viewport}**: ${(r.allocTotalPerFrame ?? 0).toFixed(0)} B/frame in all`,
+        '',
+        '| B/frame | function | where |',
+        '|---|---|---|',
+      );
+      for (const s of r.allocSites ?? []) {
+        out.push(`| ${s.bytesPerFrame.toFixed(0)} | ${s.fn || '(anonymous)'} | ${s.where} |`);
+      }
     }
   }
   const errors = rows.filter((r) => r.errors.length > 0);

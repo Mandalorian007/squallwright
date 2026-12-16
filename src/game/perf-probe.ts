@@ -69,8 +69,12 @@ export interface PerfSample {
 
 export interface PerfProbe {
   readonly recording: boolean;
-  /** Clear the rings and start recording. */
-  start(): void;
+  /**
+   * Clear the rings and start recording. `gpuEvery`: take a GPU time sample every this many
+   * frames (`renderer.timingEvery`, default 1; 0 leaves the renderer's setting alone). GPU
+   * timing reads back each sample, which allocates a little per sample.
+   */
+  start(opts?: { gpuEvery?: number }): void;
   /** Stop recording and summarise. */
   stop(): PerfSample;
   /** Record the next `frames` rendered frames (or until `timeoutMs`), then summarise. */
@@ -221,13 +225,14 @@ export function installPerfProbe(ctx: ProbeCtx, capacity = 8192): PerfProbe | nu
     get recording() {
       return recording;
     },
-    start() {
+    start(opts = {}) {
       nFrame = nUpd = nRen = nUpdB = nRenB = nGpu = gcSkipped = 0;
       lastFrameAt = 0;
       inUpdate = false;
       calibrate();
       timingBefore = renderer.timingEvery;
-      if (renderer.timingEvery <= 0) renderer.timingEvery = 1;
+      const every = opts.gpuEvery ?? 1;
+      if (every > 0) renderer.timingEvery = every;
       gpuSeen = renderer.timing?.samples ?? 0;
       heapStart = heap();
       startedAt = performance.now();
