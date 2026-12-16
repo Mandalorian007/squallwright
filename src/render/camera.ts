@@ -21,25 +21,17 @@
  * The projection is rebuilt only when the canvas size, the free rect or the eased view change;
  * a still frame costs a few comparisons. Screen units are 0..1 over the canvas.
  */
+
 import { mat4 } from '@thunderclap-engine/engine/core';
 import { createRay, type Ray, screenRay } from '@thunderclap-engine/engine/input';
 import { Camera, type CameraPoint } from '@thunderclap-engine/engine/render';
+import { EDGE_X, EDGE_Y, HEAD, PITCH, PITCH_MAX, SKIRT } from './frame';
 import type { BoardSpace } from './layout';
 
-const PITCH = (30 * Math.PI) / 180;
-const PITCH_MAX = (45 * Math.PI) / 180;
 const YAW = Math.PI / 4;
 const CAM_DIST = 40;
-/** Clear CSS px between the frame and the free rect's sides, and its top and bottom, at zoom 1. */
-const EDGE_X = 6;
-const EDGE_Y = 4;
-/**
- * Headroom over the far corner tile's centre (world units): the tallest wright (1.75) and her
- * health plate. Taller than a hill (1.05) on that corner.
- */
-const HEAD = 2.05;
-/** How much of the island's side shows under the land's near corner (world units). */
-const SKIRT = 0.3;
+/** Clear CSS px kept round the lit tiles when the camera frames them (`aimFrame`). */
+const AIM_PAD = 10;
 /** A select focus this close to the whole board is not worth the camera moving. */
 const FOCUS_MIN = 1.12;
 export const MIN_ZOOM = 1;
@@ -81,6 +73,11 @@ export class BoardCamera {
   private fz = -1;
   private fpx = Number.NaN;
   private fpy = Number.NaN;
+  /** The aim box (view units): what `aimFrame` keeps on screen. */
+  private ax0 = Infinity;
+  private ax1 = -Infinity;
+  private ay0 = Infinity;
+  private ay1 = -Infinity;
   /** View units per CSS px at the current zoom (valid after `fit`), and at zoom 1. */
   unitsPerPx = 0.01;
   private u0 = 0;
@@ -258,6 +255,57 @@ export class BoardCamera {
     return z < FOCUS_MIN ? MIN_ZOOM : z;
   }
 
+  /**
+   * The aim zoom (board5): frame a set of tiles, say a wright and the tiles her armed ability
+   * can reach. `aimBegin`, then `aimAdd` for each tile, then `aimFrame`. The camera eases to
+   * the largest zoom (up to `maxZoom`) that keeps every added tile, and a unit standing on it,
+   * inside the free rect; where that is hardly a zoom at all it shows the whole board instead.
+   * So a tile that was added is never off screen.
+   */
+  aimBegin(): void {
+    this.ax0 = Infinity;
+    this.ax1 = -Infinity;
+    this.ay0 = Infinity;
+    this.ay1 = -Infinity;
+  }
+
+  /** Add the tile whose centre is world (wx, wz) to the aim box. */
+  aimAdd(wx: number, wz: number): void {
+    const v = this.camera.view;
+    for (let i = 0; i < 4; i++) {
+      const x = wx + (i & 1 ? 0.5 : -0.5);
+      const z = wz + (i & 2 ? 0.5 : -0.5);
+      const vx = v[0]! * x + v[8]! * z + v[12]!;
+      const vy = v[1]! * x + v[9]! * z + v[13]!;
+      if (vx < this.ax0) this.ax0 = vx;
+      if (vx > this.ax1) this.ax1 = vx;
+      if (vy < this.ay0) this.ay0 = vy;
+      if (vy > this.ay1) this.ay1 = vy;
+    }
+    // A unit on the tile, and its health plate.
+    const head = v[1]! * wx + v[5]! * HEAD + v[9]! * wz + v[13]!;
+    if (head > this.ay1) this.ay1 = head;
+  }
+
+  aimFrame(maxZoom: number): void {
+    if (this.u0 <= 0 || this.fw <= 0 || this.ax1 < this.ax0) return;
+    const w = Math.max(1e-6, this.ax1 - this.ax0);
+    const hgt = Math.max(1e-6, this.ay1 - this.ay0);
+    const roomX = Math.max(1, this.fw - 2 * AIM_PAD);
+    const roomY = Math.max(1, this.fh - this.topBand - 2 * AIM_PAD);
+    const z = Math.min(maxZoom, MAX_ZOOM, (roomX * this.u0) / w, (roomY * this.u0) / hgt);
+    if (z < FOCUS_MIN) {
+      this.resetView();
+      return;
+    }
+    const u = this.u0 / z;
+    this.zoomTo = z;
+    // The box's centre goes to the centre of the free rect under the banner band.
+    this.panXTo = (this.ax0 + this.ax1) / 2 - this.bcx;
+    this.panYTo = (this.ay0 + this.ay1) / 2 - this.bcy - (this.offY / z - this.topBand / 2) * u;
+    this.clampPan();
+  }
+
   /** Pinch or wheel: scale by `factor` keeping CSS px point (px, py) still, at once. */
   zoomAt(px: number, py: number, factor: number): void {
     if (this.u0 <= 0) return;
@@ -381,6 +429,11 @@ export class BoardCamera {
   rayAt(px: number, py: number): boolean {
     if (this.cw <= 0 || this.ch <= 0) return false;
     return screenRay(this.camera, px / this.cw, py / this.ch, this.ray);
+  }
+
+  /** A tile's width across its diamond at zoom 1, CSS px (0 before the first fit). */
+  get tileBasePx(): number {
+    return this.u0 > 0 ? Math.SQRT2 / this.u0 : 0;
   }
 
   /** The on-screen size of one tile's top (CSS px across its diamond, x and y). */
