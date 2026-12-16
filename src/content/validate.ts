@@ -47,7 +47,9 @@ export const MAX_FLAVOR = 48;
 /** Result kinds with their own flavor lines. */
 export const RESULT_KINDS = ['clean', 'won', 'lost'] as const;
 /** Between-battle screens with headings. */
-export const SCREEN_IDS = ['route', 'reward', 'record', 'upgrade', 'mend'] as const;
+export const SCREEN_IDS = ['record', 'upgrade', 'mend'] as const;
+/** The screens with a line under the heading. The others are a title only. */
+const SCREEN_NOTES: readonly string[] = ['upgrade'];
 const LOST_REASONS = ['glassEmpty', 'wrightsDown'] as const;
 const END_REASONS = ['survived', 'bossDefeated', 'engineBroken', ...LOST_REASONS] as const;
 
@@ -493,10 +495,11 @@ function checkScreens(c: Check, text: Obj): void {
   if (screens)
     for (const id of SCREEN_IDS) {
       const p = `text.screens.${id}`;
-      const s = c.exact(screens[id], p, ['title', 'note']);
+      const noted = SCREEN_NOTES.includes(id);
+      const s = c.exact(screens[id], p, noted ? ['title', 'note'] : ['title']);
       if (!s) continue;
       c.label(s.title, `${p}.title`);
-      c.copy(s.note, `${p}.note`, MAX_EFFECT);
+      if (noted) c.copy(s.note, `${p}.note`, MAX_EFFECT);
     }
 
   const results = c.exact(text.results, 'text.results', RESULT_KINDS);
@@ -902,8 +905,19 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
 
 /** `text.ui` (hud4): End turn's spoken names, and the inspect panel's tag chips. */
 function checkUiText(c: Check, v: unknown): void {
-  const ui = c.exact(v, 'text.ui', ['endTurn', 'tags']);
+  const ui = c.obj(v, 'text.ui');
   if (!ui) return;
+  c.keys(ui, 'text.ui', ['endTurn', 'tags'], ['idle']);
+  if ('idle' in ui) {
+    const idle = c.exact(ui.idle, 'text.ui.idle', ['act', 'end']);
+    if (idle)
+      for (const k of ['act', 'end'] as const) {
+        const p = `text.ui.idle.${k}`;
+        c.copy(idle[k], p, 75);
+        if (typeof idle[k] === 'string' && idle[k].trim().split(/\s+/).length > 12)
+          c.fail(p, 'is a nudge: 12 words at most');
+      }
+  }
   const end = c.exact(ui.endTurn, 'text.ui.endTurn', ['skip', 'confirm']);
   if (end) for (const k of ['skip', 'confirm'] as const) c.label(end[k], `text.ui.endTurn.${k}`);
   const tags = c.exact(ui.tags, 'text.ui.tags', UI_TAG_IDS);

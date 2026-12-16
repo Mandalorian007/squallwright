@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { loadContent } from '../content';
+import { loadContent, setupForMap } from '../content';
+import { createRules } from '../rules';
 import { SITUATIONS, type Situation } from '../rules/situations/fixtures';
-import type { AlmanacCard, Unit } from '../rules/types';
+import type { AlmanacCard, BattleState, GameState, Unit } from '../rules/types';
 import { battleOf } from './testing';
 
 // The Anchor's health is content (balance2 tunes it): read it, and the health it is wounded at.
@@ -14,10 +15,14 @@ import {
   coldNote,
   drownedNote,
   END_ARIA,
+  gustNow,
   healthWords,
   intentWords,
   isBossDef,
+  nextCardLine,
   ordinal,
+  phaseWords,
+  resultPanel,
   resultWords,
   stepBanner,
   tagWords,
@@ -31,6 +36,8 @@ import {
   WRIGHT_NAME,
   WRIGHT_ROLE,
   weatherEffect,
+  weatherMoves,
+  weatherShort,
   weatherTip,
   woundedWords,
 } from './words';
@@ -264,5 +271,164 @@ describe('boss words', () => {
   it('End turn has spoken names for Skip and Confirm', () => {
     expect(END_ARIA.skip.length).toBeGreaterThan(0);
     expect(END_ARIA.confirm.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a gust on ice says the real distance (qa 7)', () => {
+  const content = loadContent();
+  const rules = createRules(content);
+  /** The final at the first player turn; row 0 is ground, two ice tiles, then ground. */
+  const iced = (): GameState => {
+    const battle = rules.newBattle(setupForMap(content, 'the-eye', { seed: 'words3' }));
+    const s = rules.applyAction({ version: 1, run: null, battle }, { type: 'confirmDeploy' }).state;
+    const b = s.battle!;
+    const kinds = ['ground', 'ice', 'ice', 'ground', 'ground', 'ground', 'ground', 'ground'];
+    kinds.forEach((kind, x) => {
+      b.tiles[x] = { kind: kind as 'ground' | 'ice', wet: 0, hits: 0 };
+    });
+    const wren = b.units.find((u) => u.id === 'wren')!;
+    wren.x = 0;
+    wren.y = 0;
+    b.almanac.current = card({ kind: 'gust', axis: 'row', bands: [0], dir: 'E' });
+    return s;
+  };
+
+  it('reads the slide from the forecast the rules made', () => {
+    const s = iced();
+    const b = s.battle!;
+    const fc = rules.forecastTurn(s);
+    expect(weatherMoves(fc.events)).toEqual([
+      { unit: 'wren', steps: 3, slid: true, fell: false, bumped: false },
+    ]);
+    expect(gustNow(b, fc.events)).toBe('Wren slides 3 on ice.');
+    expect(weatherShort(b.almanac.current!, b, fc.events)).toBe('Wren slides 3 on ice.');
+    expect(weatherEffect(b.almanac.current!, b, fc.events)).toBe(
+      'Every unbraced unit in the striped line slides one tile down-right, and keeps sliding on ice. This turn: Wren slides 3 on ice.',
+    );
+    // And that is where the rules put her.
+    const done = rules.applyAction(s, { type: 'endTurn' }).state.battle!;
+    expect(done.units.find((u) => u.id === 'wren')).toMatchObject({ x: 3, y: 0 });
+  });
+
+  it('with no forecast it still warns that ice carries a unit on', () => {
+    const b = iced().battle!;
+    expect(weatherShort(b.almanac.current!, b, null)).toBe(
+      'Units slide down-right, further on ice.',
+    );
+    expect(weatherShort(card({ kind: 'gust', dir: 'E' }))).toBe('Units slide 1 down-right.');
+  });
+
+  it('a gust that moves no one keeps the plain line', () => {
+    const s = iced();
+    const b = s.battle!;
+    b.almanac.current = card({ kind: 'gust', axis: 'row', bands: [1], dir: 'E' });
+    const fc = rules.forecastTurn(s);
+    expect(gustNow(b, fc.events)).toBeNull();
+    expect(weatherShort(b.almanac.current, b, fc.events)).toBe(
+      'Units slide down-right, further on ice.',
+    );
+  });
+});
+
+describe('the Almanac on the last turn and with nothing to hide (qa 14)', () => {
+  it('says nothing about a next card on the last turn of a timed battle', () => {
+    const c = card({});
+    expect(nextCardLine(c, false, { turn: 5, turnLimit: 5 })).toBeNull();
+    expect(nextCardLine(c, false, { turn: 4, turnLimit: 5 })).toBe(
+      'Drawn at the start of next turn.',
+    );
+    // A boss fight has no last turn.
+    expect(nextCardLine(c, false, { turn: 9, turnLimit: 0 })).toBe(
+      'Drawn at the start of next turn.',
+    );
+  });
+
+  it('fog with nothing to hide does not also say it hides a mark', () => {
+    const fog = card({ kind: 'fog', axis: null, bands: [], hide: 0 });
+    expect(bandLabel(fog)).toBe('Nothing to hide');
+    expect(weatherShort(fog)).not.toMatch(/Hides/);
+    expect(weatherEffect(fog)).not.toMatch(/Hides/);
+  });
+});
+
+describe('the result panel (qa 9 to 12, 16)', () => {
+  const battle = (over: Partial<BattleState>): BattleState =>
+    ({
+      ...battleOf(SITUATIONS[0]!),
+      kind: 'battle',
+      regionId: 'reedwater',
+      glass: 4,
+      glassMax: 7,
+      stats: { kills: 3, housesHit: 2, wrightDamage: 0, wrightsDown: 0 },
+      ...over,
+    }) as BattleState;
+  const run = (stage: string, mode = 'standard') => ({ glass: 5, glassMax: 7, stage, mode });
+  const stat = (p: ReturnType<typeof resultPanel>, label: string) =>
+    p.stats.find((x) => x.label === label)?.value;
+
+  it('a win counts the houses standing, not the ones never hit', () => {
+    const b = battle({});
+    const houses = b.tiles.filter((t) => t.kind === 'house');
+    expect(houses.length).toBeGreaterThan(0);
+    houses[0]!.hits = 2;
+    const p = resultPanel('won', 'survived', b, run('reward'), 1);
+    expect(stat(p, 'Houses standing')).toBe(`${houses.length} / ${houses.length}`);
+    expect(stat(p, 'Glass lost')).toBe('2');
+    expect(stat(p, 'Glass left')).toBe('5 / 7');
+    expect(p.foot).toBe('Saved. A good place to stop.');
+    expect(p.go).toBe('Continue');
+    const lost = resultPanel('lost', 'glassEmpty', b, run('lost'), 0);
+    expect(stat(lost, 'Houses untouched')).toBe(`${houses.length - 1} / ${houses.length}`);
+  });
+
+  it('wrights eaten are counted as down, not as "Health lost 0"', () => {
+    const b = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 0, wrightsDown: 3 } });
+    const p = resultPanel('lost', 'wrightsDown', b, run('lost'), 0);
+    expect(stat(p, 'Wrights down')).toBe('3 / 3');
+    expect(stat(p, 'Health lost')).toBeUndefined();
+    const hurt = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 4, wrightsDown: 1 } });
+    const q = resultPanel('won', 'survived', hurt, run('reward'), 2);
+    expect(stat(q, 'Wrights down')).toBe('1 / 3');
+    expect(stat(q, 'Health lost')).toBe('4');
+  });
+
+  it('after the final it offers the end, not a place to stop', () => {
+    const won = resultPanel('won', 'engineBroken', battle({ kind: 'final' }), run('won'), 1);
+    expect(won.title).toBe('The Engine is broken');
+    expect(won.foot).toBe('The coast holds. The run is won.');
+    expect(won.go).toBe('Continue');
+    const lost = resultPanel('lost', 'wrightsDown', battle({ kind: 'final' }), run('lost'), 0);
+    expect(lost.foot).toBe('The run ends here.');
+    expect(lost.go).toBe('Continue');
+  });
+
+  it('claims "Saved" only for a standard run that goes on', () => {
+    expect(resultPanel('won', 'survived', battle({}), null, 0).foot).toBeNull();
+    expect(resultPanel('lost', 'glassEmpty', battle({}), null, 0).foot).toBeNull();
+    const daily = resultPanel('won', 'survived', battle({}), run('won', 'daily'), 0);
+    expect(daily.foot).toBeNull();
+    expect(daily.go).toBe('Continue');
+  });
+
+  it('names the region boss that fell', () => {
+    expect(resultWords('won', 'bossDefeated', 'reedwater').title).toBe('The Dredger is down');
+    expect(resultWords('won', 'bossDefeated', 'gale-cliffs').title).toBe('The Anchor is down');
+    expect(resultWords('won', 'bossDefeated', 'rime-fens').title).toBe('The Choir falls silent');
+    expect(resultWords('won', 'bossDefeated').title).toBe('The boss is down');
+    const b = battle({ kind: 'boss', regionId: 'gale-cliffs' });
+    expect(resultPanel('won', 'bossDefeated', b, run('reward'), 1).title).toBe(
+      'The Anchor is down',
+    );
+  });
+});
+
+describe('the Engine wakes (qa 4)', () => {
+  it('words the readout parts and the banner from the unit defs', () => {
+    expect(phaseWords('engine')).toEqual({
+      breaks: 'breaks the Maelstrom',
+      wakes: 'wakes the Engine',
+      title: 'The Engine wakes',
+      note: 'The Maelstrom is broken · Lightning on 3 tiles a turn now, 2 each',
+    });
   });
 });

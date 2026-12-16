@@ -193,25 +193,15 @@
     "again": "The guild gathers again. Start a new run."
   },
   "screens": {
-    "route": {
-      "title": "Choose a region",
-      "note": "Three regions in any order. The Bay comes last."
-    },
-    "reward": {
-      "title": "After the storm",
-      "note": "Take one thing with you."
-    },
     "record": {
-      "title": "From the guild records",
-      "note": "A page washed up with the core."
+      "title": "From the guild records"
     },
     "upgrade": {
       "title": "A charge core",
       "note": "Spend it on one card. An upgrade lasts the whole run."
     },
     "mend": {
-      "title": "Mend the glass",
-      "note": "The storm-glass gets 2 marks back."
+      "title": "Mend the glass"
     }
   },
   "results": {
@@ -339,6 +329,10 @@
         "label": "Wounded",
         "tip": "At half health or less, its attack grows."
       }
+    },
+    "idle": {
+      "act": "Tap a wright to move or act. End turn when you’re done.",
+      "end": "Your wrights have all acted. Tap End turn."
     }
   }
 }

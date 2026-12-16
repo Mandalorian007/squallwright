@@ -6,6 +6,7 @@
  *
  * This file is the timer and the words; the HUD (hud.ts) shows the line. No DOM here.
  */
+import { loadContent } from '../content';
 import type { BattleState } from '../rules/types';
 
 /** Seconds of nothing before the nudge. Long enough that a player reading the board is left alone. */
@@ -47,11 +48,14 @@ export function createIdleNudge(after: number = IDLE_SECONDS): IdleNudge {
   };
 }
 
-/** One sentence each, 12 words or fewer (D-025's cue budget). */
-const WORDS = {
+/**
+ * The two lines are content (`text.ui.idle`, 12 words or fewer each: D-025's cue budget); these
+ * stand in for a pack without them.
+ */
+const WORDS: Readonly<{ act: string; end: string }> = loadContent().text.ui?.idle ?? {
   act: 'Tap a wright to move or act. End turn when you’re done.',
   end: 'Your wrights have all acted. Tap End turn.',
-} as const;
+};
 
 export interface IdleLine {
   text: string;
