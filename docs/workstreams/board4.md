@@ -197,3 +197,27 @@ see-through silhouettes. Dev-only, like the rest of the board scene.
 > flakes, arrows, bolt) is the weather.
 
 GPU timing: not measured in this lane.
+
+### Verified
+
+- `pnpm check`: 69 files, 710 tests. `pnpm build` and check-dist pass. `check:public` passes.
+- E2E under the lock on 3d8d765 (merged with origin/main): battle, board and a11y specs,
+  **29 passed**.
+- Headed shots at 844×390 are in `docs/design/screens/local/board4/sel/` (git-ignored):
+  - `before-*` is 1967ecc;
+  - `after-*` is the first pass, before the quiet marks;
+  - `after3-*` is final.
+  - Each set covers situation 1 (`s1`) and a busy seed-11 board (`busy`), in five states:
+    `wren-selected`, `wren-bolt-range`, `wren-bolt-pending`, `osric-selected` and
+    `osric-move-pending`.
+  - The units3 fixture is in `xray-844x390.png` and `xray-390x844.png`.
+- Cold read of `after3`:
+  - Aiming shows only charge corner brackets, with no flood. Moving shows only calm slate tiles
+    with hairlines. They can't be confused.
+  - The selected wright stands on a bone ring.
+  - The struck tile is the one bright mark.
+  - Open: on the busy board, white L-shaped glows sit at the house corners in every mode, and
+    they are in the `before` shots too. They are not selection marks. They look like the house
+    frames under lamp light; this lane did not chase them.
+- Not shown in shots: a "-N" number (both bolt targets in these shots die, so they show the
+  cross), and the tap flash (battle.ts does not call it yet).
