@@ -73,6 +73,11 @@ export interface RenderLayer extends ViewLayer {
   setSeeThrough(on: boolean): void;
   /** World tile → screen point (CSS px), for anchoring UI to the board. */
   toScreen(x: number, y: number, height?: number): { px: number; py: number };
+  /**
+   * Tutorial cue (D-023): a pulsing charge outline on these tiles and round this unit's
+   * footprint. Either may be null; `highlight(null, null)` clears it. Survives sync and play.
+   */
+  highlight?(tiles: readonly { x: number; y: number }[] | null, unit: UnitId | null): void;
 }
 
 /**

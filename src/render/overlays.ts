@@ -18,6 +18,7 @@ const C = {
   signalFill: lin(HEX.signal, 0.34),
   charge: lin(HEX.charge),
   chargeFill: lin(HEX.charge, 0.14),
+  deploy: lin(HEX.charge, 0.7),
   bone: lin(HEX.bone, 0.55),
   hover: lin(HEX.whitewash, 0.85),
   reach: lin(HEX.whitewash, 0.32),
@@ -77,6 +78,9 @@ export class Overlays {
   private marks: Mark[] = [];
   /** House tiles a preview hits (their windows dim in the preview). */
   previewHouses: Coord[] = [];
+  /** Tutorial cue (D-023): tiles and a unit outlined in charge; null when off. */
+  cueTiles: readonly Coord[] | null = null;
+  cueUnit: string | null = null;
 
   constructor(
     private readonly a: Assets,
@@ -156,6 +160,7 @@ export class Overlays {
 
   draw(d: Drawer, time: number): void {
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+    this.deploy(d, time);
     this.band(d, time);
     this.spawns(d, pulse);
     this.intents(d, time, pulse);
@@ -163,6 +168,58 @@ export class Overlays {
     this.preview(d, time);
     const h = this.hoverTile;
     if (h && this.model.tile(h.x, h.y)) this.flat(d, 'frame', h.x, h.y, C.hover, 0.2, 1, 0.004);
+    this.cue(d, time);
+  }
+
+  // ── Deploy tiles: "the lit tiles". A pale charge frame and a faint fill, breathing slowly
+  //    and kept under the bloom threshold, so they read as lit without becoming a fourth light.
+  private deploy(d: Drawer, time: number): void {
+    const tiles = this.model.deploy;
+    if (tiles.length === 0) return;
+    const breathe = 0.5 + 0.5 * Math.sin(time * 2.2);
+    for (let i = 0; i < tiles.length; i++) {
+      const p = tiles[i]!;
+      if (!this.model.tile(p.x, p.y)) continue;
+      const held = this.model.unitAt(p.x, p.y) !== null;
+      const k = held ? 0.55 : 1;
+      this.flat(d, 'quad', p.x, p.y, C.chargeFill, (0.16 + 0.12 * breathe) * k, 0.9);
+      this.flat(d, 'frame', p.x, p.y, C.deploy, (0.4 + 0.25 * breathe) * k, 0.9, 0.003);
+    }
+  }
+
+  // ── Tutorial cue (D-023): charge brackets on the cued tiles, a charge frame round the cued
+  //    unit's whole footprint, both pulsing so the eye goes there first.
+  private cue(d: Drawer, time: number): void {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+    // Peaks at full charge (it blooms: this is focus, which charge owns), dips to soft.
+    const glow = GLOW.chargeSoft + (GLOW.charge - GLOW.chargeSoft) * pulse;
+    const tiles = this.cueTiles;
+    if (tiles) {
+      for (let i = 0; i < tiles.length; i++) {
+        const p = tiles[i]!;
+        if (!this.model.tile(p.x, p.y)) continue;
+        this.flat(d, 'quad', p.x, p.y, C.chargeFill, 0.4 + 0.3 * pulse, 0.94, 0.001);
+        this.flat(d, 'frame', p.x, p.y, C.charge, glow, 0.94, 0.007);
+        this.flat(d, 'brackets', p.x, p.y, C.charge, glow, 1.06 + 0.05 * pulse, 0.008);
+      }
+    }
+    if (this.cueUnit === null) return;
+    const u = this.model.unitById(this.cueUnit);
+    if (!u || u.gone) return;
+    const ux = Math.round(u.x);
+    const uy = Math.round(u.y);
+    const n = u.size;
+    const cx = this.space.wx(ux) + (n - 1) / 2;
+    const cz = this.space.wz(uy) + (n - 1) / 2;
+    let top = 0;
+    for (let yy = uy; yy < uy + n; yy++)
+      for (let xx = ux; xx < ux + n; xx++) top = Math.max(top, this.topAt(xx, yy));
+    const y = top + ABOVE + 0.009;
+    // A frame on the footprint, and brackets that breathe out past it (a unit stands on the
+    // frame and hides some of it; the brackets stay clear of its feet).
+    const s = n * (1.18 + 0.08 * pulse);
+    d.mesh(this.a.frame, this.a.mark, cx, y, cz, n * 0.96, 1, n * 0.96, 0, C.charge, 1, glow, false);
+    d.mesh(this.a.brackets, this.a.mark, cx, y, cz, s, 1, s, 0, C.charge, 1, glow, false);
   }
 
   // ── The Almanac's weather band: hatching over the rows/columns it will hit ───────────────
