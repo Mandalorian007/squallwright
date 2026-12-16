@@ -16,6 +16,7 @@ import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createAudio, type SwAudio } from '../audio';
 import { loadContent } from '../content';
 import type { SwCtx } from '../game/engine';
+import { FONT_BODY } from '../game/fonts';
 import { onUpdateReady } from '../game/offline/register';
 import { linearRgb, PALETTE as P } from '../game/palette';
 import { openHowTo } from '../ui/howto';
@@ -34,12 +35,18 @@ const CSS = `
 .sw-title__actions .sw-btn { width: 100%; }
 .sw-title__pair { display: flex; gap: 10px; }
 .sw-title__pair > .sw-btn { flex: 1 1 0; min-width: 0; padding: 0 12px; }
-.sw-title__where { white-space: nowrap; }
-@media (max-width: 480px) {
-  .sw-title__actions [data-testid='continue'] { padding: 6px 12px; line-height: 1.1; }
-  .sw-title__dot { display: none; }
-  .sw-title__where { display: block; font-size: 15px; letter-spacing: 0.04em; }
-}
+/* Continue is two lines at every size: the word, then the saved place under it in smaller
+   plain letters that may wrap. The button grows to hold them, so nothing is ever cut off. */
+.sw-title__actions [data-testid='continue'] { display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; height: auto; padding: 7px 12px;
+  line-height: 1.05; }
+.sw-title__dot { display: none; }
+.sw-title__where { display: block; max-width: 100%; font-family: ${FONT_BODY}; font-weight: 600;
+  font-size: 14px; line-height: 1.2; letter-spacing: 0.01em; text-transform: none;
+  overflow-wrap: anywhere; text-wrap: balance; }
+/* The paired buttons share a row: their words may wrap inside it and never leave the button. */
+.sw-title__pair > .sw-btn { padding-top: 4px; padding-bottom: 4px; line-height: 1.05;
+  overflow-wrap: anywhere; }
 .sw-title__ask { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
   background: ${P.deepSea}; border: 2px solid ${P.moss}; border-radius: 3px; }
 .sw-title__ask p { margin: 0; font-size: clamp(15px, 2.6vmin, 20px); line-height: 1.3;

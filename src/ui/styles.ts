@@ -122,6 +122,12 @@ ${PP} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; }
   white-space: nowrap; }
 ${PL} .sw-turn__text { font-size: 16px; min-width: 0; display: flex; flex-direction: column; line-height: 1; }
 ${PL} .sw-turn__word { font-size: 10px; letter-spacing: 0.12em; color: var(--sw-whitewash); }
+/* "no limit" under a boss battle's bare turn number: small plain words, never a glow. */
+.sw-turn__sub { margin-left: 0.5em; font-family: var(--sw-font-body); font-weight: 600; font-size: 12px;
+  letter-spacing: 0; text-transform: none; color: var(--sw-whitewash); white-space: nowrap; }
+.sw-turn__sub[hidden] { display: none; }
+${PL} .sw-turn__sub { margin: 1px 0 0; font-size: 10px; line-height: 1; white-space: normal; }
+${PP} .sw-turn__sub { margin-left: 0.4em; font-size: 11px; }
 .sw-turn__btns { display: flex; gap: 2px; flex: none; }
 .sw-turn__btns .sw-hb { min-width: 44px; padding: 0 8px; }
 ${PL} .sw-turn { padding: 0; gap: 2px; }
@@ -230,7 +236,8 @@ ${PP} .sw-end__fc { display: none; }
 .sw-read__part[data-tone="good"] { color: var(--sw-bone); font-weight: 600; }
 .sw-read__part[data-tone="bad"] { color: var(--sw-lamp); font-weight: 600; }
 .sw-read[data-help] .sw-read__part { white-space: normal; }
-.sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-style: italic; }
+/* The help line is the thing to read (screens2): upright, a touch heavier, never italic. */
+.sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-weight: 600; }
 /* The help line is a tap target while it shows help (D-023): the whole band, 44 px high. */
 .sw-read[data-help] { pointer-events: auto; cursor: pointer; }
 .sw-read[data-more] .sw-read__body::after { content: 'Next \\203A'; display: inline-block; margin-left: 0.6em;
@@ -248,6 +255,9 @@ ${PP} .sw-end__fc { display: none; }
 @media (prefers-reduced-motion: reduce) { .sw-hud [data-hl], .sw-hud[data-hl] { animation: none; } }
 .sw-read__sep { color: ${MUTED}; }
 ${PHONE} .sw-read { font-size: 13px; padding: 0 8px; }
+/* Help reads a size up on a phone; two lines at 1.15 still sit inside the 44 px band. */
+${PL} .sw-read[data-help] { font-size: 14px; }
+${PP} .sw-read[data-help] { font-size: 15px; }
 
 /* ---- Floating: banner and inspect card (positioned in code from layout.freeRect) ---- */
 .sw-float { position: absolute; left: 0; top: 0; pointer-events: none; }

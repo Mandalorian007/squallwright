@@ -360,6 +360,65 @@ describe('HUD', () => {
     expect(extras.filter((e) => e.kind === 'helpTap')).toHaveLength(2);
   });
 
+  it('nudges an idle player once: one plain line and the charge outline, gone on any tap', () => {
+    const line = () => (q('.sw-read[data-help]') ? (q('.sw-read')?.textContent ?? '') : '');
+    hud.update(10);
+    expect(line()).toBe('');
+    hud.update(15);
+    expect(line()).toMatch(/^Tap a wright to move or act/);
+    expect(q('.sw-units')?.hasAttribute('data-hl')).toBe(true);
+    // Any tap sends it away, and it never comes back this battle.
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(line()).toBe('');
+    expect(root.querySelector('[data-hl]')).toBeNull();
+    hud.update(120);
+    expect(line()).toBe('');
+  });
+
+  it('never nudges over a help line, a banner, a selection or playback', () => {
+    const line = () => q('.sw-read')?.textContent ?? '';
+    hud.setHelp('Tap Wren.');
+    hud.update(60);
+    expect(line()).toBe('Tap Wren.');
+    hud.setHelp(null);
+    hud.setSelection({ unit: 'wren', ability: null });
+    hud.update(60);
+    expect(q('.sw-read[data-help]')).toBeNull();
+    hud.setSelection({ unit: null, ability: null });
+    hud.setBusy(true);
+    hud.update(60);
+    expect(q('.sw-read[data-help]')).toBeNull();
+    hud.setBusy(false);
+    hud.update(25);
+    expect(line()).toMatch(/^Tap a wright/);
+  });
+
+  it('a nudge with every wright done points at End turn', () => {
+    for (const u of state.battle?.units ?? []) if (u.side === 'wright') u.acted = true;
+    hud.sync(state);
+    hud.update(25);
+    expect(q('.sw-read')?.textContent).toMatch(/Tap End turn/);
+    expect(byText('End turn')?.hasAttribute('data-hl')).toBe(true);
+  });
+
+  it('a battle with no turn limit says so beside its bare turn number', () => {
+    const sub = () => q('.sw-turn__sub');
+    expect(sub()?.hidden).toBe(true);
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    b.turnLimit = 0;
+    hud.sync(state);
+    expect(sub()?.hidden).toBe(false);
+    expect(q('.sw-turn')?.textContent).toMatch(/Turn \d+no limit/);
+    hud.play([{ type: 'step', step: 'player', turn: b.turn } as GameEvent], state);
+    expect(q('.sw-banner')?.textContent).toMatch(/no turn limit/);
+  });
+
+  it('the rewind button and its toast say Rewind turn, never the old name', () => {
+    expect(root.innerHTML).not.toMatch(/Stillwater/);
+    expect(root.querySelector('[aria-label^="Rewind turn"]')).not.toBeNull();
+  });
+
   it('reports non-negative safe insets', () => {
     const s = hud.safeInsets();
     for (const k of ['top', 'right', 'bottom', 'left'] as const) {
