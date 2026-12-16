@@ -331,3 +331,17 @@ the slab was thinned.
 
 **Lane note.** howto.ts (src/ui) was edited at the PM's earlier request, for the art only.
 hud4 now owns src/ui, so the integrator should expect howto.ts in this diff.
+
+### Sea light blob (PM addition)
+
+The white-yellow blob over the water came from the house lamps' specular highlight on the
+near-mirror sea, which breaks palette law.
+- Sea roughness went from 0.12 to 0.35, and glossy (wet tops, ice) from 0.18 to 0.3
+  (assets.ts).
+- The lamp reach in terrain.ts is unchanged.
+- Headed before and after shots at 844×390, on seeds 11 and 1, are in
+  `docs/design/screens/local/board4/b4b/sea/` (`before-seed*.png`, `after-seed*.png`).
+- Caveat: neither seed's opening frame shows a strong blob even in the before shot, so this
+  pair shows the sea going matte (the open-water patches soften) rather than a blob going
+  away. Recheck on the frame units4 traced. If it's still there, shorten the lamp radius
+  (terrain.ts, 2.6).
