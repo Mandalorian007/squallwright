@@ -5,8 +5,8 @@
  * selection, hover, preview and see-through drawn plainly, and the §4 default timings so the
  * event queue has something to wait for. It is not the diorama. Delete once `src/render/` is in.
  */
-import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Frame } from '@thunderclap-engine/engine/render';
+import { retainedCore } from '../../fx';
 import type { SwCtx } from '../../game/engine';
 import { linearRgb, PALETTE } from '../../game/palette';
 import type { Pick, RenderLayer } from '../../game/view';
@@ -19,7 +19,6 @@ import type {
   TileKind,
   UnitId,
 } from '../../rules/types';
-import type { BoardCamera } from '../battle-model';
 
 const SEA = linearRgb(PALETTE.deepSea);
 
@@ -105,7 +104,7 @@ interface Shown {
   intent: BattleState['units'][number]['intent'];
 }
 
-export function createStubRender(ctx: SwCtx): RenderLayer & { camera: BoardCamera } {
+export function createStubRender(ctx: SwCtx): RenderLayer {
   const doc = ctx.ui.layers.hud.ownerDocument;
   const surface = ctx.surface.canvas as HTMLCanvasElement;
   const canvas = doc.createElement('canvas');
@@ -424,7 +423,8 @@ export function createStubRender(ctx: SwCtx): RenderLayer & { camera: BoardCamer
     }
   }
 
-  const core: Scene = { name: 'stub-render-core' };
+  // The renderer's retained core, shared with fx (which attaches Weather and Lightning to it).
+  const core = retainedCore(ctx.renderer);
 
   return {
     core,

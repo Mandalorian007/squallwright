@@ -130,16 +130,21 @@ describe('battle-model: taps', () => {
 describe('event queue', () => {
   const ev = (e: Partial<GameEvent> & { type: GameEvent['type'] }) => e as GameEvent;
 
-  it('groups chain segments of one depth and nothing else', () => {
+  it('plays in fx beats: one per chain depth, with results where the arc reached them', () => {
+    const at = (x: number, y: number) => ({ x, y });
     const g = groupEvents([
-      ev({ type: 'strike' }),
-      ev({ type: 'chain', depth: 1 } as never),
-      ev({ type: 'chain', depth: 1 } as never),
-      ev({ type: 'chain', depth: 2 } as never),
-      ev({ type: 'damage' }),
-      ev({ type: 'damage' }),
+      ev({ type: 'strike', at: at(1, 1) } as never),
+      ev({ type: 'chain', depth: 1, from: at(1, 1), to: at(2, 1) } as never),
+      ev({ type: 'chain', depth: 1, from: at(1, 1), to: at(1, 2) } as never),
+      ev({ type: 'chain', depth: 2, from: at(2, 1), to: at(3, 1) } as never),
+      ev({ type: 'damage', source: 'bolt', at: at(1, 1) } as never),
+      ev({ type: 'damage', source: 'bolt', at: at(3, 1) } as never),
     ]);
-    expect(g.map((x) => x.length)).toEqual([1, 2, 1, 1, 1]);
+    expect(g.map((x) => x.map((e) => e.type))).toEqual([
+      ['strike', 'damage'],
+      ['chain', 'chain'],
+      ['chain', 'damage'],
+    ]);
   });
 
   function rig(durations: number[]) {
@@ -162,7 +167,7 @@ describe('event queue', () => {
   it('waits for the longest layer, then syncs every layer once', () => {
     const { q, syncs, settled, busy } = rig([0.5, 0.25]);
     const s = sit1State();
-    q.push([ev({ type: 'strike' }), ev({ type: 'death' })], s);
+    q.push([ev({ type: 'step' }), ev({ type: 'cast' })], s);
     expect(q.busy).toBe(true);
     expect(busy).toHaveBeenCalledWith(true);
     q.update(0.4);
@@ -187,7 +192,7 @@ describe('event queue', () => {
 
   it('skip drops the rest and settles', () => {
     const { q, plays, settled } = rig([1, 1, 1]);
-    q.push([ev({ type: 'strike' }), ev({ type: 'death' }), ev({ type: 'death' })], sit1State());
+    q.push([ev({ type: 'step' }), ev({ type: 'cast' }), ev({ type: 'step' })], sit1State());
     q.skip();
     expect(q.busy).toBe(false);
     expect(plays.length).toBe(2);

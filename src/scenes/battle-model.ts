@@ -233,25 +233,3 @@ export function highlightOf(legal: readonly Action[], sel: Selection) {
   }
   return { unit: sel.unit, reach: reachOf(legal, sel.unit), targets: [] };
 }
-
-/**
- * Camera control the scene drives for the phone rules (D-012): zoom to a selected wright, pinch,
- * drag, tap the sea to zoom out. Not in C11 yet; requested of the board lane as
- * `RenderLayer.camera` (docs/workstreams/battle.md, Requests). Points are CSS px on the canvas.
- */
-export interface BoardCamera {
-  /** The zoom the camera is at or easing to (1 = the whole board). */
-  readonly zoom: number;
-  /** Ease to centre `tile` at `zoom` (default 1.5), or back to the whole board with null. */
-  focus(tile: Coord | null, zoom?: number): void;
-  /** Drag: move the view by a screen delta, at once. */
-  panBy(dx: number, dy: number): void;
-  /** Pinch or wheel: scale by `factor` keeping (px, py) fixed, at once. */
-  zoomAt(px: number, py: number, factor: number): void;
-}
-
-/** The render layer's camera, if this render layer has one. */
-export function cameraOf(render: object): BoardCamera | null {
-  const c = (render as { camera?: BoardCamera }).camera;
-  return c && typeof c.focus === 'function' ? c : null;
-}

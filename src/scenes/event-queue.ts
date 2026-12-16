@@ -2,13 +2,14 @@
  * The event queue (architecture §4, C11): the controller swaps in the new state at once; the view
  * lags behind, playing the events group by group, then settles with `sync(state)`.
  *
- *   for each group (one chain depth, one wet batch, otherwise one event):
+ *   for each beat (fx's beats(): one chain depth with its results, a step, a move...):
  *     d = max(layer.play(group, state) for each layer); wait d (0 when skipping)
  *   then sync(state) on every layer.
  *
  * Driven by the scene's fixed-step `update(dt)`; no timers, no promises, no allocation per tick
  * while idle. Skip drops what is left and settles at once.
  */
+import { beats } from '../fx/beats';
 import type { GameEvent, GameState } from '../rules/types';
 
 /** What the queue needs from a view layer (every C11 layer is one). */
@@ -18,24 +19,11 @@ export interface Player {
 }
 
 /**
- * Split an ordered event list into the groups that play together: consecutive `chain` segments
- * of one depth form one group (all segments of a depth together, architecture §4); every other
- * event is its own group (a `wet` event already carries its whole batch).
+ * Split an ordered event list into the beats that play together: fx's `beats()` (D-021), so the
+ * board, effects, HUD and sound share one grouping (a new beat at each chain depth, each bolt's
+ * results in the beat of the arc that reached them).
  */
-export function groupEvents(events: readonly GameEvent[]): GameEvent[][] {
-  const groups: GameEvent[][] = [];
-  let last: GameEvent[] | null = null;
-  for (const e of events) {
-    const prev = last?.[last.length - 1];
-    if (last && e.type === 'chain' && prev?.type === 'chain' && prev.depth === e.depth) {
-      last.push(e);
-      continue;
-    }
-    last = [e];
-    groups.push(last);
-  }
-  return groups;
-}
+export const groupEvents: (events: readonly GameEvent[]) => GameEvent[][] = beats;
 
 export interface EventQueueOptions {
   /** Every group is played on each of these, in order. */

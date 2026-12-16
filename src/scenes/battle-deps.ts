@@ -8,22 +8,23 @@
  *   chooseBotAction    controller     src/game/controller/      real (merged)
  *   openSave           controller     src/game/controller/save  real (merged)
  *   createRender       board          src/render/index.ts       STUB
- *   createFx           fx             src/fx/index.ts           STUB
- *   createUi           hud            src/ui/index.ts           STUB
+ *   createFx           fx             src/fx/index.ts           real (merged)
+ *   createUi           hud            src/ui/index.ts           real (merged; HudLayer, D-021)
  *   createAudio        audio          src/audio/index.ts        real (merged)
  */
 
 import { createAudio } from '../audio';
 import { loadContent } from '../content';
+import { createFx } from '../fx';
 import { chooseBotAction, createController, createRunSave, type RunSave } from '../game/controller';
-import type { CreateAudio, CreateFx, CreateRender, CreateUi } from '../game/view';
+import type { SwCtx } from '../game/engine';
+import type { CreateFx, CreateRender } from '../game/view';
 import { createRules } from '../rules';
 import type { RngState } from '../rules/rng';
 import type { Action, Content, GameState, RulesApi } from '../rules/types';
+import { createUi, type HudLayer, type HudOptions } from '../ui';
 import type { Controller } from './battle-model';
-import { createStubFx } from './stubs/fx';
 import { createStubRender } from './stubs/render';
-import { createStubUi } from './stubs/ui';
 
 export interface BattleDeps {
   loadContent(): Content;
@@ -36,8 +37,10 @@ export interface BattleDeps {
   openSave(): RunSave | null;
   createRender: CreateRender;
   createFx: CreateFx;
-  createUi: CreateUi;
-  createAudio: CreateAudio;
+  /** The HUD (D-021): C11's UiLayer plus the pause and result panels and their extras. */
+  createUi(ctx: SwCtx, opts?: HudOptions): HudLayer;
+  /** SwAudio: C11's AudioLayer plus the mixer the HUD drives (HudAudio). */
+  createAudio: typeof createAudio;
 }
 
 export const DEPS: BattleDeps = {
@@ -47,8 +50,8 @@ export const DEPS: BattleDeps = {
   chooseBotAction: (rules, state, rng) => chooseBotAction(rules, state, rng),
   openSave,
   createRender: createStubRender,
-  createFx: createStubFx,
-  createUi: createStubUi,
+  createFx,
+  createUi,
   createAudio,
 };
 
