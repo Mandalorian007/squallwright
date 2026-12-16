@@ -265,7 +265,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Landscape help line:** in phone landscape the help line is 13 px, line-height 1.07, weight 600; portrait stays 15 px. This amends the screens2 entry's 14–15 px.
 - **Overlay light (board4b):** overlay marks draw on their own light layer (`MARK_LAYER` 2), and the house lamps light only layer 1, so no overlay can be pushed to white. Sea roughness is 0.35 and glossy water 0.3.
 - **Overlay layers (board4b):**
-  - Move range: unlit slate fill with a bone hairline.
+  - Move range: unlit slate fill with a bone hairline (amended by "Overlay layers (board4c)" below).
   - Skill targets: charge brackets, the only selection layer that glows.
   - Selection ring: thin, quiet bone.
   - Squall: a faint charge hatch and a dim bolt glyph.
@@ -282,3 +282,5 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Aim zoom on every phone (tap4, amends board5's portrait aim zoom):** a touch select zooms (up to 1.5) whenever the zoom-1 tile is under 44 px high, in landscape and portrait. The wright and her lit tiles stay on screen and clear of the HUD; every unit and house stays clear of the HUD or goes off screen. Below 1.12 it doesn't zoom.
 - **HUD keepout from the DOM (tap4):** the camera's HUD keepout is read from the DOM. Every widget that can cover the board carries `.sw-hud` or `.sw-float`.
 - **Portrait pitch (tap4, amends readout's 45°):** phone portrait may pitch up to 56°.
+- **Overlay layers (board4c):** the move range is an unlit bone wash with a whole bone frame on a dark keyline, inset per tile. This replaces board4b's "unlit slate fill with a bone hairline". Water and sea sit on light layer 4 (`WATER_LAYER`), which the house lamps don't light, so no lamp specular lies on the water.
+- **Audio (audio4):** every output bus (music, sfx, ui) is kept live by a silent constant source, so a volume change between sounds lands before the next sound (Chrome freezes gain ramps on idle nodes). "Silent" in the music e2e means below 2^-24 at the output.
