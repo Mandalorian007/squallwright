@@ -1,11 +1,15 @@
 # Stormwright: the exact rules
 
-Status: **proposed by rules-spec (wave 0), pending PM acceptance.** Every choice the design left open is
-listed in [§16 Proposed decisions](#16-proposed-decisions) so the PM can accept or change each one by number.
+Status: **accepted (D-011), with D-019 to D-026 folded in.** Every choice the design left open is
+listed in [§16 Proposed decisions](#16-proposed-decisions); P-01 to P-40 were accepted as written
+(D-011). The region bosses (R-11.7 to R-11.7f) are the bosses lane's R-12.x proposals, accepted in
+D-026. Where this document and `src/rules/` disagreed at the last pass, the code was taken as the
+truth; the differences are listed in [`docs/workstreams/rulesdoc.md`](workstreams/rulesdoc.md).
 
-Sources: [design.md](design.md) (canonical) and [situations.md](situations.md) (the nine test cases).
-Types: [`src/rules/types.ts`](../src/rules/types.ts). Section ids (R-x.y) are referenced from the types
-and the fixtures.
+Sources: [design.md](design.md) (canonical) and [situations.md](situations.md) (the nine test cases and
+the three boss scenarios). Types: [`src/rules/types.ts`](../src/rules/types.ts). Section ids (R-x.y)
+are referenced from the types and the fixtures. A citation like `bosses.ts:lineIntent` names the file
+under `src/rules/` and the function that implements the rule.
 
 Words used precisely:
 
@@ -60,14 +64,16 @@ only on ground, wet ground, water and ice (fliers also over chasm). Rock, mounta
 hold units.
 
 **R-2.2 Conducting tile.** A tile *conducts* iff it is water, or ground with `wet > 0`, **and** it holds
-no frozen unit (an ice block) **and** it is not part of a boss footprint. Ice never conducts.
+no frozen unit (an ice block) **and** it is not part of a boss footprint, unless that boss is
+`conductive` (R-11.7b). Ice never conducts. (`state.ts:conducts`)
 
 **R-2.3 Wetness.** Rain sets `wet = 2` on ground tiles. At the start of every weather step (R-10.4),
 every ground tile with `wet > 0` loses 1; tiles reaching 0 dry out. So rain in turn N leaves the ground
 wet for **your next two turns** (N+1 and N+2), matching "rows turn wet for 2 turns". A map `d` tile
 starts at `wet = 2`. Flooding or digging a wet tile turns it to water and clears `wet`.
 
-**R-2.4 Tile changes.** Water → ice (Rime, Frost). Ground/wet → water (Tidecaller flood, Dredger dig).
+**R-2.4 Tile changes.** Water → ice (Rime, the Frost card, the Choir's frost song). Ground/wet →
+water (a flood: the Tidecaller or the Choir; the Dredger's dig).
 Ice is permanent for the battle. Nothing creates or removes chasm, rock, mountain or house.
 
 ---
@@ -76,8 +82,10 @@ Ice is permanent for the battle. Nothing creates or removes chasm, rock, mountai
 
 **R-3.1 Fields.** Every unit has HP, max HP, a side, a size (1 or 2) and these flags from its
 definition: **braced** (can't be pushed, pulled or slid), **flier** (no falls, no mire, no slides, may
-hover over chasm), **boss**, **armor** (damage taken is reduced by this, minimum 0) and **drinks
-lightning** (Siphon). State flags: **frozen** (R-8), **mired** (R-6.4), **charge** (Siphon).
+hover over chasm), **boss**, **armor** (damage taken is reduced by this, minimum 0), **drinks
+lightning** (Siphon), **freezable** (default true; false for the Engine) and **conductive** (bosses
+only: the Dredger and the Choir, R-11.7b). State flags: **frozen** (R-8), **mired** (R-6.4),
+**charge** (Siphon). Size 2 is the Maelstrom, the Engine and the Anchor.
 
 **R-3.2 Death.** A unit at 0 HP or less dies at once and is removed from the board with its intent.
 A Drowned removed by any cause (damage, fall, eaten) counts as a **kill**. A boss phase change is not a
@@ -158,8 +166,9 @@ thawed) instead of `death` (R-11.8).
 
 ## 6. Push, pull, slide, bump, fall (R-6)
 
-All forced movement (Gust, Crosswind, Draft, weather Gust) uses one procedure,
-`forcedMove(U, d, steps, cause)`:
+All forced movement (Gust, Crosswind, Draft, weather Gust, the Anchor's drag) uses one procedure,
+`forcedMove(U, d, steps, cause)` (`force.ts:forcedMove`). Causes: `gust`, `crosswind`, `draft`,
+`weather`, `slide` and `drag` (`Cause` in `types.ts`; `move` is a wright's own walk):
 
 1. If U is frozen → `pushResisted` (frozen). If U is braced → `pushResisted` (braced). If U is a boss →
    `pushResisted` (boss). Stop.
@@ -217,10 +226,14 @@ and bosses are never mired. Walking into water never mires.
 **R-7.1 Who it hits.** Everyone on the chain: Drowned, wrights (friendly fire, Wren included) and the
 target tile's unit. Each unit is hit at most once per strike.
 
-**R-7.2 What breaks a chain.** Non-conducting tiles, ice, frozen units (ice blocks) and boss
-footprints. Siphons stop it on their tile.
+**R-7.2 What breaks a chain.** Non-conducting tiles, ice, frozen units (ice blocks) and the
+footprints of bosses that aren't `conductive`. Siphons stop it on their tile.
 
-**R-7.3 Bosses.** A strike on a boss footprint tile hits the boss once. Footprints never conduct.
+**R-7.3 Bosses.** A strike on a boss footprint tile hits the boss once. Boss footprints don't
+conduct, with one exception: a `conductive` boss (the Dredger, the Choir's singers) conducts exactly
+as the tile under it does, so a chain reaches it and runs on through it (R-11.7b). A strike on a
+conductive boss standing on dry ground hits only that boss. (`state.ts:conducts`,
+`lightning.ts:strike`)
 
 **R-7.4 Siphon feeding.** A fed Siphon takes no damage and gains 1 charge (max 2) (`siphonFed`). Its
 telegraphed attack damage is always `1 + charge` and updates live, so the board shows it. After it
@@ -235,7 +248,7 @@ Engine strikes and `null` for Squall.
 
 ## 8. Freezing (R-8)
 
-**R-8.1 Frozen** (from Rime or Frost) means: takes no damage (except Shatter on Drowned), can't be
+**R-8.1 Frozen** (from Rime, the Frost card or the Choir's frost song) means: takes no damage (except Shatter on Drowned), can't be
 pushed, pulled or slid (an anchored ice block; bumps into it hurt only the mover), can't be eaten by the
 Maelstrom, skips its attack (`attackSkipped`), can't move or act (wrights), and its tile does not
 conduct.
@@ -259,7 +272,7 @@ turn.
 |---|---|---|
 | **Rain** | 1 band (axis row or col) | Ground tiles in the band get `wet = 2` (`wet` event). Other tiles unchanged. |
 | **Gust** | 1 band and a direction d; E/W act on a row, N/S on a column | Every unit in the band is `forcedMove(U, d, 1, weather)`, leading unit first (farthest along d; ties by the other axis ascending). Braced, frozen and boss units resist. |
-| **Frost** | 1 band | Water tiles in the band become ice (`tile`). A non-flier unit standing on such a water tile is frozen (`freeze`, cause frost). Fliers over water are not frozen. |
+| **Frost** | 1 band | Water tiles in the band become ice (`tile`). A non-flier, freezable unit standing on such a water tile is frozen (`freeze`, cause frost). Fliers over water are not frozen. Unlike the Choir's song (R-11.7f), the card has no boss exception: it freezes a singer's water and the singer. |
 | **Squall** | 3 marked tiles | In mark order, `strike(mark, 2, squall)` (chains, R-7). |
 | **Fog** | 1 of this turn's spawn marks | Nothing in the weather step. While Fog is posted, that mark is **hidden** (R-11.3). |
 | **Calm** | none | Nothing; sets `wideNext` (R-9.3). |
@@ -319,8 +332,10 @@ turn 1. (P-36) Placing a wright on a tile another wright holds swaps the two (tw
    in turn, sees the positions of the ones before it:
    - mired → doesn't move, clears mired (`unmired`);
    - otherwise moves and chooses its intent by R-11.2 (`enemyMove`, `intent`).
-   Then **spawn marks** are placed for this turn (R-11.3; none on the final turn) (`spawnMarked`).
-2. **Almanac** (`step almanac`). Draw and roll the card (R-9), apply Fog hiding (`almanacDraw`).
+   Then **spawn marks** are placed for this turn (R-11.3; none on the final turn).
+2. **Almanac.** Draw and roll the card (R-9) and apply Fog hiding. The events come out in this order:
+   `spawnMarked` (the visible marks only, R-11.3a), then `step almanac`, then `almanacDraw`.
+   (`battle.ts:beginTurn`)
 3. **Your move** (`step player`). Every wright's moved/acted flags reset. `turnStart` is snapshotted.
 
 **R-10.3 Your move.** Any number of `move`, `undoMove`, `ability` and one `rewind` per battle, then
@@ -334,7 +349,8 @@ turn 1. (P-36) Placing a wright on a tile another wright holds swaps the two (tw
 5. **The Drowned act** (`step drowned`). Bosses first (by order), then the others by order. Each living
    Drowned with an intent: if frozen → `attackSkipped`; otherwise its intent resolves (R-11.2).
    **Final turn:** if `turnLimit > 0` and `turn = turnLimit`, the battle is **won** now (`battleWon
-   survived`): no surface, no round end.
+   survived`): no surface, no round end. A boss-defeat win (R-12.3) is checked after the weather, the
+   Drowned and the surface steps. (`battle.ts:endTurn`)
 6. **Surface** (`step surface`). Each mark in placement order: if any unit occupies the tile, that unit
    takes `damage(1, spawnBlock)` and the spawn is cancelled (`spawnBlocked`); otherwise a new Drowned of
    the mark's kind appears (`surface`, order = next order number, no intent until the next telegraph).
@@ -353,7 +369,7 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 
 ## 11. The Drowned (R-11)
 
-**R-11.1 Stats** (proposed numbers; the design gives HP only):
+**R-11.1 Stats.** The numbers live in `src/content/data/units.json`; this table matches it.
 
 | Drowned | HP | Move | Attack | Flags |
 |---|---|---|---|---|
@@ -364,27 +380,32 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 | Tidecaller | 2 | 2 | flood a 2×2 with a tile within 3 (Chebyshev) | |
 | **The Maelstrom** (boss) | 8 | 0 | pull (R-11.8) | size 2, braced, boss |
 | **The Engine** (boss, phase 2) | 6 | 0 | 3 lightning strikes for 2 | size 2, braced, boss, can't be frozen |
-| The Dredger (boss, provisional) | 6 | 2 | line of 3 for 1, digs ground to water | boss |
-| The Anchor (boss, provisional) | 8 | 0 | line of 3 for 2 | braced, armor 1, boss |
-| The Choir (boss, provisional) | 3 singers × 3 | 1 | each floods a 2×2 (as Tidecaller) | boss (all three) |
+| **The Dredger** (Reedwater boss, R-11.7d) | 5 | 3 | `line` of 4 for 1, digs ground to water | boss, conductive |
+| **The Anchor** (Gale Cliffs boss, R-11.7e) | 12 | 0 | `line` of 4 for 0, drags 2 (a chain) | size 2, braced, boss |
+| **Choir singer** (Rime Fens boss ×3, R-11.7f) | 8 | 0 | flood a 2×2 within 1; frost song on even turns | braced, boss, conductive |
 
 **R-11.2 Intents and how they resolve.** Signal orange on the tiles they will hit.
 
 - **melee** `{dx, dy}` — relative: it **moves with the unit**. Hits the tile `unit + (dx,dy)` (nothing if
   off the board). This is why pushing a beetle makes it "swing at grass".
 - **lob** `{x, y}` — fixed tile: moving the spitter **doesn't change its aim**.
-- **flood** `{x, y}` — fixed 2×2: in reading order, a house is hit; ground (wet or dry) becomes water.
-  Units on the tiles take nothing and are not mired.
+- **flood** `{x, y}` — fixed 2×2: in reading order, a house is hit (cause `flood`); ground (wet or
+  dry) becomes water. Units on the tiles take nothing and are not mired. A flood with `frost` set is
+  the Choir's frost song instead (R-11.7f).
 - **pull** — the Maelstrom eats every unit in its ring (R-11.8).
-- **line** `{dir, length, damage, dig}` — relative: tiles `unit + k·dir`, k = 1..length on the board.
-  Each in order: a unit takes `damage(attack)`, a house is hit; then, if dig, ground becomes water.
+- **line** `{dir, length, damage, dig}` — relative: tiles `origin + k·dir`, k = 1..length on the
+  board. The origin is the unit's tile; for a size-2 unit it is the footprint corner on the side the
+  line leaves from (R-11.7c). Each in order: a unit takes `damage(attack)`, a house is hit; then, if
+  dig, ground becomes water. A line with `drag` set is the Anchor's chain instead (R-11.7e).
+  (`drowned.ts:intentTiles`, `drowned.ts:attackUnit`)
 - **strikes** `{tiles}` — fixed: `strike(tile, 2, engine)` for each, in order.
 
 A melee/lob/line hit on a tile with a unit damages that unit whatever its side: **Drowned hit each
 other.** On a house it is a house hit. On an empty tile nothing happens.
 
 **R-11.3 Spawn marks.** At each telegraph with `turn < turnLimit` (or every turn when `turnLimit = 0`),
-`k = spawnSchedule[turn−1]` (missing index → last entry for boss battles, 0 otherwise) marks are placed.
+`k = spawnSchedule[turn−1]` (missing index → last entry for boss and final battles, 0 otherwise) marks
+are placed (`drowned.ts:placeSpawnMarks`).
 Candidates are spawn-zone tiles in reading order that are ground or wet, empty and unmarked; they are
 shuffled with `rng.spawn` and the first k taken. Each mark's kind is `pickWeighted(rng.spawn,
 enemyPool)`, drawn mark by mark after the tiles. Marks show where, not what. Fog hides marks (R-9.1):
@@ -398,19 +419,26 @@ mark is visible.
 
 1. **Destinations** R: tiles reachable in ≤ move steps (BFS like R-4.2, but Drowned may pass through
    Drowned and never through wrights; fliers may also cross and stop over chasm), plus U's own tile.
-   Mired, braced-immobile (move 0) and frozen units have R = {own tile}.
+   Mired, immobile (move 0), size-2 and frozen units have R = {own tile}. (`drowned.ts:destinations`)
 2. **Options** at each destination D (D in reading order, then option order):
    - melee: the 4 adjacent tiles in direction order (on the board);
    - lob: every tile at Chebyshev distance 2–4 from D, reading order;
-   - flood: every on-board 2×2 (by top-left, reading order) with a tile within Chebyshev 3 of D;
-   - line: the 4 directions;
+   - flood: every on-board 2×2 (by top-left, reading order) with a tile within Chebyshev `reach` of D
+     (3 for the Tidecaller, 1 for a singer); flagged as a frost song on a singer's even turns
+     (R-11.7f);
+   - line: the 4 directions, built by `bosses.ts:lineIntent` (the wounded growth, R-11.7a);
    - pull: one option; strikes: see R-11.8.
+   (`drowned.ts:optionsAt`)
 3. **Value V** of what an option hits, summed over its tiles:
    house **+10**, wright **+6**, another Drowned or a boss **−10**, empty **0**.
    Flood adds **+1** per ground tile it turns to water and **+2** per wright standing in it (instead of
-   +6, as floods don't hurt). Dig adds **+1** per ground tile dug.
-4. **Score** `S = 100·V − dist(D, nearest house) − 2·[D is spawn-marked] + 2·[Siphon and D conducts]`.
+   +6, as floods don't hurt). Dig adds **+1** per ground tile dug. A frost song and the Anchor's chain
+   have their own values (R-11.7e, R-11.7f). (`drowned.ts:optionValue`)
+4. **Score** `S = 100·V − dist(D, nearest house) − 2·[D is spawn-marked] + 2·[U drinks lightning or
+   is conductive, and the tile at D conducts]`. The last term judges the tile alone (water or wet
+   ground), not who stands on it.
    dist is Manhattan to the nearest house tile (nearest wright if no houses; 0 if neither).
+   (`drowned.ts:telegraphUnit`)
 5. Keep the options with the highest S. If several, take index `int(rng.ai, 0, n−1)` in enumeration
    order. Move to D (`enemyMove` with the BFS path) and set the intent (`intent`).
 
@@ -435,11 +463,70 @@ cleared; a Siphon's charge resets to 0 after its attack.
 
 **R-11.6 Surfacing** is R-10.4 step 6.
 
-**R-11.7 Region bosses (provisional, revisit at M3).** The Dredger (Reedwater): moves, telegraphs a
-3-tile `line` (1 damage, dig). The Anchor (Gale Cliffs): never moves; a 3-tile `line` for 2 from its
-tile; you move everything else. The Choir (Rime Fens): three singers, each telegraphs a flood; all three
-are bosses, and the battle is won when all three are dead. Region boss battles have no turn limit and
-are won by killing the boss (R-12.3).
+**R-11.7 Region bosses** (D-026; the bosses lane's R-12.x proposals). Each region ends in a boss
+battle (`map.kind = 'boss'`): the Dredger at the mill-dam (Reedwater), the Anchor at the blowhole
+(Gale Cliffs) and the Choir at the still pool (Rime Fens). A boss battle has no turn limit
+(`turnLimit = 0`) and is won when no boss Drowned is left (R-12.3). Bosses act first (R-10.4).
+They reuse the `line` and `flood` intents; what is new about them is in `src/rules/bosses.ts`. Their
+scenarios are situations 101 to 103 ([situations.md](situations.md), Appendix J to L).
+
+The fixtures and code comments cite the proposal numbers. They map here:
+
+| Proposal (bosses.md) | Here |
+|---|---|
+| R-12.x.0 Wounded | R-11.7a |
+| R-12.x.1 Conductive bosses | R-11.7b |
+| R-12.x.2 Size-2 line origin | R-11.7c |
+| R-12.1x The Dredger | R-11.7d |
+| R-12.2x The Anchor | R-11.7e |
+| R-12.3x The Choir | R-11.7f |
+
+**R-11.7a Wounded.** A boss is *wounded* when `hp·2 ≤ maxHp` (at or below half). A wounded boss's
+attack grows, and the board shows the grown intent at the next telegraph: a wounded Dredger's line is
+one tile longer; a wounded Anchor drags one tile further. (`bosses.ts:isWounded`,
+`bosses.ts:lineIntent`)
+
+**R-11.7b Conductive bosses.** A boss with `conductive` set (the Dredger and the singers) is not a
+chain break: its tile conducts exactly when the tile itself does (water, or wet ground) and the boss
+isn't frozen. A chain reaches it, hits it once and runs on through it. A frozen conductive boss is an
+ice block like any frozen unit and breaks the chain. Only bosses may be marked conductive (content
+validation). (`state.ts:conducts`, `content/validate.ts`)
+
+**R-11.7c Size-2 line origin.** A size-2 unit's line leaves from the footprint corner on its side:
+`sx = from.x + size − 1` if the line runs east, else `from.x`; `sy = from.y + size − 1` if it runs
+south, else `from.y`. So a size-2 line runs along the footprint's top row (east or west) or its left
+column (north or south). (`drowned.ts:intentTiles`)
+
+**R-11.7d The Dredger** (Reedwater; 5 HP, move 3, conductive, freezable). It walks like any Drowned
+(R-11.4) and telegraphs a `line` of 4 for 1 with dig: each tile is hit, then ground (wet or dry) on it
+becomes water. Wounded (R-11.7a), the line is 5 long. It conducts (R-11.7b), so a Bolt in the water
+it has dug reaches it and everything linked to it; freezing it first breaks that wire. Counter: bolt
+the channel, then freeze it so it skips its dig. (`bosses.ts:lineIntent`, `drowned.ts:attackUnit`)
+
+**R-11.7e The Anchor** (Gale Cliffs; 12 HP, size 2, move 0, braced, freezable, not conductive). It never
+moves. Each telegraph it throws a chain: a `line` of 4 in one direction for 0 damage, with `drag 2`
+(3 when wounded), from its size-2 origin (R-11.7c). On resolve, the chain **catches the first unit
+(not the Anchor) or house** along its tiles; terrain doesn't stop it, and the tiles beyond the catch
+are untouched. A caught house is a house hit (cause `attack`). A caught unit takes the line's damage
+(if any), then, if still alive, is `forcedMove`d `drag` tiles back toward the Anchor (opposite the line,
+cause `drag`, R-6): braced units and bosses resist; a unit dragged into a chasm falls; one dragged into
+the Anchor bumps it (1 to each). For the AI (R-11.4 step 3) only the catch counts: none 0, a house +10,
+a wright +6, anything else −10. Counter: put something cheap in the chain's path before the house, or
+feed it a Drowned and let the bump hurt both. (`bosses.ts:chainCatch`, `bosses.ts:chainValue`,
+`bosses.ts:anchorChain`)
+
+**R-11.7f The Choir** (Rime Fens; three singers, each 8 HP, move 0, braced, conductive, freezable).
+Every singer is a boss; the battle is won when all three are dead. Each telegraphs a `flood` of a 2×2
+within Chebyshev 1. On **odd turns** it floods as usual (R-11.2). On **even turns** it sings
+**frost** instead (the intent carries `frost`): in reading order, each water tile of the 2×2 not
+under a boss becomes ice (`tile`, cause frost), and a non-flier, freezable unit on it that isn't
+already frozen freezes (`freeze`, cause frost). Houses and dry ground are untouched. For the AI the
+frost song scores +1 per water tile not under a boss, +2 per wright on water (0 on dry ground) and −10
+per other Drowned in the 2×2. The singers stand in the pool and conduct (R-11.7b), so one Bolt can
+link them. (`bosses.ts:singsFrost`, `bosses.ts:frostValue`, `bosses.ts:frostSong`)
+
+Note: the song spares water under a boss; the weather's Frost card (R-9.1) does not, so a Frost card
+can freeze a singer's pool and the singer on it.
 
 **R-11.8 The Maelstrom and the Engine.**
 
@@ -465,7 +552,8 @@ stands on. A frozen unit that resists the pull reports the direction toward the 
 
 ## 12. The storm-glass, houses, winning and losing (R-12)
 
-**R-12.1 House hit.** A house is hit by a Drowned attack, a bump into it, a flood or a dig on it. Each
+**R-12.1 House hit.** A house is hit by a Drowned attack (the Anchor's chain included), a bump into
+it, a flood or a dig on it. Each
 hit: glass −1 (`houseHit` with before/after), the house's `hits` +1. Houses are never destroyed and can
 be hit again (a dark window still has people behind it). Lightning never hits houses (they aren't
 targetable and never conduct).
@@ -473,8 +561,10 @@ targetable and never conduct).
 **R-12.2 The glass** is 7 marks for the whole run, carried between battles. Glass 0 ends the run.
 
 **R-12.3 Winning a battle.** Regular battles: survive the Drowned step of turn 5 (`turnLimit = 5`)
-with glass above 0. Region boss battles (`turnLimit = 0`): kill every boss unit. The final battle:
-break the Engine. Killing all the Drowned early doesn't end a regular battle (new ones keep surfacing).
+with glass above 0. Region boss and final battles (`map.kind` is `boss` or `final`; `turnLimit = 0`):
+won as soon as no boss Drowned is left (`battleWon bossDefeated`, or `engineBroken` for the final),
+checked after each action and each step. The final: break the Engine. Killing all the Drowned early
+doesn't end a regular battle (new ones keep surfacing). (`state.ts:checkBossWin`)
 
 **R-12.4 Losing.** Glass reaches 0, or all three wrights are down → the battle and the run are lost.
 
@@ -506,15 +596,17 @@ other difference is a P0 bug. Outside the player phase `forecastTurn` returns no
 reading order) and confirmDeploy; in the player phase, per wright (wren, osric, hesper): moves
 (destinations in reading order), abilities (bolt targets in reading order; gust N, E, S, W; draft N, E,
 S, W; rime N, E, S, W), undoMove; then rewind; then endTurn. Run actions: chooseRegion (content order),
-continue, pickUpgrade (in id order), skipUpgrade.
+continue, pickUpgrade (in id order), mendGlass (only when the glass is below the max), skipUpgrade.
+(`run.ts:legalRunActions`)
 
 ---
 
 ## 14. The run (R-14)
 
-**R-14.1 Route.** Choose Reedwater, Gale Cliffs and Rime Fens in any order. Each region is **3
-battles then its boss**. After all three, the **Drowned Bay**: one final battle, the Maelstrom then the
-Engine. Breaking the Engine wins the run. (Prototype: Reedwater plus the Maelstrom.)
+**R-14.1 Route.** Choose Reedwater, Gale Cliffs and Rime Fens in any order. Each region is
+**`region.battles` battles (2) then its boss** (D-024). After all three, the **Drowned Bay**: a region
+of its own in content (`order: last`, 0 battles, boss map the-eye), one final battle, the Maelstrom
+then the Engine. Breaking the Engine wins the run. A full run is 10 battles. (`run.ts:regionMaps`)
 
 **R-14.2 Between battles.** Wrights return at full HP. A won battle mends the glass: **+1 mark**, or
 **+2** if no house was hit (a clean win), never above the max (`glassRestored`, sent only when the
@@ -525,8 +617,11 @@ an upgrade: +2 glass, up to the max (`glassRestored`). It is not offered when th
 The core screen is shown when the squad holds a core and either an upgrade is left to buy or the
 glass is below the max. (D-020)
 
-**R-14.3 Charge cores.** Each region boss drops **one charge core** and a page of the guild's records.
-A core buys one upgrade of your choice (any wright, not yet owned). So a full run buys 3 of the 6.
+**R-14.3 Charge cores.** Each region boss drops **one charge core** and a page of the guild's records
+(`coreGained`). A core buys one upgrade of your choice (any wright, not yet owned), or mends the glass
+(R-14.3a). So a full run buys at most 3 of the 6. The final also counts as a boss win: it adds a core,
+the fourth page and the Bay to `regionsDone`, but the run ends at once (stage `won`), so that core is
+never spent. (`run.ts:settleBattle`)
 
 **R-14.4 Flow.** `chooseRegion` → battle (stage `battle`) → on win, stage `reward` → `continue` → next
 battle, or after the boss `upgrade` (`pickUpgrade` / `skipUpgrade`) → `chooseRegion` (or the Bay once
@@ -539,7 +634,7 @@ to `upgrade` if a core can be spent (an upgrade left to buy, or the glass below 
 order you play regions in doesn't change what you meet:
 
 - map choice for a region: shuffle the region's map pool with `createRng(seed + '/maps/' + region)`,
-  take the first 3, then the boss map;
+  take the first `region.battles`, then the boss map (`run.ts:regionMaps`);
 - battle seed: `seed + '/battle/' + region + '/' + index`;
 - each battle forks four streams from `createRng(battleSeed)`: `ai`, `weather`, `deck`, `spawn`.
 
@@ -590,7 +685,7 @@ Each is a choice where the design is silent. Accept by number.
 | P-24 | Drowned numbers in R-11.1 (beetle 1 dmg move 3; spitter lob 1 at Chebyshev 2–4; shellback dmg 2, armor 1; siphon flier; tidecaller flood reach 3). | Design gives HP only; sit. 5 and 7 spitter aims fit Chebyshev 2–4. |
 | P-25 | Maelstrom ring = the 12 tiles around the mouth, diagonals included; pulled or pushed-in units are eaten (removed); no heal; frozen units resist. | Sit. 8 pulls the beetle at the diagonal (4,1). |
 | P-26 | Maelstrom phase 2 = the Engine (6 HP, 3 telegraphed chaining strikes a turn); breaking it wins the run. | "First the eye, then the Engine itself as a board-wide hazard." |
-| P-27 | Region bosses as R-11.7, marked provisional until M3. | Unblocks content without locking design. |
+| P-27 | Region bosses as R-11.7, marked provisional until M3. **Superseded by D-026:** the real bosses are R-11.7 to R-11.7f. | Unblocks content without locking design. |
 | P-28 | A unit on a spawn mark at surfacing takes 1 (any side, modifiers apply) and the spawn is cancelled for good. | Sit. 1. |
 | P-29 | A wright at 0 HP, fallen or eaten is out for the battle and returns at full HP next battle; all three down loses the run. | Sit. 8 "wright lost"; keeps glass as the run's only health. |
 | P-30 | Undo a move until an ability resolves after it; Stillwater rewinds the turn once per battle. | Design "Calm rewind / Stillwater: one hour per storm". |
@@ -612,7 +707,7 @@ Each is a choice where the design is silent. Accept by number.
 | X-1 | Rime: frozen units "can't be hurt"; Shatter: "frozen enemies take +2". | Shatter overrides immunity for Drowned. | Shatter adds 2 to the hit that lands after the thaw. | **A** (P-37): immune unless Shatter; Shatter hits for +2 and thaws. Keeps "freeze it, then shatter" a one-turn combo. |
 | X-2 | Gust card "every unbraced unit slides" (board-wide) vs sit. 4 "gust east on row 3". | Board-wide. | Banded. | **Banded** (P-15): the situations are the spec, and a whole-board shove every Gust would swamp the board. Same for "Rows turn wet": 1 band, 2 after a Calm. |
 | X-3 | Upgrades are charge cores "that wash up after each battle" vs "each region boss drops a charge core". | A core after every battle (12 per run for 6 upgrades). | One core per region boss (3 per run). | **B** (R-14.3): matches sit. 9 ("one charge core to spend before the next region") and makes the choice matter. See Q-2. |
-| X-4 | "40-minute runs" and "5-minute battles" vs 3 regions × (3 battles + boss) + the Bay = 13 battles (~65 min). | Keep 3 + boss per region. | 2 + boss per region (10 battles). | **A** for now (it's stated twice); Q-1 for the user. |
+| X-4 | "40-minute runs" and "5-minute battles" vs 3 regions × (3 battles + boss) + the Bay = 13 battles (~65 min). | Keep 3 + boss per region. | 2 + boss per region (10 battles). | **A** for now (it's stated twice); Q-1 for the user. **Settled by D-024: B** (2 + boss per region, 10 battles; R-14.1). |
 | X-5 | "Squall" is both a weather card and Osric's upgrade. | Keep both names. | Rename the upgrade (e.g. "Gale"). | **Rename the upgrade** (Q-5); ids stay distinct either way (`squall` upgrade vs `squall` card kind). |
 | X-6 | Ice "slides units" and is "walkable". | Walkers slide too. | Only forced movement slides. | **B** (P-12): you never lose control of a walk; pushes on ice are the payoff. |
 | X-7 | Grounded: "wrights immune to her chains" vs "turns friendly fire off for your lightning". | Chain only. | The whole Bolt. | **Whole Bolt** (P-38). |
@@ -620,7 +715,8 @@ Each is a choice where the design is silent. Accept by number.
 
 ## 18. Situation conflicts (flagged)
 
-All nine situations hold under these rules, with every rating as written (appendices A–I). These are the
+All nine situations hold under these rules, with every rating as written (appendices A–I), and so do
+the three boss situations (appendices J–L, `src/rules/situations/boss-fixtures.ts`). These are the
 places where the situation text and the rules don't line up word for word:
 
 | # | Situation | Issue | Recommended fix |
@@ -636,7 +732,8 @@ places where the situation text and the rules don't line up word for word:
 ## 19. Open questions for the user
 
 - **Q-1** Run length: 13 battles (3 regions × 4, plus the Bay) is about an hour at 5 minutes a battle.
-  Keep it, or cut to 2 battles + boss per region to hit 40 minutes?
+  Keep it, or cut to 2 battles + boss per region to hit 40 minutes? Settled by D-024: 2 + boss per
+  region, 10 battles (R-14.1).
 - **Q-2** Charge cores: one per region boss (3 per run, 3 of 6 upgrades; recommended), or one per
   battle?
 - **Q-3** Can the glass ever go back up? Settled by D-020: yes (R-14.2, R-14.3a).
@@ -646,14 +743,17 @@ places where the situation text and the rules don't line up word for word:
 - **Q-6** Rime range: orthogonal (recommended, with the two situation edits in F-1) or all 8
   neighbours?
 - **Q-7** The region bosses (Dredger, Anchor, Choir) and the Bay's structure are sketched (R-11.7,
-  R-14.1). Do you want to shape them before M3?
+  R-14.1). Do you want to shape them before M3? Settled by D-024 (the Bay) and D-026 (the bosses,
+  R-11.7 to R-11.7f).
 
 ---
 
-## Appendix: the nine situations, resolved
+## Appendix: the situations, resolved
 
 Notation: `S` Wren, `G` Osric, `F` Hesper (3 HP each). Each line lists the actions in order, then
 `endTurn` and what each step does. "Kills / glass / wright damage" is the outcome the fixtures assert.
+A–I are the nine situations (`src/rules/situations/fixtures.ts`); J–L are the region bosses
+(`src/rules/situations/boss-fixtures.ts`, run by `bosses.test.ts`).
 
 ### A. Situation 1 — Block the surface (turn 1/5, glass 7, Calm, marks (4,1) and (1,1))
 
@@ -787,3 +887,50 @@ Water (1,1), (3,1), (4,1), (1,2). Houses (1,0), (3,2), (3,5). Chasm (5,4), (5,5)
   Drowned: B1 → (1,0) house → glass 4. → 1 kill, glass −1. **bad ✓**
 - **Take Headwind (ok).** Bolt → B2 dies. G gusts E with 2 tiles: B3 (3,4) → (4,4) → (5,4) chasm → falls.
   Drowned: B1 → house → glass 4. → 2 kills, glass −1. **ok ✓**
+
+### J. Situation 101 — Bolt the channel (Dredger, boss turn 1, glass 5, Calm)
+
+6×6. Water (1,2)–(4,2) (the leat). House (2,4). D Dredger (2,2) 5/5 HP, conductive, `line` S length 3
+for 1 with dig → (2,3), (2,4) house, (2,5). B beetle (4,2) melee (+1,0) → (5,2). S (0,2), F (2,1),
+G (4,4).
+
+- **Bolt the leat (ok).** S bolts (1,2), 1 E, water. The Dredger conducts (R-11.7b): chain (1,2) →
+  (2,2) → (3,2) → (4,2). D 5→3, B dies. Drowned: D digs (2,3) to water, hits the house (2,4) → glass 4,
+  digs (2,5). → 1 kill, glass −1, 0 damage. **ok ✓**
+- **Freeze it first: the ice breaks the wire (bad).** F (2,1) rimes D (S of her) → frozen. S bolts
+  (1,2): (2,2) holds an ice block → the chain is (1,2) alone, empty. Drowned: D frozen, skips; B swings
+  at (5,2), empty. → 0 kills, glass 5, D 5, B alive. **bad ✓**
+- **Bolt the leat, then freeze it (best).** Bolt (1,2) as above → D 3, B dies. F rimes D. Drowned: D
+  frozen, skips. → 1 kill, glass 5, 0 damage. **best ✓**
+
+### K. Situation 102 — Feed the chain (Anchor, boss turn 1, glass 5, Calm)
+
+6×6, all ground but the house (0,2). A Anchor (3,2)–(4,3) 12/12 HP, size 2, braced; chain W from its
+top-left corner (R-11.7c), length 4, damage 0, drag 2 → (2,2), (1,2), (0,2) house. B beetle (2,1)
+melee (0,−1) → (2,0) = G. G (2,0), S (3,5), F (5,5).
+
+- **Bolt it and let the chain land (bad).** S bolts (3,3), a footprint tile → A 12→10. Drowned: A
+  acts first: the chain finds nothing on (2,2), (1,2) and catches the house (0,2) → glass 4. B hits G
+  at (2,0): 3→2. → 0 kills, glass −1, 1 damage. **bad ✓**
+- **Stand Osric in the chain (ok).** G (2,0) → (1,2). Bolt (3,3) → A 10. Drowned: the chain catches G
+  at (1,2) and drags him E 2 (cause `drag`): to (2,2), then into A → bump: G 3→2, A 10→9. The house is
+  untouched. B swings at (2,0), now empty. → 0 kills, glass 5, 1 damage. **ok ✓**
+- **Gust the beetle into the chain (best).** G (2,0) gusts S: B (2,1) → (2,2). Bolt (3,3) → A 10.
+  Drowned: the chain catches B at (2,2); dragged E, it bumps A at once: B 2→1, A 10→9. B's swing
+  (2,2)+(0,−1) = (2,1), empty. → 0 kills, glass 5, 0 damage. **best ✓**
+
+### L. Situation 103 — Strike while they are linked (Choir, boss turn 1, glass 5, Calm)
+
+6×6. Water (1,2)–(4,2) (the pool) and (4,4). House (0,0). Three singers, 8/8 HP each, conductive:
+C1 (1,2) floods the 2×2 at (0,0) (the house); C2 (4,2) floods the 2×2 at (4,3); C3 (4,4) floods the
+2×2 at (2,3). Turn 1 is odd, so all three flood (R-11.7f). S (1,5), F (1,1), G (4,5).
+
+- **Bolt the pool (ok).** S bolts (1,2): chain (1,2) → (2,2) → (3,2) → (4,2) → C1 8→6, C2 8→6 (C3 on
+  (4,4) isn't linked yet). Drowned: C1 floods (0,0)–(1,1): the house is hit → glass 4, the other
+  ground turns to water; C2 floods (4,3), (5,3), (5,4) ((4,4) is already water), which links C3 to the
+  pool; C3 floods (2,3)–(3,4). → 0 kills, glass −1. **ok ✓**
+- **Freeze the house-singer first: the ice takes the bolt (bad).** F (1,1) rimes C1 (S of her) →
+  frozen. S bolts (1,2): the target is an ice block → C1 takes 0 and nothing chains. Drowned: C1
+  skips; C2 and C3 flood. → 0 kills, glass 5, C1 8, C2 8. **bad ✓**
+- **Bolt the pool, then freeze the house-singer (best).** Bolt (1,2) → C1 6, C2 6, C3 8. F rimes C1.
+  Drowned: C1 skips; C2 and C3 flood. → 0 kills, glass 5. **best ✓**

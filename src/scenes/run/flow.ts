@@ -14,7 +14,7 @@
  * action this file has no card for still gets a plain button, so a newer rules build never
  * strands the player.
  */
-import { type ContentPack, resultLine } from '../../content';
+import { type ContentPack, finalPage, resultLine } from '../../content';
 import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
 import type {
@@ -507,6 +507,30 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
 
   const endScreen = (g: GameState, won: boolean): HTMLElement[] => {
     const run = g.run!;
+    // The won screen's "Read the last page": the Engine's page from the guild's records.
+    const last = won ? finalPage(content.text) : null;
+    if (last && readPage) {
+      const c = el('div', 'sw-run__center sw-run__in');
+      const sheet = el('article', 'sw-run__sheet');
+      sheet.dataset.testid = 'run-last-page';
+      const of = content.text.records.length;
+      sheet.append(
+        el('p', 'sw-run__eyebrow', `${content.text.screens.record.title} · page ${of} of ${of}`),
+      );
+      sheet.append(el('h2', 'sw-run__h', last.title));
+      for (const para of last.body) sheet.append(el('p', 'sw-run__p', para));
+      sheet.append(el('p', 'sw-run__hand', last.hand));
+      c.append(sheet);
+      const back = lamp(
+        'Back',
+        () => {
+          readPage = false;
+          render(ctl.state, true);
+        },
+        'run-page-back',
+      );
+      return [c, foot(null, back)];
+    }
     const center = el('div', 'sw-run__center sw-run__in');
     center.dataset.testid = won ? 'run-won' : 'run-lost';
     if (won) {
@@ -525,6 +549,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       center.append(
         el('p', 'sw-run__p sw-run__epilogue', content.text.run.lost[reason ?? 'glassEmpty'] ?? ''),
       );
+      const flavor = resultLine(content.text, 'lost', run.seed);
+      if (flavor) center.append(el('p', 'sw-run__p sw-run__muted sw-run__flavor', flavor));
     }
     const dl = el('dl', 'sw-run__totals');
     dl.dataset.testid = 'run-totals';
@@ -540,6 +566,14 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       const q = button('sw-run__ghost', 'Title', () => deps.onQuit?.());
       q.dataset.testid = 'run-quit';
       buttons.push(q);
+    }
+    if (last) {
+      const read = button('sw-run__ghost', 'Read the last page', () => {
+        readPage = true;
+        render(ctl.state, true);
+      });
+      read.dataset.testid = 'run-read-last';
+      buttons.push(read);
     }
     if (deps.onNewRun) buttons.push(lamp('New run', () => deps.onNewRun?.(), 'run-new'));
     return [center, foot(null, ...buttons)];
@@ -567,7 +601,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       root.hidden = true;
       return;
     }
-    screen = s === 'reward' && readPage ? 'page' : s;
+    screen = (s === 'reward' || s === 'won') && readPage ? 'page' : s;
     root.hidden = false;
     root.dataset.screen = screen;
     let parts: HTMLElement[];

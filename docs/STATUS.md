@@ -1,28 +1,31 @@
 # Status
 
 ## Now
-2026-12-15: M2 is merged: the real board, HUD, run flow, four regions, music, offline, the Daily Squall, the tutorial and accessibility. Wave 4 is running: real runs wired into the shipped game, M3 region bosses, and critic and a11y fixes.
+2026-12-15: The shipped game plays real runs: title with backdrop, region map, battles, reward, core, record pages and end screens. The M3 region bosses (Dredger, Anchor, Choir) are in the rules, but their models and overlays are still in flight. Wave 5 has 10 lanes running.
 
 ## What is checked, and how
-- `pnpm gate` on main: build, check (499 unit tests) and e2e all pass.
-- `pnpm balance -- 100`: the real route wins 49%.
-- `pnpm perf`: battle p95 is 17.5-19.6 ms at 4x CPU on phone viewports. fx-heaviest is still over the gate (fx2 is fixing it).
+- `pnpm gate` on main (631a9bf): build, check (566 unit tests) and e2e (85) all pass.
+- `pnpm balance -- 300`: the real route wins 51%, and bosses end most lost runs.
 
-## What nobody has tried
-- Real phones (iOS Safari, Android Chrome).
-- Real runs in the shipped build. main.ts still plays one battle (runwire is fixing it).
+## Before the playtest link
+- The board draws the Anchor's drag and the Choir's frost (board3), and the bosses have models (units2).
+- critic2 finds no P0.
+- `smoke:live` passes on Pages (ship).
+- The fallback screen is in place for phones without WebGPU (fallback).
 
-## Lanes (wave 4)
-| Lane | Branch | State |
-|---|---|---|
-| board2 | ws/board2 | first pass merged (highlights, deploy tiles, Maelstrom and Engine, portrait tilt); running the critic and a11y render queue |
-| runwire | ws/runwire | running: real runs, Continue, title music, update line, latency test fix |
-| fx2 | ws/fx2 | running: flash governor, allocations, warm-up, rain follows the Almanac |
-| hud3 | ws/hud3 | running: readout vs forecast, Cancel bounds, glass pips, labels, daily words, banner cadence |
-| title-art | ws/title-art | running: procedural title backdrop |
-| bot2 | ws/bot2 | running: bot finishes bosses, honest balance |
-| bosses | ws/bosses | running: M3 Dredger, Anchor, Choir |
-| words2 | ws/words2 | running: tutorial lines, records, consistency pass |
+## Lanes (wave 5)
+| Lane | State |
+|---|---|
+| fx2 | running: flash governor, allocations, warm-up, rain follows the Almanac, boss effects |
+| board3 | running: drag and frost overlays (P0), occlusion, portrait sky |
+| units2 | running: Dredger, Anchor and Choir models |
+| audio2 | running: boss sounds and music, hand check |
+| fallback | running: no-WebGPU screen, device loss, boot robustness |
+| bosstune | running: Anchor danger, finer spawn knobs |
+| critic2 | running: hand-played full-run critique |
+| hud4 | running: boss tips, wounded, skip-final-turn root cause |
+| perf2 | running: perf rows for title, run and bosses; per-frame caching |
+| ship | running: live Pages smoke, boundary exemption, release checklist |
 
 ### Critic notes queued (wave 1)
 - Units: the wrights read small next to the Drowned at phone scale. The heroes should be at least as tall as a beetle. Check this in the real board.

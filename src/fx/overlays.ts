@@ -11,6 +11,13 @@ import type { Batch } from './draw';
 import { Jitter } from './jitter';
 import { type BoardSpace, LAND_Y, WATER_Y } from './space';
 
+const WET = C.wet;
+const GALE = C.gale;
+const ICE = C.ice;
+const RIME = C.rime;
+const TIDE = C.tide;
+const CHARGE = C.charge;
+
 interface Shell {
   id: string;
   x: number;
@@ -259,10 +266,8 @@ export class Overlays {
     const w = sp.width;
     const n = Math.min(MAX_TILES, w * sp.height);
     const t = this.time;
-    const [wr, wg, wb] = C.wet;
-    const [gr, gg, gb] = C.gale;
-    const [ir, ig, ib] = C.ice;
-    const [rr, rg, rb] = C.rime;
+    // Scratch writes, then a call with no arguments: no double is boxed per instance (draw.ts).
+    const v = sheen.v;
     for (let i = 0; i < n; i++) {
       const x = i % w;
       const y = (i - x) / w;
@@ -272,38 +277,40 @@ export class Overlays {
         const cz = sp.wz(y);
         const top = sp.floorY(x, y);
         // The wet film: the moss goes dark and glossy.
-        sheen.box(
-          cx,
-          top + 0.004,
-          cz,
-          0.985,
-          0.01,
-          0.985,
-          wr * 0.55,
-          wg * 0.55,
-          wb * 0.55,
-          0.62 * k,
-          0,
-        );
-        // The shimmer: a thin sheen sliding across, out of step from tile to tile.
+        v[0] = cx;
+        v[1] = top + 0.004;
+        v[2] = cz;
+        v[3] = 0.985;
+        v[4] = 0.01;
+        v[5] = 0.985;
+        v[6] = WET[0] * 0.55;
+        v[7] = WET[1] * 0.55;
+        v[8] = WET[2] * 0.55;
+        v[9] = 0.62 * k;
+        v[10] = 0;
+        v[11] = 0;
+        sheen.box();
+        // The shimmer: a thin sheen sliding across, out of step from tile to tile. It is what
+        // marks a wet tile apart from colour (a11y R3), so it peaks at 55% alpha and stays at
+        // 35% or more over the middle half of its pass.
         const p = (t * 0.32 + (x * 0.37 + y * 0.61)) % 1;
         const along = (p - 0.5) * 1.1;
-        const a = Math.sin(p * Math.PI) * 0.2 * k;
-        if (a > 0.02)
-          sheen.box(
-            cx + along * 0.5,
-            top + 0.011,
-            cz - along * 0.5,
-            0.7,
-            0.004,
-            0.045,
-            gr,
-            gg,
-            gb,
-            a,
-            0,
-            Math.PI / 4,
-          );
+        const a = Math.sin(p * Math.PI) * 0.55 * k;
+        if (a > 0.02) {
+          v[0] = cx + along * 0.5;
+          v[1] = top + 0.011;
+          v[2] = cz - along * 0.5;
+          v[3] = 0.7;
+          v[4] = 0.004;
+          v[5] = 0.045;
+          v[6] = GALE[0];
+          v[7] = GALE[1];
+          v[8] = GALE[2];
+          v[9] = a;
+          v[10] = 0;
+          v[11] = Math.PI / 4;
+          sheen.box();
+        }
       }
       const ra = this.rime[i]!;
       if (ra >= 0) {
@@ -313,21 +320,44 @@ export class Overlays {
         const fade = this.rimeFade[i]! >= 0 ? 1 - this.rimeFade[i]! / 0.35 : 1;
         const s = 0.97 * g;
         const h = (LAND_Y - WATER_Y) * g;
-        sheen.box(cx, WATER_Y + h / 2, cz, s, h + 0.01, s, ir, ig, ib, 0.88 * fade, 0);
+        v[0] = cx;
+        v[1] = WATER_Y + h / 2;
+        v[2] = cz;
+        v[3] = s;
+        v[4] = h + 0.01;
+        v[5] = s;
+        v[6] = ICE[0];
+        v[7] = ICE[1];
+        v[8] = ICE[2];
+        v[9] = 0.88 * fade;
+        v[10] = 0;
+        v[11] = 0;
+        sheen.box();
         // The creeping edge: cold rime, faintly lit (rime blue means cold), dimming as it sets.
-        const e = 0.35 * (1 - g) + 0.08;
-        const ey = WATER_Y + h + 0.006;
         const half = s / 2;
         const th = 0.035;
-        sheen.box(cx, ey, cz - half, s, 0.012, th, rr, rg, rb, 0.9 * fade, e);
-        sheen.box(cx, ey, cz + half, s, 0.012, th, rr, rg, rb, 0.9 * fade, e);
-        sheen.box(cx - half, ey, cz, th, 0.012, s, rr, rg, rb, 0.9 * fade, e);
-        sheen.box(cx + half, ey, cz, th, 0.012, s, rr, rg, rb, 0.9 * fade, e);
+        v[1] = WATER_Y + h + 0.006;
+        v[4] = 0.012;
+        v[6] = RIME[0];
+        v[7] = RIME[1];
+        v[8] = RIME[2];
+        v[9] = 0.9 * fade;
+        v[10] = 0.35 * (1 - g) + 0.08;
+        for (let e = 0; e < 4; e++) {
+          const ns = e < 2;
+          const sign = e % 2 === 0 ? -1 : 1;
+          v[0] = ns ? cx : cx + sign * half;
+          v[2] = ns ? cz + sign * half : cz;
+          v[3] = ns ? s : th;
+          v[5] = ns ? th : s;
+          sheen.box();
+        }
       }
     }
 
     // Ice shells on frozen units.
-    for (const sh of this.shells) {
+    for (let j = 0; j < this.shells.length; j++) {
+      const sh = this.shells[j]!;
       const k = sh.k;
       if (k <= 0.01) continue;
       const big = sh.size === 2;
@@ -336,14 +366,42 @@ export class Overlays {
       const fy = sp.floorY(sh.x, sh.y);
       const e = k * (big ? 1.6 : 0.64);
       const hgt = (big ? 1.1 : 0.84) * k;
-      sheen.box(cx, fy + hgt / 2, cz, e, hgt, e, ir, ig, ib, 0.36 * k, 0, 0.2);
-      sheen.box(cx, fy + hgt + 0.01, cz, e * 0.9, 0.02, e * 0.9, rr, rg, rb, 0.6 * k, 0.15, 0.2);
+      v[0] = cx;
+      v[1] = fy + hgt / 2;
+      v[2] = cz;
+      v[3] = e;
+      v[4] = hgt;
+      v[5] = e;
+      v[6] = ICE[0];
+      v[7] = ICE[1];
+      v[8] = ICE[2];
+      v[9] = 0.36 * k;
+      v[10] = 0;
+      v[11] = 0.2;
+      sheen.box();
+      v[1] = fy + hgt + 0.01;
+      v[3] = e * 0.9;
+      v[4] = 0.02;
+      v[5] = e * 0.9;
+      v[6] = RIME[0];
+      v[7] = RIME[1];
+      v[8] = RIME[2];
+      v[9] = 0.6 * k;
+      v[10] = 0.15;
+      sheen.box();
     }
 
     // The fog bank: low, slow puffs over the spawn water, hiding which mark is where.
     if (this.fog > 0.01) {
       const ft = this.fogTiles;
       const f = this.fog;
+      const u = soft.v;
+      u[4] = 0.22;
+      u[6] = GALE[0] * 0.62;
+      u[7] = GALE[1] * 0.66;
+      u[8] = GALE[2] * 0.66;
+      u[9] = 0.34 * f;
+      u[10] = 0;
       for (let i = 0; i < ft.length; i += 2) {
         const x = ft[i]!;
         const y = ft[i + 1]!;
@@ -353,24 +411,14 @@ export class Overlays {
         for (let p = 0; p < FOG_PUFFS; p++) {
           const seed = (x * 73 + y * 151 + p * 37) % 97;
           const ph = t * (0.18 + (seed % 5) * 0.03) + seed;
-          const dx = Math.sin(ph) * 0.3;
-          const dz = Math.cos(ph * 0.8) * 0.3;
           const sz = 1.05 + (seed % 7) * 0.06;
-          const yy = fy + 0.2 + p * 0.16 + Math.sin(ph * 1.3) * 0.04;
-          soft.box(
-            cx + dx,
-            yy,
-            cz + dz,
-            sz,
-            0.22,
-            sz * 0.9,
-            gr * 0.62,
-            gg * 0.66,
-            gb * 0.66,
-            0.34 * f,
-            0,
-            seed,
-          );
+          u[0] = cx + Math.sin(ph) * 0.3;
+          u[1] = fy + 0.2 + p * 0.16 + Math.sin(ph * 1.3) * 0.04;
+          u[2] = cz + Math.cos(ph * 0.8) * 0.3;
+          u[3] = sz;
+          u[5] = sz * 0.9;
+          u[11] = seed;
+          soft.box();
         }
       }
     }
@@ -381,67 +429,57 @@ export class Overlays {
       if (this.bossPhase === 2) {
         const wake = this.wake;
         const N = Math.max(10, Math.round(28 * this.scale));
-        const [cr, cg, cb] = C.charge;
+        const g = glow.v;
+        g[6] = CHARGE[0];
+        g[7] = CHARGE[1];
+        g[8] = CHARGE[2];
+        g[9] = 1;
+        g[10] = 4.5 * k * wake;
+        g[11] = 0.03;
         for (let i = 0; i < N; i++) {
           const a = (i / N) * Math.PI * 2 + t * (1.6 + (i % 3) * 0.4);
           const r = (1.05 + 0.3 * Math.sin(t * 2.1 + i * 1.7)) * (0.4 + 0.6 * wake);
           const yy = this.bossY + 0.15 + ((i * 0.37 + t * 0.6) % 1) * 1.3 * wake;
-          const x0 = this.bossX + Math.cos(a) * r;
-          const z0 = this.bossZ + Math.sin(a) * r;
           const a1 = a + 0.22;
-          glow.seg(
-            x0,
-            yy,
-            z0,
-            this.bossX + Math.cos(a1) * r,
-            yy + 0.05,
-            this.bossZ + Math.sin(a1) * r,
-            0.03,
-            cr,
-            cg,
-            cb,
-            1,
-            4.5 * k * wake,
-          );
+          g[0] = this.bossX + Math.cos(a) * r;
+          g[1] = yy;
+          g[2] = this.bossZ + Math.sin(a) * r;
+          g[3] = this.bossX + Math.cos(a1) * r;
+          g[4] = yy + 0.05;
+          g[5] = this.bossZ + Math.sin(a1) * r;
+          glow.seg();
         }
         // The core: a hot heart over the mouth.
         const pulse = 0.75 + 0.25 * Math.sin(t * 5.3);
-        glow.box(
-          this.bossX,
-          this.bossY + 0.95 * wake,
-          this.bossZ,
-          0.22,
-          0.22,
-          0.22,
-          cr,
-          cg,
-          cb,
-          1,
-          6 * k * wake * pulse,
-          t,
-        );
+        g[0] = this.bossX;
+        g[1] = this.bossY + 0.95 * wake;
+        g[2] = this.bossZ;
+        g[3] = 0.22;
+        g[4] = 0.22;
+        g[5] = 0.22;
+        g[10] = 6 * k * wake * pulse;
+        g[11] = t;
+        glow.box();
       } else {
         const N = Math.max(8, Math.round(22 * this.scale));
-        const [tr, tg, tb] = C.tide;
+        const u = soft.v;
+        u[3] = 0.14;
+        u[4] = 0.03;
+        u[5] = 0.06;
+        u[6] = TIDE[0] * 1.6;
+        u[7] = TIDE[1] * 1.6;
+        u[8] = TIDE[2] * 1.6;
+        u[10] = 0;
         for (let i = 0; i < N; i++) {
           const life = (i / N + t * 0.22) % 1;
           const a = (i * 2.4 + t * 1.2) % (Math.PI * 2);
           const r = 1.5 * (1 - life) + 0.2;
-          const yy = this.bossY + 0.03 + 0.05 * Math.sin(i + t);
-          soft.box(
-            this.bossX + Math.cos(a + life * 3) * r,
-            yy,
-            this.bossZ + Math.sin(a + life * 3) * r,
-            0.14,
-            0.03,
-            0.06,
-            tr * 1.6,
-            tg * 1.6,
-            tb * 1.6,
-            0.45 * k * Math.sin(life * Math.PI),
-            0,
-            a,
-          );
+          u[0] = this.bossX + Math.cos(a + life * 3) * r;
+          u[1] = this.bossY + 0.03 + 0.05 * Math.sin(i + t);
+          u[2] = this.bossZ + Math.sin(a + life * 3) * r;
+          u[9] = 0.45 * k * Math.sin(life * Math.PI);
+          u[11] = a;
+          soft.box();
         }
       }
     }

@@ -191,3 +191,15 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - `Cause` gains `'drag'`.
 - Balance: the route target (45–65%) binds. Region bosses sit at 93–99% from a full glass, because runs reach them with 3–5 glass left; the real route wins 51% (300 seeds). Bosses now end most lost runs (87 of 147), as D-022 wants.
 - Until the board draws the drag lane and the frost flood (board3), the new intents are not fully shown. No playtest link goes out until they are.
+- **Runs (runwire):**
+  - PD-RW1: the tutorial teaches the run's first battle, whatever map it drew.
+  - PD-RW2: reaching an end screen empties the save.
+  - Old M1 single-battle saves play out and then return to the title; they are not migrated.
+- **Rules doc pass (rulesdoc):**
+  - docs/rules.md, architecture.md and situations.md now follow the code, with the region bosses at R-11.7–R-11.7f.
+  - The Frost card has no boss exception. It can ice a singer's pool and freeze the singer. The card is shown a turn ahead, so this is a tool for the player, and it stays.
+  - The unspent charge core after the final is harmless and stays.
+  - `check-boundaries.mjs` gets a named exemption for sw.ts's `fetch` (open request).
+- **Flashes (fx2):**
+  - One shared flash governor (src/fx/flash.ts) with a 0.5 s minimum gap between flashes; 0.34 s still let local brightness reach 4 per second. The decay is a smooth (1−a)².
+  - The e2e asserts at most 3 flashes per second. Squall, phase 2 and the heaviest moment sit at that limit, so any new bright effect must go through the governor.
