@@ -125,7 +125,7 @@ ${PL} .sw-glass { padding: 6px 8px; gap: 4px; }
 ${PL} .sw-glass__mark { height: 16px; }
 ${PL} .sw-glass__num { font-size: 18px; }
 ${PL} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; white-space: nowrap; }
-${PP} .sw-glass { height: 100%; width: 92px; padding: 4px 6px; justify-content: center; gap: 3px; }
+${PP} .sw-glass { height: 100%; width: 104px; padding: 4px 6px; justify-content: center; gap: 3px; }
 ${PP} .sw-glass__mark { height: 18px; min-width: 6px; }
 ${PP} .sw-glass__num { font-size: 16px; }
 ${PP} .sw-glass__row { gap: 4px; }

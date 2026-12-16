@@ -170,11 +170,12 @@ export function dirWord(d: Dir): string {
 }
 
 /**
- * A line with each number held to the words beside it by non-breaking spaces, so a narrow box
- * never leaves "1" alone on a line ("Wren takes / 1", critic10). Spaces elsewhere still break.
+ * A line with each number that ends a phrase held to the word before it by a non-breaking
+ * space, so a narrow box never leaves "1" alone on a line ("Wren takes / 1", critic10). A
+ * number that leads its words ("2 houses hit") already wraps with them; other spaces break.
  */
 export function keepNumbers(t: string): string {
-  return t.replace(/ (\d+)\b/g, '\u00a0$1').replace(/\b(\d+) (?=\S)/g, '$1\u00a0');
+  return t.replace(/ (\d+)(?=\s*[.,;:·)→]|\s*$)/g, '\u00a0$1');
 }
 
 /** "On striped tiles", "3 marked tiles": what the card touches, as the board shows it. */
