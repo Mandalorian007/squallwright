@@ -323,6 +323,18 @@ export class BoardCamera {
     );
   }
 
+  /**
+   * A world point that must stay on screen and clear of the HUD while aimed (aim5): a unit's
+   * feet, body or plate, a house, a tile a threat hits.
+   */
+  aimMust(wx: number, wy: number, wz: number): void {
+    const v = this.camera.view;
+    this.aimer.mustSee(
+      v[0]! * wx + v[4]! * wy + v[8]! * wz + v[12]!,
+      v[1]! * wx + v[5]! * wy + v[9]! * wz + v[13]!,
+    );
+  }
+
   /** A HUD rect (CSS px, relative to the canvas) the aim keeps its tiles and units out of. */
   aimRect(x: number, y: number, w: number, h: number): void {
     this.aimer.rect(x, y, w, h);
