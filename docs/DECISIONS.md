@@ -242,3 +242,10 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - Phone landscape has no rails and no top band. Every widget has a rect from `landscapeRects` in the board's empty corners, and the camera fits the board's real outline against those keepouts (`fitFrame`).
   - Landscape tiles are now capped by screen height at the 30° pitch: 844×390 gives a 72.9 px tile, up from 56 before readout. Lowering the pitch or cutting far-corner headroom is held until the user's next playtest.
   - A touch select frames the wright and its lit tiles at up to 1.5× only where a zoom-1 tile is under 56 px, which today means phone portrait. A lit tile never leaves the screen, and the zoom eases out when the selection drops. This reverses input3's "portrait never zooms on select".
+- **Between-battle screens (screens2):**
+  - The title's Continue is two lines (CONTINUE, then the place in the body face) in a button that grows; buttons.spec asserts that no button text spills its box and every button is at least 44 px, on every run screen.
+  - The upgrade screen always says what picking does and what keeping the core means.
+  - "Damage taken" replaces "Hurt taken".
+  - The help line is 14–15 px, weight 600.
+  - Idle nudge: after 20 quiet seconds, once per battle, the next thing to tap gets the existing charge outline.
+  - Boss battles show "Turn N, no turn limit". There is no boss countdown, because the rules have none and the board tells the truth.
