@@ -175,6 +175,102 @@ describe('event cues', () => {
     expect(names(dmg('d1', ['armor']))).toEqual(['hit.armor']);
   });
 
+  describe('region bosses', () => {
+    const boss = {
+      version: 1,
+      run: null,
+      battle: {
+        width: 8,
+        glassMax: 7,
+        units: [
+          { id: 'hesper', x: 1, y: 6, def: 'hesper' },
+          { id: 'd1', x: 4, y: 2, def: 'drowned' },
+          { id: 'b1', x: 2, y: 1, def: 'singer' },
+          { id: 'b2', x: 6, y: 2, def: 'anchor' },
+        ],
+      },
+    } as unknown as GameState;
+    const sounds = (events: GameEvent[]) => planCues(events, boss, still).plays.map((p) => p.sound);
+    const flood = (frost: boolean, unit = 'b1'): GameEvent =>
+      ({
+        type: 'attack',
+        unit,
+        intent: { kind: 'flood', x: 2, y: 2, ...(frost ? { frost: true } : {}) },
+        tiles: [c(2, 2)],
+      }) as unknown as GameEvent;
+    const ice: GameEvent = { type: 'tile', at: c(2, 2), from: 'water', to: 'ice', cause: 'frost' };
+    const freeze: GameEvent = { type: 'freeze', unit: 'd1', at: c(4, 2), cause: 'frost' };
+
+    it("the Anchor's drag rattles its chain, and a bump at the end of it clanks", () => {
+      const drag: GameEvent = {
+        type: 'attack',
+        unit: 'b2',
+        intent: { kind: 'line', dir: 'w', length: 3, damage: 0, drag: 2 },
+        tiles: [c(5, 2), c(4, 2)],
+      } as unknown as GameEvent;
+      const push = (from: number): GameEvent => ({
+        type: 'push',
+        unit: 'd1',
+        from: c(from, 2),
+        to: c(from + 1, 2),
+        dir: 'e' as never,
+        cause: 'drag',
+      });
+      const bump: GameEvent = {
+        type: 'bump',
+        unit: 'd1',
+        at: c(5, 2),
+        dir: 'e' as never,
+        into: { kind: 'unit', unit: 'b2', at: c(6, 2) },
+      };
+      const s = sounds([drag, push(3), push(4), bump]);
+      expect(s).toContain('chain.cast');
+      expect(s.filter((n) => n === 'chain.drag').length).toBe(2);
+      expect(s).toContain('chain.clank');
+      // A gust's bump is just a thud.
+      const gust = sounds([{ ...(push(3) as object), cause: 'gust' } as GameEvent, bump]);
+      expect(gust).not.toContain('chain.clank');
+      expect(gust).not.toContain('chain.drag');
+    });
+
+    it("the Choir's frost flood crackles glass; the Almanac's frost does not", () => {
+      const choir = sounds([flood(true), ice, freeze]);
+      expect(choir).toContain('choir.frost');
+      expect(choir).toContain('ice.crackle');
+      const almanac = sounds([ice, freeze]);
+      expect(almanac).not.toContain('ice.crackle');
+      expect(almanac).not.toContain('choir.frost');
+    });
+
+    it('a singer floods with a chord swell; a Drowned flood does not', () => {
+      expect(sounds([flood(false)])).toContain('choir.swell');
+      expect(sounds([flood(false, 'd1')])).not.toContain('choir.swell');
+    });
+
+    it("the Dredger's dig churns, staggered along the line", () => {
+      const dig = (x: number): GameEvent => ({
+        type: 'tile',
+        at: c(x, 3),
+        from: 'ground',
+        to: 'water',
+        cause: 'dig',
+      });
+      const plays = planCues([dig(1), dig(2), dig(3)], boss, still).plays.filter(
+        (p) => p.sound === 'tile.dig',
+      );
+      expect(plays.length).toBe(3);
+      expect(plays[2]!.delay).toBeGreaterThan(plays[0]!.delay);
+    });
+
+    it('a singer falls with a sung fall', () => {
+      expect(
+        sounds([
+          { type: 'death', unit: 'b1', at: c(2, 1), side: 'drowned', def: 'singer' } as GameEvent,
+        ]),
+      ).toContain('choir.fall');
+    });
+  });
+
   it('walks step once per tile, capped', () => {
     const path = Array.from({ length: 9 }, (_, i) => c(i % 8, 0));
     const plan = planCues([{ type: 'move', unit: 'wren', path }], state, still);

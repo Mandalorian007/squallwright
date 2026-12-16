@@ -1,6 +1,6 @@
 # Stormwright: situations
 
-Nine turns from across a run, cut down to 6×6 boards, plus the three region bosses (Phase 7). Each one has three lines of play, and exactly one of them is the best line. These are copied from the design board (https://claude.ai/artifact/HohLzNG3rVZumga9fhpRkq), where you can play them out. They are meant to be the rules engine's first headless test cases: set up the board, apply a line, and check the outcome.
+Nine turns from across a run, cut down to 6×6 boards, plus four region-boss turns (Phase 7; one of them is 8×6). Each one has three lines of play, and exactly one of them is the best line. These are copied from the design board (https://claude.ai/artifact/HohLzNG3rVZumga9fhpRkq), where you can play them out. They are meant to be the rules engine's first headless test cases: set up the board, apply a line, and check the outcome.
 
 ## Conventions
 
@@ -239,7 +239,7 @@ Units: S(5,1) · G(1,4) · F(0,3) · B1 beetle (1,1) m:(0,-1) · B2 beetle (3,1)
 ---
 
 ## Phase 7: Region bosses
-*Each region ends on a boss (D-026, [rules.md](rules.md) R-11.7). Bosses act first and have no turn limit: the battle is won when no boss is left. These three are fixtures 101–103 in `src/rules/situations/boss-fixtures.ts`, checked by `bosses.test.ts` the same way as the nine. A boss intent is a line `l:(dir,length,damage)` from the boss or a flood `f:(x,y)` on the 2×2 with that top-left tile.*
+*Each region ends on a boss (D-026, [rules.md](rules.md) R-11.7). Bosses act first and have no turn limit: the battle is won when no boss is left. These four are fixtures 101–104 in `src/rules/situations/boss-fixtures.ts`, checked by `bosses.test.ts` the same way as the nine. A boss intent is a line `l:(dir,length,damage)` from the boss or a flood `f:(x,y)` on the 2×2 with that top-left tile.*
 
 ### 101. Bolt the channel (Dredger · conduction)
 Boss turn 1 · glass 5 · Almanac: Calm
@@ -254,7 +254,7 @@ gggggg
 gghggg
 gggggg
 ```
-Units: S(0,2) · G(4,4) · F(2,1) · D Dredger (2,2) 5/5 HP, l:(S,3,1) with dig · B beetle (4,2) 2HP m:(1,0)
+Units: S(0,2) · G(4,4) · F(2,1) · D Dredger (2,2) 5/5 HP, l:(S,4,1) with dig (the fourth tile is off this board) · B beetle (4,2) 2HP m:(1,0)
 
 | Line | Rating | Plays | Result |
 |---|---|---|---|
@@ -265,7 +265,7 @@ Units: S(0,2) · G(4,4) · F(2,1) · D Dredger (2,2) 5/5 HP, l:(S,3,1) with dig 
 ### 102. Feed the chain (Anchor · forced movement)
 Boss turn 1 · glass 5 · Almanac: Calm
 
-The Anchor never moves. Its chain (`drag 2`, no damage) catches the first thing on its line, a house or a unit, and drags a unit back into it. Give it something to catch before the house.
+The Anchor never moves and can't be frozen. It throws its chain both ways along one row or column. Each end flies over terrain to the first thing on its line: a house is hit; a unit is bitten for 1 and dragged 2 back toward the Anchor. Give it something to catch before the house.
 
 ```
 gggggg
@@ -275,13 +275,34 @@ gggggg
 gggggg
 gggggg
 ```
-Units: S(3,5) · G(2,0) · F(5,5) · A Anchor (3,2)–(4,3) 12/12 HP (size 2, on ground), braced, l:(W,4,0) drag 2 from its top-left corner · B beetle (2,1) 2HP m:(0,-1)
+Units: S(3,5) · G(2,0) · F(5,5) · A Anchor (3,2)–(4,3) 10/16 HP (size 2, on ground), braced, can't be frozen, l:(E,4,1) drag 2, both ways along row 2 (east from (4,2), west from (3,2)) · B beetle (2,1) 2HP m:(0,-1)
 
 | Line | Rating | Plays | Result |
 |---|---|---|---|
-| Bolt it and let the chain land | bad | S bolts A. The chain reaches the house; B hits G. | A 12→10. Glass −1, 1 wright damage. |
-| Stand Osric in the chain | ok | G → (1,2); S bolts A. The chain catches G and drags him into A. | A 10→9 from the bump; G 3→2. B swings at the tile G left. House safe. |
-| **Gust the beetle into the chain** | **best** | G gusts B south to (2,2); S bolts A. The chain catches B and drags it into A. | A 10→9, B 2→1; B's swing now lands on empty ground. Glass 5, no wright damage. |
+| Bolt it and let the chain land | bad | S bolts A. The east end catches nothing; the west end reaches the house; B hits G. | A 10→8. Glass −1, 1 wright damage. |
+| Stand Osric in the chain | ok | G → (1,2); S bolts A. The west end bites G and drags him into A. | A 8→7 from the bump; G 3→1 (bite, then bump). B swings at the tile G left. House safe. |
+| **Gust the beetle into the chain** | **best** | G gusts B south to (2,2); S bolts A. The west end bites B and drags it into A. | B dies (bite, then bump); A 8→7. 1 kill, glass 5, no wright damage. |
+
+### 104. Both ways at once (Anchor · two lanes)
+Boss turn 1 · glass 5 · Almanac: Calm
+
+Both ends of the chain have a house to reach. East, the chain flies over a chasm on its way. One answer per lane: something to catch, or something it can't move.
+
+```
+gggggggg
+gggggggg
+hggggcgh
+gggggggg
+gggggggg
+gggggggg
+```
+Units: S(1,3) · F(1,1) · G(6,4) · A Anchor (3,2)–(4,3) 10/16 HP, l:(E,4,1) drag 2, both ways along row 2 · B beetle (6,3) 2HP m:(1,0)
+
+| Line | Rating | Plays | Result |
+|---|---|---|---|
+| Just bolt it: both chains land | bad | S bolts A. The east end passes over the chasm to the house (7,2); the west end reaches the house (0,2). | A 10→8. Glass −2. |
+| Gust the beetle into the east chain | ok | G gusts B north to (6,2); S bolts A. The east end bites B and drags it onto the chasm: it falls. The west end still reaches its house. | A 8, B dies. 1 kill, glass −1. |
+| **Feed the east chain, and hold the west one with ice** | **best** | G gusts B to (6,2). S → (1,2) and bolts A from there; F rimes S. The east end drags B into the chasm; the west end catches S, frozen: no bite, no drag. | A 8, B dies. 1 kill, glass 5, no wright damage. |
 
 ### 103. Strike while they are linked (Choir · chains)
 Boss turn 1 · glass 5 · Almanac: Calm
