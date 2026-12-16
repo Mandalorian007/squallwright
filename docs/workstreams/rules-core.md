@@ -159,3 +159,108 @@ tuning was millrace 100%, reedbeds 98%, sluice 19%, the-cut 2%, weir 2% and the-
   Even with +1 for a clean battle, a 4-battle region plus the Bay would not survive at these rates. A
   human player should lose much less, but the PM should check run-level balance (`run` stage soak)
   before M1. Ways to loosen it are fewer spawns in battles 2 and 3, or restoring 1 glass on every win.
+
+## Log: D-020 glass economy (mending, bot boss-freeze fix, tuning, full-run balance)
+
+**Rules (`src/rules/run.ts`)**
+- A won battle mends the glass: +1 mark, or +2 for a clean win (no house hit), capped at the max. This
+  applies to every win, the final included, and emits `glassRestored` only when the glass changes. The
+  old R-14.2 rule (+1 only on a clean battle) is gone.
+- `mendGlass` adds "Mend the glass" (+2, capped) on the charge-core screen: the player spends a core on
+  it instead of an upgrade. It is legal only when the glass is below the max. The core screen now opens
+  (`canSpendCore`) when there is a core and either an upgrade left or room in the glass.
+- Tests (`rules.test.ts`): clean and dirty win mending, the cap with no event, and `mendGlass` legality
+  plus the cap.
+
+**Bot (`src/game/controller/bot.ts`, granted for this fix)**: `freezesBossEarly` keeps the bot from
+casting Rime on a size-2 boss while Wren is still able to bolt this turn and Shatter isn't owned. The
+Maelstrom stays freezable (situation 8 is untouched). The bot does not yet value `mendGlass` (80%
+upgrade, else skip), so the full-run line below is pessimistic.
+
+**Tuning (granted maps)**
+- reedbeds: the beetle at (6,2), the beetle at (5,0) and the spitter at (5,1); spawns [1,1,0,0].
+- sluice: the spitter at (0,0) and the beetle at (6,5); spawns [0,1,0,0].
+- the-cut: the beetle at (4,0) and the spitter at (3,7); spawns [0,0,1,0]; pool beetle 1, shellback 1.
+- weir: the beetle at (2,0) and the siphon at (5,4); spawns [0,0,1,0]; pool tidecaller 1.
+- the-eye: the beetle at (6,3) is removed, and the one at (1,3) is kept. Spawns are now
+  [0,0,0,0,0,0,0,1]: from turn 8 a beetle surfaces every turn. Without that, a battle where the Engine
+  has killed Wren stalls with nothing left to hurt the Engine and no house pressure (seen at about 80
+  turns). The `teaches` line says so.
+- Boss HP is unchanged (P-26). millrace is unchanged.
+
+**`pnpm balance`** now adds a "Lost in wins" column, a median-minutes column and a full-run section.
+In the full run, a bot plays the whole region in order, with the glass carried over and mending applied
+by the real run flow, over 100 seeds. There are two lines: Reedwater as authored (5 maps + the-eye) and a
+10-battle stand-in (regular maps cycled to 9, then the-eye).
+
+Before (the bot before its fix, the maps before this tuning, 100 seeds):
+
+| Map | Bot wins | Glass lost | Est. min |
+|---|---|---|---|
+| millrace | 100% | 1.3 | 2.6 |
+| reedbeds | 68% | 5.2 | 2.9 |
+| sluice | 60% | 5.6 | 2.5 |
+| the-cut | 69% | 4.4 | 2.7 |
+| weir | 65% | 5.2 | 2.8 |
+| the-eye | 54% | 5.1 | 11.1 (29.7 turns) |
+
+With only the bot fixed, the-eye was won 44% of the time over 16.7 turns (6.4 min). The full run (with
+mending, the old maps and the fixed bot) won 0% of runs; on average the bot won 1.8 battles, and most
+runs died at battle 2 or 3.
+
+After (100 seeds):
+
+| Map | Bot wins | Turns | Glass lost | Lost in wins | Est. min | Median min |
+|---|---|---|---|---|---|---|
+| millrace | 100% | 5.0 | 1.3 | 1.3 | 2.6 | 2.6 |
+| reedbeds | 100% | 5.0 | 0.9 | 0.9 | 2.5 | 2.5 |
+| sluice | 100% | 5.0 | 1.3 | 1.3 | 2.7 | 2.7 |
+| the-cut | 100% | 5.0 | 1.4 | 1.4 | 2.5 | 2.5 |
+| weir | 100% | 5.0 | 1.6 | 1.6 | 2.8 | 2.7 |
+| the-eye | 76% | 9.6 | 2.5 | 1.1 | 4.5 | 4.3 |
+
+| Run | Battles | Runs won | Glass left | Glass at end | Battles won | Lost per won battle | Mended per win | Est. min |
+|---|---|---|---|---|---|---|---|---|
+| Reedwater in order | 6 | 57% | 60% | 3.4 | 5.4 | 1.1 | 0.8 | 16.7 |
+| 10-battle stand-in | 10 | 54% | 58% | 3.2 | 8.7 | 1.1 | 0.9 | 25.1 |
+
+Runs are lost mostly at the-eye (33 of 43 on the authored line).
+
+**Targets**
+- Glass lost per regular battle is at most 3: hit (0.9 to 1.6).
+- A battle takes at most 5 min: hit (at most 2.8).
+- The-eye takes at most 6 min: hit (4.5 mean, 4.3 median).
+- Glass is left in at least half of the runs: hit (60% and 58%).
+- The bot wins 60–70% of regular maps: **not hit, and not compatible with the run target.**
+  - A run survives only if every battle does, so its survival is at most the product of the per-battle
+    win rates. At 65% per map, a 4-battle region survives about 18% of the time (0.65^4) before the
+    boss is even counted.
+  - I put D-020's run target first. The regular maps are now sparse (2–3 starting Drowned, 1–2 spawns),
+    and a human may find them easy.
+  - The PM should pick one target. Alternatively, D-020 could measure the 60–70% target as "glass lost
+    in a battle ≥ 2" instead of losses.
+
+**Proposed decisions (the PM decides)**
+- PD-a: "Mend the glass" lives on the charge-core screen as a spend of the core, because the reward stage
+  has no choice to put it in.
+- PD-b: the bot rule above, plus the-eye's late spawns as the anti-stall for "the Engine killed Wren".
+  An alternative is a rule-side end condition when no wright can damage the boss.
+
+**Requests**
+- types.ts (**already added; needed to compile**): `| { type: 'mendGlass' }` in `Action`, between
+  `pickUpgrade` and `skipUpgrade`. No new event, because mending reuses `glassRestored`. Optional: a
+  `cause: 'win' | 'cleanWin' | 'mend'` field on `glassRestored` so the HUD can word it.
+- rules.md:
+  - Replace R-14.2 with: "**R-14.2 Between battles.** Wrights return at full HP. A won battle mends the
+    glass: +1 mark, or +2 if no house was hit (a clean win), never above the max (`glassRestored`).
+    (D-020)"
+  - Add: "**R-14.3a Mend the glass.** On the charge-core screen a core may instead be spent on
+    `mendGlass`: +2 glass, up to the max (`glassRestored`). It is not offered when the glass is full. The
+    core screen is shown when the squad holds a core and either an upgrade is left or the glass is below
+    the max."
+  - Update the R-14.4 flow (boss → upgrade when a core can be spent), P-32 and Q-3 to match.
+- Controller lane:
+  - `src/game/controller/fake-rules.ts` still mends only +1 on a clean win.
+  - The bot should pick `mendGlass` when the glass is low.
+  - The HUD and audio consumers of `glassRestored` may now see +2 and a mend at the core screen.
+  - The core screen needs a "Mend the glass" button (UI lane).
