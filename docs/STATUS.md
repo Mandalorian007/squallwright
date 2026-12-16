@@ -21,9 +21,9 @@
 | board | ws/board | running | |
 | units | ws/units | merged | 33c4039 |
 | fx | ws/fx | merged | 95ef12d |
-| hud | ws/hud | merged 8e14efa; follow-up running: phone layout, owns pause/result panels | |
+| hud | ws/hud | merged 2862e7c; follow-up running: deploy Begin, openPause | |
 | audio | ws/audio | merged | 99f1f77 |
-| battle | ws/battle | running: fix event-shadow test, swap real fx/hud, D-021 | b35bc4d |
+| battle | ws/battle | merged (render stub until board lands) | 52efb98 |
 | mobile-shell | ws/mobile-shell | merged | c303391 |
 | run-flow | ws/run-flow | running (wave 2): region choice, reward, upgrade, story, run end screens | |
 | regions | ws/regions | running (wave 2): Gale Cliffs and Rime Fens maps, boss proposals | |

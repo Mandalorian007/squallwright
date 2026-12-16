@@ -516,8 +516,14 @@ continue, pickUpgrade (in id order), skipUpgrade.
 battles then its boss**. After all three, the **Drowned Bay**: one final battle, the Maelstrom then the
 Engine. Breaking the Engine wins the run. (Prototype: Reedwater plus the Maelstrom.)
 
-**R-14.2 Between battles.** Wrights return at full HP. A battle won with **no house hit** restores
-**1 glass** (to max 7) (`glassRestored`), because "houses feed the barometer". (P-32)
+**R-14.2 Between battles.** Wrights return at full HP. A won battle mends the glass: **+1 mark**, or
+**+2** if no house was hit (a clean win), never above the max (`glassRestored`, sent only when the
+glass changes). This includes the final. (P-32, D-020)
+
+**R-14.3a Mend the glass.** On the charge-core screen a core may be spent on `mendGlass` instead of
+an upgrade: +2 glass, up to the max (`glassRestored`). It is not offered when the glass is full.
+The core screen is shown when the squad holds a core and either an upgrade is left to buy or the
+glass is below the max. (D-020)
 
 **R-14.3 Charge cores.** Each region boss drops **one charge core** and a page of the guild's records.
 A core buys one upgrade of your choice (any wright, not yet owned). So a full run buys 3 of the 6.
@@ -526,7 +532,8 @@ A core buys one upgrade of your choice (any wright, not yet owned). So a full ru
 battle, or after the boss `upgrade` (`pickUpgrade` / `skipUpgrade`) → `chooseRegion` (or the Bay once
 all three are done). A loss → stage `lost`. Breaking the Engine → `won`. `startBattle` is
 never legal: battles start from `chooseRegion` and `continue`. After a region's boss, `continue` goes
-to `upgrade` if there are cores and upgrades left to buy, else to `chooseRegion` (D-019, PD-11).
+to `upgrade` if a core can be spent (an upgrade left to buy, or the glass below the max), else to
+`chooseRegion` (D-019, PD-11, D-020).
 
 **R-14.5 Seeds.** A run has a seed string. Everything random is derived from it **by name**, so the
 order you play regions in doesn't change what you meet:
@@ -588,7 +595,7 @@ Each is a choice where the design is silent. Accept by number.
 | P-29 | A wright at 0 HP, fallen or eaten is out for the battle and returns at full HP next battle; all three down loses the run. | Sit. 8 "wright lost"; keeps glass as the run's only health. |
 | P-30 | Undo a move until an ability resolves after it; Stillwater rewinds the turn once per battle. | Design "Calm rewind / Stillwater: one hour per storm". |
 | P-31 | Preview = applyAction on a copy; `forecastTurn` simulates endTurn with Fog-hidden marks removed. | "The board tells the truth"; Fog is the one sanctioned unknown. |
-| P-32 | A battle won with no house hit restores 1 glass (max 7). | "Houses feed the barometer"; gives a reason to play clean. Open: Q-3. |
+| P-32 | A won battle mends 1 glass, 2 if no house was hit (max 7); a core can mend 2 (D-020). | "Houses feed the barometer"; gives a reason to play clean. Open: Q-3. |
 | P-33 | Seeds derived by name (R-14.5) so region order doesn't change the battles. | Daily fairness. |
 | P-34 | The rules API is bound to content once: `createRules(content)` returns `applyAction(state, action)` etc. | Keeps the 2-argument `applyAction` in CLAUDE.md while rules never import content data (D-004). |
 | P-35 | Loss (glass 0, all wrights down) stops resolution immediately; boss-defeat win is checked after each action and step; loss wins ties. | Deterministic end. |
@@ -632,7 +639,7 @@ places where the situation text and the rules don't line up word for word:
   Keep it, or cut to 2 battles + boss per region to hit 40 minutes?
 - **Q-2** Charge cores: one per region boss (3 per run, 3 of 6 upgrades; recommended), or one per
   battle?
-- **Q-3** Can the glass ever go back up? Proposed: +1 for a battle with no house hit (P-32).
+- **Q-3** Can the glass ever go back up? Settled by D-020: yes (R-14.2, R-14.3a).
 - **Q-4** What does losing a wright cost? Proposed: out for that battle only; all three down ends the
   run (P-29).
 - **Q-5** Rename Osric's "Squall" upgrade so it doesn't share a name with the Squall card?
