@@ -217,10 +217,10 @@ describe('abilities', () => {
       c.a.gust.size = 0;
     }, /abilities\.gust\.size/);
   });
-  test('only Bolt deals damage', () => {
+  test('Bolt deals damage and Draft deals none', () => {
     expectIssue((c) => {
-      c.a.gust.damage = 1;
-    }, /abilities\.gust\.damage: only Bolt/);
+      c.a.draft.damage = 1;
+    }, /abilities\.draft\.damage: Draft deals no damage/);
     expectIssue((c) => {
       c.a.bolt.damage = 0;
     }, /abilities\.bolt\.damage: Bolt must deal damage/);
@@ -255,7 +255,7 @@ describe('upgrades', () => {
   });
   test('two per wright', () => {
     expectIssue((c) => {
-      c.up.shatter.wright = 'wren';
+      c.up.splinter.wright = 'wren';
     }, /wren must have exactly 2 upgrades \(has 3\)/);
   });
   test('copy is checked', () => {

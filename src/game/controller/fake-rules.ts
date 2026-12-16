@@ -143,7 +143,7 @@ const FAKE_UPGRADES: UpgradeId[] = [
   'glacier',
   'grounded',
   'headwind',
-  'shatter',
+  'splinter',
 ];
 /** Mending as the real rules (R-14.2, R-14.3a): a win 1, a clean win 2, "Mend the glass" 2. */
 export const FAKE_MEND_WIN = 1;

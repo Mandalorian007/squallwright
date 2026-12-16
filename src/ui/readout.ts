@@ -119,6 +119,8 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   const ev = p.events;
   const lost = ev.some((e) => e.type === 'battleLost');
   const won = ev.some((e) => e.type === 'battleWon');
+  // The last Drowned sinks with no mark pending: the battle ends at once (squad8).
+  const cleared = ev.some((e) => e.type === 'battleWon' && e.reason === 'shoreCleared');
   const houses = p.summary.housesHit;
   const cost = forecast ? 0 : glassCost(p, ctx?.glassNow);
 
@@ -151,7 +153,10 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     if (hurt.size > 0) parts.push({ text: `${hurt.size} Drowned hurt`, tone: 'good' });
     if (wakes) parts.push({ text: wakes, tone: 'bad' });
     if (won && !lost) {
-      parts.push({ text: 'the battle is won', tone: 'good' });
+      parts.push({
+        text: cleared ? 'shore cleared: battle won' : 'the battle is won',
+        tone: 'good',
+      });
       // The glass the win mends, so "1 house hit" from 4 reads up to the 4 the glass will show.
       const g = forecastGlass(p);
       if (g && g.mended > 0) {
@@ -161,7 +166,12 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   } else {
     // What it costs now comes first (truth6): the glass the action itself cracks on Confirm.
     if (cost > 0) parts.push({ text: `costs ${cost} glass now`, tone: 'bad' });
-    if (won && !lost) parts.push({ text: 'the battle is won', tone: 'good' });
+    if (won && !lost) {
+      parts.push({
+        text: cleared ? 'clears the shore: battle won' : 'the battle is won',
+        tone: 'good',
+      });
+    }
     if (!won && !lost) {
       const delta = endTurnDelta(ctx?.before ?? null, ctx?.after ?? null);
       const a = ctx?.after;
@@ -179,7 +189,12 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   }
 
   // An action that costs glass now leads with that cost, no "After this gust:" before it.
-  const lead = forecast ? 'If you end now:' : ctx && cost === 0 ? `After this ${ctx.what}:` : null;
+  // "Clears the shore: battle won" stands alone: it already says what the action does.
+  const lead = forecast
+    ? 'If you end now:'
+    : ctx && cost === 0 && !cleared
+      ? `After this ${ctx.what}:`
+      : null;
   const first = parts[0];
   if (first && !lead) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
 

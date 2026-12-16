@@ -92,7 +92,7 @@ export const UPGRADE_PRIORITY: readonly UpgradeId[] = [
   'arc',
   'crosswind',
   'glacier',
-  'shatter',
+  'splinter',
   'grounded',
   'headwind',
 ];

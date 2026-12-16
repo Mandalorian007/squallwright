@@ -34,7 +34,7 @@ export type WrightId = 'wren' | 'osric' | 'hesper';
 /** Content ids. Strings so content can grow without a contract change. */
 export type UnitDefId = string; // 'wren' | 'osric' | 'hesper' | 'beetle' | 'spitter' | ...
 export type AbilityId = 'bolt' | 'gust' | 'draft' | 'rime';
-export type UpgradeId = 'arc' | 'grounded' | 'headwind' | 'crosswind' | 'shatter' | 'glacier';
+export type UpgradeId = 'arc' | 'grounded' | 'headwind' | 'crosswind' | 'splinter' | 'glacier';
 export type MapId = string;
 export type RegionId = string; // 'reedwater' | 'gale-cliffs' | 'rime-fens' | 'drowned-bay'
 
@@ -70,7 +70,10 @@ export interface Unit {
   size: 1 | 2;
   hp: number;
   maxHp: number;
-  /** Ice block: immune to damage (except Shatter), cannot move or act, anchored (R-8). */
+  /**
+   * Ice block (R-8): a frozen wright takes no damage; a frozen Drowned shatters (+2) on any hit.
+   * Can't move or act; pushed or pulled, it slides until stopped.
+   */
   frozen: boolean;
   /**
    * Wrights only, set by the Choir's frost song (R-11.7f): the ice holds through the coming round
@@ -261,7 +264,7 @@ export interface BattleState {
 }
 
 export type BattleResult =
-  | { outcome: 'won'; reason: 'survived' | 'bossDefeated' | 'engineBroken' }
+  | { outcome: 'won'; reason: 'survived' | 'shoreCleared' | 'bossDefeated' | 'engineBroken' }
   | { outcome: 'lost'; reason: 'glassEmpty' | 'wrightsDown' };
 
 export type RunStage =
@@ -343,7 +346,10 @@ export type DamageSource =
   | 'engine' // Engine strikes
   | 'bump'
   | 'attack' // a Drowned's melee/lob/line hit
-  | 'spawnBlock';
+  | 'spawnBlock'
+  | 'gust' // Gust's wind hits the first unit in its line (R-4.4)
+  | 'rime' // Rime's frost bites the Drowned it freezes (R-4.4)
+  | 'shards'; // Splinter: a shattering Drowned hits its neighbours (R-4.5)
 
 export type Cause = 'move' | 'gust' | 'crosswind' | 'draft' | 'weather' | 'slide' | 'drag';
 
@@ -518,9 +524,9 @@ export interface AbilityDef {
   text: string;
   minRange: number;
   maxRange: number;
-  /** Bolt: damage. Others: 0. */
+  /** Bolt: the strike. Gust: the hit on the first unit. Rime: the hit on a Drowned. Draft: 0. */
   damage: number;
-  /** Gust: line length. Draft: pull distance. Rime: tiles affected. */
+  /** Gust: line length. Draft: pull distance (at most). Rime: tiles affected. */
   size: number;
 }
 

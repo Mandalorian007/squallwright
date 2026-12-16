@@ -36,11 +36,11 @@ const UNITS: UnitDef[] = [
   wright('wren', ['bolt']),
   wright('osric', ['gust', 'draft']),
   wright('hesper', ['rime']),
-  unit({ id: 'beetle', side: 'drowned', hp: 2, move: 3, attack: { kind: 'melee', damage: 1 } }),
+  unit({ id: 'beetle', side: 'drowned', hp: 3, move: 3, attack: { kind: 'melee', damage: 1 } }),
   unit({
     id: 'spitter',
     side: 'drowned',
-    hp: 2,
+    hp: 3,
     move: 2,
     attack: { kind: 'lob', damage: 1, minRange: 2, maxRange: 4 },
   }),
@@ -112,9 +112,9 @@ function ability(
 
 const ABILITIES: Record<AbilityId, AbilityDef> = {
   bolt: ability('bolt', 'wren', 1, 4, 2, 1),
-  gust: ability('gust', 'osric', 1, 1, 0, 3),
-  draft: ability('draft', 'osric', 2, 3, 0, 1),
-  rime: ability('rime', 'hesper', 1, 1, 0, 1),
+  gust: ability('gust', 'osric', 1, 1, 1, 3),
+  draft: ability('draft', 'osric', 2, 3, 0, 2),
+  rime: ability('rime', 'hesper', 1, 3, 2, 1),
 };
 
 const up = (id: UpgradeId, wright: UpgradeDef['wright']): UpgradeDef => ({
@@ -129,7 +129,7 @@ const UPGRADES: Record<UpgradeId, UpgradeDef> = {
   grounded: up('grounded', 'wren'),
   headwind: up('headwind', 'osric'),
   crosswind: up('crosswind', 'osric'),
-  shatter: up('shatter', 'hesper'),
+  splinter: up('splinter', 'hesper'),
   glacier: up('glacier', 'hesper'),
 };
 

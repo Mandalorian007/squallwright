@@ -15,36 +15,36 @@
     "id": "gust",
     "wright": "osric",
     "name": "Gust",
-    "text": "Push every unit in the 3 tiles in front of you one tile away.",
+    "text": "Hits the first unit in front of you for 1, then pushes every unit in the next 3 tiles one tile away.",
     "minRange": 1,
     "maxRange": 1,
-    "damage": 0,
+    "damage": 1,
     "size": 3,
-    "action": "Push the next 3 tiles",
-    "effect": "Every unit in the 3 tiles ahead of Osric slides one tile away."
+    "action": "Hit 1, push 3 tiles",
+    "effect": "Hits the first unit for 1, then pushes every unit in the next 3 tiles one tile away."
   },
   "draft": {
     "id": "draft",
     "wright": "osric",
     "name": "Draft",
-    "text": "Pull the first unit 2 or 3 tiles away in a line one tile toward you.",
+    "text": "Pull the first unit 2 or 3 tiles away in a line up to 2 tiles toward you. It stops beside you, or bumps whatever is in the way.",
     "minRange": 2,
     "maxRange": 3,
     "damage": 0,
-    "size": 1,
+    "size": 2,
     "action": "Pull one unit closer",
-    "effect": "The first unit 2 or 3 tiles away is pulled one tile toward Osric."
+    "effect": "The first unit 2 or 3 tiles away is pulled up to 2 tiles toward Osric."
   },
   "rime": {
     "id": "rime",
     "wright": "hesper",
     "name": "Rime",
-    "text": "Freeze a unit next to you, or turn water next to you to ice. Frozen units can't be hurt and skip their attack.",
+    "text": "Frost reaches the first unit or water up to 3 away. A Drowned takes 2 and freezes. Frozen Drowned take 2 more from any hit.",
     "minRange": 1,
-    "maxRange": 1,
-    "damage": 0,
+    "maxRange": 3,
+    "damage": 2,
     "size": 1,
     "action": "Freeze a unit or water",
-    "effect": "Freezes the unit beside Hesper, or turns the water beside her to ice."
+    "effect": "The first unit or water within 3: a Drowned takes 2 and freezes, water turns to ice."
   }
 }

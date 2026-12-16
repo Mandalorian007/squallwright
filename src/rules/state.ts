@@ -20,6 +20,11 @@ export interface Ctx {
   c: Content;
   s: BattleState;
   ev: GameEvent[];
+  /**
+   * Fog-hidden marks a forecast removed from its copy (R-13.3). They still count as pending for
+   * the early win (R-12.3), so a forecast never shows a win that the hidden marks would stop.
+   */
+  hiddenMarks?: number;
 }
 
 /**
@@ -231,7 +236,10 @@ export function lose(ctx: Ctx, reason: 'glassEmpty' | 'wrightsDown'): never {
   throw new BattleOver();
 }
 
-export function win(ctx: Ctx, reason: 'survived' | 'bossDefeated' | 'engineBroken'): void {
+export function win(
+  ctx: Ctx,
+  reason: 'survived' | 'shoreCleared' | 'bossDefeated' | 'engineBroken',
+): void {
   const s = ctx.s;
   s.phase = 'won';
   s.result = { outcome: 'won', reason };
@@ -240,13 +248,22 @@ export function win(ctx: Ctx, reason: 'survived' | 'bossDefeated' | 'engineBroke
 }
 
 /**
- * Boss battles (turn limit 0, kind boss or final) are won when no boss is left (R-12.3).
- * Checked after each action and each step. Returns true if the battle just ended.
+ * The early wins (R-12.3), checked after each action and each step. Returns true if the battle
+ * is won (now or already).
+ * - Boss battles (turn limit 0, kind boss or final): won when no boss is left.
+ * - Regular battles: won when the shore is clear, no Drowned on the board and no spawn mark
+ *   pending (hidden marks count: they will surface).
  */
-export function checkBossWin(ctx: Ctx): boolean {
+export function checkWin(ctx: Ctx): boolean {
   const s = ctx.s;
   if (s.phase !== 'player' && s.phase !== 'deploy') return s.phase === 'won';
-  if (s.kind === 'battle') return false;
+  if (s.kind === 'battle') {
+    if (s.phase !== 'player') return false;
+    if (s.spawns.length > 0 || (ctx.hiddenMarks ?? 0) > 0) return false;
+    for (const u of s.units) if (u.side === 'drowned') return false;
+    win(ctx, 'shoreCleared');
+    return true;
+  }
   for (const u of s.units) if (u.side === 'drowned' && defOf(ctx.c, u).boss) return false;
   win(ctx, s.kind === 'final' ? 'engineBroken' : 'bossDefeated');
   return true;

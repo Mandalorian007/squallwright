@@ -130,33 +130,36 @@ describe('upgrades', () => {
     );
   });
 
-  it('Shatter: a frozen Drowned takes two more and thaws', () => {
+  it('Shatter: a frozen Drowned takes two more from any hit and thaws', () => {
     const units = [
       wren(3, 0),
       osric(5, 5),
-      hesper(3, 2),
+      hesper(3, 1),
       { id: 'S', def: 'shellback', x: 3, y: 3, intent: still },
     ];
-    const { state, events } = play(setup(units, { upgrades: ['shatter'] }), [
+    // Rime reaches 2 tiles: 1 on the shellback, armor 1 takes it all; then the bolt: 2 + 2 − 1.
+    const { state, events } = play(setup(units), [
       { type: 'ability', unit: 'hesper', ability: 'rime', x: 3, y: 3 },
       bolt(3, 3),
     ]);
     expect(unit(state, 'S')).toBeUndefined();
-    expect(events).toContainEqual(expect.objectContaining({ type: 'thaw', unit: 'S' }));
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'S', amount: 3, mods: ['shatter', 'armor'] }),
+    );
   });
 
-  it('without Shatter, a frozen Drowned takes nothing', () => {
+  it('a frozen wright takes nothing', () => {
     const units = [
-      wren(3, 0),
-      osric(5, 5),
+      wren(0, 0),
+      osric(3, 0),
       hesper(3, 2),
-      { id: 'S', def: 'shellback', x: 3, y: 3, intent: still },
+      { id: 'B', def: 'beetle', x: 0, y: 5, intent: still },
     ];
     const { state } = play(setup(units), [
-      { type: 'ability', unit: 'hesper', ability: 'rime', x: 3, y: 3 },
-      bolt(3, 3),
+      { type: 'ability', unit: 'hesper', ability: 'rime', x: 3, y: 0 },
+      bolt(3, 0),
     ]);
-    expect(unit(state, 'S')).toMatchObject({ hp: 3, frozen: true });
+    expect(unit(state, 'osric')).toMatchObject({ hp: 3, frozen: true });
   });
 
   it('Glacier: Rime also freezes the tile beyond', () => {
@@ -251,7 +254,9 @@ describe('bosses and win paths', () => {
   });
 
   it('a regular battle is won by surviving the last turn', () => {
-    const s = setup([wren(0, 0), osric(5, 0), hesper(0, 5)], { turn: 5 });
+    // A Drowned is still on the board, so the shore is not clear before the last turn ends.
+    const B = { id: 'B', def: 'beetle', x: 5, y: 5, intent: still };
+    const s = setup([wren(0, 0), osric(5, 0), hesper(0, 5), B], { turn: 5 });
     const end = play(s, [{ type: 'endTurn' }]);
     expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'survived' });
   });
@@ -316,7 +321,9 @@ describe('the Almanac', () => {
   });
 
   it('Calm makes the next card wide (two bands), and only the next one', () => {
-    const s = setup([wren(0, 5), osric(2, 5), hesper(4, 5)], {
+    // A far Drowned keeps the battle going (an empty shore would be won at once, R-12.3).
+    const B = { id: 'B', def: 'beetle', x: 5, y: 0, intent: still };
+    const s = setup([wren(0, 5), osric(2, 5), hesper(4, 5), B], {
       deck: [{ kind: 'rain', count: 4 }],
     });
     const t1 = play(s, [{ type: 'endTurn' }]);
@@ -360,7 +367,7 @@ describe('undo and rewind', () => {
     const after = play(s, [bolt(3, 3)]).state;
     expect(rules.legalActions(after)).toContainEqual({ type: 'rewind' });
     const back = play(after, [{ type: 'rewind' }]).state;
-    expect(unit(back, 'B')).toMatchObject({ hp: 2 });
+    expect(unit(back, 'B')).toMatchObject({ hp: 3 });
     expect(back.battle!.rewindsLeft).toBe(0);
     const again = play(back, [bolt(3, 3)]).state;
     expect(rules.legalActions(again)).not.toContainEqual({ type: 'rewind' });

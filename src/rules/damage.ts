@@ -1,6 +1,7 @@
 // Damage, death, house hits and Siphon feeding (R-3.2, R-3.3, R-5, R-7.4, R-11.8, R-12.1).
 
-import { type Ctx, defOf, hasUpgrade, lose } from './state';
+import { DIRS, DX, DY } from './geom';
+import { type Ctx, defOf, footprint, hasUpgrade, inBounds, lose, unitAt } from './state';
 import type { DamageSource, Unit } from './types';
 
 type Mod = 'frozen' | 'armor' | 'grounded' | 'shatter';
@@ -37,9 +38,9 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
     amount = 0;
     mods.push('grounded');
   }
-  // 2. Frozen
+  // 2. Frozen: a Drowned shatters (+2, then thaws); a wright is shielded.
   if (u.frozen) {
-    if (u.side === 'drowned' && hasUpgrade(s, 'shatter')) {
+    if (u.side === 'drowned') {
       amount = base + 2;
       mods.push('shatter');
       shattered = true;
@@ -89,6 +90,21 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
     return;
   }
   if (u.hp <= 0) removeUnit(ctx, u);
+  // Splinter: the shards hit each Drowned next to the one that shattered (R-4.5). A neighbour
+  // that is frozen shatters in turn; each shatter thaws, so this always ends.
+  if (shattered && u.side === 'drowned' && hasUpgrade(s, 'splinter')) {
+    const hit: Unit[] = [];
+    for (const t of footprint(u)) {
+      for (const d of DIRS) {
+        const x = t.x + DX[d];
+        const y = t.y + DY[d];
+        if (!inBounds(s, x, y)) continue;
+        const v = unitAt(s, x, y);
+        if (v && v !== u && v.side === 'drowned' && !hit.includes(v)) hit.push(v);
+      }
+    }
+    for (const v of hit) if (s.units.includes(v)) damage(ctx, v, 1, 'shards');
+  }
 }
 
 /** A house is hit (R-12.1): glass −1. Glass 0 loses at once (R-10.5). */

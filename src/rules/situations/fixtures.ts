@@ -114,11 +114,14 @@ const lob = (x: number, y: number, damage = 1): Intent => ({ kind: 'lob', x, y, 
 const S = (x: number, y: number): SituationUnit => ({ id: 'wren', def: 'wren', x, y });
 const G = (x: number, y: number): SituationUnit => ({ id: 'osric', def: 'osric', x, y });
 const F = (x: number, y: number): SituationUnit => ({ id: 'hesper', def: 'hesper', x, y });
+// Beetles and spitters in the situations start wounded at 2 HP (of 3), so one bolt still kills
+// them and each puzzle turns on where things stand, not on HP sums (docs/situations.md).
 const beetle = (id: string, x: number, y: number, i: Intent): SituationUnit => ({
   id,
   def: 'beetle',
   x,
   y,
+  hp: 2,
   intent: i,
 });
 
@@ -256,7 +259,8 @@ const sit1: Situation = {
         glassLost: 0,
         wrightDamage: 2,
         wrightsDown: 0,
-        outcome: null,
+        // No Drowned left and no mark pending once both are blocked: the shore is clear (R-10.4).
+        outcome: 'won',
         units: [
           { id: 'B', alive: false },
           { id: 'osric', alive: true, hp: 2 },
@@ -266,6 +270,7 @@ const sit1: Situation = {
           died('B'),
           { type: 'spawnBlocked', at: at(4, 1), by: 'osric' },
           { type: 'spawnBlocked', at: at(1, 1), by: 'hesper' },
+          { type: 'battleWon', reason: 'shoreCleared' },
         ],
       },
     },
@@ -293,13 +298,14 @@ const sit2: Situation = {
     {
       name: 'Bolt the river now',
       rating: 'bad',
-      actions: [bolt(2, 1), endTurn],
+      // The bolt clears the shore, so the battle ends on it (R-10.4): no End turn.
+      actions: [bolt(2, 1)],
       expect: {
         kills: 3,
         glassLost: 0,
         wrightDamage: 2,
         wrightsDown: 0,
-        outcome: null,
+        outcome: 'won',
         units: [
           { id: 'hesper', alive: true, hp: 1 },
           { id: 'B1', alive: false },
@@ -319,15 +325,21 @@ const sit2: Situation = {
     {
       name: 'Draft her out, then bolt',
       rating: 'best',
-      actions: [draft(3, 3), bolt(2, 1), endTurn],
+      actions: [draft(3, 3), bolt(2, 1)],
       expect: {
         kills: 3,
         glassLost: 0,
         wrightDamage: 0,
         wrightsDown: 0,
-        outcome: null,
+        outcome: 'won',
         units: [{ id: 'hesper', alive: true, hp: 3 }],
-        events: [pushed('hesper', at(3, 3), at(3, 2), 'N'), died('B1'), died('B2'), died('B3')],
+        events: [
+          pushed('hesper', at(3, 3), at(3, 2), 'N'),
+          died('B1'),
+          died('B2'),
+          died('B3'),
+          { type: 'battleWon', reason: 'shoreCleared' },
+        ],
       },
     },
     {
@@ -398,7 +410,7 @@ const sit3: Situation = {
     },
     {
       name: 'Gust it out, then bolt',
-      rating: 'best',
+      rating: 'ok',
       actions: [gust(2, 1), bolt(1, 1), endTurn],
       expect: {
         kills: 2,
@@ -407,11 +419,12 @@ const sit3: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'Q', alive: true, hp: 2 },
+          { id: 'Q', alive: true, hp: 1 },
           { id: 'B1', alive: false },
           { id: 'B2', alive: false },
         ],
         events: [
+          { type: 'damage', unit: 'Q', source: 'gust', amount: 1 },
           pushed('Q', at(2, 1), at(2, 2), 'S'),
           { type: 'chain', to: at(4, 3), depth: 5 },
           died('B1'),
@@ -421,20 +434,24 @@ const sit3: Situation = {
       },
     },
     {
-      name: 'Freeze it, then bolt',
-      rating: 'bad',
-      actions: [move('hesper', 2, 2), rime(2, 1), bolt(1, 1), endTurn],
+      // Rime's frost bites for 2: the Siphon (2 HP) dies before it can drink, and the bolt runs
+      // the whole river. The last Drowned falls, so the battle ends on the bolt (R-10.4).
+      name: 'Frost the Siphon, then bolt',
+      rating: 'best',
+      actions: [move('hesper', 2, 2), rime(2, 1), bolt(1, 1)],
       expect: {
-        kills: 0,
-        glassLost: 2,
+        kills: 3,
+        glassLost: 0,
         wrightDamage: 0,
         wrightsDown: 0,
-        outcome: null,
+        outcome: 'won',
+        units: [{ id: 'Q', alive: false }],
         events: [
-          { type: 'freeze', unit: 'Q', cause: 'rime' },
-          { type: 'attackSkipped', unit: 'Q', reason: 'frozen' },
-          house(3, 4),
-          house(4, 4),
+          { type: 'damage', unit: 'Q', source: 'rime', amount: 2 },
+          died('Q'),
+          died('B1'),
+          died('B2'),
+          { type: 'battleWon', reason: 'shoreCleared' },
         ],
       },
     },
@@ -467,7 +484,8 @@ const sit4: Situation = {
         glassLost: 0,
         wrightDamage: 0,
         wrightsDown: 0,
-        outcome: null,
+        // The wind drops B2 into the chasm and the shore is clear after the weather (R-10.4).
+        outcome: 'won',
         units: [
           { id: 'B1', alive: false },
           { id: 'B2', alive: false },
@@ -478,6 +496,7 @@ const sit4: Situation = {
           pushed('B2', at(4, 3), at(5, 3), 'E'),
           { type: 'fall', unit: 'B2', at: at(5, 3) },
           pushed('osric', at(1, 3), at(2, 3), 'E'),
+          { type: 'battleWon', reason: 'shoreCleared' },
         ],
       },
     },
@@ -491,7 +510,7 @@ const sit4: Situation = {
         wrightDamage: 0,
         wrightsDown: 0,
         outcome: null,
-        units: [{ id: 'B1', alive: true, hp: 2 }],
+        units: [{ id: 'B1', alive: true, hp: 1 }],
         events: [
           { type: 'fall', unit: 'B2', at: at(5, 3) },
           pushed('B1', at(2, 3), at(3, 3), 'E'),
@@ -501,25 +520,26 @@ const sit4: Situation = {
       },
     },
     {
-      name: 'Freeze the west beetle',
-      rating: 'bad',
+      // Rime's frost bites for 2 and kills the wounded beetle, so the wind is clear again. It
+      // works, but Hesper has to step in to reach; Wren's bolt does it from where she stands.
+      name: 'Frost the west beetle',
+      rating: 'ok',
       actions: [move('hesper', 2, 2) /* F-1 */, rime(2, 3), endTurn],
       expect: {
-        kills: 1,
+        kills: 2,
         glassLost: 0,
-        wrightDamage: 1,
+        wrightDamage: 0,
         wrightsDown: 0,
-        outcome: null,
+        outcome: 'won',
         units: [
-          { id: 'B1', alive: true, hp: 2 },
-          { id: 'osric', alive: true, hp: 2 },
+          { id: 'B1', alive: false },
+          { id: 'osric', alive: true, hp: 3 },
         ],
         events: [
-          { type: 'freeze', unit: 'B1', cause: 'rime' },
+          { type: 'damage', unit: 'B1', source: 'rime', amount: 2 },
+          died('B1'),
           { type: 'fall', unit: 'B2', at: at(5, 3) },
-          { type: 'pushResisted', unit: 'B1', reason: 'frozen' },
-          { type: 'bump', unit: 'osric', into: { kind: 'unit', unit: 'B1', at: at(2, 3) } },
-          { type: 'attackSkipped', unit: 'B1', reason: 'frozen' },
+          { type: 'battleWon', reason: 'shoreCleared' },
         ],
       },
     },
@@ -539,26 +559,26 @@ const sit5: Situation = {
     F(5, 1),
     beetle('B1', 1, 3, melee(0, 1)),
     beetle('B2', 4, 3, melee(0, 1)),
-    { id: 'P', def: 'spitter', x: 5, y: 0, intent: lob(1, 4) },
+    { id: 'P', def: 'spitter', x: 5, y: 0, hp: 2, intent: lob(1, 4) },
   ],
   spawns: [],
   card: card('frost', { axis: 'row', bands: [2] }),
   lines: [
     {
-      name: 'Bolt a beetle, freeze the spitter',
+      name: 'Bolt a beetle, frost the spitter',
       rating: 'bad',
       actions: [bolt(4, 3), rime(5, 0), endTurn],
       expect: {
-        kills: 1,
+        kills: 2,
         glassLost: 1,
         wrightDamage: 0,
         wrightsDown: 0,
         outcome: null,
         events: [
           died('B2'),
-          { type: 'freeze', unit: 'P', cause: 'rime' },
-          house(1, 4), // B1 (order 1) acts before P (order 3), R-10.6
-          { type: 'attackSkipped', unit: 'P', reason: 'frozen' },
+          { type: 'damage', unit: 'P', source: 'rime', amount: 2 },
+          died('P'),
+          house(1, 4), // B1 is left on the ground, out of the frost row
         ],
       },
     },
@@ -586,16 +606,17 @@ const sit5: Situation = {
       rating: 'best',
       actions: [draft(1, 3), bolt(4, 3), rime(5, 0), endTurn],
       expect: {
-        kills: 1,
+        kills: 2,
         glassLost: 0,
         wrightDamage: 0,
         wrightsDown: 0,
         outcome: null,
         events: [
+          { type: 'mired', unit: 'B1', at: at(1, 2) },
           died('B2'),
+          died('P'),
           { type: 'freeze', unit: 'B1', cause: 'frost' },
           { type: 'attackSkipped', unit: 'B1', reason: 'frozen' },
-          { type: 'attackSkipped', unit: 'P', reason: 'frozen' },
         ],
       },
     },
@@ -615,7 +636,7 @@ const sit6: Situation = {
     F(4, 3),
     beetle('B1', 0, 3, melee(0, 1)),
     beetle('B3', 5, 3, melee(0, 1)),
-    { id: 'P', def: 'spitter', x: 2, y: 2, intent: lob(2, 4) },
+    { id: 'P', def: 'spitter', x: 2, y: 2, hp: 2, intent: lob(2, 4) },
   ],
   spawns: [],
   card: calm(), // F-4: the situation gives no card for this turn
@@ -639,38 +660,46 @@ const sit6: Situation = {
       },
     },
     {
-      name: 'Freeze the spitter, bolt the row',
-      rating: 'ok',
-      actions: [move('hesper', 3, 2), rime(2, 2), bolt(3, 3), endTurn],
-      expect: {
-        kills: 2,
-        glassLost: 0,
-        wrightDamage: 0,
-        wrightsDown: 0,
-        outcome: null,
-        units: [
-          { id: 'P', alive: true, hp: 2 },
-          { id: 'hesper', alive: true, hp: 3 },
-        ],
-        events: [died('B3'), died('B1'), { type: 'attackSkipped', unit: 'P', reason: 'frozen' }],
-      },
-    },
-    {
-      name: 'Step off, shove it on, bolt',
+      // Rime's frost kills the wounded spitter, and stepping up to cast takes Hesper off the wet
+      // row. The bolt then clears the shore (R-10.4).
+      name: 'Frost the spitter, bolt the row',
       rating: 'best',
-      actions: [move('hesper', 4, 2), gust(2, 2), bolt(3, 3), endTurn],
+      actions: [move('hesper', 3, 2), rime(2, 2), bolt(3, 3)],
       expect: {
         kills: 3,
         glassLost: 0,
         wrightDamage: 0,
         wrightsDown: 0,
-        outcome: null,
+        outcome: 'won',
+        units: [
+          { id: 'P', alive: false },
+          { id: 'hesper', alive: true, hp: 3 },
+        ],
+        events: [died('P'), died('B3'), died('B1'), { type: 'battleWon', reason: 'shoreCleared' }],
+      },
+    },
+    {
+      name: 'Step off, shove it on, bolt',
+      rating: 'best',
+      actions: [move('hesper', 4, 2), gust(2, 2), bolt(3, 3)],
+      expect: {
+        kills: 3,
+        glassLost: 0,
+        wrightDamage: 0,
+        wrightsDown: 0,
+        outcome: 'won',
         units: [
           { id: 'P', alive: false },
           { id: 'hesper', alive: true, hp: 3 },
         ],
         // Reach order: P at (2,3) is depth 1, then B3 (5,3) at depth 2, then B1 (0,3) at depth 3.
-        events: [pushed('P', at(2, 2), at(2, 3), 'S'), died('P'), died('B3'), died('B1')],
+        events: [
+          pushed('P', at(2, 2), at(2, 3), 'S'),
+          died('P'),
+          died('B3'),
+          died('B1'),
+          { type: 'battleWon', reason: 'shoreCleared' },
+        ],
       },
     },
   ],
@@ -689,7 +718,7 @@ const sit7: Situation = {
     F(0, 3),
     { id: 'H', def: 'shellback', x: 1, y: 3, intent: melee(0, 1, 2) },
     beetle('B', 3, 3, melee(0, 1)),
-    { id: 'P', def: 'spitter', x: 5, y: 0, intent: lob(4, 4) },
+    { id: 'P', def: 'spitter', x: 5, y: 0, hp: 2, intent: lob(4, 4) },
   ],
   spawns: [],
   card: calm(),
@@ -711,19 +740,20 @@ const sit7: Situation = {
       name: 'Shove the beetle down',
       rating: 'bad',
       actions: [bolt(5, 0), rime(1, 3), move('osric', 3, 2), gust(3, 3), endTurn],
+      // Gust's hit and the bump kill the beetle, but the bump still breaks the house it hits.
       expect: {
-        kills: 1,
-        glassLost: 2,
+        kills: 2,
+        glassLost: 1,
         wrightDamage: 0,
         wrightsDown: 0,
-        outcome: 'lost',
-        units: [{ id: 'B', alive: true, hp: 1 }],
+        outcome: 'won',
+        units: [{ id: 'B', alive: false }],
         events: [
           died('P'),
           { type: 'bump', unit: 'B', into: { kind: 'tile', tile: 'house', at: at(3, 4) } },
+          died('B'),
           { type: 'houseHit', at: at(3, 4), cause: 'bump', glassBefore: 2, glassAfter: 1 },
-          { type: 'houseHit', at: at(3, 4), cause: 'attack', glassBefore: 1, glassAfter: 0 },
-          { type: 'battleLost', reason: 'glassEmpty' },
+          { type: 'battleWon', reason: 'survived' },
         ],
       },
     },
@@ -737,10 +767,10 @@ const sit7: Situation = {
         wrightDamage: 0,
         wrightsDown: 0,
         outcome: 'won',
-        units: [{ id: 'B', alive: true, hp: 2 }],
+        units: [{ id: 'B', alive: true, hp: 1 }],
         events: [
           died('P'),
-          { type: 'pushResisted', unit: 'H', reason: 'frozen' },
+          { type: 'pushResisted', unit: 'H', reason: 'braced' },
           pushed('B', at(3, 3), at(2, 3), 'W'),
           { type: 'attack', unit: 'B', tiles: [at(2, 4)] },
           { type: 'battleWon', reason: 'survived' },
@@ -861,7 +891,7 @@ const sit9: Situation = {
         units: [
           { id: 'B1', alive: false },
           { id: 'B2', alive: false },
-          { id: 'B3', alive: true, hp: 2 },
+          { id: 'B3', alive: true, hp: 1 },
         ],
         events: [
           { type: 'chain', from: at(4, 1), to: at(3, 1), depth: 1, jump: false },

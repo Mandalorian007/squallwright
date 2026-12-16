@@ -118,7 +118,7 @@ describe('review: the Anchor, the corners', () => {
     expect(bite).toBeGreaterThan(hit);
   });
 
-  it('a frozen wright is caught, takes nothing and is not dragged; it still shields the house', () => {
+  it('a frozen wright is caught and dragged, takes nothing, and still shields the house', () => {
     const b = battle(
       ROW('ggggggwh'),
       [{ id: 'A', def: 'anchor', x: 3, y: 2, intent: chain('E') }],
@@ -131,21 +131,23 @@ describe('review: the Anchor, the corners', () => {
       },
     );
     const { b: after, events } = endTurn(b);
+    // An ice block slides: the drag pulls her into the Anchor (R-6.6). She takes nothing from
+    // the bite or the bump; the Anchor takes the bump.
     expect(after.glass).toBe(5);
-    expect(unit(after, 'wren')).toMatchObject({ x: 6, y: 2, hp: 3 });
-    expect(of(events, 'damage')).toMatchObject([{ unit: 'wren', amount: 0, mods: ['frozen'] }]);
-    expect(of(events, 'pushResisted')).toMatchObject([{ unit: 'wren', reason: 'frozen' }]);
+    expect(unit(after, 'wren')).toMatchObject({ x: 5, y: 2, hp: 3 });
+    expect(of(events, 'damage')).toMatchObject([
+      { unit: 'wren', amount: 0, mods: ['frozen'] },
+      { unit: 'wren', source: 'bump', amount: 0, mods: ['frozen'] },
+      { unit: 'A', source: 'bump', amount: 1 },
+    ]);
+    expect(of(events, 'pushResisted')).toEqual([]);
   });
 
   it('Shatter: a frozen Drowned caught by the chain takes 3 and thaws; a survivor is dragged', () => {
-    const b = battle(
-      ROW('gggggggg'),
-      [
-        { id: 'A', def: 'anchor', x: 3, y: 2, intent: chain('E') },
-        { id: 'K', def: 'dredger', x: 7, y: 2, intent: null, frozen: true },
-      ],
-      { upgrades: ['shatter'] },
-    );
+    const b = battle(ROW('gggggggg'), [
+      { id: 'A', def: 'anchor', x: 3, y: 2, intent: chain('E') },
+      { id: 'K', def: 'dredger', x: 7, y: 2, intent: null, frozen: true },
+    ]);
     // The Dredger is a boss: thawed by Shatter, it still resists the drag as a boss.
     const { b: after, events } = endTurn(b);
     expect(unit(after, 'K')).toMatchObject({ hp: content.units.dredger!.hp - 3, frozen: false });
@@ -338,7 +340,7 @@ describe('review: the Dredger, the corners', () => {
       ['gggggggg', 'gggggggg', 'gggggggg', 'gggggggg', 'gggggggg', 'gggggggg'],
       [
         { id: 'D', def: 'dredger', x: 1, y: 1, intent: dig('E') },
-        { id: 'B', def: 'beetle', x: 3, y: 1, intent: null },
+        { id: 'B', def: 'beetle', x: 3, y: 1, hp: 2, intent: null },
       ],
       {
         wrights: [

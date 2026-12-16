@@ -84,7 +84,7 @@ export const CUE_TEXT: Record<CueId, string> = {
   ability:
     'Pick an ability, then tap a target to see what it will do. Each wright acts once a turn.',
   preview: 'This is exactly what will happen. Tap the same tile again to do it.',
-  push: 'Arrows show each push. A Drowned pushed into a chasm falls into the sea.',
+  push: 'Gust hits the first for 1, then pushes; chasms sink Drowned.',
   chain: 'Lightning runs through water and wet ground, and hits everyone on it, your wrights too.',
   friendlyFire: "Careful: this hurts your own wright. The weather doesn't pick sides.",
   endTurn: 'Done? End the turn. The weather strikes first, then the Drowned.',
