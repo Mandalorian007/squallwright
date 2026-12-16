@@ -180,3 +180,4 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Words (words2):**
   - The guild's records have four pages; the fourth comes from the final.
   - A tutorial cue is one sentence of at most 12 words and 75 characters, enforced by the validator.
+- **Title backdrop (title-art):** `mountTitleBackdrop(ctx, opts?)` returns `{ update, render, dispose, ready }`. The engine only updates the top scene, so the title scene passes update and render through to it (P-title-art-1).
