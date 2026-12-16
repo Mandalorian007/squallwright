@@ -47,7 +47,7 @@ describe('numbers match docs/rules.md', () => {
 
   test('upgrades: two per wright; Osric’s first is called Headwind (D-013)', () => {
     expect(Object.keys(content.upgrades)).toHaveLength(6);
-    expect(content.upgrades.squall!.name).toBe('Headwind');
+    expect(content.upgrades.headwind!.name).toBe('Headwind');
   });
 
   test('Reedwater: 2 battles and a boss (D-013), the R-9.6 deck', () => {

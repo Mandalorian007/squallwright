@@ -11,8 +11,8 @@
     "name": "Grounded",
     "text": "Your lightning no longer hurts wrights."
   },
-  "squall": {
-    "id": "squall",
+  "headwind": {
+    "id": "headwind",
     "wright": "osric",
     "name": "Headwind",
     "text": "Gust pushes two tiles instead of one."

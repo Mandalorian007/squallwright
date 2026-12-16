@@ -11,6 +11,7 @@
     "flier": false,
     "boss": false,
     "drinksLightning": false,
+    "freezable": true,
     "attack": { "kind": "none" },
     "abilities": ["bolt"],
     "nextPhase": null
@@ -27,6 +28,7 @@
     "flier": false,
     "boss": false,
     "drinksLightning": false,
+    "freezable": true,
     "attack": { "kind": "none" },
     "abilities": ["gust", "draft"],
     "nextPhase": null
@@ -43,6 +45,7 @@
     "flier": false,
     "boss": false,
     "drinksLightning": false,
+    "freezable": true,
     "attack": { "kind": "none" },
     "abilities": ["rime"],
     "nextPhase": null
@@ -59,6 +62,7 @@
     "flier": false,
     "boss": false,
     "drinksLightning": false,
+    "freezable": true,
     "attack": { "kind": "melee", "damage": 1 },
     "abilities": [],
     "nextPhase": null
@@ -75,6 +79,7 @@
     "flier": false,
     "boss": false,
     "drinksLightning": false,
+    "freezable": true,
     "attack": { "kind": "lob", "damage": 1, "minRange": 2, "maxRange": 4 },
     "abilities": [],
     "nextPhase": null
@@ -91,6 +96,7 @@
     "flier": false,
     "boss": false,
     "drinksLightning": false,
+    "freezable": true,
     "attack": { "kind": "melee", "damage": 2 },
     "abilities": [],
     "nextPhase": null
@@ -107,6 +113,7 @@
     "flier": true,
     "boss": false,
     "drinksLightning": true,
+    "freezable": true,
     "attack": { "kind": "melee", "damage": 1 },
     "abilities": [],
     "nextPhase": null
@@ -123,6 +130,7 @@
     "flier": false,
     "boss": false,
     "drinksLightning": false,
+    "freezable": true,
     "attack": { "kind": "flood", "size": 2, "reach": 3 },
     "abilities": [],
     "nextPhase": null
@@ -139,6 +147,7 @@
     "flier": false,
     "boss": true,
     "drinksLightning": false,
+    "freezable": true,
     "attack": { "kind": "pull" },
     "abilities": [],
     "nextPhase": "engine"
@@ -155,6 +164,7 @@
     "flier": false,
     "boss": true,
     "drinksLightning": false,
+    "freezable": false,
     "attack": { "kind": "strikes", "count": 3, "damage": 2 },
     "abilities": [],
     "nextPhase": null
