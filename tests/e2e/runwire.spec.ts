@@ -120,7 +120,8 @@ test.describe('a real run (844×390)', () => {
     const second = (await battleState(page))!;
     expect(second.run?.region).toBe('gale-cliffs');
     expect(second.run?.battleIndex).toBe(0);
-    expect(second.battle?.phase).toBe('deploy');
+    // The bot may already have set out its wrights; the battle is under way, not over.
+    expect(['deploy', 'player', 'enemy']).toContain(second.battle?.phase);
     await frames(page);
     await shot(page, 'runwire/battle-844x390-second-region');
   });
