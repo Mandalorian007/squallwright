@@ -177,6 +177,12 @@ export interface HealthRect {
 const NO_LOSS: Loss = { lose: 0, kill: false };
 /** Gap between a unit's head and its plate's caret tip, CSS px. */
 const GAP = 2;
+
+/** How far a unit's plate reaches above its head, CSS px (gap, caret and plate): a preview
+ * glyph over the unit sits just above this (ux10). */
+export function plateReach(max: number): number {
+  return GAP + CARET + plateSize(max)[1];
+}
 /** Most tries to clear one plate of the others before it settles where it is. */
 const TRIES = 8;
 /** How far past its own width a plate may step aside from its head before it goes up, px. */

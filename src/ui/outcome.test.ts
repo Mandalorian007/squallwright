@@ -76,6 +76,33 @@ describe('outcomeWords', () => {
     expect(killed).toMatch(/^Kills the \w[\w ]*$/);
   });
 
+  it('names a shatter: a hit on a frozen Drowned (ux10, critic9)', () => {
+    const state: GameState = {
+      version: 1,
+      run: null,
+      battle: battleOf(SITUATIONS[0] as (typeof SITUATIONS)[number]),
+    };
+    const b = state.battle!;
+    const foe = b.units.find((u) => u.side === 'drowned')!;
+    const at = { x: foe.x, y: foe.y };
+    const hit = (amount: number, source = 'bolt'): GameEvent =>
+      ({
+        type: 'damage',
+        unit: foe.id,
+        at,
+        source,
+        base: amount - 2,
+        amount,
+        hpBefore: 4,
+        hpAfter: 4 - amount,
+        mods: ['shatter'],
+      }) as GameEvent;
+    const death: GameEvent = { type: 'death', unit: foe.id, at, side: 'drowned', def: foe.def };
+    expect(outcomeWords(b, [hit(4), death])).toMatch(/^Shatters and kills the \w[\w ]*$/);
+    expect(outcomeWords(b, [hit(3)])).toMatch(/^Shatters the \w[\w ]* for 3$/);
+    expect(outcomeWords(b, [hit(3, 'bump')])).toMatch(/bumps and shatters, takes 3$/);
+  });
+
   it('says how far a slide goes, what a bump costs, and when nothing moves', () => {
     const state: GameState = {
       version: 1,

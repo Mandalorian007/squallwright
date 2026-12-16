@@ -196,6 +196,84 @@ test.describe('the command flow, by touch (844×390)', () => {
     expect(await probe(page, (p) => p.mismatches())).toEqual([]);
   });
 
+  test('ux10: an ability tapped while a move waits commits the move and aims from there', async ({
+    page,
+  }) => {
+    await openBattle(page, 'situation=1');
+    await tapTile(page, 3, 2);
+    await tapTile(page, 4, 1);
+    expect((await selection(page)).armed).toMatchObject({ type: 'move', unit: 'osric' });
+    // An ability with a target from the new tile reads "After this move: ready".
+    const ready = page.locator('button.sw-abtn', { hasText: 'After this move: ready' }).first();
+    await expect(ready).toBeVisible();
+    const name = (await ready.locator('.sw-abtn__name').textContent())!.trim();
+    await tap(page, ready);
+    await idle(page);
+    // Into the Breach: the move is made, not thrown away, and the ability aims from there.
+    expect(await history(page)).toEqual([{ type: 'move', unit: 'osric', x: 4, y: 1 }]);
+    expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1, moved: true });
+    expect(await selection(page)).toMatchObject({
+      unit: 'osric',
+      ability: name.toLowerCase(),
+      armed: null,
+    });
+    await expect(ready).toHaveCount(0);
+    await shot(page, 'input2/ux10-move-then-aim');
+    // Its targets are read from the new tile: every one is legal now.
+    const legal = await probe(page, (p) =>
+      p.legal().filter((a) => a.type === 'ability' && a.unit === 'osric'),
+    );
+    expect(legal.length).toBeGreaterThan(0);
+    // Undo still takes the move back.
+    await tap(page, undo(page));
+    await idle(page);
+    expect(await unit(page, 'osric')).toMatchObject({ x: 3, y: 2, moved: false });
+    expect(await probe(page, (p) => p.mismatches())).toEqual([]);
+  });
+
+  test("ux10: a tap on a tile behind the selected wright never hits the wright's model", async ({
+    page,
+  }) => {
+    // A deploy battle, the wrights side by side; then the bare tiles up the screen from each.
+    await openBattle(page, 'seed=11');
+    await tap(page, endTurn(page));
+    await idle(page);
+    const cases = await probe(page, (p) => {
+      const b = p.state().battle!;
+      const out: { w: string; x: number; y: number }[] = [];
+      for (const w of b.units.filter((u) => u.side === 'wright')) {
+        for (const [dx, dy] of [
+          [-1, -1],
+          [-1, 0],
+          [0, -1],
+        ]) {
+          const x = w.x + dx!;
+          const y = w.y + dy!;
+          if (x < 0 || y < 0 || x >= b.width || y >= b.height) continue;
+          if (b.units.some((u) => x >= u.x && x < u.x + u.size && y >= u.y && y < u.y + u.size))
+            continue;
+          const t = b.tiles[y * b.width + x]!.kind;
+          if (t !== 'ground' && t !== 'ice' && t !== 'water') continue;
+          out.push({ w: w.id, x, y });
+        }
+      }
+      return out;
+    });
+    expect(cases.length).toBeGreaterThan(0);
+    const name = (id: string) => id[0]!.toUpperCase() + id.slice(1);
+    for (const c of cases) {
+      await tap(page, card(page, name(c.w)));
+      const before = await selection(page);
+      expect(before.unit).toBe(c.w);
+      await tapTile(page, c.x, c.y);
+      const after = await selection(page);
+      // Lit, it arms a move; unlit, the wright stays chosen and the line says why.
+      expect(after.unit, `${c.w}: tap ${c.x},${c.y}`).toBe(c.w);
+      if (after.armed) await tap(page, cancel(page));
+    }
+    await shot(page, 'input2/ux10-tap-behind-selected');
+  });
+
   test('C2: tapping the aimed ability keeps it aimed, chosen by hand or by the game', async ({
     page,
   }) => {
@@ -453,7 +531,7 @@ for (const [w, h] of [
       await tap(page, bolt);
       await expect(bolt).toHaveAttribute('aria-pressed', 'true');
       await expect(bolt).toHaveAttribute('data-aiming', '');
-      await expect(bolt).toContainText('Hits 2 · range 4');
+      await expect(bolt).toContainText('Hits 2 · range 1–4');
       await expect(bolt).toContainText('Bolt a tile and its water');
       await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
       await expect(card(page, 'Wren')).toHaveAttribute('aria-pressed', 'true');

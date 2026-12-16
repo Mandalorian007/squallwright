@@ -75,8 +75,8 @@ describe('words from content', () => {
 
 describe('the Almanac in words', () => {
   it('labels bands 1-based', () => {
-    expect(bandLabel(card({ bands: [3] }))).toBe('The striped line');
-    expect(bandLabel(card({ axis: 'col', bands: [1] }))).toBe('The striped line');
+    expect(bandLabel(card({ bands: [3] }))).toBe('On striped tiles');
+    expect(bandLabel(card({ axis: 'col', bands: [1, 4] }))).toBe('On striped tiles');
     expect(
       bandLabel(card({ kind: 'squall', axis: null, bands: [], marks: [{ x: 1, y: 1 }] })),
     ).toBe('1 marked tiles');
