@@ -9,6 +9,7 @@
  * The JS heap is read after a forced GC on each side of the warm window.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { join } from 'node:path';
 import type { Browser } from '@playwright/test';
 import type { PerfConfig, PerfScene, PerfViewport } from './config';
@@ -43,6 +44,8 @@ export async function measure(
     heapStartKB: 0,
     heapEndKB: 0,
     loadMs: 0,
+    firstFrameMs: null,
+    loadAvg: loadavg()[0] ?? 0,
     errors,
   };
   try {
@@ -63,7 +66,17 @@ export async function measure(
     const t0 = Date.now();
     await page.goto(`${baseUrl}${scene.query ? `?${scene.query}` : ''}`);
     await page.locator('#app[data-ready="true"]').waitFor({ state: 'attached', timeout: 60_000 });
-    if (scene.ready) await page.waitForFunction(scene.ready, null, { timeout: 60_000 });
+    if (scene.setup) await page.evaluate(`(${scene.setup.toString()})()`);
+    if (scene.ready) {
+      // Polled every animation frame: the time it first holds is the scene's first frame, ms
+      // from navigation (performance.now's origin), in the page's own clock.
+      const at = await page.waitForFunction(
+        `(${scene.ready.toString()})() ? performance.now() : 0`,
+        null,
+        { timeout: 60_000, polling: 'raf' },
+      );
+      if (scene.firstFrame) row.firstFrameMs = (await at.jsonValue()) as number;
+    }
     row.loadMs = Date.now() - t0;
 
     await page.evaluate(async (url) => {
