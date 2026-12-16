@@ -420,15 +420,23 @@ test.describe('music', () => {
     got['effects 0'] = await peak({ master: 0.8, music: 0.7, sfx: 0 });
     console.log(
       Object.entries(got)
-        .map(([k, v]) => `output peak, ${k}: ${v.toFixed(4)}`)
+        .map(
+          ([k, v]) => `output peak, ${k}: ${v < 1e-4 && v > 0 ? v.toExponential(1) : v.toFixed(4)}`,
+        )
         .join('\n'),
     );
     expect(got.default).toBeGreaterThan(0.01);
     expect(got['music 0']).toBeGreaterThan(0.01);
     expect(got['effects 0']).toBeGreaterThan(0.001);
-    expect(got['master 0']).toBe(0);
-    expect(got['music 0 and effects 0']).toBe(0);
-    expect(got.muted).toBe(0);
+    // Silent means nothing reaches a 24-bit output: under half its last bit (2^-24, -144 dB).
+    // Not exactly 0, because a bus ramps to 0 exponentially (setTargetAtTime), and the reverb,
+    // fed after the buses, spreads that vanishing ramp over its 2.6 s tail: a float residue
+    // near 1e-21 can still be in the output 3 s later. Any real sound is many orders above
+    // this: the ui-bus leak this guards against (audio4) peaked at 0.147.
+    const SILENT = 2 ** -24;
+    expect(got['master 0']).toBeLessThan(SILENT);
+    expect(got['music 0 and effects 0']).toBeLessThan(SILENT);
+    expect(got.muted).toBeLessThan(SILENT);
     await peak({ master: 0.8, music: 0.7, sfx: 0.9 }, 10);
   });
 
