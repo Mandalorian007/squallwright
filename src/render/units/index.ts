@@ -513,7 +513,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       const r = recs.get(id);
       if (!r?.placed || r.dead) return false;
       const e = r.spec.extent;
-      const rad = Math.min(e.radius, r.kind === 'maelstrom' ? 1 : 0.5);
+      const rad = Math.min(e.radius, r.kind === 'maelstrom' ? 1 : 0.55);
       min[0] = r.x - rad;
       min[1] = r.y + e.minY;
       min[2] = r.z - rad;
@@ -727,9 +727,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       lean - 0.12 * hk - 0.9 * dk * dk + 0.5 * r.fall,
       r.yaw,
       wobble,
-      shrink,
-      shrink * (1 - 0.06 * r.mireK),
-      shrink,
+      shrink * r.spec.scale,
+      shrink * r.spec.scale * (1 - 0.06 * r.mireK),
+      shrink * r.spec.scale,
     );
     // Joints, parents first.
     const def = r.spec.def;

@@ -15,7 +15,7 @@ import { UNIT_HEX as C } from './colors';
 import { type AnimIn, type AnimOut, jolt, nudge, release, resetPose, squash, windup } from './pose';
 
 const TAU = Math.PI * 2;
-const EYE = 1.3;
+const EYE = 1.7;
 
 /** A scatter of barnacles (bone cones and nubs) on a curved shell, deterministic. */
 function barnacles(
@@ -75,7 +75,7 @@ export function buildBeetle(): ModelDef {
     b.ball(
       stalks,
       C.drownedEye,
-      { at: [x * 1.5, 0.35, 0.235], size: 0.05, glow: 'eye', power: EYE },
+      { at: [x * 1.5, 0.35, 0.235], size: 0.07, glow: 'eye', power: EYE },
       0,
     );
   }
@@ -162,7 +162,7 @@ export function buildSpitter(): ModelDef {
   b.ball(body, C.bone, { at: [0, 0.17, 0.17], size: [0.38, 0.16, 0.22], rot: [0.4, 0, 0] });
   b.box(body, C.iron, { at: [0, 0.2, 0.25], size: [0.3, 0.025, 0.04], rot: [0.4, 0, 0] });
   for (const x of [-0.08, 0.08]) {
-    b.ball(body, C.drownedEye, { at: [x, 0.16, 0.27], size: 0.045, glow: 'eye', power: EYE }, 0);
+    b.ball(body, C.drownedEye, { at: [x, 0.16, 0.27], size: 0.065, glow: 'eye', power: EYE }, 0);
   }
   // The bile sac: bulging, banded, wider than it is tall.
   b.ball(sac, C.bile, { at: [0, 0.32, -0.08], size: [0.48, 0.34, 0.44] });
@@ -243,7 +243,7 @@ export function buildShellback(): ModelDef {
   // A low head under the bow rim.
   b.ball(head, C.drownedBody, { at: [0, 0.12, 0.37], size: [0.3, 0.14, 0.16] });
   for (const x of [-0.08, 0.08]) {
-    b.ball(head, C.drownedEye, { at: [x, 0.14, 0.44], size: 0.05, glow: 'eye', power: EYE }, 0);
+    b.ball(head, C.drownedEye, { at: [x, 0.14, 0.44], size: 0.068, glow: 'eye', power: EYE }, 0);
   }
   // Four thick legs, braced like an anchor.
   for (const sx of [-1, 1]) {
@@ -418,8 +418,8 @@ export function buildTidecaller(): ModelDef {
     8,
   );
   b.ball(head, C.drownedBody, { at: [0, 0.46, 0.1], size: [0.13, 0.1, 0.08] });
-  for (const x of [-0.035, 0.035]) {
-    b.ball(head, C.drownedEye, { at: [x, 0.47, 0.135], size: 0.035, glow: 'eye', power: EYE }, 0);
+  for (const x of [-0.045, 0.045]) {
+    b.ball(head, C.drownedEye, { at: [x, 0.47, 0.135], size: 0.05, glow: 'eye', power: EYE }, 0);
   }
   // Long arms, raised to sing the water up.
   for (const [j, sx] of [

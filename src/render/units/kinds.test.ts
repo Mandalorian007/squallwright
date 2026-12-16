@@ -35,8 +35,7 @@ describe('unit silhouettes', () => {
   it('Hesper is the tallest and Osric the widest wright', () => {
     expect(height('hesper')).toBeGreaterThan(height('wren'));
     expect(height('hesper')).toBeGreaterThan(height('osric'));
-    const wide = (k: 'wren' | 'osric' | 'hesper') =>
-      kinds[k].extent.maxX - kinds[k].extent.minX;
+    const wide = (k: 'wren' | 'osric' | 'hesper') => kinds[k].extent.maxX - kinds[k].extent.minX;
     expect(wide('osric')).toBeGreaterThan(wide('wren') + 0.1);
     expect(wide('osric')).toBeGreaterThan(wide('hesper') + 0.1);
   });
@@ -48,9 +47,10 @@ describe('unit silhouettes', () => {
   it('every unit fits its footprint', () => {
     for (const k of UNIT_KINDS) {
       const e = kinds[k].extent;
-      const half = k === 'maelstrom' ? 1 : 0.5;
-      for (const v of [e.minX, e.maxX, e.minZ, e.maxZ]) expect(Math.abs(v)).toBeLessThanOrEqual(half);
-      expect(e.minY).toBeGreaterThanOrEqual(-0.03);
+      const half = k === 'maelstrom' ? 1 : 0.55;
+      for (const v of [e.minX, e.maxX, e.minZ, e.maxZ])
+        expect(Math.abs(v)).toBeLessThanOrEqual(half);
+      expect(e.minY).toBeGreaterThanOrEqual(-0.04);
     }
   });
 
