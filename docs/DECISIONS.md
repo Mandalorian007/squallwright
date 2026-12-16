@@ -49,3 +49,19 @@ The render spike (`docs/research/render-spike.md`) confirmed D-005. 3D gives rea
   - Rime is orthogonal (Q-6).
   - Run length (Q-1), charge cores (Q-2), the rename of Osric's "Squall" upgrade (Q-5) and the bosses (Q-7) are asked of the user. None of them blocks M1.
 - **C11 added:** the view layers in `src/game/view.ts`. The scene owns the event queue and drives render, fx, ui and audio through it. The views never call rules or the controller.
+
+## D-012 · Mobile-first (2026-12-15, user: "bias towards a mobile format")
+A phone is the primary target. Desktop is supported but secondary.
+- **Reference viewports:** phone landscape 844×390 and 667×375 are primary. Phone portrait 390×844 must be fully playable, with the HUD in slim strips above and below the board as the design says. Desktop 1280×720 is checked last. Every lane's screenshots cover all three.
+- **Touch is the main input.** Nothing may depend on hover. Every action follows the design's "two taps for everything": the first tap previews, the second confirms. Mouse hover previews are only an extra.
+- **The design's phone rules are required, not optional:** zoom to about 1.5× around a selected wright, pinch and drag anywhere, tap the empty sea to zoom out, forgiving taps, hold to see through, icons over text on the board, and 44 px minimum controls.
+- **The browser must not fight the game:** honour safe-area insets, block pinch-zoom and pull-to-refresh on the page, never trigger text selection or the callout on long-press, and lock nothing to an orientation. The game also gets a web app manifest, so it can be added to the home screen and run fullscreen.
+- **Performance:** judge it by the phone budget. Real-device testing is done by the user's playtests, so lanes measure at phone viewports with 4× CPU throttling in Chromium as a stand-in.
+- **Sessions are short:** a battle lasts about 5 minutes, and the game saves after every action and resumes exactly where it stopped (C8), so a phone can be put down at any time.
+
+## D-013 · Run shape and naming (2026-12-15, PM call; the user delegated design calls)
+- **Run length (Q-1):** each region is 2 battles plus a region boss, so a run is 3 regions plus the Drowned Bay (the Maelstrom): 10 battles, about 40 minutes, matching the design's tag line, and better for phone sessions. Reedwater for M2 is therefore battles 1 and 2 plus the Maelstrom as its stand-in boss. The extra maps the content lane makes become the pool that the seed draws from.
+- **Charge cores (Q-2):** one core per region boss, so 3 upgrades a run, plus one for winning the Bay's opening battle with no glass lost. Upgrades stay rare and meaningful.
+- **Name clash (Q-5):** Osric's "Squall" upgrade is renamed **Headwind**. "Squall" means only the weather card.
+- **Bosses (Q-7):** the bosses (Dredger, Anchor, Choir) are proposed by a lane in M3, and the PM decides. The user playtests.
+- **Defaults confirmed:** D-011's defaults for Q-3, Q-4 and Q-6 now stand as decisions.
