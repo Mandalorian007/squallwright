@@ -44,6 +44,8 @@ export type Device = 'mouse' | 'touch' | 'pen';
 export type TapResult =
   /** The selection changed (select, deselect, cancel an ability). */
   | { kind: 'select'; sel: Selection; cue: 'select' | 'cancel' }
+  /** A tap the aimed ability cannot reach: nothing changes, and the scene says why. */
+  | { kind: 'miss'; ability: AbilityId }
   /** Touch first tap on a legal target: show its preview and wait for a second tap. */
   | { kind: 'arm'; sel: Selection; action: Action }
   /** Do it. `sel` is the selection after the action resolves. */
@@ -193,8 +195,10 @@ export function resolveTap(
     if (own && own.id !== sel.unit) return { kind: 'select', sel: select(own.id), cue: 'select' };
     // A miss while a target waits for its second tap only drops the target: still aiming.
     if (sel.armed) return { kind: 'select', sel: { ...sel, armed: null }, cue: 'cancel' };
-    // Anything else steps back to the bare wright (one level of cancel).
-    return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
+    // The aiming wright itself steps back to the bare wright (one level of cancel).
+    if (own) return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
+    // Any other tile is out of reach: keep aiming and say so, never cancel without a word.
+    return { kind: 'miss', ability: sel.ability };
   }
 
   if (sel.unit !== null) {

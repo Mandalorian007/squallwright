@@ -202,6 +202,10 @@ test.describe('the command flow, by touch (844×390)', () => {
     await tap(page, ability(page, 'Bolt'));
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: 'bolt' });
     await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');
+    // A tap Bolt cannot reach keeps the aim and says why.
+    await tapTile(page, 5, 5);
+    expect(await selection(page)).toMatchObject({ unit: 'wren', ability: 'bolt', armed: null });
+    await expect(helpLine(page)).toContainText("can't reach there");
     // Cancel is the way out: one step back, to the bare wright.
     await tap(page, cancel(page));
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: null });

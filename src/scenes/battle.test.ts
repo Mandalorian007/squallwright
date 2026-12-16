@@ -74,13 +74,16 @@ describe('battle-model: taps', () => {
     expect(other.kind).toBe('arm');
   });
 
-  it('with an ability chosen, targets arm and act; a non-target drops back to the unit', () => {
+  it('with an ability chosen, targets arm and act; a non-target keeps the aim and says so', () => {
     const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
     const r = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
     expect(r.kind).toBe('arm');
     if (r.kind === 'arm') expect(key(r.action)).toContain('"ability":"bolt"');
     const off = resolveTap(s, legal, sel, { kind: 'tile', x: 5, y: 5 }, 'touch');
-    expect(off).toMatchObject({ kind: 'select', sel: { unit: 'wren', ability: null } });
+    expect(off).toEqual({ kind: 'miss', ability: 'bolt' });
+    // The aiming wright itself is the one board tap that steps back.
+    const self = resolveTap(s, legal, sel, { kind: 'unit', unit: 'wren', x: 0, y: 0 }, 'touch');
+    expect(self).toMatchObject({ kind: 'select', sel: { unit: 'wren', ability: null } });
   });
 
   it('every action a tap yields is in legal()', () => {

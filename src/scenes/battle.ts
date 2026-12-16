@@ -335,6 +335,8 @@ export function createBattleScene(
   const abilityName = (a: NonNullable<Selection['ability']>): string => ABILITY_NAME[a] ?? a;
 
   /** Mirror the selection on the board and HUD; preview the armed action from the cache. */
+  let missNote: string | null = null;
+
   function applySelection(next: Selection, focus = true) {
     const was = sel.unit;
     sel = next;
@@ -389,12 +391,17 @@ export function createBattleScene(
     const s = state();
     const device = lastDevice === 'mouse' ? 'mouse' : 'touch';
     const hint = opts.bot ? null : flowHint(s, legal(), sel, device, abilityName);
+    // Why the last tap did nothing, until the next thing happens.
+    const note = missNote;
+    missNote = null;
     ui.setHelp(
       rewindArmed
         ? 'Tap Stillwater again to run the turn back.'
-        : sel.armed && hint
-          ? hint
-          : (cue?.text ?? (s.battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : hint)),
+        : note
+          ? note
+          : sel.armed && hint
+            ? hint
+            : (cue?.text ?? (s.battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : hint)),
     );
   }
 
@@ -500,6 +507,11 @@ export function createBattleScene(
         ui.inspect(null, state());
         applySelection(settle(legal(), r.sel));
         audio.cue(r.cue);
+        break;
+      case 'miss':
+        missNote = `${abilityName(r.ability)} can't reach there. Tap a marked tile, or Cancel.`;
+        showHelp();
+        audio.cue('invalid');
         break;
       case 'arm':
         applySelection(r.sel);

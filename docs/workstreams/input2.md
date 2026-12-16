@@ -69,6 +69,7 @@ Ranked by how often a first-timer hits each one.
 | 9 | Cancel deselects everything, whatever was open. | Fixed: one step back |
 | 10 | Default deploy stacks the wrights side by side (critic2 P2). | Request (content); C1 no longer depends on it |
 | 11 | Nothing points at the next wright after one acts. | Left: see open issues |
+| 12 | Playtest: "I am confused how I pick one of my characters, pick a move and target it." No line said what to tap when nothing was selected, Move was not a visible choice, and Cancel appeared only part of the time. | Fixed: a prompt for every state, a Move button beside the abilities, Cancel from the first tap |
 
 Already right, and kept: one tap selects; tapping the same wright deselects; move reach (frames) and ability targets (tint and diamond) look different; Undo is always in the right rail, names the wright, and greys out when there is nothing to undo; nothing needs a long press (hold is an extra: see-through and inspect).
 
@@ -76,13 +77,13 @@ Already right, and kept: one tap selects; tapping the same wright deselects; mov
 
 | State | What the player sees | Taps out of it |
 |---|---|---|
-| Idle | Rail hint as before. End turn is a plain button until every wright has acted. When nobody can do more: "No wright can do more. End the turn." | |
-| Wright selected | Rail: "Wren: move or act". Command line: "Tap a lit tile to move, or Bolt to act from here." An ability with nothing in reach reads "No target from here". | As before, and **a lit tile wins over any model standing in front of it**. |
+| Idle | Prompt: "Tap a wright to pick them." End turn is a plain button until every wright has acted. When nobody can do more: "No wright can do more. End the turn." | |
+| Wright selected | Rail: "Wren: move or act", then the choices as labelled buttons: **Move** ("Tap a lit tile", filled because it is the choice to start with) and each ability, with **Cancel** beside Move. Command line: "Tap a lit tile to move, or Bolt to act from here." An ability with nothing in reach reads "No target from here". | As before, and **a lit tile wins over any model standing in front of it**. |
 | Move waiting | Preview, and a **Confirm** button with Cancel beside it in the rail head. | Same tile or Confirm: move. A miss or Cancel: only the waiting move goes. |
-| Moved | Rail: "Wren: can act". | |
-| Ability aimed | The button fills bone and reads "Aiming: tap a target". Command line: "Aiming Bolt. Tap a marked tile to see what it does." | **The same button: still aimed.** Cancel: back to the bare wright. |
+| Moved | Rail: "Wren: can act". Move reads "Moved" and is off. With one ability it aims itself; with two the prompt says "Pick an ability to act." | |
+| Ability aimed | The button fills bone and reads "Aiming: tap a target". Command line: "Aiming Bolt. Tap a marked tile to see what it does." | **The same button: still aimed.** Move: back to the lit tiles. Cancel: back to the bare wright. |
 | Target waiting | Preview, Confirm ("Confirm Bolt" to a screen reader), Cancel. | Same tile or Confirm: act. A miss or Cancel: still aiming. |
-| Acted | Card dims (name, pips, edge). | |
+| Acted | Card dims (name, pips, edge). Prompt: "Tap another wright." while one is left. | |
 | End turn | First tap: "Confirm" with "2 wrights yet to act" when some have not acted (true whatever they could reach), the house forecast otherwise (the forecast line stays above the button either way). | Second tap ends. |
 
 Cancel, Escape and Back all take the same single step: the waiting tap, then the ability, then the wright.
@@ -92,7 +93,8 @@ Cancel, Escape and Back all take the same single step: the waiting tap, then the
 - `src/scenes/battle-model.ts`: a miss while armed only disarms; `stepBack`, `canStillAct`, `flowHint` (new, pure).
 - `src/scenes/battle.ts`: `chooseAbility` no longer toggles; Cancel and Back use `stepBack`; the `confirm` extra; `showHelp` shows the command line; `showCommand` feeds the HUD.
 - `src/ui/hud.ts`: `HudCommand`, `HudLayer.setCommand`, `HudExtra { kind: 'confirm' }`; the Confirm button; Aiming and no-target states; rail label; End turn's look and confirm text.
-- `src/ui/styles.ts`: `.sw-abil__confirm`, `.sw-abtn[data-aiming]`, the dimmed done card. All flat colour: nothing new glows.
+- `src/ui/hud.ts` and `src/scenes/battle.ts` again for the playtest note: `HudExtra { kind: 'move' }`, the Move button and the `.sw-abil__act` row (Move or Confirm, with Cancel), Cancel shown whenever a wright is selected.
+- `src/ui/styles.ts`: `.sw-abil__act`, `.sw-abil__move`, `.sw-abil__confirm`, `.sw-abtn[data-aiming]`, the dimmed done card. All flat colour: nothing new glows.
 - `src/ui/index.ts`: exports `HudCommand` and `ABILITY_NAME`.
 - `src/render/index.ts` (board3's file, one 4-line branch in `pick`): with a selection up, a tap whose tile column is a lit tile returns that tile before the unit boxes are considered.
 - Tests: `src/scenes/battle.test.ts`, `src/ui/hud.test.ts`, `tests/e2e/input2.spec.ts` (new).
