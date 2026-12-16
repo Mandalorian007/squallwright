@@ -97,7 +97,7 @@ const BOSS_DAMAGE = 7
 ```
 
 ### Verified
-- `pnpm check` and `pnpm build` pass (GATE_COUNTS).
+- `pnpm check` (54 files, 518 tests) and `pnpm build` pass after merging main at 726c843.
 - 300 seeds of each boss map: no fight over 150 actions (the longest is 115).
 - Regular battles are unchanged: every regular row of `pnpm balance -- 300` matches main.
 - The real-route tests are still fast: 3.8 s and 3.1 s.
