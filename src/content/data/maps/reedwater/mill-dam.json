@@ -77,10 +77,6 @@
   "enemyPool": [
     {
       "def": "beetle",
-      "weight": 2
-    },
-    {
-      "def": "spitter",
       "weight": 1
     }
   ]

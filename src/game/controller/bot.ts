@@ -412,15 +412,17 @@ function houseThreats(rules: RulesApi, state: GameState): Unit[] {
 /**
  * The novice's player-phase choice: a stand-in for a first-run player, so `pnpm balance` can show
  * a difficulty the strong bot hides. It differs from the strong bot in three ways:
- * - **One ply.** It scores each action alone. A move is never judged by the ability it sets up,
- *   it looks at NOVICE_MOVES random moves per wright (never every move, even against a boss), and
- *   it does not weigh "move first, then cast".
+ * - **Shallow.** It takes the best ability it can cast from where it stands before it thinks
+ *   about moving. When it does move, it looks at NOVICE_MOVES random moves per wright (never
+ *   every move, even against a boss) and judges each by the best cast that same wright has from
+ *   there. It never plans across wrights or turns.
  * - **Sometimes blind.** With `blindChance` per decision it ignores the forecast: it sees only
  *   what the action itself does (kills, damage, its own house hits), not what the Drowned do next.
  * - **Noisy.** Every score gets up to `noise` of random weight, so it often takes a decent action
  *   over the best one.
  * Otherwise it wants what a new player wants: hurt the Drowned (the boss first), walk toward
- * them, stand on spawn marks. It never undoes or rewinds, and it freezes a boss whenever that
+ * the Drowned about to hit a house (when it is paying attention), else toward the boss or the
+ * nearest Drowned, and stand on spawn marks. It never undoes or rewinds, and it freezes a boss whenever that
  * scores, wasting the bolts. Deterministic for a given state and rng state, like the strong bot.
  */
 function chooseNoviceAction(

@@ -260,7 +260,7 @@ interface Slot {
   kinds: Record<string, number>;
 }
 
-function runLines(bot: { name: string; opts: Any }): void {
+function runLines(bot: { name: string; opts: Any }, gentle: Record<string, number> | null): void {
   const botOpts = bot.opts;
   /** A run line: its rules, how many battles it has, and when it counts as won. */
   interface Line {
@@ -327,12 +327,30 @@ function runLines(bot: { name: string; opts: Any }): void {
       won: (run) => run.stage === 'won',
       route: true,
     });
+    // A proposal, measured without changing the rules (balance2): the same route, but each
+    // region plays the gentler of its drawn maps first (by the novice's glass lost above).
+    if (gentle) {
+      const rank = gentle;
+      lines.push({
+        name: 'Full run, gentler map first (proposal)',
+        battles: all.reduce((n, r) => n + r.battles + 1, 0),
+        rules,
+        prep: (st) => {
+          for (const id of Object.keys(st.run.regionMaps)) {
+            const ms: string[] = st.run.regionMaps[id];
+            const battles = ms.slice(0, -1).sort((a, b) => (rank[a] ?? 0) - (rank[b] ?? 0));
+            st.run.regionMaps[id] = [...battles, ms.at(-1) as string];
+          }
+        },
+        won: (run) => run.stage === 'won',
+        route: true,
+      });
+    }
   }
 
   const table: string[] = [];
   const notes: string[] = [];
-  let slots: Slot[] = [];
-  let routeTurns = { won: 0, wonRuns: 0, all: 0 };
+  const routes: { name: string; slots: Slot[]; turnsWon: number; wonRuns: number }[] = [];
   for (const line of lines) {
     const runRules = line.rules;
     let won = 0;
@@ -419,10 +437,7 @@ function runLines(bot: { name: string; opts: Any }): void {
       actions += runTally.actions + runActions;
       maxActions = Math.max(maxActions, runTally.actions + runActions);
     }
-    if (line.route) {
-      slots = bySlot;
-      routeTurns = { won: turnsWon, wonRuns: won, all: t.turns };
-    }
+    if (line.route) routes.push({ name: line.name, slots: bySlot, turnsWon, wonRuns: won });
     table.push(
       `| ${line.name} | ${line.battles} | ${pct(won)} | ${pct(glassLeft)} | ${f(glassEnd)} | ${f(battlesWon)} | ${f(wonGlassLost, battlesWon)} | ${f(t.mended, battlesWon)} | ${f(minutes)} | ${f(actions, seeds, 0)} / ${maxActions} |`,
     );
@@ -449,10 +464,8 @@ function runLines(bot: { name: string; opts: Any }): void {
   for (const n of notes) console.log(n);
 
   // --- 4. The route by position ---------------------------------------------------------------
-  if (slots.length > 0) {
-    console.log(
-      `\nThe real route by position, ${bot.name} bot (of the runs that reached each battle)\n`,
-    );
+  for (const { name, slots, turnsWon, wonRuns } of routes) {
+    console.log(`\n${name} by position, ${bot.name} bot (of the runs that reached each battle)\n`);
     console.log('| Battle | Reached | Won it | Glass going in | Glass lost there | Turns | Maps |');
     console.log('|---|---|---|---|---|---|---|');
     slots.forEach((s, i) => {
@@ -462,11 +475,16 @@ function runLines(bot: { name: string; opts: Any }): void {
         `| ${i + 1} | ${s.reached} | ${pct(s.won, s.reached)} | ${f(s.glassIn, s.reached)} | ${f(s.glassLost, s.reached)} | ${f(s.turns, s.reached)} | ${mapsShown} |`,
       );
     });
-    const perWon = routeTurns.wonRuns ? routeTurns.won / routeTurns.wonRuns : 0;
+    if (wonRuns === 0) continue;
+    const perWon = turnsWon / wonRuns;
     console.log(
       `\nSession length, ${bot.name} bot: a won run is ${perWon.toFixed(0)} player turns, about ${hand(perWon)} min by hand at ${HAND_S[0]}-${HAND_S[1]} s a turn, before the screens between battles.`,
     );
   }
 }
 
-if (runRegions.length > 0) for (const bot of bots) runLines(bot);
+// How gentle each map is: the novice's mean glass lost on it (the strong bot's, without a novice).
+const easeRows = allRows.novice ?? allRows.strong;
+const gentle: Record<string, number> = {};
+for (const r of easeRows ?? []) gentle[r.map] = r.glassLost / seeds;
+if (runRegions.length > 0) for (const bot of bots) runLines(bot, gentle);
