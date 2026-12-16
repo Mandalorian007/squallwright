@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AFFINE_FLOATS, affine, apply, mul, pivotTrs, trs } from './affine';
-import { BIG_KINDS, buildKinds, MODEL_KINDS } from './kinds';
-import { POSE_FLOATS, release, windup } from './pose';
+import { ANCHOR_CHAIN_POINT } from './bosses';
+import { BIG_KINDS, buildKinds, MODEL_KINDS, REGION_BOSS_KINDS } from './kinds';
+import { type AnimIn, POSE_FLOATS, release, windup } from './pose';
 
 const kinds = buildKinds();
 const WRIGHTS = ['wren', 'osric', 'hesper'] as const;
@@ -13,6 +14,9 @@ const DROWNED = [
   'tidecaller',
   'maelstrom',
   'engine',
+  'dredger',
+  'anchor',
+  'singer',
 ] as const;
 const height = (k: (typeof MODEL_KINDS)[number]) => kinds[k].extent.maxY;
 const width = (k: (typeof MODEL_KINDS)[number]) => {
@@ -105,13 +109,87 @@ describe('unit silhouettes', () => {
         const s = i / 20;
         out.glow.fill(1);
         kinds[k].animate(
-          { t: s * 3, phase: 1, gait: s, stride: s * 9, act: s, hit: s, charge: s * 2, mired: s },
+          {
+            t: s * 3,
+            phase: 1,
+            gait: s,
+            stride: s * 9,
+            act: s,
+            hit: s,
+            charge: s * 2,
+            mired: s,
+            wounded: s,
+            world: s * 5,
+            motion: 1,
+          },
           out,
         );
         for (const v of out.pose) expect(Number.isFinite(v)).toBe(true);
         for (const v of out.glow) expect(Number.isFinite(v)).toBe(true);
       }
     }
+  });
+});
+
+describe('region bosses', () => {
+  const rest = (over: Partial<AnimIn> = {}): AnimIn => ({
+    t: 2,
+    phase: 0,
+    gait: 0,
+    stride: 0,
+    act: -1,
+    hit: -1,
+    charge: 0,
+    mired: 0,
+    wounded: 0,
+    world: 3,
+    motion: 1,
+    ...over,
+  });
+  const run = (k: (typeof REGION_BOSS_KINDS)[number], a: AnimIn) => {
+    const n = kinds[k].def.joints.length;
+    const out = { pose: new Float32Array(n * POSE_FLOATS), glow: new Float32Array(4).fill(1) };
+    kinds[k].animate(a, out);
+    return out;
+  };
+
+  it('the Dredger is the tallest small Drowned; the Anchor is taller still', () => {
+    const others = DROWNED.filter((d) => !BIG_KINDS.includes(d) && d !== 'dredger');
+    expect(height('dredger')).toBeGreaterThan(Math.max(...others.map(height)));
+    expect(height('anchor')).toBeGreaterThan(height('dredger'));
+  });
+
+  it('the Choir singer stands taller than the Tidecaller it grew from', () => {
+    expect(height('singer')).toBeGreaterThan(height('tidecaller') + 0.05);
+  });
+
+  it('wounded: each leans, dims its signal and opens its crack', () => {
+    for (const k of REGION_BOSS_KINDS) {
+      const whole = run(k, rest());
+      const hurt = run(k, rest({ wounded: 1 }));
+      expect(hurt.glow[2]!).toBeLessThan(whole.glow[2]! * 0.8);
+      const c = kinds[k].def.joints.findIndex((j) => j.name === 'crack');
+      expect(c).toBeGreaterThan(0);
+      expect(whole.pose[c * POSE_FLOATS + 6]!).toBeLessThan(0.5);
+      expect(hurt.pose[c * POSE_FLOATS + 6]!).toBeCloseTo(1);
+    }
+  });
+
+  it('the Choir sways in step, and holds still under reduced motion', () => {
+    const body = kinds.singer.def.joints.findIndex((j) => j.name === 'body');
+    const roll = (a: AnimIn) => run('singer', a).pose[body * POSE_FLOATS + 5]!;
+    expect(roll(rest({ phase: 0 }))).toBeCloseTo(roll(rest({ phase: 17 })));
+    expect(Math.abs(roll(rest({ world: 1.7 })))).toBeGreaterThan(0.03);
+    expect(roll(rest({ world: 1.7, motion: 0 }))).toBeCloseTo(0);
+  });
+
+  it('the Anchor exports a chain point on its anchor, inside its footprint', () => {
+    const c = kinds.anchor.chain!;
+    expect(kinds.anchor.def.joints[c.joint]!.name).toBe('anchor');
+    expect(c.at).toEqual(ANCHOR_CHAIN_POINT);
+    for (const v of [c.at[0], c.at[2]]) expect(Math.abs(v * kinds.anchor.scale)).toBeLessThan(1);
+    expect(c.at[1] * kinds.anchor.scale).toBeLessThan(height('anchor'));
+    expect(kinds.dredger.chain).toBeNull();
   });
 });
 
