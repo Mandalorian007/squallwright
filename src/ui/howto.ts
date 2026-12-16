@@ -158,6 +158,193 @@ function arrow(doc: Document, x1: number, y1: number, x2: number, y2: number, co
   );
 }
 
+/** An upward chevron, `w` wide, its tip at (cx, cy). */
+function chevron(doc: Document, cx: number, cy: number, w: number, opacity: number): SVGElement {
+  const h = w * 0.45;
+  return svg(doc, 'polyline', {
+    points: `${cx - w / 2},${cy + h} ${cx},${cy} ${cx + w / 2},${cy + h}`,
+    fill: 'none',
+    stroke: P.signal,
+    'stroke-width': 2.2,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    opacity,
+  });
+}
+
+/** A spawn mark as the board draws it: a small orange plate, chevrons rising out of it. */
+function spawn(doc: Document, cx: number, cy: number): SVGElement {
+  return svg(
+    doc,
+    'g',
+    {},
+    svg(doc, 'rect', {
+      x: cx - 9,
+      y: cy - 4.5,
+      width: 18,
+      height: 9,
+      fill: P.signal,
+      'fill-opacity': 0.18,
+      stroke: P.signal,
+      'stroke-width': 1.5,
+    }),
+    chevron(doc, cx, cy - 13, 12, 1),
+    chevron(doc, cx, cy - 20, 10, 0.75),
+    chevron(doc, cx, cy - 27, 8, 0.45),
+  );
+}
+
+/** The Anchor's chain lying over a tile it only passes: three links along the lane. */
+function links(doc: Document, cx: number, cy: number, deg: number): SVGElement {
+  const g = svg(doc, 'g', { transform: `rotate(${deg} ${cx} ${cy})`, opacity: 0.8 });
+  for (const k of [-1, 0, 1]) {
+    g.appendChild(
+      svg(doc, 'ellipse', {
+        cx: cx + k * 7,
+        cy,
+        rx: 4.2,
+        ry: 2.2,
+        fill: 'none',
+        stroke: P.signal,
+        'stroke-width': 1.5,
+      }),
+    );
+  }
+  return g;
+}
+
+/** A rime flake lying on a tile: six arms, squashed to the board's slant. */
+function flake(doc: Document, cx: number, cy: number, r: number): SVGElement {
+  const g = svg(doc, 'g', {
+    stroke: P.rime,
+    'stroke-width': 1.5,
+    'stroke-linecap': 'round',
+    fill: 'none',
+  });
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    const ex = Math.cos(a) * r;
+    const ey = Math.sin(a) * r * 0.5;
+    g.appendChild(svg(doc, 'line', { x1: cx, y1: cy, x2: cx + ex, y2: cy + ey }));
+  }
+  return g;
+}
+
+/** A squall's mark: a standing charge bolt with a dark edge. */
+function bolt(doc: Document, cx: number, cy: number): SVGElement {
+  const pts = `${cx + 3},${cy - 20} ${cx - 3},${cy - 10} ${cx + 3},${cy - 10} ${cx - 3},${cy}`;
+  const line = (stroke: string, w: number) =>
+    svg(doc, 'polyline', {
+      points: pts,
+      fill: 'none',
+      stroke,
+      'stroke-width': w,
+      'stroke-linejoin': 'round',
+      'stroke-linecap': 'round',
+    });
+  return svg(doc, 'g', {}, line(P.outline, 4.5), line(P.charge, 2.2));
+}
+
+/** Corner brackets on a tile: the ability's aim, as on the board. */
+function brackets(doc: Document, cx: number, cy: number): SVGElement {
+  // The diamond's corners in order (left, top, right, bottom); each gets two short legs
+  // running back toward its neighbours.
+  const c: [number, number][] = [
+    [cx - 17, cy],
+    [cx, cy - 8.5],
+    [cx + 17, cy],
+    [cx, cy + 8.5],
+  ];
+  const g = svg(doc, 'g', {
+    stroke: P.charge,
+    'stroke-width': 1.8,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    fill: 'none',
+  });
+  const k = 0.3;
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = c[i]!;
+    const [px, py] = c[(i + 3) % 4]!;
+    const [nx, ny] = c[(i + 1) % 4]!;
+    const points = `${x + (px - x) * k},${y + (py - y) * k} ${x},${y} ${x + (nx - x) * k},${y + (ny - y) * k}`;
+    g.appendChild(svg(doc, 'polyline', { points }));
+  }
+  return g;
+}
+
+/** A tile in the wright's move range: slate with a quiet bone hairline. */
+function moveTile(doc: Document, cx: number, cy: number): SVGElement {
+  const pts = `${cx - 20},${cy} ${cx},${cy - 10} ${cx + 20},${cy} ${cx},${cy + 10}`;
+  return svg(
+    doc,
+    'g',
+    {},
+    tile(doc, cx, cy, P.slate),
+    svg(doc, 'polygon', {
+      points: `${cx - 16},${cy} ${cx},${cy - 8} ${cx + 16},${cy} ${cx},${cy + 8}`,
+      fill: 'none',
+      stroke: P.bone,
+      'stroke-opacity': 0.45,
+      'stroke-width': 1,
+    }),
+    svg(doc, 'polygon', { points: pts, fill: 'none', stroke: P.outline, 'stroke-width': 1.5 }),
+  );
+}
+
+/** A tile in the ability's range: moss with a faint charge wash and charge brackets. */
+function aimTile(doc: Document, cx: number, cy: number): SVGElement {
+  const pts = `${cx - 20},${cy} ${cx},${cy - 10} ${cx + 20},${cy} ${cx},${cy + 10}`;
+  return svg(
+    doc,
+    'g',
+    {},
+    tile(doc, cx, cy, P.moss),
+    svg(doc, 'polygon', { points: pts, fill: P.charge, 'fill-opacity': 0.12 }),
+    brackets(doc, cx, cy),
+  );
+}
+
+/** The selected wright's mark: a bone ring under its feet and a thin frame on its tile. */
+function selected(doc: Document, cx: number, cy: number): SVGElement {
+  return svg(
+    doc,
+    'g',
+    { fill: 'none', stroke: P.bone },
+    svg(doc, 'polygon', {
+      points: `${cx - 17},${cy} ${cx},${cy - 8.5} ${cx + 17},${cy} ${cx},${cy + 8.5}`,
+      'stroke-opacity': 0.5,
+      'stroke-width': 1,
+    }),
+    svg(doc, 'ellipse', { cx, cy, rx: 11, ry: 5.5, 'stroke-width': 1.8, 'stroke-opacity': 0.9 }),
+  );
+}
+
+/** A damage number over a target, in charge with a dark edge ("-2"). */
+function damage(doc: Document, cx: number, cy: number, text: string): SVGElement {
+  const t = (fill: string, extra: Attrs) => {
+    const el = svg(doc, 'text', {
+      x: cx,
+      y: cy,
+      'text-anchor': 'middle',
+      'font-size': 12,
+      'font-weight': 900,
+      'font-family': 'var(--sw-font-display)',
+      fill,
+      ...extra,
+    });
+    el.textContent = text;
+    return el;
+  };
+  return svg(
+    doc,
+    'g',
+    {},
+    t(P.outline, { stroke: P.outline, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
+    t(P.charge, {}),
+  );
+}
+
 type Draw = (doc: Document) => SVGElement[];
 
 /** The drawings, in card order. A card past the end reuses the last one. */
@@ -183,57 +370,63 @@ const ART: Draw[] = [
       }),
     ),
   ],
-  // Read the orange: a Drowned beside a house with the ring on it, and a ground mark.
+  // Read the orange: a Drowned throws down a lane (the chain over the tile it passes) at a
+  // house with the ring over its roof; off to the side, a spawn plate with rising chevrons.
   (d) => [
+    tile(d, 30, 46, P.moss),
+    tile(d, 50, 36, P.moss),
     tile(d, 50, 56, P.moss),
-    tile(d, 90, 56, P.moss),
+    tile(d, 70, 46, P.moss),
     tile(d, 70, 66, P.moss),
+    tile(d, 90, 56, P.moss),
     tile(d, 110, 66, P.moss),
-    drowned(d, 50, 58),
-    house(d, 90, 56),
-    ring(d, 90, 18),
-    arrow(d, 62, 46, 76, 46, P.signal),
-    svg(d, 'ellipse', {
-      cx: 110,
-      cy: 66,
-      rx: 11,
-      ry: 5.5,
-      fill: 'none',
-      stroke: P.signal,
-      'stroke-width': 2,
-    }),
-    svg(d, 'ellipse', { cx: 110, cy: 66, rx: 5, ry: 2.5, fill: P.signal }),
+    tile(d, 130, 56, P.moss),
+    tile(d, 110, 46, P.moss),
+    drowned(d, 30, 48),
+    links(d, 50, 56, 26.6),
+    house(d, 70, 66),
+    ring(d, 70, 24),
+    spawn(d, 120, 62),
   ],
-  // Aim the storm: a wright, two move tiles, and a bolt down a line to a Drowned.
+  // Aim the storm: the selected wright (ring and frame), two move tiles in slate, three aimed
+  // tiles with charge brackets, and a bolt down the line to a Drowned that will take 2.
   (d) => [
     tile(d, 40, 60, P.moss),
-    tile(d, 60, 50, P.moss, P.whitewash),
-    tile(d, 60, 70, P.moss, P.whitewash),
-    tile(d, 80, 60, P.slate, P.bone),
-    tile(d, 100, 50, P.slate, P.bone),
-    tile(d, 120, 40, P.slate, P.bone),
+    moveTile(d, 60, 50),
+    moveTile(d, 60, 70),
+    aimTile(d, 80, 60),
+    aimTile(d, 100, 50),
+    aimTile(d, 120, 40),
+    selected(d, 40, 60),
     wright(d, 40, 62),
     drowned(d, 120, 42),
     svg(d, 'polyline', {
-      points: '54,40 74,38 70,30 96,24 92,17 112,14',
+      points: '54,40 74,38 70,30 96,24 92,17 108,20',
       fill: 'none',
       stroke: P.charge,
       'stroke-width': 2.5,
       'stroke-linejoin': 'round',
     }),
+    damage(d, 136, 24, '-2'),
   ],
-  // Use the weather: wind pushes a Drowned off the moss and into a chasm.
+  // Use the weather: wind pushes a Drowned off the moss and into a chasm. Frost lies as rime
+  // flakes and a squall stands as a bolt on the tile it will strike.
   (d) => [
-    tile(d, 50, 60, P.moss),
-    tile(d, 90, 60, P.moss),
-    tile(d, 130, 60, P.outline, P.slate),
-    drowned(d, 90, 62),
-    arrow(d, 104, 50, 124, 50, P.bone),
+    tile(d, 30, 62, P.moss),
+    tile(d, 50, 72, P.moss),
+    tile(d, 70, 62, P.moss),
+    tile(d, 90, 52, P.moss),
+    tile(d, 110, 62, P.outline, P.slate),
+    flake(d, 50, 72, 8),
+    flake(d, 30, 62, 8),
+    bolt(d, 90, 50),
+    drowned(d, 70, 64),
+    arrow(d, 82, 64, 104, 64, P.bone),
     ...[26, 36, 46].map((y, i) =>
       svg(d, 'line', {
-        x1: 24 + i * 6,
+        x1: 10 + i * 6,
         y1: y,
-        x2: 70 + i * 4,
+        x2: 56 + i * 4,
         y2: y,
         stroke: P.bone,
         'stroke-width': 3,

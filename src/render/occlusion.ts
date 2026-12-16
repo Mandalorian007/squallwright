@@ -10,8 +10,13 @@
  * for pitch p. Each thing is a vertical box on its footprint; its screen rect follows from that.
  * An occluder fades when it stands nearer the camera (its footprint's x + y is larger) and its
  * rect covers enough of a target's rect.
+ *
+ * A unit the player is aiming at never fades (critic3 R-013/R-015): while an ability is armed,
+ * every unit standing on one of its target tiles (`keepTiles`) and every unit the pending
+ * preview touches (`keepIds`) stays solid. What it hides behind it shows through the units
+ * x-ray instead.
  */
-import type { Coord } from '../rules/types';
+import type { Coord, UnitId } from '../rules/types';
 import { type Attacker, type BoardQuery, intentTiles } from './intents';
 import { HOUSE_H, LAND_Y, MOUNTAIN_H, ROCK_H, ROOF_H, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
@@ -20,7 +25,8 @@ import type { BoardModel, UnitView } from './model';
 const COVER = 0.22;
 /** How far a faded occluder goes: terrain "see" amount, and a model's alpha. */
 export const TERRAIN_FADE = 0.72;
-export const UNIT_FADE_ALPHA = 0.38;
+/** 0.5, not 0.38: a ghost must still read as who it is (critic3: aimed-at units vanished). */
+export const UNIT_FADE_ALPHA = 0.5;
 /** Fade speed, per second (0 → 1 in ~0.15 s). */
 const RATE = 7;
 /** Most units the pass tracks. */
@@ -50,6 +56,10 @@ export class Occlusion {
   readonly unitFade = new Float32Array(MAX_UNITS);
   /** Turn the pass off (see-through already shows everything). */
   enabled = true;
+  /** Tiles the armed ability may target: a unit standing on one never fades. Null: none. */
+  keepTiles: readonly Coord[] | null = null;
+  /** Units the pending preview touches: they never fade either. Null: none. */
+  keepIds: ReadonlySet<UnitId> | null = null;
 
   private tileGoal = new Float32Array(64);
   private tileTarget = new Uint8Array(64);
@@ -60,6 +70,8 @@ export class Occlusion {
   private readonly uRect = new Float64Array(MAX_UNITS * 4);
   private readonly uDepth = new Float64Array(MAX_UNITS);
   private readonly uOk = new Uint8Array(MAX_UNITS);
+  /** 1 for a unit that must stay solid (aimed at, or touched by the preview). */
+  private readonly uKeep = new Uint8Array(MAX_UNITS);
   private readonly attacker: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
   private sin = 0.5;
   private cos = 0.866;
@@ -153,6 +165,7 @@ export class Occlusion {
         this.uRect.set(this.rect, i * 4);
         this.uDepth[i] = u.x + u.y + u.size - 1;
         this.uOk[i] = 1;
+        this.uKeep[i] = this.kept(u) ? 1 : 0;
         if (u.intent && u.side === 'drowned' && !u.frozen) {
           at.x = Math.round(u.x);
           at.y = Math.round(u.y);
@@ -163,7 +176,16 @@ export class Occlusion {
         }
       }
       for (let i = 0; i < m.spawns.length; i++) this.markHit(m.spawns[i]!.x, m.spawns[i]!.y);
-      if (extra) for (let i = 0; i < extra.length; i++) this.markHit(extra[i]!.x, extra[i]!.y);
+      // Cue tiles (the tutorial's) fade terrain only: the units they point at are the subject,
+      // and a wright ghosted for a cue tile behind it read as missing at deploy (critic3 t1-008).
+      if (extra) {
+        for (let i = 0; i < extra.length; i++) {
+          const c = extra[i]!;
+          if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) continue;
+          const k = c.y * m.w + c.x;
+          if (!this.tileTarget[k]) this.tileTarget[k] = 2;
+        }
+      }
 
       // Unit targets.
       for (let i = 0; i < nu; i++) {
@@ -171,16 +193,17 @@ export class Occlusion {
         const t = this.rect;
         for (let k = 0; k < 4; k++) t[k] = this.uRect[i * 4 + k]!;
         const depth = this.uDepth[i]!;
-        this.fadeFront(t, depth, i, -1, -1);
+        this.fadeFront(t, depth, i, -1, -1, true);
       }
       // Tile targets: the top diamond, a little inset.
       for (let y = 0; y < m.h; y++) {
         for (let x = 0; x < m.w; x++) {
-          if (!this.tileTarget[y * m.w + x]) continue;
+          const kind = this.tileTarget[y * m.w + x]!;
+          if (!kind) continue;
           const tile = m.tile(x, y)!;
           const top = tile.kind === 'house' ? LAND_Y + HOUSE.h + 0.3 : topOf(tile.kind);
           this.rectOf(this.rect, this.wx0 + x, this.wz0 + y, 0.4, top, top);
-          this.fadeFront(this.rect, x + y, -1, x, y);
+          this.fadeFront(this.rect, x + y, -1, x, y, kind === 1);
         }
       }
     }
@@ -194,11 +217,33 @@ export class Occlusion {
     }
   }
 
+  /** Whether a unit is aimed at or touched by the preview, so it must stay solid. */
+  private kept(u: UnitView): boolean {
+    if (this.keepIds?.has(u.id)) return true;
+    const t = this.keepTiles;
+    if (!t) return false;
+    const ux = Math.round(u.x);
+    const uy = Math.round(u.y);
+    for (let k = 0; k < t.length; k++) {
+      const c = t[k]!;
+      if (c.x >= ux && c.y >= uy && c.x < ux + u.size && c.y < uy + u.size) return true;
+    }
+    return false;
+  }
+
   /**
    * Fade every occluder nearer than `depth` that covers rect `t`. `self` is the target unit's
    * index (never its own occluder); (tx, ty) the target tile (a house there is the target).
+   * `models`: whether units in front fade too, or only terrain.
    */
-  private fadeFront(t: Rect, depth: number, self: number, tx: number, ty: number): void {
+  private fadeFront(
+    t: Rect,
+    depth: number,
+    self: number,
+    tx: number,
+    ty: number,
+    models: boolean,
+  ): void {
     const m = this.model;
     const o = this.other;
     // Terrain in front: only tiles with a larger x + y can stand nearer.
@@ -210,11 +255,12 @@ export class Occlusion {
         if (Occlusion.cover(o, t) >= COVER) this.tileGoal[y * m.w + x] = 1;
       }
     }
+    if (!models) return;
     // Models in front.
     const units = m.units;
     const nu = Math.min(units.length, MAX_UNITS);
     for (let j = 0; j < nu; j++) {
-      if (j === self || !this.uOk[j]) continue;
+      if (j === self || !this.uOk[j] || this.uKeep[j]) continue;
       if (this.uDepth[j]! <= depth + 0.01) continue;
       const u = units[j]!;
       // A unit never fades for a tile in its own footprint (it is what stands there).
@@ -227,4 +273,37 @@ export class Occlusion {
       if (Occlusion.cover(o, t) >= COVER) this.unitFade[j] = 1;
     }
   }
+}
+
+/**
+ * The units a preview touches: hurt, moved, frozen, removed or changed in form. Fills and
+ * returns `out` (cleared first). Runs once per preview, never per frame.
+ */
+export function previewTouched(
+  now: readonly Pick<UnitView, 'id' | 'hp' | 'x' | 'y' | 'gone' | 'frozen'>[],
+  after: readonly { id: UnitId; hp: number; x: number; y: number; frozen: boolean }[] | undefined,
+  out: Set<UnitId> = new Set(),
+): Set<UnitId> {
+  out.clear();
+  if (!after) return out;
+  for (const u of now) {
+    if (u.gone) continue;
+    let a: (typeof after)[number] | null = null;
+    for (const v of after) {
+      if (v.id === u.id) {
+        a = v;
+        break;
+      }
+    }
+    if (
+      !a ||
+      a.hp !== u.hp ||
+      a.frozen !== u.frozen ||
+      a.x !== Math.round(u.x) ||
+      a.y !== Math.round(u.y)
+    ) {
+      out.add(u.id);
+    }
+  }
+  return out;
 }

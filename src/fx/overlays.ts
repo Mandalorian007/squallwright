@@ -33,7 +33,14 @@ export interface Crackle {
 }
 
 const MAX_TILES = 16 * 16;
-const FOG_PUFFS = 3;
+/** Fog's sheets per tile: two grey slabs, one over the other (board4b: a matte sheet, not puffs). */
+const FOG_SHEETS = 2;
+/** Fog's grey: slate lifted toward bone, matte, never light-coloured enough to read as a glow. */
+const FOG_GREY: readonly [number, number, number] = [
+  C.slate[0] * 0.6 + C.bone[0] * 0.4,
+  C.slate[1] * 0.6 + C.bone[1] * 0.4,
+  C.slate[2] * 0.6 + C.bone[2] * 0.4,
+];
 
 export class Overlays {
   private readonly space: BoardSpace;
@@ -391,33 +398,32 @@ export class Overlays {
       sheen.box();
     }
 
-    // The fog bank: low, slow puffs over the spawn water, hiding which mark is where.
+    // The fog bank: a flat grey sheet over the spawn water, hiding which mark is where. Each
+    // tile gets two thin slabs, square to the board so they join into one sheet, breathing a
+    // little in height and alpha so it lies there rather than sits.
     if (this.fog > 0.01) {
       const ft = this.fogTiles;
       const f = this.fog;
       const u = soft.v;
-      u[4] = 0.22;
-      u[6] = GALE[0] * 0.62;
-      u[7] = GALE[1] * 0.66;
-      u[8] = GALE[2] * 0.66;
-      u[9] = 0.34 * f;
+      u[3] = 1;
+      u[5] = 1;
+      u[6] = FOG_GREY[0];
+      u[7] = FOG_GREY[1];
+      u[8] = FOG_GREY[2];
       u[10] = 0;
+      u[11] = 0;
       for (let i = 0; i < ft.length; i += 2) {
         const x = ft[i]!;
         const y = ft[i + 1]!;
-        const cx = sp.wx(x);
-        const cz = sp.wz(y);
         const fy = sp.floorY(x, y);
-        for (let p = 0; p < FOG_PUFFS; p++) {
-          const seed = (x * 73 + y * 151 + p * 37) % 97;
-          const ph = t * (0.18 + (seed % 5) * 0.03) + seed;
-          const sz = 1.05 + (seed % 7) * 0.06;
-          u[0] = cx + Math.sin(ph) * 0.3;
-          u[1] = fy + 0.2 + p * 0.16 + Math.sin(ph * 1.3) * 0.04;
-          u[2] = cz + Math.cos(ph * 0.8) * 0.3;
-          u[3] = sz;
-          u[5] = sz * 0.9;
-          u[11] = seed;
+        const seed = (x * 73 + y * 151) % 97;
+        u[0] = sp.wx(x);
+        u[2] = sp.wz(y);
+        for (let p = 0; p < FOG_SHEETS; p++) {
+          const ph = t * 0.35 + seed * 0.4 + p * 1.7;
+          u[1] = fy + 0.3 + p * 0.22 + Math.sin(ph) * 0.03;
+          u[4] = 0.02;
+          u[9] = (p === 0 ? 0.62 : 0.4) * f * (0.92 + 0.08 * Math.sin(ph * 0.7));
           soft.box();
         }
       }

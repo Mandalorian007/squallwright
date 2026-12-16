@@ -174,14 +174,14 @@ see-through silhouettes. Dev-only, like the rest of the board scene.
 - **input3 / battle.ts:** call `render.tapFlash?.(tile, kind)` on every board tap: `'refused'` when
   the tap is not legal, `'move'` / `'ability'` when it arms or commits one. view.ts gained only
   this optional method.
-- **clarity (howto.ts SVG cards):** the board's shapes changed, so the cards diverge:
+- **(Done in board4b.)** **clarity (howto.ts SVG cards):** the board's shapes changed, so the cards diverge:
   - spawns are now a square ground plate with rising chevrons (the card draws an ellipse ring and
     a dot);
   - frost bands carry flakes and squall marks carry an upright bolt;
   - chain pass-over tiles are three dim links;
   - move range is unlit slate with a bone hairline, and ability range is charge hairlines;
   - the selected wright has a bone ring under its feet.
-- **fx:** fog reads cold. Make it a grey, matte sheet (no rime tint). Keep rain particles inside
+- **(Done in board4b.)** **fx:** fog reads cold. Make it a grey, matte sheet (no rime tint). Keep rain particles inside
   the board rect.
 - **units3:** `setFade` for units under the aimed preview is still open from units2.
 
@@ -221,3 +221,127 @@ GPU timing: not measured in this lane.
     frames under lamp light; this lane did not chase them.
 - Not shown in shots: a "-N" number (both bolt targets in these shots die, so they show the
   cross), and the tap flash (battle.ts does not call it yet).
+
+## board4b (follow-up on ws/board4b)
+
+### The white L-shaped glows at the houses
+
+The cause is the house lamp, not bloom or an emissive. Each house has a lamp, which is a point
+light at its tile's front corner, 0.35 above the ground. Close to the light, its falloff makes
+it many times brighter than the moon. Any mark lying on the ground there, lit by the scene at
+full colour, went white. Charge (#fff1c2) is cream to begin with, so it went first.
+
+On the busy board the L shapes were the tutorial's intents cue: charge brackets and a frame on
+both threatened house tiles, plus a frame on the attacker (D-023). The cue peaked at full charge
+(2.6), right beside each lamp. Signal arrows and frames into a house tile, deploy frames and aim
+brackets next to a house had the same problem.
+
+**Fix (src/render/overlays.ts):**
+- Every ground mark is now self-lit. A mark keeps almost no albedo (`SELF_K = 0.025`) and takes
+  its colour from self-light divided by that, so the lamp adds next to nothing.
+- New colours:
+  - `C.cue` and `C.cueFill` for the tutorial cue, now dim charge at 0.3–0.6 of charge, under
+    bloom;
+  - `C.sigFlat` for signal arrows, frames, rings and bursts on the ground, with the same light as
+    before, minus the lamp;
+  - `C.houseSignal` for a house tile's dashed hit frame, at 0.6 of its old light;
+  - `C.chgFlat` for the charge brackets on hover, strike and squall marks.
+- The quiet marks and the deploy tint and frame now use the same scheme: `QK = SELF_K` and
+  `QUIET = 0.44 / SELF_K`.
+- Upright marks (the roof target, chevrons, badges and "-N") are unchanged. They stand off the
+  ground and away from the lamp's peak.
+- **Bisect.** At runtime I turned off one `Overlays` method at a time on `?seed=11`
+  (`bisect-cue-on.png`, `bisect-cue-off.png`). The L shapes go with `cue()` alone. Even
+  self-lit, charge at 0.6 still read as white (charge is cream). So the cue is now brackets
+  only, with no frame on the tile or the unit, at 0.14–0.28 of charge over a faint fill.
+- **For the PM.** The D-023 cue is now a dim charge bracket, no longer a bright outline. If it
+  reads too faint in play, raise `glow` in `cue()`. Do not add the frame back.
+
+### How to play art (src/ui/howto.ts, art only, wording untouched)
+
+- Card 2: a Drowned's lane, with the chain's three links lying over the tile it passes, to a
+  house with the ring over its roof. The spawn is now the board's plate with three rising
+  chevrons (it was an ellipse and a dot).
+- Card 3: the selected wright has a bone ring under its feet and a thin bone frame. The move
+  tiles are slate with a quiet bone hairline. The aim tiles are moss with a faint charge wash and
+  charge corner brackets. The bolt runs to the Drowned, with a "-2" in charge above it.
+- Card 4: the gust push into the chasm stays. Frost appears as rime flakes on two tiles, and a
+  squall as a standing charge bolt with a dark edge.
+
+### fx (src/fx, outside this lane, at the PM's request)
+
+- **Fog (overlays.ts):** fog is now a flat, grey, matte sheet. Each fog tile gets two thin slabs
+  (slate lifted 40% toward bone), square to the board so they join, and breathing slightly. This
+  replaces the pale gale puffs.
+- **Rain (storm.ts):** the volume is the board's own square (half-width 4, around the anchor at
+  the board's centre) and 7 high. No streak crosses the dark sea any more. The counts are scaled
+  to keep about the old density over the board.
+
+### Shots (git-ignored), docs/design/screens/local/board4/b4b/
+
+- `before-busy-*`: ws/board4 at 77cee03, the same as `sel/after3-busy-*`. Main's HUD and
+  camera changes landed after, so the after shots frame the board a little differently.
+- `after-busy-*` and `after-s1-*`: this branch, at 844×390.
+- `before/fx-*` and `before/howto-*`: before the art and fx changes. `fx-fog`, `fx-rain`,
+  `fx-calm` and `howto-1..4` are after.
+
+### critic3: white selectors, and move vs skill (the PM's top priority)
+
+**Root cause, found by bisect.** The house lamps are point lights at each house tile's corner.
+They lit every overlay mark near them, and up close their falloff took even a mark with 2.5%
+albedo past white. Every white flare in the critic's shots is that, or the old full-colour
+cue:
+- deploy frames;
+- the cue's filled diamonds on weather tiles;
+- house outlines at turn start;
+- the L shapes.
+
+**Fix:**
+- Marks now go on their own light layer. `MARK_LAYER = 2` is in overlays.ts.
+- `Drawer.layers` sets the layer (draw.ts), and index.ts sets it around `overlays.draw`.
+- The house lamps light layer 1 only (terrain.ts). The moon still lights the marks; the lamps
+  skip them.
+- On top of that, the self-lit scheme above keeps every mark's brightness set by code.
+
+Per the PM's ruling:
+
+| Layer | Now |
+|---|---|
+| Move range | Unlit slate fill (0.5) with a faint bone hairline (0.2). No glow. |
+| Skill targets | The only selection layer that glows: charge brackets at 0.8 of charge, under bloom, over a faint fill. Only the armed ability's legal tiles. |
+| Selection ring | Bone, thinner and dimmer (0.7 ring, 0.35 frame), quiet. |
+| Squall marks | A faint charge hatch (the band's own sign) and a dim self-lit bolt glyph at 0.35. No brackets any more, since brackets mean "your ability hits this". |
+| Rain band | Tide lifted 2× at 0.6 alpha (was 3.2× at 0.75). The pale strip in the seed-1 shots is terrain ice, not an overlay. |
+| Deploy zone | Quiet bone tint and frame, lamp-free. |
+| Tutorial cue (D-023) | Dim charge brackets only. No fill flood and no frame, on tiles or on the unit. |
+| Threatened house at turn start | A self-lit signal dashed frame, lamp-free, so no white flash. |
+
+Shots (git-ignored), in `docs/design/screens/local/board4/b4b/layers/`:
+- `before-*` is main at a5a304c plus this branch's merge, without this work.
+- `after-*` is this branch.
+- Each has 844×390 and 390×844 versions of:
+  - turn start and idle;
+  - Osric selected;
+  - Gust armed;
+  - after Cancel.
+- `../after-busy-*` is the seed-11 busy board.
+
+**Not done (time).** The fog and rain changes above were made but have not been re-shot since
+the slab was thinned.
+
+**Lane note.** howto.ts (src/ui) was edited at the PM's earlier request, for the art only.
+hud4 now owns src/ui, so the integrator should expect howto.ts in this diff.
+
+### Sea light blob (PM addition)
+
+The white-yellow blob over the water came from the house lamps' specular highlight on the
+near-mirror sea, which breaks palette law.
+- Sea roughness went from 0.12 to 0.35, and glossy (wet tops, ice) from 0.18 to 0.3
+  (assets.ts).
+- The lamp reach in terrain.ts is unchanged.
+- Headed before and after shots at 844×390, on seeds 11 and 1, are in
+  `docs/design/screens/local/board4/b4b/sea/` (`before-seed*.png`, `after-seed*.png`).
+- Caveat: neither seed's opening frame shows a strong blob even in the before shot, so this
+  pair shows the sea going matte (the open-water patches soften) rather than a blob going
+  away. Recheck on the frame units4 traced. If it's still there, shorten the lamp radius
+  (terrain.ts, 2.6).

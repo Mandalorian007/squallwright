@@ -54,18 +54,52 @@ export function previewLoss(
 /** Pips per row; a unit with more health wraps to a second row and adds its number. */
 export const ROW = 8;
 
+/**
+ * Plate geometry, CSS px. A pip is 7 × 10 (6 × 8 past five pips), so a count reads at phone
+ * size without a numeral (units4: at least about 6 px a pip at 844×390).
+ */
+const PIP_W = 7;
+const PIP_H = 10;
+const DENSE_W = 6;
+const DENSE_H = 8;
+const PIP_GAP = 1;
+const PAD = 2;
+const BORDER = 1;
+/** The caret under a plate that points at its unit's head. */
+const CARET = 4;
+/** The number box beside a boss's plate, and the kill cross, CSS px wide (with their gap). */
+const NUM_W = 24;
+const CROSS_W = 14;
+/** Clear space kept between two plates. */
+const CLEAR = 2;
+
+/** A plate's outer size for `max` pips, CSS px: [width, height]. */
+export function plateSize(max: number): [number, number] {
+  const dense = max > 5;
+  const cols = Math.max(1, Math.min(max, ROW));
+  const rows = Math.max(1, Math.ceil(max / ROW));
+  const pw = dense ? DENSE_W : PIP_W;
+  const ph = dense ? DENSE_H : PIP_H;
+  const edge = 2 * (PAD + BORDER);
+  return [cols * pw + (cols - 1) * PIP_GAP + edge, rows * ph + (rows - 1) * PIP_GAP + edge];
+}
+
 const STYLE_ID = 'sw-health-styles';
 const BONE = PALETTE.bone;
 const CSS = `
 .sw-hpl { position: absolute; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
 .sw-hpl * { pointer-events: none; }
-.sw-hp { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: repeat(var(--n, 3), 6px);
-  gap: 1px; padding: 2px; border: 1px solid ${PALETTE.outline}; border-radius: 3px;
+.sw-hp { position: absolute; left: 0; top: 0; display: grid;
+  grid-template-columns: repeat(var(--n, 3), ${PIP_W}px);
+  gap: ${PIP_GAP}px; padding: ${PAD}px; border: ${BORDER}px solid ${PALETTE.outline}; border-radius: 3px;
   background: ${PALETTE.outline}d9; will-change: transform; }
 .sw-hp[hidden] { display: none; }
-.sw-hp[data-dense] { grid-template-columns: repeat(var(--n, 8), 4px); }
-.sw-hp i { display: block; height: 8px; box-sizing: border-box; border: 1px solid ${BONE};
+.sw-hp[data-dense] { grid-template-columns: repeat(var(--n, 8), ${DENSE_W}px); }
+.sw-hp i { display: block; height: ${PIP_H}px; box-sizing: border-box; border: 1px solid ${BONE};
   border-radius: 1px; background: ${BONE}; }
+.sw-hp[data-dense] i { height: ${DENSE_H}px; }
+.sw-hp::before { content: ''; position: absolute; top: 100%; left: var(--cx, 50%); margin-left: -${CARET}px;
+  border: ${CARET}px solid transparent; border-bottom: 0; border-top-color: ${PALETTE.outline}; }
 .sw-hp i[hidden] { display: none; }
 .sw-hp i[data-s="off"] { background: none; border-color: ${BONE}66; }
 .sw-hp i[data-s="lose"] { animation: sw-hp-lose 0.9s steps(1, end) infinite;
@@ -114,8 +148,22 @@ interface Plate {
   lose: number;
   kill: boolean;
   shown: boolean;
+  /** Where the plate sits now (its bottom centre), CSS px. */
   px: number;
   py: number;
+  /** The caret's offset from the plate's left edge, CSS px, as last written. */
+  cx: number;
+  /** This frame: shown, the anchor over the head, and the placed bottom centre. */
+  want: boolean;
+  ax: number;
+  ay: number;
+  x: number;
+  y: number;
+  /** Outer size (from the pip count) and the extra width the number and cross take. */
+  w: number;
+  h: number;
+  left: number;
+  right: number;
 }
 
 /** The screen box plates may show in (CSS px on the canvas): the board's own space. */
@@ -127,8 +175,10 @@ export interface HealthRect {
 }
 
 const NO_LOSS: Loss = { lose: 0, kill: false };
-/** Gap between a unit's head and its plate, CSS px. */
-const GAP = 3;
+/** Gap between a unit's head and its plate's caret tip, CSS px. */
+const GAP = 2;
+/** Most tries to clear one plate of the others before it settles where it is. */
+const TRIES = 8;
 
 export class HealthPips {
   readonly host: HTMLElement;
@@ -136,6 +186,8 @@ export class HealthPips {
   private readonly plates: Plate[] = [];
   private readonly loss = new Map<UnitId, Loss>();
   private readonly scr = { px: 0, py: 0 };
+  /** Plate indices in placing order (nearest the camera first), reused. */
+  private order = new Int32Array(16);
 
   /**
    * `parent` is the overlay layer the plates live in (the layer goes in first, under the HUD).
@@ -185,12 +237,15 @@ export class HealthPips {
       let show = !tuck && u.alpha > 0.5;
       if (show && !this.project(u, this.scr)) show = false;
       if (show) {
-        const px = Math.round(this.scr.px * 2) / 2;
-        const py = Math.round(this.scr.py * 2) / 2 - GAP;
+        p.ax = Math.round(this.scr.px * 2) / 2;
+        p.ay = Math.round(this.scr.py * 2) / 2 - GAP - CARET;
         show =
-          px >= rect.x && px <= rect.x + rect.width && py >= rect.y && py <= rect.y + rect.height;
-        if (show && (px !== p.px || py !== p.py)) this.move(p, px, py);
+          p.ax >= rect.x &&
+          p.ax <= rect.x + rect.width &&
+          p.ay >= rect.y &&
+          p.ay <= rect.y + rect.height;
       }
+      p.want = show;
       const l = this.loss.get(u.id) ?? NO_LOSS;
       // A preview is read against the unit at rest; mid-playback health never over-marks.
       const lose = Math.min(l.lose, u.hp);
@@ -202,6 +257,20 @@ export class HealthPips {
         p.kill !== l.kill
       ) {
         this.fill(p, u, lose, l.kill);
+      }
+    }
+    this.place(n);
+    for (let i = 0; i < n; i++) {
+      const p = this.plates[i]!;
+      const show = p.want;
+      if (show && (p.x !== p.px || p.y !== p.py)) this.move(p, p.x, p.y);
+      if (show) {
+        // The caret points at the head even when the plate had to step aside.
+        const cx = Math.round(Math.max(CARET + 1, Math.min(p.w - CARET - 1, p.ax - p.x + p.w / 2)));
+        if (cx !== p.cx) {
+          p.cx = cx;
+          p.el.style.setProperty('--cx', `${cx}px`);
+        }
       }
       if (show !== p.shown) {
         p.shown = show;
@@ -215,6 +284,64 @@ export class HealthPips {
         p.el.hidden = true;
       }
     }
+  }
+
+  /**
+   * Lay the shown plates out so no two overlap (critic3: plates of adjacent units overlapped).
+   * Plates nearest the camera (lowest on screen) keep their place over the head; each later one
+   * takes the smallest step (left, right or up) that clears every plate already placed. No
+   * allocation: an index array reused, plain number fields.
+   */
+  private place(n: number): void {
+    if (this.order.length < n) this.order = new Int32Array(Math.max(n, this.order.length * 2));
+    const ord = this.order;
+    let m = 0;
+    for (let i = 0; i < n; i++) {
+      const p = this.plates[i]!;
+      if (!p.want) continue;
+      // Insertion sort by anchor height, lowest on screen first.
+      let k = m++;
+      while (k > 0 && this.plates[ord[k - 1]!]!.ay < p.ay) {
+        ord[k] = ord[k - 1]!;
+        k--;
+      }
+      ord[k] = i;
+    }
+    for (let a = 0; a < m; a++) {
+      const p = this.plates[ord[a]!]!;
+      p.x = p.ax;
+      p.y = p.ay;
+      for (let t = 0; t < TRIES; t++) {
+        let hit: Plate | null = null;
+        for (let b = 0; b < a; b++) {
+          const q = this.plates[ord[b]!]!;
+          if (HealthPips.overlap(p, q)) {
+            hit = q;
+            break;
+          }
+        }
+        if (!hit) break;
+        // Candidate steps from where it is now: beside the other plate, or above it.
+        const toRight = hit.x + hit.w / 2 + hit.right + CLEAR + p.left + p.w / 2 - p.x;
+        const toLeft = hit.x - hit.w / 2 - hit.left - CLEAR - p.right - p.w / 2 - p.x;
+        const up = hit.y - hit.h - CLEAR - p.y;
+        // Prefer the side the head is on; a sideways step counts a little more than going up.
+        const side = p.ax >= hit.ax ? toRight : toLeft;
+        if (Math.abs(side) * 1.25 <= Math.abs(up)) p.x += side;
+        else p.y += up;
+      }
+    }
+  }
+
+  /** Whether two placed plates (with their number and cross) come within CLEAR of each other. */
+  private static overlap(p: Plate, q: Plate): boolean {
+    const pl = p.x - p.w / 2 - p.left;
+    const pr = p.x + p.w / 2 + p.right;
+    const ql = q.x - q.w / 2 - q.left;
+    const qr = q.x + q.w / 2 + q.right;
+    if (pr + CLEAR <= ql || qr + CLEAR <= pl) return false;
+    // y is the bottom edge; the plate rises h above it.
+    return !(p.y + CLEAR <= q.y - q.h || q.y + CLEAR <= p.y - p.h);
   }
 
   dispose(): void {
@@ -244,6 +371,16 @@ export class HealthPips {
       shown: false,
       px: Number.NaN,
       py: Number.NaN,
+      cx: Number.NaN,
+      want: false,
+      ax: 0,
+      ay: 0,
+      x: 0,
+      y: 0,
+      w: 0,
+      h: 0,
+      left: 0,
+      right: 0,
     };
   }
 
@@ -288,6 +425,11 @@ export class HealthPips {
     // More health than one row counts: say the number beside the pips.
     p.num.hidden = max <= ROW;
     if (max > ROW) p.num.textContent = String(hp);
+    const [w, h] = plateSize(max);
+    p.w = w;
+    p.h = h;
+    p.left = max > ROW ? NUM_W : 0;
+    p.right = kill ? CROSS_W : 0;
     p.id = u.id;
     p.hp = u.hp;
     p.max = max;

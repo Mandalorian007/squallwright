@@ -246,7 +246,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - The title's Continue is two lines (CONTINUE, then the place in the body face) in a button that grows; buttons.spec asserts that no button text spills its box and every button is at least 44 px, on every run screen.
   - The upgrade screen always says what picking does and what keeping the core means.
   - "Damage taken" replaces "Hurt taken".
-  - The help line is 14–15 px, weight 600.
+  - The help line is 15 px, weight 600, in portrait; phone landscape uses 13 px (amended by "Landscape help line" below, which replaces the old 14–15 px).
   - Idle nudge: after 20 quiet seconds, once per battle, the next thing to tap gets the existing charge outline.
   - Boss battles show "Turn N, no turn limit". There is no boss countdown, because the rules have none and the board tells the truth.
 - **Board signalling (board4):**
@@ -259,3 +259,15 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Perf gate (perf3):** D-025 (p95 ≤ 22 ms, ≤ 1% of frames over 33 ms, 4× CPU) gates player rows only: title, run, battle-idle, and the bot-free boss rows (mill-dam-idle, blowhole-idle, still-pool-idle, the-eye-idle, via `&hand=1`). Bot and dev rows are flags. A failure counts only on a quiet machine (load average ≤ 6), and every perf report states the load it ran at. The units row warms up for 7.5 s, so it measures steady state. `PERF_REPEAT` and `PERF_PROFILE_VIEWPORT` are available for investigation.
 - **Words (words3):** the action readout names any harm the end of turn brings to a wright ("end turn: Wren down"), a bolt that breaks the Maelstrom says it wakes the Engine and a banner marks it, and pushes that go nowhere say "nothing moves". Gust words give real slide distances. The result panel counts "Houses standing" on a win (houses are hit, never destroyed) and "Houses untouched" on a loss, shows "Wrights down", names the Anchor and the Choir, and says "Saved" only when a standard run goes on.
 - **Say it once (words3):** the armed ability's panel says what the action does: who it hits, kills or pushes, a boss it breaks, a bump, or "nothing moves". The readout line says only the board after it ("After this bolt: houses hit 2 → 0 · Wren safe"). The line under End turn hides while an action is armed. A switched-off Undo or Rewind turn answers a tap with its reason on the help line. The result panel counts "Houses standing" on a win, "Houses untouched" on a loss, and "Wrights down".
+- **Units (units4a): aimed targets never fade.** Occlusion never fades a unit that is a legal target of the armed ability or that the pending preview changes. Tutorial cue tiles fade terrain only. Faded units go from 0.38 to 0.5 opacity.
+- **Health plates (units4b):** a health plate points at its unit, and plates never overlap; they step sideways or up instead. Pips are 7×10 px. There is no numeral at 8 HP or below; above 8 the numeral stays.
+- **Wright identity (units4c):** each wright stands on an unlit identity disc in its HUD card colour. Nothing new glows.
+- **Landscape help line:** in phone landscape the help line is 13 px, line-height 1.07, weight 600; portrait stays 15 px. This amends the screens2 entry's 14–15 px.
+- **Overlay light (board4b):** overlay marks draw on their own light layer (`MARK_LAYER` 2), and the house lamps light only layer 1, so no overlay can be pushed to white. Sea roughness is 0.35 and glossy water 0.3.
+- **Overlay layers (board4b):**
+  - Move range: unlit slate fill with a bone hairline.
+  - Skill targets: charge brackets, the only selection layer that glows.
+  - Selection ring: thin, quiet bone.
+  - Squall: a faint charge hatch and a dim bolt glyph.
+  - Deploy: a quiet bone tint.
+  - Threatened house: a self-lit signal frame.

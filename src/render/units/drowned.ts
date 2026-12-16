@@ -56,9 +56,12 @@ export function buildBeetle(): ModelDef {
   const legs = b.joint('legs', root, 0, 0.1, 0);
 
   b.ball(body, C.drownedBody, { at: [0, 0.13, 0], size: [0.5, 0.2, 0.6] });
-  // Wreck-plate: two overlapping bone plates with an iron seam and rivets.
-  b.ball(body, C.bone, { at: [0, 0.2, -0.05], size: [0.56, 0.2, 0.5] });
-  b.ball(body, C.bone, { at: [0, 0.18, 0.13], size: [0.46, 0.16, 0.28], rot: [0.25, 0, 0] });
+  // Wreck-plate: two overlapping plates with an iron seam and rivets. The body stays dark
+  // (docs/design.md: Drowned body #22302f; critic3 found the old bone shell read as a white,
+  // lit body). Bone shows only in a thin rim, the barnacles and the pincers; the eyes glow.
+  b.ball(body, C.drownedBody, { at: [0, 0.2, -0.05], size: [0.56, 0.2, 0.5] });
+  b.ring(body, C.bone, { at: [0, 0.17, -0.05], size: [1, 0.6, 0.9] }, 0.27, 0.014, 14);
+  b.ball(body, C.silt, { at: [0, 0.18, 0.13], size: [0.46, 0.16, 0.28], rot: [0.25, 0, 0] });
   b.box(body, C.iron, { at: [0, 0.27, -0.02], size: [0.04, 0.05, 0.46] });
   b.box(body, C.rust, { at: [0, 0.235, 0.1], size: [0.4, 0.03, 0.04], rot: [0.25, 0, 0] });
   barnacles(b, body, 5, 0, 0.18, -0.08, 0.24, 0.1, 0.22, 1);

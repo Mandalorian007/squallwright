@@ -31,8 +31,8 @@ import { HealthPips } from './health';
 import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
-import { Occlusion, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
-import { Overlays } from './overlays';
+import { Occlusion, previewTouched, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
+import { MARK_LAYER, Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
 import { Terrain } from './terrain';
@@ -165,6 +165,12 @@ export function createRender(ctx: SwCtx): BoardView {
   const playback = new Playback(model);
   const occl = new Occlusion(model, board);
   terrain.fade = occl.tileFade;
+  /** Units the pending preview touches: never faded (units4). Refilled per preview. */
+  const touched = new Set<UnitId>();
+  const keepTouched = (preview: Preview | null): void => {
+    previewTouched(model.units, preview?.state.battle?.units, touched);
+    occl.keepIds = touched.size > 0 ? touched : null;
+  };
   const lights = new Lights();
   lights.ambient.set(AMBIENT);
   lights.sun.direction = [-0.42, -0.7, -0.58];
@@ -738,6 +744,7 @@ export function createRender(ctx: SwCtx): BoardView {
       overlays.resetPreview();
       overlays.setPreview(null);
       health.setPreview(null, model.units);
+      keepTouched(null);
     },
 
     play(events: readonly GameEvent[], state: GameState): number {
@@ -796,7 +803,10 @@ export function createRender(ctx: SwCtx): BoardView {
         terrain.draw(drawer, time, see);
         for (let i = 0; i < terrain.lampCount; i++) lights.points.push(terrain.lamps[i]!);
         drawFlashes();
+        // The marks sit on their own light layer, so the house lamps (layer 1) skip them.
+        drawer.layers = MARK_LAYER;
         overlays.draw(drawer, time);
+        drawer.layers = 1;
         drawUnits();
         lightUnits();
         if (see < 0.5) units.render(frame);
@@ -811,6 +821,8 @@ export function createRender(ctx: SwCtx): BoardView {
       const moved = sel !== selection;
       selection = sel;
       overlays.sel = sel;
+      // A unit the armed ability can target never fades for occlusion (units4).
+      occl.keepTiles = sel && sel.targets.length > 0 ? sel.targets : null;
       if (moved && aimTile) aim();
     },
 
@@ -825,6 +837,7 @@ export function createRender(ctx: SwCtx): BoardView {
     showPreview(preview: Preview | null): void {
       overlays.setPreview(preview);
       health.setPreview(preview, model.units);
+      keepTouched(preview);
     },
 
     setSeeThrough(on: boolean): void {
