@@ -675,7 +675,9 @@ export function createBattleScene(
         : name.startsWith('The ')
           ? `the ${name.slice(4)}`
           : `the ${unitShort(u.def)}`;
-    return `${abilityName(ability)} can't reach ${what}: ${why}. Tap a marked tile, or Cancel.`;
+    // A blocked line's reason is long enough on its own: it fits two lines at 360 px (polish11).
+    const next = why.includes(' in the way ') ? '' : ' Tap a marked tile, or Cancel.';
+    return `${abilityName(ability)} can't reach ${what}: ${why}.${next}`;
   }
 
   function onHover(p: { px: number; py: number } | null) {

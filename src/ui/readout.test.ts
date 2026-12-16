@@ -67,6 +67,24 @@ describe('readPreview', () => {
     expect(won.text).toBe('After this bolt: the battle is won');
   });
 
+  it('a boss win names the boss, as a cleared shore says so (polish11)', () => {
+    const boss = readPreview(
+      prev([
+        { type: 'death', unit: 'B', at: { x: 1, y: 1 }, side: 'drowned', def: 'dredger' },
+        { type: 'battleWon', reason: 'bossDefeated' },
+      ] as GameEvent[]),
+      false,
+      { what: 'bolt' },
+    );
+    expect(boss.text).toBe('Breaks the dredger: battle won');
+    const shore = readPreview(
+      prev([{ type: 'battleWon', reason: 'shoreCleared' } as GameEvent]),
+      false,
+      { what: 'bolt' },
+    );
+    expect(shore.text).toBe('Clears the shore: battle won');
+  });
+
   it('warns on a forecast house hit', () => {
     const r = readPreview(
       prev(

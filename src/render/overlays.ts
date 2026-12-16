@@ -283,6 +283,10 @@ export class Overlays {
   private lastPreview: Preview | null = null;
   /** Units the preview kills, and where: one skull each (fall then death counts once). */
   private readonly dead = new Map<string, Coord>();
+  /** The preview wins the battle: every spawn mark it cancels draws dim (polish11). */
+  private previewWins = false;
+  /** How dim a mark the preview shows will vanish draws (the dying's intent, cancelled marks). */
+  static readonly VANISH_DIM = 0.28;
   /**
    * World point → CSS px on the canvas (the camera's). Null (tests): glyphs are not fitted.
    */
@@ -408,7 +412,10 @@ export class Overlays {
     d.receiveShadow = false;
     this.deploy(d, time);
     this.band(d, time);
+    // A preview that wins the battle cancels every mark (tune10): they draw dim, going.
+    d.dim = this.previewWins ? Overlays.VANISH_DIM : 1;
     this.spawns(d, time);
+    d.dim = 1;
     this.intents(d, time, pulse);
     this.selection(d);
     this.preview(d, time);
@@ -699,7 +706,10 @@ export class Overlays {
       // A Drowned already dying (hit to 0, the death pose, sinking or eaten) threatens no one:
       // its square goes with it, not after its death plays out (ux10, critic9).
       if (u.hp <= 0 || u.pose === 'die' || u.lift < -0.1) continue;
+      // One the preview kills draws its intent dim: the board shows it will not happen.
+      d.dim = this.lastPreview && this.dead.has(u.id) ? Overlays.VANISH_DIM : 1;
       this.intent(d, u, u.intent, time, pulse);
+      d.dim = 1;
     }
     this.badges(d);
   }
@@ -1172,13 +1182,15 @@ export class Overlays {
     this.marks = [];
     this.previewHouses = [];
     this.diff.setPreview(p);
+    this.dead.clear();
+    this.previewWins = false;
     if (!p) return;
+    for (const e of p.events) if (e.type === 'battleWon') this.previewWins = true;
     this.newHits();
     const pos = new Map<string, Coord>();
     for (const u of this.model.units) pos.set(u.id, { x: Math.round(u.x), y: Math.round(u.y) });
     const hp = new Map<string, { hp: number; max: number; before: number }>();
     for (const u of this.model.units) hp.set(u.id, { hp: u.hp, max: u.maxHp, before: u.hp });
-    this.dead.clear();
     for (const e of p.events) this.previewEvent(e, pos, hp);
     // The HP each affected unit loses, as "-N" over its head (above readout's health plate,
     // which blinks the lost pips). A kill gets the cross from its death event instead.

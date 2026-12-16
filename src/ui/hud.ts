@@ -49,6 +49,7 @@ import {
   ABILITY_SHORT,
   ABILITY_TEXT,
   abilityNeed,
+  almanacBand,
   bandLabel,
   coldNote,
   drownedNote,
@@ -57,6 +58,7 @@ import {
   intentWords,
   isBossDef,
   isWright,
+  keepNumbers,
   nextCardLine,
   phaseWords,
   resultPanel,
@@ -330,6 +332,15 @@ interface AbilityButton {
 const ABILITY_DEFS = loadContent().abilities;
 
 /**
+ * The armed panel's short line for an ability that takes the first thing in its line (polish11,
+ * critic10: "range 1–4" promised a beetle past the water). The stat line keeps its numbers.
+ */
+const FIRST_IN_LINE: Readonly<Partial<Record<AbilityId, string>>> = {
+  rime: 'Freezes the first unit or water',
+  draft: 'Pulls the first unit 2 tiles',
+};
+
+/**
  * "Hits 2 · range 1–4", "Range 2–3": the numbers of an ability, from its definition. Short
  * enough for one line of the narrowest landscape column (88 px of 11 px type).
  */
@@ -348,6 +359,8 @@ function abilityStat(a: AbilityId): string {
  * critic9: Draft read "Hits 1 · range 2–4 / Hits 1, pulls 2 tiles"). "Pulls 2 tiles".
  */
 export function aimedShort(a: AbilityId): string {
+  const first = FIRST_IN_LINE[a];
+  if (first) return first;
   const s = ABILITY_SHORT[a];
   const rest = s.replace(/^hits (for )?\d+(,| and)\s*/i, '');
   return rest === s ? s : rest.charAt(0).toUpperCase() + rest.slice(1);
@@ -1270,10 +1283,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return c.wide ? `${WEATHER_NAME[c.kind]} · wide` : WEATHER_NAME[c.kind];
   }
 
-  function wideBand(label: string): string {
-    return label === 'On striped tiles' ? 'On wide stripes' : `${label}, wide`;
-  }
-
   function renderAlmanac(b: BattleState): void {
     const c = b.almanac.current;
     const key = c
@@ -1293,7 +1302,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     flag(almanac, 'none', !c);
     // A wide card says so first, in one phrase (polish7: "The striped lines / · wide" broke
     // across lines in the narrow rail).
-    text(almBand, c ? (c.wide ? wideBand(bandLabel(c)) : bandLabel(c)) : 'Starts turn 1');
+    text(almBand, c ? almanacBand(c) : 'Starts turn 1');
     // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
     const fc = forecastNow?.events;
     text(almFx, c ? weatherEffect(c, b, fc) : 'The Almanac draws at the start of each turn.');
@@ -1551,7 +1560,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     void b;
   }
 
+  /** The battle is won or lost: every battle control is off and looks it (polish11). */
+  const over = (b: BattleState | null): boolean => !!b && (b.phase === 'won' || b.phase === 'lost');
+
   function renderControls(b: BattleState): void {
+    // Rewind read "1 left" under the win banner as if it could still be used (critic10).
+    flag(controls, 'over', over(b));
     disable(undoBtn, undoTarget() === null);
     const r = canRewind();
     disable(rewindBtn, !r);
@@ -1565,7 +1579,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // once; the line under End turn would be the one from before it (qa 15), so it steps aside.
     const fcNow = action ? null : forecast;
     const showFc = fcNow !== null;
-    if (busy) {
+    const ended = over(battle());
+    flag(endBtn, 'over', ended && !busy);
+    if (ended && !busy) {
+      // Won or lost: End turn is off and plain, never the loud bone button (critic10).
+      text(endWord, 'End turn');
+      text(endSub, '');
+      attr(endBtn, 'aria-label', null);
+      attr(endBtn, 'class', 'sw-hb sw-end__btn');
+      flag(endBtn, 'idle', false);
+      disable(endBtn, true);
+    } else if (busy) {
       text(endWord, 'Skip');
       text(endSub, '');
       attr(endBtn, 'aria-label', END_ARIA.skip);
@@ -1615,9 +1639,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       flag(endBtn, 'idle', idle > 0);
       disable(endBtn, !canEnd());
     }
-    text(endFc, fcNow ? fcNow.text : '');
+    text(endFc, fcNow ? keepNumbers(fcNow.text) : '');
     flag(endFc, 'warn', !!fcNow?.warn);
-    show(endFc, showFc && !(landscape() && fcInLine()));
+    show(endFc, showFc && !ended && !(landscape() && fcInLine()));
   }
 
   const portrait = (): boolean => layout.formFactor === 'phone-portrait';
@@ -1677,7 +1701,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     readBody.replaceChildren();
     parts.forEach((p, i) => {
       if (i > 0) readBody.append(h('span', { class: 'sw-read__sep' }, ' · '));
-      readBody.append(h('span', { class: 'sw-read__part', 'data-tone': p.tone }, p.text));
+      readBody.append(
+        h('span', { class: 'sw-read__part', 'data-tone': p.tone }, keepNumbers(p.text)),
+      );
     });
     flag(readout, 'empty', parts.length === 0);
     flag(readout, 'help', isHelp);

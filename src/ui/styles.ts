@@ -34,6 +34,8 @@ const CSS = `
 .sw-hb:disabled { opacity: 0.42; cursor: default; }
 /* A tap on a switched-off command reaches the rail, which says why (input3). */
 .sw-abil button:disabled, .sw-ctl button:disabled { pointer-events: none; }
+/* The battle is over (polish11): its controls fade right back, so none reads as still usable. */
+.sw-ctl[data-over] .sw-hb, .sw-end__btn[data-over] { opacity: 0.22; }
 .sw-abil { pointer-events: auto; }
 /* A press shows at once, before the game answers (input3). */
 .sw-hb:active:not(:disabled), .sw-wcard:active:not(:disabled) { transform: scale(0.96); border-color: var(--sw-bone); }
@@ -126,7 +128,8 @@ ${PL} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; white-space
 ${PP} .sw-glass { height: 100%; width: 92px; padding: 4px 6px; justify-content: center; gap: 3px; }
 ${PP} .sw-glass__mark { height: 18px; min-width: 6px; }
 ${PP} .sw-glass__num { font-size: 16px; }
-${PP} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; }
+${PP} .sw-glass__row { gap: 4px; }
+${PP} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.02em; white-space: nowrap; }
 
 /* ---- Turn and pause ---- */
 .sw-turn { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 0 10px; }
@@ -138,7 +141,7 @@ ${PL} .sw-turn__word { font-size: 10px; letter-spacing: 0.12em; color: var(--sw-
 .sw-turn__sub { margin-left: 0.5em; font-family: var(--sw-font-body); font-weight: 600; font-size: 12px;
   letter-spacing: 0; text-transform: none; color: var(--sw-whitewash); white-space: nowrap; }
 .sw-turn__sub[hidden] { display: none; }
-${PL} .sw-turn__sub { margin: 1px 0 0; font-size: 10px; line-height: 1; white-space: normal; }
+${PL} .sw-turn__sub { margin: 1px 0 0; font-size: 10px; line-height: 1; white-space: nowrap; }
 /* Phone landscape has ~34 px beside Mute and Pause: a boss battle drops the "Turn" word for its
    number over "no limit" (two short lines), so the box never spills (osric9, critic P3). The
    title attribute still says "No turn limit". */

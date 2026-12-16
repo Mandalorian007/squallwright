@@ -7,7 +7,7 @@
 import { settleBattle } from '../rules/run';
 import { cloneGame } from '../rules/state';
 import type { GameEvent, Preview, UnitId } from '../rules/types';
-import { isWright, phaseWords, WRIGHT_IDS, WRIGHT_NAME } from './words';
+import { isBossDef, isWright, phaseWords, unitShort, WRIGHT_IDS, WRIGHT_NAME } from './words';
 
 export type Tone = 'good' | 'bad' | 'plain';
 
@@ -129,6 +129,9 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   const won = ev.some((e) => e.type === 'battleWon');
   // The last Drowned sinks with no mark pending: the battle ends at once (squad8).
   const cleared = ev.some((e) => e.type === 'battleWon' && e.reason === 'shoreCleared');
+  // One wording for a win (polish11): "Clears the shore: battle won", "Breaks the dredger:
+  // battle won", "the battle is won" (holding out to the last turn).
+  const winWords = (): string => (cleared ? 'clears the shore: battle won' : bossWin(ev));
   const houses = p.summary.housesHit;
   const cost = forecast ? 0 : glassCost(p, ctx?.glassNow);
 
@@ -161,10 +164,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     if (hurt.size > 0) parts.push({ text: `${hurt.size} Drowned hurt`, tone: 'good' });
     if (wakes) parts.push({ text: wakes, tone: 'bad' });
     if (won && !lost) {
-      parts.push({
-        text: cleared ? 'shore cleared: battle won' : 'the battle is won',
-        tone: 'good',
-      });
+      parts.push({ text: winWords(), tone: 'good' });
       // The glass the win mends, so "1 house hit" from 4 reads up to the 4 the glass will show.
       const g = forecastGlass(p);
       if (g && g.mended > 0) {
@@ -175,10 +175,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     // What it costs now comes first (truth6): the glass the action itself cracks on Confirm.
     if (cost > 0) parts.push({ text: `costs ${cost} glass now`, tone: 'bad' });
     if (won && !lost) {
-      parts.push({
-        text: cleared ? 'clears the shore: battle won' : 'the battle is won',
-        tone: 'good',
-      });
+      parts.push({ text: winWords(), tone: 'good' });
       // The action's own harm to a wright still reads, even on a win (ux10).
       for (const w of wrightHarm(ev)) parts.push(harmPart(w));
     }
@@ -201,10 +198,11 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   }
 
   // An action that costs glass now leads with that cost, no "After this gust:" before it.
-  // "Clears the shore: battle won" stands alone: it already says what the action does.
+  // "Clears the shore: battle won" stands alone: it already says what the action does, and so
+  // does "Breaks the dredger: battle won".
   const lead = forecast
     ? 'If you end now:'
-    : ctx && cost === 0 && !cleared
+    : ctx && cost === 0 && !(won && !lost && winWords() !== 'the battle is won')
       ? `After this ${ctx.what}:`
       : null;
   const first = parts[0];
@@ -218,6 +216,28 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     text: lead && parts.length > 0 ? `${lead} ${body}` : body,
     warn: houses > 0 || lost,
   };
+}
+
+/**
+ * A boss's fall in the readout's words: "breaks the dredger: battle won". A win with no boss
+ * dying in it (the last turn held) is "the battle is won".
+ */
+function bossWin(ev: readonly GameEvent[]): string {
+  const win = ev.find((e) => e.type === 'battleWon');
+  if (
+    win?.type === 'battleWon' &&
+    (win.reason === 'bossDefeated' || win.reason === 'engineBroken')
+  ) {
+    for (let i = ev.length - 1; i >= 0; i--) {
+      const e = ev[i]!;
+      if (e.type === 'death' && e.side === 'drowned' && isBossDef(e.def)) {
+        const n = unitShort(e.def);
+        return `breaks ${n.startsWith('the ') ? n : `the ${n}`}: battle won`;
+      }
+    }
+    return 'breaks the boss: battle won';
+  }
+  return 'the battle is won';
 }
 
 const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');

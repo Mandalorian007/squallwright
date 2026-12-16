@@ -28,6 +28,12 @@ export class Drawer {
   private heldY = 0;
   private heldTilt = 0;
 
+  /**
+   * Multiplies the alpha and glow of the next meshes (1: as given). The preview sets it under 1
+   * for marks it shows will vanish: a dying Drowned's intent, the marks a won battle cancels.
+   */
+  dim = 1;
+
   /** Whether the next meshes receive the sun's shadow (off for the sea and its fog sheets). */
   set receiveShadow(on: boolean) {
     this.p.receiveShadow = on;
@@ -65,8 +71,8 @@ export class Drawer {
     tint[0] = c[0]!;
     tint[1] = c[1]!;
     tint[2] = c[2]!;
-    tint[3] = (c[3] ?? 1) * alpha;
-    this.p.emissive = emissive;
+    tint[3] = (c[3] ?? 1) * alpha * this.dim;
+    this.p.emissive = emissive * this.dim;
     this.p.castShadow = shadow;
     f.mesh(mesh, mat, this.t, this.p);
   }
@@ -96,8 +102,8 @@ export class Drawer {
     tint[0] = c[0]!;
     tint[1] = c[1]!;
     tint[2] = c[2]!;
-    tint[3] = (c[3] ?? 1) * alpha;
-    this.p.emissive = emissive;
+    tint[3] = (c[3] ?? 1) * alpha * this.dim;
+    this.p.emissive = emissive * this.dim;
     this.p.castShadow = shadow;
     f.mesh(mesh, mat, this.t, this.p);
   }

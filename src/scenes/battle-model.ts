@@ -15,6 +15,7 @@ import type {
   Unit,
   UnitId,
 } from '../rules/types';
+import { unitShort } from '../ui/words';
 
 /** C10 (docs/architecture.md §5), exactly. The scene talks to the controller through this. */
 export interface Controller {
@@ -269,7 +270,9 @@ export interface AbilityRange {
 /**
  * Why `unit`'s `ability` can't be aimed at any of `tiles` (a unit's footprint, or one tile), in
  * a few words for the help line (hud5): "not in a line", "out of range (4)", "too close (2 to
- * 3)", or, in reach but refused by the rules, "blocked" (Rime: "nothing to freeze there").
+ * 3)", or, in reach but refused by the rules, why: Rime and Draft take the first thing in their
+ * line, so a nearer one blocks the line (polish11, critic10: "water in the way stops the frost
+ * first"); Rime finds nothing to freeze on a frozen unit; anything else is "blocked".
  */
 export function reachWhy(
   state: GameState,
@@ -284,17 +287,54 @@ export function reachWhy(
   const off = (d: number) =>
     d > range.max ? d - range.max : d < range.min ? range.min - d + 0.5 : 0;
   let best = Number.POSITIVE_INFINITY;
+  let to: Coord | null = null;
   for (const t of tiles) {
     if (t.x !== u.x && t.y !== u.y) continue;
     const d = Math.abs(t.x - u.x) + Math.abs(t.y - u.y);
-    if (best === Number.POSITIVE_INFINITY || off(d) < off(best)) best = d;
+    if (best === Number.POSITIVE_INFINITY || off(d) < off(best)) {
+      best = d;
+      to = t;
+    }
   }
-  if (best === Number.POSITIVE_INFINITY) return 'not in a line';
+  if (best === Number.POSITIVE_INFINITY || !to) return 'not in a line';
   if (best > range.max) return `out of range (${range.max})`;
   if (best < range.min) {
     return `too close (${range.min === range.max ? range.min : `${range.min} to ${range.max}`})`;
   }
-  return ability === 'rime' ? 'nothing to freeze there' : 'blocked';
+  if (ability === 'rime' || ability === 'draft') {
+    const block = blockerOf(state, u, to, ability === 'rime');
+    if (block)
+      return `${block} in the way ${ability === 'rime' ? 'stops the frost' : 'takes the pull'} first`;
+  }
+  if (ability === 'rime') {
+    const there = unitOn(state, to.x, to.y);
+    return there?.frozen ? 'already frozen' : 'nothing to freeze there';
+  }
+  return 'blocked';
+}
+
+/**
+ * The first thing on the straight line from `u` to `to` (both ends left out) that takes a
+ * first-in-line ability: any unit, or water for Rime (R-4.4). In plain words ("water", "the
+ * shellback", "Osric"), or null when the line is clear.
+ */
+function blockerOf(state: GameState, u: Unit, to: Coord, water: boolean): string | null {
+  const b = state.battle;
+  if (!b) return null;
+  const dx = Math.sign(to.x - u.x);
+  const dy = Math.sign(to.y - u.y);
+  const n = Math.abs(to.x - u.x) + Math.abs(to.y - u.y);
+  for (let k = 1; k < n; k++) {
+    const x = u.x + dx * k;
+    const y = u.y + dy * k;
+    const v = unitOn(state, x, y);
+    if (v && v.id !== u.id) {
+      const name = unitShort(v.def);
+      return v.side === 'wright' || name.startsWith('the ') ? name : `the ${name}`;
+    }
+    if (water && b.tiles[y * b.width + x]?.kind === 'water') return 'water';
+  }
+  return null;
 }
 
 /** The tile a hover or an armed tap points at, as the action it would be (or undefined). */
