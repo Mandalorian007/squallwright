@@ -333,6 +333,33 @@ export function release(file = LOCK_FILE, pid = process.pid) {
   }
 }
 
+/**
+ * Give back whichever slot this process holds. A shared run leaving the first slot while
+ * another still runs in the second moves that run into the first, so the lock file never looks
+ * free to an older copy of this script (which knows nothing of the second slot) while a
+ * browser run is still going.
+ * @param {number} [pid]
+ * @param {string} [file]
+ * @param {(pid: number) => boolean} [isAlive]
+ */
+export function releaseAll(pid = process.pid, file = LOCK_FILE, isAlive = alive) {
+  const second = `${file}.2`;
+  if (readHolder(file)?.pid === pid) {
+    const h2 = readHolder(second);
+    if (h2 && h2.pid !== pid && !staleReason(second, { isAlive })) {
+      writeFileSync(file, JSON.stringify(h2));
+      try {
+        unlinkSync(second);
+      } catch {
+        // It just left too: the moved holder's pid is dead, and the next run takes over.
+      }
+      return;
+    }
+    release(file, pid);
+  }
+  release(second, pid);
+}
+
 const mins = (ms) => `${(ms / 60_000).toFixed(1)} min`;
 const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -360,10 +387,7 @@ let releaseOnExit = false;
 function holdUntilExit() {
   if (releaseOnExit) return;
   releaseOnExit = true;
-  process.on('exit', () => {
-    release();
-    release(SECOND_FILE);
-  });
+  process.on('exit', () => releaseAll());
 }
 
 /**
@@ -492,8 +516,7 @@ export async function runLocked(cmd, args, env = {}) {
     child.on('close', (code) => {
       process.off('SIGINT', onInt);
       process.off('SIGTERM', onTerm);
-      release();
-      release(SECOND_FILE);
+      releaseAll();
       done(code ?? 1);
     });
   });

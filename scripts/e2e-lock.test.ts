@@ -12,6 +12,7 @@ import {
   readHolder,
   readQueue,
   release,
+  releaseAll,
   sharedRun,
   staleReason,
   tryTake,
@@ -175,6 +176,16 @@ describe('e2e lock sharing', () => {
     expect(sharedRun({ env, argv: [...run, 'tests/e2e/hud4.spec.ts'] })).toBe(true);
     expect(sharedRun({ env: { E2E_LOCK_SHARE: '0' }, argv: [...run, 'hud4.spec.ts'] })).toBe(false);
     expect(sharedRun({ env: { E2E_LOCK_SHARE: '1' }, argv: ['node', 'x'] })).toBe(true);
+  });
+
+  it('a shared run leaving the first slot moves the run in the second slot into it', () => {
+    tryTake({ file, pid: 111, isAlive: live, shared: true });
+    tryTake({ file: `${file}.2`, pid: 222, isAlive: live, shared: true });
+    releaseAll(111, file, live);
+    expect(readHolder(file)?.pid).toBe(222);
+    expect(existsSync(`${file}.2`)).toBe(false);
+    releaseAll(222, file, live);
+    expect(existsSync(file)).toBe(false);
   });
 
   it('records a shared holder, which an old-format reader still reads', () => {

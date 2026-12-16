@@ -90,7 +90,22 @@
 - The check runs beside the browser. It is niced, but on a loaded machine it still competes, and per-test times rose a little in after1.
 - `skipPlaybackUntil` also waits for running finite animations. It exposed a latent race in the old daily-play test (the Copy button was measured mid-`tc-rise` at 43.12 px).
 
+### The e2e lock (PM priority, scripts/e2e-lock.mjs)
+- **Queue with priority.** Each waiter writes a ticket to `<lock>.queue/<pid>.json` and takes a free lock only when it is first in line: high, then normal, then low, then by time joined.
+  - Priority comes from `E2E_LOCK_PRIORITY`. Unset, a run from a main checkout is high and a `tests/perf` run is low. Low counts as normal after 15 min.
+  - Waiters with no ticket (Graveward, and lanes that have not merged main yet) keep racing as before and count as normal. The lock file format is unchanged; `shared` is an optional extra field.
+  - Polls run every 1 s, down from 2 s.
+- **`status`** lists the holder, the second slot, and the ticketed queue in order (priority, shared, wait). It also lists untracked waiters with their checkout, found with `ps` and `lsof`.
+- **Two slots (default).** A run that names its spec files, none of them timing specs (perf, music, a11y, fps, frame, timing, soak), is shared. It can run beside one other shared run: the first holds `<lock>`, the second `<lock>.2`.
+  - The gate, whole suites, timing specs, Graveward and old-format holders keep the machine alone. An alone run waits for `<lock>.2` to drain after taking `<lock>`.
+  - A shared run leaving `<lock>` while another is still in `<lock>.2` moves that run into `<lock>`, so older copies never see a free lock mid-run.
+  - Overrides: `E2E_LOCK_SLOTS=1` turns sharing off; `E2E_LOCK_SHARE=1|0` forces it per run.
+- **Measured** under the lock, at load 10–16: battle, hud and hud4 (20 tests) from two checkouts at once, three times.
+  - All 6 runs were green: 120 of 120 tests passed.
+  - Each run took 37–45 s side by side, against 34 s alone. That is about 1.7× the throughput.
+- Verified: 17 unit tests, plus process-level checks with a scratch lock file. Those checks covered priority order (high before normal before low), two shared runs at once, an alone run waiting for both, a shared run arriving behind an alone one, and the hand-off from the second slot to the first.
+- Takes effect for each checkout once it merges main. The integrator's high priority works as soon as main has it.
+
 ### Requests
-- e2e-lock.mjs (owner: PM or tooling): make the queue FIFO with tickets. Today it is a 2 s polling race, so a waiter can lose to newer arrivals for 20–38 min and hit the 40-min cap.
 - Controller lane: `src/game/fake-rules.ts` forecastTurn and applyAction spend about 80% of the soak test in `structuredClone` (CPU profile). Cheaper copies would cut vitest from about 45 s to under 20 s. That time is hidden behind e2e now, so this is low priority.
 - audio3: boss-theme readiness (music.spec) was dropped from this lane by the PM; audio3 rewrote it.
