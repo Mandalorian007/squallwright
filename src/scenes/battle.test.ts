@@ -1,0 +1,301 @@
+import { describe, expect, it, vi } from 'vitest';
+import { loadContent } from '../content';
+import { createRng } from '../rules/rng';
+import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
+import type { Action, GameEvent, GameState } from '../rules/types';
+import {
+  abilitiesOf,
+  highlightOf,
+  NO_SELECTION,
+  reachOf,
+  resolveTap,
+  type Selection,
+  settle,
+} from './battle-model';
+import { EventQueue, groupEvents, type Player } from './event-queue';
+import { eventMismatches } from './event-shadow';
+import { m1Maps, newM1Battle, nextM1, progressLabel } from './flow';
+import { type GestureHandlers, Gestures, HOLD_MS, SLOP } from './gestures';
+import { chooseStubBotAction } from './stubs/bot';
+import { createStubController } from './stubs/controller';
+import { createStubRules } from './stubs/rules';
+
+const content = loadContent();
+const rules = createStubRules(content);
+const sit1 = SITUATIONS.find((s) => s.id === 1)!;
+const best = sit1.lines.find((l) => l.rating === 'best')!;
+const sit1State = (): GameState => ({
+  version: 1,
+  run: null,
+  battle: rules.newBattle(setupOf(sit1, best)),
+});
+const key = (a: Action) => JSON.stringify(a);
+
+describe('battle-model: taps', () => {
+  const s = sit1State();
+  const legal = rules.legalActions(s);
+  const wren = (): Selection => ({ unit: 'wren', ability: null, armed: null });
+
+  it('a tap on a wright selects it; on a Drowned inspects it; on the sea cancels', () => {
+    expect(
+      resolveTap(s, legal, NO_SELECTION, { kind: 'unit', unit: 'wren', x: 2, y: 0 }, 'touch'),
+    ).toMatchObject({
+      kind: 'select',
+      sel: { unit: 'wren' },
+    });
+    expect(
+      resolveTap(s, legal, NO_SELECTION, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch').kind,
+    ).toBe('inspect');
+    expect(resolveTap(s, legal, wren(), null, 'touch')).toMatchObject({
+      kind: 'select',
+      sel: NO_SELECTION,
+    });
+  });
+
+  it('touch moves take two taps on the same tile; mouse moves take one', () => {
+    const tile = { kind: 'tile' as const, x: 4, y: 1 };
+    const osric: Selection = { unit: 'osric', ability: null, armed: null };
+    const first = resolveTap(s, legal, osric, tile, 'touch');
+    expect(first.kind).toBe('arm');
+    if (first.kind !== 'arm') return;
+    expect(key(first.action)).toBe(key({ type: 'move', unit: 'osric', x: 4, y: 1 }));
+    const second = resolveTap(s, legal, first.sel, tile, 'touch');
+    expect(second).toMatchObject({ kind: 'dispatch', action: first.action });
+    expect(resolveTap(s, legal, osric, tile, 'mouse').kind).toBe('dispatch');
+  });
+
+  it('a second tap elsewhere re-arms instead of acting', () => {
+    const osric: Selection = { unit: 'osric', ability: null, armed: null };
+    const first = resolveTap(s, legal, osric, { kind: 'tile', x: 4, y: 1 }, 'touch');
+    if (first.kind !== 'arm') throw new Error('expected arm');
+    const other = resolveTap(s, legal, first.sel, { kind: 'tile', x: 4, y: 2 }, 'touch');
+    expect(other.kind).toBe('arm');
+  });
+
+  it('with an ability chosen, targets arm and act; a non-target drops back to the unit', () => {
+    const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    const r = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
+    expect(r.kind).toBe('arm');
+    if (r.kind === 'arm') expect(key(r.action)).toContain('"ability":"bolt"');
+    const off = resolveTap(s, legal, sel, { kind: 'tile', x: 5, y: 5 }, 'touch');
+    expect(off).toMatchObject({ kind: 'select', sel: { unit: 'wren', ability: null } });
+  });
+
+  it('every action a tap yields is in legal()', () => {
+    const b = s.battle!;
+    const legalKeys = new Set(legal.map(key));
+    for (const unit of ['wren', 'osric', 'hesper']) {
+      for (const ability of [null, ...abilitiesOf(legal, unit)]) {
+        for (let y = 0; y < b.height; y++)
+          for (let x = 0; x < b.width; x++)
+            for (const device of ['touch', 'mouse'] as const) {
+              const sel = { unit, ability, armed: null } as Selection;
+              const r = resolveTap(s, legal, sel, { kind: 'tile', x, y }, device);
+              if (r.kind === 'arm' || r.kind === 'dispatch')
+                expect(legalKeys.has(key(r.action))).toBe(true);
+            }
+      }
+    }
+  });
+
+  it('settle picks the only ability once a wright cannot move', () => {
+    const after = rules.applyAction(s, { type: 'move', unit: 'osric', x: 4, y: 1 }).state;
+    const L = rules.legalActions(after);
+    expect(reachOf(L, 'osric')).toEqual([]);
+    const w = rules.applyAction(after, { type: 'move', unit: 'wren', x: 1, y: 0 }).state;
+    const L2 = rules.legalActions(w);
+    expect(settle(L2, wren())).toMatchObject({ unit: 'wren', ability: 'bolt' });
+    expect(
+      highlightOf(L2, { unit: 'wren', ability: 'bolt', armed: null })?.targets.length,
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe('event queue', () => {
+  const ev = (e: Partial<GameEvent> & { type: GameEvent['type'] }) => e as GameEvent;
+
+  it('groups chain segments of one depth and nothing else', () => {
+    const g = groupEvents([
+      ev({ type: 'strike' }),
+      ev({ type: 'chain', depth: 1 } as never),
+      ev({ type: 'chain', depth: 1 } as never),
+      ev({ type: 'chain', depth: 2 } as never),
+      ev({ type: 'damage' }),
+      ev({ type: 'damage' }),
+    ]);
+    expect(g.map((x) => x.length)).toEqual([1, 2, 1, 1, 1]);
+  });
+
+  function rig(durations: number[]) {
+    const plays: number[] = [];
+    const syncs: number[] = [];
+    let i = 0;
+    const mk = (n: number): Player => ({
+      play: () => {
+        plays.push(n);
+        return n === 0 ? (durations[i++] ?? 0) : 0;
+      },
+      sync: () => syncs.push(n),
+    });
+    const settled = vi.fn();
+    const busy = vi.fn();
+    const q = new EventQueue({ players: [mk(0), mk(1)], onSettled: settled, onBusy: busy });
+    return { q, plays, syncs, settled, busy };
+  }
+
+  it('waits for the longest layer, then syncs every layer once', () => {
+    const { q, syncs, settled, busy } = rig([0.5, 0.25]);
+    const s = sit1State();
+    q.push([ev({ type: 'strike' }), ev({ type: 'death' })], s);
+    expect(q.busy).toBe(true);
+    expect(busy).toHaveBeenCalledWith(true);
+    q.update(0.4);
+    expect(q.pending).toBe(1);
+    q.update(0.2);
+    expect(q.pending).toBe(0);
+    expect(q.busy).toBe(true);
+    q.update(0.2);
+    expect(q.busy).toBe(false);
+    expect(syncs).toEqual([0, 1]);
+    expect(settled).toHaveBeenCalledWith(s, false);
+  });
+
+  it('zero-length groups run in the same tick; an empty push settles at once', () => {
+    const { q, settled } = rig([0, 0, 0]);
+    q.push([ev({ type: 'step' }), ev({ type: 'step' }), ev({ type: 'step' })], sit1State());
+    expect(q.busy).toBe(false);
+    expect(settled).toHaveBeenCalledTimes(1);
+    q.push([], sit1State());
+    expect(settled).toHaveBeenCalledTimes(2);
+  });
+
+  it('skip drops the rest and settles', () => {
+    const { q, plays, settled } = rig([1, 1, 1]);
+    q.push([ev({ type: 'strike' }), ev({ type: 'death' }), ev({ type: 'death' })], sit1State());
+    q.skip();
+    expect(q.busy).toBe(false);
+    expect(plays.length).toBe(2);
+    expect(settled.mock.calls[0]?.[1]).toBe(true);
+  });
+});
+
+describe('gestures', () => {
+  function rig() {
+    const calls: string[] = [];
+    const h: GestureHandlers = {
+      tap: (x, y, k) => calls.push(`tap ${x},${y} ${k}`),
+      hover: (p) => calls.push(p ? 'hover' : 'hover-off'),
+      holdStart: () => calls.push('hold'),
+      holdEnd: () => calls.push('hold-end'),
+      pan: () => calls.push('pan'),
+      zoom: () => calls.push('zoom'),
+    };
+    return { g: new Gestures(h), calls };
+  }
+
+  it('a short still press is a tap', () => {
+    const { g, calls } = rig();
+    g.pointerDown(1, 100, 100, 'touch', 0);
+    g.pointerMove(1, 100 + SLOP - 2, 100, 'touch', 50);
+    g.pointerUp(1, 100 + SLOP - 2, 100, 100);
+    expect(calls).toEqual([`tap ${100 + SLOP - 2},100 touch`]);
+  });
+
+  it('moving past the slop is a drag, never a tap', () => {
+    const { g, calls } = rig();
+    g.pointerDown(1, 100, 100, 'touch', 0);
+    g.pointerMove(1, 100 + SLOP + 1, 100, 'touch', 30);
+    g.pointerMove(1, 100, 100, 'touch', 60);
+    g.pointerUp(1, 100, 100, 90);
+    expect(calls).toEqual(['pan', 'pan']);
+  });
+
+  it('a still press past HOLD_MS is a hold, ended on release, never a tap', () => {
+    const { g, calls } = rig();
+    g.pointerDown(1, 100, 100, 'touch', 0);
+    g.tick(HOLD_MS - 1);
+    expect(calls).toEqual([]);
+    g.tick(HOLD_MS);
+    g.pointerUp(1, 100, 100, HOLD_MS + 200);
+    expect(calls).toEqual(['hold', 'hold-end']);
+  });
+
+  it('two fingers pinch and pan; no tap until every finger is up', () => {
+    const { g, calls } = rig();
+    g.pointerDown(1, 100, 100, 'touch', 0);
+    g.pointerDown(2, 200, 100, 'touch', 10);
+    g.pointerMove(2, 220, 100, 'touch', 20);
+    g.pointerUp(2, 220, 100, 30);
+    g.pointerUp(1, 100, 100, 40);
+    expect(calls).toEqual(['zoom', 'pan']);
+  });
+
+  it('mouse moves with no button hover', () => {
+    const { g, calls } = rig();
+    g.pointerMove(1, 10, 10, 'mouse', 0);
+    g.leave();
+    expect(calls).toEqual(['hover', 'hover-off']);
+  });
+});
+
+describe('stub rules and the event shadow', () => {
+  it("situation 1's best line gives the fixture's result", () => {
+    let s = sit1State();
+    for (const a of best.actions) {
+      const r = rules.applyAction(s, a);
+      expect(eventMismatches(s, r.events, r.state)).toEqual([]);
+      s = r.state;
+    }
+    const b = s.battle!;
+    expect(b.stats.kills).toBe(best.expect.kills);
+    expect(7 - b.glass).toBe(best.expect.glassLost);
+    expect(b.stats.wrightDamage).toBe(best.expect.wrightDamage);
+  });
+
+  it('the shadow catches events that lie', () => {
+    const s = sit1State();
+    const r = rules.applyAction(s, { type: 'move', unit: 'osric', x: 4, y: 1 });
+    expect(eventMismatches(s, [], r.state)).toEqual([expect.stringContaining('osric at (3,2)')]);
+  });
+
+  it('bot battles on every M1 map finish, with events that tell the truth', () => {
+    for (let i = 0; i < m1Maps(content).length; i++) {
+      for (const seed of ['a', 'b']) {
+        const c = createStubController(rules, { initial: newM1Battle(content, rules, i, seed) });
+        const rng = createRng(`bot:${seed}`);
+        let n = 0;
+        while (c.state.battle!.phase === 'deploy' || c.state.battle!.phase === 'player') {
+          const before = c.state;
+          const a = chooseStubBotAction(rules, c.state, rng);
+          expect(c.legal().map(key)).toContain(key(a));
+          const events = c.dispatch(a);
+          expect(eventMismatches(before, events, c.state)).toEqual([]);
+          if (++n > 400) throw new Error('bot battle did not end');
+        }
+      }
+    }
+  });
+});
+
+describe('flow', () => {
+  it('M1 is millrace, one more battle, then the Eye', () => {
+    const maps = m1Maps(content);
+    expect(maps[0]).toBe('millrace');
+    expect(maps[maps.length - 1]).toBe('the-eye');
+    expect(maps.length).toBe(3);
+  });
+
+  it('a clean win carries glass +1 to the next map; the label counts battles', () => {
+    const s = newM1Battle(content, rules, 0, 'x', 5);
+    expect(progressLabel(content, s)).toBe('The Reedwater, battle 1 of 3');
+    const won = structuredClone(s);
+    won.battle!.phase = 'won';
+    const next = nextM1(content, rules, won)!;
+    expect(next.battle!.mapId).toBe(m1Maps(content)[1]);
+    expect(next.battle!.glass).toBe(6);
+    expect(progressLabel(content, next)).toBe('The Reedwater, battle 2 of 3');
+    const last = newM1Battle(content, rules, 2, 'x');
+    last.battle!.phase = 'won';
+    expect(nextM1(content, rules, last)).toBeNull();
+  });
+});

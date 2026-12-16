@@ -67,7 +67,7 @@ export function createStubRules(content: Content): RulesApi {
       return this.b.tiles[y * this.b.width + x]!;
     }
     unitAt(x: number, y: number): Unit | undefined {
-      return this.b.units.find((u) => u.x === x && u.y === y);
+      return this.b.units.find((u) => x >= u.x && x < u.x + u.size && y >= u.y && y < u.y + u.size);
     }
     def(u: Unit) {
       return content.units[u.def]!;
@@ -128,8 +128,17 @@ export function createStubRules(content: Content): RulesApi {
     kill(u: Unit) {
       this.b.units = this.b.units.filter((v) => v !== u);
       this.ev.push({ type: 'death', unit: u.id, at: { x: u.x, y: u.y }, side: u.side, def: u.def });
-      if (u.side === 'drowned') this.b.stats.kills++;
-      else {
+      if (u.side === 'drowned') {
+        this.b.stats.kills++;
+        // Boss battles (turnLimit 0): won when no boss is left (R-12.3; the Engine is not stubbed).
+        const boss = (v: Unit) => content.units[v.def]?.boss === true;
+        if (this.b.turnLimit === 0 && boss(u) && !this.b.units.some(boss) && !this.over) {
+          this.b.phase = 'won';
+          this.b.result = { outcome: 'won', reason: 'bossDefeated' };
+          this.b.turnStart = null;
+          this.ev.push({ type: 'battleWon', reason: 'bossDefeated' });
+        }
+      } else {
         this.b.stats.wrightsDown++;
         this.ev.push({ type: 'wrightDown', unit: u.id });
         if (!this.b.units.some((v) => v.side === 'wright')) this.lose('wrightsDown');
@@ -821,7 +830,7 @@ export function createStubRules(content: Content): RulesApi {
         w.ev.push({ type: 'cast', unit: u.id, ability: action.ability, target: t, dir });
         if (action.ability === 'bolt') w.strike(t, 2, 'bolt');
         else if (action.ability === 'gust') {
-          const steps = b.upgrades.includes('squall') ? 2 : 1;
+          const steps = b.upgrades.includes('headwind') ? 2 : 1;
           for (let k = 3; k >= 1; k--) {
             const v = w.unitAt(u.x + DV[dir].x * k, u.y + DV[dir].y * k);
             if (v && !w.over) w.forced(v, dir, steps, 'gust');

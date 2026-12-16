@@ -2,7 +2,7 @@
  * The one place the battle scene gets its collaborators. Phase B swaps each STUB line for the
  * real lane's export as it lands on main, then deletes the stub file (docs/workstreams/battle.md).
  *
- *   loadContent        content lane   src/content/index.ts      STUB
+ *   loadContent        content lane   src/content/index.ts      real (merged)
  *   createRules        rules-core     src/rules/index.ts        STUB
  *   createController   controller     src/game/controller/      STUB
  *   chooseBotAction    controller     src/game/controller/      STUB
@@ -13,13 +13,13 @@
  *   createAudio        audio          src/audio/index.ts        STUB
  */
 
+import { loadContent } from '../content';
 import type { CreateAudio, CreateFx, CreateRender, CreateUi } from '../game/view';
 import type { RngState } from '../rules/rng';
 import type { Action, Content, GameState, RulesApi } from '../rules/types';
 import type { Controller } from './battle-model';
 import { createStubAudio } from './stubs/audio';
 import { chooseStubBotAction } from './stubs/bot';
-import { loadStubContent } from './stubs/content';
 import { createStubController } from './stubs/controller';
 import { createStubFx } from './stubs/fx';
 import { createStubRender } from './stubs/render';
@@ -41,7 +41,7 @@ export interface BattleDeps {
 }
 
 export const DEPS: BattleDeps = {
-  loadContent: loadStubContent,
+  loadContent,
   createRules: createStubRules,
   createController: createStubController,
   chooseBotAction: chooseStubBotAction,
