@@ -65,3 +65,32 @@ A phone is the primary target. Desktop is supported but secondary.
 - **Name clash (Q-5):** Osric's "Squall" upgrade is renamed **Headwind**. "Squall" means only the weather card.
 - **Bosses (Q-7):** the bosses (Dredger, Anchor, Choir) are proposed by a lane in M3, and the PM decides. The user playtests.
 - **Defaults confirmed:** D-011's defaults for Q-3, Q-4 and Q-6 now stand as decisions.
+
+## D-014 · Designed for short phone sessions (2026-12-15, user: "phone first means design… shorter sessions")
+The phone player is the player we design for. A session is one battle.
+- **Battle length:** a battle must fit in about 5 minutes. Playtests that run past 6 minutes are a design bug, to be fixed with fewer turns, fewer units or a smaller board footprint. Do not fix them by speeding up animations.
+- **Fast pacing:** animations stay readable but quick, about 2 to 4 seconds of event playback per player turn. Skip is always available, and the "Drowned act" phase gets a 2× speed option in pause.
+- **Every battle ends at a clean stop:** the result screen is a natural place to quit. The run saves itself; quitting from anywhere and resuming loses nothing (C8). The title shows **Continue · Reedwater, battle 2 of 3** as its first button.
+- **A full run (10 battles, D-013) is played over several sittings,** not one. Between battles, choices are a single screen each: reward, upgrade and route. There are no long menus.
+- **Daily Squall is one battle:** a single seeded battle of about 5 minutes is the ideal phone check-in. It moves up from M3 polish to M2 scope.
+- **Teach in play, not in text:** the first battle is the tutorial (situation 1 shapes map 1), with at most one line of help on screen at a time.
+- **No session-length timers or pressure:** the player sets the pace. The game never punishes a long pause.
+
+## D-015 · Content contract additions (2026-12-15, content lane requests)
+- `UpgradeId` `'squall'` is renamed to `'headwind'` (D-013). The weather card kind `squall` and strike source `squall` are unchanged.
+- `UnitDef.freezable?: boolean`: an absent value means freezable. The Engine sets `false` (R-11: "can't be frozen"). rules-core reads this flag and never keys on the unit id.
+- `MapDef` gains the optional `enemyPool`, `deck` and `blurb` fields. `enemyPool` and `deck` use the same shape as `BattleSetup`'s overrides, and the content lane's `setupForMap` passes them through. A map overrides its region.
+- The Maelstrom map (`the-eye`, kind `final`) stands in as Reedwater's boss until the Bay region exists (M3).
+
+## D-016 · Audio mixer persistence (2026-12-15, audio lane proposal)
+The audio layer saves its own mixer state (mute and levels) through the engine save store under its own key. `engine.ts` stays unchanged. Audio pauses on `onBackground` once mobile-shell lands. Player-facing mute and volume controls go in the hud's pause panel.
+
+## D-017 · Controller cache and save shape (2026-12-15, controller lane proposals)
+- Controller caches are keyed by the state object's identity, not by `battle.seq` alone, because `seq` repeats after `undoMove` and `rewind`. Architecture §5 is amended to match.
+- The save check is deliberately loose: a version match plus "state is an object". Anything that fails is discarded with a dev warning, and the game never crashes on a bad save.
+- The 200-battle bot soak runs in `pnpm check`, which takes about 20 seconds. If real rules make it slower than 60 seconds, split it into a `pnpm soak` script that the gate runs.
+
+## D-018 · Installed-app shell (2026-12-15, mobile-shell lane proposals)
+- The manifest `orientation` is `any`, not `landscape`. An installed app would hard-lock the orientation, and D-012 requires portrait to be playable. The layout itself prefers landscape.
+- iOS home-screen icon: the build may rasterize the code-drawn SVG icon to a PNG at build time, as a build output only, never a file committed to the repo. That is consistent with "all art is procedural". Deferred to M2 polish.
+- Save slots: a discarded run writes `{ state: null }`. Callers check for a saved run with `savedRun(runSave)` and never test for the key's presence.

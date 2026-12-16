@@ -77,6 +77,7 @@ Ports come from `tests/e2e/ports.ts`:
 | Spec | Server | Covers |
 |---|---|---|
 | `smoke.spec.ts` | preview + dev | See the list below. |
+| `mobile.spec.ts` | preview + dev | Phone viewports (844×390, 667×375, 390×844, touch, DPR 3): no page scroll or zoom, canvas fills, safe-area insets, manifest served, lifecycle hooks (D-012). |
 
 `smoke.spec.ts` covers:
 - The title boots with a version stamp, the boot splash gone, and no `__sw`.
