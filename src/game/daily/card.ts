@@ -60,12 +60,6 @@ export interface DailyCard {
   dispose(): void;
 }
 
-/**
- * Shown when no copy route worked and the text is selected for the player instead. `text.daily`
- * has no key for it yet (hud3 Requests: `daily.manual`); this stands in until it lands.
- */
-const MANUAL_COPY = 'Select the text to copy it.';
-
 const count = (line: string, n: number) => line.replace('{n}', String(n));
 
 /** The streak line from `text.daily.streak`, plus the tries when there was more than one. */
@@ -151,7 +145,7 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     void copy(text).then((how) => {
       if (!alive) return;
       if (how === 'manual') {
-        note.textContent = MANUAL_COPY;
+        note.textContent = w.manual;
         const range = doc.createRange();
         range.selectNodeContents(share);
         const sel = doc.getSelection();

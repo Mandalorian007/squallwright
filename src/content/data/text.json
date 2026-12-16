@@ -270,6 +270,7 @@
     },
     "share": "Copy",
     "copied": "Copied.",
+    "manual": "Select the text to copy it.",
     "retry": "Play it again",
     "done": "Today is logged. A new squall blows in at midnight UTC."
   }

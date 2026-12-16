@@ -523,6 +523,7 @@ function checkScreens(c: Check, text: Obj): void {
     'streak',
     'share',
     'copied',
+    'manual',
     'retry',
     'done',
   ]);
@@ -543,6 +544,7 @@ function checkScreens(c: Check, text: Obj): void {
         c.fail(p, counted ? 'must carry {n} for the count' : 'has no count: drop {n}');
     }
   c.label(daily.share, 'text.daily.share');
+  c.copy(daily.manual, 'text.daily.manual');
   c.copy(daily.copied, 'text.daily.copied');
   c.label(daily.retry, 'text.daily.retry');
   c.copy(daily.done, 'text.daily.done');

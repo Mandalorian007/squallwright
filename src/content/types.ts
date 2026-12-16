@@ -155,6 +155,8 @@ export interface DailyText {
   share: string;
   /** Shown after a copy. */
   copied: string;
+  /** Shown when no copy route worked and the text is selected instead. */
+  manual: string;
   /** Button: play today's squall again. */
   retry: string;
   /** Today is finished. */
