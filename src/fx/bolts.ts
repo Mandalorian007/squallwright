@@ -17,7 +17,7 @@ const CHARGE = C.charge;
  * A bolt struck inside the flash gap (the sky flash is held, not restarted) burns at this much of
  * full: still plainly a bolt, but it adds no fresh flash to its corner of the screen (WCAG 2.3.1).
  */
-const HELD = 0.35;
+const HELD = 0.15;
 
 export class Bolts {
   private readonly pool: Lightning[] = [];

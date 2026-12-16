@@ -5,7 +5,7 @@
  *
  * - The envelope is a smooth decay, `peak · (1 − a)²` over `FLASH_TIME` (no flicker: the
  *   engine's `lightningFlash` has a `cos 40a` term, ~6 Hz inside each strike).
- * - A flash may start only `FLASH_GAP` (0.34 s) after the previous onset, so at most three
+ * - A flash may start only `FLASH_GAP` (0.5 s) after the previous onset, so at most two
  *   start in any second. A strike inside the gap extends the running flash instead: the light
  *   holds at its current level and decays again from there, but never rises.
  * - `scale` (reduced motion: `motionScale(0.5)`) multiplies the whole envelope.
@@ -15,8 +15,12 @@
 
 /** Seconds a flash takes to die away. */
 export const FLASH_TIME = 0.45;
-/** The least time between two flash onsets: 1 / 0.34 s < 3 flashes per second. */
-export const FLASH_GAP = 0.34;
+/**
+ * The least time between two flash onsets. 0.34 s alone would allow three a second; 0.5 s holds
+ * the sky to two, leaving room under WCAG's three for a local rise (a held bolt, sparks) that
+ * the measured area sees but the governor does not.
+ */
+export const FLASH_GAP = 0.5;
 
 export class Flash {
   /** Seconds since the last onset. */
