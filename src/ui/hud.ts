@@ -601,9 +601,23 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       'div',
       { class: 'sw-panel' },
       h('h2', { class: 'sw-panel__title' }, 'Paused'),
-      h('div', { class: 'sw-seg' }, h('span', { class: 'sw-seg__label' }, 'Drowned act'), one, two),
-      ...sound,
-      h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),
+      h(
+        'div',
+        { class: 'sw-pause' },
+        h(
+          'div',
+          { class: 'sw-pause__col' },
+          h(
+            'div',
+            { class: 'sw-seg' },
+            h('span', { class: 'sw-seg__label' }, 'Drowned act'),
+            one,
+            two,
+          ),
+          ...sound.slice(0, 1),
+        ),
+        sound.length > 1 ? h('div', { class: 'sw-pause__col' }, ...sound.slice(1)) : '',
+      ),
       h(
         'div',
         { class: 'sw-panel__row' },
@@ -627,6 +641,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           'Quit to title',
         ),
       ),
+      h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),
     );
     panel = ui.stack.push({
       content,

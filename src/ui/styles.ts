@@ -33,8 +33,10 @@ const CSS = `
 .sw-hb:disabled { opacity: 0.42; cursor: default; }
 .sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 1px; }
 .sw-hb[aria-pressed="true"] { border-color: var(--sw-lamp); box-shadow: inset 0 0 0 1px var(--sw-lamp); }
-.sw-hb--primary { background: var(--sw-lamp); color: var(--sw-outline); border-color: var(--sw-lamp); }
-.sw-hb--warn { background: var(--sw-deep-sea); color: var(--sw-lamp); border-color: var(--sw-lamp); }
+.sw-hud [hidden], .sw-panel [hidden] { display: none !important; }
+/* Primary is bone, not lamp: lamp is the houses' light (design.md, three lights only). */
+.sw-hb.sw-hb--primary { background: var(--sw-bone); color: var(--sw-outline); border-color: var(--sw-bone); }
+.sw-hb.sw-hb--warn { background: var(--sw-deep-sea); color: var(--sw-lamp); border-color: var(--sw-lamp); }
 .sw-hb--ghost { background: transparent; border-color: var(--sw-slate); }
 .sw-hb svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; }
@@ -166,13 +168,16 @@ ${PP} .sw-abtn { flex: 1 1 0; min-width: 0; padding: 2px 6px; min-height: 44px; 
 ${PP} .sw-abtn__name { font-size: 15px; }
 ${PP} .sw-abtn__text { display: none; }
 ${PP} .sw-abil__cancel { width: 44px; flex: none; padding: 0; }
+${PP} .sw-abil__cancel-word { display: none; }
 .sw-abil__hint { font-size: 12px; color: ${MUTED}; line-height: 1.3; align-self: center; }
 
 /* ---- Undo, rewind, end turn ---- */
 .sw-ctl { display: flex; gap: 6px; }
 .sw-ctl .sw-hb { flex: 1 1 0; font-size: 14px; padding: 2px 6px; }
 .sw-ctl__sub { font-family: var(--sw-font-body); font-weight: 400; font-size: 11px; color: ${MUTED}; }
-.sw-ctl__lines { display: flex; flex-direction: column; align-items: flex-start; }
+.sw-ctl__lines { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+${PL} .sw-ctl .sw-hb { font-size: 13px; gap: 3px; padding: 2px 4px; }
+${PL} .sw-ctl .sw-glyph { width: 18px; height: 18px; }
 ${PP} .sw-ctl { gap: 4px; height: 100%; }
 ${PP} .sw-ctl .sw-hb { width: 44px; flex: none; padding: 0; }
 ${PP} .sw-ctl__lines { display: none; }
@@ -241,6 +246,11 @@ ${PHONE} .sw-insp__line { font-size: 12px; }
 .sw-seg__label { flex: 1 1 auto; font-size: 14px; }
 .sw-vol { flex: 0 1 180px; min-width: 120px; min-height: 44px; accent-color: var(--sw-bone); cursor: pointer; }
 ${PHONE} .sw-panel { gap: 8px; }
+.sw-pause { display: grid; grid-template-columns: 1fr; gap: 8px 20px; }
+.sw-pause__col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+${PL} .sw-pause { grid-template-columns: 1fr 1fr; }
+${PL} .sw-panel:has(.sw-pause) { max-width: 600px; }
+${PL} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__stats dd { font-size: 17px; }
 `;
