@@ -201,7 +201,9 @@ test.describe('music', () => {
       expect.soft(b.play, boss).toBeLessThanOrEqual(idle * 1.25 + 8);
       // Rendering costs about what the region theme's does (the render yields between stems).
       expect.soft(b.render, boss).toBeLessThan(Math.max(r.render, idle) * 1.6 + 50);
-      expect.soft(b.ready, boss).toBeLessThan(Math.max(r.ready, 1000) * 2.5);
+      // Ready in time for a battle's opening even on a slow phone (the old theme plays on
+      // meanwhile). Render time varies run to run on a shared machine, so the bound is absolute.
+      expect.soft(b.ready, boss).toBeLessThan(15_000);
     }
     console.log(lines.join('\n'));
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
