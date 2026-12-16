@@ -658,7 +658,8 @@ function makeApi(): RulesApi {
         }
       }
       const ts = b.turnStart;
-      if (b.rewindsLeft > 0 && ts && JSON.stringify(ts) !== JSON.stringify(snapshot(b))) {
+      // Something happened since the turn started: every move and ability bumps seq.
+      if (b.rewindsLeft > 0 && ts && b.seq > ts.seq) {
         out.push({ type: 'rewind' });
       }
       out.push({ type: 'endTurn' });
@@ -686,12 +687,13 @@ function makeApi(): RulesApi {
     const ev: GameEvent[] = [];
     const b = s.battle;
     try {
-      if (b) applyBattle(b, ev, action);
+      if (b && b.phase !== 'won' && b.phase !== 'lost') applyBattle(b, ev, action);
       else applyRun(s, ev, action);
     } catch (e) {
       if (!(e instanceof BattleOver)) throw e;
     }
-    if (b && s.run && (b.phase === 'won' || b.phase === 'lost')) {
+    const wasLive = state.battle?.phase === 'deploy' || state.battle?.phase === 'player';
+    if (b && s.run && wasLive && (b.phase === 'won' || b.phase === 'lost')) {
       s.run.glass = b.glass;
       s.run.stage = b.phase === 'won' ? 'reward' : 'lost';
       s.run.totals.kills += b.stats.kills;

@@ -1,6 +1,7 @@
 // A seeded bot (wave 1 brief, item 4): plays legal actions with simple sense. It prefers kills and
-// damage to the Drowned, refuses house hits and hurting its own wrights, blocks spawn marks when
-// it can, and otherwise wanders. Used by the soak test and by `?bot=1`.
+// damage to the Drowned, avoids house hits and hurting its own wrights (now, and in the coming
+// Drowned turn, read from the forecast), blocks spawn marks when it can, and otherwise wanders.
+// Used by the soak test and by `?bot=1`.
 //
 // It is stateless: every call looks at the state, so it can pick up any battle at any point. All
 // its choices come from `rng` (advanced in place) and the rules' own previews, so the same state
@@ -41,6 +42,34 @@ export function scorePreview(before: BattleState, p: Preview): number {
 const onMark = (b: BattleState, x: number, y: number) =>
   b.spawns.some((m) => m.x === x && m.y === y);
 
+/**
+ * What the coming Drowned turn will cost if the turn ended in `state` (from `forecastTurn`):
+ * house hits, wright damage, wrights down, a loss. 0 outside the player phase.
+ */
+export function threatOf(rules: RulesApi, state: GameState): number {
+  if (state.battle?.phase !== 'player') return 0;
+  const f = rules.forecastTurn(state);
+  const s = f.summary;
+  const lost = f.state.battle?.phase === 'lost' ? 1000 : 0;
+  return 25 * s.housesHit + 6 * s.wrightDamage + 40 * s.wrightsDown + lost;
+}
+
+/**
+ * How good an action is for the wrights: its own result (scorePreview) plus how much it lowers
+ * the coming turn's threat. Positive: worth doing.
+ */
+export function scoreAction(
+  rules: RulesApi,
+  state: GameState,
+  action: Action,
+  baseThreat = threatOf(rules, state),
+): { score: number; preview: Preview } {
+  const preview = rules.previewAction(state, action);
+  const b = state.battle as BattleState;
+  const score = scorePreview(b, preview) + baseThreat - threatOf(rules, preview.state);
+  return { score, preview };
+}
+
 /** Best positive ability among `actions` for the state, with its score; ties broken by rng. */
 function bestAbility(
   rules: RulesApi,
@@ -48,12 +77,14 @@ function bestAbility(
   actions: Action[],
   rng: RngState,
 ): { action: Action; score: number } | null {
-  const b = state.battle as BattleState;
+  const base = threatOf(rules, state);
   let best: { action: Action; score: number } | null = null;
   for (const a of actions) {
     if (a.type !== 'ability') continue;
-    const score = scorePreview(b, rules.previewAction(state, a)) + nextFloat(rng) * 0.01;
-    if (score > 0 && (!best || score > best.score)) best = { action: a, score };
+    const raw = scoreAction(rules, state, a, base).score;
+    if (raw <= 0) continue;
+    const score = raw + nextFloat(rng) * 0.01;
+    if (!best || score > best.score) best = { action: a, score };
   }
   return best;
 }
@@ -105,16 +136,17 @@ export function chooseBotAction(
     if (!u || u.moved) continue;
     const moves = legal.filter((a) => a.type === 'move' && a.unit === unit);
     if (!moves.length) continue;
+    const base = threatOf(rules, state);
     let best: { action: Action; score: number } | null = null;
     for (let i = 0; i < samples; i++) {
       const m = pick(moves);
       if (m.type !== 'move') continue;
-      const p = rules.previewAction(state, m);
-      let score = scorePreview(b, p) + (onMark(b, m.x, m.y) && u.hp > 1 ? 3 : 0);
+      const { score: own, preview } = scoreAction(rules, state, m, base);
+      let score = own + (onMark(b, m.x, m.y) && u.hp > 1 ? 8 : 0);
       const next = rules
-        .legalActions(p.state)
+        .legalActions(preview.state)
         .filter((a) => a.type === 'ability' && a.unit === unit);
-      const follow = bestAbility(rules, p.state, next, rng);
+      const follow = bestAbility(rules, preview.state, next, rng);
       if (follow) score += follow.score;
       score += nextFloat(rng) * 0.01;
       if (!best || score > best.score) best = { action: m, score };
