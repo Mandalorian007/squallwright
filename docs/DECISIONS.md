@@ -278,3 +278,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - A disabled ability says what it needs (e.g. "Needs a target in a line within 4").
   - While an ability waits for Confirm, the button warns "Can't undo".
   - The loss modal's button reads "See the run", the battle result says "Houses hit" (not "Glass lost"), and the Daily card says "Houses untouched".
+- **Generous taps (tap4, amends D-012):** when the ray finds no unit and no lit tile, a tap within 22 px of a lit tile or a unit's body picks it, lit tiles first. Inside the inner half of a bare tile only a direct hit counts. Off the board, the nearest tile within 44 px picks it.
+- **Aim zoom on every phone (tap4, amends board5's portrait aim zoom):** a touch select zooms (up to 1.5) whenever the zoom-1 tile is under 44 px high, in landscape and portrait. The wright and her lit tiles stay on screen and clear of the HUD; every unit and house stays clear of the HUD or goes off screen. Below 1.12 it doesn't zoom.
+- **HUD keepout from the DOM (tap4):** the camera's HUD keepout is read from the DOM. Every widget that can cover the board carries `.sw-hud` or `.sw-float`.
+- **Portrait pitch (tap4, amends readout's 45°):** phone portrait may pitch up to 56°.
