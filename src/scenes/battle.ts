@@ -364,6 +364,9 @@ export function createBattleScene(
   // The cue on screen arrived with the last change: a note keeps the line until the next tap.
   let cueFresh = false;
 
+  // The select zoom is on: dropping the selection undoes it.
+  let selectZoomed = false;
+
   function applySelection(next: Selection, focus = true) {
     const was = sel.unit;
     sel = next;
@@ -379,7 +382,15 @@ export function createBattleScene(
     // under the pointer would move the next click.
     if (focus && sel.unit && sel.unit !== was && lastDevice !== 'mouse') {
       const u = unitById(state(), sel.unit);
-      if (u) render.camera.focus({ x: u.x, y: u.y }, 1.5);
+      if (u) {
+        render.camera.focus({ x: u.x, y: u.y }, 1.5);
+        selectZoomed = true;
+      }
+    } else if (selectZoomed && !sel.unit) {
+      // The wright is done or put down: give the whole board back, so the prompt that names
+      // the next wright points at one the player can see (input3; portrait crops the sides).
+      render.camera.focus(null);
+      selectZoomed = false;
     }
   }
 
