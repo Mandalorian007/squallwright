@@ -63,13 +63,18 @@
   ],
   "units": [
     {
-      "def": "maelstrom",
+      "def": "anchor",
       "x": 3,
       "y": 3
+    },
+    {
+      "def": "beetle",
+      "x": 5,
+      "y": 1
     }
   ],
-  "spawnSchedule": [0],
+  "spawnSchedule": [1, 1, 0],
   "turnLimit": 0,
-  "blurb": "The Maelstrom turns in the blowhole. The wind feeds it whatever stands in its way.",
-  "teaches": "The Maelstrom on a windy headland: gusts carry anything near it into its ring and mouth, wrights included. It fights alone (lightened for the run, D-024), so the danger is the wind and the Engine, not a crowd."
+  "blurb": "The Anchor holds fast in the blowhole. Its chain drags whatever it catches back to the cliff.",
+  "teaches": "The Anchor never moves and can't be pushed. Each turn its chain runs out along one line and catches the first thing on it: a house is hit, a unit is dragged two tiles back toward it, and a unit dragged into the Anchor hurts it. Put something in the chain's way, best a Drowned."
 }

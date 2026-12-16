@@ -101,15 +101,21 @@ export type Intent =
   | { kind: 'melee'; dx: number; dy: number; damage: number }
   /** Lob at a fixed tile. Does not move with the unit. */
   | { kind: 'lob'; x: number; y: number; damage: number }
-  /** Flood the 2x2 with top-left (x,y). Fixed. */
-  | { kind: 'flood'; x: number; y: number }
+  /**
+   * Flood the 2x2 with top-left (x,y). Fixed. `frost` (the Choir, R-12.x proposal): the 2x2 is
+   * sung cold instead: water becomes ice and units on that water freeze. Houses are untouched.
+   */
+  | { kind: 'flood'; x: number; y: number; frost?: boolean }
   /** Maelstrom eye: eat every unit in the ring around the footprint. */
   | { kind: 'pull' }
   /**
    * A straight line of `length` tiles starting next to the unit in `dir` (relative, moves with
-   * the unit). `dig` turns ground in the line to water (Dredger).
+   * the unit; a size-2 unit's line runs from its edge on the side it faces, along its top row or
+   * left column). `dig` turns ground in the line to water (Dredger). `drag` (the Anchor's chain):
+   * the line catches only the first unit or house on it; a house is hit, a unit takes `damage` and
+   * is dragged `drag` tiles back toward the Anchor (R-6, cause `drag`).
    */
-  | { kind: 'line'; dir: Dir; length: number; damage: number; dig: boolean }
+  | { kind: 'line'; dir: Dir; length: number; damage: number; dig: boolean; drag?: number }
   /** Lightning strikes on fixed tiles (the Engine). Each strike chains (R-7). */
   | { kind: 'strikes'; tiles: Coord[]; damage: number };
 
@@ -313,7 +319,7 @@ export type DamageSource =
   | 'attack' // a Drowned's melee/lob/line hit
   | 'spawnBlock';
 
-export type Cause = 'move' | 'gust' | 'crosswind' | 'draft' | 'weather' | 'slide';
+export type Cause = 'move' | 'gust' | 'crosswind' | 'draft' | 'weather' | 'slide' | 'drag';
 
 export type BattleStep =
   'deploy' | 'telegraph' | 'almanac' | 'player' | 'weather' | 'drowned' | 'surface' | 'roundEnd';
@@ -432,9 +438,11 @@ export interface Preview extends ApplyResult {
 export type AttackDef =
   | { kind: 'melee'; damage: number }
   | { kind: 'lob'; damage: number; minRange: number; maxRange: number }
-  | { kind: 'flood'; size: 2; reach: number }
+  /** `frost`: the Choir sings flood on odd turns and frost on even turns (R-12.x proposal). */
+  | { kind: 'flood'; size: 2; reach: number; frost?: boolean }
   | { kind: 'pull' }
-  | { kind: 'line'; length: number; damage: number; dig: boolean }
+  /** `drag`: the Anchor's chain catches the first thing on the line and drags it (R-12.x). */
+  | { kind: 'line'; length: number; damage: number; dig: boolean; drag?: number }
   | { kind: 'strikes'; count: number; damage: number }
   | { kind: 'none' };
 
@@ -458,6 +466,11 @@ export interface UnitDef {
   drinksLightning: boolean;
   /** Rime can freeze it. Absent means true; the Engine sets false (R-11, D-015). */
   freezable?: boolean;
+  /**
+   * A boss whose footprint conducts like the tile under it (the Dredger, the Choir): chains reach
+   * it and run on through it. Absent means false (R-7.3). R-12.x proposal.
+   */
+  conductive?: boolean;
   attack: AttackDef;
   /** Wrights: their abilities. */
   abilities: AbilityId[];

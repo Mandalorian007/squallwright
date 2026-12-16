@@ -181,3 +181,17 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - The guild's records have four pages; the fourth comes from the final.
   - A tutorial cue is one sentence of at most 12 words and 75 characters, enforced by the validator.
 - **Title backdrop (title-art):** `mountTitleBackdrop(ctx, opts?)` returns `{ update, render, dispose, ready }`. The engine only updates the top scene, so the title scene passes update and render through to it (P-title-art-1).
+
+## D-026: the region bosses (M3)
+- The Dredger (mill-dam), the Anchor (blowhole) and the Choir (still-pool) are accepted as specified in docs/workstreams/bosses.md (R-12.x proposals). They are folded into docs/rules.md at the next rules pass.
+- Contract changes, all additive:
+  - `UnitDef.conductive?`, which only bosses may use. A unit with it conducts like the tile under it, an exception to R-7.3.
+  - `frost?` on flood attacks and intents.
+  - `drag?` on line attacks and intents.
+  - `Cause` gains `'drag'`.
+- Balance: the route target (45–65%) binds. Region bosses sit at 93–99% from a full glass, because runs reach them with 3–5 glass left; the real route wins 51% (300 seeds). Bosses now end most lost runs (87 of 147), as D-022 wants.
+- Until the board draws the drag lane and the frost flood (board3), the new intents are not fully shown. No playtest link goes out until they are.
+- **Runs (runwire):**
+  - PD-RW1: the tutorial teaches the run's first battle, whatever map it drew.
+  - PD-RW2: reaching an end screen empties the save.
+  - Old M1 single-battle saves play out and then return to the title; they are not migrated.

@@ -1,27 +1,37 @@
 /**
- * Boot: the engine, then the scene stack, which opens the title (Start goes to the battle).
+ * Boot: the engine, then the scene stack, which opens the title.
+ *
+ * The game between scenes (R-14, D-024):
+ *   title, New run: the run scene (choose a region), then its battle, then the run scene again
+ *   (reward, the core, the next region), and so on to the run's end, won or lost, then the title.
+ *   Continue opens the saved state where it is: the battle mid-fight, else the run scene.
+ *   The Daily Squall is one battle from the title and back (no run, no save).
+ * Each scene gets the state from the one before; the run slot mirrors it after every action.
  *
  * Without WebGPU the engine shows its unsupported screen (which names the browsers that work),
  * restyled in the game's palette by game/styles.ts, and nothing else runs.
  *
  * Dev routes (inert in production builds; game/routes.ts):
- *   ?scene=<name>      `title`, `battle`, or `scenes/dev/<name>.ts` (each lane adds its own;
- *                      no registration)
- *   ?seed=<n>          the battle's seed
+ *   ?scene=<name>      `title`, `battle` (the saved battle, else a new run's first Reedwater
+ *                      battle), or `scenes/dev/<name>.ts` (each lane adds its own; no registration)
+ *   ?seed=<n>          the run's seed (`seed-<n>`), for New run and `?scene=battle`
  *   ?situation=<1-9>   a rules situation for the battle, from its start
- *   ?bot=1             the controller's bot plays the battle (read here; not in game/routes.ts)
+ *   ?bot=1             the controller's bot plays the battles (read here; not in game/routes.ts);
+ *                      such a run never touches the player's save
  *   ?nogpu             show the unsupported-WebGPU screen
- *   window.__sw        the probe: state(), routes, ctx, start(), toTitle() (game/dev.ts), and
- *                      `battle`, the live battle's probe (scenes/battle.ts BattleProbe) or null
+ *   window.__sw        the probe: state(), routes, ctx, start(), toTitle() (game/dev.ts),
+ *                      `battle`, the live battle's probe (scenes/battle.ts BattleProbe) or null,
+ *                      and `run`, the run scene's probe (`run.state()`) or null
  *
  * `#app` carries `data-version` (package version + short commit), `data-ready="true"` once the
- * first scene is up, and `data-scene` (title, battle, dev:<name>) for the tests.
+ * first scene is up, and `data-scene` (title, run, battle, dev:<name>) for the tests.
  */
 import './game/fonts';
 import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { loadContent } from './content';
+import { createController, discard, resume, writeSave } from './game/controller';
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
 import { exposeDev, exposeOverflows } from './game/dev';
 import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
@@ -30,6 +40,7 @@ import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { ensureShellStyles } from './game/styles';
 import { resetProgress } from './game/tutorial';
+import type { GameState } from './rules/types';
 import {
   type BattleOptions,
   type BattleProbe,
@@ -37,7 +48,9 @@ import {
   openTutorialStore,
   savedRunLabel,
 } from './scenes/battle';
-import { openSave } from './scenes/battle-deps';
+import { contentAndRules, openSave } from './scenes/battle-deps';
+import { newRunState, runOver, sceneFor } from './scenes/flow';
+import { createRunScene } from './scenes/run';
 import { createTitleScene } from './scenes/title';
 
 // Offline play once loaded, in production builds only (game/offline/register.ts).
@@ -64,8 +77,13 @@ async function main(root: HTMLElement): Promise<void> {
     root.dataset.scene = name;
   };
   const bot = import.meta.env.DEV && new URLSearchParams(location.search).get('bot') === '1';
+  // Dev runs (situations, bots) never touch the player's run slot.
+  const slot = () => (routes.situation || bot ? null : openSave());
   let probe: BattleProbe | null = null;
+  let runProbe: { state(): GameState } | null = null;
+
   const battle = (extra: Partial<BattleOptions> = {}) => {
+    runProbe = null;
     const scene = createBattleScene(ctx, {
       seed: routes.seed,
       situation: routes.situation,
@@ -73,6 +91,8 @@ async function main(root: HTMLElement): Promise<void> {
       ...extra,
       onExit: (to) => {
         if (to.kind === 'title') void toTitle();
+        // A run's battle is over: its reward, or the run's end, on the run scene.
+        else if (to.kind === 'run') void toRun(to.state, true);
         // A daily's "Play it again" stays a daily (no run save, the daily card at the end).
         else void battle({ start: to.state, daily: extra.daily });
       },
@@ -81,8 +101,55 @@ async function main(root: HTMLElement): Promise<void> {
     return show(scene, 'battle');
   };
   const toBattle = () => battle();
+
+  /**
+   * The run's screens between battles. `fromBattle`: the battle that led here has played its
+   * sounds (the run's end stinger among them).
+   */
+  const toRun = (state: GameState, fromBattle = false) => {
+    probe = null;
+    const save = slot();
+    // The run is over: its end screen is the last of it, and the slot is emptied.
+    const over = runOver(state);
+    if (save && over) discard(save);
+    const controller = createController(contentAndRules().rules, {
+      initial: state,
+      save: over ? null : save,
+    });
+    runProbe = { state: () => controller.state };
+    return show(
+      createRunScene(ctx, {
+        controller,
+        content: loadContent(),
+        endStingerPlayed: fromBattle,
+        onBattle: (s) => void battle({ start: s }),
+        onNewRun: () => void newRun(),
+        onQuit: () => void toTitle(),
+      }),
+      'run',
+    );
+  };
+
+  /** A new run at its region map (`?seed=<n>` fixes its seed in dev). */
+  const newRun = () => {
+    const seed = routes.seed !== null ? `seed-${routes.seed}` : `run-${Date.now().toString(36)}`;
+    const state = newRunState(contentAndRules().rules, seed);
+    const save = slot();
+    if (save) writeSave(save, state);
+    return toRun(state);
+  };
+
+  /** Continue: the saved state, exactly where it is. */
+  const resumeRun = () => {
+    const save = slot();
+    const saved = save ? resume(save) : null;
+    if (!saved) return newRun();
+    return sceneFor(saved) === 'run' ? toRun(saved) : battle({ start: saved });
+  };
+
   const toTitle = () => {
     probe = null;
+    runProbe = null;
     // Dev runs (situations, bots) never offer to continue the player's save.
     const label = routes.situation || bot ? null : savedRunLabel();
     // The Daily Squall turns over at 00:00 UTC (PD-D1); the title reads the clock as it opens.
@@ -90,9 +157,9 @@ async function main(root: HTMLElement): Promise<void> {
     return show(
       createTitleScene(ctx, {
         version: __APP_VERSION__,
-        onStart: () => void battle({ fresh: true }),
+        onStart: () => void newRun(),
         continueLabel: label,
-        onContinue: () => void battle(),
+        onContinue: () => void resumeRun(),
         onDaily: () => void battle({ daily: dailySetup(loadContent(), utcDateKey(new Date())) }),
         dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
         onReplayTutorial: () => {
@@ -122,6 +189,15 @@ async function main(root: HTMLElement): Promise<void> {
       /** The live battle's probe, or null off the battle (scenes/battle.ts). */
       get battle() {
         return probe;
+      },
+      /** The run scene's probe, or null off the run scene. */
+      get run() {
+        return runProbe;
+      },
+      /** Write a state into the player's run slot (tests stage a save, then Continue). */
+      keep: (state: GameState) => {
+        const save = openSave();
+        if (save) writeSave(save, state);
       },
     };
     exposeDev(handle);
