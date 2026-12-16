@@ -32,6 +32,7 @@ import type {
   WrightId,
 } from '../rules/types';
 import { setGlyph, weatherGlyph } from './glyphs';
+import { openHowTo } from './howto';
 import { HUD_FORMS, HUD_PLACES, type WidgetName } from './layout';
 import { type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
@@ -143,7 +144,11 @@ export interface HudLayer extends UiLayer {
   /** The end-turn forecast, shown under End turn without waiting for a tap. null hides it. */
   setForecast(preview: Preview | null): void;
   /** One line of help in the readout strip (D-014: at most one on screen). null hides it. */
-  setHelp(text: string | null): void;
+  /**
+   * `more`: the line is a note that the next tap on it moves past (a tutorial note), so it
+   * carries a small "Next" chip that says so.
+   */
+  setHelp(text: string | null, more?: boolean): void;
   /**
    * The Drowned-act speed (1 or 2), as saved. Read it once at battle start; the pause panel
    * raises `{ kind: 'speed' }` when the player changes it (already saved by then).
@@ -564,6 +569,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     h('span', { class: 'sw-read__line' }, readLead, readBody),
   );
   let readKey = '';
+  let helpMore = false;
   // The help line is tappable (D-023: a tutorial note goes on tap). Only while it shows help.
   const helpTap = () => {
     if (readMode() === 'help') emitExtra({ kind: 'helpTap' });
@@ -790,6 +796,19 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             },
           },
           'Quit to title',
+        ),
+        // clarity: the how-to cards open over the pause panel and close back to it.
+        h(
+          'button',
+          {
+            class: 'sw-hb',
+            type: 'button',
+            'data-testid': 'pause-howto',
+            on: {
+              click: () => openHowTo(ui.stack, floatHost.ownerDocument, loadContent().text.howto),
+            },
+          },
+          'How to play',
         ),
       ),
       h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),
@@ -1203,6 +1222,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       parts = [{ text: help, tone: 'plain' }];
       isHelp = true;
     }
+    flag(readout, 'more', isHelp && helpMore);
     const key = `${lead}|${isHelp}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
     if (key === readKey) return;
     readKey = key;
@@ -1657,8 +1677,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
     },
     inspect,
-    setHelp(t) {
+    setHelp(t, more = false) {
       help = t;
+      helpMore = more && t !== null;
       render();
     },
     highlight(part) {

@@ -233,6 +233,9 @@ ${PP} .sw-end__fc { display: none; }
 .sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-style: italic; }
 /* The help line is a tap target while it shows help (D-023): the whole band, 44 px high. */
 .sw-read[data-help] { pointer-events: auto; cursor: pointer; }
+.sw-read[data-more] .sw-read__body::after { content: 'Next \\203A'; display: inline-block; margin-left: 0.6em;
+  padding: 1px 8px; border: 1px solid var(--sw-bone); border-radius: 10px; font-style: normal;
+  font-size: 0.86em; font-weight: 600; color: var(--sw-bone); white-space: nowrap; }
 .sw-read[data-help]:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: -2px; }
 .sw-read[data-help]:active .sw-read__body { color: var(--sw-bone); }
 

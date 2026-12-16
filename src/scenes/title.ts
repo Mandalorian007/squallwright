@@ -14,9 +14,11 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createAudio, type SwAudio } from '../audio';
+import { loadContent } from '../content';
 import type { SwCtx } from '../game/engine';
 import { onUpdateReady } from '../game/offline/register';
 import { linearRgb, PALETTE as P } from '../game/palette';
+import { openHowTo } from '../ui/howto';
 import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
 export const TAGLINE =
@@ -210,10 +212,21 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       version.textContent = `v${opts.version}`;
       el.append(name, rule, tag, actions, version);
 
+      // Always reachable: the how-to cards, and (when offered) the tutorial again.
+      const corner = doc.createElement('div');
+      corner.className = 'sw-title__corner';
+      const how = doc.createElement('button');
+      how.type = 'button';
+      how.className = 'sw-title__link';
+      how.dataset.testid = 'how-to-play';
+      how.textContent = 'How to play';
+      how.addEventListener('click', () => {
+        if (!started) openHowTo(ctx.ui.stack, doc, loadContent().text.howto);
+      });
+      corner.append(how);
+      el.append(corner);
       if (opts.onReplayTutorial) {
         const replay = opts.onReplayTutorial;
-        const corner = doc.createElement('div');
-        corner.className = 'sw-title__corner';
         const link = doc.createElement('button');
         link.type = 'button';
         link.className = 'sw-title__link';
@@ -225,7 +238,6 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
           link.disabled = true;
         });
         corner.append(link);
-        el.append(corner);
       }
       ctx.ui.layers.panels.append(el);
       started = false;

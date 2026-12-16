@@ -376,12 +376,15 @@ export function createBattleScene(
 
   /** One line of help at most (D-014): what the next tap does, while something waits on it. */
   function showHelp() {
+    const waits = rewindArmed || (sel.armed && lastDevice !== 'mouse');
     ui.setHelp(
       rewindArmed
         ? 'Tap Stillwater again to run the turn back.'
         : sel.armed && lastDevice !== 'mouse'
           ? 'Tap again to confirm.'
           : (cue?.text ?? (state().battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : null)),
+      // A tutorial note goes on a tap: the line says so ("Next").
+      !waits && cue?.dismiss === 'onTap',
     );
   }
 
