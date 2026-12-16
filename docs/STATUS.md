@@ -19,9 +19,13 @@
 | content | ws/content | merged | 06255d4 (+ D-015 3e1eb4f) |
 | controller | ws/controller | merged | 836020a |
 | board | ws/board | running | |
-| units | ws/units | running | |
+| units | ws/units | merged | 33c4039 |
 | fx | ws/fx | running | |
 | hud | ws/hud | running | |
 | audio | ws/audio | merged | 99f1f77 |
 | battle | ws/battle | running | |
 | mobile-shell | ws/mobile-shell | merged | c303391 |
+
+### Critic notes queued (wave 1)
+- Units: the wrights read small next to the Drowned at phone scale. The heroes should be at least as tall as a beetle. Check this in the real board.
+- Engine warm-pass warning ("vertex count of 0"): this is an upstream ask, and e2e filters that one message.
