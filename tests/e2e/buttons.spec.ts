@@ -21,9 +21,12 @@ interface Win {
 }
 
 const VIEWPORTS = [
-  { name: '844x390', width: 844, height: 390 },
-  { name: '667x375', width: 667, height: 375 },
-  { name: '390x844', width: 390, height: 844 },
+  { name: '844x390', width: 844, height: 390, phone: true },
+  { name: '667x375', width: 667, height: 375, phone: true },
+  { name: '390x844', width: 390, height: 844, phone: true },
+  // Larger screens too: there the title's buttons stay narrow while their type grows.
+  { name: '1024x768', width: 1024, height: 768, phone: false },
+  { name: '1280x720', width: 1280, height: 720, phone: false },
 ] as const;
 
 const RUN_SCREENS = [
@@ -86,9 +89,9 @@ for (const vp of VIEWPORTS) {
   test.describe(`button words fit at ${vp.name}`, () => {
     test.use({
       viewport: { width: vp.width, height: vp.height },
-      deviceScaleFactor: 2,
-      isMobile: true,
-      hasTouch: true,
+      deviceScaleFactor: vp.phone ? 2 : 1,
+      isMobile: vp.phone,
+      hasTouch: vp.phone,
     });
 
     test('the run screens, and the title with each saved place', async ({ page }) => {
@@ -108,6 +111,15 @@ for (const vp of VIEWPORTS) {
         if (name !== 'won' && name !== 'lost' && name !== 'page') {
           saves.push(await page.evaluate(() => (window as unknown as Win).__swRun.state()));
         }
+      }
+
+      // The longest place a run can be saved at: a long region name, at its boss.
+      const far = structuredClone(saves[1] ?? saves[0]) as GameState;
+      if (far.run) {
+        far.run.region = 'gale-cliffs';
+        far.run.battleIndex = 2;
+        far.run.stage = 'battle';
+        saves.push(far);
       }
 
       // The title, fresh: Start and the Daily Squall.

@@ -16,7 +16,6 @@ import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent, type UiTagId } from '../content';
-import { createIdleNudge, type IdleLine, idleLine } from './idle';
 import type { SwCtx } from '../game/engine';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
 import { createRules } from '../rules';
@@ -34,6 +33,7 @@ import type {
 } from '../rules/types';
 import { setGlyph, weatherGlyph } from './glyphs';
 import { openHowTo } from './howto';
+import { createIdleNudge, type IdleLine, idleLine } from './idle';
 import { HUD_FORMS, HUD_PLACES, type WidgetName } from './layout';
 import { type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
