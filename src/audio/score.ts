@@ -1427,6 +1427,31 @@ export function themeFor(state: GameState): ThemeId | null {
   return regionTheme(b.regionId ?? state.run?.region);
 }
 
+/** Each region's boss theme (the boss on its boss map). */
+export const REGION_BOSS_THEMES: Readonly<Record<string, ThemeId>> = {
+  reedwater: 'dredger',
+  'gale-cliffs': 'anchor',
+  'rime-fens': 'choir',
+  'drowned-bay': 'maelstrom',
+};
+
+/**
+ * The boss theme to render ahead of time: the run's next battle is its region's boss battle
+ * (the boss map is the last in `regionMaps`), and the battle before it is over or not begun.
+ * Null otherwise. A boss theme takes seconds to render on a slow phone; rendered on the reward
+ * screen, it is ready when the boss battle opens.
+ */
+export function bossThemeAhead(state: GameState): ThemeId | null {
+  const run = state.run;
+  const region = run?.region;
+  if (!run || !region) return null;
+  const maps = run.regionMaps[region];
+  if (!maps || maps.length < 2) return null;
+  const phase = state.battle?.phase;
+  if (phase !== undefined && phase !== 'won') return null;
+  return run.battleIndex === maps.length - 2 ? (REGION_BOSS_THEMES[region] ?? null) : null;
+}
+
 // ---------------------------------------------------------------------------------- stingers
 
 export const STINGERS = [
