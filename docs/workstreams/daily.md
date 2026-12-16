@@ -101,7 +101,7 @@ mountDailyCard(parent: HTMLElement, opts: { result, number, streaks?, attempts?,
 **Assumed / not verified**
 - I did not hand-play a squall in the real battle scene, because that wiring belongs to the battle lane (see Requests).
 - The `stormwright.battle_ended` payload shape is not registered in the Stormwatch manifest yet. The hub rejects unknown keys, so the manifest must list `glass_left`, `daily` and `daily_date`.
-- I did not measure squall balance. Days with the extra card plus two upgrades should play close to a normal Reedwater battle, and the bot won 4 of the 5 days I ran in the bench.
+- I did not measure squall balance. The extra card and two upgrades should keep it close to a normal Reedwater battle. The only bench runs I looked at, 2026-12-16 and 2026-12-20, were bot wins with 5/7 and 2/7 glass left.
 
 **Proposed decisions**
 - PD-D1: The squall day is the UTC date, and it turns over at 00:00 UTC. This differs from Graveward, which uses local midnight.
