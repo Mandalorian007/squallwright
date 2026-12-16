@@ -240,7 +240,7 @@ describe('R-12.x the Anchor', () => {
     expect(events).toContainEqual(
       expect.objectContaining({ type: 'push', unit: 'B', to: { x: 2, y: 2 }, cause: 'drag' }),
     );
-    expect(unitIn(state.battle!, 'A').hp).toBe(5); // bumped by the beetle
+    expect(unitIn(state.battle!, 'A').hp).toBe(11); // bumped by the beetle
     expect(unitIn(state.battle!, 'B').hp).toBe(1);
   });
 
@@ -253,7 +253,7 @@ describe('R-12.x the Anchor', () => {
     );
     const { state } = endTurn(b);
     expect(unitIn(state.battle!, 'B')).toMatchObject({ hp: 2 });
-    expect(unitIn(state.battle!, 'A').hp).toBe(6);
+    expect(unitIn(state.battle!, 'A').hp).toBe(12);
   });
 
   it('drags across a chasm: whatever crosses it falls', () => {
@@ -303,7 +303,7 @@ describe('R-12.x the Anchor', () => {
     const b = battleOf(
       board(
         ['gggggg', 'gggggg', 'hggggg', 'gggggg', 'gggggg', 'gggggg'],
-        [{ id: 'A', def: 'anchor', x: 3, y: 2, hp: 3 }],
+        [{ id: 'A', def: 'anchor', x: 3, y: 2, hp: 6 }],
       ),
     );
     const { state } = endTurn(b);

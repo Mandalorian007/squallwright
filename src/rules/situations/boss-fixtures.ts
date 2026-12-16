@@ -202,7 +202,7 @@ const anchor: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'A', alive: true, hp: 4 },
+          { id: 'A', alive: true, hp: 10 },
           { id: 'osric', alive: true, hp: 2 },
         ],
         events: [{ type: 'damage', unit: 'A', amount: 2 }, house(0, 2)],
@@ -219,7 +219,7 @@ const anchor: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'A', alive: true, hp: 3 },
+          { id: 'A', alive: true, hp: 9 },
           { id: 'osric', alive: true, hp: 2 },
         ],
         events: [
@@ -240,7 +240,7 @@ const anchor: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'A', alive: true, hp: 3 },
+          { id: 'A', alive: true, hp: 9 },
           { id: 'B', alive: true, hp: 1 },
         ],
         events: [
@@ -297,9 +297,9 @@ const choir: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'C1', alive: true, hp: 2 },
-          { id: 'C2', alive: true, hp: 2 },
-          { id: 'C3', alive: true, hp: 4 },
+          { id: 'C1', alive: true, hp: 5 },
+          { id: 'C2', alive: true, hp: 5 },
+          { id: 'C3', alive: true, hp: 7 },
         ],
         events: [
           { type: 'chain', to: at(4, 2), depth: 3 },
@@ -319,8 +319,8 @@ const choir: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'C1', alive: true, hp: 4 },
-          { id: 'C2', alive: true, hp: 4 },
+          { id: 'C1', alive: true, hp: 7 },
+          { id: 'C2', alive: true, hp: 7 },
         ],
         events: [
           { type: 'damage', unit: 'C1', amount: 0, mods: ['frozen'] },
@@ -339,9 +339,9 @@ const choir: Situation = {
         wrightsDown: 0,
         outcome: null,
         units: [
-          { id: 'C1', alive: true, hp: 2 },
-          { id: 'C2', alive: true, hp: 2 },
-          { id: 'C3', alive: true, hp: 4 },
+          { id: 'C1', alive: true, hp: 5 },
+          { id: 'C2', alive: true, hp: 5 },
+          { id: 'C3', alive: true, hp: 7 },
         ],
         events: [
           { type: 'damage', unit: 'C2', amount: 2 },
