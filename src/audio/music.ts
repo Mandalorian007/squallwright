@@ -17,6 +17,7 @@
 import {
   type AudioEngine,
   createMusic,
+  type Layer,
   type Music,
   renderSound,
   rng,
@@ -32,7 +33,6 @@ import {
   type StemKey,
   stingerSpec,
   themeStems,
-  wrapTail,
 } from './orchestra';
 import {
   beatSec,
@@ -58,6 +58,15 @@ const LOOKAHEAD = 0.25;
 export const MELODY_VOICES = 4;
 /** Seconds of a stinger's tail a theme may come in under. */
 const STINGER_TAIL = 1.2;
+/**
+ * Stingers that hand over from one theme to another (a region chosen: the title's waltz to the
+ * region's theme, in another key). Such a stinger lands on the playing theme's next beat, the
+ * old theme fades out under it over `HANDOFF_FADE_BEATS`, and the new theme comes in from
+ * silence after it, rather than the two themes crossfading in two keys under the call.
+ */
+export const HANDOFF_STINGERS: ReadonlySet<StingerName> = new Set(['regionChosen']);
+/** Beats the old theme fades over under a handoff stinger. */
+export const HANDOFF_FADE_BEATS = 1;
 /** Stingers at once. */
 export const STINGER_VOICES = 2;
 /** Themes kept rendered. */
@@ -75,24 +84,195 @@ export const canRender = (): boolean =>
 
 const yieldFrame = () => new Promise<void>((r) => setTimeout(r, 0));
 
+/** Seconds of score in one render chunk of a stem (a layer goes in the chunk it starts in). */
+export const CHUNK_SECONDS = 1;
+/** Layers in one render chunk at most. */
+export const CHUNK_LAYERS = 24;
+/** The Web Audio render quantum, in samples. */
+const QUANTUM = 128;
+
+/**
+ * A start `frames` into a chunk, in seconds, never a hair late. Chrome starts a source on the
+ * first whole sample at or after `start * sampleRate`, and reads it from the fraction in between;
+ * a start a hair past a whole sample (`k + 1e-12`) makes it read almost a whole sample back,
+ * a one-sample spike near full scale. So a start within a millionth of a sample of a whole one
+ * goes on it exactly, and steps down an ulp at a time until `t * sr` is not past it.
+ */
+export function movedStart(frames: number, sr: number): number {
+  const k = Math.round(frames);
+  const f = Math.abs(frames - k) < 1e-6 ? k : frames;
+  let t = f / sr;
+  for (let n = 0; n < 8 && t * sr > f; n++) t -= Math.max(Number.MIN_VALUE, t * Number.EPSILON);
+  return Math.max(0, t);
+}
+
+/** The spec with every layer start made safe (`movedStart`); the same spec if none moves. */
+export function safeStarts(spec: SoundSpec): SoundSpec {
+  const sr = spec.sampleRate ?? 44100;
+  let layers: Layer[] | null = null;
+  spec.layers.forEach((l, i) => {
+    const start = l.start ?? 0;
+    const safe = movedStart(start * sr, sr);
+    if (safe === start) return;
+    layers ??= [...spec.layers];
+    layers[i] = { ...l, start: safe };
+  });
+  return layers ? { ...spec, layers } : spec;
+}
+
+/** When a layer has gone quiet, from its own start: a struck layer is silent after its decay. */
+function audibleEnd(l: Layer, gate: number): number {
+  const e = l.env;
+  const body = e.sustain > 0 ? gate : Math.min(gate, e.attack + (e.hold ?? 0) + e.decay);
+  return body + e.release;
+}
+
+/**
+ * The chunks a stem renders in: its layers in start order, cut into runs of at most
+ * `CHUNK_SECONDS` of score and `CHUNK_LAYERS` layers. Each chunk is its own short spec, starting
+ * on a whole sample (`offset`) with its layers moved back by it. Every layer keeps the gate it
+ * has in the whole spec, so its envelope and its sweeps are the same; the chunk only lasts until
+ * its layers have gone quiet (a struck note's noise is not filled for the rest of the stem).
+ */
+export function stemChunks(
+  spec: SoundSpec,
+  seconds = CHUNK_SECONDS,
+  maxLayers = CHUNK_LAYERS,
+): { offset: number; spec: SoundSpec }[] {
+  const sr = spec.sampleRate ?? 44100;
+  const total = Math.round(spec.duration * sr);
+  const channels = spec.channels ?? (spec.layers.some((l) => l.pan) ? 2 : 1);
+  const layers = [...spec.layers].sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+  const out: { offset: number; spec: SoundSpec }[] = [];
+  let batch: Layer[] = [];
+  let offset = 0;
+  let end = 0;
+  const flush = () => {
+    if (batch.length === 0) return;
+    out.push(chunkSpec(batch, offset, end, total, sr, channels));
+    batch = [];
+  };
+  for (const l of layers) {
+    const start = l.start ?? 0;
+    // The gate the whole spec gives it (`layerGate` in the engine's synth).
+    const gate = l.gate ?? Math.max(0, spec.duration - start - l.env.release);
+    const sounds = audibleEnd(l, gate);
+    // On a render-quantum boundary of the whole render, so the engine's 128-sample blocks (where
+    // it applies some automation) fall on the same samples and the sum matches the whole render.
+    const at = Math.min(total - 1, Math.floor((start * sr) / QUANTUM) * QUANTUM);
+    if (sounds > 2 * seconds) {
+      // A long layer (a held pad, a wind) renders alone: in a batch it would stretch the chunk,
+      // and every struck noise layer beside it would fill its buffer to the chunk's end.
+      const moved: Layer = { ...l, start: movedStart(start * sr - at, sr), gate };
+      out.push(chunkSpec([moved], at, moved.start! + sounds, total, sr, channels));
+      continue;
+    }
+    if (batch.length >= maxLayers || (batch.length > 0 && start >= offset / sr + seconds)) flush();
+    if (batch.length === 0) {
+      offset = at;
+      end = 0;
+    }
+    const moved: Layer = { ...l, start: movedStart(start * sr - offset, sr), gate };
+    batch.push(moved);
+    end = Math.max(end, moved.start! + sounds);
+  }
+  flush();
+  return out;
+}
+
+/** One chunk: its layers (moved to start from `offset`), lasting until `end` s and a little. */
+function chunkSpec(
+  layers: Layer[],
+  offset: number,
+  end: number,
+  total: number,
+  sr: number,
+  channels: 1 | 2,
+): { offset: number; spec: SoundSpec } {
+  // Whole samples, never past the stem's own end.
+  const len = Math.max(1, Math.min(total - offset, Math.ceil((end + 0.05) * sr)));
+  return {
+    offset,
+    spec: {
+      duration: len / sr,
+      layers,
+      channels,
+      sampleRate: sr,
+      // A loop with no crossfade renders exactly `duration`, and lets a layer's gate run past
+      // the chunk's end (it has gone quiet by then) without a dev warning.
+      loop: { crossfade: 0 },
+    },
+  };
+}
+
+/**
+ * Render a long spec in chunks (`stemChunks`), a frame between each, and sum them. Same sound as
+ * `renderSound` on the whole spec, but no single frame builds hundreds of nodes or fills seconds
+ * of noise for every drum hit, so a slow phone keeps its frame rate while a theme renders.
+ * With `loopLen` (samples), the sum folds everything past it back onto the head as it goes
+ * (what `wrapTail` does to a whole render), so no full-length copy is ever made.
+ */
+export async function renderChunked(spec: SoundSpec, loopLen?: number): Promise<Float32Array[]> {
+  const sr = spec.sampleRate ?? 44100;
+  const total = Math.round(spec.duration * sr);
+  const len = loopLen ?? total;
+  const chunks = stemChunks(spec);
+  const n = chunks[0]?.spec.channels ?? spec.channels ?? 1;
+  const out: Float32Array[] = [];
+  for (let c = 0; c < n; c++) out.push(new Float32Array(len));
+  for (const ch of chunks) {
+    const buf = await renderSound(ch.spec);
+    const count = Math.min(buf.length, total - ch.offset);
+    for (let c = 0; c < n; c++) {
+      const src = buf.getChannelData(Math.min(c, buf.numberOfChannels - 1));
+      const dst = out[c]!;
+      let j = ch.offset % len;
+      for (let k = 0; k < count; k++) {
+        dst[j]! += src[k]!;
+        if (++j === len) j = 0;
+      }
+    }
+    await yieldFrame();
+  }
+  return out;
+}
+
+/** `levelTo`, a channel per frame: the joint peak, then the gain. Returns the gain. */
+async function levelSliced(channels: readonly Float32Array[], level: number): Promise<number> {
+  let peak = 0;
+  for (const ch of channels) {
+    for (let i = 0; i < ch.length; i++) {
+      const a = Math.abs(ch[i]!);
+      if (a > peak) peak = a;
+    }
+    await yieldFrame();
+  }
+  if (peak < 1e-9) return 1;
+  const g = level / peak;
+  for (const ch of channels) {
+    for (let i = 0; i < ch.length; i++) ch[i]! *= g;
+    await yieldFrame();
+  }
+  return g;
+}
+
 /**
  * Render a spec, fold its overhang onto a `loop`-second head (if given) and set its peak to
- * `level` (null: leave it for the caller).
+ * `level` (null: leave it for the caller). A looping stem renders in chunks (`renderChunked`).
  */
 async function renderTo(
   spec: SoundSpec,
   level: number | null,
   loop?: number,
 ): Promise<AudioBuffer> {
-  const raw = await renderSound(spec);
-  const rate = raw.sampleRate;
-  const channels: Float32Array[] = [];
-  for (let c = 0; c < raw.numberOfChannels; c++) {
-    const data = raw.getChannelData(c);
-    channels.push(loop === undefined ? data : wrapTail(data, Math.round(loop * rate)));
+  if (loop === undefined) {
+    const raw = await renderSound(safeStarts(spec));
+    if (level !== null) levelTo(channelsOf(raw), level);
+    return raw;
   }
-  if (level !== null) levelTo(channels, level);
-  if (loop === undefined) return raw;
+  const rate = spec.sampleRate ?? 44100;
+  const channels = await renderChunked(spec, Math.round(loop * rate));
+  if (level !== null) await levelSliced(channels, level);
   const out = new AudioBuffer({
     length: channels[0]!.length,
     numberOfChannels: channels.length,
@@ -124,7 +304,7 @@ export async function renderTheme(t: Theme): Promise<ThemeBuffers> {
     stems.push({ key: s.key, buffer });
     await yieldFrame();
   }
-  levelTo(tiers, LEVELS.tier);
+  await levelSliced(tiers, LEVELS.tier);
   const notes = new Map<number, AudioBuffer>();
   const held = HELD_VOICES.has(t.melodyVoice);
   for (const midi of melodyNotes(t)) {
@@ -222,6 +402,9 @@ export class MusicDirector {
   private readonly stingerAt = new Map<StingerName, number>();
   /** When the last stinger ends (audio seconds): a theme starting from silence waits for it. */
   private stingerUntil = 0;
+  /** A handoff stinger's start and end (audio seconds): a theme change in between waits for it. */
+  private handoffAt = 0;
+  private handoffUntil = 0;
   private fenAt = 0;
   private disposed = false;
 
@@ -400,6 +583,14 @@ export class MusicDirector {
       this.endLive(now, this.fadeBeats);
       return;
     }
+    if (live && now < this.handoffUntil) {
+      // A handoff stinger: the old theme bows out under it from its first note (ready or not, the
+      // new theme), and the new one comes in from silence after it (below).
+      if (now + 0.02 < this.handoffAt) return;
+      this.switchAt = -1;
+      this.endLive(now, HANDOFF_FADE_BEATS);
+      return;
+    }
     const bufs = this.cache.ready.get(want);
     if (!bufs) return;
     if (!live) {
@@ -532,6 +723,9 @@ export class MusicDirector {
 
   private fireStinger(name: StingerName, buffer: AudioBuffer, delay: number): void {
     if (this.engine.state !== 'running') return;
+    // A handoff lands on the playing theme's beat.
+    const handoff = HANDOFF_STINGERS.has(name);
+    if (handoff && this.live) delay = Math.max(delay, this.live.music.nextBeatTime() - this.now());
     // The same stinger asked twice while it still rings (two callers telling of one moment, or
     // an end replayed after a skip) plays once.
     const at = this.now() + delay;
@@ -539,6 +733,10 @@ export class MusicDirector {
     if (last !== undefined && Math.abs(at - last) < buffer.duration - STINGER_TAIL) return;
     this.stingerAt.set(name, at);
     this.stingerUntil = Math.max(this.stingerUntil, at + buffer.duration);
+    if (handoff) {
+      this.handoffAt = at;
+      this.handoffUntil = at + buffer.duration;
+    }
     const slot = this.stingerNext;
     this.stingerNext = (slot + 1) % STINGER_VOICES;
     const old = this.stingerVoices[slot];

@@ -116,6 +116,36 @@ describe('chooseBotAction', () => {
   });
 });
 
+describe('the novice (balance2: the human proxy)', () => {
+  const novice = { skill: 'novice' } as const;
+  const pack = loadContent();
+  const real = createRules(pack);
+  const battle = (map: string): GameState => ({
+    version: 1,
+    run: null,
+    battle: real.newBattle(setupForMap(pack, map, { seed: 'novice' })),
+  });
+
+  it('plays legal actions to the end of a real battle, the same way for the same seed', () => {
+    const play = (seed: string) =>
+      soak(real, battle('millrace'), createRng(seed), { sample: 0, bot: novice });
+    const a = play('n1');
+    expect(['won', 'lost']).toContain(a.outcome);
+    expect(play('n1').actions).toEqual(a.actions);
+    expect(play('n2').actions).not.toEqual(a.actions);
+  });
+
+  it('never undoes or rewinds, and leaves the strong bot as it was', () => {
+    const start = () => battle('mill-dam');
+    const weak = soak(real, start(), createRng('n3'), { sample: 0, bot: novice }).actions;
+    expect(weak.some((a) => a.type === 'undoMove' || a.type === 'rewind')).toBe(false);
+    const strong = (bot?: { skill: 'strong' }) =>
+      soak(real, start(), createRng('n3'), { sample: 0, bot }).actions;
+    expect(strong({ skill: 'strong' })).toEqual(strong());
+    expect(strong()).not.toEqual(weak);
+  });
+});
+
 describe('boss fights', () => {
   const pack = loadContent();
   const battleOf = (map: string) =>

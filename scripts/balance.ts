@@ -18,8 +18,17 @@
 //   pnpm balance -- 20      20 seeds
 //   pnpm balance -- 50 weir 50 seeds, one map (and no run lines)
 //   pnpm balance -- gale-cliffs   one region's maps and its run line (ids mix freely)
+//   pnpm balance -- 100 --bot=novice   one bot only (strong or novice; default both)
 //   BALANCE_BOT_OPTS='{"mendAt":4}' pnpm balance   bot options (BotOptions), for sweeps
+//   BALANCE_PATCH='{"maps":{"mill-dam":{"spawnCap":2}}}' pnpm balance   patch content, for sweeps
 //   BALANCE_BOT=./path/to/bot.ts pnpm balance      another bot module (before/after tables)
+//
+// Two bots play everything (balance2): the strong bot, and the novice, a human proxy that is
+// greedy, one-ply and sometimes blind to threats (BotOptions.skill). The strong bot's win rates sit
+// near 100% on most maps and hide the curve a player meets, so the tables give both, then:
+// 3. Difficulty: both bots side by side per map, with a hand-play length (turns × 40-60 s).
+// 4. The route by position: for each of the real route's battles, how many runs reached it, how
+//    many of those won it, and the glass going in and lost there.
 //
 // Every run choice (region order, reward, the core screen) is the bot's own (`chooseBotAction`,
 // see `chooseRunAction` in src/game/controller/bot.ts): this script has no stage logic.
@@ -40,16 +49,33 @@ async function load(id: string): Promise<Any> {
 
 const args = process.argv.slice(2);
 const seeds = Number(args.find((a) => /^\d+$/.test(a)) ?? 100);
-const only = args.filter((a) => !/^\d+$/.test(a) && a !== '--');
+const only = args.filter((a) => !/^\d+$/.test(a) && !a.startsWith('--'));
+const botArg = args.find((a) => a.startsWith('--bot='))?.slice(6) ?? 'both';
 
 const content = await load('./src/content/index.ts');
 const { createRules } = await load('./src/rules/index.ts');
 const { createRng } = await load('./src/rules/rng.ts');
 const { chooseBotAction } = await load(process.env.BALANCE_BOT ?? './src/game/controller/bot.ts');
 // Optional bot options for sweeps, e.g. BALANCE_BOT_OPTS='{"mendAt":4}' (see BotOptions).
-const botOpts = JSON.parse(process.env.BALANCE_BOT_OPTS ?? '{}');
+const baseOpts = JSON.parse(process.env.BALANCE_BOT_OPTS ?? '{}');
+const bots: { name: string; opts: Any }[] = [
+  { name: 'strong', opts: { ...baseOpts, skill: 'strong' } },
+  { name: 'novice', opts: { ...baseOpts, skill: 'novice' } },
+].filter((b) => botArg === 'both' || botArg === b.name);
+if (bots.length === 0) throw new Error(`--bot=${botArg}: use strong, novice or both`);
+/** Seconds a player turn takes by hand (brief: about 40-60 s), for the session-length columns. */
+const HAND_S = [40, 60] as const;
 
 const pack = content.loadContent();
+// Optional content patch for sweeps: top-level keys of each named map, unit or region are replaced.
+// BALANCE_PATCH='{"maps":{"mill-dam":{"spawnCap":2}},"units":{"dredger":{"hp":4}}}'
+const patch = JSON.parse(process.env.BALANCE_PATCH ?? '{}');
+for (const section of Object.keys(patch)) {
+  for (const [id, over] of Object.entries(patch[section])) {
+    if (!pack[section]?.[id]) throw new Error(`BALANCE_PATCH: no ${section}.${id}`);
+    pack[section][id] = { ...pack[section][id], ...(over as object) };
+  }
+}
 const rules = createRules(pack);
 const maps: Any[] = Object.values(pack.maps).filter(
   (m: Any) => !m.dev && (only.length === 0 || only.includes(m.id) || only.includes(m.region)),
@@ -60,15 +86,17 @@ interface Tally {
   actions: number;
   enemyEvents: number;
   mended: number;
+  /** Player turns ended. */
+  turns: number;
 }
-const tally = (): Tally => ({ actions: 0, enemyEvents: 0, mended: 0 });
+const tally = (): Tally => ({ actions: 0, enemyEvents: 0, mended: 0, turns: 0 });
 const minutesOf = (t: Tally) => (t.actions * 6 + t.enemyEvents * 0.4) / 60;
 
 /**
  * Play the bot with `r` (a RulesApi) until the battle in `state` ends, or, in a run, until the
  * run leaves the battle stage (which settles the battle and applies mending). `t` collects counts.
  */
-function playBattle(r: Any, state: Any, rng: Any, t: Tally): Any {
+function playBattle(r: Any, state: Any, rng: Any, t: Tally, botOpts: Any): Any {
   for (let n = 0; n < 3000; n++) {
     const b = state.battle;
     if (!b) break;
@@ -77,6 +105,7 @@ function playBattle(r: Any, state: Any, rng: Any, t: Tally): Any {
     if (!a) break;
     const res = r.applyAction(state, a);
     if (b.phase === 'player') t.actions++;
+    if (a.type === 'endTurn') t.turns++;
     if (a.type === 'endTurn' || a.type === 'confirmDeploy') {
       // Everything after the player's commit until the next player step is the enemy phase.
       const k = res.events.findIndex((e: Any) => e.type === 'step' && e.step === 'player');
@@ -116,64 +145,103 @@ const median = (xs: number[]) => {
   return ys.length === 0 ? 0 : ys[(ys.length - 1) >> 1]!;
 };
 
-const rows: Row[] = [];
-for (const map of maps) {
-  const r: Row = {
-    map: map.id,
-    kind: map.kind,
-    won: 0,
-    turns: 0,
-    actions: 0,
-    enemyEvents: 0,
-    glassLost: 0,
-    wonGlassLost: 0,
-    lost2: 0,
-    minutes: 0,
-    each: [],
-    reasons: {},
-  };
-  for (let i = 0; i < seeds; i++) {
-    const setup = content.setupForMap(pack, map.id, { seed: `balance/${map.id}/${i}` });
-    const t = tally();
-    const state = playBattle(
-      rules,
-      { version: 1, run: null, battle: rules.newBattle(setup) },
-      createRng(`balance-bot/${map.id}/${i}`),
-      t,
-    );
-    const b = state.battle;
-    const res = b.result ?? { outcome: 'none', reason: 'cap' };
-    if (b.phase === 'won') {
-      r.won++;
-      r.wonGlassLost += setup.glass - b.glass;
-    }
-    r.reasons[res.reason] = (r.reasons[res.reason] ?? 0) + 1;
-    r.turns += b.turn;
-    r.actions += t.actions;
-    r.enemyEvents += t.enemyEvents;
-    r.glassLost += setup.glass - b.glass;
-    if (setup.glass - b.glass >= 2) r.lost2++;
-    r.minutes += minutesOf(t);
-    r.each.push(minutesOf(t));
-  }
-  rows.push(r);
-}
-
 const f = (x: number, n = seeds, d = 1) => (n === 0 ? '-' : (x / n).toFixed(d));
-const pct = (x: number, n = seeds) => `${Math.round((100 * x) / n)}%`;
-console.log(`Balance: ${seeds} seeds, controller bot, real rules and content\n`);
-console.log(
-  '| Map | Kind | Bot wins | Turns | Player actions | Enemy events | Glass lost | Lost 2+ | Lost in wins | Est. min | Median min | Ends |',
-);
-console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
-for (const r of rows) {
-  const ends = Object.entries(r.reasons)
+const pct = (x: number, n = seeds) => (n === 0 ? '-' : `${Math.round((100 * x) / n)}%`);
+const list = (o: Record<string, number>) =>
+  Object.entries(o)
     .sort((a, b) => b[1] - a[1])
     .map(([k, v]) => `${k} ${v}`)
     .join(', ');
+/** A hand-play length: `turns` player turns at 40-60 s each, in minutes. */
+const hand = (turns: number) =>
+  `${((turns * HAND_S[0]) / 60).toFixed(0)}-${((turns * HAND_S[1]) / 60).toFixed(0)}`;
+
+function battleRows(botOpts: Any): Row[] {
+  const rows: Row[] = [];
+  for (const map of maps) {
+    const r: Row = {
+      map: map.id,
+      kind: map.kind,
+      won: 0,
+      turns: 0,
+      actions: 0,
+      enemyEvents: 0,
+      glassLost: 0,
+      wonGlassLost: 0,
+      lost2: 0,
+      minutes: 0,
+      each: [],
+      reasons: {},
+    };
+    for (let i = 0; i < seeds; i++) {
+      const setup = content.setupForMap(pack, map.id, { seed: `balance/${map.id}/${i}` });
+      const t = tally();
+      const state = playBattle(
+        rules,
+        { version: 1, run: null, battle: rules.newBattle(setup) },
+        createRng(`balance-bot/${map.id}/${i}`),
+        t,
+        botOpts,
+      );
+      const b = state.battle;
+      const res = b.result ?? { outcome: 'none', reason: 'cap' };
+      if (b.phase === 'won') {
+        r.won++;
+        r.wonGlassLost += setup.glass - b.glass;
+      }
+      r.reasons[res.reason] = (r.reasons[res.reason] ?? 0) + 1;
+      r.turns += b.turn;
+      r.actions += t.actions;
+      r.enemyEvents += t.enemyEvents;
+      r.glassLost += setup.glass - b.glass;
+      if (setup.glass - b.glass >= 2) r.lost2++;
+      r.minutes += minutesOf(t);
+      r.each.push(minutesOf(t));
+    }
+    rows.push(r);
+  }
+  return rows;
+}
+
+console.log(`Balance: ${seeds} seeds, real rules and content\n`);
+const allRows: Record<string, Row[]> = {};
+for (const bot of bots) {
+  const rows = battleRows(bot.opts);
+  allRows[bot.name] = rows;
+  console.log(`Battles, ${bot.name} bot, from a full glass\n`);
   console.log(
-    `| ${r.map} | ${r.kind} | ${pct(r.won)} | ${f(r.turns)} | ${f(r.actions)} | ${f(r.enemyEvents)} | ${f(r.glassLost)} | ${pct(r.lost2)} | ${f(r.wonGlassLost, r.won)} | ${f(r.minutes)} | ${median(r.each).toFixed(1)} | ${ends} |`,
+    '| Map | Kind | Bot wins | Turns | Player actions | Enemy events | Glass lost | Lost 2+ | Lost in wins | Est. min | Median min | Ends |',
   );
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const r of rows) {
+    console.log(
+      `| ${r.map} | ${r.kind} | ${pct(r.won)} | ${f(r.turns)} | ${f(r.actions)} | ${f(r.enemyEvents)} | ${f(r.glassLost)} | ${pct(r.lost2)} | ${f(r.wonGlassLost, r.won)} | ${f(r.minutes)} | ${median(r.each).toFixed(1)} | ${list(r.reasons)} |`,
+    );
+  }
+  console.log('');
+}
+
+// --- 3. Difficulty: both bots side by side ----------------------------------------------------
+
+if (bots.length === 2) {
+  const strong = allRows.strong as Row[];
+  const novice = allRows.novice as Row[];
+  console.log(
+    'Difficulty, from a full glass (the novice is the human proxy; hand min = strong-bot turns × 40-60 s)\n',
+  );
+  console.log(
+    '| Region | Map | Kind | Strong wins | Novice wins | Strong glass lost | Novice glass lost | Novice lost 2+ | Turns | Hand min |',
+  );
+  console.log('|---|---|---|---|---|---|---|---|---|---|');
+  for (let i = 0; i < strong.length; i++) {
+    const s = strong[i] as Row;
+    const n = novice[i] as Row;
+    const region = (maps[i] as Any).region;
+    console.log(
+      `| ${region} | ${s.map} | ${s.kind} | ${pct(s.won)} | ${pct(n.won)} | ${f(s.glassLost)} | ${f(n.glassLost)} | ${pct(n.lost2)} | ${f(s.turns)} | ${hand(s.turns / seeds)} |`,
+    );
+  }
+  console.log('');
 }
 
 // --- 2. Full runs -----------------------------------------------------------------------------
@@ -181,7 +249,19 @@ for (const r of rows) {
 const runRegions: Any[] = Object.values(pack.regions).filter(
   (r: Any) => only.length === 0 || only.includes(r.id),
 );
-if (runRegions.length > 0) {
+
+/** One position of the real route (battle 1..n): who reached it and what it cost. */
+interface Slot {
+  reached: number;
+  won: number;
+  glassIn: number;
+  glassLost: number;
+  turns: number;
+  kinds: Record<string, number>;
+}
+
+function runLines(bot: { name: string; opts: Any }, gentle: Record<string, number> | null): void {
+  const botOpts = bot.opts;
   /** A run line: its rules, how many battles it has, and when it counts as won. */
   interface Line {
     name: string;
@@ -191,6 +271,8 @@ if (runRegions.length > 0) {
     prep(state: Any): void;
     /** Won: the run is won, or this line's last region is done. */
     won(run: Any): boolean;
+    /** The real route: also report it battle by battle. */
+    route?: boolean;
   }
   const lines: Line[] = [];
   const doneWith = (id: string) => (run: Any) =>
@@ -243,11 +325,32 @@ if (runRegions.length > 0) {
       rules,
       prep: () => {},
       won: (run) => run.stage === 'won',
+      route: true,
     });
+    // A proposal, measured without changing the rules (balance2): the same route, but each
+    // region plays the gentler of its drawn maps first (by the novice's glass lost above).
+    if (gentle) {
+      const rank = gentle;
+      lines.push({
+        name: 'Full run, gentler map first (proposal)',
+        battles: all.reduce((n, r) => n + r.battles + 1, 0),
+        rules,
+        prep: (st) => {
+          for (const id of Object.keys(st.run.regionMaps)) {
+            const ms: string[] = st.run.regionMaps[id];
+            const battles = ms.slice(0, -1).sort((a, b) => (rank[a] ?? 0) - (rank[b] ?? 0));
+            st.run.regionMaps[id] = [...battles, ms.at(-1) as string];
+          }
+        },
+        won: (run) => run.stage === 'won',
+        route: true,
+      });
+    }
   }
 
   const table: string[] = [];
   const notes: string[] = [];
+  const routes: { name: string; slots: Slot[]; turnsWon: number; wonRuns: number }[] = [];
   for (const line of lines) {
     const runRules = line.rules;
     let won = 0;
@@ -260,22 +363,42 @@ if (runRegions.length > 0) {
     const lostAt: Record<string, number> = {};
     const lostIn: Record<string, number> = {};
     const cores: Record<string, number> = {};
+    const bySlot: Slot[] = [];
     let actions = 0;
     let maxActions = 0;
     let stalled = 0;
+    let turnsWon = 0;
     for (let i = 0; i < seeds; i++) {
       let state = runRules.newRun({ seed: `balance-run/${i}`, mode: 'standard', date: null });
       line.prep(state);
       const rng = createRng(`balance-run-bot/${i}`);
       const runTally = tally();
       let runActions = 0;
+      let fought = 0;
       for (let n = 0; n < 400; n++) {
         const stage = state.run.stage;
         if (stage === 'lost' || line.won(state.run)) break;
         if (stage === 'battle') {
           const before = state.run.glass;
           const kind = state.battle.kind;
-          state = playBattle(runRules, state, rng, runTally);
+          const mapId: string = state.battle.mapId;
+          const turnsBefore = runTally.turns;
+          state = playBattle(runRules, state, rng, runTally, botOpts);
+          // biome-ignore lint/suspicious/noAssignInExpressions: fill the slot on first use.
+          const slot = (bySlot[fought] ??= {
+            reached: 0,
+            won: 0,
+            glassIn: 0,
+            glassLost: 0,
+            turns: 0,
+            kinds: {},
+          });
+          fought++;
+          slot.reached++;
+          slot.glassIn += before;
+          slot.glassLost += before - state.battle.glass;
+          slot.turns += runTally.turns - turnsBefore;
+          slot.kinds[mapId] = (slot.kinds[mapId] ?? 0) + 1;
           if (state.run.stage === 'battle') {
             stalled++; // hit the action cap: count it, and stop this run
             break;
@@ -284,7 +407,10 @@ if (runRegions.length > 0) {
             const at = state.run.totals.battlesWon + 1;
             lostAt[at] = (lostAt[at] ?? 0) + 1;
             lostIn[kind] = (lostIn[kind] ?? 0) + 1;
-          } else wonGlassLost += before - state.battle.glass;
+          } else {
+            slot.won++;
+            wonGlassLost += before - state.battle.glass;
+          }
           continue;
         }
         const a = chooseBotAction(runRules, state, rng, botOpts);
@@ -297,16 +423,21 @@ if (runRegions.length > 0) {
         state = runRules.applyAction(state, a).state;
       }
       const run = state.run;
-      if (line.won(run)) won++;
+      if (line.won(run)) {
+        won++;
+        turnsWon += runTally.turns;
+      }
       if (run.glass > 0) glassLeft++;
       glassEnd += run.glass;
       battlesWon += run.totals.battlesWon;
       minutes += minutesOf(runTally);
       t.mended += runTally.mended;
+      t.turns += runTally.turns;
       // Every choice the bot made: player-phase actions plus run-stage actions.
       actions += runTally.actions + runActions;
       maxActions = Math.max(maxActions, runTally.actions + runActions);
     }
+    if (line.route) routes.push({ name: line.name, slots: bySlot, turnsWon, wonRuns: won });
     table.push(
       `| ${line.name} | ${line.battles} | ${pct(won)} | ${pct(glassLeft)} | ${f(glassEnd)} | ${f(battlesWon)} | ${f(wonGlassLost, battlesWon)} | ${f(t.mended, battlesWon)} | ${f(minutes)} | ${f(actions, seeds, 0)} / ${maxActions} |`,
     );
@@ -314,11 +445,6 @@ if (runRegions.length > 0) {
       .sort((a, b) => Number(a[0]) - Number(b[0]))
       .map(([k, v]) => `battle ${k}: ${v}`)
       .join(', ');
-    const list = (o: Record<string, number>) =>
-      Object.entries(o)
-        .sort((a, b) => b[1] - a[1])
-        .map(([k, v]) => `${k} ${v}`)
-        .join(', ');
     notes.push(
       `${line.name}: runs lost at ${where || 'none'}` +
         (Object.keys(lostIn).length ? ` (by kind: ${list(lostIn)})` : '') +
@@ -327,7 +453,7 @@ if (runRegions.length > 0) {
     );
   }
   console.log(
-    `\nFull runs: ${seeds} seeds, glass carried over, mending applied by the rules, bot run choices\n`,
+    `\nFull runs, ${bot.name} bot: ${seeds} seeds, glass carried over, mending applied by the rules, bot run choices\n`,
   );
   console.log(
     '| Run | Battles | Runs won | Glass left | Glass at end | Battles won | Lost per won battle | Mended per win | Est. min | Actions (mean / max) |',
@@ -336,4 +462,29 @@ if (runRegions.length > 0) {
   for (const l of table) console.log(l);
   console.log('');
   for (const n of notes) console.log(n);
+
+  // --- 4. The route by position ---------------------------------------------------------------
+  for (const { name, slots, turnsWon, wonRuns } of routes) {
+    console.log(`\n${name} by position, ${bot.name} bot (of the runs that reached each battle)\n`);
+    console.log('| Battle | Reached | Won it | Glass going in | Glass lost there | Turns | Maps |');
+    console.log('|---|---|---|---|---|---|---|');
+    slots.forEach((s, i) => {
+      const top = Object.entries(s.kinds).sort((a, b) => b[1] - a[1]);
+      const mapsShown = top.length > 2 ? `${top.length} maps` : top.map(([k]) => k).join(', ');
+      console.log(
+        `| ${i + 1} | ${s.reached} | ${pct(s.won, s.reached)} | ${f(s.glassIn, s.reached)} | ${f(s.glassLost, s.reached)} | ${f(s.turns, s.reached)} | ${mapsShown} |`,
+      );
+    });
+    if (wonRuns === 0) continue;
+    const perWon = turnsWon / wonRuns;
+    console.log(
+      `\nSession length, ${bot.name} bot: a won run is ${perWon.toFixed(0)} player turns, about ${hand(perWon)} min by hand at ${HAND_S[0]}-${HAND_S[1]} s a turn, before the screens between battles.`,
+    );
+  }
 }
+
+// How gentle each map is: the novice's mean glass lost on it (the strong bot's, without a novice).
+const easeRows = allRows.novice ?? allRows.strong;
+const gentle: Record<string, number> = {};
+for (const r of easeRows ?? []) gentle[r.map] = r.glassLost / seeds;
+if (runRegions.length > 0) for (const bot of bots) runLines(bot, gentle);
