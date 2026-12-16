@@ -22,19 +22,20 @@ test.describe('production build', () => {
       await page.evaluate(() => typeof (window as { __swOverflows?: unknown }).__swOverflows),
     ).toBe('function');
 
-    // Start begins a new run at its region map (the run scene).
+    // A first-timer's Start begins a new run in its first battle (clarity, critic C4); the region
+    // map comes once the tutorial has been played.
     await button(page, 'Start').click();
-    await expect(screen(page, 'run')).toBeAttached();
-    await expect(page.getByTestId('run')).toBeVisible();
+    await expect(screen(page, 'battle')).toBeAttached();
     await expect(page.getByTestId('title')).toHaveCount(0);
   });
 
   test('Enter starts too, once', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Enter');
-    await expect(screen(page, 'run')).toBeAttached();
+    await expect(screen(page, 'battle')).toBeAttached();
     await frames(page);
-    await expect(page.getByTestId('run')).toHaveCount(1);
+    await expect(screen(page, 'battle')).toHaveCount(1);
+    await expect(page.getByTestId('title')).toHaveCount(0);
   });
 
   test('the bundled faces load, from the game origin', async ({ page }) => {
@@ -85,12 +86,12 @@ test.describe('production build', () => {
 });
 
 test.describe('dev server', () => {
-  test('the probe sees the title, then the run after Start', async ({ page }) => {
+  test('the probe sees the title, then the battle after Start', async ({ page }) => {
     await boot(page, DEV_URL);
     expect(await sw(page)).toMatchObject({ scene: 'title', ready: true });
     await button(page, 'Start').click();
-    await expect(screen(page, 'run')).toBeAttached();
-    expect((await sw(page)).scene).toBe('run');
+    await expect(screen(page, 'battle')).toBeAttached();
+    expect((await sw(page)).scene).toBe('battle');
     await page.evaluate(() =>
       (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),
     );

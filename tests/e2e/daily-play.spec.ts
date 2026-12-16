@@ -88,10 +88,9 @@ test.describe('the title (844×390)', () => {
       'Start',
       /^Daily Squall #\d+$/,
     ]);
-    // A saved run: Start opens the region map, and setting out opens the first battle.
+    // A first-timer's Start opens the first battle itself (the region map comes after the
+    // tutorial has been played once), and the run is saved.
     await page.getByTestId('start').tap();
-    await expect(page.locator('#app[data-scene="run"]')).toBeAttached();
-    await page.getByTestId('run-set-out').tap();
     await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
     await page.evaluate(() =>
       (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),
@@ -103,6 +102,20 @@ test.describe('the title (844×390)', () => {
       expect(r && r.height >= 44 && r.y + r.height <= 390 && r.x + r.width <= 844).toBe(true);
     }
     await shot(page, 'integrate/title-844x390-saved');
+
+    // New run over a saved run asks first, in an in-game panel, and "Keep my run" backs out.
+    await page.getByTestId('start').tap();
+    await expect(page.getByTestId('new-run-ask')).toContainText(
+      'Start over? Your current run ends.',
+    );
+    for (const id of ['new-run-keep', 'new-run-confirm']) {
+      const r = await page.getByTestId(id).boundingBox();
+      expect(r && r.height >= 44 && r.y + r.height <= 390).toBe(true);
+    }
+    await page.getByTestId('new-run-keep').tap();
+    await expect(page.getByTestId('new-run-ask')).toHaveCount(0);
+    await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
+    await expect(buttons).toHaveText([/^Continue · /, 'New run', /^Daily Squall #\d+$/]);
 
     // Replay the tutorial forgets what was seen (the deploy cue was seen on the battle above).
     const seen = () =>

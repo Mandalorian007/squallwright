@@ -62,8 +62,8 @@ describe('words from content', () => {
 
 describe('the Almanac in words', () => {
   it('labels bands 1-based', () => {
-    expect(bandLabel(card({ bands: [3] }))).toBe('Row 4');
-    expect(bandLabel(card({ axis: 'col', bands: [1] }))).toBe('Column 2');
+    expect(bandLabel(card({ bands: [3] }))).toBe('The striped line');
+    expect(bandLabel(card({ axis: 'col', bands: [1] }))).toBe('The striped line');
     expect(
       bandLabel(card({ kind: 'squall', axis: null, bands: [], marks: [{ x: 1, y: 1 }] })),
     ).toBe('1 marked tiles');
@@ -71,7 +71,7 @@ describe('the Almanac in words', () => {
 
   it('says what a gust does and which way', () => {
     expect(weatherEffect(card({ kind: 'gust', dir: 'E' }))).toBe(
-      'Every unbraced unit in that row slides one tile east.',
+      'Every unbraced unit in the striped line slides one tile down-right.',
     );
   });
 });
@@ -137,13 +137,13 @@ describe('boss words', () => {
     const intent = { kind: 'line', dir: 'E', length: 4, damage: 0, dig: false, drag: 2 } as const;
     const empty = board([{ id: 'a', def: 'anchor', x: 0, y: 4, intent }]);
     const a = empty.units[0]!;
-    expect(intentWords(empty, a, a.intent)).toBe('Chain east: catches nothing.');
+    expect(intentWords(empty, a, a.intent)).toBe('Chain down-right: catches nothing.');
     const b = board([
       { id: 'a', def: 'anchor', x: 0, y: 4, intent },
       { id: 'w', def: 'wren', x: 4, y: 4 },
     ]);
     const words = intentWords(b, b.units[0]!, intent);
-    expect(words).toMatch(/^Chain east: drags Wren 2 tiles/);
+    expect(words).toMatch(/^Chain down-right: drags Wren 2 tiles/);
   });
 
   it('a chain thrown both ways reads each end, in the order the rules resolve them', () => {
@@ -162,7 +162,7 @@ describe('boss words', () => {
     ]);
     const words = intentWords(b, b.units[0]!, intent);
     expect(words).toMatch(
-      /^Chain east: drags Wren 2 tiles.*Wren takes 1\. Chain west: catches nothing\.$/,
+      /^Chain down-right: drags Wren 2 tiles.*Wren takes 1\. Chain up-left: catches nothing\.$/,
     );
     expect(coldNote('anchor')).toBe('It can’t be frozen.');
     expect(coldNote('dredger')).toBeNull();
@@ -175,7 +175,7 @@ describe('boss words', () => {
       { id: 'w', def: 'wren', x: 2, y: 4 },
     ]);
     expect(intentWords(b, b.units[0]!, intent)).toBe(
-      'Digs the 4 tiles south of it into water, 1 to each: Wren takes 1.',
+      'Digs the 4 tiles down-left of it into water, 1 to each: Wren takes 1.',
     );
     const lone = board([{ id: 'd', def: 'dredger', x: 2, y: 2, intent }]);
     expect(intentWords(lone, lone.units[0]!, intent)).toMatch(/Nothing in its way\.$/);

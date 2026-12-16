@@ -178,8 +178,17 @@ test.describe('music', () => {
       const playing = await frames(4000);
       return { ready, render: Math.max(...during), play: p95(playing) };
     };
-    // The board's own frames at 4x, with no music: the baseline.
-    const idle = p95(await frames(3000));
+    // The board's own frames at 4x, with no music: the baseline. Frame gaps come in whole display
+    // frames (16.7 ms), and on a shared machine one 3 s sample moves by a frame or two from run
+    // to run, so the baseline is sampled again beside each boss theme and the bound allows one
+    // display frame over it.
+    const FRAME = 1000 / 60;
+    const silence = async () => {
+      await page.getByTestId('theme-stop').click();
+      await expect.poll(async () => (await stats()).theme, { timeout: 30_000 }).toBeNull();
+      return p95(await frames(3000));
+    };
+    let idle = p95(await frames(3000));
     const lines = [`idle p95 ${idle.toFixed(0)} ms at 4x`];
     const pairs = [
       ['dredger', 'reedwater'],
@@ -189,6 +198,7 @@ test.describe('music', () => {
     for (const [boss, region] of pairs) {
       const r = await measure(region);
       const b = await measure(boss);
+      idle = Math.max(idle, await silence());
       for (const [id, m] of [
         [region, r],
         [boss, b],
@@ -198,13 +208,14 @@ test.describe('music', () => {
             `playing p95 ${m.play.toFixed(0)} ms`,
         );
       // Playing a theme is buffer playback: no cost over the board's own frames.
-      expect.soft(b.play, boss).toBeLessThanOrEqual(idle * 1.25 + 8);
+      expect.soft(b.play, boss).toBeLessThanOrEqual(idle * 1.25 + FRAME);
       // Rendering costs about what the region theme's does (the render yields between stems).
       expect.soft(b.render, boss).toBeLessThan(Math.max(r.render, idle) * 1.6 + 50);
       // Ready in time for a battle's opening even on a slow phone (the old theme plays on
       // meanwhile). Render time varies run to run on a shared machine, so the bound is absolute.
       expect.soft(b.ready, boss).toBeLessThan(15_000);
     }
+    lines.push(`idle p95 over the run ${idle.toFixed(0)} ms`);
     console.log(lines.join('\n'));
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   });
