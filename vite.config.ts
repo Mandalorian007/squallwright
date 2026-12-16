@@ -1,9 +1,18 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { headTags, MANIFEST_FILE, manifestJson } from './src/game/manifest';
+import { headTags, iconSvg, MANIFEST_FILE, manifestJson } from './src/game/manifest';
+import { precacheFiles, SW_FILE, swConfig, workerSource } from './src/game/offline/build';
+import {
+  encodePng,
+  rasterizeIcon,
+  TOUCH_ICON_FILE,
+  TOUCH_ICON_PX,
+} from './src/game/offline/icon-png';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = root.replaceAll('\\', '/').replace(/\/$/, '');
@@ -71,11 +80,53 @@ function webAppManifest(): Plugin {
   };
 }
 
+/**
+ * Offline play (src/game/offline/, the offline lane). Build only:
+ *   - dist/apple-touch-icon.png: the code-drawn icon rasterized for iOS (D-018), and index.html's
+ *     apple-touch-icon link pointed at it (iOS ignores an SVG one);
+ *   - dist/sw.js: the service worker, with every other built file as its precache list and a
+ *     cache named for a hash of all their bytes, so any change makes a new worker.
+ * Runs after every other plugin's output is in the bundle (order: 'post').
+ */
+function offlineWorker(): Plugin {
+  return {
+    name: 'stormwright:offline',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html) =>
+        html.replace(
+          /<link rel="apple-touch-icon" href="[^"]*">/,
+          `<link rel="apple-touch-icon" sizes="${TOUCH_ICON_PX}x${TOUCH_ICON_PX}" href="./${TOUCH_ICON_FILE}">`,
+        ),
+    },
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const rgb = rasterizeIcon(iconSvg({ rounded: false }), TOUCH_ICON_PX);
+        const png = encodePng(rgb, TOUCH_ICON_PX, TOUCH_ICON_PX, (raw) =>
+          deflateSync(raw, { level: 9 }),
+        );
+        this.emitFile({ type: 'asset', fileName: TOUCH_ICON_FILE, source: png });
+        const files = precacheFiles([...Object.keys(bundle), TOUCH_ICON_FILE]);
+        const hash = createHash('sha256');
+        for (const name of files) {
+          const out = name === TOUCH_ICON_FILE ? null : bundle[name];
+          hash.update(name);
+          hash.update(out ? (out.type === 'chunk' ? out.code : out.source) : png);
+        }
+        const config = swConfig(files, hash.digest('hex').slice(0, 16));
+        this.emitFile({ type: 'asset', fileName: SW_FILE, source: workerSource(config) });
+      },
+    },
+  };
+}
+
 // GitHub Pages serves the game from a sub-path (/stormwright/): every asset URL must be
 // relative (base: './', D-001).
 export default defineConfig({
   base: './',
-  plugins: [webAppManifest()],
+  plugins: [webAppManifest(), offlineWorker()],
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __APP_COMMIT__: JSON.stringify(APP_COMMIT),
