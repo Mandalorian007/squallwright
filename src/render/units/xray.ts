@@ -5,7 +5,7 @@
  * ```ts
  * const xray = createXray(renderer, kinds);        // once; merges each kind's model
  * xray.begin();                                    // every frame
- * xray.add(kind, joints, cx, y0, y1, cz, half);  // a unit: posed joints and its box
+ * xray.add(kind, joints, box);                     // a unit: posed joints and its box
  * frame.drawable(xray);                            // drawn after the opaque scene
  * ```
  *
@@ -261,18 +261,11 @@ export interface Xray extends Drawable {
   /** Start a frame: forget last frame's units. */
   begin(): void;
   /**
-   * A unit to x-ray this frame: its posed joint matrices (`joints`, 3×4 each), the centre of its
-   * box on the ground (`cx`, `cz`), the box's bottom and top (`y0`, `y1`) and half its width.
+   * A unit to x-ray this frame: its posed joint matrices (`joints`, 3×4 each) and its box as
+   * five floats: the centre on the ground (x, z), the bottom and the top (y), then half the
+   * width. The box comes in an array so that no number is boxed on the way in.
    */
-  add(
-    kind: ModelKind,
-    joints: Float32Array,
-    cx: number,
-    y0: number,
-    y1: number,
-    cz: number,
-    half: number,
-  ): void;
+  add(kind: ModelKind, joints: Float32Array, box: Float32Array): void;
   /** Units added since `begin`. */
   readonly count: number;
   /** Draws issued by the last `draw`. */
@@ -392,7 +385,7 @@ export function createXray(
       dirty = false;
     },
 
-    add(kind, joints, cx, y0, y1, cz, half) {
+    add(kind, joints, box) {
       const ki = kindIndex[kind];
       const n = counts[ki]!;
       if (n >= capacity) return;
@@ -401,14 +394,14 @@ export function createXray(
       dirty = true;
       const o = (ki * capacity + n) * XRAY_INSTANCE_FLOATS;
       const tone = tones[ki]!;
-      data[o] = cx;
-      data[o + 1] = (y0 + y1) * 0.5;
-      data[o + 2] = cz;
-      data[o + 3] = half;
+      data[o] = box[0]!;
+      data[o + 1] = (box[2]! + box[3]!) * 0.5;
+      data[o + 2] = box[1]!;
+      data[o + 3] = box[4]!;
       data[o + 4] = tone[0];
       data[o + 5] = tone[1];
       data[o + 6] = tone[2];
-      data[o + 7] = (y1 - y0) * 0.5;
+      data[o + 7] = (box[3]! - box[2]!) * 0.5;
       const len = Math.min(joints.length, XRAY_MAX_JOINTS * AFFINE_FLOATS);
       const at = o + HEAD * 4;
       for (let k = 0; k < len; k++) data[at + k] = joints[k]!;
