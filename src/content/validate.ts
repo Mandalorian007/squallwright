@@ -10,6 +10,7 @@ import {
   type RawContent,
   STORY_REGION_IDS,
   TUTORIAL_IDS,
+  UI_TAG_IDS,
   UPGRADE_IDS,
   WEATHER_KINDS,
   WRIGHT_IDS,
@@ -364,17 +365,13 @@ export function validateContent(raw: RawContent): ContentPack {
   // --- text ----------------------------------------------------------------------------------
   const text = c.obj(raw.text, 'text');
   if (text) {
-    c.keys(text, 'text', [
-      'units',
-      'weather',
-      'regions',
-      'records',
-      'run',
-      'screens',
-      'results',
-      'tutorial',
-      'daily',
-    ]);
+    c.keys(
+      text,
+      'text',
+      ['units', 'weather', 'regions', 'records', 'run', 'screens', 'results', 'tutorial', 'daily'],
+      ['ui'],
+    );
+    if ('ui' in text) checkUiText(c, text.ui);
     const ut = c.obj(text.units, 'text.units') ?? {};
     for (const id of Object.keys(units)) if (!(id in ut)) c.fail(`text.units.${id}`, 'is missing');
     for (const [id, v] of Object.entries(ut)) {
@@ -872,5 +869,24 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
     if (bosses === 0) c.fail(`${p}.units`, `a ${m.kind} map needs a boss`);
     if (m.kind === 'final' && phased === 0)
       c.fail(`${p}.units`, 'the final map needs a boss with a second phase');
+  }
+}
+
+/** `text.ui` (hud4): End turn's spoken names, and the inspect panel's tag chips. */
+function checkUiText(c: Check, v: unknown): void {
+  const ui = c.exact(v, 'text.ui', ['endTurn', 'tags']);
+  if (!ui) return;
+  const end = c.exact(ui.endTurn, 'text.ui.endTurn', ['skip', 'confirm']);
+  if (end) for (const k of ['skip', 'confirm'] as const) c.label(end[k], `text.ui.endTurn.${k}`);
+  const tags = c.exact(ui.tags, 'text.ui.tags', UI_TAG_IDS);
+  if (!tags) return;
+  for (const k of UI_TAG_IDS) {
+    const p = `text.ui.tags.${k}`;
+    const t = c.exact(tags[k], p, ['label', 'tip']);
+    if (!t) continue;
+    c.label(t.label, `${p}.label`);
+    if (typeof t.label === 'string' && t.label.length > 18)
+      c.fail(`${p}.label`, 'is a chip: 18 characters at most');
+    c.copy(t.tip, `${p}.tip`, 90);
   }
 }
