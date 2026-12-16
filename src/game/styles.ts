@@ -131,7 +131,7 @@ html, body { background: ${P.deepSea}; }
   margin: 0;
   font-family: ${FONT_DISPLAY};
   font-weight: 900;
-  font-size: clamp(56px, 17vmin, 184px);
+  font-size: clamp(48px, min(17vmin, 15vw), 184px);
   line-height: 0.9;
   letter-spacing: 0.01em;
   text-transform: uppercase;
