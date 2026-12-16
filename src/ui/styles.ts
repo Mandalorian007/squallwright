@@ -26,17 +26,17 @@ const CSS = `
   box-shadow: 0 0 0 1px var(--sw-outline); }
 .sw-hud button, .sw-panel button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation;
   -webkit-tap-highlight-color: transparent; }
-.sw-btn { min-height: 44px; min-width: 44px; padding: 4px 10px; border-radius: 4px;
+.sw-hb { min-height: 44px; min-width: 44px; padding: 4px 10px; border-radius: 4px;
   border: 1px solid var(--sw-moss); background: var(--sw-slate); color: var(--sw-bone);
   font-family: var(--sw-font-display); font-weight: 700; font-size: 16px; letter-spacing: 0.02em;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.05; }
-.sw-btn:disabled { opacity: 0.42; cursor: default; }
-.sw-btn:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 1px; }
-.sw-btn[aria-pressed="true"] { border-color: var(--sw-lamp); box-shadow: inset 0 0 0 1px var(--sw-lamp); }
-.sw-btn--primary { background: var(--sw-lamp); color: var(--sw-outline); border-color: var(--sw-lamp); }
-.sw-btn--warn { background: var(--sw-deep-sea); color: var(--sw-lamp); border-color: var(--sw-lamp); }
-.sw-btn--ghost { background: transparent; border-color: var(--sw-slate); }
-.sw-btn svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+.sw-hb:disabled { opacity: 0.42; cursor: default; }
+.sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 1px; }
+.sw-hb[aria-pressed="true"] { border-color: var(--sw-lamp); box-shadow: inset 0 0 0 1px var(--sw-lamp); }
+.sw-hb--primary { background: var(--sw-lamp); color: var(--sw-outline); border-color: var(--sw-lamp); }
+.sw-hb--warn { background: var(--sw-deep-sea); color: var(--sw-lamp); border-color: var(--sw-lamp); }
+.sw-hb--ghost { background: transparent; border-color: var(--sw-slate); }
+.sw-hb svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; }
 .sw-label { font-family: var(--sw-font-display); font-weight: 700; font-size: 12px; letter-spacing: 0.12em;
   text-transform: uppercase; color: ${MUTED}; }
@@ -112,7 +112,7 @@ ${PP} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; }
 ${PL} .sw-turn__text { font-size: 18px; }
 ${PP} .sw-turn { flex-direction: column; height: 100%; padding: 0; gap: 2px; justify-content: center; }
 ${PP} .sw-turn__text { font-size: 14px; }
-${PP} .sw-turn .sw-btn { min-height: 40px; }
+${PP} .sw-turn .sw-hb { min-height: 40px; }
 
 /* ---- Wright cards ---- */
 .sw-units { display: flex; flex-direction: column; gap: 6px; }
@@ -170,11 +170,11 @@ ${PP} .sw-abil__cancel { width: 44px; flex: none; padding: 0; }
 
 /* ---- Undo, rewind, end turn ---- */
 .sw-ctl { display: flex; gap: 6px; }
-.sw-ctl .sw-btn { flex: 1 1 0; font-size: 14px; padding: 2px 6px; }
+.sw-ctl .sw-hb { flex: 1 1 0; font-size: 14px; padding: 2px 6px; }
 .sw-ctl__sub { font-family: var(--sw-font-body); font-weight: 400; font-size: 11px; color: ${MUTED}; }
 .sw-ctl__lines { display: flex; flex-direction: column; align-items: flex-start; }
 ${PP} .sw-ctl { gap: 4px; height: 100%; }
-${PP} .sw-ctl .sw-btn { width: 44px; flex: none; padding: 0; }
+${PP} .sw-ctl .sw-hb { width: 44px; flex: none; padding: 0; }
 ${PP} .sw-ctl__lines { display: none; }
 .sw-end { display: flex; flex-direction: column; gap: 4px; }
 .sw-end__btn { width: 100%; min-height: 56px; font-size: 22px; font-weight: 900; text-transform: uppercase; flex-direction: column; gap: 0; }
@@ -235,7 +235,7 @@ ${PHONE} .sw-insp__line { font-size: 12px; }
 .sw-panel__stats dd { margin: 0; font-family: var(--sw-font-display); font-weight: 900; font-size: 20px; text-align: right; }
 .sw-panel__good { color: var(--sw-lamp); font-size: 14px; margin: 0; }
 .sw-panel__row { display: flex; gap: 8px; flex-wrap: wrap; }
-.sw-panel__row .sw-btn { flex: 1 1 auto; }
+.sw-panel__row .sw-hb { flex: 1 1 auto; }
 .sw-panel .sw-alm__fx { font-size: 15px; }
 .sw-seg { display: flex; gap: 6px; align-items: center; }
 .sw-seg__label { flex: 1 1 auto; font-size: 14px; }

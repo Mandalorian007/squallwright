@@ -218,7 +218,7 @@ export function createHud(ctx: SwCtx): HudLayer {
   const pauseBtn = h(
     'button',
     {
-      class: 'sw-btn sw-btn--ghost',
+      class: 'sw-hb sw-hb--ghost',
       type: 'button',
       'aria-label': 'Pause',
       on: { click: () => openPause() },
@@ -279,7 +279,7 @@ export function createHud(ctx: SwCtx): HudLayer {
     const b: AbilityButton = {
       el: h(
         'button',
-        { class: 'sw-btn sw-abtn', type: 'button', 'aria-pressed': 'false' },
+        { class: 'sw-hb sw-abtn', type: 'button', 'aria-pressed': 'false' },
         name,
         txt,
       ),
@@ -311,7 +311,7 @@ export function createHud(ctx: SwCtx): HudLayer {
   const cancelBtn = h(
     'button',
     {
-      class: 'sw-btn sw-btn--ghost sw-abil__cancel',
+      class: 'sw-hb sw-hb--ghost sw-abil__cancel',
       type: 'button',
       'aria-label': 'Cancel',
       on: { click: () => emit({ kind: 'cancel' }) },
@@ -328,7 +328,7 @@ export function createHud(ctx: SwCtx): HudLayer {
   const undoBtn = h(
     'button',
     {
-      class: 'sw-btn',
+      class: 'sw-hb',
       type: 'button',
       'aria-label': 'Undo move',
       on: {
@@ -347,7 +347,7 @@ export function createHud(ctx: SwCtx): HudLayer {
   const rewindBtn = h(
     'button',
     {
-      class: 'sw-btn',
+      class: 'sw-hb',
       type: 'button',
       'aria-label': 'Stillwater: rewind this turn',
       on: {
@@ -367,7 +367,7 @@ export function createHud(ctx: SwCtx): HudLayer {
   const endSub = h('span', { class: 'sw-end__sub' });
   const endBtn = h(
     'button',
-    { class: 'sw-btn sw-btn--primary sw-end__btn', type: 'button' },
+    { class: 'sw-hb sw-hb--primary sw-end__btn', type: 'button' },
     endWord,
     endSub,
   );
@@ -466,7 +466,7 @@ export function createHud(ctx: SwCtx): HudLayer {
       h(
         'div',
         { class: 'sw-panel__row' },
-        h('button', { class: 'sw-btn', type: 'button', on: { click: closePanel } }, 'Close'),
+        h('button', { class: 'sw-hb', type: 'button', on: { click: closePanel } }, 'Close'),
       ),
     );
     panel = ui.stack.push({
@@ -487,12 +487,12 @@ export function createHud(ctx: SwCtx): HudLayer {
     closePanel();
     const one = h(
       'button',
-      { class: 'sw-btn', type: 'button', 'aria-pressed': String(speed === 1) },
+      { class: 'sw-hb', type: 'button', 'aria-pressed': String(speed === 1) },
       '1×',
     );
     const two = h(
       'button',
-      { class: 'sw-btn', type: 'button', 'aria-pressed': String(speed === 2) },
+      { class: 'sw-hb', type: 'button', 'aria-pressed': String(speed === 2) },
       '2×',
     );
     const pick = (s: 1 | 2) => {
@@ -517,13 +517,13 @@ export function createHud(ctx: SwCtx): HudLayer {
         { class: 'sw-panel__row' },
         h(
           'button',
-          { class: 'sw-btn sw-btn--primary', type: 'button', on: { click: resume } },
+          { class: 'sw-hb sw-hb--primary', type: 'button', on: { click: resume } },
           'Resume',
         ),
         h(
           'button',
           {
-            class: 'sw-btn',
+            class: 'sw-hb',
             type: 'button',
             on: {
               click: () => {
@@ -583,7 +583,7 @@ export function createHud(ctx: SwCtx): HudLayer {
         h(
           'button',
           {
-            class: 'sw-btn sw-btn--primary',
+            class: 'sw-hb sw-hb--primary',
             type: 'button',
             on: {
               click: () => {
@@ -597,7 +597,7 @@ export function createHud(ctx: SwCtx): HudLayer {
         h(
           'button',
           {
-            class: 'sw-btn',
+            class: 'sw-hb',
             type: 'button',
             on: {
               click: () => {
@@ -833,7 +833,7 @@ export function createHud(ctx: SwCtx): HudLayer {
     if (busy) {
       text(endWord, 'Skip');
       text(endSub, '');
-      attr(endBtn, 'class', 'sw-btn sw-end__btn');
+      attr(endBtn, 'class', 'sw-hb sw-end__btn');
       disable(endBtn, false);
     } else if (armed) {
       text(endWord, 'Confirm');
@@ -848,13 +848,13 @@ export function createHud(ctx: SwCtx): HudLayer {
       attr(
         endBtn,
         'class',
-        `sw-btn sw-end__btn ${forecast?.warn ? 'sw-btn--warn' : 'sw-btn--primary'}`,
+        `sw-hb sw-end__btn ${forecast?.warn ? 'sw-hb--warn' : 'sw-hb--primary'}`,
       );
       disable(endBtn, false);
     } else {
       text(endWord, 'End turn');
       text(endSub, '');
-      attr(endBtn, 'class', 'sw-btn sw-btn--primary sw-end__btn');
+      attr(endBtn, 'class', 'sw-hb sw-hb--primary sw-end__btn');
       disable(endBtn, !canEnd());
     }
     text(endFc, showFc && forecast ? forecast.text : b.phase === 'player' ? '' : '');
