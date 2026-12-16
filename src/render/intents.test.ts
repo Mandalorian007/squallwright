@@ -68,7 +68,7 @@ describe('boss intents', () => {
     for (let i = 0; i < 64; i++) m.tiles.push(newTileView());
     return m;
   };
-  const put = (m: BoardModel, id: string, def: string, x: number, y: number, size = 1) => {
+  const put = (m: BoardModel, id: string, def: string, x: number, y: number, size: 1 | 2 = 1) => {
     const u: UnitView = newUnitView(id);
     u.def = def as UnitView['def'];
     u.x = x;
