@@ -50,8 +50,8 @@ test.describe('offline (production build)', () => {
       ).toBe(true);
 
       await button(page, 'Start').click();
-      await expect(screen(page, 'battle')).toBeAttached();
-      await expect(page.getByTestId('battle')).toBeVisible();
+      await expect(screen(page, 'run')).toBeAttached();
+      await expect(page.getByTestId('run')).toBeVisible();
       await frames(page);
     } finally {
       await context.setOffline(false);
