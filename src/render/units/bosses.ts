@@ -612,22 +612,24 @@ export function buildSinger(): ModelDef {
   const puddle = b.joint('puddle', root, 0, 0, 0);
   const body = b.joint('body', root, 0, 0.02, 0);
   const hood = b.joint('hood', body, 0, 0.42, 0);
-  const armL = b.joint('armL', body, -0.08, 0.39, 0.01);
-  const armR = b.joint('armR', body, 0.08, 0.39, 0.01);
+  const armL = b.joint('armL', body, -0.1, 0.39, 0.01);
+  const armR = b.joint('armR', body, 0.1, 0.39, 0.01);
   const crk = b.joint('crack', hood, 0, 0.52, -0.04);
 
-  // Its pool: dark water, two ripple rings and a fringe of frost shards.
+  // Its pool: dark water inside a bone kerb (the base ring that marks a boss at phone scale),
+  // two ripple rings and a fringe of frost shards.
   b.cyl(puddle, C.tide, { at: [0, 0.012, 0], size: [0.8, 0.02, 0.76] }, 0.5, 0.5, 14);
+  b.ring(puddle, C.bone, { at: [0, 0.02, 0], size: [1, 0.8, 0.95] }, 0.375, 0.022, 18);
   b.ring(puddle, C.gale, { at: [0, 0.025, 0], size: [1, 0.4, 0.94] }, 0.27, 0.008, 16);
-  b.ring(puddle, C.gale, { at: [0, 0.022, 0], size: [1, 0.4, 0.94] }, 0.36, 0.006, 18);
+  b.ring(puddle, C.gale, { at: [0, 0.022, 0], size: [1, 0.4, 0.94] }, 0.31, 0.006, 18);
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * TAU + 0.4;
     b.cyl(
       puddle,
       C.ice,
       {
-        at: [Math.sin(a) * 0.33, 0.04, Math.cos(a) * 0.31],
-        size: [0.04, 0.07 + 0.02 * (i % 3), 0.04],
+        at: [Math.sin(a) * 0.375, 0.05, Math.cos(a) * 0.355],
+        size: [0.05, 0.09 + 0.03 * (i % 3), 0.05],
         rot: [Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4],
       },
       0,
@@ -640,31 +642,32 @@ export function buildSinger(): ModelDef {
   b.lathe(
     body,
     C.drownedBody,
-    [0.16, 0.0, 0.14, 0.07, 0.11, 0.18, 0.095, 0.3, 0.08, 0.4, 0.05, 0.45],
+    [0.23, 0.0, 0.21, 0.07, 0.16, 0.18, 0.125, 0.3, 0.1, 0.4, 0.06, 0.45],
     { at: [0, 0, 0] },
     10,
   );
-  b.ball(body, C.bone, { at: [0, 0.27, -0.06], size: [0.17, 0.32, 0.1], rot: [-0.12, 0, 0] });
-  b.box(body, C.iron, { at: [0, 0.27, -0.11], size: [0.025, 0.24, 0.03], rot: [-0.12, 0, 0] });
-  b.ring(body, C.bone, { at: [0, 0.4, 0] }, 0.09, 0.02, 10);
-  b.ring(body, C.whitewash, { at: [0, 0.37, 0] }, 0.105, 0.015, 10);
+  b.ball(body, C.bone, { at: [0, 0.27, -0.09], size: [0.22, 0.32, 0.12], rot: [-0.12, 0, 0] });
+  b.box(body, C.iron, { at: [0, 0.27, -0.15], size: [0.025, 0.24, 0.03], rot: [-0.12, 0, 0] });
+  // The ruff: a wide bone mantle over the shoulders, the widest line above the hem.
+  b.lathe(body, C.bone, [0.19, 0.345, 0.17, 0.385, 0.09, 0.42], { at: [0, 0, 0] }, 10);
+  b.ring(body, C.whitewash, { at: [0, 0.35, 0] }, 0.185, 0.018, 10);
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * TAU;
     b.cyl(
       body,
       C.ice,
-      { at: [Math.sin(a) * 0.14, 0.06, Math.cos(a) * 0.14], size: [0.03, 0.08, 0.03] },
+      { at: [Math.sin(a) * 0.2, 0.06, Math.cos(a) * 0.2], size: [0.04, 0.09, 0.04] },
       0.5,
       0,
       4,
     );
   }
-  barnacles(b, body, 3, 0, 0.25, -0.07, 0.08, 0.12, 0.06, 4, 0.8);
+  barnacles(b, body, 3, 0, 0.25, -0.1, 0.1, 0.12, 0.06, 4, 0.8);
   // The hood: a tall bone cowl tipped back, the face and the open mouth turned to the sky.
   b.lathe(
     hood,
     C.bone,
-    [0.095, 0.0, 0.11, 0.05, 0.1, 0.12, 0.075, 0.19, 0.04, 0.26, 0.0, 0.3],
+    [0.12, 0.0, 0.14, 0.05, 0.13, 0.12, 0.1, 0.19, 0.055, 0.26, 0.0, 0.3],
     { at: [0, 0.4, -0.01], rot: [HOOD_PITCH, 0, 0] },
     8,
   );
@@ -674,22 +677,22 @@ export function buildSinger(): ModelDef {
     rot: [HOOD_PITCH - 0.9, 0, 0],
   });
   b.ball(hood, C.drownedBody, {
-    at: [0, 0.47, 0.07],
-    size: [0.12, 0.12, 0.08],
+    at: [0, 0.47, 0.085],
+    size: [0.155, 0.14, 0.1],
     rot: [HOOD_PITCH, 0, 0],
   });
   // The mouth: a dark open ring with the signal deep in its throat, aimed up and forward.
-  b.ring(hood, C.outline, { at: [0, 0.505, 0.095], rot: [0.75, 0, 0] }, 0.033, 0.01, 10);
+  b.ring(hood, C.outline, { at: [0, 0.505, 0.115], rot: [0.75, 0, 0] }, 0.04, 0.012, 10);
   b.cyl(
     hood,
     C.drownedEye,
-    { at: [0, 0.5, 0.09], size: [0.05, 0.02, 0.05], rot: [0.75, 0, 0], glow: 'eye', power: 1.3 },
+    { at: [0, 0.5, 0.11], size: [0.062, 0.02, 0.062], rot: [0.75, 0, 0], glow: 'eye', power: 1.3 },
     0.5,
     0.5,
     8,
   );
-  for (const x of [-0.035, 0.035]) {
-    b.ball(hood, C.drownedEye, { at: [x, 0.455, 0.11], size: 0.035, glow: 'eye', power: EYE }, 0);
+  for (const x of [-0.045, 0.045]) {
+    b.ball(hood, C.drownedEye, { at: [x, 0.452, 0.135], size: 0.042, glow: 'eye', power: EYE }, 0);
   }
   // Long thin arms raised to the sky in a V, bone fingers spread: the Choir's sign.
   for (const [j, s] of [
@@ -699,8 +702,8 @@ export function buildSinger(): ModelDef {
     b.tube(
       j,
       C.drownedBody,
-      [s * 0.08, 0.39, 0.01, s * 0.16, 0.47, 0.03, s * 0.23, 0.58, 0.05],
-      0.02,
+      [s * 0.1, 0.39, 0.01, s * 0.21, 0.46, 0.03, s * 0.3, 0.57, 0.05],
+      0.03,
       { at: [0, 0, 0] },
       5,
     );
@@ -709,8 +712,8 @@ export function buildSinger(): ModelDef {
         j,
         C.bone,
         {
-          at: [s * (0.24 + f * 0.012), 0.615, 0.05 + f * 0.015],
-          size: [0.02, 0.07, 0.02],
+          at: [s * (0.315 + f * 0.018), 0.61, 0.05 + f * 0.02],
+          size: [0.028, 0.08, 0.028],
           rot: [-f * 0.25, 0, -s * (0.5 + f * 0.15)],
         },
         0,
