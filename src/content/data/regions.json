@@ -19,5 +19,48 @@
       { "kind": "fog", "count": 1 },
       { "kind": "calm", "count": 2 }
     ]
+  },
+  "gale-cliffs": {
+    "id": "gale-cliffs",
+    "name": "The Gale Cliffs",
+    "order": "free",
+    "battles": 2,
+    "mapPool": ["sea-wall", "the-stair", "windbreak", "needles", "the-light"],
+    "bossMap": "blowhole",
+    "enemyPool": [
+      { "def": "beetle", "weight": 4 },
+      { "def": "spitter", "weight": 2 },
+      { "def": "shellback", "weight": 2 }
+    ],
+    "deck": [
+      { "kind": "rain", "count": 2 },
+      { "kind": "gust", "count": 5 },
+      { "kind": "frost", "count": 1 },
+      { "kind": "squall", "count": 2 },
+      { "kind": "fog", "count": 1 },
+      { "kind": "calm", "count": 2 }
+    ]
+  },
+  "rime-fens": {
+    "id": "rime-fens",
+    "name": "The Rime Fens",
+    "order": "free",
+    "battles": 2,
+    "mapPool": ["lantern-mere", "ice-road", "floodmeadow", "reed-maze", "black-ice"],
+    "bossMap": "still-pool",
+    "enemyPool": [
+      { "def": "beetle", "weight": 3 },
+      { "def": "siphon", "weight": 2 },
+      { "def": "tidecaller", "weight": 2 },
+      { "def": "spitter", "weight": 1 }
+    ],
+    "deck": [
+      { "kind": "rain", "count": 2 },
+      { "kind": "gust", "count": 2 },
+      { "kind": "frost", "count": 4 },
+      { "kind": "squall", "count": 1 },
+      { "kind": "fog", "count": 2 },
+      { "kind": "calm", "count": 2 }
+    ]
   }
 }

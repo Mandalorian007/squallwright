@@ -1,0 +1,88 @@
+{
+  "id": "lantern-mere",
+  "name": "Lantern Mere",
+  "region": "rime-fens",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "gwwwwwgg",
+    "gwhwwwwg",
+    "gwwwwhwg",
+    "ggwwwwwg",
+    "gggwwggg",
+    "grgggghg",
+    "gggggggg"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 2,
+      "y": 7
+    },
+    {
+      "x": 3,
+      "y": 7
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 1
+    },
+    {
+      "x": 0,
+      "y": 3
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 7,
+      "y": 5
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 4,
+      "y": 0
+    },
+    {
+      "def": "siphon",
+      "x": 6,
+      "y": 2
+    }
+  ],
+  "spawnSchedule": [0, 0, 0, 0],
+  "turnLimit": 5,
+  "blurb": "The lantern isles stand in open water. A bolt in the mere hits everything wading, and frost locks whoever stays.",
+  "teaches": "Houses on isles in a mere. Waders are easy chain targets and frost freezes them in place, but siphons drink the bolt and wrights in the water are hit too."
+}
