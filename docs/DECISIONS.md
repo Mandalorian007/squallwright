@@ -225,3 +225,10 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   (e) The strong route measures 69% at 300 seeds. The PM amends D-026's band to 45–70% until human playtests say otherwise: first-time players found the game hard to read, and erring easy is right while readability lands.
   (f) Declined for now, to revisit after the next playtest: one battle per region, four-turn battles, gentler-map-first. Saves between battles make a phone session one battle (3–9 min), and the run is a multi-session arc.
 - **Input (input3): an armed ability is a panel, and no tap is silent.** The pressed ability stays filled and shows its stats, its effect and "Tap a marked tile". With a target waiting, the panel gives the outcome in words from the rules preview and steps back, so Confirm is the one filled button. A switched-off command still answers a tap with the reason, and every refusal nudges the help line with the invalid cue. After a wright acts, the help line names who can still act and that card's border pulses, with no new glow; the select zoom resets. Phone portrait has a 52 px command row above the turn row. Default deploys spread the wrights, and mill-dam, sandbox and still-pool each gain one deploy tile.
+- **Board framing and health (readout):**
+  (1) The camera frames the land, not the island. At zoom 1 the 8×8 land fills the free rect to 6 px at the sides and 4 px top and bottom, plus wright headroom, and scenery may run under the HUD.
+  (2) Pitch follows the free rect: 30° when height binds, up to 45° whenever width binds.
+  (3) The step-banner band is reserved only in phone portrait.
+  (4) Every unit carries a health plate of unlit bone pips, one per HP (over 8 max HP the plate also shows the number). A pending preview slashes the pips it will remove and crosses a kill, diffed from the same rules preview. They never glow.
+  (5) The select zoom is capped on both axes and never crops the board.
+  (6) Board4's damage numbers sit above the health plate, never beside it.
