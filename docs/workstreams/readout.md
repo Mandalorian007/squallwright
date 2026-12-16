@@ -152,6 +152,26 @@ DOM for tests and other lanes: `.sw-hp[data-unit][data-side][data-hp][data-max]`
   preview marks lost pips and crosses a kill. They are the fourth place health shows (cards,
   inspect, toasts) and never glow.
 
+### Placement agreed with board4 (damage numbers and kill marks)
+
+board4 draws the damage number ("-2") and kill mark during a pending preview; the plate blinks
+the pips lost. So they never collide:
+
+- **The plate owns the slot right above the head.** Its anchor is the top of the unit's box
+  (`unitBox(u).y1` at the footprint centre, projected with `cam.toScreen`). The plate is centred
+  on that x; its bottom edge is 3 px above the anchor. A row is 14 px tall and
+  `rows = ceil(maxHp / 8)`, so the plate spans `anchor.y - 3 - 14 * rows` to `anchor.y - 3`.
+  Width is about `7 * min(maxHp, 8) + 5` px (5 px per pip when `maxHp > 5`).
+- **The plate also uses its two sides.** Left of it: the HP number of a unit with more than 8 HP.
+  Right of it: a 12 px cross on a kill.
+- **The damage number goes above the plate, centred on the same x**, with its bottom at
+  `anchor.y - 5 - 14 * rows` or higher. Not beside it.
+- **Kill mark:** if board4's mark sits on the unit's body or tile, both can stay. If it wants the
+  spot right of the plate, drop the plate's cross: delete the `.sw-hp[data-kill]::after` rule in
+  `src/render/health.ts` (the all-pips-lost state stays).
+- Plates hide while see-through is held and when the anchor leaves the board rect; a number
+  should follow the same rule or it will float alone.
+
 ### Open issues
 
 - A plate can sit over the unit standing behind and above it (Osric's plate over Wren's coat at
