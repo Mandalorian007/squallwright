@@ -195,3 +195,10 @@ the pips lost. So they never collide:
 - **units lane:** none. Plates read the model's measured box through `units.hitBox`.
 - **board lane:** `overlays` kill crosses and the plate's cross now both mark a kill; fine to
   keep both, but they should stay in step if the kill mark changes.
+
+### Gate
+
+- `pnpm check` (722 tests) and `pnpm build` pass on the branch with main merged in.
+- e2e under the lock, at 12f4b0e: `readout`, `battle`, `board`, `hud`, `hud4` and `hud-bounds`
+  specs, 37 passed. A later merge of main (input2, audio) was gated with check and build only;
+  the lock queue ran 25 to 47 minutes a turn, so the e2e was not repeated after it.
