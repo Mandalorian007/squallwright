@@ -1,0 +1,337 @@
+/**
+ * What each run screen shows, worked out from the state and the content alone: no DOM, so it is
+ * tested on the real rules in Node (view.test.ts). The DOM in flow.ts only lays these out.
+ *
+ * Everything here reads the state as the rules left it. Nothing is re-derived: the glass mended is
+ * the run's glass after the win minus the battle's glass at its end, both as the rules wrote them.
+ */
+import type { ContentPack } from '../../content';
+import type {
+  Action,
+  BattleStats,
+  GameState,
+  RegionId,
+  RunState,
+  UpgradeId,
+  WeatherKind,
+  WrightId,
+} from '../../rules/types';
+import { REGION_COPY, regionAt, type StoryPage, storyPage } from './copy';
+
+export const WRIGHTS: readonly WrightId[] = ['wren', 'osric', 'hesper'];
+
+/** A run stage the flow knows how to draw (the rules' RunStage, plus anything new as 'other'). */
+export type Screen = 'chooseRegion' | 'reward' | 'page' | 'upgrade' | 'won' | 'lost' | 'battle';
+
+// ---------------------------------------------------------------------------------------------
+// The progress strip
+// ---------------------------------------------------------------------------------------------
+
+export interface Pip {
+  state: 'done' | 'now' | 'todo';
+  boss: boolean;
+}
+
+export interface Progress {
+  /** "The Reedwater", or null between regions. */
+  regionName: string | null;
+  /** "battle 2 of 3", or null between regions. */
+  battleLabel: string | null;
+  /** The current battle is the region's boss (or the final). */
+  boss: boolean;
+  /** One pip per battle in the current region. Empty between regions. */
+  pips: Pip[];
+  /** Regions finished, and how many a run has. */
+  regionsDone: number;
+  regionsTotal: number;
+  /** "Daily Squall · 2026-12-15", or null for a standard run. */
+  mode: string | null;
+}
+
+export function regionName(c: ContentPack, id: RegionId): string {
+  return c.regions[id]?.name ?? id;
+}
+
+/** Battles in a region, boss included. */
+export function battlesIn(c: ContentPack, id: RegionId): number {
+  return (c.regions[id]?.battles ?? 0) + 1;
+}
+
+export function progressOf(c: ContentPack, run: RunState): Progress {
+  const total = Object.keys(c.regions).length;
+  const mode = run.mode === 'daily' ? `Daily Squall${run.date ? ` · ${run.date}` : ''}` : null;
+  const region = run.region;
+  if (!region) {
+    return {
+      regionName: null,
+      battleLabel: null,
+      boss: false,
+      pips: [],
+      regionsDone: run.regionsDone.length,
+      regionsTotal: total,
+      mode,
+    };
+  }
+  const of = battlesIn(c, region);
+  const n = Math.min(run.battleIndex, of - 1);
+  // On the reward screen the battle just played is done.
+  const doneNow = run.stage === 'reward' || run.stage === 'won';
+  const pips: Pip[] = [];
+  for (let i = 0; i < of; i++) {
+    const state = i < n || (i === n && doneNow) ? 'done' : i === n ? 'now' : 'todo';
+    pips.push({ state, boss: i === of - 1 });
+  }
+  return {
+    regionName: regionName(c, region),
+    battleLabel: `battle ${n + 1} of ${of}`,
+    boss: n === of - 1,
+    pips,
+    regionsDone: run.regionsDone.length,
+    regionsTotal: total,
+    mode,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// chooseRegion
+// ---------------------------------------------------------------------------------------------
+
+export interface DeckCard {
+  kind: WeatherKind;
+  name: string;
+  count: number;
+  text: string;
+}
+
+export interface RegionView {
+  id: RegionId;
+  name: string;
+  blurb: string | null;
+  boss: string | null;
+  /** Battles to play there, boss included. */
+  battles: number;
+  /** Can be chosen now. */
+  open: boolean;
+  /** Boss beaten this run. */
+  done: boolean;
+  /** Played after all the others (the Bay). */
+  last: boolean;
+  at: { x: number; y: number };
+  deck: DeckCard[];
+}
+
+export function deckOf(c: ContentPack, id: RegionId): DeckCard[] {
+  const deck = c.regions[id]?.deck ?? [];
+  return deck.map((d) => ({
+    kind: d.kind,
+    name: c.text.weather[d.kind]?.name ?? d.kind,
+    count: d.count,
+    text: c.text.weather[d.kind]?.text ?? '',
+  }));
+}
+
+/** Every region in content order, with which can be chosen now (from the legal actions). */
+export function regionsOf(c: ContentPack, run: RunState, legal: readonly Action[]): RegionView[] {
+  const open = new Set<RegionId>();
+  for (const a of legal) if (a.type === 'chooseRegion') open.add(a.region);
+  return Object.values(c.regions).map((r, i) => ({
+    id: r.id,
+    name: r.name,
+    blurb: REGION_COPY[r.id]?.blurb ?? readBlurb(r) ?? null,
+    boss: REGION_COPY[r.id]?.boss ?? null,
+    battles: r.battles + 1,
+    open: open.has(r.id),
+    done: run.regionsDone.includes(r.id),
+    last: r.order === 'last',
+    at: regionAt(r.id, i),
+    deck: deckOf(c, r.id),
+  }));
+}
+
+/** A `blurb` content may add to a region later (see Requests). */
+function readBlurb(r: object): string | undefined {
+  const b = (r as { blurb?: unknown }).blurb;
+  return typeof b === 'string' && b.length > 0 ? b : undefined;
+}
+
+// ---------------------------------------------------------------------------------------------
+// reward (and the story page after a region boss)
+// ---------------------------------------------------------------------------------------------
+
+export interface RewardView {
+  /** The map just won ("The Millrace"). */
+  mapName: string;
+  regionName: string | null;
+  kind: 'battle' | 'boss' | 'final';
+  /** The glass as the battle ended, and after the win's mending. */
+  glassBefore: number;
+  glassAfter: number;
+  glassMax: number;
+  mended: number;
+  /** No house was hit. */
+  clean: boolean;
+  housesHit: number;
+  kills: number;
+  /** A charge core washed up (region bosses). */
+  core: boolean;
+  /** Unspent cores now. */
+  cores: number;
+  /** The guild record page found, if a region boss fell. */
+  page: { region: RegionId; number: number; of: number; page: StoryPage } | null;
+  /** Where Continue leads, in words. */
+  next: string;
+}
+
+export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
+  const run = g.run;
+  const b = g.battle;
+  if (!run || !b) return null;
+  const map = c.maps[b.mapId] as { name?: string } | undefined;
+  const region = run.region;
+  const regionDef = region ? c.regions[region] : undefined;
+  const boss = b.kind !== 'battle';
+  const pageRegion = boss && region && run.pages.includes(region) ? region : null;
+  const pagesTotal = Object.values(c.regions).filter((r) => r.order !== 'last').length;
+  let next = 'Choose the next region';
+  if (regionDef && run.battleIndex < regionDef.battles) {
+    const of = regionDef.battles + 1;
+    const n = run.battleIndex + 2;
+    next = n === of ? `Next: the boss, battle ${n} of ${of}` : `Next: battle ${n} of ${of}`;
+  } else if (run.cores > 0) {
+    next = 'Next: spend your charge core';
+  }
+  return {
+    mapName: map?.name ?? b.mapId,
+    regionName: region ? regionName(c, region) : null,
+    kind: b.kind,
+    glassBefore: Math.min(b.glass, run.glass),
+    glassAfter: run.glass,
+    glassMax: run.glassMax,
+    mended: Math.max(0, run.glass - b.glass),
+    clean: b.stats.housesHit === 0,
+    housesHit: b.stats.housesHit,
+    kills: b.stats.kills,
+    core: boss,
+    cores: run.cores,
+    page: pageRegion
+      ? {
+          region: pageRegion,
+          number: run.pages.indexOf(pageRegion) + 1,
+          of: Math.max(pagesTotal, run.pages.length),
+          page: storyPage(pageRegion, regionName(c, pageRegion)),
+        }
+      : null,
+    next,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// upgrade: spend a charge core
+// ---------------------------------------------------------------------------------------------
+
+export interface UpgradeView {
+  id: UpgradeId;
+  wright: WrightId;
+  name: string;
+  text: string;
+  owned: boolean;
+  /** Can be taken now (a legal pickUpgrade). */
+  open: boolean;
+}
+
+export interface CoreChoices {
+  /** Every upgrade, grouped by wright in squad order (Wren, Osric, Hesper), two each. */
+  upgrades: UpgradeView[];
+  /** "Mend the glass" with a core (D-020), when the rules offer it. */
+  mend: { action: Action; marks: number } | null;
+  /** Keep the core for later. */
+  skip: Action | null;
+  /** Legal actions this screen has no bespoke card for (a newer rules build). */
+  other: Action[];
+}
+
+/** Marks a core mends (D-020: +2). Read from the rules if they ever say otherwise. */
+export const MEND_MARKS = 2;
+
+export function coreChoicesOf(
+  c: ContentPack,
+  run: RunState,
+  legal: readonly Action[],
+): CoreChoices {
+  const open = new Set<string>();
+  let mend: Action | null = null;
+  let skip: Action | null = null;
+  const other: Action[] = [];
+  for (const a of legal) {
+    // `mendGlass` is D-020's new action: read by name, so this builds before and after it lands.
+    if ((a as { type: string }).type === 'mendGlass') mend = a;
+    else if (a.type === 'pickUpgrade') open.add(a.upgrade);
+    else if (a.type === 'skipUpgrade') skip = a;
+    else other.push(a);
+  }
+  const ids = Object.keys(c.upgrades) as UpgradeId[];
+  const upgrades = ids
+    .map((id): UpgradeView => {
+      const u = c.upgrades[id];
+      return {
+        id,
+        wright: u.wright,
+        name: u.name,
+        text: u.text,
+        owned: run.upgrades.includes(id),
+        open: open.has(id),
+      };
+    })
+    .sort((a, b) => WRIGHTS.indexOf(a.wright) - WRIGHTS.indexOf(b.wright));
+  return { upgrades, mend: mend ? { action: mend, marks: MEND_MARKS } : null, skip, other };
+}
+
+// ---------------------------------------------------------------------------------------------
+// won / lost
+// ---------------------------------------------------------------------------------------------
+
+export interface TotalRow {
+  key: keyof BattleStats | 'battlesWon' | 'glass';
+  label: string;
+  value: string;
+}
+
+export function totalsOf(run: RunState): TotalRow[] {
+  const t = run.totals;
+  return [
+    { key: 'battlesWon', label: 'Battles won', value: String(t.battlesWon) },
+    { key: 'kills', label: 'Drowned sunk', value: String(t.kills) },
+    { key: 'housesHit', label: 'Houses hit', value: String(t.housesHit) },
+    { key: 'glass', label: 'Glass left', value: `${run.glass} / ${run.glassMax}` },
+    { key: 'wrightDamage', label: 'Hurt taken', value: String(t.wrightDamage) },
+    { key: 'wrightsDown', label: 'Wrights down', value: String(t.wrightsDown) },
+  ];
+}
+
+/** Why a run was lost, as the rules recorded it on the last battle. */
+export function lostReason(g: GameState): 'glassEmpty' | 'wrightsDown' | null {
+  const r = g.battle?.result;
+  return r && r.outcome === 'lost' ? r.reason : null;
+}
+
+/** Which screen a state shows. Unknown stages from a newer rules build fall back to 'battle'. */
+export function screenOf(g: GameState): Screen {
+  const stage = g.run?.stage;
+  switch (stage) {
+    case 'chooseRegion':
+    case 'reward':
+    case 'upgrade':
+    case 'won':
+    case 'lost':
+      return stage;
+    default:
+      return 'battle';
+  }
+}
+
+/** A legal action's words, for one this screen has no bespoke card for. */
+export function actionWords(a: Action): string {
+  const t = (a as { type: string }).type;
+  const words = t.replace(/([A-Z])/g, ' $1').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
