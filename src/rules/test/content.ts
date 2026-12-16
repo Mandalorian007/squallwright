@@ -113,8 +113,8 @@ function ability(
 const ABILITIES: Record<AbilityId, AbilityDef> = {
   bolt: ability('bolt', 'wren', 1, 4, 2, 1),
   gust: ability('gust', 'osric', 1, 1, 1, 3),
-  draft: ability('draft', 'osric', 2, 3, 0, 2),
-  rime: ability('rime', 'hesper', 1, 3, 2, 1),
+  draft: ability('draft', 'osric', 2, 4, 1, 2),
+  rime: ability('rime', 'hesper', 1, 4, 2, 1),
 };
 
 const up = (id: UpgradeId, wright: UpgradeDef['wright']): UpgradeDef => ({

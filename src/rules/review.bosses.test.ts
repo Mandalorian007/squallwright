@@ -276,9 +276,10 @@ describe('review: rulings pinned', () => {
       source: 'attack',
       amount: 1,
     });
-    // The drag pulls it into the rock it was caught across: the bite, then the bump.
+    // The drag pulls it into the rock it was caught across: the bite, then the bump (2 to a
+    // Drowned, R-6.2), and it dies there.
     expect(of(events, 'damage').filter((e) => e.unit === 'B')).toHaveLength(2);
-    expect(unit(after, 'B')!.hp).toBe(1);
+    expect(unit(after, 'B')).toBeUndefined();
   });
 
   // R-10.4/10.5: the boss win is checked after the Drowned step, not inside it.

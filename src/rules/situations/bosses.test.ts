@@ -321,7 +321,8 @@ describe('R-12.2x the Anchor', () => {
       expect.objectContaining({ type: 'push', unit: 'B', to: { x: 2, y: 2 }, cause: 'drag' }),
     );
     expect(unitIn(state.battle!, 'A').hp).toBe(ANCHOR_HP - 1); // bumped by the beetle
-    expect(unitIn(state.battle!, 'B').hp).toBe(1);
+    // The bite (1) and its own bump (2 to a Drowned, R-6.2) kill the beetle.
+    expect(state.battle!.units.some((u) => u.id === 'B')).toBe(false);
   });
 
   it('a unit far down the line is dragged without reaching the Anchor (no bump)', () => {

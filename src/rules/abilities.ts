@@ -201,12 +201,17 @@ export function resolveAbility(ctx: Ctx, w: Unit, ability: AbilityId, t: Target)
       return;
     }
     case 'draft': {
-      // Pulled up to `size` tiles toward Osric, never into him (R-4.4). Ice and frozen units
-      // slide on as any push does.
+      // A Drowned is hit for `damage`; then the unit is pulled up to `size` tiles toward Osric,
+      // never into him (R-4.4).
+      // Ice and frozen units slide on as any push does.
       const a = abilityDef(ctx.c, 'draft');
       const u = unitAt(s, t.x, t.y);
       const dist = Math.abs(t.x - w.x) + Math.abs(t.y - w.y);
-      if (u) forcedMove(ctx, u, opposite(d), Math.min(a.size, dist - 1), 'draft');
+      if (!u) return;
+      // The yank: a pulled Drowned takes its hit first, then (if it lives) is pulled. A wright is
+      // only pulled, so Draft still rescues.
+      if (a.damage > 0 && u.side === 'drowned') damage(ctx, u, a.damage, 'draft');
+      if (s.units.includes(u)) forcedMove(ctx, u, opposite(d), Math.min(a.size, dist - 1), 'draft');
       return;
     }
     case 'rime': {

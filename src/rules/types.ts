@@ -348,6 +348,7 @@ export type DamageSource =
   | 'attack' // a Drowned's melee/lob/line hit
   | 'spawnBlock'
   | 'gust' // Gust's wind hits the first unit in its line (R-4.4)
+  | 'draft' // Draft's yank hits the unit it pulls (R-4.4)
   | 'rime' // Rime's frost bites the Drowned it freezes (R-4.4)
   | 'shards'; // Splinter: a shattering Drowned hits its neighbours (R-4.5)
 

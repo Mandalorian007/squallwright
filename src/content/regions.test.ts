@@ -218,7 +218,7 @@ describe('Rime Fens: each map is about frost, ice and freezing', () => {
 // --- The route (R-14.1, D-024) -----------------------------------------------------------------
 
 /** A seed the greedy test player wins a whole run with (see the whole-run test). */
-const WINNING_SEED = 'route-0';
+const WINNING_SEED = 'route-3';
 
 describe('the run route: three free regions, then the Bay', () => {
   const rules = createRules(content);

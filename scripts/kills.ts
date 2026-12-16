@@ -45,6 +45,8 @@ interface Acc {
   early: number;
   kills: Record<string, number>;
   dmg: Record<string, number>;
+  /** Killing blows landed by each ability (bolt, gust, draft, rime). */
+  byAbility: Record<string, number>;
 }
 const acc = (): Acc => ({
   battles: 0,
@@ -54,6 +56,7 @@ const acc = (): Acc => ({
   early: 0,
   kills: { wren: 0, osric: 0, hesper: 0, other: 0 },
   dmg: { wren: 0, osric: 0, hesper: 0, other: 0 },
+  byAbility: { bolt: 0, gust: 0, draft: 0, rime: 0 },
 });
 
 /** Credit the events of one action. */
@@ -63,7 +66,10 @@ function credit(a: Acc, b: Any, action: Any, events: Any[]): void {
   for (const e of events) {
     if (e.type === 'surface') side.set(e.unit, 'drowned');
     if (e.type === 'damage' && side.get(e.unit) === 'drowned') a.dmg[who] += e.amount;
-    if (e.type === 'death' && e.side === 'drowned') a.kills[who]++;
+    if (e.type === 'death' && e.side === 'drowned') {
+      a.kills[who]++;
+      if (action.type === 'ability') a.byAbility[action.ability]++;
+    }
   }
 }
 
@@ -105,6 +111,11 @@ function report(name: string, a: Acc, runsWon?: number, runs?: number): void {
       `  ${w.padEnd(7)} kills ${String(a.kills[w]).padStart(4)} ${pc(a.kills[w]!, k).padStart(4)} (of wright kills ${w === 'other' ? '-' : pc(a.kills[w]!, kw)})  damage ${String(a.dmg[w]).padStart(4)} ${pc(a.dmg[w]!, d).padStart(4)}`,
     );
   }
+  console.log(
+    `  by ability: ${Object.entries(a.byAbility)
+      .map(([id, n]) => `${id} ${n} ${pc(n, k)}`)
+      .join(', ')}`,
+  );
 }
 
 for (const skill of ['strong', 'novice']) {
@@ -132,6 +143,7 @@ for (const skill of ['strong', 'novice']) {
             t.kills[w]! += a.kills[w]!;
             t.dmg[w]! += a.dmg[w]!;
           }
+          for (const id of Object.keys(a.byAbility)) t.byAbility[id]! += a.byAbility[id]!;
         }
         fought++;
         if (state.run.stage === 'battle') break;

@@ -245,12 +245,10 @@ export function validateContent(raw: RawContent): ContentPack {
     const maxOk = c.int(a.maxRange, `${p}.maxRange`, 1, BOARD - 1);
     if (minOk && maxOk && (a.minRange as number) > (a.maxRange as number))
       c.fail(`${p}.minRange`, 'must not be more than maxRange');
-    // Bolt must hit; Gust and Rime may (R-4.4); Draft never does.
+    // Bolt must hit; Gust, Draft and Rime may (R-4.4).
     if (c.int(a.damage, `${p}.damage`, 0)) {
       if (id === 'bolt' && (a.damage as number) <= 0)
         c.fail(`${p}.damage`, 'Bolt must deal damage');
-      if (id === 'draft' && (a.damage as number) > 0)
-        c.fail(`${p}.damage`, 'Draft deals no damage (R-4.4)');
     }
     c.int(a.size, `${p}.size`, 1, BOARD);
   }
