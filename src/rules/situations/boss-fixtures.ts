@@ -75,7 +75,7 @@ const house = (x: number, y: number): Partial<GameEvent> => ({ type: 'houseHit',
 const dredger: Situation = {
   id: 101,
   name: 'Bolt the channel',
-  appendix: 'R-12.x Dredger',
+  appendix: 'R-11.7d Dredger',
   map: map('dredger', ['gggggg', 'gggggg', 'gwwwwg', 'gggggg', 'gghggg', 'gggggg']),
   turn: 1,
   glass: 5,
@@ -184,7 +184,7 @@ const chain = (dir: 'N' | 'E'): Intent => ({
 const anchor: Situation = {
   id: 102,
   name: 'Feed the chain',
-  appendix: 'R-12.2x Anchor',
+  appendix: 'R-11.7e Anchor',
   map: map('anchor', ['gggggg', 'gggggg', 'hggggg', 'gggggg', 'gggggg', 'gggggg']),
   turn: 1,
   glass: 5,
@@ -279,7 +279,7 @@ const anchor: Situation = {
 const anchorBoth: Situation = {
   id: 104,
   name: 'Both ways at once',
-  appendix: 'R-12.2x Anchor',
+  appendix: 'R-11.7e Anchor',
   map: map('anchor-both', ['gggggggg', 'gggggggg', 'hggggcgh', 'gggggggg', 'gggggggg', 'gggggggg']),
   turn: 1,
   glass: 5,
@@ -376,7 +376,7 @@ const anchorBoth: Situation = {
 const choir: Situation = {
   id: 103,
   name: 'Strike while they are linked',
-  appendix: 'R-12.x Choir',
+  appendix: 'R-11.7f Choir',
   map: map('choir', ['hggggg', 'gggggg', 'gwwwwg', 'gggggg', 'ggggwg', 'gggggg']),
   turn: 1,
   glass: 5,

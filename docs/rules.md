@@ -487,7 +487,7 @@ battle (`map.kind = 'boss'`): the Dredger at the mill-dam (Reedwater), the Ancho
 (Gale Cliffs) and the Choir at the still pool (Rime Fens). A boss battle has no turn limit
 (`turnLimit = 0`) and is won when no boss Drowned is left (R-12.3). Bosses act first (R-10.4).
 They reuse the `line` and `flood` intents; what is new about them is in `src/rules/bosses.ts`. Their
-scenarios are situations 101 to 104 ([situations.md](situations.md) has 101 to 103; Appendix J to M).
+scenarios are situations 101 to 104 ([situations.md](situations.md), Appendix J to M).
 
 The fixtures and code comments cite the proposal numbers. They map here:
 

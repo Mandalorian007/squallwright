@@ -140,3 +140,18 @@ Edited under the brief's delegation: `docs/rules.md`, `docs/architecture.md`, co
 - **PM, `docs/README.md`:** the architecture row says "C1–C11"; it is C1–C12.
 - **tutorial:** `intentTiles` should use the rules' own tiles for a `both` line.
 - **bosses or bosstune:** the fixtures' `appendix` strings still say "R-12.x"; R-11.7d/e/f now.
+
+### Follow-up (PM-authorized)
+
+- `docs/situations.md`: 101 (line of 4), 102 (the two-way Anchor at 10/16 HP, with the bite) and
+  the intro now match rules.md appendices J and K; 104 added from appendix M.
+- `docs/README.md`: C1–C12, four boss situations.
+- `boss-fixtures.ts`: `appendix` strings point to R-11.7d, R-11.7e, R-11.7f.
+- Title flash: `src/scenes/title-art/flash.ts` takes `FLASH_GAP` from `src/fx/flash.ts` (0.5 s,
+  D-026) instead of its own 0.34 s. It keeps its own small governor: the battle's `Flash` extends a
+  running flash inside the gap, where the title's drops the trigger, and the backdrop reads
+  `onsets` and `sinceOnset`. The quick second strike moved from 0.5–0.85 s to 0.6–0.85 s so it
+  never lands on the gap's edge and gets dropped. Tests now assert at most two onsets a second
+  and that the two gaps are the same number. architecture §10 says so.
+- Not checked: the title on screen. `tests/e2e/a11y.spec.ts` line 427 has a comment that still
+  says 0.34 s (not mine to edit).

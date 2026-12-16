@@ -397,8 +397,8 @@ interface TitleBackdrop {
 
 - Mounting lays only a DOM veil and a scrim; the GPU parts are built on the second `update`, and the
   veil fades once their first frame is drawn.
-- The flash has at most one onset per 0.34 s (`FLASH_GAP` in `title-art/flash.ts`, its own
-  governor; the battle's, in `src/fx/flash.ts`, uses 0.5 s, D-026). Under reduced motion the camera
+- The flash has at most one onset per 0.5 s: `title-art/flash.ts` keeps its own small governor
+  but takes `FLASH_GAP` from `src/fx/flash.ts`, the battle's (D-026). Under reduced motion the camera
   holds still and the flash is halved. Only the lamp windows and the charge bolt glow.
 - `update` and `render` allocate nothing.
 - `src/scenes/title.ts` mounts it on enter, passes `update` and `render` through, and disposes it
