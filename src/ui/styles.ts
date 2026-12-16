@@ -408,6 +408,51 @@ ${PL} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__stats dd { font-size: 17px; }
 
+/* ---- Phone landscape (board5): the HUD in the corners the board's diamond leaves ----
+   Every widget is placed by rect (layout.ts landscapeRects) and fills it. Kept after the
+   per-widget rules so it wins. */
+${PL} .sw-alm { overflow: hidden; }
+${PL} .sw-alm { height: 100%; padding: 4px 6px 4px 6px; gap: 2px; justify-content: flex-start; }
+${PL} .sw-alm .sw-label { font-size: 11px; line-height: 1; letter-spacing: 0.08em; }
+${PL} .sw-alm__head { gap: 5px; }
+${PL} .sw-alm .sw-glyph { width: 26px; height: 26px; }
+${PL} .sw-alm__name { font-size: 17px; }
+${PL} .sw-alm__band { font-size: 12px; line-height: 1.05; }
+${PL} .sw-alm__short { font-size: 11px; line-height: 1.2; }
+${PL} .sw-alm__next { font-size: 11px; line-height: 1.2; padding-top: 2px; }
+${PL} .sw-alm__more { display: none; }
+${PL} .sw-glass { height: 100%; padding: 3px 6px 4px; gap: 3px; justify-content: center; }
+${PL} .sw-glass .sw-label { line-height: 1; }
+${PL} .sw-glass__num { font-size: 15px; }
+${PL} .sw-glass__mark { height: 9px; min-width: 5px; border-radius: 2px; }
+${PL} .sw-turn { height: 100%; padding: 0 0 0 8px; background: ${CARD_BG}; border-radius: 4px; }
+${PL} .sw-units { height: 100%; gap: 4px; }
+${PL} .sw-wcard { flex: 1 1 0; min-height: 44px; padding: 2px 5px 2px 6px; gap: 1px 4px; }
+${PL} .sw-wcard__name { font-size: 15px; }
+${PL} .sw-pip { width: 8px; height: 8px; }
+${PL} .sw-wcard__hp { gap: 2px; }
+${PL} .sw-wcard__state { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
+${PL} .sw-abil { height: 100%; justify-content: flex-end; gap: 4px; }
+${PL} .sw-abil__who { font-size: 11px; }
+${PL} .sw-abil__hint { font-size: 11px; align-self: flex-start; }
+${PL} .sw-abtn { min-height: 44px; padding: 3px 5px; }
+${PL} .sw-abtn__name { font-size: 15px; }
+${PL} .sw-abtn__text, ${PL} .sw-abtn__tip, ${PL} .sw-abtn__stat { font-size: 11px; line-height: 1.15; }
+${PL} .sw-abil__move { padding: 2px 5px; }
+${PL} .sw-abil__confirm { font-size: 13px; padding: 2px; min-height: 44px; }
+${PL} .sw-ctl { height: 100%; gap: 4px; }
+${PL} .sw-ctl .sw-hb { font-size: 12px; line-height: 1; padding: 2px; min-width: 44px; }
+${PL} .sw-ctl__lines { align-items: center; text-align: center; }
+${PL} .sw-end { height: 100%; justify-content: flex-end; }
+${PL} .sw-end__btn { min-height: 50px; flex: none; }
+${PL} .sw-end__fc { font-size: 11px; line-height: 1.2; background: ${CARD_BG}; border-radius: 4px; padding: 1px 3px; }
+/* The readout floats over the sea, top left: a card only while it says something. Up to three
+   lines of 12 px in its 44 px. */
+${PL} .sw-read { font-size: 12px; padding: 0 6px; background: ${CARD_BG}; border: 1px solid var(--sw-slate);
+  border-radius: 4px; }
+${PL} .sw-read__line { -webkit-line-clamp: 3; line-clamp: 3; line-height: 1.12; }
+${PL} .sw-insp { padding: 4px 5px; }
+
 /* ---- a11y (docs/workstreams/a11y.md): additive only, kept last so it wins ---- */
 .sw-vol:focus-visible, .sw-panel button:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 2px; }
 /* The engine's canvas is focusable (tabIndex 0) but sets an inline outline: none. */

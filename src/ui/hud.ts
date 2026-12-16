@@ -33,7 +33,13 @@ import type {
 } from '../rules/types';
 import { setGlyph, weatherGlyph } from './glyphs';
 import { openHowTo } from './howto';
-import { HUD_FORMS, HUD_PLACES, type WidgetName } from './layout';
+import {
+  HUD_FORMS,
+  HUD_PLACES,
+  landscapeForecastFits,
+  landscapeRects,
+  type WidgetName,
+} from './layout';
 import { outcomeWords } from './outcome';
 import { type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
@@ -1413,10 +1419,20 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     text(endFc, showFc && forecast ? forecast.text : '');
     flag(endFc, 'warn', !!forecast?.warn);
-    show(endFc, showFc);
+    show(endFc, showFc && !(landscape() && fcInLine()));
   }
 
   const portrait = (): boolean => layout.formFactor === 'phone-portrait';
+  const landscape = (): boolean => layout.formFactor === 'phone-landscape';
+  /** Phone landscape: every widget's rect (layout.ts), for the floats that sit among them. */
+  const rects = () => {
+    const st = layout.state;
+    return landscapeRects(st.width, st.height, st.safeArea);
+  };
+  /** No room for the forecast by End turn (portrait, a very short landscape): the line has it. */
+  const fcInLine = (): boolean =>
+    portrait() ||
+    (landscape() && !landscapeForecastFits(layout.state.height, layout.state.safeArea));
 
   /**
    * What the one readout line carries (D-014: at most one message on screen). A turn banner or
@@ -1428,7 +1444,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (forecast && (armed || endHover)) return 'forecast';
     const quiet = !busy && bannerLeft <= 0;
     if (help && quiet) return 'help';
-    if (forecast && quiet && portrait()) return 'forecast';
+    if (forecast && quiet && fcInLine()) return 'forecast';
     return 'none';
   }
 
@@ -1490,7 +1506,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const rail = almanac.parentElement;
     almanac.removeAttribute('data-fit');
     if (!rail || portrait()) return;
-    for (let n = 1; n <= FIT_STEPS.length && rail.scrollHeight > rail.clientHeight + 1; n++) {
+    // Phone landscape gives the card a fixed rect: it sheds lines until its own text fits.
+    const box = landscape() ? almanac : rail;
+    for (let n = 1; n <= FIT_STEPS.length && box.scrollHeight > box.clientHeight + 1; n++) {
       almanac.setAttribute('data-fit', FIT_STEPS.slice(0, n).join(' '));
     }
   }
@@ -1533,7 +1551,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function placeFloats(): void {
     const r = layout.freeRect;
     const ff: FormFactor = layout.formFactor;
-    const top = ff === 'phone-portrait' ? null : layout.state.regions.top;
+    // Phone landscape has no band: the banner takes the readout's place, top left over the sea.
+    const top =
+      ff === 'phone-portrait'
+        ? null
+        : ff === 'phone-landscape'
+          ? rects().readout
+          : layout.state.regions.top;
     const bs = banner.style;
     if (top && top.height > 0) {
       flag(banner, 'band', true);
@@ -1551,6 +1575,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function safeInsets(): ScreenInsets {
+    if (landscape()) {
+      const st = layout.state;
+      const k = rects();
+      return {
+        top: Math.round(k.readout.y + k.readout.height),
+        right: Math.round(st.width - k.right.x),
+        bottom: Math.round(st.safeArea.bottom),
+        left: Math.round(k.left.x + k.left.width),
+      };
+    }
     const r = layout.freeRect;
     const w = floatHost.clientWidth || window.innerWidth;
     const ht = floatHost.clientHeight || window.innerHeight;
@@ -1571,7 +1605,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function placeInspect(): void {
     if (insp.hidden) return;
     const r = layout.freeRect;
-    const rail = layout.state.regions.left;
+    const wide = landscape();
+    const rail = wide ? rects().left : layout.state.regions.left;
     const s = insp.style;
     if (!rail || layout.formFactor === 'phone-portrait') {
       const m = 6;
@@ -1583,14 +1618,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       s.bottom = `${Math.round(floatHost.clientHeight - (r.y + r.height) + m)}px`;
       return;
     }
-    const pad = layout.formFactor === 'phone-landscape' ? 6 : 10;
+    // Phone landscape: the left column's rect is already inside the margins.
+    const pad = wide ? 0 : 10;
+    const gap = wide ? 4 : pad;
     s.width = `${Math.round(rail.width - 2 * pad)}px`;
     s.left = `${Math.round(rail.x + pad)}px`;
     s.bottom = 'auto';
     s.maxHeight = `${Math.round(rail.height - 2 * pad)}px`;
     const host = floatHost.getBoundingClientRect();
-    const below = glass.getBoundingClientRect().bottom - host.top + pad;
-    const floor = abilities.getBoundingClientRect().top - host.top - pad;
+    const below = glass.getBoundingClientRect().bottom - host.top + gap;
+    const floor = abilities.getBoundingClientRect().top - host.top - gap;
     s.minHeight = '';
     const hgt = insp.offsetHeight;
     if (below + hgt <= floor) {
@@ -1599,7 +1636,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     // Over the rail's top: cover the Almanac and the glass whole, so nothing half-shows below.
     s.top = `${Math.round(rail.y + pad)}px`;
-    s.minHeight = `${Math.round(below - pad - (rail.y + pad))}px`;
+    s.minHeight = `${Math.round(below - gap - (rail.y + pad))}px`;
   }
 
   // ---- Inspect ----
