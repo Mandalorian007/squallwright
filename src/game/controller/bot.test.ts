@@ -258,48 +258,37 @@ describe('bot full runs', () => {
     let most = 0;
     for (let i = 0; i < 40; i++) {
       const start = real.newRun({ seed: `full/${i}`, mode: 'standard', date: null });
-      const { state, actions } = playRun(real, start, createRng(`full-bot/${i}`), 600);
+      const { state, actions } = playRun(real, start, createRng(`full-bot/${i}`), 3000);
       const stage = state.run?.stage as 'won' | 'lost';
       expect(['won', 'lost'], `run ${i}`).toContain(stage);
       outcomes[stage]++;
       most = Math.max(most, actions.length);
     }
-    // Three battles take about 90 actions (pnpm balance: at most about 110).
-    expect(most).toBeLessThan(250);
+    // The real route is 10 battles, about 360 actions (pnpm balance). A boss the bot cannot finish
+    // can run far longer (D-025: a bot gap, not a rule), so this cap only rules out endless runs.
+    expect(most).toBeLessThan(3000);
     expect(outcomes.won).toBeGreaterThan(0);
   }, 60_000);
 
-  it('plays a real three-region route through every core screen to the end', () => {
-    // The route shape of R-14.1 from today's content, as `pnpm balance` builds it: three regions
-    // that copy Reedwater, each ending in the-eye played as a region boss (a core), then the Bay.
-    const content = loadContent();
-    const reed = content.regions.reedwater as RegionDef;
-    const eye = content.maps[reed.bossMap] as MapDef;
-    const boss: MapDef = { ...eye, id: 'the-eye-boss', kind: 'boss' };
-    const regions: Record<string, RegionDef> = {
-      bay: { ...reed, id: 'bay', order: 'last', battles: 0, mapPool: [] },
-    };
-    for (const id of ['region-a', 'region-b', 'region-c'])
-      regions[id] = { ...reed, id, order: 'free', bossMap: boss.id };
-    const route = createRules({ ...content, maps: { ...content.maps, [boss.id]: boss }, regions });
+  it('plays the real route (R-14.1, D-024) through every core screen to the end', () => {
     const spent = new Set<string>();
     let won = 0;
     for (let i = 0; i < 30; i++) {
-      const start = route.newRun({ seed: `route/${i}`, mode: 'standard', date: null });
-      const { state, actions, stages } = playRun(route, start, createRng(`route-bot/${i}`), 1500);
+      const start = real.newRun({ seed: `route/${i}`, mode: 'standard', date: null });
+      const { state, actions, stages } = playRun(real, start, createRng(`route-bot/${i}`), 3000);
       expect(['won', 'lost'], `route ${i}`).toContain(state.run?.stage);
       if (state.run?.stage === 'won') {
         won++;
         expect(stages.has('upgrade')).toBe(true);
-        expect(state.run.regionsDone).toEqual(['region-a', 'region-b', 'region-c', 'bay']);
+        expect(state.run.regionsDone).toHaveLength(4);
+        expect(state.run.regionsDone.at(-1)).toBe('drowned-bay');
       }
       for (const a of actions)
         if (a.type === 'pickUpgrade' || a.type === 'mendGlass') spent.add(a.type);
-      expect(actions.length).toBeLessThan(800);
     }
     expect(won).toBeGreaterThan(0);
     expect(spent.has('pickUpgrade')).toBe(true);
-  }, 60_000);
+  }, 120_000);
 
   it('plays fake runs through the core screen to the end, deterministically', () => {
     const r = createFakeRules();
