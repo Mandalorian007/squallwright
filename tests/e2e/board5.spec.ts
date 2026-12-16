@@ -1,0 +1,193 @@
+/**
+ * The board5 lane (docs/workstreams/board5.md): bigger tiles on phones.
+ *
+ *   - tile size at the four phone viewports on the real 8×8 battle (printed for the log), with
+ *     a floor per viewport;
+ *   - no HUD element lies over any tile, and every HUD button is at least 44 px and on screen;
+ *   - with a wright picked and an ability armed, every lit tile is on screen and clear of the
+ *     HUD (the aim zoom never hides one).
+ *
+ * Screenshots (git-ignored) go to docs/design/screens/local/board5/.
+ */
+import type { Page } from '@playwright/test';
+import type { Action, GameState } from '../../src/rules/types';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, frames, shot } from './helpers';
+
+interface Probe {
+  state(): GameState;
+  legal(): Action[];
+  busy(): boolean;
+  screenOf(x: number, y: number): { x: number; y: number };
+  zoom(): number;
+}
+type Win = { __sw: { battle: Probe | null } };
+
+async function openBattle(page: Page, query: string): Promise<void> {
+  await boot(page, `${DEV_URL}?scene=battle&${query}`);
+  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+  await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+  await frames(page);
+  await page.waitForTimeout(500);
+}
+
+/** Wait until the camera has stopped moving. */
+async function still(page: Page): Promise<void> {
+  let last = { x: Number.NaN, y: Number.NaN };
+  let n = 0;
+  for (let i = 0; i < 60 && n < 3; i++) {
+    const p = await page.evaluate(() => (window as unknown as Win).__sw.battle!.screenOf(0, 0));
+    n = Math.abs(p.x - last.x) < 0.2 && Math.abs(p.y - last.y) < 0.2 ? n + 1 : 0;
+    last = p;
+    await page.waitForTimeout(60);
+  }
+}
+
+/** Tile size, and every tile sample point that is off screen or under the HUD. */
+function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, spread: number) {
+  return page.evaluate(
+    ([list, k]) => {
+      const p = (window as unknown as Win).__sw.battle!;
+      const b = p.state().battle!;
+      const a = p.screenOf(0, 0);
+      const n = p.screenOf(1, 0);
+      const tw = 2 * Math.abs(n.x - a.x);
+      const th = 2 * Math.abs(n.y - a.y);
+      const all: { x: number; y: number }[] = [];
+      if (list) all.push(...list);
+      else for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) all.push({ x, y });
+      const bad: string[] = [];
+      for (const t of all) {
+        const c = p.screenOf(t.x, t.y);
+        const pts = [
+          [0, 0],
+          [-k * tw, 0],
+          [k * tw, 0],
+          [0, -k * th],
+          [0, k * th],
+        ];
+        for (const [dx, dy] of pts) {
+          const x = c.x + dx!;
+          const y = c.y + dy!;
+          if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
+            bad.push(`${t.x},${t.y} off screen`);
+            break;
+          }
+          const el = document.elementFromPoint(x, y);
+          const hud = el?.closest('.sw-hud, .sw-float');
+          if (hud) {
+            bad.push(`${t.x},${t.y} under ${hud.className}`);
+            break;
+          }
+        }
+      }
+      return { tw, th, bad, w: b.width, h: b.height, zoom: p.zoom() };
+    },
+    [tiles, spread] as const,
+  );
+}
+
+const VIEWPORTS = [
+  { name: '844x390', width: 844, height: 390, minW: 71, minH: 35.5 },
+  { name: '667x375', width: 667, height: 375, minW: 55, minH: 38.5 },
+  { name: '932x430', width: 932, height: 430, minW: 79, minH: 39.5 },
+  { name: '390x844', width: 390, height: 844, minW: 46, minH: 32 },
+] as const;
+
+for (const vp of VIEWPORTS) {
+  test.describe(`phone ${vp.name}`, () => {
+    test.use({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('the 8×8 board is as large as the screen allows and the HUD covers no tile', async ({
+      page,
+    }) => {
+      await openBattle(page, 'seed=7');
+      const m = await measure(page, null, 0.4);
+      console.log(
+        `[board5] ${vp.name}: tile ${m.tw.toFixed(1)} x ${m.th.toFixed(1)} px (board ${m.w}x${m.h})`,
+      );
+      expect(m.w).toBe(8);
+      expect(m.bad).toEqual([]);
+      expect(m.tw).toBeGreaterThanOrEqual(vp.minW);
+      expect(m.th).toBeGreaterThanOrEqual(vp.minH);
+
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.sw-hud button, .sw-hud[role="button"]')]
+          .filter((el) => el.offsetParent !== null)
+          .map((el) => ({ r: el.getBoundingClientRect(), c: el.className }))
+          .filter(
+            ({ r }) =>
+              Math.min(r.width, r.height) < 43.5 ||
+              r.left < -0.5 ||
+              r.top < -0.5 ||
+              r.right > innerWidth + 0.5 ||
+              r.bottom > innerHeight + 0.5,
+          )
+          .map(
+            ({ r, c }) =>
+              `${c} ${r.width.toFixed(1)}x${r.height.toFixed(1)} at ${r.left.toFixed(0)},${r.top.toFixed(0)}`,
+          ),
+      );
+      expect(small).toEqual([]);
+      await shot(page, `board5/e2e-${vp.name}`);
+    });
+
+    test('a picked wright and an armed ability keep every lit tile in view', async ({ page }) => {
+      await openBattle(page, 'situation=1');
+      const base = await measure(page, null, 0.3);
+      expect(base.bad).toEqual([]);
+
+      // Wren stands on (2, 0).
+      const at = await page.evaluate(() => (window as unknown as Win).__sw.battle!.screenOf(2, 0));
+      await page.touchscreen.tap(at.x, at.y);
+      await frames(page);
+      await still(page);
+      const moves = await page.evaluate(() =>
+        (window as unknown as Win).__sw
+          .battle!.legal()
+          .filter((a) => a.type === 'move' && a.unit === 'wren')
+          .map((a) => ({ x: (a as { x: number }).x, y: (a as { y: number }).y })),
+      );
+      expect(moves.length).toBeGreaterThan(0);
+      const sel = await measure(page, [{ x: 2, y: 0 }, ...moves], 0);
+      console.log(
+        `[board5] ${vp.name}: selected zoom ${sel.zoom.toFixed(2)}, tile ${sel.tw.toFixed(1)}`,
+      );
+      expect(sel.bad).toEqual([]);
+      await shot(page, `board5/e2e-${vp.name}-selected`);
+
+      await page.locator('button.sw-abtn', { hasText: 'Bolt' }).tap();
+      await frames(page);
+      await still(page);
+      const targets = await page.evaluate(() =>
+        (window as unknown as Win).__sw
+          .battle!.legal()
+          .filter((a) => a.type === 'ability' && a.unit === 'wren' && a.ability === 'bolt')
+          .map((a) => ({ x: (a as { x: number }).x, y: (a as { y: number }).y })),
+      );
+      expect(targets.length).toBeGreaterThan(0);
+      const aim = await measure(page, [{ x: 2, y: 0 }, ...targets], 0);
+      console.log(
+        `[board5] ${vp.name}: aiming zoom ${aim.zoom.toFixed(2)}, tile ${aim.tw.toFixed(1)}`,
+      );
+      expect(aim.bad).toEqual([]);
+      // Every command is still a thumb's size with the armed panel open.
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.sw-hud button')]
+          .filter((el) => el.offsetParent !== null)
+          .map((el) => ({ r: el.getBoundingClientRect(), c: el.className }))
+          .filter(
+            ({ r }) =>
+              Math.min(r.width, r.height) < 43.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5,
+          )
+          .map(({ r, c }) => `${c} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`),
+      );
+      expect(small).toEqual([]);
+      await shot(page, `board5/e2e-${vp.name}-aim`);
+    });
+  });
+}
