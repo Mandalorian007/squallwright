@@ -66,7 +66,7 @@ export async function shot(page: Page, name: string): Promise<string> {
 }
 
 /**
- * Wait for a visible element (by CSS selector, optionally holding `text`) while skipping the
+ * Wait for a visible, settled element (by CSS selector, optionally holding `text`) while skipping the
  * battle's event playback whenever it runs (dev server's `__sw.battle` probe): a bot battle
  * reaches the same end, its result panel included, in a fraction of the wall time. Follow it
  * with the spec's own `expect`: this only gets there sooner.
@@ -83,7 +83,18 @@ export async function skipPlaybackUntil(
       if (b?.busy()) b.skip();
       const el = document.querySelector<HTMLElement>(sel);
       if (!el || el.offsetParent === null) return false;
-      return text === '' || (el.textContent ?? '').includes(text);
+      if (text !== '' && !(el.textContent ?? '').includes(text)) return false;
+      // Settled: no entrance animation still running on it, inside it or around it (the
+      // engine's panels rise in from 0.98 scale, which a size check would read short).
+      return !document.getAnimations().some((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        return (
+          a.playState === 'running' &&
+          a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY &&
+          !!target &&
+          (target.contains(el) || el.contains(target))
+        );
+      });
     },
     [selector, opts.text ?? ''] as const,
     { timeout: opts.timeout, polling: 100 },
