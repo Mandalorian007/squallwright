@@ -123,6 +123,12 @@ export const TUTORIAL_IDS = [
 ] as const;
 export type TutorialId = (typeof TUTORIAL_IDS)[number];
 
+/** The "How to play" cards (clarity): reachable from the title and the pause panel. */
+export interface HowToText {
+  title: string;
+  cards: { title: string; text: string }[];
+}
+
 /** The four regions of a run, the Bay last (rules R-14). Each needs an intro in text.regions. */
 export const STORY_REGION_IDS = ['reedwater', 'gale-cliffs', 'rime-fens', 'drowned-bay'] as const;
 
@@ -208,6 +214,8 @@ export interface ContentText {
   results: Record<'clean' | 'won' | 'lost', string[]>;
   /** Tutorial cues: one sentence each, 12 words and 75 characters at most (two phone lines). */
   tutorial: Record<TutorialId, string>;
+  /** "How to play": three or four short cards, each a heading and one or two sentences. */
+  howto: HowToText;
   daily: DailyText;
   /** HUD words (hud4): the boss tag chips and End turn's spoken names. */
   ui?: UiText;

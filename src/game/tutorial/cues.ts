@@ -4,6 +4,8 @@
 // Order matters: when several cues trigger at once they queue in this order, and the tutorial
 // shows one at a time (D-014).
 
+import { intentTiles as rulesIntentTiles } from '../../rules/drowned';
+import type { Ctx } from '../../rules/state';
 import type {
   AlmanacCard,
   BattleState,
@@ -137,41 +139,23 @@ const uniq = (cs: Coord[]): Coord[] => {
   });
 };
 
-/** The tiles a Drowned's intent will hit (what the board draws in signal orange). */
-export function intentTiles(u: Unit): Coord[] {
-  const i = u.intent;
-  if (!i) return [];
-  switch (i.kind) {
-    case 'melee':
-      return [{ x: u.x + i.dx, y: u.y + i.dy }];
-    case 'lob':
-      return [{ x: i.x, y: i.y }];
-    case 'flood':
-      return [
-        { x: i.x, y: i.y },
-        { x: i.x + 1, y: i.y },
-        { x: i.x, y: i.y + 1 },
-        { x: i.x + 1, y: i.y + 1 },
-      ];
-    case 'line': {
-      const d = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[i.dir];
-      const out: Coord[] = [];
-      for (let k = 1; k <= i.length; k++) {
-        out.push({ x: u.x + (d[0] ?? 0) * k, y: u.y + (d[1] ?? 0) * k });
-      }
-      return out;
-    }
-    case 'strikes':
-      return i.tiles.map((t) => ({ x: t.x, y: t.y }));
-    case 'pull':
-      return [];
-  }
+/**
+ * The tiles a Drowned's intent will hit (what the board draws in signal orange). The rules work
+ * them out (`intentTiles` in rules/drowned.ts), so a two-tile boss's line starts at the right
+ * edge of its footprint and a chain thrown both ways marks both, exactly as the attack resolves.
+ */
+export function intentTiles(b: BattleState, u: Unit): Coord[] {
+  if (!u.intent) return [];
+  // The rules' tile maths reads the battle only (bounds and footprints), never the content.
+  const ctx: Ctx = { c: NO_CONTENT, s: b, ev: [] };
+  return rulesIntentTiles(ctx, u.intent, u, u);
 }
+const NO_CONTENT = Object.freeze({}) as Ctx['c'];
 
 const threats = (b: BattleState) =>
   b.units
     .filter((u) => u.side === 'drowned' && u.intent)
-    .map((u) => ({ unit: u, tiles: intentTiles(u) }));
+    .map((u) => ({ unit: u, tiles: intentTiles(b, u) }));
 
 const housesThreatened = (b: BattleState): Coord[] =>
   uniq(threats(b).flatMap((t) => t.tiles.filter((c) => tileKind(b, c.x, c.y) === 'house')));
