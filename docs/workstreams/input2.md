@@ -69,6 +69,8 @@ Ranked by how often a first-timer hits each one.
 | 9 | Cancel deselects everything, whatever was open. | Fixed: one step back |
 | 10 | Default deploy stacks the wrights side by side (critic2 P2). | Request (content); C1 no longer depends on it |
 | 11 | Nothing points at the next wright after one acts. | Left: see open issues |
+| 13 | clarity: an out-of-reach tap while aiming cancelled the ability without a word. | Fixed: the aim stays, the line says "Bolt can't reach there. Tap a marked tile, or Cancel." |
+| 14 | Undoing a move left the wright aiming the ability the game had picked after the move, so the lit tiles never came back. Found by my own e2e. | Fixed in `settle` |
 | 12 | Playtest: "I am confused how I pick one of my characters, pick a move and target it." No line said what to tap when nothing was selected, Move was not a visible choice, and Cancel appeared only part of the time. | Fixed: a prompt for every state, a Move button beside the abilities, Cancel from the first tap |
 
 Already right, and kept: one tap selects; tapping the same wright deselects; move reach (frames) and ability targets (tint and diamond) look different; Undo is always in the right rail, names the wright, and greys out when there is nothing to undo; nothing needs a long press (hold is an extra: see-through and inspect).
@@ -101,8 +103,35 @@ Cancel, Escape and Back all take the same single step: the waiting tap, then the
 
 ## Requests
 
-- **clarity (cue copy):** the tutorial's `move` cue ("Tap a lit tile to move, and undo it until they act.") still teaches move-then-act only. While a tutorial cue is up it outranks my command line (D-014: one line), so in the first battle C3 is answered by the rail label alone. Please fold "or Bolt to act from here" into that cue. The command-line wording is in `flowHint` in `src/scenes/battle-model.ts`; change any of it freely, the tests that pin it are in `src/scenes/battle.test.ts` and `tests/e2e/input2.spec.ts` (the e2e matches only "to move, or" and "to act from here").
+- **clarity (cue copy):** done by clarity (the `move` cue now reads "Tap a lit tile to move, or an ability to act here"); my prompt uses the same words. The command-line wording is in `flowHint` in `src/scenes/battle-model.ts`; change any of it freely, the tests that pin it are in `src/scenes/battle.test.ts` and `tests/e2e/input2.spec.ts` (the e2e matches only "to move, or" and "to act from here").
 - **content / PM (default deploy, critic2 P2):** rules place the wrights on the first three tiles of a map's `deploy` list. On nine maps those three touch in a row or an L (two adjacent pairs): sea-wall, the-light, mill-dam, millrace, sandbox, sluice, floodmeadow, lantern-mere, still-pool. Reorder each list so the first three do not touch, and where the tiles are all one row (mill-dam, sandbox) add or move a tile. I did not do it from the scene: dispatching deploy swaps at battle start would change every seed's opening state and history.
 - **board3 (optional):** a spent-wright tint on the board (a wright that has acted drawn a step darker, no glow), so "who is left" reads on the board as well as on the cards. The render view does not read `acted` today; it would need to take it from the synced state.
 
 ## Log
+
+### Hand-back
+
+**What landed** (files under "Files touched"): the command flow reworked around four rules. One line always says what to tap next. The choices for a selected wright are labelled buttons (Move, each ability) with Cancel beside them from the first tap. A waiting tap shows a Confirm button as well as accepting the second tap. Nothing a player taps cancels in silence.
+
+**How to see it:** `?scene=battle&situation=1` at 844x390 touch (tap Osric, a lit tile, Confirm, Undo, Bolt, a far tile, End turn). `?scene=battle&seed=11` for tiles behind wrights. The e2e writes screenshots to `docs/design/screens/local/input2/`.
+
+**Contracts exposed**
+- `src/ui/hud.ts`: `export interface HudCommand { canMove: boolean; usable: readonly string[]; confirm: string | null }`; `HudLayer.setCommand(command: HudCommand | null): void`; `HudExtra` gains `{ kind: 'confirm' }` and `{ kind: 'move' }`.
+- `src/scenes/battle-model.ts`: `stepBack(legal: readonly Action[], sel: Selection): Selection`; `canStillAct(legal: readonly Action[]): UnitId[]`; `flowHint(state: GameState, legal: readonly Action[], sel: Selection, device: Device, nameOf: (ability: AbilityId) => string): string | null`; `TapResult` gains `{ kind: 'miss'; ability: AbilityId }`; `settle` drops a game-picked ability when the wright can move again.
+- `src/render/index.ts` `pick`: with a selection up, a lit tile under the tap wins over any unit box.
+
+**Verified:** unit tests; the e2e listed in the hand-back message; screenshots 02 and 03 read by eye at 844x390 (Move, Cancel, Confirm fit the left rail at 44 px or more; nothing new glows, the chosen button is flat bone).
+**Assumed, not verified:** portrait (390x844): Move is hidden there and Confirm and Cancel sit in the ability strip by CSS only; never looked at. Mouse wording goes through clarity's `forMouse`. "Before" screenshots were never captured (the lock queue starved the job and the source had moved on); the Before table is from the code and critic2's write-up.
+
+**Findings handed to me, and where they stand**
+- critic2 C1, C2, C3: fixed, C1 and C2 under e2e.
+- clarity (1) silent cancel: fixed. (2) hidden "Tap again to confirm": the Confirm button and the armed line replace it. (3) wright behind a tall rock: left to board3's fade; not re-tested by me. (4) taps ignored at battle start: not reproduced; input is locked while events play, and the opening plays events, which is my best guess.
+- qa (a) the lit tile behind the selected wright's own body: the same `pick` branch covers it (any lit tile wins over any unit box); the e2e covers a tile behind another wright, not the wright's own. (b) the Anchor's box over (2,3): covered when (2,3) is a lit tile; with nothing selected the box still wins and the tap inspects the Anchor. (c) no-target ability: disabled, reads "No target from here".
+
+**Proposed decisions:** D-012 gains "a Confirm button stands beside the second tap"; D-014's one line now always carries a prompt in the player phase outside the tutorial.
+
+**Open issues**
+- In the tutorial a cue outranks the prompt, so the prompt is silent while a cue shows.
+- No pointer to the next wright after one acts beyond the prompt "Tap another wright." and the dimmed card.
+- A tap on an unlit, empty tile in move mode still deselects the wright without a word.
+- Default deploy and the board tint for spent wrights are requests above.
