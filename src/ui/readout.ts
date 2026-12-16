@@ -1,6 +1,6 @@
 /**
- * A `Preview` in plain words: "Kills 2 · houses safe · Wren takes 1", or for the end-turn forecast
- * "If you end now: 1 house hit". Read only from the preview's summary and events, which are the
+ * A `Preview` in plain words: "This bolt: kills 2 · no house hit · Wren takes 1", or for the
+ * end-turn forecast "If you end now: 1 house hit". Read only from the preview's summary and events, which are the
  * rules' own result (R-13.3): the HUD counts, it never re-derives.
  */
 import type { GameEvent, Preview, UnitId } from '../rules/types';
@@ -42,7 +42,25 @@ function wrightHarm(events: readonly GameEvent[]): { id: UnitId; lost: number; d
   return out;
 }
 
-export function readPreview(p: Preview, forecast: boolean): Readout {
+/**
+ * What an action preview is read against (critic P1-2: a selection readout must never seem to
+ * disagree with the end-turn forecast beside it).
+ */
+export interface ActionContext {
+  /** What the action is, lower case: "bolt", "gust", "move". The line leads "This bolt:". */
+  what: string;
+  /** The end-turn forecast as it stands now (the one under End turn). */
+  before?: Preview | null;
+  /** The end-turn forecast after this action: `forecastTurn` on the preview's own state. */
+  after?: Preview | null;
+}
+
+/**
+ * An action reads "This bolt: kills 2 · no house hit · end turn: houses hit 2 → 0". The first
+ * parts are this action alone; the last is the end-turn forecast before and after it, so it
+ * starts from the same number the forecast under End turn shows.
+ */
+export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext): Readout {
   const parts: ReadoutPart[] = [];
   const ev = p.events;
   const lost = ev.find((e) => e.type === 'battleLost');
@@ -68,7 +86,7 @@ export function readPreview(p: Preview, forecast: boolean): Readout {
 
   const houses = p.summary.housesHit;
   const houseText =
-    houses > 0 ? `${plural(houses, 'house')} hit` : forecast ? 'houses safe' : 'houses safe';
+    houses > 0 ? `${plural(houses, 'house')} hit` : forecast ? 'houses safe' : 'no house hit';
   const housePart: ReadoutPart = { text: houseText, tone: houses > 0 ? 'bad' : 'good' };
 
   if (lost) {
@@ -78,11 +96,11 @@ export function readPreview(p: Preview, forecast: boolean): Readout {
   if (forecast) {
     parts.push(housePart);
   } else {
-    if (p.summary.kills > 0) parts.push({ text: `Kills ${p.summary.kills}`, tone: 'good' });
-    if (hurt.size > 0) parts.push({ text: `Hurts ${hurt.size}`, tone: 'good' });
-    if (frozen.size > 0) parts.push({ text: `Freezes ${frozen.size}`, tone: 'good' });
+    if (p.summary.kills > 0) parts.push({ text: `kills ${p.summary.kills}`, tone: 'good' });
+    if (hurt.size > 0) parts.push({ text: `hurts ${hurt.size}`, tone: 'good' });
+    if (frozen.size > 0) parts.push({ text: `freezes ${frozen.size}`, tone: 'good' });
     if (parts.length === 0 && pushed > 0) {
-      parts.push({ text: `Moves ${pushed}`, tone: 'plain' });
+      parts.push({ text: `moves ${pushed}`, tone: 'plain' });
     }
     parts.push(housePart);
   }
@@ -97,11 +115,16 @@ export function readPreview(p: Preview, forecast: boolean): Readout {
   }
   if (won && !lost) parts.push({ text: 'the battle is won', tone: 'good' });
 
-  // First letter up, the rest as written.
-  const first = parts[0];
-  if (first && !forecast) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
+  if (!forecast && ctx && !lost && !won) {
+    const delta = endTurnDelta(ctx.before ?? null, ctx.after ?? null);
+    if (delta) parts.push(delta);
+  }
 
-  const lead = forecast ? 'If you end now:' : null;
+  // With no lead, the first letter goes up; the rest as written.
+  const lead = forecast ? 'If you end now:' : ctx ? `This ${ctx.what}:` : null;
+  const first = parts[0];
+  if (first && !lead) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
+
   const body = parts.map((x) => x.text).join(' · ');
   return {
     lead,
@@ -109,4 +132,26 @@ export function readPreview(p: Preview, forecast: boolean): Readout {
     text: lead ? `${lead} ${body}` : body,
     warn: houses > 0 || !!lost,
   };
+}
+
+const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
+
+/**
+ * The end-turn forecast before and after an action, as one part: "end turn: houses hit 2 → 0".
+ * Null when both are calm (no house hit, not lost) or either is missing.
+ */
+function endTurnDelta(before: Preview | null, after: Preview | null): ReadoutPart | null {
+  if (!before || !after) return null;
+  const b = before.summary.housesHit;
+  const a = after.summary.housesHit;
+  if (isLost(after)) return { text: 'end turn: the battle is lost', tone: 'bad' };
+  if (isLost(before)) {
+    return {
+      text: `end turn: no longer lost, ${a > 0 ? `${plural(a, 'house')} hit` : 'houses safe'}`,
+      tone: 'good',
+    };
+  }
+  if (a === 0 && b === 0 && !isLost(before)) return null;
+  if (a === b) return { text: `end turn: still ${plural(a, 'house')} hit`, tone: 'bad' };
+  return { text: `end turn: houses hit ${b} → ${a}`, tone: a < b ? 'good' : 'bad' };
 }
