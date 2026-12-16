@@ -92,5 +92,152 @@
       "text": "Nothing happens, but the next card covers twice as much.",
       "tip": "Set up for next turn."
     }
+  },
+  "regions": {
+    "reedwater": {
+      "intro": "Rivers, reed beds and the first mill towns to flood. Rain comes often here, and wet ground carries a bolt."
+    },
+    "gale-cliffs": {
+      "intro": "The old sea wall, split by chasms and scoured by wind. Anything not braced will move, so move it toward the edge."
+    },
+    "rime-fens": {
+      "intro": "Hesper kept the lanterns here before the fens froze. Ice breaks chains, and the Drowned sing new water out of the reeds."
+    },
+    "drowned-bay": {
+      "intro": "The bay floor, laid bare by the turning tide. The Maelstrom waits at the bottom, and the Engine turns under it."
+    }
+  },
+  "records": [
+    {
+      "title": "Survey of the Tidewall footings",
+      "body": [
+        "Since the Engine was lit, the Tidewall footings have cracked and settled a hand's width each season. The bay floor under them is moving, slowly, in a circle.",
+        "No storm has reached the valley in two years, and the mill towns bless the guild for it. I ask the council to rest the Engine one month in twelve. The council has noted my request."
+      ],
+      "hand": "Guild surveyor, year two of the Engine"
+    },
+    {
+      "title": "Minutes of the Wright Council",
+      "body": [
+        "The fleet reports a slow turning in the bay, and things on the bottom that crawl toward lamplight. The surveyor's cracks have reached the cellars of the mill towns.",
+        "Resolved: the cracks are old. Resolved: the Engine holds every storm away, and no wright will be the one to let them back. Resolved: the survey is not to be copied."
+      ],
+      "hand": "Council minutes, year seven of the Engine"
+    },
+    {
+      "title": "A letter never sent",
+      "body": [
+        "We never stopped the storms. We only wrote them somewhere else, and the somewhere was the bay floor. Every storm we turned away is still down there, turning, and now it has an eye.",
+        "The Drowned are what it stirs up. The Engine can't be mended or slowed. It has to be broken, and then no wright will write weather again. I could not make the council say it."
+      ],
+      "hand": "Unsent, in the guild master's hand, the night the hall flooded"
+    }
+  ],
+  "run": {
+    "epilogue": [
+      "The Engine stops turning. The bay goes still, then flat, then quiet.",
+      "No one in the Lowmere will write weather again. Rain falls where it likes. The valley rebuilds the Tidewall by hand, a stone at a time, and every window behind it is lit.",
+      "In spring, three wrights open a new guild hall with no Engine in it. They still read the Almanac. Somebody has to."
+    ],
+    "won": "The Engine is broken",
+    "lost": {
+      "glassEmpty": "The storm-glass ran dry, and the sea came over the wall.",
+      "wrightsDown": "All three wrights are down, and no one is left to aim the storm."
+    },
+    "lostTitle": "The valley is lost",
+    "again": "The guild gathers again. Start a new run."
+  },
+  "screens": {
+    "route": {
+      "title": "Choose a region",
+      "note": "Three regions in any order. The bay comes last."
+    },
+    "reward": {
+      "title": "After the storm",
+      "note": "Take one thing with you."
+    },
+    "record": {
+      "title": "From the guild records",
+      "note": "A page washed up with the core."
+    },
+    "upgrade": {
+      "title": "A charge core",
+      "note": "Fit it to one wright. It stays for the whole run."
+    },
+    "mend": {
+      "title": "Mend the glass",
+      "note": "The storm-glass gets 2 marks back."
+    }
+  },
+  "results": {
+    "clean": [
+      "Every window still lit.",
+      "Not a single house touched.",
+      "The glass never moved.",
+      "The valley slept through it.",
+      "Not a drop over the sill.",
+      "Every lamp burns on.",
+      "A clean storm. The guild would be proud."
+    ],
+    "won": [
+      "The tide goes out. For now.",
+      "Some roofs leak, but the valley holds.",
+      "Bruised, but the glass still stands.",
+      "The Drowned sink back into the bay.",
+      "A few lamps out. Most still burn.",
+      "The storm moves on, and so do you.",
+      "Wet boots, dry houses. Mostly."
+    ],
+    "lost": [
+      "The sea comes in over the wall.",
+      "The lamps go out one by one.",
+      "The glass hits the bottom.",
+      "The Drowned climb the mill stairs.",
+      "The bay takes another town.",
+      "The reeds close over the rooftops.",
+      "Regroup. The storm will come again."
+    ]
+  },
+  "tutorial": {
+    "selectWright": "Tap a wright to see where they can go.",
+    "preview": "Tap a tile once to preview it, then again to commit.",
+    "almanac": "The Almanac shows next turn's weather, and it hits everyone.",
+    "intents": "Orange marks show where each Drowned will strike.",
+    "push": "Push a Drowned so its strike lands on nothing.",
+    "chain": "Bolt the water, and everyone standing in it gets hit.",
+    "glass": "Each house hit drops the storm-glass a mark for the whole run.",
+    "endTurn": "When every wright has acted, end the turn.",
+    "spawn": "New Drowned rise from marked ground when the turn ends.",
+    "houseHit": "A house was hit, and the glass dropped a mark."
+  },
+  "daily": {
+    "title": "Daily Squall",
+    "note": "One storm a day, the same for everyone.",
+    "labels": {
+      "turns": "Turns",
+      "glass": "Glass",
+      "houses": "Houses saved",
+      "kills": "Drowned sunk",
+      "streak": "Streak",
+      "best": "Best",
+      "attempts": "Tries"
+    },
+    "outcomes": {
+      "survived": "Coast held",
+      "bossDefeated": "Storm broken",
+      "engineBroken": "Storm broken",
+      "glassEmpty": "Glass shattered",
+      "wrightsDown": "Wrights fell"
+    },
+    "streak": {
+      "none": "No streak yet. Come back tomorrow.",
+      "one": "First day logged. Come back tomorrow.",
+      "many": "Days in a row: {n}.",
+      "won": "Days held in a row: {n}."
+    },
+    "share": "Copy result",
+    "copied": "Copied.",
+    "retry": "Play it again",
+    "done": "Today is logged. A new squall blows in at midnight UTC."
   }
 }

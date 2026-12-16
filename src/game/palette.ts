@@ -15,6 +15,20 @@ export const PALETTE = {
   signal: '#ff6a2b',
   rime: '#a8e1ff',
   outline: '#091213',
+  // The wrights' identity colours, for HUD cards, stripes and markers. Material, never light:
+  // each is darker and duller than the lamp, charge, signal and rime glows it sits beside
+  // (palette.test.ts holds them apart). Wren: mustard oilskin. Osric: weathered sailcloth.
+  // Hesper: her slate-blue cloak. Never use them for a glow, a bloom or emissive.
+  wren: '#b99a56',
+  osric: '#98b8a8',
+  hesper: '#809dbe',
+} as const;
+
+/** The three wright identity colours, by wright id. */
+export const WRIGHT_PALETTE = {
+  wren: PALETTE.wren,
+  osric: PALETTE.osric,
+  hesper: PALETTE.hesper,
 } as const;
 
 export type PaletteName = keyof typeof PALETTE;
