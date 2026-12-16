@@ -117,14 +117,15 @@ test.describe('device loss (dev server)', () => {
 
   test('rebuilds once with the run kept, then shows the screen', async ({ page }) => {
     await boot(page, DEV_URL);
-    // A run is saved (a battle started).
+    // A run is saved (a new run started).
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.locator('#app[data-ready="true"]')).toBeAttached();
     await button(page, /Start|New run/)
       .first()
       .click();
-    await expect(screen(page, 'battle')).toBeAttached();
+    // A new run opens on the region map (the run scene); its save is written from there.
+    await expect(page.locator('#app[data-scene="run"], #app[data-scene="battle"]')).toBeAttached();
     const saved = () =>
       page.evaluate(() => localStorage.getItem('thunderclap:stormwright:run') !== null);
     await expect.poll(saved).toBe(true);

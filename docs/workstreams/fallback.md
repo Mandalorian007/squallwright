@@ -90,7 +90,7 @@ Owns: a new `src/game/boot/**` module, the error-screen CSS, `tests/e2e/fallback
   - all three no-WebGPU paths (stubbed `navigator.gpu` undefined, `requestAdapter` returning null, `requestDevice` rejecting);
   - the iPhone UA listing iOS first at 667x375;
   - Try again reloading;
-  - device loss → reload → title with Continue and the run save kept → a second loss shows the screen with Reload (through the dev probe);
+  - device loss after starting a new run → reload → title with Continue and the run save kept → a second loss shows the screen with Reload (through the dev probe);
   - the still-loading hint (with a fake clock and the build's scripts held).
 - **Assumed:**
   - that a real `GPUDevice.lost` on a phone reaches `ctx.onDeviceLost`. This is the engine's documented path, and its own tests use `g.loseDevice`;
@@ -112,3 +112,8 @@ Owns: a new `src/game/boot/**` module, the error-screen CSS, `tests/e2e/fallback
 
 **Requests**
 - None. smoke.spec's `?nogpu` test still passes: our screen keeps the `.engine-msg__card` and `__heading` classes.
+
+**Gate (after merging main at 1c5a51e)**
+- `pnpm check`: 581 unit tests pass.
+- `pnpm build`: passes, and check-dist is ok (no `__swBoot` in dist).
+- e2e under the lock: smoke, offline and fallback, 20 of 20. The device-loss test needed one fix after the merge (Start now opens the run map) and passes after it.
