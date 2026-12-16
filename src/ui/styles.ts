@@ -102,6 +102,7 @@ ${PP} .sw-alm__short { display: block; white-space: nowrap; overflow: hidden; te
 ${PL} .sw-glass { padding: 6px 8px; gap: 4px; }
 ${PL} .sw-glass__mark { height: 16px; }
 ${PL} .sw-glass__num { font-size: 18px; }
+${PL} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; white-space: nowrap; }
 ${PP} .sw-glass { height: 100%; width: 92px; padding: 4px 6px; justify-content: center; gap: 3px; }
 ${PP} .sw-glass__mark { height: 18px; min-width: 6px; }
 ${PP} .sw-glass__num { font-size: 16px; }
@@ -111,11 +112,12 @@ ${PP} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; }
 .sw-turn { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 0 10px; }
 .sw-turn__text { font-family: var(--sw-font-display); font-weight: 900; font-size: 22px; text-transform: uppercase;
   white-space: nowrap; }
-${PL} .sw-turn__text { font-size: 18px; min-width: 0; display: flex; flex-direction: column; line-height: 1; }
+${PL} .sw-turn__text { font-size: 16px; min-width: 0; display: flex; flex-direction: column; line-height: 1; }
 ${PL} .sw-turn__word { font-size: 10px; letter-spacing: 0.12em; color: var(--sw-whitewash); }
 .sw-turn__btns { display: flex; gap: 2px; flex: none; }
 .sw-turn__btns .sw-hb { min-width: 44px; padding: 0 8px; }
-${PL} .sw-turn { padding: 0; gap: 4px; }
+${PL} .sw-turn { padding: 0; gap: 2px; }
+${PL} .sw-turn__btns { gap: 2px; }
 ${PL} .sw-turn__btns .sw-hb { width: 44px; padding: 0; }
 ${PP} .sw-turn { flex-direction: column; height: 100%; padding: 0; gap: 0; justify-content: center; }
 ${PP} .sw-turn__text { font-size: 14px; line-height: 20px; }
@@ -139,7 +141,8 @@ ${PP} .sw-turn__text { font-size: 14px; line-height: 20px; }
 .sw-wcard__kit { grid-column: 1 / -1; font-size: 12px; line-height: 1.25; color: ${MUTED}; }
 ${PL} .sw-units { gap: 4px; }
 ${PL} .sw-wcard { padding: 3px 6px 3px 8px; gap: 0 6px; }
-${PL} .sw-wcard__name { font-size: 17px; }
+${PL} .sw-wcard__name { font-size: 16px; }
+${PL} .sw-pip { width: 9px; height: 9px; }
 ${PL} .sw-wcard__role, ${PL} .sw-wcard__kit { display: none; }
 ${PL} .sw-wcard__state { font-size: 11px; }
 ${PP} .sw-units { flex-direction: row; height: 100%; gap: 4px; }
@@ -162,7 +165,7 @@ ${PP} .sw-pip { width: 8px; height: 8px; }
 .sw-abil__cancel { width: 100%; }
 ${PL} .sw-abil { gap: 4px; }
 ${PL} .sw-abil__row { gap: 4px; }
-${PL} .sw-abtn { min-height: 46px; padding: 3px 8px; }
+${PL} .sw-abtn { min-height: 46px; padding: 3px 6px; }
 ${PL} .sw-abtn__name { font-size: 16px; }
 ${PL} .sw-abtn__text { font-size: 11px; }
 ${PP} .sw-abil { flex-direction: row; flex: 1 1 auto; min-width: 0; height: 100%; align-items: stretch; gap: 4px; }
@@ -180,8 +183,11 @@ ${PP} .sw-abil__cancel-word { display: none; }
 .sw-ctl .sw-hb { flex: 1 1 0; font-size: 14px; padding: 2px 6px; }
 .sw-ctl__sub { font-family: var(--sw-font-body); font-weight: 400; font-size: 11px; color: ${MUTED}; }
 .sw-ctl__lines { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-${PL} .sw-ctl .sw-hb { font-size: 13px; gap: 3px; padding: 2px 4px; }
+${PL} .sw-ctl { gap: 4px; }
+${PL} .sw-ctl .sw-hb { font-size: 12px; gap: 0; padding: 2px 3px; min-width: 0; }
 ${PL} .sw-ctl svg { display: none; }
+${PL} .sw-ctl__lines { align-items: center; }
+${PL} .sw-ctl__sub { font-size: 10px; }
 ${PP} .sw-ctl { gap: 4px; height: 100%; }
 ${PP} .sw-ctl .sw-hb { width: 44px; flex: none; padding: 0; }
 ${PP} .sw-ctl__lines { display: none; }
@@ -190,10 +196,10 @@ ${PP} .sw-ctl__lines { display: none; }
 .sw-end__sub { font-family: var(--sw-font-body); font-weight: 600; font-size: 12px; text-transform: none; letter-spacing: 0; }
 .sw-end__fc { font-size: 12px; line-height: 1.25; text-align: center; }
 .sw-end__fc[data-warn] { color: var(--sw-lamp); }
-${PL} .sw-end__btn { min-height: 50px; font-size: 19px; }
+${PL} .sw-end__btn { min-height: 50px; font-size: 18px; padding: 2px 4px; }
 ${PL} .sw-end__fc { font-size: 11px; }
-${PP} .sw-end { height: 100%; width: 104px; flex: none; }
-${PP} .sw-end__btn { height: 100%; min-height: 44px; font-size: 16px; }
+${PP} .sw-end { height: 100%; width: 118px; flex: none; }
+${PP} .sw-end__btn { height: 100%; min-height: 44px; font-size: 16px; padding: 2px 4px; white-space: nowrap; }
 ${PP} .sw-end__sub { font-size: 10px; }
 ${PP} .sw-end__fc { display: none; }
 
@@ -222,7 +228,8 @@ ${PHONE} .sw-read { font-size: 13px; padding: 0 8px; }
 ${PHONE} .sw-banner { padding: 4px 12px 5px; }
 ${PHONE} .sw-banner__title { font-size: 22px; }
 ${PHONE} .sw-banner__note { font-size: 11px; }
-.sw-insp { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+.sw-insp { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; overflow: hidden;
+  background: var(--sw-deep-sea); }
 .sw-insp[hidden] { display: none; }
 .sw-insp__name { font-family: var(--sw-font-display); font-weight: 900; font-size: 20px; line-height: 1;
   text-transform: uppercase; }
@@ -232,6 +239,10 @@ ${PHONE} .sw-banner__note { font-size: 11px; }
 ${PHONE} .sw-insp { padding: 6px 8px; }
 ${PHONE} .sw-insp__name { font-size: 17px; }
 ${PHONE} .sw-insp__line { font-size: 12px; }
+${PL} .sw-insp { padding: 5px 6px; gap: 2px; }
+${PL} .sw-insp__name { font-size: 15px; }
+${PL} .sw-insp__meta { font-size: 11px; line-height: 1.2; }
+${PL} .sw-insp__line { font-size: 11px; line-height: 1.25; }
 
 /* ---- Panels (pushed on ctx.ui.stack) ---- */
 .sw-panel { font-family: var(--sw-font-body); color: var(--sw-bone); display: flex; flex-direction: column; gap: 10px;
@@ -242,6 +253,9 @@ ${PHONE} .sw-insp__line { font-size: 12px; }
 .sw-panel__stats { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; }
 .sw-panel__stats dt { color: ${MUTED}; font-size: 14px; }
 .sw-panel__stats dd { margin: 0; font-family: var(--sw-font-display); font-weight: 900; font-size: 20px; text-align: right; }
+.sw-panel__stats dd[data-tone="bad"] { color: var(--sw-lamp); }
+${PL} .sw-result .sw-panel__stats { grid-template-columns: 1fr auto 1fr auto; gap: 2px 14px; align-items: baseline; }
+${PL} .sw-panel:has(.sw-result), ${PL} .sw-result { max-width: 560px; }
 .sw-panel__good { color: var(--sw-lamp); font-size: 14px; margin: 0; }
 .sw-panel__row { display: flex; gap: 8px; flex-wrap: wrap; }
 .sw-panel__row .sw-hb { flex: 1 1 auto; }
