@@ -32,7 +32,7 @@ import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
 import { Occlusion, previewTouched, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
-import { Overlays } from './overlays';
+import { MARK_LAYER, Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
 import { Terrain } from './terrain';
@@ -803,7 +803,10 @@ export function createRender(ctx: SwCtx): BoardView {
         terrain.draw(drawer, time, see);
         for (let i = 0; i < terrain.lampCount; i++) lights.points.push(terrain.lamps[i]!);
         drawFlashes();
+        // The marks sit on their own light layer, so the house lamps (layer 1) skip them.
+        drawer.layers = MARK_LAYER;
         overlays.draw(drawer, time);
+        drawer.layers = 1;
         drawUnits();
         lightUnits();
         if (see < 0.5) units.render(frame);

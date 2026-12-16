@@ -33,6 +33,11 @@ export class Drawer {
     this.p.receiveShadow = on;
   }
 
+  /** The light-layer mask of the next meshes (default 1): a light whose layers miss it skips them. */
+  set layers(mask: number) {
+    this.p.layers = mask;
+  }
+
   /**
    * Draw `mesh` at (x, y, z) scaled (sx, sy, sz), turned `rotY` radians about y, tinted `c`
    * (linear RGBA) with its alpha multiplied by `alpha`, glowing at `emissive`.

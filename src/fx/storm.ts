@@ -33,6 +33,14 @@ const SKY: Record<Kind, { rain: number; wind: number; gap: number; sleet: boolea
   calm: { rain: 0, wind: 0.3, gap: 22, sleet: false },
 };
 
+/**
+ * Rain falls only over the board (board4b): the volume is the 8x8 board's square (half-width 4,
+ * centred on the anchor) and stays low, so no streak crosses the dark sea around it. Counts are
+ * scaled to keep about the old density over the board itself.
+ */
+const BOARD_R = 4;
+const RAIN_H = 7;
+
 function rainLayers(sleet: boolean) {
   const gale: [number, number, number] = [C.gale[0], C.gale[1], C.gale[2]];
   const ice: [number, number, number] = [C.ice[0], C.ice[1], C.ice[2]];
@@ -40,9 +48,9 @@ function rainLayers(sleet: boolean) {
     ? [
         {
           shape: 'flake' as const,
-          count: 1400,
-          radius: 10,
-          height: 14,
+          count: 520,
+          radius: BOARD_R,
+          height: RAIN_H,
           speed: 2.6,
           windFactor: 0.5,
           length: 0.05,
@@ -53,9 +61,9 @@ function rainLayers(sleet: boolean) {
         },
         {
           shape: 'streak' as const,
-          count: 900,
-          radius: 10,
-          height: 14,
+          count: 340,
+          radius: BOARD_R,
+          height: RAIN_H,
           speed: 9,
           windFactor: 0.3,
           length: 0.35,
@@ -67,9 +75,9 @@ function rainLayers(sleet: boolean) {
     : [
         {
           shape: 'streak' as const,
-          count: 2600,
-          radius: 10,
-          height: 14,
+          count: 1100,
+          radius: BOARD_R,
+          height: RAIN_H,
           speed: 13,
           windFactor: 0.3,
           length: 0.6,
@@ -79,8 +87,8 @@ function rainLayers(sleet: boolean) {
         },
         {
           shape: 'splash' as const,
-          count: 220,
-          radius: 4.6,
+          count: 200,
+          radius: BOARD_R,
           height: 1,
           speed: 2.5,
           length: 0.16,

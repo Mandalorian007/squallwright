@@ -96,7 +96,14 @@ export class Terrain {
     this.wetTops = renderer.createInstanceList(a.cube, a.glossy, cap);
     this.iceTops = renderer.createInstanceList(a.cube, a.glossy, cap);
     for (let i = 0; i < MAX_LAMPS; i++) {
-      this.lamps.push({ position: new Float32Array(3), color: new Float32Array(3), radius: 2.6 });
+      // Layer 1 only: the lamps light the board, never the overlay marks on MARK_LAYER (a lamp
+      // sits at its tile's corner, and near it any pale mark went white: board4b, critic3).
+      this.lamps.push({
+        position: new Float32Array(3),
+        color: new Float32Array(3),
+        radius: 2.6,
+        layers: 1,
+      });
     }
   }
 
