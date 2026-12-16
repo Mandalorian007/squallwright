@@ -464,11 +464,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const endSub = h('span', { class: 'sw-end__sub' });
   const endBtn = h(
     'button',
-    { class: 'sw-hb sw-hb--primary sw-end__btn', type: 'button' },
+    { class: 'sw-hb sw-hb--primary sw-end__btn', type: 'button', 'aria-describedby': 'sw-end-fc' },
     endWord,
     endSub,
   );
-  const endFc = h('div', { class: 'sw-end__fc' });
+  const endFc = h('div', { class: 'sw-end__fc', id: 'sw-end-fc' });
   const end = h('div', { class: 'sw-hud sw-end' }, endFc, endBtn);
   endBtn.addEventListener('pointerdown', pointer);
   endBtn.addEventListener('pointerenter', (e) => {
@@ -794,6 +794,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     panel = ui.stack.push({
       content,
       label: words.title,
+      // An alert dialog, so a screen reader speaks the result when it opens.
+      role: 'alertdialog',
       modal: true,
       dismissible: false,
       className: 'sw-panel-host',
