@@ -95,12 +95,12 @@ Contracts: C11 `RenderLayer` and `CreateRender` (export `createRender` from `src
   |---|---|---|---|---|---|---|
   | 1280×720 (DPR 1) | 59.8 | 18.3 | 1.97 | 0.2 | 18.2, 0 | 18.0, 18.6 |
   | 844×390 (DPR 2) | 58.7 | 18.2 | 2.7 | 0.3 | 18.0, 0 | 18.6, 68 (2 frames) |
-  | 667×375 (DPR 2) | n/a | n/a | ~2.1 | n/a | 18.5, 5 | 31.4, 116 (13 frames) |
-  | 390×844 (DPR 2) | n/a | n/a | 2.9 | n/a | 18.6, 4 | 18.6, 168 (3 frames) |
+  | 667×375 (DPR 2) | n/a | n/a | 2.13 | n/a | 18.5, 5 | 31.4, 116 (13 frames) |
+  | 390×844 (DPR 2) | n/a | n/a | 2.74 | n/a | 18.6, 4 | 18.6, 168 (3 frames) |
 
   - 64 draw calls and 10.6k triangles.
-  - The GPU p50 values for 844×390 and 1280×720 come from a separate A/B measured after the fog fix. The other columns come from the full measure run made before it.
-  - Before the fog fix, GPU p50 was 2.7 ms at 1280×720, 3.8 at 844×390 and 4.05 at 390×844. The 667×375 and 390×844 GPU values with the fix are estimated from the fog sheets' measured cost (about 0.7–1.1 ms).
+  - All GPU p50 values come from a separate A/B measured after the fog fix. The other columns come from the full measure run made before it.
+  - Before the fog fix, GPU p50 was 2.7 ms at 1280×720, 3.8 at 844×390 and 4.05 at 390×844.
   - Three fog sheets drawn as full-screen blended lit layers had cost about 1.1–1.6 ms. One sheet now gives the same picture.
   - AO costs about 0.4 ms and bloom about 0.25 ms.
   - The throttled-playback spikes happen when the Drowned turn starts (rules plus first model poses). They are one to a few frames per turn. Under the same throttle, the 667×375 run also had 5 frames over 20 ms while idle.
