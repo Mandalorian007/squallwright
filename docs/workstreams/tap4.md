@@ -77,8 +77,8 @@ The job:
 
 | viewport | unselected before | unselected after | selected before | selected after |
 | --- | --- | --- | --- | --- |
-| 844×390 | 72.9 × 36.7 | 72.9 × 36.7 | 72.9 × 36.7 (zoom 1) | 109.4 × 55.1 (zoom 1.5) |
-| 667×375 | 56.4 × 39.9 | 56.4 × 39.9 | 56.4 × 39.9 (zoom 1) | 84.5 × 59.8 (zoom 1.5) |
+| 844×390 | 72.9 × 36.7 | 72.9 × 36.7 | 72.9 × 36.7 (zoom 1) | 94.8 × 47.7 (zoom 1.30) |
+| 667×375 | 56.4 × 39.9 | 56.4 × 39.9 | 56.4 × 39.9 (zoom 1) | 71.0 × 50.2 (zoom 1.26) |
 | 932×430 | 80.9 × 40.7 | 80.9 × 40.7 | 80.9 × 40.7 (zoom 1) | 121.4 × 61.1 (zoom 1.5) |
 | 390×844 | 47.3 × 33.4 | 47.3 × 39.2 | 70.9 × 50.1 (zoom 1.5) | 70.9 × 58.8 (zoom 1.5) |
 | 360×780 | 43.5 × 30.8 | 43.5 × 36.1 | — | 65.2 × 54.1 (zoom 1.5) |
@@ -90,12 +90,19 @@ which is hud4's lane.
 ### Verified
 
 - `pnpm check` and `pnpm build` pass.
-- e2e: tap4, board5, input2, mobile, hud-bounds and battle pass (67 tests).
+- e2e: tap4, board5, input2, mobile, hud-bounds and battle pass (67 tests), on the tree merged with origin/main.
 - Screenshots looked at (`docs/design/screens/local/tap4/`, WebGPU Chromium):
   - 844×390, 667×375 and 390×844, unselected and selected.
-  - At 667×375 selected, the first cut left the white Drowned half under the Hesper card. Its
-    keep points were on the centre line only. Now they span the body, and the spec checks the
-    sides too.
+  - At 667×375 selected, the first cut left the white Drowned half under the Hesper card and a
+    house under End turn. There were three bugs:
+    - the DOM rects were skipped (`offsetParent` is null for fixed widgets);
+    - unit keep points were on the centre line only;
+    - house keep points were at ground level (`topOf('house')` is 0), not the roof.
+
+    All three are fixed, and the spec now checks body sides and roofs. The keepout costs some
+    zoom in landscape (1.26 to 1.30 instead of 1.5), and the tiles stay over 44 px tall.
+- After merging origin/main (units4, board4b), the only conflict was `select()` in
+  `src/render/index.ts`. Both sides are kept: units4's `occl.keepTiles` and tap4's re-aim.
 
 ### Assumed, not verified
 
