@@ -263,3 +263,11 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Health plates (units4b):** a health plate points at its unit, and plates never overlap; they step sideways or up instead. Pips are 7×10 px. There is no numeral at 8 HP or below; above 8 the numeral stays.
 - **Wright identity (units4c):** each wright stands on an unlit identity disc in its HUD card colour. Nothing new glows.
 - **Landscape help line:** in phone landscape the help line is 13 px, line-height 1.07, weight 600; portrait stays 15 px. This amends the screens2 entry's 14–15 px.
+- **Overlay light (board4b):** overlay marks draw on their own light layer (`MARK_LAYER` 2), and the house lamps light only layer 1, so no overlay can be pushed to white. Sea roughness is 0.35 and glossy water 0.3.
+- **Overlay layers (board4b):**
+  - Move range: unlit slate fill with a bone hairline.
+  - Skill targets: charge brackets, the only selection layer that glows.
+  - Selection ring: thin, quiet bone.
+  - Squall: a faint charge hatch and a dim bolt glyph.
+  - Deploy: a quiet bone tint.
+  - Threatened house: a self-lit signal frame.
