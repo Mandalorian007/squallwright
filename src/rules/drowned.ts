@@ -1,5 +1,6 @@
 // The Drowned (R-11): telegraph AI (P-23), attacks, spawn marks and surfacing.
 
+import { anchorChain, chainValue, frostSong, frostValue, lineIntent, singsFrost } from './bosses';
 import { damage, houseHit } from './damage';
 import { eat } from './force';
 import { chebyshev, DIRS, DX, DY, manhattan } from './geom';
@@ -99,10 +100,16 @@ export function intentTiles(ctx: Ctx, intent: Intent, from: Coord, u: Unit): Coo
     case 'pull':
       return ringOf(ctx, u);
     case 'line': {
+      // From the footprint's edge on the side it faces, along its top row or left column (the
+      // same tiles the board draws).
+      const dx = DX[intent.dir];
+      const dy = DY[intent.dir];
+      const sx = dx > 0 ? from.x + u.size - 1 : from.x;
+      const sy = dy > 0 ? from.y + u.size - 1 : from.y;
       const out: Coord[] = [];
       for (let k = 1; k <= intent.length; k++) {
-        const x = from.x + DX[intent.dir] * k;
-        const y = from.y + DY[intent.dir] * k;
+        const x = sx + dx * k;
+        const y = sy + dy * k;
         if (inBounds(s, x, y)) out.push({ x, y });
       }
       return out;
@@ -135,6 +142,9 @@ function occupant(ctx: Ctx, x: number, y: number, self: Unit, selfAt: Coord): Un
 function optionValue(ctx: Ctx, intent: Intent, tiles: Coord[], self: Unit, selfAt: Coord): number {
   const s = ctx.s;
   let v = 0;
+  const occ = (x: number, y: number) => occupant(ctx, x, y, self, selfAt);
+  if (intent.kind === 'flood' && intent.frost) return frostValue(ctx, tiles, self, occ);
+  if (intent.kind === 'line' && intent.drag) return chainValue(ctx, tiles, self, occ);
   for (const p of tiles) {
     const t = tileAt(s, p.x, p.y);
     const o = occupant(ctx, p.x, p.y, self, selfAt);
@@ -185,21 +195,20 @@ function optionsAt(ctx: Ctx, u: Unit, def: UnitDef, at: Coord): (Intent | null)[
     }
     case 'flood': {
       const out: Intent[] = [];
+      const frost = singsFrost(ctx, a);
       for (let y = 0; y + a.size <= s.height; y++) {
         for (let x = 0; x + a.size <= s.width; x++) {
           let near = false;
           for (let yy = y; yy < y + a.size && !near; yy++)
             for (let xx = x; xx < x + a.size && !near; xx++)
               if (chebyshev(at, { x: xx, y: yy }) <= a.reach) near = true;
-          if (near) out.push({ kind: 'flood', x, y });
+          if (near) out.push(frost ? { kind: 'flood', x, y, frost } : { kind: 'flood', x, y });
         }
       }
       return out;
     }
     case 'line': {
-      return DIRS.map(
-        (d): Intent => ({ kind: 'line', dir: d, length: a.length, damage: a.damage, dig: a.dig }),
-      );
+      return DIRS.map((d) => lineIntent(a, u, def.boss, d));
     }
     case 'pull':
       return [{ kind: 'pull' }];
@@ -290,7 +299,7 @@ export function telegraphUnit(ctx: Ctx, u: Unit): void {
     const base =
       -distToTarget(ctx, dest.at) -
       (marked(dest.at) ? 2 : 0) +
-      (def.drinksLightning && tileConducts(ctx, dest.at) ? 2 : 0);
+      ((def.drinksLightning || def.conductive) && tileConducts(ctx, dest.at) ? 2 : 0);
     for (const intent of optionsAt(ctx, u, def, dest.at)) {
       const v = intent
         ? optionValue(ctx, intent, intentTiles(ctx, intent, dest.at, u), u, dest.at)
@@ -362,6 +371,10 @@ export function attackUnit(ctx: Ctx, u: Unit): void {
       for (const p of tiles) hitTile(ctx, p, intent.damage);
       break;
     case 'flood':
+      if (intent.frost) {
+        frostSong(ctx, tiles);
+        break;
+      }
       for (const p of tiles) {
         const t = tileAt(s, p.x, p.y);
         if (t.kind === 'house') houseHit(ctx, p.x, p.y, 'flood');
@@ -396,6 +409,10 @@ export function attackUnit(ctx: Ctx, u: Unit): void {
       break;
     }
     case 'line':
+      if (intent.drag) {
+        anchorChain(ctx, u, intent.dir, intent.damage, intent.drag, tiles);
+        break;
+      }
       for (const p of tiles) {
         hitTile(ctx, p, intent.damage);
         const t = tileAt(s, p.x, p.y);
