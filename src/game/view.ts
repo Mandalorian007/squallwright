@@ -67,6 +67,11 @@ export interface RenderLayer extends ViewLayer {
   ): void;
   /** Hover feedback for one tile, or null. */
   hover(tile: { x: number; y: number } | null): void;
+  /**
+   * A brief flash on the tile a board tap landed on, so no tap is silent: 'refused' is a soft
+   * unlit bone flash, 'move' a muted one, 'ability' charge. Optional: views without it skip it.
+   */
+  tapFlash?(tile: { x: number; y: number }, kind: 'refused' | 'move' | 'ability'): void;
   /** Draw a preview statically (chains, pushes, damage numbers, house hits), or clear with null. */
   showPreview(preview: Preview | null): void;
   /** Hold-to-see-through: fade houses, units and hills that hide tiles. */

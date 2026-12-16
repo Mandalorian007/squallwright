@@ -64,6 +64,30 @@ export interface Assets {
   target: Mesh;
   /** The same target in fatter strokes: its dark edge, drawn just behind it. */
   targetEdge: Mesh;
+  /** The target laid flat on y = 0, radius 0.3: "an orange ring" on every tile a Drowned hits. */
+  hitRing: Mesh;
+  /** An upward chevron standing in the XY plane, 0.4 wide (spawn marks: something rises). */
+  chevron: Mesh;
+  /** The same chevron in fatter strokes: its dark edge. */
+  chevronEdge: Mesh;
+  /** A six-armed rime flake, flat on y = 0, radius 0.3 (frost: the Choir's song, frost bands). */
+  flake: Mesh;
+  /** A lightning bolt standing in the XY plane, 0.5 tall, centred (squall marks). */
+  bolt: Mesh;
+  /** One chain link: a flat oval ring along x, 0.3 long (the Anchor's chain over a tile). */
+  link: Mesh;
+  /** Short falling streaks standing in the XY plane, 1 tall (rain bands). */
+  drops: Mesh;
+  /** "×2".."×6" standing in the XY plane, 0.36 tall (stacked hits, C7); index n - 2. */
+  badges: Mesh[];
+  /** The same badges in fatter strokes: their dark edges. */
+  badgeEdges: Mesh[];
+  /** "-1".."-6" standing in the XY plane (the HP an aimed action takes); index n - 1. */
+  minus: Mesh[];
+  /** Their dark edges. */
+  minusEdges: Mesh[];
+  /** A flat square outline like `frame`, with a hairline 0.035 line (hover, pending, reach). */
+  thinFrame: Mesh;
   destroy(): void;
 }
 
@@ -121,6 +145,52 @@ function targetGlyph(r: number, w: number): Geometry {
   );
 }
 
+/** An upward chevron in the XY plane, strokes `w` wide (spawn marks). */
+function chevronGlyph(w: number): Geometry {
+  const a = Math.PI / 4;
+  const len = 0.3;
+  const h = (len / 2) * Math.sin(a);
+  const dx = (len / 2) * Math.cos(a);
+  return mergeGeometry(upright(-dx, -h, len, w, a, w), upright(dx, -h, len, w, -a, w));
+}
+
+/** Seven-segment strokes for the badge digits (a top, b top-right, ... g middle). */
+const SEGMENTS: Record<number, string> = {
+  1: 'bc',
+  2: 'abged',
+  3: 'abgcd',
+  4: 'fgbc',
+  5: 'afgcd',
+  6: 'afgedc',
+};
+
+/** "×n" (or "-n" with `minus`) in the XY plane, 0.36 tall, strokes `w` wide, centred. */
+function badgeGlyph(n: number, w: number, minus = false): Geometry {
+  const H = 0.36;
+  const W = 0.2;
+  const parts: Geometry[] = [];
+  // The ×, smaller than the digit, to its left.
+  const xs = 0.17;
+  const cx = -0.16;
+  if (minus) parts.push(upright(cx, 0, 0.16 + w, w, 0, w));
+  else {
+    parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, Math.PI / 4, w));
+    parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, -Math.PI / 4, w));
+  }
+  const dx = 0.12;
+  const seg: Record<string, Geometry> = {
+    a: upright(dx, H / 2, W + w, w, 0, w),
+    g: upright(dx, 0, W + w, w, 0, w),
+    d: upright(dx, -H / 2, W + w, w, 0, w),
+    f: upright(dx - W / 2, H / 4, H / 2 + w, w, Math.PI / 2, w),
+    b: upright(dx + W / 2, H / 4, H / 2 + w, w, Math.PI / 2, w),
+    e: upright(dx - W / 2, -H / 4, H / 2 + w, w, Math.PI / 2, w),
+    c: upright(dx + W / 2, -H / 4, H / 2 + w, w, Math.PI / 2, w),
+  };
+  for (const k of SEGMENTS[n] ?? '') parts.push(seg[k]!);
+  return mergeGeometry(...parts);
+}
+
 export function createAssets(renderer: Renderer): Assets {
   const solid = createStandardMaterial(renderer, {
     label: 'board-solid',
@@ -162,6 +232,13 @@ export function createAssets(renderer: Renderer): Assets {
     bar(-L, L - W, L, L),
     bar(-L, -L + W, -L + W, L - W),
     bar(L - W, -L + W, L, L - W),
+  );
+  const T = 0.035;
+  const thinFrameG = mergeGeometry(
+    bar(-L, -L, L, -L + T),
+    bar(-L, L - T, L, L),
+    bar(-L, -L + T, -L + T, L - T),
+    bar(L - T, -L + T, L, L - T),
   );
   const B = 0.26;
   const bw = 0.08;
@@ -244,6 +321,50 @@ export function createAssets(renderer: Renderer): Assets {
     );
   }
 
+  // Flake: three strokes through the centre, each with a pair of barbs near its tips.
+  const flakeParts: Geometry[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI) / 3;
+    flakeParts.push(stroke(0, 0, 0.6, 0.05, a, 0.012));
+    for (const r of [0.2, -0.2]) {
+      const bx = Math.cos(a) * r;
+      const bz = -Math.sin(a) * r;
+      flakeParts.push(stroke(bx, bz, 0.12, 0.04, a + Math.PI / 2, 0.012));
+    }
+  }
+  // Bolt: three legs, a zigzag falling from top right to bottom left.
+  const boltPts = [0.1, 0.25, -0.06, 0.02, 0.07, 0.0, -0.1, -0.25];
+  const boltParts: Geometry[] = [];
+  for (let i = 0; i + 3 < boltPts.length; i += 2) {
+    const x0 = boltPts[i]!;
+    const y0 = boltPts[i + 1]!;
+    const x1 = boltPts[i + 2]!;
+    const y1 = boltPts[i + 3]!;
+    const len = Math.hypot(x1 - x0, y1 - y0) + 0.05;
+    boltParts.push(
+      upright((x0 + x1) / 2, (y0 + y1) / 2, len, 0.06, Math.atan2(y1 - y0, x1 - x0), 0.04),
+    );
+  }
+  // Drops: four short streaks at staggered heights, slanted a little with the wind.
+  const dropParts: Geometry[] = [];
+  const DROPS = [
+    [-0.3, 0.3],
+    [-0.1, -0.15],
+    [0.1, 0.2],
+    [0.3, -0.3],
+  ];
+  for (const [x, y] of DROPS)
+    dropParts.push(upright(x!, y!, 0.22, 0.025, Math.PI / 2 + 0.15, 0.02));
+  const linkG = transformGeometry(
+    torus({ radius: 0.5, tube: 0.12, segments: [6, 16] }),
+    // Flatten to an oval 0.3 long (x), 0.16 wide (z), thin in y.
+    [0.3, 0, 0, 0, 0, 0.06, 0, 0.01, 0, 0, 0.16, 0],
+  );
+  const flatTarget = transformGeometry(
+    targetGlyph(0.3, 0.05),
+    [1, 0, 0, 0, 0, 0, -1, 0.012, 0, 1, 0, 0],
+  );
+
   const assets: Assets = {
     solid,
     glossy,
@@ -267,6 +388,20 @@ export function createAssets(renderer: Renderer): Assets {
     zigzag: mk(mergeGeometry(...zigParts), 'board-zigzag'),
     target: mk(targetGlyph(0.25, 0.045), 'board-target'),
     targetEdge: mk(targetGlyph(0.25, 0.095), 'board-target-edge'),
+    hitRing: mk(flatTarget, 'board-hit-ring'),
+    chevron: mk(chevronGlyph(0.06), 'board-chevron'),
+    chevronEdge: mk(chevronGlyph(0.12), 'board-chevron-edge'),
+    flake: mk(mergeGeometry(...flakeParts), 'board-flake'),
+    bolt: mk(mergeGeometry(...boltParts), 'board-bolt'),
+    link: mk(linkG, 'board-link'),
+    drops: mk(mergeGeometry(...dropParts), 'board-drops'),
+    badges: [2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.05), `board-badge-${n}`)),
+    badgeEdges: [2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.1), `board-badge-edge-${n}`)),
+    minus: [1, 2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.05, true), `board-minus-${n}`)),
+    minusEdges: [1, 2, 3, 4, 5, 6].map((n) =>
+      mk(badgeGlyph(n, 0.1, true), `board-minus-edge-${n}`),
+    ),
+    thinFrame: mk(thinFrameG, 'board-thin-frame'),
     destroy() {
       for (const m of [
         assets.cube,
@@ -286,6 +421,18 @@ export function createAssets(renderer: Renderer): Assets {
         assets.zigzag,
         assets.target,
         assets.targetEdge,
+        assets.hitRing,
+        assets.chevron,
+        assets.chevronEdge,
+        assets.flake,
+        assets.bolt,
+        assets.link,
+        assets.drops,
+        ...assets.badges,
+        ...assets.badgeEdges,
+        ...assets.minus,
+        ...assets.minusEdges,
+        assets.thinFrame,
       ]) {
         m.destroy?.();
       }

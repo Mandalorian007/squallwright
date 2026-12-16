@@ -508,9 +508,16 @@ export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown
   let probe: ReturnType<typeof perfProbe> | null = null;
   const unsub: (() => void)[] = [];
   // `&fixture`: the hand-built board (every tile kind and telegraph). Default: real millrace.
-  const fixture = location.search.includes('fixture');
+  // `&xray`: the fixture plus a beetle hidden behind a house and one standing in water, a
+  // standing target for the units lane's see-through silhouettes (e2e screenshot guard).
+  const xray = location.search.includes('xray');
+  const fixture = xray || location.search.includes('fixture');
   const game = fixture ? null : realGame(String(routes.seed ?? 1));
   let state: GameState = game ? game.start() : { version: 1, run: null, battle: baseBattle() };
+  if (xray && state.battle) {
+    // The camera looks from +x,+z: (5,5) sits right behind the house at (6,6); (2,6) is water.
+    state.battle.units.push(unit('x1', 'beetle', 5, 5, 2), unit('x2', 'beetle', 2, 6, 2));
+  }
   /** The selected wright, and the action the last tap previewed (a second tap commits it). */
   let selUnit = 'wren';
   let pending: Action | null = null;
@@ -714,6 +721,8 @@ export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown
       if (!game || !selected) return;
       // Two taps: the first previews what this tile means, the second commits it.
       const a = game.actionAt(state, selUnit, hit.x, hit.y);
+      const at = { x: hit.x, y: hit.y };
+      layer.tapFlash?.(at, !a ? 'refused' : a.type === 'ability' ? 'ability' : 'move');
       if (!a) {
         selected = false;
         pending = null;
