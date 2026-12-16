@@ -13,6 +13,7 @@ import type {
   GameState,
   Intent,
   MapDef,
+  SpawnMark,
   UpgradeId,
 } from './types';
 
@@ -57,6 +58,7 @@ function setup(
     card?: AlmanacCard;
     glass?: number;
     deck?: BattleSetup['deck'];
+    spawns?: SpawnMark[];
   } = {},
 ): GameState {
   const s: BattleSetup = {
@@ -67,7 +69,7 @@ function setup(
     upgrades: o.upgrades ?? [],
     deck: o.deck ?? [{ kind: 'calm', count: 4 }],
     enemyPool: [{ def: 'beetle', weight: 1 }],
-    start: { turn: o.turn ?? 1, units, spawns: [], card: o.card ?? calm },
+    start: { turn: o.turn ?? 1, units, spawns: o.spawns ?? [], card: o.card ?? calm },
   };
   return { version: 1, run: null, battle: rules.newBattle(s) };
 }
@@ -375,6 +377,33 @@ describe('bosses and win paths', () => {
     expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'survived' });
   });
 
+  it('killing the last Drowned wins at once and washes out the pending marks (tune10)', () => {
+    const B = { id: 'B', def: 'beetle', x: 2, y: 3, hp: 2, intent: still };
+    const spawns: SpawnMark[] = [
+      { x: 4, y: 1, def: 'beetle', hidden: false },
+      { x: 1, y: 1, def: 'beetle', hidden: true },
+    ];
+    const s = setup([wren(2, 0), osric(5, 5), hesper(0, 5), B], { spawns });
+    const shot = bolt(2, 3);
+    const preview = rules.previewAction(s, shot);
+    const end = play(s, [shot]);
+    expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'shoreCleared' });
+    expect(end.state.battle!.spawns).toEqual([]);
+    expect(end.events.at(-1)).toEqual({ type: 'battleWon', reason: 'shoreCleared' });
+    expect(preview.events).toEqual(end.events);
+    expect(rules.legalActions(end.state)).toEqual([]);
+  });
+
+  it('while a Drowned is on the board, a pending mark still surfaces (tune10)', () => {
+    const B = { id: 'B', def: 'beetle', x: 2, y: 3, hp: 2, intent: still };
+    const spawns: SpawnMark[] = [{ x: 4, y: 1, def: 'beetle', hidden: false }];
+    const s = setup([wren(2, 0), osric(5, 5), hesper(0, 5), B], { spawns });
+    // While a Drowned is on the board, the mark still surfaces.
+    const end = play(s, [{ type: 'endTurn' }]);
+    expect(end.events.some((e) => e.type === 'surface')).toBe(true);
+    expect(end.state.battle!.result).toBeNull();
+  });
+
   it('losing the last wright loses the battle', () => {
     const s = setup([
       wren(0, 0),
@@ -397,6 +426,8 @@ describe('the Almanac', () => {
         { x: 3, y: 5 },
         { x: 5, y: 5 },
       ],
+      // One Drowned on the board, or the empty shore would win at once and wash the marks out.
+      units: [{ def: 'beetle', x: 0, y: 3 }],
       spawnZone: [0, 1, 2, 3, 4, 5].map((x) => ({ x, y: 0 })),
       spawnSchedule: [3, 0, 0, 0, 0],
     };

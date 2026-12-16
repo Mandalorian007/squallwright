@@ -637,9 +637,10 @@ targetable and never conduct).
 
 **R-12.3 Winning a battle.** Regular battles: survive the Drowned step of turn 5 (`turnLimit = 5`)
 with glass above 0 (`battleWon survived`), **or clear the shore**: in the player phase, as soon as no
-Drowned is on the board and no spawn mark is pending, the battle is won at once (`battleWon
-shoreCleared`) and the rest of the turn is skipped. A Fog-hidden mark is still pending: it will
-surface. Region boss and final battles (`map.kind` is `boss` or `final`; `turnLimit = 0`): won as soon
+Drowned is on the board, the battle is won at once (`battleWon shoreCleared`) and the rest of the
+turn is skipped. Every pending spawn mark, Fog-hidden ones included, is cancelled: the marks wash
+out with the win (the battle's `spawns` are emptied; `battleWon shoreCleared` says so, no other
+event is sent) (tune10). Region boss and final battles (`map.kind` is `boss` or `final`; `turnLimit = 0`): won as soon
 as no boss Drowned is left (`battleWon bossDefeated`, or `engineBroken` for the final). The final:
 break the Engine. Both early wins are checked after each ability and after the weather, Drowned and
 surface steps. (`state.ts:checkWin`)
@@ -667,8 +668,8 @@ randomness, so a preview always equals the result. `forecastTurn(s)` runs `endTu
 Fog-hidden marks removed** and returns the events through the end of the surface step (or the battle
 end). The board shows these. The only way a forecast differs from the real turn is what Fog hides; any
 other difference is a P0 bug. Outside the player phase `forecastTurn` returns no events
-(D-019, PD-12). A forecast copy still counts the hidden marks it removed as pending, so it never shows
-a shore-cleared win that the hidden marks would stop (`Ctx.hiddenMarks`). The preview summary's `wrightDamage` (and `BattleStats.wrightDamage`) is the sum of
+(D-019, PD-12). A shore-cleared win doesn't depend on marks (R-12.3), so the hidden marks a
+forecast removes never change whether it shows the win. The preview summary's `wrightDamage` (and `BattleStats.wrightDamage`) is the sum of
 `damage` amounts on wrights only; an eaten or fallen wright adds nothing (D-019, PD-2).
 
 **R-13.4 Legal actions** are listed in a canonical order: deploys (wren, osric, hesper; deploy tiles in
@@ -861,22 +862,23 @@ A–I are the nine situations (`src/rules/situations/fixtures.ts`); J–M are th
 order 101, 102, 104, 103.
 
 Every beetle and spitter in A–M starts **wounded at 2 HP** (of 3, R-11.1), so one bolt still kills it.
-A line that kills the last Drowned with no mark pending wins on the spot (`shoreCleared`, R-12.3) and
-needs no End turn.
+A line that kills the last Drowned wins on the spot (`shoreCleared`, R-12.3), washes out any pending
+mark and needs no End turn.
 
 ### A. Situation 1 — Block the surface (turn 1/5, glass 7, Calm, marks (4,1) and (1,1))
 
-Board: house (2,4). B beetle (2,3) 2 HP, melee (0,+1) → (2,4) house.
+Board: house (2,4), rock (4,0). B beetle (2,3) 2 HP, melee (0,+1) → (2,4) house. K shellback (5,0) 3 HP, armor 1,
+no intent (it can't be killed this turn by any line, so the shore stays held and the marks matter).
 
 - **Kill the beetle (ok).** S at (2,0) bolts (2,3): 3 S, ground → hits B for 2 → B dies (kill 1).
-  Weather: Calm. Drowned: none. Surface: (4,1) empty → beetle; (1,1) empty → beetle.
-  → 1 kill, glass 7, 0 damage, 2 Drowned on the board. **ok ✓**
+  K is left, so no win. Weather: Calm. Drowned: none acts. Surface: (4,1) empty → beetle; (1,1)
+  empty → beetle. → 1 kill, glass 7, 0 damage, 3 Drowned on the board. **ok ✓**
 - **Block both spawns (bad).** G (3,2)→(4,1) (2 steps). F (0,2)→(1,1) (2 steps). Weather Calm. Drowned:
   B hits (2,4) house → glass 6. Surface: (4,1) holds G → G takes 1 (3→2), cancelled; (1,1) holds F →
   F 3→2, cancelled. → 0 kills, glass −1, 2 wright damage. **bad ✓**
 - **Kill it and block both (best).** Bolt B (dies), G → (4,1), F → (1,1). No attacks. Both spawns
-  blocked, G and F take 1 each. No Drowned and no mark left: **won** (`shoreCleared`) after the
-  surface step. → 1 kill, glass 7, 2 damage. **best ✓**
+  blocked, G and F take 1 each. K is the only Drowned left; the battle goes on. → 1 kill, glass 7,
+  2 damage, 1 Drowned on the board. **best ✓**
 
 ### B. Situation 2 — Get her out of the chain (turn 2/5, glass 4, Calm)
 
