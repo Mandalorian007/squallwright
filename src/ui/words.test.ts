@@ -366,19 +366,20 @@ describe('the result panel (qa 9 to 12, 16)', () => {
   const stat = (p: ReturnType<typeof resultPanel>, label: string) =>
     p.stats.find((x) => x.label === label)?.value;
 
-  it('a win counts the houses standing, not the ones never hit', () => {
+  it('counts house hits in one framing, beside the glass (hud5)', () => {
     const b = battle({});
     const houses = b.tiles.filter((t) => t.kind === 'house');
     expect(houses.length).toBeGreaterThan(0);
     houses[0]!.hits = 2;
     const p = resultPanel('won', 'survived', b, run('reward'), 1);
-    expect(stat(p, 'Houses standing')).toBe(`${houses.length} / ${houses.length}`);
+    expect(stat(p, 'Houses standing')).toBeUndefined();
     expect(stat(p, 'Houses hit')).toBe('2');
     expect(stat(p, 'Glass left')).toBe('5 / 7');
     expect(p.foot).toBe('Saved. A good place to stop.');
     expect(p.go).toBe('Continue');
     const lost = resultPanel('lost', 'glassEmpty', b, run('lost'), 0);
-    expect(stat(lost, 'Houses untouched')).toBe(`${houses.length - 1} / ${houses.length}`);
+    expect(stat(lost, 'Houses untouched')).toBeUndefined();
+    expect(stat(lost, 'Houses hit')).toBe('2');
   });
 
   it('wrights eaten are counted as down, not as "Health lost 0"', () => {

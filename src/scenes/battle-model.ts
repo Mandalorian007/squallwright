@@ -46,9 +46,11 @@ export type TapResult =
   | { kind: 'select'; sel: Selection; cue: 'select' | 'cancel' }
   /**
    * A tap the aimed ability cannot reach, or (`ability: null`, input3) an empty tile the picked
-   * wright cannot walk to: nothing changes, and the scene says why.
+   * wright cannot walk to: nothing changes, and the scene says why. `on`: the unit tapped, if
+   * any. `why` (hud5): `wright`, another wright tapped while an ability is aimed (Cancel first);
+   * `waiting`, a unit tapped while a move waits for Confirm (no inspect card over Confirm).
    */
-  | { kind: 'miss'; ability: AbilityId | null }
+  | { kind: 'miss'; ability: AbilityId | null; on?: UnitId; why?: 'wright' | 'waiting' }
   /** Touch first tap on a legal target: show its preview and wait for a second tap. */
   | { kind: 'arm'; sel: Selection; action: Action }
   /** Do it. `sel` is the selection after the action resolves. */
@@ -219,7 +221,13 @@ export function resolveTap(
       abilityAt(legal, sel.unit, sel.ability, tile.x, tile.y) ??
       (there && pick.kind === 'unit' ? abilityOn(legal, sel.unit, sel.ability, there) : undefined);
     if (a) return act(a, selectionAfter(a));
-    if (own && own.id !== sel.unit) return { kind: 'select', sel: select(own.id), cue: 'select' };
+    // hud5: an aimed ability holds the selection. Another wright that isn't a target is refused
+    // with a word (Cancel first), never a silent switch.
+    if (own && own.id !== sel.unit) {
+      return { kind: 'miss', ability: sel.ability, on: own.id, why: 'wright' };
+    }
+    // A unit out of reach (a Drowned, a house-bound boss): say why, and keep any waiting target.
+    if (there && !own) return { kind: 'miss', ability: sel.ability, on: there.id };
     // A miss while a target waits for its second tap only drops the target: still aiming.
     if (sel.armed) return { kind: 'select', sel: { ...sel, armed: null }, cue: 'cancel' };
     // The aiming wright itself steps back to the bare wright (one level of cancel).
@@ -235,6 +243,8 @@ export function resolveTap(
       if (own.id === sel.unit) return { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
       return { kind: 'select', sel: select(own.id), cue: 'select' };
     }
+    // hud5: while a move waits for Confirm, a unit tap opens no card over Confirm: it says so.
+    if (there && sel.armed) return { kind: 'miss', ability: null, on: there.id, why: 'waiting' };
     if (there) return { kind: 'inspect', pick };
     // A miss while a move waits for its second tap only drops the move: the wright stays chosen.
     if (sel.armed) return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
@@ -248,6 +258,43 @@ export function resolveTap(
 
   if (own) return { kind: 'select', sel: select(own.id), cue: 'select' };
   return { kind: 'inspect', pick };
+}
+
+/** An ability's reach, as content gives it (`minRange`..`maxRange`, in one of the 4 lines). */
+export interface AbilityRange {
+  min: number;
+  max: number;
+}
+
+/**
+ * Why `unit`'s `ability` can't be aimed at any of `tiles` (a unit's footprint, or one tile), in
+ * a few words for the help line (hud5): "not in a line", "out of range (4)", "too close (2 to
+ * 3)", or, in reach but refused by the rules, "blocked" (Rime: "nothing to freeze there").
+ */
+export function reachWhy(
+  state: GameState,
+  unit: UnitId,
+  ability: AbilityId,
+  tiles: readonly Coord[],
+  range: AbilityRange,
+): string {
+  const u = unitById(state, unit);
+  if (!u || tiles.length === 0) return 'blocked';
+  // The in-line tile nearest the reach: in range beats too far beats too close.
+  const off = (d: number) =>
+    d > range.max ? d - range.max : d < range.min ? range.min - d + 0.5 : 0;
+  let best = Number.POSITIVE_INFINITY;
+  for (const t of tiles) {
+    if (t.x !== u.x && t.y !== u.y) continue;
+    const d = Math.abs(t.x - u.x) + Math.abs(t.y - u.y);
+    if (best === Number.POSITIVE_INFINITY || off(d) < off(best)) best = d;
+  }
+  if (best === Number.POSITIVE_INFINITY) return 'not in a line';
+  if (best > range.max) return `out of range (${range.max})`;
+  if (best < range.min) {
+    return `too close (${range.min === range.max ? range.min : `${range.min} to ${range.max}`})`;
+  }
+  return ability === 'rime' ? 'nothing to freeze there' : 'blocked';
 }
 
 /** The tile a hover or an armed tap points at, as the action it would be (or undefined). */
@@ -414,7 +461,16 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
   if (!c) return { text: i.deploy ?? i.hint, more: false };
   const fallback = i.deploy ?? i.hint;
   if (c.dismiss === 'onTap') {
-    return fallback !== null && i.sel.unit !== null && !i.fresh
+    // hud5: a note keeps the line until Next or an action, even with a wright picked: any action
+    // sends it away, so a note hidden under the command line was lost unread, and with it the
+    // rest of the tutorial seemed to end at the first Next. Only a tap waiting for Confirm (on a
+    // finger) takes the line from it; the Move and ability buttons carry the command meanwhile.
+    // Deploying with a wright in hand, the placing line wins as before.
+    const waiting =
+      !i.fresh &&
+      ((i.sel.armed !== null && i.device !== 'mouse') ||
+        (i.deploy !== null && i.sel.unit !== null));
+    return fallback !== null && waiting
       ? { text: fallback, more: false }
       : { text: c.text, more: true };
   }
