@@ -10,7 +10,7 @@ import type { Mesh } from '@thunderclap-engine/engine/render';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
-import { GLOW, HEX, lin } from './colors';
+import { GLOW, HEX, lin, lin3 } from './colors';
 import type { Drawer, Rgba } from './draw';
 import { HitDiff } from './hit-diff';
 import {
@@ -44,56 +44,86 @@ const SELF_K = 0.025;
  * a lamp sits at its tile's corner, and its falloff there lit pale marks past white (board4b).
  */
 export const MARK_LAYER = 2;
-/** Quiet marks: self-lit like the rest, at 0.44 of their colour times their alpha (no glow). */
-const QK = SELF_K;
-const QUIET = 0.44 / SELF_K;
+/**
+ * The light a flat, upward mark on MARK_LAYER takes from the scene: the battle's ambient plus
+ * the moon at its 0.7 slope (render/index.ts AMBIENT and MOON; the lamps skip the layer).
+ */
+const FLAT = ((): number[] => {
+  const amb = lin3('#6f8f9e', 0.6);
+  const moon = lin3('#a9c2cc', 1.35);
+  return [0, 1, 2].map((i) => amb[i]! + moon[i]! * 0.7);
+})();
+/**
+ * A matte mark (glow5): no emissive at all, so nothing of it reaches bloom (the emissive target
+ * always blooms, whatever its level). Its albedo is `hex` at output level `k` divided by the
+ * flat light, so it shows as that colour at `k` under the moon, and dims and flashes with the
+ * board. Selections, hover, deploy and the cue are all matte: quieter than every light.
+ */
+function matte(hex: string, alpha: number, k: number): [number, number, number, number] {
+  const c = lin(hex, alpha, k);
+  return [c[0] / FLAT[0]!, c[1] / FLAT[1]!, c[2] / FLAT[2]!, alpha];
+}
+/**
+ * Charge as a hue, not a light: the palette's charge squared in linear space, a pale gold. At a
+ * matte level it reads as the lightning's colour, where plain charge at that level is cream and
+ * hard to tell from the move range's bone (glow5).
+ */
+const CHARGE_HUE = ((): string => {
+  const c = lin(HEX.charge);
+  const h = (v: number) => {
+    const sq = v * v;
+    const s = sq <= 0.0031308 ? sq * 12.92 : 1.055 * sq ** (1 / 2.4) - 0.055;
+    return Math.round(Math.min(1, s) * 255)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${h(c[0]!)}${h(c[1]!)}${h(c[2]!)}`;
+})();
 /** Self-light scale for a flat signal mark (C.sigFlat): its emissive times this matches C.signal. */
 const SIG = 1 / SELF_K;
 /** A house tile's signal frame at full strength: 0.8 of a plain signal frame's light. */
 const HOUSE_GLOW = (GLOW.signal * 0.8) / SELF_K;
-/**
- * A quiet mark's emissive. The emissive pass ignores the mark's alpha, so it is scaled by it
- * here: a faint fill stays faint instead of turning into a flood.
- */
-const quiet = (c: Rgba): number => QUIET * (c[3] ?? 1);
 
 const C = {
   signal: lin(HEX.signal),
   signalFill: lin(HEX.signal, 0.34),
   charge: lin(HEX.charge),
   chargeFill: lin(HEX.charge, 0.14),
-  /** The tutorial cue: self-lit charge, under bloom, never lamp-lit to white (board4b). */
-  cue: lin(HEX.charge, 1, SELF_K),
-  cueFill: lin(HEX.charge, 0.12, SELF_K),
-  deploy: lin(HEX.bone, 0.75, QK),
-  targetFill: lin(HEX.charge, 0.2, QK),
+  /** Deploy tiles: a quiet bone tint and a hairline (glow5: was a bright cream glow). */
+  deploy: matte(HEX.bone, 0.6, 0.16),
+  deployFill: matte(HEX.bone, 0.16, 0.22),
   bone: lin(HEX.bone, 0.55),
-  // The quiet marks below are drawn dim and self-lit (`QUIET`), not lit by the scene: a lamp
-  // beside a tile used to blow a pale mark out to white (playtest). Self-light stays far under
-  // bloom's threshold, so none of them glow.
+  // The quiet marks below are matte (`matte`, glow5): lit by the moon only (the lamps skip
+  // MARK_LAYER, so none blows out to white) and with no emissive, so none of them blooms.
   /** Hover and pending outlines: crisp bone hairlines (no white floods). */
-  hover: lin(HEX.bone, 0.8, QK),
+  hover: matte(HEX.bone, 0.8, 0.26),
   /**
    * Move range: a calm neutral; never charge, so it can't be read as an ability. A bone wash
    * and a whole bone frame on a dark slate keyline, inset so each tile reads on its own; all
    * self-lit far under bloom (board4c: the slate fill alone vanished on a phone).
    */
-  reach: lin(HEX.bone, 0.85, QK),
-  reachFill: lin(HEX.bone, 0.3, QK),
+  reach: matte(HEX.bone, 0.9, 0.34),
+  reachFill: matte(HEX.bone, 0.22, 0.3),
   reachKey: lin(HEX.outline, 0.8),
   /** Ability range: charge corner brackets, the player's lightning, quiet until aimed. */
-  aim: lin(HEX.charge, 0.85, QK),
-  aimFill: lin(HEX.charge, 0.1, QK),
+  aim: matte(CHARGE_HUE, 0.85, 0.3),
+  aimFill: matte(CHARGE_HUE, 0.1, 0.3),
+  /** A skill target's chevrons (brackets): charge hue, matte, never bloomed (glow5). */
+  aimMark: matte(CHARGE_HUE, 1, 0.42),
+  /** The struck tile in a preview: the brightest charge mark, still matte (glow5). */
+  strikeMark: matte(CHARGE_HUE, 1, 0.62),
+  /** The ring over a unit standing on a skill target, drawn over its model (glow5). */
+  aimRing: matte(CHARGE_HUE, 0.95, 0.5),
   /** The selected wright: a bone ring under its feet and a frame on its tile. */
-  selRing: lin(HEX.bone, 0.7, QK),
-  selFrame: lin(HEX.bone, 0.35, QK),
+  selRing: matte(HEX.bone, 0.75, 0.26),
+  selFrame: matte(HEX.bone, 0.35, 0.2),
   /** A planned move's path and end: bone (moving shows no charge). */
-  path: lin(HEX.bone, 0.85, QK),
+  path: matte(HEX.bone, 0.85, 0.28),
   rime: lin(HEX.rime, 0.9),
   rimeFill: lin(HEX.rime, 0.22),
   gale: lin(HEX.gale, 0.3),
-  push: lin(HEX.bone, 0.95, QK),
-  ghost: lin(HEX.bone, 0.6, QK),
+  push: matte(HEX.bone, 0.95, 0.3),
+  ghost: matte(HEX.bone, 0.6, 0.24),
   kill: lin(HEX.charge, 0.95),
   edge: lin(HEX.outline, 0.9),
   tide: lin(HEX.tide, 0.5, 2),
@@ -195,6 +225,11 @@ export class Overlays {
   private flashAt = -1;
   private readonly flashC: [number, number, number, number] = [0, 0, 0, 0];
   private readonly flashFill: [number, number, number, number] = [0, 0, 0, 0];
+  /** The hovered skill target's brackets, breathing (matte, glow5). */
+  private readonly hoverC: [number, number, number, number] = [0, 0, 0, 1];
+  /** The tutorial cue's colours, pulsing (matte, glow5). */
+  private readonly cueC: [number, number, number, number] = [0, 0, 0, 1];
+  private readonly cueFillC: [number, number, number, number] = [0, 0, 0, 0];
   sel: Selection | null = null;
   private marks: Mark[] = [];
   /** House tiles a preview hits (their windows dim in the preview). */
@@ -304,6 +339,8 @@ export class Overlays {
 
   draw(d: Drawer, time: number): void {
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+    // Matte marks take their colour from the moon: a unit's shadow would blot them.
+    d.receiveShadow = false;
     this.deploy(d, time);
     this.band(d, time);
     this.spawns(d, time);
@@ -314,21 +351,17 @@ export class Overlays {
     if (h && this.model.tile(h.x, h.y)) {
       if (this.isTarget(h.x, h.y)) {
         // An ability tile under the pointer: charge brackets and a hairline, no flood.
-        this.flat(d, 'thinFrame', h.x, h.y, C.aim, quiet(C.aim), 0.94, 0.004);
-        this.flat(
-          d,
-          'brackets',
-          h.x,
-          h.y,
-          C.chgFlat,
-          SIG * GLOW.chargeSoft * (0.8 + 0.4 * pulse),
-          0.94,
-          0.005,
-        );
-      } else this.flat(d, 'thinFrame', h.x, h.y, C.hover, quiet(C.hover), 0.96, 0.004);
+        this.flat(d, 'thinFrame', h.x, h.y, C.aim, 0, 0.94, 0.004);
+        const hc = this.hoverC;
+        const k = 1.1 + 0.25 * pulse;
+        for (let i = 0; i < 3; i++) hc[i] = C.aimMark[i]! * k;
+        hc[3] = 1;
+        this.flat(d, 'brackets', h.x, h.y, hc, 0, 0.94, 0.005);
+      } else this.flat(d, 'thinFrame', h.x, h.y, C.hover, 0, 0.96, 0.004);
     }
     this.flash(d, time);
     this.cue(d, time);
+    d.receiveShadow = true;
   }
 
   /** Flash the tile a tap landed on: refused taps soft bone, accepted ones the mode's colour. */
@@ -359,15 +392,14 @@ export class Overlays {
     c[3] = src[3]! * fade;
     // A refused tap is the softest: a faint fill under the outline, never a flood.
     f[3] = (k === 'refused' ? 0.1 : 0.16) * fade;
-    const e = quiet(c) + (k === 'ability' ? 0.4 * SIG * GLOW.chargeSoft * 0.5 * fade : 0);
     // The outline grows a touch as it fades, so the eye catches the spot.
     const s = 0.9 + 0.1 * t;
-    this.flat(d, 'quad', this.flashX, this.flashY, f, quiet(f), 0.94);
-    this.flat(d, 'thinFrame', this.flashX, this.flashY, c, e, s, 0.007);
+    this.flat(d, 'quad', this.flashX, this.flashY, f, 0, 0.94);
+    this.flat(d, 'thinFrame', this.flashX, this.flashY, c, 0, s, 0.007);
   }
 
-  // ── Deploy tiles: "the lit tiles". A pale tint and a bone frame that breathes a little,
-  //    quiet (self-lit far under bloom, critic P1-4), so the three lights stay three.
+  // ── Deploy tiles: "the lit tiles". A quiet bone tint and a hairline that breathes a little,
+  //    matte (glow5: no emissive, no bloom), so the three lights stay three.
   private deploy(d: Drawer, time: number): void {
     const tiles = this.model.deploy;
     if (tiles.length === 0) return;
@@ -377,8 +409,8 @@ export class Overlays {
       if (!this.model.tile(p.x, p.y)) continue;
       const held = this.model.unitAt(p.x, p.y) !== null;
       const k = held ? 0.55 : 1;
-      this.flat(d, 'quad', p.x, p.y, C.targetFill, quiet(C.targetFill), 0.9);
-      this.flat(d, 'frame', p.x, p.y, C.deploy, quiet(C.deploy), 0.8 + 0.03 * breathe * k, 0.003);
+      this.flat(d, 'quad', p.x, p.y, C.deployFill, 0, 0.9);
+      this.flat(d, 'thinFrame', p.x, p.y, C.deploy, 0, 0.8 + 0.03 * breathe * k, 0.003);
     }
   }
 
@@ -386,18 +418,24 @@ export class Overlays {
   //    unit's whole footprint, both pulsing so the eye goes there first.
   private cue(d: Drawer, time: number): void {
     const pulse = 0.5 + 0.5 * Math.sin(time * 5);
-    // Charge (focus is the player's), but self-lit and under bloom: at full charge with the
-    // lamp beside a cued house it blew out to white L-shaped glows (playtest, board4b).
-    // Charge is cream, so even self-lit at 0.6 it read as white: brackets only, at 0.14-0.28.
-    const glow = (0.14 + 0.14 * pulse) / SELF_K;
-    const fillGlow = (0.12 * (0.4 + 0.3 * pulse)) / SELF_K;
+    // Charge hue (focus is the player's), matte (glow5): no emissive, so it never blooms, and
+    // off the lamps' layer, so it never blows out to white (playtest, board4b). The pulse is in
+    // its colour: a little brighter than a skill target, so the eye goes there first.
+    const cc = this.cueC;
+    const cf = this.cueFillC;
+    const k = 1.05 + 0.35 * pulse;
+    for (let i = 0; i < 3; i++) {
+      cc[i] = C.aimMark[i]! * k;
+      cf[i] = C.aimMark[i]!;
+    }
+    cf[3] = 0.1 + 0.06 * pulse;
     const tiles = this.cueTiles;
     if (tiles) {
       for (let i = 0; i < tiles.length; i++) {
         const p = tiles[i]!;
         if (!this.model.tile(p.x, p.y)) continue;
-        this.flat(d, 'quad', p.x, p.y, C.cueFill, fillGlow, 0.94, 0.001);
-        this.flat(d, 'brackets', p.x, p.y, C.cue, glow, 1.06 + 0.05 * pulse, 0.008);
+        this.flat(d, 'quad', p.x, p.y, cf, 0, 0.94, 0.001);
+        this.flat(d, 'brackets', p.x, p.y, cc, 0, 1.06 + 0.05 * pulse, 0.008);
       }
     }
     if (this.cueUnit === null) return;
@@ -414,7 +452,7 @@ export class Overlays {
     const y = top + ABOVE + 0.009;
     // Brackets that breathe out past the footprint, clear of the unit's feet.
     const s = n * (1.18 + 0.08 * pulse);
-    d.mesh(this.a.brackets, this.a.mark, cx, y, cz, s, 1, s, 0, C.cue, 1, glow, false);
+    d.mesh(this.a.brackets, this.a.mark, cx, y, cz, s, 1, s, 0, cc, 1, 0, false);
   }
 
   // ── The Almanac's weather band: striped rows or columns ("the striped line"), each kind
@@ -769,7 +807,7 @@ export class Overlays {
     }
     // Where it ends up: the same ghost frame a push preview leaves (C9: "pulled to here").
     if (m.steps > 0 && !(m.fall && m.bx === m.x && m.by === m.y)) {
-      this.flat(d, 'frame', x, y, C.ghost, quiet(C.ghost), 0.82, 0.004);
+      this.flat(d, 'frame', x, y, C.ghost, 0, 0.82, 0.004);
     }
   }
 
@@ -975,17 +1013,19 @@ export class Overlays {
     if (!aiming) {
       for (let i = 0; i < s.reach.length; i++) {
         const p = s.reach[i]!;
-        this.flat(d, 'quad', p.x, p.y, C.reachFill, quiet(C.reachFill), 0.86);
+        this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.86);
         this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.9, 0.002);
-        this.flat(d, 'frame', p.x, p.y, C.reach, quiet(C.reach), 0.84, 0.003);
+        this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.84, 0.003);
       }
     }
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.aimFill, quiet(C.aimFill), 0.94);
-      // The one selection layer that glows: charge brackets at 0.8 of charge, under bloom.
-      this.flat(d, 'brackets', p.x, p.y, C.chgFlat, SIG * 0.8, 0.86, 0.003);
+      this.flat(d, 'quad', p.x, p.y, C.aimFill, 0, 0.94);
+      // Charge-hue brackets, matte (glow5): the move range's bone frame is a whole square, these
+      // are corners, so the two differ by hue and by shape. Nothing here blooms.
+      this.flat(d, 'brackets', p.x, p.y, C.aimMark, 0, 0.86, 0.003);
     }
+    this.targetRings(d, s.targets);
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
       const ux = Math.round(u.x);
@@ -1007,24 +1047,36 @@ export class Overlays {
         0,
         C.selFrame,
         1,
-        quiet(C.selFrame),
-        false,
-      );
-      d.mesh(
-        a.ring,
-        a.mark,
-        wx,
-        y + 0.01,
-        wz,
-        sz * 1.15,
-        1,
-        sz * 1.15,
         0,
-        C.selRing,
-        1,
-        quiet(C.selRing),
         false,
       );
+      d.mesh(a.ring, a.mark, wx, y + 0.01, wz, sz * 1.15, 1, sz * 1.15, 0, C.selRing, 1, 0, false);
+    }
+  }
+
+  /**
+   * A unit standing on a skill target hides the brackets under it (critic4). Each such unit
+   * gets a charge ring at its feet, drawn over its model (no depth test), so the target reads.
+   */
+  private targetRings(d: Drawer, targets: readonly Coord[]): void {
+    const units = this.model.units;
+    for (let j = 0; j < units.length; j++) {
+      const u = units[j]!;
+      if (u.gone) continue;
+      const ux = Math.round(u.x);
+      const uy = Math.round(u.y);
+      const n = u.size;
+      let hit = false;
+      for (let i = 0; i < targets.length && !hit; i++) {
+        const p = targets[i]!;
+        hit = p.x >= ux && p.x < ux + n && p.y >= uy && p.y < uy + n;
+      }
+      if (!hit) continue;
+      const wx = this.space.wx(ux) + (n - 1) / 2;
+      const wz = this.space.wz(uy) + (n - 1) / 2;
+      const y = this.topAt(ux, uy) + ABOVE + 0.02;
+      const r = n * 1.45;
+      d.mesh(this.a.ring, this.a.markTop, wx, y, wz, r, 1, r, 0, C.aimRing, 1, 0, false);
     }
   }
 
@@ -1137,14 +1189,14 @@ export class Overlays {
   ): void {
     switch (e.type) {
       case 'strike':
-        // The struck tile: the one pending focus, so it is the brightest mark (charge brackets
-        // over a hairline), but no flood that hides the tile under it.
-        this.mark('brackets', e.at.x, e.at.y, C.chgFlat, SIG * GLOW.charge * 0.6, 0.95, 0.004);
-        this.mark('thinFrame', e.at.x, e.at.y, C.aim, quiet(C.aim), 0.9, 0.006);
-        this.mark('quad', e.at.x, e.at.y, C.aimFill, quiet(C.aimFill), 0.9);
+        // The struck tile: the one pending focus, so it is the brightest selection mark (charge
+        // brackets over a hairline), but matte (glow5: it bloomed white) and no flood.
+        this.mark('brackets', e.at.x, e.at.y, C.strikeMark, 0, 0.95, 0.004);
+        this.mark('thinFrame', e.at.x, e.at.y, C.aim, 0, 0.9, 0.006);
+        this.mark('quad', e.at.x, e.at.y, C.aimFill, 0, 0.9);
         break;
       case 'chain': {
-        this.mark('brackets', e.to.x, e.to.y, C.chgFlat, SIG * GLOW.chargeSoft, 0.8, 0.004);
+        this.mark('brackets', e.to.x, e.to.y, C.aimMark, 0, 0.8, 0.004);
         // A zigzag between the two tile centres (a11y R1: a lightning stroke, not a plain bar).
         const x0 = this.space.wx(e.from.x);
         const z0 = this.space.wz(e.from.y);
@@ -1176,7 +1228,7 @@ export class Overlays {
             p.x,
             p.y,
             mine ? C.path : C.charge,
-            mine ? quiet(C.path) : GLOW.chargeSoft,
+            mine ? 0 : GLOW.chargeSoft,
             0.1,
             0.06,
           );
@@ -1184,7 +1236,7 @@ export class Overlays {
         const last = e.path[e.path.length - 1];
         if (last) pos.set(e.unit, { x: last.x, y: last.y });
         // The pending destination: a crisp outline where the wright will stand.
-        if (mine && last) this.mark('thinFrame', last.x, last.y, C.path, quiet(C.path), 0.9, 0.006);
+        if (mine && last) this.mark('thinFrame', last.x, last.y, C.path, 0, 0.9, 0.006);
         break;
       }
       case 'push': {
@@ -1195,12 +1247,12 @@ export class Overlays {
           e.from.x + dx * 0.5,
           e.from.y + dy * 0.5,
           C.push,
-          quiet(C.push),
+          0,
           0.8,
           0.05,
           Math.atan2(-dy, dx),
         );
-        this.mark('thinFrame', e.to.x, e.to.y, C.ghost, quiet(C.ghost), 0.86, 0.004);
+        this.mark('thinFrame', e.to.x, e.to.y, C.ghost, 0, 0.86, 0.004);
         pos.set(e.unit, { x: e.to.x, y: e.to.y });
         break;
       }
@@ -1223,7 +1275,7 @@ export class Overlays {
           sz: 0.6,
           rot: 0,
           c: C.push,
-          emissive: quiet(C.push),
+          emissive: 0,
           blink: 0,
         });
         break;
