@@ -195,3 +195,36 @@ for (const vp of VIEWPORTS) {
     });
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test.describe(`the run's end at ${vp.name}`, () => {
+    test.use({
+      viewport: { width: vp.width, height: vp.height },
+      ...(vp.phone ? { deviceScaleFactor: 3, isMobile: true, hasTouch: true } : {}),
+    });
+
+    test('a lost run has its flavour line; a won run reads the last page', async ({ page }) => {
+      await boot(page, `${DEV_URL}?scene=run&seed=1`);
+      const jump = (j: string) =>
+        page.evaluate(
+          (to) => (window as unknown as { __swRun: { jump(j: string): void } }).__swRun.jump(to),
+          j,
+        );
+      const overflows = () =>
+        page.evaluate(() => (window as unknown as { __swOverflows(): unknown[] }).__swOverflows());
+      await jump('lost');
+      await expect(tid(page, 'run-lost').locator('.sw-run__flavor')).not.toBeEmpty();
+      expect(await overflows()).toEqual([]);
+      await shot(page, `runwire/end-${vp.name}-lost`);
+      await jump('won');
+      await expect(tid(page, 'run-won')).toBeVisible();
+      await shot(page, `runwire/end-${vp.name}-won`);
+      await tid(page, 'run-read-last').click();
+      await expect(tid(page, 'run-last-page')).toContainText('page 4 of 4');
+      expect(await overflows()).toEqual([]);
+      await shot(page, `runwire/end-${vp.name}-last-page`);
+      await tid(page, 'run-page-back').click();
+      await expect(tid(page, 'run-won')).toBeVisible();
+    });
+  });
+}

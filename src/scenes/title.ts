@@ -8,8 +8,8 @@
  * "Update ready · Restart" line in the top corner restarts into it. Only the title listens: an
  * update never interrupts a battle.
  *
- * TODO(title-art): when the title-art lane lands `mountTitleBackdrop` (src/scenes/title/), mount
- * it from `enter` behind an optional import and dispose it in `exit`.
+ * Behind it all, the title-art backdrop (scenes/title-art): a DOM veil at once, so the buttons
+ * paint first, then the diorama of the drowned coast fades in a few frames later.
  */
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
@@ -17,6 +17,7 @@ import { createAudio, type SwAudio } from '../audio';
 import type { SwCtx } from '../game/engine';
 import { onUpdateReady } from '../game/offline/register';
 import { linearRgb, PALETTE as P } from '../game/palette';
+import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
 export const TAGLINE =
   "Three wrights hold back the Drowned by aiming the storm, while the valley's storm-glass falls with every house that's hit.";
@@ -92,6 +93,7 @@ export interface TitleOptions {
 export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown, Frame, Camera> {
   let el: HTMLElement | null = null;
   let audio: SwAudio | null = null;
+  let backdrop: TitleBackdrop | null = null;
   let offUpdate: (() => void) | null = null;
   // Enter on the focused button is both a click and a `confirm`: start once.
   let started = false;
@@ -205,8 +207,11 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
 
       audio = createAudio(ctx);
       audio.setTheme('title');
+      backdrop = mountTitleBackdrop(ctx);
     },
     exit() {
+      backdrop?.dispose();
+      backdrop = null;
       offUpdate?.();
       offUpdate = null;
       audio?.dispose();
@@ -216,6 +221,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
     },
     update(dt) {
       audio?.update(dt);
+      backdrop?.update(dt);
       // Enter on a focused button is already its click; with nothing focused it starts.
       if (ctx.input.pressed('confirm') && !el?.contains(el.ownerDocument.activeElement)) start();
     },
@@ -223,6 +229,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       frame.clearColor.r = SEA.r;
       frame.clearColor.g = SEA.g;
       frame.clearColor.b = SEA.b;
+      // The backdrop sets its own clear colour once it draws.
+      backdrop?.render(frame);
     },
   };
 }

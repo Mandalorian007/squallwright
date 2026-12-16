@@ -217,6 +217,13 @@ const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
   glass: 'glass',
   endTurn: 'endTurn',
   spawn: 'spawns',
+  // words2: the short lines for the cues that had only their long defaults.
+  deploy: 'deploy',
+  move: 'move',
+  ability: 'ability',
+  friendlyFire: 'friendlyFire',
+  blocked: 'blocked',
+  forecast: 'forecast',
 };
 
 export function tutorialText(
