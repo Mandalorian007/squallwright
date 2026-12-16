@@ -168,7 +168,7 @@ The critic measured 70 to 90 minutes for such a run, which is 75 to 95 s per tur
 
 Verified:
 - `pnpm check` passes (68 files, 693 tests) and `pnpm build` passes, on the final content after the last `git merge main`.
-- runwire e2e: 10 passed under the lock on the final merged branch; seed 22 still draws Millrace and wins the Reedwater through mill-dam.
+- runwire e2e under the lock: 10 of 10 passed before the last `git merge main`; 9 of 10 after it. Seed 22 still draws Millrace and wins the Reedwater through mill-dam in both. The one failure after the merge is "the slot is emptied as the run ends" (spec line 340), and it comes from main, not from this lane: `stageLastStand` (line 244) still waits for the run screen after Start, but the clarity merge sends a first Start straight into the first battle. Main fixed the same two lines in `stageReward` (commit dad7b6a) and missed this copy. See Requests 4.
 - Every number above is from 300 seeds unless it says 150 or 200.
 - The review lane's frost change is merged. It did not move still-pool for either bot on the old content (strong 1.9 to 2.1 glass, novice 6.4 to 6.5, inside noise).
 
@@ -190,3 +190,4 @@ Assumed, not checked:
 1. **Anchor HP 16 to 13** (src/content/data/units.json, in lane) is blocked by three tests outside the lane that pin the number 16: src/ui/hud.test.ts line 109 (`'Boss · 8 / 16 health · wounded'`), src/ui/words.test.ts lines 229 (expects `wounded` at hp 8) and 243 (`'16 / 16 health · wounded at 8'`). Measured at 300 seeds with HP 13 and the rest of this lane's content, before the the-eye change: blowhole strong 100% / 0.9 glass, novice 81% / 4.6 glass (from 51% / 5.8); on the route the novice wins blowhole 41% (from 22%); strong route 65%, the top of the band, about 64% with the new final. HP 14: strong 99% / 1.1, novice 67% / 5.1. Other blowhole levers tried at HP 16 did less: no starting beetle and the first spawn on turn 3 gave novice 67% from a full glass but only 25% on the route, and pushed the strong route to 68%. Recommendation: HP 14 and update the three literals, or have those tests read the HP from content.
 2. **`MapDef.tier` and an ordered draw in `regionMaps`** (src/rules/types.ts, src/rules/run.ts), if proposed decision 4 is taken.
 3. **`battles: 1`** in src/content/data/regions.json, if proposed decision 2 is taken, followed by a retune in this lane.
+4. **tests/e2e/runwire.spec.ts, `stageLastStand`:** delete lines 244 and 245 (`await expect(screen(page, 'run')).toBeAttached();` and `await tid(page, 'run-set-out').click();`), as dad7b6a did for `stageReward`. Not this lane's file. Until then that test fails on main too (assumed from the code; main's own e2e was not run here).
