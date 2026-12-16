@@ -21,7 +21,6 @@ import { onResize, safeInsets } from '../game/mobile';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import { createAssets } from './assets';
-import { Backdrop } from './backdrop';
 import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
@@ -151,7 +150,6 @@ export function createRender(ctx: SwCtx): BoardView {
   setMotion(prefersReducedMotion());
   const offMotion = onReducedMotion(setMotion);
   const units: UnitModels = createUnitModels(renderer);
-  const backdrop = new Backdrop(assets);
   const board = boardQuery(model);
   const overlays = new Overlays(assets, model, space, board);
   const playback = new Playback(model);
@@ -682,7 +680,6 @@ export function createRender(ctx: SwCtx): BoardView {
       drawer.frame = frame;
       if (model.w > 0) {
         terrain.previewHits = overlays.previewHouses;
-        backdrop.draw(drawer, cam.tall);
         terrain.draw(drawer, time, see);
         for (let i = 0; i < terrain.lampCount; i++) lights.points.push(terrain.lamps[i]!);
         drawFlashes();
