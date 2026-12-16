@@ -33,7 +33,7 @@ const CSS = `
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.05; }
 .sw-hb:disabled { opacity: 0.42; cursor: default; }
 /* A tap on a switched-off command reaches the rail, which says why (input3). */
-.sw-abil button:disabled { pointer-events: none; }
+.sw-abil button:disabled, .sw-ctl button:disabled { pointer-events: none; }
 .sw-abil { pointer-events: auto; }
 /* A press shows at once, before the game answers (input3). */
 .sw-hb:active:not(:disabled), .sw-wcard:active:not(:disabled) { transform: scale(0.96); border-color: var(--sw-bone); }
@@ -337,7 +337,7 @@ ${PP} .sw-read[data-help] { font-size: 15px; }
 .sw-banner__title { font-family: var(--sw-font-display); font-weight: 900; font-size: 30px; line-height: 1;
   text-transform: uppercase; letter-spacing: 0.02em; }
 .sw-banner__note { font-size: 13px; color: ${MUTED}; }
-.sw-banner[data-step="drowned"] .sw-banner__title { color: var(--sw-signal); }
+.sw-banner[data-step="drowned"] .sw-banner__title, .sw-banner[data-step="phase"] .sw-banner__title { color: var(--sw-signal); }
 .sw-banner[data-step="player"] .sw-banner__title { color: var(--sw-lamp); }
 ${PHONE} .sw-banner { padding: 4px 12px 5px; }
 ${PHONE} .sw-banner__title { font-size: 22px; }
@@ -458,6 +458,11 @@ ${PL} .sw-ctl__sub { line-height: 1.05; }
 ${PL} .sw-abtn__stat { white-space: normal; }
 ${PL} .sw-end { height: 100%; justify-content: flex-end; }
 ${PL} .sw-end__btn { min-height: 50px; flex: none; }
+/* The narrowest landscape phones (667 px: 100 px columns): End turn and Confirm on one line. */
+@media (max-width: 720px) {
+  ${PL} .sw-end__btn { font-size: 17px; letter-spacing: 0; }
+  ${PL} .sw-abil__confirm { font-size: 10.5px; padding: 0 1px; }
+}
 ${PL} .sw-end__fc { font-size: 11px; line-height: 1.2; background: ${CARD_BG}; border-radius: 4px; padding: 1px 3px; }
 /* The readout floats over the sea, top left: a card only while it says something. Up to three
    lines of 12 px in its 44 px. */
