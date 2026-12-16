@@ -90,8 +90,9 @@ Shared rules for the three region bosses. Each is "boss: true", so R-6/R-12 boss
 
 *One idea: it digs the wire that kills it.*
 
-- **Stats:** HP 6, move 2, size 1, armor 0, not braced, freezable, `conductive`.
-- **Attack:** a line, length 3, damage 1, dig. Wounded (3 HP or less): length 4.
+- **Stats:** HP 5, move 3, size 1, armor 0, not braced, freezable, `conductive`.
+- **Attack:** a line, length 4, damage 1, dig. Wounded (2 HP or less): length 5.
+- **Map (mill-dam):** the Dredger starts north of the leat with one beetle. One Drowned surfaces every turn while it lives (`spawnSchedule [1]`); they wade in along its channels.
 - **Intent:** the ordinary R-11 line intent: move, then a telegraphed line in one direction. The R-11.4 values apply:
   - a house +10, a wright +6, another Drowned −10;
   - dig +1 per tile;
@@ -116,6 +117,7 @@ Shared rules for the three region bosses. Each is "boss: true", so R-6/R-12 boss
 *One idea: you move everything else.*
 
 - **Stats:** HP 12, move 0, size 2, braced, freezable. It never moves.
+- **Map (blowhole):** the Anchor sits in the blowhole pool, with a house two tiles down its west lane and chasm on the cliff edges. A beetle starts beside it, and one Drowned surfaces on turns 1 and 2 (`spawnSchedule [1, 1, 0]`), to give it something to feed on.
 - **Attack:** a line, length 4, damage 0, `drag: 2`. Wounded (6 HP or less): drag 3.
 - **Intent:**
   - It picks one of four lines from its edges (R-12.x.2).
@@ -145,7 +147,8 @@ Shared rules for the three region bosses. Each is "boss: true", so R-6/R-12 boss
 
 *One idea: water links them, and water is how your bolts reach them.*
 
-- **Stats:** three singers. Each has HP 7, move 0, size 1, is braced, freezable and `conductive`, and stands on water.
+- **Stats:** three singers. Each has HP 8, move 0, size 1, is braced, freezable and `conductive`, and stands on water.
+- **Map (still-pool):** two singers share the north pool, and the third stands in a southern channel that floods can link. There is one beetle, and one Drowned surfaces on turn 1 (`spawnSchedule [1, 0]`).
 - **Attack:** a flood, size 2, reach 1, `frost: true`.
 - **The song alternates by turn parity:**
   - The intent for an **odd** turn is an ordinary flood (R-11 flood: ground becomes water, a house is hit).
@@ -204,8 +207,89 @@ Out-of-lane edits, flagged for review:
   - The `text.json` unit tips I wrote are a first pass for the words lane.
 - **bot:** `isBossUnit` already covers all three: the Anchor is size 2, and the Dredger and singers are not in any spawn pool.
 
-## Balance
-
-(see Log)
 
 ## Log
+
+### Hand-back (M3)
+
+**What landed**
+- `src/rules/bosses.ts` (new):
+  - the wounded rule
+  - the line intent with wounded length or drag
+  - frost parity, frost value and the frost song
+  - the Anchor's chain catch, value and resolution
+- `src/rules/drowned.ts`:
+  - the size-2 line origin
+  - the frost and chain options and values
+  - the conduct bonus for conductive bosses
+  - attack resolution for frost and the chain
+- `src/rules/state.ts`: `conducts()` honours `conductive`.
+- `src/rules/types.ts`: additive changes (see Contract changes).
+- `src/content/data/units.json`: `dredger`, `anchor` and `singer`.
+- The maps `reedwater/mill-dam`, `gale-cliffs/blowhole` and `rime-fens/still-pool`. Still-pool is redrawn as a pool, a channel and an ice ring.
+- `text.json`: the region boss names and the three unit text entries.
+- Out of lane, flagged: `src/content/validate.ts` and `src/content/regions.test.ts`.
+- Tests:
+  - `src/rules/situations/boss-fixtures.ts`: three situations, nine lines.
+  - `src/rules/situations/bosses.test.ts`, which covers:
+    - each situation line: it is legal, its preview equals the applied result, and its forecast equals endTurn
+    - 18 unit tests
+    - a seeded random walk on each real boss map
+
+**How to see it:** start a run, or with the dev route, load `?scene=battle&map=mill-dam` (or blowhole, still-pool). Until render adds models, the bosses draw with the stand-in shape.
+
+**Balance** (`pnpm balance -- 300`, after merging bot2 at 12ea785)
+
+| Map | Bot wins | Turns | Glass lost | Lost 2+ | Est. min (median) |
+|---|---|---|---|---|---|
+| mill-dam (Dredger) | 93% | 8.5 | 2.3 | 49% | 5.4 (4.3) |
+| blowhole (Anchor) | 99% | 7.0 | 1.3 | 36% | 4.5 (4.4) |
+| still-pool (Choir) | 99% | 10.1 | 1.9 | 56% | 6.5 (6.6) |
+| the-eye (info only) | 99% | 7.0 | 0.2 | 3% | 4.1 (4.0) |
+
+| Run | Runs won |
+|---|---|
+| Reedwater as played | 87% |
+| Gale Cliffs as played | 88% |
+| Rime Fens as played | 81% |
+| Drowned Bay as played | 98% |
+| **Full run, real route** | **51%** (53% in `soak:run 100`) |
+
+- Where runs are lost: 87 of 147 at a region boss, 59 in a regular battle, 1 at the final. The bosses do most of the killing (D-022).
+- Each boss lasts 4.3–6.6 minutes (median), inside 4–7.
+
+**Two targets conflict.** Each boss wins 70–85% from a full glass (the brief said 75–90%), while the route holds at 45–65%. The glass carries over, so runs reach the bosses with 3–5 glass, not 7.
+- I tested bosses at 73–79% from full (Dredger HP 7 with a spawn every turn, Anchor HP 14 with a spawn every turn, singers HP 8 with reach 2): the route fell to **5%**. Bosses at 89–93% from full put it at 45–51%.
+- For three bosses to leave the route at 45–65%, each must lose only about 10–15% of the runs that reach it, and that means about 90–99% from a full glass.
+- I tuned to the route (the binding target in D-024) and report the from-full rates as they are. If the PM wants 70–85% from full, the run's mending (R-14.2) has to give more back before bosses, for example a full glass before each region boss. That is a contract change I have not made.
+
+**Tuning notes**
+- Boss HP mostly sets fight length. It barely moves the win rate, because the new bot always gets through the HP.
+- Glass pressure decides wins: house hits per turn. The levers that move it, strongest first:
+  1. endless surfacing (`spawnSchedule [1]`)
+  2. flood reach (the Choir at reach 2 costs about 4 glass even in a win)
+  3. the Dredger's move and line length
+- The Anchor's own chain is easy for this bot to block. Its glass cost comes mostly from adds.
+- Spawn schedules repeat their last entry. `[1]` surfaces forever, while `[1, 1, 0]` is two early spawns. Between those there is a cliff: mill-dam with `[1, 1, 1, 1, 0]` wins 100%, with `[1]` it wins 88–93%.
+- All numbers are provisional on the bot. A better boss finisher raises them, and a smarter mend/upgrade policy raises the route.
+
+**Determinism:** `pnpm soak:run 100` completed 100 of 100 runs:
+- no throws
+- deterministic across reloads
+- saves round-trip
+- previews tell the truth
+- 53% won
+
+**Verified vs assumed**
+- Verified by tests and the soak:
+  - the rules for all three bosses
+  - preview equals apply on every situation line and on random walks
+  - forecast equals endTurn
+  - content validation
+- Verified by balance only: the win and length numbers, for this bot.
+- Assumed: how the bosses read on the board. The render lane still has to draw the chain catch and the frost 2×2 (Requests).
+
+**Open issues**
+- Region bosses have no visual of their own yet (render request).
+- The Anchor's personal threat is light for this bot. A stronger version could chain both ways along its axis, or catch two things when wounded. I'd rather the PM see it on the board first.
+- The words lane should rewrite my `text.json` unit tips.
