@@ -1,0 +1,167 @@
+/**
+ * `pnpm perf` rows: what one (scene, viewport, throttle) measured, the gate's verdict on it, and
+ * the markdown report. Pure, so the verdicts are unit-tested (report.test.ts).
+ */
+import type { PerfConfig } from './config';
+
+export interface Stats {
+  n: number;
+  mean: number;
+  p50: number;
+  p95: number;
+  max: number;
+}
+
+/** One measured window, as the page's probe (src/game/perf-probe.ts) summarised it. */
+export interface Window {
+  frames: number;
+  frame: Stats;
+  long33: number;
+  long50: number;
+  updateMs: Stats;
+  renderMs: Stats;
+  gpuMs: Stats | null;
+  gpuSource: string | null;
+  allocUpdate: Stats & { framesAllocating: number };
+  allocRender: Stats & { framesAllocating: number };
+  gcSkipped: number;
+  precise: boolean;
+}
+
+export interface Row {
+  scene: string;
+  viewport: string;
+  dpr: number;
+  phone: boolean;
+  throttle: number;
+  /** The first-use window right after load. */
+  cold: Window | null;
+  /** The warm window the gate reads. */
+  warm: Window | null;
+  /** JS heap after a forced GC, KB: before the cold window and after the warm one. */
+  heapStartKB: number;
+  heapEndKB: number;
+  /** Load to `ready`, ms. */
+  loadMs: number;
+  errors: string[];
+}
+
+export interface Verdict {
+  /** Fails the run. */
+  fail: string[];
+  /** Worth a look; does not fail. */
+  flags: string[];
+}
+
+const f1 = (n: number) => n.toFixed(1);
+
+export function verdict(row: Row, cfg: Pick<PerfConfig, 'gate' | 'flags'>): Verdict {
+  const fail: string[] = [];
+  const flags: string[] = [];
+  const w = row.warm;
+  if (!w || w.frames === 0) {
+    fail.push('no frames measured');
+    return { fail, flags };
+  }
+  const gated = cfg.gate.throttles.includes(row.throttle) && (row.phone || !cfg.gate.phoneOnly);
+  if (gated && w.frame.p95 > cfg.gate.p95Ms) {
+    fail.push(`p95 ${f1(w.frame.p95)} ms > ${cfg.gate.p95Ms} ms at ${row.throttle}x`);
+  }
+  if (w.long33 > 0) flags.push(`${w.long33} warm frame(s) over 33 ms`);
+  const budget = cfg.flags.allocBytesPerFrame;
+  if (w.precise) {
+    for (const [phase, a] of [
+      ['update', w.allocUpdate],
+      ['render', w.allocRender],
+    ] as const) {
+      if (a.mean > budget) {
+        const msg = `${phase} allocates ${a.mean.toFixed(0)} B/frame (budget ${budget})`;
+        (cfg.gate.failOnAlloc ? fail : flags).push(msg);
+      }
+    }
+  } else {
+    flags.push('heap sizes not precise: allocations not counted');
+  }
+  const growth = row.heapEndKB - row.heapStartKB;
+  if (growth > cfg.flags.heapGrowthKB) flags.push(`heap grew ${growth.toFixed(0)} KB after GC`);
+  const c = row.cold;
+  if (c && c.frame.max > cfg.flags.hitchMs) {
+    flags.push(`cold hitch ${f1(c.frame.max)} ms (${c.long33} over 33 ms)`);
+  }
+  if (row.errors.length > 0) flags.push(`${row.errors.length} console error(s)`);
+  return { fail, flags };
+}
+
+const cell = (s: Stats | null | undefined, digits = 1) =>
+  s && s.n > 0
+    ? `${s.mean.toFixed(digits)} / ${s.p95.toFixed(digits)} / ${s.max.toFixed(digits)}`
+    : '–';
+const bytes = (a: { mean: number; p95: number } | undefined, precise: boolean | undefined) =>
+  a && precise ? `${a.mean.toFixed(0)} / ${a.p95.toFixed(0)}` : '–';
+
+/** The markdown report: a header, the table, then each row's verdict. */
+export function markdown(rows: Row[], cfg: PerfConfig, meta: Record<string, string>): string {
+  const out: string[] = [];
+  out.push('# Perf report', '');
+  for (const [k, v] of Object.entries(meta)) out.push(`- ${k}: ${v}`);
+  out.push(
+    `- windows: cold ${cfg.coldMs} ms (from load, driver on), warm-up ${cfg.warmupMs} ms, measured ${cfg.measureMs} ms`,
+    `- gate: warm p95 ≤ ${cfg.gate.p95Ms} ms at ${cfg.gate.throttles.join('/')}x CPU throttle${cfg.gate.phoneOnly ? ' on phone viewports' : ''}${cfg.gate.failOnAlloc ? '; allocation over budget fails' : ''}`,
+    `- flags: allocation over ${cfg.flags.allocBytesPerFrame} B/frame, heap growth over ${cfg.flags.heapGrowthKB} KB, cold frames over ${cfg.flags.hitchMs} ms`,
+    '',
+    'Frame, CPU and GPU columns are mean / p95 / max ms over the warm window. Alloc is mean / p95 bytes per frame in the update and render phases (GC-free frames). Heap is the JS heap after a forced GC, before the cold window and after the warm one.',
+    '',
+    '| scene | viewport | cpu | frame ms | >33 | update ms | render ms | GPU ms | alloc upd B | alloc ren B | heap KB | cold max ms (>33) | verdict |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+  );
+  for (const r of rows) {
+    const w = r.warm;
+    const v = verdict(r, cfg);
+    const status = v.fail.length > 0 ? '**FAIL**' : v.flags.length > 0 ? 'flag' : 'ok';
+    const gpu = w?.gpuMs ? `${cell(w.gpuMs, 2)}${w.gpuSource === 'queue' ? ' (q)' : ''}` : '–';
+    out.push(
+      `| ${r.scene} | ${r.viewport}@${r.dpr} | ${r.throttle}x | ${cell(w?.frame)} | ${w?.long33 ?? '–'} | ${cell(w?.updateMs, 2)} | ${cell(w?.renderMs, 2)} | ${gpu} | ${bytes(w?.allocUpdate, w?.precise)} | ${bytes(w?.allocRender, w?.precise)} | ${r.heapStartKB.toFixed(0)} → ${r.heapEndKB.toFixed(0)} | ${r.cold ? `${f1(r.cold.frame.max)} (${r.cold.long33})` : '–'} | ${status} |`,
+    );
+  }
+  const notes = rows
+    .map((r) => ({ r, v: verdict(r, cfg) }))
+    .filter(({ v }) => v.fail.length + v.flags.length > 0);
+  if (notes.length > 0) {
+    out.push('', '## Notes', '');
+    for (const { r, v } of notes) {
+      const all = [...v.fail.map((s) => `FAIL ${s}`), ...v.flags];
+      out.push(`- ${r.scene} ${r.viewport} ${r.throttle}x: ${all.join('; ')}`);
+    }
+  }
+  const errors = rows.filter((r) => r.errors.length > 0);
+  if (errors.length > 0) {
+    out.push('', '## Console errors', '');
+    for (const r of errors) for (const e of r.errors) out.push(`- ${r.scene} ${r.viewport}: ${e}`);
+  }
+  return `${out.join('\n')}\n`;
+}
+
+/** A few lines for the terminal. */
+export function summary(rows: Row[], cfg: PerfConfig): string {
+  const lines: string[] = [];
+  let failed = 0;
+  for (const r of rows) {
+    const v = verdict(r, cfg);
+    if (v.fail.length > 0) failed++;
+    const w = r.warm;
+    const tag = v.fail.length > 0 ? 'FAIL' : v.flags.length > 0 ? 'flag' : 'ok  ';
+    lines.push(
+      `${tag} ${r.scene.padEnd(12)} ${`${r.viewport}@${r.dpr}`.padEnd(11)} ${`${r.throttle}x`.padEnd(3)} ` +
+        `p95 ${w ? f1(w.frame.p95).padStart(5) : '    –'} ms  max ${w ? f1(w.frame.max).padStart(5) : '    –'}  ` +
+        `gpu ${w?.gpuMs ? w.gpuMs.mean.toFixed(2) : '–'}  alloc ${w?.precise ? `${w.allocUpdate.mean.toFixed(0)}+${w.allocRender.mean.toFixed(0)} B` : '–'}  ` +
+        `cold max ${r.cold ? f1(r.cold.frame.max) : '–'}` +
+        (v.fail.length + v.flags.length > 0 ? `  (${[...v.fail, ...v.flags].join('; ')})` : ''),
+    );
+  }
+  lines.push(
+    failed > 0
+      ? `perf: ${failed} of ${rows.length} rows FAIL the gate (p95 ≤ ${cfg.gate.p95Ms} ms)`
+      : `perf: all ${rows.length} rows pass the gate (p95 ≤ ${cfg.gate.p95Ms} ms)`,
+  );
+  return lines.join('\n');
+}
