@@ -112,7 +112,7 @@ Mechanics are from rules R-11.7. Intro lines fit in about 60 characters, and hin
 
 Suggested `regions[*].boss` labels: "The Dredger at the mill dam", "The Anchor in the blowhole", "The Choir in the still pool". These keep the current pattern.
 
-**Verified:** `pnpm check` passes (54 files, 514 tests), and `pnpm build` passes. I checked the run screens by eye at 667×375 and 1280×720 through `?scene=run`.
+**Verified:** `pnpm check` passes (54 files, 515 tests after `git merge main`), and `pnpm build` passes. I checked the run screens by eye at 667×375 and 1280×720 through `?scene=run`.
 **Assumed:** I did not see the cue lines on a real Millrace help line. Only the 9 cues that integrate maps are live today, and the 6 new ones wait on the Request below. The 75-character cap is my reading of hud2's "about 2 lines" clamp.
 
 **Proposed decisions**
