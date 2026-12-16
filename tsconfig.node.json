@@ -10,6 +10,6 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "scripts", "tests/e2e"],
+  "include": ["tests/perf", "vite.config.ts", "playwright.config.ts", "scripts", "tests/e2e"],
   "exclude": ["node_modules", "dist", "spikes"]
 }
