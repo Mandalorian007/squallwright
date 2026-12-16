@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the board4 lane of Stormwright. You continue board3's render work on the board overlays.
+You are the board4 lane of Squallwright. You continue board3's render work on the board overlays.
 - Worktree: <repo>/.claude/worktrees/board4, branch ws/board4, cut from ws/board3 at 1967ecc.
 - Follow docs/workstreams/_common.md. Dev port: 5450. Headed and e2e runs go through
   `node scripts/e2e-lock.mjs run -- …`.

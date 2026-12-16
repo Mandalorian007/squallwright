@@ -1,4 +1,4 @@
-# Stormwatch: research for Stormwright's "daily storm"
+# Stormwatch: research for Squallwright's "daily storm"
 
 Researched 2026-12-15, read-only. **VERIFIED** means seen in the named file. **INFERRED** means my reading of the evidence, not stated anywhere.
 
@@ -14,12 +14,12 @@ Researched 2026-12-15, read-only. **VERIFIED** means seen in the named file. **I
 - **The client library is in the engine**, not a package of its own: `@thunderclap-engine/engine/stormwatch` (transport plus Discord sign-in) on top of `@thunderclap-engine/engine/events` (identity, outbox, retry). This needs engine 2.2.0 or later, and the engine is at 2.2.1. The old `@thunderclap-engine/stormwatch` package is retired. VERIFIED: `stormwatch/docs/game-events.md` line 11, `thunderclap-engine/docs/guide/game-events.md`, `thunderclap-engine/package.json`.
 - There is a Next.js member site in `stormwatch/web/`, with Discord sign-in and leaderboards. It runs on the maintainer's Mac over Tailscale, and the `stormwatch.dev` domain is not pointed anywhere yet. VERIFIED: `stormwatch/docs/web.md`.
 
-## How a game integrates (client trust, the right mode for Stormwright)
+## How a game integrates (client trust, the right mode for Squallwright)
 
 VERIFIED from `stormwatch/docs/onboarding-a-game.md` and `stormwatch/docs/game-events.md`:
 
-1. **Manifest in the Stormwatch repo.** Add `src/features/games/stormwright.ts` and one line in `REGISTRY` (`src/features/games/rules.ts`). The manifest holds `game_id`, `origins` (the Pages origin), `url`, strict payload schemas per event type and version, `kinds`, `status` fields, `rules` (grants), `plausible` and `look`. Start it at `stage: "staging"`. The Stormwatch team owns this step, and deploying it touches live data, so it needs the user's OK.
-2. **Game side.** Use `createStormwatch({ hubUrl, gameId })` and `createEvents({ identity: sw.identity, transport: sw.transport })`, then `events.emit('stormwright.<event>', payload)`. Put the hub URL in one constant, where `null` means no client is built, nothing is stored and no request is made. That constant is the kill switch.
+1. **Manifest in the Stormwatch repo.** Add `src/features/games/squallwright.ts` and one line in `REGISTRY` (`src/features/games/rules.ts`). The manifest holds `game_id`, `origins` (the Pages origin), `url`, strict payload schemas per event type and version, `kinds`, `status` fields, `rules` (grants), `plausible` and `look`. Start it at `stage: "staging"`. The Stormwatch team owns this step, and deploying it touches live data, so it needs the user's OK.
+2. **Game side.** Use `createStormwatch({ hubUrl, gameId })` and `createEvents({ identity: sw.identity, transport: sw.transport })`, then `events.emit('squallwright.<event>', payload)`. Put the hub URL in one constant, where `null` means no client is built, nothing is stored and no request is made. That constant is the kill switch.
 3. **Auth.**
    - Anonymous device identity: a UUIDv7 `player_id` plus a random `player_key`. The key goes in the `X-Player-Key` header and the hub trusts it on first use. This identity lives in `localStorage` (`thunderclap:player`).
    - Discord linking is optional and done by redirect (`POST /v1/link/discord/start` as a top-level form). That gives a 30-day session token used only by `/v1/me`.
@@ -34,10 +34,10 @@ Stormwatch defines no daily payload of its own. The only precedent is **Gravewar
 
 - `graveward.night_begun` and `graveward.night_ended` carry `daily: true` on the daily night only, and leave it out otherwise. VERIFIED: `stormwatch/src/features/games/graveward.ts` (lines 85 and 95, `daily: { type: "boolean", optional: true }`), `graveward/docs/DECISIONS.md` D-012 and D-013.
 
-A Stormwright equivalent (INFERRED, to be agreed with the Stormwatch team; payloads are strict, so the hub rejects any key it doesn't know):
+A Squallwright equivalent (INFERRED, to be agreed with the Stormwatch team; payloads are strict, so the hub rejects any key it doesn't know):
 
 ```ts
-'stormwright.battle_ended': {
+'squallwright.battle_ended': {
   won: boolean; turns: number; duration_ms: number; houses_lost: number;
   daily?: boolean;          // true only on the Daily Squall
   daily_date?: string;      // 'YYYY-MM-DD' (UTC), so the hub can tell yesterday's squall sent late from today's
@@ -53,7 +53,7 @@ VERIFIED: `graveward/games/graveward/rules/daily.ts`, `game/today.ts`, `rules/rn
 - The daily also picks a modifier from a content table (`content/daily.ts`, `DAILY_RULES`), and the best result per date is kept locally with a streak.
 - The engine has its own seeded RNG (`thunderclap-engine/src/core/random.ts`: `createRandom(seed: number | string)`, `seedKey`) and hash helpers (`src/core/hash.ts`). VERIFIED that they exist. Graveward copies its own instead (INFERRED, not checked why).
 
-Caveat for Stormwright: Graveward uses **local** midnight, so players in different time zones don't face the same night at the same moment. design.md says "every wright on the server faces the same storm that day", which argues for **UTC** (see the recommendation below).
+Caveat for Squallwright: Graveward uses **local** midnight, so players in different time zones don't face the same night at the same moment. design.md says "every wright on the server faces the same storm that day", which argues for **UTC** (see the recommendation below).
 
 ## Leaderboards and scores
 
@@ -71,14 +71,14 @@ Yes. This is the v1 design: "Games are static sites ... Clients post straight to
 - **Code:** active. The last commit was 2026-12-15, with 71 commits since 2026-12-01 and the first on 2026-11-25. It has CI (`npm run check`), a security review doc, signing test vectors and smoke and preflight scripts. VERIFIED: `git log`, `stormwatch/docs/security/`.
 - **Deployment:** live, but on the Convex **development** deployment (`opulent-cat-636`). The bot runs in Docker on the maintainer's Mac mini through homelab-ci, not on Fly as the docs intend. The hub domain is deferred. VERIFIED: `stormwatch/docs/deploy.md` "Where it runs today" (checked 2026-12-15), commit `b8a6d03`.
 - **Hub URL in use:** `https://opulent-cat-636.convex.site`. It is public and ships in Graveward's bundle (`graveward/games/graveward/stormwatch/config.ts`). INFERRED: it may change if the hub moves to a production deployment or to `hub.stormwatch.dev`, so keep it in one constant.
-- **Games registered:** `lastrune` (client, live), `forgewilds` (server), `graveward` and `hearthwild` (hidden, staging). There is **no `stormwright` manifest yet**. VERIFIED: `stormwatch/src/features/games/`, and a grep for "stormwright" there finds nothing.
+- **Games registered:** `lastrune` (client, live), `forgewilds` (server), `graveward` and `hearthwild` (hidden, staging). There is **no `squallwright` manifest yet**. VERIFIED: `stormwatch/src/features/games/`, and a grep for "squallwright" there finds nothing.
 
-## Recommendation for Stormwright
+## Recommendation for Squallwright
 
 1. **Daily Squall works with no network at all.** Compute it from the UTC date:
    ```ts
    const key = new Date().toISOString().slice(0, 10);            // 'YYYY-MM-DD', UTC
-   const seed = seedKey(`stormwright-daily:v1:${key}`);         // engine core/random, or FNV-1a like Graveward
+   const seed = seedKey(`squallwright-daily:v1:${key}`);         // engine core/random, or FNV-1a like Graveward
    const rng = createRandom(seed);
    // fork per system: map, spawns, Almanac deck order, modifier
    ```
@@ -88,7 +88,7 @@ Yes. This is the v1 design: "Games are static sites ... Clients post straight to
    - Keep the best result and streak per date in local storage, as Graveward does.
 2. **Stormwatch is an optional reporter on top.**
    - Copy Graveward's layout: a `stormwatch/` folder in the game, a single `STORMWATCH_HUB_URL: string | null` constant that ships `null` at first, a boundary check that allows network calls only in that folder, and an e2e test proving that no request leaves the origin while the URL is off.
-   - When it's on, emit `stormwright.battle_ended` and `stormwright.run_ended`, with `daily: true` and `daily_date` on squall runs.
+   - When it's on, emit `squallwright.battle_ended` and `squallwright.run_ended`, with `daily: true` and `daily_date` on squall runs.
    - Never wait for the hub before starting a daily, and never fetch the seed from it. The hub has no such endpoint, and fetching would break offline play.
 3. **Don't build a live daily leaderboard on Stormwatch v1.** It has none. Use status fields ("best Daily Squall") and achievements, and ask the Stormwatch team whether a per-date board is wanted. That would be new hub work.
 4. **Onboarding is a cross-repo task.** Write the manifest PR against Stormwatch with the onboarding checklist (`stormwatch/docs/onboarding-a-game.md`), add the Pages origin to `origins`, and get the user's OK for the staging deploy and for going live.
@@ -98,5 +98,5 @@ Yes. This is the v1 design: "Games are static sites ... Clients post straight to
 - UTC or local midnight for the Daily Squall? Graveward chose local. Should Thunderclap games agree on one?
 - Should the hub validate `daily_date` (for example, reject a daily dated in the future, or more than N days old) and grant streak achievements? That needs new rule logic in the Stormwatch manifest.
 - Is a per-date ranked board wanted in Discord? If so, it is new hub work, and it is forgeable under client trust.
-- Will the hub move off the dev deployment and onto `hub.stormwatch.dev` before Stormwright ships? If it does, the hub URL constant changes.
+- Will the hub move off the dev deployment and onto `hub.stormwatch.dev` before Squallwright ships? If it does, the hub URL constant changes.
 - Use the engine's `createRandom` and `seedKey`, or copy Graveward's FNV-1a and mulberry32? This matters only if seeds must match across games. They don't need to.

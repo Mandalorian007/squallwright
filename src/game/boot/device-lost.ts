@@ -34,12 +34,12 @@ export interface RebuildMemory {
   mark(at: number): boolean;
 }
 
-/** The `boot` slot of the engine save store (`thunderclap:stormwright:boot`). */
+/** The `boot` slot of the engine save store (`thunderclap:squallwright:boot`). */
 export function saveMemory(storage?: StorageLike | null): RebuildMemory {
   let store: ReturnType<typeof createSaveStore<BootRecord>> | null = null;
   try {
     store = createSaveStore<BootRecord>({
-      game: 'stormwright',
+      game: 'squallwright',
       slot: 'boot',
       version: 1,
       defaults: () => ({ relitAt: 0 }),

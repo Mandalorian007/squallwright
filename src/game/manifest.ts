@@ -11,7 +11,7 @@
  */
 import { PALETTE } from './palette';
 
-export const APP_NAME = 'Stormwright';
+export const APP_NAME = 'Squallwright';
 export const MANIFEST_FILE = 'manifest.webmanifest';
 
 /**

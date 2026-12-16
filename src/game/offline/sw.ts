@@ -9,8 +9,9 @@
  * What it does:
  *   - install: precache every built file (`config.files`, relative to the worker's scope) into
  *     one cache named for this build. Fetched with `cache: 'reload'`, past the HTTP cache.
- *   - activate: delete this game's caches from older builds (by `config.prefix`), never another
- *     game's: every game on github.io shares one origin, so one Cache Storage.
+ *   - activate: delete this game's caches from older builds (by `config.prefix`, and every
+ *     cache under a `config.retired` prefix from the game's old name), never another game's:
+ *     every game on github.io shares one origin, so one Cache Storage.
  *   - fetch: only GET, only on this origin, only under the worker's scope. Everything else is
  *     left alone (no respondWith): the worker never caches or proxies a cross-origin request.
  *       the page (a navigation, `./` or `./index.html`): network first, with a timeout, then
@@ -34,6 +35,8 @@ export interface SwConfig {
   cache: string;
   /** Every cache of this game starts with this; activate deletes the others that do. */
   prefix: string;
+  /** Prefixes this game's caches had under an older name; activate deletes every cache under them. */
+  retired?: string[];
   /** Every built file, relative to the scope (`index.html`, `assets/index-abc.js`, …). */
   files: string[];
   /** The page, relative to the scope. */
@@ -102,7 +105,11 @@ export function swMain(scope: SwScope, config: SwConfig): void {
         .then((names) =>
           Promise.all(
             names
-              .filter((n) => n.startsWith(config.prefix) && n !== config.cache)
+              .filter(
+                (n) =>
+                  (n.startsWith(config.prefix) && n !== config.cache) ||
+                  (config.retired ?? []).some((p) => n.startsWith(p)),
+              )
               .map((n) => scope.caches.delete(n)),
           ),
         ),

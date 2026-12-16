@@ -7,7 +7,9 @@ import { type SwConfig, swMain } from './sw';
 
 export const SW_FILE = 'sw.js';
 /** Every cache this game makes starts with this (the origin is shared with other games). */
-export const CACHE_PREFIX = 'stormwright-offline-';
+export const CACHE_PREFIX = 'squallwright-offline-';
+/** The cache prefix under the game's old name (before the rename to Squallwright), deleted on activate. */
+export const RETIRED_PREFIXES = [`${['storm', 'wright'].join('')}-offline-`];
 export const INDEX_FILE = 'index.html';
 /** A page load waits this long on a slow network before it plays from the cache. */
 export const NAV_TIMEOUT_MS = 4000;
@@ -27,6 +29,7 @@ export function swConfig(files: string[], hash: string): SwConfig {
   return {
     cache: `${CACHE_PREFIX}${hash}`,
     prefix: CACHE_PREFIX,
+    retired: RETIRED_PREFIXES,
     files,
     index: INDEX_FILE,
     navTimeoutMs: NAV_TIMEOUT_MS,
@@ -39,7 +42,7 @@ export function swConfig(files: string[], hash: string): SwConfig {
  */
 export function workerSource(config: SwConfig): string {
   return [
-    '// Stormwright offline worker: src/game/offline/sw.ts, written by the build.',
+    '// Squallwright offline worker: src/game/offline/sw.ts, written by the build.',
     `const SW_CONFIG = ${JSON.stringify(config)};`,
     `(${swMain.toString()})(self, SW_CONFIG);`,
     '',

@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the bosstune lane of Stormwright, a weather-tactics game built on pure deterministic rules in src/rules.
+You are the bosstune lane of Squallwright, a weather-tactics game built on pure deterministic rules in src/rules.
 
 - Worktree: .claude/worktrees/bosstune, branch ws/bosstune, off main at a3ff7d1.
 - Follow docs/workstreams/_common.md.

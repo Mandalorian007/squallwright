@@ -1,6 +1,6 @@
 # qa
 
-You are the qa lane of Stormwright, a phone-first iso weather-tactics game, Into the Breach-like, on WebGPU.
+You are the qa lane of Squallwright, a phone-first iso weather-tactics game, Into the Breach-like, on WebGPU.
 
 **Setup**
 - Worktree: .claude/worktrees/qa (branch ws/qa, off origin/main).

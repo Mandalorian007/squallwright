@@ -32,7 +32,7 @@ describe('inAppBrowser', () => {
 describe('noGpuCopy', () => {
   it('names WebGPU and lists the visitor platform first, then the others', () => {
     const c = noGpuCopy('android');
-    expect(c.heading).toBe('Stormwright needs WebGPU');
+    expect(c.heading).toBe('Squallwright needs WebGPU');
     expect(c.list).toEqual([WHERE.android, WHERE.ios, WHERE.desktop]);
     expect(c.list?.join(' ')).toMatch(/Safari/);
     expect(c.list?.join(' ')).toMatch(/Chrome/);

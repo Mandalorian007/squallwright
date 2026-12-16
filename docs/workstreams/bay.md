@@ -1,6 +1,6 @@
 # Bay lane
 
-You are the bay lane of Stormwright, a phone-first turn-based iso weather-tactics game. Its rules are pure and deterministic in src/rules, and its content is JSON in src/content/data.
+You are the bay lane of Squallwright, a phone-first turn-based iso weather-tactics game. Its rules are pure and deterministic in src/rules, and its content is JSON in src/content/data.
 
 - Worktree: .claude/worktrees/bay
 - Branch: ws/bay, fresh off main at 841774c

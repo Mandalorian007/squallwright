@@ -1,6 +1,6 @@
 # input3: finish the command flow
 
-You are the input3 lane of Stormwright. Playtester, first look: "I am confused how I pick one of my characters, pick a move and target it." input2 landed the prompt line and the labelled Move, Cancel and Confirm. Finish its gaps, judged as a first-time phone player.
+You are the input3 lane of Squallwright. Playtester, first look: "I am confused how I pick one of my characters, pick a move and target it." input2 landed the prompt line and the labelled Move, Cancel and Confirm. Finish its gaps, judged as a first-time phone player.
 
 **Setup**
 - Worktree `.claude/worktrees/input3`, branch `ws/input3`, cut from ws/input2. Dev port 5453.

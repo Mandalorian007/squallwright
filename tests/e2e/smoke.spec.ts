@@ -14,7 +14,7 @@ test.describe('production build', () => {
     await expect(screen(page, 'title')).toBeAttached();
     await expect(page.locator('#sw-boot')).toHaveCount(0);
     await expect(page.locator('#app')).toHaveAttribute('data-version', /^0\.0\.1\+\w+$/);
-    await expect(page.getByRole('heading', { name: 'Stormwright' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Squallwright' })).toBeVisible();
     await expect(page.getByText(/^v0\.0\.1\+/)).toBeVisible();
     // No probe in a build players get; the overflow check is in every build.
     expect(await page.evaluate(() => 'sw' in window || '__sw' in window)).toBe(false);
@@ -63,25 +63,25 @@ test.describe('production build', () => {
     await expect(page.locator('.engine-msg')).toHaveCount(0);
   });
 
-  test('loads from a sub-path (/stormwright/, as on GitHub Pages)', async ({ page }) => {
+  test('loads from a sub-path (/squallwright/, as on GitHub Pages)', async ({ page }) => {
     const served: string[] = [];
-    // The preview serves dist/ at the root; answer /stormwright/<x> with its /<x>, so only the
+    // The preview serves dist/ at the root; answer /squallwright/<x> with its /<x>, so only the
     // page's own relative URLs can make this work.
-    await page.route('**/stormwright/**', async (route) => {
+    await page.route('**/squallwright/**', async (route) => {
       const url = new URL(route.request().url());
       served.push(url.pathname);
-      url.pathname = url.pathname.replace(/^\/stormwright\//, '/');
+      url.pathname = url.pathname.replace(/^\/squallwright\//, '/');
       await route.fulfill({ response: await route.fetch({ url: url.href }) });
     });
     const missed: string[] = [];
     page.on('response', (r) => {
       if (r.status() >= 400) missed.push(`${r.status()} ${r.url()}`);
     });
-    await boot(page, `${PREVIEW_URL}stormwright/`);
+    await boot(page, `${PREVIEW_URL}squallwright/`);
     await expect(screen(page, 'title')).toBeAttached();
     expect(missed).toEqual([]);
-    expect(served.some((p) => /^\/stormwright\/assets\/.+\.js$/.test(p))).toBe(true);
-    expect(served.some((p) => /^\/stormwright\/assets\/.+\.woff2$/.test(p))).toBe(true);
+    expect(served.some((p) => /^\/squallwright\/assets\/.+\.js$/.test(p))).toBe(true);
+    expect(served.some((p) => /^\/squallwright\/assets\/.+\.woff2$/.test(p))).toBe(true);
   });
 });
 
@@ -134,7 +134,7 @@ test.describe('fit', () => {
     test(`the title fits ${w}x${h}`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await boot(page);
-      const name = await page.getByRole('heading', { name: 'Stormwright' }).boundingBox();
+      const name = await page.getByRole('heading', { name: 'Squallwright' }).boundingBox();
       const start = await button(page, 'Start').boundingBox();
       expect(name && start).toBeTruthy();
       if (!name || !start) return;

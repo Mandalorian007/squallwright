@@ -148,11 +148,11 @@ describe('e2e lock queue', () => {
   });
 
   it('picks the priority from the env, the checkout and the command', () => {
-    const wt = '/r/stormwright/.claude/worktrees/lane';
-    expect(priorityOf({ env: { E2E_LOCK_PRIORITY: 'low' }, cwd: '/r/stormwright', argv: [] })).toBe(
-      'low',
-    );
-    expect(priorityOf({ env: {}, cwd: '/r/stormwright', argv: ['gate.mjs'] })).toBe('high');
+    const wt = '/r/squallwright/.claude/worktrees/lane';
+    expect(
+      priorityOf({ env: { E2E_LOCK_PRIORITY: 'low' }, cwd: '/r/squallwright', argv: [] }),
+    ).toBe('low');
+    expect(priorityOf({ env: {}, cwd: '/r/squallwright', argv: ['gate.mjs'] })).toBe('high');
     expect(priorityOf({ env: {}, cwd: wt, argv: ['gate.mjs'] })).toBe('normal');
     expect(
       priorityOf({ env: {}, cwd: wt, argv: ['cli.js', '-c', 'tests/perf/playwright.config.ts'] }),

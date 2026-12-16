@@ -59,7 +59,7 @@ const ownFolder = (path: string): boolean => {
  */
 function webAppManifest(): Plugin {
   return {
-    name: 'stormwright:manifest',
+    name: 'squallwright:manifest',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (req.url?.split('?')[0]?.endsWith(`/${MANIFEST_FILE}`)) {
@@ -90,7 +90,7 @@ function webAppManifest(): Plugin {
  */
 function offlineWorker(): Plugin {
   return {
-    name: 'stormwright:offline',
+    name: 'squallwright:offline',
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
@@ -123,15 +123,15 @@ function offlineWorker(): Plugin {
 }
 
 /**
- * `vite preview` also serves dist/ under /stormwright/, as GitHub Pages does. A service worker's
+ * `vite preview` also serves dist/ under /squallwright/, as GitHub Pages does. A service worker's
  * own requests (its script, its precache) never pass through a page's routes, so without this a
- * page opened at /stormwright/ (smoke.spec.ts) would register an HTML fallback as its worker.
+ * page opened at /squallwright/ (smoke.spec.ts) would register an HTML fallback as its worker.
  * Preview only: the dev server and the build are unchanged.
  */
 function pagesSubPathPreview(): Plugin {
-  const SUB = '/stormwright/';
+  const SUB = '/squallwright/';
   return {
-    name: 'stormwright:pages-sub-path-preview',
+    name: 'squallwright:pages-sub-path-preview',
     configurePreviewServer(server) {
       server.middlewares.use((req, _res, next) => {
         if (req.url?.startsWith(SUB)) req.url = req.url.slice(SUB.length - 1);
@@ -141,7 +141,7 @@ function pagesSubPathPreview(): Plugin {
   };
 }
 
-// GitHub Pages serves the game from a sub-path (/stormwright/): every asset URL must be
+// GitHub Pages serves the game from a sub-path (/squallwright/): every asset URL must be
 // relative (base: './', D-001).
 export default defineConfig({
   base: './',

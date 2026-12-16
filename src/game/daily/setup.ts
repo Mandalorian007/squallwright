@@ -65,7 +65,7 @@ export function dailyMapPool(content: Content): MapId[] {
 }
 
 function cycleOrder(pool: readonly MapId[], cycle: number): MapId[] {
-  return shuffle(createRng(`stormwright-daily:v1:cycle:${cycle}`), pool.slice());
+  return shuffle(createRng(`squallwright-daily:v1:cycle:${cycle}`), pool.slice());
 }
 
 /** The map for a date: day `i` of its cycle, in the cycle's shuffled order. */

@@ -1,5 +1,5 @@
 /**
- * The Stormwright sound bank: every named sound as data (an engine `SoundSpec`, its bus, its
+ * The Squallwright sound bank: every named sound as data (an engine `SoundSpec`, its bus, its
  * voice cap and its render group). Pure: `index.ts` defines these on the engine, and
  * `bank.test.ts` validates every spec in Node.
  *

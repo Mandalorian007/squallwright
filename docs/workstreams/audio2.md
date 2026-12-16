@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the audio2 lane of Stormwright, a phone-first weather-tactics game. All of its audio is procedural Web Audio, with no audio files.
+You are the audio2 lane of Squallwright, a phone-first weather-tactics game. All of its audio is procedural Web Audio, with no audio files.
 
 - Worktree: `.claude/worktrees/audio2`, branch ws/audio2, off main at a3ff7d1.
 - Follow docs/workstreams/_common.md. Dev port: 5437.

@@ -24,7 +24,7 @@ Contracts: D-012 and D-014. You must not touch `src/scenes/**`, `src/ui/**` or `
 - `index.html`: viewport `viewport-fit=cover`, `maximum-scale=1, user-scalable=no`; `format-detection` off; `color-scheme: dark`. Page CSS: `html, body` at `100dvh`, `overflow: hidden`, `overscroll-behavior: none` (no rubber-band or pull-to-refresh), `touch-action: none`, no text selection, no `-webkit-touch-callout`, transparent tap highlight, no text-size boost; `body` fixed; `#app` at `100dvh`; `canvas { touch-action: none }`. Text fields keep selection. An inline module runs `guardPage()` before the game boots. The boot-shell name is capped by width (below).
 - `src/game/mobile.ts` (new): the TS helper for other lanes (contract below), and `guardPage()`, which blocks the long-press/right-click menu, `selectstart` and `dragstart` outside text fields, and two-finger page moves (iOS ignores `user-scalable=no`). Built on the engine's own web host facets (`createWebSafeArea`, `createWebLifecycle`), lazily, so importing it does nothing.
 - `src/game/manifest.ts` (new): the web app manifest and the icon, all in code. The icon is an SVG (a lamp bolt over a tide line on deep sea, palette only, inside the maskable safe zone) shipped as a `data:` URL. Also Apple's home-screen tags.
-- `vite.config.ts`: one plugin, `stormwright:manifest`. It serves `./manifest.webmanifest` in dev, emits it into `dist/` on build, and injects the manifest link plus the Apple tags into `<head>` after Vite's HTML pass.
+- `vite.config.ts`: one plugin, `squallwright:manifest`. It serves `./manifest.webmanifest` in dev, emits it into `dist/` on build, and injects the manifest link plus the Apple tags into `<head>` after Vite's HTML pass.
 - `src/game/styles.ts`: `:root` gets `--sw-safe-top|right|bottom|left` (= `--tc-safe-*` if set, else `env(safe-area-inset-*)`). The title screen pads by `max(its padding, inset)` on each side, and the version line sits inside the insets. Button hover only under `@media (hover: hover)` (no lit button after a tap), plus an `:active` press. Title name `clamp(48px, min(17vmin, 15vw), 184px)`, so it no longer touches the edges at 390 wide.
 - Tests: `src/game/mobile.test.ts` (happy-dom: orientation, resize coalescing, background/foreground, `keepSaved`, `savedRun` against the real `createRunSave`, page guards), `src/game/manifest.test.ts`, `tests/e2e/mobile.spec.ts` (10 tests).
 
@@ -36,7 +36,7 @@ Contracts: D-012 and D-014. You must not touch `src/scenes/**`, `src/ui/**` or `
 export type Insets = HostInsets;                 // { top, right, bottom, left } CSS px
 export type Orientation = 'landscape' | 'portrait';
 export interface Viewport { width: number; height: number; orientation: Orientation; insets: Insets }
-export const RUN_SAVE: { game: 'stormwright'; slot: 'run' };
+export const RUN_SAVE: { game: 'squallwright'; slot: 'run' };
 export function orientationOf(width: number, height: number): Orientation;   // square = landscape
 export function safeInsets(): Readonly<Insets>;          // reused object
 export function viewport(): Readonly<Viewport>;          // reused object; visualViewport size

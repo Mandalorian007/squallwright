@@ -196,7 +196,7 @@ function ensureStyle(doc: Document) {
   doc.head.append(st);
 }
 
-/** The daily record's slot (`thunderclap:stormwright:daily`), opened once per page. */
+/** The daily record's slot (`thunderclap:squallwright:daily`), opened once per page. */
 let dailySaveSlot: DailySave | null | undefined;
 function openDailySave(): DailySave | null {
   if (dailySaveSlot !== undefined) return dailySaveSlot;

@@ -1,6 +1,6 @@
 # Common brief (every lane)
 
-You are one engineer on *Stormwright*. The PM coordinates; you own one lane.
+You are one engineer on *Squallwright*. The PM coordinates; you own one lane.
 
 1. **Read, in order:**
    1. `CLAUDE.md`

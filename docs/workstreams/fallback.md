@@ -24,14 +24,14 @@ Owns: a new `src/game/boot/**` module, the error-screen CSS, `tests/e2e/fallback
 **What landed**
 - `src/game/boot/copy.ts`: the words. `noGpuCopy(family, { inApp?, detail? })`, `lostCopy(detail?)`, `RELIGHTING`, `STILL_LOADING`, `WHERE`, `familyOf(ua, touchPoints)`, `inAppBrowser(ua)`.
 - `src/game/boot/screens.ts`: the screens and their CSS (`.sw-fallback`, on top of the engine's `.engine-msg` restyle in game/styles.ts). `showNoGpu`, `showRelighting`, `showLost`, `showScreen`, `clearScreens`, `engineDetail`.
-- `src/game/boot/device-lost.ts`: `deviceLossHandler`, `watchDeviceLoss`, `shouldRebuild`, `saveMemory` (the `thunderclap:stormwright:boot` slot), `REBUILD_WINDOW_MS` (5 min).
+- `src/game/boot/device-lost.ts`: `deviceLossHandler`, `watchDeviceLoss`, `shouldRebuild`, `saveMemory` (the `thunderclap:squallwright:boot` slot), `REBUILD_WINDOW_MS` (5 min).
 - `src/game/boot/index.ts`: the two hooks main.ts calls, `showUnsupported(root)` and `guardDevice(ctx, root, flush)`.
 - `src/main.ts`: one import and two calls (`showUnsupported` in the `!ctx` branch, `guardDevice` after `keepSaved`), plus the header comment.
 - `index.html`: a hidden "still loading" line in `#sw-boot`, its style, and an 8-second inline classic script that shows it.
 - Unit tests: `src/game/boot/copy.test.ts`, `src/game/boot/device-lost.test.ts`. E2E: `tests/e2e/fallback.spec.ts` (7 tests).
 
 **How it behaves**
-- **No WebGPU, no adapter, or the device refused.** The engine returns null from `createGame` and shows its own screen. `showUnsupported` swaps in "Stormwright needs WebGPU": the visitor's platform first and brightest, then the other two, an in-app-browser line where it applies, and the engine's reason in small print (`no-api`, `no-adapter`, or the error text). It has two buttons: Try again (reload) and Copy link (clipboard; if that fails, it prints the URL so it can be copied by hand). The screen uses the palette and the bundled faces, the buttons are 44 px or taller, it scrolls on a short phone, and it respects safe-area padding.
+- **No WebGPU, no adapter, or the device refused.** The engine returns null from `createGame` and shows its own screen. `showUnsupported` swaps in "Squallwright needs WebGPU": the visitor's platform first and brightest, then the other two, an in-app-browser line where it applies, and the engine's reason in small print (`no-api`, `no-adapter`, or the error text). It has two buttons: Try again (reload) and Copy link (clipboard; if that fails, it prints the URL so it can be copied by hand). The screen uses the palette and the bundled faces, the buttons are 44 px or taller, it scrolls on a short phone, and it respects safe-area padding.
 - **Device lost mid-game.** The engine halts the loop and shows its screen. Our listener then:
   1. flushes the run save;
   2. if no rebuild has happened in the last 5 minutes, records the time, shows "Relighting the lamps" and reloads. A hidden page reloads when it next becomes visible. Continue then reopens the run from the title;
@@ -43,7 +43,7 @@ Owns: a new `src/game/boot/**` module, the error-screen CSS, `tests/e2e/fallback
 
 **How to see it**
 - `?nogpu` on the dev server (port 5438) shows the no-WebGPU screen, with no details line.
-- On the dev server, `__swBoot.loseDevice()` in the console simulates a loss. The first call relights; a second call within 5 minutes shows the screen. Clear `thunderclap:stormwright:boot` from localStorage to reset it.
+- On the dev server, `__swBoot.loseDevice()` in the console simulates a loss. The first call relights; a second call within 5 minutes shows the screen. Clear `thunderclap:squallwright:boot` from localStorage to reset it.
 - Screenshots: `docs/design/screens/local/fallback/` (no-gpu at 1280x720 and 667x375 with an iPhone UA, lost at 1280x720).
 
 **Boot robustness: what I checked**

@@ -228,7 +228,7 @@ describe('record and streaks', () => {
   it('saves the record in its own slot and reads it back', () => {
     const storage = new MemoryStorage();
     const save = createDailySave({ storage, debounceMs: 0, autoFlush: false });
-    expect(save.key).toBe('thunderclap:stormwright:daily');
+    expect(save.key).toBe('thunderclap:squallwright:daily');
     recordResult(save, result());
     const again = createDailySave({ storage, debounceMs: 0, autoFlush: false });
     expect(readRecord(again).days['2026-12-15']?.best.glass).toBe(5);
@@ -236,7 +236,7 @@ describe('record and streaks', () => {
 
   it('recovers from garbage in the slot', () => {
     const storage = new MemoryStorage();
-    storage.setItem('thunderclap:stormwright:daily', '{not json');
+    storage.setItem('thunderclap:squallwright:daily', '{not json');
     const save = createDailySave({ storage, debounceMs: 0, autoFlush: false });
     expect(readRecord(save)).toEqual(emptyRecord());
   });
@@ -247,7 +247,7 @@ describe('share text', () => {
     const text = shareText(result(), 1);
     expect(text).toBe(
       [
-        'Stormwright · Daily Squall #1',
+        'Squallwright · Daily Squall #1',
         '2026-12-15 · Coast held',
         'Turns 5/5 · Glass 5/7 · Houses 9/11',
         '🟩🟩🟧🟩🟧',
@@ -287,7 +287,7 @@ describe('stormwatch hook', () => {
   it('emits a strict daily payload when the hub is on', () => {
     const emit = vi.fn();
     expect(reportDaily(result(), emit, 'https://hub.example')).toBe(true);
-    expect(emit).toHaveBeenCalledWith('stormwright.battle_ended', dailyPayload(result()));
+    expect(emit).toHaveBeenCalledWith('squallwright.battle_ended', dailyPayload(result()));
     expect(dailyPayload(result())).toEqual({
       won: true,
       turns: 5,

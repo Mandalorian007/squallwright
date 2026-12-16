@@ -1,4 +1,4 @@
-# Stormwright docs
+# Squallwright docs
 
 ## Roles
 | Who | Owns |

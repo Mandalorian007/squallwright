@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the audio3 lane of Stormwright. All of its audio is procedural Web Audio, with no audio files.
+You are the audio3 lane of Squallwright. All of its audio is procedural Web Audio, with no audio files.
 
 - Worktree: `.claude/worktrees/audio3`, branch ws/audio3, off main. `git merge ws/audio2` first.
 - Follow docs/workstreams/_common.md. Dev port: 5447.

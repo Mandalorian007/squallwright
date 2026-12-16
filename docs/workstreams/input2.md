@@ -1,6 +1,6 @@
 # input2: the command flow
 
-You are the input2 lane of Stormwright, a phone-first weather tactics game in the Into the Breach mold. Our playtester's first look: **the game feels unintuitive**.
+You are the input2 lane of Squallwright, a phone-first weather tactics game in the Into the Breach mold. Our playtester's first look: **the game feels unintuitive**.
 
 A parallel lane, clarity, owns hints, onboarding and how-to-play. **Your lane owns the command flow itself**: how a player selects a wright, picks a move or ability, sees what it will do, commits it, undoes it, and ends the turn by touch. The goal is that a new player does the right thing without being told.
 

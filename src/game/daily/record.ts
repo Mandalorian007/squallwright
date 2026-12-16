@@ -1,6 +1,6 @@
 // The Daily Squall's result and record: what a finished squall was, the best result kept per
 // date, and the streaks. The record lives in the engine save store under its own key,
-// `thunderclap:stormwright:daily` (CLAUDE.md 7, the D-016 pattern), apart from the run slot.
+// `thunderclap:squallwright:daily` (CLAUDE.md 7, the D-016 pattern), apart from the run slot.
 //
 // Retries: the squall can be played again on its day. The record keeps the best result for the
 // date (`isBetter`) and counts the attempts; the share text uses the best.
@@ -193,14 +193,14 @@ const isRecord = (v: unknown): v is DailyRecord =>
 export type DailySave = SaveStore<DailyRecord>;
 
 /**
- * Open the daily slot (`thunderclap:stormwright:daily`). Tests pass `storage: new
+ * Open the daily slot (`thunderclap:squallwright:daily`). Tests pass `storage: new
  * MemoryStorage()`, `debounceMs: 0` and `autoFlush: false`.
  */
 export function createDailySave(
   opts: { storage?: StorageLike | null; debounceMs?: number; autoFlush?: boolean } = {},
 ): DailySave {
   return createSaveStore<DailyRecord>({
-    game: 'stormwright',
+    game: 'squallwright',
     slot: 'daily',
     version: 1,
     defaults: emptyRecord,

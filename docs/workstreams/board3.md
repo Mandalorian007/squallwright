@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the board3 lane of Stormwright, a phone-first iso weather-tactics game on the Thunderclap WebGPU engine. You continue board2's render work.
+You are the board3 lane of Squallwright, a phone-first iso weather-tactics game on the Thunderclap WebGPU engine. You continue board2's render work.
 - Worktree: <repo>/.claude/worktrees/board3, branch ws/board3, fresh off main at e438ecb.
 - Follow docs/workstreams/_common.md. Dev port: 5435.
 - Read docs/workstreams/board2.md (the full Log), docs/workstreams/critic.md, docs/workstreams/a11y.md and docs/design.md (palette, the three-lights law, silhouettes).

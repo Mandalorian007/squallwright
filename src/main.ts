@@ -39,6 +39,7 @@ import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
 import { keepSaved } from './game/mobile';
 import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
+import { migrateSaveKeys } from './game/save-migration';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
 import type { GameState } from './rules/types';
@@ -53,6 +54,9 @@ import { contentAndRules, openSave } from './scenes/battle-deps';
 import { firstRunBattle, newRunState, runOver, sceneFor } from './scenes/flow';
 import { createRunScene } from './scenes/run';
 import { createTitleScene } from './scenes/title';
+
+// The rename to Squallwright: old save keys move to the new name before any store opens.
+migrateSaveKeys();
 
 // Offline play once loaded, in production builds only (game/offline/register.ts).
 void registerOffline();

@@ -137,7 +137,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       el.dataset.testid = 'title';
       const name = doc.createElement('h1');
       name.className = 'sw-title__name';
-      name.textContent = 'Stormwright';
+      name.textContent = 'Squallwright';
       const rule = doc.createElement('div');
       rule.className = 'sw-title__rule';
       const tag = doc.createElement('p');

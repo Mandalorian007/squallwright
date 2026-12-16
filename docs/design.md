@@ -1,6 +1,6 @@
-# Stormwright: design
+# Squallwright: design
 
-Copied from the design board artifact (Stormwright tab only; the "Game ideas" tab was left out):
+Copied from the design board artifact (Squallwright tab only; the "Game ideas" tab was left out):
 https://claude.ai/artifact/HohLzNG3rVZumga9fhpRkq
 
 The artifact has the animated key art, model sheets, tile specimens and the playable situations. This file has the written design. The situations are in [situations.md](situations.md).

@@ -175,7 +175,7 @@ const WHITE_UV: [number, number, number, number] = (() => {
 export async function startPainter(root: HTMLElement): Promise<void> {
   const ctx = await createGame({
     root,
-    title: 'Stormwright render spike: 2D painter',
+    title: 'Squallwright render spike: 2D painter',
     design: { width: W, height: H },
     input: { bindings: {} },
     post: {

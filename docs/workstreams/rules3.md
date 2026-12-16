@@ -1,6 +1,6 @@
 # rules3: contract-docs pass
 
-You are the rules3 lane of Stormwright.
+You are the rules3 lane of Squallwright.
 
 **Setup**
 - Worktree: `.claude/worktrees/rules3`, branch ws/rules3. It was cut from ws/bosstune (main plus bosstune, about to merge).

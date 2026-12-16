@@ -1,6 +1,6 @@
 # critic2 · Branch: ws/critic2 · Base: main 631a9bf · Port: 5439
 
-You are the critic2 lane of Stormwright. It is a phone-first, Into-the-Breach-style weather-tactics game on WebGPU, shipped to GitHub Pages.
+You are the critic2 lane of Squallwright. It is a phone-first, Into-the-Breach-style weather-tactics game on WebGPU, shipped to GitHub Pages.
 
 - Worktree: `.claude/worktrees/critic2`, branch ws/critic2, off main at 631a9bf.
 - Follow docs/workstreams/_common.md. Dev port: 5439.

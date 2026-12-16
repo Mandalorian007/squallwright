@@ -1,4 +1,4 @@
-// Stormwright rules contract (C1 in docs/architecture.md). PM-owned once accepted.
+// Squallwright rules contract (C1 in docs/architecture.md). PM-owned once accepted.
 //
 // Everything here is plain, JSON-serialisable data: no classes, no Map/Set, no undefined-valued
 // keys that matter (absent optional keys are fine), no functions in state. structuredClone of any

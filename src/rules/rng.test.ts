@@ -22,10 +22,10 @@ describe('rng', () => {
   afterEach(() => vi.restoreAllMocks());
 
   test('golden stream is frozen (saves and the Daily Squall depend on it)', () => {
-    expect(hashString('stormwright')).toBe(3944141271);
+    expect(hashString('squallwright')).toBe(1700171354);
     expect(hashString('')).toBe(2166136261);
-    expect(draw(createRng('stormwright'), 4)).toEqual([
-      427158020, 911160487, 3372008055, 3761216280,
+    expect(draw(createRng('squallwright'), 4)).toEqual([
+      4215207775, 3165836679, 3558567237, 4114035991,
     ]);
     expect(draw(createRng(42), 2)).toEqual([1028872839, 2516511472]);
     expect(draw(fork(createRng('p'), 'ai'), 2)).toEqual([2172055058, 2787770671]);
@@ -113,7 +113,7 @@ describe('rng', () => {
   });
 
   test('daily seed is derived from the UTC date only (D-006)', () => {
-    expect(dailySeed('2026-12-15')).toBe('stormwright-daily:v1:2026-12-15');
+    expect(dailySeed('2026-12-15')).toBe('squallwright-daily:v1:2026-12-15');
     expect(() => dailySeed('15/12/2026')).toThrow(RangeError);
     expect(draw(createRng(dailySeed('2026-12-15')), 5)).toEqual(
       draw(createRng(dailySeed('2026-12-15')), 5),

@@ -142,7 +142,7 @@ describe('saving through the controller (C8)', () => {
     const move = firstOf(ctl.legal(), 'move', 'hesper');
     ctl.dispatch(move);
     save.flush();
-    const raw = JSON.parse(storage.getItem('thunderclap:stormwright:run') ?? 'null');
+    const raw = JSON.parse(storage.getItem('thunderclap:squallwright:run') ?? 'null');
     expect(raw.d).toEqual({ version: 1, state: ctl.state });
 
     // A reload: a new store on the same storage, a controller with no initial state.

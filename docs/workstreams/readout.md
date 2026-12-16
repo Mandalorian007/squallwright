@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the readout lane of Stormwright. Playtest feedback, top priority: "map needs to take up
+You are the readout lane of Squallwright. Playtest feedback, top priority: "map needs to take up
 more screen too hard to tap what I want … why can't I see health bars with hit count available
 it's confusing."
 

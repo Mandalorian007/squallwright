@@ -3,7 +3,7 @@ Owns: root config files (`package.json`, `pnpm-lock.yaml`, `tsconfig*.json`, `vi
 Everything else goes under Requests in your log. `src/rules/` belongs to rules-spec and `spikes/` belongs to render-spike: don't create files there.
 Decisions: D-001, D-002, D-003, D-006, D-007, D-008.
 
-**Goal:** a repo where any later lane can clone, `pnpm install`, `pnpm check`, `pnpm dev` and see a booted Stormwright title screen, and where every push to `main` deploys to https://mandalorian007.github.io/stormwright/.
+**Goal:** a repo where any later lane can clone, `pnpm install`, `pnpm check`, `pnpm dev` and see a booted Squallwright title screen, and where every push to `main` deploys to https://mandalorian007.github.io/squallwright/.
 
 **Items**
 1. **Toolchain** (copy and adapt from `~/repos/repos/graveward`; `docs/research/sibling-games.md` lists the files):
@@ -21,13 +21,13 @@ Decisions: D-001, D-002, D-003, D-006, D-007, D-008.
 4. **CI:** add `.github/workflows/pages.yml` (check, build, upload `dist`, deploy), modelled on Graveward's. Pages is already set to the "GitHub Actions" source. Also add `ci.yml` running check and build on pull requests and `ws/*` pushes, if Graveward has an equivalent.
 5. **Boot shell:**
    - `src/main.ts` calls `createGame`, shows a WebGPU-unsupported screen in the game's palette (D-002), and runs a scene stack.
-   - Scenes: `title` (the name "Stormwright" in Big Shoulders Display over a deep-sea `#0c1819` field with a lamp-gold accent, plus a Start button) and an empty `battle` scene placeholder.
+   - Scenes: `title` (the name "Squallwright" in Big Shoulders Display over a deep-sea `#0c1819` field with a lamp-gold accent, plus a Start button) and an empty `battle` scene placeholder.
    - `src/stormwatch/config.ts` exports a hub URL of `null`.
    - Dev routes, inert in production: `?scene=<name>`, `?seed=<n>`, `?situation=<1-9>` (parsed only; the battle lane wires it) and `window.__sw` probe.
    - Folder skeleton with a short README per folder saying who owns it: `src/game/`, `src/scenes/`, `src/scenes/dev/`, `src/render/`, `src/fx/`, `src/ui/`, `src/audio/`, `src/content/`.
 6. **e2e:** one smoke spec that boots, sees the title through the probe, clicks Start and sees the battle scene.
 7. **Docs:** write `docs/engineering.md` (branches, worktrees, merge direction, the definition of done) and `docs/testing.md` (test layers, lock, ports, gate, the SwiftShader caveat), adapted from Graveward's.
-8. **Deploy for real:** push nothing yourself. The PM pushes after merge. Make sure `pnpm build` output passes `check-dist`, and that the built `dist/index.html` opened from a sub-path (`/stormwright/`) loads its assets: test with `vite preview --base` or a static server under a sub-path.
+8. **Deploy for real:** push nothing yourself. The PM pushes after merge. Make sure `pnpm build` output passes `check-dist`, and that the built `dist/index.html` opened from a sub-path (`/squallwright/`) loads its assets: test with `vite preview --base` or a static server under a sub-path.
 
 **Done when:**
 - `pnpm check`, `pnpm build` and the smoke e2e pass (under the lock).
@@ -72,7 +72,7 @@ Decisions: D-001, D-002, D-003, D-006, D-007, D-008.
    - `tests/e2e/{ports,fixtures,helpers}.ts`
    - `tests/e2e/smoke.spec.ts` (10 tests)
 7. **Docs:** `docs/engineering.md` and `docs/testing.md`.
-8. **Deploy check:** `pnpm build` ends in `check-dist`, and `smoke.spec.ts` loads the production build under `/stormwright/`.
+8. **Deploy check:** `pnpm build` ends in `check-dist`, and `smoke.spec.ts` loads the production build under `/squallwright/`.
 
 **How to see it**
 - `NODE_ENV=development pnpm exec vite --port 5401 --strictPort`, then open:
@@ -121,7 +121,7 @@ Decisions: D-001, D-002, D-003, D-006, D-007, D-008.
 - No request leaves the origin; the fixture aborts any that tries.
 - Both fonts load from the origin.
 - Dev routes and `__sw` are inert in the build.
-- The build boots under `/stormwright/`.
+- The build boots under `/squallwright/`.
 - The shared lock queued behind render-spike's measuring run as designed. Its spike copy uses the same lock file.
 - **Scratch merge** of this branch with `ws/rules-spec` (177059a, `src/rules/rng*.ts`) and `ws/render-spike` (35ac822, `spikes/diorama`):
   - The rules files passed the rules tsconfig and boundaries, after the tsconfig split in 13a5723.
@@ -138,7 +138,7 @@ Decisions: D-001, D-002, D-003, D-006, D-007, D-008.
 - A plain `pnpm install` inside `spikes/diorama` will climb to this root workspace once this branch merges. In a scratch copy it installed the game's packages and none of the spike's. `pnpm install --ignore-workspace` installs the spike's own packages correctly. render-spike's current `node_modules` is unaffected until it reinstalls.
 
 **Proposed decisions**
-- **Shared lock across games:** rename the shared lock to `thunderclap-e2e.lock` in all three games: Graveward, Hearthwild (which uses `hearthwild-e2e.lock` today) and Stormwright. One browser at a time per machine, whichever game. Until then Stormwright shares Graveward's file (D-008).
+- **Shared lock across games:** rename the shared lock to `thunderclap-e2e.lock` in all three games: Graveward, Hearthwild (which uses `hearthwild-e2e.lock` today) and Squallwright. One browser at a time per machine, whichever game. Until then Squallwright shares Graveward's file (D-008).
 - **Tonemap:** the shell uses tonemap `none` so the palette reads as written (ACES crushed deep sea to near black). The board and render lane owns the battle's post settings.
 
 **Open issues**

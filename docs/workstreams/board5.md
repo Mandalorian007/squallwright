@@ -2,7 +2,7 @@
 
 ## Brief
 
-You are the board5 lane of Stormwright. Playtest feedback: "map needs to take up more screen, too
+You are the board5 lane of Squallwright. Playtest feedback: "map needs to take up more screen, too
 hard to tap what I want."
 
 - Worktree: `<repo>/.claude/worktrees/board5`, branch `ws/board5`, off `ws/readout`.

@@ -28,7 +28,7 @@ Owns: `src/game/daily/**`, `src/scenes/dev/daily.ts`, `tests/e2e/daily.spec.ts` 
 **What landed**
 - `src/game/daily/date.ts`: UTC date keys (`utcDateKey`, `isDateKey`, `addDays`, `dayIndex`), the squall number (`squallNumber`; #1 is 2026-12-15) and `msUntilNextSquall`.
 - `src/game/daily/setup.ts`: `dailySetup(content, date)`, which turns the date into the map, loadout, the day's weather and a `BattleSetup`.
-- `src/game/daily/record.ts`: the result (`dailyResult`), a per-turn glass tracker (`createGlassTrack`), the record (best result per date, attempts, first-try win), the streaks, and the save slot `thunderclap:stormwright:daily`.
+- `src/game/daily/record.ts`: the result (`dailyResult`), a per-turn glass tracker (`createGlassTrack`), the record (best result per date, attempts, first-try win), the streaks, and the save slot `thunderclap:squallwright:daily`.
 - `src/game/daily/share.ts`: the share text (`shareText`) and `copyText` (`navigator.clipboard`, then a textarea with `execCommand('copy')`, then `'manual'`, which selects the text for the player).
 - `src/game/daily/stormwatch.ts`: `reportDaily` and `dailyPayload`. They stay inert while `STORMWATCH_HUB_URL` is null.
 - `src/game/daily/card.ts`: the result card in the DOM (outcome, turns, glass and houses, the share text, Copy, an optional second button and the streak line). The battle scene can mount it too.
@@ -40,7 +40,7 @@ Owns: `src/game/daily/**`, `src/scenes/dev/daily.ts`, `tests/e2e/daily.spec.ts` 
 
 **Rules of the squall** (proposed as a decision, see below)
 - **The day is the UTC date.** The squall turns over at 00:00 UTC, and the bench shows "next squall in N h".
-- **Map:** drawn from every region's `mapPool`, never a boss map, and only `kind: 'battle'` maps with a turn limit. The pool is sorted by id, then dealt in shuffled cycles seeded by `stormwright-daily:v1:cycle:<n>`. Every map comes up once per cycle, and no map falls on two days running, cycle seams included.
+- **Map:** drawn from every region's `mapPool`, never a boss map, and only `kind: 'battle'` maps with a turn limit. The pool is sorted by id, then dealt in shuffled cycles seeded by `squallwright-daily:v1:cycle:<n>`. Every map comes up once per cycle, and no map falls on two days running, cycle seams included.
 - **Loadout:** a full glass (7/7), and two of the three wrights bring one upgrade each (forked stream `loadout`).
 - **Deck:** the map's deck (or else the region's), plus one extra card of the day's weather. That is a kind already in the deck, never Calm (forked stream `weather`). The enemy pool is the map's, or else the region's.
 - **Seeds:** the battle seed is `dailySeed(date) + '/battle'`. Content and these rules are part of what a seed means: a content change can change past days, so bump `v1` in `dailySeed` when that matters.
@@ -52,7 +52,7 @@ Owns: `src/game/daily/**`, `src/scenes/dev/daily.ts`, `tests/e2e/daily.spec.ts` 
 
 **Share text** (always under 200 UTF-16 units, about 130 in practice; it names no map or tile):
 ```
-Stormwright · Daily Squall #1
+Squallwright · Daily Squall #1
 2026-12-15 · Coast held
 Turns 5/5 · Glass 5/7 · Houses 9/11
 🟩🟩🟧🟩🟧
@@ -78,7 +78,7 @@ dailyResult(daily: Pick<DailySetup,'date'|'mapId'>, battle: BattleState, turnLos
 addResult(record: DailyRecord, result: DailyResult): DailyRecord
 isBetter(a: DailyResult, b: DailyResult): boolean
 streaks(record: DailyRecord, today: string): Streaks   // { played, won, longestPlayed, longestWon }
-createDailySave(opts?: { storage?, debounceMs?, autoFlush? }): DailySave   // thunderclap:stormwright:daily
+createDailySave(opts?: { storage?, debounceMs?, autoFlush? }): DailySave   // thunderclap:squallwright:daily
 readRecord(save: DailySave): DailyRecord
 recordResult(save: DailySave, result: DailyResult): DailyRecord   // adds and flushes
 shareText(result: DailyResult, number: number): string
@@ -100,7 +100,7 @@ mountDailyCard(parent: HTMLElement, opts: { result, number, streaks?, attempts?,
 
 **Assumed / not verified**
 - I did not hand-play a squall in the real battle scene, because that wiring belongs to the battle lane (see Requests).
-- The `stormwright.battle_ended` payload shape is not registered in the Stormwatch manifest yet. The hub rejects unknown keys, so the manifest must list `glass_left`, `daily` and `daily_date`.
+- The `squallwright.battle_ended` payload shape is not registered in the Stormwatch manifest yet. The hub rejects unknown keys, so the manifest must list `glass_left`, `daily` and `daily_date`.
 - I did not measure squall balance. The extra card and two upgrades should keep it close to a normal Reedwater battle. The only bench runs I looked at, 2026-12-16 and 2026-12-20, were bot wins with 5/7 and 2/7 glass left.
 
 **Proposed decisions**
@@ -151,6 +151,6 @@ mountDailyCard(parent: HTMLElement, opts: { result, number, streaks?, attempts?,
    ```
    with `import { dailySetup, squallNumber, utcDateKey } from './game/daily';` and `import { loadContent } from './content';`. Optionally, call `keepSaved(createDailySave())` beside `keepSaved(runSave)`. `recordResult` already flushes, so this is optional. No route registration is needed for `?scene=daily` (main.ts globs `scenes/dev/*.ts`).
 4. **Stormwatch, when the PM turns it on (`src/stormwatch/`, PM-owned):**
-   - Export an emitter, `export function stormwatchEmit(): ((type: string, payload: object) => void) | null`. It returns null while `STORMWATCH_HUB_URL` is null, and otherwise returns `createEvents({ identity: sw.identity, transport: sw.transport }).emit` built on `createStormwatch({ hubUrl, gameId: 'stormwright' })`.
+   - Export an emitter, `export function stormwatchEmit(): ((type: string, payload: object) => void) | null`. It returns null while `STORMWATCH_HUB_URL` is null, and otherwise returns `createEvents({ identity: sw.identity, transport: sw.transport }).emit` built on `createStormwatch({ hubUrl, gameId: 'squallwright' })`.
    - Pass it as `reportDaily(result, stormwatchEmit())`.
-   - Register `stormwright.battle_ended` with `{ won, turns, houses_lost, glass_left, daily?, daily_date? }` in the Stormwatch manifest. That is a cross-repo task and needs the user's OK.
+   - Register `squallwright.battle_ended` with `{ won, turns, houses_lost, glass_left, daily?, daily_date? }` in the Stormwatch manifest. That is a cross-repo task and needs the user's OK.

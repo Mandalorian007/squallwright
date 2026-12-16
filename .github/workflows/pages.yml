@@ -1,6 +1,6 @@
-# Deploy the production build to GitHub Pages (https://<owner>.github.io/stormwright/).
+# Deploy the production build to GitHub Pages (https://<owner>.github.io/squallwright/).
 # Runs on every push to main, and by hand. The build is relative (base: './' in vite.config.ts),
-# so it works from the /stormwright/ sub-path. It bakes "<package.json version>+<short commit>"
+# so it works from the /squallwright/ sub-path. It bakes "<package.json version>+<short commit>"
 # into the title's version stamp (vite.config.ts reads GITHUB_SHA).
 # No secrets; uses the built-in Pages OIDC deploy.
 name: Pages

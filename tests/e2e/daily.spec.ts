@@ -9,7 +9,7 @@ import { expect, test } from './fixtures';
 import { boot, DEV_URL, shot } from './helpers';
 
 const SHARE =
-  /^Stormwright · Daily Squall #\d+\n\d{4}-\d{2}-\d{2} · [A-Z][a-z]+ [a-z]+\nTurns \d+\/\d+ · Glass \d+\/\d+ · Houses \d+\/\d+\n[🟩🟧🟥⬛]+\n[🟨⬛]+$/u;
+  /^Squallwright · Daily Squall #\d+\n\d{4}-\d{2}-\d{2} · [A-Z][a-z]+ [a-z]+\nTurns \d+\/\d+ · Glass \d+\/\d+ · Houses \d+\/\d+\n[🟩🟧🟥⬛]+\n[🟨⬛]+$/u;
 
 for (const [width, height, name] of [
   [844, 390, 'landscape'],

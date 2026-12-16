@@ -55,7 +55,7 @@ const STILL = params.has('still');
 export async function startDiorama(root: HTMLElement): Promise<void> {
   const ctx = await createGame({
     root,
-    title: 'Stormwright render spike: 3D diorama',
+    title: 'Squallwright render spike: 3D diorama',
     input: { bindings: {} },
     design: { width: 1280, height: 720 },
     post: {

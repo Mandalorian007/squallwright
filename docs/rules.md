@@ -1,4 +1,4 @@
-# Stormwright: the exact rules
+# Squallwright: the exact rules
 
 Status: **accepted (D-011), with D-019 to D-026 folded in.** Every choice the design left open is
 listed in [§16 Proposed decisions](#16-proposed-decisions); P-01 to P-40 were accepted as written
@@ -730,7 +730,7 @@ order you play regions in doesn't change what you meet:
 - each battle forks four streams from `createRng(battleSeed)`: `ai`, `weather`, `deck`, `spawn`.
 
 **R-14.6 The Daily Squall** (D-006, D-014) is **one battle, not a run**. The rules' part is small:
-`dailySeed(date)` in `rng.ts` gives `stormwright-daily:v1:YYYY-MM-DD` for a UTC date string (the
+`dailySeed(date)` in `rng.ts` gives `squallwright-daily:v1:YYYY-MM-DD` for a UTC date string (the
 rules never read the clock), and `newBattle` takes the setup. The setup is made outside the rules,
 in `src/game/daily/setup.ts:dailySetup`, from the date and the content alone, with no network:
 

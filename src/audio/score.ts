@@ -918,7 +918,7 @@ function title(): Theme {
     melodyVoice: 'reed',
     melodyGain: 1,
     motifs: [
-      // The Stormwright theme: up to the fifth, a turn, home.
+      // The Squallwright theme: up to the fifth, a turn, home.
       [
         [0, 1],
         [2, 1],

@@ -5,8 +5,8 @@ describe('smoke-live', () => {
   it('defaults to the Pages URL and normalises a given one to a base path', () => {
     expect(parseArgs([]).url).toBe(PAGES_URL);
     expect(parseArgs([]).headless).toBe(false);
-    const o = parseArgs(['http://127.0.0.1:4173/stormwright?x=1#y', '--headless']);
-    expect(o.url).toBe('http://127.0.0.1:4173/stormwright/');
+    const o = parseArgs(['http://127.0.0.1:4173/squallwright?x=1#y', '--headless']);
+    expect(o.url).toBe('http://127.0.0.1:4173/squallwright/');
     expect(o.headless).toBe(true);
     expect(parseArgs(['--expect', 'abc1234']).expect).toBe('abc1234');
     expect(() => parseArgs(['--nope'])).toThrow();

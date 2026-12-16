@@ -37,7 +37,7 @@ The smoke is headed Chromium with WebGPU and only reads the public site. It chec
 
 - the title boots and WebGPU is real;
 - the fonts are bundled;
-- the manifest, icons and apple-touch PNG load under `/stormwright/`;
+- the manifest, icons and apple-touch PNG load under `/squallwright/`;
 - the service worker's scope is the base path;
 - Start reaches a battle (straight in for a first-timer; by the region map and Set out once the tutorial is done);
 - a second visit offline (a reload, then a new tab) still reaches a battle;
@@ -45,13 +45,13 @@ The smoke is headed Chromium with WebGPU and only reads the public site. It chec
 
 `--expect` fails if Pages still serves the old commit. If so, wait a minute and run it again, since the CDN can lag the workflow. Screenshots go to `docs/design/screens/local/ship/` (git-ignored). Look at them.
 
-To smoke another host, pass its URL: `pnpm smoke:live http://127.0.0.1:4173/stormwright/`. Add `--headless` on a machine with no display.
+To smoke another host, pass its URL: `pnpm smoke:live http://127.0.0.1:4173/squallwright/`. Add `--headless` on a machine with no display.
 
 ## 5. Send the playtest message
 
 Send it only after steps 1 to 4 pass. Keep it short and plain:
 
-> Stormwright is up: https://mandalorian007.github.io/stormwright/ (build `<version>`, shown at the title's bottom right).
+> Squallwright is up: https://mandalorian007.github.io/squallwright/ (build `<version>`, shown at the title's bottom right).
 > New this time: <one to three player-facing lines>.
 > Best on a phone held sideways, or a desktop browser with WebGPU. It works offline after the first visit.
 > What would help most: <the one question you want answered>.
