@@ -122,11 +122,30 @@ function offlineWorker(): Plugin {
   };
 }
 
+/**
+ * `vite preview` also serves dist/ under /stormwright/, as GitHub Pages does. A service worker's
+ * own requests (its script, its precache) never pass through a page's routes, so without this a
+ * page opened at /stormwright/ (smoke.spec.ts) would register an HTML fallback as its worker.
+ * Preview only: the dev server and the build are unchanged.
+ */
+function pagesSubPathPreview(): Plugin {
+  const SUB = '/stormwright/';
+  return {
+    name: 'stormwright:pages-sub-path-preview',
+    configurePreviewServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url?.startsWith(SUB)) req.url = req.url.slice(SUB.length - 1);
+        next();
+      });
+    },
+  };
+}
+
 // GitHub Pages serves the game from a sub-path (/stormwright/): every asset URL must be
 // relative (base: './', D-001).
 export default defineConfig({
   base: './',
-  plugins: [webAppManifest(), offlineWorker()],
+  plugins: [webAppManifest(), offlineWorker(), pagesSubPathPreview()],
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __APP_COMMIT__: JSON.stringify(APP_COMMIT),
