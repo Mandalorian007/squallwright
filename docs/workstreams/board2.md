@@ -127,3 +127,56 @@ concurrently; an integrate lane edits `src/scenes/battle.ts` and calls `render.h
 - **PM:** `src/game/engine.ts` still says `maxDpr: 2` for the shell. The board's budget sits
   on top of that through `renderer.setResolution`, so no shell change is needed, but note it
   in D-021's perf line if you keep it.
+
+### 2026-12-15 (later): critic and a11y follow-ups
+
+Main merged at fef6b93, then again at 1530674. All shots below are 844×390 touch at DPR 2 on the dev server, headed WebGPU.
+
+**Landed**
+- **Root cause of the "glowing white X" (critic P1-4).** `transformGeometry` takes a row-major 3×4 matrix, with the translation in the 4th column. `assets.ts` wrote `bar`, `stroke`, `flat`, the ring and the peak column-major, so:
+  - every frame and bracket bar collapsed onto the tile centre and drew as a "+" (an X on screen);
+  - burst and hatch strokes stacked at the centre;
+  - mountains sat half under the board.
+  All are now row-major. Frames, brackets, hatch, rings and mountains draw as designed. `units/build.ts` already used the right format.
+- **Legal tiles (P1-4).**
+  - Reach tiles are an unlit whitewash frame and tint.
+  - Ability targets are an unlit charge tint with a small bone diamond.
+  - Deploy tiles are an unlit tint with a bone frame.
+  - Only the hovered legal tile glows (charge brackets).
+  - Shot: reach tiles now show as square outlines.
+- **Land reads as moss (P1-3).** `T.dry` and `T.dryEdge` are pre-warmed constants against the blue-green moon and ambient.
+  - Sampled ground: #556e4e, #4f694a and #48674c, against moss #56704f (was #004335).
+  - Water stays #001128 to #00252e, so land and water separate.
+  - Wet ground samples about #2c3d1e, well apart from moss. That covers R3's optional "darken wet".
+- **Taps pick the tapped tile's unit (P1-1).** In `index.ts pick()`, a ray that lands on a tile's top with a visible unit on it returns that unit before any other column is considered.
+  - Verified on the real path (`?scene=battle`, Millrace deploy): Osric moved to (3,6), then a tap on Wren's (2,5) selects Wren.
+  - With the new block disabled, the same tap selects nothing.
+  - Taps on (3,5) and (4,5), and 8–10 px above tile centres, also select the right wright.
+- **Select zoom stays inside the HUD-free rect (P1-5, camera half).**
+  - `BoardCamera.focusCap()`: on each axis the HUD hems in (side rails in landscape, strips in portrait), the auto-focus zoom stops where the board's box still fits.
+  - `clampPan` keeps a board that fits inside the rect.
+  - Pinch can still zoom past the cap.
+  - At 844×390 the selected board spans CSS x ≈ 222–690, inside the rails. Portrait still zooms 1.5× (no HUD at the sides).
+  - The banner half of P1-5 was the camera `topBand` from the first log.
+- **Lob arc (P1-8).** A dashed signal parabola from the spitter to the target tile: 3-dot dashes, 5-dot period, creeping toward the target. The apex is lowered so the fall reads past a roof. It ends on the tile's dashed frame. Shots: s5 and s6.
+- **a11y R1.**
+  1. A threatened house gets a signal target over its roof: a ring of radius 0.25 with four ticks, upright and turned to the camera's yaw, with a darker outline-colour edge behind it.
+  2. The signal fill under a house is dropped; the frame stays.
+  3. Intent frames are dashed (`assets.dashFrame`: dash 1/6, gap 1/12, open corners).
+  4. Spawn rings have a centre diamond.
+  5. Chain previews are a zigzag (`assets.zigzag`, 8 legs, amplitude 0.045, about 3 px).
+- **a11y R4.** Under `prefersReducedMotion()` (subscribed with `onReducedMotion`), the camera snaps to its goals (`cam.snap`) and house shake is 0 (`terrain.motion`). The hit flash stays.
+- **Perf.**
+  - The units `render` and `update` loops use indexed loops in place of `for…of`.
+  - Heap sampling (256 B interval, s6, 4 s): units `render` went from 5.3 to under 0.8 KB a frame, and `step` is 1.9 KB.
+  - Units total is about 2.7 KB a frame (perf lane measured 14–20 KB). Battle total is 30.1 → 25.2 KB a frame.
+
+**Not done**
+- Critic P1-6 (a cutaway or fade for units behind houses and wrights).
+- R3's ripple alpha: the ripples are fx2's (`src/fx/overlays.ts`).
+
+**Requests**
+- **fx2:**
+  - Wet ripple alpha ≥ 35% or size ≥ 40% of the tile (a11y R3).
+  - `Math.hypot` in `src/fx/draw.ts:92,95`, `arcs.ts:74` and `particles.ts:210` runs per frame. It is about 2.8 KB a frame of the battle's allocations; `Math.sqrt(dx*dx + …)` does not allocate.
+- **a11y:** re-run `cvd-battle-s3.png`. The threatened houses now carry the target glyph.
