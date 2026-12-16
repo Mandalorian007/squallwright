@@ -66,7 +66,7 @@ River chain from a bolt at (2,1): (2,1) → (1,1),(2,2) → (2,3) → (3,3) → 
 |---|---|---|---|
 | Bolt the river now | bad | S bolts (2,1); the chain hits B1, B2, B3 and F. | Three kills, but the Frostwarden drops to 1 HP. |
 | **Draft her out, then bolt** | **best** | G drafts F to (3,2); S bolts the river; F keeps her action. | 3 kills, no damage, and the Frostwarden still has her action. |
-| Ice the river to shield her | bad | F ices (2,2); the bolt only reaches B1; B2 and B3 hit houses. | 1 kill, glass −2. |
+| Ice the river to shield her | bad | F → (3,2) then Rime (2,2); the bolt only reaches B1; B2 and B3 hit houses. | 1 kill, glass −2. |
 
 ### 3. The Siphon drinks the bolt (Enemy types · Siphon)
 Turn 3 / 5 · glass 5 · Almanac: Calm
@@ -113,7 +113,7 @@ Units: S(2,0) · G(1,3) · F(1,2) · B1 beetle (2,3) m:(0,1) · B2 beetle (4,3) 
 |---|---|---|---|
 | **Bolt the west beetle** | **best** | S bolts B1. Weather: G → (2,3), B2 → (5,3) and falls. | 2 kills, no damage. |
 | Gust the whole row east | bad | G gusts row 3 east: B2 falls, B1 → (3,3). Weather: G → (2,3), B1 → (4,3), which is over the east house. | 1 kill, glass −1. |
-| Freeze the west beetle | bad | F freezes B1. Weather: B2 falls; G bumps into the ice block (G −1). B1 skips its attack. | 1 kill, Galewright −1, frozen beetle survives. |
+| Freeze the west beetle | bad | F → (2,2) then freeze B1. Weather: B2 falls; G bumps into the ice block (G −1). B1 skips its attack. | 1 kill, Galewright −1, frozen beetle survives. |
 
 ### 5. Let the frost lock them (Forecast · frost)
 Turn 4 / 5 · glass 4 · Almanac: Frost (river (1..4, 2) freezes)
@@ -137,7 +137,7 @@ Units: S(4,0) · G(1,0) · F(5,1) · B1 beetle (1,3) m:(0,1) · B2 beetle (4,3) 
 | **Draft, bolt, freeze** | **best** | G drafts B1 to (1,2); S bolts B2; F freezes P; the frost freezes B1. | Every attack stopped, 1 kill. |
 
 ### 6. Soaked ground (Forecast · rain)
-Turn 3 / 5 · glass 5 · Almanac: last turn's rain left row 3 wet
+Turn 3 / 5 · glass 5 · Almanac: Calm · last turn's rain left row 3 wet
 
 Two beetles stand on the wet row, a spitter is aimed at the middle house, and your Frostwarden is standing on the wet row too.
 
@@ -181,7 +181,7 @@ Units: S(3,0) · G(4,2) · F(0,3) · H shellback (1,3) 3HP m:(0,1) · B beetle (
 |---|---|---|---|
 | Take the kills | bad | S bolts B; F freezes H; P's shell lands. | A kill that's worth nothing, finishes on glass 1. |
 | Shove the beetle down | bad | S bolts P; F freezes H; G → (3,2) and gusts B down: it bumps the house (−1), then B attacks it again. | Glass hits 0. |
-| **Shove the beetle sideways** | **best** | S bolts P; F freezes H; G → (4,3) and gusts west: B → (2,3), stopped by the braced H. B swings at grass. | Glass holds at 2: battle won. |
+| **Shove the beetle sideways** | **best** | S bolts P; F freezes H; G → (4,3) and gusts west: B → (2,3), next to the braced H. B swings at grass. | Glass holds at 2: battle won. |
 
 ---
 
@@ -189,7 +189,7 @@ Units: S(3,0) · G(4,2) · F(0,3) · H shellback (1,3) 3HP m:(0,1) · B beetle (
 *The Maelstrom rewrites positioning for everyone, its own minions included.*
 
 ### 8. The Maelstrom pulls (Boss · pull)
-Boss · turn 3 · glass 4 · the boss pulls adjacent units in
+Boss · turn 3 · glass 4 · Almanac: Calm · the boss pulls adjacent units in
 
 The Maelstrom is down to 3 of 8. At the start of the enemy turn it drags every adjacent unit (the ring around its 2×2 mouth) into its mouth, wrights and Drowned alike. Your Galewright is on the edge, and one beetle is out of its reach.
 
@@ -215,7 +215,7 @@ Units: S(5,3) · G(1,2) · F(0,4) · M Maelstrom (center 2.5,2.5) 3/8 HP, pull �
 *Build. The same turn plays out differently with each upgrade.*
 
 ### 9. Same turn, three upgrades (Build · upgrades)
-Next battle · glass 5 · pick one upgrade
+Next battle · glass 5 · Almanac: Calm · pick one upgrade
 
 You have one charge core to spend before the next region, where the rivers are broken into short pools. Each upgrade plays this opening turn differently.
 
