@@ -274,4 +274,25 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
     }
     throw new Error('no kill preview found');
   });
+
+  it("drops a Drowned's intent the moment it dies, not after its death plays out (ux10)", () => {
+    for (const st of states()) {
+      const { model, draw } = rig(st);
+      const u = model.units.find((v) => v.side === 'drowned' && v.intent && !v.frozen && !v.gone);
+      if (!u) continue;
+      const live = draw().length;
+      const intent = u.intent;
+      u.intent = null;
+      const none = draw().length;
+      if (none >= live) continue;
+      u.intent = intent;
+      u.hp = 0;
+      expect(draw().length).toBe(none);
+      u.hp = 1;
+      u.pose = 'die';
+      expect(draw().length).toBe(none);
+      return;
+    }
+    throw new Error('no live intent found');
+  });
 });

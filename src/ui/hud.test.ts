@@ -12,6 +12,7 @@ import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
 import { firstRunBattle } from '../scenes/flow';
 import {
+  aimedShort,
   bannerSeconds,
   createHud,
   HUD_PARTS,
@@ -529,6 +530,29 @@ describe('HUD', () => {
     expect(extras.map((e) => e.kind)).toContain('continue');
   });
 
+  it('holds the glass through the win banner; the reward screen shows the mend (ux10)', () => {
+    const rules = createRules(loadContent());
+    state = structuredClone(
+      rules.applyAction(firstRunBattle(rules, 'seed-12'), { type: 'confirmDeploy' }).state,
+    );
+    make();
+    const b = state.battle!;
+    const run = state.run!;
+    b.glass = b.glassMax - 1;
+    b.phase = 'won';
+    run.stage = 'reward';
+    run.glass = b.glassMax;
+    hud.play(
+      [
+        { type: 'battleWon', reason: 'cleared' },
+        { type: 'glassRestored', glassBefore: b.glass, glassAfter: b.glassMax },
+      ] as GameEvent[],
+      state,
+    );
+    hud.sync(state);
+    expect(q('.sw-glass__num')?.textContent).toBe(`${b.glassMax - 1}/${b.glassMax}`);
+  });
+
   it('an action that cracks the glass now hollows those marks and says so first (truth6)', () => {
     const rules = createRules(loadContent());
     const run = firstRunBattle(rules, 'seed-12');
@@ -730,5 +754,14 @@ describe('HUD', () => {
     expect(insp?.getAttribute('data-wright')).toBe('wren');
     expect(insp?.textContent).toContain(c.abilities.bolt?.effect ?? '?');
     expect(insp?.textContent).toContain(c.upgrades.arc?.effect ?? '?');
+  });
+});
+
+describe('an armed ability says its numbers once (ux10, critic9)', () => {
+  it('drops the hit the stat line already gives', () => {
+    expect(aimedShort('draft')).toBe('Pulls 2 tiles');
+    expect(aimedShort('gust')).toBe('Pushes 1 tile');
+    expect(aimedShort('rime')).toBe('Freezes');
+    expect(aimedShort('bolt')).toBe('Bolt a tile and its water');
   });
 });

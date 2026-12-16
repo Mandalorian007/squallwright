@@ -343,6 +343,16 @@ function abilityStat(a: AbilityId): string {
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
+/**
+ * The short line under an armed ability's numbers, less what the numbers already say (ux10,
+ * critic9: Draft read "Hits 1 · range 2–4 / Hits 1, pulls 2 tiles"). "Pulls 2 tiles".
+ */
+export function aimedShort(a: AbilityId): string {
+  const s = ABILITY_SHORT[a];
+  const rest = s.replace(/^hits (for )?\d+(,| and)\s*/i, '');
+  return rest === s ? s : rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
 export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const audio = opts.audio ?? null;
   const settings = openSettings(opts.storage);
@@ -1296,7 +1306,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     attr(
       almanac,
       'aria-label',
-      c ? `Almanac: ${WEATHER_NAME[c.kind]}, ${bandLabel(c).toLowerCase()}. Tap for more.` : 'Almanac',
+      c
+        ? `Almanac: ${WEATHER_NAME[c.kind]}, ${bandLabel(c).toLowerCase()}. Tap for more.`
+        : 'Almanac',
     );
   }
 
@@ -1307,7 +1319,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       glassMarks.append(m);
     }
     // A won battle's glass is the run's, mended (critic C16: the panel said 3/7, this said 2/7).
-    const held = b.phase === 'won' && game?.run ? game.run.glass : b.glass;
+    // A run's win that goes on to the reward screen holds the battle's glass through the banner:
+    // the mend is the reward screen's to show ("Glass mended +1"; ux10, critic9: 7/7 early).
+    const held =
+      b.phase === 'won' && game?.run && game.run.stage !== 'reward' ? game.run.glass : b.glass;
     const n = glassShown < 0 ? held : glassShown;
     // A previewed action that cracks the glass on Confirm (truth6): the marks it will take blink
     // hollow while the preview is up, from the same preview run as the readout's "Costs 1 glass".
@@ -1497,9 +1512,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
               : abilityNeed(a)
             : readyAfter
               ? 'After this move: ready'
-              : !aiming && (layout.formFactor === 'desktop' || layout.formFactor === 'tablet')
-                ? ABILITY_TEXT[a]
-                : ABILITY_SHORT[a],
+              : aiming
+                ? aimedShort(a)
+                : layout.formFactor === 'desktop' || layout.formFactor === 'tablet'
+                  ? ABILITY_TEXT[a]
+                  : ABILITY_SHORT[a],
       );
       text(
         btn.tip,
@@ -2165,6 +2182,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           }
           case 'glassRestored': {
             mended += e.glassAfter - e.glassBefore;
+            // Held for the reward screen's reveal (see renderGlass).
+            if (result?.outcome === 'won' && state.run?.stage === 'reward') break;
             glassShown = e.glassAfter;
             const m = marks[e.glassAfter - 1];
             if (m) {

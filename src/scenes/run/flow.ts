@@ -386,7 +386,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (readPage && r.page) return pageScreen(r);
     const center = el('div', 'sw-run__center sw-run__in');
     center.dataset.testid = 'run-reward';
-    center.append(el('p', 'sw-run__eyebrow', r.kind === 'battle' ? 'Battle won' : 'Boss beaten'));
+    center.append(el('p', 'sw-run__eyebrow', r.why));
     center.append(el('h2', 'sw-run__h', `${r.mapName} holds`));
     const mend = el('div', 'sw-run__mend');
     mend.append(meter(r.glassAfter, r.glassMax, r.glassBefore, true));

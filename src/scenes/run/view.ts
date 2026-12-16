@@ -9,6 +9,7 @@ import { type ContentPack, recordPage } from '../../content';
 import { MEND_CORE } from '../../rules/run';
 import type {
   Action,
+  BattleResult,
   BattleStats,
   GameState,
   RegionId,
@@ -164,6 +165,8 @@ export interface RewardView {
   mapName: string;
   regionName: string | null;
   kind: 'battle' | 'boss' | 'final';
+  /** Why the battle was won, for the eyebrow ("Shore cleared"; ux10, critic9). */
+  why: string;
   /** The glass as the battle ended, and after the win's mending. */
   glassBefore: number;
   glassAfter: number;
@@ -181,6 +184,24 @@ export interface RewardView {
   page: { region: RegionId; number: number; of: number; page: StoryPage } | null;
   /** Where Continue leads, in words. */
   next: string;
+}
+
+/** The reward eyebrow: why the battle was won, in plain words. */
+export function winWhy(result: BattleResult | null, boss: boolean): string {
+  const reason = result && result.outcome === 'won' ? result.reason : null;
+  if (boss && reason !== 'engineBroken') return 'Boss beaten';
+  switch (reason) {
+    case 'shoreCleared':
+      return 'Shore cleared';
+    case 'survived':
+      return 'Held to the last turn';
+    case 'bossDefeated':
+      return 'Boss beaten';
+    case 'engineBroken':
+      return 'Engine broken';
+    default:
+      return boss ? 'Boss beaten' : 'Battle won';
+  }
 }
 
 export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
@@ -205,6 +226,7 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
     mapName: map?.name ?? b.mapId,
     regionName: region ? regionName(c, region) : null,
     kind: b.kind,
+    why: winWhy(b.result, boss),
     glassBefore: Math.min(b.glass, run.glass),
     glassAfter: run.glass,
     glassMax: run.glassMax,

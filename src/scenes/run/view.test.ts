@@ -4,7 +4,7 @@ import { createController } from '../../game/controller';
 import { createRules } from '../../rules';
 import type { Action } from '../../rules/types';
 import { finishBattle, runContent } from './testing';
-import { coreChoicesOf, progressOf, regionsOf, rewardOf, screenOf, totalsOf } from './view';
+import { coreChoicesOf, progressOf, regionsOf, rewardOf, screenOf, totalsOf, winWhy } from './view';
 
 function makeRun(seed = 'run-flow-test') {
   const content = runContent();
@@ -176,5 +176,14 @@ describe('run screens on the real rules', () => {
     expect(ctl.state.battle?.phase).toBe('lost');
     expect(screenOf(ctl.state)).toBe('lost');
     expect(ctl.state.battle?.result).toEqual({ outcome: 'lost', reason: 'glassEmpty' });
+  });
+});
+
+describe('the reward says why the battle was won (ux10, critic9)', () => {
+  it('names the win', () => {
+    expect(winWhy({ outcome: 'won', reason: 'shoreCleared' }, false)).toBe('Shore cleared');
+    expect(winWhy({ outcome: 'won', reason: 'survived' }, false)).toBe('Held to the last turn');
+    expect(winWhy({ outcome: 'won', reason: 'bossDefeated' }, true)).toBe('Boss beaten');
+    expect(winWhy(null, false)).toBe('Battle won');
   });
 });

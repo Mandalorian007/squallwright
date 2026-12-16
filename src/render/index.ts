@@ -464,6 +464,10 @@ export function createRender(ctx: SwCtx): BoardView {
   };
   // Health pips over every unit's head (readout): a DOM layer under the HUD.
   const headBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
+  // Preview glyphs hang over the same head, past the plate (ux10).
+  const glyphBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
+  overlays.headOf = (u) =>
+    unitBox(u, glyphBox) ? Math.max(0.4, glyphBox.y1 - feetAt(u) - u.lift) : 1;
   const health = new HealthPips(ctx.ui.layers.layout, (u, out) => {
     if (!unitBox(u, headBox)) return false;
     cam.toScreen(headBox.cx, headBox.y1, headBox.cz, out);

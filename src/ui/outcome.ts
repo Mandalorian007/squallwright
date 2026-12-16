@@ -126,8 +126,7 @@ export function outcomeParts(
     if (bump) {
       const how = bumpShattered.has(id) && !friend(id) ? 'bumps and shatters' : 'bumps';
       out.push({ text: `${who} ${how}, takes ${bump}`, tone: tone(id) });
-    }
-    else if (!dir && edged.has(id)) {
+    } else if (!dir && edged.has(id)) {
       out.push({ text: `${who} is at the edge`, tone: 'plain' });
       stuck++;
     }
