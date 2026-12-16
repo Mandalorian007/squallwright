@@ -240,23 +240,21 @@ export class BoardCamera {
   }
 
   /**
-   * The largest zoom (>= 1) at which the board's box stays inside the free rect on each axis
-   * the HUD hems in: a rail at the side (landscape) or a strip above or below (portrait). The
-   * select focus stops there (critic P1-5); a pinch may go further on purpose. Where the land
+   * The largest zoom (>= 1) at which the board's box stays inside the free rect on both
+   * axes. The select focus stops there (critic P1-5); a pinch may go further on purpose. Where the land
    * already fills that space the cap is 1: a zoom of a few percent only moves tiles under the
    * finger.
    */
   focusCap(): number {
     if (this.u0 <= 0 || this.fw <= 0) return MAX_ZOOM;
-    const HEM = 8;
-    let z = MAX_ZOOM;
-    if (this.fx > HEM || this.cw - this.fx - this.fw > HEM) {
-      z = Math.min(z, (this.fw * this.u0) / this.bw);
-    }
-    if (this.fy > HEM || this.ch - this.fy - this.fh > HEM) {
-      const land = this.bh - (this.boxTop - this.landTop);
-      z = Math.min(z, (Math.max(1, this.fh - this.topBand) * this.u0) / Math.max(1e-6, land));
-    }
+    // Both axes always bind: a side of the free rect that is the screen's own edge (portrait)
+    // crops the board just as a rail would cover it. The whole board staying visible wins.
+    const land = this.bh - (this.boxTop - this.landTop);
+    const z = Math.min(
+      MAX_ZOOM,
+      (this.fw * this.u0) / this.bw,
+      (Math.max(1, this.fh - this.topBand) * this.u0) / Math.max(1e-6, land),
+    );
     return z < FOCUS_MIN ? MIN_ZOOM : z;
   }
 

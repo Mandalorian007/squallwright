@@ -45,6 +45,10 @@ pips and preview marks; headed screenshots at 844×390 and 390×844 read cold; m
   - The pan clamp uses the same fixed margins. `focusCap()` returns 1 when the select focus
     would zoom less than 12%, so selecting a unit no longer nudges a board that already fills
     its space.
+  - `focusCap()` now caps by width and height always. It used to skip an axis whose free-rect
+    side was the screen's own edge, so in portrait the select zoom cropped the board's sides
+    (found by input3: Hesper and a house half off screen in situation 1). In portrait the select
+    zoom is now a no-op; the whole board stays visible. Pinch still zooms.
 - `src/render/index.ts` (small edits):
   - The step-banner band is reserved only in phone portrait. With rails (landscape, tablet,
     desktop) the banner sits in the HUD's own top band, outside the free rect, and the old code

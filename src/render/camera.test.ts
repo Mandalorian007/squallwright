@@ -82,5 +82,7 @@ describe('BoardCamera fit', () => {
   it('the select focus does not move a board that already fills its space', () => {
     const { cam } = fitted(CASES[0]);
     expect(cam.focusCap()).toBe(1);
+    // Portrait: the free rect's sides are the screen's edges, and the cap still holds (input3).
+    expect(fitted(CASES[3]).cam.focusCap()).toBe(1);
   });
 });
