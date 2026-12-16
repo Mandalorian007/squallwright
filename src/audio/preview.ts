@@ -539,3 +539,20 @@ export async function wholeStemTask(theme: ThemeId): Promise<number> {
   }
   return worst;
 }
+
+/**
+ * The same measure for the way the game renders now: the longest synchronous task (ms) of
+ * rendering a theme's stems chunk by chunk (`stemChunks`, as `renderChunked` does).
+ */
+export async function chunkedStemTask(theme: ThemeId): Promise<number> {
+  let worst = 0;
+  for (const s of themeStems(THEMES[theme])) {
+    for (const ch of stemChunks(s.spec)) {
+      const t = performance.now();
+      const p = renderSound(ch.spec);
+      worst = Math.max(worst, performance.now() - t);
+      await p;
+    }
+  }
+  return worst;
+}

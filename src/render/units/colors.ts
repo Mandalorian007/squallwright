@@ -28,6 +28,10 @@ export const UNIT_HEX = {
   wren: '#f2d98c',
   osric: '#cfeee2',
   hesper: '#a8e1ff',
+  // The wrights' identity colours (palette): materials, never lights. The x-ray rim uses them.
+  idWren: PALETTE.wren,
+  idOsric: PALETTE.osric,
+  idHesper: PALETTE.hesper,
   // Material tones from the model notes, muted.
   mustard: '#c9a04a',
   mustardDark: '#8f6f2c',

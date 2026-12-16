@@ -30,7 +30,7 @@ import { fitFrame } from './frame';
 import { HealthPips } from './health';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
-import { Occlusion, type UnitBox } from './occlusion';
+import { Occlusion, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
 import { Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
@@ -756,8 +756,14 @@ export function createRender(ctx: SwCtx): BoardView {
       if (model.w > 0) {
         occl.enabled = seeTo === 0;
         occl.update(dt, cam.currentPitch, unitBox, overlays.cueTiles);
-        // Model units: `occl.unitFade[i]` is ready for a `units.setFade(id, alpha)` (alpha
-        // 1 - f * (1 - UNIT_FADE_ALPHA)); units/** is the units lane's (board3 log, Requests).
+        // Model units ghost by the same fade (units3's `setFade`, which eases to it); solid
+        // again when occlusion is off. Units with no model are skipped by `setFade` itself.
+        const on = occl.enabled;
+        for (let i = 0; i < model.units.length; i++) {
+          const u = model.units[i]!;
+          const f = on && i < occl.unitFade.length ? occl.unitFade[i]! : 0;
+          units.setFade(u.id, 1 - f * (1 - UNIT_FADE_ALPHA));
+        }
       }
     },
 

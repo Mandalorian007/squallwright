@@ -34,6 +34,9 @@
  *   chainPoint(id, out: number[3], end?: 'fore' | 'aft'): boolean; // where a drag chain leaves
  *   chainPointToward(id, dx, dz, out: number[3]): boolean; // the Anchor's chain end facing (dx, dz)
  *   silhouette: boolean;                             // solid black, no glow (dev)
+ *   xray: boolean;                                   // hidden units show through (default on)
+ *   setXray(id: string, on: boolean): void;          // leave one unit out of the x-ray
+ *   setFade(id: string, alpha: number): void;        // ghost a unit that hides another (1 = solid)
  *   readonly drawCalls: number;                      // batches issued last render
  *   readonly triangles: number;                      // triangles issued last render
  *   update(dt: number): void;
@@ -60,11 +63,12 @@ import {
   writeInstanceParams,
 } from '@thunderclap-engine/engine/render';
 import { motionScale, onReducedMotion } from '../../game/a11y/motion';
-import { AFFINE_FLOATS, affine, mul, pivotTrs, trs } from './affine';
+import { AFFINE_FLOATS, affine, jointLocal, mul, trsFrom } from './affine';
 import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
 import { buildKinds, isBigKind, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
+import { createXray } from './xray';
 
 export { ANCHOR_CHAIN_POINT, ANCHOR_CHAIN_POINTS } from './bosses';
 export {
@@ -148,6 +152,21 @@ export interface UnitModels {
    */
   chainPointToward(id: string, dx: number, dz: number, out: number[]): boolean;
   silhouette: boolean;
+  /**
+   * Draw a flat, matte silhouette of every unit where something nearer the camera hides it
+   * (critic2 C10; see `xray.ts`). Default true. The test is per pixel on the GPU, so a unit in
+   * the open draws nothing extra.
+   */
+  xray: boolean;
+  /** Leave one unit out of the x-ray (a ghost, a preview, a unit the board fades). Default on. */
+  setXray(id: string, on: boolean): void;
+  /**
+   * Ghost a unit that stands in front of something the player needs to see (the board's
+   * occlusion fade). `alpha` 1 is solid (the default), lower lets the scene show through; the
+   * unit eases to it over about a fifth of a second. A ghosted unit is drawn blended, without
+   * depth, so what it hides is seen through it and is not x-rayed.
+   */
+  setFade(id: string, alpha: number): void;
   readonly drawCalls: number;
   readonly triangles: number;
   update(dt: number): void;
@@ -224,6 +243,11 @@ interface Rec {
   woundK: number;
   /** The shared clock as this unit last saw it (it stops while the unit is frozen). */
   world: number;
+  /** Shown through whatever hides it. */
+  xray: boolean;
+  /** Opacity now and where it is easing to (`setFade`). */
+  fade: number;
+  fadeTo: number;
   // Per-frame output.
   root: Float32Array;
   joints: Float32Array;
@@ -241,10 +265,12 @@ interface Group {
   matrices: Float32Array;
   params: Float32Array;
   count: number;
+  /** The same group for ghosted units (`setFade`), drawn blended. */
+  ghost: { matrices: Float32Array; params: Float32Array; count: number };
 }
 
 const ease = (k: number) => k * k * (3 - 2 * k);
-const clamp01 = (k: number) => (k < 0 ? 0 : Math.min(k, 1));
+
 const STYLE_CODE: Record<MoveStyle, number> = { walk: 0, slide: 1, fall: 2 };
 const CODE_STYLE: readonly MoveStyle[] = ['walk', 'slide', 'fall'];
 
@@ -279,6 +305,15 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     alphaMode: 'blend',
   });
 
+  /** Ghosted units (`setFade`): the same matte surface, blended. */
+  const ghost: Material = createStandardMaterial(renderer, {
+    label: 'units-ghost',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 0.82,
+    metallic: 0,
+    alphaMode: 'blend',
+  });
+
   const groups: Record<ModelKind, Group[]> = {} as Record<ModelKind, Group[]>;
   const meshes: Mesh[] = [];
   for (const kind of MODEL_KINDS) {
@@ -294,6 +329,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         matrices: new Float32Array(cap * AFFINE_FLOATS),
         params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
         count: 0,
+        ghost: {
+          matrices: new Float32Array(cap * AFFINE_FLOATS),
+          params: new Float32Array(cap * INSTANCE_PARAM_FLOATS),
+          count: 0,
+        },
       };
     });
   }
@@ -322,7 +362,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   };
 
   // The shared clock and the motion scale (reduced motion cuts shared sways).
-  let clock = 0;
+  // Kept in an array, with the step's dt: a closure number or a number argument is boxed on
+  // every write or call, an array element is not.
+  const tick = new Float64Array(2);
+  const CLOCK = 0;
+  const DT = 1;
   let motion = motionScale(0);
   const offMotion = onReducedMotion((on) => {
     motion = on ? 0 : 1;
@@ -346,6 +390,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   const mireP: InstanceParams = { tint: [1, 1, 1, 1], emissive: 0, castShadow: false };
   const tmp = affine();
   const tmp2 = affine();
+  /** The root transform's nine arguments (see `trsFrom`). */
+  const rootArgs = new Float64Array(9);
+  /** A unit's x-ray box (see `Xray.add`). */
+  const xbox = new Float32Array(5);
 
   const get = (id: string): Rec => {
     const r = recs.get(id);
@@ -353,8 +401,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     return r;
   };
 
+  const xray = createXray(renderer, kinds, cap);
+
   const api: UnitModels = {
     silhouette: false,
+    xray: true,
     drawCalls: 0,
     triangles: 0,
 
@@ -408,7 +459,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         mireK: 0,
         chargeK: 0,
         woundK: 0,
-        world: clock,
+        world: tick[CLOCK]!,
+        xray: true,
+        fade: 1,
+        fadeTo: 1,
         root: affine(),
         joints: new Float32Array(n * AFFINE_FLOATS),
         local: affine(),
@@ -569,6 +623,15 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       get(id).marching = on;
     },
 
+    setXray(id, on) {
+      get(id).xray = on;
+    },
+
+    setFade(id, alpha) {
+      const r = recs.get(id);
+      if (r) r.fadeTo = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+    },
+
     busy(id) {
       const r = get(id);
       return r.moving || r.act >= 0 || r.hit >= 0 || (r.die >= 0 && !r.dead);
@@ -594,7 +657,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (!r || !l || !r.placed || r.dead) return 0;
       const m = r.joints;
       const o = l.joint * AFFINE_FLOATS;
-      const [lx, ly, lz] = l.at;
+      const lx = l.at[0];
+      const ly = l.at[1];
+      const lz = l.at[2];
       out[0] = m[o]! * lx + m[o + 1]! * ly + m[o + 2]! * lz + m[o + 3]!;
       out[1] = m[o + 4]! * lx + m[o + 5]! * ly + m[o + 6]! * lz + m[o + 7]!;
       out[2] = m[o + 8]! * lx + m[o + 9]! * ly + m[o + 10]! * lz + m[o + 11]!;
@@ -609,7 +674,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (!r || !c || !r.placed || r.dead) return false;
       const m = r.joints;
       const o = c.joint * AFFINE_FLOATS;
-      const [lx, ly, lz] = c.at;
+      const lx = c.at[0];
+      const ly = c.at[1];
+      const lz = c.at[2];
       out[0] = m[o]! * lx + m[o + 1]! * ly + m[o + 2]! * lz + m[o + 3]!;
       out[1] = m[o + 4]! * lx + m[o + 5]! * ly + m[o + 6]! * lz + m[o + 7]!;
       out[2] = m[o + 8]! * lx + m[o + 9]! * ly + m[o + 10]! * lz + m[o + 11]!;
@@ -638,8 +705,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
 
     update(dt) {
       const d = Math.min(dt, 0.1);
-      clock += d;
-      for (let i = 0; i < live.length; i++) step(live[i]!, d);
+      tick[CLOCK] = tick[CLOCK]! + d;
+      tick[DT] = d;
+      for (let i = 0; i < live.length; i++) step(live[i]!);
     },
 
     render(frame) {
@@ -648,11 +716,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       // Indexed loops throughout: for-of iterators cost ~5 KB a frame here (perf lane).
       for (let ki = 0; ki < MODEL_KINDS.length; ki++) {
         const gl = groups[MODEL_KINDS[ki]!];
-        for (let gi = 0; gi < gl.length; gi++) gl[gi]!.count = 0;
+        for (let gi = 0; gi < gl.length; gi++) {
+          gl[gi]!.count = 0;
+          gl[gi]!.ghost.count = 0;
+        }
       }
       shell.count = 0;
       mire.count = 0;
       const sil = api.silhouette;
+      const seeThrough = api.xray && !sil;
+      xray.begin();
       for (let li = 0; li < live.length; li++) {
         const r = live[li]!;
         if (!r.placed || r.dead) continue;
@@ -669,22 +742,47 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           tint[1] = (1 - 0.12 * f) * (1 + flash * 0.9);
           tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
         }
-        tint[3] = 1;
+        // A ghosted unit goes to its groups' blended batches (never in the silhouette view).
+        const ghosted = !sil && r.fade < 0.995;
+        tint[3] = ghosted ? r.fade : 1;
         for (let gi = 0; gi < gs.length; gi++) {
           const g = gs[gi]!;
-          const i = g.count++;
+          const b = ghosted ? g.ghost : g;
+          const i = b.count++;
           for (let k = 0; k < AFFINE_FLOATS; k++) {
-            g.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
+            b.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
           }
-          ip.emissive = sil || g.power === 0 ? 0 : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f);
-          writeInstanceParams(g.params, i * INSTANCE_PARAM_FLOATS, ip);
+          ip.emissive =
+            sil || g.power === 0
+              ? 0
+              : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f) * (ghosted ? r.fade : 1);
+          writeInstanceParams(b.params, i * INSTANCE_PARAM_FLOATS, ip);
         }
         const e = r.spec.extent;
+        // The x-ray: standing units only (not one dying or going over the edge). Its box is the
+        // unit's tile column, a hair inside the tile so a bank or a wall on the edge counts.
+        if (seeThrough && r.xray && !ghosted && r.die < 0 && r.fall === 0) {
+          xbox[0] = r.x;
+          xbox[1] = r.z;
+          xbox[2] = r.y + Math.min(0, e.minY) - 0.05;
+          xbox[3] = r.y + e.maxY + 0.12;
+          xbox[4] = Math.min(e.radius, isBigKind(r.kind) ? 1 : 0.5) - 0.015;
+          xray.add(r.kind, r.joints, xbox);
+        }
         if (f > 0.01) {
           const w = Math.min(e.radius * 2 + 0.12, isBigKind(r.kind) ? 2 : 1.05);
           const h = (e.maxY - Math.max(0, e.minY)) * 1.08 + 0.06;
           const s = 0.6 + 0.4 * f;
-          trs(tmp, r.x, r.y + h * 0.5 * s - 0.02, r.z, 0, r.yaw + 0.4, 0, w * s, h * s, w * s);
+          rootArgs[0] = r.x;
+          rootArgs[1] = r.y + h * 0.5 * s - 0.02;
+          rootArgs[2] = r.z;
+          rootArgs[3] = 0;
+          rootArgs[4] = r.yaw + 0.4;
+          rootArgs[5] = 0;
+          rootArgs[6] = w * s;
+          rootArgs[7] = h * s;
+          rootArgs[8] = w * s;
+          trsFrom(tmp, rootArgs);
           shell.matrices.set(tmp, shell.count * AFFINE_FLOATS);
           shellTint[3] = sil ? 0 : 0.42 * f;
           shellP.emissive = 0.3 * f;
@@ -694,7 +792,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         if (r.mireK > 0.01 && !sil) {
           const w = Math.min(e.radius * 2 + 0.1, isBigKind(r.kind) ? 1.9 : 0.95);
           const s = r.mireK;
-          trs(tmp, r.x, r.y + 0.01, r.z, 0, 0, 0, w * s, 0.6, w * s);
+          rootArgs[0] = r.x;
+          rootArgs[1] = r.y + 0.01;
+          rootArgs[2] = r.z;
+          rootArgs[3] = 0;
+          rootArgs[4] = 0;
+          rootArgs[5] = 0;
+          rootArgs[6] = w * s;
+          rootArgs[7] = 0.6;
+          rootArgs[8] = w * s;
+          trsFrom(tmp, rootArgs);
           mire.matrices.set(tmp, mire.count * AFFINE_FLOATS);
           writeInstanceParams(mire.params, mire.count * INSTANCE_PARAM_FLOATS, mireP);
           mire.count++;
@@ -704,10 +811,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         const gl = groups[MODEL_KINDS[ki]!];
         for (let gi = 0; gi < gl.length; gi++) {
           const g = gl[gi]!;
-          if (g.count === 0) continue;
-          frame.meshes(g.mesh, solid, g);
-          draws++;
-          tris += g.triangles * g.count;
+          if (g.count > 0) {
+            frame.meshes(g.mesh, solid, g);
+            draws++;
+            tris += g.triangles * g.count;
+          }
+          if (g.ghost.count > 0) {
+            frame.meshes(g.mesh, ghost, g.ghost);
+            draws++;
+            tris += g.triangles * g.ghost.count;
+          }
         }
       }
       if (mire.count > 0) {
@@ -720,13 +833,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         draws++;
         tris += shellTris * shell.count;
       }
-      (api as { drawCalls: number }).drawCalls = draws;
+      if (xray.count > 0) frame.drawable(xray);
+      // The x-ray's own draws (four a kind on the board) as of the frame before.
+      (api as { drawCalls: number }).drawCalls = draws + xray.draws;
       (api as { triangles: number }).triangles = tris;
     },
 
     destroy() {
       offMotion();
       for (const m of meshes) m.destroy?.();
+      xray.destroy();
       recs.clear();
       live.length = 0;
     },
@@ -748,12 +864,17 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     }
   }
 
-  function step(r: Rec, dt: number) {
+  function step(r: Rec) {
+    const dt = tick[DT]!;
     // Status easing.
-    r.freezeK = clamp01(r.freezeK + (r.frozen ? dt : -dt) * 5);
-    r.mireK = clamp01(r.mireK + (r.mired ? dt : -dt) * 4);
+    r.freezeK = Math.min(1, Math.max(0, r.freezeK + (r.frozen ? dt : -dt) * 5));
+    r.mireK = Math.min(1, Math.max(0, r.mireK + (r.mired ? dt : -dt) * 4));
     r.chargeK += (r.charge - r.chargeK) * Math.min(1, dt * 6);
-    r.woundK = clamp01(r.woundK + (r.wounded ? dt : -dt) * 2.5);
+    if (r.fade !== r.fadeTo) {
+      r.fade += (r.fadeTo - r.fade) * Math.min(1, dt * 12);
+      if (Math.abs(r.fade - r.fadeTo) < 0.005) r.fade = r.fadeTo;
+    }
+    r.woundK = Math.min(1, Math.max(0, r.woundK + (r.wounded ? dt : -dt) * 2.5));
     const frozen = r.frozen;
     // Facing.
     if (r.yawT < 1) {
@@ -765,7 +886,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     let lean = 0;
     if (r.moving) {
       r.mt += dt;
-      const k = clamp01(r.mt / r.mDur);
+      const k = Math.min(1, Math.max(0, r.mt / r.mDur));
       const style = r.mStyle;
       const kk = style === 'walk' ? k : style === 'slide' ? 1 - (1 - k) * (1 - k) : k;
       r.x = r.fx + (r.tx - r.fx) * kk;
@@ -799,7 +920,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     // Clocks: frozen units hold still, and so does the walk cycle.
     if (!frozen) {
       r.t += dt;
-      r.world = clock;
+      r.world = tick[CLOCK]!;
       r.gait += ((walking ? 1 : 0) - r.gait) * Math.min(1, dt * 10);
       r.stride += dt * 11 * r.gait;
       if (r.act >= 0) r.act = r.act + dt / ACT_SECS >= 1 ? -1 : r.act + dt / ACT_SECS;
@@ -832,39 +953,23 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     const bz = -Math.cos(r.yaw) * back;
     const shrink = 1 - 0.35 * dk - 0.5 * r.fall;
     const wobble = r.die >= 0 ? 0.1 * Math.sin(r.die * 26) * (1 - dk) : 0;
-    trs(
-      r.root,
-      r.x + bx,
-      r.y - sink,
-      r.z + bz,
-      lean - 0.12 * hk - 0.9 * dk * dk + 0.5 * r.fall,
-      r.yaw,
-      wobble,
-      shrink * r.spec.scale,
-      shrink * r.spec.scale * (1 - 0.06 * r.mireK),
-      shrink * r.spec.scale,
-    );
+    const sc = shrink * r.spec.scale;
+    rootArgs[0] = r.x + bx;
+    rootArgs[1] = r.y - sink;
+    rootArgs[2] = r.z + bz;
+    rootArgs[3] = lean - 0.12 * hk - 0.9 * dk * dk + 0.5 * r.fall;
+    rootArgs[4] = r.yaw;
+    rootArgs[5] = wobble;
+    rootArgs[6] = sc;
+    rootArgs[7] = sc * (1 - 0.06 * r.mireK);
+    rootArgs[8] = sc;
+    trsFrom(r.root, rootArgs);
     // Joints, parents first.
     const def = r.spec.def;
     const pose = r.out.pose;
     for (let j = 0; j < def.joints.length; j++) {
       const jd = def.joints[j]!;
-      const o = j * POSE_FLOATS;
-      pivotTrs(
-        r.local,
-        jd.pivot[0],
-        jd.pivot[1],
-        jd.pivot[2],
-        pose[o]!,
-        pose[o + 1]!,
-        pose[o + 2]!,
-        pose[o + 3]!,
-        pose[o + 4]!,
-        pose[o + 5]!,
-        pose[o + 6]!,
-        pose[o + 7]!,
-        pose[o + 8]!,
-      );
+      jointLocal(r.local, jd.pivot, pose, j * POSE_FLOATS);
       if (jd.parent < 0) {
         mul(r.joints, r.root, r.local, j * AFFINE_FLOATS);
       } else {
