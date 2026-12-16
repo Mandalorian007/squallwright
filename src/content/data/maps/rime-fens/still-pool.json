@@ -72,17 +72,12 @@
       "y": 3
     },
     {
-      "def": "tidecaller",
-      "x": 6,
-      "y": 3
-    },
-    {
       "def": "beetle",
       "x": 5,
       "y": 6
     }
   ],
-  "spawnSchedule": [0, 1, 1, 0],
+  "spawnSchedule": [0, 0, 0, 0, 1, 0],
   "turnLimit": 0,
   "blurb": "The Maelstrom turns in a ring of ice. Push the Drowned onto the ice and they skate into its mouth.",
   "teaches": "The ring is all ice, so a push toward the Maelstrom from the moat skates straight into the mouth. Frost turns the moat to more ice; wrights must stay off the ring."

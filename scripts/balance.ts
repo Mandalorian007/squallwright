@@ -8,8 +8,11 @@
 //    - "Reedwater in order": every regular map in the region's pool order, then the boss map;
 //    - "10-battle stand-in": the run length of D-013 (10 battles), the regular maps cycled, then
 //      the boss map. Only Reedwater exists yet, so this stands in for three regions plus the Bay.
-//    - "<Region> in order" for every other region: its pool in order, then its boss map, played
-//      as a run of that region alone (its deck and enemy pool), from a full glass.
+//    - "<Region> in order" for every region: its whole pool in order, then its boss map, as a run
+//      of that region alone from a full glass; "<Region> as played": the region as a run plays it
+//      (its battle count, maps drawn from its pool, then the boss);
+//    - "Every region, Reedwater last": the real run flow over every region, the bot choosing the
+//      order of the free ones, Reedwater last because its boss is the final until the Bay exists.
 //
 //   pnpm balance            100 seeds per map and per run line
 //   pnpm balance -- 20      20 seeds
@@ -172,24 +175,77 @@ const runRegions: Any[] = Object.values(pack.regions).filter(
   (r: Any) => only.length === 0 || only.includes(r.id),
 );
 if (runRegions.length > 0) {
-  const lines: { name: string; region: Any; order: string[] }[] = [];
+  /** A run line: its rules, how many battles it has, and when it counts as won. */
+  interface Line {
+    name: string;
+    battles: number;
+    rules: Any;
+    /** Set up the new run (fix a region's maps), or nothing. */
+    prep(state: Any): void;
+    /** Won: the run is won, or this line's last region is done. */
+    won(run: Any): boolean;
+  }
+  const lines: Line[] = [];
+  const doneWith = (id: string) => (run: Any) =>
+    run.stage === 'won' || run.regionsDone.includes(id);
   for (const region of runRegions) {
-    const regular: string[] = region.mapPool.slice();
-    lines.push({ name: `${region.name} in order`, region, order: [...regular, region.bossMap] });
+    // Every map of the pool in order, then the boss: one run of this region alone.
+    const order: string[] = [...region.mapPool, region.bossMap];
+    const one = (o: string[]) => {
+      const runRegion = { ...region, battles: o.length - 1, bossMap: o.at(-1) };
+      return createRules({ ...pack, regions: { [region.id]: runRegion } });
+    };
+    lines.push({
+      name: `${region.name} in order`,
+      battles: order.length,
+      rules: one(order),
+      prep: (st) => {
+        st.run.regionMaps[region.id] = order.slice();
+      },
+      won: doneWith(region.id),
+    });
+    // The region as a run plays it: its own battle count from its pool, then the boss.
+    lines.push({
+      name: `${region.name} as played`,
+      battles: region.battles + 1,
+      rules: createRules({ ...pack, regions: { [region.id]: region } }),
+      prep: () => {},
+      won: doneWith(region.id),
+    });
     if (region.id !== 'reedwater') continue;
     const cycled: string[] = [];
-    for (let i = 0; cycled.length < 9; i++) cycled.push(regular[i % regular.length]!);
-    lines.push({ name: '10-battle stand-in', region, order: [...cycled, region.bossMap] });
+    for (let i = 0; cycled.length < 9; i++) cycled.push(region.mapPool[i % region.mapPool.length]!);
+    const stand = [...cycled, region.bossMap];
+    lines.push({
+      name: '10-battle stand-in',
+      battles: stand.length,
+      rules: one(stand),
+      prep: (st) => {
+        st.run.regionMaps[region.id] = stand.slice();
+      },
+      won: doneWith(region.id),
+    });
+  }
+  if (only.length === 0 && pack.regions.reedwater) {
+    // Every region in one run, the real flow (the bot picks the order of the free ones), with
+    // Reedwater last because its boss is the run's final until the Bay exists.
+    const regions: Any = {};
+    for (const r of Object.values(pack.regions) as Any[])
+      regions[r.id] = r.id === 'reedwater' ? { ...r, order: 'last' } : r;
+    const all = Object.values(regions) as Any[];
+    lines.push({
+      name: 'Every region, Reedwater last',
+      battles: all.reduce((n, r) => n + r.battles + 1, 0),
+      rules: createRules({ ...pack, regions }),
+      prep: () => {},
+      won: (run) => run.stage === 'won',
+    });
   }
 
   const table: string[] = [];
   const notes: string[] = [];
   for (const line of lines) {
-    const region = line.region;
-    // The region plays every map of the line in order: the regular maps are its battles, the last
-    // one its boss. The run flow itself (glass carry-over, mending, stages) is the real one.
-    const runRegion = { ...region, battles: line.order.length - 1, bossMap: line.order.at(-1) };
-    const runRules = createRules({ ...pack, regions: { [region.id]: runRegion } });
+    const runRules = line.rules;
     let won = 0;
     let glassLeft = 0;
     let glassEnd = 0;
@@ -201,12 +257,12 @@ if (runRegions.length > 0) {
     let stalled = 0;
     for (let i = 0; i < seeds; i++) {
       let state = runRules.newRun({ seed: `balance-run/${i}`, mode: 'standard', date: null });
-      state.run.regionMaps[region.id] = line.order.slice();
+      line.prep(state);
       const rng = createRng(`balance-run-bot/${i}`);
       const runTally = tally();
-      for (let n = 0; n < 200; n++) {
+      for (let n = 0; n < 400; n++) {
         const stage = state.run.stage;
-        if (stage === 'won' || stage === 'lost') break;
+        if (stage === 'lost' || line.won(state.run)) break;
         if (stage === 'battle') {
           const before = state.run.glass;
           state = playBattle(runRules, state, rng, runTally);
@@ -215,7 +271,7 @@ if (runRegions.length > 0) {
             break;
           }
           if (state.run.stage === 'lost') {
-            const at = state.run.battleIndex + 1;
+            const at = state.run.totals.battlesWon + 1;
             lostAt[at] = (lostAt[at] ?? 0) + 1;
           } else wonGlassLost += before - state.battle.glass;
           continue;
@@ -225,7 +281,7 @@ if (runRegions.length > 0) {
         state = runRules.applyAction(state, a).state;
       }
       const run = state.run;
-      if (run.stage === 'won') won++;
+      if (line.won(run)) won++;
       if (run.glass > 0) glassLeft++;
       glassEnd += run.glass;
       battlesWon += run.totals.battlesWon;
@@ -233,7 +289,7 @@ if (runRegions.length > 0) {
       t.mended += runTally.mended;
     }
     table.push(
-      `| ${line.name} | ${line.order.length} | ${pct(won)} | ${pct(glassLeft)} | ${f(glassEnd)} | ${f(battlesWon)} | ${f(wonGlassLost, battlesWon)} | ${f(t.mended, battlesWon)} | ${f(minutes)} |`,
+      `| ${line.name} | ${line.battles} | ${pct(won)} | ${pct(glassLeft)} | ${f(glassEnd)} | ${f(battlesWon)} | ${f(wonGlassLost, battlesWon)} | ${f(t.mended, battlesWon)} | ${f(minutes)} |`,
     );
     const where = Object.entries(lostAt)
       .sort((a, b) => Number(a[0]) - Number(b[0]))

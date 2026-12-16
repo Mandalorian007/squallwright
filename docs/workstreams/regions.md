@@ -56,9 +56,9 @@ Rime Fens (frost, ice slides, freezing):
 ### How to see it
 - `NODE_ENV=development pnpm exec vite --port <port> --strictPort`, then open `/?scene=maps&map=black-ice&seed=3`.
 - 844×390 screenshots of all 12 (at the start, and about 4 s in): `docs/design/screens/local/regions/<map>-a.png` and `-b.png`. They are gitignored and local only.
-- `pnpm balance -- 300 gale-cliffs rime-fens`.
+- `pnpm balance -- 300 gale-cliffs rime-fens` (battles, plus run lines for those regions).
 
-### Balance (as of ws/regions on 52efb98 main, 300 seeds, `pnpm balance`)
+### Balance, first pass (superseded by D-022 below; kept for the record)
 | Map | Bot wins | Glass lost | Est. min |
 |---|---|---|---|
 | sea-wall | 66% | 5.0 | 2.8 |
@@ -113,3 +113,57 @@ Reference on the same run: Reedwater battles (reedbeds, sluice, the-cut, weir) a
 3. **Glass target vs win target.** See Balance. Either restate the glass target for this bot (about 5 per battle, 4 in wins) or let glass mending (D-020) close the gap, then re-run `pnpm balance -- 300 gale-cliffs rime-fens`.
 4. **Real region bosses.** blowhole and still-pool are Maelstrom stand-ins. The proposals above need `units.json` entries and rules work (M3).
 5. **Boss length.** Re-measure blowhole and still-pool after rules-core's boss-freeze fix.
+
+### D-022 retune (main 0b47ebd merged: glass mending, the bot's boss fix, run-level targets)
+The targets are now run-level: at most 3 glass lost per regular battle, at least a third of battles losing 2 or more, difficulty rising by region, and the bot winning 45-65% of full runs. My first-pass maps lost about 5 glass a battle, so every map was cut back to Reedwater's new scale. Every battle now starts with 2 Drowned and spawns 0-2 more: 2-4 Drowned a battle, as on Reedwater. blowhole is the Maelstrom alone with one spawn on turn 3. still-pool is the Maelstrom and a beetle, with one spawn on turn 5. No terrain changed, and every map keeps the unit its idea depends on: the shellback on windbreak, the Tidecallers on floodmeadow, the siphons on lantern-mere, reed-maze and black-ice.
+
+`scripts/balance.ts` (merged with main's full-run section):
+- the region-id filter, and a "Lost 2+" column (share of battles that lost 2 or more glass);
+- run lines for every region: "in order" (the whole pool and then the boss, one region alone), "as played" (the region's 2 battles from its pool and then the boss, the real flow);
+- "Every region, Reedwater last": the real run flow over all three regions, with the bot choosing the order of the free ones. Reedwater has to go last because the-eye is `final` and ends the run (see Requests);
+- a region line counts as won when its region is done (`regionsDone`), not only at `stage: 'won'`. Before that fix, non-final regions always read 0%.
+
+**Battles (300 seeds, `pnpm balance -- 300`, ws/regions on 0b47ebd)**
+| Map | Bot wins | Glass lost | Lost 2+ | Est. min |
+|---|---|---|---|---|
+| sea-wall | 100% | 1.8 | 48% | 2.7 |
+| the-stair | 100% | 2.4 | 67% | 2.5 |
+| windbreak | 100% | 1.8 | 60% | 2.7 |
+| needles | 100% | 1.6 | 45% | 2.7 |
+| the-light | 99% | 1.8 | 46% | 2.6 |
+| **Gale Cliffs battles** | 100% | **1.9** | **53%** | 2.6 |
+| blowhole (boss) | 85% | 1.9 | 45% | 7.5 mean, 3.9 median |
+| lantern-mere | 100% | 2.1 | 61% | 2.7 |
+| ice-road | 99% | 2.0 | 57% | 2.7 |
+| floodmeadow | 99% | 2.3 | 66% | 2.8 |
+| reed-maze | 99% | 2.0 | 57% | 2.9 |
+| black-ice | 100% | 2.2 | 65% | 2.8 |
+| **Rime Fens battles** | 99% | **2.1** | **61%** | 2.8 |
+| still-pool (boss) | 80% | 2.6 | 59% | 7.2 mean, 4.5 median |
+| *Reedwater battles (reference)* | 100% | 1.25 | 37% | 2.6 |
+| *the-eye (reference)* | 71% | 2.5 | 41% | 4.5 |
+
+**Runs (300 seeds)**
+| Run | Battles | Runs won | Glass at end |
+|---|---|---|---|
+| Reedwater as played | 3 | 63% | 4.0 |
+| Gale Cliffs as played | 3 | 74% | 4.2 |
+| Rime Fens as played | 3 | 64% | 3.4 |
+| Gale Cliffs in order (all 5 + boss) | 6 | 50% | 2.6 |
+| Rime Fens in order (all 5 + boss) | 6 | 33% | 1.5 |
+| Every region, Reedwater last | 9 | **24%** | 1.6 |
+
+**Against the targets**
+- Glass per battle: met. Reedwater loses 1.25, Gale Cliffs 1.9 and Rime Fens 2.1, all under 3.
+- Battles losing 2 or more glass: met. 37%, then 53%, then 61%.
+- Rising difficulty: met per battle (1.25 < 1.9 < 2.1 glass) and for bosses (blowhole 85% > still-pool 80%). It is not met per region "as played", because Reedwater carries the-eye, the final.
+- Full run: **24%, below 45-65%.**
+  - Where runs die: 60 runs at the first boss, 49 at the second, 37 at the-eye, and few in regular battles. That matches "lost runs end at a boss or late".
+  - Each boss ends 15-35% of the runs that reach it. Three bosses in a row cap the run near 0.8 × 0.75 × 0.7 ≈ 40% even before glass runs low. Raising it further means near-free bosses: with the Maelstrom alone, blowhole and still-pool are 96-97% wins at 0-0.4 glass, and the run reads 42%, with no bite left.
+  - The run-stage bot is provisional (the bot lane's work: `mendGlass` when low, upgrade picks), so I stopped here rather than hollow out the bosses. Re-run `pnpm balance -- 100` after that lands. If it is still low, the next lever is a lighter boss spawn (still-pool's turn-5 beetle, blowhole's turn-3 spawn), not the battles.
+- Boss length: the medians are 3.9 and 4.5 min. The means (7.2-7.5) come from a tail of long Maelstrom fights.
+
+### Requests (D-022 additions)
+6. **Region order and the final.** the-eye is `kind: final` inside a free-order Reedwater, so a real run that picks Reedwater first ends after 3 battles. A full run can't be measured honestly until the Bay (or a `last` region) holds the final, or Reedwater becomes `order: 'last'`, or the-eye becomes a `boss`. My stand-in line forces Reedwater last.
+7. **Bot lane:** once run-stage choices land, re-run the full-run line. The region tuning above assumes a better run bot will raise it.
+8. A lint warning on main (`src/game/controller/bot.ts:86`, useOptionalChain) isn't mine. `pnpm check` still passes.
