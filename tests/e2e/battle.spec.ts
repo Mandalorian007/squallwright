@@ -398,3 +398,33 @@ for (const [w, h, touch] of [
     });
   });
 }
+
+// ---- the Millrace tutorial (integrate lane, D-014, D-023) --------------------------------------
+
+test.describe('the tutorial on a fresh Millrace (844×390)', () => {
+  test.use(PHONE);
+
+  const help = (page: Page) => page.locator('.sw-read[data-help] .sw-read__body');
+
+  test('the first cue shows at deploy, and the next follows Begin', async ({ page }) => {
+    await openBattle(page, 'seed=7');
+    expect((await state(page)).battle?.mapId).toBe('millrace');
+    expect((await state(page)).battle?.phase).toBe('deploy');
+    // The tutorial's own deploy line (no words entry) takes the scene's deploy line's place.
+    await expect(help(page)).toHaveText(/Your wrights start on the lit tiles/);
+    await shot(page, 'integrate/tutorial-844x390-deploy');
+    await tapButton(page, 'begin');
+    await idle(page);
+    // The words lane's line for the intents cue (content text.tutorial.intents).
+    await expect(help(page)).toHaveText('Orange marks show where each Drowned will strike.');
+    await noMismatches(page);
+  });
+
+  test('a bot battle and a situation get no tutorial', async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    await expect(help(page)).toHaveCount(0);
+    await openBattle(page, 'seed=7&bot=1');
+    await frames(page);
+    await expect(page.locator('.sw-read__body')).not.toHaveText(/lit tiles|Orange marks/);
+  });
+});

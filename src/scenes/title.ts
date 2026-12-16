@@ -22,6 +22,12 @@ const CSS = `
 .sw-title__actions .sw-btn { width: 100%; }
 .sw-title__pair { display: flex; gap: 10px; }
 .sw-title__pair > .sw-btn { flex: 1 1 0; min-width: 0; padding: 0 12px; }
+.sw-title__where { white-space: nowrap; }
+@media (max-width: 480px) {
+  .sw-title__actions [data-testid='continue'] { padding: 6px 12px; line-height: 1.1; }
+  .sw-title__dot { display: none; }
+  .sw-title__where { display: block; font-size: 15px; letter-spacing: 0.04em; }
+}
 .sw-btn.sw-btn--quiet { color: ${P.bone}; background: transparent; border-color: ${P.moss}; }
 @media (hover: hover) {
   .sw-btn.sw-btn--quiet:hover { background: ${P.slate}; }
@@ -119,7 +125,19 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         : null;
       if (resume) {
         // Continue leads; New run and the Daily Squall share the row under it.
-        actions.append(btn(label ? `Continue · ${label}` : 'Continue', 'continue', once(resume)));
+        const cont = btn('Continue', 'continue', once(resume));
+        if (label) {
+          // "Continue · The Reedwater, battle 2 of 3": the place drops to its own smaller line
+          // where the row is narrow (portrait).
+          const dot = doc.createElement('span');
+          dot.className = 'sw-title__dot';
+          dot.textContent = ' · ';
+          const where = doc.createElement('span');
+          where.className = 'sw-title__where';
+          where.textContent = label;
+          cont.append(dot, where);
+        }
+        actions.append(cont);
         const pair = doc.createElement('div');
         pair.className = 'sw-title__pair';
         pair.append(startBtn);
