@@ -39,7 +39,7 @@ const cfg: PerfConfig = {
   ...perfConfig(),
   flags: { allocBytesPerFrame: 256, heapGrowthKB: 512, hitchMs: 33.4 },
 };
-cfg.gate = { p95Ms: 20, throttles: [4], phoneOnly: true, failOnAlloc: false };
+cfg.gate = { p95Ms: 20, long33Share: 0.01, throttles: [4], phoneOnly: true, failOnAlloc: false };
 
 describe('perf verdict', () => {
   it('passes a phone row under the limit', () => {
@@ -59,6 +59,16 @@ describe('perf verdict', () => {
         gate: { ...cfg.gate, phoneOnly: false },
       }).fail,
     ).toHaveLength(1);
+  });
+
+  it('fails a phone row with more than 1% of frames over 33 ms at 4x, flags fewer (D-025)', () => {
+    expect(verdict(row({ warm: win(18, { long33: 4 }) }), cfg).fail[0]).toMatch(
+      /1\.3% of frames over 33 ms > 1\.0%/,
+    );
+    const few = verdict(row({ warm: win(18, { long33: 3 }) }), cfg);
+    expect(few.fail).toEqual([]);
+    expect(few.flags).toEqual(['3 warm frame(s) over 33 ms']);
+    expect(verdict(row({ warm: win(18, { long33: 9 }), throttle: 1 }), cfg).fail).toEqual([]);
   });
 
   it('fails a row with no frames', () => {
@@ -98,6 +108,25 @@ describe('perf report', () => {
     expect(md).toMatch(/## Notes\n\n- fx-heaviest 844x390 4x: FAIL p95 30\.0 ms/);
   });
 
+  it('shows load, p50, p95, share over 33 ms, KB per frame and first frame', () => {
+    const r = row({
+      loadAvg: 6.25,
+      firstFrameMs: 812.4,
+      warm: win(19, {
+        long33: 3,
+        allocUpdate: { ...stats(1024), framesAllocating: 300 },
+        allocRender: { ...stats(2048), framesAllocating: 300 },
+      }),
+    });
+    const line = markdown([r], cfg, {})
+      .split('\n')
+      .find((l) => l.startsWith('| fx-heaviest'));
+    expect(line).toMatch(
+      /^\| fx-heaviest \| 844x390@3 \| 4x \| 6\.3 \| 16\.7 \| 19\.0 \| 1\.0% \| 3\.0 \| 812 \|/,
+    );
+    expect(summary([r], cfg)).toMatch(/first 812 ms {2}load 6\.3/);
+  });
+
   it('summarises pass and fail', () => {
     expect(summary([row()], cfg)).toMatch(/all 1 rows pass/);
     expect(summary([row(), row({ warm: win(30) })], cfg)).toMatch(/1 of 2 rows FAIL/);
@@ -128,6 +157,20 @@ describe('perf allocation sites', () => {
       'src/fx/storm.ts:21',
       '(native)',
     ]);
+  });
+
+  it('names a native allocation by its caller', async () => {
+    const { allocSites } = await import('./measure');
+    const head = node('(root)', '', 0, 0, [
+      node('step', 'http://127.0.0.1:5601/src/render/units/index.ts', 549, 0, [
+        node('hypot', '', 0, 500),
+      ]),
+    ]);
+    expect(allocSites({ head } as never, 1).top[0]).toEqual({
+      fn: 'hypot',
+      where: '(native) from step src/render/units/index.ts:550',
+      bytesPerFrame: 500,
+    });
   });
 
   it('lists the sites in the report', () => {
