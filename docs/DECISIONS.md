@@ -84,3 +84,13 @@ The phone player is the player we design for. A session is one battle.
 
 ## D-016 · Audio mixer persistence (2026-12-15, audio lane proposal)
 The audio layer saves its own mixer state (mute and levels) through the engine save store under its own key. `engine.ts` stays unchanged. Audio pauses on `onBackground` once mobile-shell lands. Player-facing mute and volume controls go in the hud's pause panel.
+
+## D-017 · Controller cache and save shape (2026-12-15, controller lane proposals)
+- Controller caches are keyed by the state object's identity, not by `battle.seq` alone, because `seq` repeats after `undoMove` and `rewind`. Architecture §5 is amended to match.
+- The save check is deliberately loose: a version match plus "state is an object". Anything that fails is discarded with a dev warning, and the game never crashes on a bad save.
+- The 200-battle bot soak runs in `pnpm check`, which takes about 20 seconds. If real rules make it slower than 60 seconds, split it into a `pnpm soak` script that the gate runs.
+
+## D-018 · Installed-app shell (2026-12-15, mobile-shell lane proposals)
+- The manifest `orientation` is `any`, not `landscape`. An installed app would hard-lock the orientation, and D-012 requires portrait to be playable. The layout itself prefers landscape.
+- iOS home-screen icon: the build may rasterize the code-drawn SVG icon to a PNG at build time, as a build output only, never a file committed to the repo. That is consistent with "all art is procedural". Deferred to M2 polish.
+- Save slots: a discarded run writes `{ state: null }`. Callers check for a saved run with `savedRun(runSave)` and never test for the key's presence.
