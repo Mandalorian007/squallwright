@@ -281,8 +281,10 @@ describe('the run route: three free regions, then the Bay', () => {
 
   test('a whole run through the rules reaches won (the route has a way through)', () => {
     let won: string | null = null;
-    // The real bosses bite (D-022): this greedy one-ply player wins a few percent of routes.
-    for (let i = 0; i < 60 && !won; i++) {
+    // The real bosses bite (D-022): this greedy one-ply player, which never rearranges its deploy,
+    // wins about one route in a hundred. input3 changed the default deploy order on nine maps,
+    // which moved the first winning seed from route-29 to route-170, so the search is wider.
+    for (let i = 0; i < 240 && !won; i++) {
       const end = playRun(rules, `route-${i}`);
       if (end.run!.stage === 'won') {
         won = `route-${i}`;
@@ -291,7 +293,7 @@ describe('the run route: three free regions, then the Bay', () => {
       }
     }
     expect(won).not.toBeNull();
-  }, 60_000);
+  }, 180_000);
 });
 
 /**

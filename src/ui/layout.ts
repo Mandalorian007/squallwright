@@ -9,7 +9,8 @@
  *   bottom (right thumb). A one-line strip over the board carries the readout or the help line.
  * - **Desktop / tablet**: the same shape with wider rails (checked last).
  * - **Phone portrait** (390×844): slim strips above and below the board. Above: Almanac, glass,
- *   turn, pause. Below: the readout line, the wrights, then abilities, undo, rewind, End turn.
+ *   turn, pause. Below: the readout line, the wrights, a row for the picked wright's commands (Move, the
+ *   abilities, Confirm, Cancel), then undo, rewind, End turn.
  *
  * Everything is in CSS px (`units: 'css'`) so text and targets keep their size on any screen.
  * The layout reads the safe-area insets itself; the grid sits inside them.
@@ -49,7 +50,8 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
   },
   'phone-portrait': {
     columns: ['fill'],
-    rows: [72, 'fill', 44, 56, 60],
+    // The bottom strip is two 52 px rows (input3): the picked wright's commands, then the turn's.
+    rows: [72, 'fill', 44, 56, 116],
     areas: ['top', 'fill', 'captionLane', 'cardLane', 'bottom'],
     tapMin: 44,
     pad: 4,

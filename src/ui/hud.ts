@@ -1123,6 +1123,19 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function renderUnits(b: BattleState): void {
+    // The next wright to point at (input3): the first that can still act, while the player holds
+    // none, or one with nothing left.
+    const held = wright(sel.unit);
+    let next: WrightId | null = null;
+    if (playing() && !busy && (!held || held.acted || held.frozen)) {
+      for (const id of WRIGHT_IDS) {
+        const u = b.units.find((x) => x.id === id);
+        if (u && !u.acted && !u.frozen) {
+          next = id;
+          break;
+        }
+      }
+    }
     for (const id of WRIGHT_IDS) {
       const c = cards.get(id) as WrightCard;
       const u = b.units.find((x) => x.id === id) ?? null;
@@ -1149,6 +1162,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       text(c.state, st);
       flag(c.state, 'ready', state === 'ready' || state === 'moved');
       attr(c.el, 'data-state', state);
+      flag(c.el, 'next', id === next);
       attr(c.el, 'aria-pressed', String(sel.unit === id));
       attr(
         c.el,
@@ -1168,7 +1182,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const list = id ? WRIGHT_ABILITIES[id] : [];
     const canAct = !!u && playing() && !u.acted && !u.frozen;
     // The rail's own hint is a second help line: it steps aside while setHelp has one up.
-    show(abilHint, !id && !busy && bannerLeft <= 0 && readMode() !== 'help');
+    // Portrait: the commands have a row of their own, and the hint says what the row is for.
+    const tall = layout.formFactor === 'phone-portrait';
+    text(abilHint, tall ? 'Pick a wright. Their moves show here.' : 'Tap a wright to act');
+    show(abilHint, !id && !busy && bannerLeft <= 0 && (tall ? playing() : readMode() !== 'help'));
     const waiting = canAct && !busy ? (command?.confirm ?? null) : null;
     const canMove = canAct && (command ? command.canMove : !u?.moved);
     const moving = canMove && sel.ability === null;

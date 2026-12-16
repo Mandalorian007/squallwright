@@ -137,6 +137,15 @@ ${PP} .sw-turn__text { font-size: 14px; line-height: 20px; }
 .sw-wcard[aria-pressed="true"] { border-color: var(--sw-lamp); border-left-color: var(--sw-wright);
   box-shadow: 0 0 0 1px var(--sw-lamp); }
 .sw-wcard[data-state="down"] { opacity: 0.5; }
+/* The next wright that can act (input3): the card's edge breathes in bone. Not a light: no glow,
+   no new colour. */
+.sw-wcard[data-next] { animation: sw-next 1.8s ease-in-out infinite; }
+@keyframes sw-next { 50% { border-top-color: var(--sw-bone); border-right-color: var(--sw-bone);
+  border-bottom-color: var(--sw-bone); } }
+@media (prefers-reduced-motion: reduce) {
+  .sw-wcard[data-next] { animation: none; border-top-color: var(--sw-bone); border-right-color: var(--sw-bone);
+    border-bottom-color: var(--sw-bone); }
+}
 /* Spent this turn: the card steps back, so the wrights that can still act stand out. */
 .sw-wcard[data-state="done"] .sw-wcard__name, .sw-wcard[data-state="done"] .sw-wcard__hp { opacity: 0.55; }
 .sw-wcard[data-state="done"] { border-left-color: var(--sw-slate); }
@@ -192,20 +201,26 @@ ${PL} .sw-abtn__name { font-size: 16px; }
 ${PL} .sw-abtn__text { font-size: 11px; }
 ${PL} .sw-abil__cancel { width: 44px; padding: 0; }
 ${PL} .sw-abil__cancel-word { display: none; }
-${PP} .sw-abil { flex-direction: row; flex: 1 1 auto; min-width: 0; height: 100%; align-items: stretch; gap: 4px; }
+/* Portrait (input3): the bottom strip is two rows. The picked wright's commands get a full row
+   of their own (Move or Confirm, the two abilities, Cancel), so nothing is squeezed under 44 px;
+   undo, rewind and End turn sit under it. */
+${PP} .tc-region[data-region="bottom"] { flex-wrap: wrap; align-content: flex-start; overflow: hidden; }
+${PP} .sw-abil { flex-direction: row; flex: 0 0 100%; min-width: 0; height: 52px; align-items: stretch; gap: 4px; }
 ${PP} .sw-abil__head { display: contents; }
 ${PP} .sw-abil__who { display: none; }
 ${PP} .sw-abil__row { flex-direction: row; gap: 4px; flex: 1 1 auto; min-width: 0; }
 ${PP} .sw-abtn { flex: 1 1 0; min-width: 0; padding: 2px 6px; min-height: 44px; }
 ${PP} .sw-abtn__name { font-size: 15px; }
-${PP} .sw-abtn__text { display: none; }
+${PP} .sw-abil .sw-abtn__text { font-size: 11px; max-width: 100%; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
 ${PP} .sw-abil__cancel { width: 44px; flex: none; padding: 0; order: 3; }
 ${PP} .sw-abil__cancel-word { display: none; }
 ${PP} .sw-abil__act { display: contents; }
-${PP} .sw-abil__move { display: none; }
+${PP} .sw-abil__move { flex: 1 1 0; padding: 2px 6px; }
 ${PL} .sw-abil__act { gap: 4px; }
 ${PL} .sw-abil__move { padding: 2px 6px; }
-${PP} .sw-abil__confirm { flex: none; order: 2; padding: 2px 8px; font-size: 14px; }
+${PP} .sw-abil__confirm { flex: 1 1 0; padding: 2px 6px; font-size: 15px; }
+${PP} .sw-abil__hint { flex: 1 1 auto; text-align: center; }
 .sw-abil__hint { font-size: 12px; color: ${MUTED}; line-height: 1.3; align-self: center; }
 
 /* ---- Undo, rewind, end turn ---- */
@@ -218,9 +233,9 @@ ${PL} .sw-ctl .sw-hb { font-size: 12px; gap: 0; padding: 2px 3px; min-width: 0; 
 ${PL} .sw-ctl svg { display: none; }
 ${PL} .sw-ctl__lines { align-items: center; }
 ${PL} .sw-ctl__sub { font-size: 10px; }
-${PP} .sw-ctl { gap: 4px; height: 100%; }
-${PP} .sw-ctl .sw-hb { width: 44px; flex: none; padding: 0; }
-${PP} .sw-ctl__lines { display: none; }
+${PP} .sw-ctl { gap: 4px; height: 52px; flex: 1 1 0; min-width: 0; }
+${PP} .sw-ctl .sw-hb { min-width: 44px; padding: 2px 6px; font-size: 13px; }
+${PP} .sw-ctl__sub { font-size: 10px; }
 .sw-end { display: flex; flex-direction: column; gap: 4px; }
 .sw-end__btn { width: 100%; min-height: 56px; font-size: 22px; font-weight: 900; text-transform: uppercase; flex-direction: column; gap: 0; }
 .sw-end__sub { font-family: var(--sw-font-body); font-weight: 600; font-size: 12px; text-transform: none; letter-spacing: 0; }
@@ -228,7 +243,7 @@ ${PP} .sw-ctl__lines { display: none; }
 .sw-end__fc[data-warn] { color: var(--sw-lamp); }
 ${PL} .sw-end__btn { min-height: 50px; font-size: 18px; padding: 2px 4px; }
 ${PL} .sw-end__fc { font-size: 11px; }
-${PP} .sw-end { height: 100%; width: 118px; flex: none; }
+${PP} .sw-end { height: 52px; width: 138px; flex: none; }
 ${PP} .sw-end__btn { height: 100%; min-height: 44px; font-size: 16px; padding: 2px 4px; white-space: nowrap; }
 ${PP} .sw-end__sub { font-size: 10px; }
 ${PP} .sw-end__fc { display: none; }
