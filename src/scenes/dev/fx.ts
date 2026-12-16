@@ -1,6 +1,6 @@
 /**
  * `?scene=fx` (dev only): every fx effect over a sample Reedwater board, one button each, drawn
- * on the fx lane's stand-in RenderLayer until the board lane merges. A small queue plays each
+ * on the board lane's real RenderLayer. A small queue plays each
  * moment's event groups with the durations `play` returns, as the battle scene will.
  *
  * `window.__swFx` (this file only, dev builds only) drives it from the tests: run a moment, force
@@ -21,12 +21,12 @@ import {
   sampleState,
   unitAt,
 } from '../../fx/dev/sample';
-import { createStandIn } from '../../fx/dev/standin';
 import { createFxLayer } from '../../fx/index';
 import { chooseBotAction } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
 import { PALETTE } from '../../game/palette';
 import type { DevRoutes } from '../../game/routes';
+import { type BoardView, createRender } from '../../render';
 import { createRules } from '../../rules';
 import { createRng } from '../../rules/rng';
 import { SITUATIONS, setupOf } from '../../rules/situations/fixtures';
@@ -479,7 +479,7 @@ class Ring {
 
 export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, Frame, Camera> {
   let state: GameState = sampleState();
-  let board: ReturnType<typeof createStandIn> | null = null;
+  let board: BoardView | null = null;
   let fx: ReturnType<typeof createFxLayer> | null = null;
   let panel: HTMLElement | null = null;
   let style: HTMLStyleElement | null = null;
@@ -490,7 +490,6 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
   let wait = 0;
   let pendingSync = false;
   let raf = 0;
-  let offResize: (() => void) | null = null;
   let last = 0;
   const frames = new Ring(2048);
   const fxMs = new Ring(2048);
@@ -597,7 +596,7 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
       ctx.post.set(post);
       ctx.renderer.timingEvery = 1;
 
-      board = createStandIn(ctx);
+      board = createRender(ctx);
       fx = createFxLayer(ctx, board);
       board.sync(state);
       fx.sync(state);
@@ -636,15 +635,7 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
       stat.className = 'fxdev__stat';
       panel.append(stat);
       ctx.ui.layers.panels.append(panel);
-      const inset = () => {
-        if (!panel || !board) return;
-        const r = panel.getBoundingClientRect();
-        const portrait = innerHeight > innerWidth;
-        board.setInset(portrait ? 0 : r.width / innerWidth, portrait ? r.height / innerHeight : 0);
-      };
-      inset();
-      offResize = ctx.surface.onResize(inset);
-
+      // The board fits the HUD's free rect inside the safe area; this panel floats over it.
       raf = requestAnimationFrame(tick);
       if (import.meta.env.DEV) {
         (window as unknown as { __swFx: unknown }).__swFx = {
@@ -676,7 +667,6 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
     },
     exit() {
       cancelAnimationFrame(raf);
-      offResize?.();
       panel?.remove();
       style?.remove();
       fx?.dispose();
@@ -710,6 +700,7 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
         pendingSync = false;
         fx.sync(state);
       }
+      board.update(dt);
       fx.update(dt);
       fxT = performance.now() - t0;
     },

@@ -148,3 +148,14 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - No saving partway through a squall in v1.
   Stormwatch stays off (the URL is null) until the user approves the cross-repo manifest change.
 - **C11 additive:** `RenderLayer.highlight?(tiles | null, unit | null)` draws a charge outline for tutorial highlights. `HudLayer` gains `highlight(part | null)` and a `helpTap` extra.
+
+## D-024 · The Bay holds the final; region blurbs (2026-12-15)
+- **The final lives in the Drowned Bay.** Content gains a `drowned-bay` region (`order: 'last'`, 0 battles, `bossMap: 'the-eye'`, kind `final`), which matches R-14.1 and design.md. Reedwater gets its own `boss` map so that a run picking Reedwater first no longer ends after three battles. The rules already support `order: 'last'`, so no rules change is needed.
+- **Run shape (phone sessions):** each region has 2 battles, then its boss, and the Bay has the final alone, for 10 battles in all. A full run is several sessions long, and the run save carries it between them.
+- **Balance:** the full-run target (45–65%) is measured over the real route, using the bot's own region choices. If the run comes in low, lighten the region bosses' spawns before the battles (the regions lane found that bosses cause most lost runs).
+- **Contract (additive):** `RegionDef.blurb?: string` is a one-line flavour text for the region picker. The validator accepts it.
+- `src/content/index.ts` keeps hand-listed map imports for now, and the regions lane's edit there is accepted.
+- **Run-flow proposals accepted:**
+  - P-RF1: the glass is mended only on the core screen; the reward screen just shows what the win mended.
+  - P-RF2: after a boss, reward, then the record page, then the core screen.
+  - P-RF3: every run choice takes two taps, pick then confirm.

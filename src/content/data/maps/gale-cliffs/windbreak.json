@@ -1,0 +1,88 @@
+{
+  "id": "windbreak",
+  "name": "Windbreak",
+  "region": "gale-cliffs",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "gggggggg",
+    "MrgrrgrM",
+    "gggggggg",
+    "ghgggghg",
+    "gggrrggg",
+    "gggggggg",
+    "gghggggg"
+  ],
+  "deploy": [
+    {
+      "x": 3,
+      "y": 4
+    },
+    {
+      "x": 4,
+      "y": 4
+    },
+    {
+      "x": 2,
+      "y": 5
+    },
+    {
+      "x": 5,
+      "y": 5
+    },
+    {
+      "x": 3,
+      "y": 6
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 1
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 2,
+      "y": 1
+    },
+    {
+      "def": "shellback",
+      "x": 6,
+      "y": 0
+    }
+  ],
+  "spawnSchedule": [0, 1, 0, 0],
+  "turnLimit": 5,
+  "blurb": "A dry stone wall breaks the wind. Throw the Drowned against it and the stones do the rest.",
+  "teaches": "A wall with two gaps. Every push into the stones is 1 damage, so two bumps kill a beetle; shellbacks shrug off bumps (armor), so freeze them in the gap."
+}

@@ -516,6 +516,8 @@ export interface MapDef {
 export interface RegionDef {
   id: RegionId;
   name: string;
+  /** One-line flavour for the region picker; optional (D-024). */
+  blurb?: string;
   /** 'free' regions are chosen in any order; the 'last' region is played after all others. */
   order: 'free' | 'last';
   /** Regular battles per run in this region (3; 0 for the Bay). */

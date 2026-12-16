@@ -75,12 +75,12 @@ async function tapTile(page: Page, x: number, y: number): Promise<void> {
   await frames(page);
 }
 
-/** The HUD's buttons (src/ui) by what they say, and the scene's own Begin (deploy). */
+/** The HUD's buttons (src/ui) by what they say. In deploy, End turn reads Begin. */
 const HUD = {
   'ability-bolt': (page: Page) => page.locator('button.sw-abtn', { hasText: 'Bolt' }),
   'end-turn': (page: Page) => page.locator('button.sw-end__btn'),
   undo: (page: Page) => page.getByRole('button', { name: 'Undo move' }),
-  begin: (page: Page) => page.getByTestId('begin'),
+  begin: (page: Page) => page.locator('button.sw-end__btn', { hasText: 'Begin' }),
   pause: (page: Page) => page.getByRole('button', { name: 'Pause' }),
   continue: (page: Page) => page.locator('.sw-panel').getByRole('button', { name: 'Continue' }),
 } as const;
@@ -253,6 +253,7 @@ test.describe('phone, touch (844×390)', () => {
     await openBattle(page, 'seed=11');
     // Deploy: place the wrights (or keep where they stand), then Begin; then one move.
     await expect(HUD.begin(page)).toBeVisible();
+    await expect(HUD.begin(page)).toBeEnabled();
     await shot(page, 'battle/phone-844x390-deploy');
     await tapButton(page, 'begin');
     await expect(HUD.begin(page)).toBeHidden();
@@ -356,6 +357,33 @@ test.describe('desktop, mouse (1280×720)', () => {
     await frames(page);
     expect(await probe(page, (q) => q.paused())).toBe(false);
   });
+
+  test('Escape still steps back and pauses after a HUD button is clicked', async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    const p = await tileAt(page, 2, 0);
+    await page.mouse.click(p.x, p.y);
+    await frames(page);
+    // The click leaves focus on the HUD's Bolt button; Escape must still reach the battle.
+    await HUD['ability-bolt'](page).click();
+    await frames(page);
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toContain('Bolt');
+    expect((await probe(page, (q) => q.selection())).ability).toBe('bolt');
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect((await probe(page, (q) => q.selection())).ability).toBeNull();
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect((await probe(page, (q) => q.selection())).unit).toBeNull();
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect(await probe(page, (q) => q.paused())).toBe(true);
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+    // And Escape closes the pause again.
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect(await probe(page, (q) => q.paused())).toBe(false);
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeHidden();
+  });
 });
 
 for (const [w, h, touch] of [
@@ -370,6 +398,12 @@ for (const [w, h, touch] of [
         ? { viewport: { width: w, height: h }, hasTouch: true, isMobile: true }
         : { viewport: { width: w, height: h } },
     );
+
+    test('deploy with Begin', async ({ page }) => {
+      await openBattle(page, 'seed=11');
+      await expect(HUD.begin(page)).toBeEnabled();
+      await shot(page, `battle/${w}x${h}-deploy`);
+    });
 
     test('selection, an armed bolt, and pause', async ({ page }) => {
       await openBattle(page, 'situation=1');

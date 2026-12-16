@@ -140,3 +140,34 @@ Also: the `UiIntent` `pause` (raised when the panel opens) should pause playback
 
 #### Requests
 - None outside my files for this pass. The pass-1 requests still stand: wright colours in `PALETTE`, and short ability lines in content.
+
+### 2026-12-15: Begin in deploy, `openPause()`, Escape focus
+
+**Landed**
+- `src/ui/hud.ts`:
+  - In the deploy phase, End turn reads **Begin**. It is enabled whenever the scene is not playing events (confirmDeploy is always legal in deploy, R-3/R-13.4). One tap raises `{ kind: 'endTurn' }`, on touch and mouse alike, because a deploy has no risk. There is no arm, no forecast and no hover preview. While events play it reads Skip, as before.
+  - `openPause()` on `HudLayer`. It is the very function the Pause button calls: it disarms End turn, raises `{ kind: 'pause' }` and opens the panel.
+  - The Almanac before turn 1 now reads "No card yet · First draw at turn 1". The short line and the Next line are hidden. Before, it said "Drawn each turn" twice, plus a Next line.
+- `src/scenes/battle.ts` (granted for this task): the scene's own Begin button (testid `begin`), its CSS and `showBegin` are deleted. `openPause()` calls `ui.openPause()` instead of clicking `.sw-turn button[aria-label="Pause"]`. The blur-after-click workaround is deleted, because the engine's `buttonKeys: ['Escape']` (502ebd4) covers it. The scene's `endTurn` intent already mapped to `confirmDeploy` in deploy, so the dispatch path is unchanged.
+- `tests/e2e/battle.spec.ts` (granted): `HUD.begin` is now the End turn button with the text "Begin". There is a new desktop test, "Escape still steps back and pauses after a HUD button is clicked": with focus left on the Bolt button, Escape clears the ability, then the unit, then opens pause, then closes it. A new "deploy with Begin" screenshot is taken at all four viewports.
+- `src/ui/hud.test.ts`: Begin in deploy is one tap and goes back to End turn in the player phase. `openPause` raises pause, and its panel resumes.
+
+**Contract (additive)**
+```ts
+export interface HudLayer extends UiLayer {
+  // …as before, plus:
+  openPause(): void; // same as the Pause button: raises { kind: 'pause' }, panel says resume on close
+}
+```
+
+**Verified**
+- `pnpm check`: 333 tests. `pnpm build` passes, and check-dist is ok.
+- e2e battle + smoke + mobile, under the lock: 36 passed. The bot battle on seed 5 was won in 27.1 s.
+- I read the screenshots cold: `docs/design/screens/local/battle/{844x390,390x844}-{deploy,pause}.png`. Begin sits where End turn is, in cream, and is clearly the next step. The help line says "then Begin", which matches. Pause opened by Escape shows the full panel at both sizes.
+
+**Not done**
+- Short ability lines: `content.abilities[id].short` is not on main (checked at 171fd5e), so the ability text is unchanged.
+
+**Open / Requests**
+- **board:** the help line says "Place your wrights on the lit tiles", but in the deploy screenshots the deploy tiles don't read as lit. Two cream tiles stand out, and the wrights' own tiles look plain. Either the board marks deploy tiles more clearly, or I change the help to "Tap a wright, then a tile to move it, then Begin."
+- In deploy, Undo and Stillwater show as disabled. They are harmless, but they could be hidden until turn 1. I left them as they are, for a stable layout.

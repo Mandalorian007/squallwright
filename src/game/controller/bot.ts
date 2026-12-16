@@ -38,12 +38,16 @@ export interface BotOptions {
   mendAt?: number;
   /** Upgrades to buy, best first. Default UPGRADE_PRIORITY. */
   upgradePriority?: readonly UpgradeId[];
+  /** Regions to play, first first. Default REGION_ORDER. */
+  regionOrder?: readonly RegionId[];
 }
 
 /**
  * Regions in the order the bot plays them: the design's route order, which is meant to be the
  * difficulty ramp (Reedwater is the opening region, D-022). A region not listed comes after these,
  * in the order the rules offer it (content order). The Bay is never offered until the rest are done.
+ * All six orders of the three regions came within noise of each other on the D-024 route line of
+ * `pnpm balance` (20-25% of runs won, 200 seeds), so the design's order stands.
  */
 export const REGION_ORDER: readonly RegionId[] = ['reedwater', 'gale-cliffs', 'rime-fens'];
 
@@ -98,7 +102,8 @@ export function chooseRunAction(
     let best = regions[0] as Action;
     for (const a of regions) {
       if (a.type !== 'chooseRegion' || best.type !== 'chooseRegion') continue;
-      if (rankOf(REGION_ORDER, a.region) < rankOf(REGION_ORDER, best.region)) best = a;
+      const order = opts.regionOrder ?? REGION_ORDER;
+      if (rankOf(order, a.region) < rankOf(order, best.region)) best = a;
     }
     return best;
   }

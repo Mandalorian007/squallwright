@@ -1,0 +1,613 @@
+/**
+ * The screens between battles (R-14, D-013, D-014), as one DOM overlay in the overlay's panels
+ * layer: choose a region, the reward after a win, the guild record page after a region boss,
+ * spending a charge core, and the run's end, won or lost. A progress strip runs along the top of
+ * each: region, battle N of 3, the storm-glass and the cores.
+ *
+ * It draws whatever stage `show(state)` is given and dispatches run actions through the
+ * controller (never the rules). After each dispatch it redraws from the controller's new state
+ * and tells `onAction` listeners, so the caller can open the battle when the stage is `battle`.
+ * For the `battle` stage (or any stage it doesn't know) it hides.
+ *
+ * Every choice is two taps (D-012): the first picks and shows what it does, the second (the
+ * lamp button) commits. Only the actions in `controller.legal()` are offered, and a legal run
+ * action this file has no card for still gets a plain button, so a newer rules build never
+ * strands the player.
+ */
+import { type ContentPack, resultLine } from '../../content';
+import type { Controller } from '../../game/controller';
+import type { SwCtx } from '../../game/engine';
+import type {
+  Action,
+  GameEvent,
+  GameState,
+  RegionId,
+  UpgradeId,
+  WrightId,
+} from '../../rules/types';
+import { weatherGlyph } from '../../ui/glyphs';
+import { ensureRunStyles } from './styles';
+import {
+  actionWords,
+  coreChoicesOf,
+  lostReason,
+  progressOf,
+  type RegionView,
+  type RewardView,
+  regionsOf,
+  rewardOf,
+  type Screen,
+  screenOf,
+  totalsOf,
+} from './view';
+
+/** What the flow needs from the game. */
+export interface RunFlowDeps {
+  /** The one controller: the flow dispatches run actions through it and reads `legal()`. */
+  controller: Controller;
+  /** The content pack the rules were made with (names, blurbs, decks, upgrade words). */
+  content: ContentPack;
+  /** "New run" on the end screens. Absent: the button is not shown. */
+  onNewRun?(): void;
+  /** "Title" on the end screens. Absent: the button is not shown. */
+  onQuit?(): void;
+}
+
+export type RunActionListener = (action: Action, events: GameEvent[], state: GameState) => void;
+
+export interface RunFlow {
+  /** Draw the screen for `state.run.stage` (hidden for `battle`). Call after any outside change. */
+  show(state: GameState): void;
+  /** Called after each run action this flow dispatched. Returns an unsubscribe. */
+  onAction(fn: RunActionListener): () => void;
+  /** Press the screen's primary (lamp) button, if it is enabled: Enter / Space. */
+  confirm(): void;
+  /** The screen showing now ('battle' when hidden). */
+  readonly screen: Screen;
+  /** The overlay root, for tests. */
+  readonly el: HTMLElement;
+  dispose(): void;
+}
+
+/** Wright identity stripes (design.md "The last three wrights"); never a light. */
+const WRIGHT_COLOR: Readonly<Record<WrightId, string>> = {
+  wren: '#f2d98c',
+  osric: '#cfeee2',
+  hesper: '#a8e1ff',
+};
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlow {
+  const { controller: ctl, content } = deps;
+  const doc = ctx.ui.layers.panels.ownerDocument;
+  ensureRunStyles(doc);
+  const root = doc.createElement('section');
+  root.className = 'sw-screen sw-run';
+  root.dataset.testid = 'run';
+  root.hidden = true;
+  ctx.ui.layers.panels.append(root);
+
+  const listeners = new Set<RunActionListener>();
+  let screen: Screen = 'battle';
+  let primary: HTMLButtonElement | null = null;
+  /** Local, per-screen picks (the first of two taps). Reset whenever the stage changes. */
+  let pickedRegion: RegionId | null = null;
+  let pickedCore: string | null = null;
+  /** The reward of a region boss shows its page first, then the reward. */
+  let readPage = false;
+  let lastKey = '';
+
+  const el = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    cls?: string,
+    text?: string,
+  ): HTMLElementTagNameMap[K] => {
+    const e = doc.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const button = (cls: string, text: string, onTap: () => void): HTMLButtonElement => {
+    const b = el('button', cls, text);
+    b.type = 'button';
+    b.addEventListener('click', onTap);
+    return b;
+  };
+
+  const dispatch = (action: Action) => {
+    if (!ctl.isLegal(action)) return;
+    const events = ctl.dispatch(action);
+    const state = ctl.state;
+    render(state);
+    for (const fn of [...listeners]) fn(action, events, state);
+  };
+
+  // ---- pieces ----
+
+  const meter = (on: number, max: number, mendedFrom = on, big = false): HTMLElement => {
+    const m = el('span', big ? 'sw-meter sw-meter--big' : 'sw-meter');
+    m.setAttribute('role', 'img');
+    m.setAttribute('aria-label', `Storm-glass ${on} of ${max}`);
+    for (let i = 0; i < max; i++) {
+      const mark = el('span', 'sw-meter__mark');
+      if (i < on) mark.dataset.on = '';
+      if (i >= mendedFrom && i < on) {
+        mark.dataset.mended = '';
+        mark.style.animationDelay = `${250 + (i - mendedFrom) * 160}ms`;
+      }
+      m.append(mark);
+    }
+    return m;
+  };
+
+  const strip = (g: GameState): HTMLElement => {
+    const run = g.run!;
+    const p = progressOf(content, run);
+    const s = el('header', 'sw-run__strip');
+    s.dataset.testid = 'run-strip';
+    const where = el('div', 'sw-run__where');
+    if (p.regionName) {
+      where.append(el('span', 'sw-run__region', p.regionName));
+      where.append(
+        el('span', 'sw-run__battle', p.boss ? `${p.battleLabel} · boss` : p.battleLabel!),
+      );
+    } else {
+      where.append(el('span', 'sw-run__region', 'The Lowmere'));
+      where.append(
+        el('span', 'sw-run__battle', `${p.regionsDone} of ${p.regionsTotal} regions held`),
+      );
+    }
+    s.append(where);
+    if (p.pips.length > 0) {
+      const pips = el('div', 'sw-run__pips');
+      pips.setAttribute('aria-hidden', 'true');
+      for (const pip of p.pips) {
+        const d = el('span', 'sw-run__pip');
+        d.dataset.state = pip.state;
+        if (pip.boss) d.dataset.boss = '';
+        pips.append(d);
+      }
+      s.append(pips);
+    }
+    if (p.mode) s.append(el('span', 'sw-run__mode', p.mode));
+    if (run.cores > 0) {
+      const cores = el('span', 'sw-run__cores');
+      cores.setAttribute('aria-label', `${run.cores} charge core${run.cores === 1 ? '' : 's'}`);
+      cores.append(el('span', 'sw-run__core'), el('span', '', String(run.cores)));
+      s.append(cores);
+    }
+    const glass = el('span', 'sw-run__glass');
+    glass.append(meter(run.glass, run.glassMax), el('span', '', `${run.glass}/${run.glassMax}`));
+    s.append(glass);
+    return s;
+  };
+
+  const foot = (next: string | null, ...buttons: HTMLElement[]): HTMLElement => {
+    const f = el('footer', 'sw-run__foot');
+    f.append(el('p', 'sw-run__next', next ?? ''));
+    f.append(...buttons);
+    return f;
+  };
+
+  const lamp = (text: string, onTap: () => void, testid: string): HTMLButtonElement => {
+    const b = button('sw-btn', text, onTap);
+    b.dataset.testid = testid;
+    primary = b;
+    return b;
+  };
+
+  /** Legal actions no card covers: plain buttons, so nothing strands the player. */
+  const others = (actions: readonly Action[]): HTMLElement[] =>
+    actions.map((a) => {
+      const b = button('sw-run__ghost', actionWords(a), () => dispatch(a));
+      b.dataset.testid = `run-other-${(a as { type: string }).type}`;
+      return b;
+    });
+
+  // ---- chooseRegion ----
+
+  const mapArt = (regions: RegionView[]): SVGSVGElement => {
+    const svg = doc.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 64');
+    svg.setAttribute('aria-hidden', 'true');
+    const add = (tag: string, attrs: Record<string, string | number>) => {
+      const e = doc.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+      svg.append(e);
+      return e;
+    };
+    // The Lowmere: a valley of slate and moss below the bay, held off by the Tidewall.
+    add('path', {
+      d: 'M4 8 C 14 2, 32 4, 46 3 S 78 2, 96 9 L 97 40 C 88 43, 76 42, 66 44 L 34 44 C 24 42, 12 43, 3 40 Z',
+      fill: 'var(--sw-slate)',
+      stroke: 'var(--sw-outline)',
+      'stroke-width': 0.8,
+    });
+    add('path', {
+      d: 'M8 10 C 18 6, 32 8, 46 6 S 76 6, 92 11 L 93 37 C 84 39, 74 39, 64 41 L 36 41 C 26 39, 14 39, 7 37 Z',
+      fill: 'rgba(86, 112, 79, 0.35)',
+    });
+    // Rivers running down to the bay.
+    for (const r of regions) {
+      if (r.last) continue;
+      add('path', {
+        d: `M${r.at.x} ${r.at.y} C ${r.at.x} ${r.at.y + 14}, 50 ${40}, 50 46`,
+        fill: 'none',
+        stroke: 'var(--sw-tide)',
+        'stroke-width': 1.4,
+        'stroke-linecap': 'round',
+      });
+    }
+    // The bay and the Maelstrom turning in it.
+    add('ellipse', { cx: 50, cy: 54, rx: 44, ry: 12, fill: 'var(--sw-tide)', opacity: 0.55 });
+    add('path', {
+      d: 'M50 51 a3 2 0 1 1 3 2 a6 4 0 1 1 -8 -3 a9 6 0 1 1 13 5',
+      fill: 'none',
+      stroke: 'var(--sw-bone)',
+      'stroke-width': 0.5,
+      opacity: 0.5,
+    });
+    // The Tidewall, cracked.
+    add('path', {
+      d: 'M6 42 C 24 46, 40 46, 47 46 M 53 46 C 62 46, 78 46, 94 42',
+      fill: 'none',
+      stroke: 'var(--sw-bone)',
+      'stroke-width': 0.9,
+      'stroke-dasharray': '2 1',
+    });
+    // Each held region keeps its windows lit (lamp: what you protect).
+    for (const r of regions) {
+      if (!r.done) continue;
+      for (let i = 0; i < 3; i++) {
+        add('rect', {
+          x: r.at.x - 6 + i * 4.6,
+          y: r.at.y - 6 - (i % 2) * 1.5,
+          width: 1.6,
+          height: 1.6,
+          fill: 'var(--sw-lamp)',
+        });
+      }
+    }
+    return svg;
+  };
+
+  const regionDetail = (r: RegionView): HTMLElement => {
+    const d = el('div', 'sw-run__detail');
+    d.dataset.testid = 'run-region-detail';
+    d.append(el('p', 'sw-run__eyebrow', r.last ? 'The last region' : 'Region'));
+    d.append(el('h2', 'sw-run__h', r.name));
+    if (r.blurb) d.append(el('p', 'sw-run__p', r.blurb));
+    const facts = [`${r.battles} ${r.battles === 1 ? 'battle' : 'battles'}`];
+    if (r.boss) facts.push(`${r.last ? 'final' : 'boss'}: ${r.boss}`);
+    d.append(el('p', 'sw-run__facts', facts.join(' · ')));
+    if (r.deck.length > 0) {
+      d.append(el('p', 'sw-run__decklabel', 'The Almanac here'));
+      const deck = el('div', 'sw-run__deck');
+      for (const c of r.deck) {
+        const card = el('div', 'sw-run__card');
+        card.title = c.text;
+        card.setAttribute('aria-label', `${c.name}, ${c.count} in the deck`);
+        card.append(weatherGlyph(c.kind), el('span', 'sw-run__count', `×${c.count}`));
+        card.append(el('span', 'sw-run__cname', c.name));
+        deck.append(card);
+      }
+      d.append(deck);
+    }
+    return d;
+  };
+
+  const chooseRegion = (g: GameState): HTMLElement[] => {
+    const regions = regionsOf(content, g.run!, ctl.legal());
+    const open = regions.filter((r) => r.open);
+    if (!pickedRegion || !open.some((r) => r.id === pickedRegion)) {
+      pickedRegion = open[0]?.id ?? null;
+    }
+    const body = el('div', 'sw-run__regions sw-run__in');
+    const cell = el('div', 'sw-run__mapcell');
+    const map = el('div', 'sw-run__map');
+    map.append(mapArt(regions));
+    for (const r of regions) {
+      const m = button('sw-run__marker', '', () => {
+        pickedRegion = r.id;
+        render(ctl.state, true);
+      });
+      m.dataset.testid = `run-region-${r.id}`;
+      m.style.left = `${r.at.x}%`;
+      m.style.top = `${(r.at.y / 64) * 100}%`;
+      m.append(el('span', 'sw-run__dot'), el('span', 'sw-run__mname', r.name.replace(/^The /, '')));
+      m.setAttribute('aria-pressed', String(r.id === pickedRegion));
+      if (r.done) {
+        m.dataset.done = '';
+        m.disabled = true;
+        m.setAttribute('aria-label', `${r.name}: held`);
+      } else if (!r.open) {
+        m.dataset.locked = '';
+        m.disabled = true;
+        m.setAttribute('aria-label', `${r.name}: ${r.last ? 'after the others' : 'not open'}`);
+      }
+      map.append(m);
+    }
+    cell.append(map);
+    body.append(cell);
+    const picked = regions.find((r) => r.id === pickedRegion);
+    if (picked) body.append(regionDetail(picked));
+    const go = lamp(
+      'Set out',
+      () => {
+        if (pickedRegion) dispatch({ type: 'chooseRegion', region: pickedRegion });
+      },
+      'run-set-out',
+    );
+    go.disabled = !picked;
+    const hint =
+      open.length > 1
+        ? 'Tap a region to read it. Any order; the Bay comes last.'
+        : open.length === 1 && picked?.last
+          ? 'The last region. Break the Engine.'
+          : null;
+    const other = ctl.legal().filter((a) => a.type !== 'chooseRegion');
+    return [body, foot(hint, ...others(other), go)];
+  };
+
+  // ---- reward and page ----
+
+  const pageScreen = (r: RewardView): HTMLElement[] => {
+    const page = r.page!;
+    const center = el('div', 'sw-run__center sw-run__in');
+    const sheet = el('article', 'sw-run__sheet');
+    sheet.dataset.testid = 'run-page';
+    sheet.append(
+      el(
+        'p',
+        'sw-run__eyebrow',
+        `${content.text.screens.record.title} · page ${page.number} of ${page.of}`,
+      ),
+    );
+    sheet.append(el('h2', 'sw-run__h', page.page.title));
+    for (const para of page.page.body) sheet.append(el('p', 'sw-run__p', para));
+    sheet.append(el('p', 'sw-run__hand', page.page.hand));
+    center.append(sheet);
+    const go = lamp('Continue', () => dispatch({ type: 'continue' }), 'run-continue');
+    return [center, foot(r.next, go)];
+  };
+
+  const rewardScreen = (g: GameState): HTMLElement[] => {
+    const r = rewardOf(content, g);
+    if (!r) return [el('div'), foot(null, ...others(ctl.legal()))];
+    if (readPage && r.page) return pageScreen(r);
+    const center = el('div', 'sw-run__center sw-run__in');
+    center.dataset.testid = 'run-reward';
+    center.append(el('p', 'sw-run__eyebrow', r.kind === 'battle' ? 'Battle won' : 'Boss beaten'));
+    center.append(el('h2', 'sw-run__h', `${r.mapName} holds`));
+    const mend = el('div', 'sw-run__mend');
+    mend.append(meter(r.glassAfter, r.glassMax, r.glassBefore, true));
+    if (r.mended > 0) mend.append(el('span', 'sw-run__plus', `+${r.mended}`));
+    center.append(mend);
+    let line: string;
+    if (r.mended === 0)
+      line =
+        r.glassAfter >= r.glassMax ? 'The glass is full.' : 'Only a clean win mends the glass.';
+    else if (r.clean) line = `Glass mended +${r.mended}: no house was hit.`;
+    else line = `Glass mended +${r.mended}. A clean win mends 2.`;
+    const p = el('p', 'sw-run__p', line);
+    p.dataset.testid = 'run-mended';
+    center.append(p);
+    const flavor = resultLine(
+      content.text,
+      r.clean ? 'clean' : 'won',
+      `${g.run?.seed ?? ''}:${g.battle?.mapId ?? ''}`,
+    );
+    if (flavor) center.append(el('p', 'sw-run__p sw-run__muted sw-run__flavor', flavor));
+    const chips = el('div', 'sw-run__chips');
+    const chip = (label: string, value: string | null, kind?: string) => {
+      const c = el('span', 'sw-run__chip');
+      if (value !== null) c.append(el('b', '', value));
+      c.append(doc.createTextNode(label));
+      if (kind) c.dataset.kind = kind;
+      chips.append(c);
+    };
+    chip('Drowned sunk', String(r.kills));
+    chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
+    if (r.core) chip('A charge core washed up', null, 'core');
+    if (r.page) chip('A page from the guild’s records', null, 'page');
+    center.append(chips);
+    const other = ctl.legal().filter((a) => a.type !== 'continue');
+    if (r.page) {
+      const read = lamp(
+        'Read the page',
+        () => {
+          readPage = true;
+          render(ctl.state, true);
+        },
+        'run-read-page',
+      );
+      return [center, foot(r.next, ...others(other), read)];
+    }
+    const go = lamp('Continue', () => dispatch({ type: 'continue' }), 'run-continue');
+    return [center, foot(r.next, ...others(other), go)];
+  };
+
+  // ---- upgrade: spend a charge core ----
+
+  const upgradeScreen = (g: GameState): HTMLElement[] => {
+    const run = g.run!;
+    const choices = coreChoicesOf(content, run, ctl.legal());
+    const pickable = new Map<string, Action>();
+    for (const u of choices.upgrades) {
+      if (u.open) pickable.set(u.id, { type: 'pickUpgrade', upgrade: u.id as UpgradeId });
+    }
+    if (choices.mend) pickable.set('mend', choices.mend.action);
+    if (pickedCore && !pickable.has(pickedCore)) pickedCore = null;
+
+    const shop = el('div', 'sw-run__shop sw-run__in');
+    shop.dataset.testid = 'run-upgrade';
+    if (choices.mend) shop.dataset.mend = '';
+    const head = el('div', 'sw-run__shophead');
+    const words = content.text.screens.upgrade;
+    head.append(
+      el('h2', 'sw-run__h', run.cores > 1 ? `${words.title} · ${run.cores}` : words.title),
+    );
+    head.append(el('p', 'sw-run__p sw-run__muted', words.note));
+    shop.append(head);
+    const card = (key: string, kind: string, who: string, name: string, text: string) => {
+      const b = button('sw-run__pick', '', () => {
+        pickedCore = key;
+        render(ctl.state, true);
+      });
+      b.dataset.kind = kind;
+      b.dataset.testid = `run-pick-${key}`;
+      b.append(el('span', 'sw-run__who', who), el('span', 'sw-run__uname', name));
+      b.append(el('span', 'sw-run__utext', text));
+      b.setAttribute('aria-pressed', String(pickedCore === key));
+      shop.append(b);
+      return b;
+    };
+    for (const u of choices.upgrades) {
+      const b = card(u.id, 'upgrade', wrightName(u.wright), u.name, u.text);
+      b.style.setProperty('--sw-wright', WRIGHT_COLOR[u.wright]);
+      if (!u.open) {
+        b.disabled = true;
+        b.append(el('span', 'sw-run__tag', u.owned ? 'Owned' : 'Not now'));
+      }
+    }
+    if (choices.mend) {
+      const to = Math.min(run.glassMax, run.glass + choices.mend.marks);
+      const b = card(
+        'mend',
+        'mend',
+        'The storm-glass',
+        content.text.screens.mend.title,
+        `+${to - run.glass}: from ${run.glass} to ${to} of ${run.glassMax}.`,
+      );
+      b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
+    }
+    const chosen = pickedCore ? pickable.get(pickedCore) : undefined;
+    const label = !chosen
+      ? 'Choose one'
+      : pickedCore === 'mend'
+        ? 'Mend'
+        : `Take ${content.upgrades[pickedCore as UpgradeId]?.name ?? ''}`;
+    const go = lamp(label, () => chosen && dispatch(chosen), 'run-take');
+    go.disabled = !chosen;
+    const keep = choices.skip
+      ? [button('sw-run__ghost', 'Keep the core', () => dispatch(choices.skip!))]
+      : [];
+    for (const k of keep) k.dataset.testid = 'run-skip';
+    return [shop, foot(null, ...others(choices.other), ...keep, go)];
+  };
+
+  const wrightName = (w: WrightId): string => {
+    const name = content.units[w]?.name ?? w;
+    const title = content.text.units[w]?.title;
+    return title ? `${name} · ${title}` : name;
+  };
+
+  // ---- won / lost ----
+
+  const endScreen = (g: GameState, won: boolean): HTMLElement[] => {
+    const run = g.run!;
+    const center = el('div', 'sw-run__center sw-run__in');
+    center.dataset.testid = won ? 'run-won' : 'run-lost';
+    if (won) {
+      center.append(el('p', 'sw-run__eyebrow', 'The run is won'));
+      center.append(el('h2', 'sw-run__h', content.text.run.won));
+      // The epilogue's first two paragraphs fit a phone beside the totals.
+      for (const para of content.text.run.epilogue.slice(0, 2))
+        center.append(el('p', 'sw-run__p sw-run__epilogue', para));
+    } else {
+      const reason = lostReason(g);
+      const p = progressOf(content, run);
+      center.append(
+        el('p', 'sw-run__eyebrow', p.regionName ? `${p.regionName}, ${p.battleLabel}` : 'Run over'),
+      );
+      center.append(el('h2', 'sw-run__h', content.text.run.lostTitle));
+      center.append(
+        el('p', 'sw-run__p sw-run__epilogue', content.text.run.lost[reason ?? 'glassEmpty'] ?? ''),
+      );
+    }
+    const dl = el('dl', 'sw-run__totals');
+    dl.dataset.testid = 'run-totals';
+    for (const row of totalsOf(run)) {
+      const t = el('div', 'sw-run__total');
+      t.dataset.key = row.key;
+      t.append(el('dt', '', row.label), el('dd', '', row.value));
+      dl.append(t);
+    }
+    center.append(dl);
+    const buttons: HTMLElement[] = [];
+    if (deps.onQuit) {
+      const q = button('sw-run__ghost', 'Title', () => deps.onQuit?.());
+      q.dataset.testid = 'run-quit';
+      buttons.push(q);
+    }
+    if (deps.onNewRun) buttons.push(lamp('New run', () => deps.onNewRun?.(), 'run-new'));
+    return [center, foot(null, ...buttons)];
+  };
+
+  // ---- the frame ----
+
+  function render(g: GameState, local = false): void {
+    const s = screenOf(g);
+    const run = g.run;
+    // A new stage (or a new run) drops the per-screen picks.
+    const key = run
+      ? `${run.seed}|${run.stage}|${run.region}|${run.battleIndex}|${run.cores}|${run.regionsDone.length}`
+      : '';
+    if (!local && key !== lastKey) {
+      pickedRegion = null;
+      pickedCore = null;
+      readPage = false;
+    }
+    lastKey = key;
+    primary = null;
+    root.replaceChildren();
+    if (!run || s === 'battle') {
+      screen = 'battle';
+      root.hidden = true;
+      return;
+    }
+    screen = s === 'reward' && readPage ? 'page' : s;
+    root.hidden = false;
+    root.dataset.screen = screen;
+    let parts: HTMLElement[];
+    switch (s) {
+      case 'chooseRegion':
+        parts = chooseRegion(g);
+        break;
+      case 'reward':
+        parts = rewardScreen(g);
+        break;
+      case 'upgrade':
+        parts = upgradeScreen(g);
+        break;
+      case 'won':
+        parts = endScreen(g, true);
+        break;
+      default:
+        parts = endScreen(g, false);
+    }
+    root.append(strip(g), ...parts);
+  }
+
+  return {
+    show(state) {
+      render(state);
+    },
+    onAction(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    confirm() {
+      if (primary && !primary.disabled && !root.hidden) primary.click();
+    },
+    get screen() {
+      return screen;
+    },
+    el: root,
+    dispose() {
+      listeners.clear();
+      root.remove();
+    },
+  };
+}
