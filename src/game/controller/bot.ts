@@ -40,7 +40,28 @@ export interface BotOptions {
   upgradePriority?: readonly UpgradeId[];
   /** Regions to play, first first. Default REGION_ORDER. */
   regionOrder?: readonly RegionId[];
+  /**
+   * How well it plays battles. 'strong' (the default) is everything described above. 'novice' is
+   * the human proxy for `pnpm balance` (see `chooseNoviceAction`): greedy, one-ply, and
+   * sometimes blind to the coming Drowned turn. Run choices are the same for both.
+   */
+  skill?: 'strong' | 'novice';
+  /** Novice only: the chance, per decision, that it ignores the coming turn's threats. Default NOVICE_BLIND. */
+  blindChance?: number;
+  /** Novice only: random noise added to every score, so near-ties go either way. Default NOVICE_NOISE. */
+  noise?: number;
 }
+
+/**
+ * The novice's chance per decision to ignore the forecast, and the noise on its scores. Set so
+ * that it plays like a first-run player in the one hand-played fight on record (critic2: the
+ * Dredger took the glass from 7 to 2 by hand, where the strong bot loses under 2):
+ * docs/workstreams/balance2.md has the sweep.
+ */
+export const NOVICE_BLIND = 0.35;
+export const NOVICE_NOISE = 4;
+/** Moves the novice looks at per wright. */
+export const NOVICE_MOVES = 3;
 
 /**
  * Regions in the order the bot plays them: the design's route order, which is meant to be the
@@ -265,6 +286,7 @@ export function chooseBotAction(
   if (b?.phase === 'deploy') return first('confirmDeploy') ?? pick(legal);
 
   if (b?.phase !== 'player') return chooseRunAction(state, legal, opts);
+  if (opts.skill === 'novice') return chooseNoviceAction(rules, state, legal, rng, opts);
 
   // Player phase.
   const rewind = first('rewind');
@@ -355,4 +377,81 @@ function bestMove(
     if (!best || score > best.score) best = { action: m, score };
   }
   return best;
+}
+
+/** Manhattan distance from (x, y) to the nearest Drowned footprint tile, or 0 with none. */
+function drownedDistance(b: BattleState, x: number, y: number): number {
+  let d = Number.POSITIVE_INFINITY;
+  for (const u of b.units) {
+    if (u.side !== 'drowned') continue;
+    const dx = Math.max(u.x - x, 0, x - (u.x + u.size - 1));
+    const dy = Math.max(u.y - y, 0, y - (u.y + u.size - 1));
+    d = Math.min(d, dx + dy);
+  }
+  return Number.isFinite(d) ? d : 0;
+}
+
+/**
+ * The novice's player-phase choice: a stand-in for a first-run player, so `pnpm balance` can show
+ * a difficulty the strong bot hides. It differs from the strong bot in three ways:
+ * - **One ply.** It scores each action alone. A move is never judged by the ability it sets up,
+ *   it looks at NOVICE_MOVES random moves per wright (never every move, even against a boss), and
+ *   it does not weigh "move first, then cast".
+ * - **Sometimes blind.** With `blindChance` per decision it ignores the forecast: it sees only
+ *   what the action itself does (kills, damage, its own house hits), not what the Drowned do next.
+ * - **Noisy.** Every score gets up to `noise` of random weight, so it often takes a decent action
+ *   over the best one.
+ * Otherwise it wants what a new player wants: hurt the Drowned (the boss first), walk toward
+ * them, stand on spawn marks. It never undoes or rewinds, and it freezes a boss whenever that
+ * scores, wasting the bolts. Deterministic for a given state and rng state, like the strong bot.
+ */
+function chooseNoviceAction(
+  rules: RulesApi,
+  state: GameState,
+  legal: readonly Action[],
+  rng: RngState,
+  opts: BotOptions,
+): Action | null {
+  const b = state.battle as BattleState;
+  const blind = nextFloat(rng) < (opts.blindChance ?? NOVICE_BLIND);
+  const noise = opts.noise ?? NOVICE_NOISE;
+  const base = blind ? 0 : threatOf(rules, state);
+  const score = (a: Action) => {
+    const preview = rules.previewAction(state, a);
+    const own = scorePreview(b, preview);
+    return blind ? own : own + base - threatOf(rules, preview.state);
+  };
+
+  // 1. The best ability that looks worth it from where the wrights stand.
+  let best: { action: Action; score: number } | null = null;
+  for (const a of legal) {
+    if (a.type !== 'ability') continue;
+    const raw = score(a);
+    if (raw <= 0) continue;
+    const s = raw + nextFloat(rng) * noise;
+    if (!best || s > best.score) best = { action: a, score: s };
+  }
+  if (best) return best.action;
+
+  // 2. Else move one wright that hasn't: a few random moves, the best of them on its own merits,
+  //    leaning toward the Drowned and onto spawn marks.
+  for (const unit of ['wren', 'osric', 'hesper']) {
+    const u = b.units.find((x) => x.id === unit);
+    if (!u || u.moved) continue;
+    const moves = legal.filter((a) => a.type === 'move' && a.unit === unit);
+    if (!moves.length) continue;
+    let pick: { action: Action; score: number } | null = null;
+    for (let i = 0; i < NOVICE_MOVES; i++) {
+      const m = moves[Math.floor(nextFloat(rng) * moves.length)];
+      if (m?.type !== 'move') continue;
+      const s =
+        score(m) +
+        (onMark(b, m.x, m.y) && u.hp > 1 ? 8 : 0) -
+        1.5 * (drownedDistance(b, m.x, m.y) - drownedDistance(b, u.x, u.y)) +
+        nextFloat(rng) * noise;
+      if (!pick || s > pick.score) pick = { action: m, score: s };
+    }
+    if (pick) return pick.action;
+  }
+  return legal.find((a) => a.type === 'endTurn') ?? legal[0] ?? null;
 }
