@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   FIRST_MAP,
+  finalPage,
   loadContent,
   mapStats,
   recordPage,
@@ -171,6 +172,8 @@ describe('run words', () => {
     expect(recordPage(t, 3)).toBe(t.records[2]);
     expect(recordPage(t, 0)).toBe(t.records[0]);
     expect(recordPage(t, 9)).toBe(t.records[2]);
+    // The fourth page is the final's, never a region boss's.
+    expect(finalPage(t)).toBe(t.records[3]);
   });
 
   test('every ability and upgrade has its HUD lines', () => {
