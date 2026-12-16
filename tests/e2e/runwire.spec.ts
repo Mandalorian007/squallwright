@@ -240,9 +240,8 @@ for (const vp of VIEWPORTS) {
  * calm weather, and a lone beetle about to hit a house.
  */
 async function stageLastStand(page: Page): Promise<GameState> {
+  // A first-timer's Start opens the first battle itself (clarity, critic C4).
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(screen(page, 'run')).toBeAttached();
-  await tid(page, 'run-set-out').click();
   await expect(screen(page, 'battle')).toBeAttached();
   await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
   // Set the wrights out and begin, one legal action at a time.

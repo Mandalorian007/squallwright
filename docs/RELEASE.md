@@ -39,7 +39,7 @@ The smoke is headed Chromium with WebGPU and only reads the public site. It chec
 - the fonts are bundled;
 - the manifest, icons and apple-touch PNG load under `/stormwright/`;
 - the service worker's scope is the base path;
-- Start reaches the region map and Set out reaches a battle;
+- Start reaches a battle (straight in for a first-timer; by the region map and Set out once the tutorial is done);
 - a second visit offline (a reload, then a new tab) still reaches a battle;
 - there are no console errors, no 4xx/5xx, no failed requests and no request off the origin.
 
