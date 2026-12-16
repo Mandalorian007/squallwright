@@ -13,6 +13,7 @@ import type { boardQuery } from './board-query';
 import { GLOW, HEX, lin, lin3 } from './colors';
 import type { Drawer, Rgba } from './draw';
 import { fitGlyph, type GlyphRect } from './glyph-fit';
+import { plateReach } from './health';
 import { HitDiff } from './hit-diff';
 import {
   type Attacker,
@@ -219,6 +220,8 @@ interface Mark {
    * and clear of the HUD each frame (glyph9). The glyph and its edge share one centre.
    */
   glyph?: boolean;
+  /** A glyph's clearance over its unit's health plate, CSS px (0: none). */
+  over?: number;
   ax?: number;
   ay?: number;
   az?: number;
@@ -288,6 +291,11 @@ export class Overlays {
   /** Where a preview glyph may sit on screen (the safe area), and the HUD rects it must clear. */
   glyphArea: GlyphRect | null = null;
   glyphKeep: readonly GlyphRect[] | null = null;
+  /**
+   * A unit's head height over the ground it stands on, world units (the box its health plate
+   * hangs over). Null (tests): a fixed height by side and size.
+   */
+  headOf: ((u: UnitView) => number) | null = null;
   private readonly gp = { px: 0, py: 0 };
   private readonly gq = { px: 0, py: 0 };
   private readonly gShift = { dx: 0, dy: 0 };
@@ -688,6 +696,9 @@ export class Overlays {
         this.flat(d, 'ring', x, y, C.tide, 0, 0.66, sink);
       }
       if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen) continue;
+      // A Drowned already dying (hit to 0, the death pose, sinking or eaten) threatens no one:
+      // its square goes with it, not after its death plays out (ux10, critic9).
+      if (u.hp <= 0 || u.pose === 'die' || u.lift < -0.1) continue;
       this.intent(d, u, u.intent, time, pulse);
     }
     this.badges(d);
@@ -1192,15 +1203,23 @@ export class Overlays {
    * signal; your harm to a Drowned is matte bone (marks6), and a kill is too (glyph9).
    */
   private glyph(m: Mesh, edge: Mesh, u: UnitView, at: Coord): void {
-    const top =
-      this.topAt(at.x, at.y) + (u.side === 'wright' ? 1.2 : 0.75) * (u.size === 2 ? 1.6 : 1);
-    const y = top + 0.75;
+    // Anchored on the head, like the health plate, and lifted per frame clear of that plate
+    // (ux10, critic9: a fixed 0.75 over a fixed head floated the Drowned's "-2" ~75 px high).
+    const t = this.model.tile(at.x, at.y);
+    const y = this.headOf
+      ? (t ? standOf(t.kind) : LAND_Y) + this.headOf(u)
+      : this.topAt(at.x, at.y) +
+        (u.side === 'wright' ? 1.2 : 0.75) * (u.size === 2 ? 1.6 : 1) +
+        0.75;
+    const over = this.headOf ? plateReach(u.maxHp) + 3 : 0;
     const x = this.space.wx(at.x) + (u.size - 1) / 2;
     const z = this.space.wz(at.y) + (u.size - 1) / 2;
     const c = u.side === 'wright' ? C.signal : C.harm;
-    const e = u.side === 'wright' ? GLOW.signal : 0;
-    this.number(edge, x - 0.02, y, z - 0.02, C.edge, 0, x, y, z);
-    this.number(m, x, y, z, c, e, x, y, z);
+    // Every skull is matte (ux10, critic9: a downed wright's skull bloomed orange); a wright's
+    // skull keeps signal's colour as paint only. A wright's "-N" is the threat light.
+    const e = u.side === 'wright' && m !== this.a.skull ? GLOW.signal : 0;
+    this.number(edge, x - 0.02, y, z - 0.02, C.edge, 0, x, y, z, over);
+    this.number(m, x, y, z, c, e, x, y, z, over);
   }
 
   private number(
@@ -1213,6 +1232,7 @@ export class Overlays {
     ax: number,
     ay: number,
     az: number,
+    over = 0,
   ): void {
     this.marks.push({
       mesh: 'quad',
@@ -1228,6 +1248,7 @@ export class Overlays {
       emissive,
       blink: 0,
       glyph: true,
+      over,
       ax,
       ay,
       az,
@@ -1238,7 +1259,7 @@ export class Overlays {
    * The world shift that keeps a glyph centred at (ax, ay, az) on screen and clear of the HUD
    * (glyph9), into `gShift` as world (dx along screen-right, dy up). Zero without a camera.
    */
-  private fitGlyphAt(ax: number, ay: number, az: number): void {
+  private fitGlyphAt(ax: number, ay: number, az: number, over: number): void {
     const s = this.gShift;
     s.dx = 0;
     s.dy = 0;
@@ -1253,6 +1274,9 @@ export class Overlays {
     to(ax + RIGHT_X, ay, az + RIGHT_Z, q);
     const right = q.px - p.px;
     if (!(up > 1e-3) || !(right > 1e-3)) return;
+    // Over a head: lift the glyph's bottom just past the plate (`over` px), then fit it there.
+    const lift = over > 0 ? over / up + GLYPH_HH * 1.3 : 0;
+    p.py -= lift * up;
     const g = this.gArea;
     g.x = area.x + GLYPH_PAD;
     g.y = area.y + GLYPH_PAD;
@@ -1260,7 +1284,7 @@ export class Overlays {
     g.height = area.height - 2 * GLYPH_PAD;
     fitGlyph(p.px, p.py, GLYPH_HW * 1.3 * right, GLYPH_HH * 1.3 * up, g, this.glyphKeep, s);
     s.dx /= right;
-    s.dy /= -up;
+    s.dy = s.dy / -up + lift;
   }
 
   /**
@@ -1442,7 +1466,7 @@ export class Overlays {
       let y = m.y;
       let z = m.z;
       if (m.glyph) {
-        this.fitGlyphAt(m.ax!, m.ay!, m.az!);
+        this.fitGlyphAt(m.ax!, m.ay!, m.az!, m.over ?? 0);
         const s = this.gShift;
         x += s.dx * RIGHT_X;
         z += s.dx * RIGHT_Z;

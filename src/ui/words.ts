@@ -169,7 +169,7 @@ export function dirWord(d: Dir): string {
   return DIR_WORD[d];
 }
 
-/** "The striped line", "3 marked tiles": what the card touches, as the board shows it. */
+/** "On striped tiles", "3 marked tiles": what the card touches, as the board shows it. */
 export function bandLabel(card: AlmanacCard): string {
   if (card.kind === 'squall') return `${card.marks.length} marked tiles`;
   if (card.kind === 'fog')
@@ -179,8 +179,9 @@ export function bandLabel(card: AlmanacCard): string {
         ? '1 spawn mark'
         : `${card.hide} spawn marks`;
   if (card.kind === 'calm' || card.axis === null || card.bands.length === 0) return 'No tiles';
-  // No row or column numbers: the board shows none. The band is the striped line on the board.
-  return card.bands.length === 1 ? 'The striped line' : 'The striped lines';
+  // No row or column numbers: the board shows none. The band is striped on the board, and the
+  // label says plainly that the weather falls there (ux10, critic9: "The striped line" was cryptic).
+  return 'On striped tiles';
 }
 
 /**

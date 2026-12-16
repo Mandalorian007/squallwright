@@ -321,3 +321,75 @@ describe('the glass an action costs now (truth6)', () => {
     expect(costly).toBeGreaterThan(10);
   });
 });
+
+/**
+ * critic9 P1 (ux10): Wren's bolt chained through the water Osric stood in and downed him, while
+ * the top line read "Osric safe" (only the turn's end was counted). The action's own harm to a
+ * wright is now summed with the turn's end.
+ */
+describe("the action's own harm to a wright (ux10)", () => {
+  const rules = createRules(loadContent());
+
+  it('a self-harm chain through water reads "Osric down", never "Osric safe"', () => {
+    let s = firstRunBattle(rules, 'seed-3');
+    s = rules.applyAction(s, { type: 'confirmDeploy' }).state;
+    const b = s.battle!;
+    const at = (x: number, y: number) => b.tiles[y * b.width + x]!;
+    const foe = b.units.find((u) => u.side === 'drowned')!;
+    const osric = b.units.find((u) => u.id === 'osric')!;
+    const wren = b.units.find((u) => u.id === 'wren')!;
+    // Clear the board but for Wren, Osric and one Drowned; Osric beside it, both in water.
+    b.units = b.units.filter((u) => u === foe || u === osric || u === wren);
+    b.spawns = [];
+    const ox = foe.x + (foe.x < b.width - 1 ? 1 : -1);
+    osric.x = ox;
+    osric.y = foe.y;
+    osric.hp = 1;
+    for (const [x, y] of [
+      [foe.x, foe.y],
+      [ox, foe.y],
+    ] as const) {
+      at(x, y).kind = 'water';
+      at(x, y).wet = 0;
+    }
+    // Wren anywhere she can bolt the Drowned from.
+    const bolt: Action = { type: 'ability', unit: 'wren', ability: 'bolt', x: foe.x, y: foe.y };
+    let found = false;
+    for (let y = 0; y < b.height && !found; y++) {
+      for (let x = 0; x < b.width && !found; x++) {
+        if (b.units.some((u) => u !== wren && u.x === x && u.y === y)) continue;
+        if (at(x, y).kind !== 'ground') continue;
+        wren.x = x;
+        wren.y = y;
+        found = rules.legalActions(s).some((a) => JSON.stringify(a) === JSON.stringify(bolt));
+      }
+    }
+    expect(found).toBe(true);
+
+    const before = rules.forecastTurn(s);
+    const p = rules.previewAction(s, bolt);
+    const after = rules.forecastTurn(p.state);
+    const r = readPreview(p, false, { what: 'bolt', before, after, glassNow: b.glass });
+    const done = rules.applyAction(s, bolt);
+    // The rules down Osric, in the preview and in the result.
+    expect(p.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(true);
+    expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(true);
+    expect(r.text).toContain('Osric down');
+    expect(r.text).not.toContain('Osric safe');
+  });
+
+  it('sums the action and the turn end into one clause per wright', () => {
+    const r = readPreview(prev([dmg('wren', 1)]), false, {
+      what: 'bolt',
+      before: prev([]),
+      after: prev([dmg('wren', 2)]),
+    });
+    expect(r.text).toBe('After this bolt: houses safe · Wren takes 3');
+    const won = readPreview(
+      prev([dmg('osric', 1), { type: 'battleWon', reason: 'shoreCleared' } as GameEvent]),
+      false,
+      { what: 'bolt' },
+    );
+    expect(won.text).toBe('Clears the shore: battle won · Osric takes 1');
+  });
+});

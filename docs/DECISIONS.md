@@ -361,3 +361,9 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - Spawns: sluice [0,1,1,0], the-cut and weir [0,1,1,0], the-stair [0,1,0,0].
   - Measured at 30 seeds: Osric 28–35% of kills in every column, Wren ≤50%, Hesper ≥23%, Draft 13–14% of killing blows. Run wins: strong 24/30, novice 9/30.
   - A won run battle goes straight to the reward screen after a 1.8 s "Shore cleared" banner. Losses, the run's last battle and the Daily Squall keep the result panel.
+- **Move then act (ux10):** tapping an ability while a move waits for Confirm commits the move, then aims the ability from the new tile (as in Into the Breach). If the ability has no target from there, the tap is refused with the reason and the move keeps waiting. Undo move still takes the move back.
+- **Top line counts self-harm (ux10):** the top line adds the previewed action's own harm to each wright to the turn-end forecast. "X safe" means neither the action nor the Drowned turn hurts X.
+- **Matte skulls (ux10):** every preview skull is matte; over a wright it is signal-coloured paint only. Only a wright's "−N" glows (the threat light).
+- **Ranges show both ends (ux10):** an ability's stat line shows "range a–b" whenever the minimum and maximum differ.
+- **Almanac band label (ux10):** banded weather reads "On striped tiles" (or "On wide stripes").
+- **Win reason on the reward screen (ux10):** the reward eyebrow names why the battle was won. The glass mend shows only on the reward screen; the battle HUD holds the battle's glass through the win banner.

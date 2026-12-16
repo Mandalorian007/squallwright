@@ -726,6 +726,24 @@ export function createBattleScene(
       case 'chooseAbility': {
         disarm();
         const ability = i.ability as Selection['ability'] & string;
+        const moving = sel.unit === i.unit && sel.armed?.type === 'move' ? sel.armed : null;
+        if (moving && findLegal(L, moving)) {
+          // Into the Breach (ux10, critic9 P2): an ability tapped while a move waits for Confirm
+          // commits the move, then aims from the new tile. Undo still takes the move back.
+          const after = rules.legalActions(controller.preview(moving).state);
+          if (targetsOf(after, i.unit, ability as never).length > 0) {
+            armedAt = null;
+            audio.cue('confirm');
+            sel = { unit: i.unit, ability: ability as never, armed: null };
+            dispatch(moving);
+          } else {
+            missNote = `${abilityName(ability as never)} has no target from there. ${abilityNeed(ability as never)}.`;
+            showHelp();
+            ui.nudgeHelp();
+            audio.cue('invalid');
+          }
+          break;
+        }
         if (sel.unit === i.unit && sel.ability === ability) {
           // Already aiming it (the player chose it, or `settle` did after a move): it stays
           // chosen (critic2 C2). Cancel and a tap off the targets are the ways out. `auto` goes:
