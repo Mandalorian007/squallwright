@@ -6,7 +6,8 @@
  * Play: Start battle, tap a wright, tap a lit tile to move, pick an ability, tap a target once
  * to preview and again to do it, End turn. Tap the help line to dismiss a note. "Bot" plays one
  * action for you. The tutorial's progress lives in the `tutorial` save slot; it is reset on entry
- * unless the page has `&keep=1`.
+ * unless the page has `&keep=1`. The battle seed is 'tut' (the one the unit tests script), or
+ * `?seed=<n>`.
  *
  * Probe for screenshots: `window.__swTutorial` (cue(), shown, tap(x, y), select(id), ability(id),
  * endTurn(), bot(n), dismiss(), state()).
@@ -78,7 +79,7 @@ const CSS = `
 .sw-tut__tile[data-reach]{box-shadow:inset 0 0 0 3px ${PALETTE.bone}}
 .sw-tut__tile[data-target]{box-shadow:inset 0 0 0 3px ${PALETTE.charge}}
 .sw-tut__tile[data-threat]::after{content:'';position:absolute;inset:3px;border:2px solid ${PALETTE.signal};border-radius:2px}
-.sw-tut__tile[data-mark]::before{content:'+';position:absolute;right:3px;top:0;color:${PALETTE.signal};font-size:12px}
+.sw-tut__tile[data-mark]::before{content:'';position:absolute;inset:30%;border:2px dashed ${PALETTE.signal};border-radius:50%}
 .sw-tut__tile[data-hl]{outline:3px dashed ${PALETTE.charge};outline-offset:-2px;z-index:1}
 .sw-tut__tile[data-pv]{background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(255,241,194,.35) 5px 7px)}
 .sw-tut__unit{display:grid;place-items:center;width:78%;height:78%;margin:auto;border-radius:50%}
@@ -99,7 +100,7 @@ const CSS = `
 
 export default function createTutorialDevScene(
   ctx: SwCtx,
-  _routes: DevRoutes,
+  routes: DevRoutes,
 ): Scene<unknown, Frame, Camera> {
   const content = loadContent();
   const rules = createRules(content);
@@ -111,7 +112,10 @@ export default function createTutorialDevScene(
     { progress: loadProgress(store), onProgress: (p) => saveProgress(store, p) },
   );
   const controller = createController(rules, {
-    initial: battleState(rules, setupForMap(content, FIRST_MAP, { seed: 'tutorial' })),
+    initial: battleState(
+      rules,
+      setupForMap(content, FIRST_MAP, { seed: routes.seed ? String(routes.seed) : 'tut' }),
+    ),
   });
   const botRng = createRng('tutorial-dev-bot');
 
@@ -285,7 +289,7 @@ export default function createTutorialDevScene(
     const targets = new Set<string>();
     if (selUnit && b.phase === 'player') {
       for (const a of legal()) {
-        if (a.type === 'move' && a.unit === selUnit) reach.add(key(a));
+        if (a.type === 'move' && a.unit === selUnit && !selAbility) reach.add(key(a));
         if (a.type === 'ability' && a.unit === selUnit && a.ability === selAbility) {
           targets.add(key(a));
         }
