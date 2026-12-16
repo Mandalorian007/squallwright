@@ -40,7 +40,7 @@ import { keepSaved } from './game/mobile';
 import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { ensureShellStyles } from './game/styles';
-import { resetProgress } from './game/tutorial';
+import { loadProgress, resetProgress } from './game/tutorial';
 import type { GameState } from './rules/types';
 import {
   type BattleOptions,
@@ -50,7 +50,7 @@ import {
   savedRunLabel,
 } from './scenes/battle';
 import { contentAndRules, openSave } from './scenes/battle-deps';
-import { newRunState, runOver, sceneFor } from './scenes/flow';
+import { firstRunBattle, newRunState, runOver, sceneFor } from './scenes/flow';
 import { createRunScene } from './scenes/run';
 import { createTitleScene } from './scenes/title';
 
@@ -135,8 +135,18 @@ async function main(root: HTMLElement): Promise<void> {
   /** A new run at its region map (`?seed=<n>` fixes its seed in dev). */
   const newRun = () => {
     const seed = routes.seed !== null ? `seed-${routes.seed}` : `run-${Date.now().toString(36)}`;
-    const state = newRunState(contentAndRules().rules, seed);
+    const rules = contentAndRules().rules;
     const save = slot();
+    // A first-timer goes straight into the battle that teaches (clarity, critic C4): the region
+    // map means nothing before one battle is played. It opens once the tutorial has been finished.
+    // Bot runs (dev) keep the map.
+    const store = openTutorialStore();
+    if (!bot && store && !loadProgress(store).finished) {
+      const first = firstRunBattle(rules, seed);
+      if (save) writeSave(save, first);
+      return battle({ start: first });
+    }
+    const state = newRunState(rules, seed);
     if (save) writeSave(save, state);
     return toRun(state);
   };
@@ -162,7 +172,7 @@ async function main(root: HTMLElement): Promise<void> {
         onStart: () => void newRun(),
         continueLabel: label,
         onContinue: () => void resumeRun(),
-        onDaily: () => void battle({ daily: dailySetup(loadContent(), utcDateKey(new Date())) }),
+        onDaily: () => void battle({ daily: dailySetup(loadContent(), today) }),
         dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
         onReplayTutorial: () => {
           const store = openTutorialStore();
@@ -216,7 +226,10 @@ async function main(root: HTMLElement): Promise<void> {
       const mods = import.meta.glob<DevSceneModule>('./scenes/dev/*.ts');
       const load = mods[`./scenes/dev/${routes.scene}.ts`];
       if (load) {
-        await show((await load()).default(ctx, routes), `dev:${routes.scene}`);
+        const scene = (await load()).default(ctx, routes);
+        // A dev scene that is a battle (`?scene=maps`) shows its probe as `__sw.battle` too.
+        if ('probe' in scene) probe = (scene as { probe: BattleProbe }).probe;
+        await show(scene, `dev:${routes.scene}`);
         opened = true;
       } else {
         const known = Object.keys(mods).join(', ') || 'none';

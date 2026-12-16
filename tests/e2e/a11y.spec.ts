@@ -424,7 +424,7 @@ test.describe('a11y evidence', () => {
       // The bolt must register in the flash-area window, or the probe isn't seeing the frames.
       expect(area.maxSwing, `${moment}: flash-area swing`).toBeGreaterThan(0.1);
       // WCAG 2.3.1: no flash-sized area flashes more than three times in any one second (fx2:
-      // the sky flash is a smooth decay, and a governor holds new flashes 0.34 s apart).
+      // the sky flash is a smooth decay, and a governor holds new flashes 0.5 s apart).
       expect(area.maxPerSecond, `${moment}: flash-area flashes per second`).toBeLessThanOrEqual(3);
     }
     const { mkdirSync } = await import('node:fs');

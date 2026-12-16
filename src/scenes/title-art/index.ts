@@ -19,7 +19,7 @@
  * painted) and the veil fades out once the art's first frame is drawn.
  *
  * The flash: every strike lifts the sky through one envelope (flash.ts), at most one onset per
- * 0.34 s and a smooth (1 - t)² decay; under reduced motion the camera holds still and the flash
+ * 0.5 s (the battle's gap, D-026) and a smooth (1 - t)² decay; under reduced motion the camera holds still and the flash
  * is halved. `update` and `render` allocate nothing.
  */
 import { clonePostSettings } from '@thunderclap-engine/engine/post';
@@ -40,7 +40,6 @@ import type { SwCtx } from '../../game/engine';
 import { boardPost } from '../../render';
 import { createAssets } from '../../render/assets';
 import { HEX, lin, lin3, mixLin } from '../../render/colors';
-import { Drawer } from '../../render/draw';
 import { BoardSpace, LAND_Y, SEA_Y } from '../../render/layout';
 import { BoardModel, newTileView } from '../../render/model';
 import { Terrain } from '../../render/terrain';
@@ -60,6 +59,7 @@ import {
   worldX,
   worldZ,
 } from './diorama';
+import { TitleDrawer } from './drawer';
 import { FlashGovernor, StrikeClock } from './flash';
 import { mountScrim, type Scrim } from './scrim';
 
@@ -121,7 +121,8 @@ export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}):
   const renderer = ctx.renderer;
   const scrim: Scrim = mountScrim(opts.layer ?? ctx.ui.layers.hud);
   const cam = new TitleCamera();
-  const drawer = new Drawer();
+  const drawer = new TitleDrawer();
+  const cloudTurn = CLOUDS.map((_, i) => TitleDrawer.turned(i * 0.7));
   const governor = new FlashGovernor();
   const clock = new StrikeClock(opts.seed ?? 7);
   const canvas = ctx.surface.canvas;
@@ -268,7 +269,8 @@ export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}):
       // A slow boil in the cell (held still under reduced motion).
       const roll = motion * 0.1 * Math.sin(time * 0.21 + i * 1.7);
       const col = c[1] < 3.6 ? CLOUD_LOW : c[1] > 8.5 ? CLOUD_TOP : CLOUD;
-      drawer.mesh(
+      drawer.meshTurned(
+        cloudTurn[i]!,
         built!.assets.ball,
         built!.assets.solid,
         storm.x + c[0] + roll,
@@ -277,7 +279,6 @@ export function mountTitleBackdrop(ctx: SwCtx, opts: TitleBackdropOptions = {}):
         c[3] * 2,
         c[4] * 2,
         c[5] * 2,
-        i * 0.7,
         col,
         1,
         0,

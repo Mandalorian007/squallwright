@@ -31,6 +31,19 @@ const startOf = (s: Situation, li: number): GameState => ({
 });
 
 describe('the boss situations', () => {
+  it('telegraph what the content does: every line intent matches its unit (not wounded)', () => {
+    for (const s of BOSS_SITUATIONS) {
+      for (const u of s.units) {
+        if (u.intent?.kind !== 'line') continue;
+        const atk = content.units[u.def]!.attack;
+        if (atk?.kind !== 'line') throw new Error(`${s.id} ${u.id}: ${u.def} has no line attack`);
+        const { kind: _kind, dir: _dir, ...shape } = u.intent;
+        const { kind: _k, ...want } = atk;
+        expect(shape, `${s.id} ${u.id}`).toEqual(want);
+      }
+    }
+  });
+
   for (const s of BOSS_SITUATIONS) {
     describe(`${s.id}. ${s.name}`, () => {
       s.lines.forEach((line, li) => {

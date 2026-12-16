@@ -35,6 +35,8 @@ export const MAX_EFFECT = 100;
 export const MAX_CUE_WORDS = 12;
 /** A tutorial cue's length: the help line holds about two short lines at 667×375. */
 export const MAX_CUE_CHARS = 75;
+/** "How to play": this many cards, each MAX_EFFECT characters at most. */
+export const HOWTO_CARDS = { min: 3, max: 4 } as const;
 /** A record page's length, in words, across its paragraphs (one phone screen). */
 export const RECORD_WORDS = { min: 40, max: 60 } as const;
 /** Longest record or epilogue paragraph, in characters. */
@@ -368,7 +370,18 @@ export function validateContent(raw: RawContent): ContentPack {
     c.keys(
       text,
       'text',
-      ['units', 'weather', 'regions', 'records', 'run', 'screens', 'results', 'tutorial', 'daily'],
+      [
+        'units',
+        'weather',
+        'regions',
+        'records',
+        'run',
+        'screens',
+        'results',
+        'tutorial',
+        'howto',
+        'daily',
+      ],
       ['ui'],
     );
     if ('ui' in text) checkUiText(c, text.ui);
@@ -511,6 +524,21 @@ function checkScreens(c: Check, text: Obj): void {
         c.fail(p, `is ${v.length} characters; a cue is ${MAX_CUE_CHARS} at most`);
       if (sentences(v) !== 1) c.fail(p, 'must be one sentence');
     }
+
+  const howto = c.exact(text.howto, 'text.howto', ['title', 'cards']);
+  if (howto) {
+    c.label(howto.title, 'text.howto.title');
+    const cards = Array.isArray(howto.cards) ? howto.cards : [];
+    if (cards.length < HOWTO_CARDS.min || cards.length > HOWTO_CARDS.max)
+      c.fail('text.howto.cards', `must be ${HOWTO_CARDS.min} to ${HOWTO_CARDS.max} cards`);
+    cards.forEach((card, i) => {
+      const p = `text.howto.cards[${i}]`;
+      const o = c.exact(card, p, ['title', 'text']);
+      if (!o) return;
+      c.label(o.title, `${p}.title`);
+      c.copy(o.text, `${p}.text`, MAX_EFFECT);
+    });
+  }
 
   const daily = c.exact(text.daily, 'text.daily', [
     'title',
