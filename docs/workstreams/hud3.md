@@ -66,3 +66,10 @@ Gate: `pnpm check`, `pnpm build`, and the battle, smoke, mobile, daily-play, hud
 - Content/PM: add `daily.manual` ("Select the text to copy it.") to `DailyText` and `validate.ts`. `card.ts` holds it as a constant until then. I didn't add the key, because `c.exact` would fail validation.
 - Daily lane: `share.ts` `outcomeWords` (used in the share text) could read `text.daily.outcomes` too, so the card and the shared text never disagree.
 - a11y (optional, from R5's notes): an aria-label on End turn when it reads Confirm or Skip. Not done; it is battle.ts's call site.
+
+### 2026-12-15: merged main (e438ecb)
+
+- `DEPLOY_HELP` now reads `text.tutorial.deploy` (words2 added it). The stale comment and the fallback are gone.
+- Banner height: hud3 changed only the banner's *timing*, not its size or position, so board2's `BANNER_H = 66` in `src/render/camera.ts` still holds.
+  - Request (board3/PM): if the constant should go, the HUD can report the banner's band as a top inset from `hud.safeInsets()`. I didn't add that here, because nothing in the banner layout changed and it would move the board for every caller.
+- The daily tries clause reads "Your best of N tries." daily-play e2e pins the lower-case "best of N tries".
