@@ -37,7 +37,6 @@ import { onBackground, onForeground, savedRun } from '../game/mobile';
 import {
   type CueId,
   createTutorial,
-  type HudPart,
   loadProgress,
   type ProgressStore,
   saveProgress,
@@ -49,8 +48,8 @@ import {
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
-import type { Action, Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
-import type { HudExtra, HudLayer } from '../ui';
+import type { Action, GameEvent, GameState, Preview } from '../rules/types';
+import { DEPLOY_HELP, type HudExtra, type HudLayer } from '../ui';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
   actionUnder,
@@ -68,7 +67,7 @@ import {
 } from './battle-model';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
-import { m1Place, newM1Battle, nextM1, progressLabel } from './flow';
+import { firstRunBattle, runLabel, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 
 export interface BattleOptions {
@@ -78,9 +77,12 @@ export interface BattleOptions {
   situation: number | null;
   /** `?bot=1`: the controller's bot plays. */
   bot?: boolean;
-  /** Ignore the save and begin M1 anew (the title's Start when a save exists). */
+  /** Ignore the save and begin a new run's first battle (dev `?scene=battle` only). */
   fresh?: boolean;
-  /** Start from this state (Continue to the next battle); otherwise resume the save, or begin M1. */
+  /**
+   * Start from this state: a run's battle (the run scene opened it, or the title's Continue).
+   * Absent: resume the saved battle, or begin a new run's first Reedwater battle (dev routes).
+   */
   start?: GameState;
   /**
    * The Daily Squall (D-014, D-023): play this setup; no run save, no tutorial; at the end the
@@ -88,11 +90,14 @@ export interface BattleOptions {
    * title.
    */
   daily?: DailySetup;
-  /** Leave the battle. `next` carries the next battle's state; `restart` the same battle anew. */
+  /**
+   * Leave the battle. `run` carries a run's state once its battle is over (the run scene shows
+   * the reward or the run's end); `restart` plays the same battle anew (a situation, the daily).
+   */
   onExit?(
     to:
       | { kind: 'title' }
-      | { kind: 'next'; state: GameState }
+      | { kind: 'run'; state: GameState }
       | { kind: 'restart'; state: GameState },
   ): void;
 }
@@ -109,8 +114,12 @@ export interface BattleProbe {
   /** Client (page) coordinates of a tile's centre, for taps in the tests. */
   screenOf(x: number, y: number): { x: number; y: number };
   skip(): void;
-  /** Input-to-highlight timings, ms: in the handler, and to the next rendered frame. */
-  latency(): { handler: number[]; frame: number[] };
+  /**
+   * Input-to-highlight timings, ms: in the handler, and to the next rendered frame. `interval`
+   * pairs each `frame` sample with the length of the frame it landed in (render to render), so a
+   * test can judge the latency against this page's own frame rate at that moment.
+   */
+  latency(): { handler: number[]; frame: number[]; interval: number[] };
   /** Every dispatch this scene made: the action, its event count, the playback length (s). */
   history(): { action: Action; events: number; seconds: number }[];
   mismatches(): string[];
@@ -222,15 +231,6 @@ export function tutorialText(
   return out;
 }
 
-/**
- * D-023's additive C11 members, not on the layers yet: called only when present, so the help
- * line alone still teaches until render and the HUD draw the outlines.
- */
-type MaybeHighlightRender = RenderLayer & {
-  highlight?(tiles: readonly Coord[] | null, unit: UnitId | null): void;
-};
-type MaybeHighlightHud = HudLayer & { highlight?(part: HudPart | null): void };
-
 export function createBattleScene(
   ctx: SwCtx,
   opts: BattleOptions = { seed: null, situation: null },
@@ -242,7 +242,7 @@ export function createBattleScene(
 
   // ---- what to play -------------------------------------------------------------------------
   const situation = opts.situation ? SITUATIONS.find((s) => s.id === opts.situation) : undefined;
-  const seedText = opts.seed !== null ? `seed-${opts.seed}` : `m1-${Date.now().toString(36)}`;
+  const seedText = opts.seed !== null ? `seed-${opts.seed}` : `run-${Date.now().toString(36)}`;
   // Situations and bot battles are dev runs, and the Daily Squall is not saved partway (PD-D5):
   // none of them touch the player's run save.
   const daily = opts.daily ?? null;
@@ -255,7 +255,7 @@ export function createBattleScene(
       const line = situation.lines.find((l) => l.rating === 'best') ?? situation.lines[0]!;
       return { version: 1, run: null, battle: rules.newBattle(setupOf(situation, line)) };
     }
-    return newM1Battle(content, rules, 0, seedText);
+    return firstRunBattle(rules, seedText);
   }
 
   function initialState(): GameState {
@@ -263,10 +263,9 @@ export function createBattleScene(
     if (daily) return freshState();
     const saved = opts.fresh || !save ? null : resume(save);
     const b = saved?.battle;
-    if (!saved || !b) return freshState();
-    // Reloaded on a result panel: a won battle goes on to the next, a lost run begins anew.
-    if (b.phase === 'won') return nextM1(content, rules, saved) ?? freshState();
-    if (b.phase === 'lost') return freshState();
+    // Only a battle still being fought resumes here; the run's screens belong to the run scene.
+    if (!saved || !b || b.phase === 'won' || b.phase === 'lost') return freshState();
+    if (sceneFor(saved) !== 'battle') return freshState();
     return saved;
   }
 
@@ -290,11 +289,13 @@ export function createBattleScene(
   let armedAt: { px: number; py: number } | null = null;
   let fastPlayback = false;
   let botWait = 0;
-  const botRng = createRng(`bot:${seedText}`);
+  /** The bot's dice, per battle: a run's battle by its place in the run, so a seed replays. */
+  let botRng = createRng(`bot:${seedText}`);
   const history: { action: Action; events: number; seconds: number }[] = [];
   const mismatches: string[] = [];
-  const latency = { handler: [] as number[], frame: [] as number[] };
+  const latency = { handler: [] as number[], frame: [] as number[], interval: [] as number[] };
   let pendingFrameMark: number | null = null;
+  let lastRenderAt = 0;
   let playSeconds = 0;
   /** The Drowned-act playback speed: the HUD saves it; read once at battle start (D-021). */
   let drownedSpeed: 1 | 2 = 1;
@@ -362,8 +363,8 @@ export function createBattleScene(
     if (next === cue) return;
     cue = next;
     const h = cue?.highlight;
-    (render as MaybeHighlightRender).highlight?.(h?.tiles ?? null, h?.unit ?? null);
-    (ui as MaybeHighlightHud).highlight?.(h?.hudPart ?? null);
+    render.highlight?.(h?.tiles ?? null, h?.unit ?? null);
+    ui.highlight?.(h?.hudPart ?? null);
   }
 
   /** One line of help at most (D-014): what the next tap does, while something waits on it. */
@@ -373,10 +374,7 @@ export function createBattleScene(
         ? 'Tap Stillwater again to run the turn back.'
         : sel.armed && lastDevice !== 'mouse'
           ? 'Tap again to confirm.'
-          : (cue?.text ??
-            (state().battle?.phase === 'deploy' && !opts.bot
-              ? 'Place your wrights on the lit tiles, then Begin.'
-              : null)),
+          : (cue?.text ?? (state().battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : null)),
     );
   }
 
@@ -620,9 +618,9 @@ export function createBattleScene(
       case 'continue':
         exit(onward ?? { kind: 'title' });
         break;
-      default:
-        // D-023: the HUD raises `helpTap` when the help line is tapped (not in HudExtra yet).
-        if ((e as { kind: string }).kind === 'helpTap' && tutorial) {
+      case 'helpTap':
+        // D-023: a tap on the help line sends an `onTap` note away and brings the next cue.
+        if (tutorial) {
           showCue(tutorial.tap());
           showHelp();
         }
@@ -648,18 +646,16 @@ export function createBattleScene(
     ended = true;
     if (daily) return dailyOver(s);
     const won = s.battle!.phase === 'won';
-    const next = won && !situation ? nextM1(content, rules, s) : null;
-    const lastOfM1 = won && m1Place(content, s) !== null && next === null;
-    // The run is over (lost, or M1 done): nothing to continue.
-    if (save && (!won || lastOfM1)) discard(save);
-    // Continue: a win goes on to the next M1 map (its reward, the glass refill, is in the state),
-    // or to the title after the last. A loss ends the run: the title. A lost situation (dev)
-    // retries.
-    onward = next
-      ? { kind: 'next', state: next }
-      : !won && situation
-        ? { kind: 'restart', state: restartState() }
-        : { kind: 'title' };
+    // A run's battle: the rules have already settled it into the run (reward, lost or won, and
+    // the save holds that), so Continue opens the run scene on it.
+    if (s.run) {
+      onward = { kind: 'run', state: s };
+      return;
+    }
+    // A battle with no run (an old single-battle save): nothing follows it.
+    if (save) discard(save);
+    // A lost situation (dev) retries; everything else goes to the title.
+    onward = !won && situation ? { kind: 'restart', state: restartState() } : { kind: 'title' };
   }
 
   /**
@@ -736,7 +732,11 @@ export function createBattleScene(
       return { x: r.left + p.px, y: r.top + p.py };
     },
     skip: () => queue.skip(),
-    latency: () => ({ handler: [...latency.handler], frame: [...latency.frame] }),
+    latency: () => ({
+      handler: [...latency.handler],
+      frame: [...latency.frame],
+      interval: [...latency.interval],
+    }),
     history: () => history.map((h) => ({ ...h })),
     mismatches: () => [...mismatches],
     zoom: () => render.camera.zoom,
@@ -766,6 +766,8 @@ export function createBattleScene(
         onForeground(() => ctx.audio.unpause()),
       );
       startState = initialState();
+      const run = startState.run;
+      if (run) botRng = createRng(`bot:${run.seed}/${run.region}/${run.battleIndex}`);
       controller = DEPS.createController(rules, { initial: startState, save });
       if (save) writeSave(save, startState);
       if (daily) {
@@ -774,14 +776,14 @@ export function createBattleScene(
         if (startState.battle) t.note(startState.battle);
         offs.push(controller.subscribe((_e, st) => st.battle && t.note(st.battle)));
       }
-      // The tutorial teaches the run's first battle only (D-023): never bot runs, situations or
-      // the daily, whatever map it draws.
+      // The tutorial teaches one battle (D-023): a run's first, whatever map the Reedwater drew
+      // (flow.ts tutorialMap), and never bot runs, situations or the daily.
       tutorial = null;
       cue = null;
       if (!opts.bot && !situation && !daily) {
         const store = openTutorialStore();
         tutorial = createTutorial(
-          { mapId: FIRST_MAP, text: tutorialText(words?.tutorial) },
+          { mapId: tutorialMap(startState, FIRST_MAP), text: tutorialText(words?.tutorial) },
           store ? { progress: loadProgress(store), onProgress: (p) => saveProgress(store, p) } : {},
         );
       }
@@ -852,11 +854,17 @@ export function createBattleScene(
     render(frame, _camera, alpha) {
       render.render(frame, alpha);
       fx.render(frame, alpha);
+      const t = now();
       if (pendingFrameMark !== null) {
-        latency.frame.push(now() - pendingFrameMark);
-        if (latency.frame.length > 50) latency.frame.shift();
+        latency.frame.push(t - pendingFrameMark);
+        latency.interval.push(lastRenderAt > 0 ? t - lastRenderAt : 0);
+        if (latency.frame.length > 50) {
+          latency.frame.shift();
+          latency.interval.shift();
+        }
         pendingFrameMark = null;
       }
+      lastRenderAt = t;
     },
   };
 
@@ -879,15 +887,17 @@ export function createBattleScene(
   }
 }
 
-/** For the title's Continue: the label of the saved battle, or null when there is none. */
+/**
+ * For the title's Continue: the saved run's place ("The Reedwater, battle 2 of 3"), "" for a
+ * save with nothing to name (a plain "Continue"), or null when nothing is saved.
+ */
 export function savedRunLabel(): string | null {
   const save = DEPS.openSave();
   if (!save) return null;
   // D-018: a discarded slot holds { state: null }; savedRun reads that as no run.
-  const run = savedRun(save);
-  if (!run) return null;
+  const saved = savedRun(save);
+  if (!saved) return null;
   const s = resume(save);
-  if (!s?.battle) return null;
-  // "" means a run is saved but has no label: the title shows a plain "Continue".
-  return progressLabel(contentAndRules().content, s) ?? run.label ?? '';
+  if (!s || (!s.run && !s.battle)) return null;
+  return runLabel(contentAndRules().content as ContentPack, s) ?? saved.label ?? '';
 }

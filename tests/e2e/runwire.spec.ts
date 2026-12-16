@@ -1,0 +1,197 @@
+/**
+ * Real runs in the shipped flow (runwire lane): the title starts a run on the region map (the run
+ * scene), its battles open the battle scene and come back to the run scene, and Continue opens a
+ * save exactly where it is. Dev server (`?bot=1`, `?seed=`, `window.__sw`).
+ *
+ * Screenshots (git-ignored) go to docs/design/screens/local/runwire/.
+ */
+import type { Page } from '@playwright/test';
+import type { GameState } from '../../src/rules/types';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, frames, screen, shot } from './helpers';
+
+interface Win {
+  __sw: {
+    battle: { state(): GameState; skip(): void; busy(): boolean } | null;
+    run: { state(): GameState } | null;
+    keep(state: GameState): void;
+    toTitle(): Promise<void>;
+  };
+}
+
+const VIEWPORTS = [
+  { name: '844x390', width: 844, height: 390, phone: true },
+  { name: '667x375', width: 667, height: 375, phone: true },
+  { name: '390x844', width: 390, height: 844, phone: true },
+  { name: '1280x720', width: 1280, height: 720, phone: false },
+] as const;
+
+const tid = (page: Page, id: string) => page.locator(`[data-testid="${id}"]`);
+
+const runState = (page: Page) =>
+  page.evaluate(() => (window as unknown as Win).__sw.run?.state() ?? null);
+
+const battleState = (page: Page) =>
+  page.evaluate(() => (window as unknown as Win).__sw.battle?.state() ?? null);
+
+/** Wait for the battle scene, let the bot play it out (skipping playback), then Continue. */
+async function botBattle(page: Page): Promise<GameState> {
+  await expect(screen(page, 'battle')).toBeAttached();
+  await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
+  await page.waitForFunction(
+    () => {
+      const b = (window as unknown as Win).__sw.battle;
+      if (b?.busy()) b.skip();
+      const ph = b?.state().battle?.phase;
+      return ph === 'won' || ph === 'lost';
+    },
+    undefined,
+    { timeout: 200_000, polling: 100 },
+  );
+  const end = (await battleState(page))!;
+  const go = page.locator('.sw-panel').getByRole('button', { name: 'Continue' });
+  await expect(go).toBeVisible({ timeout: 20_000 });
+  await go.click();
+  await expect(screen(page, 'run')).toBeAttached();
+  return end;
+}
+
+test.describe('a real run (844×390)', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('the bot plays a run from the title: region map, battles, reward, core, next region', async ({
+    page,
+  }) => {
+    test.setTimeout(480_000);
+    await boot(page, `${DEV_URL}?bot=1&seed=13`);
+    await page.evaluate(() => localStorage.clear());
+    // Bot runs never offer the player's save.
+    await expect(page.getByTestId('continue')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Start' }).click();
+
+    // The region map: a fresh run at chooseRegion, the Reedwater chosen already.
+    await expect(screen(page, 'run')).toBeAttached();
+    await expect(tid(page, 'run-strip')).toContainText('0 of 4 regions held');
+    expect((await runState(page))?.run?.stage).toBe('chooseRegion');
+    await shot(page, 'runwire/run-844x390-regions');
+    await tid(page, 'run-region-reedwater').click();
+    await tid(page, 'run-set-out').click();
+
+    // Battle 1: seed 13 draws Millrace first.
+    await expect(screen(page, 'battle')).toBeAttached();
+    await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
+    expect((await battleState(page))?.battle?.mapId).toBe('millrace');
+
+    for (let i = 0; i < 3; i++) {
+      const end = await botBattle(page);
+      expect(end.battle?.phase).toBe('won');
+      expect(end.run?.battleIndex).toBe(i);
+      const s = (await runState(page))!;
+      expect(s.run?.stage).toBe('reward');
+      await expect(tid(page, 'run-reward')).toBeVisible();
+      await expect(tid(page, 'run-strip')).toContainText(`battle ${i + 1} of 3`);
+      if (i < 2) {
+        if (i === 0) await shot(page, 'runwire/run-844x390-reward');
+        await tid(page, 'run-continue').click();
+        await expect(screen(page, 'battle')).toBeAttached();
+      }
+    }
+
+    // The boss is down: its page, then the core.
+    await expect(tid(page, 'run-reward')).toContainText('Boss beaten');
+    await shot(page, 'runwire/run-844x390-boss');
+    await tid(page, 'run-read-page').click();
+    await expect(tid(page, 'run-page')).toBeVisible();
+    await shot(page, 'runwire/run-844x390-page');
+    await tid(page, 'run-continue').click();
+    await expect(tid(page, 'run-upgrade')).toBeVisible();
+    expect((await runState(page))?.run?.stage).toBe('upgrade');
+    await shot(page, 'runwire/run-844x390-core');
+    await tid(page, 'run-pick-arc').click();
+    await tid(page, 'run-take').click();
+
+    // Back on the map with the Reedwater held; the second region opens its first battle.
+    await expect(tid(page, 'run-strip')).toContainText('1 of 4 regions held');
+    expect((await runState(page))?.run?.upgrades).toContain('arc');
+    await tid(page, 'run-region-gale-cliffs').click();
+    await tid(page, 'run-set-out').click();
+    await expect(screen(page, 'battle')).toBeAttached();
+    await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
+    const second = (await battleState(page))!;
+    expect(second.run?.region).toBe('gale-cliffs');
+    expect(second.run?.battleIndex).toBe(0);
+    expect(second.battle?.phase).toBe('deploy');
+    await frames(page);
+    await shot(page, 'runwire/battle-844x390-second-region');
+  });
+});
+
+/** A run's first battle, staged as won and settled: the reward screen's state. */
+async function stageReward(page: Page): Promise<GameState> {
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(screen(page, 'run')).toBeAttached();
+  await tid(page, 'run-set-out').click();
+  await expect(screen(page, 'battle')).toBeAttached();
+  await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
+  const s = structuredClone((await battleState(page))!);
+  s.battle!.phase = 'won';
+  s.run!.stage = 'reward';
+  s.run!.totals.battlesWon = 1;
+  return s;
+}
+
+for (const vp of VIEWPORTS) {
+  test.describe(`Continue at ${vp.name}`, () => {
+    test.use({
+      viewport: { width: vp.width, height: vp.height },
+      ...(vp.phone ? { deviceScaleFactor: 3, isMobile: true, hasTouch: true } : {}),
+    });
+
+    test('a between-battle save opens the run scene; a run at its end, its end screen', async ({
+      page,
+    }) => {
+      await boot(page, DEV_URL);
+      await page.evaluate(() => localStorage.clear());
+      await boot(page, DEV_URL);
+      await shot(page, `runwire/title-${vp.name}`);
+      const reward = await stageReward(page);
+      await page.evaluate((s) => (window as unknown as Win).__sw.keep(s), reward);
+
+      // Reload: the title offers the run, and Continue opens the reward, not a battle.
+      await boot(page, DEV_URL);
+      const cont = page.getByTestId('continue');
+      await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of 3/);
+      await cont.click();
+      await expect(screen(page, 'run')).toBeAttached();
+      await expect(tid(page, 'run-reward')).toBeVisible();
+      expect(JSON.stringify(await runState(page))).toBe(JSON.stringify(reward));
+      const overflows = await page.evaluate(() =>
+        (window as unknown as { __swOverflows(): unknown[] }).__swOverflows(),
+      );
+      expect(overflows).toEqual([]);
+      await shot(page, `runwire/continue-${vp.name}-reward`);
+
+      // The run scene's Continue opens the next battle, and the save follows it.
+      await tid(page, 'run-continue').click();
+      await expect(screen(page, 'battle')).toBeAttached();
+      await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
+      expect((await battleState(page))?.run?.battleIndex).toBe(1);
+      await boot(page, DEV_URL);
+      await expect(page.getByTestId('continue')).toHaveText(/battle 2 of 3/);
+
+      // A run that ended (saved on its last screen): Continue shows the end, then the slot is
+      // empty.
+      const lost = structuredClone(reward);
+      lost.battle!.phase = 'lost';
+      lost.run!.stage = 'lost';
+      await page.evaluate((s) => (window as unknown as Win).__sw.keep(s), lost);
+      await boot(page, DEV_URL);
+      await page.getByTestId('continue').click();
+      await expect(tid(page, 'run-lost')).toBeVisible();
+      await shot(page, `runwire/continue-${vp.name}-lost`);
+      await tid(page, 'run-quit').click();
+      await expect(screen(page, 'title')).toBeAttached();
+      await expect(page.getByTestId('continue')).toHaveCount(0);
+    });
+  });
+}

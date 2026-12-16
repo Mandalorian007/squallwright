@@ -21,7 +21,7 @@ interface Probe {
   paused(): boolean;
   selection(): { unit: string | null; ability: string | null; armed: Action | null };
   screenOf(x: number, y: number): { x: number; y: number };
-  latency(): { handler: number[]; frame: number[] };
+  latency(): { handler: number[]; frame: number[]; interval: number[] };
   history(): { action: Action; events: number; seconds: number }[];
   mismatches(): string[];
   zoom(): number;
@@ -165,22 +165,21 @@ test.describe('phone, touch (844×390)', () => {
         ...lat.frame,
       ).toFixed(1)} ms (n=${lat.frame.length})`,
     );
-    // The highlight is in the very next rendered frame: tap-to-render is under one frame interval
-    // of this browser (a headless run can be far slower than 60 fps, so measure it here).
-    const frameMs = await page.evaluate(
-      () =>
-        new Promise<number>((r) => {
-          const t: number[] = [];
-          const f = (now: number) => {
-            t.push(now);
-            if (t.length < 31) requestAnimationFrame(f);
-            else r((t[30]! - t[0]!) / 30);
-          };
-          requestAnimationFrame(f);
-        }),
+    // The highlight is in the very next rendered frame: tap-to-render is under one frame interval.
+    // D-025: judge it against the frames this page drew while the taps landed (the scene pairs
+    // each sample with its render-to-render interval), never wall time measured afterwards: a
+    // machine under load (other lanes' e2e, a build) stretches both alike. 60 fps is the floor.
+    const frameMs = Math.max(1000 / 60, med(lat.interval));
+    console.log(
+      `[battle] frame interval while tapping median ${med(lat.interval).toFixed(1)} ms ` +
+        `max ${Math.max(...lat.interval).toFixed(1)} ms`,
     );
-    console.log(`[battle] frame interval here ${frameMs.toFixed(1)} ms`);
+    expect(lat.interval.length).toBe(lat.frame.length);
     expect(med(lat.frame)).toBeLessThan(frameMs * 1.5 + 2);
+    // Each sample landed in the frame after its tap: never longer than that frame itself.
+    lat.frame.forEach((ms, i) => {
+      if (lat.interval[i]! > 0) expect(ms).toBeLessThanOrEqual(lat.interval[i]! + 1);
+    });
   });
 
   test('a drag pans and a pinch zooms, and neither is a tap', async ({ page }) => {
@@ -435,13 +434,14 @@ for (const [w, h, touch] of [
 
 // ---- the Millrace tutorial (integrate lane, D-014, D-023) --------------------------------------
 
+// A run's first battle teaches whatever map the Reedwater drew (PD-RW1); seed 13 draws Millrace.
 test.describe('the tutorial on a fresh Millrace (844×390)', () => {
   test.use(PHONE);
 
   const help = (page: Page) => page.locator('.sw-read[data-help] .sw-read__body');
 
   test('the first cue shows at deploy, and the next follows Begin', async ({ page }) => {
-    await openBattle(page, 'seed=7');
+    await openBattle(page, 'seed=13');
     expect((await state(page)).battle?.mapId).toBe('millrace');
     expect((await state(page)).battle?.phase).toBe('deploy');
     // The tutorial's own deploy line (no words entry) takes the scene's deploy line's place.

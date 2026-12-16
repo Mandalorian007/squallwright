@@ -3,10 +3,19 @@
  * one line of what the game is, then the ways in (D-014): Continue (when a run is saved), New
  * run (Start when nothing is saved), and the Daily Squall. A small "Replay the tutorial" sits in
  * the corner. DOM in the overlay's panels layer; the canvas only clears to deep sea.
+ *
+ * The title plays the title theme (music.md), and when a new build is waiting (R-O1) a small
+ * "Update ready · Restart" line in the top corner restarts into it. Only the title listens: an
+ * update never interrupts a battle.
+ *
+ * TODO(title-art): when the title-art lane lands `mountTitleBackdrop` (src/scenes/title/), mount
+ * it from `enter` behind an optional import and dispose it in `exit`.
  */
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { createAudio, type SwAudio } from '../audio';
 import type { SwCtx } from '../game/engine';
+import { onUpdateReady } from '../game/offline/register';
 import { linearRgb, PALETTE as P } from '../game/palette';
 
 export const TAGLINE =
@@ -44,6 +53,12 @@ const CSS = `
   text-underline-offset: 3px; cursor: pointer; touch-action: manipulation; pointer-events: auto; }
 .sw-title__link:focus-visible { outline: 2px solid ${P.whitewash}; outline-offset: 2px; }
 .sw-title__link:disabled { text-decoration: none; cursor: default; }
+.sw-title__update {
+  position: absolute;
+  top: max(clamp(0px, 0.6vmin, 10px), var(--sw-safe-top));
+  right: max(clamp(4px, 1.2vmin, 14px), var(--sw-safe-right));
+  color: ${P.bone};
+}
 @media (orientation: landscape) and (max-height: 500px) {
   .sw-title__actions { width: min(100%, 520px); gap: 8px; }
   .sw-title__actions .sw-btn { min-height: 46px; }
@@ -70,12 +85,14 @@ export interface TitleOptions {
   /** The Daily Squall (D-014): a button after New run, labelled `dailyLabel`. */
   onDaily?(): void;
   dailyLabel?: string | null;
-  /** "Replay the tutorial": forget the tutorial's progress, so Millrace teaches again. */
+  /** "Replay the tutorial": forget the tutorial's progress, so the next run's first battle teaches. */
   onReplayTutorial?(): void;
 }
 
 export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown, Frame, Camera> {
   let el: HTMLElement | null = null;
+  let audio: SwAudio | null = null;
+  let offUpdate: (() => void) | null = null;
   // Enter on the focused button is both a click and a `confirm`: start once.
   let started = false;
   const once = (fn: () => void) => () => {
@@ -172,12 +189,33 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       }
       ctx.ui.layers.panels.append(el);
       started = false;
+
+      // A new build is waiting (offline.md R-O1): offer it here, never mid-battle.
+      const host = el;
+      offUpdate = onUpdateReady((restart) => {
+        if (host.querySelector('[data-testid="update-ready"]')) return;
+        const b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'sw-title__link sw-title__update';
+        b.dataset.testid = 'update-ready';
+        b.textContent = 'Update ready · Restart';
+        b.addEventListener('click', () => restart());
+        host.append(b);
+      });
+
+      audio = createAudio(ctx);
+      audio.setTheme('title');
     },
     exit() {
+      offUpdate?.();
+      offUpdate = null;
+      audio?.dispose();
+      audio = null;
       el?.remove();
       el = null;
     },
-    update() {
+    update(dt) {
+      audio?.update(dt);
       // Enter on a focused button is already its click; with nothing focused it starts.
       if (ctx.input.pressed('confirm') && !el?.contains(el.ownerDocument.activeElement)) start();
     },
