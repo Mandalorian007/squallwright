@@ -10,7 +10,7 @@ import type { AlmanacCard, Coord, Dir, GameEvent, Intent, Preview } from '../rul
 import type { Assets } from './assets';
 import { GLOW, HEX, lin } from './colors';
 import type { Drawer, Rgba } from './draw';
-import { type BoardSpace, standOf, topOf } from './layout';
+import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
 
 const C = {
@@ -32,12 +32,16 @@ const C = {
   ghost: lin(HEX.whitewash, 0.4),
   kill: lin(HEX.whitewash, 0.95),
   pipLost: lin(HEX.signal, 1),
+  edge: lin(HEX.outline, 0.9),
   pipKeep: lin(HEX.whitewash, 1),
   tide: lin(HEX.tide, 0.5, 2),
 };
 
 const DIR_X: Record<Dir, number> = { N: 0, E: 1, S: 0, W: -1 };
 const DIR_Y: Record<Dir, number> = { N: -1, E: 0, S: 1, W: 0 };
+
+/** The camera's yaw: an upright mark turned by it faces the camera. */
+const YAW = Math.PI / 4;
 
 /** Lift above a tile's top so marks never z-fight it. */
 const ABOVE = 0.012;
@@ -54,7 +58,9 @@ interface Mark {
     | 'cube'
     | 'ball'
     | 'hatch'
-    | 'ring';
+    | 'ring'
+    | 'dashFrame'
+    | 'zigzag';
   x: number;
   y: number;
   z: number;
@@ -315,6 +321,8 @@ export class Overlays {
       if (m.hidden) continue;
       this.flat(d, 'ring', m.x, m.y, C.signal, GLOW.signalFill + 0.25 * pulse, 1, 0.01);
       this.flat(d, 'ring', m.x, m.y, C.signal, GLOW.signalFill * 0.6, 0.55, 0.01);
+      // A centre diamond, so a spawn isn't only "a yellow ring" under red-green loss (a11y R1).
+      this.flat(d, 'quad', m.x, m.y, C.signal, GLOW.signalFill, 0.13, 0.012, YAW);
     }
   }
 
@@ -328,10 +336,33 @@ export class Overlays {
     }
   }
 
+  /**
+   * A tile the Drowned will hit: a signal fill and a dashed signal frame (the dashes set it
+   * apart from charge brackets and reach frames by shape, a11y R1). A house gets no fill, so
+   * its lamp glow and the threat don't merge, and a target over its roof instead.
+   */
   private hitTile(d: Drawer, x: number, y: number, pulse: number): void {
-    if (!this.model.tile(x, y)) return;
-    this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
-    this.flat(d, 'frame', x, y, C.signal, GLOW.signal * (0.6 + 0.4 * pulse), 0.92, 0.003);
+    const t = this.model.tile(x, y);
+    if (!t) return;
+    const house = t.kind === 'house';
+    if (!house) {
+      this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
+    }
+    this.flat(d, 'dashFrame', x, y, C.signal, GLOW.signal * (0.6 + 0.4 * pulse), 0.92, 0.003);
+    if (house) this.target(d, x, y, pulse);
+  }
+
+  /** The house-threat target, standing over the roof and turned to face the camera. */
+  private target(d: Drawer, x: number, y: number, pulse: number): void {
+    const a = this.a;
+    const wx = this.space.wx(x);
+    const wz = this.space.wz(y);
+    const wy = LAND_Y + HOUSE_H + ROOF_H + 0.24;
+    // The camera looks along (-1, -, -1): its edge sits a hair further away than the glyph.
+    const back = 0.02;
+    d.mesh(a.targetEdge, a.mark, wx - back, wy, wz - back, 1, 1, 1, YAW, C.edge, 1, 0, false);
+    const glow = GLOW.signal * (0.7 + 0.3 * pulse);
+    d.mesh(a.target, a.mark, wx, wy, wz, 1, 1, 1, YAW, C.signal, 1, glow, false);
   }
 
   private intent(d: Drawer, u: UnitView, it: Intent, time: number, pulse: number): void {
@@ -550,20 +581,20 @@ export class Overlays {
         break;
       case 'chain': {
         this.mark('brackets', e.to.x, e.to.y, C.charge, GLOW.chargeSoft, 0.8, 0.004);
-        // A bar between the two tile centres.
+        // A zigzag between the two tile centres (a11y R1: a lightning stroke, not a plain bar).
         const x0 = this.space.wx(e.from.x);
         const z0 = this.space.wz(e.from.y);
         const x1 = this.space.wx(e.to.x);
         const z1 = this.space.wz(e.to.y);
         const y = Math.max(this.topAt(e.from.x, e.from.y), this.topAt(e.to.x, e.to.y)) + 0.18;
         this.marks.push({
-          mesh: 'cube',
+          mesh: 'zigzag',
           x: (x0 + x1) / 2,
           y,
           z: (z0 + z1) / 2,
           sx: Math.hypot(x1 - x0, z1 - z0),
-          sy: 0.035,
-          sz: 0.035,
+          sy: 1,
+          sz: 1,
           rot: Math.atan2(-(z1 - z0), x1 - x0),
           c: C.charge,
           emissive: GLOW.charge,
