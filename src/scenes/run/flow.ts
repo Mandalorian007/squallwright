@@ -174,11 +174,19 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (run.cores > 0) {
       const cores = el('span', 'sw-run__cores');
       cores.setAttribute('aria-label', `${run.cores} charge core${run.cores === 1 ? '' : 's'}`);
-      cores.append(el('span', 'sw-run__core'), el('span', '', String(run.cores)));
+      // clarity (critic C16): the marks say what they count.
+      cores.append(
+        el('span', 'sw-run__core'),
+        el('span', '', `${run.cores} ${run.cores === 1 ? 'core' : 'cores'}`),
+      );
       s.append(cores);
     }
     const glass = el('span', 'sw-run__glass');
-    glass.append(meter(run.glass, run.glassMax), el('span', '', `${run.glass}/${run.glassMax}`));
+    glass.append(
+      el('span', 'sw-run__glasslabel', 'Storm-glass'),
+      meter(run.glass, run.glassMax),
+      el('span', '', `${run.glass}/${run.glassMax}`),
+    );
     s.append(glass);
     return s;
   };
@@ -282,7 +290,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (r.boss) facts.push(`${r.last ? 'final' : 'boss'}: ${r.boss}`);
     d.append(el('p', 'sw-run__facts', facts.join(' · ')));
     if (r.deck.length > 0) {
-      d.append(el('p', 'sw-run__decklabel', 'The Almanac here'));
+      d.append(el('p', 'sw-run__decklabel', 'Weather in the Almanac here'));
       const deck = el('div', 'sw-run__deck');
       for (const c of r.deck) {
         const card = el('div', 'sw-run__card');
