@@ -1,0 +1,89 @@
+{
+  "id": "still-pool",
+  "name": "The Still Pool",
+  "region": "rime-fens",
+  "kind": "boss",
+  "rows": [
+    "ggggrggg",
+    "ghgggghg",
+    "gwiiiiwg",
+    "gwiggiwg",
+    "gwiggiwg",
+    "gwiiiiwg",
+    "ggggggrg",
+    "gghggggg"
+  ],
+  "deploy": [
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 1,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 1,
+      "y": 7
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 3
+    },
+    {
+      "x": 7,
+      "y": 6
+    },
+    {
+      "x": 5,
+      "y": 7
+    },
+    {
+      "x": 7,
+      "y": 7
+    },
+    {
+      "x": 0,
+      "y": 3
+    }
+  ],
+  "units": [
+    {
+      "def": "maelstrom",
+      "x": 3,
+      "y": 3
+    },
+    {
+      "def": "tidecaller",
+      "x": 6,
+      "y": 3
+    },
+    {
+      "def": "beetle",
+      "x": 5,
+      "y": 6
+    }
+  ],
+  "spawnSchedule": [0, 1, 0, 1, 0],
+  "turnLimit": 0,
+  "blurb": "The Maelstrom turns in a ring of ice. Push the Drowned onto the ice and they skate into its mouth.",
+  "teaches": "The ring is all ice, so a push toward the Maelstrom from the moat skates straight into the mouth. Frost turns the moat to more ice; wrights must stay off the ring."
+}

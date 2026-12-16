@@ -1,0 +1,93 @@
+{
+  "id": "the-stair",
+  "name": "The Stair",
+  "region": "gale-cliffs",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "grgggggr",
+    "ccgcccgc",
+    "ccgcccgc",
+    "hggggggg",
+    "gggghggg",
+    "ghgggggg",
+    "gggggggg"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 5,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 7
+    },
+    {
+      "x": 6,
+      "y": 7
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 1
+    },
+    {
+      "x": 5,
+      "y": 1
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 3,
+      "y": 1
+    },
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 0
+    },
+    {
+      "def": "spitter",
+      "x": 4,
+      "y": 0
+    }
+  ],
+  "spawnSchedule": [2, 2, 1, 0],
+  "turnLimit": 5,
+  "blurb": "Two narrow stairs cross the gorge. Whatever is pushed sideways on a stair falls.",
+  "teaches": "A gorge with two one-tile crossings. The Drowned queue on the stairs, so a sideways Gust, Draft or wind drops them; spitters lob across the gap instead."
+}

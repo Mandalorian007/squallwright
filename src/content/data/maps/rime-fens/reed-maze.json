@@ -1,0 +1,97 @@
+{
+  "id": "reed-maze",
+  "name": "Reed Maze",
+  "region": "rime-fens",
+  "kind": "battle",
+  "rows": [
+    "ggggggrg",
+    "wwiwwiww",
+    "gghggggg",
+    "gwwwiwwg",
+    "gggghggg",
+    "wiwwwwiw",
+    "gggggggg",
+    "ghggrggg"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 5,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 7
+    },
+    {
+      "x": 6,
+      "y": 7
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 7,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 7,
+      "y": 4
+    }
+  ],
+  "units": [
+    {
+      "def": "siphon",
+      "x": 3,
+      "y": 1
+    },
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 2
+    },
+    {
+      "def": "beetle",
+      "x": 1,
+      "y": 4
+    }
+  ],
+  "spawnSchedule": [1, 1, 1, 0],
+  "turnLimit": 5,
+  "blurb": "Ice plugs cut the old channels. A bolt runs only as far as the next plug.",
+  "teaches": "Three channels split by ice plugs. Pick the stretch of channel your bolt will run along, and Rime a new plug to keep a chain off your own wright."
+}

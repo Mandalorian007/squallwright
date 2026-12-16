@@ -1,0 +1,93 @@
+{
+  "id": "the-light",
+  "name": "The Light",
+  "region": "gale-cliffs",
+  "kind": "battle",
+  "rows": [
+    "cccggggg",
+    "chcggrgg",
+    "cgcggggg",
+    "cggggggg",
+    "cgggghgg",
+    "ccgggggg",
+    "cggggrgg",
+    "cchggggg"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 3
+    },
+    {
+      "x": 3,
+      "y": 3
+    },
+    {
+      "x": 2,
+      "y": 4
+    },
+    {
+      "x": 3,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 6
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 3
+    },
+    {
+      "x": 7,
+      "y": 5
+    },
+    {
+      "x": 7,
+      "y": 7
+    },
+    {
+      "x": 5,
+      "y": 7
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 2
+    },
+    {
+      "def": "spitter",
+      "x": 7,
+      "y": 4
+    },
+    {
+      "def": "shellback",
+      "x": 5,
+      "y": 0
+    }
+  ],
+  "spawnSchedule": [2, 1, 1, 0],
+  "turnLimit": 5,
+  "blurb": "The lighthouse stands on a neck of rock. Anything that reaches it is one push from the sea.",
+  "teaches": "The light is reached only along a one-tile neck with cliff on both sides. Hold the neck, or let a Drowned step onto it and push or Draft it off."
+}

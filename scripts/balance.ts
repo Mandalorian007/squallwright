@@ -1,10 +1,11 @@
-// Balance report: the controller bot plays every Reedwater map with the real rules and content,
+// Balance report: the controller bot plays every region's maps with the real rules and content,
 // N seeds each, and prints the win rate, turns, actions, glass lost and an estimated battle length
 // (D-014: player actions × 6 s + enemy-phase events × 0.4 s, target about 5 minutes).
 //
 //   pnpm balance            100 seeds per map
 //   pnpm balance -- 20      20 seeds per map
 //   pnpm balance -- 50 weir 50 seeds, one map
+//   pnpm balance -- gale-cliffs   one region (map ids and region ids mix freely)
 //
 // The game modules are loaded through Vite's module runner, so `@game/*`, JSON imports and
 // extensionless paths resolve exactly as they do in the app and the tests.
@@ -33,7 +34,7 @@ const pack = content.loadContent();
 const rules = createRules(pack);
 const maps: Any[] = Object.values(pack.maps).filter(
   (m: Any) =>
-    m.region === 'reedwater' && m.id !== 'sandbox' && (only.length === 0 || only.includes(m.id)),
+    !m.dev && (only.length === 0 || only.includes(m.id) || only.includes(m.region)),
 );
 
 interface Row {

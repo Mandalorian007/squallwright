@@ -1,0 +1,93 @@
+{
+  "id": "needles",
+  "name": "The Needles",
+  "region": "gale-cliffs",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "gcgggcgg",
+    "ggghgggg",
+    "gggcggcg",
+    "gcgggggg",
+    "ggggcghg",
+    "ghgggggg",
+    "gggcgggg"
+  ],
+  "deploy": [
+    {
+      "x": 3,
+      "y": 4
+    },
+    {
+      "x": 4,
+      "y": 4
+    },
+    {
+      "x": 2,
+      "y": 5
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 3
+    },
+    {
+      "x": 7,
+      "y": 4
+    },
+    {
+      "x": 7,
+      "y": 7
+    },
+    {
+      "x": 5,
+      "y": 7
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 5,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 0,
+      "y": 2
+    },
+    {
+      "def": "shellback",
+      "x": 7,
+      "y": 6
+    }
+  ],
+  "spawnSchedule": [1, 2, 1, 0],
+  "turnLimit": 5,
+  "blurb": "Blowholes pock the headland. Every push near a hole is a kill, and that includes yours.",
+  "teaches": "Single chasm holes scattered over the board. Almost any push can drop a Drowned, but the wind drops wrights the same way: read the gust before you stand by a hole."
+}
