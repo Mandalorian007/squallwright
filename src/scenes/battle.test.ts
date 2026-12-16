@@ -186,11 +186,11 @@ describe('battle-model: the command flow (input2)', () => {
   it('the command line says a wright can act without moving', () => {
     const wren: Selection = { unit: 'wren', ability: null, armed: null };
     expect(flowHint(s, legal, wren, 'touch', name)).toBe(
-      'Tap a lit tile to move, or Bolt to act from here.',
+      'Tap a lit tile to move, or Bolt to act here.',
     );
     const osric: Selection = { unit: 'osric', ability: null, armed: null };
     expect(flowHint(s, legal, osric, 'mouse', name)).toMatch(
-      /^Click a lit tile to move, or (an ability|Gust|Draft) to act from here\.$/,
+      /^Click a lit tile to move, or (an ability|Gust|Draft) to act here\.$/,
     );
     expect(flowHint(s, legal, { ...wren, ability: 'bolt' }, 'touch', name)).toBe(
       'Aiming Bolt. Tap a marked tile to see what it does.',

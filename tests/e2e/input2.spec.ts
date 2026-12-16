@@ -112,7 +112,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     await tapTile(page, 3, 2);
     expect((await selection(page)).unit).toBe('osric');
     await expect(helpLine(page)).toContainText('to move, or');
-    await expect(helpLine(page)).toContainText('to act from here');
+    await expect(helpLine(page)).toContainText('to act here');
     await expect(page.locator('.sw-abil__who')).toHaveText('Osric: move or act');
     // The choices are labelled buttons: Move (chosen to start with) and the abilities. Cancel
     // is there from the first tap.

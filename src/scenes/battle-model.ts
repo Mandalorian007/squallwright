@@ -297,7 +297,7 @@ export function flowHint(
   const one = abilities.length === 1 ? nameOf(abilities[0]!) : null;
   if (moves) {
     if (abilities.length === 0) return `${tap} a lit tile to move.`;
-    return `${tap} a lit tile to move, or ${one ?? 'an ability'} to act from here.`;
+    return `${tap} a lit tile to move, or ${one ?? 'an ability'} to act here.`;
   }
   if (abilities.length > 1) return 'Pick an ability to act.';
   if (abilities.length === 1) return `${tap} ${one} to aim it.`;

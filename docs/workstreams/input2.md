@@ -78,7 +78,7 @@ Already right, and kept: one tap selects; tapping the same wright deselects; mov
 | State | What the player sees | Taps out of it |
 |---|---|---|
 | Idle | Prompt: "Tap a wright to pick them." End turn is a plain button until every wright has acted. When nobody can do more: "No wright can do more. End the turn." | |
-| Wright selected | Rail: "Wren: move or act", then the choices as labelled buttons: **Move** ("Tap a lit tile", filled because it is the choice to start with) and each ability, with **Cancel** beside Move. Command line: "Tap a lit tile to move, or Bolt to act from here." An ability with nothing in reach reads "No target from here". | As before, and **a lit tile wins over any model standing in front of it**. |
+| Wright selected | Rail: "Wren: move or act", then the choices as labelled buttons: **Move** ("Tap a lit tile", filled because it is the choice to start with) and each ability, with **Cancel** beside Move. Command line: "Tap a lit tile to move, or Bolt to act here." An ability with nothing in reach reads "No target from here". | As before, and **a lit tile wins over any model standing in front of it**. |
 | Move waiting | Preview, and a **Confirm** button with Cancel beside it in the rail head. | Same tile or Confirm: move. A miss or Cancel: only the waiting move goes. |
 | Moved | Rail: "Wren: can act". Move reads "Moved" and is off. With one ability it aims itself; with two the prompt says "Pick an ability to act." | |
 | Ability aimed | The button fills bone and reads "Aiming: tap a target". Command line: "Aiming Bolt. Tap a marked tile to see what it does." | **The same button: still aimed.** Move: back to the lit tiles. Cancel: back to the bare wright. |
