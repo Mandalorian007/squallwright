@@ -232,7 +232,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   );
 
   // ---- Turn and pause ----
-  const turnText = h('span', { class: 'sw-turn__text' });
+  const turnNum = h('span', { class: 'sw-turn__num' });
+  const turnText = h(
+    'span',
+    { class: 'sw-turn__text' },
+    h('span', { class: 'sw-turn__word' }, 'Turn '),
+    turnNum,
+  );
   const pauseBtn = h(
     'button',
     {
@@ -1004,7 +1010,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (disposed) return;
     const b = battle();
     if (!b) return;
-    text(turnText, turnLabel(b));
+    text(turnNum, turnLabel(b).slice(5));
     renderAlmanac(b);
     renderGlass(b);
     renderUnits(b);
@@ -1137,8 +1143,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           case 'step':
             showBanner(e, b);
             text(
-              turnText,
-              b ? turnLabel({ turn: e.turn, turnLimit: b.turnLimit }) : `Turn ${e.turn}`,
+              turnNum,
+              b ? turnLabel({ turn: e.turn, turnLimit: b.turnLimit }).slice(5) : String(e.turn),
             );
             if (stepBanner(e.step)) t = Math.max(t, STEP_S);
             break;

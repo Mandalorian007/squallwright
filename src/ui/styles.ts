@@ -111,8 +111,12 @@ ${PP} .sw-glass .sw-label { font-size: 10px; letter-spacing: 0.06em; }
 .sw-turn { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 0 10px; }
 .sw-turn__text { font-family: var(--sw-font-display); font-weight: 900; font-size: 22px; text-transform: uppercase;
   white-space: nowrap; }
-${PL} .sw-turn__text { font-size: 18px; }
-.sw-turn__btns { display: flex; gap: 2px; }
+${PL} .sw-turn__text { font-size: 18px; min-width: 0; display: flex; flex-direction: column; line-height: 1; }
+${PL} .sw-turn__word { font-size: 10px; letter-spacing: 0.12em; color: var(--sw-whitewash); }
+.sw-turn__btns { display: flex; gap: 2px; flex: none; }
+.sw-turn__btns .sw-hb { min-width: 44px; padding: 0 8px; }
+${PL} .sw-turn { padding: 0; gap: 4px; }
+${PL} .sw-turn__btns .sw-hb { width: 44px; padding: 0; }
 ${PP} .sw-turn { flex-direction: column; height: 100%; padding: 0; gap: 0; justify-content: center; }
 ${PP} .sw-turn__text { font-size: 14px; line-height: 20px; }
 
@@ -177,7 +181,7 @@ ${PP} .sw-abil__cancel-word { display: none; }
 .sw-ctl__sub { font-family: var(--sw-font-body); font-weight: 400; font-size: 11px; color: ${MUTED}; }
 .sw-ctl__lines { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 ${PL} .sw-ctl .sw-hb { font-size: 13px; gap: 3px; padding: 2px 4px; }
-${PL} .sw-ctl .sw-glyph { width: 18px; height: 18px; }
+${PL} .sw-ctl svg { display: none; }
 ${PP} .sw-ctl { gap: 4px; height: 100%; }
 ${PP} .sw-ctl .sw-hb { width: 44px; flex: none; padding: 0; }
 ${PP} .sw-ctl__lines { display: none; }
