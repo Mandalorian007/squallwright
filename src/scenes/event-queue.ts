@@ -7,7 +7,9 @@
  *   then sync(state) on every layer.
  *
  * Driven by the scene's fixed-step `update(dt)`; no timers, no promises, no allocation per tick
- * while idle. Skip drops what is left and settles at once.
+ * while idle. Skip drops what is left and settles at once, except the events `sync(state)` cannot
+ * rebuild: the battle's end and what fills its result panel (`KEPT_ON_SKIP`), which every layer
+ * still hears, in one beat, before the settle.
  */
 import { beats } from '../fx/beats';
 import type { GameEvent, GameState } from '../rules/types';
@@ -24,6 +26,19 @@ export interface Player {
  * results in the beat of the arc that reached them).
  */
 export const groupEvents: (events: readonly GameEvent[]) => GameEvent[][] = beats;
+
+/**
+ * Events a skip must still deliver. A layer settles on the state with `sync`, but the battle's end
+ * is an occasion, not a state: the HUD opens its result panel on `battleWon`/`battleLost` (with
+ * the run's mending, `glassRestored`, and `coreGained`), and audio plays the end stinger. Dropped
+ * with the rest of a skipped playback, the battle would end with no panel and no way on.
+ */
+export const KEPT_ON_SKIP: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>([
+  'battleWon',
+  'battleLost',
+  'glassRestored',
+  'coreGained',
+]);
 
 export interface EventQueueOptions {
   /** Every group is played on each of these, in order. */
@@ -81,12 +96,24 @@ export class EventQueue {
     this.pump();
   }
 
-  /** Fast-forward: drop every remaining group and settle now. */
+  /**
+   * Fast-forward: drop every remaining group and settle now. The dropped groups' `KEPT_ON_SKIP`
+   * events still play, together as one last beat, on every layer (their durations are ignored).
+   */
   skip(): void {
     if (!this.playing) return;
     this.skipped = true;
+    const kept: GameEvent[] = [];
+    for (let i = this.next; i < this.groups.length; i++) {
+      for (const e of this.groups[i]!) if (KEPT_ON_SKIP.has(e.type)) kept.push(e);
+    }
     this.next = this.groups.length;
     this.wait = 0;
+    const state = this.state;
+    if (kept.length && state) {
+      for (const p of this.opts.players) p.play(kept, state);
+      this.opts.onGroup?.(kept, 0);
+    }
     this.pump();
   }
 
