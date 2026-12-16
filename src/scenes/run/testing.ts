@@ -9,14 +9,13 @@
  *   the board and ending the turn (a win) or by emptying the glass on a house (a loss). The
  *   run then settles exactly as it would after a real battle.
  */
-import { type ContentPack, loadContent } from '../../content';
+import { type ContentPack, loadContent, type MapEntry } from '../../content';
 import type { Controller } from '../../game/controller';
 import type {
   Action,
   AlmanacCard,
   GameEvent,
   GameState,
-  MapDef,
   RegionDef,
   WeatherKind,
 } from '../../rules/types';
@@ -49,7 +48,7 @@ const STAND_INS: { id: string; name: string; deck: Deck }[] = [
 /** The content pack with stand-in regions filling the run out to D-013's shape. */
 export function runContent(base: ContentPack = loadContent()): ContentPack {
   const regions: Record<string, RegionDef> = { ...base.regions };
-  const maps: Record<string, MapDef> = { ...base.maps };
+  const maps: Record<string, MapEntry> = { ...base.maps };
   const free = Object.values(regions).find((r) => r.order === 'free');
   if (!free) return base;
   const finalMap = Object.values(maps).find((m) => m.kind === 'final');
