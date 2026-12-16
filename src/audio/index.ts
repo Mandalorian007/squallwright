@@ -104,6 +104,26 @@ function tuneLimiter(engine: AudioEngine): void {
   engine.setBusScale('master', l.trim, 0, LIMITER_KEY);
 }
 
+const awake = new WeakSet<BaseAudioContext>();
+/**
+ * Keep every output bus rendering, once per context. Chrome advances a node's gain automation
+ * only while the node has live input. The ui bus has input only while a tap plays, so a volume
+ * change made between taps (Effects to 0) stayed frozen part-way, and the next tap sounded at the
+ * old level (tests/e2e/music.spec.ts, "each volume at 0"). A started ConstantSourceNode at 0
+ * into each bus is silent and keeps the bus live, so its gain reaches the slider's value.
+ */
+function keepBusesAwake(engine: AudioEngine): void {
+  const ctx = engine.context;
+  if (!ctx || awake.has(ctx) || typeof ctx.createConstantSource !== 'function') return;
+  const buses = (['music', 'sfx', 'ui'] as const).map((b) => engine.busNode(b));
+  if (buses.some((b) => !b)) return;
+  awake.add(ctx);
+  const zero = ctx.createConstantSource();
+  zero.offset.value = 0;
+  for (const b of buses) zero.connect(b!);
+  zero.start();
+}
+
 const bound = new WeakSet<AudioEngine>();
 
 /** Define the bank, persist the mixer and set the room, once per engine. */
@@ -123,7 +143,11 @@ function setup(engine: AudioEngine): Promise<void> {
     // The ui cues follow the Effects slider, so Effects at 0 is silent.
     engine.setVolume('ui', engine.settings.sfx.volume * UI_OF_SFX);
     tuneLimiter(engine);
-    engine.onStateChange(() => tuneLimiter(engine));
+    keepBusesAwake(engine);
+    engine.onStateChange(() => {
+      tuneLimiter(engine);
+      keepBusesAwake(engine);
+    });
   }
   for (const [name, d] of Object.entries(BANK)) {
     // Safe starts: a layer start a hair past a whole sample is a one-sample spike (music.ts).

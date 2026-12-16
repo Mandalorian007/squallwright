@@ -109,4 +109,20 @@ describe('audio layer', () => {
     expect(lim.attack.value).toBe(MASTER_LIMITER.attack);
     expect(lim.release.value).toBe(MASTER_LIMITER.release);
   });
+
+  it('keeps every output bus live, so a volume change between sounds lands (Effects 0 is silent)', async () => {
+    const fake = createFakeAudioContext();
+    const zero = { offset: { value: 1 }, connect: vi.fn(), start: vi.fn() };
+    const ctx = Object.assign(fake.asAudioContext(), { createConstantSource: vi.fn(() => zero) });
+    const engine = new AudioEngine({ createContext: () => ctx });
+    await fake.inGesture(() => engine.unlock());
+    createAudioLayer(engine, 5);
+    createAudioLayer(engine, 6);
+    // One silent source per context, into music, sfx and ui, started.
+    expect(ctx.createConstantSource).toHaveBeenCalledTimes(1);
+    expect(zero.offset.value).toBe(0);
+    for (const b of ['music', 'sfx', 'ui'] as const)
+      expect(zero.connect).toHaveBeenCalledWith(engine.busNode(b));
+    expect(zero.start).toHaveBeenCalledTimes(1);
+  });
 });
