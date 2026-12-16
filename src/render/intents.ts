@@ -107,12 +107,11 @@ const OPPOSITE: Record<Dir, Dir> = { N: 'S', S: 'N', E: 'W', W: 'E' };
 /**
  * A line's lanes: lane 0 runs from the footprint's `dir` edge; a two-way chain (`both`, the
  * Anchor, R-12.20) adds lane 1 from the opposite edge along the same row or column. Null for a
- * lane the line doesn't have. (`both` is read structurally so this compiles before and after the
- * contract gains it.)
+ * lane the line doesn't have.
  */
 function laneDir(it: Extract<Intent, { kind: 'line' }>, lane: number): Dir | null {
   if (lane === 0) return it.dir;
-  if (lane === 1 && (it as { both?: boolean }).both) return OPPOSITE[it.dir];
+  if (lane === 1 && it.both) return OPPOSITE[it.dir];
   return null;
 }
 
