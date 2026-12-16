@@ -3,11 +3,14 @@
  * spec in `bank.ts`, rendered once into a buffer by the engine.
  *
  *   const audio = createAudio(ctx);   // defines the bank, starts rendering it
- *   audio.sync(state);                // starts the storm ambience and the music bed
+ *   audio.sync(state);                // starts the storm ambience and the region's theme
  *   const d = audio.play(events, state);
  *   audio.cue('select');
  *
- * Mixing: the engine's buses. `music` (the bed), `sfx` (events and the ambience) and `ui`
+ * Music: `music.ts` (the director) plays the score's themes (`score.ts`) with tension layers,
+ * boss phases and stingers. See `README.md`.
+ *
+ * Mixing: the engine's buses. `music` (themes and stingers), `sfx` (events and the ambience) and `ui`
  * (cues) feed `master`. The mixer (volumes and mutes) persists through the engine save store
  * at `thunderclap:stormwright:audio`. Big events duck the music under its own bus-scale key.
  * Audio unlocks on the first gesture (the engine's `attach`, done by `createGame`).
@@ -15,15 +18,24 @@
 import { type AudioEngine, persistMixer, rng, type Voice } from '@thunderclap-engine/engine/audio';
 import type { SwCtx } from '../game/engine';
 import type { AudioLayer, CreateAudio } from '../game/view';
-import type { AlmanacCard, GameEvent, GameState, WeatherKind } from '../rules/types';
+import type { AlmanacCard, GameEvent, GameState, RegionId, WeatherKind } from '../rules/types';
 import { BANK, renderGroups } from './bank';
 import { planCues } from './cues';
 import { AMB_LAYERS, type AmbLayer, ambienceMix, nextThunderIn, OPEN_CUTOFF } from './mix';
-import { MusicBed } from './music';
+import { acquireDirector, type DirectorStats, releaseDirector } from './music';
+import {
+  regionTheme,
+  type StingerName,
+  stingersFor,
+  type ThemeId,
+  tensionLevel,
+  themeFor,
+} from './score';
 
 export { BANK } from './bank';
 export { planCues } from './cues';
 export { ambienceMix } from './mix';
+export { STINGERS, type StingerName, THEME_IDS, type ThemeId } from './score';
 
 export type UiCue = Parameters<AudioLayer['cue']>[0];
 export type MixBus = 'master' | 'music' | 'sfx';
@@ -58,6 +70,18 @@ export interface SwAudio extends AudioLayer {
   sound(name: string, opts?: { gain?: number; rate?: number; pan?: number }): void;
   /** Music tension 0..1 (the scene may set it; play/sync also do). */
   setTension(t: number): void;
+  /** Play a region's theme (outside a battle: the region map, a story screen). */
+  setRegion(region: RegionId | null): void;
+  /** Play a theme by id (`'title'` on the title screen), or null to let the music end. */
+  setTheme(theme: ThemeId | null): void;
+  /** The theme asked for (null: none). */
+  readonly theme: ThemeId | null;
+  /** Play a stinger on the music bus, `delay` seconds from now. */
+  playStinger(name: StingerName, delay?: number): void;
+  /** The tension the music is following now, 0..1. */
+  readonly tension: number;
+  /** What the music director is doing (dev). */
+  musicStats(): DirectorStats;
 }
 
 const bound = new WeakSet<AudioEngine>();
@@ -105,7 +129,14 @@ function prepareAll(engine: AudioEngine): Promise<void> {
 export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
   const ready = setup(engine);
   const rand = rng(seed);
-  const bed = new MusicBed(engine, seed + 1);
+  const director = acquireDirector(engine, seed + 1);
+  let released = false;
+  /** A layer used again after `dispose` holds the director again. */
+  const hold = () => {
+    if (!released) return;
+    released = false;
+    acquireDirector(engine);
+  };
 
   const amb: Record<AmbLayer, Voice | null> = {
     rain: null,
@@ -122,7 +153,9 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
   let toThunder = nextThunderIn(mix.thunderPerMinute, rand());
   let tension = 0;
   let drownedTurn = false;
-  let lowGlass = false;
+  let glass = Number.POSITIVE_INFINITY;
+  let boss = false;
+  let lastRegion: RegionId | null | undefined;
 
   // Duck envelope: rises fast to the target, holds, then releases.
   let duckLevel = 0;
@@ -162,15 +195,13 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
   const setCard = (card: AlmanacCard | null) => setWeather(card?.kind ?? null, card?.wide ?? false);
 
   const updateTension = () => {
-    const next = Math.max(drownedTurn ? 0.8 : 0, lowGlass ? 0.7 : 0, tension);
-    bed.setTension(next);
+    director.setLevel(tensionLevel({ drownedActing: drownedTurn, glass, boss, manual: tension }));
   };
 
   const start = () => {
     if (started) return;
     started = true;
     if (ambOn) startAmbience();
-    if (musicOn) bed.start();
   };
 
   const duck = (amount: number) => {
@@ -184,13 +215,22 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
     ready,
 
     sync(state: GameState) {
+      hold();
+      const region = state.run?.region;
+      // `chooseRegion` has no event: a new region in the run is the cue.
+      if (lastRegion !== undefined && region && region !== lastRegion && !state.battle)
+        director.stinger('regionChosen');
+      lastRegion = region ?? null;
       const b = state.battle;
       if (!b) return;
       start();
       setCard(b.almanac.current);
-      lowGlass = b.glass <= 2 && b.phase === 'player';
+      glass = b.phase === 'player' ? b.glass : Number.POSITIVE_INFINITY;
+      boss = b.kind !== 'battle';
       if (b.phase !== 'player') drownedTurn = false;
       updateTension();
+      const want = themeFor(state);
+      if (want) director.setTheme(want);
     },
 
     play(events: readonly GameEvent[], state: GameState): number {
@@ -208,23 +248,30 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
         });
       }
       duck(plan.duck);
+      const stingers = stingersFor(events, state);
+      for (const s of stingers) director.stinger(s.name, s.delay);
+      // A stinger follows the big sfx; let the music bus come back up for it.
+      if (stingers.length) duckHold = Math.min(duckHold, 0.2);
       for (const e of events) {
         if (e.type === 'weather' || e.type === 'almanacDraw') setCard(e.card);
         else if (e.type === 'step') {
           drownedTurn = e.step === 'drowned' || e.step === 'surface';
           updateTension();
         } else if (e.type === 'houseHit') {
-          lowGlass = e.glassAfter <= 2;
+          glass = e.glassAfter;
           updateTension();
+        } else if (e.type === 'bossPhase') {
+          // The Maelstrom breaks open: the Engine's theme, on the next bar.
+          director.setTheme('engine');
         } else if (e.type === 'battleWon' || e.type === 'battleLost') {
-          bed.stop(3);
+          director.setTheme(null, 2);
         }
       }
       return plan.length;
     },
 
     update(dt: number) {
-      bed.update(dt);
+      director.update(dt);
       // Distant thunder under the ambience.
       if (started && ambOn && engine.state === 'running') {
         toThunder -= dt;
@@ -260,7 +307,10 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
 
     dispose() {
       stopAmbience(0.8);
-      bed.stop(0.8);
+      if (!released) {
+        released = true;
+        releaseDirector(engine);
+      }
       engine.clearBusScale('music', DUCK_KEY);
       started = false;
       weatherKey = '';
@@ -296,9 +346,7 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
     },
     setMusic(on: boolean) {
       musicOn = on;
-      if (!started) return;
-      if (on) bed.start();
-      else bed.stop();
+      director.setEnabled(on);
     },
     setWeather(kind, wide) {
       start();
@@ -312,7 +360,30 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
       tension = t;
       updateTension();
     },
+    setRegion(region: RegionId | null) {
+      hold();
+      director.setTheme(region ? regionTheme(region) : null);
+    },
+    setTheme(theme: ThemeId | null) {
+      hold();
+      director.setTheme(theme);
+    },
+    get theme() {
+      return director.wanted;
+    },
+    playStinger(name: StingerName, delay = 0) {
+      director.stinger(name, delay);
+    },
+    get tension() {
+      return director.level;
+    },
+    musicStats() {
+      return director.stats();
+    },
   };
+  director.setEnabled(musicOn);
+  // Stingers are small: render them once the bank is in.
+  void ready.then(() => director.prepareStingers());
   return layer;
 }
 
