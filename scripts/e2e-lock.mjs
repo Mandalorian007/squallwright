@@ -375,7 +375,7 @@ function poll(ticket) {
   };
   // An exclusive run that holds the first slot still waits for a shared run in the second.
   const drained = () => {
-    if (ticket.shared || SLOTS < 2) return null;
+    if (ticket.shared && SLOTS >= 2) return null; // Any other run waits, whatever its own SLOTS.
     const h2 = readHolder(SECOND_FILE);
     return h2 && !staleReason(SECOND_FILE) ? h2 : null;
   };
