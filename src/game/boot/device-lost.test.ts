@@ -66,7 +66,14 @@ describe('saveMemory', () => {
 describe('deviceLossHandler', () => {
   const memory = (last: number | null): RebuildMemory & { marks: number[] } => {
     const marks: number[] = [];
-    return { marks, last: () => last, mark: (at) => (marks.push(at), true) };
+    return {
+      marks,
+      last: () => last,
+      mark: (at) => {
+        marks.push(at);
+        return true;
+      },
+    };
   };
 
   it('flushes, then rebuilds once by a reload', () => {
