@@ -33,8 +33,7 @@ const { chooseBotAction } = await load('./src/game/controller/bot.ts');
 const pack = content.loadContent();
 const rules = createRules(pack);
 const maps: Any[] = Object.values(pack.maps).filter(
-  (m: Any) =>
-    !m.dev && (only.length === 0 || only.includes(m.id) || only.includes(m.region)),
+  (m: Any) => !m.dev && (only.length === 0 || only.includes(m.id) || only.includes(m.region)),
 );
 
 interface Row {
