@@ -157,7 +157,11 @@ export function bindGestures(el: HTMLElement, g: Gestures, now: () => number): (
   const onDown = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const p = at(e);
-    el.setPointerCapture?.(e.pointerId);
+    try {
+      el.setPointerCapture?.(e.pointerId);
+    } catch {
+      // The pointer is already gone (lifted before the handler ran): nothing to capture.
+    }
     g.pointerDown(e.pointerId, p.x, p.y, kindOf(e), now());
   };
   const onMove = (e: PointerEvent) => {

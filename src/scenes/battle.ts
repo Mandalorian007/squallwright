@@ -34,7 +34,9 @@ import {
   NO_SELECTION,
   resolveTap,
   type Selection,
+  selectionAfter,
   settle,
+  type TapResult,
   targetsOf,
   unitById,
 } from './battle-model';
@@ -92,9 +94,9 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
 let drownedSpeed = 1;
 /**
  * The Drowned turn plays a little brisker than the player's own actions, to keep it inside
- * D-014's 2-4 s (measured: 2.0-5.0 s at 1×, so 1.6-4.0 s at this pace).
+ * D-014's 2-4 s (measured with the real rules: 2.0-5.3 s at 1×, so about 1.5-3.8 s at this pace).
  */
-const DROWNED_PACE = 1.25;
+const DROWNED_PACE = 1.4;
 
 const STYLE = `
 .sw-battle { position:absolute; inset:0; pointer-events:none; }
@@ -161,6 +163,7 @@ export function createBattleScene(
   let ended = false;
   let panel: HTMLElement | null = null;
   let lastDevice: PointerKind = 'mouse';
+  let armedAt: { px: number; py: number } | null = null;
   let fastPlayback = false;
   let botWait = 0;
   const botRng = createRng(`bot:${seedText}`);
@@ -190,7 +193,9 @@ export function createBattleScene(
     showPreview(
       sel.armed ? controller.preview(sel.armed) : endArmed ? controller.forecast() : null,
     );
-    if (focus && camera && sel.unit && sel.unit !== was) {
+    // The select zoom is for phones (D-012); a mouse player has the room, and a camera easing
+    // under the pointer would move the next click.
+    if (focus && camera && sel.unit && sel.unit !== was && lastDevice !== 'mouse') {
       const u = unitById(state(), sel.unit);
       if (u) camera.focus({ x: u.x, y: u.y }, 1.5);
     }
@@ -261,7 +266,17 @@ export function createBattleScene(
       disarm();
       showPreview(null);
     }
-    const r = resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
+    // A second tap where the first one armed confirms it, even if the camera has eased under the
+    // finger since (the select zoom) and the point now lands on the next tile.
+    const again =
+      kind !== 'mouse' &&
+      sel.armed &&
+      armedAt &&
+      Math.hypot(px - armedAt.px, py - armedAt.py) <= 24;
+    const r: TapResult = again
+      ? { kind: 'dispatch', action: sel.armed!, sel: selectionAfter(sel.armed!) }
+      : resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
+    armedAt = r.kind === 'arm' ? { px, py } : null;
     switch (r.kind) {
       case 'select':
         ui.inspect(null, state());
@@ -608,7 +623,7 @@ export function createBattleScene(
       }
       if (!paused) {
         const step = dt * (fastPlayback ? DROWNED_PACE * drownedSpeed : 1);
-        if (queue.busy) playSeconds += step;
+        if (queue.busy) playSeconds += dt;
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
         if (opts.bot && !queue.busy && !ended) {

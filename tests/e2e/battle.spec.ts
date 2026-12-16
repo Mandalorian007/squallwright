@@ -53,15 +53,18 @@ async function idle(page: Page): Promise<void> {
 
 /** Where a tile is on screen once the camera has stopped moving. */
 async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  // Three reads in a row within a quarter pixel: the camera's ease has finished.
   let last = { x: Number.NaN, y: Number.NaN };
-  for (let i = 0; i < 40; i++) {
+  let still = 0;
+  for (let i = 0; i < 60; i++) {
     const p = await page.evaluate(
       ([tx, ty]) => (window as unknown as Win).__sw.battle!.screenOf(tx!, ty!),
       [x, y],
     );
-    if (Math.abs(p.x - last.x) < 0.5 && Math.abs(p.y - last.y) < 0.5) return p;
+    still = Math.abs(p.x - last.x) < 0.25 && Math.abs(p.y - last.y) < 0.25 ? still + 1 : 0;
+    if (still >= 2) return p;
     last = p;
-    await page.waitForTimeout(50);
+    await page.waitForTimeout(60);
   }
   return last;
 }

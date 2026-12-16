@@ -97,6 +97,23 @@ describe('battle-model: taps', () => {
     }
   });
 
+  it('after the bolt and the move, a tap on Hesper selects her', () => {
+    let st = s;
+    for (const a of best.actions.slice(0, 2)) st = rules.applyAction(st, a).state;
+    const L = rules.legalActions(st);
+    const moved = best.actions[1] as { unit: string };
+    const sel = settle(L, { unit: moved.unit, ability: null, armed: null });
+    const hesper = st.battle!.units.find((u) => u.id === 'hesper')!;
+    const r = resolveTap(
+      st,
+      L,
+      sel,
+      { kind: 'unit', unit: 'hesper', x: hesper.x, y: hesper.y },
+      'touch',
+    );
+    expect(r).toMatchObject({ kind: 'select', sel: { unit: 'hesper' } });
+  });
+
   it('settle picks the only ability once a wright cannot move', () => {
     const after = rules.applyAction(s, { type: 'move', unit: 'osric', x: 4, y: 1 }).state;
     const L = rules.legalActions(after);

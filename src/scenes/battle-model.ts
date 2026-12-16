@@ -32,6 +32,8 @@ export interface Selection {
   unit: UnitId | null;
   ability: AbilityId | null;
   armed: Action | null;
+  /** True when `settle` chose the ability, not the player: a tap on another wright selects it. */
+  auto?: boolean;
 }
 
 export const NO_SELECTION: Selection = Object.freeze({ unit: null, ability: null, armed: null });
@@ -138,12 +140,19 @@ export function settle(legal: readonly Action[], sel: Selection): Selection {
   }
   if (reachOf(legal, sel.unit).length > 0) return sel;
   const abilities = abilitiesOf(legal, sel.unit);
-  if (abilities.length === 1) return { unit: sel.unit, ability: abilities[0]!, armed: null };
+  if (abilities.length === 1) {
+    return { unit: sel.unit, ability: abilities[0]!, armed: null, auto: true };
+  }
   return sel;
 }
 
 const select = (unit: UnitId | null, ability: AbilityId | null = null): Selection =>
   unit === null ? NO_SELECTION : { unit, ability, armed: null };
+
+/** What stays selected once `action` is done: the wright after a move, nothing otherwise. */
+export function selectionAfter(action: Action): Selection {
+  return action.type === 'move' ? select(action.unit) : NO_SELECTION;
+}
 
 /**
  * A tap on the board. `pick` is what lies under the finger (null: the sea or the sky); touch
@@ -175,8 +184,12 @@ export function resolveTap(
       : { kind: 'dispatch', action, sel: after };
 
   if (sel.unit !== null && sel.ability !== null) {
+    // An ability the game picked never swallows a tap on another wright: that changes who acts.
+    if (sel.auto && own && own.id !== sel.unit && !sel.armed) {
+      return { kind: 'select', sel: select(own.id), cue: 'select' };
+    }
     const a = abilityAt(legal, sel.unit, sel.ability, tile.x, tile.y);
-    if (a) return act(a, NO_SELECTION);
+    if (a) return act(a, selectionAfter(a));
     if (own && own.id !== sel.unit) return { kind: 'select', sel: select(own.id), cue: 'select' };
     // Anything else steps back to the bare wright (one level of cancel).
     return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
@@ -184,7 +197,7 @@ export function resolveTap(
 
   if (sel.unit !== null) {
     const a = moveTo(legal, sel.unit, tile.x, tile.y);
-    if (a) return act(a, a.type === 'deploy' ? NO_SELECTION : select(sel.unit));
+    if (a) return act(a, selectionAfter(a));
     if (own) {
       if (own.id === sel.unit) return { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
       return { kind: 'select', sel: select(own.id), cue: 'select' };
