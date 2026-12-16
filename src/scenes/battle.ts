@@ -49,18 +49,22 @@ import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState, Preview } from '../rules/types';
-import { DEPLOY_HELP, type HudExtra, type HudLayer } from '../ui';
+import { ABILITY_NAME, DEPLOY_HELP, type HudExtra, type HudLayer } from '../ui';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
+  abilitiesOf,
   actionUnder,
   type Controller,
   findLegal,
+  flowHint,
   highlightOf,
   NO_SELECTION,
+  reachOf,
   resolveTap,
   type Selection,
   selectionAfter,
   settle,
+  stepBack,
   type TapResult,
   targetsOf,
   unitById,
@@ -350,12 +354,17 @@ export function createBattleScene(
     ui.showPreview(p);
   }
 
+  const abilityName = (a: NonNullable<Selection['ability']>): string => ABILITY_NAME[a] ?? a;
+
   /** Mirror the selection on the board and HUD; preview the armed action from the cache. */
+  let missNote: string | null = null;
+
   function applySelection(next: Selection, focus = true) {
     const was = sel.unit;
     sel = next;
     render.select(highlightOf(legal(), sel));
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
+    showCommand();
     const preview = sel.armed ? controller.preview(sel.armed) : null;
     showPreview(preview);
     stepTutorial(preview && sel.armed?.type !== 'move' ? preview : null);
@@ -396,20 +405,47 @@ export function createBattleScene(
     ui.highlight?.(h?.hudPart ?? null);
   }
 
-  /** One line of help at most (D-014): what the next tap does, while something waits on it. */
+  /**
+   * One line of help at most (D-014): what the next tap does. A waiting second tap first, then
+   * the tutorial's cue, then the command line for the selection (critic2 C3).
+   */
   function showHelp() {
-    const waits = rewindArmed || (sel.armed && lastDevice !== 'mouse');
+    const s = state();
+    const device = lastDevice === 'mouse' ? 'mouse' : 'touch';
+    const hint = opts.bot ? null : flowHint(s, legal(), sel, device, abilityName);
+    // Why the last tap did nothing, until the next thing happens.
+    const note = missNote;
+    missNote = null;
+    const waits = rewindArmed || note !== null || (sel.armed && lastDevice !== 'mouse');
     const line = rewindArmed
       ? 'Tap Rewind turn again to run the turn back.'
-      : sel.armed && lastDevice !== 'mouse'
-        ? 'Tap again to confirm.'
-        : (cue?.text ?? (state().battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : null));
+      : note
+        ? note
+        : sel.armed && hint
+          ? hint
+          : (cue?.text ?? (s.battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : hint));
     ui.setHelp(
       // A mouse player clicks (critic C16): the lines are written for a finger.
       line && lastDevice === 'mouse' && !COARSE ? forMouse(line) : line,
       // A tutorial note goes on a tap: the line says so ("Next").
       !waits && cue?.dismiss === 'onTap',
     );
+  }
+
+  /** Tell the HUD what the selected wright can do and what waits for Confirm. */
+  function showCommand() {
+    if (sel.unit === null || state().battle?.phase !== 'player') return ui.setCommand(null);
+    const L = legal();
+    ui.setCommand({
+      canMove: reachOf(L, sel.unit).length > 0,
+      usable: abilitiesOf(L, sel.unit),
+      confirm:
+        sel.armed && lastDevice !== 'mouse'
+          ? sel.armed.type === 'ability'
+            ? sel.armed.ability
+            : 'move'
+          : null,
+    });
   }
 
   /** The end-turn forecast under End turn, whenever the player could end the turn. */
@@ -501,6 +537,11 @@ export function createBattleScene(
         applySelection(settle(legal(), r.sel));
         audio.cue(r.cue);
         break;
+      case 'miss':
+        missNote = `${abilityName(r.ability)} can't reach there. Tap a marked tile, or Cancel.`;
+        showHelp();
+        audio.cue('invalid');
+        break;
       case 'arm':
         applySelection(r.sel);
         audio.cue('tap');
@@ -570,8 +611,11 @@ export function createBattleScene(
         disarm();
         const ability = i.ability as Selection['ability'] & string;
         if (sel.unit === i.unit && sel.ability === ability) {
-          applySelection({ unit: i.unit, ability: null, armed: null });
-          audio.cue('cancel');
+          // Already aiming it (the player chose it, or `settle` did after a move): it stays
+          // chosen (critic2 C2). Cancel and a tap off the targets are the ways out. `auto` goes:
+          // the player has now asked for it by name.
+          applySelection({ unit: i.unit, ability: ability as never, armed: sel.armed });
+          audio.cue('select');
         } else if (targetsOf(L, i.unit, ability as never).length > 0) {
           applySelection({ unit: i.unit, ability: ability as never, armed: null });
           audio.cue('select');
@@ -579,8 +623,9 @@ export function createBattleScene(
         break;
       }
       case 'cancel':
+        // One step back: the waiting tap, then the ability, then the wright.
         disarm();
-        applySelection(NO_SELECTION, false);
+        applySelection(stepBack(L, sel), false);
         audio.cue('cancel');
         break;
       case 'undoMove': {
@@ -642,6 +687,27 @@ export function createBattleScene(
 
   function onExtra(e: HudExtra) {
     switch (e.kind) {
+      case 'move': {
+        // The Move button: back to the lit tiles, whatever was aimed.
+        if (gameInputLocked() || sel.unit === null) break;
+        if (reachOf(legal(), sel.unit).length === 0) {
+          audio.cue('invalid');
+          break;
+        }
+        applySelection({ unit: sel.unit, ability: null, armed: null }, false);
+        audio.cue('select');
+        break;
+      }
+      case 'confirm': {
+        // The Confirm button is the second tap: the same armed action, checked legal again.
+        if (gameInputLocked() || !sel.armed) break;
+        const a = sel.armed;
+        armedAt = null;
+        audio.cue('confirm');
+        sel = selectionAfter(a);
+        dispatch(a);
+        break;
+      }
       case 'resume':
         paused = false;
         break;
@@ -916,11 +982,9 @@ export function createBattleScene(
       showHelp();
       return;
     }
-    if (sel.armed) return applySelection({ ...sel, armed: null }, false);
-    if (sel.ability) return applySelection({ unit: sel.unit, ability: null, armed: null }, false);
     if (sel.unit) {
       audio.cue('cancel');
-      return applySelection(NO_SELECTION, false);
+      return applySelection(stepBack(legal(), sel), false);
     }
     openPause();
   }
