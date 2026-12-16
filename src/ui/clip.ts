@@ -49,10 +49,15 @@ export function clippedText(roots: readonly ParentNode[]): string[] {
       // A one-line box (nowrap) only clips across; down, its tight line box is not a cut.
       const oneLine = cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre';
       const overX = clipX && el.scrollWidth > el.clientWidth + 1;
-      const overY = clipY && !oneLine && el.scrollHeight > el.clientHeight + SLOP_Y;
+      // Text that may spill (overflow visible) counts only past half a line: a display face set
+      // tighter than its glyphs (line-height 0.95) overhangs by a few px, a second line by one.
+      const cutsY = CLIPS.has(cs.overflowY) || clamp;
+      const slopY = cutsY ? SLOP_Y : Math.max(SLOP_Y, 0.5 * Number.parseFloat(cs.fontSize));
+      const overY = clipY && !oneLine && el.scrollHeight > el.clientHeight + slopY;
       if ((overX || overY) && !transparent(el)) {
         const how = CLIPS.has(overY ? cs.overflowY : cs.overflowX) || clamp ? 'clipped' : 'spills';
-        out.push(`${nameOf(el)}: ${how} "${txt.slice(0, 40)}"`);
+        const axis = overX ? 'across' : 'down';
+        out.push(`${nameOf(el)}: ${how} ${axis} "${txt.slice(0, 40)}"`);
       }
     }
   }

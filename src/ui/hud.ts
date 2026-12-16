@@ -1473,7 +1473,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         pending
           ? outcome
           : empty
-            ? abilityNeed(a)
+            ? // Aside (one line, polish7): the short word; the full need is in its label.
+              armedNow
+              ? 'No target here'
+              : abilityNeed(a)
             : readyAfter
               ? 'After this move: ready'
               : !aiming && (layout.formFactor === 'desktop' || layout.formFactor === 'tablet')

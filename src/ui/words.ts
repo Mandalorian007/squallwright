@@ -87,7 +87,7 @@ export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEnt
 const ABILITY_NEEDS: Readonly<Record<string, string>> = {
   bolt: 'Needs a target in a line within 4',
   gust: 'Needs a tile ahead to push into',
-  draft: 'Needs a unit 2 to 3 tiles away in a line',
+  draft: 'Needs a unit 2–3 tiles off in a line',
   rime: 'Needs a unit or water next to her',
 };
 export function abilityNeed(a: AbilityId): string {

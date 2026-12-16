@@ -376,6 +376,9 @@ ${PHONE} .sw-banner__note { font-size: 11px; }
 ${PL} .sw-banner[data-band] { gap: 8px; padding: 0 10px; }
 ${PL} .sw-banner[data-band] .sw-banner__title { font-size: 20px; }
 ${PL} .sw-banner[data-band] .sw-banner__note { font-size: 12px; }
+/* polish7: a note too long for the band at 667 px wraps (up to three lines in the 44 px band), never an ellipsis. */
+.sw-banner[data-band] .sw-banner__note { white-space: normal; text-overflow: clip; line-height: 1.1;
+  text-align: left; }
 .sw-insp { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; overflow: hidden;
   background: var(--sw-deep-sea); }
 .sw-insp[hidden] { display: none; }
