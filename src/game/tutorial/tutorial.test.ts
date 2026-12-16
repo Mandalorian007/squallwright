@@ -4,12 +4,14 @@
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../../content';
+import { intentTiles as rulesIntentTiles } from '../../rules/drowned';
 import { createRules } from '../../rules/index';
 import { createRng } from '../../rules/rng';
-import type { AbilityId, Action, GameEvent, GameState, UnitId } from '../../rules/types';
+import type { AbilityId, Action, GameEvent, GameState, Unit, UnitId } from '../../rules/types';
 import { chooseBotAction } from '../controller/bot';
 import {
   createTutorial,
+  intentTiles,
   isProgress,
   loadProgress,
   resetProgress,
@@ -333,5 +335,47 @@ describe('tutorial on Millrace', () => {
       expect(h.shown[0]).toBe('deploy');
       expect(t.finished).toBe(true);
     }
+  });
+});
+
+describe('intent tiles come from the rules', () => {
+  /** Millrace once the wrights are placed: the Drowned have telegraphed. */
+  const battle = () => {
+    const start = rules.newBattle(setupForMap(content, 'millrace', { seed: 'tut' }));
+    const s = rules.applyAction(
+      { version: 1, run: null, battle: start },
+      { type: 'confirmDeploy' },
+    );
+    return s.state.battle!;
+  };
+
+  it('a two-tile boss throws its line from the edge it faces, both ways when it says so', () => {
+    const b = battle();
+    const boss: Unit = { ...b.units.find((u) => u.side === 'drowned')!, x: 3, y: 3, size: 2 };
+    boss.intent = { kind: 'line', dir: 'E', length: 2, damage: 1, dig: false, drag: 1, both: true };
+    // East from the right edge (x 4), west from the left edge (x 3), along the top row.
+    expect(intentTiles(b, boss)).toEqual([
+      { x: 5, y: 3 },
+      { x: 6, y: 3 },
+      { x: 2, y: 3 },
+      { x: 1, y: 3 },
+    ]);
+  });
+
+  it('matches the tiles the rules attack with, for every Drowned on the board', () => {
+    const b = battle();
+    const drowned = b.units.filter((u) => u.side === 'drowned' && u.intent);
+    expect(drowned.length).toBeGreaterThan(0);
+    for (const u of drowned) {
+      const ctx = { c: content, s: b, ev: [] };
+      expect(intentTiles(b, u)).toEqual(rulesIntentTiles(ctx, u.intent!, u, u));
+    }
+  });
+
+  it('keeps off-board tiles out', () => {
+    const b = battle();
+    const u: Unit = { ...b.units.find((x) => x.side === 'drowned')!, x: 0, y: 0 };
+    u.intent = { kind: 'melee', dx: -1, dy: 0, damage: 1 };
+    expect(intentTiles(b, u)).toEqual([]);
   });
 });
