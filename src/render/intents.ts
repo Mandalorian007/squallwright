@@ -34,6 +34,11 @@ export const FROST = 2;
 export const CATCH = 4;
 /** CHAIN: a tile the Anchor's chain runs over (it hits only what it catches). */
 export const CHAIN = 8;
+/**
+ * SOAK: the tile is flooded, not struck (a flood): ground turns to water, a house on it is hit,
+ * a unit on it takes nothing. Comes with `DIG`.
+ */
+export const SOAK = 16;
 
 /** What an intent needs to know about the board (the Anchor's chain stops on what it meets). */
 export interface BoardQuery {
@@ -168,7 +173,7 @@ export const INTENTS: Table = {
   },
   flood: {
     tiles(_u, it, hit) {
-      const flags = it.frost ? FROST : 0;
+      const flags = it.frost ? FROST : DIG | SOAK;
       for (let j = 0; j < 4; j++) hit(it.x + (j & 1), it.y + (j >> 1), flags);
     },
   },

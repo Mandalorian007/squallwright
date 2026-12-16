@@ -3,7 +3,8 @@
  * scene, its renderer and HUD) at deploy, so a map author can see a board as it plays. Without
  * `map=` it opens the first map. `?seed=` picks the seed as in the battle. Never touches the save.
  *
- * Known ids are logged to the console when `map=` names none.
+ * Known ids are logged to the console when `map=` names none. `&hand=1` plays it by hand
+ * (no bot), so a critic or a board lane can drive the boss fights (critic2's request).
  */
 import { loadContent, setupForMap } from '../../content';
 import type { SwCtx } from '../../game/engine';
@@ -19,11 +20,12 @@ export default function mapsScene(ctx: SwCtx, routes: DevRoutes): BattleScene {
   const id = pack.maps[asked] ? asked : ids[0]!;
   if (id !== asked) console.warn(`no map "${asked}"; known: ${ids.join(', ')}`);
   const seed = `maps-${id}-${routes.seed ?? 1}`;
+  const hand = new URLSearchParams(location.search).get('hand') === '1';
   const battle = rules.newBattle(setupForMap(pack, id, { seed }));
   return createBattleScene(ctx, {
     seed: routes.seed,
     situation: null,
-    bot: true,
+    bot: !hand,
     start: { version: 1, run: null, battle },
   });
 }

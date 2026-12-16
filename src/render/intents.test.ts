@@ -12,6 +12,7 @@ import {
   intentPointer,
   intentTiles,
   type Pointer,
+  SOAK,
 } from './intents';
 import { BoardModel, newTileView, newUnitView, type UnitView } from './model';
 
@@ -34,6 +35,8 @@ describe('intent table', () => {
   it('flood hits a 2 x 2 with no pointer', () => {
     const it2: Intent = { kind: 'flood', x: 1, y: 1 };
     expect(tiles(at(0, 0), it2)).toHaveLength(4);
+    // A flood soaks its tiles to water (C9): a house on it is hit, a unit takes nothing.
+    expect(tiles(at(0, 0), it2).every(([, , f]) => f === (DIG | SOAK))).toBe(true);
     expect(intentPointer(at(0, 0), it2, { kind: 'arrow', ax: 0, ay: 0, bx: 0, by: 0 })).toBe(false);
   });
 

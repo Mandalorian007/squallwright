@@ -25,6 +25,7 @@ import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
+import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
 import { Occlusion, type UnitBox } from './occlusion';
@@ -146,12 +147,18 @@ export function createRender(ctx: SwCtx): BoardView {
   const setMotion = (reduced: boolean): void => {
     cam.snap = reduced;
     terrain.motion = reduced ? 0 : 1;
+    if (overlaysRef) overlaysRef.motion = reduced ? 0 : 1;
   };
+  let overlaysRef: Overlays | null = null;
   setMotion(prefersReducedMotion());
   const offMotion = onReducedMotion(setMotion);
   const units: UnitModels = createUnitModels(renderer);
   const board = boardQuery(model);
   const overlays = new Overlays(assets, model, space, board);
+  overlays.motion = terrain.motion;
+  overlaysRef = overlays;
+  // The Anchor's chain leaves its model's anchor ring on the lane's side (units2 ask 2).
+  overlays.chainFrom = (id, dx, dz, out) => units.chainPointToward(id, dx, dz, out);
   const playback = new Playback(model);
   const occl = new Occlusion(model, board);
   terrain.fade = occl.tileFade;
@@ -511,6 +518,11 @@ export function createRender(ctx: SwCtx): BoardView {
       }
       const cx = space.wx(u.x) + (u.size - 1) / 2;
       const cz = space.wz(u.y) + (u.size - 1) / 2;
+      // The Anchor faces along its throw, so one anchor sits on each lane (units2 ask 3).
+      const it = u.intent;
+      if (it && it.kind === 'line' && it.drag && !u.frozen) {
+        u.facing = Math.atan2(-DIR_Y[it.dir], DIR_X[it.dir]);
+      }
       units.place(u.id, cx, feetAt(u) + u.lift, cz, u.facing + Math.PI / 2);
       const marching = u.pose === 'move';
       if (marching !== u.marching) {
@@ -632,12 +644,16 @@ export function createRender(ctx: SwCtx): BoardView {
       model.sync(b);
       syncModels(true);
       // The preview was of the old state.
+      overlays.diff.setState(state);
+      overlays.resetPreview();
       overlays.setPreview(null);
     },
 
     play(events: readonly GameEvent[], state: GameState): number {
       const secs = playback.play(events, state);
       syncModels(false);
+      overlays.diff.setState(state);
+      overlays.resetPreview();
       for (const e of events) {
         if (e.type !== 'cast' && e.type !== 'attack') continue;
         if (!units.has(e.unit)) continue;
