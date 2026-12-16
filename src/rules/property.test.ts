@@ -41,10 +41,9 @@ describe('random walks', () => {
       const k = `${map.kind}:${phase}`;
       outcomes[k] = (outcomes[k] ?? 0) + 1;
     }
-    console.log(JSON.stringify(outcomes));
-    // Every kind of battle is both won and lost somewhere in the sample.
-    expect(Object.keys(outcomes).sort()).toEqual(
-      ['battle:lost', 'battle:won', 'boss:lost', 'final:lost'].filter((k) => k in outcomes),
-    );
+    // Every kind of battle (regular, boss, final) was played to an end. (Random play loses
+    // almost always; the win paths are covered in rules.test.ts.)
+    const kinds = new Set(Object.keys(outcomes).map((k) => k.split(':')[0]));
+    expect([...kinds].sort()).toEqual(['battle', 'boss', 'final']);
   });
 });
