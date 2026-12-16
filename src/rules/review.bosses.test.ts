@@ -249,6 +249,69 @@ describe('review: the Anchor, the corners', () => {
   });
 });
 
+describe('review: rulings pinned', () => {
+  it('the chain flies over terrain: rock, mountain, chasm and water do not stop it', () => {
+    // East of the Anchor: rock, mountain, then a house. West: water, chasm, then a house.
+    const b = battle(ROW('hcwggrMh'), [{ id: 'A', def: 'anchor', x: 3, y: 2, intent: chain('E') }]);
+    const { b: after, events } = endTurn(b);
+    expect(of(events, 'houseHit').map((e) => e.at)).toEqual([
+      { x: 7, y: 2 },
+      { x: 0, y: 2 },
+    ]);
+    expect(after.glass).toBe(3);
+    // The terrain it crossed is as it was.
+    const k = (x: number) => after.tiles[2 * after.width + x]!.kind;
+    expect([1, 2, 5, 6].map(k)).toEqual(['chasm', 'water', 'rock', 'mountain']);
+  });
+
+  it('the chain flies over terrain to a unit behind it, and drags it back into that terrain', () => {
+    const b = battle(ROW('gggggrgg'), [
+      { id: 'A', def: 'anchor', x: 3, y: 2, intent: chain('E') },
+      { id: 'B', def: 'beetle', x: 6, y: 2, hp: 3, intent: null },
+    ]);
+    const { b: after, events } = endTurn(b);
+    expect(of(events, 'damage').filter((e) => e.unit === 'B')[0]).toMatchObject({
+      source: 'attack',
+      amount: 1,
+    });
+    // The drag pulls it into the rock it was caught across: the bite, then the bump.
+    expect(of(events, 'damage').filter((e) => e.unit === 'B')).toHaveLength(2);
+    expect(unit(after, 'B')!.hp).toBe(1);
+  });
+
+  // R-10.4/10.5: the boss win is checked after the Drowned step, not inside it.
+  const lastStand = (glass: number) => {
+    const b = battle(
+      ['hggggggg', 'gggggggg', 'gggggggg', 'gggggggg', 'gggggggg', 'gggggggg'],
+      [
+        { id: 'A', def: 'anchor', x: 3, y: 2, hp: 1, intent: chain('E') },
+        { id: 'B', def: 'beetle', x: 6, y: 2, intent: null },
+        { id: 'K', def: 'beetle', x: 1, y: 0, intent: { kind: 'melee', dx: -1, dy: 0, damage: 1 } },
+      ],
+    );
+    b.glass = glass;
+    return endTurn(b);
+  };
+
+  it('a boss that dies in the Drowned step does not stop the Drowned still to act', () => {
+    const { b: after, events } = lastStand(5);
+    const died = events.findIndex((e) => e.type === 'death' && e.unit === 'A');
+    const hit = events.findIndex((e) => e.type === 'houseHit');
+    expect(died).toBeGreaterThan(-1);
+    expect(hit).toBeGreaterThan(died);
+    expect(after.glass).toBe(4);
+    expect(after.result).toEqual({ outcome: 'won', reason: 'bossDefeated' });
+  });
+
+  it('and they can still empty the glass: the battle is lost though the boss is dead', () => {
+    const { b: after, events } = lastStand(1);
+    expect(unit(after, 'A')).toBeUndefined();
+    expect(after.glass).toBe(0);
+    expect(after.result).toEqual({ outcome: 'lost', reason: 'glassEmpty' });
+    expect(of(events, 'battleWon')).toEqual([]);
+  });
+});
+
 describe('review: the Dredger, the corners', () => {
   const dig = (dir: 'N' | 'E' | 'S' | 'W', length = 4): Intent => ({
     kind: 'line',
@@ -363,10 +426,13 @@ describe('review: the Choir, the corners', () => {
     expect(after.glass).toBe(5);
   });
 
-  it('a wright frozen by the song has thawed by the next turn and can act', () => {
+  it('a wright frozen by the song stays frozen through the next turn, shielded, then thaws', () => {
     const b = battle(
       ['gggggggg', 'gwwggggg', 'gwwggggg', 'gggggggg', 'gggggggg', 'gggggggg'],
-      [{ id: 'C', def: 'singer', x: 5, y: 3, intent: song(1, 1, true) }],
+      [
+        { id: 'C', def: 'singer', x: 5, y: 3, intent: song(1, 1, true) },
+        { id: 'B', def: 'beetle', x: 3, y: 2, intent: null },
+      ],
       {
         turn: 2,
         wrights: [
@@ -376,10 +442,65 @@ describe('review: the Choir, the corners', () => {
         ],
       },
     );
-    const { b: after } = endTurn(b);
+    const sung = endTurn(b);
+    // The round end that follows the song does not thaw her.
+    expect(of(sung.events, 'freeze')).toMatchObject([{ unit: 'wren', cause: 'frost' }]);
+    expect(of(sung.events, 'thaw')).toEqual([]);
+    const held = sung.b;
+    expect(held.turn).toBe(3);
+    expect(unit(held, 'wren')!.frozen).toBe(true);
+    // The whole of the next player turn: she can neither move nor act.
+    const legal = rules.legalActions({ version: 1, run: null, battle: held });
+    expect(legal.filter((a) => 'unit' in a && a.unit === 'wren')).toEqual([]);
+    expect(legal.some((a) => a.type === 'move' && a.unit === 'osric')).toBe(true);
+    for (const a of [
+      { type: 'move', unit: 'wren', to: { x: 2, y: 3 } },
+      { type: 'ability', unit: 'wren', ability: 'bolt', target: { x: 3, y: 2 } },
+    ])
+      expect(() => rules.applyAction({ version: 1, run: null, battle: held }, a as never)).toThrow(
+        RangeError,
+      );
+    // Still shielded: the beetle beside her swings and she takes nothing.
+    Object.assign(unit(held, 'B')!, {
+      x: 3,
+      y: 2,
+      intent: { kind: 'melee', dx: -1, dy: 0, damage: 1 },
+    });
+    const next = endTurn(held);
+    const hits = of(next.events, 'damage').filter((e) => e.unit === 'wren');
+    expect(hits).toMatchObject([{ amount: 0, mods: ['frozen'] }]);
+    // She thaws at the end of that turn, and is free on the one after.
+    expect(of(next.events, 'thaw')).toMatchObject([{ unit: 'wren', cause: 'roundEnd' }]);
+    const free = next.b;
+    expect(unit(free, 'wren')).toMatchObject({ frozen: false, hp: 3 });
+    expect(unit(free, 'wren')).not.toHaveProperty('iceHolds');
+    const after = rules.legalActions({ version: 1, run: null, battle: free });
+    expect(after.some((a) => a.type === 'move' && a.unit === 'wren')).toBe(true);
+  });
+
+  it('the song holds wrights only: a Drowned it freezes thaws at the end of the same turn', () => {
+    const b = battle(
+      ['gggggggg', 'gwwggggg', 'gwwggggg', 'gggggggg', 'gggggggg', 'gggggggg'],
+      [
+        { id: 'C', def: 'singer', x: 5, y: 3, intent: song(1, 1, true) },
+        { id: 'B', def: 'beetle', x: 1, y: 1, intent: null },
+      ],
+      { turn: 2 },
+    );
+    const { b: after, events } = endTurn(b);
+    expect(of(events, 'thaw')).toMatchObject([{ unit: 'B', cause: 'roundEnd' }]);
+    expect(unit(after, 'B')!.frozen).toBe(false);
+  });
+
+  it('Rime and the Frost card are as before: a wright they freeze thaws at the round end', () => {
+    const b = battle(
+      ['gggggggg', 'gggggggg', 'gggggggg', 'gggggggg', 'gggggggg', 'gggggggg'],
+      [{ id: 'C', def: 'singer', x: 5, y: 3, intent: null }],
+      { wrights: [...WRIGHTS.slice(1), { id: 'wren', def: 'wren', x: 0, y: 5, frozen: true }] },
+    );
+    const { b: after, events } = endTurn(b);
+    expect(of(events, 'thaw')).toMatchObject([{ unit: 'wren', cause: 'roundEnd' }]);
     expect(unit(after, 'wren')!.frozen).toBe(false);
-    const legal = rules.legalActions({ version: 1, run: null, battle: after });
-    expect(legal.some((a) => a.type === 'move' && a.unit === 'wren')).toBe(true);
   });
 });
 

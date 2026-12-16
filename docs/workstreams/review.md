@@ -89,3 +89,55 @@ Nothing was found in: the stage machine (no illegal action accepted, no double r
 - `pnpm check`: pass (see the hand-back for counts).
 - `pnpm build`: pass.
 - `git merge main` (2a40666) done before the final gate.
+
+## Log 2: the PM's rulings, implemented
+
+The PM ruled on the first hand-back: Q1 yes (the freeze carries over), F2 fix, F3 yes (empty the slot in the battle scene), F4 fix, Q2 left for the clarity lane, Q4 and Q5 intended and to be pinned by tests. This round changes shipped code, so it was gated with e2e.
+
+### What changed
+
+| ruling | change | files | test |
+| --- | --- | --- | --- |
+| Q1 | A wright frozen by the Choir's frost song stays frozen through the next player turn: no move, no ability, takes 0, can't be pushed. It thaws at the end of that turn. A Drowned the song freezes, and anything frozen by Rime or the Frost card, thaws at the round end of the same turn as before. | `src/rules/types.ts`, `src/rules/bosses.ts` (`frostSong`), `src/rules/battle.ts` (round end) | `src/rules/review.bosses.test.ts`: "a wright frozen by the song stays frozen through the next turn, shielded, then thaws" (written first, failed on the old thaw), "the song holds wrights only", "Rime and the Frost card are as before". The random walks (`review.property.test.ts`) still pass: preview equals apply, events rebuild the board, saves round-trip. |
+| Q1, the board | The singer's intent line now says so: "Frost on a 2×2 patch: 1 water tile turns to ice. Wren freezes, and stays frozen through your next turn." The inspect panel of a frozen wright reads "Frozen: can't move or act, can't be hurt. Thaws when this turn ends." (true for every freeze a player can inspect on their own turn), or "Stays frozen through your next turn." while the Drowned's turn that froze her is still playing. The wright's card already says "Frozen" and its abilities are already off. | `src/ui/words.ts` (`frostWords`), `src/ui/hud.ts` (inspect line) | `src/ui/words.test.ts`: "the Choir's frost names the ice and who freezes" (one wright, and a wright with a Drowned). |
+| F2 | `toTitle` reads the UTC date once; the Daily Squall label and the squall it starts use the same date. | `src/main.ts` | By reading; no test rig exists for `main.ts`. |
+| F3 | The battle scene empties the save slot as soon as a run's battle ends the run (won or lost), and no longer writes the ended run back on Continue. The run scene's own emptying stays, for saves written by older builds. | `src/scenes/battle.ts` (`battleOver`, `exit`) | `tests/e2e/runwire.spec.ts`: "the slot is emptied as the run ends, before the end screen". It stages a last stand (one glass, a beetle on a house), loses, reloads from the result panel and expects no Continue; then loses again and checks Continue still opens the end screen. It failed before the fix. The older runwire test did not depend on the old behaviour (it stages an ended save by hand, which the run scene still clears) and is unchanged. |
+| F4 | mill-dam `teaches`: "a line of three" is now "a line of four". | `src/content/data/maps/reedwater/mill-dam.json` | None (designer note, not shown to players). |
+| Q4 | Pinned: the chain flies over rock, mountain, chasm and water to its first unit or house, and leaves the terrain as it was. | tests only | `review.bosses.test.ts`, "review: rulings pinned", two cases. |
+| Q5 | Pinned: a boss that dies in the Drowned step does not stop the Drowned still to act; they can hit a house, and if that empties the glass the battle is lost though the boss is dead. | tests only | `review.bosses.test.ts`, "review: rulings pinned", two cases. |
+
+### Change to `src/rules/types.ts` (PM-only file, changed under the Q1 ruling)
+
+There was no frozen-duration mechanism: `Unit.frozen` is a boolean and the round end thawed everything. The smallest additive change is one optional field on `Unit`:
+
+```ts
+/**
+ * Wrights only, set by the Choir's frost song (R-11.7f): the ice holds through the coming round
+ * end, so the wright stays frozen for the whole next player turn and thaws at the end of it.
+ * Absent otherwise.
+ */
+iceHolds?: true;
+```
+
+- `frostSong` sets it when the unit it freezes is a wright.
+- The round end deletes it and skips that unit's thaw once; the next round end thaws it as usual.
+- No event changed: the wright simply gets no `thaw` at the first round end, so anything that follows the events (render, audio, the test applier) keeps it frozen without knowing about the field.
+- Old saves load unchanged: the field is optional and absent on every unit they hold.
+- Nothing else in `types.ts` changed.
+
+**Note on the event cause.** The Frost card and the song both emit `freeze` with cause `frost`, and only the song holds a wright. A reader of events alone can tell them apart only by the step (`weather` or `drowned`). If a lane ever needs to, a cause of its own for the song would be cleaner, but that changes an existing event, so I left it. PM's call.
+
+### Proposed text for `docs/rules.md` (PM-only, not edited)
+
+- **R-8.2 Thaw**, add: "Exception: a wright frozen by the Choir's frost song (R-11.7f) does not thaw at that round end. It stays frozen through the next player turn and thaws at the round end after it (`Unit.iceHolds`)."
+- **R-11.7f**, after "freezes (`freeze`, cause frost)": "A wright frozen this way stays frozen through the next player turn (R-8.2)."
+
+### Balance after Q1 (`pnpm balance -- 300`, the existing bot)
+
+| line | bot wins | note |
+| --- | --- | --- |
+| still-pool (boss, from a full glass) | 99% (296 of 300; 4 lost to an empty glass) | 99% before. Glass lost 2.1 a battle (1.9 before), 10.2 turns. Above the 90% floor, so nothing was retuned. |
+| The Rime Fens as played | 80% | |
+| Full run, real route | 49% | Inside the 45-65% target. Of the 153 runs lost: 79 at a boss, 70 at a regular battle, 4 at the final. |
+
+The bot does not plan around the song (it does not step off water on an even turn), so a player who reads the telegraph will lose fewer turns to it than these numbers do.

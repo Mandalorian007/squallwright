@@ -1393,7 +1393,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         for (const up of b.upgrades)
           if (UPGRADE_WRIGHT[up] === id)
             lines.push({ text: `${UPGRADE_NAME[up]}: ${UPGRADE_TEXT[up]}`, upgrade: true });
-        if (u.frozen) lines.push({ text: 'Frozen: can’t move or act, can’t be hurt.' });
+        if (u.frozen)
+          lines.push({
+            text: `Frozen: can’t move or act, can’t be hurt. ${
+              u.iceHolds ? 'Stays frozen through your next turn.' : 'Thaws when this turn ends.'
+            }`,
+          });
       } else {
         const order = u.order > 0 ? ` · acts ${actRank(b, u)}` : '';
         const boss = isBossDef(u.def);

@@ -160,7 +160,7 @@ async function main(root: HTMLElement): Promise<void> {
         onStart: () => void newRun(),
         continueLabel: label,
         onContinue: () => void resumeRun(),
-        onDaily: () => void battle({ daily: dailySetup(loadContent(), utcDateKey(new Date())) }),
+        onDaily: () => void battle({ daily: dailySetup(loadContent(), today) }),
         dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
         onReplayTutorial: () => {
           const store = openTutorialStore();

@@ -72,6 +72,12 @@ export interface Unit {
   maxHp: number;
   /** Ice block: immune to damage (except Shatter), cannot move or act, anchored (R-8). */
   frozen: boolean;
+  /**
+   * Wrights only, set by the Choir's frost song (R-11.7f): the ice holds through the coming round
+   * end, so the wright stays frozen for the whole next player turn and thaws at the end of it.
+   * Absent otherwise.
+   */
+  iceHolds?: true;
   /** Drowned only: skips its next telegraph move (R-6.4). */
   mired: boolean;
   /** Siphon only: stored lightning, 0..2 (R-11.5). */
