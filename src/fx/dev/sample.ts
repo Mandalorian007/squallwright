@@ -219,6 +219,16 @@ export function apply(s: GameState, events: readonly GameEvent[]): void {
   const byId = (id: string) => b.units.find((u) => u.id === id);
   for (const e of events) {
     switch (e.type) {
+      case 'move':
+      case 'enemyMove': {
+        const u = byId(e.unit);
+        const to = e.path[e.path.length - 1];
+        if (u && to) {
+          u.x = to.x;
+          u.y = to.y;
+        }
+        break;
+      }
       case 'push': {
         const u = byId(e.unit);
         if (u) {

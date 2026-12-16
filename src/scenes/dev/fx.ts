@@ -9,24 +9,54 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import { neutralPostSettings } from '@thunderclap-engine/engine/post';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { loadContent, setupForMap } from '../../content';
+import { beats } from '../../fx/beats';
 import {
   apply,
   bandGround,
   bandWater,
   card,
   chainGroups,
+  cloneState,
   sampleState,
   unitAt,
 } from '../../fx/dev/sample';
 import { createStandIn } from '../../fx/dev/standin';
 import { createFxLayer } from '../../fx/index';
+import { chooseBotAction } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
 import { PALETTE } from '../../game/palette';
 import type { DevRoutes } from '../../game/routes';
-import type { BattleState, Coord, GameEvent, GameState } from '../../rules/types';
+import { createRules } from '../../rules';
+import { createRng } from '../../rules/rng';
+import { SITUATIONS, setupOf } from '../../rules/situations/fixtures';
+import type { Action, BattleState, Coord, GameEvent, GameState } from '../../rules/types';
 
 type Groups = GameEvent[][];
 type Moment = { id: string; label: string; build(b: BattleState): Groups };
+/** A beat to play, or the rules' state to snap to once an action's beats have played. */
+type Item = { beat: GameEvent[] } | { snap: GameState };
+
+/** Real playback: the rules on the situations and on Millrace (D-004: content bound once). */
+const rules = createRules(loadContent());
+const LINES = SITUATIONS.flatMap((s) =>
+  s.lines.map((l, i) => ({ id: `s${s.id}-${i}`, label: `S${s.id} ${l.rating}`, sit: s, line: l })),
+);
+const millraceStart = (): GameState => {
+  const content = loadContent();
+  let st: GameState = {
+    version: 1,
+    run: null,
+    battle: rules.newBattle(setupForMap(content, 'millrace', { seed: 'fx-millrace' })),
+  };
+  const rng = createRng('fx-deploy');
+  for (let i = 0; i < 8 && st.battle?.phase === 'deploy'; i++) {
+    const a = chooseBotAction(rules, st, rng);
+    if (!a) break;
+    st = rules.applyAction(st, a).state;
+  }
+  return st;
+};
 
 const at = (x: number, y: number): Coord => ({ x, y });
 
@@ -413,6 +443,9 @@ const STYLE = `
   border: 1px solid ${PALETTE.outline}; border-radius: 3px; touch-action: manipulation; }
 .fxdev button[data-kind='reset'] { background: ${PALETTE.bone}; }
 .fxdev button[data-kind='heavy'] { background: ${PALETTE.lamp}; }
+.fxdev__h { flex: 1 1 100%; margin: 6px 0 0; font: 700 11px/1.2 system-ui, sans-serif;
+  letter-spacing: 0.06em; text-transform: uppercase; color: ${PALETTE.bone}; }
+.fxdev button[data-kind='rules'] { background: ${PALETTE.bone}; }
 .fxdev__stat { flex: 1 1 100%; margin: 2px 0 0; font: 11px/1.3 ui-monospace, monospace;
   color: ${PALETTE.bone}; white-space: pre; overflow: hidden; }
 @media (orientation: portrait) {
@@ -451,7 +484,9 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
   let panel: HTMLElement | null = null;
   let style: HTMLStyleElement | null = null;
   let stat: HTMLElement | null = null;
-  let queue: Groups = [];
+  let queue: Item[] = [];
+  let source: 'sample' | 'rules' = 'sample';
+  const botRng = createRng('fx-bot');
   let wait = 0;
   let pendingSync = false;
   let raf = 0;
@@ -463,20 +498,63 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
   const gpu = new Ring(2048);
   let fxT = 0;
 
-  const run = (id: string): boolean => {
-    const m = MOMENTS.find((x) => x.id === id);
-    if (!m) return false;
-    const groups = m.build(state.battle!);
-    queue.push(...groups.filter((g) => g.length > 0));
-    return true;
-  };
-  const reset = () => {
+  const load = (st: GameState, from: 'sample' | 'rules') => {
     queue = [];
     wait = 0;
-    state = sampleState();
+    pendingSync = false;
+    source = from;
+    state = cloneState(st);
     board?.sync(state);
     fx?.sync(state);
   };
+  /** Dispatch real actions from `st` and queue their events, beat by beat. */
+  const dispatch = (st: GameState, actions: readonly Action[]) => {
+    let cur = st;
+    for (const a of actions) {
+      const r = rules.applyAction(cur, a);
+      for (const b of beats(r.events)) queue.push({ beat: b });
+      queue.push({ snap: r.state });
+      cur = r.state;
+    }
+  };
+  const run = (id: string): boolean => {
+    const line = LINES.find((x) => x.id === id);
+    if (line) {
+      const st: GameState = {
+        version: 1,
+        run: null,
+        battle: rules.newBattle(setupOf(line.sit, line.line)),
+      };
+      load(st, 'rules');
+      dispatch(st, line.line.actions);
+      return true;
+    }
+    if (id === 'millrace') {
+      // The next turn starts from where this one ends: wait for it.
+      if (queue.length > 0) return false;
+      if (source !== 'rules' || state.battle?.mapId !== 'millrace' || state.battle.result)
+        load(millraceStart(), 'rules');
+      // The bot plays one whole turn: its moves and abilities, then End turn.
+      const actions: Action[] = [];
+      let st = state;
+      for (let i = 0; i < 16; i++) {
+        const a = chooseBotAction(rules, st, botRng);
+        if (!a || a.type === 'rewind' || a.type === 'undoMove') continue;
+        actions.push(a);
+        st = rules.applyAction(st, a).state;
+        if (a.type === 'endTurn' || st.battle?.result) break;
+      }
+      dispatch(state, actions);
+      return true;
+    }
+    const m = MOMENTS.find((x) => x.id === id);
+    if (!m) return false;
+    if (source !== 'sample') load(sampleState(), 'sample');
+    const groups = m.build(state.battle!);
+    for (const g of groups) if (g.length > 0) queue.push({ beat: g });
+    return true;
+  };
+  const reset = () => load(sampleState(), 'sample');
 
   const tick = (now: number) => {
     if (last) frames.push(now - last);
@@ -540,6 +618,17 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
         btn.addEventListener('click', fn);
         panel!.append(btn);
       };
+      const head = (text: string) => {
+        const h = doc.createElement('p');
+        h.className = 'fxdev__h';
+        h.textContent = text;
+        panel!.append(h);
+      };
+      head('Rules: situations');
+      for (const l of LINES) add(l.label, 'rules', () => run(l.id), l.id);
+      head('Rules: Millrace');
+      add('Bot turn', 'rules', () => run('millrace'), 'millrace');
+      head('Staged (sample board)');
       add('Reset', 'reset', reset, 'reset');
       for (const m of MOMENTS)
         add(m.label, m.id === 'heaviest' ? 'heavy' : 'fx', () => run(m.id), m.id);
@@ -560,6 +649,8 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
       if (import.meta.env.DEV) {
         (window as unknown as { __swFx: unknown }).__swFx = {
           moments: MOMENTS.map((m) => m.id),
+          lines: LINES.map((l) => l.id),
+          state: () => state,
           run,
           reset,
           busy: () => queue.length > 0 || wait > 0,
@@ -602,9 +693,15 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
       const t0 = performance.now();
       wait -= dt;
       while (wait <= 0 && queue.length > 0) {
-        const g = queue.shift()!;
-        wait = fx.play(g, state);
-        apply(state, g);
+        const item = queue.shift()!;
+        if ('snap' in item) {
+          // The action is over: the board takes the rules' own state.
+          state = cloneState(item.snap);
+          board.sync(state);
+          continue;
+        }
+        wait = fx.play(item.beat, state);
+        apply(state, item.beat);
         board.sync(state);
         pendingSync = true;
       }
