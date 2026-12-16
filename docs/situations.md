@@ -1,6 +1,6 @@
 # Stormwright: situations
 
-Nine turns from across a run, cut down to 6×6 boards. Each one has three lines of play, and exactly one of them is the best line. These are copied from the design board (https://claude.ai/artifact/HohLzNG3rVZumga9fhpRkq), where you can play them out. They are meant to be the rules engine's first headless test cases: set up the board, apply a line, and check the outcome.
+Nine turns from across a run, cut down to 6×6 boards, plus the three region bosses (Phase 7). Each one has three lines of play, and exactly one of them is the best line. These are copied from the design board (https://claude.ai/artifact/HohLzNG3rVZumga9fhpRkq), where you can play them out. They are meant to be the rules engine's first headless test cases: set up the board, apply a line, and check the outcome.
 
 ## Conventions
 
@@ -234,6 +234,75 @@ Units: S(5,1) · G(1,4) · F(0,3) · B1 beetle (1,1) m:(0,-1) · B2 beetle (3,1)
 | **Take Arc** | **best** | Bolt (4,1) → (3,1) → jumps the gap at (2,1) → (1,1) → (1,2), hitting B2 and B1. G gusts B3 to (4,4); it swings at grass. | 2 kills, no damage. |
 | Take Grounded | bad | The chain stops at the gap: only B2. G gusts B3 aside; B1 hits its house. | 1 kill, glass −1. |
 | Take Squall | ok | Bolt kills B2 only. A two-tile gust pushes B3 to (5,4) into the chasm. B1 hits its house. | 2 kills, glass −1. Better on chasm-heavy maps. |
+
+
+---
+
+## Phase 7: Region bosses
+*Each region ends on a boss (D-026, [rules.md](rules.md) R-11.7). Bosses act first and have no turn limit: the battle is won when no boss is left. These three are fixtures 101–103 in `src/rules/situations/boss-fixtures.ts`, checked by `bosses.test.ts` the same way as the nine. A boss intent is a line `l:(dir,length,damage)` from the boss or a flood `f:(x,y)` on the 2×2 with that top-left tile.*
+
+### 101. Bolt the channel (Dredger · conduction)
+Boss turn 1 · glass 5 · Almanac: Calm
+
+The Dredger stands in its own leat and digs a channel south through a house. Unlike other bosses it conducts: a bolt in its water reaches it and runs on. Ice is still ice.
+
+```
+gggggg
+gggggg
+gwwwwg
+gggggg
+gghggg
+gggggg
+```
+Units: S(0,2) · G(4,4) · F(2,1) · D Dredger (2,2) 5/5 HP, l:(S,3,1) with dig · B beetle (4,2) 2HP m:(1,0)
+
+| Line | Rating | Plays | Result |
+|---|---|---|---|
+| Bolt the leat | ok | S bolts (1,2): the chain runs through D to B. D digs (2,3), hits the house and digs (2,5). | D 5→3, B dies. Glass −1. |
+| Freeze it first: the ice breaks the wire | bad | F rimes D, then S bolts (1,2). The frozen Dredger stops the chain. | Nothing is hit. D skips; B swings at empty ground. 0 kills, D unhurt. |
+| **Bolt the leat, then freeze it** | **best** | S bolts (1,2); then F rimes D. | D 5→3, B dies, and the frozen Dredger skips its dig. 1 kill, glass 5. Order matters: wire first, ice second. |
+
+### 102. Feed the chain (Anchor · forced movement)
+Boss turn 1 · glass 5 · Almanac: Calm
+
+The Anchor never moves. Its chain (`drag 2`, no damage) catches the first thing on its line, a house or a unit, and drags a unit back into it. Give it something to catch before the house.
+
+```
+gggggg
+gggggg
+hggggg
+gggggg
+gggggg
+gggggg
+```
+Units: S(3,5) · G(2,0) · F(5,5) · A Anchor (3,2)–(4,3) 12/12 HP (size 2, on ground), braced, l:(W,4,0) drag 2 from its top-left corner · B beetle (2,1) 2HP m:(0,-1)
+
+| Line | Rating | Plays | Result |
+|---|---|---|---|
+| Bolt it and let the chain land | bad | S bolts A. The chain reaches the house; B hits G. | A 12→10. Glass −1, 1 wright damage. |
+| Stand Osric in the chain | ok | G → (1,2); S bolts A. The chain catches G and drags him into A. | A 10→9 from the bump; G 3→2. B swings at the tile G left. House safe. |
+| **Gust the beetle into the chain** | **best** | G gusts B south to (2,2); S bolts A. The chain catches B and drags it into A. | A 10→9, B 2→1; B's swing now lands on empty ground. Glass 5, no wright damage. |
+
+### 103. Strike while they are linked (Choir · chains)
+Boss turn 1 · glass 5 · Almanac: Calm
+
+Three singers, all bosses. On odd turns they flood; on even turns they sing frost. Two of them share the pool now, and the floods will link the third.
+
+```
+hggggg
+gggggg
+gwwwwg
+gggggg
+ggggwg
+gggggg
+```
+Units: S(1,5) · G(4,5) · F(1,1) · C1 singer (1,2) 8/8 HP f:(0,0) · C2 singer (4,2) 8/8 HP f:(4,3) · C3 singer (4,4) 8/8 HP f:(2,3)
+
+| Line | Rating | Plays | Result |
+|---|---|---|---|
+| Bolt the pool | ok | S bolts (1,2): the chain links C1 and C2. All three flood; C1's flood takes the house. | C1 8→6, C2 8→6. Glass −1. |
+| Freeze the house-singer first: the ice takes the bolt | bad | F rimes C1, then S bolts (1,2). The bolt lands on ice. | No damage at all. C1 skips; the others flood. Glass 5. |
+| **Bolt the pool, then freeze the house-singer** | **best** | S bolts (1,2); then F rimes C1. | C1 and C2 to 6, and C1 skips its flood. Glass 5. |
 
 ---
 

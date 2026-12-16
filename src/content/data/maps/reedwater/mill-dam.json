@@ -70,6 +70,7 @@
     }
   ],
   "spawnSchedule": [1],
+  "spawnCycle": [1, 1, 0],
   "turnLimit": 0,
   "blurb": "The Dredger broke the mill dam. It digs new channels toward the village, and the Drowned wade in after it.",
   "teaches": "The Dredger digs a line of three each turn: ground becomes water, and anything in the line takes 1. Water conducts, and so does the Dredger while it stands in it: a bolt on the leat runs through everyone wading, the Dredger too. Its own channels are the way to reach it.",

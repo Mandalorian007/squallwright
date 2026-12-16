@@ -8,6 +8,7 @@ import { Weather } from '@thunderclap-engine/engine/fx/weather';
 import type { RenderCore, Renderer } from '@thunderclap-engine/engine/render';
 import type { AlmanacCard } from '../rules/types';
 import { C } from './color';
+import { Flash } from './flash';
 import { Jitter } from './jitter';
 import { type BoardSpace, SEA_Y } from './space';
 
@@ -15,15 +16,21 @@ type Kind = AlmanacCard['kind'] | 'none';
 
 const OCC_SCALE = 4;
 
-/** What each card asks of the sky: rain strength, wind, sheet lightning gap (s), sleet. */
+/**
+ * What each card asks of the sky: rain strength, wind, sheet lightning gap (s), sleet. The rain
+ * tells the truth about the Almanac (critic P2-7): only Rain and Squall bring a downpour, a Gust
+ * drives a thin rain sideways so the wind reads, Frost turns it to sleet, Fog leaves a mist of
+ * drizzle, and Calm is dry. With no card (before the first draw, and the title's backdrop) it is a steady
+ * storm rain.
+ */
 const SKY: Record<Kind, { rain: number; wind: number; gap: number; sleet: boolean }> = {
   none: { rain: 0.55, wind: 1, gap: 11, sleet: false },
   rain: { rain: 1, wind: 1, gap: 9, sleet: false },
-  gust: { rain: 0.75, wind: 2.6, gap: 10, sleet: false },
-  frost: { rain: 0.6, wind: 0.6, gap: 14, sleet: true },
-  squall: { rain: 1, wind: 1.4, gap: 4.5, sleet: false },
-  fog: { rain: 0.3, wind: 0.4, gap: 16, sleet: false },
-  calm: { rain: 0.06, wind: 0.3, gap: 22, sleet: false },
+  gust: { rain: 0.3, wind: 2.6, gap: 12, sleet: false },
+  frost: { rain: 0.45, wind: 0.6, gap: 16, sleet: true },
+  squall: { rain: 0.85, wind: 1.4, gap: 4.5, sleet: false },
+  fog: { rain: 0.06, wind: 0.3, gap: 18, sleet: false },
+  calm: { rain: 0, wind: 0.3, gap: 22, sleet: false },
 };
 
 function rainLayers(sleet: boolean) {
@@ -94,23 +101,23 @@ export class Storm {
   private kind: Kind = 'none';
   private windX = 2.2;
   private windZ = -1;
-  private rain = 0.55;
+  private rain = SKY.none.rain;
   /** Extra rain on top of the card (a rain card's burst), easing back to 0. */
   private surge = 0;
   /** Rain held back (calm's clear), easing back to 0. */
   private hush = 0;
   private sheetIn = 3;
-  private sheetAge = 99;
-  private sheetPeak = 0;
+  private readonly sky: Flash;
   private readonly jit = new Jitter(4242);
   private time = 0;
   /** The Engine's glow at sea grows with the boss's waking (0 none, 1 phase 1, 2 phase 2). */
   engine = 1;
-  /** Sheet lightning brightness this frame (0..~0.4), for the light mix. */
-  sheet = 0;
+  /** Sheet lightning's strength (reduced motion lowers it further than the bolts' flash). */
+  sheetScale = 1;
 
-  constructor(core: RenderCore, renderer: Renderer) {
+  constructor(core: RenderCore, renderer: Renderer, sky: Flash = new Flash()) {
     this.renderer = renderer;
+    this.sky = sky;
     this.weather = new Weather(core, {
       layers: rainLayers(false),
       wind: [2.2, -1.0],
@@ -161,10 +168,9 @@ export class Storm {
     this.hush = 1;
   }
 
-  /** Strike out at sea now (bossPhase, debug). */
+  /** Strike out at sea now (bossPhase, debug): one governed flash, no double pulse. */
   sheetNow(peak = 0.4): void {
-    this.sheetAge = 0;
-    this.sheetPeak = peak;
+    this.sky.trigger(peak * this.sheetScale, 0.4);
   }
 
   /** Write the board's tile tops into the occlusion map, so rain stops on blocks. */
@@ -215,24 +221,20 @@ export class Storm {
   update(dt: number): void {
     this.time += dt;
     const sky = SKY[this.kind];
-    this.rain += (sky.rain - this.rain) * Math.min(1, dt * 0.8);
+    // Eases to the card in about a second, so a new forecast reads while the Almanac flips.
+    this.rain += (sky.rain - this.rain) * Math.min(1, dt * 1.6);
     this.surge = Math.max(0, this.surge - dt * 0.25);
     this.hush = Math.max(0, this.hush - dt * 0.22);
     this.applyWeather();
     this.weather.update(dt);
 
-    // Sheet lightning: far off, no bolt, a double pulse of the whole sky.
+    // Sheet lightning: far off, no bolt, one soft lift of the whole sky (through the governor,
+    // so it never adds a flash inside a strike's gap). Calm skies have none.
     this.sheetIn -= dt;
     if (this.sheetIn <= 0) {
       this.sheetIn = sky.gap * this.jit.range(0.6, 1.4);
-      this.sheetNow(this.jit.range(0.12, 0.3));
+      if (sky.rain > 0) this.sheetNow(this.jit.range(0.12, 0.3));
     }
-    this.sheetAge += dt;
-    const t = this.sheetAge;
-    const p1 = t < 0.16 ? Math.sin((t / 0.16) * Math.PI) : 0;
-    const t2 = t - 0.22;
-    const p2 = t2 > 0 && t2 < 0.28 ? Math.sin((t2 / 0.28) * Math.PI) * 0.7 : 0;
-    this.sheet = this.sheetPeak * Math.max(p1, p2);
   }
 
   /** The Engine's glow out at sea: a slow charge breath, below the bloom threshold. */

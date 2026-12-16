@@ -18,6 +18,7 @@ import {
   type RenderCore,
   type Renderer,
 } from '@thunderclap-engine/engine/render';
+import { motionScale, onReducedMotion } from '../game/a11y';
 import type { CreateFx, FxLayer, RenderLayer } from '../game/view';
 import type { BattleState, Coord, Dir, GameEvent, GameState, Unit } from '../rules/types';
 import { Arcs } from './arcs';
@@ -26,6 +27,7 @@ import { effectScale, readView, scaled } from './budget';
 import { C, type Rgb } from './color';
 import { Batch } from './draw';
 import { groupDuration } from './durations';
+import { FLASH_GAP, Flash } from './flash';
 import { Jitter } from './jitter';
 import { LightMix } from './lights';
 import { Overlays } from './overlays';
@@ -52,7 +54,12 @@ export interface FxDebug {
   forceScale(k: number | null): void;
   /** Live counts, for the budget probe. */
   stats(): { particles: number; arcs: number; glow: number; soft: number; sheen: number };
+  /** The sky-flash governor's onsets so far (a11y). */
+  flashes(): number;
 }
+
+/** Frames the layer draws its warm-up instances for after it is made or `warm()` is called. */
+const WARM_FRAMES = 3;
 
 /** The renderer's retained core; made once if the board has not made it yet. */
 export function retainedCore(renderer: Renderer): RenderCore {
@@ -65,13 +72,22 @@ export const createFx: CreateFx = (ctx, render) => createFxLayer(ctx, render);
 export function createFxLayer(
   ctx: Parameters<CreateFx>[0],
   render: RenderLayer,
-): FxLayer & { debug: FxDebug } {
+): FxLayer & { debug: FxDebug; warm(): void } {
   const renderer = ctx.renderer;
   // C11 types `render.core` as the stack Scene; the drawables need the renderer's RenderCore.
   const core = retainedCore(renderer);
   const space = new BoardSpace(render as unknown as BoardHeights);
-  const storm = new Storm(core, renderer);
-  const bolts = new Bolts(core);
+  // One governor for all sky light (WCAG 2.3.1): bolts, the Engine and sheet lightning.
+  const sky = new Flash();
+  const storm = new Storm(core, renderer, sky);
+  const bolts = new Bolts(core, sky);
+  // Reduced motion: the flash at half strength, sheet lightning at 0.3 (a11y R2).
+  const motion = () => {
+    sky.scale = motionScale(0.5);
+    storm.sheetScale = motionScale(0.6);
+  };
+  motion();
+  const offMotion = onReducedMotion(motion);
   const arcs = new Arcs();
   const overlays = new Overlays(space);
   const mix = new LightMix();
@@ -102,6 +118,20 @@ export function createFxLayer(
   const soft = new Batch(renderer, cube, softMat, 1400);
   const sheen = new Batch(renderer, cube, sheenMat, 600);
 
+  /**
+   * Pre-warm (perf lane: 142–167 ms first-strike stalls). A pipeline is compiled at its first
+   * draw, and fx's three batches are empty until the first effect, so the first bolt paid for
+   * all three mid-play. For the first frames after load each batch draws one zero-size,
+   * transparent instance: the pipelines compile behind the battle's load, and nothing shows.
+   * The engine's own `Lightning` and `Weather` are warmed by the render core.
+   */
+  let warmFrames = WARM_FRAMES;
+  const warmBatch = (b: Batch) => {
+    const v = b.v;
+    v.fill(0);
+    b.box();
+  };
+
   let forced: number | null = null;
   let scale = 1;
   const rescale = () => {
@@ -115,6 +145,8 @@ export function createFxLayer(
   let clock = 0;
   const cues: Cue[] = [];
   const at = (delay: number, run: () => void) => cues.push({ at: clock + delay, run });
+  /** Units the Anchor's chain is dragging (push cause 'drag'), so their bump rattles too. */
+  const dragged = new Set<string>();
   /** Where each unit is and what it is, from the last state seen. */
   let units = new Map<string, Unit>();
   /** The tile each chain last came from, by its end tile, for a Siphon's pull. */
@@ -367,6 +399,12 @@ export function createFxLayer(
       particles.emit();
     }
     if (windy) galeStreak(fx0, fy, fz0, DX[e.dir], DY[e.dir], 6);
+    if (e.cause === 'drag') {
+      dragged.add(e.unit);
+      chainPull(fx0, fy, fz0, DX[e.dir], DY[e.dir]);
+      // Dust where it lands, scraped up by the drag.
+      at(0.12, () => puff(tx, floor(e.to), tz, 6, C.bone, 0.4, 0.9, 0.14));
+    } else dragged.delete(e.unit);
     puff(fx0, fy, fz0, 3, C.bone, 0.3, 0.4, 0.12);
     const k = space.kind(e.to.x, e.to.y);
     if (k === 'water') at(0.15, () => splash(tx, WATER_Y, tz, true));
@@ -378,6 +416,37 @@ export function createFxLayer(
     const y = floor(e.at) + 0.25;
     puff(mx, y - 0.2, mz, 7, C.bone, 0.45, 1.1, 0.14);
     chips(mx, y, mz, 5, C.slate, 1.2);
+    // A bump at the end of the Anchor's chain (bump has no cause: the push before it had 'drag').
+    if (dragged.has(e.unit)) {
+      dragged.delete(e.unit);
+      chips(mx, y + 0.1, mz, 6, C.outline, 1.6);
+    }
+  }
+
+  /**
+   * The Anchor's chain (push cause 'drag'): a taut run of dark links from the dragged unit back
+   * the way it is pulled, sliding with it. Iron and slate, never lit.
+   */
+  function chainPull(x: number, y: number, z: number, dx: number, dz: number): void {
+    const links = n(14, 6);
+    for (let i = 0; i < links; i++) {
+      const d = 0.15 + (i / links) * 2.4;
+      spec
+        .reset()
+        .at(
+          x + dx * d + jit.signed(0.02),
+          y + 0.32 + jit.signed(0.015),
+          z + dz * d + jit.signed(0.02),
+        );
+      spec.vel(dx * 3.2, 0, dz * 3.2);
+      spec.color(i % 2 ? C.outline : C.slate, 0.95);
+      spec.life = 0.28 + i * 0.006;
+      spec.size = 0.045;
+      spec.size1 = 0.035;
+      spec.stretch = 0.05;
+      spec.drag = 4;
+      particles.emit();
+    }
   }
 
   function fall(e: Extract<GameEvent, { type: 'fall' }>): void {
@@ -454,6 +523,8 @@ export function createFxLayer(
     overlays.freeze(e.unit, e.at.x, e.at.y, size);
     const { x, z } = unitCentre(e.unit, e.at);
     shards(x, floor(e.at), z, 10, 0.6);
+    // The Choir's frost: the cold breathes off the one it caught.
+    if (e.cause === 'frost') puff(x, floor(e.at), z, 6, C.rime, 0.3, 0.5, 0.18);
   }
 
   function thaw(e: Extract<GameEvent, { type: 'thaw' }>): void {
@@ -468,6 +539,10 @@ export function createFxLayer(
     if (e.to === 'ice') {
       overlays.rimeAt(e.at.x, e.at.y);
       shards(x, WATER_Y, z, 8, 0.5);
+      // The Choir's frost: rime motes settle as the creep crosses the pool (cold, unlit).
+      if (e.cause === 'frost') frostMotes(x, WATER_Y, z);
+    } else if (e.cause === 'dig') {
+      digChurn(x, z);
     } else if (e.to === 'water') {
       at(0.05, () => splash(x, WATER_Y, z, true));
       puff(x, 0, z, 5, C.moss, 0.35, 0.8, 0.14);
@@ -475,6 +550,39 @@ export function createFxLayer(
       puff(x, 0, z, 6, C.bone, 0.35, 0.8, 0.14);
     }
     space.setKind(e.at.x, e.at.y, e.to);
+  }
+
+  function frostMotes(x: number, y: number, z: number): void {
+    for (let i = 0; i < n(10, 3); i++) {
+      spec.reset().at(x + jit.signed(0.48), y + jit.range(0.1, 0.6), z + jit.signed(0.48));
+      spec.vel(jit.signed(0.15), -0.3, jit.signed(0.15));
+      spec.color(i % 2 ? C.rime : C.ice, 0.8);
+      spec.life = jit.range(0.6, 1);
+      spec.size = 0.035;
+      spec.size1 = 0.012;
+      spec.floor = y;
+      particles.emit();
+    }
+  }
+
+  /** The Dredger's dig: the ground churns up mud and moss, then the sea sprays through it. */
+  function digChurn(x: number, z: number): void {
+    for (let i = 0; i < n(12, 4); i++) {
+      spec.reset().at(x + jit.signed(0.3), WATER_Y + 0.05, z + jit.signed(0.3));
+      spec.vel(jit.signed(1.4), jit.range(1.5, 3), jit.signed(1.4));
+      spec.color(i % 3 === 0 ? C.moss : C.drownedBody, 0.9);
+      spec.life = jit.range(0.5, 0.8);
+      spec.size = jit.range(0.05, 0.09);
+      spec.size1 = 0.03;
+      spec.grav = 9;
+      spec.floor = WATER_Y;
+      particles.emit();
+    }
+    puff(x, 0, z, 6, C.moss, 0.4, 0.9, 0.16);
+    at(0.1, () => {
+      droplets(x, WATER_Y, z, 16, 3.6);
+      ring(x, WATER_Y, z, 0.55, C.gale, 0.5);
+    });
   }
 
   function weather(
@@ -559,12 +667,14 @@ export function createFxLayer(
     ] as const;
     for (let i = 0; i < corners.length; i++) {
       const [ox, oy] = corners[i]!;
-      at(i * 0.22, () => {
+      // FLASH_GAP apart, so each corner's bolt is a flash of its own, never a fourth a second.
+      at(i * (FLASH_GAP + 0.02), () => {
         bolts.strike(wx(bx + ox), fy, wz(by + oy));
         sparks(wx(bx + ox), fy + 0.1, wz(by + oy), 14, 2.6, 2.4);
       });
     }
-    at(0.7, () => {
+    // With the last corner's bolt, so the sheet extends that flash rather than start another.
+    at(2 * (FLASH_GAP + 0.02) + 0.01, () => {
       storm.sheetNow(0.5);
       sparks(cx, fy + 0.8, cz, 40, 3.5, 3);
       splash(cx, fy, cz, true);
@@ -730,11 +840,17 @@ export function createFxLayer(
     for (const u of b.units) units.set(u.id, u);
   }
 
-  const layer: FxLayer & { debug: FxDebug } = {
+  const layer: FxLayer & { debug: FxDebug; warm(): void } = {
+    /** Draw the warm-up instances again for a few frames (a new device, a scene re-entry). */
+    warm() {
+      warmFrames = WARM_FRAMES;
+    },
+
     sync(state: GameState) {
       const b = state.battle;
       cues.length = 0;
       chainFrom = new Map();
+      dragged.clear();
       units = new Map();
       clearing = 0;
       if (!b) {
@@ -761,6 +877,7 @@ export function createFxLayer(
 
     update(dt: number) {
       clock += dt;
+      sky.update(dt);
       let i = 0;
       while (i < cues.length) {
         const c = cues[i]!;
@@ -783,10 +900,12 @@ export function createFxLayer(
 
     render(frame: Frame) {
       // Lights: the board's, flashed by the sky, plus fx's charge lights.
-      mix.flash = Math.max(bolts.flash, storm.sheet);
+      mix.flash = sky.value;
       mix.gloom = -0.6 * Math.sin(Math.min(1, clearing) * Math.PI);
       mix.begin(frame.lights);
-      const [cr, cg, cb] = C.charge;
+      const cr = C.charge[0];
+      const cg = C.charge[1];
+      const cb = C.charge[2];
       for (let i = 0; i < bolts.size; i++) {
         const g = bolts.glow(i);
         if (g > 0.01)
@@ -817,6 +936,12 @@ export function createFxLayer(
       overlays.render(glow, soft, sheen);
       arcs.render(glow);
       particles.render(glow, soft);
+      if (warmFrames > 0) {
+        warmFrames--;
+        warmBatch(glow);
+        warmBatch(soft);
+        warmBatch(sheen);
+      }
       sheen.draw(frame);
       glow.draw(frame);
       soft.draw(frame);
@@ -824,6 +949,7 @@ export function createFxLayer(
 
     dispose() {
       removeEventListener('resize', rescale);
+      offMotion();
       cues.length = 0;
       storm.destroy();
       bolts.destroy();
@@ -848,6 +974,7 @@ export function createFxLayer(
         soft: soft.count,
         sheen: sheen.count,
       }),
+      flashes: () => sky.onsets,
     },
   };
   return layer;

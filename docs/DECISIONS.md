@@ -195,3 +195,15 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - PD-RW1: the tutorial teaches the run's first battle, whatever map it drew.
   - PD-RW2: reaching an end screen empties the save.
   - Old M1 single-battle saves play out and then return to the title; they are not migrated.
+- **Rules doc pass (rulesdoc):**
+  - docs/rules.md, architecture.md and situations.md now follow the code, with the region bosses at R-11.7–R-11.7f.
+  - The Frost card has no boss exception. It can ice a singer's pool and freeze the singer. The card is shown a turn ahead, so this is a tool for the player, and it stays.
+  - The unspent charge core after the final is harmless and stays.
+  - `check-boundaries.mjs` gets a named exemption for sw.ts's `fetch` (open request).
+- **Flashes (fx2):**
+  - One shared flash governor (src/fx/flash.ts) with a 0.5 s minimum gap between flashes; 0.34 s still let local brightness reach 4 per second. The decay is a smooth (1−a)².
+  - The e2e asserts at most 3 flashes per second. Squall, phase 2 and the heaviest moment sit at that limit, so any new bright effect must go through the governor.
+- **Ship (ship):** `pnpm smoke:live` is the post-push check on Pages (docs/RELEASE.md). check-boundaries names sw.ts as the only file allowed to call `fetch` (D-025), and check-dist rejects any read of the page query or a dev scene name in the build.
+- **Boss tuning (bosstune):** the Anchor throws its chain both ways along one row or column (`both?: boolean` on line intents and attacks) and cannot be frozen. Maps gain optional `spawnCycle` (boss and final maps) and `spawnCap`. The real route wins 50%, and bosses and the final end 80 of 150 lost runs. Spec: R-12.20–26 in docs/workstreams/bosstune.md, to be folded into docs/rules.md at the next rules pass. Until board3 draws the second lane, the Anchor's telegraph is incomplete, so no playtest link goes out before then.
+- **Battle HUD (hud4):** skipping playback now still plays the battle's end beats (won, lost, glass restored, core gained) as one beat; the runwire replay fallback is gone. Boss intent words come from running the rules' own attack on a copy, so the words can't disagree with the result. Content gains an optional `text.ui` section.
+- **Fallback (fallback):** no WebGPU, no adapter or a refused device shows the game's own "needs WebGPU" screen with platform advice. On device loss the run is saved and the page reloads at most once per 5 minutes; a second loss shows a reload panel (PD-F2). The iPhone silent switch is honoured, so the game is silent on silent (PD-F1); testers are told.

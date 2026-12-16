@@ -52,6 +52,8 @@ export type {
   RegionText,
   ScreenText,
   TutorialId,
+  UiTagId,
+  UiText,
   UnitText,
   UpgradeEntry,
   WeatherText,

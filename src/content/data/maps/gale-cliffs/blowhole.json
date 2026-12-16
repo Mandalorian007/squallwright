@@ -7,11 +7,11 @@
     "cccggggg",
     "cgggrggg",
     "gggggggc",
-    "ghgwwggc",
+    "ghgwwcgg",
     "gggwwggc",
     "gggggggg",
     "grgggghg",
-    "gghggggg"
+    "ggghgggg"
   ],
   "deploy": [
     {
@@ -73,8 +73,9 @@
       "y": 1
     }
   ],
-  "spawnSchedule": [1, 1, 0],
+  "spawnSchedule": [1],
+  "spawnCap": 1,
   "turnLimit": 0,
-  "blurb": "The Anchor holds fast in the blowhole. Its chain drags whatever it catches back to the cliff.",
-  "teaches": "The Anchor never moves and can't be pushed. Each turn its chain runs out along one line and catches the first thing on it: a house is hit, a unit is dragged two tiles back toward it, and a unit dragged into the Anchor hurts it. Put something in the chain's way, best a Drowned."
+  "blurb": "The Anchor holds fast in the blowhole. It throws its chain both ways at once, and the cliff splits around it.",
+  "teaches": "The Anchor never moves, can't be pushed and can't be frozen. Each turn it throws its chain both ways along a row or a column, and each end catches the first thing on it: a house is hit, a unit takes 1 and is dragged two tiles back toward it, across the chasm if one is in the way. Put something in each lane, best a Drowned. A frozen wright is a block the chain can't move."
 }

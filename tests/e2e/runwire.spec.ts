@@ -63,7 +63,7 @@ test.describe('a real run (844×390)', () => {
     page,
   }) => {
     test.setTimeout(480_000);
-    await boot(page, `${DEV_URL}?bot=1&seed=13`);
+    await boot(page, `${DEV_URL}?bot=1&seed=22`);
     await page.evaluate(() => localStorage.clear());
     // Bot runs never offer the player's save.
     await expect(page.getByTestId('continue')).toHaveCount(0);
@@ -77,7 +77,7 @@ test.describe('a real run (844×390)', () => {
     await tid(page, 'run-region-reedwater').click();
     await tid(page, 'run-set-out').click();
 
-    // Battle 1: seed 13 draws Millrace first.
+    // Battle 1: seed 22 draws Millrace first, and the bot wins the Reedwater through its boss.
     await expect(screen(page, 'battle')).toBeAttached();
     await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
     expect((await battleState(page))?.battle?.mapId).toBe('millrace');
