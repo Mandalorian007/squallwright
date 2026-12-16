@@ -18,7 +18,7 @@ const TAU = Math.PI * 2;
 const EYE = 1.7;
 
 /** A scatter of barnacles (bone cones and nubs) on a curved shell, deterministic. */
-function barnacles(
+export function barnacles(
   b: B,
   j: number,
   n: number,
@@ -29,6 +29,7 @@ function barnacles(
   ry: number,
   rz: number,
   seed: number,
+  scale = 1,
 ): void {
   for (let i = 0; i < n; i++) {
     const u = ((i * 0.618 + seed * 0.31) % 1) * TAU;
@@ -36,7 +37,7 @@ function barnacles(
     const x = cx + Math.sin(u) * Math.sin(v * 1.4) * rx;
     const z = cz + Math.cos(u) * Math.sin(v * 1.4) * rz;
     const y = cy + Math.cos(v * 1.4) * ry;
-    const s = 0.03 + 0.02 * ((i * 5 + seed) % 3);
+    const s = (0.03 + 0.02 * ((i * 5 + seed) % 3)) * scale;
     b.cyl(j, i % 3 ? C.bone : C.whitewash, { at: [x, y, z], size: [s, s * 0.8, s] }, 0.25, 0.5, 5);
   }
 }

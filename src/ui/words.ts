@@ -8,14 +8,19 @@
  * docs/rules.md R-4.4.
  */
 
-import { loadContent } from '../content';
+import { loadContent, type UiTagId } from '../content';
 import { WRIGHT_PALETTE } from '../game/palette';
+import { isWounded } from '../rules/bosses';
+import { attackUnit } from '../rules/drowned';
+import { opposite } from '../rules/geom';
+import { BattleOver, cloneBattle } from '../rules/state';
 import type {
   AbilityId,
   AlmanacCard,
   BattleState,
   BattleStep,
   Dir,
+  GameEvent,
   Intent,
   Tile,
   Unit,
@@ -106,6 +111,17 @@ export function unitShort(def: string): string {
     .replace(/^The /, 'the ')
     .replace(/^Brine /, '')
     .toLowerCase();
+}
+
+/** A boss that ice can't hold says so (the Anchor, the Engine); null for the rest. */
+export function coldNote(def: string): string | null {
+  const d = CONTENT.units[def];
+  return d?.boss && d.freezable === false ? 'It can’t be frozen.' : null;
+}
+
+/** Is this unit def a boss (the region bosses, the Maelstrom and the Engine)? */
+export function isBossDef(def: string): boolean {
+  return CONTENT.units[def]?.boss === true;
 }
 
 /** How to beat a Drowned (or use a wright), from text.json. */
@@ -327,6 +343,7 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
       return `Lobs at a fixed tile for ${intent.damage}: ${what}. Moving it won’t change its aim.`;
     }
     case 'flood': {
+      if (intent.frost) return frostWords(b, attackOutcome(b, u, intent));
       let houses = 0;
       for (let dy = 0; dy < 2; dy++) {
         for (let dx = 0; dx < 2; dx++) {
@@ -340,11 +357,245 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
     case 'pull':
       return 'Eats every unit in the ring around it.';
     case 'line': {
-      return `Hits the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it for ${intent.damage}${intent.dig ? ' and digs them to water' : ''}.`;
+      if (intent.drag) {
+        if (!intent.both) return chainWords(b, u, intent.dir, attackOutcome(b, u, intent));
+        // Thrown both ways: one clause per end, each read on the board the first one leaves.
+        return chainOutcomes(b, u, intent)
+          .map((o) => chainWords(b, u, o.dir, o.ev))
+          .join(' ');
+      }
+      if (intent.dig) {
+        const lead = `Digs the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it into water`;
+        const hit = hitParts(b, attackOutcome(b, u, intent), u);
+        const each = intent.damage > 0 ? `, ${intent.damage} to each` : '';
+        return hit.length ? `${lead}${each}: ${hit.join(', ')}.` : `${lead}. Nothing in its way.`;
+      }
+      return `Hits the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it for ${intent.damage}.`;
     }
     case 'strikes':
       return `Lightning on ${plural(intent.tiles.length, 'tile')} for ${intent.damage}. It chains.`;
   }
+}
+
+/**
+ * What a Drowned's attack would do if it landed on the board as it stands: the rules' own
+ * `attackUnit`, run on a copy (the preview principle), so the words can never disagree with the
+ * resolution. Used for the bosses, whose attacks a player can't guess.
+ */
+export function attackOutcome(b: BattleState, u: Unit, intent: Intent): GameEvent[] {
+  const s = cloneBattle(b);
+  const me = s.units.find((x) => x.id === u.id);
+  if (!me) return [];
+  me.intent = { ...intent } as Intent;
+  const ctx = { c: CONTENT, s, ev: [] as GameEvent[] };
+  try {
+    attackUnit(ctx, me);
+  } catch (e) {
+    if (!(e instanceof BattleOver)) throw e;
+  }
+  return ctx.ev;
+}
+
+/**
+ * A chain thrown both ways, one end at a time as the rules resolve it (`dir` first, then the
+ * opposite end, on the board the first left), each end's events apart.
+ */
+function chainOutcomes(
+  b: BattleState,
+  u: Unit,
+  intent: Extract<Intent, { kind: 'line' }>,
+): { dir: Dir; ev: GameEvent[] }[] {
+  const s = cloneBattle(b);
+  const out: { dir: Dir; ev: GameEvent[] }[] = [];
+  for (const dir of [intent.dir, opposite(intent.dir)]) {
+    const me = s.units.find((x) => x.id === u.id);
+    if (!me) break;
+    me.intent = { ...intent, dir, both: false };
+    const ctx = { c: CONTENT, s, ev: [] as GameEvent[] };
+    try {
+      attackUnit(ctx, me);
+    } catch (e) {
+      if (!(e instanceof BattleOver)) throw e;
+      out.push({ dir, ev: ctx.ev });
+      break;
+    }
+    out.push({ dir, ev: ctx.ev });
+  }
+  return out;
+}
+
+/** A unit by id in a sentence: "Osric", "the beetle", "the Anchor". */
+function whoById(b: BattleState, id: string): string {
+  const u = b.units.find((x) => x.id === id);
+  return u ? who(u.def) : 'it';
+}
+
+function who(def: string): string {
+  if (isWright(def)) return WRIGHT_NAME[def];
+  if (CONTENT.units[def]?.boss) return unitName(def).replace(/^The /, 'the ');
+  return `the ${unitShort(def)}`.replace('the the ', 'the ');
+}
+
+const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Houses hit, then each unit's damage or death, in event order: "1 house hit, Wren takes 1". */
+function hitParts(b: BattleState, ev: readonly GameEvent[], self: Unit | null): string[] {
+  let houses = 0;
+  const hurt = new Map<string, number>();
+  const dead = new Set<string>();
+  for (const e of ev) {
+    if (e.type === 'houseHit') houses++;
+    else if (e.type === 'damage' && e.amount > 0 && e.unit !== self?.id)
+      hurt.set(e.unit, (hurt.get(e.unit) ?? 0) + e.amount);
+    else if (e.type === 'death') dead.add(e.unit);
+  }
+  const out: string[] = [];
+  if (houses) out.push(`${plural(houses, 'house')} hit`);
+  for (const [id, n] of hurt)
+    out.push(dead.has(id) ? `${whoById(b, id)} dies` : `${whoById(b, id)} takes ${n}`);
+  for (const id of dead) if (!hurt.has(id)) out.push(`${whoById(b, id)} dies`);
+  return out;
+}
+
+/** The Anchor's chain: what it catches first, and where that ends up. */
+function chainWords(b: BattleState, u: Unit, dir: Dir, ev: readonly GameEvent[]): string {
+  const lead = `Chain ${DIR_WORD[dir]}`;
+  if (ev.some((e) => e.type === 'houseHit')) return `${lead}: catches a house. 1 house hit.`;
+  const caught = ev.find(
+    (e): e is Extract<GameEvent, { unit: string }> =>
+      (e.type === 'push' ||
+        e.type === 'pushResisted' ||
+        e.type === 'damage' ||
+        e.type === 'bump') &&
+      e.unit !== u.id,
+  );
+  if (!caught) return `${lead}: catches nothing.`;
+  const name = whoById(b, caught.unit);
+  if (ev.some((e) => e.type === 'pushResisted' && e.unit === caught.unit))
+    return `${lead}: catches ${name}, who holds fast.`;
+  const steps = ev.filter((e) => e.type === 'push' && e.unit === caught.unit).length;
+  const bump = ev.find((e) => e.type === 'bump' && e.unit === caught.unit);
+  let what = `${lead}: drags ${name} ${plural(steps, 'tile')}`;
+  if (bump?.type === 'bump') {
+    const into =
+      bump.into.kind === 'unit'
+        ? bump.into.unit === u.id
+          ? 'into the Anchor'
+          : `into ${whoById(b, bump.into.unit)}`
+        : `into the ${tileWords({ kind: bump.into.tile, wet: 0, hits: 0 } as Tile).name.toLowerCase()}`;
+    what = steps > 0 ? `${what} ${into}` : `${lead}: pulls ${name} ${into}`;
+  }
+  const fell = ev.some((e) => e.type === 'fall' && e.unit === caught.unit);
+  const mired = ev.some((e) => e.type === 'mired' && e.unit === caught.unit);
+  const tail = fell ? `. ${cap(name)} falls` : mired ? `. ${cap(name)} is stuck in the water` : '';
+  const hit = hitParts(b, ev, null).filter((p) => !(fell && p.startsWith(name)));
+  return `${what}${tail}${hit.length ? `. ${cap(hit.join(', '))}` : ''}.`;
+}
+
+/** The Choir's frost song: water in the 2×2 turns to ice, and who stands in it freezes. */
+function frostWords(b: BattleState, ev: readonly GameEvent[]): string {
+  let ice = 0;
+  const frozen: string[] = [];
+  for (const e of ev) {
+    if (e.type === 'tile' && e.cause === 'frost') ice++;
+    else if (e.type === 'freeze' && e.cause === 'frost') frozen.push(e.unit);
+  }
+  if (!ice) return 'Frost on a 2×2 patch. No open water there to freeze.';
+  const lead = `Frost on a 2×2 patch: ${plural(ice, 'water tile')} ${ice === 1 ? 'turns' : 'turn'} to ice`;
+  if (!frozen.length) return `${lead}.`;
+  const and = (names: string[]): string =>
+    names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  const names = frozen.map((id) => whoById(b, id));
+  const froze = `${lead}. ${cap(and(names))} ${names.length === 1 ? 'freezes' : 'freeze'}`;
+  // The song's ice holds a wright through the next player turn (R-11.7f).
+  const held = frozen
+    .filter((id) => b.units.find((x) => x.id === id)?.side === 'wright')
+    .map((id) => whoById(b, id));
+  if (!held.length) return `${froze}.`;
+  const stays = `${held.length === 1 ? 'stays' : 'stay'} frozen through your next turn`;
+  return held.length === names.length
+    ? `${froze}, and ${stays}.`
+    : `${froze}. ${cap(and(held))} ${stays}.`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Boss tags and health
+// ---------------------------------------------------------------------------------------------
+
+/** The words for the tag chips: content's `text.ui.tags`, with these if it has none. */
+const TAG_WORDS: Readonly<Record<UiTagId, { label: string; tip: string }>> = {
+  conducts: {
+    label: 'Conducts in water',
+    tip: 'In water, your chains run through it. Bolt the water to reach it.',
+  },
+  chain: {
+    label: 'Chain',
+    tip: 'Drags the first unit or house in line back toward it.',
+  },
+  frost: {
+    label: 'Frost',
+    tip: 'Even turns: water in its 2×2 turns to ice, and anyone in it freezes.',
+  },
+  still: { label: 'Never moves', tip: 'Can’t be moved. Move everything else.' },
+  wounded: { label: 'Wounded', tip: 'At half health or less, its attack grows.' },
+  ...CONTENT.text.ui?.tags,
+};
+
+export function tagWords(id: UiTagId): { label: string; tip: string } {
+  return TAG_WORDS[id];
+}
+
+/** End turn's spoken name while it reads Skip or Confirm (content's `text.ui.endTurn`). */
+export const END_ARIA: Readonly<{ skip: string; confirm: string }> = CONTENT.text.ui?.endTurn ?? {
+  skip: 'Skip the playback',
+  confirm: 'Confirm end turn',
+};
+
+/** Does being wounded change this unit's attack (R-12.x.0: the Dredger's dig, the Anchor's drag)? */
+function woundMatters(def: string): boolean {
+  const d = CONTENT.units[def];
+  if (!d?.boss || d.nextPhase) return false;
+  return d.attack.kind === 'line' && (d.attack.dig || (d.attack.drag ?? 0) > 0);
+}
+
+/** The tag chips a unit shows in the inspect panel, in a fixed order. */
+export function unitTags(u: Unit): UiTagId[] {
+  const d = CONTENT.units[u.def];
+  if (!d) return [];
+  const out: UiTagId[] = [];
+  if (woundMatters(u.def) && isWounded(u)) out.push('wounded');
+  if (d.conductive) out.push('conducts');
+  if (d.attack.kind === 'line' && (d.attack.drag ?? 0) > 0) out.push('chain');
+  if (d.attack.kind === 'flood' && d.attack.frost) out.push('frost');
+  if (d.boss && d.move === 0) out.push('still');
+  return out;
+}
+
+/** What wounded changes for this boss, in a few words (null where it changes nothing). */
+export function woundedWords(def: string): string | null {
+  if (!woundMatters(def)) return null;
+  const a = CONTENT.units[def]!.attack;
+  return a.kind === 'line' && (a.drag ?? 0) > 0
+    ? 'Wounded, its chain drags 1 tile further.'
+    : 'Wounded, its dig line is 1 tile longer.';
+}
+
+/**
+ * A Drowned's health for the inspect panel. `woundedAt` is the health at which a region boss
+ * turns wounded (R-12.x.0, `hp × 2 ≤ maxHp`), or null for units it changes nothing for.
+ */
+export function healthWords(u: Unit): {
+  hp: number;
+  maxHp: number;
+  wounded: boolean;
+  woundedAt: number | null;
+  text: string;
+} {
+  const at = woundMatters(u.def) ? Math.floor(u.maxHp / 2) : null;
+  const wounded = at !== null && isWounded(u);
+  const base = `${u.hp} / ${u.maxHp} health`;
+  const text = wounded ? `${base} · wounded` : at !== null ? `${base} · wounded at ${at}` : base;
+  return { hp: u.hp, maxHp: u.maxHp, wounded, woundedAt: at, text };
 }
 
 /** The run's end words for the result panel. */

@@ -19,7 +19,7 @@
  * painted) and the veil fades out once the art's first frame is drawn.
  *
  * The flash: every strike lifts the sky through one envelope (flash.ts), at most one onset per
- * 0.34 s and a smooth (1 - t)² decay; under reduced motion the camera holds still and the flash
+ * 0.5 s (the battle's gap, D-026) and a smooth (1 - t)² decay; under reduced motion the camera holds still and the flash
  * is halved. `update` and `render` allocate nothing.
  */
 import { clonePostSettings } from '@thunderclap-engine/engine/post';

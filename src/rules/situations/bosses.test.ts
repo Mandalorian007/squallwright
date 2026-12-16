@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../../content';
+import { marksThisTurn, placeSpawnMarks } from '../drowned';
 import { createRules } from '../index';
 import { chainReach } from '../lightning';
 import { createRng, nextInt } from '../rng';
@@ -30,6 +31,19 @@ const startOf = (s: Situation, li: number): GameState => ({
 });
 
 describe('the boss situations', () => {
+  it('telegraph what the content does: every line intent matches its unit (not wounded)', () => {
+    for (const s of BOSS_SITUATIONS) {
+      for (const u of s.units) {
+        if (u.intent?.kind !== 'line') continue;
+        const atk = content.units[u.def]!.attack;
+        if (atk?.kind !== 'line') throw new Error(`${s.id} ${u.id}: ${u.def} has no line attack`);
+        const { kind: _kind, dir: _dir, ...shape } = u.intent;
+        const { kind: _k, ...want } = atk;
+        expect(shape, `${s.id} ${u.id}`).toEqual(want);
+      }
+    }
+  });
+
   for (const s of BOSS_SITUATIONS) {
     describe(`${s.id}. ${s.name}`, () => {
       s.lines.forEach((line, li) => {
@@ -191,7 +205,18 @@ describe('R-12.x the Dredger', () => {
   });
 });
 
-describe('R-12.x the Anchor', () => {
+describe('R-12.2x the Anchor', () => {
+  const ANCHOR_HP = content.units.anchor!.hp;
+  /** The content chain, thrown both ways along the axis named by `dir`. */
+  const content2 = (dir: 'N' | 'E'): Intent => ({
+    kind: 'line',
+    dir,
+    length: 4,
+    damage: 1,
+    dig: false,
+    drag: 2,
+    both: true,
+  });
   const chainW = (drag = 2): Intent => ({
     kind: 'line',
     dir: 'W',
@@ -201,24 +226,76 @@ describe('R-12.x the Anchor', () => {
     drag,
   });
 
-  it("a size-2 line runs from the footprint's facing edge (as the board draws it)", () => {
-    // Anchor at (1,1) covers (1..2, 1..2). East runs from x 3 along row 1; south from y 3.
+  it("a size-2 line runs from the footprint's facing edges, both ways (as the board draws it)", () => {
+    // Anchor at (1,1) covers (1..2, 1..2). East runs from x 3 along row 1, west from x 0; south
+    // from y 3 along column 1, north from y 0.
     const b = battleOf(
       board(
-        ['gggggg', 'gggggh', 'gggggg', 'gggggg', 'gghggg', 'gggggg'],
+        ['gggggg', 'gggggh', 'gggggg', 'gggggg', 'gggggg', 'gggggg'],
         [{ id: 'A', def: 'anchor', x: 1, y: 1 }],
       ),
     );
     const { state } = endTurn(b);
     const a = unitIn(state.battle!, 'A');
-    // Two houses, one per lane; ties are broken by rng.ai, but each lane must start at the edge.
-    expect(a.intent?.kind).toBe('line');
+    // The house is in the east lane, so the east-west axis wins.
+    expect(a.intent).toMatchObject({ kind: 'line', dir: 'E', both: true, damage: 1, drag: 2 });
     const ev = endTurn(state.battle!).events.find((e) => e.type === 'attack' && e.unit === 'A');
     const tiles = (ev as Extract<GameEvent, { type: 'attack' }>).tiles;
-    if (a.intent?.kind === 'line' && a.intent.dir === 'E')
-      expect(tiles).toEqual([3, 4, 5].map((x) => ({ x, y: 1 })));
-    if (a.intent?.kind === 'line' && a.intent.dir === 'S')
-      expect(tiles).toEqual([3, 4, 5].map((y) => ({ x: 1, y })));
+    expect(tiles).toEqual([...[3, 4, 5].map((x) => ({ x, y: 1 })), { x: 0, y: 1 }]);
+  });
+
+  it('throws both ways: each side catches its own first thing, dir first, then the other', () => {
+    const b = battleOf(
+      board(
+        ['gggggggg', 'gggggggg', 'hggggggh', 'gggggggg', 'gggggggg', 'gggggggg'],
+        [
+          { id: 'A', def: 'anchor', x: 3, y: 2, intent: content2('E') },
+          { id: 'B', def: 'beetle', x: 6, y: 2, intent: null },
+        ],
+      ),
+    );
+    const { state, events } = endTurn(b);
+    // East: the beetle is caught (bitten, dragged 2 to (4,2)... into the Anchor: bump). West: the
+    // house at (0,2) is hit.
+    const i = events.findIndex((e) => e.type === 'damage' && e.unit === 'B');
+    const j = events.findIndex((e) => e.type === 'houseHit');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(j).toBeGreaterThan(i);
+    expect(state.battle!.glass).toBe(4);
+    expect(unitIn(state.battle!, 'B')).toBeUndefined(); // 1 bite + 1 bump
+    expect(unitIn(state.battle!, 'A').hp).toBe(ANCHOR_HP - 1);
+  });
+
+  it('the AI picks the axis by what both chains catch', () => {
+    // North-south: a house to the south (+10) and nothing north. East-west: houses both ways (+20).
+    const b = battleOf(
+      board(
+        ['gggggggg', 'gggggggg', 'hggggggh', 'gggggggg', 'gggggggg', 'gggggggg', 'ggghgggg'],
+        [{ id: 'A', def: 'anchor', x: 3, y: 2 }],
+        1,
+        [
+          { id: 'wren', def: 'wren', x: 0, y: 5 },
+          { id: 'osric', def: 'osric', x: 1, y: 5 },
+          { id: 'hesper', def: 'hesper', x: 7, y: 5 },
+        ],
+      ),
+    );
+    const { state } = endTurn(b);
+    expect(unitIn(state.battle!, 'A').intent).toMatchObject({ dir: 'E', both: true });
+  });
+
+  it("can't be frozen: Rime on it is not legal, and its chain always lands", () => {
+    const b = battleOf(
+      board(BLANK, [{ id: 'A', def: 'anchor', x: 3, y: 2 }], 1, [
+        { id: 'wren', def: 'wren', x: 0, y: 5 },
+        { id: 'osric', def: 'osric', x: 1, y: 5 },
+        { id: 'hesper', def: 'hesper', x: 2, y: 2 },
+      ]),
+    );
+    const legal = rules.legalActions({ version: 1, run: null, battle: b });
+    expect(
+      legal.some((a) => a.type === 'ability' && a.ability === 'rime' && a.x === 3 && a.y === 2),
+    ).toBe(false);
   });
 
   it('catches only the first thing on the line: a unit in front shields the house', () => {
@@ -242,7 +319,7 @@ describe('R-12.x the Anchor', () => {
     expect(events).toContainEqual(
       expect.objectContaining({ type: 'push', unit: 'B', to: { x: 2, y: 2 }, cause: 'drag' }),
     );
-    expect(unitIn(state.battle!, 'A').hp).toBe(11); // bumped by the beetle
+    expect(unitIn(state.battle!, 'A').hp).toBe(ANCHOR_HP - 1); // bumped by the beetle
     expect(unitIn(state.battle!, 'B').hp).toBe(1);
   });
 
@@ -255,7 +332,7 @@ describe('R-12.x the Anchor', () => {
     );
     const { state } = endTurn(b);
     expect(unitIn(state.battle!, 'B')).toMatchObject({ hp: 2 });
-    expect(unitIn(state.battle!, 'A').hp).toBe(12);
+    expect(unitIn(state.battle!, 'A').hp).toBe(ANCHOR_HP);
   });
 
   it('drags across a chasm: whatever crosses it falls', () => {
@@ -305,11 +382,11 @@ describe('R-12.x the Anchor', () => {
     const b = battleOf(
       board(
         ['gggggg', 'gggggg', 'hggggg', 'gggggg', 'gggggg', 'gggggg'],
-        [{ id: 'A', def: 'anchor', x: 3, y: 2, hp: 6 }],
+        [{ id: 'A', def: 'anchor', x: 3, y: 2, hp: Math.floor(ANCHOR_HP / 2) }],
       ),
     );
     const { state } = endTurn(b);
-    expect(unitIn(state.battle!, 'A').intent).toMatchObject({ kind: 'line', dir: 'W', drag: 3 });
+    expect(unitIn(state.battle!, 'A').intent).toMatchObject({ kind: 'line', drag: 3, both: true });
   });
 
   it('the AI values only what the chain catches: a Drowned in front of a house is −10', () => {
@@ -332,7 +409,8 @@ describe('R-12.x the Anchor', () => {
     // Bosses telegraph first, so the beetle still stands in the way when the Anchor picks.
     const { state } = endTurn(b);
     const a = unitIn(state.battle!, 'A');
-    expect(a.intent).toMatchObject({ kind: 'line', dir: 'S' }); // Wren is caught to the south
+    // East-west: the beetle (−10) and nothing. North-south: Wren is caught to the south (+6).
+    expect(a.intent).toMatchObject({ kind: 'line', dir: 'N', both: true });
   });
 });
 
@@ -448,4 +526,47 @@ describe('the real boss maps', () => {
       }
     });
   }
+});
+
+describe('spawn knobs (bosstune): spawnCycle and spawnCap', () => {
+  const at = (turn: number, spawnSchedule: number[], spawnCycle?: number[]) =>
+    marksThisTurn({ turn, kind: 'boss', spawnSchedule, ...(spawnCycle ? { spawnCycle } : {}) });
+
+  it('past the schedule a boss map repeats its last entry, or its cycle if it has one', () => {
+    expect([1, 2, 3, 4, 5].map((t) => at(t, [1]))).toEqual([1, 1, 1, 1, 1]);
+    expect([1, 2, 3, 4, 5].map((t) => at(t, [1, 1, 0]))).toEqual([1, 1, 0, 0, 0]);
+    // A Drowned every other turn, after two early ones.
+    expect([1, 2, 3, 4, 5, 6].map((t) => at(t, [1, 1], [0, 1]))).toEqual([1, 1, 0, 1, 0, 1]);
+    expect([1, 2, 3, 4, 5, 6, 7].map((t) => at(t, [1], [1, 1, 0]))).toEqual([1, 1, 1, 0, 1, 1, 0]);
+    // Regular battles never repeat anything.
+    expect(marksThisTurn({ turn: 6, kind: 'battle', spawnSchedule: [1, 1, 1, 1] })).toBe(0);
+  });
+
+  it('the cap counts living non-boss Drowned and placed marks; bosses never count', () => {
+    const b = battleOf(
+      board(BLANK, [
+        { id: 'A', def: 'anchor', x: 3, y: 2 },
+        { id: 'B', def: 'beetle', x: 0, y: 0 },
+      ]),
+    );
+    b.spawnZone = [1, 2, 3, 4, 5].map((x) => ({ x, y: 0 }));
+    b.enemyPool = [{ def: 'beetle', weight: 1 }];
+    b.spawnSchedule = [3];
+    b.spawnCap = 2;
+    placeSpawnMarks(ctxOf(b));
+    expect(b.spawns).toHaveLength(1); // the beetle is 1 of 2
+    placeSpawnMarks(ctxOf(b));
+    expect(b.spawns).toHaveLength(1); // the mark counts too
+    b.spawns = [];
+    b.units = b.units.filter((u) => u.id !== 'B');
+    placeSpawnMarks(ctxOf(b));
+    expect(b.spawns).toHaveLength(2);
+  });
+
+  it("a map's cap is carried into its battle (blowhole)", () => {
+    const m = content.maps.blowhole!;
+    expect(m.spawnCap).toBe(1);
+    const s0 = rules.newBattle(setupForMap(content, 'blowhole', { seed: 'cap' }));
+    expect(s0.spawnCap).toBe(1);
+  });
 });

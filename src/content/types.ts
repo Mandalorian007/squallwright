@@ -137,6 +137,18 @@ export const DAILY_LABEL_IDS = [
 ] as const;
 export type DailyLabelId = (typeof DAILY_LABEL_IDS)[number];
 
+/** The inspect panel's tag chips for the Drowned's special rules (hud4). */
+export const UI_TAG_IDS = ['conducts', 'chain', 'frost', 'still', 'wounded'] as const;
+export type UiTagId = (typeof UI_TAG_IDS)[number];
+
+/** HUD words that belong to no unit or card (hud4). Optional: the HUD has fallbacks. */
+export interface UiText {
+  /** End turn's accessible name while it reads Skip (playback) or Confirm (armed). */
+  endTurn: { skip: string; confirm: string };
+  /** A chip's label (a few words) and what it means (one short sentence). */
+  tags: Record<UiTagId, { label: string; tip: string }>;
+}
+
 export interface DailyText {
   /** "Daily Squall". */
   title: string;
@@ -197,6 +209,8 @@ export interface ContentText {
   /** Tutorial cues: one sentence each, 12 words and 75 characters at most (two phone lines). */
   tutorial: Record<TutorialId, string>;
   daily: DailyText;
+  /** HUD words (hud4): the boss tag chips and End turn's spoken names. */
+  ui?: UiText;
 }
 
 /** Everything `loadContent()` returns. Assignable to `Content`. */

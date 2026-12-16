@@ -120,6 +120,8 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     spawnZone: map.spawnZone.map((p) => ({ x: p.x, y: p.y })),
     spawns: [],
     spawnSchedule: map.spawnSchedule.slice(),
+    ...(map.spawnCycle ? { spawnCycle: map.spawnCycle.slice() } : {}),
+    ...(map.spawnCap !== undefined ? { spawnCap: map.spawnCap } : {}),
     enemyPool: (setup.enemyPool ?? map.enemyPool ?? region?.enemyPool ?? []).map((e) => ({ ...e })),
     turn: 1,
     turnLimit: map.turnLimit,
@@ -256,7 +258,10 @@ function endTurn(ctx: Ctx, forecast: boolean): void {
 
   stepEv(ctx, 'roundEnd');
   for (const u of s.units) {
-    if (!u.frozen) continue;
+    // A wright the Choir froze this round keeps its ice for one more round (R-11.7f).
+    const holds = u.iceHolds === true;
+    if (holds) delete u.iceHolds;
+    if (!u.frozen || holds) continue;
     u.frozen = false;
     ctx.ev.push({ type: 'thaw', unit: u.id, at: { x: u.x, y: u.y }, cause: 'roundEnd' });
   }

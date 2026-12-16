@@ -1,0 +1,172 @@
+// @vitest-environment happy-dom
+import { MemoryStorage } from '@thunderclap-engine/engine/save';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  deviceLossHandler,
+  REBUILD_WINDOW_MS,
+  type RebuildMemory,
+  saveMemory,
+  shouldRebuild,
+} from './device-lost';
+
+afterEach(() => {
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
+function rootEl(): HTMLElement {
+  const root = document.createElement('main');
+  root.id = 'app';
+  document.body.append(root);
+  return root;
+}
+
+function fakeDoc(visible: boolean) {
+  const listeners = new Set<() => void>();
+  return {
+    visibilityState: visible ? 'visible' : 'hidden',
+    addEventListener: (_: string, fn: () => void) => {
+      listeners.add(fn);
+    },
+    removeEventListener: (_: string, fn: () => void) => {
+      listeners.delete(fn);
+    },
+    show() {
+      this.visibilityState = 'visible';
+      for (const fn of [...listeners]) fn();
+    },
+    listeners,
+  };
+}
+
+describe('shouldRebuild', () => {
+  it('rebuilds when never tried, or not lately; never without memory', () => {
+    expect(shouldRebuild(0, 1000)).toBe(true);
+    expect(shouldRebuild(1000, 1000 + REBUILD_WINDOW_MS)).toBe(true);
+    expect(shouldRebuild(1000, 2000)).toBe(false);
+    expect(shouldRebuild(null, 2000)).toBe(false);
+    // A clock that went backwards is no reason to refuse.
+    expect(shouldRebuild(5000, 1000)).toBe(true);
+  });
+});
+
+describe('saveMemory', () => {
+  it('remembers the last rebuild in the boot slot', () => {
+    const storage = new MemoryStorage();
+    const m = saveMemory(storage);
+    expect(m.last()).toBe(0);
+    expect(m.mark(1234)).toBe(true);
+    expect(saveMemory(storage).last()).toBe(1234);
+    expect([...Array(storage.length).keys()].map((i) => storage.key(i))).toContain(
+      'thunderclap:stormwright:boot',
+    );
+  });
+});
+
+describe('deviceLossHandler', () => {
+  const memory = (last: number | null): RebuildMemory & { marks: number[] } => {
+    const marks: number[] = [];
+    return {
+      marks,
+      last: () => last,
+      mark: (at) => {
+        marks.push(at);
+        return true;
+      },
+    };
+  };
+
+  it('flushes, then rebuilds once by a reload', () => {
+    const root = rootEl();
+    const flush = vi.fn();
+    const reload = vi.fn();
+    const mem = memory(0);
+    const h = deviceLossHandler({
+      root,
+      flush,
+      memory: mem,
+      reload,
+      now: () => 9e6,
+      doc: fakeDoc(true),
+    });
+    h({ message: 'gpu hung' });
+    expect(flush).toHaveBeenCalledOnce();
+    expect(mem.marks).toEqual([9e6]);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(root.dataset.scene).toBe('relighting');
+    expect(root.textContent).toContain('Relighting the lamps');
+    // A second call (the engine fires once, but be sure) does nothing more.
+    h({});
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the player to come back before reloading a hidden page', () => {
+    const root = rootEl();
+    const reload = vi.fn();
+    const doc = fakeDoc(false);
+    deviceLossHandler({ root, flush: () => {}, memory: memory(0), reload, now: () => 9e6, doc })(
+      {},
+    );
+    expect(reload).not.toHaveBeenCalled();
+    doc.show();
+    expect(reload).toHaveBeenCalledOnce();
+    expect(doc.listeners.size).toBe(0);
+  });
+
+  it('shows the screen when lost again soon after a rebuild', () => {
+    const root = rootEl();
+    const reload = vi.fn();
+    const h = deviceLossHandler({
+      root,
+      flush: () => {},
+      memory: memory(9e6 - 1000),
+      reload,
+      now: () => 9e6,
+      doc: fakeDoc(true),
+    });
+    h({ message: 'again' });
+    expect(reload).not.toHaveBeenCalled();
+    expect(root.dataset.scene).toBe('lost');
+    expect(root.textContent).toContain('The lights went out');
+    expect(root.textContent).toContain('Your run is saved');
+    expect(root.textContent).toContain('Details: again');
+    const btn = root.querySelector('button');
+    expect(btn?.textContent).toBe('Reload');
+    btn?.click();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('shows the screen, never loops, when nothing can be remembered', () => {
+    const root = rootEl();
+    const reload = vi.fn();
+    const failing: RebuildMemory = { last: () => 0, mark: () => false };
+    deviceLossHandler({ root, flush: () => {}, memory: failing, reload, doc: fakeDoc(true) })({});
+    expect(reload).not.toHaveBeenCalled();
+    expect(root.dataset.scene).toBe('lost');
+  });
+
+  it('a throwing flush still ends on a screen', () => {
+    const root = rootEl();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    deviceLossHandler({
+      root,
+      flush: () => {
+        throw new Error('quota');
+      },
+      memory: memory(null),
+      reload: () => {},
+      doc: fakeDoc(true),
+    })({});
+    expect(root.dataset.scene).toBe('lost');
+  });
+
+  it('replaces the engine screen rather than stacking on it', () => {
+    const root = rootEl();
+    const engine = document.createElement('div');
+    engine.className = 'engine-msg';
+    root.append(engine);
+    deviceLossHandler({ root, flush: () => {}, memory: memory(null), doc: fakeDoc(true) })({});
+    expect(root.querySelectorAll('.engine-msg')).toHaveLength(1);
+    expect(root.querySelector('.sw-fallback')).not.toBeNull();
+  });
+});

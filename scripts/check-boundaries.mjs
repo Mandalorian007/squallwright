@@ -20,7 +20,9 @@
 //   6. the network (CLAUDE.md non-negotiable 7, D-006): only src/stormwatch/ imports the
 //      engine's network entries (`stormwatch`, `events`, `net`, `analytics`); no game file
 //      outside tests opens a connection by hand (`fetch`, `XMLHttpRequest`, `WebSocket`,
-//      `EventSource`, `sendBeacon`, `RTCPeerConnection`), src/stormwatch/ included;
+//      `EventSource`, `sendBeacon`, `RTCPeerConnection`), src/stormwatch/ included. `fetch` is
+//      caught in every form (call, member, destructuring, alias); the one named exemption is
+//      the offline worker's own same-origin fetch, src/game/offline/sw.ts (D-025, NETWORK_EXEMPT);
 //   7. src/game/controller/ (C9, docs/architecture.md §2 and §8) imports only itself, src/rules/,
 //      src/content/ and the engine's `save` entry: no other engine entry, no other package, no
 //      other folder of the game. Outside tests it touches no DOM (`window`, `document`,
@@ -159,7 +161,26 @@ const STORAGE = /\b(?:localStorage|sessionStorage)\b/;
  * and no game file opens a connection by hand.
  */
 export const NETWORK =
-  /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b|\bRTCPeerConnection\b/;
+  /\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b|\bsendBeacon\b|\bRTCPeerConnection\b/;
+/**
+ * Every way to reach `fetch`, not only a call: `fetch(`, a member (`self.fetch`,
+ * `globalThis.fetch`, `x['fetch']`), destructuring (`{ fetch }`, `{ fetch: alias }`), and the bare
+ * function passed, aliased or bound (`= fetch;`, `(fetch)`, `fetch.call`). A string `'fetch'` (an
+ * event name) and a type member line (`fetch: (r: Request) => …`) do not match.
+ */
+export const FETCH =
+  /\bfetch\s*\(|\.\s*fetch\b|\[\s*['"`]fetch['"`]\s*\]|[{,]\s*fetch\s*(?::\s*[A-Za-z_$][\w$]*\s*)?[,}]|[=(,]\s*fetch\s*[;,)]|(?<![.\w$])fetch\s*\.\s*(?:call|apply|bind)\b/;
+/**
+ * Named exemptions from the network rule: a file, the one token family it may use, and why. Only
+ * `fetch` can be exempted, and only here; the other connections stay forbidden in these files.
+ * `main()` fails if an exempt file is gone, so the list cannot go stale.
+ */
+export const NETWORK_EXEMPT = new Map([
+  [
+    'src/game/offline/sw.ts',
+    "D-025: the offline service worker's same-origin GET of the game's own files",
+  ],
+]);
 export const NETWORK_ENTRIES = new Set([
   `${ENGINE}/stormwatch`,
   `${ENGINE}/events`,
@@ -334,7 +355,7 @@ export function checkFiles(files, engineEntryPoints) {
         } else if (STORAGE.test(src)) {
           report(rel, i + 1, src.match(STORAGE)?.[0] ?? '', 'storage only through the save store');
         }
-        const net = src.match(NETWORK);
+        const net = src.match(NETWORK) ?? (NETWORK_EXEMPT.has(rel) ? null : src.match(FETCH));
         if (net) {
           report(rel, i + 1, net[0], 'no runtime network calls; Stormwatch uses the engine client');
         }
@@ -390,6 +411,11 @@ function main() {
     text: readFileSync(p, 'utf8'),
   }));
   const problems = checkFiles(files, allowed);
+  for (const rel of NETWORK_EXEMPT.keys()) {
+    if (!files.some((f) => f.rel === rel)) {
+      problems.push(`${rel}  'fetch'  a network exemption names a file that is gone; drop it`);
+    }
+  }
   if (problems.length) {
     console.error(`check-boundaries: ${problems.length} violation(s)\n  ${problems.join('\n  ')}`);
     process.exit(1);

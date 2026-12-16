@@ -28,8 +28,9 @@ export interface CuePlan {
 }
 
 const WRIGHTS = new Set(['wren', 'osric', 'hesper']);
-/** Boss defs (src/content/data/units.json). */
-const BOSSES = new Set(['maelstrom', 'engine']);
+/** Bosses that groan as they die (src/content/data/units.json). The Choir's singers sing out. */
+const BOSSES = new Set(['maelstrom', 'engine', 'dredger', 'anchor']);
+const SINGER = 'singer';
 
 /** At most this many of one sound in a group; the rest only thicken the first few. */
 const MAX_SAME = 3;
@@ -89,6 +90,10 @@ function unitPos(state: GameState, id: string): Coord | null {
   return u ? { x: u.x, y: u.y } : null;
 }
 
+function unitDef(state: GameState, id: string): string | null {
+  return (state.battle?.units.find((v) => v.id === id)?.def as string | undefined) ?? null;
+}
+
 /**
  * Plan the sounds for one group of events. `rand` (0..1) adds a small pitch wobble so repeated
  * sounds don't sound stamped.
@@ -104,6 +109,12 @@ export function planCues(
   let length = 0;
   let duck = 0;
 
+  // What the group is in the middle of: the Anchor's chain (its drag pushes and bumps), or the
+  // Choir's frost song (its ice and freezes, as against the Almanac's frost card).
+  let dragging = false;
+  let choirFrost = false;
+  /** Dug or frozen tiles so far in the group: they sweep along the attack. */
+  let tiles = 0;
   const wobble = (cents: number) => 2 ** (((rand() * 2 - 1) * cents) / 1200);
   const add = (
     sound: string,
@@ -206,7 +217,10 @@ export function planCues(
         add('siphon.feed', { at: e.at });
         break;
       case 'push':
-        add(e.cause === 'slide' ? 'ice.slide' : 'push.slide', { at: e.to, gain: 0.8 });
+        if (e.cause === 'drag') {
+          dragging = true;
+          add('chain.drag', { at: e.to, gain: 0.9 });
+        } else add(e.cause === 'slide' ? 'ice.slide' : 'push.slide', { at: e.to, gain: 0.8 });
         break;
       case 'pushResisted':
         add('push.resisted', { at: e.at });
@@ -216,6 +230,7 @@ export function planCues(
         break;
       case 'bump':
         add('bump.thud', { at: e.at });
+        if (dragging) add('chain.clank', { at: e.at, delay: 0.02, gain: 0.8 });
         ducks(0.3);
         break;
       case 'fall':
@@ -245,7 +260,10 @@ export function planCues(
           ducks(0.8);
         } else {
           add('death.drowned', { at: e.at });
-          if (BOSSES.has(e.def)) {
+          if (e.def === SINGER) {
+            add('choir.fall', { at: e.at });
+            ducks(0.6);
+          } else if (BOSSES.has(e.def)) {
             add('maelstrom.groan', { at: e.at, rate: 1.15 });
             ducks(0.9);
           }
@@ -271,13 +289,16 @@ export function planCues(
       }
       case 'freeze':
         add('frost.crystal', { at: e.at });
+        if (choirFrost && e.cause === 'frost') add('ice.crackle', { at: e.at, rate: 0.85 });
         break;
       case 'thaw':
         if (e.cause === 'roundEnd') add('thaw.drip', { at: e.at, gain: 0.7 });
         break;
       case 'tile':
         if (e.cause === 'flood') add('tile.flood', { at: e.at });
-        else if (e.cause === 'dig') add('tile.dig', { at: e.at });
+        else if (e.cause === 'dig') add('tile.dig', { at: e.at, delay: 0.08 * tiles++ });
+        else if (choirFrost && e.cause === 'frost')
+          add('ice.crackle', { at: e.at, gain: 0.8, delay: 0.2 + 0.07 * tiles++ });
         else add('frost.crystal', { at: e.at, gain: 0.55, rate: 0.8 });
         break;
       case 'wet': {
@@ -303,10 +324,28 @@ export function planCues(
       case 'intent':
         if (e.intent) add('intent.tick', { at: unitPos(state, e.unit), gain: 0.6 });
         break;
-      case 'attack':
-        add(ATTACK_SOUND[e.intent.kind], { at: e.tiles[0] ?? unitPos(state, e.unit) });
-        if (e.intent.kind === 'pull') ducks(0.8);
+      case 'attack': {
+        const at = e.tiles[0] ?? unitPos(state, e.unit);
+        const i = e.intent;
+        dragging = i.kind === 'line' && (i.drag ?? 0) > 0;
+        choirFrost = i.kind === 'flood' && i.frost === true;
+        if (dragging) {
+          // The Anchor's chain: cast from its edge (the first tile of the line).
+          add('chain.cast', { at });
+          ducks(0.5);
+        } else if (choirFrost) {
+          add('choir.frost', { at });
+          ducks(0.6);
+          hold(0.3);
+        } else if (i.kind === 'flood' && unitDef(state, e.unit) === SINGER) {
+          add('choir.swell', { at });
+          add('attack.flood', { at, delay: 0.25, gain: 0.7 });
+          ducks(0.6);
+          hold(0.3);
+        } else add(ATTACK_SOUND[i.kind], { at });
+        if (i.kind === 'pull') ducks(0.8);
         break;
+      }
       case 'attackSkipped':
         add('hit.armor', { at: unitPos(state, e.unit), gain: 0.4, rate: 1.5 });
         break;

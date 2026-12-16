@@ -67,7 +67,7 @@ import {
 } from './battle-model';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
-import { firstRunBattle, runLabel, sceneFor, tutorialMap } from './flow';
+import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 
 export interface BattleOptions {
@@ -423,24 +423,8 @@ export function createBattleScene(
     return events;
   }
 
-  /** The events that end a battle and fill its result panel (the HUD opens it on these). */
-  const END_EVENTS = new Set<GameEvent['type']>([
-    'battleWon',
-    'battleLost',
-    'glassRestored',
-    'coreGained',
-  ]);
-
-  function onSettled(s: GameState, skipped = false) {
+  function onSettled(s: GameState) {
     fastPlayback = false;
-    // A skip drops the groups not yet played, the battle's end among them: the HUD would never
-    // open its result panel and the battle would have no way on. Play just the end now.
-    const ended = s.battle?.phase === 'won' || s.battle?.phase === 'lost';
-    if (skipped && ended && !doc.querySelector('.sw-result')) {
-      const end = lastEvents.filter((e) => END_EVENTS.has(e.type));
-      ui.play(end, s);
-      audio.play(end, s);
-    }
     const h = history[history.length - 1];
     if (h) h.seconds = Math.round(playSeconds * 100) / 100;
     // The tutorial hears the dispatch's events now they have played (applySelection steps it).
@@ -672,6 +656,9 @@ export function createBattleScene(
     // A run's battle: the rules have already settled it into the run (reward, lost or won, and
     // the save holds that), so Continue opens the run scene on it.
     if (s.run) {
+      // The run ended with this battle: the slot is emptied now, not on the end screen, so a
+      // reload from here offers no Continue for a run that is over.
+      if (save && runOver(s)) discard(save);
       onward = { kind: 'run', state: s };
       return;
     }
@@ -733,7 +720,7 @@ export function createBattleScene(
 
   function exit(to: Exit) {
     if (to.kind === 'title') save?.flush();
-    if (save && to.kind !== 'title') writeSave(save, to.state);
+    if (save && to.kind !== 'title' && !runOver(to.state)) writeSave(save, to.state);
     opts.onExit?.(to);
   }
 

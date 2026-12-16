@@ -64,19 +64,19 @@
       "fullName": "The Dredger",
       "title": "Reedwater's boss",
       "lore": "A mill wheel the Drowned taught to dig.",
-      "tip": "It digs water toward the houses. Stand it in its own channel and bolt the water."
+      "tip": "Its dig turns ground to water, and in water it conducts. Bolt its channel."
     },
     "anchor": {
       "fullName": "The Anchor",
       "title": "Gale Cliffs' boss",
       "lore": "A ship's anchor that never let go of the cliff.",
-      "tip": "Its chain catches the first thing in line. Give it a Drowned to drag into itself."
+      "tip": "Its chain bites both ways along a row or column. Block each lane, best with a Drowned."
     },
     "singer": {
       "fullName": "Choir singer",
       "title": "Rime Fens' boss",
       "lore": "Three voices in the still pool, flood and frost by turns.",
-      "tip": "Water links the Choir. Bolt one while the pool joins them and the chain finds all three."
+      "tip": "Water links the singers: one bolt on their pool hits every singer in it. Strike before the frost."
     }
   },
   "weather": {
@@ -291,5 +291,33 @@
     "manual": "Select the text to copy it.",
     "retry": "Play it again",
     "done": "Today is logged. A new squall blows in at midnight UTC."
+  },
+  "ui": {
+    "endTurn": {
+      "skip": "Skip the playback",
+      "confirm": "Confirm end turn"
+    },
+    "tags": {
+      "conducts": {
+        "label": "Conducts in water",
+        "tip": "In water, your chains run through it. Bolt the water to reach it."
+      },
+      "chain": {
+        "label": "Chain",
+        "tip": "Drags the first unit or house in line back toward it."
+      },
+      "frost": {
+        "label": "Frost",
+        "tip": "Even turns: water in its 2×2 turns to ice, and anyone in it freezes."
+      },
+      "still": {
+        "label": "Never moves",
+        "tip": "Can't be moved. Move everything else."
+      },
+      "wounded": {
+        "label": "Wounded",
+        "tip": "At half health or less, its attack grows."
+      }
+    }
   }
 }
