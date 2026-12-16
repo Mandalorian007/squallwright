@@ -252,4 +252,3 @@ describe('per-row warm-up', () => {
     expect(units?.warmupMs).toBeGreaterThanOrEqual(7500);
   });
 });
-
