@@ -140,4 +140,9 @@ Other lanes are building rules, content, controller and every view layer in para
 1. **hud: deploy.** The HUD's End turn is disabled outside the player phase, so it can't confirm a deploy. Until it raises `endTurn` in deploy, with a "Begin" label, the scene shows its own Begin button (testid `begin`) at the foot of the board. Then I'll delete mine.
 2. **hud:** expose `openPause()` on HudLayer. For now, the scene clicks `.sw-turn button[aria-label="Pause"]` for Escape, Back and backgrounding.
 3. **PM (engine.ts):** add `Escape` to the input's `globalKeys`. A focused button currently swallows Escape. The workaround is that the scene blurs a HUD button after a pointer click (`detail > 0`, outside panels).
-4. **hud:** D-021 says the HUD saves the Drowned-act speed, but `speed` is a plain `let` in hud.ts that resets to 1 on reload. The scene keeps it for the session and calls `setSpeed` on enter.
+4. ~~hud: speed not saved~~. This is resolved by the HUD follow-up (2862e7c), which I merged.
+
+**Follow-up after 2862e7c**
+- The scene reads `hud.speed` once at battle start. `{kind:'speed'}` only changes the playback pace, and the session speed setting is gone.
+- `continue` after a loss now goes to the title (the run is over and the save is discarded), not to a retry. A lost situation (dev) still retries.
+- Gate: `pnpm check` (328 tests), `pnpm build` (check-dist ok), and e2e battle + smoke + mobile (31 passed). The bot battle on seed 5 was won in 27.0 s.
