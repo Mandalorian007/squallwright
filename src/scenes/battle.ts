@@ -88,8 +88,6 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
   readonly probe: BattleProbe;
 }
 
-/** The "Drowned act" playback speed (D-014: 2× in pause), kept for the session; the HUD saves it. */
-let drownedSpeed: 1 | 2 = 1;
 /**
  * The Drowned turn plays a little brisker than the player's own actions, to keep it inside
  * D-014's 2-4 s (measured with the real rules: 2.0-5.3 s at 1×, so about 1.5-3.8 s at this pace).
@@ -171,6 +169,8 @@ export function createBattleScene(
   const latency = { handler: [] as number[], frame: [] as number[] };
   let pendingFrameMark: number | null = null;
   let playSeconds = 0;
+  /** The Drowned-act playback speed: the HUD saves it; read once at battle start (D-021). */
+  let drownedSpeed: 1 | 2 = 1;
 
   const state = () => controller.state;
   const legal = () => controller.legal();
@@ -495,11 +495,14 @@ export function createBattleScene(
     const lastOfM1 = won && m1Place(content, s) !== null && next === null;
     // The run is over (lost, or M1 done): nothing to continue.
     if (save && (!won || lastOfM1)) discard(save);
+    // Continue: a win goes on to the next M1 map (its reward, the glass refill, is in the state),
+    // or to the title after the last. A loss ends the run: the title. A lost situation (dev)
+    // retries.
     onward = next
       ? { kind: 'next', state: next }
-      : won
-        ? { kind: 'title' }
-        : { kind: 'restart', state: restartState() };
+      : !won && situation
+        ? { kind: 'restart', state: restartState() }
+        : { kind: 'title' };
   }
 
   function exit(to: Exit) {
@@ -562,7 +565,7 @@ export function createBattleScene(
       fx = DEPS.createFx(ctx, render);
       audio = DEPS.createAudio(ctx);
       ui = DEPS.createUi(ctx, { audio });
-      ui.setSpeed(drownedSpeed);
+      drownedSpeed = ui.speed;
       queue = new EventQueue({
         players: [render, fx, ui, audio],
         onBusy: (b) => {
