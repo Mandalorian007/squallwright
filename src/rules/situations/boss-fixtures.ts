@@ -69,7 +69,8 @@ const house = (x: number, y: number): Partial<GameEvent> => ({ type: 'houseHit',
  * y4  g g h g G g      house (2,4), G Osric (4,4)
  * y5  g g g g g g
  *
- * The Dredger telegraphs a line south for 1 that digs: (2,3), the house at (2,4), (2,5).
+ * The Dredger telegraphs its content line (4 long) south for 1 that digs: (2,3), the house at
+ * (2,4), (2,5); the fourth tile is off this 6x6 board.
  */
 const dredger: Situation = {
   id: 101,
@@ -82,7 +83,7 @@ const dredger: Situation = {
     S(0, 2),
     F(2, 1),
     G(4, 4),
-    unit('D', 'dredger', 2, 2, { kind: 'line', dir: 'S', length: 3, damage: 1, dig: true }),
+    unit('D', 'dredger', 2, 2, { kind: 'line', dir: 'S', length: 4, damage: 1, dig: true }),
     unit('B', 'beetle', 4, 2, { kind: 'melee', dx: 1, dy: 0, damage: 1 }),
   ],
   spawns: [],
