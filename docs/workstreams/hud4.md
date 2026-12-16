@@ -43,3 +43,38 @@ Mid-lane change (coordinator): bosstune's Anchor throws its chain both ways alon
 - **Tutorial:** `src/game/tutorial/cues.ts` has its own `intentTiles` that ignores a size-2 unit's line origin and the two-way chain. It should use the rules' `intentTiles`.
 - **board3:** a two-way chain should read as two chains from the Anchor's two edges; worth a cold look at 667×375.
 - **Merge note:** I merged `ws/bosstune` into `ws/hud4` early to match the new Anchor. The only conflict was the Anchor's `text.units` tip; mine wins (two-way wording).
+
+## 2026-12-16 · critic3 pass · Branch: ws/hud4 · Base: main b4183a1 · Port: 5458
+
+1. **P1-1 forecast vs Undo/Rewind (landscape).** `layout.ts` now sizes the forecast band from the spare height (30 to 56 px) instead of a fixed height. The forecast text is clamped to 4 lines and clipped, so it can never run under the Undo and Rewind row. The end rect is taller when there is room. Selectors are unchanged, so tap4's keepouts still read the same nodes.
+2. **P1-2 inspect over Almanac/glass.** In landscape and the rail layouts, the inspect card always sits under the storm-glass and shrinks to fit (no more "cover the rail top" fallback). It passes taps through, and the next pointerdown anywhere closes it (`battle.ts` onDown).
+3. **P1-3 help line 13 vs 14 px: kept 13.** I measured the readout with a long two-sentence help line. At 14 px it needs 45–46 px in a 44 px rect at both 844×390 (301 px wide) and 667×375 (237 px wide), so 14 px only fits by growing the readout rect. Portrait stays at 15 px.
+4. **P2-4 deploy.** A deploy tap dispatches at once (no arm-then-confirm). With a wright picked, the panel says "Tap a lit tile to place Wren" and hides Move and the abilities. The help line names the wright. A miss reads "Wren can't start there. Tap a lit tile." The first-battle cue (`text.tutorial.deploy`) is now "Guard the houses: tap a wright, then a lit tile, then Begin."
+5. **P2-5 no target.** A disabled ability shows what it needs (`abilityNeed`, e.g. Rime "Needs a unit or water next to her", Bolt "Needs a target in a line within 4"), in the button, its aria-label and the miss note ("… Move first." while she still can).
+6. **P2-6 portrait truncation.**
+   - Ability text wraps to two lines (with gap 0 and a tighter head).
+   - The Almanac short line is a 2-line clamp.
+   - `fitRail` now sheds Almanac lines in portrait too, so a squeezed short line drops cleanly instead of showing half a line.
+7. **P2-7 card ↔ figure.**
+   - The ability panel carries the wright's colour as a left band (`data-wright`, `--sw-wright`).
+   - "Wren:" heads the panel's who-line.
+   - Every flow hint starts with the wright's name.
+8. **P3-8 undo warning.** While an ability waits on Confirm, the button reads "Confirm / Can't undo", and the aria-label says Rewind turn still works. Moves don't show it.
+9. **P3-9 copy.**
+   - The loss modal's button reads "See the run".
+   - The modal's "Glass lost" is now "Houses hit", matching the run screens.
+   - The chasm keeps its design.md name, with text that says it is the open sea.
+   - The deploy Almanac reads "None yet / Starts turn 1" (no more "NO CARD / YET" or an orphaned "1").
+   - Daily "Houses untouched".
+10. **P3-10 run screens.** `?scene=run` reward, second region, won and lost at 667×375 and reward at 360×780 all checked. Continue has no second line in the button: "Next: battle 2 of 3" sits beside it, with nothing clipped. Their "houses hit" agrees with the modal now. No change (src/scenes/run is not this lane's).
+
+**Tests:**
+- `hud-bounds.spec.ts` adds 360×780 and a new test at every viewport. It checks that the forecast stays off Undo and Rewind with each wright picked, and that no forecast, ability or Almanac text is clipped. It also checks that an inspect card (tile and unit) stays off the Almanac and glass and passes taps through.
+- `hud4.spec.ts` adds two battle-scene tests at 844×390, 667×375, 390×844 and 360×780: deploy by tap-wright-then-tile, and a real inspect that leaves the Almanac and glass in sight and closes on the next tap.
+- Unit tests were updated for the new copy.
+
+Screenshots (git-ignored) are in `docs/design/screens/local/hud4/`.
+
+### Requests
+- **units4:** done on main (identity discs, merged into ws/hud4). The HUD band uses the same `WRIGHT_COLOR`, so card, panel and disc agree.
+- **PM:** main's "Landscape help line" entry already fixes 13 px and agrees with 3. Still to log: the loss button reads "See the run"; the modal says "Houses hit", as the run screens do; deploy places on one tap.

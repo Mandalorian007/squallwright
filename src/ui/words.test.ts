@@ -373,7 +373,7 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     houses[0]!.hits = 2;
     const p = resultPanel('won', 'survived', b, run('reward'), 1);
     expect(stat(p, 'Houses standing')).toBe(`${houses.length} / ${houses.length}`);
-    expect(stat(p, 'Glass lost')).toBe('2');
+    expect(stat(p, 'Houses hit')).toBe('2');
     expect(stat(p, 'Glass left')).toBe('5 / 7');
     expect(p.foot).toBe('Saved. A good place to stop.');
     expect(p.go).toBe('Continue');
@@ -399,7 +399,7 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     expect(won.go).toBe('Continue');
     const lost = resultPanel('lost', 'wrightsDown', battle({ kind: 'final' }), run('lost'), 0);
     expect(lost.foot).toBe('The run ends here.');
-    expect(lost.go).toBe('Continue');
+    expect(lost.go).toBe('See the run');
   });
 
   it('claims "Saved" only for a standard run that goes on', () => {

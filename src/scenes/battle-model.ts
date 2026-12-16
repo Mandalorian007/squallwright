@@ -205,7 +205,8 @@ export function resolveTap(
   const own = there?.side === 'wright' ? there : undefined;
 
   const act = (action: Action, after: Selection): TapResult =>
-    device === 'touch' && !sameAction(sel.armed, action)
+    // A deploy places a wright at once: it is undone by placing again, and Begin is the commit.
+    device === 'touch' && action.type !== 'deploy' && !sameAction(sel.armed, action)
       ? { kind: 'arm', sel: { ...sel, armed: action }, action }
       : { kind: 'dispatch', action, sel: after };
 
@@ -335,12 +336,14 @@ export function flowHint(
   const moves = reachOf(legal, sel.unit).length > 0;
   const abilities = abilitiesOf(legal, sel.unit);
   const one = abilities.length === 1 ? nameOf(abilities[0]!) : null;
+  // The line names who it is about, so it ties to the lit figure and its card (hud4).
+  const who = `${wrightOf(sel.unit)}: ${tap.toLowerCase()}`;
   if (moves) {
-    if (abilities.length === 0) return `${tap} a lit tile to move.`;
-    return `${tap} a lit tile to move, or ${one ?? 'an ability'} to act here.`;
+    if (abilities.length === 0) return `${who} a lit tile to move.`;
+    return `${who} a lit tile to move, or ${one ?? 'an ability'} to act here.`;
   }
-  if (abilities.length > 1) return 'Pick an ability to act.';
-  if (abilities.length === 1) return `${tap} ${one} to aim it.`;
+  if (abilities.length > 1) return `${wrightOf(sel.unit)}: pick an ability to act.`;
+  if (abilities.length === 1) return `${who} ${one} to aim it.`;
   // Nothing left for this one (it acted, it froze, nothing in reach): name who is next.
   return ready.length > 0
     ? `${tap} ${nameList(ready, wrightOf)} next.`

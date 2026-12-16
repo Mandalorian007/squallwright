@@ -234,7 +234,7 @@
     ]
   },
   "tutorial": {
-    "deploy": "Guard the houses until the storm passes: swap wrights, then tap Begin.",
+    "deploy": "Guard the houses: tap a wright, then a lit tile, then Begin.",
     "selectWright": "Tap a wright to see where they can go.",
     "move": "Tap a lit tile to move, or an ability to act here.",
     "ability": "Pick an ability, then tap a marked tile to see what happens.",
@@ -278,7 +278,7 @@
     "labels": {
       "turns": "Turns",
       "glass": "Glass",
-      "houses": "Houses saved",
+      "houses": "Houses untouched",
       "kills": "Drowned sunk",
       "streak": "Streak",
       "best": "Best",

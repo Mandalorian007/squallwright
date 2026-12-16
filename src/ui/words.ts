@@ -80,6 +80,20 @@ export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEnt
   ABILITY_IDS.map((id) => [id, CONTENT.abilities[id]?.action || ABILITY_NAME[id]]),
 ) as Record<AbilityId, string>;
 
+/**
+ * What an ability needs to have a target, for a button with none (hud4: "No target from here"
+ * said nothing of range). Fits two lines of the narrowest ability button.
+ */
+const ABILITY_NEEDS: Readonly<Record<string, string>> = {
+  bolt: 'Needs a target in a line within 4',
+  gust: 'Needs a tile ahead to push into',
+  draft: 'Needs a unit 2 to 3 tiles away in a line',
+  rime: 'Needs a unit or water next to her',
+};
+export function abilityNeed(a: AbilityId): string {
+  return ABILITY_NEEDS[a] ?? 'No target from here';
+}
+
 const UPGRADE_IDS = Object.keys(CONTENT.upgrades) as UpgradeId[];
 
 export const UPGRADE_NAME: Readonly<Record<UpgradeId, string>> = Object.fromEntries(
@@ -400,7 +414,7 @@ export function tileWords(t: Tile): { name: string; text: string } {
     case 'chasm':
       return {
         name: 'Chasm',
-        text: 'Anything pushed in falls to the sea, except bosses and fliers.',
+        text: 'A gap down to the open sea. Anything pushed in sinks, except bosses and fliers.',
       };
     case 'rock':
       return { name: 'Rock', text: 'Blocks. A unit pushed into it takes 1.' };
@@ -784,7 +798,8 @@ export function resultPanel(
   }
   const lost = b.stats.housesHit;
   const stats: ResultStat[] = [
-    { label: 'Glass lost', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
+    // "Houses hit", as the run's own totals say it (hud4): each hit is one mark of glass lost.
+    { label: 'Houses hit', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
     {
       label: 'Glass left',
       value: `${run ? run.glass : b.glass} / ${run ? run.glassMax : b.glassMax}`,
@@ -820,9 +835,9 @@ export function resultPanel(
       : standard && outcome === 'won'
         ? 'Saved. A good place to stop.'
         : null;
-  // One word on the way out everywhere (the e2e suites and the daily card find it by name); the
-  // foot line is what says where it leads.
-  const go = 'Continue';
+  // One word on the way out (the e2e suites and the daily card find it by name); the foot line
+  // says where it leads. A lost run's way out leads to its summary, and says so (hud4).
+  const go = standard && run?.stage === 'lost' ? 'See the run' : 'Continue';
   return { ...words, stats, good, foot, go };
 }
 

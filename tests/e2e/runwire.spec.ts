@@ -55,7 +55,7 @@ async function botBattle(page: Page): Promise<GameState> {
     { timeout: 200_000, polling: 100 },
   );
   const end = (await battleState(page))!;
-  const go = page.locator('.sw-panel').getByRole('button', { name: 'Continue' });
+  const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
   await expect(go).toBeVisible({ timeout: 20_000 });
   await go.click();
   await expect(screen(page, 'run')).toBeAttached();
@@ -351,7 +351,7 @@ test.describe('a run that ends in battle (844×390)', () => {
     // Lost again, and Continue still opens the run's end screen; the slot stays empty after it.
     await page.evaluate((s) => (window as unknown as Win).__sw.keep(s), stand);
     await loseFromSave(page);
-    const go = page.locator('.sw-panel').getByRole('button', { name: 'Continue' });
+    const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
     await expect(go).toBeVisible({ timeout: 20_000 });
     await go.click();
     await expect(tid(page, 'run-lost')).toBeVisible();

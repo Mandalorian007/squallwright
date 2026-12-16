@@ -173,7 +173,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     await tap(page, ability(page, 'Bolt'));
     await tapTile(page, 2, 3);
     expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
-    await expect(confirm(page)).toHaveAttribute('aria-label', 'Confirm Bolt');
+    await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. Can’t undo/);
     await shot(page, 'input2/05-target-waiting');
     await tap(page, confirm(page));
     await idle(page);
@@ -400,7 +400,7 @@ for (const [w, h] of [
       await expectCommandRow(page);
       await tapTile(page, 2, 3);
       expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
-      await expect(confirm(page)).toHaveAttribute('aria-label', 'Confirm Bolt');
+      await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. Can’t undo/);
       await expectCommandRow(page);
       await shot(page, `input3/${w}x${h}-05-target-waiting`);
       await tap(page, confirm(page));
