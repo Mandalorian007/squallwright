@@ -909,11 +909,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       cardKey = key;
       setGlyph(almGlyph, c?.kind ?? null);
     }
-    text(almName, c ? WEATHER_NAME[c.kind] : 'No card');
-    text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'Drawn each turn');
+    // Before turn 1 (deploy) there is no card yet: one line says when the first comes.
+    text(almName, c ? WEATHER_NAME[c.kind] : 'No card yet');
+    text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'First draw at turn 1');
     text(almFx, c ? weatherEffect(c) : 'The Almanac draws at the start of each turn.');
-    text(almShort, c ? weatherShort(c) : 'Drawn each turn.');
-    text(almNext, `Next: ${nextCardLine(c, b.almanac.wideNext)}`);
+    text(almShort, c ? weatherShort(c) : '');
+    show(almShort, !!c);
+    text(almNext, c ? `Next: ${nextCardLine(c, b.almanac.wideNext)}` : '');
+    show(almNext, !!c);
     attr(
       almanac,
       'aria-label',
