@@ -107,9 +107,10 @@ function upright(cx: number, cy: number, len: number, w: number, a: number, t = 
 
 /** A target glyph in the XY plane: a ring of radius `r` and four ticks, strokes `w` wide. */
 function targetGlyph(r: number, w: number): Geometry {
-  const ring = transformGeometry(torus({ radius: r, tube: w / 2, segments: [6, 32] }), [
-    1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0,
-  ]);
+  const ring = transformGeometry(
+    torus({ radius: r, tube: w / 2, segments: [6, 32] }),
+    [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0],
+  );
   const t = 0.11;
   return mergeGeometry(
     ring,
