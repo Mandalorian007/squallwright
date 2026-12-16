@@ -12,6 +12,7 @@ import { loadContent, type UiTagId } from '../content';
 import { WRIGHT_PALETTE } from '../game/palette';
 import { isWounded } from '../rules/bosses';
 import { attackUnit } from '../rules/drowned';
+import { opposite } from '../rules/geom';
 import { BattleOver, cloneBattle } from '../rules/state';
 import type {
   AbilityId,
@@ -110,6 +111,12 @@ export function unitShort(def: string): string {
     .replace(/^The /, 'the ')
     .replace(/^Brine /, '')
     .toLowerCase();
+}
+
+/** A boss that ice can't hold says so (the Anchor, the Engine); null for the rest. */
+export function coldNote(def: string): string | null {
+  const d = CONTENT.units[def];
+  return d?.boss && d.freezable === false ? 'It can’t be frozen.' : null;
 }
 
 /** Is this unit def a boss (the region bosses, the Maelstrom and the Engine)? */
@@ -350,7 +357,13 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
     case 'pull':
       return 'Eats every unit in the ring around it.';
     case 'line': {
-      if (intent.drag) return chainWords(b, u, intent, attackOutcome(b, u, intent));
+      if (intent.drag) {
+        if (!intent.both) return chainWords(b, u, intent.dir, attackOutcome(b, u, intent));
+        // Thrown both ways: one clause per end, each read on the board the first one leaves.
+        return chainOutcomes(b, u, intent)
+          .map((o) => chainWords(b, u, o.dir, o.ev))
+          .join(' ');
+      }
       if (intent.dig) {
         const lead = `Digs the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it into water`;
         const hit = hitParts(b, attackOutcome(b, u, intent), u);
@@ -381,6 +394,34 @@ export function attackOutcome(b: BattleState, u: Unit, intent: Intent): GameEven
     if (!(e instanceof BattleOver)) throw e;
   }
   return ctx.ev;
+}
+
+/**
+ * A chain thrown both ways, one end at a time as the rules resolve it (`dir` first, then the
+ * opposite end, on the board the first left), each end's events apart.
+ */
+function chainOutcomes(
+  b: BattleState,
+  u: Unit,
+  intent: Extract<Intent, { kind: 'line' }>,
+): { dir: Dir; ev: GameEvent[] }[] {
+  const s = cloneBattle(b);
+  const out: { dir: Dir; ev: GameEvent[] }[] = [];
+  for (const dir of [intent.dir, opposite(intent.dir)]) {
+    const me = s.units.find((x) => x.id === u.id);
+    if (!me) break;
+    me.intent = { ...intent, dir, both: false };
+    const ctx = { c: CONTENT, s, ev: [] as GameEvent[] };
+    try {
+      attackUnit(ctx, me);
+    } catch (e) {
+      if (!(e instanceof BattleOver)) throw e;
+      out.push({ dir, ev: ctx.ev });
+      break;
+    }
+    out.push({ dir, ev: ctx.ev });
+  }
+  return out;
 }
 
 /** A unit by id in a sentence: "Osric", "the beetle", "the Anchor". */
@@ -417,13 +458,8 @@ function hitParts(b: BattleState, ev: readonly GameEvent[], self: Unit | null): 
 }
 
 /** The Anchor's chain: what it catches first, and where that ends up. */
-function chainWords(
-  b: BattleState,
-  u: Unit,
-  intent: Extract<Intent, { kind: 'line' }>,
-  ev: readonly GameEvent[],
-): string {
-  const lead = `Chain ${DIR_WORD[intent.dir]}`;
+function chainWords(b: BattleState, u: Unit, dir: Dir, ev: readonly GameEvent[]): string {
+  const lead = `Chain ${DIR_WORD[dir]}`;
   if (ev.some((e) => e.type === 'houseHit')) return `${lead}: catches a house. 1 house hit.`;
   const caught = ev.find(
     (e): e is Extract<GameEvent, { unit: string }> =>

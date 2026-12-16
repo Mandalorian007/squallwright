@@ -5,6 +5,7 @@ import { battleOf } from './testing';
 import {
   ABILITY_NAME,
   bandLabel,
+  coldNote,
   drownedNote,
   END_ARIA,
   healthWords,
@@ -145,6 +146,28 @@ describe('boss words', () => {
     expect(words).toMatch(/^Chain east: drags Wren 2 tiles/);
   });
 
+  it('a chain thrown both ways reads each end, in the order the rules resolve them', () => {
+    const intent = {
+      kind: 'line',
+      dir: 'E',
+      length: 4,
+      damage: 1,
+      dig: false,
+      drag: 2,
+      both: true,
+    } as const;
+    const b = board([
+      { id: 'a', def: 'anchor', x: 3, y: 4, intent },
+      { id: 'w', def: 'wren', x: 7, y: 4 },
+    ]);
+    const words = intentWords(b, b.units[0]!, intent);
+    expect(words).toMatch(
+      /^Chain east: drags Wren 2 tiles.*Wren takes 1\. Chain west: catches nothing\.$/,
+    );
+    expect(coldNote('anchor')).toBe('It can’t be frozen.');
+    expect(coldNote('dredger')).toBeNull();
+  });
+
   it('the Dredger’s dig names the tiles it turns to water and who it hits', () => {
     const intent = { kind: 'line', dir: 'S', length: 4, damage: 1, dig: true } as const;
     const b = board([
@@ -192,7 +215,7 @@ describe('boss words', () => {
     expect(unitTags(d)).toEqual(['conducts']);
     expect(unitTags(a)).toEqual(['chain', 'still']);
     expect(unitTags(s)).toEqual(['conducts', 'frost', 'still']);
-    a.hp = 6;
+    a.hp = 8;
     expect(unitTags(a)).toEqual(['wounded', 'chain', 'still']);
     s.hp = 1;
     expect(unitTags(s)).not.toContain('wounded');
@@ -207,9 +230,9 @@ describe('boss words', () => {
       { id: 's', def: 'singer', x: 0, y: 6 },
     ]);
     const [a, s] = b.units as [Unit, Unit];
-    expect(healthWords(a).text).toBe('12 / 12 health · wounded at 6');
-    a.hp = 6;
-    expect(healthWords(a)).toMatchObject({ wounded: true, text: '6 / 12 health · wounded' });
+    expect(healthWords(a).text).toBe('16 / 16 health · wounded at 8');
+    a.hp = 8;
+    expect(healthWords(a)).toMatchObject({ wounded: true, text: '8 / 16 health · wounded' });
     expect(healthWords(s)).toMatchObject({ woundedAt: null, text: '8 / 8 health' });
     expect(woundedWords('anchor')).toMatch(/drags 1 tile further/);
     expect(woundedWords('singer')).toBeNull();

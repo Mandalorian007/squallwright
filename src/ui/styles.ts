@@ -298,6 +298,9 @@ ${PL} .sw-insp { padding: 5px 6px; gap: 2px; }
 ${PL} .sw-insp__name { font-size: 15px; }
 ${PL} .sw-insp__meta { font-size: 11px; line-height: 1.2; }
 ${PL} .sw-insp__line { font-size: 11px; line-height: 1.25; }
+${PL} .sw-insp__line[data-tip] { display: none; }
+${PL} .sw-insp__tags { gap: 3px; }
+${PL} .sw-insp__tag { font-size: 10px; padding: 2px 5px; }
 
 /* ---- Panels (pushed on ctx.ui.stack) ---- */
 .sw-panel { font-family: var(--sw-font-body); color: var(--sw-bone); display: flex; flex-direction: column; gap: 10px;

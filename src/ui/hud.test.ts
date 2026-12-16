@@ -98,24 +98,25 @@ describe('HUD', () => {
           def: 'anchor',
           x: 4,
           y: 4,
-          hp: 6,
-          intent: { kind: 'line', dir: 'W', length: 4, damage: 0, dig: false, drag: 3 },
+          hp: 8,
+          intent: { kind: 'line', dir: 'N', length: 4, damage: 1, dig: false, drag: 3, both: true },
         },
       ],
     } as (typeof SITUATIONS)[number]);
     const s: GameState = { ...state, battle: b };
     hud.sync(s);
     hud.inspect({ kind: 'unit', unit: 'a', x: 4, y: 4 }, s);
-    expect(q('.sw-insp__meta')?.textContent).toContain('Boss · 6 / 12 health · wounded');
+    expect(q('.sw-insp__meta')?.textContent).toContain('Boss · 8 / 16 health · wounded');
     const hp = q('.sw-insp__hp');
     expect(hp?.hidden).toBe(false);
-    expect(hp?.getAttribute('aria-valuenow')).toBe('6');
+    expect(hp?.getAttribute('aria-valuenow')).toBe('8');
     expect(hp?.hasAttribute('data-wounded')).toBe(true);
-    expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(12);
+    expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(16);
     const tags = [...document.querySelectorAll('.sw-insp__tag')].map((t) => t.textContent);
     expect(tags).toEqual(['Wounded', 'Chain', 'Never moves']);
     expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/half health/);
-    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(/^Chain west:/);
+    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(/^Chain north: .* Chain south: /);
+    expect(document.body.textContent).toContain('It can’t be frozen.');
     hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
     expect(q('.sw-insp__hp')?.hidden).toBe(true);
     expect(q('.sw-insp__tags')?.hidden).toBe(true);

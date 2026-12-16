@@ -40,6 +40,7 @@ import {
   ABILITY_SHORT,
   ABILITY_TEXT,
   bandLabel,
+  coldNote,
   drownedNote,
   END_ARIA,
   healthWords,
@@ -1363,7 +1364,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       show(insp, false);
       return;
     }
-    const lines: { text: string; intent?: boolean; upgrade?: boolean; tag?: boolean }[] = [];
+    // `tag`: a boss rule, in muted words. `tip`: a chip's meaning spelled out, dropped where the
+    // card has no room (phone landscape), where the chip itself names it.
+    const lines: {
+      text: string;
+      intent?: boolean;
+      upgrade?: boolean;
+      tag?: boolean;
+      tip?: boolean;
+    }[] = [];
     let tags: readonly UiTagId[] = [];
     attr(insp, 'data-wright', null);
     show(inspHp, false);
@@ -1398,8 +1407,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           if (t === 'wounded') {
             const w = woundedWords(u.def);
             if (w) lines.push({ text: w, tag: true });
-          } else lines.push({ text: tagWords(t).tip, tag: true });
+          } else lines.push({ text: tagWords(t).tip, tag: true, tip: true });
         }
+        const cold = coldNote(u.def);
+        if (cold) lines.push({ text: cold, tag: true });
         const note = drownedNote(u.def);
         if (note) lines.push({ text: note });
       }
@@ -1433,6 +1444,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             'data-intent': l.intent ? '' : null,
             'data-upgrade': l.upgrade ? '' : null,
             'data-tag': l.tag ? '' : null,
+            'data-tip': l.tip ? '' : null,
           },
           l.text,
         ),
