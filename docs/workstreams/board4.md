@@ -135,3 +135,56 @@ means a hit, an orange ground mark means a spawn, the striped line is the weathe
 
 None in the final diff. My `&hand=1` edit to src/scenes/dev/maps.ts was superseded by main's
 identical feature and resolved to main's version in the merge.
+
+### Tap flash (PM ask, from input3's "no silent taps")
+
+`BoardView.tapFlash?(tile, kind)` is a new optional method in src/game/view.ts, implemented in
+render. It flashes the tapped tile for 0.35 s as a hairline that grows a little while it fades,
+over a faint fill. It allocates nothing per frame. The colour depends on the tap:
+- `'refused'`: soft, unlit bone;
+- `'move'`: the muted bone used for move paths, unlit;
+- `'ability'`: the charge hairline, at soft glow that fades out.
+
+### Dev fixture for units3 (PM ask)
+
+`?scene=board&xray` (implies `&fixture`; add `&clean` to hide the panel) adds two beetles to the
+hand-built board. One stands at (5,5), right behind the house at (6,6) from the camera. The
+other stands in water at (2,6). It is a standing target for an e2e screenshot that guards the
+see-through silhouettes. Dev-only, like the rest of the board scene.
+
+### Requests
+
+- **readout:** overlays now draw "-N" above your HP plate, centred on the unit's x, and no longer
+  draw their own blinking pips. Please keep the plate's lost-pip blink, since it is now the only
+  pip blink. The number does not hide while see-through is held yet; if you expose that state
+  (or the plate's visibility) on render, I will follow it.
+- **input3 / battle.ts:** on touch, the first tap on an ability tile is shown only through the
+  preview (the strike brackets). A first tap on a move tile is shown through the path and the end
+  hairline. Calling `render.hover(armedTile)` on the first tap (and `hover(null)` on cancel) would
+  also give the tile the crisp hover outline on phones.
+- **input3 / battle.ts:** call `render.tapFlash?.(tile, kind)` on every board tap: `'refused'` when
+  the tap is not legal, `'move'` / `'ability'` when it arms or commits one. view.ts gained only
+  this optional method.
+- **clarity (howto.ts SVG cards):** the board's shapes changed, so the cards diverge:
+  - spawns are now a square ground plate with rising chevrons (the card draws an ellipse ring and
+    a dot);
+  - frost bands carry flakes and squall marks carry an upright bolt;
+  - chain pass-over tiles are three dim links;
+  - move range is unlit slate with a bone hairline, and ability range is charge hairlines;
+  - the selected wright has a bone ring under its feet.
+- **fx:** fog reads cold. Make it a grey, matte sheet (no rime tint). Keep rain particles inside
+  the board rect.
+- **units3:** `setFade` for units under the aimed preview is still open from units2.
+
+### Decision text (for the PM)
+
+> D-board4: Selection uses two layers that are never drawn together. Move range is unlit slate
+> with a bone hairline. Ability range is charge hairlines over a faint charge fill. The selected
+> wright gets an unlit bone ring and a tile hairline, never a glowing bracket. In an aimed
+> preview, the struck tile is the only bright mark. Each unit that loses HP shows an upright
+> "-N" (charge on Drowned, signal on wrights) above its HP plate, and a kill shows a charge
+> cross. Push, path and ghost marks are unlit bone. On the board, an orange ring means a hit, an
+> orange ground mark with chevrons means a spawn, and a striped band with its own sign (drops,
+> flakes, arrows, bolt) is the weather.
+
+GPU timing: not measured in this lane.

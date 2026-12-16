@@ -722,6 +722,10 @@ export function createRender(ctx: SwCtx): BoardView {
       overlays.hoverTile = tile;
     },
 
+    tapFlash(tile, kind): void {
+      overlays.tapFlash(tile.x, tile.y, kind);
+    },
+
     showPreview(preview: Preview | null): void {
       overlays.setPreview(preview);
     },

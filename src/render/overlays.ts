@@ -123,6 +123,12 @@ interface Mark {
   direct?: Mesh;
 }
 
+/** What a board tap did: refused, or accepted as a move or an ability target. */
+export type TapKind = 'refused' | 'move' | 'ability';
+
+/** How long a tap flash lasts, seconds. */
+const FLASH_S = 0.35;
+
 export interface Selection {
   unit: string;
   reach: readonly Coord[];
@@ -131,6 +137,13 @@ export interface Selection {
 
 export class Overlays {
   hoverTile: Coord | null = null;
+  /** The last board tap's flash (input3: no silent taps). `flashAt` < 0: start on next draw. */
+  private flashX = 0;
+  private flashY = 0;
+  private flashKind: TapKind | null = null;
+  private flashAt = -1;
+  private readonly flashC: [number, number, number, number] = [0, 0, 0, 0];
+  private readonly flashFill: [number, number, number, number] = [0, 0, 0, 0];
   sel: Selection | null = null;
   private marks: Mark[] = [];
   /** House tiles a preview hits (their windows dim in the preview). */
@@ -263,7 +276,43 @@ export class Overlays {
         );
       } else this.flat(d, 'thinFrame', h.x, h.y, C.hover, 0, 0.96, 0.004);
     }
+    this.flash(d, time);
     this.cue(d, time);
+  }
+
+  /** Flash the tile a tap landed on: refused taps soft bone, accepted ones the mode's colour. */
+  tapFlash(x: number, y: number, kind: TapKind): void {
+    this.flashX = x;
+    this.flashY = y;
+    this.flashKind = kind;
+    this.flashAt = -1;
+  }
+
+  private flash(d: Drawer, time: number): void {
+    const k = this.flashKind;
+    if (!k || !this.model.tile(this.flashX, this.flashY)) return;
+    if (this.flashAt < 0) this.flashAt = time;
+    const t = (time - this.flashAt) / FLASH_S;
+    if (t >= 1) {
+      this.flashKind = null;
+      return;
+    }
+    const fade = (1 - t) * (1 - t);
+    const src = k === 'ability' ? C.aim : k === 'move' ? C.path : C.hover;
+    const c = this.flashC;
+    const f = this.flashFill;
+    for (let i = 0; i < 3; i++) {
+      c[i] = src[i]!;
+      f[i] = src[i]!;
+    }
+    c[3] = src[3]! * fade;
+    // A refused tap is the softest: a faint fill under the outline, never a flood.
+    f[3] = (k === 'refused' ? 0.1 : 0.16) * fade;
+    const e = k === 'ability' ? GLOW.chargeSoft * fade : 0;
+    // The outline grows a touch as it fades, so the eye catches the spot.
+    const s = 0.9 + 0.1 * t;
+    this.flat(d, 'quad', this.flashX, this.flashY, f, 0, 0.94);
+    this.flat(d, 'thinFrame', this.flashX, this.flashY, c, e, s, 0.007);
   }
 
   // ── Deploy tiles: "the lit tiles". An unlit pale tint and a bone frame that breathes a
