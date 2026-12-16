@@ -6,6 +6,7 @@
  * Colour rules (docs/design.md): signal orange only for an enemy hit on a tile; charge for your
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
+import type { Mesh } from '@thunderclap-engine/engine/render';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
@@ -39,20 +40,27 @@ const C = {
   chargeFill: lin(HEX.charge, 0.14),
   deploy: lin(HEX.bone, 0.75),
   targetFill: lin(HEX.charge, 0.2),
-  targetDot: lin(HEX.bone, 0.9),
   bone: lin(HEX.bone, 0.55),
-  hover: lin(HEX.whitewash, 0.85),
-  reach: lin(HEX.whitewash, 0.32),
-  reachFill: lin(HEX.whitewash, 0.06),
+  /** Hover and pending outlines: crisp bone hairlines, unlit (no white floods). */
+  hover: lin(HEX.bone, 0.7),
+  /** Move range: a calm, unlit neutral; never charge, so it can't be read as an ability. */
+  reach: lin(HEX.bone, 0.2),
+  reachFill: lin(HEX.slate, 0.35),
+  /** Ability range: charge, the player's lightning, low enough to stay under bloom. */
+  aim: lin(HEX.charge, 0.75),
+  aimFill: lin(HEX.charge, 0.1),
+  /** The selected wright: a bone ring under its feet and a frame on its tile. Unlit. */
+  selRing: lin(HEX.bone, 0.85),
+  selFrame: lin(HEX.bone, 0.45),
+  /** A planned move's path and end: bone, unlit (moving shows no charge). */
+  path: lin(HEX.bone, 0.75),
   rime: lin(HEX.rime, 0.9),
   rimeFill: lin(HEX.rime, 0.22),
   gale: lin(HEX.gale, 0.3),
-  push: lin(HEX.whitewash, 0.95),
-  ghost: lin(HEX.whitewash, 0.4),
-  kill: lin(HEX.whitewash, 0.95),
-  pipLost: lin(HEX.signal, 1),
+  push: lin(HEX.bone, 0.95),
+  ghost: lin(HEX.bone, 0.55),
+  kill: lin(HEX.charge, 0.95),
   edge: lin(HEX.outline, 0.9),
-  pipKeep: lin(HEX.whitewash, 1),
   tide: lin(HEX.tide, 0.5, 2),
   /** The water a dig or flood leaves: tide, lifted to read on the night board. Unlit. */
   water: lin(HEX.tide, 0.62, 2.6),
@@ -98,6 +106,7 @@ interface Mark {
     | 'dashFrame'
     | 'hitRing'
     | 'flake'
+    | 'thinFrame'
     | 'zigzag';
   x: number;
   y: number;
@@ -110,6 +119,8 @@ interface Mark {
   emissive: number;
   /** 0: steady; 1: blink (lost pips, house hits). */
   blink: number;
+  /** A mesh not in the named set (damage numbers); overrides `mesh`. */
+  direct?: Mesh;
 }
 
 export interface Selection {
@@ -238,8 +249,8 @@ export class Overlays {
     const h = this.hoverTile;
     if (h && this.model.tile(h.x, h.y)) {
       if (this.isTarget(h.x, h.y)) {
-        // The chosen tile: the one legal tile that glows (charge is focus).
-        this.flat(d, 'quad', h.x, h.y, C.chargeFill, 0.3, 0.9);
+        // An ability tile under the pointer: charge brackets and a hairline, no flood.
+        this.flat(d, 'thinFrame', h.x, h.y, C.aim, 0.5, 0.94, 0.004);
         this.flat(
           d,
           'brackets',
@@ -248,9 +259,9 @@ export class Overlays {
           C.charge,
           GLOW.chargeSoft * (0.8 + 0.4 * pulse),
           0.94,
-          0.004,
+          0.005,
         );
-      } else this.flat(d, 'frame', h.x, h.y, C.hover, 0, 1, 0.004);
+      } else this.flat(d, 'thinFrame', h.x, h.y, C.hover, 0, 0.96, 0.004);
     }
     this.cue(d, time);
   }
@@ -669,7 +680,7 @@ export class Overlays {
     }
     // Where it ends up: the same ghost frame a push preview leaves (C9: "pulled to here").
     if (m.steps > 0 && !(m.fall && m.bx === m.x && m.by === m.y)) {
-      this.flat(d, 'frame', x, y, C.ghost, 0.3, 0.82, 0.004);
+      this.flat(d, 'frame', x, y, C.ghost, 0, 0.82, 0.004);
     }
   }
 
@@ -837,21 +848,25 @@ export class Overlays {
     }
   }
 
-  // ── Selection: the unit's tile, its reach (dim frames) and its targets (charge brackets) ──
+  // ── Selection: two layers that never mix (playtest: "is that move or skill?").
+  //    Move range: a calm, unlit slate fill with a bone hairline. Ability range: charge
+  //    hairlines over a faint charge fill. Only one shows at a time; the selected wright's tile
+  //    is always marked, with a bone ring under its feet.
   private selection(d: Drawer): void {
     const s = this.sel;
     if (!s) return;
-    for (let i = 0; i < s.reach.length; i++) {
-      const p = s.reach[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.9);
-      this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.86, 0.002);
+    const aiming = s.targets.length > 0;
+    if (!aiming) {
+      for (let i = 0; i < s.reach.length; i++) {
+        const p = s.reach[i]!;
+        this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.94);
+        this.flat(d, 'thinFrame', p.x, p.y, C.reach, 0, 0.9, 0.002);
+      }
     }
-    // Legal tiles (move, deploy, targets): an unlit pale tint and a small diamond at the centre,
-    // never a glow (critic P1-4). Only the hovered legal tile lights up, in draw().
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.targetFill, 0, 0.9);
-      this.flat(d, 'quad', p.x, p.y, C.targetDot, 0, 0.2, 0.002, Math.PI / 4);
+      this.flat(d, 'quad', p.x, p.y, C.aimFill, 0, 0.94);
+      this.flat(d, 'thinFrame', p.x, p.y, C.aim, 0.35, 0.9, 0.003);
     }
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
@@ -859,21 +874,25 @@ export class Overlays {
       const uy = Math.round(u.y);
       const sz = u.size;
       const a = this.a;
+      const wx = this.space.wx(ux) + (sz - 1) / 2;
+      const wz = this.space.wz(uy) + (sz - 1) / 2;
+      const y = this.topAt(ux, uy) + ABOVE;
       d.mesh(
-        a.brackets,
+        a.thinFrame,
         a.mark,
-        this.space.wx(ux) + (sz - 1) / 2,
-        this.topAt(ux, uy) + ABOVE + 0.006,
-        this.space.wz(uy) + (sz - 1) / 2,
-        sz * 1.02,
+        wx,
+        y + 0.004,
+        wz,
+        sz * 0.96,
         1,
-        sz * 1.02,
+        sz * 0.96,
         0,
-        C.charge,
+        C.selFrame,
         1,
-        GLOW.charge,
+        0,
         false,
       );
+      d.mesh(a.ring, a.mark, wx, y + 0.01, wz, sz * 1.15, 1, sz * 1.15, 0, C.selRing, 1, 0, false);
     }
   }
 
@@ -891,39 +910,42 @@ export class Overlays {
     const hp = new Map<string, { hp: number; max: number; before: number }>();
     for (const u of this.model.units) hp.set(u.id, { hp: u.hp, max: u.maxHp, before: u.hp });
     for (const e of p.events) this.previewEvent(e, pos, hp);
-    // Damage pips: for every unit that lost HP, its remaining pips plus the lost ones blinking.
+    // The HP each affected unit loses, as "-N" over its head (above readout's health plate,
+    // which blinks the lost pips). A kill gets the cross from its death event instead.
     for (const [id, h] of hp) {
-      if (h.hp >= h.before) continue;
+      if (h.hp >= h.before || h.hp <= 0) continue;
       const at = pos.get(id);
       const u = this.model.byId.get(id);
       if (!at || !u) continue;
+      const n = Math.min(6, h.before - h.hp);
       const top =
-        this.topAt(at.x, at.y) + (u.side === 'wright' ? 1.38 : 0.86) * (u.size === 2 ? 1.6 : 1);
-      const n = h.max;
-      const w = 0.13;
-      const gap = 0.04;
-      const span = n * w + (n - 1) * gap;
-      const cx = this.space.wx(at.x) + (u.size - 1) / 2;
-      const cz = this.space.wz(at.y) + (u.size - 1) / 2;
-      for (let i = 0; i < n; i++) {
-        const o = -span / 2 + i * (w + gap) + w / 2;
-        const lost = i >= h.hp && i < h.before;
-        if (i >= h.before) continue;
-        this.marks.push({
-          mesh: 'cube',
-          x: cx - o * Math.SQRT1_2,
-          y: top,
-          z: cz + o * Math.SQRT1_2,
-          sx: w,
-          sy: 0.07,
-          sz: w,
-          rot: Math.PI / 4,
-          c: lost ? C.pipLost : C.pipKeep,
-          emissive: lost ? GLOW.signal : 0.4,
-          blink: lost ? 1 : 0,
-        });
-      }
+        this.topAt(at.x, at.y) + (u.side === 'wright' ? 1.2 : 0.75) * (u.size === 2 ? 1.6 : 1);
+      const y = top + 0.75;
+      const x = this.space.wx(at.x) + (u.size - 1) / 2;
+      const z = this.space.wz(at.y) + (u.size - 1) / 2;
+      // Your harm to a Drowned is charge; harm to a wright is a threat, signal.
+      const c = u.side === 'wright' ? C.signal : C.charge;
+      const e = u.side === 'wright' ? GLOW.signal : GLOW.chargeSoft;
+      this.number(this.a.minusEdges[n - 1]!, x - 0.02, y, z - 0.02, C.edge, 0);
+      this.number(this.a.minus[n - 1]!, x, y, z, c, e);
     }
+  }
+
+  private number(m: Mesh, x: number, y: number, z: number, c: Rgba, emissive: number): void {
+    this.marks.push({
+      mesh: 'quad',
+      direct: m,
+      x,
+      y,
+      z,
+      sx: 1.3,
+      sy: 1.3,
+      sz: 1.3,
+      rot: YAW,
+      c,
+      emissive,
+      blink: 0,
+    });
   }
 
   /**
@@ -981,8 +1003,11 @@ export class Overlays {
   ): void {
     switch (e.type) {
       case 'strike':
-        this.mark('brackets', e.at.x, e.at.y, C.charge, GLOW.charge, 0.95, 0.004);
-        this.mark('quad', e.at.x, e.at.y, C.chargeFill, 0.4, 0.9);
+        // The struck tile: the one pending focus, so it is the brightest mark (charge brackets
+        // over a hairline), but no flood that hides the tile under it.
+        this.mark('brackets', e.at.x, e.at.y, C.charge, GLOW.charge * 0.6, 0.95, 0.004);
+        this.mark('thinFrame', e.at.x, e.at.y, C.aim, 0.5, 0.9, 0.006);
+        this.mark('quad', e.at.x, e.at.y, C.aimFill, 0, 0.9);
         break;
       case 'chain': {
         this.mark('brackets', e.to.x, e.to.y, C.charge, GLOW.chargeSoft, 0.8, 0.004);
@@ -1009,12 +1034,23 @@ export class Overlays {
       }
       case 'move':
       case 'enemyMove': {
+        const mine = e.type === 'move';
         for (let i = 1; i < e.path.length; i++) {
           const p = e.path[i]!;
-          this.mark('ball', p.x, p.y, C.charge, GLOW.chargeSoft, 0.1, 0.06);
+          this.mark(
+            'ball',
+            p.x,
+            p.y,
+            mine ? C.path : C.charge,
+            mine ? 0 : GLOW.chargeSoft,
+            0.1,
+            0.06,
+          );
         }
         const last = e.path[e.path.length - 1];
         if (last) pos.set(e.unit, { x: last.x, y: last.y });
+        // The pending destination: a crisp outline where the wright will stand.
+        if (mine && last) this.mark('thinFrame', last.x, last.y, C.path, 0, 0.9, 0.006);
         break;
       }
       case 'push': {
@@ -1025,12 +1061,12 @@ export class Overlays {
           e.from.x + dx * 0.5,
           e.from.y + dy * 0.5,
           C.push,
-          0.5,
+          0,
           0.8,
           0.05,
           Math.atan2(-dy, dx),
         );
-        this.mark('frame', e.to.x, e.to.y, C.ghost, 0.3, 0.82, 0.004);
+        this.mark('thinFrame', e.to.x, e.to.y, C.ghost, 0, 0.86, 0.004);
         pos.set(e.unit, { x: e.to.x, y: e.to.y });
         break;
       }
@@ -1053,7 +1089,7 @@ export class Overlays {
           sz: 0.6,
           rot: 0,
           c: C.push,
-          emissive: 0.6,
+          emissive: 0,
           blink: 0,
         });
         break;
@@ -1066,10 +1102,10 @@ export class Overlays {
       }
       case 'death':
       case 'fall':
-        this.mark('cross', e.at.x, e.at.y, C.kill, 0.6, 0.7, 0.5);
+        this.mark('cross', e.at.x, e.at.y, C.kill, GLOW.chargeSoft, 0.8, 0.5);
         break;
       case 'eaten':
-        this.mark('cross', e.from.x, e.from.y, C.kill, 0.6, 0.7, 0.5);
+        this.mark('cross', e.from.x, e.from.y, C.kill, GLOW.chargeSoft, 0.8, 0.5);
         break;
       case 'houseHit':
         this.mark('frame', e.at.x, e.at.y, C.signal, GLOW.signal, 1, 0.004, 0, 1);
@@ -1094,7 +1130,7 @@ export class Overlays {
       const m = this.marks[i]!;
       const k = m.blink ? blink : 1;
       d.mesh(
-        this.a[m.mesh],
+        m.direct ?? this.a[m.mesh],
         this.a.mark,
         m.x,
         m.y,

@@ -82,6 +82,12 @@ export interface Assets {
   badges: Mesh[];
   /** The same badges in fatter strokes: their dark edges. */
   badgeEdges: Mesh[];
+  /** "-1".."-6" standing in the XY plane (the HP an aimed action takes); index n - 1. */
+  minus: Mesh[];
+  /** Their dark edges. */
+  minusEdges: Mesh[];
+  /** A flat square outline like `frame`, with a hairline 0.035 line (hover, pending, reach). */
+  thinFrame: Mesh;
   destroy(): void;
 }
 
@@ -150,6 +156,7 @@ function chevronGlyph(w: number): Geometry {
 
 /** Seven-segment strokes for the badge digits (a top, b top-right, ... g middle). */
 const SEGMENTS: Record<number, string> = {
+  1: 'bc',
   2: 'abged',
   3: 'abgcd',
   4: 'fgbc',
@@ -157,16 +164,19 @@ const SEGMENTS: Record<number, string> = {
   6: 'afgedc',
 };
 
-/** "×n" in the XY plane, 0.36 tall, strokes `w` wide, centred. */
-function badgeGlyph(n: number, w: number): Geometry {
+/** "×n" (or "-n" with `minus`) in the XY plane, 0.36 tall, strokes `w` wide, centred. */
+function badgeGlyph(n: number, w: number, minus = false): Geometry {
   const H = 0.36;
   const W = 0.2;
   const parts: Geometry[] = [];
   // The ×, smaller than the digit, to its left.
   const xs = 0.17;
   const cx = -0.16;
-  parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, Math.PI / 4, w));
-  parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, -Math.PI / 4, w));
+  if (minus) parts.push(upright(cx, 0, 0.16 + w, w, 0, w));
+  else {
+    parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, Math.PI / 4, w));
+    parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, -Math.PI / 4, w));
+  }
   const dx = 0.12;
   const seg: Record<string, Geometry> = {
     a: upright(dx, H / 2, W + w, w, 0, w),
@@ -222,6 +232,13 @@ export function createAssets(renderer: Renderer): Assets {
     bar(-L, L - W, L, L),
     bar(-L, -L + W, -L + W, L - W),
     bar(L - W, -L + W, L, L - W),
+  );
+  const T = 0.035;
+  const thinFrameG = mergeGeometry(
+    bar(-L, -L, L, -L + T),
+    bar(-L, L - T, L, L),
+    bar(-L, -L + T, -L + T, L - T),
+    bar(L - T, -L + T, L, L - T),
   );
   const B = 0.26;
   const bw = 0.08;
@@ -380,6 +397,11 @@ export function createAssets(renderer: Renderer): Assets {
     drops: mk(mergeGeometry(...dropParts), 'board-drops'),
     badges: [2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.05), `board-badge-${n}`)),
     badgeEdges: [2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.1), `board-badge-edge-${n}`)),
+    minus: [1, 2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.05, true), `board-minus-${n}`)),
+    minusEdges: [1, 2, 3, 4, 5, 6].map((n) =>
+      mk(badgeGlyph(n, 0.1, true), `board-minus-edge-${n}`),
+    ),
+    thinFrame: mk(thinFrameG, 'board-thin-frame'),
     destroy() {
       for (const m of [
         assets.cube,
@@ -408,6 +430,9 @@ export function createAssets(renderer: Renderer): Assets {
         assets.drops,
         ...assets.badges,
         ...assets.badgeEdges,
+        ...assets.minus,
+        ...assets.minusEdges,
+        assets.thinFrame,
       ]) {
         m.destroy?.();
       }
