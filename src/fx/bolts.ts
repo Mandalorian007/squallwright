@@ -7,11 +7,12 @@
 import { Lightning } from '@thunderclap-engine/engine/fx/weather';
 import type { RenderCore } from '@thunderclap-engine/engine/render';
 import { C } from './color';
-import type { Flash } from './flash';
+import { Flash } from './flash';
 
 const POOL = 4;
 /** Bolt colour: charge pushed far over the bloom threshold (render spike). */
 const HOT = 4.5;
+const CHARGE = C.charge;
 
 export class Bolts {
   private readonly pool: Lightning[] = [];
@@ -21,7 +22,7 @@ export class Bolts {
   private seed = 1;
   private readonly sky: Flash;
 
-  constructor(core: RenderCore, sky: Flash) {
+  constructor(core: RenderCore, sky: Flash = new Flash()) {
     this.sky = sky;
     const c = C.charge;
     for (let i = 0; i < POOL; i++) {
@@ -59,8 +60,18 @@ export class Bolts {
 
   update(dt: number): void {
     for (let i = 0; i < POOL; i++) {
-      this.pool[i]!.update(dt);
+      const b = this.pool[i]!;
+      b.update(dt);
       this.age[i] = this.age[i]! + dt;
+      if (!b.active) continue;
+      // The engine flickers each bolt as it fades (brightness × (0.7 + 0.3·cos 40t), not
+      // configurable: upstream ask in docs/workstreams/fx2.md). Divide it back out through the
+      // public colour, so the bolt fades smoothly and adds no flashes of its own (WCAG 2.3.1).
+      const k = HOT / (0.7 + 0.3 * Math.cos(b.age * 40));
+      const c = b.color;
+      c[0] = CHARGE[0] * k;
+      c[1] = CHARGE[1] * k;
+      c[2] = CHARGE[2] * k;
     }
   }
 

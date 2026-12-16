@@ -8,7 +8,7 @@ import { Weather } from '@thunderclap-engine/engine/fx/weather';
 import type { RenderCore, Renderer } from '@thunderclap-engine/engine/render';
 import type { AlmanacCard } from '../rules/types';
 import { C } from './color';
-import type { Flash } from './flash';
+import { Flash } from './flash';
 import { Jitter } from './jitter';
 import { type BoardSpace, SEA_Y } from './space';
 
@@ -20,10 +20,11 @@ const OCC_SCALE = 4;
  * What each card asks of the sky: rain strength, wind, sheet lightning gap (s), sleet. The rain
  * tells the truth about the Almanac (critic P2-7): only Rain and Squall bring a downpour, a Gust
  * drives a thin rain sideways so the wind reads, Frost turns it to sleet, Fog leaves a mist of
- * drizzle, and Calm is dry. Before the first draw the sky is overcast with a faint drizzle.
+ * drizzle, and Calm is dry. With no card (before the first draw, and the title's backdrop) it is a steady
+ * storm rain.
  */
 const SKY: Record<Kind, { rain: number; wind: number; gap: number; sleet: boolean }> = {
-  none: { rain: 0.1, wind: 0.6, gap: 14, sleet: false },
+  none: { rain: 0.55, wind: 1, gap: 11, sleet: false },
   rain: { rain: 1, wind: 1, gap: 9, sleet: false },
   gust: { rain: 0.3, wind: 2.6, gap: 12, sleet: false },
   frost: { rain: 0.45, wind: 0.6, gap: 16, sleet: true },
@@ -100,7 +101,7 @@ export class Storm {
   private kind: Kind = 'none';
   private windX = 2.2;
   private windZ = -1;
-  private rain = 0.1;
+  private rain = SKY.none.rain;
   /** Extra rain on top of the card (a rain card's burst), easing back to 0. */
   private surge = 0;
   /** Rain held back (calm's clear), easing back to 0. */
@@ -114,7 +115,7 @@ export class Storm {
   /** Sheet lightning's strength (reduced motion lowers it further than the bolts' flash). */
   sheetScale = 1;
 
-  constructor(core: RenderCore, renderer: Renderer, sky: Flash) {
+  constructor(core: RenderCore, renderer: Renderer, sky: Flash = new Flash()) {
     this.renderer = renderer;
     this.sky = sky;
     this.weather = new Weather(core, {

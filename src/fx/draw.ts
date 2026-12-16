@@ -33,6 +33,8 @@ export class Batch {
   readonly list: InstanceList;
   /** The next instance (layout above). Write it, then call `box()` or `seg()`. */
   readonly v = new Float64Array(12);
+  /** The instance's 3×4 row-major matrix (0-11) and its size x, y (12, 13), for `put`. */
+  private readonly m = new Float64Array(14);
   /** Never changed after construction: `set` copies its cached identity matrix. */
   private readonly ident = new Transform();
   private readonly params: InstanceParams;
@@ -57,40 +59,19 @@ export class Batch {
     this.list.clear();
   }
 
-  /** Append an instance and write its matrix from the 9 basis terms and `v[0..2]`'s centre. */
-  private put(
-    m0: number,
-    m1: number,
-    m2: number,
-    m4: number,
-    m5: number,
-    m6: number,
-    m8: number,
-    m9: number,
-    m10: number,
-    tx: number,
-    ty: number,
-    tz: number,
-    sx: number,
-    sy: number,
-  ): void {
+  /**
+   * Append an instance: its 3×4 matrix from `m` (row-major, 12 floats) and its tint, emissive
+   * and size from `v`. No arguments: a double passed to a call that is not inlined is boxed (a
+   * heap allocation), which is what `seg` still cost when it took its matrix as arguments.
+   */
+  private put(): void {
     const L = this.list;
     const i = L.count;
     L.set(i, this.ident, this.params);
-    const m = L.matrices;
+    const mat = L.matrices;
+    const m = this.m;
     const o = i * 12;
-    m[o] = m0;
-    m[o + 1] = m1;
-    m[o + 2] = m2;
-    m[o + 3] = tx;
-    m[o + 4] = m4;
-    m[o + 5] = m5;
-    m[o + 6] = m6;
-    m[o + 7] = ty;
-    m[o + 8] = m8;
-    m[o + 9] = m9;
-    m[o + 10] = m10;
-    m[o + 11] = tz;
+    for (let k = 0; k < 12; k++) mat[o + k] = m[k]!;
     const v = this.v;
     const p = L.params;
     const q = i * INSTANCE_PARAM_FLOATS;
@@ -99,8 +80,8 @@ export class Batch {
     p[q + TINT + 2] = v[8]!;
     p[q + TINT + 3] = v[9]!;
     p[q + EMISSIVE] = v[10]!;
-    p[q + SIZE] = sx;
-    p[q + SIZE + 1] = sy;
+    p[q + SIZE] = m[12]!;
+    p[q + SIZE + 1] = m[13]!;
   }
 
   /** A box centred at `v[0..2]`, sized `v[3..5]`, turned `v[11]` radians about y. */
@@ -111,14 +92,25 @@ export class Batch {
     const sy = v[4]!;
     const sz = v[5]!;
     const yaw = v[11]!;
-    if (yaw === 0) {
-      this.put(sx, 0, 0, 0, sy, 0, 0, 0, sz, v[0]!, v[1]!, v[2]!, sx, sy);
-      return;
-    }
     // Rotation about y: [c 0 s; 0 1 0; -s 0 c], times the scale on the columns.
-    const c = Math.cos(yaw);
-    const s = Math.sin(yaw);
-    this.put(c * sx, 0, s * sz, 0, sy, 0, -s * sx, 0, c * sz, v[0]!, v[1]!, v[2]!, sx, sy);
+    const c = yaw === 0 ? 1 : Math.cos(yaw);
+    const s = yaw === 0 ? 0 : Math.sin(yaw);
+    const m = this.m;
+    m[0] = c * sx;
+    m[1] = 0;
+    m[2] = s * sz;
+    m[3] = v[0]!;
+    m[4] = 0;
+    m[5] = sy;
+    m[6] = 0;
+    m[7] = v[1]!;
+    m[8] = -s * sx;
+    m[9] = 0;
+    m[10] = c * sz;
+    m[11] = v[2]!;
+    m[12] = sx;
+    m[13] = sy;
+    this.put();
   }
 
   /** A thin box from `v[0..2]` to `v[3..5]`, `v[11]` across. */
@@ -162,22 +154,22 @@ export class Batch {
     const wz = ux * py - uy * px;
     const l = len + thick * 0.5;
     // Columns: u·l, w·thick (local y), p·thick (local z).
-    this.put(
-      ux * l,
-      wx * thick,
-      px * thick,
-      uy * l,
-      wy * thick,
-      py * thick,
-      uz * l,
-      wz * thick,
-      pz * thick,
-      ax + dx / 2,
-      ay + dy / 2,
-      az + dz / 2,
-      l,
-      thick,
-    );
+    const m = this.m;
+    m[0] = ux * l;
+    m[1] = wx * thick;
+    m[2] = px * thick;
+    m[3] = ax + dx / 2;
+    m[4] = uy * l;
+    m[5] = wy * thick;
+    m[6] = py * thick;
+    m[7] = ay + dy / 2;
+    m[8] = uz * l;
+    m[9] = wz * thick;
+    m[10] = pz * thick;
+    m[11] = az + dz / 2;
+    m[12] = l;
+    m[13] = thick;
+    this.put();
   }
 
   draw(frame: Frame): void {

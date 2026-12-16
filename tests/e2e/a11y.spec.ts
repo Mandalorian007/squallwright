@@ -355,7 +355,10 @@ test.describe('a11y evidence', () => {
       await page.evaluate((m) => (window as unknown as { __swFx: Fx }).__swFx.run(m), moment);
       const t: number[] = [];
       const cells: number[][] = [];
-      for (let i = 0; i < 240; i++) {
+      // Sample until the moment is over and enough frames came back: under load more frames read
+      // back black between presents (skipped below), so the loop runs on rather than come up
+      // short (the gate once got 58 of the 60 needed).
+      for (let i = 0; i < 600; i++) {
         await page.clock.runFor(1000 / 60);
         const frame = await page.evaluate(
           ([w, h]) => {
@@ -387,7 +390,7 @@ test.describe('a11y evidence', () => {
         if (frame.out.reduce((a, b) => a + b, 0) / frame.out.length < 0.005) continue;
         t.push(i / 60);
         cells.push(frame.out);
-        if (!frame.busy && i > 90) break;
+        if (!frame.busy && i > 90 && cells.length > 90) break;
       }
       expect(cells.length, moment).toBeGreaterThan(60);
       const mean = (f: number[], x0: number, y0: number, w: number, h: number) => {
@@ -420,6 +423,9 @@ test.describe('a11y evidence', () => {
       );
       // The bolt must register in the flash-area window, or the probe isn't seeing the frames.
       expect(area.maxSwing, `${moment}: flash-area swing`).toBeGreaterThan(0.1);
+      // WCAG 2.3.1: no flash-sized area flashes more than three times in any one second (fx2:
+      // the sky flash is a smooth decay, and a governor holds new flashes 0.34 s apart).
+      expect(area.maxPerSecond, `${moment}: flash-area flashes per second`).toBeLessThanOrEqual(3);
     }
     const { mkdirSync } = await import('node:fs');
     mkdirSync(OUT, { recursive: true });

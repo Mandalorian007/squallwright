@@ -290,10 +290,12 @@ export class Overlays {
         v[10] = 0;
         v[11] = 0;
         sheen.box();
-        // The shimmer: a thin sheen sliding across, out of step from tile to tile.
+        // The shimmer: a thin sheen sliding across, out of step from tile to tile. It is what
+        // marks a wet tile apart from colour (a11y R3), so it peaks at 55% alpha and stays at
+        // 35% or more over the middle half of its pass.
         const p = (t * 0.32 + (x * 0.37 + y * 0.61)) % 1;
         const along = (p - 0.5) * 1.1;
-        const a = Math.sin(p * Math.PI) * 0.2 * k;
+        const a = Math.sin(p * Math.PI) * 0.55 * k;
         if (a > 0.02) {
           v[0] = cx + along * 0.5;
           v[1] = top + 0.011;
