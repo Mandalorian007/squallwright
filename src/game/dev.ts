@@ -8,6 +8,7 @@
  * fields to `SwState` and levers to `DevHandle` as they need them; keep each one a plain read.
  */
 
+import { clippedText } from '../ui/clip';
 import type { SwCtx } from './engine';
 import type { DevRoutes } from './routes';
 
@@ -54,6 +55,8 @@ export function exposeOverflows(ctx: SwCtx): void {
   (window as unknown as { __swOverflows: () => unknown[] }).__swOverflows = () => [
     ...ctx.ui.layout.overflows(),
     ...textOverflows(ctx.ui.layers.panels),
+    // Text cut by overflow: hidden, an ellipsis or a line clamp (polish7, critic6 P2-2).
+    ...clippedText([ctx.ui.layers.hud, ctx.ui.layers.layout, ctx.ui.layers.panels]),
   ];
 }
 

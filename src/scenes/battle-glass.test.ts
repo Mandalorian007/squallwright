@@ -1,0 +1,56 @@
+/**
+ * The end-turn forecast's glass is the glass the end turn leaves (polish7, critic6 P2-1): the bot
+ * plays real battles across seeds, and before every end turn the forecast's glass, the win's
+ * mending included, must equal the glass after the end turn resolves.
+ */
+import { describe, expect, it } from 'vitest';
+import { loadContent } from '../content';
+import { chooseBotAction } from '../game/controller/bot';
+import { createRules } from '../rules';
+import { createRng } from '../rules/rng';
+import type { GameState } from '../rules/types';
+import { forecastGlass, readPreview } from '../ui/readout';
+import { firstRunBattle } from './flow';
+
+describe('forecastGlass (polish7, critic6 P2-1)', () => {
+  const rules = createRules(loadContent());
+  const glassOf = (s: GameState): number => {
+    const b = s.battle!;
+    return s.run && (b.phase === 'won' || b.phase === 'lost') ? s.run.glass : b.glass;
+  };
+
+  it('equals the glass after the end turn resolves, mending included, across seeds', () => {
+    let mends = 0;
+    let hits = 0;
+    for (let i = 1; i <= 16; i++) {
+      // The bot plays each turn out, so the sweep sees turns that crack the glass and wins.
+      const rng = createRng(`glass/${i}`);
+      let s = firstRunBattle(rules, `glass-${i}`);
+      for (let step = 0; step < 400 && s.run?.stage === 'battle'; step++) {
+        const a = chooseBotAction(rules, s, rng, { rewindChance: 0, undoChance: 0 });
+        if (!a) break;
+        if (a.type !== 'endTurn') {
+          s = rules.applyAction(s, a).state;
+          continue;
+        }
+        const fc = rules.forecastTurn(s);
+        const g = forecastGlass(fc);
+        const r = rules.applyAction(s, a);
+        const after = glassOf(r.state);
+        expect(g?.after, `seed glass-${i}, turn ${s.battle?.turn}`).toBe(after);
+        const line = readPreview(fc, true);
+        if (g && g.mended > 0) {
+          mends++;
+          // The forecast says the mend, and its numbers add up on their face.
+          expect(line.text).toContain(`glass mends ${g.mended} → ${after}/`);
+          expect(g.before + g.mended).toBe(after);
+        }
+        hits += fc.summary.housesHit;
+        s = r.state;
+      }
+    }
+    // The sweep reaches both: turns that crack the glass, and wins that mend it.
+    expect(hits).toBeGreaterThan(0);
+    expect(mends).toBeGreaterThan(0);
+  });
+});

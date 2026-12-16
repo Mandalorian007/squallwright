@@ -277,6 +277,9 @@ ${PP} .sw-abil__move { flex: 1 1 0; padding: 2px 6px; }
 ${PL} .sw-abil__act { gap: 4px; }
 ${PL} .sw-abil__move { padding: 2px 6px; }
 ${PP} .sw-abil__confirm { flex: 1 1 0; padding: 2px 6px; font-size: 15px; }
+/* polish7: the commit slot (Move, then Confirm) keeps one width whether a wright is picked,
+   aiming or waiting (it was 165, 104, then 102 px), as truth6 did in landscape. */
+${PP} .sw-abil__move, ${PP} .sw-abil__confirm { flex: 0 0 100px; }
 ${PP} .sw-abil__hint { flex: 1 1 auto; text-align: center; }
 .sw-abil__hint { font-size: 12px; color: ${MUTED}; line-height: 1.3; align-self: center; }
 /* The picked wright's colour band on its commands and its name, as on its card (hud4). */
@@ -468,6 +471,7 @@ ${PL} .sw-wcard__hp { gap: 2px; }
 ${PL} .sw-wcard__state { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
 ${PL} .sw-abil { height: 100%; justify-content: flex-end; gap: 4px; }
 ${PL} .sw-abil__who { font-size: 11px; }
+@media (max-width:700px){ ${PL} .sw-abil__who { font-size: 10px; letter-spacing: -0.1px; } }
 ${PL} .sw-abil__hint { font-size: 11px; align-self: flex-start; }
 ${PL} .sw-abtn { min-height: 44px; padding: 3px 5px; }
 ${PL} .sw-abtn__name { font-size: 15px; }
@@ -475,6 +479,9 @@ ${PL} .sw-abtn__text, ${PL} .sw-abtn__tip, ${PL} .sw-abtn__stat { font-size: 11p
 ${PL} .sw-abil__move { padding: 2px 5px; }
 /* hud5: at 667 wide the Move button is 52 px: its name fits at 13 px. */
 @media (max-width: 700px) { ${PL} .sw-abil__move .sw-abtn__name { font-size: 13px; letter-spacing: 0; } }
+/* polish7: Move's second line is one line ("Tap a tile", "Walk first", "Moved"), never two. */
+${PL} .sw-abil__move .sw-abtn__text { white-space: nowrap; }
+@media (max-width: 700px) { ${PL} .sw-abil__move .sw-abtn__text { font-size: 10px; letter-spacing: -0.1px; } }
 ${PL} .sw-abil__confirm { font-size: 13px; padding: 2px; min-height: 44px; }
 /* truth6: one height for the commit row whatever it holds (Move, or Confirm), so Cancel and
    Confirm keep one spot. */
@@ -488,6 +495,8 @@ ${PL} .sw-ctl__sub { line-height: 1.05; }
 ${PL} .sw-ctl__long { display: none; }
 ${PL} .sw-ctl .sw-hb { font-size: 13px; }
 ${PL} .sw-ctl__lines { gap: 2px; white-space: nowrap; }
+/* polish7: at 667 px the buttons are 46 px; "Rewind" at 13 px is 44 px and spilled its 42. */
+@media (max-width: 700px) { ${PL} .sw-ctl .sw-hb { font-size: 12px; letter-spacing: -0.2px; } }
 /* The Almanac's name keeps to one line ("None yet" wrapped at 667 px and overflowed the card);
    with no card yet the empty glyph steps aside to give it the room. */
 ${PL} .sw-alm__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -15,6 +15,12 @@
  * every unit standing on one of its target tiles (`keepTiles`) and every unit the pending
  * preview touches (`keepIds`) stays solid. What it hides behind it shows through the units
  * x-ray instead.
+ *
+ * Units fade only for a subject (polish7, critic6 P2-3): a unit in front fades only when it hides
+ * a legal target of the armed ability (a unit on, or a tile in, `keepTiles`) or a unit the pending
+ * preview changes (`keepIds`). A house, an intent's hit tile, a spawn mark or a cue tile fades
+ * terrain only. The picked wright (`keepSelf`) never fades, wherever her model stands, so the
+ * one acting and her preview are never ghosts.
  */
 import type { Coord, UnitId } from '../rules/types';
 import { type Attacker, type BoardQuery, intentTiles } from './intents';
@@ -66,6 +72,8 @@ export class Occlusion {
   keepTiles: readonly Coord[] | null = null;
   /** Units the pending preview touches: they never fade either. Null: none. */
   keepIds: ReadonlySet<UnitId> | null = null;
+  /** The picked wright: she never fades (polish7). Null: none. */
+  keepSelf: UnitId | null = null;
 
   private tileGoal = new Float32Array(64);
   private tileTarget = new Uint8Array(64);
@@ -76,8 +84,10 @@ export class Occlusion {
   private readonly uRect = new Float64Array(MAX_UNITS * 4);
   private readonly uDepth = new Float64Array(MAX_UNITS);
   private readonly uOk = new Uint8Array(MAX_UNITS);
-  /** 1 for a unit that must stay solid (aimed at, or touched by the preview). */
+  /** 1 for a unit that must stay solid (aimed at, or touched by the preview): a subject. */
   private readonly uKeep = new Uint8Array(MAX_UNITS);
+  /** 1 for a unit that never fades: a subject, or the picked wright. */
+  private readonly uSolid = new Uint8Array(MAX_UNITS);
   private readonly attacker: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
   private sin = 0.5;
   private cos = 0.866;
@@ -172,6 +182,7 @@ export class Occlusion {
         this.uDepth[i] = u.x + u.y + u.size - 1;
         this.uOk[i] = 1;
         this.uKeep[i] = this.kept(u) ? 1 : 0;
+        this.uSolid[i] = this.uKeep[i] || u.id === this.keepSelf ? 1 : 0;
         if (u.intent && u.side === 'drowned' && !u.frozen) {
           at.x = Math.round(u.x);
           at.y = Math.round(u.y);
@@ -193,13 +204,24 @@ export class Occlusion {
         }
       }
 
-      // Unit targets.
+      // Legal target tiles: a unit in front of one fades as well (an empty tile to aim at).
+      const keep = this.keepTiles;
+      if (keep) {
+        for (let k = 0; k < keep.length; k++) {
+          const c = keep[k]!;
+          if (c.x < 0 || c.y < 0 || c.x >= m.w || c.y >= m.h) continue;
+          this.tileTarget[c.y * m.w + c.x] = 3;
+        }
+      }
+
+      // Unit targets. Every unit fades the terrain in front of it; only a subject (aimed at, or
+      // changed by the preview) fades the units in front of it too.
       for (let i = 0; i < nu; i++) {
         if (!this.uOk[i]) continue;
         const t = this.rect;
         for (let k = 0; k < 4; k++) t[k] = this.uRect[i * 4 + k]!;
         const depth = this.uDepth[i]!;
-        this.fadeFront(t, depth, i, -1, -1, true);
+        this.fadeFront(t, depth, i, -1, -1, this.uKeep[i] === 1);
       }
       // Tile targets: the top diamond, a little inset.
       for (let y = 0; y < m.h; y++) {
@@ -209,7 +231,7 @@ export class Occlusion {
           const tile = m.tile(x, y)!;
           const top = tile.kind === 'house' ? LAND_Y + HOUSE.h + 0.3 : topOf(tile.kind);
           this.rectOf(this.rect, this.wx0 + x, this.wz0 + y, 0.4, top, top);
-          this.fadeFront(this.rect, x + y, -1, x, y, kind === 1);
+          this.fadeFront(this.rect, x + y, -1, x, y, kind === 3);
         }
       }
     }
@@ -266,7 +288,7 @@ export class Occlusion {
     const units = m.units;
     const nu = Math.min(units.length, MAX_UNITS);
     for (let j = 0; j < nu; j++) {
-      if (j === self || !this.uOk[j] || this.uKeep[j]) continue;
+      if (j === self || !this.uOk[j] || this.uSolid[j]) continue;
       if (this.uDepth[j]! <= depth + 0.01) continue;
       const u = units[j]!;
       // A unit never fades for a tile in its own footprint (it is what stands there).

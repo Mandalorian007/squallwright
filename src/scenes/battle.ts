@@ -492,7 +492,10 @@ export function createBattleScene(
 
   /** The end-turn forecast under End turn, whenever the player could end the turn. */
   function showForecast(s: GameState) {
-    ui.setForecast(s.battle?.phase === 'player' && !ended ? controller.forecast() : null);
+    const live = s.battle?.phase === 'player' && !ended;
+    // Who can still act, one definition for the headline, the cards and End turn (polish7).
+    ui.setActive?.(live ? canStillAct(legal()) : null);
+    ui.setForecast(live ? controller.forecast() : null);
   }
 
   function mark(t0: number) {

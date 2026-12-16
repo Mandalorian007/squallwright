@@ -164,6 +164,30 @@ describe('HUD', () => {
     expect(q('.sw-wcard[data-state="done"]')).toBeTruthy();
   });
 
+  it('one "can still act" for the cards and End turn: the scene’s legal list (polish7)', () => {
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    // Only Osric has a legal move or target left: Wren and Hesper read Done, as the headline does.
+    hud.setActive?.(['osric']);
+    const card = (name: string) =>
+      [...document.querySelectorAll('.sw-wcard')].find((c) =>
+        c.getAttribute('aria-label')?.startsWith(`${name},`),
+      );
+    const states = [...document.querySelectorAll('.sw-wcard')].map((c) =>
+      c.getAttribute('data-state'),
+    );
+    expect(states.filter((x) => x === 'done')).toHaveLength(2);
+    expect(card('Osric')?.getAttribute('data-state')).toBe('ready');
+    expect(card('Wren')?.getAttribute('aria-label')).toMatch(/done$/);
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(end?.textContent).toMatch(/1 can still act/);
+    // Nobody left: End turn goes loud and the confirm drops the count.
+    hud.setActive?.([]);
+    expect(end?.className).toContain('sw-hb--primary');
+    expect(end?.textContent).not.toMatch(/can still act/);
+    hud.setActive?.(null);
+  });
+
   it('the chosen ability reads Aiming, and Confirm shows while a tap waits (input2)', () => {
     hud.setSelection({ unit: 'wren', ability: null });
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null });

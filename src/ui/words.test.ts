@@ -374,7 +374,9 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     const p = resultPanel('won', 'survived', b, run('reward'), 1);
     expect(stat(p, 'Houses standing')).toBeUndefined();
     expect(stat(p, 'Houses hit')).toBe('2');
-    expect(stat(p, 'Glass left')).toBe('5 / 7');
+    // The glass before the mending, then the mending to the run's glass (polish7, critic6 P2-1).
+    expect(stat(p, 'Glass left')).toBe('4 / 7');
+    expect(p.good).toBe('The glass mends 1 → 5 / 7.');
     expect(p.foot).toBe('Saved. A good place to stop.');
     expect(p.go).toBe('Continue');
     const lost = resultPanel('lost', 'glassEmpty', b, run('lost'), 0);

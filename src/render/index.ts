@@ -967,6 +967,8 @@ export function createRender(ctx: SwCtx): BoardView {
       overlays.sel = sel;
       // A unit the armed ability can target never fades for occlusion (units4).
       occl.keepTiles = sel && sel.targets.length > 0 ? sel.targets : null;
+      // The picked wright never fades either (polish7): the one acting is never a ghost.
+      occl.keepSelf = sel ? sel.unit : null;
       if (moved && aimTile) {
         aim();
         aimAgain = 2;
