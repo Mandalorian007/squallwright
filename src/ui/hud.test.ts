@@ -62,6 +62,31 @@ describe('HUD', () => {
     expect(intents.map((i) => i.kind)).toContain('endTurn');
   });
 
+  it('in deploy, End turn reads Begin and confirms in one tap', () => {
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    hud.sync({ ...state, battle: { ...b, phase: 'deploy' } });
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    expect(end?.textContent).toContain('Begin');
+    expect(end?.disabled).toBe(false);
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(intents.map((i) => i.kind)).toEqual(['endTurn']);
+    hud.setBusy(true);
+    expect(end?.textContent).toContain('Skip');
+    hud.setBusy(false);
+    hud.sync(state);
+    expect(end?.textContent).toContain('End turn');
+  });
+
+  it('openPause opens the pause panel as the Pause button does', () => {
+    hud.openPause();
+    expect(intents.map((i) => i.kind)).toEqual(['pause']);
+    expect(byText('Resume')).toBeTruthy();
+    byText('Resume')?.click();
+    expect(extras.map((e) => e.kind)).toContain('resume');
+  });
+
   it('plays a step banner and a house hit with durations', () => {
     const t = hud.play([{ type: 'step', step: 'drowned', turn: 1 } as GameEvent], state);
     expect(t).toBeGreaterThan(0);

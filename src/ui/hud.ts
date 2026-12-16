@@ -124,6 +124,11 @@ export interface HudLayer extends UiLayer {
   readonly speed: 1 | 2;
   /** Set the Drowned-act speed the pause panel shows, and save it. */
   setSpeed(speed: 1 | 2): void;
+  /**
+   * Open the pause panel exactly as the Pause button does: it raises `{ kind: 'pause' }`, and
+   * the panel says `resume` when it closes. For Escape, Back and the phone going to the background.
+   */
+  openPause(): void;
 }
 
 const BANNER_S = 1.1;
@@ -472,7 +477,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const end = h('div', { class: 'sw-hud sw-end' }, endFc, endBtn);
   endBtn.addEventListener('pointerdown', pointer);
   endBtn.addEventListener('pointerenter', (e) => {
-    if (e.pointerType === 'mouse' && canEnd()) raiseEndHover(true);
+    if (e.pointerType === 'mouse' && playing()) raiseEndHover(true);
   });
   endBtn.addEventListener('pointerleave', (e) => {
     if (e.pointerType === 'mouse' && !armed) raiseEndHover(false);
@@ -812,7 +817,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return u && u.side === 'wright' ? u : null;
   };
   const playing = (): boolean => !busy && battle()?.phase === 'player';
-  const canEnd = (): boolean => playing();
+  /** Deploy (R-3): End turn reads Begin and confirms the deploy in one tap; it has no risk. */
+  const deploying = (): boolean => !busy && battle()?.phase === 'deploy';
+  const canEnd = (): boolean => playing() || deploying();
 
   /** UndoMove's legality (R-13.1) read from the state: selected wright first, then the latest. */
   function undoTarget(): UnitId | null {
@@ -862,6 +869,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return;
     }
     if (!canEnd()) return;
+    if (deploying()) {
+      emit({ kind: 'endTurn' });
+      return;
+    }
     if (armed) {
       armed = false;
       raiseEndHover(false);
@@ -1038,12 +1049,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       );
       disable(endBtn, false);
     } else {
-      text(endWord, 'End turn');
+      text(endWord, deploying() ? 'Begin' : 'End turn');
       // Portrait has no line under End turn: when the readout line is busy with something else,
       // the forecast rides in the button itself.
       text(
         endSub,
-        portrait() && forecast && canEnd() && readMode() !== 'forecast'
+        portrait() && forecast && playing() && readMode() !== 'forecast'
           ? forecast.warn
             ? (forecast.parts[0]?.text ?? '')
             : 'Houses safe'
@@ -1390,6 +1401,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     get speed() {
       return speed;
     },
+    openPause,
     setSpeed(s) {
       saveSpeed(s);
     },
