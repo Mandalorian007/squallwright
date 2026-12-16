@@ -26,7 +26,7 @@ import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
-import { fitFrame } from './frame';
+import { fitFrame, PITCH_MAX } from './frame';
 import { HealthPips } from './health';
 import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
@@ -35,6 +35,7 @@ import { Occlusion, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
 import { Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
+import { BARE_SNAP_DEPTH, diamondDepth, SNAP_RADIUS, TapTargets } from './tap';
 import { Terrain } from './terrain';
 import { createUnitModels, type ModelKind, type UnitModels, unitKindOf } from './units';
 
@@ -103,9 +104,17 @@ export function boardPost(): Partial<PostSettings> {
 /** Pick boxes: (half width, height) of a unit's silhouette in world units. */
 const WRIGHT_BOX = { r: 0.3, h: 1.15 };
 const DROWNED_BOX = { r: 0.42, h: 0.6 };
-/** Forgiving taps (D-012): a tap this close (CSS px) to a legal tile centre snaps to it. */
-const SNAP_PX = 22;
+/** Off the board, a tap this close (CSS px) to a tile centre still picks it. */
 const NEAREST_PX = 44;
+/**
+ * Phone portrait's steepest pitch (tap4): the screen is tall and the width binds, so a steeper
+ * view turns the spare height into taller tiles (47 × 33 px at 45°, 47 × 39 at 56°).
+ */
+const PORTRAIT_PITCH_MAX = (56 * Math.PI) / 180;
+/** A zoom-1 tile shorter than this (CSS px, a thumb) gets the aim zoom on a touch select. */
+const AIM_TILE_PX = 44;
+/** HUD rects the aim reads from the DOM (`.sw-hud`, `.sw-float`). */
+const HUD_SELECTOR = '.sw-hud, .sw-float';
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
@@ -239,6 +248,7 @@ export function createRender(ctx: SwCtx): BoardView {
       fitRect.height = snug.height;
       plateRect = safeRect;
       cam.topBand = 0;
+      cam.pitchMax = PITCH_MAX;
       cam.fit(cw, ch, fitRect);
       budget(ff);
       return;
@@ -261,16 +271,40 @@ export function createRender(ctx: SwCtx): BoardView {
     // Only portrait floats them there: with rails they fill the HUD's own top band, off the board.
     const band = ff === 'phone-portrait' ? 6 + BANNER_H + 4 : 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
+    cam.pitchMax = ff === 'phone-portrait' ? PORTRAIT_PITCH_MAX : PITCH_MAX;
     cam.fit(cw, ch, fitRect);
     budget(ff);
   };
 
-  // The aim zoom (board5): after a touch select has focused a wright, the camera frames her and
-  // every tile lit for her (reach, then an armed ability's targets), so none is off screen. A
-  // pinch or a drag hands the camera back to the player until the next select.
-  const AIM_COMFORT_PX = 56;
+  // The aim zoom (board5, tap4): after a touch select has focused a wright, the camera frames
+  // her and every tile lit for her (reach, then an armed ability's targets), so none is off
+  // screen or under the HUD, and no unit or house ends up hidden under the HUD either. A pinch
+  // or a drag hands the camera back to the player until the next select.
   let aimTile: Coord | null = null;
   let aimZoom = 1.5;
+  /** Frames until the aim runs again with the HUD's settled rects (it changes on a select). */
+  let aimAgain = 0;
+  const keepBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
+  const hudRects = (): void => {
+    const doc = canvas.ownerDocument;
+    if (!doc || typeof doc.querySelectorAll !== 'function') return;
+    const c = canvas.getBoundingClientRect();
+    const els = doc.querySelectorAll<HTMLElement>(HUD_SELECTOR);
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i]!;
+      // Not `offsetParent`: it is null for every fixed-position widget.
+      if (el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.05) {
+        continue;
+      }
+      // A box that covers most of the screen is a container, not a widget.
+      if (r.width * r.height > 0.5 * cw * ch) continue;
+      cam.aimRect(r.left - c.left, r.top - c.top, r.width, r.height);
+    }
+  };
   const aim = (): void => {
     const at = aimTile;
     if (!at) return;
@@ -288,10 +322,41 @@ export function createRender(ctx: SwCtx): BoardView {
         cam.aimAdd(space.wx(c.x), space.wz(c.y));
       }
     }
-    // Tiles already a comfortable size (phone landscape, desktop): the select focus's own cap
-    // holds, and a board that fills its space does not move. Small tiles (portrait): zoom in as
-    // far as the lit tiles allow.
-    const comfy = cam.tileBasePx >= AIM_COMFORT_PX;
+    // Every unit (feet, both sides of its body, its head and plate) and every house (its
+    // corners and roof) stays out from under the HUD: on screen and clear, or off screen.
+    for (let i = 0; i < model.units.length; i++) {
+      const u = model.units[i]!;
+      if (u.gone || !unitBox(u, keepBox)) continue;
+      const { cx, cz, r, y0, y1 } = keepBox;
+      const ym = (y0 + y1) / 2;
+      cam.aimKeep(cx, y0, cz);
+      cam.aimKeep(cx, y1 + 0.25, cz);
+      cam.aimKeep(cx - r, ym, cz - r);
+      cam.aimKeep(cx + r, ym, cz + r);
+      cam.aimKeep(cx - r, ym, cz + r);
+      cam.aimKeep(cx + r, ym, cz - r);
+    }
+    for (let y = 0; y < model.h; y++) {
+      for (let x = 0; x < model.w; x++) {
+        const t = model.tile(x, y);
+        if (t?.kind !== 'house') continue;
+        const wx = space.wx(x);
+        const wz = space.wz(y);
+        const roof = solidTop(t.kind, false);
+        const eave = standOf(t.kind);
+        cam.aimKeep(wx, LAND_Y, wz);
+        cam.aimKeep(wx, roof, wz);
+        cam.aimKeep(wx - 0.4, eave, wz + 0.4);
+        cam.aimKeep(wx + 0.4, eave, wz - 0.4);
+        cam.aimKeep(wx - 0.45, roof, wz - 0.45);
+        cam.aimKeep(wx + 0.45, LAND_Y, wz + 0.45);
+      }
+    }
+    hudRects();
+    // Tiles a thumb's height already (desktop, large tablets): the select focus's own cap
+    // holds, and a board that fills its space does not move. Shorter tiles (every phone):
+    // zoom in as far as the lit tiles, the units and the HUD allow, up to `aimZoom`.
+    const comfy = cam.tileBaseHeightPx >= AIM_TILE_PX;
     cam.aimFrame(comfy ? Math.min(aimZoom, cam.focusCap()) : aimZoom);
   };
 
@@ -398,6 +463,10 @@ export function createRender(ctx: SwCtx): BoardView {
     }
     return tmax < 0 ? -1 : tmin;
   };
+
+  /** The tap's candidate targets and a unit's box, reused per tap. */
+  const targets = new TapTargets();
+  const pickBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
 
   const tileScreen = (x: number, y: number): { px: number; py: number } => {
     const t = model.tile(x, y);
@@ -530,15 +599,52 @@ export function createRender(ctx: SwCtx): BoardView {
         y: Math.round(hitUnit.y),
       };
     }
-    if (hx >= 0) {
-      // Forgiving: with a selection, a tap near a legal tile snaps to it.
-      if (selection && !isLegal(hx, hy)) {
-        const n = nearestTile(px, py, true);
-        const ts = cam.tileSizePx();
-        if (n && n.d < Math.max(SNAP_PX, ts.h * 0.45)) return asPick(n.x, n.y);
-      }
-      return asPick(hx, hy);
+    // A bare tile under a unit is that unit.
+    if (hx >= 0 && see < 0.5) {
+      const on = model.unitAt(hx, hy);
+      if (on && !on.gone && on.alpha >= 0.3) return asPick(hx, hy);
     }
+    // Forgiving (tap4): a bare tile, the sea or nothing under the finger, but a lit tile or a
+    // unit's body within a thumb's reach: that was what the tap meant.
+    const ts = cam.tileSizePx();
+    const thw = ts.w / 2;
+    const thh = ts.h / 2;
+    targets.clear();
+    if (selection) {
+      for (let y = 0; y < model.h; y++) {
+        for (let x = 0; x < model.w; x++) {
+          if (!isLegal(x, y)) continue;
+          const s = tileScreen(x, y);
+          targets.diamond(y * model.w + x, 2, s.px, s.py, thw, thh);
+        }
+      }
+    }
+    if (see < 0.5) {
+      const u = cam.unitsPerPx;
+      for (let i = 0; i < model.units.length; i++) {
+        const v = model.units[i]!;
+        if (v.gone || v.alpha < 0.3 || !unitBox(v, pickBox)) continue;
+        cam.toScreen(pickBox.cx, pickBox.y0, pickBox.cz, scr);
+        const fx = scr.px;
+        const fy = scr.py;
+        cam.toScreen(pickBox.cx, pickBox.y1, pickBox.cz, scr);
+        const half = (pickBox.r * 1.2) / u;
+        targets.rect(-(i + 1), fadedUnit(i) ? 0 : 1, fx - half, scr.py, fx + half, fy);
+      }
+    }
+    let deep = false;
+    if (hx >= 0) {
+      const s = tileScreen(hx, hy);
+      deep = diamondDepth(px, py, s.px, s.py, thw, thh) < BARE_SNAP_DEPTH;
+    }
+    const k = targets.best(px, py, SNAP_RADIUS, !deep);
+    if (k >= 0) {
+      const id = targets.id[k]!;
+      if (id >= 0) return asPick(id % model.w, Math.floor(id / model.w));
+      const v = model.units[-id - 1]!;
+      return { kind: 'unit', unit: v.id, x: Math.round(v.x), y: Math.round(v.y) };
+    }
+    if (hx >= 0) return asPick(hx, hy);
     // Missed the board: the nearest tile centre if the tap was close.
     const n = selection ? nearestTile(px, py, true) : null;
     if (n && n.d < NEAREST_PX) return asPick(n.x, n.y);
@@ -706,6 +812,8 @@ export function createRender(ctx: SwCtx): BoardView {
         aimTile = { x: tile.x, y: tile.y };
         aimZoom = zoom;
         aim();
+        // Again once the HUD has laid out the new selection's panel.
+        aimAgain = 2;
       },
       panBy(dx, dy) {
         aimTile = null;
@@ -764,6 +872,7 @@ export function createRender(ctx: SwCtx): BoardView {
       time += dt;
       playback.update(dt);
       driveUnits(dt);
+      if (aimAgain > 0 && --aimAgain === 0 && aimTile) aim();
       cam.update(dt);
       const k = 1 - Math.exp(-14 * dt);
       see += (seeTo - see) * k;
@@ -811,7 +920,10 @@ export function createRender(ctx: SwCtx): BoardView {
       const moved = sel !== selection;
       selection = sel;
       overlays.sel = sel;
-      if (moved && aimTile) aim();
+      if (moved && aimTile) {
+        aim();
+        aimAgain = 2;
+      }
     },
 
     hover(tile): void {
@@ -866,7 +978,8 @@ export function createRender(ctx: SwCtx): BoardView {
 
     tileSizePx() {
       fitCamera();
-      return cam.tileSizePx();
+      const t = cam.tileSizePx();
+      return { w: t.w, h: t.h };
     },
 
     dispose(): void {

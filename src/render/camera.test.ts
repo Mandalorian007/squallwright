@@ -100,10 +100,13 @@ describe('BoardCamera fit', () => {
     ] as const;
     cam.aimBegin();
     for (const [x, z] of tiles) cam.aimAdd(x, z);
+    // The HUD's strips above and below the free rect.
+    cam.aimRect(0, 0, c.cw, c.free.y);
+    cam.aimRect(0, c.free.y + c.free.height, c.cw, c.ch - c.free.y - c.free.height);
     cam.aimFrame(1.6);
     cam.settle();
     cam.fit(c.cw, c.ch, c.free);
-    expect(cam.zoom).toBeCloseTo(1.6);
+    expect(cam.zoom).toBeGreaterThan(1.5);
     expect(cam.tileSizePx().w).toBeGreaterThan(base * 1.5);
     const f = c.free;
     for (const [x, z] of tiles) {

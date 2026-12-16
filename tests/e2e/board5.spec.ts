@@ -221,14 +221,10 @@ for (const vp of VIEWPORTS) {
         `[board5] ${vp.name}: 8×8 selected zoom ${sel.zoom.toFixed(2)}, tile ${sel.tw.toFixed(1)} x ${sel.th.toFixed(1)}`,
       );
       expect(sel.bad).toEqual([]);
-      if (vp.width < vp.height) {
-        // Portrait tiles are small: the camera comes in on the wright and her reach.
-        expect(sel.zoom).toBeGreaterThan(1.1);
-        expect(sel.tw).toBeGreaterThan(base.tw * 1.1);
-      } else {
-        // Landscape tiles are a comfortable size: the board does not move.
-        expect(sel.zoom).toBe(1);
-      }
+      // Phone tiles are under a thumb's height at zoom 1 (tap4): the camera comes in on the
+      // wright and her reach, as far as the HUD and the other units allow.
+      expect(sel.zoom).toBeGreaterThan(1.1);
+      expect(sel.tw).toBeGreaterThan(base.tw * 1.1);
       await shot(page, `board5/e2e-${vp.name}-8x8-selected`);
 
       // Putting her down gives the whole board back.

@@ -1,0 +1,235 @@
+/**
+ * The tap4 lane (docs/workstreams/tap4.md): bigger taps on phones.
+ *
+ *   - tile size on the real 8×8 battle at the five phone viewports, unselected and with a
+ *     wright picked (printed for the log), with a floor per viewport;
+ *   - zoomed or not, no unit, house or lit tile sits under a HUD element;
+ *   - a tap a little off a lit tile still lands on it, and a tap on a wright's body picks her.
+ *
+ * Screenshots (git-ignored) go to docs/design/screens/local/tap4/.
+ */
+import type { Page } from '@playwright/test';
+import type { Action, GameState } from '../../src/rules/types';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, frames, shot } from './helpers';
+
+interface Probe {
+  state(): GameState;
+  legal(): Action[];
+  busy(): boolean;
+  selection(): { unit: string | null; armed: Action | null };
+  screenOf(x: number, y: number): { x: number; y: number };
+  zoom(): number;
+}
+type Win = { __sw: { battle: Probe | null } };
+type C = { x: number; y: number };
+
+/** The 8×8 battle, deployed as dealt, on the first player turn. */
+async function openTurn(page: Page): Promise<void> {
+  await boot(page, `${DEV_URL}?scene=battle&seed=7`);
+  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+  await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+  await frames(page);
+  await page.locator('button.sw-end__btn').tap();
+  await page.waitForFunction(
+    () => (window as unknown as Win).__sw.battle?.state().battle?.phase === 'player',
+  );
+  await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+  await frames(page);
+  await still(page);
+}
+
+/** Wait until the camera has stopped moving. */
+async function still(page: Page): Promise<void> {
+  let last = { x: Number.NaN, y: Number.NaN, z: Number.NaN };
+  let n = 0;
+  for (let i = 0; i < 60 && n < 3; i++) {
+    const p = await page.evaluate(() => {
+      const b = (window as unknown as Win).__sw.battle!;
+      return { ...b.screenOf(0, 0), z: b.zoom() };
+    });
+    n =
+      Math.abs(p.x - last.x) < 0.2 && Math.abs(p.y - last.y) < 0.2 && Math.abs(p.z - last.z) < 1e-3
+        ? n + 1
+        : 0;
+    last = p;
+    await page.waitForTimeout(60);
+  }
+}
+
+/**
+ * Tile size, and every unit, house and `lit` tile that sits under a HUD element (its tile's
+ * centre, and points up and across where a body or a roof stands). `lit` tiles must also be on screen;
+ * units and houses may be off it (a zoom), but never under the HUD.
+ */
+function measure(page: Page, lit: readonly C[]) {
+  return page.evaluate((litList) => {
+    const p = (window as unknown as Win).__sw.battle!;
+    const b = p.state().battle!;
+    const a = p.screenOf(0, 0);
+    const n = p.screenOf(1, 0);
+    const tw = 2 * Math.abs(n.x - a.x);
+    const th = 2 * Math.abs(n.y - a.y);
+    const bad: string[] = [];
+    // Centre, roof, and both eaves.
+    const HOUSE = [0, 0, 0, 0.4, -0.3, 0.15, 0.3, 0.15];
+    const check = (t: C, what: string, mustShow: boolean, pts: readonly number[]): void => {
+      const c = p.screenOf(t.x, t.y);
+      for (let i = 0; i < pts.length; i += 2) {
+        const x = c.x + pts[i]! * tw;
+        const y = c.y - pts[i + 1]! * th;
+        if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
+          if (mustShow) bad.push(`${what} ${t.x},${t.y} off screen`);
+          continue;
+        }
+        const el = document.elementFromPoint(x, y);
+        const hud = el?.closest('.sw-hud, .sw-float');
+        if (hud) {
+          bad.push(`${what} ${t.x},${t.y} under ${hud.className}`);
+          return;
+        }
+      }
+    };
+    for (const u of b.units) {
+      if (u.hp <= 0) continue;
+      // Feet, head, and both sides of the body.
+      const k = u.size;
+      const body = [0, 0, 0, 0.6 * k, -0.18 * k, 0.35 * k, 0.18 * k, 0.35 * k];
+      check({ x: u.x + (k - 1) / 2, y: u.y + (k - 1) / 2 }, u.id, false, body);
+    }
+    for (let y = 0; y < b.height; y++) {
+      for (let x = 0; x < b.width; x++) {
+        if (b.tiles[y * b.width + x]!.kind === 'house') check({ x, y }, 'house', false, HOUSE);
+      }
+    }
+    for (const t of litList) check(t, 'lit', true, [0, 0]);
+    return { tw, th, bad, zoom: p.zoom() };
+  }, lit);
+}
+
+const VIEWPORTS = [
+  { name: '844x390', width: 844, height: 390, minH: 36.5, selH: 43.5 },
+  { name: '667x375', width: 667, height: 375, minH: 38.5, selH: 43.5 },
+  { name: '932x430', width: 932, height: 430, minH: 39.5, selH: 43.5 },
+  { name: '390x844', width: 390, height: 844, minH: 38, selH: 43.5 },
+  { name: '360x780', width: 360, height: 780, minH: 35, selH: 43.5 },
+] as const;
+
+const wrenMoves = (page: Page): Promise<C[]> =>
+  page.evaluate(() =>
+    (window as unknown as Win).__sw
+      .battle!.legal()
+      .filter((a) => a.type === 'move' && a.unit === 'wren')
+      .map((a) => ({ x: (a as C).x, y: (a as C).y })),
+  );
+
+const wrenAt = (page: Page): Promise<C & { at: C }> =>
+  page.evaluate(() => {
+    const p = (window as unknown as Win).__sw.battle!;
+    const u = p.state().battle!.units.find((x) => x.id === 'wren')!;
+    return { x: u.x, y: u.y, at: p.screenOf(u.x, u.y) };
+  });
+
+for (const vp of VIEWPORTS) {
+  test.describe(`tap4 ${vp.name}`, () => {
+    test.use({
+      viewport: { width: vp.width, height: vp.height },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('tiles are big, zoom in on a picked wright, and the HUD covers nothing', async ({
+      page,
+    }) => {
+      await openTurn(page);
+      const base = await measure(page, []);
+      console.log(
+        `[tap4] ${vp.name}: unselected tile ${base.tw.toFixed(1)} x ${base.th.toFixed(1)} zoom ${base.zoom.toFixed(2)}`,
+      );
+      expect(base.bad).toEqual([]);
+      expect(base.th).toBeGreaterThanOrEqual(vp.minH);
+      await shot(page, `tap4/${vp.name}`);
+
+      const wren = await wrenAt(page);
+      await page.touchscreen.tap(wren.at.x, wren.at.y);
+      await frames(page);
+      await still(page);
+      const moves = await wrenMoves(page);
+      expect(moves.length).toBeGreaterThan(0);
+      const sel = await measure(page, [{ x: wren.x, y: wren.y }, ...moves]);
+      console.log(
+        `[tap4] ${vp.name}: selected tile ${sel.tw.toFixed(1)} x ${sel.th.toFixed(1)} zoom ${sel.zoom.toFixed(2)}`,
+      );
+      expect(sel.bad).toEqual([]);
+      expect(sel.th).toBeGreaterThanOrEqual(Math.min(vp.selH, base.th * 1.1));
+      await shot(page, `tap4/${vp.name}-selected`);
+
+      // Putting her down eases back to the whole board.
+      await page.locator('.sw-abil__cancel').tap();
+      await frames(page);
+      await still(page);
+      const back = await measure(page, []);
+      expect(back.zoom).toBe(1);
+      expect(back.bad).toEqual([]);
+    });
+
+    test('a tap off a lit tile lands on it, and a wright is picked by her body', async ({
+      page,
+    }) => {
+      await openTurn(page);
+      // Her body: a tap past her tile's top corner (on the tile behind her), on the figure,
+      // picks her.
+      const wren = await wrenAt(page);
+      const th = await page.evaluate(() => {
+        const p = (window as unknown as Win).__sw.battle!;
+        return 2 * Math.abs(p.screenOf(1, 0).y - p.screenOf(0, 0).y);
+      });
+      await page.touchscreen.tap(wren.at.x, wren.at.y - th * 0.65);
+      await frames(page);
+      await still(page);
+      expect(
+        await page.evaluate(() => (window as unknown as Win).__sw.battle!.selection().unit),
+      ).toBe('wren');
+
+      // A lit tile with a bare, unlit neighbour: tap 15 px from its centre towards that one.
+      const moves = await wrenMoves(page);
+      const aim = await page.evaluate(
+        ([list, w]) => {
+          const p = (window as unknown as Win).__sw.battle!;
+          const b = p.state().battle!;
+          const lit = new Set(list.map((m) => `${m.x},${m.y}`));
+          const busy = new Set(b.units.map((u) => `${u.x},${u.y}`));
+          for (const m of list) {
+            for (const [dx, dy] of [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ] as const) {
+              const n = { x: m.x + dx, y: m.y + dy };
+              if (n.x < 0 || n.y < 0 || n.x >= b.width || n.y >= b.height) continue;
+              const k = `${n.x},${n.y}`;
+              if (lit.has(k) || busy.has(k) || (n.x === w.x && n.y === w.y)) continue;
+              const a = p.screenOf(m.x, m.y);
+              const c = p.screenOf(n.x, n.y);
+              const d = Math.hypot(c.x - a.x, c.y - a.y);
+              const tap = { x: a.x + ((c.x - a.x) / d) * 15, y: a.y + ((c.y - a.y) / d) * 15 };
+              const el = document.elementFromPoint(tap.x, tap.y);
+              if (el?.closest('.sw-hud, .sw-float')) continue;
+              return { m, tap };
+            }
+          }
+          return null;
+        },
+        [moves, { x: wren.x, y: wren.y }] as const,
+      );
+      expect(aim).not.toBeNull();
+      await page.touchscreen.tap(aim!.tap.x, aim!.tap.y);
+      await frames(page);
+      const armed = await page.evaluate(
+        () => (window as unknown as Win).__sw.battle!.selection().armed,
+      );
+      expect(armed).toMatchObject({ type: 'move', unit: 'wren', x: aim!.m.x, y: aim!.m.y });
+    });
+  });
+}
