@@ -460,9 +460,7 @@ export function forecastBattle(
 ): { state: BattleState; events: GameEvent[] } {
   const ctx: Ctx = { c, s: cloneBattle(input), ev: [] };
   if (ctx.s.phase !== 'player') return { state: ctx.s, events: [] };
-  const shown = ctx.s.spawns.filter((m) => !m.hidden);
-  ctx.hiddenMarks = ctx.s.spawns.length - shown.length;
-  ctx.s.spawns = shown;
+  ctx.s.spawns = ctx.s.spawns.filter((m) => !m.hidden);
   try {
     endTurn(ctx, true);
   } catch (e) {

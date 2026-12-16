@@ -4,7 +4,7 @@ Nine turns from across a run, cut down to 6×6 boards, plus four region-boss tur
 
 ## Conventions
 
-**Rules summary (situation scale):** Bolt does 2 and chains through water and wet ground · Gust hits the first unit for 1, then pushes a line 1 tile · Draft reaches the first unit 2–4 away; a Drowned takes 1, then it is pulled up to 2 tiles · Rime reaches the first unit or water up to 4 away: a Drowned takes 2 and freezes · A frozen Drowned takes +2 from the next hit and thaws · Frozen units slide when pushed · Water stops a pushed Drowned · Ice breaks chains · A bump hits a Drowned for 2 and a wright or a boss for 1 · House hit is −1 glass · No Drowned and no mark left wins the battle at once ("Shore cleared").
+**Rules summary (situation scale):** Bolt does 2 and chains through water and wet ground · Gust hits the first unit for 1, then pushes a line 1 tile · Draft reaches the first unit 2–4 away; a Drowned takes 1, then it is pulled up to 2 tiles · Rime reaches the first unit or water up to 4 away: a Drowned takes 2 and freezes · A frozen Drowned takes +2 from the next hit and thaws · Frozen units slide when pushed · Water stops a pushed Drowned · Ice breaks chains · A bump hits a Drowned for 2 and a wright or a boss for 1 · House hit is −1 glass · No Drowned left on the board wins the battle at once ("Shore cleared"); pending marks wash out.
 
 **Drowned HP in the situations:** a beetle or spitter has 3 HP in a real battle, but every beetle and spitter on these boards starts **wounded at 2 HP**, so one bolt still kills it and each puzzle turns on where things stand, not on HP sums. A `2HP` below means 2 of 3.
 
@@ -32,7 +32,7 @@ Nine turns from across a run, cut down to 6×6 boards, plus four region-boss tur
 ### 1. Block the surface (Tempo · spawns)
 Turn 1 / 5 · glass 7 · Almanac: Calm · spawn marks at (4,1), (1,1)
 
-Two Drowned will surface on the marked tiles at the end of this turn. A wright standing on a mark blocks it but takes 1 damage. One beetle is already aimed at a house.
+Two Drowned will surface on the marked tiles at the end of this turn. A wright standing on a mark blocks it but takes 1 damage. One beetle is already aimed at a house, and a shellback, too tough to kill this turn, waits in the far corner.
 
 ```
 gggggg
@@ -42,15 +42,17 @@ gggggg
 gghggg
 gggggg
 ```
-Units: S(2,0) · G(3,2) · F(0,2) · beetle B(2,3) 2HP m:(0,1) · pending spawns N1 beetle (4,1), N2 beetle (1,1)
+Units: S(2,0) · G(3,2) · F(0,2) · beetle B(2,3) 2HP m:(0,1) · shellback K(5,5) 3HP armor 1, no intent yet · pending spawns N1 beetle (4,1), N2 beetle (1,1)
 
 | Line | Rating | Plays | Result |
 |---|---|---|---|
-| Kill the beetle | ok | S bolts B. Both spawns surface. | The house is safe, but two fresh Drowned surface and next turn starts two against three with nobody in position. 1 kill. |
+| Kill the beetle | ok | S bolts B. Both spawns surface. | The house is safe, but two fresh Drowned surface beside the shellback: next turn starts three against three with nobody in position. 1 kill. |
 | Block both spawns | bad | G → (4,1), F → (1,1). B hits the house. Spawns blocked, G and F take 1 each. | The house takes the hit. Glass −1 and 2 wright damage. |
-| **Kill it and block both** | **best** | S bolts B; G → (4,1), F → (1,1); spawns blocked, G and F take 1 each. | Two points of wright damage buys an empty board, and an empty board wins: shore cleared. Early on, tempo is worth more than HP. |
+| **Kill it and block both** | **best** | S bolts B; G → (4,1), F → (1,1); spawns blocked, G and F take 1 each. | Two points of wright damage keep two Drowned off the shore: next turn it is three wrights against one shellback. Early on, tempo is worth more than HP. |
 
-*Changes for every-wright-kills (squad8):* the best line now ends in a win (shore cleared) after the surface step, since no Drowned and no mark is left. Ratings unchanged.
+*Changes for every-wright-kills (squad8):* the best line ended in a win (shore cleared) after the surface step, since no Drowned and no mark was left. Ratings unchanged.
+
+*Changes for the shore-clear win (tune10):* an empty shore now wins the moment the last Drowned dies, and pending marks wash out. On the old board, bolting the beetle won at once and the marks never mattered, so the board gained the shellback K. No line can kill it this turn (every reachable turn was searched: a full shellback with armor takes at most 2 from any one wright, and nobody who can reach it can also finish it), so the shore stays held and the marks still surface. The best line no longer wins the battle; it leaves one Drowned instead of three. Ratings unchanged. A sharper best line also exists: Wren steps to (2,1) and bolts B, Osric steps to (5,1) and drafts her onto the mark at (4,1), Hesper steps to (1,1) and rimes Wren, who is frozen and blocks for nothing. That is 1 kill, no glass and 1 wright damage.
 
 ---
 

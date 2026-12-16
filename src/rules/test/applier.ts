@@ -25,7 +25,7 @@ export function replay(c: Content, before: BattleState, events: GameEvent[]): Ba
         break;
       case 'battleWon':
         s.phase = 'won';
-        // A cleared shore has no mark left: the surface step that ended it emptied them.
+        // A cleared shore cancels every pending mark, hidden ones included (R-12.3).
         if (e.reason === 'shoreCleared') s.spawns = [];
         break;
       case 'battleLost':

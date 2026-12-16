@@ -207,7 +207,16 @@ const sit1: Situation = {
   map: map('1', ['gggggg', 'gggggg', 'gggggg', 'gggggg', 'gghggg', 'gggggg'], 'battle', 5),
   turn: 1,
   glass: 7,
-  units: [S(2, 0), G(3, 2), F(0, 2), beetle('B', 2, 3, melee(0, 1))],
+  // The shellback K (full 3 HP, armor 1) can't be killed this turn by any line (tune10 searched
+  // every turn), so the shore stays held and the marks still matter: an empty shore would win at
+  // once and wash them out (R-12.3).
+  units: [
+    S(2, 0),
+    G(3, 2),
+    F(0, 2),
+    beetle('B', 2, 3, melee(0, 1)),
+    { id: 'K', def: 'shellback', x: 5, y: 5, intent: null },
+  ],
   spawns: [
     { x: 4, y: 1, def: 'beetle', hidden: false },
     { x: 1, y: 1, def: 'beetle', hidden: false },
@@ -224,7 +233,10 @@ const sit1: Situation = {
         wrightDamage: 0,
         wrightsDown: 0,
         outcome: null,
-        units: [{ id: 'B', alive: false }],
+        units: [
+          { id: 'B', alive: false },
+          { id: 'K', alive: true, hp: 3 },
+        ],
         events: [died('B'), { type: 'surface', at: at(4, 1) }, { type: 'surface', at: at(1, 1) }],
       },
     },
@@ -259,10 +271,11 @@ const sit1: Situation = {
         glassLost: 0,
         wrightDamage: 2,
         wrightsDown: 0,
-        // No Drowned left and no mark pending once both are blocked: the shore is clear (R-10.4).
-        outcome: 'won',
+        // Only the shellback is left on the shore, not three Drowned: the blocks bought the turn.
+        outcome: null,
         units: [
           { id: 'B', alive: false },
+          { id: 'K', alive: true, hp: 3 },
           { id: 'osric', alive: true, hp: 2 },
           { id: 'hesper', alive: true, hp: 2 },
         ],
@@ -270,7 +283,6 @@ const sit1: Situation = {
           died('B'),
           { type: 'spawnBlocked', at: at(4, 1), by: 'osric' },
           { type: 'spawnBlocked', at: at(1, 1), by: 'hesper' },
-          { type: 'battleWon', reason: 'shoreCleared' },
         ],
       },
     },
