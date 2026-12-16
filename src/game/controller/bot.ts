@@ -80,7 +80,8 @@ export function freezesBossEarly(b: BattleState, a: Action): boolean {
   if (a.type !== 'ability' || a.ability !== 'rime') return false;
   if (b.upgrades.includes('shatter')) return false;
   const target = b.units.find(
-    (u) => u.side === 'drowned' && u.x <= a.x && a.x < u.x + u.size && u.y <= a.y && a.y < u.y + u.size,
+    (u) =>
+      u.side === 'drowned' && u.x <= a.x && a.x < u.x + u.size && u.y <= a.y && a.y < u.y + u.size,
   );
   if (!target || target.size !== 2) return false;
   const wren = b.units.find((u) => u.id === 'wren');
