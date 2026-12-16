@@ -526,7 +526,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     {
       class: 'sw-hb',
       type: 'button',
-      'aria-label': 'Stillwater: rewind this turn',
+      'aria-label': 'Rewind turn (Stillwater): run this turn back',
       on: {
         click: () => {
           disarm();
@@ -535,7 +535,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       },
     },
     icon(ICON_REWIND),
-    h('span', { class: 'sw-ctl__lines' }, 'Stillwater', rewindSub),
+    h('span', { class: 'sw-ctl__lines' }, 'Rewind turn', rewindSub),
   );
   const controls = h('div', { class: 'sw-hud sw-ctl' }, undoBtn, rewindBtn);
 

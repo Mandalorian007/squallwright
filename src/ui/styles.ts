@@ -320,7 +320,11 @@ ${PL} .sw-panel:has(.sw-result), ${PL} .sw-result { max-width: 560px; }
 .sw-panel__good { color: var(--sw-lamp); font-size: 14px; margin: 0; }
 .sw-panel__row { display: flex; gap: 8px; flex-wrap: wrap; }
 .sw-panel__row .sw-hb { flex: 1 1 auto; }
-.sw-panel .sw-alm__fx { font-size: 15px; }
+/* clarity: the opened Almanac card. Its glyph had no size here (it filled the panel and pushed the
+   name and Close off it), and the phone rails' "hide the effect line" rule also hid it here. */
+.sw-panel .sw-glyph { width: 44px; height: 44px; flex: none; }
+.sw-panel p.sw-alm__fx { font-size: 15px; display: block !important; margin: 0; color: var(--sw-whitewash); }
+.sw-panel .sw-alm__name { font-size: 30px; }
 .sw-seg { display: flex; gap: 6px; align-items: center; }
 .sw-seg__label { flex: 1 1 auto; font-size: 14px; }
 .sw-vol { flex: 0 1 180px; min-width: 120px; min-height: 44px; accent-color: var(--sw-bone); cursor: pointer; }

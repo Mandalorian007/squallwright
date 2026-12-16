@@ -466,7 +466,12 @@ const CSS = `
 }
 /* A short landscape phone: tighten so everything fits in one screen. */
 @media (orientation: landscape) and (max-height: 430px) {
-  .sw-run__deck .sw-run__cname { display: none; }
+  /* clarity (critic C4): the weather keeps its name here too, on one line: "Rain ×4". */
+  .sw-run__deck .sw-run__card { width: auto; grid-template-columns: auto auto auto;
+    grid-template-rows: auto; column-gap: 4px; padding: 3px 6px; }
+  .sw-run__deck .sw-run__cname { grid-column: 2; grid-row: 1; font-size: 12px; white-space: nowrap; }
+  .sw-run__deck .sw-run__count { grid-column: 3; grid-row: 1; }
+  .sw-run__deck .sw-run__card .sw-glyph { width: 16px; height: 16px; }
   .sw-run__shophead .sw-run__p { display: none; }
 }
 

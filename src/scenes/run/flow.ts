@@ -282,7 +282,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (r.boss) facts.push(`${r.last ? 'final' : 'boss'}: ${r.boss}`);
     d.append(el('p', 'sw-run__facts', facts.join(' · ')));
     if (r.deck.length > 0) {
-      d.append(el('p', 'sw-run__decklabel', 'The Almanac here'));
+      d.append(el('p', 'sw-run__decklabel', 'Weather in the Almanac here'));
       const deck = el('div', 'sw-run__deck');
       for (const c of r.deck) {
         const card = el('div', 'sw-run__card');

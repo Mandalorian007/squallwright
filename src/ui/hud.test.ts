@@ -115,7 +115,9 @@ describe('HUD', () => {
     const tags = [...document.querySelectorAll('.sw-insp__tag')].map((t) => t.textContent);
     expect(tags).toEqual(['Wounded', 'Chain', 'Never moves']);
     expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/half health/);
-    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(/^Chain north: .* Chain south: /);
+    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(
+      /^Chain up-right: .* Chain down-left: /,
+    );
     expect(document.body.textContent).toContain('It can’t be frozen.');
     hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
     expect(q('.sw-insp__hp')?.hidden).toBe(true);
