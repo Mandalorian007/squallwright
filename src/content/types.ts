@@ -79,7 +79,7 @@ export interface ScreenText {
 /** A page from the guild's records, dropped by a region boss (design.md "Story beats"). */
 export interface RecordPage {
   title: string;
-  /** Paragraphs, 60–90 words in all. */
+  /** Paragraphs, 40–60 words in all (one phone screen). */
   body: string[];
   /** Who wrote it, as a record would sign it. */
   hand: string;
@@ -98,7 +98,11 @@ export interface RegionText {
 export type WonReason = Extract<BattleResult, { outcome: 'won' }>['reason'];
 export type LostReason = Extract<BattleResult, { outcome: 'lost' }>['reason'];
 
-/** The tutorial's cue ids, one line of help each (D-014: one line on screen at a time). */
+/**
+ * The tutorial's cue ids, one line of help each (D-014: one line on screen at a time). The first ten
+ * are the words lane's; `deploy` (also the HUD's DEPLOY_HELP), `move`, `ability`, `friendlyFire`,
+ * `blocked` and `forecast` match the tutorial's own cue ids of the same name.
+ */
 export const TUTORIAL_IDS = [
   'selectWright',
   'preview',
@@ -110,6 +114,12 @@ export const TUTORIAL_IDS = [
   'endTurn',
   'spawn',
   'houseHit',
+  'deploy',
+  'move',
+  'ability',
+  'friendlyFire',
+  'blocked',
+  'forecast',
 ] as const;
 export type TutorialId = (typeof TUTORIAL_IDS)[number];
 
@@ -159,7 +169,8 @@ export interface ContentText {
   /**
    * The guild's records, in the order they are found: the first region boss beaten drops page 0,
    * the second page 1, the third page 2. Regions are played in any order, so the pages are not
-   * tied to a region, and the story reads right on every route.
+   * tied to a region, and the story reads right on every route. Page 3, the last, is the final's:
+   * found when the Engine breaks (`finalPage`). Use `recordPage` for the region pages.
    */
   records: RecordPage[];
   run: {
@@ -181,7 +192,7 @@ export interface ContentText {
    * house hit. `won`: won with a house hit. `lost`: the battle was lost.
    */
   results: Record<'clean' | 'won' | 'lost', string[]>;
-  /** Tutorial cues: one sentence each, 12 words at most. */
+  /** Tutorial cues: one sentence each, 12 words and 75 characters at most (two phone lines). */
   tutorial: Record<TutorialId, string>;
   daily: DailyText;
 }

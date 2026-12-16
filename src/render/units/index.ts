@@ -547,17 +547,22 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
 
     update(dt) {
       const d = Math.min(dt, 0.1);
-      for (const r of live) step(r, d);
+      for (let i = 0; i < live.length; i++) step(live[i]!, d);
     },
 
     render(frame) {
       let draws = 0;
       let tris = 0;
-      for (const kind of MODEL_KINDS) for (const g of groups[kind]) g.count = 0;
+      // Indexed loops throughout: for-of iterators cost ~5 KB a frame here (perf lane).
+      for (let ki = 0; ki < MODEL_KINDS.length; ki++) {
+        const gl = groups[MODEL_KINDS[ki]!];
+        for (let gi = 0; gi < gl.length; gi++) gl[gi]!.count = 0;
+      }
       shell.count = 0;
       mire.count = 0;
       const sil = api.silhouette;
-      for (const r of live) {
+      for (let li = 0; li < live.length; li++) {
+        const r = live[li]!;
         if (!r.placed || r.dead) continue;
         const gs = groups[r.kind];
         // Tint: white (vertex colours), a pale flash when hit, cool when frozen.
@@ -573,7 +578,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
         }
         tint[3] = 1;
-        for (const g of gs) {
+        for (let gi = 0; gi < gs.length; gi++) {
+          const g = gs[gi]!;
           const i = g.count++;
           for (let k = 0; k < AFFINE_FLOATS; k++) {
             g.matrices[i * AFFINE_FLOATS + k] = r.joints[g.joint * AFFINE_FLOATS + k]!;
@@ -602,8 +608,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           mire.count++;
         }
       }
-      for (const kind of MODEL_KINDS) {
-        for (const g of groups[kind]) {
+      for (let ki = 0; ki < MODEL_KINDS.length; ki++) {
+        const gl = groups[MODEL_KINDS[ki]!];
+        for (let gi = 0; gi < gl.length; gi++) {
+          const g = gl[gi]!;
           if (g.count === 0) continue;
           frame.meshes(g.mesh, solid, g);
           draws++;
