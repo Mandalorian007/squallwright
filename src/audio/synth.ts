@@ -115,3 +115,65 @@ export function oneShot(layers: readonly Layer[], level = 0.8, tail = 0.05): Sou
 export function loopSpec(duration: number, layers: readonly Layer[], level = 0.6): SoundSpec {
   return { duration, layers, loop: { crossfade: 0.6 }, normalize: level, channels: 2 };
 }
+
+/**
+ * Vowel formants for a sung voice: [centre Hz, bandwidth Hz, amplitude]. Alto-ish values; the
+ * Choir sings `oo` when it hums and `ah` when it swells.
+ */
+export const VOWELS = {
+  a: [
+    [800, 80, 1],
+    [1150, 90, 0.5],
+    [2900, 120, 0.25],
+  ],
+  o: [
+    [450, 70, 1],
+    [800, 80, 0.35],
+    [2830, 100, 0.1],
+  ],
+  u: [
+    [325, 50, 1],
+    [700, 60, 0.25],
+    [2530, 170, 0.06],
+  ],
+  e: [
+    [400, 60, 1],
+    [1600, 80, 0.3],
+    [2700, 120, 0.25],
+  ],
+} as const satisfies Record<string, readonly (readonly [number, number, number])[]>;
+export type Vowel = keyof typeof VOWELS;
+
+/**
+ * One sung voice by formant synthesis: a buzzing source (a sawtooth at `freq`) through a
+ * parallel bank of band-passes at the vowel's formants. Every band is its own oscillator with
+ * the same pitch, start and vibrato, so they sum in phase. `to` morphs the vowel over the
+ * envelope (an `oo` opening to `ah`). `top` caps the formants below a render's Nyquist.
+ */
+export function formant(
+  freq: number,
+  vowel: Vowel,
+  env: Envelope,
+  extra: Extra & {
+    to?: Vowel;
+    freqEnd?: number;
+    glide?: number;
+    vibrato?: { rate: number; depth: number };
+    top?: number;
+  } = {},
+): Layer[] {
+  const { to, freqEnd, glide, vibrato, top = 15000, gain = 1, ...rest } = extra;
+  const from = VOWELS[vowel];
+  const end = to ? VOWELS[to] : null;
+  return from.map(([f, bw, amp], i) => {
+    const fEnd = end?.[i]?.[0];
+    const c = Math.min(top, f);
+    return tone('sawtooth', freq, env, {
+      ...rest,
+      ...(freqEnd !== undefined ? { freqEnd, glide } : {}),
+      ...(vibrato ? { vibrato } : {}),
+      filter: bp(c, c / bw, fEnd !== undefined ? Math.min(top, fEnd) : undefined),
+      gain: gain * amp,
+    });
+  });
+}
