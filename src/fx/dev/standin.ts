@@ -56,6 +56,8 @@ function lin3(hex: string, k = 1): [number, number, number] {
 export interface StandIn extends RenderLayer {
   /** The world height of a tile's visible top (the optional fx extension, space.ts). */
   tileTop(x: number, y: number): number;
+  /** Keep the board clear of a panel: the share of the canvas covered on the right and bottom. */
+  setInset(right: number, bottom: number): void;
 }
 
 export function createStandIn(ctx: SwCtx): StandIn {
@@ -79,6 +81,8 @@ export function createStandIn(ctx: SwCtx): StandIn {
   const proj = mat4.create();
   let W = 8;
   let H = 8;
+  let insetR = 0;
+  let insetB = 0;
   const fitCamera = () => {
     const aspect = surface.canvas.clientWidth / Math.max(1, surface.canvas.clientHeight);
     const v = camera.view;
@@ -100,9 +104,15 @@ export function createStandIn(ctx: SwCtx): StandIn {
     const cy = (y0 + y1) / 2;
     let hw = ((x1 - x0) / 2) * (1 + MARGIN);
     let hh = ((y1 - y0) / 2) * (1 + MARGIN);
-    if (hw / hh < aspect) hw = hh * aspect;
-    else hh = hw / aspect;
-    mat4.ortho(proj, cx - hw, cx + hw, cy - hh, cy + hh, 1, CAM_DIST * 2);
+    // Fit into the part of the canvas the dev panel leaves free (right or bottom inset).
+    const fx = 1 - insetR;
+    const fy = 1 - insetB;
+    const sub = (aspect * fx) / fy;
+    if (hw / hh < sub) hw = hh * sub;
+    else hh = hw / sub;
+    const left = cx - hw;
+    const top = cy + hh;
+    mat4.ortho(proj, left, left + (2 * hw) / fx, top - (2 * hh) / fy, top, 1, CAM_DIST * 2);
     camera.setProjection(proj);
   };
   const offResize = surface.onResize(() => fitCamera());
@@ -334,6 +344,11 @@ export function createStandIn(ctx: SwCtx): StandIn {
   return {
     core,
     tileTop,
+    setInset(right: number, bottom: number) {
+      insetR = Math.min(0.6, Math.max(0, right));
+      insetB = Math.min(0.6, Math.max(0, bottom));
+      fitCamera();
+    },
     sync(state: GameState) {
       battle = state.battle;
       if (battle && (battle.width !== W || battle.height !== H)) {

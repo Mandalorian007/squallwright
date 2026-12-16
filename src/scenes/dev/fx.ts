@@ -455,6 +455,7 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
   let wait = 0;
   let pendingSync = false;
   let raf = 0;
+  let offResize: (() => void) | null = null;
   let last = 0;
   const frames = new Ring(2048);
   const fxMs = new Ring(2048);
@@ -546,6 +547,14 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
       stat.className = 'fxdev__stat';
       panel.append(stat);
       ctx.ui.layers.panels.append(panel);
+      const inset = () => {
+        if (!panel || !board) return;
+        const r = panel.getBoundingClientRect();
+        const portrait = innerHeight > innerWidth;
+        board.setInset(portrait ? 0 : r.width / innerWidth, portrait ? r.height / innerHeight : 0);
+      };
+      inset();
+      offResize = ctx.surface.onResize(inset);
 
       raf = requestAnimationFrame(tick);
       if (import.meta.env.DEV) {
@@ -576,6 +585,7 @@ export default function fxScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, 
     },
     exit() {
       cancelAnimationFrame(raf);
+      offResize?.();
       panel?.remove();
       style?.remove();
       fx?.dispose();

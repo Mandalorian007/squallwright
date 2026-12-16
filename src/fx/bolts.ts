@@ -25,11 +25,11 @@ export class Bolts {
       this.pool.push(
         new Lightning(core, {
           color: [c[0] * HOT, c[1] * HOT, c[2] * HOT],
-          width: 0.22,
+          width: 0.16,
           // The spike's gotcha: the default 140 is far off screen under the ortho camera.
           height: 16,
           growTime: 0.08,
-          fadeTime: 0.45,
+          fadeTime: 0.3,
         }),
       );
     }

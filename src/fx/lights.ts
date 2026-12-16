@@ -24,7 +24,7 @@ export class LightMix {
   private readonly flickers = new Float32Array(16 * 4); // x, z, age, life
   private flickerCount = 0;
   private time = 0;
-  /** Sky flash this frame (0..1+): ambient ×(1 + 4f), sun ×(1 + 2.5f), as in the spike. */
+  /** Sky flash this frame (0..1+): ambient ×(1 + 2.2f), sun ×(1 + 1.4f) (softer than the spike: a phone screen washes out). */
   flash = 0;
   /** A soft darkening of the island (0..1), for a storm's heavy moments. Unused at 0. */
   gloom = 0;
@@ -92,16 +92,16 @@ export class LightMix {
     const f = this.flash;
     const g = 1 - 0.35 * this.gloom;
     const a = src.ambient;
-    L.ambient[0] = a[0]! * (1 + 4 * f) * g;
-    L.ambient[1] = a[1]! * (1 + 4 * f) * g;
-    L.ambient[2] = a[2]! * (1 + 4 * f) * g;
+    L.ambient[0] = a[0]! * (1 + 2.2 * f) * g;
+    L.ambient[1] = a[1]! * (1 + 2.2 * f) * g;
+    L.ambient[2] = a[2]! * (1 + 2.2 * f) * g;
     if (a.length > 3) L.ambient[3] = a[3]!;
     const s = src.sun;
     L.sun.direction = s.direction;
     const sc = s.color;
-    this.sunColor[0] = sc[0]! * (1 + 2.5 * f) * g;
-    this.sunColor[1] = sc[1]! * (1 + 2.5 * f) * g;
-    this.sunColor[2] = sc[2]! * (1 + 2.5 * f) * g;
+    this.sunColor[0] = sc[0]! * (1 + 1.4 * f) * g;
+    this.sunColor[1] = sc[1]! * (1 + 1.4 * f) * g;
+    this.sunColor[2] = sc[2]! * (1 + 1.4 * f) * g;
     L.sun.color = this.sunColor;
     L.sun.shadow = s.shadow;
     L.sun.layers = s.layers;

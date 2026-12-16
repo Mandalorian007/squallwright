@@ -288,15 +288,15 @@ export class Overlays {
         // The shimmer: a thin sheen sliding across, out of step from tile to tile.
         const p = (t * 0.32 + (x * 0.37 + y * 0.61)) % 1;
         const along = (p - 0.5) * 1.1;
-        const a = Math.sin(p * Math.PI) * 0.5 * k;
+        const a = Math.sin(p * Math.PI) * 0.2 * k;
         if (a > 0.02)
           sheen.box(
             cx + along * 0.5,
             top + 0.011,
             cz - along * 0.5,
-            0.8,
+            0.7,
             0.004,
-            0.07,
+            0.045,
             gr,
             gg,
             gb,
@@ -334,10 +334,10 @@ export class Overlays {
       const cx = big ? sp.wx(sh.x + 0.5) : sp.wx(sh.x);
       const cz = big ? sp.wz(sh.y + 0.5) : sp.wz(sh.y);
       const fy = sp.floorY(sh.x, sh.y);
-      const e = k * (big ? 1.8 : 0.84);
-      const hgt = (big ? 1.2 : 0.95) * k;
-      sheen.box(cx, fy + hgt / 2, cz, e, hgt, e, ir, ig, ib, 0.5 * k, 0.05, 0.2);
-      sheen.box(cx, fy + hgt + 0.01, cz, e * 0.9, 0.02, e * 0.9, rr, rg, rb, 0.7 * k, 0.3, 0.2);
+      const e = k * (big ? 1.6 : 0.64);
+      const hgt = (big ? 1.1 : 0.84) * k;
+      sheen.box(cx, fy + hgt / 2, cz, e, hgt, e, ir, ig, ib, 0.36 * k, 0, 0.2);
+      sheen.box(cx, fy + hgt + 0.01, cz, e * 0.9, 0.02, e * 0.9, rr, rg, rb, 0.6 * k, 0.15, 0.2);
     }
 
     // The fog bank: low, slow puffs over the spawn water, hiding which mark is where.
