@@ -15,8 +15,10 @@
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
+import { loadContent } from '../content';
 import type { SwCtx } from '../game/engine';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
+import { createRules } from '../rules';
 import type {
   AbilityId,
   AlmanacCard,
@@ -24,6 +26,7 @@ import type {
   GameEvent,
   GameState,
   Preview,
+  RulesApi,
   Unit,
   UnitId,
   WrightId,
@@ -156,7 +159,19 @@ export interface HudLayer extends UiLayer {
   safeInsets(): ScreenInsets;
 }
 
-const BANNER_S = 1.1;
+/**
+ * How long a step banner stays, in seconds at 1× (hud3). It was 1.1 s plus the fade for every
+ * step, about 1.5 s a turn on a phone. Now: "Your move" 0.9 s, the Drowned's steps 0.75 s, both
+ * halved at 2× (never under 0.45 s), and "Your move" goes as soon as the player taps a wright.
+ * Nothing is lost: the turn count stays in the rail, End turn lights when it's your move, and
+ * the step's own marks (orange intents, the Almanac tiles) stay on the board.
+ */
+const BANNER_S = { player: 0.9, other: 0.75 } as const;
+const BANNER_MIN_S = 0.45;
+export function bannerSeconds(step: string, speed: 1 | 2): number {
+  const base = step === 'player' ? BANNER_S.player : BANNER_S.other;
+  return Math.max(BANNER_MIN_S, base / speed);
+}
 const STEP_S = 0.4;
 const HOUSE_S = 0.5;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -181,6 +196,24 @@ const ICON_MUTED = ['M4 9v6h4l5 4V5L8 9H4z', 'M16 9l5 6', 'M21 9l-5 6'];
 const ICON_CLOSE = ['M6 6l12 12', 'M18 6L6 18'];
 
 // Cached DOM writes.
+/**
+ * The rules, for one thing only: the end-turn forecast after a previewed action
+ * (`forecastTurn` on the preview's own state), so the action readout can say what it changes.
+ * The same code the controller runs on a copy; made on first use.
+ */
+let forecastRules: RulesApi | null = null;
+function forecastAfter(p: Preview): Preview | null {
+  try {
+    forecastRules ??= createRules(loadContent());
+    return forecastRules.forecastTurn(p.state);
+  } catch {
+    return null; // a stand-in state the real rules can't read: the line just leaves it out
+  }
+}
+
+/** "Turn 3 / 5" → "3/5": the rail beside pause and mute has room for about 26 px. */
+const turnNumber = (label: string): string => label.slice(5).replace(/ /g, '');
+
 function text(el: Element, s: string): void {
   if (el.textContent !== s) el.textContent = s;
 }
@@ -237,6 +270,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let busy = false;
   let action: Readout | null = null;
   let forecast: Readout | null = null;
+  /** The end-turn forecast as handed to setForecast (what action readouts are read against). */
+  let forecastNow: Preview | null = null;
   /** The forecast came from our own hoverEndTurn (true) rather than setForecast. */
   let hoverForecast = false;
   /** We raised hoverEndTurn{on:true} and have not lowered it. */
@@ -447,7 +482,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   );
   const cancelWord = h('span', { class: 'sw-abil__cancel-word' }, 'Cancel');
   cancelBtn.append(cancelWord);
-  const abilities = h('div', { class: 'sw-hud sw-abil' }, abilWho, abilHint, abilRow, cancelBtn);
+  // Cancel sits in the head row beside the wright's name, so arming an ability never makes the
+  // rail taller and the ability buttons stay under the thumb (critic P1-6).
+  const abilHead = h('div', { class: 'sw-abil__head' }, abilWho, cancelBtn);
+  const abilities = h('div', { class: 'sw-hud sw-abil' }, abilHead, abilHint, abilRow);
 
   // ---- Undo and rewind ----
   const undoSub = h('span', { class: 'sw-ctl__sub' }, 'Move');
@@ -512,7 +550,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // ---- Readout / help line ----
   const readLead = h('span', { class: 'sw-read__lead' });
   const readBody = h('span', { class: 'sw-read__body' });
-  const readout = h('div', { class: 'sw-hud sw-read', 'aria-live': 'polite' }, readLead, readBody);
+  // One line box (lead and body inline), so a long line wraps to two inside the band (D-025).
+  const readout = h(
+    'div',
+    { class: 'sw-hud sw-read', 'aria-live': 'polite' },
+    h('span', { class: 'sw-read__line' }, readLead, readBody),
+  );
   let readKey = '';
   // The help line is tappable (D-023: a tutorial note goes on tap). Only while it shows help.
   const helpTap = () => {
@@ -1131,6 +1174,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     let isHelp = false;
     const mode = readMode();
     if (mode === 'action' && action) {
+      lead = action.lead ?? '';
       parts = action.parts;
     } else if (mode === 'forecast' && forecast) {
       lead = forecast.lead ?? '';
@@ -1159,7 +1203,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (disposed) return;
     const b = battle();
     if (!b) return;
-    text(turnNum, turnLabel(b).slice(5));
+    text(turnNum, turnNumber(turnLabel(b)));
     renderAlmanac(b);
     renderGlass(b);
     renderUnits(b);
@@ -1167,7 +1211,23 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     renderControls(b);
     renderEnd();
     renderReadout();
+    fitRail();
     renderHighlight();
+  }
+
+  /**
+   * Keep the left rail inside the screen: when its widgets overflow (a short landscape phone with
+   * two abilities up), the Almanac card sheds its extra lines, least useful first, until the rail
+   * fits. Tapping the card still opens it whole. Portrait has no rail.
+   */
+  const FIT_STEPS = ['more', 'next', 'when', 'fx', 'short'] as const;
+  function fitRail(): void {
+    const rail = almanac.parentElement;
+    almanac.removeAttribute('data-fit');
+    if (!rail || portrait()) return;
+    for (let n = 1; n <= FIT_STEPS.length && rail.scrollHeight > rail.clientHeight + 1; n++) {
+      almanac.setAttribute('data-fit', FIT_STEPS.slice(0, n).join(' '));
+    }
   }
 
   // ---- Tutorial highlight (D-023) ----
@@ -1371,6 +1431,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return false;
   }
 
+  /** An action preview, read against the end-turn forecast it changes. */
+  function readAction(p: Preview): Readout {
+    const a = sel.ability as AbilityId | null;
+    const what = (a && ABILITY_NAME[a]) || 'move';
+    const before = forecastNow;
+    const after = before && p.state.battle?.phase === 'player' ? forecastAfter(p) : null;
+    return readPreview(p, false, { what: what.toLowerCase(), before, after });
+  }
+
   // ---- Banner ----
   function showBanner(step: GameEvent & { type: 'step' }, b: BattleState | null): void {
     const words = stepBanner(step.step);
@@ -1380,8 +1449,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     text(bannerNote, step.step === 'player' ? `${t} · ${words.note}` : words.note);
     attr(banner, 'data-step', step.step);
     flag(banner, 'on', true);
-    bannerLeft = BANNER_S;
+    bannerLeft = bannerSeconds(step.step, speed);
     render(); // the banner is the one message now: the help line steps aside
+  }
+
+  function hideBanner(): void {
+    bannerLeft = 0;
+    flag(banner, 'on', false);
+    render(); // the help line may come back
   }
 
   placeFloats();
@@ -1405,7 +1480,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             showBanner(e, b);
             text(
               turnNum,
-              b ? turnLabel({ turn: e.turn, turnLimit: b.turnLimit }).slice(5) : String(e.turn),
+              b ? turnNumber(turnLabel({ turn: e.turn, turnLimit: b.turnLimit })) : String(e.turn),
             );
             if (stepBanner(e.step)) t = Math.max(t, STEP_S);
             break;
@@ -1452,10 +1527,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     update(dt) {
       if (bannerLeft > 0) {
         bannerLeft -= dt;
-        if (bannerLeft <= 0) {
-          flag(banner, 'on', false);
-          render(); // the help line may come back
-        }
+        if (bannerLeft <= 0) hideBanner();
       }
     },
     dispose() {
@@ -1484,6 +1556,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     },
     setSelection(s) {
       sel = { unit: s.unit, ability: s.ability };
+      // The player has started their move: "Your move" has done its job.
+      if (s.unit && bannerLeft > 0 && banner.getAttribute('data-step') === 'player') hideBanner();
       if (s.ability === null && action) action = null;
       render();
     },
@@ -1492,11 +1566,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         forecast = p ? readPreview(p, true) : null;
         hoverForecast = true;
       } else {
-        action = p ? readPreview(p, false) : null;
+        action = p ? readAction(p) : null;
       }
       render();
     },
     setForecast(p) {
+      forecastNow = p;
       forecast = p ? readPreview(p, true) : null;
       hoverForecast = false;
       render();

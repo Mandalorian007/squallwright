@@ -7,9 +7,11 @@ import type { SwCtx } from '../game/engine';
 import { PALETTE } from '../game/palette';
 import type { HudPart as CueHudPart } from '../game/tutorial/cues';
 import type { UiIntent } from '../game/view';
+import { createRules } from '../rules';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
 import {
+  bannerSeconds,
   createHud,
   HUD_PARTS,
   type HudAudio,
@@ -174,6 +176,42 @@ describe('HUD', () => {
     expect(read()).not.toContain('Tap Wren.');
     hud.update(5);
     expect(read()).toContain('Tap Wren.');
+  });
+
+  it('banners are short, halve at 2x, and Your move goes on the first wright tap', () => {
+    expect(bannerSeconds('player', 1)).toBeLessThan(1);
+    expect(bannerSeconds('telegraph', 1)).toBeLessThan(bannerSeconds('player', 1));
+    expect(bannerSeconds('player', 2)).toBeLessThan(bannerSeconds('player', 1));
+    expect(bannerSeconds('telegraph', 2)).toBeGreaterThanOrEqual(0.45);
+    const on = () => q('.sw-banner')?.hasAttribute('data-on') ?? false;
+    hud.play([{ type: 'step', step: 'telegraph', turn: 1 } as GameEvent], state);
+    expect(on()).toBe(true);
+    hud.update(bannerSeconds('telegraph', 1) + 0.01);
+    expect(on()).toBe(false);
+    hud.play([{ type: 'step', step: 'player', turn: 1 } as GameEvent], state);
+    expect(on()).toBe(true);
+    hud.setSelection({ unit: 'wren', ability: null });
+    expect(on()).toBe(false);
+  });
+
+  it('an action readout is about the action and reads the forecast change', () => {
+    const rules = createRules(loadContent());
+    const fc = rules.forecastTurn(state);
+    hud.setForecast(fc);
+    const act = rules
+      .legalActions(state)
+      .find((a) => a.type === 'ability' && rules.previewAction(state, a).summary.kills > 0);
+    if (act?.type !== 'ability') throw new Error('no killing ability in this situation');
+    hud.setSelection({ unit: act.unit, ability: act.ability });
+    const p = rules.previewAction(state, act);
+    hud.showPreview(p);
+    const line = q('.sw-read')?.textContent ?? '';
+    expect(line).toMatch(/^This \w+:/);
+    const before = fc.summary.housesHit;
+    const after = rules.forecastTurn(p.state).summary.housesHit;
+    if (before > 0 || after > 0) expect(line).toContain('end turn:');
+    if (before !== after) expect(line).toContain(`${before} → ${after}`);
+    expect(line).not.toMatch(/houses safe/);
   });
 
   it('shows a result panel with glass lost, mending and Continue', () => {
