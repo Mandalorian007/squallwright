@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadContent } from '../content';
+import { loadContent, setupForMap } from '../content';
 import { createRules } from '../rules';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
@@ -25,7 +25,9 @@ describe('outcomeWords', () => {
         const touched = p.events.some(
           (e) =>
             (e.type === 'damage' && e.amount > 0) ||
-            ['death', 'freeze', 'push', 'pushResisted', 'houseHit', 'eaten'].includes(e.type) ||
+            ['death', 'freeze', 'push', 'pushResisted', 'pushEdge', 'houseHit', 'eaten'].includes(
+              e.type,
+            ) ||
             (e.type === 'tile' && e.to === 'ice'),
         );
         expect(words === 'Touches no one').toBe(!touched);
@@ -72,5 +74,75 @@ describe('outcomeWords', () => {
       { type: 'death', unit: foe.id, at, side: 'drowned', def: foe.def },
     ]);
     expect(killed).toMatch(/^Kills the \w[\w ]*$/);
+  });
+
+  it('says how far a slide goes, what a bump costs, and when nothing moves', () => {
+    const state: GameState = {
+      version: 1,
+      run: null,
+      battle: battleOf(SITUATIONS[0] as (typeof SITUATIONS)[number]),
+    };
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    const foe = b.units.find((u) => u.side === 'drowned');
+    if (!foe) throw new Error('fixture');
+    const at = { x: foe.x, y: foe.y };
+    const step = (cause: string): GameEvent => ({
+      type: 'push',
+      unit: foe.id,
+      from: at,
+      to: at,
+      dir: 'E',
+      cause: cause as never,
+    });
+    expect(outcomeWords(b, [step('gust'), step('slide'), step('slide')])).toMatch(
+      /^Pushes the \w[\w ]* 3 tiles down-right on ice$/,
+    );
+    expect(outcomeWords(b, [step('draft'), step('draft')], 'pulls')).toMatch(
+      /^Pulls the \w[\w ]* 2 tiles down-right$/,
+    );
+    const bump: GameEvent = {
+      type: 'damage',
+      unit: foe.id,
+      at,
+      source: 'bump',
+      base: 1,
+      amount: 1,
+      hpBefore: 3,
+      hpAfter: 2,
+      mods: [],
+    };
+    expect(outcomeWords(b, [bump])).toMatch(/^The \w[\w ]* bumps, takes 1$/);
+    expect(outcomeWords(b, [step('gust'), bump])).toMatch(
+      /^Pushes the \w[\w ]* down-right · the \w[\w ]* bumps, takes 1$/,
+    );
+    expect(outcomeWords(b, [{ type: 'pushEdge', unit: foe.id, at, dir: 'E' }])).toBe(
+      'Nothing moves',
+    );
+  });
+
+  it('the bolt that breaks the Maelstrom says it wakes the Engine (qa 4)', () => {
+    const content = loadContent();
+    const s0: GameState = {
+      version: 1,
+      run: null,
+      battle: rules.newBattle(setupForMap(content, 'the-eye', { seed: 'words3' })),
+    };
+    const start = rules.applyAction(s0, { type: 'confirmDeploy' }).state;
+    const b = start.battle;
+    const boss = b?.units.find((u) => u.def === 'maelstrom');
+    const wren = b?.units.find((u) => u.id === 'wren');
+    if (!b || !boss || !wren) throw new Error('fixture');
+    boss.hp = 1;
+    wren.x = 1;
+    wren.y = 3;
+    const p = rules.previewAction(start, {
+      type: 'ability',
+      unit: 'wren',
+      ability: 'bolt',
+      x: 3,
+      y: 3,
+    });
+    expect(outcomeWords(b, p.events)).toMatch(/^Breaks the Maelstrom · wakes the Engine/);
   });
 });

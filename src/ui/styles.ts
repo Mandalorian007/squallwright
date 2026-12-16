@@ -33,7 +33,7 @@ const CSS = `
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.05; }
 .sw-hb:disabled { opacity: 0.42; cursor: default; }
 /* A tap on a switched-off command reaches the rail, which says why (input3). */
-.sw-abil button:disabled { pointer-events: none; }
+.sw-abil button:disabled, .sw-ctl button:disabled { pointer-events: none; }
 .sw-abil { pointer-events: auto; }
 /* A press shows at once, before the game answers (input3). */
 .sw-hb:active:not(:disabled), .sw-wcard:active:not(:disabled) { transform: scale(0.96); border-color: var(--sw-bone); }

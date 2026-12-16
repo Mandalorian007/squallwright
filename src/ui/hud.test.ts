@@ -377,7 +377,7 @@ describe('HUD', () => {
     expect(on()).toBe(false);
   });
 
-  it('an action readout is about the action and reads the forecast change', () => {
+  it('an armed action reads the board after it; the ability panel says what it does', () => {
     const rules = createRules(loadContent());
     const fc = rules.forecastTurn(state);
     hud.setForecast(fc);
@@ -389,19 +389,22 @@ describe('HUD', () => {
     const p = rules.previewAction(state, act);
     hud.showPreview(p);
     const line = q('.sw-read')?.textContent ?? '';
-    expect(line).toMatch(/^This \w+:/);
+    expect(line).toMatch(/^After this \w+:/);
     const before = fc.summary.housesHit;
     const after = rules.forecastTurn(p.state).summary.housesHit;
-    if (before > 0 || after > 0) expect(line).toContain('end turn:');
     if (before !== after) expect(line).toContain(`${before} → ${after}`);
-    expect(line).not.toMatch(/houses safe/);
+    if (after > 0) expect(line).not.toMatch(/houses safe/);
+    // Said once: the kill is on the ability's panel, not on the readout line.
+    expect(line).not.toMatch(/kills/i);
+    expect(q('.sw-abtn[data-pending]')?.textContent ?? '').toMatch(/kills /i);
   });
 
-  it('while a preview is armed, the line under End turn is the forecast after it (qa 15)', () => {
+  it('while a preview is armed, the stale line under End turn steps aside (qa 15)', () => {
     const rules = createRules(loadContent());
     const fc = rules.forecastTurn(state);
     hud.setForecast(fc);
-    const fcLine = () => q('.sw-end__fc')?.textContent ?? '';
+    const fcEl = () => q('.sw-end__fc') as HTMLElement | null;
+    const fcLine = () => (fcEl()?.hidden ? '' : (fcEl()?.textContent ?? ''));
     expect(fcLine()).toMatch(/^If you end now:/);
     const act = rules
       .legalActions(state)
@@ -411,13 +414,55 @@ describe('HUD', () => {
     const p = rules.previewAction(state, act);
     hud.showPreview(p);
     // Never the forecast from before the action; the one the rules give after it.
-    expect(fcLine()).not.toMatch(/^If you end now:/);
+    expect(fcLine()).toBe('');
     const after = rules.forecastTurn(p.state).summary.housesHit;
-    expect(fcLine()).toMatch(/^After this \w+: /);
-    expect(fcLine()).toContain(after > 0 ? `${after} house` : 'houses safe');
+    const line = q('.sw-read')?.textContent ?? '';
+    expect(line).toMatch(/^After this \w+:/);
+    if (after === 0 && fc.summary.housesHit === 0) expect(line).toContain('houses safe');
     // Let go of the preview and the standing forecast is back.
     hud.showPreview(null);
     expect(fcLine()).toMatch(/^If you end now:/);
+  });
+
+  it('a switched-off Undo or Rewind answers a tap with the reason', () => {
+    const ctl = q('.sw-ctl') as HTMLElement;
+    const undo = byText('Undo') as HTMLButtonElement;
+    const rewind = byText('Rewind turn') as HTMLButtonElement;
+    expect(undo.disabled).toBe(true);
+    expect(rewind.disabled).toBe(true);
+    // happy-dom lays nothing out: give the two buttons their own boxes.
+    const box = (l: number) =>
+      ({ left: l, right: l + 50, top: 0, bottom: 44, width: 50, height: 44 }) as DOMRect;
+    undo.getBoundingClientRect = () => box(0);
+    rewind.getBoundingClientRect = () => box(60);
+    const tap = (x: number) =>
+      ctl.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: 10, bubbles: true }));
+    const line = () => q('.sw-read')?.textContent ?? '';
+    tap(10);
+    expect(line()).toBe('Nothing to undo yet. Undo takes back a move.');
+    expect(q('.sw-read')?.hasAttribute('data-nudge')).toBe(true);
+    tap(70);
+    expect(line()).toBe('Nothing to rewind yet this turn.');
+    // The next thing the player does clears it.
+    hud.setSelection({ unit: 'wren', ability: null });
+    expect(line()).not.toMatch(/rewind/i);
+    // Spent for the battle, it says so.
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    b.rewindsLeft = 0;
+    hud.sync(state);
+    tap(70);
+    expect(line()).toBe('Rewind turn is used up for this battle.');
+    // After an ability, a move can no longer be taken back.
+    const wren = b.units.find((u) => u.id === 'wren');
+    if (!wren) throw new Error('fixture');
+    wren.moved = true;
+    wren.acted = true;
+    wren.moveFrom = { x: wren.x, y: wren.y };
+    hud.sync(state);
+    tap(10);
+    expect(line()).toBe('Undo takes back a move, not an ability.');
+    expect(intents.some((i) => i.kind === 'undoMove' || i.kind === 'rewind')).toBe(false);
   });
 
   it('marks the moment the Engine wakes with a banner (qa 4)', () => {

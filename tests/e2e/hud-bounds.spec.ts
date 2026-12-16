@@ -111,9 +111,9 @@ for (const [width, height] of VIEWPORTS) {
       await page.waitForFunction(() => (window as unknown as Win).__swHud != null);
       await page.evaluate(() => (window as unknown as Win).__swHud.fire('preview'));
       const read = page.locator('.sw-read');
-      await expect(read).toHaveText(/^This \w+:/);
+      await expect(read).toHaveText(/^After this \w+:/);
       // Situation 3: the bolt kills 2, and the forecast's 2 house hits drop to 0.
-      await expect(read).toContainText('end turn: houses hit 2 → 0');
+      await expect(read).toContainText('houses hit 2 → 0');
       await expect(read).not.toContainText('houses safe');
       const fits = () =>
         page.evaluate(() => {

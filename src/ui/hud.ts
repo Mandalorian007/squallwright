@@ -308,7 +308,7 @@ function abilityStat(a: AbilityId): string {
       ? `range ${d.maxRange}`
       : d.minRange <= 1
         ? `range ${d.maxRange}`
-        : `range ${d.minRange}-${d.maxRange}`;
+        : `range ${d.minRange} to ${d.maxRange}`;
   const out = d.damage > 0 ? `${d.damage} damage · ${range}` : range;
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
@@ -338,8 +338,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   /** The action preview itself: the armed ability's panel names who it touches (input3). */
   let actionPreview: Preview | null = null;
   let forecast: Readout | null = null;
-  /** The end-turn forecast after the previewed action (null: none armed, or it ends the battle). */
-  let actionAfter: Readout | null = null;
+  /** Why a switched-off Undo or Rewind did nothing, on the help line until the next thing. */
+  let ctlNote: string | null = null;
   /** The end-turn forecast as handed to setForecast (what action readouts are read against). */
   let forecastNow: Preview | null = null;
   /** The forecast came from our own hoverEndTurn (true) rather than setForecast. */
@@ -662,6 +662,24 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     h('span', { class: 'sw-ctl__lines' }, 'Rewind turn', rewindSub),
   );
   const controls = h('div', { class: 'sw-hud sw-ctl' }, undoBtn, rewindBtn);
+  // A switched-off button swallows its tap, so the row hears it instead (the buttons let it
+  // through, see styles) and the help line says why nothing can be taken back.
+  controls.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('button')) return;
+    const on = (el: HTMLElement): boolean => {
+      const r = el.getBoundingClientRect();
+      return (
+        e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+      );
+    };
+    const why = on(undoBtn) ? whyNoUndo() : on(rewindBtn) ? whyNoRewind() : null;
+    if (why === null) return;
+    ctlNote = why;
+    action = null;
+    actionPreview = null;
+    render();
+    nudge();
+  });
 
   // ---- End turn ----
   const endWord = h('span', {}, 'End turn');
@@ -696,7 +714,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let helpMore = false;
   // The help line is tappable (D-023: a tutorial note goes on tap). Only while it shows help.
   const helpTap = () => {
-    if (readMode() === 'help') emitExtra({ kind: 'helpTap' });
+    if (ctlNote) {
+      ctlNote = null;
+      render();
+    } else if (readMode() === 'help') emitExtra({ kind: 'helpTap' });
   };
   readout.addEventListener('click', helpTap);
   readout.addEventListener('keydown', (e) => {
@@ -1065,6 +1086,37 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return !!b && playing() && b.rewindsLeft > 0 && b.turnStart !== null && b.turnStart.seq < b.seq;
   }
 
+  /** Why Undo is switched off, in the player's words (null: it is on). */
+  function whyNoUndo(): string | null {
+    if (undoTarget() !== null) return null;
+    const b = battle();
+    if (!b) return null;
+    if (busy) return 'Wait for the turn to play out.';
+    if (b.phase !== 'player') return 'Nothing to undo yet.';
+    let moved = false;
+    let blocked: Unit | null = null;
+    for (const u of b.units) {
+      if (u.side !== 'wright' || !u.moved || u.moveFrom === null) continue;
+      moved = true;
+      if (!u.acted && u.moveSeq > b.lastAbilitySeq) blocked = u;
+    }
+    if (blocked)
+      return `${isWright(blocked.def) ? WRIGHT_NAME[blocked.def] : 'Their'}'s old tile is taken. Undo can't put them back.`;
+    if (!moved) return 'Nothing to undo yet. Undo takes back a move.';
+    const tail = canRewind() ? ' Rewind turn runs the whole turn back.' : '';
+    return `Undo takes back a move, not an ability.${tail}`;
+  }
+
+  /** Why Rewind turn is switched off (null: it is on). */
+  function whyNoRewind(): string | null {
+    if (canRewind()) return null;
+    const b = battle();
+    if (!b) return null;
+    if (busy) return 'Wait for the turn to play out.';
+    if (b.rewindsLeft <= 0) return 'Rewind turn is used up for this battle.';
+    return 'Nothing to rewind yet this turn.';
+  }
+
   /** Wrights that have not acted this turn and are not frozen (what End turn would waste). */
   function idleWrights(): number {
     const b = battle();
@@ -1317,7 +1369,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         !pending
           ? `${mouse ? 'Click' : 'Tap'} a marked tile`
           : waiting !== null
-            ? 'Confirm, or tap another tile'
+            ? `Confirm, or ${mouse ? 'click' : 'tap'} another tile`
             : 'Click to cast',
       );
       show(btn.tip, aiming);
@@ -1349,9 +1401,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function renderEnd(): void {
-    // While an action preview is armed, the line under End turn is the forecast after that
-    // action, never the one from before it (qa 15); with none to show, the line is hidden.
-    const fcNow = action ? actionAfter : forecast;
+    // While an action preview is armed, the readout line carries the forecast after it, said
+    // once; the line under End turn would be the one from before it (qa 15), so it steps aside.
+    const fcNow = action ? null : forecast;
     const showFc = fcNow !== null;
     if (busy) {
       text(endWord, 'Skip');
@@ -1418,6 +1470,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function readMode(): 'action' | 'forecast' | 'help' | 'none' {
     if (action) return 'action';
     if (forecast && (armed || endHover)) return 'forecast';
+    if (ctlNote) return 'help';
     const quiet = !busy && bannerLeft <= 0;
     if (help && quiet) return 'help';
     if (forecast && quiet && portrait()) return 'forecast';
@@ -1435,11 +1488,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     } else if (mode === 'forecast' && forecast) {
       lead = forecast.lead ?? '';
       parts = forecast.parts;
-    } else if (mode === 'help' && help) {
-      parts = [{ text: help, tone: 'plain' }];
+    } else if (mode === 'help' && (ctlNote || help)) {
+      parts = [{ text: ctlNote ?? help ?? '', tone: 'plain' }];
       isHelp = true;
     }
-    flag(readout, 'more', isHelp && helpMore);
+    flag(readout, 'more', isHelp && helpMore && !ctlNote);
     const key = `${lead}|${isHelp}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
     if (key === readKey) return;
     readKey = key;
@@ -1752,7 +1805,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const before = forecastNow;
     const after = before && p.state.battle?.phase === 'player' ? forecastAfter(p) : null;
     const ctx = { what: what.toLowerCase(), before, after };
-    actionAfter = after ? readPreview(after, true, ctx) : null;
     return readPreview(p, false, ctx);
   }
 
@@ -1895,6 +1947,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return () => extraSubs.delete(fn);
     },
     setSelection(s) {
+      if (s.unit !== sel.unit || s.ability !== sel.ability) ctlNote = null;
       sel = { unit: s.unit, ability: s.ability };
       // The player has started their move: "Your move" has done its job.
       if (s.unit && bannerLeft > 0 && banner.getAttribute('data-step') === 'player') hideBanner();
@@ -1911,6 +1964,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       } else {
         action = p ? readAction(p) : null;
         actionPreview = p;
+        if (p) ctlNote = null;
       }
       render();
     },
@@ -1923,6 +1977,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     setBusy(on) {
       busy = on;
       if (on) {
+        ctlNote = null;
         armed = false;
         endHover = false;
         action = null;
@@ -1931,6 +1986,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     },
     inspect,
     setHelp(t, more = false) {
+      if (t !== help) ctlNote = null;
       help = t;
       helpMore = more && t !== null;
       // A line that arrives under "Your move" takes its place at once (critic C6).
