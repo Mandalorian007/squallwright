@@ -22,18 +22,19 @@ test.describe('production build', () => {
       await page.evaluate(() => typeof (window as { __swOverflows?: unknown }).__swOverflows),
     ).toBe('function');
 
+    // Start begins a new run at its region map (the run scene).
     await button(page, 'Start').click();
-    await expect(screen(page, 'battle')).toBeAttached();
-    await expect(page.getByTestId('battle')).toBeVisible();
+    await expect(screen(page, 'run')).toBeAttached();
+    await expect(page.getByTestId('run')).toBeVisible();
     await expect(page.getByTestId('title')).toHaveCount(0);
   });
 
   test('Enter starts too, once', async ({ page }) => {
     await boot(page);
     await page.keyboard.press('Enter');
-    await expect(screen(page, 'battle')).toBeAttached();
+    await expect(screen(page, 'run')).toBeAttached();
     await frames(page);
-    await expect(page.getByTestId('battle')).toHaveCount(1);
+    await expect(page.getByTestId('run')).toHaveCount(1);
   });
 
   test('the bundled faces load, from the game origin', async ({ page }) => {
@@ -84,12 +85,12 @@ test.describe('production build', () => {
 });
 
 test.describe('dev server', () => {
-  test('the probe sees the title, then the battle after Start', async ({ page }) => {
+  test('the probe sees the title, then the run after Start', async ({ page }) => {
     await boot(page, DEV_URL);
     expect(await sw(page)).toMatchObject({ scene: 'title', ready: true });
     await button(page, 'Start').click();
-    await expect(screen(page, 'battle')).toBeAttached();
-    expect((await sw(page)).scene).toBe('battle');
+    await expect(screen(page, 'run')).toBeAttached();
+    expect((await sw(page)).scene).toBe('run');
     await page.evaluate(() =>
       (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),
     );
@@ -142,9 +143,12 @@ test.describe('fit', () => {
       expect(start.width).toBeGreaterThanOrEqual(44);
       expect(name.y).toBeGreaterThanOrEqual(0);
       expect(start.y + start.height).toBeLessThanOrEqual(h);
-      // The field is the canvas, cleared to deep sea, and shows as deep sea (no tone map shift).
+      // The field behind the title is dark: the canvas clears to deep sea, and the title-art
+      // backdrop (its veil, then the dusk diorama under a scrim) stays as dark or darker.
       await frames(page);
-      expect(await pixel(page, 8, Math.round(h / 2))).toBe('#0c1819');
+      const px = await pixel(page, 8, Math.round(h / 2));
+      const ch = [1, 3, 5].map((i) => Number.parseInt(px.slice(i, i + 2), 16));
+      expect(Math.max(...ch), px).toBeLessThanOrEqual(0x40);
       await shot(page, `foundation/title-${w}x${h}`);
     });
   }

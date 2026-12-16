@@ -16,7 +16,7 @@ import {
 } from './battle-model';
 import { EventQueue, groupEvents, type Player } from './event-queue';
 import { eventMismatches } from './event-shadow';
-import { m1Maps, newM1Battle, nextM1, progressLabel } from './flow';
+import { firstRunBattle, newRunState, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { type GestureHandlers, Gestures, HOLD_MS, SLOP } from './gestures';
 
 const content = loadContent();
@@ -301,45 +301,66 @@ describe('rules, bot and the event shadow', () => {
     expect(eventMismatches(s, [], r.state)).toEqual([expect.stringContaining('osric at (3,2)')]);
   });
 
-  it('bot battles on every M1 map finish, with events that tell the truth', () => {
-    for (let i = 0; i < m1Maps(content).length; i++) {
-      for (const seed of ['a', 'b']) {
-        const c = createController(rules, { initial: newM1Battle(content, rules, i, seed) });
-        const rng = createRng(`bot:${seed}`);
-        let n = 0;
-        while (c.state.battle!.phase === 'deploy' || c.state.battle!.phase === 'player') {
-          const before = c.state;
-          const a = chooseBotAction(rules, c.state, rng);
-          if (!a) break;
-          expect(c.legal().map(key)).toContain(key(a));
-          const events = c.dispatch(a);
-          expect(eventMismatches(before, events, c.state)).toEqual([]);
-          if (++n > 400) throw new Error('bot battle did not end');
+  it("bot battles through a run's Reedwater finish, with events that tell the truth", () => {
+    for (const seed of ['seed-13', 'seed-5', 'a']) {
+      const c = createController(rules, { initial: firstRunBattle(rules, seed) });
+      let battles = 0;
+      let n = 0;
+      // Play the region's battles; between them take the first offer (continue, skip, a region).
+      while (c.state.run && c.state.run.regionsDone.length === 0 && !runOver(c.state)) {
+        if (++n > 1500) throw new Error('bot run did not end');
+        if (sceneFor(c.state) === 'run') {
+          c.dispatch(c.legal()[0]!);
+          continue;
         }
+        const run = c.state.run;
+        const b = c.state.battle!;
+        if (b.phase !== 'deploy' && b.phase !== 'player') throw new Error(`stuck in ${b.phase}`);
+        if (b.turn === 1 && b.phase === 'deploy') battles++;
+        const before = c.state;
+        const a = chooseBotAction(rules, c.state, createRng(`bot:${run.seed}/${n}`));
+        if (!a) throw new Error('the bot found nothing to do');
+        expect(c.legal().map(key)).toContain(key(a));
+        const events = c.dispatch(a);
+        expect(eventMismatches(before, events, c.state)).toEqual([]);
       }
+      expect(battles).toBeGreaterThan(0);
     }
   });
 });
 
 describe('flow', () => {
-  it('M1 is millrace, one more battle, then the Reedwater boss', () => {
-    const maps = m1Maps(content);
-    expect(maps[0]).toBe('millrace');
-    expect(maps[maps.length - 1]).toBe(content.regions.reedwater!.bossMap);
-    expect(maps.length).toBe(3);
+  it('a new run opens on the region map; its first battle is a Reedwater battle 1 of 3', () => {
+    const fresh = newRunState(rules, 'x');
+    expect(fresh.run!.stage).toBe('chooseRegion');
+    expect(sceneFor(fresh)).toBe('run');
+    expect(runLabel(content, fresh)).toBe('0 of 4 regions held');
+    const s = firstRunBattle(rules, 'x');
+    expect(s.run!.region).toBe('reedwater');
+    expect(sceneFor(s)).toBe('battle');
+    expect(content.regions.reedwater!.mapPool).toContain(s.battle!.mapId);
+    expect(runLabel(content, s)).toBe('The Reedwater, battle 1 of 3');
   });
 
-  it('a clean win carries glass +1 to the next map; the label counts battles', () => {
-    const s = newM1Battle(content, rules, 0, 'x', 5);
-    expect(progressLabel(content, s)).toBe('The Reedwater, battle 1 of 3');
-    const won = structuredClone(s);
-    won.battle!.phase = 'won';
-    const next = nextM1(content, rules, won)!;
-    expect(next.battle!.mapId).toBe(m1Maps(content)[1]);
-    expect(next.battle!.glass).toBe(6);
-    expect(progressLabel(content, next)).toBe('The Reedwater, battle 2 of 3');
-    const last = newM1Battle(content, rules, 2, 'x');
-    last.battle!.phase = 'won';
-    expect(nextM1(content, rules, last)).toBeNull();
+  it("the tutorial teaches the run's first battle, whatever map it drew", () => {
+    const s = firstRunBattle(rules, 'seed-7');
+    expect(tutorialMap(s, 'millrace')).toBe(s.battle!.mapId);
+    const later = structuredClone(s);
+    later.run!.battleIndex = 1;
+    expect(tutorialMap(later, 'millrace')).toBe('millrace');
+    const daily = { ...s, run: null };
+    expect(tutorialMap(daily, 'millrace')).toBe('millrace');
+  });
+
+  it('a settled battle belongs to the run scene; a battle with no run to the battle scene', () => {
+    const s = firstRunBattle(rules, 'x');
+    const reward = structuredClone(s);
+    reward.run!.stage = 'reward';
+    expect(sceneFor(reward)).toBe('run');
+    expect(sceneFor(sit1State())).toBe('battle');
+    const lost = structuredClone(s);
+    lost.run!.stage = 'lost';
+    expect(runOver(lost)).toBe(true);
+    expect(runLabel(content, lost)).toBe('the end of the run');
   });
 });

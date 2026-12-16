@@ -1,86 +1,77 @@
 /**
- * The M1 flow between battles (docs/workstreams/battle.md item 4, D-014): the region's maps in
- * order, glass carried from battle to battle (R-12.2) with +1 for a clean win (R-14.2, P-32),
- * and the "Continue · Reedwater, battle 2 of 3" label. Pure; no DOM.
+ * Real runs (R-14, D-024) for the scenes: start one, say where a saved state opens, label it for
+ * the title's Continue, and decide which battle the tutorial teaches. Pure; no DOM.
+ *
+ * The run itself lives in the rules (`newRun`, the run actions, `settleBattle`); this file only
+ * reads it.
  */
 
-import { FIRST_MAP, setupForMap } from '../content';
-import { hashString } from '../rules/rng';
-import type { BattleSetup, BattleState, Content, GameState } from '../rules/types';
+import type { ContentPack } from '../content';
+import type { Action, GameState, MapId, RegionId, RulesApi } from '../rules/types';
+import { progressOf } from './run/view';
 
-export const M1_REGION = 'reedwater';
-export const GLASS_MAX = 7;
+/** The region a dev battle (`?scene=battle`) opens in: the gentlest, where Millrace lives. */
+export const FIRST_REGION: RegionId = 'reedwater';
+
+/** A new standard run at its region map (stage `chooseRegion`). */
+export function newRunState(rules: Pick<RulesApi, 'newRun'>, seed: string): GameState {
+  return rules.newRun({ seed, mode: 'standard', date: null });
+}
 
 /**
- * M1's battles in order (D-013): the tutorial map first, then the region's next pool maps up to
- * its battle count, then its boss map (the Maelstrom, 'the-eye').
+ * A new run already in its first battle, in `region` if it is open (else the first open region).
+ * For the dev route `?scene=battle` and the battle scene's fallback.
  */
-export function m1Maps(content: Content): string[] {
-  const r = content.regions[M1_REGION];
-  if (!r) return [];
-  const rest = r.mapPool.filter((id) => id !== FIRST_MAP && content.maps[id]);
-  const battles = [FIRST_MAP, ...rest].slice(0, Math.max(1, r.battles));
-  return content.maps[r.bossMap] ? [...battles, r.bossMap] : battles;
-}
-
-/** The setup for the `index`th M1 battle. */
-export function m1Setup(
-  content: Content,
-  index: number,
+export function firstRunBattle(
+  rules: Pick<RulesApi, 'newRun' | 'legalActions' | 'applyAction'>,
   seed: string,
-  glass = GLASS_MAX,
-): BattleSetup {
-  const id = m1Maps(content)[index];
-  if (!id) throw new RangeError(`no M1 map ${index}`);
-  return setupForMap(content as Parameters<typeof setupForMap>[0], id, {
-    seed: `${seed}:${id}`,
-    glass,
-    glassMax: GLASS_MAX,
-  });
-}
-
-export function newM1Battle(
-  content: Content,
-  rules: { newBattle(s: BattleSetup): BattleState },
-  index: number,
-  seed: string,
-  glass?: number,
+  region: RegionId = FIRST_REGION,
 ): GameState {
-  return { version: 1, run: null, battle: rules.newBattle(m1Setup(content, index, seed, glass)) };
+  const run = newRunState(rules, seed);
+  const legal = rules.legalActions(run);
+  const pick =
+    legal.find((a) => a.type === 'chooseRegion' && a.region === region) ??
+    legal.find((a) => a.type === 'chooseRegion');
+  if (!pick) throw new RangeError('a new run has no region to choose');
+  return rules.applyAction(run, pick as Action).state;
 }
 
-/** Where a saved or finished M1 battle sits: 0-based index, of how many. Null off the M1 path. */
-export function m1Place(
-  content: Content,
-  state: GameState | null,
-): { index: number; of: number } | null {
-  const b = state?.battle;
-  if (!b) return null;
-  const maps = m1Maps(content);
-  const index = maps.indexOf(b.mapId);
-  return index < 0 ? null : { index, of: maps.length };
+/** Which scene a state belongs to: the battle while one is being fought, else the run's screens. */
+export function sceneFor(state: GameState): 'battle' | 'run' {
+  if (state.run) return state.run.stage === 'battle' && state.battle ? 'battle' : 'run';
+  return 'battle';
 }
 
-/** "Reedwater, battle 2 of 3" for the title's Continue. */
-export function progressLabel(content: Content, state: GameState | null): string | null {
-  const p = m1Place(content, state);
-  if (!p) return null;
-  const name = content.regions[M1_REGION]?.name ?? 'Reedwater';
-  return `${name}, battle ${p.index + 1} of ${p.of}`;
+/** The run is over (won or lost): its end screen is the last thing it shows. */
+export function runOver(state: GameState | null): boolean {
+  const stage = state?.run?.stage;
+  return stage === 'won' || stage === 'lost';
 }
 
-/** After a won battle: the next M1 battle, or null when M1 is done. */
-export function nextM1(
-  content: Content,
-  rules: { newBattle(s: BattleSetup): BattleState },
-  won: GameState,
-): GameState | null {
-  const b = won.battle;
-  const p = m1Place(content, won);
-  if (!b || !p || b.phase !== 'won' || p.index + 1 >= p.of) return null;
-  const clean = b.stats.housesHit === 0;
-  const glass = Math.min(GLASS_MAX, b.glass + (clean ? 1 : 0));
-  // Derived from the battle just won, so a resumed run continues on the same seed line.
-  const seed = `m1-${hashString(JSON.stringify(b.rng.ai)).toString(36)}`;
-  return newM1Battle(content, rules, p.index + 1, seed, glass);
+/**
+ * "The Reedwater, battle 2 of 3" for the title's Continue; "1 of 4 regions held" between regions.
+ * Null when the state holds no run (an old single-battle save: Continue has no place to name).
+ */
+export function runLabel(content: ContentPack, state: GameState | null): string | null {
+  const run = state?.run;
+  if (!run) return null;
+  if (run.stage === 'won' || run.stage === 'lost') return 'the end of the run';
+  const p = progressOf(content, run);
+  if (run.stage === 'chooseRegion' || !p.regionName) {
+    return `${p.regionsDone} of ${p.regionsTotal} regions held`;
+  }
+  if (run.stage === 'upgrade') return `${p.regionName}, a charge core`;
+  return `${p.regionName}, ${p.battleLabel}`;
+}
+
+/**
+ * The map the tutorial teaches on (D-023, PD-RW1): a run's first battle, whatever the Reedwater
+ * drew for it, because a first-time player meets that battle first; otherwise Millrace.
+ * The tutorial stops for good once the battle it taught ends, so it teaches one battle only.
+ */
+export function tutorialMap(state: GameState, fallback: MapId): MapId {
+  const run = state.run;
+  const b = state.battle;
+  if (run && b && run.regionsDone.length === 0 && run.battleIndex === 0) return b.mapId;
+  return fallback;
 }
