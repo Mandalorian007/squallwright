@@ -35,4 +35,72 @@ A parallel lane, clarity, owns hints, onboarding and how-to-play. **Your lane ow
 
 **Hand back** a concise report: the flow before and after, the gaps you fixed, the gaps left, and the files you touched.
 
+## The flow, mapped
+
+The command flow lives in three places: `src/scenes/battle-model.ts` (pure: what a tap means), `src/scenes/battle.ts` (applies it, talks to the HUD and the board) and `src/ui/hud.ts` (the buttons). Picking is `pick` in `src/render/index.ts`.
+
+### Before (main at 2a40666)
+
+| State | What the player sees | Taps out of it |
+|---|---|---|
+| Idle | Rail hint "Tap a wright to act". End turn is the loudest button from the first second. | Wright or its card: select (camera eases to 1.5×). Drowned: inspect card. |
+| Wright selected, not moved | Reach as whitewash frames. Ability buttons in the left rail. No line saying what to do. | Reach tile: move waits. Same wright: deselect. Other wright: select it. Ability button: aim. Any other tile, or the sea: deselect. |
+| Move waiting | Ghost and path. The help line "Tap again to confirm." is set but the readout shows the preview instead, so it is never seen. No button. | Same tile: move. Other reach tile: waits there instead. A miss: the wright is deselected. |
+| Moved | Wright stays selected. With one usable ability (Wren), the game aims it (`auto`). | Ability button, target tile, Undo. |
+| Ability aimed | Targets as tint and diamond. The button is `aria-pressed`. Cancel (X) in the rail. | Target: waits. **The same ability button: un-aims it.** A miss: back to the bare wright. |
+| Target waiting | Full preview. Same hidden help line. No button. | Same tile: act. A miss: the ability is dropped. |
+| Acted | Selection clears. Card reads "Done" in muted text. | |
+| End turn | Two taps, always. The confirm shows the house forecast only. | |
+
+### Judged against touch tactics conventions
+
+Ranked by how often a first-timer hits each one.
+
+| # | Gap | Status |
+|---|---|---|
+| 1 | critic2 C1: a tap aimed at a lit tile behind a wright selects the wright. Every move "up the screen" past a wright fails. | Fixed |
+| 2 | critic2 C2: tapping the ability that already reads as chosen un-aims it; the next tap opens an inspect card. | Fixed |
+| 3 | critic2 C3: nothing says a wright can act without moving. | Fixed (rail label and command line); tutorial wording is a request to clarity |
+| 4 | No Confirm button. "Two taps" is the only way to commit, and the line that says so is hidden behind the preview. | Fixed |
+| 5 | A missed tap while something waits throws away the whole selection. | Fixed: it drops only the waiting tap |
+| 6 | End turn confirms without saying wrights can still act, and is the loudest button all turn. | Fixed |
+| 7 | An ability with no legal target looks usable and only buzzes. | Fixed: "No target from here", disabled |
+| 8 | Spent wrights look like ready ones on their cards. | Fixed on the cards; a board tint is a request to board3 |
+| 9 | Cancel deselects everything, whatever was open. | Fixed: one step back |
+| 10 | Default deploy stacks the wrights side by side (critic2 P2). | Request (content); C1 no longer depends on it |
+| 11 | Nothing points at the next wright after one acts. | Left: see open issues |
+
+Already right, and kept: one tap selects; tapping the same wright deselects; move reach (frames) and ability targets (tint and diamond) look different; Undo is always in the right rail, names the wright, and greys out when there is nothing to undo; nothing needs a long press (hold is an extra: see-through and inspect).
+
+### After
+
+| State | What the player sees | Taps out of it |
+|---|---|---|
+| Idle | Rail hint as before. End turn is a plain button until every wright has acted. When nobody can do more: "No wright can do more. End the turn." | |
+| Wright selected | Rail: "Wren: move or act". Command line: "Tap a lit tile to move, or Bolt to act from here." An ability with nothing in reach reads "No target from here". | As before, and **a lit tile wins over any model standing in front of it**. |
+| Move waiting | Preview, and a **Confirm** button with Cancel beside it in the rail head. | Same tile or Confirm: move. A miss or Cancel: only the waiting move goes. |
+| Moved | Rail: "Wren: can act". | |
+| Ability aimed | The button fills bone and reads "Aiming: tap a target". Command line: "Aiming Bolt. Tap a marked tile to see what it does." | **The same button: still aimed.** Cancel: back to the bare wright. |
+| Target waiting | Preview, Confirm ("Confirm Bolt" to a screen reader), Cancel. | Same tile or Confirm: act. A miss or Cancel: still aiming. |
+| Acted | Card dims (name, pips, edge). | |
+| End turn | First tap: "Confirm" with "2 wrights can still act" when that is so, the house forecast otherwise (the forecast line stays above the button either way). | Second tap ends. |
+
+Cancel, Escape and Back all take the same single step: the waiting tap, then the ability, then the wright.
+
+## Files touched
+
+- `src/scenes/battle-model.ts`: a miss while armed only disarms; `stepBack`, `canStillAct`, `flowHint` (new, pure).
+- `src/scenes/battle.ts`: `chooseAbility` no longer toggles; Cancel and Back use `stepBack`; the `confirm` extra; `showHelp` shows the command line; `showCommand` feeds the HUD.
+- `src/ui/hud.ts`: `HudCommand`, `HudLayer.setCommand`, `HudExtra { kind: 'confirm' }`; the Confirm button; Aiming and no-target states; rail label; End turn's look and confirm text.
+- `src/ui/styles.ts`: `.sw-abil__confirm`, `.sw-abtn[data-aiming]`, the dimmed done card. All flat colour: nothing new glows.
+- `src/ui/index.ts`: exports `HudCommand` and `ABILITY_NAME`.
+- `src/render/index.ts` (board3's file, one 4-line branch in `pick`): with a selection up, a tap whose tile column is a lit tile returns that tile before the unit boxes are considered.
+- Tests: `src/scenes/battle.test.ts`, `src/ui/hud.test.ts`, `tests/e2e/input2.spec.ts` (new).
+
+## Requests
+
+- **clarity (cue copy):** the tutorial's `move` cue ("Tap a lit tile to move, and undo it until they act.") still teaches move-then-act only. While a tutorial cue is up it outranks my command line (D-014: one line), so in the first battle C3 is answered by the rail label alone. Please fold "or Bolt to act from here" into that cue. The command-line wording is in `flowHint` in `src/scenes/battle-model.ts`; change any of it freely, the tests that pin it are in `src/scenes/battle.test.ts` and `tests/e2e/input2.spec.ts` (the e2e matches only "to move, or" and "to act from here").
+- **content / PM (default deploy, critic2 P2):** rules place the wrights on the first three tiles of a map's `deploy` list. On nine maps those three touch in a row or an L (two adjacent pairs): sea-wall, the-light, mill-dam, millrace, sandbox, sluice, floodmeadow, lantern-mere, still-pool. Reorder each list so the first three do not touch, and where the tiles are all one row (mill-dam, sandbox) add or move a tile. I did not do it from the scene: dispatching deploy swaps at battle start would change every seed's opening state and history.
+- **board3 (optional):** a spent-wright tint on the board (a wright that has acted drawn a step darker, no glow), so "who is left" reads on the board as well as on the cards. `UnitView` already carries what is needed (`acted`).
+
 ## Log
