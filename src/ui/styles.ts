@@ -222,7 +222,7 @@ ${PP} .sw-end__fc { display: none; }
 
 /* ---- Tutorial highlight (D-023): a charge outline that breathes. Charge is the wrights' own
    light, so it may glow; one part at a time. ---- */
-.sw-hud [data-hl], .sw-hud[data-hl] { outline: 2px solid var(--sw-charge); outline-offset: 2px;
+.sw-hud [data-hl], .sw-hud[data-hl] { outline: 2px solid var(--sw-charge); outline-offset: 1px;
   animation: sw-hl 1.4s ease-in-out infinite; }
 @keyframes sw-hl { 0%, 100% { outline-color: var(--sw-charge); box-shadow: 0 0 10px rgba(255, 241, 194, 0.45); }
   50% { outline-color: rgba(255, 241, 194, 0.35); box-shadow: 0 0 0 rgba(255, 241, 194, 0); } }

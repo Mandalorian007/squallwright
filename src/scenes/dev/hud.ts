@@ -20,9 +20,9 @@ import { createAudioLayer, type SwAudio } from '../../audio';
 import { loadContent, setupForMap } from '../../content';
 import { exposeOverflows } from '../../game/dev';
 import type { SwCtx } from '../../game/engine';
-import { linearRgb, PALETTE } from '../../game/palette';
+import { linearRgb, PALETTE, WRIGHT_PALETTE } from '../../game/palette';
 import type { DevRoutes } from '../../game/routes';
-import type { Pick } from '../../game/view';
+import type { HudPart, Pick } from '../../game/view';
 import { createRules } from '../../rules';
 import { SITUATIONS, type Situation } from '../../rules/situations/fixtures';
 import type {
@@ -154,7 +154,7 @@ export default function createHudDevScene(
       circ.setAttribute('cy', String(p.y + th / 2 - th * 0.15));
       circ.setAttribute('r', String(th * 0.42));
       const wright = u.side === 'wright';
-      const col: Record<string, string> = { wren: '#f2d98c', osric: '#cfeee2', hesper: '#a8e1ff' };
+      const col: Record<string, string> = WRIGHT_PALETTE;
       circ.setAttribute('fill', wright ? (col[u.def] ?? PALETTE.bone) : PALETTE.deepSea);
       circ.setAttribute(
         'stroke',
@@ -543,6 +543,13 @@ export default function createHudDevScene(
         state: () => state,
         busy: () => busy,
         inspect: (x: number, y: number) => pickAt(x, y),
+        inspectUnit: (id: string) => {
+          const u = state.battle?.units.find((x) => x.id === id);
+          if (u) pickUnit(u);
+        },
+        highlight: (part: HudPart | null) => hud?.highlight(part),
+        safeInsets: () => hud?.safeInsets(),
+        setHelp: (t: string | null) => hud?.setHelp(t),
         log,
       };
     },
