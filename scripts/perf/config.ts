@@ -7,8 +7,8 @@
  *   PERF_THROTTLES=4                   only these CPU throttle rates
  *   PERF_COLD_MS / PERF_WARMUP_MS / PERF_MEASURE_MS   the three windows, ms
  *   PERF_P95_MS=20                     the gate: warm p95 frame time limit, ms
- *   PERF_ALLOC_BUDGET=2048             flag update or render allocating more B/frame (the
- *                                      engine alone allocates about 1.6 KB a frame, idle)
+ *   PERF_ALLOC_BUDGET=8192             flag update or render allocating more B/frame, mean (the
+ *                                      engine alone: about 2 KB p95 and 2-5 KB mean, title/hud)
  *   PERF_FAIL_ON_ALLOC=1               also fail rows whose update/render allocate over budget
  *   PERF_GPU_EVERY=1                   GPU timing sample every N frames (0: off)
  *   PERF_PROFILE=0                     skip the sampled allocation profile
@@ -163,7 +163,7 @@ export function perfConfig(): PerfConfig {
       phoneOnly: true,
       failOnAlloc: process.env.PERF_FAIL_ON_ALLOC === '1',
     },
-    flags: { allocBytesPerFrame: num('PERF_ALLOC_BUDGET', 2048), heapGrowthKB: 256, hitchMs: 33.4 },
+    flags: { allocBytesPerFrame: num('PERF_ALLOC_BUDGET', 8192), heapGrowthKB: 256, hitchMs: 33.4 },
     gpuEvery: process.env.PERF_GPU_EVERY !== undefined ? Number(process.env.PERF_GPU_EVERY) : 1,
     profile: process.env.PERF_PROFILE === '0' ? null : { viewport: '844x390', ms: 2000, top: 8 },
     headless: process.env.PERF_HEADLESS === '1',
