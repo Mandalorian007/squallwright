@@ -71,7 +71,7 @@ export interface Moment {
 }
 
 export const CUE_TEXT: Record<CueId, string> = {
-  deploy: 'Your wrights start on the lit tiles. Swap them if you like, then start the battle.',
+  deploy: 'Your wrights start on the lit tiles. Swap them if you like, then tap Begin.',
   intents: 'Orange shows where each Drowned will strike after your move. Every hit is shown first.',
   glass: 'Each house hit drops the storm-glass by one. The glass is your health for the whole run.',
   almanac: 'The Almanac shows the weather coming. It hits everyone, before the Drowned act.',
@@ -79,7 +79,8 @@ export const CUE_TEXT: Record<CueId, string> = {
     'New Drowned rise on the marked tiles at the end of the turn. A wright on a mark blocks it, for 1 HP.',
   select: 'Tap a wright to choose them.',
   move: 'Tap a lit tile to move there. You can take a move back until that wright acts.',
-  ability: 'Now pick an ability. Each wright moves once and acts once a turn.',
+  ability:
+    'Pick an ability, then tap a target to see what it will do. Each wright acts once a turn.',
   preview: 'This is exactly what will happen. Tap the same tile again to do it.',
   push: 'Arrows show each push. A Drowned pushed into a chasm falls into the sea.',
   chain: 'Lightning runs through water and wet ground, and hits everyone on it, your wrights too.',
@@ -293,10 +294,17 @@ export const CUES: readonly CueDef[] = [
     kind: 'state',
     when: (m) => {
       const u = selectedWright(m);
-      return isPlayer(m) && !!u && u.moved && !u.acted && m.ui.selection.ability === null;
+      // After a move, or once an ability is chosen (the scene picks a lone one itself): aim it.
+      return (
+        isPlayer(m) &&
+        !!u &&
+        !u.acted &&
+        (u.moved || m.ui.selection.ability !== null) &&
+        m.ui.preview === null
+      );
     },
-    done: (m, cue) => m.ui.selection.ability !== null || has(m.events, 'cast') || switched(m, cue),
-    learned: (m) => m.ui.selection.ability !== null || has(m.events, 'cast'),
+    done: (m, cue) => m.ui.preview !== null || has(m.events, 'cast') || switched(m, cue),
+    learned: (m) => abilityPreview(m) !== null || has(m.events, 'cast'),
     highlight: (m) => {
       const u = selectedWright(m);
       return { hudPart: 'abilities', ...(u ? { unit: u.id } : {}) };

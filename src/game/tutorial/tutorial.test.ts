@@ -235,6 +235,18 @@ describe('tutorial on Millrace', () => {
     expect(h.shown).not.toContain('select');
   });
 
+  it("asks for a target when the scene picks a moved wright's lone ability itself", () => {
+    const h = harness(createTutorial());
+    h.start();
+    h.dispatch({ type: 'confirmDeploy' });
+    for (let i = 0; i < 4; i++) h.tap();
+    expect(h.select('wren')?.id).toBe('move');
+    h.dispatch({ type: 'move', unit: 'wren', x: 1, y: 4 });
+    // The battle scene's settle() selects Bolt for a moved Wren: no ability tap needed.
+    expect(h.choose('bolt')).toMatchObject({ id: 'ability', highlight: { unit: 'wren' } });
+    expect(h.aim(1, 2)?.id).toBe('preview');
+  });
+
   it('warns when a preview would hurt a wright', () => {
     const t = createTutorial();
     const h = harness(t);

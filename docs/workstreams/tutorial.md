@@ -41,14 +41,14 @@ Owns: `src/game/tutorial/**`, `src/scenes/dev/tutorial.ts` and this doc. Do not 
 
 | id | Text | Fires on | Goes when | Highlight |
 |---|---|---|---|---|
-| `deploy` | Your wrights start on the lit tiles. Swap them if you like, then start the battle. | deploy phase | battle starts | deploy tiles |
+| `deploy` | Your wrights start on the lit tiles. Swap them if you like, then tap Begin. | deploy phase | battle starts | deploy tiles |
 | `intents` | Orange shows where each Drowned will strike after your move. Every hit is shown first. | player phase with any Drowned intent | tap / next action | the Drowned aiming at a house; every intent tile |
 | `glass` | Each house hit drops the storm-glass by one. The glass is your health for the whole run. | an intent on a house, a preview with a house hit, or a `houseHit` event | tap / next action | `glass`; the threatened (or hit) houses |
 | `almanac` | The Almanac shows the weather coming. It hits everyone, before the Drowned act. | a card is posted | tap / next action | `almanac`; the card's band or squall marks |
 | `spawns` | New Drowned rise on the marked tiles at the end of the turn. A wright on a mark blocks it, for 1 HP. | visible spawn marks | tap / next action | the marks |
 | `select` | Tap a wright to choose them. | player phase, nothing selected | a wright selected | first wright that can act |
 | `move` | Tap a lit tile to move there. You can take a move back until that wright acts. | a wright selected that hasn't moved, no ability chosen | a `move`, an ability chosen, or another selection | the wright |
-| `ability` | Now pick an ability. Each wright moves once and acts once a turn. | the selected wright has moved, not acted | an ability chosen, a cast, or another selection | `abilities`; the wright |
+| `ability` | Pick an ability, then tap a target to see what it will do. Each wright acts once a turn. | the selected wright has moved or has an ability chosen (the battle scene's `settle` picks a lone one), has not acted, no preview up | a preview shown, a cast, or another selection | `abilities`; the wright |
 | `preview` | This is exactly what will happen. Tap the same tile again to do it. | first ability preview on screen | the action dispatched or the preview cleared | (the preview draws itself) |
 | `push` | Arrows show each push. A Drowned pushed into a chasm falls into the sea. | first gust/draft/crosswind push, in a preview or in play | tap / next action | push from and to tiles |
 | `chain` | Lightning runs through water and wet ground, and hits everyone on it, your wrights too. | first `chain`, in a preview or in play | tap / next action | chain tiles |
