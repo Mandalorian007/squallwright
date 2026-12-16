@@ -344,6 +344,7 @@ const UNIT_KEYS = [
   'flier',
   'boss',
   'drinksLightning',
+  'freezable',
   'attack',
   'abilities',
   'nextPhase',
@@ -373,6 +374,7 @@ function checkUnit(c: Check, id: string, v: unknown): void {
   c.int(u.armor, `${p}.armor`, 0);
   for (const f of ['braced', 'flier', 'boss', 'drinksLightning'] as const)
     c.bool(u[f], `${p}.${f}`);
+  if (u.freezable !== undefined) c.bool(u.freezable, `${p}.freezable`);
   if (u.nextPhase !== null && typeof u.nextPhase !== 'string')
     c.fail(`${p}.nextPhase`, 'must be a unit id or null');
 

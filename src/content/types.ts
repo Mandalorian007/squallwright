@@ -77,7 +77,7 @@ export const ABILITY_IDS: readonly AbilityId[] = ['bolt', 'gust', 'draft', 'rime
 export const UPGRADE_IDS: readonly UpgradeId[] = [
   'arc',
   'grounded',
-  'squall',
+  'headwind',
   'crosswind',
   'shatter',
   'glacier',
