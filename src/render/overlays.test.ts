@@ -1,0 +1,164 @@
+import type { Frame, Material, Mesh, Transform } from '@thunderclap-engine/engine/render';
+import { describe, expect, it } from 'vitest';
+import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
+import { rules } from '../rules/test/scenario';
+import type { Action, Coord, GameState, TileKind } from '../rules/types';
+import type { Assets } from './assets';
+import { boardQuery } from './board-query';
+import { Drawer } from './draw';
+import { BoardSpace, LAND_Y, topOf, WATER_Y } from './layout';
+import { BoardModel } from './model';
+import { Overlays } from './overlays';
+
+/**
+ * Fake assets: one distinct object per key, so a recorded mesh says which mark it is. Each
+ * answers indices too (`badgeEdges[g]`), with its own key.
+ */
+function fakeAssets(): Assets {
+  const made = new Map<string, object>();
+  const get = (key: string): object => {
+    let v = made.get(key);
+    if (!v) {
+      v = new Proxy({ key } as Record<string | symbol, unknown>, {
+        get: (t, k) => (k in t ? t[k] : get(`${key}.${String(k)}`)),
+      });
+      made.set(key, v);
+    }
+    return v;
+  };
+  return new Proxy({} as Assets, { get: (_t, k) => get(String(k)) });
+}
+
+interface Seen {
+  mesh: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+function rig(state: GameState) {
+  const a = fakeAssets();
+  const model = new BoardModel();
+  model.sync(state.battle);
+  const space = new BoardSpace();
+  space.resize(model.w, model.h);
+  const o = new Overlays(a, model, space, boardQuery(model));
+  const seen: Seen[] = [];
+  const frame = {
+    mesh(m: Mesh, _mat: Material, t: Transform) {
+      const p = t.position;
+      seen.push({ mesh: (m as unknown as { key: string }).key, x: p.x, y: p.y, z: p.z });
+    },
+  } as unknown as Frame;
+  const d = new Drawer();
+  d.frame = frame;
+  const draw = () => {
+    seen.length = 0;
+    o.draw(d, 0);
+    return seen;
+  };
+  return { o, space, model, draw };
+}
+
+/** The water slab's highest bob over WATER_Y (layout's water draw). */
+const BOB = 0.018;
+
+/** Player-phase states: every situation line, step by step, then a few turns played forward. */
+function states(): GameState[] {
+  const out: GameState[] = [];
+  let seed = 7;
+  const next = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  for (const s of SITUATIONS) {
+    for (const line of s.lines) {
+      let st: GameState = { version: 1, run: null, battle: rules.newBattle(setupOf(s, line)) };
+      out.push(st);
+      for (const a of line.actions) {
+        st = rules.applyAction(st, a).state;
+        out.push(st);
+      }
+      // Play on at random (abilities first), so ice, wet ground and weather bands turn up.
+      for (let i = 0; i < 24 && st.battle; i++) {
+        const legal = rules.legalActions(st);
+        if (legal.length === 0) break;
+        const abil = legal.filter((x) => x.type === 'ability');
+        const pick: Action =
+          abil.length > 0 && next() < 0.7
+            ? abil[Math.floor(next() * abil.length)]!
+            : legal[Math.floor(next() * legal.length)]!;
+        st = rules.applyAction(st, pick).state;
+        out.push(st);
+      }
+    }
+  }
+  return out;
+}
+
+describe('Overlays: every legal target shows brackets (critic5: Rime showed none on water)', () => {
+  it('draws a bracket set over each target of each ability, on every tile kind, above the water', () => {
+    const kinds = new Set<TileKind>();
+    let checked = 0;
+    for (const st of states()) {
+      const b = st.battle;
+      if (!b) continue;
+      const legal = rules.legalActions(st);
+      const groups = new Map<string, Coord[]>();
+      for (const a of legal) {
+        if (a.type !== 'ability') continue;
+        const k = `${a.unit}|${a.ability}`;
+        let g = groups.get(k);
+        if (!g) {
+          g = [];
+          groups.set(k, g);
+        }
+        g.push({ x: a.x, y: a.y });
+      }
+      if (groups.size === 0) continue;
+      const { o, space, model, draw } = rig(st);
+      for (const [k, targets] of groups) {
+        o.sel = { unit: k.split('|')[0]!, reach: [], targets };
+        const seen = draw().filter((m) => m.mesh === 'brackets');
+        for (const t of targets) {
+          const kind = model.tile(t.x, t.y)!.kind;
+          kinds.add(kind);
+          const at = seen.find(
+            (m) => Math.abs(m.x - space.wx(t.x)) < 1e-6 && Math.abs(m.z - space.wz(t.y)) < 1e-6,
+          );
+          expect(at, `${k} at ${t.x},${t.y} (${kind})`).toBeDefined();
+          // Above the tile's top, the land rim, and the highest the water bobs.
+          expect(at!.y).toBeGreaterThan(Math.max(topOf(kind), LAND_Y, WATER_Y + BOB));
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
+    // The tile kinds the critic found bare are all covered.
+    for (const k of ['water', 'ground', 'ice'] as TileKind[]) expect(kinds.has(k), k).toBe(true);
+  });
+
+  it('gives a tutorial cue brackets only on a live target, never on a bare spawn or tile', () => {
+    const s = SITUATIONS[0]!;
+    const st: GameState = {
+      version: 1,
+      run: null,
+      battle: rules.newBattle(setupOf(s, s.lines[0]!)),
+    };
+    const { o, draw } = rig(st);
+    const tile = { x: 0, y: 0 };
+    o.cueTiles = [tile];
+    // Nothing selected: the cue shows as a hairline, not gold brackets.
+    let seen = draw();
+    expect(seen.some((m) => m.mesh === 'brackets')).toBe(false);
+    expect(seen.some((m) => m.mesh === 'thinFrame')).toBe(true);
+    // A wright selected whose move and targets miss the cue: it hides.
+    o.sel = { unit: 'x', reach: [{ x: 5, y: 5 }], targets: [] };
+    seen = draw();
+    expect(seen.some((m) => m.mesh === 'thinFrame')).toBe(false);
+    // Armed at the cued tile: brackets.
+    o.sel = { unit: 'x', reach: [], targets: [tile] };
+    seen = draw();
+    expect(seen.some((m) => m.mesh === 'brackets')).toBe(true);
+  });
+});

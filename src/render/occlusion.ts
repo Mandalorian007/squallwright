@@ -23,6 +23,12 @@ import type { BoardModel, UnitView } from './model';
 
 /** Share of a target's screen rect an occluder must cover before it fades. */
 const COVER = 0.22;
+/**
+ * The share a model in front need cover of another unit before it fades (critic5: a crab
+ * half behind Wren read as hers). Lower than terrain's: a unit is small, and a sliver of a
+ * Drowned behind a wright's robe reads as part of her.
+ */
+const COVER_UNIT = 0.1;
 /** How far a faded occluder goes: terrain "see" amount, and a model's alpha. */
 export const TERRAIN_FADE = 0.72;
 /** 0.5, not 0.38: a ghost must still read as who it is (critic3: aimed-at units vanished). */
@@ -270,7 +276,7 @@ export class Occlusion {
         if (tx >= ux && ty >= uy && tx < ux + u.size && ty < uy + u.size) continue;
       }
       for (let q = 0; q < 4; q++) o[q] = this.uRect[j * 4 + q]!;
-      if (Occlusion.cover(o, t) >= COVER) this.unitFade[j] = 1;
+      if (Occlusion.cover(o, t) >= (self >= 0 ? COVER_UNIT : COVER)) this.unitFade[j] = 1;
     }
   }
 }

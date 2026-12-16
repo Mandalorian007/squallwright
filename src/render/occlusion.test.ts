@@ -73,6 +73,17 @@ describe('occlusion', () => {
     expect(o.unitFade[0]).toBe(0);
   });
 
+  it('fades a wright that hides only a corner of a crab behind her (critic5)', () => {
+    const m = board([]);
+    unit(m, 'c', 3, 3, 'drowned');
+    // Off to one side: her robe covers only a corner of the crab (about a sixth of it).
+    unit(m, 'w', 4.6, 3.4, 'wright');
+    const o = new Occlusion(m, boardQuery(m));
+    settle(o);
+    expect(o.unitFade[1]).toBe(1);
+    expect(o.unitFade[0]).toBe(0);
+  });
+
   it('leaves a clear board alone, and stops while seeing through', () => {
     const m = board([[4, 4]]);
     unit(m, 'b', 3, 3, 'drowned');

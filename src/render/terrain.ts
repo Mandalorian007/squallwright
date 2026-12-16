@@ -65,6 +65,17 @@ const T = {
 };
 
 const LAMP = lin3(HEX.lamp, 1);
+/**
+ * A hit house's roof holes (critic5): on the +z slope of the gable (ridge along x, the slope
+ * the camera sees), its tilt and normal, and where each hole sits: along the ridge (x), how
+ * far down the slope (0 ridge, 1 eave) and how long it runs.
+ */
+const ROOF_TILT = Math.atan2(ROOF_H, (0.62 + 0.1) / 2);
+const ROOF_NZ = Math.sin(ROOF_TILT);
+const ROOF_NY = Math.cos(ROOF_TILT);
+const HOLE_X = [0.1, -0.17, 0.25];
+const HOLE_K = [0.45, 0.6, 0.75];
+const HOLE_W = [0.2, 0.15, 0.12];
 
 export class Terrain {
   /** House tiles the shown preview hits, once per hit (set from the overlays; may repeat). */
@@ -329,22 +340,95 @@ export class Terrain {
       0,
       !ghost,
     );
-    // Chimney.
-    d.mesh(
-      a.cube,
-      mat,
-      wx - 0.16,
-      LAND_Y + HOUSE_H + ROOF_H * 0.6,
-      wz - 0.12,
-      0.09,
-      0.26,
-      0.09,
-      0,
-      T.dark,
-      alpha,
-      0,
-      !ghost,
-    );
+    // Chimney: a hit house has lost it (critic5: a damaged house read as a healthy one).
+    if (hits === 0) {
+      d.mesh(
+        a.cube,
+        mat,
+        wx - 0.16,
+        LAND_Y + HOUSE_H + ROOF_H * 0.6,
+        wz - 0.12,
+        0.09,
+        0.26,
+        0.09,
+        0,
+        T.dark,
+        alpha,
+        0,
+        !ghost,
+      );
+    }
+    // A hit house shows it unlit, by shape (critic5: a damaged house read as a healthy one):
+    // a crack down each wall the camera sees and a hole in the roof, one more per hit. The hole
+    // is a whitewash rim (the broken plaster) round a black gap; nothing here glows.
+    for (let i = 0; i < hits && i < 3; i++) {
+      const k = HOLE_K[i]!;
+      const hx = wx + HOLE_X[i]!;
+      const hy = LAND_Y + HOUSE_H + ROOF_H * (1 - k);
+      const hz = wz + ((w + 0.1) / 2) * k;
+      const hw = HOLE_W[i]!;
+      d.meshTilt(
+        a.cube,
+        mat,
+        hx,
+        hy + ROOF_NY * 0.01,
+        hz + ROOF_NZ * 0.01,
+        hw + 0.06,
+        0.02,
+        0.2,
+        0,
+        ROOF_TILT,
+        T.wall,
+        alpha,
+        0,
+        false,
+      );
+      d.meshTilt(
+        a.cube,
+        mat,
+        hx,
+        hy + ROOF_NY * 0.02,
+        hz + ROOF_NZ * 0.02,
+        hw,
+        0.02,
+        0.13,
+        0,
+        ROOF_TILT,
+        T.dark,
+        alpha,
+        0,
+        false,
+      );
+    }
+    if (hits > 0) {
+      // Two strokes each, a zigzag from the eaves down between the windows.
+      const fx = wx + w / 2 + 0.008;
+      const fz = wz + w / 2 + 0.008;
+      for (let j = 0; j < 2; j++) {
+        const cy = LAND_Y + (j === 0 ? 0.37 : 0.19);
+        const t = j === 0 ? 0.45 : -0.35;
+        const off = j === 0 ? 0.03 : -0.005;
+        d.meshTilt(a.cube, mat, fx, cy, wz + off, 0.012, 0.2, 0.024, 0, t, T.dark, alpha, 0, false);
+        if (hits > 1) {
+          d.meshTilt(
+            a.cube,
+            mat,
+            wx - off,
+            cy,
+            fz,
+            0.012,
+            0.2,
+            0.024,
+            Math.PI / 2,
+            t,
+            T.dark,
+            alpha,
+            0,
+            false,
+          );
+        }
+      }
+    }
     // Windows on the two faces the camera sees (+x and +z): two each, one door-height lamp.
     // A hit house loses one window per hit; a dark window still has people behind it.
     let lit = 0;
