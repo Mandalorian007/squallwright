@@ -71,7 +71,13 @@ const CSS = `
 .sw-alm[data-flip] { animation: sw-flip 0.3s ease-out; }
 @keyframes sw-flip { from { transform: perspective(400px) rotateY(70deg); opacity: 0.3; } }
 
-${PL} .sw-alm { padding: 6px 8px; gap: 2px; }
+/* A short rail sheds the Almanac's extra lines, least useful first (hud.ts fitRail); a tap on
+   the card still opens it whole. */
+.sw-alm[data-fit~="more"] .sw-alm__more, .sw-alm[data-fit~="next"] .sw-alm__next,
+.sw-alm[data-fit~="when"] .sw-alm__when, .sw-alm[data-fit~="fx"] .sw-alm__fx,
+.sw-alm[data-fit~="short"] .sw-alm__short { display: none !important; }
+
+${PL} .sw-alm { padding: 9px 8px 6px; gap: 2px; }
 ${PL} .sw-alm .sw-glyph { width: 28px; height: 28px; }
 ${PL} .sw-alm__name { font-size: 20px; }
 ${PL} .sw-alm__band { font-size: 13px; }
@@ -94,8 +100,9 @@ ${PP} .sw-alm__short { display: block; white-space: nowrap; overflow: hidden; te
 .sw-glass__marks { display: flex; gap: 4px; }
 .sw-glass__mark { flex: 1 1 0; height: 22px; min-width: 8px; border-radius: 3px; border: 1px solid var(--sw-moss);
   background: transparent; }
-.sw-glass__mark[data-on] { background: var(--sw-lamp); border-color: var(--sw-lamp);
-  box-shadow: 0 0 6px rgba(255, 197, 107, 0.45); }
+/* The glass is rime blue (design.md palette). Rime is a colour, not one of the three lights, so
+   the marks are flat: no glow. */
+.sw-glass__mark[data-on] { background: var(--sw-rime); border-color: var(--sw-rime); }
 .sw-glass__mark[data-lost] { animation: sw-crack 0.5s ease-out; }
 .sw-glass__mark[data-gain] { animation: sw-gain 0.5s ease-out; }
 @keyframes sw-crack { 0% { background: var(--sw-signal); transform: scaleY(1.2); } 100% { background: transparent; } }
@@ -163,19 +170,25 @@ ${PP} .sw-pip { width: 8px; height: 8px; }
 .sw-abtn__text { font-family: var(--sw-font-body); font-weight: 400; font-size: 12px; letter-spacing: 0; line-height: 1.2;
   color: ${MUTED}; }
 .sw-abtn[aria-pressed="true"] .sw-abtn__text { color: var(--sw-bone); }
-.sw-abil__cancel { width: 100%; }
+.sw-abil__head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.sw-abil__head > .sw-abil__who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.sw-abil__cancel { flex: none; padding: 4px 12px; }
 ${PL} .sw-abil { gap: 4px; }
 ${PL} .sw-abil__row { gap: 4px; }
 ${PL} .sw-abtn { min-height: 46px; padding: 3px 6px; }
 ${PL} .sw-abtn__name { font-size: 16px; }
 ${PL} .sw-abtn__text { font-size: 11px; }
+${PL} .sw-abil__cancel { width: 44px; padding: 0; }
+${PL} .sw-abil__cancel-word { display: none; }
 ${PP} .sw-abil { flex-direction: row; flex: 1 1 auto; min-width: 0; height: 100%; align-items: stretch; gap: 4px; }
+${PP} .sw-abil__head { display: contents; }
 ${PP} .sw-abil__who { display: none; }
 ${PP} .sw-abil__row { flex-direction: row; gap: 4px; flex: 1 1 auto; min-width: 0; }
 ${PP} .sw-abtn { flex: 1 1 0; min-width: 0; padding: 2px 6px; min-height: 44px; }
 ${PP} .sw-abtn__name { font-size: 15px; }
 ${PP} .sw-abtn__text { display: none; }
-${PP} .sw-abil__cancel { width: 44px; flex: none; padding: 0; }
+${PP} .sw-abil__cancel { width: 44px; flex: none; padding: 0; order: 3; }
 ${PP} .sw-abil__cancel-word { display: none; }
 .sw-abil__hint { font-size: 12px; color: ${MUTED}; line-height: 1.3; align-self: center; }
 
@@ -204,21 +217,24 @@ ${PP} .sw-end__btn { height: 100%; min-height: 44px; font-size: 16px; padding: 2
 ${PP} .sw-end__sub { font-size: 10px; }
 ${PP} .sw-end__fc { display: none; }
 
-/* ---- Readout / help line ---- */
-.sw-read { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 100%;
-  padding: 0 10px; font-size: 14px; white-space: nowrap; overflow: hidden; pointer-events: none; }
+/* ---- Readout / help line ----
+   One line box, centred in the band. A long line wraps to two (D-025), and only past two lines
+   is it clamped with an ellipsis: the band is 44 px, two lines take 32. */
+.sw-read { display: flex; align-items: center; justify-content: center; min-width: 0; height: 100%;
+  padding: 0 10px; font-size: 14px; overflow: hidden; pointer-events: none; }
 .sw-read[data-empty] { visibility: hidden; }
-.sw-read__lead { font-weight: 600; color: var(--sw-whitewash); }
-.sw-read__body { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sw-read__line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; min-width: 0; max-width: 100%; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.sw-read__lead { font-weight: 600; color: var(--sw-whitewash); margin-right: 0.3em; }
+.sw-read__part { white-space: nowrap; }
 .sw-read__part[data-tone="good"] { color: var(--sw-bone); font-weight: 600; }
 .sw-read__part[data-tone="bad"] { color: var(--sw-lamp); font-weight: 600; }
+.sw-read[data-help] .sw-read__part { white-space: normal; }
 .sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-style: italic; }
 /* The help line is a tap target while it shows help (D-023): the whole band, 44 px high. */
 .sw-read[data-help] { pointer-events: auto; cursor: pointer; }
 .sw-read[data-help]:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: -2px; }
 .sw-read[data-help]:active .sw-read__body { color: var(--sw-bone); }
-.sw-read[data-help] .sw-read__body { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.2; text-align: center; }
 
 /* ---- Tutorial highlight (D-023): a charge outline that breathes. Charge is the wrights' own
    light, so it may glow; one part at a time. ---- */
