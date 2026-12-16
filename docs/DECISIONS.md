@@ -75,3 +75,9 @@ The phone player is the player we design for. A session is one battle.
 - **Daily Squall is one battle:** a single seeded battle of about 5 minutes is the ideal phone check-in. It moves up from M3 polish to M2 scope.
 - **Teach in play, not in text:** the first battle is the tutorial (situation 1 shapes map 1), with at most one line of help on screen at a time.
 - **No session-length timers or pressure:** the player sets the pace. The game never punishes a long pause.
+
+## D-015 · Content contract additions (2026-12-15, content lane requests)
+- `UpgradeId` `'squall'` is renamed to `'headwind'` (D-013). The weather card kind `squall` and strike source `squall` are unchanged.
+- `UnitDef.freezable?: boolean`: an absent value means freezable. The Engine sets `false` (R-11: "can't be frozen"). rules-core reads this flag and never keys on the unit id.
+- `MapDef` gains the optional `enemyPool`, `deck` and `blurb` fields. `enemyPool` and `deck` use the same shape as `BattleSetup`'s overrides, and the content lane's `setupForMap` passes them through. A map overrides its region.
+- The Maelstrom map (`the-eye`, kind `final`) stands in as Reedwater's boss until the Bay region exists (M3).

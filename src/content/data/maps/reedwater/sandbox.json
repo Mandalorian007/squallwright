@@ -1,0 +1,136 @@
+{
+  "id": "sandbox",
+  "name": "Sandbox",
+  "region": "reedwater",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "gdddgwwg",
+    "gdhdgwwg",
+    "ggggiiig",
+    "grggiiig",
+    "gMggggcc",
+    "ghgggggc",
+    "gggggggg"
+  ],
+  "deploy": [
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 1,
+      "y": 7
+    },
+    {
+      "x": 2,
+      "y": 7
+    },
+    {
+      "x": 3,
+      "y": 7
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 3
+    },
+    {
+      "x": 7,
+      "y": 4
+    },
+    {
+      "x": 7,
+      "y": 7
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 4,
+      "y": 1
+    },
+    {
+      "def": "spitter",
+      "x": 7,
+      "y": 0
+    },
+    {
+      "def": "shellback",
+      "x": 5,
+      "y": 4
+    },
+    {
+      "def": "siphon",
+      "x": 7,
+      "y": 6
+    },
+    {
+      "def": "tidecaller",
+      "x": 6,
+      "y": 1
+    }
+  ],
+  "spawnSchedule": [1, 1, 1, 1],
+  "turnLimit": 5,
+  "blurb": "Every tile and every Drowned in one place, for testing.",
+  "teaches": "Not a battle: a dev board with every tile kind and every regular Drowned, for the board, units and fx lanes.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 1
+    },
+    {
+      "def": "spitter",
+      "weight": 1
+    },
+    {
+      "def": "shellback",
+      "weight": 1
+    },
+    {
+      "def": "siphon",
+      "weight": 1
+    },
+    {
+      "def": "tidecaller",
+      "weight": 1
+    }
+  ],
+  "deck": [
+    {
+      "kind": "rain",
+      "count": 1
+    },
+    {
+      "kind": "gust",
+      "count": 1
+    },
+    {
+      "kind": "frost",
+      "count": 1
+    },
+    {
+      "kind": "squall",
+      "count": 1
+    },
+    {
+      "kind": "fog",
+      "count": 1
+    },
+    {
+      "kind": "calm",
+      "count": 1
+    }
+  ],
+  "dev": true
+}

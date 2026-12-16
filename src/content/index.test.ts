@@ -1,0 +1,148 @@
+import { describe, expect, test } from 'vitest';
+import { FIRST_MAP, loadContent, mapStats, SANDBOX_MAP, setupForMap } from './index';
+import type { MapEntry } from './types';
+
+const content = loadContent();
+const maps = Object.values(content.maps);
+const at = (m: MapEntry, x: number, y: number) => m.rows[y]?.[x];
+const near = (x: number, y: number) => [
+  [x + 1, y],
+  [x - 1, y],
+  [x, y + 1],
+  [x, y - 1],
+];
+
+describe('numbers match docs/rules.md', () => {
+  test('wrights: 3 HP, move 3, their abilities', () => {
+    for (const id of ['wren', 'osric', 'hesper'] as const) {
+      expect(content.units[id]).toMatchObject({ side: 'wright', hp: 3, move: 3, size: 1 });
+    }
+    expect(content.units.wren!.abilities).toEqual(['bolt']);
+    expect(content.units.osric!.abilities).toEqual(['gust', 'draft']);
+    expect(content.units.hesper!.abilities).toEqual(['rime']);
+  });
+
+  test('the Drowned', () => {
+    const u = content.units;
+    expect(u.beetle).toMatchObject({ hp: 2, move: 3, attack: { kind: 'melee', damage: 1 } });
+    expect(u.spitter).toMatchObject({
+      hp: 2,
+      move: 2,
+      attack: { kind: 'lob', damage: 1, minRange: 2, maxRange: 4 },
+    });
+    expect(u.shellback).toMatchObject({ hp: 3, move: 2, armor: 1, braced: true });
+    expect(u.shellback!.attack).toMatchObject({ kind: 'melee', damage: 2 });
+    expect(u.siphon).toMatchObject({ hp: 2, move: 3, flier: true, drinksLightning: true });
+    expect(u.tidecaller).toMatchObject({ hp: 2, move: 2, attack: { kind: 'flood', size: 2 } });
+    expect(u.maelstrom).toMatchObject({ hp: 8, size: 2, boss: true, nextPhase: 'engine' });
+    expect(u.engine).toMatchObject({ hp: 6, size: 2, boss: true, braced: true });
+  });
+
+  test('abilities: Bolt reaches 1–4 for 2 damage; the rest move or freeze', () => {
+    expect(content.abilities.bolt).toMatchObject({ minRange: 1, maxRange: 4, damage: 2 });
+    expect(content.abilities.gust).toMatchObject({ damage: 0, size: 3 });
+    expect(content.abilities.draft).toMatchObject({ damage: 0, minRange: 2, maxRange: 3 });
+    expect(content.abilities.rime).toMatchObject({ damage: 0, minRange: 1, maxRange: 1 });
+  });
+
+  test('upgrades: two per wright; Osric’s first is called Headwind (D-013)', () => {
+    expect(Object.keys(content.upgrades)).toHaveLength(6);
+    expect(content.upgrades.headwind!.name).toBe('Headwind');
+  });
+
+  test('Reedwater: 2 battles and a boss (D-013), the R-9.6 deck', () => {
+    const r = content.regions.reedwater!;
+    expect(r).toMatchObject({ order: 'free', battles: 2, bossMap: 'the-eye' });
+    expect(r.mapPool.length).toBeGreaterThanOrEqual(r.battles);
+    expect(r.mapPool[0]).toBe(FIRST_MAP);
+    const deck = Object.fromEntries(r.deck.map((d) => [d.kind, d.count]));
+    expect(deck).toEqual({ rain: 4, gust: 3, frost: 2, squall: 1, fog: 1, calm: 2 });
+  });
+});
+
+describe('setupForMap', () => {
+  test('builds a BattleSetup with the map’s own deck and spawn table', () => {
+    const s = setupForMap(content, FIRST_MAP, { seed: 'abc' });
+    expect(s).toMatchObject({ seed: 'abc', glassMax: 7, glass: 7, upgrades: [] });
+    expect(s.map.id).toBe(FIRST_MAP);
+    expect(s.deck).toEqual(content.maps[FIRST_MAP]!.deck);
+    expect(s.enemyPool).toEqual([{ def: 'beetle', weight: 1 }]);
+  });
+  test('passes options through', () => {
+    const s = setupForMap(content, 'weir', { seed: 'x', glass: 3, upgrades: ['arc'] });
+    expect(s).toMatchObject({ glass: 3, upgrades: ['arc'] });
+  });
+  test('an unknown map fails loudly', () => {
+    expect(() => setupForMap(content, 'atlantis', { seed: 'x' })).toThrow(RangeError);
+  });
+});
+
+describe('each map teaches what it says', () => {
+  test('millrace (map 1, the tutorial): the mill is reached only through water', () => {
+    const m = content.maps.millrace!;
+    const [mx, my] = [3, 2];
+    expect(at(m, mx, my)).toBe('h');
+    const open = near(mx, my).filter(([x, y]) => 'gdi'.includes(at(m, x!, y!) ?? 'r'));
+    expect(open, 'every dry approach to the mill must be blocked').toEqual([]);
+    expect(near(mx, my).some(([x, y]) => at(m, x!, y!) === 'w')).toBe(true);
+  });
+  test('millrace: the farm sits on the chasm edge, so a push is the answer', () => {
+    const m = content.maps.millrace!;
+    expect(at(m, 6, 6)).toBe('h');
+    expect(at(m, 7, 6)).toBe('c');
+  });
+  test('millrace: a short first battle (D-014), beetles only', () => {
+    const m = content.maps.millrace!;
+    const total = m.units.length + m.spawnSchedule.reduce((a, b) => a + b, 0);
+    expect(total).toBeLessThanOrEqual(7);
+    expect(m.units.every((u) => u.def === 'beetle')).toBe(true);
+  });
+  test('reedbeds has wet ground; sluice has ice that runs to a chasm; the-cut has chasms', () => {
+    expect(mapStats(content.maps.reedbeds!).wet).toBeGreaterThanOrEqual(8);
+    const sluice = content.maps.sluice!;
+    expect(sluice.rows.some((r) => /i+c/.test(r))).toBe(true);
+    expect(mapStats(content.maps['the-cut']!).chasm).toBeGreaterThanOrEqual(4);
+  });
+  test('weir defends the most houses', () => {
+    expect(mapStats(content.maps.weir!).houses).toBe(5);
+  });
+  test('the sandbox has every tile type and every regular Drowned', () => {
+    const s = content.maps[SANDBOX_MAP]!;
+    expect(s.dev).toBe(true);
+    for (const ch of 'gdwicrMh') expect(s.rows.join('')).toContain(ch);
+    const defs = new Set(s.units.map((u) => u.def));
+    for (const d of ['beetle', 'spitter', 'shellback', 'siphon', 'tidecaller']) {
+      expect(defs.has(d)).toBe(true);
+    }
+  });
+});
+
+describe('map stats', () => {
+  test('prints counts per map and keeps battles phone-sized (D-014)', () => {
+    const rows = maps.map(mapStats);
+    console.table(
+      rows.map(({ id, houses, water, wet, ice, chasm, rock, deploy, drowned, spawns }) => ({
+        id,
+        houses,
+        water,
+        wet,
+        ice,
+        chasm,
+        rock,
+        deploy,
+        drowned,
+        spawns,
+      })),
+    );
+    for (const s of rows) {
+      expect(s.houses).toBeGreaterThanOrEqual(2);
+      expect(s.houses).toBeLessThanOrEqual(5);
+      const map = content.maps[s.id]!;
+      if (map.kind === 'battle') expect(s.drowned + s.spawns, s.id).toBeLessThanOrEqual(9);
+    }
+  });
+  test('no two maps share a layout', () => {
+    const layouts = new Set(maps.map((m) => m.rows.join('/')));
+    expect(layouts.size).toBe(maps.length);
+  });
+});
