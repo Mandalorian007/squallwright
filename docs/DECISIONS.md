@@ -147,7 +147,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - The daily keeps played and won streaks.
   - No saving partway through a squall in v1.
   Stormwatch stays off (the URL is null) until the user approves the cross-repo manifest change.
-- **C11 additive:** `RenderLayer.highlight?(tiles | null, unit | null)` draws a charge outline for tutorial highlights. `HudLayer` gains `highlight(part | null)` and a `helpTap` extra.
+- **C11 additive:** `RenderLayer.highlight?(tiles | null, unit | null)` draws a charge outline for tutorial highlights (amended by "Marks (marks6)" below: cue tiles get charge brackets only while they are live targets). `HudLayer` gains `highlight(part | null)` and a `helpTap` extra.
 
 ## D-024 · The Bay holds the final; region blurbs (2026-12-15)
 - **The final lives in the Drowned Bay.** Content gains a `drowned-bay` region (`order: 'last'`, 0 battles, `bossMap: 'the-eye'`, kind `final`), which matches R-14.1 and design.md. Reedwater gets its own `boss` map so that a run picking Reedwater first no longer ends after three battles. The rules already support `order: 'last'`, so no rules change is needed.
@@ -317,3 +317,10 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - They sit in one fixed place: the commit row is the last item of the left column, at a fixed height in phone landscape.
   - The tutorial's abilities highlight outlines the buttons, not the column.
   - The help line steps aside under result panels.
+- **Marks (marks6):**
+  - A tutorial cue tile gets charge brackets only while it is a legal target of the armed ability. Otherwise it shows a charge hairline. It is hidden while a wright is selected and none of her move or target tiles is cued.
+  - Gold brackets mean only "skill target".
+  - Flat tile marks over water lie at the land rim, not at the water surface.
+  - The player's damage numbers on the Drowned are matte bone. Signal is kept for harm to wrights.
+  - A unit in front fades once it covers 10% of a unit behind it. Overlapping health plates step sideways first.
+  - A damaged house reads by shape and stays unlit: roof holes and wall cracks for each hit, and no chimney.
