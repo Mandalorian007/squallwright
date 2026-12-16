@@ -1,0 +1,581 @@
+/**
+ * Marks drawn over the board: hover, selection reach and targets, the Drowned's telegraphs
+ * (signal fills, arrows, lob arcs), spawn marks, the Almanac's weather band and a static
+ * preview of an action (chains, pushes, bumps, damage pips, house hits, kills).
+ *
+ * Colour rules (docs/design.md): signal orange only for an enemy hit on a tile; charge for your
+ * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
+ */
+import type { AlmanacCard, Coord, Dir, GameEvent, Intent, Preview } from '../rules/types';
+import type { Assets } from './assets';
+import { GLOW, HEX, lin } from './colors';
+import type { Drawer, Rgba } from './draw';
+import { type BoardSpace, standOf, topOf } from './layout';
+import type { BoardModel, UnitView } from './model';
+
+const C = {
+  signal: lin(HEX.signal),
+  signalFill: lin(HEX.signal, 0.34),
+  charge: lin(HEX.charge),
+  chargeFill: lin(HEX.charge, 0.14),
+  bone: lin(HEX.bone, 0.55),
+  hover: lin(HEX.whitewash, 0.85),
+  reach: lin(HEX.whitewash, 0.32),
+  reachFill: lin(HEX.whitewash, 0.06),
+  rime: lin(HEX.rime, 0.9),
+  rimeFill: lin(HEX.rime, 0.22),
+  gale: lin(HEX.gale, 0.3),
+  push: lin(HEX.whitewash, 0.95),
+  ghost: lin(HEX.whitewash, 0.4),
+  kill: lin(HEX.whitewash, 0.95),
+  pipLost: lin(HEX.signal, 1),
+  pipKeep: lin(HEX.whitewash, 1),
+  tide: lin(HEX.tide, 0.5, 2),
+};
+
+const DIR_X: Record<Dir, number> = { N: 0, E: 1, S: 0, W: -1 };
+const DIR_Y: Record<Dir, number> = { N: -1, E: 0, S: 1, W: 0 };
+
+/** Lift above a tile's top so marks never z-fight it. */
+const ABOVE = 0.012;
+
+/** One static preview mark, built once per showPreview. */
+interface Mark {
+  mesh:
+    | 'frame'
+    | 'brackets'
+    | 'arrow'
+    | 'cross'
+    | 'burst'
+    | 'quad'
+    | 'cube'
+    | 'ball'
+    | 'hatch'
+    | 'ring';
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  rot: number;
+  c: Rgba;
+  emissive: number;
+  /** 0: steady; 1: blink (lost pips, house hits). */
+  blink: number;
+}
+
+export interface Selection {
+  unit: string;
+  reach: readonly Coord[];
+  targets: readonly Coord[];
+}
+
+export class Overlays {
+  hoverTile: Coord | null = null;
+  sel: Selection | null = null;
+  private marks: Mark[] = [];
+  /** House tiles a preview hits (their windows dim in the preview). */
+  previewHouses: Coord[] = [];
+
+  constructor(
+    private readonly a: Assets,
+    private readonly model: BoardModel,
+    private readonly space: BoardSpace,
+  ) {}
+
+  private topAt(x: number, y: number): number {
+    const t = this.model.tile(x, y);
+    return t ? topOf(t.kind) : 0;
+  }
+
+  /** A flat mark on tile (x, y). */
+  private flat(
+    d: Drawer,
+    mesh: Mark['mesh'],
+    x: number,
+    y: number,
+    c: Rgba,
+    emissive: number,
+    s = 1,
+    lift = 0,
+    rot = 0,
+  ): void {
+    const a = this.a;
+    d.mesh(
+      a[mesh],
+      a.mark,
+      this.space.wx(x),
+      this.topAt(x, y) + ABOVE + lift,
+      this.space.wz(y),
+      s,
+      1,
+      s,
+      rot,
+      c,
+      1,
+      emissive,
+      false,
+    );
+  }
+
+  /** Arrow from tile a to tile b (flat, at the higher of the two tops). */
+  private arrow(
+    d: Drawer,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    c: Rgba,
+    e: number,
+    len = 0.7,
+  ): void {
+    const x0 = this.space.wx(ax);
+    const z0 = this.space.wz(ay);
+    const x1 = this.space.wx(bx);
+    const z1 = this.space.wz(by);
+    const y = Math.max(this.topAt(ax, ay), this.topAt(bx, by)) + ABOVE + 0.03;
+    // Local +x maps to world (cos r, -sin r) in xz.
+    const rot = Math.atan2(-(z1 - z0), x1 - x0);
+    d.mesh(
+      this.a.arrow,
+      this.a.mark,
+      (x0 + x1) / 2,
+      y,
+      (z0 + z1) / 2,
+      len,
+      1,
+      0.8,
+      rot,
+      c,
+      1,
+      e,
+      false,
+    );
+  }
+
+  draw(d: Drawer, time: number): void {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4);
+    this.band(d, time);
+    this.spawns(d, pulse);
+    this.intents(d, time, pulse);
+    this.selection(d, pulse);
+    this.preview(d, time);
+    const h = this.hoverTile;
+    if (h && this.model.tile(h.x, h.y)) this.flat(d, 'frame', h.x, h.y, C.hover, 0.2, 1, 0.004);
+  }
+
+  // ── The Almanac's weather band: hatching over the rows/columns it will hit ───────────────
+  private band(d: Drawer, time: number): void {
+    const card: AlmanacCard | null = this.model.card;
+    if (!card) return;
+    const m = this.model;
+    if (card.kind === 'squall') {
+      for (let i = 0; i < card.marks.length; i++) {
+        const p = card.marks[i]!;
+        this.flat(d, 'brackets', p.x, p.y, C.charge, GLOW.chargeSoft * 0.6, 0.82);
+        this.flat(d, 'hatch', p.x, p.y, C.gale, 0.1, 1, 0.002);
+      }
+      return;
+    }
+    if (card.kind !== 'rain' && card.kind !== 'gust' && card.kind !== 'frost') return;
+    const c = card.kind === 'frost' ? C.rimeFill : C.gale;
+    for (let b = 0; b < card.bands.length; b++) {
+      const idx = card.bands[b]!;
+      const n = card.axis === 'row' ? m.w : m.h;
+      for (let i = 0; i < n; i++) {
+        const x = card.axis === 'row' ? i : idx;
+        const y = card.axis === 'row' ? idx : i;
+        this.flat(d, 'hatch', x, y, c, card.kind === 'frost' ? 0.2 : 0.08, 1, 0.002);
+        if (card.kind === 'gust' && card.dir && i % 2 === 1) {
+          const dx = DIR_X[card.dir];
+          const dy = DIR_Y[card.dir];
+          const slide = ((time * 0.8) % 1) * 0.4 - 0.2;
+          const rot = Math.atan2(-dy, dx);
+          d.mesh(
+            this.a.arrow,
+            this.a.mark,
+            this.space.wx(x) + dx * slide,
+            this.topAt(x, y) + 0.05,
+            this.space.wz(y) + dy * slide,
+            0.5,
+            1,
+            0.5,
+            rot,
+            C.gale,
+            1,
+            0.1,
+            false,
+          );
+        }
+      }
+    }
+  }
+
+  // ── Spawn marks: a signal ring where a Drowned will surface (hidden ones never shown) ─────
+  private spawns(d: Drawer, pulse: number): void {
+    const s = this.model.spawns;
+    for (let i = 0; i < s.length; i++) {
+      const m = s[i]!;
+      if (m.hidden) continue;
+      this.flat(d, 'ring', m.x, m.y, C.signal, GLOW.signalFill + 0.25 * pulse, 1, 0.01);
+      this.flat(d, 'ring', m.x, m.y, C.signal, GLOW.signalFill * 0.6, 0.55, 0.01);
+    }
+  }
+
+  // ── Intents: signal fills on each target tile, an arrow or arc from the attacker ──────────
+  private intents(d: Drawer, time: number, pulse: number): void {
+    const units = this.model.units;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i]!;
+      if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen) continue;
+      this.intent(d, u, u.intent, time, pulse);
+    }
+  }
+
+  private hitTile(d: Drawer, x: number, y: number, pulse: number): void {
+    if (!this.model.tile(x, y)) return;
+    this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
+    this.flat(d, 'frame', x, y, C.signal, GLOW.signal * (0.6 + 0.4 * pulse), 0.92, 0.003);
+  }
+
+  private intent(d: Drawer, u: UnitView, it: Intent, time: number, pulse: number): void {
+    const ux = Math.round(u.x);
+    const uy = Math.round(u.y);
+    switch (it.kind) {
+      case 'melee': {
+        const tx = ux + it.dx;
+        const ty = uy + it.dy;
+        this.hitTile(d, tx, ty, pulse);
+        const sx = Math.max(ux, Math.min(ux + u.size - 1, tx));
+        const sy = Math.max(uy, Math.min(uy + u.size - 1, ty));
+        this.arrow(d, sx, sy, tx, ty, C.signal, GLOW.signal, 0.5);
+        break;
+      }
+      case 'lob': {
+        this.hitTile(d, it.x, it.y, pulse);
+        this.lobArc(d, u.x, u.y, it.x, it.y, time);
+        break;
+      }
+      case 'flood': {
+        for (let j = 0; j < 4; j++) this.hitTile(d, it.x + (j & 1), it.y + (j >> 1), pulse);
+        break;
+      }
+      case 'pull': {
+        for (let yy = uy - 1; yy <= uy + u.size; yy++) {
+          for (let xx = ux - 1; xx <= ux + u.size; xx++) {
+            const inside = xx >= ux && yy >= uy && xx < ux + u.size && yy < uy + u.size;
+            if (!inside) this.hitTile(d, xx, yy, pulse);
+          }
+        }
+        break;
+      }
+      case 'line': {
+        const dx = DIR_X[it.dir];
+        const dy = DIR_Y[it.dir];
+        // The line starts next to the footprint on the side it faces.
+        const sx = dx > 0 ? ux + u.size - 1 : ux;
+        const sy = dy > 0 ? uy + u.size - 1 : uy;
+        for (let k = 1; k <= it.length; k++) this.hitTile(d, sx + dx * k, sy + dy * k, pulse);
+        this.arrow(d, sx, sy, sx + dx, sy + dy, C.signal, GLOW.signal, 0.5);
+        break;
+      }
+      case 'strikes': {
+        for (let k = 0; k < it.tiles.length; k++)
+          this.hitTile(d, it.tiles[k]!.x, it.tiles[k]!.y, pulse);
+        break;
+      }
+    }
+  }
+
+  /** A dotted parabola from (ax, ay) to tile (bx, by); the dots drift towards the target. */
+  private lobArc(d: Drawer, ax: number, ay: number, bx: number, by: number, time: number): void {
+    const N = 9;
+    const x0 = this.space.wx(ax);
+    const z0 = this.space.wz(ay);
+    const x1 = this.space.wx(bx);
+    const z1 = this.space.wz(by);
+    const ta = this.model.tile(Math.round(ax), Math.round(ay));
+    const y0 = (ta ? standOf(ta.kind) : 0) + 0.4;
+    const y1 = this.topAt(bx, by) + 0.05;
+    const dist = Math.hypot(x1 - x0, z1 - z0);
+    const hgt = 0.5 + dist * 0.35;
+    const drift = (time * 0.6) % (1 / N);
+    for (let i = 0; i < N; i++) {
+      const t = i / N + drift;
+      const x = x0 + (x1 - x0) * t;
+      const z = z0 + (z1 - z0) * t;
+      const y = y0 + (y1 - y0) * t + 4 * hgt * t * (1 - t);
+      d.mesh(
+        this.a.ball,
+        this.a.mark,
+        x,
+        y,
+        z,
+        0.075,
+        0.075,
+        0.075,
+        0,
+        C.signal,
+        1,
+        GLOW.signal,
+        false,
+      );
+    }
+  }
+
+  // ── Selection: the unit's tile, its reach (dim frames) and its targets (charge brackets) ──
+  private selection(d: Drawer, pulse: number): void {
+    const s = this.sel;
+    if (!s) return;
+    for (let i = 0; i < s.reach.length; i++) {
+      const p = s.reach[i]!;
+      this.flat(d, 'quad', p.x, p.y, C.reachFill, 0.05, 0.9);
+      this.flat(d, 'frame', p.x, p.y, C.reach, 0.1, 0.86, 0.002);
+    }
+    for (let i = 0; i < s.targets.length; i++) {
+      const p = s.targets[i]!;
+      this.flat(d, 'quad', p.x, p.y, C.chargeFill, 0.25, 0.9);
+      this.flat(
+        d,
+        'brackets',
+        p.x,
+        p.y,
+        C.charge,
+        GLOW.chargeSoft * (0.7 + 0.5 * pulse),
+        0.92,
+        0.003,
+      );
+    }
+    const u = this.model.byId.get(s.unit);
+    if (u && !u.gone) {
+      const ux = Math.round(u.x);
+      const uy = Math.round(u.y);
+      const sz = u.size;
+      const a = this.a;
+      d.mesh(
+        a.brackets,
+        a.mark,
+        this.space.wx(ux) + (sz - 1) / 2,
+        this.topAt(ux, uy) + ABOVE + 0.006,
+        this.space.wz(uy) + (sz - 1) / 2,
+        sz * 1.02,
+        1,
+        sz * 1.02,
+        0,
+        C.charge,
+        1,
+        GLOW.charge,
+        false,
+      );
+    }
+  }
+
+  // ── Preview: built once from the preview's events, drawn statically ──────────────────────
+  setPreview(p: Preview | null): void {
+    this.marks = [];
+    this.previewHouses = [];
+    if (!p) return;
+    const pos = new Map<string, Coord>();
+    for (const u of this.model.units) pos.set(u.id, { x: Math.round(u.x), y: Math.round(u.y) });
+    const hp = new Map<string, { hp: number; max: number; before: number }>();
+    for (const u of this.model.units) hp.set(u.id, { hp: u.hp, max: u.maxHp, before: u.hp });
+    for (const e of p.events) this.previewEvent(e, pos, hp);
+    // Damage pips: for every unit that lost HP, its remaining pips plus the lost ones blinking.
+    for (const [id, h] of hp) {
+      if (h.hp >= h.before) continue;
+      const at = pos.get(id);
+      const u = this.model.byId.get(id);
+      if (!at || !u) continue;
+      const top =
+        this.topAt(at.x, at.y) + (u.side === 'wright' ? 1.38 : 0.86) * (u.size === 2 ? 1.6 : 1);
+      const n = h.max;
+      const w = 0.13;
+      const gap = 0.04;
+      const span = n * w + (n - 1) * gap;
+      const cx = this.space.wx(at.x) + (u.size - 1) / 2;
+      const cz = this.space.wz(at.y) + (u.size - 1) / 2;
+      for (let i = 0; i < n; i++) {
+        const o = -span / 2 + i * (w + gap) + w / 2;
+        const lost = i >= h.hp && i < h.before;
+        if (i >= h.before) continue;
+        this.marks.push({
+          mesh: 'cube',
+          x: cx - o * Math.SQRT1_2,
+          y: top,
+          z: cz + o * Math.SQRT1_2,
+          sx: w,
+          sy: 0.07,
+          sz: w,
+          rot: Math.PI / 4,
+          c: lost ? C.pipLost : C.pipKeep,
+          emissive: lost ? GLOW.signal : 0.4,
+          blink: lost ? 1 : 0,
+        });
+      }
+    }
+  }
+
+  private mark(
+    mesh: Mark['mesh'],
+    x: number,
+    y: number,
+    c: Rgba,
+    emissive: number,
+    s = 1,
+    lift = 0,
+    rot = 0,
+    blink = 0,
+  ): void {
+    this.marks.push({
+      mesh,
+      x: this.space.wx(x),
+      y: this.topAt(x, y) + ABOVE + lift,
+      z: this.space.wz(y),
+      sx: s,
+      sy: 1,
+      sz: s,
+      rot,
+      c,
+      emissive,
+      blink,
+    });
+  }
+
+  private previewEvent(
+    e: GameEvent,
+    pos: Map<string, Coord>,
+    hp: Map<string, { hp: number; max: number; before: number }>,
+  ): void {
+    switch (e.type) {
+      case 'strike':
+        this.mark('brackets', e.at.x, e.at.y, C.charge, GLOW.charge, 0.95, 0.004);
+        this.mark('quad', e.at.x, e.at.y, C.chargeFill, 0.4, 0.9);
+        break;
+      case 'chain': {
+        this.mark('brackets', e.to.x, e.to.y, C.charge, GLOW.chargeSoft, 0.8, 0.004);
+        // A bar between the two tile centres.
+        const x0 = this.space.wx(e.from.x);
+        const z0 = this.space.wz(e.from.y);
+        const x1 = this.space.wx(e.to.x);
+        const z1 = this.space.wz(e.to.y);
+        const y = Math.max(this.topAt(e.from.x, e.from.y), this.topAt(e.to.x, e.to.y)) + 0.18;
+        this.marks.push({
+          mesh: 'cube',
+          x: (x0 + x1) / 2,
+          y,
+          z: (z0 + z1) / 2,
+          sx: Math.hypot(x1 - x0, z1 - z0),
+          sy: 0.035,
+          sz: 0.035,
+          rot: Math.atan2(-(z1 - z0), x1 - x0),
+          c: C.charge,
+          emissive: GLOW.charge,
+          blink: 0,
+        });
+        break;
+      }
+      case 'move':
+      case 'enemyMove': {
+        for (let i = 1; i < e.path.length; i++) {
+          const p = e.path[i]!;
+          this.mark('ball', p.x, p.y, C.charge, GLOW.chargeSoft, 0.1, 0.06);
+        }
+        const last = e.path[e.path.length - 1];
+        if (last) pos.set(e.unit, { x: last.x, y: last.y });
+        break;
+      }
+      case 'push': {
+        const dx = e.to.x - e.from.x;
+        const dy = e.to.y - e.from.y;
+        this.mark(
+          'arrow',
+          e.from.x + dx * 0.5,
+          e.from.y + dy * 0.5,
+          C.push,
+          0.5,
+          0.8,
+          0.05,
+          Math.atan2(-dy, dx),
+        );
+        this.mark('frame', e.to.x, e.to.y, C.ghost, 0.3, 0.82, 0.004);
+        pos.set(e.unit, { x: e.to.x, y: e.to.y });
+        break;
+      }
+      case 'pushResisted':
+      case 'pushEdge':
+        this.mark('frame', e.at.x, e.at.y, C.bone, 0.2, 0.7, 0.004);
+        break;
+      case 'bump': {
+        const ix = e.into.at.x;
+        const iy = e.into.at.y;
+        const bx = (e.at.x + ix) / 2;
+        const by = (e.at.y + iy) / 2;
+        this.marks.push({
+          mesh: 'burst',
+          x: this.space.wx(bx),
+          y: Math.max(this.topAt(e.at.x, e.at.y), this.topAt(ix, iy)) + 0.3,
+          z: this.space.wz(by),
+          sx: 0.6,
+          sy: 1,
+          sz: 0.6,
+          rot: 0,
+          c: C.push,
+          emissive: 0.6,
+          blink: 0,
+        });
+        break;
+      }
+      case 'damage': {
+        const h = hp.get(e.unit);
+        if (h) h.hp = Math.min(h.hp, e.hpAfter);
+        pos.set(e.unit, { x: e.at.x, y: e.at.y });
+        break;
+      }
+      case 'death':
+      case 'fall':
+        this.mark('cross', e.at.x, e.at.y, C.kill, 0.6, 0.7, 0.5);
+        break;
+      case 'eaten':
+        this.mark('cross', e.from.x, e.from.y, C.kill, 0.6, 0.7, 0.5);
+        break;
+      case 'houseHit':
+        this.mark('frame', e.at.x, e.at.y, C.signal, GLOW.signal, 1, 0.004, 0, 1);
+        this.previewHouses.push(e.at);
+        break;
+      case 'freeze':
+        this.mark('frame', e.at.x, e.at.y, C.rime, GLOW.rime, 0.9, 0.004);
+        break;
+      case 'tile':
+        if (e.to === 'ice')
+          this.mark('quad', e.at.x, e.at.y, C.rimeFill, GLOW.rime * 0.5, 0.9, 0.06);
+        else if (e.to === 'water') this.mark('quad', e.at.x, e.at.y, C.tide, 0.1, 0.9, 0.004);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private preview(d: Drawer, time: number): void {
+    const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 7));
+    for (let i = 0; i < this.marks.length; i++) {
+      const m = this.marks[i]!;
+      const k = m.blink ? blink : 1;
+      d.mesh(
+        this.a[m.mesh],
+        this.a.mark,
+        m.x,
+        m.y,
+        m.z,
+        m.sx,
+        m.sy,
+        m.sz,
+        m.rot,
+        m.c,
+        k,
+        m.emissive * k,
+        false,
+      );
+    }
+  }
+}
