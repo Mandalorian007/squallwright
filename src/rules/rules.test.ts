@@ -432,4 +432,51 @@ describe('the run', () => {
     expect(s.run!.stage).toBe('lost');
     expect(rules.legalActions(s)).toEqual([]);
   });
+
+  /** A run in Test Fens whose battle is the last turn of an empty board at `glass`. */
+  function lastTurn(glass: number, housesHit = 0): GameState {
+    const s = rules.applyAction(rules.newRun({ seed: 'mend', mode: 'standard', date: null }), {
+      type: 'chooseRegion',
+      region: 'test-fens',
+    }).state;
+    const battle = setup([wren(0, 0), osric(1, 0), hesper(2, 0)], { turn: 5, glass }).battle!;
+    battle.stats.housesHit = housesHit;
+    return { ...s, run: { ...s.run!, glass }, battle };
+  }
+
+  it('mends 2 marks after a clean win and 1 after a win that lost a house (D-020)', () => {
+    const clean = rules.applyAction(lastTurn(3), { type: 'endTurn' });
+    expect(clean.state.run!.stage).toBe('reward');
+    expect(clean.state.run!.glass).toBe(5);
+    expect(clean.events).toContainEqual({ type: 'glassRestored', glassBefore: 3, glassAfter: 5 });
+
+    const hit = rules.applyAction(lastTurn(3, 1), { type: 'endTurn' });
+    expect(hit.state.run!.glass).toBe(4);
+    expect(hit.events).toContainEqual({ type: 'glassRestored', glassBefore: 3, glassAfter: 4 });
+  });
+
+  it('never mends above the max, and says nothing when the glass is full', () => {
+    expect(rules.applyAction(lastTurn(6), { type: 'endTurn' }).state.run!.glass).toBe(7);
+    const full = rules.applyAction(lastTurn(7), { type: 'endTurn' });
+    expect(full.state.run!.glass).toBe(7);
+    expect(full.events.some((e) => e.type === 'glassRestored')).toBe(false);
+  });
+
+  it('can spend a charge core to mend the glass +2 instead of an upgrade (R-14.3a)', () => {
+    const base = rules.newRun({ seed: 'mend', mode: 'standard', date: null });
+    const at = (glass: number): GameState => ({
+      ...base,
+      run: { ...base.run!, stage: 'upgrade', cores: 1, glass },
+    });
+    expect(rules.legalActions(at(4))).toContainEqual({ type: 'mendGlass' });
+    const r = rules.applyAction(at(4), { type: 'mendGlass' });
+    expect(r.state.run!.glass).toBe(6);
+    expect(r.state.run!.cores).toBe(0);
+    expect(r.state.run!.stage).toBe('chooseRegion');
+    expect(r.events).toEqual([{ type: 'glassRestored', glassBefore: 4, glassAfter: 6 }]);
+    expect(rules.applyAction(at(6), { type: 'mendGlass' }).state.run!.glass).toBe(7);
+    // A full glass can't be mended.
+    expect(rules.legalActions(at(7))).not.toContainEqual({ type: 'mendGlass' });
+    expect(() => rules.applyAction(at(7), { type: 'mendGlass' })).toThrow(RangeError);
+  });
 });

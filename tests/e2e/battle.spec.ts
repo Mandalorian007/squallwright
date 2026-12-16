@@ -1,0 +1,434 @@
+/**
+ * The battle scene end to end (docs/workstreams/battle.md): situation 1's best line played by
+ * taps on a landscape phone, undo, an exact resume after a reload, the title's Continue, a bot
+ * battle to its end, the same line by mouse on a desktop, and screenshots at the four D-012
+ * viewports. Every test also checks the dev event shadow found no mismatch.
+ *
+ * Timings (wall clock, playback per turn, input latency) are printed for the workstream log.
+ * Screenshots (git-ignored) go to docs/design/screens/local/battle/.
+ */
+import type { Page } from '@playwright/test';
+import type { Action, GameState } from '../../src/rules/types';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, frames, shot } from './helpers';
+
+/** The parts of scenes/battle.ts `BattleProbe` the specs use (that module pulls in Vite types). */
+interface Probe {
+  state(): GameState;
+  legal(): Action[];
+  dispatch(action: Action): unknown;
+  busy(): boolean;
+  paused(): boolean;
+  selection(): { unit: string | null; ability: string | null; armed: Action | null };
+  screenOf(x: number, y: number): { x: number; y: number };
+  latency(): { handler: number[]; frame: number[] };
+  history(): { action: Action; events: number; seconds: number }[];
+  mismatches(): string[];
+  zoom(): number;
+}
+type Win = { __sw: { battle: Probe | null } };
+
+const PHONE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true };
+
+/** Evaluate against the live battle probe. */
+function probe<T>(page: Page, fn: (p: Probe) => T): Promise<T> {
+  return page.evaluate((src) => {
+    const p = (window as unknown as Win).__sw.battle;
+    if (!p) throw new Error('no battle');
+    return new Function('p', `return (${src})(p)`)(p) as T;
+  }, fn.toString());
+}
+
+async function openBattle(page: Page, query: string): Promise<void> {
+  await boot(page, `${DEV_URL}?scene=battle&${query}`);
+  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+  await idle(page);
+}
+
+/** Wait until no events are playing. */
+async function idle(page: Page): Promise<void> {
+  await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+  await frames(page);
+}
+
+/** Where a tile is on screen once the camera has stopped moving. */
+async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  // Three reads in a row within a quarter pixel: the camera's ease has finished.
+  let last = { x: Number.NaN, y: Number.NaN };
+  let still = 0;
+  for (let i = 0; i < 60; i++) {
+    const p = await page.evaluate(
+      ([tx, ty]) => (window as unknown as Win).__sw.battle!.screenOf(tx!, ty!),
+      [x, y],
+    );
+    still = Math.abs(p.x - last.x) < 0.25 && Math.abs(p.y - last.y) < 0.25 ? still + 1 : 0;
+    if (still >= 2) return p;
+    last = p;
+    await page.waitForTimeout(60);
+  }
+  return last;
+}
+
+async function tapTile(page: Page, x: number, y: number): Promise<void> {
+  const p = await tileAt(page, x, y);
+  await page.touchscreen.tap(p.x, p.y);
+  await frames(page);
+}
+
+/** The HUD's buttons (src/ui) by what they say. In deploy, End turn reads Begin. */
+const HUD = {
+  'ability-bolt': (page: Page) => page.locator('button.sw-abtn', { hasText: 'Bolt' }),
+  'end-turn': (page: Page) => page.locator('button.sw-end__btn'),
+  undo: (page: Page) => page.getByRole('button', { name: 'Undo move' }),
+  begin: (page: Page) => page.locator('button.sw-end__btn', { hasText: 'Begin' }),
+  pause: (page: Page) => page.getByRole('button', { name: 'Pause' }),
+  continue: (page: Page) => page.locator('.sw-panel').getByRole('button', { name: 'Continue' }),
+} as const;
+
+async function tapButton(page: Page, id: keyof typeof HUD): Promise<void> {
+  await HUD[id](page).tap();
+  await frames(page);
+}
+
+const state = (page: Page) => probe(page, (p) => p.state());
+const units = (s: GameState) =>
+  s
+    .battle!.units.map((u) => `${u.id}@${u.x},${u.y}:${u.hp}`)
+    .sort()
+    .join(' ');
+
+async function noMismatches(page: Page): Promise<void> {
+  expect(await probe(page, (p) => p.mismatches())).toEqual([]);
+}
+
+/** Situation 1's best line by touch: bolt the beetle, step onto both spawns, end the turn. */
+async function playSituation1ByTouch(page: Page): Promise<void> {
+  // Wren: select, choose Bolt, tap the beetle twice (preview, then confirm).
+  await tapTile(page, 2, 0);
+  expect((await probe(page, (p) => p.selection())).unit).toBe('wren');
+  await tapButton(page, 'ability-bolt');
+  await tapTile(page, 2, 3);
+  expect((await probe(page, (p) => p.selection())).armed).not.toBeNull();
+  expect(await probe(page, (p) => p.history().length)).toBe(0);
+  await tapTile(page, 2, 3);
+  await idle(page);
+  // Osric and Hesper onto the spawn tiles.
+  for (const [unit, from, to] of [
+    ['osric', [3, 2], [4, 1]],
+    ['hesper', [0, 2], [1, 1]],
+  ] as const) {
+    await tapTile(page, from[0], from[1]);
+    expect((await probe(page, (p) => p.selection())).unit).toBe(unit);
+    await tapTile(page, to[0], to[1]);
+    await tapTile(page, to[0], to[1]);
+    await idle(page);
+  }
+  // End turn takes two taps.
+  await tapButton(page, 'end-turn');
+  expect(await probe(page, (p) => p.history().length)).toBe(3);
+  await tapButton(page, 'end-turn');
+  await idle(page);
+}
+
+test.describe('phone, touch (844×390)', () => {
+  test.use(PHONE);
+
+  test("situation 1's best line, by taps", async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    const t0 = Date.now();
+    await playSituation1ByTouch(page);
+    const wall = (Date.now() - t0) / 1000;
+
+    const hist = await probe(page, (p) => p.history());
+    const want: Action[] = [
+      { type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 3 } as Action,
+      { type: 'move', unit: 'osric', x: 4, y: 1 },
+      { type: 'move', unit: 'hesper', x: 1, y: 1 },
+      { type: 'endTurn' },
+    ];
+    expect(hist.map((h) => h.action.type)).toEqual(want.map((a) => a.type));
+    const b = (await state(page)).battle!;
+    expect(b.stats.kills).toBe(1);
+    expect(b.stats.wrightDamage).toBe(2);
+    expect(b.glass).toBe(b.glassMax);
+    expect(b.units.some((u) => u.id === 'B')).toBe(false);
+    await noMismatches(page);
+
+    const lat = await probe(page, (p) => p.latency());
+    const med = (xs: number[]) => [...xs].sort((a, c) => a - c)[Math.floor(xs.length / 2)] ?? 0;
+    console.log(
+      `[battle] situation 1 by touch: ${wall.toFixed(1)} s wall; playback per action ${hist
+        .map((h) => `${h.action.type} ${h.seconds.toFixed(2)}s`)
+        .join(', ')}; latency handler median ${med(lat.handler).toFixed(2)} ms max ${Math.max(
+        ...lat.handler,
+      ).toFixed(2)} ms, to frame median ${med(lat.frame).toFixed(1)} ms max ${Math.max(
+        ...lat.frame,
+      ).toFixed(1)} ms (n=${lat.frame.length})`,
+    );
+    // The highlight is in the very next rendered frame: tap-to-render is under one frame interval
+    // of this browser (a headless run can be far slower than 60 fps, so measure it here).
+    const frameMs = await page.evaluate(
+      () =>
+        new Promise<number>((r) => {
+          const t: number[] = [];
+          const f = (now: number) => {
+            t.push(now);
+            if (t.length < 31) requestAnimationFrame(f);
+            else r((t[30]! - t[0]!) / 30);
+          };
+          requestAnimationFrame(f);
+        }),
+    );
+    console.log(`[battle] frame interval here ${frameMs.toFixed(1)} ms`);
+    expect(med(lat.frame)).toBeLessThan(frameMs * 1.5 + 2);
+  });
+
+  test('a drag pans and a pinch zooms, and neither is a tap', async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    // Pointer events on the canvas, as a phone sends them (touch, two ids for the pinch).
+    const send = (type: string, id: number, x: number, y: number) =>
+      page.evaluate(
+        ([t, i, px, py]) => {
+          const c = document.querySelector('canvas')!;
+          const r = c.getBoundingClientRect();
+          c.dispatchEvent(
+            new PointerEvent(t as string, {
+              pointerId: i as number,
+              pointerType: 'touch',
+              isPrimary: i === 1,
+              clientX: r.left + (px as number),
+              clientY: r.top + (py as number),
+              buttons: t === 'pointerup' ? 0 : 1,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        },
+        [type, id, x, y] as const,
+      );
+    const z0 = await probe(page, (p) => p.zoom());
+    await send('pointerdown', 1, 380, 200);
+    await send('pointerdown', 2, 460, 200);
+    for (let i = 1; i <= 6; i++) {
+      await send('pointermove', 1, 380 - i * 10, 200);
+      await send('pointermove', 2, 460 + i * 10, 200);
+    }
+    await send('pointerup', 2, 520, 200);
+    await send('pointerup', 1, 320, 200);
+    await frames(page);
+    expect(await probe(page, (p) => p.zoom())).toBeGreaterThan(z0);
+
+    const before = await tileAt(page, 2, 0);
+    await send('pointerdown', 1, 400, 200);
+    for (let i = 1; i <= 6; i++) await send('pointermove', 1, 400 + i * 10, 200);
+    await send('pointerup', 1, 460, 200);
+    const after = await tileAt(page, 2, 0);
+    expect(Math.abs(after.x - before.x)).toBeGreaterThan(20);
+    expect((await probe(page, (p) => p.selection())).unit).toBeNull();
+    expect(await probe(page, (p) => p.history().length)).toBe(0);
+  });
+
+  test('undo puts a moved wright back exactly', async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    const before = units(await state(page));
+    await tapTile(page, 3, 2);
+    await tapTile(page, 4, 1);
+    await tapTile(page, 4, 1);
+    await idle(page);
+    expect(units(await state(page))).not.toBe(before);
+    await tapButton(page, 'undo');
+    await idle(page);
+    expect(units(await state(page))).toBe(before);
+    expect(
+      (await probe(page, (p) => p.legal())).some((a) => a.type === 'move' && a.unit === 'osric'),
+    ).toBe(true);
+    await noMismatches(page);
+  });
+
+  test('a battle resumes exactly after a reload, and the title offers Continue', async ({
+    page,
+  }) => {
+    await boot(page, DEV_URL);
+    await page.evaluate(() => localStorage.clear());
+    await openBattle(page, 'seed=11');
+    // Deploy: place the wrights (or keep where they stand), then Begin; then one move.
+    await expect(HUD.begin(page)).toBeVisible();
+    await expect(HUD.begin(page)).toBeEnabled();
+    await shot(page, 'battle/phone-844x390-deploy');
+    await tapButton(page, 'begin');
+    await expect(HUD.begin(page)).toBeHidden();
+    await idle(page);
+    const move = (await probe(page, (p) => p.legal())).find((a) => a.type === 'move')!;
+    await probe(page, (p) => p.legal()); // warm
+    await page.evaluate((a) => (window as unknown as Win).__sw.battle!.dispatch(a), move);
+    await idle(page);
+    const saved = JSON.stringify(await state(page));
+
+    await openBattle(page, 'seed=11');
+    expect(JSON.stringify(await state(page))).toBe(saved);
+
+    await boot(page, DEV_URL);
+    const cont = page.getByTestId('continue');
+    await expect(cont).toBeVisible();
+    await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of 3/);
+    await cont.tap();
+    await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+    expect(JSON.stringify(await state(page))).toBe(saved);
+    await page.evaluate(() => localStorage.clear());
+  });
+
+  test('a bot battle plays to its end', async ({ page }) => {
+    test.setTimeout(240_000);
+    await openBattle(page, 'seed=5&bot=1');
+    const t0 = Date.now();
+    await page.waitForFunction(
+      () => {
+        const ph = (window as unknown as Win).__sw.battle?.state().battle?.phase;
+        return ph === 'won' || ph === 'lost';
+      },
+      undefined,
+      { timeout: 220_000, polling: 250 },
+    );
+    const wall = (Date.now() - t0) / 1000;
+    await idle(page);
+    await expect(HUD.continue(page)).toBeVisible();
+    const b = (await state(page)).battle!;
+    const hist = await probe(page, (p) => p.history());
+    const turns = hist.filter((h) => h.action.type === 'endTurn');
+    console.log(
+      `[battle] bot battle seed 5 on ${b.mapId}: ${b.phase} in ${wall.toFixed(1)} s wall, ${
+        hist.length
+      } actions, ${turns.length} turns; Drowned-turn playback ${turns
+        .map((h) => h.seconds.toFixed(2))
+        .join(', ')} s`,
+    );
+    await noMismatches(page);
+    await shot(page, 'battle/phone-844x390-result');
+  });
+});
+
+test.describe('desktop, mouse (1280×720)', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test("situation 1's best line, by clicks", async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    const click = async (x: number, y: number) => {
+      const p = await tileAt(page, x, y);
+      await page.mouse.move(p.x, p.y);
+      await frames(page);
+      await page.mouse.click(p.x, p.y);
+      await frames(page);
+    };
+    await click(2, 0);
+    await HUD['ability-bolt'](page).click();
+    await click(2, 3);
+    await idle(page);
+    await click(3, 2);
+    await click(4, 1);
+    await idle(page);
+    await click(0, 2);
+    await click(1, 1);
+    await idle(page);
+    // A mouse click ends at once when the hovered forecast is safe; otherwise it confirms.
+    await HUD['end-turn'](page).hover();
+    await HUD['end-turn'](page).click();
+    await frames(page);
+    if ((await probe(page, (q) => q.history().length)) === 3) await HUD['end-turn'](page).click();
+    await idle(page);
+    const b = (await state(page)).battle!;
+    expect(b.stats.kills).toBe(1);
+    expect(b.stats.wrightDamage).toBe(2);
+    await noMismatches(page);
+  });
+
+  test('Escape steps back, then pauses; Resume closes the pause', async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    const p = await tileAt(page, 2, 0);
+    await page.mouse.click(p.x, p.y);
+    await frames(page);
+    expect((await probe(page, (q) => q.selection())).unit).toBe('wren');
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect((await probe(page, (q) => q.selection())).unit).toBeNull();
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect(await probe(page, (q) => q.paused())).toBe(true);
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await frames(page);
+    expect(await probe(page, (q) => q.paused())).toBe(false);
+  });
+
+  test('Escape still steps back and pauses after a HUD button is clicked', async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    const p = await tileAt(page, 2, 0);
+    await page.mouse.click(p.x, p.y);
+    await frames(page);
+    // The click leaves focus on the HUD's Bolt button; Escape must still reach the battle.
+    await HUD['ability-bolt'](page).click();
+    await frames(page);
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toContain('Bolt');
+    expect((await probe(page, (q) => q.selection())).ability).toBe('bolt');
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect((await probe(page, (q) => q.selection())).ability).toBeNull();
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect((await probe(page, (q) => q.selection())).unit).toBeNull();
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect(await probe(page, (q) => q.paused())).toBe(true);
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+    // And Escape closes the pause again.
+    await page.keyboard.press('Escape');
+    await frames(page);
+    expect(await probe(page, (q) => q.paused())).toBe(false);
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeHidden();
+  });
+});
+
+for (const [w, h, touch] of [
+  [844, 390, true],
+  [667, 375, true],
+  [390, 844, true],
+  [1280, 720, false],
+] as const) {
+  test.describe(`screens ${w}×${h}`, () => {
+    test.use(
+      touch
+        ? { viewport: { width: w, height: h }, hasTouch: true, isMobile: true }
+        : { viewport: { width: w, height: h } },
+    );
+
+    test('deploy with Begin', async ({ page }) => {
+      await openBattle(page, 'seed=11');
+      await expect(HUD.begin(page)).toBeEnabled();
+      await shot(page, `battle/${w}x${h}-deploy`);
+    });
+
+    test('selection, an armed bolt, and pause', async ({ page }) => {
+      await openBattle(page, 'situation=1');
+      await shot(page, `battle/${w}x${h}-start`);
+      const tap = async (x: number, y: number) => {
+        const p = await tileAt(page, x, y);
+        if (touch) await page.touchscreen.tap(p.x, p.y);
+        else await page.mouse.click(p.x, p.y);
+        await frames(page);
+      };
+      await tap(2, 0);
+      if (touch) await HUD['ability-bolt'](page).tap();
+      else await HUD['ability-bolt'](page).click();
+      const b = await tileAt(page, 2, 3);
+      if (touch) await page.touchscreen.tap(b.x, b.y);
+      else await page.mouse.move(b.x, b.y);
+      await frames(page);
+      await shot(page, `battle/${w}x${h}-bolt-preview`);
+      // Escape steps back through the selection, then opens the HUD's pause panel.
+      for (let i = 0; i < 5 && !(await probe(page, (q) => q.paused())); i++) {
+        await page.keyboard.press('Escape');
+        await frames(page);
+      }
+      expect(await probe(page, (q) => q.paused())).toBe(true);
+      await shot(page, `battle/${w}x${h}-pause`);
+    });
+  });
+}

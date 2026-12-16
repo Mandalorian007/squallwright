@@ -15,19 +15,29 @@ import regions from './data/regions.json';
 import text from './data/text.json';
 import units from './data/units.json';
 import upgrades from './data/upgrades.json';
-import type { ContentPack, MapEntry, RawContent } from './types';
+import type { ContentPack, ContentText, MapEntry, RawContent } from './types';
 import { validateContent } from './validate';
 
 export type {
+  AbilityEntry,
   ContentPack,
   ContentText,
+  DailyLabelId,
+  DailyText,
   DeckEntry,
+  LostReason,
   MapEntry,
   PoolEntry,
   RawContent,
+  RecordPage,
+  ScreenText,
+  TutorialId,
   UnitText,
+  UpgradeEntry,
   WeatherText,
+  WonReason,
 } from './types';
+export { STORY_REGION_IDS, TUTORIAL_IDS } from './types';
 export { ContentError, validateContent } from './validate';
 
 /** The raw files, each map with its path under data/maps/ for error messages. */
@@ -124,4 +134,26 @@ export function mapStats(map: MapEntry): MapStats {
     drowned: map.units.length,
     spawns: map.spawnSchedule.reduce((a, b) => a + b, 0),
   };
+}
+
+/**
+ * One result-screen flavor line, picked by seed (the same seed always gives the same line).
+ * `kind`: 'clean' for a win with no house hit, 'won' for any other win, 'lost' for a loss.
+ */
+export function resultLine(
+  text: Pick<ContentText, 'results'>,
+  kind: keyof ContentText['results'],
+  seed: string,
+): string {
+  const lines = text.results[kind];
+  // FNV-1a over the seed's UTF-16 units: stable everywhere, no Math.random.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 0x01000193);
+  return lines[(h >>> 0) % lines.length] ?? '';
+}
+
+/** A record page by how many region bosses the run has beaten (1 → the first page). */
+export function recordPage(text: Pick<ContentText, 'records'>, bossesBeaten: number) {
+  const pages = text.records;
+  return pages[Math.min(Math.max(bossesBeaten, 1), pages.length) - 1] ?? null;
 }

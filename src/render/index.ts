@@ -1,0 +1,639 @@
+/**
+ * The render layer (C11 RenderLayer): the night diorama, its camera, picking, telegraphs,
+ * preview drawing and event playback. `createRender(ctx)` builds it; the battle scene drives it.
+ *
+ * C11 as amended by D-021: `core` is the RenderCore, `camera` is the BoardCameraControl battle
+ * drives (focus, panBy, zoomAt), and `tileTop` gives fx the height of a tile's top. Dev and
+ * measure extras: `setZoom`, `panBy`, `resetView`, `tileSizePx`. See docs/workstreams/board.md.
+ */
+import { clonePostSettings, type PostSettings } from '@thunderclap-engine/engine/post';
+import {
+  createRenderCore,
+  DEPTH_FORMAT,
+  type Frame,
+  Lights,
+  type PointLight,
+  type RenderCore,
+} from '@thunderclap-engine/engine/render';
+import type { SwCtx } from '../game/engine';
+import { onResize, safeInsets } from '../game/mobile';
+import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
+import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
+import { createAssets } from './assets';
+import { BoardCamera } from './camera';
+import { HEX, lin, lin3 } from './colors';
+import { Drawer } from './draw';
+import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
+import { BoardModel, type UnitView } from './model';
+import { Overlays } from './overlays';
+import { Playback } from './playback';
+import { drawUnit } from './stand-ins';
+import { Terrain } from './terrain';
+import { createUnitModels, type UnitModels, unitKindOf } from './units';
+
+export { groupEvents, TIMING } from './playback';
+
+/** What the battle lane can drive beyond C11 (D-012). */
+export interface BoardView extends RenderLayer {
+  /** The same object as `core` (kept for the dev scenes). */
+  readonly renderCore: RenderCore;
+  readonly camera: BoardCameraControl;
+  tileTop(x: number, y: number): number;
+  /** Ease to zoom `z` (1 = whole board, up to 2.5), centred on `focus` if given. */
+  setZoom(z: number, focus?: Coord): void;
+  /** Pan by a drag of (dx, dy) CSS px. */
+  panBy(dx: number, dy: number): void;
+  /** Ease back to the whole board. */
+  resetView(): void;
+  /** The current zoom (eased) and its target. */
+  zoom(): { current: number; target: number };
+  /** One tile's top diamond on screen now, CSS px (width across, height down). */
+  tileSizePx(): { w: number; h: number };
+  /** True while playback is still moving things. */
+  readonly busy: boolean;
+}
+
+/** The battle's post look (bloom for the three lights, ACES for hot lamps, a vignette). */
+export function boardPost(): Partial<PostSettings> {
+  return {
+    bloom: {
+      enabled: true,
+      intensity: 0.75,
+      threshold: 1.0,
+      knee: 0.3,
+      scatter: 0.7,
+    } as PostSettings['bloom'],
+    mist: { enabled: false, density: 0 } as PostSettings['mist'],
+    godRays: { enabled: false, intensity: 0 } as PostSettings['godRays'],
+    ao: {
+      enabled: true,
+      radius: 0.5,
+      intensity: 1.0,
+      bias: 0.03,
+      power: 1.4,
+    } as PostSettings['ao'],
+    vignette: {
+      enabled: true,
+      intensity: 0.55,
+      radius: 0.55,
+      softness: 0.65,
+      color: [0, 0.004, 0.005],
+    } as PostSettings['vignette'],
+    grade: {
+      enabled: true,
+      tonemap: 'aces',
+      exposure: 1.1,
+      saturation: 0.95,
+      contrast: 1.08,
+    } as PostSettings['grade'],
+  };
+}
+
+/** Pick boxes: (half width, height) of a unit's silhouette in world units. */
+const WRIGHT_BOX = { r: 0.3, h: 1.15 };
+const DROWNED_BOX = { r: 0.42, h: 0.6 };
+/** Forgiving taps (D-012): a tap this close (CSS px) to a legal tile centre snaps to it. */
+const SNAP_PX = 22;
+const NEAREST_PX = 44;
+/** Most a unit's pick box rises above its feet, world units (per tile of size). */
+const PICK_TALL = { wright: 1.0, drowned: 0.8 };
+const boxMin = [0, 0, 0];
+const boxMax = [0, 0, 0];
+
+const AMBIENT = lin3('#6f8f9e', 0.6);
+const MOON = lin3('#a9c2cc', 1.35);
+const CLEAR = lin(HEX.deepSea, 1, 0.32);
+const FLASH_FILL = [0, 0, 0, 1];
+const MAX_UNIT_LIGHTS = 4;
+const CHARGE_LIGHT = lin3(HEX.charge, 2.2);
+const RIME_LIGHT = lin3(HEX.rime, 1.6);
+
+export function createRender(ctx: SwCtx): BoardView {
+  const renderer = ctx.renderer;
+  const core = createRenderCore(renderer, { depthFormat: DEPTH_FORMAT });
+  const prevCore = renderer.core;
+  renderer.core = core;
+  const prevCamera = ctx.camera;
+  const prevPost = clonePostSettings(ctx.post.settings);
+  ctx.post.set(boardPost());
+
+  const space = new BoardSpace();
+  const model = new BoardModel();
+  const assets = createAssets(renderer);
+  const cam = new BoardCamera(space);
+  ctx.setCamera(cam.camera);
+  const drawer = new Drawer();
+  const terrain = new Terrain(renderer, assets, model, space);
+  const units: UnitModels = createUnitModels(renderer);
+  const overlays = new Overlays(assets, model, space);
+  const playback = new Playback(model);
+  const lights = new Lights();
+  lights.ambient.set(AMBIENT);
+  lights.sun.direction = [-0.42, -0.7, -0.58];
+  lights.sun.color = MOON;
+  lights.sun.shadow = { extent: 9, size: 1024 };
+
+  let time = 0;
+  let see = 0;
+  let seeTo = 0;
+  let selection: {
+    unit: UnitId;
+    reach: readonly Coord[];
+    targets: readonly Coord[];
+  } | null = null;
+  const scr = { px: 0, py: 0 };
+  const canvas = ctx.surface.canvas;
+
+  // The canvas size and the safe-area insets, read on resize only (no per-frame DOM reads).
+  let cw = 0;
+  let ch = 0;
+  const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+  const measure = (): void => {
+    cw = canvas.clientWidth || canvas.width;
+    ch = canvas.clientHeight || canvas.height;
+    const s = safeInsets();
+    inset.top = s.top;
+    inset.right = s.right;
+    inset.bottom = s.bottom;
+    inset.left = s.left;
+  };
+  measure();
+  const offResize = onResize(measure);
+  /** The board's space: the HUD's free rect, inside the safe area. Reused. */
+  const fitRect = { x: 0, y: 0, width: 0, height: 0 };
+
+  const fitCamera = (): void => {
+    if (cw <= 0 || ch <= 0) measure();
+    const f = ctx.ui.layout.freeRect;
+    // A free rect too small to hold a board (layout not resolved yet) means the whole canvas.
+    const useFree = f.width >= 120 && f.height >= 120;
+    const x0 = Math.max(useFree ? f.x : 0, inset.left);
+    const y0 = Math.max(useFree ? f.y : 0, inset.top);
+    const x1 = Math.min(useFree ? f.x + f.width : cw, cw - inset.right);
+    const y1 = Math.min(useFree ? f.y + f.height : ch, ch - inset.bottom);
+    fitRect.x = x0;
+    fitRect.y = y0;
+    fitRect.width = Math.max(0, x1 - x0);
+    fitRect.height = Math.max(0, y1 - y0);
+    cam.fit(cw, ch, fitRect);
+  };
+
+  const resize = (w: number, h: number): void => {
+    if (w === space.w && h === space.h) return;
+    space.resize(w, h);
+    cam.measureBoard();
+  };
+
+  /** Height of the feet of a unit at float tile position (x, y) (lerped while moving). */
+  const feetAt = (u: UnitView): number => {
+    const x0 = Math.floor(u.x);
+    const y0 = Math.floor(u.y);
+    const fx = u.x - x0;
+    const fy = u.y - y0;
+    const h = (x: number, y: number): number => {
+      const t = model.tile(x, y);
+      return t ? standOf(t.kind) : LAND_Y;
+    };
+    const a = h(x0, y0);
+    const b = fx > 0 ? h(x0 + 1, y0) : a;
+    const c = fy > 0 ? h(x0, y0 + 1) : a;
+    return a + (b - a) * fx + (c - a) * fy;
+  };
+
+  // ── Picking ──────────────────────────────────────────────────────────────────────────────
+  /** Ray vs axis-aligned box; the entry distance or -1. */
+  const rayBox = (
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+  ): number => {
+    const r = cam.ray;
+    const o = r.origin;
+    const d = r.dir;
+    let tmin = -Infinity;
+    let tmax = Infinity;
+    const lo = [x0, y0, z0];
+    const hi = [x1, y1, z1];
+    for (let i = 0; i < 3; i++) {
+      const di = d[i]!;
+      const oi = o[i]!;
+      if (Math.abs(di) < 1e-9) {
+        if (oi < lo[i]! || oi > hi[i]!) return -1;
+        continue;
+      }
+      let ta = (lo[i]! - oi) / di;
+      let tb = (hi[i]! - oi) / di;
+      if (ta > tb) {
+        const s = ta;
+        ta = tb;
+        tb = s;
+      }
+      if (ta > tmin) tmin = ta;
+      if (tb < tmax) tmax = tb;
+      if (tmin > tmax) return -1;
+    }
+    return tmax < 0 ? -1 : tmin;
+  };
+
+  const tileScreen = (x: number, y: number): { px: number; py: number } => {
+    const t = model.tile(x, y);
+    cam.toScreen(space.wx(x), t ? topOf(t.kind) : 0, space.wz(y), scr);
+    return scr;
+  };
+
+  const isLegal = (x: number, y: number): boolean => {
+    if (!selection) return false;
+    for (const p of selection.reach) if (p.x === x && p.y === y) return true;
+    for (const p of selection.targets) if (p.x === x && p.y === y) return true;
+    return false;
+  };
+
+  /** The nearest tile centre to (px, py) among `legalOnly` tiles or all; distance in `best`. */
+  const nearestTile = (
+    px: number,
+    py: number,
+    legalOnly: boolean,
+  ): { x: number; y: number; d: number } | null => {
+    let out: { x: number; y: number; d: number } | null = null;
+    for (let y = 0; y < model.h; y++) {
+      for (let x = 0; x < model.w; x++) {
+        if (legalOnly && !isLegal(x, y)) continue;
+        const s = tileScreen(x, y);
+        const d = Math.hypot(s.px - px, s.py - py);
+        if (!out || d < out.d) out = { x, y, d };
+      }
+    }
+    return out;
+  };
+
+  const asPick = (x: number, y: number): Pick => {
+    const u = model.unitAt(x, y);
+    if (u) return { kind: 'unit', unit: u.id, x: Math.round(u.x), y: Math.round(u.y) };
+    return { kind: 'tile', x, y };
+  };
+
+  const pick = (px: number, py: number): Pick | null => {
+    if (model.w === 0) return null;
+    fitCamera();
+    if (!cam.rayAt(px, py)) return null;
+    let bestT = Infinity;
+    let hitUnit: UnitView | null = null;
+    let hx = -1;
+    let hy = -1;
+    // Units first: their silhouettes stand over the tiles (D-010). Seeing through, none.
+    if (see < 0.5) {
+      for (const u of model.units) {
+        if (u.gone || u.alpha < 0.3) continue;
+        let t: number;
+        if (units.has(u.id) && units.hitBox(u.id, boxMin, boxMax)) {
+          // Centred on the unit's tiles and clamped, so a raised sail or staff never swallows
+          // the tiles behind it: at most PICK_TALL high and inside its own footprint.
+          const cx = space.wx(u.x) + (u.size - 1) / 2;
+          const cz = space.wz(u.y) + (u.size - 1) / 2;
+          const half = Math.max((boxMax[0]! - boxMin[0]!) / 2, (boxMax[2]! - boxMin[2]!) / 2);
+          const r = Math.min(Math.max(0.3, half), 0.42 * u.size);
+          const tall = (u.side === 'wright' ? PICK_TALL.wright : PICK_TALL.drowned) * u.size;
+          const top = Math.min(Math.max(boxMax[1]!, boxMin[1]! + 0.5), boxMin[1]! + tall);
+          t = rayBox(cx - r, boxMin[1]!, cz - r, cx + r, top, cz + r);
+        } else {
+          const box = u.side === 'wright' ? WRIGHT_BOX : DROWNED_BOX;
+          const k = u.size === 2 ? 1.6 : 1;
+          const cx = space.wx(u.x) + (u.size - 1) / 2;
+          const cz = space.wz(u.y) + (u.size - 1) / 2;
+          const r = box.r * k + (u.size - 1) * 0.3;
+          const fy = feetAt(u) + u.lift;
+          t = rayBox(cx - r, fy, cz - r, cx + r, fy + box.h * k, cz + r);
+        }
+        if (t >= 0 && t < bestT) {
+          bestT = t;
+          hitUnit = u;
+        }
+      }
+    }
+    // Tiles: each column from the sea (chasms: a lid at land height) to its solid top.
+    let tileT = Infinity;
+    for (let y = 0; y < model.h; y++) {
+      for (let x = 0; x < model.w; x++) {
+        const tile = model.tile(x, y)!;
+        const top = solidTop(tile.kind, see >= 0.5);
+        const bottom = tile.kind === 'chasm' ? LAND_Y - 0.02 : SEA_Y;
+        const wx = space.wx(x);
+        const wz = space.wz(y);
+        const t = rayBox(wx - 0.5, bottom, wz - 0.5, wx + 0.5, top, wz + 0.5);
+        if (t >= 0 && t < tileT) {
+          tileT = t;
+          hx = x;
+          hy = y;
+        }
+      }
+    }
+    // A unit wins unless a tile column stands clearly in front of it.
+    if (hitUnit && bestT <= tileT + 0.35) {
+      return {
+        kind: 'unit',
+        unit: hitUnit.id,
+        x: Math.round(hitUnit.x),
+        y: Math.round(hitUnit.y),
+      };
+    }
+    if (hx >= 0) {
+      // Forgiving: with a selection, a tap near a legal tile snaps to it.
+      if (selection && !isLegal(hx, hy)) {
+        const n = nearestTile(px, py, true);
+        const ts = cam.tileSizePx();
+        if (n && n.d < Math.max(SNAP_PX, ts.h * 0.45)) return asPick(n.x, n.y);
+      }
+      return asPick(hx, hy);
+    }
+    // Missed the board: the nearest tile centre if the tap was close.
+    const n = selection ? nearestTile(px, py, true) : null;
+    if (n && n.d < NEAREST_PX) return asPick(n.x, n.y);
+    const any = nearestTile(px, py, false);
+    if (any && any.d < NEAREST_PX) return asPick(any.x, any.y);
+    return null;
+  };
+
+  // ── Drawing ──────────────────────────────────────────────────────────────────────────────
+  /** Unit glow lights (Wren's rod: charge; Hesper's lantern: rime; a fed Siphon: charge). */
+  const unitLights: PointLight[] = [];
+  for (let i = 0; i < MAX_UNIT_LIGHTS; i++) {
+    unitLights.push({ position: new Float32Array(3), color: new Float32Array(3), radius: 2.2 });
+  }
+  const glowAt = [0, 0, 0];
+  /** Ids the models hold that the view no longer has (reused scratch). */
+  const stale: string[] = [];
+
+  /** Models follow the view: add the new, drop the removed, refresh status. */
+  const syncModels = (full: boolean): void => {
+    stale.length = 0;
+    for (const id of modelIds) if (!model.unitById(id)) stale.push(id);
+    for (const id of stale) {
+      units.remove(id);
+      modelIds.delete(id);
+    }
+    for (const u of model.units) {
+      const kind = unitKindOf(u.def);
+      if (!kind) continue;
+      if (!units.has(u.id)) {
+        units.add(u.id, kind);
+        modelIds.add(u.id);
+      } else if (full) units.revive(u.id);
+      units.setStatus(u.id, { frozen: u.frozen, mired: u.mired, charge: u.charge });
+      if (!full) continue;
+      units.setMarching(u.id, false);
+      u.marching = false;
+      u.shown = u.pose;
+    }
+  };
+  const modelIds = new Set<string>();
+
+  /** Per frame: place every model where playback has its view, pose it, light it. */
+  const driveUnits = (dt: number): void => {
+    for (let i = 0; i < model.units.length; i++) {
+      const u = model.units[i]!;
+      if (!units.has(u.id)) continue;
+      if (u.gone && u.pose !== 'die') {
+        units.place(u.id, 0, SEA_Y - 4, 0);
+        continue;
+      }
+      const cx = space.wx(u.x) + (u.size - 1) / 2;
+      const cz = space.wz(u.y) + (u.size - 1) / 2;
+      units.place(u.id, cx, feetAt(u) + u.lift, cz, u.facing + Math.PI / 2);
+      const marching = u.pose === 'move';
+      if (marching !== u.marching) {
+        u.marching = marching;
+        units.setMarching(u.id, marching);
+      }
+      if (u.pose !== u.shown) {
+        if (u.pose === 'hit') units.play(u.id, 'hit');
+        else if (u.pose === 'die') units.play(u.id, 'die');
+        else if (u.pose === 'act') units.play(u.id, 'act');
+        u.shown = u.pose;
+      }
+    }
+    units.update(dt);
+  };
+
+  const lightUnits = (): void => {
+    let n = 0;
+    for (let i = 0; i < model.units.length && n < MAX_UNIT_LIGHTS; i++) {
+      const u = model.units[i]!;
+      if (u.gone || !units.has(u.id)) continue;
+      const k = units.glowPoint(u.id, glowAt);
+      if (k <= 0.01) continue;
+      const l = unitLights[n++]!;
+      const p = l.position as Float32Array;
+      p[0] = glowAt[0]!;
+      p[1] = glowAt[1]! + 0.15;
+      p[2] = glowAt[2]!;
+      const c = u.def === 'hesper' ? RIME_LIGHT : CHARGE_LIGHT;
+      const col = l.color as Float32Array;
+      col[0] = c[0]! * k;
+      col[1] = c[1]! * k;
+      col[2] = c[2]! * k;
+      lights.points.push(l);
+    }
+  };
+
+  /** Units whose kind has no model yet draw as stand-ins; all units ghost while seeing through. */
+  const drawUnits = (): void => {
+    const ghost = see;
+    for (let i = 0; i < model.units.length; i++) {
+      const u = model.units[i]!;
+      if (u.gone) continue;
+      if (see < 0.5 && units.has(u.id)) continue;
+      const cx = space.wx(u.x) + (u.size - 1) / 2;
+      const cz = space.wz(u.y) + (u.size - 1) / 2;
+      drawUnit(drawer, assets, u, cx, feetAt(u) + u.lift, cz, Math.max(ghost, 0.5 * see), time);
+    }
+  };
+
+  const drawFlashes = (): void => {
+    for (let y = 0; y < model.h; y++) {
+      for (let x = 0; x < model.w; x++) {
+        const t = model.tiles[y * model.w + x]!;
+        if (t.flash <= 0.001) continue;
+        FLASH_FILL[0] = t.flashColor[0]!;
+        FLASH_FILL[1] = t.flashColor[1]!;
+        FLASH_FILL[2] = t.flashColor[2]!;
+        FLASH_FILL[3] = 0.6;
+        drawer.mesh(
+          assets.quad,
+          assets.mark,
+          space.wx(x),
+          topOf(t.kind) + 0.02,
+          space.wz(y),
+          0.96,
+          1,
+          0.96,
+          0,
+          FLASH_FILL,
+          t.flash,
+          t.flash * 0.8,
+          false,
+        );
+      }
+    }
+  };
+
+  const layer: BoardView = {
+    core,
+    renderCore: core,
+    camera: {
+      get zoom() {
+        return cam.targetZoom;
+      },
+      focus(tile, zoom = 1.5) {
+        if (!tile) {
+          cam.resetView();
+          return;
+        }
+        fitCamera();
+        const t = model.tile(tile.x, tile.y);
+        cam.setZoom(zoom, space.wx(tile.x), space.wz(tile.y), t ? standOf(t.kind) + 0.4 : 0);
+      },
+      panBy(dx, dy) {
+        fitCamera();
+        cam.panBy(dx, dy);
+      },
+      zoomAt(px, py, factor) {
+        fitCamera();
+        cam.zoomAt(px, py, factor);
+      },
+    },
+
+    tileTop(x: number, y: number): number {
+      const t = model.tile(Math.round(x), Math.round(y));
+      return t ? topOf(t.kind) : SEA_Y;
+    },
+    get busy() {
+      return playback.busy;
+    },
+
+    sync(state: GameState): void {
+      playback.cancel();
+      const b = state.battle;
+      if (b) resize(b.width, b.height);
+      model.sync(b);
+      syncModels(true);
+      // The preview was of the old state.
+      overlays.setPreview(null);
+    },
+
+    play(events: readonly GameEvent[], state: GameState): number {
+      const secs = playback.play(events, state);
+      syncModels(false);
+      for (const e of events) {
+        if (e.type !== 'cast' && e.type !== 'attack') continue;
+        if (!units.has(e.unit)) continue;
+        const u = model.unitById(e.unit);
+        const to = e.type === 'cast' ? e.target : e.tiles[0];
+        if (u && to) {
+          const dx = to.x - u.x;
+          const dy = to.y - u.y;
+          if (dx !== 0 || dy !== 0) u.facing = Math.atan2(-dy, dx);
+        }
+        units.play(e.unit, 'act');
+      }
+      return secs;
+    },
+
+    update(dt: number): void {
+      time += dt;
+      playback.update(dt);
+      driveUnits(dt);
+      cam.update(dt);
+      const k = 1 - Math.exp(-14 * dt);
+      see += (seeTo - see) * k;
+      if (Math.abs(see - seeTo) < 1e-3) see = seeTo;
+    },
+
+    render(frame: Frame, _alpha: number): void {
+      fitCamera();
+      frame.clearColor.r = CLEAR[0];
+      frame.clearColor.g = CLEAR[1];
+      frame.clearColor.b = CLEAR[2];
+      lights.points.length = 0;
+      frame.lights = lights;
+      drawer.frame = frame;
+      if (model.w > 0) {
+        terrain.draw(drawer, time, see);
+        for (let i = 0; i < terrain.lampCount; i++) lights.points.push(terrain.lamps[i]!);
+        drawFlashes();
+        overlays.draw(drawer, time);
+        drawUnits();
+        lightUnits();
+        if (see < 0.5) units.render(frame);
+      }
+      drawer.frame = null;
+    },
+
+    pick,
+
+    select(sel): void {
+      selection = sel;
+      overlays.sel = sel;
+    },
+
+    hover(tile): void {
+      overlays.hoverTile = tile;
+    },
+
+    showPreview(preview: Preview | null): void {
+      overlays.setPreview(preview);
+    },
+
+    setSeeThrough(on: boolean): void {
+      seeTo = on ? 1 : 0;
+    },
+
+    toScreen(x: number, y: number, height = 0): { px: number; py: number } {
+      fitCamera();
+      const t = model.tile(Math.round(x), Math.round(y));
+      const out = { px: 0, py: 0 };
+      cam.toScreen(space.wx(x), (t ? topOf(t.kind) : 0) + height, space.wz(y), out);
+      return out;
+    },
+
+    setZoom(z: number, focus?: Coord): void {
+      if (focus) {
+        const t = model.tile(focus.x, focus.y);
+        cam.setZoom(z, space.wx(focus.x), space.wz(focus.y), t ? standOf(t.kind) + 0.4 : 0);
+      } else cam.setZoom(z);
+    },
+
+    panBy(dx: number, dy: number): void {
+      fitCamera();
+      cam.panBy(dx, dy);
+    },
+
+    resetView(): void {
+      cam.resetView();
+    },
+
+    zoom() {
+      return { current: cam.zoom, target: cam.targetZoom };
+    },
+
+    tileSizePx() {
+      fitCamera();
+      return cam.tileSizePx();
+    },
+
+    dispose(): void {
+      offResize();
+      playback.cancel();
+      units.destroy();
+      terrain.destroy();
+      assets.destroy();
+      ctx.setCamera(prevCamera);
+      ctx.post.set(prevPost);
+      renderer.core = prevCore;
+      core.destroy();
+    },
+  };
+  return layer;
+}

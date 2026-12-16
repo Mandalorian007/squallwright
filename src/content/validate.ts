@@ -6,7 +6,10 @@ import type { MapEntry } from './types';
 import {
   ABILITY_IDS,
   type ContentPack,
+  DAILY_LABEL_IDS,
   type RawContent,
+  STORY_REGION_IDS,
+  TUTORIAL_IDS,
   UPGRADE_IDS,
   WEATHER_KINDS,
   WRIGHT_IDS,
@@ -23,6 +26,28 @@ export const BATTLE_TURNS = 5;
 export const TILE_CODES = 'gdwicrMh';
 /** Longest player-facing ability, upgrade or card line, in characters. */
 export const MAX_COPY = 140;
+/** An ability's button line: this many words (HUD, phone ability bar). */
+export const ACTION_WORDS = { min: 3, max: 6 } as const;
+/** Longest ability effect and upgrade-screen line, in characters (one line on a phone). */
+export const MAX_EFFECT = 100;
+/** A tutorial cue: one sentence of at most this many words (D-014: one line of help). */
+export const MAX_CUE_WORDS = 12;
+/** A record page's length, in words, across its paragraphs. */
+export const RECORD_WORDS = { min: 60, max: 90 } as const;
+/** Longest record or epilogue paragraph, in characters. */
+export const MAX_PARAGRAPH = 320;
+/** Result screen flavor: at least this many lines per kind, each at most MAX_FLAVOR characters. */
+export const MIN_FLAVOR = 6;
+export const MAX_FLAVOR = 48;
+/** Result kinds with their own flavor lines. */
+export const RESULT_KINDS = ['clean', 'won', 'lost'] as const;
+/** Between-battle screens with headings. */
+export const SCREEN_IDS = ['route', 'reward', 'record', 'upgrade', 'mend'] as const;
+const LOST_REASONS = ['glassEmpty', 'wrightsDown'] as const;
+const END_REASONS = ['survived', 'bossDefeated', 'engineBroken', ...LOST_REASONS] as const;
+
+const words = (s: string): number => s.trim().split(/\s+/).length;
+const sentences = (s: string): number => (s.match(/[.!?](\s|$)/g) ?? []).length;
 
 const WALKABLE = 'gdwi';
 const GROUND = 'gd';
@@ -108,6 +133,23 @@ class Check {
     if (/[—–]/.test(v)) this.fail(path, 'uses a dash; write two sentences instead');
   }
 
+  /** An object whose keys are exactly `ids` (all present, none unknown). */
+  exact(v: unknown, path: string, ids: readonly string[]): Obj | null {
+    const o = this.obj(v, path);
+    if (o) this.keys(o, path, ids);
+    return o;
+  }
+
+  /** A list of paragraphs or lines, each checked as copy. */
+  lines(v: unknown, path: string, min: number, max: number): string[] {
+    const list = this.arr(v, path, min);
+    if (!list) return [];
+    list.forEach((s, i) => {
+      this.copy(s, `${path}[${i}]`, max);
+    });
+    return list.filter((s): s is string => typeof s === 'string');
+  }
+
   /** A short label (names, titles): sentence case, no full stop. */
   label(v: unknown, path: string): void {
     if (!this.str(v, path)) return;
@@ -156,7 +198,18 @@ export function validateContent(raw: RawContent): ContentPack {
     if (!c.oneOf(id, p, ABILITY_IDS)) continue;
     const a = c.obj(v, p);
     if (!a) continue;
-    c.keys(a, p, ['id', 'wright', 'name', 'text', 'minRange', 'maxRange', 'damage', 'size']);
+    c.keys(a, p, [
+      'id',
+      'wright',
+      'name',
+      'text',
+      'minRange',
+      'maxRange',
+      'damage',
+      'size',
+      'action',
+      'effect',
+    ]);
     if (a.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
     if (c.oneOf(a.wright, `${p}.wright`, WRIGHT_IDS)) {
       const owner = units[a.wright] as Obj | undefined;
@@ -166,6 +219,15 @@ export function validateContent(raw: RawContent): ContentPack {
     }
     c.label(a.name, `${p}.name`);
     c.copy(a.text, `${p}.text`);
+    c.label(a.action, `${p}.action`);
+    if (typeof a.action === 'string') {
+      const n = words(a.action);
+      if (n < ACTION_WORDS.min || n > ACTION_WORDS.max)
+        c.fail(`${p}.action`, `is ${n} words; keep it to ${ACTION_WORDS.min}–${ACTION_WORDS.max}`);
+    }
+    c.copy(a.effect, `${p}.effect`, MAX_EFFECT);
+    if (typeof a.effect === 'string' && sentences(a.effect) !== 1)
+      c.fail(`${p}.effect`, 'must be one sentence');
     const minOk = c.int(a.minRange, `${p}.minRange`, 1, BOARD - 1);
     const maxOk = c.int(a.maxRange, `${p}.maxRange`, 1, BOARD - 1);
     if (minOk && maxOk && (a.minRange as number) > (a.maxRange as number))
@@ -197,12 +259,15 @@ export function validateContent(raw: RawContent): ContentPack {
     if (!c.oneOf(id, p, UPGRADE_IDS)) continue;
     const u = c.obj(v, p);
     if (!u) continue;
-    c.keys(u, p, ['id', 'wright', 'name', 'text']);
+    c.keys(u, p, ['id', 'wright', 'name', 'text', 'effect']);
     if (u.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
     if (c.oneOf(u.wright, `${p}.wright`, WRIGHT_IDS))
       perWright[u.wright] = (perWright[u.wright] ?? 0) + 1;
     c.label(u.name, `${p}.name`);
     c.copy(u.text, `${p}.text`);
+    c.copy(u.effect, `${p}.effect`, MAX_EFFECT);
+    if (typeof u.effect === 'string' && sentences(u.effect) !== 1)
+      c.fail(`${p}.effect`, 'must be one sentence');
   }
   for (const w of WRIGHT_IDS)
     if ((perWright[w] ?? 0) !== 2)
@@ -291,7 +356,17 @@ export function validateContent(raw: RawContent): ContentPack {
   // --- text ----------------------------------------------------------------------------------
   const text = c.obj(raw.text, 'text');
   if (text) {
-    c.keys(text, 'text', ['units', 'weather']);
+    c.keys(text, 'text', [
+      'units',
+      'weather',
+      'regions',
+      'records',
+      'run',
+      'screens',
+      'results',
+      'tutorial',
+      'daily',
+    ]);
     const ut = c.obj(text.units, 'text.units') ?? {};
     for (const id of Object.keys(units)) if (!(id in ut)) c.fail(`text.units.${id}`, 'is missing');
     for (const [id, v] of Object.entries(ut)) {
@@ -317,6 +392,8 @@ export function validateContent(raw: RawContent): ContentPack {
       c.copy(t.text, `${p}.text`);
       c.copy(t.tip, `${p}.tip`);
     }
+    checkStory(c, text, regions);
+    checkScreens(c, text);
   }
 
   if (c.issues.length > 0) throw new ContentError(c.issues);
@@ -331,6 +408,122 @@ export function validateContent(raw: RawContent): ContentPack {
 }
 
 // ---------------------------------------------------------------------------------------------
+
+/** Region intros, the record pages and the run's end words. */
+function checkStory(c: Check, text: Obj, regions: Obj): void {
+  const known = new Set<string>([...STORY_REGION_IDS, ...Object.keys(regions)]);
+  const rt = c.obj(text.regions, 'text.regions') ?? {};
+  for (const id of known) if (!(id in rt)) c.fail(`text.regions.${id}`, 'is missing');
+  for (const [id, v] of Object.entries(rt)) {
+    const p = `text.regions.${id}`;
+    if (!known.has(id)) c.fail(p, `"${id}" is not a region`);
+    const r = c.exact(v, p, ['intro']);
+    if (!r) continue;
+    c.copy(r.intro, `${p}.intro`);
+    if (typeof r.intro === 'string' && sentences(r.intro) > 2)
+      c.fail(`${p}.intro`, 'is more than two sentences');
+  }
+
+  // One page per region boss: every region but the Bay.
+  const bosses = STORY_REGION_IDS.length - 1;
+  const pages = c.arr(text.records, 'text.records', bosses);
+  if (pages && pages.length !== bosses)
+    c.fail('text.records', `needs exactly ${bosses} pages, one per region boss`);
+  pages?.forEach((v, i) => {
+    const p = `text.records[${i}]`;
+    const page = c.exact(v, p, ['title', 'body', 'hand']);
+    if (!page) return;
+    c.label(page.title, `${p}.title`);
+    const body = c.lines(page.body, `${p}.body`, 1, MAX_PARAGRAPH);
+    const n = body.reduce((sum, para) => sum + words(para), 0);
+    if (n < RECORD_WORDS.min || n > RECORD_WORDS.max)
+      c.fail(`${p}.body`, `is ${n} words; a page is ${RECORD_WORDS.min}–${RECORD_WORDS.max}`);
+    if (c.str(page.hand, `${p}.hand`)) {
+      if (!/^[A-Z]/.test(page.hand)) c.fail(`${p}.hand`, 'must start with a capital');
+      if (/[.!?]$/.test(page.hand)) c.fail(`${p}.hand`, 'is a signature: no full stop');
+      if (page.hand.length > 80) c.fail(`${p}.hand`, 'is too long (80 characters)');
+    }
+  });
+
+  const run = c.exact(text.run, 'text.run', ['epilogue', 'won', 'lostTitle', 'lost', 'again']);
+  if (run) {
+    c.lines(run.epilogue, 'text.run.epilogue', 1, MAX_PARAGRAPH);
+    c.label(run.won, 'text.run.won');
+    c.label(run.lostTitle, 'text.run.lostTitle');
+    const lost = c.exact(run.lost, 'text.run.lost', LOST_REASONS);
+    if (lost) for (const k of LOST_REASONS) c.copy(lost[k], `text.run.lost.${k}`);
+    c.copy(run.again, 'text.run.again');
+  }
+}
+
+/** Screen headings, result flavor, tutorial cues and the Daily Squall. */
+function checkScreens(c: Check, text: Obj): void {
+  const screens = c.exact(text.screens, 'text.screens', SCREEN_IDS);
+  if (screens)
+    for (const id of SCREEN_IDS) {
+      const p = `text.screens.${id}`;
+      const s = c.exact(screens[id], p, ['title', 'note']);
+      if (!s) continue;
+      c.label(s.title, `${p}.title`);
+      c.copy(s.note, `${p}.note`, MAX_EFFECT);
+    }
+
+  const results = c.exact(text.results, 'text.results', RESULT_KINDS);
+  if (results)
+    for (const k of RESULT_KINDS) {
+      const p = `text.results.${k}`;
+      const lines = c.lines(results[k], p, MIN_FLAVOR, MAX_FLAVOR);
+      const seen = new Set<string>();
+      lines.forEach((l, i) => {
+        if (seen.has(l)) c.fail(`${p}[${i}]`, 'is listed twice');
+        seen.add(l);
+      });
+    }
+
+  const tut = c.exact(text.tutorial, 'text.tutorial', TUTORIAL_IDS);
+  if (tut)
+    for (const id of TUTORIAL_IDS) {
+      const p = `text.tutorial.${id}`;
+      const v = tut[id];
+      c.copy(v, p);
+      if (typeof v !== 'string') continue;
+      if (words(v) > MAX_CUE_WORDS)
+        c.fail(p, `is ${words(v)} words; a cue is ${MAX_CUE_WORDS} at most`);
+      if (sentences(v) !== 1) c.fail(p, 'must be one sentence');
+    }
+
+  const daily = c.exact(text.daily, 'text.daily', [
+    'title',
+    'note',
+    'labels',
+    'outcomes',
+    'streak',
+    'share',
+    'copied',
+    'retry',
+    'done',
+  ]);
+  if (!daily) return;
+  c.label(daily.title, 'text.daily.title');
+  c.copy(daily.note, 'text.daily.note');
+  const labels = c.exact(daily.labels, 'text.daily.labels', DAILY_LABEL_IDS);
+  if (labels) for (const k of DAILY_LABEL_IDS) c.label(labels[k], `text.daily.labels.${k}`);
+  const outcomes = c.exact(daily.outcomes, 'text.daily.outcomes', END_REASONS);
+  if (outcomes) for (const k of END_REASONS) c.label(outcomes[k], `text.daily.outcomes.${k}`);
+  const streak = c.exact(daily.streak, 'text.daily.streak', ['none', 'one', 'many', 'won']);
+  if (streak)
+    for (const k of ['none', 'one', 'many', 'won'] as const) {
+      const p = `text.daily.streak.${k}`;
+      c.copy(streak[k], p, MAX_FLAVOR);
+      const counted = k === 'many' || k === 'won';
+      if (typeof streak[k] === 'string' && counted !== streak[k].includes('{n}'))
+        c.fail(p, counted ? 'must carry {n} for the count' : 'has no count: drop {n}');
+    }
+  c.label(daily.share, 'text.daily.share');
+  c.copy(daily.copied, 'text.daily.copied');
+  c.label(daily.retry, 'text.daily.retry');
+  c.copy(daily.done, 'text.daily.done');
+}
 
 const UNIT_KEYS = [
   'id',

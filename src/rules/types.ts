@@ -296,6 +296,8 @@ export type Action =
   | { type: 'startBattle' }
   | { type: 'continue' }
   | { type: 'pickUpgrade'; upgrade: UpgradeId }
+  /** Spend a charge core to mend the glass +2 instead of an upgrade (D-020, R-14.3a). */
+  | { type: 'mendGlass' }
   | { type: 'skipUpgrade' };
 
 // ---------------------------------------------------------------------------------------------

@@ -80,8 +80,8 @@
   "units": [
     {
       "def": "beetle",
-      "x": 2,
-      "y": 0
+      "x": 6,
+      "y": 2
     },
     {
       "def": "beetle",
@@ -90,11 +90,11 @@
     },
     {
       "def": "spitter",
-      "x": 7,
-      "y": 7
+      "x": 5,
+      "y": 1
     }
   ],
-  "spawnSchedule": [2, 2, 1, 1],
+  "spawnSchedule": [1, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "The fields are still soaked from last night's rain.",
   "teaches": "Wet ground carries a chain but dries in 2 turns; the rain-heavy deck soaks it again. The south house stands on dry ground, so not every house can be won with lightning.",
