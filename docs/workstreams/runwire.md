@@ -98,7 +98,8 @@ RunSceneOptions.endStingerPlayed?: boolean
 - Continue on a reward save opens the run scene with exactly that state.
 - The run scene's Continue opens battle 2, and the title then says "battle 2 of 3".
 - A lost save opens the lost screen and empties the slot.
-- The full e2e under the lock: see the gate line below.
+- The full e2e under the lock: 85/85 on the branch with main merged in (after hud3). `pnpm check` passed 538 tests, and `pnpm build` and check-dist were ok.
+- Other lanes' specs edited where Start now opens the run: `daily-play` (Start, then Set out, before the battle), `smoke` (the title-fit pixel allows the title-art backdrop: dark, not exactly `#0c1819`).
 - Screenshots read cold: the title, region map, reward and lost screens look right at every size.
 
 **Assumed**
