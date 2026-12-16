@@ -31,6 +31,13 @@
 // (tests/perf) is low, and becomes normal after LOW_AGES_MINUTES of waiting so it is never
 // starved.
 //
+// Two slots (E2E_LOCK_SLOTS=2): a shared run, one that names its spec files and none of them a
+// timing spec (perf, music, a11y and the like), may run beside one other shared run: the first
+// holds the lock file, the second <lock file>.2. Everything else (the gate, a whole suite, a
+// timing spec, Graveward, any older copy of this script) still has the machine alone: it waits
+// for the second slot to drain after it takes the first, and no shared run joins it. A holder
+// without the `shared` mark is never shared with.
+//
 //   node scripts/e2e-lock.mjs status        who holds the lock, for how long, and who waits
 //   node scripts/e2e-lock.mjs run -- <cmd>  wait for a turn, run <cmd> inside it, release
 //
@@ -38,6 +45,8 @@
 //   E2E_LOCK_FILE          the lock file (default <tmpdir>/graveward-e2e.lock, shared, D-008)
 //   E2E_LOCK_WAIT_MINUTES  the longest a run waits for its turn (default 40)
 //   E2E_LOCK_STALE_MINUTES a held lock older than this is stale (default 45)
+//   E2E_LOCK_SLOTS         1 (default) or 2: let two shared runs at once (see Two slots)
+//   E2E_LOCK_SHARE         1 or 0: force this run shared or alone (default: from its specs)
 //   E2E_LOCK_PRIORITY      high, normal or low (default: see Priority above)
 //   E2E_LOCK_OWNER         a pid whose lock counts as ours (set by `run` and the gate for the
 //                          Playwright child they start)
@@ -58,11 +67,13 @@ import { tmpdir } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** @typedef {{ pid: number; checkout: string; since: number; cmd: string }} Holder */
+/** @typedef {{ pid: number; checkout: string; since: number; cmd: string; shared?: boolean }} Holder */
 
 /** The machine-wide lock, shared with Graveward on purpose (see the header). */
 export const SHARED_LOCK_NAME = 'graveward-e2e.lock';
 export const LOCK_FILE = process.env.E2E_LOCK_FILE || resolve(tmpdir(), SHARED_LOCK_NAME);
+/** The second slot: only a shared (functional) run takes it, beside another shared run. */
+export const SECOND_FILE = `${LOCK_FILE}.2`;
 
 const minutesEnv = (name, fallback) => {
   const n = Number(process.env[name]);
@@ -74,6 +85,27 @@ export const STALE_MINUTES = minutesEnv('E2E_LOCK_STALE_MINUTES', 45);
 const HALF_WRITTEN_MS = 10_000;
 /** A low-priority waiter counts as normal after this long, so it is never starved. */
 export const LOW_AGES_MINUTES = 15;
+/** Browser runs at once: 1, or 2 when two functional runs may share the machine. */
+export const SLOTS = Number(process.env.E2E_LOCK_SLOTS) === 2 ? 2 : 1;
+/** Specs that measure time or frames: a run that includes one needs the machine alone. */
+const TIMING_SPEC = /perf|music|a11y|fps|frame|timing|soak/;
+
+/**
+ * Whether this run may share the machine with one other shared run: E2E_LOCK_SHARE=1|0, else
+ * a Playwright run that names its spec files, none of them a timing spec. A whole suite, the
+ * gate, and anything else needs the machine alone.
+ * @param {{ env?: Record<string, string | undefined>; argv?: string[] }} [opts]
+ */
+export function sharedRun(opts = {}) {
+  const env = opts.env ?? process.env;
+  if (env.E2E_LOCK_SHARE === '1') return true;
+  if (env.E2E_LOCK_SHARE === '0') return false;
+  const words = (opts.argv ?? process.argv).join(' ').split(/\s+/);
+  if (!words.some((w) => /playwright/.test(w)) || !words.includes('test')) return false;
+  if (words.some((w) => /tests[\\/]perf/.test(w))) return false;
+  const specs = words.filter((w) => /\.spec\.ts$/.test(w));
+  return specs.length > 0 && !specs.some((w) => TIMING_SPEC.test(w));
+}
 
 /**
  * The holder written in `file`, or null when there is none or it cannot be read.
@@ -138,7 +170,7 @@ export function staleReason(file = LOCK_FILE, opts = {}) {
  * Take the lock if it is free, ours already, or stale. Returns null when this process holds
  * it, else the live holder in the way.
  * @param {{ file?: string; pid?: number; checkout?: string; cmd?: string; now?: number;
- *   staleMs?: number; isAlive?: (pid: number) => boolean }} [opts]
+ *   staleMs?: number; isAlive?: (pid: number) => boolean; shared?: boolean }} [opts]
  * @returns {Holder | null}
  */
 export function tryTake(opts = {}) {
@@ -153,6 +185,7 @@ export function tryTake(opts = {}) {
         checkout: opts.checkout ?? `stormwright:${basename(process.cwd())}`,
         since: opts.now ?? Date.now(),
         cmd: opts.cmd ?? process.argv.slice(1).join(' ').slice(0, 200),
+        ...(opts.shared ? { shared: true } : {}),
       };
       writeSync(fd, JSON.stringify(holder));
       closeSync(fd);
@@ -180,7 +213,7 @@ export function tryTake(opts = {}) {
 // -------------------------------------------------------------------------------- queue ----
 
 /** @typedef {'high' | 'normal' | 'low'} Priority */
-/** @typedef {{ pid: number; checkout: string; since: number; cmd: string; priority: Priority }} Ticket */
+/** @typedef {{ pid: number; checkout: string; since: number; cmd: string; priority: Priority; shared?: boolean }} Ticket */
 
 /** The waiters' tickets live beside the lock file. */
 export const queueDir = (file = LOCK_FILE) => `${file}.queue`;
@@ -322,7 +355,10 @@ let releaseOnExit = false;
 function holdUntilExit() {
   if (releaseOnExit) return;
   releaseOnExit = true;
-  process.on('exit', () => release());
+  process.on('exit', () => {
+    release();
+    release(SECOND_FILE);
+  });
 }
 
 /**
@@ -332,14 +368,33 @@ function holdUntilExit() {
  * @returns {Holder | null}
  */
 function poll(ticket) {
+  const mine = ownPids(ticket.pid);
+  const own = (file) => {
+    const h = readHolder(file);
+    return !!h && mine.includes(h.pid);
+  };
+  // An exclusive run that holds the first slot still waits for a shared run in the second.
+  const drained = () => {
+    if (ticket.shared || SLOTS < 2) return null;
+    const h2 = readHolder(SECOND_FILE);
+    return h2 && !staleReason(SECOND_FILE) ? h2 : null;
+  };
+  if (own(SECOND_FILE)) return null;
+  if (own(LOCK_FILE)) return drained();
   const h = readHolder();
-  if (h && ownPids(ticket.pid).includes(h.pid)) return null;
   const ahead = aheadOf(ticket.pid);
   if (ahead) {
     enqueue(ticket); // A cleared queue folder (tmp cleanup) must not lose our place.
     return h && !staleReason() ? h : { ...ahead, cmd: `next in line: ${ahead.cmd}` };
   }
-  return tryTake();
+  const held = tryTake({ shared: ticket.shared && SLOTS >= 2 });
+  if (!held) return drained();
+  // The first slot is busy: a shared run may join a shared holder in the second.
+  if (SLOTS >= 2 && ticket.shared && held.shared === true) {
+    const h2 = tryTake({ file: SECOND_FILE, shared: true });
+    if (!h2) return null;
+  }
+  return held;
 }
 
 function joinQueue() {
@@ -350,6 +405,7 @@ function joinQueue() {
     since: Date.now(),
     cmd: process.argv.slice(1).join(' ').slice(0, 200),
     priority: priorityOf(),
+    shared: sharedRun(),
   };
   enqueue(ticket);
   process.on('exit', () => dequeue(ticket.pid));
@@ -432,6 +488,7 @@ export async function runLocked(cmd, args, env = {}) {
       process.off('SIGINT', onInt);
       process.off('SIGTERM', onTerm);
       release();
+      release(SECOND_FILE);
       done(code ?? 1);
     });
   });
@@ -514,12 +571,18 @@ if (isMain) {
           (why ? `; stale: ${why}` : ''),
       );
     }
+    const h2 = SLOTS >= 2 ? readHolder(SECOND_FILE) : null;
+    if (h2 && !staleReason(SECOND_FILE))
+      console.log(
+        `e2e-lock: second slot (shared runs) held by pid ${h2.pid} (${h2.checkout}: ${h2.cmd}) ` +
+          `for ${mins(Date.now() - h2.since)}`,
+      );
     const q = readQueue();
     if (q.length === 0) console.log('e2e-lock: nobody in the queue');
     else console.log(`e2e-lock: ${q.length} in the queue, next first:`);
     q.forEach((t, i) => {
       console.log(
-        `  ${i + 1}. ${t.checkout}  ${t.priority}  waiting ${mins(Date.now() - t.since)}  ` +
+        `  ${i + 1}. ${t.checkout}  ${t.priority}${t.shared ? ' shared' : ''}  waiting ${mins(Date.now() - t.since)}  ` +
           `pid ${t.pid}: ${t.cmd}`,
       );
     });

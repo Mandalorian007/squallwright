@@ -12,6 +12,7 @@ import {
   readHolder,
   readQueue,
   release,
+  sharedRun,
   staleReason,
   tryTake,
 } from './e2e-lock.mjs';
@@ -155,5 +156,31 @@ describe('e2e lock queue', () => {
     expect(
       priorityOf({ env: {}, cwd: wt, argv: ['cli.js', '-c', 'tests/perf/playwright.config.ts'] }),
     ).toBe('low');
+  });
+});
+
+describe('e2e lock sharing', () => {
+  it('shares only named functional spec runs', () => {
+    const env = {};
+    const pw = ['node', 'node_modules/@playwright/test/cli.js', 'test'];
+    expect(sharedRun({ env, argv: [...pw, 'tests/e2e/battle.spec.ts', 'hud.spec.ts'] })).toBe(true);
+    expect(sharedRun({ env, argv: [...pw] })).toBe(false); // the whole suite
+    expect(sharedRun({ env, argv: [...pw, 'tests/e2e/music.spec.ts'] })).toBe(false);
+    expect(sharedRun({ env, argv: [...pw, 'battle.spec.ts', 'a11y.spec.ts'] })).toBe(false);
+    expect(
+      sharedRun({ env, argv: [...pw, '-c', 'tests/perf/playwright.config.ts', 'x.spec.ts'] }),
+    ).toBe(false);
+    expect(sharedRun({ env, argv: ['node', 'scripts/gate.mjs'] })).toBe(false);
+    const run = ['node', 'scripts/e2e-lock.mjs', 'run', '--', 'pnpm', 'exec', 'playwright', 'test'];
+    expect(sharedRun({ env, argv: [...run, 'tests/e2e/hud4.spec.ts'] })).toBe(true);
+    expect(sharedRun({ env: { E2E_LOCK_SHARE: '0' }, argv: [...run, 'hud4.spec.ts'] })).toBe(false);
+    expect(sharedRun({ env: { E2E_LOCK_SHARE: '1' }, argv: ['node', 'x'] })).toBe(true);
+  });
+
+  it('records a shared holder, which an old-format reader still reads', () => {
+    expect(tryTake({ file, pid: 111, isAlive: live, shared: true })).toBeNull();
+    const h = readHolder(file);
+    expect(h).toMatchObject({ pid: 111, shared: true });
+    expect(JSON.parse(readFileSync(file, 'utf8')).since).toBeTypeOf('number');
   });
 });
