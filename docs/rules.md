@@ -87,6 +87,9 @@ death (R-11.8).
 rest of the battle. It returns at full HP in the next battle. If all three wrights are down, the battle
 and the run are lost (R-12.4). (P-29)
 
+**R-3.4 Removal events** (D-019, PD-3). Every unit removed from the board emits `death` (with its side
+and def), whatever the cause; a wright also emits `wrightDown` right after it.
+
 ---
 
 ## 4. Wrights (R-4)
@@ -146,6 +149,11 @@ Lightning that reaches a Siphon never calls `damage`: it feeds it (R-7.4).
 **Damage numbers:** Bolt 2 · Squall strike 2 · Engine strike 2 · bump 1 · spawn block 1 · Drowned attacks
 per §11. A house is never "damaged": it is **hit** (R-12.1).
 
+**R-5.1 Damage events** (D-019, PD-4). `mods` lists `grounded`, `frozen` or `shatter` when that step
+applied, and `armor` only when armor reduced a positive amount. When a Maelstrom hit would kill it, the
+`damage` event shows `hpAfter 0` and is followed by `bossPhase` (new def and HP, intent cleared,
+thawed) instead of `death` (R-11.8).
+
 ---
 
 ## 6. Push, pull, slide, bump, fall (R-6)
@@ -169,6 +177,10 @@ All forced movement (Gust, Crosswind, Draft, weather Gust) uses one procedure,
    8. Ice and U is not a flier → the next iteration is a **slide**: it does not use up a step and
       continues in d until U enters a non-ice tile or is stopped.
    9. Otherwise, one step is used. If no steps remain, stop.
+
+**R-6.0 Slides** (D-019, PD-1). Sliding across ice doesn't use one of the push's steps: a 1-step push
+onto ice keeps going until it leaves the ice or is stopped. Each tile slid emits `push` with cause
+`slide`.
 
 **R-6.1 No chain pushes.** A pushed unit never pushes another; it bumps it.
 
@@ -216,6 +228,9 @@ attacks, its charge returns to 0. A frozen Siphon is an ice block, not a drinker
 
 **R-7.5 Grounded** zeroes Bolt damage to wrights only (R-5). Squall and Engine lightning ignore it.
 
+**R-7.6 Strike origin** (D-019, PD-10). `strike.from` is Wren's tile for Bolt, the Engine's tile for
+Engine strikes and `null` for Squall.
+
 ---
 
 ## 8. Freezing (R-8)
@@ -230,6 +245,9 @@ the weather step lasts through that turn's Drowned attacks. Shatter thaws on the
 
 **R-8.3 Freezing a wright** is legal: it shields that wright through the Drowned step but it can't act
 or move for the rest of your turn.
+
+**R-8.4 Rime on a wright** (D-019, PD-13). A wright frozen by Rime also counts as having acted this
+turn.
 
 ---
 
@@ -270,6 +288,9 @@ Rain ×4 then Gust ×3 …) and shuffled with `rng.deck`. Each turn's almanac st
 If the deck is empty, the discard is shuffled (`rng.deck`) to form a new deck (`reshuffled: true`).
 A card goes to the discard after it resolves.
 
+**R-9.5a Map overrides** (D-015, D-019 PD-15). The deck and the enemy pool come from the battle setup
+if given, else from the map if it has its own, else from the region.
+
 **R-9.6 Default decks** (content, proposed):
 
 | Region | Rain | Gust | Frost | Squall | Fog | Calm |
@@ -288,7 +309,9 @@ The M1 battle uses Rain, Gust, Frost and Calm only (Reedwater deck minus Squall 
 **R-10.1 Battle start.** `newBattle` places the map's terrain and Drowned (order numbers 1, 2, … in map
 order) and builds the deck. Phase **deploy**: each wright is placed on a distinct deploy tile (`deploy`
 action; wrights start on the first three deploy tiles). `confirmDeploy` emits `battleStart` and begins
-turn 1. (P-36)
+turn 1. (P-36) Placing a wright on a tile another wright holds swaps the two (two `deploy` events)
+(D-019, PD-8). A mid-battle `start` (situations) gives the Drowned order numbers in listed order
+(PD-14).
 
 **R-10.2 Beginning turn t:**
 
@@ -367,6 +390,10 @@ shuffled with `rng.spawn` and the first k taken. Each mark's kind is `pickWeight
 enemyPool)`, drawn mark by mark after the tiles. Marks show where, not what. Fog hides marks (R-9.1):
 a hidden mark is not drawn and not forecast, but surfaces and blocks as usual.
 
+**R-11.3a Spawn mark timing** (D-019, PD-5). Marks are chosen in the telegraph step but `spawnMarked`
+is emitted after the card is drawn, so it lists only the marks Fog leaves visible. It is skipped when no
+mark is visible.
+
 **R-11.4 Telegraph AI.** Deterministic, seeded only for ties. For each Drowned U:
 
 1. **Destinations** R: tiles reachable in ≤ move steps (BFS like R-4.2, but Drowned may pass through
@@ -386,6 +413,11 @@ a hidden mark is not drawn and not forecast, but surfaces and blocks as usual.
    dist is Manhattan to the nearest house tile (nearest wright if no houses; 0 if neither).
 5. Keep the options with the highest S. If several, take index `int(rng.ai, 0, n−1)` in enumeration
    order. Move to D (`enemyMove` with the BFS path) and set the intent (`intent`).
+
+**R-11.4a AI details** (D-019, PD-6, PD-7). `rng.ai` is drawn only when two or more options tie. Each
+option is scored as if U already stood at its destination (U's own tiles count as empty). In a flood,
+another Drowned counts −10 as in every other option. After a Drowned attacks or skips, its intent is
+cleared; a Siphon's charge resets to 0 after its attack.
 
 **R-11.5 Each Drowned.**
 
@@ -425,6 +457,10 @@ are won by killing the boss (R-12.3).
   sum over the units its chain would reach now (wright +6, Drowned −3); pick the highest (ties:
   `rng.ai`), repeat for 3 distinct tiles. Breaking the Engine wins the battle and the run.
 
+**R-11.8a Boss details** (D-019, PD-6, PD-10). Engine strike candidates also exclude any tile a boss
+stands on. A frozen unit that resists the pull reports the direction toward the mouth in
+`pushResisted`. Freezability comes from content (`freezable: false` for the Engine, D-015).
+
 ---
 
 ## 12. The storm-glass, houses, winning and losing (R-12)
@@ -448,17 +484,23 @@ break the Engine. Killing all the Drowned early doesn't end a regular battle (ne
 
 **R-13.1 Undo a move.** `undoMove(wright)` is legal while that wright has moved and not acted, no
 ability has resolved since its move (`moveSeq > lastAbilitySeq`), and its old tile is empty. It returns
-the wright to its old tile (`undoMove`) with its move restored. Abilities can't be undone.
+the wright to its old tile (`undoMove`) with its move restored. Abilities can't be undone. The
+`undoMove` event's `from` is the tile it leaves and `to` is the old tile (D-019, PD-10).
 
 **R-13.2 Stillwater** ("the guild may rewrite one hour per storm"). `rewind` restores the state at the
 start of this player phase, once per battle (`rewindsLeft` 1 → 0). Legal only if something has
 happened since the turn started. It doesn't undo the turn's telegraph, card or spawns.
+`battle.seq` rises by 1 on every battle action (deploy, confirmDeploy and undoMove included), so a
+cached preview is valid only for the same `seq`; a rewind sets `seq` to the old value + 1 (D-019,
+PD-9).
 
 **R-13.3 Previews.** `previewAction(s, a)` is exactly `applyAction(s, a)` on a copy. Abilities use no
 randomness, so a preview always equals the result. `forecastTurn(s)` runs `endTurn` on a copy **with
 Fog-hidden marks removed** and returns the events through the end of the surface step (or the battle
 end). The board shows these. The only way a forecast differs from the real turn is what Fog hides; any
-other difference is a P0 bug.
+other difference is a P0 bug. Outside the player phase `forecastTurn` returns no events
+(D-019, PD-12). The preview summary's `wrightDamage` (and `BattleStats.wrightDamage`) is the sum of
+`damage` amounts on wrights only; an eaten or fallen wright adds nothing (D-019, PD-2).
 
 **R-13.4 Legal actions** are listed in a canonical order: deploys (wren, osric, hesper; deploy tiles in
 reading order) and confirmDeploy; in the player phase, per wright (wren, osric, hesper): moves
@@ -482,7 +524,9 @@ A core buys one upgrade of your choice (any wright, not yet owned). So a full ru
 
 **R-14.4 Flow.** `chooseRegion` → battle (stage `battle`) → on win, stage `reward` → `continue` → next
 battle, or after the boss `upgrade` (`pickUpgrade` / `skipUpgrade`) → `chooseRegion` (or the Bay once
-all three are done). A loss → stage `lost`. Breaking the Engine → `won`.
+all three are done). A loss → stage `lost`. Breaking the Engine → `won`. `startBattle` is
+never legal: battles start from `chooseRegion` and `continue`. After a region's boss, `continue` goes
+to `upgrade` if there are cores and upgrades left to buy, else to `chooseRegion` (D-019, PD-11).
 
 **R-14.5 Seeds.** A run has a seed string. Everything random is derived from it **by name**, so the
 order you play regions in doesn't change what you meet:

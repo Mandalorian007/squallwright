@@ -1,0 +1,854 @@
+/**
+ * src/fx: weather and impacts (C11 `FxLayer`). `createFx(ctx, render)` builds the layer the
+ * battle scene drives: `sync` snaps to a state, `play` starts the effects for one group of
+ * events and returns how long they need, `update` steps them, and `render` draws them right
+ * after the board in the same frame.
+ *
+ * What draws where: engine `Weather` and `Lightning` live in the renderer's retained core and
+ * draw themselves; everything else is three instance lists fx refills each frame (glow, soft,
+ * sheen); the lights are the board's, copied, flashed and flickered, plus fx's own charge
+ * lights (lights.ts). World space follows the render spike (space.ts).
+ */
+import { box } from '@thunderclap-engine/engine/geom';
+import {
+  createRenderCore,
+  createStandardMaterial,
+  DEPTH_FORMAT,
+  type Frame,
+  type RenderCore,
+  type Renderer,
+} from '@thunderclap-engine/engine/render';
+import type { CreateFx, FxLayer, RenderLayer } from '../game/view';
+import type { BattleState, Coord, Dir, GameEvent, GameState, Unit } from '../rules/types';
+import { Arcs } from './arcs';
+import { Bolts } from './bolts';
+import { effectScale, readView, scaled } from './budget';
+import { C, type Rgb } from './color';
+import { Batch } from './draw';
+import { groupDuration } from './durations';
+import { Jitter } from './jitter';
+import { LightMix } from './lights';
+import { Overlays } from './overlays';
+import { Particles } from './particles';
+import { type BoardHeights, BoardSpace, SEA_Y, WATER_Y } from './space';
+import { Storm } from './storm';
+
+export { effectScale } from './budget';
+export { fxDuration, groupDuration } from './durations';
+
+const DX: Record<Dir, number> = { N: 0, E: 1, S: 0, W: -1 };
+const DY: Record<Dir, number> = { N: -1, E: 0, S: 1, W: 0 };
+
+/** A timed piece of an effect: `run` fires once when the layer's clock passes `at`. */
+interface Cue {
+  at: number;
+  run: () => void;
+}
+
+/** Dev and test hooks on the layer (not part of C11). */
+export interface FxDebug {
+  /** Effect scale in use (budget.ts), and a way to force it (null = from the view). */
+  scale: number;
+  forceScale(k: number | null): void;
+  /** Live counts, for the budget probe. */
+  stats(): { particles: number; arcs: number; glow: number; soft: number; sheen: number };
+}
+
+/** The renderer's retained core; made once if the board has not made it yet. */
+export function retainedCore(renderer: Renderer): RenderCore {
+  if (!renderer.core) renderer.core = createRenderCore(renderer, { depthFormat: DEPTH_FORMAT });
+  return renderer.core;
+}
+
+export const createFx: CreateFx = (ctx, render) => createFxLayer(ctx, render);
+
+export function createFxLayer(
+  ctx: Parameters<CreateFx>[0],
+  render: RenderLayer,
+): FxLayer & { debug: FxDebug } {
+  const renderer = ctx.renderer;
+  // C11 types `render.core` as the stack Scene; the drawables need the renderer's RenderCore.
+  const core = retainedCore(renderer);
+  const space = new BoardSpace(render as unknown as BoardHeights);
+  const storm = new Storm(core, renderer);
+  const bolts = new Bolts(core);
+  const arcs = new Arcs();
+  const overlays = new Overlays(space);
+  const mix = new LightMix();
+  const particles = new Particles(1200);
+  const spec = particles.spec;
+  const jit = new Jitter(1234);
+
+  const cube = renderer.createMesh({ ...box({ size: [1, 1, 1] }), label: 'fx-cube' });
+  const glowMat = createStandardMaterial(renderer, {
+    label: 'fx-glow',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 0.9,
+  });
+  const softMat = createStandardMaterial(renderer, {
+    label: 'fx-soft',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 0.95,
+    alphaMode: 'blend',
+  });
+  const sheenMat = createStandardMaterial(renderer, {
+    label: 'fx-sheen',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 0.18,
+    metallic: 0.05,
+    alphaMode: 'blend',
+  });
+  const glow = new Batch(renderer, cube, glowMat, 1400);
+  const soft = new Batch(renderer, cube, softMat, 1400);
+  const sheen = new Batch(renderer, cube, sheenMat, 600);
+
+  let forced: number | null = null;
+  let scale = 1;
+  const rescale = () => {
+    scale = forced ?? effectScale(readView());
+    storm.setScale(scale);
+    overlays.scale = scale;
+  };
+  rescale();
+  addEventListener('resize', rescale);
+
+  let clock = 0;
+  const cues: Cue[] = [];
+  const at = (delay: number, run: () => void) => cues.push({ at: clock + delay, run });
+  /** Where each unit is and what it is, from the last state seen. */
+  let units = new Map<string, Unit>();
+  /** The tile each chain last came from, by its end tile, for a Siphon's pull. */
+  let chainFrom = new Map<number, Coord>();
+  /** A "clearing" after Calm: the sun lifts for a moment. */
+  let clearing = 0;
+  const bossL = { x: 0, y: 0, z: 0, strength: 0 };
+  const crackleOpts = { life: 0.14 };
+  const crackle = {
+    arc(ax: number, ay: number, az: number, bx: number, by: number, bz: number, life: number) {
+      crackleOpts.life = life;
+      arcs.add(ax, ay, az, bx, by, bz, crackleOpts);
+    },
+  };
+
+  // ── world helpers ──────────────────────────────────────────────────────────────────────────
+  const wx = (x: number) => space.wx(x);
+  const wz = (y: number) => space.wz(y);
+  const floor = (c: Coord) => space.floorY(c.x, c.y);
+  const n = (count: number, min = 1) => scaled(count, scale, min);
+
+  // ── emitters (allocation-free: they fill the pool's spec) ──────────────────────────────────
+
+  function sparks(x: number, y: number, z: number, count: number, speed = 3, up = 2): void {
+    for (let i = 0; i < n(count, 3); i++) {
+      spec.reset().at(x, y, z);
+      spec.vel(jit.signed(speed), jit.range(0.3, 1) * up + 0.5, jit.signed(speed));
+      spec.color(C.charge);
+      spec.glow = true;
+      spec.e = jit.range(3, 6);
+      spec.life = jit.range(0.18, 0.42);
+      spec.size = 0.03;
+      spec.size1 = 0.01;
+      spec.grav = 7;
+      spec.drag = 1.5;
+      spec.stretch = 0.03;
+      particles.emit();
+    }
+  }
+
+  function puff(
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    c: Rgb,
+    a: number,
+    spread = 0.9,
+    size = 0.16,
+  ): void {
+    for (let i = 0; i < n(count, 2); i++) {
+      spec.reset().at(x + jit.signed(0.12), y + jit.range(0, 0.06), z + jit.signed(0.12));
+      spec.vel(jit.signed(spread), jit.range(0.2, 0.7), jit.signed(spread));
+      spec.color(c, a);
+      spec.life = jit.range(0.45, 0.8);
+      spec.size = size * jit.range(0.6, 1);
+      spec.size1 = size * 1.8;
+      spec.drag = 2.6;
+      spec.grav = -0.15;
+      particles.emit();
+    }
+  }
+
+  function droplets(
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    speed: number,
+    c: Rgb = C.gale,
+  ): void {
+    for (let i = 0; i < n(count, 3); i++) {
+      spec.reset().at(x + jit.signed(0.1), y + 0.02, z + jit.signed(0.1));
+      spec.vel(jit.signed(speed * 0.5), jit.range(0.6, 1) * speed, jit.signed(speed * 0.5));
+      spec.color(c, 0.85);
+      spec.life = 1.2;
+      spec.size = jit.range(0.025, 0.045);
+      spec.size1 = 0.02;
+      spec.grav = 9;
+      spec.stretch = 0.025;
+      spec.floor = y - 0.02;
+      particles.emit();
+    }
+  }
+
+  function ring(x: number, y: number, z: number, radius: number, c: Rgb, a: number): void {
+    const N = n(14, 6);
+    for (let i = 0; i < N; i++) {
+      const ang = (i / N) * Math.PI * 2;
+      spec.reset().at(x + Math.cos(ang) * 0.12, y + 0.01, z + Math.sin(ang) * 0.12);
+      spec.vel(Math.cos(ang) * radius * 2, 0, Math.sin(ang) * radius * 2);
+      spec.color(c, a);
+      spec.life = 0.55;
+      spec.size = 0.06;
+      spec.size1 = 0.03;
+      spec.flat = 0.25;
+      spec.drag = 3.2;
+      particles.emit();
+    }
+  }
+
+  function splash(x: number, y: number, z: number, big: boolean): void {
+    droplets(x, y, z, big ? 22 : 10, big ? 3.2 : 2.2);
+    ring(x, y, z, big ? 0.6 : 0.4, C.gale, 0.55);
+    puff(x, y, z, big ? 4 : 2, C.gale, 0.25, 0.5, 0.2);
+  }
+
+  function shards(x: number, y: number, z: number, count: number, out: number): void {
+    for (let i = 0; i < n(count, 4); i++) {
+      spec.reset().at(x + jit.signed(0.2), y + jit.range(0, 0.4), z + jit.signed(0.2));
+      spec.vel(jit.signed(out), jit.range(0.5, 2), jit.signed(out));
+      spec.color(i % 3 === 0 ? C.rime : C.ice, 0.9);
+      spec.e = i % 3 === 0 ? 0.35 : 0;
+      spec.life = jit.range(0.35, 0.7);
+      spec.size = jit.range(0.04, 0.08);
+      spec.size1 = 0.01;
+      spec.grav = 8;
+      spec.drag = 1;
+      particles.emit();
+    }
+  }
+
+  function chips(x: number, y: number, z: number, count: number, c: Rgb, speed: number): void {
+    for (let i = 0; i < n(count, 3); i++) {
+      spec.reset().at(x + jit.signed(0.15), y, z + jit.signed(0.15));
+      spec.vel(jit.signed(speed), jit.range(1, 2.6), jit.signed(speed));
+      spec.color(c, 1);
+      spec.life = jit.range(0.5, 0.9);
+      spec.size = jit.range(0.04, 0.07);
+      spec.size1 = 0.03;
+      spec.grav = 9;
+      spec.floor = y - 0.6;
+      particles.emit();
+    }
+  }
+
+  /** Long pale streaks blown across the board (gust). */
+  function galeStreak(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vz: number,
+    count: number,
+  ): void {
+    for (let i = 0; i < n(count, 2); i++) {
+      spec.reset().at(x + jit.signed(0.4), y + jit.range(0.1, 0.7), z + jit.signed(0.4));
+      const s = jit.range(5, 8);
+      spec.vel(vx * s, jit.signed(0.15), vz * s);
+      spec.color(C.gale, jit.range(0.25, 0.5));
+      spec.life = jit.range(0.35, 0.6);
+      spec.size = 0.018;
+      spec.size1 = 0.014;
+      spec.stretch = 0.12;
+      particles.emit();
+    }
+  }
+
+  // ── events ─────────────────────────────────────────────────────────────────────────────────
+
+  function unitCentre(id: string, c: Coord): { x: number; z: number; big: boolean } {
+    const u = units.get(id);
+    const big = u?.size === 2;
+    return { x: big ? wx(c.x + 0.5) : wx(c.x), z: big ? wz(c.y + 0.5) : wz(c.y), big };
+  }
+
+  function strike(c: Coord, source: string, from: Coord | null): void {
+    const top = space.topY(c.x, c.y);
+    const x = wx(c.x);
+    const z = wz(c.y);
+    bolts.strike(x, top, z);
+    at(0.07, () => {
+      sparks(x, top + 0.05, z, 18, 2.6, 2.6);
+      ring(x, top, z, 0.5, C.charge, 0.6);
+    });
+    if (source === 'squall') overlays.markStruck(c.x, c.y);
+    if (source === 'engine' && from) {
+      // The Engine's strikes leave from its heart before they fall.
+      arcs.add(wx(from.x + 0.5), floor(from) + 1, wz(from.y + 0.5), x, top + 0.1, z, {
+        jump: true,
+        life: 0.3,
+      });
+    }
+  }
+
+  function chain(e: Extract<GameEvent, { type: 'chain' }>): void {
+    const ay = space.topY(e.from.x, e.from.y) + 0.12;
+    const by = space.topY(e.to.x, e.to.y) + 0.12;
+    const bx = wx(e.to.x);
+    const bz = wz(e.to.y);
+    arcs.add(wx(e.from.x), ay, wz(e.from.y), bx, by, bz, { jump: e.jump });
+    chainFrom.set(e.to.y * 64 + e.to.x, e.from);
+    at(0.04, () => sparks(bx, by - 0.08, bz, 6, 1.6, 1.4));
+  }
+
+  function siphon(e: Extract<GameEvent, { type: 'siphonFed' }>): void {
+    const x = wx(e.at.x);
+    const z = wz(e.at.y);
+    const y = floor(e.at) + 0.45;
+    const from = chainFrom.get(e.at.y * 64 + e.at.x);
+    // The arc that reached it is pulled in, and the charge around it gathers into the body.
+    if (from) {
+      arcs.add(wx(from.x), space.topY(from.x, from.y) + 0.12, wz(from.y), x, y, z, {
+        pull: true,
+        life: 0.4,
+      });
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + jit.next();
+      arcs.add(x + Math.cos(a) * 0.75, y - 0.3, z + Math.sin(a) * 0.75, x, y, z, {
+        pull: true,
+        life: 0.35,
+        delay: i * 0.05,
+      });
+    }
+    for (let i = 0; i < n(14, 5); i++) {
+      const a = jit.next() * Math.PI * 2;
+      const r = jit.range(0.6, 0.9);
+      spec.reset().at(x + Math.cos(a) * r, y + jit.signed(0.25), z + Math.sin(a) * r);
+      spec.vel(-Math.cos(a) * r * 2.6, 0, -Math.sin(a) * r * 2.6);
+      spec.color(C.charge);
+      spec.glow = true;
+      spec.e = 4;
+      spec.life = 0.36;
+      spec.size = 0.035;
+      spec.size1 = 0.01;
+      spec.stretch = 0.04;
+      particles.emit();
+    }
+  }
+
+  function push(e: Extract<GameEvent, { type: 'push' }>): void {
+    const fx0 = wx(e.from.x);
+    const fz0 = wz(e.from.y);
+    const tx = wx(e.to.x);
+    const tz = wz(e.to.y);
+    const fy = floor(e.from);
+    // The push trail: low streaks behind the unit, gale-pale when the wind did it.
+    const windy = e.cause === 'gust' || e.cause === 'crosswind' || e.cause === 'weather';
+    const c = windy ? C.gale : C.bone;
+    for (let i = 0; i < n(8, 3); i++) {
+      const k = i / 8;
+      spec.reset().at(fx0 + (tx - fx0) * k, fy + jit.range(0.05, 0.3), fz0 + (tz - fz0) * k);
+      spec.vel(DX[e.dir] * 1.5, 0, DY[e.dir] * 1.5);
+      spec.color(c, windy ? 0.45 : 0.3);
+      spec.life = jit.range(0.25, 0.4);
+      spec.size = 0.02;
+      spec.size1 = 0.01;
+      spec.stretch = 0.18;
+      particles.emit();
+    }
+    if (windy) galeStreak(fx0, fy, fz0, DX[e.dir], DY[e.dir], 6);
+    puff(fx0, fy, fz0, 3, C.bone, 0.3, 0.4, 0.12);
+    const k = space.kind(e.to.x, e.to.y);
+    if (k === 'water') at(0.15, () => splash(tx, WATER_Y, tz, true));
+  }
+
+  function bump(e: Extract<GameEvent, { type: 'bump' }>): void {
+    const mx = wx(e.at.x + DX[e.dir] * 0.5);
+    const mz = wz(e.at.y + DY[e.dir] * 0.5);
+    const y = floor(e.at) + 0.25;
+    puff(mx, y - 0.2, mz, 7, C.bone, 0.45, 1.1, 0.14);
+    chips(mx, y, mz, 5, C.slate, 1.2);
+  }
+
+  function fall(e: Extract<GameEvent, { type: 'fall' }>): void {
+    const x = wx(e.at.x);
+    const z = wz(e.at.y);
+    // A streak down the chasm, then the sea takes it.
+    for (let i = 0; i < n(10, 4); i++) {
+      spec.reset().at(x + jit.signed(0.25), jit.range(-0.1, 0.2), z + jit.signed(0.25));
+      spec.vel(0, -jit.range(4, 6), 0);
+      spec.color(C.gale, 0.5);
+      spec.life = 0.4;
+      spec.size = 0.02;
+      spec.stretch = 0.08;
+      spec.floor = SEA_Y;
+      particles.emit();
+    }
+    puff(x, 0, z, 4, C.slate, 0.4, 0.6, 0.14);
+    at(0.32, () => splash(x, SEA_Y, z, true));
+  }
+
+  function death(e: Extract<GameEvent, { type: 'death' }>): void {
+    const { x, z, big } = unitCentre(e.unit, e.at);
+    const y = floor(e.at);
+    const k = big ? 2 : 1;
+    if (e.side === 'drowned') {
+      // Dissolve to brine: shell and body slump and spread into the water, the eyes go out.
+      for (let i = 0; i < n(18 * k, 6); i++) {
+        spec
+          .reset()
+          .at(x + jit.signed(0.3 * k), y + jit.range(0.05, 0.35), z + jit.signed(0.3 * k));
+        spec.vel(jit.signed(0.8), jit.range(-0.4, 0.3), jit.signed(0.8));
+        spec.color(i % 3 === 0 ? C.bone : C.drownedBody, 0.9);
+        spec.life = jit.range(0.6, 1);
+        spec.size = jit.range(0.08, 0.14);
+        spec.size1 = 0.02;
+        spec.flat = 0.6;
+        spec.drag = 2;
+        spec.grav = 1.2;
+        spec.floor = y - 0.05;
+        particles.emit();
+      }
+      // The brine puddle: a tide film spreading out and sinking away.
+      for (let i = 0; i < n(10 * k, 4); i++) {
+        const a = (i / 10) * Math.PI * 2;
+        spec.reset().at(x, y + 0.012, z);
+        spec.vel(Math.cos(a) * 0.9 * k, 0, Math.sin(a) * 0.9 * k);
+        spec.color(C.tide, 0.55);
+        spec.life = 1.1;
+        spec.size = 0.22;
+        spec.size1 = 0.32;
+        spec.flat = 0.06;
+        spec.drag = 3.5;
+        particles.emit();
+      }
+    } else {
+      puff(x, y + 0.2, z, 10, C.bone, 0.5, 0.7, 0.16);
+    }
+  }
+
+  function houseHit(e: Extract<GameEvent, { type: 'houseHit' }>): void {
+    const x = wx(e.at.x);
+    const z = wz(e.at.y);
+    const y = floor(e.at);
+    mix.flicker(x + 0.7, z + 0.7, 0.9);
+    chips(x, y + 0.5, z, 10, C.whitewash, 1.6);
+    chips(x, y + 0.8, z, 6, C.roof, 1.8);
+    puff(x, y + 0.1, z, 8, C.bone, 0.4, 1, 0.18);
+    if (e.cause === 'flood') splash(x, y, z, true);
+  }
+
+  function freeze(e: Extract<GameEvent, { type: 'freeze' }>): void {
+    const u = units.get(e.unit);
+    const size = u?.size ?? 1;
+    overlays.freeze(e.unit, e.at.x, e.at.y, size);
+    const { x, z } = unitCentre(e.unit, e.at);
+    shards(x, floor(e.at), z, 10, 0.6);
+  }
+
+  function thaw(e: Extract<GameEvent, { type: 'thaw' }>): void {
+    overlays.thaw(e.unit);
+    const { x, z } = unitCentre(e.unit, e.at);
+    shards(x, floor(e.at), z, e.cause === 'shatter' ? 26 : 14, e.cause === 'shatter' ? 2.4 : 1.2);
+  }
+
+  function tile(e: Extract<GameEvent, { type: 'tile' }>): void {
+    const x = wx(e.at.x);
+    const z = wz(e.at.y);
+    if (e.to === 'ice') {
+      overlays.rimeAt(e.at.x, e.at.y);
+      shards(x, WATER_Y, z, 8, 0.5);
+    } else if (e.to === 'water') {
+      at(0.05, () => splash(x, WATER_Y, z, true));
+      puff(x, 0, z, 5, C.moss, 0.35, 0.8, 0.14);
+    } else {
+      puff(x, 0, z, 6, C.bone, 0.35, 0.8, 0.14);
+    }
+    space.setKind(e.at.x, e.at.y, e.to);
+  }
+
+  function weather(
+    card: Extract<GameEvent, { type: 'weather' }>['card'],
+    b: BattleState | null,
+  ): void {
+    const w = space.width;
+    const h = space.height;
+    const bandTiles = (fn: (x: number, y: number, k: number) => void) => {
+      for (const band of card.bands) {
+        const len = card.axis === 'row' ? w : h;
+        for (let i = 0; i < len; i++) {
+          const x = card.axis === 'row' ? i : band;
+          const y = card.axis === 'row' ? band : i;
+          fn(x, y, i / Math.max(1, len - 1));
+        }
+      }
+    };
+    switch (card.kind) {
+      case 'rain':
+        storm.burst();
+        bandTiles((x, y, k) =>
+          at(k * 0.4, () => {
+            const fy = space.floorY(x, y);
+            droplets(wx(x), fy, wz(y), 4, 1.6);
+          }),
+        );
+        break;
+      case 'gust': {
+        const d = card.dir ?? 'E';
+        // Streaks enter from the upwind edge and race along the band.
+        bandTiles((x, y, k) => {
+          const kk = DX[d] < 0 || DY[d] < 0 ? 1 - k : k;
+          at(kk * 0.35, () => galeStreak(wx(x), space.floorY(x, y), wz(y), DX[d], DY[d], 5));
+        });
+        break;
+      }
+      case 'frost':
+        bandTiles((x, y, k) =>
+          at(k * 0.45, () => {
+            const fy = space.floorY(x, y);
+            for (let i = 0; i < n(6, 2); i++) {
+              spec
+                .reset()
+                .at(wx(x) + jit.signed(0.45), fy + jit.range(0.02, 0.5), wz(y) + jit.signed(0.45));
+              spec.vel(jit.signed(0.2), -0.25, jit.signed(0.2));
+              spec.color(i % 2 ? C.rime : C.ice, 0.85);
+              spec.e = i % 2 ? 0.35 : 0;
+              spec.life = jit.range(0.6, 1.1);
+              spec.size = 0.035;
+              spec.size1 = 0.01;
+              particles.emit();
+            }
+          }),
+        );
+        break;
+      case 'fog':
+        overlays.setFog(b ? b.spawns.some((s) => s.hidden) || card.hide > 0 : true);
+        break;
+      case 'calm':
+        storm.clear();
+        clearing = 1;
+        break;
+      case 'squall':
+        break;
+    }
+  }
+
+  function bossPhase(e: Extract<GameEvent, { type: 'bossPhase' }>): void {
+    const u = units.get(e.unit);
+    const bx = u ? u.x : 0;
+    const by = u ? u.y : 0;
+    overlays.setBoss(bx, by, 2);
+    overlays.waken();
+    const cx = wx(bx + 0.5);
+    const cz = wz(by + 0.5);
+    const fy = space.floorY(bx, by);
+    const corners = [
+      [0, 0],
+      [1, 1],
+      [1, 0],
+    ] as const;
+    for (let i = 0; i < corners.length; i++) {
+      const [ox, oy] = corners[i]!;
+      at(i * 0.22, () => {
+        bolts.strike(wx(bx + ox), fy, wz(by + oy));
+        sparks(wx(bx + ox), fy + 0.1, wz(by + oy), 14, 2.6, 2.4);
+      });
+    }
+    at(0.7, () => {
+      storm.sheetNow(0.5);
+      sparks(cx, fy + 0.8, cz, 40, 3.5, 3);
+      splash(cx, fy, cz, true);
+    });
+  }
+
+  function surface(e: Extract<GameEvent, { type: 'surface' }>): void {
+    const x = wx(e.at.x);
+    const z = wz(e.at.y);
+    const y = floor(e.at);
+    for (let i = 0; i < n(10, 4); i++) {
+      spec.reset().at(x + jit.signed(0.3), y - 0.05, z + jit.signed(0.3));
+      spec.vel(0, jit.range(0.5, 1.2), 0);
+      spec.color(C.gale, 0.6);
+      spec.life = jit.range(0.25, 0.5);
+      spec.size = jit.range(0.03, 0.06);
+      particles.emit();
+    }
+    ring(x, y, z, 0.5, C.gale, 0.45);
+  }
+
+  function attack(e: Extract<GameEvent, { type: 'attack' }>): void {
+    const u = units.get(e.unit);
+    if (e.intent.kind === 'lob' && u) {
+      // A silt glob arcing over: one soft particle on a ballistic path, splatting at the end.
+      const sx = wx(u.x);
+      const sz = wz(u.y);
+      const sy = space.floorY(u.x, u.y) + 0.35;
+      const tx = wx(e.intent.x);
+      const tz = wz(e.intent.y);
+      const ty = space.floorY(e.intent.x, e.intent.y);
+      const T = 0.32;
+      const g = 14;
+      spec.reset().at(sx, sy, sz);
+      spec.vel((tx - sx) / T, (ty - sy) / T + (g * T) / 2, (tz - sz) / T);
+      spec.color(C.drownedBody, 1);
+      spec.life = T;
+      spec.size = 0.13;
+      spec.size1 = 0.1;
+      spec.grav = g;
+      particles.emit();
+      at(T, () => {
+        puff(tx, ty, tz, 6, C.drownedBody, 0.6, 0.9, 0.12);
+        droplets(tx, ty, tz, 6, 1.6, C.tide);
+      });
+    } else if (e.intent.kind === 'flood') {
+      for (const t of e.tiles) splash(wx(t.x), WATER_Y, wz(t.y), false);
+    }
+  }
+
+  function damage(e: Extract<GameEvent, { type: 'damage' }>): void {
+    if (e.source === 'bolt' || e.source === 'squall' || e.source === 'engine') {
+      const { x, z } = unitCentre(e.unit, e.at);
+      sparks(x, floor(e.at) + 0.35, z, 8, 1.4, 1.2);
+    }
+  }
+
+  function eaten(e: Extract<GameEvent, { type: 'eaten' }>): void {
+    const x = wx(e.from.x);
+    const z = wz(e.from.y);
+    const y = floor(e.from);
+    const b = units.get(e.by);
+    const bx = b ? wx(b.x + 0.5) : x;
+    const bz = b ? wz(b.y + 0.5) : z;
+    for (let i = 0; i < n(14, 5); i++) {
+      spec.reset().at(x + jit.signed(0.25), y + jit.range(0.05, 0.4), z + jit.signed(0.25));
+      spec.vel((bx - x) * 2.5 + jit.signed(0.5), -0.3, (bz - z) * 2.5 + jit.signed(0.5));
+      spec.color(i % 2 ? C.tide : C.gale, 0.6);
+      spec.life = 0.4;
+      spec.size = 0.05;
+      spec.stretch = 0.05;
+      particles.emit();
+    }
+    splash(x, y, z, false);
+  }
+
+  function playOne(e: GameEvent, b: BattleState | null): void {
+    switch (e.type) {
+      case 'strike':
+        strike(e.at, e.source, e.from);
+        return;
+      case 'chain':
+        chain(e);
+        return;
+      case 'siphonFed':
+        siphon(e);
+        return;
+      case 'push':
+        push(e);
+        return;
+      case 'bump':
+        bump(e);
+        return;
+      case 'fall':
+        fall(e);
+        return;
+      case 'eaten':
+        eaten(e);
+        return;
+      case 'mired': {
+        const x = wx(e.at.x);
+        const z = wz(e.at.y);
+        splash(x, floor(e.at), z, false);
+        return;
+      }
+      case 'death':
+        death(e);
+        return;
+      case 'houseHit':
+        houseHit(e);
+        return;
+      case 'freeze':
+        freeze(e);
+        return;
+      case 'thaw':
+        thaw(e);
+        return;
+      case 'tile':
+        tile(e);
+        return;
+      case 'wet':
+        overlays.wetTiles(e.tiles, 0.05);
+        for (let i = 0; i < e.tiles.length; i++) {
+          const t = e.tiles[i]!;
+          at(i * 0.05, () => droplets(wx(t.x), space.floorY(t.x, t.y), wz(t.y), 3, 1.2));
+        }
+        return;
+      case 'dry':
+        overlays.dryTiles(e.tiles);
+        for (const t of e.tiles)
+          puff(wx(t.x), space.floorY(t.x, t.y), wz(t.y), 2, C.gale, 0.18, 0.2, 0.2);
+        return;
+      case 'almanacDraw':
+        storm.setCard(e.card);
+        if (b) overlays.setCard(e.card, b);
+        return;
+      case 'weather':
+        storm.setCard(e.card);
+        weather(e.card, b);
+        return;
+      case 'calm':
+        return;
+      case 'bossPhase':
+        bossPhase(e);
+        return;
+      case 'surface':
+        surface(e);
+        return;
+      case 'attack':
+        attack(e);
+        return;
+      case 'damage':
+        damage(e);
+        return;
+      default:
+        return;
+    }
+  }
+
+  function indexUnits(b: BattleState | null): void {
+    if (!b) return;
+    // Keep units that just died: their death events still need their footprint.
+    for (const u of b.units) units.set(u.id, u);
+  }
+
+  const layer: FxLayer & { debug: FxDebug } = {
+    sync(state: GameState) {
+      const b = state.battle;
+      cues.length = 0;
+      chainFrom = new Map();
+      units = new Map();
+      clearing = 0;
+      if (!b) {
+        storm.setCard(null);
+        storm.snap();
+        return;
+      }
+      indexUnits(b);
+      if (space.sync(b)) storm.rebuildOcclusion(space);
+      overlays.sync(b);
+      storm.setCard(b.almanac.current);
+      storm.snap();
+      const boss = b.units.find((u) => u.size === 2 && u.phase === 2);
+      storm.engine = boss ? 2 : 1;
+    },
+
+    play(events: readonly GameEvent[], state: GameState): number {
+      const b = state.battle;
+      indexUnits(b);
+      for (const e of events) playOne(e, b);
+      if (events.some((e) => e.type === 'bossPhase')) storm.engine = 2;
+      return groupDuration(events);
+    },
+
+    update(dt: number) {
+      clock += dt;
+      let i = 0;
+      while (i < cues.length) {
+        const c = cues[i]!;
+        if (c.at <= clock) {
+          cues[i] = cues[cues.length - 1]!;
+          cues.length--;
+          c.run();
+          continue;
+        }
+        i++;
+      }
+      storm.update(dt);
+      bolts.update(dt);
+      arcs.update(dt);
+      overlays.update(dt, crackle);
+      particles.update(dt);
+      mix.update(dt);
+      clearing = Math.max(0, clearing - dt / 3.5);
+    },
+
+    render(frame: Frame) {
+      // Lights: the board's, flashed by the sky, plus fx's charge lights.
+      mix.flash = Math.max(bolts.flash, storm.sheet);
+      mix.gloom = -0.6 * Math.sin(Math.min(1, clearing) * Math.PI);
+      mix.begin(frame.lights);
+      const [cr, cg, cb] = C.charge;
+      for (let i = 0; i < bolts.size; i++) {
+        const g = bolts.glow(i);
+        if (g > 0.01)
+          mix.add(bolts.x(i), bolts.y(i) + 0.4, bolts.z(i), cr * 6 * g, cg * 6 * g, cb * 6 * g, 3);
+      }
+      const al = arcs.light;
+      if (al.strength > 0.01) {
+        const s = 3 * al.strength;
+        mix.add(al.x, al.y + 0.2, al.z, cr * s, cg * s, cb * s, 3.2);
+      }
+      overlays.bossLight(bossL);
+      if (bossL.strength > 0.01) {
+        const s = 4 * bossL.strength;
+        mix.add(bossL.x, bossL.y, bossL.z, cr * s, cg * s, cb * s, 4.5);
+      }
+      // The Engine far out at sea: a faint charge glow under the horizon (the far corner).
+      const eg = storm.engineGlow();
+      if (eg > 0.01 && overlays.bossPhase === 0) {
+        const fx = -space.width / 2 - 2.5;
+        const fz = -space.height / 2 - 2.5;
+        mix.add(fx, SEA_Y + 0.4, fz, cr * eg, cg * eg, cb * eg, 7);
+      }
+      frame.lights = mix.lights;
+
+      glow.begin();
+      soft.begin();
+      sheen.begin();
+      overlays.render(glow, soft, sheen);
+      arcs.render(glow);
+      particles.render(glow, soft);
+      sheen.draw(frame);
+      glow.draw(frame);
+      soft.draw(frame);
+    },
+
+    dispose() {
+      removeEventListener('resize', rescale);
+      cues.length = 0;
+      storm.destroy();
+      bolts.destroy();
+      glow.destroy();
+      soft.destroy();
+      sheen.destroy();
+      cube.destroy?.();
+    },
+
+    debug: {
+      get scale() {
+        return scale;
+      },
+      forceScale(k: number | null) {
+        forced = k;
+        rescale();
+      },
+      stats: () => ({
+        particles: particles.count,
+        arcs: arcs.count,
+        glow: glow.count,
+        soft: soft.count,
+        sheen: sheen.count,
+      }),
+    },
+  };
+  return layer;
+}
