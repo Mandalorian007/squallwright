@@ -10,15 +10,15 @@
  *   createRender       board          src/render/index.ts       STUB
  *   createFx           fx             src/fx/index.ts           STUB
  *   createUi           hud            src/ui/index.ts           STUB
- *   createAudio        audio          src/audio/index.ts        STUB
+ *   createAudio        audio          src/audio/index.ts        real (merged)
  */
 
+import { createAudio } from '../audio';
 import { loadContent } from '../content';
 import type { CreateAudio, CreateFx, CreateRender, CreateUi } from '../game/view';
 import type { RngState } from '../rules/rng';
 import type { Action, Content, GameState, RulesApi } from '../rules/types';
 import type { Controller } from './battle-model';
-import { createStubAudio } from './stubs/audio';
 import { chooseStubBotAction } from './stubs/bot';
 import { createStubController } from './stubs/controller';
 import { createStubFx } from './stubs/fx';
@@ -49,7 +49,7 @@ export const DEPS: BattleDeps = {
   createRender: createStubRender,
   createFx: createStubFx,
   createUi: createStubUi,
-  createAudio: createStubAudio,
+  createAudio,
 };
 
 let content: Content | null = null;
