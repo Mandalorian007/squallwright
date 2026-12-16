@@ -61,8 +61,9 @@ export interface Assets {
 
 /** Lay a profile in the XY plane flat onto XZ (profile y becomes -z), `t` thick, base at y=0. */
 function flat(g: Geometry, t: number): Geometry {
-  // Rotate -90° about x: (x, y, z) -> (x, z, -y); then lift so the slab sits on y = 0.
-  const m = [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, t / 2, 0, 1];
+  // Row-major 3×4 (transformGeometry's format: translation in the 4th column): (x, y, z) ->
+  // (x, -z, y), lifted so the slab sits on y = 0.
+  const m = [1, 0, 0, 0, 0, 0, -1, t / 2, 0, 1, 0, 0];
   return transformGeometry(g, m);
 }
 
@@ -75,24 +76,9 @@ function bar(x0: number, z0: number, x1: number, z1: number, t = 0.02): Geometry
   const sx = Math.abs(x1 - x0);
   const sz = Math.abs(z1 - z0);
   const g = box({ size: [sx, t, sz] });
-  return transformGeometry(g, [
-    1,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-    (x0 + x1) / 2,
-    t / 2,
-    (z0 + z1) / 2,
-    1,
-  ]);
+  // Row-major 3×4: the translation sits in the 4th column. (Before 2026-12 it was written
+  // column-major, so every bar collapsed onto the centre: frames and brackets drew as "+".)
+  return transformGeometry(g, [1, 0, 0, (x0 + x1) / 2, 0, 1, 0, t / 2, 0, 0, 1, (z0 + z1) / 2]);
 }
 
 /** A thin box of length `len` and width `w` centred at (cx, cz), turned `a` radians about y. */
@@ -100,7 +86,7 @@ function stroke(cx: number, cz: number, len: number, w: number, a: number, t = 0
   const c = Math.cos(a);
   const s = Math.sin(a);
   const g = box({ size: [len, t, w] });
-  return transformGeometry(g, [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, cx, t / 2, cz, 1]);
+  return transformGeometry(g, [c, 0, s, cx, 0, 1, 0, t / 2, -s, 0, c, cz]);
 }
 
 export function createAssets(renderer: Renderer): Assets {
@@ -164,7 +150,7 @@ export function createAssets(renderer: Renderer): Assets {
   ]);
   const ringG = transformGeometry(
     torus({ radius: 0.34, tube: 0.045, segments: [6, 28] }),
-    [1, 0, 0, 0, 0, 0.35, 0, 0, 0, 0, 1, 0, 0, 0.016, 0, 1],
+    [1, 0, 0, 0, 0, 0.35, 0, 0.016, 0, 0, 1, 0],
   );
   const crossG = mergeGeometry(
     stroke(0, 0, 0.95, 0.14, Math.PI / 4),
@@ -194,7 +180,7 @@ export function createAssets(renderer: Renderer): Assets {
   const peakG = transformGeometry(
     cylinder({ radius: [0.001, Math.SQRT1_2], height: 1, segments: [4, 1] }),
     // Turn 45° so the pyramid's base is the tile square, lift the base to y = 0.
-    [Math.SQRT1_2, 0, -Math.SQRT1_2, 0, 0, 1, 0, 0, Math.SQRT1_2, 0, Math.SQRT1_2, 0, 0, 0.5, 0, 1],
+    [Math.SQRT1_2, 0, Math.SQRT1_2, 0, 0, 1, 0, 0.5, -Math.SQRT1_2, 0, Math.SQRT1_2, 0],
   );
 
   const assets: Assets = {

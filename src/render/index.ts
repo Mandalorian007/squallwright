@@ -365,6 +365,17 @@ export function createRender(ctx: SwCtx): BoardView {
         }
       }
     }
+    // A tap inside an occupied tile's top diamond picks the unit standing on that tile, even
+    // when another unit's model stands in front of it (critic P1-1): the tile is the truth.
+    if (hx >= 0 && see < 0.5) {
+      const r = cam.ray;
+      const hitY = r.origin[1]! + r.dir[1]! * tileT;
+      const top = solidTop(model.tile(hx, hy)!.kind, false);
+      const on = model.unitAt(hx, hy);
+      if (on && !on.gone && on.alpha >= 0.3 && Math.abs(hitY - top) < 0.02) {
+        return { kind: 'unit', unit: on.id, x: Math.round(on.x), y: Math.round(on.y) };
+      }
+    }
     // A unit wins unless a tile column stands clearly in front of it.
     if (hitUnit && bestT <= tileT + 0.35) {
       return {

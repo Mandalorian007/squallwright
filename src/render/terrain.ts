@@ -40,8 +40,10 @@ export const MAX_LAMPS = 8;
 
 const T = {
   side: lin(HEX.sideRight, 1, 1.05),
-  dry: mixLin(HEX.moss, HEX.slate, 0.74, 1.05),
-  dryEdge: mixLin(HEX.mossHi, HEX.slate, 0.55, 0.85),
+  // Moss tops, pre-warmed against the blue-green moon and ambient so the lit top lands on
+  // moss #56704f on screen (critic P1-3; sampled in battle at 844x390, see board2.md).
+  dry: [0.132, 0.137, 0.073, 1],
+  dryEdge: [0.145, 0.167, 0.082, 1],
   wet: mixLin(HEX.wet, HEX.deepSea, 0.45, 0.8),
   water: mixLin(HEX.tide, HEX.deepSea, 0.25, 0.85),
   ice: lin(HEX.ice, 1, 0.62),

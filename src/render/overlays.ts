@@ -18,7 +18,9 @@ const C = {
   signalFill: lin(HEX.signal, 0.34),
   charge: lin(HEX.charge),
   chargeFill: lin(HEX.charge, 0.14),
-  deploy: lin(HEX.charge, 0.7),
+  deploy: lin(HEX.bone, 0.75),
+  targetFill: lin(HEX.charge, 0.2),
+  targetDot: lin(HEX.bone, 0.9),
   bone: lin(HEX.bone, 0.55),
   hover: lin(HEX.whitewash, 0.85),
   reach: lin(HEX.whitewash, 0.32),
@@ -158,21 +160,43 @@ export class Overlays {
     );
   }
 
+  private isTarget(x: number, y: number): boolean {
+    const t = this.sel?.targets;
+    if (!t) return false;
+    for (let i = 0; i < t.length; i++) if (t[i]!.x === x && t[i]!.y === y) return true;
+    return false;
+  }
+
   draw(d: Drawer, time: number): void {
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
     this.deploy(d, time);
     this.band(d, time);
     this.spawns(d, pulse);
     this.intents(d, time, pulse);
-    this.selection(d, pulse);
+    this.selection(d);
     this.preview(d, time);
     const h = this.hoverTile;
-    if (h && this.model.tile(h.x, h.y)) this.flat(d, 'frame', h.x, h.y, C.hover, 0.2, 1, 0.004);
+    if (h && this.model.tile(h.x, h.y)) {
+      if (this.isTarget(h.x, h.y)) {
+        // The chosen tile: the one legal tile that glows (charge is focus).
+        this.flat(d, 'quad', h.x, h.y, C.chargeFill, 0.3, 0.9);
+        this.flat(
+          d,
+          'brackets',
+          h.x,
+          h.y,
+          C.charge,
+          GLOW.chargeSoft * (0.8 + 0.4 * pulse),
+          0.94,
+          0.004,
+        );
+      } else this.flat(d, 'frame', h.x, h.y, C.hover, 0, 1, 0.004);
+    }
     this.cue(d, time);
   }
 
-  // ── Deploy tiles: "the lit tiles". A pale charge frame and a faint fill, breathing slowly
-  //    and kept under the bloom threshold, so they read as lit without becoming a fourth light.
+  // ── Deploy tiles: "the lit tiles". An unlit pale tint and a bone frame that breathes a
+  //    little; no emissive (critic P1-4), so the three lights stay three.
   private deploy(d: Drawer, time: number): void {
     const tiles = this.model.deploy;
     if (tiles.length === 0) return;
@@ -182,8 +206,8 @@ export class Overlays {
       if (!this.model.tile(p.x, p.y)) continue;
       const held = this.model.unitAt(p.x, p.y) !== null;
       const k = held ? 0.55 : 1;
-      this.flat(d, 'quad', p.x, p.y, C.chargeFill, (0.16 + 0.12 * breathe) * k, 0.9);
-      this.flat(d, 'frame', p.x, p.y, C.deploy, (0.4 + 0.25 * breathe) * k, 0.9, 0.003);
+      this.flat(d, 'quad', p.x, p.y, C.targetFill, 0, 0.9);
+      this.flat(d, 'frame', p.x, p.y, C.deploy, 0, 0.8 + 0.03 * breathe * k, 0.003);
     }
   }
 
@@ -396,27 +420,21 @@ export class Overlays {
   }
 
   // ── Selection: the unit's tile, its reach (dim frames) and its targets (charge brackets) ──
-  private selection(d: Drawer, pulse: number): void {
+  private selection(d: Drawer): void {
     const s = this.sel;
     if (!s) return;
     for (let i = 0; i < s.reach.length; i++) {
       const p = s.reach[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.reachFill, 0.05, 0.9);
-      this.flat(d, 'frame', p.x, p.y, C.reach, 0.1, 0.86, 0.002);
+      this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.9);
+      this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.86, 0.002);
     }
+    // Legal tiles (move, deploy, targets): an unlit pale tint and a small diamond at the centre,
+    // never a glow (critic P1-4: corner brackets on neighbouring tiles met as glowing X's). Only
+    // the hovered legal tile lights up, below.
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
-      this.flat(d, 'quad', p.x, p.y, C.chargeFill, 0.25, 0.9);
-      this.flat(
-        d,
-        'brackets',
-        p.x,
-        p.y,
-        C.charge,
-        GLOW.chargeSoft * (0.7 + 0.5 * pulse),
-        0.92,
-        0.003,
-      );
+      this.flat(d, 'quad', p.x, p.y, C.targetFill, 0, 0.9);
+      this.flat(d, 'quad', p.x, p.y, C.targetDot, 0, 0.2, 0.002, Math.PI / 4);
     }
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
