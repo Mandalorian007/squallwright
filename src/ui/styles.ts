@@ -297,6 +297,24 @@ ${PL} .sw-panel:has(.sw-pause) { max-width: 600px; }
 ${PL} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__title { font-size: 26px; }
 ${PHONE} .sw-panel__stats dd { font-size: 17px; }
+
+/* ---- a11y (docs/workstreams/a11y.md): additive only, kept last so it wins ---- */
+.sw-vol:focus-visible, .sw-panel button:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 2px; }
+/* The engine's canvas is focusable (tabIndex 0) but sets an inline outline: none. */
+#app canvas:focus-visible { outline: 2px solid var(--sw-whitewash) !important; outline-offset: -2px; }
+${PL} .sw-glass .sw-label, ${PP} .sw-glass .sw-label, ${PL} .sw-turn__word, ${PL} .sw-ctl__sub { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) {
+  .sw-alm[data-flip], .sw-glass__mark[data-lost], .sw-glass__mark[data-gain] { animation: none; }
+  .sw-banner { transition: none; }
+}
+@media (prefers-contrast: more) {
+  .sw-label, .sw-muted, .sw-alm__when, .sw-alm__next, .sw-alm__more, .sw-wcard__role,
+  .sw-wcard__state, .sw-wcard__kit, .sw-abil__who, .sw-abtn__text, .sw-abil__hint, .sw-ctl__sub,
+  .sw-read__sep, .sw-banner__note, .sw-insp__meta, .sw-panel__note, .sw-panel__stats dt { color: var(--sw-bone); }
+  .sw-card { background: var(--sw-deep-sea); border-color: var(--sw-bone); }
+  .sw-hb, .sw-glass__mark { border-color: var(--sw-bone); }
+  .sw-hb:disabled { opacity: 0.6; }
+}
 `;
 
 /** Install the stylesheet once per document. */
