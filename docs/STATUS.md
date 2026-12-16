@@ -22,6 +22,6 @@
 | units | ws/units | running | |
 | fx | ws/fx | running | |
 | hud | ws/hud | running | |
-| audio | ws/audio | running | |
+| audio | ws/audio | merged | 99f1f77 |
 | battle | ws/battle | running | |
 | mobile-shell | ws/mobile-shell | running | |
