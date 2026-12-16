@@ -169,17 +169,98 @@ export function bandLabel(card: AlmanacCard): string {
   return card.bands.length === 1 ? 'The striped line' : 'The striped lines';
 }
 
-/** What the card does, in plain words (desktop and the inspect card). */
-export function weatherEffect(card: AlmanacCard): string {
+/**
+ * What this turn's weather will do to the units, read from the end-turn forecast's own events
+ * (the rules run on a copy, R-13.3): the pushes, bumps and falls between the `weather` event and
+ * the next step. A gust's "slide 1" is only the push: on ice a unit keeps going (qa 7), so the
+ * card names who moves and how far. Empty when the forecast has no weather in it.
+ */
+export interface WeatherMove {
+  unit: string;
+  /** Tiles moved, slides on ice included. */
+  steps: number;
+  /** A slide carried it past the first tile. */
+  slid: boolean;
+  fell: boolean;
+  bumped: boolean;
+}
+
+export function weatherMoves(events: readonly GameEvent[] | null | undefined): WeatherMove[] {
+  if (!events) return [];
+  const out = new Map<string, WeatherMove>();
+  const at = (unit: string): WeatherMove => {
+    let m = out.get(unit);
+    if (!m) {
+      m = { unit, steps: 0, slid: false, fell: false, bumped: false };
+      out.set(unit, m);
+    }
+    return m;
+  };
+  let inWeather = false;
+  for (const e of events) {
+    if (e.type === 'weather') inWeather = true;
+    else if (e.type === 'step') {
+      if (inWeather) break;
+    } else if (!inWeather) continue;
+    else if (e.type === 'push') {
+      const m = at(e.unit);
+      m.steps++;
+      if (e.cause === 'slide') m.slid = true;
+    } else if (e.type === 'fall') at(e.unit).fell = true;
+    else if (e.type === 'bump') at(e.unit).bumped = true;
+  }
+  return [...out.values()];
+}
+
+/** "Osric slides 3 on ice", "the beetle falls", "Wren bumps, takes 1": one unit's weather move. */
+function moveWords(b: BattleState, m: WeatherMove): string {
+  const name = cap(whoById(b, m.unit));
+  if (m.fell) return `${name} falls`;
+  if (m.steps === 0) return m.bumped ? `${name} bumps, takes 1` : `${name} stays`;
+  const slide = `${name} slides ${m.steps}${m.slid ? ' on ice' : ''}`;
+  return m.bumped ? `${slide}, bumps, takes 1` : slide;
+}
+
+/**
+ * The gust's line for this board: who it moves and how far, from the forecast. null when the
+ * forecast is missing (not the player's turn) or the gust moves no one.
+ */
+export function gustNow(
+  b: BattleState,
+  events: readonly GameEvent[] | null | undefined,
+  max = 2,
+): string | null {
+  const moves = weatherMoves(events).filter((m) => m.steps > 0 || m.bumped || m.fell);
+  if (moves.length === 0) return null;
+  // The long slides first: they are the surprise.
+  moves.sort((x, y) => y.steps - x.steps);
+  const shown = moves.slice(0, max).map((m) => moveWords(b, m));
+  const more = moves.length - shown.length;
+  return `${shown.join(', ')}${more > 0 ? `, ${more} more` : ''}.`;
+}
+
+const hasIce = (b: BattleState | null | undefined): boolean =>
+  !!b && b.tiles.some((t) => t.kind === 'ice');
+
+/**
+ * What the card does, in plain words (desktop and the inspect card). With the board and the
+ * end-turn forecast, a gust also says who it moves this turn and how far.
+ */
+export function weatherEffect(
+  card: AlmanacCard,
+  b?: BattleState | null,
+  forecast?: readonly GameEvent[] | null,
+): string {
   const bands = card.bands.length > 1 ? 'the striped lines' : 'the striped line';
   switch (card.kind) {
     case 'rain':
       return `Ground in ${bands} turns wet for 2 turns. Wet ground carries lightning.`;
-    case 'gust':
-      return `Every unbraced unit in ${bands} slides one tile ${card.dir ? DIR_WORD[card.dir] : ''}.`.replace(
-        ' .',
-        '.',
-      );
+    case 'gust': {
+      const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
+      const base = `Every unbraced unit in ${bands} slides one tile${dir}${hasIce(b) ? ', and keeps sliding on ice' : ''}.`;
+      const now = b ? gustNow(b, forecast, 4) : null;
+      return now ? `${base} This turn: ${now}` : base;
+    }
     case 'frost':
       return `Water in ${bands} freezes. Anything standing in it is frozen.`;
     case 'squall':
@@ -196,12 +277,20 @@ export function weatherEffect(card: AlmanacCard): string {
 }
 
 /** The same in a few words, for a phone's narrow rail. */
-export function weatherShort(card: AlmanacCard): string {
+export function weatherShort(
+  card: AlmanacCard,
+  b?: BattleState | null,
+  forecast?: readonly GameEvent[] | null,
+): string {
   switch (card.kind) {
     case 'rain':
       return 'Ground turns wet. Wet ground conducts.';
-    case 'gust':
-      return `Units slide 1 ${card.dir ? DIR_WORD[card.dir] : ''}.`.replace(' .', '.');
+    case 'gust': {
+      const now = b ? gustNow(b, forecast) : null;
+      if (now) return now;
+      const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
+      return hasIce(b) ? `Units slide${dir}, further on ice.` : `Units slide 1${dir}.`;
+    }
     case 'frost':
       return 'Water freezes, and who stands in it.';
     case 'squall':
@@ -216,8 +305,16 @@ export function weatherShort(card: AlmanacCard): string {
 /** When the card resolves, which is the whole point of reading it. */
 export const WEATHER_WHEN = 'After your move, before the Drowned act.';
 
-/** The line under the current card about the one after it (the draw pile is hidden, R-9). */
-export function nextCardLine(card: AlmanacCard | null, wideNext: boolean): string {
+/**
+ * The line under the current card about the one after it (the draw pile is hidden, R-9). null on
+ * the last turn of a timed battle (qa 14): no card follows it.
+ */
+export function nextCardLine(
+  card: AlmanacCard | null,
+  wideNext: boolean,
+  b?: Pick<BattleState, 'turn' | 'turnLimit'> | null,
+): string | null {
+  if (b && b.turnLimit > 0 && b.turn >= b.turnLimit) return null;
   if (card?.kind === 'calm' || wideNext) return 'Next card hits twice as wide.';
   return 'Drawn at the start of next turn.';
 }
@@ -606,13 +703,35 @@ export function healthWords(u: Unit): {
   return { hp: u.hp, maxHp: u.maxHp, wounded, woundedAt: at, text };
 }
 
-/** The run's end words for the result panel. */
+/** "The Anchor" from the region's boss label ("The Anchor in the blowhole"). */
+function bossName(region: string | null | undefined): string | null {
+  const label = region
+    ? CONTENT.text.regions[region as keyof typeof CONTENT.text.regions]?.boss
+    : null;
+  return label?.match(/^The \w+/)?.[0] ?? null;
+}
+
+/** How each region boss ends (qa 12): the title names it. */
+const BOSS_END: Readonly<Record<string, { verb: string; note: string }>> = {
+  'The Dredger': { verb: 'is down', note: 'The mill dam holds. The tide turns.' },
+  'The Anchor': { verb: 'is down', note: 'Its chain goes slack. The tide turns.' },
+  'The Choir': { verb: 'falls silent', note: 'The song stops. The tide turns.' },
+};
+
+/** The battle's end words for the result panel. `region` names the boss that fell. */
 export function resultWords(
   outcome: 'won' | 'lost',
   reason: string,
+  region?: string | null,
 ): { title: string; note: string } {
   if (outcome === 'won') {
-    if (reason === 'bossDefeated') return { title: 'The boss is down', note: 'The tide turns.' };
+    if (reason === 'bossDefeated') {
+      const name = bossName(region);
+      const end = name ? BOSS_END[name] : undefined;
+      if (name)
+        return { title: `${name} ${end?.verb ?? 'is down'}`, note: end?.note ?? 'The tide turns.' };
+      return { title: 'The boss is down', note: 'The tide turns.' };
+    }
     if (reason === 'engineBroken')
       return { title: 'The Engine is broken', note: 'The storm is over.' };
     return { title: 'The valley holds', note: 'The tide goes out. For now.' };
@@ -620,6 +739,112 @@ export function resultWords(
   if (reason === 'wrightsDown')
     return { title: 'The wrights are down', note: 'No one is left to aim the storm.' };
   return { title: 'The glass is empty', note: 'The sea comes in over the Lowmere.' };
+}
+
+export interface ResultStat {
+  label: string;
+  value: string;
+  tone?: 'bad';
+}
+
+export interface ResultPanel {
+  title: string;
+  note: string;
+  stats: ResultStat[];
+  /** The glass mending, or a clean win: the one good line. */
+  good: string | null;
+  /** What happens to the run now. null when there is nothing true to say (a battle with no run). */
+  foot: string | null;
+  /** The primary button. */
+  go: string;
+}
+
+/**
+ * Everything the result panel says, from the finished battle and the run it settled into.
+ *  - Houses (qa 11): a house is never knocked down, only hit, so a win counts houses standing
+ *    (all of them) and the glass rows carry the cost. A loss counts the houses never hit.
+ *  - Wrights (qa 10): a wright eaten or felled is counted as down; "Health lost" alone read 0
+ *    after all three were eaten.
+ *  - The run (qa 9, 16): "Saved" only when a standard run goes on; a finished run offers its end.
+ */
+export function resultPanel(
+  outcome: 'won' | 'lost',
+  reason: string,
+  b: BattleState,
+  run: { glass: number; glassMax: number; stage: string; mode: string } | null,
+  mended: number,
+): ResultPanel {
+  const words = resultWords(outcome, reason, b.kind === 'boss' ? b.regionId : null);
+  let houses = 0;
+  let untouched = 0;
+  for (const t of b.tiles) {
+    if (t.kind !== 'house') continue;
+    houses++;
+    if (t.hits === 0) untouched++;
+  }
+  const lost = b.stats.housesHit;
+  const stats: ResultStat[] = [
+    { label: 'Glass lost', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
+    {
+      label: 'Glass left',
+      value: `${run ? run.glass : b.glass} / ${run ? run.glassMax : b.glassMax}`,
+    },
+    outcome === 'won'
+      ? { label: 'Houses standing', value: `${houses} / ${houses}` }
+      : { label: 'Houses untouched', value: `${untouched} / ${houses}` },
+    { label: 'Drowned sunk', value: String(b.stats.kills) },
+  ];
+  const down = b.stats.wrightsDown;
+  if (down > 0) {
+    stats.push({ label: 'Wrights down', value: `${down} / ${WRIGHT_IDS.length}`, tone: 'bad' });
+  }
+  if (b.stats.wrightDamage > 0 || down === 0) {
+    stats.push({ label: 'Health lost', value: String(b.stats.wrightDamage) });
+  }
+  const good =
+    mended > 0
+      ? `${lost === 0 ? 'No house hit: the' : 'The'} glass mends ${mended}.`
+      : outcome === 'won' && lost === 0
+        ? 'No house hit.'
+        : null;
+  const over = run?.stage === 'won' || run?.stage === 'lost';
+  const standard = run?.mode === 'standard';
+  const foot = !run
+    ? null
+    : over
+      ? run.stage === 'lost'
+        ? 'The run ends here.'
+        : null
+      : standard && outcome === 'won'
+        ? 'Saved. A good place to stop.'
+        : null;
+  const go = over && standard ? 'See the end' : 'Continue';
+  return { ...words, stats, good, foot, go };
+}
+
+/**
+ * The blow that breaks a boss into its next shape (the Maelstrom into the Engine, R-11.8): the
+ * readout's two parts and the banner that marks the moment. `next` is the def it becomes.
+ */
+export function phaseWords(next: string): {
+  breaks: string;
+  wakes: string;
+  title: string;
+  note: string;
+} {
+  const prev = Object.values(CONTENT.units).find((u) => u.nextPhase === next);
+  const name = who(next);
+  const a = CONTENT.units[next]?.attack;
+  const note =
+    a?.kind === 'strikes'
+      ? `Lightning on ${plural(a.count, 'tile')} a turn now, ${a.damage} each`
+      : 'It fights on in a new shape';
+  return {
+    breaks: prev ? `breaks ${who(prev.id)}` : 'breaks it',
+    wakes: `wakes ${name}`,
+    title: `${cap(name)} wakes`,
+    note: prev ? `${cap(who(prev.id))} is broken · ${note}` : note,
+  };
 }
 
 /** A one-line tip for an Almanac card, from text.json ("Bolt a soaked crowd."). */

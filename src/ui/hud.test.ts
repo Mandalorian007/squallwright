@@ -279,6 +279,50 @@ describe('HUD', () => {
     expect(line).not.toMatch(/houses safe/);
   });
 
+  it('while a preview is armed, the line under End turn is the forecast after it (qa 15)', () => {
+    const rules = createRules(loadContent());
+    const fc = rules.forecastTurn(state);
+    hud.setForecast(fc);
+    const fcLine = () => q('.sw-end__fc')?.textContent ?? '';
+    expect(fcLine()).toMatch(/^If you end now:/);
+    const act = rules
+      .legalActions(state)
+      .find((a) => a.type === 'ability' && rules.previewAction(state, a).summary.kills > 0);
+    if (act?.type !== 'ability') throw new Error('no killing ability in this situation');
+    hud.setSelection({ unit: act.unit, ability: act.ability });
+    const p = rules.previewAction(state, act);
+    hud.showPreview(p);
+    // Never the forecast from before the action; the one the rules give after it.
+    expect(fcLine()).not.toMatch(/^If you end now:/);
+    const after = rules.forecastTurn(p.state).summary.housesHit;
+    expect(fcLine()).toMatch(/^After this \w+: /);
+    expect(fcLine()).toContain(after > 0 ? `${after} house` : 'houses safe');
+    // Let go of the preview and the standing forecast is back.
+    hud.showPreview(null);
+    expect(fcLine()).toMatch(/^If you end now:/);
+  });
+
+  it('marks the moment the Engine wakes with a banner (qa 4)', () => {
+    const t = hud.play(
+      [{ type: 'bossPhase', unit: 'd1', phase: 2, def: 'engine', hp: 6 } as GameEvent],
+      state,
+    );
+    expect(t).toBeGreaterThan(0);
+    const banner = q('.sw-banner');
+    expect(banner?.hasAttribute('data-on')).toBe(true);
+    expect(banner?.textContent).toMatch(/The Engine wakes/);
+    expect(banner?.textContent).toMatch(/The Maelstrom is broken/);
+    hud.update(10);
+    expect(banner?.hasAttribute('data-on')).toBe(false);
+  });
+
+  it('a battle with no run does not claim to be saved (qa 16)', () => {
+    hud.play([{ type: 'battleWon', reason: 'survived' } as GameEvent], state);
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Houses standing');
+    expect(text).not.toMatch(/Saved/);
+  });
+
   it('shows a result panel with glass lost, mending and Continue', () => {
     const b = state.battle;
     if (!b) throw new Error('no battle');

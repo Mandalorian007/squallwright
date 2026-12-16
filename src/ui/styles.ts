@@ -257,7 +257,7 @@ ${PHONE} .sw-read { font-size: 13px; padding: 0 8px; }
 .sw-banner__title { font-family: var(--sw-font-display); font-weight: 900; font-size: 30px; line-height: 1;
   text-transform: uppercase; letter-spacing: 0.02em; }
 .sw-banner__note { font-size: 13px; color: ${MUTED}; }
-.sw-banner[data-step="drowned"] .sw-banner__title { color: var(--sw-signal); }
+.sw-banner[data-step="drowned"] .sw-banner__title, .sw-banner[data-step="phase"] .sw-banner__title { color: var(--sw-signal); }
 .sw-banner[data-step="player"] .sw-banner__title { color: var(--sw-lamp); }
 ${PHONE} .sw-banner { padding: 4px 12px 5px; }
 ${PHONE} .sw-banner__title { font-size: 22px; }

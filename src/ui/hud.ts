@@ -49,7 +49,8 @@ import {
   isBossDef,
   isWright,
   nextCardLine,
-  resultWords,
+  phaseWords,
+  resultPanel,
   stepBanner,
   tagWords,
   tileAt,
@@ -185,6 +186,8 @@ export function bannerSeconds(step: string, speed: 1 | 2): number {
   return Math.max(BANNER_MIN_S, base / speed);
 }
 const STEP_S = 0.4;
+/** The Engine's waking holds longer than a step banner: it is the fight's turning point. */
+const PHASE_BANNER_S = 2.6;
 const HOUSE_S = 0.5;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -282,6 +285,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let busy = false;
   let action: Readout | null = null;
   let forecast: Readout | null = null;
+  /** The end-turn forecast after the previewed action (null: none armed, or it ends the battle). */
+  let actionAfter: Readout | null = null;
   /** The end-turn forecast as handed to setForecast (what action readouts are read against). */
   let forecastNow: Preview | null = null;
   /** The forecast came from our own hoverEndTurn (true) rather than setForecast. */
@@ -649,6 +654,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const b = game?.battle;
     const card = b?.almanac.current ?? null;
     closePanel();
+    const nextLine = nextCardLine(card, b?.almanac.wideNext ?? false, b);
     const content = h(
       'div',
       { class: 'sw-panel' },
@@ -666,13 +672,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       h(
         'p',
         { class: 'sw-alm__fx' },
-        card ? weatherEffect(card) : 'The Almanac draws at the start of each turn.',
+        card
+          ? weatherEffect(card, b, forecastNow?.events)
+          : 'The Almanac draws at the start of each turn.',
       ),
       h('p', { class: 'sw-panel__note' }, WEATHER_WHEN),
       card && weatherTip(card.kind)
         ? h('p', { class: 'sw-panel__note' }, `Tip: ${weatherTip(card.kind)}`)
         : '',
-      h('p', { class: 'sw-panel__note' }, nextCardLine(card, b?.almanac.wideNext ?? false)),
+      nextLine ? h('p', { class: 'sw-panel__note' }, nextLine) : '',
       h(
         'div',
         { class: 'sw-panel__row' },
@@ -839,25 +847,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     mended: number,
   ): void {
     closePanel();
-    const words = resultWords(outcome, reason);
-    let houses = 0;
-    let safe = 0;
-    for (const t of b.tiles) {
-      if (t.kind !== 'house') continue;
-      houses++;
-      if (t.hits === 0) safe++;
-    }
-    const lost = b.stats.housesHit;
-    const left = state.run ? state.run.glass : b.glass;
-    const max = state.run ? state.run.glassMax : b.glassMax;
-    const stat = (dt: string, dd: string, tone?: 'bad') =>
-      [h('dt', {}, dt), h('dd', tone ? { 'data-tone': tone } : {}, dd)] as const;
-    const mendLine =
-      mended > 0
-        ? `${lost === 0 ? 'No house hit: the' : 'The'} glass mends ${mended}.`
-        : outcome === 'won' && lost === 0
-          ? 'No house hit.'
-          : null;
+    const words = resultPanel(outcome, reason, b, state.run, mended);
     const content = h(
       'div',
       { class: 'sw-panel sw-result', 'data-outcome': outcome },
@@ -866,18 +856,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       h(
         'dl',
         { class: 'sw-panel__stats' },
-        ...stat('Glass lost', String(lost), lost > 0 ? 'bad' : undefined),
-        ...stat('Glass left', `${left} / ${max}`),
-        ...stat('Houses saved', `${safe} / ${houses}`),
-        ...stat('Drowned sunk', String(b.stats.kills)),
-        ...stat('Health lost', String(b.stats.wrightDamage)),
+        ...words.stats.flatMap((x) => [
+          h('dt', {}, x.label),
+          h('dd', x.tone ? { 'data-tone': x.tone } : {}, x.value),
+        ]),
       ),
-      mendLine ? h('p', { class: 'sw-panel__good' }, mendLine) : null,
-      h(
-        'p',
-        { class: 'sw-panel__note' },
-        outcome === 'won' ? 'Saved. A good place to stop.' : 'The run ends here.',
-      ),
+      words.good ? h('p', { class: 'sw-panel__good' }, words.good) : null,
+      words.foot ? h('p', { class: 'sw-panel__note' }, words.foot) : null,
       h(
         'div',
         { class: 'sw-panel__row' },
@@ -893,7 +878,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
               },
             },
           },
-          'Continue',
+          words.go,
         ),
         h(
           'button',
@@ -1029,11 +1014,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // Before turn 1 (deploy) there is no card yet: one line says when the first comes.
     text(almName, c ? WEATHER_NAME[c.kind] : 'No card yet');
     text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'First draw at turn 1');
-    text(almFx, c ? weatherEffect(c) : 'The Almanac draws at the start of each turn.');
-    text(almShort, c ? weatherShort(c) : '');
+    // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
+    const fc = forecastNow?.events;
+    text(almFx, c ? weatherEffect(c, b, fc) : 'The Almanac draws at the start of each turn.');
+    text(almShort, c ? weatherShort(c, b, fc) : '');
     show(almShort, !!c);
-    text(almNext, c ? `Next: ${nextCardLine(c, b.almanac.wideNext)}` : '');
-    show(almNext, !!c);
+    // No "Next" on the last turn of a timed battle (qa 14): no card follows it.
+    const next = c ? nextCardLine(c, b.almanac.wideNext, b) : null;
+    text(almNext, next ? `Next: ${next}` : '');
+    show(almNext, !!next);
     attr(
       almanac,
       'aria-label',
@@ -1148,7 +1137,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function renderEnd(): void {
-    const showFc = forecast !== null;
+    // While an action preview is armed, the line under End turn is the forecast after that
+    // action, never the one from before it (qa 15); with none to show, the line is hidden.
+    const fcNow = action ? actionAfter : forecast;
+    const showFc = fcNow !== null;
     if (busy) {
       text(endWord, 'Skip');
       text(endSub, '');
@@ -1179,17 +1171,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       // the forecast rides in the button itself.
       text(
         endSub,
-        portrait() && forecast && playing() && readMode() !== 'forecast'
-          ? forecast.warn
-            ? (forecast.parts[0]?.text ?? '')
+        portrait() && fcNow && playing() && readMode() !== 'forecast'
+          ? fcNow.warn
+            ? (fcNow.parts[0]?.text ?? '')
             : 'Houses safe'
           : '',
       );
       attr(endBtn, 'class', 'sw-hb sw-hb--primary sw-end__btn');
       disable(endBtn, !canEnd());
     }
-    text(endFc, showFc && forecast ? forecast.text : '');
-    flag(endFc, 'warn', !!forecast?.warn);
+    text(endFc, fcNow ? fcNow.text : '');
+    flag(endFc, 'warn', !!fcNow?.warn);
     show(endFc, showFc);
   }
 
@@ -1536,7 +1528,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const what = (a && ABILITY_NAME[a]) || 'move';
     const before = forecastNow;
     const after = before && p.state.battle?.phase === 'player' ? forecastAfter(p) : null;
-    return readPreview(p, false, { what: what.toLowerCase(), before, after });
+    const ctx = { what: what.toLowerCase(), before, after };
+    actionAfter = after ? readPreview(after, true, ctx) : null;
+    return readPreview(p, false, ctx);
   }
 
   // ---- Banner ----
@@ -1555,6 +1549,18 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     flag(banner, 'on', true);
     bannerLeft = bannerSeconds(step.step, speed);
     render(); // the banner is the one message now: the help line steps aside
+  }
+
+  /** "The Engine wakes": the banner for a boss breaking into its next shape. Returns its hold. */
+  function showPhaseBanner(def: string): number {
+    const words = phaseWords(def);
+    text(bannerTitle, words.title);
+    text(bannerNote, words.note);
+    attr(banner, 'data-step', 'phase');
+    flag(banner, 'on', true);
+    bannerLeft = PHASE_BANNER_S;
+    render();
+    return STEP_S;
   }
 
   function hideBanner(): void {
@@ -1578,6 +1584,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       const b = state.battle;
       let result: { outcome: 'won' | 'lost'; reason: string } | null = null;
       let mended = 0;
+      let woke: string | null = null;
       for (const e of events) {
         switch (e.type) {
           case 'step':
@@ -1617,6 +1624,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           case 'battleLost':
             result = { outcome: e.type === 'battleWon' ? 'won' : 'lost', reason: e.reason };
             break;
+          case 'bossPhase':
+            woke = e.def;
+            break;
           case 'rewind':
             ui.toasts.show('Stillwater: the turn runs back.', { duration: 2200 });
             break;
@@ -1624,6 +1634,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             break;
         }
       }
+      // The Engine wakes (qa 4): its banner goes up last, so no step banner in the same batch
+      // covers the turning point.
+      if (woke && !result) t = Math.max(t, showPhaseBanner(woke));
       // After the loop: the run's mending (glassRestored) follows the battle's end event.
       if (result && b) openResult(result.outcome, result.reason, b, state, mended);
       return t;

@@ -4,7 +4,7 @@
  * rules' own result (R-13.3): the HUD counts, it never re-derives.
  */
 import type { GameEvent, Preview, UnitId } from '../rules/types';
-import { isWright, WRIGHT_IDS, WRIGHT_NAME } from './words';
+import { isWright, phaseWords, WRIGHT_IDS, WRIGHT_NAME } from './words';
 
 export type Tone = 'good' | 'bad' | 'plain';
 
@@ -74,18 +74,37 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   const pushedIds = new Set<UnitId>();
   // Units a push reached but could not move (braced, frozen, a boss): the readout says so (C14).
   const held = new Set<UnitId>();
+  // Drowned a push ran into something (qa 13): "1 bumps, takes 1". `struck` took other harm too.
+  const bumped = new Set<UnitId>();
+  const struck = new Set<UnitId>();
+  // A push that met the board edge at once: nothing moved.
+  let edged = false;
+  // The blow that breaks a boss and wakes its next shape (qa 4): the Maelstrom, then the Engine.
+  let phase: Extract<GameEvent, { type: 'bossPhase' }> | null = null;
   for (const e of ev) {
-    if (e.type === 'damage' && !isWright(e.unit) && e.amount > 0) hurt.add(e.unit);
-    else if (e.type === 'death' && e.side === 'drowned') killed.add(e.unit);
+    if (e.type === 'damage' && !isWright(e.unit) && e.amount > 0) {
+      hurt.add(e.unit);
+      if (e.source !== 'bump') struck.add(e.unit);
+    } else if (e.type === 'death' && e.side === 'drowned') killed.add(e.unit);
     else if (e.type === 'eaten' && !isWright(e.unit)) killed.add(e.unit);
     else if (e.type === 'freeze' && !isWright(e.unit)) frozen.add(e.unit);
     else if (e.type === 'pushResisted') held.add(e.unit);
+    else if (e.type === 'bump' && !isWright(e.unit)) bumped.add(e.unit);
+    else if (e.type === 'pushEdge') edged = true;
+    else if (e.type === 'bossPhase') phase = e;
     else if (e.type === 'push' && !pushedIds.has(e.unit)) {
       pushedIds.add(e.unit);
       pushed++;
     }
   }
-  for (const id of killed) hurt.delete(id);
+  for (const id of killed) {
+    hurt.delete(id);
+    bumped.delete(id);
+  }
+  // A bump is its own part; a Drowned that only bumped is not counted under "hurts" as well.
+  for (const id of bumped) if (!struck.has(id)) hurt.delete(id);
+  const woke = phase ? phaseWords(phase.def) : null;
+  if (phase) hurt.delete(phase.unit);
 
   const houses = p.summary.housesHit;
   const houseText =
@@ -99,13 +118,27 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   if (forecast) {
     parts.push(housePart);
   } else {
+    if (woke) {
+      parts.push({ text: woke.breaks, tone: 'good' });
+      parts.push({ text: woke.wakes, tone: 'bad' });
+    }
     if (p.summary.kills > 0) parts.push({ text: `kills ${p.summary.kills}`, tone: 'good' });
     if (hurt.size > 0) parts.push({ text: `hurts ${hurt.size}`, tone: 'good' });
     if (frozen.size > 0) parts.push({ text: `freezes ${frozen.size}`, tone: 'good' });
     if (parts.length === 0 && pushed > 0) {
       parts.push({ text: `moves ${pushed}`, tone: 'plain' });
     }
+    if (bumped.size > 0) {
+      parts.push({
+        text: bumped.size === 1 ? '1 bumps, takes 1' : `${bumped.size} bump, take 1 each`,
+        tone: 'good',
+      });
+    }
     if (held.size > 0) parts.push({ text: `${held.size} won't move`, tone: 'plain' });
+    // A push into the board edge (qa 13): say that nothing happens.
+    if (parts.length === 0 && pushed === 0 && edged && wrightHarm(ev).length === 0) {
+      parts.push({ text: 'nothing moves', tone: 'plain' });
+    }
     parts.push(housePart);
   }
 
@@ -117,15 +150,24 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   if (forecast && p.summary.kills > 0) {
     parts.push({ text: `${plural(p.summary.kills, 'Drowned', 'Drowned')} sink`, tone: 'good' });
   }
+  // Weather and the Drowned's own blows can hurt a Drowned without sinking it (qa 13).
+  if (forecast && hurt.size > 0) parts.push({ text: `${hurt.size} Drowned hurt`, tone: 'good' });
+  if (forecast && woke) parts.push({ text: woke.wakes, tone: 'bad' });
   if (won && !lost) parts.push({ text: 'the battle is won', tone: 'good' });
 
   if (!forecast && ctx && !lost && !won) {
-    const delta = endTurnDelta(ctx.before ?? null, ctx.after ?? null);
-    if (delta) parts.push(delta);
+    parts.push(...endTurnDelta(ctx.before ?? null, ctx.after ?? null));
   }
 
   // With no lead, the first letter goes up; the rest as written.
-  const lead = forecast ? 'If you end now:' : ctx ? `This ${ctx.what}:` : null;
+  // A forecast read with a context is the one after a previewed action (qa 15).
+  const lead = forecast
+    ? ctx
+      ? `After this ${ctx.what}:`
+      : 'If you end now:'
+    : ctx
+      ? `This ${ctx.what}:`
+      : null;
   const first = parts[0];
   if (first && !lead) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
 
@@ -141,21 +183,36 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
 const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
 
 /**
- * The end-turn forecast before and after an action, as one part: "end turn: houses hit 2 → 0".
- * Null when both are calm (no house hit, not lost) or either is missing.
+ * The end-turn forecast before and after an action: "end turn: houses hit 2 → 0 · Wren takes 2".
+ * Houses are left out when both forecasts are calm. A wright the turn's end would hurt after the
+ * action is always named (qa 3: a move into a marked tile must say so before it is made), and
+ * one the action gets out of harm reads "Wren safe". Empty when either forecast is missing.
  */
-function endTurnDelta(before: Preview | null, after: Preview | null): ReadoutPart | null {
-  if (!before || !after) return null;
+export function endTurnDelta(before: Preview | null, after: Preview | null): ReadoutPart[] {
+  if (!before || !after) return [];
+  if (isLost(after)) return [{ text: 'end turn: the battle is lost', tone: 'bad' }];
+  const out: ReadoutPart[] = [];
   const b = before.summary.housesHit;
   const a = after.summary.housesHit;
-  if (isLost(after)) return { text: 'end turn: the battle is lost', tone: 'bad' };
   if (isLost(before)) {
-    return {
-      text: `end turn: no longer lost, ${a > 0 ? `${plural(a, 'house')} hit` : 'houses safe'}`,
+    out.push({
+      text: `no longer lost, ${a > 0 ? `${plural(a, 'house')} hit` : 'houses safe'}`,
       tone: 'good',
-    };
+    });
+  } else if (a === b) {
+    if (a > 0) out.push({ text: `still ${plural(a, 'house')} hit`, tone: 'bad' });
+  } else {
+    out.push({ text: `houses hit ${b} → ${a}`, tone: a < b ? 'good' : 'bad' });
   }
-  if (a === 0 && b === 0 && !isLost(before)) return null;
-  if (a === b) return { text: `end turn: still ${plural(a, 'house')} hit`, tone: 'bad' };
-  return { text: `end turn: houses hit ${b} → ${a}`, tone: a < b ? 'good' : 'bad' };
+  const was = wrightHarm(before.events);
+  const will = wrightHarm(after.events);
+  for (const id of WRIGHT_IDS) {
+    const name = WRIGHT_NAME[id];
+    const w = will.find((x) => x.id === id);
+    if (w) out.push({ text: w.down ? `${name} down` : `${name} takes ${w.lost}`, tone: 'bad' });
+    else if (was.some((x) => x.id === id)) out.push({ text: `${name} safe`, tone: 'good' });
+  }
+  const first = out[0];
+  if (first) first.text = `end turn: ${first.text}`;
+  return out;
 }

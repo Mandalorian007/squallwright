@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { GameEvent, GameState, Preview } from '../rules/types';
-import { readPreview } from './readout';
+import { loadContent, setupForMap } from '../content';
+import { createRules } from '../rules';
+import type { Action, AlmanacCard, GameEvent, GameState, Preview } from '../rules/types';
+import { endTurnDelta, readPreview } from './readout';
 
 const state = { version: 1, run: null, battle: null } as unknown as GameState;
 const prev = (events: GameEvent[], housesHit = 0, kills = 0): Preview => ({
@@ -144,5 +146,135 @@ describe('readPreview', () => {
         'This bolt: kills 2 · no house hit',
       );
     });
+  });
+});
+
+describe('pushes that go nowhere (qa 13)', () => {
+  it('a push into the board edge says nothing moves', () => {
+    const r = readPreview(
+      prev([{ type: 'pushEdge', unit: 'B1', at: { x: 0, y: 2 }, dir: 'W' }] as GameEvent[]),
+      false,
+      { what: 'gust' },
+    );
+    expect(r.text).toBe('This gust: nothing moves · no house hit');
+  });
+
+  it('a push into a rock says the Drowned bumps and takes 1, once', () => {
+    const bump = {
+      type: 'bump',
+      unit: 'B1',
+      at: { x: 2, y: 2 },
+      dir: 'E',
+      into: { kind: 'tile', tile: 'rock', at: { x: 3, y: 2 } },
+    } as GameEvent;
+    const r = readPreview(prev([bump, { ...dmg('B1', 1), source: 'bump' } as GameEvent]), false, {
+      what: 'gust',
+    });
+    expect(r.text).toBe('This gust: 1 bumps, takes 1 · no house hit');
+    expect(r.text).not.toMatch(/hurts/);
+  });
+
+  it('a Drowned that only bumped still counts as hurt in the end-turn forecast', () => {
+    const r = readPreview(prev([{ ...dmg('B1', 1), source: 'bump' } as GameEvent]), true);
+    expect(r.text).toBe('If you end now: houses safe · 1 Drowned hurt');
+  });
+});
+
+describe('end-turn harm to the wrights in an action readout (qa 3)', () => {
+  const down = (unit: string): GameEvent => ({ type: 'wrightDown', unit }) as GameEvent;
+
+  it('names a wright the turn would hurt after the action, changed or not', () => {
+    const parts = endTurnDelta(prev([]), prev([dmg('wren', 2)]));
+    expect(parts).toEqual([{ text: 'end turn: Wren takes 2', tone: 'bad' }]);
+    const same = endTurnDelta(prev([dmg('wren', 2)]), prev([dmg('wren', 2)]));
+    expect(same.map((p) => p.text)).toEqual(['end turn: Wren takes 2']);
+  });
+
+  it('says down, and safe when the action gets a wright out of harm', () => {
+    expect(endTurnDelta(prev([]), prev([down('osric')])).map((p) => p.text)).toEqual([
+      'end turn: Osric down',
+    ]);
+    expect(endTurnDelta(prev([down('osric')]), prev([]))).toEqual([
+      { text: 'end turn: Osric safe', tone: 'good' },
+    ]);
+  });
+
+  it('follows the houses in one clause', () => {
+    const r = readPreview(prev([]), false, {
+      what: 'move',
+      before: prev([hit(), hit()], 2),
+      after: prev([hit(), dmg('hesper', 1)], 1),
+    });
+    expect(r.text).toBe('This move: no house hit · end turn: houses hit 2 → 1 · Hesper takes 1');
+  });
+
+  it('the forecast after an action leads "After this move:" (qa 15)', () => {
+    const r = readPreview(prev([down('wren')]), true, { what: 'move' });
+    expect(r.text).toBe('After this move: houses safe · Wren down');
+  });
+});
+
+describe('the real rules on the-eye', () => {
+  const content = loadContent();
+  const rules = createRules(content);
+  const calm: AlmanacCard = {
+    kind: 'calm',
+    wide: false,
+    axis: null,
+    bands: [],
+    dir: null,
+    marks: [],
+    hide: 0,
+  };
+  /** The final at the player's first turn, with a calm card and Wren beside the ring. */
+  const eye = (hp?: number): GameState => {
+    const battle = rules.newBattle(setupForMap(content, 'the-eye', { seed: 'words3' }));
+    const s = rules.applyAction({ version: 1, run: null, battle }, { type: 'confirmDeploy' }).state;
+    const b = s.battle!;
+    b.almanac.current = calm;
+    const wren = b.units.find((u) => u.id === 'wren')!;
+    wren.x = 1;
+    wren.y = 3;
+    if (hp) b.units.find((u) => u.def === 'maelstrom')!.hp = hp;
+    return s;
+  };
+  const read = (s: GameState, a: Action, what: string) => {
+    const before = rules.forecastTurn(s);
+    const p = rules.previewAction(s, a);
+    const after = rules.forecastTurn(p.state);
+    const r = readPreview(p, false, { what, before, after });
+    // Preview equals result: the turn the words promise is the turn the rules resolve.
+    const done = rules.applyAction(rules.applyAction(s, a).state, { type: 'endTurn' });
+    return { r, after, done };
+  };
+
+  it("a move into the Maelstrom's ring says who goes down (qa 3)", () => {
+    const s = eye();
+    const a: Action = { type: 'move', unit: 'wren', x: 2, y: 3 };
+    expect(rules.legalActions(s)).toContainEqual(a);
+    const { r, after, done } = read(s, a, 'move');
+    expect(r.text).toBe('This move: no house hit · end turn: Wren down');
+    expect(r.parts.at(-1)?.tone).toBe('bad');
+    expect(readPreview(after, true, { what: 'move' }).text).toMatch(
+      /^After this move: .*Wren down/,
+    );
+    expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'wren')).toBe(true);
+  });
+
+  it('a move that stays clear of the ring adds nothing', () => {
+    const s = eye();
+    const { r } = read(s, { type: 'move', unit: 'wren', x: 0, y: 4 }, 'move');
+    expect(r.text).toBe('This move: no house hit');
+  });
+
+  it('the bolt that breaks the Maelstrom says it wakes the Engine (qa 4)', () => {
+    const s = eye(1);
+    const a = rules
+      .legalActions(s)
+      .find((x) => x.type === 'ability' && x.unit === 'wren' && x.x === 3 && x.y === 3)!;
+    const { r, done } = read(s, a, 'bolt');
+    expect(r.text).toMatch(/^This bolt: breaks the Maelstrom · wakes the Engine · no house hit/);
+    expect(r.text).not.toMatch(/hurts/);
+    expect(done.state.battle?.units.some((u) => u.def === 'engine')).toBe(true);
   });
 });
