@@ -1,0 +1,88 @@
+{
+  "id": "sea-wall",
+  "name": "Sea Wall",
+  "region": "gale-cliffs",
+  "kind": "battle",
+  "rows": [
+    "ggggggcc",
+    "grgggghc",
+    "gggggggc",
+    "ghgggrcc",
+    "ggggggcc",
+    "gggggghc",
+    "gghggggc",
+    "gggggccc"
+  ],
+  "deploy": [
+    {
+      "x": 3,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 5
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 2,
+      "y": 4
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 5
+    },
+    {
+      "x": 0,
+      "y": 7
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 2,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 0,
+      "y": 4
+    }
+  ],
+  "spawnSchedule": [0, 1, 0, 0],
+  "turnLimit": 5,
+  "blurb": "The old sea wall is gone. On the east side the cliff drops straight to the bay.",
+  "teaches": "The whole east side is cliff and the houses sit on the edge. Push or gust the Drowned east and they fall; a wright on the edge in an east wind falls too."
+}
