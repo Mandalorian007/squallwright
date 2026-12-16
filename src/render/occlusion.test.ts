@@ -104,6 +104,37 @@ describe('occlusion', () => {
     expect(o.unitFade[1]).toBe(0);
   });
 
+  it('ghosts a wright standing in front of another wright while idle, never the picked one (glyph9)', () => {
+    // Wren at (0,6) and Osric at (1,7): the same screen column, Osric in front (critic8).
+    const m = board([]);
+    unit(m, 'wren', 0, 6, 'wright');
+    unit(m, 'osric', 1, 7, 'wright');
+    unit(m, 'b', 5, 2, 'drowned');
+    const o = new Occlusion(m, boardQuery(m));
+    settle(o);
+    expect(o.unitFade[1]).toBe(1);
+    expect(o.unitFade[0]).toBe(0);
+    // Picking Osric: he never fades.
+    o.keepSelf = 'osric';
+    settle(o);
+    expect(o.unitFade[1]).toBe(0);
+    o.keepSelf = 'wren';
+    settle(o);
+    expect(o.unitFade[1]).toBe(1);
+    // Armed or previewing: polish7's subjects rule alone (Wren is no subject here).
+    o.keepSelf = null;
+    o.keepTiles = [{ x: 5, y: 5 }];
+    settle(o);
+    expect(o.unitFade[1]).toBe(0);
+    // A Drowned never fades for an idle wright.
+    const d = board([]);
+    unit(d, 'wren', 0, 6, 'wright');
+    unit(d, 'crab', 1, 7, 'drowned');
+    const o2 = new Occlusion(d, boardQuery(d));
+    settle(o2);
+    expect(o2.unitFade[1]).toBe(0);
+  });
+
   it('fades a unit in front of an empty tile the armed ability can target', () => {
     const m = board([]);
     unit(m, 'w', 4, 4, 'wright');
