@@ -1,4 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import {
+  contrast as a11yContrast,
+  deltaE as a11yDeltaE,
+  lab as a11yLab,
+  CVDS,
+  type Cvd,
+  over,
+  simulate,
+} from './a11y/colour';
 import { linearRgb, PALETTE, WRIGHT_PALETTE } from './palette';
 
 /** CIE L*a*b* (D65) of a hex colour, for perceptual distances. */
@@ -91,5 +100,79 @@ describe('wright colours (three lights only)', () => {
   it('are legible on the slate HUD panels (WCAG AA, 4.5:1)', () => {
     for (const [id, hex] of WRIGHTS)
       expect(contrast(hex, PALETTE.slate), id).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+/**
+ * Colour-vision deficiency (docs/workstreams/a11y.md): the three lights must stay apart from each
+ * other and from the ground under protanopia, deuteranopia and tritanopia (Machado 2009). Under
+ * red–green deficiency signal and lamp share a hue (both read as yellows), so they lean on
+ * lightness: these floors pin today's separation so a palette tweak can't quietly erase it.
+ */
+describe('lights under colour-vision deficiency', () => {
+  const sim = (c: string, cvd: Cvd) => simulate(c, cvd);
+  const ground = [PALETTE.moss, PALETTE.tide, PALETTE.slate, PALETTE.deepSea];
+
+  it('keep signal, lamp and charge apart (ΔE ≥ 18)', () => {
+    const pairs = [
+      ['signal', 'lamp'],
+      ['signal', 'charge'],
+      ['lamp', 'charge'],
+    ] as const;
+    for (const cvd of CVDS)
+      for (const [a, b] of pairs)
+        expect(
+          a11yDeltaE(sim(PALETTE[a], cvd), sim(PALETTE[b], cvd)),
+          `${a}/${b} ${cvd}`,
+        ).toBeGreaterThanOrEqual(18);
+  });
+
+  it('keep every light off the ground (ΔE ≥ 30)', () => {
+    for (const cvd of CVDS)
+      for (const light of [PALETTE.signal, PALETTE.lamp, PALETTE.charge, PALETTE.rime])
+        for (const g of ground)
+          expect(
+            a11yDeltaE(sim(light, cvd), sim(g, cvd)),
+            `${light} on ${g} ${cvd}`,
+          ).toBeGreaterThanOrEqual(30);
+  });
+
+  it('separate signal from lamp by lightness when hue collapses (ΔL* ≥ 15)', () => {
+    for (const cvd of ['protanopia', 'deuteranopia'] as const) {
+      const dl = Math.abs(
+        a11yLab(sim(PALETTE.lamp, cvd))[0] - a11yLab(sim(PALETTE.signal, cvd))[0],
+      );
+      expect(dl, cvd).toBeGreaterThanOrEqual(15);
+    }
+  });
+});
+
+/** HUD text on its card ground (src/ui/styles.ts CARD_BG over the deep sea): WCAG AA 4.5:1. */
+describe('HUD text contrast', () => {
+  const card = over('rgba(12, 24, 25, 0.9)', PALETTE.deepSea);
+  const muted = 'rgba(221, 210, 179, 0.72)';
+
+  it('passes AA for every text colour on the card and on slate buttons', () => {
+    const texts = {
+      bone: PALETTE.bone,
+      whitewash: PALETTE.whitewash,
+      lamp: PALETTE.lamp,
+      signal: PALETTE.signal,
+      rime: PALETTE.rime,
+      ...WRIGHT_PALETTE,
+    };
+    for (const [id, c] of Object.entries(texts)) {
+      expect(a11yContrast(c, card), `${id} on card`).toBeGreaterThanOrEqual(4.5);
+      // Signal text lives on the card only (banner, intent lines): on slate it is 4.45:1.
+      if (id !== 'signal')
+        expect(a11yContrast(c, PALETTE.slate), `${id} on slate`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(a11yContrast(over(muted, card), card)).toBeGreaterThanOrEqual(4.5);
+    expect(a11yContrast(over(muted, PALETTE.slate), PALETTE.slate)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps button labels on lamp and bone fills legible (outline text)', () => {
+    expect(a11yContrast(PALETTE.outline, PALETTE.bone)).toBeGreaterThanOrEqual(4.5);
+    expect(a11yContrast(PALETTE.outline, PALETTE.lamp)).toBeGreaterThanOrEqual(4.5);
   });
 });
