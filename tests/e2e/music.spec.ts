@@ -236,10 +236,19 @@ test.describe('music', () => {
         const p = (await import(`/src/audio/${'preview'}.ts`)) as PreviewModule;
         return p.wholeStemTask(id as 'dredger');
       }, id);
-    // The board's own frames at 4x, with no music: the baseline.
+    // The board's own frames at 4x, with no music: the baseline. Frame gaps come in whole display
+    // frames (16.7 ms), and on a shared machine one 3 s sample moves by a frame or two from run
+    // to run, so the baseline is sampled again beside each boss theme and the bound allows one
+    // display frame over it.
+    const FRAME = 1000 / 60;
+    const silence = async () => {
+      await page.getByTestId('theme-stop').click();
+      await expect.poll(async () => (await stats()).theme, { timeout: 30_000 }).toBeNull();
+      return p95(await frames(3000));
+    };
     const i0 = await work();
     const it0 = Date.now();
-    const idle = p95(await frames(3000));
+    let idle = p95(await frames(3000));
     const idleRate = ((await work()) - i0) / (Date.now() - it0);
     const lines = [
       `idle p95 ${idle.toFixed(0)} ms at 4x, board work ${(idleRate * 100).toFixed(0)}% of the time`,
@@ -253,6 +262,7 @@ test.describe('music', () => {
       const r = await measure(region);
       const b = await measure(boss);
       const old = await wholeTask(boss);
+      idle = Math.max(idle, await silence());
       for (const [id, m] of [
         [region, r],
         [boss, b],
@@ -263,7 +273,7 @@ test.describe('music', () => {
         );
       lines.push(`${boss}: one whole stem render (the old way) was a ${old.toFixed(0)} ms task`);
       // Playing a theme is buffer playback: no cost over the board's own frames.
-      expect.soft(b.play, boss).toBeLessThanOrEqual(idle * 1.25 + 8);
+      expect.soft(b.play, boss).toBeLessThanOrEqual(idle * 1.25 + FRAME);
       // Rendering is chunked: its longest task is well under the old whole-stem one, measured
       // moments apart under the same load (a ratio, so the machine's load cancels).
       expect.soft(b.task, boss).toBeLessThan(old * 0.5);
@@ -273,6 +283,7 @@ test.describe('music', () => {
       // phone (the old theme plays on meanwhile); the boss is also prepared on the reward screen.
       expect.soft(b.busy, boss).toBeLessThan(3000);
     }
+    lines.push(`idle p95 over the run ${idle.toFixed(0)} ms`);
     console.log(lines.join('\n'));
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   });
