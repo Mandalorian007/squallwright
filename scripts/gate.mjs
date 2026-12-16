@@ -114,7 +114,7 @@ async function check() {
     console.log(
       `\ngate: check ${code === 0 ? 'passed' : 'FAILED'} in ${s.toFixed(0)} s; its output:`,
     );
-    process.stdout.write(out.replace(/^/gm, '  check | '));
+    process.stdout.write(`${out.trimEnd().replace(/^/gm, '  check | ')}\n`);
   }
   results.push({
     name: 'check',
