@@ -31,8 +31,9 @@
 // (tests/perf) is low, and becomes normal after LOW_AGES_MINUTES of waiting so it is never
 // starved.
 //
-// Two slots (E2E_LOCK_SLOTS=2): a shared run, one that names its spec files and none of them a
-// timing spec (perf, music, a11y and the like), may run beside one other shared run: the first
+// Two slots (the default; E2E_LOCK_SLOTS=1 turns it off): a shared run, one that names its
+// spec files and none of them a timing spec (perf, music, a11y and the like), may run beside
+// one other shared run: the first
 // holds the lock file, the second <lock file>.2. Everything else (the gate, a whole suite, a
 // timing spec, Graveward, any older copy of this script) still has the machine alone: it waits
 // for the second slot to drain after it takes the first, and no shared run joins it. A holder
@@ -45,7 +46,7 @@
 //   E2E_LOCK_FILE          the lock file (default <tmpdir>/graveward-e2e.lock, shared, D-008)
 //   E2E_LOCK_WAIT_MINUTES  the longest a run waits for its turn (default 40)
 //   E2E_LOCK_STALE_MINUTES a held lock older than this is stale (default 45)
-//   E2E_LOCK_SLOTS         1 (default) or 2: let two shared runs at once (see Two slots)
+//   E2E_LOCK_SLOTS         2 (default): two shared runs at once (see Two slots); 1: one run
 //   E2E_LOCK_SHARE         1 or 0: force this run shared or alone (default: from its specs)
 //   E2E_LOCK_PRIORITY      high, normal or low (default: see Priority above)
 //   E2E_LOCK_OWNER         a pid whose lock counts as ours (set by `run` and the gate for the
@@ -85,8 +86,12 @@ export const STALE_MINUTES = minutesEnv('E2E_LOCK_STALE_MINUTES', 45);
 const HALF_WRITTEN_MS = 10_000;
 /** A low-priority waiter counts as normal after this long, so it is never starved. */
 export const LOW_AGES_MINUTES = 15;
-/** Browser runs at once: 1, or 2 when two functional runs may share the machine. */
-export const SLOTS = Number(process.env.E2E_LOCK_SLOTS) === 2 ? 2 : 1;
+/**
+ * Browser runs at once: 2, so two functional runs may share the machine (gatespeed measured
+ * two battle+hud+hud4 runs side by side three times: 6 of 6 green, 40 s each against 34 s
+ * alone), or 1 (E2E_LOCK_SLOTS=1) for one run at a time.
+ */
+export const SLOTS = Number(process.env.E2E_LOCK_SLOTS) === 1 ? 1 : 2;
 /** Specs that measure time or frames: a run that includes one needs the machine alone. */
 const TIMING_SPEC = /perf|music|a11y|fps|frame|timing|soak/;
 
