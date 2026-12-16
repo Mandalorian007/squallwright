@@ -14,6 +14,8 @@
  *   E2E_SKIP_BUILD=1 pnpm test:e2e     reuse the dist/ already built
  *   E2E_NO_LOCK=1                      skip the lock (CI only: the machine is the run's own)
  *   E2E_CHROMIUM_ARGS="--flag …"       replace the WebGPU launch flags
+ *   E2E_WORKERS=<n>                    workers (default 4 here, 1 on CI)
+ *   E2E_SHOTS=0                        no screenshots for humans (the gate sets it)
  *
  * The machine lock is shared with Graveward (scripts/e2e-lock.mjs, D-008), so the two games'
  * suites queue behind each other too.
@@ -50,9 +52,10 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   timeout: 30_000,
   expect: { timeout: 10_000 },
+  // The dev server is warmed before the workers start (tests/e2e/global-setup.ts).
+  globalSetup: './tests/e2e/global-setup.ts',
   fullyParallel: true,
-  // Many lanes (and sibling games) share this machine: two workers keep the clock honest.
-  workers: isCI ? 1 : 2,
+  workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : isCI ? 1 : 4,
   forbidOnly: isCI,
   retries: 0,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
