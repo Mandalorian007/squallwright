@@ -56,6 +56,7 @@ function setup(
     upgrades?: UpgradeId[];
     card?: AlmanacCard;
     glass?: number;
+    deck?: BattleSetup['deck'];
   } = {},
 ): GameState {
   const s: BattleSetup = {
@@ -64,7 +65,7 @@ function setup(
     glass: o.glass ?? 7,
     glassMax: 7,
     upgrades: o.upgrades ?? [],
-    deck: [{ kind: 'calm', count: 4 }],
+    deck: o.deck ?? [{ kind: 'calm', count: 4 }],
     enemyPool: [{ def: 'beetle', weight: 1 }],
     start: { turn: o.turn ?? 1, units, spawns: [], card: o.card ?? calm },
   };
@@ -265,6 +266,70 @@ describe('bosses and win paths', () => {
     const end = play(s, [{ type: 'endTurn' }]);
     expect(end.state.battle!.result).toMatchObject({ outcome: 'lost', reason: 'wrightsDown' });
     expect(rules.legalActions(end.state)).toEqual([]);
+  });
+});
+
+describe('the Almanac', () => {
+  it('Fog hides spawn marks: not announced, not forecast, but they still surface', () => {
+    const map: MapDef = {
+      ...board(OPEN),
+      deploy: [
+        { x: 1, y: 5 },
+        { x: 3, y: 5 },
+        { x: 5, y: 5 },
+      ],
+      spawnZone: [0, 1, 2, 3, 4, 5].map((x) => ({ x, y: 0 })),
+      spawnSchedule: [3, 0, 0, 0, 0],
+    };
+    const s0: GameState = {
+      version: 1,
+      run: null,
+      battle: rules.newBattle({
+        map,
+        seed: 'fog',
+        glass: 7,
+        glassMax: 7,
+        upgrades: [],
+        deck: [{ kind: 'fog', count: 4 }],
+        enemyPool: [{ def: 'beetle', weight: 1 }],
+      }),
+    };
+    const { state, events } = play(s0, [{ type: 'confirmDeploy' }]);
+    const b = state.battle!;
+    expect(b.almanac.current).toMatchObject({ kind: 'fog', wide: false, hide: 1 });
+    expect(b.spawns).toHaveLength(3);
+    const hidden = b.spawns.filter((m) => m.hidden);
+    expect(hidden).toHaveLength(1);
+    const marked = events.find((e) => e.type === 'spawnMarked');
+    expect(marked?.type === 'spawnMarked' && marked.marks).toEqual(
+      b.spawns.filter((m) => !m.hidden),
+    );
+    // The forecast surfaces only the visible marks; the real turn surfaces all three.
+    const surfaced = (ev: GameEvent[]) =>
+      ev.flatMap((e) => (e.type === 'surface' ? [`${e.at.x},${e.at.y}`] : [])).sort();
+    const forecast = surfaced(rules.forecastTurn(state).events);
+    const real = surfaced(play(state, [{ type: 'endTurn' }]).events);
+    const h = `${hidden[0]!.x},${hidden[0]!.y}`;
+    expect(forecast).not.toContain(h);
+    expect(real).toContain(h);
+    expect(real).toEqual([...forecast, h].sort());
+  });
+
+  it('Calm makes the next card wide (two bands), and only the next one', () => {
+    const s = setup([wren(0, 5), osric(2, 5), hesper(4, 5)], {
+      deck: [{ kind: 'rain', count: 4 }],
+    });
+    const t1 = play(s, [{ type: 'endTurn' }]);
+    expect(t1.events).toContainEqual({ type: 'calm', wideNext: true });
+    const wide = t1.state.battle!.almanac.current!;
+    expect(wide).toMatchObject({ kind: 'rain', wide: true });
+    expect(wide.bands).toHaveLength(2);
+    expect(Math.abs(wide.bands[0]! - wide.bands[1]!)).toBe(1);
+    const t2 = play(t1.state, [{ type: 'endTurn' }]);
+    const wet = t2.events.find((e) => e.type === 'wet');
+    expect(wet?.type === 'wet' && wet.tiles.length).toBe(12); // two 6-tile rows or columns
+    expect(t2.state.battle!.almanac.current).toMatchObject({ kind: 'rain', wide: false });
+    expect(t2.state.battle!.almanac.current!.bands).toHaveLength(1);
   });
 });
 

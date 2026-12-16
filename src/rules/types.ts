@@ -170,7 +170,7 @@ export interface BattleStats {
   kills: number;
   /** House hits = glass lost this battle. */
   housesHit: number;
-  /** HP lost by wrights (a wright eaten or fallen counts its remaining HP). */
+  /** HP lost by wrights: the sum of `damage` event amounts on wrights only (D-019, PD-2). */
   wrightDamage: number;
   wrightsDown: number;
 }

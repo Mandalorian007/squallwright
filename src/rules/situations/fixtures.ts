@@ -557,8 +557,8 @@ const sit5: Situation = {
         events: [
           died('B2'),
           { type: 'freeze', unit: 'P', cause: 'rime' },
+          house(1, 4), // B1 (order 1) acts before P (order 3), R-10.6
           { type: 'attackSkipped', unit: 'P', reason: 'frozen' },
-          house(1, 4),
         ],
       },
     },
@@ -634,7 +634,8 @@ const sit6: Situation = {
           { id: 'hesper', alive: true, hp: 1 },
           { id: 'P', alive: true, hp: 2 },
         ],
-        events: [died('B1'), died('B3'), house(2, 4)],
+        // Deaths in chain reach order (R-7 step 5): E before W, so B3 then B1.
+        events: [died('B3'), died('B1'), house(2, 4)],
       },
     },
     {
@@ -651,7 +652,7 @@ const sit6: Situation = {
           { id: 'P', alive: true, hp: 2 },
           { id: 'hesper', alive: true, hp: 3 },
         ],
-        events: [died('B1'), died('B3'), { type: 'attackSkipped', unit: 'P', reason: 'frozen' }],
+        events: [died('B3'), died('B1'), { type: 'attackSkipped', unit: 'P', reason: 'frozen' }],
       },
     },
     {
@@ -668,7 +669,8 @@ const sit6: Situation = {
           { id: 'P', alive: false },
           { id: 'hesper', alive: true, hp: 3 },
         ],
-        events: [pushed('P', at(2, 2), at(2, 3), 'S'), died('B1'), died('P'), died('B3')],
+        // Reach order: P at (2,3) is depth 1, then B3 (5,3) at depth 2, then B1 (0,3) at depth 3.
+        events: [pushed('P', at(2, 2), at(2, 3), 'S'), died('P'), died('B3'), died('B1')],
       },
     },
   ],
