@@ -581,7 +581,7 @@ const ATTACK_KEYS: Record<string, readonly string[]> = {
 /** Optional attack keys (bosses lane, R-12.x proposals): the Choir's frost, the Anchor's drag. */
 const ATTACK_OPTIONAL: Record<string, readonly string[]> = {
   flood: ['frost'],
-  line: ['drag'],
+  line: ['drag', 'both'],
 };
 
 function checkUnit(c: Check, id: string, v: unknown): void {
@@ -633,6 +633,10 @@ function checkUnit(c: Check, id: string, v: unknown): void {
         c.int(atk.damage, `${q}.damage`, 0);
         c.bool(atk.dig, `${q}.dig`);
         if (atk.drag !== undefined) c.int(atk.drag, `${q}.drag`, 0, BOARD);
+        // `both` (bosstune): a chain thrown both ways along one axis; it needs `drag`.
+        if (atk.both !== undefined && c.bool(atk.both, `${q}.both`))
+          if (atk.both === true && atk.drag === undefined)
+            c.fail(`${q}.both`, 'only a dragging chain is thrown both ways');
         break;
       case 'strikes':
         c.int(atk.count, `${q}.count`, 1);
@@ -727,7 +731,8 @@ const MAP_KEYS = [
 ] as const;
 
 function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
-  c.keys(m, p, MAP_KEYS, ['enemyPool', 'deck', 'dev']);
+  // `spawnCycle` and `spawnCap` (bosstune): finer spawn knobs for boss and final maps.
+  c.keys(m, p, MAP_KEYS, ['enemyPool', 'deck', 'dev', 'spawnCycle', 'spawnCap']);
   c.label(m.name, `${p}.name`);
   c.str(m.region, `${p}.region`);
   c.oneOf(m.kind, `${p}.kind`, ['battle', 'boss', 'final'] as const);
@@ -837,7 +842,20 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
   sched?.forEach((n, i) => {
     c.int(n, `${p}.spawnSchedule[${i}]`, 0, BOARD);
   });
-  const most = sched ? Math.max(0, ...sched.filter((n): n is number => typeof n === 'number')) : 0;
+  let cycle: unknown[] | null = null;
+  if (m.spawnCycle !== undefined) {
+    cycle = c.arr(m.spawnCycle, `${p}.spawnCycle`);
+    cycle?.forEach((n, i) => {
+      c.int(n, `${p}.spawnCycle[${i}]`, 0, BOARD);
+    });
+    if (cycle && cycle.length === 0) c.fail(`${p}.spawnCycle`, 'needs at least 1 entry');
+    if (m.kind === 'battle') c.fail(`${p}.spawnCycle`, 'only boss and final maps repeat a cycle');
+  }
+  if (m.spawnCap !== undefined) c.int(m.spawnCap, `${p}.spawnCap`, 0, BOARD * BOARD);
+  const most = Math.max(
+    0,
+    ...[...(sched ?? []), ...(cycle ?? [])].filter((n): n is number => typeof n === 'number'),
+  );
   if (most > zone.length)
     c.fail(`${p}.spawnZone`, `has ${zone.length} tiles but a turn marks ${most}`);
   if (m.kind === 'battle') {

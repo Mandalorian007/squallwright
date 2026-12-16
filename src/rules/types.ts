@@ -113,9 +113,19 @@ export type Intent =
    * the unit; a size-2 unit's line runs from its edge on the side it faces, along its top row or
    * left column). `dig` turns ground in the line to water (Dredger). `drag` (the Anchor's chain):
    * the line catches only the first unit or house on it; a house is hit, a unit takes `damage` and
-   * is dragged `drag` tiles back toward the Anchor (R-6, cause `drag`).
+   * is dragged `drag` tiles back toward the Anchor (R-6, cause `drag`). `both` (bosstune, R-12.2x
+   * amendment): the line also runs the opposite way, from the other edge along the same row or
+   * column; `dir`'s chain resolves first, then the opposite one.
    */
-  | { kind: 'line'; dir: Dir; length: number; damage: number; dig: boolean; drag?: number }
+  | {
+      kind: 'line';
+      dir: Dir;
+      length: number;
+      damage: number;
+      dig: boolean;
+      drag?: number;
+      both?: boolean;
+    }
   /** Lightning strikes on fixed tiles (the Engine). Each strike chains (R-7). */
   | { kind: 'strikes'; tiles: Coord[]; damage: number };
 
@@ -200,8 +210,15 @@ export interface BattleState {
   spawnZone: Coord[];
   /** Spawn marks for this turn's surface phase. */
   spawns: SpawnMark[];
-  /** Marks to place per turn; index turn-1. Missing index => last entry (boss) or 0. */
+  /**
+   * Marks to place per turn; index turn-1. Missing index => the `spawnCycle` if any, else the
+   * last entry (boss) or 0.
+   */
   spawnSchedule: number[];
+  /** After the schedule runs out, repeat this cycle instead of the last entry (bosstune). */
+  spawnCycle?: number[];
+  /** No more marks while this many non-boss Drowned and marks are on the board (bosstune). */
+  spawnCap?: number;
   /** Region enemy pool for surfacing. */
   enemyPool: { def: UnitDefId; weight: number }[];
   /** 1-based. */
@@ -441,8 +458,11 @@ export type AttackDef =
   /** `frost`: the Choir sings flood on odd turns and frost on even turns (R-12.x proposal). */
   | { kind: 'flood'; size: 2; reach: number; frost?: boolean }
   | { kind: 'pull' }
-  /** `drag`: the Anchor's chain catches the first thing on the line and drags it (R-12.x). */
-  | { kind: 'line'; length: number; damage: number; dig: boolean; drag?: number }
+  /**
+   * `drag`: the Anchor's chain catches the first thing on the line and drags it (R-12.x).
+   * `both`: it throws the chain both ways along one axis (bosstune, R-12.2x amendment).
+   */
+  | { kind: 'line'; length: number; damage: number; dig: boolean; drag?: number; both?: boolean }
   | { kind: 'strikes'; count: number; damage: number }
   | { kind: 'none' };
 
@@ -516,6 +536,17 @@ export interface MapDef {
   units: { def: UnitDefId; x: number; y: number }[];
   /** Spawn marks per turn, index turn-1. */
   spawnSchedule: number[];
+  /**
+   * Boss and final maps: once `spawnSchedule` runs out, repeat this cycle (index (turn - 1 -
+   * schedule length) mod cycle length) instead of the schedule's last entry. `[0, 1]` is a
+   * Drowned every other turn. Bosstune, additive.
+   */
+  spawnCycle?: number[];
+  /**
+   * At most this many non-boss Drowned (living, plus marks already placed) at once: a turn places
+   * only as many marks as fit under the cap. Bosstune, additive.
+   */
+  spawnCap?: number;
   /** 5 for regular battles, 0 for boss/final. */
   turnLimit: number;
   /** Overrides the region's spawn table for this map (D-015). */

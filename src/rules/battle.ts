@@ -120,6 +120,8 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     spawnZone: map.spawnZone.map((p) => ({ x: p.x, y: p.y })),
     spawns: [],
     spawnSchedule: map.spawnSchedule.slice(),
+    ...(map.spawnCycle ? { spawnCycle: map.spawnCycle.slice() } : {}),
+    ...(map.spawnCap !== undefined ? { spawnCap: map.spawnCap } : {}),
     enemyPool: (setup.enemyPool ?? map.enemyPool ?? region?.enemyPool ?? []).map((e) => ({ ...e })),
     turn: 1,
     turnLimit: map.turnLimit,

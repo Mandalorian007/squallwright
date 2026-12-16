@@ -3,11 +3,11 @@
 import { anchorChain, chainValue, frostSong, frostValue, lineIntent, singsFrost } from './bosses';
 import { damage, houseHit } from './damage';
 import { eat } from './force';
-import { chebyshev, DIRS, DX, DY, manhattan } from './geom';
+import { chebyshev, DIRS, DX, DY, manhattan, opposite } from './geom';
 import { strike, unitsReached } from './lightning';
 import { nextInt, pickWeighted, shuffle } from './rng';
 import { type Ctx, conducts, defOf, footprint, inBounds, tileAt, unitAt, unitById } from './state';
-import type { Coord, Dir, Intent, Unit, UnitDef } from './types';
+import type { BattleState, Coord, Dir, Intent, Unit, UnitDef } from './types';
 
 // ---------------------------------------------------------------------------------------------
 // Act order (R-10.6): bosses first by order, then the others by order.
@@ -80,6 +80,9 @@ function destinations(ctx: Ctx, u: Unit, def: UnitDef): Dest[] {
 // Options and values (R-11.4 steps 2-3)
 // ---------------------------------------------------------------------------------------------
 
+/** The two axes of a chain thrown both ways, by first direction (bosstune R-12.2x amendment). */
+const AXES: readonly Dir[] = ['N', 'E'];
+
 /** Tiles an intent would hit if the unit stood at `from` (relative intents follow the unit). */
 export function intentTiles(ctx: Ctx, intent: Intent, from: Coord, u: Unit): Coord[] {
   const s = ctx.s;
@@ -100,23 +103,32 @@ export function intentTiles(ctx: Ctx, intent: Intent, from: Coord, u: Unit): Coo
     case 'pull':
       return ringOf(ctx, u);
     case 'line': {
-      // From the footprint's edge on the side it faces, along its top row or left column (the
-      // same tiles the board draws).
-      const dx = DX[intent.dir];
-      const dy = DY[intent.dir];
-      const sx = dx > 0 ? from.x + u.size - 1 : from.x;
-      const sy = dy > 0 ? from.y + u.size - 1 : from.y;
-      const out: Coord[] = [];
-      for (let k = 1; k <= intent.length; k++) {
-        const x = sx + dx * k;
-        const y = sy + dy * k;
-        if (inBounds(s, x, y)) out.push({ x, y });
-      }
+      const out = lineTiles(ctx, intent.dir, intent.length, from, u);
+      // A chain thrown both ways: `dir`'s tiles first, then the opposite way's.
+      if (intent.both) out.push(...lineTiles(ctx, opposite(intent.dir), intent.length, from, u));
       return out;
     }
     case 'strikes':
       return intent.tiles.map((t) => ({ x: t.x, y: t.y }));
   }
+}
+
+/**
+ * A line's tiles in one direction: from the footprint's edge on the side it faces, along its top
+ * row or left column (the same tiles the board draws), on the board.
+ */
+export function lineTiles(ctx: Ctx, dir: Dir, length: number, from: Coord, u: Unit): Coord[] {
+  const dx = DX[dir];
+  const dy = DY[dir];
+  const sx = dx > 0 ? from.x + u.size - 1 : from.x;
+  const sy = dy > 0 ? from.y + u.size - 1 : from.y;
+  const out: Coord[] = [];
+  for (let k = 1; k <= length; k++) {
+    const x = sx + dx * k;
+    const y = sy + dy * k;
+    if (inBounds(ctx.s, x, y)) out.push({ x, y });
+  }
+  return out;
 }
 
 /** The 12 tiles at Chebyshev distance 1 from a footprint (R-11.8), on the board, reading order. */
@@ -144,7 +156,13 @@ function optionValue(ctx: Ctx, intent: Intent, tiles: Coord[], self: Unit, selfA
   let v = 0;
   const occ = (x: number, y: number) => occupant(ctx, x, y, self, selfAt);
   if (intent.kind === 'flood' && intent.frost) return frostValue(ctx, tiles, self, occ);
-  if (intent.kind === 'line' && intent.drag) return chainValue(ctx, tiles, self, occ);
+  if (intent.kind === 'line' && intent.drag) {
+    if (!intent.both) return chainValue(ctx, tiles, self, occ);
+    // Each way is its own chain: value what each one catches.
+    const v1 = chainValue(ctx, lineTiles(ctx, intent.dir, intent.length, selfAt, self), self, occ);
+    const back = lineTiles(ctx, opposite(intent.dir), intent.length, selfAt, self);
+    return v1 + chainValue(ctx, back, self, occ);
+  }
   for (const p of tiles) {
     const t = tileAt(s, p.x, p.y);
     const o = occupant(ctx, p.x, p.y, self, selfAt);
@@ -208,6 +226,9 @@ function optionsAt(ctx: Ctx, u: Unit, def: UnitDef, at: Coord): (Intent | null)[
       return out;
     }
     case 'line': {
+      // A chain thrown both ways has two options, one per axis, named by its first direction in
+      // direction order (N for north-south, E for east-west).
+      if (a.both) return AXES.map((d) => lineIntent(a, u, def.boss, d));
       return DIRS.map((d) => lineIntent(a, u, def.boss, d));
     }
     case 'pull':
@@ -410,7 +431,16 @@ export function attackUnit(ctx: Ctx, u: Unit): void {
     }
     case 'line':
       if (intent.drag) {
-        anchorChain(ctx, u, intent.dir, intent.damage, intent.drag, tiles);
+        if (!intent.both) {
+          anchorChain(ctx, u, intent.dir, intent.damage, intent.drag, tiles);
+          break;
+        }
+        // Both ways: `dir`'s chain, then the opposite one (if the Anchor still stands).
+        for (const d of [intent.dir, opposite(intent.dir)]) {
+          if (!s.units.includes(u)) break;
+          const lane = lineTiles(ctx, d, intent.length, u, u);
+          anchorChain(ctx, u, d, intent.damage, intent.drag, lane);
+        }
         break;
       }
       for (const p of tiles) {
@@ -433,13 +463,31 @@ export function attackUnit(ctx: Ctx, u: Unit): void {
 // Spawns (R-11.3) and surfacing (R-10.4 step 6)
 // ---------------------------------------------------------------------------------------------
 
-/** Place this turn's spawn marks. Returns the marks placed. */
+/**
+ * How many marks the schedule asks for this turn (before the cap): the schedule's entry; past its
+ * end, the `spawnCycle` if the map has one, else the last entry in a boss or final battle, else 0.
+ */
+export function marksThisTurn(
+  s: Pick<BattleState, 'turn' | 'kind' | 'spawnSchedule' | 'spawnCycle'>,
+): number {
+  const sched = s.spawnSchedule;
+  const k = sched[s.turn - 1];
+  if (k !== undefined) return k;
+  const cyc = s.spawnCycle;
+  if (cyc && cyc.length > 0) return cyc[(s.turn - 1 - sched.length) % cyc.length]!;
+  return s.kind !== 'battle' && sched.length > 0 ? sched[sched.length - 1]! : 0;
+}
+
+/** Place this turn's spawn marks (R-11.3), at most `spawnCap` minus the non-boss Drowned. */
 export function placeSpawnMarks(ctx: Ctx): void {
   const s = ctx.s;
   if (s.turnLimit > 0 && s.turn >= s.turnLimit) return;
-  const sched = s.spawnSchedule;
-  let k = sched[s.turn - 1];
-  if (k === undefined) k = s.kind !== 'battle' && sched.length > 0 ? sched[sched.length - 1]! : 0;
+  let k = marksThisTurn(s);
+  if (s.spawnCap !== undefined) {
+    let n = s.spawns.length;
+    for (const u of s.units) if (u.side === 'drowned' && !defOf(ctx.c, u).boss) n++;
+    k = Math.min(k, s.spawnCap - n);
+  }
   if (k <= 0 || s.enemyPool.length === 0) return;
   const zone = s.spawnZone.slice().sort((a, b) => a.y - b.y || a.x - b.x);
   const cands: Coord[] = [];

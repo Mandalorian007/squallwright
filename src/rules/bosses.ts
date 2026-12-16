@@ -24,6 +24,7 @@ export function lineIntent(
   const length = a.length + (hurt && a.dig ? 1 : 0);
   const intent: Intent = { kind: 'line', dir, length, damage: a.damage, dig: a.dig };
   if (a.drag && a.drag > 0) intent.drag = a.drag + (hurt ? 1 : 0);
+  if (a.both) intent.both = true;
   return intent;
 }
 
