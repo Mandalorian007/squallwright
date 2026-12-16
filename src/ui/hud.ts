@@ -1094,6 +1094,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         panel = null;
       },
     });
+    render(); // the help line and the rail's hint step aside under the panel
   }
 
   // ---- Rules reads (never rules calls) ----
@@ -1266,14 +1267,27 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // A won battle's glass is the run's, mended (critic C16: the panel said 3/7, this said 2/7).
     const held = b.phase === 'won' && game?.run ? game.run.glass : b.glass;
     const n = glassShown < 0 ? held : glassShown;
+    // A previewed action that cracks the glass on Confirm (truth6): the marks it will take blink
+    // hollow while the preview is up, from the same preview run as the readout's "Costs 1 glass".
+    const cost =
+      glassShown < 0 && b.phase === 'player' && action && readMode() === 'action'
+        ? Math.min(n, action.glassCost)
+        : 0;
     for (let i = 0; i < marks.length; i++) {
       const m = marks[i] as HTMLElement;
       show(m, i < b.glassMax);
       flag(m, 'on', i < n);
+      flag(m, 'pending', i < n && i >= n - cost);
     }
-    text(glassNum, `${n}/${b.glassMax}`);
+    flag(glass, 'pending', cost > 0);
+    text(glassNum, cost > 0 ? `${n - cost}/${b.glassMax}` : `${n}/${b.glassMax}`);
     attr(glass, 'aria-valuenow', String(n));
     attr(glass, 'aria-valuemax', String(b.glassMax));
+    attr(
+      glass,
+      'aria-label',
+      cost > 0 ? `Storm-glass: this costs ${cost} now, ${n - cost} left` : 'Storm-glass',
+    );
   }
 
   function renderUnits(b: BattleState): void {
@@ -1351,7 +1365,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     );
     show(
       abilHint,
-      placing || (!id && !busy && bannerLeft <= 0 && (tall ? playing() : readMode() !== 'help')),
+      placing ||
+        (!id &&
+          !busy &&
+          bannerLeft <= 0 &&
+          panel === null &&
+          (tall ? playing() : readMode() !== 'help')),
     );
     const waiting = canAct && !busy ? (command?.confirm ?? null) : null;
     const canMove = canAct && (command ? command.canMove : !u?.moved);
@@ -1557,7 +1576,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (action) return 'action';
     if (forecast && (armed || endHover)) return 'forecast';
     const quiet = !busy && bannerLeft <= 0;
-    if ((help || idleNudge) && quiet) return 'help';
+    // A result panel is the one message while it is up (truth6: "Tap a wright to act" showed
+    // under the end-of-battle panel).
+    if ((help || idleNudge) && quiet && panel === null) return 'help';
     if (forecast && quiet && fcInLine()) return 'forecast';
     return 'none';
   }
@@ -1659,6 +1680,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       case 'glass':
         return glass;
       case 'abilities':
+        // Phone landscape: the commands' box fills the column from the glass down, so its
+        // outline framed an empty space above them (truth6). Outline the buttons themselves.
+        if (layout.formFactor === 'phone-landscape') {
+          if (abilButtons.some((b) => !b.el.hidden)) return abilRow;
+          if (!abilAct.hidden) return abilAct;
+        }
         return abilities;
       case 'endTurn':
         return endBtn;
@@ -1946,7 +1973,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const what = (a && ABILITY_NAME[a]) || 'move';
     const before = forecastNow;
     const after = before && p.state.battle?.phase === 'player' ? forecastAfter(p) : null;
-    const ctx = { what: what.toLowerCase(), before, after };
+    const ctx = { what: what.toLowerCase(), before, after, glassNow: game?.battle?.glass };
     return readPreview(p, false, ctx);
   }
 

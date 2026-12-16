@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import { createRules } from '../rules';
 import type { Action, AlmanacCard, GameEvent, GameState, Preview } from '../rules/types';
-import { endTurnDelta, readPreview } from './readout';
+import { firstRunBattle } from '../scenes/flow';
+import { endTurnDelta, glassCost, readPreview } from './readout';
 
 const state = { version: 1, run: null, battle: null } as unknown as GameState;
 const prev = (events: GameEvent[], housesHit = 0, kills = 0): Preview => ({
@@ -237,5 +238,86 @@ describe('the real rules on the-eye', () => {
     const s = eye();
     const { r } = read(s, { type: 'move', unit: 'wren', x: 0, y: 4 }, 'move');
     expect(r.text).toBe('After this move: houses safe');
+  });
+});
+
+/**
+ * truth6 (critic5 P1): a gust that throws a Drowned into a house cracks the glass on Confirm,
+ * and the preview said only "still 2 houses hit". Every action's readout now leads with what it
+ * costs now, read from the same preview run, and that forecast is the glass after Confirm.
+ */
+describe('the glass an action costs now (truth6)', () => {
+  const rules = createRules(loadContent());
+  /** A run's first battle at `seed`, deployed where the game puts the wrights. */
+  const start = (seed: string): GameState => {
+    let s = firstRunBattle(rules, seed);
+    s = rules.applyAction(s, { type: 'confirmDeploy' }).state;
+    expect(s.battle?.phase).toBe('player');
+    return s;
+  };
+  const read = (s: GameState, a: Action) => {
+    const p = rules.previewAction(s, a);
+    const what = a.type === 'ability' ? a.ability : 'move';
+    const ctx = {
+      what,
+      before: rules.forecastTurn(s),
+      after: rules.forecastTurn(p.state),
+      glassNow: s.battle!.glass,
+    };
+    return { p, r: readPreview(p, false, ctx), ctx };
+  };
+
+  it('Gust into a house: "Costs 1 glass now", and Confirm costs exactly that', () => {
+    const s = start('seed-12');
+    const a: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 6 };
+    expect(rules.legalActions(s)).toContainEqual(a);
+    const { p, r, ctx } = read(s, a);
+    const glass = s.battle!.glass;
+    const done = rules.applyAction(s, a).state.battle!.glass;
+    expect(p.events.some((e) => e.type === 'houseHit')).toBe(true);
+    expect(glassCost(p, glass)).toBe(1);
+    expect(glass - r.glassCost).toBe(done);
+    const n = ctx.after.summary.housesHit;
+    expect(r.text).toBe(
+      `Costs 1 glass now · then ${n > 0 ? `${n} house${n === 1 ? '' : 's'} hit` : 'houses safe'}`,
+    );
+    expect(r.parts[0]?.tone).toBe('bad');
+  });
+
+  it("with no state to read, the cost is the preview's own house hits", () => {
+    const p = prev([hit()], 1);
+    expect(glassCost(p)).toBe(1);
+    expect(
+      readPreview(p, false, { what: 'gust', before: prev([], 0), after: prev([], 0) }).text,
+    ).toBe('Costs 1 glass now · then houses safe');
+  });
+
+  it('a forecast never carries a cost now', () => {
+    expect(readPreview(prev([hit()], 1), true).glassCost).toBe(0);
+  });
+
+  it('audit: every move and ability, also after each move, forecasts the glass Confirm leaves', () => {
+    let costly = 0;
+    let checked = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s0 = start(`seed-${seed}`);
+      const bases = [s0];
+      for (const m of rules.legalActions(s0)) {
+        if (m.type === 'move') bases.push(rules.applyAction(s0, m).state);
+      }
+      for (const s of bases) {
+        for (const a of rules.legalActions(s)) {
+          if (a.type !== 'move' && a.type !== 'ability') continue;
+          const { r } = read(s, a);
+          const done = rules.applyAction(s, a).state.battle!.glass;
+          expect(s.battle!.glass - r.glassCost, JSON.stringify(a)).toBe(done);
+          expect(/glass now/.test(r.text), JSON.stringify(a)).toBe(r.glassCost > 0);
+          checked++;
+          if (r.glassCost > 0) costly++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(1000);
+    expect(costly).toBeGreaterThan(10);
   });
 });
