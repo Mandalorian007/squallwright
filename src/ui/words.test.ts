@@ -187,7 +187,17 @@ describe('boss words', () => {
       { id: 's', def: 'singer', x: 5, y: 5, intent },
       { id: 'w', def: 'wren', x: 1, y: 0 },
     ]);
-    expect(intentWords(b, b.units[0]!, intent)).toMatch(/^Frost on a 2×2 patch: .*Wren freezes\.$/);
+    expect(intentWords(b, b.units[0]!, intent)).toMatch(
+      /^Frost on a 2×2 patch: .*Wren freezes, and stays frozen through your next turn\.$/,
+    );
+    const both = board([
+      { id: 's', def: 'singer', x: 5, y: 5, intent },
+      { id: 'w', def: 'wren', x: 1, y: 0 },
+      { id: 'k', def: 'beetle', x: 0, y: 0, intent: null },
+    ]);
+    expect(intentWords(both, both.units[0]!, intent)).toMatch(
+      /The beetle and Wren freeze\. Wren stays frozen through your next turn\.$/,
+    );
     const dry = board([{ id: 's', def: 'singer', x: 5, y: 5, intent: { ...intent, x: 4, y: 4 } }]);
     expect(intentWords(dry, dry.units[0]!, dry.units[0]!.intent)).toBe(
       'Frost on a 2×2 patch. No open water there to freeze.',

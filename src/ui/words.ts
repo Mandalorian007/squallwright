@@ -503,10 +503,19 @@ function frostWords(b: BattleState, ev: readonly GameEvent[]): string {
   if (!ice) return 'Frost on a 2×2 patch. No open water there to freeze.';
   const lead = `Frost on a 2×2 patch: ${plural(ice, 'water tile')} ${ice === 1 ? 'turns' : 'turn'} to ice`;
   if (!frozen.length) return `${lead}.`;
-  const names = frozen.map((id) => whoById(b, id));
-  const list =
+  const and = (names: string[]): string =>
     names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-  return `${lead}. ${cap(list)} ${names.length === 1 ? 'freezes' : 'freeze'}.`;
+  const names = frozen.map((id) => whoById(b, id));
+  const froze = `${lead}. ${cap(and(names))} ${names.length === 1 ? 'freezes' : 'freeze'}`;
+  // The song's ice holds a wright through the next player turn (R-11.7f).
+  const held = frozen
+    .filter((id) => b.units.find((x) => x.id === id)?.side === 'wright')
+    .map((id) => whoById(b, id));
+  if (!held.length) return `${froze}.`;
+  const stays = `${held.length === 1 ? 'stays' : 'stay'} frozen through your next turn`;
+  return held.length === names.length
+    ? `${froze}, and ${stays}.`
+    : `${froze}. ${cap(and(held))} ${stays}.`;
 }
 
 // ---------------------------------------------------------------------------------------------
