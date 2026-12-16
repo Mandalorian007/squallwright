@@ -1,49 +1,692 @@
 /**
- * The battle: a placeholder until the battle lane builds it (the board, the three wrights, the
- * storm). It clears to deep sea and says what it is. `?situation=<1-9>` and `?seed=<n>` reach it
- * as `BattleOptions`; nothing reads them yet.
+ * The battle scene (docs/workstreams/battle.md; C10, C11; D-012, D-014). It is the integrator:
+ * it builds content, rules and the controller, the four view layers, and drives them.
+ *
+ *   input ─> resolveTap (battle-model) ─> controller.dispatch ─> event queue ─> layers ─> sync
+ *
+ * - Input is touch first (D-012): every act is two taps (the first previews, the second
+ *   confirms); a mouse click acts at once because hovering already previewed. Drag pans, pinch
+ *   zooms, hold sees through, tapping the sea zooms out. Gestures never count as taps
+ *   (gestures.ts). Only actions from `controller.legal()` are ever dispatched.
+ * - While events play, game input is locked; skip, pause, the camera and hold stay live.
+ * - The run slot is saved after every action (C8), so a reload resumes exactly (D-014).
+ * - Dev: every dispatch is checked against its events (event-shadow.ts) and a mismatch is a
+ *   console error; `probe` is exposed as `window.__sw.battle` by main.ts.
  */
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { discard, resume, writeSave } from '../game/controller';
 import type { SwCtx } from '../game/engine';
-import { linearRgb, PALETTE } from '../game/palette';
-
-const SEA = linearRgb(PALETTE.deepSea);
+import { onBackground, onForeground, savedRun } from '../game/mobile';
+import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
+import { createRng } from '../rules/rng';
+import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
+import type { Action, GameEvent, GameState, Preview } from '../rules/types';
+import type { HudExtra, HudLayer } from '../ui';
+import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
+import {
+  actionUnder,
+  type Controller,
+  findLegal,
+  highlightOf,
+  NO_SELECTION,
+  resolveTap,
+  type Selection,
+  selectionAfter,
+  settle,
+  type TapResult,
+  targetsOf,
+  unitById,
+} from './battle-model';
+import { EventQueue } from './event-queue';
+import { eventMismatches } from './event-shadow';
+import { m1Place, newM1Battle, nextM1, progressLabel } from './flow';
+import { bindGestures, Gestures, type PointerKind } from './gestures';
 
 export interface BattleOptions {
+  /** `?seed=`: the battle seed. */
   seed: number | null;
+  /** `?situation=1..9`: a rules situation, played from its start (best line's setup). */
   situation: number | null;
+  /** `?bot=1`: the controller's bot plays. */
+  bot?: boolean;
+  /** Ignore the save and begin M1 anew (the title's Start when a save exists). */
+  fresh?: boolean;
+  /** Start from this state (Continue to the next battle); otherwise resume the save, or begin M1. */
+  start?: GameState;
+  /** Leave the battle. `next` carries the next battle's state; `restart` the same battle anew. */
+  onExit?(
+    to:
+      | { kind: 'title' }
+      | { kind: 'next'; state: GameState }
+      | { kind: 'restart'; state: GameState },
+  ): void;
+}
+
+/** What the dev probe (`window.__sw.battle`) can see and do. Plain reads; dev only. */
+export interface BattleProbe {
+  state(): GameState;
+  legal(): Action[];
+  /** Dispatch through the scene exactly as input would; refuses an action not in legal(). */
+  dispatch(action: Action): GameEvent[];
+  busy(): boolean;
+  paused(): boolean;
+  selection(): Selection;
+  /** Client (page) coordinates of a tile's centre, for taps in the tests. */
+  screenOf(x: number, y: number): { x: number; y: number };
+  skip(): void;
+  /** Input-to-highlight timings, ms: in the handler, and to the next rendered frame. */
+  latency(): { handler: number[]; frame: number[] };
+  /** Every dispatch this scene made: the action, its event count, the playback length (s). */
+  history(): { action: Action; events: number; seconds: number }[];
+  mismatches(): string[];
+  zoom(): number;
+  speed(): number;
+}
+
+export interface BattleScene extends Scene<unknown, Frame, Camera> {
+  readonly probe: BattleProbe;
+}
+
+/**
+ * The Drowned turn plays a little brisker than the player's own actions, to keep it inside
+ * D-014's 2-4 s (measured with the real rules: 2.0-5.3 s at 1×, so about 1.5-3.8 s at this pace).
+ */
+const DROWNED_PACE = 1.4;
+
+/** The scene's marker fills the stage and takes no input (the HUD owns every panel, D-021). */
+const STYLE = `
+.sw-battle { position:absolute; inset:0; pointer-events:none; }
+.sw-battle__begin[hidden] { display:none; }
+.sw-battle__begin { position:absolute; left:0; top:0; pointer-events:auto; min-width:96px; min-height:44px; }
+`;
+
+function ensureStyle(doc: Document) {
+  if (doc.getElementById('sw-battle-style')) return;
+  const st = doc.createElement('style');
+  st.id = 'sw-battle-style';
+  st.textContent = STYLE;
+  doc.head.append(st);
 }
 
 export function createBattleScene(
   ctx: SwCtx,
-  _opts: BattleOptions = { seed: null, situation: null },
-): Scene<unknown, Frame, Camera> {
-  let el: HTMLElement | null = null;
+  opts: BattleOptions = { seed: null, situation: null },
+): BattleScene {
+  const { content, rules } = contentAndRules();
+  const doc = ctx.ui.layers.panels.ownerDocument;
+  const canvas = ctx.surface.canvas as HTMLCanvasElement;
+  const now = () => performance.now();
+
+  // ---- what to play -------------------------------------------------------------------------
+  const situation = opts.situation ? SITUATIONS.find((s) => s.id === opts.situation) : undefined;
+  const seedText = opts.seed !== null ? `seed-${opts.seed}` : `m1-${Date.now().toString(36)}`;
+  // Situations and bot battles are dev runs: they never touch the player's save.
+  const save: RunSave | null = situation || opts.bot ? null : DEPS.openSave();
+
+  function freshState(): GameState {
+    if (situation) {
+      const line = situation.lines.find((l) => l.rating === 'best') ?? situation.lines[0]!;
+      return { version: 1, run: null, battle: rules.newBattle(setupOf(situation, line)) };
+    }
+    return newM1Battle(content, rules, 0, seedText);
+  }
+
+  function initialState(): GameState {
+    if (opts.start) return opts.start;
+    const saved = opts.fresh || !save ? null : resume(save);
+    const b = saved?.battle;
+    if (!saved || !b) return freshState();
+    // Reloaded on a result panel: a won battle goes on to the next, a lost run begins anew.
+    if (b.phase === 'won') return nextM1(content, rules, saved) ?? freshState();
+    if (b.phase === 'lost') return freshState();
+    return saved;
+  }
+
+  // ---- built on enter --------------------------------------------------------------------------
+  let controller!: Controller;
+  let render!: RenderLayer;
+  let fx!: FxLayer;
+  let ui!: HudLayer;
+  let audio!: ReturnType<BattleDeps['createAudio']>;
+  let queue!: EventQueue;
+  let startState!: GameState;
+  const offs: (() => void)[] = [];
+
+  let sel: Selection = NO_SELECTION;
+  let rewindArmed = false;
+  let paused = false;
+  let ended = false;
+  /** Where the result panel's Continue goes, once the battle has ended. */
+  let onward: Exit | null = null;
+  let lastDevice: PointerKind = 'mouse';
+  let armedAt: { px: number; py: number } | null = null;
+  let fastPlayback = false;
+  let botWait = 0;
+  const botRng = createRng(`bot:${seedText}`);
+  const history: { action: Action; events: number; seconds: number }[] = [];
+  const mismatches: string[] = [];
+  const latency = { handler: [] as number[], frame: [] as number[] };
+  let pendingFrameMark: number | null = null;
+  let playSeconds = 0;
+  /** The Drowned-act playback speed: the HUD saves it; read once at battle start (D-021). */
+  let drownedSpeed: 1 | 2 = 1;
+
+  const state = () => controller.state;
+  const legal = () => controller.legal();
+  const gameInputLocked = () => queue.busy || paused || ended || !!opts.bot;
+
+  // ---- feedback --------------------------------------------------------------------------------
+
+  function showPreview(p: Preview | null) {
+    render.showPreview(p);
+    ui.showPreview(p);
+  }
+
+  /** Mirror the selection on the board and HUD; preview the armed action from the cache. */
+  function applySelection(next: Selection, focus = true) {
+    const was = sel.unit;
+    sel = next;
+    render.select(highlightOf(legal(), sel));
+    ui.setSelection({ unit: sel.unit, ability: sel.ability });
+    showPreview(sel.armed ? controller.preview(sel.armed) : null);
+    showHelp();
+    showBegin();
+    // The select zoom is for phones (D-012); a mouse player has the room, and a camera easing
+    // under the pointer would move the next click.
+    if (focus && sel.unit && sel.unit !== was && lastDevice !== 'mouse') {
+      const u = unitById(state(), sel.unit);
+      if (u) render.camera.focus({ x: u.x, y: u.y }, 1.5);
+    }
+  }
+
+  function disarm() {
+    rewindArmed = false;
+  }
+
+  /** One line of help at most (D-014): what the next tap does, while something waits on it. */
+  function showHelp() {
+    ui.setHelp(
+      rewindArmed
+        ? 'Tap Stillwater again to run the turn back.'
+        : sel.armed && lastDevice !== 'mouse'
+          ? 'Tap again to confirm.'
+          : state().battle?.phase === 'deploy' && !opts.bot
+            ? 'Place your wrights on the lit tiles, then Begin.'
+            : null,
+    );
+  }
+
+  /**
+   * Deploy (R-3): the HUD's End turn only ends player turns, so the scene shows its own Begin
+   * until the HUD takes confirmDeploy (Requests, battle.md). It sits at the foot of the board.
+   */
+  let beginBtn: HTMLButtonElement | null = null;
+  function showBegin() {
+    const btn = beginBtn;
+    if (!btn) return;
+    const on = !queue.busy && !ended && !opts.bot && state().battle?.phase === 'deploy';
+    if (btn.hidden === on) btn.hidden = !on;
+    if (!on) return;
+    const r = ctx.ui.layout.freeRect;
+    const x = Math.round(r.x + r.width / 2 - btn.offsetWidth / 2);
+    const y = Math.round(r.y + r.height - btn.offsetHeight - 10);
+    btn.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  /** The end-turn forecast under End turn, whenever the player could end the turn. */
+  function showForecast(s: GameState) {
+    ui.setForecast(s.battle?.phase === 'player' && !ended ? controller.forecast() : null);
+  }
+
+  function mark(t0: number) {
+    latency.handler.push(now() - t0);
+    if (latency.handler.length > 50) latency.handler.shift();
+    pendingFrameMark = t0;
+  }
+
+  // ---- acting ----------------------------------------------------------------------------------
+
+  function dispatch(action: Action): GameEvent[] {
+    const ok = findLegal(legal(), action);
+    if (!ok) throw new RangeError(`not a legal action: ${JSON.stringify(action)}`);
+    const before = controller.state;
+    disarm();
+    showPreview(null);
+    render.hover(null);
+    render.select(null);
+    const events = controller.dispatch(ok);
+    const after = controller.state;
+    if (import.meta.env.DEV) {
+      const bad = eventMismatches(before, events, after);
+      if (bad.length) {
+        mismatches.push(...bad);
+        console.error(`[sw:mismatch] ${ok.type}: ${bad.join('; ')}`);
+      }
+    }
+    fastPlayback = ok.type === 'endTurn';
+    playSeconds = 0;
+    history.push({ action: ok, events: events.length, seconds: 0 });
+    queue.push(events, after);
+    return events;
+  }
+
+  function onSettled(s: GameState) {
+    fastPlayback = false;
+    const h = history[history.length - 1];
+    if (h) h.seconds = Math.round(playSeconds * 100) / 100;
+    sel = settle(
+      legal(),
+      sel.unit && unitById(s, sel.unit) ? { ...sel, armed: null } : NO_SELECTION,
+    );
+    applySelection(sel, false);
+    const b = s.battle;
+    if (b && (b.phase === 'won' || b.phase === 'lost')) battleOver(s);
+    showForecast(s);
+  }
+
+  // ---- taps and gestures ----------------------------------------------------------------------
+
+  function onTap(px: number, py: number, kind: PointerKind) {
+    const t0 = now();
+    lastDevice = kind;
+    const pick = render.pick(px, py);
+    if (gameInputLocked()) {
+      if (queue.busy) audio.cue('invalid');
+      return;
+    }
+    if (pick === null) render.camera.focus(null);
+    if (rewindArmed) {
+      disarm();
+      showPreview(null);
+    }
+    // A second tap where the first one armed confirms it, even if the camera has eased under the
+    // finger since (the select zoom) and the point now lands on the next tile.
+    const again =
+      kind !== 'mouse' &&
+      sel.armed &&
+      armedAt &&
+      Math.hypot(px - armedAt.px, py - armedAt.py) <= 24;
+    const r: TapResult = again
+      ? { kind: 'dispatch', action: sel.armed!, sel: selectionAfter(sel.armed!) }
+      : resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
+    armedAt = r.kind === 'arm' ? { px, py } : null;
+    switch (r.kind) {
+      case 'select':
+        ui.inspect(null, state());
+        applySelection(settle(legal(), r.sel));
+        audio.cue(r.cue);
+        break;
+      case 'arm':
+        applySelection(r.sel);
+        audio.cue('tap');
+        break;
+      case 'dispatch':
+        audio.cue('confirm');
+        sel = r.sel;
+        dispatch(r.action);
+        break;
+      case 'inspect':
+        ui.inspect(pick, state());
+        audio.cue('tap');
+        break;
+      case 'none':
+        ui.inspect(null, state());
+        break;
+    }
+    mark(t0);
+  }
+
+  function onHover(p: { px: number; py: number } | null) {
+    lastDevice = 'mouse';
+    if (gameInputLocked()) return;
+    const pick = p ? render.pick(p.px, p.py) : null;
+    render.hover(pick ? { x: pick.x, y: pick.y } : null);
+    if (sel.armed) return;
+    const a = actionUnder(legal(), sel, state(), pick);
+    showPreview(a ? controller.preview(a) : null);
+  }
+
+  const gestures = new Gestures({
+    tap: onTap,
+    hover: onHover,
+    holdStart(px, py) {
+      const pick: Pick | null = render.pick(px, py);
+      render.setSeeThrough(true);
+      ui.inspect(pick, state());
+    },
+    holdEnd() {
+      render.setSeeThrough(false);
+      ui.inspect(null, state());
+    },
+    pan: (dx, dy) => render.camera.panBy(dx, dy),
+    zoom: (px, py, f) => render.camera.zoomAt(px, py, f),
+  });
+
+  // ---- HUD intents -----------------------------------------------------------------------------
+
+  function onIntent(i: UiIntent) {
+    const t0 = now();
+    if (i.kind === 'skip') return queue.skip();
+    if (i.kind === 'pause') {
+      // The HUD opens its pause panel; the battle holds until it says resume.
+      paused = true;
+      gestures.reset();
+      return;
+    }
+    if (gameInputLocked()) return;
+    const L = legal();
+    switch (i.kind) {
+      case 'selectUnit':
+        disarm();
+        applySelection(settle(L, { unit: i.unit, ability: null, armed: null }));
+        audio.cue('select');
+        break;
+      case 'chooseAbility': {
+        disarm();
+        const ability = i.ability as Selection['ability'] & string;
+        if (sel.unit === i.unit && sel.ability === ability) {
+          applySelection({ unit: i.unit, ability: null, armed: null });
+          audio.cue('cancel');
+        } else if (targetsOf(L, i.unit, ability as never).length > 0) {
+          applySelection({ unit: i.unit, ability: ability as never, armed: null });
+          audio.cue('select');
+        } else audio.cue('invalid');
+        break;
+      }
+      case 'cancel':
+        disarm();
+        applySelection(NO_SELECTION, false);
+        audio.cue('cancel');
+        break;
+      case 'undoMove': {
+        const a = findLegal(L, { type: 'undoMove', unit: i.unit });
+        if (!a) return audio.cue('invalid');
+        audio.cue('confirm');
+        dispatch(a);
+        break;
+      }
+      case 'rewind': {
+        const a = findLegal(L, { type: 'rewind' });
+        if (!a) return audio.cue('invalid');
+        if (!rewindArmed) {
+          rewindArmed = true;
+          showHelp();
+          audio.cue('tap');
+          return;
+        }
+        audio.cue('confirm');
+        sel = NO_SELECTION;
+        dispatch(a);
+        break;
+      }
+      case 'endTurn': {
+        const a = L.find((x) => x.type === 'endTurn' || x.type === 'confirmDeploy');
+        if (!a) return audio.cue('invalid');
+        // The HUD has already taken the two taps (D-012): the first showed the forecast.
+        audio.cue('confirm');
+        sel = NO_SELECTION;
+        dispatch(a);
+        break;
+      }
+      case 'hoverAbility':
+        if (i.ability && sel.unit === i.unit) {
+          render.select({
+            unit: i.unit,
+            reach: [],
+            targets: targetsOf(L, i.unit, i.ability as never),
+          });
+        } else render.select(highlightOf(L, sel));
+        break;
+      case 'hoverEndTurn':
+        // End turn is armed or hovered: the board shows what the Drowned will do.
+        if (i.on) {
+          rewindArmed = false;
+          showHelp();
+        }
+        if (!sel.armed && state().battle?.phase === 'player')
+          render.showPreview(i.on ? controller.forecast() : null);
+        break;
+    }
+    mark(t0);
+  }
+
+  // ---- the HUD's panels (D-021) --------------------------------------------------------------
+
+  type Exit = Parameters<NonNullable<BattleOptions['onExit']>>[0];
+
+  function onExtra(e: HudExtra) {
+    switch (e.kind) {
+      case 'resume':
+        paused = false;
+        break;
+      case 'speed':
+        drownedSpeed = e.speed;
+        break;
+      case 'quit':
+        exit({ kind: 'title' });
+        break;
+      case 'continue':
+        exit(onward ?? { kind: 'title' });
+        break;
+    }
+  }
+
+  /** Escape, back and the phone going to the background open the HUD's pause panel. */
+  function openPause() {
+    if (ended || paused) return;
+    ctx.ui.layers.hud.ownerDocument
+      .querySelector<HTMLButtonElement>('.sw-turn button[aria-label="Pause"]')
+      ?.click();
+  }
+
+  function restartState(): GameState {
+    if (situation || state().battle?.mapId === startState.battle?.mapId)
+      return structuredClone(startState);
+    return freshState();
+  }
+
+  /** The HUD shows the result from the battle's last events; this decides where Continue goes. */
+  function battleOver(s: GameState) {
+    if (ended) return;
+    ended = true;
+    const won = s.battle!.phase === 'won';
+    const next = won && !situation ? nextM1(content, rules, s) : null;
+    const lastOfM1 = won && m1Place(content, s) !== null && next === null;
+    // The run is over (lost, or M1 done): nothing to continue.
+    if (save && (!won || lastOfM1)) discard(save);
+    // Continue: a win goes on to the next M1 map (its reward, the glass refill, is in the state),
+    // or to the title after the last. A loss ends the run: the title. A lost situation (dev)
+    // retries.
+    onward = next
+      ? { kind: 'next', state: next }
+      : !won && situation
+        ? { kind: 'restart', state: restartState() }
+        : { kind: 'title' };
+  }
+
+  function exit(to: Exit) {
+    if (to.kind === 'title') save?.flush();
+    if (save && to.kind !== 'title') writeSave(save, to.state);
+    opts.onExit?.(to);
+  }
+
+  // ---- the probe -------------------------------------------------------------------------------
+
+  const probe: BattleProbe = {
+    state: () => controller.state,
+    legal: () => controller.legal(),
+    dispatch(action) {
+      if (queue.busy) throw new Error('busy: events are playing');
+      return dispatch(action);
+    },
+    busy: () => queue.busy,
+    paused: () => paused,
+    selection: () => sel,
+    screenOf(x, y) {
+      const r = canvas.getBoundingClientRect();
+      const p = render.toScreen(x, y);
+      return { x: r.left + p.px, y: r.top + p.py };
+    },
+    skip: () => queue.skip(),
+    latency: () => ({ handler: [...latency.handler], frame: [...latency.frame] }),
+    history: () => history.map((h) => ({ ...h })),
+    mismatches: () => [...mismatches],
+    zoom: () => render.camera.zoom,
+    speed: () => drownedSpeed,
+  };
+
+  // ---- the scene -------------------------------------------------------------------------------
+
   return {
     name: 'battle',
+    probe,
     enter() {
-      const doc = ctx.ui.layers.panels.ownerDocument;
-      el = doc.createElement('section');
-      el.className = 'sw-screen sw-battle';
-      el.dataset.testid = 'battle';
-      const label = doc.createElement('p');
-      label.className = 'sw-battle__label';
-      label.textContent = 'Battle';
-      const note = doc.createElement('p');
-      note.className = 'sw-battle__note';
-      note.textContent = 'The valley is quiet. The battle is not built yet.';
-      el.append(label, note);
-      ctx.ui.layers.panels.append(el);
+      ensureStyle(doc);
+      // The scene's own marker (tests, and the shell's data-scene): fills the stage, takes no input.
+      const marker = doc.createElement('div');
+      marker.className = 'sw-battle';
+      marker.dataset.testid = 'battle';
+      ctx.ui.layers.panels.append(marker);
+      offs.push(() => marker.remove());
+      // The phone sends the page to the background (D-014): pause the battle and its sound. Back
+      // in the foreground the sound returns and the pause panel stays up for the player.
+      offs.push(
+        onBackground(() => {
+          openPause();
+          ctx.audio.pause();
+        }),
+        onForeground(() => ctx.audio.unpause()),
+      );
+      startState = initialState();
+      controller = DEPS.createController(rules, { initial: startState, save });
+      if (save) writeSave(save, startState);
+      render = DEPS.createRender(ctx);
+      fx = DEPS.createFx(ctx, render);
+      audio = DEPS.createAudio(ctx);
+      ui = DEPS.createUi(ctx, { audio });
+      drownedSpeed = ui.speed;
+      queue = new EventQueue({
+        players: [render, fx, ui, audio],
+        onBusy: (b) => {
+          ui.setBusy(b);
+          showBegin();
+        },
+        onSettled,
+      });
+      for (const l of [render, fx, ui, audio]) l.sync(startState);
+      offs.push(ui.onIntent(onIntent), ui.onExtra(onExtra));
+      const begin = doc.createElement('button');
+      begin.type = 'button';
+      begin.className = 'sw-hb sw-hb--primary sw-battle__begin';
+      begin.dataset.testid = 'begin';
+      begin.textContent = 'Begin';
+      begin.hidden = true;
+      begin.addEventListener('click', () => onIntent({ kind: 'endTurn' }));
+      ctx.ui.layers.layout.append(begin);
+      beginBtn = begin;
+      offs.push(() => {
+        begin.remove();
+        beginBtn = null;
+      }, ctx.ui.layout.onChange(showBegin));
+      offs.push(bindGestures(canvas, gestures, now));
+      const onDown = (e: PointerEvent) => {
+        lastDevice =
+          e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse';
+      };
+      // A pointer click leaves focus on the HUD button, and the engine gives Escape to a focused
+      // button, not to `back`. Drop that focus so Escape still steps back (Requests: globalKeys).
+      // Keyboard clicks (detail 0) and the panels keep their focus.
+      const onClick = (e: MouseEvent) => {
+        const el = doc.activeElement;
+        if (e.detail > 0 && el instanceof HTMLButtonElement && !el.closest('.sw-panel-host'))
+          el.blur();
+      };
+      doc.addEventListener('click', onClick);
+      offs.push(() => doc.removeEventListener('click', onClick));
+      doc.addEventListener('pointerdown', onDown, { capture: true });
+      offs.push(() => doc.removeEventListener('pointerdown', onDown, { capture: true }));
+      sel = NO_SELECTION;
+      ended = false;
+      onward = null;
+      applySelection(NO_SELECTION, false);
+      showForecast(startState);
     },
     exit() {
-      el?.remove();
-      el = null;
+      for (const off of offs.splice(0)) off();
+      queue.clear();
+      for (const l of [render, fx, ui, audio]) l.dispose();
+      save?.flush();
     },
-    render(frame) {
-      frame.clearColor.r = SEA.r;
-      frame.clearColor.g = SEA.g;
-      frame.clearColor.b = SEA.b;
+    update(dt) {
+      gestures.tick(now());
+      if (ctx.input.pressed('back')) onBack();
+      else if (ctx.input.pressed('confirm') && !gameInputLocked() && sel.armed) {
+        audio.cue('confirm');
+        const a = sel.armed;
+        sel = NO_SELECTION;
+        dispatch(a);
+      }
+      if (!paused) {
+        const step = dt * (fastPlayback ? DROWNED_PACE * drownedSpeed : 1);
+        if (queue.busy) playSeconds += dt;
+        queue.update(step);
+        for (const l of [render, fx, ui, audio]) l.update(dt);
+        if (opts.bot && !queue.busy && !ended) {
+          botWait -= dt;
+          if (botWait <= 0) {
+            botWait = 0.15;
+            const b = state().battle;
+            const a =
+              b && (b.phase === 'player' || b.phase === 'deploy')
+                ? DEPS.chooseBotAction(rules, state(), botRng)
+                : null;
+            if (a) dispatch(a);
+          }
+        }
+      } else {
+        render.update(0);
+      }
+    },
+    render(frame, _camera, alpha) {
+      render.render(frame, alpha);
+      fx.render(frame, alpha);
+      if (pendingFrameMark !== null) {
+        latency.frame.push(now() - pendingFrameMark);
+        if (latency.frame.length > 50) latency.frame.shift();
+        pendingFrameMark = null;
+      }
     },
   };
+
+  function onBack() {
+    // Paused: the HUD's panel takes Escape itself (and says resume).
+    if (paused || ended) return;
+    if (queue.busy) return queue.skip();
+    if (rewindArmed) {
+      disarm();
+      showHelp();
+      return;
+    }
+    if (sel.armed) return applySelection({ ...sel, armed: null }, false);
+    if (sel.ability) return applySelection({ unit: sel.unit, ability: null, armed: null }, false);
+    if (sel.unit) {
+      audio.cue('cancel');
+      return applySelection(NO_SELECTION, false);
+    }
+    openPause();
+  }
+}
+
+/** For the title's Continue: the label of the saved battle, or null when there is none. */
+export function savedRunLabel(): string | null {
+  const save = DEPS.openSave();
+  if (!save) return null;
+  // D-018: a discarded slot holds { state: null }; savedRun reads that as no run.
+  const run = savedRun(save);
+  if (!run) return null;
+  const s = resume(save);
+  if (!s?.battle) return null;
+  // "" means a run is saved but has no label: the title shows a plain "Continue".
+  return progressLabel(contentAndRules().content, s) ?? run.label ?? '';
 }
