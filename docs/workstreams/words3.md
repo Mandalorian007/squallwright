@@ -49,6 +49,8 @@ under the lock; main merged in before hand-back.
 - Seen on screen at 667 x 375 in a headed run: the armed Bolt panel, the End turn button, the
   armed End turn ("Confirm / 3 can still act"), the rail Confirm. Measured only, not seen: the
   other outcome strings' widths.
+- Final gate on the merged branch: `pnpm check` (789 tests) and `pnpm build` pass; the battle,
+  hud, hud4, run-flow, hud-bounds, runwire and input2 e2e specs pass under the lock (55 tests).
 - `tests/e2e/input2.spec.ts` follows the two changed strings. DECISIONS (input2) still quotes
   "N wrights yet to act"; that file is the PM's.
 
@@ -240,10 +242,6 @@ Assumed:
 - input lane: the reason notes for Undo and Rewind live in the HUD (`whyNoUndo`, `whyNoRewind`),
   not in the scene's `missNote`. If the scene should own every help line, it can take them over
   through a new `HudExtra`.
-- input and readout lanes: two tests in `tests/e2e/input2.spec.ts` ("C2: tapping the aimed
-  ability keeps it aimed" and "pick, arm, target, confirm") fail on main without this lane's
-  changes. They expect the help line "can't reach there" and get "Aiming Bolt. Tap a marked tile
-  to see what it does."
 - board5: at 667 x 375 the line under End turn ("If you end now: houses safe") takes two lines
   and sits close under Rewind turn. A layout matter, not a wording one.
 - PM: the input2 entry in DECISIONS quotes "N wrights yet to act"; it now reads "N can still
