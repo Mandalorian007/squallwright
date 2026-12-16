@@ -1,0 +1,71 @@
+/**
+ * The HUD's grid per form factor (D-012: phones first). The board is the `fill` region; nothing
+ * the HUD places ever sits on it, except the banner and the inspect card, which float at its
+ * edges.
+ *
+ * - **Phone landscape** (844×390, 667×375; the primary layout): full-height rails left and right.
+ *   Left: the Almanac card and the storm-glass at the top, the ability bar at the bottom (left
+ *   thumb). Right: turn and pause at the top, the wrights, then undo, rewind and End turn at the
+ *   bottom (right thumb). A one-line strip over the board carries the readout or the help line.
+ * - **Desktop / tablet**: the same shape with wider rails (checked last).
+ * - **Phone portrait** (390×844): slim strips above and below the board. Above: Almanac, glass,
+ *   turn, pause. Below: the readout line, the wrights, then abilities, undo, rewind, End turn.
+ *
+ * Everything is in CSS px (`units: 'css'`) so text and targets keep their size on any screen.
+ * The layout reads the safe-area insets itself; the grid sits inside them.
+ */
+import type { FormFactor, LayoutSpec, Placement } from '@thunderclap-engine/engine/ui';
+
+const RAILS = ['left top right', 'left fill right'];
+
+export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
+  desktop: {
+    columns: [{ frac: 0.21, min: 236, max: 300 }, 'fill', { frac: 0.21, min: 236, max: 300 }],
+    rows: [40, 'fill'],
+    areas: RAILS,
+    tapMin: 44,
+    pad: 10,
+    units: 'css',
+  },
+  tablet: {
+    columns: [{ frac: 0.21, min: 220, max: 290 }, 'fill', { frac: 0.21, min: 220, max: 290 }],
+    rows: [40, 'fill'],
+    areas: RAILS,
+    tapMin: 44,
+    pad: 10,
+    units: 'css',
+  },
+  'phone-landscape': {
+    columns: [{ frac: 0.22, min: 148, max: 196 }, 'fill', { frac: 0.22, min: 156, max: 200 }],
+    rows: [30, 'fill'],
+    areas: RAILS,
+    tapMin: 44,
+    pad: 6,
+    units: 'css',
+  },
+  'phone-portrait': {
+    columns: ['fill'],
+    rows: [72, 'fill', 30, 56, 60],
+    areas: ['top', 'fill', 'captionLane', 'cardLane', 'bottom'],
+    tapMin: 44,
+    pad: 4,
+    units: 'css',
+  },
+};
+
+export type WidgetName =
+  'almanac' | 'glass' | 'turn' | 'units' | 'abilities' | 'controls' | 'end' | 'readout';
+
+type Place = Partial<Record<FormFactor | 'default', Placement>>;
+
+/** Where each widget sits per form factor, and its order within the region. */
+export const HUD_PLACES: Readonly<Record<WidgetName, { place: Place; order: number }>> = {
+  almanac: { place: { default: 'left', 'phone-portrait': 'top' }, order: 0 },
+  glass: { place: { default: 'left', 'phone-portrait': 'top' }, order: 1 },
+  abilities: { place: { default: 'left', 'phone-portrait': 'bottom' }, order: 2 },
+  turn: { place: { default: 'right', 'phone-portrait': 'top' }, order: 3 },
+  units: { place: { default: 'right', 'phone-portrait': 'cardLane' }, order: 4 },
+  controls: { place: { default: 'right', 'phone-portrait': 'bottom' }, order: 5 },
+  end: { place: { default: 'right', 'phone-portrait': 'bottom' }, order: 6 },
+  readout: { place: { default: 'top', 'phone-portrait': 'captionLane' }, order: 7 },
+};
