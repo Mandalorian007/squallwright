@@ -278,6 +278,19 @@ ${PL} .sw-banner[data-band] .sw-banner__note { font-size: 12px; }
 .sw-insp[data-wright] { border-left: 3px solid var(--sw-wright); }
 .sw-insp[data-wright] .sw-insp__name { color: var(--sw-wright); }
 .sw-insp__line[data-upgrade] { color: var(--sw-whitewash); }
+.sw-insp__line[data-tag] { color: ${MUTED}; }
+.sw-insp__hp { display: flex; gap: 2px; margin: 3px 0 2px; max-width: 220px; }
+.sw-insp__hp[hidden], .sw-insp__tags[hidden] { display: none; }
+.sw-insp__pip { flex: 1 1 0; min-width: 3px; height: 8px; border: 1px solid var(--sw-bone);
+  box-sizing: border-box; }
+.sw-insp__pip[data-on] { background: var(--sw-bone); }
+.sw-insp__pip[data-line] { margin-right: 4px; }
+.sw-insp__hp[data-wounded] .sw-insp__pip[data-on] { background: var(--sw-signal); border-color: var(--sw-signal); }
+.sw-insp__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.sw-insp__tag { font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 9px;
+  border: 1px solid ${MUTED}; color: var(--sw-bone); white-space: nowrap; }
+.sw-insp__tag[data-tag="wounded"] { border-color: var(--sw-signal); color: var(--sw-signal); font-weight: 700; }
+.sw-insp__tag[data-tag="frost"] { border-color: var(--sw-rime); color: var(--sw-rime); }
 ${PHONE} .sw-insp { padding: 6px 8px; }
 ${PHONE} .sw-insp__name { font-size: 17px; }
 ${PHONE} .sw-insp__line { font-size: 12px; }

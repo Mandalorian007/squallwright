@@ -1,25 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { SITUATIONS } from '../rules/situations/fixtures';
+import { SITUATIONS, type Situation } from '../rules/situations/fixtures';
 import type { AlmanacCard, Unit } from '../rules/types';
 import { battleOf } from './testing';
 import {
   ABILITY_NAME,
   bandLabel,
   drownedNote,
+  END_ARIA,
+  healthWords,
   intentWords,
+  isBossDef,
   ordinal,
   resultWords,
   stepBanner,
+  tagWords,
   turnLabel,
   UPGRADE_NAME,
   unitName,
   unitShort,
+  unitTags,
   WEATHER_NAME,
   WRIGHT_ABILITIES,
   WRIGHT_NAME,
   WRIGHT_ROLE,
   weatherEffect,
   weatherTip,
+  woundedWords,
 } from './words';
 
 const card = (c: Partial<AlmanacCard>): AlmanacCard =>
@@ -102,5 +108,117 @@ describe('intents name what they land on', () => {
     const u = b.units.find((x) => x.side === 'drowned') as Unit;
     u.frozen = true;
     expect(intentWords(b, u, u.intent)).toBe('Frozen: it skips its attack.');
+  });
+});
+
+describe('boss words', () => {
+  // A plain 8×8 field with water at the top left and a house at (7,3).
+  const board = (units: Situation['units'], rows?: string[]) =>
+    battleOf({
+      ...SITUATIONS[0]!,
+      map: {
+        ...SITUATIONS[0]!.map,
+        rows: rows ?? [
+          'wwwwgggg',
+          'gggggggg',
+          'gggggggg',
+          'gggggggh',
+          'gggggggg',
+          'gggggggg',
+          'gggggggg',
+          'gggggggg',
+        ],
+      },
+      units,
+    } as Situation);
+
+  it('the Anchor’s chain says what it catches and where it ends up', () => {
+    const intent = { kind: 'line', dir: 'E', length: 4, damage: 0, dig: false, drag: 2 } as const;
+    const empty = board([{ id: 'a', def: 'anchor', x: 0, y: 4, intent }]);
+    const a = empty.units[0]!;
+    expect(intentWords(empty, a, a.intent)).toBe('Chain east: catches nothing.');
+    const b = board([
+      { id: 'a', def: 'anchor', x: 0, y: 4, intent },
+      { id: 'w', def: 'wren', x: 4, y: 4 },
+    ]);
+    const words = intentWords(b, b.units[0]!, intent);
+    expect(words).toMatch(/^Chain east: drags Wren 2 tiles/);
+  });
+
+  it('the Dredger’s dig names the tiles it turns to water and who it hits', () => {
+    const intent = { kind: 'line', dir: 'S', length: 4, damage: 1, dig: true } as const;
+    const b = board([
+      { id: 'd', def: 'dredger', x: 2, y: 2, intent },
+      { id: 'w', def: 'wren', x: 2, y: 4 },
+    ]);
+    expect(intentWords(b, b.units[0]!, intent)).toBe(
+      'Digs the 4 tiles south of it into water, 1 to each: Wren takes 1.',
+    );
+    const lone = board([{ id: 'd', def: 'dredger', x: 2, y: 2, intent }]);
+    expect(intentWords(lone, lone.units[0]!, intent)).toMatch(/Nothing in its way\.$/);
+  });
+
+  it('the Choir’s frost names the ice and who freezes', () => {
+    const intent = { kind: 'flood', x: 0, y: 0, frost: true } as const;
+    const b = board([
+      { id: 's', def: 'singer', x: 5, y: 5, intent },
+      { id: 'w', def: 'wren', x: 1, y: 0 },
+    ]);
+    expect(intentWords(b, b.units[0]!, intent)).toMatch(/^Frost on a 2×2 patch: .*Wren freezes\.$/);
+    const dry = board([{ id: 's', def: 'singer', x: 5, y: 5, intent: { ...intent, x: 4, y: 4 } }]);
+    expect(intentWords(dry, dry.units[0]!, dry.units[0]!.intent)).toBe(
+      'Frost on a 2×2 patch. No open water there to freeze.',
+    );
+  });
+
+  it('words never change the battle they read', () => {
+    const intent = { kind: 'line', dir: 'S', length: 4, damage: 1, dig: true } as const;
+    const b = board([
+      { id: 'd', def: 'dredger', x: 2, y: 2, intent },
+      { id: 'w', def: 'wren', x: 2, y: 4 },
+    ]);
+    const before = JSON.stringify(b);
+    intentWords(b, b.units[0]!, intent);
+    expect(JSON.stringify(b)).toBe(before);
+  });
+
+  it('tags: conducts, chain, frost, never moves, and wounded where it matters', () => {
+    const b = board([
+      { id: 'd', def: 'dredger', x: 2, y: 2 },
+      { id: 'a', def: 'anchor', x: 4, y: 4 },
+      { id: 's', def: 'singer', x: 0, y: 6 },
+    ]);
+    const [d, a, s] = b.units as [Unit, Unit, Unit];
+    expect(unitTags(d)).toEqual(['conducts']);
+    expect(unitTags(a)).toEqual(['chain', 'still']);
+    expect(unitTags(s)).toEqual(['conducts', 'frost', 'still']);
+    a.hp = 6;
+    expect(unitTags(a)).toEqual(['wounded', 'chain', 'still']);
+    s.hp = 1;
+    expect(unitTags(s)).not.toContain('wounded');
+    for (const t of ['conducts', 'chain', 'frost', 'still', 'wounded'] as const) {
+      expect(tagWords(t).label.length).toBeLessThanOrEqual(18);
+    }
+  });
+
+  it('health reads the wounded line for the bosses it changes', () => {
+    const b = board([
+      { id: 'a', def: 'anchor', x: 4, y: 4 },
+      { id: 's', def: 'singer', x: 0, y: 6 },
+    ]);
+    const [a, s] = b.units as [Unit, Unit];
+    expect(healthWords(a).text).toBe('12 / 12 health · wounded at 6');
+    a.hp = 6;
+    expect(healthWords(a)).toMatchObject({ wounded: true, text: '6 / 12 health · wounded' });
+    expect(healthWords(s)).toMatchObject({ woundedAt: null, text: '8 / 8 health' });
+    expect(woundedWords('anchor')).toMatch(/drags 1 tile further/);
+    expect(woundedWords('singer')).toBeNull();
+    expect(isBossDef('anchor')).toBe(true);
+    expect(isBossDef('wren')).toBe(false);
+  });
+
+  it('End turn has spoken names for Skip and Confirm', () => {
+    expect(END_ARIA.skip.length).toBeGreaterThan(0);
+    expect(END_ARIA.confirm.length).toBeGreaterThan(0);
   });
 });

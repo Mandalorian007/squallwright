@@ -15,7 +15,7 @@
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
-import { loadContent } from '../content';
+import { loadContent, type UiTagId } from '../content';
 import type { SwCtx } from '../game/engine';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
 import { createRules } from '../rules';
@@ -41,11 +41,15 @@ import {
   ABILITY_TEXT,
   bandLabel,
   drownedNote,
+  END_ARIA,
+  healthWords,
   intentWords,
+  isBossDef,
   isWright,
   nextCardLine,
   resultWords,
   stepBanner,
+  tagWords,
   tileAt,
   tileWords,
   turnLabel,
@@ -54,6 +58,7 @@ import {
   UPGRADE_WRIGHT,
   unitAt,
   unitName,
+  unitTags,
   WEATHER_NAME,
   WEATHER_WHEN,
   WRIGHT_ABILITIES,
@@ -64,6 +69,7 @@ import {
   weatherEffect,
   weatherShort,
   weatherTip,
+  woundedWords,
 } from './words';
 
 /** What the HUD raises that C11's `UiIntent` has no kind for yet (Requests, hud.md). */
@@ -581,12 +587,22 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   );
   const inspName = h('div', { class: 'sw-insp__name' });
   const inspMeta = h('div', { class: 'sw-insp__meta' });
+  // A boss's health: one pip per point, the wounded line marked (R-12.x.0). A meter for readers.
+  const inspHp = h('div', {
+    class: 'sw-insp__hp',
+    role: 'meter',
+    'aria-valuemin': '0',
+    hidden: true,
+  });
+  const inspTags = h('div', { class: 'sw-insp__tags', hidden: true });
   const inspLines = h('div', { class: 'sw-insp__lines' });
   const insp = h(
     'div',
     { class: 'sw-float sw-card sw-insp', hidden: true },
     inspName,
     inspMeta,
+    inspHp,
+    inspTags,
     inspLines,
   );
   floatHost.append(banner, insp);
@@ -1114,10 +1130,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (busy) {
       text(endWord, 'Skip');
       text(endSub, '');
+      attr(endBtn, 'aria-label', END_ARIA.skip);
       attr(endBtn, 'class', 'sw-hb sw-end__btn');
       disable(endBtn, false);
     } else if (armed) {
       text(endWord, 'Confirm');
+      attr(endBtn, 'aria-label', END_ARIA.confirm);
       text(
         endSub,
         forecast
@@ -1134,6 +1152,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       disable(endBtn, false);
     } else {
       text(endWord, deploying() ? 'Begin' : 'End turn');
+      attr(endBtn, 'aria-label', null);
       // Portrait has no line under End turn: when the readout line is busy with something else,
       // the forecast rides in the button itself.
       text(
@@ -1344,8 +1363,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       show(insp, false);
       return;
     }
-    const lines: { text: string; intent?: boolean; upgrade?: boolean }[] = [];
+    const lines: { text: string; intent?: boolean; upgrade?: boolean; tag?: boolean }[] = [];
+    let tags: readonly UiTagId[] = [];
     attr(insp, 'data-wright', null);
+    show(inspHp, false);
     if (target.kind === 'unit') {
       const u = b.units.find((x) => x.id === target.unit);
       if (!u) {
@@ -1366,9 +1387,19 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         if (u.frozen) lines.push({ text: 'Frozen: can’t move or act, can’t be hurt.' });
       } else {
         const order = u.order > 0 ? ` · acts ${actRank(b, u)}` : '';
-        text(inspMeta, `Drowned · ${u.hp} / ${u.maxHp} health${order}`);
+        const boss = isBossDef(u.def);
+        const hp = healthWords(u);
+        text(inspMeta, `${boss ? 'Boss' : 'Drowned'} · ${hp.text}${order}`);
+        if (boss) showHp(hp);
+        tags = unitTags(u);
         lines.push({ text: intentWords(b, u, u.intent), intent: true });
         if (u.mired) lines.push({ text: 'Mired: stuck in the water for a turn.' });
+        for (const t of tags) {
+          if (t === 'wounded') {
+            const w = woundedWords(u.def);
+            if (w) lines.push({ text: w, tag: true });
+          } else lines.push({ text: tagWords(t).tip, tag: true });
+        }
         const note = drownedNote(u.def);
         if (note) lines.push({ text: note });
       }
@@ -1401,13 +1432,41 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             class: 'sw-insp__line',
             'data-intent': l.intent ? '' : null,
             'data-upgrade': l.upgrade ? '' : null,
+            'data-tag': l.tag ? '' : null,
           },
           l.text,
         ),
       ),
     );
+    inspTags.replaceChildren(
+      ...tags.map((t) => {
+        const w = tagWords(t);
+        return h('span', { class: 'sw-insp__tag', 'data-tag': t, title: w.tip }, w.label);
+      }),
+    );
+    show(inspTags, tags.length > 0);
     show(insp, true);
     placeInspect();
+  }
+
+  /** Fill the boss health pips: kept, lost, and a mark after the wounded line. */
+  function showHp(hp: ReturnType<typeof healthWords>): void {
+    const pips: HTMLElement[] = [];
+    for (let i = 0; i < hp.maxHp; i++) {
+      pips.push(
+        h('span', {
+          class: 'sw-insp__pip',
+          'data-on': i < hp.hp ? '' : null,
+          'data-line': hp.woundedAt !== null && i === hp.woundedAt - 1 ? '' : null,
+        }),
+      );
+    }
+    inspHp.replaceChildren(...pips);
+    attr(inspHp, 'aria-valuemax', String(hp.maxHp));
+    attr(inspHp, 'aria-valuenow', String(hp.hp));
+    attr(inspHp, 'aria-label', `Health: ${hp.text}`);
+    attr(inspHp, 'data-wounded', hp.wounded ? '' : null);
+    show(inspHp, true);
   }
 
   function actRank(b: BattleState, u: Unit): string {
