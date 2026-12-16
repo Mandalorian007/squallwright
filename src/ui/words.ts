@@ -83,7 +83,7 @@ export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = {
 export const UPGRADE_NAME: Readonly<Record<UpgradeId, string>> = {
   arc: 'Arc',
   grounded: 'Grounded',
-  squall: 'Squall',
+  squall: 'Headwind',
   crosswind: 'Crosswind',
   shatter: 'Shatter',
   glacier: 'Glacier',
@@ -158,7 +158,7 @@ export const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = {
   rain: 'Rain',
   gust: 'Gust',
   frost: 'Frost',
-  squall: 'Squall',
+  squall: 'Headwind',
   fog: 'Fog',
   calm: 'Calm',
 };

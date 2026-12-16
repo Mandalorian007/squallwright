@@ -1,0 +1,1137 @@
+/**
+ * The HUD (C11 `UiLayer`): Almanac card, storm-glass, wright cards, ability bar, readout, undo,
+ * rewind, End turn, the turn banner, the inspect card, and the pause and result panels.
+ *
+ * It reads `GameState` and describes it; it never calls the rules or the controller. Every
+ * button raises a `UiIntent` (or, for what C11 has no intent for yet, a `HudExtra`: see the
+ * Requests in docs/workstreams/hud.md).
+ *
+ * Touch first (D-012): nothing depends on hover. End turn takes two taps (the first raises
+ * `hoverEndTurn` for the forecast and arms a confirm; the second ends), except a mouse click
+ * whose hover forecast already showed no house hit. Hover only adds previews.
+ *
+ * DOM writes are cached (written only on change); `update(dt)` allocates nothing.
+ */
+import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
+import { h } from '@thunderclap-engine/engine/ui';
+import type { SwCtx } from '../game/engine';
+import type { Pick, UiIntent, UiLayer } from '../game/view';
+import type {
+  AbilityId,
+  AlmanacCard,
+  BattleState,
+  GameEvent,
+  GameState,
+  Preview,
+  Unit,
+  UnitId,
+  WrightId,
+} from '../rules/types';
+import { setGlyph, weatherGlyph } from './glyphs';
+import { HUD_FORMS, HUD_PLACES, type WidgetName } from './layout';
+import { type Readout, readPreview } from './readout';
+import { ensureHudStyles } from './styles';
+import {
+  ABILITY_NAME,
+  ABILITY_SHORT,
+  ABILITY_TEXT,
+  bandLabel,
+  drownedNote,
+  intentWords,
+  isWright,
+  nextCardLine,
+  resultWords,
+  stepBanner,
+  tileAt,
+  tileWords,
+  turnLabel,
+  UPGRADE_NAME,
+  UPGRADE_WRIGHT,
+  unitAt,
+  unitName,
+  WEATHER_NAME,
+  WEATHER_WHEN,
+  WRIGHT_ABILITIES,
+  WRIGHT_COLOR,
+  WRIGHT_IDS,
+  WRIGHT_NAME,
+  WRIGHT_ROLE,
+  weatherEffect,
+  weatherShort,
+} from './words';
+
+/** What the HUD raises that C11's `UiIntent` has no kind for yet (Requests, hud.md). */
+export type HudExtra =
+  { kind: 'continue' } | { kind: 'quit' } | { kind: 'resume' } | { kind: 'speed'; speed: 1 | 2 };
+
+/** `UiLayer` plus the HUD's optional extras. Callers that only know C11 use `UiLayer`. */
+export interface HudLayer extends UiLayer {
+  /** Continue / quit from the result and pause panels, resume, and the Drowned-act speed. */
+  onExtra(fn: (extra: HudExtra) => void): () => void;
+  /** The end-turn forecast, shown under End turn without waiting for a tap. null hides it. */
+  setForecast(preview: Preview | null): void;
+  /** One line of help in the readout strip (D-014: at most one on screen). null hides it. */
+  setHelp(text: string | null): void;
+  /** The Drowned-act speed the pause panel shows. */
+  setSpeed(speed: 1 | 2): void;
+}
+
+const BANNER_S = 1.1;
+const STEP_S = 0.4;
+const HOUSE_S = 0.5;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function icon(paths: readonly string[]): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+
+const ICON_UNDO = ['M9 14L4 9l5-5', 'M4 9h10a6 6 0 0 1 0 12h-3'];
+const ICON_REWIND = ['M12 3a9 9 0 1 1-8.5 6', 'M3 3v6h6', 'M12 8v4l3 2'];
+const ICON_PAUSE = ['M9 5v14', 'M15 5v14'];
+const ICON_CLOSE = ['M6 6l12 12', 'M18 6L6 18'];
+
+// Cached DOM writes.
+function text(el: Element, s: string): void {
+  if (el.textContent !== s) el.textContent = s;
+}
+function flag(el: HTMLElement | SVGElement, name: string, on: boolean): void {
+  if (on !== el.hasAttribute(`data-${name}`)) el.toggleAttribute(`data-${name}`, on);
+}
+function attr(el: Element, name: string, v: string | null): void {
+  if (v === null) {
+    if (el.hasAttribute(name)) el.removeAttribute(name);
+  } else if (el.getAttribute(name) !== v) el.setAttribute(name, v);
+}
+function show(el: HTMLElement, on: boolean): void {
+  if (el.hidden === on) el.hidden = !on;
+}
+function disable(el: HTMLButtonElement, off: boolean): void {
+  if (el.disabled !== off) el.disabled = off;
+}
+
+interface WrightCard {
+  el: HTMLButtonElement;
+  role: HTMLElement;
+  pips: HTMLElement[];
+  state: HTMLElement;
+  kit: HTMLElement;
+}
+
+interface AbilityButton {
+  el: HTMLButtonElement;
+  name: HTMLElement;
+  text: HTMLElement;
+  ability: AbilityId | null;
+}
+
+export function createHud(ctx: SwCtx): HudLayer {
+  ensureHudStyles();
+  const ui = ctx.ui;
+  const layout = ui.layout;
+  layout.setForms(HUD_FORMS);
+
+  const intentSubs = new Set<(i: UiIntent) => void>();
+  const extraSubs = new Set<(e: HudExtra) => void>();
+  const emit = (i: UiIntent) => {
+    for (const fn of intentSubs) fn(i);
+  };
+  const emitExtra = (e: HudExtra) => {
+    for (const fn of extraSubs) fn(e);
+  };
+
+  // ---- State the HUD keeps (everything else is read from the last GameState) ----
+  let game: GameState | null = null;
+  let sel: { unit: UnitId | null; ability: string | null } = { unit: null, ability: null };
+  let busy = false;
+  let action: Readout | null = null;
+  let forecast: Readout | null = null;
+  /** The forecast came from our own hoverEndTurn (true) rather than setForecast. */
+  let hoverForecast = false;
+  /** We raised hoverEndTurn{on:true} and have not lowered it. */
+  let endHover = false;
+  let armed = false;
+  let lastPointer = '';
+  let help: string | null = null;
+  let speed: 1 | 2 = 1;
+  /** Glass as the HUD shows it: moves with houseHit during play, snaps to the state on sync. */
+  let glassShown = -1;
+  let cardKey = '';
+  let bannerLeft = 0;
+  let disposed = false;
+
+  const pointer = (e: PointerEvent) => {
+    lastPointer = e.pointerType;
+  };
+
+  // ---- Almanac ----
+  const almGlyph = weatherGlyph(null);
+  const almName = h('span', { class: 'sw-alm__name' });
+  const almBand = h('span', { class: 'sw-alm__band' });
+  const almFx = h('div', { class: 'sw-alm__fx' });
+  const almShort = h('div', { class: 'sw-alm__short' });
+  const almWhen = h('div', { class: 'sw-alm__when' }, WEATHER_WHEN);
+  const almNext = h('div', { class: 'sw-alm__next' });
+  const almMore = h('div', { class: 'sw-alm__more' }, 'Tap for more');
+  const almanac = h(
+    'button',
+    {
+      class: 'sw-hud sw-card sw-alm',
+      type: 'button',
+      'aria-label': 'Almanac card',
+      on: { click: () => openAlmanac() },
+    },
+    h('span', { class: 'sw-label' }, 'Almanac'),
+    h(
+      'div',
+      { class: 'sw-alm__head' },
+      almGlyph,
+      h('div', { class: 'sw-alm__titles' }, almName, almBand),
+    ),
+    almFx,
+    almShort,
+    almWhen,
+    almNext,
+    almMore,
+  );
+
+  // ---- Storm-glass ----
+  const glassNum = h('span', { class: 'sw-glass__num' });
+  const glassMarks = h('div', { class: 'sw-glass__marks', 'aria-hidden': 'true' });
+  const marks: HTMLElement[] = [];
+  const glass = h(
+    'div',
+    { class: 'sw-hud sw-card sw-glass', role: 'meter', 'aria-label': 'Storm-glass' },
+    h('div', { class: 'sw-glass__row' }, h('span', { class: 'sw-label' }, 'Storm-glass'), glassNum),
+    glassMarks,
+  );
+
+  // ---- Turn and pause ----
+  const turnText = h('span', { class: 'sw-turn__text' });
+  const pauseBtn = h(
+    'button',
+    {
+      class: 'sw-btn sw-btn--ghost',
+      type: 'button',
+      'aria-label': 'Pause',
+      on: { click: () => openPause() },
+    },
+    icon(ICON_PAUSE),
+  );
+  const turn = h('div', { class: 'sw-hud sw-turn' }, turnText, pauseBtn);
+
+  // ---- Wright cards ----
+  const units = h('div', { class: 'sw-hud sw-units' });
+  const cards = new Map<WrightId, WrightCard>();
+  for (const id of WRIGHT_IDS) {
+    const role = h('span', { class: 'sw-wcard__role' }, WRIGHT_ROLE[id]);
+    const pips: HTMLElement[] = [];
+    const hp = h('span', { class: 'sw-wcard__hp', 'aria-hidden': 'true' });
+    for (let i = 0; i < 3; i++) {
+      const p = h('span', { class: 'sw-pip' });
+      pips.push(p);
+      hp.append(p);
+    }
+    const state = h('span', { class: 'sw-wcard__state' });
+    const kit = h('span', { class: 'sw-wcard__kit' });
+    const el = h(
+      'button',
+      {
+        class: 'sw-card sw-wcard',
+        type: 'button',
+        style: { '--sw-wright': WRIGHT_COLOR[id] },
+        'aria-pressed': 'false',
+        on: {
+          pointerdown: pointer,
+          click: () => {
+            if (!busy && game?.battle?.units.some((u) => u.id === id)) {
+              disarm();
+              emit({ kind: 'selectUnit', unit: id });
+            }
+          },
+        },
+      },
+      h('span', { class: 'sw-wcard__name' }, WRIGHT_NAME[id], role),
+      hp,
+      state,
+      h('span', {}),
+      kit,
+    );
+    cards.set(id, { el, role, pips, state, kit });
+    units.append(el);
+  }
+
+  // ---- Abilities ----
+  const abilWho = h('div', { class: 'sw-abil__who' });
+  const abilHint = h('div', { class: 'sw-abil__hint' }, 'Tap a wright to act');
+  const abilRow = h('div', { class: 'sw-abil__row' });
+  const abilButtons: AbilityButton[] = [];
+  for (let i = 0; i < 2; i++) {
+    const name = h('span', { class: 'sw-abtn__name' });
+    const txt = h('span', { class: 'sw-abtn__text' });
+    const b: AbilityButton = {
+      el: h(
+        'button',
+        { class: 'sw-btn sw-abtn', type: 'button', 'aria-pressed': 'false' },
+        name,
+        txt,
+      ),
+      name,
+      text: txt,
+      ability: null,
+    };
+    b.el.addEventListener('pointerdown', pointer);
+    b.el.addEventListener('click', () => {
+      const u = sel.unit;
+      if (!u || !b.ability) return;
+      disarm();
+      emit({ kind: 'chooseAbility', unit: u, ability: b.ability });
+    });
+    // Hover previews are an extra for a mouse; a tap's preview comes from chooseAbility.
+    b.el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse' && sel.unit && b.ability && !b.el.disabled) {
+        emit({ kind: 'hoverAbility', unit: sel.unit, ability: b.ability });
+      }
+    });
+    b.el.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse' && sel.unit) {
+        emit({ kind: 'hoverAbility', unit: sel.unit, ability: null });
+      }
+    });
+    abilButtons.push(b);
+    abilRow.append(b.el);
+  }
+  const cancelBtn = h(
+    'button',
+    {
+      class: 'sw-btn sw-btn--ghost sw-abil__cancel',
+      type: 'button',
+      'aria-label': 'Cancel',
+      on: { click: () => emit({ kind: 'cancel' }) },
+    },
+    icon(ICON_CLOSE),
+  );
+  const cancelWord = h('span', { class: 'sw-abil__cancel-word' }, 'Cancel');
+  cancelBtn.append(cancelWord);
+  const abilities = h('div', { class: 'sw-hud sw-abil' }, abilWho, abilHint, abilRow, cancelBtn);
+
+  // ---- Undo and rewind ----
+  const undoSub = h('span', { class: 'sw-ctl__sub' }, 'Move');
+  const rewindSub = h('span', { class: 'sw-ctl__sub' });
+  const undoBtn = h(
+    'button',
+    {
+      class: 'sw-btn',
+      type: 'button',
+      'aria-label': 'Undo move',
+      on: {
+        click: () => {
+          const u = undoTarget();
+          if (u) {
+            disarm();
+            emit({ kind: 'undoMove', unit: u });
+          }
+        },
+      },
+    },
+    icon(ICON_UNDO),
+    h('span', { class: 'sw-ctl__lines' }, 'Undo', undoSub),
+  );
+  const rewindBtn = h(
+    'button',
+    {
+      class: 'sw-btn',
+      type: 'button',
+      'aria-label': 'Stillwater: rewind this turn',
+      on: {
+        click: () => {
+          disarm();
+          emit({ kind: 'rewind' });
+        },
+      },
+    },
+    icon(ICON_REWIND),
+    h('span', { class: 'sw-ctl__lines' }, 'Stillwater', rewindSub),
+  );
+  const controls = h('div', { class: 'sw-hud sw-ctl' }, undoBtn, rewindBtn);
+
+  // ---- End turn ----
+  const endWord = h('span', {}, 'End turn');
+  const endSub = h('span', { class: 'sw-end__sub' });
+  const endBtn = h(
+    'button',
+    { class: 'sw-btn sw-btn--primary sw-end__btn', type: 'button' },
+    endWord,
+    endSub,
+  );
+  const endFc = h('div', { class: 'sw-end__fc' });
+  const end = h('div', { class: 'sw-hud sw-end' }, endFc, endBtn);
+  endBtn.addEventListener('pointerdown', pointer);
+  endBtn.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'mouse' && canEnd()) raiseEndHover(true);
+  });
+  endBtn.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse' && !armed) raiseEndHover(false);
+  });
+  endBtn.addEventListener('click', () => onEnd());
+
+  // ---- Readout / help line ----
+  const readLead = h('span', { class: 'sw-read__lead' });
+  const readBody = h('span', { class: 'sw-read__body' });
+  const readout = h('div', { class: 'sw-hud sw-read', 'aria-live': 'polite' }, readLead, readBody);
+  let readKey = '';
+
+  // ---- Floating: banner and inspect card, over the board's edges ----
+  const floatHost = ui.layers.layout;
+  const bannerTitle = h('div', { class: 'sw-banner__title' });
+  const bannerNote = h('div', { class: 'sw-banner__note' });
+  const banner = h(
+    'div',
+    { class: 'sw-float sw-card sw-banner', 'aria-live': 'polite' },
+    bannerTitle,
+    bannerNote,
+  );
+  const inspName = h('div', { class: 'sw-insp__name' });
+  const inspMeta = h('div', { class: 'sw-insp__meta' });
+  const inspLines = h('div', { class: 'sw-insp__lines' });
+  const insp = h(
+    'div',
+    { class: 'sw-float sw-card sw-insp', hidden: true },
+    inspName,
+    inspMeta,
+    inspLines,
+  );
+  floatHost.append(banner, insp);
+
+  // ---- Place the widgets ----
+  const els: Record<WidgetName, HTMLElement> = {
+    almanac,
+    glass,
+    turn,
+    units,
+    abilities,
+    controls,
+    end,
+    readout,
+  };
+  const handles: WidgetHandle[] = [];
+  layout.batch(() => {
+    for (const name of Object.keys(els) as WidgetName[]) {
+      const p = HUD_PLACES[name];
+      handles.push(layout.add(els[name], { place: p.place, order: p.order, id: `hud-${name}` }));
+    }
+  });
+  const offLayout = layout.onChange(() => placeFloats());
+
+  // ---- Panels ----
+  let panel: PanelHandle | null = null;
+  const closePanel = () => {
+    const p = panel;
+    panel = null;
+    if (p?.open) p.close();
+  };
+
+  function openAlmanac(): void {
+    const b = game?.battle;
+    const card = b?.almanac.current ?? null;
+    closePanel();
+    const content = h(
+      'div',
+      { class: 'sw-panel' },
+      h(
+        'div',
+        { class: 'sw-alm__head' },
+        weatherGlyph(card?.kind ?? null),
+        h(
+          'div',
+          { class: 'sw-alm__titles' },
+          h('span', { class: 'sw-alm__name' }, card ? cardName(card) : 'No card'),
+          h('span', { class: 'sw-alm__band' }, card ? bandLabel(card) : ''),
+        ),
+      ),
+      h(
+        'p',
+        { class: 'sw-alm__fx' },
+        card ? weatherEffect(card) : 'The Almanac draws at the start of each turn.',
+      ),
+      h('p', { class: 'sw-panel__note' }, WEATHER_WHEN),
+      h('p', { class: 'sw-panel__note' }, nextCardLine(card, b?.almanac.wideNext ?? false)),
+      h(
+        'div',
+        { class: 'sw-panel__row' },
+        h('button', { class: 'sw-btn', type: 'button', on: { click: closePanel } }, 'Close'),
+      ),
+    );
+    panel = ui.stack.push({
+      content,
+      label: 'Almanac card',
+      modal: true,
+      dismissible: true,
+      closeOnBackdrop: true,
+      className: 'sw-panel-host',
+      onClose: () => {
+        panel = null;
+      },
+    });
+  }
+
+  function openPause(): void {
+    emit({ kind: 'pause' });
+    closePanel();
+    const one = h(
+      'button',
+      { class: 'sw-btn', type: 'button', 'aria-pressed': String(speed === 1) },
+      '1×',
+    );
+    const two = h(
+      'button',
+      { class: 'sw-btn', type: 'button', 'aria-pressed': String(speed === 2) },
+      '2×',
+    );
+    const pick = (s: 1 | 2) => {
+      speed = s;
+      one.setAttribute('aria-pressed', String(s === 1));
+      two.setAttribute('aria-pressed', String(s === 2));
+      emitExtra({ kind: 'speed', speed: s });
+    };
+    one.addEventListener('click', () => pick(1));
+    two.addEventListener('click', () => pick(2));
+    const resume = () => {
+      closePanel();
+    };
+    const content = h(
+      'div',
+      { class: 'sw-panel' },
+      h('h2', { class: 'sw-panel__title' }, 'Paused'),
+      h('div', { class: 'sw-seg' }, h('span', { class: 'sw-seg__label' }, 'Drowned act'), one, two),
+      h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),
+      h(
+        'div',
+        { class: 'sw-panel__row' },
+        h(
+          'button',
+          { class: 'sw-btn sw-btn--primary', type: 'button', on: { click: resume } },
+          'Resume',
+        ),
+        h(
+          'button',
+          {
+            class: 'sw-btn',
+            type: 'button',
+            on: {
+              click: () => {
+                closePanel();
+                emitExtra({ kind: 'quit' });
+              },
+            },
+          },
+          'Quit to title',
+        ),
+      ),
+    );
+    panel = ui.stack.push({
+      content,
+      label: 'Paused',
+      modal: true,
+      dismissible: true,
+      className: 'sw-panel-host',
+      onClose: (reason) => {
+        panel = null;
+        if (reason !== undefined) emitExtra({ kind: 'resume' });
+      },
+    });
+  }
+
+  function openResult(outcome: 'won' | 'lost', reason: string, b: BattleState): void {
+    closePanel();
+    const words = resultWords(outcome, reason);
+    let houses = 0;
+    let safe = 0;
+    for (const t of b.tiles) {
+      if (t.kind !== 'house') continue;
+      houses++;
+      if (t.hits === 0) safe++;
+    }
+    const clean = outcome === 'won' && b.stats.housesHit === 0;
+    const content = h(
+      'div',
+      { class: 'sw-panel' },
+      h('h2', { class: 'sw-panel__title' }, words.title),
+      h('p', { class: 'sw-panel__note' }, words.note),
+      h(
+        'dl',
+        { class: 'sw-panel__stats' },
+        h('dt', {}, 'Storm-glass'),
+        h('dd', {}, `${b.glass} / ${b.glassMax}`),
+        h('dt', {}, 'Houses saved'),
+        h('dd', {}, `${safe} / ${houses}`),
+        h('dt', {}, 'Drowned sunk'),
+        h('dd', {}, String(b.stats.kills)),
+      ),
+      clean ? h('p', { class: 'sw-panel__good' }, 'No house hit: the glass refills 1.') : null,
+      h('p', { class: 'sw-panel__note' }, 'Saved. A good place to stop.'),
+      h(
+        'div',
+        { class: 'sw-panel__row' },
+        h(
+          'button',
+          {
+            class: 'sw-btn sw-btn--primary',
+            type: 'button',
+            on: {
+              click: () => {
+                closePanel();
+                emitExtra({ kind: 'continue' });
+              },
+            },
+          },
+          'Continue',
+        ),
+        h(
+          'button',
+          {
+            class: 'sw-btn',
+            type: 'button',
+            on: {
+              click: () => {
+                closePanel();
+                emitExtra({ kind: 'quit' });
+              },
+            },
+          },
+          'Quit to title',
+        ),
+      ),
+    );
+    panel = ui.stack.push({
+      content,
+      label: words.title,
+      modal: true,
+      dismissible: false,
+      className: 'sw-panel-host',
+      onClose: () => {
+        panel = null;
+      },
+    });
+  }
+
+  // ---- Rules reads (never rules calls) ----
+  const battle = (): BattleState | null => game?.battle ?? null;
+  const wright = (id: UnitId | null): Unit | null => {
+    if (!id) return null;
+    const b = battle();
+    const u = b?.units.find((x) => x.id === id);
+    return u && u.side === 'wright' ? u : null;
+  };
+  const playing = (): boolean => !busy && battle()?.phase === 'player';
+  const canEnd = (): boolean => playing();
+
+  /** UndoMove's legality (R-13.1) read from the state: selected wright first, then the latest. */
+  function undoTarget(): UnitId | null {
+    const b = battle();
+    if (!b || !playing()) return null;
+    const ok = (u: Unit) =>
+      u.side === 'wright' &&
+      u.moved &&
+      !u.acted &&
+      u.moveSeq > b.lastAbilitySeq &&
+      u.moveFrom !== null &&
+      unitAt(b, u.moveFrom.x, u.moveFrom.y) === null;
+    const s = wright(sel.unit);
+    if (s && ok(s)) return s.id;
+    let best: Unit | null = null;
+    for (const u of b.units) if (ok(u) && (!best || u.moveSeq > best.moveSeq)) best = u;
+    return best?.id ?? null;
+  }
+
+  function canRewind(): boolean {
+    const b = battle();
+    return !!b && playing() && b.rewindsLeft > 0 && b.turnStart !== null && b.turnStart.seq < b.seq;
+  }
+
+  // ---- End turn: two taps ----
+  function raiseEndHover(on: boolean): void {
+    if (endHover === on) return;
+    endHover = on;
+    if (!on && hoverForecast) {
+      forecast = null;
+      hoverForecast = false;
+    }
+    emit({ kind: 'hoverEndTurn', on });
+    render();
+  }
+
+  function disarm(): void {
+    if (!armed) return;
+    armed = false;
+    raiseEndHover(false);
+    render();
+  }
+
+  function onEnd(): void {
+    if (busy) {
+      emit({ kind: 'skip' });
+      return;
+    }
+    if (!canEnd()) return;
+    if (armed) {
+      armed = false;
+      raiseEndHover(false);
+      emit({ kind: 'endTurn' });
+      render();
+      return;
+    }
+    if (lastPointer === 'mouse' && forecast && !forecast.warn) {
+      raiseEndHover(false);
+      emit({ kind: 'endTurn' });
+      return;
+    }
+    armed = true;
+    raiseEndHover(true);
+    render();
+  }
+
+  // ---- Rendering ----
+  function cardName(c: AlmanacCard): string {
+    return c.wide ? `${WEATHER_NAME[c.kind]} · wide` : WEATHER_NAME[c.kind];
+  }
+
+  function renderAlmanac(b: BattleState): void {
+    const c = b.almanac.current;
+    const key = c
+      ? `${c.kind}|${c.wide}|${c.bands.join(',')}|${c.dir}|${c.marks.length}|${c.hide}`
+      : 'none';
+    if (key !== cardKey) {
+      if (cardKey !== '') {
+        almanac.removeAttribute('data-flip');
+        void almanac.offsetWidth;
+        almanac.setAttribute('data-flip', '');
+      }
+      cardKey = key;
+      setGlyph(almGlyph, c?.kind ?? null);
+    }
+    text(almName, c ? WEATHER_NAME[c.kind] : 'No card');
+    text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'Drawn each turn');
+    text(almFx, c ? weatherEffect(c) : 'The Almanac draws at the start of each turn.');
+    text(almShort, c ? weatherShort(c) : 'Drawn each turn.');
+    text(almNext, `Next: ${nextCardLine(c, b.almanac.wideNext)}`);
+    attr(
+      almanac,
+      'aria-label',
+      c ? `Almanac: ${WEATHER_NAME[c.kind]}, ${bandLabel(c)}. Tap for more.` : 'Almanac',
+    );
+  }
+
+  function renderGlass(b: BattleState): void {
+    while (marks.length < b.glassMax) {
+      const m = h('span', { class: 'sw-glass__mark' });
+      marks.push(m);
+      glassMarks.append(m);
+    }
+    const n = glassShown < 0 ? b.glass : glassShown;
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i] as HTMLElement;
+      show(m, i < b.glassMax);
+      flag(m, 'on', i < n);
+    }
+    text(glassNum, `${n}/${b.glassMax}`);
+    attr(glass, 'aria-valuenow', String(n));
+    attr(glass, 'aria-valuemax', String(b.glassMax));
+  }
+
+  function renderUnits(b: BattleState): void {
+    for (const id of WRIGHT_IDS) {
+      const c = cards.get(id) as WrightCard;
+      const u = b.units.find((x) => x.id === id) ?? null;
+      const hp = u?.hp ?? 0;
+      for (let i = 0; i < 3; i++) flag(c.pips[i] as HTMLElement, 'on', i < hp);
+      let st: string;
+      let state: string;
+      if (!u) {
+        st = 'Down';
+        state = 'down';
+      } else if (u.frozen) {
+        st = 'Frozen';
+        state = 'frozen';
+      } else if (u.acted) {
+        st = 'Done';
+        state = 'done';
+      } else if (u.moved) {
+        st = 'Can act';
+        state = 'moved';
+      } else {
+        st = 'Ready';
+        state = 'ready';
+      }
+      text(c.state, st);
+      flag(c.state, 'ready', state === 'ready' || state === 'moved');
+      attr(c.el, 'data-state', state);
+      attr(c.el, 'aria-pressed', String(sel.unit === id));
+      attr(c.el, 'aria-label', `${WRIGHT_NAME[id]}, ${hp} of 3 health, ${st.toLowerCase()}`);
+      disable(c.el, !u || busy);
+      const ups = b.upgrades.filter((x) => UPGRADE_WRIGHT[x] === id).map((x) => UPGRADE_NAME[x]);
+      const kit = WRIGHT_ABILITIES[id].map((a) => ABILITY_NAME[a]).join(' · ');
+      text(c.kit, ups.length ? `${kit} · ${ups.join(', ')}` : kit);
+    }
+  }
+
+  function renderAbilities(b: BattleState): void {
+    const u = wright(sel.unit);
+    const id = u && isWright(u.def) ? u.def : null;
+    const list = id ? WRIGHT_ABILITIES[id] : [];
+    const canAct = !!u && playing() && !u.acted && !u.frozen;
+    show(abilHint, !id);
+    show(abilWho, !!id);
+    if (id)
+      text(
+        abilWho,
+        u?.acted
+          ? `${WRIGHT_NAME[id]} has acted`
+          : u?.frozen
+            ? `${WRIGHT_NAME[id]} is frozen`
+            : WRIGHT_NAME[id],
+      );
+    for (let i = 0; i < abilButtons.length; i++) {
+      const btn = abilButtons[i] as AbilityButton;
+      const a = list[i] ?? null;
+      btn.ability = a;
+      show(btn.el, a !== null);
+      if (!a) continue;
+      text(btn.name, ABILITY_NAME[a]);
+      text(
+        btn.text,
+        layout.formFactor === 'desktop' || layout.formFactor === 'tablet'
+          ? ABILITY_TEXT[a]
+          : ABILITY_SHORT[a],
+      );
+      attr(btn.el, 'aria-pressed', String(sel.ability === a));
+      attr(btn.el, 'aria-label', `${ABILITY_NAME[a]}: ${ABILITY_TEXT[a]}`);
+      disable(btn.el, !canAct);
+    }
+    show(cancelBtn, sel.ability !== null && !busy);
+    void b;
+  }
+
+  function renderControls(b: BattleState): void {
+    disable(undoBtn, undoTarget() === null);
+    const r = canRewind();
+    disable(rewindBtn, !r);
+    text(rewindSub, b.rewindsLeft > 0 ? `${b.rewindsLeft} left` : 'Used');
+    const ut = undoTarget();
+    text(undoSub, ut && isWright(ut) ? WRIGHT_NAME[ut] : 'Move');
+  }
+
+  function renderEnd(b: BattleState): void {
+    const showFc = forecast !== null;
+    if (busy) {
+      text(endWord, 'Skip');
+      text(endSub, '');
+      attr(endBtn, 'class', 'sw-btn sw-end__btn');
+      disable(endBtn, false);
+    } else if (armed) {
+      text(endWord, 'Confirm');
+      text(
+        endSub,
+        forecast
+          ? forecast.warn
+            ? (forecast.parts[0]?.text ?? '')
+            : 'Houses safe'
+          : 'Tap again to end',
+      );
+      attr(
+        endBtn,
+        'class',
+        `sw-btn sw-end__btn ${forecast?.warn ? 'sw-btn--warn' : 'sw-btn--primary'}`,
+      );
+      disable(endBtn, false);
+    } else {
+      text(endWord, 'End turn');
+      text(endSub, '');
+      attr(endBtn, 'class', 'sw-btn sw-btn--primary sw-end__btn');
+      disable(endBtn, !canEnd());
+    }
+    text(endFc, showFc && forecast ? forecast.text : b.phase === 'player' ? '' : '');
+    flag(endFc, 'warn', !!forecast?.warn);
+    show(endFc, showFc);
+  }
+
+  function renderReadout(): void {
+    let lead = '';
+    let parts: Readout['parts'] = [];
+    let isHelp = false;
+    if (action) {
+      parts = action.parts;
+    } else if (forecast && (armed || endHover)) {
+      lead = forecast.lead ?? '';
+      parts = forecast.parts;
+    } else if (help) {
+      parts = [{ text: help, tone: 'plain' }];
+      isHelp = true;
+    }
+    const key = `${lead}|${isHelp}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
+    if (key === readKey) return;
+    readKey = key;
+    text(readLead, lead);
+    show(readLead, lead !== '');
+    readBody.replaceChildren();
+    parts.forEach((p, i) => {
+      if (i > 0) readBody.append(h('span', { class: 'sw-read__sep' }, ' · '));
+      readBody.append(h('span', { class: 'sw-read__part', 'data-tone': p.tone }, p.text));
+    });
+    flag(readout, 'empty', parts.length === 0);
+    flag(readout, 'help', isHelp);
+  }
+
+  function render(): void {
+    if (disposed) return;
+    const b = battle();
+    if (!b) return;
+    text(turnText, turnLabel(b));
+    renderAlmanac(b);
+    renderGlass(b);
+    renderUnits(b);
+    renderAbilities(b);
+    renderControls(b);
+    renderEnd(b);
+    renderReadout();
+  }
+
+  // ---- Floating placement ----
+  function placeFloats(): void {
+    const r = layout.freeRect;
+    const ff: FormFactor = layout.formFactor;
+    const m = ff === 'desktop' || ff === 'tablet' ? 12 : 6;
+    banner.style.transform = `translate(${Math.round(r.x + r.width / 2)}px, ${Math.round(r.y + m)}px) translateX(-50%)`;
+    banner.style.maxWidth = `${Math.max(120, r.width - 2 * m)}px`;
+    const w = Math.min(ff === 'desktop' || ff === 'tablet' ? 300 : 230, r.width - 2 * m);
+    insp.style.width = `${Math.max(140, w)}px`;
+    insp.style.left = `${Math.round(r.x + m)}px`;
+    insp.style.top = 'auto';
+    insp.style.bottom = `${Math.round(floatHost.clientHeight - (r.y + r.height) + m)}px`;
+  }
+
+  // ---- Inspect ----
+  function inspect(target: Pick | null, state: GameState): void {
+    const b = state.battle;
+    if (!target || !b) {
+      show(insp, false);
+      return;
+    }
+    const lines: { text: string; intent?: boolean }[] = [];
+    if (target.kind === 'unit') {
+      const u = b.units.find((x) => x.id === target.unit);
+      if (!u) {
+        show(insp, false);
+        return;
+      }
+      text(inspName, unitName(u.def));
+      if (isWright(u.def)) {
+        text(inspMeta, `${WRIGHT_ROLE[u.def]} · ${u.hp} / ${u.maxHp} health`);
+        for (const a of WRIGHT_ABILITIES[u.def])
+          lines.push({ text: `${ABILITY_NAME[a]}: ${ABILITY_TEXT[a]}` });
+        if (u.frozen) lines.push({ text: 'Frozen: can’t move or act, can’t be hurt.' });
+      } else {
+        const order = u.order > 0 ? ` · acts ${actRank(b, u)}` : '';
+        text(inspMeta, `Drowned · ${u.hp} / ${u.maxHp} health${order}`);
+        lines.push({ text: intentWords(b, u, u.intent), intent: true });
+        if (u.mired) lines.push({ text: 'Mired: stuck in the water for a turn.' });
+        const note = drownedNote(u.def);
+        if (note) lines.push({ text: note });
+      }
+    } else {
+      const t = tileAt(b, target.x, target.y);
+      if (!t) {
+        show(insp, false);
+        return;
+      }
+      const w = tileWords(t);
+      text(inspName, w.name);
+      text(inspMeta, `Row ${target.y + 1} · column ${target.x + 1}`);
+      lines.push({ text: w.text });
+      const c = b.almanac.current;
+      if (c && hitsTile(c, target.x, target.y)) {
+        lines.push({ text: `${WEATHER_NAME[c.kind]} hits this tile after your move.` });
+      }
+      const s = b.spawns.find((m) => m.x === target.x && m.y === target.y && !m.hidden);
+      if (s)
+        lines.push({
+          text: `A ${unitName(s.def).toLowerCase()} rises here. Stand on it to block (you take 1).`,
+          intent: true,
+        });
+    }
+    inspLines.replaceChildren(
+      ...lines.map((l) =>
+        h('div', { class: 'sw-insp__line', 'data-intent': l.intent ? '' : null }, l.text),
+      ),
+    );
+    placeFloats();
+    show(insp, true);
+  }
+
+  function actRank(b: BattleState, u: Unit): string {
+    let n = 1;
+    for (const o of b.units) if (o.side === 'drowned' && o.order > 0 && o.order < u.order) n++;
+    const s =
+      n % 10 === 1 && n !== 11
+        ? 'st'
+        : n % 10 === 2 && n !== 12
+          ? 'nd'
+          : n % 10 === 3 && n !== 13
+            ? 'rd'
+            : 'th';
+    return `${n}${s}`;
+  }
+
+  function hitsTile(c: AlmanacCard, x: number, y: number): boolean {
+    if (c.kind === 'squall') return c.marks.some((m) => m.x === x && m.y === y);
+    if (c.axis === 'row') return c.bands.includes(y);
+    if (c.axis === 'col') return c.bands.includes(x);
+    return false;
+  }
+
+  // ---- Banner ----
+  function showBanner(step: GameEvent & { type: 'step' }, b: BattleState | null): void {
+    const words = stepBanner(step.step);
+    if (!words) return;
+    text(bannerTitle, words.title);
+    const t = b ? turnLabel({ turn: step.turn, turnLimit: b.turnLimit }) : `Turn ${step.turn}`;
+    text(bannerNote, step.step === 'player' ? `${t} · ${words.note}` : words.note);
+    attr(banner, 'data-step', step.step);
+    flag(banner, 'on', true);
+    bannerLeft = BANNER_S;
+  }
+
+  placeFloats();
+
+  const layer: HudLayer = {
+    sync(state) {
+      game = state;
+      glassShown = -1;
+      const b = state.battle;
+      if (b && armed && b.phase !== 'player') armed = false;
+      render();
+    },
+    play(events, state) {
+      let t = 0;
+      const b = state.battle;
+      for (const e of events) {
+        switch (e.type) {
+          case 'step':
+            showBanner(e, b);
+            text(
+              turnText,
+              b ? turnLabel({ turn: e.turn, turnLimit: b.turnLimit }) : `Turn ${e.turn}`,
+            );
+            if (stepBanner(e.step)) t = Math.max(t, STEP_S);
+            break;
+          case 'houseHit': {
+            glassShown = e.glassAfter;
+            const m = marks[e.glassAfter];
+            if (m) {
+              m.removeAttribute('data-lost');
+              void m.offsetWidth;
+              m.setAttribute('data-lost', '');
+            }
+            if (b) renderGlass(b);
+            t = Math.max(t, HOUSE_S);
+            break;
+          }
+          case 'glassRestored': {
+            glassShown = e.glassAfter;
+            const m = marks[e.glassAfter - 1];
+            if (m) {
+              m.removeAttribute('data-gain');
+              void m.offsetWidth;
+              m.setAttribute('data-gain', '');
+            }
+            if (b) renderGlass(b);
+            t = Math.max(t, HOUSE_S);
+            break;
+          }
+          case 'battleWon':
+          case 'battleLost':
+            if (b) openResult(e.type === 'battleWon' ? 'won' : 'lost', e.reason, b);
+            break;
+          case 'rewind':
+            ui.toasts.show('Stillwater: the turn runs back.', { duration: 2200 });
+            break;
+          default:
+            break;
+        }
+      }
+      return t;
+    },
+    update(dt) {
+      if (bannerLeft > 0) {
+        bannerLeft -= dt;
+        if (bannerLeft <= 0) flag(banner, 'on', false);
+      }
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      closePanel();
+      offLayout();
+      layout.batch(() => {
+        for (const hd of handles) hd.remove();
+      });
+      layout.setForms(null);
+      banner.remove();
+      insp.remove();
+      intentSubs.clear();
+      extraSubs.clear();
+    },
+    onIntent(fn) {
+      intentSubs.add(fn);
+      return () => intentSubs.delete(fn);
+    },
+    onExtra(fn) {
+      extraSubs.add(fn);
+      return () => extraSubs.delete(fn);
+    },
+    setSelection(s) {
+      sel = { unit: s.unit, ability: s.ability };
+      if (s.ability === null && action) action = null;
+      render();
+    },
+    showPreview(p) {
+      if (endHover) {
+        forecast = p ? readPreview(p, true) : null;
+        hoverForecast = true;
+      } else {
+        action = p ? readPreview(p, false) : null;
+      }
+      render();
+    },
+    setForecast(p) {
+      forecast = p ? readPreview(p, true) : null;
+      hoverForecast = false;
+      render();
+    },
+    setBusy(on) {
+      busy = on;
+      if (on) {
+        armed = false;
+        endHover = false;
+        action = null;
+      }
+      render();
+    },
+    inspect,
+    setHelp(t) {
+      help = t;
+      render();
+    },
+    setSpeed(s) {
+      speed = s;
+    },
+  };
+  return layer;
+}
