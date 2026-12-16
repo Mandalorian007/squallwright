@@ -1,7 +1,10 @@
 // A small, honest stand-in for the rules API (C2), for controller tests and for lanes that need a
 // `RulesApi` before rules-core lands. It is NOT the rules of docs/rules.md: it keeps their shapes
 // (GameState, Action, GameEvent, Preview, the canonical legal-action order) and enough behaviour
-// to play a whole battle and a short run, but its numbers and its AI are toys.
+// to play a whole battle and a short run, but its numbers and its AI are toys. The run keeps the
+// real run's flow and mending (R-14.2-R-14.4, D-020/D-022): one region of two battles, the second
+// standing in for its boss (a core), a win mends +1 or +2 clean, and the core buys an upgrade or
+// "Mend the glass" (+2). With no Bay, spending or skipping the last core wins the run.
 //
 // What it does keep from the contract, because the controller depends on it:
 //   - every function is pure: arguments are never mutated, all randomness comes from the seeded
@@ -35,10 +38,12 @@ import type {
   MapDef,
   Preview,
   RulesApi,
+  RunState,
   Tile,
   TileKind,
   Unit,
   UnitDefId,
+  UpgradeId,
   WeatherKind,
   WrightId,
 } from '../../rules/types';
@@ -132,6 +137,31 @@ export function fakeSetup(seed: string, glass = 7): BattleSetup {
 }
 
 const FAKE_RUN_BATTLES = 2;
+const FAKE_UPGRADES: UpgradeId[] = [
+  'arc',
+  'crosswind',
+  'glacier',
+  'grounded',
+  'headwind',
+  'shatter',
+];
+/** Mending as the real rules (R-14.2, R-14.3a): a win 1, a clean win 2, "Mend the glass" 2. */
+export const FAKE_MEND_WIN = 1;
+export const FAKE_MEND_CLEAN = 2;
+export const FAKE_MEND_CORE = 2;
+
+const openUpgrades = (run: RunState): UpgradeId[] =>
+  FAKE_UPGRADES.filter((u) => !run.upgrades.includes(u));
+const canSpendCore = (run: RunState): boolean =>
+  run.cores > 0 && (openUpgrades(run).length > 0 || run.glass < run.glassMax);
+
+/** Restore up to `marks` glass, capped; emits `glassRestored` only when the glass changes. */
+function mend(run: RunState, marks: number, ev: GameEvent[]): void {
+  if (run.glass >= run.glassMax || marks <= 0) return;
+  const before = run.glass;
+  run.glass = Math.min(run.glassMax, run.glass + marks);
+  ev.push({ type: 'glassRestored', glassBefore: before, glassAfter: run.glass });
+}
 
 // -------------------------------------------------------------------------------------------------
 // Helpers on a mutable working copy (always a clone the caller owns).
@@ -667,11 +697,14 @@ function makeApi(): RulesApi {
     }
     const run = state.run;
     if (!run) return out;
+    // The real run's shape (R-14.4): chooseRegion and continue start battles (startBattle is never
+    // legal); the core screen offers the open upgrades, then mendGlass below the max, then skip.
     if (run.stage === 'chooseRegion') out.push({ type: 'chooseRegion', region: 'reedwater' });
-    if (run.stage === 'battle' && !b) out.push({ type: 'startBattle' });
     if (run.stage === 'reward') out.push({ type: 'continue' });
-    if (run.stage === 'upgrade') {
-      out.push({ type: 'pickUpgrade', upgrade: 'arc' }, { type: 'skipUpgrade' });
+    if (run.stage === 'upgrade' && run.cores > 0) {
+      for (const u of openUpgrades(run)) out.push({ type: 'pickUpgrade', upgrade: u });
+      if (run.glass < run.glassMax) out.push({ type: 'mendGlass' });
+      out.push({ type: 'skipUpgrade' });
     }
     return out;
   }
@@ -693,15 +726,7 @@ function makeApi(): RulesApi {
       if (!(e instanceof BattleOver)) throw e;
     }
     const wasLive = state.battle?.phase === 'deploy' || state.battle?.phase === 'player';
-    if (b && s.run && wasLive && (b.phase === 'won' || b.phase === 'lost')) {
-      s.run.glass = b.glass;
-      s.run.stage = b.phase === 'won' ? 'reward' : 'lost';
-      s.run.totals.kills += b.stats.kills;
-      s.run.totals.housesHit += b.stats.housesHit;
-      s.run.totals.wrightDamage += b.stats.wrightDamage;
-      s.run.totals.wrightsDown += b.stats.wrightsDown;
-      if (b.phase === 'won') s.run.totals.battlesWon++;
-    }
+    if (b && s.run && wasLive && (b.phase === 'won' || b.phase === 'lost')) settle(s.run, b, ev);
     return { state: s, events: ev };
   }
 
@@ -788,45 +813,81 @@ function makeApi(): RulesApi {
     }
   }
 
+  /** Fold a finished battle into the run, as the real `settleBattle` does (R-14.2, D-020). */
+  function settle(run: RunState, b: BattleState, ev: GameEvent[]) {
+    run.glass = b.glass;
+    run.totals.kills += b.stats.kills;
+    run.totals.housesHit += b.stats.housesHit;
+    run.totals.wrightDamage += b.stats.wrightDamage;
+    run.totals.wrightsDown += b.stats.wrightsDown;
+    if (b.phase === 'lost') {
+      run.stage = 'lost';
+      return;
+    }
+    run.totals.battlesWon++;
+    // A win mends 1 mark, a clean win (no house hit) 2, never above the max.
+    mend(run, b.stats.housesHit === 0 ? FAKE_MEND_CLEAN : FAKE_MEND_WIN, ev);
+    if (run.battleIndex >= FAKE_RUN_BATTLES - 1) {
+      // The fake region's last battle stands in for its boss: it drops a core and a page.
+      run.cores++;
+      ev.push({ type: 'coreGained', cores: run.cores });
+      const region = run.region ?? 'reedwater';
+      run.pages.push(region);
+      run.regionsDone.push(region);
+    }
+    run.stage = 'reward';
+  }
+
+  function startBattle(s: GameState, run: RunState) {
+    run.stage = 'battle';
+    s.battle = newBattle(
+      fakeSetup(`${run.seed}/battle/${run.region}/${run.battleIndex}`, run.glass),
+    );
+    s.battle.upgrades = [...run.upgrades];
+  }
+
+  /** After a core is spent or skipped: the fake has one region and no Bay, so the run is won. */
+  function afterCore(s: GameState, run: RunState) {
+    if (canSpendCore(run)) return;
+    run.stage = 'won';
+    s.battle = null;
+  }
+
   function applyRun(s: GameState, ev: GameEvent[], a: Action) {
     const run = s.run;
     if (!run) throw new RangeError(`illegal action ${JSON.stringify(a)}`);
     switch (a.type) {
       case 'chooseRegion':
         run.region = a.region;
-        run.stage = 'battle';
         run.battleIndex = 0;
+        startBattle(s, run);
         return;
-      case 'startBattle':
-        s.battle = newBattle(
-          fakeSetup(`${run.seed}/battle/${run.region}/${run.battleIndex}`, run.glass),
-        );
-        s.battle.upgrades = [...run.upgrades];
-        return;
-      case 'continue': {
-        const clean = s.battle?.stats.housesHit === 0;
-        if (clean && run.glass < run.glassMax) {
-          ev.push({ type: 'glassRestored', glassBefore: run.glass, glassAfter: run.glass + 1 });
-          run.glass++;
-        }
-        s.battle = null;
-        run.battleIndex++;
-        if (run.battleIndex >= FAKE_RUN_BATTLES) {
-          run.cores++;
-          ev.push({ type: 'coreGained', cores: run.cores });
+      case 'continue':
+        if (run.battleIndex < FAKE_RUN_BATTLES - 1) {
+          run.battleIndex++;
+          startBattle(s, run);
+        } else if (canSpendCore(run)) {
           run.stage = 'upgrade';
-        } else run.stage = 'battle';
-        return;
-      }
-      case 'pickUpgrade':
-      case 'skipUpgrade':
-        if (a.type === 'pickUpgrade') {
-          run.upgrades.push(a.upgrade);
-          run.cores--;
-          ev.push({ type: 'upgradePicked', upgrade: a.upgrade });
+          s.battle = null;
+        } else {
+          run.stage = 'won';
+          s.battle = null;
         }
-        run.regionsDone.push(run.region ?? 'reedwater');
+        return;
+      case 'pickUpgrade':
+        run.upgrades.push(a.upgrade);
+        run.cores--;
+        ev.push({ type: 'upgradePicked', upgrade: a.upgrade });
+        afterCore(s, run);
+        return;
+      case 'mendGlass':
+        run.cores--;
+        mend(run, FAKE_MEND_CORE, ev);
+        afterCore(s, run);
+        return;
+      case 'skipUpgrade':
         run.stage = 'won';
+        s.battle = null;
         return;
       default:
         throw new RangeError(`illegal action ${JSON.stringify(a)}`);
