@@ -69,12 +69,13 @@ const house = (x: number, y: number): Partial<GameEvent> => ({ type: 'houseHit',
  * y4  g g h g G g      house (2,4), G Osric (4,4)
  * y5  g g g g g g
  *
- * The Dredger telegraphs a line south for 1 that digs: (2,3), the house at (2,4), (2,5).
+ * The Dredger telegraphs its content line (4 long) south for 1 that digs: (2,3), the house at
+ * (2,4), (2,5); the fourth tile is off this 6x6 board.
  */
 const dredger: Situation = {
   id: 101,
   name: 'Bolt the channel',
-  appendix: 'R-12.x Dredger',
+  appendix: 'R-11.7d Dredger',
   map: map('dredger', ['gggggg', 'gggggg', 'gwwwwg', 'gggggg', 'gghggg', 'gggggg']),
   turn: 1,
   glass: 5,
@@ -82,7 +83,7 @@ const dredger: Situation = {
     S(0, 2),
     F(2, 1),
     G(4, 4),
-    unit('D', 'dredger', 2, 2, { kind: 'line', dir: 'S', length: 3, damage: 1, dig: true }),
+    unit('D', 'dredger', 2, 2, { kind: 'line', dir: 'S', length: 4, damage: 1, dig: true }),
     unit('B', 'beetle', 4, 2, { kind: 'melee', dx: 1, dy: 0, damage: 1 }),
   ],
   spawns: [],
@@ -183,7 +184,7 @@ const chain = (dir: 'N' | 'E'): Intent => ({
 const anchor: Situation = {
   id: 102,
   name: 'Feed the chain',
-  appendix: 'R-12.2x Anchor',
+  appendix: 'R-11.7e Anchor',
   map: map('anchor', ['gggggg', 'gggggg', 'hggggg', 'gggggg', 'gggggg', 'gggggg']),
   turn: 1,
   glass: 5,
@@ -278,7 +279,7 @@ const anchor: Situation = {
 const anchorBoth: Situation = {
   id: 104,
   name: 'Both ways at once',
-  appendix: 'R-12.2x Anchor',
+  appendix: 'R-11.7e Anchor',
   map: map('anchor-both', ['gggggggg', 'gggggggg', 'hggggcgh', 'gggggggg', 'gggggggg', 'gggggggg']),
   turn: 1,
   glass: 5,
@@ -375,7 +376,7 @@ const anchorBoth: Situation = {
 const choir: Situation = {
   id: 103,
   name: 'Strike while they are linked',
-  appendix: 'R-12.x Choir',
+  appendix: 'R-11.7f Choir',
   map: map('choir', ['hggggg', 'gggggg', 'gwwwwg', 'gggggg', 'ggggwg', 'gggggg']),
   turn: 1,
   glass: 5,

@@ -3,11 +3,13 @@
 Status: **accepted (D-011), with D-019 to D-026 folded in.** Every choice the design left open is
 listed in [§16 Proposed decisions](#16-proposed-decisions); P-01 to P-40 were accepted as written
 (D-011). The region bosses (R-11.7 to R-11.7f) are the bosses lane's R-12.x proposals, accepted in
-D-026. Where this document and `src/rules/` disagreed at the last pass, the code was taken as the
-truth; the differences are listed in [`docs/workstreams/rulesdoc.md`](workstreams/rulesdoc.md).
+D-026, with the bosstune lane's amendments (the Anchor's two-way chain, R-11.7e; the spawn cycle and
+cap, R-11.3b; D-026, "Boss tuning") folded in by the rules3 pass. Where this document and `src/rules/` disagreed at a pass, the code was taken
+as the truth; the differences are listed in [`docs/workstreams/rulesdoc.md`](workstreams/rulesdoc.md)
+and [`docs/workstreams/rules3.md`](workstreams/rules3.md).
 
 Sources: [design.md](design.md) (canonical) and [situations.md](situations.md) (the nine test cases and
-the three boss scenarios). Types: [`src/rules/types.ts`](../src/rules/types.ts). Section ids (R-x.y)
+the boss scenarios). Types: [`src/rules/types.ts`](../src/rules/types.ts). Section ids (R-x.y)
 are referenced from the types and the fixtures. A citation like `bosses.ts:lineIntent` names the file
 under `src/rules/` and the function that implements the rule.
 
@@ -83,7 +85,7 @@ Ice is permanent for the battle. Nothing creates or removes chasm, rock, mountai
 **R-3.1 Fields.** Every unit has HP, max HP, a side, a size (1 or 2) and these flags from its
 definition: **braced** (can't be pushed, pulled or slid), **flier** (no falls, no mire, no slides, may
 hover over chasm), **boss**, **armor** (damage taken is reduced by this, minimum 0), **drinks
-lightning** (Siphon), **freezable** (default true; false for the Engine) and **conductive** (bosses
+lightning** (Siphon), **freezable** (default true; false for the Engine and the Anchor) and **conductive** (bosses
 only: the Dredger and the Choir, R-11.7b). State flags: **frozen** (R-8), **mired** (R-6.4),
 **charge** (Siphon). Size 2 is the Maelstrom, the Engine and the Anchor.
 
@@ -123,7 +125,7 @@ move nor act. (P-04)
 | **Bolt** | Wren | Any tile 1–4 tiles away in one of the 4 directions, not a house, rock or mountain. Units in between don't block (it falls from the sky). | Lightning **strike** for **2** at the target (R-7). |
 | **Gust** | Osric | The adjacent tile in the chosen direction d (must be on the board). | Push every unit on the **3 tiles** `Osric + 1d, +2d, +3d` one tile in d, **farthest first** (R-6). Terrain in the line doesn't stop the wind. |
 | **Draft** | Osric | The tile of the **first unit** found 1–3 tiles away in direction d; it must be **2 or 3** away (an adjacent first unit makes that direction illegal). | Pull that unit **1 tile toward Osric** (a push in the opposite direction, R-6). |
-| **Rime** | Hesper | An **adjacent** tile holding a non-frozen unit (not the Engine), or adjacent **water** with no unit. | A unit there is **frozen** (R-8). Otherwise the water becomes **ice**. |
+| **Rime** | Hesper | An **adjacent** tile holding a non-frozen, freezable unit (so not the Engine or the Anchor), or adjacent **water** with no unit. | A unit there is **frozen** (R-8). Otherwise the water becomes **ice**. |
 
 Gust and Draft are both Osric's; he uses one of them per turn.
 
@@ -248,13 +250,15 @@ Engine strikes and `null` for Squall.
 
 ## 8. Freezing (R-8)
 
-**R-8.1 Frozen** (from Rime, the Frost card or the Choir's frost song) means: takes no damage (except Shatter on Drowned), can't be
-pushed, pulled or slid (an anchored ice block; bumps into it hurt only the mover), can't be eaten by the
-Maelstrom, skips its attack (`attackSkipped`), can't move or act (wrights), and its tile does not
-conduct.
+**R-8.1 Frozen** (from Rime, the Frost card or the Choir's frost song) means: takes no damage (except
+Shatter on Drowned), can't be pushed, pulled, slid or dragged (an anchored ice block; bumps into it
+hurt only the mover), can't be eaten by the Maelstrom, skips its attack (`attackSkipped`), can't move
+or act (wrights), and its tile does not conduct. A unit whose definition says `freezable: false` (the
+Engine and the Anchor) is never frozen by any of the three (`state.ts:canFreeze`).
 
 **R-8.2 Thaw.** All frozen units thaw at **round end** (after surfacing). So a freeze in your turn or in
 the weather step lasts through that turn's Drowned attacks. Shatter thaws on the hit that shatters.
+The one exception is a wright frozen by the Choir's song, who stays frozen a turn longer (R-11.7f).
 
 **R-8.3 Freezing a wright** is legal: it shields that wright through the Drowned step but it can't act
 or move for the rest of your turn.
@@ -381,7 +385,7 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 | **The Maelstrom** (boss) | 8 | 0 | pull (R-11.8) | size 2, braced, boss |
 | **The Engine** (boss, phase 2) | 6 | 0 | 3 lightning strikes for 2 | size 2, braced, boss, can't be frozen |
 | **The Dredger** (Reedwater boss, R-11.7d) | 5 | 3 | `line` of 4 for 1, digs ground to water | boss, conductive |
-| **The Anchor** (Gale Cliffs boss, R-11.7e) | 12 | 0 | `line` of 4 for 0, drags 2 (a chain) | size 2, braced, boss |
+| **The Anchor** (Gale Cliffs boss, R-11.7e) | 16 | 0 | `line` of 4 for 1, drags 2, thrown both ways (a chain) | size 2, braced, boss, can't be frozen |
 | **Choir singer** (Rime Fens boss ×3, R-11.7f) | 8 | 0 | flood a 2×2 within 1; frost song on even turns | braced, boss, conductive |
 
 **R-11.2 Intents and how they resolve.** Signal orange on the tiles they will hit.
@@ -396,16 +400,19 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 - **line** `{dir, length, damage, dig}` — relative: tiles `origin + k·dir`, k = 1..length on the
   board. The origin is the unit's tile; for a size-2 unit it is the footprint corner on the side the
   line leaves from (R-11.7c). Each in order: a unit takes `damage(attack)`, a house is hit; then, if
-  dig, ground becomes water. A line with `drag` set is the Anchor's chain instead (R-11.7e).
-  (`drowned.ts:intentTiles`, `drowned.ts:attackUnit`)
+  dig, ground becomes water. A line with `drag` set is the Anchor's chain instead (R-11.7e); with
+  `both` also set the chain runs both ways along `dir`'s axis, and the intent's tiles are `dir`'s
+  tiles followed by the opposite direction's.
+  (`drowned.ts:lineTiles`, `drowned.ts:intentTiles`, `drowned.ts:attackUnit`)
 - **strikes** `{tiles}` — fixed: `strike(tile, 2, engine)` for each, in order.
 
 A melee/lob/line hit on a tile with a unit damages that unit whatever its side: **Drowned hit each
 other.** On a house it is a house hit. On an empty tile nothing happens.
 
 **R-11.3 Spawn marks.** At each telegraph with `turn < turnLimit` (or every turn when `turnLimit = 0`),
-`k = spawnSchedule[turn−1]` (missing index → last entry for boss and final battles, 0 otherwise) marks
-are placed (`drowned.ts:placeSpawnMarks`).
+`k = spawnSchedule[turn−1]` marks are placed (past the schedule's end, and the cap: R-11.3b). Nothing
+is placed, and nothing is drawn from `rng.spawn`, when k ≤ 0, the enemy pool is empty or there is no
+candidate tile (`drowned.ts:placeSpawnMarks`).
 Candidates are spawn-zone tiles in reading order that are ground or wet, empty and unmarked; they are
 shuffled with `rng.spawn` and the first k taken. Each mark's kind is `pickWeighted(rng.spawn,
 enemyPool)`, drawn mark by mark after the tiles. Marks show where, not what. Fog hides marks (R-9.1):
@@ -414,6 +421,17 @@ a hidden mark is not drawn and not forecast, but surfaces and blocks as usual.
 **R-11.3a Spawn mark timing** (D-019, PD-5). Marks are chosen in the telegraph step but `spawnMarked`
 is emitted after the card is drawn, so it lists only the marks Fog leaves visible. It is skipped when no
 mark is visible.
+
+**R-11.3b Spawn cycle and cap** (bosstune; both optional map fields, copied into the battle state).
+
+- **Past the schedule's end** (`turn > spawnSchedule.length`): if the map has a `spawnCycle`, k is
+  `spawnCycle[(turn − 1 − spawnSchedule.length) mod spawnCycle.length]`. Without one, a boss or
+  final battle repeats the schedule's last entry and a regular battle places 0 (an empty schedule
+  is always 0). Content validation allows `spawnCycle` on boss and final maps only. The mill-dam
+  uses schedule `[1]` and cycle `[1, 1, 0]`. (`drowned.ts:marksThisTurn`)
+- **`spawnCap`**: k is cut to `spawnCap − n`, where n is the non-boss Drowned on the board plus the
+  marks already on it. Bosses never count. So the cap is a ceiling on living plus marked adds. The
+  blowhole uses schedule `[1]` and cap 1: one add at a time. (`drowned.ts:placeSpawnMarks`)
 
 **R-11.4 Telegraph AI.** Deterministic, seeded only for ties. For each Drowned U:
 
@@ -426,7 +444,8 @@ mark is visible.
    - flood: every on-board 2×2 (by top-left, reading order) with a tile within Chebyshev `reach` of D
      (3 for the Tidecaller, 1 for a singer); flagged as a frost song on a singer's even turns
      (R-11.7f);
-   - line: the 4 directions, built by `bosses.ts:lineIntent` (the wounded growth, R-11.7a);
+   - line: the 4 directions, built by `bosses.ts:lineIntent` (the wounded growth, R-11.7a); a chain
+     thrown both ways (R-11.7e) has two options instead, `N` (the column) and `E` (the row);
    - pull: one option; strikes: see R-11.8.
    (`drowned.ts:optionsAt`)
 3. **Value V** of what an option hits, summed over its tiles:
@@ -468,18 +487,21 @@ battle (`map.kind = 'boss'`): the Dredger at the mill-dam (Reedwater), the Ancho
 (Gale Cliffs) and the Choir at the still pool (Rime Fens). A boss battle has no turn limit
 (`turnLimit = 0`) and is won when no boss Drowned is left (R-12.3). Bosses act first (R-10.4).
 They reuse the `line` and `flood` intents; what is new about them is in `src/rules/bosses.ts`. Their
-scenarios are situations 101 to 103 ([situations.md](situations.md), Appendix J to L).
+scenarios are situations 101 to 104 ([situations.md](situations.md), Appendix J to M).
 
 The fixtures and code comments cite the proposal numbers. They map here:
 
-| Proposal (bosses.md) | Here |
+| Proposal | Here |
 |---|---|
-| R-12.x.0 Wounded | R-11.7a |
-| R-12.x.1 Conductive bosses | R-11.7b |
-| R-12.x.2 Size-2 line origin | R-11.7c |
-| R-12.1x The Dredger | R-11.7d |
-| R-12.2x The Anchor | R-11.7e |
-| R-12.3x The Choir | R-11.7f |
+| R-12.x.0 Wounded (bosses.md) | R-11.7a |
+| R-12.x.1 Conductive bosses (bosses.md) | R-11.7b |
+| R-12.x.2 Size-2 line origin (bosses.md) | R-11.7c |
+| R-12.1x The Dredger (bosses.md) | R-11.7d |
+| R-12.2x The Anchor (bosses.md) | R-11.7e |
+| R-12.3x The Choir (bosses.md) | R-11.7f |
+| R-12.20 Two-way chain, R-12.21 Resolution order, R-12.22 Bite, R-12.23 Unfreezable, R-12.24 Wounded, R-12.25 AI choice (bosstune.md, "the R-12.2x amendment") | R-11.7e |
+| R-12.26 Map: blowhole (bosstune.md) | R-11.7e, last paragraph (the map is content) |
+| R-11.3 amendment: spawn knobs (bosstune.md) | R-11.3b |
 
 **R-11.7a Wounded.** A boss is *wounded* when `hp·2 ≤ maxHp` (at or below half). A wounded boss's
 attack grows, and the board shows the grown intent at the next telegraph: a wounded Dredger's line is
@@ -503,17 +525,45 @@ becomes water. Wounded (R-11.7a), the line is 5 long. It conducts (R-11.7b), so 
 it has dug reaches it and everything linked to it; freezing it first breaks that wire. Counter: bolt
 the channel, then freeze it so it skips its dig. (`bosses.ts:lineIntent`, `drowned.ts:attackUnit`)
 
-**R-11.7e The Anchor** (Gale Cliffs; 12 HP, size 2, move 0, braced, freezable, not conductive). It never
-moves. Each telegraph it throws a chain: a `line` of 4 in one direction for 0 damage, with `drag 2`
-(3 when wounded), from its size-2 origin (R-11.7c). On resolve, the chain **catches the first unit
-(not the Anchor) or house** along its tiles; terrain doesn't stop it, and the tiles beyond the catch
-are untouched. A caught house is a house hit (cause `attack`). A caught unit takes the line's damage
-(if any), then, if still alive, is `forcedMove`d `drag` tiles back toward the Anchor (opposite the line,
-cause `drag`, R-6): braced units and bosses resist; a unit dragged into a chasm falls; one dragged into
-the Anchor bumps it (1 to each). For the AI (R-11.4 step 3) only the catch counts: none 0, a house +10,
-a wright +6, anything else −10. Counter: put something cheap in the chain's path before the house, or
-feed it a Drowned and let the bump hurt both. (`bosses.ts:chainCatch`, `bosses.ts:chainValue`,
-`bosses.ts:anchorChain`)
+**R-11.7e The Anchor** (Gale Cliffs; 16 HP, size 2, move 0, braced, can't be frozen, not
+conductive). It never moves, and Rime, the Frost card and the frost song never freeze it (R-8.1), so
+it attacks every turn.
+
+- **The chain.** Its attack is a `line` of 4 for 1 with `drag 2` and `both`: each telegraph it picks
+  an axis and throws a chain **both ways** along it. The intent's `dir` names the axis: `E` is the
+  row, `N` is the column; the AI offers only those two. The first end runs from the footprint's
+  `dir` edge and the second from the opposite edge (R-11.7c), `length` tiles each way: along the
+  footprint's top row for `E`, its left column for `N`.
+- **The catch.** Each end **catches the first unit (not the Anchor) or house** along its tiles.
+  The chain flies over terrain (PM ruling): rock, mountain, water, ice and chasm don't stop it or
+  shorten it. The tiles beyond the catch are untouched.
+- **A caught house** is a house hit (cause `attack`).
+- **A caught unit** first takes the **bite**: the line's damage (1) as ordinary attack damage
+  (R-5), so armor reduces it and a frozen unit takes 0. If it is still alive it is then **dragged**:
+  `forcedMove`d `drag` tiles back toward the Anchor (opposite that end's direction, cause `drag`,
+  R-6). All of R-6 applies: frozen and braced units and bosses resist (`pushResisted`); a unit
+  dragged onto a **chasm falls** and dies (`fall`), fliers excepted; ice slides it; water mires a
+  ground Drowned; one dragged into the Anchor bumps it (1 to each), and one dragged into any other
+  unit, rock or house bumps that.
+- **Order.** `dir`'s end resolves completely first (bite, drag, bumps, falls, deaths), then the
+  opposite end, whose catch is read from the board as the first end left it. If the Anchor died
+  during the first end (a bump), the second isn't thrown.
+- **The `attack` event** is emitted once, before either end resolves. Its `tiles` list both lanes
+  (`dir`'s tiles, then the opposite's), also when the second end then doesn't fire. So the event
+  matches the telegraph, and what each end did is read from the events after it.
+- **Wounded** (R-11.7a, at 8 HP or less): the drag is 3. The bite and the length don't change.
+- **AI** (R-11.4 step 3). Only the catch counts: none 0, a house +10, a wright +6, anything else
+  −10. The option's value is the sum over its two ends.
+
+Counter: fill both lanes. A Drowned pushed into a lane takes the bite, and the drag may bump it into
+the Anchor or pull it over a chasm. A frozen unit is a block the chain can't move and can't hurt.
+Never stand a wright where the drag crosses a chasm.
+
+The types also allow a one-way chain (`drag` without `both`), which resolves as one end; no unit in
+the content uses it. The blowhole map (content, bosstune R-12.26) puts the Anchor at (3,3), a chasm
+at (5,3) in its east lane and houses at (1,3) and (3,7) in its west and south lanes.
+(`drowned.ts:optionsAt`, `drowned.ts:optionValue`, `drowned.ts:attackUnit`, `bosses.ts:chainCatch`,
+`bosses.ts:chainValue`, `bosses.ts:anchorChain`)
 
 **R-11.7f The Choir** (Rime Fens; three singers, each 8 HP, move 0, braced, conductive, freezable).
 Every singer is a boss; the battle is won when all three are dead. Each telegraphs a `flood` of a 2×2
@@ -524,6 +574,12 @@ already frozen freezes (`freeze`, cause frost). Houses and dry ground are untouc
 frost song scores +1 per water tile not under a boss, +2 per wright on water (0 on dry ground) and −10
 per other Drowned in the 2×2. The singers stand in the pool and conduct (R-11.7b), so one Bolt can
 link them. (`bosses.ts:singsFrost`, `bosses.ts:frostValue`, `bosses.ts:frostSong`)
+
+**A wright frozen by the song** (PM ruling; the review lane is implementing it). The song lands in
+the Drowned step, so a thaw at that same round end (R-8.2) would make it nothing. Instead a wright
+the song freezes **stays frozen through the next player turn**: it can't move or act, it stays
+shielded as any frozen unit is (R-8.1), and it thaws at the end of that turn. Until the review
+lane merges, the code still thaws it at the round end the song lands in (`battle.ts:endTurn`).
 
 Note: the song spares water under a boss; the weather's Frost card (R-9.1) does not, so a Frost card
 can freeze a singer's pool and the singer on it.
@@ -619,16 +675,27 @@ glass is below the max. (D-020)
 
 **R-14.3 Charge cores.** Each region boss drops **one charge core** and a page of the guild's records
 (`coreGained`). A core buys one upgrade of your choice (any wright, not yet owned), or mends the glass
-(R-14.3a). So a full run buys at most 3 of the 6. The final also counts as a boss win: it adds a core,
+(R-14.3a). `skipUpgrade` spends nothing: the core is kept and can be spent on a later core screen.
+So a full run buys at most 3 of the 6. The final also counts as a boss win: it adds a core,
 the fourth page and the Bay to `regionsDone`, but the run ends at once (stage `won`), so that core is
 never spent. (`run.ts:settleBattle`)
 
-**R-14.4 Flow.** `chooseRegion` → battle (stage `battle`) → on win, stage `reward` → `continue` → next
-battle, or after the boss `upgrade` (`pickUpgrade` / `skipUpgrade`) → `chooseRegion` (or the Bay once
-all three are done). A loss → stage `lost`. Breaking the Engine → `won`. `startBattle` is
-never legal: battles start from `chooseRegion` and `continue`. After a region's boss, `continue` goes
-to `upgrade` if a core can be spent (an upgrade left to buy, or the glass below the max), else to
-`chooseRegion` (D-019, PD-11, D-020).
+**R-14.4 Flow.** The stages are `chooseRegion`, `battle`, `reward`, `upgrade`, `won` and `lost`
+(`RunStage`). `startBattle` is never legal: battles start from `chooseRegion` and `continue`.
+
+- `chooseRegion`: the open regions are the free ones not yet done; once all three are done, the Bay
+  is the only one (it is chosen with `chooseRegion` like the others). The action starts the
+  region's first battle (stage `battle`). (`run.ts:openRegions`)
+- A battle won → stage `reward`, with the mend (R-14.2) and, after a boss, the core (R-14.3). A
+  battle lost → stage `lost`. The final won → stage `won`. (`run.ts:settleBattle`)
+- `reward`: `continue` starts the region's next battle. After the region's boss it goes to
+  `upgrade` if a core can be spent (the squad holds a core, and an upgrade is left to buy or the
+  glass is below the max), else straight to `chooseRegion` (D-019, PD-11, D-020).
+- `upgrade`: `pickUpgrade` and `mendGlass` each spend one core. The stage stays `upgrade` while a
+  core can still be spent (a core kept from an earlier skip), and then goes to `chooseRegion`.
+  `skipUpgrade` goes to `chooseRegion` at once and keeps the cores.
+
+(`run.ts:applyRunAction`, `run.ts:legalRunActions`)
 
 **R-14.5 Seeds.** A run has a seed string. Everything random is derived from it **by name**, so the
 order you play regions in doesn't change what you meet:
@@ -638,9 +705,24 @@ order you play regions in doesn't change what you meet:
 - battle seed: `seed + '/battle/' + region + '/' + index`;
 - each battle forks four streams from `createRng(battleSeed)`: `ai`, `weather`, `deck`, `spawn`.
 
-**R-14.6 The Daily Squall** (D-006): the run seed is `stormwright-daily:v1:YYYY-MM-DD` for the UTC
-date (`dailySeed(date)` in `rng.ts`), computed with no network. Everyone gets the same maps, decks,
-spawns and AI rolls that day. A standard run's seed is chosen by the controller (outside the rules).
+**R-14.6 The Daily Squall** (D-006, D-014) is **one battle, not a run**. The rules' part is small:
+`dailySeed(date)` in `rng.ts` gives `stormwright-daily:v1:YYYY-MM-DD` for a UTC date string (the
+rules never read the clock), and `newBattle` takes the setup. The setup is made outside the rules,
+in `src/game/daily/setup.ts:dailySetup`, from the date and the content alone, with no network:
+
+- the map: every region's pool maps that are regular battles with a turn limit (never a boss map),
+  sorted by id and dealt in shuffled cycles, so no map repeats until each has had its day;
+- the loadout: one wright goes without and the other two bring one upgrade each (stream
+  `fork(root, 'loadout')` of `createRng(dailySeed)`);
+- the day's weather: one extra card of a kind already in the map's deck, never Calm (stream
+  `fork(root, 'weather')`);
+- a full glass of 7, the map's (or its region's) deck and enemy pool, and the battle seed
+  `dailySeed + '/battle'`.
+
+Everyone gets the same map, loadout, deck, spawns and AI rolls that day. The squall has no
+`RunState` (`GameState.run` is null), touches no run save, and keeps its results in its own save
+slot (architecture §7). `newRun` accepts `mode: 'daily'` and a date and stores them, but the shipped
+game never starts a daily run. A standard run's seed is chosen by the app shell (`src/main.ts`, outside the rules).
 
 ---
 
@@ -716,7 +798,7 @@ Each is a choice where the design is silent. Accept by number.
 ## 18. Situation conflicts (flagged)
 
 All nine situations hold under these rules, with every rating as written (appendices A–I), and so do
-the three boss situations (appendices J–L, `src/rules/situations/boss-fixtures.ts`). These are the
+the four boss situations (appendices J–M, `src/rules/situations/boss-fixtures.ts`). These are the
 places where the situation text and the rules don't line up word for word:
 
 | # | Situation | Issue | Recommended fix |
@@ -752,8 +834,9 @@ places where the situation text and the rules don't line up word for word:
 
 Notation: `S` Wren, `G` Osric, `F` Hesper (3 HP each). Each line lists the actions in order, then
 `endTurn` and what each step does. "Kills / glass / wright damage" is the outcome the fixtures assert.
-A–I are the nine situations (`src/rules/situations/fixtures.ts`); J–L are the region bosses
-(`src/rules/situations/boss-fixtures.ts`, run by `bosses.test.ts`).
+A–I are the nine situations (`src/rules/situations/fixtures.ts`); J–M are the region bosses
+(`src/rules/situations/boss-fixtures.ts`, run by `bosses.test.ts`). The fixtures are listed in the
+order 101, 102, 104, 103.
 
 ### A. Situation 1 — Block the surface (turn 1/5, glass 7, Calm, marks (4,1) and (1,1))
 
@@ -890,8 +973,8 @@ Water (1,1), (3,1), (4,1), (1,2). Houses (1,0), (3,2), (3,5). Chasm (5,4), (5,5)
 
 ### J. Situation 101 — Bolt the channel (Dredger, boss turn 1, glass 5, Calm)
 
-6×6. Water (1,2)–(4,2) (the leat). House (2,4). D Dredger (2,2) 5/5 HP, conductive, `line` S length 3
-for 1 with dig → (2,3), (2,4) house, (2,5). B beetle (4,2) melee (+1,0) → (5,2). S (0,2), F (2,1),
+6×6. Water (1,2)–(4,2) (the leat). House (2,4). D Dredger (2,2) 5/5 HP, conductive, `line` S length 4
+for 1 with dig → (2,3), (2,4) house, (2,5) (the fourth tile is off the 6×6 board). B beetle (4,2) melee (+1,0) → (5,2). S (0,2), F (2,1),
 G (4,4).
 
 - **Bolt the leat (ok).** S bolts (1,2), 1 E, water. The Dredger conducts (R-11.7b): chain (1,2) →
@@ -905,19 +988,21 @@ G (4,4).
 
 ### K. Situation 102 — Feed the chain (Anchor, boss turn 1, glass 5, Calm)
 
-6×6, all ground but the house (0,2). A Anchor (3,2)–(4,3) 12/12 HP, size 2, braced; chain W from its
-top-left corner (R-11.7c), length 4, damage 0, drag 2 → (2,2), (1,2), (0,2) house. B beetle (2,1)
-melee (0,−1) → (2,0) = G. G (2,0), S (3,5), F (5,5).
+6×6, all ground but the house (0,2). A Anchor (3,2)–(4,3) at 10 of 16 HP (not wounded), size 2,
+braced, can't be frozen; chain along row 2 (`dir` E, both ways), length 4, bite 1, drag 2. East from
+(4,2): (5,2), empty. West from (3,2): (2,2), (1,2), (0,2) house. B beetle (2,1) melee (0,−1) → (2,0)
+= G. G (2,0), S (3,5), F (5,5).
 
-- **Bolt it and let the chain land (bad).** S bolts (3,3), a footprint tile → A 12→10. Drowned: A
-  acts first: the chain finds nothing on (2,2), (1,2) and catches the house (0,2) → glass 4. B hits G
-  at (2,0): 3→2. → 0 kills, glass −1, 1 damage. **bad ✓**
-- **Stand Osric in the chain (ok).** G (2,0) → (1,2). Bolt (3,3) → A 10. Drowned: the chain catches G
-  at (1,2) and drags him E 2 (cause `drag`): to (2,2), then into A → bump: G 3→2, A 10→9. The house is
-  untouched. B swings at (2,0), now empty. → 0 kills, glass 5, 1 damage. **ok ✓**
-- **Gust the beetle into the chain (best).** G (2,0) gusts S: B (2,1) → (2,2). Bolt (3,3) → A 10.
-  Drowned: the chain catches B at (2,2); dragged E, it bumps A at once: B 2→1, A 10→9. B's swing
-  (2,2)+(0,−1) = (2,1), empty. → 0 kills, glass 5, 0 damage. **best ✓**
+- **Bolt it and let the chain land (bad).** S bolts (3,3), a footprint tile → A 10→8. Drowned: A
+  acts first: the east end catches nothing; the west end finds nothing on (2,2), (1,2) and catches
+  the house (0,2) → glass 4. B hits G at (2,0): 3→2. → 0 kills, glass −1, 1 damage. **bad ✓**
+- **Stand Osric in the chain (ok).** G (2,0) → (1,2). Bolt (3,3) → A 8. Drowned: the west end catches
+  G at (1,2): the bite, G 3→2; then the drag E 2 (cause `drag`): to (2,2), then into A → bump: G 2→1,
+  A 8→7. The house is untouched. B swings at (2,0), now empty. → 0 kills, glass 5, 2 damage.
+  **ok ✓**
+- **Gust the beetle into the chain (best).** G (2,0) gusts S: B (2,1) → (2,2). Bolt (3,3) → A 8.
+  Drowned: the west end catches B at (2,2): the bite, B 2→1; dragged E, it bumps A at once: B dies,
+  A 8→7. → 1 kill, glass 5, 0 damage. **best ✓**
 
 ### L. Situation 103 — Strike while they are linked (Choir, boss turn 1, glass 5, Calm)
 
@@ -934,3 +1019,22 @@ C1 (1,2) floods the 2×2 at (0,0) (the house); C2 (4,2) floods the 2×2 at (4,3)
   skips; C2 and C3 flood. → 0 kills, glass 5, C1 8, C2 8. **bad ✓**
 - **Bolt the pool, then freeze the house-singer (best).** Bolt (1,2) → C1 6, C2 6, C3 8. F rimes C1.
   Drowned: C1 skips; C2 and C3 flood. → 0 kills, glass 5. **best ✓**
+
+### M. Situation 104 — Both ways at once (Anchor, boss turn 1, glass 5, Calm)
+
+8×6, all ground but the houses (0,2) and (7,2) and a chasm (5,2). A Anchor (3,2)–(4,3) at 10 of 16
+HP; chain along row 2 (`dir` E, both ways), length 4, bite 1, drag 2. East from (4,2): (5,2) chasm,
+(6,2), (7,2) house. West from (3,2): (2,2), (1,2), (0,2) house. B beetle (6,3) melee (+1,0) → (7,3).
+S (1,3), F (1,1), G (6,4).
+
+- **Just bolt it: both chains land (bad).** S bolts (3,3) → A 10→8. Drowned: the east end passes
+  over the chasm and catches the house (7,2) → glass 4; the west end catches the house (0,2) →
+  glass 3. B swings at (7,3), empty. → 0 kills, glass −2, 0 damage. **bad ✓**
+- **Gust the beetle into the east chain (ok).** G (6,4) gusts N: B (6,3) → (6,2). Bolt (3,3) → A 8.
+  Drowned: the east end catches B at (6,2): the bite, B 2→1; dragged W onto the chasm (5,2), it
+  falls. The west end catches the house (0,2) → glass 4. → 1 kill, glass −1, 0 damage. **ok ✓**
+- **Feed the east chain, and hold the west one with ice (best).** Gust as above. S (1,3) → (1,2).
+  S bolts (3,2), 2 E of her, a footprint tile → A 8. F (1,1) rimes S (S of her) → frozen. Drowned:
+  the east end bites B and drags it into the chasm; the west end catches S at (1,2): frozen, she
+  takes 0 and resists the drag (`pushResisted`, frozen). Neither house is reached. → 1 kill,
+  glass 5, 0 damage. **best ✓**

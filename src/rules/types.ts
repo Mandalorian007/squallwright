@@ -102,7 +102,7 @@ export type Intent =
   /** Lob at a fixed tile. Does not move with the unit. */
   | { kind: 'lob'; x: number; y: number; damage: number }
   /**
-   * Flood the 2x2 with top-left (x,y). Fixed. `frost` (the Choir, R-12.x proposal): the 2x2 is
+   * Flood the 2x2 with top-left (x,y). Fixed. `frost` (the Choir, R-11.7f): the 2x2 is
    * sung cold instead: water becomes ice and units on that water freeze. Houses are untouched.
    */
   | { kind: 'flood'; x: number; y: number; frost?: boolean }
@@ -113,9 +113,9 @@ export type Intent =
    * the unit; a size-2 unit's line runs from its edge on the side it faces, along its top row or
    * left column). `dig` turns ground in the line to water (Dredger). `drag` (the Anchor's chain):
    * the line catches only the first unit or house on it; a house is hit, a unit takes `damage` and
-   * is dragged `drag` tiles back toward the Anchor (R-6, cause `drag`). `both` (bosstune, R-12.2x
-   * amendment): the line also runs the opposite way, from the other edge along the same row or
-   * column; `dir`'s chain resolves first, then the opposite one.
+   * is dragged `drag` tiles back toward the Anchor (R-6, cause `drag`). `both` (R-11.7e): the line
+   * also runs the opposite way, from the other edge along the same row or column; `dir`'s chain
+   * resolves first, then the opposite one.
    */
   | {
       kind: 'line';
@@ -212,12 +212,12 @@ export interface BattleState {
   spawns: SpawnMark[];
   /**
    * Marks to place per turn; index turn-1. Missing index => the `spawnCycle` if any, else the
-   * last entry (boss) or 0.
+   * last entry (boss and final battles) or 0 (R-11.3b).
    */
   spawnSchedule: number[];
-  /** After the schedule runs out, repeat this cycle instead of the last entry (bosstune). */
+  /** After the schedule runs out, repeat this cycle instead of the last entry (R-11.3b). */
   spawnCycle?: number[];
-  /** No more marks while this many non-boss Drowned and marks are on the board (bosstune). */
+  /** No more marks while this many non-boss Drowned and marks are on the board (R-11.3b). */
   spawnCap?: number;
   /** Region enemy pool for surfacing. */
   enemyPool: { def: UnitDefId; weight: number }[];
@@ -236,7 +236,10 @@ export interface BattleState {
   rewindsLeft: number;
   /** Battle state at the start of this player phase; null in deploy/won/lost. */
   turnStart: BattleSnapshot | null;
-  /** Count of resolved actions this battle (moves, abilities, endTurns). */
+  /**
+   * Rises by one on every battle action (deploys, moves, undoMove, abilities, endTurn); a rewind
+   * sets it one past where it was, never back (D-017). The controller keys its caches by it.
+   */
   seq: number;
   /** `seq` of the last ability resolved this player phase, -1 if none (R-13.1). */
   lastAbilitySeq: number;
@@ -283,7 +286,7 @@ export interface RunState {
   upgrades: UpgradeId[];
   /** Unspent charge cores. */
   cores: number;
-  /** Guild record pages found (one per region boss), for the story screens. */
+  /** Guild record pages found (one per boss battle won, the final included), for the story screens. */
   pages: RegionId[];
   totals: BattleStats & { battlesWon: number };
 }
@@ -455,12 +458,12 @@ export interface Preview extends ApplyResult {
 export type AttackDef =
   | { kind: 'melee'; damage: number }
   | { kind: 'lob'; damage: number; minRange: number; maxRange: number }
-  /** `frost`: the Choir sings flood on odd turns and frost on even turns (R-12.x proposal). */
+  /** `frost`: the Choir sings flood on odd turns and frost on even turns (R-11.7f). */
   | { kind: 'flood'; size: 2; reach: number; frost?: boolean }
   | { kind: 'pull' }
   /**
-   * `drag`: the Anchor's chain catches the first thing on the line and drags it (R-12.x).
-   * `both`: it throws the chain both ways along one axis (bosstune, R-12.2x amendment).
+   * `drag`: the Anchor's chain catches the first thing on the line, bites it for `damage` and
+   * drags it (R-11.7e). `both`: it throws the chain both ways along one axis (needs `drag`).
    */
   | { kind: 'line'; length: number; damage: number; dig: boolean; drag?: number; both?: boolean }
   | { kind: 'strikes'; count: number; damage: number }
@@ -484,11 +487,14 @@ export interface UnitDef {
   boss: boolean;
   /** Lightning feeds it instead of hurting it; chains stop on it (Siphon). */
   drinksLightning: boolean;
-  /** Rime can freeze it. Absent means true; the Engine sets false (R-11, D-015). */
+  /**
+   * Rime, the Frost card and the frost song can freeze it. Absent means true; the Engine and the
+   * Anchor set false (R-8.1, D-015).
+   */
   freezable?: boolean;
   /**
    * A boss whose footprint conducts like the tile under it (the Dredger, the Choir): chains reach
-   * it and run on through it. Absent means false (R-7.3). R-12.x proposal.
+   * it and run on through it. Absent means false (R-7.3, R-11.7b).
    */
   conductive?: boolean;
   attack: AttackDef;
@@ -529,7 +535,7 @@ export interface MapDef {
    * c chasm, r rock, M mountain, h house. Boss footprints are placed via `units`.
    */
   rows: string[];
-  /** Exactly 3+ tiles; wrights deploy here. */
+  /** At least 3 tiles; wrights deploy here. */
   deploy: Coord[];
   spawnZone: Coord[];
   /** Drowned present at turn 1 (they telegraph after deploy). */
@@ -539,12 +545,12 @@ export interface MapDef {
   /**
    * Boss and final maps: once `spawnSchedule` runs out, repeat this cycle (index (turn - 1 -
    * schedule length) mod cycle length) instead of the schedule's last entry. `[0, 1]` is a
-   * Drowned every other turn. Bosstune, additive.
+   * Drowned every other turn (R-11.3b).
    */
   spawnCycle?: number[];
   /**
    * At most this many non-boss Drowned (living, plus marks already placed) at once: a turn places
-   * only as many marks as fit under the cap. Bosstune, additive.
+   * only as many marks as fit under the cap (R-11.3b).
    */
   spawnCap?: number;
   /** 5 for regular battles, 0 for boss/final. */
