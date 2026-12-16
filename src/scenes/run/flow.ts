@@ -174,11 +174,19 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (run.cores > 0) {
       const cores = el('span', 'sw-run__cores');
       cores.setAttribute('aria-label', `${run.cores} charge core${run.cores === 1 ? '' : 's'}`);
-      cores.append(el('span', 'sw-run__core'), el('span', '', String(run.cores)));
+      // clarity (critic C16): the marks say what they count.
+      cores.append(
+        el('span', 'sw-run__core'),
+        el('span', '', `${run.cores} ${run.cores === 1 ? 'core' : 'cores'}`),
+      );
       s.append(cores);
     }
     const glass = el('span', 'sw-run__glass');
-    glass.append(meter(run.glass, run.glassMax), el('span', '', `${run.glass}/${run.glassMax}`));
+    glass.append(
+      el('span', 'sw-run__glasslabel', 'Storm-glass'),
+      meter(run.glass, run.glassMax),
+      el('span', '', `${run.glass}/${run.glassMax}`),
+    );
     s.append(glass);
     return s;
   };

@@ -80,6 +80,14 @@ const CSS = `
   color: ${MUTED};
   white-space: nowrap;
 }
+.sw-run__glasslabel {
+  font-family: var(--sw-font-display);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: ${MUTED};
+}
+@media (max-width: 480px) { .sw-run__glasslabel { display: none; } }
 .sw-run__glass {
   display: flex;
   align-items: center;
