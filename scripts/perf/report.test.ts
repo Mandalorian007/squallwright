@@ -159,6 +159,20 @@ describe('perf allocation sites', () => {
     ]);
   });
 
+  it('names a native allocation by its caller', async () => {
+    const { allocSites } = await import('./measure');
+    const head = node('(root)', '', 0, 0, [
+      node('step', 'http://127.0.0.1:5601/src/render/units/index.ts', 549, 0, [
+        node('hypot', '', 0, 500),
+      ]),
+    ]);
+    expect(allocSites({ head } as never, 1).top[0]).toEqual({
+      fn: 'hypot',
+      where: '(native) from step src/render/units/index.ts:550',
+      bytesPerFrame: 500,
+    });
+  });
+
   it('lists the sites in the report', () => {
     const md = markdown(
       [

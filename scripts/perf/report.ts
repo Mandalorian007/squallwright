@@ -172,7 +172,7 @@ export function markdown(rows: Row[], cfg: PerfConfig, meta: Record<string, stri
   if (profiled.length > 0) {
     out.push(
       '',
-      '## Who allocates (sampled, 1x)',
+      `## Who allocates (sampled, ${cfg.profile?.throttle ?? 1}x)`,
       '',
       'CDP sampling heap profile over the profile window, collected objects included: bytes per frame by function (self size), all sources (engine, game, the perf driver).',
     );

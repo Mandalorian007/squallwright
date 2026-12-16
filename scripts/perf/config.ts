@@ -13,6 +13,8 @@
  *   PERF_FAIL_ON_ALLOC=1               also fail rows whose update/render allocate over budget
  *   PERF_GPU_EVERY=1                   GPU timing sample every N frames (0: off)
  *   PERF_PROFILE=0                     skip the sampled allocation profile
+ *   PERF_PROFILE_CPU=1                 the throttle the profile runs at (on 844x390 only)
+ *   PERF_PROFILE_TOP=8                 allocation sites listed per profiled row
  *   PERF_HEADLESS=1                    run headless (numbers are not comparable to headed)
  */
 
@@ -186,9 +188,9 @@ export interface PerfConfig {
   gpuEvery: number;
   /**
    * After the warm window, a sampled allocation profile (CDP HeapProfiler, GC'd objects
-   * included) names the functions that allocate: at 1x, on this viewport only.
+   * included) names the functions that allocate: at this throttle, on this viewport only.
    */
-  profile: { viewport: string; ms: number; top: number } | null;
+  profile: { viewport: string; throttle: number; ms: number; top: number } | null;
   headless: boolean;
   outDir: string;
 }
@@ -213,7 +215,15 @@ export function perfConfig(): PerfConfig {
     },
     flags: { allocBytesPerFrame: num('PERF_ALLOC_BUDGET', 8192), heapGrowthKB: 256, hitchMs: 33.4 },
     gpuEvery: process.env.PERF_GPU_EVERY !== undefined ? Number(process.env.PERF_GPU_EVERY) : 1,
-    profile: process.env.PERF_PROFILE === '0' ? null : { viewport: '844x390', ms: 2000, top: 8 },
+    profile:
+      process.env.PERF_PROFILE === '0'
+        ? null
+        : {
+            viewport: '844x390',
+            throttle: num('PERF_PROFILE_CPU', 1),
+            ms: 2000,
+            top: num('PERF_PROFILE_TOP', 8),
+          },
     headless: process.env.PERF_HEADLESS === '1',
     outDir: 'docs/design/screens/local/perf',
   };

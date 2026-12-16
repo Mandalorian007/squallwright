@@ -131,7 +131,7 @@ export async function measure(
     row.warm.gpuMs = warmup.gpuMs;
     row.warm.gpuSource = warmup.gpuSource;
 
-    if (cfg.profile && throttle === 1 && vp.id === cfg.profile.viewport) {
+    if (cfg.profile && throttle === cfg.profile.throttle && vp.id === cfg.profile.viewport) {
       await cdp.send('HeapProfiler.startSampling', {
         samplingInterval: 512,
         includeObjectsCollectedByMajorGC: true,
@@ -179,20 +179,31 @@ export function allocSites(
 ): { total: number; top: AllocSite[] } {
   const by = new Map<string, AllocSite>();
   let total = 0;
-  const walk = (n: HeapNode) => {
+  const placeOf = (n: HeapNode) => {
+    const { url, lineNumber } = n.callFrame;
+    const path = url.replace(/^[a-z]+:\/\/[^/]+\//, '').replace(/\?.*$/, '');
+    return path ? `${path}:${lineNumber + 1}` : '';
+  };
+  const walk = (n: HeapNode, parent: HeapNode | null) => {
     if (n.selfSize > 0) {
       total += n.selfSize;
-      const { functionName, url, lineNumber } = n.callFrame;
-      const path = url.replace(/^[a-z]+:\/\/[^/]+\//, '').replace(/\?.*$/, '');
-      const where = path ? `${path}:${lineNumber + 1}` : '(native)';
+      const { functionName } = n.callFrame;
+      let where = placeOf(n);
+      // A native (Math.hypot, Array.from, ...) is named by its caller: that is where to fix it.
+      if (!where) {
+        const from = parent ? placeOf(parent) : '';
+        where = from
+          ? `(native) from ${parent?.callFrame.functionName || '(anonymous)'} ${from}`
+          : '(native)';
+      }
       const key = `${functionName}@${where}`;
       const site = by.get(key) ?? { fn: functionName, where, bytesPerFrame: 0 };
       site.bytesPerFrame += n.selfSize;
       by.set(key, site);
     }
-    for (const c of n.children) walk(c);
+    for (const c of n.children) walk(c, n);
   };
-  walk(profile.head);
+  walk(profile.head, null);
   const top = [...by.values()]
     .map((s) => ({ ...s, bytesPerFrame: s.bytesPerFrame / frames }))
     .sort((a, b) => b.bytesPerFrame - a.bytesPerFrame);
