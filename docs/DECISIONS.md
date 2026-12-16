@@ -94,3 +94,18 @@ The audio layer saves its own mixer state (mute and levels) through the engine s
 - The manifest `orientation` is `any`, not `landscape`. An installed app would hard-lock the orientation, and D-012 requires portrait to be playable. The layout itself prefers landscape.
 - iOS home-screen icon: the build may rasterize the code-drawn SVG icon to a PNG at build time, as a build output only, never a file committed to the repo. That is consistent with "all art is procedural". Deferred to M2 polish.
 - Save slots: a discarded run writes `{ state: null }`. Callers check for a saved run with `savedRun(runSave)` and never test for the key's presence.
+
+## D-019 · Rules-core interpretations accepted (2026-12-15)
+PD-1 to PD-15 in `docs/workstreams/rules-core.md` (Log) are accepted as written. The headline ones:
+- An ice slide is not a push step, and its pushes carry cause `slide`.
+- Every removed unit emits `death`, and a wright also emits `wrightDown`.
+- The Maelstrom's killing hit shows HP 0, then `bossPhase`.
+- Spawn marks are fixed at telegraph time. `spawnMarked` follows the card draw and lists only the marks Fog leaves visible.
+- The AI draws from `rng.ai` only on real ties, and the Engine never strikes a boss tile.
+- A flood scores another Drowned at −10.
+- Deploying onto a wright swaps the two. `seq` rises on every battle action, and a rewind sets it to the old value + 1. `startBattle` is never legal, and the forecast stops after the surface step.
+- A wright frozen by Rime counts as having acted.
+- `BattleStats.wrightDamage` counts damage events only, not the HP lost by eaten or fallen wrights.
+
+A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` comment and reorders the situation 5 and 6 fixture events so `ORDER_FIX` can be deleted.
+**Balance flag for M1:** random play almost always loses on the glass. The real-rules bot win rate on Reedwater maps must be measured. The target is about 60–70% for the bot, so a thoughtful player usually wins and a careless one sometimes doesn't.

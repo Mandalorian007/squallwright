@@ -15,7 +15,7 @@
 | Lane | Branch | State | Last hash |
 |---|---|---|---|
 | foundation, render-spike, rules-spec | (wave 0) | merged | 258d64e, 4efa5aa, f44f9d7 |
-| rules-core | ws/rules-core | running | |
+| rules-core | ws/rules-core | merged | 608aeed |
 | content | ws/content | merged | 06255d4 (+ D-015 3e1eb4f) |
 | controller | ws/controller | merged | 836020a |
 | board | ws/board | running | |
