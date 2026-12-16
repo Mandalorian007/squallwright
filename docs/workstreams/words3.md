@@ -20,7 +20,55 @@ under the lock; main merged in before hand-back.
 
 ## Log
 
-### What landed
+### Second pass: say it once (PM ruling, after input3 landed)
+
+The PM ruled on the duplicate between the readout line and input3's ability panel: the panel owns
+the action's outcome, the readout line keeps board state only. This pass also took over the
+wording in `src/ui/outcome.ts`, `abilityStat`, the miss notes and `flowHint`.
+
+- `src/ui/readout.ts`: an armed action reads "After this bolt: houses hit 2 → 0 · Wren safe".
+  It no longer counts kills, hurts, freezes, moves or bumps. It is the end of the turn that would
+  follow (`forecastTurn` on the preview's state) set against the standing forecast. An action
+  that ends the battle says "the battle is won" or "the battle is lost". A move has no ability
+  panel, so this line is its only word, and it still warns "Wren down" (qa 3).
+- `src/ui/outcome.ts` (the ability panel) took the words the readout dropped:
+  - "Breaks the Maelstrom · wakes the Engine" for the blow that turns the boss (qa 4).
+  - "the crab bumps, takes 1" for a push into a rock or a unit, apart from the blow's own damage.
+  - "Nothing moves" for a push that only meets the board edge (qa 13).
+  - "pushes the crab 3 tiles down-right on ice" when a push travels more than one tile (qa 7).
+- `src/ui/hud.ts`
+  - While an action is armed the line under End turn is hidden: the readout line already carries
+    that forecast, so it is said once (this still answers qa 15, no stale line).
+  - A tap on a switched-off Undo or Rewind turn puts the reason on the help line and nudges it.
+    The row hears the tap (`.sw-ctl button:disabled { pointer-events: none }`, as input3 did for
+    the ability rail). The note clears on the next selection, preview, help line or busy state,
+    or when the line is tapped.
+  - The armed panel's tip says "Confirm, or click another tile" for a mouse.
+  - `abilityStat` reads "range 2 to 4", not "range 2-4".
+- Mouse wording: the help line already passes every line through `forMouse` for a mouse, so
+  the miss notes and `flowHint` read "Click a marked tile". No change in `src/scenes/battle.ts`.
+- `tests/e2e/hud-bounds.spec.ts`: the readout expectation follows the new line, on purpose.
+
+| Where | Before | After |
+| --- | --- | --- |
+| Readout, bolt armed | This bolt: kills 2 · no house hit · end turn: houses hit 2 → 0 | After this bolt: houses hit 2 → 0 |
+| Readout, move armed | This move: no house hit · end turn: Wren down | After this move: houses safe · Wren down |
+| Under End turn, armed | After this bolt: 2 houses hit | (hidden while armed) |
+| Panel, breaking bolt | Hits the Maelstrom for 1 | Breaks the Maelstrom · wakes the Engine |
+| Panel, edge gust | Touches no one | Nothing moves |
+| Panel, push into rock | Hits the crab for 1 | The crab bumps, takes 1 |
+| Panel, long slide | Pushes the crab down-right | Pushes the crab 3 tiles down-right on ice |
+| Undo off, nothing moved | (no answer) | Nothing to undo yet. Undo takes back a move. |
+| Undo off, after an ability | (no answer) | Undo takes back a move, not an ability. Rewind turn runs the whole turn back. |
+| Undo off, old tile taken | (no answer) | Wren's old tile is taken. Undo can't put them back. |
+| Rewind off, turn untouched | (no answer) | Nothing to rewind yet this turn. |
+| Rewind off, spent | (no answer) | Rewind turn is used up for this battle. |
+| Either, while the turn plays | (no answer) | Wait for the turn to play out. |
+
+The first-pass notes below describe the readout line as it was before this ruling; where they
+differ, this section is the current state.
+
+### What landed (first pass)
 
 - `src/ui/readout.ts`
   - The action readout names end-of-turn harm to each wright (qa 3). `endTurnDelta` now covers
@@ -127,6 +175,12 @@ Assumed:
 
 ### Proposed decisions (PM)
 
+- **Say it once (words3, second pass):** the armed ability's panel says what the action does
+  (who it hits, kills, pushes, a boss it breaks, a bump, "nothing moves"). The readout line says
+  only the board after it: "After this bolt: houses hit 2 → 0 · Wren safe". The line under End
+  turn hides while an action is armed. A switched-off Undo or Rewind turn answers a tap with its
+  reason on the help line.
+
 - **Words (words3):** the action readout names any harm the end of turn brings to a wright
   ("end turn: Wren down"), a bolt that breaks the Maelstrom says it wakes the Engine and a banner
   marks it, and pushes that go nowhere say "nothing moves". Gust words give real slide distances.
@@ -151,3 +205,6 @@ Assumed:
 - daily: consider "Houses untouched" for the daily card to match the result panel.
 - rules: decide whether an eaten wright adds his remaining health to `stats.wrightDamage`.
 - No change was needed in `src/scenes/battle.ts`.
+- input lane: the reason notes for Undo and Rewind live in the HUD (`whyNoUndo`, `whyNoRewind`),
+  not in the scene's `missNote`. If the scene should own every help line, it can take them over
+  through a new `HudExtra`.
