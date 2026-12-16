@@ -186,7 +186,8 @@ export function createAssets(renderer: Renderer): Assets {
     const len = (x1 - x0) * Math.SQRT2;
     if (len <= 0.05) continue;
     const cx = (x0 + x1) / 2;
-    hatchParts.push(stroke(cx, cx - off, len, 0.045, Math.PI / 4, 0.012));
+    // Along (1, 1), the line's own direction: it reads level on screen under the 45° camera.
+    hatchParts.push(stroke(cx, cx - off, len, 0.045, -Math.PI / 4, 0.012));
   }
   // Roof prism: triangle profile in XY, extruded along z.
   const roofG = extrude([-0.5, 0, 0.5, 0, 0, 1], { depth: 1 });

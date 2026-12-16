@@ -58,6 +58,9 @@ export interface UnitView {
   gone: boolean;
   /** Per-unit phase for idle motion. */
   seed: number;
+  /** What the 3D model was last told (render bookkeeping). */
+  marching: boolean;
+  shown: UnitPose;
 }
 
 export function newTileView(): TileView {
@@ -87,6 +90,8 @@ export function newUnitView(id: UnitId): UnitView {
     facing: -Math.PI / 4,
     pose: 'idle',
     gone: false,
+    marching: false,
+    shown: 'idle',
     seed: ((h >>> 0) % 1000) / 1000,
   };
 }
@@ -109,6 +114,12 @@ export class BoardModel {
   tile(x: number, y: number): TileView | null {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return null;
     return this.tiles[y * this.w + x] ?? null;
+  }
+
+  /** The unit view with this id, gone or not. */
+  unitById(id: string): UnitView | null {
+    for (let i = 0; i < this.units.length; i++) if (this.units[i]!.id === id) return this.units[i]!;
+    return null;
   }
 
   /** The unit (not gone) whose footprint covers (x, y), or null. */

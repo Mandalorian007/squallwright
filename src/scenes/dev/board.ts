@@ -13,12 +13,15 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import { Weather } from '@thunderclap-engine/engine/fx';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { FIRST_MAP, loadContent } from '../../content';
 import type { SwCtx } from '../../game/engine';
 import { PALETTE } from '../../game/palette';
 import type { DevRoutes } from '../../game/routes';
-import { type BoardView, createRender } from '../../render';
+import { type BoardView, createRender, groupEvents } from '../../render';
 import { lin3 } from '../../render/colors';
+import { createRules } from '../../rules';
 import type {
+  Action,
   AlmanacCard,
   BattleState,
   Coord,
@@ -389,31 +392,151 @@ function perfProbe(ctx: SwCtx) {
   };
 }
 
+// ── The real board: millrace from the content pack, through the real rules ──────────────────
+type Sel = { unit: string; reach: Coord[]; targets: Coord[] };
+
+function realGame(seed: string) {
+  const content = loadContent();
+  const rules = createRules(content);
+  const map = content.maps[FIRST_MAP]!;
+
+  /** A fresh battle with the three wrights deployed nearest the middle, in the player phase. */
+  const start = (): GameState => {
+    let s: GameState = {
+      version: 1,
+      run: null,
+      battle: rules.newBattle({ map, seed, glass: 7, glassMax: 7, upgrades: [] }),
+    };
+    const done = new Set<string>();
+    for (let i = 0; i < 6 && s.battle?.phase === 'deploy'; i++) {
+      const legal = rules.legalActions(s);
+      let best: Action | null = null;
+      let bestD = Infinity;
+      for (const a of legal) {
+        if (a.type !== 'deploy' || done.has(a.unit)) continue;
+        const d = Math.abs(a.x - 3.5) + Math.abs(a.y - 3.5);
+        if (d < bestD) {
+          bestD = d;
+          best = a;
+        }
+      }
+      if (best?.type !== 'deploy') {
+        const go = legal.find((a) => a.type === 'confirmDeploy');
+        if (go) s = rules.applyAction(s, go).state;
+        break;
+      }
+      done.add(best.unit);
+      s = rules.applyAction(s, best).state;
+    }
+    if (s.battle?.phase === 'deploy') {
+      const go = rules.legalActions(s).find((a) => a.type === 'confirmDeploy');
+      if (go) s = rules.applyAction(s, go).state;
+    }
+    return s;
+  };
+
+  /** The selected wright's legal moves (reach) and ability targets. */
+  const selection = (s: GameState, unit: string): Sel => {
+    const reach: Coord[] = [];
+    const targets: Coord[] = [];
+    for (const a of rules.legalActions(s)) {
+      if (a.type === 'move' && a.unit === unit) reach.push({ x: a.x, y: a.y });
+      if (
+        a.type === 'ability' &&
+        a.unit === unit &&
+        !targets.some((t) => t.x === a.x && t.y === a.y)
+      )
+        targets.push({ x: a.x, y: a.y });
+    }
+    return { unit, reach, targets };
+  };
+
+  /** The action a tap on (x, y) means for the selected wright: an ability first, else a move. */
+  const actionAt = (s: GameState, unit: string, x: number, y: number): Action | null => {
+    let move: Action | null = null;
+    for (const a of rules.legalActions(s)) {
+      if (a.type === 'ability' && a.unit === unit && a.x === x && a.y === y) return a;
+      if (a.type === 'move' && a.unit === unit && a.x === x && a.y === y) move = a;
+    }
+    return move;
+  };
+
+  /** The ability of this wright whose preview scores best (for the preview screenshot). */
+  const bestAbility = (s: GameState, unit: string): Action | null => {
+    let best: Action | null = null;
+    let bestV = -Infinity;
+    for (const a of rules.legalActions(s)) {
+      if (a.type !== 'ability' || a.unit !== unit) continue;
+      const p = rules.previewAction(s, a);
+      const v = 3 * p.summary.kills + p.events.length * 0.05 - 4 * p.summary.housesHit;
+      if (v > bestV) {
+        bestV = v;
+        best = a;
+      }
+    }
+    return best;
+  };
+
+  return { rules, start, selection, actionAt, bestAbility };
+}
+
 // ── The scene ────────────────────────────────────────────────────────────────────────────────
-export default function boardScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknown, Frame, Camera> {
+export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown, Frame, Camera> {
   let layer: BoardView | null = null;
   let weather: Weather | null = null;
   let panel: HTMLElement | null = null;
   let probe: ReturnType<typeof perfProbe> | null = null;
   const unsub: (() => void)[] = [];
-  let state: GameState = { version: 1, run: null, battle: baseBattle() };
+  // `&fixture`: the hand-built board (every tile kind and telegraph). Default: real millrace.
+  const fixture = location.search.includes('fixture');
+  const game = fixture ? null : realGame(String(routes.seed ?? 1));
+  let state: GameState = game ? game.start() : { version: 1, run: null, battle: baseBattle() };
+  /** The selected wright, and the action the last tap previewed (a second tap commits it). */
+  let selUnit = 'wren';
+  let pending: Action | null = null;
+  /** Snap to the state once the queued groups have played. */
+  let resync = false;
   /** Event groups waiting to play, and time left on the current one. */
   let queue: GameEvent[][] = [];
   let wait = 0;
   let selected = false;
   let previewOn = false;
   const clean = location.search.includes('clean');
+  const busy = () => queue.length > 0 || wait > 0 || resync || (layer?.busy ?? false);
+
+  const selFor = (unit: string): Sel =>
+    game ? game.selection(state, unit) : wrenSelection(state.battle!);
+  const previewFor = (): Preview | null => {
+    if (!game) return samplePreview(state);
+    const a = game.bestAbility(state, selUnit);
+    return a ? game.rules.previewAction(state, a) : null;
+  };
+  /** Apply an action through the real rules and queue its events, grouped. */
+  const commit = (a: Action) => {
+    if (!game) return;
+    const r = game.rules.applyAction(state, a);
+    state = r.state;
+    pending = null;
+    layer?.showPreview(null);
+    layer?.select(null);
+    selected = false;
+    queue.push(...groupEvents(r.events));
+    resync = true;
+  };
 
   const reset = (kind: WeatherKind = 'rain') => {
-    state = { version: 1, run: null, battle: baseBattle(kind) };
+    state = game ? game.start() : { version: 1, run: null, battle: baseBattle(kind) };
+    pending = null;
+    resync = false;
     queue = [];
     wait = 0;
     layer?.sync(state);
-    layer?.select(selected ? wrenSelection(state.battle!) : null);
-    layer?.showPreview(previewOn ? samplePreview(state) : null);
+    layer?.select(selected ? selFor(selUnit) : null);
+    layer?.showPreview(previewOn ? previewFor() : null);
   };
 
   const playNamed = (name: string) => {
+    if (game) return;
     reset(state.battle?.almanac.current?.kind ?? 'rain');
     queue = (EVENTS[name] ?? []).slice();
     wait = 0;
@@ -451,14 +574,18 @@ export default function boardScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknow
       },
       root,
     ).style.alignSelf = 'flex-start';
-    for (const name of Object.keys(EVENTS)) btn(name, () => playNamed(name));
+    if (game) {
+      btn('end turn', () => {
+        if (!busy()) commit({ type: 'endTurn' });
+      });
+    } else for (const name of Object.keys(EVENTS)) btn(name, () => playNamed(name));
     btn('select', () => {
       selected = !selected;
-      layer?.select(selected ? wrenSelection(state.battle!) : null);
+      layer?.select(selected ? selFor(selUnit) : null);
     });
     btn('preview', () => {
       previewOn = !previewOn;
-      layer?.showPreview(previewOn ? samplePreview(state) : null);
+      layer?.showPreview(previewOn ? previewFor() : null);
     });
     btn('see', () => {
       seeOn = !seeOn;
@@ -469,7 +596,8 @@ export default function boardScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknow
       layer?.resetView();
       reset();
     });
-    for (const k of ['rain', 'gust', 'frost', 'squall', 'fog'] as const) btn(k, () => reset(k));
+    if (!game)
+      for (const k of ['rain', 'gust', 'frost', 'squall', 'fog'] as const) btn(k, () => reset(k));
     if (clean) root.style.display = 'none';
     root.append(grid);
     ctx.ui.layers.panels.append(root);
@@ -535,10 +663,35 @@ export default function boardScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknow
         return;
       }
       layer.hover({ x: hit.x, y: hit.y });
-      if (hit.kind === 'unit' && hit.unit === 'wren') {
-        selected = true;
-        layer.select(wrenSelection(state.battle!));
-        layer.setZoom(1.5, { x: hit.x, y: hit.y });
+      if (busy()) return;
+      const wright =
+        hit.kind === 'unit' &&
+        state.battle?.units.some((u) => u.id === hit.unit && u.side === 'wright');
+      if (hit.kind === 'unit' && wright && !(selected && hit.unit === selUnit && game)) {
+        if (hit.unit !== selUnit || !selected) {
+          selUnit = hit.unit;
+          selected = true;
+          pending = null;
+          layer.showPreview(null);
+          layer.select(selFor(selUnit));
+          layer.setZoom(1.5, { x: hit.x, y: hit.y });
+        }
+        return;
+      }
+      if (!game || !selected) return;
+      // Two taps: the first previews what this tile means, the second commits it.
+      const a = game.actionAt(state, selUnit, hit.x, hit.y);
+      if (!a) {
+        selected = false;
+        pending = null;
+        layer.select(null);
+        layer.showPreview(null);
+        return;
+      }
+      if (pending && JSON.stringify(pending) === JSON.stringify(a)) commit(a);
+      else {
+        pending = a;
+        layer.showPreview(game.rules.previewAction(state, a));
       }
     };
     const onWheel = (e: WheelEvent) => {
@@ -570,37 +723,39 @@ export default function boardScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknow
       layer = l;
       l.sync(state);
       const gale = lin3('#d3efe4');
-      weather = new Weather(l.renderCore, {
-        layers: [
-          {
-            shape: 'streak',
-            count: 2600,
-            radius: 10,
-            height: 14,
-            speed: 13,
-            windFactor: 0.3,
-            length: 0.6,
-            width: 0.018,
-            color: gale,
-            alpha: 0.22,
-          },
-          {
-            shape: 'splash',
-            count: 220,
-            radius: 4.6,
-            height: 1,
-            speed: 2.5,
-            length: 0.16,
-            color: gale,
-            alpha: 0.35,
-          },
-        ],
-        wind: [2.2, -1.0],
-        occlusionHeight: -1.6,
-        nearFade: 0,
-        light: 0.6,
-      });
-      weather.anchor = [0, 0, 0];
+      weather = location.search.includes('norain')
+        ? null
+        : new Weather(l.renderCore, {
+            layers: [
+              {
+                shape: 'streak',
+                count: 2600,
+                radius: 10,
+                height: 14,
+                speed: 13,
+                windFactor: 0.3,
+                length: 0.32,
+                width: 0.01,
+                color: gale,
+                alpha: 0.07,
+              },
+              {
+                shape: 'splash',
+                count: 220,
+                radius: 4.6,
+                height: 1,
+                speed: 2.5,
+                length: 0.16,
+                color: gale,
+                alpha: 0.35,
+              },
+            ],
+            wind: [2.2, -1.0],
+            occlusionHeight: -1.6,
+            nearFade: 0,
+            light: 0.6,
+          });
+      if (weather) weather.anchor = [0, 0, 0];
       panel = buildPanel();
       input();
       probe = perfProbe(ctx);
@@ -616,14 +771,19 @@ export default function boardScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknow
         reset,
         play: playNamed,
         events: Object.keys(EVENTS),
-        busy: () => queue.length > 0 || wait > 0 || l.busy,
+        busy,
+        fixture,
+        act(a: Action) {
+          commit(a);
+        },
+        legal: () => game?.rules.legalActions(state) ?? [],
         select(on: boolean) {
           selected = on;
-          l.select(on ? wrenSelection(state.battle!) : null);
+          l.select(on ? selFor(selUnit) : null);
         },
         preview(on: boolean) {
           previewOn = on;
-          l.showPreview(on ? samplePreview(state) : null);
+          l.showPreview(on ? previewFor() : null);
         },
         see(on: boolean) {
           seeOn = on;
@@ -660,6 +820,10 @@ export default function boardScene(ctx: SwCtx, _routes: DevRoutes): Scene<unknow
       if (wait <= 0 && queue.length > 0) {
         const g = queue.shift()!;
         wait = layer.play(g, state);
+      }
+      if (resync && wait <= 0 && queue.length === 0 && !layer.busy) {
+        resync = false;
+        layer.sync(state);
       }
       layer.update(dt);
       weather?.update(dt);

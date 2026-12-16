@@ -12,6 +12,7 @@ import {
   DEPTH_FORMAT,
   type Frame,
   Lights,
+  type PointLight,
   type RenderCore,
 } from '@thunderclap-engine/engine/render';
 import type { SwCtx } from '../game/engine';
@@ -28,8 +29,9 @@ import { Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
 import { Terrain } from './terrain';
+import { createUnitModels, type UnitModels, unitKindOf } from './units';
 
-export { TIMING } from './playback';
+export { groupEvents, TIMING } from './playback';
 
 /** What the battle lane can drive beyond C11 (D-012). */
 export interface BoardView extends RenderLayer {
@@ -91,11 +93,18 @@ const DROWNED_BOX = { r: 0.42, h: 0.6 };
 /** Forgiving taps (D-012): a tap this close (CSS px) to a legal tile centre snaps to it. */
 const SNAP_PX = 22;
 const NEAREST_PX = 44;
+/** Most a unit's pick box rises above its feet, world units (per tile of size). */
+const PICK_TALL = { wright: 1.0, drowned: 0.8 };
+const boxMin = [0, 0, 0];
+const boxMax = [0, 0, 0];
 
-const AMBIENT = lin3('#5f7f8e', 0.16);
-const MOON = lin3('#9fb8c4', 0.42);
+const AMBIENT = lin3('#6f8f9e', 0.6);
+const MOON = lin3('#a9c2cc', 1.35);
 const CLEAR = lin(HEX.deepSea, 1, 0.32);
 const FLASH_FILL = [0, 0, 0, 1];
+const MAX_UNIT_LIGHTS = 4;
+const CHARGE_LIGHT = lin3(HEX.charge, 2.2);
+const RIME_LIGHT = lin3(HEX.rime, 1.6);
 
 export function createRender(ctx: SwCtx): BoardView {
   const renderer = ctx.renderer;
@@ -113,6 +122,7 @@ export function createRender(ctx: SwCtx): BoardView {
   ctx.setCamera(cam.camera);
   const drawer = new Drawer();
   const terrain = new Terrain(renderer, assets, model, space);
+  const units: UnitModels = createUnitModels(renderer);
   const overlays = new Overlays(assets, model, space);
   const playback = new Playback(model);
   const lights = new Lights();
@@ -275,13 +285,26 @@ export function createRender(ctx: SwCtx): BoardView {
     if (see < 0.5) {
       for (const u of model.units) {
         if (u.gone || u.alpha < 0.3) continue;
-        const box = u.side === 'wright' ? WRIGHT_BOX : DROWNED_BOX;
-        const k = u.size === 2 ? 1.6 : 1;
-        const cx = space.wx(u.x) + (u.size - 1) / 2;
-        const cz = space.wz(u.y) + (u.size - 1) / 2;
-        const r = box.r * k + (u.size - 1) * 0.3;
-        const fy = feetAt(u) + u.lift;
-        const t = rayBox(cx - r, fy, cz - r, cx + r, fy + box.h * k, cz + r);
+        let t: number;
+        if (units.has(u.id) && units.hitBox(u.id, boxMin, boxMax)) {
+          // Centred on the unit's tiles and clamped, so a raised sail or staff never swallows
+          // the tiles behind it: at most PICK_TALL high and inside its own footprint.
+          const cx = space.wx(u.x) + (u.size - 1) / 2;
+          const cz = space.wz(u.y) + (u.size - 1) / 2;
+          const half = Math.max((boxMax[0]! - boxMin[0]!) / 2, (boxMax[2]! - boxMin[2]!) / 2);
+          const r = Math.min(Math.max(0.3, half), 0.42 * u.size);
+          const tall = (u.side === 'wright' ? PICK_TALL.wright : PICK_TALL.drowned) * u.size;
+          const top = Math.min(Math.max(boxMax[1]!, boxMin[1]! + 0.5), boxMin[1]! + tall);
+          t = rayBox(cx - r, boxMin[1]!, cz - r, cx + r, top, cz + r);
+        } else {
+          const box = u.side === 'wright' ? WRIGHT_BOX : DROWNED_BOX;
+          const k = u.size === 2 ? 1.6 : 1;
+          const cx = space.wx(u.x) + (u.size - 1) / 2;
+          const cz = space.wz(u.y) + (u.size - 1) / 2;
+          const r = box.r * k + (u.size - 1) * 0.3;
+          const fy = feetAt(u) + u.lift;
+          t = rayBox(cx - r, fy, cz - r, cx + r, fy + box.h * k, cz + r);
+        }
         if (t >= 0 && t < bestT) {
           bestT = t;
           hitUnit = u;
@@ -332,14 +355,97 @@ export function createRender(ctx: SwCtx): BoardView {
   };
 
   // ── Drawing ──────────────────────────────────────────────────────────────────────────────
+  /** Unit glow lights (Wren's rod: charge; Hesper's lantern: rime; a fed Siphon: charge). */
+  const unitLights: PointLight[] = [];
+  for (let i = 0; i < MAX_UNIT_LIGHTS; i++) {
+    unitLights.push({ position: new Float32Array(3), color: new Float32Array(3), radius: 2.2 });
+  }
+  const glowAt = [0, 0, 0];
+  /** Ids the models hold that the view no longer has (reused scratch). */
+  const stale: string[] = [];
+
+  /** Models follow the view: add the new, drop the removed, refresh status. */
+  const syncModels = (full: boolean): void => {
+    stale.length = 0;
+    for (const id of modelIds) if (!model.unitById(id)) stale.push(id);
+    for (const id of stale) {
+      units.remove(id);
+      modelIds.delete(id);
+    }
+    for (const u of model.units) {
+      const kind = unitKindOf(u.def);
+      if (!kind) continue;
+      if (!units.has(u.id)) {
+        units.add(u.id, kind);
+        modelIds.add(u.id);
+      } else if (full) units.revive(u.id);
+      units.setStatus(u.id, { frozen: u.frozen, mired: u.mired, charge: u.charge });
+      if (!full) continue;
+      units.setMarching(u.id, false);
+      u.marching = false;
+      u.shown = u.pose;
+    }
+  };
+  const modelIds = new Set<string>();
+
+  /** Per frame: place every model where playback has its view, pose it, light it. */
+  const driveUnits = (dt: number): void => {
+    for (let i = 0; i < model.units.length; i++) {
+      const u = model.units[i]!;
+      if (!units.has(u.id)) continue;
+      if (u.gone && u.pose !== 'die') {
+        units.place(u.id, 0, SEA_Y - 4, 0);
+        continue;
+      }
+      const cx = space.wx(u.x) + (u.size - 1) / 2;
+      const cz = space.wz(u.y) + (u.size - 1) / 2;
+      units.place(u.id, cx, feetAt(u) + u.lift, cz, u.facing + Math.PI / 2);
+      const marching = u.pose === 'move';
+      if (marching !== u.marching) {
+        u.marching = marching;
+        units.setMarching(u.id, marching);
+      }
+      if (u.pose !== u.shown) {
+        if (u.pose === 'hit') units.play(u.id, 'hit');
+        else if (u.pose === 'die') units.play(u.id, 'die');
+        else if (u.pose === 'act') units.play(u.id, 'act');
+        u.shown = u.pose;
+      }
+    }
+    units.update(dt);
+  };
+
+  const lightUnits = (): void => {
+    let n = 0;
+    for (let i = 0; i < model.units.length && n < MAX_UNIT_LIGHTS; i++) {
+      const u = model.units[i]!;
+      if (u.gone || !units.has(u.id)) continue;
+      const k = units.glowPoint(u.id, glowAt);
+      if (k <= 0.01) continue;
+      const l = unitLights[n++]!;
+      const p = l.position as Float32Array;
+      p[0] = glowAt[0]!;
+      p[1] = glowAt[1]! + 0.15;
+      p[2] = glowAt[2]!;
+      const c = u.def === 'hesper' ? RIME_LIGHT : CHARGE_LIGHT;
+      const col = l.color as Float32Array;
+      col[0] = c[0]! * k;
+      col[1] = c[1]! * k;
+      col[2] = c[2]! * k;
+      lights.points.push(l);
+    }
+  };
+
+  /** Units whose kind has no model yet draw as stand-ins; all units ghost while seeing through. */
   const drawUnits = (): void => {
     const ghost = see;
     for (let i = 0; i < model.units.length; i++) {
       const u = model.units[i]!;
       if (u.gone) continue;
+      if (see < 0.5 && units.has(u.id)) continue;
       const cx = space.wx(u.x) + (u.size - 1) / 2;
       const cz = space.wz(u.y) + (u.size - 1) / 2;
-      drawUnit(drawer, assets, u, cx, feetAt(u) + u.lift, cz, ghost, time);
+      drawUnit(drawer, assets, u, cx, feetAt(u) + u.lift, cz, Math.max(ghost, 0.5 * see), time);
     }
   };
 
@@ -383,17 +489,33 @@ export function createRender(ctx: SwCtx): BoardView {
       const b = state.battle;
       if (b) resize(b.width, b.height);
       model.sync(b);
+      syncModels(true);
       // The preview was of the old state.
       overlays.setPreview(null);
     },
 
     play(events: readonly GameEvent[], state: GameState): number {
-      return playback.play(events, state);
+      const secs = playback.play(events, state);
+      syncModels(false);
+      for (const e of events) {
+        if (e.type !== 'cast' && e.type !== 'attack') continue;
+        if (!units.has(e.unit)) continue;
+        const u = model.unitById(e.unit);
+        const to = e.type === 'cast' ? e.target : e.tiles[0];
+        if (u && to) {
+          const dx = to.x - u.x;
+          const dy = to.y - u.y;
+          if (dx !== 0 || dy !== 0) u.facing = Math.atan2(-dy, dx);
+        }
+        units.play(e.unit, 'act');
+      }
+      return secs;
     },
 
     update(dt: number): void {
       time += dt;
       playback.update(dt);
+      driveUnits(dt);
       cam.update(dt);
       const k = 1 - Math.exp(-14 * dt);
       see += (seeTo - see) * k;
@@ -414,6 +536,8 @@ export function createRender(ctx: SwCtx): BoardView {
         drawFlashes();
         overlays.draw(drawer, time);
         drawUnits();
+        lightUnits();
+        if (see < 0.5) units.render(frame);
       }
       drawer.frame = null;
     },
@@ -473,6 +597,7 @@ export function createRender(ctx: SwCtx): BoardView {
     dispose(): void {
       offResize();
       playback.cancel();
+      units.destroy();
       terrain.destroy();
       assets.destroy();
       ctx.setCamera(prevCamera);

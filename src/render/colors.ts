@@ -73,7 +73,7 @@ export const GLOW = {
   charge: 2.6,
   chargeSoft: 0.9,
   signal: 1.35,
-  signalFill: 0.55,
+  signalFill: 0.38,
   rime: 0.9,
   /** Drowned eyes count as signal light (D-010), kept low enough to read as eyes, not lamps. */
   eye: 1.1,

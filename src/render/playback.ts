@@ -419,3 +419,44 @@ function findUnit(state: GameState, id: UnitId): Unit | null {
   for (const u of units) if (u.id === id) return u;
   return null;
 }
+
+/** Events that start a new beat: a step change, a unit acting, a strike, a card drawn. */
+const BEAT_STARTS = new Set<GameEvent['type']>([
+  'step',
+  'move',
+  'enemyMove',
+  'undoMove',
+  'deploy',
+  'cast',
+  'attack',
+  'strike',
+  'almanacDraw',
+  'weather',
+  'intent',
+  'spawnMarked',
+  'surface',
+]);
+
+/**
+ * Split one action's events into the groups `play` takes: a new group at every beat start
+ * (a step, a unit acting, a strike, a card), everything after it rides along (its chains,
+ * pushes, damage and deaths). Consecutive intents and spawn marks share one group.
+ */
+export function groupEvents(events: readonly GameEvent[]): GameEvent[][] {
+  const groups: GameEvent[][] = [];
+  let cur: GameEvent[] = [];
+  let prev: GameEvent['type'] | null = null;
+  for (const e of events) {
+    const marks =
+      (e.type === 'intent' || e.type === 'spawnMarked') &&
+      (prev === 'intent' || prev === 'spawnMarked');
+    if (BEAT_STARTS.has(e.type) && !marks && cur.length > 0) {
+      groups.push(cur);
+      cur = [];
+    }
+    cur.push(e);
+    prev = e.type;
+  }
+  if (cur.length > 0) groups.push(cur);
+  return groups;
+}
