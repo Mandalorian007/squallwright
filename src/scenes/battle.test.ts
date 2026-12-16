@@ -198,6 +198,79 @@ describe('event queue', () => {
     expect(plays.length).toBe(2);
     expect(settled.mock.calls[0]?.[1]).toBe(true);
   });
+
+  it('skip still delivers the battle end it dropped, in one beat, before the settle', () => {
+    const seen: string[][] = [];
+    const order: string[] = [];
+    const p: Player = {
+      play: (g) => {
+        seen.push(g.map((e) => e.type));
+        order.push('play');
+        return 1;
+      },
+      sync: () => order.push('sync'),
+    };
+    const q = new EventQueue({ players: [p], onSettled: () => order.push('settled') });
+    q.push(
+      [
+        ev({ type: 'step' }),
+        ev({ type: 'houseHit' }),
+        ev({ type: 'step' }),
+        ev({ type: 'battleWon', reason: 'survived' } as never),
+        ev({ type: 'glassRestored' }),
+        ev({ type: 'coreGained' }),
+      ],
+      sit1State(),
+    );
+    const before = seen.length;
+    q.skip();
+    expect(q.busy).toBe(false);
+    // The groups not yet played are dropped; only the end comes through, once and together.
+    expect(seen.slice(before)).toEqual([['battleWon', 'glassRestored', 'coreGained']]);
+    expect(seen.flat().filter((t) => t === 'battleWon')).toHaveLength(1);
+    expect(order.slice(-2)).toEqual(['sync', 'settled']);
+  });
+
+  it('a skip after the end has played does not play it again', () => {
+    const won: number[] = [];
+    const p: Player = {
+      play: (g) => {
+        for (const e of g) if (e.type === 'battleWon') won.push(1);
+        return g.some((e) => e.type === 'battleWon') ? 2 : 0;
+      },
+      sync: () => {},
+    };
+    const q = new EventQueue({ players: [p] });
+    q.push([ev({ type: 'battleWon', reason: 'survived' } as never)], sit1State());
+    expect(q.busy).toBe(true);
+    q.skip();
+    expect(won).toHaveLength(1);
+  });
+
+  it('skipping a real Drowned turn that loses the battle still delivers battleLost', () => {
+    // Situation 1 with every house but one already hit: ending the turn lets the Drowned finish it.
+    let s = sit1State();
+    const b = s.battle!;
+    b.glass = 1;
+    const r = rules.applyAction(s, { type: 'endTurn' });
+    s = r.state;
+    if (s.battle?.phase !== 'lost') return expect.fail('expected the end turn to lose');
+    const heard: string[] = [];
+    let groups = 0;
+    const p: Player = {
+      play: (g) => {
+        groups++;
+        for (const e of g) heard.push(e.type);
+        return 1;
+      },
+      sync: () => {},
+    };
+    const q = new EventQueue({ players: [p] });
+    q.push(r.events, s);
+    q.skip();
+    expect(groupEvents(r.events).length).toBeGreaterThan(groups);
+    expect(heard).toContain('battleLost');
+  });
 });
 
 describe('gestures', () => {
