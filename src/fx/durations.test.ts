@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import type { AlmanacCard, GameEvent } from '../rules/types';
+import { fxDuration, groupDuration } from './durations';
+
+const card = (kind: AlmanacCard['kind']): AlmanacCard => ({
+  kind,
+  wide: false,
+  axis: null,
+  bands: [],
+  dir: null,
+  marks: [],
+  hide: 0,
+});
+
+describe('fxDuration', () => {
+  it('gives every visible beat a length and flow events none', () => {
+    expect(fxDuration({ type: 'strike', at: { x: 1, y: 1 }, source: 'bolt', from: null })).toBe(
+      0.3,
+    );
+    expect(fxDuration({ type: 'step', step: 'player', turn: 1 })).toBe(0);
+    expect(fxDuration({ type: 'weather', card: card('calm') })).toBe(0.6);
+    expect(fxDuration({ type: 'weather', card: card('squall') })).toBe(0.25);
+  });
+
+  it('only waits for attacks fx draws', () => {
+    const lob: GameEvent = {
+      type: 'attack',
+      unit: 'd1',
+      intent: { kind: 'lob', x: 2, y: 2, damage: 1 },
+      tiles: [],
+    };
+    const melee: GameEvent = {
+      type: 'attack',
+      unit: 'd1',
+      intent: { kind: 'melee', dx: 1, dy: 0, damage: 1 },
+      tiles: [],
+    };
+    expect(fxDuration(lob)).toBe(0.35);
+    expect(fxDuration(melee)).toBe(0);
+  });
+
+  it('takes the longest event of a group', () => {
+    const g: GameEvent[] = [
+      { type: 'chain', from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, depth: 1, jump: false },
+      { type: 'houseHit', at: { x: 1, y: 0 }, cause: 'bolt', glassBefore: 5, glassAfter: 4 },
+    ];
+    expect(groupDuration(g)).toBe(0.5);
+    expect(groupDuration([])).toBe(0);
+  });
+});

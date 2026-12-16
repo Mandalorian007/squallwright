@@ -138,6 +138,11 @@ export class Storm {
     this.windZ = dx || dz ? dz * 2.4 : -1;
   }
 
+  /** The reduced-effects scale (budget.ts): fewer drops on a phone. */
+  setScale(k: number): void {
+    this.weather.density = k;
+  }
+
   /** Snap the rain to the card's level (sync: no easing). */
   snap(): void {
     this.rain = SKY[this.kind].rain;
