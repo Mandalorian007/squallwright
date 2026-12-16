@@ -19,7 +19,7 @@ const content = loadContent();
 const rules = createRules(content);
 const ALL: UpgradeId[] = ['arc', 'grounded', 'headwind', 'crosswind', 'shatter', 'glacier'];
 
-export function deepFreeze<T>(o: T): T {
+function deepFreeze<T>(o: T): T {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) {
     Object.freeze(o);
     for (const v of Object.values(o as object)) deepFreeze(v);
@@ -151,6 +151,11 @@ function checkIllegal(state: GameState, legal: Action[], rng: ReturnType<typeof 
     { type: 'chooseRegion', region: 'reedwater' },
     { type: 'move', unit: 'wren', x: -1, y: 0 },
     { type: 'ability', unit: 'wren', ability: 'bolt', x: b.width, y: 0 },
+    // Not a tile at all: between two tiles, or a string from a careless caller.
+    { type: 'move', unit: 'wren', x: r(b.width) + 0.5, y: r(b.height) },
+    { type: 'ability', unit: 'osric', ability: 'gust', x: r(b.width), y: r(b.height) + 0.5 },
+    { type: 'move', unit: 'hesper', x: String(r(b.width)) as unknown as number, y: r(b.height) },
+    { type: 'nonsense' } as unknown as Action,
   ];
   for (const a of tries) {
     if (set.has(J(a))) continue;
@@ -227,7 +232,22 @@ function walk(
     invariants(r.state.battle!, where);
     state = r.state;
   }
-  return { steps, phase: state.battle!.phase, turns: state.battle!.turn };
+  const last = state.battle!;
+  if (last.phase === 'won' || last.phase === 'lost') {
+    // A finished battle takes nothing more: no undo, no rewind out of a result.
+    expect(rules.legalActions(state), `${mapId} ${seed}: legal after the end`).toEqual([]);
+    for (const a of [
+      { type: 'endTurn' },
+      { type: 'rewind' },
+      { type: 'confirmDeploy' },
+      { type: 'undoMove', unit: 'wren' },
+      { type: 'move', unit: 'wren', x: 0, y: 0 },
+    ] as Action[]) {
+      expect(() => rules.applyAction(state, a), `${J(a)} after the end`).toThrow(RangeError);
+    }
+    expect(rules.forecastTurn(state).events, 'forecast after the end').toEqual([]);
+  }
+  return { steps, phase: last.phase, turns: last.turn };
 }
 
 describe('review: the boss maps keep their promises under random play', () => {
