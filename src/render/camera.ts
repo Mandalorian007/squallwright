@@ -189,6 +189,11 @@ export class BoardCamera {
     this.panY = this.panYTo;
   }
 
+  /** The current pitch, radians (30° landscape, up to 45° in a tall free rect). */
+  get currentPitch(): number {
+    return this.pitch;
+  }
+
   get targetZoom(): number {
     return this.zoomTo;
   }

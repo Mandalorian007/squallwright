@@ -1,0 +1,230 @@
+/**
+ * Occlusion (critic P1-6): a unit, an intent's hit tile or a spawn mark standing behind a
+ * house, a hill or a taller model must stay readable. Rather than outline what is hidden (the
+ * engine has no "greater" depth test, so an x-ray pass would draw everywhere), the occluder
+ * fades: houses, rocks and mountains go to the see-through ghost (houses keep their lit
+ * windows, so the lamp still reads), models go blended. Nothing new glows.
+ *
+ * The test is analytic and allocation-free. The camera's yaw is fixed at π/4, so a world point
+ * (X, Y, Z) lands on screen at u = (X − Z)/√2 across and v = Y·cos p − (X + Z)/√2·sin p up,
+ * for pitch p. Each thing is a vertical box on its footprint; its screen rect follows from that.
+ * An occluder fades when it stands nearer the camera (its footprint's x + y is larger) and its
+ * rect covers enough of a target's rect.
+ */
+import type { Coord } from '../rules/types';
+import { type Attacker, type BoardQuery, intentTiles } from './intents';
+import { HOUSE_H, LAND_Y, MOUNTAIN_H, ROCK_H, ROOF_H, topOf } from './layout';
+import type { BoardModel, UnitView } from './model';
+
+/** Share of a target's screen rect an occluder must cover before it fades. */
+const COVER = 0.22;
+/** How far a faded occluder goes: terrain "see" amount, and a model's alpha. */
+export const TERRAIN_FADE = 0.72;
+export const UNIT_FADE_ALPHA = 0.38;
+/** Fade speed, per second (0 → 1 in ~0.15 s). */
+const RATE = 7;
+/** Most units the pass tracks. */
+const MAX_UNITS = 48;
+
+/** Occluder footprint half-widths and heights for terrain, world units. */
+const HOUSE = { r: 0.37, h: HOUSE_H + ROOF_H };
+const ROCK = { r: 0.33, h: ROCK_H };
+const MOUNTAIN = { r: 0.45, h: MOUNTAIN_H };
+
+/** A unit's box: centre (cx, cz), half-width r, feet y0, top y1. Filled by the caller. */
+export interface UnitBox {
+  cx: number;
+  cz: number;
+  r: number;
+  y0: number;
+  y1: number;
+}
+
+/** Screen rect scratch: u0, u1, v0, v1. */
+type Rect = Float64Array;
+
+export class Occlusion {
+  /** Eased fade per tile (0 none, 1 full), for the terrain. */
+  tileFade = new Float32Array(64);
+  /** Fade goal per unit, by index into `model.units` (0 none, 1 full). */
+  readonly unitFade = new Float32Array(MAX_UNITS);
+  /** Turn the pass off (see-through already shows everything). */
+  enabled = true;
+
+  private tileGoal = new Float32Array(64);
+  private tileTarget = new Uint8Array(64);
+  private readonly rect: Rect = new Float64Array(4);
+  private readonly other: Rect = new Float64Array(4);
+  private readonly box: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
+  /** Unit rects and depths, filled once per pass. */
+  private readonly uRect = new Float64Array(MAX_UNITS * 4);
+  private readonly uDepth = new Float64Array(MAX_UNITS);
+  private readonly uOk = new Uint8Array(MAX_UNITS);
+  private readonly attacker: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
+  private sin = 0.5;
+  private cos = 0.866;
+  private wx0 = 0;
+  private wz0 = 0;
+
+  constructor(
+    private readonly model: BoardModel,
+    private readonly board: BoardQuery,
+  ) {}
+
+  private readonly markHit = (x: number, y: number): void => {
+    const m = this.model;
+    if (x < 0 || y < 0 || x >= m.w || y >= m.h) return;
+    this.tileTarget[y * m.w + x] = 1;
+  };
+
+  /** Screen rect of a vertical box on footprint centre (cx, cz), world units. */
+  private rectOf(out: Rect, cx: number, cz: number, r: number, y0: number, y1: number): void {
+    const u = (cx - cz) * Math.SQRT1_2;
+    const d = (cx + cz) * Math.SQRT1_2;
+    const w = r * Math.SQRT2;
+    out[0] = u - w;
+    out[1] = u + w;
+    out[2] = y0 * this.cos - (d + w) * this.sin;
+    out[3] = y1 * this.cos - (d - w) * this.sin;
+  }
+
+  /** Share of rect `t` that rect `o` covers. */
+  private static cover(o: Rect, t: Rect): number {
+    const w = Math.min(o[1]!, t[1]!) - Math.max(o[0]!, t[0]!);
+    const h = Math.min(o[3]!, t[3]!) - Math.max(o[2]!, t[2]!);
+    if (w <= 0 || h <= 0) return 0;
+    const area = (t[1]! - t[0]!) * (t[3]! - t[2]!);
+    return area > 1e-9 ? (w * h) / area : 0;
+  }
+
+  /** The tile's terrain occluder rect into `out`; false when the tile stands nothing up. */
+  private terrainRect(out: Rect, x: number, y: number): boolean {
+    const t = this.model.tile(x, y);
+    if (!t) return false;
+    const s =
+      t.kind === 'house'
+        ? HOUSE
+        : t.kind === 'rock'
+          ? ROCK
+          : t.kind === 'mountain'
+            ? MOUNTAIN
+            : null;
+    if (!s) return false;
+    this.rectOf(out, this.wx0 + x, this.wz0 + y, s.r, LAND_Y, LAND_Y + s.h);
+    return true;
+  }
+
+  /**
+   * One pass: find what must stay readable, fade what stands in front of it, ease the terrain.
+   * `unitBox` fills a unit's box (false: skip it). `extra` adds tiles (the tutorial cue).
+   */
+  update(
+    dt: number,
+    pitch: number,
+    unitBox: (u: UnitView, out: UnitBox) => boolean,
+    extra: readonly Coord[] | null,
+  ): void {
+    const m = this.model;
+    const n = m.w * m.h;
+    if (this.tileFade.length < n) {
+      this.tileFade = new Float32Array(n);
+      this.tileGoal = new Float32Array(n);
+      this.tileTarget = new Uint8Array(n);
+    }
+    this.sin = Math.sin(pitch);
+    this.cos = Math.cos(pitch);
+    this.wx0 = -m.w / 2 + 0.5;
+    this.wz0 = -m.h / 2 + 0.5;
+    this.tileGoal.fill(0, 0, n);
+    this.unitFade.fill(0);
+    this.tileTarget.fill(0, 0, n);
+    const units = m.units;
+    const nu = Math.min(units.length, MAX_UNITS);
+
+    if (this.enabled) {
+      // Targets: every live unit, every tile an intent hits, spawn marks, cue tiles.
+      const at = this.attacker;
+      for (let i = 0; i < nu; i++) {
+        const u = units[i]!;
+        this.uOk[i] = 0;
+        if (u.gone || u.alpha < 0.3 || !unitBox(u, this.box)) continue;
+        const b = this.box;
+        this.rectOf(this.rect, b.cx, b.cz, b.r, b.y0, b.y1);
+        this.uRect.set(this.rect, i * 4);
+        this.uDepth[i] = u.x + u.y + u.size - 1;
+        this.uOk[i] = 1;
+        if (u.intent && u.side === 'drowned' && !u.frozen) {
+          at.x = Math.round(u.x);
+          at.y = Math.round(u.y);
+          at.size = u.size;
+          at.fx = u.x;
+          at.fy = u.y;
+          intentTiles(at, u.intent, this.markHit, this.board);
+        }
+      }
+      for (let i = 0; i < m.spawns.length; i++) this.markHit(m.spawns[i]!.x, m.spawns[i]!.y);
+      if (extra) for (let i = 0; i < extra.length; i++) this.markHit(extra[i]!.x, extra[i]!.y);
+
+      // Unit targets.
+      for (let i = 0; i < nu; i++) {
+        if (!this.uOk[i]) continue;
+        const t = this.rect;
+        for (let k = 0; k < 4; k++) t[k] = this.uRect[i * 4 + k]!;
+        const depth = this.uDepth[i]!;
+        this.fadeFront(t, depth, i, -1, -1);
+      }
+      // Tile targets: the top diamond, a little inset.
+      for (let y = 0; y < m.h; y++) {
+        for (let x = 0; x < m.w; x++) {
+          if (!this.tileTarget[y * m.w + x]) continue;
+          const tile = m.tile(x, y)!;
+          const top = tile.kind === 'house' ? LAND_Y + HOUSE.h + 0.3 : topOf(tile.kind);
+          this.rectOf(this.rect, this.wx0 + x, this.wz0 + y, 0.4, top, top);
+          this.fadeFront(this.rect, x + y, -1, x, y);
+        }
+      }
+    }
+
+    // Ease the terrain toward its goals.
+    const step = Math.min(1, dt * RATE);
+    for (let i = 0; i < n; i++) {
+      const g = this.tileGoal[i]!;
+      const f = this.tileFade[i]!;
+      this.tileFade[i] = Math.abs(g - f) <= step ? g : f + Math.sign(g - f) * step;
+    }
+  }
+
+  /**
+   * Fade every occluder nearer than `depth` that covers rect `t`. `self` is the target unit's
+   * index (never its own occluder); (tx, ty) the target tile (a house there is the target).
+   */
+  private fadeFront(t: Rect, depth: number, self: number, tx: number, ty: number): void {
+    const m = this.model;
+    const o = this.other;
+    // Terrain in front: only tiles with a larger x + y can stand nearer.
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        if (x + y <= depth + 0.01) continue;
+        if (x === tx && y === ty) continue;
+        if (!this.terrainRect(o, x, y)) continue;
+        if (Occlusion.cover(o, t) >= COVER) this.tileGoal[y * m.w + x] = 1;
+      }
+    }
+    // Models in front.
+    const units = m.units;
+    const nu = Math.min(units.length, MAX_UNITS);
+    for (let j = 0; j < nu; j++) {
+      if (j === self || !this.uOk[j]) continue;
+      if (this.uDepth[j]! <= depth + 0.01) continue;
+      const u = units[j]!;
+      // A unit never fades for a tile in its own footprint (it is what stands there).
+      if (tx >= 0) {
+        const ux = Math.round(u.x);
+        const uy = Math.round(u.y);
+        if (tx >= ux && ty >= uy && tx < ux + u.size && ty < uy + u.size) continue;
+      }
+      for (let q = 0; q < 4; q++) o[q] = this.uRect[j * 4 + q]!;
+      if (Occlusion.cover(o, t) >= COVER) this.unitFade[j] = 1;
+    }
+  }
+}
