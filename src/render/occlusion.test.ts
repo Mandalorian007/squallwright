@@ -63,24 +63,64 @@ describe('occlusion', () => {
     expect(o.tileFade[4 * 8 + 3]).toBe(1);
   });
 
-  it('fades a wright standing in front of a beetle', () => {
+  it('fades a wright in front of a beetle only while the beetle is the subject (polish7)', () => {
     const m = board([]);
     unit(m, 'b', 3, 3, 'drowned');
     unit(m, 'w', 4, 4, 'wright');
     const o = new Occlusion(m, boardQuery(m));
     settle(o);
+    // Nothing aimed at, nothing previewed: no unit fades (the x-ray shows the beetle).
+    expect(o.unitFade[1]).toBe(0);
+    o.keepTiles = [{ x: 3, y: 3 }];
+    settle(o);
     expect(o.unitFade[1]).toBe(1);
     expect(o.unitFade[0]).toBe(0);
+    o.keepTiles = null;
+    o.keepIds = new Set(['b']);
+    settle(o);
+    expect(o.unitFade[1]).toBe(1);
   });
 
-  it('fades a wright that hides only a corner of a crab behind her (critic5)', () => {
+  it('fades a wright that hides only a corner of an aimed-at crab (critic5)', () => {
     const m = board([]);
     unit(m, 'c', 3, 3, 'drowned');
     // Off to one side: her robe covers only a corner of the crab (about a sixth of it).
     unit(m, 'w', 4.6, 3.4, 'wright');
     const o = new Occlusion(m, boardQuery(m));
+    o.keepIds = new Set(['c']);
     settle(o);
     expect(o.unitFade[1]).toBe(1);
+    expect(o.unitFade[0]).toBe(0);
+  });
+
+  it('never fades the picked wright, even in front of an aimed-at unit', () => {
+    const m = board([]);
+    unit(m, 'b', 3, 3, 'drowned');
+    unit(m, 'w', 4, 4, 'wright');
+    const o = new Occlusion(m, boardQuery(m));
+    o.keepTiles = [{ x: 3, y: 3 }];
+    o.keepSelf = 'w';
+    settle(o);
+    expect(o.unitFade[1]).toBe(0);
+  });
+
+  it('fades a unit in front of an empty tile the armed ability can target', () => {
+    const m = board([]);
+    unit(m, 'w', 4, 4, 'wright');
+    const o = new Occlusion(m, boardQuery(m));
+    o.keepTiles = [{ x: 3, y: 3 }];
+    settle(o);
+    expect(o.unitFade[0]).toBe(1);
+  });
+
+  it('never fades a unit for a house, an intent tile or a spawn mark', () => {
+    const m = board([[3, 3]]);
+    unit(m, 'w', 4, 4, 'wright');
+    const b = unit(m, 'b', 0, 2, 'drowned');
+    b.intent = { kind: 'lob', x: 2, y: 2, damage: 1 };
+    m.spawns = [{ x: 3, y: 2 } as (typeof m.spawns)[number]];
+    const o = new Occlusion(m, boardQuery(m));
+    settle(o);
     expect(o.unitFade[0]).toBe(0);
   });
 
@@ -110,17 +150,19 @@ describe('occlusion', () => {
       out.y1 = u.side === 'wright' ? 1.6 : 0.9;
       return true;
     };
+    // Aiming at the wright behind: the beetle in front fades.
+    o.keepIds = new Set(['w']);
     o.update(0.05, PITCH, tall, null);
     expect(o.unitFade[1]).toBe(1);
-    // Aiming at the beetle keeps it solid.
+    // Aiming at the beetle as well keeps it solid.
     o.keepTiles = [{ x: 4, y: 4 }];
     o.update(0.05, PITCH, tall, null);
     expect(o.unitFade[1]).toBe(0);
     o.keepTiles = null;
-    o.keepIds = new Set(['b']);
+    o.keepIds = new Set(['w', 'b']);
     o.update(0.05, PITCH, tall, null);
     expect(o.unitFade[1]).toBe(0);
-    o.keepIds = null;
+    o.keepIds = new Set(['w']);
     o.update(0.05, PITCH, tall, null);
     expect(o.unitFade[1]).toBe(1);
   });
@@ -153,9 +195,8 @@ describe('occlusion', () => {
     const o = new Occlusion(m, boardQuery(m));
     for (let i = 0; i < 10; i++) o.update(0.05, PITCH, box, [{ x: 3, y: 3 }]);
     expect(o.unitFade[0]).toBe(0);
-    // The same tile as an intent's hit fades the wright standing in front of it.
-    const b = unit(m, 'b', 0, 3, 'drowned');
-    b.intent = { kind: 'lob', x: 3, y: 3, damage: 1 };
+    // The same tile as a legal target fades the wright standing in front of it.
+    o.keepTiles = [{ x: 3, y: 3 }];
     o.update(0.05, PITCH, box, null);
     expect(o.unitFade[0]).toBe(1);
   });

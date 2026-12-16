@@ -190,6 +190,13 @@ export interface HudLayer extends UiLayer {
    */
   setCommand(command: HudCommand | null): void;
   /**
+   * The wrights that can still act (polish7): those with a legal move or a legal ability target
+   * left this turn, from the scene's `canStillAct`. The headline, the wrights' cards and End
+   * turn's confirm all read this one list. null: unknown, and the HUD falls back to the state
+   * (not acted, not frozen).
+   */
+  setActive?(ids: readonly string[] | null): void;
+  /**
    * The last tap changed nothing the player can see (the same line twice, a tile out of reach):
    * the help line moves once, so every tap is answered (input3).
    */
@@ -383,6 +390,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let idleNudge: IdleLine | null = null;
   let mouseSeen = false;
   let command: HudCommand | null = null;
+  /** `setActive`'s list: who can still act. null: read it from the state. */
+  let active: readonly string[] | null = null;
   let speed: 1 | 2 = settings.get().speed;
   const saveSpeed = (s: 1 | 2) => {
     speed = s;
@@ -1164,12 +1173,21 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return 'Nothing to rewind yet this turn.';
   }
 
-  /** Wrights that have not acted this turn and are not frozen (what End turn would waste). */
+  /**
+   * Can this wright still act (polish7: one definition for the headline, its card and End
+   * turn): a legal move or ability target left, as `setActive` said; else not acted, not frozen.
+   */
+  function canStill(u: Unit): boolean {
+    if (active) return active.includes(u.id);
+    return !u.acted && !u.frozen;
+  }
+
+  /** Wrights that can still act (what End turn would waste). */
   function idleWrights(): number {
     const b = battle();
     if (!b || !playing()) return 0;
     let n = 0;
-    for (const u of b.units) if (u.side === 'wright' && !u.acted && !u.frozen) n++;
+    for (const u of b.units) if (u.side === 'wright' && canStill(u)) n++;
     return n;
   }
 
@@ -1224,6 +1242,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return c.wide ? `${WEATHER_NAME[c.kind]} · wide` : WEATHER_NAME[c.kind];
   }
 
+  function wideBand(label: string): string {
+    return label.startsWith('The ') ? `Wide ${label.slice(4)}` : `${label}, wide`;
+  }
+
   function renderAlmanac(b: BattleState): void {
     const c = b.almanac.current;
     const key = c
@@ -1241,7 +1263,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // Before turn 1 (deploy) there is no card yet: one line says when the first comes.
     text(almName, c ? WEATHER_NAME[c.kind] : 'None yet');
     flag(almanac, 'none', !c);
-    text(almBand, c ? bandLabel(c) + (c.wide ? ' · wide' : '') : 'Starts turn 1');
+    // A wide card says so first, in one phrase (polish7: "The striped lines / · wide" broke
+    // across lines in the narrow rail).
+    text(almBand, c ? (c.wide ? wideBand(bandLabel(c)) : bandLabel(c)) : 'Starts turn 1');
     // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
     const fc = forecastNow?.events;
     text(almFx, c ? weatherEffect(c, b, fc) : 'The Almanac draws at the start of each turn.');
@@ -1298,7 +1322,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (playing() && !busy && (!held || held.acted || held.frozen)) {
       for (const id of WRIGHT_IDS) {
         const u = b.units.find((x) => x.id === id);
-        if (u && !u.acted && !u.frozen) {
+        if (u && canStill(u)) {
           next = id;
           break;
         }
@@ -1317,7 +1341,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       } else if (u.frozen) {
         st = 'Frozen';
         state = 'frozen';
-      } else if (u.acted) {
+      } else if (u.acted || (playing() && !canStill(u))) {
+        // Nothing legal left (moved, and no ability has a target): done, as the headline says.
         st = 'Done';
         state = 'done';
       } else if (u.moved) {
@@ -1388,7 +1413,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // A wright that could act but has no step left: a tap on Move still gets an answer from the
     // scene, through the rail (input3: no tap does nothing without a word).
     flag(moveBtn, 'spent', canAct && !canMove);
-    text(moveText, moving ? 'Tap a lit tile' : canMove ? 'Walk first' : u?.moved ? 'Moved' : '');
+    // Two short words (polish7): "Tap a lit tile" wrapped and clipped at 844×390; the help line
+    // over the board says the whole of it ("Hesper: tap a lit tile to move.").
+    text(moveText, moving ? 'Tap a tile' : canMove ? 'Walk first' : u?.moved ? 'Moved' : '');
     if (waiting !== null) {
       attr(
         confirmBtn,
@@ -1406,13 +1433,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           ? `${WRIGHT_NAME[id]} has acted`
           : u?.frozen
             ? `${WRIGHT_NAME[id]} is frozen`
-            : !canAct
-              ? WRIGHT_NAME[id]
-              : sel.ability !== null
-                ? `${WRIGHT_NAME[id]}: aiming ${ABILITY_NAME[sel.ability as AbilityId] ?? ''}`
-                : canMove
-                  ? `${WRIGHT_NAME[id]}: move or act`
-                  : `${WRIGHT_NAME[id]}: can act`,
+            : u && canAct && !canStill(u)
+              ? `${WRIGHT_NAME[id]} is done`
+              : !canAct
+                ? WRIGHT_NAME[id]
+                : sel.ability !== null
+                  ? `${WRIGHT_NAME[id]}: aiming ${ABILITY_NAME[sel.ability as AbilityId] ?? ''}`
+                  : canMove
+                    ? `${WRIGHT_NAME[id]}: move or act`
+                    : `${WRIGHT_NAME[id]}: can act`,
       );
     const armedNow = canAct && sel.ability !== null;
     const mouse = lastPointer === 'mouse';
@@ -1444,7 +1473,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         pending
           ? outcome
           : empty
-            ? abilityNeed(a)
+            ? // Aside (one line, polish7): the short word; the full need is in its label.
+              armedNow
+              ? 'No target here'
+              : abilityNeed(a)
             : readyAfter
               ? 'After this move: ready'
               : !aiming && (layout.formFactor === 'desktop' || layout.formFactor === 'tablet')
@@ -1791,19 +1823,31 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     s.minHeight = '';
     const below = glass.getBoundingClientRect().bottom - host.top + gap;
     const cmdTop = topOfShown(abilities, rail.y + rail.height - pad + host.top) - host.top - gap;
-    let top = below;
-    let bottom = cmdTop;
-    let col = rail;
-    if (bottom - top < INSPECT_MIN && right) {
+    const put = (col: { x: number; width: number }, top: number, bottom: number): number => {
+      s.width = `${Math.round(col.width - 2 * pad)}px`;
+      s.left = `${Math.round(col.x + pad)}px`;
+      s.top = `${Math.round(top)}px`;
+      const room = Math.max(0, Math.round(bottom - top));
+      s.maxHeight = `${room}px`;
+      return room;
+    };
+    const toRight = (): void => {
+      if (!right) return;
       // The right column: from under the turn row down to Undo and Rewind.
-      col = right;
-      top = turn.getBoundingClientRect().bottom - host.top + gap;
-      bottom = topOfShown(controls, right.y + right.height - pad + host.top) - host.top - gap;
+      const top = turn.getBoundingClientRect().bottom - host.top + gap;
+      const bottom = topOfShown(controls, right.y + right.height - pad + host.top) - host.top - gap;
+      // It covers the wrights' cards whole: a card cut off under it read as a stray word
+      // ("Ready") (polish7).
+      s.minHeight = `${put(right, top, bottom)}px`;
+    };
+    if (cmdTop - below < INSPECT_MIN && right) {
+      toRight();
+      return;
     }
-    s.width = `${Math.round(col.width - 2 * pad)}px`;
-    s.left = `${Math.round(col.x + pad)}px`;
-    s.top = `${Math.round(top)}px`;
-    s.maxHeight = `${Math.max(0, Math.round(bottom - top))}px`;
+    const room = put(rail, below, cmdTop);
+    // The card's words never clip (polish7, critic6 P2-2: the beetle's card was cut mid-line at
+    // 844×390): when they need more than the room under the glass, the card moves right.
+    if (insp.scrollHeight > room + 1) toRight();
   }
 
   /** The top (client px) of the first shown button in `el`, or `fallback` when none shows. */
@@ -2213,6 +2257,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     },
     setCommand(c) {
       command = c;
+      render();
+    },
+    setActive(ids) {
+      if (ids === active || (ids && active && ids.join() === active.join())) return;
+      active = ids;
       render();
     },
     nudgeHelp: nudge,

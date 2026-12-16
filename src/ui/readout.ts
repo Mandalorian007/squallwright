@@ -4,6 +4,8 @@
  * previews' summaries and events, which are the rules' own result (R-13.3): the HUD counts, it
  * never re-derives.
  */
+import { settleBattle } from '../rules/run';
+import { cloneGame } from '../rules/state';
 import type { GameEvent, Preview, UnitId } from '../rules/types';
 import { isWright, phaseWords, WRIGHT_IDS, WRIGHT_NAME } from './words';
 
@@ -75,6 +77,36 @@ export function glassCost(p: Preview, glassNow?: number): number {
 }
 
 /**
+ * The storm-glass once the turn ends (polish7, critic6 P2-1): the forecast's own glass after the
+ * Drowned's turn, then the run's mending if that turn ends the battle. The mending is the rules'
+ * own `settleBattle`, the same function `applyAction` runs after an end turn, on a copy of the
+ * forecast's state: never a separate estimate. `before` is the glass the turn leaves before any
+ * mending; null when the forecast has no battle state to read.
+ */
+export function forecastGlass(
+  p: Preview,
+): { before: number; after: number; mended: number; max: number } | null {
+  const b = p.state?.battle;
+  if (!b) return null;
+  const before = b.glass;
+  if (!p.state.run || (b.phase !== 'won' && b.phase !== 'lost')) {
+    return { before, after: before, mended: 0, max: b.glassMax };
+  }
+  const g = cloneGame(p.state);
+  const ev: GameEvent[] = [];
+  settleBattle(g, ev);
+  let mended = 0;
+  for (const e of ev) if (e.type === 'glassRestored') mended += e.glassAfter - e.glassBefore;
+  const run = g.run;
+  return {
+    before,
+    after: run ? run.glass : before,
+    mended,
+    max: run ? run.glassMax : b.glassMax,
+  };
+}
+
+/**
  * A forecast reads "If you end now: 1 house hit · Wren takes 1".
  *
  * An action reads the board after it, and nothing of the action itself: "After this bolt: houses
@@ -118,7 +150,14 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     }
     if (hurt.size > 0) parts.push({ text: `${hurt.size} Drowned hurt`, tone: 'good' });
     if (wakes) parts.push({ text: wakes, tone: 'bad' });
-    if (won && !lost) parts.push({ text: 'the battle is won', tone: 'good' });
+    if (won && !lost) {
+      parts.push({ text: 'the battle is won', tone: 'good' });
+      // The glass the win mends, so "1 house hit" from 4 reads up to the 4 the glass will show.
+      const g = forecastGlass(p);
+      if (g && g.mended > 0) {
+        parts.push({ text: `glass mends ${g.mended} → ${g.after}/${g.max}`, tone: 'good' });
+      }
+    }
   } else {
     // What it costs now comes first (truth6): the glass the action itself cracks on Confirm.
     if (cost > 0) parts.push({ text: `costs ${cost} glass now`, tone: 'bad' });

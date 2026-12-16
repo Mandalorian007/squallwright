@@ -87,7 +87,7 @@ export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEnt
 const ABILITY_NEEDS: Readonly<Record<string, string>> = {
   bolt: 'Needs a target in a line within 4',
   gust: 'Needs a tile ahead to push into',
-  draft: 'Needs a unit 2 to 3 tiles away in a line',
+  draft: 'Needs a unit 2–3 tiles off in a line',
   rime: 'Needs a unit or water next to her',
 };
 export function abilityNeed(a: AbilityId): string {
@@ -343,7 +343,7 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
     case 'telegraph':
       return { title: 'Telegraph', note: 'The Drowned mark their targets' };
     case 'almanac':
-      return { title: 'Almanac', note: 'Next weather posts its tiles' };
+      return { title: 'Almanac', note: 'Weather marks its tiles' };
     case 'player':
       return { title: 'Your move', note: 'Each wright moves and acts once' };
     case 'weather':
@@ -791,12 +791,17 @@ export function resultPanel(
 ): ResultPanel {
   const words = resultWords(outcome, reason, b.kind === 'boss' ? b.regionId : null);
   const lost = b.stats.housesHit;
+  // The glass as the battle left it, then the mending on its own line (polish7, critic6 P2-1):
+  // "Glass left 3 / 7" beside "Houses hit 4", then "mends 1 → 4 / 7", so the numbers add up.
+  const max = run ? run.glassMax : b.glassMax;
+  const after = run ? run.glass : b.glass;
+  const left = Math.max(0, after - mended);
   const stats: ResultStat[] = [
     // "Houses hit", as the run's own totals say it (hud4): each hit is one mark of glass lost.
     { label: 'Houses hit', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
     {
       label: 'Glass left',
-      value: `${run ? run.glass : b.glass} / ${run ? run.glassMax : b.glassMax}`,
+      value: `${left} / ${max}`,
     },
     { label: 'Drowned sunk', value: String(b.stats.kills) },
   ];
@@ -809,7 +814,7 @@ export function resultPanel(
   }
   const good =
     mended > 0
-      ? `${lost === 0 ? 'No house hit: the' : 'The'} glass mends ${mended}.`
+      ? `${lost === 0 ? 'No house hit: the' : 'The'} glass mends ${mended} → ${after} / ${max}.`
       : outcome === 'won' && lost === 0
         ? 'No house hit.'
         : null;
