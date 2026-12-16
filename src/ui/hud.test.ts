@@ -228,6 +228,21 @@ describe('HUD', () => {
     expect(read()).toContain('Tap Wren.');
   });
 
+  it('"Your move" never covers a help line', () => {
+    const read = () => q('.sw-read')?.textContent ?? '';
+    const on = () => q('.sw-banner')?.hasAttribute('data-on') ?? false;
+    hud.setHelp('Tap Wren.');
+    hud.play([{ type: 'step', step: 'player', turn: 2 } as GameEvent], state);
+    expect(on()).toBe(false);
+    expect(read()).toContain('Tap Wren.');
+    hud.setHelp(null);
+    hud.play([{ type: 'step', step: 'player', turn: 3 } as GameEvent], state);
+    expect(on()).toBe(true);
+    hud.setHelp('Tap a lit tile.');
+    expect(on()).toBe(false);
+    expect(read()).toContain('Tap a lit tile.');
+  });
+
   it('banners are short, halve at 2x, and Your move goes on the first wright tap', () => {
     expect(bannerSeconds('player', 1)).toBeLessThan(1);
     expect(bannerSeconds('telegraph', 1)).toBeLessThan(bannerSeconds('player', 1));

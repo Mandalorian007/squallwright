@@ -88,10 +88,9 @@ test.describe('the title (844×390)', () => {
       'Start',
       /^Daily Squall #\d+$/,
     ]);
-    // A saved run: Start opens the region map, and setting out opens the first battle.
+    // A first-timer's Start opens the first battle itself (the region map comes after the
+    // tutorial has been played once), and the run is saved.
     await page.getByTestId('start').tap();
-    await expect(page.locator('#app[data-scene="run"]')).toBeAttached();
-    await page.getByTestId('run-set-out').tap();
     await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
     await page.evaluate(() =>
       (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),

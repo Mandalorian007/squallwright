@@ -39,7 +39,7 @@ import { keepSaved } from './game/mobile';
 import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { ensureShellStyles } from './game/styles';
-import { resetProgress } from './game/tutorial';
+import { loadProgress, resetProgress } from './game/tutorial';
 import type { GameState } from './rules/types';
 import {
   type BattleOptions,
@@ -49,7 +49,7 @@ import {
   savedRunLabel,
 } from './scenes/battle';
 import { contentAndRules, openSave } from './scenes/battle-deps';
-import { newRunState, runOver, sceneFor } from './scenes/flow';
+import { firstRunBattle, newRunState, runOver, sceneFor } from './scenes/flow';
 import { createRunScene } from './scenes/run';
 import { createTitleScene } from './scenes/title';
 
@@ -133,8 +133,18 @@ async function main(root: HTMLElement): Promise<void> {
   /** A new run at its region map (`?seed=<n>` fixes its seed in dev). */
   const newRun = () => {
     const seed = routes.seed !== null ? `seed-${routes.seed}` : `run-${Date.now().toString(36)}`;
-    const state = newRunState(contentAndRules().rules, seed);
+    const rules = contentAndRules().rules;
     const save = slot();
+    // A first-timer goes straight into the battle that teaches (clarity, critic C4): the region
+    // map means nothing before one battle is played. It opens once the tutorial has been finished.
+    // Bot runs (dev) keep the map.
+    const store = openTutorialStore();
+    if (!bot && store && !loadProgress(store).finished) {
+      const first = firstRunBattle(rules, seed);
+      if (save) writeSave(save, first);
+      return battle({ start: first });
+    }
+    const state = newRunState(rules, seed);
     if (save) writeSave(save, state);
     return toRun(state);
   };
