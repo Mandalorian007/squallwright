@@ -15,13 +15,41 @@
  */
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { createSaveStore } from '@thunderclap-engine/engine/save';
+import { type ContentPack, FIRST_MAP } from '../content';
 import { discard, resume, writeSave } from '../game/controller';
+import { battleState } from '../game/controller/replay';
+import {
+  createDailySave,
+  createGlassTrack,
+  type DailySave,
+  type DailySetup,
+  dailyResult,
+  type GlassTrack,
+  recordResult,
+  reportDaily,
+  streaks,
+  utcDateKey,
+} from '../game/daily';
+import { type DailyCard, mountDailyCard } from '../game/daily/card';
 import type { SwCtx } from '../game/engine';
 import { onBackground, onForeground, savedRun } from '../game/mobile';
+import {
+  type CueId,
+  createTutorial,
+  type HudPart,
+  loadProgress,
+  type ProgressStore,
+  saveProgress,
+  type Tutorial,
+  type TutorialCue,
+  type TutorialProgress,
+  tutorialStoreOptions,
+} from '../game/tutorial';
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
-import type { Action, GameEvent, GameState, Preview } from '../rules/types';
+import type { Action, Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import type { HudExtra, HudLayer } from '../ui';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
@@ -54,6 +82,12 @@ export interface BattleOptions {
   fresh?: boolean;
   /** Start from this state (Continue to the next battle); otherwise resume the save, or begin M1. */
   start?: GameState;
+  /**
+   * The Daily Squall (D-014, D-023): play this setup; no run save, no tutorial; at the end the
+   * result is recorded and the daily card shows on the result panel, and Continue goes to the
+   * title.
+   */
+  daily?: DailySetup;
   /** Leave the battle. `next` carries the next battle's state; `restart` the same battle anew. */
   onExit?(
     to:
@@ -99,13 +133,103 @@ const STYLE = `
 .sw-battle { position:absolute; inset:0; pointer-events:none; }
 `;
 
+/**
+ * The Daily Squall on the HUD's result panel: the daily card takes the place of the run's
+ * stats and notes (it has its own), and Continue goes to the title.
+ */
+const DAILY_STYLE = `
+.sw-result--daily > :not(.sw-panel__title):not(.sw-panel__row):not(.sw-daily) { display:none; }
+.sw-result--daily > .sw-panel__title { display:none; }
+.sw-result--daily .sw-daily { display:flex; flex-direction:column; gap:8px; }
+.sw-result--daily .swdc { max-width:none; border:0; padding:0; background:transparent; }
+.sw-daily__note { margin:0; font-size:13px; color:rgba(221, 210, 179, 0.72); }
+@media (max-height: 500px) and (orientation: landscape) {
+  .tc-overlay .sw-panel.sw-result.sw-result--daily { width: min(600px, calc(100vw - 120px));
+    max-width: none; }
+  .sw-result--daily .swdc { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap:12px; align-items:start; }
+  .sw-result--daily .swdc__kicker { grid-column:1; grid-row:1; }
+  .sw-result--daily .swdc__title { grid-column:1; grid-row:2; font-size:24px; margin:2px 0 6px; }
+  .sw-result--daily .swdc__stats { grid-column:1; grid-row:3; margin:0; }
+  .sw-result--daily .swdc__stat { padding:3px 6px; }
+  .sw-result--daily .swdc__stat b { font-size:18px; }
+  .sw-result--daily .swdc__share { grid-column:2; grid-row:1 / span 3; margin:0; font-size:12px;
+    line-height:1.3; }
+  .sw-result--daily .swdc__row { grid-column:1; grid-row:4; margin-top:8px; }
+  .sw-result--daily .swdc__streak { grid-column:2; grid-row:4; margin:8px 0 0; align-self:center; }
+}`;
+
 function ensureStyle(doc: Document) {
   if (doc.getElementById('sw-battle-style')) return;
   const st = doc.createElement('style');
   st.id = 'sw-battle-style';
-  st.textContent = STYLE;
+  st.textContent = STYLE + DAILY_STYLE;
   doc.head.append(st);
 }
+
+/** The daily record's slot (`thunderclap:stormwright:daily`), opened once per page. */
+let dailySaveSlot: DailySave | null | undefined;
+function openDailySave(): DailySave | null {
+  if (dailySaveSlot !== undefined) return dailySaveSlot;
+  try {
+    dailySaveSlot = createDailySave();
+  } catch {
+    dailySaveSlot = null;
+  }
+  return dailySaveSlot;
+}
+
+// ---- the tutorial (D-014, D-023) ------------------------------------------------------------
+
+/** The tutorial's save slot, opened once per page; null where storage is unavailable. */
+let tutorialStore: ProgressStore | null | undefined;
+export function openTutorialStore(): ProgressStore | null {
+  if (tutorialStore !== undefined) return tutorialStore;
+  try {
+    tutorialStore = createSaveStore<TutorialProgress>(tutorialStoreOptions());
+  } catch {
+    tutorialStore = null;
+  }
+  return tutorialStore;
+}
+
+/**
+ * The words lane's tutorial ids (content `text.tutorial`) onto the tutorial's cue ids. `houseHit`
+ * has no cue of its own (the `glass` cue fires on a house hit too); every cue with no words entry
+ * keeps the tutorial's default line.
+ */
+const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
+  selectWright: 'select',
+  preview: 'preview',
+  almanac: 'almanac',
+  intents: 'intents',
+  push: 'push',
+  chain: 'chain',
+  glass: 'glass',
+  endTurn: 'endTurn',
+  spawn: 'spawns',
+};
+
+export function tutorialText(
+  words: Readonly<Record<string, string>> | undefined,
+): Partial<Record<CueId, string>> {
+  const out: Partial<Record<CueId, string>> = {};
+  if (!words) return out;
+  for (const [id, cue] of Object.entries(TUTORIAL_WORDS)) {
+    const line = words[id];
+    if (typeof line === 'string' && line) out[cue] = line;
+  }
+  return out;
+}
+
+/**
+ * D-023's additive C11 members, not on the layers yet: called only when present, so the help
+ * line alone still teaches until render and the HUD draw the outlines.
+ */
+type MaybeHighlightRender = RenderLayer & {
+  highlight?(tiles: readonly Coord[] | null, unit: UnitId | null): void;
+};
+type MaybeHighlightHud = HudLayer & { highlight?(part: HudPart | null): void };
 
 export function createBattleScene(
   ctx: SwCtx,
@@ -119,10 +243,14 @@ export function createBattleScene(
   // ---- what to play -------------------------------------------------------------------------
   const situation = opts.situation ? SITUATIONS.find((s) => s.id === opts.situation) : undefined;
   const seedText = opts.seed !== null ? `seed-${opts.seed}` : `m1-${Date.now().toString(36)}`;
-  // Situations and bot battles are dev runs: they never touch the player's save.
-  const save: RunSave | null = situation || opts.bot ? null : DEPS.openSave();
+  // Situations and bot battles are dev runs, and the Daily Squall is not saved partway (PD-D5):
+  // none of them touch the player's run save.
+  const daily = opts.daily ?? null;
+  const save: RunSave | null = situation || opts.bot || daily ? null : DEPS.openSave();
+  const words = (content as Partial<ContentPack>).text;
 
   function freshState(): GameState {
+    if (daily) return battleState(rules, daily.battle);
     if (situation) {
       const line = situation.lines.find((l) => l.rating === 'best') ?? situation.lines[0]!;
       return { version: 1, run: null, battle: rules.newBattle(setupOf(situation, line)) };
@@ -132,6 +260,7 @@ export function createBattleScene(
 
   function initialState(): GameState {
     if (opts.start) return opts.start;
+    if (daily) return freshState();
     const saved = opts.fresh || !save ? null : resume(save);
     const b = saved?.battle;
     if (!saved || !b) return freshState();
@@ -169,6 +298,16 @@ export function createBattleScene(
   let playSeconds = 0;
   /** The Drowned-act playback speed: the HUD saves it; read once at battle start (D-021). */
   let drownedSpeed: 1 | 2 = 1;
+  /** Millrace's teaching (null off it, in bot runs, situations and the daily). */
+  let tutorial: Tutorial | null = null;
+  let cue: TutorialCue | null = null;
+  /** The last dispatch's events, handed to the tutorial once they have played. */
+  let lastEvents: GameEvent[] = [];
+  let settledEvents: readonly GameEvent[] = [];
+  /** The daily's glass per turn (the share text's row), its record and its card. */
+  let track: GlassTrack | null = null;
+  let dailySave: DailySave | null = null;
+  let dailyCard: DailyCard | null = null;
 
   const state = () => controller.state;
   const legal = () => controller.legal();
@@ -187,7 +326,9 @@ export function createBattleScene(
     sel = next;
     render.select(highlightOf(legal(), sel));
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
-    showPreview(sel.armed ? controller.preview(sel.armed) : null);
+    const preview = sel.armed ? controller.preview(sel.armed) : null;
+    showPreview(preview);
+    stepTutorial(preview && sel.armed?.type !== 'move' ? preview : null);
     showHelp();
     // The select zoom is for phones (D-012); a mouse player has the room, and a camera easing
     // under the pointer would move the next click.
@@ -201,6 +342,30 @@ export function createBattleScene(
     rewindArmed = false;
   }
 
+  /**
+   * Feed the tutorial one moment: after every selection change (no events) and after every
+   * dispatch has played (its events), never mid-playback. The line and the outlines follow.
+   */
+  function stepTutorial(preview: Preview | null) {
+    if (!tutorial) return;
+    const events = settledEvents;
+    settledEvents = [];
+    if (queue.busy) return;
+    const next = tutorial.step(state(), events, {
+      selection: { unit: sel.unit, ability: sel.ability },
+      preview,
+    });
+    showCue(next);
+  }
+
+  function showCue(next: TutorialCue | null) {
+    if (next === cue) return;
+    cue = next;
+    const h = cue?.highlight;
+    (render as MaybeHighlightRender).highlight?.(h?.tiles ?? null, h?.unit ?? null);
+    (ui as MaybeHighlightHud).highlight?.(h?.hudPart ?? null);
+  }
+
   /** One line of help at most (D-014): what the next tap does, while something waits on it. */
   function showHelp() {
     ui.setHelp(
@@ -208,9 +373,10 @@ export function createBattleScene(
         ? 'Tap Stillwater again to run the turn back.'
         : sel.armed && lastDevice !== 'mouse'
           ? 'Tap again to confirm.'
-          : state().battle?.phase === 'deploy' && !opts.bot
-            ? 'Place your wrights on the lit tiles, then Begin.'
-            : null,
+          : (cue?.text ??
+            (state().battle?.phase === 'deploy' && !opts.bot
+              ? 'Place your wrights on the lit tiles, then Begin.'
+              : null)),
     );
   }
 
@@ -247,6 +413,7 @@ export function createBattleScene(
     fastPlayback = ok.type === 'endTurn';
     playSeconds = 0;
     history.push({ action: ok, events: events.length, seconds: 0 });
+    lastEvents = events;
     queue.push(events, after);
     return events;
   }
@@ -255,6 +422,9 @@ export function createBattleScene(
     fastPlayback = false;
     const h = history[history.length - 1];
     if (h) h.seconds = Math.round(playSeconds * 100) / 100;
+    // The tutorial hears the dispatch's events now they have played (applySelection steps it).
+    settledEvents = lastEvents;
+    lastEvents = [];
     sel = settle(
       legal(),
       sel.unit && unitById(s, sel.unit) ? { ...sel, armed: null } : NO_SELECTION,
@@ -450,6 +620,13 @@ export function createBattleScene(
       case 'continue':
         exit(onward ?? { kind: 'title' });
         break;
+      default:
+        // D-023: the HUD raises `helpTap` when the help line is tapped (not in HudExtra yet).
+        if ((e as { kind: string }).kind === 'helpTap' && tutorial) {
+          showCue(tutorial.tap());
+          showHelp();
+        }
+        break;
     }
   }
 
@@ -469,6 +646,7 @@ export function createBattleScene(
   function battleOver(s: GameState) {
     if (ended) return;
     ended = true;
+    if (daily) return dailyOver(s);
     const won = s.battle!.phase === 'won';
     const next = won && !situation ? nextM1(content, rules, s) : null;
     const lastOfM1 = won && m1Place(content, s) !== null && next === null;
@@ -482,6 +660,56 @@ export function createBattleScene(
       : !won && situation
         ? { kind: 'restart', state: restartState() }
         : { kind: 'title' };
+  }
+
+  /**
+   * The squall is over: record it (best per date, PD-D3), report it (inert while the Stormwatch
+   * hub is null), and show the daily card on the HUD's result panel. Continue goes to the title;
+   * the card's second button plays the same squall again.
+   */
+  function dailyOver(s: GameState) {
+    if (!daily || !s.battle) return;
+    track?.note(s.battle);
+    const result = dailyResult(daily, s.battle, track?.losses() ?? []);
+    dailySave ??= openDailySave();
+    const record = dailySave ? recordResult(dailySave, result) : null;
+    reportDaily(result, null);
+    const day = record?.days[result.date];
+    const dw = words?.daily;
+    onward = { kind: 'title' };
+    const panel = doc.querySelector<HTMLElement>('.sw-result');
+    const host = doc.createElement('div');
+    host.className = 'sw-daily';
+    host.dataset.testid = 'daily-result';
+    dailyCard = mountDailyCard(host, {
+      result: day?.best ?? result,
+      number: daily.number,
+      streaks: record ? streaks(record, utcDateKey(new Date())) : null,
+      attempts: day?.attempts ?? 1,
+      action: {
+        label: dw?.retry ?? 'Play it again',
+        // Leaving the scene disposes the HUD, which closes its result panel.
+        run: () => exit({ kind: 'restart', state: freshState() }),
+      },
+    });
+    if (dw?.done) {
+      const note = doc.createElement('p');
+      note.className = 'sw-daily__note';
+      note.textContent = dw.done;
+      host.append(note);
+    }
+    if (panel) {
+      panel.classList.add('sw-result--daily');
+      panel.insertBefore(host, panel.querySelector('.sw-panel__row'));
+      // One way out: Continue (to the title). "Quit to title" would say the same thing.
+      const row = panel.querySelector('.sw-panel__row');
+      const buttons = row ? [...row.querySelectorAll('button')] : [];
+      for (const b of buttons.slice(1)) b.hidden = true;
+    } else {
+      // No HUD result panel (a stand-in HUD): the card sits over the board on its own.
+      host.classList.add('sw-daily--alone');
+      ctx.ui.layers.panels.append(host);
+    }
   }
 
   function exit(to: Exit) {
@@ -540,6 +768,23 @@ export function createBattleScene(
       startState = initialState();
       controller = DEPS.createController(rules, { initial: startState, save });
       if (save) writeSave(save, startState);
+      if (daily) {
+        const t = createGlassTrack(daily.battle.glassMax);
+        track = t;
+        if (startState.battle) t.note(startState.battle);
+        offs.push(controller.subscribe((_e, st) => st.battle && t.note(st.battle)));
+      }
+      // The tutorial teaches the run's first battle only (D-023): never bot runs, situations or
+      // the daily, whatever map it draws.
+      tutorial = null;
+      cue = null;
+      if (!opts.bot && !situation && !daily) {
+        const store = openTutorialStore();
+        tutorial = createTutorial(
+          { mapId: FIRST_MAP, text: tutorialText(words?.tutorial) },
+          store ? { progress: loadProgress(store), onProgress: (p) => saveProgress(store, p) } : {},
+        );
+      }
       render = DEPS.createRender(ctx);
       fx = DEPS.createFx(ctx, render);
       audio = DEPS.createAudio(ctx);
@@ -567,6 +812,9 @@ export function createBattleScene(
     },
     exit() {
       for (const off of offs.splice(0)) off();
+      dailyCard?.dispose();
+      dailyCard = null;
+      doc.querySelector('.sw-daily--alone')?.remove();
       queue.clear();
       for (const l of [render, fx, ui, audio]) l.dispose();
       save?.flush();

@@ -1,0 +1,112 @@
+/**
+ * The Daily Squall in the real game (integrate lane, D-014, D-023): the title's "Daily Squall #N"
+ * opens today's squall in the battle scene, the bot (`?bot=1`) plays it to its end, the daily
+ * card shows on the HUD's result panel with every control on screen, the run save is left alone,
+ * "Play it again" replays the same squall, and Continue goes back to the title. Phone landscape
+ * and portrait. Also: the title's three ways in, and "Replay the tutorial".
+ *
+ * Screenshots (git-ignored) go to docs/design/screens/local/integrate/.
+ */
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, shot } from './helpers';
+
+type Win = { __sw: { battle: { state(): { battle: { phase: string } | null } } | null } };
+
+const RUN_SLOT = 'thunderclap:stormwright:run';
+
+/** Every visible control in the result panel sits inside the viewport, at 44 px or more. */
+async function reachable(page: Page, width: number, height: number): Promise<void> {
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.sw-result button')]
+      .filter((b) => !b.hidden && b.offsetParent !== null)
+      .map((b) => {
+        const r = b.getBoundingClientRect();
+        return { name: b.textContent, x: r.x, y: r.y, w: r.width, h: r.height };
+      }),
+  );
+  expect(boxes.map((b) => b.name)).toEqual(['Copy', 'Play it again', 'Continue']);
+  for (const b of boxes) {
+    expect(b.h, b.name ?? '').toBeGreaterThanOrEqual(44);
+    expect(b.w, b.name ?? '').toBeGreaterThanOrEqual(44);
+    expect(b.x, b.name ?? '').toBeGreaterThanOrEqual(0);
+    expect(b.y, b.name ?? '').toBeGreaterThanOrEqual(0);
+    expect(b.x + b.w, b.name ?? '').toBeLessThanOrEqual(width);
+    expect(b.y + b.h, b.name ?? '').toBeLessThanOrEqual(height);
+  }
+}
+
+for (const [width, height, name] of [
+  [844, 390, 'landscape'],
+  [390, 844, 'portrait'],
+] as const) {
+  test(`the title's Daily Squall plays to the result card (${name})`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width, height });
+    await boot(page, `${DEV_URL}?bot=1`);
+    const daily = page.getByTestId('daily');
+    await expect(daily).toHaveText(/^Daily Squall #\d+$/);
+    await daily.click();
+    await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
+
+    const card = page.getByTestId('daily-card');
+    await expect(card).toBeVisible({ timeout: 220_000 });
+    const phase = await page.evaluate(
+      () => (window as unknown as Win).__sw.battle?.state().battle?.phase,
+    );
+    expect(['won', 'lost']).toContain(phase);
+    const text = (await page.getByTestId('daily-share').textContent()) ?? '';
+    expect(text).toMatch(/^Stormwright · Daily Squall #\d+\n/);
+    await reachable(page, width, height);
+    // A squall is never saved into the run slot (PD-D5).
+    expect(await page.evaluate((k) => localStorage.getItem(k), RUN_SLOT)).toBeNull();
+    await shot(page, `integrate/daily-${name}-result`);
+
+    // Play it again: the same squall, and the card then counts two tries.
+    await card.getByRole('button', { name: 'Play it again' }).click();
+    await expect(page.getByTestId('daily-card')).toBeVisible({ timeout: 220_000 });
+    await expect(page.getByTestId('daily-card')).toContainText('best of 2 tries');
+    expect(await page.getByTestId('daily-share').textContent()).toBe(text);
+
+    await page.locator('.sw-result').getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
+  });
+}
+
+test.describe('the title (844×390)', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true });
+
+  test('Continue, New run and the Daily Squall, in that order; Replay the tutorial', async ({
+    page,
+  }) => {
+    await boot(page, DEV_URL);
+    await expect(page.getByTestId('title').locator('button.sw-btn')).toHaveText([
+      'Start',
+      /^Daily Squall #\d+$/,
+    ]);
+    // A saved run: Continue leads.
+    await page.getByTestId('start').tap();
+    await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
+    await page.evaluate(() =>
+      (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),
+    );
+    const buttons = page.getByTestId('title').locator('button.sw-btn');
+    await expect(buttons).toHaveText([/^Continue · /, 'New run', /^Daily Squall #\d+$/]);
+    for (const b of await buttons.all()) {
+      const r = await b.boundingBox();
+      expect(r && r.height >= 44 && r.y + r.height <= 390 && r.x + r.width <= 844).toBe(true);
+    }
+    await shot(page, 'integrate/title-844x390-saved');
+
+    // Replay the tutorial forgets what was seen (the deploy cue was seen on the battle above).
+    const seen = () =>
+      page.evaluate(() => localStorage.getItem('thunderclap:stormwright:tutorial') ?? '');
+    await expect.poll(seen).toContain('deploy');
+    const replay = page.getByTestId('replay-tutorial');
+    const box = await replay.boundingBox();
+    expect(box && box.height >= 44).toBe(true);
+    await replay.tap();
+    await expect(replay).toHaveText('The tutorial will play again.');
+    expect(await seen()).not.toContain('deploy');
+  });
+});

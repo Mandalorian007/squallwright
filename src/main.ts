@@ -21,16 +21,20 @@ import './game/fonts';
 import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { loadContent } from './content';
+import { dailySetup, squallNumber, utcDateKey } from './game/daily';
 import { exposeDev, exposeOverflows } from './game/dev';
 import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
 import { keepSaved } from './game/mobile';
 import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { ensureShellStyles } from './game/styles';
+import { resetProgress } from './game/tutorial';
 import {
   type BattleOptions,
   type BattleProbe,
   createBattleScene,
+  openTutorialStore,
   savedRunLabel,
 } from './scenes/battle';
 import { openSave } from './scenes/battle-deps';
@@ -69,7 +73,8 @@ async function main(root: HTMLElement): Promise<void> {
       ...extra,
       onExit: (to) => {
         if (to.kind === 'title') void toTitle();
-        else void battle({ start: to.state });
+        // A daily's "Play it again" stays a daily (no run save, the daily card at the end).
+        else void battle({ start: to.state, daily: extra.daily });
       },
     });
     probe = scene.probe;
@@ -80,12 +85,20 @@ async function main(root: HTMLElement): Promise<void> {
     probe = null;
     // Dev runs (situations, bots) never offer to continue the player's save.
     const label = routes.situation || bot ? null : savedRunLabel();
+    // The Daily Squall turns over at 00:00 UTC (PD-D1); the title reads the clock as it opens.
+    const today = utcDateKey(new Date());
     return show(
       createTitleScene(ctx, {
         version: __APP_VERSION__,
         onStart: () => void battle({ fresh: true }),
         continueLabel: label,
         onContinue: () => void battle(),
+        onDaily: () => void battle({ daily: dailySetup(loadContent(), utcDateKey(new Date())) }),
+        dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
+        onReplayTutorial: () => {
+          const store = openTutorialStore();
+          if (store) resetProgress(store);
+        },
       }),
       'title',
     );
