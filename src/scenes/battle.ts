@@ -91,6 +91,7 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
 let drownedSpeed = 1;
 
 const STYLE = `
+.sw-battle { position:absolute; inset:0; pointer-events:none; }
 .sw-battle-panel { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:rgba(9,18,19,.72); pointer-events:auto; padding:max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); box-sizing:border-box; }
 .sw-battle-panel h2 { margin:0; font:700 clamp(24px, 6vh, 40px)/1.1 'Big Shoulders Display', system-ui, sans-serif; color:${PALETTE.bone}; letter-spacing:.02em; text-align:center; }
 .sw-battle-panel p { margin:0; color:${PALETTE.whitewash}; font:500 15px/1.3 system-ui, sans-serif; text-align:center; max-width:36em; }
@@ -505,8 +506,7 @@ export function createBattleScene(
 
   function exit(to: Parameters<NonNullable<BattleOptions['onExit']>>[0]) {
     if (to.kind === 'title') save?.flush();
-    if (to.kind === 'next') save?.set({ version: 1, state: to.state });
-    if (to.kind === 'restart') save?.set({ version: 1, state: to.state });
+    if (save && to.kind !== 'title') writeSave(save, to.state);
     opts.onExit?.(to);
   }
 
@@ -542,6 +542,12 @@ export function createBattleScene(
     probe,
     enter() {
       ensureStyle(doc);
+      // The scene's own marker (tests, and the shell's data-scene): fills the stage, takes no input.
+      const marker = doc.createElement('div');
+      marker.className = 'sw-battle';
+      marker.dataset.testid = 'battle';
+      ctx.ui.layers.panels.append(marker);
+      offs.push(() => marker.remove());
       startState = initialState();
       controller = DEPS.createController(rules, { initial: startState, save });
       if (save) writeSave(save, startState);
