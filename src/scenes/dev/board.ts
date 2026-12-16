@@ -297,7 +297,27 @@ const EVENTS: Record<string, GameEvent[][]> = {
     ],
   ],
   surface: [[{ type: 'surface', unit: 'd9', def: 'beetle', at: at(0, 7) }]],
+  // The Maelstrom becomes the Engine (its model swaps; the 2 × 2 footprint stays).
+  bossPhase: [[{ type: 'bossPhase', unit: 'd6', phase: 2, def: 'engine', hp: 6 }]],
 };
+
+/** The deploy phase on the sample board: the lit tiles, two wrights placed, one not yet. */
+function deployBattle(): BattleState {
+  const b = baseBattle();
+  b.phase = 'deploy';
+  b.deploy = [at(0, 2), at(1, 2), at(2, 2), at(0, 4), at(1, 4), at(2, 4)];
+  b.units = b.units.filter((u) => u.side === 'drowned' || u.id === 'wren' || u.id === 'osric');
+  for (const u of b.units) {
+    if (u.id === 'wren') Object.assign(u, { x: 1, y: 2 });
+    if (u.id === 'osric') Object.assign(u, { x: 2, y: 4 });
+  }
+  for (const u of b.units) u.intent = null;
+  b.almanac.current = null;
+  return b;
+}
+
+/** The tutorial cue (D-023): Wren and the tiles her bolt chains along. */
+const CUE = { tiles: [at(3, 3), at(4, 3), at(5, 3)], unit: 'wren' };
 
 /** Wren's reach (3 steps over open ground) and her bolt's targets. */
 function wrenSelection(b: BattleState) {
@@ -535,6 +555,14 @@ export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown
     layer?.showPreview(previewOn ? previewFor() : null);
   };
 
+  let cueOn = false;
+  const showDeploy = () => {
+    if (game) return;
+    state = { version: 1, run: null, battle: deployBattle() };
+    queue = [];
+    layer?.sync(state);
+  };
+
   const playNamed = (name: string) => {
     if (game) return;
     reset(state.battle?.almanac.current?.kind ?? 'rain');
@@ -592,6 +620,11 @@ export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown
       layer?.setSeeThrough(seeOn);
     });
     btn('zoom', () => layer?.setZoom(1.5, { x: 3, y: 4 }));
+    btn('deploy', () => showDeploy());
+    btn('cue', () => {
+      cueOn = !cueOn;
+      layer?.highlight(cueOn ? CUE.tiles : null, cueOn ? CUE.unit : null);
+    });
     btn('reset', () => {
       layer?.resetView();
       reset();
@@ -771,6 +804,10 @@ export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown
         ready: true,
         layer: l,
         probe,
+        // Perf A/B: post quality and scene resolution, switched live.
+        quality: (q: Record<string, unknown>) => ctx.post.setQuality(q),
+        resolution: (scale: number) => ctx.renderer.setResolution({ scale }),
+        scale: () => ctx.renderer.resolutionScale,
         reset,
         play: playNamed,
         events: Object.keys(EVENTS),
@@ -791,6 +828,11 @@ export default function boardScene(ctx: SwCtx, routes: DevRoutes): Scene<unknown
         see(on: boolean) {
           seeOn = on;
           l.setSeeThrough(on);
+        },
+        deploy: showDeploy,
+        cue(on: boolean) {
+          cueOn = on;
+          l.highlight(on ? CUE.tiles : null, on ? CUE.unit : null);
         },
         tileClient: (x: number, y: number) => client(l.toScreen(x, y)),
         unitClient(id: string) {

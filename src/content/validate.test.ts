@@ -543,13 +543,16 @@ describe('words for the run (words lane)', () => {
     }, /^text\.regions\.atlantis: "atlantis" is not a region/);
   });
 
-  test('three record pages of 60–90 words, signed', () => {
+  test('four record pages of 40–60 words, signed', () => {
     expectIssue((c) => {
       c.t.records.pop();
-    }, /^text\.records: needs exactly 3 pages/);
+    }, /^text\.records: needs exactly 4 pages/);
     expectIssue((c) => {
       c.t.records[0].body = ['Too short.'];
     }, /^text\.records\[0\]\.body: is 2 words/);
+    expectIssue((c) => {
+      c.t.records[3].body.push(c.t.records[3].body[0]);
+    }, /^text\.records\[3\]\.body: is \d+ words; a page is 40–60/);
     expectIssue((c) => {
       c.t.records[1].hand = 'Council minutes.';
     }, /^text\.records\[1\]\.hand: is a signature/);
@@ -567,7 +570,7 @@ describe('words for the run (words lane)', () => {
     }, /^text\.results\.clean\[0\]: is \d+ characters/);
   });
 
-  test('tutorial cues: every id, one sentence, 12 words at most', () => {
+  test('tutorial cues: every id, one sentence, 12 words and 75 characters at most', () => {
     expectIssue((c) => {
       delete c.t.tutorial.chain;
     }, /^text\.tutorial\.chain: is missing/);
@@ -577,6 +580,10 @@ describe('words for the run (words lane)', () => {
     expectIssue((c) => {
       c.t.tutorial.glass = 'Houses matter. Guard them.';
     }, /^text\.tutorial\.glass: must be one sentence/);
+    expectIssue((c) => {
+      c.t.tutorial.deploy =
+        'Reposition your wrights among the illuminated deployment tiles beforehand, then tap Begin.';
+    }, /^text\.tutorial\.deploy: is \d+ characters; a cue is 75 at most/);
   });
 
   test('daily streak lines carry {n} exactly where a count goes', () => {

@@ -129,23 +129,52 @@ export function chooseRunAction(
   return legal.find((a) => a.type === 'skipUpgrade') ?? legal[0] ?? null;
 }
 
+/**
+ * Boss units (R-12.3: a boss battle is won by killing every one). The bot can't see content, so
+ * it goes by what the state shows: a size-2 Drowned (the Maelstrom, the Engine), or, in a boss or
+ * final battle, a Drowned of a kind the battle never spawns (bosses are placed by the map, never
+ * drawn from the enemy pool).
+ */
+export function isBossUnit(b: BattleState, u: Unit): boolean {
+  if (u.side !== 'drowned') return false;
+  if (u.size === 2) return true;
+  return b.kind !== 'battle' && !b.enemyPool.some((p) => p.def === u.def);
+}
+
+/** A boss is on the board: the bot plays to finish it (see chooseBotAction). */
+export const bossInPlay = (b: BattleState) => b.units.some((u) => isBossUnit(b, u));
+
+/**
+ * Score per point of damage to a boss. Higher than a wright's hurt (6), so a wright pays 1 HP to
+ * bump the Engine when nothing else can reach it, and a bolt on the boss outweighs a stray hit on
+ * a lesser Drowned.
+ */
+export const BOSS_DAMAGE = 7;
+
 /** How good a preview is for the wrights. Positive: worth doing. */
 export function scorePreview(before: BattleState, p: Preview): number {
+  const boss = new Set(before.units.filter((u) => isBossUnit(before, u)).map((u) => u.id));
   const side = new Map(before.units.map((u) => [u.id, u.side]));
   let enemyDamage = 0;
+  let bossDamage = 0;
   for (const e of p.events) {
-    if (e.type === 'damage' && side.get(e.unit) === 'drowned')
-      enemyDamage += e.hpBefore - e.hpAfter;
+    if (e.type !== 'damage' || side.get(e.unit) !== 'drowned') continue;
+    if (boss.has(e.unit)) bossDamage += e.hpBefore - e.hpAfter;
+    else enemyDamage += e.hpBefore - e.hpAfter;
   }
   const s = p.summary;
-  const lost = p.state.battle?.phase === 'lost' ? 1000 : 0;
+  const end = p.state.battle?.phase;
+  const lost = end === 'lost' ? 1000 : 0;
+  const won = end === 'won' ? 500 : 0;
   return (
     10 * s.kills +
-    2 * enemyDamage -
+    2 * enemyDamage +
+    BOSS_DAMAGE * bossDamage -
     25 * s.housesHit -
     6 * s.wrightDamage -
     40 * s.wrightsDown -
-    lost
+    lost +
+    won
   );
 }
 
@@ -194,7 +223,7 @@ export function freezesBossEarly(b: BattleState, a: Action): boolean {
     (u) =>
       u.side === 'drowned' && u.x <= a.x && a.x < u.x + u.size && u.y <= a.y && a.y < u.y + u.size,
   );
-  if (!target || target.size !== 2) return false;
+  if (target?.size !== 2) return false;
   const wren = b.units.find((u) => u.id === 'wren');
   return !!wren && !wren.acted && !wren.frozen;
 }
@@ -243,36 +272,87 @@ export function chooseBotAction(
   const undos = legal.filter((a) => a.type === 'undoMove');
   if (undos.length && nextFloat(rng) < (opts.undoChance ?? 0.04)) return pick(undos);
 
-  // 1. A worthwhile ability from where the wrights stand.
-  const now = bestAbility(rules, state, legal, rng);
-  if (now) return now.action;
-
-  // 2. A move for a wright that hasn't moved: sample a few, look one ability ahead, prefer
-  //    blocking a spawn mark; otherwise wander.
-  const samples = opts.moveSamples ?? 4;
+  // In a boss fight the bot looks harder: every move, not a sample, and it never steps into a
+  // worse spot. A boss battle has no turn limit, so a wright lost to a careless step can leave
+  // nothing on the board able to hurt the boss, and the fight stalls (docs/workstreams/bot2.md).
+  const boss = bossInPlay(b);
   const units = new Map<string, Unit>(b.units.map((u) => [u.id, u]));
+
+  // 1. A worthwhile ability from where the wrights stand. In a boss fight, if that wright could
+  //    still move, compare moving first: acting ends its movement, so casting from a tile the
+  //    enemy is about to hit leaves it there.
+  const now = bestAbility(rules, state, legal, rng);
+  if (now) {
+    const u = now.action.type === 'ability' ? units.get(now.action.unit) : undefined;
+    if (boss && u && !u.moved) {
+      const first = bestMove(rules, state, legal, u, rng, Number.POSITIVE_INFINITY);
+      if (first && first.score > now.score) return first.action;
+    }
+    return now.action;
+  }
+
+  // 2. A move for a wright that hasn't moved: sample a few (all of them in a boss fight), look one
+  //    ability ahead, prefer blocking a spawn mark; otherwise wander. In a boss fight a move must
+  //    not leave the wrights worse off, and it leans toward the boss.
+  const samples = boss ? Number.POSITIVE_INFINITY : (opts.moveSamples ?? 4);
   for (const unit of ['wren', 'osric', 'hesper']) {
     const u = units.get(unit);
     if (!u || u.moved) continue;
-    const moves = legal.filter((a) => a.type === 'move' && a.unit === unit);
-    if (!moves.length) continue;
-    const base = threatOf(rules, state);
-    let best: { action: Action; score: number } | null = null;
-    for (let i = 0; i < samples; i++) {
-      const m = pick(moves);
-      if (m.type !== 'move') continue;
-      const { score: own, preview } = scoreAction(rules, state, m, base);
-      let score = own + (onMark(b, m.x, m.y) && u.hp > 1 ? 8 : 0);
-      const next = rules
-        .legalActions(preview.state)
-        .filter((a) => a.type === 'ability' && a.unit === unit);
-      const follow = bestAbility(rules, preview.state, next, rng);
-      if (follow) score += follow.score;
-      score += nextFloat(rng) * 0.01;
-      if (!best || score > best.score) best = { action: m, score };
-    }
-    if (best) return best.action;
+    const best = bestMove(rules, state, legal, u, rng, samples);
+    if (best && (!boss || best.score >= 0)) return best.action;
   }
 
   return first('endTurn') ?? pick(legal);
+}
+
+/** Manhattan distance from (x, y) to the nearest boss footprint tile, or 0 with no boss. */
+function bossDistance(b: BattleState, x: number, y: number): number {
+  let d = Number.POSITIVE_INFINITY;
+  for (const u of b.units) {
+    if (!isBossUnit(b, u)) continue;
+    const dx = Math.max(u.x - x, 0, x - (u.x + u.size - 1));
+    const dy = Math.max(u.y - y, 0, y - (u.y + u.size - 1));
+    d = Math.min(d, dx + dy);
+  }
+  return Number.isFinite(d) ? d : 0;
+}
+
+/**
+ * The best move for `u` among `samples` drawn from its legal moves (every move, in order, when
+ * samples is infinite): its own score, plus the best ability it sets up, plus 8 for blocking
+ * a spawn mark. In a boss fight, each tile nearer the boss is worth 0.5, so wandering drifts
+ * toward where the bolts reach.
+ */
+function bestMove(
+  rules: RulesApi,
+  state: GameState,
+  legal: readonly Action[],
+  u: Unit,
+  rng: RngState,
+  samples: number,
+): { action: Action; score: number } | null {
+  const b = state.battle as BattleState;
+  const moves = legal.filter((a) => a.type === 'move' && a.unit === u.id);
+  if (!moves.length) return null;
+  // Sampling draws from rng exactly as the pre-boss bot did, so regular battles play unchanged.
+  const all = !Number.isFinite(samples);
+  const n = all ? moves.length : samples;
+  const boss = all && bossInPlay(b);
+  const base = threatOf(rules, state);
+  let best: { action: Action; score: number } | null = null;
+  for (let i = 0; i < n; i++) {
+    const m = all ? moves[i] : moves[Math.floor(nextFloat(rng) * moves.length)];
+    if (m?.type !== 'move') continue;
+    const { score: own, preview } = scoreAction(rules, state, m, base);
+    let score = own + (onMark(b, m.x, m.y) && u.hp > 1 ? 8 : 0);
+    if (boss) score -= 0.5 * (bossDistance(b, m.x, m.y) - bossDistance(b, u.x, u.y));
+    const next = rules
+      .legalActions(preview.state)
+      .filter((a) => a.type === 'ability' && a.unit === u.id);
+    const follow = bestAbility(rules, preview.state, next, rng);
+    if (follow) score += follow.score;
+    score += nextFloat(rng) * 0.01;
+    if (!best || score > best.score) best = { action: m, score };
+  }
+  return best;
 }
