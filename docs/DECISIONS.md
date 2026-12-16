@@ -203,3 +203,4 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Flashes (fx2):**
   - One shared flash governor (src/fx/flash.ts) with a 0.5 s minimum gap between flashes; 0.34 s still let local brightness reach 4 per second. The decay is a smooth (1−a)².
   - The e2e asserts at most 3 flashes per second. Squall, phase 2 and the heaviest moment sit at that limit, so any new bright effect must go through the governor.
+- **Ship (ship):** `pnpm smoke:live` is the post-push check on Pages (docs/RELEASE.md). check-boundaries names sw.ts as the only file allowed to call `fetch` (D-025), and check-dist rejects any read of the page query or a dev scene name in the build.
