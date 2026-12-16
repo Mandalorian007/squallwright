@@ -73,8 +73,10 @@ musicStats(): DirectorStats;                   // dev: theme, tier, voices
 ## Runtime
 
 - **One director per engine** (`acquireDirector`). Each layer holds it until it is disposed. After the last layer lets go, the theme plays on for 1.2 s, so the next battle in the same region continues without a seam.
-- **Rendering.** A theme is rendered when first asked for: its stems, then its melody notes, yielding a frame between buffers. Stems are rendered at 22.05 kHz, and the last two themes stay cached (about 10 MB each). Stingers render in the background once the sfx bank is in. Until a theme is ready, the old one keeps playing. Without an `OfflineAudioContext`, music stays silent.
+- **Rendering.** A theme is rendered when first asked for: its stems, then its melody notes, yielding a frame between buffers. A loop stem renders in chunks (`stemChunks`: about 1 s and at most 24 layers each, offsets on the 128-sample render quantum, any layer held longer than 2 s alone) and the chunks are summed with the loop wrap, so no task runs long; the peak levelling is sliced one channel per yield. The next region's boss theme is prepared ahead, once the battle before the boss is won (`bossThemeAhead`).
+- **Safe starts.** Chrome starts a source whose start time lands a hair past a whole sample one sample late and reads back nearly a full sample: a one-sample spike near full scale. Every render (stems, notes, stingers, the sfx bank) goes through `safeStarts`, which moves such starts onto the sample. Stems are rendered at 22.05 kHz, and the last two themes stay cached (about 10 MB each). Stingers render in the background once the sfx bank is in. Until a theme is ready, the old one keeps playing. Without an `OfflineAudioContext`, music stays silent.
 - **Timing.**
+  - `regionChosen` is a handoff: it lands on the next beat, the old theme fades out over a beat under it, and the region's theme enters from silence under the stinger's tail.
   - Theme changes wait for the next beat, or the next bar when both themes share a grid (Maelstrom to Engine), and crossfade over 2 beats.
   - Tension changes start on the next beat and crossfade over 2 beats.
   - Melody phrases start on bar lines. Each note is handed to the engine 0.25 s ahead.
@@ -87,6 +89,7 @@ musicStats(): DirectorStats;                   // dev: theme, tier, voices
   A typical moment uses 4 to 6 voices. The update loop does not allocate per frame; it allocates only once per phrase.
 - **Mobile.** Everything waits for the engine's unlock on the first tap. Stems are engine voices, so the game's pause and the context suspend on background stop them. When the page comes back, they resume in phase.
 - **Mix.** Everything is on the `music` bus, which big events duck; the duck lets go early when a stinger follows. Peaks are set at render time (stems 0.18 joint per tier set, notes 0.2, stingers 0.35), so at the default volumes the music sits at least 4 dB under the rain bed and a house hit. `tests/e2e/music.spec.ts` checks this.
+- **Master.** The engine's master limiter is retuned (`master.ts`: -12 dB threshold, 8 dB knee, ratio 12) with a trim in front that cancels Chrome's makeup gain, so the mix below the knee is unchanged and a full battle beat at fast playback peaks near 0.74, not past 1. The `ui` bus has no slider of its own: it follows Effects (`UI_OF_SFX`), so Effects at 0 is silent.
 
 ## Dev
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameEvent, GameState } from '../rules/types';
 import {
   beatSec,
+  bossThemeAhead,
   LEVEL,
   loopSec,
   melodyNotes,
@@ -239,6 +240,27 @@ describe('layer selection', () => {
     expect(themeFor(gs(battle({ phase: 'won' })))).toBeNull();
     expect(themeFor(gs(battle({ phase: 'lost' })))).toBeNull();
     expect(regionTheme(null)).toBe('reedwater');
+  });
+
+  it('bossThemeAhead: the boss theme once the battle before the boss is won', () => {
+    const run = (region: string, battleIndex: number, maps: number) => ({
+      region,
+      battleIndex,
+      regionMaps: { [region]: Array.from({ length: maps }, (_, i) => `m${i}`) },
+    });
+    // Reedwater: two battles, then the Dredger at index 2.
+    expect(bossThemeAhead(gs(battle({ phase: 'won' }), run('reedwater', 1, 3)))).toBe('dredger');
+    // On the reward screen (no battle), the same.
+    expect(bossThemeAhead(gs(null, run('reedwater', 1, 3)))).toBe('dredger');
+    expect(bossThemeAhead(gs(null, run('gale-cliffs', 1, 3)))).toBe('anchor');
+    expect(bossThemeAhead(gs(null, run('rime-fens', 2, 4)))).toBe('choir');
+    // Not while the battle is still on, not earlier in the region, not in the boss battle.
+    expect(bossThemeAhead(gs(battle(), run('reedwater', 1, 3)))).toBeNull();
+    expect(bossThemeAhead(gs(null, run('reedwater', 0, 3)))).toBeNull();
+    expect(bossThemeAhead(gs(null, run('reedwater', 2, 3)))).toBeNull();
+    // The Drowned Bay opens on its boss: nothing to prepare ahead (the battle asks for it).
+    expect(bossThemeAhead(gs(null, run('drowned-bay', 0, 1)))).toBeNull();
+    expect(bossThemeAhead(gs(null, null))).toBeNull();
     expect(regionTheme('nowhere' as never)).toBe('reedwater');
   });
 });

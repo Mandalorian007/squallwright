@@ -1,12 +1,18 @@
+import type { Layer, SoundSpec } from '@thunderclap-engine/engine/audio';
 import { AudioEngine } from '@thunderclap-engine/engine/audio';
 import { createFakeAudioContext } from '@thunderclap-engine/engine/testing';
 import { describe, expect, it } from 'vitest';
 import {
   acquireDirector,
+  CHUNK_LAYERS,
+  HANDOFF_FADE_BEATS,
   MusicDirector,
+  movedStart,
   primeStinger,
   primeTheme,
   releaseDirector,
+  safeStarts,
+  stemChunks,
   type ThemeBuffers,
 } from './music';
 import { themeStems } from './orchestra';
@@ -195,6 +201,35 @@ describe('music director', () => {
     expect(d.stats().theme).toBe('reedwater');
   });
 
+  it('a handoff stinger lands on the beat, the old theme bows out under it, the new one follows', async () => {
+    const { d, run, engine, fake } = await rig();
+    primeStinger(engine, 'regionChosen', fakeBuffer(3.2, 2));
+    d.setTheme('reedwater');
+    run(0.37);
+    const bps = beatSec(THEMES.reedwater);
+    const before = fake.played.length;
+    // The run scene: the stinger, then the region's theme.
+    d.stinger('regionChosen');
+    d.setTheme('rime-fens');
+    expect(fake.played.length - before).toBe(1);
+    // Until the stinger's beat the old theme plays on; from it, it fades out (no crossfade into
+    // a theme in another key); the new theme waits for the stinger's tail, then comes in.
+    const t0 = fake.currentTime;
+    let off = -1;
+    let on = -1;
+    for (let i = 0; i < 600 && on < 0; i++) {
+      run(1 / 60);
+      if (off < 0 && d.theme === null) off = fake.currentTime - t0;
+      if (d.theme === 'rime-fens') on = fake.currentTime - t0;
+    }
+    expect(off).toBeGreaterThan(0);
+    expect(off).toBeLessThanOrEqual(bps + 0.05);
+    // The stinger is 3.2 s; the theme comes in under its last 1.2 s, not before.
+    expect(on).toBeGreaterThanOrEqual(off + 3.2 - 1.2 - 0.05);
+    expect(on).toBeLessThanOrEqual(bps + 3.2);
+    expect(HANDOFF_FADE_BEATS).toBeGreaterThan(0);
+  });
+
   it('one director per engine, shared by layers', async () => {
     const { engine } = await rig();
     const a = acquireDirector(engine);
@@ -202,5 +237,75 @@ describe('music director', () => {
     expect(a).toBe(b);
     releaseDirector(engine);
     releaseDirector(engine);
+  });
+});
+
+describe('chunked stem rendering', () => {
+  const SR = 22050;
+  const spec = themeStems(THEMES.anchor).find((s) => s.key === 'dire')!.spec;
+
+  it('every layer lands in exactly one chunk, at the same time, with the same gate', () => {
+    const chunks = stemChunks(spec);
+    const total = Math.round(spec.duration * SR);
+    const seen: { start: number; layer: Layer }[] = [];
+    for (const c of chunks) {
+      // On a render quantum of the whole render, and never past the stem's end.
+      expect(c.offset % 128).toBe(0);
+      expect(c.offset + Math.round(c.spec.duration * SR)).toBeLessThanOrEqual(total);
+      expect(c.spec.layers.length).toBeLessThanOrEqual(CHUNK_LAYERS);
+      for (const l of c.spec.layers) seen.push({ start: (l.start ?? 0) + c.offset / SR, layer: l });
+    }
+    expect(seen.length).toBe(spec.layers.length);
+    const byStart = [...spec.layers].sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+    seen.sort((a, b) => a.start - b.start);
+    for (let i = 0; i < byStart.length; i++) {
+      const o = byStart[i]!;
+      const m = seen.find(
+        (x) => Math.abs(x.start - (o.start ?? 0)) < 1e-6 && x.layer.source === o.source,
+      );
+      expect(m, `layer at ${o.start}`).toBeTruthy();
+      const gate = o.gate ?? Math.max(0, spec.duration - (o.start ?? 0) - o.env.release);
+      expect(m!.layer.gate).toBeCloseTo(gate, 9);
+    }
+  });
+
+  it('a long held layer renders alone, so struck noise beside it stays short', () => {
+    const pad: Layer = {
+      source: { type: 'noise', color: 'pink' },
+      env: { attack: 0.5, decay: 0, sustain: 1, release: 1 },
+      start: 0,
+      gate: 8,
+    };
+    const hit = (start: number): Layer => ({
+      source: { type: 'noise', color: 'white' },
+      env: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.01 },
+      start,
+    });
+    const s: SoundSpec = {
+      duration: 10,
+      layers: [pad, hit(0.1), hit(0.4), hit(0.7)],
+      channels: 1,
+      sampleRate: SR,
+    };
+    const chunks = stemChunks(s);
+    expect(chunks.length).toBe(2);
+    const short = chunks.find((c) => c.spec.layers.length === 3)!;
+    expect(short.spec.duration).toBeLessThan(1);
+  });
+
+  it('starts are never a hair past a whole sample (a one-sample spike in Chrome)', () => {
+    for (let k = 0; k < 400_000; k += 997) {
+      for (const frames of [k, k + 1e-9, k - 1e-9, k + 0.5]) {
+        const t = movedStart(frames, SR);
+        const whole = Math.abs(frames - Math.round(frames)) < 1e-6;
+        if (whole) {
+          expect(t * SR).toBeLessThanOrEqual(Math.round(frames));
+          expect(Math.round(frames) - t * SR).toBeLessThan(1e-6);
+        } else expect(Math.abs(t * SR - frames)).toBeLessThan(1e-6);
+      }
+    }
+    // A spec whose starts are already safe comes back as itself.
+    const ok: SoundSpec = { duration: 1, layers: [], sampleRate: SR };
+    expect(safeStarts(ok)).toBe(ok);
   });
 });

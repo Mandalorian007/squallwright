@@ -21,9 +21,11 @@ import type { AudioLayer, CreateAudio } from '../game/view';
 import type { AlmanacCard, GameEvent, GameState, RegionId, WeatherKind } from '../rules/types';
 import { BANK, renderGroups } from './bank';
 import { planCues } from './cues';
+import { MASTER_LIMITER, UI_OF_SFX } from './master';
 import { AMB_LAYERS, type AmbLayer, ambienceMix, nextThunderIn, OPEN_CUTOFF } from './mix';
-import { acquireDirector, type DirectorStats, releaseDirector } from './music';
+import { acquireDirector, type DirectorStats, releaseDirector, safeStarts } from './music';
 import {
+  bossThemeAhead,
   regionTheme,
   type StingerName,
   stingersFor,
@@ -34,6 +36,7 @@ import {
 
 export { BANK } from './bank';
 export { planCues } from './cues';
+export { MASTER_LIMITER, UI_OF_SFX } from './master';
 export { ambienceMix } from './mix';
 export { STINGERS, type StingerName, THEME_IDS, type ThemeId } from './score';
 
@@ -84,6 +87,23 @@ export interface SwAudio extends AudioLayer {
   musicStats(): DirectorStats;
 }
 
+const LIMITER_KEY = 'sw-limiter';
+
+const tuned = new WeakSet<DynamicsCompressorNode>();
+/** Retune the engine's limiter node (a new one comes with each new context). */
+function tuneLimiter(engine: AudioEngine): void {
+  const node = engine.limiter;
+  if (!node || tuned.has(node)) return;
+  tuned.add(node);
+  const l = MASTER_LIMITER;
+  node.threshold.value = l.threshold;
+  node.knee.value = l.knee;
+  node.ratio.value = l.ratio;
+  node.attack.value = l.attack;
+  node.release.value = l.release;
+  engine.setBusScale('master', l.trim, 0, LIMITER_KEY);
+}
+
 const bound = new WeakSet<AudioEngine>();
 
 /** Define the bank, persist the mixer and set the room, once per engine. */
@@ -100,9 +120,14 @@ function setup(engine: AudioEngine): Promise<void> {
     engine.setReverbSend('sfx', 0.22);
     engine.setReverbSend('music', 0.35);
     engine.setReverbSend('ui', 0);
+    // The ui cues follow the Effects slider, so Effects at 0 is silent.
+    engine.setVolume('ui', engine.settings.sfx.volume * UI_OF_SFX);
+    tuneLimiter(engine);
+    engine.onStateChange(() => tuneLimiter(engine));
   }
   for (const [name, d] of Object.entries(BANK)) {
-    if (!engine.has(name)) engine.define(name, d.spec, { maxVoices: d.maxVoices ?? 4 });
+    // Safe starts: a layer start a hair past a whole sample is a one-sample spike (music.ts).
+    if (!engine.has(name)) engine.define(name, safeStarts(d.spec), { maxVoices: d.maxVoices ?? 4 });
   }
   return prepareAll(engine);
 }
@@ -204,6 +229,12 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
     if (ambOn) startAmbience();
   };
 
+  /** The boss battle is next: render its theme now, while the reward screen is up. */
+  const prepareAhead = (state: GameState) => {
+    const ahead = musicOn ? bossThemeAhead(state) : null;
+    if (ahead) void director.prepare(ahead);
+  };
+
   const duck = (amount: number) => {
     if (amount <= 0) return;
     duckTarget = Math.max(duckTarget, amount);
@@ -221,6 +252,7 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
       if (lastRegion !== undefined && region && region !== lastRegion && !state.battle)
         director.stinger('regionChosen');
       lastRegion = region ?? null;
+      prepareAhead(state);
       const b = state.battle;
       if (!b) return;
       start();
@@ -265,6 +297,7 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
           director.setTheme('engine');
         } else if (e.type === 'battleWon' || e.type === 'battleLost') {
           director.setTheme(null, 2);
+          if (e.type === 'battleWon') prepareAhead(state);
         }
       }
       return plan.length;
@@ -320,7 +353,9 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
       return engine.settings[bus].volume;
     },
     setVolume(bus: MixBus, volume: number) {
-      engine.setVolume(bus, Math.max(0, Math.min(1, volume)));
+      const v = Math.max(0, Math.min(1, volume));
+      engine.setVolume(bus, v);
+      if (bus === 'sfx') engine.setVolume('ui', v * UI_OF_SFX);
     },
     get muted() {
       return engine.settings.master.muted;
