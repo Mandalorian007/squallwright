@@ -96,6 +96,20 @@ export type UiIntent =
   | { kind: 'hoverAbility'; unit: UnitId; ability: string | null }
   | { kind: 'hoverEndTurn'; on: boolean };
 
+/**
+ * A named part of the HUD the tutorial can point at (D-023). The same names as the tutorial
+ * cues' `hudPart` (src/game/tutorial/cues.ts).
+ */
+export type HudPart = 'almanac' | 'glass' | 'endTurn' | 'abilities' | 'forecast';
+
+/** Distances in CSS px from each edge of the viewport to the board's free space. */
+export interface ScreenInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 /** src/ui: HUD (Almanac card, storm-glass, unit cards, abilities, end turn, undo) and panels. */
 export interface UiLayer extends ViewLayer {
   onIntent(fn: (intent: UiIntent) => void): () => void;
@@ -107,6 +121,16 @@ export interface UiLayer extends ViewLayer {
   setBusy(busy: boolean): void;
   /** Tile under the cursor or finger, for the tooltip/inspect card (null to hide). */
   inspect(target: Pick | null, state: GameState): void;
+  /**
+   * D-023 (additive): a charge outline on one HUD part for a tutorial cue, or none with null.
+   * The HUD (src/ui `HudLayer`) implements it; other layers may not.
+   */
+  highlight?(part: HudPart | null): void;
+  /**
+   * What the HUD covers, from each viewport edge (CSS px): the rails, the top band (readout and
+   * turn banners) and the portrait strips. The camera keeps the board inside it. Read on resize.
+   */
+  safeInsets?(): ScreenInsets;
 }
 
 /** src/audio: procedural sound keyed by event type. */

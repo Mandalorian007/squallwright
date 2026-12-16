@@ -68,8 +68,8 @@
       "y": 3
     }
   ],
-  "spawnSchedule": [0, 0, 1, 0],
+  "spawnSchedule": [0],
   "turnLimit": 0,
   "blurb": "The Maelstrom turns in the blowhole. The wind feeds it whatever stands in its way.",
-  "teaches": "The Maelstrom on a windy headland: gusts carry the Drowned into its ring and mouth, and carry wrights there too. Shellbacks are braced, so they must walk in."
+  "teaches": "The Maelstrom on a windy headland: gusts carry anything near it into its ring and mouth, wrights included. It fights alone (lightened for the run, D-024), so the danger is the wind and the Engine, not a crowd."
 }

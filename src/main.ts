@@ -24,6 +24,7 @@ import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { exposeDev, exposeOverflows } from './game/dev';
 import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
 import { keepSaved } from './game/mobile';
+import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { ensureShellStyles } from './game/styles';
 import {
@@ -34,6 +35,9 @@ import {
 } from './scenes/battle';
 import { openSave } from './scenes/battle-deps';
 import { createTitleScene } from './scenes/title';
+
+// Offline play once loaded, in production builds only (game/offline/register.ts).
+void registerOffline();
 
 type DevSceneModule = { default: (ctx: SwCtx, routes: DevRoutes) => Scene<unknown, Frame, Camera> };
 

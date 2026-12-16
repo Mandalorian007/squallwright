@@ -9,6 +9,7 @@
  */
 
 import { loadContent } from '../content';
+import { WRIGHT_PALETTE } from '../game/palette';
 import type {
   AbilityId,
   AlmanacCard,
@@ -30,15 +31,10 @@ export function isWright(id: string): id is WrightId {
 }
 
 /**
- * The wrights' own colours from docs/design.md ("The last three wrights"). Not in PALETTE yet:
- * see the Request in docs/workstreams/hud.md. They are used only as a thin identity stripe, never
- * as light.
+ * The wrights' identity colours (D-023 PD-W2): material, never light. The HUD uses them for the
+ * roster's stripe and name and the inspect card's; never for a glow.
  */
-export const WRIGHT_COLOR: Readonly<Record<WrightId, string>> = {
-  wren: '#f2d98c',
-  osric: '#cfeee2',
-  hesper: '#a8e1ff',
-};
+export const WRIGHT_COLOR: Readonly<Record<WrightId, string>> = WRIGHT_PALETTE;
 
 /** Names and copy come from the content pack (src/content/data/*.json and text.json). */
 const CONTENT = loadContent();
@@ -66,23 +62,17 @@ export const ABILITY_NAME: Readonly<Record<AbilityId, string>> = Object.fromEntr
   ABILITY_IDS.map((id) => [id, CONTENT.abilities[id]?.name ?? id]),
 ) as Record<AbilityId, string>;
 
-/** One line under the ability's name (desktop and the inspect card). */
+/** What the ability does, in one sentence (desktop buttons and the inspect card). */
 export const ABILITY_TEXT: Readonly<Record<AbilityId, string>> = Object.fromEntries(
-  ABILITY_IDS.map((id) => [id, CONTENT.abilities[id]?.text ?? '']),
+  ABILITY_IDS.map((id) => {
+    const a = CONTENT.abilities[id];
+    return [id, a?.effect || a?.text || ''];
+  }),
 ) as Record<AbilityId, string>;
 
-/**
- * The same, in a few words, for the phone ability bar. Content has no short form yet (Requests,
- * hud.md), so these stay here; an id content adds later falls back to its name.
- */
-const SHORT: Readonly<Record<string, string>> = {
-  bolt: '2, chains in water',
-  gust: 'Push a line of 3',
-  draft: 'Pull one closer',
-  rime: 'Freeze or ice',
-};
+/** The same in a few words (content's `action`), for the phone ability bar. */
 export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEntries(
-  ABILITY_IDS.map((id) => [id, SHORT[id] ?? ABILITY_NAME[id]]),
+  ABILITY_IDS.map((id) => [id, CONTENT.abilities[id]?.action || ABILITY_NAME[id]]),
 ) as Record<AbilityId, string>;
 
 const UPGRADE_IDS = Object.keys(CONTENT.upgrades) as UpgradeId[];
@@ -91,8 +81,12 @@ export const UPGRADE_NAME: Readonly<Record<UpgradeId, string>> = Object.fromEntr
   UPGRADE_IDS.map((id) => [id, CONTENT.upgrades[id]?.name ?? id]),
 ) as Record<UpgradeId, string>;
 
+/** What an upgrade does, in one sentence that names its wright (content's `effect`). */
 export const UPGRADE_TEXT: Readonly<Record<UpgradeId, string>> = Object.fromEntries(
-  UPGRADE_IDS.map((id) => [id, CONTENT.upgrades[id]?.text ?? '']),
+  UPGRADE_IDS.map((id) => {
+    const u = CONTENT.upgrades[id];
+    return [id, u?.effect || u?.text || ''];
+  }),
 ) as Record<UpgradeId, string>;
 
 export const UPGRADE_WRIGHT: Readonly<Record<UpgradeId, WrightId>> = Object.fromEntries(
@@ -373,3 +367,11 @@ export function resultWords(
 export function weatherTip(kind: WeatherKind): string | null {
   return CONTENT.text.weather[kind]?.tip ?? null;
 }
+
+/**
+ * The deploy help line. Content's `text.tutorial.deploy` when it has one (it does not yet: the
+ * tutorial's own cue text says the same in more words), else the plain line.
+ */
+export const DEPLOY_HELP: string =
+  (CONTENT.text.tutorial as Partial<Record<string, string>>).deploy ??
+  'Place your wrights on the lit tiles, then Begin.';

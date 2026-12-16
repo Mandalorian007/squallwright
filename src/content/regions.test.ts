@@ -2,6 +2,9 @@
 // idea its blurb promises, so a later edit can't quietly take the lesson out of a board.
 
 import { describe, expect, test } from 'vitest';
+import { createRules } from '../rules';
+import { createRng, nextFloat, type RngState } from '../rules/rng';
+import type { Action, BattleState, GameState, Preview, RulesApi } from '../rules/types';
 import { loadContent, mapStats } from './index';
 import type { MapEntry } from './types';
 
@@ -222,3 +225,181 @@ describe('Rime Fens: each map is about frost, ice and freezing', () => {
     }
   });
 });
+
+// --- The route (R-14.1, D-024) -----------------------------------------------------------------
+
+describe('the run route: three free regions, then the Bay', () => {
+  const rules = createRules(content);
+  const regions = Object.values(content.regions);
+  const free = regions.filter((r) => r.order === 'free').map((r) => r.id);
+
+  test('the Drowned Bay is last: no battles, the Eye as its final, and listed last', () => {
+    const bay = content.regions['drowned-bay']!;
+    expect(bay).toMatchObject({ order: 'last', battles: 0, mapPool: [], bossMap: 'the-eye' });
+    expect(map('the-eye')).toMatchObject({ region: 'drowned-bay', kind: 'final' });
+    expect(regions.filter((r) => r.order === 'last').map((r) => r.id)).toEqual(['drowned-bay']);
+    expect(regions.at(-1)!.id).toBe('drowned-bay');
+  });
+
+  test('every free region ends at a boss, never the final, so a run goes on after it', () => {
+    expect(free.sort()).toEqual(['gale-cliffs', 'reedwater', 'rime-fens']);
+    for (const id of free) {
+      const r = content.regions[id]!;
+      expect(r.battles, id).toBe(2);
+      expect(map(r.bossMap), id).toMatchObject({ region: id, kind: 'boss' });
+    }
+    const finals = Object.values(content.maps).filter((m) => m.kind === 'final');
+    expect(finals.map((m) => m.id)).toEqual(['the-eye']);
+  });
+
+  test('every free region can be chosen first, and the Bay only once all three are held', () => {
+    const run = rules.newRun({ seed: 'route', mode: 'standard', date: null });
+    const open = (s: GameState) =>
+      rules
+        .legalActions(s)
+        .flatMap((a) => (a.type === 'chooseRegion' ? [a.region] : []))
+        .sort();
+    expect(open(run)).toEqual([...free].sort());
+    // Mark regions held one by one (as the run would after each boss): the Bay opens last.
+    const s = structuredClone(run);
+    for (const [i, id] of free.entries()) {
+      s.run!.regionsDone.push(id);
+      const left = free.slice(i + 1).sort();
+      expect(open(s)).toEqual(left.length > 0 ? left : ['drowned-bay']);
+    }
+  });
+
+  test('every region has a blurb, a boss name and a place on the valley map', () => {
+    for (const r of regions) {
+      expect(r.blurb, r.id).toMatch(/^[A-Z].*\.$/);
+      const t = content.text.regions[r.id]!;
+      expect(t.boss, r.id).toBeTruthy();
+      expect(t.at, r.id).toBeTruthy();
+    }
+  });
+
+  test('the Reedwater boss is the Maelstrom by the leat, lighter than the Eye', () => {
+    const m = map('mill-dam');
+    expect(m).toMatchObject({ region: 'reedwater', kind: 'boss', turnLimit: 0 });
+    expect(m.units.filter((u) => u.def === 'maelstrom')).toHaveLength(1);
+    expect(m.rows[4]).toBe('gwwwwwwg'); // the leat, one line of water across the board
+    const boss = m.units.find((u) => u.def === 'maelstrom')!;
+    // The leat runs just south of the ring, so a push north from its middle lands in the ring.
+    expect(boss.y + 2 + 1).toBe(4);
+    const eye = mapStats(map('the-eye'));
+    const dam = mapStats(m);
+    expect(dam.drowned + dam.spawns).toBeLessThanOrEqual(eye.drowned + 2);
+    expect(Math.max(...m.spawnSchedule.slice(-1))).toBe(0); // no endless surfacing, unlike the Eye
+  });
+
+  test('a whole run through the rules reaches won (the route has a way through)', () => {
+    let won: string | null = null;
+    for (let i = 0; i < 20 && !won; i++) {
+      const end = playRun(rules, `route-${i}`);
+      if (end.run!.stage === 'won') {
+        won = `route-${i}`;
+        expect(end.run!.regionsDone).toEqual(expect.arrayContaining([...free, 'drowned-bay']));
+        expect(end.run!.totals.battlesWon).toBe(10);
+      }
+    }
+    expect(won).not.toBeNull();
+  }, 60_000);
+});
+
+/**
+ * A small greedy player, the controller bot's method in miniature (content tests may not import
+ * the controller, scripts/check-boundaries.mjs rule 8): take the best ability by its preview and
+ * the coming turn's forecast; else move a wright to where an ability scores best (a few sampled
+ * moves); else end the turn. Run screens: the first region, then continue, then an upgrade.
+ */
+function playRun(rules: RulesApi, seed: string): GameState {
+  let s = rules.newRun({ seed, mode: 'standard', date: null });
+  const rng = createRng(`player/${seed}`);
+  for (let n = 0; n < 6000; n++) {
+    const stage = s.run!.stage;
+    if (stage === 'won' || stage === 'lost') break;
+    const a = choose(rules, s, rng);
+    if (!a) break;
+    s = rules.applyAction(s, a).state;
+  }
+  return s;
+}
+
+function threat(rules: RulesApi, s: GameState): number {
+  if (s.battle?.phase !== 'player') return 0;
+  const f = rules.forecastTurn(s);
+  const lost = f.state.battle?.phase === 'lost' ? 1000 : 0;
+  return 25 * f.summary.housesHit + 6 * f.summary.wrightDamage + 40 * f.summary.wrightsDown + lost;
+}
+
+function value(before: BattleState, p: Preview): number {
+  const side = new Map(before.units.map((u) => [u.id, u.side]));
+  let hurt = 0;
+  for (const e of p.events)
+    if (e.type === 'damage' && side.get(e.unit) === 'drowned') hurt += e.hpBefore - e.hpAfter;
+  const lost = p.state.battle?.phase === 'lost' ? 1000 : 0;
+  const t = p.summary;
+  return (
+    10 * t.kills + 2 * hurt - 25 * t.housesHit - 6 * t.wrightDamage - 40 * t.wrightsDown - lost
+  );
+}
+
+function bestAbility(rules: RulesApi, s: GameState, legal: Action[]): [Action, number] | null {
+  const b = s.battle!;
+  const base = threat(rules, s);
+  let best: [Action, number] | null = null;
+  for (const a of legal) {
+    if (a.type !== 'ability') continue;
+    // A frozen boss takes no bolts: never Rime a size-2 unit while Wren can still act.
+    if (a.ability === 'rime') {
+      const hit = b.units.find(
+        (u) => u.size === 2 && u.x <= a.x && a.x < u.x + 2 && u.y <= a.y && a.y < u.y + 2,
+      );
+      const wren = b.units.find((u) => u.id === 'wren');
+      if (hit && wren && !wren.acted) continue;
+    }
+    const p = rules.previewAction(s, a);
+    const score = value(b, p) + base - threat(rules, p.state);
+    if (score > 0 && (!best || score > best[1])) best = [a, score];
+  }
+  return best;
+}
+
+function choose(rules: RulesApi, s: GameState, rng: RngState): Action | null {
+  const legal = rules.legalActions(s);
+  const first = (type: Action['type']) => legal.find((a) => a.type === type) ?? null;
+  const b = s.battle;
+  if (s.run!.stage !== 'battle' || !b) {
+    return (
+      first('chooseRegion') ??
+      first('continue') ??
+      first('mendGlass') ??
+      first('pickUpgrade') ??
+      first('skipUpgrade') ??
+      legal[0] ??
+      null
+    );
+  }
+  if (b.phase === 'deploy') return first('confirmDeploy') ?? legal[0] ?? null;
+  const now = bestAbility(rules, s, legal);
+  if (now) return now[0];
+  for (const id of ['wren', 'osric', 'hesper']) {
+    const moves = legal.filter((a) => a.type === 'move' && a.unit === id);
+    if (moves.length === 0) continue;
+    const base = threat(rules, s);
+    const hp = b.units.find((u) => u.id === id)?.hp ?? 0;
+    let best: [Action, number] | null = null;
+    for (let i = 0; i < 4; i++) {
+      const m = moves[Math.floor(nextFloat(rng) * moves.length)]!;
+      if (m.type !== 'move') continue;
+      const p = rules.previewAction(s, m);
+      const next = rules.legalActions(p.state).filter((a) => a.type === 'ability' && a.unit === id);
+      const block = hp > 1 && b.spawns.some((k) => k.x === m.x && k.y === m.y) ? 8 : 0;
+      const own = value(b, p) + base - threat(rules, p.state) + block;
+      const score = own + (bestAbility(rules, p.state, next)?.[1] ?? 0) + nextFloat(rng) * 0.01;
+      if (!best || score > best[1]) best = [m, score];
+    }
+    if (best) return best[0];
+  }
+  return first('endTurn') ?? legal[0] ?? null;
+}

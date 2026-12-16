@@ -16,7 +16,7 @@ import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
 import type { SwCtx } from '../game/engine';
-import type { Pick, UiIntent, UiLayer } from '../game/view';
+import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
 import type {
   AbilityId,
   AlmanacCard,
@@ -47,6 +47,7 @@ import {
   tileWords,
   turnLabel,
   UPGRADE_NAME,
+  UPGRADE_TEXT,
   UPGRADE_WRIGHT,
   unitAt,
   unitName,
@@ -64,7 +65,23 @@ import {
 
 /** What the HUD raises that C11's `UiIntent` has no kind for yet (Requests, hud.md). */
 export type HudExtra =
-  { kind: 'continue' } | { kind: 'quit' } | { kind: 'resume' } | { kind: 'speed'; speed: 1 | 2 };
+  | { kind: 'continue' }
+  | { kind: 'quit' }
+  | { kind: 'resume' }
+  | { kind: 'speed'; speed: 1 | 2 }
+  /** The player tapped the help line (a tutorial note goes on tap, D-023). */
+  | { kind: 'helpTap' };
+
+export type { HudPart, ScreenInsets };
+
+/** Every part `highlight` accepts, in the order the tutorial teaches them. */
+export const HUD_PARTS: readonly HudPart[] = [
+  'almanac',
+  'glass',
+  'abilities',
+  'endTurn',
+  'forecast',
+];
 
 /** The mixer levers the HUD drives. Structural, so the HUD never imports src/audio (SwAudio fits). */
 export type HudBus = 'master' | 'music' | 'sfx';
@@ -129,6 +146,14 @@ export interface HudLayer extends UiLayer {
    * the panel says `resume` when it closes. For Escape, Back and the phone going to the background.
    */
   openPause(): void;
+  /**
+   * D-023: a pulsing charge outline on one named part for a tutorial cue; null clears it. One at
+   * a time. `forecast` marks wherever the forecast shows now (under End turn, in the readout
+   * line, or in the End turn button in portrait).
+   */
+  highlight(part: HudPart | null): void;
+  /** What the HUD covers from each viewport edge, in CSS px (see `UiLayer.safeInsets`). */
+  safeInsets(): ScreenInsets;
 }
 
 const BANNER_S = 1.1;
@@ -489,6 +514,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const readBody = h('span', { class: 'sw-read__body' });
   const readout = h('div', { class: 'sw-hud sw-read', 'aria-live': 'polite' }, readLead, readBody);
   let readKey = '';
+  // The help line is tappable (D-023: a tutorial note goes on tap). Only while it shows help.
+  const helpTap = () => {
+    if (readMode() === 'help') emitExtra({ kind: 'helpTap' });
+  };
+  readout.addEventListener('click', helpTap);
+  readout.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      helpTap();
+    }
+  });
 
   // ---- Floating: banner and inspect card, over the board's edges ----
   const floatHost = ui.layers.layout;
@@ -1115,6 +1151,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     });
     flag(readout, 'empty', parts.length === 0);
     flag(readout, 'help', isHelp);
+    attr(readout, 'role', isHelp ? 'button' : null);
+    attr(readout, 'tabindex', isHelp ? '0' : null);
   }
 
   function render(): void {
@@ -1129,16 +1167,74 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     renderControls(b);
     renderEnd();
     renderReadout();
+    renderHighlight();
+  }
+
+  // ---- Tutorial highlight (D-023) ----
+  let hlPart: HudPart | null = null;
+  let hlEl: HTMLElement | null = null;
+  function highlightTarget(part: HudPart | null): HTMLElement | null {
+    switch (part) {
+      case null:
+        return null;
+      case 'almanac':
+        return almanac;
+      case 'glass':
+        return glass;
+      case 'abilities':
+        return abilities;
+      case 'endTurn':
+        return endBtn;
+      case 'forecast':
+        if (!endFc.hidden) return endFc;
+        return readMode() === 'forecast' ? readout : endBtn;
+    }
+  }
+  function renderHighlight(): void {
+    const el = highlightTarget(hlPart);
+    if (el === hlEl) return;
+    if (hlEl) hlEl.removeAttribute('data-hl');
+    hlEl = el;
+    if (el) el.setAttribute('data-hl', '');
   }
 
   // ---- Floating placement ----
+  /**
+   * The turn banner. With rails it fills the top band, one line high, so it covers no tile: the
+   * band's readout is empty while events play (the help line steps aside for the banner, and
+   * previews and the armed forecast end when play starts). In portrait it floats two lines high
+   * at the top of the board's space, which has room to spare there.
+   */
   function placeFloats(): void {
     const r = layout.freeRect;
     const ff: FormFactor = layout.formFactor;
-    const m = ff === 'desktop' || ff === 'tablet' ? 12 : 6;
-    banner.style.transform = `translate(${Math.round(r.x + r.width / 2)}px, ${Math.round(r.y + m)}px) translateX(-50%)`;
-    banner.style.maxWidth = `${Math.max(120, r.width - 2 * m)}px`;
+    const top = ff === 'phone-portrait' ? null : layout.state.regions.top;
+    const bs = banner.style;
+    if (top && top.height > 0) {
+      flag(banner, 'band', true);
+      bs.transform = `translate(${Math.round(top.x + top.width / 2)}px, ${Math.round(top.y)}px) translateX(-50%)`;
+      bs.height = `${Math.round(top.height)}px`;
+      bs.maxWidth = `${Math.max(120, Math.round(top.width))}px`;
+    } else {
+      const m = 6;
+      flag(banner, 'band', false);
+      bs.transform = `translate(${Math.round(r.x + r.width / 2)}px, ${Math.round(r.y + m)}px) translateX(-50%)`;
+      bs.height = '';
+      bs.maxWidth = `${Math.max(120, r.width - 2 * m)}px`;
+    }
     placeInspect();
+  }
+
+  function safeInsets(): ScreenInsets {
+    const r = layout.freeRect;
+    const w = floatHost.clientWidth || window.innerWidth;
+    const ht = floatHost.clientHeight || window.innerHeight;
+    return {
+      top: Math.max(0, Math.round(r.y)),
+      right: Math.max(0, Math.round(w - (r.x + r.width))),
+      bottom: Math.max(0, Math.round(ht - (r.y + r.height))),
+      left: Math.max(0, Math.round(r.x)),
+    };
   }
 
   /**
@@ -1188,7 +1284,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       show(insp, false);
       return;
     }
-    const lines: { text: string; intent?: boolean }[] = [];
+    const lines: { text: string; intent?: boolean; upgrade?: boolean }[] = [];
+    attr(insp, 'data-wright', null);
     if (target.kind === 'unit') {
       const u = b.units.find((x) => x.id === target.unit);
       if (!u) {
@@ -1197,9 +1294,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       }
       text(inspName, unitName(u.def));
       if (isWright(u.def)) {
-        text(inspMeta, `${WRIGHT_ROLE[u.def]} · ${u.hp} / ${u.maxHp} health`);
-        for (const a of WRIGHT_ABILITIES[u.def])
+        const id = u.def;
+        attr(insp, 'data-wright', id);
+        insp.style.setProperty('--sw-wright', WRIGHT_COLOR[id]);
+        text(inspMeta, `${WRIGHT_ROLE[id]} · ${u.hp} / ${u.maxHp} health`);
+        for (const a of WRIGHT_ABILITIES[id])
           lines.push({ text: `${ABILITY_NAME[a]}: ${ABILITY_TEXT[a]}` });
+        for (const up of b.upgrades)
+          if (UPGRADE_WRIGHT[up] === id)
+            lines.push({ text: `${UPGRADE_NAME[up]}: ${UPGRADE_TEXT[up]}`, upgrade: true });
         if (u.frozen) lines.push({ text: 'Frozen: can’t move or act, can’t be hurt.' });
       } else {
         const order = u.order > 0 ? ` · acts ${actRank(b, u)}` : '';
@@ -1232,7 +1335,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     inspLines.replaceChildren(
       ...lines.map((l) =>
-        h('div', { class: 'sw-insp__line', 'data-intent': l.intent ? '' : null }, l.text),
+        h(
+          'div',
+          {
+            class: 'sw-insp__line',
+            'data-intent': l.intent ? '' : null,
+            'data-upgrade': l.upgrade ? '' : null,
+          },
+          l.text,
+        ),
       ),
     );
     show(insp, true);
@@ -1359,6 +1470,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       settings.dispose();
       banner.remove();
       insp.remove();
+      hlEl?.removeAttribute('data-hl');
       intentSubs.clear();
       extraSubs.clear();
     },
@@ -1403,6 +1515,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       help = t;
       render();
     },
+    highlight(part) {
+      hlPart = part;
+      renderHighlight();
+    },
+    safeInsets,
     get speed() {
       return speed;
     },

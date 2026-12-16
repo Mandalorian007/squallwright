@@ -4,20 +4,48 @@
     "name": "The Reedwater",
     "order": "free",
     "battles": 2,
+    "blurb": "Rivers and reed beds, and rain most days. Wet ground carries a bolt, so the water is on your side.",
     "mapPool": ["millrace", "reedbeds", "sluice", "the-cut", "weir"],
-    "bossMap": "the-eye",
+    "bossMap": "mill-dam",
     "enemyPool": [
-      { "def": "beetle", "weight": 6 },
-      { "def": "spitter", "weight": 3 },
-      { "def": "shellback", "weight": 1 }
+      {
+        "def": "beetle",
+        "weight": 6
+      },
+      {
+        "def": "spitter",
+        "weight": 3
+      },
+      {
+        "def": "shellback",
+        "weight": 1
+      }
     ],
     "deck": [
-      { "kind": "rain", "count": 4 },
-      { "kind": "gust", "count": 3 },
-      { "kind": "frost", "count": 2 },
-      { "kind": "squall", "count": 1 },
-      { "kind": "fog", "count": 1 },
-      { "kind": "calm", "count": 2 }
+      {
+        "kind": "rain",
+        "count": 4
+      },
+      {
+        "kind": "gust",
+        "count": 3
+      },
+      {
+        "kind": "frost",
+        "count": 2
+      },
+      {
+        "kind": "squall",
+        "count": 1
+      },
+      {
+        "kind": "fog",
+        "count": 1
+      },
+      {
+        "kind": "calm",
+        "count": 2
+      }
     ]
   },
   "gale-cliffs": {
@@ -25,20 +53,48 @@
     "name": "The Gale Cliffs",
     "order": "free",
     "battles": 2,
+    "blurb": "The wind never stops on the cliffs. Push the Drowned off the edge before it pushes you.",
     "mapPool": ["sea-wall", "the-stair", "windbreak", "needles", "the-light"],
     "bossMap": "blowhole",
     "enemyPool": [
-      { "def": "beetle", "weight": 4 },
-      { "def": "spitter", "weight": 2 },
-      { "def": "shellback", "weight": 2 }
+      {
+        "def": "beetle",
+        "weight": 4
+      },
+      {
+        "def": "spitter",
+        "weight": 2
+      },
+      {
+        "def": "shellback",
+        "weight": 2
+      }
     ],
     "deck": [
-      { "kind": "rain", "count": 2 },
-      { "kind": "gust", "count": 5 },
-      { "kind": "frost", "count": 1 },
-      { "kind": "squall", "count": 2 },
-      { "kind": "fog", "count": 1 },
-      { "kind": "calm", "count": 2 }
+      {
+        "kind": "rain",
+        "count": 2
+      },
+      {
+        "kind": "gust",
+        "count": 5
+      },
+      {
+        "kind": "frost",
+        "count": 1
+      },
+      {
+        "kind": "squall",
+        "count": 2
+      },
+      {
+        "kind": "fog",
+        "count": 1
+      },
+      {
+        "kind": "calm",
+        "count": 2
+      }
     ]
   },
   "rime-fens": {
@@ -46,21 +102,109 @@
     "name": "The Rime Fens",
     "order": "free",
     "battles": 2,
+    "blurb": "The fens are freezing over. Ice carries whatever is pushed onto it, and frost holds whoever stays.",
     "mapPool": ["lantern-mere", "ice-road", "floodmeadow", "reed-maze", "black-ice"],
     "bossMap": "still-pool",
     "enemyPool": [
-      { "def": "beetle", "weight": 3 },
-      { "def": "siphon", "weight": 2 },
-      { "def": "tidecaller", "weight": 2 },
-      { "def": "spitter", "weight": 1 }
+      {
+        "def": "beetle",
+        "weight": 3
+      },
+      {
+        "def": "siphon",
+        "weight": 2
+      },
+      {
+        "def": "tidecaller",
+        "weight": 2
+      },
+      {
+        "def": "spitter",
+        "weight": 1
+      }
     ],
     "deck": [
-      { "kind": "rain", "count": 2 },
-      { "kind": "gust", "count": 2 },
-      { "kind": "frost", "count": 4 },
-      { "kind": "squall", "count": 1 },
-      { "kind": "fog", "count": 2 },
-      { "kind": "calm", "count": 2 }
+      {
+        "kind": "rain",
+        "count": 2
+      },
+      {
+        "kind": "gust",
+        "count": 2
+      },
+      {
+        "kind": "frost",
+        "count": 4
+      },
+      {
+        "kind": "squall",
+        "count": 1
+      },
+      {
+        "kind": "fog",
+        "count": 2
+      },
+      {
+        "kind": "calm",
+        "count": 2
+      }
+    ]
+  },
+  "drowned-bay": {
+    "id": "drowned-bay",
+    "name": "The Drowned Bay",
+    "order": "last",
+    "battles": 0,
+    "blurb": "The bay floor, bare at low tide. The Maelstrom turns here, and the Engine turns under it.",
+    "mapPool": [],
+    "bossMap": "the-eye",
+    "enemyPool": [
+      {
+        "def": "beetle",
+        "weight": 4
+      },
+      {
+        "def": "spitter",
+        "weight": 2
+      },
+      {
+        "def": "shellback",
+        "weight": 1
+      },
+      {
+        "def": "siphon",
+        "weight": 1
+      },
+      {
+        "def": "tidecaller",
+        "weight": 1
+      }
+    ],
+    "deck": [
+      {
+        "kind": "rain",
+        "count": 3
+      },
+      {
+        "kind": "gust",
+        "count": 3
+      },
+      {
+        "kind": "frost",
+        "count": 2
+      },
+      {
+        "kind": "squall",
+        "count": 2
+      },
+      {
+        "kind": "fog",
+        "count": 1
+      },
+      {
+        "kind": "calm",
+        "count": 2
+      }
     ]
   }
 }

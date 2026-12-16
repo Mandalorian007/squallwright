@@ -300,9 +300,15 @@ export function validateContent(raw: RawContent): ContentPack {
     const p = `regions.${id}`;
     const r = c.obj(v, p);
     if (!r) continue;
-    c.keys(r, p, ['id', 'name', 'order', 'battles', 'mapPool', 'bossMap', 'enemyPool', 'deck']);
+    c.keys(
+      r,
+      p,
+      ['id', 'name', 'order', 'battles', 'mapPool', 'bossMap', 'enemyPool', 'deck'],
+      ['blurb'],
+    );
     if (r.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
     c.label(r.name, `${p}.name`);
+    if ('blurb' in r) c.copy(r.blurb, `${p}.blurb`);
     if (c.oneOf(r.order, `${p}.order`, ['free', 'last'] as const) && r.order === 'last')
       lastCount++;
     if (c.int(r.battles, `${p}.battles`, 0)) {
@@ -417,9 +423,19 @@ function checkStory(c: Check, text: Obj, regions: Obj): void {
   for (const [id, v] of Object.entries(rt)) {
     const p = `text.regions.${id}`;
     if (!known.has(id)) c.fail(p, `"${id}" is not a region`);
-    const r = c.exact(v, p, ['intro']);
+    const r = c.obj(v, p);
     if (!r) continue;
+    c.keys(r, p, ['intro'], ['boss', 'at']);
     c.copy(r.intro, `${p}.intro`);
+    if ('boss' in r) c.label(r.boss, `${p}.boss`);
+    if ('at' in r) {
+      const at = c.obj(r.at, `${p}.at`);
+      if (at) {
+        c.keys(at, `${p}.at`, ['x', 'y']);
+        c.int(at.x, `${p}.at.x`, 0, 100);
+        c.int(at.y, `${p}.at.y`, 0, 64);
+      }
+    }
     if (typeof r.intro === 'string' && sentences(r.intro) > 2)
       c.fail(`${p}.intro`, 'is more than two sentences');
   }
