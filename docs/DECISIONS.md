@@ -81,3 +81,11 @@ The phone player is the player we design for. A session is one battle.
 - `UnitDef.freezable?: boolean`: an absent value means freezable. The Engine sets `false` (R-11: "can't be frozen"). rules-core reads this flag and never keys on the unit id.
 - `MapDef` gains the optional `enemyPool`, `deck` and `blurb` fields. `enemyPool` and `deck` use the same shape as `BattleSetup`'s overrides, and the content lane's `setupForMap` passes them through. A map overrides its region.
 - The Maelstrom map (`the-eye`, kind `final`) stands in as Reedwater's boss until the Bay region exists (M3).
+
+## D-016 · Audio mixer persistence (2026-12-15, audio lane proposal)
+The audio layer saves its own mixer state (mute and levels) through the engine save store under its own key. `engine.ts` stays unchanged. Audio pauses on `onBackground` once mobile-shell lands. Player-facing mute and volume controls go in the hud's pause panel.
+
+## D-017 · Controller cache and save shape (2026-12-15, controller lane proposals)
+- Controller caches are keyed by the state object's identity, not by `battle.seq` alone, because `seq` repeats after `undoMove` and `rewind`. Architecture §5 is amended to match.
+- The save check is deliberately loose: a version match plus "state is an object". Anything that fails is discarded with a dev warning, and the game never crashes on a bad save.
+- The 200-battle bot soak runs in `pnpm check`, which takes about 20 seconds. If real rules make it slower than 60 seconds, split it into a `pnpm soak` script that the gate runs.
