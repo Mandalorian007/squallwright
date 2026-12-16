@@ -10,6 +10,7 @@ import type { UiIntent } from '../game/view';
 import { createRules } from '../rules';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
+import { firstRunBattle } from '../scenes/flow';
 import {
   bannerSeconds,
   createHud,
@@ -502,6 +503,39 @@ describe('HUD', () => {
     expect(text).toContain('glass mends 1');
     byText('Continue')?.click();
     expect(extras.map((e) => e.kind)).toContain('continue');
+  });
+
+  it('an action that cracks the glass now hollows those marks and says so first (truth6)', () => {
+    const rules = createRules(loadContent());
+    const run = firstRunBattle(rules, 'seed-12');
+    state = rules.applyAction(run, { type: 'confirmDeploy' }).state;
+    make();
+    hud.setForecast(rules.forecastTurn(state));
+    const a = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 6 } as const;
+    hud.setSelection({ unit: 'osric', ability: 'gust' });
+    const p = rules.previewAction(state, a);
+    hud.showPreview(p);
+    const glass = state.battle!.glass;
+    const after = rules.applyAction(state, a).state.battle!.glass;
+    expect(glass - after).toBe(1);
+    expect(q('.sw-read')?.textContent ?? '').toMatch(/^Costs 1 glass now · then /);
+    const pending = root.querySelectorAll('.sw-glass__mark[data-pending]');
+    expect(pending).toHaveLength(1);
+    expect(root.querySelectorAll('.sw-glass__mark[data-on]:not([data-pending])')).toHaveLength(
+      after,
+    );
+    expect(q('.sw-glass__num')?.textContent).toBe(`${after}/${state.battle!.glassMax}`);
+    // The preview goes: the marks are whole again.
+    hud.showPreview(null);
+    expect(root.querySelectorAll('.sw-glass__mark[data-pending]')).toHaveLength(0);
+    expect(q('.sw-glass__num')?.textContent).toBe(`${glass}/${state.battle!.glassMax}`);
+  });
+
+  it('no help line or rail hint under a result panel (truth6)', () => {
+    hud.setHelp('Tap a wright to act');
+    hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
+    expect(q('.sw-read')?.textContent ?? '').not.toContain('Tap a wright');
+    expect(q('.sw-abil__hint')?.hidden).toBe(true);
   });
 
   it('shows the loss panel the same way', () => {
