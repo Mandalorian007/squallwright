@@ -94,3 +94,8 @@ interface TitleOptions { …; onDaily?(): void; dailyLabel?: string | null; onRe
 - **render:** `highlight?(tiles, unit)` on RenderLayer (D-023). The scene already calls it.
 - **daily:** let `mountDailyCard` take `text.daily` words (labels, outcomes, share/copied, streak lines), so the card follows content.
 - **PM:** PD-I1 and PD-I2.
+
+### 2026-12-15 · gate after `git merge main` (051fb8a, with the real board and the hud's Begin and pause)
+- `pnpm check`: 43 files, 397 tests, boundaries and public ok. `pnpm build`: ok; check-dist found no dev routes and Stormwatch off.
+- e2e under the lock: battle, smoke, mobile, daily and daily-play, 43 passed, 0 skipped, 0 flaky (2.0 min).
+- I retook the screenshots on the real board at the four sizes and looked at them. The deploy cue reads in the HUD's help line, and Begin is on the HUD. The daily card fits at 667×375: Continue ends at y 305. The title's Continue / New run / Daily stack fits in portrait.
