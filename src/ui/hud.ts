@@ -33,6 +33,7 @@ import type {
 } from '../rules/types';
 import { setGlyph, weatherGlyph } from './glyphs';
 import { openHowTo } from './howto';
+import { createIdleNudge, type IdleLine, idleLine } from './idle';
 import {
   HUD_FORMS,
   HUD_PLACES,
@@ -350,6 +351,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let armed = false;
   let lastPointer = '';
   let help: string | null = null;
+  /**
+   * The idle nudge (screens2, ui/idle.ts): one plain line, once a battle, when it is the
+   * player's move and nothing has happened for a while. It borrows the help line and the
+   * tutorial's charge outline, and any tap, key or move sends it away.
+   */
+  const idle = createIdleNudge();
+  let idleNudge: IdleLine | null = null;
+  let mouseSeen = false;
   let command: HudCommand | null = null;
   let speed: 1 | 2 = settings.get().speed;
   const saveSpeed = (s: 1 | 2) => {
@@ -410,11 +419,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
 
   // ---- Turn and pause ----
   const turnNum = h('span', { class: 'sw-turn__num' });
+  // A boss battle has no turn limit (rules: turnLimit 0), so its count is a bare number. The
+  // words under it say so: "no limit" (screens2, critic C19).
+  const turnSub = h('span', { class: 'sw-turn__sub', hidden: true }, 'no limit');
   const turnText = h(
     'span',
     { class: 'sw-turn__text' },
     h('span', { class: 'sw-turn__word' }, 'Turn '),
     turnNum,
+    turnSub,
   );
   const pauseBtn = h(
     'button',
@@ -651,7 +664,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     {
       class: 'sw-hb',
       type: 'button',
-      'aria-label': 'Rewind turn (Stillwater): run this turn back',
+      'aria-label': 'Rewind turn: run this turn back',
       on: {
         click: () => {
           disarm();
@@ -1443,7 +1456,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (action) return 'action';
     if (forecast && (armed || endHover)) return 'forecast';
     const quiet = !busy && bannerLeft <= 0;
-    if (help && quiet) return 'help';
+    if ((help || idleNudge) && quiet) return 'help';
     if (forecast && quiet && fcInLine()) return 'forecast';
     return 'none';
   }
@@ -1459,9 +1472,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     } else if (mode === 'forecast' && forecast) {
       lead = forecast.lead ?? '';
       parts = forecast.parts;
-    } else if (mode === 'help' && help) {
-      parts = [{ text: help, tone: 'plain' }];
-      isHelp = true;
+    } else if (mode === 'help') {
+      const line = help ?? idleNudge?.text;
+      if (line) {
+        parts = [{ text: line, tone: 'plain' }];
+        isHelp = true;
+      }
     }
     flag(readout, 'more', isHelp && helpMore);
     const key = `${lead}|${isHelp}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
@@ -1485,6 +1501,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const b = battle();
     if (!b) return;
     text(turnNum, turnNumber(turnLabel(b)));
+    show(turnSub, b.turnLimit === 0);
+    attr(
+      turnText,
+      'title',
+      b.turnLimit === 0
+        ? 'No turn limit: the battle lasts until the boss falls.'
+        : `Hold out until turn ${b.turnLimit} ends.`,
+    );
     renderAlmanac(b);
     renderGlass(b);
     renderUnits(b);
@@ -1519,7 +1543,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function highlightTarget(part: HudPart | null): HTMLElement | null {
     switch (part) {
       case null:
-        return null;
+        // No tutorial highlight: the idle nudge, while it shows, points at what it names.
+        if (!idleNudge || readMode() !== 'help') return null;
+        return idleNudge.part === 'endTurn' ? endBtn : units;
       case 'almanac':
         return almanac;
       case 'glass':
@@ -1810,7 +1836,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     text(bannerTitle, words.title);
     const t = b ? turnLabel({ turn: step.turn, turnLimit: b.turnLimit }) : `Turn ${step.turn}`;
-    text(bannerNote, step.step === 'player' ? `${t} · ${words.note}` : words.note);
+    // A boss battle's count has no "/ 5": say why, once a turn, in the banner.
+    const open = b?.turnLimit === 0 ? ', no turn limit' : '';
+    text(bannerNote, step.step === 'player' ? `${t}${open} · ${words.note}` : words.note);
     attr(banner, 'data-step', step.step);
     flag(banner, 'on', true);
     bannerLeft = bannerSeconds(step.step, speed);
@@ -1825,9 +1853,42 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
 
   placeFloats();
 
+  // ---- Idle nudge ----
+  /** The player's move, a quiet board, nothing chosen and the tutorial not pointing. */
+  function idleWaiting(): boolean {
+    return (
+      game?.battle?.phase === 'player' &&
+      !busy &&
+      bannerLeft <= 0 &&
+      panel === null &&
+      // A prompt line may be up (input2's "Tap a wright…"); a tutorial note or highlight may not.
+      (help === null || !helpMore) &&
+      hlPart === null &&
+      action === null &&
+      sel.unit === null &&
+      !armed &&
+      !endHover
+    );
+  }
+  /** Something happened: the wait starts again, and a nudge that is up goes away. */
+  function wake(): void {
+    idle.poke();
+    if (!idleNudge) return;
+    idleNudge = null;
+    render();
+  }
+  const doc = floatHost.ownerDocument;
+  const onAnyInput = (e: Event): void => {
+    if (e.type === 'pointerdown') mouseSeen = (e as PointerEvent).pointerType === 'mouse';
+    wake();
+  };
+  doc.addEventListener('pointerdown', onAnyInput, true);
+  doc.addEventListener('keydown', onAnyInput, true);
+
   const layer: HudLayer = {
     sync(state) {
       game = state;
+      wake();
       glassShown = -1;
       const b = state.battle;
       if (b && armed && b.phase !== 'player') armed = false;
@@ -1878,7 +1939,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             result = { outcome: e.type === 'battleWon' ? 'won' : 'lost', reason: e.reason };
             break;
           case 'rewind':
-            ui.toasts.show('Stillwater: the turn runs back.', { duration: 2200 });
+            ui.toasts.show('Rewind turn: the turn runs back.', { duration: 2200 });
             break;
           default:
             break;
@@ -1893,10 +1954,19 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         bannerLeft -= dt;
         if (bannerLeft <= 0) hideBanner();
       }
+      if (!idle.spent && idle.tick(dt, idleWaiting())) {
+        const b = game?.battle;
+        if (b) {
+          idleNudge = idleLine(b, mouseSeen);
+          render();
+        }
+      }
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      doc.removeEventListener('pointerdown', onAnyInput, true);
+      doc.removeEventListener('keydown', onAnyInput, true);
       closePanel();
       offLayout();
       layout.batch(() => {
@@ -1919,6 +1989,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return () => extraSubs.delete(fn);
     },
     setSelection(s) {
+      if (s.unit !== sel.unit || s.ability !== sel.ability) wake();
       sel = { unit: s.unit, ability: s.ability };
       // The player has started their move: "Your move" has done its job.
       if (s.unit && bannerLeft > 0 && banner.getAttribute('data-step') === 'player') hideBanner();
@@ -1945,6 +2016,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
     },
     setBusy(on) {
+      if (on) wake();
       busy = on;
       if (on) {
         armed = false;
@@ -1955,6 +2027,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     },
     inspect,
     setHelp(t, more = false) {
+      if (t !== null && t !== help) wake();
       help = t;
       helpMore = more && t !== null;
       // A line that arrives under "Your move" takes its place at once (critic C6).

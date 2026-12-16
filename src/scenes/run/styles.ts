@@ -170,11 +170,15 @@ const CSS = `
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: clamp(12px, 2.6vmin, 16px);
-  color: ${MUTED};
-  white-space: nowrap;
+  font-size: clamp(13px, 2.8vmin, 17px);
+  line-height: 1.25;
+  color: var(--sw-bone);
+  text-align: right;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .sw-run .sw-btn { flex: none; min-width: 140px; padding: 0 22px; font-size: clamp(18px, 3.6vmin, 26px); }
 .sw-run .sw-btn:disabled {
@@ -470,7 +474,7 @@ const CSS = `
   .sw-run__shophead { flex-direction: column; gap: 2px; }
   .sw-run__totals { grid-template-columns: repeat(2, minmax(0, auto)); }
   .sw-run__foot { flex-wrap: wrap; }
-  .sw-run__next { flex-basis: 100%; white-space: normal; }
+  .sw-run__next { flex-basis: 100%; -webkit-line-clamp: 3; }
 }
 /* A short landscape phone: tighten so everything fits in one screen. */
 @media (orientation: landscape) and (max-height: 430px) {
@@ -480,7 +484,7 @@ const CSS = `
   .sw-run__deck .sw-run__cname { grid-column: 2; grid-row: 1; font-size: 12px; white-space: nowrap; }
   .sw-run__deck .sw-run__count { grid-column: 3; grid-row: 1; }
   .sw-run__deck .sw-run__card .sw-glyph { width: 16px; height: 16px; }
-  .sw-run__shophead .sw-run__p { display: none; }
+  .sw-run__shophead .sw-run__p { font-size: 13px; min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
