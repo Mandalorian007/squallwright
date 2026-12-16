@@ -228,6 +228,16 @@ const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
   forecast: 'forecast',
 };
 
+/** A touch screen is present: the help lines say "tap" even before the first touch. */
+const COARSE =
+  typeof matchMedia === 'function' &&
+  (matchMedia('(any-pointer: coarse)').matches || matchMedia('(hover: none)').matches);
+
+/** "Tap a wright" for a finger, "Click a wright" for a mouse. */
+export function forMouse(line: string): string {
+  return line.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click');
+}
+
 export function tutorialText(
   words: Readonly<Record<string, string>> | undefined,
 ): Partial<Record<CueId, string>> {
@@ -388,12 +398,17 @@ export function createBattleScene(
 
   /** One line of help at most (D-014): what the next tap does, while something waits on it. */
   function showHelp() {
+    const waits = rewindArmed || (sel.armed && lastDevice !== 'mouse');
+    const line = rewindArmed
+      ? 'Tap Rewind turn again to run the turn back.'
+      : sel.armed && lastDevice !== 'mouse'
+        ? 'Tap again to confirm.'
+        : (cue?.text ?? (state().battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : null));
     ui.setHelp(
-      rewindArmed
-        ? 'Tap Stillwater again to run the turn back.'
-        : sel.armed && lastDevice !== 'mouse'
-          ? 'Tap again to confirm.'
-          : (cue?.text ?? (state().battle?.phase === 'deploy' && !opts.bot ? DEPLOY_HELP : null)),
+      // A mouse player clicks (critic C16): the lines are written for a finger.
+      line && lastDevice === 'mouse' && !COARSE ? forMouse(line) : line,
+      // A tutorial note goes on a tap: the line says so ("Next").
+      !waits && cue?.dismiss === 'onTap',
     );
   }
 
