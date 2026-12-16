@@ -204,18 +204,18 @@ const sit1: Situation = {
   id: 1,
   name: 'Block the surface',
   appendix: 'A',
-  map: map('1', ['gggggg', 'gggggg', 'gggggg', 'gggggg', 'gghggg', 'gggggg'], 'battle', 5),
+  map: map('1', ['ggggrg', 'gggggg', 'gggggg', 'gggggg', 'gghggg', 'gggggg'], 'battle', 5),
   turn: 1,
   glass: 7,
-  // The shellback K (full 3 HP, armor 1) can't be killed this turn by any line (tune10 searched
-  // every turn), so the shore stays held and the marks still matter: an empty shore would win at
+  // The shellback K (full 3 HP, armor 1) behind the rock at (4,0) can't be killed this turn by any
+  // line (tune10 searched every turn), so the shore stays held and the marks still matter: an empty shore would win at
   // once and wash them out (R-12.3).
   units: [
     S(2, 0),
     G(3, 2),
     F(0, 2),
     beetle('B', 2, 3, melee(0, 1)),
-    { id: 'K', def: 'shellback', x: 5, y: 5, intent: null },
+    { id: 'K', def: 'shellback', x: 5, y: 0, intent: null },
   ],
   spawns: [
     { x: 4, y: 1, def: 'beetle', hidden: false },

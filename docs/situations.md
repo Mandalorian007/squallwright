@@ -32,17 +32,17 @@ Nine turns from across a run, cut down to 6×6 boards, plus four region-boss tur
 ### 1. Block the surface (Tempo · spawns)
 Turn 1 / 5 · glass 7 · Almanac: Calm · spawn marks at (4,1), (1,1)
 
-Two Drowned will surface on the marked tiles at the end of this turn. A wright standing on a mark blocks it but takes 1 damage. One beetle is already aimed at a house, and a shellback, too tough to kill this turn, waits in the far corner.
+Two Drowned will surface on the marked tiles at the end of this turn. A wright standing on a mark blocks it but takes 1 damage. One beetle is already aimed at a house, and a shellback, too tough to kill this turn, waits in the corner behind a rock.
 
 ```
-gggggg
+ggggrg
 gggggg
 gggggg
 gggggg
 gghggg
 gggggg
 ```
-Units: S(2,0) · G(3,2) · F(0,2) · beetle B(2,3) 2HP m:(0,1) · shellback K(5,5) 3HP armor 1, no intent yet · pending spawns N1 beetle (4,1), N2 beetle (1,1)
+Units: S(2,0) · G(3,2) · F(0,2) · beetle B(2,3) 2HP m:(0,1) · shellback K(5,0) 3HP armor 1, no intent yet · pending spawns N1 beetle (4,1), N2 beetle (1,1)
 
 | Line | Rating | Plays | Result |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Units: S(2,0) · G(3,2) · F(0,2) · beetle B(2,3) 2HP m:(0,1) · shellback K(5,
 
 *Changes for every-wright-kills (squad8):* the best line ended in a win (shore cleared) after the surface step, since no Drowned and no mark was left. Ratings unchanged.
 
-*Changes for the shore-clear win (tune10):* an empty shore now wins the moment the last Drowned dies, and pending marks wash out. On the old board, bolting the beetle won at once and the marks never mattered, so the board gained the shellback K. No line can kill it this turn (every reachable turn was searched: a full shellback with armor takes at most 2 from any one wright, and nobody who can reach it can also finish it), so the shore stays held and the marks still surface. The best line no longer wins the battle; it leaves one Drowned instead of three. Ratings unchanged. A sharper best line also exists: Wren steps to (2,1) and bolts B, Osric steps to (5,1) and drafts her onto the mark at (4,1), Hesper steps to (1,1) and rimes Wren, who is frozen and blocks for nothing. That is 1 kill, no glass and 1 wright damage.
+*Changes for the shore-clear win (tune10):* an empty shore now wins the moment the last Drowned dies, and pending marks wash out. On the old board, bolting the beetle won at once and the marks never mattered, so the board gained the shellback K in the top-right corner and a rock at (4,0) that shields it from a frost down the top row. No line can kill it this turn (every reachable turn was searched: Hesper can't reach a line to it, and Wren and Osric together do at most 2 to an armored, braced shellback), so the shore stays held and the marks still surface. The best line no longer wins the battle; it leaves one Drowned instead of three. Ratings unchanged. A sharper best line also exists: Wren steps to (2,1) and bolts B, Osric steps to (5,1) and drafts her onto the mark at (4,1), Hesper steps to (1,1) and rimes Wren, who is frozen and blocks for nothing. That is 1 kill, no glass and 1 wright damage.
 
 ---
 

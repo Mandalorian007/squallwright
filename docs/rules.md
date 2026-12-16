@@ -867,7 +867,7 @@ mark and needs no End turn.
 
 ### A. Situation 1 — Block the surface (turn 1/5, glass 7, Calm, marks (4,1) and (1,1))
 
-Board: house (2,4). B beetle (2,3) 2 HP, melee (0,+1) → (2,4) house. K shellback (5,5) 3 HP, armor 1,
+Board: house (2,4), rock (4,0). B beetle (2,3) 2 HP, melee (0,+1) → (2,4) house. K shellback (5,0) 3 HP, armor 1,
 no intent (it can't be killed this turn by any line, so the shore stays held and the marks matter).
 
 - **Kill the beetle (ok).** S at (2,0) bolts (2,3): 3 S, ground → hits B for 2 → B dies (kill 1).

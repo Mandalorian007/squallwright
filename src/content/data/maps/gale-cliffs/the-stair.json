@@ -79,9 +79,14 @@
       "def": "spitter",
       "x": 4,
       "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 5,
+      "y": 1
     }
   ],
-  "spawnSchedule": [0, 1, 0, 0],
+  "spawnSchedule": [0, 0, 1, 0],
   "turnLimit": 5,
   "blurb": "Two narrow stairs cross the gorge. Whatever is pushed sideways on a stair falls.",
   "teaches": "A gorge with two one-tile crossings. The Drowned queue on the stairs, so a sideways Gust, Draft or wind drops them; spitters lob across the gap instead."
