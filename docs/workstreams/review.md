@@ -141,3 +141,11 @@ iceHolds?: true;
 | Full run, real route | 49% | Inside the 45-65% target. Of the 153 runs lost: 79 at a boss, 70 at a regular battle, 4 at the final. |
 
 The bot does not plan around the song (it does not step off water on an even turn), so a player who reads the telegraph will lose fewer turns to it than these numbers do.
+
+### Gate (round 2)
+
+- `git merge main` (c20b904) into `ws/review`, then:
+- `pnpm check`: pass (65 test files, 648 tests; boundaries and check-public ok).
+- `pnpm build`: pass (check-dist ok).
+- e2e under the lock, `NODE_ENV=development`: `runwire.spec.ts`, `run-flow.spec.ts`, `battle.spec.ts`: 36 passed, none skipped or flaky. The new runwire test was also run once with the F3 fix removed and failed there (Continue still offered).
+- Not verified in a browser by hand: the new inspect-panel line and the singer's intent line (unit-tested for the words, not looked at on screen).
