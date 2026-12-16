@@ -233,3 +233,8 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   (5) The select zoom is capped on both axes and never crops the board.
   (6) Board4's damage numbers sit above the health plate, never beside it.
 - **Units (units3):** a unit hidden behind something shows through as a matte half-tone silhouette with a 2 px rim in its identity colour (wright coat colours, bone for the Drowned). It is drawn per pixel only where it is hidden and never glows (`UnitModels.xray`, `setXray`). It costs about 0.1–0.2 ms GPU in battle. `setFade(id, alpha)` ghosts occluded units from a preallocated blended batch, and faded units are left out of the x-ray. Singers are bulked for phone legibility at the same height. Joint transforms read from arrays, so there is no boxing in the animation hot path. Known gaps, accepted for now: no rim where a wide unit hides behind a slim one, and a wright behind a wright dithers on the nearer one.
+- **Gate and e2e lock (gatespeed):**
+  - The machine-wide e2e lock is a priority queue: main-checkout runs are high, `tests/perf` runs are low (they count as normal after 15 minutes), and the rest are normal; set `E2E_LOCK_PRIORITY` to override. `status` shows the queue.
+  - Two named functional-spec runs may share the machine. Timing specs (perf, music, a11y, fps, frame, timing, soak), whole suites, the gate and other games' holders run alone. `E2E_LOCK_SLOTS=1` turns sharing off.
+  - The gate runs the check beside the e2e at lower priority, reuses the build, uses 3 Playwright workers and leaves screenshots off.
+  - The a11y flash-rate test reads each frame in the frame that drew it.
