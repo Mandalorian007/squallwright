@@ -195,3 +195,8 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - PD-RW1: the tutorial teaches the run's first battle, whatever map it drew.
   - PD-RW2: reaching an end screen empties the save.
   - Old M1 single-battle saves play out and then return to the title; they are not migrated.
+- **Rules doc pass (rulesdoc):**
+  - docs/rules.md, architecture.md and situations.md now follow the code, with the region bosses at R-11.7–R-11.7f.
+  - The Frost card has no boss exception. It can ice a singer's pool and freeze the singer. The card is shown a turn ahead, so this is a tool for the player, and it stays.
+  - The unspent charge core after the final is harmless and stays.
+  - `check-boundaries.mjs` gets a named exemption for sw.ts's `fetch` (open request).
