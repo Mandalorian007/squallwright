@@ -74,6 +74,54 @@ describe('HUD', () => {
     expect(intents.map((i) => i.kind)).toContain('endTurn');
   });
 
+  it('End turn is named for what it does when it reads Confirm or Skip', () => {
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    expect(end?.getAttribute('aria-label')).toBeNull();
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(end?.textContent).toContain('Confirm');
+    expect(end?.getAttribute('aria-label')).toBe('Confirm end turn');
+    hud.setBusy(true);
+    expect(end?.getAttribute('aria-label')).toBe('Skip the playback');
+    hud.setBusy(false);
+    hud.sync(state);
+    expect(end?.getAttribute('aria-label')).toBeNull();
+  });
+
+  it('inspecting a boss shows its health pips, wounded line, tags and next attack', () => {
+    const b = battleOf({
+      ...SITUATIONS[4]!,
+      units: [
+        { id: 'w', def: 'wren', x: 0, y: 7 },
+        {
+          id: 'a',
+          def: 'anchor',
+          x: 4,
+          y: 4,
+          hp: 8,
+          intent: { kind: 'line', dir: 'N', length: 4, damage: 1, dig: false, drag: 3, both: true },
+        },
+      ],
+    } as (typeof SITUATIONS)[number]);
+    const s: GameState = { ...state, battle: b };
+    hud.sync(s);
+    hud.inspect({ kind: 'unit', unit: 'a', x: 4, y: 4 }, s);
+    expect(q('.sw-insp__meta')?.textContent).toContain('Boss · 8 / 16 health · wounded');
+    const hp = q('.sw-insp__hp');
+    expect(hp?.hidden).toBe(false);
+    expect(hp?.getAttribute('aria-valuenow')).toBe('8');
+    expect(hp?.hasAttribute('data-wounded')).toBe(true);
+    expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(16);
+    const tags = [...document.querySelectorAll('.sw-insp__tag')].map((t) => t.textContent);
+    expect(tags).toEqual(['Wounded', 'Chain', 'Never moves']);
+    expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/half health/);
+    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(/^Chain north: .* Chain south: /);
+    expect(document.body.textContent).toContain('It can’t be frozen.');
+    hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
+    expect(q('.sw-insp__hp')?.hidden).toBe(true);
+    expect(q('.sw-insp__tags')?.hidden).toBe(true);
+  });
+
   it('in deploy, End turn reads Begin and confirms in one tap', () => {
     const b = state.battle;
     if (!b) throw new Error('no battle');
