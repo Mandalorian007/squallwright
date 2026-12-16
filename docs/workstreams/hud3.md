@@ -59,7 +59,7 @@ Gate: `pnpm check`, `pnpm build`, and the battle, smoke, mobile, daily-play, hud
 - `mountDailyCard(…, { words? })` and `streakLine(words, streaks, attempts)`.
 - New DOM: `.sw-abil__head` and `.sw-read__line`. Note: `.sw-abil__cancel` is no longer full width.
 
-**Verified:** see the gate numbers below; screenshots read at all four viewports.
+**Verified:** on the merge of main e438ecb: `pnpm check` (537 unit tests), `pnpm build`, and e2e battle, smoke, mobile, daily-play, hud, hud-bounds, a11y and board, 61 passed, 0 failed, 0 skipped. Screenshots read at all four viewports.
 **Assumed:** that "Copy" over "Copy result" is acceptable copy. It is the content lane's call; the key is theirs to reword if the layout allows.
 
 **Requests**
