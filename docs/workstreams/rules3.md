@@ -70,7 +70,7 @@ You are the rules3 lane of Stormwright.
 
 ### How to see it
 
-`pnpm exec vitest run src/rules/situations` (69 tests). Read rules.md R-11.3b, R-11.7e, R-14.4,
+`pnpm exec vitest run src/rules/situations` (68 tests). Read rules.md R-11.3b, R-11.7e, R-14.4,
 R-14.6, appendices J, K, M; architecture.md §1, §2, §8, §9, §11, §12.
 
 ### Contracts
@@ -104,12 +104,29 @@ Edited under the brief's delegation: `docs/rules.md`, `docs/architecture.md`, co
 
 ### Open issues
 
-- The board and the words don't yet tell the truth about the bosses on this branch:
-  `src/render/overlays.ts` draws only `dir`'s end of a two-way chain, as all `length` tiles;
-  `src/ui/words.ts` says "Hits the 4 tiles east of it for 1"; the frost song reads as a flood; and
-  `src/game/tutorial/cues.ts:intentTiles` has the same one-way line. board3 and hud4 carry the
-  first three. Repro: `?situation=` doesn't reach 104, so open the blowhole boss and compare the
-  telegraph with `forecast()`.
+- The board doesn't yet tell the truth about the bosses on this branch: `src/render/overlays.ts`
+  draws only `dir`'s end of a two-way chain, as all `length` tiles, and the frost song as a flood.
+  board3 carries both. `src/game/tutorial/cues.ts:intentTiles` has the same one-way line. The words
+  are right since hud4 merged (`src/ui/words.ts:chainOutcomes`). Repro: open the blowhole boss and
+  compare the telegraph with `forecast()`.
+- **PM rulings folded in after the first hand-back note** (coordinator message):
+  - The song-frozen wright (R-11.7f, R-8.2) is written as the ruling. The code on this branch
+    still thaws every frozen unit at round end (`battle.ts:endTurn`), so the song's freeze lasts
+    no player turn. Repro: `bosses.test.ts`-style battle, singer with
+    `{ kind: 'flood', x, y, frost: true }`, a wright on water in the 2×2, `endTurn`: the events
+    hold `freeze` and then `thaw` (cause `roundEnd`) for that wright in the same action. The
+    review lane closes it. The ruling says "thaws at the end of that turn"; rules.md repeats those
+    words, and the review lane's code decides whether that is the end of the player phase or that
+    round's end.
+  - "The chain flies over terrain" is in R-11.7e and matches `bosses.ts:chainCatch`.
+  - The `attack` event of a two-way chain lists both lanes (R-11.7e), matching
+    `drowned.ts:attackUnit`.
+  - "A run's save slot empties as soon as the run is won or lost" is in architecture §7. One gap
+    against the words "as soon as": the battle's last action writes the finished run to the slot,
+    and it is discarded only when the run scene opens on it (`src/main.ts:toRun`). Close the tab
+    on the battle's result panel and the slot still holds the finished run; the next Continue
+    opens the end screen and empties it then. Fixing it means the battle scene (or the controller)
+    discarding on `runOver`; not a docs change.
 - `retainedCore` is still exported from `src/fx/index.ts` (line 65), used there and by
   `src/fx/dev/standin.ts`. `RenderLayer.core` replaced it (D-021). Not edited.
 

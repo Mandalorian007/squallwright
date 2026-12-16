@@ -224,6 +224,10 @@ const EMPTY_STATE: GameState;     // { version: 1, run: null, battle: null }
   added that way, and a save without them plays as before.
 - `resume` checks only the outline of a saved state (`looksLikeState`): the version, and that `run`
   and `battle` are objects or null. A save that fails it is discarded (`invalid`).
+- **A finished run leaves the slot empty** (PM ruling). When a run is won or lost, its end screen
+  is the last of it: `src/main.ts` discards the slot as the run scene opens on that state
+  (`runOver`), and that scene's controller gets no save, so nothing writes it back. A discarded
+  slot holds `{ state: null }`, which reads as no run (D-018): the title shows no Continue.
 - The Daily Squall has no run save. Its record (`DailyRecord { version: 1; days }`, one `DailyDay`
   per UTC date) lives in the `daily` slot.
 - The golden RNG stream is part of the save contract: changing `rng.ts` output invalidates saves

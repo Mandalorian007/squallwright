@@ -258,6 +258,7 @@ Engine and the Anchor) is never frozen by any of the three (`state.ts:canFreeze`
 
 **R-8.2 Thaw.** All frozen units thaw at **round end** (after surfacing). So a freeze in your turn or in
 the weather step lasts through that turn's Drowned attacks. Shatter thaws on the hit that shatters.
+The one exception is a wright frozen by the Choir's song, who stays frozen a turn longer (R-11.7f).
 
 **R-8.3 Freezing a wright** is legal: it shields that wright through the Drowned step but it can't act
 or move for the rest of your turn.
@@ -534,7 +535,8 @@ it attacks every turn.
   `dir` edge and the second from the opposite edge (R-11.7c), `length` tiles each way: along the
   footprint's top row for `E`, its left column for `N`.
 - **The catch.** Each end **catches the first unit (not the Anchor) or house** along its tiles.
-  Terrain doesn't stop it, chasm included, and the tiles beyond the catch are untouched.
+  The chain flies over terrain (PM ruling): rock, mountain, water, ice and chasm don't stop it or
+  shorten it. The tiles beyond the catch are untouched.
 - **A caught house** is a house hit (cause `attack`).
 - **A caught unit** first takes the **bite**: the line's damage (1) as ordinary attack damage
   (R-5), so armor reduces it and a frozen unit takes 0. If it is still alive it is then **dragged**:
@@ -546,6 +548,9 @@ it attacks every turn.
 - **Order.** `dir`'s end resolves completely first (bite, drag, bumps, falls, deaths), then the
   opposite end, whose catch is read from the board as the first end left it. If the Anchor died
   during the first end (a bump), the second isn't thrown.
+- **The `attack` event** is emitted once, before either end resolves. Its `tiles` list both lanes
+  (`dir`'s tiles, then the opposite's), also when the second end then doesn't fire. So the event
+  matches the telegraph, and what each end did is read from the events after it.
 - **Wounded** (R-11.7a, at 8 HP or less): the drag is 3. The bite and the length don't change.
 - **AI** (R-11.4 step 3). Only the catch counts: none 0, a house +10, a wright +6, anything else
   −10. The option's value is the sum over its two ends.
@@ -569,6 +574,12 @@ already frozen freezes (`freeze`, cause frost). Houses and dry ground are untouc
 frost song scores +1 per water tile not under a boss, +2 per wright on water (0 on dry ground) and −10
 per other Drowned in the 2×2. The singers stand in the pool and conduct (R-11.7b), so one Bolt can
 link them. (`bosses.ts:singsFrost`, `bosses.ts:frostValue`, `bosses.ts:frostSong`)
+
+**A wright frozen by the song** (PM ruling; the review lane is implementing it). The song lands in
+the Drowned step, so a thaw at that same round end (R-8.2) would make it nothing. Instead a wright
+the song freezes **stays frozen through the next player turn**: it can't move or act, it stays
+shielded as any frozen unit is (R-8.1), and it thaws at the end of that turn. Until the review
+lane merges, the code still thaws it at the round end the song lands in (`battle.ts:endTurn`).
 
 Note: the song spares water under a boss; the weather's Frost card (R-9.1) does not, so a Frost card
 can freeze a singer's pool and the singer on it.
