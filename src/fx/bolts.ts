@@ -1,12 +1,13 @@
 /**
  * Sky-to-ground strikes: a small pool of the engine's `Lightning` (one bolt each), so a squall
  * line or the Engine's waking can strike several tiles at once. Each strike also leaves a charge
- * light on the ground that dies with the bolt. The strongest flash lights the whole island
- * through the light mix (ambient and sun lifted, as in the render spike).
+ * light on the ground that dies with the bolt. The sky flash goes through the shared governor
+ * (flash.ts): the engine's own `Lightning.flash` flickers (`cos 40a`) and is never read.
  */
 import { Lightning } from '@thunderclap-engine/engine/fx/weather';
 import type { RenderCore } from '@thunderclap-engine/engine/render';
 import { C } from './color';
+import type { Flash } from './flash';
 
 const POOL = 4;
 /** Bolt colour: charge pushed far over the bloom threshold (render spike). */
@@ -18,8 +19,10 @@ export class Bolts {
   private readonly age = new Float32Array(POOL).fill(99);
   private next = 0;
   private seed = 1;
+  private readonly sky: Flash;
 
-  constructor(core: RenderCore) {
+  constructor(core: RenderCore, sky: Flash) {
+    this.sky = sky;
     const c = C.charge;
     for (let i = 0; i < POOL; i++) {
       this.pool.push(
@@ -44,6 +47,7 @@ export class Bolts {
     this.at[i * 3 + 1] = y;
     this.at[i * 3 + 2] = z;
     this.age[i] = 0;
+    this.sky.trigger(1);
   }
 
   clear(): void {
@@ -60,17 +64,13 @@ export class Bolts {
     }
   }
 
-  /** The strongest sky flash this frame (0..1). */
-  get flash(): number {
-    let f = 0;
-    for (const b of this.pool) if (b.flash > f) f = b.flash;
-    return f;
-  }
-
-  /** Ground glow of bolt i (0 when spent) and where it is; for the light mix. */
+  /**
+   * Ground glow of bolt i (0 when spent); for the light mix. It follows the governed sky flash,
+   * so a strike inside the flash gap lights the ground no brighter than the flash already is
+   * (no local re-flash).
+   */
   glow(i: number): number {
-    const a = this.age[i]!;
-    return a < 0.6 ? (1 - a / 0.6) ** 2 : 0;
+    return this.age[i]! < 0.6 ? this.sky.value : 0;
   }
 
   x(i: number): number {

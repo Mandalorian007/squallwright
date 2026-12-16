@@ -18,6 +18,7 @@ import {
   type RenderCore,
   type Renderer,
 } from '@thunderclap-engine/engine/render';
+import { motionScale, onReducedMotion } from '../game/a11y';
 import type { CreateFx, FxLayer, RenderLayer } from '../game/view';
 import type { BattleState, Coord, Dir, GameEvent, GameState, Unit } from '../rules/types';
 import { Arcs } from './arcs';
@@ -26,6 +27,7 @@ import { effectScale, readView, scaled } from './budget';
 import { C, type Rgb } from './color';
 import { Batch } from './draw';
 import { groupDuration } from './durations';
+import { Flash } from './flash';
 import { Jitter } from './jitter';
 import { LightMix } from './lights';
 import { Overlays } from './overlays';
@@ -52,7 +54,12 @@ export interface FxDebug {
   forceScale(k: number | null): void;
   /** Live counts, for the budget probe. */
   stats(): { particles: number; arcs: number; glow: number; soft: number; sheen: number };
+  /** The sky-flash governor's onsets so far (a11y). */
+  flashes(): number;
 }
+
+/** Frames the layer draws its warm-up instances for after it is made or `warm()` is called. */
+const WARM_FRAMES = 3;
 
 /** The renderer's retained core; made once if the board has not made it yet. */
 export function retainedCore(renderer: Renderer): RenderCore {
@@ -65,13 +72,22 @@ export const createFx: CreateFx = (ctx, render) => createFxLayer(ctx, render);
 export function createFxLayer(
   ctx: Parameters<CreateFx>[0],
   render: RenderLayer,
-): FxLayer & { debug: FxDebug } {
+): FxLayer & { debug: FxDebug; warm(): void } {
   const renderer = ctx.renderer;
   // C11 types `render.core` as the stack Scene; the drawables need the renderer's RenderCore.
   const core = retainedCore(renderer);
   const space = new BoardSpace(render as unknown as BoardHeights);
-  const storm = new Storm(core, renderer);
-  const bolts = new Bolts(core);
+  // One governor for all sky light (WCAG 2.3.1): bolts, the Engine and sheet lightning.
+  const sky = new Flash();
+  const storm = new Storm(core, renderer, sky);
+  const bolts = new Bolts(core, sky);
+  // Reduced motion: the flash at half strength, sheet lightning at 0.3 (a11y R2).
+  const motion = () => {
+    sky.scale = motionScale(0.5);
+    storm.sheetScale = motionScale(0.6);
+  };
+  motion();
+  const offMotion = onReducedMotion(motion);
   const arcs = new Arcs();
   const overlays = new Overlays(space);
   const mix = new LightMix();
@@ -101,6 +117,20 @@ export function createFxLayer(
   const glow = new Batch(renderer, cube, glowMat, 1400);
   const soft = new Batch(renderer, cube, softMat, 1400);
   const sheen = new Batch(renderer, cube, sheenMat, 600);
+
+  /**
+   * Pre-warm (perf lane: 142–167 ms first-strike stalls). A pipeline is compiled at its first
+   * draw, and fx's three batches are empty until the first effect, so the first bolt paid for
+   * all three mid-play. For the first frames after load each batch draws one zero-size,
+   * transparent instance: the pipelines compile behind the battle's load, and nothing shows.
+   * The engine's own `Lightning` and `Weather` are warmed by the render core.
+   */
+  let warmFrames = WARM_FRAMES;
+  const warmBatch = (b: Batch) => {
+    const v = b.v;
+    v.fill(0);
+    b.box();
+  };
 
   let forced: number | null = null;
   let scale = 1;
@@ -730,7 +760,12 @@ export function createFxLayer(
     for (const u of b.units) units.set(u.id, u);
   }
 
-  const layer: FxLayer & { debug: FxDebug } = {
+  const layer: FxLayer & { debug: FxDebug; warm(): void } = {
+    /** Draw the warm-up instances again for a few frames (a new device, a scene re-entry). */
+    warm() {
+      warmFrames = WARM_FRAMES;
+    },
+
     sync(state: GameState) {
       const b = state.battle;
       cues.length = 0;
@@ -761,6 +796,7 @@ export function createFxLayer(
 
     update(dt: number) {
       clock += dt;
+      sky.update(dt);
       let i = 0;
       while (i < cues.length) {
         const c = cues[i]!;
@@ -783,10 +819,12 @@ export function createFxLayer(
 
     render(frame: Frame) {
       // Lights: the board's, flashed by the sky, plus fx's charge lights.
-      mix.flash = Math.max(bolts.flash, storm.sheet);
+      mix.flash = sky.value;
       mix.gloom = -0.6 * Math.sin(Math.min(1, clearing) * Math.PI);
       mix.begin(frame.lights);
-      const [cr, cg, cb] = C.charge;
+      const cr = C.charge[0];
+      const cg = C.charge[1];
+      const cb = C.charge[2];
       for (let i = 0; i < bolts.size; i++) {
         const g = bolts.glow(i);
         if (g > 0.01)
@@ -817,6 +855,12 @@ export function createFxLayer(
       overlays.render(glow, soft, sheen);
       arcs.render(glow);
       particles.render(glow, soft);
+      if (warmFrames > 0) {
+        warmFrames--;
+        warmBatch(glow);
+        warmBatch(soft);
+        warmBatch(sheen);
+      }
       sheen.draw(frame);
       glow.draw(frame);
       soft.draw(frame);
@@ -824,6 +868,7 @@ export function createFxLayer(
 
     dispose() {
       removeEventListener('resize', rescale);
+      offMotion();
       cues.length = 0;
       storm.destroy();
       bolts.destroy();
@@ -848,6 +893,7 @@ export function createFxLayer(
         soft: soft.count,
         sheen: sheen.count,
       }),
+      flashes: () => sky.onsets,
     },
   };
   return layer;
