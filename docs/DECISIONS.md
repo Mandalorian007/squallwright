@@ -238,3 +238,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - Two named functional-spec runs may share the machine. Timing specs (perf, music, a11y, fps, frame, timing, soak), whole suites, the gate and other games' holders run alone. `E2E_LOCK_SLOTS=1` turns sharing off.
   - The gate runs the check beside the e2e at lower priority, reuses the build, uses 3 Playwright workers and leaves screenshots off.
   - The a11y flash-rate test reads each frame in the frame that drew it.
+- **Board space (board5):**
+  - Phone landscape has no rails and no top band. Every widget has a rect from `landscapeRects` in the board's empty corners, and the camera fits the board's real outline against those keepouts (`fitFrame`).
+  - Landscape tiles are now capped by screen height at the 30° pitch: 844×390 gives a 72.9 px tile, up from 56 before readout. Lowering the pitch or cutting far-corner headroom is held until the user's next playtest.
+  - A touch select frames the wright and its lit tiles at up to 1.5× only where a zoom-1 tile is under 56 px, which today means phone portrait. A lit tile never leaves the screen, and the zoom eases out when the selection drops. This reverses input3's "portrait never zooms on select".
