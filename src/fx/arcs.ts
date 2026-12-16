@@ -89,9 +89,9 @@ export class Arcs {
     if (t < 0) return 0;
     const k = t / life;
     if (k >= 1) return 0;
-    const head = t < 0.1 ? 1 : (1 - k) * (1 - k);
-    const flicker = 0.75 + 0.25 * Math.sin(t * 90);
-    return head * flicker;
+    // A smooth fade, no brightness flicker (WCAG 2.3.1, fx2): the crackle is in the shape
+    // (`rejag`), which moves the light about without flashing it.
+    return t < 0.1 ? 1 : (1 - k) * (1 - k);
   }
 
   update(dt: number): void {

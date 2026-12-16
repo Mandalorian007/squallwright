@@ -27,7 +27,7 @@ import { effectScale, readView, scaled } from './budget';
 import { C, type Rgb } from './color';
 import { Batch } from './draw';
 import { groupDuration } from './durations';
-import { Flash } from './flash';
+import { FLASH_GAP, Flash } from './flash';
 import { Jitter } from './jitter';
 import { LightMix } from './lights';
 import { Overlays } from './overlays';
@@ -589,12 +589,14 @@ export function createFxLayer(
     ] as const;
     for (let i = 0; i < corners.length; i++) {
       const [ox, oy] = corners[i]!;
-      at(i * 0.22, () => {
+      // FLASH_GAP apart, so each corner's bolt is a flash of its own, never a fourth a second.
+      at(i * (FLASH_GAP + 0.02), () => {
         bolts.strike(wx(bx + ox), fy, wz(by + oy));
         sparks(wx(bx + ox), fy + 0.1, wz(by + oy), 14, 2.6, 2.4);
       });
     }
-    at(0.7, () => {
+    // With the last corner's bolt, so the sheet extends that flash rather than start another.
+    at(2 * (FLASH_GAP + 0.02) + 0.01, () => {
       storm.sheetNow(0.5);
       sparks(cx, fy + 0.8, cz, 40, 3.5, 3);
       splash(cx, fy, cz, true);

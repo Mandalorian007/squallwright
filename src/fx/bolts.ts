@@ -13,11 +13,17 @@ const POOL = 4;
 /** Bolt colour: charge pushed far over the bloom threshold (render spike). */
 const HOT = 4.5;
 const CHARGE = C.charge;
+/**
+ * A bolt struck inside the flash gap (the sky flash is held, not restarted) burns at this much of
+ * full: still plainly a bolt, but it adds no fresh flash to its corner of the screen (WCAG 2.3.1).
+ */
+const HELD = 0.35;
 
 export class Bolts {
   private readonly pool: Lightning[] = [];
   private readonly at = new Float32Array(POOL * 3);
   private readonly age = new Float32Array(POOL).fill(99);
+  private readonly gain = new Float32Array(POOL).fill(1);
   private next = 0;
   private seed = 1;
   private readonly sky: Flash;
@@ -48,7 +54,7 @@ export class Bolts {
     this.at[i * 3 + 1] = y;
     this.at[i * 3 + 2] = z;
     this.age[i] = 0;
-    this.sky.trigger(1);
+    this.gain[i] = this.sky.trigger(1) ? 1 : HELD;
   }
 
   clear(): void {
@@ -67,7 +73,7 @@ export class Bolts {
       // The engine flickers each bolt as it fades (brightness × (0.7 + 0.3·cos 40t), not
       // configurable: upstream ask in docs/workstreams/fx2.md). Divide it back out through the
       // public colour, so the bolt fades smoothly and adds no flashes of its own (WCAG 2.3.1).
-      const k = HOT / (0.7 + 0.3 * Math.cos(b.age * 40));
+      const k = (HOT * this.gain[i]!) / (0.7 + 0.3 * Math.cos(b.age * 40));
       const c = b.color;
       c[0] = CHARGE[0] * k;
       c[1] = CHARGE[1] * k;
