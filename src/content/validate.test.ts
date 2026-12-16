@@ -316,7 +316,7 @@ describe('maps', () => {
   test('spawn tiles are ground or wet ground, and not deploy tiles', () => {
     expectIssue((c) => {
       c.m('millrace').spawnZone.push({ x: 2, y: 3 });
-    }, /spawnZone\[11\]: \(2,3\) is "w"; the Drowned surface only on gd/);
+    }, /spawnZone\[6\]: \(2,3\) is "w"; the Drowned surface only on gd/);
     expectIssue((c) => {
       c.m('millrace').spawnZone.push({ x: 7, y: 6 });
     }, /\(7,6\) is "c"/);

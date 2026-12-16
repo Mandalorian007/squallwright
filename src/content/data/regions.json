@@ -3,7 +3,7 @@
     "id": "reedwater",
     "name": "The Reedwater",
     "order": "free",
-    "battles": 3,
+    "battles": 2,
     "mapPool": ["millrace", "reedbeds", "sluice", "the-cut", "weir"],
     "bossMap": "the-eye",
     "enemyPool": [

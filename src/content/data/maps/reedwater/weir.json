@@ -82,7 +82,7 @@
       "y": 4
     }
   ],
-  "spawnSchedule": [2, 2, 2, 1],
+  "spawnSchedule": [2, 1, 1, 1],
   "turnLimit": 5,
   "blurb": "Five houses on the weir, and no wall left in front of them.",
   "teaches": "Five houses and a ring of rock: there is too much to guard, so pick what to save. Rock and mountain make bumps everywhere. Siphons drink from the weir pool and Tidecallers dig new channels for your chains.",

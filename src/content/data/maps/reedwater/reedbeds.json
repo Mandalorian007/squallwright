@@ -94,7 +94,7 @@
       "y": 7
     }
   ],
-  "spawnSchedule": [1, 2, 1, 1],
+  "spawnSchedule": [1, 1, 1, 1],
   "turnLimit": 5,
   "blurb": "The fields are still soaked from last night's rain.",
   "teaches": "Wet ground carries a chain but dries in 2 turns; the rain-heavy deck soaks it again. The south house stands on dry ground, so not every house can be won with lightning.",

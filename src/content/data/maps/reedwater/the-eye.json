@@ -91,7 +91,7 @@
       "y": 7
     }
   ],
-  "spawnSchedule": [1, 1, 2],
+  "spawnSchedule": [1, 1, 1],
   "turnLimit": 0,
   "blurb": "The Maelstrom turns in the middle of the mere. It eats whatever comes close.",
   "teaches": "The mouth eats everything in the ring around it, Drowned included: push the Drowned into the ring and stay out of it. The houses sit in the corners, out of its reach; break the eye, then the Engine.",

@@ -86,7 +86,7 @@
       "y": 6
     }
   ],
-  "spawnSchedule": [2, 2, 1, 1],
+  "spawnSchedule": [1, 1, 1, 1],
   "turnLimit": 5,
   "blurb": "A landslip split the village in two. The wind comes straight up the cut.",
   "teaches": "Two chasms down the middle and a gust-heavy deck: push the Drowned in, and keep your own wrights off the edge when the Almanac shows wind. Shellbacks are braced, so the wind and Osric never move them.",

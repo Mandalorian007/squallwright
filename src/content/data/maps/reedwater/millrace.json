@@ -41,48 +41,28 @@
   ],
   "spawnZone": [
     {
-      "x": 0,
-      "y": 0
-    },
-    {
-      "x": 2,
-      "y": 0
-    },
-    {
-      "x": 4,
-      "y": 0
-    },
-    {
-      "x": 5,
-      "y": 0
-    },
-    {
-      "x": 6,
-      "y": 0
-    },
-    {
-      "x": 7,
-      "y": 0
-    },
-    {
-      "x": 7,
+      "x": 1,
       "y": 1
     },
     {
-      "x": 7,
-      "y": 2
+      "x": 5,
+      "y": 1
     },
     {
-      "x": 7,
-      "y": 3
+      "x": 6,
+      "y": 2
     },
     {
       "x": 0,
       "y": 4
     },
     {
-      "x": 0,
-      "y": 7
+      "x": 1,
+      "y": 4
+    },
+    {
+      "x": 5,
+      "y": 4
     }
   ],
   "units": [
@@ -94,18 +74,13 @@
     {
       "def": "beetle",
       "x": 6,
-      "y": 1
-    },
-    {
-      "def": "beetle",
-      "x": 6,
       "y": 4
     }
   ],
-  "spawnSchedule": [1, 1, 1, 1],
+  "spawnSchedule": [2, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "The mill sits in its own race. Anything that wants it has to wade.",
-  "teaches": "Bolt the race: the only ways to the mill are water, so the beetles that come for it stand in one chain. The farm sits on the chasm edge: push its beetle off.",
+  "teaches": "The tutorial, shaped after situation 1. Turn 1 has two beetles and two spawn marks within reach: one beetle must wade the race to reach the mill (bolt it), the other comes for the farm on the chasm edge (push it off), and a wright on a mark blocks it for 1 HP. Later beetles meet the same two lessons.",
   "enemyPool": [
     {
       "def": "beetle",

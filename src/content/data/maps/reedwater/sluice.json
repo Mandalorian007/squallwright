@@ -94,7 +94,7 @@
       "y": 7
     }
   ],
-  "spawnSchedule": [2, 1, 2, 1],
+  "spawnSchedule": [1, 1, 1, 1],
   "turnLimit": 5,
   "blurb": "The millpond froze around the sluice gates. Whatever is pushed onto it keeps going.",
   "teaches": "Ice slides anything pushed onto it: east runs off into the chasm, west fetches up by a house. The ice also cuts the two races apart, so one bolt never reaches both.",
