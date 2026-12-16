@@ -21,6 +21,10 @@ import {
 } from './hud';
 import { battleOf } from './testing';
 
+// The Anchor's health is content (balance2 tunes it): read it, and the health it is wounded at.
+const anchorHp = loadContent().units.anchor?.hp as number;
+const anchorWounded = Math.floor(anchorHp / 2);
+
 let root: HTMLElement;
 let overlay: ReturnType<typeof createOverlay>;
 let hud: HudLayer;
@@ -98,7 +102,7 @@ describe('HUD', () => {
           def: 'anchor',
           x: 4,
           y: 4,
-          hp: 8,
+          hp: anchorWounded,
           intent: { kind: 'line', dir: 'N', length: 4, damage: 1, dig: false, drag: 3, both: true },
         },
       ],
@@ -106,12 +110,14 @@ describe('HUD', () => {
     const s: GameState = { ...state, battle: b };
     hud.sync(s);
     hud.inspect({ kind: 'unit', unit: 'a', x: 4, y: 4 }, s);
-    expect(q('.sw-insp__meta')?.textContent).toContain('Boss · 8 / 16 health · wounded');
+    expect(q('.sw-insp__meta')?.textContent).toContain(
+      `Boss · ${anchorWounded} / ${anchorHp} health · wounded`,
+    );
     const hp = q('.sw-insp__hp');
     expect(hp?.hidden).toBe(false);
-    expect(hp?.getAttribute('aria-valuenow')).toBe('8');
+    expect(hp?.getAttribute('aria-valuenow')).toBe(String(anchorWounded));
     expect(hp?.hasAttribute('data-wounded')).toBe(true);
-    expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(16);
+    expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(anchorHp);
     const tags = [...document.querySelectorAll('.sw-insp__tag')].map((t) => t.textContent);
     expect(tags).toEqual(['Wounded', 'Chain', 'Never moves']);
     expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/half health/);

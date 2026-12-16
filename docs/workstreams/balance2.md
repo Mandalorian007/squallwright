@@ -34,7 +34,8 @@ You are the balance2 lane of Stormwright.
    - still-pool: the starting beetle at (6,7), next to the house at (7,6), is gone. It hit that house from turn 1.
    - ice-road: `spawnSchedule` [1,0,0,0] to [0,0,1,0]. black-ice: [1,1,0,0] to [1,0,0,0].
    - the-eye (the final): `spawnSchedule` [0,0,0,0,0,0,0,1] to [0,1] with `spawnCap` 1, and its `teaches` line rewritten to match. From turn 2 one Drowned surfaces at a time; the next comes only when the last is gone.
-   - The Anchor is unchanged (see Requests).
+   - The Anchor: HP 16 to 14 (PM ruling). It is wounded at 7, not 8.
+4. **Tests that pinned the Anchor's HP** (PM-authorized, outside the lane): src/ui/hud.test.ts and src/ui/words.test.ts now read the Anchor's HP and its wounded mark from content instead of the literals 16 and 8.
 
 ### How to see it
 
@@ -58,7 +59,7 @@ Per map, from a full glass. S = strong bot, N = novice. Glass is the mean lost.
 | windbreak | battle | 100% | 100% | 1.8 | 1.8 | 5.0 |
 | needles | battle | 100% | 97% | 1.6 | 2.4 | 5.0 |
 | the-light | battle | 99% | 99% | 1.8 | 2.1 | 5.0 |
-| blowhole | boss | 98% | 51% | 1.7 | 5.8 | 8.3 |
+| **blowhole** | boss | 98 → 99% | **51 → 71%** | 1.7 → 1.2 | **5.8 → 5.0** | 8.3 → 7.2 |
 | lantern-mere | battle | 100% | 100% | 2.1 | 2.3 | 5.0 |
 | **ice-road** | battle | 99 → 100% | 97 → 98% | 2.0 → 1.7 | **3.1 → 2.3** | 5.0 |
 | floodmeadow | battle | 99% | 97% | 2.3 | 2.6 | 5.0 |
@@ -76,11 +77,11 @@ The real route by position, strong bot (won it / glass lost there):
 | 3 mill-dam | 93% / 1.9 | 98% / 1.4 |
 | 4 battle | 99% / 1.9 | 98% / 1.8 |
 | 5 battle | 92% / 1.9 | 92% / 1.8 |
-| 6 blowhole | 91% / 1.3 | 91% / 1.5 |
-| 7 battle | 94% / 2.1 | 95% / 2.0 |
-| 8 battle | 88% / 2.0 | 89% / 1.9 |
-| 9 still-pool | 80% / 2.1 | 89% / 1.8 |
-| 10 the-eye | 97% / 0.2 | 98% / 1.5 |
+| 6 blowhole | 91% / 1.3 | 96% / 1.0 |
+| 7 battle | 94% / 2.1 | 97% / 1.8 |
+| 8 battle | 88% / 2.0 | 95% / 1.7 |
+| 9 still-pool | 80% / 2.1 | 91% / 1.7 |
+| 10 the-eye | 97% / 0.2 | 97% / 1.4 |
 
 The same, novice (won it / glass lost there / runs that reached it of 300):
 
@@ -91,28 +92,38 @@ The same, novice (won it / glass lost there / runs that reached it of 300):
 | 3 mill-dam | 60% / 3.6 / 291 | 73% / 3.0 / 291 |
 | 4 battle | 94% / 2.2 / 176 | 95% / 2.1 / 213 |
 | 5 battle | 83% / 2.0 / 166 | 85% / 2.1 / 202 |
-| 6 blowhole | 22% / 4.1 / 138 | 22% / 4.1 / 172 |
-| 7 battle | 70% / 3.1 / 30 | 73% / 3.1 / 37 |
-| 8 battle | 52% / 2.4 / 21 | 59% / 1.9 / 27 |
-| 9 still-pool | 0% / 3.3 / 11 | 38% / 3.1 / 16 |
-| 10 the-eye | none reached | 50% / 3.5 / 6 |
+| 6 blowhole | 22% / 4.1 / 138 | 35% / 3.7 / 172 |
+| 7 battle | 70% / 3.1 / 30 | 92% / 2.1 / 60 |
+| 8 battle | 52% / 2.4 / 21 | 82% / 2.3 / 55 |
+| 9 still-pool | 0% / 3.3 / 11 | 36% / 2.9 / 45 |
+| 10 the-eye | none reached | 25% / 3.8 / 16 |
 
 Run lines:
 
 | | Before | After |
 |---|---|---|
-| Full run, real route, strong | 49% | **59%** (band 45 to 65%) |
-| Strong runs lost by kind | boss 79, battle 70, final 4 | battle 67, boss 52, final 3 |
+| Full run, real route, strong | 49% | **69%** (band 45 to 65%; it was 59% with the Anchor at 16) |
+| Strong runs lost by kind | boss 79, battle 70, final 4 | battle 51, boss 36, final 6 |
 | Full run, novice | 0% | 1% |
 | Reedwater as played, strong / novice | 92% / 59% | 97% / 71% |
-| Gale Cliffs as played, strong / novice | 83% / 21% | 83% / 21% |
+| Gale Cliffs as played, strong / novice | 83% / 21% | 89% / 32% |
 | Rime Fens as played, strong / novice | 80% / 8% | 86% / 37% |
 
 Against the targets:
-- **Route 45 to 65% for the strong bot:** 59%. Met.
+- **Route 45 to 65% for the strong bot:** 69%. **Not met.** Before the Anchor change it was 59%. The Anchor at 14 was ruled on this lane's estimate of about 64%, taken from an HP 13 run; the estimate was wrong. A Gale Cliffs run that survives the Anchor now carries more glass into everything after it (positions 7 to 9 each rose 2 to 6 points). Measured ways back, strong bot, 300 seeds, none of them landed:
+
+  | Change on top of the Anchor at 14 | Strong route | What it costs |
+  |---|---|---|
+  | nothing (landed) | 69% | over the band |
+  | the Anchor at 15 instead | 66% | novice wins blowhole 61%, not 71% |
+  | ice-road back to [1,0,0,0] | 67% | novice glass there 2.3 to 3.1 |
+  | black-ice back to [1,1,0,0] | 67% | novice glass there 2.2 to 3.0 |
+  | both Rime Fens schedules back | 65% | both of the above |
+  | a second starting beetle at blowhole (0,3) | 60% | novice wins blowhole 48%, which undoes the Anchor change |
+  | blowhole `spawnCap` 1 to 2 | 52% | strong loses 2.7 glass there, not 1.2; novice not measured |
 - **Novice wins a region's first battle at least 70%:** every regular map is 97 to 100% from a full glass; on the route, positions 1, 4 and 7 are 100%, 95% and 73%. Met, and it was met before this lane too. The first battles were never the problem.
-- **Bosses still end most lost runs (bosstune's target):** no longer true for the strong bot (battle 67, boss 52). It is very true for the novice (boss 223 of 297).
-- **Smooth curve:** better at the Dredger and the Choir, not at the Anchor. The novice still loses 4.1 glass at blowhole and wins it 22% of the time on the route. That is the one spike left, and the fix needs a file outside this lane (Requests 1).
+- **Bosses still end most lost runs (bosstune's target):** no longer true for the strong bot (battle 51, boss 36). It is very true for the novice (boss 219 of 296).
+- **Smooth curve:** better at all three bosses. The Anchor is still the steepest step for the novice: on the route it wins blowhole 35% (from 22%) and loses 3.7 glass there (from 4.1).
 
 ### The novice as a measure
 
@@ -140,7 +151,7 @@ The qa finding is right in the numbers: before, the strong bot lost 0.2 glass th
 | starting beetle (7,0) and spitter (4,7) | 93% | 7% | 3.5 | 6.5 |
 | two starting beetles (7,0), (7,7) | 65% | 3% | 5.3 | 6.7 |
 
-The landed variant costs the strong bot about what a region boss costs (1.5 on the route, bosses 1.4 to 1.8) and keeps its win rate (98%). There is always exactly one Drowned to push into the mouth, which is the fight's own lesson. The route moved from 60% to 59%. Starting escorts are too swingy: they reach a corner house before a wright can. This reverses the "lightened for the run" note of D-024, so it needs a line in DECISIONS (Proposed decisions 1).
+The landed variant costs the strong bot about what a region boss costs (1.5 on the route, bosses 1.4 to 1.8) and keeps its win rate (98%). There is always exactly one Drowned to push into the mouth, which is the fight's own lesson. The route moved from 60% to 59% (measured with the Anchor still at 16). Starting escorts are too swingy: they reach a corner house before a wright can. This reverses the "lightened for the run" note of D-024, so it needs a line in DECISIONS (Proposed decisions 1).
 
 ### Session length
 
@@ -150,25 +161,27 @@ At 40 to 60 s per player turn (the brief's figure):
 |---|---|---|
 | A regular battle (turn limit 5) | 5.0 | 3 to 5 |
 | mill-dam | 7.5 | 5 to 8 |
-| blowhole | 8.3 | 6 to 8 |
+| blowhole | 7.2 | 5 to 7 |
 | still-pool | 8.7 | 6 to 9 |
 | the-eye | 7.9 | 5 to 8 |
-| A won run (10 fights) | 57 | 38 to 57, before the screens between battles |
+| A won run (10 fights) | 56 | 37 to 56, before the screens between battles |
 
 The critic measured 70 to 90 minutes for such a run, which is 75 to 95 s per turn all in. So turn counts already fit the 45 to 60 minute target at a practised pace; the overrun is a new player's thinking time plus nine sets of between-battle screens.
 
 ### Proposed decisions (PM)
 
+PM rulings after the first hand-back: 1 stays, and the PM records that it reverses D-024's note. 2, 3 and 4 are declined for now, because saves between battles make a phone session one battle (3 to 9 minutes) and the run works as a multi-session arc; to be revisited after the next playtest. The Anchor goes to 14.
+
 1. **The final has company.** the-eye spawns one Drowned at a time from turn 2 (landed in content; amend D-024's "lightened" note or revert the file).
 2. **One battle per region, not two** (`battles: 1` in regions.json, a content change). Measured with `BALANCE_PATCH` at 200 seeds: a won run is 41 turns (27 to 41 min at 40 to 60 s; about 51 to 65 min at the critic's pace) across 7 fights and 6 between-battle screens instead of 9. The strong bot then wins 81%, because it loses the three battles that drain glass before each boss, so it needs a retune to get back under 65%: one fewer mend, or harder bosses. This is the only change measured that gets a first-time run under an hour.
 3. **Four-turn battles** (`turnLimit` 5 to 4 on the 15 regular maps): saves 6 turns, about 4 to 6 minutes. Not measured. It also shrinks the window in which the schedules land, so every map would want a pass.
-4. **Play the gentler drawn map first.** `regionMaps` shuffles the pool, so content cannot say which battle comes first. Simulated in the balance script by sorting each region's two drawn maps by novice glass lost: the novice's first battle costs 1.3 glass instead of 1.6 and its second 2.1 instead of 1.7, which is the battle 1 easier, battle 2 harder shape the brief asks for. Win rates do not move (strong 62% vs 59%, within noise). Needs a rules and contract change: for example `MapDef.tier?: 1 | 2`, with `regionMaps` ordering the drawn maps by tier. Cheap, but it only shapes the curve; it does not make the run easier.
+4. **Play the gentler drawn map first.** `regionMaps` shuffles the pool, so content cannot say which battle comes first. Simulated in the balance script by sorting each region's two drawn maps by novice glass lost: the novice's first battle costs 1.3 glass instead of 1.6 and its second 2.1 instead of 1.7, which is the battle 1 easier, battle 2 harder shape the brief asks for. With the Anchor at 16 win rates did not move (strong 62% vs 59%, within noise). With the Anchor at 14 the ordered draw reads 62% against 69% for the real route, a gap this lane has not explained. Needs a rules and contract change: for example `MapDef.tier?: 1 | 2`, with `regionMaps` ordering the drawn maps by tier. Cheap, but it only shapes the curve; it does not make the run easier.
 
 ### Verified vs assumed
 
 Verified:
-- `pnpm check` passes (68 files, 693 tests) and `pnpm build` passes, on the final content after the last `git merge main`.
-- runwire e2e under the lock: 10 of 10 passed before the last `git merge main`; 9 of 10 after it. Seed 22 still draws Millrace and wins the Reedwater through mill-dam in both. The one failure after the merge is "the slot is emptied as the run ends" (spec line 340), and it comes from main, not from this lane: `stageLastStand` (line 244) still waits for the run screen after Start, but the clarity merge sends a first Start straight into the first battle. Main fixed the same two lines in `stageReward` (commit dad7b6a) and missed this copy. See Requests 4.
+- `pnpm check` passes (68 files, 693 tests) and `pnpm build` passes, on the final content with the Anchor at 14, after `git merge origin/main` (39c6a68).
+- runwire e2e under the lock: 10 of 10 passed on the final tree (the Anchor at 14, origin/main at 39c6a68 merged). Seed 22 still wins the Reedwater through mill-dam.
 - Every number above is from 300 seeds unless it says 150 or 200.
 - The review lane's frost change is merged. It did not move still-pool for either bot on the old content (strong 1.9 to 2.1 glass, novice 6.4 to 6.5, inside noise).
 
@@ -180,14 +193,15 @@ Assumed, not checked:
 
 ### Open issues
 
-- The Anchor is the remaining novice spike (Requests 1).
+- The strong route is 69%, over D-026's band, since the Anchor went to 14. The table under "Against the targets" lists the measured ways back; the PM picks.
+- The Anchor is still the novice's steepest step (35% on the route).
 - The strong bot now loses more runs in regular battles than at bosses, against bosstune's target.
 - weir reads as hard for the novice (2.8) and trivial by hand. Left alone; the hand result wins.
 - Gale Cliffs has no gentle map for an ordered draw to pick first: its pool spans 1.8 to 2.4 novice glass, where Reedwater spans 1.0 to 2.8.
 
 ### Requests
 
-1. **Anchor HP 16 to 13** (src/content/data/units.json, in lane) is blocked by three tests outside the lane that pin the number 16: src/ui/hud.test.ts line 109 (`'Boss · 8 / 16 health · wounded'`), src/ui/words.test.ts lines 229 (expects `wounded` at hp 8) and 243 (`'16 / 16 health · wounded at 8'`). Measured at 300 seeds with HP 13 and the rest of this lane's content, before the the-eye change: blowhole strong 100% / 0.9 glass, novice 81% / 4.6 glass (from 51% / 5.8); on the route the novice wins blowhole 41% (from 22%); strong route 65%, the top of the band, about 64% with the new final. HP 14: strong 99% / 1.1, novice 67% / 5.1. Other blowhole levers tried at HP 16 did less: no starting beetle and the first spawn on turn 3 gave novice 67% from a full glass but only 25% on the route, and pushed the strong route to 68%. Recommendation: HP 14 and update the three literals, or have those tests read the HP from content.
-2. **`MapDef.tier` and an ordered draw in `regionMaps`** (src/rules/types.ts, src/rules/run.ts), if proposed decision 4 is taken.
-3. **`battles: 1`** in src/content/data/regions.json, if proposed decision 2 is taken, followed by a retune in this lane.
-4. **tests/e2e/runwire.spec.ts, `stageLastStand`:** delete lines 244 and 245 (`await expect(screen(page, 'run')).toBeAttached();` and `await tid(page, 'run-set-out').click();`), as dad7b6a did for `stageReward`. Not this lane's file. Until then that test fails on main too (assumed from the code; main's own e2e was not run here).
+1. Done: the Anchor's HP (PM ruled 14 and authorized the three test edits).
+2. **`MapDef.tier` and an ordered draw in `regionMaps`** (src/rules/types.ts, src/rules/run.ts), if proposed decision 4 is taken. Declined for now.
+3. **`battles: 1`** in src/content/data/regions.json, if proposed decision 2 is taken, followed by a retune in this lane. Declined for now.
+4. Done on main: the two stale lines in `stageLastStand` were already gone after `git merge origin/main`, so this lane did not touch tests/e2e/runwire.spec.ts.
