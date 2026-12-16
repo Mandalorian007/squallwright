@@ -637,6 +637,26 @@ export function createRender(ctx: SwCtx): BoardView {
     // C1): the tap was aimed at the tile, and a tall wright must never swallow it. `asPick`
     // still names the unit standing on that tile, if there is one.
     if (hx >= 0 && selection && isLegal(hx, hy)) return asPick(hx, hy);
+    // The selected wright's own model never swallows a tap on the inner part of a tile behind
+    // it (ux10, critic9 P2: a tap on the tile above Osric hit his model and put him down).
+    if (
+      hitUnit &&
+      selection &&
+      hitUnit.id === selection.unit &&
+      hx >= 0 &&
+      !(
+        hx >= Math.round(hitUnit.x) &&
+        hx < Math.round(hitUnit.x) + hitUnit.size &&
+        hy >= Math.round(hitUnit.y) &&
+        hy < Math.round(hitUnit.y) + hitUnit.size
+      )
+    ) {
+      const s = tileScreen(hx, hy);
+      const ts = cam.tileSizePx();
+      if (diamondDepth(px, py, s.px, s.py, ts.w / 2, ts.h / 2) < BARE_SNAP_DEPTH) {
+        return asPick(hx, hy);
+      }
+    }
     // A unit wins unless a tile column stands clearly in front of it.
     if (hitUnit && bestT <= tileT + 0.35) {
       return {
@@ -666,11 +686,18 @@ export function createRender(ctx: SwCtx): BoardView {
         }
       }
     }
+    let deep = false;
+    if (hx >= 0) {
+      const s = tileScreen(hx, hy);
+      deep = diamondDepth(px, py, s.px, s.py, thw, thh) < BARE_SNAP_DEPTH;
+    }
     if (see < 0.5) {
       const u = cam.unitsPerPx;
       for (let i = 0; i < model.units.length; i++) {
         const v = model.units[i]!;
         if (v.gone || v.alpha < 0.3 || !unitBox(v, pickBox)) continue;
+        // Well inside a bare tile, the selected wright's own body never takes the tap (ux10).
+        if (deep && selection && v.id === selection.unit) continue;
         cam.toScreen(pickBox.cx, pickBox.y0, pickBox.cz, scr);
         const fx = scr.px;
         const fy = scr.py;
@@ -678,11 +705,6 @@ export function createRender(ctx: SwCtx): BoardView {
         const half = (pickBox.r * 1.2) / u;
         targets.rect(-(i + 1), fadedUnit(i) ? 0 : 1, fx - half, scr.py, fx + half, fy);
       }
-    }
-    let deep = false;
-    if (hx >= 0) {
-      const s = tileScreen(hx, hy);
-      deep = diamondDepth(px, py, s.px, s.py, thw, thh) < BARE_SNAP_DEPTH;
     }
     const k = targets.best(px, py, SNAP_RADIUS, !deep);
     if (k >= 0) {

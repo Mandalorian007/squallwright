@@ -40,6 +40,9 @@ export function outcomeParts(
   const hurt = new Map<UnitId, number>();
   const dead = new Set<UnitId>();
   const frozen = new Set<UnitId>();
+  // A hit on a frozen Drowned shatters it (+2): the panel names it (ux10, critic9).
+  const shattered = new Set<UnitId>();
+  const bumpShattered = new Set<UnitId>();
   const moved = new Map<UnitId, Dir>();
   // Tiles each unit travels, slides on ice included, and who slid past the first tile.
   const steps = new Map<UnitId, number>();
@@ -57,6 +60,7 @@ export function outcomeParts(
     if (e.type === 'damage' && e.amount > 0) {
       const into = e.source === 'bump' ? bumped : hurt;
       into.set(e.unit, (into.get(e.unit) ?? 0) + e.amount);
+      if (e.mods.includes('shatter')) (e.source === 'bump' ? bumpShattered : shattered).add(e.unit);
       seen(e.unit);
     } else if (e.type === 'bossPhase') {
       phase = e;
@@ -90,7 +94,14 @@ export function outcomeParts(
   for (const id of order) {
     const who = name(id);
     if (dead.has(id)) {
-      out.push({ text: friend(id) ? `${who} goes down` : `kills ${who}`, tone: tone(id) });
+      out.push({
+        text: friend(id)
+          ? `${who} goes down`
+          : shattered.has(id) || bumpShattered.has(id)
+            ? `shatters and kills ${who}`
+            : `kills ${who}`,
+        tone: tone(id),
+      });
       continue;
     }
     const woke = phase && phase.unit === id ? phaseWords(phase.def) : null;
@@ -98,7 +109,10 @@ export function outcomeParts(
     if (woke) {
       out.push({ text: woke.breaks, tone: 'good' });
       out.push({ text: woke.wakes, tone: 'bad' });
-    } else if (n) out.push({ text: `hits ${who} for ${n}`, tone: tone(id) });
+    } else if (n) {
+      const verb = shattered.has(id) && !friend(id) ? 'shatters' : 'hits';
+      out.push({ text: `${verb} ${who} for ${n}`, tone: tone(id) });
+    }
     if (frozen.has(id)) out.push({ text: `freezes ${who}`, tone: tone(id) });
     const dir = moved.get(id);
     if (dir) {
@@ -109,7 +123,10 @@ export function outcomeParts(
       out.push({ text: `${verb} ${who}${dist} ${dirWord(dir)}${ice}`, tone: 'plain' });
     } else if (held.has(id)) out.push({ text: `${who} won't move`, tone: 'plain' });
     const bump = bumped.get(id);
-    if (bump) out.push({ text: `${who} bumps, takes ${bump}`, tone: tone(id) });
+    if (bump) {
+      const how = bumpShattered.has(id) && !friend(id) ? 'bumps and shatters' : 'bumps';
+      out.push({ text: `${who} ${how}, takes ${bump}`, tone: tone(id) });
+    }
     else if (!dir && edged.has(id)) {
       out.push({ text: `${who} is at the edge`, tone: 'plain' });
       stuck++;

@@ -272,7 +272,7 @@
       },
       {
         "title": "Freeze, push, shatter",
-        "text": "Frozen Drowned take 2 more from any hit. A bump hurts both sides. Frozen units slide till they bump."
+        "text": "Any hit on a frozen Drowned shatters it: +2. Bumps hurt both sides. Frozen units slide to a bump."
       }
     ]
   },

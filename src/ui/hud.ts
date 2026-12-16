@@ -330,18 +330,15 @@ interface AbilityButton {
 const ABILITY_DEFS = loadContent().abilities;
 
 /**
- * "Hits 2 · range 4", "Range 2 to 3": the numbers of an ability, from its definition. Short
+ * "Hits 2 · range 1–4", "Range 2–3": the numbers of an ability, from its definition. Short
  * enough for one line of the narrowest landscape column (88 px of 11 px type).
  */
 function abilityStat(a: AbilityId): string {
   const d = ABILITY_DEFS[a];
   if (!d) return '';
+  // Both ends, always (ux10, critic9: Rime's "range 4" read as exactly 4).
   const range =
-    d.minRange === d.maxRange
-      ? `range ${d.maxRange}`
-      : d.minRange <= 1
-        ? `range ${d.maxRange}`
-        : `range ${d.minRange} to ${d.maxRange}`;
+    d.minRange === d.maxRange ? `range ${d.maxRange}` : `range ${d.minRange}–${d.maxRange}`;
   const out = d.damage > 0 ? `hits ${d.damage} · ${range}` : range;
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
@@ -1264,7 +1261,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function wideBand(label: string): string {
-    return label.startsWith('The ') ? `Wide ${label.slice(4)}` : `${label}, wide`;
+    return label === 'On striped tiles' ? 'On wide stripes' : `${label}, wide`;
   }
 
   function renderAlmanac(b: BattleState): void {
@@ -1299,7 +1296,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     attr(
       almanac,
       'aria-label',
-      c ? `Almanac: ${WEATHER_NAME[c.kind]}, ${bandLabel(c)}. Tap for more.` : 'Almanac',
+      c ? `Almanac: ${WEATHER_NAME[c.kind]}, ${bandLabel(c).toLowerCase()}. Tap for more.` : 'Almanac',
     );
   }
 

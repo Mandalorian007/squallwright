@@ -205,7 +205,7 @@ describe('HUD', () => {
     expect(bolt.hasAttribute('data-aiming')).toBe(true);
     // Armed, the button is the ability's panel (input3): numbers, effect, what to tap.
     expect(q('.sw-abil__who')?.textContent).toBe('Wren: aiming Bolt');
-    expect(bolt.textContent).toMatch(/Hits 2 · range 4/);
+    expect(bolt.textContent).toMatch(/Hits 2 · range 1–4/);
     expect(bolt.textContent).toMatch(/Bolt a tile and its water/);
     expect(bolt.textContent).toMatch(/Tap a marked tile/);
     expect(move?.getAttribute('aria-pressed')).toBe('false');

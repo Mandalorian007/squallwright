@@ -20,7 +20,7 @@
     "maxRange": 1,
     "damage": 1,
     "size": 3,
-    "action": "Hits 1, pushes line 1 tile",
+    "action": "Hits 1, pushes 1 tile",
     "effect": "Hits the first unit for 1, then pushes the line of 3 tiles ahead 1 tile away."
   },
   "draft": {
