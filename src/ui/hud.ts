@@ -1217,7 +1217,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       text(
         endSub,
         idle > 0
-          ? `${idle} ${idle === 1 ? 'wright' : 'wrights'} can still act`
+          ? `${idle} ${idle === 1 ? 'wright' : 'wrights'} yet to act`
           : forecast
             ? forecast.warn
               ? (forecast.parts[0]?.text ?? '')

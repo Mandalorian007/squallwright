@@ -83,7 +83,7 @@ Already right, and kept: one tap selects; tapping the same wright deselects; mov
 | Ability aimed | The button fills bone and reads "Aiming: tap a target". Command line: "Aiming Bolt. Tap a marked tile to see what it does." | **The same button: still aimed.** Cancel: back to the bare wright. |
 | Target waiting | Preview, Confirm ("Confirm Bolt" to a screen reader), Cancel. | Same tile or Confirm: act. A miss or Cancel: still aiming. |
 | Acted | Card dims (name, pips, edge). | |
-| End turn | First tap: "Confirm" with "2 wrights can still act" when that is so, the house forecast otherwise (the forecast line stays above the button either way). | Second tap ends. |
+| End turn | First tap: "Confirm" with "2 wrights yet to act" when some have not acted (true whatever they could reach), the house forecast otherwise (the forecast line stays above the button either way). | Second tap ends. |
 
 Cancel, Escape and Back all take the same single step: the waiting tap, then the ability, then the wright.
 

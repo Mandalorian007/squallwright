@@ -170,7 +170,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     // End turn warns once that a wright can still act, then ends on the second tap.
     await tap(page, endTurn(page));
     await expect(endTurn(page)).toContainText('Confirm');
-    await expect(endTurn(page)).toContainText('can still act');
+    await expect(endTurn(page)).toContainText('yet to act');
     expect((await history(page)).some((a) => a.type === 'endTurn')).toBe(false);
     await shot(page, 'input2/06-end-turn-warns');
     await tap(page, endTurn(page));

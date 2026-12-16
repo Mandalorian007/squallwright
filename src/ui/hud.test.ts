@@ -145,13 +145,13 @@ describe('HUD', () => {
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
     expect(end?.textContent).toMatch(/Confirm/);
-    expect(end?.textContent).toMatch(/\d wrights? can still act/);
+    expect(end?.textContent).toMatch(/\d wrights? yet to act/);
     const b = state.battle;
     if (!b) throw new Error('no battle');
     const done = b.units.map((u) => (u.side === 'wright' ? { ...u, acted: true } : u));
     hud.sync({ ...state, battle: { ...b, units: done } });
     expect(end?.className).toContain('sw-hb--primary');
-    expect(end?.textContent).not.toMatch(/can still act/);
+    expect(end?.textContent).not.toMatch(/yet to act/);
     expect(q('.sw-wcard[data-state="done"]')).toBeTruthy();
   });
 
