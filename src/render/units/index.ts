@@ -34,6 +34,8 @@
  *   chainPoint(id, out: number[3], end?: 'fore' | 'aft'): boolean; // where a drag chain leaves
  *   chainPointToward(id, dx, dz, out: number[3]): boolean; // the Anchor's chain end facing (dx, dz)
  *   silhouette: boolean;                             // solid black, no glow (dev)
+ *   xray: boolean;                                   // hidden units show through (default on)
+ *   setXray(id: string, on: boolean): void;          // leave one unit out of the x-ray
  *   readonly drawCalls: number;                      // batches issued last render
  *   readonly triangles: number;                      // triangles issued last render
  *   update(dt: number): void;
@@ -65,6 +67,7 @@ import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
 import { buildKinds, isBigKind, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
+import { createXray } from './xray';
 
 export { ANCHOR_CHAIN_POINT, ANCHOR_CHAIN_POINTS } from './bosses';
 export {
@@ -148,6 +151,14 @@ export interface UnitModels {
    */
   chainPointToward(id: string, dx: number, dz: number, out: number[]): boolean;
   silhouette: boolean;
+  /**
+   * Draw a flat, matte silhouette of every unit where something nearer the camera hides it
+   * (critic2 C10; see `xray.ts`). Default true. The test is per pixel on the GPU, so a unit in
+   * the open draws nothing extra.
+   */
+  xray: boolean;
+  /** Leave one unit out of the x-ray (a ghost, a preview, a unit the board fades). Default on. */
+  setXray(id: string, on: boolean): void;
   readonly drawCalls: number;
   readonly triangles: number;
   update(dt: number): void;
@@ -224,6 +235,8 @@ interface Rec {
   woundK: number;
   /** The shared clock as this unit last saw it (it stops while the unit is frozen). */
   world: number;
+  /** Shown through whatever hides it. */
+  xray: boolean;
   // Per-frame output.
   root: Float32Array;
   joints: Float32Array;
@@ -353,8 +366,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     return r;
   };
 
+  const xray = createXray(renderer, kinds, cap);
+
   const api: UnitModels = {
     silhouette: false,
+    xray: true,
     drawCalls: 0,
     triangles: 0,
 
@@ -409,6 +425,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         chargeK: 0,
         woundK: 0,
         world: clock,
+        xray: true,
         root: affine(),
         joints: new Float32Array(n * AFFINE_FLOATS),
         local: affine(),
@@ -569,6 +586,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       get(id).marching = on;
     },
 
+    setXray(id, on) {
+      get(id).xray = on;
+    },
+
     busy(id) {
       const r = get(id);
       return r.moving || r.act >= 0 || r.hit >= 0 || (r.die >= 0 && !r.dead);
@@ -653,6 +674,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       shell.count = 0;
       mire.count = 0;
       const sil = api.silhouette;
+      const seeThrough = api.xray && !sil;
+      xray.begin();
       for (let li = 0; li < live.length; li++) {
         const r = live[li]!;
         if (!r.placed || r.dead) continue;
@@ -680,6 +703,19 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           writeInstanceParams(g.params, i * INSTANCE_PARAM_FLOATS, ip);
         }
         const e = r.spec.extent;
+        // The x-ray: standing units only (not one dying or going over the edge). Its box is the
+        // unit's tile column, a hair inside the tile so a bank or a wall on the edge counts.
+        if (seeThrough && r.xray && r.die < 0 && r.fall === 0) {
+          xray.add(
+            r.kind,
+            r.joints,
+            r.x,
+            r.y + Math.min(0, e.minY) - 0.05,
+            r.y + e.maxY + 0.12,
+            r.z,
+            Math.min(e.radius, isBigKind(r.kind) ? 1 : 0.5) - 0.015,
+          );
+        }
         if (f > 0.01) {
           const w = Math.min(e.radius * 2 + 0.12, isBigKind(r.kind) ? 2 : 1.05);
           const h = (e.maxY - Math.max(0, e.minY)) * 1.08 + 0.06;
@@ -720,13 +756,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         draws++;
         tris += shellTris * shell.count;
       }
-      (api as { drawCalls: number }).drawCalls = draws;
+      if (xray.count > 0) frame.drawable(xray);
+      // The x-ray's own draws (four a kind on the board) as of the frame before.
+      (api as { drawCalls: number }).drawCalls = draws + xray.draws;
       (api as { triangles: number }).triangles = tris;
     },
 
     destroy() {
       offMotion();
       for (const m of meshes) m.destroy?.();
+      xray.destroy();
       recs.clear();
       live.length = 0;
     },
