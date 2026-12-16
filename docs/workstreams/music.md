@@ -79,7 +79,7 @@ Each tier keeps the figure of the one below, and the tiers crossfade over 2 beat
   - `Calm`, `Drowned act` and `Low glass` move the tension.
   - Each stinger has a button.
   - `Measure every theme` prints the offline dB table.
-- In battle, the music follows `sync` and `play` by itself once the battle scene wires `createAudio`.
+- In battle, the music follows `sync` and `play` by itself which the battle scene now calls (verified after merging main).
 
 ### Contracts exposed
 `createAudio(ctx): SwAudio` is unchanged, and `SwAudio` still extends `AudioLayer`. It adds these members:
@@ -153,6 +153,13 @@ The music sits 5 to 9 dB under the rain bed, and its peaks about 12 dB under a b
 ### Requests
 - **Title and map scenes:** call `audio.setTheme('title')` on the title screen. On the region map, call `audio.setRegion(region)`, or leave it for `sync`.
 - **Result screens:** `runWon` and `runLost` fire from `battleWon`/`battleLost` when the run ends. A results scene without those events can call `playStinger` directly.
-- **Battle lane:** wire `createAudio(ctx)` into the battle scene (sync on every state change, play on every event batch) if it is not already.
+- **Battle lane:** none needed. After merging main, `src/scenes/battle.ts` already wires `createAudio` through `battle-deps`, so the music follows its `sync` and `play` with no change.
 - **PM:** `tests/e2e/music.spec.ts` is new and outside my owned list. Please adopt it, or move it to the lane that owns `tests/e2e`.
 - **Audio lane / PM:** `src/scenes/dev/audio.ts` still has a `music.note.` family branch. Those sounds are gone from the bank, so the branch is dead and harmless.
+
+### Gate
+On `ws/music`, after `git merge main`:
+
+- `pnpm check`: 44 files, 407 tests passed.
+- `pnpm build`: ok.
+- `tests/e2e/music.spec.ts`: 2 of 2 passed.
