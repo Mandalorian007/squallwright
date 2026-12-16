@@ -21,9 +21,9 @@
 | board | ws/board | running | |
 | units | ws/units | merged | 33c4039 |
 | fx | ws/fx | merged | 95ef12d |
-| hud | ws/hud | merged (follow-up queued: layout) | 8e14efa |
+| hud | ws/hud | merged 8e14efa; follow-up running: phone layout, owns pause/result panels | |
 | audio | ws/audio | merged | 99f1f77 |
-| battle | ws/battle | returned: merge held, bot event-shadow test red on merged main | b35bc4d |
+| battle | ws/battle | running: fix event-shadow test, swap real fx/hud, D-021 | b35bc4d |
 | mobile-shell | ws/mobile-shell | merged | c303391 |
 
 ### Critic notes queued (wave 1)
