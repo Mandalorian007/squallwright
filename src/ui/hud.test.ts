@@ -91,6 +91,51 @@ describe('HUD', () => {
     expect(end?.textContent).toContain('End turn');
   });
 
+  it('End turn is loud only once every wright has acted, and its confirm says who has not', () => {
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    expect(end?.className).not.toContain('sw-hb--primary');
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(end?.textContent).toMatch(/Confirm/);
+    expect(end?.textContent).toMatch(/\d wrights? can still act/);
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    const done = b.units.map((u) => (u.side === 'wright' ? { ...u, acted: true } : u));
+    hud.sync({ ...state, battle: { ...b, units: done } });
+    expect(end?.className).toContain('sw-hb--primary');
+    expect(end?.textContent).not.toMatch(/can still act/);
+    expect(q('.sw-wcard[data-state="done"]')).toBeTruthy();
+  });
+
+  it('the chosen ability reads Aiming, and Confirm shows while a tap waits (input2)', () => {
+    hud.setSelection({ unit: 'wren', ability: null });
+    hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null });
+    const bolt = byText('Bolt') as HTMLButtonElement;
+    const confirm = q<HTMLButtonElement>('button.sw-abil__confirm');
+    expect(q('.sw-abil__who')?.textContent).toBe('Wren: move or act');
+    expect(bolt.hasAttribute('data-aiming')).toBe(false);
+    expect(confirm?.hidden).toBe(true);
+
+    hud.setSelection({ unit: 'wren', ability: 'bolt' });
+    expect(bolt.hasAttribute('data-aiming')).toBe(true);
+    expect(bolt.textContent).toMatch(/Aiming/);
+    // Tapping it again asks for the same ability: the scene keeps it (the HUD never toggles).
+    bolt.click();
+    expect(intents.at(-1)).toEqual({ kind: 'chooseAbility', unit: 'wren', ability: 'bolt' });
+
+    hud.setCommand({ canMove: true, usable: ['bolt'], confirm: 'bolt' });
+    expect(confirm?.hidden).toBe(false);
+    expect(confirm?.getAttribute('aria-label')).toBe('Confirm Bolt');
+    confirm?.click();
+    expect(extras.map((e) => e.kind)).toEqual(['confirm']);
+
+    hud.setCommand({ canMove: false, usable: [], confirm: null });
+    hud.setSelection({ unit: 'wren', ability: null });
+    expect(bolt.disabled).toBe(true);
+    expect(bolt.textContent).toMatch(/No target from here/);
+    expect(q('.sw-abil__who')?.textContent).toBe('Wren: can act');
+  });
+
   it('openPause opens the pause panel as the Pause button does', () => {
     hud.openPause();
     expect(intents.map((i) => i.kind)).toEqual(['pause']);

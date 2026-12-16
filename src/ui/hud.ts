@@ -73,7 +73,25 @@ export type HudExtra =
   | { kind: 'resume' }
   | { kind: 'speed'; speed: 1 | 2 }
   /** The player tapped the help line (a tutorial note goes on tap, D-023). */
-  | { kind: 'helpTap' };
+  | { kind: 'helpTap' }
+  /** The Confirm button: do the action `setCommand` said is waiting (input2). */
+  | { kind: 'confirm' };
+
+/**
+ * What the selected wright can do right now, from the rules' legal list (input2). The HUD has
+ * the state but not `legal()`, so the scene tells it.
+ */
+export interface HudCommand {
+  /** The selected wright can still move. */
+  canMove: boolean;
+  /** Its abilities with at least one legal target. The others read "No target from here". */
+  usable: readonly string[];
+  /**
+   * The action waiting for its second tap, as Confirm should say it: 'move' or an ability id.
+   * null: nothing waits, and Confirm is hidden.
+   */
+  confirm: string | null;
+}
 
 export type { HudPart, ScreenInsets };
 
@@ -137,6 +155,11 @@ export interface HudLayer extends UiLayer {
   setForecast(preview: Preview | null): void;
   /** One line of help in the readout strip (D-014: at most one on screen). null hides it. */
   setHelp(text: string | null): void;
+  /**
+   * What the selected wright can do and what waits for a confirm (input2). null: unknown, and
+   * the HUD falls back to what the state alone says (every ability of a ready wright is on).
+   */
+  setCommand(command: HudCommand | null): void;
   /**
    * The Drowned-act speed (1 or 2), as saved. Read it once at battle start; the pause panel
    * raises `{ kind: 'speed' }` when the player changes it (already saved by then).
@@ -279,6 +302,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let armed = false;
   let lastPointer = '';
   let help: string | null = null;
+  let command: HudCommand | null = null;
   let speed: 1 | 2 = settings.get().speed;
   const saveSpeed = (s: 1 | 2) => {
     speed = s;
@@ -484,7 +508,19 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   cancelBtn.append(cancelWord);
   // Cancel sits in the head row beside the wright's name, so arming an ability never makes the
   // rail taller and the ability buttons stay under the thumb (critic P1-6).
-  const abilHead = h('div', { class: 'sw-abil__head' }, abilWho, cancelBtn);
+  // Confirm does what the second tap on the tile does, for players who look for a button. It
+  // takes the name's place in the head row, so it never pushes the ability buttons down.
+  const confirmBtn = h(
+    'button',
+    {
+      class: 'sw-hb sw-hb--primary sw-abil__confirm',
+      type: 'button',
+      on: { click: () => emitExtra({ kind: 'confirm' }) },
+    },
+    'Confirm',
+  );
+  confirmBtn.hidden = true;
+  const abilHead = h('div', { class: 'sw-abil__head' }, abilWho, confirmBtn, cancelBtn);
   const abilities = h('div', { class: 'sw-hud sw-abil' }, abilHead, abilHint, abilRow);
 
   // ---- Undo and rewind ----
@@ -925,6 +961,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return !!b && playing() && b.rewindsLeft > 0 && b.turnStart !== null && b.turnStart.seq < b.seq;
   }
 
+  /** Wrights that have not acted this turn and are not frozen (what End turn would waste). */
+  function idleWrights(): number {
+    const b = battle();
+    if (!b || !playing()) return 0;
+    let n = 0;
+    for (const u of b.units) if (u.side === 'wright' && !u.acted && !u.frozen) n++;
+    return n;
+  }
+
   // ---- End turn: two taps ----
   function raiseEndHover(on: boolean): void {
     if (endHover === on) return;
@@ -1069,7 +1114,18 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const canAct = !!u && playing() && !u.acted && !u.frozen;
     // The rail's own hint is a second help line: it steps aside while setHelp has one up.
     show(abilHint, !id && !busy && bannerLeft <= 0 && readMode() !== 'help');
-    show(abilWho, !!id);
+    const waiting = canAct && !busy ? (command?.confirm ?? null) : null;
+    show(abilWho, !!id && waiting === null);
+    show(confirmBtn, waiting !== null);
+    if (waiting !== null) {
+      attr(
+        confirmBtn,
+        'aria-label',
+        waiting === 'move'
+          ? 'Confirm move'
+          : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}`,
+      );
+    }
     if (id)
       text(
         abilWho,
@@ -1077,7 +1133,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           ? `${WRIGHT_NAME[id]} has acted`
           : u?.frozen
             ? `${WRIGHT_NAME[id]} is frozen`
-            : WRIGHT_NAME[id],
+            : !canAct
+              ? WRIGHT_NAME[id]
+              : (command ? command.canMove : !u?.moved)
+                ? `${WRIGHT_NAME[id]}: move or act`
+                : `${WRIGHT_NAME[id]}: can act`,
       );
     for (let i = 0; i < abilButtons.length; i++) {
       const btn = abilButtons[i] as AbilityButton;
@@ -1085,18 +1145,31 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       btn.ability = a;
       show(btn.el, a !== null);
       if (!a) continue;
+      // Aiming: the chosen ability says so, and stays chosen when tapped again (critic2 C2).
+      const aiming = canAct && sel.ability === a;
+      const empty = canAct && !aiming && !!command && !command.usable.includes(a);
       text(btn.name, ABILITY_NAME[a]);
       text(
         btn.text,
-        layout.formFactor === 'desktop' || layout.formFactor === 'tablet'
-          ? ABILITY_TEXT[a]
-          : ABILITY_SHORT[a],
+        aiming
+          ? 'Aiming: tap a target'
+          : empty
+            ? 'No target from here'
+            : layout.formFactor === 'desktop' || layout.formFactor === 'tablet'
+              ? ABILITY_TEXT[a]
+              : ABILITY_SHORT[a],
       );
       attr(btn.el, 'aria-pressed', String(sel.ability === a));
-      attr(btn.el, 'aria-label', `${ABILITY_NAME[a]}: ${ABILITY_TEXT[a]}`);
-      disable(btn.el, !canAct);
+      flag(btn.el, 'aiming', aiming);
+      flag(btn.el, 'empty', empty);
+      attr(
+        btn.el,
+        'aria-label',
+        `${ABILITY_NAME[a]}: ${aiming ? 'aiming. ' : empty ? 'no target from here. ' : ''}${ABILITY_TEXT[a]}`,
+      );
+      disable(btn.el, !canAct || empty);
     }
-    show(cancelBtn, sel.ability !== null && !busy);
+    show(cancelBtn, (sel.ability !== null || waiting !== null) && !busy);
     void b;
   }
 
@@ -1115,17 +1188,24 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       text(endWord, 'Skip');
       text(endSub, '');
       attr(endBtn, 'class', 'sw-hb sw-end__btn');
+      flag(endBtn, 'idle', false);
       disable(endBtn, false);
     } else if (armed) {
+      // One confirm, and it says what ending now would waste: wrights that can still act first
+      // (the forecast line above the button already carries the houses).
+      const idle = idleWrights();
       text(endWord, 'Confirm');
       text(
         endSub,
-        forecast
-          ? forecast.warn
-            ? (forecast.parts[0]?.text ?? '')
-            : 'Houses safe'
-          : 'Tap again to end',
+        idle > 0
+          ? `${idle} ${idle === 1 ? 'wright' : 'wrights'} can still act`
+          : forecast
+            ? forecast.warn
+              ? (forecast.parts[0]?.text ?? '')
+              : 'Houses safe'
+            : 'Tap again to end',
       );
+      flag(endBtn, 'idle', idle > 0);
       attr(
         endBtn,
         'class',
@@ -1144,7 +1224,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             : 'Houses safe'
           : '',
       );
-      attr(endBtn, 'class', 'sw-hb sw-hb--primary sw-end__btn');
+      // End turn is the loud button only once every wright has acted (or in deploy, as Begin):
+      // until then the wrights' cards are where the eye should go.
+      const idle = idleWrights();
+      attr(endBtn, 'class', idle > 0 ? 'sw-hb sw-end__btn' : 'sw-hb sw-hb--primary sw-end__btn');
+      flag(endBtn, 'idle', idle > 0);
       disable(endBtn, !canEnd());
     }
     text(endFc, showFc && forecast ? forecast.text : '');
@@ -1588,6 +1672,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     inspect,
     setHelp(t) {
       help = t;
+      render();
+    },
+    setCommand(c) {
+      command = c;
       render();
     },
     highlight(part) {

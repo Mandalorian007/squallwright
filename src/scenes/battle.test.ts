@@ -7,12 +7,15 @@ import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState } from '../rules/types';
 import {
   abilitiesOf,
+  canStillAct,
+  flowHint,
   highlightOf,
   NO_SELECTION,
   reachOf,
   resolveTap,
   type Selection,
   settle,
+  stepBack,
 } from './battle-model';
 import { EventQueue, groupEvents, type Player } from './event-queue';
 import { eventMismatches } from './event-shadow';
@@ -125,6 +128,89 @@ describe('battle-model: taps', () => {
       highlightOf(L2, { unit: 'wren', ability: 'bolt', armed: null })?.targets.length,
     ).toBeGreaterThan(0);
   });
+});
+
+describe('battle-model: the command flow (input2)', () => {
+  const s = sit1State();
+  const legal = rules.legalActions(s);
+  const name = (a: string) => a[0]!.toUpperCase() + a.slice(1);
+
+  it('a miss while a move waits drops the move and keeps the wright', () => {
+    const osric: Selection = { unit: 'osric', ability: null, armed: null };
+    const first = resolveTap(s, legal, osric, { kind: 'tile', x: 4, y: 1 }, 'touch');
+    if (first.kind !== 'arm') throw new Error('expected arm');
+    const miss = resolveTap(s, legal, first.sel, { kind: 'tile', x: 7, y: 7 }, 'touch');
+    expect(miss).toMatchObject({ kind: 'select', sel: { unit: 'osric', armed: null } });
+    // Unarmed, the same miss lets the wright go.
+    expect(resolveTap(s, legal, osric, { kind: 'tile', x: 7, y: 7 }, 'touch')).toMatchObject({
+      kind: 'select',
+      sel: NO_SELECTION,
+    });
+  });
+
+  it('a miss while a target waits drops the target and keeps aiming', () => {
+    const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    const first = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
+    if (first.kind !== 'arm') throw new Error('expected arm');
+    const miss = resolveTap(s, legal, first.sel, { kind: 'tile', x: 7, y: 7 }, 'touch');
+    expect(miss).toMatchObject({
+      kind: 'select',
+      sel: { unit: 'wren', ability: 'bolt', armed: null },
+    });
+  });
+
+  it('stepBack goes one level at a time: the waiting tap, the ability, the wright', () => {
+    const armed: Selection = {
+      unit: 'wren',
+      ability: 'bolt',
+      armed: legal.find((a) => a.type === 'ability' && a.unit === 'wren')!,
+    };
+    const aiming = stepBack(legal, armed);
+    expect(aiming).toMatchObject({ unit: 'wren', ability: 'bolt', armed: null });
+    const bare = stepBack(legal, aiming);
+    expect(bare).toMatchObject({ unit: 'wren', ability: null });
+    expect(stepBack(legal, bare)).toBe(NO_SELECTION);
+  });
+
+  it('stepBack lets a moved wright go when its only ability would be picked again', () => {
+    const moved = rules.applyAction(s, reachMove('wren')).state;
+    const L = rules.legalActions(moved);
+    const sel = settle(L, { unit: 'wren', ability: null, armed: null });
+    expect(sel.ability).toBe('bolt');
+    expect(stepBack(L, sel)).toBe(NO_SELECTION);
+  });
+
+  it('the command line says a wright can act without moving', () => {
+    const wren: Selection = { unit: 'wren', ability: null, armed: null };
+    expect(flowHint(s, legal, wren, 'touch', name)).toBe(
+      'Tap a lit tile to move, or Bolt to act from here.',
+    );
+    const osric: Selection = { unit: 'osric', ability: null, armed: null };
+    expect(flowHint(s, legal, osric, 'mouse', name)).toMatch(
+      /^Click a lit tile to move, or (an ability|Gust|Draft) to act from here\.$/,
+    );
+    expect(flowHint(s, legal, { ...wren, ability: 'bolt' }, 'touch', name)).toBe(
+      'Aiming Bolt. Tap a marked tile to see what it does.',
+    );
+    const armed = legal.find((a) => a.type === 'move' && a.unit === 'wren')!;
+    expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(
+      'Tap the tile again, or Confirm, to move.',
+    );
+    expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBeNull();
+  });
+
+  it('with nothing left to do, the command line points at End turn', () => {
+    expect(canStillAct(legal).sort()).toEqual(['hesper', 'osric', 'wren']);
+    const none = legal.filter((a) => a.type !== 'move' && a.type !== 'ability');
+    expect(canStillAct(none)).toEqual([]);
+    expect(flowHint(s, none, NO_SELECTION, 'touch', name)).toBe(
+      'No wright can do more. End the turn.',
+    );
+  });
+
+  function reachMove(unit: string): Action {
+    return legal.find((a) => a.type === 'move' && a.unit === unit)!;
+  }
 });
 
 describe('event queue', () => {

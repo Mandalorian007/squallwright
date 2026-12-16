@@ -191,6 +191,8 @@ export function resolveTap(
     const a = abilityAt(legal, sel.unit, sel.ability, tile.x, tile.y);
     if (a) return act(a, selectionAfter(a));
     if (own && own.id !== sel.unit) return { kind: 'select', sel: select(own.id), cue: 'select' };
+    // A miss while a target waits for its second tap only drops the target: still aiming.
+    if (sel.armed) return { kind: 'select', sel: { ...sel, armed: null }, cue: 'cancel' };
     // Anything else steps back to the bare wright (one level of cancel).
     return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
   }
@@ -203,6 +205,8 @@ export function resolveTap(
       return { kind: 'select', sel: select(own.id), cue: 'select' };
     }
     if (there) return { kind: 'inspect', pick };
+    // A miss while a move waits for its second tap only drops the move: the wright stays chosen.
+    if (sel.armed) return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
     return { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
   }
 
@@ -232,4 +236,63 @@ export function highlightOf(legal: readonly Action[], sel: Selection) {
     return { unit: sel.unit, reach: [], targets: targetsOf(legal, sel.unit, sel.ability) };
   }
   return { unit: sel.unit, reach: reachOf(legal, sel.unit), targets: [] };
+}
+
+/** One step back, as Cancel and Back take it: the waiting tap, then the ability, then the wright. */
+export function stepBack(legal: readonly Action[], sel: Selection): Selection {
+  if (sel.unit === null) return NO_SELECTION;
+  if (sel.armed) return { ...sel, armed: null };
+  // An ability the player chose steps back to the bare wright, unless `settle` would only pick
+  // it again (nothing else to choose): then the wright goes too.
+  if (sel.ability !== null) {
+    const bare = settle(legal, select(sel.unit));
+    return bare.ability === null ? bare : NO_SELECTION;
+  }
+  return NO_SELECTION;
+}
+
+/** Wrights with a legal move or ability left this turn. */
+export function canStillAct(legal: readonly Action[]): UnitId[] {
+  const out: UnitId[] = [];
+  for (const a of legal) {
+    if ((a.type === 'move' || a.type === 'ability') && !out.includes(a.unit)) out.push(a.unit);
+  }
+  return out;
+}
+
+/**
+ * The command line: what the next tap does, in plain words, for the selection as it stands
+ * (input2; critic2 C3: nothing said a wright can act without moving). null: nothing to say.
+ * The scene shows it when no tutorial cue is up; the wording is the words lane's to change.
+ */
+export function flowHint(
+  state: GameState,
+  legal: readonly Action[],
+  sel: Selection,
+  device: Device,
+  nameOf: (ability: AbilityId) => string,
+): string | null {
+  if (state.battle?.phase !== 'player') return null;
+  const tap = device === 'mouse' ? 'Click' : 'Tap';
+  if (sel.unit === null) {
+    return canStillAct(legal).length === 0 ? 'No wright can do more. End the turn.' : null;
+  }
+  if (sel.armed) {
+    if (device === 'mouse') return null;
+    return sel.armed.type === 'ability'
+      ? `Tap the tile again, or Confirm, to use ${nameOf(sel.armed.ability)}.`
+      : 'Tap the tile again, or Confirm, to move.';
+  }
+  if (sel.ability !== null) {
+    return `Aiming ${nameOf(sel.ability)}. ${tap} a marked tile to see what it does.`;
+  }
+  const moves = reachOf(legal, sel.unit).length > 0;
+  const abilities = abilitiesOf(legal, sel.unit);
+  const one = abilities.length === 1 ? nameOf(abilities[0]!) : null;
+  if (moves) {
+    if (abilities.length === 0) return `${tap} a lit tile to move.`;
+    return `${tap} a lit tile to move, or ${one ?? 'an ability'} to act from here.`;
+  }
+  if (abilities.length > 1) return 'Pick an ability to act.';
+  return null;
 }

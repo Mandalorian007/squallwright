@@ -384,6 +384,10 @@ export function createRender(ctx: SwCtx): BoardView {
         return { kind: 'unit', unit: on.id, x: Math.round(on.x), y: Math.round(on.y) };
       }
     }
+    // With a wright selected, a lit tile wins over any model standing in front of it (critic2
+    // C1): the tap was aimed at the tile, and a tall wright must never swallow it. `asPick`
+    // still names the unit standing on that tile, if there is one.
+    if (hx >= 0 && selection && isLegal(hx, hy)) return asPick(hx, hy);
     // A unit wins unless a tile column stands clearly in front of it.
     if (hitUnit && bestT <= tileT + 0.35) {
       return {
