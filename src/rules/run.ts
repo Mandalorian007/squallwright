@@ -76,8 +76,8 @@ function startRunBattle(c: Content, run: RunState): BattleState {
     glass: run.glass,
     glassMax: run.glassMax,
     upgrades: run.upgrades.slice(),
-    deck: region.deck,
-    enemyPool: region.enemyPool,
+    deck: map.deck ?? region.deck,
+    enemyPool: map.enemyPool ?? region.enemyPool,
   });
 }
 

@@ -94,6 +94,7 @@ const UNITS: UnitDef[] = [
     size: 2,
     braced: true,
     boss: true,
+    freezable: false,
     attack: { kind: 'strikes', count: 3, damage: 2 },
   }),
 ];
@@ -126,7 +127,7 @@ const up = (id: UpgradeId, wright: UpgradeDef['wright']): UpgradeDef => ({
 const UPGRADES: Record<UpgradeId, UpgradeDef> = {
   arc: up('arc', 'wren'),
   grounded: up('grounded', 'wren'),
-  squall: up('squall', 'osric'),
+  headwind: up('headwind', 'osric'),
   crosswind: up('crosswind', 'osric'),
   shatter: up('shatter', 'hesper'),
   glacier: up('glacier', 'hesper'),

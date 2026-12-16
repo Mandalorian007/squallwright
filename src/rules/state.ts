@@ -190,9 +190,8 @@ export const isDrinker = (c: Content, u: Unit): boolean => !u.frozen && defOf(c,
 export const isEater = (c: Content, u: Unit): boolean =>
   u.phase === 1 && defOf(c, u).attack.kind === 'pull';
 
-/** The Engine can't be frozen (R-11.8). */
-export const canFreeze = (c: Content, u: Unit): boolean =>
-  !(u.phase === 2 || defOf(c, u).attack.kind === 'strikes');
+/** Can Rime or Frost freeze it? The Engine can't (R-11.8): content says so with `freezable: false`. */
+export const canFreeze = (c: Content, u: Unit): boolean => defOf(c, u).freezable !== false;
 
 /** Does a wright own this ability (by content)? */
 export const hasAbility = (c: Content, u: Unit, a: AbilityId): boolean =>

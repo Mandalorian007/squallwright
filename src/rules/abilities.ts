@@ -156,7 +156,7 @@ export function resolveAbility(ctx: Ctx, w: Unit, ability: AbilityId, t: Target)
     }
     case 'gust': {
       const a = abilityDef(ctx.c, 'gust');
-      const steps = hasUpgrade(s, 'squall') ? 2 : 1;
+      const steps = hasUpgrade(s, 'headwind') ? 2 : 1;
       // The line: farthest first (R-6.3). Terrain doesn't stop the wind.
       const line: Coord[] = [];
       for (let k = a.size; k >= 1; k--) line.push({ x: w.x + DX[d] * k, y: w.y + DY[d] * k });

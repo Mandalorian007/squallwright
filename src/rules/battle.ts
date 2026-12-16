@@ -107,7 +107,7 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     deck: fork(root, 'deck'),
     spawn: fork(root, 'spawn'),
   };
-  const deckList = setup.deck ?? region?.deck ?? [];
+  const deckList = setup.deck ?? map.deck ?? region?.deck ?? [];
   const s: BattleState = {
     mapId: map.id,
     regionId: map.region,
@@ -120,7 +120,7 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     spawnZone: map.spawnZone.map((p) => ({ x: p.x, y: p.y })),
     spawns: [],
     spawnSchedule: map.spawnSchedule.slice(),
-    enemyPool: (setup.enemyPool ?? region?.enemyPool ?? []).map((e) => ({ ...e })),
+    enemyPool: (setup.enemyPool ?? map.enemyPool ?? region?.enemyPool ?? []).map((e) => ({ ...e })),
     turn: 1,
     turnLimit: map.turnLimit,
     phase: 'deploy',
