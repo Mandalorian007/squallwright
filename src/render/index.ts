@@ -28,7 +28,7 @@ import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
 import { fitFrame, PITCH_MAX } from './frame';
 import { HealthPips } from './health';
-import { DIR_X, DIR_Y } from './intents';
+import { type Attacker, DIR_X, DIR_Y, intentTiles } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
 import { Occlusion, previewTouched, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
@@ -291,6 +291,22 @@ export function createRender(ctx: SwCtx): BoardView {
   /** Frames until the aim runs again with the HUD's settled rects (it changes on a select). */
   let aimAgain = 0;
   const keepBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
+  const aimAt: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
+  /** A tile a threat hits (an intent's or a spawn's): its ring's corners and its badge. */
+  const aimThreat = (x: number, y: number, _flags: number): void => {
+    if (x < 0 || y < 0 || x >= model.w || y >= model.h) return;
+    const t = model.tile(x, y);
+    const top = t ? topOf(t.kind) : LAND_Y;
+    const wx = space.wx(x);
+    const wz = space.wz(y);
+    cam.aimMust(wx - 0.45, top, wz);
+    cam.aimMust(wx + 0.45, top, wz);
+    cam.aimMust(wx, top, wz - 0.45);
+    cam.aimMust(wx, top, wz + 0.45);
+    // The "×N" badge stands beside its target, up to a roof's height over the tile and a
+    // little to the right (overlays.ts `badges`).
+    cam.aimMust(wx + 0.4, top + 1.15, wz - 0.4);
+  };
   const hudRects = (): void => {
     const doc = canvas.ownerDocument;
     if (!doc || typeof doc.querySelectorAll !== 'function') return;
@@ -328,19 +344,38 @@ export function createRender(ctx: SwCtx): BoardView {
         cam.aimAdd(space.wx(c.x), space.wz(c.y));
       }
     }
-    // Every unit (feet, both sides of its body, its head and plate) and every house (its
-    // corners and roof) stays out from under the HUD: on screen and clear, or off screen.
+    // While a wright is picked the player still sees every threat (aim5, amends tap4): every
+    // unit (feet, both sides of its body, its head and plate), every house (its corners and
+    // roof), every tile a Drowned intent hits (its diamond and the "×N" badge over it), every
+    // spawn mark and every squall mark stays on screen and clear of the HUD.
     for (let i = 0; i < model.units.length; i++) {
       const u = model.units[i]!;
       if (u.gone || !unitBox(u, keepBox)) continue;
       const { cx, cz, r, y0, y1 } = keepBox;
       const ym = (y0 + y1) / 2;
-      cam.aimKeep(cx, y0, cz);
-      cam.aimKeep(cx, y1 + 0.25, cz);
-      cam.aimKeep(cx - r, ym, cz - r);
-      cam.aimKeep(cx + r, ym, cz + r);
-      cam.aimKeep(cx - r, ym, cz + r);
-      cam.aimKeep(cx + r, ym, cz - r);
+      cam.aimMust(cx, y0, cz);
+      cam.aimMust(cx, y1 + 0.25, cz);
+      cam.aimMust(cx - r, ym, cz - r);
+      cam.aimMust(cx + r, ym, cz + r);
+      cam.aimMust(cx - r, ym, cz + r);
+      cam.aimMust(cx + r, ym, cz - r);
+      if (u.intent && u.side === 'drowned' && !u.frozen) {
+        aimAt.x = Math.round(u.x);
+        aimAt.y = Math.round(u.y);
+        aimAt.size = u.size;
+        aimAt.fx = u.x;
+        aimAt.fy = u.y;
+        intentTiles(aimAt, u.intent, aimThreat, board);
+      }
+    }
+    for (let i = 0; i < model.spawns.length; i++) {
+      const sp = model.spawns[i]!;
+      aimThreat(sp.x, sp.y, 0);
+    }
+    // A squall's marked tiles: the lightning it will be.
+    const card = model.card;
+    if (card?.kind === 'squall') {
+      for (let i = 0; i < card.marks.length; i++) aimThreat(card.marks[i]!.x, card.marks[i]!.y, 0);
     }
     for (let y = 0; y < model.h; y++) {
       for (let x = 0; x < model.w; x++) {
@@ -350,12 +385,12 @@ export function createRender(ctx: SwCtx): BoardView {
         const wz = space.wz(y);
         const roof = solidTop(t.kind, false);
         const eave = standOf(t.kind);
-        cam.aimKeep(wx, LAND_Y, wz);
-        cam.aimKeep(wx, roof, wz);
-        cam.aimKeep(wx - 0.4, eave, wz + 0.4);
-        cam.aimKeep(wx + 0.4, eave, wz - 0.4);
-        cam.aimKeep(wx - 0.45, roof, wz - 0.45);
-        cam.aimKeep(wx + 0.45, LAND_Y, wz + 0.45);
+        cam.aimMust(wx, LAND_Y, wz);
+        cam.aimMust(wx, roof, wz);
+        cam.aimMust(wx - 0.4, eave, wz + 0.4);
+        cam.aimMust(wx + 0.4, eave, wz - 0.4);
+        cam.aimMust(wx - 0.45, roof, wz - 0.45);
+        cam.aimMust(wx + 0.45, LAND_Y, wz + 0.45);
       }
     }
     hudRects();

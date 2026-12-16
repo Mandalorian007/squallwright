@@ -75,4 +75,46 @@ describe('aim zoom solver (tap4)', () => {
     a.span(30.5, 0.5);
     expect(a.solve(U0, 1.5, 1.12, 400, 300, 10, 200, 150, 5, 2.5)).toBe(false);
   });
+
+  it('keeps every must-see point on screen and clear of the HUD: zooms less to hold it (aim5)', () => {
+    const a = new AimSolver();
+    a.begin();
+    a.clearRects();
+    patch(a, 0, 0);
+    // A threat far to the right, and a HUD column at the screen's right edge.
+    a.mustSee(20, 0);
+    a.rect(330, 0, 70, 300);
+    expect(a.solve(U0, 3, 1.12, 400, 300, 10, 200, 150, 5, 2.5)).toBe(true);
+    const h = screenOf(a, 20, 0);
+    expect(h.x).toBeGreaterThanOrEqual(10);
+    expect(h.x).toBeLessThan(327);
+    expect(h.y).toBeGreaterThanOrEqual(10);
+    expect(h.y).toBeLessThanOrEqual(290);
+    // It could have zoomed to 3 on the patch alone; the threat holds it lower.
+    expect(a.z).toBeLessThan(1.6);
+  });
+
+  it('gives up rather than hide a must-see point', () => {
+    const a = new AimSolver();
+    a.begin();
+    a.clearRects();
+    patch(a, 0, 0);
+    a.mustSee(40, 0);
+    expect(a.solve(U0, 1.5, 1.12, 400, 300, 10, 200, 150, 5, 2.5)).toBe(false);
+  });
+
+  it('centres in the gap the HUD leaves, not on the screen (aim5)', () => {
+    const a = new AimSolver();
+    a.begin();
+    a.clearRects();
+    patch(a, 0, 0);
+    // Portrait-like: a top bar 0..40 and a bottom panel 160..300; the gap is 40..160.
+    a.rect(0, 0, 400, 40);
+    a.rect(0, 160, 400, 140);
+    // The ideal asks for the screen's middle (150), which is under the bottom panel.
+    expect(a.solve(U0, 1.5, 1.12, 400, 300, 10, 200, 150, 5, 2.5)).toBe(true);
+    const c = screenOf(a, 0, 0);
+    expect(Math.abs(c.y - 100)).toBeLessThan(3);
+    expect(Math.abs(c.x - 200)).toBeLessThan(3);
+  });
 });
