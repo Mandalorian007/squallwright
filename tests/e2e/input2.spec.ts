@@ -77,6 +77,7 @@ const unit = async (page: Page, id: string) => {
 
 const ability = (page: Page, name: string) => page.locator('button.sw-abtn', { hasText: name });
 const card = (page: Page, name: string) => page.locator('.sw-wcard', { hasText: name });
+const move = (page: Page) => page.locator('button.sw-abil__move');
 const confirm = (page: Page) => page.locator('button.sw-abil__confirm');
 const cancel = (page: Page) => page.locator('button.sw-abil__cancel');
 const endTurn = (page: Page) => page.locator('button.sw-end__btn');
@@ -104,6 +105,8 @@ test.describe('the command flow, by touch (844×390)', () => {
     await shot(page, 'input2/01-idle');
     // Nobody has acted: End turn is not the loud button yet.
     await expect(endTurn(page)).not.toHaveClass(/sw-hb--primary/);
+    // The prompt always says what to tap next.
+    await expect(helpLine(page)).toContainText('a wright to pick them');
 
     // Select: one tap. The command line says both things the wright can do (critic2 C3).
     await tapTile(page, 3, 2);
@@ -111,6 +114,11 @@ test.describe('the command flow, by touch (844×390)', () => {
     await expect(helpLine(page)).toContainText('to move, or');
     await expect(helpLine(page)).toContainText('to act from here');
     await expect(page.locator('.sw-abil__who')).toHaveText('Osric: move or act');
+    // The choices are labelled buttons: Move (chosen to start with) and the abilities. Cancel
+    // is there from the first tap.
+    await expect(move(page)).toHaveAttribute('aria-pressed', 'true');
+    await expectThumbSized(move(page));
+    await expect(cancel(page)).toBeVisible();
     await shot(page, 'input2/02-selected');
 
     // Move: the first tap previews and puts up a Confirm button; nothing has happened yet.
@@ -156,7 +164,12 @@ test.describe('the command flow, by touch (844×390)', () => {
     expect((await selection(page)).ability).toBe('bolt');
     await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');
     await expect(ability(page, 'Bolt')).toContainText('Aiming');
+    await expect(helpLine(page)).toContainText('Aiming Bolt');
     await shot(page, 'input2/04-aiming');
+    // Move takes her back to the lit tiles; Bolt aims again.
+    await tap(page, move(page));
+    expect(await selection(page)).toMatchObject({ unit: 'wren', ability: null });
+    await tap(page, ability(page, 'Bolt'));
     await tapTile(page, 2, 3);
     expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
     await expect(confirm(page)).toHaveAttribute('aria-label', 'Confirm Bolt');
