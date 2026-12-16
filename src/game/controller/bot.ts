@@ -70,6 +70,24 @@ export function scoreAction(
   return { score, preview };
 }
 
+/**
+ * Would this Rime freeze a boss before the bolts land? A frozen boss takes no bolt damage (R-8.1)
+ * and stays frozen until round end (R-8.2), so freezing it first wastes the turn's lightning
+ * (D-020). Freezing it after Wren has acted (or when she can't) is still fine, and so is freezing
+ * first with Shatter, which turns the ice into +2 damage.
+ */
+export function freezesBossEarly(b: BattleState, a: Action): boolean {
+  if (a.type !== 'ability' || a.ability !== 'rime') return false;
+  if (b.upgrades.includes('shatter')) return false;
+  const target = b.units.find(
+    (u) =>
+      u.side === 'drowned' && u.x <= a.x && a.x < u.x + u.size && u.y <= a.y && a.y < u.y + u.size,
+  );
+  if (!target || target.size !== 2) return false;
+  const wren = b.units.find((u) => u.id === 'wren');
+  return !!wren && !wren.acted && !wren.frozen;
+}
+
 /** Best positive ability among `actions` for the state, with its score; ties broken by rng. */
 function bestAbility(
   rules: RulesApi,
@@ -78,9 +96,11 @@ function bestAbility(
   rng: RngState,
 ): { action: Action; score: number } | null {
   const base = threatOf(rules, state);
+  const b = state.battle as BattleState;
   let best: { action: Action; score: number } | null = null;
   for (const a of actions) {
     if (a.type !== 'ability') continue;
+    if (freezesBossEarly(b, a)) continue;
     const raw = scoreAction(rules, state, a, base).score;
     if (raw <= 0) continue;
     const score = raw + nextFloat(rng) * 0.01;
