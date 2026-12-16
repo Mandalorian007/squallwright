@@ -38,6 +38,11 @@ const BASE_Y = SEA_Y + 0.25;
 const SIZE = 1 - GAP;
 /** Houses get a lamp each, up to this many (fx keeps the rest of the 16 point lights). */
 export const MAX_LAMPS = 8;
+/**
+ * The water's and sea's light layer. The lamps light layer 1 only, so they skip it: a lamp's
+ * specular on the glossy water read as a light spot floating off the house (board4c).
+ */
+export const WATER_LAYER = 4;
 
 const T = {
   side: lin(HEX.sideRight, 1, 1.05),
@@ -163,8 +168,10 @@ export class Terrain {
     // The black sea, and one fog sheet lying on it so the columns fade into the dark. One sheet,
     // not a stack: each is a full-screen blended layer (three cost ~1 ms GPU at phone size).
     d.receiveShadow = false;
+    d.layers = WATER_LAYER;
     d.mesh(a.quad, a.sea, 0, SEA_Y, 0, 80, 1, 80, 0, T.sea, 1, 0, false);
     d.mesh(a.quad, a.ghost, 0, SEA_Y + 0.5, 0, 80, 1, 80, 0, T.fog, 1, 0, false);
+    d.layers = 1;
     d.receiveShadow = true;
 
     const m = this.model;
@@ -183,6 +190,9 @@ export class Terrain {
         const solid = ghost ? a.ghost : a.solid;
         switch (tile.kind) {
           case 'water': {
+            // Water is off the lamps' layer: a lamp's specular on the glossy top read as a
+            // floating light spot beside the house (board4c). The moon and fx lights still reach it.
+            d.layers = WATER_LAYER;
             const bob = Math.sin(time * 1.1 + x * 0.9 + y * 0.7) * 0.018;
             const th = 0.08;
             d.mesh(
@@ -200,6 +210,7 @@ export class Terrain {
               0,
               false,
             );
+            d.layers = 1;
             break;
           }
           case 'rock': {
