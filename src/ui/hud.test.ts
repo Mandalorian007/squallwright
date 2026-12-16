@@ -163,16 +163,25 @@ describe('HUD', () => {
     expect(q('.sw-abil__who')?.textContent).toBe('Wren: move or act');
     expect(bolt.hasAttribute('data-aiming')).toBe(false);
     expect(confirm?.hidden).toBe(true);
+    // Move is a labelled choice beside the abilities, chosen by default; Cancel is always there.
+    const move = q<HTMLButtonElement>('button.sw-abil__move');
+    expect(move?.getAttribute('aria-pressed')).toBe('true');
+    expect(q<HTMLButtonElement>('button.sw-abil__cancel')?.hidden).toBe(false);
 
     hud.setSelection({ unit: 'wren', ability: 'bolt' });
     expect(bolt.hasAttribute('data-aiming')).toBe(true);
     expect(bolt.textContent).toMatch(/Aiming/);
+    expect(move?.getAttribute('aria-pressed')).toBe('false');
+    move?.click();
+    expect(extras.map((e) => e.kind)).toEqual(['move']);
+    extras.length = 0;
     // Tapping it again asks for the same ability: the scene keeps it (the HUD never toggles).
     bolt.click();
     expect(intents.at(-1)).toEqual({ kind: 'chooseAbility', unit: 'wren', ability: 'bolt' });
 
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: 'bolt' });
     expect(confirm?.hidden).toBe(false);
+    expect(move?.hidden).toBe(true);
     expect(confirm?.getAttribute('aria-label')).toBe('Confirm Bolt');
     confirm?.click();
     expect(extras.map((e) => e.kind)).toEqual(['confirm']);
@@ -181,6 +190,7 @@ describe('HUD', () => {
     hud.setSelection({ unit: 'wren', ability: null });
     expect(bolt.disabled).toBe(true);
     expect(bolt.textContent).toMatch(/No target from here/);
+    expect(move?.disabled).toBe(true);
     expect(q('.sw-abil__who')?.textContent).toBe('Wren: can act');
   });
 

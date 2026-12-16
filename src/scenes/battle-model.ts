@@ -262,7 +262,7 @@ export function canStillAct(legal: readonly Action[]): UnitId[] {
 
 /**
  * The command line: what the next tap does, in plain words, for the selection as it stands
- * (input2; critic2 C3: nothing said a wright can act without moving). null: nothing to say.
+ * (input2; critic2 C3: nothing said a wright can act without moving). null: not the player's go.
  * The scene shows it when no tutorial cue is up; the wording is the words lane's to change.
  */
 export function flowHint(
@@ -275,7 +275,9 @@ export function flowHint(
   if (state.battle?.phase !== 'player') return null;
   const tap = device === 'mouse' ? 'Click' : 'Tap';
   if (sel.unit === null) {
-    return canStillAct(legal).length === 0 ? 'No wright can do more. End the turn.' : null;
+    return canStillAct(legal).length === 0
+      ? 'No wright can do more. End the turn.'
+      : `${tap} a wright to pick them.`;
   }
   if (sel.armed) {
     if (device === 'mouse') return null;
@@ -294,5 +296,9 @@ export function flowHint(
     return `${tap} a lit tile to move, or ${one ?? 'an ability'} to act from here.`;
   }
   if (abilities.length > 1) return 'Pick an ability to act.';
-  return null;
+  if (abilities.length === 1) return `${tap} ${one} to aim it.`;
+  // Nothing left for this one (it acted, it froze, nothing in reach).
+  return canStillAct(legal).length > 0
+    ? `${tap} another wright.`
+    : 'No wright can do more. End the turn.';
 }

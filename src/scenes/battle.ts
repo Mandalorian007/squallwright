@@ -646,6 +646,17 @@ export function createBattleScene(
 
   function onExtra(e: HudExtra) {
     switch (e.kind) {
+      case 'move': {
+        // The Move button: back to the lit tiles, whatever was aimed.
+        if (gameInputLocked() || sel.unit === null) break;
+        if (reachOf(legal(), sel.unit).length === 0) {
+          audio.cue('invalid');
+          break;
+        }
+        applySelection({ unit: sel.unit, ability: null, armed: null }, false);
+        audio.cue('select');
+        break;
+      }
       case 'confirm': {
         // The Confirm button is the second tap: the same armed action, checked legal again.
         if (gameInputLocked() || !sel.armed) break;

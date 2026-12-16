@@ -82,7 +82,9 @@ export type HudExtra =
   /** The player tapped the help line (a tutorial note goes on tap, D-023). */
   | { kind: 'helpTap' }
   /** The Confirm button: do the action `setCommand` said is waiting (input2). */
-  | { kind: 'confirm' };
+  | { kind: 'confirm' }
+  /** The Move button: back to choosing a tile to move to (input2). */
+  | { kind: 'move' };
 
 /**
  * What the selected wright can do right now, from the rules' legal list (input2). The HUD has
@@ -527,8 +529,23 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     'Confirm',
   );
   confirmBtn.hidden = true;
-  const abilHead = h('div', { class: 'sw-abil__head' }, abilWho, confirmBtn, cancelBtn);
-  const abilities = h('div', { class: 'sw-hud sw-abil' }, abilHead, abilHint, abilRow);
+  // Move is a choice like the abilities, so "what can I do" is one list of labelled buttons.
+  const moveText = h('span', { class: 'sw-abtn__text' });
+  const moveBtn = h(
+    'button',
+    {
+      class: 'sw-hb sw-abil__move',
+      type: 'button',
+      'aria-pressed': 'false',
+      on: { click: () => emitExtra({ kind: 'move' }) },
+    },
+    h('span', { class: 'sw-abtn__name' }, 'Move'),
+    moveText,
+  );
+  const abilHead = h('div', { class: 'sw-abil__head' }, abilWho);
+  // One row for Move (or Confirm, while a tap waits) with Cancel always beside it.
+  const abilAct = h('div', { class: 'sw-abil__act' }, moveBtn, confirmBtn, cancelBtn);
+  const abilities = h('div', { class: 'sw-hud sw-abil' }, abilHead, abilHint, abilAct, abilRow);
 
   // ---- Undo and rewind ----
   const undoSub = h('span', { class: 'sw-ctl__sub' }, 'Move');
@@ -1132,8 +1149,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // The rail's own hint is a second help line: it steps aside while setHelp has one up.
     show(abilHint, !id && !busy && bannerLeft <= 0 && readMode() !== 'help');
     const waiting = canAct && !busy ? (command?.confirm ?? null) : null;
-    show(abilWho, !!id && waiting === null);
+    const canMove = canAct && (command ? command.canMove : !u?.moved);
+    const moving = canMove && sel.ability === null;
+    show(abilWho, !!id);
+    show(abilAct, !!id);
     show(confirmBtn, waiting !== null);
+    show(moveBtn, waiting === null);
+    attr(moveBtn, 'aria-pressed', String(moving));
+    flag(moveBtn, 'aiming', moving);
+    disable(moveBtn, !canMove);
+    text(moveText, moving ? 'Tap a lit tile' : canMove ? 'Walk first' : u?.moved ? 'Moved' : '');
     if (waiting !== null) {
       attr(
         confirmBtn,
@@ -1152,7 +1177,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             ? `${WRIGHT_NAME[id]} is frozen`
             : !canAct
               ? WRIGHT_NAME[id]
-              : (command ? command.canMove : !u?.moved)
+              : canMove
                 ? `${WRIGHT_NAME[id]}: move or act`
                 : `${WRIGHT_NAME[id]}: can act`,
       );
@@ -1186,7 +1211,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       );
       disable(btn.el, !canAct || empty);
     }
-    show(cancelBtn, (sel.ability !== null || waiting !== null) && !busy);
+    show(cancelBtn, !!id && !busy);
     void b;
   }
 

@@ -196,7 +196,7 @@ describe('battle-model: the command flow (input2)', () => {
     expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(
       'Tap the tile again, or Confirm, to move.',
     );
-    expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBeNull();
+    expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBe('Tap a wright to pick them.');
   });
 
   it('with nothing left to do, the command line points at End turn', () => {
