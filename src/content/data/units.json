@@ -191,7 +191,7 @@
     "id": "anchor",
     "name": "The Anchor",
     "side": "drowned",
-    "hp": 13,
+    "hp": 16,
     "move": 0,
     "size": 2,
     "armor": 0,
