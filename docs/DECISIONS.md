@@ -308,3 +308,12 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - While a move waits, the abilities read from the previewed spot ("After this move: ready").
   - A tutorial note keeps the help line until Next or an action, even with a wright picked.
   - The result panel counts only "Houses hit" and "Glass left".
+- **Truth in the glass (truth6):**
+  - Every action preview forecasts the storm-glass it costs on Confirm, read from the same `previewAction` run as the board.
+  - The readout leads with the cost: "Costs 1 glass now · then 2 houses hit".
+  - While a preview is up, the storm-glass hollows and blinks the marks that will drain.
+  - A forecast that differs from the glass after Confirm is a P0.
+- **Confirm and Cancel stay put (truth6):**
+  - They sit in one fixed place: the commit row is the last item of the left column, at a fixed height in phone landscape.
+  - The tutorial's abilities highlight outlines the buttons, not the column.
+  - The help line steps aside under result panels.
