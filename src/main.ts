@@ -212,7 +212,10 @@ async function main(root: HTMLElement): Promise<void> {
       const mods = import.meta.glob<DevSceneModule>('./scenes/dev/*.ts');
       const load = mods[`./scenes/dev/${routes.scene}.ts`];
       if (load) {
-        await show((await load()).default(ctx, routes), `dev:${routes.scene}`);
+        const scene = (await load()).default(ctx, routes);
+        // A dev scene that is a battle (`?scene=maps`) shows its probe as `__sw.battle` too.
+        if ('probe' in scene) probe = (scene as { probe: BattleProbe }).probe;
+        await show(scene, `dev:${routes.scene}`);
         opened = true;
       } else {
         const known = Object.keys(mods).join(', ') || 'none';

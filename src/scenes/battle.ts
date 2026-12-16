@@ -77,6 +77,8 @@ export interface BattleOptions {
   situation: number | null;
   /** `?bot=1`: the controller's bot plays. */
   bot?: boolean;
+  /** Never open the run save, even played by hand (dev `?scene=maps&hand=1`). */
+  noSave?: boolean;
   /** Ignore the save and begin a new run's first battle (dev `?scene=battle` only). */
   fresh?: boolean;
   /**
@@ -253,7 +255,8 @@ export function createBattleScene(
   // Situations and bot battles are dev runs, and the Daily Squall is not saved partway (PD-D5):
   // none of them touch the player's run save.
   const daily = opts.daily ?? null;
-  const save: RunSave | null = situation || opts.bot || daily ? null : DEPS.openSave();
+  const save: RunSave | null =
+    situation || opts.bot || daily || opts.noSave ? null : DEPS.openSave();
   const words = (content as Partial<ContentPack>).text;
 
   function freshState(): GameState {
@@ -294,6 +297,15 @@ export function createBattleScene(
   let onward: Exit | null = null;
   let lastDevice: PointerKind = 'mouse';
   let armedAt: { px: number; py: number } | null = null;
+  /**
+   * What the inspect card is open on. The card is words about the state, so it is read again
+   * whenever the state settles (qa: an open Anchor card kept last turn's chain into the next).
+   */
+  let inspected: Pick | null = null;
+  function inspect(pick: Pick | null) {
+    inspected = pick;
+    ui.inspect(pick, state());
+  }
   let fastPlayback = false;
   let botWait = 0;
   /** The bot's dice, per battle: a run's battle by its place in the run, so a seed replays. */
@@ -435,6 +447,8 @@ export function createBattleScene(
       sel.unit && unitById(s, sel.unit) ? { ...sel, armed: null } : NO_SELECTION,
     );
     applySelection(sel, false);
+    // A unit that is gone closes its card; anything else reads the new intent, health and tile.
+    if (inspected) ui.inspect(inspected, s);
     const b = s.battle;
     if (b && (b.phase === 'won' || b.phase === 'lost')) battleOver(s);
     showForecast(s);
@@ -468,7 +482,7 @@ export function createBattleScene(
     armedAt = r.kind === 'arm' ? { px, py } : null;
     switch (r.kind) {
       case 'select':
-        ui.inspect(null, state());
+        inspect(null);
         applySelection(settle(legal(), r.sel));
         audio.cue(r.cue);
         break;
@@ -482,11 +496,11 @@ export function createBattleScene(
         dispatch(r.action);
         break;
       case 'inspect':
-        ui.inspect(pick, state());
+        inspect(pick);
         audio.cue('tap');
         break;
       case 'none':
-        ui.inspect(null, state());
+        inspect(null);
         break;
     }
     mark(t0);
@@ -508,11 +522,11 @@ export function createBattleScene(
     holdStart(px, py) {
       const pick: Pick | null = render.pick(px, py);
       render.setSeeThrough(true);
-      ui.inspect(pick, state());
+      inspect(pick);
     },
     holdEnd() {
       render.setSeeThrough(false);
-      ui.inspect(null, state());
+      inspect(null);
     },
     pan: (dx, dy) => render.camera.panBy(dx, dy),
     zoom: (px, py, f) => render.camera.zoomAt(px, py, f),
