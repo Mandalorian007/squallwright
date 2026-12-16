@@ -20,6 +20,7 @@
 //   pnpm balance -- gale-cliffs   one region's maps and its run line (ids mix freely)
 //   pnpm balance -- 100 --bot=novice   one bot only (strong or novice; default both)
 //   BALANCE_BOT_OPTS='{"mendAt":4}' pnpm balance   bot options (BotOptions), for sweeps
+//   BALANCE_PATCH='{"maps":{"mill-dam":{"spawnCap":2}}}' pnpm balance   patch content, for sweeps
 //   BALANCE_BOT=./path/to/bot.ts pnpm balance      another bot module (before/after tables)
 //
 // Two bots play everything (balance2): the strong bot, and the novice, a human proxy that is
@@ -66,6 +67,15 @@ if (bots.length === 0) throw new Error(`--bot=${botArg}: use strong, novice or b
 const HAND_S = [40, 60] as const;
 
 const pack = content.loadContent();
+// Optional content patch for sweeps: top-level keys of each named map, unit or region are replaced.
+// BALANCE_PATCH='{"maps":{"mill-dam":{"spawnCap":2}},"units":{"dredger":{"hp":4}}}'
+const patch = JSON.parse(process.env.BALANCE_PATCH ?? '{}');
+for (const section of Object.keys(patch)) {
+  for (const [id, over] of Object.entries(patch[section])) {
+    if (!pack[section]?.[id]) throw new Error(`BALANCE_PATCH: no ${section}.${id}`);
+    pack[section][id] = { ...pack[section][id], ...(over as object) };
+  }
+}
 const rules = createRules(pack);
 const maps: Any[] = Object.values(pack.maps).filter(
   (m: Any) => !m.dev && (only.length === 0 || only.includes(m.id) || only.includes(m.region)),

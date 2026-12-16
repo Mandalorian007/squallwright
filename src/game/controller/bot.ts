@@ -379,16 +379,34 @@ function bestMove(
   return best;
 }
 
-/** Manhattan distance from (x, y) to the nearest Drowned footprint tile, or 0 with none. */
-function drownedDistance(b: BattleState, x: number, y: number): number {
+/** Manhattan distance from (x, y) to the nearest footprint tile of `units`, or 0 with none. */
+function unitsDistance(units: readonly Unit[], x: number, y: number): number {
   let d = Number.POSITIVE_INFINITY;
-  for (const u of b.units) {
-    if (u.side !== 'drowned') continue;
+  for (const u of units) {
     const dx = Math.max(u.x - x, 0, x - (u.x + u.size - 1));
     const dy = Math.max(u.y - y, 0, y - (u.y + u.size - 1));
     d = Math.min(d, dx + dy);
   }
   return Number.isFinite(d) ? d : 0;
+}
+
+const drownedDistance = (b: BattleState, x: number, y: number) =>
+  unitsDistance(
+    b.units.filter((u) => u.side === 'drowned'),
+    x,
+    y,
+  );
+
+/** The Drowned whose attack hits a house in the coming turn's forecast (never a boss: see dist). */
+function houseThreats(rules: RulesApi, state: GameState): Unit[] {
+  const b = state.battle as BattleState;
+  const ids = new Set<string>();
+  let last: string | null = null;
+  for (const e of rules.forecastTurn(state).events) {
+    if (e.type === 'attack') last = e.unit;
+    else if (e.type === 'houseHit' && last) ids.add(last);
+  }
+  return b.units.filter((u) => ids.has(u.id) && !isBossUnit(b, u));
 }
 
 /**
@@ -422,6 +440,25 @@ function chooseNoviceAction(
     return blind ? own : own + base - threatOf(rules, preview.state);
   };
 
+  // A move, seen with open eyes, is worth what it does plus the best thing that wright could then
+  // do from there (walk up, then bolt: one wright's turn, which any player sees as one step).
+  // Blind, it is just a step.
+  const moveScore = (m: Action) => {
+    const preview = rules.previewAction(state, m);
+    const own = scorePreview(b, preview);
+    if (blind) return own;
+    const after = threatOf(rules, preview.state);
+    let follow = 0;
+    for (const a of rules.legalActions(preview.state)) {
+      if (a.type !== 'ability' || m.type !== 'move' || a.unit !== m.unit) continue;
+      const p = rules.previewAction(preview.state, a);
+      const sc =
+        scorePreview(preview.state.battle as BattleState, p) + after - threatOf(rules, p.state);
+      if (sc > follow) follow = sc;
+    }
+    return own + base - after + follow;
+  };
+
   // 1. The best ability that looks worth it from where the wrights stand.
   let best: { action: Action; score: number } | null = null;
   for (const a of legal) {
@@ -434,7 +471,17 @@ function chooseNoviceAction(
   if (best) return best.action;
 
   // 2. Else move one wright that hasn't: a few random moves, the best of them on its own merits,
-  //    leaning toward the Drowned and onto spawn marks.
+  //    leaning toward a Drowned that is about to hit a house (the orange ring a player sees),
+  //    else toward the boss (even a new player knows the goal), else toward the nearest Drowned,
+  //    and onto spawn marks.
+  const threats = blind ? [] : houseThreats(rules, state);
+  const boss = bossInPlay(b);
+  const dist = (x: number, y: number) =>
+    threats.length
+      ? unitsDistance(threats, x, y)
+      : boss
+        ? bossDistance(b, x, y)
+        : drownedDistance(b, x, y);
   for (const unit of ['wren', 'osric', 'hesper']) {
     const u = b.units.find((x) => x.id === unit);
     if (!u || u.moved) continue;
@@ -445,9 +492,9 @@ function chooseNoviceAction(
       const m = moves[Math.floor(nextFloat(rng) * moves.length)];
       if (m?.type !== 'move') continue;
       const s =
-        score(m) +
+        moveScore(m) +
         (onMark(b, m.x, m.y) && u.hp > 1 ? 8 : 0) -
-        1.5 * (drownedDistance(b, m.x, m.y) - drownedDistance(b, u.x, u.y)) +
+        1.5 * (dist(m.x, m.y) - dist(u.x, u.y)) +
         nextFloat(rng) * noise;
       if (!pick || s > pick.score) pick = { action: m, score: s };
     }
