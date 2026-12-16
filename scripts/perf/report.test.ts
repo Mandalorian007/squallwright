@@ -245,3 +245,11 @@ describe('perf allocation sites', () => {
     expect(md).toContain('| 600 | tick | src/fx/storm.ts:10 |');
   });
 });
+
+describe('per-row warm-up', () => {
+  it('measures units from about 10 s after load, once V8 has optimised its animators (units3)', () => {
+    const units = SCENES.find((s) => s.id === 'units');
+    expect(units?.warmupMs).toBeGreaterThanOrEqual(7500);
+  });
+});
+

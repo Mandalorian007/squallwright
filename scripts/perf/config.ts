@@ -13,7 +13,7 @@
  *   PERF_FAIL_ON_ALLOC=1               also fail rows whose update/render allocate over budget
  *   PERF_GPU_EVERY=1                   GPU timing sample every N frames (0: off)
  *   PERF_PROFILE=0                     skip the sampled allocation profile
- *   PERF_PROFILE_CPU=1                 the throttle the profile runs at (on 844x390 only)
+ *   PERF_PROFILE_CPU=1                 the throttle the profile runs at
  *   PERF_PROFILE_TOP=8                 allocation sites listed per profiled row
  *   PERF_REPEAT=1                      measure each row this many times (noisy rows, repeat runs)
  *   PERF_PROFILE_VIEWPORT=844x390      the viewport the profile runs on
@@ -40,6 +40,11 @@ export interface PerfScene {
    * frame time.
    */
   ready?: () => unknown;
+  /**
+   * This row's warm-up, ms, in place of `PERF_WARMUP_MS`: for scenes V8 needs longer to optimise
+   * (the units animators allocate about 7.7 KB per update before that, 1.2 KB after; units3).
+   */
+  warmupMs?: number;
   /** Report `ready` as the scene's first-frame time (title and battle rows). */
   firstFrame?: boolean;
   /** Called every `driveEveryMs` from the start of the cold window: keep the scene busy. */
@@ -96,6 +101,8 @@ export const SCENES: PerfScene[] = [
     kind: 'dev',
     query: 'scene=units',
     what: 'units: every wright and Drowned on a full board, turntable on',
+    // Measure from about 10 s after load (2.5 s cold + 7.5 s warm-up), once V8 has optimised.
+    warmupMs: 7500,
     ready: () => (window as Win).__swUnits?.ready,
   },
   {
