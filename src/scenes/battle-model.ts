@@ -138,6 +138,11 @@ export function settle(legal: readonly Action[], sel: Selection): Selection {
     if (targetsOf(legal, sel.unit, sel.ability).length === 0) {
       return { unit: sel.unit, ability: null, armed: null };
     }
+    // An ability the game picked holds only while the wright cannot move: undo the move and
+    // the wright is back to choosing a tile (input2).
+    if (sel.auto && reachOf(legal, sel.unit).length > 0) {
+      return { unit: sel.unit, ability: null, armed: null };
+    }
     return sel;
   }
   if (reachOf(legal, sel.unit).length > 0) return sel;

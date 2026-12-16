@@ -456,7 +456,8 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
 
   test('a bot battle and a situation get no tutorial', async ({ page }) => {
     await openBattle(page, 'situation=1');
-    await expect(help(page)).toHaveCount(0);
+    // Only the prompt for what to tap next (input2), never a tutorial line.
+    await expect(help(page)).toHaveText(/a wright to pick them/);
     await openBattle(page, 'seed=7&bot=1');
     await frames(page);
     await expect(page.locator('.sw-read__body')).not.toHaveText(/lit tiles|Orange marks/);

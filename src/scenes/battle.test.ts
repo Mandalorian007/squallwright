@@ -138,6 +138,14 @@ describe('battle-model: the command flow (input2)', () => {
   const legal = rules.legalActions(s);
   const name = (a: string) => a[0]!.toUpperCase() + a.slice(1);
 
+  it('an ability the game picked lets go when the wright can move again (undo)', () => {
+    const auto: Selection = { unit: 'wren', ability: 'bolt', armed: null, auto: true };
+    expect(settle(legal, auto)).toEqual({ unit: 'wren', ability: null, armed: null });
+    // One the player chose stays.
+    const mine: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    expect(settle(legal, mine)).toBe(mine);
+  });
+
   it('a miss while a move waits drops the move and keeps the wright', () => {
     const osric: Selection = { unit: 'osric', ability: null, armed: null };
     const first = resolveTap(s, legal, osric, { kind: 'tile', x: 4, y: 1 }, 'touch');
