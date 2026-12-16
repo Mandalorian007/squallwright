@@ -105,8 +105,9 @@ for (const phone of PHONES) {
         return e.defaultPrevented;
       });
       expect(menu).toBe(true);
+      // A first-timer's Start opens the first battle itself (clarity, critic C4).
       await button(page, 'Start').tap();
-      await expect(screen(page, 'run')).toBeAttached();
+      await expect(screen(page, 'battle')).toBeAttached();
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
     });
   });

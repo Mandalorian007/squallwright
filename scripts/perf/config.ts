@@ -6,12 +6,15 @@
  *   PERF_VIEWPORTS=844x390,1280x720    only these viewports (by size)
  *   PERF_THROTTLES=4                   only these CPU throttle rates
  *   PERF_COLD_MS / PERF_WARMUP_MS / PERF_MEASURE_MS   the three windows, ms
- *   PERF_P95_MS=20                     the gate: warm p95 frame time limit, ms
+ *   PERF_P95_MS=22                     the gate: warm p95 frame time limit, ms (D-025)
+ *   PERF_LONG33_SHARE=0.01             the gate: share of warm frames over 33 ms (D-025)
  *   PERF_ALLOC_BUDGET=8192             flag update or render allocating more B/frame, mean (the
  *                                      engine alone: about 2 KB p95 and 2-5 KB mean, title/hud)
  *   PERF_FAIL_ON_ALLOC=1               also fail rows whose update/render allocate over budget
  *   PERF_GPU_EVERY=1                   GPU timing sample every N frames (0: off)
  *   PERF_PROFILE=0                     skip the sampled allocation profile
+ *   PERF_PROFILE_CPU=1                 the throttle the profile runs at (on 844x390 only)
+ *   PERF_PROFILE_TOP=8                 allocation sites listed per profiled row
  *   PERF_HEADLESS=1                    run headless (numbers are not comparable to headed)
  */
 
@@ -20,8 +23,19 @@ export interface PerfScene {
   id: string;
   /** The dev server query, without `?` (empty: the title). */
   query: string;
-  /** Truthy once the scene can be measured (after `#app[data-ready]`). */
+  /**
+   * Run once in the page after `#app[data-ready]`, before `ready` is awaited: reach the scene
+   * through the real route (for example, tap New run on the title).
+   */
+  setup?: () => unknown;
+  /**
+   * Truthy once the scene can be measured (after `#app[data-ready]` and `setup`). It is polled
+   * every animation frame, and the time it first holds (ms since navigation) is the row's first
+   * frame time.
+   */
   ready?: () => unknown;
+  /** Report `ready` as the scene's first-frame time (title and battle rows). */
+  firstFrame?: boolean;
   /** Called every `driveEveryMs` from the start of the cold window: keep the scene busy. */
   drive?: () => void;
   driveEveryMs?: number;
@@ -81,7 +95,10 @@ export const SCENES: PerfScene[] = [
   {
     id: 'title',
     query: '',
-    what: 'title: the title screen, idle',
+    what: 'title: the title screen over its backdrop (diorama, storm, governed strikes), idle',
+    // The backdrop's veil lifts once its first frame is drawn (scenes/title-art/scrim.ts).
+    ready: () => document.querySelector('.sw-title-art--up'),
+    firstFrame: true,
   },
   {
     id: 'battle',
@@ -90,8 +107,35 @@ export const SCENES: PerfScene[] = [
       const sw = (window as unknown as { __sw?: { battle?: { state(): unknown } | null } }).__sw;
       return !!sw?.battle?.state();
     },
+    firstFrame: true,
     what: 'battle: seed 1, the controller bot plays (intents, chains, the Drowned turn)',
   },
+  {
+    id: 'battle-idle',
+    query: 'scene=battle&seed=1',
+    ready: () => {
+      const sw = (window as unknown as { __sw?: { battle?: { state(): unknown } | null } }).__sw;
+      return !!sw?.battle?.state();
+    },
+    what: 'battle-idle: seed 1, no bot: the first battle waiting on the player (the per-frame floor)',
+  },
+  {
+    id: 'run',
+    query: 'seed=1',
+    what: 'run: the real route, title then New run, the region map (choose a region), idle',
+    setup: () => (document.querySelector('[data-testid="start"]') as HTMLElement | null)?.click(),
+    ready: () =>
+      document.querySelector('#app[data-scene="run"]') &&
+      document.querySelector('[data-testid="run"]'),
+  },
+  ...['mill-dam', 'blowhole', 'still-pool', 'the-eye'].map(
+    (map): PerfScene => ({
+      id: map,
+      query: `scene=maps&map=${map}&seed=1`,
+      what: `${map}: the boss map as a real battle (scenes/dev/maps.ts), the controller bot plays`,
+      ready: () => document.querySelector('#app[data-scene="dev:maps"]'),
+    }),
+  ),
 ];
 
 export const VIEWPORTS: PerfViewport[] = [
@@ -125,6 +169,8 @@ export interface PerfConfig {
   gate: {
     /** Warm p95 frame time limit, ms, on phone viewports at the throttles below. */
     p95Ms: number;
+    /** Largest share of warm frames over 33 ms, on the same rows (D-025: 1%). */
+    long33Share: number;
     throttles: number[];
     phoneOnly: boolean;
     /** Fail (not only flag) a row whose update or render allocates over budget. */
@@ -142,9 +188,9 @@ export interface PerfConfig {
   gpuEvery: number;
   /**
    * After the warm window, a sampled allocation profile (CDP HeapProfiler, GC'd objects
-   * included) names the functions that allocate: at 1x, on this viewport only.
+   * included) names the functions that allocate: at this throttle, on this viewport only.
    */
-  profile: { viewport: string; ms: number; top: number } | null;
+  profile: { viewport: string; throttle: number; ms: number; top: number } | null;
   headless: boolean;
   outDir: string;
 }
@@ -161,14 +207,23 @@ export function perfConfig(): PerfConfig {
     warmupMs: num('PERF_WARMUP_MS', 2000),
     measureMs: num('PERF_MEASURE_MS', 5000),
     gate: {
-      p95Ms: num('PERF_P95_MS', 20),
+      p95Ms: num('PERF_P95_MS', 22),
+      long33Share: num('PERF_LONG33_SHARE', 0.01),
       throttles: [4],
       phoneOnly: true,
       failOnAlloc: process.env.PERF_FAIL_ON_ALLOC === '1',
     },
     flags: { allocBytesPerFrame: num('PERF_ALLOC_BUDGET', 8192), heapGrowthKB: 256, hitchMs: 33.4 },
     gpuEvery: process.env.PERF_GPU_EVERY !== undefined ? Number(process.env.PERF_GPU_EVERY) : 1,
-    profile: process.env.PERF_PROFILE === '0' ? null : { viewport: '844x390', ms: 2000, top: 8 },
+    profile:
+      process.env.PERF_PROFILE === '0'
+        ? null
+        : {
+            viewport: '844x390',
+            throttle: num('PERF_PROFILE_CPU', 1),
+            ms: 2000,
+            top: num('PERF_PROFILE_TOP', 8),
+          },
     headless: process.env.PERF_HEADLESS === '1',
     outDir: 'docs/design/screens/local/perf',
   };

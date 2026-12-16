@@ -14,9 +14,11 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createAudio, type SwAudio } from '../audio';
+import { loadContent } from '../content';
 import type { SwCtx } from '../game/engine';
 import { onUpdateReady } from '../game/offline/register';
 import { linearRgb, PALETTE as P } from '../game/palette';
+import { openHowTo } from '../ui/howto';
 import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
 export const TAGLINE =
@@ -38,6 +40,10 @@ const CSS = `
   .sw-title__dot { display: none; }
   .sw-title__where { display: block; font-size: 15px; letter-spacing: 0.04em; }
 }
+.sw-title__ask { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+  background: ${P.deepSea}; border: 2px solid ${P.moss}; border-radius: 3px; }
+.sw-title__ask p { margin: 0; font-size: clamp(15px, 2.6vmin, 20px); line-height: 1.3;
+  color: ${P.whitewash}; }
 .sw-btn.sw-btn--quiet { color: ${P.bone}; background: transparent; border-color: ${P.moss}; }
 @media (hover: hover) {
   .sw-btn.sw-btn--quiet:hover { background: ${P.slate}; }
@@ -103,6 +109,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
     fn();
   };
   const start = once(() => opts.onStart());
+  // What Enter does with nothing focused: Continue when a run is saved, never a silent New run.
+  let enterKey: () => void = start;
   return {
     name: 'title',
     enter() {
@@ -133,7 +141,39 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       actions.className = 'sw-title__actions';
       const label = opts.continueLabel;
       const resume = label != null && opts.onContinue ? opts.onContinue : null;
-      const startBtn = btn(resume ? 'New run' : 'Start', 'start', start, !!resume);
+      // New run over a saved run asks first (it ends that run): the row under Continue turns
+      // into "Start over? Your current run ends." with the two answers, and back again.
+      let pair: HTMLElement | null = null;
+      let ask: HTMLElement | null = null;
+      const askNewRun = () => {
+        if (started || !pair || ask) return;
+        const box = doc.createElement('div');
+        box.className = 'sw-title__ask';
+        box.dataset.testid = 'new-run-ask';
+        box.setAttribute('role', 'alertdialog');
+        box.setAttribute('aria-label', 'Start over?');
+        const line = doc.createElement('p');
+        line.textContent = 'Start over? Your current run ends.';
+        const row = doc.createElement('div');
+        row.className = 'sw-title__pair';
+        const keep = btn('Keep my run', 'new-run-keep', () => {
+          box.replaceWith(pair as HTMLElement);
+          ask = null;
+          startBtn.focus();
+        });
+        row.append(keep, btn('Start over', 'new-run-confirm', start, true));
+        box.append(line, row);
+        pair.replaceWith(box);
+        ask = box;
+        keep.focus();
+      };
+      const startBtn = btn(
+        resume ? 'New run' : 'Start',
+        'start',
+        resume ? askNewRun : start,
+        !!resume,
+      );
+      enterKey = resume ? once(resume) : start;
       const dailyBtn = opts.onDaily
         ? btn(
             opts.dailyLabel ?? 'Daily Squall',
@@ -157,7 +197,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
           cont.append(dot, where);
         }
         actions.append(cont);
-        const pair = doc.createElement('div');
+        pair = doc.createElement('div');
         pair.className = 'sw-title__pair';
         pair.append(startBtn);
         if (dailyBtn) pair.append(dailyBtn);
@@ -172,10 +212,21 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       version.textContent = `v${opts.version}`;
       el.append(name, rule, tag, actions, version);
 
+      // Always reachable: the how-to cards, and (when offered) the tutorial again.
+      const corner = doc.createElement('div');
+      corner.className = 'sw-title__corner';
+      const how = doc.createElement('button');
+      how.type = 'button';
+      how.className = 'sw-title__link';
+      how.dataset.testid = 'how-to-play';
+      how.textContent = 'How to play';
+      how.addEventListener('click', () => {
+        if (!started) openHowTo(ctx.ui.stack, doc, loadContent().text.howto);
+      });
+      corner.append(how);
+      el.append(corner);
       if (opts.onReplayTutorial) {
         const replay = opts.onReplayTutorial;
-        const corner = doc.createElement('div');
-        corner.className = 'sw-title__corner';
         const link = doc.createElement('button');
         link.type = 'button';
         link.className = 'sw-title__link';
@@ -187,7 +238,6 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
           link.disabled = true;
         });
         corner.append(link);
-        el.append(corner);
       }
       ctx.ui.layers.panels.append(el);
       started = false;
@@ -223,7 +273,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       audio?.update(dt);
       backdrop?.update(dt);
       // Enter on a focused button is already its click; with nothing focused it starts.
-      if (ctx.input.pressed('confirm') && !el?.contains(el.ownerDocument.activeElement)) start();
+      if (ctx.input.pressed('confirm') && !el?.contains(el.ownerDocument.activeElement)) enterKey();
     },
     render(frame) {
       frame.clearColor.r = SEA.r;

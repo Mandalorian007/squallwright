@@ -6,13 +6,19 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/runwire/.
  */
 import type { Page } from '@playwright/test';
-import type { GameState } from '../../src/rules/types';
+import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
 import { boot, DEV_URL, frames, screen, shot } from './helpers';
 
 interface Win {
   __sw: {
-    battle: { state(): GameState; skip(): void; busy(): boolean } | null;
+    battle: {
+      state(): GameState;
+      skip(): void;
+      busy(): boolean;
+      legal(): Action[];
+      dispatch(action: Action): unknown;
+    } | null;
     run: { state(): GameState } | null;
     keep(state: GameState): void;
     toTitle(): Promise<void>;
@@ -129,9 +135,8 @@ test.describe('a real run (844×390)', () => {
 
 /** A run's first battle, staged as won and settled: the reward screen's state. */
 async function stageReward(page: Page): Promise<GameState> {
+  // A first-timer's Start opens the first battle itself (clarity, critic C4).
   await page.getByRole('button', { name: 'Start' }).click();
-  await expect(screen(page, 'run')).toBeAttached();
-  await tid(page, 'run-set-out').click();
   await expect(screen(page, 'battle')).toBeAttached();
   await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
   const s = structuredClone((await battleState(page))!);
@@ -229,3 +234,128 @@ for (const vp of VIEWPORTS) {
     });
   });
 }
+
+/**
+ * A run's first battle, under way, staged so that ending the turn loses the run: one glass left,
+ * calm weather, and a lone beetle about to hit a house.
+ */
+async function stageLastStand(page: Page): Promise<GameState> {
+  // A first-timer's Start opens the first battle itself (clarity, critic C4).
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(screen(page, 'battle')).toBeAttached();
+  await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
+  // Set the wrights out and begin, one legal action at a time.
+  await page.waitForFunction(
+    () => {
+      const b = (window as unknown as Win).__sw.battle!;
+      if (b.busy()) return false;
+      if (b.state().battle?.phase !== 'deploy') return true;
+      const legal = b.legal();
+      const a =
+        legal.find((x) => x.type === 'confirmDeploy') ?? legal.find((x) => x.type === 'deploy');
+      if (a) b.dispatch(a);
+      return false;
+    },
+    undefined,
+    { timeout: 30_000, polling: 100 },
+  );
+  const s = structuredClone((await battleState(page))!);
+  const b = s.battle!;
+  expect(b.phase).toBe('player');
+  const kind = (x: number, y: number) =>
+    x < 0 || y < 0 || x >= b.width || y >= b.height ? null : b.tiles[y * b.width + x]!.kind;
+  const wrights = b.units.filter((u) => u.side === 'wright');
+  const free = (x: number, y: number) =>
+    kind(x, y) === 'ground' && !wrights.some((u) => u.x === x && u.y === y);
+  let spot: { x: number; y: number; dx: number; dy: number } | null = null;
+  for (let y = 0; y < b.height && !spot; y++)
+    for (let x = 0; x < b.width && !spot; x++) {
+      if (kind(x, y) !== 'house') continue;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const)
+        if (!spot && free(x - dx, y - dy)) spot = { x: x - dx, y: y - dy, dx, dy };
+    }
+  const model = b.units.find((u) => u.side === 'drowned');
+  expect(spot && model).toBeTruthy();
+  b.units = [
+    ...wrights,
+    {
+      ...model!,
+      def: 'beetle',
+      size: 1,
+      x: spot!.x,
+      y: spot!.y,
+      frozen: false,
+      mired: false,
+      intent: { kind: 'melee', dx: spot!.dx, dy: spot!.dy, damage: 1 },
+    },
+  ];
+  b.glass = 1;
+  s.run!.glass = 1;
+  b.spawns = [];
+  b.almanac.current = {
+    kind: 'calm',
+    wide: false,
+    axis: null,
+    bands: [],
+    dir: null,
+    marks: [],
+    hide: 0,
+  };
+  return s;
+}
+
+/** Open the kept save from the title and end the turn; the run is lost in the battle scene. */
+async function loseFromSave(page: Page): Promise<void> {
+  await boot(page, DEV_URL);
+  await page.getByTestId('continue').click();
+  await expect(screen(page, 'battle')).toBeAttached();
+  await page.waitForFunction(() => {
+    const b = (window as unknown as Win).__sw.battle;
+    return b != null && !b.busy();
+  });
+  await page.evaluate(() => {
+    (window as unknown as Win).__sw.battle!.dispatch({ type: 'endTurn' });
+  });
+  await page.waitForFunction(
+    () => {
+      const b = (window as unknown as Win).__sw.battle!;
+      if (b.busy()) b.skip();
+      return !b.busy() && b.state().battle?.phase === 'lost';
+    },
+    undefined,
+    { timeout: 30_000, polling: 100 },
+  );
+  expect((await battleState(page))?.run?.stage).toBe('lost');
+}
+
+test.describe('a run that ends in battle (844×390)', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('the slot is emptied as the run ends, before the end screen', async ({ page }) => {
+    await boot(page, DEV_URL);
+    await page.evaluate(() => localStorage.clear());
+    await boot(page, DEV_URL);
+    const stand = await stageLastStand(page);
+    await page.evaluate((s) => (window as unknown as Win).__sw.keep(s), stand);
+
+    // Lost, and the page is closed on the battle's result: nothing is left to continue.
+    await loseFromSave(page);
+    await boot(page, DEV_URL);
+    await expect(page.getByTestId('continue')).toHaveCount(0);
+
+    // Lost again, and Continue still opens the run's end screen; the slot stays empty after it.
+    await page.evaluate((s) => (window as unknown as Win).__sw.keep(s), stand);
+    await loseFromSave(page);
+    const go = page.locator('.sw-panel').getByRole('button', { name: 'Continue' });
+    await expect(go).toBeVisible({ timeout: 20_000 });
+    await go.click();
+    await expect(tid(page, 'run-lost')).toBeVisible();
+    await boot(page, DEV_URL);
+    await expect(page.getByTestId('continue')).toHaveCount(0);
+  });
+});
