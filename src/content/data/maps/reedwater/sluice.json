@@ -1,0 +1,115 @@
+{
+  "id": "sluice",
+  "name": "The Sluice",
+  "region": "reedwater",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "grghgggg",
+    "ggwwwwgg",
+    "hgiiiiic",
+    "ggiiiiic",
+    "ggwwwwgg",
+    "gggghggg",
+    "ggrggggg"
+  ],
+  "deploy": [
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 1,
+      "y": 6
+    },
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 1,
+      "y": 7
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 2
+    },
+    {
+      "x": 7,
+      "y": 5
+    },
+    {
+      "x": 7,
+      "y": 6
+    },
+    {
+      "x": 6,
+      "y": 7
+    },
+    {
+      "x": 7,
+      "y": 7
+    }
+  ],
+  "units": [
+    {
+      "def": "spitter",
+      "x": 2,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 1
+    },
+    {
+      "def": "beetle",
+      "x": 5,
+      "y": 7
+    }
+  ],
+  "spawnSchedule": [2, 1, 2, 1],
+  "turnLimit": 5,
+  "blurb": "The millpond froze around the sluice gates. Whatever is pushed onto it keeps going.",
+  "teaches": "Ice slides anything pushed onto it: east runs off into the chasm, west fetches up by a house. The ice also cuts the two races apart, so one bolt never reaches both.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 4
+    },
+    {
+      "def": "spitter",
+      "weight": 2
+    },
+    {
+      "def": "shellback",
+      "weight": 1
+    }
+  ]
+}

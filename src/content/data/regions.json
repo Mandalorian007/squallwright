@@ -1,0 +1,23 @@
+{
+  "reedwater": {
+    "id": "reedwater",
+    "name": "The Reedwater",
+    "order": "free",
+    "battles": 3,
+    "mapPool": ["millrace", "reedbeds", "sluice", "the-cut", "weir"],
+    "bossMap": "the-eye",
+    "enemyPool": [
+      { "def": "beetle", "weight": 6 },
+      { "def": "spitter", "weight": 3 },
+      { "def": "shellback", "weight": 1 }
+    ],
+    "deck": [
+      { "kind": "rain", "count": 4 },
+      { "kind": "gust", "count": 3 },
+      { "kind": "frost", "count": 2 },
+      { "kind": "squall", "count": 1 },
+      { "kind": "fog", "count": 1 },
+      { "kind": "calm", "count": 2 }
+    ]
+  }
+}

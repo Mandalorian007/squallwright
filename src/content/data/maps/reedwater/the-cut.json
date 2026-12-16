@@ -1,0 +1,133 @@
+{
+  "id": "the-cut",
+  "name": "The Cut",
+  "region": "reedwater",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "gghggggg",
+    "gggccggh",
+    "grgccgwg",
+    "ggggggwg",
+    "gggccggg",
+    "hggccgrg",
+    "gggggggg"
+  ],
+  "deploy": [
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 1,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 1,
+      "y": 4
+    },
+    {
+      "x": 1,
+      "y": 5
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 4
+    },
+    {
+      "x": 7,
+      "y": 5
+    },
+    {
+      "x": 5,
+      "y": 7
+    },
+    {
+      "x": 6,
+      "y": 7
+    },
+    {
+      "x": 7,
+      "y": 7
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 1
+    },
+    {
+      "def": "shellback",
+      "x": 5,
+      "y": 4
+    },
+    {
+      "def": "spitter",
+      "x": 7,
+      "y": 6
+    }
+  ],
+  "spawnSchedule": [2, 2, 1, 1],
+  "turnLimit": 5,
+  "blurb": "A landslip split the village in two. The wind comes straight up the cut.",
+  "teaches": "Two chasms down the middle and a gust-heavy deck: push the Drowned in, and keep your own wrights off the edge when the Almanac shows wind. Shellbacks are braced, so the wind and Osric never move them.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 3
+    },
+    {
+      "def": "spitter",
+      "weight": 2
+    },
+    {
+      "def": "shellback",
+      "weight": 2
+    }
+  ],
+  "deck": [
+    {
+      "kind": "rain",
+      "count": 2
+    },
+    {
+      "kind": "gust",
+      "count": 5
+    },
+    {
+      "kind": "frost",
+      "count": 1
+    },
+    {
+      "kind": "squall",
+      "count": 1
+    },
+    {
+      "kind": "fog",
+      "count": 1
+    },
+    {
+      "kind": "calm",
+      "count": 2
+    }
+  ]
+}

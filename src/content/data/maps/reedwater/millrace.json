@@ -1,0 +1,133 @@
+{
+  "id": "millrace",
+  "name": "Millrace",
+  "region": "reedwater",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "gggrgggg",
+    "gwwhwggg",
+    "ggwwwggg",
+    "gggggggg",
+    "gggggggc",
+    "gggggghc",
+    "gggggggc"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 5
+    },
+    {
+      "x": 3,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 5
+    },
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 4,
+      "y": 6
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 2
+    },
+    {
+      "x": 7,
+      "y": 3
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 0,
+      "y": 7
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 1
+    },
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 4
+    }
+  ],
+  "spawnSchedule": [1, 1, 1, 1],
+  "turnLimit": 5,
+  "blurb": "The mill sits in its own race. Anything that wants it has to wade.",
+  "teaches": "Bolt the race: the only ways to the mill are water, so the beetles that come for it stand in one chain. The farm sits on the chasm edge: push its beetle off.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 1
+    }
+  ],
+  "deck": [
+    {
+      "kind": "rain",
+      "count": 3
+    },
+    {
+      "kind": "gust",
+      "count": 2
+    },
+    {
+      "kind": "frost",
+      "count": 1
+    },
+    {
+      "kind": "calm",
+      "count": 2
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "arc": {
+    "id": "arc",
+    "wright": "wren",
+    "name": "Arc",
+    "text": "Your chains jump a one-tile gap of dry ground."
+  },
+  "grounded": {
+    "id": "grounded",
+    "wright": "wren",
+    "name": "Grounded",
+    "text": "Your lightning no longer hurts wrights."
+  },
+  "squall": {
+    "id": "squall",
+    "wright": "osric",
+    "name": "Squall",
+    "text": "Gust pushes two tiles instead of one."
+  },
+  "crosswind": {
+    "id": "crosswind",
+    "wright": "osric",
+    "name": "Crosswind",
+    "text": "Gust also pushes the units on either side of you outward."
+  },
+  "shatter": {
+    "id": "shatter",
+    "wright": "hesper",
+    "name": "Shatter",
+    "text": "Frozen Drowned take 2 more from any hit, and the hit breaks the ice."
+  },
+  "glacier": {
+    "id": "glacier",
+    "wright": "hesper",
+    "name": "Glacier",
+    "text": "Rime also reaches the tile behind the first."
+  }
+}

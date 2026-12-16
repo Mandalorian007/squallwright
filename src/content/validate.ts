@@ -1,0 +1,613 @@
+// The content validator (C6). It reads the raw JSON as `unknown`, checks every field and every
+// reference, and either returns a typed `ContentPack` or throws one `ContentError` that lists every
+// problem with the path to the bad field. Unknown keys are errors too, so a typo fails loudly.
+
+import type { MapEntry } from './types';
+import {
+  ABILITY_IDS,
+  type ContentPack,
+  type RawContent,
+  UPGRADE_IDS,
+  WEATHER_KINDS,
+  WRIGHT_IDS,
+} from './types';
+
+/** Board size for every content map (R-1.1). Situations are 6×6 but live in rules fixtures. */
+export const BOARD = 8;
+/** Houses per map: enough to matter, few enough to guard. */
+export const MIN_HOUSES = 2;
+export const MAX_HOUSES = 5;
+/** Regular battles last this many turns (P-40). */
+export const BATTLE_TURNS = 5;
+/** The legal tile codes of a map row (MapDef.rows). */
+export const TILE_CODES = 'gdwicrMh';
+/** Longest player-facing ability, upgrade or card line, in characters. */
+export const MAX_COPY = 140;
+
+const WALKABLE = 'gdwi';
+const GROUND = 'gd';
+
+export class ContentError extends Error {
+  readonly issues: readonly string[];
+  constructor(issues: string[]) {
+    super(
+      `Content is invalid (${issues.length} problem${issues.length === 1 ? '' : 's'}):\n  ${issues.join('\n  ')}`,
+    );
+    this.name = 'ContentError';
+    this.issues = issues;
+  }
+}
+
+type Obj = Record<string, unknown>;
+
+class Check {
+  readonly issues: string[] = [];
+
+  fail(path: string, msg: string): false {
+    this.issues.push(`${path}: ${msg}`);
+    return false;
+  }
+
+  obj(v: unknown, path: string): Obj | null {
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) {
+      this.fail(path, 'must be an object');
+      return null;
+    }
+    return v as Obj;
+  }
+
+  arr(v: unknown, path: string, min = 0): unknown[] | null {
+    if (!Array.isArray(v)) {
+      this.fail(path, 'must be an array');
+      return null;
+    }
+    if (v.length < min) this.fail(path, `must have at least ${min} entr${min === 1 ? 'y' : 'ies'}`);
+    return v;
+  }
+
+  /** Every key in `required` present, every key in `obj` known. */
+  keys(o: Obj, path: string, required: readonly string[], optional: readonly string[] = []): void {
+    for (const k of required) if (!(k in o)) this.fail(`${path}.${k}`, 'is missing');
+    for (const k of Object.keys(o))
+      if (!required.includes(k) && !optional.includes(k))
+        this.fail(`${path}.${k}`, 'is not a known field');
+  }
+
+  str(v: unknown, path: string): v is string {
+    if (typeof v !== 'string' || v.trim() === '')
+      return this.fail(path, 'must be a non-empty string');
+    return true;
+  }
+
+  bool(v: unknown, path: string): v is boolean {
+    return typeof v === 'boolean' || this.fail(path, 'must be true or false');
+  }
+
+  int(v: unknown, path: string, min: number, max = Number.MAX_SAFE_INTEGER): v is number {
+    if (typeof v !== 'number' || !Number.isInteger(v))
+      return this.fail(path, 'must be a whole number');
+    if (v < min || v > max)
+      return this.fail(
+        path,
+        max === Number.MAX_SAFE_INTEGER ? `must be ${min} or more` : `must be ${min}–${max}`,
+      );
+    return true;
+  }
+
+  oneOf<T extends string | number>(v: unknown, path: string, allowed: readonly T[]): v is T {
+    return allowed.includes(v as T) || this.fail(path, `must be one of ${allowed.join(', ')}`);
+  }
+
+  /** Player-facing copy: plain, short, sentence case, a full stop at the end. */
+  copy(v: unknown, path: string, max = MAX_COPY): void {
+    if (!this.str(v, path)) return;
+    if (v !== v.trim() || /\s{2}/.test(v)) this.fail(path, 'has stray spaces');
+    if (!/^[A-Z0-9]/.test(v)) this.fail(path, 'must start with a capital (sentence case)');
+    if (!/[.!?]$/.test(v)) this.fail(path, 'must end with a full stop');
+    if (v.length > max) this.fail(path, `is ${v.length} characters; keep it to ${max}`);
+    if (/[—–]/.test(v)) this.fail(path, 'uses a dash; write two sentences instead');
+  }
+
+  /** A short label (names, titles): sentence case, no full stop. */
+  label(v: unknown, path: string): void {
+    if (!this.str(v, path)) return;
+    if (!/^[A-Z]/.test(v)) this.fail(path, 'must start with a capital');
+    if (/\.$/.test(v)) this.fail(path, 'is a label: no full stop');
+    if (v.length > 32) this.fail(path, 'is too long for a label (32 characters)');
+  }
+}
+
+const inBounds = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < BOARD && y < BOARD;
+
+/** Validate raw content and return the typed pack, or throw a `ContentError` listing every issue. */
+export function validateContent(raw: RawContent): ContentPack {
+  const c = new Check();
+
+  // --- units ---------------------------------------------------------------------------------
+  const units = c.obj(raw.units, 'units') ?? {};
+  for (const [id, v] of Object.entries(units)) checkUnit(c, id, v);
+  for (const w of WRIGHT_IDS) {
+    const u = units[w] as Obj | undefined;
+    if (!u) c.fail(`units.${w}`, 'is missing (every wright needs a unit)');
+    else if (u.side !== 'wright') c.fail(`units.${w}.side`, 'must be "wright"');
+  }
+  for (const [id, v] of Object.entries(units)) {
+    const u = v as Obj;
+    if (u.side === 'wright' && !(WRIGHT_IDS as readonly string[]).includes(id))
+      c.fail(`units.${id}`, `is a wright but not one of ${WRIGHT_IDS.join(', ')}`);
+    if (u.nextPhase != null) {
+      const next = units[u.nextPhase as string] as Obj | undefined;
+      const p = `units.${id}.nextPhase`;
+      if (!next) c.fail(p, `"${String(u.nextPhase)}" is not a unit`);
+      else {
+        if (u.nextPhase === id) c.fail(p, 'cannot be the unit itself');
+        if (u.boss !== true) c.fail(p, 'only bosses have a next phase');
+        if (next.boss !== true) c.fail(p, `"${String(u.nextPhase)}" must be a boss`);
+        if (next.size !== u.size) c.fail(p, `"${String(u.nextPhase)}" must have the same size`);
+      }
+    }
+  }
+
+  // --- abilities -----------------------------------------------------------------------------
+  const abilities = c.obj(raw.abilities, 'abilities') ?? {};
+  for (const id of ABILITY_IDS) if (!(id in abilities)) c.fail(`abilities.${id}`, 'is missing');
+  for (const [id, v] of Object.entries(abilities)) {
+    const p = `abilities.${id}`;
+    if (!c.oneOf(id, p, ABILITY_IDS)) continue;
+    const a = c.obj(v, p);
+    if (!a) continue;
+    c.keys(a, p, ['id', 'wright', 'name', 'text', 'minRange', 'maxRange', 'damage', 'size']);
+    if (a.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
+    if (c.oneOf(a.wright, `${p}.wright`, WRIGHT_IDS)) {
+      const owner = units[a.wright] as Obj | undefined;
+      const list = Array.isArray(owner?.abilities) ? (owner.abilities as unknown[]) : [];
+      if (!list.includes(id))
+        c.fail(`${p}.wright`, `${a.wright} does not list "${id}" in its abilities`);
+    }
+    c.label(a.name, `${p}.name`);
+    c.copy(a.text, `${p}.text`);
+    const minOk = c.int(a.minRange, `${p}.minRange`, 1, BOARD - 1);
+    const maxOk = c.int(a.maxRange, `${p}.maxRange`, 1, BOARD - 1);
+    if (minOk && maxOk && (a.minRange as number) > (a.maxRange as number))
+      c.fail(`${p}.minRange`, 'must not be more than maxRange');
+    if (c.int(a.damage, `${p}.damage`, 0) && (id === 'bolt') !== (a.damage as number) > 0)
+      c.fail(
+        `${p}.damage`,
+        id === 'bolt' ? 'Bolt must deal damage' : 'only Bolt deals damage (R-5)',
+      );
+    c.int(a.size, `${p}.size`, 1, BOARD);
+  }
+  for (const [uid, v] of Object.entries(units)) {
+    const list = (v as Obj).abilities;
+    if (!Array.isArray(list)) continue;
+    list.forEach((ab, i) => {
+      const p = `units.${uid}.abilities[${i}]`;
+      const def = abilities[ab as string] as Obj | undefined;
+      if (!def) c.fail(p, `"${String(ab)}" is not an ability`);
+      else if (def.wright !== uid) c.fail(p, `"${String(ab)}" belongs to ${String(def.wright)}`);
+    });
+  }
+
+  // --- upgrades ------------------------------------------------------------------------------
+  const upgrades = c.obj(raw.upgrades, 'upgrades') ?? {};
+  for (const id of UPGRADE_IDS) if (!(id in upgrades)) c.fail(`upgrades.${id}`, 'is missing');
+  const perWright: Record<string, number> = {};
+  for (const [id, v] of Object.entries(upgrades)) {
+    const p = `upgrades.${id}`;
+    if (!c.oneOf(id, p, UPGRADE_IDS)) continue;
+    const u = c.obj(v, p);
+    if (!u) continue;
+    c.keys(u, p, ['id', 'wright', 'name', 'text']);
+    if (u.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
+    if (c.oneOf(u.wright, `${p}.wright`, WRIGHT_IDS))
+      perWright[u.wright] = (perWright[u.wright] ?? 0) + 1;
+    c.label(u.name, `${p}.name`);
+    c.copy(u.text, `${p}.text`);
+  }
+  for (const w of WRIGHT_IDS)
+    if ((perWright[w] ?? 0) !== 2)
+      c.fail(`upgrades`, `${w} must have exactly 2 upgrades (has ${perWright[w] ?? 0})`);
+
+  // --- maps ----------------------------------------------------------------------------------
+  const maps: Record<string, MapEntry> = {};
+  for (const file of raw.maps) {
+    const p = `maps/${file.path}`;
+    const m = c.obj(file.data, p);
+    if (!m) continue;
+    if (!c.str(m.id, `${p}.id`)) continue;
+    const id = m.id;
+    if (id in maps) {
+      c.fail(`${p}.id`, `"${id}" is used by another map`);
+      continue;
+    }
+    const expected = `${String(m.region)}/${id}.json`;
+    if (file.path !== expected) c.fail(p, `must live at maps/${expected}`);
+    checkMap(c, p, m, units);
+    maps[id] = m as unknown as MapEntry;
+  }
+
+  // --- regions -------------------------------------------------------------------------------
+  const regions = c.obj(raw.regions, 'regions') ?? {};
+  if (Object.keys(regions).length === 0) c.fail('regions', 'must have at least one region');
+  let lastCount = 0;
+  const pooled = new Set<string>();
+  for (const [id, v] of Object.entries(regions)) {
+    const p = `regions.${id}`;
+    const r = c.obj(v, p);
+    if (!r) continue;
+    c.keys(r, p, ['id', 'name', 'order', 'battles', 'mapPool', 'bossMap', 'enemyPool', 'deck']);
+    if (r.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
+    c.label(r.name, `${p}.name`);
+    if (c.oneOf(r.order, `${p}.order`, ['free', 'last'] as const) && r.order === 'last')
+      lastCount++;
+    if (c.int(r.battles, `${p}.battles`, 0)) {
+      if (r.order === 'last' && r.battles !== 0)
+        c.fail(`${p}.battles`, 'the last region has no regular battles');
+      if (r.order === 'free' && r.battles === 0)
+        c.fail(`${p}.battles`, 'a free region needs battles');
+    }
+    const pool = c.arr(r.mapPool, `${p}.mapPool`);
+    if (pool) {
+      const seen = new Set<unknown>();
+      pool.forEach((mid, i) => {
+        const q = `${p}.mapPool[${i}]`;
+        if (seen.has(mid)) c.fail(q, `"${String(mid)}" is listed twice`);
+        seen.add(mid);
+        const m = maps[mid as string];
+        if (!m) return void c.fail(q, `"${String(mid)}" is not a map`);
+        pooled.add(m.id);
+        if (m.region !== id) c.fail(q, `"${m.id}" belongs to region "${m.region}"`);
+        if (m.kind !== 'battle') c.fail(q, `"${m.id}" is a ${m.kind} map, not a battle`);
+        if (m.dev) c.fail(q, `"${m.id}" is a dev map`);
+      });
+      if (typeof r.battles === 'number' && pool.length < r.battles)
+        c.fail(`${p}.mapPool`, `has ${pool.length} maps for ${r.battles} battles`);
+    }
+    const boss = maps[r.bossMap as string];
+    if (!boss) c.fail(`${p}.bossMap`, `"${String(r.bossMap)}" is not a map`);
+    else {
+      pooled.add(boss.id);
+      if (boss.region !== id)
+        c.fail(`${p}.bossMap`, `"${boss.id}" belongs to region "${boss.region}"`);
+      if (boss.kind === 'battle') c.fail(`${p}.bossMap`, `"${boss.id}" is a regular battle map`);
+    }
+    checkPool(c, `${p}.enemyPool`, r.enemyPool, units);
+    checkDeck(c, `${p}.deck`, r.deck);
+  }
+  if (lastCount > 1) c.fail('regions', 'only one region can be played last');
+  for (const m of Object.values(maps)) {
+    if (!(m.region in regions))
+      c.fail(`maps/${m.region}/${m.id}.json.region`, `"${m.region}" is not a region`);
+    else if (!m.dev && !pooled.has(m.id))
+      c.fail(
+        `maps/${m.region}/${m.id}.json`,
+        'is in no map pool and is no boss map (mark it dev?)',
+      );
+  }
+
+  // --- text ----------------------------------------------------------------------------------
+  const text = c.obj(raw.text, 'text');
+  if (text) {
+    c.keys(text, 'text', ['units', 'weather']);
+    const ut = c.obj(text.units, 'text.units') ?? {};
+    for (const id of Object.keys(units)) if (!(id in ut)) c.fail(`text.units.${id}`, 'is missing');
+    for (const [id, v] of Object.entries(ut)) {
+      const p = `text.units.${id}`;
+      if (!(id in units)) c.fail(p, `"${id}" is not a unit`);
+      const t = c.obj(v, p);
+      if (!t) continue;
+      c.keys(t, p, ['fullName', 'title', 'lore', 'tip']);
+      c.label(t.fullName, `${p}.fullName`);
+      c.label(t.title, `${p}.title`);
+      c.copy(t.lore, `${p}.lore`);
+      c.copy(t.tip, `${p}.tip`);
+    }
+    const wt = c.obj(text.weather, 'text.weather') ?? {};
+    for (const k of WEATHER_KINDS) if (!(k in wt)) c.fail(`text.weather.${k}`, 'is missing');
+    for (const [k, v] of Object.entries(wt)) {
+      const p = `text.weather.${k}`;
+      c.oneOf(k, p, WEATHER_KINDS);
+      const t = c.obj(v, p);
+      if (!t) continue;
+      c.keys(t, p, ['name', 'text', 'tip']);
+      c.label(t.name, `${p}.name`);
+      c.copy(t.text, `${p}.text`);
+      c.copy(t.tip, `${p}.tip`);
+    }
+  }
+
+  if (c.issues.length > 0) throw new ContentError(c.issues);
+  return {
+    units,
+    abilities,
+    upgrades,
+    maps,
+    regions,
+    text,
+  } as unknown as ContentPack;
+}
+
+// ---------------------------------------------------------------------------------------------
+
+const UNIT_KEYS = [
+  'id',
+  'name',
+  'side',
+  'hp',
+  'move',
+  'size',
+  'armor',
+  'braced',
+  'flier',
+  'boss',
+  'drinksLightning',
+  'attack',
+  'abilities',
+  'nextPhase',
+] as const;
+
+const ATTACK_KEYS: Record<string, readonly string[]> = {
+  melee: ['damage'],
+  lob: ['damage', 'minRange', 'maxRange'],
+  flood: ['size', 'reach'],
+  pull: [],
+  line: ['length', 'damage', 'dig'],
+  strikes: ['count', 'damage'],
+  none: [],
+};
+
+function checkUnit(c: Check, id: string, v: unknown): void {
+  const p = `units.${id}`;
+  const u = c.obj(v, p);
+  if (!u) return;
+  c.keys(u, p, UNIT_KEYS);
+  if (u.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
+  c.label(u.name, `${p}.name`);
+  c.oneOf(u.side, `${p}.side`, ['wright', 'drowned'] as const);
+  c.int(u.hp, `${p}.hp`, 1);
+  c.int(u.move, `${p}.move`, 0, BOARD);
+  c.oneOf(u.size, `${p}.size`, [1, 2] as const);
+  c.int(u.armor, `${p}.armor`, 0);
+  for (const f of ['braced', 'flier', 'boss', 'drinksLightning'] as const)
+    c.bool(u[f], `${p}.${f}`);
+  if (u.nextPhase !== null && typeof u.nextPhase !== 'string')
+    c.fail(`${p}.nextPhase`, 'must be a unit id or null');
+
+  const atk = c.obj(u.attack, `${p}.attack`);
+  if (atk && c.oneOf(atk.kind, `${p}.attack.kind`, Object.keys(ATTACK_KEYS))) {
+    const q = `${p}.attack`;
+    c.keys(atk, q, ['kind', ...(ATTACK_KEYS[atk.kind] ?? [])]);
+    switch (atk.kind) {
+      case 'melee':
+        c.int(atk.damage, `${q}.damage`, 1);
+        break;
+      case 'lob':
+        c.int(atk.damage, `${q}.damage`, 1);
+        if (
+          c.int(atk.minRange, `${q}.minRange`, 1, BOARD) &&
+          c.int(atk.maxRange, `${q}.maxRange`, 1, BOARD)
+        )
+          if ((atk.minRange as number) > (atk.maxRange as number))
+            c.fail(`${q}.minRange`, 'must not be more than maxRange');
+        break;
+      case 'flood':
+        c.oneOf(atk.size, `${q}.size`, [2] as const);
+        c.int(atk.reach, `${q}.reach`, 1, BOARD);
+        break;
+      case 'line':
+        c.int(atk.length, `${q}.length`, 1, BOARD);
+        c.int(atk.damage, `${q}.damage`, 0);
+        c.bool(atk.dig, `${q}.dig`);
+        break;
+      case 'strikes':
+        c.int(atk.count, `${q}.count`, 1);
+        c.int(atk.damage, `${q}.damage`, 1);
+        break;
+    }
+  }
+
+  const abilities = c.arr(u.abilities, `${p}.abilities`);
+  if (u.side === 'wright') {
+    if (atk && atk.kind !== 'none')
+      c.fail(`${p}.attack`, 'wrights act through abilities, not attacks');
+    if (abilities && abilities.length === 0) c.fail(`${p}.abilities`, 'a wright needs an ability');
+    if (u.size !== 1) c.fail(`${p}.size`, 'wrights are size 1');
+    if (u.boss === true) c.fail(`${p}.boss`, 'wrights are never bosses');
+  } else if (u.side === 'drowned') {
+    if (atk && atk.kind === 'none') c.fail(`${p}.attack`, 'every Drowned attacks');
+    if (abilities && abilities.length > 0) c.fail(`${p}.abilities`, 'only wrights have abilities');
+  }
+  if (u.size === 2 && u.boss !== true) c.fail(`${p}.size`, 'only bosses are size 2');
+  if (u.drinksLightning === true && u.boss === true)
+    c.fail(`${p}.drinksLightning`, 'bosses never drink lightning');
+}
+
+function checkPool(c: Check, p: string, v: unknown, units: Obj): void {
+  const pool = c.arr(v, p, 1);
+  if (!pool) return;
+  const seen = new Set<unknown>();
+  pool.forEach((e, i) => {
+    const q = `${p}[${i}]`;
+    const o = c.obj(e, q);
+    if (!o) return;
+    c.keys(o, q, ['def', 'weight']);
+    c.int(o.weight, `${q}.weight`, 1);
+    if (seen.has(o.def)) c.fail(`${q}.def`, `"${String(o.def)}" is listed twice`);
+    seen.add(o.def);
+    const u = units[o.def as string] as Obj | undefined;
+    if (!u) c.fail(`${q}.def`, `"${String(o.def)}" is not a unit`);
+    else if (u.side !== 'drowned' || u.boss === true)
+      c.fail(`${q}.def`, `"${String(o.def)}" can't surface (only regular Drowned can)`);
+  });
+}
+
+function checkDeck(c: Check, p: string, v: unknown): void {
+  const deck = c.arr(v, p, 1);
+  if (!deck) return;
+  const seen = new Set<unknown>();
+  deck.forEach((e, i) => {
+    const q = `${p}[${i}]`;
+    const o = c.obj(e, q);
+    if (!o) return;
+    c.keys(o, q, ['kind', 'count']);
+    c.oneOf(o.kind, `${q}.kind`, WEATHER_KINDS);
+    c.int(o.count, `${q}.count`, 1);
+    if (seen.has(o.kind)) c.fail(`${q}.kind`, `"${String(o.kind)}" is listed twice`);
+    seen.add(o.kind);
+  });
+}
+
+function checkCoords(c: Check, p: string, v: unknown, min: number): { x: number; y: number }[] {
+  const list = c.arr(v, p, min);
+  const out: { x: number; y: number }[] = [];
+  if (!list) return out;
+  const seen = new Set<string>();
+  list.forEach((e, i) => {
+    const q = `${p}[${i}]`;
+    const o = c.obj(e, q);
+    if (!o) return;
+    c.keys(o, q, ['x', 'y']);
+    if (!c.int(o.x, `${q}.x`, 0, BOARD - 1) || !c.int(o.y, `${q}.y`, 0, BOARD - 1)) return;
+    const key = `${o.x},${o.y}`;
+    if (seen.has(key)) c.fail(q, `(${key}) is listed twice`);
+    seen.add(key);
+    out.push({ x: o.x as number, y: o.y as number });
+  });
+  return out;
+}
+
+const MAP_KEYS = [
+  'id',
+  'name',
+  'region',
+  'kind',
+  'rows',
+  'deploy',
+  'spawnZone',
+  'units',
+  'spawnSchedule',
+  'turnLimit',
+  'blurb',
+  'teaches',
+] as const;
+
+function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
+  c.keys(m, p, MAP_KEYS, ['enemyPool', 'deck', 'dev']);
+  c.label(m.name, `${p}.name`);
+  c.str(m.region, `${p}.region`);
+  c.oneOf(m.kind, `${p}.kind`, ['battle', 'boss', 'final'] as const);
+  c.copy(m.blurb, `${p}.blurb`);
+  c.str(m.teaches, `${p}.teaches`);
+  if ('dev' in m) c.bool(m.dev, `${p}.dev`);
+  if ('enemyPool' in m) checkPool(c, `${p}.enemyPool`, m.enemyPool, units);
+  if ('deck' in m) checkDeck(c, `${p}.deck`, m.deck);
+
+  // Rows: 8×8, legal codes, 2–5 houses.
+  const rows = c.arr(m.rows, `${p}.rows`);
+  let grid: string[] | null = null;
+  if (rows) {
+    if (rows.length !== BOARD) c.fail(`${p}.rows`, `must have ${BOARD} rows (has ${rows.length})`);
+    let ok = rows.length === BOARD;
+    rows.forEach((r, y) => {
+      const q = `${p}.rows[${y}]`;
+      if (typeof r !== 'string') return void (ok = c.fail(q, 'must be a string'));
+      if (r.length !== BOARD) ok = c.fail(q, `must be ${BOARD} tiles wide (is ${r.length})`);
+      [...r].forEach((ch, x) => {
+        if (!TILE_CODES.includes(ch))
+          ok = c.fail(q, `has "${ch}" at x=${x}; legal codes are ${TILE_CODES}`);
+      });
+    });
+    if (ok) {
+      grid = rows as string[];
+      const houses = grid
+        .join('')
+        .split('')
+        .filter((ch) => ch === 'h').length;
+      if (houses < MIN_HOUSES || houses > MAX_HOUSES)
+        c.fail(`${p}.rows`, `has ${houses} houses; a map needs ${MIN_HOUSES}–${MAX_HOUSES}`);
+    }
+  }
+  const tile = (x: number, y: number): string => grid?.[y]?.[x] ?? '?';
+
+  // Deploy: 3+ distinct walkable tiles.
+  const deploy = checkCoords(c, `${p}.deploy`, m.deploy, 3);
+  const deploySet = new Set(deploy.map((d) => `${d.x},${d.y}`));
+  if (grid)
+    deploy.forEach((d, i) => {
+      if (!WALKABLE.includes(tile(d.x, d.y)))
+        c.fail(
+          `${p}.deploy[${i}]`,
+          `(${d.x},${d.y}) is "${tile(d.x, d.y)}"; wrights deploy on ${WALKABLE}`,
+        );
+    });
+
+  // Spawn zone: ground or wet ground, never a deploy tile.
+  const zone = checkCoords(c, `${p}.spawnZone`, m.spawnZone, 1);
+  zone.forEach((s, i) => {
+    const q = `${p}.spawnZone[${i}]`;
+    if (grid && !GROUND.includes(tile(s.x, s.y)))
+      c.fail(
+        q,
+        `(${s.x},${s.y}) is "${tile(s.x, s.y)}"; the Drowned surface only on ${GROUND} (R-11.3)`,
+      );
+    if (deploySet.has(`${s.x},${s.y}`)) c.fail(q, `(${s.x},${s.y}) is also a deploy tile`);
+  });
+
+  // Starting Drowned: real defs, on legal tiles, no overlaps.
+  const taken = new Map<string, number>();
+  const list = c.arr(m.units, `${p}.units`);
+  let bosses = 0;
+  let phased = 0;
+  list?.forEach((e, i) => {
+    const q = `${p}.units[${i}]`;
+    const o = c.obj(e, q);
+    if (!o) return;
+    c.keys(o, q, ['def', 'x', 'y']);
+    const def = units[o.def as string] as Obj | undefined;
+    if (!def) return void c.fail(`${q}.def`, `"${String(o.def)}" is not a unit`);
+    if (def.side !== 'drowned')
+      return void c.fail(`${q}.def`, `"${String(o.def)}" is a wright; wrights deploy`);
+    if (def.boss === true) bosses++;
+    if (typeof def.nextPhase === 'string') phased++;
+    if (!c.int(o.x, `${q}.x`, 0, BOARD - 1) || !c.int(o.y, `${q}.y`, 0, BOARD - 1)) return;
+    const size = def.size === 2 ? 2 : 1;
+    for (let dy = 0; dy < size; dy++)
+      for (let dx = 0; dx < size; dx++) {
+        const x = (o.x as number) + dx;
+        const y = (o.y as number) + dy;
+        const key = `${x},${y}`;
+        if (!inBounds(x, y)) {
+          c.fail(q, `footprint (${key}) is off the board`);
+          continue;
+        }
+        const t = tile(x, y);
+        const standable = WALKABLE.includes(t) || (t === 'c' && def.flier === true);
+        if (grid && !standable) c.fail(q, `stands on (${key}), which is "${t}"`);
+        if (taken.has(key)) c.fail(q, `overlaps units[${taken.get(key)}] at (${key})`);
+        taken.set(key, i);
+        if (deploySet.has(key)) c.fail(q, `stands on deploy tile (${key})`);
+      }
+  });
+
+  // Turns and spawns.
+  const sched = c.arr(m.spawnSchedule, `${p}.spawnSchedule`);
+  sched?.forEach((n, i) => c.int(n, `${p}.spawnSchedule[${i}]`, 0, BOARD));
+  const most = sched ? Math.max(0, ...sched.filter((n): n is number => typeof n === 'number')) : 0;
+  if (most > zone.length)
+    c.fail(`${p}.spawnZone`, `has ${zone.length} tiles but a turn marks ${most}`);
+  if (m.kind === 'battle') {
+    if (
+      c.oneOf(m.turnLimit, `${p}.turnLimit`, [BATTLE_TURNS]) &&
+      sched &&
+      sched.length !== BATTLE_TURNS - 1
+    )
+      c.fail(`${p}.spawnSchedule`, `needs ${BATTLE_TURNS - 1} entries (no marks on the last turn)`);
+    if (bosses > 0) c.fail(`${p}.units`, 'a regular battle has no bosses');
+  } else if (m.kind === 'boss' || m.kind === 'final') {
+    c.oneOf(m.turnLimit, `${p}.turnLimit`, [0]);
+    if (sched && sched.length === 0) c.fail(`${p}.spawnSchedule`, 'needs at least 1 entry');
+    if (bosses === 0) c.fail(`${p}.units`, `a ${m.kind} map needs a boss`);
+    if (m.kind === 'final' && phased === 0)
+      c.fail(`${p}.units`, 'the final map needs a boss with a second phase');
+  }
+}

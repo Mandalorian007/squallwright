@@ -1,0 +1,120 @@
+{
+  "id": "the-eye",
+  "name": "The Eye",
+  "region": "reedwater",
+  "kind": "final",
+  "rows": [
+    "gggggrgg",
+    "ghgwgghg",
+    "gggwgggg",
+    "cggwwggg",
+    "gggwwggc",
+    "ggggwggg",
+    "ghggwghg",
+    "ggrggggg"
+  ],
+  "deploy": [
+    {
+      "x": 0,
+      "y": 5
+    },
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 1,
+      "y": 7
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 2
+    },
+    {
+      "x": 7,
+      "y": 2
+    },
+    {
+      "x": 7,
+      "y": 3
+    },
+    {
+      "x": 4,
+      "y": 7
+    },
+    {
+      "x": 5,
+      "y": 7
+    },
+    {
+      "x": 7,
+      "y": 7
+    }
+  ],
+  "units": [
+    {
+      "def": "maelstrom",
+      "x": 3,
+      "y": 3
+    },
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 3
+    },
+    {
+      "def": "beetle",
+      "x": 1,
+      "y": 3
+    },
+    {
+      "def": "spitter",
+      "x": 6,
+      "y": 7
+    }
+  ],
+  "spawnSchedule": [1, 1, 2],
+  "turnLimit": 0,
+  "blurb": "The Maelstrom turns in the middle of the mere. It eats whatever comes close.",
+  "teaches": "The mouth eats everything in the ring around it, Drowned included: push the Drowned into the ring and stay out of it. The houses sit in the corners, out of its reach; break the eye, then the Engine.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 4
+    },
+    {
+      "def": "spitter",
+      "weight": 2
+    },
+    {
+      "def": "shellback",
+      "weight": 1
+    },
+    {
+      "def": "siphon",
+      "weight": 1
+    },
+    {
+      "def": "tidecaller",
+      "weight": 1
+    }
+  ]
+}
