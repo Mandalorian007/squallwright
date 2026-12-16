@@ -56,6 +56,8 @@ export const INTENSITY_BEATS = 2;
 const LOOKAHEAD = 0.25;
 /** Melody voices at once; the oldest is cut short past this. */
 export const MELODY_VOICES = 4;
+/** Seconds of a stinger's tail a theme may come in under. */
+const STINGER_TAIL = 1.2;
 /** Stingers at once. */
 export const STINGER_VOICES = 2;
 /** Themes kept rendered. */
@@ -216,6 +218,10 @@ export class MusicDirector {
   private melodyNext = 0;
   private readonly stingerVoices: (Voice | null)[] = new Array(STINGER_VOICES).fill(null);
   private stingerNext = 0;
+  /** When each stinger last started (audio seconds): one stinger never stacks on itself. */
+  private readonly stingerAt = new Map<StingerName, number>();
+  /** When the last stinger ends (audio seconds): a theme starting from silence waits for it. */
+  private stingerUntil = 0;
   private fenAt = 0;
   private disposed = false;
 
@@ -307,14 +313,14 @@ export class MusicDirector {
   stinger(name: StingerName, delay = 0): void {
     const ready = this.cache.stingerReady.get(name);
     if (ready) {
-      this.fireStinger(ready, delay);
+      this.fireStinger(name, ready, delay);
       return;
     }
     // Not rendered yet: render it and play it if it is still nearly on time.
     const asked = performance.now();
     void this.stingerBuffer(name).then((b) => {
       const late = (performance.now() - asked) / 1000 - delay;
-      if (b && !this.disposed && late < 0.6) this.fireStinger(b, Math.max(0, -late));
+      if (b && !this.disposed && late < 0.6) this.fireStinger(name, b, Math.max(0, -late));
     });
   }
 
@@ -397,7 +403,10 @@ export class MusicDirector {
     const bufs = this.cache.ready.get(want);
     if (!bufs) return;
     if (!live) {
-      this.start(want, bufs, now, 0.5);
+      // From silence. A stinger still ringing has the floor: the theme waits for its tail and
+      // then comes in gently under it, rather than cutting across its last chord.
+      if (now < this.stingerUntil - STINGER_TAIL) return;
+      this.start(want, bufs, now, now < this.stingerUntil + 1 ? SWITCH_BEATS : 0.5);
       return;
     }
     if (this.switchAt < 0) {
@@ -521,8 +530,15 @@ export class MusicDirector {
     this.fenAt = now + 7 + this.rand() * 14;
   }
 
-  private fireStinger(buffer: AudioBuffer, delay: number): void {
+  private fireStinger(name: StingerName, buffer: AudioBuffer, delay: number): void {
     if (this.engine.state !== 'running') return;
+    // The same stinger asked twice while it still rings (two callers telling of one moment, or
+    // an end replayed after a skip) plays once.
+    const at = this.now() + delay;
+    const last = this.stingerAt.get(name);
+    if (last !== undefined && Math.abs(at - last) < buffer.duration - STINGER_TAIL) return;
+    this.stingerAt.set(name, at);
+    this.stingerUntil = Math.max(this.stingerUntil, at + buffer.duration);
     const slot = this.stingerNext;
     this.stingerNext = (slot + 1) % STINGER_VOICES;
     const old = this.stingerVoices[slot];
@@ -586,6 +602,13 @@ export function primeTheme(engine: AudioEngine, id: ThemeId, buffers: ThemeBuffe
   const c = cacheOf(engine);
   c.ready.set(id, buffers);
   c.themes.set(id, Promise.resolve(buffers));
+}
+
+/** Hand a stinger's buffer to an engine's cache without rendering (tests). */
+export function primeStinger(engine: AudioEngine, name: StingerName, buffer: AudioBuffer): void {
+  const c = cacheOf(engine);
+  c.stingerReady.set(name, buffer);
+  c.stingers.set(name, Promise.resolve(buffer));
 }
 
 const shared = new WeakMap<AudioEngine, { director: MusicDirector; refs: number; timer: number }>();
