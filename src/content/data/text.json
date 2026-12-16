@@ -70,7 +70,7 @@
       "fullName": "The Anchor",
       "title": "Gale Cliffs' boss",
       "lore": "A ship's anchor that never let go of the cliff.",
-      "tip": "Its chain catches the first thing in line. Give it a Drowned to drag into itself."
+      "tip": "Its chain runs both ways down a row or column and bites. Block each lane, best with a Drowned."
     },
     "singer": {
       "fullName": "Choir singer",
