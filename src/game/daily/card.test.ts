@@ -63,7 +63,7 @@ describe('daily card words come from text.daily', () => {
       `${words.streak.many.replace('{n}', '4')} ${words.streak.won.replace('{n}', '2')}`,
     );
     expect(streakLine(words, null, 3)).toBe(
-      `${words.labels.best} of 3 ${words.labels.attempts.toLowerCase()}.`,
+      `Your ${words.labels.best.toLowerCase()} of 3 ${words.labels.attempts.toLowerCase()}.`,
     );
     expect(streakLine(words, null, 1)).toBe('');
   });

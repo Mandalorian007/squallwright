@@ -82,7 +82,9 @@ export function streakLine(w: DailyText, st: Streaks | null | undefined, attempt
     if (st.won >= 2) bits.push(count(w.streak.won, st.won));
   }
   if (attempts > 1)
-    bits.push(`${w.labels.best} of ${attempts} ${w.labels.attempts.toLowerCase()}.`);
+    bits.push(
+      `Your ${w.labels.best.toLowerCase()} of ${attempts} ${w.labels.attempts.toLowerCase()}.`,
+    );
   return bits.join(' ');
 }
 
