@@ -267,7 +267,7 @@ describe('the run route: three free regions, then the Bay', () => {
     }
   });
 
-  test('the Reedwater boss is the Dredger north of the leat, lighter than the Eye', () => {
+  test('the Reedwater boss is the Dredger north of the leat, with the Drowned wading in behind', () => {
     const m = map('mill-dam');
     expect(m).toMatchObject({ region: 'reedwater', kind: 'boss', turnLimit: 0 });
     expect(m.units.filter((u) => u.def === 'dredger')).toHaveLength(1);
@@ -275,15 +275,14 @@ describe('the run route: three free regions, then the Bay', () => {
     const boss = m.units.find((u) => u.def === 'dredger')!;
     // The Dredger starts north of the leat, a move away from wading into it.
     expect(boss.y).toBeLessThan(4);
-    const eye = mapStats(map('the-eye'));
-    const dam = mapStats(m);
-    expect(dam.drowned + dam.spawns).toBeLessThanOrEqual(eye.drowned + 2);
-    expect(Math.max(...m.spawnSchedule.slice(-1))).toBe(0); // no endless surfacing, unlike the Eye
+    // The Drowned surface every turn while the Dredger lives (R-12.1x, tuned for D-022).
+    expect(m.spawnSchedule).toEqual([1]);
   });
 
   test('a whole run through the rules reaches won (the route has a way through)', () => {
     let won: string | null = null;
-    for (let i = 0; i < 20 && !won; i++) {
+    // The real bosses bite (D-022): this greedy one-ply player wins a few percent of routes.
+    for (let i = 0; i < 60 && !won; i++) {
       const end = playRun(rules, `route-${i}`);
       if (end.run!.stage === 'won') {
         won = `route-${i}`;

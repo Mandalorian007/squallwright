@@ -157,11 +157,11 @@ describe('R-12.x the Dredger', () => {
     expect(reach).not.toContainEqual({ x: 5, y: 1 }); // the mouth cuts the pool in two
   });
 
-  it('digs a line of 3, and a wounded Dredger (half HP or less) digs 4', () => {
+  it('digs a line of 4, and a wounded Dredger (half HP or less) digs 5', () => {
     for (const [hp, length] of [
-      [6, 3],
-      [4, 3],
+      [5, 4],
       [3, 4],
+      [2, 5],
     ] as const) {
       const b = battleOf(
         board(
@@ -176,12 +176,14 @@ describe('R-12.x the Dredger', () => {
   });
 
   it('likes conducting tiles: it walks into its own water (R-11.4 +2, as the Siphon)', () => {
-    // With every option worth 0 the +2 decides: the leat tile (3,1) beats the dry ones.
+    // No wright or house in reach, so only the dig (+1 a tile) and the +2 count: from the water
+    // tile (1,1) a line digs 4 like the best dry tiles, and the +2 decides.
     const b = battleOf(
-      board(
-        ['gggggg', 'gggwgg', ...BLANK.slice(2)],
-        [{ id: 'D', def: 'dredger', x: 3, y: 0, hp: 6 }],
-      ),
+      board(['gggggg', 'gwgggg', ...BLANK.slice(2)], [{ id: 'D', def: 'dredger', x: 0, y: 0 }], 1, [
+        { id: 'wren', def: 'wren', x: 5, y: 5 },
+        { id: 'osric', def: 'osric', x: 4, y: 5 },
+        { id: 'hesper', def: 'hesper', x: 5, y: 4 },
+      ]),
     );
     const { state } = endTurn(b);
     const d = unitIn(state.battle!, 'D');

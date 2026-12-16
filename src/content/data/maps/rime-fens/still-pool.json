@@ -79,7 +79,7 @@
       "y": 7
     }
   ],
-  "spawnSchedule": [0],
+  "spawnSchedule": [1, 0],
   "turnLimit": 0,
   "blurb": "The Choir sings in the still pool: three Drowned voices that flood the fen, then freeze it.",
   "teaches": "Three singers stand in the water and never move. On odd turns they flood, on even turns they freeze water to ice. Water carries lightning between them, so one bolt can reach the whole Choir while they are linked. Strike before the frost cuts the links."
