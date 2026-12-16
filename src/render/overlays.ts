@@ -218,7 +218,21 @@ export class Overlays {
     // A frame on the footprint, and brackets that breathe out past it (a unit stands on the
     // frame and hides some of it; the brackets stay clear of its feet).
     const s = n * (1.18 + 0.08 * pulse);
-    d.mesh(this.a.frame, this.a.mark, cx, y, cz, n * 0.96, 1, n * 0.96, 0, C.charge, 1, glow, false);
+    d.mesh(
+      this.a.frame,
+      this.a.mark,
+      cx,
+      y,
+      cz,
+      n * 0.96,
+      1,
+      n * 0.96,
+      0,
+      C.charge,
+      1,
+      glow,
+      false,
+    );
     d.mesh(this.a.brackets, this.a.mark, cx, y, cz, s, 1, s, 0, C.charge, 1, glow, false);
   }
 
