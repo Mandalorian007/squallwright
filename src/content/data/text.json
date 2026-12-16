@@ -286,7 +286,7 @@
       "many": "Days in a row: {n}.",
       "won": "Days held in a row: {n}."
     },
-    "share": "Copy result",
+    "share": "Copy",
     "copied": "Copied.",
     "retry": "Play it again",
     "done": "Today is logged. A new squall blows in at midnight UTC."

@@ -368,10 +368,5 @@ export function weatherTip(kind: WeatherKind): string | null {
   return CONTENT.text.weather[kind]?.tip ?? null;
 }
 
-/**
- * The deploy help line. Content's `text.tutorial.deploy` when it has one (it does not yet: the
- * tutorial's own cue text says the same in more words), else the plain line.
- */
-export const DEPLOY_HELP: string =
-  (CONTENT.text.tutorial as Partial<Record<string, string>>).deploy ??
-  'Place your wrights on the lit tiles, then Begin.';
+/** The deploy help line: content's `text.tutorial.deploy`. */
+export const DEPLOY_HELP: string = CONTENT.text.tutorial.deploy;
