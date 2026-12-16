@@ -28,7 +28,8 @@ export interface CuePlan {
 }
 
 const WRIGHTS = new Set(['wren', 'osric', 'hesper']);
-const BOSSES = new Set(['maelstrom', 'engine', 'dredger', 'anchor', 'choir']);
+/** Boss defs (src/content/data/units.json). */
+const BOSSES = new Set(['maelstrom', 'engine']);
 
 /** At most this many of one sound in a group; the rest only thicken the first few. */
 const MAX_SAME = 3;
