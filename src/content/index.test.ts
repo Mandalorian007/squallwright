@@ -47,11 +47,11 @@ describe('numbers match docs/rules.md', () => {
     expect(u.engine).toMatchObject({ hp: 6, size: 2, boss: true, braced: true });
   });
 
-  test('abilities: Bolt 2, Gust hits 1 then pushes, Draft pulls 2, Rime bites 2 and freezes', () => {
+  test('abilities: Bolt 2, Gust hits 1 then pushes, Draft hits 1 and pulls 2, Rime bites 2 and freezes', () => {
     expect(content.abilities.bolt).toMatchObject({ minRange: 1, maxRange: 4, damage: 2 });
     expect(content.abilities.gust).toMatchObject({ damage: 1, size: 3 });
-    expect(content.abilities.draft).toMatchObject({ damage: 0, size: 2, minRange: 2, maxRange: 3 });
-    expect(content.abilities.rime).toMatchObject({ damage: 2, minRange: 1, maxRange: 3 });
+    expect(content.abilities.draft).toMatchObject({ damage: 1, size: 2, minRange: 2, maxRange: 4 });
+    expect(content.abilities.rime).toMatchObject({ damage: 2, minRange: 1, maxRange: 4 });
   });
 
   test('upgrades: two per wright; Osric’s first is called Headwind (D-013)', () => {

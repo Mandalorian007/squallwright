@@ -57,9 +57,9 @@ index = x). Weather cards act on bands.
 | Water (river) | `w` | yes (wading) | **yes** | enter; ground Drowned are **mired** | Sits lower than land (render only) |
 | Ice | `i` | yes | **no, and blocks Arc** | enter, then **slide** | |
 | Chasm | `c` | no | no | **fall**: dies, except fliers and bosses | Fliers may hover over it |
-| Rock | `r` | no | no | **bump**: the pushed unit takes 1 | Indestructible |
+| Rock | `r` | no | no | **bump**: the pushed unit takes its bump (2 for a Drowned, 1 for a wright, R-6.2) | Indestructible |
 | Mountain | `M` | no | no | as rock | Same rules as rock (P-14) |
-| House | `h` | no | no | **bump**: the pushed unit takes 1 and the house is hit | Indestructible; every hit costs 1 glass (R-12) |
+| House | `h` | no | no | **bump**: the pushed unit takes its bump (R-6.2) and the house is hit | Indestructible; every hit costs 1 glass (R-12) |
 
 **R-2.1 Occupancy.** At most one unit per tile. A size-2 unit occupies its 2×2 footprint. Units stand
 only on ground, wet ground, water and ice (fliers also over chasm). Rock, mountain and house tiles never
@@ -124,8 +124,8 @@ move nor act. (P-04)
 |---|---|---|---|
 | **Bolt** | Wren | Any tile 1–4 tiles away in one of the 4 directions, not a house, rock or mountain. Units in between don't block (it falls from the sky). | Lightning **strike** for **2** at the target (R-7). |
 | **Gust** | Osric | The adjacent tile in the chosen direction d (must be on the board). | First, the **first unit** in the line (nearest Osric) takes `damage(1, gust)`. Then push every unit on the **3 tiles** `Osric + 1d, +2d, +3d` one tile in d, **farthest first** (R-6). Terrain in the line doesn't stop the wind. |
-| **Draft** | Osric | The tile of the **first unit** found 1–3 tiles away in direction d; it must be **2 or 3** away (an adjacent first unit makes that direction illegal). | Pull that unit **up to 2 tiles toward Osric**, never into him: `min(2, distance − 1)` steps (a push in the opposite direction, R-6). No damage of its own; bumps and falls still hurt. |
-| **Rime** | Hesper | In each direction, the **first tile 1–3 away** that holds a unit or is water (other tiles are passed over; terrain doesn't stop the frost). It is the target if it holds a non-frozen, freezable unit (so not the Engine or the Anchor) or is water with no unit; otherwise that direction has none. | A **Drowned** there takes `damage(2, rime)` (it isn't frozen yet, so no shatter), then is **frozen** (R-8) if it lives. A wright there is only frozen. Empty water becomes **ice**. |
+| **Draft** | Osric | The tile of the **first unit** found 1–4 tiles away in direction d; it must be **2 to 4** away (an adjacent first unit makes that direction illegal). | A **Drowned** there first takes `damage(1, draft)` (the yank; a wright takes nothing, so Draft still rescues). Then, if it lives, pull that unit **up to 2 tiles toward Osric**, never into him: `min(2, distance − 1)` steps (a push in the opposite direction, R-6). Bumps and falls hurt as usual. (osric9) |
+| **Rime** | Hesper | In each direction, the **first tile 1–4 away** that holds a unit or is water (other tiles are passed over; terrain doesn't stop the frost). It is the target if it holds a non-frozen, freezable unit (so not the Engine or the Anchor) or is water with no unit; otherwise that direction has none. | A **Drowned** there takes `damage(2, rime)` (it isn't frozen yet, so no shatter), then is **frozen** (R-8) if it lives. A wright there is only frozen. Empty water becomes **ice**. |
 
 Gust and Draft are both Osric's; he uses one of them per turn.
 
@@ -157,8 +157,9 @@ The squad owns upgrades, not individual battles: every upgrade bought stays for 
 
 Lightning that reaches a Siphon never calls `damage`: it feeds it (R-7.4).
 
-**Damage numbers:** Bolt 2 · Gust 1 (first unit) · Rime 2 (Drowned only) · Splinter shards 1 · Squall
-strike 2 · Engine strike 2 · bump 1 · spawn block 1 · Drowned attacks per §11. Any hit on a frozen
+**Damage numbers:** Bolt 2 · Gust 1 (first unit) · Draft 1 (Drowned only) · Rime 2 (Drowned only) ·
+Splinter shards 1 · Squall strike 2 · Engine strike 2 · bump 2 to a Drowned, 1 to a wright or a boss ·
+spawn block 1 · Drowned attacks per §11. Any hit on a frozen
 Drowned is +2 (shatter). A house is never "damaged": it is **hit** (R-12.1).
 
 **R-5.1 Damage events** (D-019, PD-4). `mods` lists `grounded`, `frozen` or `shatter` when that step
@@ -180,10 +181,11 @@ All forced movement (Gust, Crosswind, Draft, weather Gust, the Anchor's drag) us
    1. `to = U + d`. If `to` is off the board → `pushEdge`, stop. **Edges stop a push with no damage.**
    2. If `to` holds a unit V:
       - V is a Maelstrom in phase 1 → U is **eaten** (`eaten`, then death / down). Stop.
-      - Otherwise **bump**: `bump` event, `damage(U, 1, bump)`, then `damage(V, 1, bump)`. V does
-        not move. Stop. (Either one, if a frozen Drowned, shatters for 3 under R-5.)
-   3. If `to` is rock or mountain → `bump`, `damage(U, 1, bump)`. Stop.
-   4. If `to` is a house → `bump`, `damage(U, 1, bump)`, then the house is **hit** (R-12.1). Stop.
+      - Otherwise **bump**: `bump` event, `damage(U, b(U), bump)`, then `damage(V, b(V), bump)`.
+        V does not move. Stop. `b(X)` is **2 for a Drowned** and 1 for a wright or a boss (osric9).
+        (Either one, if a frozen Drowned, shatters for 2 + 2 = 4 under R-5.)
+   3. If `to` is rock or mountain → `bump`, `damage(U, b(U), bump)`. Stop.
+   4. If `to` is a house → `bump`, `damage(U, b(U), bump)`, then the house is **hit** (R-12.1). Stop.
    5. U enters `to` (`push` event, with cause `slide` if this step is a slide).
    6. Chasm and U is not a flier → `fall`, U dies. Stop.
    7. Water, U is a ground Drowned (not flier, not boss, not frozen) → U is **mired** (`mired`) and
@@ -199,7 +201,8 @@ onto ice keeps going until it leaves the ice or is stopped. Each tile slid emits
 
 **R-6.1 No chain pushes.** A pushed unit never pushes another; it bumps it.
 
-**R-6.2 Bump damage order.** The moving unit takes its 1 first, then the obstacle. Either may die.
+**R-6.2 Bump damage.** A bump deals **2 to a Drowned** and **1 to a wright or a boss** (osric9: collisions
+are Osric's kill engine). The moving unit takes its hit first, then the obstacle. Either may die.
 
 **R-6.3 Multi-unit pushes** (Gust line, weather Gust) resolve one unit at a time, **leading unit first**
 (farthest from Osric; for weather, farthest along d), each to completion, so a whole row slides together
@@ -215,8 +218,8 @@ mires.
 **R-6.6 Ice blocks slide.** A frozen unit (Drowned or wright) that is pushed, pulled or dragged slides
 like a puck: it doesn't stop on its own until it bumps something, leaves the board edge (stops,
 `pushEdge`) or falls into a chasm. It isn't mired by water. When it bumps, R-5 applies: a frozen
-Drowned shatters (1 + 2 = 3), a frozen wright takes 0, and the obstacle takes 1 as usual (3 if it
-is itself a frozen Drowned).
+Drowned shatters (2 + 2 = 4), a frozen wright takes 0, and the obstacle takes its bump as usual (2 for a
+Drowned, 4 if it is itself a frozen Drowned, 1 for a wright or a boss).
 
 ---
 
@@ -483,8 +486,8 @@ cleared; a Siphon's charge resets to 0 after its attack.
 - **Brine beetle** — "goes for whatever is warm": houses first, then wrights. Counter: push it so the
   hit lands on nothing.
 - **Spitter** — lob at a fixed tile; kill it, moving it doesn't help.
-- **Shellback** — braced (Gust, Draft and weather never move it) and armor 1 (bumps do 0 to it, Bolt
-  does 1). Counter: freeze it (Rime does 2 − 1 = 1 and it skips its hit), then hit it while it is
+- **Shellback** — braced (Gust, Draft and weather never move it) and armor 1 (a bump does 2 − 1 = 1 to
+  it, Bolt does 1). Counter: freeze it (Rime does 2 − 1 = 1 and it skips its hit), then hit it while it is
   frozen: Bolt 2 + 2 − 1 = 3 finishes it.
 - **Siphon** — floats; **all lightning feeds it** (Bolt, Squall, Engine): no damage, +1 charge, chains
   dead-end on it. Killed by Gust, Rime, bumps, other Drowned, the Maelstrom, or a shatter. Its AI
@@ -556,7 +559,7 @@ it attacks every turn.
   (opposite that end's direction, cause `drag`, R-6). All of R-6 applies: braced units and bosses
   resist (`pushResisted`); a frozen wright slides as an ice block until it bumps (R-6.6); a unit
   dragged onto a **chasm falls** and dies (`fall`), fliers excepted; ice slides it; water mires a
-  ground Drowned and ends its drag; one dragged into the Anchor bumps it (1 to each), and one dragged into any other
+  ground Drowned and ends its drag; one dragged into the Anchor bumps it (the Anchor takes 1 as a boss; a Drowned takes 2, a wright 1), and one dragged into any other
   unit, rock or house bumps that.
 - **Order.** `dir`'s end resolves completely first (bite, drag, bumps, falls, deaths), then the
   opposite end, whose catch is read from the board as the first end left it. If the Anchor died
@@ -769,10 +772,10 @@ Each is a choice where the design is silent. Accept by number.
 | P-06 | Chains: orthogonal BFS over conducting tiles; the chain is fixed first, then damage in reach order; each unit hit once. | Readable preview; matches every chain in the situations. |
 | P-07 | Siphons drink all lightning (Bolt, Squall, Engine): no damage, +1 charge (max 2), attack 1 + charge; chains dead-end on them but other branches continue. | "Chains stop on it and feed it"; a fed Siphon visibly gets worse. |
 | P-08 | Frozen = skips its attack, can't act, doesn't conduct, can't be eaten; thaws at round end. A frozen wright is immune; a frozen Drowned shatters (+2) on the next hit. Every frozen unit slides when pushed (R-6.6; squad8 changed "anchored" to "slides"). | Sit. 3 (ice block stops the chain), sit. 4 (the bump doesn't thaw it; it still skips). |
-| P-09 | Rime reaches the first unit or water 1–3 tiles away in a straight line; it hits a Drowned for 2, then freezes it. Glacier adds the tile behind the target. (squad8: was adjacent only, no damage.) | Consistent with every other ability. See F-1. |
+| P-09 | Rime reaches the first unit or water 1–4 tiles away in a straight line; it hits a Drowned for 2, then freezes it. Glacier adds the tile behind the target. (squad8: was adjacent only, no damage; osric9: 1–3 became 1–4.) | Consistent with every other ability. See F-1. |
 | P-10 | Gust: the 3 tiles in front, farthest first; terrain doesn't block wind. Headwind (upgrade) = 2 tiles. Crosswind = also push the units beside Osric outward. | Sit. 4, 6, 7, 9. |
-| P-11 | Draft: the first unit 1–3 tiles away; legal only if it is 2–3 away; pull up to 2 (never into Osric). Water ends any forced move (squad8: was pull 1). | Sit. 2 (2 away), sit. 5 (3 away). |
-| P-12 | Push procedure R-6: no chain-pushes; bump 1 to both; board edges stop pushes without damage; chasm falls; water mires ground Drowned; ice slides (pushes only). | Design's tile rules, made exact. Edge = wall keeps the island readable. |
+| P-11 | Draft: the first unit 1–4 tiles away; legal only if it is 2–4 away; a Drowned takes 1, then pull up to 2 (never into Osric). Water ends any forced move (squad8: was pull 1; osric9: the yank's 1 and reach 4). | Sit. 2 (2 away), sit. 5 (3 away). |
+| P-12 | Push procedure R-6: no chain-pushes; a bump hits each side, 2 to a Drowned and 1 to a wright or a boss (osric9: was 1 to both); board edges stop pushes without damage; chasm falls; water mires ground Drowned; ice slides (pushes only). | Design's tile rules, made exact. Edge = wall keeps the island readable. |
 | P-13 | Houses are indestructible and every hit costs 1 glass, including repeat hits. | Sit. 7 line 2 hits one house twice for glass 2 → 0. |
 | P-14 | Mountain has the same rules as rock (keep as a visual variant, or drop it). | The design only names rock. |
 | P-15 | Weather acts on bands: Rain, Gust and Frost on 1 row/column (2 when wide); Squall on 3 marks (6); Fog hides 1 mark (2). | Sit. 4 (gust on row 3), sit. 5 (frost on the row 2 river), sit. 6 (rain on row 3). See X-2. |
@@ -842,7 +845,7 @@ places where the situation text and the rules don't line up word for word:
 - **Q-4** What does losing a wright cost? Proposed: out for that battle only; all three down ends the
   run (P-29).
 - **Q-5** Rename Osric's "Squall" upgrade so it doesn't share a name with the Squall card?
-- **Q-6** Rime range: settled by squad8 as a straight line, first unit or water 1–3 away.
+- **Q-6** Rime range: settled by squad8 as a straight line, first unit or water 1–3 away; osric9 made it 1–4.
 - **Q-7** The region bosses (Dredger, Anchor, Choir) and the Bay's structure are sketched (R-11.7,
   R-14.1). Do you want to shape them before M3? Settled by D-024 (the Bay) and D-026 (the bosses,
   R-11.7 to R-11.7f).
@@ -932,7 +935,7 @@ River (1,2)–(4,2). Houses (1,4), (4,4). B1 (1,3) → (1,4). B2 (4,3) → (4,4)
   (N of her): the frost bites for 2 → P dies. Weather: row 2 water → ice; nobody stands in it.
   Drowned: B1 → (1,4) house → glass 3. → 2 kills, glass −1. **bad ✓**
 - **Draft one in, bolt the spitter (bad).** G (1,0) drafts S: (1,1) empty, (1,2) empty, (1,3) B1 at 3
-  → pulled toward (1,1); it enters (1,2) water → mired, and the water ends the pull. S bolts (5,0), 1 E → P dies. Weather: (1,2)–(4,2) → ice; B1 stands
+  → the yank hits it for 1 (2→1), then it is pulled toward (1,1); it enters (1,2) water → mired, and the water ends the pull. S bolts (5,0), 1 E → P dies. Weather: (1,2)–(4,2) → ice; B1 stands
   in that water → frozen. Drowned: B1 frozen; B2 → (4,4) house → glass 3. → 1 kill, glass −1. **bad ✓**
 - **Draft, bolt, freeze (best).** Draft B1 to (1,2) as above (mired). S bolts B2 → dies. F rimes P →
   P dies. Weather: B1 frozen. Drowned: B1 skips. → 2 kills, glass 4, every attack stopped. **best ✓**

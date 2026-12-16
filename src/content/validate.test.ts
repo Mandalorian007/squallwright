@@ -208,7 +208,7 @@ describe('abilities', () => {
   });
   test('ranges are sane', () => {
     expectIssue((c) => {
-      c.a.draft.minRange = 4;
+      c.a.draft.minRange = 5;
     }, /abilities\.draft\.minRange: must not be more than maxRange/);
     expectIssue((c) => {
       c.a.bolt.maxRange = 9;
@@ -217,10 +217,7 @@ describe('abilities', () => {
       c.a.gust.size = 0;
     }, /abilities\.gust\.size/);
   });
-  test('Bolt deals damage and Draft deals none', () => {
-    expectIssue((c) => {
-      c.a.draft.damage = 1;
-    }, /abilities\.draft\.damage: Draft deals no damage/);
+  test('Bolt deals damage', () => {
     expectIssue((c) => {
       c.a.bolt.damage = 0;
     }, /abilities\.bolt\.damage: Bolt must deal damage/);

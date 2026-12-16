@@ -154,6 +154,8 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
  * D-014's 2-4 s (measured with the real rules: 2.0-5.3 s at 1×, so about 1.5-3.8 s at this pace).
  */
 const DROWNED_PACE = 1.4;
+/** How long a won run battle holds its "Shore cleared" banner before the reward screen. */
+const WIN_HOLD_S = 1.8;
 
 /** The scene's marker fills the stage and takes no input (the HUD owns every panel, D-021). */
 const STYLE = `
@@ -319,6 +321,8 @@ export function createBattleScene(
   let rewindArmed = false;
   let paused = false;
   let ended = false;
+  /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
+  let winHold = 0;
   /** Where the result panel's Continue goes, once the battle has ended. */
   let onward: Exit | null = null;
   let lastDevice: PointerKind = 'mouse';
@@ -553,6 +557,12 @@ export function createBattleScene(
   // ---- taps and gestures ----------------------------------------------------------------------
 
   function onTap(px: number, py: number, kind: PointerKind) {
+    // A tap during the win's beat goes on to the reward screen at once.
+    if (winHold > 0 && onward && !queue.busy) {
+      winHold = 0;
+      exit(onward);
+      return;
+    }
     const t0 = now();
     lastDevice = kind;
     const pick = render.pick(px, py);
@@ -876,6 +886,10 @@ export function createBattleScene(
       // reload from here offers no Continue for a run that is over.
       if (save && runOver(s)) discard(save);
       onward = { kind: 'run', state: s };
+      // One win screen (osric9): a won battle that leads to the run's reward screen shows no
+      // result panel of its own. The HUD's banner says why it was won; after a beat (or a tap)
+      // the scene goes on to the reward, which shows the glass and the spoils.
+      if (won && s.run.stage === 'reward') winHold = WIN_HOLD_S;
       return;
     }
     // A battle with no run (an old single-battle save): nothing follows it.
@@ -1037,6 +1051,7 @@ export function createBattleScene(
       offs.push(() => doc.removeEventListener('pointerdown', onDown, { capture: true }));
       sel = NO_SELECTION;
       ended = false;
+      winHold = 0;
       onward = null;
       applySelection(NO_SELECTION, false);
       showForecast(startState);
@@ -1064,6 +1079,10 @@ export function createBattleScene(
         if (queue.busy) playSeconds += dt;
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
+        if (winHold > 0 && !queue.busy) {
+          winHold -= dt;
+          if (winHold <= 0 && onward) exit(onward);
+        }
         if (opts.bot && !queue.busy && !ended) {
           botWait -= dt;
           if (botWait <= 0) {

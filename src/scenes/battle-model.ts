@@ -366,6 +366,10 @@ export function flowHint(
   const ready = canStillAct(legal);
   if (sel.unit === null) {
     if (ready.length === 0) return 'No wright can do more. End the turn.';
+    // An empty shore with only Fog-hidden marks: no one to hit and nowhere known to block, so
+    // naming who can still act says nothing useful (osric9, critic P3).
+    if (onlyHiddenSpawns(state))
+      return 'A Drowned will surface somewhere hidden. End the turn or stand guard.';
     // Once a wright is spent, the line names who is left (input3).
     return ready.length < wrightsAlive(state)
       ? `${tap} ${nameList(ready, wrightOf)}: ${ready.length === 1 ? 'they' : 'both'} can still act.`
@@ -403,6 +407,15 @@ function nameList(units: readonly UnitId[], wrightOf: (unit: UnitId) => string):
   const names = units.map(wrightOf);
   if (names.length <= 1) return names[0] ?? '';
   return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+}
+
+/** No Drowned on the board, and every mark that will surface is hidden by Fog. */
+function onlyHiddenSpawns(state: GameState): boolean {
+  const b = state.battle;
+  if (!b || b.spawns.length === 0) return false;
+  for (const m of b.spawns) if (!m.hidden) return false;
+  for (const u of b.units) if (u.side === 'drowned') return false;
+  return true;
 }
 
 function wrightsAlive(state: GameState): number {

@@ -11,6 +11,13 @@ export function eat(ctx: Ctx, u: Unit, by: Unit): void {
   removeUnit(ctx, u);
 }
 
+/**
+ * A bump's base damage to one side of it (R-6.2): a Drowned takes 2; a wright or a boss takes 1.
+ * Collisions are Osric's kill engine; a wright pushed into a rock still only takes a knock.
+ */
+export const bumpDamage = (ctx: Ctx, u: Unit): number =>
+  u.side === 'drowned' && !defOf(ctx.c, u).boss ? 2 : 1;
+
 /** Is the unit still on the board? */
 const alive = (ctx: Ctx, u: Unit): boolean => ctx.s.units.includes(u);
 
@@ -51,8 +58,8 @@ export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Caus
         dir: d,
         into: { kind: 'unit', unit: v.id, at: { x: tx, y: ty } },
       });
-      damage(ctx, u, 1, 'bump');
-      if (alive(ctx, v)) damage(ctx, v, 1, 'bump');
+      damage(ctx, u, bumpDamage(ctx, u), 'bump');
+      if (alive(ctx, v)) damage(ctx, v, bumpDamage(ctx, v), 'bump');
       return;
     }
     const t = tileAt(s, tx, ty);
@@ -65,7 +72,7 @@ export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Caus
         dir: d,
         into: { kind: 'tile', tile: t.kind, at: { x: tx, y: ty } },
       });
-      damage(ctx, u, 1, 'bump');
+      damage(ctx, u, bumpDamage(ctx, u), 'bump');
       return;
     }
     // 2.4 House: the mover takes 1, then the house is hit.
@@ -77,7 +84,7 @@ export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Caus
         dir: d,
         into: { kind: 'tile', tile: 'house', at: { x: tx, y: ty } },
       });
-      damage(ctx, u, 1, 'bump');
+      damage(ctx, u, bumpDamage(ctx, u), 'bump');
       houseHit(ctx, tx, ty, 'bump');
       return;
     }

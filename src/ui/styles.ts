@@ -139,7 +139,14 @@ ${PL} .sw-turn__word { font-size: 10px; letter-spacing: 0.12em; color: var(--sw-
   letter-spacing: 0; text-transform: none; color: var(--sw-whitewash); white-space: nowrap; }
 .sw-turn__sub[hidden] { display: none; }
 ${PL} .sw-turn__sub { margin: 1px 0 0; font-size: 10px; line-height: 1; white-space: normal; }
-${PP} .sw-turn__sub { margin-left: 0.4em; font-size: 11px; }
+/* Phone landscape has ~34 px beside Mute and Pause: a boss battle drops the "Turn" word for its
+   number over "no limit" (two short lines), so the box never spills (osric9, critic P3). The
+   title attribute still says "No turn limit". */
+/* Phone portrait has one 20 px line over Mute and Pause: a boss battle shows "14 no limit" on it,
+   without the "Turn" word. */
+${PL} .sw-turn__text:has(.sw-turn__sub:not([hidden])) .sw-turn__word,
+${PP} .sw-turn__text:has(.sw-turn__sub:not([hidden])) .sw-turn__word { display: none; }
+${PP} .sw-turn__sub { margin-left: 0.4em; font-size: 11px; white-space: nowrap; }
 .sw-turn__btns { display: flex; gap: 2px; flex: none; }
 .sw-turn__btns .sw-hb { min-width: 44px; padding: 0 8px; }
 ${PL} .sw-turn { padding: 0; gap: 2px; }

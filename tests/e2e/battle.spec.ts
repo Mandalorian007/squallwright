@@ -293,8 +293,15 @@ test.describe('phone, touch (844×390)', () => {
     );
     const wall = (Date.now() - t0) / 1000;
     await idle(page);
-    await expect(HUD.continue(page)).toBeVisible();
-    const b = (await state(page)).battle!;
+    const end = await state(page);
+    const b = end.battle!;
+    // A won run battle has one win screen, the run's reward (osric9): no result panel first.
+    if (end.run?.stage === 'reward') {
+      await expect(page.locator('.sw-result')).toHaveCount(0);
+      await expect(page.locator('.sw-banner[data-step="won"]')).toBeVisible();
+    } else {
+      await expect(HUD.continue(page)).toBeVisible();
+    }
     const hist = await probe(page, (p) => p.history());
     const turns = hist.filter((h) => h.action.type === 'endTurn');
     console.log(
