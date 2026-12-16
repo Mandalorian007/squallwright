@@ -6,10 +6,27 @@
  * Colour rules (docs/design.md): signal orange only for an enemy hit on a tile; charge for your
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
-import type { AlmanacCard, Coord, Dir, GameEvent, Intent, Preview } from '../rules/types';
+import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import type { Assets } from './assets';
+import type { boardQuery } from './board-query';
 import { GLOW, HEX, lin } from './colors';
 import type { Drawer, Rgba } from './draw';
+import {
+  type Attacker,
+  CATCH,
+  CHAIN,
+  DIG,
+  DIR_X,
+  DIR_Y,
+  type DragMark,
+  FROST,
+  type HitSink,
+  intentDrag,
+  intentPointer,
+  intentTiles,
+  MAX_LANES,
+  type Pointer,
+} from './intents';
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
 
@@ -36,9 +53,6 @@ const C = {
   pipKeep: lin(HEX.whitewash, 1),
   tide: lin(HEX.tide, 0.5, 2),
 };
-
-const DIR_X: Record<Dir, number> = { N: 0, E: 1, S: 0, W: -1 };
-const DIR_Y: Record<Dir, number> = { N: -1, E: 0, S: 1, W: 0 };
 
 /** The camera's yaw: an upright mark turned by it faces the camera. */
 const YAW = Math.PI / 4;
@@ -94,6 +108,7 @@ export class Overlays {
     private readonly a: Assets,
     private readonly model: BoardModel,
     private readonly space: BoardSpace,
+    private readonly board: ReturnType<typeof boardQuery>,
   ) {}
 
   private topAt(x: number, y: number): number {
@@ -331,8 +346,57 @@ export class Overlays {
     const units = this.model.units;
     for (let i = 0; i < units.length; i++) {
       const u = units[i]!;
+      // A conductive boss standing in water: the water's ripple runs on under it, so the
+      // chain's path reads through its tile (bosses.md, the Dredger and the Choir).
+      if (this.board.conducting(u)) {
+        const x = Math.round(u.x);
+        const y = Math.round(u.y);
+        this.flat(d, 'ring', x, y, C.tide, 0, 0.92, 0.008);
+        this.flat(d, 'ring', x, y, C.tide, 0, 0.66, 0.008);
+      }
       if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen) continue;
       this.intent(d, u, u.intent, time, pulse);
+    }
+  }
+
+  /** A frost tile (the Choir): rime, not signal. Cold, dashed like every Drowned telegraph. */
+  private frostTile(d: Drawer, x: number, y: number, pulse: number): void {
+    const t = this.model.tile(x, y);
+    if (!t) return;
+    // Houses are untouched by the song: frame only.
+    if (t.kind !== 'house') this.flat(d, 'quad', x, y, C.rimeFill, 0, 0.92);
+    this.flat(d, 'dashFrame', x, y, C.rime, GLOW.rime * (0.6 + 0.4 * pulse), 0.92, 0.003);
+  }
+
+  /** A tile the Anchor's chain runs over without catching: two links, no fill. */
+  private chainTile(d: Drawer, x: number, y: number, pulse: number, rot: number): void {
+    const e = GLOW.signal * (0.5 + 0.3 * pulse);
+    this.flat(d, 'ring', x, y, C.signal, e, 0.34, 0.01, rot);
+    this.flat(d, 'dashFrame', x, y, C.signal, e * 0.6, 0.6, 0.003);
+  }
+
+  /** Where the chain drags what it caught: one arrow per tile, and how it ends. */
+  private dragMarks(d: Drawer, m: DragMark): void {
+    if (m.resisted) return;
+    let x = m.x;
+    let y = m.y;
+    for (let k = 0; k < m.steps; k++) {
+      this.arrow(d, x, y, x + m.dx, y + m.dy, C.signal, GLOW.signal, 0.62);
+      x += m.dx;
+      y += m.dy;
+    }
+    if (m.fall && m.bx === m.x && m.by === m.y) {
+      // Lost in a chasm at the end of the drag.
+      this.flat(d, 'cross', x, y, C.kill, 0, 0.6, 0.02, YAW);
+    } else if (m.fall) {
+      // Dragged into the eye: eaten.
+      this.arrow(d, x, y, m.bx, m.by, C.signal, GLOW.signal, 0.62);
+      this.flat(d, 'cross', x, y, C.kill, 0, 0.6, 0.02, YAW);
+    } else if (m.bump) {
+      // Stopped by a blocker: a bump (1 each; a house is hit).
+      const bx = (x + m.bx) / 2;
+      const by = (y + m.by) / 2;
+      this.flat(d, 'burst', bx, by, C.signal, GLOW.signal, 0.5, 0.06);
     }
   }
 
@@ -365,54 +429,62 @@ export class Overlays {
     d.mesh(a.target, a.mark, wx, wy, wz, 1, 1, 1, YAW, C.signal, 1, glow, false);
   }
 
+  /**
+   * One intent, from the table in intents.ts: every tile it hits gets a hit mark, a tile it digs
+   * gets a tide hatch as well (it will turn to water), and its pointer draws as an arrow or a
+   * lob arc. No allocation: the sink and the scratch attacker and pointer live on the class.
+   */
   private intent(d: Drawer, u: UnitView, it: Intent, time: number, pulse: number): void {
-    const ux = Math.round(u.x);
-    const uy = Math.round(u.y);
-    switch (it.kind) {
-      case 'melee': {
-        const tx = ux + it.dx;
-        const ty = uy + it.dy;
-        this.hitTile(d, tx, ty, pulse);
-        const sx = Math.max(ux, Math.min(ux + u.size - 1, tx));
-        const sy = Math.max(uy, Math.min(uy + u.size - 1, ty));
-        this.arrow(d, sx, sy, tx, ty, C.signal, GLOW.signal, 0.5);
-        break;
-      }
-      case 'lob': {
-        this.hitTile(d, it.x, it.y, pulse);
-        this.lobArc(d, u.x, u.y, it.x, it.y, time);
-        break;
-      }
-      case 'flood': {
-        for (let j = 0; j < 4; j++) this.hitTile(d, it.x + (j & 1), it.y + (j >> 1), pulse);
-        break;
-      }
-      case 'pull': {
-        for (let yy = uy - 1; yy <= uy + u.size; yy++) {
-          for (let xx = ux - 1; xx <= ux + u.size; xx++) {
-            const inside = xx >= ux && yy >= uy && xx < ux + u.size && yy < uy + u.size;
-            if (!inside) this.hitTile(d, xx, yy, pulse);
-          }
-        }
-        break;
-      }
-      case 'line': {
-        const dx = DIR_X[it.dir];
-        const dy = DIR_Y[it.dir];
-        // The line starts next to the footprint on the side it faces.
-        const sx = dx > 0 ? ux + u.size - 1 : ux;
-        const sy = dy > 0 ? uy + u.size - 1 : uy;
-        for (let k = 1; k <= it.length; k++) this.hitTile(d, sx + dx * k, sy + dy * k, pulse);
-        this.arrow(d, sx, sy, sx + dx, sy + dy, C.signal, GLOW.signal, 0.5);
-        break;
-      }
-      case 'strikes': {
-        for (let k = 0; k < it.tiles.length; k++)
-          this.hitTile(d, it.tiles[k]!.x, it.tiles[k]!.y, pulse);
-        break;
-      }
+    const at = this.attacker;
+    at.x = Math.round(u.x);
+    at.y = Math.round(u.y);
+    at.size = u.size;
+    at.fx = u.x;
+    at.fy = u.y;
+    this.sinkD = d;
+    this.sinkPulse = pulse;
+    this.sinkRot = it.kind === 'line' ? (it.dir === 'N' || it.dir === 'S' ? Math.PI / 2 : 0) : 0;
+    intentTiles(at, it, this.sink, this.board);
+    this.sinkD = null;
+    const p = this.pointer;
+    // A two-way chain (the Anchor) has a pointer and a drag per lane.
+    for (let lane = 0; lane < MAX_LANES; lane++) {
+      if (intentDrag(at, it, this.board, this.drag, lane)) this.dragMarks(d, this.drag);
+      if (!intentPointer(at, it, p, lane)) continue;
+      if (p.kind === 'arc') this.lobArc(d, p.ax, p.ay, p.bx, p.by, time);
+      else this.arrow(d, p.ax, p.ay, p.bx, p.by, C.signal, GLOW.signal, 0.5);
     }
   }
+
+  private readonly attacker: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
+  private readonly pointer: Pointer = { kind: 'arrow', ax: 0, ay: 0, bx: 0, by: 0 };
+  private sinkD: Drawer | null = null;
+  private sinkPulse = 0;
+  private sinkRot = 0;
+  private readonly drag: DragMark = {
+    x: 0,
+    y: 0,
+    dx: 0,
+    dy: 0,
+    want: 0,
+    steps: 0,
+    resisted: 0,
+    bump: 0,
+    bx: 0,
+    by: 0,
+    fall: 0,
+  };
+  private readonly sink: HitSink = (x, y, flags) => {
+    const d = this.sinkD;
+    if (!d) return;
+    if (flags & FROST) this.frostTile(d, x, y, this.sinkPulse);
+    else if (flags & CHAIN && !(flags & CATCH))
+      this.chainTile(d, x, y, this.sinkPulse, this.sinkRot);
+    else this.hitTile(d, x, y, this.sinkPulse);
+    if (flags & DIG && this.model.tile(x, y)?.kind === 'ground') {
+      this.flat(d, 'hatch', x, y, C.tide, 0, 0.8, 0.006);
+    }
+  };
 
   /**
    * A dashed signal parabola from the spitter's nozzle to tile (bx, by), ending on the hit

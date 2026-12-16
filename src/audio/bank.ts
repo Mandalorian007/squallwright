@@ -9,6 +9,8 @@
  * is an open fen under rain, so the shared reverb is long and dark (index.ts).
  */
 import {
+  type Envelope,
+  type Layer,
   loopSafeFreq,
   midiToHz,
   type OutputBus,
@@ -19,6 +21,7 @@ import {
   bell,
   bp,
   crackle,
+  formant,
   HOLD,
   hit,
   hp,
@@ -28,6 +31,7 @@ import {
   oneShot,
   swell,
   tone,
+  type Vowel,
 } from './synth';
 
 /** Render priority after boot: 0 first (UI), 3 last (music phrases). */
@@ -532,16 +536,38 @@ const terrain = {
     1,
     3,
   ),
-  /** The Dredger churning ground into channel. */
+  /**
+   * The Dredger turning ground to water: a wet churn. A low grinding slurry, mud bubbling up
+   * through it, a gurgle that sinks, and the new channel sloshing in at the end.
+   */
   'tile.dig': sfx(
     oneShot([
-      noise('brown', 114, swell(0.06, 0.6), {
-        filter: bp(260, 2),
-        tremolo: { rate: 9, depth: 0.7 },
+      noise('brown', 114, swell(0.05, 0.7), {
+        filter: bp(240, 1.8, 160),
+        tremolo: { rate: 7, depth: 0.75 },
         gain: 1,
       }),
-      tone('sine', 78, hit(0.45), { gain: 0.6 }),
-      noise('white', 115, hit(0.04), { filter: bp(1400, 2), gain: 0.25, start: 0.1 }),
+      tone('sine', 150, swell(0.04, 0.55), {
+        freqEnd: 85,
+        glide: 0.55,
+        vibrato: { rate: 11, depth: 260 },
+        gain: 0.35,
+      }),
+      crackle(55, 115, swell(0.1, 0.55), { filter: lp(1300), gain: 0.7 }),
+      // Mud bubbles: short rising bloops.
+      ...[0.06, 0.15, 0.21, 0.33, 0.41, 0.52].map((t, i) =>
+        tone('sine', 190 + (i % 3) * 70, hit(0.05, 0.004), {
+          freqEnd: 420 + (i % 2) * 160,
+          glide: 0.04,
+          start: t,
+          gain: 0.3 - i * 0.03,
+          pan: (i % 2 ? 1 : -1) * 0.25,
+        }),
+      ),
+      ...at(0.32, [
+        noise('pink', 216, swell(0.06, 0.45), { filter: lp(1600, 380), gain: 0.55 }),
+        noise('white', 217, hit(0.05, 0.004), { filter: bp(1500, 1.2), gain: 0.2 }),
+      ]),
     ]),
     2,
     3,
@@ -1046,6 +1072,168 @@ const ambience = {
   ),
 } satisfies Record<string, SoundDef>;
 
+// ---------------------------------------------------------------------------- bosses
+
+/**
+ * Iron chain links knocking: one small inharmonic bell and a click per link. `times` are the
+ * knocks; pitches walk a fixed pattern so the rattle never rings as a tune.
+ */
+function links(times: readonly number[], seed: number, base = 1450, gain = 0.5): Layer[] {
+  const steps = [0, 0.31, -0.12, 0.47, 0.18, -0.2, 0.38];
+  return times.flatMap((t, i) => {
+    const f = base * (1 + steps[i % steps.length]!);
+    const g = gain * (1 - (i / Math.max(1, times.length)) * 0.45);
+    const pan = (((i * 5) % 7) / 6 - 0.5) * 0.5;
+    return [
+      bell(f, 0.09 + (i % 3) * 0.03, { start: t, ratio: 3.71, index: 2.4, gain: g, pan }),
+      noise('white', seed + i, hit(0.012, 0.001), {
+        start: t,
+        filter: bp(f * 2.2, 2.5),
+        gain: g * 0.6,
+        pan,
+      }),
+    ];
+  });
+}
+
+/** A sung chord by formant synthesis: every note two voices, a few cents apart. */
+function sung(
+  midis: readonly number[],
+  vowel: Vowel,
+  env: Envelope,
+  o: { to?: Vowel; start?: number; gain?: number; rise?: number } = {},
+): Layer[] {
+  const { to, start = 0, gain = 1, rise = 0 } = o;
+  return midis.flatMap((m, i) =>
+    [-7, 6].flatMap((cents, k) => {
+      const f = hz(m) * 2 ** (cents / 1200);
+      return formant(f * 2 ** (-rise / 12), vowel, env, {
+        ...(to ? { to } : {}),
+        ...(rise ? { freqEnd: f, glide: env.attack } : {}),
+        vibrato: { rate: 4.6 + k * 0.7 + i * 0.2, depth: 14 },
+        start: start + i * 0.03,
+        gain: gain * (k ? 0.8 : 1),
+        pan: ((i / Math.max(1, midis.length - 1)) * 2 - 1) * 0.5 * (k ? -1 : 1),
+      });
+    }),
+  );
+}
+
+const bosses = {
+  /** The Anchor throws its chain down the lane: an iron clank, then the links pay out. */
+  'chain.cast': sfx(
+    oneShot(
+      [
+        bell(96, 0.7, { ratio: 2.41, index: 5, gain: 0.7 }),
+        noise('brown', 220, hit(0.22), { filter: lp(260), gain: 0.9 }),
+        ...links([0.05, 0.1, 0.14, 0.19, 0.23, 0.28, 0.33, 0.37, 0.43, 0.48, 0.55, 0.63], 221),
+        noise('white', 240, swell(0.08, 0.5), {
+          filter: bp(2600, 1.2),
+          tremolo: { rate: 26, depth: 0.7 },
+          gain: 0.25,
+        }),
+      ],
+      0.8,
+    ),
+    1,
+    2,
+  ),
+  /** A unit dragged a tile by the chain: a heavy scrape over stone under rattling links. */
+  'chain.drag': sfx(
+    oneShot(
+      [
+        noise('brown', 241, swell(0.03, 0.34), {
+          filter: bp(320, 1.6, 200),
+          tremolo: { rate: 21, depth: 0.6 },
+          gain: 1,
+        }),
+        noise('pink', 242, swell(0.02, 0.28), {
+          filter: bp(1100, 2.2, 700),
+          tremolo: { rate: 33, depth: 0.7 },
+          gain: 0.35,
+        }),
+        tone('sine', 62, hit(0.3), { gain: 0.45 }),
+        ...links([0.02, 0.07, 0.13, 0.2, 0.26], 243, 1250, 0.38),
+      ],
+      0.75,
+    ),
+    1,
+    4,
+  ),
+  /** Dragged into something hard: iron against bone. Plays over the bump's thud. */
+  'chain.clank': sfx(
+    oneShot([
+      bell(132, 0.5, { ratio: 2.41, index: 6, gain: 0.6 }),
+      bell(311, 0.25, { ratio: 3.1, index: 3, gain: 0.3 }),
+      ...links([0.03, 0.08, 0.15], 250, 1600, 0.35),
+    ]),
+    1,
+    3,
+  ),
+  /** The Choir's flood: a minor chord swelling from a hum to an open ah, over rising water. */
+  'choir.swell': sfx(
+    oneShot(
+      [
+        ...sung([52, 59, 64, 67], 'u', swell(0.7, 1.3), { to: 'a', rise: 1 }),
+        noise('pink', 260, swell(0.6, 1.0), { filter: lp(700, 300), gain: 0.25 }),
+        noise('white', 261, swell(0.5, 0.9), { filter: bp(1150, 3), gain: 0.06 }),
+      ],
+      0.75,
+    ),
+    2,
+    2,
+  ),
+  /** The Choir's frost: a high, thin chord closing to oo while the glass shimmers. */
+  'choir.frost': sfx(
+    oneShot(
+      [
+        ...sung([71, 76, 79], 'e', swell(0.25, 1.2), { to: 'u', gain: 0.8 }),
+        ...[0.1, 0.22, 0.31, 0.45, 0.58].map((t, i) =>
+          bell(hz(88 + [0, 3, 7, 10, 12][i]!), 0.9, {
+            start: t,
+            ratio: 2.76,
+            index: 0.9,
+            gain: 0.12,
+            pan: (i % 2 ? 1 : -1) * 0.4,
+          }),
+        ),
+      ],
+      0.7,
+    ),
+    2,
+    2,
+  ),
+  /** Water glassing over: a dry, bright crackle that hardens, with a ring of ice under it. */
+  'ice.crackle': sfx(
+    oneShot([
+      crackle(260, 270, swell(0.12, 0.35), { filter: hp(3800), gain: 0.85 }),
+      crackle(70, 271, swell(0.05, 0.3), { filter: bp(1800, 1.5), gain: 0.55 }),
+      noise('white', 272, swell(0.15, 0.2), { filter: hp(7000), gain: 0.25 }),
+      bell(2350, 0.45, { start: 0.18, ratio: 3.3, index: 1.2, gain: 0.22, pan: 0.2 }),
+      bell(3140, 0.35, { start: 0.27, ratio: 2.9, index: 0.9, gain: 0.16, pan: -0.2 }),
+    ]),
+    1,
+    3,
+  ),
+  /** A singer falls silent: one voice sliding down and away. */
+  'choir.fall': sfx(
+    oneShot(
+      [
+        ...formant(hz(64), 'a', swell(0.05, 1.3), {
+          to: 'u',
+          freqEnd: hz(52),
+          glide: 1.2,
+          vibrato: { rate: 5.2, depth: 18 },
+        }),
+        noise('pink', 280, swell(0.05, 0.6), { filter: lp(900, 300), gain: 0.2 }),
+      ],
+      0.7,
+    ),
+    2,
+    2,
+  ),
+} satisfies Record<string, SoundDef>;
+
 // ------------------------------------------------------------------------------ music
 
 /*
@@ -1085,6 +1273,7 @@ export const BANK: Readonly<Record<string, SoundDef>> = {
   ...almanac,
   ...drowned,
   ...flow,
+  ...bosses,
   ...ambience,
   ...music,
 };
