@@ -39,7 +39,9 @@ async function still(page: Page): Promise<void> {
     const p = await page.evaluate(() => (window as unknown as Win).__sw.battle!.screenOf(0, 0));
     n = Math.abs(p.x - last.x) < 0.2 && Math.abs(p.y - last.y) < 0.2 ? n + 1 : 0;
     last = p;
-    await page.waitForTimeout(60);
+    // Real frames between samples, so a render loop stalled under load is not "still".
+    await frames(page);
+    await page.waitForTimeout(40);
   }
 }
 

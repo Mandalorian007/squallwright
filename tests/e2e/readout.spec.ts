@@ -56,7 +56,9 @@ async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y:
     still = Math.abs(p.x - last.x) < 0.25 && Math.abs(p.y - last.y) < 0.25 ? still + 1 : 0;
     if (still >= 2) return p;
     last = p;
-    await page.waitForTimeout(60);
+    // Real frames between samples, so a render loop stalled under load is not "still".
+    await frames(page);
+    await page.waitForTimeout(40);
   }
   return last;
 }

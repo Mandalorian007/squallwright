@@ -53,7 +53,9 @@ async function still(page: Page): Promise<void> {
         ? n + 1
         : 0;
     last = p;
-    await page.waitForTimeout(60);
+    // Real frames between samples, so a render loop stalled under load is not "still".
+    await frames(page);
+    await page.waitForTimeout(40);
   }
 }
 
