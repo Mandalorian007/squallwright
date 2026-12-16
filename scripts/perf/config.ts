@@ -85,9 +85,12 @@ export const SCENES: PerfScene[] = [
   },
   {
     id: 'battle',
-    query: 'scene=battle&situation=6',
-    what: 'battle: placeholder on main; enable when the battle lane lands (add a bot driver)',
-    enabled: false,
+    query: 'scene=battle&seed=1&bot=1',
+    ready: () => {
+      const sw = (window as unknown as { __sw?: { battle?: { state(): unknown } | null } }).__sw;
+      return !!sw?.battle?.state();
+    },
+    what: 'battle: seed 1, the controller bot plays (intents, chains, the Drowned turn)',
   },
 ];
 
