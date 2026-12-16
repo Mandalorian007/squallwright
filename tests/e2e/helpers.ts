@@ -42,15 +42,63 @@ export const screen = (page: Page, name: string): Locator =>
 export const button = (page: Page, name: string | RegExp): Locator =>
   page.getByRole('button', { name });
 
-/** Save a PNG of the page to docs/design/screens/local/<name>.png once it has settled. */
+/**
+ * Screenshots for humans are on unless `E2E_SHOTS=0`. The gate turns them off (gatespeed): they
+ * are git-ignored, nothing asserts on them, and at the phones' 3× scale they were a sixth of the
+ * suite's time. Run a spec on its own to get them.
+ */
+export const SHOTS = process.env.E2E_SHOTS !== '0';
+
+/**
+ * Save a PNG of the page to docs/design/screens/local/<name>.png once it has settled. With
+ * shots off it still waits for the fonts and two frames (what a following step may lean on),
+ * then returns the path it would have written.
+ */
 export async function shot(page: Page, name: string): Promise<string> {
   const path = join(SCREENS_DIR, `${name}.png`);
-  mkdirSync(dirname(path), { recursive: true });
   await page.evaluate(() => document.fonts.ready);
   await frames(page);
+  if (!SHOTS) return path;
+  mkdirSync(dirname(path), { recursive: true });
   await page.waitForTimeout(350);
   await page.screenshot({ path });
   return path;
+}
+
+/**
+ * Wait for a visible, settled element (by CSS selector, optionally holding `text`) while skipping the
+ * battle's event playback whenever it runs (dev server's `__sw.battle` probe): a bot battle
+ * reaches the same end, its result panel included, in a fraction of the wall time. Follow it
+ * with the spec's own `expect`: this only gets there sooner.
+ */
+export async function skipPlaybackUntil(
+  page: Page,
+  selector: string,
+  opts: { text?: string; timeout: number },
+): Promise<void> {
+  await page.waitForFunction(
+    ([sel, text]) => {
+      const b = (window as unknown as { __sw?: { battle?: { busy(): boolean; skip(): void } } })
+        .__sw?.battle;
+      if (b?.busy()) b.skip();
+      const el = document.querySelector<HTMLElement>(sel);
+      if (!el || el.offsetParent === null) return false;
+      if (text !== '' && !(el.textContent ?? '').includes(text)) return false;
+      // Settled: no entrance animation still running on it, inside it or around it (the
+      // engine's panels rise in from 0.98 scale, which a size check would read short).
+      return !document.getAnimations().some((a) => {
+        const target = (a.effect as KeyframeEffect | null)?.target;
+        return (
+          a.playState === 'running' &&
+          a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY &&
+          !!target &&
+          (target.contains(el) || el.contains(target))
+        );
+      });
+    },
+    [selector, opts.text ?? ''] as const,
+    { timeout: opts.timeout, polling: 100 },
+  );
 }
 
 /** The colour on screen at (x, y), as `#rrggbb`, read from a real screenshot (canvas included). */
