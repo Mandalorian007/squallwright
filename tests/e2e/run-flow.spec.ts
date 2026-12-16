@@ -153,6 +153,19 @@ test.describe('run flow', () => {
     await expect(tid(page, 'run-totals')).toBeVisible();
   });
 
+  test('a core can mend the glass instead of an upgrade', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() =>
+      (window as unknown as { __swRun: { jump(j: string): void } }).__swRun.jump('upgrade'),
+    );
+    await expect(tid(page, 'run-pick-mend')).toBeVisible();
+    await tid(page, 'run-pick-mend').click();
+    await expect(tid(page, 'run-take')).toHaveText(/Mend/i);
+    await tid(page, 'run-take').click();
+    expect(await stage(page)).toBe('chooseRegion');
+    await expect(tid(page, 'run-strip')).toContainText('7/7');
+  });
+
   test('the confirm key takes the chosen option', async ({ page }) => {
     await open(page);
     await page.keyboard.press('Enter');

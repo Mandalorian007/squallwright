@@ -70,6 +70,7 @@ describe('run screens on the real rules', () => {
     expect(r.glassBefore).toBe(4);
     expect(r.glassAfter).toBe(ctl.state.run!.glass);
     expect(r.mended).toBe(r.glassAfter - r.glassBefore);
+    expect(r.mended).toBe(1); // D-020: a win mends 1
     expect(r.core).toBe(false);
     expect(r.page).toBeNull();
     expect(r.next).toBe('Next: battle 2 of 3');
@@ -78,6 +79,7 @@ describe('run screens on the real rules', () => {
     finishBattle(ctl, { outcome: 'won' });
     const clean = rewardOf(content, ctl.state)!;
     expect(clean.clean).toBe(true);
+    expect(clean.mended).toBe(2); // a clean win mends 2
     expect(clean.next).toBe('Next: the boss, battle 3 of 3');
   });
 
@@ -94,7 +96,8 @@ describe('run screens on the real rules', () => {
     expect(r.core).toBe(true);
     expect(r.page?.number).toBe(1);
     expect(r.page?.of).toBe(3);
-    expect(r.page?.page.title.length).toBeGreaterThan(0);
+    // The first page found is the guild's first record, whichever region it came from.
+    expect(r.page?.page.title).toBe(content.text.records[0]?.title);
     expect(r.next).toBe('Next: spend your charge core');
 
     ctl.dispatch({ type: 'continue' });
@@ -119,6 +122,26 @@ describe('run screens on the real rules', () => {
     const after = regionsOf(content, ctl.state.run!, ctl.legal());
     expect(after.find((x) => x.id === 'reedwater')?.done).toBe(true);
     expect(after.find((x) => x.id === 'reedwater')?.open).toBe(false);
+  });
+
+  it('with the glass below the max, the core screen offers Mend the glass (D-020)', () => {
+    const { content, ctl } = makeRun();
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    for (let i = 0; i < 2; i++) {
+      finishBattle(ctl, { outcome: 'won', housesHit: 3 });
+      ctl.dispatch({ type: 'continue' });
+    }
+    finishBattle(ctl, { outcome: 'won', housesHit: 3 });
+    ctl.dispatch({ type: 'continue' });
+    const run = ctl.state.run!;
+    expect(run.glass).toBeLessThan(run.glassMax);
+    const choices = coreChoicesOf(content, run, ctl.legal());
+    expect(choices.mend).toEqual({ action: { type: 'mendGlass' }, marks: 2 });
+    const before = run.glass;
+    ctl.dispatch(choices.mend!.action);
+    expect(ctl.state.run!.glass).toBe(Math.min(run.glassMax, before + 2));
+    expect(ctl.state.run!.cores).toBe(0);
+    expect(screenOf(ctl.state)).toBe('chooseRegion');
   });
 
   it('a whole run: three regions, then the Bay, ends won with totals', () => {

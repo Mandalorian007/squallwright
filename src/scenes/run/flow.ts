@@ -14,7 +14,7 @@
  * action this file has no card for still gets a plain button, so a newer rules build never
  * strands the player.
  */
-import type { ContentPack } from '../../content';
+import { type ContentPack, resultLine } from '../../content';
 import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
 import type {
@@ -26,7 +26,6 @@ import type {
   WrightId,
 } from '../../rules/types';
 import { weatherGlyph } from '../../ui/glyphs';
-import { EPILOGUE, LOST_LINE } from './copy';
 import { ensureRunStyles } from './styles';
 import {
   actionWords,
@@ -358,7 +357,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const center = el('div', 'sw-run__center sw-run__in');
     const sheet = el('article', 'sw-run__sheet');
     sheet.dataset.testid = 'run-page';
-    sheet.append(el('p', 'sw-run__eyebrow', `Guild record · page ${page.number} of ${page.of}`));
+    sheet.append(
+      el(
+        'p',
+        'sw-run__eyebrow',
+        `${content.text.screens.record.title} · page ${page.number} of ${page.of}`,
+      ),
+    );
     sheet.append(el('h2', 'sw-run__h', page.page.title));
     for (const para of page.page.body) sheet.append(el('p', 'sw-run__p', para));
     sheet.append(el('p', 'sw-run__hand', page.page.hand));
@@ -388,6 +393,12 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const p = el('p', 'sw-run__p', line);
     p.dataset.testid = 'run-mended';
     center.append(p);
+    const flavor = resultLine(
+      content.text,
+      r.clean ? 'clean' : 'won',
+      `${g.run?.seed ?? ''}:${g.battle?.mapId ?? ''}`,
+    );
+    if (flavor) center.append(el('p', 'sw-run__p sw-run__muted sw-run__flavor', flavor));
     const chips = el('div', 'sw-run__chips');
     const chip = (label: string, value: string | null, kind?: string) => {
       const c = el('span', 'sw-run__chip');
@@ -433,14 +444,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     shop.dataset.testid = 'run-upgrade';
     if (choices.mend) shop.dataset.mend = '';
     const head = el('div', 'sw-run__shophead');
-    head.append(el('h2', 'sw-run__h', 'Spend a charge core'));
+    const words = content.text.screens.upgrade;
     head.append(
-      el(
-        'p',
-        'sw-run__p sw-run__muted',
-        `${run.cores} core${run.cores === 1 ? '' : 's'} to spend. An upgrade lasts the whole run.`,
-      ),
+      el('h2', 'sw-run__h', run.cores > 1 ? `${words.title} · ${run.cores}` : words.title),
     );
+    head.append(el('p', 'sw-run__p sw-run__muted', words.note));
     shop.append(head);
     const card = (key: string, kind: string, who: string, name: string, text: string) => {
       const b = button('sw-run__pick', '', () => {
@@ -469,7 +477,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'mend',
         'mend',
         'The storm-glass',
-        'Mend the glass',
+        content.text.screens.mend.title,
         `+${to - run.glass}: from ${run.glass} to ${to} of ${run.glassMax}.`,
       );
       b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
@@ -503,19 +511,20 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     center.dataset.testid = won ? 'run-won' : 'run-lost';
     if (won) {
       center.append(el('p', 'sw-run__eyebrow', 'The run is won'));
-      center.append(el('h2', 'sw-run__h', 'The Engine is broken'));
-      const ep = el('p', 'sw-run__p sw-run__epilogue', EPILOGUE[1] ?? '');
-      center.append(ep);
+      center.append(el('h2', 'sw-run__h', content.text.run.won));
+      // The epilogue's first two paragraphs fit a phone beside the totals.
+      for (const para of content.text.run.epilogue.slice(0, 2))
+        center.append(el('p', 'sw-run__p sw-run__epilogue', para));
     } else {
       const reason = lostReason(g);
       const p = progressOf(content, run);
       center.append(
         el('p', 'sw-run__eyebrow', p.regionName ? `${p.regionName}, ${p.battleLabel}` : 'Run over'),
       );
+      center.append(el('h2', 'sw-run__h', content.text.run.lostTitle));
       center.append(
-        el('h2', 'sw-run__h', reason === 'wrightsDown' ? 'The wrights fell' : 'The glass ran dry'),
+        el('p', 'sw-run__p sw-run__epilogue', content.text.run.lost[reason ?? 'glassEmpty'] ?? ''),
       );
-      center.append(el('p', 'sw-run__p sw-run__epilogue', LOST_LINE[reason ?? 'glassEmpty'] ?? ''));
     }
     const dl = el('dl', 'sw-run__totals');
     dl.dataset.testid = 'run-totals';

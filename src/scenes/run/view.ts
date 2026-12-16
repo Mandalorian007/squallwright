@@ -5,7 +5,8 @@
  * Everything here reads the state as the rules left it. Nothing is re-derived: the glass mended is
  * the run's glass after the win minus the battle's glass at its end, both as the rules wrote them.
  */
-import type { ContentPack } from '../../content';
+import { type ContentPack, recordPage } from '../../content';
+import { MEND_CORE } from '../../rules/run';
 import type {
   Action,
   BattleStats,
@@ -137,7 +138,7 @@ export function regionsOf(c: ContentPack, run: RunState, legal: readonly Action[
   return Object.values(c.regions).map((r, i) => ({
     id: r.id,
     name: r.name,
-    blurb: REGION_COPY[r.id]?.blurb ?? readBlurb(r) ?? null,
+    blurb: c.text.regions?.[r.id]?.intro ?? readBlurb(r) ?? null,
     boss: REGION_COPY[r.id]?.boss ?? null,
     battles: r.battles + 1,
     open: open.has(r.id),
@@ -218,7 +219,11 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
           region: pageRegion,
           number: run.pages.indexOf(pageRegion) + 1,
           of: Math.max(pagesTotal, run.pages.length),
-          page: storyPage(pageRegion, regionName(c, pageRegion)),
+          // The guild's records go by how many bosses are down, not by region (content text).
+          page:
+            (c.text.records?.length
+              ? recordPage(c.text, run.pages.indexOf(pageRegion) + 1)
+              : null) ?? storyPage(regionName(c, pageRegion)),
         }
       : null,
     next,
@@ -250,8 +255,8 @@ export interface CoreChoices {
   other: Action[];
 }
 
-/** Marks a core mends (D-020: +2). Read from the rules if they ever say otherwise. */
-export const MEND_MARKS = 2;
+/** Marks a core mends (D-020, R-14.3a), as the rules define it. */
+export const MEND_MARKS = MEND_CORE;
 
 export function coreChoicesOf(
   c: ContentPack,
@@ -263,8 +268,7 @@ export function coreChoicesOf(
   let skip: Action | null = null;
   const other: Action[] = [];
   for (const a of legal) {
-    // `mendGlass` is D-020's new action: read by name, so this builds before and after it lands.
-    if ((a as { type: string }).type === 'mendGlass') mend = a;
+    if (a.type === 'mendGlass') mend = a;
     else if (a.type === 'pickUpgrade') open.add(a.upgrade);
     else if (a.type === 'skipUpgrade') skip = a;
     else other.push(a);
