@@ -106,7 +106,7 @@ for (const phone of PHONES) {
       });
       expect(menu).toBe(true);
       await button(page, 'Start').tap();
-      await expect(screen(page, 'battle')).toBeAttached();
+      await expect(screen(page, 'run')).toBeAttached();
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
     });
   });
