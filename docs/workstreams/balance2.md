@@ -167,8 +167,8 @@ The critic measured 70 to 90 minutes for such a run, which is 75 to 95 s per tur
 ### Verified vs assumed
 
 Verified:
-- `pnpm check` passes (65 files, 666 tests) and `pnpm build` passes, on the final content after `git merge main`.
-- runwire e2e: 10 passed under the lock; seed 22 still draws Millrace and wins the Reedwater through mill-dam. That run was before the the-eye change, which seed 22's Reedwater leg does not touch.
+- `pnpm check` passes (68 files, 693 tests) and `pnpm build` passes, on the final content after the last `git merge main`.
+- runwire e2e: 10 passed under the lock on the final merged branch; seed 22 still draws Millrace and wins the Reedwater through mill-dam.
 - Every number above is from 300 seeds unless it says 150 or 200.
 - The review lane's frost change is merged. It did not move still-pool for either bot on the old content (strong 1.9 to 2.1 glass, novice 6.4 to 6.5, inside noise).
 
