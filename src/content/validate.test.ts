@@ -505,3 +505,98 @@ describe('text', () => {
     }, /text\.units\.beetle\.tip/);
   });
 });
+
+describe('words for the run (words lane)', () => {
+  test('ability action lines are 3–6 words, no full stop', () => {
+    expectIssue((c) => {
+      c.a.bolt.action = 'Bolt';
+    }, /^abilities\.bolt\.action: is 1 words/);
+    expectIssue((c) => {
+      c.a.gust.action = 'Push the next 3 tiles.';
+    }, /^abilities\.gust\.action: is a label/);
+    expectIssue((c) => {
+      delete c.a.rime.effect;
+    }, /^abilities\.rime\.effect: is missing/);
+  });
+
+  test('ability and upgrade effects are one sentence', () => {
+    expectIssue((c) => {
+      c.a.draft.effect = 'Pulls one unit. It moves one tile.';
+    }, /^abilities\.draft\.effect: must be one sentence/);
+    expectIssue((c) => {
+      c.up.arc.effect = 'Chains jump. Gaps too.';
+    }, /^upgrades\.arc\.effect: must be one sentence/);
+    expectIssue((c) => {
+      delete c.up.glacier.effect;
+    }, /^upgrades\.glacier\.effect: is missing/);
+  });
+
+  test('every region of the run has an intro of two sentences at most', () => {
+    expectIssue((c) => {
+      delete c.t.regions['rime-fens'];
+    }, /^text\.regions\.rime-fens: is missing/);
+    expectIssue((c) => {
+      c.t.regions.reedwater.intro = 'One. Two. Three.';
+    }, /^text\.regions\.reedwater\.intro: is more than two sentences/);
+    expectIssue((c) => {
+      c.t.regions.atlantis = { intro: 'Gone.' };
+    }, /^text\.regions\.atlantis: "atlantis" is not a region/);
+  });
+
+  test('three record pages of 60–90 words, signed', () => {
+    expectIssue((c) => {
+      c.t.records.pop();
+    }, /^text\.records: needs exactly 3 pages/);
+    expectIssue((c) => {
+      c.t.records[0].body = ['Too short.'];
+    }, /^text\.records\[0\]\.body: is 2 words/);
+    expectIssue((c) => {
+      c.t.records[1].hand = 'Council minutes.';
+    }, /^text\.records\[1\]\.hand: is a signature/);
+  });
+
+  test('result flavor: 6+ distinct short lines per kind', () => {
+    expectIssue((c) => {
+      c.t.results.lost = c.t.results.lost.slice(0, 5);
+    }, /^text\.results\.lost: must have at least 6/);
+    expectIssue((c) => {
+      c.t.results.won.push(c.t.results.won[0]);
+    }, /^text\.results\.won\[\d+\]: is listed twice/);
+    expectIssue((c) => {
+      c.t.results.clean[0] = 'Every window in the whole of the Lowmere is still lit tonight.';
+    }, /^text\.results\.clean\[0\]: is \d+ characters/);
+  });
+
+  test('tutorial cues: every id, one sentence, 12 words at most', () => {
+    expectIssue((c) => {
+      delete c.t.tutorial.chain;
+    }, /^text\.tutorial\.chain: is missing/);
+    expectIssue((c) => {
+      c.t.tutorial.push = 'Push a Drowned so that its strike lands on nothing at all this turn.';
+    }, /^text\.tutorial\.push: is 14 words/);
+    expectIssue((c) => {
+      c.t.tutorial.glass = 'Houses matter. Guard them.';
+    }, /^text\.tutorial\.glass: must be one sentence/);
+  });
+
+  test('daily streak lines carry {n} exactly where a count goes', () => {
+    expectIssue((c) => {
+      c.t.daily.streak.many = 'Many days in a row.';
+    }, /^text\.daily\.streak\.many: must carry \{n\}/);
+    expectIssue((c) => {
+      c.t.daily.streak.one = 'Day {n} logged.';
+    }, /^text\.daily\.streak\.one: has no count/);
+    expectIssue((c) => {
+      delete c.t.daily.outcomes.wrightsDown;
+    }, /^text\.daily\.outcomes\.wrightsDown: is missing/);
+  });
+
+  test('screens: every heading has a title and a note', () => {
+    expectIssue((c) => {
+      c.t.screens.upgrade.title = 'A charge core.';
+    }, /^text\.screens\.upgrade\.title: is a label/);
+    expectIssue((c) => {
+      delete c.t.screens.mend;
+    }, /^text\.screens\.mend: is missing/);
+  });
+});

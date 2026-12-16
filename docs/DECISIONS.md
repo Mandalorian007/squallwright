@@ -124,3 +124,27 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **The HUD owns the pause and result panels.** Battle deletes its own and handles `onExtra` (continue, quit, resume, speed). The Drowned-act speed is saved by the HUD next to the audio mixer.
 - **Event playback** groups events with fx's `beats()` (`src/fx/beats.ts`): a new beat at each chain depth, with each bolt's results in the beat of the arc that reached them.
 - fx draws the wet film, rime creep and ice shells. The board draws tiles, houses and telegraphs.
+
+## D-022 · Glass economy as built, and balance targets restated (2026-12-15)
+- D-020 is implemented as rules-core proposed: the win mend applies to every won battle including the final, and **"Mend the glass" costs a charge core** on the core screen (`mendGlass` action, R-14.3a). Spending a core on the glass instead of an upgrade is a real choice, which is the point.
+- **Balance targets are now run-level.** A run survives only if every battle does, so a 60–70% per-battle bot win rate makes runs almost unwinnable. New targets for the bot over 100 seeds:
+  - It wins 45–65% of full runs.
+  - It loses at most 3 glass per regular battle on average.
+  - In at least a third of regular battles it loses 2 or more glass, so battles still bite.
+  - Difficulty rises by region, and most lost runs end at a boss or late in the run.
+  Reedwater as tuned (57% of runs won, 0.9–1.6 glass lost per battle) is accepted as the opening region and may feel easy. The user's playtest decides.
+- The Eye's late surfacing from turn 8 is accepted. It ends the stall when nothing can damage the Engine, which is better than a special end rule.
+- The bot learns to pick `mendGlass` when the glass is low (controller follow-up). `fake-rules.ts` matches the real mend.
+
+## D-023 · Words, colours, tutorial and the daily (2026-12-15)
+- **PD-W1:** record pages are read in the order they are found, not by region.
+- **PD-W2:** the wright identity colours are `PALETTE.wren` #b99a56, `osric` #98b8a8 and `hesper` #809dbe. They replace design.md's wright hexes for UI use, because those broke "three lights only" (Hesper's matched rime). Render may keep its model tones as long as they don't glow.
+- **Tutorial:** it runs only on Millrace and stops for good once that battle ends. Tap notes also clear on the next action. Cue text comes from `text.tutorial`.
+- **Daily Squall (PD-D1 to PD-D5):**
+  - The day turns over at 00:00 UTC.
+  - The squall draws from regular maps only, starts with full glass and gives two wrights one upgrade each.
+  - Retries keep the best result, and the share text shows the best.
+  - The daily keeps played and won streaks.
+  - No saving partway through a squall in v1.
+  Stormwatch stays off (the URL is null) until the user approves the cross-repo manifest change.
+- **C11 additive:** `RenderLayer.highlight?(tiles | null, unit | null)` draws a charge outline for tutorial highlights. `HudLayer` gains `highlight(part | null)` and a `helpTap` extra.
