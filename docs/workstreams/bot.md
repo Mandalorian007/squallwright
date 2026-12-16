@@ -110,6 +110,34 @@ The 3 regions + Bay line after: 70 of 81 lost runs ended at a boss (31 at battle
   - The priority order is the reach upgrades first (Arc, Crosswind, Glacier), then Shatter, then Grounded (the bot already avoids bolting its own wrights), with Headwind last because it measurably hurts the bot.
   - Putting each upgrade first in turn gave 10–19% on the 200-seed line. The low end was Shatter first, before the fix; the rest are within noise.
 
+### After merging main (841774c: real Gale Cliffs and Rime Fens, D-024)
+- Main's `scripts/balance.ts` already handed every run stage to `chooseBotAction`. I kept its lines and added back:
+  - `BALANCE_BOT` and `BALANCE_BOT_OPTS`;
+  - the actions column, losses by battle kind, and what cores were spent on;
+  - a "Route (D-024)" line. It plays every free region in the bot's order, then the Bay with the final. Until content has a region with `order: 'last'`, the Bay is stood in, and so is Reedwater's boss (the-eye played as kind `boss`). Once the Bay lands, the line uses real content without a code change.
+  - My synthetic "3 regions + Bay" line is gone; real regions replace it.
+- `BotOptions.regionOrder` was added for sweeps.
+- Full runs at 100 seeds. Before is main's bot (`BALANCE_BOT` pointed at it); after is this branch:
+
+  | Run | Battles | Before: won | After: won | After: glass left | After: actions (mean / max) |
+  |---|---|---|---|---|---|
+  | Reedwater as played | 3 | 65% | 65% | 67% | 86 / 105 |
+  | Gale Cliffs as played | 3 | 73% | 73% | 76% | 91 / 463 |
+  | Rime Fens as played | 3 | 64% | 64% | 69% | 104 / 752 |
+  | Reedwater in order | 6 | 57% | 57% | 60% | 154 / 182 |
+  | Gale Cliffs in order | 6 | 50% | 50% | 53% | 150 / 673 |
+  | Rime Fens in order | 6 | 33% | 33% | 33% | 131 / 509 |
+  | Route (D-024, stand-in Bay) | 10 | 17% | 28% | 34% | 225 / 1782 |
+  | Every region, Reedwater last | 9 | 25% | 32% | 39% | 202 / 658 |
+
+  - The single-region lines are identical: a region's boss ends those runs, so no core is spent.
+  - On the route, the gain comes from the core screen. The old bot skipped 32 of its cores; the new one spent them on arc 57, mend 53, crosswind 30 and glacier 7.
+  - Route losses: boss 53, regular battle 15, final 4. Most lost runs end at a boss, as D-022 wants. 32 of them end at the first boss (battle 3).
+- **The full run is well under D-022's 45–65%** (28% on the route). Nothing is trivial, and no region's line is over 65% except Gale Cliffs as played (73%), which is a single region ending at its boss. Per the brief I did not retune maps. What costs the run is three bosses in a row at 76–86% each, plus the carried glass.
+- Region order sweep (200 seeds, route line): all six orders of the three regions won 18–25%, within noise. The design order stays.
+- Mend threshold re-swept on the real regions (200 seeds, route / every-region line): never 17/26%, mendAt 3 19/28%, mendAt 4 20/31%, **mendAt 5 (default) 24/30%**, mendAt 6 24/28%. The old upgrade priority with mendAt 5 got 17/27%. PD-B1 stands.
+- **Long boss battles.** Some boss fights run hundreds of turns: blowhole seed 124 at 7 glass took 500 turns and 1161 actions, and still-pool seed 152 took 424 turns before a loss. That is 6 of 200 blowhole seeds and 5 of 200 still-pool seeds over 250 actions. The-eye never does this. The bot cannot finish the boss, and nothing ends the battle. All of these runs end, so the action caps hold, but the route's worst run is 1782 actions. See Open issues.
+
 ### How to see it
 - `pnpm balance` (about 15 s).
 - `pnpm exec vitest run src/game/controller/bot.test.ts src/game/controller/fake-rules.test.ts`.
@@ -118,7 +146,7 @@ The 3 regions + Bay line after: 70 of 81 lost runs ended at a boss (31 at battle
 ```ts
 chooseBotAction(rules: RulesApi, state: GameState, rng: RngState, opts?: BotOptions): Action | null   // unchanged
 chooseRunAction(state: GameState, legal: readonly Action[], opts?: BotOptions): Action | null
-interface BotOptions { undoChance?; rewindChance?; moveSamples?; mendAt?: number; upgradePriority?: readonly UpgradeId[] }
+interface BotOptions { undoChance?; rewindChance?; moveSamples?; mendAt?: number; upgradePriority?: readonly UpgradeId[]; regionOrder?: readonly RegionId[] }
 const REGION_ORDER: readonly RegionId[]
 const MEND_MISSING = 2
 const UPGRADE_PRIORITY: readonly UpgradeId[]
@@ -127,12 +155,11 @@ FAKE_MEND_WIN = 1, FAKE_MEND_CLEAN = 2, FAKE_MEND_CORE = 2   // fake-rules.ts
 For the soak-run script (perf lane): the bot's run choices draw nothing from `rng`, so a run's battle play is the only consumer of the rng stream.
 
 ### Verified
-- `pnpm check`: 393 tests across 42 files. `pnpm build` passes.
+- `pnpm check`: 393 tests across 42 files before the merge, and 421 across 44 after. `pnpm build` passes after the merge.
 - Every bot action in the full-run tests is checked against `legalActions`.
 - The real three-region route reaches the core screen and wins.
 
 ### Assumed
-- `gale-cliffs` and `rime-fens` as region ids, which only affect ordering once those regions exist.
 - The stand-in route (the-eye as a `boss` kind map) behaves like a region boss. The rules key boss behaviour only on `kind !== 'battle'`, plus `kind === 'final'` for the win reason and the run end.
 
 ### Proposed decisions
@@ -140,10 +167,11 @@ For the soak-run script (perf lane): the bot's run choices draw nothing from `rn
 - PD-B2: drop the Shatter exemption from the boss-freeze rule. It was a bot heuristic, and it cost 11 points on the-eye.
 
 ### Open issues
-- D-022's "in at least a third of regular battles it loses 2 or more glass" is not reported by `pnpm balance`. That column belongs in the per-map table (the battle part, not mine). Glass lost averages 0.9–1.6 per map, so the target is probably not met.
+- The D-024 route wins 28% against D-022's 45–65%. It is a content and tuning call for the PM, not a bot one.
+- Boss battles on blowhole and still-pool can run 400+ turns. Either the rules need a turn limit or pressure on bosses, or the bot needs a boss-killing heuristic. This lane can take the second if asked.
+- The "Lost 2+" column has landed on main: Reedwater battles 30–47%, Gale Cliffs 42–64% and Rime Fens 53–68%.
 - Upgrades barely move the bot's results, which says more about the bot than the upgrades. The bot scores by preview, so it uses an upgrade only when a sampled move happens to set it up.
 - `src/game/controller/bot.ts` has a Biome warning on `if (!target || target.size !== 2)` (useOptionalChain). It was there before; left as is.
 
 ### Requests
-- Rules-core or content: when real region bosses land, add them to the "3 regions + Bay" line in `scripts/balance.ts` (`runLines`), in place of the-eye stand-in.
-- Battle or balance owner: add a "battles losing 2 or more glass" column to the per-map table for D-022.
+- Regions/content: Reedwater has no region boss yet (its bossMap is the final, the-eye), and there is no `drowned-bay` region. The route line stands both in until they land.
