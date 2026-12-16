@@ -330,3 +330,22 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - `__swOverflows()` also reports clipped or spilled text, so every e2e spec guards against cut copy.
   - "Can still act" means a legal move or ability target is left. The headline, the wright cards and End turn's confirm all read one shared list.
   - Open request (rules owner): `forecastTurn` should settle the run, mend included, so the UI stops calling `settleBattle` itself.
+- **Shore cleared (squad8):**
+  - A regular battle is won the moment no Drowned stands on the board and no spawn mark is pending, shown or Fog-hidden. It is checked after every action and every end-turn step, and the rest of the turn is skipped.
+  - Forecasts count hidden marks as pending.
+  - Boss battles are still won by killing the boss.
+  - An action that would clear the shore reads "Clears the shore: battle won".
+  - End turn skips its can-still-act confirm only when no Drowned and no shown mark remain. The PM accepts this narrowing of the original ruling, because blocking marks is a real play (situation 1).
+  - This supersedes the older R-12.3 reading that killing all the Drowned early doesn't end a regular battle.
+- **Every wright kills (squad8, from the playtest note "only the bolt character feels good"):**
+  - Gust hits the first unit for 1 before it pushes.
+  - Draft pulls 2. A ground Drowned forced into water is mired and stops.
+  - Rime reaches the first unit or water 1–3 tiles away in a line. A Drowned takes 2, then freezes. This supersedes adjacent-only Rime.
+  - Shatter is baseline: a frozen Drowned takes +2 from any hit and thaws.
+  - Frozen units slide when pushed, and a bump on a frozen Drowned shatters it. Frozen wrights take nothing. This supersedes "frozen units can't be pushed".
+  - Splinter replaces the Shatter upgrade: a shattering Drowned hits each adjacent Drowned for 1. This supersedes Shatter as an upgrade (design.md's Hesper upgrades line is marked).
+  - Beetle and spitter HP rise from 2 to 3. Situation beetles and spitters start wounded at 2.
+  - Measured over seeds 1–30 (full runs, strong bot), the kill share for Wren/Osric/Hesper went from 92/5/0 to 39/29/29. Strong-bot run wins held at 25/30.
+- **Situations may have more than one best line (squad8):**
+  - Situation 6 now has two: "Frost the spitter, bolt the row" and "Step off, shove it on, bolt".
+  - This amends the one-best-line convention.

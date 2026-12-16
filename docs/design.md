@@ -99,8 +99,8 @@ A sailmaker before the guild took him. Fights with a bellows-fan the size of a d
 
 Kept the fen lanterns until the fens froze over. Her cold slows the tide, and the tide has noticed.
 
-- **Rime:** freeze a unit (skips its attack, can't be hurt) or turn water to ice (walkable, breaks chains).
-- **Upgrades:** Shatter (frozen enemies take +2) · Glacier (Rime covers two tiles)
+- **Rime:** freeze a unit (skips its attack, can't be hurt) or turn water to ice (walkable, breaks chains). *(Superseded by "Every wright kills (squad8)" in DECISIONS.md: Rime reaches the first unit or water 1–3 tiles away in a line, and a Drowned takes 2, then freezes. Frozen units slide when pushed.)*
+- **Upgrades:** Shatter (frozen enemies take +2) · Glacier (Rime covers two tiles) *(Superseded by squad8: shatter is baseline, and Splinter replaces the Shatter upgrade.)*
 - **Model notes:** crook and fen lantern, the highest light on the board · curled hood, the tallest silhouette · fur collar, veil and glowing eyes · layered slate-blue cloak with an icicle hem
 
 ---
