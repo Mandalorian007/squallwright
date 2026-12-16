@@ -1,0 +1,134 @@
+/**
+ * truth6 (critic5): the board tells the truth about the glass. A gust that throws the siphon
+ * into a house cracks the storm-glass on Confirm; the preview now says "Costs 1 glass now" and
+ * hollows the mark it will take, and the glass after Confirm is the glass it forecast. Confirm
+ * and Cancel keep one spot, at the foot of the left column, whatever the panel over them shows.
+ * Screenshots (git-ignored) go to docs/design/screens/local/truth6/.
+ */
+import type { Page } from '@playwright/test';
+import type { Action, GameState } from '../../src/rules/types';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, frames, shot } from './helpers';
+
+interface Probe {
+  state(): GameState;
+  legal(): Action[];
+  busy(): boolean;
+  screenOf(x: number, y: number): { x: number; y: number };
+}
+type Win = { __sw: { battle: Probe | null } };
+
+/** Seed 12's first battle: Osric's gust east from (4,6) throws the siphon into a house. */
+const GUST: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 6 };
+
+async function idle(page: Page): Promise<void> {
+  await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+  await frames(page);
+}
+
+async function begin(page: Page): Promise<void> {
+  await boot(page, `${DEV_URL}?scene=battle&seed=12`);
+  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+  await idle(page);
+  await page.locator('button.sw-end__btn', { hasText: 'Begin' }).tap();
+  await idle(page);
+}
+
+const glassNow = (page: Page) =>
+  page.evaluate(() => (window as unknown as Win).__sw.battle!.state().battle!.glass);
+
+async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  let last = { x: Number.NaN, y: Number.NaN };
+  let still = 0;
+  for (let i = 0; i < 60; i++) {
+    const p = await page.evaluate(
+      ([tx, ty]) => (window as unknown as Win).__sw.battle!.screenOf(tx!, ty!),
+      [x, y],
+    );
+    still = Math.abs(p.x - last.x) < 0.25 && Math.abs(p.y - last.y) < 0.25 ? still + 1 : 0;
+    if (still >= 2) return p;
+    last = p;
+    await frames(page);
+    await page.waitForTimeout(40);
+  }
+  return last;
+}
+
+/** Where the commit row's buttons sit now (CSS px), by what they say. */
+async function commitRow(page: Page): Promise<Record<string, { y: number; h: number; w: number }>> {
+  return page.evaluate(() => {
+    const out: Record<string, { y: number; h: number; w: number }> = {};
+    for (const [k, sel] of [
+      ['cancel', '.sw-abil__cancel'],
+      ['confirm', '.sw-abil__confirm'],
+      ['move', '.sw-abil__move'],
+    ] as const) {
+      const el = document.querySelector(sel) as HTMLElement | null;
+      if (!el || el.offsetParent === null) continue;
+      const r = el.getBoundingClientRect();
+      out[k] = { y: Math.round(r.top), h: r.height, w: r.width };
+    }
+    return out;
+  });
+}
+
+const VIEWPORTS = [
+  [844, 390],
+  [667, 375],
+  [390, 844],
+] as const;
+
+for (const [width, height] of VIEWPORTS) {
+  test.describe(`truth6 at ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test('Gust into a house forecasts the glass Confirm takes', async ({ page }) => {
+      await begin(page);
+      const legal = await page.evaluate(() => (window as unknown as Win).__sw.battle!.legal());
+      expect(legal).toContainEqual(GUST);
+      const before = await glassNow(page);
+
+      await page.getByRole('button', { name: /^Osric,/ }).tap();
+      await idle(page);
+      const picked = await commitRow(page);
+      await page.getByRole('button', { name: /^Gust:/ }).tap();
+      await frames(page);
+      const aiming = await commitRow(page);
+      const g = GUST as { x: number; y: number };
+      const p = await tileAt(page, g.x, g.y);
+      await page.touchscreen.tap(p.x, p.y);
+      await frames(page);
+      await expect(page.locator('.sw-abil__confirm')).toBeVisible();
+
+      // The forecast: the line names the cost now, the meter hollows that many marks.
+      await expect(page.locator('.sw-read')).toContainText(/^Costs 1 glass now · then /);
+      const pending = await page.locator('.sw-glass__mark[data-pending]').count();
+      expect(pending).toBe(1);
+      const forecast = before - pending;
+      await expect(page.locator('.sw-glass__num')).toHaveText(new RegExp(`^${forecast}/`));
+      const waiting = await commitRow(page);
+      await shot(page, `truth6/e2e-${width}x${height}-gust-preview`);
+
+      // Confirm and Cancel hold one spot (critic5 P2), and every one is a thumb's width.
+      if (width > height) {
+        expect(aiming.cancel?.y, 'Cancel while aiming').toBe(picked.cancel?.y);
+        expect(waiting.cancel?.y, 'Cancel while a target waits').toBe(aiming.cancel?.y);
+        expect(waiting.confirm?.y, 'Confirm where Move was').toBe(aiming.move?.y);
+      }
+      for (const row of [picked, aiming, waiting]) {
+        for (const [k, b] of Object.entries(row)) {
+          expect(b.h, `${k} height`).toBeGreaterThanOrEqual(44);
+          expect(b.w, `${k} width`).toBeGreaterThanOrEqual(44);
+        }
+      }
+
+      // Confirm: the glass is what the preview said it would be.
+      await page.locator('.sw-abil__confirm').tap();
+      await idle(page);
+      expect(await glassNow(page)).toBe(forecast);
+      await expect(page.locator('.sw-glass__num')).toHaveText(new RegExp(`^${forecast}/`));
+      await expect(page.locator('.sw-glass__mark[data-pending]')).toHaveCount(0);
+      await shot(page, `truth6/e2e-${width}x${height}-gust-result`);
+    });
+  });
+}

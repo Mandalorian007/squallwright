@@ -22,6 +22,8 @@ export interface Readout {
   text: string;
   /** True when a house would be hit or the battle lost: the end-turn button asks first. */
   warn: boolean;
+  /** Storm-glass the previewed action cracks on Confirm (0 for a forecast). */
+  glassCost: number;
 }
 
 function plural(n: number, one: string, many = `${one}s`): string {
@@ -54,6 +56,22 @@ export interface ActionContext {
   before?: Preview | null;
   /** The end-turn forecast after this action: `forecastTurn` on the preview's own state. */
   after?: Preview | null;
+  /** The storm-glass now, before the action (to read the preview's own glass against). */
+  glassNow?: number;
+}
+
+/**
+ * The storm-glass this action costs at once (truth6): a gust that throws a Drowned into a house
+ * cracks the glass on Confirm, before the turn ends. Read from the preview's own state (the same
+ * `previewAction` run the board shows) against the glass now; with no glass to read against, the
+ * preview's own house hits. Never negative.
+ */
+export function glassCost(p: Preview, glassNow?: number): number {
+  const after = p.state?.battle?.glass;
+  if (glassNow !== undefined && after !== undefined) return Math.max(0, glassNow - after);
+  let lost = 0;
+  for (const e of p.events) if (e.type === 'houseHit') lost += e.glassBefore - e.glassAfter;
+  return Math.max(0, lost);
 }
 
 /**
@@ -70,6 +88,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   const lost = ev.some((e) => e.type === 'battleLost');
   const won = ev.some((e) => e.type === 'battleWon');
   const houses = p.summary.housesHit;
+  const cost = forecast ? 0 : glassCost(p, ctx?.glassNow);
 
   if (lost) parts.push({ text: 'the battle is lost', tone: 'bad' });
 
@@ -101,17 +120,34 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     if (wakes) parts.push({ text: wakes, tone: 'bad' });
     if (won && !lost) parts.push({ text: 'the battle is won', tone: 'good' });
   } else {
+    // What it costs now comes first (truth6): the glass the action itself cracks on Confirm.
+    if (cost > 0) parts.push({ text: `costs ${cost} glass now`, tone: 'bad' });
     if (won && !lost) parts.push({ text: 'the battle is won', tone: 'good' });
-    if (!won && !lost) parts.push(...endTurnDelta(ctx?.before ?? null, ctx?.after ?? null));
+    if (!won && !lost) {
+      const delta = endTurnDelta(ctx?.before ?? null, ctx?.after ?? null);
+      const a = ctx?.after;
+      if (cost > 0 && a && delta.length > 0 && !isLost(a)) {
+        // Then the end of the turn, as a count: "houses hit 2 → 1" beside a glass lost now
+        // would read as if the action saved a house it did not.
+        const n = a.summary.housesHit;
+        delta[0] =
+          n > 0
+            ? { text: `then ${plural(n, 'house')} hit`, tone: 'bad' }
+            : { text: 'then houses safe', tone: 'good' };
+      }
+      parts.push(...delta);
+    }
   }
 
-  const lead = forecast ? 'If you end now:' : ctx ? `After this ${ctx.what}:` : null;
+  // An action that costs glass now leads with that cost, no "After this gust:" before it.
+  const lead = forecast ? 'If you end now:' : ctx && cost === 0 ? `After this ${ctx.what}:` : null;
   const first = parts[0];
   if (first && !lead) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
 
   const body = parts.map((x) => x.text).join(' · ');
   return {
     lead: parts.length > 0 ? lead : null,
+    glassCost: cost,
     parts,
     text: lead && parts.length > 0 ? `${lead} ${body}` : body,
     warn: houses > 0 || lost,

@@ -114,6 +114,11 @@ ${PP} .sw-alm__short { display: -webkit-box; -webkit-box-orient: vertical; -webk
 .sw-glass__mark[data-gain] { animation: sw-gain 0.5s ease-out; }
 @keyframes sw-crack { 0% { background: var(--sw-signal); transform: scaleY(1.2); } 100% { background: transparent; } }
 @keyframes sw-gain { 0% { transform: scaleY(0.2); } 100% { transform: none; } }
+/* truth6: the marks a previewed action will crack on Confirm go hollow and blink while the
+   preview is up. Flat rime, no glow (rime is a colour, not a light). */
+.sw-glass__mark[data-on][data-pending] { background: transparent; border: 2px dashed var(--sw-rime);
+  animation: sw-pending 0.9s steps(1, end) infinite; }
+@keyframes sw-pending { 0% { background: transparent; } 50% { background: rgba(168, 225, 255, 0.4); } }
 ${PL} .sw-glass { padding: 6px 8px; gap: 4px; }
 ${PL} .sw-glass__mark { height: 16px; }
 ${PL} .sw-glass__num { font-size: 18px; }
@@ -200,6 +205,9 @@ ${PP} .sw-pip { width: 8px; height: 8px; }
   white-space: nowrap; }
 .sw-abil__cancel { flex: none; padding: 4px 12px; }
 .sw-abil__act { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+/* truth6: Move / Confirm and Cancel sit last, at the foot of the column, so they never move
+   while the panel over them grows and shrinks. (Portrait's row lays its commands out itself.) */
+.sw-abil__act { order: 1; flex: none; }
 .sw-abil__move { flex: 1 1 auto; min-width: 0; min-height: 44px; flex-direction: column; align-items: flex-start;
   justify-content: center; text-align: left; padding: 4px 10px; }
 .sw-abil__move[data-aiming] { background: var(--sw-bone); color: var(--sw-outline); }
@@ -468,6 +476,10 @@ ${PL} .sw-abil__move { padding: 2px 5px; }
 /* hud5: at 667 wide the Move button is 52 px: its name fits at 13 px. */
 @media (max-width: 700px) { ${PL} .sw-abil__move .sw-abtn__name { font-size: 13px; letter-spacing: 0; } }
 ${PL} .sw-abil__confirm { font-size: 13px; padding: 2px; min-height: 44px; }
+/* truth6: one height for the commit row whatever it holds (Move, or Confirm), so Cancel and
+   Confirm keep one spot. */
+${PL} .sw-abil__act { height: 48px; }
+${PL} .sw-abil__act > .sw-hb { min-height: 0; height: 100%; }
 ${PL} .sw-ctl { height: 100%; gap: 4px; }
 ${PL} .sw-ctl .sw-hb { font-size: 12px; line-height: 1; padding: 2px; min-width: 44px; }
 ${PL} .sw-ctl__lines { align-items: center; text-align: center; line-height: 1; }
@@ -510,7 +522,8 @@ ${PL} .sw-insp { padding: 4px 5px; }
 #app canvas:focus-visible { outline: 2px solid var(--sw-whitewash) !important; outline-offset: -2px; }
 ${PL} .sw-glass .sw-label, ${PP} .sw-glass .sw-label, ${PL} .sw-turn__word, ${PL} .sw-ctl__sub { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) {
-  .sw-alm[data-flip], .sw-glass__mark[data-lost], .sw-glass__mark[data-gain] { animation: none; }
+  .sw-alm[data-flip], .sw-glass__mark[data-lost], .sw-glass__mark[data-gain],
+  .sw-glass__mark[data-pending] { animation: none; }
   .sw-banner { transition: none; }
 }
 @media (prefers-contrast: more) {
