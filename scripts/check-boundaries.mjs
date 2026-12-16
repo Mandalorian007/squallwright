@@ -20,7 +20,14 @@
 //   6. the network (CLAUDE.md non-negotiable 7, D-006): only src/stormwatch/ imports the
 //      engine's network entries (`stormwatch`, `events`, `net`, `analytics`); no game file
 //      outside tests opens a connection by hand (`fetch`, `XMLHttpRequest`, `WebSocket`,
-//      `EventSource`, `sendBeacon`, `RTCPeerConnection`), src/stormwatch/ included.
+//      `EventSource`, `sendBeacon`, `RTCPeerConnection`), src/stormwatch/ included;
+//   7. src/game/controller/ (C9, docs/architecture.md §2 and §8) imports only itself, src/rules/,
+//      src/content/ and the engine's `save` entry: no other engine entry, no other package, no
+//      other folder of the game. Outside tests it touches no DOM (`window`, `document`,
+//      `navigator`, `HTMLElement`, `requestAnimationFrame`, `addEventListener`, ...). Its tests
+//      may also import vitest and node builtins;
+//   8. the presentation (render/, fx/, ui/, audio/) and rules/, content/, stormwatch/ never
+//      import the controller: only scenes (and the app entry) drive it.
 //
 // The compiler holds rules to the same line from the other side: tsconfig.rules.json checks
 // src/rules/ with no DOM library and no ambient types.
@@ -119,6 +126,31 @@ export const RULES_FORBIDDEN = [
   [/\b(?:setTimeout|setInterval)\b/, 'a timer; rules are stepped by the caller'],
 ];
 
+/** Tokens a controller file must not use: the DOM (the controller runs headless, in Node too). */
+export const CONTROLLER_FORBIDDEN = [
+  [
+    /\b(?:window|document|navigator|HTMLElement|requestAnimationFrame|cancelAnimationFrame|addEventListener|removeEventListener)\b/,
+    'the DOM; the controller runs headless (C9)',
+  ],
+];
+
+/** Areas that must never import the controller (docs/architecture.md §2 rules 3 and 4). */
+const NOT_TO_CONTROLLER = new Set([
+  'render',
+  'fx',
+  'ui',
+  'audio',
+  'rules',
+  'content',
+  'stormwatch',
+]);
+
+/** The one engine entry the controller may use: the save store (C8). */
+export const CONTROLLER_ENGINE = new Set([`${ENGINE}/save`]);
+
+/** True for a repo-relative path inside src/game/controller/. */
+export const inController = (rel) => /^src\/game\/controller(?:\/|$)/.test(rel);
+
 const STORAGE = /\b(?:localStorage|sessionStorage)\b/;
 
 /**
@@ -173,6 +205,14 @@ export function resolveLocal(fromRel, spec, known) {
   return null;
 }
 
+/** A local specifier as a repo-relative path (no extension resolution), or null for a package. */
+function localPath(fromRel, spec) {
+  const bare = spec.split('?')[0];
+  if (bare.startsWith('@game/')) return `src/${bare.slice('@game/'.length)}`;
+  if (bare.startsWith('.')) return join(dirname(fromRel), bare).split(sep).join('/');
+  return null;
+}
+
 /** A local specifier (relative or `@game/`) whose file is not in the tree: where it would be. */
 function localArea(fromRel, spec) {
   const bare = spec.split('?')[0];
@@ -200,6 +240,7 @@ export function checkFiles(files, engineEntryPoints) {
     const isRules = place?.area === 'rules';
     const isContent = place?.area === 'content';
     const test = isTest(rel);
+    const isController = inController(rel);
     const edges = [];
     let engine = false;
     for (const { spec, line, typeOnly } of importsOf(text)) {
@@ -221,6 +262,9 @@ export function checkFiles(files, engineEntryPoints) {
         } else if (isContent && !test) {
           report(rel, line, spec, 'content/ must not import the engine');
         }
+        if (isController && engineEntryPoints.has(bare) && !CONTROLLER_ENGINE.has(bare)) {
+          report(rel, line, spec, `controller/ may use only ${[...CONTROLLER_ENGINE].join(', ')}`);
+        }
         if (NETWORK_ENTRIES.has(bare) && place && place.area !== 'stormwatch') {
           report(rel, line, spec, 'the network entries are for stormwatch/ only');
         }
@@ -232,11 +276,23 @@ export function checkFiles(files, engineEntryPoints) {
         if (isRules && !(test && RULES_TEST_PACKAGES.test(bare))) {
           report(rel, line, spec, 'rules/ imports only rules/ (and `import type` from content/)');
         }
+        if (isController && !(test && RULES_TEST_PACKAGES.test(bare))) {
+          report(rel, line, spec, 'controller/ imports no package but the engine save entry');
+        }
         continue;
       }
       const target = resolveLocal(rel, spec, known);
       const to = target ? placeOf(target) : localArea(rel, spec);
       if (target) edges.push({ target, line, spec, typeOnly });
+      const toPath = target ?? localPath(rel, spec);
+      if (isController && to && !(toPath && inController(toPath))) {
+        if (to.area !== 'rules' && to.area !== 'content') {
+          report(rel, line, spec, 'controller/ imports only controller/, rules/ and content/');
+        }
+      }
+      if (place && NOT_TO_CONTROLLER.has(place.area) && toPath && inController(toPath)) {
+        report(rel, line, spec, `${place.area}/ must not import the controller (only scenes do)`);
+      }
       if (!place || !to) {
         if (isRules && !to) report(rel, line, spec, 'rules/ imports nothing outside src/');
         continue;
@@ -264,6 +320,12 @@ export function checkFiles(files, engineEntryPoints) {
     if (place && !test) {
       const code = stripComments(text).split('\n');
       code.forEach((src, i) => {
+        if (isController) {
+          for (const [re, why] of CONTROLLER_FORBIDDEN) {
+            const m = src.match(re);
+            if (m) report(rel, i + 1, m[0], `controller/ ${why}`);
+          }
+        }
         if (isRules) {
           for (const [re, why] of RULES_FORBIDDEN) {
             const m = src.match(re);
