@@ -319,7 +319,7 @@ function bossDistance(b: BattleState, x: number, y: number): number {
 
 /**
  * The best move for `u` among `samples` drawn from its legal moves (every move, in order, when
- * samples covers them all): its own score, plus the best ability it sets up, plus 8 for blocking
+ * samples is infinite): its own score, plus the best ability it sets up, plus 8 for blocking
  * a spawn mark. In a boss fight, each tile nearer the boss is worth 0.5, so wandering drifts
  * toward where the bolts reach.
  */
@@ -334,7 +334,8 @@ function bestMove(
   const b = state.battle as BattleState;
   const moves = legal.filter((a) => a.type === 'move' && a.unit === u.id);
   if (!moves.length) return null;
-  const all = samples >= moves.length;
+  // Sampling draws from rng exactly as the pre-boss bot did, so regular battles play unchanged.
+  const all = !Number.isFinite(samples);
   const n = all ? moves.length : samples;
   const boss = all && bossInPlay(b);
   const base = threatOf(rules, state);
