@@ -177,3 +177,6 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - On phones and tablets the board renders at 1.5 device-pixel ratio with 6 AO samples; desktop keeps full quality.
   - The camera tilts from 30° toward 45° as the screen gets taller than it is wide.
   - `RenderLayer.highlight?` is adopted.
+- **Words (words2):**
+  - The guild's records have four pages; the fourth comes from the final.
+  - A tutorial cue is one sentence of at most 12 words and 75 characters, enforced by the validator.
