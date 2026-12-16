@@ -9,8 +9,17 @@
  */
 import { renderSound, volumeToGain } from '@thunderclap-engine/engine/audio';
 import { BANK } from './bank';
+import { MASTER_LIMITER } from './master';
 import { ambienceMix } from './mix';
-import { renderStinger, renderTheme, type ThemeBuffers } from './music';
+import {
+  renderChunked,
+  renderStinger,
+  renderTheme,
+  safeStarts,
+  stemChunks,
+  type ThemeBuffers,
+} from './music';
+import { themeStems } from './orchestra';
 import {
   beatSec,
   patternRand,
@@ -165,7 +174,7 @@ export async function mixSfx(): Promise<{
     const def = BANK[`amb.${k}`];
     if (!def) continue;
     const src = ctx.createBufferSource();
-    src.buffer = await renderSound(def.spec);
+    src.buffer = await renderSound(safeStarts(def.spec));
     src.loop = true;
     const gn = ctx.createGain();
     gn.gain.value = g;
@@ -180,7 +189,7 @@ export async function mixSfx(): Promise<{
   for (const name of ['bolt.crack', 'house.hit', 'attack.claw', 'chain.zap']) {
     const def = BANK[name];
     if (!def) continue;
-    const buf = await renderSound(def.spec);
+    const buf = await renderSound(safeStarts(def.spec));
     const c2 = new OfflineAudioContext(2, buf.length + 1, buf.sampleRate);
     const src = c2.createBufferSource();
     src.buffer = buf;
@@ -221,4 +230,329 @@ export async function measureAll(
   }
   for (const s of stingers) report.stingers[s] = levelOf(await mixStinger(s));
   return report;
+}
+
+// ---------------------------------------------------------------------------- master limiter
+
+/** A master limiter to measure: the compressor's settings and the trim in front of it. */
+export interface LimiterSetting {
+  threshold: number;
+  knee: number;
+  ratio: number;
+  attack: number;
+  release: number;
+  /** Linear gain on the master bus before the compressor (1: none). */
+  trim: number;
+}
+
+/**
+ * A loud battle beat at fast playback: everything a big chain turn can land in one beat, on the
+ * sfx bus, with its delays squeezed (seconds, sound, gain, rate).
+ */
+export const STACK: readonly (readonly [number, string, number, number])[] = [
+  [0, 'bolt.crack', 1, 1],
+  [0.01, 'thunder.near', 1, 1],
+  [0.02, 'chain.zap', 1, 1],
+  [0.04, 'chain.zap', 1, 1.12],
+  [0.06, 'chain.zap', 1, 1.26],
+  [0.03, 'hit.drowned', 1, 1],
+  [0.05, 'hit.drowned', 1, 1.05],
+  [0.07, 'death.drowned', 1, 1],
+  [0.08, 'house.hit', 1, 1],
+  [0.09, 'glass.clink', 1, 1],
+  [0.1, 'push.slide', 1, 1],
+  [0.11, 'bump.thud', 1, 1],
+  [0.12, 'bolt.crack', 1, 1.06],
+  [0.13, 'water.splash', 1, 1],
+  [0.15, 'attack.claw', 1, 1],
+  [0.16, 'attack.claw', 1, 0.94],
+  [0.18, 'hit.wright', 1, 1],
+  [0.2, 'chain.arc', 1, 1],
+];
+
+const RENDER_RATE = 48000;
+
+/** One sound on the sfx bus, at the default volumes. */
+async function sfxOn(
+  ctx: BaseAudioContext,
+  out: AudioNode,
+  name: string,
+  at: number,
+  gain = 1,
+  rate = 1,
+) {
+  const def = BANK[name];
+  if (!def) return;
+  const src = ctx.createBufferSource();
+  src.buffer = await renderSound(safeStarts(def.spec));
+  src.playbackRate.value = rate;
+  const g = ctx.createGain();
+  g.gain.value = gain * busGain(def.bus === 'music' ? 'music' : 'sfx');
+  src.connect(g).connect(out);
+  src.start(at);
+}
+
+/** Copy a rendered mix into a context as a source starting at 0. */
+function bufferOn(ctx: BaseAudioContext, out: AudioNode, buf: AudioBuffer) {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(out);
+  src.start(0);
+}
+
+/** Render `seconds` through a limiter (null: master straight to the output). */
+async function throughLimiter(
+  seconds: number,
+  lim: LimiterSetting | null,
+  feed: (ctx: OfflineAudioContext, into: AudioNode) => Promise<void>,
+): Promise<AudioBuffer> {
+  const ctx = new OfflineAudioContext(2, Math.round(seconds * RENDER_RATE), RENDER_RATE);
+  const master = ctx.createGain();
+  master.gain.value = lim ? lim.trim : 1;
+  if (lim) {
+    const c = ctx.createDynamicsCompressor();
+    c.threshold.value = lim.threshold;
+    c.knee.value = lim.knee;
+    c.ratio.value = lim.ratio;
+    c.attack.value = lim.attack;
+    c.release.value = lim.release;
+    master.connect(c).connect(ctx.destination);
+  } else master.connect(ctx.destination);
+  await feed(ctx, master);
+  return ctx.startRendering();
+}
+
+export interface LimiterReport {
+  /** The loud beat over the act tier of a theme and the rain: sample peak in and out. */
+  stackPeakIn: number;
+  stackPeakOut: number;
+  /** Gain (dB) the limiter puts on the music alone and on the rain alone (loudest 400 ms RMS). */
+  musicDb: number;
+  ambienceDb: number;
+  /** One bolt crack alone: peak in and out. */
+  boltPeakIn: number;
+  boltPeakOut: number;
+}
+
+/**
+ * Measure a master limiter on the game's mix: the loud beat (`STACK`) over a theme and the rain,
+ * and the music and the rain on their own (the balance should not move).
+ */
+export async function measureLimiter(
+  lim: LimiterSetting,
+  theme: ThemeId = 'maelstrom',
+): Promise<LimiterReport> {
+  const seconds = 4;
+  const music = await mixTheme(theme, 0.6, seconds);
+  const { ambience } = await mixSfx();
+  const stack = async (ctx: OfflineAudioContext, into: AudioNode) => {
+    bufferOn(ctx, into, music);
+    bufferOn(ctx, into, ambience);
+    for (const [at, name, gain, rate] of STACK) await sfxOn(ctx, into, name, 1 + at, gain, rate);
+  };
+  const bolt = (ctx: OfflineAudioContext, into: AudioNode) => sfxOn(ctx, into, 'bolt.crack', 0.5);
+  const only = (buf: AudioBuffer) => async (ctx: OfflineAudioContext, into: AudioNode) =>
+    bufferOn(ctx, into, buf);
+  const [sIn, sOut, mIn, mOut, aIn, aOut, bIn, bOut] = await Promise.all([
+    throughLimiter(seconds, null, stack),
+    throughLimiter(seconds, lim, stack),
+    throughLimiter(seconds, null, only(music)),
+    throughLimiter(seconds, lim, only(music)),
+    throughLimiter(seconds, null, only(ambience)),
+    throughLimiter(seconds, lim, only(ambience)),
+    throughLimiter(2, null, bolt),
+    throughLimiter(2, lim, bolt),
+  ]);
+  const dB = (a: AudioBuffer, b: AudioBuffer) => levelOf(b).db - levelOf(a).db;
+  return {
+    stackPeakIn: levelOf(sIn).peak,
+    stackPeakOut: levelOf(sOut).peak,
+    musicDb: dB(mIn, mOut),
+    ambienceDb: dB(aIn, aOut),
+    boltPeakIn: levelOf(bIn).peak,
+    boltPeakOut: levelOf(bOut).peak,
+  };
+}
+
+// ---------------------------------------------------------------------------------- clicks
+
+/** The hand check's click detector: a one-sample jump over `ratio` x the last 2048 samples' RMS. */
+export function sharpJumps(
+  buf: AudioBuffer,
+  ratio = 6,
+  floor = 0.08,
+): { at: number; jump: number; rms: number }[] {
+  const win = 2048;
+  const out: { at: number; jump: number; rms: number }[] = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    let acc = 0;
+    let quiet = 0;
+    for (let i = 1; i < d.length; i++) {
+      acc += d[i - 1]! * d[i - 1]!;
+      if (i > win) acc -= d[i - 1 - win]! * d[i - 1 - win]!;
+      if (i < quiet) continue;
+      const rms = Math.sqrt(Math.max(0, acc) / Math.min(i, win));
+      const jump = Math.abs(d[i]! - d[i - 1]!);
+      if (jump > floor && jump > ratio * rms) {
+        out.push({ at: i / buf.sampleRate, jump, rms });
+        quiet = i + win; // one report per event
+      }
+    }
+  }
+  return out;
+}
+
+export interface ClickRow {
+  sound: string;
+  /** |first sample| and the largest |sample| in the last 2 ms (a sound must start and end at 0). */
+  start: number;
+  end: number;
+  /** The detector's hits with the sound alone over the rain bed at the default volumes. */
+  jumps: { at: number; jump: number; rms: number }[];
+}
+
+/** Every sfx bank sound: does it start and end at silence, and does it trip the click detector. */
+export async function scanClicks(names?: readonly string[]): Promise<ClickRow[]> {
+  const { ambience } = await mixSfx();
+  const rows: ClickRow[] = [];
+  for (const sound of names ?? Object.keys(BANK)) {
+    const def = BANK[sound];
+    if (!def || def.spec.loop) continue;
+    const raw = await renderSound(safeStarts(def.spec));
+    let start = 0;
+    let end = 0;
+    const tail = Math.round(0.002 * raw.sampleRate);
+    for (let c = 0; c < raw.numberOfChannels; c++) {
+      const d = raw.getChannelData(c);
+      start = Math.max(start, Math.abs(d[0]!));
+      for (let i = Math.max(0, d.length - tail); i < d.length; i++)
+        end = Math.max(end, Math.abs(d[i]!));
+    }
+    const mixed = await throughLimiter(2.5, { ...MASTER_LIMITER }, async (ctx, into) => {
+      bufferOn(ctx, into, ambience);
+      await sfxOn(ctx, into, sound, 1);
+    });
+    rows.push({ sound, start, end, jumps: sharpJumps(mixed).filter((j) => j.at >= 0.99) });
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------------------------- spikes
+
+/**
+ * One-sample spikes: a sample standing more than 0.15 off the line through its neighbours, and
+ * four times further off than they are from each other. Music never does that (a one-sample
+ * spike is a fault, not a note); it is what a source started a hair past a whole sample made.
+ */
+export function spikesIn(channels: readonly Float32Array[]): number {
+  let n = 0;
+  for (const d of channels)
+    for (let i = 1; i < d.length - 1; i++) {
+      const off = Math.abs(d[i]! - (d[i - 1]! + d[i + 1]!) / 2);
+      if (off > 0.15 && off > 4 * (Math.abs(d[i - 1]! - d[i + 1]!) + 0.01)) n++;
+    }
+  return n;
+}
+
+const chans = (b: AudioBuffer): Float32Array[] =>
+  Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c));
+
+/** Spikes in every buffer the director plays (stems, melody notes, stingers) and every sfx. */
+export async function scanSpikes(
+  themes: readonly ThemeId[],
+  stingers: readonly StingerName[],
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const id of themes) {
+    const bufs = await renderTheme(THEMES[id]);
+    for (const s of bufs.stems) out[`${id}/${s.key}`] = spikesIn(chans(s.buffer));
+    let notes = 0;
+    for (const b of bufs.notes.values()) notes += spikesIn(chans(b));
+    out[`${id}/notes`] = notes;
+  }
+  for (const name of stingers) out[`stinger ${name}`] = spikesIn(chans(await renderStinger(name)));
+  for (const [name, def] of Object.entries(BANK))
+    out[`sfx ${name}`] = spikesIn(chans(await renderSound(safeStarts(def.spec))));
+  return out;
+}
+
+export interface ChunkRow {
+  stem: string;
+  chunks: number;
+  /** Largest chunk, in layers. */
+  maxLayers: number;
+  /** Peak of the whole render and the largest |chunked - whole| sample. */
+  peak: number;
+  maxDiff: number;
+  /** Energy of the difference against the whole render's, dB. */
+  diffDb: number;
+}
+
+/** The chunked render of each stem against one whole render of it (both with safe starts). */
+export async function checkChunks(themes: readonly ThemeId[]): Promise<ChunkRow[]> {
+  const rows: ChunkRow[] = [];
+  for (const id of themes) {
+    for (const s of themeStems(THEMES[id])) {
+      const whole = chans(await renderSound(safeStarts(s.spec)));
+      const parts = await renderChunked(s.spec);
+      const chunks = stemChunks(s.spec);
+      let peak = 0;
+      let maxDiff = 0;
+      let e = 0;
+      let ed = 0;
+      for (let c = 0; c < whole.length; c++) {
+        const a = whole[c]!;
+        const b = parts[c]!;
+        for (let i = 0; i < a.length; i++) {
+          const d = a[i]! - b[i]!;
+          peak = Math.max(peak, Math.abs(a[i]!));
+          maxDiff = Math.max(maxDiff, Math.abs(d));
+          e += a[i]! * a[i]!;
+          ed += d * d;
+        }
+      }
+      rows.push({
+        stem: `${id}/${s.key}`,
+        chunks: chunks.length,
+        maxLayers: Math.max(...chunks.map((c) => c.spec.layers.length)),
+        peak,
+        maxDiff,
+        diffDb: 10 * Math.log10(Math.max(1e-30, ed) / Math.max(1e-30, e)),
+      });
+    }
+  }
+  return rows;
+}
+
+/**
+ * The old way, for the record: the longest synchronous task (ms) of rendering a theme's stems
+ * whole (`renderSound` on the whole spec builds every node and fills every noise buffer at once).
+ */
+export async function wholeStemTask(theme: ThemeId): Promise<number> {
+  let worst = 0;
+  for (const s of themeStems(THEMES[theme])) {
+    const t = performance.now();
+    const p = renderSound(safeStarts(s.spec));
+    worst = Math.max(worst, performance.now() - t);
+    await p;
+  }
+  return worst;
+}
+
+/**
+ * The same measure for the way the game renders now: the longest synchronous task (ms) of
+ * rendering a theme's stems chunk by chunk (`stemChunks`, as `renderChunked` does).
+ */
+export async function chunkedStemTask(theme: ThemeId): Promise<number> {
+  let worst = 0;
+  for (const s of themeStems(THEMES[theme])) {
+    for (const ch of stemChunks(s.spec)) {
+      const t = performance.now();
+      const p = renderSound(ch.spec);
+      worst = Math.max(worst, performance.now() - t);
+      await p;
+    }
+  }
+  return worst;
 }

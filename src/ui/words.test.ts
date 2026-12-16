@@ -4,6 +4,11 @@ import { createRules } from '../rules';
 import { SITUATIONS, type Situation } from '../rules/situations/fixtures';
 import type { AlmanacCard, BattleState, GameState, Unit } from '../rules/types';
 import { battleOf } from './testing';
+
+// The Anchor's health is content (balance2 tunes it): read it, and the health it is wounded at.
+const anchorHp = loadContent().units.anchor?.hp as number;
+const anchorWounded = Math.floor(anchorHp / 2);
+
 import {
   ABILITY_NAME,
   bandLabel,
@@ -233,7 +238,7 @@ describe('boss words', () => {
     expect(unitTags(d)).toEqual(['conducts']);
     expect(unitTags(a)).toEqual(['chain', 'still']);
     expect(unitTags(s)).toEqual(['conducts', 'frost', 'still']);
-    a.hp = 8;
+    a.hp = anchorWounded;
     expect(unitTags(a)).toEqual(['wounded', 'chain', 'still']);
     s.hp = 1;
     expect(unitTags(s)).not.toContain('wounded');
@@ -248,9 +253,14 @@ describe('boss words', () => {
       { id: 's', def: 'singer', x: 0, y: 6 },
     ]);
     const [a, s] = b.units as [Unit, Unit];
-    expect(healthWords(a).text).toBe('16 / 16 health · wounded at 8');
-    a.hp = 8;
-    expect(healthWords(a)).toMatchObject({ wounded: true, text: '8 / 16 health · wounded' });
+    expect(healthWords(a).text).toBe(
+      `${anchorHp} / ${anchorHp} health · wounded at ${anchorWounded}`,
+    );
+    a.hp = anchorWounded;
+    expect(healthWords(a)).toMatchObject({
+      wounded: true,
+      text: `${anchorWounded} / ${anchorHp} health · wounded`,
+    });
     expect(healthWords(s)).toMatchObject({ woundedAt: null, text: '8 / 8 health' });
     expect(woundedWords('anchor')).toMatch(/drags 1 tile further/);
     expect(woundedWords('singer')).toBeNull();

@@ -25,9 +25,10 @@ import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
+import { HealthPips } from './health';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
-import { Occlusion, type UnitBox } from './occlusion';
+import { Occlusion, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
 import { Overlays } from './overlays';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
@@ -206,7 +207,8 @@ export function createRender(ctx: SwCtx): BoardView {
     // The HUD's step banners (TELEGRAPH, the Drowned act) hang from the free rect's top; keep
     // the board's land below them. Banner: margin 6 (phone) or 12, ~66 px tall, plus a gap.
     const ff = ctx.ui.layout.formFactor;
-    const band = (ff === 'desktop' || ff === 'tablet' ? 12 : 6) + BANNER_H + 4;
+    // Only portrait floats them there: with rails they fill the HUD's own top band, off the board.
+    const band = ff === 'phone-portrait' ? 6 + BANNER_H + 4 : 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.fit(cw, ch, fitRect);
     budget(ff);
@@ -267,6 +269,14 @@ export function createRender(ctx: SwCtx): BoardView {
     out.y1 = out.y0 + box.h * k;
     return true;
   };
+  // Health pips over every unit's head (readout): a DOM layer under the HUD.
+  const headBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
+  const health = new HealthPips(ctx.ui.layers.layout, (u, out) => {
+    if (!unitBox(u, headBox)) return false;
+    cam.toScreen(headBox.cx, headBox.y1, headBox.cz, out);
+    return true;
+  });
+
   /** A unit faded for occlusion (it loses picks to what stands behind it). */
   const fadedUnit = (i: number): boolean => i < occl.unitFade.length && occl.unitFade[i]! > 0.5;
 
@@ -426,6 +436,10 @@ export function createRender(ctx: SwCtx): BoardView {
         return { kind: 'unit', unit: on.id, x: Math.round(on.x), y: Math.round(on.y) };
       }
     }
+    // With a wright selected, a lit tile wins over any model standing in front of it (critic2
+    // C1): the tap was aimed at the tile, and a tall wright must never swallow it. `asPick`
+    // still names the unit standing on that tile, if there is one.
+    if (hx >= 0 && selection && isLegal(hx, hy)) return asPick(hx, hy);
     // A unit wins unless a tile column stands clearly in front of it.
     if (hitUnit && bestT <= tileT + 0.35) {
       return {
@@ -633,6 +647,7 @@ export function createRender(ctx: SwCtx): BoardView {
       syncModels(true);
       // The preview was of the old state.
       overlays.setPreview(null);
+      health.setPreview(null, model.units);
     },
 
     play(events: readonly GameEvent[], state: GameState): number {
@@ -665,8 +680,14 @@ export function createRender(ctx: SwCtx): BoardView {
       if (model.w > 0) {
         occl.enabled = seeTo === 0;
         occl.update(dt, cam.currentPitch, unitBox, overlays.cueTiles);
-        // Model units: `occl.unitFade[i]` is ready for a `units.setFade(id, alpha)` (alpha
-        // 1 - f * (1 - UNIT_FADE_ALPHA)); units/** is the units lane's (board3 log, Requests).
+        // Model units ghost by the same fade (units3's `setFade`, which eases to it); solid
+        // again when occlusion is off. Units with no model are skipped by `setFade` itself.
+        const on = occl.enabled;
+        for (let i = 0; i < model.units.length; i++) {
+          const u = model.units[i]!;
+          const f = on && i < occl.unitFade.length ? occl.unitFade[i]! : 0;
+          units.setFade(u.id, 1 - f * (1 - UNIT_FADE_ALPHA));
+        }
       }
     },
 
@@ -687,6 +708,7 @@ export function createRender(ctx: SwCtx): BoardView {
         drawUnits();
         lightUnits();
         if (see < 0.5) units.render(frame);
+        health.frame(model.units, fitRect, see >= 0.5);
       }
       drawer.frame = null;
     },
@@ -704,6 +726,7 @@ export function createRender(ctx: SwCtx): BoardView {
 
     showPreview(preview: Preview | null): void {
       overlays.setPreview(preview);
+      health.setPreview(preview, model.units);
     },
 
     setSeeThrough(on: boolean): void {
@@ -751,6 +774,7 @@ export function createRender(ctx: SwCtx): BoardView {
     dispose(): void {
       offResize();
       offMotion();
+      health.dispose();
       playback.cancel();
       units.destroy();
       terrain.destroy();

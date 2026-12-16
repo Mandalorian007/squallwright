@@ -7,12 +7,17 @@ import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState } from '../rules/types';
 import {
   abilitiesOf,
+  canStillAct,
+  flowHint,
+  helpLine,
   highlightOf,
   NO_SELECTION,
+  nextWright,
   reachOf,
   resolveTap,
   type Selection,
   settle,
+  stepBack,
 } from './battle-model';
 import { EventQueue, groupEvents, type Player } from './event-queue';
 import { eventMismatches } from './event-shadow';
@@ -71,13 +76,16 @@ describe('battle-model: taps', () => {
     expect(other.kind).toBe('arm');
   });
 
-  it('with an ability chosen, targets arm and act; a non-target drops back to the unit', () => {
+  it('with an ability chosen, targets arm and act; a non-target keeps the aim and says so', () => {
     const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
     const r = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
     expect(r.kind).toBe('arm');
     if (r.kind === 'arm') expect(key(r.action)).toContain('"ability":"bolt"');
     const off = resolveTap(s, legal, sel, { kind: 'tile', x: 5, y: 5 }, 'touch');
-    expect(off).toMatchObject({ kind: 'select', sel: { unit: 'wren', ability: null } });
+    expect(off).toEqual({ kind: 'miss', ability: 'bolt' });
+    // The aiming wright itself is the one board tap that steps back.
+    const self = resolveTap(s, legal, sel, { kind: 'unit', unit: 'wren', x: 0, y: 0 }, 'touch');
+    expect(self).toMatchObject({ kind: 'select', sel: { unit: 'wren', ability: null } });
   });
 
   it('every action a tap yields is in legal()', () => {
@@ -125,6 +133,164 @@ describe('battle-model: taps', () => {
       highlightOf(L2, { unit: 'wren', ability: 'bolt', armed: null })?.targets.length,
     ).toBeGreaterThan(0);
   });
+});
+
+describe('battle-model: the command flow (input2)', () => {
+  const s = sit1State();
+  const legal = rules.legalActions(s);
+  const name = (a: string) => a[0]!.toUpperCase() + a.slice(1);
+
+  it('an ability the game picked lets go when the wright can move again (undo)', () => {
+    const auto: Selection = { unit: 'wren', ability: 'bolt', armed: null, auto: true };
+    expect(settle(legal, auto)).toEqual({ unit: 'wren', ability: null, armed: null });
+    // One the player chose stays.
+    const mine: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    expect(settle(legal, mine)).toBe(mine);
+  });
+
+  it('a miss while a move waits drops the move and keeps the wright', () => {
+    const osric: Selection = { unit: 'osric', ability: null, armed: null };
+    const first = resolveTap(s, legal, osric, { kind: 'tile', x: 4, y: 1 }, 'touch');
+    if (first.kind !== 'arm') throw new Error('expected arm');
+    const miss = resolveTap(s, legal, first.sel, { kind: 'tile', x: 7, y: 7 }, 'touch');
+    expect(miss).toMatchObject({ kind: 'select', sel: { unit: 'osric', armed: null } });
+    // Unarmed, the same miss keeps the wright and says why (input3): it still has things to do.
+    expect(resolveTap(s, legal, osric, { kind: 'tile', x: 7, y: 7 }, 'touch')).toEqual({
+      kind: 'miss',
+      ability: null,
+    });
+    // A wright with nothing left lets go, as before.
+    const spent = legal.filter((a) => !('unit' in a) || a.unit !== 'osric');
+    expect(resolveTap(s, spent, osric, { kind: 'tile', x: 7, y: 7 }, 'touch')).toMatchObject({
+      kind: 'select',
+      sel: NO_SELECTION,
+    });
+  });
+
+  it('a miss while a target waits drops the target and keeps aiming', () => {
+    const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    const first = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
+    if (first.kind !== 'arm') throw new Error('expected arm');
+    const miss = resolveTap(s, legal, first.sel, { kind: 'tile', x: 7, y: 7 }, 'touch');
+    expect(miss).toMatchObject({
+      kind: 'select',
+      sel: { unit: 'wren', ability: 'bolt', armed: null },
+    });
+  });
+
+  it('stepBack goes one level at a time: the waiting tap, the ability, the wright', () => {
+    const armed: Selection = {
+      unit: 'wren',
+      ability: 'bolt',
+      armed: legal.find((a) => a.type === 'ability' && a.unit === 'wren')!,
+    };
+    const aiming = stepBack(legal, armed);
+    expect(aiming).toMatchObject({ unit: 'wren', ability: 'bolt', armed: null });
+    const bare = stepBack(legal, aiming);
+    expect(bare).toMatchObject({ unit: 'wren', ability: null });
+    expect(stepBack(legal, bare)).toBe(NO_SELECTION);
+  });
+
+  it('stepBack lets a moved wright go when its only ability would be picked again', () => {
+    const moved = rules.applyAction(s, reachMove('wren')).state;
+    const L = rules.legalActions(moved);
+    const sel = settle(L, { unit: 'wren', ability: null, armed: null });
+    expect(sel.ability).toBe('bolt');
+    expect(stepBack(L, sel)).toBe(NO_SELECTION);
+  });
+
+  it('the command line says a wright can act without moving', () => {
+    const wren: Selection = { unit: 'wren', ability: null, armed: null };
+    expect(flowHint(s, legal, wren, 'touch', name)).toBe(
+      'Tap a lit tile to move, or Bolt to act here.',
+    );
+    const osric: Selection = { unit: 'osric', ability: null, armed: null };
+    expect(flowHint(s, legal, osric, 'mouse', name)).toMatch(
+      /^Click a lit tile to move, or (an ability|Gust|Draft) to act here\.$/,
+    );
+    expect(flowHint(s, legal, { ...wren, ability: 'bolt' }, 'touch', name)).toBe(
+      'Aiming Bolt. Tap a marked tile to see what it does.',
+    );
+    const armed = legal.find((a) => a.type === 'move' && a.unit === 'wren')!;
+    expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(
+      'Tap the tile again, or Confirm, to move.',
+    );
+    expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBe('Tap a wright to pick them.');
+  });
+
+  it('with nothing left to do, the command line points at End turn', () => {
+    expect(canStillAct(legal).sort()).toEqual(['hesper', 'osric', 'wren']);
+    const none = legal.filter((a) => a.type !== 'move' && a.type !== 'ability');
+    expect(canStillAct(none)).toEqual([]);
+    expect(flowHint(s, none, NO_SELECTION, 'touch', name)).toBe(
+      'No wright can do more. End the turn.',
+    );
+  });
+
+  it('once a wright is spent, the command line names who is left', () => {
+    const left = legal.filter((a) => !('unit' in a) || a.unit !== 'wren');
+    expect(flowHint(s, left, NO_SELECTION, 'touch', name)).toBe(
+      'Tap Osric or Hesper: both can still act.',
+    );
+    const wren: Selection = { unit: 'wren', ability: null, armed: null };
+    expect(flowHint(s, left, wren, 'touch', name)).toBe('Tap Osric or Hesper next.');
+    expect(nextWright(left, wren)).toBe('osric');
+    expect(nextWright(left, NO_SELECTION)).toBe('osric');
+    expect(nextWright(left, { unit: 'osric', ability: null, armed: null })).toBeNull();
+    const last = left.filter((a) => !('unit' in a) || a.unit !== 'osric');
+    expect(flowHint(s, last, NO_SELECTION, 'mouse', name, (u) => `the ${u}`)).toBe(
+      'Click the hesper: they can still act.',
+    );
+  });
+
+  it('the help line always carries an instruction, cue or no cue', () => {
+    const wren: Selection = { unit: 'wren', ability: null, armed: null };
+    const base = {
+      rewind: false,
+      note: null,
+      hint: 'Tap a lit tile to move.',
+      cue: null,
+      fresh: false,
+      sel: wren,
+      live: true,
+      deploy: null,
+      device: 'touch' as const,
+    };
+    const note = { id: 'intents', text: 'Orange shows the strikes.', dismiss: 'onTap' as const };
+    const task = {
+      id: 'move',
+      text: 'Tap a lit tile to move there.',
+      dismiss: 'onAction' as const,
+    };
+    expect(helpLine(base)).toEqual({ text: base.hint, more: false });
+    // A note has the line when it arrives, and while no wright is in hand.
+    expect(helpLine({ ...base, cue: note, fresh: true })).toEqual({ text: note.text, more: true });
+    expect(helpLine({ ...base, cue: note, sel: NO_SELECTION })).toEqual({
+      text: note.text,
+      more: true,
+    });
+    // The player tapped on with a wright picked: the command line is back.
+    expect(helpLine({ ...base, cue: note })).toEqual({ text: base.hint, more: false });
+    // Nothing else to say (the Drowned's go): the note stays.
+    expect(helpLine({ ...base, cue: note, hint: null }).text).toBe(note.text);
+    // An instruction keeps the line, except while a tap waits for Confirm.
+    expect(helpLine({ ...base, cue: task }).text).toBe(task.text);
+    const armed = { ...wren, armed: reachMove('wren') };
+    expect(helpLine({ ...base, cue: task, sel: armed }).text).toBe(base.hint);
+    expect(helpLine({ ...base, cue: task, sel: armed, device: 'mouse' }).text).toBe(task.text);
+    // "End the turn" yields while a wright with something left is in hand.
+    const end = { id: 'endTurn', text: 'End the turn.', dismiss: 'onAction' as const };
+    expect(helpLine({ ...base, cue: end }).text).toBe(base.hint);
+    expect(helpLine({ ...base, cue: end, live: false }).text).toBe(end.text);
+    // A miss and a waiting rewind come first.
+    expect(helpLine({ ...base, cue: note, fresh: true, note: 'No.' }).text).toBe('No.');
+    expect(helpLine({ ...base, rewind: true }).text).toMatch(/^Tap Rewind turn again/);
+    expect(helpLine({ ...base, cue: note, hint: null, deploy: 'Swap.' }).text).toBe('Swap.');
+  });
+
+  function reachMove(unit: string): Action {
+    return legal.find((a) => a.type === 'move' && a.unit === unit)!;
+  }
 });
 
 describe('event queue', () => {

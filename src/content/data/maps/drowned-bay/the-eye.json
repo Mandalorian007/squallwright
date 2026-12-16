@@ -76,10 +76,10 @@
       "y": 3
     }
   ],
-  "spawnSchedule": [0, 0, 0, 0, 0, 0, 0, 1],
+  "spawnSchedule": [0, 1],
   "turnLimit": 0,
   "blurb": "The Maelstrom turns on the bay floor. It eats whatever comes close.",
-  "teaches": "The final. The mouth eats everything in the ring around it, Drowned included: push the Drowned into the ring and stay out of it. The houses sit in the corners, out of its reach; break the eye, then the Engine. It starts alone (lightened for the run, D-024), but from turn 8 the Drowned surface every turn, so a slow siege bleeds the glass.",
+  "teaches": "The final. The mouth eats everything in the ring around it, Drowned included: push the Drowned into the ring and stay out of it. The houses sit in the corners, out of its reach; break the eye, then the Engine. It starts alone. From turn 2 the Drowned surface one at a time, and the next comes only when the last is gone, so there is always one to feed to the mouth or keep off a house.",
   "enemyPool": [
     {
       "def": "beetle",
@@ -101,5 +101,6 @@
       "def": "tidecaller",
       "weight": 1
     }
-  ]
+  ],
+  "spawnCap": 1
 }

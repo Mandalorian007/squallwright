@@ -44,6 +44,11 @@ export type Device = 'mouse' | 'touch' | 'pen';
 export type TapResult =
   /** The selection changed (select, deselect, cancel an ability). */
   | { kind: 'select'; sel: Selection; cue: 'select' | 'cancel' }
+  /**
+   * A tap the aimed ability cannot reach, or (`ability: null`, input3) an empty tile the picked
+   * wright cannot walk to: nothing changes, and the scene says why.
+   */
+  | { kind: 'miss'; ability: AbilityId | null }
   /** Touch first tap on a legal target: show its preview and wait for a second tap. */
   | { kind: 'arm'; sel: Selection; action: Action }
   /** Do it. `sel` is the selection after the action resolves. */
@@ -152,6 +157,11 @@ export function settle(legal: readonly Action[], sel: Selection): Selection {
     if (targetsOf(legal, sel.unit, sel.ability).length === 0) {
       return { unit: sel.unit, ability: null, armed: null };
     }
+    // An ability the game picked holds only while the wright cannot move: undo the move and
+    // the wright is back to choosing a tile (input2).
+    if (sel.auto && reachOf(legal, sel.unit).length > 0) {
+      return { unit: sel.unit, ability: null, armed: null };
+    }
     return sel;
   }
   if (reachOf(legal, sel.unit).length > 0) return sel;
@@ -209,8 +219,12 @@ export function resolveTap(
       (there && pick.kind === 'unit' ? abilityOn(legal, sel.unit, sel.ability, there) : undefined);
     if (a) return act(a, selectionAfter(a));
     if (own && own.id !== sel.unit) return { kind: 'select', sel: select(own.id), cue: 'select' };
-    // Anything else steps back to the bare wright (one level of cancel).
-    return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
+    // A miss while a target waits for its second tap only drops the target: still aiming.
+    if (sel.armed) return { kind: 'select', sel: { ...sel, armed: null }, cue: 'cancel' };
+    // The aiming wright itself steps back to the bare wright (one level of cancel).
+    if (own) return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
+    // Any other tile is out of reach: keep aiming and say so, never cancel without a word.
+    return { kind: 'miss', ability: sel.ability };
   }
 
   if (sel.unit !== null) {
@@ -221,6 +235,13 @@ export function resolveTap(
       return { kind: 'select', sel: select(own.id), cue: 'select' };
     }
     if (there) return { kind: 'inspect', pick };
+    // A miss while a move waits for its second tap only drops the move: the wright stays chosen.
+    if (sel.armed) return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
+    // An unlit tile, and the wright still has something to do: keep them and say why (input3:
+    // the wright used to drop without a word). A spent wright lets go, as before.
+    if (reachOf(legal, sel.unit).length > 0 || abilitiesOf(legal, sel.unit).length > 0) {
+      return { kind: 'miss', ability: null };
+    }
     return { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
   }
 
@@ -255,4 +276,148 @@ export function highlightOf(legal: readonly Action[], sel: Selection) {
     return { unit: sel.unit, reach: [], targets: targetsOf(legal, sel.unit, sel.ability) };
   }
   return { unit: sel.unit, reach: reachOf(legal, sel.unit), targets: [] };
+}
+
+/** One step back, as Cancel and Back take it: the waiting tap, then the ability, then the wright. */
+export function stepBack(legal: readonly Action[], sel: Selection): Selection {
+  if (sel.unit === null) return NO_SELECTION;
+  if (sel.armed) return { ...sel, armed: null };
+  // An ability the player chose steps back to the bare wright, unless `settle` would only pick
+  // it again (nothing else to choose): then the wright goes too.
+  if (sel.ability !== null) {
+    const bare = settle(legal, select(sel.unit));
+    return bare.ability === null ? bare : NO_SELECTION;
+  }
+  return NO_SELECTION;
+}
+
+/** Wrights with a legal move or ability left this turn. */
+export function canStillAct(legal: readonly Action[]): UnitId[] {
+  const out: UnitId[] = [];
+  for (const a of legal) {
+    if ((a.type === 'move' || a.type === 'ability') && !out.includes(a.unit)) out.push(a.unit);
+  }
+  return out;
+}
+
+/**
+ * The command line: what the next tap does, in plain words, for the selection as it stands
+ * (input2; critic2 C3: nothing said a wright can act without moving). null: not the player's go.
+ * The scene shows it when no tutorial cue is up; the wording is the words lane's to change.
+ */
+export function flowHint(
+  state: GameState,
+  legal: readonly Action[],
+  sel: Selection,
+  device: Device,
+  nameOf: (ability: AbilityId) => string,
+  wrightOf: (unit: UnitId) => string = titleCase,
+): string | null {
+  if (state.battle?.phase !== 'player') return null;
+  const tap = device === 'mouse' ? 'Click' : 'Tap';
+  const ready = canStillAct(legal);
+  if (sel.unit === null) {
+    if (ready.length === 0) return 'No wright can do more. End the turn.';
+    // Once a wright is spent, the line names who is left (input3).
+    return ready.length < wrightsAlive(state)
+      ? `${tap} ${nameList(ready, wrightOf)}: ${ready.length === 1 ? 'they' : 'both'} can still act.`
+      : `${tap} a wright to pick them.`;
+  }
+  if (sel.armed) {
+    if (device === 'mouse') return null;
+    return sel.armed.type === 'ability'
+      ? `Tap the tile again, or Confirm, to use ${nameOf(sel.armed.ability)}.`
+      : 'Tap the tile again, or Confirm, to move.';
+  }
+  if (sel.ability !== null) {
+    return `Aiming ${nameOf(sel.ability)}. ${tap} a marked tile to see what it does.`;
+  }
+  const moves = reachOf(legal, sel.unit).length > 0;
+  const abilities = abilitiesOf(legal, sel.unit);
+  const one = abilities.length === 1 ? nameOf(abilities[0]!) : null;
+  if (moves) {
+    if (abilities.length === 0) return `${tap} a lit tile to move.`;
+    return `${tap} a lit tile to move, or ${one ?? 'an ability'} to act here.`;
+  }
+  if (abilities.length > 1) return 'Pick an ability to act.';
+  if (abilities.length === 1) return `${tap} ${one} to aim it.`;
+  // Nothing left for this one (it acted, it froze, nothing in reach): name who is next.
+  return ready.length > 0
+    ? `${tap} ${nameList(ready, wrightOf)} next.`
+    : 'No wright can do more. End the turn.';
+}
+
+const titleCase = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
+
+function nameList(units: readonly UnitId[], wrightOf: (unit: UnitId) => string): string {
+  const names = units.map(wrightOf);
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+}
+
+function wrightsAlive(state: GameState): number {
+  let n = 0;
+  for (const u of state.battle?.units ?? []) if (u.side === 'wright') n++;
+  return n;
+}
+
+/**
+ * The next wright to point at (input3): the first that can still move or act, when the player
+ * holds none, or holds one with nothing left. null: someone useful is in hand, or no one is left.
+ */
+export function nextWright(legal: readonly Action[], sel: Selection): UnitId | null {
+  const ready = canStillAct(legal);
+  if (sel.unit !== null && ready.includes(sel.unit)) return null;
+  return ready[0] ?? null;
+}
+
+/** What the help line needs to know about the tutorial's cue. */
+export interface HelpCue {
+  id: string;
+  text: string;
+  dismiss: 'onAction' | 'onTap';
+}
+
+export interface HelpInput {
+  /** Rewind waits for its second tap. */
+  rewind: boolean;
+  /** Why the last tap did nothing. */
+  note: string | null;
+  /** `flowHint` for the selection. */
+  hint: string | null;
+  cue: HelpCue | null;
+  /** The cue arrived with the last change, and the player has not tapped the board since. */
+  fresh: boolean;
+  sel: Selection;
+  /** The picked wright can still move or act. */
+  live: boolean;
+  /** The deploy line, while deploying. */
+  deploy: string | null;
+  device: Device;
+}
+
+/**
+ * The one help line (D-014), and whether a tap on it brings the next (a tutorial note). The
+ * player is never left without an instruction (input3): a tutorial note has the line when it
+ * arrives and while no wright is in hand; once the player taps on with a wright picked, the
+ * command line returns and the note waits. An instruction cue keeps the line, except while a
+ * tap waits for its Confirm, and "end the turn" yields while a wright with something left is
+ * in hand.
+ */
+export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
+  if (i.rewind) return { text: 'Tap Rewind turn again to run the turn back.', more: false };
+  if (i.note !== null) return { text: i.note, more: false };
+  const c = i.cue;
+  if (!c) return { text: i.deploy ?? i.hint, more: false };
+  const fallback = i.deploy ?? i.hint;
+  if (c.dismiss === 'onTap') {
+    return fallback !== null && i.sel.unit !== null && !i.fresh
+      ? { text: fallback, more: false }
+      : { text: c.text, more: true };
+  }
+  const waiting = i.sel.armed !== null && i.device !== 'mouse';
+  if (i.hint !== null && (waiting || (c.id === 'endTurn' && i.sel.unit !== null && i.live))) {
+    return { text: i.hint, more: false };
+  }
+  return { text: c.text, more: false };
 }
