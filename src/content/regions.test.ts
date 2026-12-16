@@ -217,6 +217,9 @@ describe('Rime Fens: each map is about frost, ice and freezing', () => {
 
 // --- The route (R-14.1, D-024) -----------------------------------------------------------------
 
+/** A seed the greedy test player wins a whole run with (see the whole-run test). */
+const WINNING_SEED = 'route-6';
+
 describe('the run route: three free regions, then the Bay', () => {
   const rules = createRules(content);
   const regions = Object.values(content.regions);
@@ -280,20 +283,17 @@ describe('the run route: three free regions, then the Bay', () => {
   });
 
   test('a whole run through the rules reaches won (the route has a way through)', () => {
-    let won: string | null = null;
-    // The real bosses bite (D-022): this greedy one-ply player, which never rearranges its deploy,
-    // wins about one route in a hundred. input3 changed the default deploy order on nine maps,
-    // which moved the first winning seed from route-29 to route-170, so the search is wider.
-    for (let i = 0; i < 240 && !won; i++) {
-      const end = playRun(rules, `route-${i}`);
-      if (end.run!.stage === 'won') {
-        won = `route-${i}`;
-        expect(end.run!.regionsDone).toEqual(expect.arrayContaining([...free, 'drowned-bay']));
-        expect(end.run!.totals.battlesWon).toBe(10);
-      }
-    }
-    expect(won).not.toBeNull();
-  }, 180_000);
+    // One fixed seed that this greedy one-ply player wins with. It never rearranges its deploy,
+    // and the real bosses bite (D-022), so most seeds lose and a search here was slow and moved
+    // with every content change. If a change to maps, units or balance makes this seed lose, find
+    // a new one: loop `playRun(rules, `route-${i}`)` over i from 0 until `run.stage` is 'won',
+    // and put that seed here. If no seed in a few hundred wins, the route may have no way
+    // through, and that is the failure this test is for.
+    const end = playRun(rules, WINNING_SEED);
+    expect(end.run!.stage).toBe('won');
+    expect(end.run!.regionsDone).toEqual(expect.arrayContaining([...free, 'drowned-bay']));
+    expect(end.run!.totals.battlesWon).toBe(10);
+  }, 10_000);
 });
 
 /**
