@@ -21,6 +21,10 @@ import {
 } from './hud';
 import { battleOf } from './testing';
 
+// The Anchor's health is content (balance2 tunes it): read it, and the health it is wounded at.
+const anchorHp = loadContent().units.anchor?.hp as number;
+const anchorWounded = Math.floor(anchorHp / 2);
+
 let root: HTMLElement;
 let overlay: ReturnType<typeof createOverlay>;
 let hud: HudLayer;
@@ -98,7 +102,7 @@ describe('HUD', () => {
           def: 'anchor',
           x: 4,
           y: 4,
-          hp: 8,
+          hp: anchorWounded,
           intent: { kind: 'line', dir: 'N', length: 4, damage: 1, dig: false, drag: 3, both: true },
         },
       ],
@@ -106,16 +110,20 @@ describe('HUD', () => {
     const s: GameState = { ...state, battle: b };
     hud.sync(s);
     hud.inspect({ kind: 'unit', unit: 'a', x: 4, y: 4 }, s);
-    expect(q('.sw-insp__meta')?.textContent).toContain('Boss · 8 / 16 health · wounded');
+    expect(q('.sw-insp__meta')?.textContent).toContain(
+      `Boss · ${anchorWounded} / ${anchorHp} health · wounded`,
+    );
     const hp = q('.sw-insp__hp');
     expect(hp?.hidden).toBe(false);
-    expect(hp?.getAttribute('aria-valuenow')).toBe('8');
+    expect(hp?.getAttribute('aria-valuenow')).toBe(String(anchorWounded));
     expect(hp?.hasAttribute('data-wounded')).toBe(true);
-    expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(16);
+    expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(anchorHp);
     const tags = [...document.querySelectorAll('.sw-insp__tag')].map((t) => t.textContent);
     expect(tags).toEqual(['Wounded', 'Chain', 'Never moves']);
     expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/half health/);
-    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(/^Chain north: .* Chain south: /);
+    expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(
+      /^Chain up-right: .* Chain down-left: /,
+    );
     expect(document.body.textContent).toContain('It can’t be frozen.');
     hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
     expect(q('.sw-insp__hp')?.hidden).toBe(true);
@@ -137,6 +145,61 @@ describe('HUD', () => {
     hud.setBusy(false);
     hud.sync(state);
     expect(end?.textContent).toContain('End turn');
+  });
+
+  it('End turn is loud only once every wright has acted, and its confirm says who has not', () => {
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    expect(end?.className).not.toContain('sw-hb--primary');
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(end?.textContent).toMatch(/Confirm/);
+    expect(end?.textContent).toMatch(/\d wrights? yet to act/);
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    const done = b.units.map((u) => (u.side === 'wright' ? { ...u, acted: true } : u));
+    hud.sync({ ...state, battle: { ...b, units: done } });
+    expect(end?.className).toContain('sw-hb--primary');
+    expect(end?.textContent).not.toMatch(/yet to act/);
+    expect(q('.sw-wcard[data-state="done"]')).toBeTruthy();
+  });
+
+  it('the chosen ability reads Aiming, and Confirm shows while a tap waits (input2)', () => {
+    hud.setSelection({ unit: 'wren', ability: null });
+    hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null });
+    const bolt = byText('Bolt') as HTMLButtonElement;
+    const confirm = q<HTMLButtonElement>('button.sw-abil__confirm');
+    expect(q('.sw-abil__who')?.textContent).toBe('Wren: move or act');
+    expect(bolt.hasAttribute('data-aiming')).toBe(false);
+    expect(confirm?.hidden).toBe(true);
+    // Move is a labelled choice beside the abilities, chosen by default; Cancel is always there.
+    const move = q<HTMLButtonElement>('button.sw-abil__move');
+    expect(move?.getAttribute('aria-pressed')).toBe('true');
+    expect(q<HTMLButtonElement>('button.sw-abil__cancel')?.hidden).toBe(false);
+
+    hud.setSelection({ unit: 'wren', ability: 'bolt' });
+    expect(bolt.hasAttribute('data-aiming')).toBe(true);
+    expect(bolt.textContent).toMatch(/Aiming/);
+    expect(move?.getAttribute('aria-pressed')).toBe('false');
+    move?.click();
+    expect(extras.map((e) => e.kind)).toEqual(['move']);
+    extras.length = 0;
+    // Tapping it again asks for the same ability: the scene keeps it (the HUD never toggles).
+    bolt.click();
+    expect(intents.at(-1)).toEqual({ kind: 'chooseAbility', unit: 'wren', ability: 'bolt' });
+
+    hud.setCommand({ canMove: true, usable: ['bolt'], confirm: 'bolt' });
+    expect(confirm?.hidden).toBe(false);
+    expect(move?.hidden).toBe(true);
+    expect(confirm?.getAttribute('aria-label')).toBe('Confirm Bolt');
+    confirm?.click();
+    expect(extras.map((e) => e.kind)).toEqual(['confirm']);
+
+    hud.setCommand({ canMove: false, usable: [], confirm: null });
+    hud.setSelection({ unit: 'wren', ability: null });
+    expect(bolt.disabled).toBe(true);
+    expect(bolt.textContent).toMatch(/No target from here/);
+    expect(move?.disabled).toBe(true);
+    expect(q('.sw-abil__who')?.textContent).toBe('Wren: can act');
   });
 
   it('openPause opens the pause panel as the Pause button does', () => {
@@ -224,6 +287,21 @@ describe('HUD', () => {
     expect(read()).not.toContain('Tap Wren.');
     hud.update(5);
     expect(read()).toContain('Tap Wren.');
+  });
+
+  it('"Your move" never covers a help line', () => {
+    const read = () => q('.sw-read')?.textContent ?? '';
+    const on = () => q('.sw-banner')?.hasAttribute('data-on') ?? false;
+    hud.setHelp('Tap Wren.');
+    hud.play([{ type: 'step', step: 'player', turn: 2 } as GameEvent], state);
+    expect(on()).toBe(false);
+    expect(read()).toContain('Tap Wren.');
+    hud.setHelp(null);
+    hud.play([{ type: 'step', step: 'player', turn: 3 } as GameEvent], state);
+    expect(on()).toBe(true);
+    hud.setHelp('Tap a lit tile.');
+    expect(on()).toBe(false);
+    expect(read()).toContain('Tap a lit tile.');
   });
 
   it('banners are short, halve at 2x, and Your move goes on the first wright tap', () => {

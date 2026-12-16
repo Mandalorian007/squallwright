@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { loadContent } from '../content';
 import { SITUATIONS, type Situation } from '../rules/situations/fixtures';
 import type { AlmanacCard, Unit } from '../rules/types';
 import { battleOf } from './testing';
+
+// The Anchor's health is content (balance2 tunes it): read it, and the health it is wounded at.
+const anchorHp = loadContent().units.anchor?.hp as number;
+const anchorWounded = Math.floor(anchorHp / 2);
+
 import {
   ABILITY_NAME,
   bandLabel,
@@ -62,8 +68,8 @@ describe('words from content', () => {
 
 describe('the Almanac in words', () => {
   it('labels bands 1-based', () => {
-    expect(bandLabel(card({ bands: [3] }))).toBe('Row 4');
-    expect(bandLabel(card({ axis: 'col', bands: [1] }))).toBe('Column 2');
+    expect(bandLabel(card({ bands: [3] }))).toBe('The striped line');
+    expect(bandLabel(card({ axis: 'col', bands: [1] }))).toBe('The striped line');
     expect(
       bandLabel(card({ kind: 'squall', axis: null, bands: [], marks: [{ x: 1, y: 1 }] })),
     ).toBe('1 marked tiles');
@@ -71,7 +77,7 @@ describe('the Almanac in words', () => {
 
   it('says what a gust does and which way', () => {
     expect(weatherEffect(card({ kind: 'gust', dir: 'E' }))).toBe(
-      'Every unbraced unit in that row slides one tile east.',
+      'Every unbraced unit in the striped line slides one tile down-right.',
     );
   });
 });
@@ -137,13 +143,13 @@ describe('boss words', () => {
     const intent = { kind: 'line', dir: 'E', length: 4, damage: 0, dig: false, drag: 2 } as const;
     const empty = board([{ id: 'a', def: 'anchor', x: 0, y: 4, intent }]);
     const a = empty.units[0]!;
-    expect(intentWords(empty, a, a.intent)).toBe('Chain east: catches nothing.');
+    expect(intentWords(empty, a, a.intent)).toBe('Chain down-right: catches nothing.');
     const b = board([
       { id: 'a', def: 'anchor', x: 0, y: 4, intent },
       { id: 'w', def: 'wren', x: 4, y: 4 },
     ]);
     const words = intentWords(b, b.units[0]!, intent);
-    expect(words).toMatch(/^Chain east: drags Wren 2 tiles/);
+    expect(words).toMatch(/^Chain down-right: drags Wren 2 tiles/);
   });
 
   it('a chain thrown both ways reads each end, in the order the rules resolve them', () => {
@@ -162,7 +168,7 @@ describe('boss words', () => {
     ]);
     const words = intentWords(b, b.units[0]!, intent);
     expect(words).toMatch(
-      /^Chain east: drags Wren 2 tiles.*Wren takes 1\. Chain west: catches nothing\.$/,
+      /^Chain down-right: drags Wren 2 tiles.*Wren takes 1\. Chain up-left: catches nothing\.$/,
     );
     expect(coldNote('anchor')).toBe('It can’t be frozen.');
     expect(coldNote('dredger')).toBeNull();
@@ -175,7 +181,7 @@ describe('boss words', () => {
       { id: 'w', def: 'wren', x: 2, y: 4 },
     ]);
     expect(intentWords(b, b.units[0]!, intent)).toBe(
-      'Digs the 4 tiles south of it into water, 1 to each: Wren takes 1.',
+      'Digs the 4 tiles down-left of it into water, 1 to each: Wren takes 1.',
     );
     const lone = board([{ id: 'd', def: 'dredger', x: 2, y: 2, intent }]);
     expect(intentWords(lone, lone.units[0]!, intent)).toMatch(/Nothing in its way\.$/);
@@ -225,7 +231,7 @@ describe('boss words', () => {
     expect(unitTags(d)).toEqual(['conducts']);
     expect(unitTags(a)).toEqual(['chain', 'still']);
     expect(unitTags(s)).toEqual(['conducts', 'frost', 'still']);
-    a.hp = 8;
+    a.hp = anchorWounded;
     expect(unitTags(a)).toEqual(['wounded', 'chain', 'still']);
     s.hp = 1;
     expect(unitTags(s)).not.toContain('wounded');
@@ -240,9 +246,14 @@ describe('boss words', () => {
       { id: 's', def: 'singer', x: 0, y: 6 },
     ]);
     const [a, s] = b.units as [Unit, Unit];
-    expect(healthWords(a).text).toBe('16 / 16 health · wounded at 8');
-    a.hp = 8;
-    expect(healthWords(a)).toMatchObject({ wounded: true, text: '8 / 16 health · wounded' });
+    expect(healthWords(a).text).toBe(
+      `${anchorHp} / ${anchorHp} health · wounded at ${anchorWounded}`,
+    );
+    a.hp = anchorWounded;
+    expect(healthWords(a)).toMatchObject({
+      wounded: true,
+      text: `${anchorWounded} / ${anchorHp} health · wounded`,
+    });
     expect(healthWords(s)).toMatchObject({ woundedAt: null, text: '8 / 8 health' });
     expect(woundedWords('anchor')).toMatch(/drags 1 tile further/);
     expect(woundedWords('singer')).toBeNull();

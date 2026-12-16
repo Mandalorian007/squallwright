@@ -72,11 +72,6 @@
       "def": "singer",
       "x": 4,
       "y": 5
-    },
-    {
-      "def": "beetle",
-      "x": 6,
-      "y": 7
     }
   ],
   "spawnSchedule": [1, 0],

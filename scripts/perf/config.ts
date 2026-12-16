@@ -163,7 +163,7 @@ export const SCENES: PerfScene[] = [
     {
       id: `${map}-idle`,
       kind: 'player',
-      query: `scene=maps&map=${map}&seed=1&bot=0`,
+      query: `scene=maps&map=${map}&seed=1&hand=1`,
       what: `${map}-idle: the boss map as a real battle with no bot, waiting on the player`,
       ready: () =>
         document.querySelector('#app[data-scene="dev:maps"]') &&

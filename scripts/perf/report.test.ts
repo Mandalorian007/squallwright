@@ -138,13 +138,13 @@ describe('perf gate: player rows gate, bot and dev rows flag (D-025, perf2 decis
       const bot = SCENES.find((s) => s.id === map);
       const idle = SCENES.find((s) => s.id === `${map}-idle`);
       expect(bot?.query).toBe(`scene=maps&map=${map}&seed=1`);
-      expect(idle?.query).toBe(`scene=maps&map=${map}&seed=1&bot=0`);
+      expect(idle?.query).toBe(`scene=maps&map=${map}&seed=1&hand=1`);
       expect(idle?.drive).toBeUndefined();
     }
     // No gated row turns the bot on: not `?bot=1`, and a maps row has it off.
     for (const s of SCENES.filter((x) => x.kind === 'player')) {
       expect(s.query).not.toMatch(/bot=1/);
-      if (s.query.startsWith('scene=maps')) expect(s.query).toMatch(/&bot=0$/);
+      if (s.query.startsWith('scene=maps')) expect(s.query).toMatch(/&hand=1$/);
     }
   });
 

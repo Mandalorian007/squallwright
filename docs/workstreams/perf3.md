@@ -22,9 +22,9 @@
   - every row has a `kind`: `player` (title, run, battle-idle and the four `-idle` boss maps), `bot` (battle and the four bot-driven boss maps) or `dev` (fx-heaviest, fx-s6, units and hud);
   - only player rows can fail the D-025 gate. A bot or dev row over the gate becomes a flag that reads `… (bot row, not gated)`;
   - the table has a `kind` column, and the gate line says "player rows only; bot and dev rows flag".
-  - Six new tests are in `scripts/perf/report.test.ts`. They pin the player and bot sets, the boss queries (`&bot=0` on idle rows, no `bot=1` on any player row), and the fail/flag split.
-- **Bot-free boss rows:** `mill-dam-idle`, `blowhole-idle`, `still-pool-idle` and `the-eye-idle` run `?scene=maps&map=<id>&seed=1&bot=0`.
-  - `src/scenes/dev/maps.ts` reads `&bot=0` and keeps the dev bot off. This is a one-line dev switch in the regions lane's file.
+  - Six new tests are in `scripts/perf/report.test.ts`. They pin the player and bot sets, the boss queries (`&hand=1` on idle rows, no `bot=1` on any player row), and the fail/flag split.
+- **Bot-free boss rows:** `mill-dam-idle`, `blowhole-idle`, `still-pool-idle` and `the-eye-idle` run `?scene=maps&map=<id>&seed=1&hand=1`.
+  - The rows use main's `&hand=1` maps switch, which turns the bot off. My own `&bot=0` switch was dropped in the merge.
   - `__sw.battle` is null in dev scenes, so readiness waits for `.sw-battle`.
 - **Per-row warm-up** (the PM passed on units3's ask): `PerfScene.warmupMs` overrides `PERF_WARMUP_MS` for one row.
   - `units` uses 7.5 s, so it is measured from about 10 s after load.
