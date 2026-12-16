@@ -123,6 +123,11 @@ const C = {
   rimeFill: lin(HEX.rime, 0.22),
   gale: lin(HEX.gale, 0.3),
   push: matte(HEX.bone, 0.95, 0.3),
+  /**
+   * The HP your action takes from a Drowned ("-N"): matte bone, no emissive (critic5: in charge
+   * at a glow it bloomed white over the board and read as a fourth light).
+   */
+  harm: matte(HEX.bone, 1, 0.55),
   ghost: matte(HEX.bone, 0.6, 0.24),
   kill: lin(HEX.charge, 0.95),
   edge: lin(HEX.outline, 0.9),
@@ -265,6 +270,16 @@ export class Overlays {
     return t ? topOf(t.kind) : 0;
   }
 
+  /**
+   * Where a flat tile mark lies: the tile's top, but never under the land rim (marks6). Water
+   * sits 0.3 under its neighbours, so at its surface the near land columns hid most of a mark
+   * and the bobbing water covered the rest: Rime's and Bolt's water targets showed no brackets
+   * (critic5). Over water a mark spans the hole at the rim, where every corner is in view.
+   */
+  private markTop(x: number, y: number): number {
+    return Math.max(this.topAt(x, y), LAND_Y);
+  }
+
   /** A flat mark on tile (x, y). */
   private flat(
     d: Drawer,
@@ -282,7 +297,7 @@ export class Overlays {
       a[mesh],
       a.mark,
       this.space.wx(x),
-      this.topAt(x, y) + ABOVE + lift,
+      this.markTop(x, y) + ABOVE + lift,
       this.space.wz(y),
       s,
       1,
@@ -332,6 +347,13 @@ export class Overlays {
 
   private isTarget(x: number, y: number): boolean {
     const t = this.sel?.targets;
+    if (!t) return false;
+    for (let i = 0; i < t.length; i++) if (t[i]!.x === x && t[i]!.y === y) return true;
+    return false;
+  }
+
+  private isReach(x: number, y: number): boolean {
+    const t = this.sel?.reach;
     if (!t) return false;
     for (let i = 0; i < t.length; i++) if (t[i]!.x === x && t[i]!.y === y) return true;
     return false;
@@ -429,13 +451,28 @@ export class Overlays {
       cf[i] = C.aimMark[i]!;
     }
     cf[3] = 0.1 + 0.06 * pulse;
+    // Gold brackets mean "your ability can hit this" and nothing else (critic5): a cued tile
+    // gets them only while it is a target of the armed ability. Any other cued tile (a spawn
+    // mark, the water a bolt would run through) gets a pulsing charge hairline instead, and
+    // none at all while a wright is picked and no cued tile is her target or move: the cue
+    // then belongs to another step, and it stayed through the next wright's selection (critic5).
     const tiles = this.cueTiles;
-    if (tiles) {
+    let show = tiles !== null;
+    if (tiles && this.sel) {
+      show = false;
+      for (let i = 0; i < tiles.length && !show; i++) {
+        const p = tiles[i]!;
+        show = this.isTarget(p.x, p.y) || this.isReach(p.x, p.y);
+      }
+    }
+    if (tiles && show) {
       for (let i = 0; i < tiles.length; i++) {
         const p = tiles[i]!;
         if (!this.model.tile(p.x, p.y)) continue;
         this.flat(d, 'quad', p.x, p.y, cf, 0, 0.94, 0.001);
-        this.flat(d, 'brackets', p.x, p.y, cc, 0, 1.06 + 0.05 * pulse, 0.008);
+        if (this.isTarget(p.x, p.y)) {
+          this.flat(d, 'brackets', p.x, p.y, cc, 0, 1.06 + 0.05 * pulse, 0.008);
+        } else this.flat(d, 'thinFrame', p.x, p.y, cc, 0, 0.9 + 0.04 * pulse, 0.008);
       }
     }
     if (this.cueUnit === null) return;
@@ -610,8 +647,10 @@ export class Overlays {
       if (this.board.conducting(u)) {
         const x = Math.round(u.x);
         const y = Math.round(u.y);
-        this.flat(d, 'ring', x, y, C.tide, 0, 0.92, 0.008);
-        this.flat(d, 'ring', x, y, C.tide, 0, 0.66, 0.008);
+        // On the water itself, not the rim: the ripple runs under the boss.
+        const sink = this.topAt(x, y) - this.markTop(x, y) + 0.008;
+        this.flat(d, 'ring', x, y, C.tide, 0, 0.92, sink);
+        this.flat(d, 'ring', x, y, C.tide, 0, 0.66, sink);
       }
       if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen) continue;
       this.intent(d, u, u.intent, time, pulse);
@@ -1107,9 +1146,9 @@ export class Overlays {
       const y = top + 0.75;
       const x = this.space.wx(at.x) + (u.size - 1) / 2;
       const z = this.space.wz(at.y) + (u.size - 1) / 2;
-      // Your harm to a Drowned is charge; harm to a wright is a threat, signal.
-      const c = u.side === 'wright' ? C.signal : C.charge;
-      const e = u.side === 'wright' ? GLOW.signal : GLOW.chargeSoft;
+      // Harm to a wright is a threat, signal; your harm to a Drowned is a matte bone number.
+      const c = u.side === 'wright' ? C.signal : C.harm;
+      const e = u.side === 'wright' ? GLOW.signal : 0;
       this.number(this.a.minusEdges[n - 1]!, x - 0.02, y, z - 0.02, C.edge, 0);
       this.number(this.a.minus[n - 1]!, x, y, z, c, e);
     }
@@ -1170,7 +1209,7 @@ export class Overlays {
     this.marks.push({
       mesh,
       x: this.space.wx(x),
-      y: this.topAt(x, y) + ABOVE + lift,
+      y: this.markTop(x, y) + ABOVE + lift,
       z: this.space.wz(y),
       sx: s,
       sy: 1,

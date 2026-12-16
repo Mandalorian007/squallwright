@@ -147,4 +147,16 @@ describe('HealthPips', () => {
     expect(plates()).toHaveLength(2);
     expect(h.host.querySelectorAll('.sw-hp')).toHaveLength(2);
   });
+
+  it('lays plates of units on one spot side by side, never stacked (critic5)', () => {
+    const { h, plates } = layer();
+    h.frame([unit('w', 3, 3, 'wren'), unit('c', 2, 2, 'crab')], RECT, false);
+    const at = plates().map((p) => {
+      const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(p.style.transform)!;
+      return { x: Number(m[1]), y: Number(m[2]) };
+    });
+    expect(at).toHaveLength(2);
+    expect(at[0]!.y).toBe(at[1]!.y);
+    expect(Math.abs(at[0]!.x - at[1]!.x)).toBeGreaterThanOrEqual(27); // half of 29 + half of 21 + 2 clear
+  });
 });

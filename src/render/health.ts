@@ -179,6 +179,8 @@ const NO_LOSS: Loss = { lose: 0, kill: false };
 const GAP = 2;
 /** Most tries to clear one plate of the others before it settles where it is. */
 const TRIES = 8;
+/** How far past its own width a plate may step aside from its head before it goes up, px. */
+const SIDE_SLACK = 24;
 
 export class HealthPips {
   readonly host: HTMLElement;
@@ -325,9 +327,11 @@ export class HealthPips {
         const toRight = hit.x + hit.w / 2 + hit.right + CLEAR + p.left + p.w / 2 - p.x;
         const toLeft = hit.x - hit.w / 2 - hit.left - CLEAR - p.right - p.w / 2 - p.x;
         const up = hit.y - hit.h - CLEAR - p.y;
-        // Prefer the side the head is on; a sideways step counts a little more than going up.
+        // Beside, not on top (critic5: a crab's plate stacked on Wren's read as hers): step to
+        // the side the head is on, so plates stay on one row, each caret leaning to its own
+        // head. Up only once a plate has been pushed a whole width aside already.
         const side = p.ax >= hit.ax ? toRight : toLeft;
-        if (Math.abs(side) * 1.25 <= Math.abs(up)) p.x += side;
+        if (Math.abs(p.x + side - p.ax) <= p.w + SIDE_SLACK) p.x += side;
         else p.y += up;
       }
     }
