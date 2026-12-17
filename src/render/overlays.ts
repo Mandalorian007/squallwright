@@ -105,6 +105,8 @@ const C = {
   reach: matte(HEX.bone, 0.9, 0.34),
   reachFill: matte(HEX.bone, 0.22, 0.3),
   reachKey: lin(HEX.outline, 0.8),
+  /** A reach tile not advised (polish1: a deploy tile that stacks two wrights): a faint frame. */
+  reachDim: matte(HEX.bone, 0.3, 0.16),
   /** Ability range: charge corner brackets, the player's lightning, quiet until aimed. */
   aim: matte(CHARGE_HUE, 0.85, 0.3),
   aimFill: matte(CHARGE_HUE, 0.1, 0.3),
@@ -241,6 +243,8 @@ export interface Selection {
   targets: readonly Coord[];
   /** An aimed ability's other in-reach tiles (empty lines too), drawn dim (rime1). */
   lane?: readonly Coord[];
+  /** Reach tiles that would stack this wright with another on screen, drawn dim (polish1). */
+  crowded?: readonly Coord[];
 }
 
 export class Overlays {
@@ -375,6 +379,13 @@ export class Overlays {
 
   private isTarget(x: number, y: number): boolean {
     const t = this.sel?.targets;
+    if (!t) return false;
+    for (let i = 0; i < t.length; i++) if (t[i]!.x === x && t[i]!.y === y) return true;
+    return false;
+  }
+
+  private isCrowded(x: number, y: number): boolean {
+    const t = this.sel?.crowded;
     if (!t) return false;
     for (let i = 0; i < t.length; i++) if (t[i]!.x === x && t[i]!.y === y) return true;
     return false;
@@ -1089,6 +1100,12 @@ export class Overlays {
     if (!aiming) {
       for (let i = 0; i < s.reach.length; i++) {
         const p = s.reach[i]!;
+        // A tile that would hide one wright behind another (polish1): a hairline, no wash, so it
+        // reads as "possible, not advised" beside the lit tiles.
+        if (this.isCrowded(p.x, p.y)) {
+          this.flat(d, 'frame', p.x, p.y, C.reachDim, 0, 0.84, 0.002);
+          continue;
+        }
         this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.86);
         this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.9, 0.002);
         this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.84, 0.003);

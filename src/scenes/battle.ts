@@ -75,6 +75,7 @@ import {
   aimHighlight,
   type Controller,
   canStillAct,
+  crowdedOf,
   findLegal,
   flowHint,
   foesOf,
@@ -87,6 +88,7 @@ import {
   type Selection,
   selectionAfter,
   settle,
+  stackedPair,
   stepBack,
   type TapResult,
   targetsOf,
@@ -140,7 +142,8 @@ export interface BattleOptions {
   onExit?(
     to:
       | { kind: 'title' }
-      | { kind: 'run'; state: GameState }
+      /** `lastHits` (D-030b): houses hit in the turn that ended a lost battle, for the run's end. */
+      | { kind: 'run'; state: GameState; lastHits?: number }
       | { kind: 'restart'; state: GameState },
   ): void;
 }
@@ -401,6 +404,9 @@ export function createBattleScene(
   let winHold = 0;
   /** Where the result panel's Continue goes, once the battle has ended. */
   let onward: Exit | null = null;
+  /** Houses hit in the turn now playing (the HUD keeps the same count for its loss panel). */
+  let turnHits = 0;
+  let hitsTurn = -1;
   let lastDevice: PointerKind = 'mouse';
   let armedAt: { px: number; py: number } | null = null;
   /**
@@ -536,12 +542,7 @@ export function createBattleScene(
       fresh: cueFresh,
       sel,
       live: sel.unit !== null && canStillAct(L).includes(sel.unit),
-      deploy:
-        s.battle?.phase === 'deploy' && !opts.bot
-          ? sel.unit !== null
-            ? `${device === 'mouse' ? 'Click' : 'Tap'} a lit tile to place ${wrightName(sel.unit)} there, or tap Begin.`
-            : DEPLOY_HELP
-          : null,
+      deploy: s.battle?.phase === 'deploy' && !opts.bot ? deployLine(s, L, device) : null,
       device,
     });
     ui.setHelp(
@@ -550,6 +551,30 @@ export function createBattleScene(
       // A tutorial note goes on a tap: the line says so ("Next").
       more,
     );
+  }
+
+  /**
+   * The deploy help line. polish1: a tile that would stand the picked wright behind another on
+   * screen is drawn dim, and the line says what dim means; with nothing picked, two wrights
+   * already stacked are named, with how to spread them. A warning only: Begin always works.
+   */
+  function deployLine(s: GameState, L: readonly Action[], device: 'mouse' | 'touch'): string {
+    const tap = device === 'mouse' ? 'Click' : 'Tap';
+    if (sel.unit !== null) {
+      const name = wrightName(sel.unit);
+      const dim = crowdedOf(s, sel.unit, reachOf(L, sel.unit)).length > 0;
+      return dim
+        ? `${tap} a lit tile to place ${name}, or tap Begin. Dim tiles hide one wright behind another.`
+        : `${tap} a lit tile to place ${name} there, or tap Begin.`;
+    }
+    const pair = stackedPair(s);
+    if (pair) {
+      // The nearer one (the larger x + y) stands in front.
+      const [front, rear] =
+        pair[0].x + pair[0].y >= pair[1].x + pair[1].y ? pair : [pair[1], pair[0]];
+      return `${wrightName(front.id)} hides ${wrightName(rear.id)}. ${tap} one, then a bright tile, or tap Begin.`;
+    }
+    return DEPLOY_HELP;
   }
 
   /** Tell the HUD what the selected wright can do and what waits for Confirm. */
@@ -613,6 +638,12 @@ export function createBattleScene(
     history.push({ action: ok, events: events.length, seconds: 0 });
     lastEvents = events;
     ui.heard?.(events);
+    for (const e of events) {
+      if (e.type === 'step' && e.turn !== hitsTurn) {
+        hitsTurn = e.turn;
+        turnHits = 0;
+      } else if (e.type === 'houseHit') turnHits++;
+    }
     queue.push(events, after);
     return events;
   }
@@ -1006,7 +1037,7 @@ export function createBattleScene(
         report();
         if (save && runOver(s)) discard(save);
       };
-      onward = { kind: 'run', state: s };
+      onward = { kind: 'run', state: s, lastHits: turnHits };
       return;
     }
     report();
@@ -1016,7 +1047,7 @@ export function createBattleScene(
       // The run ended with this battle: the slot is emptied now, not on the end screen, so a
       // reload from here offers no Continue for a run that is over.
       if (save && runOver(s)) discard(save);
-      onward = { kind: 'run', state: s };
+      onward = won ? { kind: 'run', state: s } : { kind: 'run', state: s, lastHits: turnHits };
       // One win screen (osric9): a won battle that leads to the run's reward screen shows no
       // result panel of its own. The HUD's banner says why it was won; after a beat (or a tap)
       // the scene goes on to the reward, which shows the glass and the spoils.

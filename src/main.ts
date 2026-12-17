@@ -150,7 +150,7 @@ async function main(root: HTMLElement): Promise<void> {
       onExit: (to) => {
         if (to.kind === 'title') void toTitle();
         // A run's battle is over: its reward, or the run's end, on the run scene.
-        else if (to.kind === 'run') void toRun(to.state, true);
+        else if (to.kind === 'run') void toRun(to.state, true, to.lastHits);
         // A daily's "Play it again" stays a daily (no run save, the daily card at the end).
         else void battle({ start: to.state, daily: extra.daily });
       },
@@ -164,7 +164,7 @@ async function main(root: HTMLElement): Promise<void> {
    * The run's screens between battles. `fromBattle`: the battle that led here has played its
    * sounds (the run's end stinger among them).
    */
-  const toRun = (state: GameState, fromBattle = false) => {
+  const toRun = (state: GameState, fromBattle = false, lastHits?: number) => {
     probe = null;
     const save = slot();
     // The run is over: its end screen is the last of it, and the slot is emptied.
@@ -180,6 +180,7 @@ async function main(root: HTMLElement): Promise<void> {
         controller,
         content: loadContent(),
         endStingerPlayed: fromBattle,
+        ...(lastHits !== undefined ? { lastHits } : {}),
         onBattle: (s) => void battle({ start: s }),
         onNewRun: () => void newRun(),
         onQuit: () => void toTitle(),

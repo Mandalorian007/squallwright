@@ -51,8 +51,11 @@ async function answerHub(route: Route): Promise<void> {
     });
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
   if (path === '/v1/events') {
-    const events = (req.postDataJSON() as { events?: unknown[] } | null)?.events ?? [];
-    return json(200, { results: events.map(() => ({ status: 'accepted' })), grants: [] });
+    // The real hub's shape (engine EventResult): one { event_id, status } per event. The client
+    // matches results by id; an unmatched event stays queued and the batch is re-sent.
+    const body = req.postDataJSON() as { events?: { event_id?: string }[] } | null;
+    const results = (body?.events ?? []).map((e) => ({ event_id: e.event_id, status: 'accepted' }));
+    return json(200, { results, grants: [] });
   }
   if (path === '/v1/me') return json(401, { error: 'unauthorized' });
   if (path === '/v1/unlink') return json(200, { ok: true });

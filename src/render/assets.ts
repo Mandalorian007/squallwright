@@ -87,14 +87,6 @@ export interface Assets {
   badges: Mesh[];
   /** The same badges in fatter strokes: their dark edges. */
   badgeEdges: Mesh[];
-  /** "-1".."-6" standing in the XY plane (the HP an aimed action takes); index n - 1. */
-  minus: Mesh[];
-  /** Their dark edges. */
-  minusEdges: Mesh[];
-  /** A skull standing in the XY plane, 0.39 tall, centred: "this dies" (glyph9). */
-  skull: Mesh;
-  /** The skull's dark backing: its whole silhouette, filled and grown; shows in its eyes. */
-  skullEdge: Mesh;
   /** A flat square outline like `frame`, with a hairline 0.035 line (hover, pending, reach). */
   thinFrame: Mesh;
   destroy(): void;
@@ -173,19 +165,16 @@ const SEGMENTS: Record<number, string> = {
   6: 'afgedc',
 };
 
-/** "×n" (or "-n" with `minus`) in the XY plane, 0.36 tall, strokes `w` wide, centred. */
-function badgeGlyph(n: number, w: number, minus = false): Geometry {
+/** "×n" in the XY plane, 0.36 tall, strokes `w` wide, centred. */
+function badgeGlyph(n: number, w: number): Geometry {
   const H = 0.36;
   const W = 0.2;
   const parts: Geometry[] = [];
   // The ×, smaller than the digit, to its left.
   const xs = 0.17;
   const cx = -0.16;
-  if (minus) parts.push(upright(cx, 0, 0.16 + w, w, 0, w));
-  else {
-    parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, Math.PI / 4, w));
-    parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, -Math.PI / 4, w));
-  }
+  parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, Math.PI / 4, w));
+  parts.push(upright(cx, -0.04, xs * Math.SQRT2, w, -Math.PI / 4, w));
   const dx = 0.12;
   const seg: Record<string, Geometry> = {
     a: upright(dx, H / 2, W + w, w, 0, w),
@@ -197,38 +186,6 @@ function badgeGlyph(n: number, w: number, minus = false): Geometry {
     c: upright(dx + W / 2, -H / 4, H / 2 + w, w, Math.PI / 2, w),
   };
   for (const k of SEGMENTS[n] ?? '') parts.push(seg[k]!);
-  return mergeGeometry(...parts);
-}
-
-/** The skull glyph's pixels, top row first ('#' bone, '.' empty). */
-const SKULL = ['.#####.', '#######', '#..#..#', '#..#..#', '###.###', '.#####.', '.#.#.#.'];
-/** Its backing: the same outline with every hole filled, so the eyes and teeth show dark. */
-const SKULL_BACK = ['.#####.', '#######', '#######', '#######', '#######', '.#####.', '.#####.'];
-
-/**
- * A pixel glyph in the XY plane, centred: each run of '#' in a row is one box, `p` per pixel,
- * grown by `grow` on every side, `t` deep.
- */
-function pixelGlyph(rows: readonly string[], p: number, grow: number, t: number): Geometry {
-  const parts: Geometry[] = [];
-  const w = rows[0]!.length;
-  const h = rows.length;
-  for (let r = 0; r < h; r++) {
-    const row = rows[r]!;
-    let c = 0;
-    while (c < w) {
-      if (row[c] !== '#') {
-        c++;
-        continue;
-      }
-      let e = c;
-      while (e < w && row[e] === '#') e++;
-      const cx = ((c + e) / 2 - w / 2) * p;
-      const cy = (h / 2 - r - 0.5) * p;
-      parts.push(upright(cx, cy, (e - c) * p + 2 * grow, p + 2 * grow, 0, t));
-      c = e;
-    }
-  }
   return mergeGeometry(...parts);
 }
 
@@ -447,13 +404,7 @@ export function createAssets(renderer: Renderer): Assets {
     drops: mk(mergeGeometry(...dropParts), 'board-drops'),
     badges: [2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.05), `board-badge-${n}`)),
     badgeEdges: [2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.1), `board-badge-edge-${n}`)),
-    minus: [1, 2, 3, 4, 5, 6].map((n) => mk(badgeGlyph(n, 0.05, true), `board-minus-${n}`)),
-    minusEdges: [1, 2, 3, 4, 5, 6].map((n) =>
-      mk(badgeGlyph(n, 0.1, true), `board-minus-edge-${n}`),
-    ),
     thinFrame: mk(thinFrameG, 'board-thin-frame'),
-    skull: mk(pixelGlyph(SKULL, 0.056, 0.001, 0.05), 'board-skull'),
-    skullEdge: mk(pixelGlyph(SKULL_BACK, 0.056, 0.026, 0.1), 'board-skull-edge'),
     destroy() {
       for (const m of [
         assets.cube,
@@ -482,11 +433,7 @@ export function createAssets(renderer: Renderer): Assets {
         assets.drops,
         ...assets.badges,
         ...assets.badgeEdges,
-        ...assets.minus,
-        ...assets.minusEdges,
         assets.thinFrame,
-        assets.skull,
-        assets.skullEdge,
       ]) {
         m.destroy?.();
       }

@@ -3,7 +3,8 @@
  *
  *   - tile size on the real 8×8 battle at the five phone viewports, unselected and with a
  *     wright picked (printed for the log), with a floor per viewport;
- *   - zoomed or not, no unit, house or lit tile sits under a HUD element;
+ *   - picked or not (D-030c: a pick never zooms or pans), no unit, house or lit tile sits under
+ *     a HUD element;
  *   - a tap a little off a lit tile still lands on it, and a tap on a wright's body picks her.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/tap4/.
@@ -62,7 +63,7 @@ async function still(page: Page): Promise<void> {
 /**
  * Tile size, and every unit, house and `lit` tile that sits under a HUD element (its tile's
  * centre, and points up and across where a body or a roof stands). `lit` tiles must also be on screen;
- * units and houses may be off it (a zoom), but never under the HUD.
+ * units and houses may be off it (a pinch zoom), but never under the HUD.
  */
 function measure(page: Page, lit: readonly C[]) {
   return page.evaluate((litList) => {
