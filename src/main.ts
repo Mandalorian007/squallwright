@@ -30,7 +30,7 @@ import './game/fonts';
 import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
-import { loadContent } from './content';
+import { loadContent, SANDBOX_MAP } from './content';
 import { guardDevice, showUnsupported } from './game/boot';
 import { createController, discard, resume, writeSave } from './game/controller';
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
@@ -43,6 +43,7 @@ import { migrateSaveKeys } from './game/save-migration';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
 import type { GameState } from './rules/types';
+import type { BattleEndInfo } from './scenes/battle';
 import {
   type BattleOptions,
   type BattleProbe,
@@ -54,9 +55,22 @@ import { contentAndRules, openSave } from './scenes/battle-deps';
 import { firstRunBattle, newRunState, runOver, sceneFor } from './scenes/flow';
 import { createRunScene } from './scenes/run';
 import { createTitleScene } from './scenes/title';
+import {
+  battleKey,
+  createGameReporter,
+  dailyKey,
+  installStormwatch,
+  isFatal,
+  usingFakeHub,
+} from './stormwatch';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
 migrateSaveKeys();
+
+// Stormwatch (D-028): built before anything reads the URL, so a sign-in's `#sw_session` /
+// `#sw_error` leaves the address bar first (awaited before createGame). The no-op client while
+// the hub URL is null.
+const stormwatch = installStormwatch();
 
 // Offline play once loaded, in production builds only (game/offline/register.ts).
 void registerOffline();
@@ -68,7 +82,11 @@ async function main(root: HTMLElement): Promise<void> {
   // Before createGame: the unsupported screen it may show is restyled by this sheet.
   ensureShellStyles(document);
 
-  const ctx = await createGame(engineOptions(root, { forceUnsupported: routes.noGpu }));
+  await stormwatch;
+  const ctx = await createGame(
+    // Stormwatch's failures never show the crash card (stormwatch/fatal.ts).
+    engineOptions(root, { forceUnsupported: routes.noGpu, crash: { isFatal } }),
+  );
   // No WebGPU (no API, adapter or device): the game's screen replaces the engine's (game/boot).
   if (!ctx) {
     dropBootShell();
@@ -85,6 +103,37 @@ async function main(root: HTMLElement): Promise<void> {
   const bot = import.meta.env.DEV && new URLSearchParams(location.search).get('bot') === '1';
   // Dev runs (situations, bots) never touch the player's run slot.
   const slot = () => (routes.situation || bot ? null : openSave());
+  // What Stormwatch is told (D-028): null while it is off, and for dev runs (dev scenes,
+  // situations, bots), which never report; a bot reports only to the dev fake hub (e2e). The
+  // tutorial's battle and the sandbox don't report either.
+  const devRun = !!routes.scene || !!routes.situation || (bot && !usingFakeHub());
+  const report = devRun ? null : createGameReporter(loadContent());
+  const reportBattle = (s: GameState, info: BattleEndInfo) => {
+    const b = s.battle;
+    if (!report || !b) return;
+    if (info.daily) {
+      if (b.mapId === SANDBOX_MAP) return;
+      const { date, attempt } = info.daily;
+      report.battleEnded({
+        key: dailyKey(date, attempt),
+        battle: b,
+        run: null,
+        playSeconds: info.playSeconds,
+        dailyDate: date,
+      });
+      return;
+    }
+    if (!s.run) return;
+    if (!info.tutorial && b.mapId !== SANDBOX_MAP) {
+      report.battleEnded({
+        key: battleKey(s.run, b),
+        battle: b,
+        run: s.run,
+        playSeconds: info.playSeconds,
+      });
+    }
+    if (runOver(s)) report.runEnded(s.run);
+  };
   let probe: BattleProbe | null = null;
   let runProbe: { state(): GameState } | null = null;
 
@@ -95,6 +144,7 @@ async function main(root: HTMLElement): Promise<void> {
       situation: routes.situation,
       bot,
       ...extra,
+      ...(report ? { onEnded: reportBattle } : {}),
       onExit: (to) => {
         if (to.kind === 'title') void toTitle();
         // A run's battle is over: its reward, or the run's end, on the run scene.
@@ -144,13 +194,17 @@ async function main(root: HTMLElement): Promise<void> {
     // A first-timer goes straight into the battle that teaches (clarity, critic C4): the region
     // map means nothing before one battle is played. It opens once the tutorial has been finished.
     // Bot runs (dev) keep the map.
+    // The run this one replaces (Stormwatch: abandoned after a battle won counts as lost).
+    const previous = report && save ? (resume(save)?.run ?? null) : null;
     const store = openTutorialStore();
     if (!bot && store && !loadProgress(store).finished) {
       const first = firstRunBattle(rules, seed);
+      if (first.run) report?.runBegun(first.run, previous);
       if (save) writeSave(save, first);
       return battle({ start: first });
     }
     const state = newRunState(rules, seed);
+    if (state.run) report?.runBegun(state.run, previous);
     if (save) writeSave(save, state);
     return toRun(state);
   };

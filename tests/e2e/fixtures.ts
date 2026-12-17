@@ -6,9 +6,13 @@
  *   - asks for anything off the test server's own origin (CLAUDE.md: no runtime network calls;
  *     the Stormwatch hub ships null, D-006). Such a request is aborted, so it never reaches
  *     the network either.
+ * And one stub: the Stormwatch hub's origin is answered by a local fake for every spec (`hub`
+ * lists what reached it). It is not a foreign request, so a build with the hub on never touches
+ * the real hub from e2e; while the URL is null nothing should reach it (stormwatch.spec.ts).
  * Specs import `test` and `expect` from this file.
  */
-import { test as base, type Page } from '@playwright/test';
+import { test as base, type Page, type Route } from '@playwright/test';
+import { STORMWATCH_HUB_URL } from '../../src/stormwatch/config';
 
 export * from '@playwright/test';
 
@@ -24,7 +28,39 @@ export function allowErrors(page: Page, ...substrings: string[]): void {
 const LOCAL_SCHEMES = new Set(['data:', 'blob:', 'about:']);
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-export const test = base.extend<{ guards: undefined; foreign: string[] }>({
+/** The hub e2e stubs: the configured one, else the staging hub it will be (hub.md). */
+export const HUB_ORIGIN = new URL(STORMWATCH_HUB_URL ?? 'https://opulent-cat-636.convex.site')
+  .origin;
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, content-type, x-player-key',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+};
+
+/** The fake hub: accepts events, knows no session, has nothing pending. */
+async function answerHub(route: Route): Promise<void> {
+  const req = route.request();
+  const path = new URL(req.url()).pathname;
+  const json = (status: number, body: unknown) =>
+    route.fulfill({
+      status,
+      headers: CORS,
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    });
+  if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+  if (path === '/v1/events') {
+    const events = (req.postDataJSON() as { events?: unknown[] } | null)?.events ?? [];
+    return json(200, { results: events.map(() => ({ status: 'accepted' })), grants: [] });
+  }
+  if (path === '/v1/me') return json(401, { error: 'unauthorized' });
+  if (path === '/v1/unlink') return json(200, { ok: true });
+  if (/^\/v1\/players\/[^/]+\/pending$/.test(path)) return json(200, { grants: [] });
+  return json(404, { error: 'not_found' });
+}
+
+export const test = base.extend<{ guards: undefined; foreign: string[]; hub: string[] }>({
   foreign: [
     async ({ context }, use) => {
       const heard: string[] = [];
@@ -37,6 +73,23 @@ export const test = base.extend<{ guards: undefined; foreign: string[] }>({
       );
       await use(heard);
       if (heard.length > 0) throw new Error(`Foreign requests:\n  ${heard.join('\n  ')}`);
+    },
+    { auto: true },
+  ],
+  // Registered after `foreign`, so it answers the hub's origin first (Playwright tries the
+  // newest route first).
+  hub: [
+    async ({ context, foreign }, use) => {
+      void foreign;
+      const heard: string[] = [];
+      await context.route(
+        (url) => url.origin === HUB_ORIGIN,
+        (route) => {
+          heard.push(`${route.request().method()} ${route.request().url()}`);
+          return answerHub(route);
+        },
+      );
+      await use(heard);
     },
     { auto: true },
   ],

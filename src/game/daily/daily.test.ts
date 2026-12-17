@@ -293,6 +293,9 @@ describe('stormwatch hook', () => {
       turns: 5,
       houses_lost: 2,
       glass_left: 5,
+      kills: 6,
+      wrights_down: 0,
+      play_seconds: 0,
       daily: true,
       daily_date: '2026-12-15',
     });

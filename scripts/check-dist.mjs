@@ -46,10 +46,27 @@ const FORBIDDEN_TEXT = [
   [/__APP_(?:VERSION|COMMIT)__/g, 'a build-time global left unreplaced'],
   [/fonts\.(?:googleapis|gstatic)\.com/g, 'a font fetched from the network'],
   [/\bsw_hub\b/g, 'the dev-only Stormwatch hub override'],
+  // The local fake hub (src/stormwatch/fake.ts, `?sw=fake`) is dev-only: none of its flags,
+  // its stored state or its default name may ship.
+  [
+    /\bsw_(?:linked|pending|name|fail|ended|unlink_fail)\b|sw-fake|\bStormchaser\b/g,
+    'the dev-only fake Stormwatch hub',
+  ],
   // The shipped game reads no query at all: every route (`?scene=title-art`, `?bot=1`, `?seed=`,
   // `?situation=`, a dev scene's own `?keep`/`?fixture`) is dev-only, whatever form reads it.
   [/\blocation\.search\b|\bURLSearchParams\b/g, 'a page query read (every route is dev-only)'],
   [/["'`]dev:[a-z][\w-]*["'`]/g, 'a dev scene name (src/scenes/dev/)'],
+];
+
+/**
+ * The engine's own Stormwatch client reads no page query, but builds the hub sign-in query and
+ * reads the sign-in's `#sw_session` / `#sw_error` hash with URLSearchParams. The bundler keeps
+ * that client in the engine chunk even while the hub URL is null (it is never called then), and
+ * needs it when on. These exact uses are masked before the query check; any other still fails.
+ */
+const ENGINE_HUB_PARAMS = [
+  /\bnew URLSearchParams\(\{game_id:/g,
+  /([\w$]+)=new URLSearchParams\([\w$]+\),[\w$]+=\1\.get\(`sw_session`\)/g,
 ];
 
 /** Absolute addresses in the bundle. XML namespaces are names, never fetched. */
@@ -168,8 +185,11 @@ for (const file of files) {
     scripts++;
     if (versionText.test(text)) hasVersion = true;
   }
+  let scan = text;
+  for (const re of ENGINE_HUB_PARAMS)
+    scan = scan.replace(re, (m) => m.replace('URLSearchParams', 'HubParams'));
   for (const [re, what] of FORBIDDEN_TEXT) {
-    const found = new Set(text.match(re) ?? []);
+    const found = new Set(scan.match(re) ?? []);
     for (const hit of found) problems.push(`${rel}: ${what} (${hit})`);
   }
   if (rel === 'index.html') {

@@ -27,7 +27,6 @@ import {
   dailyResult,
   type GlassTrack,
   recordResult,
-  reportDaily,
   streaks,
   utcDateKey,
 } from '../game/daily';
@@ -112,12 +111,28 @@ export interface BattleOptions {
    * Leave the battle. `run` carries a run's state once its battle is over (the run scene shows
    * the reward or the run's end); `restart` plays the same battle anew (a situation, the daily).
    */
+  /**
+   * The battle is over (won or lost), once, as its result shows: Stormwatch's report (main.ts,
+   * D-028). Not called for situations or bots unless the caller passes it; `tutorial` says the
+   * battle taught (Millrace's first play), `daily` names the squall and its attempt.
+   */
+  onEnded?(state: GameState, info: BattleEndInfo): void;
   onExit?(
     to:
       | { kind: 'title' }
       | { kind: 'run'; state: GameState }
       | { kind: 'restart'; state: GameState },
   ): void;
+}
+
+/** What `BattleOptions.onEnded` is told besides the final state. */
+export interface BattleEndInfo {
+  /** Seconds the battle was played on this page, paused time left out. */
+  playSeconds: number;
+  /** The battle taught (the tutorial was not yet finished when it began). */
+  tutorial: boolean;
+  /** The Daily Squall: its UTC date and which attempt on that date (1 on the first). */
+  daily: { date: string; attempt: number } | null;
 }
 
 /** What the dev probe (`window.__sw.battle`) can see and do. Plain reads; dev only. */
@@ -346,6 +361,10 @@ export function createBattleScene(
   let pendingFrameMark: number | null = null;
   let lastRenderAt = 0;
   let playSeconds = 0;
+  /** Unpaused seconds since the battle began on this page (Stormwatch's `play_seconds`). */
+  let liveSeconds = 0;
+  /** The battle began with the tutorial still to teach. */
+  let taught = false;
   /** The Drowned-act playback speed: the HUD saves it; read once at battle start (D-021). */
   let drownedSpeed: 1 | 2 = 1;
   /** Millrace's teaching (null off it, in bot runs, situations and the daily). */
@@ -898,6 +917,11 @@ export function createBattleScene(
     if (ended) return;
     ended = true;
     if (daily) return dailyOver(s);
+    try {
+      opts.onEnded?.(s, { playSeconds: liveSeconds, tutorial: taught, daily: null });
+    } catch {
+      // A report never stops the battle's end.
+    }
     const won = s.battle!.phase === 'won';
     // A run's battle: the rules have already settled it into the run (reward, lost or won, and
     // the save holds that), so Continue opens the run scene on it.
@@ -919,9 +943,9 @@ export function createBattleScene(
   }
 
   /**
-   * The squall is over: record it (best per date, PD-D3), report it (inert while the Stormwatch
-   * hub is null), and show the daily card on the HUD's result panel. Continue goes to the title;
-   * the card's second button plays the same squall again.
+   * The squall is over: record it (best per date, PD-D3), report it (`onEnded`: Stormwatch,
+   * inert while the hub is null), and show the daily card on the HUD's result panel. Continue
+   * goes to the title; the card's second button plays the same squall again.
    */
   function dailyOver(s: GameState) {
     if (!daily || !s.battle) return;
@@ -929,8 +953,16 @@ export function createBattleScene(
     const result = dailyResult(daily, s.battle, track?.losses() ?? []);
     dailySave ??= openDailySave();
     const record = dailySave ? recordResult(dailySave, result) : null;
-    reportDaily(result, null);
     const day = record?.days[result.date];
+    try {
+      opts.onEnded?.(s, {
+        playSeconds: liveSeconds,
+        tutorial: false,
+        daily: { date: result.date, attempt: day?.attempts ?? 1 },
+      });
+    } catch {
+      // A report never stops the battle's end.
+    }
     const dw = words?.daily;
     onward = { kind: 'title' };
     const panel = doc.querySelector<HTMLElement>('.sw-result');
@@ -1047,6 +1079,8 @@ export function createBattleScene(
           store ? { progress: loadProgress(store), onProgress: (p) => saveProgress(store, p) } : {},
         );
       }
+      taught = tutorial !== null && !tutorial.finished;
+      liveSeconds = 0;
       render = DEPS.createRender(ctx);
       fx = DEPS.createFx(ctx, render);
       audio = DEPS.createAudio(ctx);
@@ -1095,6 +1129,7 @@ export function createBattleScene(
         dispatch(a);
       }
       if (!paused) {
+        liveSeconds += dt;
         const step = dt * (fastPlayback ? DROWNED_PACE * drownedSpeed : 1);
         if (queue.busy) playSeconds += dt;
         queue.update(step);

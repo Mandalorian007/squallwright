@@ -132,3 +132,48 @@ Everything network-related lives in `src/stormwatch/`.
 - the purity allowlist in `rules.test.ts`;
 - tests in the style of `new-games.test.ts`: registered hidden, lint clean, a real event accepted, forged events flagged, each rule threshold through `earnedBy`;
 - `npm run check` green.
+
+## Log — hub1
+
+**Landed (branch `ws/hub1`).** The game side of Stormwatch, no UI:
+- `src/stormwatch/config.ts`: `STORMWATCH_HUB_URL = null` (unchanged), `STORMWATCH_GAME_ID = 'squallwright'`; `config.test.ts` is the tripwire pinning both.
+- `noop.ts` (frozen no-op client), `real.ts` (engine `createStormwatch` + `createEvents`), `fake.ts` (dev `?sw=fake`), `payload.ts` (pure clamped builders), `reporter.ts` (once-each-way, persisted at `thunderclap:squallwright:sw-report`), `fatal.ts` (crash-card filter), `index.ts` (install/seam). Unit tests for each.
+- `src/game/daily/stormwatch.ts` now builds its payload with `battleEndedPayload` (adds `kills`, `wrights_down`, `play_seconds`); `reportDaily` keeps its signature and stays inert. In the game the daily is reported by the reporter, not `reportDaily`.
+- Wiring: `main.ts` awaits `installStormwatch()` before `createGame`, passes `crash: { isFatal }`, builds the reporter (null while off), calls `runBegun` in `newRun` (with the replaced save, so an abandoned run after ≥1 battle won goes out as `run_ended` lost), and handles a new optional `BattleOptions.onEnded(state, { playSeconds, tutorial, daily })` from `scenes/battle.ts` (called once in `battleOver` and in `dailyOver`; `playSeconds` counts unpaused time on the page).
+- Nothing is reported from dev scenes, situations, the sandbox map or the tutorial's battle. Bots report only to the fake hub (so e2e can see the contract). Rules never import stormwatch (check-boundaries green).
+- `scripts/check-dist.mjs`: also forbids the fake's markers (`sw_linked|sw_pending|sw_name|sw_fail|sw_ended|sw_unlink_fail`, `sw-fake`, `Stormchaser`). It masks exactly two `URLSearchParams` uses inside the engine's own hub client: the sign-in query `{game_id:…}` and the `#sw_session` hash read. Any other use still fails.
+- e2e: `tests/e2e/fixtures.ts` has an auto `hub` fixture that answers the hub origin (`HUB_ORIGIN`, the staging URL while null) for every spec and lists what reached it. `/v1/events` is accepted, `/v1/me` returns 401, pending returns `[]`, `/v1/unlink` returns ok, and CORS is handled. `tests/e2e/stormwatch.spec.ts` checks two things. First, the preview build makes zero hub requests and zero foreign requests from title to battle. Second, the dev fake emits exactly `run_begun {}` then one daily `battle_ended` with the contract's keys.
+
+**Seam for the UI lane (hubui).** Import from `src/stormwatch` (index.ts) only:
+```ts
+installStormwatch(): Promise<StormwatchClient>   // main.ts only; awaited before createGame
+getStormwatch(): StormwatchClient                // the installed client (noop until then)
+usingFakeHub(): boolean
+createGameReporter(content, client?): Reporter | null
+isFatal(reason, info: CrashCheck): boolean; isStormwatchFailure(reason): boolean
+battleKey(run, battle): string; dailyKey(date, attempt): string; abandoned(run): boolean
+// types: StormwatchClient, BootResult, Grant, Reporter
+```
+The UI reads `getStormwatch()`. It hides every Discord control while `!enabled`, awaits `boot()` (memoized), and subscribes with `onGrants`. `onGrants` also passes `xp` grants, so the UI must keep them silent. The fake records into `window.__swFake.events()` / `.state()` (dev only) and supports the flags `sw_linked`, `sw_pending`, `sw_name`, `sw_fail`, `sw_ended` and `sw_unlink_fail`. Its sign-in round trip uses `#sw_session=fake-session` or `#sw_error=<code>`.
+
+**Region and boss ids (the manifest validates them exactly).** These are pinned by `payload.test.ts` against `regions.json` and the boss unit on each `bossMap`. They are also exported as `REGION_BOSSES`.
+
+| region | bossMap | boss sent | battle kind |
+|---|---|---|---|
+| reedwater | mill-dam | dredger | boss |
+| gale-cliffs | blowhole | anchor | boss |
+| rime-fens | still-pool | singer (×3 on the map) | boss |
+| drowned-bay | the-eye | maelstrom (the Engine phase is still sent as maelstrom) | final |
+
+A `boss` is sent only on a boss or final battle, and only together with `region`. `daily`/`daily_date` are sent only for a real `YYYY-MM-DD` daily date. Daily maps send their region and never a boss.
+
+**Verified:** `pnpm check` (90 files / 896 tests); `pnpm build` passes check-dist with "Stormwatch is off". The stormwatch e2e spec passes (2/2). Smoke, offline and runwire pass with the new hub fixture (23/23). The real client was tested against an injected fetch, storage and page for these cases: sign-in success with claimed grants, a sign-in error, a 401 that ends the link, a live earlier link, unlink failure then success, pending on success and failure, and the events flush with `onGrants`.
+
+**Assumed (not verified against the live hub):** the reply shapes, taken from the engine's types (`/v1/events` `{results, grants}`, `/v1/me` `{account:{name}, wardrobe}`); claimed grants are matched by `grant_id` in `me().wardrobe`; the grant ids and titles in `fake.ts` mirror the manifest as written in this file.
+
+**Open issues:**
+- With the URL null, the engine's hub client code still ships in the `engine` chunk. Rolldown's `engine` advanced-chunk group keeps its exports even though `real.ts` is tree-shaken. It is dead code that is never called: the preview e2e shows zero requests. A gated `import('./real')` did not help, because it still emitted a chunk. The fix would be a Vite `define` switch in `vite.config.ts`, which this lane does not own.
+- A daily is keyed by its attempt number (`daily|date|attempt`), so each replay of the squall is its own `battle_ended`. The hub's daily achievement is once-only anyway.
+- A run's `play_seconds` is the sum of the reported battles' unpaused seconds. Map and reward screens are not counted, so a won run needs about 10 minutes of battle time to pass the hub's 600 s floor.
+
+**Requests:** none blocking. Optional: a `define`-based off switch in vite.config.ts so the null build drops the engine hub client.
