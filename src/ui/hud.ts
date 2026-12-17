@@ -905,6 +905,21 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       handles.push(layout.add(els[name], { place: p.place, order: p.order, id: `hud-${name}` }));
     }
   });
+  // One-shot animations drop their trigger once played (polish1). The layout re-parents a widget
+  // when the form factor changes (a phone rotated), and a re-inserted node restarts any CSS
+  // animation its attributes still ask for: the Almanac flipped again on every rotation, and the
+  // layout measured it mid-flip (its rotateY box) and reported it overflowing its region.
+  const ONE_SHOT: Readonly<Record<string, string>> = {
+    'sw-flip': 'data-flip',
+    'sw-crack': 'data-lost',
+    'sw-gain': 'data-gain',
+  };
+  const endOneShot = (e: AnimationEvent) => {
+    const a = ONE_SHOT[e.animationName];
+    if (a && e.target instanceof Element) e.target.removeAttribute(a);
+  };
+  almanac.addEventListener('animationend', endOneShot);
+  glass.addEventListener('animationend', endOneShot);
   const offLayout = layout.onChange(() => {
     placeFloats();
     render(); // the form factor decides where the forecast shows
