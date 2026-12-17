@@ -205,7 +205,7 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     const loss = (id: string) => plate(id).querySelector<HTMLElement>('.sw-hp__loss')!;
     expect(tag('osric').hidden).toBe(true);
     expect(tag('d1').hidden).toBe(false);
-    expect(loss('d1').textContent).toBe('\u22122');
+    expect(loss('d1').dataset.t).toBe('\u22122');
     expect(plate('d1').dataset.loss).toBe('-2');
     expect(tag('d2').hidden).toBe(false);
     expect(loss('d2').querySelector('em')).not.toBeNull();
@@ -226,7 +226,7 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     const plate = (id: string) => h.host.querySelector<HTMLElement>(`.sw-hp[data-unit="${id}"]`)!;
     const name = (id: string) => plate(id).querySelector<HTMLElement>('.sw-hp__name')!;
     expect(name('osric').hidden).toBe(false);
-    expect(name('osric').textContent).toBe('Osric');
+    expect(name('osric').dataset.t).toBe('Osric');
     expect(name('wren').hidden).toBe(true);
     expect(name('hesper').hidden).toBe(true);
     for (const id of ['wren', 'osric', 'hesper'] as const)
@@ -234,6 +234,6 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     h.picked = 'hesper';
     h.frame(units, RECT, false);
     expect(name('osric').hidden).toBe(true);
-    expect(name('hesper').textContent).toBe('Hesper');
+    expect(name('hesper').dataset.t).toBe('Hesper');
   });
 });

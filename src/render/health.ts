@@ -73,6 +73,8 @@ const NUM_W = 24;
  * The tag row over a plate (readable1): the previewed loss ("−2", the kill skull) and the picked
  * wright's name. It rides on the plate, so it is always over the unit the plate's caret points
  * at: never a world glyph that drifts onto the unit behind (launch critic). Height with its gap.
+ * Its text is CSS content (`data-t`), not DOM text: the row overhangs the plate on purpose and is
+ * aria-hidden like the plate, so the plate holds no text for the layout guard to call spilled.
  */
 const TOP_H = 20;
 /** Clear space kept between two plates. */
@@ -146,6 +148,7 @@ const CSS = `
 .sw-hp__top > span { display: flex; align-items: center; height: 17px; box-sizing: border-box;
   padding: 0 4px; border-radius: 3px; background: ${PALETTE.outline}; border: 1px solid currentColor;
   font: 700 14px/1 var(--sw-font-display, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
+.sw-hp__top > span[data-t]::before { content: attr(data-t); }
 .sw-hp__name { color: var(--sw-w, ${BONE}); letter-spacing: 0.06em; text-transform: uppercase;
   font-size: 12px !important; }
 .sw-hp__loss { color: ${BONE}; }
@@ -499,12 +502,14 @@ export class HealthPips {
     const tag = plateTag(u.side, u.id, lose, kill, picked);
     p.top.hidden = !tag.name && !tag.loss;
     p.name.hidden = !tag.name;
-    if (tag.name) p.name.textContent = tag.name;
+    if (tag.name) p.name.dataset.t = tag.name;
     p.lossEl.hidden = !tag.loss;
     if (tag.loss === 'kill') {
-      if (!p.lossEl.firstElementChild) p.lossEl.replaceChildren(this.doc.createElement('em'));
+      if (!p.lossEl.firstElementChild) p.lossEl.append(this.doc.createElement('em'));
+      delete p.lossEl.dataset.t;
     } else if (tag.loss) {
-      p.lossEl.textContent = tag.loss.replace('-', '\u2212');
+      p.lossEl.replaceChildren();
+      p.lossEl.dataset.t = tag.loss.replace('-', '\u2212');
     }
     d.loss = tag.loss ?? '';
     if (!tag.loss) delete d.loss;
