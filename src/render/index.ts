@@ -484,6 +484,11 @@ export function createRender(ctx: SwCtx): BoardView {
     }
     // Tiles: each column from the sea (chasms: a lid at land height) to its solid top.
     let tileT = Infinity;
+    // The nearest lit tile whose top the ray crosses, even behind a rock, hill or house in front
+    // of it (launch1: the-cut's deploy put a lit move tile behind a rock and a wright).
+    let litT = Infinity;
+    let lx = -1;
+    let ly = -1;
     for (let y = 0; y < model.h; y++) {
       for (let x = 0; x < model.w; x++) {
         const tile = model.tile(x, y)!;
@@ -497,6 +502,16 @@ export function createRender(ctx: SwCtx): BoardView {
           tileT = t;
           hx = x;
           hy = y;
+        }
+        if (selection && t >= 0 && t < litT && isLegal(x, y)) {
+          // Its top face only: a ray that enters a lit column through its side missed the tile.
+          const r = cam.ray;
+          const at = r.origin[1]! + r.dir[1]! * t;
+          if (Math.abs(at - top) < 0.02) {
+            litT = t;
+            lx = x;
+            ly = y;
+          }
         }
       }
     }
@@ -515,6 +530,17 @@ export function createRender(ctx: SwCtx): BoardView {
     // C1): the tap was aimed at the tile, and a tall wright must never swallow it. `asPick`
     // still names the unit standing on that tile, if there is one.
     if (hx >= 0 && selection && isLegal(hx, hy)) return asPick(hx, hy);
+    // The same for a lit tile hidden behind terrain (the ray entered a rock, hill or house
+    // through its side, not a tile's top): the lit tile was what the tap meant.
+    if (lx >= 0 && hx >= 0 && (lx !== hx || ly !== hy)) {
+      const r = cam.ray;
+      const atY = r.origin[1]! + r.dir[1]! * tileT;
+      const front = solidTop(
+        model.tile(hx, hy)!.kind,
+        see >= 0.5 || occl.tileFade[hy * model.w + hx]! > 0.5,
+      );
+      if (Math.abs(atY - front) >= 0.02) return asPick(lx, ly);
+    }
     // The selected wright's own model never swallows a tap on the inner part of a tile behind
     // it (ux10, critic9 P2: a tap on the tile above Osric hit his model and put him down).
     if (
