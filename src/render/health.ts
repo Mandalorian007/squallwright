@@ -14,7 +14,7 @@
  * pooled; a still frame writes nothing to the DOM and allocates nothing. The layer and
  * everything in it take no pointer input.
  */
-import { PALETTE } from '../game/palette';
+import { PALETTE, WRIGHT_PALETTE } from '../game/palette';
 import type { Preview, Unit, UnitId } from '../rules/types';
 import type { UnitView } from './model';
 
@@ -67,9 +67,16 @@ const PAD = 2;
 const BORDER = 1;
 /** The caret under a plate that points at its unit's head. */
 const CARET = 4;
-/** The number box beside a boss's plate, and the kill cross, CSS px wide (with their gap). */
+/** The number box beside a boss's plate, CSS px wide (with its gap). */
 const NUM_W = 24;
-const CROSS_W = 14;
+/**
+ * The tag row over a plate (readable1): the previewed loss ("−2", the kill skull) and the picked
+ * wright's name. It rides on the plate, so it is always over the unit the plate's caret points
+ * at: never a world glyph that drifts onto the unit behind (launch critic). Height with its gap.
+ * Its text is CSS content (`data-t`), not DOM text: the row overhangs the plate on purpose and is
+ * aria-hidden like the plate, so the plate holds no text for the layout guard to call spilled.
+ */
+const TOP_H = 20;
 /** Clear space kept between two plates. */
 const CLEAR = 2;
 
@@ -82,6 +89,30 @@ export function plateSize(max: number): [number, number] {
   const ph = dense ? DENSE_H : PIP_H;
   const edge = 2 * (PAD + BORDER);
   return [cols * pw + (cols - 1) * PIP_GAP + edge, rows * ph + (rows - 1) * PIP_GAP + edge];
+}
+
+/** The kill skull (assets.ts's glyph9 pixels), as a CSS mask: bone where '#'. */
+const SKULL = ['.#####.', '#######', '#..#..#', '#..#..#', '###.###', '.#####.', '.#.#.#.'];
+const SKULL_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'>${SKULL.map(
+    (row, y) =>
+      [...row]
+        .map((c, x) => (c === '#' ? `<rect x='${x}' y='${y}' width='1' height='1'/>` : ''))
+        .join(''),
+  ).join('')}</svg>`,
+)}")`;
+
+/** What a plate's tag row says over a unit: its previewed loss, and a picked wright's name. */
+export function plateTag(
+  side: 'wright' | 'drowned',
+  id: string,
+  lose: number,
+  kill: boolean,
+  picked: boolean,
+): { name: string | null; loss: 'kill' | `-${number}` | null } {
+  const name = picked && side === 'wright' ? id.charAt(0).toUpperCase() + id.slice(1) : null;
+  const loss = kill ? 'kill' : lose > 0 ? (`-${lose}` as const) : null;
+  return { name, loss };
 }
 
 const STYLE_ID = 'sw-health-styles';
@@ -110,13 +141,20 @@ const CSS = `
   padding: 0 3px; border-radius: 3px; background: ${PALETTE.outline}d9; color: ${BONE};
   font: 700 13px/15px var(--sw-font-display, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
 .sw-hp b[hidden] { display: none; }
-.sw-hp[data-kill]::after { content: ''; position: absolute; left: 100%; top: 50%; width: 12px; height: 12px;
-  margin-left: 2px; transform: translateY(-50%); border-radius: 3px; border: 1px solid ${BONE};
-  box-sizing: border-box;
-  background:
-    linear-gradient(45deg, transparent 43%, ${BONE} 43% 57%, transparent 57%),
-    linear-gradient(-45deg, transparent 43%, ${BONE} 43% 57%, transparent 57%),
-    ${PALETTE.outline}; }
+.sw-hp[data-side="wright"] { box-shadow: inset 0 -2px 0 var(--sw-w, ${BONE}); }
+.sw-hp__top { position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%);
+  display: flex; gap: 3px; align-items: stretch; white-space: nowrap; }
+.sw-hp__top[hidden], .sw-hp__top > [hidden] { display: none; }
+.sw-hp__top > span { display: flex; align-items: center; height: 17px; box-sizing: border-box;
+  padding: 0 4px; border-radius: 3px; background: ${PALETTE.outline}; border: 1px solid currentColor;
+  font: 700 14px/1 var(--sw-font-display, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
+.sw-hp__top > span[data-t]::before { content: attr(data-t); }
+.sw-hp__name { color: var(--sw-w, ${BONE}); letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: 12px !important; }
+.sw-hp__loss { color: ${BONE}; }
+.sw-hp[data-side="wright"] .sw-hp__loss { color: ${PALETTE.signal}; }
+.sw-hp__loss em { display: block; width: 11px; height: 11px; background: currentColor;
+  -webkit-mask: ${SKULL_MASK} center / contain no-repeat; mask: ${SKULL_MASK} center / contain no-repeat; }
 @media (prefers-reduced-motion: reduce) { .sw-hp i[data-s="lose"] { animation: none; } }
 `;
 
@@ -139,6 +177,10 @@ interface Typed {
 interface Plate {
   el: HTMLElement;
   num: HTMLElement;
+  top: HTMLElement;
+  name: HTMLElement;
+  lossEl: HTMLElement;
+  picked: boolean;
   pips: HTMLElement[];
   typed: Typed | null;
   /** What the plate last showed: written again only when one of these changes. */
@@ -159,7 +201,7 @@ interface Plate {
   ay: number;
   x: number;
   y: number;
-  /** Outer size (from the pip count) and the extra width the number and cross take. */
+  /** Outer size (from the pip count, plus the tag row when shown) and the number's width. */
   w: number;
   h: number;
   left: number;
@@ -196,6 +238,8 @@ export class HealthPips {
   private readonly scr = { px: 0, py: 0 };
   /** Plate indices in placing order (nearest the camera first), reused. */
   private order = new Int32Array(16);
+  /** The picked wright: her plate names her (readable1). */
+  picked: UnitId | null = null;
 
   /**
    * `parent` is the overlay layer the plates live in (the layer goes in first, under the HUD).
@@ -262,7 +306,8 @@ export class HealthPips {
         p.hp !== u.hp ||
         p.max !== u.maxHp ||
         p.lose !== lose ||
-        p.kill !== l.kill
+        p.kill !== l.kill ||
+        p.picked !== (u.id === this.picked)
       ) {
         this.fill(p, u, lose, l.kill);
       }
@@ -366,11 +411,23 @@ export class HealthPips {
     el.hidden = true;
     const num = this.doc.createElement('b');
     num.hidden = true;
-    el.append(num);
+    const top = this.doc.createElement('div');
+    top.className = 'sw-hp__top';
+    top.hidden = true;
+    const name = this.doc.createElement('span');
+    name.className = 'sw-hp__name';
+    const lossEl = this.doc.createElement('span');
+    lossEl.className = 'sw-hp__loss';
+    top.append(name, lossEl);
+    el.append(num, top);
     this.host.append(el);
     return {
       el,
       num,
+      top,
+      name,
+      lossEl,
+      picked: false,
       pips: [],
       typed: typedOf(el),
       id: '',
@@ -439,7 +496,26 @@ export class HealthPips {
     p.w = w;
     p.h = h;
     p.left = max > ROW ? NUM_W : 0;
-    p.right = kill ? CROSS_W : 0;
+    p.right = 0;
+    // The tag row: the previewed loss over its own unit, and the picked wright's name.
+    const picked = u.id === this.picked;
+    const tag = plateTag(u.side, u.id, lose, kill, picked);
+    p.top.hidden = !tag.name && !tag.loss;
+    p.name.hidden = !tag.name;
+    if (tag.name) p.name.dataset.t = tag.name;
+    p.lossEl.hidden = !tag.loss;
+    if (tag.loss === 'kill') {
+      if (!p.lossEl.firstElementChild) p.lossEl.append(this.doc.createElement('em'));
+      delete p.lossEl.dataset.t;
+    } else if (tag.loss) {
+      p.lossEl.replaceChildren();
+      p.lossEl.dataset.t = tag.loss.replace('-', '\u2212');
+    }
+    d.loss = tag.loss ?? '';
+    if (!tag.loss) delete d.loss;
+    if (u.side === 'wright') p.el.style.setProperty('--sw-w', WRIGHT_COLOURS[u.id] ?? BONE);
+    if (!p.top.hidden) p.h += TOP_H;
+    p.picked = picked;
     p.id = u.id;
     p.hp = u.hp;
     p.max = max;
@@ -447,6 +523,8 @@ export class HealthPips {
     p.kill = kill;
   }
 }
+
+const WRIGHT_COLOURS: Readonly<Record<string, string>> = WRIGHT_PALETTE;
 
 function flag(d: DOMStringMap, name: string, on: boolean): void {
   if (on) d[name] = '';

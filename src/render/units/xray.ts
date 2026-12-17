@@ -52,8 +52,24 @@ export const XRAY_INSTANCE_FLOATS = STRIDE * 4;
 export const XRAY_VERTEX_FLOATS = 4;
 /** How far the rim grows past the model, in CSS px. */
 const RIM_PX = 2;
+/** How far the Drowned's keyline grows past the model, in CSS px (readable1). */
+const KEYLINE_PX = 1.5;
 
-export const XRAY_WGSL = /* wgsl */ `
+/**
+ * Which pass this is. `xray`: units hidden behind something, as above. `keyline` (readable1):
+ * the same rim around a Drowned standing in the open, so a dark shell on dark water still has
+ * an edge. Its depth test is `less` (nothing nearer than the unit's box), its fill draws no
+ * colour (it only cuts the mask), and its tone is a dim bone: a matte line, never a light.
+ */
+export type XrayMode = 'xray' | 'keyline';
+
+/** The keyline's tone: bone pulled toward the outline, so it reads as an edge, not a glow. */
+export const KEYLINE_HEX = '#8f8a76';
+
+export const XRAY_WGSL = xrayWgsl(RIM_PX);
+
+export function xrayWgsl(rimPx: number): string {
+  return /* wgsl */ `
 ${WGSL_GLOBALS}
 @group(1) @binding(0) var<storage, read> inst: array<vec4f>;
 
@@ -95,7 +111,7 @@ fn place(pos: vec4f, ii: u32, grow: f32) -> VSOut {
 }
 
 @vertex fn vs_rim(@location(0) pos: vec4f, @builtin(instance_index) ii: u32) -> VSOut {
-  return place(pos, ii, ${RIM_PX});
+  return place(pos, ii, ${rimPx});
 }
 @vertex fn vs_fill(@location(0) pos: vec4f, @builtin(instance_index) ii: u32) -> VSOut {
   return place(pos, ii, 0.0);
@@ -151,6 +167,7 @@ fn shade(in: VSOut, rgb: vec3f, a: f32) -> FragOut {
   return shade(in, vec3f(0.0), 1.0);
 }
 `;
+}
 
 type Stage = 'prime' | 'fill' | 'rim' | 'seal';
 const STAGES: readonly Stage[] = ['prime', 'fill', 'rim', 'seal'];
@@ -177,9 +194,20 @@ const BLENDS: Record<Stage, readonly [GPUBlendState, GPUBlendState | null]> = {
   seal: [{ color: KEEP, alpha: { srcFactor: 'one', dstFactor: 'zero', operation: 'add' } }, null],
 };
 
+/** The keyline's fill only cuts the mask: colour and emissive are left as the scene drew them. */
+const KEYLINE_FILL: readonly [GPUBlendState, GPUBlendState | null] = [
+  { color: KEEP, alpha: { srcFactor: 'zero', dstFactor: 'zero', operation: 'add' } },
+  null,
+];
+
 /** The scene pass's targets for one stage: colour and emissive as `BLENDS`, aux left alone. */
-function stageTargets(renderer: Renderer, aux: number, stage: Stage): GPUColorTargetState[] {
-  const [color, emissive] = BLENDS[stage];
+function stageTargets(
+  renderer: Renderer,
+  aux: number,
+  stage: Stage,
+  mode: XrayMode,
+): GPUColorTargetState[] {
+  const [color, emissive] = mode === 'keyline' && stage === 'fill' ? KEYLINE_FILL : BLENDS[stage];
   return renderer.sceneTargets(undefined, aux).map((t, i) => {
     if (i === 0) return { format: t.format, blend: color };
     if (i === 1)
@@ -257,6 +285,12 @@ export function xrayTone(kind: ModelKind): readonly [number, number, number] {
   return [c[0], c[1], c[2]];
 }
 
+/** The keyline's tone, linear RGB. */
+export function keylineTone(): readonly [number, number, number] {
+  const c = lin4(KEYLINE_HEX);
+  return [c[0], c[1], c[2]];
+}
+
 export interface Xray extends Drawable {
   /** Start a frame: forget last frame's units. */
   begin(): void;
@@ -277,6 +311,7 @@ export function createXray(
   renderer: Renderer,
   kinds: Record<ModelKind, KindSpec>,
   capacity: number,
+  mode: XrayMode = 'xray',
 ): Xray {
   const device = renderer.device;
   const geo = buildXrayGeometry(kinds);
@@ -312,7 +347,11 @@ export function createXray(
     layout,
     entries: [{ binding: 0, resource: { buffer: sbuf } }],
   });
-  const module = createShaderModule(device, XRAY_WGSL, 'units-xray');
+  const module = createShaderModule(
+    device,
+    mode === 'keyline' ? xrayWgsl(KEYLINE_PX) : XRAY_WGSL,
+    `units-${mode}`,
+  );
   const pipelineLayout = device.createPipelineLayout({
     label: 'units-xray',
     bindGroupLayouts: [renderer.globalsLayout, layout],
@@ -324,7 +363,7 @@ export function createXray(
   const ranges: XrayRange[] = [];
   MODEL_KINDS.forEach((k, i) => {
     kindIndex[k] = i;
-    tones.push(xrayTone(k));
+    tones.push(mode === 'keyline' ? keylineTone() : xrayTone(k));
     ranges.push(geo.ranges[k]);
   });
 
@@ -340,7 +379,7 @@ export function createXray(
     if (!pair) {
       const make = (stage: Stage) =>
         device.createRenderPipeline({
-          label: `units-xray-${stage}:${format}:${aux}`,
+          label: `units-${mode}-${stage}:${format}:${aux}`,
           layout: pipelineLayout,
           vertex: {
             module,
@@ -355,11 +394,16 @@ export function createXray(
           fragment: {
             module,
             entryPoint: stage === 'prime' ? 'fs_seal' : `fs_${stage}`,
-            targets: stageTargets(renderer, aux, stage),
+            targets: stageTargets(renderer, aux, stage, mode),
           },
           primitive: { topology: 'triangle-list', cullMode: 'none' },
           // Behind something nearer than the unit's own box: tested, never written.
-          depthStencil: { format, depthWriteEnabled: false, depthCompare: 'greater' },
+          // The keyline: nothing nearer than the unit's box, so it stands in the open.
+          depthStencil: {
+            format,
+            depthWriteEnabled: false,
+            depthCompare: mode === 'keyline' ? 'less' : 'greater',
+          },
         });
       pair = STAGES.map(make);
       row[aux & 3] = pair;

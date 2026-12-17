@@ -40,6 +40,8 @@ const COVER = 0.22;
  * Drowned behind a wright's robe reads as part of her.
  */
 const COVER_UNIT = 0.1;
+/** Screen-u distance under which two wrights stand in one column (a column is √½ across). */
+const SAME_COLUMN = Math.SQRT1_2 / 2;
 /** How far a faded occluder goes: terrain "see" amount, and a model's alpha. */
 export const TERRAIN_FADE = 0.72;
 /** 0.5, not 0.38: a ghost must still read as who it is (critic3: aimed-at units vanished). */
@@ -314,6 +316,11 @@ export class Occlusion {
         if (tx >= ux && ty >= uy && tx < ux + u.size && ty < uy + u.size) continue;
       }
       for (let q = 0; q < 4; q++) o[q] = this.uRect[j * 4 + q]!;
+      // Idle wrights ghost each other only on a real stack, one in the other's screen column
+      // (readable1): side by side they overlap a robe's edge, and ghosting the front one for
+      // that left her all but invisible. A column is 0.71 across; half of it splits the two.
+      if (models === WRIGHTS && Math.abs(o[0]! + o[1]! - t[0]! - t[1]!) / 2 >= SAME_COLUMN)
+        continue;
       if (Occlusion.cover(o, t) >= (self >= 0 ? COVER_UNIT : COVER)) this.unitFade[j] = 1;
     }
   }

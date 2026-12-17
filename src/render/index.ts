@@ -168,8 +168,6 @@ export function createRender(ctx: SwCtx): BoardView {
   overlaysRef = overlays;
   // The Anchor's chain leaves its model's anchor ring on the lane's side (units2 ask 2).
   overlays.chainFrom = (id, dx, dz, out) => units.chainPointToward(id, dx, dz, out);
-  // Preview glyphs stay on screen and clear of the HUD (glyph9): the camera projects them.
-  overlays.toScreen = (x, y, z, out) => cam.toScreen(x, y, z, out);
   const playback = new Playback(model);
   const occl = new Occlusion(model, board);
   terrain.fade = occl.tileFade;
@@ -241,7 +239,6 @@ export function createRender(ctx: SwCtx): BoardView {
         safeRect.width = Math.max(0, cw - inset.left - inset.right);
         safeRect.height = Math.max(0, ch - inset.top - inset.bottom);
         const keep = hudKeepouts(ff, cw, ch, inset) ?? [];
-        overlays.glyphKeep = keep;
         const fr = fitFrame(safeRect, keep, space.w, space.h).rect;
         snug.x = fr.x;
         snug.y = fr.y;
@@ -253,7 +250,6 @@ export function createRender(ctx: SwCtx): BoardView {
       fitRect.width = snug.width;
       fitRect.height = snug.height;
       plateRect = safeRect;
-      overlays.glyphArea = safeRect;
       cam.topBand = 0;
       cam.pitchMax = PITCH_MAX;
       cam.fit(cw, ch, fitRect);
@@ -262,8 +258,6 @@ export function createRender(ctx: SwCtx): BoardView {
     }
     snugKey = -1;
     plateRect = fitRect;
-    overlays.glyphArea = fitRect;
-    overlays.glyphKeep = null;
     const f = ctx.ui.layout.freeRect;
     // A free rect too small to hold a board (layout not resolved yet) means the whole canvas.
     const useFree = f.width >= 120 && f.height >= 120;
@@ -348,10 +342,6 @@ export function createRender(ctx: SwCtx): BoardView {
   };
   // Health pips over every unit's head (readout): a DOM layer under the HUD.
   const headBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
-  // Preview glyphs hang over the same head, past the plate (ux10).
-  const glyphBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
-  overlays.headOf = (u) =>
-    unitBox(u, glyphBox) ? Math.max(0.4, glyphBox.y1 - feetAt(u) - u.lift) : 1;
   const health = new HealthPips(ctx.ui.layers.layout, (u, out) => {
     if (!unitBox(u, headBox)) return false;
     cam.toScreen(headBox.cx, headBox.y1, headBox.cz, out);
@@ -873,6 +863,8 @@ export function createRender(ctx: SwCtx): BoardView {
       occl.keepTiles = sel && sel.targets.length > 0 ? sel.targets : null;
       // The picked wright never fades either (polish7): the one acting is never a ghost.
       occl.keepSelf = sel ? sel.unit : null;
+      // Her plate names her, in her card's colour (readable1): the card and the unit match.
+      health.picked = sel ? sel.unit : null;
     },
 
     hover(tile): void {

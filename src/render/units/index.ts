@@ -287,6 +287,9 @@ function angleLerp(a: number, b: number, k: number): number {
   return a + d * k;
 }
 
+/** The wrights: no keyline (their identity colours and lit instruments carry them). */
+const WRIGHT_KINDS: ReadonlySet<ModelKind> = new Set<ModelKind>(['wren', 'osric', 'hesper']);
+
 export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {}): UnitModels {
   const cap = opts.capacity ?? 16;
   const kinds = buildKinds();
@@ -402,6 +405,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   };
 
   const xray = createXray(renderer, kinds, cap);
+  /** The Drowned's keyline (readable1): a dim bone edge, so a dark shell reads on dark water. */
+  const keyline = createXray(renderer, kinds, cap, 'keyline');
 
   const api: UnitModels = {
     silhouette: false,
@@ -726,6 +731,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       const sil = api.silhouette;
       const seeThrough = api.xray && !sil;
       xray.begin();
+      keyline.begin();
       for (let li = 0; li < live.length; li++) {
         const r = live[li]!;
         if (!r.placed || r.dead) continue;
@@ -768,6 +774,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           xbox[3] = r.y + e.maxY + 0.12;
           xbox[4] = Math.min(e.radius, isBigKind(r.kind) ? 1 : 0.5) - 0.015;
           xray.add(r.kind, r.joints, xbox);
+          if (!WRIGHT_KINDS.has(r.kind)) keyline.add(r.kind, r.joints, xbox);
         }
         if (f > 0.01) {
           const w = Math.min(e.radius * 2 + 0.12, isBigKind(r.kind) ? 2 : 1.05);
@@ -834,8 +841,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         tris += shellTris * shell.count;
       }
       if (xray.count > 0) frame.drawable(xray);
+      if (keyline.count > 0) frame.drawable(keyline);
       // The x-ray's own draws (four a kind on the board) as of the frame before.
-      (api as { drawCalls: number }).drawCalls = draws + xray.draws;
+      (api as { drawCalls: number }).drawCalls = draws + xray.draws + keyline.draws;
       (api as { triangles: number }).triangles = tris;
     },
 
@@ -843,6 +851,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       offMotion();
       for (const m of meshes) m.destroy?.();
       xray.destroy();
+      keyline.destroy();
       recs.clear();
       live.length = 0;
     },

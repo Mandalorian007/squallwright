@@ -104,6 +104,17 @@ describe('occlusion', () => {
     expect(o.unitFade[1]).toBe(0);
   });
 
+  it('leaves idle wrights side by side solid: only a real stack ghosts (readable1)', () => {
+    // Wren at (0,6), Hesper at (1,6): orthogonal neighbours, side by side on screen.
+    const m = board([]);
+    unit(m, 'wren', 0, 6, 'wright');
+    unit(m, 'hesper', 1, 6, 'wright');
+    unit(m, 'osric', 2, 6, 'wright');
+    const o = new Occlusion(m, boardQuery(m));
+    settle(o);
+    expect([...o.unitFade.slice(0, 3)]).toEqual([0, 0, 0]);
+  });
+
   it('ghosts a wright standing in front of another wright while idle, never the picked one (glyph9)', () => {
     // Wren at (0,6) and Osric at (1,7): the same screen column, Osric in front (critic8).
     const m = board([]);
