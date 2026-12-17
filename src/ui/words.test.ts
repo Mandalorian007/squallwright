@@ -20,9 +20,11 @@ import {
   healthWords,
   intentWords,
   isBossDef,
+  lossCause,
   nextCardLine,
   ordinal,
   phaseWords,
+  RETRY_LABEL,
   resultPanel,
   resultWords,
   stepBanner,
@@ -451,6 +453,44 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     const daily = resultPanel('won', 'survived', battle({}), run('won', 'daily'), 0);
     expect(daily.foot).toBeNull();
     expect(daily.go).toBe('Continue');
+  });
+
+  it('a loss says its cause in one line (D-030b)', () => {
+    const b = battle({ turn: 3 });
+    expect(lossCause('glassEmpty', b, 3)).toBe(
+      '3 houses were hit on turn 3. End turn shows the count before you commit.',
+    );
+    expect(lossCause('glassEmpty', b, 1)).toMatch(/^1 house was hit on turn 3\./);
+    expect(lossCause('glassEmpty', b, 0)).toMatch(/^The glass ran out on turn 3\./);
+    expect(lossCause('wrightsDown', b, 2)).toMatch(/^The last wright went down on turn 3\./);
+    const p = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { lastHits: 2 });
+    expect(p.note).toBe('2 houses were hit on turn 3. End turn shows the count before you commit.');
+    // No region named on the loss panel: the Lowmere is the valley, not where battle 1 is fought.
+    expect(resultPanel('lost', 'glassEmpty', b, run('lost'), 0).note).not.toContain('Lowmere');
+    // A win keeps its own note.
+    expect(resultPanel('won', 'survived', b, run('reward'), 0, { lastHits: 2 }).note).not.toMatch(
+      /hit on turn/,
+    );
+  });
+
+  it("offers the retry on a run's first battle: once, or always for the tutorial (D-030a)", () => {
+    const b = battle({ turn: 3 });
+    const once = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, {
+      lastHits: 3,
+      retry: 'once',
+    });
+    expect(once.retry).toBe(RETRY_LABEL);
+    expect(once.end).toBe('End the run');
+    expect(once.foot).toMatch(/once/);
+    const tut = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { retry: 'tutorial' });
+    expect(tut.retry).toBe(RETRY_LABEL);
+    expect(tut.end).toBeNull();
+    expect(tut.foot).not.toMatch(/ends/);
+    const none = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { retry: null });
+    expect(none.retry).toBeNull();
+    expect(none.foot).toBe('The run ends here.');
+    // A win never offers it.
+    expect(resultPanel('won', 'survived', b, run('reward'), 0, { retry: 'once' }).retry).toBeNull();
   });
 
   it('names the region boss that fell', () => {

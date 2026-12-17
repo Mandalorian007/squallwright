@@ -22,7 +22,7 @@ describe('forecastGlass (polish7, critic6 P2-1)', () => {
   it('equals the glass after the end turn resolves, mending included, across seeds', () => {
     let mends = 0;
     let hits = 0;
-    for (let i = 1; i <= 16; i++) {
+    for (let i = 1; i <= 24; i++) {
       // The bot plays each turn out, so the sweep sees turns that crack the glass and wins.
       const rng = createRng(`glass/${i}`);
       let s = firstRunBattle(rules, `glass-${i}`);

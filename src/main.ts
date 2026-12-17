@@ -52,7 +52,7 @@ import {
   savedRunLabel,
 } from './scenes/battle';
 import { contentAndRules, openSave } from './scenes/battle-deps';
-import { firstRunBattle, newRunState, runOver, sceneFor } from './scenes/flow';
+import { newRunState, runOver, sceneFor, tutorialRunBattle } from './scenes/flow';
 import { createRunScene } from './scenes/run';
 import { createTitleScene } from './scenes/title';
 import {
@@ -199,7 +199,8 @@ async function main(root: HTMLElement): Promise<void> {
     const previous = report && save ? (resume(save)?.run ?? null) : null;
     const store = openTutorialStore();
     if (!bot && store && !loadProgress(store).finished) {
-      const first = firstRunBattle(rules, seed);
+      // D-030a: the first battle is the one built to teach (Millrace, one house in reach).
+      const first = tutorialRunBattle(rules, seed);
       if (first.run) report?.runBegun(first.run, previous);
       if (save) writeSave(save, first);
       return battle({ start: first });
@@ -225,6 +226,11 @@ async function main(root: HTMLElement): Promise<void> {
     const label = routes.situation || bot ? null : savedRunLabel();
     // The Daily Squall turns over at 00:00 UTC (PD-D1); the title reads the clock as it opens.
     const today = utcDateKey(new Date());
+    // "Replay the tutorial" only for a player who has met it (onboard1): to a first-timer it
+    // offers to repeat something they have never seen.
+    const tutStore = openTutorialStore();
+    const tut = tutStore ? loadProgress(tutStore) : null;
+    const metTutorial = !!tut && (tut.finished || tut.seen.length > 0);
     return show(
       createTitleScene(ctx, {
         version: __APP_VERSION__,
@@ -233,10 +239,13 @@ async function main(root: HTMLElement): Promise<void> {
         onContinue: () => void resumeRun(),
         onDaily: () => void battle({ daily: dailySetup(loadContent(), today) }),
         dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
-        onReplayTutorial: () => {
-          const store = openTutorialStore();
-          if (store) resetProgress(store);
-        },
+        ...(metTutorial
+          ? {
+              onReplayTutorial: () => {
+                if (tutStore) resetProgress(tutStore);
+              },
+            }
+          : {}),
       }),
       'title',
     );

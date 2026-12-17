@@ -75,3 +75,63 @@ export function tutorialMap(state: GameState, fallback: MapId): MapId {
   if (run && b && run.regionsDone.length === 0 && run.battleIndex === 0) return b.mapId;
   return fallback;
 }
+
+/**
+ * The map a first-timer's run opens on (D-030a): Millrace, built to teach, with one house in
+ * reach on turn 1. Its other battles are the ones the shuffle drew.
+ */
+export const TUTORIAL_MAP: MapId = 'millrace';
+
+/**
+ * A new run already in its first battle, on the tutorial map (D-030a): `firstRunBattle` with the
+ * Reedwater's maps reordered so Millrace comes first. Only the order changes (Millrace takes the
+ * first slot; if the shuffle had not drawn it, it takes the place of the first map drawn).
+ */
+export function tutorialRunBattle(
+  rules: Pick<RulesApi, 'newRun' | 'applyAction'>,
+  seed: string,
+): GameState {
+  const run = newRunState(rules, seed);
+  const r = run.run!;
+  const maps = r.regionMaps[FIRST_REGION];
+  if (maps && maps.length > 0 && maps[0] !== TUTORIAL_MAP) {
+    const at = maps.indexOf(TUTORIAL_MAP);
+    const next = maps.slice();
+    if (at >= 0) [next[0], next[at]] = [next[at]!, next[0]!];
+    else next[0] = TUTORIAL_MAP;
+    r.regionMaps = { ...r.regionMaps, [FIRST_REGION]: next };
+  }
+  return rules.applyAction(run, { type: 'chooseRegion', region: FIRST_REGION }).state;
+}
+
+/** The battle is a standard run's first: no region held yet, the region's first battle. */
+export function isRunBattleOne(state: GameState | null): boolean {
+  const run = state?.run;
+  return (
+    !!run &&
+    run.mode === 'standard' &&
+    run.region !== null &&
+    run.regionsDone.length === 0 &&
+    run.battleIndex === 0 &&
+    !!state?.battle
+  );
+}
+
+/**
+ * The state a standard run's first battle began from (D-030a, "Try this battle again"): the run
+ * as `newRun` made it (full glass, nothing won), with the same maps, back in that battle's deploy.
+ * Null for any other battle. Pure: the same run always gives the same start.
+ */
+export function battleOneStart(
+  rules: Pick<RulesApi, 'newRun' | 'applyAction'>,
+  state: GameState,
+): GameState | null {
+  if (!isRunBattleOne(state)) return null;
+  const run = state.run!;
+  const fresh = rules.newRun({ seed: run.seed, mode: 'standard', date: null });
+  const start: GameState = {
+    ...fresh,
+    run: { ...fresh.run!, regionMaps: structuredClone(run.regionMaps) },
+  };
+  return rules.applyAction(start, { type: 'chooseRegion', region: run.region! }).state;
+}

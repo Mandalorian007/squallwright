@@ -17,6 +17,7 @@ import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent, type UiTagId } from '../content';
 import type { SwCtx } from '../game/engine';
+import type { RetryOffer } from '../game/retry';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
 import { createRules } from '../rules';
 import type {
@@ -98,7 +99,9 @@ export type HudExtra =
   /** The Confirm button: do the action `setCommand` said is waiting (input2). */
   | { kind: 'confirm' }
   /** The Move button: back to choosing a tile to move to (input2). */
-  | { kind: 'move' };
+  | { kind: 'move' }
+  /** D-030a: the loss panel's "Try this battle again" (only when `offerRetry` offered one). */
+  | { kind: 'retry' };
 
 /**
  * What the selected wright can do right now, from the rules' legal list (input2). The HUD has
@@ -228,6 +231,12 @@ export interface HudLayer extends UiLayer {
    * line, or in the End turn button in portrait).
    */
   highlight(part: HudPart | null): void;
+  /**
+   * D-030a: what a loss of this battle offers. Set at battle start, before any loss can play:
+   * `tutorial` and `once` put "Try this battle again" on the loss panel (raising `retry`), and
+   * `once` names Continue "End the run"; null (the default) is the plain loss panel.
+   */
+  offerRetry?(offer: RetryOffer): void;
   /** What the HUD covers from each viewport edge, in CSS px (see `UiLayer.safeInsets`). */
   safeInsets(): ScreenInsets;
 }
@@ -420,6 +429,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   };
   /** Glass as the HUD shows it: moves with houseHit during play, snaps to the state on sync. */
   let glassShown = -1;
+  /** D-030a: what this battle's loss panel offers (`offerRetry`). */
+  let retryOffer: RetryOffer = null;
   let cardKey = '';
   let bannerLeft = 0;
   let disposed = false;
@@ -1061,9 +1072,41 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     b: BattleState,
     state: GameState,
     mended: number,
+    lastHits: number,
   ): void {
     closePanel();
-    const words = resultPanel(outcome, reason, b, state.run, mended);
+    const words = resultPanel(outcome, reason, b, state.run, mended, {
+      lastHits,
+      retry: retryOffer,
+    });
+    const button = (label: string, extra: HudExtra, primary: boolean, testid: string) =>
+      h(
+        'button',
+        {
+          class: primary ? 'sw-hb sw-hb--primary' : 'sw-hb',
+          type: 'button',
+          'data-testid': testid,
+          on: {
+            click: () => {
+              closePanel();
+              emitExtra(extra);
+            },
+          },
+        },
+        label,
+      );
+    // D-030a: a loss that can be played again leads with the retry; the run's end (if this loss
+    // can end it) comes second, then the title.
+    const row = words.retry
+      ? [
+          button(words.retry, { kind: 'retry' }, true, 'result-retry'),
+          words.end ? button(words.end, { kind: 'continue' }, false, 'result-end-run') : null,
+          button('Quit to title', { kind: 'quit' }, false, 'result-quit'),
+        ]
+      : [
+          button(words.go, { kind: 'continue' }, true, 'result-continue'),
+          button('Quit to title', { kind: 'quit' }, false, 'result-quit'),
+        ];
     const content = h(
       'div',
       { class: 'sw-panel sw-result', 'data-outcome': outcome },
@@ -1079,38 +1122,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       ),
       words.good ? h('p', { class: 'sw-panel__good' }, words.good) : null,
       words.foot ? h('p', { class: 'sw-panel__note' }, words.foot) : null,
-      h(
-        'div',
-        { class: 'sw-panel__row' },
-        h(
-          'button',
-          {
-            class: 'sw-hb sw-hb--primary',
-            type: 'button',
-            on: {
-              click: () => {
-                closePanel();
-                emitExtra({ kind: 'continue' });
-              },
-            },
-          },
-          words.go,
-        ),
-        h(
-          'button',
-          {
-            class: 'sw-hb',
-            type: 'button',
-            on: {
-              click: () => {
-                closePanel();
-                emitExtra({ kind: 'quit' });
-              },
-            },
-          },
-          'Quit to title',
-        ),
-      ),
+      h('div', { class: 'sw-panel__row' }, ...row),
     );
     panel = ui.stack.push({
       content,
@@ -2184,6 +2196,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       let result: { outcome: 'won' | 'lost'; reason: string } | null = null;
       let mended = 0;
       let woke: string | null = null;
+      let hits = 0;
       for (const e of events) {
         switch (e.type) {
           case 'step':
@@ -2195,6 +2208,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             if (stepBanner(e.step)) t = Math.max(t, STEP_S);
             break;
           case 'houseHit': {
+            hits++;
             glassShown = e.glassAfter;
             const m = marks[e.glassAfter];
             if (m) {
@@ -2245,7 +2259,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         // was won, in the banner, while the battle scene holds a beat before it moves on.
         if (result.outcome === 'won' && state.run?.stage === 'reward')
           showWinBanner(result.reason, b);
-        else openResult(result.outcome, result.reason, b, state, mended);
+        else openResult(result.outcome, result.reason, b, state, mended, hits);
       }
       return t;
     },
@@ -2357,6 +2371,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     highlight(part) {
       hlPart = part;
       renderHighlight();
+    },
+    offerRetry(offer) {
+      retryOffer = offer;
     },
     safeInsets,
     get speed() {
