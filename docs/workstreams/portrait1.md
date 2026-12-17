@@ -28,25 +28,30 @@ across whatever the camera does: the narrowest an 8×8 square can be on screen i
   K = 0: 55.7 × 49.2 (390), 51.4 × 45.4 (360), 61.4 × 54.2 (430).
   K = 12: 52.3 × 46.2 (390), 48.0 × 42.4 (360), 58.0 × 51.2 (430).
 
-**Chosen: (b) with K = 0.** The diamond's left and right tips are single tiles, so letting the
+**Chosen: (b), crop to 56 px tiles, never past K = 0.** The diamond's left and right tips are single tiles, so letting the
 land run past the screen's sides crops only the two side corner tiles (half of each stays on
 screen, a 28 × 49 px target at 390) and the outer edge of their four neighbours; every other
-tile is whole. +18% across, +39% tile area, no art, rules-text or occlusion change, and the same
+tile is whole. At 390 the corner limit binds (55.7 px); at 430 the 56 px target binds first, so the corner
+centres stay 19 px inside; a board whose tiles already reach 56 px (the 6×6 situations) is not
+cropped at all (readout.spec caught that the first cut cropped them too). +18% across, +39% tile
+area at 390, no art, rules-text or occlusion change, and the same
 map reads the same way in both orientations. The framing is fixed (zoom 1, no movement on pick,
 D-030c intact); a drag at zoom 1 already pans as far as the overhang, so a corner can be seen
 whole, and a tap on the sea gives the framing back.
 
 **What landed**
-- `src/render/camera.ts`: `BoardCamera.cropKeep` (default NaN = off). When ≥ 0, the zoom-1 fit
-  lets the land overhang the free rect's sides until the two side corner tiles' centres sit
-  `cropKeep` px inside it; the pitch search then runs at that scale (so height can still bind).
-  Refits when it changes.
-- `src/render/index.ts`: `PORTRAIT_CROP_KEEP = 0`, set only in phone portrait; the snug
-  (landscape/desktop) path and every other form factor set NaN.
+- `src/render/camera.ts`: `BoardCamera.cropKeep` (default NaN = off) and `cropTile` (56). When
+  `cropKeep` ≥ 0, the zoom-1 fit lets the land overhang the free rect's sides until a tile is
+  `cropTile` px across, but not past the two side corner tiles' centres sitting `cropKeep` px
+  inside it; the pitch search then runs at that scale (so height can still bind). Refits when
+  either changes.
+- `src/render/index.ts`: `PORTRAIT_CROP_KEEP = 0`, `PORTRAIT_TILE = 56`, set only in phone
+  portrait; the snug (landscape/desktop) path and every other form factor set NaN.
 - `src/render/camera.test.ts`: 390×844 crop test (tile ≥ 55.5 and > 1.15× the plain fit, every
-  tile centre on screen, land under the banner band, a drag brings a corner tile whole).
+  tile centre on screen, land under the banner band, a drag brings a corner tile whole); a 6×6
+  board is left uncropped.
 - `tests/e2e/board5.spec.ts`: portrait floors are the tap-size assertion (390×844 ≥ 55.5 × 49,
-  360×780 ≥ 51 × 45, 430×932 ≥ 61 × 54; 360 and 430 portrait added, which also runs the D-030c
+  360×780 ≥ 51 × 45, 430×932 ≥ 55.5 × 49; 360 and 430 portrait added, which also runs the D-030c
   no-move test there). The measure lets a side sample of a tile run past the screen's side in
   portrait (by design), never its centre, and never anything under the HUD.
 - `tests/e2e/tap4.spec.ts`: per-viewport `minW` floor (portrait as above, landscape at today's
@@ -57,22 +62,24 @@ whole, and a tap on the sea gives the framing back.
 `after-<vp>-pick.png`, `after-<vp>-bolt.png` for 390×844, 360×780, 430×932;
 `protoA-yaw0-390x844.png`, `protoB-k{0,12}-<vp>.png`; `after-land-{844x390,667x375,1280x720}.png`.
 
-**Measured, after** (zoom 1, tile across × down): 390×844 55.7 × 49.2; 360×780 51.4 × 45.4;
-430×932 61.4 × 54.2. Landscape unchanged: 844×390 72.9 × 36.7 (corners x 167/677), 667×375
+**Measured, after** (zoom 1, 8×8, tile across × down): 390×844 55.7 × 49.2 (was 47.3 × 41.7);
+360×780 51.4 × 45.4 (was 43.5 × 38.4); 430×932 56.0 × 49.4 (was 52.3 × 46.1). Landscape unchanged: 844×390 72.9 × 36.7 (corners x 167/677), 667×375
 56.4 × 39.9 (136/531), 932×430 80.9 × 40.7, 1280×720 corners x 320/960.
 
-**Contracts**: additive only: `BoardCamera.cropKeep: number` (NaN off). No signature changed.
+**Contracts**: additive only: `BoardCamera.cropKeep: number` (NaN off), `cropTile: number`. No signature changed.
 
 **Verified**: screenshots read cold at all three portrait sizes (turn start, Wren picked, Bolt
 armed: the threat ring on the half-cropped corner house still shows); `pnpm check` (962 unit
-tests); e2e board5 (18), tap4 + hud-bounds + aim5 (38); related specs (see report).
+tests); `pnpm build`; e2e board5 + tap4 + readout + hud-bounds (53 passed) after the final
+change; earlier aim5, battle, board, input2, boss-turn, units4, rime1, truth6, onboard1 (all
+passed except readout's 6×6 crop, since fixed).
 **Assumed**: a half-visible corner tile is tappable enough on a real phone (it is a 28 × 49 px
 triangle against the screen's edge, and the off-board nearest-tile pick (44 px) helps); not
 hand-tested on a device.
 
 **Proposed decisions**
-- D-030c-2: phone portrait crops the diamond's side tips: the side corner tiles' centres sit on
-  the screen's edges; every other tile is whole. Portrait tap floor 56 px across at 390 wide
+- D-030c-2: phone portrait crops the diamond's side tips until tiles are 56 px across, never past
+  the side corner tiles' centres on the screen's edges; every other tile is whole. Portrait tap floor 56 px across at 390 wide
   (51 at 360). Yaw stays 45° in every orientation.
 
 **Open issues**
