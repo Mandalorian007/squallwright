@@ -381,3 +381,14 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Save keys:** every engine save slot moves from `thunderclap:stormwright:*` to `thunderclap:squallwright:*` (run, daily, tutorial, hud, boot, audio, and their `:meta`/`:backup` sidecars). A one-time migration at startup (`src/game/save-migration.ts`) copies each old key to the new one when the new one is empty, then removes the old key. Storage is per origin and the new URL is on the same origin, so a player's old saves are still there and carry over.
 - **Offline cache:** the prefix is now `squallwright-offline-`. The worker's activate also deletes every cache under the old `stormwright-offline-` prefix.
 - **Daily seed:** the seed string is now `squallwright-daily:v1:<date>`, so every daily board changes. Accepted before launch. The hub event is now `squallwright.battle_ended`.
+
+## D-028 · Stormwatch hub onboarding: Discord link, events, rewards (2026-12-16, refines D-006)
+Squallwright joins the hub the way its siblings did (`docs/research/stormwatch-integrations.md`). The contract, rewards and UX are in `docs/workstreams/hub.md`.
+- **Events:** `run_begun`, `battle_ended` (with `daily` and `daily_date` on the Daily Squall) and `run_ended`.
+- **Rewards:** 7 achievements. Two cosmetics: Wright's Oilskin for the first region boss, and The Last Almanac for breaking the Engine. XP is capped per day.
+- **In the game:** "Link Discord" on the title, a confirm before leaving the page, a line on the run-end card, toasts for items and achievements, and a crash-card filter for hub errors.
+
+The rollout has three gates:
+1. The game side merges with `STORMWATCH_HUB_URL` still `null`.
+2. The hub manifest is prepared on a local branch of the stormwatch repo, at `stage: "staging"`, and is never pushed: a push to `master` redeploys the bot and Convex. The owner approves the staging deploy.
+3. Only after that deploy does the URL flip on. Going live is the owner's call.

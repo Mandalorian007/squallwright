@@ -1,0 +1,134 @@
+# Stormwatch hub: Discord link, events and rewards (hub1)
+
+PM spec, 2026-12-16. Research: `docs/research/stormwatch.md` and `docs/research/stormwatch-integrations.md`. Decision: D-028.
+
+**Goal.** Make Squallwright report to Stormwatch the way The Last Rune, Graveward and Hearthwild do:
+- the player can link Discord from the game;
+- facts go to the hub, and the hub turns them into XP, achievements and cosmetics in Discord;
+- earned rewards are announced quietly in the game.
+
+The game must play exactly as it does now when offline, signed out, or with the hub switched off.
+
+## Rollout (D-028)
+
+1. **The game side ships switched off.** `STORMWATCH_HUB_URL = null` and nothing changes for players. Everything is built and tested against a fake hub.
+2. **The hub side is prepared on a local branch** in `~/repos/stormwatch`, at `stage: "staging"`. It is **never pushed**: a push to `master` redeploys the bot and Convex. Deploying it needs the owner's explicit OK.
+3. **After the owner approves the staging deploy**, flip `STORMWATCH_HUB_URL` to `https://opulent-cat-636.convex.site`. This is one PR, with the tripwire test updated and the dist check reporting "Stormwatch is ON".
+4. **Going live** (`stage: "live"`) is a later decision for the owner.
+
+## Event contract v1 (facts only, strict, snake_case)
+
+Hub types allow only `boolean`, `int{min,max}`, `string{max}` and `names{max}`. Optional keys are **left out**, never sent as `undefined`. Ids (region, boss) are plain strings that the hub checks in `plausible`, not in the schema, so a new id is flagged rather than bounced.
+
+| type | kind | fires | payload |
+|---|---|---|---|
+| `squallwright.run_begun` | run_start | a new run is started (not resumed) | `{}` |
+| `squallwright.battle_ended` | milestone | any battle ends, won or lost, run **or** Daily Squall. Never in dev, sandbox, tutorial or practice. | `won` bool · `turns` int 0..99 · `houses_lost` int 0..99 · `glass_left` int 0..99 · `kills` int 0..999 · `wrights_down` int 0..3 · `play_seconds` int 0..86400 · `region?` string≤32 · `boss?` string≤32 (only on a boss battle) · `daily?` true · `daily_date?` string≤10 'YYYY-MM-DD' (UTC, only with daily) |
+| `squallwright.run_ended` | run_end | a run ends, won (the Engine broken) or lost (glass empty, or abandoned after at least one battle) | `won` bool · `regions_cleared` int 0..4 · `battles_won` int 0..99 · `glass_left` int 0..99 · `duration_ms` int 0..604800000 · `play_seconds` int 0..604800 · `cores?` int 0..99 |
+
+- Each battle and each run sends **at most once each way**, guarded by a local id (the engine owns event ids).
+- The existing `src/game/daily/stormwatch.ts` `dailyPayload` folds into this contract. It keeps `houses_lost`, `glass_left`, `daily` and `daily_date`, and adds `kills`, `wrights_down` and `play_seconds`.
+- Payload numbers are clamped to the bounds above in one pure, unit-tested builder.
+
+## Rewards (hub manifest; the names are final)
+
+Status fields:
+- Runs (counter, run_begun)
+- Engines broken (counter, run_ended won)
+- Battles won (counter, battle_ended won)
+- Furthest run (progress `regions_cleared` out of 4)
+- Daily Squalls weathered (counter, daily && won)
+- Last played (last_seen)
+
+XP:
+- `battle_xp`: 5 XP per battle with `play_seconds` ≥ 45, `perDay` 20.
+- `run_xp`: 25 XP per run_ended with `battles_won` ≥ 3, `perDay` 2.
+
+Achievements (all `once`, each with an `about` line):
+
+| rule | title | when |
+|---|---|---|
+| first_win | Weather Written | first battle won |
+| reedwater | Reedwater Held | battle won, boss = the Reedwater boss |
+| gale_cliffs | The Cliffs Stand | battle won, boss = the Gale Cliffs boss |
+| rime_fens | Lanterns Relit | battle won, boss = the Rime Fens boss |
+| every_lamp | Every Lamp Lit | boss battle won with `houses_lost` 0 |
+| daily | Weathered the Squall | daily && won |
+| engine | The Engine Broken | run_ended won |
+
+Cosmetics (art is procedural SVG authored in the stormwatch repo, in a hidden set "Squallwright"):
+- `back.squallwright.oilskin`, **Wright's Oilskin** (epic): granted on the **first region boss felled**. It is reachable in a phone-length session or two.
+- `off.squallwright.almanac`, **The Last Almanac** (legendary): paired with The Engine Broken.
+
+`plausible` flags these, which then grant nothing:
+- an unknown region or boss id;
+- `boss` without `region`;
+- a won battle with `turns` 0;
+- `daily` without `daily_date`, or a `daily_date` that isn't `YYYY-MM-DD`;
+- run_ended won with `regions_cleared` < 4;
+- run_ended won with `play_seconds` < 600.
+
+Look: color `0x5b7a99` (storm slate), emoji ⛈️, blurb "Three wrights aim the storm to hold a drowning valley. Short tactical battles."
+
+## Game-side UX (copy the siblings; intuitiveness first)
+
+- **Title:** the last entry is "Link Discord", with the subline "Your battles count in the Thunderclap Discord". Once linked it reads "✓ Linked as <name>", and tapping it opens a small Discord panel with the name, a one-line explanation and an Unlink button. The game has no Settings screen, so this panel replaces one.
+- **Confirm before leaving the page:** "Link Discord?" with "You'll sign in with Discord, then come straight back here. Your progress is saved." and the buttons [Go to Discord] [Not now]. Escape cancels. **Flush the save, then redirect.**
+- **Run-end card** (won or lost): if signed out, "Rewards go to your Stormwatch wardrobe." plus Link. If linked, "Linked as X." or "X added to Stormwatch".
+- **Toasts:**
+  - Items: "<X> added to your Stormwatch wardrobe."
+  - Achievements: "Achievement: <X>."
+  - More than two grants collapse into one line.
+  - XP is silent.
+  - No toast during a battle's win or lose moment or the run's ending; queue it for the next calm screen.
+- **Rewards waiting while signed out** (from `pending()`): one calm "You have a Stormwatch reward waiting. [Link Discord]" note, at most once per new grant set or every 3 days. Never right after a cancelled sign-in.
+- **On return:** strip `#sw_session`/`#sw_error` early in boot. Merge "Discord linked as X." and any claimed rewards into one toast. Map error codes to plain lines. A stale (401) link reports "Discord is no longer linked here" once.
+- **Mobile:** touch targets ≥ 44 px. Nothing may overlap the board or the HUD. Check the layout at 390×844, 844×390, 667×375 and 1280×720.
+- With the switch off (null), **no** Discord text or control appears anywhere.
+
+## Engineering requirements
+
+Everything network-related lives in `src/stormwatch/`.
+
+**Client modules:**
+- `config.ts` (the switch, plus `STORMWATCH_GAME_ID = 'squallwright'`).
+- `client.ts`, the seam: `StormwatchClient { enabled; emit(type,payload); boot(): Promise<BootResult>; signIn(); unlink(); name(): string|null; pending(): Promise<Grant[]>; onGrants(fn) }`.
+- `noop.ts`.
+- `real.ts`, using the engine's `createStormwatch` and `createEvents`.
+- `fake.ts`. It is enabled with `?sw=fake` only under `import.meta.env.DEV`, and takes the flags `sw_linked`, `sw_pending`, `sw_name` and `sw_fail=<code>`.
+- `index.ts`, which picks the client and falls back to noop if anything throws.
+
+**Error handling:**
+- Every call is wrapped in try/catch. The hub never throws into the game, and outbox `onError` is silent.
+- Add a **crash-card filter** like Last Rune's `fatal.ts`, so `StormwatchError`, `EventsTransportError`, `stormwatch:`/`events:` errors and WebKit's stackless `TypeError: Load failed` from the hub never show the crash card.
+
+**Payload and reporting:**
+- `payload.ts`: pure builders.
+- `reporter.ts`: once-each-way guards per battle and run. It persists under a `thunderclap:squallwright:sw-*` key.
+- Rules (`src/rules/`) never import `stormwatch/`.
+
+**Checks:**
+- `check-boundaries.mjs` already confines the network. Keep it green.
+- `check-dist.mjs`:
+  - the config is null or a single https literal;
+  - while on, only the hub origin may appear and the hub origin must be present;
+  - `sw=fake` / `sw_hub` must never appear in the production bundle;
+  - print "Stormwatch is ON/off".
+
+**Tests:**
+- Unit tests for payload, reporter, real (injected fetch/storage/clock), fake, the crash filter and the UI (happy-dom).
+- A tripwire test pins the committed URL value.
+- e2e:
+  - a context-level route stubbing the hub origin for **every** spec;
+  - link and unlink on title at the four viewports;
+  - the run-end line;
+  - toasts;
+  - the waiting note;
+  - a production-preview check that no off-origin request leaves while the switch is null.
+
+**Hub manifest:** follows `~/repos/stormwatch/docs/onboarding-a-game.md`:
+- `src/features/games/squallwright.ts` plus one line in `REGISTRY`;
+- art in `src/art/avatar/items/games.ts` and a hidden set in `catalog/sets.ts`;
+- the purity allowlist in `rules.test.ts`;
+- tests in the style of `new-games.test.ts`: registered hidden, lint clean, a real event accepted, forged events flagged, each rule threshold through `earnedBy`;
+- `npm run check` green.
