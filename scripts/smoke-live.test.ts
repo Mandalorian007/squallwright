@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { hubOrigin, PAGES_URL, parseArgs, placeOf, versionIs } from './smoke-live.mjs';
+import {
+  expectedOfflineFailure,
+  hubOrigin,
+  PAGES_URL,
+  parseArgs,
+  placeOf,
+  versionIs,
+} from './smoke-live.mjs';
 
 describe('smoke-live', () => {
   it('defaults to the Pages URL and normalises a given one to a base path', () => {
@@ -44,5 +51,39 @@ describe('the Stormwatch hub origin', () => {
     expect(placeOf(`${hub}/v1/events`, base, hub)).toBe('hub');
     expect(placeOf(`${hub}/v1/events`, base)).toBe('foreign');
     expect(placeOf('https://evil.convex.site/v1/events', base, hub)).toBe('foreign');
+  });
+});
+
+describe('the offline phase', () => {
+  const base = PAGES_URL;
+  const ok = {
+    phase: 'offline',
+    fromWorker: true,
+    errorText: 'net::ERR_INTERNET_DISCONNECTED',
+    url: base,
+    base,
+  };
+
+  it("expects only the worker's own network try for the page to fail", () => {
+    expect(expectedOfflineFailure(ok)).toBe(true);
+    expect(expectedOfflineFailure({ ...ok, url: `${base}index.html` })).toBe(true);
+    expect(expectedOfflineFailure({ ...ok, url: `${base}?from=pwa` })).toBe(true);
+  });
+
+  it('still counts every other failed request', () => {
+    // The page's own navigation (not the worker's) failing is a real offline bug.
+    expect(expectedOfflineFailure({ ...ok, fromWorker: false })).toBe(false);
+    // Online, nothing is expected to fail.
+    expect(expectedOfflineFailure({ ...ok, phase: 'online' })).toBe(false);
+    // Another error is not the disconnected network.
+    expect(expectedOfflineFailure({ ...ok, errorText: 'net::ERR_FAILED' })).toBe(false);
+    expect(expectedOfflineFailure({ ...ok, errorText: undefined })).toBe(false);
+    // A game file the worker should have served from its precache.
+    expect(expectedOfflineFailure({ ...ok, url: `${base}assets/index-abc.js` })).toBe(false);
+    // Off the base path or the origin.
+    expect(expectedOfflineFailure({ ...ok, url: 'https://mandalorian007.github.io/' })).toBe(false);
+    expect(expectedOfflineFailure({ ...ok, url: 'https://opulent-cat-636.convex.site/' })).toBe(
+      false,
+    );
   });
 });
