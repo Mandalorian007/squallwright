@@ -1,5 +1,5 @@
 /**
- * Every HUD control stays on screen (hud3, critic P1-6), at the four checked viewports: with each
+ * Every HUD control stays on screen (hud3, critic P1-6), at the checked viewports: with each
  * wright selected and each of its abilities armed, every visible HUD button lies inside the
  * viewport and is at least 44 px. Also: the Almanac label clears the card's top edge (a11y R5),
  * the storm-glass marks are rime, an action readout leads with the action and reads the
@@ -26,6 +26,7 @@ const VIEWPORTS = [
   [667, 375],
   [390, 844],
   [360, 780],
+  [430, 932],
   [1280, 720],
 ] as const;
 

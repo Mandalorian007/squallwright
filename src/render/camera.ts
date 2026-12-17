@@ -97,6 +97,18 @@ export class BoardCamera {
    */
   pitchMax = PITCH_MAX;
   private fpm = -1;
+  /**
+   * Phone portrait (D-030c-2): when the width binds, the land may run past the free rect's sides
+   * until a tile is `cropTile` px across, but never so far that the two side corner tiles'
+   * centres sit less than `cropKeep` px inside it. The diamond's side tips are single tiles, so
+   * this crops little and buys bigger tiles from the spare height. A board whose tiles already
+   * reach `cropTile` is not cropped. NaN or negative `cropKeep`: off (the default).
+   */
+  cropKeep = Number.NaN;
+  /** The tile size across (CSS px) the crop stops at. */
+  cropTile = 56;
+  private fck = Number.NaN;
+  private fct = 0;
   /** Reduced motion: jump to each zoom and pan goal instead of easing. */
   snap = false;
   private readonly sizeOut = { w: 0, h: 0 };
@@ -328,6 +340,8 @@ export class BoardCamera {
       this.layoutDirty ||
       this.topBand !== this.fb ||
       this.pitchMax !== this.fpm ||
+      !Object.is(this.cropKeep, this.fck) ||
+      this.cropTile !== this.fct ||
       cw !== this.cw ||
       ch !== this.ch ||
       fx !== this.fx ||
@@ -343,6 +357,8 @@ export class BoardCamera {
       this.fh = fh;
       this.fb = this.topBand;
       this.fpm = this.pitchMax;
+      this.fck = this.cropKeep;
+      this.fct = this.cropTile;
       this.solveLayout();
       this.layoutDirty = false;
       st[FZ] = -1;
@@ -381,7 +397,15 @@ export class BoardCamera {
     const fh = this.fh;
     // Width-bound with height to spare: raise the pitch until the frame fills the height (the
     // needed height grows with pitch, so bisect), up to `pitchMax`.
-    const ux = this.bw / Math.max(1, fw - 2 * EDGE_X);
+    let ux = this.bw / Math.max(1, fw - 2 * EDGE_X);
+    // The crop (portrait): grow to `cropTile` px tiles, but the side corner tiles' centres (half
+    // a tile in from the land's tips) stop `cropKeep` px inside the free rect.
+    const keep = this.cropKeep;
+    if (keep >= 0 && this.cropTile > 0) {
+      const reach = this.bw / 2 - Math.SQRT2 / 2;
+      const corner = reach / Math.max(1, fw / 2 - keep);
+      ux = Math.min(ux, Math.max(corner, Math.SQRT2 / this.cropTile));
+    }
     const pmax = Math.max(PITCH, this.pitchMax);
     let pitch = PITCH;
     if (this.heightAt(pmax, ux) <= fh) pitch = pmax;

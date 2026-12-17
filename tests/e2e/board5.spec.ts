@@ -8,6 +8,10 @@
  *     HUD;
  *   - D-030c: the framing is fixed for the player turn: picking a wright, Move or an ability
  *     never re-zooms or pans the board (no tile slides under the finger before the confirm).
+ *   - D-030c-2: in phone portrait the land runs past the screen's sides until tiles are 56 px
+ *     across, never past the two side corner tiles' centres sitting on its edges. There a
+ *     tile's sample left or right of its centre may be past the screen's side; its centre may
+ *     not, and nothing may be under the HUD.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/board5/.
  */
@@ -47,10 +51,16 @@ async function still(page: Page): Promise<void> {
   }
 }
 
+/** Phone portrait: the board is cropped at the sides by design (D-030c-2). */
+function innerHeightGreater(page: Page): boolean {
+  const v = page.viewportSize();
+  return v != null && v.height > v.width;
+}
+
 /** Tile size, and every tile sample point that is off screen or under the HUD. */
 function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, spread: number) {
   return page.evaluate(
-    ([list, k]) => {
+    ([list, k, crop]) => {
       const p = (window as unknown as Win).__sw.battle!;
       const b = p.state().battle!;
       const a = p.screenOf(0, 0);
@@ -73,7 +83,10 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
         for (const [dx, dy] of pts) {
           const x = c.x + dx!;
           const y = c.y + dy!;
-          if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
+          if (x < -0.5 || x > innerWidth + 0.5 || y < 0 || y > innerHeight) {
+            // Portrait crop (D-030c-2): a side sample past the screen's side, centre on screen.
+            const sideOnly = dx !== 0 && y >= 0 && y <= innerHeight;
+            if (crop && sideOnly) continue;
             bad.push(`${t.x},${t.y} off screen`);
             break;
           }
@@ -87,7 +100,7 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
       }
       return { tw, th, bad, w: b.width, h: b.height, zoom: p.zoom() };
     },
-    [tiles, spread] as const,
+    [tiles, spread, innerHeightGreater(page)] as const,
   );
 }
 
@@ -95,7 +108,11 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 71, minH: 35.5 },
   { name: '667x375', width: 667, height: 375, minW: 55, minH: 38.5 },
   { name: '932x430', width: 932, height: 430, minW: 79, minH: 39.5 },
-  { name: '390x844', width: 390, height: 844, minW: 46, minH: 32 },
+  // Portrait (D-030c-2): the tap-size floor. The crop grows tiles to 56 px across; the side
+  // corner tiles' centres on the screen's edges bound it, so a narrower phone gets a little less.
+  { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 49 },
+  { name: '360x780', width: 360, height: 780, minW: 51, minH: 45 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 49 },
 ] as const;
 
 for (const vp of VIEWPORTS) {

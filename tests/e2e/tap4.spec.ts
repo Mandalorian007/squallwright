@@ -1,8 +1,9 @@
 /**
  * The tap4 lane (docs/workstreams/tap4.md): bigger taps on phones.
  *
- *   - tile size on the real 8×8 battle at the five phone viewports, unselected and with a
- *     wright picked (printed for the log), with a floor per viewport;
+ *   - tile size on the real 8×8 battle at the phone viewports, unselected and with a wright
+ *     picked (printed for the log), with a floor per viewport across and down. Portrait's floor
+ *     is the D-030c-2 crop's tap size: 56 px across at 390 wide;
  *   - picked or not (D-030c: a pick never zooms or pans), no unit, house or lit tile sits under
  *     a HUD element;
  *   - a tap a little off a lit tile still lands on it, and a tap on a wright's body picks her.
@@ -111,11 +112,12 @@ function measure(page: Page, lit: readonly C[]) {
 }
 
 const VIEWPORTS = [
-  { name: '844x390', width: 844, height: 390, minH: 36.5 },
-  { name: '667x375', width: 667, height: 375, minH: 38.5 },
-  { name: '932x430', width: 932, height: 430, minH: 39.5 },
-  { name: '390x844', width: 390, height: 844, minH: 38 },
-  { name: '360x780', width: 360, height: 780, minH: 35 },
+  { name: '844x390', width: 844, height: 390, minW: 72, minH: 36.5 },
+  { name: '667x375', width: 667, height: 375, minW: 56, minH: 38.5 },
+  { name: '932x430', width: 932, height: 430, minW: 80, minH: 39.5 },
+  { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 49 },
+  { name: '360x780', width: 360, height: 780, minW: 51, minH: 45 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 49 },
 ] as const;
 
 const wrenMoves = (page: Page): Promise<C[]> =>
@@ -150,6 +152,7 @@ for (const vp of VIEWPORTS) {
         `[tap4] ${vp.name}: unselected tile ${base.tw.toFixed(1)} x ${base.th.toFixed(1)} zoom ${base.zoom.toFixed(2)}`,
       );
       expect(base.bad).toEqual([]);
+      expect(base.tw).toBeGreaterThanOrEqual(vp.minW);
       expect(base.th).toBeGreaterThanOrEqual(vp.minH);
       await shot(page, `tap4/${vp.name}`);
 
