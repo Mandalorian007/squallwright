@@ -13,6 +13,7 @@ import {
   TOUCH_ICON_FILE,
   TOUCH_ICON_PX,
 } from './src/game/offline/icon-png';
+import { STORMWATCH_HUB_URL } from './src/stormwatch/config';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = root.replaceAll('\\', '/').replace(/\/$/, '');
@@ -149,6 +150,8 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __APP_COMMIT__: JSON.stringify(APP_COMMIT),
+    // Stormwatch on or off (src/stormwatch/config.ts): off, the hub client is not in the bundle.
+    __SW_ON__: JSON.stringify(STORMWATCH_HUB_URL !== null),
   },
   resolve: {
     alias: {

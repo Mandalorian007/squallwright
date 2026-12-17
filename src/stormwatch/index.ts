@@ -63,7 +63,9 @@ function pick(): StormwatchClient {
     fakeHub = true;
     return fake;
   }
-  if (STORMWATCH_HUB_URL === null) return noopClient;
+  // `__SW_ON__` (vite.config.ts) is a build constant, so with the URL null the real client and
+  // the engine's hub code are dropped from the bundle, not just never called.
+  if (!__SW_ON__ || STORMWATCH_HUB_URL === null) return noopClient;
   // Stormwatch is never the game's problem: if the client can't be built (storage or crypto
   // refused), the game plays on without it.
   return createRealClient({ hubUrl: STORMWATCH_HUB_URL });

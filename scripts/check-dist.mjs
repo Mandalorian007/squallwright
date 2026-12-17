@@ -60,9 +60,10 @@ const FORBIDDEN_TEXT = [
 
 /**
  * The engine's own Stormwatch client reads no page query, but builds the hub sign-in query and
- * reads the sign-in's `#sw_session` / `#sw_error` hash with URLSearchParams. The bundler keeps
- * that client in the engine chunk even while the hub URL is null (it is never called then), and
- * needs it when on. These exact uses are masked before the query check; any other still fails.
+ * reads the sign-in's `#sw_session` / `#sw_error` hash with URLSearchParams. It is in the bundle
+ * only while Stormwatch is on (`__SW_ON__`, vite.config.ts); then these exact uses are masked
+ * before the query check, and any other still fails. Off, nothing is masked: the client and every
+ * trace of it (`sw_session`, `/v1/events`) must be gone.
  */
 const ENGINE_HUB_PARAMS = [
   /\bnew URLSearchParams\(\{game_id:/g,
@@ -186,8 +187,14 @@ for (const file of files) {
     if (versionText.test(text)) hasVersion = true;
   }
   let scan = text;
-  for (const re of ENGINE_HUB_PARAMS)
-    scan = scan.replace(re, (m) => m.replace('URLSearchParams', 'HubParams'));
+  if (hub.origin) {
+    for (const re of ENGINE_HUB_PARAMS)
+      scan = scan.replace(re, (m) => m.replace('URLSearchParams', 'HubParams'));
+  } else {
+    for (const hit of new Set(text.match(/\bsw_session\b|\/v1\/events\b/g) ?? [])) {
+      problems.push(`${rel}: the Stormwatch hub client while Stormwatch is off (${hit})`);
+    }
+  }
   for (const [re, what] of FORBIDDEN_TEXT) {
     const found = new Set(scan.match(re) ?? []);
     for (const hit of found) problems.push(`${rel}: ${what} (${hit})`);

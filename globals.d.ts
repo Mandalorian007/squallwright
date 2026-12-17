@@ -7,3 +7,8 @@
 declare const __APP_VERSION__: string;
 /** The short commit alone, e.g. "abc1234" ("dev" when the build has no git). */
 declare const __APP_COMMIT__: string;
+/**
+ * Stormwatch is on: `STORMWATCH_HUB_URL` (src/stormwatch/config.ts) is not null. A constant, so
+ * the off build drops the real hub client (and the engine's hub code with it) entirely.
+ */
+declare const __SW_ON__: boolean;
