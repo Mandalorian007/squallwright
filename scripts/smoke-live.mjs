@@ -17,7 +17,8 @@
 // Second visit, offline (the worker serves everything): reload, then a new tab, each boots to the
 // title; Start reaches a battle again.
 // Throughout: no console error, no page error, no response of 400 or more, no failed request and
-// no request off the site's own origin, with one exception: the Stormwatch hub's origin
+// no request off the site's own origin (offline, the worker's own network try for the page is
+// expected to fail and is not counted: see expectedOfflineFailure), with one exception: the Stormwatch hub's origin
 // (`STORMWATCH_HUB_URL` in src/stormwatch/config.ts, D-006, D-029), which the game may reach
 // while Stormwatch is on. The smoke answers that origin with a local stub (it accepts events,
 // knows no session, has nothing pending), so it never sends anything to the live hub and stays
@@ -80,6 +81,27 @@ export function placeOf(url, base, hub = null) {
   const b = new URL(base);
   if (u.origin !== b.origin) return 'foreign';
   return u.pathname.startsWith(b.pathname) ? 'base' : 'outside-base';
+}
+
+/**
+ * The one failed request the offline phase expects: the offline worker's own network-first try
+ * for the page. On a navigation the worker (src/game/offline/sw.ts, `page`) asks the network
+ * first and, when that fails, answers from this build's cached index.html. Offline, that inner
+ * fetch fails with ERR_INTERNET_DISCONNECTED, and Playwright reports it as a failed request of
+ * the worker (`request.serviceWorker()` set, no frame) even though the page's own navigation is
+ * served from the cache and succeeds (the offline steps check the page boots to the title,
+ * controlled by the worker). Only that exact request is expected: offline phase, made by the
+ * worker, the disconnected error, and the URL the page navigates to (the base or its
+ * index.html). Any failure of the page itself, of another file, or with another error still
+ * counts.
+ * @param {{ phase: string, fromWorker: boolean, errorText: string | undefined, url: string, base: string }} r
+ */
+export function expectedOfflineFailure({ phase, fromWorker, errorText, url, base }) {
+  if (phase !== 'offline' || !fromWorker) return false;
+  if (errorText !== 'net::ERR_INTERNET_DISCONNECTED') return false;
+  const u = new URL(url);
+  const clean = u.origin + u.pathname;
+  return clean === base || clean === new URL('index.html', base).href;
 }
 
 /** `0.0.1+9bec7a2` is commit `9bec7a2` (or any longer or shorter prefix of the same hash). */
@@ -176,8 +198,15 @@ async function main() {
       fail(`[${phase}] HTTP ${res.status()}: ${res.url()}`);
     }
   });
+  let workerPageTries = 0;
   context.on('requestfailed', (req) => {
-    fail(`[${phase}] request failed (${req.failure()?.errorText}): ${req.url()}`);
+    const errorText = req.failure()?.errorText;
+    const fromWorker = req.serviceWorker() !== null;
+    if (expectedOfflineFailure({ phase, fromWorker, errorText, url: req.url(), base })) {
+      workerPageTries++;
+      return;
+    }
+    fail(`[${phase}] request failed (${errorText}): ${req.url()}`);
   });
   const watch = (page) => {
     page.on('console', (msg) => {
@@ -342,6 +371,11 @@ async function main() {
     await browser.close();
   }
 
+  if (workerPageTries > 0) {
+    notes.push(
+      `ok  offline: the worker's network-first try for the page failed ${workerPageTries} time(s), as expected; the page came from its cache`,
+    );
+  }
   notes.push(
     hub
       ? `ok  Stormwatch on: ${hubHeard.length} hub request(s), all answered by the local stub (${hub} never reached)${hubHeard.length ? `: ${[...new Set(hubHeard)].join(', ')}` : ''}`
