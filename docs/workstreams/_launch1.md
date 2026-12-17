@@ -57,3 +57,26 @@ Production is unchanged. The config tripwire is kept. `src/stormwatch/index.ts` 
 - The smoke stub's `/v1/events` reply has no `event_id` in its results, so the engine re-sends the batch on backoff. This only affects the stub; tidy it in smoke-live.mjs.
 - Portrait leaves a large empty band above the board. This is D-030c-2, still undecided.
 - The Millrace default deploy is three tiles on a diagonal, so Wren, Hesper and Osric overlap a little on screen. Every one is still visible.
+
+## Integrator log, wave 2 (polish1 + portrait1), 2026-12-16
+
+**Merges** (`--no-ff` into main): `132aa82` ws/polish1 (808c600), `4cb4fb1` ws/portrait1 (a3fb0c0), then `e6f333e` integration fixes and D-031.
+- One conflict: `tests/e2e/tap4.spec.ts` header (both lanes rewrote the same doc bullets). Kept portrait1's per-viewport floor wording and polish1's "a pick never zooms or pans (D-030c)" line.
+- portrait1 uses none of the BoardCamera aim methods polish1 removed (grep clean; it adds `cropKeep`/`cropTile` only).
+
+**Interaction (a), stack.ts at portrait's pitch:** the dim stacked-deploy tiles were judged at the worst of 30–45°. At portrait's 62° a wright one row behind another (the only offset that ever stacks, (±1, ±1)) covers 0.03 of the rear one, against 0.50 at 30°, and the screenshots at 390×844 agree (the pair reads as two figures). The crop is only scale, so it changes nothing. Fix: `wrightCover/wrightsStack(a, b, pitch?)`, `crowdedOf(…, pitch?)`, `stackedPair(state, pitch?)` and `highlightOf(…, pitch?)` take the camera's shown pitch (`BoardCameraControl.pitch?`, from `BoardCamera.currentPitch`). Without a pitch, the old landscape rule holds. A rotation during deploy re-judges the dim tiles and the help line (`rejudgeStack` in battle.ts). Tests: stack.test.ts (62° clears, cover only falls as the pitch rises, no-pitch default) and battle-crowd.test.ts (crowded/stackedPair at 30° vs 62°).
+
+**PM add-on, edge chevron:** `src/scenes/edge-hint.ts`. When a side corner tile (the diamond's left/right tip, `(0, h−1)` and `(w−1, 0)`) runs more than a sliver past a screen edge at zoom 1 and holds a unit, a house a Drowned threatens, or a lit tile, a 14×28 px parchment chevron (ink, not a light, `pointer-events: none`) sits on that edge at the tile's centre row. Checked every 6 frames. Tests: `edge-hint.test.ts` (4) and `tests/e2e/edge-hint.spec.ts` (portrait: none until Hesper is picked on seed 1, then a left chevron at the corner's y; landscape: never).
+
+**Gate** (`pnpm gate`, no lock wrapper): build ok; unit 966/966 in 95 files; e2e 238/238, first run, no flakes.
+
+**Ship:** CI and Pages green for e6f333e. `pnpm smoke:live --expect e6f333e` passes every check (5 hub requests, all answered by the stub; opulent-cat-636 never reached).
+
+**Live hand-check** (Pages, fresh profile, touch, every non-Pages host aborted; the only one hit was the hub, so the six console errors are those aborts). Screenshots in the integrator's scratchpad `integrate-wave2/live-<vp>-01..05`.
+- 390×844: Start goes to the first battle on e6f333e. The side corner tiles' centres sit on both screen edges (half-tiles); the corner tile measures ~51 px tall at the edge, i.e. 55.7 px across. Picking Wren leaves the board where it was (top vertex at the same pixel). Rotating to landscape: no overflows, nothing replays.
+- 360×780: same; corner tile ~47 px tall at the edge (51.4 across).
+- No chevron applies on the live first battle (both corners empty, and its deploy tiles are inland). The chevron was checked on the dev server instead (seed 1, Hesper picked): `dev-chevron-390x844*.png`.
+
+**Notes**
+- The chevron is limited to the two corner tiles, as briefed. The four neighbours of each also lose their outer edge to the crop, but their centres and most of their tops stay on screen.
+- On a fresh profile the tutorial line outranks the deploy help line, so a first-timer never reads the "Dim tiles…" text. The dim tiles still draw.
