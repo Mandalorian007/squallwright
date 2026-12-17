@@ -68,6 +68,11 @@ export interface RenderLayer extends ViewLayer {
       targets: readonly { x: number; y: number }[];
       /** An aimed ability's other in-reach tiles, drawn dim (rime1). Absent: none. */
       lane?: readonly { x: number; y: number }[];
+      /**
+       * Reach tiles where the wright would stand stacked with another wright on screen, drawn
+       * dim (polish1: deploy only). Absent: none.
+       */
+      crowded?: readonly { x: number; y: number }[];
     } | null,
   ): void;
   /** Hover feedback for one tile, or null. */

@@ -5,6 +5,7 @@
  * board tells the truth"; architecture §3 C2: an illegal action is a bug).
  */
 import type { Pick } from '../game/view';
+import { wrightsStack } from '../render/stack';
 import type {
   AbilityId,
   Action,
@@ -450,7 +451,50 @@ export function highlightOf(
   if (sel.ability !== null) {
     return aimHighlight(legal, sel.unit, sel.ability, state, rangeOf);
   }
-  return { unit: sel.unit, reach: reachOf(legal, sel.unit), targets: [] };
+  const reach = reachOf(legal, sel.unit);
+  const crowded = state?.battle?.phase === 'deploy' ? crowdedOf(state, sel.unit, reach) : [];
+  return {
+    unit: sel.unit,
+    reach,
+    targets: [],
+    ...(crowded.length > 0 ? { crowded } : {}),
+  };
+}
+
+/**
+ * Deploy tiles where `unit` would stand stacked with another wright on screen (polish1): one
+ * would hide most of the other (`wrightsStack`, readable1). A placement onto a wright swaps the
+ * two, so the swapped wright's new spot counts too. These are a soft warning, drawn dim, never
+ * forbidden: a crowded start is still a legal one, and the hidden wright still shows through.
+ */
+export function crowdedOf(state: GameState, unit: UnitId, reach: readonly Coord[]): Coord[] {
+  const ws = state.battle?.units.filter((u) => u.side === 'wright') ?? [];
+  const me = ws.find((u) => u.id === unit);
+  if (!me) return [];
+  const out: Coord[] = [];
+  for (const t of reach) {
+    const swap = ws.find((u) => u.id !== unit && u.x === t.x && u.y === t.y);
+    const at = (u: Unit): Coord =>
+      u === me ? t : u === swap ? { x: me.x, y: me.y } : { x: u.x, y: u.y };
+    let bad = false;
+    for (const u of ws) {
+      if (u === me) continue;
+      if (wrightsStack(at(me), at(u))) bad = true;
+      else if (swap && u !== swap && wrightsStack(at(swap), at(u))) bad = true;
+      if (bad) break;
+    }
+    if (bad) out.push(t);
+  }
+  return out;
+}
+
+/** The first two wrights that stand stacked on screen, or null (polish1: the deploy help line). */
+export function stackedPair(state: GameState): [Unit, Unit] | null {
+  const ws = state.battle?.units.filter((u) => u.side === 'wright') ?? [];
+  for (let i = 0; i < ws.length; i++)
+    for (let j = i + 1; j < ws.length; j++)
+      if (wrightsStack(ws[i]!, ws[j]!)) return [ws[i]!, ws[j]!];
+  return null;
 }
 
 /** An aimed (or hovered) ability's marks: its targets bright, the rest of its lines dim. */

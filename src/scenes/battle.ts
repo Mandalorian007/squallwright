@@ -75,6 +75,7 @@ import {
   aimHighlight,
   type Controller,
   canStillAct,
+  crowdedOf,
   findLegal,
   flowHint,
   foesOf,
@@ -87,6 +88,7 @@ import {
   type Selection,
   selectionAfter,
   settle,
+  stackedPair,
   stepBack,
   type TapResult,
   targetsOf,
@@ -540,12 +542,7 @@ export function createBattleScene(
       fresh: cueFresh,
       sel,
       live: sel.unit !== null && canStillAct(L).includes(sel.unit),
-      deploy:
-        s.battle?.phase === 'deploy' && !opts.bot
-          ? sel.unit !== null
-            ? `${device === 'mouse' ? 'Click' : 'Tap'} a lit tile to place ${wrightName(sel.unit)} there, or tap Begin.`
-            : DEPLOY_HELP
-          : null,
+      deploy: s.battle?.phase === 'deploy' && !opts.bot ? deployLine(s, L, device) : null,
       device,
     });
     ui.setHelp(
@@ -554,6 +551,30 @@ export function createBattleScene(
       // A tutorial note goes on a tap: the line says so ("Next").
       more,
     );
+  }
+
+  /**
+   * The deploy help line. polish1: a tile that would stand the picked wright behind another on
+   * screen is drawn dim, and the line says what dim means; with nothing picked, two wrights
+   * already stacked are named, with how to spread them. A warning only: Begin always works.
+   */
+  function deployLine(s: GameState, L: readonly Action[], device: 'mouse' | 'touch'): string {
+    const tap = device === 'mouse' ? 'Click' : 'Tap';
+    if (sel.unit !== null) {
+      const name = wrightName(sel.unit);
+      const dim = crowdedOf(s, sel.unit, reachOf(L, sel.unit)).length > 0;
+      return dim
+        ? `${tap} a lit tile to place ${name}, or tap Begin. Dim tiles hide one wright behind another.`
+        : `${tap} a lit tile to place ${name} there, or tap Begin.`;
+    }
+    const pair = stackedPair(s);
+    if (pair) {
+      // The nearer one (the larger x + y) stands in front.
+      const [front, rear] =
+        pair[0].x + pair[0].y >= pair[1].x + pair[1].y ? pair : [pair[1], pair[0]];
+      return `${wrightName(front.id)} hides ${wrightName(rear.id)}. ${tap} one, then a bright tile, or tap Begin.`;
+    }
+    return DEPLOY_HELP;
   }
 
   /** Tell the HUD what the selected wright can do and what waits for Confirm. */
