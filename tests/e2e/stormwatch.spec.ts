@@ -22,6 +22,12 @@ test('the shipped build asks nothing of the hub while its URL is null', async ({
   foreign,
 }) => {
   await boot(page, PREVIEW_URL);
+  // No Discord anywhere on the shipped title (the UI is built only over an enabled client).
+  await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
+  await expect(page.locator('body')).not.toContainText(/Discord|Stormwatch/);
+  await expect(page.locator('[data-testid^="discord"], [data-testid="link-discord"]')).toHaveCount(
+    0,
+  );
   await page.getByTestId('start').click();
   await expect(page.locator('#app[data-scene="battle"], #app[data-scene="run"]')).toBeAttached();
   await page.waitForTimeout(2500);
