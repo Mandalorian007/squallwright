@@ -269,6 +269,9 @@ async function stageLastStand(page: Page): Promise<GameState> {
   const s = structuredClone((await battleState(page))!);
   const b = s.battle!;
   expect(b.phase).toBe('player');
+  // Not the run's first battle: that one is offered again when lost (D-030a, onboard1), so
+  // only a later battle's loss ends the run.
+  s.run!.battleIndex = 1;
   const kind = (x: number, y: number) =>
     x < 0 || y < 0 || x >= b.width || y >= b.height ? null : b.tiles[y * b.width + x]!.kind;
   const wrights = b.units.filter((u) => u.side === 'wright');
