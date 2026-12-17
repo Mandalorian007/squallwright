@@ -47,6 +47,7 @@ Also: region naming (design.md wins), "Replay the tutorial" only for a player wh
   - Additions to `src/ui/words.test.ts`, `src/ui/hud.test.ts` and `src/game/tutorial/tutorial.test.ts` (the new Millrace line; a loss does not finish).
   - `src/content/regions.test.ts`: winning seed re-found, route-1. `src/scenes/battle-glass.test.ts`: seed sweep widened to 24.
   - `tests/e2e/onboard1.spec.ts` (new).
+  - `tests/e2e/runwire.spec.ts`: its staged last stand now sets `battleIndex = 1`, because a battle-1 loss is retried, not run-ending (one line).
 
 **How to see it**
 - `NODE_ENV=development pnpm exec vite --port 5482 --strictPort`, then open `/?seed=3` in a fresh profile at 390×844.
@@ -76,6 +77,8 @@ Also: region naming (design.md wins), "Replay the tutorial" only for a player wh
   - `lossCause(reason, b: Pick<BattleState,'turn'>, lastHits: number): string`
   - `resultPanel(outcome, reason, b, run, mended, loss?: {lastHits?, retry?})`, whose result gains `retry: string|null; end: string|null`
   - `RETRY_LABEL`
+
+**Gate** (`GATE_SERIAL=1 pnpm gate`, green): build ok; unit 942/942 in 93 files; e2e 221/221. One earlier run had two boot timeouts (a11y, aim5) under load; they passed on re-run.
 
 **Verified vs assumed**
 - Verified (unit):
