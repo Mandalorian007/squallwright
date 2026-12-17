@@ -86,7 +86,9 @@ test('a lost first battle offers the retry: always in the tutorial, once in a ru
   await expect(retry).toHaveText('Try this battle again');
   await expect(page.getByTestId('result-end-run')).toHaveCount(0);
   const panel = page.locator('body');
-  await expect(panel).toContainText(/\d+ houses? (was|were) hit on turn \d+\. End turn shows the count/);
+  await expect(panel).toContainText(
+    /\d+ houses? (was|were) hit on turn \d+\. End turn shows the count/,
+  );
   await expect(panel).toContainText('This first battle is practice.');
   await expect(panel).not.toContainText('The run ends here');
   await expect(panel).not.toContainText('Lowmere');
