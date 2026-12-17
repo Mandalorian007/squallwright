@@ -1,5 +1,5 @@
 /**
- * The shipped client while `STORMWATCH_HUB_URL` is null: no network, no storage, no UI
+ * The client while `STORMWATCH_HUB_URL` is null (the kill switch; on since D-029): no network, no storage, no UI
  * (`enabled: false` hides every Discord control). Every method answers at once.
  */
 import type { BootResult, StormwatchClient } from './client';

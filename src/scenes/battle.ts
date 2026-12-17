@@ -944,7 +944,7 @@ export function createBattleScene(
 
   /**
    * The squall is over: record it (best per date, PD-D3), report it (`onEnded`: Stormwatch,
-   * inert while the hub is null), and show the daily card on the HUD's result panel. Continue
+   * inert if the hub URL is null), and show the daily card on the HUD's result panel. Continue
    * goes to the title; the card's second button plays the same squall again.
    */
   function dailyOver(s: GameState) {

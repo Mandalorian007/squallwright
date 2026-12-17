@@ -4,7 +4,7 @@
  *   installStormwatch()   once, early in main.ts (before createGame), so a sign-in's
  *                         `#sw_session` / `#sw_error` leaves the address bar first. Picks:
  *                           - `?sw=fake` on a dev build: the local fake (./fake.ts);
- *                           - `STORMWATCH_HUB_URL` null (as shipped): the no-op client;
+ *                           - `STORMWATCH_HUB_URL` null (the kill switch): the no-op;
  *                           - otherwise the real client (./real.ts); noop if it can't be built.
  *                         It starts `boot()` (memoized), so the UI awaits the same result.
  *   getStormwatch()       the installed client (noop before install): the UI's way in. The

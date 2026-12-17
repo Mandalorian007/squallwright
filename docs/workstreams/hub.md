@@ -11,6 +11,8 @@ The game must play exactly as it does now when offline, signed out, or with the 
 
 ## Rollout (D-028)
 
+**Status (D-029, 2026-12-16): switched on, staging.** The manifest is merged and deployed on the Stormwatch side (`stage: "staging"`), and `STORMWATCH_HUB_URL` is `https://opulent-cat-636.convex.site`. Steps 1 to 3 are done; step 4 is open.
+
 1. **The game side ships switched off.** `STORMWATCH_HUB_URL = null` and nothing changes for players. Everything is built and tested against a fake hub.
 2. **The hub side is prepared on a local branch** in `~/repos/stormwatch`, at `stage: "staging"`. It is **never pushed**: a push to `master` redeploys the bot and Convex. Deploying it needs the owner's explicit OK.
 3. **After the owner approves the staging deploy**, flip `STORMWATCH_HUB_URL` to `https://opulent-cat-636.convex.site`. This is one PR, with the tripwire test updated and the dist check reporting "Stormwatch is ON".

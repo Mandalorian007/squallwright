@@ -33,7 +33,7 @@ The typecheck runs four configs:
 - **`check:dist`** fails a build that has:
   - dev-only code (the `__sw` probe, dev route reads, dev scene paths);
   - an unreplaced build-time global;
-  - any address off the game's origin (the Stormwatch hub ships `null`);
+  - any address off the game's origin (except the Stormwatch hub's origin, on since D-029);
   - a root-absolute URL in `index.html`.
 
 ## Branches and worktrees (D-007)

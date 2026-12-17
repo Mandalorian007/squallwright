@@ -392,3 +392,10 @@ The rollout has three gates:
 1. The game side merges with `STORMWATCH_HUB_URL` still `null`.
 2. The hub manifest is prepared on a local branch of the stormwatch repo, at `stage: "staging"`, and is never pushed: a push to `master` redeploys the bot and Convex. The owner approves the staging deploy.
 3. Only after that deploy does the URL flip on. Going live is the owner's call.
+
+## D-029 · Stormwatch switched on (staging) (2026-12-16, follows D-028)
+- **What:** `STORMWATCH_HUB_URL` is now `https://opulent-cat-636.convex.site`. The owner approved the hub's staging deploy; the Squallwright manifest is merged to stormwatch `master` at `stage: "staging"` (hidden from players' lists), Convex is deployed and the hub smoke passes for `squallwright`.
+- **What players get:** "Link Discord" on the title, events reported to the hub, and rewards announced in the game. The game still plays the same offline, signed out, or if the hub fails.
+- **Guards:** the tripwire test pins the URL; the kill-switch path (URL back to `null`) stays tested with the config mocked. check-dist allows exactly the hub origin and requires it in the bundle. e2e and `smoke:live` answer the hub origin with a local stub, so no test writes to the live hub.
+- **Kill switch:** set the URL back to `null` (one commit) or, hub side, remove `DISCORD_GUILD_ID` on the deployment.
+- **Next:** going live (`stage: "live"`) is the owner's call (D-028 gate 4).

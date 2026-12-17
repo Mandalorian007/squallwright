@@ -17,11 +17,15 @@
 // Second visit, offline (the worker serves everything): reload, then a new tab, each boots to the
 // title; Start reaches a battle again.
 // Throughout: no console error, no page error, no response of 400 or more, no failed request and
-// no request off the site's own origin.
+// no request off the site's own origin, with one exception: the Stormwatch hub's origin
+// (`STORMWATCH_HUB_URL` in src/stormwatch/config.ts, D-006, D-029), which the game may reach
+// while Stormwatch is on. The smoke answers that origin with a local stub (it accepts events,
+// knows no session, has nothing pending), so it never sends anything to the live hub and stays
+// read-only; it reports how many hub requests the page made.
 //
 // Screenshots go to docs/design/screens/local/ship/ (git-ignored) unless --out says otherwise.
 // Exit 0 when every check passed, 1 otherwise; every finding is printed.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -53,10 +57,26 @@ export function parseArgs(argv) {
   return opts;
 }
 
-/** Same origin and under the base path, or a scheme that never leaves the page. */
-export function placeOf(url, base) {
+/** The committed Stormwatch hub origin (src/stormwatch/config.ts), or null while it is off. */
+export function hubOrigin(source = readFileSync(join(root, 'src/stormwatch/config.ts'), 'utf8')) {
+  const m = source.match(
+    /export const STORMWATCH_HUB_URL: string \| null =\s*(null|'[^']*'|"[^"]*");/,
+  );
+  if (!m || m[1] === 'null') return null;
+  return new URL(m[1].slice(1, -1)).origin;
+}
+
+/**
+ * Same origin and under the base path, or a scheme that never leaves the page. The Stormwatch
+ * hub's origin (`hub`, when on) is its own place: allowed, and stubbed by the smoke.
+ * @param {string} url
+ * @param {string} base
+ * @param {string | null} [hub]
+ */
+export function placeOf(url, base, hub = null) {
   const u = new URL(url);
   if (['data:', 'blob:', 'about:', 'chrome-extension:'].includes(u.protocol)) return 'local';
+  if (hub && u.origin === hub) return 'hub';
   const b = new URL(base);
   if (u.origin !== b.origin) return 'foreign';
   return u.pathname.startsWith(b.pathname) ? 'base' : 'outside-base';
@@ -103,17 +123,58 @@ async function main() {
     serviceWorkers: 'allow',
   });
   const seen = new Set();
+  // Stormwatch on: answer the hub's origin locally, so the smoke never writes to the live hub.
+  const hub = hubOrigin();
+  const hubHeard = [];
+  if (hub) {
+    const cors = {
+      'access-control-allow-origin': new URL(base).origin,
+      'access-control-allow-headers': 'authorization, content-type, x-player-key',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+    };
+    await context.route(
+      (url) => url.origin === hub,
+      (route) => {
+        const req = route.request();
+        const path = new URL(req.url()).pathname;
+        hubHeard.push(`${req.method()} ${path}`);
+        const json = (status, body) =>
+          route.fulfill({
+            status,
+            headers: cors,
+            contentType: 'application/json',
+            body: JSON.stringify(body),
+          });
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+        if (path === '/v1/events') {
+          let events = [];
+          try {
+            events = req.postDataJSON()?.events ?? [];
+          } catch {
+            // An unreadable body is answered like an empty batch.
+          }
+          return json(200, { results: events.map(() => ({ status: 'accepted' })), grants: [] });
+        }
+        if (/^\/v1\/players\/[^/]+\/pending$/.test(path)) return json(200, { grants: [] });
+        if (path === '/v1/me') return json(401, { error: 'bad_session' });
+        return json(404, { error: 'not_found' });
+      },
+    );
+  }
   context.on('request', (req) => {
-    const where = placeOf(req.url(), base);
+    const where = placeOf(req.url(), base, hub);
     if (where === 'foreign') fail(`[${phase}] request off the site's origin: ${req.url()}`);
     if (where === 'outside-base') fail(`[${phase}] request outside the base path: ${req.url()}`);
-    if (req.method() !== 'GET' && where !== 'local') {
+    if (req.method() !== 'GET' && where !== 'local' && where !== 'hub') {
       fail(`[${phase}] a ${req.method()} request (the smoke is read-only): ${req.url()}`);
     }
     seen.add(req.url());
   });
   context.on('response', (res) => {
-    if (res.status() >= 400) fail(`[${phase}] HTTP ${res.status()}: ${res.url()}`);
+    // The hub's answers come from the stub above (a 401 for /v1/me is its "no session").
+    if (res.status() >= 400 && placeOf(res.url(), base, hub) !== 'hub') {
+      fail(`[${phase}] HTTP ${res.status()}: ${res.url()}`);
+    }
   });
   context.on('requestfailed', (req) => {
     fail(`[${phase}] request failed (${req.failure()?.errorText}): ${req.url()}`);
@@ -281,6 +342,11 @@ async function main() {
     await browser.close();
   }
 
+  notes.push(
+    hub
+      ? `ok  Stormwatch on: ${hubHeard.length} hub request(s), all answered by the local stub (${hub} never reached)${hubHeard.length ? `: ${[...new Set(hubHeard)].join(', ')}` : ''}`
+      : 'ok  Stormwatch off: no hub origin',
+  );
   console.log(`smoke:live ${base}`);
   for (const n of notes) console.log(`  ${n}`);
   console.log(`  screenshots: ${opts.out}`);

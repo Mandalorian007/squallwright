@@ -16,8 +16,8 @@
  *     once per new set of waiting rewards or every 3 days, and never right after a sign-in that
  *     came back cancelled or failed.
  *
- * Quiet by design: with no client, or a client that is not `enabled` (the shipped state:
- * `STORMWATCH_HUB_URL` is null), every view is null and nothing is drawn, stored or said. No
+ * Quiet by design: with no client, or a client that is not `enabled` (the kill switch:
+ * `STORMWATCH_HUB_URL` set to null), every view is null and nothing is drawn, stored or said. No
  * method throws into the game; a failing client call is never the player's problem.
  *
  * Mounting (the integrator, in main.ts, once `ctx` exists):

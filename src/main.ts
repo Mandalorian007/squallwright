@@ -69,8 +69,8 @@ import { installDiscordUi } from './stormwatch/ui';
 migrateSaveKeys();
 
 // Stormwatch (D-028): built before anything reads the URL, so a sign-in's `#sw_session` /
-// `#sw_error` leaves the address bar first (awaited before createGame). The no-op client while
-// the hub URL is null.
+// `#sw_error` leaves the address bar first (awaited before createGame). The real client since D-029;
+// the no-op client if the hub URL is set back to null.
 const stormwatch = installStormwatch();
 
 // Offline play once loaded, in production builds only (game/offline/register.ts).

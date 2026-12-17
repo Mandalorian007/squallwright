@@ -1,7 +1,8 @@
 /**
  * Discord linking and Stormwatch rewards as the player sees them (hub.md "Game-side UX", D-028),
  * on the dev server with the in-memory fake client (src/stormwatch/ui.testing.ts) installed from
- * the page: the shipped build has no hub, so nothing of this draws there (the first test).
+ * the page. The first test checks the shipped state: the hub is on (D-029), so the real client
+ * draws Link Discord on the title (its origin stubbed by the fixture).
  *
  * At the four reference viewports: the title's Link Discord entry (and its waiting note), the
  * confirm before the redirect (save flushed first), the linked status and its Discord panel,
@@ -145,12 +146,21 @@ const TITLE_WORDS = [
   '.sw-title__version',
 ];
 
-test('the shipped state: no hub, no Discord anywhere', async ({ page }) => {
+test('the shipped state: the hub is on, so the title offers Link Discord (D-029)', async ({
+  page,
+  hub,
+}) => {
   await boot(page, DEV_URL);
   await expect(screen(page, 'title')).toBeAttached();
   await frames(page);
-  await expect(page.locator('body')).not.toContainText(/Discord|Stormwatch/);
-  expect(await page.locator('.sw-title__discord button').count()).toBe(0);
+  // The real client (no fake installed); the fixture stubs the hub's origin, so nothing
+  // reaches the live hub.
+  const entry = tid(page, 'link-discord');
+  await expect(entry).toBeVisible();
+  await expect(entry).toContainText('Link Discord');
+  expect(await overlaps(page, '[data-testid="link-discord"]', TITLE_WORDS)).toEqual([]);
+  expect(await inView(page, '[data-testid="link-discord"]')).toBe(true);
+  for (const req of hub) expect(req).not.toMatch(/^POST .*\/v1\/link\//);
 });
 
 for (const vp of VIEWPORTS) {

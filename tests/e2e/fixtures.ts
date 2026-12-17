@@ -3,12 +3,12 @@
  *   - logs a console error or throws an uncaught error (unless the spec allowed it);
  *   - logs a `[layout]` warning, or ends with a layout overflow (`window.__swOverflows`, present
  *     in every build);
- *   - asks for anything off the test server's own origin (CLAUDE.md: no runtime network calls;
- *     the Stormwatch hub ships null, D-006). Such a request is aborted, so it never reaches
+ *   - asks for anything off the test server's own origin (CLAUDE.md: no runtime network calls
+ *     but the Stormwatch hub, D-006, D-029). Such a request is aborted, so it never reaches
  *     the network either.
  * And one stub: the Stormwatch hub's origin is answered by a local fake for every spec (`hub`
  * lists what reached it). It is not a foreign request, so a build with the hub on never touches
- * the real hub from e2e; while the URL is null nothing should reach it (stormwatch.spec.ts).
+ * the real hub from e2e (the hub is on since D-029; stormwatch.spec.ts checks the shipped build).
  * Specs import `test` and `expect` from this file.
  */
 import { test as base, type Page, type Route } from '@playwright/test';

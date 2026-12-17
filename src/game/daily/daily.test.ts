@@ -277,11 +277,17 @@ describe('share text', () => {
 });
 
 describe('stormwatch hook', () => {
-  it('is inert while the hub URL is null', () => {
+  it('is inert while the hub URL is null, or without an emitter', () => {
     const emit = vi.fn();
-    expect(reportDaily(result(), emit)).toBe(false);
     expect(reportDaily(result(), emit, null)).toBe(false);
+    expect(reportDaily(result(), null)).toBe(false);
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('reports by default now the committed hub URL is set (D-029)', () => {
+    const emit = vi.fn();
+    expect(reportDaily(result(), emit)).toBe(true);
+    expect(emit).toHaveBeenCalledTimes(1);
   });
 
   it('emits a strict daily payload when the hub is on', () => {

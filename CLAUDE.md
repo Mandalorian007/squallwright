@@ -23,7 +23,7 @@ A turn-based weather tactics game in the Into the Breach mold. Three squall-wrig
 4. **Phone-first input.** Landscape-first, with 44 px minimum tap targets. Follow the mobile rules in `docs/design.md`.
 5. **`pnpm check` and `pnpm build` pass** before you report done. No skipped or flaky tests; fix the cause.
 6. **All art and audio are procedural** (code). No image, model or audio files. Fonts come from `@fontsource` packages (bundled, never fetched at runtime).
-7. **Public repo.** No secrets, tokens, personal names, emails or home paths (`pnpm check:public`). No runtime network calls, except the optional Stormwatch hub URL in `src/stormwatch/config.ts`, which ships `null`. Storage goes through the engine save store only.
+7. **Public repo.** No secrets, tokens, personal names, emails or home paths (`pnpm check:public`). No runtime network calls, except the optional Stormwatch hub URL in `src/stormwatch/config.ts`, (on since D-029: `https://opulent-cat-636.convex.site`, staging; `null` is the kill switch). Storage goes through the engine save store only.
 8. **Performance:** 60 fps on an integrated GPU and on a mid-range phone viewport. No per-frame allocations in `update`/`render` hot paths.
 9. **Stay in your lane.**
    - Edit only the files your brief owns. If you need a change elsewhere, write it under "Requests" in your workstream log and work around it.

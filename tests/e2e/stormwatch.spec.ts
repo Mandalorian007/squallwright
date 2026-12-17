@@ -1,13 +1,14 @@
 /**
  * Stormwatch (D-028, docs/workstreams/hub.md), the hub1 lane's checks:
- *   - the production build, with the hub URL null as shipped, asks nothing of the hub or any
- *     other origin from the title into a battle;
+ *   - the production build, with the hub URL on (D-029), shows Link Discord on the title and
+ *     talks only to the hub origin from the title into a battle; the fixture answers that origin
+ *     with a local stub, so e2e never reaches the live hub, and nothing else leaves the page;
  *   - on the dev server with the local fake hub (`?sw=fake`), play emits exactly the contract's
  *     events: `run_begun` on a new run, and one `battle_ended` for a Daily Squall, with
  *     `daily: true`, its date and the agreed keys (read from `window.__swFake`).
  * The UI (link, toasts, the run-end line) is the hubui lane's.
  */
-import { expect, test } from './fixtures';
+import { expect, HUB_ORIGIN, test } from './fixtures';
 import { boot, DEV_URL, PREVIEW_URL, skipPlaybackUntil } from './helpers';
 
 type SwEvent = { type: string; payload: Record<string, unknown> };
@@ -16,22 +17,21 @@ type Win = { __swFake: { events(): SwEvent[] } };
 const events = (page: import('@playwright/test').Page) =>
   page.evaluate(() => (window as unknown as Win).__swFake.events());
 
-test('the shipped build asks nothing of the hub while its URL is null', async ({
+test('the shipped build links Discord and talks only to the (stubbed) hub', async ({
   page,
   hub,
   foreign,
 }) => {
   await boot(page, PREVIEW_URL);
-  // No Discord anywhere on the shipped title (the UI is built only over an enabled client).
+  // Stormwatch is on (D-029): the title offers Link Discord, unsigned-in.
   await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
-  await expect(page.locator('body')).not.toContainText(/Discord|Stormwatch/);
-  await expect(page.locator('[data-testid^="discord"], [data-testid="link-discord"]')).toHaveCount(
-    0,
-  );
+  await expect(page.getByTestId('link-discord')).toBeVisible();
+  await expect(page.getByTestId('link-discord')).toContainText('Link Discord');
   await page.getByTestId('start').click();
   await expect(page.locator('#app[data-scene="battle"], #app[data-scene="run"]')).toBeAttached();
   await page.waitForTimeout(2500);
-  expect(hub).toEqual([]);
+  // Every hub request went to the fixture's stub of HUB_ORIGIN, never the network.
+  for (const req of hub) expect(req).toContain(HUB_ORIGIN);
   expect(foreign).toEqual([]);
   expect(await page.evaluate(() => '__swFake' in window)).toBe(false);
 });

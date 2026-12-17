@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGES_URL, parseArgs, placeOf, versionIs } from './smoke-live.mjs';
+import { hubOrigin, PAGES_URL, parseArgs, placeOf, versionIs } from './smoke-live.mjs';
 
 describe('smoke-live', () => {
   it('defaults to the Pages URL and normalises a given one to a base path', () => {
@@ -27,5 +27,22 @@ describe('smoke-live', () => {
     expect(versionIs('0.0.1+9bec7a2', '83627e6')).toBe(false);
     expect(versionIs('0.0.1+dev', '9bec7a2')).toBe(false);
     expect(versionIs(null, '9bec7a2')).toBe(false);
+  });
+});
+
+describe('the Stormwatch hub origin', () => {
+  const base = 'https://mandalorian007.github.io/squallwright/';
+  it('reads the committed hub origin, or null while it is off', () => {
+    expect(hubOrigin()).toBe('https://opulent-cat-636.convex.site');
+    expect(hubOrigin('export const STORMWATCH_HUB_URL: string | null = null;')).toBeNull();
+    expect(
+      hubOrigin("export const STORMWATCH_HUB_URL: string | null = 'https://h.example/x';"),
+    ).toBe('https://h.example');
+  });
+  it('places exactly the hub origin as the hub, and anything else off-site as foreign', () => {
+    const hub = 'https://opulent-cat-636.convex.site';
+    expect(placeOf(`${hub}/v1/events`, base, hub)).toBe('hub');
+    expect(placeOf(`${hub}/v1/events`, base)).toBe('foreign');
+    expect(placeOf('https://evil.convex.site/v1/events', base, hub)).toBe('foreign');
   });
 });
