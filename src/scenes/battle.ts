@@ -198,6 +198,7 @@ const DAILY_STYLE = `
   .sw-result--daily .swdc__stats { grid-column:1; grid-row:3; margin:0; }
   .sw-result--daily .swdc__stat { padding:3px 6px; }
   .sw-result--daily .swdc__stat b { font-size:18px; }
+  .sw-result--daily .swdc__stat span { font-size:10px; letter-spacing:0.03em; }
   .sw-result--daily .swdc__share { grid-column:2; grid-row:1 / span 2; margin:0; font-size:12px;
     line-height:1.3; }
   .sw-result--daily .swdc__legend { grid-column:2; grid-row:3; margin:4px 0 0; font-size:11px; }
@@ -207,7 +208,14 @@ const DAILY_STYLE = `
 }
 /* In the battle: the Almanac's label says it is the Daily Squall, on every form factor. */
 .sw-daily-tag { color: var(--sw-lamp); }
-.sw-daily-tag::after { content: ' · '; color: rgba(221, 210, 179, 0.72); }`;
+.sw-daily-tag::after { content: ' · '; color: rgba(221, 210, 179, 0.72); }
+.sw-daily-tag__short { display: none; }
+/* Phone landscape's Almanac card is ~80 px wide: "Daily #3" alone takes the label's place. */
+.tc-overlay[data-form-factor="phone-landscape"] .sw-alm > .sw-label:has(.sw-daily-tag) { font-size: 0; }
+.tc-overlay[data-form-factor="phone-landscape"] .sw-daily-tag { font-size: 11px; }
+.tc-overlay[data-form-factor="phone-landscape"] .sw-daily-tag::after { content: none; }
+.tc-overlay[data-form-factor="phone-landscape"] .sw-daily-tag__full { display: none; }
+.tc-overlay[data-form-factor="phone-landscape"] .sw-daily-tag__short { display: inline; }`;
 
 function ensureStyle(doc: Document) {
   if (doc.getElementById('sw-battle-style')) return;
@@ -1025,7 +1033,14 @@ export function createBattleScene(
     tag.className = 'sw-daily-tag';
     tag.dataset.testid = 'daily-tag';
     const title = words?.daily?.title ?? 'Daily Squall';
-    tag.textContent = d.number >= 1 ? `${title} #${d.number}` : title;
+    const full = doc.createElement('span');
+    full.className = 'sw-daily-tag__full';
+    full.textContent = title;
+    const short = doc.createElement('span');
+    short.className = 'sw-daily-tag__short';
+    short.textContent = title.split(' ')[0] ?? title;
+    tag.append(full, short, d.number >= 1 ? ` #${d.number}` : '');
+    tag.setAttribute('aria-label', d.number >= 1 ? `${title} #${d.number}` : title);
     label.prepend(tag);
   }
 

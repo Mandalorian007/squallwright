@@ -22,7 +22,7 @@ const CSS = `
 .swdc__stat { background: ${P.deepSea}; border-radius: 3px; padding: 6px 8px; }
 .swdc__stat b { display: block; font-family: var(--sw-font-display, sans-serif); font-size: 22px;
   color: ${P.whitewash}; font-weight: 600; }
-.swdc__stat span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+.swdc__stat span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
   color: rgba(221, 210, 179, 0.72); }
 .swdc__share { margin: 0 0 10px; padding: 8px 10px; background: ${P.deepSea}; border-radius: 3px;
   font: 13px/1.45 var(--sw-font-body, sans-serif); white-space: pre-wrap; user-select: text;
@@ -35,6 +35,7 @@ const CSS = `
 .swdc__note { font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__streak { margin: 10px 0 0; font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__legend { margin: -4px 0 10px; font-size: 12px; line-height: 1.35; color: rgba(221, 210, 179, 0.72); }
+.swdc__legend > span { white-space: nowrap; }
 `;
 
 const STYLE_ID = 'sw-daily-card';
@@ -144,8 +145,13 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
 
   const share = add(el, 'pre', 'swdc__share', text);
   share.dataset.testid = 'daily-share';
-  const legend = add(el, 'p', 'swdc__legend', SHARE_LEGEND);
+  // What the squares mean, each entry kept whole so a narrow card never splits one ("2+ / lost").
+  const legend = add(el, 'p', 'swdc__legend');
   legend.dataset.testid = 'daily-legend';
+  SHARE_LEGEND.split(' · ').forEach((part, i) => {
+    if (i > 0) legend.append(' · ');
+    add(legend, 'span', '', part);
+  });
 
   const row = add(el, 'div', 'swdc__row');
   const copyBtn = add(row, 'button', '', w.share);
