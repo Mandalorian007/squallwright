@@ -27,6 +27,7 @@ import type {
 } from '../../rules/types';
 import { discordUi } from '../../stormwatch/ui';
 import { weatherGlyph } from '../../ui/glyphs';
+import { lossCause } from '../../ui/words';
 import { ensureRunStyles } from './styles';
 import {
   actionWords,
@@ -52,6 +53,12 @@ export interface RunFlowDeps {
   onNewRun?(): void;
   /** "Title" on the end screens. Absent: the button is not shown. */
   onQuit?(): void;
+  /**
+   * D-030b: houses hit in the turn that lost the run's last battle. With it the lost screen says
+   * the battle's own cause line (as its loss panel did); absent (a resumed end screen), the
+   * reason's general words.
+   */
+  lastHits?: number;
 }
 
 export type RunActionListener = (action: Action, events: GameEvent[], state: GameState) => void;
@@ -567,7 +574,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       );
       center.append(el('h2', 'sw-run__h', content.text.run.lostTitle));
       center.append(
-        el('p', 'sw-run__p sw-run__epilogue', content.text.run.lost[reason ?? 'glassEmpty'] ?? ''),
+        el(
+          'p',
+          'sw-run__p sw-run__epilogue',
+          reason && g.battle && deps.lastHits !== undefined
+            ? lossCause(reason, g.battle, deps.lastHits)
+            : (content.text.run.lost[reason ?? 'glassEmpty'] ?? ''),
+        ),
       );
       const flavor = resultLine(content.text, 'lost', run.seed);
       if (flavor) center.append(el('p', 'sw-run__p sw-run__muted sw-run__flavor', flavor));

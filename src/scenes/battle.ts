@@ -140,7 +140,8 @@ export interface BattleOptions {
   onExit?(
     to:
       | { kind: 'title' }
-      | { kind: 'run'; state: GameState }
+      /** `lastHits` (D-030b): houses hit in the turn that ended a lost battle, for the run's end. */
+      | { kind: 'run'; state: GameState; lastHits?: number }
       | { kind: 'restart'; state: GameState },
   ): void;
 }
@@ -401,6 +402,9 @@ export function createBattleScene(
   let winHold = 0;
   /** Where the result panel's Continue goes, once the battle has ended. */
   let onward: Exit | null = null;
+  /** Houses hit in the turn now playing (the HUD keeps the same count for its loss panel). */
+  let turnHits = 0;
+  let hitsTurn = -1;
   let lastDevice: PointerKind = 'mouse';
   let armedAt: { px: number; py: number } | null = null;
   /**
@@ -613,6 +617,12 @@ export function createBattleScene(
     history.push({ action: ok, events: events.length, seconds: 0 });
     lastEvents = events;
     ui.heard?.(events);
+    for (const e of events) {
+      if (e.type === 'step' && e.turn !== hitsTurn) {
+        hitsTurn = e.turn;
+        turnHits = 0;
+      } else if (e.type === 'houseHit') turnHits++;
+    }
     queue.push(events, after);
     return events;
   }
@@ -1006,7 +1016,7 @@ export function createBattleScene(
         report();
         if (save && runOver(s)) discard(save);
       };
-      onward = { kind: 'run', state: s };
+      onward = { kind: 'run', state: s, lastHits: turnHits };
       return;
     }
     report();
@@ -1016,7 +1026,7 @@ export function createBattleScene(
       // The run ended with this battle: the slot is emptied now, not on the end screen, so a
       // reload from here offers no Continue for a run that is over.
       if (save && runOver(s)) discard(save);
-      onward = { kind: 'run', state: s };
+      onward = won ? { kind: 'run', state: s } : { kind: 'run', state: s, lastHits: turnHits };
       // One win screen (osric9): a won battle that leads to the run's reward screen shows no
       // result panel of its own. The HUD's banner says why it was won; after a beat (or a tap)
       // the scene goes on to the reward, which shows the glass and the spoils.

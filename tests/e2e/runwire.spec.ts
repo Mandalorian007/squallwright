@@ -363,8 +363,13 @@ test.describe('a run that ends in battle (844×390)', () => {
     await loseFromSave(page);
     const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
     await expect(go).toBeVisible({ timeout: 20_000 });
+    // D-030b: the battle's loss panel names its cause in one line, and the run's end says the same.
+    const cause = /(hit|ran out|went down) on turn \d+/;
+    const said = (await page.locator('.sw-panel').innerText()).match(cause)?.[0];
+    expect(said).toBeTruthy();
     await go.click();
     await expect(tid(page, 'run-lost')).toBeVisible();
+    await expect(tid(page, 'run-lost')).toContainText(said ?? 'no cause');
     await boot(page, DEV_URL);
     await expect(page.getByTestId('continue')).toHaveCount(0);
   });
