@@ -8,8 +8,8 @@
  *     HUD;
  *   - D-030c: the framing is fixed for the player turn: picking a wright, Move or an ability
  *     never re-zooms or pans the board (no tile slides under the finger before the confirm).
- *   - D-030c-2: in phone portrait the land runs past the screen's sides until the two side
- *     corner tiles' centres sit on its edges, so tiles are ~56 px across at 390 wide. There a
+ *   - D-030c-2: in phone portrait the land runs past the screen's sides until tiles are 56 px
+ *     across, never past the two side corner tiles' centres sitting on its edges. There a
  *     tile's sample left or right of its centre may be past the screen's side; its centre may
  *     not, and nothing may be under the HUD.
  *
@@ -108,11 +108,11 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 71, minH: 35.5 },
   { name: '667x375', width: 667, height: 375, minW: 55, minH: 38.5 },
   { name: '932x430', width: 932, height: 430, minW: 79, minH: 39.5 },
-  // Portrait (D-030c-2): the tap-size floor. 56 px across at 390 wide; the side corner tiles'
-  // centres on the screen's edges bound it, so a narrower phone gets a little less.
+  // Portrait (D-030c-2): the tap-size floor. The crop grows tiles to 56 px across; the side
+  // corner tiles' centres on the screen's edges bound it, so a narrower phone gets a little less.
   { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 49 },
   { name: '360x780', width: 360, height: 780, minW: 51, minH: 45 },
-  { name: '430x932', width: 430, height: 932, minW: 61, minH: 54 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 49 },
 ] as const;
 
 for (const vp of VIEWPORTS) {

@@ -100,6 +100,21 @@ describe('BoardCamera fit', () => {
     expect(at(-4, 0, 3).x).toBeGreaterThanOrEqual(0);
   });
 
+  it('the portrait crop leaves a board whose tiles already reach 56 px whole', () => {
+    const c = CASES[3];
+    const space = new BoardSpace();
+    space.resize(6, 6);
+    const cam = new BoardCamera(space);
+    cam.topBand = c.band;
+    cam.pitchMax = (62 * Math.PI) / 180;
+    cam.fit(c.cw, c.ch, c.free);
+    const plain = cam.tileSizePx().w;
+    cam.cropKeep = 0;
+    cam.fit(c.cw, c.ch, c.free);
+    expect(plain).toBeGreaterThan(56);
+    expect(cam.tileSizePx().w).toBeCloseTo(plain, 3);
+  });
+
   it('a zoomed, panned board stays in view, and zoom 1 recentres', () => {
     const c = CASES[0];
     const { cam, at } = fitted(c);

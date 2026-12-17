@@ -114,12 +114,15 @@ const NEAREST_PX = 44;
  */
 const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
 /**
- * Phone portrait's crop (D-030c-2): the land runs past the screen's sides until the two side
- * corner tiles' centres sit on the free rect's edges (0 px in). Each corner tile keeps half its
- * top on screen (a 28 × 49 px target at 390 wide) and a drag shows the rest; every other tile
- * is whole. Tiles 47 → 56 px across at 390×844, from height the width-bound fit left empty.
+ * Phone portrait's crop (D-030c-2): the land runs past the screen's sides until a tile is
+ * PORTRAIT_TILE px across, but no further than the two side corner tiles' centres sitting on the
+ * free rect's edges (0 px in). At worst a corner tile keeps half its top on screen (a 28 × 49 px
+ * target at 390 wide) and a drag shows the rest; every other tile is whole. 8×8 tiles: 47 → 56
+ * px across at 390×844, 52 → 56 at 430×932, 43.5 → 51 at 360×780. A smaller board whose tiles
+ * already reach PORTRAIT_TILE is not cropped.
  */
 const PORTRAIT_CROP_KEEP = 0;
+const PORTRAIT_TILE = 56;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
@@ -285,6 +288,7 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.pitchMax = ff === 'phone-portrait' ? PORTRAIT_PITCH_MAX : PITCH_MAX;
     cam.cropKeep = ff === 'phone-portrait' ? PORTRAIT_CROP_KEEP : Number.NaN;
+    cam.cropTile = PORTRAIT_TILE;
     cam.fit(cw, ch, fitRect);
     budget(ff);
   };

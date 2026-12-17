@@ -116,7 +116,7 @@ const VIEWPORTS = [
   { name: '932x430', width: 932, height: 430, minW: 80, minH: 39.5 },
   { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 49 },
   { name: '360x780', width: 360, height: 780, minW: 51, minH: 45 },
-  { name: '430x932', width: 430, height: 932, minW: 61, minH: 54 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 49 },
 ] as const;
 
 const wrenMoves = (page: Page): Promise<C[]> =>
