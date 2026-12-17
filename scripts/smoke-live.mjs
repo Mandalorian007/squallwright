@@ -175,7 +175,10 @@ async function main() {
           } catch {
             // An unreadable body is answered like an empty batch.
           }
-          return json(200, { results: events.map(() => ({ status: 'accepted' })), grants: [] });
+          // The real hub's shape (engine EventResult): one { event_id, status } per event. The
+          // client matches results by id; an unmatched event stays queued and is re-sent.
+          const results = events.map((e) => ({ event_id: e?.event_id, status: 'accepted' }));
+          return json(200, { results, grants: [] });
         }
         if (/^\/v1\/players\/[^/]+\/pending$/.test(path)) return json(200, { grants: [] });
         if (path === '/v1/me') return json(401, { error: 'bad_session' });
