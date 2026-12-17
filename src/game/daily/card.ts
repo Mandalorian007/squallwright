@@ -7,7 +7,7 @@ import { loadContent } from '../../content';
 import type { DailyText } from '../../content/types';
 import { PALETTE as P } from '../palette';
 import type { DailyResult, Streaks } from './record';
-import { type CopyOutcome, copyText, shareText } from './share';
+import { type CopyOutcome, copyText, SHARE_LEGEND, shareText } from './share';
 
 const CSS = `
 .swdc { box-sizing: border-box; width: 100%; max-width: 420px; padding: 14px 16px 16px;
@@ -34,6 +34,7 @@ const CSS = `
 .swdc button.swdc__quiet { color: ${P.bone}; background: transparent; border-color: ${P.moss}; }
 .swdc__note { font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__streak { margin: 10px 0 0; font-size: 13px; color: rgba(221, 210, 179, 0.72); }
+.swdc__legend { margin: -4px 0 10px; font-size: 12px; line-height: 1.35; color: rgba(221, 210, 179, 0.72); }
 `;
 
 const STYLE_ID = 'sw-daily-card';
@@ -47,6 +48,8 @@ export interface DailyCardOptions {
   attempts?: number;
   /** A second button (e.g. "Title" or "Play again"); omitted when absent. */
   action?: { label: string; run: () => void } | null;
+  /** End the closing line with `text.daily.done` (the battle's result card does). */
+  done?: boolean;
   /** Injected for tests. */
   copy?: (text: string) => Promise<CopyOutcome>;
   /** The card's words. Default: `text.daily` from the content pack. */
@@ -62,8 +65,17 @@ export interface DailyCard {
 
 const count = (line: string, n: number) => line.replace('{n}', String(n));
 
-/** The streak line from `text.daily.streak`, plus the tries when there was more than one. */
-export function streakLine(w: DailyText, st: Streaks | null | undefined, attempts = 1): string {
+/**
+ * The card's one closing line: the streak from `text.daily.streak`, the tries when there was
+ * more than one, then `text.daily.done` when `done` (what a replay does and when the next squall
+ * comes). One message, never two that disagree beside "Play it again" (critic, launch1).
+ */
+export function streakLine(
+  w: DailyText,
+  st: Streaks | null | undefined,
+  attempts = 1,
+  done = false,
+): string {
   const bits: string[] = [];
   if (st) {
     bits.push(
@@ -77,8 +89,9 @@ export function streakLine(w: DailyText, st: Streaks | null | undefined, attempt
   }
   if (attempts > 1)
     bits.push(
-      `Your ${w.labels.best.toLowerCase()} of ${attempts} ${w.labels.attempts.toLowerCase()}.`,
+      `Showing your ${w.labels.best.toLowerCase()} of ${attempts} ${w.labels.attempts.toLowerCase()}.`,
     );
+  if (done && w.done) bits.push(w.done);
   return bits.join(' ');
 }
 
@@ -131,6 +144,8 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
 
   const share = add(el, 'pre', 'swdc__share', text);
   share.dataset.testid = 'daily-share';
+  const legend = add(el, 'p', 'swdc__legend', SHARE_LEGEND);
+  legend.dataset.testid = 'daily-legend';
 
   const row = add(el, 'div', 'swdc__row');
   const copyBtn = add(row, 'button', '', w.share);
@@ -164,7 +179,7 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   }
   row.append(note);
 
-  const streak = streakLine(w, opts.streaks, opts.attempts ?? 1);
+  const streak = streakLine(w, opts.streaks, opts.attempts ?? 1, opts.done ?? false);
   if (streak) add(el, 'p', 'swdc__streak', streak);
 
   parent.append(el);

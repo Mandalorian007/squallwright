@@ -46,14 +46,21 @@ const CSS = `
 .sw-title__where { display: block; max-width: 100%; font-family: ${FONT_BODY}; font-weight: 600;
   font-size: 14px; line-height: 1.2; letter-spacing: 0.01em; text-transform: none;
   overflow-wrap: anywhere; text-wrap: balance; }
-/* The paired buttons share a row: their words may wrap inside it and never leave the button. */
+/* The paired buttons share a row on one line each ("Daily Squall #3" wrapped to two at 1280x720:
+   critic, launch1): a slightly smaller face, and a wider column where the screen has room. */
 .sw-title__pair > .sw-btn { padding-top: 4px; padding-bottom: 4px; line-height: 1.05;
-  overflow-wrap: anywhere; }
+  white-space: nowrap; font-size: clamp(16px, 2.8vmin, 24px); letter-spacing: 0.05em; }
+@media (min-width: 700px) { .sw-title__actions { width: min(100%, 440px); } }
+/* Today's squall already played: still there to replay, but quieter, with a tick. */
+.sw-btn.sw-title__daily--done { color: rgba(221, 210, 179, 0.78); border-style: dashed; }
+.sw-title__tick { color: ${P.lamp}; margin-right: 0.35em; }
 .sw-title__ask { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
   background: ${P.deepSea}; border: 2px solid ${P.moss}; border-radius: 3px; }
 .sw-title__ask p { margin: 0; font-size: clamp(15px, 2.6vmin, 20px); line-height: 1.3;
   color: ${P.whitewash}; }
-.sw-btn.sw-btn--quiet { color: ${P.bone}; background: transparent; border-color: ${P.moss}; }
+.sw-btn.sw-btn--quiet { color: ${P.bone}; background: ${P.deepSea}; border-color: ${P.moss}; }
+/* Opaque over the title art (critic, launch1: the board's houses showed through the words). */
+.sw-title .sw-disc-entry { background: ${P.deepSea}; }
 @media (hover: hover) {
   .sw-btn.sw-btn--quiet:hover { background: ${P.slate}; }
 }
@@ -105,6 +112,12 @@ export interface TitleOptions {
   /** The Daily Squall (D-014): a button after New run, labelled `dailyLabel`. */
   onDaily?(): void;
   dailyLabel?: string | null;
+  /**
+   * Today's squall is already in the record: the button reads "✓ Replay <dailyLabel>"-style
+   * (`dailyPlayedLabel`), dimmer, and still plays it (the best try counts).
+   */
+  dailyPlayed?: boolean;
+  dailyPlayedLabel?: string | null;
   /** "Replay the tutorial": forget the tutorial's progress, so the next run's first battle teaches. */
   onReplayTutorial?(): void;
 }
@@ -190,12 +203,28 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       enterKey = resume ? once(resume) : start;
       const dailyBtn = opts.onDaily
         ? btn(
-            opts.dailyLabel ?? 'Daily Squall',
+            opts.dailyPlayed
+              ? (opts.dailyPlayedLabel ?? opts.dailyLabel ?? 'Daily Squall')
+              : (opts.dailyLabel ?? 'Daily Squall'),
             'daily',
             once(() => opts.onDaily?.()),
             true,
           )
         : null;
+      if (dailyBtn && opts.dailyPlayed) {
+        // Played today: a tick before the words, and the button says why it looks done.
+        dailyBtn.classList.add('sw-title__daily--done');
+        dailyBtn.dataset.played = 'true';
+        const tick = doc.createElement('span');
+        tick.className = 'sw-title__tick';
+        tick.setAttribute('aria-hidden', 'true');
+        tick.textContent = '✓';
+        dailyBtn.prepend(tick);
+        dailyBtn.setAttribute(
+          'aria-label',
+          `${dailyBtn.textContent?.replace('✓', '').trim()}: played today, your best try counts`,
+        );
+      }
       if (resume) {
         // Continue leads; New run and the Daily Squall share the row under it.
         const cont = btn('Continue', 'continue', once(resume));

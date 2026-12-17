@@ -26,6 +26,7 @@ import {
   type DailySetup,
   dailyResult,
   type GlassTrack,
+  readRecord,
   recordResult,
   streaks,
   utcDateKey,
@@ -197,11 +198,16 @@ const DAILY_STYLE = `
   .sw-result--daily .swdc__stats { grid-column:1; grid-row:3; margin:0; }
   .sw-result--daily .swdc__stat { padding:3px 6px; }
   .sw-result--daily .swdc__stat b { font-size:18px; }
-  .sw-result--daily .swdc__share { grid-column:2; grid-row:1 / span 3; margin:0; font-size:12px;
+  .sw-result--daily .swdc__share { grid-column:2; grid-row:1 / span 2; margin:0; font-size:12px;
     line-height:1.3; }
+  .sw-result--daily .swdc__legend { grid-column:2; grid-row:3; margin:4px 0 0; font-size:11px; }
   .sw-result--daily .swdc__row { grid-column:1; grid-row:4; margin-top:8px; }
-  .sw-result--daily .swdc__streak { grid-column:2; grid-row:4; margin:8px 0 0; align-self:center; }
-}`;
+  .sw-result--daily .swdc__streak { grid-column:2; grid-row:4; margin:8px 0 0; align-self:center;
+    font-size:12px; line-height:1.3; }
+}
+/* In the battle: the Almanac's label says it is the Daily Squall, on every form factor. */
+.sw-daily-tag { color: var(--sw-lamp); }
+.sw-daily-tag::after { content: ' · '; color: rgba(221, 210, 179, 0.72); }`;
 
 function ensureStyle(doc: Document) {
   if (doc.getElementById('sw-battle-style')) return;
@@ -221,6 +227,17 @@ function openDailySave(): DailySave | null {
     dailySaveSlot = null;
   }
   return dailySaveSlot;
+}
+
+/** Today's squall (UTC `date`) is in the record already: the title shows it played (launch1). */
+export function dailyPlayed(date: string): boolean {
+  const save = openDailySave();
+  if (!save) return false;
+  try {
+    return (readRecord(save).days[date]?.attempts ?? 0) > 0;
+  } catch {
+    return false;
+  }
 }
 
 // ---- the tutorial (D-014, D-023) ------------------------------------------------------------
@@ -974,18 +991,14 @@ export function createBattleScene(
       number: daily.number,
       streaks: record ? streaks(record, utcDateKey(new Date())) : null,
       attempts: day?.attempts ?? 1,
+      // One closing line: the streak, the tries and what a replay does (critic, launch1).
+      done: true,
       action: {
         label: dw?.retry ?? 'Play it again',
         // Leaving the scene disposes the HUD, which closes its result panel.
         run: () => exit({ kind: 'restart', state: freshState() }),
       },
     });
-    if (dw?.done) {
-      const note = doc.createElement('p');
-      note.className = 'sw-daily__note';
-      note.textContent = dw.done;
-      host.append(note);
-    }
     if (panel) {
       panel.classList.add('sw-result--daily');
       panel.insertBefore(host, panel.querySelector('.sw-panel__row'));
@@ -998,6 +1011,22 @@ export function createBattleScene(
       host.classList.add('sw-daily--alone');
       ctx.ui.layers.panels.append(host);
     }
+  }
+
+  /**
+   * The Daily Squall says so all battle long (critic, launch1: nothing in the battle said it was
+   * the daily): "Daily Squall #3 · Almanac" on the Almanac card's label, which every form factor
+   * shows in its top-left corner. A stand-in HUD without the card is left alone.
+   */
+  function tagDaily(d: DailySetup) {
+    const label = doc.querySelector<HTMLElement>('.sw-alm > .sw-label');
+    if (!label || label.querySelector('.sw-daily-tag')) return;
+    const tag = doc.createElement('span');
+    tag.className = 'sw-daily-tag';
+    tag.dataset.testid = 'daily-tag';
+    const title = words?.daily?.title ?? 'Daily Squall';
+    tag.textContent = d.number >= 1 ? `${title} #${d.number}` : title;
+    label.prepend(tag);
   }
 
   function exit(to: Exit) {
@@ -1090,6 +1119,7 @@ export function createBattleScene(
       fx = DEPS.createFx(ctx, render);
       audio = DEPS.createAudio(ctx);
       ui = DEPS.createUi(ctx, { audio });
+      if (daily) tagDaily(daily);
       drownedSpeed = ui.speed;
       queue = new EventQueue({
         players: [render, fx, ui, audio],
