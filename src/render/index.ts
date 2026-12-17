@@ -108,7 +108,8 @@ const DROWNED_BOX = { r: 0.42, h: 0.6 };
 const NEAREST_PX = 44;
 /**
  * Phone portrait's steepest pitch (tap4): the screen is tall and the width binds, so a steeper
- * view turns the spare height into taller tiles (47 × 33 px at 45°, 47 × 39 at 56°).
+ * view turns the spare height into taller tiles (47 × 33 px at 45°, 47 × 39 at 56°, 47 × 41.5
+ * at 62°; D-030c). Steeper than ~62° the wrights read as discs from above.
  */
 const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
