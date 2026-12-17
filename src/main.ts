@@ -63,6 +63,7 @@ import {
   isFatal,
   usingFakeHub,
 } from './stormwatch';
+import { installDiscordUi } from './stormwatch/ui';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
 migrateSaveKeys();
@@ -244,6 +245,9 @@ async function main(root: HTMLElement): Promise<void> {
   // The run's save store flushes whenever the page goes to the background (D-014).
   const runSave = openSave();
   if (runSave) keepSaved(runSave);
+  // The Discord entry, the run-end line and reward toasts (stormwatch/ui.ts), over the client
+  // installed above; nothing at all while Stormwatch is off. Linking flushes the run first.
+  installDiscordUi(stormwatch, { ui: ctx.ui, flush: () => runSave?.flush() });
   // Device loss: flush the run, rebuild once by a reload, then a screen (game/boot).
   guardDevice(ctx, root, () => runSave?.flush());
   exposeOverflows(ctx);

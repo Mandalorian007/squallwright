@@ -598,7 +598,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (deps.onNewRun) buttons.push(lamp('New run', () => deps.onNewRun?.(), 'run-new'));
     const f = foot(null, ...buttons);
     // Where Stormwatch rewards go (D-028), in the foot's empty line: only when a hub is on.
-    const discord = discordUi()?.endCard(String(run.seed));
+    // Keyed by the run's seed, the same id the reporter sends this run's facts under.
+    const discord = discordUi()?.endCard(run.seed);
     if (discord) f.firstElementChild?.replaceWith(discord);
     return [center, f];
   };
