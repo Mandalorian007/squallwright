@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { HealthPips, previewLoss, ROW } from './health';
+import { PALETTE } from '../game/palette';
+import { HealthPips, plateTag, previewLoss, ROW } from './health';
 import { newUnitView, type UnitView } from './model';
 
 const unit = (id: string, hp: number, maxHp = hp, def = 'beetle'): UnitView => {
@@ -158,5 +159,81 @@ describe('HealthPips', () => {
     expect(at).toHaveLength(2);
     expect(at[0]!.y).toBe(at[1]!.y);
     expect(Math.abs(at[0]!.x - at[1]!.x)).toBeGreaterThanOrEqual(27); // half of 29 + half of 21 + 2 clear
+  });
+});
+
+describe("plate tags (readable1: the loss and the name ride on the target's own plate)", () => {
+  const wright = (id: string, hp = 3): UnitView => {
+    const u = unit(id, hp, 3, id);
+    u.side = 'wright';
+    return u;
+  };
+
+  it("says the loss, a kill, and a picked wright's name", () => {
+    expect(plateTag('drowned', 'd1', 2, false, false)).toEqual({ name: null, loss: '-2' });
+    expect(plateTag('drowned', 'd1', 2, true, false)).toEqual({ name: null, loss: 'kill' });
+    expect(plateTag('wright', 'osric', 0, false, true)).toEqual({ name: 'Osric', loss: null });
+    // A Drowned is never "picked" by name; nothing lost, nothing said.
+    expect(plateTag('drowned', 'd1', 0, false, true)).toEqual({ name: null, loss: null });
+  });
+
+  it('puts "-N" and the skull inside the plate of the unit that loses them, never another', () => {
+    // Each unit's head at its own point: the beetle stands just under Osric on screen, as when
+    // the critic saw Bolt's "-2" over Osric.
+    const heads: Record<string, { px: number; py: number }> = {
+      osric: { px: 100, py: 60 },
+      d1: { px: 104, py: 90 },
+      d2: { px: 220, py: 90 },
+    };
+    const parent = document.createElement('div');
+    const h = new HealthPips(parent, (u, out) => {
+      Object.assign(out, heads[u.id]);
+      return true;
+    });
+    const units = [wright('osric'), unit('d1', 3), unit('d2', 2)];
+    h.frame(units, RECT, false);
+    h.setPreview(
+      preview([
+        { id: 'osric', hp: 3, def: 'osric' },
+        { id: 'd1', hp: 1, def: 'beetle' },
+      ]),
+      units,
+    );
+    h.frame(units, RECT, false);
+    const plate = (id: string) => h.host.querySelector<HTMLElement>(`.sw-hp[data-unit="${id}"]`)!;
+    const tag = (id: string) => plate(id).querySelector<HTMLElement>('.sw-hp__top')!;
+    const loss = (id: string) => plate(id).querySelector<HTMLElement>('.sw-hp__loss')!;
+    expect(tag('osric').hidden).toBe(true);
+    expect(tag('d1').hidden).toBe(false);
+    expect(loss('d1').textContent).toBe('\u22122');
+    expect(plate('d1').dataset.loss).toBe('-2');
+    expect(tag('d2').hidden).toBe(false);
+    expect(loss('d2').querySelector('em')).not.toBeNull();
+    expect(plate('d2').dataset.loss).toBe('kill');
+    expect(h.host.querySelectorAll('.sw-hp__loss:not([hidden])')).toHaveLength(2);
+
+    h.setPreview(null, units);
+    h.frame(units, RECT, false);
+    expect(tag('d1').hidden).toBe(true);
+    expect(tag('d2').hidden).toBe(true);
+  });
+
+  it("names the picked wright on her own plate, in her card's colour", () => {
+    const { h } = layer();
+    const units = [wright('wren'), wright('osric'), wright('hesper')];
+    h.picked = 'osric';
+    h.frame(units, RECT, false);
+    const plate = (id: string) => h.host.querySelector<HTMLElement>(`.sw-hp[data-unit="${id}"]`)!;
+    const name = (id: string) => plate(id).querySelector<HTMLElement>('.sw-hp__name')!;
+    expect(name('osric').hidden).toBe(false);
+    expect(name('osric').textContent).toBe('Osric');
+    expect(name('wren').hidden).toBe(true);
+    expect(name('hesper').hidden).toBe(true);
+    for (const id of ['wren', 'osric', 'hesper'] as const)
+      expect(plate(id).style.getPropertyValue('--sw-w')).toBe(PALETTE[id]);
+    h.picked = 'hesper';
+    h.frame(units, RECT, false);
+    expect(name('osric').hidden).toBe(true);
+    expect(name('hesper').textContent).toBe('Hesper');
   });
 });

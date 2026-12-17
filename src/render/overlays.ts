@@ -12,8 +12,6 @@ import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
 import { GLOW, HEX, lin, lin3 } from './colors';
 import type { Drawer, Rgba } from './draw';
-import { fitGlyph, type GlyphRect } from './glyph-fit';
-import { plateReach } from './health';
 import { HitDiff } from './hit-diff';
 import {
   type Attacker,
@@ -220,18 +218,14 @@ interface Mark {
    * and clear of the HUD each frame (glyph9). The glyph and its edge share one centre.
    */
   glyph?: boolean;
+  /** Drawn over every model (no depth test): a preview's target ring (readable1). */
+  top?: boolean;
   /** A glyph's clearance over its unit's health plate, CSS px (0: none). */
   over?: number;
   ax?: number;
   ay?: number;
   az?: number;
 }
-
-/** A preview glyph's half-size, world units at scale 1.3: its box with the dark edge. */
-const GLYPH_HW = 0.4;
-const GLYPH_HH = 0.32;
-/** Clear space kept round a glyph inside the screen area, CSS px. */
-const GLYPH_PAD = 4;
 
 /** What a board tap did: refused, or accepted as a move or an ability target. */
 export type TapKind = 'refused' | 'move' | 'ability';
@@ -287,23 +281,6 @@ export class Overlays {
   private previewWins = false;
   /** How dim a mark the preview shows will vanish draws (the dying's intent, cancelled marks). */
   static readonly VANISH_DIM = 0.28;
-  /**
-   * World point → CSS px on the canvas (the camera's). Null (tests): glyphs are not fitted.
-   */
-  toScreen: ((x: number, y: number, z: number, out: { px: number; py: number }) => void) | null =
-    null;
-  /** Where a preview glyph may sit on screen (the safe area), and the HUD rects it must clear. */
-  glyphArea: GlyphRect | null = null;
-  glyphKeep: readonly GlyphRect[] | null = null;
-  /**
-   * A unit's head height over the ground it stands on, world units (the box its health plate
-   * hangs over). Null (tests): a fixed height by side and size.
-   */
-  headOf: ((u: UnitView) => number) | null = null;
-  private readonly gp = { px: 0, py: 0 };
-  private readonly gq = { px: 0, py: 0 };
-  private readonly gShift = { dx: 0, dy: 0 };
-  private readonly gArea: GlyphRect = { x: 0, y: 0, width: 0, height: 0 };
 
   constructor(
     private readonly a: Assets,
@@ -1192,111 +1169,47 @@ export class Overlays {
     const hp = new Map<string, { hp: number; max: number; before: number }>();
     for (const u of this.model.units) hp.set(u.id, { hp: u.hp, max: u.maxHp, before: u.hp });
     for (const e of p.events) this.previewEvent(e, pos, hp);
-    // The HP each affected unit loses, as "-N" over its head (above readout's health plate,
-    // which blinks the lost pips). A kill gets the cross from its death event instead.
-    for (const [id, h] of hp) {
-      if (h.hp >= h.before || h.hp <= 0) continue;
-      const at = pos.get(id);
+    // What each unit loses ("-N", the kill skull) rides on its own health plate, a DOM tag over
+    // the plate its caret points from (health.ts, readable1). A world glyph lifted over a head
+    // landed on the unit standing behind it on screen (launch critic: Bolt's "-2" sat over Osric,
+    // Draft's kill skull over Hesper), so here each unit the preview hurts or kills gets a ring
+    // at its feet instead, over every model: the target reads, and its plate names the loss.
+    this.hurt.clear();
+    for (const [id, h] of hp) if (h.hp < h.before) this.hurt.add(id);
+    for (const id of this.dead.keys()) this.hurt.add(id);
+    for (const id of this.hurt) {
       const u = this.model.byId.get(id);
-      if (!at || !u) continue;
-      const n = Math.min(6, h.before - h.hp);
-      this.glyph(this.a.minus[n - 1]!, this.a.minusEdges[n - 1]!, u, at);
-    }
-    // A kill: a skull where the number would be, over the plate (whose pips show the X), so the
-    // pips never hide it (glyph9, critic8: a flat cross lay behind the pips, and it bloomed).
-    for (const [id, at] of this.dead) {
-      const u = this.model.byId.get(id);
-      if (u) this.glyph(this.a.skull, this.a.skullEdge, u, at);
+      if (!u || u.gone) continue;
+      this.targetRing(u);
     }
   }
+
+  /** Units the current preview hurts or kills (each has a target ring; tests read it). */
+  readonly hurt = new Set<string>();
 
   /**
-   * A standing glyph over unit `u` at tile `at`, on its dark edge. Harm to a wright is a threat,
-   * signal; your harm to a Drowned is matte bone (marks6), and a kill is too (glyph9).
+   * A ring at unit `u`'s feet where it stands now (the plate's unit), drawn over every model:
+   * signal for harm to a wright (a threat), bone for your harm to a Drowned (marks6).
    */
-  private glyph(m: Mesh, edge: Mesh, u: UnitView, at: Coord): void {
-    // Anchored on the head, like the health plate, and lifted per frame clear of that plate
-    // (ux10, critic9: a fixed 0.75 over a fixed head floated the Drowned's "-2" ~75 px high).
-    const t = this.model.tile(at.x, at.y);
-    const y = this.headOf
-      ? (t ? standOf(t.kind) : LAND_Y) + this.headOf(u)
-      : this.topAt(at.x, at.y) +
-        (u.side === 'wright' ? 1.2 : 0.75) * (u.size === 2 ? 1.6 : 1) +
-        0.75;
-    const over = this.headOf ? plateReach(u.maxHp) + 3 : 0;
-    const x = this.space.wx(at.x) + (u.size - 1) / 2;
-    const z = this.space.wz(at.y) + (u.size - 1) / 2;
-    const c = u.side === 'wright' ? C.signal : C.harm;
-    // Every skull is matte (ux10, critic9: a downed wright's skull bloomed orange); a wright's
-    // skull keeps signal's colour as paint only. A wright's "-N" is the threat light.
-    const e = u.side === 'wright' && m !== this.a.skull ? GLOW.signal : 0;
-    this.number(edge, x - 0.02, y, z - 0.02, C.edge, 0, x, y, z, over);
-    this.number(m, x, y, z, c, e, x, y, z, over);
-  }
-
-  private number(
-    m: Mesh,
-    x: number,
-    y: number,
-    z: number,
-    c: Rgba,
-    emissive: number,
-    ax: number,
-    ay: number,
-    az: number,
-    over = 0,
-  ): void {
+  private targetRing(u: UnitView): void {
+    const ux = Math.round(u.x);
+    const uy = Math.round(u.y);
+    const n = u.size;
+    const r = n * 1.3;
     this.marks.push({
-      mesh: 'quad',
-      direct: m,
-      x,
-      y,
-      z,
-      sx: 1.3,
-      sy: 1.3,
-      sz: 1.3,
-      rot: YAW,
-      c,
-      emissive,
+      mesh: 'ring',
+      x: this.space.wx(ux) + (n - 1) / 2,
+      y: this.topAt(ux, uy) + ABOVE + 0.03,
+      z: this.space.wz(uy) + (n - 1) / 2,
+      sx: r,
+      sy: 1,
+      sz: r,
+      rot: 0,
+      c: u.side === 'wright' ? C.signal : C.harm,
+      emissive: 0,
       blink: 0,
-      glyph: true,
-      over,
-      ax,
-      ay,
-      az,
+      top: true,
     });
-  }
-
-  /**
-   * The world shift that keeps a glyph centred at (ax, ay, az) on screen and clear of the HUD
-   * (glyph9), into `gShift` as world (dx along screen-right, dy up). Zero without a camera.
-   */
-  private fitGlyphAt(ax: number, ay: number, az: number, over: number): void {
-    const s = this.gShift;
-    s.dx = 0;
-    s.dy = 0;
-    const to = this.toScreen;
-    const area = this.glyphArea;
-    if (!to || !area || area.width <= 0 || area.height <= 0) return;
-    const p = this.gp;
-    const q = this.gq;
-    to(ax, ay, az, p);
-    to(ax, ay + 1, az, q);
-    const up = p.py - q.py;
-    to(ax + RIGHT_X, ay, az + RIGHT_Z, q);
-    const right = q.px - p.px;
-    if (!(up > 1e-3) || !(right > 1e-3)) return;
-    // Over a head: lift the glyph's bottom just past the plate (`over` px), then fit it there.
-    const lift = over > 0 ? over / up + GLYPH_HH * 1.3 : 0;
-    p.py -= lift * up;
-    const g = this.gArea;
-    g.x = area.x + GLYPH_PAD;
-    g.y = area.y + GLYPH_PAD;
-    g.width = area.width - 2 * GLYPH_PAD;
-    g.height = area.height - 2 * GLYPH_PAD;
-    fitGlyph(p.px, p.py, GLYPH_HW * 1.3 * right, GLYPH_HH * 1.3 * up, g, this.glyphKeep, s);
-    s.dx /= right;
-    s.dy = s.dy / -up + lift;
   }
 
   /**
@@ -1474,19 +1387,12 @@ export class Overlays {
     for (let i = 0; i < this.marks.length; i++) {
       const m = this.marks[i]!;
       const k = m.blink ? blink : 1;
-      let x = m.x;
-      let y = m.y;
-      let z = m.z;
-      if (m.glyph) {
-        this.fitGlyphAt(m.ax!, m.ay!, m.az!, m.over ?? 0);
-        const s = this.gShift;
-        x += s.dx * RIGHT_X;
-        z += s.dx * RIGHT_Z;
-        y += s.dy;
-      }
+      const x = m.x;
+      const y = m.y;
+      const z = m.z;
       d.mesh(
         m.direct ?? this.a[m.mesh],
-        this.a.mark,
+        m.top ? this.a.markTop : this.a.mark,
         x,
         y,
         z,

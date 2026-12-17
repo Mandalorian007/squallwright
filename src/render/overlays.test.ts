@@ -44,6 +44,8 @@ interface Seen {
   /** The tint (linear RGBA, copied) and emissive it was drawn with. */
   c: number[];
   e: number;
+  /** The material's key (`mark`, `markTop`: drawn over every model). */
+  mat: string;
 }
 
 function rig(state: GameState) {
@@ -55,7 +57,7 @@ function rig(state: GameState) {
   const o = new Overlays(a, model, space, boardQuery(model));
   const seen: Seen[] = [];
   const frame = {
-    mesh(m: Mesh, _mat: Material, t: Transform, ip?: InstanceParams) {
+    mesh(m: Mesh, mat: Material, t: Transform, ip?: InstanceParams) {
       const p = t.position;
       seen.push({
         mesh: (m as unknown as { key: string }).key,
@@ -64,6 +66,7 @@ function rig(state: GameState) {
         z: p.z,
         c: ip?.tint ? Array.from(ip.tint as ArrayLike<number>) : [1, 1, 1, 1],
         e: ip?.emissive ?? 0,
+        mat: (mat as unknown as { key: string }).key,
       });
     },
   } as unknown as Frame;
@@ -206,9 +209,8 @@ function mayGlow(m: Seen): boolean {
 describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed white)', () => {
   it('draws every preview glyph and mark matte unless it is signal, rime or the bolt chain', () => {
     let previews = 0;
-    let glyphs = 0;
-    let skulls = 0;
-    let wrightSkulls = 0;
+    let hurt = 0;
+    let wrightRings = 0;
     const kinds = new Set<string>();
     for (const st of states()) {
       if (!st.battle) continue;
@@ -226,14 +228,14 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
         o.setPreview(p);
         previews++;
         for (const e of p.events) kinds.add(e.type);
+        hurt += o.hurt.size;
         for (const m of draw()) {
-          if (m.mesh.startsWith('minus') || m.mesh.startsWith('skull')) glyphs++;
-          if (m.mesh === 'skull') {
-            skulls++;
-            // The kill mark is matte: bone on a Drowned (marks6, glyph9), signal paint with no
-            // emissive on a wright (ux10, critic9: it bloomed orange).
-            expect(m.e, `skull glows at ${m.e}`).toBe(0);
-            if (sameHue(m.c, lin(HEX.signal))) wrightSkulls++;
+          // No world glyph any more: the loss rides on the target's plate (readable1).
+          expect(m.mesh.startsWith('minus') || m.mesh.startsWith('skull')).toBe(false);
+          if (m.mesh === 'ring' && m.mat === 'markTop') {
+            // A target ring is matte: bone on a Drowned, signal paint on a wright, no emissive.
+            expect(m.e, `target ring glows at ${m.e}`).toBe(0);
+            if (sameHue(m.c, lin(HEX.signal))) wrightRings++;
           }
           if (m.e > 0) {
             expect(mayGlow(m), `${a.type} preview mark ${m.mesh} glows at ${m.e}`).toBe(true);
@@ -243,15 +245,49 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
       }
     }
     expect(previews).toBeGreaterThan(200);
-    expect(glyphs).toBeGreaterThan(20);
-    expect(skulls).toBeGreaterThan(5);
-    // The walk reaches a preview that downs a wright, so its skull is checked too.
-    expect(wrightSkulls).toBeGreaterThan(0);
+    expect(hurt).toBeGreaterThan(20);
+    // The walk reaches a preview that hurts a wright, so her ring is checked too.
+    expect(wrightRings).toBeGreaterThan(0);
     for (const k of ['death', 'damage', 'push', 'freeze', 'chain'])
       expect(kinds.has(k), k).toBe(true);
   });
 
-  it('marks a kill with one skull over the unit, not a cross on its tile', () => {
+  it('rings each unit a preview hurts or kills at its own feet, over every model (readable1)', () => {
+    let checked = 0;
+    for (const st of states()) {
+      if (!st.battle) continue;
+      for (const a of rules.legalActions(st)) {
+        if (a.type !== 'ability') continue;
+        const p = rules.previewAction(st, a);
+        const { o, model, draw } = rig(st);
+        o.setPreview(p);
+        const seen = draw();
+        const rings = seen.filter((m) => m.mesh === 'ring' && m.mat === 'markTop');
+        const after = new Map(p.state.battle?.units.map((u) => [u.id, u]) ?? []);
+        const expected = model.units.filter((u) => {
+          const v = after.get(u.id);
+          return !u.gone && (!v || v.hp < u.hp || v.def !== u.def);
+        });
+        expect(new Set(o.hurt)).toEqual(new Set(expected.map((u) => u.id)));
+        expect(rings).toHaveLength(expected.length);
+        // Each ring sits on its target's own tile: the unit the plate tag names.
+        const space = new BoardSpace();
+        space.resize(model.w, model.h);
+        for (const u of expected) {
+          const x = space.wx(Math.round(u.x)) + (u.size - 1) / 2;
+          const z = space.wz(Math.round(u.y)) + (u.size - 1) / 2;
+          expect(
+            rings.some((r) => Math.abs(r.x - x) < 1e-6 && Math.abs(r.z - z) < 1e-6),
+            `${a.ability} → ${u.id}`,
+          ).toBe(true);
+        }
+        checked += expected.length;
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+
+  it('marks a kill with a ring on the unit, not a cross on its tile', () => {
     for (const st of states()) {
       if (!st.battle) continue;
       for (const a of rules.legalActions(st)) {
@@ -266,8 +302,10 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
         const { o, draw } = rig(st);
         o.setPreview(p);
         const seen = draw();
-        expect(seen.filter((m) => m.mesh === 'skull').length).toBe(deaths.size);
-        expect(seen.filter((m) => m.mesh === 'skullEdge').length).toBe(deaths.size);
+        expect(
+          seen.filter((m) => m.mesh === 'ring' && m.mat === 'markTop').length,
+        ).toBeGreaterThanOrEqual(deaths.size);
+        for (const id of deaths) expect(o.hurt.has(id as string)).toBe(true);
         expect(seen.some((m) => m.mesh === 'cross')).toBe(false);
         return;
       }
