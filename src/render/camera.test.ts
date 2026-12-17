@@ -58,6 +58,46 @@ describe('BoardCamera fit', () => {
     });
   }
 
+  it('390x844 portrait crop (D-030c-2): 56 px tiles, every tile centre on screen, a drag shows a corner', () => {
+    const c = CASES[3];
+    const cam = new BoardCamera(new BoardSpace());
+    cam.topBand = c.band;
+    cam.pitchMax = (62 * Math.PI) / 180;
+    cam.fit(c.cw, c.ch, c.free);
+    const plain = cam.tileSizePx().w;
+    cam.cropKeep = 0;
+    cam.fit(c.cw, c.ch, c.free);
+    const t = cam.tileSizePx();
+    const p = { px: 0, py: 0 };
+    const at = (wx: number, wy: number, wz: number) => {
+      cam.toScreen(wx, wy, wz, p);
+      return { x: p.px, y: p.py };
+    };
+    console.log(`[camera] 390x844 crop: tile ${t.w.toFixed(1)} x ${t.h.toFixed(1)} (was ${plain.toFixed(1)})`);
+    expect(t.w).toBeGreaterThanOrEqual(55.5);
+    expect(t.w).toBeGreaterThan(plain * 1.15);
+    // The side corner tiles' centres sit on the screen's edges; every tile centre is on screen.
+    const left = at(-3.5, 0, 3.5);
+    const right = at(3.5, 0, -3.5);
+    expect(left.x).toBeCloseTo(0, 0);
+    expect(right.x).toBeCloseTo(390, 0);
+    for (let x = 0; x < 8; x++) {
+      for (let y = 0; y < 8; y++) {
+        const q = at(x - 3.5, 0, y - 3.5);
+        expect(q.x).toBeGreaterThanOrEqual(-0.5);
+        expect(q.x).toBeLessThanOrEqual(390.5);
+      }
+    }
+    // The land stays below the banner band and above the free rect's bottom.
+    expect(at(-4, 0, -4).y).toBeGreaterThanOrEqual(c.free.y + c.band - 0.5);
+    expect(at(4, 0, 4).y).toBeLessThanOrEqual(c.free.y + c.free.height);
+    // A drag at zoom 1 brings a corner tile wholly on screen.
+    cam.panBy(200, 0);
+    cam.settle();
+    cam.fit(c.cw, c.ch, c.free);
+    expect(at(-4, 0, 3).x).toBeGreaterThanOrEqual(0);
+  });
+
   it('a zoomed, panned board stays in view, and zoom 1 recentres', () => {
     const c = CASES[0];
     const { cam, at } = fitted(c);

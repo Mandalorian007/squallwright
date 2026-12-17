@@ -109,9 +109,17 @@ const NEAREST_PX = 44;
 /**
  * Phone portrait's steepest pitch (tap4): the screen is tall and the width binds, so a steeper
  * view turns the spare height into taller tiles (47 × 33 px at 45°, 47 × 39 at 56°, 47 × 41.5
- * at 62°; D-030c). Steeper than ~62° the wrights read as discs from above.
+ * at 62°; D-030c; 56 × 49 with the crop below). Steeper than ~62° the wrights read as discs
+ * from above.
  */
 const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
+/**
+ * Phone portrait's crop (D-030c-2): the land runs past the screen's sides until the two side
+ * corner tiles' centres sit on the free rect's edges (0 px in). Each corner tile keeps half its
+ * top on screen (a 28 × 49 px target at 390 wide) and a drag shows the rest; every other tile
+ * is whole. Tiles 47 → 56 px across at 390×844, from height the width-bound fit left empty.
+ */
+const PORTRAIT_CROP_KEEP = 0;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
@@ -252,6 +260,7 @@ export function createRender(ctx: SwCtx): BoardView {
       plateRect = safeRect;
       cam.topBand = 0;
       cam.pitchMax = PITCH_MAX;
+      cam.cropKeep = Number.NaN;
       cam.fit(cw, ch, fitRect);
       budget(ff);
       return;
@@ -275,6 +284,7 @@ export function createRender(ctx: SwCtx): BoardView {
     const band = ff === 'phone-portrait' ? 6 + BANNER_H + 4 : 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.pitchMax = ff === 'phone-portrait' ? PORTRAIT_PITCH_MAX : PITCH_MAX;
+    cam.cropKeep = ff === 'phone-portrait' ? PORTRAIT_CROP_KEEP : Number.NaN;
     cam.fit(cw, ch, fitRect);
     budget(ff);
   };
