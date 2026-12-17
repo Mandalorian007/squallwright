@@ -61,8 +61,9 @@ import { battleKey, createGameReporter, dailyKey, installStormwatch, isFatal } f
 migrateSaveKeys();
 
 // Stormwatch (D-028): built before anything reads the URL, so a sign-in's `#sw_session` /
-// `#sw_error` leaves the address bar first. The no-op client while the hub URL is null.
-installStormwatch();
+// `#sw_error` leaves the address bar first (awaited before createGame). The no-op client while
+// the hub URL is null.
+const stormwatch = installStormwatch();
 
 // Offline play once loaded, in production builds only (game/offline/register.ts).
 void registerOffline();
@@ -74,6 +75,7 @@ async function main(root: HTMLElement): Promise<void> {
   // Before createGame: the unsupported screen it may show is restyled by this sheet.
   ensureShellStyles(document);
 
+  await stormwatch;
   const ctx = await createGame(
     // Stormwatch's failures never show the crash card (stormwatch/fatal.ts).
     engineOptions(root, { forceUnsupported: routes.noGpu, crash: { isFatal } }),
