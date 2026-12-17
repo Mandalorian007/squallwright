@@ -152,6 +152,14 @@ Regions 1–3 can be played in any order, like Into the Breach's islands: three 
 3. **Rime Fens:** ice and frost where the Frostwarden kept her lanterns. *Siphons, Tidecallers · boss: the Choir, Tidecallers linked into one flood.*
 4. **The Drowned Bay:** the Maelstrom, and the Engine turning underneath it. *Everything · final: the Maelstrom, then the Engine.*
 
+### The first battle
+
+A first-timer's run opens on **Millrace**, the Reedwater map built to teach (D-023, D-030a). Its first turn threatens one house only (the mill); the other two beetles start in far corners. The tutorial's notes walk that battle, and it cannot end the run: lost, it says why and offers **Try this battle again** as often as it takes. Winning it once finishes the tutorial; "Replay the tutorial" appears on the title only after a player has met it.
+
+In any standard run, losing the **first battle** offers *Try this battle again* once per run (or *End the run*). The retry restarts that battle from its start: full glass, the same map and spawns. The offer is spent when it is shown, so quitting or reloading does not earn a second one. A retried battle reports only its final outcome to Stormwatch, and `run_ended` is sent only when the run really ends.
+
+Every loss panel states its cause in one line, with the habit that prevents it: "3 houses were hit on turn 2. End turn shows the count before you commit." or "The last wright went down on turn 4. Each Drowned's mark shows who it will hit."
+
 ### Story beats
 
 1. The guild hall floods in the opening cutscene. The wrights escape with the Almanac and nothing else.
