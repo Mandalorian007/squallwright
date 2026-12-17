@@ -18,3 +18,42 @@ PM decisions for this wave:
 | readable1 | 5484 | default deploy never stacks/occludes wrights; selected wright gets a name/colour tag; preview glyphs (skull, -N) anchored to the TARGET's HP badge with a ring on the target; Drowned readable on dark water (rim/outline) |
 | rime1 | 5485 | Rime: dim-mark in-range lines incl. empty ones, button says why nothing is targetable ("nothing in line — walk first"); End turn skips Confirm when no wright can act; "Tap" copy on touch |
 | daily1 | 5486 | Daily framing: header/banner in battle, seed distinct from run battle 1, one end message, played state on title, share-grid squares meaningful or removed; title Daily/Discord/New run buttons opaque, no 2-line wrap at 1280; confirm the tutorial sends no battle_ended to the hub (inspect payloads via ?sw=fake / __swFake); "1/3 houses untouched" label |
+
+## Log — integrator (2026-12-16)
+
+**Merged** (`--no-ff`, in order): smokefix b846cc7, camera1 ca7c7e8, rime1 d968582, readable1 3fae17e, onboard1 894b171, daily1 c4eccf3. Then three integration commits, gate green, pushed as 135b532.
+
+**Conflicts**
+- `src/render/index.ts` (readable1 vs camera1): readable1's `health.picked = sel?.unit` was kept. Its leftover aim-zoom call (`moved && aimTile → aim()`) was dropped, because camera1 removed the aim zoom.
+- `src/main.ts` (daily1 vs onboard1): the title gets daily1's `dailyPlayed` / `dailyPlayedLabel` and onboard1's `metTutorial`-gated `onReplayTutorial`, so a fresh profile still sees no replay link.
+- `src/scenes/battle.ts` (daily1 vs onboard1): onboard1's `openRetryStore` and daily1's `dailyPlayed` are both kept. `tagDaily` and `offerRetry` sit side by side. They auto-merged.
+
+**Interaction fixes**
+- `regions.test.ts` `WINNING_SEED`: both lanes moved it to route-1, and route-1 loses on the combined content (readable1's deploy plus onboard1's Millrace). It is now route-7, the first winner in a 0..299 search that follows the file's own procedure.
+- **Picking** (input2 C1 and ux10 failed on the merge, and on readable1 alone): the-cut's new deploy puts a lit move tile (0,3) behind a rock (1,3) and Hesper. The ray entered the rock's side first, so the tap picked Hesper or dropped the selection. In `render/index.ts` `pick`, with a wright selected, a lit tile whose top the ray crosses now wins when the first column hit was entered through its side, meaning raised terrain. A visible tile top in front still wins. input2, tap4, board5, rime1 and qa all pass.
+- onboard1's invariant still holds on the merged deploy: `flow-tutorial.test.ts` checks turn 1 threatens at most 1 house over 24 seeds, and `tutorial.test.ts` plays the scripted turn 1 on the new millrace deploy order.
+
+**Dev pages and the hub (PM decision):** in a dev build, `installStormwatch` now picks by `?sw=`:
+- `fake`: the local fake;
+- `real`: the configured hub;
+- anything else: the no-op.
+
+Production is unchanged. The config tripwire is kept. `src/stormwatch/index.ts` exports `devHub(search): 'fake'|'real'|'off'`, with 3 unit tests in `config.test.ts`; without the fix, 2 of them fail. `discord.spec.ts` opts in with `?sw=real`, and its hub is still the fixture's stub.
+
+**Gate** (`pnpm gate`): build ok; unit 961/961 in 94 files; e2e 224/224. The first run had a load flake in music.spec's boss render-budget ratio, which passed on the re-run.
+
+**Ship**
+- CI and Pages are green for 135b532.
+- `pnpm smoke:live --expect 135b532` passes every check, including the offline network-first row and "Stormwatch on: all requests answered by the stub".
+
+**Live hand-check** (Pages, 390×844 touch, hub origin routed to a stub, fresh profile). Screenshots are in the integrator's scratchpad, `integrate-launch1/01..08`.
+- Start goes to Millrace. Turn 1's forecast reads "1 house hit".
+- Picking Wren leaves the board where it was and shows the WREN tag.
+- The Bolt preview puts "−2" on the target beetle's plate.
+- I ended turns until the glass was empty, which took until turn 3. The loss panel shows "3 houses were hit on turn 3. End turn shows the count…", the practice copy, "Try this battle again" and Quit, with no End-run button. The retry goes back to deploy with 7/7.
+- The hub heard only `run_begun`, with no `battle_ended`.
+
+**Notes and follow-ups**
+- The smoke stub's `/v1/events` reply has no `event_id` in its results, so the engine re-sends the batch on backoff. This only affects the stub; tidy it in smoke-live.mjs.
+- Portrait leaves a large empty band above the board. This is D-030c-2, still undecided.
+- The Millrace default deploy is three tiles on a diagonal, so Wren, Hesper and Osric overlap a little on screen. Every one is still visible.
