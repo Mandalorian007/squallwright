@@ -30,6 +30,7 @@ export type { Reporter } from './reporter';
 export { abandoned, battleKey, dailyKey } from './reporter';
 
 let current: StormwatchClient = noopClient;
+let fakeHub = false;
 let installed = false;
 
 function storage(): StorageLike | null {
@@ -59,6 +60,7 @@ function pick(): StormwatchClient {
       events: () => readFakeState(store)?.events ?? [],
       state: () => readFakeState(store),
     };
+    fakeHub = true;
     return fake;
   }
   if (STORMWATCH_HUB_URL === null) return noopClient;
@@ -84,6 +86,11 @@ export function installStormwatch(): StormwatchClient {
 /** The installed client; the no-op client before `installStormwatch()`. */
 export function getStormwatch(): StormwatchClient {
   return current;
+}
+
+/** The local fake hub is installed (dev builds, `?sw=fake`): e2e may report from bot play. */
+export function usingFakeHub(): boolean {
+  return fakeHub;
 }
 
 /** The game's reporter on the installed client; null while Stormwatch is off. */

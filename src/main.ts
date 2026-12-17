@@ -55,7 +55,14 @@ import { contentAndRules, openSave } from './scenes/battle-deps';
 import { firstRunBattle, newRunState, runOver, sceneFor } from './scenes/flow';
 import { createRunScene } from './scenes/run';
 import { createTitleScene } from './scenes/title';
-import { battleKey, createGameReporter, dailyKey, installStormwatch, isFatal } from './stormwatch';
+import {
+  battleKey,
+  createGameReporter,
+  dailyKey,
+  installStormwatch,
+  isFatal,
+  usingFakeHub,
+} from './stormwatch';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
 migrateSaveKeys();
@@ -97,8 +104,10 @@ async function main(root: HTMLElement): Promise<void> {
   // Dev runs (situations, bots) never touch the player's run slot.
   const slot = () => (routes.situation || bot ? null : openSave());
   // What Stormwatch is told (D-028): null while it is off, and for dev runs (dev scenes,
-  // situations, bots), which never report. The tutorial's battle and the sandbox don't either.
-  const report = routes.scene || routes.situation || bot ? null : createGameReporter(loadContent());
+  // situations, bots), which never report; a bot reports only to the dev fake hub (e2e). The
+  // tutorial's battle and the sandbox don't report either.
+  const devRun = !!routes.scene || !!routes.situation || (bot && !usingFakeHub());
+  const report = devRun ? null : createGameReporter(loadContent());
   const reportBattle = (s: GameState, info: BattleEndInfo) => {
     const b = s.battle;
     if (!report || !b) return;
