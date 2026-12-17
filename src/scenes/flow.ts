@@ -65,9 +65,10 @@ export function runLabel(content: ContentPack, state: GameState | null): string 
 }
 
 /**
- * The map the tutorial teaches on (D-023, PD-RW1): a run's first battle, whatever the Reedwater
- * drew for it, because a first-time player meets that battle first; otherwise Millrace.
- * The tutorial stops for good once the battle it taught ends, so it teaches one battle only.
+ * The map the tutorial teaches on (D-023, PD-RW1): a run's first battle, because a first-time
+ * player meets that battle first; otherwise Millrace. A first-timer's run puts Millrace there
+ * (`tutorialRunBattle`, D-030a). The tutorial stops for good once the battle it taught is won;
+ * lost, it is played again and taught again.
  */
 export function tutorialMap(state: GameState, fallback: MapId): MapId {
   const run = state.run;
