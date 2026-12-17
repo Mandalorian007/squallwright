@@ -15,8 +15,7 @@ type Win = {
   __swOverflows(): unknown[];
 };
 
-const overflows = (page: Page) =>
-  page.evaluate(() => (window as unknown as Win).__swOverflows());
+const overflows = (page: Page) => page.evaluate(() => (window as unknown as Win).__swOverflows());
 
 async function idle(page: Page): Promise<void> {
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
