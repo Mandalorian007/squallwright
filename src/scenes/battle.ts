@@ -1079,7 +1079,12 @@ export function createBattleScene(
           store ? { progress: loadProgress(store), onProgress: (p) => saveProgress(store, p) } : {},
         );
       }
-      taught = tutorial !== null && !tutorial.finished;
+      // This battle is the one the tutorial teaches (not merely "the tutorial is unfinished":
+      // after "replay the tutorial", a saved run's later battles are still real battles).
+      taught =
+        tutorial !== null &&
+        !tutorial.finished &&
+        startState.battle?.mapId === tutorialMap(startState, FIRST_MAP);
       liveSeconds = 0;
       render = DEPS.createRender(ctx);
       fx = DEPS.createFx(ctx, render);

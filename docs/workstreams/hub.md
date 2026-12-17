@@ -214,3 +214,12 @@ It boots itself. It needs nothing else.
 **Open.**
 - The run end card keys queued grants by `String(run.seed)`. Change this if hub1 keys runs differently.
 - In short landscape, when the Discord row shows, the title tightens its action gap and Continue's padding so a saved run's title stays on one screen.
+
+## Log — integrator (hub1 + hubui1)
+
+- Merged ws/hub1, then ws/hubui1 (only this file conflicted; both logs kept).
+- Seam: `main.ts` passes the client `installStormwatch()` already built to `installDiscordUi(client, { ui: ctx.ui, flush: () => runSave?.flush() })` after the run save opens (nothing installs twice). `installStormwatch()` returns the client synchronously; the `await` before `createGame` is harmless.
+- Identity: the reporter keys runs by `run.seed` (`run-begun|seed`, `run-end|seed`, open runs by seed), and the end card now asks `endCard(run.seed)`. These are the same id (`seed` is a string). Grants are not tagged with a run: the card takes whatever was queued when it opens plus anything arriving while it is up, and `shown()` drops `xp` before anything is said.
+- `__SW_ON__` (vite.config.ts `define`, from `STORMWATCH_HUB_URL !== null`; declared in globals.d.ts) gates the real client in `index.ts`. With the URL null the engine's hub client and outbox leave the bundle (engine chunk 617 → 599 kB). check-dist masks the engine's two `URLSearchParams` uses only while the hub is on, and fails an off build that still holds `sw_session` or `/v1/events`.
+- Fix found in browser verification: `battle.ts` set `taught` (no report) whenever the tutorial was unfinished, so after "Replay the tutorial" a saved run's later battles were never reported. `taught` is now true only on the battle the tutorial teaches (`tutorialMap`).
+- Verified on the dev server (`?sw=fake`) at 390x844 and 844x390: Link Discord with the waiting note, confirm, round trip to "Linked as" with the merged linked toast, panel, unlink confirm. Four staged boss battles played in the battle scene by the bot emitted `battle_ended` with `region`/`boss` reedwater/dredger, gale-cliffs/anchor, rime-fens/singer, drowned-bay/maelstrom, then `run_ended` won. Toasts only on the reward screen after the win, never in battle. The end card read "The Last Almanac and 1 achievement added to Stormwatch.", and the run's 25 XP was silent. Screens: `docs/design/screens/local/integrate-hub/`.
