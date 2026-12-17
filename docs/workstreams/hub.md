@@ -177,3 +177,40 @@ A `boss` is sent only on a boss or final battle, and only together with `region`
 - A run's `play_seconds` is the sum of the reported battles' unpaused seconds. Map and reward screens are not counted, so a won run needs about 10 minutes of battle time to pass the hub's 600 s floor.
 
 **Requests:** none blocking. Optional: a `define`-based off switch in vite.config.ts so the null build drops the engine hub client.
+
+## Log — hubui1
+
+**Landed (ws/hubui1).** The game-side Discord UX over the fixed `StormwatchClient` seam. It does not use hub1's noop, real or fake files.
+- `src/stormwatch/copy.ts`: every string (`SW_COPY`), plus `rewardsLine`.
+- `src/stormwatch/ui.ts`:
+  - `createDiscordUi(client, deps)` returns `DiscordUi {enabled, boot, link, openPanel, titleEntry, endCard(key), setCalm, dispose}`.
+  - `installDiscordUi(client | null, {ui, flush?, storage?, now?})` builds the UI, provides it and boots it. With null or disabled it does nothing, so no Discord UI shows.
+  - `discordUi()` and `watchDiscordUi(fn)` are what scenes read.
+- `src/stormwatch/ui.testing.ts`: `fakeClient()`, for tests only (unit tests and e2e).
+- Mounts:
+  - `title.ts`: a fourth row under the actions. Enter no longer starts a run while a panel is open.
+  - `run/flow.ts`: the end-card line, and the calm/battle toast gating.
+- Behaviour:
+  - Link asks to confirm first, then flushes the save, then calls `signIn`.
+  - Toasts wait out battles and the run's end, then show below the strip.
+  - More than 2 grants collapse into one line. XP is silent.
+  - The waiting note shows once per new grant set, or again after 3 days. It never shows after a cancelled sign-in or an error.
+  - Unlink asks to confirm first.
+
+**Request (integrator): plug in, in `main.ts`, after `createGame`** (main.ts is not mine):
+`installDiscordUi(installStormwatch(...), { ui: ctx.ui, flush: () => runSave?.flush() })`.
+It boots itself. It needs nothing else.
+
+**Gate.**
+- `vitest src/stormwatch/`: 29 tests pass.
+- `tests/e2e/discord.spec.ts`: 25 tests pass, at 390x844, 844x390, 667x375 and 1280x720, plus the off state. They cover tap targets ≥44px, no overlaps, in view and no overflow.
+- `pnpm check` and `pnpm build` are green. check-dist reports Stormwatch off.
+- Screenshots: `docs/design/screens/local/hubui1/<viewport>/`. I read them cold.
+
+**Verified vs assumed.**
+- The real client is untested with this UI. I used `fakeClient` only.
+- The 1280 toast placement is verified. Other desktop sizes are assumed.
+
+**Open.**
+- The run end card keys queued grants by `String(run.seed)`. Change this if hub1 keys runs differently.
+- In short landscape, when the Discord row shows, the title tightens its action gap and Continue's padding so a saved run's title stays on one screen.

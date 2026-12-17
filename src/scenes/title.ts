@@ -19,6 +19,7 @@ import type { SwCtx } from '../game/engine';
 import { FONT_BODY } from '../game/fonts';
 import { onUpdateReady } from '../game/offline/register';
 import { linearRgb, PALETTE as P } from '../game/palette';
+import { discordUi, watchDiscordUi } from '../stormwatch/ui';
 import { openHowTo } from '../ui/howto';
 import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
@@ -33,6 +34,7 @@ const CSS = `
 .sw-title__actions { display: flex; flex-direction: column; align-items: stretch; gap: 10px;
   width: min(100%, 360px); }
 .sw-title__actions .sw-btn { width: 100%; }
+.sw-title__discord[hidden] { display: none; }
 .sw-title__pair { display: flex; gap: 10px; }
 .sw-title__pair > .sw-btn { flex: 1 1 0; min-width: 0; padding: 0 12px; }
 /* Continue is two lines at every size: the word, then the saved place under it in smaller
@@ -76,6 +78,10 @@ const CSS = `
 @media (orientation: landscape) and (max-height: 500px) {
   .sw-title__actions { width: min(100%, 520px); gap: 8px; }
   .sw-title__actions .sw-btn { min-height: 46px; }
+  /* With the Discord entry (D-028) as a fourth row, a saved run's title stays one screen. */
+  .sw-title__actions:has(> .sw-title__discord:not([hidden])) { gap: 6px; }
+  .sw-title__actions:has(> .sw-title__discord:not([hidden])) [data-testid='continue'] {
+    padding-top: 4px; padding-bottom: 4px; }
 }
 `;
 
@@ -108,6 +114,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
   let audio: SwAudio | null = null;
   let backdrop: TitleBackdrop | null = null;
   let offUpdate: (() => void) | null = null;
+  let offDiscord: (() => void) | null = null;
   // Enter on the focused button is both a click and a `confirm`: start once.
   let started = false;
   const once = (fn: () => void) => () => {
@@ -214,6 +221,21 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         if (dailyBtn) actions.append(dailyBtn);
       }
 
+      // Last, and quietest: Link Discord (or "✓ Linked as X"), only when a hub is on (D-028).
+      // Nothing at all in the shipped build: no hub, no slot.
+      const discord = doc.createElement('div');
+      discord.className = 'sw-title__discord';
+      const fillDiscord = () => {
+        const ui = discordUi();
+        const entry = ui?.titleEntry() ?? null;
+        discord.replaceChildren(...(entry ? [entry] : []));
+        discord.hidden = !entry;
+        ui?.setCalm({});
+      };
+      actions.append(discord);
+      fillDiscord();
+      offDiscord = watchDiscordUi(fillDiscord);
+
       const version = doc.createElement('p');
       version.className = 'sw-title__version';
       version.textContent = `v${opts.version}`;
@@ -267,6 +289,9 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       backdrop = mountTitleBackdrop(ctx);
     },
     exit() {
+      offDiscord?.();
+      offDiscord = null;
+      discordUi()?.setCalm(false);
       backdrop?.dispose();
       backdrop = null;
       offUpdate?.();
@@ -280,7 +305,13 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       audio?.update(dt);
       backdrop?.update(dt);
       // Enter on a focused button is already its click; with nothing focused it starts.
-      if (ctx.input.pressed('confirm') && !el?.contains(el.ownerDocument.activeElement)) enterKey();
+      // A panel over the title (How to play, Link Discord?) keeps its own Enter.
+      if (
+        ctx.input.pressed('confirm') &&
+        !ctx.ui.stack.hasModal &&
+        !el?.contains(el.ownerDocument.activeElement)
+      )
+        enterKey();
     },
     render(frame) {
       frame.clearColor.r = SEA.r;
