@@ -5,7 +5,9 @@
  *     a floor per viewport;
  *   - no HUD element lies over any tile, and every HUD button is at least 44 px and on screen;
  *   - with a wright picked and an ability armed, every lit tile is on screen and clear of the
- *     HUD (the aim zoom never hides one).
+ *     HUD;
+ *   - D-030c: the framing is fixed for the player turn: picking a wright, Move or an ability
+ *     never re-zooms or pans the board (no tile slides under the finger before the confirm).
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/board5/.
  */
@@ -192,9 +194,10 @@ for (const vp of VIEWPORTS) {
       await shot(page, `board5/e2e-${vp.name}-aim`);
     });
 
-    test('on the 8×8 board a picked wright keeps her lit tiles in view', async ({ page }) => {
+    test('D-030c: picking a wright, Move and an ability never moves the board', async ({
+      page,
+    }) => {
       await openBattle(page, 'seed=7');
-      const base = await measure(page, null, 0);
       // Deploy as dealt, then the first turn.
       await page.locator('button.sw-end__btn').tap();
       await page.waitForFunction(
@@ -203,39 +206,66 @@ for (const vp of VIEWPORTS) {
       await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
       await frames(page);
       await still(page);
+      // The four corner tiles' centres on screen, and the zoom: the whole framing.
+      const frame = () =>
+        page.evaluate(() => {
+          const p = (window as unknown as Win).__sw.battle!;
+          const out = [p.zoom()];
+          for (const [x, y] of [
+            [0, 0],
+            [7, 0],
+            [0, 7],
+            [7, 7],
+          ] as const) {
+            const c = p.screenOf(x, y);
+            out.push(Math.round(c.x * 10) / 10, Math.round(c.y * 10) / 10);
+          }
+          return out;
+        });
+      const f0 = await frame();
+      expect(f0[0]).toBe(1);
+      const whole = await measure(page, null, 0.3);
+      console.log(
+        `[board5] ${vp.name}: 8×8 turn frame tile ${whole.tw.toFixed(1)} x ${whole.th.toFixed(1)}`,
+      );
+      // The whole board is on screen and clear of the HUD: never clipped.
+      expect(whole.bad).toEqual([]);
+
       const wren = await page.evaluate(() => {
         const p = (window as unknown as Win).__sw.battle!;
         const u = p.state().battle!.units.find((x) => x.id === 'wren')!;
         return { x: u.x, y: u.y, at: p.screenOf(u.x, u.y) };
       });
+      // Sample over several frames each time: an easing camera would show up as drift.
+      const settle = async (): Promise<void> => {
+        for (let i = 0; i < 6; i++) {
+          await frames(page);
+          await page.waitForTimeout(40);
+        }
+      };
       await page.touchscreen.tap(wren.at.x, wren.at.y);
-      await frames(page);
-      await still(page);
-      const moves = await page.evaluate(() =>
-        (window as unknown as Win).__sw
-          .battle!.legal()
-          .filter((a) => a.type === 'move' && a.unit === 'wren')
-          .map((a) => ({ x: (a as { x: number }).x, y: (a as { y: number }).y })),
-      );
-      expect(moves.length).toBeGreaterThan(0);
-      const sel = await measure(page, [{ x: wren.x, y: wren.y }, ...moves], 0);
-      console.log(
-        `[board5] ${vp.name}: 8×8 selected zoom ${sel.zoom.toFixed(2)}, tile ${sel.tw.toFixed(1)} x ${sel.th.toFixed(1)}`,
-      );
-      expect(sel.bad).toEqual([]);
-      // Phone tiles are under a thumb's height at zoom 1 (tap4): the camera comes in on the
-      // wright and her reach, as far as the HUD and the other units allow.
-      expect(sel.zoom).toBeGreaterThan(1.1);
-      expect(sel.tw).toBeGreaterThan(base.tw * 1.1);
+      await settle();
+      expect(await frame()).toEqual(f0);
+      // With the bottom strip's commands up, the board is still whole and clear of the HUD.
+      expect((await measure(page, null, 0.3)).bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-8x8-selected`);
 
-      // Putting her down gives the whole board back.
+      await page.locator('button.sw-abtn', { hasText: 'Bolt' }).tap();
+      await settle();
+      expect(await frame()).toEqual(f0);
+      expect((await measure(page, null, 0.3)).bad).toEqual([]);
+
+      const move = page.locator('.sw-abil__move');
+      if (await move.isVisible()) {
+        await move.tap();
+        await settle();
+        expect(await frame()).toEqual(f0);
+      }
+
+      // Putting her down leaves it be too.
       await page.locator('.sw-abil__cancel').tap();
-      await frames(page);
-      await still(page);
-      const back = await measure(page, null, 0);
-      expect(back.zoom).toBe(1);
-      expect(back.bad).toEqual([]);
+      await settle();
+      expect(await frame()).toEqual(f0);
     });
   });
 }

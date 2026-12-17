@@ -397,11 +397,11 @@ export function createBattleScene(
   // The cue on screen arrived with the last change: a note keeps the line until the next tap.
   let cueFresh = false;
 
-  // The select zoom is on: dropping the selection undoes it.
-  let selectZoomed = false;
-
-  function applySelection(next: Selection, focus = true) {
-    const was = sel.unit;
+  /**
+   * `_focus` is kept for the call sites: the camera no longer moves on a selection (D-030c), so
+   * whether a change would have focused the wright no longer matters.
+   */
+  function applySelection(next: Selection, _focus = true) {
     sel = next;
     render.select(highlightOf(legal(), sel));
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
@@ -411,20 +411,8 @@ export function createBattleScene(
     cueFresh = false;
     stepTutorial(preview && sel.armed?.type !== 'move' ? preview : null);
     showHelp();
-    // The select zoom is for phones (D-012); a mouse player has the room, and a camera easing
-    // under the pointer would move the next click.
-    if (focus && sel.unit && sel.unit !== was && lastDevice !== 'mouse') {
-      const u = unitById(state(), sel.unit);
-      if (u) {
-        render.camera.focus({ x: u.x, y: u.y }, 1.5);
-        selectZoomed = true;
-      }
-    } else if (selectZoomed && !sel.unit) {
-      // The wright is done or put down: give the whole board back, so the prompt that names
-      // the next wright points at one the player can see (input3; portrait crops the sides).
-      render.camera.focus(null);
-      selectZoomed = false;
-    }
+    // D-030c: the board keeps one framing all turn; picking a wright, an ability or Move never
+    // re-zooms or pans it, so a tile stays under the finger between pick and confirm.
   }
 
   function disarm() {
