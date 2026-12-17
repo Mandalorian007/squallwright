@@ -790,8 +790,7 @@ export function resultWords(
 
 /**
  * Why the battle was lost, in one line that also says how to see it coming (D-030b).
- * `lastHits` is the houses hit in the play that ended it (its `houseHit` events): the Drowned
- * turn of `b.turn`.
+ * `lastHits` is the houses hit in the turn that ended it (`b.turn`, its `houseHit` events).
  *   "3 houses were hit on turn 2. End turn shows the count before you commit."
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {

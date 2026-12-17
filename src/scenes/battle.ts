@@ -588,6 +588,7 @@ export function createBattleScene(
     playSeconds = 0;
     history.push({ action: ok, events: events.length, seconds: 0 });
     lastEvents = events;
+    ui.heard?.(events);
     queue.push(events, after);
     return events;
   }

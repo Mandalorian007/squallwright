@@ -237,6 +237,11 @@ export interface HudLayer extends UiLayer {
    * `once` names Continue "End the run"; null (the default) is the plain loss panel.
    */
   offerRetry?(offer: RetryOffer): void;
+  /**
+   * D-030b: every dispatch's events, as the rules gave them (before playback, which a skip
+   * drops), so the loss panel can count the houses hit in the losing turn.
+   */
+  heard?(events: readonly GameEvent[]): void;
   /** What the HUD covers from each viewport edge, in CSS px (see `UiLayer.safeInsets`). */
   safeInsets(): ScreenInsets;
 }
@@ -431,6 +436,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let glassShown = -1;
   /** D-030a: what this battle's loss panel offers (`offerRetry`). */
   let retryOffer: RetryOffer = null;
+  /** D-030b: houses hit in the turn last dispatched (`heard`), for the loss panel's cause line. */
+  let turnHits = 0;
+  let hitsTurn = -1;
   let cardKey = '';
   let bannerLeft = 0;
   let disposed = false;
@@ -2196,7 +2204,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       let result: { outcome: 'won' | 'lost'; reason: string } | null = null;
       let mended = 0;
       let woke: string | null = null;
-      let hits = 0;
       for (const e of events) {
         switch (e.type) {
           case 'step':
@@ -2208,7 +2215,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             if (stepBanner(e.step)) t = Math.max(t, STEP_S);
             break;
           case 'houseHit': {
-            hits++;
             glassShown = e.glassAfter;
             const m = marks[e.glassAfter];
             if (m) {
@@ -2259,7 +2265,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         // was won, in the banner, while the battle scene holds a beat before it moves on.
         if (result.outcome === 'won' && state.run?.stage === 'reward')
           showWinBanner(result.reason, b);
-        else openResult(result.outcome, result.reason, b, state, mended, hits);
+        else openResult(result.outcome, result.reason, b, state, mended, turnHits);
       }
       return t;
     },
@@ -2374,6 +2380,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     },
     offerRetry(offer) {
       retryOffer = offer;
+      turnHits = 0;
+      hitsTurn = -1;
+    },
+    heard(events) {
+      for (const e of events) {
+        if (e.type === 'step' && e.turn !== hitsTurn) {
+          hitsTurn = e.turn;
+          turnHits = 0;
+        } else if (e.type === 'houseHit') turnHits++;
+      }
     },
     safeInsets,
     get speed() {

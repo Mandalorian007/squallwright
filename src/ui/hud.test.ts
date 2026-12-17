@@ -599,14 +599,13 @@ describe('HUD', () => {
   it('a loss with the retry offered: Try this battle again, End the run, Quit (D-030a)', () => {
     state.battle!.turn = 2;
     hud.offerRetry?.('once');
-    hud.play(
-      [
-        { type: 'houseHit', x: 0, y: 0 },
-        { type: 'houseHit', x: 1, y: 0 },
-        { type: 'battleLost', reason: 'glassEmpty' },
-      ] as unknown as GameEvent[],
-      state,
-    );
+    const lost = [
+      { type: 'houseHit', x: 0, y: 0, glassAfter: 1 },
+      { type: 'houseHit', x: 1, y: 0, glassAfter: 0 },
+      { type: 'battleLost', reason: 'glassEmpty' },
+    ] as unknown as GameEvent[];
+    hud.heard?.(lost);
+    hud.play(lost, state);
     expect(document.body.textContent).toContain('2 houses were hit on turn 2');
     expect(q('[data-testid="result-continue"]')).toBeNull();
     expect(q('[data-testid="result-quit"]')).toBeTruthy();
@@ -619,6 +618,24 @@ describe('HUD', () => {
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
     q<HTMLButtonElement>('[data-testid="result-end-run"]')?.click();
     expect(extras.map((e) => e.kind)).toEqual(['continue']);
+  });
+
+  it("counts the losing turn's hits across the scene's event groups (D-030b)", () => {
+    state.battle!.turn = 3;
+    hud.offerRetry?.(null);
+    const hit = (glassAfter: number) => ({ type: 'houseHit', x: 0, y: 0, glassAfter });
+    // The scene hands the HUD each dispatch's events whole; a skip then plays only the end.
+    hud.heard?.([{ type: 'step', step: 'drowned', turn: 2 }, hit(4)] as unknown as GameEvent[]);
+    hud.heard?.([
+      { type: 'step', step: 'weather', turn: 3 },
+      hit(3),
+      { type: 'step', step: 'drowned', turn: 3 },
+      hit(2),
+      hit(1),
+      { type: 'battleLost', reason: 'glassEmpty' },
+    ] as unknown as GameEvent[]);
+    hud.play([{ type: 'battleLost', reason: 'glassEmpty' }] as GameEvent[], state);
+    expect(document.body.textContent).toContain('3 houses were hit on turn 3');
   });
 
   it('the tutorial loss has no way to end the run (D-030a)', () => {
