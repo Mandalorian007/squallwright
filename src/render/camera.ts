@@ -25,14 +25,11 @@
 import { mat4 } from '@thunderclap-engine/engine/core';
 import { createRay, type Ray, screenRay } from '@thunderclap-engine/engine/input';
 import { Camera, type CameraPoint } from '@thunderclap-engine/engine/render';
-import { AimSolver } from './aim';
 import { EDGE_X, EDGE_Y, HEAD, PITCH, PITCH_MAX, SKIRT } from './frame';
 import type { BoardSpace } from './layout';
 
 const YAW = Math.PI / 4;
 const CAM_DIST = 40;
-/** Clear CSS px kept between the lit tiles and the screen's edges when the camera frames them. */
-const AIM_PAD = 10;
 /** A select focus this close to the whole board is not worth the camera moving. */
 const FOCUS_MIN = 1.12;
 export const MIN_ZOOM = 1;
@@ -82,10 +79,6 @@ export class BoardCamera {
   private fw = 0;
   private fh = 0;
   private layoutDirty = true;
-  /** The aim zoom's solver (tap4): lit tiles, things to keep clear, the HUD's rects. */
-  readonly aimer = new AimSolver();
-  /** True while the view is an aim frame: the pan clamp leaves it be. */
-  private aimed = false;
   /** View units per CSS px at the current zoom (valid after `fit`), and at zoom 1. */
   unitsPerPx = 0.01;
   private u0 = 0;
@@ -196,7 +189,6 @@ export class BoardCamera {
   /** Ease towards zoom `z` (1..2.5), centred on world point (wx, wz) if given. */
   setZoom(z: number, wx?: number, wz?: number, wy = 0): void {
     const st = this.st;
-    this.aimed = false;
     st[ZT] = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
     if (wx !== undefined && wz !== undefined) {
       const v = this.camera.view;
@@ -213,14 +205,12 @@ export class BoardCamera {
 
   /** Pan by a drag of (dx, dy) CSS px: the board follows the finger. */
   panBy(dx: number, dy: number): void {
-    this.aimed = false;
     this.st[PXT] = this.st[PXT]! - dx * this.unitsPerPx;
     this.st[PYT] = this.st[PYT]! + dy * this.unitsPerPx;
     this.clampPan();
   }
 
   resetView(): void {
-    this.aimed = false;
     this.st[ZT] = 1;
     this.st[PXT] = 0;
     this.st[PYT] = 0;
@@ -246,11 +236,9 @@ export class BoardCamera {
   /**
    * Keep the board filling the view: pan only as far as the zoomed board overhangs the free
    * rect (plus the margin), so a focus near an edge stops at the edge instead of clipping it.
-   * Before the first fit (no free rect yet) the old loose clamp applies. An aim frame (tap4) is
-   * left as solved: it already keeps what matters on screen and clear of the HUD.
+   * Before the first fit (no free rect yet) the old loose clamp applies.
    */
   private clampPan(): void {
-    if (this.aimed) return;
     const st = this.st;
     let lx = this.bw / 2;
     let ly = this.bh / 2;
@@ -287,109 +275,10 @@ export class BoardCamera {
     return z < FOCUS_MIN ? MIN_ZOOM : z;
   }
 
-  /**
-   * The aim zoom (board5, tap4): frame a wright and the tiles lit for her. `aimBegin`, then
-   * `aimAdd` for each lit tile, `aimKeep` for each unit and house that must never sit under the
-   * HUD, `aimRect` for each HUD rect, then `aimFrame`. The camera eases to the largest zoom (up
-   * to `maxZoom`) at which every lit tile is on screen and clear of the HUD, and nothing kept
-   * is under it (src/render/aim.ts); where that is hardly a zoom at all it shows the whole
-   * board instead. So a tile that was added is never off screen or covered.
-   */
-  aimBegin(): void {
-    this.aimer.begin();
-    this.aimer.clearRects();
-  }
-
-  /** Add the tile whose centre is world (wx, wz) to the aim. */
-  aimAdd(wx: number, wz: number): void {
-    const v = this.camera.view;
-    const a = this.aimer;
-    for (let i = 0; i < 4; i++) {
-      const x = wx + (i & 1 ? 0.5 : -0.5);
-      const z = wz + (i & 2 ? 0.5 : -0.5);
-      a.span(v[0]! * x + v[8]! * z + v[12]!, v[1]! * x + v[9]! * z + v[13]!);
-    }
-    a.tile(v[0]! * wx + v[8]! * wz + v[12]!, v[1]! * wx + v[9]! * wz + v[13]!);
-    // A unit on the tile, and its health plate.
-    a.span(v[0]! * wx + v[8]! * wz + v[12]!, v[1]! * wx + v[5]! * HEAD + v[9]! * wz + v[13]!);
-  }
-
-  /** A world point (a unit's feet or body, a house) that may leave the screen but not hide. */
-  aimKeep(wx: number, wy: number, wz: number): void {
-    const v = this.camera.view;
-    this.aimer.keepOut(
-      v[0]! * wx + v[4]! * wy + v[8]! * wz + v[12]!,
-      v[1]! * wx + v[5]! * wy + v[9]! * wz + v[13]!,
-    );
-  }
-
-  /**
-   * A world point that must stay on screen and clear of the HUD while aimed (aim5): a unit's
-   * feet, body or plate, a house, a tile a threat hits.
-   */
-  aimMust(wx: number, wy: number, wz: number): void {
-    const v = this.camera.view;
-    this.aimer.mustSee(
-      v[0]! * wx + v[4]! * wy + v[8]! * wz + v[12]!,
-      v[1]! * wx + v[5]! * wy + v[9]! * wz + v[13]!,
-    );
-  }
-
-  /** A HUD rect (CSS px, relative to the canvas) the aim keeps its tiles and units out of. */
-  aimRect(x: number, y: number, w: number, h: number): void {
-    this.aimer.rect(x, y, w, h);
-  }
-
-  aimFrame(maxZoom: number): void {
-    if (this.u0 <= 0 || this.fw <= 0) return;
-    const a = this.aimer;
-    // The banner band (portrait) is HUD too, while it shows.
-    if (this.topBand > 0) a.rect(this.fx, this.fy, this.fw, this.topBand);
-    const half = Math.SQRT2 / this.u0 / 2;
-    const idealX = this.fx + this.fw / 2;
-    const idealY = this.fy + this.topBand + (this.fh - this.topBand) / 2;
-    const zMax = Math.min(maxZoom, MAX_ZOOM);
-    const ok =
-      zMax >= FOCUS_MIN &&
-      a.solve(
-        this.u0,
-        zMax,
-        FOCUS_MIN,
-        this.cw,
-        this.ch,
-        AIM_PAD,
-        idealX,
-        idealY,
-        half,
-        half * Math.sin(this.pitch),
-      );
-    if (!ok) {
-      this.resetView();
-      return;
-    }
-    // Turn the solved screen placement into a pan: at zoom z the projection puts view point
-    // (bcx + pan) at the free rect's centre (lowered by offY / z).
-    const st = this.st;
-    const z = a.z;
-    const u = this.u0 / z;
-    const fcx = this.fx + this.fw / 2;
-    const fcy = this.fy + this.fh / 2 + this.offY / z;
-    st[ZT] = z;
-    st[PXT] = a.left + fcx * u - this.bcx;
-    st[PYT] = a.top - fcy * u - this.bcy;
-    this.aimed = true;
-  }
-
-  /** Whether the view is an aim frame (no pinch or drag since). */
-  get aiming(): boolean {
-    return this.aimed;
-  }
-
   /** Pinch or wheel: scale by `factor` keeping CSS px point (px, py) still, at once. */
   zoomAt(px: number, py: number, factor: number): void {
     if (this.u0 <= 0) return;
     const st = this.st;
-    this.aimed = false;
     const z0 = st[Z]!;
     const z1 = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z0 * factor));
     const u = this.u0 / z0;

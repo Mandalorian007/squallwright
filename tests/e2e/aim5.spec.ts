@@ -5,7 +5,8 @@
  * On the real 8×8 battle (seed 7) at four phone viewports, unselected, with Wren picked, and
  * with her Bolt armed: every unit (feet, head, both sides), every house (roof and eaves), every
  * tile a Drowned intent hits, every spawn and squall mark and every lit tile is on screen and clear of the
- * HUD. Tile sizes are printed for the log.
+ * HUD. Since D-030c a pick or an armed ability never zooms or pans (the aim zoom is gone), so
+ * this guards the fixed turn framing. Tile sizes are printed for the log.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/aim5/.
  */
@@ -166,8 +167,8 @@ async function pickAndBolt(page: Page, tag: string): Promise<void> {
   const bolt = await measure(page, [{ x: wren.x, y: wren.y }, ...targets]);
   console.log(`[aim5] ${tag}: bolt armed ${fmt(bolt)}`);
   expect(bolt.bad).toEqual([]);
-  // Never smaller than the whole board.
-  expect(bolt.zoom).toBeGreaterThanOrEqual(1);
+  // D-030c: arming never re-zooms.
+  expect(bolt.zoom).toBe(1);
   await shot(page, `aim5/${tag}-bolt`);
 }
 
