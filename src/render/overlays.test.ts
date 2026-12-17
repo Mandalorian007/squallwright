@@ -287,6 +287,28 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
     expect(checked).toBeGreaterThan(20);
   });
 
+  it('puts the selection ring under the wright the card picked, and only there (readable1)', () => {
+    // The launch critic saw the ring land on a different wright than the card picked: the card
+    // emits its unit id, and the ring must stand on that id's own tile, on every board.
+    let checked = 0;
+    for (const st of states()) {
+      if (!st.battle) continue;
+      for (const w of st.battle.units) {
+        if (w.side !== 'wright' || w.hp <= 0) continue;
+        const { o, model, space, draw } = rig(st);
+        o.sel = { unit: w.id, reach: [], targets: [] };
+        const rings = draw().filter((m) => m.mesh === 'ring' && m.mat === 'mark');
+        const u = model.byId.get(w.id)!;
+        expect(u.x, w.id).toBe(w.x);
+        expect(rings, w.id).toHaveLength(1);
+        expect(rings[0]!.x).toBeCloseTo(space.wx(w.x) + (w.size - 1) / 2, 6);
+        expect(rings[0]!.z).toBeCloseTo(space.wz(w.y) + (w.size - 1) / 2, 6);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+
   it('marks a kill with a ring on the unit, not a cross on its tile', () => {
     for (const st of states()) {
       if (!st.battle) continue;
