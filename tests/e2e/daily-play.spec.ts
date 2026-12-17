@@ -48,6 +48,20 @@ for (const [width, height, name] of [
     await expect(daily).toHaveText(/^Daily Squall #\d+$/);
     await daily.click();
     await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
+    // The battle says it is the Daily Squall (launch1), on the Almanac card's label.
+    await expect(page.getByTestId('daily-tag')).toBeVisible();
+    await expect(page.getByTestId('daily-tag')).toHaveAttribute(
+      'aria-label',
+      /^Daily Squall #\d+$/,
+    );
+    // Never the first region's maps: a run's battle 1 and the tutorial are drawn there.
+    const region = await page.evaluate(
+      () =>
+        (
+          window as unknown as { __sw: { battle: { state(): { battle: { mapId: string } } } } }
+        ).__sw.battle.state().battle.mapId,
+    );
+    expect(['millrace', 'reedbeds', 'sluice', 'the-cut', 'weir']).not.toContain(region);
 
     const card = page.getByTestId('daily-card');
     await skipPlaybackUntil(page, '[data-testid="daily-card"]', { timeout: 220_000 });
@@ -59,6 +73,11 @@ for (const [width, height, name] of [
     const text = (await page.getByTestId('daily-share').textContent()) ?? '';
     expect(text).toMatch(/^Squallwright · Daily Squall #\d+\n/);
     await reachable(page, width, height);
+    // One closing message (launch1): no "come back tomorrow" beside "Play it again".
+    await expect(card.locator('.swdc__streak')).toHaveCount(1);
+    await expect(card).not.toContainText(/come back tomorrow/i);
+    await expect(page.locator('.sw-daily__note')).toHaveCount(0);
+    await expect(page.getByTestId('daily-legend')).toBeVisible();
     // A squall is never saved into the run slot (PD-D5).
     expect(await page.evaluate((k) => localStorage.getItem(k), RUN_SLOT)).toBeNull();
     await shot(page, `integrate/daily-${name}-result`);
@@ -79,6 +98,9 @@ for (const [width, height, name] of [
 
     await page.locator('.sw-result').getByRole('button', { name: 'Continue' }).click();
     await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
+    // Played today: the title says so, and still offers it again.
+    await expect(page.getByTestId('daily')).toHaveAttribute('data-played', 'true');
+    await expect(page.getByTestId('daily')).toHaveText(/Replay Daily #\d+$/);
   });
 }
 
@@ -133,4 +155,38 @@ test.describe('the title (844×390)', () => {
     await expect(replay).toHaveText('The tutorial will play again.');
     expect(await seen()).not.toContain('deploy');
   });
+});
+
+test('the title at 1280x720: the ways in are opaque and one line each (launch1)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await boot(page, DEV_URL);
+  // A saved run, so New run and the Daily Squall share a row.
+  await page.getByTestId('start').click();
+  await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
+  await page.evaluate(() =>
+    (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),
+  );
+  await expect(page.getByTestId('daily')).toBeVisible();
+  const looks = await page.evaluate(() =>
+    ['start', 'daily'].map((id) => {
+      const b = document.querySelector<HTMLElement>(`[data-testid="${id}"]`) as HTMLElement;
+      const cs = getComputedStyle(b);
+      const lineHeight = Number.parseFloat(cs.fontSize) * 1.3;
+      const r = document.createRange();
+      r.selectNodeContents(b);
+      return {
+        id,
+        bg: cs.backgroundColor,
+        lines: Math.round(r.getBoundingClientRect().height / lineHeight),
+        fits: b.scrollWidth <= b.clientWidth + 1,
+      };
+    }),
+  );
+  for (const l of looks) {
+    expect(l.bg, l.id).not.toMatch(/rgba\(.*, 0\)|transparent/);
+    expect(l.lines, l.id).toBeLessThanOrEqual(1);
+    expect(l.fits, l.id).toBe(true);
+  }
 });

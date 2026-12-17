@@ -282,7 +282,7 @@
     "labels": {
       "turns": "Turns",
       "glass": "Glass",
-      "houses": "Houses untouched",
+      "houses": "Houses safe",
       "kills": "Drowned sunk",
       "streak": "Streak",
       "best": "Best",
@@ -297,8 +297,8 @@
       "wrightsDown": "Wrights fell"
     },
     "streak": {
-      "none": "No streak yet. Come back tomorrow.",
-      "one": "First day logged. Come back tomorrow.",
+      "none": "No streak yet.",
+      "one": "First day logged.",
       "many": "Days in a row: {n}.",
       "won": "Days held in a row: {n}."
     },
@@ -306,7 +306,7 @@
     "copied": "Copied.",
     "manual": "Select the text to copy it.",
     "retry": "Play it again",
-    "done": "Today is logged. A new squall blows in at midnight UTC."
+    "done": "Replay as often as you like: your best try counts. A new squall blows in at midnight UTC."
   },
   "ui": {
     "endTurn": {

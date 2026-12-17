@@ -63,8 +63,28 @@ describe('daily card words come from text.daily', () => {
       `${words.streak.many.replace('{n}', '4')} ${words.streak.won.replace('{n}', '2')}`,
     );
     expect(streakLine(words, null, 3)).toBe(
-      `Your ${words.labels.best.toLowerCase()} of 3 ${words.labels.attempts.toLowerCase()}.`,
+      `Showing your ${words.labels.best.toLowerCase()} of 3 ${words.labels.attempts.toLowerCase()}.`,
     );
     expect(streakLine(words, null, 1)).toBe('');
+  });
+
+  it('ends on one closing message, never "come back tomorrow" beside "Play it again"', () => {
+    const line = streakLine(words, streaks(1, 1), 1, true);
+    expect(line).toBe(`${words.streak.one} ${words.done}`);
+    expect(line).not.toMatch(/come back tomorrow/i);
+    const host = document.createElement('div');
+    const card = mountDailyCard(host, {
+      result: result(),
+      number: 3,
+      streaks: streaks(1, 1),
+      done: true,
+      action: { label: words.retry, run: () => {} },
+    });
+    expect(card.el.querySelectorAll('.swdc__streak')).toHaveLength(1);
+    expect(card.el.querySelector('.swdc__streak')?.textContent).toBe(line);
+    // The share squares are explained on the card, and the copied text stays one grid row.
+    expect(card.el.querySelector('[data-testid="daily-legend"]')?.textContent).toContain('🟩');
+    expect(card.text.split('\n')).toHaveLength(4);
+    card.dispose();
   });
 });

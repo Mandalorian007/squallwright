@@ -12,6 +12,7 @@ import {
   copyText,
   createDailySave,
   createGlassTrack,
+  DAILY_SKIPS_REGION,
   type DailyResult,
   dailyMapId,
   dailyMapPool,
@@ -94,6 +95,17 @@ describe('dailySetup', () => {
     // No map two days running, cycle seams included.
     for (let i = 1; i < setups.length; i++) {
       expect(setups[i]?.mapId).not.toBe(setups[i - 1]?.mapId);
+    }
+  });
+
+  it("never falls on the first region's maps (a run's battle 1 and the tutorial)", () => {
+    const pool = dailyMapPool(content);
+    const first = content.regions[DAILY_SKIPS_REGION];
+    expect(first?.mapPool.length).toBeGreaterThan(0);
+    for (const id of first?.mapPool ?? []) expect(pool).not.toContain(id);
+    for (let i = 0; i < 60; i++) {
+      const s = dailySetup(content, addDays('2026-12-15', i));
+      expect(s.regionId).not.toBe(DAILY_SKIPS_REGION);
     }
   });
 
@@ -251,7 +263,6 @@ describe('share text', () => {
         '2026-12-15 · Coast held',
         'Turns 5/5 · Glass 5/7 · Houses 9/11',
         '🟩🟩🟧🟩🟧',
-        '🟨🟨🟨🟨🟨⬛⬛',
       ].join('\n'),
     );
     expect(text.length).toBeLessThan(SHARE_MAX);
@@ -264,7 +275,10 @@ describe('share text', () => {
     );
     expect(text).toContain('Glass shattered');
     expect(text).toContain('🟥🟥🟥⬛⬛');
-    expect(text).toContain('⬛⬛⬛⬛⬛⬛⬛');
+    // One row of squares only: the glass left is the number on the line above (launch1).
+    expect(text).toContain('Glass 0/7');
+    expect(text).not.toContain('⬛⬛⬛⬛⬛⬛⬛');
+    expect(text.split('\n')).toHaveLength(4);
   });
 
   it('copies with the clipboard, then the fallback, then asks for a manual copy', async () => {

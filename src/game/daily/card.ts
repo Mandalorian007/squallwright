@@ -7,7 +7,7 @@ import { loadContent } from '../../content';
 import type { DailyText } from '../../content/types';
 import { PALETTE as P } from '../palette';
 import type { DailyResult, Streaks } from './record';
-import { type CopyOutcome, copyText, shareText } from './share';
+import { type CopyOutcome, copyText, SHARE_LEGEND, shareText } from './share';
 
 const CSS = `
 .swdc { box-sizing: border-box; width: 100%; max-width: 420px; padding: 14px 16px 16px;
@@ -22,7 +22,7 @@ const CSS = `
 .swdc__stat { background: ${P.deepSea}; border-radius: 3px; padding: 6px 8px; }
 .swdc__stat b { display: block; font-family: var(--sw-font-display, sans-serif); font-size: 22px;
   color: ${P.whitewash}; font-weight: 600; }
-.swdc__stat span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+.swdc__stat span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
   color: rgba(221, 210, 179, 0.72); }
 .swdc__share { margin: 0 0 10px; padding: 8px 10px; background: ${P.deepSea}; border-radius: 3px;
   font: 13px/1.45 var(--sw-font-body, sans-serif); white-space: pre-wrap; user-select: text;
@@ -34,6 +34,8 @@ const CSS = `
 .swdc button.swdc__quiet { color: ${P.bone}; background: transparent; border-color: ${P.moss}; }
 .swdc__note { font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__streak { margin: 10px 0 0; font-size: 13px; color: rgba(221, 210, 179, 0.72); }
+.swdc__legend { margin: -4px 0 10px; font-size: 12px; line-height: 1.35; color: rgba(221, 210, 179, 0.72); }
+.swdc__legend > span { white-space: nowrap; }
 `;
 
 const STYLE_ID = 'sw-daily-card';
@@ -47,6 +49,8 @@ export interface DailyCardOptions {
   attempts?: number;
   /** A second button (e.g. "Title" or "Play again"); omitted when absent. */
   action?: { label: string; run: () => void } | null;
+  /** End the closing line with `text.daily.done` (the battle's result card does). */
+  done?: boolean;
   /** Injected for tests. */
   copy?: (text: string) => Promise<CopyOutcome>;
   /** The card's words. Default: `text.daily` from the content pack. */
@@ -62,8 +66,17 @@ export interface DailyCard {
 
 const count = (line: string, n: number) => line.replace('{n}', String(n));
 
-/** The streak line from `text.daily.streak`, plus the tries when there was more than one. */
-export function streakLine(w: DailyText, st: Streaks | null | undefined, attempts = 1): string {
+/**
+ * The card's one closing line: the streak from `text.daily.streak`, the tries when there was
+ * more than one, then `text.daily.done` when `done` (what a replay does and when the next squall
+ * comes). One message, never two that disagree beside "Play it again" (critic, launch1).
+ */
+export function streakLine(
+  w: DailyText,
+  st: Streaks | null | undefined,
+  attempts = 1,
+  done = false,
+): string {
   const bits: string[] = [];
   if (st) {
     bits.push(
@@ -77,8 +90,9 @@ export function streakLine(w: DailyText, st: Streaks | null | undefined, attempt
   }
   if (attempts > 1)
     bits.push(
-      `Your ${w.labels.best.toLowerCase()} of ${attempts} ${w.labels.attempts.toLowerCase()}.`,
+      `Showing your ${w.labels.best.toLowerCase()} of ${attempts} ${w.labels.attempts.toLowerCase()}.`,
     );
+  if (done && w.done) bits.push(w.done);
   return bits.join(' ');
 }
 
@@ -131,6 +145,13 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
 
   const share = add(el, 'pre', 'swdc__share', text);
   share.dataset.testid = 'daily-share';
+  // What the squares mean, each entry kept whole so a narrow card never splits one ("2+ / lost").
+  const legend = add(el, 'p', 'swdc__legend');
+  legend.dataset.testid = 'daily-legend';
+  SHARE_LEGEND.split(' · ').forEach((part, i) => {
+    if (i > 0) legend.append(' · ');
+    add(legend, 'span', '', part);
+  });
 
   const row = add(el, 'div', 'swdc__row');
   const copyBtn = add(row, 'button', '', w.share);
@@ -164,7 +185,7 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   }
   row.append(note);
 
-  const streak = streakLine(w, opts.streaks, opts.attempts ?? 1);
+  const streak = streakLine(w, opts.streaks, opts.attempts ?? 1, opts.done ?? false);
   if (streak) add(el, 'p', 'swdc__streak', streak);
 
   parent.append(el);

@@ -35,13 +35,21 @@ export {
   type Streaks,
   streaks,
 } from './record';
-export { DAILY_GLASS, type DailySetup, dailyMapId, dailyMapPool, dailySetup } from './setup';
+export {
+  DAILY_GLASS,
+  DAILY_SKIPS_REGION,
+  type DailySetup,
+  dailyMapId,
+  dailyMapPool,
+  dailySetup,
+} from './setup';
 export {
   type CopyEnv,
   type CopyOutcome,
   copyText,
   glassRow,
   outcomeWords,
+  SHARE_LEGEND,
   SHARE_MAX,
   shareText,
   turnRow,

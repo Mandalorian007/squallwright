@@ -48,6 +48,7 @@ import {
   type BattleOptions,
   type BattleProbe,
   createBattleScene,
+  dailyPlayed,
   openTutorialStore,
   savedRunLabel,
 } from './scenes/battle';
@@ -239,6 +240,8 @@ async function main(root: HTMLElement): Promise<void> {
         onContinue: () => void resumeRun(),
         onDaily: () => void battle({ daily: dailySetup(loadContent(), today) }),
         dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
+        dailyPlayed: dailyPlayed(today),
+        dailyPlayedLabel: `Replay Daily #${squallNumber(today)}`,
         ...(metTutorial
           ? {
               onReplayTutorial: () => {

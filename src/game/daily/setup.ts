@@ -3,9 +3,9 @@
 //
 // Everything is drawn from `dailySeed(date)` (rules/rng.ts), one forked stream per choice, so
 // adding a draw to one never shifts another:
-//   map      the maps of every region's pool, dealt in a shuffled cycle: no map comes up twice
-//            until every map has had its day, and a cycle never opens with the map that closed
-//            the last one;
+//   map      the maps of every region's pool but the first region's (DAILY_SKIPS_REGION), dealt
+//            in a shuffled cycle: no map comes up twice until every map has had its day, and a
+//            cycle never opens with the map that closed the last one;
 //   loadout  two wrights each bring one upgrade (one per wright, never two for the same one);
 //   weather  the day's weather: one extra card of a kind already in the map's deck (never Calm).
 // The battle's own seed is `<dailySeed>/battle`. The content and these rules are part of the
@@ -22,6 +22,13 @@ import type {
   WrightId,
 } from '../../rules/types';
 import { dayIndex, isDateKey, squallNumber } from './date';
+
+/**
+ * The region a run's first battle (and the tutorial) is drawn from (scenes/flow.ts FIRST_REGION).
+ * The squall never falls there, so it never looks like the battle a player just met in a run
+ * (critic, launch1: Daily Squall #3 was the run's Reedwater battle 1 again).
+ */
+export const DAILY_SKIPS_REGION = 'reedwater';
 
 /** Storm-glass for the squall: a full glass, as at the start of a run. */
 export const DAILY_GLASS = 7;
@@ -50,12 +57,19 @@ const WRIGHTS: readonly WrightId[] = ['wren', 'osric', 'hesper'];
 const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * The maps the squall can fall on: every region's map pool (never a boss map), regular battles
- * with a turn limit only, sorted by id so content order never changes a day.
+ * The maps the squall can fall on: every region's map pool (never a boss map) but the first
+ * region's, regular battles with a turn limit only, sorted by id so content order never changes
+ * a day. Falls back to every region if that would leave nothing (a trimmed content pack).
  */
 export function dailyMapPool(content: Content): MapId[] {
+  const pool = mapsOf(content, (r) => r !== DAILY_SKIPS_REGION);
+  return pool.length > 0 ? pool : mapsOf(content, () => true);
+}
+
+function mapsOf(content: Content, keep: (region: string) => boolean): MapId[] {
   const ids = new Set<MapId>();
   for (const r of Object.values(content.regions)) {
+    if (!keep(r.id)) continue;
     for (const id of r.mapPool) {
       const m = content.maps[id];
       if (m && m.kind === 'battle' && m.turnLimit > 0) ids.add(id);
@@ -65,7 +79,8 @@ export function dailyMapPool(content: Content): MapId[] {
 }
 
 function cycleOrder(pool: readonly MapId[], cycle: number): MapId[] {
-  return shuffle(createRng(`squallwright-daily:v1:cycle:${cycle}`), pool.slice());
+  // v2: the pool lost the first region (launch1), so the cycle's deal is a new one.
+  return shuffle(createRng(`squallwright-daily:v2:cycle:${cycle}`), pool.slice());
 }
 
 /** The map for a date: day `i` of its cycle, in the cycle's shuffled order. */
