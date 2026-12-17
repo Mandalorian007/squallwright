@@ -37,7 +37,10 @@ export interface ViewLayer {
 export interface BoardCameraControl {
   /** The zoom the camera is at or easing to (1 = the whole board). */
   readonly zoom: number;
-  /** Ease to centre `tile` at `zoom` (default 1.5), or back to the whole board with null. */
+  /**
+   * Null eases back to the whole board. A tile leaves the framing be (D-030c: no camera move on a
+   * selection); the signature stays for callers.
+   */
   focus(tile: { x: number; y: number } | null, zoom?: number): void;
   /** Drag: move the view by a screen delta, at once. */
   panBy(dx: number, dy: number): void;

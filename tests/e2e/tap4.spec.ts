@@ -110,11 +110,11 @@ function measure(page: Page, lit: readonly C[]) {
 }
 
 const VIEWPORTS = [
-  { name: '844x390', width: 844, height: 390, minH: 36.5, selH: 43.5 },
-  { name: '667x375', width: 667, height: 375, minH: 38.5, selH: 43.5 },
-  { name: '932x430', width: 932, height: 430, minH: 39.5, selH: 43.5 },
-  { name: '390x844', width: 390, height: 844, minH: 38, selH: 43.5 },
-  { name: '360x780', width: 360, height: 780, minH: 35, selH: 43.5 },
+  { name: '844x390', width: 844, height: 390, minH: 36.5 },
+  { name: '667x375', width: 667, height: 375, minH: 38.5 },
+  { name: '932x430', width: 932, height: 430, minH: 39.5 },
+  { name: '390x844', width: 390, height: 844, minH: 38 },
+  { name: '360x780', width: 360, height: 780, minH: 35 },
 ] as const;
 
 const wrenMoves = (page: Page): Promise<C[]> =>
@@ -140,7 +140,7 @@ for (const vp of VIEWPORTS) {
       isMobile: true,
     });
 
-    test('tiles are big, zoom in on a picked wright, and the HUD covers nothing', async ({
+    test('tiles are big, a picked wright leaves the framing be, and the HUD covers nothing', async ({
       page,
     }) => {
       await openTurn(page);
@@ -163,10 +163,12 @@ for (const vp of VIEWPORTS) {
         `[tap4] ${vp.name}: selected tile ${sel.tw.toFixed(1)} x ${sel.th.toFixed(1)} zoom ${sel.zoom.toFixed(2)}`,
       );
       expect(sel.bad).toEqual([]);
-      expect(sel.th).toBeGreaterThanOrEqual(Math.min(vp.selH, base.th * 1.1));
+      // D-030c: the framing is fixed for the turn; a pick never zooms or pans.
+      expect(sel.zoom).toBe(1);
+      expect(sel.th).toBeCloseTo(base.th, 1);
       await shot(page, `tap4/${vp.name}-selected`);
 
-      // Putting her down eases back to the whole board.
+      // Putting her down leaves the whole board where it was.
       await page.locator('.sw-abil__cancel').tap();
       await frames(page);
       await still(page);

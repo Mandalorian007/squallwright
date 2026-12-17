@@ -28,7 +28,7 @@ import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
 import { fitFrame, PITCH_MAX } from './frame';
 import { HealthPips } from './health';
-import { type Attacker, DIR_X, DIR_Y, intentTiles } from './intents';
+import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
 import { Occlusion, previewTouched, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
@@ -108,13 +108,10 @@ const DROWNED_BOX = { r: 0.42, h: 0.6 };
 const NEAREST_PX = 44;
 /**
  * Phone portrait's steepest pitch (tap4): the screen is tall and the width binds, so a steeper
- * view turns the spare height into taller tiles (47 × 33 px at 45°, 47 × 39 at 56°).
+ * view turns the spare height into taller tiles (47 × 33 px at 45°, 47 × 39 at 56°, 47 × 41.5
+ * at 62°; D-030c). Steeper than ~62° the wrights read as discs from above.
  */
-const PORTRAIT_PITCH_MAX = (56 * Math.PI) / 180;
-/** A zoom-1 tile shorter than this (CSS px, a thumb) gets the aim zoom on a touch select. */
-const AIM_TILE_PX = 44;
-/** HUD rects the aim reads from the DOM (`.sw-hud`, `.sw-float`). */
-const HUD_SELECTOR = '.sw-hud, .sw-float';
+const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
@@ -288,124 +285,11 @@ export function createRender(ctx: SwCtx): BoardView {
     budget(ff);
   };
 
-  // The aim zoom (board5, tap4): after a touch select has focused a wright, the camera frames
-  // her and every tile lit for her (reach, then an armed ability's targets), so none is off
-  // screen or under the HUD, and no unit or house ends up hidden under the HUD either. A pinch
-  // or a drag hands the camera back to the player until the next select.
-  let aimTile: Coord | null = null;
-  let aimZoom = 1.5;
-  /** Frames until the aim runs again with the HUD's settled rects (it changes on a select). */
-  let aimAgain = 0;
-  const keepBox: UnitBox = { cx: 0, cz: 0, r: 0, y0: 0, y1: 0 };
-  const aimAt: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
-  /** A tile a threat hits (an intent's or a spawn's): its ring's corners and its badge. */
-  const aimThreat = (x: number, y: number, _flags: number): void => {
-    if (x < 0 || y < 0 || x >= model.w || y >= model.h) return;
-    const t = model.tile(x, y);
-    const top = t ? topOf(t.kind) : LAND_Y;
-    const wx = space.wx(x);
-    const wz = space.wz(y);
-    cam.aimMust(wx - 0.45, top, wz);
-    cam.aimMust(wx + 0.45, top, wz);
-    cam.aimMust(wx, top, wz - 0.45);
-    cam.aimMust(wx, top, wz + 0.45);
-    // The "×N" badge stands beside its target, up to a roof's height over the tile and a
-    // little to the right (overlays.ts `badges`).
-    cam.aimMust(wx + 0.4, top + 1.15, wz - 0.4);
-  };
-  const hudRects = (): void => {
-    const doc = canvas.ownerDocument;
-    if (!doc || typeof doc.querySelectorAll !== 'function') return;
-    const c = canvas.getBoundingClientRect();
-    const els = doc.querySelectorAll<HTMLElement>(HUD_SELECTOR);
-    for (let i = 0; i < els.length; i++) {
-      const el = els[i]!;
-      // Not `offsetParent`: it is null for every fixed-position widget.
-      if (el.hidden) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) continue;
-      const cs = getComputedStyle(el);
-      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.05) {
-        continue;
-      }
-      // A box that covers most of the screen is a container, not a widget.
-      if (r.width * r.height > 0.5 * cw * ch) continue;
-      cam.aimRect(r.left - c.left, r.top - c.top, r.width, r.height);
-    }
-  };
-  const aim = (): void => {
-    const at = aimTile;
-    if (!at) return;
-    fitCamera();
-    cam.aimBegin();
-    cam.aimAdd(space.wx(at.x), space.wz(at.y));
-    const sel = selection;
-    if (sel) {
-      for (let i = 0; i < sel.reach.length; i++) {
-        const c = sel.reach[i]!;
-        cam.aimAdd(space.wx(c.x), space.wz(c.y));
-      }
-      for (let i = 0; i < sel.targets.length; i++) {
-        const c = sel.targets[i]!;
-        cam.aimAdd(space.wx(c.x), space.wz(c.y));
-      }
-    }
-    // While a wright is picked the player still sees every threat (aim5, amends tap4): every
-    // unit (feet, both sides of its body, its head and plate), every house (its corners and
-    // roof), every tile a Drowned intent hits (its diamond and the "×N" badge over it), every
-    // spawn mark and every squall mark stays on screen and clear of the HUD.
-    for (let i = 0; i < model.units.length; i++) {
-      const u = model.units[i]!;
-      if (u.gone || !unitBox(u, keepBox)) continue;
-      const { cx, cz, r, y0, y1 } = keepBox;
-      const ym = (y0 + y1) / 2;
-      cam.aimMust(cx, y0, cz);
-      cam.aimMust(cx, y1 + 0.25, cz);
-      cam.aimMust(cx - r, ym, cz - r);
-      cam.aimMust(cx + r, ym, cz + r);
-      cam.aimMust(cx - r, ym, cz + r);
-      cam.aimMust(cx + r, ym, cz - r);
-      if (u.intent && u.side === 'drowned' && !u.frozen) {
-        aimAt.x = Math.round(u.x);
-        aimAt.y = Math.round(u.y);
-        aimAt.size = u.size;
-        aimAt.fx = u.x;
-        aimAt.fy = u.y;
-        intentTiles(aimAt, u.intent, aimThreat, board);
-      }
-    }
-    for (let i = 0; i < model.spawns.length; i++) {
-      const sp = model.spawns[i]!;
-      aimThreat(sp.x, sp.y, 0);
-    }
-    // A squall's marked tiles: the lightning it will be.
-    const card = model.card;
-    if (card?.kind === 'squall') {
-      for (let i = 0; i < card.marks.length; i++) aimThreat(card.marks[i]!.x, card.marks[i]!.y, 0);
-    }
-    for (let y = 0; y < model.h; y++) {
-      for (let x = 0; x < model.w; x++) {
-        const t = model.tile(x, y);
-        if (t?.kind !== 'house') continue;
-        const wx = space.wx(x);
-        const wz = space.wz(y);
-        const roof = solidTop(t.kind, false);
-        const eave = standOf(t.kind);
-        cam.aimMust(wx, LAND_Y, wz);
-        cam.aimMust(wx, roof, wz);
-        cam.aimMust(wx - 0.4, eave, wz + 0.4);
-        cam.aimMust(wx + 0.4, eave, wz - 0.4);
-        cam.aimMust(wx - 0.45, roof, wz - 0.45);
-        cam.aimMust(wx + 0.45, LAND_Y, wz + 0.45);
-      }
-    }
-    hudRects();
-    // Tiles a thumb's height already (desktop, large tablets): the select focus's own cap
-    // holds, and a board that fills its space does not move. Shorter tiles (every phone):
-    // zoom in as far as the lit tiles, the units and the HUD allow, up to `aimZoom`.
-    const comfy = cam.tileBaseHeightPx >= AIM_TILE_PX;
-    cam.aimFrame(comfy ? Math.min(aimZoom, cam.focusCap()) : aimZoom);
-  };
+  // D-030c: no aim zoom. A select, an armed ability or Move never re-zooms or pans the board:
+  // a tile stays where the player saw it between the pick and the tap that confirms it (the
+  // aim zoom of board5/tap4 slid tiles under the finger and clipped the board's edge). The view
+  // moves only for the player's own pinch or drag, and a tap on the sea gives the whole board
+  // back.
 
   // GPU budget on phones and tablets: the scene renders at most PHONE_DPR device px per CSS
   // px (the post stack upscales), and AO takes fewer samples. Changes on a resize or rotation
@@ -876,25 +760,15 @@ export function createRender(ctx: SwCtx): BoardView {
       get zoom() {
         return cam.targetZoom;
       },
-      focus(tile, zoom = 1.5) {
-        if (!tile) {
-          aimTile = null;
-          cam.resetView();
-          return;
-        }
-        aimTile = { x: tile.x, y: tile.y };
-        aimZoom = zoom;
-        aim();
-        // Again once the HUD has laid out the new selection's panel.
-        aimAgain = 2;
+      focus(tile) {
+        // A wright's focus leaves the framing be (D-030c); null gives the whole board back.
+        if (!tile) cam.resetView();
       },
       panBy(dx, dy) {
-        aimTile = null;
         fitCamera();
         cam.panBy(dx, dy);
       },
       zoomAt(px, py, factor) {
-        aimTile = null;
         fitCamera();
         cam.zoomAt(px, py, factor);
       },
@@ -946,7 +820,6 @@ export function createRender(ctx: SwCtx): BoardView {
       time += dt;
       playback.update(dt);
       driveUnits(dt);
-      if (aimAgain > 0 && --aimAgain === 0 && aimTile) aim();
       cam.update(dt);
       const k = 1 - Math.exp(-14 * dt);
       see += (seeTo - see) * k;
@@ -994,17 +867,12 @@ export function createRender(ctx: SwCtx): BoardView {
     pick,
 
     select(sel): void {
-      const moved = sel !== selection;
       selection = sel;
       overlays.sel = sel;
       // A unit the armed ability can target never fades for occlusion (units4).
       occl.keepTiles = sel && sel.targets.length > 0 ? sel.targets : null;
       // The picked wright never fades either (polish7): the one acting is never a ghost.
       occl.keepSelf = sel ? sel.unit : null;
-      if (moved && aimTile) {
-        aim();
-        aimAgain = 2;
-      }
     },
 
     hover(tile): void {
