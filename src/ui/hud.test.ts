@@ -14,12 +14,14 @@ import { firstRunBattle } from '../scenes/flow';
 import {
   aimedShort,
   bannerSeconds,
+  clickWord,
   createHud,
   HUD_PARTS,
   type HudAudio,
   type HudExtra,
   type HudLayer,
   type HudPart,
+  whyNothing,
 } from './hud';
 import { battleOf } from './testing';
 
@@ -767,5 +769,73 @@ describe('an armed ability says its numbers once (ux10, critic9)', () => {
     expect(aimedShort('gust')).toBe('Pushes 1 tile');
     expect(aimedShort('rime')).toBe('Freezes the first unit or water');
     expect(aimedShort('bolt')).toBe('Bolt a tile and its water');
+  });
+});
+
+describe('nothing to do says why (rime1)', () => {
+  it('whyNothing: walk first when the wright can still move', () => {
+    expect(whyNothing(true, false, true)).toBe('Nothing in line — walk first');
+    expect(whyNothing(true, false, false)).toBeNull();
+    expect(whyNothing(false, true, true)).toBe('No Drowned in reach — walk first');
+    expect(whyNothing(false, true, false)).toBe('No Drowned in reach');
+    expect(whyNothing(false, false, true)).toBeNull();
+  });
+
+  it('an ability with no target, or only friends, says so on its button', () => {
+    hud.setSelection({ unit: 'wren', ability: null });
+    hud.setCommand({ canMove: true, usable: [], confirm: null });
+    const bolt = byText('Bolt') as HTMLButtonElement;
+    expect(bolt.textContent).toMatch(/Nothing in line — walk first/);
+    expect(bolt.getAttribute('aria-label')).toMatch(/Walk first/);
+    hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null, foes: [] });
+    expect(bolt.disabled).toBe(false);
+    expect(bolt.textContent).toMatch(/No Drowned in reach — walk first/);
+    hud.setSelection({ unit: 'wren', ability: 'bolt' });
+    expect(bolt.textContent).toMatch(/No Drowned in reach — walk first/);
+    // With a Drowned in reach, the plain words come back.
+    hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null, foes: ['bolt'] });
+    expect(bolt.textContent).not.toMatch(/No Drowned/);
+    // Unknown (no `foes`): say nothing.
+    hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null });
+    expect(bolt.textContent).not.toMatch(/No Drowned/);
+  });
+
+  it('End turn skips the Confirm when no wright can act, and keeps it when one can', () => {
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    hud.setActive?.([]);
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(intents.map((i) => i.kind)).toContain('endTurn');
+    expect(end?.textContent).not.toMatch(/Confirm/);
+    intents.length = 0;
+    hud.setActive?.(['osric']);
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(intents.map((i) => i.kind)).not.toContain('endTurn');
+    expect(end?.textContent).toMatch(/Confirm/);
+  });
+
+  it('clickWord: the last press decides, and a device with no mouse always reads Tap', () => {
+    expect(clickWord('', false)).toBe('Tap');
+    expect(clickWord('touch', false)).toBe('Tap');
+    expect(clickWord('pen', false)).toBe('Tap');
+    expect(clickWord('mouse', false)).toBe('Click');
+    expect(clickWord('mouse', true)).toBe('Tap');
+  });
+
+  it('a touch anywhere after a mouse press turns the copy back to Tap', () => {
+    hud.setSelection({ unit: 'wren', ability: 'bolt' });
+    hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null, foes: ['bolt'] });
+    const bolt = byText('Bolt') as HTMLButtonElement;
+    bolt.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+    hud.sync(state);
+    expect(bolt.textContent).toMatch(/Click a marked tile/);
+    // A finger on the board (not a HUD button) is the most recent press.
+    document.body.dispatchEvent(
+      new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
+    );
+    hud.sync(state);
+    expect(bolt.textContent).toMatch(/Tap a marked tile/);
+    expect(bolt.textContent).not.toMatch(/Click/);
   });
 });

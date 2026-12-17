@@ -1571,7 +1571,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
               : (why ?? abilityNeed(a))
             : readyAfter
               ? 'After this move: ready'
-              : why !== null && !armedNow
+              : why !== null && (aiming || !armedNow)
                 ? why
                 : aiming
                   ? aimedShort(a)
