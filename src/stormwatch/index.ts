@@ -4,6 +4,7 @@
  *   installStormwatch()   once, early in main.ts (before createGame), so a sign-in's
  *                         `#sw_session` / `#sw_error` leaves the address bar first. Picks:
  *                           - `?sw=fake` on a dev build: the local fake (./fake.ts);
+ *                           - a dev build without `?sw=real`: the no-op (never the real hub);
  *                           - `STORMWATCH_HUB_URL` null (the kill switch): the no-op;
  *                           - otherwise the real client (./real.ts); noop if it can't be built.
  *                         It starts `boot()` (memoized), so the UI awaits the same result.
@@ -41,10 +42,24 @@ function storage(): StorageLike | null {
   }
 }
 
+/**
+ * Which hub a dev page may use (launch1): `?sw=fake` the local fake, `?sw=real` the configured
+ * hub, anything else none. A dev server, a screenshot script or an e2e spec never reaches the
+ * real hub unless it asks to (before, every dev page sent CORS preflights to the staging hub).
+ * Production builds never call this: they always use the configured hub.
+ */
+export function devHub(search: string): 'fake' | 'real' | 'off' {
+  const sw = new URLSearchParams(search).get('sw');
+  return sw === 'fake' ? 'fake' : sw === 'real' ? 'real' : 'off';
+}
+
 function pick(): StormwatchClient {
-  // Dev builds only: the local fake hub for e2e and screenshots (`?sw=fake`). Production builds
-  // drop this branch, and the fake with it (check-dist fails a bundle that keeps it).
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('sw') === 'fake') {
+  // Dev builds only: the local fake hub for e2e and screenshots (`?sw=fake`), the real hub only
+  // when asked for (`?sw=real`), otherwise none. Production builds drop this branch, and the
+  // fake with it (check-dist fails a bundle that keeps it).
+  const dev = import.meta.env.DEV ? devHub(location.search) : null;
+  if (dev === 'off') return noopClient;
+  if (dev === 'fake') {
     const store = storage();
     const fake = createFakeClient({
       storage: store,

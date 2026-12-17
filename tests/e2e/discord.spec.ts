@@ -150,7 +150,7 @@ test('the shipped state: the hub is on, so the title offers Link Discord (D-029)
   page,
   hub,
 }) => {
-  await boot(page, DEV_URL);
+  await boot(page, `${DEV_URL}?sw=real`);
   await expect(screen(page, 'title')).toBeAttached();
   await frames(page);
   // The real client (no fake installed); the fixture stubs the hub's origin, so nothing
@@ -172,7 +172,7 @@ for (const vp of VIEWPORTS) {
     const dir = `hubui1/${vp.name}`;
 
     test('title: link, confirm, flush, then sign in', async ({ page }) => {
-      await boot(page, DEV_URL);
+      await boot(page, `${DEV_URL}?sw=real`);
       await expect(screen(page, 'title')).toBeAttached();
       await install(page);
       const entry = tid(page, 'link-discord');
@@ -206,7 +206,7 @@ for (const vp of VIEWPORTS) {
     test('title with a run saved: Continue, New run, Daily and Link Discord all fit', async ({
       page,
     }) => {
-      await boot(page, `${DEV_URL}?scene=run&seed=1`);
+      await boot(page, `${DEV_URL}?sw=real&scene=run&seed=1`);
       await expect(tid(page, 'run')).toBeVisible();
       await page.evaluate(async () => {
         const w = window as unknown as Win;
@@ -228,7 +228,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test('title: a reward waiting, said once on the Link entry', async ({ page }) => {
-      await boot(page, DEV_URL);
+      await boot(page, `${DEV_URL}?sw=real`);
       await install(page, {
         waiting: [{ kind: 'item', id: 'oilskin', title: 'Wright’s Oilskin' }],
       });
@@ -246,7 +246,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test('title: back from Discord, linked; the panel; unlink', async ({ page }) => {
-      await boot(page, DEV_URL);
+      await boot(page, `${DEV_URL}?sw=real`);
       await expect(screen(page, 'title')).toBeAttached();
       await install(page, {
         boot: {
@@ -290,7 +290,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test('run: toasts wait out a battle, the run end says its own rewards', async ({ page }) => {
-      await boot(page, `${DEV_URL}?scene=run&seed=1`);
+      await boot(page, `${DEV_URL}?sw=real&scene=run&seed=1`);
       await expect(tid(page, 'run')).toBeVisible();
       await install(page, { name: 'stormkeeper' });
       const jump = (j: string) =>
@@ -332,7 +332,7 @@ for (const vp of VIEWPORTS) {
     });
 
     test('run end, signed out: where rewards go, and Link Discord', async ({ page }) => {
-      await boot(page, `${DEV_URL}?scene=run&seed=1`);
+      await boot(page, `${DEV_URL}?sw=real&scene=run&seed=1`);
       await expect(tid(page, 'run')).toBeVisible();
       await install(page);
       await page.evaluate(() => (window as unknown as Win).__swRun.jump('won'));
