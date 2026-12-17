@@ -357,13 +357,114 @@ export function actionUnder(
   return moveTo(legal, sel.unit, x, y);
 }
 
-/** What `render.select` should draw for a selection. */
-export function highlightOf(legal: readonly Action[], sel: Selection) {
+/**
+ * An ability's whole reach, marked dim under its targets (rime1): every on-board tile in the 4
+ * lines from `unit`, `range.min`..`range.max` away, less the targets themselves. An empty line
+ * still shows where the ability reaches, so "nothing there" reads as a fact, not a bug.
+ */
+export function laneOf(
+  state: GameState,
+  unit: UnitId,
+  range: AbilityRange,
+  targets: readonly Coord[] = [],
+): Coord[] {
+  const u = unitById(state, unit);
+  const b = state.battle;
+  if (!u || !b) return [];
+  const out: Coord[] = [];
+  const steps = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+  ] as const;
+  for (const [dx, dy] of steps) {
+    for (let k = Math.max(1, range.min); k <= range.max; k++) {
+      const x = u.x + dx * k;
+      const y = u.y + dy * k;
+      if (x < 0 || y < 0 || x >= b.width || y >= b.height) break;
+      if (targets.some((t) => t.x === x && t.y === y)) continue;
+      out.push({ x, y });
+    }
+  }
+  return out;
+}
+
+/** Events that touch a unit: a hit, a push, a freeze, a fall or a death. */
+const TOUCH = new Set<GameEvent['type']>([
+  'damage',
+  'death',
+  'push',
+  'pushResisted',
+  'pushEdge',
+  'fall',
+  'eaten',
+  'mired',
+  'freeze',
+]);
+
+/**
+ * Does a previewed action do anything to the Drowned (rime1): hit, push, freeze or kill one, or
+ * block a spawn mark? Freezing your own Wren or bolting empty sand does not count.
+ */
+export function touchesFoe(state: GameState, events: readonly GameEvent[]): boolean {
+  for (const e of events) {
+    if (e.type === 'spawnBlocked') return true;
+    if (!TOUCH.has(e.type) || !('unit' in e)) continue;
+    const v = unitById(state, e.unit);
+    if (v?.side === 'drowned') return true;
+  }
+  return false;
+}
+
+/**
+ * The abilities of `unit` with at least one target that does something to the Drowned
+ * (`touchesFoe` on its preview). An ability with targets that is not listed only touches
+ * friends, houses or empty tiles from here: the HUD says so ("No Drowned in reach").
+ */
+export function foesOf(
+  state: GameState,
+  legal: readonly Action[],
+  unit: UnitId,
+  preview: (a: Action) => { events: readonly GameEvent[] },
+): AbilityId[] {
+  const out: AbilityId[] = [];
+  for (const a of legal) {
+    if (a.type !== 'ability' || a.unit !== unit || out.includes(a.ability)) continue;
+    if (touchesFoe(state, preview(a).events)) out.push(a.ability);
+  }
+  return out;
+}
+
+/**
+ * What `render.select` should draw for a selection. With `state` and `rangeOf`, an aimed
+ * ability also gets its `lane`: the in-reach tiles that are not targets, drawn dim.
+ */
+export function highlightOf(
+  legal: readonly Action[],
+  sel: Selection,
+  state?: GameState,
+  rangeOf?: (a: AbilityId) => AbilityRange | null,
+) {
   if (sel.unit === null) return null;
   if (sel.ability !== null) {
-    return { unit: sel.unit, reach: [], targets: targetsOf(legal, sel.unit, sel.ability) };
+    return aimHighlight(legal, sel.unit, sel.ability, state, rangeOf);
   }
   return { unit: sel.unit, reach: reachOf(legal, sel.unit), targets: [] };
+}
+
+/** An aimed (or hovered) ability's marks: its targets bright, the rest of its lines dim. */
+export function aimHighlight(
+  legal: readonly Action[],
+  unit: UnitId,
+  ability: AbilityId,
+  state?: GameState,
+  rangeOf?: (a: AbilityId) => AbilityRange | null,
+) {
+  const targets = targetsOf(legal, unit, ability);
+  const range = state && rangeOf ? rangeOf(ability) : null;
+  const lane = state && range ? laneOf(state, unit, range, targets) : [];
+  return { unit, reach: [] as Coord[], targets, lane };
 }
 
 /** One step back, as Cancel and Back take it: the waiting tap, then the ability, then the wright. */
