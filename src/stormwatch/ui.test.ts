@@ -28,7 +28,7 @@ let overlay: ReturnType<typeof createOverlay>;
 let storage: MemoryStorage;
 let client: FakeClient;
 let ui: DiscordUi;
-let flush: ReturnType<typeof vi.fn>;
+let flush: ReturnType<typeof vi.fn<() => void>>;
 let clock: number;
 
 const make = (c: FakeClient = client) => {
@@ -52,7 +52,7 @@ beforeEach(() => {
   document.body.append(root);
   overlay = createOverlay({ parent: root });
   storage = new MemoryStorage();
-  flush = vi.fn();
+  flush = vi.fn<() => void>();
   clock = 1_000_000;
   make(fakeClient());
 });
@@ -252,7 +252,7 @@ describe('run-end card', () => {
     ui.setCalm(false);
     const el = mount(ui.endCard('7'));
     expect(el?.textContent).toContain(SW_COPY.endPitch);
-    (el?.querySelector('[data-testid="discord-end-link"]') as HTMLButtonElement).click();
+    (el?.querySelector('[data-testid="discord-end-link"]') as HTMLButtonElement | null)?.click();
     expect(q('[data-testid="discord-confirm"]')).not.toBeNull();
   });
 

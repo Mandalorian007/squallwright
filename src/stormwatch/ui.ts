@@ -237,7 +237,8 @@ export function createDiscordUi(client: StormwatchClient, deps: DiscordUiDeps): 
     }
     stackEl.dataset.swCalm = '';
     const below = calm.below;
-    const layer = stackEl.parentElement;
+    // `top` counts from the stack's containing block (its offset parent), not its parent.
+    const layer = (stackEl.offsetParent as HTMLElement | null) ?? stackEl.parentElement;
     if (!below?.isConnected || !layer) {
       stackEl.style.removeProperty('top');
       return;
@@ -772,13 +773,26 @@ ${SHORT} { .sw-disc { width: min(88vw, 460px); gap: 8px; } .sw-disc__title { fon
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--sw-bone); background: transparent;
   border: 2px solid ${FAINT}; border-radius: 3px; cursor: pointer; touch-action: manipulation;
   white-space: nowrap; }
+@media (orientation: portrait) { .sw-run__foot > .sw-disc-end { flex-basis: 100%; } }
 .sw-disc-end__link:active { border-color: var(--sw-bone); }
 .sw-disc-end__link:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 2px; }
 
-/* Toasts on a calm screen: compact, one line where it fits, clear of the title's name. */
-.tc-toasts[data-sw-calm] { top: max(6px, var(--sw-safe-top, 0px)); max-width: min(600px, calc(100% - 24px)); }
-.tc-toast:has(.sw-disc-toast) { padding: 8px 14px; font-family: var(--sw-font-body); font-size: 14px;
-  line-height: 1.3; color: var(--sw-bone); background: var(--sw-deep-sea); max-width: 600px; }
+/* Toasts on a calm screen: compact, one line where it fits, clear of the title's name. The
+   selectors outweigh the overlay's own css-units toast rules (engine ui/styles). */
+.tc-overlay .tc-layer[data-layer] .tc-toasts[data-sw-calm] { top: max(6px, var(--sw-safe-top, 0px));
+  max-width: min(680px, calc(100% - 16px)); }
+.tc-overlay .tc-layer[data-layer] .tc-toasts .tc-toast:has(.sw-disc-toast) { padding: 8px 14px;
+  font-family: var(--sw-font-body); font-size: 14px; line-height: 1.3; color: var(--sw-bone);
+  background: var(--sw-deep-sea); max-width: 680px; }
+/* Desktop: the toasts layer counts in frame pixels (1920 wide), so the words are set larger. */
+.tc-overlay[data-units='frame'] .tc-layer[data-layer] .tc-toasts .tc-toast:has(.sw-disc-toast) {
+  padding: 12px 22px; font-size: 22px; max-width: 1000px; }
+.tc-overlay[data-units='frame'] .tc-layer[data-layer] .tc-toasts[data-sw-calm] { max-width: 1040px; }
+${SHORT} {
+  .tc-overlay .tc-layer[data-layer] .tc-toasts[data-sw-calm] { top: max(4px, var(--sw-safe-top, 0px)); }
+  .tc-overlay .tc-layer[data-layer] .tc-toasts .tc-toast:has(.sw-disc-toast) { padding: 6px 12px;
+    font-size: 13px; }
+}
 `;
 
 const STYLE_ID = 'sw-disc-style';

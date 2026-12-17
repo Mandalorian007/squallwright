@@ -25,6 +25,7 @@ import type {
   UpgradeId,
   WrightId,
 } from '../../rules/types';
+import { discordUi } from '../../stormwatch/ui';
 import { weatherGlyph } from '../../ui/glyphs';
 import { ensureRunStyles } from './styles';
 import {
@@ -595,7 +596,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       buttons.push(read);
     }
     if (deps.onNewRun) buttons.push(lamp('New run', () => deps.onNewRun?.(), 'run-new'));
-    return [center, foot(null, ...buttons)];
+    const f = foot(null, ...buttons);
+    // Where Stormwatch rewards go (D-028), in the foot's empty line: only when a hub is on.
+    const discord = discordUi()?.endCard(String(run.seed));
+    if (discord) f.firstElementChild?.replaceWith(discord);
+    return [center, f];
   };
 
   // ---- the frame ----
@@ -618,6 +623,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (!run || s === 'battle') {
       screen = 'battle';
       root.hidden = true;
+      discordUi()?.setCalm(false);
       return;
     }
     screen = (s === 'reward' || s === 'won') && readPage ? 'page' : s;
@@ -640,7 +646,10 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       default:
         parts = endScreen(g, false);
     }
-    root.append(strip(g), ...parts);
+    const top = strip(g);
+    root.append(top, ...parts);
+    // Stormwatch toasts wait out the run's end (its card says them) and speak between battles.
+    discordUi()?.setCalm(s === 'won' || s === 'lost' ? false : { below: top });
   }
 
   return {
