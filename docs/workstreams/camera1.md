@@ -43,7 +43,9 @@ is now a no-op. `BoardCamera.aimBegin/aimAdd/aimMust/aimKeep/aimRect/aimFrame/fo
 `AimSolver` (src/render/aim.ts) are still there and unit-tested but unused by the battle.
 
 **Verified**: screenshots at 390×844, 844×390, 1280×720, 667×375 (read cold); the new e2e test;
-`pnpm check` (929 unit tests); `pnpm build`; board5/aim5/tap4/hud-bounds specs (see report).
+`pnpm check` (929 unit tests); `pnpm build`; e2e board5 + aim5 + tap4 + hud-bounds (45 passed)
+and battle + input2 (29 passed). Tile sizes at zoom 1: 844×390 72.9 × 36.7, 667×375 56.4 × 39.9,
+932×430 80.9 × 40.7, 390×844 47.3 × 41.7.
 **Assumed**: enemy playback never drove the camera (no camera call in playback.ts) so it is
 unchanged; nothing else in the game called the aim path.
 
