@@ -34,6 +34,15 @@ import { type DailyCard, mountDailyCard } from '../game/daily/card';
 import type { SwCtx } from '../game/engine';
 import { onBackground, onForeground, savedRun } from '../game/mobile';
 import {
+  type RetryOffer,
+  type RetryRecord,
+  type RetryStore,
+  retryOffer,
+  retryStoreOptions,
+  retryUsed,
+  spendRetry,
+} from '../game/retry';
+import {
   type CueId,
   createTutorial,
   loadProgress,
@@ -84,7 +93,15 @@ import {
 } from './battle-model';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
-import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
+import {
+  battleOneStart,
+  firstRunBattle,
+  isRunBattleOne,
+  runLabel,
+  runOver,
+  sceneFor,
+  tutorialMap,
+} from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 
 export interface BattleOptions {
@@ -223,6 +240,18 @@ function openDailySave(): DailySave | null {
     dailySaveSlot = null;
   }
   return dailySaveSlot;
+}
+
+/** The retry slot (D-030a), opened once per page; null where storage is unavailable. */
+let retryStore: RetryStore | null | undefined;
+function openRetryStore(): RetryStore | null {
+  if (retryStore !== undefined) return retryStore;
+  try {
+    retryStore = createSaveStore<RetryRecord>(retryStoreOptions());
+  } catch {
+    retryStore = null;
+  }
+  return retryStore;
 }
 
 // ---- the tutorial (D-014, D-023) ------------------------------------------------------------
@@ -372,6 +401,15 @@ export function createBattleScene(
   let liveSeconds = 0;
   /** The battle began with the tutorial still to teach. */
   let taught = false;
+  /** D-030a: what a loss of this battle offers ("Try this battle again"), fixed at its start. */
+  let retry: RetryOffer = null;
+  /** The lost battle's start, while the loss panel offers to play it again. */
+  let retryState: GameState | null = null;
+  /**
+   * A loss that offered a retry is not over until the player says so: "End the run" reports it
+   * (Stormwatch) and empties the slot; "Try this battle again" leaves nothing to report.
+   */
+  let pendingEnd: (() => void) | null = null;
   /** The Drowned-act playback speed: the HUD saves it; read once at battle start (D-021). */
   let drownedSpeed: 1 | 2 = 1;
   /** Millrace's teaching (null off it, in bot runs, situations and the daily). */
@@ -549,6 +587,7 @@ export function createBattleScene(
     playSeconds = 0;
     history.push({ action: ok, events: events.length, seconds: 0 });
     lastEvents = events;
+    ui.heard?.(events);
     queue.push(events, after);
     return events;
   }
@@ -883,7 +922,17 @@ export function createBattleScene(
         exit({ kind: 'title' });
         break;
       case 'continue':
+        // The battle the tutorial teaches never ends the run (D-030a): its loss only retries.
+        if (retry === 'tutorial' && retryState) {
+          exit({ kind: 'restart', state: retryState });
+          break;
+        }
+        pendingEnd?.();
+        pendingEnd = null;
         exit(onward ?? { kind: 'title' });
+        break;
+      case 'retry':
+        if (retryState) exit({ kind: 'restart', state: retryState });
         break;
       case 'helpTap':
         // D-023: a tap on the help line sends an `onTap` note away and brings the next cue.
@@ -912,12 +961,30 @@ export function createBattleScene(
     if (ended) return;
     ended = true;
     if (daily) return dailyOver(s);
-    try {
-      opts.onEnded?.(s, { playSeconds: liveSeconds, tutorial: taught, daily: null });
-    } catch {
-      // A report never stops the battle's end.
-    }
     const won = s.battle!.phase === 'won';
+    const report = () => {
+      try {
+        opts.onEnded?.(s, { playSeconds: liveSeconds, tutorial: taught, daily: null });
+      } catch {
+        // A report never stops the battle's end.
+      }
+    };
+    // D-030a: a run's first battle, lost, can be played again from its start. The slot holds
+    // that start at once, so a reload or Quit to title comes back to it (the one retry is spent
+    // the moment it is offered). Nothing is reported until the player ends the run.
+    const again = !won && retry && s.run ? battleOneStart(rules, s) : null;
+    if (again && s.run) {
+      if (retry === 'once') spendRetry(openRetryStore(), s.run.seed);
+      retryState = again;
+      if (save) writeSave(save, again);
+      pendingEnd = () => {
+        report();
+        if (save && runOver(s)) discard(save);
+      };
+      onward = { kind: 'run', state: s };
+      return;
+    }
+    report();
     // A run's battle: the rules have already settled it into the run (reward, lost or won, and
     // the save holds that), so Continue opens the run scene on it.
     if (s.run) {
@@ -1080,12 +1147,22 @@ export function createBattleScene(
         tutorial !== null &&
         !tutorial.finished &&
         startState.battle?.mapId === tutorialMap(startState, FIRST_MAP);
+      // D-030a: a run's first battle can be played again if lost (the tutorial's, always).
+      const one = !opts.bot && !situation && !daily && isRunBattleOne(startState);
+      retry = retryOffer({
+        teaches: taught,
+        runBattleOne: one,
+        used: one && startState.run ? retryUsed(openRetryStore(), startState.run.seed) : false,
+      });
+      retryState = null;
+      pendingEnd = null;
       liveSeconds = 0;
       render = DEPS.createRender(ctx);
       fx = DEPS.createFx(ctx, render);
       audio = DEPS.createAudio(ctx);
       ui = DEPS.createUi(ctx, { audio });
       drownedSpeed = ui.speed;
+      ui.offerRetry?.(retry);
       queue = new EventQueue({
         players: [render, fx, ui, audio],
         onBusy: (b) => ui.setBusy(b),

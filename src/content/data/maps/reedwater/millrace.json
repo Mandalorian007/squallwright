@@ -73,19 +73,19 @@
     },
     {
       "def": "beetle",
-      "x": 6,
-      "y": 4
+      "x": 7,
+      "y": 1
     },
     {
       "def": "beetle",
-      "x": 5,
-      "y": 4
+      "x": 0,
+      "y": 2
     }
   ],
   "spawnSchedule": [2, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "The mill sits in its own race. Anything that wants it has to wade.",
-  "teaches": "The tutorial, shaped after situation 1. Turn 1 has three beetles and two spawn marks within reach: one beetle must wade the race to reach the mill (bolt it), one comes for the farm on the chasm edge (push it off), a third waits by the east marks, and a wright on a mark blocks it for 1 HP. Later beetles meet the same two lessons. (tune10: the third beetle, so the shore is never cleared on turn 1.)",
+  "teaches": "The tutorial, shaped after situation 1. Turn 1 threatens one house (D-030a): one beetle wades the race to reach the mill (bolt it or push it). The other two start in the far corners, out of reach of any house on turn 1: one comes down the east side for the farm on the chasm edge on turn 2 (push it off), one waits by the west marks. A wright on a mark blocks it for 1 HP. (tune10: three beetles, so the shore is never cleared on turn 1.)",
   "enemyPool": [
     {
       "def": "beetle",

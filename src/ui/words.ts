@@ -10,6 +10,7 @@
 
 import { loadContent, type UiTagId } from '../content';
 import { WRIGHT_PALETTE } from '../game/palette';
+import type { RetryOffer } from '../game/retry';
 import { isWounded } from '../rules/bosses';
 import { attackUnit } from '../rules/drowned';
 import { opposite } from '../rules/geom';
@@ -780,9 +781,25 @@ export function resultWords(
       return { title: 'Shore cleared', note: 'No Drowned are left. The tide goes out.' };
     return { title: 'The valley holds', note: 'The tide goes out. For now.' };
   }
+  // The loss panel's note is the cause (D-030b, `lossCause`); these are its stand-ins when the
+  // battle that was lost is not known.
   if (reason === 'wrightsDown')
     return { title: 'The wrights are down', note: 'No one is left to aim the storm.' };
-  return { title: 'The glass is empty', note: 'The sea comes in over the Lowmere.' };
+  return { title: 'The glass is empty', note: 'Every mark of the storm-glass is gone.' };
+}
+
+/**
+ * Why the battle was lost, in one line that also says how to see it coming (D-030b).
+ * `lastHits` is the houses hit in the turn that ended it (`b.turn`, its `houseHit` events).
+ *   "3 houses were hit on turn 2. End turn shows the count before you commit."
+ */
+export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
+  if (reason === 'wrightsDown')
+    return `The last wright went down on turn ${b.turn}. Each Drowned's mark shows who it will hit.`;
+  if (lastHits <= 0)
+    return `The glass ran out on turn ${b.turn}. End turn shows the houses hit before you commit.`;
+  const hits = lastHits === 1 ? '1 house was hit' : `${lastHits} houses were hit`;
+  return `${hits} on turn ${b.turn}. End turn shows the count before you commit.`;
 }
 
 export interface ResultStat {
@@ -801,6 +818,13 @@ export interface ResultPanel {
   foot: string | null;
   /** The primary button. */
   go: string;
+  /** D-030a: the retry button's words when this loss can be played again, else null. */
+  retry: string | null;
+  /**
+   * With a retry: the words of the button that ends the run instead (it raises `continue`), or
+   * null when nothing ends the run here (the battle the tutorial teaches).
+   */
+  end: string | null;
 }
 
 /**
@@ -818,8 +842,15 @@ export function resultPanel(
   b: BattleState,
   run: { glass: number; glassMax: number; stage: string; mode: string } | null,
   mended: number,
+  loss: { lastHits?: number; retry?: RetryOffer } = {},
 ): ResultPanel {
-  const words = resultWords(outcome, reason, b.kind === 'boss' ? b.regionId : null);
+  const base = resultWords(outcome, reason, b.kind === 'boss' ? b.regionId : null);
+  // D-030b: a loss says what lost it, in one line.
+  const words =
+    outcome === 'lost' && loss.lastHits !== undefined
+      ? { ...base, note: lossCause(reason, b, loss.lastHits) }
+      : base;
+  const retry = outcome === 'lost' ? (loss.retry ?? null) : null;
   const lost = b.stats.housesHit;
   // The glass as the battle left it, then the mending on its own line (polish7, critic6 P2-1):
   // "Glass left 3 / 7" beside "Houses hit 4", then "mends 1 → 4 / 7", so the numbers add up.
@@ -864,8 +895,32 @@ export function resultPanel(
   // One word on the way out (the e2e suites and the daily card find it by name); the foot line
   // says where it leads. A lost run's way out leads to its summary, and says so (hud4).
   const go = standard && run?.stage === 'lost' ? 'See the run' : 'Continue';
-  return { ...words, stats, good, foot, go };
+  // D-030a: a run's first battle, lost, can be played again from its start.
+  if (retry === 'tutorial')
+    return {
+      ...words,
+      stats,
+      good,
+      foot: 'This first battle is practice. Your run goes on: try it again.',
+      go,
+      retry: RETRY_LABEL,
+      end: null,
+    };
+  if (retry === 'once')
+    return {
+      ...words,
+      stats,
+      good,
+      foot: "A run's first battle can be played again, once. Or end the run here.",
+      go,
+      retry: RETRY_LABEL,
+      end: 'End the run',
+    };
+  return { ...words, stats, good, foot, go, retry: null, end: null };
 }
+
+/** The loss panel's retry button (D-030a). */
+export const RETRY_LABEL = 'Try this battle again';
 
 /**
  * The blow that breaks a boss into its next shape (the Maelstrom into the Engine, R-11.8): the

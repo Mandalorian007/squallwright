@@ -92,8 +92,9 @@ type H = ReturnType<typeof harness>;
 
 /**
  * Turn 1 of Millrace (seed 'tut'), as a first player might: read the notes, then Hesper steps
- * aside, Osric blows the shore beetle into the chasm, Wren stands on the spawn mark and
- * bolts the race, which chains to the beetle wading at the mill, and the turn ends.
+ * aside, Osric wades to the race and blows the beetle in it back onto the one at the mill, Wren
+ * stands on the spawn mark and bolts the race, which chains through both, and the turn ends with
+ * the mill unhit (D-030a: turn 1 threatens that one house only).
  */
 function playTurnOne(h: H, opts: { readNotes: boolean }) {
   const ids: (string | undefined)[] = [];
@@ -103,9 +104,10 @@ function playTurnOne(h: H, opts: { readNotes: boolean }) {
   ids.push(h.select('hesper')?.id);
   ids.push(h.dispatch({ type: 'move', unit: 'hesper', x: 4, y: 6 })?.id);
   ids.push(h.select('osric')?.id);
+  ids.push(h.dispatch({ type: 'move', unit: 'osric', x: 2, y: 4 })?.id);
   ids.push(h.choose('gust')?.id);
-  ids.push(h.aim(5, 5)?.id);
-  ids.push(h.dispatch({ type: 'ability', unit: 'osric', ability: 'gust', x: 5, y: 5 })?.id);
+  ids.push(h.aim(2, 3)?.id);
+  ids.push(h.dispatch({ type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 3 })?.id);
   ids.push(h.select('wren')?.id);
   ids.push(h.dispatch({ type: 'move', unit: 'wren', x: 1, y: 4 })?.id);
   ids.push(h.choose('bolt')?.id);
@@ -162,6 +164,7 @@ describe('tutorial on Millrace', () => {
       'move', // Hesper chosen
       'ability', // Hesper moved
       undefined, // Osric chosen instead: Hesper's prompt goes, and Osric has not moved
+      undefined, // Osric wades into the race
       undefined,
       'preview', // Gust aimed: the real preview is on the board
       'push', // the gust happened: arrows and the chasm
@@ -184,12 +187,14 @@ describe('tutorial on Millrace', () => {
     const deploy = h.start();
     expect(deploy?.highlight?.tiles).toHaveLength(6);
     const intents = h.dispatch({ type: 'confirmDeploy' });
-    // The beetle wading at the mill, and both houses under threat.
+    // The beetle wading at the mill, and every tile the Drowned will hit: the mill is the one
+    // house in reach on turn 1 (D-030a); the farm's beetle starts in the far corner.
     expect(intents?.highlight).toEqual({
       unit: 'd1',
       tiles: [
         { x: 3, y: 2 },
-        { x: 6, y: 6 },
+        { x: 5, y: 1 },
+        { x: 2, y: 4 },
       ],
     });
     expect(h.tap()?.highlight?.hudPart).toBe('glass');
@@ -214,7 +219,7 @@ describe('tutorial on Millrace', () => {
     playTurnOne(h, { readNotes: true });
     h.tap();
     playOut(h);
-    expect(['won', 'lost']).toContain(h.state.battle?.phase);
+    expect(h.state.battle?.phase).toBe('won');
     expect(new Set(h.shown).size).toBe(h.shown.length);
     expect(h.shown).toContain('forecast');
     expect(t.finished).toBe(true);
@@ -336,8 +341,29 @@ describe('tutorial on Millrace', () => {
       playOut(h, `bot-${seed}`);
       expect(new Set(h.shown).size).toBe(h.shown.length);
       expect(h.shown[0]).toBe('deploy');
-      expect(t.finished).toBe(true);
+      // Only a win finishes it (D-030a): a lost teaching battle is played again, still taught.
+      expect(t.finished).toBe(h.state.battle?.phase === 'won');
     }
+  });
+
+  it('a lost Millrace does not finish the tutorial: the retried battle is taught again', () => {
+    const saved: TutorialProgress[] = [];
+    const t = createTutorial(undefined, { onProgress: (p) => saved.push(p) });
+    const h = harness(t);
+    h.start();
+    h.dispatch({ type: 'confirmDeploy' });
+    // End every turn untouched until the glass runs out.
+    for (let i = 0; i < 20 && h.state.battle?.phase === 'player'; i++)
+      h.dispatch({ type: 'endTurn' });
+    expect(h.state.battle?.phase).toBe('lost');
+    expect(t.finished).toBe(false);
+    expect(t.active).toBeNull();
+    expect(saved.every((p) => !p.finished)).toBe(true);
+    // The retry: a fresh Millrace with that progress still opens on the deploy note.
+    const progress = t.progress();
+    expect(progress.finished).toBe(false);
+    const again = harness(createTutorial(undefined, { progress }), 'millrace', 'tut');
+    expect(again.start()?.id ?? null).toBe(progress.seen.includes('deploy') ? null : 'deploy');
   });
 });
 

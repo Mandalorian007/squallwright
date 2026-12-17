@@ -24,6 +24,8 @@ Nine turns from across a run, cut down to 6×6 boards, plus four region-boss tur
 
 **Outcome rating:** `best` / `ok` / `bad`. The outcome is measured as kills, houses hit (glass lost) and wright damage.
 
+**The first battle (onboard1, D-030a).** These boards are puzzles; the battle a new player meets first is real Millrace (8×8). Its turn 1 threatens one house, the mill: on every seed a run can draw, the End turn forecast after deploy shows at most 1 house hit. The tutorial's line (seed `tut`, pinned by `src/game/tutorial/tutorial.test.ts`) is Hesper steps to (4,6); Osric moves to (2,4) and gusts (2,3), driving the beetle in the race back onto the one at the mill; Wren stands on the spawn mark at (1,4) and bolts (1,2), which chains through both. The turn ends with the mill unhit and the spawn blocked. Lose it anyway and the battle is offered again; it never ends the run.
+
 ---
 
 ## Phase 1: Opening

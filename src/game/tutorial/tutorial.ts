@@ -45,7 +45,7 @@ export interface Tutorial {
   readonly active: TutorialCue | null;
   /** The player tapped the help line: an `onTap` cue goes and the next one (if any) comes up. */
   tap(): TutorialCue | null;
-  /** True when no cue will ever show again (Millrace was finished once). */
+  /** True when no cue will ever show again (the battle that teaches was won once). */
   readonly finished: boolean;
   /** A copy of the progress, for saving. */
   progress(): TutorialProgress;
@@ -124,8 +124,16 @@ export function createTutorial(
       if (!battle || battle.mapId !== content.mapId) return null;
       const m: Moment = { state, battle, events, ui };
       last = m;
-      if (battle.phase === 'won' || battle.phase === 'lost') {
+      // Won: the lesson is learned, and no cue shows again. Lost (D-030a): the battle that
+      // teaches is played again from its start, so the line goes quiet but the cues not yet seen
+      // are still to come.
+      if (battle.phase === 'won') {
         finish();
+        return null;
+      }
+      if (battle.phase === 'lost') {
+        active = null;
+        queue = [];
         return null;
       }
 

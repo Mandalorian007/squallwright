@@ -10,7 +10,8 @@ export interface TutorialProgress {
   version: 1;
   /** Cue ids already shown (or learned without being shown), oldest first. */
   seen: string[];
-  /** Millrace was played to its end once (won or lost): no more cues, ever, until a reset. */
+  /** The battle that teaches was won once (D-030a: a loss plays it again): no more cues, ever,
+   *  until a reset. */
   finished: boolean;
 }
 
