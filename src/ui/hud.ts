@@ -119,6 +119,29 @@ export interface HudCommand {
    * previewed tile, so their reasons speak of where the wright is going. null: no move waits.
    */
   afterMove?: readonly string[] | null;
+  /**
+   * rime1: of `usable`, the abilities with a target that does something to the Drowned (a hit,
+   * push or freeze). One that is usable but not listed only reaches friends, houses or empty
+   * tiles from here, and says so ("No Drowned in reach"). Absent or null: unknown, say nothing.
+   */
+  foes?: readonly string[] | null;
+}
+
+/**
+ * The device has no mouse at all (launch1: a finger never reads "Click"): no pointer that can
+ * hover. A touch laptop with a trackpad still clicks.
+ */
+function touchOnly(): boolean {
+  if (typeof matchMedia !== 'function') return false;
+  return !matchMedia('(any-hover: hover)').matches && matchMedia('(any-pointer: coarse)').matches;
+}
+
+/**
+ * "Click" or "Tap" (launch1): the most recent pointerdown decides, and touch wins on a device
+ * with no mouse whatever a synthetic event says. Nothing pressed yet: "Tap".
+ */
+export function clickWord(lastPointer: string, noMouse: boolean = touchOnly()): 'Click' | 'Tap' {
+  return lastPointer === 'mouse' && !noMouse ? 'Click' : 'Tap';
 }
 
 export type { HudPart, ScreenInsets };
@@ -364,6 +387,16 @@ export function aimedShort(a: AbilityId): string {
   const s = ABILITY_SHORT[a];
   const rest = s.replace(/^hits (for )?\d+(,| and)\s*/i, '');
   return rest === s ? s : rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/**
+ * Why an ability's button can do nothing useful, in its own short words (rime1), or null.
+ * `empty`: no legal target at all; `noFoe`: targets, but no Drowned among them.
+ */
+export function whyNothing(empty: boolean, noFoe: boolean, canMove: boolean): string | null {
+  if (empty) return canMove ? 'Nothing in line — walk first' : null;
+  if (noFoe) return canMove ? 'No Drowned in reach — walk first' : 'No Drowned in reach';
+  return null;
 }
 
 export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
@@ -1268,6 +1301,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       emit({ kind: 'endTurn' });
       return;
     }
+    // Every wright is done (rime1): there is nothing left to waste, and the forecast already
+    // sits on or under the button, so a Confirm would only be an extra tap every turn.
+    if (idleWrights() === 0) {
+      raiseEndHover(false);
+      emit({ kind: 'endTurn' });
+      return;
+    }
     if (lastPointer === 'mouse' && forecast && !forecast.warn) {
       raiseEndHover(false);
       emit({ kind: 'endTurn' });
@@ -1421,7 +1461,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const tall = layout.formFactor === 'phone-portrait';
     // Deploy (hud4): a picked wright has no Move or abilities yet, only where to stand.
     const placing = deploying() && !!id;
-    const tapWord = lastPointer === 'mouse' ? 'Click' : 'Tap';
+    const tapWord = clickWord(lastPointer);
     text(
       abilHint,
       placing && id
@@ -1486,7 +1526,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
                     : `${WRIGHT_NAME[id]}: can act`,
       );
     const armedNow = canAct && sel.ability !== null;
-    const mouse = lastPointer === 'mouse';
+    const mouse = clickWord(lastPointer) === 'Click';
     for (let i = 0; i < abilButtons.length; i++) {
       const btn = abilButtons[i] as AbilityButton;
       const a = list[i] ?? null;
@@ -1501,6 +1541,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       const readyAfter = after !== null && after.includes(a);
       const empty = canAct && !aiming && !!command && !(after ?? command.usable).includes(a);
       const pending = aiming && !busy && actionPreview !== null;
+      // rime1: it has targets, but none of them is a Drowned (Rime on your own Wren, Bolt on
+      // empty sand). Say why before the player stalls, and point at the way out: walk first.
+      const noFoe =
+        canAct &&
+        !empty &&
+        after === null &&
+        !!command?.foes &&
+        command.usable.includes(a) &&
+        !command.foes.includes(a);
+      const why = whyNothing(empty, noFoe, canMove);
       const outcome = pending
         ? outcomeWords(b, actionPreview?.events ?? [], a === 'draft' ? 'pulls' : 'pushes')
         : '';
@@ -1518,14 +1568,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             ? // Aside (one line, polish7): the short word; the full need is in its label.
               armedNow
               ? 'No target here'
-              : abilityNeed(a)
+              : (why ?? abilityNeed(a))
             : readyAfter
               ? 'After this move: ready'
-              : aiming
-                ? aimedShort(a)
-                : layout.formFactor === 'desktop' || layout.formFactor === 'tablet'
-                  ? ABILITY_TEXT[a]
-                  : ABILITY_SHORT[a],
+              : why !== null && !armedNow
+                ? why
+                : aiming
+                  ? aimedShort(a)
+                  : layout.formFactor === 'desktop' || layout.formFactor === 'tablet'
+                    ? ABILITY_TEXT[a]
+                    : ABILITY_SHORT[a],
       );
       text(
         btn.tip,
@@ -1533,7 +1585,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           ? `${mouse ? 'Click' : 'Tap'} a marked tile`
           : waiting !== null
             ? `Confirm, or ${mouse ? 'click' : 'tap'} another tile`
-            : 'Click to cast',
+            : mouse
+              ? 'Click to cast'
+              : 'Tap again to cast',
       );
       show(btn.tip, aiming);
       attr(btn.el, 'aria-pressed', String(sel.ability === a));
@@ -1549,8 +1603,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             : aiming
               ? 'aiming. '
               : empty
-                ? `no target from here. ${abilityNeed(a)}. `
-                : ''
+                ? `no target from here. ${abilityNeed(a)}. ${canMove ? 'Walk first. ' : ''}`
+                : noFoe
+                  ? `no Drowned in reach${canMove ? ', walk first' : ''}. `
+                  : ''
         }${ABILITY_TEXT[a]}`,
       );
       // No target from here: off, but a tap still gets an answer through the rail (input3).
@@ -2163,7 +2219,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
   const doc = floatHost.ownerDocument;
   const onAnyInput = (e: Event): void => {
-    if (e.type === 'pointerdown') mouseSeen = (e as PointerEvent).pointerType === 'mouse';
+    if (e.type === 'pointerdown') {
+      // The most recent press anywhere says which word the copy uses (launch1).
+      lastPointer = (e as PointerEvent).pointerType;
+      mouseSeen = clickWord(lastPointer) === 'Click';
+    }
     wake();
   };
   doc.addEventListener('pointerdown', onAnyInput, true);

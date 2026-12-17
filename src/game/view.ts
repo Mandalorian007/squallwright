@@ -63,6 +63,8 @@ export interface RenderLayer extends ViewLayer {
       unit: UnitId;
       reach: readonly { x: number; y: number }[];
       targets: readonly { x: number; y: number }[];
+      /** An aimed ability's other in-reach tiles, drawn dim (rime1). Absent: none. */
+      lane?: readonly { x: number; y: number }[];
     } | null,
   ): void;
   /** Hover feedback for one tile, or null. */

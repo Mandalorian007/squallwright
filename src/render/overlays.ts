@@ -112,6 +112,8 @@ const C = {
   aimFill: matte(CHARGE_HUE, 0.1, 0.3),
   /** A skill target's chevrons (brackets): charge hue, matte, never bloomed (glow5). */
   aimMark: matte(CHARGE_HUE, 1, 0.42),
+  /** An ability's reach where there is nothing to target (rime1): faint charge hairlines. */
+  aimLane: matte(CHARGE_HUE, 0.42, 0.22),
   /** The struck tile in a preview: the brightest charge mark, still matte (glow5). */
   strikeMark: matte(CHARGE_HUE, 1, 0.62),
   /** The ring over a unit standing on a skill target, drawn over its model (glow5). */
@@ -243,6 +245,8 @@ export interface Selection {
   unit: string;
   reach: readonly Coord[];
   targets: readonly Coord[];
+  /** An aimed ability's other in-reach tiles (empty lines too), drawn dim (rime1). */
+  lane?: readonly Coord[];
 }
 
 export class Overlays {
@@ -1111,6 +1115,15 @@ export class Overlays {
         this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.86);
         this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.9, 0.002);
         this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.84, 0.003);
+      }
+    }
+    // The rest of the ability's lines, dim (rime1): a line with nothing in it still shows its
+    // reach, so a new player sees the ability works and the line is simply empty.
+    const lane = s.lane;
+    if (lane) {
+      for (let i = 0; i < lane.length; i++) {
+        const p = lane[i]!;
+        this.flat(d, 'brackets', p.x, p.y, C.aimLane, 0, 0.74, 0.002);
       }
     }
     for (let i = 0; i < s.targets.length; i++) {

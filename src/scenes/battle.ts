@@ -47,7 +47,7 @@ import {
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
-import type { Action, GameEvent, GameState, Preview } from '../rules/types';
+import type { AbilityId, Action, GameEvent, GameState, Preview } from '../rules/types';
 import {
   ABILITY_NAME,
   abilityNeed,
@@ -62,10 +62,12 @@ import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-d
 import {
   abilitiesOf,
   actionUnder,
+  aimHighlight,
   type Controller,
   canStillAct,
   findLegal,
   flowHint,
+  foesOf,
   helpLine,
   highlightOf,
   NO_SELECTION,
@@ -301,6 +303,11 @@ export function createBattleScene(
   const save: RunSave | null =
     situation || opts.bot || daily || opts.noSave ? null : DEPS.openSave();
   const words = (content as Partial<ContentPack>).text;
+  /** An ability's reach as content gives it (the dim lane under its targets, rime1). */
+  const rangeOf = (a: AbilityId) => {
+    const d = content.abilities[a];
+    return d ? { min: d.minRange, max: d.maxRange } : null;
+  };
 
   function freshState(): GameState {
     if (daily) return battleState(rules, daily.battle);
@@ -403,7 +410,7 @@ export function createBattleScene(
   function applySelection(next: Selection, focus = true) {
     const was = sel.unit;
     sel = next;
-    render.select(highlightOf(legal(), sel));
+    render.select(highlightOf(legal(), sel, state(), rangeOf));
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
     showCommand();
     const preview = sel.armed ? controller.preview(sel.armed) : null;
@@ -462,7 +469,9 @@ export function createBattleScene(
    */
   function showHelp() {
     const s = state();
-    const device = lastDevice === 'mouse' ? 'mouse' : 'touch';
+    // A touch screen never reads "Click" (launch1): a stray mouse-typed event on a phone
+    // (an emulated hover, a synthetic click) does not turn the copy.
+    const device = lastDevice === 'mouse' && !COARSE ? 'mouse' : 'touch';
     const L = legal();
     const hint = opts.bot ? null : flowHint(s, L, sel, device, abilityName, wrightName);
     // Why the last tap did nothing, until the next thing happens.
@@ -501,6 +510,8 @@ export function createBattleScene(
     ui.setCommand({
       canMove: reachOf(L, sel.unit).length > 0,
       usable: abilitiesOf(L, sel.unit),
+      // rime1: which of those touch a Drowned; the rest say "No Drowned in reach".
+      foes: foesOf(state(), L, sel.unit, (a) => controller.preview(a)),
       afterMove: moving
         ? abilitiesOf(rules.legalActions(controller.preview(moving).state), sel.unit)
         : null,
@@ -825,12 +836,8 @@ export function createBattleScene(
       }
       case 'hoverAbility':
         if (i.ability && sel.unit === i.unit) {
-          render.select({
-            unit: i.unit,
-            reach: [],
-            targets: targetsOf(L, i.unit, i.ability as never),
-          });
-        } else render.select(highlightOf(L, sel));
+          render.select(aimHighlight(L, i.unit, i.ability as never, state(), rangeOf));
+        } else render.select(highlightOf(L, sel, state(), rangeOf));
         break;
       case 'hoverEndTurn':
         // End turn is armed or hovered: the board shows what the Drowned will do.
