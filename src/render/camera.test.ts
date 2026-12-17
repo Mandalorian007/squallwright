@@ -73,7 +73,9 @@ describe('BoardCamera fit', () => {
       cam.toScreen(wx, wy, wz, p);
       return { x: p.px, y: p.py };
     };
-    console.log(`[camera] 390x844 crop: tile ${t.w.toFixed(1)} x ${t.h.toFixed(1)} (was ${plain.toFixed(1)})`);
+    console.log(
+      `[camera] 390x844 crop: tile ${t.w.toFixed(1)} x ${t.h.toFixed(1)} (was ${plain.toFixed(1)})`,
+    );
     expect(t.w).toBeGreaterThanOrEqual(55.5);
     expect(t.w).toBeGreaterThan(plain * 1.15);
     // The side corner tiles' centres sit on the screen's edges; every tile centre is on screen.
