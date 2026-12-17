@@ -192,7 +192,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - Balance: the route target (45–65%) binds. Region bosses sit at 93–99% from a full glass, because runs reach them with 3–5 glass left; the real route wins 51% (300 seeds). Bosses now end most lost runs (87 of 147), as D-022 wants.
 - Until the board draws the drag lane and the frost flood (board3), the new intents are not fully shown. No playtest link goes out until they are.
 - **Runs (runwire):**
-  - PD-RW1: the tutorial teaches the run's first battle, whatever map it drew.
+  - PD-RW1: the tutorial teaches the run's first battle, whatever map it drew. **Replaced by D-030 (PD-OB1).**
   - PD-RW2: reaching an end screen empties the save.
   - Old M1 single-battle saves play out and then return to the title; they are not migrated.
 - **Rules doc pass (rulesdoc):**
@@ -399,3 +399,11 @@ The rollout has three gates:
 - **Guards:** the tripwire test pins the URL; the kill-switch path (URL back to `null`) stays tested with the config mocked. check-dist allows exactly the hub origin and requires it in the bundle. e2e and `smoke:live` answer the hub origin with a local stub, so no test writes to the live hub.
 - **Kill switch:** set the URL back to `null` (one commit) or, hub side, remove `DISCORD_GUILD_ID` on the deployment.
 - **Next:** going live (`stage: "live"`) is the owner's call (D-028 gate 4).
+
+## D-030 — Launch wave 1: first battle, framing, readability (2026-12-16)
+- **Why:** live critic pass before public launch: a cold player lost the whole run in ~2 min; portrait camera moved tiles under the finger.
+- **First battle (onboard1):** a first-timer's run forces Millrace as Reedwater battle 1 (replaces PD-RW1), tuned so turn 1 threatens ≤1 house. The tutorial battle never ends the run (retry as often as needed; only a win finishes it). Losing run battle 1 offers "Try this battle again" once per run; the retry is spent when offered (save slot `retry`). Retried attempts report nothing to the hub. Every loss panel states its cause in one line.
+- **Framing (camera1):** no aim zoom; the camera moves only on player pinch/drag. Portrait max tilt 62°. Portrait tiles are still ~42 px tall (width-bound) — a square-on portrait camera is the follow-up (D-030c-2, not yet decided).
+- **Abilities (rime1):** every ability marks its full reach incl. empty tiles; buttons say why nothing useful is in reach ("No Drowned in reach — walk first"). End turn takes one tap when no wright can act (the forecast already shows houses hit). Touch always reads "Tap".
+- **Daily (daily1):** the Daily never draws from the first region; in-battle "DAILY SQUALL #N" tag; one end message; played state on the title; one-row share grid with legend.
+- **Kept:** version stamp on the title (playtests).
