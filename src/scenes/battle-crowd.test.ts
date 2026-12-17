@@ -77,3 +77,19 @@ describe('deploy tiles that stack two wrights (polish1)', () => {
     expect(stackedPair(apart)).toBeNull();
   });
 });
+
+describe('the crowded tiles follow the shown pitch (D-031)', () => {
+  it("portrait's 62° pitch dims nothing a landscape board would dim for one row behind", () => {
+    const s = deployState({ wren: { x: 0, y: 0 }, osric: { x: 0, y: 6 }, hesper: { x: 5, y: 0 } });
+    const reach = [{ x: 1, y: 7 }];
+    expect(crowdedOf(s, 'wren', reach, Math.PI / 6)).toEqual([{ x: 1, y: 7 }]);
+    expect(crowdedOf(s, 'wren', reach, (62 * Math.PI) / 180)).toEqual([]);
+    const stacked = deployState({
+      wren: { x: 1, y: 7 },
+      osric: { x: 0, y: 6 },
+      hesper: { x: 5, y: 0 },
+    });
+    expect(stackedPair(stacked, Math.PI / 6)).not.toBeNull();
+    expect(stackedPair(stacked, (62 * Math.PI) / 180)).toBeNull();
+  });
+});

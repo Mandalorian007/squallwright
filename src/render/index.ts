@@ -790,6 +790,9 @@ export function createRender(ctx: SwCtx): BoardView {
       get zoom() {
         return cam.targetZoom;
       },
+      get pitch() {
+        return cam.currentPitch;
+      },
       focus(tile) {
         // A wright's focus leaves the framing be (D-030c); null gives the whole board back.
         if (!tile) cam.resetView();

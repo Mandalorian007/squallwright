@@ -94,6 +94,7 @@ import {
   targetsOf,
   unitById,
 } from './battle-model';
+import { cornerHolds, createEdgeHints, type EdgeHints, overhang, sideCorners } from './edge-hint';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
 import {
@@ -479,7 +480,7 @@ export function createBattleScene(
    */
   function applySelection(next: Selection, _focus = true) {
     sel = next;
-    render.select(highlightOf(legal(), sel, state(), rangeOf));
+    render.select(highlightOf(legal(), sel, state(), rangeOf, render.camera.pitch));
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
     showCommand();
     const preview = sel.armed ? controller.preview(sel.armed) : null;
@@ -554,6 +555,52 @@ export function createBattleScene(
   }
 
   /**
+   * D-031: the deploy stack warning is judged at the pitch the board is shown at, which a
+   * rotation changes (30° landscape, up to 62° phone portrait). When it moves during deploy, the
+   * dim tiles and the help line are judged again.
+   */
+  let judgedPitch = Number.NaN;
+
+  /**
+   * D-031: a side corner tile the crop (or a drag) leaves partly off the screen, holding a unit,
+   * a threatened house or a lit tile, gets a chevron on that screen edge. Checked a few times a
+   * second, not every frame: it is a hint, and the check allocates a little.
+   */
+  let edges: EdgeHints | null = null;
+  let edgeWait = 0;
+  function edgeTick() {
+    if (!edges || --edgeWait > 0) return;
+    edgeWait = 6;
+    const b = state().battle;
+    const show = b && render.camera.zoom <= 1.01 && b.phase !== 'won' && b.phase !== 'lost';
+    const r = show ? canvas.getBoundingClientRect() : null;
+    let left: number | null = null;
+    let right: number | null = null;
+    if (b && r) {
+      const hl = highlightOf(legal(), sel, state(), rangeOf, render.camera.pitch);
+      const lit = hl ? [...hl.reach, ...hl.targets] : [];
+      for (const c of sideCorners(b)) {
+        const p = render.toScreen(c.x, c.y);
+        const n = render.toScreen(c.x + (c.x === 0 ? 1 : -1), c.y);
+        const side = overhang(p.px, Math.abs(n.px - p.px), r.width);
+        if (side === 0 || !cornerHolds(b, c, lit)) continue;
+        if (side < 0) left = r.top + p.py;
+        else right = r.top + p.py;
+      }
+    }
+    edges.set('left', left, r ? r.left : 0);
+    edges.set('right', right, r ? r.right : 0);
+  }
+  function rejudgeStack() {
+    const p = render.camera.pitch;
+    if (p === undefined || !Number.isFinite(p) || Math.abs(p - judgedPitch) <= 0.01) return;
+    judgedPitch = p;
+    if (queue.busy || state().battle?.phase !== 'deploy') return;
+    render.select(highlightOf(legal(), sel, state(), rangeOf, p));
+    showHelp();
+  }
+
+  /**
    * The deploy help line. polish1: a tile that would stand the picked wright behind another on
    * screen is drawn dim, and the line says what dim means; with nothing picked, two wrights
    * already stacked are named, with how to spread them. A warning only: Begin always works.
@@ -562,12 +609,12 @@ export function createBattleScene(
     const tap = device === 'mouse' ? 'Click' : 'Tap';
     if (sel.unit !== null) {
       const name = wrightName(sel.unit);
-      const dim = crowdedOf(s, sel.unit, reachOf(L, sel.unit)).length > 0;
+      const dim = crowdedOf(s, sel.unit, reachOf(L, sel.unit), render.camera.pitch).length > 0;
       return dim
         ? `${tap} a lit tile to place ${name}, or tap Begin. Dim tiles hide one wright behind another.`
         : `${tap} a lit tile to place ${name} there, or tap Begin.`;
     }
-    const pair = stackedPair(s);
+    const pair = stackedPair(s, render.camera.pitch);
     if (pair) {
       // The nearer one (the larger x + y) stands in front.
       const [front, rear] =
@@ -920,7 +967,7 @@ export function createBattleScene(
       case 'hoverAbility':
         if (i.ability && sel.unit === i.unit) {
           render.select(aimHighlight(L, i.unit, i.ability as never, state(), rangeOf));
-        } else render.select(highlightOf(L, sel, state(), rangeOf));
+        } else render.select(highlightOf(L, sel, state(), rangeOf, render.camera.pitch));
         break;
       case 'hoverEndTurn':
         // End turn is armed or hovered: the board shows what the Drowned will do.
@@ -1236,6 +1283,12 @@ export function createBattleScene(
       fx = DEPS.createFx(ctx, render);
       audio = DEPS.createAudio(ctx);
       ui = DEPS.createUi(ctx, { audio });
+      const hints = createEdgeHints(doc, ctx.ui.layers.panels);
+      edges = hints;
+      offs.push(() => {
+        hints.dispose();
+        if (edges === hints) edges = null;
+      });
       if (daily) tagDaily(daily);
       drownedSpeed = ui.speed;
       ui.offerRetry?.(retry);
@@ -1287,6 +1340,8 @@ export function createBattleScene(
         if (queue.busy) playSeconds += dt;
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
+        rejudgeStack();
+        edgeTick();
         if (winHold > 0 && !queue.busy) {
           winHold -= dt;
           if (winHold <= 0 && onward) exit(onward);

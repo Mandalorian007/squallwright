@@ -6,7 +6,10 @@
  * The same analytic screen rects as the occlusion pass (occlusion.ts): the camera's yaw is a
  * fixed π/4, so a tile's column on screen is x − y and its depth x + y. A wright is the
  * stand-in box (r 0.3, 1.15 tall). The share of the rear wright's rect the front one covers is
- * taken at the steepest of the camera's pitches (30° landscape to 45° portrait).
+ * taken at the pitch the camera shows (integrate-wave2, D-031): phone portrait runs up to 62°,
+ * where a wright one row behind another stands clear of it (cover 0.03), so a warning judged at
+ * landscape's 30° would call a portrait board stacked when it is not. Without a pitch, the worst
+ * of landscape's 30° to 45° (the old, orientation-blind rule, kept for tests and callers).
  *
  * Pure, for tests and for any placement rule that wants it.
  */
@@ -34,12 +37,22 @@ function rect(c: Coord, pitch: number, out: number[]): void {
 const ra = [0, 0, 0, 0];
 const rb = [0, 0, 0, 0];
 
-/** The most of the rear wright's screen rect the front one covers, over the camera's pitches. */
-export function wrightCover(a: Coord, b: Coord): number {
+const ONE = [0];
+
+/**
+ * The most of the rear wright's screen rect the front one covers: at `pitch` (radians) when it
+ * is given, else over landscape's pitches.
+ */
+export function wrightCover(a: Coord, b: Coord, pitch?: number): number {
   if (a.x === b.x && a.y === b.y) return 1;
   const [front, rear] = a.x + a.y >= b.x + b.y ? [a, b] : [b, a];
+  let pitches = PITCHES;
+  if (pitch !== undefined && Number.isFinite(pitch)) {
+    ONE[0] = pitch;
+    pitches = ONE;
+  }
   let most = 0;
-  for (const p of PITCHES) {
+  for (const p of pitches) {
     rect(front, p, ra);
     rect(rear, p, rb);
     const w = Math.min(ra[1]!, rb[1]!) - Math.max(ra[0]!, rb[0]!);
@@ -50,7 +63,7 @@ export function wrightCover(a: Coord, b: Coord): number {
   return most;
 }
 
-/** Whether two wrights on these tiles stack: one would hide most of the other. */
-export function wrightsStack(a: Coord, b: Coord): boolean {
-  return wrightCover(a, b) >= STACK_COVER;
+/** Whether two wrights on these tiles stack at `pitch` (else landscape's): one hides most of the other. */
+export function wrightsStack(a: Coord, b: Coord, pitch?: number): boolean {
+  return wrightCover(a, b, pitch) >= STACK_COVER;
 }

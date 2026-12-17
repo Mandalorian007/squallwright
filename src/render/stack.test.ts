@@ -28,3 +28,27 @@ describe('wrightsStack (readable1)', () => {
     }
   });
 });
+
+describe('wrightsStack at the shown pitch (D-031)', () => {
+  const steep = (62 * Math.PI) / 180;
+  test("one row behind another stacks at landscape's 30° but stands clear at portrait's 62°", () => {
+    expect(wrightsStack({ x: 0, y: 6 }, { x: 1, y: 7 }, Math.PI / 6)).toBe(true);
+    expect(wrightsStack({ x: 0, y: 6 }, { x: 1, y: 7 }, steep)).toBe(false);
+    expect(wrightCover({ x: 0, y: 6 }, { x: 1, y: 7 }, steep)).toBeLessThan(0.1);
+  });
+
+  test('the cover only falls as the camera steepens, so a portrait board misses no real stack', () => {
+    let last = 1;
+    for (let d = 30; d <= 62; d += 2) {
+      const c = wrightCover({ x: 3, y: 3 }, { x: 4, y: 4 }, (d * Math.PI) / 180);
+      expect(c).toBeLessThanOrEqual(last + 1e-9);
+      last = c;
+    }
+  });
+
+  test('no pitch keeps the worst of landscape (30° to 45°)', () => {
+    expect(wrightCover({ x: 0, y: 6 }, { x: 1, y: 7 })).toBeCloseTo(
+      wrightCover({ x: 0, y: 6 }, { x: 1, y: 7 }, Math.PI / 6),
+    );
+  });
+});

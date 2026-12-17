@@ -38,6 +38,11 @@ export interface BoardCameraControl {
   /** The zoom the camera is at or easing to (1 = the whole board). */
   readonly zoom: number;
   /**
+   * The pitch the board is shown at (radians): 30° landscape, up to 62° phone portrait. The
+   * deploy stack warning judges at it (D-031). Optional for stand-ins.
+   */
+  readonly pitch?: number;
+  /**
    * Null eases back to the whole board. A tile leaves the framing be (D-030c: no camera move on a
    * selection); the signature stays for callers.
    */

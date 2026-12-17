@@ -446,13 +446,14 @@ export function highlightOf(
   sel: Selection,
   state?: GameState,
   rangeOf?: (a: AbilityId) => AbilityRange | null,
+  pitch?: number,
 ) {
   if (sel.unit === null) return null;
   if (sel.ability !== null) {
     return aimHighlight(legal, sel.unit, sel.ability, state, rangeOf);
   }
   const reach = reachOf(legal, sel.unit);
-  const crowded = state?.battle?.phase === 'deploy' ? crowdedOf(state, sel.unit, reach) : [];
+  const crowded = state?.battle?.phase === 'deploy' ? crowdedOf(state, sel.unit, reach, pitch) : [];
   return {
     unit: sel.unit,
     reach,
@@ -467,7 +468,12 @@ export function highlightOf(
  * two, so the swapped wright's new spot counts too. These are a soft warning, drawn dim, never
  * forbidden: a crowded start is still a legal one, and the hidden wright still shows through.
  */
-export function crowdedOf(state: GameState, unit: UnitId, reach: readonly Coord[]): Coord[] {
+export function crowdedOf(
+  state: GameState,
+  unit: UnitId,
+  reach: readonly Coord[],
+  pitch?: number,
+): Coord[] {
   const ws = state.battle?.units.filter((u) => u.side === 'wright') ?? [];
   const me = ws.find((u) => u.id === unit);
   if (!me) return [];
@@ -479,8 +485,8 @@ export function crowdedOf(state: GameState, unit: UnitId, reach: readonly Coord[
     let bad = false;
     for (const u of ws) {
       if (u === me) continue;
-      if (wrightsStack(at(me), at(u))) bad = true;
-      else if (swap && u !== swap && wrightsStack(at(swap), at(u))) bad = true;
+      if (wrightsStack(at(me), at(u), pitch)) bad = true;
+      else if (swap && u !== swap && wrightsStack(at(swap), at(u), pitch)) bad = true;
       if (bad) break;
     }
     if (bad) out.push(t);
@@ -489,11 +495,11 @@ export function crowdedOf(state: GameState, unit: UnitId, reach: readonly Coord[
 }
 
 /** The first two wrights that stand stacked on screen, or null (polish1: the deploy help line). */
-export function stackedPair(state: GameState): [Unit, Unit] | null {
+export function stackedPair(state: GameState, pitch?: number): [Unit, Unit] | null {
   const ws = state.battle?.units.filter((u) => u.side === 'wright') ?? [];
   for (let i = 0; i < ws.length; i++)
     for (let j = i + 1; j < ws.length; j++)
-      if (wrightsStack(ws[i]!, ws[j]!)) return [ws[i]!, ws[j]!];
+      if (wrightsStack(ws[i]!, ws[j]!, pitch)) return [ws[i]!, ws[j]!];
   return null;
 }
 
