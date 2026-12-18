@@ -69,6 +69,7 @@ import {
   tileAt,
   tileWords,
   turnLabel,
+  UNDO_WORDS,
   UPGRADE_NAME,
   UPGRADE_TEXT,
   UPGRADE_WRIGHT,
@@ -257,7 +258,7 @@ export interface HudLayer extends UiLayer {
   /**
    * D-030a: what a loss of this battle offers. Set at battle start, before any loss can play:
    * `tutorial` and `always` put "Try again" on the loss panel (raising `retry`), and `always`
-   * adds "Give up run" (raising `continue`); null (the default) is the plain loss panel.
+   * adds "Give up the run" (raising `continue`); null (the default) is the plain loss panel.
    */
   offerRetry?(offer: RetryOffer): void;
   /**
@@ -283,6 +284,9 @@ export function bannerSeconds(step: string, speed: 1 | 2): number {
   return Math.max(BANNER_MIN_S, base / speed);
 }
 const STEP_S = 0.4;
+/** Steps the turn ribbon (render/playback, juice) announces; the HUD banner skips them (D-032). */
+const RIBBON_STEPS: ReadonlySet<string> = new Set(['player', 'drowned']);
+
 /** The Engine's waking holds longer than a step banner: it is the fight's turning point. */
 const PHASE_BANNER_S = 2.6;
 const HOUSE_S = 0.5;
@@ -509,10 +513,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     {
       class: 'sw-hud sw-card sw-alm',
       type: 'button',
-      'aria-label': 'Almanac card',
+      'aria-label': 'Weather card',
       on: { click: () => openAlmanac() },
     },
-    h('span', { class: 'sw-label' }, 'Almanac'),
+    h('span', { class: 'sw-label' }, 'Weather'),
     h(
       'div',
       { class: 'sw-alm__head' },
@@ -532,8 +536,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const marks: HTMLElement[] = [];
   const glass = h(
     'div',
-    { class: 'sw-hud sw-card sw-glass', role: 'meter', 'aria-label': 'Storm-glass' },
-    h('div', { class: 'sw-glass__row' }, h('span', { class: 'sw-label' }, 'Storm-glass'), glassNum),
+    { class: 'sw-hud sw-card sw-glass', role: 'meter', 'aria-label': 'Hearts' },
+    h('div', { class: 'sw-glass__row' }, h('span', { class: 'sw-label' }, 'Hearts'), glassNum),
     glassMarks,
   );
 
@@ -782,14 +786,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       },
     },
     icon(ICON_UNDO),
-    h('span', { class: 'sw-ctl__lines' }, 'Undo', undoSub),
+    h('span', { class: 'sw-ctl__lines' }, UNDO_WORDS.label, undoSub),
   );
   const rewindBtn = h(
     'button',
     {
       class: 'sw-hb',
       type: 'button',
-      'aria-label': 'Restart turn: run this turn back',
+      'aria-label': `${UNDO_WORDS.restart}: ${UNDO_WORDS.restartTip}`,
       on: {
         click: () => {
           disarm();
@@ -974,7 +978,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         { class: 'sw-alm__fx' },
         card
           ? weatherEffect(card, b, forecastNow?.events)
-          : 'The Almanac draws at the start of each turn.',
+          : 'New weather comes at the start of each turn.',
       ),
       h('p', { class: 'sw-panel__note' }, WEATHER_WHEN),
       card && weatherTip(card.kind)
@@ -989,7 +993,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     );
     panel = ui.stack.push({
       content,
-      label: 'Almanac card',
+      label: 'Weather card',
       modal: true,
       dismissible: true,
       closeOnBackdrop: true,
@@ -1260,7 +1264,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const b = battle();
     if (!b) return null;
     if (busy) return 'Wait for the turn to play out.';
-    if (b.phase !== 'player') return 'Nothing to undo yet.';
+    if (b.phase !== 'player') return UNDO_WORDS.none;
     let moved = false;
     let blocked: Unit | null = null;
     for (const u of b.units) {
@@ -1270,7 +1274,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     if (blocked)
       return `${isWright(blocked.def) ? WRIGHT_NAME[blocked.def] : 'Their'}'s old tile is taken. Undo can't put them back.`;
-    if (!moved) return 'Nothing to undo yet. Undo takes back a move.';
+    if (!moved) return `${UNDO_WORDS.none} ${UNDO_WORDS.tip}`;
     const tail = canRewind() ? ' Restart turn runs the whole turn back.' : '';
     return `Undo takes back a move.${tail}`;
   }
@@ -1402,7 +1406,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     text(almBand, c ? almanacBand(c) : 'Starts turn 1');
     // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
     const fc = forecastNow?.events;
-    text(almFx, c ? weatherEffect(c, b, fc) : 'The Almanac draws at the start of each turn.');
+    text(almFx, c ? weatherEffect(c, b, fc) : 'New weather comes at the start of each turn.');
     text(almShort, c ? weatherShort(c, b, fc) : '');
     show(almShort, !!c);
     // No "Next" on the last turn of a timed battle (qa 14): no card follows it.
@@ -1413,8 +1417,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       almanac,
       'aria-label',
       c
-        ? `Almanac: ${WEATHER_NAME[c.kind]}, ${bandLabel(c).toLowerCase()}. Tap for more.`
-        : 'Almanac',
+        ? `Weather: ${WEATHER_NAME[c.kind]}, ${bandLabel(c).toLowerCase()}. Tap for more.`
+        : 'Weather',
     );
   }
 
@@ -2205,8 +2209,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function showBanner(step: GameEvent & { type: 'step' }, b: BattleState | null): void {
     const words = stepBanner(step.step);
     if (!words) return;
-    // "Your move" never covers a help line (clarity, critic C6): the line already says what to do.
-    if (step.step === 'player' && help) {
+    // D-032 (integrator): juice's turn ribbon announces "Your turn" and "The Drowned move" over
+    // the board, so the HUD banner keeps to the other steps (one announcement, not two).
+    // "Your move" also never covered a help line (clarity, critic C6).
+    if (RIBBON_STEPS.has(step.step) || (step.step === 'player' && help)) {
       if (bannerLeft > 0) hideBanner();
       return;
     }

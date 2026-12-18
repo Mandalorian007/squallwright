@@ -28,7 +28,7 @@ import type {
 } from '../../rules/types';
 import { discordUi } from '../../stormwatch/ui';
 import { weatherGlyph } from '../../ui/glyphs';
-import { lossCause } from '../../ui/words';
+import { lossCause, starWords } from '../../ui/words';
 import { ensureRunStyles } from './styles';
 import {
   actionWords,
@@ -420,7 +420,12 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     center.append(el('h2', 'sw-run__h', `${r.mapName} holds`));
     // D-032: the battle's stars, big: ★ won, ★★ at most one house hit, ★★★ none.
     const got = rewardStars(g);
-    if (got) center.append(starRow(got, true));
+    if (got) {
+      center.append(starRow(got, true));
+      const sw = el('p', 'sw-run__p sw-stars__words', starWords(got as 1 | 2 | 3));
+      sw.dataset.testid = 'run-stars-words';
+      center.append(sw);
+    }
     const mend = el('div', 'sw-run__mend');
     mend.append(meter(r.glassAfter, r.glassMax, r.glassBefore, true));
     if (r.mended > 0) mend.append(el('span', 'sw-run__plus', `+${r.mended}`));
