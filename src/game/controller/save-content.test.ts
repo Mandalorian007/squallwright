@@ -38,7 +38,9 @@ describe('fitsContent', () => {
     [
       'an unknown map in the run plan',
       (s) => {
-        const k = Object.keys(s.run!.regionMaps)[0] as keyof typeof s.run.regionMaps;
+        const k = Object.keys(s.run!.regionMaps)[0] as keyof NonNullable<
+          GameState['run']
+        >['regionMaps'];
         s.run!.regionMaps[k] = ['nowhere' as never];
       },
     ],
