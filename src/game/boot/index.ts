@@ -19,6 +19,7 @@ import { watchDeviceLoss } from './device-lost';
 import { engineDetail, showNoGpu } from './screens';
 
 export { REBUILD_WINDOW_MS, shouldRebuild } from './device-lost';
+export { isChromium, quietWarmDraws } from './quiet-warm';
 export { showLost, showNoGpu, showRelighting } from './screens';
 
 /** No WebGPU: the game's screen in place of the engine's. */

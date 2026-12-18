@@ -31,7 +31,7 @@ import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { loadContent, SANDBOX_MAP } from './content';
-import { guardDevice, showUnsupported } from './game/boot';
+import { guardDevice, quietWarmDraws, showUnsupported } from './game/boot';
 import { createController, discard, resume, writeSave } from './game/controller';
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
 import { exposeDev, exposeOverflows } from './game/dev';
@@ -84,6 +84,8 @@ async function main(root: HTMLElement): Promise<void> {
   const routes = import.meta.env.DEV ? parseDevRoutes(location.search) : NO_ROUTES;
   // Before createGame: the unsupported screen it may show is restyled by this sheet.
   ensureShellStyles(document);
+  // harden5 P2.7: no "vertex count of 0" warning from the engine's pipeline warm-up on Chromium.
+  quietWarmDraws();
 
   await stormwatch;
   const ctx = await createGame(
@@ -260,6 +262,9 @@ async function main(root: HTMLElement): Promise<void> {
   const runSave = openSave();
   // D-032 (flow lane hook): an old 7-glass, 10-fight run is converted to the casual run once.
   migrateCasualSave(runSave, contentAndRules().content, contentAndRules().rules);
+  // harden5 P2.5: a save naming a region, map or unit this build doesn't have is dropped here, once,
+  // like a corrupt one, so the title never offers to "Continue" into it.
+  if (runSave) resume(runSave, { known: contentAndRules().content });
   if (runSave) keepSaved(runSave);
   // The Discord entry, the run-end line and reward toasts (stormwatch/ui.ts), over the client
   // installed above; nothing at all while Stormwatch is off. Linking flushes the run first.

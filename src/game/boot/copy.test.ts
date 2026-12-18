@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { familyOf, inAppBrowser, lostCopy, noGpuCopy, STILL_LOADING, WHERE } from './copy';
+import {
+  cleanDetail,
+  familyOf,
+  inAppBrowser,
+  lostCopy,
+  noGpuCopy,
+  STILL_LOADING,
+  TRY,
+  WHERE,
+} from './copy';
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
@@ -53,6 +62,34 @@ describe('noGpuCopy', () => {
     for (const line of [...Object.values(WHERE), noGpuCopy('desktop').body[0] ?? '']) {
       expect(line.length).toBeLessThan(140);
     }
+  });
+});
+
+describe('cleanDetail (harden5 P2.6)', () => {
+  it('says "Error:" once at most', () => {
+    expect(cleanDetail('Error: OperationError: device creation failed')).toBe(
+      'OperationError: device creation failed',
+    );
+    expect(cleanDetail('Error: Error: refused')).toBe('Error: refused');
+    expect(cleanDetail('Error: refused by the test')).toBe('Error: refused by the test');
+    expect(cleanDetail('no-adapter')).toBe('no-adapter');
+    expect(noGpuCopy('desktop', { detail: 'Error: OperationError: x' }).footer).toEqual([
+      'Details: OperationError: x',
+    ]);
+    for (const d of ['Error: OperationError: x', 'Error: Error: y', 'Error: z']) {
+      expect(cleanDetail(d).match(/Error:/g)?.length ?? 0).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('tells each platform what to try: update, switch it on, Try again', () => {
+    for (const f of ['ios', 'android', 'desktop'] as const) {
+      const c = noGpuCopy(f);
+      expect(c.body).toContain(TRY[f]);
+      expect(TRY[f]).toMatch(/Update/);
+      expect(TRY[f]).toMatch(/Try again/);
+      expect(TRY[f].length).toBeLessThan(140);
+    }
+    expect(TRY.ios).toMatch(/Feature Flags/);
   });
 });
 
