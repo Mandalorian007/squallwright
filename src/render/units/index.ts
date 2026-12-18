@@ -767,9 +767,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           // (vertex colours only multiply, so this is as close to grey as a tint gets).
           const d = r.dim;
           if (d > 0) {
-            tint[0] *= 1 - 0.5 * d;
-            tint[1] *= 1 - 0.44 * d;
-            tint[2] *= 1 - 0.3 * d;
+            tint[0] *= 1 - 0.6 * d;
+            tint[1] *= 1 - 0.55 * d;
+            tint[2] *= 1 - 0.4 * d;
           }
         }
         // A ghosted unit goes to its groups' blended batches (never in the silhouette view).

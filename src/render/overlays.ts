@@ -808,11 +808,22 @@ export class Overlays {
           out.push({ kind: 'threat', x, y, n, lift: 1.0 });
           continue;
         }
+        // The Hint's end tile keeps its ghost in sight (polish5): the diamond goes small, to
+        // the tile's right corner.
+        const hm = this.hint?.move;
+        if (hm && hm.x === x && hm.y === y && !m.unitAt(x, y)) {
+          if (n > 0)
+            out.push({ kind: 'threat', x, y, n, lift: 0.05, ox: 0.4, oz: -0.4, mini: true });
+          continue;
+        }
         // On a unit, the diamond steps off to the tile's right corner (critic-casual #3: a
         // beetle was buried under its plate and a diamond), so the unit and the number both read.
         const v = m.unitAt(x, y);
         if (v && !v.gone) {
           this.threatUnits.add(v.id);
+          // Polish5: a boss's tiles carry no diamond each: its plate shows the loss, and a ring
+          // of numbers round it hid the boss itself.
+          if (v.size >= 2 && (Math.round(v.x) !== x || Math.round(v.y) !== y)) continue;
           const k = 0.36 * v.size;
           out.push({
             kind: 'threat',
@@ -823,7 +834,28 @@ export class Overlays {
             ox: k + (v.size - 1) / 2,
             oz: -k + (v.size - 1) / 2,
           });
-        } else out.push({ kind: 'threat', x, y, n, lift: 0.05 });
+        } else if (n > 0) {
+          // Polish5 (critic4 #4, Into the Breach): an empty tile's hit is read from its hatch; a
+          // small diamond carries the number. A bare "!" on an empty tile says nothing the hatch
+          // does not (twelve of them ringed the Maelstrom and hid it), so it is left out.
+          out.push({ kind: 'threat', x, y, n, lift: 0.05, mini: true });
+        }
+      }
+    }
+    // Polish5 (critic4 #16): a wright done for the turn wears a small check at her tile's left
+    // corner (her model stays, dimmed), placed before the chips so they keep off it.
+    const rd = this.ready;
+    if (rd) {
+      for (const u of m.units) {
+        if (u.gone || u.side !== 'wright' || rd.includes(u.id)) continue;
+        out.push({
+          kind: 'done',
+          x: Math.round(u.x),
+          y: Math.round(u.y),
+          lift: 0.05,
+          ox: -0.36,
+          oz: 0.36,
+        });
       }
     }
     // Spawn marks say what they are (critic-casual #1): "Next turn" painted on the marked tile's

@@ -19,7 +19,7 @@
  * sits in the HUD's layout layer like the health plates (health.ts), under the HUD's panels.
  */
 
-export type BadgeKind = 'threat' | 'kill' | 'save' | 'hit' | 'hurt' | 'spawn';
+export type BadgeKind = 'threat' | 'kill' | 'save' | 'hit' | 'hurt' | 'spawn' | 'done';
 
 export interface BoardBadge {
   kind: BadgeKind;
@@ -36,6 +36,8 @@ export interface BoardBadge {
   oz?: number;
   /** Hang under the anchor (its top edge there) instead of centred on it. */
   below?: boolean;
+  /** Threat: the small diamond (polish5: a hit on an empty tile, read but not shouted). */
+  mini?: boolean;
 }
 
 export type Project = (
@@ -62,14 +64,20 @@ const CSS = `
   background: repeating-linear-gradient(45deg, #ff6a3d 0 4px, #c8361a 4px 7px); border: 2.5px solid #1a0d14;
   box-shadow: 0 2px 0 #1a0d14; }
 .sw-bdg--threat span { position: relative; color: #fff; font-size: 15px; text-shadow: 0 1px 0 #1a0d14, 0 0 3px #1a0d14; }
-.sw-bdg--out { gap: 4px; padding: 5px 9px 5px 6px; border-radius: 14px; border: 3px solid #0f1830;
-  box-shadow: 0 3px 0 #0f1830; font-size: 14px; letter-spacing: 0.01em; animation: sw-bdg-pop 0.22s ease-out; }
-.sw-bdg--out i { font-style: normal; display: inline-flex; width: 20px; height: 20px; border-radius: 50%;
-  align-items: center; justify-content: center; font-size: 13px; background: #0f1830; color: #fff; }
+.sw-bdg--done { width: 18px; height: 18px; border-radius: 50%; background: #e8e2cf; color: #0f1830;
+  border: 2px solid #0f1830; box-sizing: border-box; font: 900 11px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 0 #0f1830; }
+.sw-bdg--threat.sw-bdg--mini { width: 18px; height: 18px; }
+.sw-bdg--mini::before { inset: 2px; border-width: 2px; box-shadow: 0 1px 0 #1a0d14; }
+.sw-bdg--mini span { font-size: 11px; }
+.sw-bdg--out { gap: 3px; padding: 3px 7px 3px 4px; border-radius: 12px; border: 2.5px solid #0f1830;
+  box-shadow: 0 2px 0 #0f1830; font-size: 13px; letter-spacing: 0.01em; animation: sw-bdg-pop 0.22s ease-out; }
+.sw-bdg--out i { font-style: normal; display: inline-flex; width: 17px; height: 17px; border-radius: 50%;
+  align-items: center; justify-content: center; font-size: 11px; background: #0f1830; color: #fff; }
 .sw-bdg--kill { background: #ffcf33; color: #2a1a00; }
 .sw-bdg--save { background: #38d39f; color: #04281b; }
-.sw-bdg--hit { background: #ff4d4d; color: #fff; }
-.sw-bdg--hit i { background: #fff; color: #c41d1d; }
+.sw-bdg--hit { background: #c62828; color: #fff; }
+.sw-bdg--hit i { background: #fff; color: #c62828; }
 .sw-bdg--hurt { background: #fff1d6; color: #5a1f00; border-style: dashed; }
 .sw-bdg--out b { font-weight: 900; margin-left: 2px; }
 .sw-bdg--spawn { width: ${FLOOR}px; height: ${FLOOR}px; transform-origin: 0 0; flex-direction: column;
@@ -81,7 +89,7 @@ const CSS = `
 `;
 
 /** The icon each outcome badge leads with: shape, not colour, says what it is. */
-const ICON: Record<Exclude<BadgeKind, 'threat' | 'spawn'>, string> = {
+const ICON: Record<Exclude<BadgeKind, 'threat' | 'spawn' | 'done'>, string> = {
   kill: '✕',
   save: '✓',
   hit: '!',
@@ -112,7 +120,13 @@ export class BoardBadges {
   private box = new Float64Array(64);
 
   /** Place every badge for this frame; hide the rest. */
-  frame(items: readonly BoardBadge[], project: Project, show = true): void {
+  frame(
+    items: readonly BoardBadge[],
+    project: Project,
+    show = true,
+    avoid: readonly number[] | null = null,
+  ): void {
+    this.avoid = avoid;
     let n = 0;
     if (show) {
       const lw = this.layer.clientWidth;
@@ -121,8 +135,9 @@ export class BoardBadges {
       const box = this.box;
       for (const b of items) {
         const el = this.el(n);
-        const key = `${b.kind}|${b.n ?? ''}|${b.text ?? ''}`;
-        if (el.hidden) el.hidden = false;
+        const key = `${b.kind}|${b.n ?? ''}|${b.text ?? ''}|${b.mini ? 1 : 0}`;
+        // A floor label shows or hides itself (it may step aside for a unit), never both a frame.
+        if (el.hidden && b.kind !== 'spawn') el.hidden = false;
         if (this.shown[n] !== key) {
           this.shown[n] = key;
           this.fill(el, b);
@@ -146,17 +161,25 @@ export class BoardBadges {
         );
         let x = p.px - w / 2;
         let y = b.below ? p.py : p.py - h / 2;
-        if (b.kind !== 'threat' && lw > 0 && lh > 0) {
-          // Step clear of every badge placed before this one: down first, then up.
-          for (let tries = 0; tries < 8; tries++) {
-            const hit = this.overlap(box, n, x, y, w, h);
-            if (hit < 0) break;
-            const down = box[hit * 4 + 1]! + box[hit * 4 + 3]! + GAP;
-            const up = box[hit * 4 + 1]! - h - GAP;
-            y = down + h <= lh - EDGE || up < EDGE ? down : up;
+        if (b.kind !== 'threat' && b.kind !== 'done' && lw > 0 && lh > 0) {
+          // Polish5 (critic4 #4): a chip never covers a unit or another badge. Try spots
+          // round its anchor, nearest first (down, up, then aside), and take the first clear
+          // one; if none is, the old rule: step clear of the badges, down first, then up.
+          const spot = this.clearSpot(box, n, x, y, w, h, lw, lh);
+          if (spot) {
+            x = this.spotX;
+            y = this.spotY;
+          } else {
+            for (let tries = 0; tries < 8; tries++) {
+              const hit = this.overlap(box, n, x, y, w, h);
+              if (hit < 0) break;
+              const down = box[hit * 4 + 1]! + box[hit * 4 + 3]! + GAP;
+              const up = box[hit * 4 + 1]! - h - GAP;
+              y = down + h <= lh - EDGE || up < EDGE ? down : up;
+            }
+            x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
+            y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
           }
-          x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
-          y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
         } else if (lw > 0 && lh > 0) {
           // A diamond stays whole on screen too (refine3 #5: nothing clipped at an edge).
           x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
@@ -210,8 +233,82 @@ export class BoardBadges {
     box[n * 4 + 1] = -1e6;
     box[n * 4 + 2] = 0;
     box[n * 4 + 3] = 0;
-    const t = `translate(${x0.toFixed(1)}px, ${y0.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    // Polish5 (uxa11y #8): the words keep off units and badges. They shrink toward the tile's
+    // middle first; if even small words would meet one, they go (the 3D spawn mark stays).
+    const tw = x1 - x0;
+    const th = y1 - y0;
+    let k = 1;
+    for (const kk of [1, 0.62]) {
+      // The words fill about the middle 70 % by 45 % of the diamond.
+      const ww = tw * 0.7 * kk;
+      const hh = th * 0.45 * kk;
+      const wx = x0 + (tw - ww) / 2;
+      const wy = y0 + (th - hh) / 2;
+      k = kk;
+      if (this.overlap(box, n, wx, wy, ww, hh) < 0 && !this.onUnit(wx, wy, ww, hh)) break;
+      k = 0;
+    }
+    if (k === 0) {
+      if (!el.hidden) el.hidden = true;
+      return;
+    }
+    const ox = x0 + (tw * (1 - k)) / 2;
+    const oy = y0 + (th * (1 - k)) / 2;
+    const t = `translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px) scale(${(sx * k).toFixed(3)}, ${(sy * k).toFixed(3)})`;
+    if (el.hidden) el.hidden = false;
     if (el.style.transform !== t) el.style.transform = t;
+  }
+
+  /** The unit boxes to keep chips and floor words off this frame (x, y, w, h each). */
+  private avoid: readonly number[] | null = null;
+  private spotX = 0;
+  private spotY = 0;
+
+  /** (x, y, w, h) meets a unit's box (shrunk a little: a chip may touch a unit's edge). */
+  private onUnit(x: number, y: number, w: number, h: number): boolean {
+    const a = this.avoid;
+    if (!a) return false;
+    for (let i = 0; i + 3 < a.length; i += 4) {
+      const bw = a[i + 2]!;
+      if (bw <= 0) continue;
+      const bx = a[i]! + 3;
+      const by = a[i + 1]! + 3;
+      const bww = bw - 6;
+      const bh = a[i + 3]! - 6;
+      if (x < bx + bww && x + w > bx && y < by + bh && y + h > by) return true;
+    }
+    return false;
+  }
+
+  /**
+   * The nearest spot round (x, y) where a w × h chip meets no placed badge and no unit, kept
+   * inside the layer; written to spotX/spotY. False when every tried spot is taken.
+   */
+  private clearSpot(
+    box: Float64Array,
+    n: number,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    lw: number,
+    lh: number,
+  ): boolean {
+    const sy = h * 0.75;
+    const sx = w * 0.4;
+    for (let k = 0; k <= 6; k++) {
+      for (let c = 0; c < (k === 0 ? 1 : 6); c++) {
+        const dx = c === 2 ? k * sx : c === 3 ? -k * sx : c === 4 ? k * sx : c === 5 ? -k * sx : 0;
+        const dy = c === 0 ? k * sy : c === 1 ? -k * sy : c >= 4 ? k * sy : 0;
+        const cx = Math.max(EDGE, Math.min(lw - EDGE - w, x + dx));
+        const cy = Math.max(EDGE, Math.min(lh - EDGE - h, y + dy));
+        if (this.overlap(box, n, cx, cy, w, h) >= 0 || this.onUnit(cx, cy, w, h)) continue;
+        this.spotX = cx;
+        this.spotY = cy;
+        return true;
+      }
+    }
+    return false;
   }
 
   /** The first of the `n` placed boxes that (x, y, w, h) meets with its gap, or -1. */
@@ -248,12 +345,19 @@ export class BoardBadges {
   private fill(el: HTMLDivElement, b: BoardBadge): void {
     el.replaceChildren();
     if (b.kind === 'threat') {
-      el.className = 'sw-bdg sw-bdg--threat';
+      el.className = b.mini ? 'sw-bdg sw-bdg--threat sw-bdg--mini' : 'sw-bdg sw-bdg--threat';
       el.dataset.badge = 'threat';
       const s = el.ownerDocument.createElement('span');
       s.textContent = b.n && b.n > 0 ? String(b.n) : '!';
       el.append(s);
       el.setAttribute('aria-label', b.n ? `Attack: ${b.n} damage` : 'Attack');
+      return;
+    }
+    if (b.kind === 'done') {
+      el.className = 'sw-bdg sw-bdg--done';
+      el.dataset.badge = 'done';
+      el.textContent = '\u2713';
+      el.setAttribute('aria-label', 'Done this turn');
       return;
     }
     if (b.kind === 'spawn') {

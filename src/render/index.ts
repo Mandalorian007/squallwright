@@ -476,6 +476,41 @@ export function createRender(ctx: SwCtx): BoardView {
    * under one drops its name tag (sea-wall: a diamond sat on Osric's name).
    */
   const diamondXY: number[] = [];
+  /**
+   * Polish5 (critic4 #4): every standing unit's screen box this frame (x, y, w, h per unit, in
+   * `model.units` order; w 0 for none). Chips, floor words and name tags keep off these, so no
+   * overlay ever covers a unit.
+   */
+  const bodyXY: number[] = [];
+  const bodyPt = { px: 0, py: 0 };
+  const bodyBoxes = (): readonly number[] => {
+    bodyXY.length = 0;
+    for (let i = 0; i < model.units.length; i++) {
+      const u = model.units[i]!;
+      if (u.gone || u.alpha <= 0.5 || !unitBox(u, headBox)) {
+        bodyXY.push(0, 0, 0, 0);
+        continue;
+      }
+      const r = headBox.r;
+      cam.toScreen(headBox.cx, headBox.y1, headBox.cz, bodyPt);
+      const top = bodyPt.py;
+      cam.toScreen(headBox.cx + r, headBox.y0, headBox.cz + r, bodyPt);
+      const ya = bodyPt.py;
+      const xa = bodyPt.px;
+      cam.toScreen(headBox.cx - r, headBox.y0, headBox.cz - r, bodyPt);
+      const yb = bodyPt.py;
+      const xb = bodyPt.px;
+      cam.toScreen(headBox.cx + r, headBox.y0, headBox.cz - r, bodyPt);
+      const xc = bodyPt.px;
+      cam.toScreen(headBox.cx - r, headBox.y0, headBox.cz + r, bodyPt);
+      const xd = bodyPt.px;
+      const x0 = Math.min(xa, xb, xc, xd);
+      const x1 = Math.max(xa, xb, xc, xd);
+      const bottom = Math.max(ya, yb, bodyPt.py);
+      bodyXY.push(x0, top, x1 - x0, Math.max(0, bottom - top));
+    }
+    return bodyXY;
+  };
   const diamondBoxes = (): readonly number[] => {
     diamondXY.length = 0;
     for (const b of overlays.badgesOut) {
@@ -1165,9 +1200,11 @@ export function createRender(ctx: SwCtx): BoardView {
         if (see < 0.5) units.render(frame);
         health.threatened = overlays.threatUnits;
         health.diamonds = diamondBoxes();
+        const bodies = bodyBoxes();
+        health.bodies = bodies;
         health.frame(model.units, plateRect, see >= 0.5);
         juice.frame();
-        boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5);
+        boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5, bodies);
       }
       drawer.frame = null;
     },
