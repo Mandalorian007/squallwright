@@ -21,10 +21,11 @@ const HALF_PI = Math.PI / 2;
  * agree on who is who (units4; critic3 tapped Osric for Wren). Matte and unlit: a material,
  * never a light. An outline-coloured rim holds it off the moss.
  */
-export const BASE_R = 0.3;
+export const BASE_R = 0.33;
 function identityBase(b: ModelBuilder, root: number, hex: string): void {
   b.cyl(root, hex, { at: [0, 0.008, 0], size: [BASE_R * 2, 0.016, BASE_R * 2] }, 0.5, 0.5, 20);
-  b.ring(root, C.outline, { at: [0, 0.01, 0] }, BASE_R, 0.014, 20);
+  b.ring(root, C.whitewash, { at: [0, 0.02, 0] }, BASE_R * 0.78, 0.016, 24);
+  b.ring(root, C.outline, { at: [0, 0.01, 0] }, BASE_R, 0.018, 24);
 }
 
 // ── Wren ─────────────────────────────────────────────────────────────────────────────────────
