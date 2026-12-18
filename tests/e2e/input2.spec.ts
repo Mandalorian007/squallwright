@@ -168,7 +168,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     expect((await selection(page)).ability).toBe('bolt');
     await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');
     await expect(ability(page, 'Bolt')).toContainText('Tap a marked tile');
-    await expect(helpLine(page)).toContainText('Aiming Bolt');
+    await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');
     await shot(page, 'input2/04-aiming');
     // Move takes her back to the lit tiles; Bolt aims again.
     await tap(page, move(page));
@@ -473,7 +473,7 @@ for (const [w, h] of [
       await tap(page, card(page, 'Wren'));
       await tap(page, ability(page, 'Bolt'));
       await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');
-      await expect(helpLine(page)).toContainText('Aiming Bolt');
+      await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');
       await expectCommandRow(page);
       await tapTile(page, 2, 3);
       expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
@@ -484,10 +484,10 @@ for (const [w, h] of [
       await idle(page);
       expect((await history(page)).at(-1)).toMatchObject({ type: 'ability', ability: 'bolt' });
 
-      // Wren has acted. D-032: moving after acting is legal, so every hero can still do
-      // something and the line asks for a pick; one card is pointed at.
+      // Wren has acted. The line comes from the same state as the checkmarks (hint2, critic #9):
+      // it names only the two still free; one card is pointed at.
       await expect(card(page, 'Wren')).toHaveAttribute('data-state', 'done');
-      await expect(helpLine(page)).toContainText('a hero to pick them');
+      await expect(helpLine(page)).toContainText('both can still act');
       await expect(page.locator('.sw-wcard[data-next]')).toHaveCount(1);
       await shot(page, `input3/${w}x${h}-06-next-wright`);
 
@@ -532,7 +532,7 @@ for (const [w, h] of [
       await expect(bolt).toContainText('Bolt a tile and its water');
       await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
       await expect(card(page, 'Wren')).toHaveAttribute('aria-pressed', 'true');
-      await expect(helpLine(page)).toContainText('Aiming Bolt');
+      await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');
       await shot(page, `${shots}-2-armed`);
 
       // A tile Bolt cannot reach: still armed, and the line says why (never silence).
