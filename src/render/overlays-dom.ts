@@ -7,7 +7,7 @@
  *    the 3D overlay (overlays.ts), so shape, pattern and number carry it, not the hue.
  *  - **Outcome badges** on a preview: "Kills", "Saves house", "Hits house!", "Hurts Osric",
  *    each an icon and a word, hung under the target's tile (refine2: never over a plate).
- *  - **Spawn labels**: "Next turn" painted on the floor of each spawn tile (refine3 #5: never a
+ *  - **Spawn labels**: "Drowned / next turn" painted on the floor of each spawn tile (refine3 #5: never a
  *    floating pill). The words are fitted to the tile's projected diamond every frame, so they
  *    stay on the tile whatever the camera's zoom, pan, pitch or yaw.
  *
@@ -38,6 +38,12 @@ export interface BoardBadge {
   below?: boolean;
   /** Threat: the small diamond (polish5: a hit on an empty tile, read but not shouted). */
   mini?: boolean;
+  /**
+   * Threat: the attack aimed here won't land if the turn ends now (critic5 #2): the weather
+   * freezes its Drowned first (a snowflake), or sinks or kills it first (a cross). A muted ice
+   * diamond, never the red one, so the board agrees with End turn's "Houses safe".
+   */
+  stopped?: 'frozen' | 'gone';
 }
 
 export type Project = (
@@ -70,6 +76,8 @@ const CSS = `
 .sw-bdg--threat.sw-bdg--mini { width: 18px; height: 18px; }
 .sw-bdg--mini::before { inset: 2px; border-width: 2px; box-shadow: 0 1px 0 #1a0d14; }
 .sw-bdg--mini span { font-size: 11px; }
+.sw-bdg--threat.sw-bdg--stopped::before { background: #cfe8f2; border-color: #22404f; box-shadow: 0 2px 0 #22404f; }
+.sw-bdg--stopped span { color: #1d4d66; font-size: 13px; text-shadow: none; }
 .sw-bdg--out { gap: 3px; padding: 3px 7px 3px 4px; border-radius: 12px; border: 2.5px solid #0f1830;
   box-shadow: 0 2px 0 #0f1830; font-size: 13px; letter-spacing: 0.01em; animation: sw-bdg-pop 0.22s ease-out; }
 .sw-bdg--out i { font-style: normal; display: inline-flex; width: 17px; height: 17px; border-radius: 50%;
@@ -84,6 +92,8 @@ const CSS = `
   color: #ffcf9e; font: 900 ${FLOOR * 0.25}px/0.92 system-ui, -apple-system, "Segoe UI", sans-serif;
   text-transform: uppercase; letter-spacing: 0.02em; text-align: center; opacity: 0.92;
   text-shadow: 0 0 3px #3a1020, 0 0 6px #3a1020, 0 2px 0 #3a1020; }
+.sw-bdg--spawn span:first-child { font-size: ${FLOOR * 0.17}px; letter-spacing: 0; }
+.sw-bdg--spawn span + span { font-size: ${FLOOR * 0.13}px; letter-spacing: 0; margin-top: ${FLOOR * 0.04}px; opacity: 0.9; }
 @keyframes sw-bdg-pop { from { transform: var(--t) scale(0.6); opacity: 0; } to { transform: var(--t) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sw-bdg--out { animation: none; } }
 `;
@@ -135,7 +145,7 @@ export class BoardBadges {
       const box = this.box;
       for (const b of items) {
         const el = this.el(n);
-        const key = `${b.kind}|${b.n ?? ''}|${b.text ?? ''}|${b.mini ? 1 : 0}`;
+        const key = `${b.kind}|${b.n ?? ''}|${b.text ?? ''}|${b.mini ? 1 : 0}|${b.stopped ?? ''}`;
         // A floor label shows or hides itself (it may step aside for a unit), never both a frame.
         if (el.hidden && b.kind !== 'spawn') el.hidden = false;
         if (this.shown[n] !== key) {
@@ -344,6 +354,20 @@ export class BoardBadges {
 
   private fill(el: HTMLDivElement, b: BoardBadge): void {
     el.replaceChildren();
+    if (b.kind === 'threat' && b.stopped) {
+      el.className = 'sw-bdg sw-bdg--threat sw-bdg--stopped';
+      el.dataset.badge = 'stopped';
+      const s = el.ownerDocument.createElement('span');
+      s.textContent = b.stopped === 'frozen' ? '\u2744' : '\u2715';
+      el.append(s);
+      el.setAttribute(
+        'aria-label',
+        b.stopped === 'frozen'
+          ? 'Attack stopped: frozen before it strikes'
+          : 'Attack stopped: the weather gets it first',
+      );
+      return;
+    }
     if (b.kind === 'threat') {
       el.className = b.mini ? 'sw-bdg sw-bdg--threat sw-bdg--mini' : 'sw-bdg sw-bdg--threat';
       el.dataset.badge = 'threat';
@@ -363,12 +387,14 @@ export class BoardBadges {
     if (b.kind === 'spawn') {
       el.className = 'sw-bdg sw-bdg--spawn';
       el.dataset.badge = 'spawn';
-      // One word a line, so the words fit the diamond's middle.
-      for (const w of (b.text ?? 'Next turn').split(' ')) {
+      // Polish5 (critic5 #3): it says what comes, not only when: "DROWNED" over a smaller
+      // "next turn" ('|' splits the lines), so the tile reads as where the Drowned rise.
+      for (const w of (b.text ?? 'Drowned|next turn').split('|')) {
         const s = el.ownerDocument.createElement('span');
         s.textContent = w;
         el.append(s);
       }
+      el.setAttribute('aria-label', 'Drowned rise here next turn');
       return;
     }
     el.className = `sw-bdg sw-bdg--out sw-bdg--${b.kind}`;

@@ -179,7 +179,8 @@ export class BoardModel {
       this.units.push(u);
     }
     for (const id of [...this.byId.keys()]) if (!keep.has(id)) this.byId.delete(id);
-    this.spawns = b.spawns;
+    // A won or lost board marks no spawns (critic5 #3: "NEXT TURN" stayed through the win).
+    this.spawns = b.phase === 'won' || b.phase === 'lost' ? [] : b.spawns;
     this.card = b.almanac.current;
     this.deploy = b.phase === 'deploy' ? b.deploy : [];
   }

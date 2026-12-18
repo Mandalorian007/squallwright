@@ -2039,11 +2039,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     } else {
       text(endWord, deploying() ? 'Begin' : 'End turn');
       attr(endBtn, 'aria-label', null);
-      // Portrait has no line under End turn: when the readout line is busy with something else,
-      // the forecast rides in the button itself.
+      // Portrait (and a short landscape, 844×390: critic5 #4) has no line under End turn: when
+      // the readout line is busy with something else, the forecast rides in the button itself.
       text(
         endSub,
-        portrait() && fcNow && playing() && readMode() !== 'forecast'
+        fcInLine() && fcNow && playing() && readMode() !== 'forecast'
           ? fcNow.warn
             ? (fcNow.parts[0]?.text ?? '')
             : 'Houses safe'

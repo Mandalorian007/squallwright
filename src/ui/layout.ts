@@ -91,7 +91,12 @@ const ALMANAC_MIN = 56;
 const ALMANAC_MAX = 96;
 const GLASS_H = 34;
 /** Room the picked wright's commands need: Move and Cancel, an armed ability's panel, the other. */
-const ABIL_MIN = 216;
+const ABIL_MIN = 240;
+/**
+ * Clear px under the bottom blocks when the screen has no bottom inset of its own (critic5 #4:
+ * Move and ✕ sat on the screen's edge at 844×390); a home-indicator inset already gives room.
+ */
+const BOTTOM_M = 10;
 const CARD_H = 44;
 /** Room for the turn number and "no limit" on one line beside sound and pause (polish11). */
 const TURN_W = 148;
@@ -128,7 +133,7 @@ export function landscapeRects(
   const x0 = safe.left + M;
   const x1 = width - safe.right - M;
   const y0 = safe.top + M;
-  const y1 = height - safe.bottom - M;
+  const y1 = height - safe.bottom - (safe.bottom > 0 ? M : BOTTOM_M);
   const w = x1 - x0;
   // The side columns. A phone screen in landscape is short, so on most the board's size is set
   // by the screen's height and the columns may take the width the board cannot use; on a narrow

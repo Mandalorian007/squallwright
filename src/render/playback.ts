@@ -440,9 +440,13 @@ export class Playback {
           break;
         case 'battleWon':
           if (this.aimed.size > 0) this.resolveSaved(0.1);
+          // Polish5 (critic5 #3): nothing rises after the last blow; the spawn marks go before
+          // the boss-down FX play over them.
+          m.spawns = [];
           break;
         case 'battleLost':
           this.aimed.clear();
+          m.spawns = [];
           break;
         case 'cast':
         case 'attack':

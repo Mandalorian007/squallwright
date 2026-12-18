@@ -35,6 +35,34 @@ function countAttacks(state: GameState, w: number, h: number, out: Uint8Array): 
   }
 }
 
+/** Why a shown intent won't land: the weather freezes its Drowned first, or it is gone first. */
+export type StopCause = 'frozen' | 'gone';
+
+/** Drowned with an intent now that the end-turn forecast of `state` never lets attack. */
+export function stoppedUnits(state: GameState | null): Map<string, StopCause> {
+  const out = new Map<string, StopCause>();
+  const b = state?.battle;
+  if (!state || !b || b.phase !== 'player') return out;
+  try {
+    rules ??= createRules(loadContent());
+    const f = rules.forecastTurn(state);
+    const acted = new Set<string>();
+    const iced = new Set<string>();
+    for (const e of f.events) {
+      if (e.type === 'attack') acted.add(e.unit);
+      else if (e.type === 'attackSkipped') iced.add(e.unit);
+    }
+    // A Drowned that surfaces this turn has no intent yet; only the ones showing one count.
+    for (const u of b.units) {
+      if (u.side !== 'drowned' || !u.intent || u.frozen || u.hp <= 0) continue;
+      if (!acted.has(u.id)) out.set(u.id, iced.has(u.id) ? 'frozen' : 'gone');
+    }
+  } catch {
+    // A stand-in state the real rules can't read: nothing is stopped.
+  }
+  return out;
+}
+
 export class HitDiff {
   /** True while a preview's diff is live. */
   active = false;
@@ -44,12 +72,26 @@ export class HitDiff {
   after = new Uint8Array(0);
   private base: GameState | null = null;
   private baseDone = false;
+  private stops: Map<string, StopCause> | null = null;
 
   /** The board's current state (on every sync and play); the next preview recounts it. */
   setState(state: GameState): void {
     this.base = state;
     this.baseDone = false;
     this.active = false;
+    this.stops = null;
+  }
+
+  /**
+   * Polish5 (critic5 #2): the Drowned that show an intent now but never act on it if the turn
+   * ends as it stands: the end-turn forecast (the same one End turn's "Houses safe" reads) has
+   * the weather freeze, shove or kill them first. Their intent draws dim, with no red diamond,
+   * so the board never shouts a hit the forecast says won't land. Counted once per state.
+   */
+  stopped(): ReadonlyMap<string, StopCause> {
+    if (this.stops) return this.stops;
+    this.stops = stoppedUnits(this.base);
+    return this.stops;
   }
 
   /**
