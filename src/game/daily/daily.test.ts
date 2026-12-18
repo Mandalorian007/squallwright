@@ -33,6 +33,7 @@ import {
   streaks,
   utcDateKey,
 } from './index';
+import { starsOfResult } from './record';
 
 const content = loadContent();
 const rules = createRules(content);
@@ -320,5 +321,33 @@ describe('stormwatch hook', () => {
       daily: true,
       daily_date: '2026-12-15',
     });
+  });
+});
+
+describe('daily stars from a record saved before stars (D-032)', () => {
+  // A fresh result counts house HITS; an old record has no hit count. The squall starts with a
+  // full glass and only a house hit takes glass, so the glass lost gives the same count.
+  it('a record without `stars` reads the same stars it would have been given', () => {
+    let g = rules.newRun({ seed: 'daily-stars', mode: 'standard', date: null });
+    g = rules.applyAction(g, { type: 'chooseRegion', region: 'reedwater' }).state;
+    const b = structuredClone(g.battle!);
+    b.glass = b.glassMax;
+    const house = b.tiles.find((t) => t.kind === 'house')!;
+    house.hits = 2; // the same house, hit twice: two hits, two hearts
+    b.stats.housesHit = 2;
+    b.glass -= 2;
+    b.result = { outcome: 'won', reason: 'shoreCleared' } as never;
+    const r = dailyResult({ date: '2026-12-18', mapId: b.mapId }, b);
+    const { stars: _drop, ...legacy } = r;
+    expect(r.stars).toBe(1);
+    expect(starsOfResult(legacy)).toBe(starsOfResult(r));
+  });
+
+  it('an old clean win still reads three stars, and a loss none', () => {
+    const base = { houses: 4, housesSaved: 4, glass: 10, glassMax: 10 };
+    expect(starsOfResult({ ...base, won: true })).toBe(3);
+    expect(starsOfResult({ ...base, won: false })).toBe(0);
+    // Damaged houses stay a floor if the glass numbers say less.
+    expect(starsOfResult({ ...base, housesSaved: 2, won: true })).toBe(1);
   });
 });

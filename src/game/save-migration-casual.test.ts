@@ -54,3 +54,42 @@ describe('casual save migration (D-032)', () => {
     ).toBeNull();
   });
 });
+
+/** A pre-D-032 save in the middle of a run battle: 4 of 7 glass, player phase of turn 1. */
+function oldMidBattle(): GameState {
+  let g = rules.newRun({ seed: 'old-mid', mode: 'standard', date: null });
+  g = rules.applyAction(g, { type: 'chooseRegion', region: 'reedwater' }).state;
+  g = rules.autoDeploy(g);
+  const b = g.battle!;
+  g.run!.glass = 4;
+  g.run!.glassMax = 7;
+  b.glass = 4;
+  b.glassMax = 7;
+  // The turn's snapshot was taken by the old build, so it carries the old glass too.
+  b.turnStart = { ...b.turnStart!, glass: 4, glassMax: 7 };
+  return g;
+}
+
+describe('casual save migration (D-032): a battle in progress', () => {
+  // Restart turn and step Undo rebuild the battle from turnStart, so it is lifted too.
+  it('Restart turn after migrating a mid-battle save keeps the migrated hearts', () => {
+    const g = migrateCasualState(content, rules, oldMidBattle())!;
+    expect(g.battle!.glass).toBe(7);
+    expect(g.battle!.glassMax).toBe(10);
+    expect(g.battle!.turnStart!.glass).toBe(7);
+    expect(g.battle!.turnStart!.glassMax).toBe(10);
+    const move = rules.legalActions(g).find((a) => a.type === 'move')!;
+    let s = rules.applyAction(g, move).state;
+    s = rules.applyAction(s, { type: 'rewind' }).state;
+    expect(s.battle!.glassMax).toBe(10);
+    expect(s.battle!.glass).toBe(7);
+  });
+
+  it('Undo after migrating a mid-battle save keeps the migrated hearts', () => {
+    const g = migrateCasualState(content, rules, oldMidBattle())!;
+    const move = rules.legalActions(g).find((a) => a.type === 'move')!;
+    const s = rules.undoAction(rules.applyAction(g, move).state);
+    expect(s.battle!.glass).toBe(7);
+    expect(s.battle!.glassMax).toBe(10);
+  });
+});

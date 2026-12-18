@@ -1179,6 +1179,15 @@ export function createBattleScene(
 
   function onExtra(e: HudExtra) {
     switch (e.kind) {
+      case 'hint': {
+        // The HUD's own Hint button (one path: bindHintButton leaves it alone and only wires a
+        // fallback button). A bot-driven battle has no hint.
+        if (opts.bot) break;
+        const t0 = now();
+        showHint();
+        mark(t0);
+        break;
+      }
       case 'move': {
         // The Move button: back to the lit tiles, whatever was aimed.
         if (gameInputLocked() || sel.unit === null) break;
@@ -1258,9 +1267,12 @@ export function createBattleScene(
   function battleOver(s: GameState) {
     if (ended) return;
     ended = true;
-    // D-032 (juice): confetti and one ping per star on a win; a soft rain on a loss.
-    if (s.battle?.phase === 'won') celebrate(starsFor(s.battle.stats.housesHit));
-    else rainOut();
+    // D-032 (juice): confetti and one ping per star on a win; a soft rain on a loss. The run's
+    // last battle leaves its win to the run-won screen next, which has its own confetti and
+    // sting (run/flow.ts), so the climax plays once.
+    if (s.battle?.phase === 'won') {
+      if (s.run?.stage !== 'won') celebrate(starsFor(s.battle.stats.housesHit));
+    } else rainOut();
     if (daily) return dailyOver(s);
     const won = s.battle!.phase === 'won';
     const report = () => {
