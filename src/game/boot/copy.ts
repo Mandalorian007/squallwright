@@ -20,6 +20,28 @@ export const WHERE: Record<Family, string> = {
   desktop: 'Computer: Chrome or Edge, Safari 26 or newer on a Mac, or Firefox on Windows.',
 };
 
+/**
+ * What to try first on each platform (harden5 P2.6): update, then switch WebGPU on where a
+ * setting exists, then Try again.
+ */
+export const TRY: Record<Family, string> = {
+  ios: 'Update to iOS 26, or switch WebGPU on in Settings › Apps › Safari › Advanced › Feature Flags. Then tap Try again.',
+  android: 'Update Chrome (Play Store › Chrome › Update), then tap Try again.',
+  desktop:
+    'Update your browser and check that hardware acceleration is on in its settings. Then tap Try again.',
+};
+
+/**
+ * The failure reason as small print: one "Error:" at most. The engine and the browser each tend
+ * to prefix their own ("Error: OperationError: …"), so leading "Error:" prefixes are dropped when
+ * a named error follows, and collapsed to one otherwise.
+ */
+export function cleanDetail(detail: string): string {
+  const rest = detail.replace(/^(?:\s*Error:\s*)+/i, '').trim();
+  if (rest === detail.trim()) return rest;
+  return /^\w*Error\b/.test(rest) ? rest : `Error: ${rest}`;
+}
+
 export interface ScreenCopy {
   heading: string;
   body: string[];
@@ -48,11 +70,13 @@ export function noGpuCopy(
   const others = (['ios', 'android', 'desktop'] as const).filter((f) => f !== family);
   const footer: string[] = [];
   if (opts.inApp) footer.push('You opened this inside another app. Open the link in your browser.');
-  if (opts.detail) footer.push(`Details: ${opts.detail}`);
+  if (opts.detail) footer.push(`Details: ${cleanDetail(opts.detail)}`);
   return {
     heading: 'Squallwright needs WebGPU',
     body: [
-      'This browser didn’t let the game use WebGPU, which it needs to draw the coast. It plays in:',
+      'This browser didn’t let the game use WebGPU, which it needs to draw the storm.',
+      TRY[family],
+      'It plays in:',
     ],
     list: [WHERE[family], ...others.map((f) => WHERE[f])],
     footer,
@@ -73,7 +97,7 @@ export function lostCopy(detail?: string): ScreenCopy {
       'The graphics stopped responding. Your run is saved, and reloading picks up where you left off.',
       'If it keeps happening, close other apps and tabs, then reload.',
     ],
-    footer: detail ? [`Details: ${detail}`] : [],
+    footer: detail ? [`Details: ${cleanDetail(detail)}`] : [],
   };
 }
 

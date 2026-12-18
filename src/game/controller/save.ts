@@ -8,7 +8,7 @@
 // envelope) is recovered by the engine to the defaults, which resume reads as "no save".
 
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
-import type { GameState } from '../../rules/types';
+import type { Content, GameState } from '../../rules/types';
 
 /** The save payload version (C8). Bump it, with a migration, when `GameState` changes shape. */
 export const SAVE_VERSION = 1;
@@ -66,6 +66,41 @@ function looksLikeState(s: unknown): s is GameState {
   return g.run !== undefined && g.battle !== undefined;
 }
 
+/** The content a save is checked against: its map, region and unit ids. */
+export type KnownContent = Pick<Content, 'maps' | 'regions' | 'units'>;
+
+/**
+ * Does a state that has the right shape also make sense against this build's content (harden5,
+ * P2.5)? Every region and map id the run and battle name must exist, every unit's def must exist
+ * with a finite hp, and a battle on the player's turn must still have a wright. A save that fails
+ * (most likely after a content rename between versions) is treated like a corrupt one.
+ */
+export function fitsContent(s: GameState, known: KnownContent): boolean {
+  const region = (id: unknown) => typeof id === 'string' && Object.hasOwn(known.regions, id);
+  const map = (id: unknown) => typeof id === 'string' && Object.hasOwn(known.maps, id);
+  const r = s.run;
+  if (r) {
+    if (r.region !== null && !region(r.region)) return false;
+    if (!Array.isArray(r.regionsDone) || !r.regionsDone.every(region)) return false;
+    if (typeof r.regionMaps !== 'object' || r.regionMaps === null) return false;
+    for (const [k, ids] of Object.entries(r.regionMaps)) {
+      if (!region(k) || !Array.isArray(ids) || !ids.every(map)) return false;
+    }
+  }
+  const b = s.battle;
+  if (b) {
+    if (!map(b.mapId)) return false;
+    if (!region(b.regionId) && b.regionId !== known.maps[b.mapId]?.region) return false;
+    for (const u of b.units) {
+      if (typeof u !== 'object' || u === null) return false;
+      if (typeof u.def !== 'string' || !Object.hasOwn(known.units, u.def)) return false;
+      if (!Number.isFinite(u.hp)) return false;
+    }
+    if (b.phase === 'player' && !b.units.some((u) => u.side === 'wright')) return false;
+  }
+  return true;
+}
+
 function devWarn(msg: string, warn?: (m: string) => void): void {
   if (warn) warn(msg);
   else if (import.meta.env.DEV) console.warn(msg);
@@ -78,7 +113,12 @@ function devWarn(msg: string, warn?: (m: string) => void): void {
  */
 export function resume(
   save: RunSave,
-  opts: { warn?: (msg: string) => void; onMiss?: (why: ResumeMiss) => void } = {},
+  opts: {
+    warn?: (msg: string) => void;
+    onMiss?: (why: ResumeMiss) => void;
+    /** Check the state against this content too (`fitsContent`); a misfit is discarded. */
+    known?: KnownContent;
+  } = {},
 ): GameState | null {
   let data: SaveData;
   try {
@@ -103,6 +143,15 @@ export function resume(
   }
   if (!looksLikeState(data.state)) {
     devWarn('squallwright save: discarded a save that is not a game state', opts.warn);
+    discard(save);
+    opts.onMiss?.('invalid');
+    return null;
+  }
+  if (opts.known && !fitsContent(data.state, opts.known)) {
+    devWarn(
+      'squallwright save: discarded a save naming content this build does not have',
+      opts.warn,
+    );
     discard(save);
     opts.onMiss?.('invalid');
     return null;

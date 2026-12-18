@@ -88,7 +88,7 @@
     "gust": {
       "name": "Wind",
       "text": "The wind blows everything on the striped tiles one tile along.",
-      "tip": "Let the wind push the Drowned into rocks or each other."
+      "tip": "Blow the Drowned into rocks or each other."
     },
     "frost": {
       "name": "Frost",
@@ -243,7 +243,7 @@
       },
       {
         "title": "Move and act",
-        "text": "Tap a hero, then a lit tile to move. Each hero also gets one ability a turn."
+        "text": "Tap a hero, then a lit tile to move. One ability a turn: tap it, tap a target, tap again to fire."
       },
       {
         "title": "Bolt, Gust, Rime",
@@ -255,7 +255,7 @@
       },
       {
         "title": "No wrong moves",
-        "text": "Undo anything, tap Hint when stuck, and retry any battle as often as you like."
+        "text": "Undo anything, tap Hint when stuck. Lose a battle? Tap Try again, as often as you like."
       }
     ]
   },

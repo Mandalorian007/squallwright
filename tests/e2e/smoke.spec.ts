@@ -120,7 +120,7 @@ test.describe('dev server', () => {
         heading: css('.engine-msg__heading').fontFamily,
       };
     });
-    expect(look.card).toBe('rgb(12, 24, 25)');
+    expect(look.card).toBe('rgb(31, 42, 68)');
     expect(look.heading).toContain('Big Shoulders Display');
     await shot(page, 'foundation/unsupported-1280x720');
   });

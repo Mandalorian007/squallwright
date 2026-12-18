@@ -54,6 +54,9 @@ export const UNIT_HEX = {
   rust: '#6a4a36',
   bile: '#4d6a3a',
   silt: '#5d5a46',
+  // boss5 (critic4 #17): the boss mark, a violet no tile, threat or hero uses. The ground ring
+  // under a boss and its keyline (x-ray `boss` mode) are this colour.
+  boss: '#a259ff',
 } as const;
 
 export type UnitHex = keyof typeof UNIT_HEX;

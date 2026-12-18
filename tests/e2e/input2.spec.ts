@@ -291,15 +291,22 @@ test.describe('the command flow, by touch (844×390)', () => {
     await tap(page, ability(page, 'Bolt'));
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: 'bolt' });
     // So the next tap on a target aims at it (it used to open an inspect card).
-    const target = await probe(page, (p) => {
-      const a = p.legal().find((x) => x.type === 'ability' && x.unit === 'wren');
-      return a && a.type === 'ability' ? { x: a.x, y: a.y } : null;
-    });
-    expect(target).not.toBeNull();
-    await tapTile(page, target!.x, target!.y);
+    const targets = await probe(page, (p) =>
+      p
+        .legal()
+        .flatMap((x) => (x.type === 'ability' && x.unit === 'wren' ? [{ x: x.x, y: x.y }] : [])),
+    );
+    expect(targets.length).toBeGreaterThan(0);
+    // Polish5 (overlay5): a cast that would do nothing is refused, so aim at one that hits.
+    let target = targets[0]!;
+    for (const t of targets) {
+      target = t;
+      await tapTile(page, t.x, t.y);
+      if ((await page.locator('.sw-abil__confirm[data-none]').count()) === 0) break;
+    }
     expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
     await expect(page.locator('.sw-insp')).toBeHidden();
-    await tapTile(page, target!.x, target!.y);
+    await tapTile(page, target.x, target.y);
     await idle(page);
     expect((await history(page)).at(-1)).toMatchObject({ type: 'ability', ability: 'bolt' });
   });

@@ -139,7 +139,7 @@
     "id": "maelstrom",
     "name": "The Maelstrom",
     "side": "drowned",
-    "hp": 8,
+    "hp": 6,
     "move": 0,
     "size": 2,
     "armor": 0,

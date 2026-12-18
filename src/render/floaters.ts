@@ -79,6 +79,8 @@ const CSS = `
 .sw-ribbon > span { font-family: ${FONT_DISPLAY}; font-weight: 900; font-size: 44px; color: #fff;
   text-transform: uppercase; letter-spacing: 0.04em; ${stroke(4)} }
 .sw-ribbon[hidden] { display: none; }
+/* harden5 P2.8: an intro card outranks the turn ribbon; no slab peeks out behind it. */
+body:has([data-testid="intro-card"]) .sw-ribbon { visibility: hidden; }
 
 .sw-party { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483000; contain: strict;
   /* refine1: the confetti fades out above the bottom bar, so it never covers Continue. */
@@ -126,11 +128,15 @@ const CALM: Keyframe[] = [
   { opacity: 0, offset: 1 },
 ];
 const RIBBON: Keyframe[] = [
-  { transform: 'translateX(-110%) skewX(-12deg)', opacity: 1, offset: 0 },
+  // harden5 P2.8: the slab fades in and out at the ends, so its blank leading and trailing
+  // edges never show as a bare colour block over the side HUD (landscape).
+  { transform: 'translateX(-110%) skewX(-12deg)', opacity: 0, offset: 0 },
+  { transform: 'translateX(-30%) skewX(-12deg)', opacity: 1, offset: 0.12 },
   { transform: 'translateX(4%) skewX(-12deg)', opacity: 1, offset: 0.2 },
   { transform: 'translateX(0) skewX(-12deg)', opacity: 1, offset: 0.28 },
   { transform: 'translateX(0) skewX(-12deg)', opacity: 1, offset: 0.78 },
-  { transform: 'translateX(110%) skewX(-12deg)', opacity: 1, offset: 1 },
+  { transform: 'translateX(40%) skewX(-12deg)', opacity: 1, offset: 0.86 },
+  { transform: 'translateX(110%) skewX(-12deg)', opacity: 0, offset: 1 },
 ];
 const RIBBON_CALM: Keyframe[] = [
   { opacity: 0, offset: 0 },
@@ -156,6 +162,9 @@ const SHAKE_OPTS: KeyframeAnimationOptions = { duration: 240, easing: 'ease-out'
 const SHAKE_SMALL_OPTS: KeyframeAnimationOptions = { duration: 160, easing: 'ease-out' };
 
 const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved']);
+/** Two slam stamps closer than this (px, centre to centre) stack instead (polish5). */
+const SLAM_W = 150;
+const SLAM_H = 50;
 const OPTS = {} as Record<PopKind, KeyframeAnimationOptions>;
 for (const k of Object.keys(POP_LIFE) as PopKind[]) {
   OPTS[k] = { duration: POP_LIFE[k] * 1000, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' };
@@ -208,6 +217,9 @@ export class Floaters {
     parent.append(this.host);
     live = this;
   }
+
+  /** Screen spots (x, y pairs) of the slams placed so far this frame. */
+  private readonly slamAt: number[] = [];
 
   /**
    * Pop `word` over board tile (x, y), `h` world units above the ground, after `delay` seconds.
@@ -265,6 +277,10 @@ export class Floaters {
 
   /** Once a frame, after the camera: move started pops to their anchors. */
   frame(): void {
+    // Polish5 (critic4 #8): the big stamps (SUNK!, SAVED!, combo) on near tiles must not land on
+    // each other at a win. Each slam steps up over any slam placed before it this frame.
+    const slam = this.slamAt;
+    slam.length = 0;
     for (let i = 0; i < this.pops.length; i++) {
       const p = this.pops[i]!;
       if (!p.active || !p.started) continue;
@@ -274,7 +290,20 @@ export class Floaters {
       }
       if (p.el.hidden) p.el.hidden = false;
       const px = Math.round(this.scr.px);
-      const py = Math.round(this.scr.py - p.lift);
+      let py = Math.round(this.scr.py - p.lift);
+      if (SLAMS.has(p.kind)) {
+        for (let tries = 0; tries < 6; tries++) {
+          let hit = false;
+          for (let k = 0; k + 1 < slam.length; k += 2) {
+            if (Math.abs(slam[k]! - px) < SLAM_W && Math.abs(slam[k + 1]! - py) < SLAM_H) {
+              py = slam[k + 1]! - SLAM_H;
+              hit = true;
+            }
+          }
+          if (!hit) break;
+        }
+        slam.push(px, py);
+      }
       if (px !== p.px || py !== p.py) this.move(p, px, py);
     }
   }

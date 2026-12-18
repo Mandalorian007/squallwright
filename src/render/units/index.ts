@@ -66,15 +66,24 @@ import { motionScale, onReducedMotion } from '../../game/a11y/motion';
 import { AFFINE_FLOATS, affine, jointLocal, mul, trsFrom } from './affine';
 import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
-import { buildKinds, isBigKind, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
+import {
+  buildKinds,
+  isBigKind,
+  isBossKind,
+  type KindSpec,
+  MODEL_KINDS,
+  type ModelKind,
+} from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
 import { createXray } from './xray';
 
 export { ANCHOR_CHAIN_POINT, ANCHOR_CHAIN_POINTS } from './bosses';
 export {
   BIG_KINDS,
+  BOSS_KINDS,
   buildKinds,
   isBigKind,
+  isBossKind,
   MODEL_KINDS,
   type ModelKind,
   REGION_BOSS_KINDS,
@@ -167,6 +176,12 @@ export interface UnitModels {
    * depth, so what it hides is seen through it and is not x-rayed.
    */
   setFade(id: string, alpha: number): void;
+  /**
+   * Dim a unit that is done for the turn (polish5 critic4 #16): it stays a solid model, only
+   * darker, cooler and greyer, with its glows turned down. `k` 0 is normal, 1 fully dimmed; it
+   * eases there like `setFade`.
+   */
+  setDim(id: string, k: number): void;
   readonly drawCalls: number;
   readonly triangles: number;
   update(dt: number): void;
@@ -248,6 +263,9 @@ interface Rec {
   /** Opacity now and where it is easing to (`setFade`). */
   fade: number;
   fadeTo: number;
+  /** Done-for-the-turn dimming now and where it is easing to (`setDim`). */
+  dim: number;
+  dimTo: number;
   // Per-frame output.
   root: Float32Array;
   joints: Float32Array;
@@ -351,7 +369,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   );
   const mireMesh = renderer.createMesh({ ...mireGeo, label: 'unit-mire' });
   const mireTris = mireGeo.indices.length / 3;
-  meshes.push(shellMesh, mireMesh);
+  // The boss ring (boss5, critic4 #17): a glowing violet frame on the ground around a boss's
+  // own tiles, so the one unit that matters most reads as a boss at a glance on a phone. A
+  // four-sided torus is a square frame; its corners stand out past the model, where a round
+  // ring was hidden by the hull. Radius 0.5 puts its edges' centre line at 0.5·cos 45°.
+  const ringGeo = flatShade(
+    torus({ radius: 0.5, tube: 0.065, segments: [4, 4], color: lin4(UNIT_HEX.boss) }),
+  );
+  const ringMesh = renderer.createMesh({ ...ringGeo, label: 'unit-boss-ring' });
+  const ringTris = ringGeo.indices.length / 3;
+  meshes.push(shellMesh, mireMesh, ringMesh);
   const total = cap * MODEL_KINDS.length;
   const shell = {
     matrices: new Float32Array(total * AFFINE_FLOATS),
@@ -359,6 +386,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     count: 0,
   };
   const mire = {
+    matrices: new Float32Array(total * AFFINE_FLOATS),
+    params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
+    count: 0,
+  };
+  const ring = {
     matrices: new Float32Array(total * AFFINE_FLOATS),
     params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
     count: 0,
@@ -391,6 +423,12 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     receiveShadow: false,
   };
   const mireP: InstanceParams = { tint: [1, 1, 1, 1], emissive: 0, castShadow: false };
+  const ringP: InstanceParams = {
+    tint: [1, 1, 1, 1],
+    emissive: 0,
+    castShadow: false,
+    receiveShadow: false,
+  };
   const tmp = affine();
   const tmp2 = affine();
   /** The root transform's nine arguments (see `trsFrom`). */
@@ -407,6 +445,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   const xray = createXray(renderer, kinds, cap);
   /** The Drowned's keyline (readable1): a dim bone edge, so a dark shell reads on dark water. */
   const keyline = createXray(renderer, kinds, cap, 'keyline');
+  /** A boss's keyline (boss5): the same edge, twice as wide and in the boss violet. */
+  const bossline = createXray(renderer, kinds, cap, 'boss');
 
   const api: UnitModels = {
     silhouette: false,
@@ -468,6 +508,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         xray: true,
         fade: 1,
         fadeTo: 1,
+        dim: 0,
+        dimTo: 0,
         root: affine(),
         joints: new Float32Array(n * AFFINE_FLOATS),
         local: affine(),
@@ -637,6 +679,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (r) r.fadeTo = Math.max(0, Math.min(1, alpha));
     },
 
+    setDim(id, k) {
+      const r = recs.get(id);
+      if (r) r.dimTo = Math.max(0, Math.min(1, k));
+    },
+
     busy(id) {
       const r = get(id);
       return r.moving || r.act >= 0 || r.hit >= 0 || (r.die >= 0 && !r.dead);
@@ -728,10 +775,12 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       }
       shell.count = 0;
       mire.count = 0;
+      ring.count = 0;
       const sil = api.silhouette;
       const seeThrough = api.xray && !sil;
       xray.begin();
       keyline.begin();
+      bossline.begin();
       for (let li = 0; li < live.length; li++) {
         const r = live[li]!;
         if (!r.placed || r.dead) continue;
@@ -747,6 +796,14 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           tint[0] = (1 - 0.3 * f) * (1 + flash);
           tint[1] = (1 - 0.12 * f) * (1 + flash * 0.9);
           tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
+          // Done for the turn: darker and cooler, so the hue drains toward a slate grey
+          // (vertex colours only multiply, so this is as close to grey as a tint gets).
+          const d = r.dim;
+          if (d > 0) {
+            tint[0] *= 1 - 0.6 * d;
+            tint[1] *= 1 - 0.55 * d;
+            tint[2] *= 1 - 0.4 * d;
+          }
         }
         // A ghosted unit goes to its groups' blended batches (never in the silhouette view).
         const ghosted = !sil && r.fade < 0.995;
@@ -761,7 +818,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           ip.emissive =
             sil || g.power === 0
               ? 0
-              : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f) * (ghosted ? r.fade : 1);
+              : g.power *
+                r.out.glow[g.glow]! *
+                (1 - 0.6 * f) *
+                (1 - 0.8 * r.dim) *
+                (ghosted ? r.fade : 1);
           writeInstanceParams(b.params, i * INSTANCE_PARAM_FLOATS, ip);
         }
         const e = r.spec.extent;
@@ -774,7 +835,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           xbox[3] = r.y + e.maxY + 0.12;
           xbox[4] = Math.min(e.radius, isBigKind(r.kind) ? 1 : 0.5) - 0.015;
           xray.add(r.kind, r.joints, xbox);
-          if (!WRIGHT_KINDS.has(r.kind)) keyline.add(r.kind, r.joints, xbox);
+          if (isBossKind(r.kind)) bossline.add(r.kind, r.joints, xbox);
+          else if (!WRIGHT_KINDS.has(r.kind)) keyline.add(r.kind, r.joints, xbox);
         }
         if (f > 0.01) {
           const w = Math.min(e.radius * 2 + 0.12, isBigKind(r.kind) ? 2 : 1.05);
@@ -795,6 +857,31 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           shellP.emissive = 0.3 * f;
           writeInstanceParams(shell.params, shell.count * INSTANCE_PARAM_FLOATS, shellP);
           shell.count++;
+        }
+        // The boss ring: on the ground at the boss's feet, a slow breath of glow (held steady
+        // under reduced motion), gone as it dies or goes over the edge.
+        if (!sil && r.fall === 0 && isBossKind(r.kind)) {
+          const k = r.die >= 0 ? Math.max(0, 1 - r.die * 2) : 1;
+          if (k > 0.01) {
+            // The frame's centre line just inside the tile edge (0.46 of the tile's 0.5 half, the
+            // 2 × 2 bosses' 0.96 of 1): it rims the boss's own tiles and never a neighbour's.
+            const w = ((isBigKind(r.kind) ? 0.97 : 0.5) * 2) / Math.SQRT1_2;
+            rootArgs[0] = r.x;
+            rootArgs[1] = r.y + 0.03;
+            rootArgs[2] = r.z;
+            rootArgs[3] = 0;
+            rootArgs[4] = Math.PI / 4;
+            rootArgs[5] = 0;
+            rootArgs[6] = w;
+            rootArgs[7] = 0.5;
+            rootArgs[8] = w;
+            trsFrom(tmp, rootArgs);
+            ring.matrices.set(tmp, ring.count * AFFINE_FLOATS);
+            ringP.emissive =
+              k * (1 - 0.6 * r.dim) * (0.75 + 0.2 * motion * Math.sin(tick[CLOCK]! * 2.2));
+            writeInstanceParams(ring.params, ring.count * INSTANCE_PARAM_FLOATS, ringP);
+            ring.count++;
+          }
         }
         if (r.mireK > 0.01 && !sil) {
           const w = Math.min(e.radius * 2 + 0.1, isBigKind(r.kind) ? 1.9 : 0.95);
@@ -830,6 +917,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           }
         }
       }
+      if (ring.count > 0) {
+        frame.meshes(ringMesh, solid, ring);
+        draws++;
+        tris += ringTris * ring.count;
+      }
       if (mire.count > 0) {
         frame.meshes(mireMesh, solid, mire);
         draws++;
@@ -842,8 +934,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       }
       if (xray.count > 0) frame.drawable(xray);
       if (keyline.count > 0) frame.drawable(keyline);
+      if (bossline.count > 0) frame.drawable(bossline);
       // The x-ray's own draws (four a kind on the board) as of the frame before.
-      (api as { drawCalls: number }).drawCalls = draws + xray.draws + keyline.draws;
+      (api as { drawCalls: number }).drawCalls =
+        draws + xray.draws + keyline.draws + bossline.draws;
       (api as { triangles: number }).triangles = tris;
     },
 
@@ -852,6 +946,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       for (const m of meshes) m.destroy?.();
       xray.destroy();
       keyline.destroy();
+      bossline.destroy();
       recs.clear();
       live.length = 0;
     },
@@ -882,6 +977,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     if (r.fade !== r.fadeTo) {
       r.fade += (r.fadeTo - r.fade) * Math.min(1, dt * 12);
       if (Math.abs(r.fade - r.fadeTo) < 0.005) r.fade = r.fadeTo;
+    }
+    if (r.dim !== r.dimTo) {
+      r.dim += (r.dimTo - r.dim) * Math.min(1, dt * 8);
+      if (Math.abs(r.dim - r.dimTo) < 0.005) r.dim = r.dimTo;
     }
     r.woundK = Math.min(1, Math.max(0, r.woundK + (r.wounded ? dt : -dt) * 2.5));
     const frozen = r.frozen;
