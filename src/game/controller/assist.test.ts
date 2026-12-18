@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../../content';
 import { createRules, GLASS_MAX } from '../../rules';
-import type { Action, GameState } from '../../rules/types';
+import type { Action, GameEvent, GameState } from '../../rules/types';
 import { hintPlan, housesAtRisk } from './assist';
 
 const content = loadContent();
@@ -66,5 +66,60 @@ describe('hintPlan', () => {
       `hintPlan slowest ${slowest.toFixed(1)} ms; steps ${steps}, rescued ${rescued}, helpless ${helpless}`,
     );
     expect(steps).toBeGreaterThan(0);
+  });
+
+  it('states every health a step costs (refine3 #4: never hurts a wright silently)', () => {
+    let costed = 0;
+    let checked = 0;
+    for (const map of ['blowhole', 'the-eye', 'sluice', 'reed-maze', 'mill-dam']) {
+      for (const seed of ['a', 'b', 'c']) {
+        let s = battle(map, seed);
+        for (let n = 0; n < 40 && s.battle?.phase === 'player'; n++) {
+          const plan = hintPlan(rules, s)!;
+          if (plan.kind !== 'step' || !plan.action) {
+            const end = rules.legalActions(s).find((a: Action) => a.type === 'endTurn')!;
+            s = rules.applyAction(s, end).state;
+            continue;
+          }
+          expect(Array.isArray(plan.cost), map).toBe(true);
+          // The truth, from the rules: each wright's loss after the step (and its follow-up)
+          // and the coming turn, against ending the turn now.
+          const wrights = new Set(
+            s.battle!.units.filter((u) => u.side === 'wright').map((u) => u.id),
+          );
+          const hp = new Map(s.battle!.units.map((u) => [u.id, u.hp]));
+          const lost = (events: { type: string }[], into = new Map<string, number>()) => {
+            for (const e of events as Extract<GameEvent, { type: 'damage' }>[]) {
+              if (e.type !== 'damage' || !wrights.has(e.unit)) continue;
+              into.set(e.unit, (into.get(e.unit) ?? 0) + e.hpBefore - e.hpAfter);
+            }
+            return into;
+          };
+          const was = lost(rules.forecastTurn(s).events);
+          const p1 = rules.previewAction(s, plan.action);
+          const paid = lost(p1.events);
+          let end = p1.state;
+          if (plan.follow) {
+            const p2 = rules.previewAction(p1.state, plan.follow);
+            lost(p2.events, paid);
+            end = p2.state;
+          }
+          if (end.battle?.phase === 'player') lost(rules.forecastTurn(end).events, paid);
+          const truth = [...wrights]
+            .map((id) => {
+              const cap = hp.get(id) ?? 0;
+              const d = Math.min(cap, paid.get(id) ?? 0) - Math.min(cap, was.get(id) ?? 0);
+              return { unit: id, damage: d };
+            })
+            .filter((c) => c.damage > 0);
+          expect(plan.cost, `${map}/${seed} ${J(plan.action)}`).toEqual(truth);
+          checked++;
+          if (truth.length) costed++;
+          s = rules.applyAction(s, plan.action).state;
+        }
+      }
+    }
+    console.info(`hint cost: ${checked} steps checked, ${costed} state a cost`);
+    expect(checked).toBeGreaterThan(50);
   });
 });

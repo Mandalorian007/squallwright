@@ -101,8 +101,15 @@ test.describe('run flow', () => {
     expect(await stage(page)).toBe('upgrade');
     await expect(tid(page, 'run-upgrade')).toBeVisible();
     await expect(tid(page, 'run-take')).toBeDisabled();
-    await tid(page, 'run-pick-arc').click();
-    await expect(tid(page, 'run-take')).toHaveText(/Take Arc/i);
+    // refine3 #9: three upgrade cards plus the hearts card; keeping the core is a small link.
+    const cards = page.locator('[data-kind="upgrade"][data-testid^="run-pick-"]');
+    await expect(cards).toHaveCount(3);
+    await expect(tid(page, 'run-pick-mend')).toBeVisible();
+    const taken = ((await cards.first().getAttribute('data-testid')) ?? '').slice(
+      'run-pick-'.length,
+    );
+    await cards.first().click();
+    await expect(tid(page, 'run-take')).toHaveText(/^Take /i);
     await tid(page, 'run-take').click();
 
     // Back on the map: the Reedwater is held, two regions are left before the Bay.
@@ -119,8 +126,8 @@ test.describe('run flow', () => {
         if (i === 1) {
           await tid(page, 'run-read-page').click();
           await tid(page, 'run-continue').click();
-          // The upgrade already owned is marked; keep this core.
-          await expect(tid(page, 'run-pick-arc')).toBeDisabled();
+          // The upgrade already owned is never offered again; keep this core.
+          await expect(tid(page, `run-pick-${taken}`)).toHaveCount(0);
           await tid(page, 'run-skip').click();
         } else {
           await tid(page, 'run-continue').click();

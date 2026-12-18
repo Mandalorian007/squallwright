@@ -105,7 +105,7 @@ for (const vp of VIEWPORTS) {
         await settled(page);
         expect(await spills(page, 44), `run screen: ${name}`).toEqual([]);
         if (name === 'upgrade') {
-          await page.getByTestId('run-pick-arc').click();
+          await page.locator('[data-kind="upgrade"][data-testid^="run-pick-"]').first().click();
           await settled(page);
           expect(await spills(page, 44), 'run screen: upgrade, one picked').toEqual([]);
         }
