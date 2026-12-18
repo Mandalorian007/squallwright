@@ -187,12 +187,14 @@ const READY: Record<string, Rgba> = {
 /**
  * Refine2 (critic-casual #2): an ability's valid target tiles are a solid wash in the hero's
  * colour with a whole frame, not faint corner brackets; its empty lines keep dim brackets in the
- * same hue. Fill, frame, lane per wright.
+ * same hue. Fill, frame, lane per wright. Frame4 (refine4 #9, critic3: "the lit targets were
+ * faint chevrons"): the wash is near solid, as strong as a move tile's, with a whole frame in
+ * the hero's colour, and a unit on a target gets its ring in that colour too.
  */
 const AIM_HERO: Record<string, readonly [Rgba, Rgba, Rgba]> = {
-  wren: [matte('#ffcf33', 0.5, 0.85), matte('#ffcf33', 1, 1.1), matte('#ffcf33', 0.55, 0.6)],
-  osric: [matte('#38d39f', 0.5, 0.85), matte('#38d39f', 1, 1.1), matte('#38d39f', 0.55, 0.6)],
-  hesper: [matte('#5ab8ff', 0.5, 0.85), matte('#5ab8ff', 1, 1.1), matte('#5ab8ff', 0.55, 0.6)],
+  wren: [matte('#ffcf33', 0.78, 0.95), matte('#ffcf33', 1, 1.1), matte('#ffcf33', 0.55, 0.6)],
+  osric: [matte('#38d39f', 0.78, 0.95), matte('#38d39f', 1, 1.1), matte('#38d39f', 0.55, 0.6)],
+  hesper: [matte('#5ab8ff', 0.78, 0.95), matte('#5ab8ff', 1, 1.1), matte('#5ab8ff', 0.55, 0.6)],
 };
 const READY_DEFAULT: Rgba = matte(HEX.bone, 1, 0.9);
 
@@ -1330,7 +1332,8 @@ export class Overlays {
         // Refine2: a solid wash and corner brackets in the hero's colour, readable at a glance.
         this.flat(d, 'quad', p.x, p.y, hero[0], 0, 0.92);
         this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.92, 0.002);
-        this.flat(d, 'brackets', p.x, p.y, hero[1], 0, 0.86, 0.003);
+        this.flat(d, 'frame', p.x, p.y, hero[1], 0, 0.84, 0.003);
+        this.flat(d, 'brackets', p.x, p.y, hero[1], 0, 0.86, 0.004);
         continue;
       }
       this.flat(d, 'quad', p.x, p.y, C.aimFill, 0, 0.94);
@@ -1339,7 +1342,7 @@ export class Overlays {
       this.flat(d, 'brackets', p.x, p.y, C.aimMark, 0, 0.86, 0.003);
     }
     d.dim = 1;
-    this.targetRings(d, s.targets);
+    this.targetRings(d, s.targets, hero ? hero[1] : C.aimRing);
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
       const ux = Math.round(u.x);
@@ -1455,7 +1458,7 @@ export class Overlays {
    * A unit standing on a skill target hides the brackets under it (critic4). Each such unit
    * gets a charge ring at its feet, drawn over its model (no depth test), so the target reads.
    */
-  private targetRings(d: Drawer, targets: readonly Coord[]): void {
+  private targetRings(d: Drawer, targets: readonly Coord[], ring: Rgba): void {
     const units = this.model.units;
     for (let j = 0; j < units.length; j++) {
       const u = units[j]!;
@@ -1473,7 +1476,7 @@ export class Overlays {
       const wz = this.space.wz(uy) + (n - 1) / 2;
       const y = this.topAt(ux, uy) + ABOVE + 0.02;
       const r = n * 1.45;
-      d.mesh(this.a.ring, this.a.markTop, wx, y, wz, r, 1, r, 0, C.aimRing, 1, 0, false);
+      d.mesh(this.a.ring, this.a.markTop, wx, y, wz, r, 1, r, 0, ring, 1, 0, false);
     }
   }
 
