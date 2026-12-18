@@ -1,18 +1,22 @@
 /**
- * The island: slate columns on a black sea, moss and wet tops, low moving water, pale ice,
- * chasms down to the sea, rocks and mountains, and whitewashed houses with lamp windows.
+ * The island (D-032, "Storm Carnival"): warm earth blocks with checkered grass tops on a lit
+ * teal lagoon under a twilight-indigo backdrop, bright moving water with sparkles, pale ice,
+ * chasms down to the sea, stone rocks and hills, and cream houses with red roofs and lamps.
  *
  * The static parts (columns and tops) are instance lists, rebuilt only when a tile changes.
  * Water (it moves), houses (lamps, shake, see-through), rocks and mountains (see-through) are
  * drawn each frame through the Drawer, with no allocation.
  */
+
+import { plane } from '@thunderclap-engine/engine/geom';
 import type {
   InstanceList,
   InstanceParams,
   PointLight,
   Renderer,
 } from '@thunderclap-engine/engine/render';
-import { Transform } from '@thunderclap-engine/engine/render';
+import { type Mesh, Transform } from '@thunderclap-engine/engine/render';
+import { PALETTE } from '../game/palette';
 import type { Coord } from '../rules/types';
 import type { Assets } from './assets';
 import { GLOW, HEX, lin, lin3, mixLin } from './colors';
@@ -44,25 +48,69 @@ export const MAX_LAMPS = 8;
  */
 export const WATER_LAYER = 4;
 
+/**
+ * Tints (linear). The scene is lit by a warm key and a cool fill (index.ts) and graded with
+ * ACES, so tints sit a little under their palette hex to land near it on screen.
+ */
 const T = {
-  side: lin(HEX.sideRight, 1, 1.05),
-  // Moss tops, pre-warmed against the blue-green moon and ambient so the lit top lands on
-  // moss #56704f on screen (critic P1-3; sampled in battle at 844x390, see board2.md).
-  dry: [0.132, 0.137, 0.073, 1],
-  dryEdge: [0.145, 0.167, 0.082, 1],
-  wet: mixLin(HEX.wet, HEX.deepSea, 0.45, 0.8),
-  water: mixLin(HEX.tide, HEX.deepSea, 0.25, 0.85),
-  ice: lin(HEX.ice, 1, 0.62),
-  rock: mixLin(HEX.slate, HEX.bone, 0.12, 0.62),
-  rockDark: mixLin(HEX.slate, HEX.outline, 0.3, 0.6),
-  mountain: mixLin(HEX.slate, HEX.bone, 0.16, 0.6),
-  wall: lin(HEX.whitewash, 1, 0.26),
-  roof: lin(HEX.roof, 1, 0.75),
+  side: lin(PALETTE.earth, 1, 0.82),
+  dry: lin(PALETTE.grass, 1, 0.62),
+  dryAlt: lin(PALETTE.grassAlt, 1, 0.6),
+  wet: mixLin(PALETTE.grass, PALETTE.water, 0.45, 0.55),
+  water: lin(PALETTE.water, 1, 0.7),
+  ice: lin(PALETTE.ice, 1, 0.7),
+  rock: lin(PALETTE.stone, 1, 0.62),
+  rockDark: mixLin(PALETTE.stone, PALETTE.earthDark, 0.5, 0.55),
+  mountain: mixLin(PALETTE.stone, PALETTE.wall, 0.2, 0.62),
+  wall: lin(PALETTE.wall, 1, 0.62),
+  roof: lin(PALETTE.roof, 1, 0.72),
   lamp: lin(HEX.lamp),
   dark: lin(HEX.outline, 1, 1.4),
-  sea: lin(HEX.deepSea, 1, 0.55),
-  fog: lin(HEX.deepSea, 0.62, 0.9),
+  /** The backdrop's vertex colours carry the gradient; the tint only scales it. */
+  sea: [0.2, 0.2, 0.2, 1],
+  sparkle: lin('#ffffff', 0.9),
 };
+
+/** The backdrop: one wide sea plane, its gradient baked into vertex colours (built once). */
+const SEA_SIZE = 90;
+const SEA_SEGS = 45;
+/** Sparkles on the lagoon: fixed spots (world x, z offsets from the island's edge), twinkling. */
+const SPARKS = 18;
+
+/** Smoothstep 0..1 over [a, b]. */
+function smooth(a: number, b: number, v: number): number {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * The sea plane's vertex colours: twilight indigo where the screen's top is (the far side, -x -z),
+ * a periwinkle sea toward the bottom, and a bright shallow lagoon round the island (`r` is the
+ * island's half-size). Linear RGB, written into the geometry in place.
+ */
+function paintSea(vertices: Float32Array, floats: number, r: number): void {
+  const top = lin(PALETTE.skyTop);
+  const bottom = lin(PALETTE.skyBottom);
+  const sea = lin(PALETTE.sea);
+  const shallow = lin(PALETTE.water);
+  for (let i = 0; i + floats <= vertices.length; i += floats) {
+    const x = vertices[i]!;
+    const z = vertices[i + 2]!;
+    // Screen-vertical: far (top of the screen) is x + z < 0.
+    const g = smooth(-22, 16, x + z);
+    // Square-ish distance from the island's edge (the board is a square on the grid).
+    const d = Math.max(0, Math.hypot(Math.max(0, Math.abs(x) - r), Math.max(0, Math.abs(z) - r)));
+    const lagoon = 1 - smooth(0, 4.5, d);
+    const seaK = 1 - smooth(4, 14, d);
+    for (let c = 0; c < 3; c++) {
+      let v = top[c]! + (bottom[c]! - top[c]!) * g;
+      v += (sea[c]! - v) * seaK * 0.6;
+      v += (shallow[c]! - v) * lagoon * 0.8;
+      vertices[i + 8 + c] = v;
+    }
+    vertices[i + 11] = 1;
+  }
+}
 
 const LAMP = lin3(HEX.lamp, 1);
 /**
@@ -92,10 +140,16 @@ export class Terrain {
   private readonly iceTops: InstanceList;
   private readonly t = new Transform();
   private readonly pDry: InstanceParams = { tint: T.dry };
+  private readonly pDryAlt: InstanceParams = { tint: T.dryAlt };
   private readonly pWet: InstanceParams = { tint: T.wet };
   private readonly pIce: InstanceParams = { tint: T.ice, emissive: 0.06 };
   private readonly pSide: InstanceParams = { tint: T.side };
   private builtVersion = -1;
+  private readonly renderer: Renderer;
+  private seaMesh: Mesh | null = null;
+  private seaFor = -1;
+  /** Sparkle spots on the lagoon, world x, z (rebuilt with the sea for the board's size). */
+  private readonly sparks = new Float32Array(SPARKS * 3);
   /** Lamp lights, preallocated; `lampCount` are live this frame. */
   readonly lamps: PointLight[] = [];
   lampCount = 0;
@@ -106,6 +160,7 @@ export class Terrain {
     private readonly model: BoardModel,
     private readonly space: BoardSpace,
   ) {
+    this.renderer = renderer;
     const cap = 16 * 16;
     this.bodies = renderer.createInstanceList(a.cube, a.solid, cap);
     this.dryTops = renderer.createInstanceList(a.cube, a.solid, cap);
@@ -121,6 +176,25 @@ export class Terrain {
         layers: 1,
       });
     }
+  }
+
+  /** The sea plane for a board of half-size `r` (rebuilt only when the board's size changes). */
+  private sea(r: number): Mesh {
+    if (this.seaMesh && this.seaFor === r) return this.seaMesh;
+    this.seaMesh?.destroy();
+    const g = plane({ size: SEA_SIZE, segments: SEA_SEGS });
+    paintSea(g.vertices, g.layout.floats, r);
+    this.seaMesh = this.renderer.createMesh({ ...g, label: 'board-sea-plane' });
+    this.seaFor = r;
+    // Sparkles: scattered round the island, mostly on the near and side lagoon.
+    for (let i = 0; i < SPARKS; i++) {
+      const a = i * 2.399 + 0.7;
+      const d = r + 0.8 + ((i * 37) % 11) * 0.42;
+      this.sparks[i * 3] = Math.cos(a) * d;
+      this.sparks[i * 3 + 1] = Math.sin(a) * d;
+      this.sparks[i * 3 + 2] = (i * 0.618) % 1;
+    }
+    return this.seaMesh;
   }
 
   /** Rebuild the static lists if a tile changed since the last build. */
@@ -157,7 +231,8 @@ export class Terrain {
         } else if (tile.kind === 'ground' && tile.wet > 0) {
           this.wetTops.set(this.wetTops.count, t, this.pWet);
         } else {
-          this.dryTops.set(this.dryTops.count, t, this.pDry);
+          // A checker of two greens: the grid reads without lines.
+          this.dryTops.set(this.dryTops.count, t, (x + y) % 2 === 0 ? this.pDry : this.pDryAlt);
         }
       }
     }
@@ -176,12 +251,34 @@ export class Terrain {
     f.list(this.wetTops);
     f.list(this.iceTops);
 
-    // The black sea, and one fog sheet lying on it so the columns fade into the dark. One sheet,
-    // not a stack: each is a full-screen blended layer (three cost ~1 ms GPU at phone size).
+    // The lagoon and the twilight backdrop: one vertex-coloured plane, no fog sheet (a blended
+    // full-screen layer cost ~0.3 ms GPU at phone size), and a few twinkling sparkles.
     d.receiveShadow = false;
     d.layers = WATER_LAYER;
-    d.mesh(a.quad, a.sea, 0, SEA_Y, 0, 80, 1, 80, 0, T.sea, 1, 0, false);
-    d.mesh(a.quad, a.ghost, 0, SEA_Y + 0.5, 0, 80, 1, 80, 0, T.fog, 1, 0, false);
+    const half = Math.max(this.space.w, this.space.h) / 2;
+    d.mesh(this.sea(half), a.sea, 0, SEA_Y, 0, 1, 1, 1, 0, T.sea, 1, 0, false);
+    const sp = this.sparks;
+    for (let i = 0; i < SPARKS; i++) {
+      const tw = Math.sin(time * 2.2 + sp[i * 3 + 2]! * 6.283);
+      if (tw < 0.35) continue;
+      const k = (tw - 0.35) / 0.65;
+      const s = 0.04 + 0.06 * k;
+      d.mesh(
+        a.quad,
+        a.mark,
+        sp[i * 3]!,
+        SEA_Y + 0.02,
+        sp[i * 3 + 1]!,
+        s,
+        1,
+        s,
+        Math.PI / 4,
+        T.sparkle,
+        0.8 * k,
+        0.9 * k,
+        false,
+      );
+    }
     d.layers = 1;
     d.receiveShadow = true;
 
@@ -493,6 +590,7 @@ export class Terrain {
   }
 
   destroy(): void {
+    this.seaMesh?.destroy();
     this.bodies.destroy();
     this.dryTops.destroy();
     this.wetTops.destroy();

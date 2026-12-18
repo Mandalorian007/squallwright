@@ -60,9 +60,9 @@ const REGIONS = {
 
 describe('the new regions (D-013)', () => {
   for (const [id, want] of Object.entries(REGIONS)) {
-    test(`${id}: 2 battles from a pool of 5, a boss map and the R-9.6 deck`, () => {
+    test(`${id}: 1 battle (D-032) from a pool of 5, a boss map and the R-9.6 deck`, () => {
       const r = content.regions[id]!;
-      expect(r).toMatchObject({ order: 'free', battles: 2, bossMap: want.boss });
+      expect(r).toMatchObject({ order: 'free', battles: 1, bossMap: want.boss });
       expect(r.mapPool).toEqual(want.pool);
       expect(Object.fromEntries(r.deck.map((d) => [d.kind, d.count]))).toEqual(want.deck);
       for (const mid of r.mapPool) expect(map(mid)).toMatchObject({ region: id, kind: 'battle' });
@@ -237,7 +237,7 @@ describe('the run route: three free regions, then the Bay', () => {
     expect(free.sort()).toEqual(['gale-cliffs', 'reedwater', 'rime-fens']);
     for (const id of free) {
       const r = content.regions[id]!;
-      expect(r.battles, id).toBe(2);
+      expect(r.battles, id).toBe(1); // D-032: 7 fights in a run
       expect(map(r.bossMap), id).toMatchObject({ region: id, kind: 'boss' });
     }
     const finals = Object.values(content.maps).filter((m) => m.kind === 'final');
@@ -292,7 +292,7 @@ describe('the run route: three free regions, then the Bay', () => {
     const end = playRun(rules, WINNING_SEED);
     expect(end.run!.stage).toBe('won');
     expect(end.run!.regionsDone).toEqual(expect.arrayContaining([...free, 'drowned-bay']));
-    expect(end.run!.totals.battlesWon).toBe(10);
+    expect(end.run!.totals.battlesWon).toBe(7);
   }, 10_000);
 });
 

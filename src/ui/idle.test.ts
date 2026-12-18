@@ -31,7 +31,7 @@ describe('the idle nudge', () => {
   it('says to act while a wright can, and to end the turn when none can', () => {
     const act = idleLine({ units: [unit({ acted: true }), unit({})] });
     expect(act.part).toBe('wrights');
-    expect(act.text).toMatch(/^Tap a wright/);
+    expect(act.text).toMatch(/^Tap a hero/);
     const end = idleLine({ units: [unit({ acted: true }), unit({ frozen: true })] });
     expect(end.part).toBe('endTurn');
     expect(end.text).toMatch(/End turn/);
@@ -40,7 +40,7 @@ describe('the idle nudge', () => {
   });
 
   it('reads Click for a mouse', () => {
-    expect(idleLine({ units: [unit({})] }, true).text).toMatch(/^Click a wright/);
+    expect(idleLine({ units: [unit({})] }, true).text).toMatch(/^Click a hero/);
     expect(idleLine({ units: [] }, true).text).toMatch(/Click End turn/);
   });
 });

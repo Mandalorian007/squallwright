@@ -167,7 +167,7 @@ function ensureStyles(doc: Document): void {
 }
 
 /** Typed OM handles, where the browser has them: a move then allocates no string. */
-interface Typed {
+export interface Typed {
   x: { value: number };
   y: { value: number };
   value: unknown;
@@ -532,7 +532,7 @@ function flag(d: DOMStringMap, name: string, on: boolean): void {
 }
 
 /** The plate's transform as Typed OM objects to mutate, or null where there is no Typed OM. */
-function typedOf(el: HTMLElement): Typed | null {
+export function typedOf(el: HTMLElement): Typed | null {
   const g = globalThis as unknown as {
     CSS?: { px?(n: number): { value: number }; percent?(n: number): unknown };
     CSSTranslate?: new (x: unknown, y: unknown) => unknown;

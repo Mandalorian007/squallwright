@@ -370,7 +370,7 @@ describe('battle-model: the command flow (input2)', () => {
     expect(helpLine({ ...base, cue: end, live: false }).text).toBe(end.text);
     // A miss and a waiting rewind come first.
     expect(helpLine({ ...base, cue: note, fresh: true, note: 'No.' }).text).toBe('No.');
-    expect(helpLine({ ...base, rewind: true }).text).toMatch(/^Tap Rewind turn again/);
+    expect(helpLine({ ...base, rewind: true }).text).toMatch(/^Tap Restart turn again/);
     expect(helpLine({ ...base, cue: note, hint: null, deploy: 'Swap.' }).text).toBe('Swap.');
   });
 
@@ -655,7 +655,7 @@ describe('rules, bot and the event shadow', () => {
 });
 
 describe('flow', () => {
-  it('a new run opens on the region map; its first battle is a Reedwater battle 1 of 3', () => {
+  it('a new run opens on the region map; its first battle is a Reedwater battle 1 of 2', () => {
     const fresh = newRunState(rules, 'x');
     expect(fresh.run!.stage).toBe('chooseRegion');
     expect(sceneFor(fresh)).toBe('run');
@@ -664,7 +664,7 @@ describe('flow', () => {
     expect(s.run!.region).toBe('reedwater');
     expect(sceneFor(s)).toBe('battle');
     expect(content.regions.reedwater!.mapPool).toContain(s.battle!.mapId);
-    expect(runLabel(content, s)).toBe('The Reedwater, battle 1 of 3');
+    expect(runLabel(content, s)).toBe('The Reedwater, battle 1 of 2');
   });
 
   it("the tutorial teaches the run's first battle, whatever map it drew", () => {

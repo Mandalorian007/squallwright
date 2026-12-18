@@ -472,6 +472,25 @@ export function createFxLayer(
     const y = floor(e.at);
     const k = big ? 2 : 1;
     if (e.side === 'drowned') {
+      // Juice (D-032): a burst of lamp-gold sparks flies up off the kill, like a coin pop.
+      for (let i = 0; i < n(16 * k, 6); i++) {
+        const a = (i / 16) * Math.PI * 2;
+        spec.reset().at(x, y + 0.45, z);
+        spec.vel(
+          Math.cos(a) * jit.range(1.2, 2.2) * k,
+          jit.range(2.2, 3.6),
+          Math.sin(a) * jit.range(1.2, 2.2) * k,
+        );
+        spec.color(i % 3 === 0 ? C.bone : C.lamp, 1);
+        spec.life = jit.range(0.45, 0.7);
+        spec.size = 0.06;
+        spec.size1 = 0.01;
+        spec.stretch = 0.04;
+        spec.drag = 2.5;
+        spec.grav = 6;
+        spec.glow = true;
+        particles.emit();
+      }
       // Dissolve to brine: shell and body slump and spread into the water, the eyes go out.
       for (let i = 0; i < n(18 * k, 6); i++) {
         spec

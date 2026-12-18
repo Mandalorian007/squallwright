@@ -1,33 +1,33 @@
 /**
- * The diorama's colours: the design palette (game/palette.ts) plus the supporting renderer
- * colours docs/design.md lists for the prototype renderer, graded darker for the night board
- * (D-010: dark wet slate, desaturated moss, a black sea; lamps and lightning carry the light).
+ * The diorama's colours (D-032, "Storm Carnival"): the design palette (game/palette.ts) plus the
+ * few supporting renderer colours. A bright twilight toy board: saturated grass on warm earth
+ * blocks, cream houses under red roofs, a lit teal sea under an indigo sky.
  *
  * Every colour is held as linear RGB(A), the space the standard material's tints take. Glow is
- * HDR emissive: bloom's threshold is 1.0 and only the three lights (lamp, charge, signal) and
- * rime are allowed over it. Everything else stays below.
+ * HDR emissive: bloom's threshold is 1.0, and only the actors (the heroes' kit, the threats,
+ * the house lamps) are allowed over it. Scenery stays below.
  */
 import { PALETTE } from '../game/palette';
 
-/** The design's supporting renderer colours (docs/design.md, "Palette"). */
+/** The supporting renderer colours (names kept from the night board; values are D-032's). */
 export const SUPPORT = {
-  sideRight: '#1f2a2b',
-  sideLeft: '#283536',
-  mossHi: '#6f8c64',
-  wet: '#46624f',
-  ice: '#c4e6f3',
+  sideRight: PALETTE.earthDark,
+  sideLeft: PALETTE.earth,
+  mossHi: PALETTE.grass,
+  wet: '#5f9a7a',
+  ice: PALETTE.ice,
   drownedBody: '#22302f',
   drownedEye: '#86f5e8',
   gale: '#d3efe4',
-  roof: '#46525c',
+  roof: PALETTE.roof,
   outline: '#091213',
 } as const;
 
-/** The wrights' own colours (docs/design.md, "The last three wrights"). */
+/** The wrights' own colours: the heroes' (D-032). */
 export const WRIGHT_HEX = {
-  wren: '#f2d98c',
-  osric: '#cfeee2',
-  hesper: '#a8e1ff',
+  wren: PALETTE.wren,
+  osric: PALETTE.osric,
+  hesper: PALETTE.hesper,
 } as const;
 
 export const HEX = { ...PALETTE, ...SUPPORT } as const;
