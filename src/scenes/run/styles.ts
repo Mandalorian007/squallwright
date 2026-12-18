@@ -520,6 +520,9 @@ const CSS = `
 .sw-run__hero .sw-face__hat { fill: #3b4a80; stroke: #141a2e; stroke-width: 1.5; stroke-linejoin: round; }
 .sw-run__hero .sw-face__band { fill: var(--sc-hero); stroke: #141a2e; stroke-width: 1.2; }
 .sw-run__hero .sw-face__mark { fill: #ffc83d; stroke: #141a2e; stroke-width: 1.2; stroke-linejoin: round; }
+/* The Stormwatch end line sits under the stats now (polish4), not in the foot's row: there it was
+   flex 1 1 auto, which in this column grew it down past a landscape phone's height. */
+.sw-run__center > .sw-disc-end { flex: 0 0 auto; justify-content: center; max-width: min(100%, 560px); }
 .sw-run [data-after], .sw-run[data-screen="won"] .sw-run__foot { transition: opacity 450ms ease-out; }
 .sw-run[data-beat] [data-after], .sw-run[data-beat] .sw-run__foot { opacity: 0; pointer-events: none; }
 
@@ -609,6 +612,10 @@ const CARNIVAL_RUN = `
 @media (max-height: 460px) {
   /* No room for the portraits on a landscape phone: the beat keeps its confetti and its pause. */
   .sw-run__heroes { display: none; }
+  .sw-run__center--win { gap: 4px; }
+  /* With the Stormwatch line under the stats, the won page's second epilogue paragraph has no room
+     on a landscape phone (17 px over at 844x390): the first one carries it. */
+  .sw-run__center:has(> .sw-disc-end) .sw-run__epilogue ~ .sw-run__epilogue { display: none; }
   .sw-run__center--win { padding-bottom: 0; }
   .sw-run__win { gap: 4px; padding: 6px 16px 8px; width: min(100%, 760px); }
   .sw-run__win .sw-run__h { font-size: 24px; }

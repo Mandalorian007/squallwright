@@ -322,8 +322,13 @@ for (const vp of VIEWPORTS) {
       await expect(toast).toHaveCount(0);
       expect(await tapTargets(page)).toEqual([]);
       expect(await inView(page, '[data-testid="discord-end"]')).toBe(true);
+      // polish4: the end line sits under the stats (inside run-lost), clear of them and the foot.
       expect(
-        await overlaps(page, '[data-testid="discord-end"]', ['[data-testid="run-lost"]']),
+        await overlaps(page, '[data-testid="discord-end"]', [
+          '[data-testid="run-totals"]',
+          '[data-testid="run-stars"]',
+          '.sw-run__foot',
+        ]),
       ).toEqual([]);
       await shot(page, `${dir}/run-lost-linked`);
       // Said on the card: not again as a toast on the next calm screen.
