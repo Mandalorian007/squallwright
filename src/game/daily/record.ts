@@ -13,6 +13,7 @@
 
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { BattleResult, BattleState } from '../../rules/types';
+import { starsFor } from '../casual';
 import { addDays, dayIndex, isDateKey } from './date';
 import type { DailySetup } from './setup';
 
@@ -32,6 +33,16 @@ export interface DailyResult {
   wrightsDown: number;
   /** Glass lost on each turn played, turn 1 first. */
   turnLoss: number[];
+  /** D-032: stars earned (0 on a loss; 1-3 by houses hit on a win). Absent on older records. */
+  stars?: 0 | 1 | 2 | 3;
+}
+
+/** A result's stars (D-032), worked out from its houses for a record from before stars. */
+export function starsOfResult(
+  r: Pick<DailyResult, 'won' | 'houses' | 'housesSaved' | 'stars'>,
+): 0 | 1 | 2 | 3 {
+  if (r.stars !== undefined) return r.stars;
+  return r.won ? starsFor(r.houses - r.housesSaved) : 0;
 }
 
 /** One date in the record. */
@@ -118,12 +129,20 @@ export function dailyResult(
     kills: battle.stats.kills,
     wrightsDown: battle.stats.wrightsDown,
     turnLoss: loss,
+    stars: r.outcome === 'won' ? starsFor(battle.stats.housesHit) : 0,
   };
 }
 
-/** True if `a` beats `b`: a win, then more glass, more houses, fewer wrights down, more turns. */
+/** True if `a` beats `b`: a win, then more stars, then more glass, more houses, fewer wrights down, more turns. */
 export function isBetter(a: DailyResult, b: DailyResult): boolean {
-  const key = (r: DailyResult) => [r.won ? 1 : 0, r.glass, r.housesSaved, -r.wrightsDown, r.turns];
+  const key = (r: DailyResult) => [
+    r.won ? 1 : 0,
+    starsOfResult(r),
+    r.glass,
+    r.housesSaved,
+    -r.wrightsDown,
+    r.turns,
+  ];
   const ka = key(a);
   const kb = key(b);
   for (let i = 0; i < ka.length; i++) {

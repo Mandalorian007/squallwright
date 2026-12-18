@@ -1,7 +1,13 @@
 /**
- * The palette (docs/design.md, D-002), as CSS hex. Every lane draws from these; a colour not
- * here is a question for the PM, not a new constant. Three lights only: lamp, charge and signal
- * may glow; nothing else does. Signal is enemy intent only.
+ * The palette (docs/vision-casual.md "Look", D-032: "Storm Carnival"), as CSS hex. Every lane
+ * draws from these; a colour not here is a question for the PM, not a new constant.
+ *
+ * The law (D-032, retiring "three lights only"): glow and saturation are for what you act on or
+ * must react to: the heroes, threats, houses and the primary button. Scenery stays calmer than
+ * the actors. The heroes and the Drowned never share a hue. palette.test.ts holds all of it.
+ *
+ * The first block is the UI's (and the old night board's) names, kept so the HUD lanes keep
+ * compiling while they re-skin; the second is the bright twilight diorama.
  */
 export const PALETTE = {
   deepSea: '#0c1819',
@@ -15,13 +21,43 @@ export const PALETTE = {
   signal: '#ff6a2b',
   rime: '#a8e1ff',
   outline: '#091213',
-  // The wrights' identity colours, for HUD cards, stripes and markers. Material, never light:
-  // each is darker and duller than the lamp, charge, signal and rime glows it sits beside
-  // (palette.test.ts holds them apart). Wren: mustard oilskin. Osric: weathered sailcloth.
-  // Hesper: her slate-blue cloak. Never use them for a glow, a bloom or emissive.
-  wren: '#b99a56',
-  osric: '#98b8a8',
-  hesper: '#809dbe',
+  // The heroes' colours (D-032): the loudest things on screen, on the meshes, their base rings
+  // and their HUD buttons. Far apart in hue and in lightness, so they survive colour blindness.
+  wren: '#ffcf33',
+  osric: '#38d39f',
+  hesper: '#5ab8ff',
+
+  // ── The bright twilight toy diorama (world lane) ─────────────────────────────────────────
+  /** The backdrop: a twilight indigo at the top of the screen to a lit periwinkle below. */
+  skyTop: '#2b3f7a',
+  skyBottom: '#5a6fb8',
+  /** The open sea round the island: a bright, shallow teal. */
+  sea: '#2a8fb0',
+  /** Saturated grass on the land tops, and its checker partner (a grid without lines). */
+  grass: '#7fb26e',
+  grassAlt: '#76aa66',
+  /** Warm earth on the block sides, light face and shade face: a toy board. */
+  earth: '#8a6a4a',
+  earthDark: '#6e5238',
+  /** Water tiles: clearly not land. */
+  water: '#3fb6d8',
+  ice: '#d6f3ff',
+  /** The houses: cream walls under red roofs. Precious, readable, "protect me". */
+  wall: '#fff4dc',
+  roof: '#d9534f',
+  /** Hills and rocks: a warm grey stone, calmer than everything that acts. */
+  stone: '#a59a8c',
+  /** The Drowned: murky teal and violet, never a hero's hue. */
+  drowned: '#2f6b66',
+  drownedViolet: '#6a4c93',
+  /** Friendly marks, threat, reward and safe (UI and overlays). */
+  friendly: '#3aa0ff',
+  threat: '#ff4d3a',
+  gold: '#ffc83d',
+  heal: '#4fd18b',
+  /** The navy UI panel and the dark outline on UI and units. */
+  panel: '#1f2a44',
+  ink: '#141a2e',
 } as const;
 
 /** The three wright identity colours, by wright id. */
@@ -30,6 +66,21 @@ export const WRIGHT_PALETTE = {
   osric: PALETTE.osric,
   hesper: PALETTE.hesper,
 } as const;
+
+/** The scenery the actors must outshine (palette law, D-032). */
+export const SCENERY = [
+  PALETTE.grass,
+  PALETTE.grassAlt,
+  PALETTE.earth,
+  PALETTE.earthDark,
+  PALETTE.stone,
+  PALETTE.sea,
+  PALETTE.skyTop,
+  PALETTE.skyBottom,
+] as const;
+
+/** The Drowned's body colours (palette law: never a hero's hue). */
+export const DROWNED_PALETTE = [PALETTE.drowned, PALETTE.drownedViolet] as const;
 
 export type PaletteName = keyof typeof PALETTE;
 

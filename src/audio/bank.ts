@@ -1263,8 +1263,104 @@ const music = {
 } satisfies Record<string, SoundDef>;
 
 /** Every sound in the game, by name. */
+// ------------------------------------------------------------------------------- stings
+// Juice (D-032): short, bright, celebratory. Everything in D major so they sit on the score.
+
+const stings = {
+  /** A kill: a punchy thump under a bright two-note pop (D6 to A6). */
+  'sting.kill': sfx(
+    oneShot(
+      [
+        tone('sine', 160, hit(0.16), { freqEnd: 55, glide: 0.1, gain: 0.9 }),
+        noise('white', 171, hit(0.04), { filter: hp(2500), gain: 0.35 }),
+        bell(hz(86), 0.35, { ratio: 2, index: 1.2, gain: 0.45 }),
+        ...at(0.07, [bell(hz(93), 0.45, { ratio: 2, index: 0.9, gain: 0.45 })]),
+      ],
+      0.6,
+    ),
+    0,
+    3,
+  ),
+  /** A combo: a fast rising run of three bells and a sparkle. */
+  'sting.combo': sfx(
+    oneShot(
+      [
+        ...[81, 86, 90, 93].map((m, i) =>
+          bell(hz(m), 0.4, {
+            ratio: 2,
+            index: 1,
+            gain: 0.4,
+            start: i * 0.06,
+            pan: (i - 1.5) * 0.25,
+          }),
+        ),
+        noise('white', 172, swell(0.2, 0.3), { filter: hp(5000), gain: 0.25, start: 0.18 }),
+      ],
+      0.6,
+    ),
+    0,
+    2,
+  ),
+  /** A house saved: a warm, rising major third, like a lamp lit again. */
+  'sting.saved': sfx(
+    oneShot(
+      [
+        bell(hz(74), 0.6, { ratio: 3, index: 0.8, gain: 0.45 }),
+        ...at(0.1, [bell(hz(78), 0.6, { ratio: 3, index: 0.7, gain: 0.45 })]),
+        ...at(0.2, [bell(hz(81), 0.8, { ratio: 2, index: 0.6, gain: 0.45 })]),
+      ],
+      0.55,
+    ),
+    0,
+    3,
+  ),
+  /** One star stamped: a bright ding that rises a step per star (rate is set by the caller). */
+  'sting.star': sfx(
+    oneShot(
+      [
+        bell(hz(86), 0.7, { ratio: 3.5, index: 1.4, gain: 0.55 }),
+        tone('sine', hz(62), hit(0.12), { gain: 0.4 }),
+        noise('white', 173, hit(0.05), { filter: hp(4500), gain: 0.25 }),
+      ],
+      0.6,
+    ),
+    0,
+    3,
+  ),
+  /** Victory: a short ta-da, D major brass-ish chord on bells over a drum. */
+  'sting.win': sfx(
+    oneShot(
+      [
+        tone('sine', 90, hit(0.3), { freqEnd: 50, glide: 0.15, gain: 0.9 }),
+        ...[74, 78, 81].map((m) => bell(hz(m), 0.35, { ratio: 2, index: 1.1, gain: 0.35 })),
+        ...at(
+          0.18,
+          [74, 78, 81, 86].map((m) => bell(hz(m), 1.2, { ratio: 2, index: 0.9, gain: 0.38 })),
+        ),
+      ],
+      0.6,
+    ),
+    0,
+    1,
+  ),
+  /** A loss: soft rain and a gentle falling pair, not a defeat horn. */
+  'sting.rain': sfx(
+    oneShot(
+      [
+        noise('pink', 174, swell(0.4, 1.4), { filter: bp(2500, 0.8, 1200), gain: 0.4 }),
+        bell(hz(78), 0.9, { ratio: 2, index: 0.5, gain: 0.3, start: 0.1 }),
+        bell(hz(74), 1.2, { ratio: 2, index: 0.5, gain: 0.3, start: 0.45 }),
+      ],
+      0.5,
+    ),
+    1,
+    1,
+  ),
+} satisfies Record<string, SoundDef>;
+
 export const BANK: Readonly<Record<string, SoundDef>> = {
   ...ui,
+  ...stings,
   ...lightning,
   ...forces,
   ...damage,

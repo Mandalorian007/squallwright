@@ -18,6 +18,7 @@ import {
 import { onReducedMotion, prefersReducedMotion } from '../game/a11y';
 import type { SwCtx } from '../game/engine';
 import { onResize, safeInsets } from '../game/mobile';
+import { PALETTE } from '../game/palette';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import { hudKeepouts } from '../ui/layout';
@@ -26,6 +27,7 @@ import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
+import { Floaters } from './floaters';
 import { fitFrame, PITCH_MAX } from './frame';
 import { HealthPips } from './health';
 import { DIR_X, DIR_Y } from './intents';
@@ -33,6 +35,7 @@ import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
 import { Occlusion, previewTouched, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
 import { MARK_LAYER, Overlays } from './overlays';
+import { BoardBadges } from './overlays-dom';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
 import { BARE_SNAP_DEPTH, diamondDepth, SNAP_RADIUS, TapTargets } from './tap';
@@ -65,7 +68,10 @@ export interface BoardView extends RenderLayer {
   readonly busy: boolean;
 }
 
-/** The battle's post look (bloom for the three lights, ACES for hot lamps, a vignette). */
+/**
+ * The battle's post look (D-032): bloom for the actors' glows, ACES for hot lamps, a light
+ * indigo vignette (not a black one) and a little extra saturation for the toy colours.
+ */
 export function boardPost(): Partial<PostSettings> {
   return {
     bloom: {
@@ -86,17 +92,17 @@ export function boardPost(): Partial<PostSettings> {
     } as PostSettings['ao'],
     vignette: {
       enabled: true,
-      intensity: 0.55,
-      radius: 0.55,
-      softness: 0.65,
-      color: [0, 0.004, 0.005],
+      intensity: 0.3,
+      radius: 0.7,
+      softness: 0.7,
+      color: [0.012, 0.016, 0.06],
     } as PostSettings['vignette'],
     grade: {
       enabled: true,
       tonemap: 'aces',
-      exposure: 1.1,
-      saturation: 0.95,
-      contrast: 1.08,
+      exposure: 1.0,
+      saturation: 1.12,
+      contrast: 1.04,
     } as PostSettings['grade'],
   };
 }
@@ -112,7 +118,7 @@ const NEAREST_PX = 44;
  * at 62°; D-030c; 56 × 49 with the crop below). Steeper than ~62° the wrights read as discs
  * from above.
  */
-const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
+const PORTRAIT_PITCH_MAX = (68 * Math.PI) / 180;
 /**
  * Phone portrait's crop (D-030c-2): the land runs past the screen's sides until a tile is
  * PORTRAIT_TILE px across, but no further than the two side corner tiles' centres sitting on the
@@ -128,9 +134,10 @@ const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
 const boxMax = [0, 0, 0];
 
-const AMBIENT = lin3('#6f8f9e', 0.6);
-const MOON = lin3('#a9c2cc', 1.35);
-const CLEAR = lin(HEX.deepSea, 1, 0.32);
+/** D-032 lighting: a cool sky fill and a warm low key, a toy diorama at golden twilight. */
+const AMBIENT = lin3('#9db4ff', 0.7);
+const MOON = lin3('#ffe2b8', 1.7);
+const CLEAR = lin(PALETTE.skyTop, 1, 0.9);
 const FLASH_FILL = [0, 0, 0, 1];
 const MAX_UNIT_LIGHTS = 4;
 /** The shell's backbuffer cap (src/game/engine.ts `surface.maxDpr`). */
@@ -166,10 +173,16 @@ export function createRender(ctx: SwCtx): BoardView {
   // Reduced motion (a11y R4): the camera snaps to its goals and hit houses don't shake.
   const setMotion = (reduced: boolean): void => {
     cam.snap = reduced;
+    // Juice (juice lane): numbers stay, hop/bob/hit-stop/shake/sweeps go.
+    if (juiceRef) {
+      juiceRef.juice.reduced = reduced;
+      juiceRef.playback.reduced = reduced;
+    }
     terrain.motion = reduced ? 0 : 1;
     if (overlaysRef) overlaysRef.motion = reduced ? 0 : 1;
   };
   let overlaysRef: Overlays | null = null;
+  let juiceRef: { juice: Floaters; playback: Playback } | null = null;
   setMotion(prefersReducedMotion());
   const offMotion = onReducedMotion(setMotion);
   const units: UnitModels = createUnitModels(renderer);
@@ -361,6 +374,31 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.toScreen(headBox.cx, headBox.y1, headBox.cz, out);
     return true;
   });
+  // Juice (juice lane): damage numbers, callouts and turn ribbons, over the plates.
+  const juice = new Floaters(ctx.ui.layers.layout, (x, y, h, out) => {
+    if (model.w <= 0) return false;
+    const t = model.tile(Math.round(x), Math.round(y));
+    cam.toScreen(space.wx(x), (t ? topOf(t.kind) : 0) + h, space.wz(y), out);
+    return true;
+  });
+  juice.shakeTarget = canvas as unknown as HTMLElement;
+  playback.juice = juice;
+  playback.board = board;
+  juice.reduced = prefersReducedMotion();
+  playback.reduced = juice.reduced;
+  juiceRef = { juice, playback };
+
+  // D-032 (lane help): threat diamonds and outcome badges, crisp DOM over the board.
+  const boardBadges = new BoardBadges(ctx.ui.layers.layout);
+  const badgeAt = { px: 0, py: 0 };
+  const badgeProject = (x: number, y: number, h: number): { px: number; py: number } => {
+    const t = model.tile(x, y);
+    cam.toScreen(space.wx(x), (t ? topOf(t.kind) : 0) + h, space.wz(y), badgeAt);
+    return badgeAt;
+  };
+  /** D-032: wrights that have done everything this turn show a touch dimmer. */
+  let spent: ReadonlySet<string> = new Set();
+  const SPENT_ALPHA = 0.72;
 
   /** A unit faded for occlusion (it loses picks to what stands behind it). */
   const fadedUnit = (i: number): boolean => i < occl.unitFade.length && occl.unitFade[i]! > 0.5;
@@ -852,6 +890,7 @@ export function createRender(ctx: SwCtx): BoardView {
     update(dt: number): void {
       time += dt;
       playback.update(dt);
+      juice.update(dt);
       driveUnits(dt);
       cam.update(dt);
       const k = 1 - Math.exp(-14 * dt);
@@ -867,7 +906,8 @@ export function createRender(ctx: SwCtx): BoardView {
         for (let i = 0; i < model.units.length; i++) {
           const u = model.units[i]!;
           const f = on && i < occl.unitFade.length ? occl.unitFade[i]! : 0;
-          units.setFade(u.id, 1 - f * (1 - UNIT_FADE_ALPHA));
+          const a = 1 - f * (1 - UNIT_FADE_ALPHA);
+          units.setFade(u.id, spent.has(u.id) ? Math.min(a, SPENT_ALPHA) : a);
         }
       }
     },
@@ -893,6 +933,8 @@ export function createRender(ctx: SwCtx): BoardView {
         lightUnits();
         if (see < 0.5) units.render(frame);
         health.frame(model.units, plateRect, see >= 0.5);
+        juice.frame();
+        boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5);
       }
       drawer.frame = null;
     },
@@ -907,6 +949,8 @@ export function createRender(ctx: SwCtx): BoardView {
       // The picked wright never fades either (polish7): the one acting is never a ghost.
       occl.keepSelf = sel ? sel.unit : null;
       // Her plate names her, in her card's colour (readable1): the card and the unit match.
+      // The picked wright hops (juice lane).
+      if (sel && sel.unit !== health.picked) playback.hop(sel.unit);
       health.picked = sel ? sel.unit : null;
     },
 
@@ -926,6 +970,16 @@ export function createRender(ctx: SwCtx): BoardView {
 
     setSeeThrough(on: boolean): void {
       seeTo = on ? 1 : 0;
+    },
+
+    setReady(ready): void {
+      overlays.ready = ready;
+      const next = new Set<string>();
+      if (ready) {
+        for (const u of model.units)
+          if (u.side === 'wright' && !ready.includes(u.id)) next.add(u.id);
+      }
+      spent = next;
     },
 
     highlight(tiles, unit): void {
@@ -971,6 +1025,8 @@ export function createRender(ctx: SwCtx): BoardView {
       offResize();
       offMotion();
       health.dispose();
+      juice.dispose();
+      boardBadges.dispose();
       playback.cancel();
       units.destroy();
       terrain.destroy();

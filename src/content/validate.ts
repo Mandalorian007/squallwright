@@ -36,7 +36,7 @@ export const MAX_CUE_WORDS = 12;
 /** A tutorial cue's length: the help line holds about two short lines at 667×375. */
 export const MAX_CUE_CHARS = 75;
 /** "How to play": this many cards, each MAX_EFFECT characters at most. */
-export const HOWTO_CARDS = { min: 3, max: 5 } as const;
+export const HOWTO_CARDS = { min: 3, max: 7 } as const;
 /** A record page's length, in words, across its paragraphs (one phone screen). */
 export const RECORD_WORDS = { min: 40, max: 60 } as const;
 /** Longest record or epilogue paragraph, in characters. */
@@ -44,6 +44,8 @@ export const MAX_PARAGRAPH = 320;
 /** Result screen flavor: at least this many lines per kind, each at most MAX_FLAVOR characters. */
 export const MIN_FLAVOR = 6;
 export const MAX_FLAVOR = 48;
+/** Weather cut from play (D-032): no copy needed. */
+const CUT_WEATHER: ReadonlySet<string> = new Set(['fog', 'calm']);
 /** Result kinds with their own flavor lines. */
 export const RESULT_KINDS = ['clean', 'won', 'lost'] as const;
 /** Between-battle screens with headings. */
@@ -408,7 +410,9 @@ export function validateContent(raw: RawContent): ContentPack {
       c.copy(t.tip, `${p}.tip`);
     }
     const wt = c.obj(text.weather, 'text.weather') ?? {};
-    for (const k of WEATHER_KINDS) if (!(k in wt)) c.fail(`text.weather.${k}`, 'is missing');
+    // D-032: Fog and Calm are cut from play, so they need no words.
+    for (const k of WEATHER_KINDS)
+      if (!CUT_WEATHER.has(k) && !(k in wt)) c.fail(`text.weather.${k}`, 'is missing');
     for (const [k, v] of Object.entries(wt)) {
       const p = `text.weather.${k}`;
       c.oneOf(k, p, WEATHER_KINDS);

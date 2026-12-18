@@ -17,22 +17,29 @@ import type {
   UnitId,
 } from '../../rules/types';
 
-export type CueId =
+/**
+ * The five cues that teach the casual rules (D-032): pick a hero, move, use an ability, read the
+ * Drowned's attacks, end the turn. Hint and Undo are named once each, inside them.
+ */
+export type LiveCueId = 'select' | 'move' | 'ability' | 'intents' | 'endTurn';
+
+/**
+ * Cues cut by D-032 (deploy is automatic, the rest is taught by the board and the how-to). The
+ * ids stay so callers that map words onto cue ids keep compiling; none of them ever fires.
+ */
+export type RetiredCueId =
   | 'deploy'
-  | 'intents'
   | 'glass'
   | 'almanac'
   | 'spawns'
-  | 'select'
-  | 'move'
-  | 'ability'
   | 'preview'
   | 'push'
   | 'chain'
   | 'friendlyFire'
-  | 'endTurn'
   | 'blocked'
   | 'forecast';
+
+export type CueId = LiveCueId | RetiredCueId;
 
 export type HudPart = 'almanac' | 'glass' | 'endTurn' | 'abilities' | 'forecast';
 
@@ -72,28 +79,16 @@ export interface Moment {
   ui: TutorialUi;
 }
 
-export const CUE_TEXT: Record<CueId, string> = {
-  deploy: 'Your wrights start on the lit tiles. Swap them if you like, then tap Begin.',
-  intents: 'Orange shows where each Drowned will strike after your move. Every hit is shown first.',
-  glass: 'Each house hit drops the storm-glass by one. The glass is your health for the whole run.',
-  almanac: 'The Almanac shows the weather coming. It hits everyone, before the Drowned act.',
-  spawns:
-    'New Drowned rise on the marked tiles at the end of the turn. A wright on a mark blocks it, for 1 HP.',
-  select: 'Tap a wright to choose them.',
-  move: 'Tap a lit tile to move there. You can take a move back until that wright acts.',
-  ability:
-    'Pick an ability, then tap a target to see what it will do. Each wright acts once a turn.',
-  preview: 'This is exactly what will happen. Tap the same tile again to do it.',
-  push: 'Gust hits the first for 1, then pushes; chasms sink Drowned.',
-  chain: 'Lightning runs through water and wet ground, and hits everyone on it, your wrights too.',
-  friendlyFire: "Careful: this hurts your own wright. The weather doesn't pick sides.",
-  endTurn: 'Done? End the turn. The weather strikes first, then the Drowned.',
-  blocked: 'A wright stood on the mark, so nothing rose there.',
-  forecast: 'The forecast under End turn shows what the Drowned will do if you stop now.',
+export const CUE_TEXT: Record<LiveCueId, string> = {
+  select: 'Tap a hero to pick them.',
+  move: 'Tap a lit tile to move; Undo takes back anything.',
+  ability: 'Tap an ability, then a target, then tap again to do it.',
+  intents: 'Red badges show where the Drowned will strike, so guard the houses.',
+  endTurn: "Tap End turn when you're done, or Hint if you're stuck.",
 };
 
 export interface CueDef {
-  id: CueId;
+  id: LiveCueId;
   dismiss: TutorialCue['dismiss'];
   /**
    * `state`: about how the board is now. Re-checked when it reaches the front of the queue and
@@ -157,9 +152,6 @@ const threats = (b: BattleState) =>
     .filter((u) => u.side === 'drowned' && u.intent)
     .map((u) => ({ unit: u, tiles: intentTiles(b, u) }));
 
-const housesThreatened = (b: BattleState): Coord[] =>
-  uniq(threats(b).flatMap((t) => t.tiles.filter((c) => tileKind(b, c.x, c.y) === 'house')));
-
 /** The tiles a weather card touches. */
 export function cardTiles(b: BattleState, card: AlmanacCard): Coord[] {
   if (card.kind === 'squall') return card.marks.map((c) => ({ x: c.x, y: c.y }));
@@ -171,77 +163,9 @@ export function cardTiles(b: BattleState, card: AlmanacCard): Coord[] {
   return out;
 }
 
-/** The events a cue may read: what just happened, plus what the preview on screen shows. */
-const seenEvents = (m: Moment): readonly GameEvent[] =>
-  m.ui.preview ? [...m.events, ...m.ui.preview.events] : m.events;
-
-const pushTiles = (events: readonly GameEvent[]): Coord[] =>
-  uniq(events.flatMap((e) => (e.type === 'push' ? [e.from, e.to] : [])));
-const chainTiles = (events: readonly GameEvent[]): Coord[] =>
-  uniq(events.flatMap((e) => (e.type === 'chain' ? [e.from, e.to] : [])));
-const isForcedPush = (e: GameEvent) =>
-  e.type === 'push' && (e.cause === 'gust' || e.cause === 'draft' || e.cause === 'crosswind');
-
-/** An action preview (an ability aimed), as opposed to a move hover. */
-const abilityPreview = (m: Moment): Preview | null =>
-  m.ui.preview && m.ui.selection.ability ? m.ui.preview : null;
-
 // ---- The cues, in teaching order ----
 
 export const CUES: readonly CueDef[] = [
-  {
-    id: 'deploy',
-    dismiss: 'onAction',
-    kind: 'state',
-    when: (m) => m.battle.phase === 'deploy',
-    done: (m) => m.battle.phase !== 'deploy',
-    highlight: (m) => ({ tiles: m.battle.deploy.map((c) => ({ x: c.x, y: c.y })) }),
-  },
-  {
-    id: 'intents',
-    dismiss: 'onTap',
-    kind: 'state',
-    when: (m) => isPlayer(m) && threats(m.battle).length > 0,
-    highlight: (m) => {
-      const ts = threats(m.battle);
-      const onHouse = ts.find((t) => t.tiles.some((c) => tileKind(m.battle, c.x, c.y) === 'house'));
-      return { unit: (onHouse ?? ts[0])?.unit.id, tiles: uniq(ts.flatMap((t) => t.tiles)) };
-    },
-  },
-  {
-    id: 'glass',
-    dismiss: 'onTap',
-    kind: 'state',
-    when: (m) =>
-      has(m.events, 'houseHit') ||
-      (isPlayer(m) &&
-        (housesThreatened(m.battle).length > 0 || (m.ui.preview?.summary.housesHit ?? 0) > 0)),
-    highlight: (m) => {
-      const hit = m.events.flatMap((e) => (e.type === 'houseHit' ? [e.at] : []));
-      const tiles = hit.length ? uniq(hit) : housesThreatened(m.battle);
-      return { hudPart: 'glass', ...(tiles.length ? { tiles } : {}) };
-    },
-  },
-  {
-    id: 'almanac',
-    dismiss: 'onTap',
-    kind: 'state',
-    when: (m) => isPlayer(m) && m.battle.almanac.current !== null,
-    highlight: (m) => {
-      const card = m.battle.almanac.current;
-      const tiles = card ? cardTiles(m.battle, card) : [];
-      return { hudPart: 'almanac', ...(tiles.length ? { tiles } : {}) };
-    },
-  },
-  {
-    id: 'spawns',
-    dismiss: 'onTap',
-    kind: 'state',
-    when: (m) => isPlayer(m) && m.battle.spawns.some((s) => !s.hidden),
-    highlight: (m) => ({
-      tiles: m.battle.spawns.filter((s) => !s.hidden).map((s) => ({ x: s.x, y: s.y })),
-    }),
-  },
   {
     id: 'select',
     dismiss: 'onAction',
@@ -263,7 +187,7 @@ export const CUES: readonly CueDef[] = [
     kind: 'state',
     when: (m) => {
       const u = selectedWright(m);
-      return isPlayer(m) && !!u && !u.moved && !u.acted && m.ui.selection.ability === null;
+      return isPlayer(m) && !!u && !u.moved && m.ui.selection.ability === null;
     },
     done: (m, cue) => has(m.events, 'move') || m.ui.selection.ability !== null || switched(m, cue),
     learned: (m) => has(m.events, 'move'),
@@ -276,63 +200,33 @@ export const CUES: readonly CueDef[] = [
     id: 'ability',
     dismiss: 'onAction',
     kind: 'state',
+    // After a move, or once an ability is chosen (the scene picks a lone one itself): aim it,
+    // then tap the target again. The line stays up through the preview, until the ability lands.
     when: (m) => {
       const u = selectedWright(m);
-      // After a move, or once an ability is chosen (the scene picks a lone one itself): aim it.
-      return (
-        isPlayer(m) &&
-        !!u &&
-        !u.acted &&
-        (u.moved || m.ui.selection.ability !== null) &&
-        m.ui.preview === null
-      );
+      return isPlayer(m) && !!u && !u.acted && (u.moved || m.ui.selection.ability !== null);
     },
-    done: (m, cue) => m.ui.preview !== null || has(m.events, 'cast') || switched(m, cue),
-    learned: (m) => abilityPreview(m) !== null || has(m.events, 'cast'),
+    done: (m, cue) => has(m.events, 'cast') || switched(m, cue),
+    learned: (m) => has(m.events, 'cast'),
     highlight: (m) => {
       const u = selectedWright(m);
       return { hudPart: 'abilities', ...(u ? { unit: u.id } : {}) };
     },
   },
   {
-    id: 'preview',
-    dismiss: 'onAction',
+    id: 'intents',
+    dismiss: 'onTap',
     kind: 'state',
-    when: (m) => isPlayer(m) && abilityPreview(m) !== null,
-    done: (m) => m.events.length > 0 || abilityPreview(m) === null,
-  },
-  {
-    id: 'push',
-    dismiss: 'onTap',
-    kind: 'event',
-    when: (m) => seenEvents(m).some(isForcedPush),
+    // Once the player has done something (or on turn 2): the attacks are the lesson, but a
+    // first-timer learns faster with a hero already in hand.
+    when: (m) =>
+      isPlayer(m) &&
+      threats(m.battle).length > 0 &&
+      (m.battle.turn >= 2 || wrights(m.battle).some((u) => u.acted)),
     highlight: (m) => {
-      const tiles = pushTiles(seenEvents(m).filter(isForcedPush));
-      return tiles.length ? { tiles } : undefined;
-    },
-  },
-  {
-    id: 'chain',
-    dismiss: 'onTap',
-    kind: 'event',
-    when: (m) => has(seenEvents(m), 'chain'),
-    highlight: (m) => {
-      const tiles = chainTiles(seenEvents(m));
-      return tiles.length ? { tiles } : undefined;
-    },
-  },
-  {
-    id: 'friendlyFire',
-    dismiss: 'onTap',
-    kind: 'event',
-    when: (m) => (abilityPreview(m)?.summary.wrightDamage ?? 0) > 0,
-    highlight: (m) => {
-      const p = abilityPreview(m);
-      const side = new Map(m.battle.units.map((u) => [u.id, u.side]));
-      const hurt = (p?.events ?? []).find(
-        (e) => e.type === 'damage' && side.get(e.unit) === 'wright',
-      );
-      return hurt?.type === 'damage' ? { unit: hurt.unit, tiles: [hurt.at] } : undefined;
+      const ts = threats(m.battle);
+      const onHouse = ts.find((t) => t.tiles.some((c) => tileKind(m.battle, c.x, c.y) === 'house'));
+      return { unit: (onHouse ?? ts[0])?.unit.id, tiles: uniq(ts.flatMap((t) => t.tiles)) };
     },
   },
   {
@@ -354,22 +248,5 @@ export const CUES: readonly CueDef[] = [
     done: (m) => stepped(m.events, 'weather') || m.battle.phase !== 'player',
     learned: (m) => stepped(m.events, 'weather'),
     highlight: () => ({ hudPart: 'endTurn' }),
-  },
-  {
-    id: 'blocked',
-    dismiss: 'onTap',
-    kind: 'event',
-    when: (m) => has(m.events, 'spawnBlocked'),
-    highlight: (m) => {
-      const e = m.events.find((x) => x.type === 'spawnBlocked');
-      return e?.type === 'spawnBlocked' ? { unit: e.by, tiles: [e.at] } : undefined;
-    },
-  },
-  {
-    id: 'forecast',
-    dismiss: 'onTap',
-    kind: 'state',
-    when: (m) => isPlayer(m) && m.battle.turn >= 2,
-    highlight: () => ({ hudPart: 'forecast' }),
   },
 ];

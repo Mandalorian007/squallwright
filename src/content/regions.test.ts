@@ -60,7 +60,7 @@ const REGIONS = {
 
 describe('the new regions (D-013)', () => {
   for (const [id, want] of Object.entries(REGIONS)) {
-    test(`${id}: 1 battle from a pool of 5, a boss map and a three-card deck (D-032)`, () => {
+    test(`${id}: 1 battle (D-032) from a pool of 5, a boss map and a three-card deck`, () => {
       const r = content.regions[id]!;
       expect(r).toMatchObject({ order: 'free', battles: 1, bossMap: want.boss });
       expect(r.mapPool).toEqual(want.pool);
@@ -238,7 +238,7 @@ describe('the run route: three free regions, then the Bay', () => {
     expect(free.sort()).toEqual(['gale-cliffs', 'reedwater', 'rime-fens']);
     for (const id of free) {
       const r = content.regions[id]!;
-      expect(r.battles, id).toBe(1);
+      expect(r.battles, id).toBe(1); // D-032: 7 fights in a run
       expect(map(r.bossMap), id).toMatchObject({ region: id, kind: 'boss' });
     }
     const finals = Object.values(content.maps).filter((m) => m.kind === 'final');

@@ -1,10 +1,11 @@
 /**
- * "How to play": three to five short cards, one at a time, each a small drawing and a couple of
- * sentences (copy: text.json `howto`). Always reachable: the title's corner and the pause panel
- * open it. Pure DOM; the drawings are inline SVG built here (flat palette fills, nothing glows).
+ * "How to play": one screen, a short list. Each row is a small icon, a bold few words and one
+ * sentence (copy: text.json `howto`, about six cards). Always reachable: the title's corner and
+ * the pause panel open it. Pure DOM; the icons are inline SVG built here (flat palette fills,
+ * nothing glows). D-032: no paging, so a first-time player reads it in one glance.
  *
  * `buildHowTo` returns the panel's content; the caller puts it on the panel stack and closes it
- * when `onDone` fires.
+ * when `onDone` fires ("Got it").
  */
 import type { HowToText } from '../content/types';
 import { PALETTE as P } from '../game/palette';
@@ -13,29 +14,29 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const CSS = `
 .sw-howto { font-family: var(--sw-font-body); color: ${P.bone}; display: flex; flex-direction: column;
-  gap: 8px; width: min(86vw, 440px); text-align: left; }
+  gap: 10px; width: min(88vw, 460px); text-align: left; max-height: 86vh; }
 .sw-howto__top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.sw-howto__kicker { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: ${P.lamp}; }
-.sw-howto__count { font-size: 13px; color: ${P.bone}; opacity: 0.8; }
-.sw-howto__body { display: flex; flex-direction: column; gap: 8px; }
-.sw-howto__art { width: 100%; height: auto; max-height: 34vh; background: ${P.deepSea};
-  border: 1px solid ${P.slate}; border-radius: 4px; display: block; }
-.sw-howto__title { margin: 0; font-family: var(--sw-font-display); font-weight: 900; font-size: 26px;
+.sw-howto__kicker { margin: 0; font-family: var(--sw-font-display); font-weight: 900; font-size: 24px;
   line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: ${P.whitewash}; }
-.sw-howto__text { margin: 0; font-size: 15px; line-height: 1.35; min-height: 2.7em; }
+.sw-howto__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+  gap: 8px; overflow-y: auto; min-height: 0; }
+.sw-howto__item { display: flex; align-items: center; gap: 12px; }
+.sw-howto__icon { flex: none; width: 48px; height: 48px; background: ${P.deepSea};
+  border: 1px solid ${P.slate}; border-radius: 8px; display: block; }
+.sw-howto__words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sw-howto__title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.2; color: ${P.whitewash}; }
+.sw-howto__text { margin: 0; font-size: 14px; line-height: 1.3; }
 .sw-howto__row { display: flex; gap: 8px; }
 .sw-howto__btn { flex: 1 1 0; min-height: 46px; min-width: 44px; padding: 4px 12px; border-radius: 4px;
   font: inherit; font-size: 16px; cursor: pointer; touch-action: manipulation;
   color: ${P.bone}; background: ${P.slate}; border: 1px solid ${P.moss}; }
 .sw-howto__btn--main { color: ${P.outline}; background: ${P.bone}; border-color: ${P.bone}; font-weight: 600; }
-.sw-howto__btn:disabled { opacity: 0.4; cursor: default; }
 .sw-howto__btn:focus-visible { outline: 2px solid ${P.whitewash}; outline-offset: 2px; }
 @media (orientation: landscape) and (max-height: 500px) {
-  .sw-howto { width: min(88vw, 620px); }
-  .sw-howto__body { flex-direction: row; align-items: center; gap: 14px; }
-  .sw-howto__art { width: 46%; max-height: 52vh; flex: none; }
-  .sw-howto__words { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .sw-howto__title { font-size: 22px; }
+  .sw-howto { width: min(92vw, 760px); }
+  .sw-howto__list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  .sw-howto__icon { width: 40px; height: 40px; }
+  .sw-howto__kicker { font-size: 20px; }
 }
 `;
 
@@ -82,26 +83,6 @@ function house(doc: Document, cx: number, cy: number): SVGElement {
     }),
     svg(doc, 'rect', { x: cx - 8, y: cy - 13, width: 5, height: 7, fill: P.lamp }),
     svg(doc, 'rect', { x: cx + 3, y: cy - 13, width: 5, height: 7, fill: P.lamp }),
-  );
-}
-
-/** A Drowned: a dark shell with pale spots. */
-function drowned(doc: Document, cx: number, cy: number): SVGElement {
-  return svg(
-    doc,
-    'g',
-    {},
-    svg(doc, 'ellipse', {
-      cx,
-      cy: cy - 7,
-      rx: 10,
-      ry: 8,
-      fill: P.outline,
-      stroke: P.bone,
-      'stroke-width': 1.5,
-    }),
-    svg(doc, 'circle', { cx: cx - 4, cy: cy - 8, r: 1.6, fill: P.bone }),
-    svg(doc, 'circle', { cx: cx + 3, cy: cy - 10, r: 1.6, fill: P.bone }),
   );
 }
 
@@ -158,61 +139,6 @@ function arrow(doc: Document, x1: number, y1: number, x2: number, y2: number, co
   );
 }
 
-/** An upward chevron, `w` wide, its tip at (cx, cy). */
-function chevron(doc: Document, cx: number, cy: number, w: number, opacity: number): SVGElement {
-  const h = w * 0.45;
-  return svg(doc, 'polyline', {
-    points: `${cx - w / 2},${cy + h} ${cx},${cy} ${cx + w / 2},${cy + h}`,
-    fill: 'none',
-    stroke: P.signal,
-    'stroke-width': 2.2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    opacity,
-  });
-}
-
-/** A spawn mark as the board draws it: a small orange plate, chevrons rising out of it. */
-function spawn(doc: Document, cx: number, cy: number): SVGElement {
-  return svg(
-    doc,
-    'g',
-    {},
-    svg(doc, 'rect', {
-      x: cx - 9,
-      y: cy - 4.5,
-      width: 18,
-      height: 9,
-      fill: P.signal,
-      'fill-opacity': 0.18,
-      stroke: P.signal,
-      'stroke-width': 1.5,
-    }),
-    chevron(doc, cx, cy - 13, 12, 1),
-    chevron(doc, cx, cy - 20, 10, 0.75),
-    chevron(doc, cx, cy - 27, 8, 0.45),
-  );
-}
-
-/** The Anchor's chain lying over a tile it only passes: three links along the lane. */
-function links(doc: Document, cx: number, cy: number, deg: number): SVGElement {
-  const g = svg(doc, 'g', { transform: `rotate(${deg} ${cx} ${cy})`, opacity: 0.8 });
-  for (const k of [-1, 0, 1]) {
-    g.appendChild(
-      svg(doc, 'ellipse', {
-        cx: cx + k * 7,
-        cy,
-        rx: 4.2,
-        ry: 2.2,
-        fill: 'none',
-        stroke: P.signal,
-        'stroke-width': 1.5,
-      }),
-    );
-  }
-  return g;
-}
-
 /** A rime flake lying on a tile: six arms, squashed to the board's slant. */
 function flake(doc: Document, cx: number, cy: number, r: number): SVGElement {
   const g = svg(doc, 'g', {
@@ -245,34 +171,6 @@ function bolt(doc: Document, cx: number, cy: number): SVGElement {
   return svg(doc, 'g', {}, line(P.outline, 4.5), line(P.charge, 2.2));
 }
 
-/** Corner brackets on a tile: the ability's aim, as on the board. */
-function brackets(doc: Document, cx: number, cy: number): SVGElement {
-  // The diamond's corners in order (left, top, right, bottom); each gets two short legs
-  // running back toward its neighbours.
-  const c: [number, number][] = [
-    [cx - 17, cy],
-    [cx, cy - 8.5],
-    [cx + 17, cy],
-    [cx, cy + 8.5],
-  ];
-  const g = svg(doc, 'g', {
-    stroke: P.charge,
-    'stroke-width': 1.8,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    fill: 'none',
-  });
-  const k = 0.3;
-  for (let i = 0; i < 4; i++) {
-    const [x, y] = c[i]!;
-    const [px, py] = c[(i + 3) % 4]!;
-    const [nx, ny] = c[(i + 1) % 4]!;
-    const points = `${x + (px - x) * k},${y + (py - y) * k} ${x},${y} ${x + (nx - x) * k},${y + (ny - y) * k}`;
-    g.appendChild(svg(doc, 'polyline', { points }));
-  }
-  return g;
-}
-
 /** A tile in the wright's move range: slate with a quiet bone hairline. */
 function moveTile(doc: Document, cx: number, cy: number): SVGElement {
   const pts = `${cx - 20},${cy} ${cx},${cy - 10} ${cx + 20},${cy} ${cx},${cy + 10}`;
@@ -292,187 +190,66 @@ function moveTile(doc: Document, cx: number, cy: number): SVGElement {
   );
 }
 
-/** A tile in the ability's range: moss with a faint charge wash and charge brackets. */
-function aimTile(doc: Document, cx: number, cy: number): SVGElement {
-  const pts = `${cx - 20},${cy} ${cx},${cy - 10} ${cx + 20},${cy} ${cx},${cy + 10}`;
+/** The curled arrow of Undo: three quarters of a circle and a head. */
+function undo(doc: Document, cx: number, cy: number): SVGElement {
+  const r = 9;
   return svg(
     doc,
     'g',
-    {},
-    tile(doc, cx, cy, P.moss),
-    svg(doc, 'polygon', { points: pts, fill: P.charge, 'fill-opacity': 0.12 }),
-    brackets(doc, cx, cy),
-  );
-}
-
-/** The selected wright's mark: a bone ring under its feet and a thin frame on its tile. */
-function selected(doc: Document, cx: number, cy: number): SVGElement {
-  return svg(
-    doc,
-    'g',
-    { fill: 'none', stroke: P.bone },
-    svg(doc, 'polygon', {
-      points: `${cx - 17},${cy} ${cx},${cy - 8.5} ${cx + 17},${cy} ${cx},${cy + 8.5}`,
-      'stroke-opacity': 0.5,
-      'stroke-width': 1,
-    }),
-    svg(doc, 'ellipse', { cx, cy, rx: 11, ry: 5.5, 'stroke-width': 1.8, 'stroke-opacity': 0.9 }),
-  );
-}
-
-/** A damage number over a target, in charge with a dark edge ("-2"). */
-function damage(doc: Document, cx: number, cy: number, text: string): SVGElement {
-  const t = (fill: string, extra: Attrs) => {
-    const el = svg(doc, 'text', {
-      x: cx,
-      y: cy,
-      'text-anchor': 'middle',
-      'font-size': 12,
-      'font-weight': 900,
-      'font-family': 'var(--sw-font-display)',
-      fill,
-      ...extra,
-    });
-    el.textContent = text;
-    return el;
-  };
-  return svg(
-    doc,
-    'g',
-    {},
-    t(P.outline, { stroke: P.outline, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
-    t(P.charge, {}),
-  );
-}
-
-type Draw = (doc: Document) => SVGElement[];
-
-/** The drawings, in card order. A card past the end reuses the last one. */
-const ART: Draw[] = [
-  // Guard the houses: two houses, and the storm-glass with one mark gone.
-  (d) => [
-    tile(d, 60, 62, P.moss),
-    tile(d, 100, 62, P.moss),
-    tile(d, 80, 72, P.moss),
-    house(d, 60, 62),
-    house(d, 100, 62),
-    wright(d, 80, 74),
-    ...[0, 1, 2, 3, 4, 5, 6].map((i) =>
-      svg(d, 'rect', {
-        x: 34 + i * 14,
-        y: 8,
-        width: 9,
-        height: 10,
-        rx: 2,
-        fill: i < 6 ? P.rime : 'none',
-        stroke: P.rime,
-        'stroke-width': 1.5,
-      }),
-    ),
-  ],
-  // Read the orange: a Drowned throws down a lane (the chain over the tile it passes) at a
-  // house with the ring over its roof; off to the side, a spawn plate with rising chevrons.
-  (d) => [
-    tile(d, 30, 46, P.moss),
-    tile(d, 50, 36, P.moss),
-    tile(d, 50, 56, P.moss),
-    tile(d, 70, 46, P.moss),
-    tile(d, 70, 66, P.moss),
-    tile(d, 90, 56, P.moss),
-    tile(d, 110, 66, P.moss),
-    tile(d, 130, 56, P.moss),
-    tile(d, 110, 46, P.moss),
-    drowned(d, 30, 48),
-    links(d, 50, 56, 26.6),
-    house(d, 70, 66),
-    ring(d, 70, 24),
-    spawn(d, 120, 62),
-  ],
-  // Aim the storm: the selected wright (ring and frame), two move tiles in slate, three aimed
-  // tiles with charge brackets, and a bolt down the line to a Drowned that will take 2.
-  (d) => [
-    tile(d, 40, 60, P.moss),
-    moveTile(d, 60, 50),
-    moveTile(d, 60, 70),
-    aimTile(d, 80, 60),
-    aimTile(d, 100, 50),
-    aimTile(d, 120, 40),
-    selected(d, 40, 60),
-    wright(d, 40, 62),
-    drowned(d, 120, 42),
-    svg(d, 'polyline', {
-      points: '54,40 74,38 70,30 96,24 92,17 108,20',
-      fill: 'none',
-      stroke: P.charge,
-      'stroke-width': 2.5,
+    { fill: 'none', stroke: P.bone, 'stroke-width': 2.5, 'stroke-linecap': 'round' },
+    svg(doc, 'path', { d: `M ${cx - r} ${cy} A ${r} ${r} 0 1 0 ${cx} ${cy - r}` }),
+    svg(doc, 'polyline', {
+      points: `${cx - r - 5},${cy - 5} ${cx - r},${cy + 1} ${cx - r + 5},${cy - 5}`,
       'stroke-linejoin': 'round',
     }),
-    damage(d, 136, 24, '-2'),
-  ],
-  // Use the weather: wind pushes a Drowned off the moss and into a chasm. Frost lies as rime
-  // flakes and a squall stands as a bolt on the tile it will strike.
-  (d) => [
-    tile(d, 30, 62, P.moss),
-    tile(d, 50, 72, P.moss),
-    tile(d, 70, 62, P.moss),
-    tile(d, 90, 52, P.moss),
-    tile(d, 110, 62, P.outline, P.slate),
-    flake(d, 50, 72, 8),
-    flake(d, 30, 62, 8),
-    bolt(d, 90, 50),
-    drowned(d, 70, 64),
-    arrow(d, 82, 64, 104, 64, P.bone),
-    ...[26, 36, 46].map((y, i) =>
-      svg(d, 'line', {
-        x1: 10 + i * 6,
-        y1: y,
-        x2: 56 + i * 4,
-        y2: y,
-        stroke: P.bone,
-        'stroke-width': 3,
-        'stroke-linecap': 'round',
-      }),
-    ),
-  ],
-  // Freeze, push, shatter: a wright's wind slides a frozen Drowned (rime flake) along a row into
-  // another Drowned. The bump shatters the frozen one (-4: 2 + 2) and hurts the other (-2).
-  (d) => [
-    tile(d, 20, 72, P.moss),
-    tile(d, 40, 62, P.moss),
-    tile(d, 60, 52, P.moss),
-    tile(d, 80, 42, P.moss),
-    tile(d, 100, 32, P.moss),
-    wright(d, 20, 74),
-    ...[0, 1].map((i) =>
-      svg(d, 'line', {
-        x1: 30 + i * 4,
-        y1: 58 + i * 8,
-        x2: 44 + i * 4,
-        y2: 51 + i * 8,
-        stroke: P.bone,
-        'stroke-width': 2.5,
-        'stroke-linecap': 'round',
-      }),
-    ),
-    drowned(d, 46, 64),
-    flake(d, 46, 52, 7),
-    arrow(d, 56, 54, 78, 43, P.bone),
-    drowned(d, 100, 34),
-    damage(d, 72, 30, '-4'),
-    damage(d, 120, 22, '-2'),
-  ],
+  );
+}
+
+type Icon = { box: string; draw: (doc: Document) => SVGElement[] };
+
+/** The icons, in card order. A card past the end reuses the last one. */
+const ICONS: Icon[] = [
+  // Guard the houses: a lit house on its tile.
+  { box: '-24 -38 48 48', draw: (d) => [tile(d, 0, 0, P.moss), house(d, 0, 2)] },
+  // See every attack: the red strike ring over a house.
+  {
+    box: '-24 -38 48 48',
+    draw: (d) => [tile(d, 0, 0, P.moss), house(d, 0, 2), ring(d, 0, -14)],
+  },
+  // Move and act: a hero on a lit move tile.
+  { box: '-24 -34 48 48', draw: (d) => [moveTile(d, 0, 0), wright(d, 0, 2)] },
+  // Push, zap, freeze: a bolt over a rime flake.
+  { box: '-24 -28 48 48', draw: (d) => [flake(d, 0, 6, 12), bolt(d, 0, 4)] },
+  // Use the weather: wind lines and a push.
+  {
+    box: '-24 -24 48 48',
+    draw: (d) => [
+      ...[-10, 0, 10].map((y, i) =>
+        svg(d, 'line', {
+          x1: -16 + i * 4,
+          y1: y,
+          x2: 4 + i * 4,
+          y2: y,
+          stroke: P.bone,
+          'stroke-width': 3,
+          'stroke-linecap': 'round',
+        }),
+      ),
+      arrow(d, 6, 0, 18, 0, P.charge),
+    ],
+  },
+  // No wrong moves: the Undo arrow.
+  { box: '-24 -24 48 48', draw: (d) => [undo(d, 2, 2)] },
 ];
 
 export interface HowToHandle {
   /** The panel's content: put it on the panel stack. */
   el: HTMLElement;
-  /** Show card `i` (clamped). */
+  /** Scroll card `i` (clamped) into view. Every card is on the one screen. */
   show(i: number): void;
 }
 
-/**
- * Build the cards. `onDone` fires from the last card's button ("Got it") and from "Close".
- */
+/** Build the screen. `onDone` fires from "Got it". */
 export function buildHowTo(doc: Document, words: HowToText, onDone: () => void): HowToHandle {
   ensureStyle(doc);
   const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') => {
@@ -484,46 +261,35 @@ export function buildHowTo(doc: Document, words: HowToText, onDone: () => void):
   const root = mk('div', 'sw-howto');
   root.dataset.testid = 'howto';
   const top = mk('div', 'sw-howto__top');
-  const count = mk('span', 'sw-howto__count');
-  top.append(mk('span', 'sw-howto__kicker', words.title), count);
-  const art = svg(doc, 'svg', {
-    viewBox: '0 0 160 90',
-    class: 'sw-howto__art',
-    role: 'img',
-    'aria-hidden': 'true',
+  top.append(mk('h2', 'sw-howto__kicker', words.title));
+  const list = mk('ul', 'sw-howto__list');
+  const items = words.cards.map((card, i) => {
+    const icon = ICONS[Math.min(i, ICONS.length - 1)] as Icon;
+    const art = svg(doc, 'svg', {
+      viewBox: icon.box,
+      class: 'sw-howto__icon',
+      'aria-hidden': 'true',
+    });
+    art.append(...icon.draw(doc));
+    const wordsBox = mk('div', 'sw-howto__words');
+    wordsBox.append(mk('h3', 'sw-howto__title', card.title), mk('p', 'sw-howto__text', card.text));
+    const li = mk('li', 'sw-howto__item');
+    li.append(art as unknown as HTMLElement, wordsBox);
+    list.append(li);
+    return li;
   });
-  const title = mk('h2', 'sw-howto__title');
-  const text = mk('p', 'sw-howto__text');
-  const wordsBox = mk('div', 'sw-howto__words');
-  wordsBox.append(title, text);
-  const body = mk('div', 'sw-howto__body');
-  body.append(art as unknown as HTMLElement, wordsBox);
-  const back = mk('button', 'sw-howto__btn', 'Back');
-  back.type = 'button';
-  back.dataset.testid = 'howto-back';
-  const next = mk('button', 'sw-howto__btn sw-howto__btn--main');
+  const next = mk('button', 'sw-howto__btn sw-howto__btn--main', 'Got it');
   next.type = 'button';
   next.dataset.testid = 'howto-next';
+  next.addEventListener('click', () => onDone());
   const row = mk('div', 'sw-howto__row');
-  row.append(back, next);
-  root.append(top, body, row);
+  row.append(next);
+  root.append(top, list, row);
 
-  const n = words.cards.length;
-  let at = 0;
   const show = (i: number) => {
-    at = Math.max(0, Math.min(n - 1, i));
-    const card = words.cards[at];
-    if (!card) return;
-    title.textContent = card.title;
-    text.textContent = card.text;
-    count.textContent = `${at + 1} of ${n}`;
-    art.replaceChildren(...(ART[Math.min(at, ART.length - 1)] as Draw)(doc));
-    back.textContent = at === 0 ? 'Close' : 'Back';
-    next.textContent = at === n - 1 ? 'Got it' : 'Next';
+    const li = items[Math.max(0, Math.min(items.length - 1, i))];
+    li?.scrollIntoView?.({ block: 'nearest' });
   };
-  back.addEventListener('click', () => (at === 0 ? onDone() : show(at - 1)));
-  next.addEventListener('click', () => (at === n - 1 ? onDone() : show(at + 1)));
-  show(0);
   return { el: root, show };
 }
 

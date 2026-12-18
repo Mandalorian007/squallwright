@@ -222,7 +222,7 @@ describe('HUD', () => {
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: 'bolt' });
     expect(confirm?.hidden).toBe(false);
     expect(move?.hidden).toBe(true);
-    expect(confirm?.getAttribute('aria-label')).toMatch(/^Confirm Bolt\. Can’t undo/);
+    expect(confirm?.getAttribute('aria-label')).toMatch(/^Confirm Bolt\. You can undo it/);
     confirm?.click();
     expect(extras.map((e) => e.kind)).toEqual(['confirm']);
 
@@ -298,7 +298,7 @@ describe('HUD', () => {
   it('plays a step banner and a house hit with durations', () => {
     const t = hud.play([{ type: 'step', step: 'drowned', turn: 1 } as GameEvent], state);
     expect(t).toBeGreaterThan(0);
-    expect(root.textContent).toMatch(/The Drowned act/);
+    expect(root.textContent).toMatch(/The Drowned move/);
     const h = hud.play(
       [
         {
@@ -454,10 +454,10 @@ describe('HUD', () => {
     expect(fcLine()).toMatch(/^If you end now:/);
   });
 
-  it('a switched-off Undo or Rewind answers a tap with the reason', () => {
+  it('a switched-off Undo or Restart turn answers a tap with the reason', () => {
     const ctl = q('.sw-ctl') as HTMLElement;
     const undo = byText('Undo') as HTMLButtonElement;
-    const rewind = byText('Rewind turn') as HTMLButtonElement;
+    const rewind = byText('Restart turn') as HTMLButtonElement;
     expect(undo.disabled).toBe(true);
     expect(rewind.disabled).toBe(true);
     // happy-dom lays nothing out: give the two buttons their own boxes.
@@ -472,17 +472,13 @@ describe('HUD', () => {
     expect(line()).toBe('Nothing to undo yet. Undo takes back a move.');
     expect(q('.sw-read')?.hasAttribute('data-nudge')).toBe(true);
     tap(70);
-    expect(line()).toBe('Nothing to rewind yet this turn.');
+    expect(line()).toBe('Nothing to restart yet this turn.');
     // The next thing the player does clears it.
     hud.setSelection({ unit: 'wren', ability: null });
-    expect(line()).not.toMatch(/rewind/i);
-    // Spent for the battle, it says so.
+    expect(line()).not.toMatch(/restart/i);
+    // D-032: Restart turn is unlimited, so there is no "used up" line any more.
     const b = state.battle;
     if (!b) throw new Error('no battle');
-    b.rewindsLeft = 0;
-    hud.sync(state);
-    tap(70);
-    expect(line()).toBe('Rewind turn is used up for this battle.');
     // After an ability, a move can no longer be taken back.
     const wren = b.units.find((u) => u.id === 'wren');
     if (!wren) throw new Error('fixture');
@@ -491,7 +487,8 @@ describe('HUD', () => {
     wren.moveFrom = { x: wren.x, y: wren.y };
     hud.sync(state);
     tap(10);
-    expect(line()).toBe('Undo takes back a move, not an ability.');
+    // Until core's step undo lands, an ability still cannot be taken back by Undo.
+    expect(line()).toMatch(/^Undo takes back a move\./);
     expect(intents.some((i) => i.kind === 'undoMove' || i.kind === 'rewind')).toBe(false);
   });
 
@@ -529,7 +526,7 @@ describe('HUD', () => {
     );
     const text = document.body.textContent ?? '';
     expect(text).toContain('Houses hit');
-    expect(text).toContain('glass mends 1');
+    expect(text).toContain('+1 heart');
     byText('Continue')?.click();
     expect(extras.map((e) => e.kind)).toContain('continue');
   });
@@ -571,7 +568,7 @@ describe('HUD', () => {
     const after = rules.applyAction(state, a).state.battle!.glass;
     expect(glass - after).toBe(1);
     expect((q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ')).toMatch(
-      /^Costs 1 glass now · then /,
+      /^Costs 1 heart now · then /,
     );
     const pending = root.querySelectorAll('.sw-glass__mark[data-pending]');
     expect(pending).toHaveLength(1);
@@ -594,13 +591,13 @@ describe('HUD', () => {
 
   it('shows the loss panel the same way', () => {
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
-    expect(document.body.textContent).toContain('The glass is empty');
+    expect(document.body.textContent).toContain('So close!');
     expect(byText('Continue')).toBeTruthy();
   });
 
-  it('a loss with the retry offered: Try this battle again, End the run, Quit (D-030a)', () => {
+  it('a loss with the retry offered: Try again, Give up the run, Quit (D-030a)', () => {
     state.battle!.turn = 2;
-    hud.offerRetry?.('once');
+    hud.offerRetry?.('always');
     const lost = [
       { type: 'houseHit', x: 0, y: 0, glassAfter: 1 },
       { type: 'houseHit', x: 1, y: 0, glassAfter: 0 },
@@ -608,7 +605,7 @@ describe('HUD', () => {
     ] as unknown as GameEvent[];
     hud.heard?.(lost);
     hud.play(lost, state);
-    expect(document.body.textContent).toContain('2 houses were hit on turn 2');
+    expect(document.body.textContent).toContain('The Drowned got 2 houses on turn 2');
     expect(q('[data-testid="result-continue"]')).toBeNull();
     expect(q('[data-testid="result-quit"]')).toBeTruthy();
     expect(q('[data-testid="result-end-run"]')).toBeTruthy();
@@ -616,7 +613,7 @@ describe('HUD', () => {
     expect(extras.map((e) => e.kind)).toEqual(['retry']);
     // Or end the run instead: that is the panel's continue.
     make();
-    hud.offerRetry?.('once');
+    hud.offerRetry?.('always');
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
     q<HTMLButtonElement>('[data-testid="result-end-run"]')?.click();
     expect(extras.map((e) => e.kind)).toEqual(['continue']);
@@ -637,13 +634,13 @@ describe('HUD', () => {
       { type: 'battleLost', reason: 'glassEmpty' },
     ] as unknown as GameEvent[]);
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' }] as GameEvent[], state);
-    expect(document.body.textContent).toContain('3 houses were hit on turn 3');
+    expect(document.body.textContent).toContain('The Drowned got 3 houses on turn 3');
   });
 
   it('the tutorial loss has no way to end the run (D-030a)', () => {
     hud.offerRetry?.('tutorial');
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
-    expect(q('[data-testid="result-retry"]')?.textContent).toContain('Try this battle again');
+    expect(q('[data-testid="result-retry"]')?.textContent).toContain('Try again');
     expect(q('[data-testid="result-end-run"]')).toBeNull();
     expect(document.body.textContent).not.toContain('The run ends here');
   });
@@ -710,7 +707,7 @@ describe('HUD', () => {
     hud.update(10);
     expect(line()).toBe('');
     hud.update(15);
-    expect(line()).toMatch(/^Tap a wright to move or act/);
+    expect(line()).toMatch(/^Tap a hero to move or act/);
     expect(q('.sw-units')?.hasAttribute('data-hl')).toBe(true);
     // Any tap sends it away, and it never comes back this battle.
     document.dispatchEvent(new Event('pointerdown'));
@@ -740,7 +737,7 @@ describe('HUD', () => {
     expect(q('.sw-read[data-help]')).toBeNull();
     hud.setBusy(false);
     hud.update(25);
-    expect(line()).toMatch(/^Tap a wright/);
+    expect(line()).toMatch(/^Tap a hero/);
   });
 
   it('a prompt line keeps its words when the nudge comes: only the outline is added', () => {
@@ -776,9 +773,9 @@ describe('HUD', () => {
     expect(q('.sw-banner')?.textContent).toMatch(/no turn limit/);
   });
 
-  it('the rewind button and its toast say Rewind turn, never the old name', () => {
+  it('the restart button says Restart turn, never an old name (D-032)', () => {
     expect(root.innerHTML).not.toMatch(/Stillwater/);
-    expect(root.querySelector('[aria-label^="Rewind turn"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label^="Restart turn"]')).not.toBeNull();
   });
 
   it('reports non-negative safe insets', () => {

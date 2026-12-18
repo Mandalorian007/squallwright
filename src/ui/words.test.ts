@@ -72,7 +72,7 @@ describe('words from content', () => {
     expect(unitShort('beetle')).toBe('beetle');
     expect(unitShort('maelstrom')).toBe('the maelstrom');
     expect(drownedNote('shellback')).toMatch(/Freeze it/);
-    expect(weatherTip('rain')).toBe('Bolt a soaked crowd.');
+    expect(weatherTip('rain')).toBe('Bolt a soggy crowd.');
   });
 });
 
@@ -126,14 +126,14 @@ describe('the Almanac in words', () => {
 
   it('says what a gust does and which way', () => {
     expect(weatherEffect(card({ kind: 'gust', dir: 'E' }))).toBe(
-      'Every unbraced unit in the striped line slides one tile down-right.',
+      'Everything on the striped tiles slides one tile down-right. Heavy ones hold.',
     );
   });
 });
 
 describe('turn words', () => {
   it('banners every step but the round end', () => {
-    expect(stepBanner('player')?.title).toBe('Your move');
+    expect(stepBanner('player')?.title).toBe('Your turn');
     expect(stepBanner('roundEnd')).toBeNull();
   });
   it('labels turns and ordinals', () => {
@@ -142,8 +142,8 @@ describe('turn words', () => {
     expect([1, 2, 3, 4, 11, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '22nd']);
   });
   it('words the result', () => {
-    expect(resultWords('lost', 'glassEmpty').title).toBe('The glass is empty');
-    expect(resultWords('won', 'survived').title).toBe('The valley holds');
+    expect(resultWords('lost', 'glassEmpty').title).toBe('So close!');
+    expect(resultWords('won', 'survived').title).toBe('You held on!');
   });
 });
 
@@ -304,7 +304,7 @@ describe('boss words', () => {
       text: `${anchorWounded} / ${anchorHp} health · wounded`,
     });
     expect(healthWords(s)).toMatchObject({ woundedAt: null, text: '8 / 8 health' });
-    expect(woundedWords('anchor')).toMatch(/drags 1 tile further/);
+    expect(woundedWords('anchor')).toMatch(/yanks 1 tile further/);
     expect(woundedWords('singer')).toBeNull();
     expect(isBossDef('anchor')).toBe(true);
     expect(isBossDef('wren')).toBe(false);
@@ -345,7 +345,7 @@ describe('a gust on ice says the real distance (qa 7)', () => {
     expect(gustNow(b, fc.events)).toBe('Wren slides 3 on ice.');
     expect(weatherShort(b.almanac.current!, b, fc.events)).toBe('Wren slides 3 on ice.');
     expect(weatherEffect(b.almanac.current!, b, fc.events)).toBe(
-      'Every unbraced unit in the striped line slides one tile down-right, and keeps sliding on ice. This turn: Wren slides 3 on ice.',
+      'Everything on the striped tiles slides one tile down-right, and keeps sliding on ice. Heavy ones hold. This turn: Wren slides 3 on ice.',
     );
     // And that is where the rules put her.
     const done = rules.applyAction(s, { type: 'endTurn' }).state.battle!;
@@ -376,13 +376,9 @@ describe('the Almanac on the last turn and with nothing to hide (qa 14)', () => 
   it('says nothing about a next card on the last turn of a timed battle', () => {
     const c = card({});
     expect(nextCardLine(c, false, { turn: 5, turnLimit: 5 })).toBeNull();
-    expect(nextCardLine(c, false, { turn: 4, turnLimit: 5 })).toBe(
-      'Drawn at the start of next turn.',
-    );
+    expect(nextCardLine(c, false, { turn: 4, turnLimit: 5 })).toBe('New weather next turn.');
     // A boss fight has no last turn.
-    expect(nextCardLine(c, false, { turn: 9, turnLimit: 0 })).toBe(
-      'Drawn at the start of next turn.',
-    );
+    expect(nextCardLine(c, false, { turn: 9, turnLimit: 0 })).toBe('New weather next turn.');
   });
 
   it('fog with nothing to hide does not also say it hides a mark', () => {
@@ -417,9 +413,9 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     expect(stat(p, 'Houses standing')).toBeUndefined();
     expect(stat(p, 'Houses hit')).toBe('2');
     // The glass before the mending, then the mending to the run's glass (polish7, critic6 P2-1).
-    expect(stat(p, 'Glass left')).toBe('4 / 7');
-    expect(p.good).toBe('The glass mends 1 → 5 / 7.');
-    expect(p.foot).toBe('Saved. A good place to stop.');
+    expect(stat(p, 'Hearts left')).toBe('4 / 7');
+    expect(p.good).toBe('+1 heart, now 5 / 7.');
+    expect(p.foot).toBe('Progress saved. A good place for a break.');
     expect(p.go).toBe('Continue');
     const lost = resultPanel('lost', 'glassEmpty', b, run('lost'), 0);
     expect(stat(lost, 'Houses untouched')).toBeUndefined();
@@ -430,20 +426,20 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     const b = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 0, wrightsDown: 3 } });
     const p = resultPanel('lost', 'wrightsDown', b, run('lost'), 0);
     expect(stat(p, 'Wrights down')).toBe('3 / 3');
-    expect(stat(p, 'Health lost')).toBeUndefined();
+    expect(stat(p, 'Damage taken')).toBeUndefined();
     const hurt = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 4, wrightsDown: 1 } });
     const q = resultPanel('won', 'survived', hurt, run('reward'), 2);
     expect(stat(q, 'Wrights down')).toBe('1 / 3');
-    expect(stat(q, 'Health lost')).toBe('4');
+    expect(stat(q, 'Damage taken')).toBe('4');
   });
 
   it('after the final it offers the end, not a place to stop', () => {
     const won = resultPanel('won', 'engineBroken', battle({ kind: 'final' }), run('won'), 1);
-    expect(won.title).toBe('The Engine is broken');
-    expect(won.foot).toBe('The coast holds. The run is won.');
+    expect(won.title).toBe('You broke the Engine!');
+    expect(won.foot).toBe('The coast holds. You won the run!');
     expect(won.go).toBe('Continue');
     const lost = resultPanel('lost', 'wrightsDown', battle({ kind: 'final' }), run('lost'), 0);
-    expect(lost.foot).toBe('The run ends here.');
+    expect(lost.foot).toBe('The run ends here. Thanks for playing!');
     expect(lost.go).toBe('See the run');
   });
 
@@ -458,13 +454,14 @@ describe('the result panel (qa 9 to 12, 16)', () => {
   it('a loss says its cause in one line (D-030b)', () => {
     const b = battle({ turn: 3 });
     expect(lossCause('glassEmpty', b, 3)).toBe(
-      '3 houses were hit on turn 3. End turn shows the count before you commit.',
+      'The Drowned got 3 houses on turn 3. Tip: End turn warns you first.',
     );
-    expect(lossCause('glassEmpty', b, 1)).toMatch(/^1 house was hit on turn 3\./);
-    expect(lossCause('glassEmpty', b, 0)).toMatch(/^The glass ran out on turn 3\./);
-    expect(lossCause('wrightsDown', b, 2)).toMatch(/^The last wright went down on turn 3\./);
+    expect(lossCause('glassEmpty', b, 1)).toMatch(/^The Drowned got 1 house on turn 3\./);
+    expect(lossCause('glassEmpty', b, 0)).toMatch(/^The hearts ran out on turn 3\./);
+    expect(lossCause('wrightsDown', b, 2)).toMatch(/^Your last wright went down on turn 3\./);
     const p = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { lastHits: 2 });
-    expect(p.note).toBe('2 houses were hit on turn 3. End turn shows the count before you commit.');
+    expect(p.title).toBe('So close!');
+    expect(p.note).toBe('The Drowned got 2 houses on turn 3. Tip: End turn warns you first.');
     // No region named on the loss panel: the Lowmere is the valley, not where battle 1 is fought.
     expect(resultPanel('lost', 'glassEmpty', b, run('lost'), 0).note).not.toContain('Lowmere');
     // A win keeps its own note.
@@ -473,34 +470,36 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     );
   });
 
-  it("offers the retry on a run's first battle: once, or always for the tutorial (D-030a)", () => {
+  it('offers Try again on every lost run battle, with Give up the run; the tutorial has no give-up (D-032)', () => {
     const b = battle({ turn: 3 });
     const once = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, {
       lastHits: 3,
-      retry: 'once',
+      retry: 'always',
     });
     expect(once.retry).toBe(RETRY_LABEL);
-    expect(once.end).toBe('End the run');
-    expect(once.foot).toMatch(/once/);
+    expect(once.end).toBe('Give up the run');
+    expect(once.foot).toMatch(/No limit/);
     const tut = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { retry: 'tutorial' });
     expect(tut.retry).toBe(RETRY_LABEL);
     expect(tut.end).toBeNull();
     expect(tut.foot).not.toMatch(/ends/);
     const none = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { retry: null });
     expect(none.retry).toBeNull();
-    expect(none.foot).toBe('The run ends here.');
+    expect(none.foot).toBe('The run ends here. Thanks for playing!');
     // A win never offers it.
-    expect(resultPanel('won', 'survived', b, run('reward'), 0, { retry: 'once' }).retry).toBeNull();
+    expect(
+      resultPanel('won', 'survived', b, run('reward'), 0, { retry: 'always' }).retry,
+    ).toBeNull();
   });
 
   it('names the region boss that fell', () => {
-    expect(resultWords('won', 'bossDefeated', 'reedwater').title).toBe('The Dredger is down');
-    expect(resultWords('won', 'bossDefeated', 'gale-cliffs').title).toBe('The Anchor is down');
-    expect(resultWords('won', 'bossDefeated', 'rime-fens').title).toBe('The Choir falls silent');
-    expect(resultWords('won', 'bossDefeated').title).toBe('The boss is down');
+    expect(resultWords('won', 'bossDefeated', 'reedwater').title).toBe('The Dredger is down!');
+    expect(resultWords('won', 'bossDefeated', 'gale-cliffs').title).toBe('The Anchor is down!');
+    expect(resultWords('won', 'bossDefeated', 'rime-fens').title).toBe('The Choir falls silent!');
+    expect(resultWords('won', 'bossDefeated').title).toBe('The boss is down!');
     const b = battle({ kind: 'boss', regionId: 'gale-cliffs' });
     expect(resultPanel('won', 'bossDefeated', b, run('reward'), 1).title).toBe(
-      'The Anchor is down',
+      'The Anchor is down!',
     );
   });
 });

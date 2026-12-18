@@ -260,8 +260,8 @@ describe('share text', () => {
     expect(text).toBe(
       [
         'Squallwright · Daily Squall #1',
-        '2026-12-15 · Coast held',
-        'Turns 5/5 · Glass 5/7 · Houses 9/11',
+        '2026-12-15 · Coast held ★☆☆',
+        'Turns 5/5 · Hearts 5/7 · Houses 9/11',
         '🟩🟩🟧🟩🟧',
       ].join('\n'),
     );
@@ -273,10 +273,11 @@ describe('share text', () => {
       result({ won: false, reason: 'glassEmpty', turns: 3, glass: 0, turnLoss: [2, 3, 2] }),
       4,
     );
-    expect(text).toContain('Glass shattered');
+    expect(text).toContain('Out of hearts');
+    expect(text).not.toContain('★');
     expect(text).toContain('🟥🟥🟥⬛⬛');
     // One row of squares only: the glass left is the number on the line above (launch1).
-    expect(text).toContain('Glass 0/7');
+    expect(text).toContain('Hearts 0/7');
     expect(text).not.toContain('⬛⬛⬛⬛⬛⬛⬛');
     expect(text.split('\n')).toHaveLength(4);
   });

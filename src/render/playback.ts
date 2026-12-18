@@ -6,10 +6,45 @@
  *
  * Lightning (`strike`, `chain`) and weather belong to fx; the board returns 0 for them.
  */
+import { sting } from '../audio/stings';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
 import { HEX, lin3 } from './colors';
+import type { Floaters } from './floaters';
+import type { BoardQuery } from './intents';
+import { intentTiles } from './intents';
 import { SEA_Y } from './layout';
 import { type BoardModel, copyUnit, newUnitView, type TileView, type UnitView } from './model';
+
+/**
+ * Juice (D-032): the hit-stop on a kill, seconds. The playback clock holds this long when a
+ * Drowned starts to die, so the blow lands; the group's length grows by the same.
+ */
+export const HIT_STOP = 0.06;
+/** The most hit-stops one group adds (a chain that kills five doesn't stall). */
+const MAX_STOPS = 3;
+/** The selection hop: height (tiles) and length (s). */
+const HOP_H = 0.28;
+const HOP_T = 0.26;
+/** The idle bob on wrights: height (tiles) and rate (rad/s). */
+const BOB_H = 0.035;
+const BOB_W = 3.2;
+/** Every enemy turn waits at least this long for its ribbon to read. */
+export const RIBBON_HOLD = 0.7;
+
+/** Pop height over a unit's tile, world units: wrights stand taller than a 1-tile Drowned. */
+function headOf(u: UnitView): number {
+  return u.size > 1 ? 2 : u.side === 'wright' ? 1.35 : 1.05;
+}
+
+/** Words the board shouts (the words lane may replace these). */
+export const JUICE_WORDS = {
+  sunk: 'SUNK!',
+  combo: 'COMBO!',
+  saved: 'SAVED!',
+  bump: 'BUMP!',
+  yourTurn: 'Your turn',
+  theirTurn: 'The Drowned move',
+} as const;
 
 /** Default timings (architecture §4), seconds. */
 export const TIMING = {
@@ -53,8 +88,83 @@ export class Playback {
   private clock = 0;
   /** Per unit: when its next step may start within the current group. */
   private readonly busyUntil = new Map<UnitId, number>();
+  /** Juice: where floating numbers and callouts go (null: none). */
+  juice: Floaters | null = null;
+  /** Reduced motion: no hop, bob, hit-stop or shake (numbers and words stay). */
+  reduced = false;
+  /** The tiles under the intents (for SAVED!); set by the view. */
+  board: BoardQuery | null = null;
+  /** Clock times at which a hit-stop starts (sorted, few). */
+  private readonly stops: number[] = [];
+  /** Hit-stop time left to hold, seconds. */
+  private hold = 0;
+  /** Kills since the last player or Drowned action began (COMBO!). */
+  private actionKills = 0;
+  /** Houses a Drowned aimed at when the player's turn began, as x + y * 64. */
+  private readonly aimed = new Set<number>();
+  /** Of those, the ones hit since. */
+  private readonly struck = new Set<number>();
+  /** The hop: which unit, and its clock (−1: none). */
+  private hopId: UnitId | null = null;
+  private hopT = -1;
+  private bobT = 0;
+  private readonly atk = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
+  private readonly onAimed = (x: number, y: number): void => {
+    if (this.model.tile(x, y)?.kind === 'house') this.aimed.add(x + y * 64);
+  };
 
   constructor(private readonly model: BoardModel) {}
+
+  /** The picked wright hops (squash-free, a small jump). */
+  hop(id: UnitId | null): void {
+    if (!id || this.reduced) return;
+    this.hopId = id;
+    this.hopT = 0;
+  }
+
+  /** Take note of every house the Drowned aim at now (start of the player's turn). */
+  private snapAimed(): void {
+    this.aimed.clear();
+    this.struck.clear();
+    const b = this.board;
+    if (!b) return;
+    for (const u of this.model.units) {
+      if (u.gone || u.side !== 'drowned' || !u.intent) continue;
+      const a = this.atk;
+      a.x = Math.round(u.x);
+      a.y = Math.round(u.y);
+      a.size = u.size;
+      a.fx = u.x;
+      a.fy = u.y;
+      intentTiles(a, u.intent, this.onAimed, b);
+    }
+  }
+
+  /** SAVED! over every aimed-at house that came through unhurt. */
+  private resolveSaved(at: number): void {
+    const j = this.juice;
+    let i = 0;
+    if (j) {
+      for (const k of this.aimed) {
+        if (this.struck.has(k)) continue;
+        const x = k % 64;
+        const y = (k - x) / 64;
+        j.pop('saved', JUICE_WORDS.saved, x, y, 1.1, at + i * 0.15);
+        sting('sting.saved', at + i * 0.15, 2 ** (((i % 4) * 2) / 12));
+        i++;
+      }
+    }
+    this.aimed.clear();
+    this.struck.clear();
+  }
+
+  /** Schedule a hit-stop at clock time `t` (a kill landing). */
+  private stopAt(t: number): void {
+    if (this.reduced || this.stops.length >= MAX_STOPS) return;
+    let i = this.stops.length;
+    while (i > 0 && this.stops[i - 1]! > t) i--;
+    this.stops.splice(i, 0, t);
+  }
 
   get busy(): boolean {
     return this.anims.length > 0;
@@ -63,6 +173,8 @@ export class Playback {
   cancel(): void {
     this.anims.length = 0;
     this.busyUntil.clear();
+    this.stops.length = 0;
+    this.hold = 0;
   }
 
   private add(
@@ -103,6 +215,8 @@ export class Playback {
     this.busyUntil.clear();
     let end = this.clock;
     const m = this.model;
+    const j = this.juice;
+    let hold = 0;
     const at = (e: Anim) => {
       end = Math.max(end, e.start + e.dur);
       if (e.unit) this.busyUntil.set(e.unit.id, e.start + e.dur);
@@ -111,6 +225,7 @@ export class Playback {
       switch (e.type) {
         case 'move':
         case 'enemyMove': {
+          this.actionKills = 0;
           const u = m.byId.get(e.unit);
           if (!u || e.path.length < 2) break;
           const a = this.add('path', this.slot(u.id), TIMING.movePerTile * (e.path.length - 1), u);
@@ -155,6 +270,14 @@ export class Playback {
           a.bx = e.into.at.x;
           a.by = e.into.at.y;
           at(a);
+          j?.pop(
+            'bump',
+            JUICE_WORDS.bump,
+            (a.ax + a.bx) / 2,
+            (a.ay + a.by) / 2,
+            0.9,
+            a.start - this.clock,
+          );
           if (e.into.kind === 'tile') {
             const t = m.tile(e.into.at.x, e.into.at.y);
             if (t) this.flash(t, SIGNAL, a.start, TIMING.bump, 0.4);
@@ -168,6 +291,15 @@ export class Playback {
           const a = this.add('hit', this.slot(u.id), TIMING.damage, u);
           a.ax = e.hpAfter;
           at(a);
+          if (j && e.amount > 0) {
+            const cx = u.x + (u.size - 1) / 2;
+            const cy = u.y + (u.size - 1) / 2;
+            const dt0 = a.start - this.clock;
+            j.pop(u.side === 'wright' ? 'hurt' : 'dmg', `-${e.amount}`, cx, cy, headOf(u), dt0);
+            // A Drowned hitting a Drowned: the player turned their claws on each other.
+            if (u.side === 'drowned' && e.source === 'attack')
+              j.pop('combo', JUICE_WORDS.combo, cx, cy, headOf(u) + 0.5, dt0 + 0.1);
+          }
           break;
         }
         case 'death': {
@@ -175,6 +307,22 @@ export class Playback {
           if (!u) break;
           const a = this.add('die', this.slot(u.id), TIMING.death, u);
           at(a);
+          if (e.side === 'drowned') {
+            this.actionKills++;
+            this.stopAt(a.start);
+            if (!this.reduced && hold < HIT_STOP * MAX_STOPS) hold += HIT_STOP;
+            if (j) {
+              const cx = e.at.x + (u.size - 1) / 2;
+              const cy = e.at.y + (u.size - 1) / 2;
+              const dt0 = a.start - this.clock;
+              j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.3, dt0);
+              if (this.actionKills >= 2) {
+                const word =
+                  this.actionKills === 2 ? JUICE_WORDS.combo : `COMBO ×${this.actionKills}`;
+                j.pop('combo', word, cx, cy, headOf(u) + 0.9, dt0 + 0.12);
+              }
+            }
+          }
           break;
         }
         case 'fall': {
@@ -242,6 +390,7 @@ export class Playback {
           const t = m.tile(e.at.x, e.at.y);
           if (!t) break;
           t.hits++;
+          this.struck.add(e.at.x + e.at.y * 64);
           const a = this.add('shake', this.clock, TIMING.houseHit, null, t);
           at(a);
           break;
@@ -263,6 +412,26 @@ export class Playback {
         case 'step':
           // The deploy marks go out as soon as the battle moves past deploy.
           if (e.step !== 'deploy') m.deploy = [];
+          this.actionKills = 0;
+          if (e.step === 'player') {
+            this.snapAimed();
+            j?.ribbon(JUICE_WORDS.yourTurn, 'you');
+          } else if (e.step === 'drowned') {
+            j?.ribbon(JUICE_WORDS.theirTurn, 'foe');
+            end = Math.max(end, this.clock + RIBBON_HOLD);
+          } else if (e.step === 'surface' || e.step === 'roundEnd') {
+            if (this.aimed.size > 0) this.resolveSaved(0.1);
+          }
+          break;
+        case 'battleWon':
+          if (this.aimed.size > 0) this.resolveSaved(0.1);
+          break;
+        case 'battleLost':
+          this.aimed.clear();
+          break;
+        case 'cast':
+        case 'attack':
+          this.actionKills = 0;
           break;
         case 'surface': {
           const s = findUnit(state, e.unit);
@@ -300,7 +469,7 @@ export class Playback {
           break;
       }
     }
-    return Math.max(0, end - this.clock);
+    return Math.max(0, end - this.clock) + hold;
   }
 
   private flash(t: TileView, c: ArrayLike<number>, start: number, dur: number, k: number): Anim {
@@ -311,6 +480,26 @@ export class Playback {
   }
 
   update(dt: number): void {
+    this.idle(dt);
+    // Hit-stop: when the clock reaches a kill, it holds a beat before the death plays on.
+    if (this.hold > 0) {
+      const h = Math.min(this.hold, dt);
+      this.hold -= h;
+      dt -= h;
+      if (dt <= 0) return;
+    }
+    if (this.stops.length > 0 && this.stops[0]! <= this.clock + dt) {
+      const t = Math.max(this.clock, this.stops.shift()!);
+      const pre = t - this.clock;
+      this.hold = HIT_STOP;
+      this.juice?.shake(true);
+      const rest = dt - pre;
+      dt = pre;
+      // The part of this frame past the stop goes into the hold.
+      const h = Math.min(this.hold, rest);
+      this.hold -= h;
+      dt += rest - h;
+    }
     this.clock += dt;
     const now = this.clock;
     let w = 0;
@@ -325,6 +514,30 @@ export class Playback {
       if (f < 1) this.anims[w++] = a;
     }
     this.anims.length = w;
+  }
+
+  /** The hop on the picked wright and the soft idle bob on the rest. Anims overwrite `lift`. */
+  private idle(dt: number): void {
+    if (this.reduced) {
+      this.hopT = -1;
+      return;
+    }
+    this.bobT += dt;
+    const units = this.model.units;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i]!;
+      if (u.gone || u.side !== 'wright' || u.pose !== 'idle') continue;
+      let lift = BOB_H * (0.5 + 0.5 * Math.sin(this.bobT * BOB_W + u.seed * 6.283));
+      if (this.hopT >= 0 && u.id === this.hopId) {
+        const f = Math.min(1, this.hopT / HOP_T);
+        lift += Math.sin(f * Math.PI) * HOP_H;
+      }
+      u.lift = lift;
+    }
+    if (this.hopT >= 0) {
+      this.hopT += dt;
+      if (this.hopT > HOP_T) this.hopT = -1;
+    }
   }
 
   private apply(a: Anim, f: number): void {

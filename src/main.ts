@@ -40,6 +40,7 @@ import { keepSaved } from './game/mobile';
 import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { migrateSaveKeys } from './game/save-migration';
+import { migrateCasualSave } from './game/save-migration-casual';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
 import type { GameState } from './rules/types';
@@ -257,6 +258,8 @@ async function main(root: HTMLElement): Promise<void> {
 
   // The run's save store flushes whenever the page goes to the background (D-014).
   const runSave = openSave();
+  // D-032 (flow lane hook): an old 7-glass, 10-fight run is converted to the casual run once.
+  migrateCasualSave(runSave, contentAndRules().content, contentAndRules().rules);
   if (runSave) keepSaved(runSave);
   // The Discord entry, the run-end line and reward toasts (stormwatch/ui.ts), over the client
   // installed above; nothing at all while Stormwatch is off. Linking flushes the run first.
