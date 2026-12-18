@@ -15,6 +15,7 @@
 import { createRng } from '../../rules/rng';
 import type { Action, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
 import * as bot from './bot';
+import { isBossUnit } from './bot';
 
 type Suggest = (state: GameState) => Action | null;
 
@@ -79,7 +80,7 @@ export function turnTouched(state: GameState): boolean {
   return !!b && b.phase === 'player' && b.turnStart !== null && b.turnStart.seq < b.seq;
 }
 
-// ---- The Hint's plan (refine2, hint2: critic-casual #1) -----------------------------------------
+// ---- The Hint's plan (refine2 hint2, refine3 #4, refine4 hint4) --------------------------------
 
 /** What a hint step costs a wright: the health it loses, from the step or the turn after. */
 export interface HintCost {
@@ -90,9 +91,45 @@ export interface HintCost {
 }
 
 /**
+ * refine4 #4: a boss's own rule, the one its intro card teaches, that a step plays.
+ *  - `dredger`: a Bolt into the water reaches the conductive Dredger ("Bolt the water it dug");
+ *  - `choir`: a Bolt through the pool zaps singers ("Bolt the pool to zap them all");
+ *  - `maelstrom`: a Drowned pushed into the Maelstrom or its ring is eaten ("Push the Drowned in");
+ *  - `anchor`: the Anchor's chain catches a Drowned put in its way ("Put a Drowned in the way").
+ */
+export type BossRule = 'dredger' | 'choir' | 'maelstrom' | 'anchor';
+
+/**
+ * refine4 #5: what the plan does, counted the way the board counts it, so the Hint's words never
+ * claim what the chips don't show. Kills, hits, houses hit and the win are read from the step's
+ * own preview events exactly as the ability card's chips are (`outcomeChips`, src/ui/outcome.ts);
+ * `saved` is the board's "Saves house" badge (a house every coming attack is taken off, as
+ * src/render/hit-diff.ts counts it).
+ */
+export interface HintGain {
+  /** The plan wins the battle. */
+  win: boolean;
+  /** Houses every coming attack is taken off (one "Saves house" badge each). */
+  saved: number;
+  /** Houses the steps themselves hit. */
+  housesHit: number;
+  /** Drowned the steps sink (the skull chip). */
+  kills: number;
+  /** Damage the steps deal to Drowned that live (the sword chip). */
+  hits: number;
+  /** Health the plan spares a wright in the coming Drowned turn (a shield, a step aside). */
+  shields: HintCost[];
+  /** The boss rule the plan plays, or null. */
+  rule: BossRule | null;
+  /** How many the rule touches: singers zapped, Drowned eaten or caught. */
+  ruleCount: number;
+}
+
+/**
  * What the Hint shows. It never goes quiet while a house is about to be hit: either a concrete
  * first step (`step`), or the reason there is none (`helpless`: nothing stops that hit this
- * turn), or the all-clear (`safe`: nothing is threatened, End turn).
+ * turn), or the all-clear (`safe`: nothing is threatened, End turn). refine4 #1: it says End turn
+ * only when no hero who can still act has a step that helps (useful damage included).
  */
 export interface HintPlan {
   kind: 'step' | 'safe' | 'helpless';
@@ -104,7 +141,7 @@ export interface HintPlan {
   risk: number;
   /** Hearts it costs after the step (and its follow-up). */
   after: number;
-  /** Drowned the step (and its follow-up) kills. */
+  /** Drowned the step (and its follow-up) kills, now or in the coming turn. */
   kills: number;
   /**
    * refine3 #4: the health each wright pays for the step (and its follow-up), counting the
@@ -112,6 +149,17 @@ export interface HintPlan {
    * Only wrights that pay are listed; empty when the step is free. Set on `step` plans.
    */
   cost?: HintCost[];
+  /** refine4 #5: what the plan does, as the board's chips count it. Set on `step` plans. */
+  gain?: HintGain;
+  /**
+   * refine4 #2: on a move with a follow-up, what the follow-up alone does once the move is taken
+   * (houses hit after, kills, hits). Step 2 is kept while it still does at least this much.
+   */
+  expect?: { after: number; kills: number; hits: number } | null;
+  /** refine4 #2: 2 when this step is the second half of the plan the last hint made. */
+  part?: 1 | 2;
+  /** A free step closer to the Drowned, when nothing can be hit this turn and nothing threatens. */
+  approach?: boolean;
 }
 
 /** Houses the coming Drowned turn hits if the turn ended in `state` (0 once the battle is over). */
@@ -132,77 +180,212 @@ export const WRIGHT_DOWN = 2;
  */
 export const KILL_WORTH = 1;
 export const HIT_WORTH = 0.4;
+/** Damage to a boss is worth twice that: it is how a boss fight ends (hint-only boss lengths). */
+export const BOSS_HIT_WORTH = 0.8;
+/** refine4 #4: playing a boss's own rule is worth about a kill, so the hint teaches it. */
+export const RULE_WORTH = 1;
+/** Winning the battle outweighs everything else a step can do. */
+export const WIN_WORTH = 50;
 
-const isStep = (a: Action | null): a is Action => a?.type === 'move' || a?.type === 'ability';
-
-/** The rescue search's time box: enough for every move and follow-up on a phone, most turns. */
-export const RESCUE_BUDGET_MS = 35;
+/** The search's time box: every move and follow-up on a phone, most turns. */
+export const RESCUE_BUDGET_MS = 60;
 
 const clock = (): number =>
   typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
 
 type Hurt = Map<string, number>;
+type Events = Preview['events'];
 
-/** Health each wright loses in `events` (damage events on wrights only). */
+/** Health each wright loses in `events`: damage, and all of it when it is eaten. */
 function hurtIn(
-  events: Preview['events'],
+  events: Events,
   wrights: ReadonlySet<string>,
+  hp: ReadonlyMap<string, number>,
   into: Hurt = new Map(),
 ): Hurt {
   for (const e of events) {
-    if (e.type !== 'damage' || !wrights.has(e.unit)) continue;
-    into.set(e.unit, (into.get(e.unit) ?? 0) + (e.hpBefore - e.hpAfter));
+    if (e.type === 'damage' && wrights.has(e.unit)) {
+      into.set(e.unit, (into.get(e.unit) ?? 0) + (e.hpBefore - e.hpAfter));
+    } else if (e.type === 'eaten' && wrights.has(e.unit)) {
+      into.set(e.unit, (into.get(e.unit) ?? 0) + (hp.get(e.unit) ?? 0));
+    }
   }
   return into;
 }
 
-/** The houses hit and wright health lost if the turn ended in `state` (none once it is over). */
-function forecastOf(
+/** What the coming Drowned turn does if the turn ended in a state. */
+interface Coming {
+  houses: number;
+  hurt: Hurt;
+  /** Attacks landing on each tile (row-major), as the board's hit diff counts them. */
+  attacks: Uint8Array | null;
+  /** Drowned that die in it. */
+  deaths: number;
+  /** Drowned the Maelstrom eats in it. */
+  eaten: number;
+  /** Drowned the Anchor's chain catches in it. */
+  caught: number;
+}
+
+const NOTHING: Coming = {
+  houses: 0,
+  hurt: new Map(),
+  attacks: null,
+  deaths: 0,
+  eaten: 0,
+  caught: 0,
+};
+
+function comingOf(
   rules: RulesApi,
   state: GameState,
   wrights: ReadonlySet<string>,
-): { houses: number; hurt: Hurt } {
-  if (state.battle?.phase !== 'player') return { houses: 0, hurt: new Map() };
+  hp: ReadonlyMap<string, number>,
+  defs: ReadonlyMap<string, string>,
+): Coming {
+  const b = state.battle;
+  if (b?.phase !== 'player') return NOTHING;
   const f = rules.forecastTurn(state);
-  return { houses: f.summary.housesHit, hurt: hurtIn(f.events, wrights) };
+  const attacks = new Uint8Array(b.width * b.height);
+  let deaths = 0;
+  let eaten = 0;
+  let caught = 0;
+  /** The unit whose attack is resolving (events after its `attack`, until the next one). */
+  let attacker: string | null = null;
+  const caughtIds = new Set<string>();
+  for (const e of f.events) {
+    if (e.type === 'attack') {
+      attacker = defs.get(e.unit) ?? null;
+      for (const t of e.tiles) {
+        if (t.x < 0 || t.y < 0 || t.x >= b.width || t.y >= b.height) continue;
+        const i = t.y * b.width + t.x;
+        attacks[i] = Math.min(255, (attacks[i] ?? 0) + 1);
+      }
+      continue;
+    }
+    if (e.type === 'step') attacker = null;
+    if (e.type === 'death' && e.side === 'drowned') deaths++;
+    if (e.type === 'eaten' && defs.get(e.by) === 'maelstrom' && !wrights.has(e.unit)) eaten++;
+    if (
+      attacker === 'anchor' &&
+      (e.type === 'damage' || e.type === 'fall' || e.type === 'push') &&
+      !wrights.has(e.unit) &&
+      defs.get(e.unit) !== 'anchor' &&
+      defs.has(e.unit)
+    )
+      caughtIds.add(e.unit);
+  }
+  caught = caughtIds.size;
+  return {
+    houses: f.summary.housesHit,
+    hurt: hurtIn(f.events, wrights, hp),
+    attacks,
+    deaths,
+    eaten,
+    caught,
+  };
 }
 
 /** Where the Hint starts from: the wrights, and the coming turn if it ended now. */
 interface Base {
   wrights: ReadonlySet<string>;
   drowned: ReadonlySet<string>;
+  /** The bosses on the board (size 2, or a kind the battle never spawns: bot.ts's isBossUnit). */
+  bosses: ReadonlySet<string>;
+  /** Each unit's def, by id (the Drowned's, for the boss rules). */
+  defs: ReadonlyMap<string, string>;
   /** HP of each wright now (a cost can't exceed it). */
   hp: ReadonlyMap<string, number>;
-  houses: number;
-  hurt: Hurt;
+  /** The wrights who can still act: not acted, not frozen (the HUD's `canStillAct`). */
+  free: ReadonlySet<string>;
+  coming: Coming;
 }
 
 function baseOf(rules: RulesApi, state: GameState): Base {
-  const units = state.battle?.units ?? [];
+  const b = state.battle;
+  const units = b?.units ?? [];
   const ws = units.filter((u) => u.side === 'wright');
   const wrights = new Set(ws.map((u) => u.id));
-  const f = forecastOf(rules, state, wrights);
-  const drowned = new Set(units.filter((u) => u.side === 'drowned').map((u) => u.id));
+  const hp = new Map(ws.map((u) => [u.id, u.hp]));
+  const defs = new Map(units.filter((u) => u.side === 'drowned').map((u) => [u.id, u.def]));
   return {
     wrights,
-    drowned,
-    hp: new Map(ws.map((u) => [u.id, u.hp])),
-    houses: f.houses,
-    hurt: f.hurt,
+    drowned: new Set(defs.keys()),
+    bosses: new Set(units.filter((u) => b && isBossUnit(b, u)).map((u) => u.id)),
+    defs,
+    hp,
+    free: new Set(ws.filter((u) => !u.acted && !u.frozen).map((u) => u.id)),
+    coming: comingOf(rules, state, wrights, hp, defs),
   };
 }
 
 interface Line {
   action: Action;
   follow: Action | null;
-  /** Houses hit by the step itself plus the coming turn after it. */
+  /** The previews of the step and its follow-up, in order. */
+  steps: Preview[];
+  /** Houses hit by the steps themselves plus the coming turn after them. */
   after: number;
+  /** Drowned the steps kill, plus those the coming turn now kills that it would not have. */
   kills: number;
   /** Health the steps take from the Drowned (bosses included). */
   hits: number;
+  /** The part of `hits` taken from bosses. */
+  bossHits: number;
   cost: HintCost[];
-  /** after + the weighted cost: lower is better. */
+  /** Wright health the coming turn no longer takes. */
+  spared: HintCost[];
+  won: boolean;
+  rule: BossRule | null;
+  ruleCount: number;
+  /** The coming turn after the line. */
+  coming: Coming;
+  /** after + the weighted cost (less what is spared): lower is better. */
   load: number;
+}
+
+/** The boss rule a line plays (refine4 #4), and how many it touches. */
+function ruleOf(
+  state: GameState,
+  base: Base,
+  steps: readonly Preview[],
+  coming: Coming,
+): { rule: BossRule | null; count: number } {
+  const b = state.battle;
+  if (!b) return { rule: null, count: 0 };
+  for (const p of steps) {
+    let cast: Extract<Events[number], { type: 'cast' }> | null = null;
+    const zapped = new Map<string, string>();
+    for (const e of p.events) {
+      if (e.type === 'cast') cast = e;
+      else if (e.type === 'damage' && cast?.ability === 'bolt' && e.amount > 0) {
+        const d = base.defs.get(e.unit);
+        if (d === 'dredger' || d === 'singer') zapped.set(e.unit, d);
+      } else if (
+        e.type === 'eaten' &&
+        base.defs.get(e.by) === 'maelstrom' &&
+        base.drowned.has(e.unit)
+      )
+        return { rule: 'maelstrom', count: 1 };
+    }
+    if (!cast || zapped.size === 0) continue;
+    const at = cast.target;
+    const onTarget = (id: string) => {
+      const u = b.units.find((x) => x.id === id);
+      return !!u && at.x >= u.x && at.x < u.x + u.size && at.y >= u.y && at.y < u.y + u.size;
+    };
+    const ids = [...zapped.keys()];
+    if (ids.some((id) => zapped.get(id) === 'dredger' && !onTarget(id)))
+      return { rule: 'dredger', count: 1 };
+    const singers = ids.filter((id) => zapped.get(id) === 'singer');
+    if (singers.length > 1 || singers.some((id) => !onTarget(id)))
+      return { rule: 'choir', count: singers.length };
+  }
+  if (coming.eaten > base.coming.eaten)
+    return { rule: 'maelstrom', count: coming.eaten - base.coming.eaten };
+  if (coming.caught > base.coming.caught)
+    return { rule: 'anchor', count: coming.caught - base.coming.caught };
+  return { rule: null, count: 0 };
 }
 
 /**
@@ -213,51 +396,87 @@ interface Line {
 function judge(
   rules: RulesApi,
   base: Base,
+  state: GameState,
   action: Action,
   follow: Action | null,
   steps: Preview[],
 ): Line {
   const last = steps[steps.length - 1] as Preview;
-  const f = forecastOf(rules, last.state, base.wrights);
+  const coming = comingOf(rules, last.state, base.wrights, base.hp, base.defs);
   const paid: Hurt = new Map();
-  let houses = f.houses;
-  let kills = 0;
+  let houses = coming.houses;
+  // The coming turn's deaths count against ending now (a Drowned it would sink anyway is no kill).
+  let kills = coming.deaths - base.coming.deaths;
   let hits = 0;
+  let bossHits = 0;
+  let won = false;
   for (const p of steps) {
-    hurtIn(p.events, base.wrights, paid);
+    hurtIn(p.events, base.wrights, base.hp, paid);
     for (const e of p.events) {
-      if (e.type === 'damage' && base.drowned.has(e.unit)) hits += e.hpBefore - e.hpAfter;
+      if (e.type === 'damage' && base.drowned.has(e.unit)) {
+        hits += e.hpBefore - e.hpAfter;
+        if (base.bosses.has(e.unit)) bossHits += e.hpBefore - e.hpAfter;
+      } else if (e.type === 'battleWon') won = true;
     }
     houses += p.summary.housesHit;
     kills += p.summary.kills;
   }
-  for (const [id, n] of f.hurt) paid.set(id, (paid.get(id) ?? 0) + n);
+  for (const [id, n] of coming.hurt) paid.set(id, (paid.get(id) ?? 0) + n);
   const cost: HintCost[] = [];
+  const spared: HintCost[] = [];
   let load = houses;
   for (const id of base.wrights) {
     const hp = base.hp.get(id) ?? 0;
-    const was = Math.min(hp, base.hurt.get(id) ?? 0);
+    const was = Math.min(hp, base.coming.hurt.get(id) ?? 0);
     const now = Math.min(hp, paid.get(id) ?? 0);
     const damage = now - was;
-    if (damage <= 0) continue;
-    cost.push({ unit: id, damage });
-    load += HURT_WEIGHT * damage + (now >= hp && was < hp ? WRIGHT_DOWN : 0);
+    if (damage === 0) continue;
+    if (damage > 0) cost.push({ unit: id, damage });
+    else spared.push({ unit: id, damage: -damage });
+    const downNow = hp > 0 && now >= hp ? 1 : 0;
+    const downWas = hp > 0 && was >= hp ? 1 : 0;
+    load += HURT_WEIGHT * damage + WRIGHT_DOWN * (downNow - downWas);
   }
-  return { action, follow, after: houses, kills, hits, cost, load };
+  kills = Math.max(0, kills);
+  const { rule, count } = ruleOf(state, base, steps, coming);
+  return {
+    action,
+    follow,
+    steps,
+    after: houses,
+    kills,
+    hits,
+    bossHits,
+    cost,
+    spared,
+    won,
+    rule,
+    ruleCount: count,
+    coming,
+    load,
+  };
 }
 
-/** A line's net cost: its load less what its kills and hits are worth. Lower is better. */
-const net = (l: Line) => l.load - KILL_WORTH * l.kills - HIT_WORTH * l.hits;
+/** A line's net cost: its load less what its kills, hits, rule and win are worth. Lower wins. */
+const net = (l: Line) =>
+  l.load -
+  KILL_WORTH * l.kills -
+  HIT_WORTH * (l.hits - l.bossHits) -
+  BOSS_HIT_WORTH * l.bossHits -
+  (l.rule ? RULE_WORTH : 0) -
+  (l.won ? WIN_WORTH : 0);
 
 /**
- * Is line `a` better than `b`: a lower net cost, then less load, then more kills, then more
- * damage to the Drowned, then fewer houses, then less hurt.
+ * Is line `a` better than `b`: a lower net cost, then one step over two (an ability from where
+ * the wright stands over a walk), then less load, then more kills, then more damage to the
+ * Drowned, then fewer houses, then less hurt.
  */
 function better(a: Line, b: Line | null): boolean {
   if (!b) return true;
   const na = net(a);
   const nb = net(b);
   if (Math.abs(na - nb) > 1e-9) return na < nb;
+  if (a.steps.length !== b.steps.length) return a.steps.length < b.steps.length;
   if (a.load !== b.load) return a.load < b.load;
   if (a.kills !== b.kills) return a.kills > b.kills;
   if (a.hits !== b.hits) return a.hits > b.hits;
@@ -267,13 +486,17 @@ function better(a: Line, b: Line | null): boolean {
 
 const paidOf = (l: Line) => l.cost.reduce((n, c) => n + c.damage, 0);
 
+/** Does the line help at all: is it better than ending the turn now? */
+const helps = (l: Line, base: Base) => net(l) < base.coming.houses - 1e-9;
+
 /**
- * The line that leaves the least load (houses hit plus wright health lost, weighed about the
- * same): every ability from where the wrights stand, then every move of every wright that can
- * still move, each with each of that wright's abilities after it. Ties go to more kills. Stops
- * looking after `budget` ms (the best line so far stands).
+ * The best line for the wrights who can still act (`base.free`): every ability from where they
+ * stand, then every move of every one that has not moved, alone and with each of that wright's
+ * abilities after it. Stops looking after `budget` ms (the best line so far stands), except that
+ * a search with nothing that helps yet goes on until it finds a step that does (refine4 #1: the
+ * Hint never says End turn while a hero can still deal useful damage).
  */
-function rescue(
+function search(
   rules: RulesApi,
   state: GameState,
   base: Base,
@@ -285,21 +508,21 @@ function rescue(
   const legal = rules.legalActions(state);
   let best: Line | null = null;
   for (const a of legal) {
-    if (a.type !== 'ability') continue;
-    const l = judge(rules, base, a, null, [rules.previewAction(state, a)]);
+    if (a.type !== 'ability' || !base.free.has(a.unit)) continue;
+    const l = judge(rules, base, state, a, null, [rules.previewAction(state, a)]);
     if (better(l, best)) best = l;
   }
   for (const u of b.units) {
-    if (u.side !== 'wright' || u.moved || u.frozen) continue;
+    if (u.side !== 'wright' || u.moved || !base.free.has(u.id)) continue;
     for (const m of legal) {
       if (m.type !== 'move' || m.unit !== u.id) continue;
-      if (clock() - t0 > budget) return best;
+      if (clock() - t0 > budget && best && helps(best, base)) return best;
       const pm = rules.previewAction(state, m);
-      const lm = judge(rules, base, m, null, [pm]);
+      const lm = judge(rules, base, state, m, null, [pm]);
       if (better(lm, best)) best = lm;
       for (const a of rules.legalActions(pm.state)) {
         if (a.type !== 'ability' || a.unit !== u.id) continue;
-        const l = judge(rules, base, m, a, [pm, rules.previewAction(pm.state, a)]);
+        const l = judge(rules, base, state, m, a, [pm, rules.previewAction(pm.state, a)]);
         if (better(l, best)) best = l;
       }
     }
@@ -307,74 +530,160 @@ function rescue(
   return best;
 }
 
-/** The follow-up ability a suggested move sets up: the best that wright can do from there. */
-function followUp(rules: RulesApi, state: GameState, base: Base, move: Action): Line | null {
-  if (move.type !== 'move') return null;
-  const pm = rules.previewAction(state, move);
-  const alone = judge(rules, base, move, null, [pm]);
-  let best: Line | null = null;
-  for (const a of rules.legalActions(pm.state)) {
-    if (a.type !== 'ability' || a.unit !== move.unit) continue;
-    const l = judge(rules, base, move, a, [pm, rules.previewAction(pm.state, a)]);
-    // The follow-up must add something: less load, or a kill or a hit at no extra load.
-    if (
-      l.load > alone.load ||
-      (l.load === alone.load && l.kills + l.hits <= alone.kills + alone.hits)
-    )
-      continue;
-    if (better(l, best)) best = l;
+/** Steps from a wright on (x, y) to the nearest Drowned tile. */
+function gap(state: GameState, x: number, y: number): number {
+  let best = Infinity;
+  for (const u of state.battle?.units ?? []) {
+    if (u.side !== 'drowned') continue;
+    const dx = Math.max(0, u.x - x, x - (u.x + u.size - 1));
+    const dy = Math.max(0, u.y - y, y - (u.y + u.size - 1));
+    best = Math.min(best, dx + dy);
   }
-  return best ?? alone;
+  return best;
 }
 
 /**
- * The Hint's plan for `state` (null outside the player phase): the strong bot's suggestion,
- * checked against the houses and the wrights' health (refine3 #4: a hint never hurts a wright
- * silently). When a house is threatened and the suggestion does not lower the hits, or the
- * suggestion costs a wright health, every line is searched for one that leaves less load
- * (houses hit plus wright health, weighed about the same). If nothing helps, the plan says so
- * (`helpless`) instead of going quiet. Whatever health the chosen step still costs is in `cost`.
+ * The free move that brings a wright furthest toward the Drowned (at least 2 steps, never next
+ * to one), for a turn where nothing can be hit and nothing is threatened.
  */
-export function hintPlan(rules: RulesApi, state: GameState): HintPlan | null {
-  if (state.battle?.phase !== 'player') return null;
-  const base = baseOf(rules, state);
-  const risk = base.houses;
-  const pick = suggest(rules, state);
-  let line: Line | null = null;
-  if (isStep(pick)) {
-    line =
-      pick.type === 'move'
-        ? followUp(rules, state, base, pick)
-        : judge(rules, base, pick, null, [rules.previewAction(state, pick)]);
+function approach(rules: RulesApi, state: GameState, base: Base): Line | null {
+  const b = state.battle;
+  if (!b) return null;
+  let best: Line | null = null;
+  let bestGain = 1;
+  for (const m of rules.legalActions(state)) {
+    if (m.type !== 'move' || !base.free.has(m.unit)) continue;
+    const u = b.units.find((x) => x.id === m.unit);
+    if (!u || u.moved) continue;
+    const to = gap(state, m.x, m.y);
+    const g = gap(state, u.x, u.y) - to;
+    if (g <= bestGain || to < 2) continue;
+    const l = judge(rules, base, state, m, null, [rules.previewAction(state, m)]);
+    if (l.cost.length || l.after > base.coming.houses) continue;
+    best = l;
+    bestGain = g;
   }
-  // A step does something: saves a house, sinks a Drowned or hurts one.
-  const useful = (l: Line) => l.after < risk || l.kills > 0 || l.hits > 0;
-  const saves = !!line && line.after < risk;
-  const paid = !!line && line.cost.length > 0;
-  if ((risk > 0 && !saves) || paid) {
-    const r = rescue(rules, state, base);
-    if (r && useful(r)) {
-      // Saving a house the pick does not save always wins (refine2). A pick that costs health
-      // gives way to a line that is better on the whole and saves at least as many houses.
-      if (r.after < (line?.after ?? risk)) line = r;
-      else if (paid && line && r.after <= line.after && better(r, line)) line = r;
+  return best;
+}
+
+/** The house tiles every coming attack is taken off: the board's "Saves house" badges. */
+function savedHouses(state: GameState, before: Coming, after: Coming, hitNow: Set<number>): number {
+  const b = state.battle;
+  if (!b || !before.attacks) return 0;
+  let n = 0;
+  for (let i = 0; i < b.tiles.length; i++) {
+    if (b.tiles[i]?.kind !== 'house' || hitNow.has(i)) continue;
+    if ((before.attacks[i] ?? 0) > 0 && (after.attacks?.[i] ?? 0) === 0) n++;
+  }
+  return n;
+}
+
+/**
+ * What a line does, counted as the chips count it (refine4 #5): kills, hits and houses hit from
+ * the steps' own events (`outcomeChips`), houses saved from the coming attacks (the hit diff).
+ */
+function gainOf(state: GameState, base: Base, line: Line): HintGain {
+  const b = state.battle;
+  const w = b?.width ?? 0;
+  const dead = new Set<string>();
+  const hurt = new Map<string, number>();
+  const hitNow = new Set<number>();
+  let housesHit = 0;
+  let win = false;
+  for (const p of line.steps) {
+    for (const e of p.events) {
+      if (e.type === 'houseHit') {
+        housesHit++;
+        hitNow.add(e.at.y * w + e.at.x);
+      } else if (e.type === 'battleWon') win = true;
+      else if (e.type === 'damage' && e.amount > 0 && base.drowned.has(e.unit))
+        hurt.set(e.unit, (hurt.get(e.unit) ?? 0) + e.amount);
+      else if ((e.type === 'death' || e.type === 'eaten') && base.drowned.has(e.unit))
+        dead.add(e.unit);
     }
   }
-  // A step that only hurts a wright is no hint at all.
-  if (line && line.cost.length > 0 && !useful(line)) line = null;
-  // A step shows when nothing is threatened, or when it saves, sinks or at least hurts a Drowned
-  // (a boss fight keeps going while a hit can't be stopped).
-  if (line && (risk === 0 || useful(line))) {
-    return {
-      kind: 'step',
-      action: line.action,
-      follow: line.follow,
-      risk,
-      after: line.after,
-      kills: line.kills,
-      cost: line.cost,
-    };
+  let hits = 0;
+  for (const [id, n] of hurt) if (!dead.has(id)) hits += n;
+  return {
+    win,
+    saved: line.won ? 0 : savedHouses(state, base.coming, line.coming, hitNow),
+    housesHit,
+    kills: dead.size,
+    hits,
+    shields: line.spared,
+    rule: line.rule,
+    ruleCount: line.ruleCount,
+  };
+}
+
+const sameAction = (a: Action | null | undefined, b: Action | null | undefined) =>
+  !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+
+function planOf(
+  rules: RulesApi,
+  state: GameState,
+  base: Base,
+  line: Line,
+  part: 1 | 2 = 1,
+): HintPlan {
+  let expect: HintPlan['expect'] = null;
+  const pm = line.steps[0];
+  if (line.action.type === 'move' && line.follow && pm) {
+    // What the follow-up alone does once the move is taken: step 2 is held to it.
+    const b2 = baseOf(rules, pm.state);
+    const f = judge(rules, b2, pm.state, line.follow, null, [line.steps[1] as Preview]);
+    expect = { after: f.after, kills: f.kills, hits: f.hits };
   }
+  return {
+    kind: 'step',
+    action: line.action,
+    follow: line.follow,
+    risk: base.coming.houses,
+    after: line.after,
+    kills: line.kills,
+    cost: line.cost,
+    gain: gainOf(state, base, line),
+    expect,
+    part,
+  };
+}
+
+/**
+ * The Hint's plan for `state` (null outside the player phase). Only the wrights who can still act
+ * (not acted, not frozen: the cards' own `canStillAct`) are planned for (refine4 #5). Every line
+ * of one wright (an ability, a move, a move then an ability) is weighed by what it leaves: houses
+ * hit plus wright health (refine3 #4), less what its kills, damage, a boss's own rule (refine4 #4)
+ * and a win are worth. The best line that beats ending the turn is the step; with none, the plan
+ * says why (`helpless`) or gives the all-clear (`safe`), and only then points at End turn
+ * (refine4 #1).
+ *
+ * `prev` (refine4 #2) is the plan the last hint gave, when its move was the last thing done. Its
+ * follow-up is step 2 while it is still legal and still does what it promised.
+ */
+export function hintPlan(
+  rules: RulesApi,
+  state: GameState,
+  prev: HintPlan | null = null,
+): HintPlan | null {
+  if (state.battle?.phase !== 'player') return null;
+  const base = baseOf(rules, state);
+  const risk = base.coming.houses;
+  const f = prev?.action?.type === 'move' ? prev.follow : null;
+  if (f?.type === 'ability' && base.free.has(f.unit) && prev?.expect) {
+    const legal = rules.legalActions(state);
+    if (legal.some((a) => sameAction(a, f))) {
+      const l = judge(rules, base, state, f, null, [rules.previewAction(state, f)]);
+      const e = prev.expect;
+      if (l.after <= e.after && l.kills >= e.kills && l.hits >= e.hits && helps(l, base))
+        return planOf(rules, state, base, l, 2);
+    }
+  }
+  const line = search(rules, state, base);
+  if (line && helps(line, base)) return planOf(rules, state, base, line);
+  // Nothing helps this turn and nothing is threatened: close in, so the next turn can strike
+  // (a hint that only ever says End turn stalls a boss fight; hint-only bot, still-pool).
+  const near = risk === 0 ? approach(rules, state, base) : null;
+  if (near) return { ...planOf(rules, state, base, near), approach: true };
   // Nothing helps: say why rather than go quiet.
   return {
     kind: risk > 0 ? 'helpless' : 'safe',

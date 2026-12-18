@@ -424,6 +424,11 @@ export function createBattleScene(
   /** The wright the board's hint ghost and arrow are drawn for (refine3 #3), or null. */
   let hintUnit: string | null = null;
   let hintButton: ReturnType<typeof bindHintButton> | null = null;
+  /** refine4 #2: the plan the last hint showed, and the one whose move was just taken. */
+  let hintShown: ReturnType<typeof hintPlan> = null;
+  let hintAfter: ReturnType<typeof hintPlan> = null;
+  /** refine4 #2: the hinted move was taken; show step 2 once it has played. */
+  let hintStepTwo = false;
   /** refine2 (words5): a card the first time each kind of Drowned or boss is on the board. */
   let intros: Intros | null = null;
   /** refine3 #7: the weather kind on the chip at the last settle, to spot a mid-battle change. */
@@ -671,7 +676,8 @@ export function createBattleScene(
   function showHint() {
     if (gameInputLocked() || state().battle?.phase !== 'player') return audio.cue('invalid');
     const t0 = now();
-    const plan = hintPlan(rules, state());
+    const plan = hintPlan(rules, state(), hintAfter);
+    hintShown = plan;
     const focus = describeHint(state(), plan);
     if (!focus) return audio.cue('invalid');
     inspect(null);
@@ -748,6 +754,19 @@ export function createBattleScene(
     const ok = findLegal(legal(), action);
     if (!ok) throw new RangeError(`not a legal action: ${JSON.stringify(action)}`);
     const before = controller.state;
+    // refine4 #2: taking the hinted move keeps the plan, so step 2 follows it; anything else drops it.
+    const hinted = hintShown?.action;
+    hintAfter =
+      hinted?.type === 'move' &&
+      hintShown?.follow &&
+      ok.type === 'move' &&
+      ok.unit === hinted.unit &&
+      ok.x === hinted.x &&
+      ok.y === hinted.y
+        ? hintShown
+        : null;
+    hintStepTwo = hintAfter !== null;
+    hintShown = null;
     disarm();
     clearHint();
     showPreview(null);
@@ -799,6 +818,11 @@ export function createBattleScene(
       checkIntros(s);
     }
     showForecast(s);
+    // refine4 #2: the hinted move has played; its plan's step 2 shows without another tap.
+    if (hintStepTwo && b?.phase === 'player' && !queue.busy) {
+      hintStepTwo = false;
+      if (!gameInputLocked()) showHint();
+    }
   }
 
   /**
