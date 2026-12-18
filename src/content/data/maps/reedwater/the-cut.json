@@ -84,9 +84,14 @@
       "def": "beetle",
       "x": 7,
       "y": 7
+    },
+    {
+      "def": "beetle",
+      "x": 7,
+      "y": 0
     }
   ],
-  "spawnSchedule": [1, 0, 0, 0],
+  "spawnSchedule": [0, 0, 0, 0],
   "turnLimit": 5,
   "blurb": "A landslip split the village in two. The wind comes straight up the cut.",
   "teaches": "Two chasms down the middle and a gust-heavy deck: push the Drowned in, and keep your own wrights off the edge when the Almanac shows wind. Shellbacks are braced, so the wind and Osric never move them.",
