@@ -1509,6 +1509,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       emit({ kind: 'endTurn' });
       return;
     }
+    // teach5 (critic4 #20): the Hint (or the tutorial's line) has just pointed at End turn. A
+    // "can still act" confirm would contradict the advice the player is following.
+    if (hlPart === 'endTurn') {
+      raiseEndHover(false);
+      emit({ kind: 'endTurn' });
+      return;
+    }
     if (lastPointer === 'mouse' && forecast && !forecast.warn) {
       raiseEndHover(false);
       emit({ kind: 'endTurn' });

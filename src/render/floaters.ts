@@ -79,6 +79,8 @@ const CSS = `
 .sw-ribbon > span { font-family: ${FONT_DISPLAY}; font-weight: 900; font-size: 44px; color: #fff;
   text-transform: uppercase; letter-spacing: 0.04em; ${stroke(4)} }
 .sw-ribbon[hidden] { display: none; }
+/* harden5 P2.8: an intro card outranks the turn ribbon; no slab peeks out behind it. */
+body:has([data-testid="intro-card"]) .sw-ribbon { visibility: hidden; }
 
 .sw-party { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483000; contain: strict;
   /* refine1: the confetti fades out above the bottom bar, so it never covers Continue. */
@@ -126,11 +128,15 @@ const CALM: Keyframe[] = [
   { opacity: 0, offset: 1 },
 ];
 const RIBBON: Keyframe[] = [
-  { transform: 'translateX(-110%) skewX(-12deg)', opacity: 1, offset: 0 },
+  // harden5 P2.8: the slab fades in and out at the ends, so its blank leading and trailing
+  // edges never show as a bare colour block over the side HUD (landscape).
+  { transform: 'translateX(-110%) skewX(-12deg)', opacity: 0, offset: 0 },
+  { transform: 'translateX(-30%) skewX(-12deg)', opacity: 1, offset: 0.12 },
   { transform: 'translateX(4%) skewX(-12deg)', opacity: 1, offset: 0.2 },
   { transform: 'translateX(0) skewX(-12deg)', opacity: 1, offset: 0.28 },
   { transform: 'translateX(0) skewX(-12deg)', opacity: 1, offset: 0.78 },
-  { transform: 'translateX(110%) skewX(-12deg)', opacity: 1, offset: 1 },
+  { transform: 'translateX(40%) skewX(-12deg)', opacity: 1, offset: 0.86 },
+  { transform: 'translateX(110%) skewX(-12deg)', opacity: 0, offset: 1 },
 ];
 const RIBBON_CALM: Keyframe[] = [
   { opacity: 0, offset: 0 },
