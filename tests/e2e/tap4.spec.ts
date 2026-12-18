@@ -3,9 +3,10 @@
  *
  *   - tile size on the real 8×8 battle at the phone viewports, unselected and with a wright
  *     picked (printed for the log), with a floor per viewport across and down. Portrait's floor
- *     is the D-030c-2 crop's tap size: 56 px across at 390 wide;
- *   - picked or not (D-030c: a pick never zooms or pans), no unit, house or lit tile sits under
- *     a HUD element;
+ *     is the D-030c-2 crop's tap size: 56 px across (board3);
+ *   - picked or not (D-030c: a pick never zooms; in portrait it may pan sideways to show her
+ *     moves, board3), no unit, house or lit tile sits under a HUD element, and every lit tile is
+ *     on screen;
  *   - a tap a little off a lit tile still lands on it, and a tap on a wright's body picks her.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/tap4/.
@@ -114,11 +115,11 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 72, minH: 36.5 },
   { name: '667x375', width: 667, height: 375, minW: 56, minH: 38.5 },
   { name: '932x430', width: 932, height: 430, minW: 80, minH: 39.5 },
-  // Portrait (refine2 #3): the whole board plus a chip margin fits the width (the D-030c-2 side
-  // crop is off), so tiles are a little smaller: board5's floors.
-  { name: '390x844', width: 390, height: 844, minW: 46.5, minH: 43 },
-  { name: '360x780', width: 360, height: 780, minW: 43, minH: 39.5 },
-  { name: '430x932', width: 430, height: 932, minW: 51.5, minH: 47 },
+  // Portrait (board3, D-032 refine3): 56 px tiles across, the side tips cropped; a pick pans
+  // the action into view (board5's floors).
+  { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 51 },
+  { name: '360x780', width: 360, height: 780, minW: 55.5, minH: 47 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 51 },
 ] as const;
 
 const wrenMoves = (page: Page): Promise<C[]> =>
@@ -168,7 +169,8 @@ for (const vp of VIEWPORTS) {
         `[tap4] ${vp.name}: selected tile ${sel.tw.toFixed(1)} x ${sel.th.toFixed(1)} zoom ${sel.zoom.toFixed(2)}`,
       );
       expect(sel.bad).toEqual([]);
-      // D-030c: the framing is fixed for the turn; a pick never zooms or pans.
+      // D-030c: a pick never zooms (in portrait it may slide the board sideways to show her
+      // moves; every one of them is on screen, checked above).
       expect(sel.zoom).toBe(1);
       expect(sel.th).toBeCloseTo(base.th, 1);
       await shot(page, `tap4/${vp.name}-selected`);

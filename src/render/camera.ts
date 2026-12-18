@@ -98,17 +98,20 @@ export class BoardCamera {
   pitchMax = PITCH_MAX;
   private fpm = -1;
   /**
-   * Phone portrait (D-030c-2): when the width binds, the land may run past the free rect's sides
-   * until a tile is `cropTile` px across, but never so far that the two side corner tiles'
-   * centres sit less than `cropKeep` px inside it. The diamond's side tips are single tiles, so
-   * this crops little and buys bigger tiles from the spare height. A board whose tiles already
-   * reach `cropTile` is not cropped. NaN or negative `cropKeep`: off (the default).
+   * Phone portrait (D-030c-2, board3): when the width binds, the land may run past the free
+   * rect's sides until a tile is `cropTile` px across, but never so far that the two side corner
+   * tiles' centres sit less than `cropKeep` px inside it (negative: that many px past it). The
+   * diamond's side tips are single tiles, so this crops little and buys bigger tiles from the
+   * spare height; `keepInView` pans the action back on screen. A board whose tiles already reach
+   * `cropTile` is not cropped. NaN `cropKeep`: off (the default).
    */
   cropKeep = Number.NaN;
   /** The tile size across (CSS px) the crop stops at. */
   cropTile = 56;
   private fck = Number.NaN;
   private fct = 0;
+  /** Counts layout solves (a resize, a new board, the HUD's free rect moving). */
+  layouts = 0;
   /** Reduced motion: jump to each zoom and pan goal instead of easing. */
   snap = false;
   private readonly sizeOut = { w: 0, h: 0 };
@@ -220,6 +223,39 @@ export class BoardCamera {
     this.st[PXT] = this.st[PXT]! - dx * this.unitsPerPx;
     this.st[PYT] = this.st[PYT]! + dy * this.unitsPerPx;
     this.clampPan();
+  }
+
+  /**
+   * Ease the pan just far enough that the CSS px box [x0, x1] × [y0, y1] (measured in the view
+   * now on screen) sits inside the free rect less `margin`, as the view will stand once its pan
+   * eases home. A box larger than the rect keeps (ax, ay) inside it instead. The pan clamp still
+   * holds, so a box at the board's edge stops where the board does. Returns whether it moved.
+   */
+  keepInView(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    ax: number,
+    ay: number,
+    margin: number,
+  ): boolean {
+    if (this.u0 <= 0 || this.fw <= 0) return false;
+    const st = this.st;
+    const u = this.unitsPerPx;
+    // Where the box will be once the eased pan reaches its target (px; view x right, y up).
+    const sx = -(st[PXT]! - st[PX]!) / u;
+    const sy = (st[PYT]! - st[PY]!) / u;
+    let dx = shift(x0 + sx, x1 + sx, ax + sx, this.fx + margin, this.fx + this.fw - margin);
+    let dy = shift(y0 + sy, y1 + sy, ay + sy, this.fy + margin, this.fy + this.fh - margin);
+    // Under half a px is rounding, not a reason to move.
+    if (Math.abs(dx) < 0.5) dx = 0;
+    if (Math.abs(dy) < 0.5) dy = 0;
+    if (dx === 0 && dy === 0) return false;
+    const px = st[PXT]!;
+    const py = st[PYT]!;
+    this.panBy(dx, dy);
+    return st[PXT] !== px || st[PYT] !== py;
   }
 
   resetView(): void {
@@ -361,6 +397,7 @@ export class BoardCamera {
       this.fct = this.cropTile;
       this.solveLayout();
       this.layoutDirty = false;
+      this.layouts++;
       st[FZ] = -1;
     } else if (st[Z] === st[FZ] && st[PX] === st[FPX] && st[PY] === st[FPY]) {
       return;
@@ -401,7 +438,7 @@ export class BoardCamera {
     // The crop (portrait): grow to `cropTile` px tiles, but the side corner tiles' centres (half
     // a tile in from the land's tips) stop `cropKeep` px inside the free rect.
     const keep = this.cropKeep;
-    if (keep >= 0 && this.cropTile > 0) {
+    if (!Number.isNaN(keep) && this.cropTile > 0) {
       const reach = this.bw / 2 - Math.SQRT2 / 2;
       const corner = reach / Math.max(1, fw / 2 - keep);
       ux = Math.min(ux, Math.max(corner, Math.SQRT2 / this.cropTile));
@@ -467,4 +504,19 @@ export class BoardCamera {
     o.h = (Math.SQRT2 * Math.sin(this.pitch)) / this.unitsPerPx;
     return o;
   }
+}
+
+/**
+ * The px to move a span [a, b] (anchor `c` inside it) so it lies inside [lo, hi]; a span wider
+ * than that keeps its anchor inside instead. 0 when it already fits.
+ */
+export function shift(a: number, b: number, c: number, lo: number, hi: number): number {
+  if (b - a > hi - lo) {
+    if (c < lo) return lo - c;
+    if (c > hi) return hi - c;
+    return 0;
+  }
+  if (a < lo) return lo - a;
+  if (b > hi) return hi - b;
+  return 0;
 }

@@ -1,8 +1,8 @@
 /**
  * D-031: a side corner tile half off the screen that holds something (a lit move tile once a hero
- * is picked) gets a small chevron on that screen edge. Since refine2 (frame2) phone portrait no
- * longer crops the diamond's side tips (D-030c-2), so, as in landscape, the whole board is on
- * screen and no chevron shows.
+ * is picked) gets a small chevron on that screen edge. Board3 (D-032 refine3) crops phone
+ * portrait's side tips again for 56 px tiles, but a pick pans her moves into view, so the corner
+ * she can reach is on screen and no chevron shows. Landscape never crops.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -42,16 +42,16 @@ const tick = (page: Page) => page.waitForTimeout(250);
 test.describe('edge chevron, phone portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  // refine2 #3 (frame2): the portrait side crop is off, so the whole board, corners included, is
-  // on screen and no chevron shows. The chevron stays for a board that ever does spill.
-  test('the corner tiles are on screen, so no chevron shows', async ({ page }) => {
+  // Board3: the side tips are cropped at rest; picking Hesper pans her corner move into view.
+  test('a pick pans the corner she can reach on screen, so no chevron shows', async ({ page }) => {
     await ready(page);
-    const corner = await at(page, 0, 7);
-    expect(corner.x).toBeGreaterThan(6);
-    // Pick Hesper: the corner (0,7) is one of her lit move tiles, and it needs no chevron.
+    // Pick Hesper: the corner (0,7) is one of her lit move tiles.
     const h = await hesper(page);
     await page.touchscreen.tap(h.x, h.y);
     await tick(page);
+    await tick(page);
+    const corner = await at(page, 0, 7);
+    expect(corner.x).toBeGreaterThan(20);
     await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(0);
     await shot(page, 'edge-hint/portrait-pick');
   });
