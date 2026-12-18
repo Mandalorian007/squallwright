@@ -51,8 +51,10 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
   },
   'phone-portrait': {
     columns: ['fill'],
-    // The bottom strip is two 52 px rows (input3): the picked wright's commands, then the turn's.
-    rows: [72, 'fill', 44, 56, 116],
+    // Storm Carnival (D-032): a 60 px top bar (hearts, weather, pause), the board, one help
+    // bubble, three round hero buttons, then the picked wright's ability chips over Undo, Restart,
+    // Hint and the gold End turn.
+    rows: [60, 'fill', 52, 72, 128],
     areas: ['top', 'fill', 'captionLane', 'cardLane', 'bottom'],
     tapMin: 44,
     pad: 4,
@@ -188,8 +190,9 @@ const place = (name: WidgetName, wide: Placement, tall: Placement): Place => ({
 
 /** Where each widget sits per form factor, and its order within the region. */
 export const HUD_PLACES: Readonly<Record<WidgetName, { place: Place; order: number }>> = {
-  almanac: { place: place('almanac', 'left', 'top'), order: 0 },
-  glass: { place: place('glass', 'left', 'top'), order: 1 },
+  // Hearts first, then the weather chip (D-032: the top bar reads hearts, weather, pause).
+  glass: { place: place('glass', 'left', 'top'), order: 0 },
+  almanac: { place: place('almanac', 'left', 'top'), order: 1 },
   abilities: { place: place('abilities', 'left', 'bottom'), order: 2 },
   turn: { place: place('turn', 'right', 'top'), order: 3 },
   units: { place: place('units', 'right', 'cardLane'), order: 4 },
