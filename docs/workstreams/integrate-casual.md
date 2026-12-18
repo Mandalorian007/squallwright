@@ -210,3 +210,35 @@ Integrator: one agent in the main checkout, with the PM's authorisation to merge
 - A stand-still hint's target ring can sit partly under the "Saves house" chip.
 - In the live run, battle 1's turn chip read turn 1, 2, 1, 2. The tutorial turns may count separately from the battle that follows; this needs a look.
 - The result card's stars were caught mid-animation (two drawn, "Three stars!" in the text). It is probably only timing.
+
+## Refine wave 4
+
+Integrator: one agent in the main checkout, with the PM's authorisation to merge into and push main.
+
+**Merges.** `--no-ff` in the order polish4, hint4, frame4. All three were clean. The expected overlaps did not collide: polish4's `reachNote`/`refusalLine` and hint4's plan memory touch different parts of src/scenes/battle.ts, and hint4 did not edit input2. `pnpm check` passed after the merges (1027 tests).
+
+**Integration fixes.** Commit 35e3914.
+- *Step 2 under an intro card.* `stepTwo()` in battle.ts now holds step 2 while `intros.open()`, and the update loop shows it when the card closes. If the phase is no longer the player's, the plan is dropped.
+- *Rime on a wright.* `outcomeChips` reads a freeze on a wright as a **Shields** chip (rime icon, good), not "No effect". There is a new unit test, and hint-chips.test still cross-checks.
+
+**Gate.** The first run was 238 passed and 7 failed, all in discord.spec at the run's end. polish4 had moved the Stormwatch end card under the stats but had not run that spec. Fixed in ba4a40c:
+- *src fix.* The card kept its foot-row `flex: 1 1 auto`, which in the centre column grew it downward. It is now `flex: 0 0 auto`, centred. Below 460 px of height, the won page's second epilogue paragraph hides when the card is there (it was 17 px over at 844×390).
+- *Spec update, none deleted.* The card sits inside run-lost by design now, so discord.spec checks it against run-totals, run-stars and the foot instead.
+- The second full run had one failure: music.spec boss themes under the 4× CPU throttle (choir render 317 ms against a 237 ms budget). This is load timing, and nothing in the wave touches audio. A rerun of that spec passed (6/6).
+
+Final: check 106 files and 1028 tests. e2e 244 passed, then the music rerun was green. `pnpm check:public` ok.
+
+**Balance.** `node scripts/balance.ts 200 --bot=all --runs`, full run on the real route: strong 100%, novice 99%, casual 92%, clueless 74% (unchanged from wave 3). The hint-only bot (100 seeds, `--battles`) won 100% on every map. End turn was hinted 2723 times, 59 of them while a free hero could hurt a Drowned, and **0 at no cost to a house or hero**. Of 6128 moves taken with a follow-up, 0 plans were dropped at step 2. Boss mean turns: mill-dam 2.7, blowhole 3.3, still-pool 3.2, the-eye 4.6.
+
+**Ship.** Pushed ba4a40c. CI and Pages are green. `pnpm smoke:live --expect ba4a40c` passed, with every hub request answered by the local stub.
+
+**Live check.** At 390×844 and 360×780, touch, fresh profile, hub stubbed.
+- Battle 1: Hint, then "move Osric to the glow, then use Gust on the beetle". After Confirm, "Step 2: Osric's Gust on the beetle. Hits for 2." shows by itself 250 ms after the move settles. At 360 it adds "Shields Osric from 1."
+- Camera on a pick, measured as the board's pixel shift from rest. At 390: Wren 0 and Osric 0; Hesper pans 25 px, because her reach is off the left tip (frame4's noted case). At 360: Wren 12 px and Hesper a further 28 px, both reach follows, not re-centres.
+- No console errors and no failed requests.
+
+**Rough edges.**
+- The step-2-under-a-card hold was not hit live (no card opened on a step-1 settle). Only the code path and the unit and e2e suites cover it.
+- At 360, picks still pan up to about 28 px when a hero's reach crosses a tip.
+- At landscape heights the won page drops its second epilogue paragraph while the Stormwatch line shows.
+- music.spec's throttled boss-theme budget is load-sensitive, and can flake when the machine is busy.
