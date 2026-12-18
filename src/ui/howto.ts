@@ -9,34 +9,53 @@
  */
 import type { HowToText } from '../content/types';
 import { PALETTE as P } from '../game/palette';
+import { TOKENS } from './carnival';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const CSS = `
-.sw-howto { font-family: var(--sw-font-body); color: ${P.bone}; display: flex; flex-direction: column;
-  gap: 10px; width: min(88vw, 460px); text-align: left; max-height: 86vh; }
+/* Storm Carnival (D-032), the same chunky navy card and gold button as the pause sheet, on the
+   title too, where the HUD's sheet is not loaded (hud5, uxa11y #21). */
+.tc-panel:has(> .sw-howto), .tc-panel:has(.sw-howto) { ${TOKENS}
+  background: linear-gradient(180deg, var(--sc-panel-hi) 0%, var(--sc-panel) 22%);
+  border: 3px solid var(--sc-line); border-radius: 20px; color: var(--sc-text);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.14), 0 6px 0 var(--sc-line), 0 18px 40px rgba(0, 0, 0, 0.45); }
+.tc-panel-host:has(.sw-howto) .tc-backdrop { background: rgba(18, 24, 48, 0.72); }
+.sw-howto { ${TOKENS}
+  font-family: var(--sw-font-body); color: var(--sc-text); display: flex; flex-direction: column;
+  gap: 12px; width: min(88vw, 460px); text-align: left; max-height: 86vh; }
 .sw-howto__top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.sw-howto__kicker { margin: 0; font-family: var(--sw-font-display); font-weight: 900; font-size: 24px;
-  line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: ${P.whitewash}; }
+.sw-howto__kicker { margin: 0; font-family: var(--sc-font); font-weight: 900; font-size: 30px;
+  line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: var(--sc-text);
+  text-shadow: 0 3px 0 var(--sc-line); }
 .sw-howto__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
-  gap: 8px; overflow-y: auto; min-height: 0; }
+  gap: 10px; overflow-y: auto; min-height: 0; }
 .sw-howto__item { display: flex; align-items: center; gap: 12px; }
-.sw-howto__icon { flex: none; width: 48px; height: 48px; background: ${P.deepSea};
-  border: 1px solid ${P.slate}; border-radius: 8px; display: block; }
+.sw-howto__icon { flex: none; width: 48px; height: 48px; background: var(--sc-panel-lo);
+  border: 2px solid var(--sc-line); border-radius: 12px; display: block;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08); }
 .sw-howto__words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sw-howto__title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.2; color: ${P.whitewash}; }
-.sw-howto__text { margin: 0; font-size: 14px; line-height: 1.3; }
-.sw-howto__row { display: flex; gap: 8px; }
-.sw-howto__btn { flex: 1 1 0; min-height: 46px; min-width: 44px; padding: 4px 12px; border-radius: 4px;
-  font: inherit; font-size: 16px; cursor: pointer; touch-action: manipulation;
-  color: ${P.bone}; background: ${P.slate}; border: 1px solid ${P.moss}; }
-.sw-howto__btn--main { color: ${P.outline}; background: ${P.bone}; border-color: ${P.bone}; font-weight: 600; }
-.sw-howto__btn:focus-visible { outline: 2px solid ${P.whitewash}; outline-offset: 2px; }
+.sw-howto__title { margin: 0; font-family: var(--sc-font); font-size: 20px; font-weight: 800; line-height: 1.1;
+  letter-spacing: 0.02em; color: var(--sc-gold); }
+.sw-howto__text { margin: 0; font-size: 15px; line-height: 1.3; color: var(--sc-soft); }
+.sw-howto__row { display: flex; gap: 8px; padding-bottom: 4px; }
+.sw-howto__btn { flex: 1 1 0; min-height: 56px; min-width: 44px; padding: 4px 12px; border-radius: 12px;
+  font-family: var(--sc-font); font-weight: 800; font-size: 24px; letter-spacing: 0.02em; cursor: pointer;
+  touch-action: manipulation; color: var(--sc-text); background: var(--sc-panel-hi);
+  border: 3px solid var(--sc-line); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 4px 0 var(--sc-line); }
+.sw-howto__btn--main { color: var(--sc-line);
+  background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
+.sw-howto__btn:active { transform: translateY(3px); }
+.sw-howto__btn:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 3px; }
 @media (orientation: landscape) and (max-height: 500px) {
-  .sw-howto { width: min(92vw, 760px); }
+  .sw-howto { width: min(92vw, 760px); gap: 8px; }
   .sw-howto__list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
   .sw-howto__icon { width: 40px; height: 40px; }
-  .sw-howto__kicker { font-size: 20px; }
+  .sw-howto__kicker { font-size: 24px; }
+  .sw-howto__title { font-size: 17px; }
+  .sw-howto__text { font-size: 14px; }
+  .sw-howto__btn { min-height: 48px; font-size: 20px; }
 }
 `;
 

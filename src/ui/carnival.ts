@@ -64,6 +64,10 @@ export const CARNIVAL_CSS = `
 .sw-hb:active:not(:disabled) { transform: translateY(3px); border-color: var(--sc-line);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 1px 0 var(--sc-line); }
 .sw-hb:disabled { opacity: 0.45; box-shadow: 0 2px 0 var(--sc-line); }
+/* An off HUD button stays solid: at 45 % the board's rain and fences showed through it as stray
+   grey bars (uxa11y #15). Its words and icon dim instead. */
+.sw-hud .sw-hb:disabled { opacity: 1; background: var(--sc-panel-lo); color: rgba(201, 212, 242, 0.42); }
+.sw-hud .sw-hb:disabled .sw-ico { opacity: 0.42; }
 .sw-hb[aria-pressed="true"] { border-color: var(--sc-line); box-shadow: inset 0 0 0 3px var(--sc-gold), 0 4px 0 var(--sc-line); }
 .sw-hb--ghost { background: var(--sc-panel); border-color: var(--sc-line); }
 /* The one gold button on a screen. */
@@ -76,10 +80,20 @@ export const CARNIVAL_CSS = `
   border-color: var(--sc-line); text-shadow: 0 2px 0 rgba(20, 26, 46, 0.6);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--sc-threat-lo), 0 4px 0 3px var(--sc-line); }
 .sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 2px; }
+/* The help lane's "look here" (data-hl): a gold, rounded, breathing glow, never the thin pale
+   square that read as a stray focus ring around the ability row (uxa11y #33). */
+.sw-hud [data-hl], .sw-hud[data-hl] { outline: 3px solid var(--sc-gold); outline-offset: 0; border-radius: 16px;
+  animation: sc-hl 1.4s ease-in-out infinite; }
+@keyframes sc-hl { 0%, 100% { outline-color: var(--sc-gold); box-shadow: 0 0 14px rgba(255, 200, 61, 0.5); }
+  50% { outline-color: rgba(255, 200, 61, 0.4); box-shadow: 0 0 0 rgba(255, 200, 61, 0); } }
+/* A row is never a stop of its own (uxa11y #33): only its buttons show focus. */
+.sw-abil:focus, .sw-ctl:focus, .sw-units:focus, .sw-end:focus, .sw-abil__row:focus { outline: none; }
 .sw-ctl[data-over] .sw-hb, .sw-end__btn[data-over] { opacity: 0.3; }
 
 /* ---- Hearts: the glass ---- */
 .sw-glass__heart { color: var(--sc-threat); width: 24px; height: 24px; }
+/* No hearts left: the big heart empties too (uxa11y #7). */
+.sw-glass[data-empty] .sw-glass__heart { color: rgba(201, 212, 242, 0.35); }
 .sw-glass__num { font-family: var(--sc-font); font-weight: 900; color: var(--sc-text);
   text-shadow: 0 2px 0 var(--sc-line); }
 .sw-glass__marks { gap: 2px; }
@@ -154,7 +168,7 @@ export const CARNIVAL_CSS = `
 .sw-abtn[data-ability="gust"] .sw-abtn__ico, .sw-abtn[data-ability="draft"] .sw-abtn__ico { color: var(--sc-osric); }
 .sw-abtn[data-ability="rime"] .sw-abtn__ico { color: var(--sc-hesper); }
 .sw-abtn__num { position: absolute; top: -8px; right: -6px; min-width: 24px; height: 24px; padding: 0 5px;
-  border-radius: 12px; background: var(--sc-threat); color: var(--sc-text); border: 2px solid var(--sc-line);
+  border-radius: 12px; background: var(--sc-threat-lo); color: var(--sc-text); border: 2px solid var(--sc-line);
   font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 20px; text-align: center;
   box-shadow: 0 2px 0 var(--sc-line); pointer-events: none; }
 .sw-abtn { position: relative; }
@@ -202,6 +216,13 @@ export const CARNIVAL_CSS = `
 .sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled):active {
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 1px 0 var(--sc-gold-lo); }
 .sw-end__sub { color: inherit; opacity: 0.85; }
+/* Spoken only (a separator in an accessible name). Opacity 0 also tells the clipped-text check
+   (ui/clip.ts) it is not a cut line; screen readers still read it. */
+.sw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; }
+/* The pause sheet's Sound switch: "On" reads as lit, "Off" as dim. */
+.sw-switch { min-width: 72px; }
+.sw-switch[aria-checked="true"] { background: var(--sc-gold); color: var(--sc-line); border-color: var(--sc-line); }
+.sw-switch[aria-checked="false"] { background: var(--sc-panel-hi); color: var(--sc-soft); }
 .sw-end__fc { color: var(--sc-text); }
 .sw-end__fc[data-warn] { color: var(--sc-gold); }
 
@@ -270,8 +291,12 @@ export const CARNIVAL_CSS = `
 .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary):active { transform: none; color: var(--sc-text); }
 .sw-result__crest { display: flex; justify-content: center; color: var(--sc-threat); }
 .sw-result__crest .sw-ico { width: 64px; height: 64px; filter: drop-shadow(0 0 10px rgba(255, 77, 58, 0.5)); }
+/* 0 hearts left: the heart is empty, never a full one beside "0 / 10" (uxa11y #7). */
+.sw-result__crest[data-empty] .sw-ico { fill: rgba(20, 26, 46, 0.55); stroke: var(--sc-threat); stroke-width: 2; filter: none; }
+.sw-result .sw-panel__title { text-wrap: balance; }
+${PP} .sw-result[data-outcome="lost"] .sw-panel__title { font-size: 32px; line-height: 1.05; }
 /* Short landscape phones (844x390, 667x375): smaller stars and the buttons side by side, so the
-   whole result (Quit to title included) fits without a scroll (buttons e2e). */
+   whole result (Back to title included) fits without a scroll (buttons e2e). */
 ${PL} .sw-result__star .sw-ico { width: 44px; height: 44px; }
 ${PL} .sw-result__star:nth-child(2) .sw-ico { width: 56px; height: 56px; }
 ${PL} .sw-result__crest .sw-ico { width: 40px; height: 40px; }
@@ -283,22 +308,26 @@ ${PL} .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary) { flex: 0 0 auto; }
 /* ================= Phone portrait: the casual layout (D-032) ================= */
 /* Top bar: hearts, weather chip, turn + pause. */
 ${PP} .tc-region[data-region="top"] { gap: 6px; align-items: stretch; }
-${PP} .sw-glass { width: 128px; flex: none; padding: 4px 8px; gap: 2px; }
+${PP} .sw-glass { width: 104px; flex: none; padding: 4px 6px; gap: 2px; }
 ${PP} .sw-glass .sw-label { display: none; }
 ${PP} .sw-glass__row { justify-content: flex-start; gap: 6px; }
 ${PP} .sw-glass__heart { width: 22px; height: 22px; }
 ${PP} .sw-glass__num { font-size: 22px; }
-${PP} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 16px); gap: 1px 3px; }
-${PP} .sw-glass__mark { height: 13px; width: 16px; min-width: 0; }
-/* No vertical padding, an 18 px name and a 14 px band (the one portrait text under 15 px: two lines
-   of 15 do not fit under the name in the 46 px chip): a two-line band ("On stripes", "3 marked tiles") fits the chip's 46 px. */
-${PP} .sw-alm { flex-direction: row; align-items: center; padding: 0 8px; gap: 6px; border-radius: 26px; }
+${PP} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 14px); gap: 1px 2px; }
+${PP} .sw-glass__mark { height: 13px; width: 14px; min-width: 0; }
+/* No vertical padding, an 18 px name and a 15 px band: two lines, never three (hud5, uxa11y #2,
+   critic4 #9: "RAIN / On / stripes" and "SQUALL / 3 marked / tiles" spilled out of the chip). The
+   chip takes the top bar's spare width, and the band is the short chip word ("3 marks", "On
+   stripes"); the long one is in its label and in the sheet a tap opens. */
+${PP} .sw-alm { flex: 1 1 auto; min-width: 0; flex-direction: row; align-items: center; padding: 0 8px; gap: 6px;
+  border-radius: 26px; }
+${PP} .sw-alm__head, ${PP} .sw-alm__titles { min-width: 0; }
 ${PP} .sw-alm > .sw-label { display: none; }
 ${PP} .sw-alm__head { gap: 6px; }
 ${PP} .sw-alm .sw-glyph { width: 30px; height: 30px; }
 ${PP} .sw-alm__name { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-${PP} .sw-alm__band { font-size: 14px; line-height: 1; display: -webkit-box; -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+${PP} .sw-alm__band { font-size: 15px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 100%; }
 ${PP} .sw-alm__name { line-height: 1; }
 ${PP} .sw-alm__short { display: none; }
 ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
@@ -392,14 +421,16 @@ ${PP} .sw-end__sub { font-size: 15px; }
 /* Narrow phones (360 px): the top bar and the hero buttons give up a little so no word is cut. */
 @media (max-width: 380px) {
   ${PP} .tc-region[data-region="top"] { gap: 4px; }
-  ${PP} .sw-glass { width: 112px; padding: 4px 6px; }
-  ${PP} .sw-glass__marks { grid-template-columns: repeat(5, 14px); gap: 1px 2px; }
-  ${PP} .sw-glass__mark { width: 14px; height: 12px; }
+  ${PP} .sw-glass { width: 94px; padding: 4px 5px; }
+  ${PP} .sw-glass__marks { grid-template-columns: repeat(5, 13px); gap: 1px 2px; }
+  ${PP} .sw-glass__mark { width: 13px; height: 12px; }
   ${PP} .sw-glass__num { font-size: 20px; }
   ${PP} .sw-alm { padding: 0 6px; gap: 4px; min-width: 0; }
   ${PP} .sw-alm .sw-glyph { width: 24px; height: 24px; }
   ${PP} .sw-alm__name { font-size: 17px; }
   ${PP} .sw-alm__band { font-size: 14px; }
+  ${PP} .sw-glass__heart { width: 18px; height: 18px; }
+  ${PP} .sw-glass__row { gap: 4px; }
   ${PP} .sw-units { gap: 4px; }
   ${PP} .sw-wcard { padding-left: 3px; }
   ${PP} .sw-wcard__face { width: 36px; height: 36px; }
@@ -415,32 +446,46 @@ ${PP} .sw-end__sub { font-size: 15px; }
   ${PL} .sw-alm > .sw-label { display: none; }
 }
 ${PL} .sw-glass .sw-label { display: none; }
-${PL} .sw-glass__row { justify-content: flex-start; gap: 4px; }
-${PL} .sw-glass__heart { width: 18px; height: 18px; }
-${PL} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 14px); gap: 1px 3px; }
-${PL} .sw-glass__mark { height: 11px; width: 14px; min-width: 0; }
+/* Landscape's hearts box is 34 px high (layout.ts GLASS_H): the count and the two rows of hearts
+   sit side by side in it, so the count never rides the border and no heart spills out (hud5,
+   uxa11y #4). The marks are hearts already, so the big heart steps aside here. */
+${PL} .sw-glass { flex-direction: row; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 2px 6px; overflow: hidden; }
+${PL} .sw-glass__row { justify-content: flex-start; gap: 4px; flex: none; }
+${PL} .sw-glass__heart { display: none; }
+${PL} .sw-glass__num { font-size: 17px; line-height: 1; }
+${PL} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 11px); gap: 1px 2px; flex: none; }
+${PL} .sw-glass__mark { height: 10px; width: 11px; min-width: 0; }
+@media (max-width: 700px) {
+  ${PL} .sw-glass__marks { grid-template-columns: repeat(5, 9px); gap: 1px; }
+  ${PL} .sw-glass__mark { width: 9px; height: 9px; }
+  ${PL} .sw-glass__num { font-size: 15px; }
+}
 ${PL} .sw-turn { background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel)); border: 3px solid var(--sc-line);
   border-radius: var(--sc-radius); }
 ${PL} .sw-turn__btns .sw-hb { width: 44px; height: 44px; min-height: 44px; min-width: 44px; margin: 0; }
 ${PL} .sw-hb { margin-bottom: 3px; }
 ${PL} .sw-read { background: var(--sc-cream); color: var(--sc-line); border: 2px solid var(--sc-line); border-radius: 12px; }
 ${PL} .sw-read .sw-read__body, ${PL} .sw-read[data-help] .sw-read__body { color: var(--sc-line); font-weight: 700; }
-${PL} .sw-wcard { border-radius: 12px; }
+${PL} .sw-wcard { border-radius: 12px; padding-top: 5px; padding-bottom: 3px; align-content: center; }
+${PL} .sw-wcard__name { line-height: 1.1; }
 ${PL} .sw-abtn > .sw-abtn__ico, ${PL} .sw-abil__move > .sw-abtn__ico { display: none; }
 ${PL} .sw-abtn__num { top: -6px; right: -4px; min-width: 20px; height: 20px; font-size: 13px; line-height: 16px; }
 ${PL} .sw-ctl { min-width: 0; flex-wrap: wrap; align-content: stretch; }
 ${PL} .sw-ctl .sw-hb { flex: 1 1 40%; min-width: 44px; padding: 2px 3px; height: auto; min-height: 44px; }
 ${PL} .sw-ctl .sw-ctl__hint { flex-basis: 100%; }
 ${PL} .sw-ctl__hint .sw-ico { display: block; width: 20px; height: 20px; }
-${PL} .sw-ctl .sw-ctl__lines { min-width: 0; overflow: hidden; }
-/* The narrowest landscape phones (667 px: two 48 px buttons): "Last step" under Undo was cut
-   short, so the sub steps aside there, as it does in portrait. */
-@media (max-width: 700px) { ${PL} .sw-ctl__sub { display: none; } }
+${PL} .sw-ctl .sw-ctl__lines { min-width: 0; overflow: hidden; text-align: center; }
+/* The same words in both orientations (hud5, uxa11y #15): "Undo" and "Restart turn", no sub. */
+${PL} .sw-ctl__sub { display: none; }
+${PL} .sw-ctl .sw-ctl__long { display: inline; }
+${PL} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { display: block; white-space: normal; line-height: 1.05; }
 
 @media (prefers-reduced-motion: reduce) {
   .sw-hb { transition: none; }
   .sw-wcard[data-next] { animation: none; box-shadow: inset 0 0 0 2px var(--sc-hero); }
   .sw-result__star { animation: none; }
+  .sw-hud [data-hl], .sw-hud[data-hl] { animation: none; }
   .sw-glass__mark[data-on][data-pending] { animation: none; }
 }
 @media (prefers-contrast: more) {

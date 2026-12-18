@@ -3,7 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Phone first (D-012): edge to edge under the notch (the safe-area insets pad the HUD), and no
-         page zoom; the engine blocks pinch and double-tap on top of this. The manifest and Apple's
+         page zoom; the engine blocks pinch and double-tap on top of this. user-scalable=no is
+         deliberate (uxa11y #25): the board is tapped fast and often, and a double tap must pick a
+         tile, never zoom; phone text is 15 px and up, and the OS zoom still works. The manifest and Apple's
          home-screen tags are added by vite.config.ts (src/game/manifest.ts). -->
     <meta
       name="viewport"
