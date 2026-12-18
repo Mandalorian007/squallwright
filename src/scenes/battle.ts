@@ -64,7 +64,6 @@ import type { AbilityId, Action, GameEvent, GameState, Preview } from '../rules/
 import {
   ABILITY_NAME,
   abilityNeed,
-  DEPLOY_HELP,
   type HudExtra,
   type HudLayer,
   unitName,
@@ -78,7 +77,6 @@ import {
   aimHighlight,
   type Controller,
   canStillAct,
-  crowdedOf,
   findLegal,
   flowHint,
   foesOf,
@@ -91,7 +89,6 @@ import {
   type Selection,
   selectionAfter,
   settle,
-  stackedPair,
   stepBack,
   type TapResult,
   targetsOf,
@@ -544,7 +541,8 @@ export function createBattleScene(
       fresh: cueFresh,
       sel,
       live: sel.unit !== null && canStillAct(L).includes(sel.unit),
-      deploy: s.battle?.phase === 'deploy' && !opts.bot ? deployLine(s, L, device) : null,
+      // D-032: no deploy phase (auto-deploy), so no deploy line.
+      deploy: null,
       device,
     });
     ui.setHelp(
@@ -554,13 +552,6 @@ export function createBattleScene(
       more,
     );
   }
-
-  /**
-   * D-031: the deploy stack warning is judged at the pitch the board is shown at, which a
-   * rotation changes (30° landscape, up to 62° phone portrait). When it moves during deploy, the
-   * dim tiles and the help line are judged again.
-   */
-  let judgedPitch = Number.NaN;
 
   /**
    * D-031: a side corner tile the crop (or a drag) leaves partly off the screen, holding a unit,
@@ -592,39 +583,6 @@ export function createBattleScene(
     edges.set('left', left, r ? r.left : 0);
     edges.set('right', right, r ? r.right : 0);
   }
-  function rejudgeStack() {
-    const p = render.camera.pitch;
-    if (p === undefined || !Number.isFinite(p) || Math.abs(p - judgedPitch) <= 0.01) return;
-    judgedPitch = p;
-    if (queue.busy || state().battle?.phase !== 'deploy') return;
-    render.select(highlightOf(legal(), sel, state(), rangeOf, p));
-    showHelp();
-  }
-
-  /**
-   * The deploy help line. polish1: a tile that would stand the picked wright behind another on
-   * screen is drawn dim, and the line says what dim means; with nothing picked, two wrights
-   * already stacked are named, with how to spread them. A warning only: Begin always works.
-   */
-  function deployLine(s: GameState, L: readonly Action[], device: 'mouse' | 'touch'): string {
-    const tap = device === 'mouse' ? 'Click' : 'Tap';
-    if (sel.unit !== null) {
-      const name = wrightName(sel.unit);
-      const dim = crowdedOf(s, sel.unit, reachOf(L, sel.unit), render.camera.pitch).length > 0;
-      return dim
-        ? `${tap} a lit tile to place ${name}, or tap Begin. Dim tiles hide one wright behind another.`
-        : `${tap} a lit tile to place ${name} there, or tap Begin.`;
-    }
-    const pair = stackedPair(s, render.camera.pitch);
-    if (pair) {
-      // The nearer one (the larger x + y) stands in front.
-      const [front, rear] =
-        pair[0].x + pair[0].y >= pair[1].x + pair[1].y ? pair : [pair[1], pair[0]];
-      return `${wrightName(front.id)} hides ${wrightName(rear.id)}. ${tap} one, then a bright tile, or tap Begin.`;
-    }
-    return DEPLOY_HELP;
-  }
-
   /** Tell the HUD what the selected wright can do and what waits for Confirm. */
   function showCommand() {
     if (sel.unit === null || state().battle?.phase !== 'player') return ui.setCommand(null);
@@ -1350,7 +1308,6 @@ export function createBattleScene(
         if (queue.busy) playSeconds += dt;
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
-        rejudgeStack();
         edgeTick();
         if (winHold > 0 && !queue.busy) {
           winHold -= dt;
