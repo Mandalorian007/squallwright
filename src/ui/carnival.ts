@@ -64,6 +64,10 @@ export const CARNIVAL_CSS = `
 .sw-hb:active:not(:disabled) { transform: translateY(3px); border-color: var(--sc-line);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 1px 0 var(--sc-line); }
 .sw-hb:disabled { opacity: 0.45; box-shadow: 0 2px 0 var(--sc-line); }
+/* An off HUD button stays solid: at 45 % the board's rain and fences showed through it as stray
+   grey bars (uxa11y #15). Its words and icon dim instead. */
+.sw-hud .sw-hb:disabled { opacity: 1; background: var(--sc-panel-lo); color: rgba(201, 212, 242, 0.42); }
+.sw-hud .sw-hb:disabled .sw-ico { opacity: 0.42; }
 .sw-hb[aria-pressed="true"] { border-color: var(--sc-line); box-shadow: inset 0 0 0 3px var(--sc-gold), 0 4px 0 var(--sc-line); }
 .sw-hb--ghost { background: var(--sc-panel); border-color: var(--sc-line); }
 /* The one gold button on a screen. */
@@ -76,12 +80,20 @@ export const CARNIVAL_CSS = `
   border-color: var(--sc-line); text-shadow: 0 2px 0 rgba(20, 26, 46, 0.6);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--sc-threat-lo), 0 4px 0 3px var(--sc-line); }
 .sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 2px; }
+/* The help lane's "look here" (data-hl): a gold, rounded, breathing glow, never the thin pale
+   square that read as a stray focus ring around the ability row (uxa11y #33). */
+.sw-hud [data-hl], .sw-hud[data-hl] { outline: 3px solid var(--sc-gold); outline-offset: 0; border-radius: 16px;
+  animation: sc-hl 1.4s ease-in-out infinite; }
+@keyframes sc-hl { 0%, 100% { outline-color: var(--sc-gold); box-shadow: 0 0 14px rgba(255, 200, 61, 0.5); }
+  50% { outline-color: rgba(255, 200, 61, 0.4); box-shadow: 0 0 0 rgba(255, 200, 61, 0); } }
 /* A row is never a stop of its own (uxa11y #33): only its buttons show focus. */
 .sw-abil:focus, .sw-ctl:focus, .sw-units:focus, .sw-end:focus, .sw-abil__row:focus { outline: none; }
 .sw-ctl[data-over] .sw-hb, .sw-end__btn[data-over] { opacity: 0.3; }
 
 /* ---- Hearts: the glass ---- */
 .sw-glass__heart { color: var(--sc-threat); width: 24px; height: 24px; }
+/* No hearts left: the big heart empties too (uxa11y #7). */
+.sw-glass[data-empty] .sw-glass__heart { color: rgba(201, 212, 242, 0.35); }
 .sw-glass__num { font-family: var(--sc-font); font-weight: 900; color: var(--sc-text);
   text-shadow: 0 2px 0 var(--sc-line); }
 .sw-glass__marks { gap: 2px; }
@@ -472,6 +484,7 @@ ${PL} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { display: block
   .sw-hb { transition: none; }
   .sw-wcard[data-next] { animation: none; box-shadow: inset 0 0 0 2px var(--sc-hero); }
   .sw-result__star { animation: none; }
+  .sw-hud [data-hl], .sw-hud[data-hl] { animation: none; }
   .sw-glass__mark[data-on][data-pending] { animation: none; }
 }
 @media (prefers-contrast: more) {

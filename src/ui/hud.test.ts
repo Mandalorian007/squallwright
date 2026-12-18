@@ -91,7 +91,9 @@ describe('HUD', () => {
     try {
       const end = q<HTMLButtonElement>('button.sw-end__btn');
       const tap = () => {
-        end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+        end?.dispatchEvent(
+          new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
+        );
         end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       };
       // End turn, then Confirm: the turn is committed and playback starts.

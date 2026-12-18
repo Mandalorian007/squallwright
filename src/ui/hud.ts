@@ -971,6 +971,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let busySince = Number.NEGATIVE_INFINITY;
   let committedAt = Number.NEGATIVE_INFINITY;
   let endDownAt = Number.NEGATIVE_INFINITY;
+  /** End turn was just committed: the playback that follows is the Drowned's turn. */
+  let endPending = false;
+  /** The playback now running is the enemy's turn (it has a step in it), not a wright's move. */
+  let enemyPlay = false;
   const endWord = h('span', {}, 'End turn');
   const endSub = h('span', { class: 'sw-end__sub' });
   // Read aloud, the word and the line under it are two phrases ("End turn, 1 house hit"), never
@@ -1550,6 +1554,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
 
   function commitEnd(): void {
     committedAt = now();
+    endPending = true;
     emit({ kind: 'endTurn' });
   }
 
@@ -1665,6 +1670,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       flag(m, 'pending', i < n && i >= n - cost);
     }
     flag(glass, 'pending', cost > 0);
+    flag(glass, 'empty', n <= 0);
     text(glassNum, cost > 0 ? `${n - cost}/${b.glassMax}` : `${n}/${b.glassMax}`);
     attr(glass, 'aria-valuenow', String(n));
     attr(glass, 'aria-valuemax', String(b.glassMax));
@@ -1982,7 +1988,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       disable(endBtn, true);
     } else if (busy) {
       // Skip says what it skips (uxa11y #12): the enemy's turn, or the playback of your own move.
-      const enemy = battle()?.phase !== undefined && battle()?.phase !== 'player';
+      const enemy = enemyPlay || (battle()?.phase !== undefined && battle()?.phase !== 'player');
       text(endWord, 'Skip');
       text(endSub, enemy ? 'Enemy turn' : '');
       attr(endBtn, 'aria-label', enemy ? 'Skip the enemy turn' : END_ARIA.skip);
@@ -2032,6 +2038,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       flag(endBtn, 'idle', idle > 0);
       disable(endBtn, !canEnd());
     }
+    show(endSep, (endSub.textContent ?? '') !== '');
     text(endFc, fcNow ? keepNumbers(fcNow.text) : '');
     flag(endFc, 'warn', !!fcNow?.warn);
     show(endFc, showFc && !ended && !(landscape() && fcInLine()));
@@ -2580,6 +2587,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
     },
     play(events, state) {
+      if (busy && !enemyPlay && events.some((e) => e.type === 'step')) {
+        enemyPlay = true;
+        renderEnd();
+      }
       let t = 0;
       const b = state.battle;
       let result: { outcome: 'won' | 'lost'; reason: string } | null = null;
@@ -2723,7 +2734,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     },
     setBusy(on) {
       if (on) wake();
-      if (on && !busy) busySince = now();
+      if (on && !busy) {
+        busySince = now();
+        enemyPlay = endPending;
+        endPending = false;
+      }
+      if (!on) enemyPlay = false;
       busy = on;
       if (on) {
         ctlNote = null;
