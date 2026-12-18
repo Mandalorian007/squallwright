@@ -4,7 +4,8 @@
  * hearts and one battle plus the boss per region. An old run is converted, not ended:
  *
  *  - hearts: the max becomes the new run's max; the hearts left keep their place below it
- *    (7 of 7 → 10 of 10, 4 of 7 → 7 of 10), in the run and in a battle being fought;
+ *    (7 of 7 → 10 of 10, 4 of 7 → 7 of 10), in the run and in a battle being fought (and in
+ *    that battle's turn-start snapshot, which Undo and Restart turn rebuild from);
  *  - maps: each region's list is cut to its battles plus the boss. In the region being played,
  *    the battle at hand stays the battle at hand (a second battle becomes that region's only
  *    one; the boss stays the boss), so the run goes on from exactly where it was.
@@ -45,6 +46,13 @@ export function migrateCasualState(
     if (b && b.glassMax < max) {
       b.glass = Math.min(max, b.glass + add);
       b.glassMax = max;
+      // Undo and Restart turn rebuild the battle from this snapshot: lift it the same way, or
+      // the first Undo after loading puts the old hearts back.
+      const t = b.turnStart;
+      if (t && t.glassMax < max) {
+        t.glass = Math.min(max, t.glass + add);
+        t.glassMax = max;
+      }
     }
     changed = true;
   }

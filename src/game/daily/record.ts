@@ -37,12 +37,20 @@ export interface DailyResult {
   stars?: 0 | 1 | 2 | 3;
 }
 
-/** A result's stars (D-032), worked out from its houses for a record from before stars. */
+/**
+ * A result's stars (D-032). A record from before stars has no hit count, so it is worked out:
+ * the squall starts with a full glass and only a house hit takes glass (R-12.1), so on a win
+ * `glassMax - glass` is the number of hits, the same count a fresh result scores. The damaged
+ * houses are a floor on it (a record with odd glass numbers still never reads more stars than
+ * the houses it lost allow).
+ */
 export function starsOfResult(
-  r: Pick<DailyResult, 'won' | 'houses' | 'housesSaved' | 'stars'>,
+  r: Pick<DailyResult, 'won' | 'houses' | 'housesSaved' | 'stars' | 'glass' | 'glassMax'>,
 ): 0 | 1 | 2 | 3 {
   if (r.stars !== undefined) return r.stars;
-  return r.won ? starsFor(r.houses - r.housesSaved) : 0;
+  if (!r.won) return 0;
+  const lost = Math.max(0, r.glassMax - r.glass);
+  return starsFor(Math.max(r.houses - r.housesSaved, lost));
 }
 
 /** One date in the record. */

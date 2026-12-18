@@ -263,6 +263,9 @@ function movedState(state: GameState, move: Extract<Action, { type: 'move' }>): 
 /** The selector the skin lane gives the Hint button. */
 export const HINT_SELECTOR = '[data-action="hint"]';
 
+/** The HUD's own Hint button (`hud.ts`), which raises its own intent rather than this binding's. */
+export const HUD_HINT_SELECTOR = '.sw-ctl__hint';
+
 const FALLBACK_CSS = `
 .sw-hint-fallback { position: fixed; z-index: 30; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   min-width: 56px; min-height: 48px; padding: 6px 14px; border-radius: 14px; border: 3px solid #0f1830;
@@ -285,19 +288,24 @@ export function bindHintButton(
 ): { dispose(): void; setEnabled(on: boolean): void } {
   let fallback: HTMLButtonElement | null = null;
   let style: HTMLStyleElement | null = null;
+  let disposed = false;
   const onClick = (e: Event) => {
     const t = e.target as Element | null;
     const btn = t?.closest?.(HINT_SELECTOR);
     if (!btn || (btn as HTMLButtonElement).disabled) return;
-    // The skin's button may also raise a HUD intent; firing twice shows the same hint.
+    // The HUD's own Hint button raises `{ kind: 'hint' }`, which the scene already answers:
+    // firing here too would run the hint search (and its cue) twice for one tap.
+    if (btn.matches(HUD_HINT_SELECTOR)) return;
     e.preventDefault();
     fire();
   };
   root.addEventListener('click', onClick);
-  // Give the skin's HUD a frame to mount before adding the fallback.
-  const raf = doc.defaultView?.requestAnimationFrame ?? ((f: () => void) => setTimeout(f, 16));
+  // Give the skin's HUD a frame to mount before adding the fallback. A scene that exits within
+  // that frame must not get a button afterwards, so the frame checks `disposed`.
+  const win = doc.defaultView;
+  const raf = win?.requestAnimationFrame?.bind(win) ?? ((f: () => void) => setTimeout(f, 16));
   raf(() => {
-    if (root.querySelector(HINT_SELECTOR)) return;
+    if (disposed || root.querySelector(HINT_SELECTOR)) return;
     style = doc.createElement('style');
     style.textContent = FALLBACK_CSS;
     doc.head.append(style);
@@ -313,6 +321,7 @@ export function bindHintButton(
   });
   return {
     dispose() {
+      disposed = true;
       root.removeEventListener('click', onClick);
       fallback?.remove();
       style?.remove();
