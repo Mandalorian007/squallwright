@@ -1285,10 +1285,10 @@ export class Overlays {
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
       if (hero) {
-        // Refine2: a solid wash and a whole frame in the hero's colour, readable at a glance.
+        // Refine2: a solid wash and corner brackets in the hero's colour, readable at a glance.
         this.flat(d, 'quad', p.x, p.y, hero[0], 0, 0.92);
         this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.92, 0.002);
-        this.flat(d, 'frame', p.x, p.y, hero[1], 0, 0.86, 0.003);
+        this.flat(d, 'brackets', p.x, p.y, hero[1], 0, 0.86, 0.003);
         continue;
       }
       this.flat(d, 'quad', p.x, p.y, C.aimFill, 0, 0.94);
