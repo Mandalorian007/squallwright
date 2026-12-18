@@ -863,10 +863,10 @@ export function createBattleScene(
 
   /**
    * Intro cards for new Drowned, bosses and weather (words5, refine3 #7). The battle the tutorial
-   * teaches holds them until its cues are done (refine2: a card over the first cues buried the
+   * teaches holds them through its hands-on cues (refine2: a card over the first cues buried the
    * lesson), then shows them there, so a kind is introduced the first time it is on the board
-   * (critic2: the beetle card came one battle late). Turn 3 with the line free also counts, for a
-   * cue whose moment never comes. One card per player turn, never two at once (intros.check).
+   * (critic2, harden5 #2: the beetle card came one battle late). Turn 3 also counts, for a cue
+   * whose moment never comes. One card per player turn, the most urgent first (intros.check).
    */
   function checkIntros(s: GameState) {
     if (!intros) return;

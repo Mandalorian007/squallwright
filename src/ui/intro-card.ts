@@ -392,8 +392,6 @@ export function createIntros(opts: {
   let current: IntroCardHandle | null = null;
   /** The turn the last card showed on: one card per player turn (integrate refine3). */
   let shownFor: unknown;
-  /** The last state checked, for a weather card that follows a card closed this turn. */
-  let last: GameState | null | undefined = null;
   /** The battle's turn number; a state with no turn (tests) counts as its own turn. */
   const turnOf = (state: GameState | null | undefined): unknown => state?.battle?.turn ?? state;
   let disposed = false;
@@ -414,9 +412,7 @@ export function createIntros(opts: {
       onDone: () => {
         if (current !== h) return;
         current = null;
-        // critic3 #3: the weather card belongs to the turn the weather starts. When another card
-        // took this turn's slot, the new weather's card follows it straight away (never stacked).
-        if (!disposed) showWeather(last);
+        // One card per turn, never two back to back (harden5 #2): the next one waits a turn.
       },
     });
     if (!h) return false;
@@ -425,16 +421,6 @@ export function createIntros(opts: {
     // Seen once it is on screen (a card queued but never shown stays due next time).
     markSeen(store, kind);
     return true;
-  };
-  /** The chip's weather card, if it is queued: it never waits a turn. */
-  const showWeather = (state: GameState | null | undefined) => {
-    if (current) return;
-    prune(state);
-    const wk = weatherKey(state);
-    const i = wk ? queue.indexOf(wk) : -1;
-    if (i < 0) return;
-    queue.splice(i, 1);
-    show(wk!, state);
   };
   const flush = () => {
     for (const kind of queue) known.delete(kind);
@@ -448,16 +434,22 @@ export function createIntros(opts: {
     const p = state?.battle?.phase;
     return p === 'won' || p === 'lost';
   };
+  /**
+   * The most urgent due card: a boss first (it opens the fight), then the weather that is on now
+   * (it may be gone next turn), then the Drowned in the order they came. The rest wait a turn.
+   */
   const showNext = (state: GameState | null | undefined) => {
-    // A boss card first (it opens the fight), then the chip's new weather, then the rest.
-    if (!queue.some((k) => introCopy(k)?.boss)) showWeather(state);
     prune(state);
-    while (!disposed && !current && queue.length) show(queue.shift()!, state);
+    const rank = (k: string) => (introCopy(k)?.boss ? 0 : k === weatherKey(state) ? 1 : 2);
+    while (!disposed && !current && queue.length) {
+      let i = 0;
+      for (let j = 1; j < queue.length; j++) if (rank(queue[j]!) < rank(queue[i]!)) i = j;
+      show(queue.splice(i, 1)[0]!, state);
+    }
   };
   return {
     check(state) {
       if (disposed) return;
-      last = state;
       if (over(state)) return flush();
       for (const kind of introsDue(state, known)) {
         known.add(kind);
@@ -465,7 +457,6 @@ export function createIntros(opts: {
       }
       if (current) return;
       if (turnOf(state) !== shownFor) showNext(state);
-      else showWeather(state);
     },
     open: () => current !== null,
     current: () => (current ? (current.el.dataset.kind ?? null) : null),
