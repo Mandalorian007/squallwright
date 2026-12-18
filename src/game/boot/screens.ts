@@ -14,37 +14,80 @@ import { showMessageScreen } from '@thunderclap-engine/engine/platform';
 import { PALETTE as P } from '../palette';
 import { familyOf, inAppBrowser, lostCopy, noGpuCopy, RELIGHTING, type ScreenCopy } from './copy';
 
-const MUTED = 'rgba(221, 210, 179, 0.72)';
+const SOFT = '#c9d4f2';
 const STYLE_ID = 'sw-fallback-style';
 
+/**
+ * Storm Carnival (D-032; harden5 P2.6): the twilight sky behind a chunky navy panel with a 3 px
+ * ink outline and a 14 px radius, white words, the gold primary button with a lip, and the
+ * visitor's own platform first and brightest. `.engine-msg.sw-fallback` outranks the older
+ * night-palette restyle in game/styles.ts, which stays for any engine screen shown without it.
+ */
+const F = '#app .engine-msg.sw-fallback';
 const CSS = `
-#app .sw-fallback {
+${F} {
   padding: max(12px, var(--sw-safe-top, 0px)) max(12px, var(--sw-safe-right, 0px))
     max(12px, var(--sw-safe-bottom, 0px)) max(12px, var(--sw-safe-left, 0px));
   overflow-y: auto;
   -webkit-user-select: text;
   user-select: text;
   touch-action: pan-y;
+  background: radial-gradient(ellipse at 50% 30%, ${P.skyBottom} 0%, ${P.skyTop} 70%);
+  color: #ffffff;
+  /* A card taller than the screen (phone landscape) scrolls from its top, never clipped above. */
+  align-items: flex-start;
 }
-#app .sw-fallback .engine-msg__card { max-width: 600px; }
-#app .sw-fallback .engine-msg__body { color: ${P.bone}; }
-#app .sw-fallback .engine-msg__list { padding-left: 1.1em; }
-#app .sw-fallback .engine-msg__list li { color: ${MUTED}; }
-#app .sw-fallback .engine-msg__list li:first-child { color: ${P.whitewash}; font-weight: 600; }
-#app .sw-fallback .engine-msg__list li::marker { color: ${P.lamp}; }
-#app .sw-fallback .engine-msg__actions { flex-wrap: wrap; }
-#app .sw-fallback .engine-msg__btn {
+${F} .engine-msg__card {
+  max-width: 560px;
+  margin: auto;
+  background-color: ${P.panel};
+  background-image: linear-gradient(180deg, #2f3e66 0%, ${P.panel} 38%, ${P.panel} 100%);
+  border: 3px solid ${P.ink};
+  border-radius: 14px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 4px 0 rgba(10, 14, 28, 0.55),
+    0 18px 48px rgba(10, 14, 28, 0.45);
+}
+${F} .engine-msg__eyebrow { color: ${P.gold}; letter-spacing: 0.14em; }
+${F} .engine-msg__heading { color: #ffffff; font-weight: 900; text-shadow: 0 2px 0 ${P.ink}; }
+${F} .engine-msg__body { color: #ffffff; }
+${F} .engine-msg__body + .engine-msg__body { color: ${SOFT}; }
+${F} .engine-msg__small { color: ${SOFT}; opacity: 0.8; }
+${F} .engine-msg__list { padding-left: 1.1em; }
+${F} .engine-msg__list li { color: ${SOFT}; }
+${F} .engine-msg__list li:first-child { color: #ffffff; font-weight: 600; }
+${F} .engine-msg__list li::marker { color: ${P.gold}; }
+${F} .engine-msg__actions { flex-wrap: wrap; gap: 12px; }
+${F} .engine-msg__btn {
   min-width: 132px;
+  min-height: 48px;
   padding: 0 20px;
   font-size: 18px;
+  font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   touch-action: manipulation;
+  color: ${P.ink};
+  background: linear-gradient(180deg, #ffe07a 0%, ${P.gold} 55%);
+  border: 3px solid ${P.ink};
+  border-radius: 12px;
+  box-shadow: 0 4px 0 #c98a12, 0 6px 0 ${P.ink};
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out;
 }
-#app .sw-fallback .engine-msg__btn.sw-fallback__quiet {
-  color: ${P.bone};
-  background: transparent;
-  border-color: ${P.moss};
+${F} .engine-msg__btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #c98a12, 0 3px 0 ${P.ink}; }
+${F} .engine-msg__btn:focus-visible { outline: 3px solid #ffffff; outline-offset: 3px; }
+${F} .engine-msg__btn.sw-fallback__quiet {
+  color: #ffffff;
+  background: #2f3e66;
+  box-shadow: 0 4px 0 #18213a, 0 6px 0 ${P.ink};
+}
+@media (max-height: 520px) {
+  ${F} .engine-msg__card { padding: 14px 20px; }
+  ${F} .engine-msg__heading { font-size: 24px; margin-bottom: 6px; }
+  ${F} .engine-msg__body, ${F} .engine-msg__list { font-size: 15px; line-height: 1.4; margin-bottom: 6px; }
+  ${F} .engine-msg__actions { margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ${F} .engine-msg__btn { transition: none; }
 }
 `;
 
