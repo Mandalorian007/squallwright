@@ -491,7 +491,9 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
       type: 'move',
       unit: 'wren',
     });
-    await expect(help(page)).toHaveText(/then tap again to do it/);
+    // refine2 #2 (hint2): Wren can't move again, so her Bolt is picked for her, and its
+    // straight-line aim line beats the tutorial's general ability cue.
+    await expect(help(page)).toHaveText(/Bolt zaps in a straight line/);
     await shot(page, 'integrate/tutorial-844x390-after-move');
     // Aim, preview on the first tap of a target, cast on the second: the ability cue goes.
     const cast = (await probe(page, (p) => p.legal())).find(

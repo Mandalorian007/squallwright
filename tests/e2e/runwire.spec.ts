@@ -379,7 +379,8 @@ test.describe('a run that ends in battle (844×390)', () => {
     const end = page.getByTestId('result-end-run');
     await expect(end).toHaveText('Give up the run', { timeout: 20_000 });
     // D-030b: the battle's loss panel names its cause in one line, and the run's end says the same.
-    const cause = /(got \d+ houses?|ran out|went down) on turn \d+/;
+    // words5: "N house hits on turn N took your last hearts" replaced "got N houses".
+    const cause = /(\d+ house hits? on turn \d+|ran out on turn \d+|went down on turn \d+)/;
     const said = (await page.locator('.sw-panel').innerText()).match(cause)?.[0];
     expect(said).toBeTruthy();
     await end.click();

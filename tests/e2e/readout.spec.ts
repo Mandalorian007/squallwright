@@ -168,8 +168,17 @@ for (const vp of VIEWPORTS) {
 
       const s = await probe(page, (p) => p.state());
       const ps = byUnit(await plates(page));
+      let shown = 0;
       for (const u of s.battle!.units) {
         const p = ps.get(u.id);
+        // Refine2 (frame2, quiet plates): a small unit at full health, unpicked and untouched by
+        // a preview, carries no plate. Every other unit wears its pips.
+        const quiet = u.hp >= u.maxHp && u.size < 2 && u.maxHp < 5;
+        if (quiet) {
+          expect(p, `no plate for ${u.id} at full health`).toBeUndefined();
+          continue;
+        }
+        shown++;
         expect(p, `a plate for ${u.id}`).toBeDefined();
         expect(p!.pips).toHaveLength(u.maxHp);
         expect(p!.pips.filter((x) => x === 'on')).toHaveLength(u.hp);
@@ -185,6 +194,8 @@ for (const vp of VIEWPORTS) {
         );
         expect(hit).toBe(false);
       }
+      // Situation 1's beetles start wounded, so some plates always show.
+      expect(shown).toBeGreaterThan(0);
       await shot(page, `readout/e2e-${vp.name}`);
     });
   });
@@ -252,7 +263,8 @@ test.describe('previews on the pips (844×390)', () => {
     const m = byUnit(ps);
     expect(m.get('osric')!.pips).toEqual(['on', 'on', 'lose']);
     expect(m.get('hesper')!.pips).toEqual(['on', 'on', 'lose']);
-    expect(m.get('wren')!.pips).toEqual(['on', 'on', 'on']);
+    // Wren is at full health and the forecast spares her: a quiet plate, so none (refine2, frame2).
+    expect(m.has('wren')).toBe(false);
     await shot(page, 'readout/e2e-preview-forecast');
 
     want = promised(ps);

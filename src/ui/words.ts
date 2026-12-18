@@ -178,7 +178,7 @@ export function keepNumbers(t: string): string {
   return t.replace(/ (\d+)(?=\s*[.,;:·)→]|\s*$)/g, '\u00a0$1');
 }
 
-/** "On striped tiles", "3 marked tiles": what the card touches, as the board shows it. */
+/** "On stripes", "3 marked tiles": what the card touches, as the board shows it. */
 export function bandLabel(card: AlmanacCard): string {
   if (card.kind === 'squall') {
     return card.marks.length === 0 ? 'No marks' : plural(card.marks.length, 'marked tile');
@@ -189,7 +189,8 @@ export function bandLabel(card: AlmanacCard): string {
   if (card.axis === null || card.bands.length === 0) return 'No tiles';
   // No row or column numbers: the board shows none. The band is striped on the board, and the
   // label says plainly that the weather falls there (ux10, critic9: "The striped line" was cryptic).
-  return 'On striped tiles';
+  // Short (refine2): beside a four-letter card name, "On striped tiles" took three lines.
+  return 'On stripes';
 }
 
 /**
@@ -199,7 +200,7 @@ export function bandLabel(card: AlmanacCard): string {
  */
 export function almanacBand(card: AlmanacCard): string {
   const label = bandLabel(card);
-  return card.wide && label === 'On striped tiles' ? 'On wide stripes' : label;
+  return card.wide && label === 'On stripes' ? 'On wide stripes' : label;
 }
 
 /** A banded card (Rain, Gust, Frost) with no band on this board. */

@@ -114,9 +114,11 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 72, minH: 36.5 },
   { name: '667x375', width: 667, height: 375, minW: 56, minH: 38.5 },
   { name: '932x430', width: 932, height: 430, minW: 80, minH: 39.5 },
-  { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 49 },
-  { name: '360x780', width: 360, height: 780, minW: 51, minH: 45 },
-  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 49 },
+  // Portrait (refine2 #3): the whole board plus a chip margin fits the width (the D-030c-2 side
+  // crop is off), so tiles are a little smaller: board5's floors.
+  { name: '390x844', width: 390, height: 844, minW: 46.5, minH: 43 },
+  { name: '360x780', width: 360, height: 780, minW: 43, minH: 39.5 },
+  { name: '430x932', width: 430, height: 932, minW: 51.5, minH: 47 },
 ] as const;
 
 const wrenMoves = (page: Page): Promise<C[]> =>

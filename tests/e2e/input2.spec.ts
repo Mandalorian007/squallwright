@@ -530,7 +530,7 @@ for (const [w, h] of [
       await expect(bolt).toHaveAttribute('aria-pressed', 'true');
       await expect(bolt).toHaveAttribute('data-aiming', '');
       await expect(bolt).toContainText('Hits 3 · range 1–4');
-      await expect(bolt).toContainText('Bolt a tile and its water');
+      await expect(bolt).toContainText('Zap in a straight line');
       await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
       await expect(card(page, 'Wren')).toHaveAttribute('aria-pressed', 'true');
       await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');

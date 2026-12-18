@@ -1,7 +1,8 @@
 /**
- * D-031: phone portrait crops the diamond's side tips (D-030c-2), so a side corner tile sits half
- * off the screen. When it holds something (here: a lit move tile once a hero is picked), a
- * small chevron marks that screen edge. Landscape shows the whole board, so it never shows one.
+ * D-031: a side corner tile half off the screen that holds something (a lit move tile once a hero
+ * is picked) gets a small chevron on that screen edge. Since refine2 (frame2) phone portrait no
+ * longer crops the diamond's side tips (D-030c-2), so, as in landscape, the whole board is on
+ * screen and no chevron shows.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -41,27 +42,17 @@ const tick = (page: Page) => page.waitForTimeout(250);
 test.describe('edge chevron, phone portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('a lit corner tile half off the screen gets a chevron on that edge', async ({ page }) => {
+  // refine2 #3 (frame2): the portrait side crop is off, so the whole board, corners included, is
+  // on screen and no chevron shows. The chevron stays for a board that ever does spill.
+  test('the corner tiles are on screen, so no chevron shows', async ({ page }) => {
     await ready(page);
     const corner = await at(page, 0, 7);
-    // The crop leaves the left corner tile's centre on the screen's edge.
-    expect(corner.x).toBeLessThan(6);
-    await tick(page);
-    const left = page.locator('[data-testid="edge-hint"][data-side="left"]');
-    const right = page.locator('[data-testid="edge-hint"][data-side="right"]');
-    // Nothing on it yet: no chevron.
-    await expect(left).not.toHaveAttribute('data-on', 'true');
-    // Pick Hesper: the corner (0,7) is one of her lit move tiles.
+    expect(corner.x).toBeGreaterThan(6);
+    // Pick Hesper: the corner (0,7) is one of her lit move tiles, and it needs no chevron.
     const h = await hesper(page);
     await page.touchscreen.tap(h.x, h.y);
-    await expect(left).toHaveAttribute('data-on', 'true');
-    await expect(right).not.toHaveAttribute('data-on', 'true');
-    const box = (await left.boundingBox())!;
-    expect(box.x).toBeLessThan(2);
-    expect(Math.abs(box.y + box.height / 2 - corner.y)).toBeLessThan(3);
-    // Subtle and inert: small, and a tap lands on the tile under it, not on the mark.
-    expect(box.width).toBeLessThanOrEqual(16);
-    expect(await left.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+    await tick(page);
+    await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(0);
     await shot(page, 'edge-hint/portrait-pick');
   });
 });

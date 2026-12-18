@@ -276,7 +276,7 @@ ${PP} .sw-glass__num { font-size: 22px; }
 ${PP} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 16px); gap: 1px 3px; }
 ${PP} .sw-glass__mark { height: 13px; width: 16px; min-width: 0; }
 /* No vertical padding, an 18 px name and a 14 px band (the one portrait text under 15 px: two lines
-   of 15 do not fit under the name in the 46 px chip): a two-line band ("On striped tiles") fits the chip's 46 px. */
+   of 15 do not fit under the name in the 46 px chip): a two-line band ("On stripes", "3 marked tiles") fits the chip's 46 px. */
 ${PP} .sw-alm { flex-direction: row; align-items: center; padding: 0 8px; gap: 6px; border-radius: 26px; }
 ${PP} .sw-alm > .sw-label { display: none; }
 ${PP} .sw-alm__head { gap: 6px; }
@@ -370,6 +370,10 @@ ${PP} .sw-ctl__sub, ${PP} .sw-ctl__long { display: none; }
 /* refine2 #8: the button says what it does, "Restart turn", on two short lines under its icon. */
 ${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__long { display: inline; }
 ${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { white-space: normal; text-align: center; }
+/* refine2 integrator: icon plus two 15 px lines was 52 px in the 48 px button; a smaller icon and
+   14 px lines fit. */
+${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] { padding-top: 0; padding-bottom: 0; font-size: 14px; }
+${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ico { width: 20px; height: 20px; }
 ${PP} .sw-ctl__lines { align-items: center; line-height: 1; }
 ${PP} .sw-end { height: 58px; width: 150px; }
 ${PP} .sw-end__btn { font-size: 24px; }
