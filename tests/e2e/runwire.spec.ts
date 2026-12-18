@@ -111,12 +111,10 @@ test.describe('a real run (844×390)', () => {
       }
     }
 
-    // The boss is down: its page, then the core.
+    // The boss is down: the core next (critic3 #10: no lore page mid-run).
     await expect(tid(page, 'run-reward')).toContainText('Boss beaten');
     await shot(page, 'runwire/run-844x390-boss');
-    await tid(page, 'run-read-page').click();
-    await expect(tid(page, 'run-page')).toBeVisible();
-    await shot(page, 'runwire/run-844x390-page');
+    await expect(tid(page, 'run-read-page')).toHaveCount(0);
     await tid(page, 'run-continue').click();
     await expect(tid(page, 'run-upgrade')).toBeVisible();
     expect((await runState(page))?.run?.stage).toBe('upgrade');
