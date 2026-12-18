@@ -155,3 +155,53 @@ Edited under the brief's delegation: `docs/rules.md`, `docs/architecture.md`, co
   and that the two gaps are the same number. architecture §10 says so.
 - Not checked: the title on screen. `tests/e2e/a11y.spec.ts` line 427 has a comment that still
   says 0.34 s (not mine to edit).
+
+## Log (refine3)
+
+### What landed
+
+- **Hint cost (#4).** `HintPlan.cost?: {unit, damage}[]` (`src/game/controller/assist.ts`), on every
+  `step` plan, empty when free. It is the health each wright loses to the step (and its follow-up)
+  plus the coming Drowned turn, less what that turn takes if the turn ended now, capped at the
+  wright's health. The plan now weighs wright health like a house (`HURT_WEIGHT` 1 a point,
+  `WRIGHT_DOWN` 2 more), and a costly suggestion gives way to a line that saves as many houses at a
+  lower net cost. A step that only hurts a wright is never offered. Rules in rules.md R-0.12.
+  - Measured with a hint-only bot (`BALANCE_BOT=./scripts/balance-hint-bot.ts node scripts/balance.ts 30 --bot=strong --battles`).
+    Before: 5128 steps, 175 cost wright health (263 HP), **0 stated**. After: 4869 steps, 117 costly (167 HP), all stated
+    (112 on the step itself, plus 61 moves whose planned follow-up makes them free). Silent: 0.
+  - A test in `assist.test.ts` checks the stated cost against previews and forecasts on 5 maps.
+  - Change in behaviour: a step that only hurts a Drowned (a boss you can't stop from hitting a
+    house) is now `step`, not `helpless`. Before, a hint-only player on the-eye stopped attacking:
+    63% wins, mean 11.2 turns. Now it wins 100% at 4.4 turns.
+- **Boss length (#5).** Dredger 12 HP (was 5), Choir singer 7 HP (was 8). `scripts/balance.ts`
+  has a new "Boss length" table (turn each win ended on, share in 3-5). Novice bot, 100 seeds:
+
+  | Boss | Before mean / in 3-5 | After mean / in 3-5 |
+  |---|---|---|
+  | mill-dam (Dredger) | 2.1 / 10% (90% under 3) | 3.5 / 99% |
+  | blowhole (Anchor) | 3.4 / 100% | 3.4 / 100% |
+  | still-pool (Choir) | 3.9 / 91% | 3.8 / 95% |
+  | the-eye (final) | 4.1 / 93% | 4.1 / 93% |
+
+  The Dredger sweep was 8 HP 52%, 10 HP 76%, 11 HP 93%, 12 HP 99%. A singer at 6 HP runs too short.
+  Full runs on the real route: novice 98% (98% before), casual 93% (94%), strong 99%.
+- **Upgrade offer (#9).** `offeredUpgrades(content, run)` and `UPGRADE_OFFER = 3` (`run.ts`, rules.md
+  R-0.13). Three upgrades are drawn by seed and the number of bosses beaten, owned ones dropped.
+  Only those three are legal picks, and `pickUpgrade` throws 'not on offer' for any other. The
+  hearts card (+2) is always the fourth choice; at full hearts it shows disabled ("Your hearts are
+  full", tagged Full). "Keep the core for later" is a small link (testid `run-skip` kept). In
+  landscape the shop is one row of three cards plus hearts. `src/rules/offer.test.ts`: 5 tests.
+  Screenshots at 390×844: hurt and full hearts (looked at by hand).
+
+### Hooks touched outside my files
+
+- `src/ui/words.test.ts` (hud3): the singer's health now comes from content, not a hardcoded '8 / 8'.
+- `src/scenes/run/flow.ts`, `view.ts`, `view.test.ts`, `styles.ts`: the offer and the hearts card.
+- e2e `run-flow`, `runwire`, `buttons`: pick the first upgrade card on offer instead of `run-pick-arc`.
+
+### Requests
+
+- **hud3:** `src/ui/hint.ts` has its own copy of `HintPlan` with no `cost`. Read
+  `plan.cost` (wright id plus damage) and show it ("Wren takes 1"), or import the type from assist.ts.
+- **Open:** the-eye still runs past 5 turns in 7% of novice wins (max 10). These are stalls, not
+  health: Engine at 5 HP and Maelstrom at 7 HP did not shorten the tail, so the-eye is unchanged.
