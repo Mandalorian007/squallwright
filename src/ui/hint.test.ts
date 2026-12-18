@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Polish wave 5 code review (docs/research/codereview-polish5.md): proving tests.
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -15,11 +14,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('codereview polish5: the Hint button', () => {
-  // P2: the HUD's Hint button raises { kind: 'hint' } (battle.ts onExtra -> showHint) AND the
-  // click bubbles to bindHintButton's delegation on document.body (-> showHint again). One tap
-  // runs the hint search twice and plays the select cue twice.
-  it.fails('one tap on the HUD Hint button asks for one hint', () => {
+describe('the Hint button binding', () => {
+  // The HUD's Hint button raises { kind: 'hint' } (battle.ts onExtra -> showHint); the click also
+  // bubbles to bindHintButton's delegation on document.body, which must leave it alone.
+  it('one tap on the HUD Hint button asks for one hint', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const overlay = createOverlay({ parent: root });
@@ -46,9 +44,9 @@ describe('codereview polish5: the Hint button', () => {
     overlay.destroy();
   });
 
-  // P2: dispose() before the first animation frame leaves the fallback button (and its style)
-  // that the pending frame adds afterwards, wired to the dead scene's showHint.
-  it.fails('disposing before the first frame leaves no fallback button behind', () => {
+  // dispose() before the first animation frame: the pending frame must not add the fallback
+  // button (wired to the dead scene's showHint) afterwards.
+  it('disposing before the first frame leaves no fallback button behind', () => {
     let frame: (() => void) | null = null;
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => {
       frame = () => f(0);
@@ -60,6 +58,28 @@ describe('codereview polish5: the Hint button', () => {
     const bound = bindHintButton(document, document.body, host, fire);
     bound.dispose(); // the scene exits at once
     (frame as (() => void) | null)?.();
+    expect(host.querySelector('.sw-hint-fallback')).toBeNull();
+  });
+
+  it('with no HUD Hint button, the fallback is added and one tap fires once', () => {
+    let frame: (() => void) | null = null;
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => {
+      frame = () => f(0);
+      return 1;
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const fire = vi.fn();
+    const bound = bindHintButton(document, document.body, host, fire);
+    (frame as (() => void) | null)?.();
+    const btn = host.querySelector<HTMLButtonElement>('.sw-hint-fallback');
+    expect(btn).toBeTruthy();
+    btn!.click();
+    expect(fire).toHaveBeenCalledTimes(1);
+    bound.setEnabled(false);
+    btn!.click();
+    expect(fire).toHaveBeenCalledTimes(1);
+    bound.dispose();
     expect(host.querySelector('.sw-hint-fallback')).toBeNull();
   });
 });

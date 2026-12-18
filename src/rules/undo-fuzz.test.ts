@@ -1,4 +1,5 @@
-// Polish wave 5 code review (docs/research/codereview-polish5.md): proving tests.
+// Step undo (D-032) returns exactly the prior state: a seeded fuzz over real content
+// (polish wave 5 code review, docs/research/codereview-polish5.md).
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
 import { createRules } from './index';
