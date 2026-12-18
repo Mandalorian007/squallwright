@@ -35,6 +35,7 @@ import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
 import { Occlusion, previewTouched, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
 import { MARK_LAYER, Overlays } from './overlays';
+import { BoardBadges } from './overlays-dom';
 import { Playback } from './playback';
 import { drawUnit } from './stand-ins';
 import { BARE_SNAP_DEPTH, diamondDepth, SNAP_RADIUS, TapTargets } from './tap';
@@ -386,6 +387,18 @@ export function createRender(ctx: SwCtx): BoardView {
   juice.reduced = prefersReducedMotion();
   playback.reduced = juice.reduced;
   juiceRef = { juice, playback };
+
+  // D-032 (lane help): threat diamonds and outcome badges, crisp DOM over the board.
+  const boardBadges = new BoardBadges(ctx.ui.layers.layout);
+  const badgeAt = { px: 0, py: 0 };
+  const badgeProject = (x: number, y: number, h: number): { px: number; py: number } => {
+    const t = model.tile(x, y);
+    cam.toScreen(space.wx(x), (t ? topOf(t.kind) : 0) + h, space.wz(y), badgeAt);
+    return badgeAt;
+  };
+  /** D-032: wrights that have done everything this turn show a touch dimmer. */
+  let spent: ReadonlySet<string> = new Set();
+  const SPENT_ALPHA = 0.72;
 
   /** A unit faded for occlusion (it loses picks to what stands behind it). */
   const fadedUnit = (i: number): boolean => i < occl.unitFade.length && occl.unitFade[i]! > 0.5;
@@ -893,7 +906,8 @@ export function createRender(ctx: SwCtx): BoardView {
         for (let i = 0; i < model.units.length; i++) {
           const u = model.units[i]!;
           const f = on && i < occl.unitFade.length ? occl.unitFade[i]! : 0;
-          units.setFade(u.id, 1 - f * (1 - UNIT_FADE_ALPHA));
+          const a = 1 - f * (1 - UNIT_FADE_ALPHA);
+          units.setFade(u.id, spent.has(u.id) ? Math.min(a, SPENT_ALPHA) : a);
         }
       }
     },
@@ -920,6 +934,7 @@ export function createRender(ctx: SwCtx): BoardView {
         if (see < 0.5) units.render(frame);
         health.frame(model.units, plateRect, see >= 0.5);
         juice.frame();
+        boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5);
       }
       drawer.frame = null;
     },
@@ -955,6 +970,16 @@ export function createRender(ctx: SwCtx): BoardView {
 
     setSeeThrough(on: boolean): void {
       seeTo = on ? 1 : 0;
+    },
+
+    setReady(ready): void {
+      overlays.ready = ready;
+      const next = new Set<string>();
+      if (ready) {
+        for (const u of model.units)
+          if (u.side === 'wright' && !ready.includes(u.id)) next.add(u.id);
+      }
+      spent = next;
     },
 
     highlight(tiles, unit): void {
@@ -1001,6 +1026,7 @@ export function createRender(ctx: SwCtx): BoardView {
       offMotion();
       health.dispose();
       juice.dispose();
+      boardBadges.dispose();
       playback.cancel();
       units.destroy();
       terrain.destroy();

@@ -98,6 +98,11 @@ export interface RenderLayer extends ViewLayer {
    * footprint. Either may be null; `highlight(null, null)` clears it. Survives sync and play.
    */
   highlight?(tiles: readonly { x: number; y: number }[] | null, unit: UnitId | null): void;
+  /**
+   * D-032 ready glow (lane help): wrights with a move or an ability left breathe a ring in their
+   * colour; the others dim a little. null: none (not the player's turn).
+   */
+  setReady?(ready: readonly UnitId[] | null): void;
 }
 
 /**
@@ -116,6 +121,8 @@ export type UiIntent =
   | { kind: 'endTurn' }
   | { kind: 'undoMove'; unit: UnitId }
   | { kind: 'rewind' }
+  /** D-032: outline the suggested next action (the Hint button, lane help). */
+  | { kind: 'hint' }
   | { kind: 'skip' }
   | { kind: 'pause' }
   | { kind: 'hoverAbility'; unit: UnitId; ability: string | null }

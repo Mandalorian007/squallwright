@@ -370,7 +370,7 @@ describe('battle-model: the command flow (input2)', () => {
     expect(helpLine({ ...base, cue: end, live: false }).text).toBe(end.text);
     // A miss and a waiting rewind come first.
     expect(helpLine({ ...base, cue: note, fresh: true, note: 'No.' }).text).toBe('No.');
-    expect(helpLine({ ...base, rewind: true }).text).toMatch(/^Tap Rewind turn again/);
+    expect(helpLine({ ...base, rewind: true }).text).toMatch(/^Tap Restart turn again/);
     expect(helpLine({ ...base, cue: note, hint: null, deploy: 'Swap.' }).text).toBe('Swap.');
   });
 
