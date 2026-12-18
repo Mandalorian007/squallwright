@@ -7,7 +7,8 @@
  *
  *   showIntroCard('dredger')                  one card now, whatever the store says
  *   createIntros({ doc, host }).check(state)  cards for kinds on the board not yet seen: never two
- *                                             at once, and at most one per settled state
+ *                                             at once; at most PER_TURN a player turn, the
+ *                                             second right after the first's "Got it"
  *
  * Pure DOM, no canvas. While a card is up a see-through backdrop takes every tap, so the tap that
  * closes it never reaches the board.
@@ -27,6 +28,12 @@ export interface IntroCopy {
   /** A weather card (`weather:<kind>`). */
   weather?: boolean;
 }
+
+/**
+ * Cards a player turn may open (final5, critic5 #1): a boss and the weather it opens under both
+ * matter on turn 1, so the second follows the first back to back. A third waits a turn.
+ */
+export const PER_TURN = 2;
 
 const BOSS_FOOT = 'No turn limit. Take your time.';
 
@@ -354,6 +361,12 @@ export interface Intros {
   check(state: GameState | null | undefined): void;
   /** A card is up. */
   open(): boolean;
+  /**
+   * final5: would `check(state)` open a card now? (No card up, none yet this player turn, and a
+   * kind due.) The battle holds the player's input through the turn sweep while one is coming, so
+   * a card opens before the first tap of the turn, never just after it.
+   */
+  wouldShow(state: GameState | null | undefined): boolean;
   /** The kind of the card that is up (`weather:<kind>` for a weather card), or null. */
   current(): string | null;
   /** Kinds waiting for a settle (tests and probes). */
@@ -390,8 +403,11 @@ export function createIntros(opts: {
   const known = readSeen(store);
   const queue: string[] = [];
   let current: IntroCardHandle | null = null;
-  /** The turn the last card showed on: one card per player turn (integrate refine3). */
+  /** The turn the last card showed on, and how many showed on it (PER_TURN at most). */
   let shownFor: unknown;
+  let shownCount = 0;
+  /** The last state checked: a second card on the same turn follows the first one's "Got it". */
+  let last: GameState | null | undefined;
   /** The battle's turn number; a state with no turn (tests) counts as its own turn. */
   const turnOf = (state: GameState | null | undefined): unknown => state?.battle?.turn ?? state;
   let disposed = false;
@@ -412,12 +428,19 @@ export function createIntros(opts: {
       onDone: () => {
         if (current !== h) return;
         current = null;
-        // One card per turn, never two back to back (harden5 #2): the next one waits a turn.
+        // final5 (critic5 #1): one card a turn made the next ones late (the Rain card came after
+        // the rain, the Squall card never). A second due card follows at once, the most urgent
+        // first; a third waits a turn (harden5 #2: never a wall of cards).
+        if (!disposed && shownCount < PER_TURN && turnOf(last) === shownFor && !over(last)) {
+          showNext(last);
+        }
       },
     });
     if (!h) return false;
     current = h;
+    if (turnOf(state) !== shownFor) shownCount = 0;
     shownFor = turnOf(state);
+    shownCount++;
     // Seen once it is on screen (a card queued but never shown stays due next time).
     markSeen(store, kind);
     return true;
@@ -451,6 +474,7 @@ export function createIntros(opts: {
     check(state) {
       if (disposed) return;
       if (over(state)) return flush();
+      last = state;
       for (const kind of introsDue(state, known)) {
         known.add(kind);
         queue.push(kind);
@@ -459,6 +483,10 @@ export function createIntros(opts: {
       if (turnOf(state) !== shownFor) showNext(state);
     },
     open: () => current !== null,
+    wouldShow(state) {
+      if (disposed || current || over(state) || turnOf(state) === shownFor) return false;
+      return queue.some((k) => stillDue(k, state)) || introsDue(state, known).length > 0;
+    },
     current: () => (current ? (current.el.dataset.kind ?? null) : null),
     pending: () => [...queue],
     flush,
