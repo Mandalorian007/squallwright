@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 
 // Intro cards over the real campaign (teach5, harden5 #2): every Drowned, boss and weather gets
-// its card the first time it is on the board or active, one card per player turn, the most
-// urgent first, and never a turn with no card while one is due.
+// its card the first time it is on the board or active, at most PER_TURN cards a player turn (back
+// to back), the most urgent first, never a turn with no card while one is due, and the weather on
+// the chip at the start of a turn is taught that turn (final5, critic5 #1: the Squall card never
+// showed, the Rain card came a turn after the rain).
 
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -17,6 +19,7 @@ import {
   introCopy,
   introStoreOptions,
   introsDue,
+  PER_TURN,
 } from '../ui/intro-card';
 
 const content = loadContent();
@@ -58,18 +61,19 @@ function campaign(maps: string[], seed: string) {
     let turn = -1;
     const look = () => {
       intros.check(s);
-      const el = document.querySelector<HTMLElement>('[data-testid="intro-card"]');
-      if (!el) return;
-      const kind = el.dataset.kind!;
-      const t = s.battle!.turn;
-      expect(present(kind, s), `${map} T${t}: ${kind} is not on the board`).toBe(true);
-      expect(
-        shown.filter((x) => x.map === map && x.turn === t).map((x) => x.kind),
-        `${map} T${t}: a second card (${kind})`,
-      ).toEqual([]);
-      shown.push({ map, turn: t, kind });
-      seen.add(kind);
-      el.click();
+      // A card, and the one its "Got it" opens right behind it on the same turn.
+      for (let el = card(); el; el = card()) {
+        const kind = el.dataset.kind!;
+        const t = s.battle!.turn;
+        expect(present(kind, s), `${map} T${t}: ${kind} is not on the board`).toBe(true);
+        expect(
+          shown.filter((x) => x.map === map && x.turn === t).length,
+          `${map} T${t}: card ${PER_TURN + 1} (${kind})`,
+        ).toBeLessThan(PER_TURN);
+        shown.push({ map, turn: t, kind });
+        seen.add(kind);
+        el.click();
+      }
     };
     for (let step = 0; step < 300 && s.battle?.phase === 'player'; step++) {
       const b = s.battle;
@@ -78,9 +82,19 @@ function campaign(maps: string[], seed: string) {
         const due = introsDue(s, seen);
         look();
         const here = shown.filter((x) => x.map === map && x.turn === turn);
-        // Something new is on the board: this turn teaches one of them, never none.
+        // Something new is on the board: this turn teaches it, never none (two when two are due).
         if (due.length)
-          expect(here.length, `${map} T${turn}: ${due.join(', ')} due, no card`).toBe(1);
+          // (A kind queued on a busy earlier turn may take the second slot.)
+          expect(here.length, `${map} T${turn}: ${due.join(', ')} due`).toBeGreaterThanOrEqual(
+            Math.min(due.length, PER_TURN),
+          );
+        // The weather on the chip is taught the turn it is on, not after it has struck.
+        const w = due.find((k) => k.startsWith('weather:'));
+        if (w)
+          expect(
+            here.map((x) => x.kind),
+            `${map} T${turn}`,
+          ).toContain(w);
         // A new boss opens the fight with its own card.
         const boss = due.find((k) => introCopy(k)?.boss);
         if (boss) expect(here[0]?.kind, `${map} T${turn}`).toBe(boss);
@@ -98,6 +112,8 @@ function campaign(maps: string[], seed: string) {
   return shown;
 }
 
+const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+
 afterEach(() => {
   document.body.innerHTML = '';
 });
@@ -107,7 +123,7 @@ describe('intro cards over the campaign (harden5 #2)', () => {
   const pool = (id: string) => regions[id]!.mapPool;
   const boss = (id: string) => regions[id]!.bossMap;
 
-  it('teaches every kind in the battle it first appears, one card a turn, on every route', () => {
+  it('teaches every kind in the battle it first appears, at most two cards a turn, on every route', () => {
     const routes: string[][] = [];
     for (let i = 0; i < 5; i++) {
       const [x, y] = i % 2 ? ['rime-fens', 'gale-cliffs'] : ['gale-cliffs', 'rime-fens'];

@@ -11,6 +11,7 @@ import {
   introCopy,
   introStoreOptions,
   introsDue,
+  PER_TURN,
   showIntroCard,
 } from './intro-card';
 
@@ -76,72 +77,75 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(document.querySelector('[data-testid="intro-card"]')).toBeNull();
   });
 
-  it('shows each kind once per profile, one card per settle, never two at once', () => {
+  it('shows each kind once per profile, never two at once', () => {
     const st = store();
     const a = createIntros({ doc: document, store: st });
     const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
     const cards = () => document.querySelectorAll('[data-testid="intro-card"]').length;
-    const s1 = board('beetle', 'spitter');
+    const s1 = board('beetle', 'spitter', 'shellback');
     a.check(s1);
     expect(card()?.dataset.kind).toBe('beetle');
-    // Checking again while it is up (or on the same state after) never stacks a second card.
+    // Checking again while it is up never stacks a second card.
     a.check(s1);
+    expect(cards()).toBe(1);
+    // Its "Got it" brings the second one at once (final5); the third waits for the next settle.
+    card()!.click();
+    expect(card()?.dataset.kind).toBe('spitter');
     expect(cards()).toBe(1);
     card()!.click();
     expect(card()).toBeNull();
     a.check(s1);
     expect(card()).toBeNull();
-    expect(a.pending()).toEqual(['spitter']);
-    // The next settle brings the queued card.
-    a.check(board('beetle', 'spitter'));
-    expect(card()?.dataset.kind).toBe('spitter');
+    expect(a.pending()).toEqual(['shellback']);
+    a.check(board('beetle', 'spitter', 'shellback'));
+    expect(card()?.dataset.kind).toBe('shellback');
     card()!.click();
-    a.check(board('beetle', 'spitter'));
+    a.check(board('beetle', 'spitter', 'shellback'));
     expect(card()).toBeNull();
-    expect(st.get().seen).toEqual(['beetle', 'spitter']);
+    expect(st.get().seen).toEqual(['beetle', 'spitter', 'shellback']);
     // A new page with the same profile remembers.
     const b = createIntros({ doc: document, store: st });
-    b.check(board('beetle', 'shellback'));
-    expect(card()?.dataset.kind).toBe('shellback');
+    b.check(board('beetle', 'shellback', 'anchor'));
+    expect(card()?.dataset.kind).toBe('anchor');
     b.dispose();
     expect(card()).toBeNull();
   });
 
-  it('shows at most one card per player turn, the rest on later turns', () => {
+  it('shows at most two cards a player turn, back to back, the rest on later turns', () => {
+    expect(PER_TURN).toBe(2);
     const a = createIntros({ doc: document, store: store() });
     const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
     const onTurn = (turn: number) => {
-      const s = board('beetle', 'spitter', 'shellback');
+      const s = board('beetle', 'spitter', 'shellback', 'siphon');
       (s.battle as unknown as { turn: number }).turn = turn;
       return s;
     };
     a.check(onTurn(2));
     expect(card()?.dataset.kind).toBe('beetle');
     card()!.click();
+    expect(card()?.dataset.kind).toBe('spitter');
+    card()!.click();
     // More settles on the same turn bring nothing.
     a.check(onTurn(2));
     a.check(onTurn(2));
     expect(card()).toBeNull();
     a.check(onTurn(3));
-    expect(card()?.dataset.kind).toBe('spitter');
-    card()!.click();
-    a.check(onTurn(3));
-    expect(card()).toBeNull();
-    expect(a.pending()).toEqual(['shellback']);
+    expect(card()?.dataset.kind).toBe('shellback');
     a.dispose();
   });
 
   it('a queued card never shown stays due for the next battle', () => {
     const st = store();
     const a = createIntros({ doc: document, store: st });
-    a.check(board('beetle', 'spitter'));
+    a.check(board('beetle', 'spitter', 'shellback'));
+    document.querySelector<HTMLElement>('[data-testid="intro-card"]')!.click();
     document.querySelector<HTMLElement>('[data-testid="intro-card"]')!.click();
     a.dispose();
-    expect(st.get().seen).toEqual(['beetle']);
+    expect(st.get().seen).toEqual(['beetle', 'spitter']);
     const b = createIntros({ doc: document, store: st });
-    b.check(board('spitter'));
+    b.check(board('shellback'));
     expect(document.querySelector<HTMLElement>('[data-testid="intro-card"]')?.dataset.kind).toBe(
-      'spitter',
+      'shellback',
     );
     b.dispose();
   });
@@ -163,7 +167,7 @@ describe('intro cards (refine2 #5, #6)', () => {
     h.close();
   });
 
-  it('shows the most urgent card each turn and the next one the turn after, never two back to back (harden5 #2)', () => {
+  it('shows a boss and its weather on turn 1, back to back; a third card waits a turn (critic5 #1)', () => {
     const a = createIntros({ doc: document, store: store() });
     const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
     const at = (turn: number, weather: string, ...defs: string[]) => {
@@ -171,24 +175,44 @@ describe('intro cards (refine2 #5, #6)', () => {
       (s.battle as unknown as { turn: number }).turn = turn;
       return s;
     };
-    // A boss takes turn 1's slot; the rain card waits, even after the boss card closes.
+    // The Dredger opens under Rain: the boss card, then the Rain card on the same turn (the rain
+    // lands before turn 2). The beetle waits a turn: no wall of three cards.
     a.check(at(1, 'rain', 'wren', 'dredger', 'beetle'));
     expect(card()?.dataset.kind).toBe('dredger');
     card()!.click();
+    expect(card()?.dataset.kind).toBe('weather:rain');
+    card()!.click();
     expect(card()).toBeNull();
     a.check(at(1, 'rain', 'wren', 'dredger', 'beetle'));
     expect(card()).toBeNull();
-    // Turn 2: the weather that is on now beats the beetle; the rain that ended is dropped.
+    // Turn 2: the weather that is on now beats the beetle, and the beetle follows it.
     a.check(at(2, 'gust', 'wren', 'dredger', 'beetle'));
     expect(card()?.dataset.kind).toBe('weather:gust');
     card()!.click();
-    expect(card()).toBeNull();
-    a.check(at(3, 'gust', 'wren', 'dredger', 'beetle'));
     expect(card()?.dataset.kind).toBe('beetle');
     card()!.click();
-    // Rain comes back: its card is due again.
-    a.check(at(4, 'rain', 'wren', 'dredger', 'beetle'));
-    expect(card()?.dataset.kind).toBe('weather:rain');
+    expect(card()).toBeNull();
+    a.check(at(3, 'gust', 'wren', 'dredger', 'beetle'));
+    expect(card()).toBeNull();
+    a.dispose();
+  });
+
+  it('the final shows the Engine and the Squall it opens under on one turn (critic5 #1)', () => {
+    const a = createIntros({ doc: document, store: store() });
+    const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const at = (turn: number, weather: string, ...defs: string[]) => {
+      const s = weathered(weather, ...defs);
+      (s.battle as unknown as { turn: number }).turn = turn;
+      return s;
+    };
+    // Turn 2 opens under Squall with the boss; turn 3 is Frost. The Squall card must not be lost.
+    a.check(at(2, 'squall', 'wren', 'engine'));
+    expect(card()?.dataset.kind).toBe('engine');
+    card()!.click();
+    expect(card()?.dataset.kind).toBe('weather:squall');
+    card()!.click();
+    a.check(at(3, 'frost', 'wren', 'engine'));
+    expect(card()?.dataset.kind).toBe('weather:frost');
     a.dispose();
   });
 
@@ -262,16 +286,19 @@ describe('intro cards (refine2 #5, #6)', () => {
     // A card is up: nothing more is coming over it.
     expect(a.wouldShow(onTurn(1, 'wren', 'beetle', 'spitter'))).toBe(false);
     card()!.click();
-    // This turn's card has shown: the queued one waits for the next turn.
-    expect(a.wouldShow(onTurn(1, 'wren', 'beetle', 'spitter'))).toBe(false);
-    expect(a.wouldShow(onTurn(2, 'wren', 'beetle', 'spitter'))).toBe(true);
-    a.check(onTurn(2, 'wren', 'beetle', 'spitter'));
+    // Its "Got it" opened the second card at once; then this turn's cards are done.
+    expect(card()?.dataset.kind).toBe('spitter');
+    card()!.click();
+    expect(a.wouldShow(onTurn(1, 'wren', 'beetle', 'spitter', 'shellback'))).toBe(false);
+    expect(a.wouldShow(onTurn(2, 'wren', 'beetle', 'spitter', 'shellback'))).toBe(true);
+    a.check(onTurn(2, 'wren', 'beetle', 'spitter', 'shellback'));
     card()!.click();
     // Everything seen: no card is coming, so the board never waits for one.
     expect(a.wouldShow(onTurn(3, 'wren', 'beetle', 'spitter'))).toBe(false);
     // A queued kind that has left the board is not coming either.
     const b = createIntros({ doc: document, store: store() });
-    b.check(onTurn(1, 'beetle', 'spitter'));
+    b.check(onTurn(1, 'beetle', 'spitter', 'shellback'));
+    card()!.click();
     card()!.click();
     expect(b.wouldShow(onTurn(2, 'beetle'))).toBe(false);
     // Won or lost: never.

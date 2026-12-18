@@ -882,7 +882,8 @@ export function createBattleScene(
    * teaches holds them through its hands-on cues (refine2: a card over the first cues buried the
    * lesson), then shows them there, so a kind is introduced the first time it is on the board
    * (critic2, harden5 #2: the beetle card came one battle late). Turn 3 also counts, for a cue
-   * whose moment never comes. One card per player turn, the most urgent first (intros.check).
+   * whose moment never comes. At most two cards a player turn, back to back, the most urgent
+   * first (intros.check; final5, critic5 #1).
    */
   function checkIntros(s: GameState) {
     if (!intros) return;
@@ -1657,8 +1658,14 @@ export function createBattleScene(
           weatherRibbonIn -= dt;
           if (weatherRibbonIn <= 0 && weatherRibbonKind) {
             // A card is up (a boss's, say): the ribbon waits for it, never sweeps under it.
-            if (intros?.open()) weatherRibbonIn = 0.25;
-            else {
+            if (intros?.open()) {
+              weatherRibbonIn = 0.25;
+              // final5: the weather's own card followed the boss's: it names the weather already.
+              if (intros.current() === `weather:${weatherRibbonKind}`) {
+                weatherRibbonKind = null;
+                weatherRibbonIn = 0;
+              }
+            } else {
               ribbon(weatherRibbonText(weatherRibbonKind), 'gold');
               weatherRibbonKind = null;
             }
