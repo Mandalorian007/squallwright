@@ -86,7 +86,7 @@ function write(store: RetryStore, r: RetryRecord): void {
 /** Which run battle a state is in: `<seed>/<region>/<battle index>`, or null off a run battle. */
 export function battleKey(state: GameState | null): string | null {
   const run = state?.run;
-  if (!run || !run.region || !state?.battle) return null;
+  if (!run?.region || !state?.battle) return null;
   return `${run.seed}/${run.region}/${run.battleIndex}`;
 }
 
