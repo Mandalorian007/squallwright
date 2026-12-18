@@ -66,15 +66,24 @@ import { motionScale, onReducedMotion } from '../../game/a11y/motion';
 import { AFFINE_FLOATS, affine, jointLocal, mul, trsFrom } from './affine';
 import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
-import { buildKinds, isBigKind, type KindSpec, MODEL_KINDS, type ModelKind } from './kinds';
+import {
+  buildKinds,
+  isBigKind,
+  isBossKind,
+  type KindSpec,
+  MODEL_KINDS,
+  type ModelKind,
+} from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
 import { createXray } from './xray';
 
 export { ANCHOR_CHAIN_POINT, ANCHOR_CHAIN_POINTS } from './bosses';
 export {
   BIG_KINDS,
+  BOSS_KINDS,
   buildKinds,
   isBigKind,
+  isBossKind,
   MODEL_KINDS,
   type ModelKind,
   REGION_BOSS_KINDS,
@@ -360,7 +369,16 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   );
   const mireMesh = renderer.createMesh({ ...mireGeo, label: 'unit-mire' });
   const mireTris = mireGeo.indices.length / 3;
-  meshes.push(shellMesh, mireMesh);
+  // The boss ring (boss5, critic4 #17): a glowing violet frame on the ground around a boss's
+  // own tiles, so the one unit that matters most reads as a boss at a glance on a phone. A
+  // four-sided torus is a square frame; its corners stand out past the model, where a round
+  // ring was hidden by the hull. Radius 0.5 puts its edges' centre line at 0.5·cos 45°.
+  const ringGeo = flatShade(
+    torus({ radius: 0.5, tube: 0.065, segments: [4, 4], color: lin4(UNIT_HEX.boss) }),
+  );
+  const ringMesh = renderer.createMesh({ ...ringGeo, label: 'unit-boss-ring' });
+  const ringTris = ringGeo.indices.length / 3;
+  meshes.push(shellMesh, mireMesh, ringMesh);
   const total = cap * MODEL_KINDS.length;
   const shell = {
     matrices: new Float32Array(total * AFFINE_FLOATS),
@@ -368,6 +386,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     count: 0,
   };
   const mire = {
+    matrices: new Float32Array(total * AFFINE_FLOATS),
+    params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
+    count: 0,
+  };
+  const ring = {
     matrices: new Float32Array(total * AFFINE_FLOATS),
     params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
     count: 0,
@@ -400,6 +423,12 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     receiveShadow: false,
   };
   const mireP: InstanceParams = { tint: [1, 1, 1, 1], emissive: 0, castShadow: false };
+  const ringP: InstanceParams = {
+    tint: [1, 1, 1, 1],
+    emissive: 0,
+    castShadow: false,
+    receiveShadow: false,
+  };
   const tmp = affine();
   const tmp2 = affine();
   /** The root transform's nine arguments (see `trsFrom`). */
@@ -416,6 +445,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   const xray = createXray(renderer, kinds, cap);
   /** The Drowned's keyline (readable1): a dim bone edge, so a dark shell reads on dark water. */
   const keyline = createXray(renderer, kinds, cap, 'keyline');
+  /** A boss's keyline (boss5): the same edge, twice as wide and in the boss violet. */
+  const bossline = createXray(renderer, kinds, cap, 'boss');
 
   const api: UnitModels = {
     silhouette: false,
@@ -744,10 +775,12 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       }
       shell.count = 0;
       mire.count = 0;
+      ring.count = 0;
       const sil = api.silhouette;
       const seeThrough = api.xray && !sil;
       xray.begin();
       keyline.begin();
+      bossline.begin();
       for (let li = 0; li < live.length; li++) {
         const r = live[li]!;
         if (!r.placed || r.dead) continue;
@@ -802,7 +835,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           xbox[3] = r.y + e.maxY + 0.12;
           xbox[4] = Math.min(e.radius, isBigKind(r.kind) ? 1 : 0.5) - 0.015;
           xray.add(r.kind, r.joints, xbox);
-          if (!WRIGHT_KINDS.has(r.kind)) keyline.add(r.kind, r.joints, xbox);
+          if (isBossKind(r.kind)) bossline.add(r.kind, r.joints, xbox);
+          else if (!WRIGHT_KINDS.has(r.kind)) keyline.add(r.kind, r.joints, xbox);
         }
         if (f > 0.01) {
           const w = Math.min(e.radius * 2 + 0.12, isBigKind(r.kind) ? 2 : 1.05);
@@ -823,6 +857,31 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           shellP.emissive = 0.3 * f;
           writeInstanceParams(shell.params, shell.count * INSTANCE_PARAM_FLOATS, shellP);
           shell.count++;
+        }
+        // The boss ring: on the ground at the boss's feet, a slow breath of glow (held steady
+        // under reduced motion), gone as it dies or goes over the edge.
+        if (!sil && r.fall === 0 && isBossKind(r.kind)) {
+          const k = r.die >= 0 ? Math.max(0, 1 - r.die * 2) : 1;
+          if (k > 0.01) {
+            // The frame's centre line just inside the tile edge (0.46 of the tile's 0.5 half, the
+            // 2 × 2 bosses' 0.96 of 1): it rims the boss's own tiles and never a neighbour's.
+            const w = ((isBigKind(r.kind) ? 0.97 : 0.5) * 2) / Math.SQRT1_2;
+            rootArgs[0] = r.x;
+            rootArgs[1] = r.y + 0.03;
+            rootArgs[2] = r.z;
+            rootArgs[3] = 0;
+            rootArgs[4] = Math.PI / 4;
+            rootArgs[5] = 0;
+            rootArgs[6] = w;
+            rootArgs[7] = 0.5;
+            rootArgs[8] = w;
+            trsFrom(tmp, rootArgs);
+            ring.matrices.set(tmp, ring.count * AFFINE_FLOATS);
+            ringP.emissive =
+              k * (1 - 0.6 * r.dim) * (0.75 + 0.2 * motion * Math.sin(tick[CLOCK]! * 2.2));
+            writeInstanceParams(ring.params, ring.count * INSTANCE_PARAM_FLOATS, ringP);
+            ring.count++;
+          }
         }
         if (r.mireK > 0.01 && !sil) {
           const w = Math.min(e.radius * 2 + 0.1, isBigKind(r.kind) ? 1.9 : 0.95);
@@ -858,6 +917,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           }
         }
       }
+      if (ring.count > 0) {
+        frame.meshes(ringMesh, solid, ring);
+        draws++;
+        tris += ringTris * ring.count;
+      }
       if (mire.count > 0) {
         frame.meshes(mireMesh, solid, mire);
         draws++;
@@ -870,8 +934,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       }
       if (xray.count > 0) frame.drawable(xray);
       if (keyline.count > 0) frame.drawable(keyline);
+      if (bossline.count > 0) frame.drawable(bossline);
       // The x-ray's own draws (four a kind on the board) as of the frame before.
-      (api as { drawCalls: number }).drawCalls = draws + xray.draws + keyline.draws;
+      (api as { drawCalls: number }).drawCalls =
+        draws + xray.draws + keyline.draws + bossline.draws;
       (api as { triangles: number }).triangles = tris;
     },
 
@@ -880,6 +946,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       for (const m of meshes) m.destroy?.();
       xray.destroy();
       keyline.destroy();
+      bossline.destroy();
       recs.clear();
       live.length = 0;
     },

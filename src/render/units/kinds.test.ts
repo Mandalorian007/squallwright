@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { AFFINE_FLOATS, affine, apply, mul, pivotTrs, trs } from './affine';
 import { ANCHOR_CHAIN_POINTS } from './bosses';
-import { BIG_KINDS, buildKinds, MODEL_KINDS, REGION_BOSS_KINDS } from './kinds';
+import {
+  BIG_KINDS,
+  BOSS_HALF,
+  BOSS_KINDS,
+  buildKinds,
+  MODEL_KINDS,
+  REGION_BOSS_KINDS,
+} from './kinds';
 import { type AnimIn, POSE_FLOATS, release, windup } from './pose';
 
 const kinds = buildKinds();
@@ -18,6 +25,8 @@ const DROWNED = [
   'anchor',
   'singer',
 ] as const;
+/** The rank and file: every Drowned that is not a boss. */
+const MINIONS = DROWNED.filter((d) => !BOSS_KINDS.includes(d));
 const height = (k: (typeof MODEL_KINDS)[number]) => kinds[k].extent.maxY;
 const width = (k: (typeof MODEL_KINDS)[number]) => {
   const e = kinds[k].extent;
@@ -36,11 +45,15 @@ describe('unit silhouettes', () => {
     }
   });
 
-  it('wrights stand tall, taller than any Drowned', () => {
-    const tallestDrowned = Math.max(...DROWNED.map(height));
+  it('wrights stand tall, well over any Drowned but a boss, and over the bosses too', () => {
+    // Boss exception (boss5, critic4 #17): a boss may come close to a wright's height so it
+    // reads as a boss on a phone, but no Drowned, boss or not, stands taller than a wright.
+    const tallestMinion = Math.max(...MINIONS.map(height));
+    const tallestBoss = Math.max(...BOSS_KINDS.map(height));
     for (const w of WRIGHTS) {
       expect(height(w)).toBeGreaterThan(0.85);
-      expect(height(w)).toBeGreaterThan(tallestDrowned + 0.2);
+      expect(height(w)).toBeGreaterThan(tallestMinion + 0.2);
+      expect(height(w)).toBeGreaterThan(tallestBoss + 0.05);
     }
   });
 
@@ -59,15 +72,18 @@ describe('unit silhouettes', () => {
   it('every unit fits its footprint', () => {
     for (const k of MODEL_KINDS) {
       const e = kinds[k].extent;
-      const half = BIG_KINDS.includes(k) ? 1 : 0.55;
+      // Boss exception (boss5): a size-1 boss may overhang to BOSS_HALF, still clear of a
+      // neighbour's model (which keeps 0.45 back from the shared tile line).
+      const half = BIG_KINDS.includes(k) ? 1 : BOSS_KINDS.includes(k) ? BOSS_HALF : 0.55;
       for (const v of [e.minX, e.maxX, e.minZ, e.maxZ])
         expect(Math.abs(v)).toBeLessThanOrEqual(half);
-      expect(e.minY).toBeGreaterThanOrEqual(-0.04);
+      // The Choir singer's frosted pool sits a hair into the ground at its boss scale.
+      expect(e.minY).toBeGreaterThanOrEqual(BOSS_KINDS.includes(k) ? -0.05 : -0.04);
     }
   });
 
   it('bosses fill their 2 × 2 footprint and stand taller than any small Drowned', () => {
-    const small = DROWNED.filter((d) => !BIG_KINDS.includes(d));
+    const small = MINIONS.filter((d) => !BIG_KINDS.includes(d));
     for (const k of BIG_KINDS) {
       expect(width(k)).toBeGreaterThan(1.8);
       expect(height(k)).toBeGreaterThan(Math.max(...small.map(height)));
@@ -153,10 +169,15 @@ describe('region bosses', () => {
     return out;
   };
 
-  it('the Dredger is the tallest small Drowned; the Anchor is taller still', () => {
-    const others = DROWNED.filter((d) => !BIG_KINDS.includes(d) && d !== 'dredger');
-    expect(height('dredger')).toBeGreaterThan(Math.max(...others.map(height)));
-    expect(height('anchor')).toBeGreaterThan(height('dredger'));
+  it('the size-1 bosses out-size every small Drowned; the Dredger stands tallest of all', () => {
+    const others = MINIONS.filter((d) => !BIG_KINDS.includes(d));
+    for (const k of ['dredger', 'singer'] as const) {
+      expect(height(k)).toBeGreaterThan(Math.max(...others.map(height)) + 0.1);
+      expect(width(k)).toBeGreaterThan(Math.max(...others.map(width)));
+    }
+    for (const d of DROWNED.filter((d) => d !== 'dredger')) {
+      expect(height('dredger')).toBeGreaterThan(height(d));
+    }
   });
 
   it('the Choir singer stands taller than the Tidecaller it grew from', () => {

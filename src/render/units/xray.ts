@@ -54,17 +54,23 @@ export const XRAY_VERTEX_FLOATS = 4;
 const RIM_PX = 2;
 /** How far the Drowned's keyline grows past the model, in CSS px (readable1). */
 const KEYLINE_PX = 1.5;
+/** How far a boss's keyline grows past the model, in CSS px (boss5): bold enough to name it. */
+export const BOSSLINE_PX = 3;
 
 /**
  * Which pass this is. `xray`: units hidden behind something, as above. `keyline` (readable1):
  * the same rim around a Drowned standing in the open, so a dark shell on dark water still has
  * an edge. Its depth test is `less` (nothing nearer than the unit's box), its fill draws no
  * colour (it only cuts the mask), and its tone is a dim bone: a matte line, never a light.
+ * `boss` (boss5, critic4 #17): the keyline for a boss, twice as wide and in the boss violet
+ * (`BOSSLINE_HEX`), so the one unit that matters most reads at a glance. Still matte.
  */
-export type XrayMode = 'xray' | 'keyline';
+export type XrayMode = 'xray' | 'keyline' | 'boss';
 
 /** The keyline's tone: bone pulled toward the outline, so it reads as an edge, not a glow. */
 export const KEYLINE_HEX = '#8f8a76';
+/** The boss keyline's tone: the boss violet (`UNIT_HEX.boss`), shared with its ground ring. */
+export const BOSSLINE_HEX = UNIT_HEX.boss;
 
 export const XRAY_WGSL = xrayWgsl(RIM_PX);
 
@@ -207,7 +213,7 @@ function stageTargets(
   stage: Stage,
   mode: XrayMode,
 ): GPUColorTargetState[] {
-  const [color, emissive] = mode === 'keyline' && stage === 'fill' ? KEYLINE_FILL : BLENDS[stage];
+  const [color, emissive] = mode !== 'xray' && stage === 'fill' ? KEYLINE_FILL : BLENDS[stage];
   return renderer.sceneTargets(undefined, aux).map((t, i) => {
     if (i === 0) return { format: t.format, blend: color };
     if (i === 1)
@@ -285,9 +291,11 @@ export function xrayTone(kind: ModelKind): readonly [number, number, number] {
   return [c[0], c[1], c[2]];
 }
 
-/** The keyline's tone, linear RGB. */
-export function keylineTone(): readonly [number, number, number] {
-  const c = lin4(KEYLINE_HEX);
+/** The keyline's tone, linear RGB (the boss violet for a boss keyline). */
+export function keylineTone(
+  mode: 'keyline' | 'boss' = 'keyline',
+): readonly [number, number, number] {
+  const c = lin4(mode === 'boss' ? BOSSLINE_HEX : KEYLINE_HEX);
   return [c[0], c[1], c[2]];
 }
 
@@ -349,7 +357,7 @@ export function createXray(
   });
   const module = createShaderModule(
     device,
-    mode === 'keyline' ? xrayWgsl(KEYLINE_PX) : XRAY_WGSL,
+    mode === 'keyline' ? xrayWgsl(KEYLINE_PX) : mode === 'boss' ? xrayWgsl(BOSSLINE_PX) : XRAY_WGSL,
     `units-${mode}`,
   );
   const pipelineLayout = device.createPipelineLayout({
@@ -363,7 +371,7 @@ export function createXray(
   const ranges: XrayRange[] = [];
   MODEL_KINDS.forEach((k, i) => {
     kindIndex[k] = i;
-    tones.push(mode === 'keyline' ? keylineTone() : xrayTone(k));
+    tones.push(mode === 'xray' ? xrayTone(k) : keylineTone(mode));
     ranges.push(geo.ranges[k]);
   });
 
@@ -402,7 +410,7 @@ export function createXray(
           depthStencil: {
             format,
             depthWriteEnabled: false,
-            depthCompare: mode === 'keyline' ? 'less' : 'greater',
+            depthCompare: mode === 'xray' ? 'greater' : 'less',
           },
         });
       pair = STAGES.map(make);

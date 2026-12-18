@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { lin4, UNIT_HEX } from './colors';
 import { buildKinds, MODEL_KINDS } from './kinds';
 import {
+  BOSSLINE_PX,
   buildXrayGeometry,
+  keylineTone,
   XRAY_MAX_JOINTS,
   XRAY_VERTEX_FLOATS,
   XRAY_WGSL,
@@ -72,6 +74,12 @@ describe('x-ray look', () => {
       if (kind === 'wren' || kind === 'osric' || kind === 'hesper') continue;
       expect(xrayTone(kind).join()).toBe(bone);
     }
+  });
+
+  it('edges a boss in the boss violet, wider than the Drowned keyline (boss5)', () => {
+    expect(keylineTone('boss').join()).toBe(lin4(UNIT_HEX.boss).slice(0, 3).join());
+    expect(keylineTone('boss').join()).not.toBe(keylineTone().join());
+    expect(BOSSLINE_PX).toBeGreaterThanOrEqual(3);
   });
 
   it('never glows: no stage writes anything but zero to the emissive target', () => {
