@@ -3,25 +3,25 @@
     "id": "bolt",
     "wright": "wren",
     "name": "Bolt",
-    "text": "Strike a tile up to 4 away in a straight line for 2. It runs through water and wet ground and hits everyone on the chain.",
+    "text": "Strike a tile up to 4 away in a line for 3. It runs through water and wet ground and hits every Drowned it reaches. Wrights are safe.",
     "minRange": 1,
     "maxRange": 4,
-    "damage": 2,
+    "damage": 3,
     "size": 1,
     "action": "Bolt a tile and its water",
-    "effect": "Lightning hits a tile for 2, and everyone on water or wet ground joined to it."
+    "effect": "Lightning hits a tile for 3, and every Drowned on water or wet ground joined to it."
   },
   "gust": {
     "id": "gust",
     "wright": "osric",
     "name": "Gust",
-    "text": "Hits the first unit ahead for 1, then pushes every unit in the 3 tiles ahead 1 tile away. A pushed unit that hits something takes a bump.",
+    "text": "Hits the first unit ahead for 2, then pushes every unit in the 3 tiles ahead 1 tile away. A pushed unit that hits something takes a bump.",
     "minRange": 1,
     "maxRange": 1,
-    "damage": 1,
+    "damage": 2,
     "size": 3,
-    "action": "Hits 1, pushes 1 tile",
-    "effect": "Hits the first unit for 1, then pushes the line of 3 tiles ahead 1 tile away."
+    "action": "Hits 2, pushes 1 tile",
+    "effect": "Hits the first unit for 2, then pushes the line of 3 tiles ahead 1 tile away."
   },
   "draft": {
     "id": "draft",
@@ -39,12 +39,12 @@
     "id": "rime",
     "wright": "hesper",
     "name": "Rime",
-    "text": "Frost reaches the first unit or water up to 4 away. A Drowned takes 2 and freezes. Frozen Drowned take 2 more from any hit, a bump included.",
+    "text": "Frost reaches the first unit or water up to 4 away. A Drowned takes 3 and freezes. Frozen Drowned take 2 more from any hit, a bump included.",
     "minRange": 1,
     "maxRange": 4,
-    "damage": 2,
+    "damage": 3,
     "size": 1,
-    "action": "Hits for 2 and freezes",
-    "effect": "The first unit or water within 4: a Drowned takes 2 and freezes, water turns to ice."
+    "action": "Hits for 3 and freezes",
+    "effect": "The first unit or water within 4: a Drowned takes 3 and freezes, water turns to ice."
   }
 }

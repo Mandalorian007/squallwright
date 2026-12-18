@@ -3,7 +3,7 @@
     "id": "reedwater",
     "name": "The Reedwater",
     "order": "free",
-    "battles": 2,
+    "battles": 1,
     "blurb": "Rivers and reed beds, and rain most days. Wet ground carries a bolt, so the water is on your side.",
     "mapPool": ["millrace", "reedbeds", "sluice", "the-cut", "weir"],
     "bossMap": "mill-dam",
@@ -33,18 +33,6 @@
       {
         "kind": "frost",
         "count": 2
-      },
-      {
-        "kind": "squall",
-        "count": 1
-      },
-      {
-        "kind": "fog",
-        "count": 1
-      },
-      {
-        "kind": "calm",
-        "count": 2
       }
     ]
   },
@@ -52,7 +40,7 @@
     "id": "gale-cliffs",
     "name": "The Gale Cliffs",
     "order": "free",
-    "battles": 2,
+    "battles": 1,
     "blurb": "The wind never stops on the cliffs. Push the Drowned off the edge before it pushes you.",
     "mapPool": ["sea-wall", "the-stair", "windbreak", "needles", "the-light"],
     "bossMap": "blowhole",
@@ -82,18 +70,6 @@
       {
         "kind": "frost",
         "count": 1
-      },
-      {
-        "kind": "squall",
-        "count": 2
-      },
-      {
-        "kind": "fog",
-        "count": 1
-      },
-      {
-        "kind": "calm",
-        "count": 2
       }
     ]
   },
@@ -101,7 +77,7 @@
     "id": "rime-fens",
     "name": "The Rime Fens",
     "order": "free",
-    "battles": 2,
+    "battles": 1,
     "blurb": "The fens are freezing over. Ice carries whatever is pushed onto it, and frost holds whoever stays.",
     "mapPool": ["lantern-mere", "ice-road", "floodmeadow", "reed-maze", "black-ice"],
     "bossMap": "still-pool",
@@ -109,10 +85,6 @@
       {
         "def": "beetle",
         "weight": 3
-      },
-      {
-        "def": "siphon",
-        "weight": 2
       },
       {
         "def": "tidecaller",
@@ -135,18 +107,6 @@
       {
         "kind": "frost",
         "count": 4
-      },
-      {
-        "kind": "squall",
-        "count": 1
-      },
-      {
-        "kind": "fog",
-        "count": 2
-      },
-      {
-        "kind": "calm",
-        "count": 2
       }
     ]
   },
@@ -172,10 +132,6 @@
         "weight": 1
       },
       {
-        "def": "siphon",
-        "weight": 1
-      },
-      {
         "def": "tidecaller",
         "weight": 1
       }
@@ -195,15 +151,7 @@
       },
       {
         "kind": "squall",
-        "count": 2
-      },
-      {
-        "kind": "fog",
         "count": 1
-      },
-      {
-        "kind": "calm",
-        "count": 2
       }
     ]
   }

@@ -13,7 +13,7 @@
 // and rng state always give the same action.
 
 import { loadContent } from '../../content';
-import { createRules } from '../../rules';
+import { autoDeployActions, createRules } from '../../rules';
 import { createRng, nextFloat, type RngState } from '../../rules/rng';
 import type {
   Action,
@@ -285,7 +285,9 @@ export function chooseBotAction(
   const pick = <T>(xs: T[]): T => xs[Math.floor(nextFloat(rng) * xs.length)] as T;
   const first = (type: Action['type']) => legal.find((a) => a.type === type) ?? null;
 
-  if (b?.phase === 'deploy') return first('confirmDeploy') ?? pick(legal);
+  // Deploy (D-032): the rules' own auto-deploy, one action at a time, ending in confirmDeploy.
+  if (b?.phase === 'deploy')
+    return autoDeployActions(state)[0] ?? first('confirmDeploy') ?? pick(legal);
 
   if (b?.phase !== 'player') return chooseRunAction(state, legal, opts);
   if (opts.skill === 'novice') return chooseNoviceAction(rules, state, legal, rng, opts);
