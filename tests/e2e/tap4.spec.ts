@@ -3,7 +3,7 @@
  *
  *   - tile size on the real 8×8 battle at the phone viewports, unselected and with a wright
  *     picked (printed for the log), with a floor per viewport across and down. Portrait's floor
- *     is the D-030c-2 crop's tap size: 56 px across (board3);
+ *     is the whole-board width's tap size in portrait (rough5: 43.5-52 px across);
  *   - picked or not (D-030c: a pick never zooms; in portrait it may pan sideways to show her
  *     moves, board3), no unit, house or lit tile sits under a HUD element, and every lit tile is
  *     on screen;
@@ -115,13 +115,10 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 72, minH: 36.5 },
   { name: '667x375', width: 667, height: 375, minW: 56, minH: 38.5 },
   { name: '932x430', width: 932, height: 430, minW: 80, minH: 39.5 },
-  // Portrait (board3, D-032 refine3): 56 px tiles across, the side tips cropped; a pick pans
-  // the action into view (board5's floors).
-  // Frame4 (D-032 refine4 #6): 56 px only where the map's houses, spawn zone and deploy tiles
-  // fit across at that size; else the largest tile that fits them, never under 50 px.
-  { name: '390x844', width: 390, height: 844, minW: 49.5, minH: 46 },
-  { name: '360x780', width: 360, height: 780, minW: 49.5, minH: 46 },
-  { name: '430x932', width: 430, height: 932, minW: 49.5, minH: 46 },
+  // Portrait, rough5 (polish wave 5): the whole board fits the width, no crop (board5's floors).
+  { name: '390x844', width: 390, height: 844, minW: 47, minH: 43.5 },
+  { name: '360x780', width: 360, height: 780, minW: 43, minH: 40 },
+  { name: '430x932', width: 430, height: 932, minW: 52, minH: 48 },
 ] as const;
 
 const wrenMoves = (page: Page): Promise<C[]> =>

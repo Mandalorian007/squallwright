@@ -129,7 +129,7 @@ describe('the Almanac in words', () => {
 
   it('says what a gust does and which way', () => {
     expect(weatherEffect(card({ kind: 'gust', dir: 'E' }))).toBe(
-      'The wind blows everything on the striped tiles one tile down-right. Heavy ones hold.',
+      'Everything on the stripes slides 1 tile down-right. Heavy ones hold.',
     );
   });
 });
@@ -349,7 +349,7 @@ describe('a gust on ice says the real distance (qa 7)', () => {
     expect(gustNow(b, fc.events)).toBe('Wren slides 3 on ice.');
     expect(weatherShort(b.almanac.current!, b, fc.events)).toBe('Wren slides 3 on ice.');
     expect(weatherEffect(b.almanac.current!, b, fc.events)).toBe(
-      'The wind blows everything on the striped tiles one tile down-right, and keeps sliding on ice. Heavy ones hold. This turn: Wren slides 3 on ice.',
+      'Everything on the stripes slides 1 tile down-right, further on ice. Heavy ones hold. This turn: Wren slides 3 on ice.',
     );
     // And that is where the rules put her.
     const done = rules.applyAction(s, { type: 'endTurn' }).state.battle!;

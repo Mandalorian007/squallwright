@@ -204,10 +204,11 @@ export function describeHint(state: GameState, plan: HintPlan | null): HintFocus
   if (state.battle?.phase !== 'player' || !plan) return null;
   const a = plan.action;
   if (plan.kind !== 'step' || !a || (a.type !== 'move' && a.type !== 'ability')) {
+    // The Hint offers any hit that costs at most 1 health first, so say why no hero acts (critic4 #21).
     const text =
       plan.kind === 'helpless'
-        ? `Nothing can stop ${plan.risk === 1 ? 'that hit' : 'those hits'} this turn. Tap End turn.`
-        : 'Every house is safe this turn. Tap End turn.';
+        ? `Nothing can stop ${plan.risk === 1 ? 'that hit' : 'those hits'}, and no hero has a safe hit. Tap End turn.`
+        : 'Every house is safe, and no hero has a safe hit. Tap End turn.';
     return { text, unit: null, tiles: [], select: null, kind: plan.kind };
   }
   const who = wrightName(a.unit);

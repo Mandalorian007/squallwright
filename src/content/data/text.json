@@ -88,7 +88,7 @@
     "gust": {
       "name": "Wind",
       "text": "The wind blows everything on the striped tiles one tile along.",
-      "tip": "Let the wind push the Drowned into rocks or each other."
+      "tip": "Blow the Drowned into rocks or each other."
     },
     "frost": {
       "name": "Frost",
