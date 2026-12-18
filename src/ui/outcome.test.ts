@@ -220,4 +220,13 @@ describe('outcomeChips (refine3 #8)', () => {
     const ev = [{ type: 'houseHit' } as unknown as GameEvent];
     expect(outcomeChips(b, ev)[0]).toMatchObject({ icon: 'house', text: '−1', tone: 'bad' });
   });
+
+  it('reads a Rime on a wright as Shields, not No effect (integrate refine4, hint4)', () => {
+    const b = battleOf(SITUATIONS[0]!);
+    const hero = b.units.find((u) => u.side === 'wright')!;
+    const ev = [{ type: 'freeze', unit: hero.id } as unknown as GameEvent];
+    expect(outcomeChips(b, ev)).toEqual([
+      { icon: 'rime', text: 'Shields', tone: 'good', kind: 'shields' },
+    ]);
+  });
 });

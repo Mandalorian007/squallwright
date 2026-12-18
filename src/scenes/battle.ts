@@ -818,11 +818,23 @@ export function createBattleScene(
       checkIntros(s);
     }
     showForecast(s);
-    // refine4 #2: the hinted move has played; its plan's step 2 shows without another tap.
-    if (hintStepTwo && b?.phase === 'player' && !queue.busy) {
+    stepTwo();
+  }
+
+  /**
+   * refine4 #2: the hinted move has played; its plan's step 2 shows without another tap. An intro
+   * card that opened on this settle goes first: step 2 waits for it to close (update polls), so the
+   * hint never sits under the card (integrate refine4).
+   */
+  function stepTwo() {
+    if (!hintStepTwo || queue.busy) return;
+    if (state().battle?.phase !== 'player') {
       hintStepTwo = false;
-      if (!gameInputLocked()) showHint();
+      return;
     }
+    if (intros?.open()) return;
+    hintStepTwo = false;
+    if (!gameInputLocked()) showHint();
   }
 
   /**
@@ -1538,6 +1550,7 @@ export function createBattleScene(
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
         edgeTick();
+        if (hintStepTwo) stepTwo();
         if (weatherRibbonIn > 0) {
           weatherRibbonIn -= dt;
           if (weatherRibbonIn <= 0 && weatherRibbonKind) {

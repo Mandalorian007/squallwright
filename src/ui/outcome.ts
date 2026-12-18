@@ -194,7 +194,17 @@ export interface OutcomeChip {
   text: string;
   tone: OutcomePart['tone'];
   /** What the chip means, for its title and tests: "kills", "hits", "house", "hero". */
-  kind: 'win' | 'house' | 'hero' | 'kills' | 'hits' | 'freezes' | 'moves' | 'ice' | 'none';
+  kind:
+    | 'win'
+    | 'house'
+    | 'hero'
+    | 'kills'
+    | 'hits'
+    | 'freezes'
+    | 'shields'
+    | 'moves'
+    | 'ice'
+    | 'none';
 }
 
 /**
@@ -213,6 +223,8 @@ export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3):
   const hurt = new Map<UnitId, number>();
   const dead = new Set<UnitId>();
   const frozen = new Set<UnitId>();
+  /** Wrights a Rime freezes: frozen, they take no hit in the Drowned turn (hint4: "Shields"). */
+  const shielded = new Set<UnitId>();
   const moved = new Set<UnitId>();
   for (const e of ev) {
     if (e.type === 'houseHit') houses++;
@@ -225,7 +237,7 @@ export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3):
       dead.add(e.unit);
       if (side(e.unit) === 'wright') heroDown++;
       else kills++;
-    } else if (e.type === 'freeze' && side(e.unit) !== 'wright') frozen.add(e.unit);
+    } else if (e.type === 'freeze') (side(e.unit) === 'wright' ? shielded : frozen).add(e.unit);
     else if (e.type === 'push') moved.add(e.unit);
     else if (e.type === 'tile' && e.to === 'ice') iced++;
   }
@@ -245,6 +257,7 @@ export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3):
   if (dmg > 0) out.push({ icon: 'sword', text: String(dmg), tone: 'good', kind: 'hits' });
   if (frozen.size > 0)
     out.push({ icon: 'rime', text: String(frozen.size), tone: 'good', kind: 'freezes' });
+  if (shielded.size > 0) out.push({ icon: 'rime', text: 'Shields', tone: 'good', kind: 'shields' });
   if (moved.size > 0)
     out.push({ icon: 'gust', text: String(moved.size), tone: 'plain', kind: 'moves' });
   if (out.length === 0 && iced > 0)
