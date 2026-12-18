@@ -266,3 +266,33 @@ Integrator: one agent in the main checkout, with the PM's authorisation to push 
 - When the Dredger dies, its "SUNK!", "SAVED!", "BUMP!" and "-1" floaters stack over each other near the top-left of the board. This is brief, and only during the kill.
 - A screenshot taken as the reward screen opens catches its stars mid-pop. This is timing only.
 - An intro card can open just after the player's first tap of a turn. On the boss, that happens with the Hint's glow already showing under it.
+
+## Polish wave 5 — final round
+
+Integrator: one agent in the main checkout, with the PM's authorisation to push main. The lanes were already merged locally (main at d12e879, origin at fb9e021).
+
+**Lanes merged.** final5 (floater stagger on a boss kill, intro cards before input, up to two cards a turn), copy6 (2-pick upgrade copy, saved-pick pill, Hint "Tap Confirm", "Turn N · Final", star tip) and board6 (❄ stopped-intent badge, "DROWNED / next turn" spawn label, landscape spacing, Frost stripes off chasm and sea). battle.ts and hud.ts were touched by more than one lane, but they had merged main forward, so nothing collided.
+
+**Gate.** The first `GATE_SERIAL=1 pnpm gate` gave 1073 unit tests passed, then e2e 245 passed and 2 failed: tap4 at 844×390 and 932×430. Tiles measured 71.4 and 79.7 px against floors of 72 and 80. This is board6's intended landscape margin (Move/✕ 10 px off the bottom edge, the board 8 px off it); board6 had run board5 (floor 71) but not tap4. After the fixes below the second run was green: 112 files and 1073 tests, e2e 247 passed with 0 failed in 4.7 min. `pnpm check:public` ok (594 files).
+
+**Fixes.**
+- e1c2bcd: tap4's landscape floors were lowered by under a pixel (71 × 36 at 844×390, 79 × 39 at 932×430), with a comment that says why.
+- 1140e15: *"1 upgrade saved" on the first boss's reward.* copy6's run-strip pill counted every core outside the upgrade screen. The Dredger's reward therefore read "1 upgrade saved" beside "+1 upgrade to pick" before the player had saved anything. On a boss reward the pill now leaves out the core that boss just gave. run-flow e2e checks both cases: no pill on the Cliffs boss reward, and "1 upgrade saved" on the Fens boss reward after a save.
+
+**Eyes-on check.** Dev server, 390×844, touch, fresh profile, hub stubbed. A whole run played by Hint and Confirm, won 7 of 7, with no console errors and no failed requests.
+- Millrace: Frost and Brine beetle cards on turn 1, Wind on turn 2. Won.
+- Dredger: the boss card opened before any input; a Hint tap under it did nothing. In a separate check on a fresh profile (`?scene=maps&map=mill-dam&hand=1`), the Dredger card and then the Wind card opened on turn 1, back to back. After "Got it", Hint armed Wren's Bolt with Confirm ready.
+- The Dredger kill frames: "THE DREDGER IS DOWN!" banner, then SUNK! and SAVED! well apart, then confetti. Nothing overlapped.
+- The final (the-eye): the turn label read "Turn 1 · Final" through "Turn 3 · Final". The Maelstrom card came on turn 1 and the Engine card on turn 2. This run's weather was Frost, Rain and Wind, so no Squall card was due.
+- Upgrade screens: the single pick, then `?scene=run` for the 2-pick screen ("PICK AN UPGRADE · 2 TO PICK / Pick one now, then one more."). After a Take it read "1 MORE TO PICK / Your last pick here". The map's "1 upgrade saved" pill shows after a save.
+- At 360×780, millrace seed 23 showed the pale ❄ "stopped" badge on the frozen beetle's house, with END TURN reading "Houses safe". The "DROWNED / NEXT TURN" label reads clearly at the board's right tip.
+- A mid-battle return to the title was traced to Vite's full reload when flow.ts was edited during the run, not to the game. The run resumed from Continue.
+
+**Ship.** Pushed 1140e15. CI and Pages are green. `pnpm smoke:live --expect 1140e15` passed, with 5 hub requests, all answered by the local stub.
+
+**Live check.** At 390×844 and 360×780, touch, fresh profile, hub stubbed. Title, then Start, then battle 1. Hint, then Confirm, cast Wren's Bolt (kills 2). The Rain and Brine beetle cards came back to back. Then Hint, then Confirm moved Osric and cast Gust, and END TURN read "Houses safe". There were no console errors and no failed requests at either size.
+
+**Rough edges.**
+- In the final, the "NOW: WIND" ribbon can sweep across the board while the Hint's glow is up.
+- At 844×390 the near cliff corner still runs off the bottom (board6's noted gap, a PM call between board size and the crop).
+- A Hint line with a move step clips its gains ("Kills…") on two lines at 390. This is by design: the instruction comes first.
