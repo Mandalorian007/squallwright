@@ -253,6 +253,9 @@ const CSS = `
 @keyframes sw-intro-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sw-intro-pop { from { transform: translateY(-10px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sw-intro, .sw-intro__card { animation: none; } }
+/* teach5 (critic4 #15): the card sits where the help line is; the line hides while it is up, so
+   its top never peeks out above the card. It is back, unchanged, when the card goes. */
+:root:has(.sw-intro) .sw-read { visibility: hidden; }
 @media (orientation: landscape) and (max-height: 500px) { .sw-intro { padding-bottom: 12px; } }
 `;
 
@@ -351,8 +354,15 @@ export interface Intros {
   check(state: GameState | null | undefined): void;
   /** A card is up. */
   open(): boolean;
+  /** The kind of the card that is up (`weather:<kind>` for a weather card), or null. */
+  current(): string | null;
   /** Kinds waiting for a settle (tests and probes). */
   pending(): readonly string[];
+  /**
+   * The battle is over (uxa11y #1, P0): close the card that is up and drop every queued one, so
+   * no card ever covers the result panel. Kinds never shown stay due for a later battle.
+   */
+  flush(): void;
   dispose(): void;
 }
 
@@ -397,6 +407,7 @@ export function createIntros(opts: {
     }
   };
   const show = (kind: string, state: GameState | null | undefined): boolean => {
+    if (over(state)) return false;
     const h = showIntroCard(kind, {
       doc: opts.doc,
       host: opts.host,
@@ -425,6 +436,18 @@ export function createIntros(opts: {
     queue.splice(i, 1);
     show(wk!, state);
   };
+  const flush = () => {
+    for (const kind of queue) known.delete(kind);
+    queue.length = 0;
+    const c = current;
+    current = null;
+    c?.close();
+  };
+  /** Won or lost: no card belongs on the board any more. */
+  const over = (state: GameState | null | undefined) => {
+    const p = state?.battle?.phase;
+    return p === 'won' || p === 'lost';
+  };
   const showNext = (state: GameState | null | undefined) => {
     // A boss card first (it opens the fight), then the chip's new weather, then the rest.
     if (!queue.some((k) => introCopy(k)?.boss)) showWeather(state);
@@ -435,6 +458,7 @@ export function createIntros(opts: {
     check(state) {
       if (disposed) return;
       last = state;
+      if (over(state)) return flush();
       for (const kind of introsDue(state, known)) {
         known.add(kind);
         queue.push(kind);
@@ -444,7 +468,9 @@ export function createIntros(opts: {
       else showWeather(state);
     },
     open: () => current !== null,
+    current: () => (current ? (current.el.dataset.kind ?? null) : null),
     pending: () => [...queue],
+    flush,
     dispose() {
       disposed = true;
       queue.length = 0;

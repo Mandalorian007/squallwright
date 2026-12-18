@@ -566,6 +566,57 @@ function approach(rules: RulesApi, state: GameState, base: Base): Line | null {
   return best;
 }
 
+/**
+ * teach5 (critic4 #21): nothing beats ending the turn, yet a hero who can still act may land a
+ * hit. Rather than "Tap End turn" with heroes unused and the boss in reach, offer the best hit
+ * that adds no house hit and costs at most 1 health, cheapest in health first, then the most boss damage,
+ * then the most damage. Time-boxed like the search; null when no hero can deal damage.
+ */
+function strike(rules: RulesApi, state: GameState, base: Base): Line | null {
+  const b = state.battle;
+  if (!b) return null;
+  const t0 = clock();
+  const risk = base.coming.houses;
+  let best: Line | null = null;
+  const take = (l: Line) => {
+    if (l.hits + l.kills <= 0 || l.after > risk) return;
+    // At most 1 health, and never a hero down: a hit is worth a scratch, not a hero.
+    if (paidOf(l) > 1 || l.cost.some((c) => c.damage >= (base.hp.get(c.unit) ?? 0))) return;
+    if (!best) {
+      best = l;
+      return;
+    }
+    const pa = paidOf(l);
+    const pb = paidOf(best);
+    if (
+      pa !== pb
+        ? pa < pb
+        : l.bossHits !== best.bossHits
+          ? l.bossHits > best.bossHits
+          : l.hits + l.kills > best.hits + best.kills
+    )
+      best = l;
+  };
+  const legal = rules.legalActions(state);
+  for (const a of legal) {
+    if (a.type !== 'ability' || !base.free.has(a.unit)) continue;
+    take(judge(rules, base, state, a, null, [rules.previewAction(state, a)]));
+  }
+  for (const u of b.units) {
+    if (u.side !== 'wright' || u.moved || !base.free.has(u.id)) continue;
+    for (const m of legal) {
+      if (m.type !== 'move' || m.unit !== u.id) continue;
+      if (best && clock() - t0 > RESCUE_BUDGET_MS) return best;
+      const pm = rules.previewAction(state, m);
+      for (const a of rules.legalActions(pm.state)) {
+        if (a.type !== 'ability' || a.unit !== u.id) continue;
+        take(judge(rules, base, state, m, a, [pm, rules.previewAction(pm.state, a)]));
+      }
+    }
+  }
+  return best;
+}
+
 /** The house tiles every coming attack is taken off: the board's "Saves house" badges. */
 function savedHouses(state: GameState, before: Coming, after: Coming, hitNow: Set<number>): number {
   const b = state.battle;
@@ -682,7 +733,12 @@ export function hintPlan(
   if (line && helps(line, base)) return planOf(rules, state, base, line);
   // Nothing helps this turn and nothing is threatened: close in, so the next turn can strike
   // (a hint that only ever says End turn stalls a boss fight; hint-only bot, still-pool).
-  const near = risk === 0 ? approach(rules, state, base) : null;
+  // First, though: a hero who can still hit something says so (teach5, critic4 #21).
+  const hit = strike(rules, state, base);
+  if (hit) return planOf(rules, state, base, hit);
+  // Even with a hit nobody can stop, a hero who can close in safely says so rather than idle
+  // (teach5, critic4 #21: "Nothing can stop that hit" with heroes unused and the boss up).
+  const near = approach(rules, state, base);
   if (near) return { ...planOf(rules, state, base, near), approach: true };
   // Nothing helps: say why rather than go quiet.
   return {
