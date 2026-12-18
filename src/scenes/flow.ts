@@ -60,7 +60,7 @@ export function runLabel(content: ContentPack, state: GameState | null): string 
   if (run.stage === 'chooseRegion' || !p.regionName) {
     return `${p.regionsDone} of ${p.regionsTotal} regions held`;
   }
-  if (run.stage === 'upgrade') return `${p.regionName}, a charge core`;
+  if (run.stage === 'upgrade') return `${p.regionName}, picking an upgrade`;
   return `${p.regionName}, ${p.battleLabel}`;
 }
 

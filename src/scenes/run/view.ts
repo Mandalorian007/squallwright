@@ -224,7 +224,7 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
     next = n === of ? `Next: the boss, battle ${n} of ${of}` : `Next: battle ${n} of ${of}`;
     go = n === of ? 'Continue: the boss' : `Continue: battle ${n}`;
   } else if (run.cores > 0) {
-    next = 'Next: spend your charge core';
+    next = 'Next: pick an upgrade';
     go = 'Continue: pick an upgrade';
   }
   return {

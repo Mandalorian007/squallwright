@@ -47,7 +47,7 @@ import {
 } from './view';
 
 /** The run-win beat (critic3 #10): the heroes and confetti before the stats card fades in. */
-export const WIN_BEAT_MS = 2600;
+export const WIN_BEAT_MS = 900;
 
 /** Each hero's upgrades wear their ability's icon (refine1, critic #10). */
 const WRIGHT_ICON: Record<string, IconName> = { wren: 'bolt', osric: 'gust', hesper: 'rime' };
@@ -177,7 +177,9 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const s = el('header', 'sw-run__strip');
     s.dataset.testid = 'run-strip';
     const where = el('div', 'sw-run__where');
-    if (p.regionName) {
+    // screens5 (critic4 #11): the run's end is not "battle 1 of 1 · boss"; it is the valley.
+    const over = run.stage === 'won' || run.stage === 'lost';
+    if (p.regionName && !over) {
       where.append(el('span', 'sw-run__region', p.regionName));
       where.append(
         el('span', 'sw-run__battle', p.boss ? `${p.battleLabel} · boss` : p.battleLabel!),
@@ -185,25 +187,16 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     } else {
       where.append(el('span', 'sw-run__region', 'The Lowmere'));
       where.append(
-        el('span', 'sw-run__battle', `${p.regionsDone} of ${p.regionsTotal} regions held`),
+        el(
+          'span',
+          'sw-run__battle',
+          run.stage === 'won' ? 'Run won' : `${p.regionsDone} of ${p.regionsTotal} regions held`,
+        ),
       );
     }
     s.append(where);
-    if (p.pips.length > 0) {
-      const pips = el('div', 'sw-run__pips');
-      pips.setAttribute('aria-hidden', 'true');
-      // D-032: a won battle's pip carries its stars.
-      const marks = run.region ? regionStars(run, run.region) : [];
-      p.pips.forEach((pip, i) => {
-        const d = el('span', 'sw-run__pip');
-        d.dataset.state = pip.state;
-        if (pip.boss) d.dataset.boss = '';
-        const got = marks[i];
-        if (got) d.dataset.stars = String(got);
-        pips.append(d);
-      });
-      s.append(pips);
-    }
+    // screens5 (critic4 #12): no battle pips or core diamond here; "battle 2 of 2 · boss" already
+    // says where you are, and the shapes read as a code.
     // D-032: the run's stars so far, beside the hearts.
     const tally = starTotal(run);
     if (tally.of > 0) {
@@ -213,18 +206,6 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       s.append(st);
     }
     if (p.mode) s.append(el('span', 'sw-run__mode', p.mode));
-    // critic3 #10: the run's end has nothing left to spend a core on; it does not count them.
-    const over = run.stage === 'won' || run.stage === 'lost';
-    if (run.cores > 0 && !over) {
-      const cores = el('span', 'sw-run__cores');
-      cores.setAttribute('aria-label', `${run.cores} charge core${run.cores === 1 ? '' : 's'}`);
-      // clarity (critic C16): the marks say what they count.
-      cores.append(
-        el('span', 'sw-run__core'),
-        el('span', '', `${run.cores} ${run.cores === 1 ? 'core' : 'cores'}`),
-      );
-      s.append(cores);
-    }
     const glass = el('span', 'sw-run__glass');
     glass.append(
       el('span', 'sw-run__glasslabel', 'Hearts'),
@@ -334,17 +315,21 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (r.boss) facts.push(`${r.last ? 'final' : 'boss'}: ${r.boss}`);
     d.append(el('p', 'sw-run__facts', facts.join(' · ')));
     if (r.deck.length > 0) {
+      // screens5 (critic4 #14): "×2 Rain ×5 Wind" counted cards nobody sees. Say it in words,
+      // most common first, with each weather's icon and name.
+      const kinds = [...r.deck].sort((a, b) => b.count - a.count);
       d.append(el('p', 'sw-run__decklabel', 'Weather here'));
       const deck = el('div', 'sw-run__deck');
-      for (const c of r.deck) {
+      deck.dataset.testid = 'run-region-weather';
+      for (const [i, c] of kinds.entries()) {
         const card = el('div', 'sw-run__card');
         card.title = c.text;
-        card.setAttribute('aria-label', `${c.name}, ${c.count} in the deck`);
-        card.append(weatherGlyph(c.kind), el('span', 'sw-run__count', `×${c.count}`));
-        card.append(el('span', 'sw-run__cname', c.name));
+        if (i === 0 && kinds.length > 1) card.dataset.most = '';
+        card.append(weatherGlyph(c.kind), el('span', 'sw-run__cname', c.name));
         deck.append(card);
       }
       d.append(deck);
+      d.append(el('p', 'sw-run__decknote', weatherLine(kinds.map((k) => k.name))));
     }
     return d;
   };
@@ -466,9 +451,10 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     chip('Drowned sunk', String(r.kills));
     chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
     // "or hearts" only when the upgrade screen will offer hearts (it does below full).
+    // screens5 (critic4 #6): no "charge core"; the boss's prize is simply a pick.
     if (r.core)
       chip(
-        r.glassAfter < r.glassMax ? 'charge core: an upgrade or hearts' : 'charge core: an upgrade',
+        r.glassAfter < r.glassMax ? 'pick: an upgrade or hearts' : 'upgrade to pick',
         '+1',
         'core',
       );
@@ -499,7 +485,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const head = el('div', 'sw-run__shophead');
     const words = content.text.screens.upgrade;
     head.append(
-      el('h2', 'sw-run__h', run.cores > 1 ? `${words.title} · ${run.cores}` : words.title),
+      el('h2', 'sw-run__h', run.cores > 1 ? `${words.title} · ${run.cores} to pick` : words.title),
     );
     head.append(el('p', 'sw-run__p sw-run__muted', words.note));
     shop.append(head);
@@ -581,18 +567,18 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     // critic3 #10: no "Keep the core" when the foot says spend it (only the Bay is left).
     const keep =
       choices.skip && later
-        ? [button('sw-run__link', 'Keep the core for later', () => dispatch(choices.skip!))]
+        ? [button('sw-run__link', 'Save it for later', () => dispatch(choices.skip!))]
         : [];
     for (const k of keep) k.dataset.testid = 'run-skip';
     let hint: string;
-    if (chosen && pickedCore === 'mend') hint = 'Spends the core. Your hearts heal now.';
+    if (chosen && pickedCore === 'mend') hint = 'Your hearts heal now.';
     else if (chosen) {
       const u = choices.upgrades.find((c) => c.id === pickedCore);
-      const who = u ? (content.units[u.wright]?.name ?? u.wright) : 'the wright';
-      hint = `Spends the core. ${who} keeps ${u?.name ?? 'it'} for the rest of the run.`;
+      const who = u ? (content.units[u.wright]?.name ?? u.wright) : 'Your hero';
+      hint = `${who} keeps ${u?.name ?? 'it'} for the rest of the run.`;
     } else if (!choices.skip && later) hint = 'Tap a card to pick it.';
-    else if (later) hint = 'Tap a card to pick it, or keep the core until the next boss falls.';
-    else hint = 'Tap a card to pick it. Only the Bay is left: spend the core now.';
+    else if (later) hint = 'Tap a card to pick it, or save your pick for after the next boss.';
+    else hint = 'Tap a card to pick it. Only the Bay is left, so pick one now.';
     return [shop, foot(hint, ...others(choices.other), ...keep, go)];
   };
 
@@ -700,9 +686,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       const box = el('div', 'sw-stars-sum');
       box.dataset.testid = 'run-stars';
       box.append(el('p', 'sw-stars-sum__big', `★ ${tally.got} / ${tally.of}`));
-      const row = el('p', 'sw-stars-sum__row');
+      // screens5 (critic4 #11): one group per battle, laid out evenly (7 read 6 + 1 at 390 px).
+      const row = el('div', 'sw-stars-sum__row');
       row.setAttribute('aria-hidden', 'true');
-      row.textContent = marks.map((m) => starText(m.stars)).join('  ');
+      row.dataset.count = String(marks.length);
+      for (const m of marks) row.append(el('span', 'sw-stars-sum__group', starText(m.stars)));
       box.append(row);
       box.dataset.after = '';
       center.append(box);
@@ -744,6 +732,12 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (beat) {
       const tally = starTotal(run);
       celebrate(tally.of > 0 ? Math.round((3 * tally.got) / tally.of) : 3, { doc });
+      // screens5 (critic4 #11): the confetti falls behind the words, not over the epilogue. Its
+      // layer moves into this screen, under the content (it still removes itself).
+      for (const party of doc.body.querySelectorAll<HTMLElement>(':scope > .sw-party')) {
+        party.dataset.behind = '';
+        root.prepend(party);
+      }
       root.dataset.beat = '';
       const done = () => {
         delete root.dataset.beat;
@@ -825,6 +819,16 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       root.remove();
     },
   };
+}
+
+/** "Mostly Rain, with some Wind and Frost." from the weather names, most common first. */
+export function weatherLine(names: readonly string[]): string {
+  const [top, ...rest] = names;
+  if (!top) return '';
+  if (rest.length === 0) return `${top} every turn.`;
+  const some =
+    rest.length === 1 ? rest[0] : `${rest.slice(0, -1).join(', ')} and ${rest[rest.length - 1]}`;
+  return `Mostly ${top}, with some ${some}.`;
 }
 
 /** D-032: the stars' own look (the skin lane may restyle; the class names are the contract). */

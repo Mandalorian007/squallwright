@@ -105,7 +105,7 @@ describe('run screens on the real rules', () => {
     expect(r.page?.of).toBe(3);
     // The first page found is the guild's first record, whichever region it came from.
     expect(r.page?.page.title).toBe(content.text.records[0]?.title);
-    expect(r.next).toBe('Next: spend your charge core');
+    expect(r.next).toBe('Next: pick an upgrade');
     expect(r.go).toBe('Continue: pick an upgrade');
 
     ctl.dispatch({ type: 'continue' });
