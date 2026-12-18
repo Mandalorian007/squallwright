@@ -4,116 +4,106 @@
       "fullName": "Wren Tallow",
       "title": "Stormcaller",
       "lore": "The guild's last lightning-hand. Her copper rod was pulled from the Engine itself.",
-      "tip": "Bolt the water and everyone standing in it gets hit, your own wrights too."
+      "tip": "Bolt the water to zap every Drowned in it. Her Bolt never hurts your wrights."
     },
     "osric": {
       "fullName": "Osric Vane",
       "title": "Galewright",
       "lore": "A sailmaker before the guild took him. He doesn't apologize for anything he pushes off a cliff.",
-      "tip": "Gust hits the first in line for 1. Slam a Drowned into rock or sea."
+      "tip": "Gust shoves the first Drowned in line. Push it into rock, water or a chasm."
     },
     "hesper": {
       "fullName": "Hesper Rime",
       "title": "Frostwarden",
       "lore": "Kept the fen lanterns until the fens froze over. The tide has noticed.",
-      "tip": "Freeze it, then hit it: a frozen Drowned takes 2 more."
+      "tip": "Freeze a Drowned and it skips its attack. Hit it again for extra damage."
     },
     "beetle": {
       "fullName": "Brine beetle",
       "title": "Drowned",
       "lore": "Scavengers wearing wreck-plate. They go for whatever is warm.",
-      "tip": "Its hit moves with it. Push it so the hit lands on nothing."
+      "tip": "It hits the tile next to it. Push it away and the hit lands on nothing."
     },
     "spitter": {
       "fullName": "Spitter",
       "title": "Drowned",
       "lore": "Packs its sac with silt and lobs it over walls.",
-      "tip": "Moving it won't change its aim. Kill it or freeze it."
+      "tip": "Its aim stays put even if you move it. Sink it or freeze it."
     },
     "shellback": {
       "fullName": "Shellback",
       "title": "Drowned",
       "lore": "An old one, grown into a hull. Braces like an anchor.",
-      "tip": "Can't be pushed and takes 1 less damage. Freeze it."
+      "tip": "Too heavy to push, and tough. Freeze it to stop its attack."
     },
     "siphon": {
       "fullName": "Siphon",
       "title": "Drowned",
       "lore": "The Engine's lightning made them, and now they eat it.",
-      "tip": "Lightning feeds it and stops there. Gust it out of the water first."
+      "tip": "It drinks lightning. Push it out of the water, then hit it."
     },
     "tidecaller": {
       "fullName": "Tidecaller",
       "title": "Drowned",
       "lore": "Sings water up out of dry ground.",
-      "tip": "Its floods hit houses, but the new water carries your chains."
+      "tip": "Its floods hit houses, but the new water helps your Bolt."
     },
     "maelstrom": {
       "fullName": "The Maelstrom",
       "title": "The Engine's eye",
       "lore": "It turns on the bay floor and pulls in whatever comes close.",
-      "tip": "It eats everything around its mouth, its own included. Keep clear and let it feed."
+      "tip": "It swallows everything next to it. Push the Drowned in and stay clear."
     },
     "engine": {
       "fullName": "The Engine",
       "title": "The Tempest Engine",
       "lore": "The machine that let the guild write weather. It cracked the Tidewall.",
-      "tip": "Its strikes chain through water. Break it and the storm ends."
+      "tip": "Its lightning runs through water. Break it and the storm is over."
     },
     "dredger": {
       "fullName": "The Dredger",
       "title": "Reedwater's boss",
       "lore": "A mill wheel the Drowned taught to dig.",
-      "tip": "Its dig turns ground to water, and in water it conducts. Bolt its channel."
+      "tip": "It digs ground into water and carries lightning. Bolt the water it dug."
     },
     "anchor": {
       "fullName": "The Anchor",
       "title": "Gale Cliffs' boss",
       "lore": "A ship's anchor that never let go of the cliff.",
-      "tip": "Its chain bites both ways along a row or column. Block each lane, best with a Drowned."
+      "tip": "Its chain yanks the first thing in line. Put a Drowned in the way."
     },
     "singer": {
       "fullName": "Choir singer",
       "title": "Rime Fens' boss",
       "lore": "Three voices in the still pool, flood and frost by turns.",
-      "tip": "Water links the singers: one bolt on their pool hits every singer in it. Strike before the frost."
+      "tip": "All three singers share one pool. Bolt the pool to zap them all."
     }
   },
   "weather": {
     "rain": {
       "name": "Rain",
-      "text": "Ground in the marked band turns wet for 2 turns. Wet ground carries lightning.",
-      "tip": "Bolt a soaked crowd."
+      "text": "The striped tiles get wet. Wet ground carries lightning.",
+      "tip": "Bolt a soggy crowd."
     },
     "gust": {
       "name": "Gust",
-      "text": "Every unit in the marked band slides one tile with the wind. Frozen ones slide until stopped. Braced and boss units hold.",
-      "tip": "Line the Drowned up over a chasm."
+      "text": "Everything on the striped tiles slides one tile with the wind.",
+      "tip": "Let the wind push them into a chasm."
     },
     "frost": {
       "name": "Frost",
-      "text": "Water in the marked band freezes, and anything standing in it is frozen.",
-      "tip": "Pull the Drowned into the river first."
+      "text": "Water on the striped tiles freezes, and so does anyone standing in it.",
+      "tip": "Get the Drowned into the river first."
     },
     "squall": {
       "name": "Squall",
-      "text": "Lightning hits the marked tiles for 2 damage and chains through water.",
-      "tip": "Shove the Drowned onto the marks."
-    },
-    "fog": {
-      "name": "Fog",
-      "text": "One place the Drowned will rise is hidden.",
-      "tip": "Keep a wright in reserve."
-    },
-    "calm": {
-      "name": "Calm",
-      "text": "Nothing happens, but the next card covers twice as much.",
-      "tip": "Set up for next turn."
+      "text": "Lightning hits the marked tiles and runs through water.",
+      "tip": "Push the Drowned onto the marks."
     }
   },
   "regions": {
     "reedwater": {
-      "intro": "Rivers, reed beds and the first mill towns to flood. Rain comes often here, and wet ground carries a bolt.",
+      "intro": "Rivers, reeds and sleepy mill towns. It rains a lot here, and wet ground carries your Bolt.",
       "boss": "The Dredger at the mill dam",
       "at": {
         "x": 22,
@@ -121,7 +111,7 @@
       }
     },
     "gale-cliffs": {
-      "intro": "The old sea wall, split by chasms and scoured by wind. Anything not braced will move, so move it toward the edge.",
+      "intro": "Windy cliffs split by deep chasms. Push the Drowned over the edge.",
       "boss": "The Anchor in the blowhole",
       "at": {
         "x": 54,
@@ -129,7 +119,7 @@
       }
     },
     "rime-fens": {
-      "intro": "Hesper kept the lanterns here before the fens froze. Ice breaks chains, and the Drowned sing new water out of the reeds.",
+      "intro": "Frozen marshes where Hesper grew up. Ice is slippery, and the Drowned sing up new water.",
       "boss": "The Choir in the still pool",
       "at": {
         "x": 80,
@@ -137,7 +127,7 @@
       }
     },
     "drowned-bay": {
-      "intro": "The bay floor, laid bare by the turning tide. The Maelstrom waits at the bottom, and the Engine turns under it.",
+      "intro": "The final battle, on the empty sea floor. The Maelstrom waits here, and the Engine turns beneath it.",
       "boss": "The Maelstrom and the Engine",
       "at": {
         "x": 50,
@@ -182,97 +172,90 @@
   "run": {
     "epilogue": [
       "The Engine stops turning, and the bay goes still. Rain falls where it likes now, and no one will write weather again.",
-      "The valley rebuilds the Tidewall by hand, and every window behind it is lit. In spring, three wrights open a guild hall with no Engine in it. They still read the Almanac. Somebody has to."
+      "The valley rebuilds the Tidewall by hand, and every window behind it is lit. In spring, three wrights open a guild hall with no Engine in it. They still check the weather. Somebody has to."
     ],
-    "won": "The Engine is broken",
+    "won": "You broke the Engine!",
+    "lostTitle": "The storm wins this time",
     "lost": {
-      "glassEmpty": "The storm-glass is empty, and the sea comes over the wall.",
-      "wrightsDown": "All three wrights are down, and no one is left to aim the storm."
+      "glassEmpty": "You ran out of hearts. The valley will be waiting when you come back.",
+      "wrightsDown": "All three wrights are down. Rest up and try again."
     },
-    "lostTitle": "The valley is lost",
-    "again": "The guild gathers again. Start a new run."
+    "again": "Ready for another go? Start a new run."
   },
   "screens": {
     "record": {
       "title": "From the guild records"
     },
     "upgrade": {
-      "title": "A charge core",
-      "note": "Spend it on one card. An upgrade lasts the whole run."
+      "title": "Pick an upgrade",
+      "note": "Choose one. It lasts for the rest of the run."
     },
     "mend": {
-      "title": "Mend the glass"
+      "title": "Heal hearts"
     }
   },
   "results": {
     "clean": [
+      "Not a single house touched!",
       "Every window still lit.",
-      "Not a single house touched.",
-      "The glass never moved.",
-      "The valley slept through it.",
-      "Not a drop over the sill.",
+      "Flawless. The valley cheers.",
+      "Perfect. Not a scratch.",
+      "The valley slept right through it.",
       "Every lamp burns on.",
-      "A clean storm. The guild would be proud."
+      "Three stars. The guild is proud!"
     ],
     "won": [
-      "The tide goes out. For now.",
-      "Some roofs leak, but the valley holds.",
-      "Bruised, but the glass still stands.",
       "The Drowned sink back into the bay.",
-      "A few lamps out. Most still burn.",
+      "The valley holds. Nice work!",
+      "A few bumps, but you did it.",
+      "Victory! A few roofs leak.",
       "The storm moves on, and so do you.",
-      "Wet boots, dry houses. Mostly."
+      "Wet boots, dry houses. Mostly.",
+      "Win! Go for three stars next time?"
     ],
     "lost": [
-      "The Tidewall gives way.",
-      "The lamps go out one by one.",
-      "Dark windows all down the valley.",
-      "The Drowned climb the mill stairs.",
-      "The bay takes another town.",
-      "The reeds close over the rooftops.",
-      "The Almanac stays shut tonight."
+      "So close! Give it another go.",
+      "The Drowned got lucky this time.",
+      "Almost had it. Try again?",
+      "Shake it off. You've got this.",
+      "Every try teaches something new.",
+      "Nearly there. One more go?",
+      "The storm wins this round."
     ]
   },
   "tutorial": {
-    "deploy": "Guard the houses: tap a wright, then a lit tile, then Begin.",
-    "selectWright": "Tap a wright to see where they can go.",
-    "move": "Tap a lit tile to move, or an ability to act here.",
-    "ability": "Pick an ability, then tap a marked tile to see what happens.",
-    "preview": "This is what will happen: tap the tile again to do it.",
-    "almanac": "The Almanac's weather hits everyone, and it lands before the Drowned act.",
-    "intents": "Orange rings show what each Drowned will hit this turn.",
-    "push": "Gust hits the first for 1, then pushes; chasms sink Drowned.",
-    "chain": "Lightning runs through water and hits everyone in it, wrights too.",
-    "friendlyFire": "Careful, this hurts your own wright: the storm doesn't pick sides.",
-    "glass": "Each house hit drops the storm-glass: empty, and the run is lost.",
-    "endTurn": "End the turn when you're done: the weather strikes, then the Drowned.",
-    "spawn": "New Drowned rise on the orange ground marks when the turn ends.",
-    "blocked": "A wright stood on the mark, so nothing rose there.",
-    "forecast": "The forecast under End turn shows what happens if you stop now.",
-    "houseHit": "A house was hit, and the glass dropped a mark."
+    "selectWright": "Tap a hero to pick them.",
+    "move": "Tap a lit tile to move; Undo takes back anything.",
+    "ability": "Tap an ability, then a target, then tap again to do it.",
+    "intents": "Red badges show where the Drowned will strike, so guard the houses.",
+    "endTurn": "Tap End turn when you're done, or Hint if you're stuck."
   },
   "howto": {
     "title": "How to play",
     "cards": [
       {
         "title": "Guard the houses",
-        "text": "Sink every Drowned or hold to the last turn. Each house hit drops the storm-glass, the run's health."
+        "text": "The Drowned want the houses. Each house hit costs a heart."
       },
       {
-        "title": "Read the orange",
-        "text": "Orange rings show what each Drowned hits when you end the turn. Ground marks show where more rise."
+        "title": "See every attack",
+        "text": "Red badges show where each Drowned will strike next. Nothing is hidden."
       },
       {
-        "title": "Aim the storm",
-        "text": "Tap a wright to move, then pick an ability and tap a target. The top line says what will happen."
+        "title": "Move and act",
+        "text": "Tap a hero, then a lit tile to move. Each hero also gets one ability a turn."
+      },
+      {
+        "title": "Push, zap, freeze",
+        "text": "Wren zaps, Osric pushes, Hesper freezes. Wren's Bolt never hurts your heroes."
       },
       {
         "title": "Use the weather",
-        "text": "The Almanac's weather hits everyone before the Drowned act. Push the Drowned into it or a chasm."
+        "text": "The weather chip shows what the storm does next. Use it against the Drowned."
       },
       {
-        "title": "Freeze, push, shatter",
-        "text": "Any hit on a frozen Drowned shatters it: +2. Bumps hurt both sides. Frozen units slide to a bump."
+        "title": "No wrong moves",
+        "text": "Undo anything, tap Hint when stuck, and retry any battle as often as you like."
       }
     ]
   },
@@ -281,7 +264,7 @@
     "note": "One storm a day, the same for everyone.",
     "labels": {
       "turns": "Turns",
-      "glass": "Glass",
+      "glass": "Hearts",
       "houses": "Houses safe",
       "kills": "Drowned sunk",
       "streak": "Streak",
@@ -293,20 +276,20 @@
       "shoreCleared": "Shore cleared",
       "bossDefeated": "Storm broken",
       "engineBroken": "Storm broken",
-      "glassEmpty": "Glass shattered",
-      "wrightsDown": "Wrights fell"
+      "glassEmpty": "Out of hearts",
+      "wrightsDown": "Wrights down"
     },
     "streak": {
       "none": "No streak yet.",
-      "one": "First day logged.",
-      "many": "Days in a row: {n}.",
-      "won": "Days held in a row: {n}."
+      "one": "Day one. Nice start!",
+      "many": "Days in a row: {n}!",
+      "won": "Wins in a row: {n}!"
     },
     "share": "Copy",
-    "copied": "Copied.",
+    "copied": "Copied!",
     "manual": "Select the text to copy it.",
     "retry": "Play it again",
-    "done": "Replay as often as you like: your best try counts. A new squall blows in at midnight UTC."
+    "done": "Play as often as you like. Your best try counts. A new storm blows in at midnight UTC."
   },
   "ui": {
     "endTurn": {
@@ -315,29 +298,29 @@
     },
     "tags": {
       "conducts": {
-        "label": "Conducts in water",
-        "tip": "In water, your chains run through it. Bolt the water to reach it."
+        "label": "Carries lightning",
+        "tip": "In water, your Bolt runs through it. Zap the water to reach it."
       },
       "chain": {
         "label": "Chain",
-        "tip": "Drags the first unit or house in line back toward it."
+        "tip": "Yanks the first unit or house in line toward it."
       },
       "frost": {
         "label": "Frost",
-        "tip": "Even turns: water in its 2×2 turns to ice, and anyone in it freezes."
+        "tip": "Every other turn, its pool freezes, and anyone in it too."
       },
       "still": {
         "label": "Never moves",
-        "tip": "Can't be moved. Move everything else."
+        "tip": "It can't be moved. Move everything else."
       },
       "wounded": {
         "label": "Wounded",
-        "tip": "At half health or less, its attack grows."
+        "tip": "Hurt to half health, it hits harder."
       }
     },
     "idle": {
-      "act": "Tap a wright to move or act. End turn when you’re done.",
-      "end": "Your wrights have all acted. Tap End turn."
+      "act": "Tap a hero to move or act. Tap End turn when done.",
+      "end": "Everyone's done. Tap End turn!"
     }
   }
 }

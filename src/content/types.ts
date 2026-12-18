@@ -99,28 +99,10 @@ export type WonReason = Extract<BattleResult, { outcome: 'won' }>['reason'];
 export type LostReason = Extract<BattleResult, { outcome: 'lost' }>['reason'];
 
 /**
- * The tutorial's cue ids, one line of help each (D-014: one line on screen at a time). The first ten
- * are the words lane's; `deploy` (also the HUD's DEPLOY_HELP), `move`, `ability`, `friendlyFire`,
- * `blocked` and `forecast` match the tutorial's own cue ids of the same name.
+ * The tutorial's cue ids, one line of help each (D-014: one line on screen at a time). D-032: five
+ * cues teach the casual rules. Each maps onto the tutorial's own cue id (`selectWright` is `select`).
  */
-export const TUTORIAL_IDS = [
-  'selectWright',
-  'preview',
-  'almanac',
-  'intents',
-  'push',
-  'chain',
-  'glass',
-  'endTurn',
-  'spawn',
-  'houseHit',
-  'deploy',
-  'move',
-  'ability',
-  'friendlyFire',
-  'blocked',
-  'forecast',
-] as const;
+export const TUTORIAL_IDS = ['selectWright', 'move', 'ability', 'intents', 'endTurn'] as const;
 export type TutorialId = (typeof TUTORIAL_IDS)[number];
 
 /** The "How to play" cards (clarity): reachable from the title and the pause panel. */
@@ -223,7 +205,7 @@ export interface ContentText {
   results: Record<'clean' | 'won' | 'lost', string[]>;
   /** Tutorial cues: one sentence each, 12 words and 75 characters at most (two phone lines). */
   tutorial: Record<TutorialId, string>;
-  /** "How to play": three or four short cards, each a heading and one or two sentences. */
+  /** "How to play": one screen of about six rows, each a heading and one or two sentences. */
   howto: HowToText;
   daily: DailyText;
   /** HUD words (hud4): the boss tag chips and End turn's spoken names. */

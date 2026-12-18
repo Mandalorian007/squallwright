@@ -485,8 +485,8 @@ describe('text', () => {
       delete c.t.units.spitter;
     }, /text\.units\.spitter: is missing/);
     expectIssue((c) => {
-      delete c.t.weather.fog;
-    }, /text\.weather\.fog: is missing/);
+      delete c.t.weather.frost;
+    }, /text\.weather\.frost: is missing/);
   });
   test('no copy for things that do not exist', () => {
     expectIssue((c) => {
@@ -569,18 +569,18 @@ describe('words for the run (words lane)', () => {
 
   test('tutorial cues: every id, one sentence, 12 words and 75 characters at most', () => {
     expectIssue((c) => {
-      delete c.t.tutorial.chain;
-    }, /^text\.tutorial\.chain: is missing/);
+      delete c.t.tutorial.intents;
+    }, /^text\.tutorial\.intents: is missing/);
     expectIssue((c) => {
-      c.t.tutorial.push = 'Push a Drowned so that its strike lands on nothing at all this turn.';
-    }, /^text\.tutorial\.push: is 14 words/);
+      c.t.tutorial.move = 'Push a Drowned so that its strike lands on nothing at all this turn.';
+    }, /^text\.tutorial\.move: is 14 words/);
     expectIssue((c) => {
-      c.t.tutorial.glass = 'Houses matter. Guard them.';
-    }, /^text\.tutorial\.glass: must be one sentence/);
+      c.t.tutorial.endTurn = 'Houses matter. Guard them.';
+    }, /^text\.tutorial\.endTurn: must be one sentence/);
     expectIssue((c) => {
-      c.t.tutorial.deploy =
-        'Reposition your wrights among the illuminated deployment tiles beforehand, then tap Begin.';
-    }, /^text\.tutorial\.deploy: is \d+ characters; a cue is 75 at most/);
+      c.t.tutorial.ability =
+        'Reposition your wrights among the illuminated deployment tiles beforehand, then tap Go.';
+    }, /^text\.tutorial\.ability: is \d+ characters; a cue is 75 at most/);
   });
 
   test('daily streak lines carry {n} exactly where a count goes', () => {
