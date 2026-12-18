@@ -27,6 +27,24 @@ export interface HintPlan {
    * that pays. Optional: a plan without it (or empty) reads as free.
    */
   cost?: readonly { unit: string; damage: number }[] | null;
+  /**
+   * refine4 #5: what the plan does, counted the way the ability card's chips and the board's
+   * "Saves house" badges count it. Optional: without it the words fall back to risk/after/kills.
+   */
+  gain?: {
+    win: boolean;
+    saved: number;
+    housesHit: number;
+    kills: number;
+    hits: number;
+    shields: readonly { unit: string; damage: number }[];
+    rule: 'dredger' | 'choir' | 'maelstrom' | 'anchor' | null;
+    ruleCount: number;
+  } | null;
+  /** refine4 #2: 2 when this step finishes the plan the last hint made. */
+  part?: 1 | 2;
+  /** A free step closer to the Drowned (nothing can be hit this turn, nothing threatens). */
+  approach?: boolean;
 }
 
 /** What the board shows for a hint: the wright to ring, the tiles to pulse, the selection. */
@@ -122,14 +140,47 @@ export function abilityVerb(ability: string): string {
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
 /**
- * What the step wins, in one short phrase so the line fits two lines on a phone: the houses it
- * saves first, else the Drowned it kills. Empty when neither.
+ * refine4 #4: the boss rule a step plays, in the words of the boss's intro tip, so the hint
+ * teaches it ("Bolt the water it dug": "The water zaps the Dredger.").
  */
-function gains(plan: HintPlan): string {
-  const saved = plan.risk - plan.after;
-  if (saved > 0) return ` Saves ${plural(saved, 'a house', 'houses')}.`;
-  if (plan.kills > 0) return ` Kills ${plural(plan.kills, 'one', 'of them')}.`;
-  return '';
+export function ruleWords(rule: NonNullable<HintPlan['gain']>['rule'], count = 1): string {
+  switch (rule) {
+    case 'dredger':
+      return 'The water zaps the Dredger.';
+    case 'choir':
+      return count > 1 ? `The pool zaps ${count} singers.` : 'The pool carries it to a singer.';
+    case 'maelstrom':
+      return count > 1 ? `The Maelstrom eats ${count} of them.` : 'The Maelstrom eats it.';
+    case 'anchor':
+      return "The Anchor's chain grabs a Drowned instead.";
+    default:
+      return '';
+  }
+}
+
+/**
+ * What the step wins, in at most two short phrases so the line fits on a phone (refine4 #5):
+ * the win, else houses saved (the board's "Saves house" badges), the Drowned it sinks (the skull
+ * chip), the boss rule it plays, the damage it deals (the sword chip), the hero it shields. Every
+ * number is the chips' own: the hint never claims what the board doesn't show.
+ */
+export function gains(plan: HintPlan): string {
+  const g = plan.gain;
+  if (!g) {
+    const saved = plan.risk - plan.after;
+    if (saved > 0) return ` Saves ${plural(saved, 'a house', 'houses')}.`;
+    if (plan.kills > 0) return ` Kills ${plural(plan.kills, 'one', 'of them')}.`;
+    return '';
+  }
+  if (g.win) return ' Wins the battle!';
+  const out: string[] = [];
+  if (g.saved > 0) out.push(`Saves ${plural(g.saved, 'a house', 'houses')}.`);
+  if (g.kills > 0) out.push(`Kills ${plural(g.kills, 'one', 'of them')}.`);
+  if (g.rule) out.push(ruleWords(g.rule, g.ruleCount));
+  if (g.hits > 0) out.push(`Hits for ${g.hits}.`);
+  const shield = g.shields.find((c) => c.damage > 0);
+  if (shield) out.push(`Shields ${wrightName(shield.unit)} from ${shield.damage}.`);
+  return out.length ? ` ${out.slice(0, 2).join(' ')}` : '';
 }
 
 /**
@@ -160,6 +211,15 @@ export function describeHint(state: GameState, plan: HintPlan | null): HintFocus
     return { text, unit: null, tiles: [], select: null, kind: plan.kind };
   }
   const who = wrightName(a.unit);
+  if (a.type === 'move' && plan.approach) {
+    return {
+      text: `Hint: nothing is in reach yet. Move ${who} to the glow to close in.`,
+      unit: a.unit,
+      tiles: [{ x: a.x, y: a.y }],
+      select: { unit: a.unit, ability: null, armed: a },
+      kind: 'step',
+    };
+  }
   if (a.type === 'move') {
     const then = plan.follow?.type === 'ability' ? plan.follow : null;
     const next = then
@@ -179,7 +239,7 @@ export function describeHint(state: GameState, plan: HintPlan | null): HintFocus
     };
   }
   return {
-    text: `Hint: ${who}'s ${abilityWords(state, a)}.${gains(plan)}${costWords(plan)} Tap the glow.`,
+    text: `${plan.part === 2 ? 'Step 2' : 'Hint'}: ${who}'s ${abilityWords(state, a)}.${gains(plan)}${costWords(plan)} Tap the glow.`,
     unit: a.unit,
     tiles: [{ x: a.x, y: a.y }],
     select: { unit: a.unit, ability: a.ability, armed: a },
