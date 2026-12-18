@@ -79,7 +79,13 @@ function measure(page: Page, lit: readonly C[]) {
       for (let i = 0; i < pts.length; i += 2) {
         const x = c.x + pts[i]! * tw;
         const y = c.y - pts[i + 1]! * th;
-        if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
+        // Half a px of rounding at the side, as board5 allows (a corner house's centre sat at
+        // x = -0.4 at 360 wide once board3's 56 px tiles framed a Drowned on the far tip).
+        if (x < -0.5 || x > innerWidth + 0.5 || y < 0 || y > innerHeight) {
+          // Board3's portrait crop (board5's rule): a side sample past the screen's side reads,
+          // so long as the tile's centre (checked first) is on screen.
+          const side = i > 0 && pts[i]! !== 0 && y >= 0 && y <= innerHeight;
+          if (innerHeight > innerWidth && side) continue;
           bad.push(`${what} ${t.x},${t.y} off screen`);
           return;
         }

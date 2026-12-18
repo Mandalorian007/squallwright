@@ -910,11 +910,14 @@ export function createRender(ctx: SwCtx): BoardView {
   };
   /**
    * With no pick, after a sync or a playback: the units (the wrights first when all of them do
-   * not fit) are panned on screen. Same rule as `follow`: nothing moves if they already show.
+   * not fit) are panned on screen. Same rule as `follow`, but measured from the base fit: the
+   * pan heads home first (integrate refine3: a pan left over from a pick or the last turn kept
+   * a threatened corner house half past the edge at 360 wide), then moves only if it must.
    */
   const frameUnits = (): void => {
     if (ctx.ui.layout.formFactor !== 'phone-portrait' || model.w <= 0) return;
     fitCamera();
+    if (cam.targetZoom === 1) cam.homePan();
     for (const wrightsOnly of [false, true]) {
       span();
       let n = 0;

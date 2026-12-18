@@ -258,6 +258,13 @@ export class BoardCamera {
     return st[PXT] !== px || st[PYT] !== py;
   }
 
+  /** Ease the pan back to the base fit, keeping the zoom (integrate refine3: frameUnits). */
+  homePan(): void {
+    this.st[PXT] = 0;
+    this.st[PYT] = 0;
+    this.clampPan();
+  }
+
   resetView(): void {
     this.st[ZT] = 1;
     this.st[PXT] = 0;
