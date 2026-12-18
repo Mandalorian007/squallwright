@@ -33,8 +33,18 @@ describe('fitsContent', () => {
   });
 
   const bad: [string, (s: GameState) => void][] = [
-    ['an unknown run region', (s) => void (s.run!.region = 'atlantis' as never)],
-    ['an unknown finished region', (s) => void s.run!.regionsDone.push('atlantis' as never)],
+    [
+      'an unknown run region',
+      (s) => {
+        s.run!.region = 'atlantis' as never;
+      },
+    ],
+    [
+      'an unknown finished region',
+      (s) => {
+        s.run!.regionsDone.push('atlantis' as never);
+      },
+    ],
     [
       'an unknown map in the run plan',
       (s) => {
@@ -46,12 +56,34 @@ describe('fitsContent', () => {
     ],
     [
       'an unknown region in the run plan',
-      (s) => void ((s.run!.regionMaps as Record<string, string[]>).atlantis = []),
+      (s) => {
+        (s.run!.regionMaps as Record<string, string[]>).atlantis = [];
+      },
     ],
-    ['an unknown battle map', (s) => void (s.battle!.mapId = 'nowhere' as never)],
-    ['an unknown battle region', (s) => void (s.battle!.regionId = 'atlantis' as never)],
-    ['an unknown unit def', (s) => void (s.battle!.units[0]!.def = 'kraken' as never)],
-    ['a unit with hp that is not a number', (s) => void (s.battle!.units[0]!.hp = 'x' as never)],
+    [
+      'an unknown battle map',
+      (s) => {
+        s.battle!.mapId = 'nowhere' as never;
+      },
+    ],
+    [
+      'an unknown battle region',
+      (s) => {
+        s.battle!.regionId = 'atlantis' as never;
+      },
+    ],
+    [
+      'an unknown unit def',
+      (s) => {
+        s.battle!.units[0]!.def = 'kraken' as never;
+      },
+    ],
+    [
+      'a unit with hp that is not a number',
+      (s) => {
+        s.battle!.units[0]!.hp = 'x' as never;
+      },
+    ],
     [
       'a player turn with no wrights',
       (s) => {
