@@ -220,7 +220,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Balance pass 2 (balance2):**
   (a) `pnpm balance` reports a novice bot beside the strong bot (BotOptions.skill 'novice': acts before it moves, shallow search, blind to the forecast on 35% of decisions, never undoes). Its per-battle numbers are the human-proxy difficulty measure; its run win rate is not a target.
   (b) The Anchor's HP is 14 (was 16); wounded at 7.
-  (c) The final (the-eye) spawns one Drowned at a time from turn 2 (spawnSchedule [0,1], spawnCap 1). This reverses D-024's "lightened for the run" note: the final now costs about what a region boss does.
+  (c) The final (the-eye) spawns one Drowned at a time from turn 2 (spawnSchedule [0,1], spawnCap 1). Rough5 (polish wave 5): from turn 1 ([1,1]), and the Maelstrom drops to 6 HP, so the fight runs under 4 turns (hint-only 4.6 to 3.6). This reverses D-024's "lightened for the run" note: the final now costs about what a region boss does.
   (d) mill-dam surfaces beetles only; still-pool loses its starting beetle; ice-road's schedule is [0,0,1,0] and black-ice's [1,0,0,0].
   (e) The strong route measures 69% at 300 seeds. The PM amends D-026's band to 45–70% until human playtests say otherwise: first-time players found the game hard to read, and erring easy is right while readability lands.
   (f) Declined for now, to revisit after the next playtest: one battle per region, four-turn battles, gentler-map-first. Saves between battles make a phone session one battle (3–9 min), and the run is a multi-session arc.

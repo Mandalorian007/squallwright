@@ -502,7 +502,7 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 | Shellback | 3 | 2 | melee 2 | braced, armor 1 |
 | Siphon | 2 | 3 | melee 1 + charge | flier, drinks lightning |
 | Tidecaller | 2 | 2 | flood a 2×2 with a tile within 3 (Chebyshev) | |
-| **The Maelstrom** (boss) | 8 | 0 | pull (R-11.8) | size 2, braced, boss |
+| **The Maelstrom** (boss) | 6 | 0 | pull (R-11.8) | size 2, braced, boss |
 | **The Engine** (boss, phase 2) | 6 | 0 | 3 lightning strikes for 2 | size 2, braced, boss, can't be frozen |
 | **The Dredger** (Reedwater boss, R-11.7d) | 12 | 3 | `line` of 4 for 1, digs ground to water | boss, conductive |
 | **The Anchor** (Gale Cliffs boss, R-11.7e) | 14 | 0 | `line` of 4 for 1, drags 2, thrown both ways (a chain) | size 2, braced, boss, can't be frozen |

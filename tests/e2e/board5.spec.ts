@@ -56,7 +56,7 @@ async function still(page: Page): Promise<void> {
 /** Tile size, and every tile sample point that is off screen or under the HUD. */
 function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, spread: number) {
   return page.evaluate(
-    ([list, k, crop]) => {
+    ([list, k]) => {
       const p = (window as unknown as Win).__sw.battle!;
       const b = p.state().battle!;
       const a = p.screenOf(0, 0);
@@ -80,14 +80,6 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
           const x = c.x + dx!;
           const y = c.y + dy!;
           if (x < -0.5 || x > innerWidth + 0.5 || y < 0 || y > innerHeight) {
-            // Portrait crop (D-030c-2): a side sample past the screen's side, centre on screen,
-            // or a side corner tile (the diamond's left and right tips) up to 16 px past it.
-            const sideOnly = dx !== 0 && y >= 0 && y <= innerHeight;
-            const tip =
-              ((t.x === 0 && t.y === b.height - 1) || (t.x === b.width - 1 && t.y === 0)) &&
-              x > -16.5 &&
-              x < innerWidth + 16.5;
-            if (crop && (sideOnly || tip)) continue;
             bad.push(`${t.x},${t.y} off screen`);
             break;
           }
@@ -101,8 +93,8 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
       }
       return { tw, th, bad, w: b.width, h: b.height, zoom: p.zoom() };
     },
-    // Board3: portrait crops again (56 px tiles); landscape never does.
-    [tiles, spread, page.viewportSize()!.height > page.viewportSize()!.width] as const,
+    // Rough5 (polish wave 5): no orientation crops any more; every sample must be on screen.
+    [tiles, spread] as const,
   );
 }
 
@@ -110,13 +102,12 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 71, minH: 35.5 },
   { name: '667x375', width: 667, height: 375, minW: 55, minH: 38.5 },
   { name: '932x430', width: 932, height: 430, minW: 79, minH: 39.5 },
-  // Portrait (board3, D-032 refine3): 56 px tiles across (47 before), the side tips cropped and
-  // the action panned into view on a pick.
-  // Frame4 (D-032 refine4 #6): 56 px only where the map's houses, spawn zone and deploy tiles
-  // fit across at that size; else the largest tile that fits them, never under 50 px.
-  { name: '390x844', width: 390, height: 844, minW: 49.5, minH: 46 },
-  { name: '360x780', width: 360, height: 780, minW: 49.5, minH: 46 },
-  { name: '430x932', width: 430, height: 932, minW: 49.5, minH: 46 },
+  // Portrait, rough5 (polish wave 5): the whole board on screen (critic4 read board3's cropped
+  // side tips as a clipped board), so the width sets the tile: 43.5 px at 360, 47.3 at 390,
+  // 52.3 at 430, and the pitch turns the spare height into taller tiles.
+  { name: '390x844', width: 390, height: 844, minW: 47, minH: 43.5 },
+  { name: '360x780', width: 360, height: 780, minW: 43, minH: 40 },
+  { name: '430x932', width: 430, height: 932, minW: 52, minH: 48 },
 ] as const;
 
 for (const vp of VIEWPORTS) {
@@ -244,8 +235,8 @@ for (const vp of VIEWPORTS) {
         });
       const f0 = await frame();
       expect(f0[0]).toBe(1);
-      // Landscape: not a px of movement. Portrait (board3): the same zoom, and at most a sideways
-      // slide of the whole board (no more than its 56 px crop overhangs the screen).
+      // Landscape: not a px of movement. Portrait: the same zoom, and at most a sideways slide of
+      // the whole board (rough5: the board fits whole, so in practice none).
       const portrait = vp.height > vp.width;
       const same = (f: number[]): void => {
         if (!portrait) {
