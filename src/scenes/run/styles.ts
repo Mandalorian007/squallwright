@@ -433,7 +433,11 @@ const CSS = `
   text-transform: uppercase;
   color: var(--sw-whitewash);
 }
-.sw-run__utext { font-size: clamp(11.5px, 2.5vmin, 15px); line-height: 1.3; color: var(--sw-bone); }
+.sw-run__utext { font-size: clamp(15px, 2.5vmin, 17px); line-height: 1.25; color: var(--sw-bone); }
+.sw-run__utop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sw-run__uicon { flex: none; width: clamp(26px, 6vmin, 36px); height: clamp(26px, 6vmin, 36px);
+  color: var(--sw-wright, #ffc83d); fill: currentColor; stroke: currentColor; }
+.sw-run__pick[data-kind='mend'] .sw-run__uicon { color: #ff4d3a; }
 .sw-run__tag {
   margin-top: auto;
   font-family: var(--sw-font-display);
@@ -474,6 +478,9 @@ const CSS = `
   .sw-run__where { flex-basis: 100%; }
   .sw-run__mapcell { aspect-ratio: 100 / 64; max-height: 46vh; }
   .sw-run__pick[data-kind='mend'] { grid-column: 1 / -1; grid-row: auto; }
+  /* refine1: one card per row, so each effect reads on one line. */
+  .sw-run__shop, .sw-run__shop[data-mend] { grid-template-columns: minmax(0, 1fr); }
+  .sw-run__utext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .sw-run__shophead { flex-direction: column; gap: 2px; }
   .sw-run__totals { grid-template-columns: repeat(2, minmax(0, auto)); }
   .sw-run__foot { flex-wrap: wrap; }
@@ -546,6 +553,43 @@ const CARNIVAL_RUN = `
 .sw-run__sheet { border-radius: 14px; border: 3px solid #141a2e; box-shadow: 0 4px 0 #141a2e; }
 .sw-run__total dd { color: #fff; text-shadow: 0 2px 0 #141a2e; }
 .sw-run__ghost:focus-visible, .sw-run__pick:focus-visible, .sw-run__marker:focus-visible { outline: 3px solid #fff; }
+/* The guild's page: optional lore, a quiet link under the results (refine1, critic #10). */
+.sw-run__link { align-self: center; min-height: 44px; padding: 0 12px; background: none; border: none;
+  font-size: 16px; font-weight: 600; color: #dfe6fb; text-decoration: underline; text-underline-offset: 3px;
+  cursor: pointer; }
+.sw-run__link:focus-visible { outline: 3px solid #fff; border-radius: 8px; }
+/* The won screen (refine1): one tight block, lifted toward the optical centre. */
+.sw-run__center--win { justify-content: center; padding-bottom: min(12vh, 110px); }
+.sw-run__win { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vmin, 14px);
+  width: min(100%, 420px); box-sizing: border-box; padding: clamp(14px, 3vmin, 26px) clamp(14px, 3vmin, 26px) clamp(16px, 3.4vmin, 28px);
+  background: radial-gradient(120% 70% at 50% 0%, rgba(255, 200, 61, 0.28), rgba(255, 200, 61, 0) 60%),
+    linear-gradient(180deg, #2f3e66 0%, #1f2a44 70%);
+  border: 3px solid #141a2e; border-radius: 22px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 6px 0 #141a2e; }
+.sw-run__win .sw-run__eyebrow, .sw-run__win .sw-run__h { margin: 0; }
+.sw-run__win .sw-run__h { font-size: clamp(28px, 7.4vmin, 52px); line-height: 1.05; }
+.sw-run__win .sw-stars__words { margin: 0; font-size: clamp(17px, 2.6vmin, 22px); font-weight: 700; }
+.sw-run__heal { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 16px 6px 10px;
+  font-size: clamp(17px, 2.6vmin, 22px); font-weight: 700; color: #fff; background: rgba(20, 26, 46, 0.55);
+  border: 2px solid #141a2e; border-radius: 999px; }
+.sw-run__heal b { font-family: var(--sw-font-display); font-weight: 900; font-size: 1.3em; color: #7dffb0;
+  text-shadow: 0 2px 0 #141a2e; }
+.sw-run__healheart { color: #ff4d3a; font-size: 1.4em; line-height: 1; text-shadow: 0 2px 0 #141a2e; }
+.sw-run__heal[data-kind='healed'] { border-color: #4fd18b; box-shadow: 0 0 14px rgba(79, 209, 139, 0.45); }
+.sw-run__win .sw-stars--big { margin: -4px 0; padding: 4px 14px; } /* room for the stars' pop overshoot */
+.sw-run__win .sw-stars--big .sw-star { font-size: clamp(52px, 14vmin, 76px); }
+.sw-run__win .sw-star[data-on] { text-shadow: 0 3px 0 #141a2e, 0 0 18px rgba(255, 207, 51, 0.6); }
+.sw-run__win .sw-run__chips { margin-top: 2px; }
+.sw-run__win .sw-run__chip { font-size: clamp(15px, 2.4vmin, 18px); }
+@media (max-height: 460px) {
+  .sw-run__center--win { padding-bottom: 0; }
+  .sw-run__win { gap: 4px; padding: 6px 16px 8px; width: min(100%, 760px); }
+  .sw-run__win .sw-run__h { font-size: 24px; }
+  .sw-run__win .sw-stars--big .sw-star { font-size: 36px; }
+  .sw-run__win .sw-stars__words, .sw-run__heal { font-size: 16px; }
+  .sw-run__heal { padding: 2px 14px 2px 10px; }
+  .sw-run__win .sw-run__chips { gap: 6px; }
+  .sw-run__win .sw-run__chip { min-height: 28px; }
+}
 `;
 
 const STYLE_ID = 'sw-run-style';

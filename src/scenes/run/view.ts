@@ -184,6 +184,8 @@ export interface RewardView {
   page: { region: RegionId; number: number; of: number; page: StoryPage } | null;
   /** Where Continue leads, in words. */
   next: string;
+  /** The gold button's label: Continue, naming the next screen (refine1, critic #10). */
+  go: string;
 }
 
 /** The reward eyebrow: why the battle was won, in plain words. */
@@ -215,12 +217,15 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
   const pageRegion = boss && region && run.pages.includes(region) ? region : null;
   const pagesTotal = Object.values(c.regions).filter((r) => r.order !== 'last').length;
   let next = 'Choose the next region';
+  let go = 'Continue: pick a region';
   if (regionDef && run.battleIndex < regionDef.battles) {
     const of = regionDef.battles + 1;
     const n = run.battleIndex + 2;
     next = n === of ? `Next: the boss, battle ${n} of ${of}` : `Next: battle ${n} of ${of}`;
+    go = n === of ? 'Continue: the boss' : `Continue: battle ${n}`;
   } else if (run.cores > 0) {
     next = 'Next: spend your charge core';
+    go = 'Continue: pick an upgrade';
   }
   return {
     mapName: map?.name ?? b.mapId,
@@ -249,6 +254,7 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
         }
       : null,
     next,
+    go,
   };
 }
 

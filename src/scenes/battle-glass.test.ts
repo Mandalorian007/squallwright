@@ -8,6 +8,7 @@ import { loadContent } from '../content';
 import { chooseBotAction } from '../game/controller/bot';
 import { createRules } from '../rules';
 import { createRng } from '../rules/rng';
+import { GLASS_MAX, MEND_CLEAN, MEND_WIN } from '../rules/run';
 import type { GameState } from '../rules/types';
 import { forecastGlass, readPreview } from '../ui/readout';
 import { firstRunBattle } from './flow';
@@ -20,7 +21,6 @@ describe('forecastGlass (polish7, critic6 P2-1)', () => {
   };
 
   it('equals the glass after the end turn resolves, mending included, across seeds', () => {
-    let mends = 0;
     let hits = 0;
     for (let i = 1; i <= 24; i++) {
       // The bot plays each turn out, so the sweep sees turns that crack the glass and wins.
@@ -44,7 +44,6 @@ describe('forecastGlass (polish7, critic6 P2-1)', () => {
         expect(g?.after, `seed glass-${i}, turn ${s.battle?.turn}`).toBe(after);
         const line = readPreview(fc, true);
         if (g && g.mended > 0) {
-          mends++;
           // The forecast says the mend, and its numbers add up on their face.
           expect(line.text).toContain(
             `+${g.mended} ${g.mended === 1 ? 'heart' : 'hearts'}, now ${after}/`,
@@ -57,8 +56,41 @@ describe('forecastGlass (polish7, critic6 P2-1)', () => {
     }
     // The sweep reaches turns that crack the glass. D-032: the casual wrights mostly win inside
     // their own turn (the last Drowned sinks to an ability), so a win that mends at an end turn
-    // is rare; any that happen are checked above.
+    // is rare; any that happen are checked above, and the next test pins the heal itself.
     expect(hits).toBeGreaterThan(0);
-    expect(mends).toBeGreaterThanOrEqual(0);
+  });
+
+  it('a win heals +2 hearts, a clean win +3, never above 10 (D-032)', () => {
+    expect([MEND_WIN, MEND_CLEAN, GLASS_MAX]).toEqual([2, 3, 10]);
+    let wins = 0;
+    let healed = 0;
+    let capped = 0;
+    for (let i = 1; i <= 24; i++) {
+      const rng = createRng(`heal/${i}`);
+      let s = firstRunBattle(rules, `heal-${i}`);
+      // Half the seeds start one heart short of full, so the cap is reached.
+      const start = i % 2 === 0 ? 9 : 4;
+      if (s.run) s.run.glass = start;
+      if (s.battle) s.battle.glass = start;
+      for (let step = 0; step < 400 && s.run?.stage === 'battle'; step++) {
+        const a = chooseBotAction(rules, s, rng, { rewindChance: 0, undoChance: 0 });
+        if (!a) break;
+        const r = rules.applyAction(s, a);
+        const b = r.state.battle!;
+        if (b.phase === 'won' && r.state.run) {
+          wins++;
+          const heal = b.stats.housesHit === 0 ? MEND_CLEAN : MEND_WIN;
+          const want = Math.min(GLASS_MAX, b.glass + heal);
+          expect(r.state.run.glassMax).toBe(GLASS_MAX);
+          expect(r.state.run.glass, `seed heal-${i}`).toBe(want);
+          if (want > b.glass) healed++;
+          if (b.glass + heal > GLASS_MAX) capped++;
+        }
+        s = r.state;
+      }
+    }
+    expect(wins).toBeGreaterThan(0);
+    expect(healed).toBeGreaterThan(0);
+    expect(capped).toBeGreaterThan(0);
   });
 });

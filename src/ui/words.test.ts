@@ -136,7 +136,7 @@ describe('turn words', () => {
     expect(stepBanner('roundEnd')).toBeNull();
   });
   it('labels turns and ordinals', () => {
-    expect(turnLabel({ turn: 2, turnLimit: 5 })).toBe('Turn 2 / 5');
+    expect(turnLabel({ turn: 2, turnLimit: 5 })).toBe('Turn 2 of 5');
     expect(turnLabel({ turn: 2, turnLimit: 0 })).toBe('Turn 2');
     expect([1, 2, 3, 4, 11, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '22nd']);
   });

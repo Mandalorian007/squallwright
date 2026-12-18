@@ -80,7 +80,10 @@ const CSS = `
   text-transform: uppercase; letter-spacing: 0.04em; ${stroke(4)} }
 .sw-ribbon[hidden] { display: none; }
 
-.sw-party { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483000; contain: strict; }
+.sw-party { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483000; contain: strict;
+  /* refine1: the confetti fades out above the bottom bar, so it never covers Continue. */
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent 82%);
+  mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent 82%); }
 .sw-party i { position: absolute; top: -24px; width: 10px; height: 16px; border-radius: 2px;
   will-change: transform, opacity; }
 .sw-party i[data-r] { width: 2px; height: 26px; border-radius: 1px; background: #b9d4f0 !important; }
@@ -479,7 +482,7 @@ export function celebrate(stars: number, opts: CelebrateOptions = {}): void {
     c.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length]!;
     host.append(c);
     if (typeof c.animate !== 'function') continue;
-    // Bursts from two cannons low on each side, then flutters down.
+    // Bursts from two cannons on each side, above the bottom bar, then flutters down.
     const fromLeft = i % 2 === 0;
     const x0 = fromLeft ? -w * 0.45 : w * 0.45;
     const sx = (fromLeft ? 1 : -1) * (w * (0.2 + Math.random() * 0.5));
@@ -488,7 +491,7 @@ export function celebrate(stars: number, opts: CelebrateOptions = {}): void {
     c.style.left = '50%';
     c.animate(
       [
-        { transform: `translate(${x0}px, ${hgt * 0.85}px) rotate(0deg)`, opacity: 1 },
+        { transform: `translate(${x0}px, ${hgt * 0.62}px) rotate(0deg)`, opacity: 1 },
         {
           transform: `translate(${x0 + sx}px, ${peak}px) rotate(${spin * 0.4}deg)`,
           opacity: 1,

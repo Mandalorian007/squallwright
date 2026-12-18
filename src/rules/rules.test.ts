@@ -638,3 +638,22 @@ describe('the run', () => {
     expect(() => rules.applyAction(at(10), { type: 'mendGlass' })).toThrow(RangeError);
   });
 });
+
+describe('the shore-clear win does not need a kill (refine1)', () => {
+  it('a Drowned sunk by the weather in the enemy phase wins at once', () => {
+    const B = { id: 'B', def: 'beetle', x: 3, y: 3, hp: 1, intent: still };
+    const card: AlmanacCard = { ...calm, kind: 'squall', marks: [{ x: 3, y: 3 }] };
+    const s = setup([wren(0, 0), osric(5, 0), hesper(0, 5), B], { card });
+    const end = play(s, [{ type: 'endTurn' }]);
+    expect(unit(end.state, 'B')).toBeUndefined();
+    expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'shoreCleared' });
+  });
+
+  it('a board with no Drowned (an old save) wins on a plain move, or on End turn', () => {
+    const s = setup([wren(0, 0), osric(5, 0), hesper(0, 5)]);
+    const moved = play(s, [{ type: 'move', unit: 'wren', x: 1, y: 0 }]);
+    expect(moved.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'shoreCleared' });
+    const ended = play(s, [{ type: 'endTurn' }]);
+    expect(ended.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'shoreCleared' });
+  });
+});
