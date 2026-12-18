@@ -216,8 +216,9 @@ export const CARNIVAL_CSS = `
 .sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled):active {
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 1px 0 var(--sc-gold-lo); }
 .sw-end__sub { color: inherit; opacity: 0.85; }
-/* Words for the ear only (End turn's ", " between the word and its line). */
-.sw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Spoken only (a separator in an accessible name). Opacity 0 also tells the clipped-text check
+   (ui/clip.ts) it is not a cut line; screen readers still read it. */
+.sw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; }
 /* The pause sheet's Sound switch: "On" reads as lit, "Off" as dim. */
 .sw-switch { min-width: 72px; }
 .sw-switch[aria-checked="true"] { background: var(--sc-gold); color: var(--sc-line); border-color: var(--sc-line); }
