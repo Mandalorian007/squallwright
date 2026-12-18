@@ -242,3 +242,27 @@ Final: check 106 files and 1028 tests. e2e 244 passed, then the music rerun was 
 - At 360, picks still pan up to about 28 px when a hero's reach crosses a tip.
 - At landscape heights the won page drops its second epilogue paragraph while the Stormwatch line shows.
 - music.spec's throttled boss-theme budget is load-sensitive, and can flake when the machine is busy.
+
+## Polish wave 5
+
+Integrator: one agent in the main checkout, with the PM's authorisation to push main. The lanes were already merged locally by the time this pass started (main at 0474848).
+
+**Lanes merged.** Reviews critic4, uxa11y and harden (findings docs and shots), then the fix lanes codefix5, rough5, teach5, harden5, overlay5, hud5, boss5 and screens5. The shared files (hud.ts from teach5, hud5 and screens5; intro-card from teach5 and harden5; the overlays from overlay5 against rough5's smaller tiles) had been reconciled inside the lanes by merging main forward, so nothing needed fixing here.
+
+**Gate.** `GATE_SERIAL=1 pnpm gate` was green on the first run: 112 files and 1063 tests, then e2e 247 passed with 0 failed in 4.9 min. The onboard1 "Try again" flake that lanes reported (a WebGPU scissor-rect error on resize) did not come up, so the render code was left alone. `pnpm check:public` ok (590 files).
+
+**Fixes.** None were needed.
+
+**Eyes-on check.** Dev server, 390×844, touch, fresh profile, hub stubbed. Played by Hint, then Confirm:
+- Millrace was won on turn 2 with 1 house hit. The Wind card showed on turn 1 and the Rain card on turn 2, one card per turn, after the first act.
+- The Dredger boss showed its boss card on turn 1 and the beetle card on turn 2. It ended on turn 2 with "The Dredger is down!".
+- Screens checked: the reward (stars, heal chip, stats), the upgrade screen (three cards plus "Save it for later"), region choice, and through `?scene=run` jumps the run-won and run-lost screens. The clipped-text probe reported nothing on any of them, and there were no console errors.
+
+**Ship.** Pushed 0474848. CI and Pages are green. `pnpm smoke:live --expect 0474848` passed, with every hub request answered by the local stub.
+
+**Live check.** At 390×844 and 360×780, touch, fresh profile, hub stubbed. Title, then Start, then battle 1. Hint, then Confirm moved Wren and cast Bolt, and End turn read "Houses safe". There were no console errors and no failed requests at either size.
+
+**Rough edges.**
+- When the Dredger dies, its "SUNK!", "SAVED!", "BUMP!" and "-1" floaters stack over each other near the top-left of the board. This is brief, and only during the kill.
+- A screenshot taken as the reward screen opens catches its stars mid-pop. This is timing only.
+- An intro card can open just after the player's first tap of a turn. On the boss, that happens with the Hint's glow already showing under it.
