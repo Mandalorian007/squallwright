@@ -286,8 +286,10 @@ describe('the glass an action costs now (truth6)', () => {
   };
 
   it('Gust into a house: "Costs 1 heart now", and Confirm costs exactly that', () => {
-    const s = start('seed-12');
-    const a: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 6 };
+    // D-032: Sea-wall's opening, where Gust throws a Drowned into a house.
+    const battle = rules.newBattle(setupForMap(loadContent(), 'sea-wall', { seed: 'p' }));
+    const s = rules.autoDeploy({ run: null, battle } as GameState);
+    const a: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 5 };
     expect(rules.legalActions(s)).toContainEqual(a);
     const { p, r, ctx } = read(s, a);
     const glass = s.battle!.glass;
@@ -348,7 +350,7 @@ describe('the glass an action costs now (truth6)', () => {
 describe("the action's own harm to a wright (ux10)", () => {
   const rules = createRules(loadContent());
 
-  it('a self-harm chain through water reads "Osric down", never "Osric safe"', () => {
+  it('a chain through the water Osric stands in never downs him (lightning spares wrights, D-032)', () => {
     let s = firstRunBattle(rules, 'seed-3');
     s = rules.applyAction(s, { type: 'confirmDeploy' }).state;
     const b = s.battle!;
@@ -389,11 +391,11 @@ describe("the action's own harm to a wright (ux10)", () => {
     const after = rules.forecastTurn(p.state);
     const r = readPreview(p, false, { what: 'bolt', before, after, glassNow: b.glass });
     const done = rules.applyAction(s, bolt);
-    // The rules down Osric, in the preview and in the result.
-    expect(p.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(true);
-    expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(true);
-    expect(r.text).toContain('Osric down');
-    expect(r.text).not.toContain('Osric safe');
+    // D-032: the bolt spares Osric, in the preview and in the result, and the line agrees.
+    expect(p.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(false);
+    expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(false);
+    expect(done.state.battle!.units.find((u) => u.id === 'osric')?.hp).toBe(1);
+    expect(r.text).not.toContain('Osric down');
   });
 
   it('sums the action and the turn end into one clause per wright', () => {

@@ -2,7 +2,7 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadContent } from '../content';
+import { loadContent, setupForMap } from '../content';
 import type { SwCtx } from '../game/engine';
 import { PALETTE } from '../game/palette';
 import type { HudPart as CueHudPart } from '../game/tutorial/cues';
@@ -96,7 +96,7 @@ describe('HUD', () => {
     expect(end?.getAttribute('aria-label')).toBeNull();
   });
 
-  it('inspecting a boss shows its health pips, wounded line, tags and next attack', () => {
+  it('inspecting a boss shows its health pips, tags and next attack (no wounded line, D-032)', () => {
     const b = battleOf({
       ...SITUATIONS[4]!,
       units: [
@@ -115,16 +115,17 @@ describe('HUD', () => {
     hud.sync(s);
     hud.inspect({ kind: 'unit', unit: 'a', x: 4, y: 4 }, s);
     expect(q('.sw-insp__meta')?.textContent).toContain(
-      `Boss · ${anchorWounded} / ${anchorHp} health · wounded`,
+      `Boss · ${anchorWounded} / ${anchorHp} health`,
     );
+    expect(q('.sw-insp__meta')?.textContent).not.toContain('wounded');
     const hp = q('.sw-insp__hp');
     expect(hp?.hidden).toBe(false);
     expect(hp?.getAttribute('aria-valuenow')).toBe(String(anchorWounded));
-    expect(hp?.hasAttribute('data-wounded')).toBe(true);
+    expect(hp?.hasAttribute('data-wounded')).toBe(false);
     expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(anchorHp);
     const tags = [...document.querySelectorAll('.sw-insp__tag')].map((t) => t.textContent);
-    expect(tags).toEqual(['Wounded', 'Chain', 'Never moves']);
-    expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/half health/);
+    expect(tags).toEqual(['Chain', 'Never moves']);
+    expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/Yanks/);
     expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(
       /^Chain up-right: .* Chain down-left: /,
     );
@@ -208,7 +209,7 @@ describe('HUD', () => {
     expect(bolt.hasAttribute('data-aiming')).toBe(true);
     // Armed, the button is the ability's panel (input3): numbers, effect, what to tap.
     expect(q('.sw-abil__who')?.textContent).toBe('Wren: aiming Bolt');
-    expect(bolt.textContent).toMatch(/Hits 2 · range 1–4/);
+    expect(bolt.textContent).toMatch(/Hits 3 · range 1–4/);
     expect(bolt.textContent).toMatch(/Bolt a tile and its water/);
     expect(bolt.textContent).toMatch(/Tap a marked tile/);
     expect(move?.getAttribute('aria-pressed')).toBe('false');
@@ -551,15 +552,16 @@ describe('HUD', () => {
 
   it('an action that cracks the glass now hollows those marks and says so first (truth6)', () => {
     const rules = createRules(loadContent());
-    const run = firstRunBattle(rules, 'seed-12');
-    state = rules.applyAction(run, { type: 'confirmDeploy' }).state;
+    // D-032: Sea-wall's opening, where Gust throws a Drowned into a house (one heart).
+    const battle = rules.newBattle(setupForMap(loadContent(), 'sea-wall', { seed: 'p' }));
+    state = rules.autoDeploy({ run: null, battle } as GameState);
+    const a = { type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 5 } as const;
     make();
     hud.setForecast(rules.forecastTurn(state));
-    const a = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 6 } as const;
-    hud.setSelection({ unit: 'osric', ability: 'gust' });
+    const glass = state.battle!.glass;
+    hud.setSelection({ unit: a.unit, ability: a.ability });
     const p = rules.previewAction(state, a);
     hud.showPreview(p);
-    const glass = state.battle!.glass;
     const after = rules.applyAction(state, a).state.battle!.glass;
     expect(glass - after).toBe(1);
     expect((q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ')).toMatch(

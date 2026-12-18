@@ -126,7 +126,7 @@ export const DAILY_LABEL_IDS = [
 export type DailyLabelId = (typeof DAILY_LABEL_IDS)[number];
 
 /** The inspect panel's tag chips for the Drowned's special rules (hud4). */
-export const UI_TAG_IDS = ['conducts', 'chain', 'frost', 'still', 'wounded'] as const;
+export const UI_TAG_IDS = ['conducts', 'chain', 'frost', 'still'] as const;
 export type UiTagId = (typeof UI_TAG_IDS)[number];
 
 /** HUD words that belong to no unit or card (hud4). Optional: the HUD has fallbacks. */

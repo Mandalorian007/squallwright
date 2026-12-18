@@ -42,7 +42,6 @@ import {
   weatherMoves,
   weatherShort,
   weatherTip,
-  woundedWords,
 } from './words';
 
 const card = (c: Partial<AlmanacCard>): AlmanacCard =>
@@ -61,7 +60,7 @@ describe('words from content', () => {
   it('names wrights, abilities and upgrades from the content pack', () => {
     expect(WRIGHT_NAME).toEqual({ wren: 'Wren', osric: 'Osric', hesper: 'Hesper' });
     expect(WRIGHT_ROLE.osric).toBe('Galewright');
-    expect(WRIGHT_ABILITIES.osric).toEqual(['gust', 'draft']);
+    expect(WRIGHT_ABILITIES.osric).toEqual(['gust']);
     expect(ABILITY_NAME.bolt).toBe('Bolt');
     expect(UPGRADE_NAME.headwind).toBe('Headwind');
     expect(WEATHER_NAME.squall).toBe('Squall');
@@ -270,7 +269,7 @@ describe('boss words', () => {
     expect(JSON.stringify(b)).toBe(before);
   });
 
-  it('tags: conducts, chain, frost, never moves, and wounded where it matters', () => {
+  it('tags: conducts, chain, frost, never moves; no wounded tag (D-032)', () => {
     const b = board([
       { id: 'd', def: 'dredger', x: 2, y: 2 },
       { id: 'a', def: 'anchor', x: 4, y: 4 },
@@ -280,32 +279,28 @@ describe('boss words', () => {
     expect(unitTags(d)).toEqual(['conducts']);
     expect(unitTags(a)).toEqual(['chain', 'still']);
     expect(unitTags(s)).toEqual(['conducts', 'frost', 'still']);
+    // D-032: a boss no longer grows when wounded, so no wounded chip.
     a.hp = anchorWounded;
-    expect(unitTags(a)).toEqual(['wounded', 'chain', 'still']);
-    s.hp = 1;
-    expect(unitTags(s)).not.toContain('wounded');
-    for (const t of ['conducts', 'chain', 'frost', 'still', 'wounded'] as const) {
+    expect(unitTags(a)).toEqual(['chain', 'still']);
+    for (const t of ['conducts', 'chain', 'frost', 'still'] as const) {
       expect(tagWords(t).label.length).toBeLessThanOrEqual(18);
     }
   });
 
-  it('health reads the wounded line for the bosses it changes', () => {
+  it('health is plain health: no wounded line now a boss never grows (D-032)', () => {
     const b = board([
       { id: 'a', def: 'anchor', x: 4, y: 4 },
       { id: 's', def: 'singer', x: 0, y: 6 },
     ]);
     const [a, s] = b.units as [Unit, Unit];
-    expect(healthWords(a).text).toBe(
-      `${anchorHp} / ${anchorHp} health · wounded at ${anchorWounded}`,
-    );
+    expect(healthWords(a).text).toBe(`${anchorHp} / ${anchorHp} health`);
     a.hp = anchorWounded;
     expect(healthWords(a)).toMatchObject({
-      wounded: true,
-      text: `${anchorWounded} / ${anchorHp} health · wounded`,
+      wounded: false,
+      woundedAt: null,
+      text: `${anchorWounded} / ${anchorHp} health`,
     });
     expect(healthWords(s)).toMatchObject({ woundedAt: null, text: '8 / 8 health' });
-    expect(woundedWords('anchor')).toMatch(/yanks 1 tile further/);
-    expect(woundedWords('singer')).toBeNull();
     expect(isBossDef('anchor')).toBe(true);
     expect(isBossDef('wren')).toBe(false);
   });

@@ -174,6 +174,11 @@ export function planCues(
         hold(0.6);
         break;
       case 'rewind':
+        // D-032: one Undo step (`undone` set) is a quick whoosh, not the full restart's rewind.
+        if (e.undone) {
+          add('undo.whoosh');
+          break;
+        }
         add('rewind');
         hold(0.5);
         break;

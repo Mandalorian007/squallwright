@@ -12,7 +12,6 @@
 import { loadContent, type UiTagId } from '../content';
 import { WRIGHT_PALETTE } from '../game/palette';
 import type { RetryOffer } from '../game/retry';
-import { isWounded } from '../rules/bosses';
 import { attackUnit } from '../rules/drowned';
 import { opposite } from '../rules/geom';
 import { BattleOver, cloneBattle } from '../rules/state';
@@ -684,7 +683,6 @@ const TAG_WORDS: Readonly<Record<UiTagId, { label: string; tip: string }>> = {
     tip: 'Every other turn, its pool freezes, and anyone in it too.',
   },
   still: { label: 'Never moves', tip: 'It can’t be moved. Move everything else.' },
-  wounded: { label: 'Wounded', tip: 'Hurt to half health, it hits harder.' },
   ...CONTENT.text.ui?.tags,
 };
 
@@ -698,19 +696,11 @@ export const END_ARIA: Readonly<{ skip: string; confirm: string }> = CONTENT.tex
   confirm: 'Confirm end turn',
 };
 
-/** Does being wounded change this unit's attack (R-12.x.0: the Dredger's dig, the Anchor's drag)? */
-function woundMatters(def: string): boolean {
-  const d = CONTENT.units[def];
-  if (!d?.boss || d.nextPhase) return false;
-  return d.attack.kind === 'line' && (d.attack.dig || (d.attack.drag ?? 0) > 0);
-}
-
 /** The tag chips a unit shows in the inspect panel, in a fixed order. */
 export function unitTags(u: Unit): UiTagId[] {
   const d = CONTENT.units[u.def];
   if (!d) return [];
   const out: UiTagId[] = [];
-  if (woundMatters(u.def) && isWounded(u)) out.push('wounded');
   if (d.conductive) out.push('conducts');
   if (d.attack.kind === 'line' && (d.attack.drag ?? 0) > 0) out.push('chain');
   if (d.attack.kind === 'flood' && d.attack.frost) out.push('frost');
@@ -718,18 +708,9 @@ export function unitTags(u: Unit): UiTagId[] {
   return out;
 }
 
-/** What wounded changes for this boss, in a few words (null where it changes nothing). */
-export function woundedWords(def: string): string | null {
-  if (!woundMatters(def)) return null;
-  const a = CONTENT.units[def]!.attack;
-  return a.kind === 'line' && (a.drag ?? 0) > 0
-    ? 'Wounded, its chain yanks 1 tile further.'
-    : 'Wounded, it digs 1 tile further.';
-}
-
 /**
- * A Drowned's health for the inspect panel. `woundedAt` is the health at which a region boss
- * turns wounded (R-12.x.0, `hp × 2 ≤ maxHp`), or null for units it changes nothing for.
+ * A Drowned's health for the inspect panel. D-032: a boss's attack no longer grows when it is
+ * wounded, so there is no wounded line (`woundedAt` is always null; the shape stays for the HUD).
  */
 export function healthWords(u: Unit): {
   hp: number;
@@ -738,11 +719,13 @@ export function healthWords(u: Unit): {
   woundedAt: number | null;
   text: string;
 } {
-  const at = woundMatters(u.def) ? Math.floor(u.maxHp / 2) : null;
-  const wounded = at !== null && isWounded(u);
-  const base = `${u.hp} / ${u.maxHp} health`;
-  const text = wounded ? `${base} · wounded` : at !== null ? `${base} · wounded at ${at}` : base;
-  return { hp: u.hp, maxHp: u.maxHp, wounded, woundedAt: at, text };
+  return {
+    hp: u.hp,
+    maxHp: u.maxHp,
+    wounded: false,
+    woundedAt: null,
+    text: `${u.hp} / ${u.maxHp} health`,
+  };
 }
 
 /** "The Anchor" from the region's boss label ("The Anchor in the blowhole"). */

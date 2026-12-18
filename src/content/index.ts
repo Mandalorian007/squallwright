@@ -112,6 +112,12 @@ export const FIRST_MAP: MapId = 'millrace';
 export const SANDBOX_MAP: MapId = 'sandbox';
 
 /**
+ * The hearts a battle with no run behind it starts with (D-032). Content may not import rule
+ * values, so this mirrors `GLASS_MAX` in src/rules/run.ts; a content test pins the two together.
+ */
+export const DEFAULT_GLASS_MAX = 10;
+
+/**
  * A `BattleSetup` for one map, with the map's own spawn table and Almanac deck (when it has them)
  * passed as overrides. The region's pool and deck apply otherwise.
  */
@@ -122,7 +128,7 @@ export function setupForMap(
 ): BattleSetup {
   const map = content.maps[mapId];
   if (!map) throw new RangeError(`No map "${mapId}"`);
-  const glassMax = opts.glassMax ?? 7;
+  const glassMax = opts.glassMax ?? DEFAULT_GLASS_MAX;
   return {
     map,
     seed: opts.seed,

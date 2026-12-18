@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
+import { GLASS_MAX } from '../rules/run';
 import {
+  DEFAULT_GLASS_MAX,
   FIRST_MAP,
   finalPage,
   loadContent,
@@ -72,7 +74,7 @@ describe('numbers match docs/rules.md', () => {
 describe('setupForMap', () => {
   test('builds a BattleSetup with the map’s own deck and spawn table', () => {
     const s = setupForMap(content, FIRST_MAP, { seed: 'abc' });
-    expect(s).toMatchObject({ seed: 'abc', glassMax: 7, glass: 7, upgrades: [] });
+    expect(s).toMatchObject({ seed: 'abc', glassMax: 10, glass: 10, upgrades: [] });
     expect(s.map.id).toBe(FIRST_MAP);
     expect(s.deck).toEqual(content.maps[FIRST_MAP]!.deck);
     expect(s.enemyPool).toEqual([{ def: 'beetle', weight: 1 }]);
@@ -186,5 +188,14 @@ describe('run words', () => {
 
   test('every region in regions.json has an intro', () => {
     for (const id of Object.keys(content.regions)) expect(content.text.regions[id]).toBeDefined();
+  });
+});
+
+describe('setupForMap hearts (D-032)', () => {
+  test("a battle with no run starts on the rules' full hearts", () => {
+    expect(DEFAULT_GLASS_MAX).toBe(GLASS_MAX);
+    const s = setupForMap(loadContent(), SANDBOX_MAP, { seed: 'x' });
+    expect(s.glassMax).toBe(GLASS_MAX);
+    expect(s.glass).toBe(GLASS_MAX);
   });
 });

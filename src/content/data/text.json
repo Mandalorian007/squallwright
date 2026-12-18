@@ -312,10 +312,6 @@
       "still": {
         "label": "Never moves",
         "tip": "It can't be moved. Move everything else."
-      },
-      "wounded": {
-        "label": "Wounded",
-        "tip": "Hurt to half health, it hits harder."
       }
     },
     "idle": {

@@ -59,7 +59,7 @@ describe('run screens on the real rules', () => {
     expect(p.pips.map((x) => x.state)).toEqual(['done', 'todo']);
   });
 
-  it('reward shows the glass the rules mended: +2 clean, less after houses were hit', () => {
+  it('reward shows the hearts the rules mended: +3 clean, +2 after houses were hit (D-032)', () => {
     const { content, ctl } = makeRun();
     ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
     finishBattle(ctl, { outcome: 'won', housesHit: 3 });
@@ -67,10 +67,10 @@ describe('run screens on the real rules', () => {
     const r = rewardOf(content, ctl.state)!;
     expect(r.clean).toBe(false);
     expect(r.housesHit).toBe(3);
-    expect(r.glassBefore).toBe(4);
+    expect(r.glassBefore).toBe(7);
     expect(r.glassAfter).toBe(ctl.state.run!.glass);
     expect(r.mended).toBe(r.glassAfter - r.glassBefore);
-    expect(r.mended).toBe(1); // D-020: a win mends 1
+    expect(r.mended).toBe(2); // D-032: a win heals 2 (3 when clean)
     expect(r.core).toBe(false);
     expect(r.page).toBeNull();
     expect(r.next).toBe('Next: the boss, battle 2 of 2');
@@ -85,7 +85,7 @@ describe('run screens on the real rules', () => {
     finishBattle(again.ctl, { outcome: 'won' });
     const clean = rewardOf(again.content, again.ctl.state)!;
     expect(clean.clean).toBe(true);
-    expect(clean.mended).toBe(2); // a clean win mends 2
+    expect(clean.mended).toBe(3); // D-032: a clean win heals 3
     expect(clean.next).toBe('Next: the boss, battle 2 of 2');
   });
 
@@ -172,7 +172,7 @@ describe('run screens on the real rules', () => {
     expect(run.totals.battlesWon).toBe(7);
     const rows = totalsOf(run);
     expect(rows.find((r) => r.key === 'battlesWon')?.value).toBe('7');
-    expect(rows.find((r) => r.key === 'glass')?.value).toBe('7 / 7');
+    expect(rows.find((r) => r.key === 'glass')?.value).toBe('10 / 10');
   });
 
   it('a loss ends the run on the lost screen with the reason', () => {

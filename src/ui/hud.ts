@@ -86,7 +86,6 @@ import {
   weatherEffect,
   weatherShort,
   weatherTip,
-  woundedWords,
 } from './words';
 
 /** What the HUD raises that C11's `UiIntent` has no kind for yet (Requests, hud.md). */
@@ -324,10 +323,15 @@ let forecastRules: RulesApi | null = null;
  * Undo stays a move undo. SWAP POINT: once core's `canUndo(state)` exists, it can replace this.
  */
 function stepUndoLegal(g: GameState | null): boolean {
+  return actionLegal(g, 'undo');
+}
+
+/** Is an action of this type legal now (player phase only)? Undo and Restart turn read this. */
+function actionLegal(g: GameState | null, type: string): boolean {
   if (!g?.battle || g.battle.phase !== 'player') return false;
   try {
     forecastRules ??= createRules(loadContent());
-    return forecastRules.legalActions(g).some((a) => (a.type as string) === 'undo');
+    return forecastRules.legalActions(g).some((a) => (a.type as string) === type);
   } catch {
     return false;
   }
@@ -1252,10 +1256,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return playing() && stepUndoLegal(game);
   }
 
-  /** D-032: Restart turn is unlimited; it is on whenever this turn has something to take back. */
+  /** D-032: Restart turn is unlimited; it is on whenever the rules allow `{ type: 'rewind' }`. */
   function canRewind(): boolean {
-    const b = battle();
-    return !!b && playing() && b.turnStart !== null && b.turnStart.seq < b.seq;
+    return playing() && actionLegal(game, 'rewind');
   }
 
   /** Why Undo is switched off, in the player's words (null: it is on). */
@@ -2093,14 +2096,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         if (u.mired) lines.push({ text: 'Mired: stuck in the water for a turn.' });
         if (u.frozen)
           lines.push({
-            text: 'Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more. A push slides it until it bumps.',
+            text: 'Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more.',
           });
-        for (const t of tags) {
-          if (t === 'wounded') {
-            const w = woundedWords(u.def);
-            if (w) lines.push({ text: w, tag: true });
-          } else lines.push({ text: tagWords(t).tip, tag: true, tip: true });
-        }
+        for (const t of tags) lines.push({ text: tagWords(t).tip, tag: true, tip: true });
         const cold = coldNote(u.def);
         if (cold) lines.push({ text: cold, tag: true });
         const note = drownedNote(u.def);
@@ -2354,7 +2352,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             woke = e.def;
             break;
           case 'rewind':
-            ui.toasts.show('Turn restarted.', { duration: 1800 });
+            // D-032: a rewind with `undone` is one Undo step: no toast, the board just resyncs.
+            if (!e.undone) ui.toasts.show('Turn restarted.', { duration: 1800 });
             break;
           default:
             break;

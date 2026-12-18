@@ -12,6 +12,9 @@ function lineEvents(sit: number, line: number): GameEvent[][] {
   let state: GameState = { version: 1, run: null, battle: rules.newBattle(setupOf(s, l)) };
   const all: GameEvent[][] = [];
   for (const a of l.actions) {
+    // D-032: +1 damage ends some lines early (their STALE_D032 outcomes); stop at the battle's end.
+    const ph = state.battle?.phase;
+    if (ph === 'won' || ph === 'lost') break;
     const r = rules.applyAction(state, a);
     state = r.state;
     all.push(r.events);
@@ -52,7 +55,10 @@ describe('beats', () => {
 
   it('keeps every event of every situation line, in beats that are never empty', () => {
     for (const s of SITUATIONS)
-      s.lines.forEach((_, i) => {
+      s.lines.forEach((l, i) => {
+        // D-032: lines that use the retired Draft can no longer be played.
+        if (l.actions.some((a) => a.type === 'ability' && (a.ability as string) === 'draft'))
+          return;
         for (const evs of lineEvents(s.id, i)) {
           const bs = beats(evs);
           expect(bs.flat()).toHaveLength(evs.length);
