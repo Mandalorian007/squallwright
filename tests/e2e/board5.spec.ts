@@ -9,11 +9,8 @@
  *   - D-030c: the framing is fixed for the player turn: picking a wright, Move or an ability
  *     never re-zooms the board, and in landscape never pans it either (no tile slides under the
  *     finger before the confirm).
- *   - D-030c-2, back in board3 (D-032 refine3): in phone portrait the land runs past the screen's
- *     sides until tiles are 56 px across, the two side corner tiles' centres at most 16 px past
- *     the edges. There a tile's sample left or right of its centre may be past the screen's
- *     side, and so may those two corner centres; nothing may be under the HUD. A pick pans the
- *     board sideways only as far as it takes to show her moves and targets.
+ *   - Rough5 (polish wave 5) drops the D-030c-2 portrait crop: every tile of every board is on
+ *     screen in every orientation (the width sets the portrait tile), nothing under the HUD.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/board5/.
  */
