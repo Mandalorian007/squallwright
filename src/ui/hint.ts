@@ -8,7 +8,7 @@
  * has none, `bindHintButton` adds a fallback so the feature is never missing.
  */
 import type { Action, Coord, GameState, Unit } from '../rules/types';
-import { unitShort, WRIGHT_NAME } from './words';
+import { HINT_WORDS, unitShort, WRIGHT_NAME } from './words';
 
 /** What the board shows for a hint: the wright to ring, the tiles to pulse, the selection. */
 export interface HintFocus {
@@ -54,7 +54,7 @@ export function describeHint(state: GameState, action: Action | null): HintFocus
   if (state.battle?.phase !== 'player') return null;
   if (!action || action.type === 'endTurn') {
     return {
-      text: 'Try: end the turn. Nothing else helps right now.',
+      text: HINT_WORDS.none,
       unit: null,
       tiles: [],
       select: null,
@@ -141,8 +141,8 @@ export function bindHintButton(
     fallback.className = 'sw-hint-fallback';
     fallback.dataset.action = 'hint';
     fallback.dataset.testid = 'hint';
-    fallback.setAttribute('aria-label', 'Hint: show a good next move');
-    fallback.textContent = 'Hint';
+    fallback.setAttribute('aria-label', `${HINT_WORDS.label}: ${HINT_WORDS.tip}`);
+    fallback.textContent = HINT_WORDS.label;
     host.append(fallback);
     if (!root.contains(fallback)) fallback.addEventListener('click', onClick);
   });

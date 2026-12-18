@@ -84,9 +84,14 @@
       "def": "beetle",
       "x": 5,
       "y": 7
+    },
+    {
+      "def": "beetle",
+      "x": 1,
+      "y": 0
     }
   ],
-  "spawnSchedule": [0, 0, 1, 0],
+  "spawnSchedule": [1, 0, 0, 0],
   "turnLimit": 5,
   "blurb": "Blowholes pock the headland. Every push near a hole is a kill, and that includes yours.",
   "teaches": "Single chasm holes scattered over the board. Almost any push can drop a Drowned, but the wind drops wrights the same way: read the gust before you stand by a hole.",

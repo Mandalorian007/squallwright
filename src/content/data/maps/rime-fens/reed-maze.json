@@ -75,7 +75,7 @@
   ],
   "units": [
     {
-      "def": "siphon",
+      "def": "spitter",
       "x": 7,
       "y": 1
     },
@@ -88,9 +88,14 @@
       "def": "beetle",
       "x": 7,
       "y": 4
+    },
+    {
+      "def": "beetle",
+      "x": 0,
+      "y": 0
     }
   ],
-  "spawnSchedule": [0, 0, 0, 1],
+  "spawnSchedule": [0, 0, 0, 0],
   "turnLimit": 5,
   "blurb": "Ice plugs cut the old channels. A bolt runs only as far as the next plug.",
   "teaches": "Three channels split by ice plugs. Pick the stretch of channel your bolt will run along, and Rime a new plug to keep a chain off your own wright."

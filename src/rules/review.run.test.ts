@@ -100,7 +100,7 @@ function checkSettled(before: RunState, after: GameState, events: GameEvent[], w
     wrightsDown: before.totals.wrightsDown + b.stats.wrightsDown,
     battlesWon: before.totals.battlesWon + (won ? 1 : 0),
   });
-  const mend = !won ? 0 : b.stats.housesHit === 0 ? 2 : 1;
+  const mend = !won ? 0 : b.stats.housesHit === 0 ? 3 : 2;
   expect(run.glass, `${where}: glass`).toBe(Math.min(run.glassMax, b.glass + mend));
   expect(run.glassMax, where).toBe(before.glassMax);
   expect(run.cores, `${where}: cores`).toBe(before.cores + (won && boss ? 1 : 0));

@@ -5,6 +5,15 @@ import { DX, DY } from './geom';
 import { type Ctx, defOf, inBounds, isEater, tileAt, unitAt } from './state';
 import type { Cause, Dir, Unit } from './types';
 
+/**
+ * Casual (D-032) cuts two edge rules. They stay in the code, off, for a later hard mode:
+ * - MIRE: a ground Drowned pushed into water stopped there and skipped its next move.
+ * - FROZEN_SLIDES: a frozen unit slid like an ice block until it hit something.
+ * Ice tiles still carry a pushed unit one tile further (the Rime Fens' own rule).
+ */
+const MIRE: boolean = false;
+const FROZEN_SLIDES: boolean = false;
+
 /** A unit is eaten by the Maelstrom: `eaten`, then death / down (R-11.8). */
 export function eat(ctx: Ctx, u: Unit, by: Unit): void {
   ctx.ev.push({ type: 'eaten', unit: u.id, by: by.id, from: { x: u.x, y: u.y } });
@@ -34,7 +43,7 @@ export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Caus
   }
   let left = steps;
   let sliding = false;
-  const block = u.frozen;
+  const block = FROZEN_SLIDES && u.frozen;
   // 2. Step until stopped.
   while (left > 0 && alive(ctx, u)) {
     const tx = u.x + DX[d];
@@ -107,7 +116,7 @@ export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Caus
       return;
     }
     // 2.7 Water mires a ground Drowned and ends the move (not an ice block, which slides on).
-    if (t.kind === 'water' && u.side === 'drowned' && !def.flier && !def.boss && !block) {
+    if (MIRE && t.kind === 'water' && u.side === 'drowned' && !def.flier && !def.boss && !block) {
       u.mired = true;
       ctx.ev.push({ type: 'mired', unit: u.id, at: { x: tx, y: ty } });
       return; // the water holds it: the move ends here

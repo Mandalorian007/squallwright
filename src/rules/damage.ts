@@ -33,8 +33,9 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
   let amount = base;
   let shattered = false;
 
-  // 1. Grounded
-  if (source === 'bolt' && u.side === 'wright' && hasUpgrade(s, 'grounded')) {
+  // 1. Grounded (the default since D-032): wright and weather lightning never hurts a wright. The
+  //    Engine's strikes are its attack, and still do.
+  if ((source === 'bolt' || source === 'squall') && u.side === 'wright') {
     amount = 0;
     mods.push('grounded');
   }

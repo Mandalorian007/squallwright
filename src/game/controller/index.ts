@@ -2,7 +2,14 @@
 // Only scenes (and the app entry) import this folder (C9, scripts/check-boundaries.mjs).
 
 export { fallbackSuggest, restartTurn, suggest, turnTouched, undoStep } from './assist';
-export { type BotOptions, chooseBotAction, scoreAction, scorePreview, threatOf } from './bot';
+export {
+  type BotOptions,
+  chooseBotAction,
+  scoreAction,
+  scorePreview,
+  suggestAction,
+  threatOf,
+} from './bot';
 export {
   type Controller,
   type ControllerOptions,

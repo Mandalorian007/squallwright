@@ -242,6 +242,11 @@ export interface BattleState {
   /** Upgrades owned by the squad (the run's list, copied in). */
   upgrades: UpgradeId[];
   /** Stillwater rewinds left this battle (starts at 1). */
+  /**
+   * Player actions (move, undoMove, ability) applied since the turn began, oldest first (D-032).
+   * `undo` replays all but the last from `turnStart`. Absent in saves from before D-032: read as [].
+   */
+  turnActions?: Action[];
   rewindsLeft: number;
   /** Battle state at the start of this player phase; null in deploy/won/lost. */
   turnStart: BattleSnapshot | null;
@@ -325,6 +330,9 @@ export type Action =
    */
   | { type: 'ability'; unit: UnitId; ability: AbilityId; x: number; y: number }
   | { type: 'endTurn' }
+  /** Casual (D-032): take back the last move, undoMove or ability of this turn. Repeatable. */
+  | { type: 'undo' }
+  /** Restart the turn. Unlimited since D-032. */
   | { type: 'rewind' }
   // run
   | { type: 'chooseRegion'; region: RegionId }
@@ -363,7 +371,8 @@ export type GameEvent =
   | { type: 'battleStart'; mapId: MapId; turnLimit: number }
   | { type: 'battleWon'; reason: Extract<BattleResult, { outcome: 'won' }>['reason'] }
   | { type: 'battleLost'; reason: Extract<BattleResult, { outcome: 'lost' }>['reason'] }
-  | { type: 'rewind'; rewindsLeft: number }
+  /** `undone` is set when this was one `undo` step (the action taken back), unset for a restart. */
+  | { type: 'rewind'; rewindsLeft: number; undone?: Action }
   // wright actions
   | { type: 'deploy'; unit: UnitId; at: Coord }
   | { type: 'move'; unit: UnitId; path: Coord[] }
@@ -667,5 +676,21 @@ export interface RulesApi {
   legalActions: LegalActions;
 }
 
+/**
+ * The real rules (D-032): RulesApi plus the casual conveniences. Each is also reachable without
+ * them: `undo` is an Action, `canUndo` and `autoDeployActions` are pure exports of `src/rules`.
+ */
+export interface CasualRulesApi extends RulesApi {
+  /**
+   * Casual (D-032): place the wrights on sensible deploy tiles and begin turn 1. Deterministic.
+   * A state that is not in the deploy phase is returned unchanged (a copy).
+   */
+  autoDeploy: (state: GameState) => GameState;
+  /** Casual (D-032): the state with this turn's last player action taken back (see `canUndo`). */
+  undoAction: (state: GameState) => GameState;
+  /** Casual (D-032): is there a player action this turn to take back? */
+  canUndo: (state: GameState) => boolean;
+}
+
 /** Bind the rules to a content pack once (D-004: rules never import content data). */
-export type CreateRules = (content: Content) => RulesApi;
+export type CreateRules = (content: Content) => CasualRulesApi;

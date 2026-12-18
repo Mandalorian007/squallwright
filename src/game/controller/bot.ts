@@ -12,7 +12,9 @@
 // its choices come from `rng` (advanced in place) and the rules' own previews, so the same state
 // and rng state always give the same action.
 
-import { nextFloat, type RngState } from '../../rules/rng';
+import { loadContent } from '../../content';
+import { autoDeployActions, createRules } from '../../rules';
+import { createRng, nextFloat, type RngState } from '../../rules/rng';
 import type {
   Action,
   BattleState,
@@ -283,7 +285,13 @@ export function chooseBotAction(
   const pick = <T>(xs: T[]): T => xs[Math.floor(nextFloat(rng) * xs.length)] as T;
   const first = (type: Action['type']) => legal.find((a) => a.type === type) ?? null;
 
-  if (b?.phase === 'deploy') return first('confirmDeploy') ?? pick(legal);
+  // Deploy (D-032): the rules' own auto-deploy, one action at a time, ending in confirmDeploy.
+  if (b?.phase === 'deploy') {
+    const auto = autoDeployActions(state)[0];
+    const key = auto ? JSON.stringify(auto) : '';
+    const ok = auto ? legal.find((a) => JSON.stringify(a) === key) : undefined;
+    return ok ?? first('confirmDeploy') ?? pick(legal);
+  }
 
   if (b?.phase !== 'player') return chooseRunAction(state, legal, opts);
   if (opts.skill === 'novice') return chooseNoviceAction(rules, state, legal, rng, opts);
@@ -317,11 +325,14 @@ export function chooseBotAction(
   //    ability ahead, prefer blocking a spawn mark; otherwise wander. In a boss fight a move must
   //    not leave the wrights worse off, and it leans toward the boss.
   const samples = boss ? Number.POSITIVE_INFINITY : (opts.moveSamples ?? 4);
+  //    A wright that has already acted may still move (D-032): it only steps when that is plainly
+  //    better (out of a telegraphed hit, onto a spawn mark), never to wander.
   for (const unit of ['wren', 'osric', 'hesper']) {
     const u = units.get(unit);
-    if (!u || u.moved) continue;
+    if (!u || u.moved || u.frozen) continue;
     const best = bestMove(rules, state, legal, u, rng, samples);
-    if (best && (!boss || best.score >= 0)) return best.action;
+    if (!best) continue;
+    if (u.acted ? best.score > 1 : !boss || best.score >= 0) return best.action;
   }
 
   return first('endTurn') ?? pick(legal);
@@ -486,13 +497,21 @@ function chooseNoviceAction(
         : drownedDistance(b, x, y);
   for (const unit of ['wren', 'osric', 'hesper']) {
     const u = b.units.find((x) => x.id === unit);
-    if (!u || u.moved) continue;
+    if (!u || u.moved || u.frozen) continue;
+    // A wright that has acted can still step away (D-032). The novice does so only when it is
+    // paying attention and one of the few steps it looks at clearly helps.
+    if (u.acted && blind) continue;
     const moves = legal.filter((a) => a.type === 'move' && a.unit === unit);
     if (!moves.length) continue;
     let pick: { action: Action; score: number } | null = null;
     for (let i = 0; i < NOVICE_MOVES; i++) {
       const m = moves[Math.floor(nextFloat(rng) * moves.length)];
       if (m?.type !== 'move') continue;
+      if (u.acted) {
+        const s = moveScore(m);
+        if (s > 1 && (!pick || s > pick.score)) pick = { action: m, score: s };
+        continue;
+      }
       const s =
         moveScore(m) +
         (onMark(b, m.x, m.y) && u.hp > 1 ? 8 : 0) -
@@ -503,4 +522,47 @@ function chooseNoviceAction(
     if (pick) return pick.action;
   }
   return legal.find((a) => a.type === 'endTurn') ?? legal[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hint (casual, D-032)
+// ---------------------------------------------------------------------------------------------
+
+let hintRules: RulesApi | null = null;
+
+/** Moves the hint looks at per wright: enough to find the good step, few enough for a phone. */
+export const HINT_MOVES = 6;
+
+/**
+ * The Hint button's answer: the strong bot's next action for the player phase of `state`, as a
+ * `move`, an `ability` or `endTurn` (never an undo). Null outside a battle's player phase.
+ * Deterministic: the same state always gets the same hint (its randomness is seeded from the
+ * battle's map, turn and seq). It samples HINT_MOVES moves per wright, boss fights included, to
+ * stay well under 50 ms. `rules` defaults to the real rules on the shipped content.
+ */
+export function suggestAction(state: GameState, rules?: RulesApi): Action | null {
+  const b = state.battle;
+  if (b?.phase !== 'player') return null;
+  if (state.run && state.run.stage !== 'battle') return null;
+  // biome-ignore lint/suspicious/noAssignInExpressions: built once, on the first hint.
+  const r = rules ?? (hintRules ??= createRules(loadContent()));
+  const legal = r.legalActions(state);
+  if (legal.length === 0) return null;
+  const rng = createRng(`hint/${b.mapId}/${b.turn}/${b.seq}`);
+  const units = new Map<string, Unit>(b.units.map((u) => [u.id, u]));
+
+  const now = bestAbility(r, state, legal, rng);
+  // Moving first can set up something better than casting from here: compare for that wright.
+  let best: { action: Action; score: number } | null = now;
+  for (const unit of ['wren', 'osric', 'hesper']) {
+    const u = units.get(unit);
+    if (!u || u.moved || u.frozen) continue;
+    const m = bestMove(r, state, legal, u, rng, HINT_MOVES);
+    if (!m) continue;
+    // A wright that has acted, or a step that sets nothing up, must clearly help to be a hint.
+    if (m.score <= 1) continue;
+    if (!best || m.score > best.score + 0.5) best = m;
+  }
+  if (best) return best.action;
+  return legal.find((a) => a.type === 'endTurn') ?? null;
 }

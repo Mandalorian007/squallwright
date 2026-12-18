@@ -33,18 +33,6 @@
       {
         "kind": "frost",
         "count": 2
-      },
-      {
-        "kind": "squall",
-        "count": 1
-      },
-      {
-        "kind": "fog",
-        "count": 1
-      },
-      {
-        "kind": "calm",
-        "count": 2
       }
     ]
   },
@@ -82,18 +70,6 @@
       {
         "kind": "frost",
         "count": 1
-      },
-      {
-        "kind": "squall",
-        "count": 2
-      },
-      {
-        "kind": "fog",
-        "count": 1
-      },
-      {
-        "kind": "calm",
-        "count": 2
       }
     ]
   },
@@ -109,10 +85,6 @@
       {
         "def": "beetle",
         "weight": 3
-      },
-      {
-        "def": "siphon",
-        "weight": 2
       },
       {
         "def": "tidecaller",
@@ -135,18 +107,6 @@
       {
         "kind": "frost",
         "count": 4
-      },
-      {
-        "kind": "squall",
-        "count": 1
-      },
-      {
-        "kind": "fog",
-        "count": 2
-      },
-      {
-        "kind": "calm",
-        "count": 2
       }
     ]
   },
@@ -172,10 +132,6 @@
         "weight": 1
       },
       {
-        "def": "siphon",
-        "weight": 1
-      },
-      {
         "def": "tidecaller",
         "weight": 1
       }
@@ -195,15 +151,7 @@
       },
       {
         "kind": "squall",
-        "count": 2
-      },
-      {
-        "kind": "fog",
         "count": 1
-      },
-      {
-        "kind": "calm",
-        "count": 2
       }
     ]
   }

@@ -229,7 +229,8 @@ export function validateContent(raw: RawContent): ContentPack {
     if (c.oneOf(a.wright, `${p}.wright`, WRIGHT_IDS)) {
       const owner = units[a.wright] as Obj | undefined;
       const list = Array.isArray(owner?.abilities) ? (owner.abilities as unknown[]) : [];
-      if (!list.includes(id))
+      // Draft is retired from Osric's kit (D-032); its data stays for a later hard mode.
+      if (!list.includes(id) && id !== 'draft')
         c.fail(`${p}.wright`, `${a.wright} does not list "${id}" in its abilities`);
     }
     c.label(a.name, `${p}.name`);

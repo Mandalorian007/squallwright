@@ -17,7 +17,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createSaveStore } from '@thunderclap-engine/engine/save';
 import { type ContentPack, FIRST_MAP } from '../content';
-import { deployed } from '../game/casual';
+import { deployed, starsFor } from '../game/casual';
 import {
   discard,
   restartTurn,
@@ -68,6 +68,7 @@ import {
   tutorialStoreOptions,
 } from '../game/tutorial';
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
+import { celebrate, rainOut } from '../render/floaters';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { AbilityId, Action, GameEvent, GameState, Preview } from '../rules/types';
@@ -301,27 +302,16 @@ export function openTutorialStore(): ProgressStore | null {
 }
 
 /**
- * The words lane's tutorial ids (content `text.tutorial`) onto the tutorial's cue ids. `houseHit`
- * has no cue of its own (the `glass` cue fires on a house hit too); every cue with no words entry
- * keeps the tutorial's default line.
+ * The words lane's tutorial ids (content `text.tutorial`) onto the tutorial's cue ids: the five
+ * casual cues (D-032). Retired cues (deploy, preview, almanac, push, ...) never fire, so they have
+ * no words here.
  */
 const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
   selectWright: 'select',
-  preview: 'preview',
-  almanac: 'almanac',
-  intents: 'intents',
-  push: 'push',
-  chain: 'chain',
-  glass: 'glass',
-  endTurn: 'endTurn',
-  spawn: 'spawns',
-  // words2: the short lines for the cues that had only their long defaults.
-  deploy: 'deploy',
   move: 'move',
   ability: 'ability',
-  friendlyFire: 'friendlyFire',
-  blocked: 'blocked',
-  forecast: 'forecast',
+  intents: 'intents',
+  endTurn: 'endTurn',
 };
 
 /** A touch screen is present: the help lines say "tap" even before the first touch. */
@@ -1087,6 +1077,9 @@ export function createBattleScene(
   function battleOver(s: GameState) {
     if (ended) return;
     ended = true;
+    // D-032 (juice): confetti and one ping per star on a win; a soft rain on a loss.
+    if (s.battle?.phase === 'won') celebrate(starsFor(s.battle.stats.housesHit));
+    else rainOut();
     if (daily) return dailyOver(s);
     const won = s.battle!.phase === 'won';
     const report = () => {

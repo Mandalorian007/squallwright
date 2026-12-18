@@ -7,6 +7,9 @@ import { strike } from './lightning';
 import { type Ctx, canFreeze, defOf, hasUpgrade, inBounds, tileAt, unitAt } from './state';
 import type { AbilityDef, AbilityId, Content, Coord, Dir, Unit } from './types';
 
+/** Extra Bolt range with the Grounded upgrade (shown to players as "Long reach"). */
+export const GROUNDED_REACH = 2;
+
 /** A legal target of one ability use, with the direction it is aimed in. */
 export interface Target {
   x: number;
@@ -24,9 +27,11 @@ function abilityDef(c: Content, id: AbilityId): AbilityDef {
 function boltTargets(ctx: Ctx, w: Unit): Target[] {
   const s = ctx.s;
   const a = abilityDef(ctx.c, 'bolt');
+  // The Grounded upgrade, repurposed (D-032: every bolt is grounded now): Bolt reaches 2 further.
+  const maxRange = a.maxRange + (hasUpgrade(s, 'grounded') ? GROUNDED_REACH : 0);
   const out: Target[] = [];
   for (const d of DIRS) {
-    for (let k = a.minRange; k <= a.maxRange; k++) {
+    for (let k = a.minRange; k <= maxRange; k++) {
       const x = w.x + DX[d] * k;
       const y = w.y + DY[d] * k;
       if (!inBounds(s, x, y)) break;

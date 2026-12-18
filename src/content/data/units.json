@@ -30,7 +30,7 @@
     "drinksLightning": false,
     "freezable": true,
     "attack": { "kind": "none" },
-    "abilities": ["gust", "draft"],
+    "abilities": ["gust"],
     "nextPhase": null
   },
   "hesper": {

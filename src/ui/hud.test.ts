@@ -303,9 +303,9 @@ describe('HUD', () => {
   });
 
   it('plays a step banner and a house hit with durations', () => {
-    const t = hud.play([{ type: 'step', step: 'drowned', turn: 1 } as GameEvent], state);
+    const t = hud.play([{ type: 'step', step: 'telegraph', turn: 1 } as GameEvent], state);
     expect(t).toBeGreaterThan(0);
-    expect(root.textContent).toMatch(/The Drowned move/);
+    expect(root.textContent).toMatch(/Heads up/);
     const h = hud.play(
       [
         {
@@ -375,13 +375,13 @@ describe('HUD', () => {
     hud.setHelp('Tap Wren.');
     const read = () => q('.sw-read')?.textContent ?? '';
     expect(read()).toContain('Tap Wren.');
-    hud.play([{ type: 'step', step: 'drowned', turn: 1 } as GameEvent], state);
+    hud.play([{ type: 'step', step: 'telegraph', turn: 1 } as GameEvent], state);
     expect(read()).not.toContain('Tap Wren.');
     hud.update(5);
     expect(read()).toContain('Tap Wren.');
   });
 
-  it('"Your move" never covers a help line', () => {
+  it('"Your turn" and "The Drowned move" are the ribbon\'s, never the banner\'s (D-032)', () => {
     const read = () => q('.sw-read')?.textContent ?? '';
     const on = () => q('.sw-banner')?.hasAttribute('data-on') ?? false;
     hud.setHelp('Tap Wren.');
@@ -390,10 +390,9 @@ describe('HUD', () => {
     expect(read()).toContain('Tap Wren.');
     hud.setHelp(null);
     hud.play([{ type: 'step', step: 'player', turn: 3 } as GameEvent], state);
-    expect(on()).toBe(true);
-    hud.setHelp('Tap a lit tile.');
     expect(on()).toBe(false);
-    expect(read()).toContain('Tap a lit tile.');
+    hud.play([{ type: 'step', step: 'drowned', turn: 3 } as GameEvent], state);
+    expect(on()).toBe(false);
   });
 
   it('banners are short, halve at 2x, and Your move goes on the first wright tap', () => {
@@ -405,10 +404,6 @@ describe('HUD', () => {
     hud.play([{ type: 'step', step: 'telegraph', turn: 1 } as GameEvent], state);
     expect(on()).toBe(true);
     hud.update(bannerSeconds('telegraph', 1) + 0.01);
-    expect(on()).toBe(false);
-    hud.play([{ type: 'step', step: 'player', turn: 1 } as GameEvent], state);
-    expect(on()).toBe(true);
-    hud.setSelection({ unit: 'wren', ability: null });
     expect(on()).toBe(false);
   });
 
@@ -476,7 +471,7 @@ describe('HUD', () => {
       ctl.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: 10, bubbles: true }));
     const line = () => q('.sw-read')?.textContent ?? '';
     tap(10);
-    expect(line()).toBe('Nothing to undo yet. Undo takes back a move.');
+    expect(line()).toBe('Nothing to undo yet. Takes back your last move or ability.');
     expect(q('.sw-read')?.hasAttribute('data-nudge')).toBe(true);
     tap(70);
     expect(line()).toBe('Nothing to restart yet this turn.');
@@ -776,8 +771,6 @@ describe('HUD', () => {
     hud.sync(state);
     expect(sub()?.hidden).toBe(false);
     expect(q('.sw-turn')?.textContent).toMatch(/Turn \d+no limit/);
-    hud.play([{ type: 'step', step: 'player', turn: b.turn } as GameEvent], state);
-    expect(q('.sw-banner')?.textContent).toMatch(/no turn limit/);
   });
 
   it('the restart button says Restart turn, never an old name (D-032)', () => {
