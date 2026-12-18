@@ -433,7 +433,11 @@ const CSS = `
   text-transform: uppercase;
   color: var(--sw-whitewash);
 }
-.sw-run__utext { font-size: clamp(11.5px, 2.5vmin, 15px); line-height: 1.3; color: var(--sw-bone); }
+.sw-run__utext { font-size: clamp(15px, 2.5vmin, 17px); line-height: 1.25; color: var(--sw-bone); }
+.sw-run__utop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sw-run__uicon { flex: none; width: clamp(26px, 6vmin, 36px); height: clamp(26px, 6vmin, 36px);
+  color: var(--sw-wright, #ffc83d); fill: currentColor; stroke: currentColor; }
+.sw-run__pick[data-kind='mend'] .sw-run__uicon { color: #ff4d3a; }
 .sw-run__tag {
   margin-top: auto;
   font-family: var(--sw-font-display);
@@ -474,6 +478,9 @@ const CSS = `
   .sw-run__where { flex-basis: 100%; }
   .sw-run__mapcell { aspect-ratio: 100 / 64; max-height: 46vh; }
   .sw-run__pick[data-kind='mend'] { grid-column: 1 / -1; grid-row: auto; }
+  /* refine1: one card per row, so each effect reads on one line. */
+  .sw-run__shop, .sw-run__shop[data-mend] { grid-template-columns: minmax(0, 1fr); }
+  .sw-run__utext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .sw-run__shophead { flex-direction: column; gap: 2px; }
   .sw-run__totals { grid-template-columns: repeat(2, minmax(0, auto)); }
   .sw-run__foot { flex-wrap: wrap; }
@@ -546,6 +553,11 @@ const CARNIVAL_RUN = `
 .sw-run__sheet { border-radius: 14px; border: 3px solid #141a2e; box-shadow: 0 4px 0 #141a2e; }
 .sw-run__total dd { color: #fff; text-shadow: 0 2px 0 #141a2e; }
 .sw-run__ghost:focus-visible, .sw-run__pick:focus-visible, .sw-run__marker:focus-visible { outline: 3px solid #fff; }
+/* The guild's page: optional lore, a quiet link under the results (refine1, critic #10). */
+.sw-run__link { align-self: center; min-height: 44px; padding: 0 12px; background: none; border: none;
+  font-size: 16px; font-weight: 600; color: #dfe6fb; text-decoration: underline; text-underline-offset: 3px;
+  cursor: pointer; }
+.sw-run__link:focus-visible { outline: 3px solid #fff; border-radius: 8px; }
 /* The won screen (refine1): one tight block, lifted toward the optical centre. */
 .sw-run__center--win { justify-content: center; padding-bottom: min(12vh, 110px); }
 .sw-run__win { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vmin, 14px);

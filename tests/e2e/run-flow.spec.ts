@@ -88,7 +88,8 @@ test.describe('run flow', () => {
     await expect(tid(page, 'run-reward')).toBeVisible();
     await expect(tid(page, 'run-strip')).toContainText('battle 1 of 2');
     await expect(tid(page, 'run-mended')).toContainText('+2 hearts');
-    await expect(page.locator('.sw-run__foot')).toContainText('Next: the boss, battle 2 of 2');
+    // refine1 (critic #10): the gold button names the next screen.
+    await expect(tid(page, 'run-continue')).toHaveText('Continue: the boss');
     await tid(page, 'run-continue').click();
 
     // The boss: a page, then the core.

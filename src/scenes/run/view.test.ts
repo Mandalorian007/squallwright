@@ -74,6 +74,7 @@ describe('run screens on the real rules', () => {
     expect(r.core).toBe(false);
     expect(r.page).toBeNull();
     expect(r.next).toBe('Next: the boss, battle 2 of 2');
+    expect(r.go).toBe('Continue: the boss');
 
     const again = makeRun();
     again.ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
@@ -105,6 +106,7 @@ describe('run screens on the real rules', () => {
     // The first page found is the guild's first record, whichever region it came from.
     expect(r.page?.page.title).toBe(content.text.records[0]?.title);
     expect(r.next).toBe('Next: spend your charge core');
+    expect(r.go).toBe('Continue: pick an upgrade');
 
     ctl.dispatch({ type: 'continue' });
     expect(screenOf(ctl.state)).toBe('upgrade');

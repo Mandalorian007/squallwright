@@ -28,7 +28,7 @@ import type {
   WrightId,
 } from '../../rules/types';
 import { discordUi } from '../../stormwatch/ui';
-import { weatherGlyph } from '../../ui/glyphs';
+import { type IconName, iconSvg, weatherGlyph } from '../../ui/glyphs';
 import { lossCause, starWords } from '../../ui/words';
 import { ensureRunStyles } from './styles';
 import {
@@ -44,6 +44,19 @@ import {
   screenOf,
   totalsOf,
 } from './view';
+
+/** Each hero's upgrades wear their ability's icon (refine1, critic #10). */
+const WRIGHT_ICON: Record<string, IconName> = { wren: 'bolt', osric: 'gust', hesper: 'rime' };
+
+/** Each upgrade's effect in about six words, for its card; the full text is the card's title. */
+const UPGRADE_SHORT: Record<string, string> = {
+  arc: 'Bolt jumps a one-tile dry gap.',
+  grounded: 'Bolt reaches 6 tiles, not 4.',
+  headwind: 'Gust pushes 2 tiles, not 1.',
+  crosswind: 'Gust also shoves units beside Osric.',
+  splinter: 'Shattered ice hits neighbours for 1.',
+  glacier: 'Rime freezes one more tile.',
+};
 
 /** What the flow needs from the game. */
 export interface RunFlowDeps {
@@ -407,8 +420,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     for (const para of page.page.body) sheet.append(el('p', 'sw-run__p', para));
     sheet.append(el('p', 'sw-run__hand', page.page.hand));
     center.append(sheet);
-    const go = lamp('Continue', () => dispatch({ type: 'continue' }), 'run-continue');
-    return [center, foot(r.next, go)];
+    const go = lamp(r.go, () => dispatch({ type: 'continue' }), 'run-continue');
+    return [center, foot(null, go)];
   };
 
   const rewardScreen = (g: GameState): HTMLElement[] => {
@@ -465,24 +478,27 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     };
     chip('Drowned sunk', String(r.kills));
     chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
-    if (r.core) chip('charge core: an upgrade or hearts', '+1', 'core');
-    if (r.page) chip('A page from the guild’s records', null, 'page');
+    // "or hearts" only when the upgrade screen will offer hearts (it does below full).
+    if (r.core)
+      chip(
+        r.glassAfter < r.glassMax ? 'charge core: an upgrade or hearts' : 'charge core: an upgrade',
+        '+1',
+        'core',
+      );
     win.append(chips);
+    // The guild's page is optional lore (critic #10): a quiet link, never the main path.
+    if (r.page) {
+      const read = button('sw-run__link', 'Read the guild’s page', () => {
+        readPage = true;
+        render(ctl.state, true);
+      });
+      read.dataset.testid = 'run-read-page';
+      win.append(read);
+    }
     center.append(win);
     const other = ctl.legal().filter((a) => a.type !== 'continue');
-    if (r.page) {
-      const read = lamp(
-        'Read the page',
-        () => {
-          readPage = true;
-          render(ctl.state, true);
-        },
-        'run-read-page',
-      );
-      return [center, foot(r.next, ...others(other), read)];
-    }
-    const go = lamp('Continue', () => dispatch({ type: 'continue' }), 'run-continue');
-    return [center, foot(r.next, ...others(other), go)];
+    const go = lamp(r.go, () => dispatch({ type: 'continue' }), 'run-continue');
+    return [center, foot(null, ...others(other), go)];
   };
 
   // ---- upgrade: spend a charge core ----
@@ -507,21 +523,41 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     );
     head.append(el('p', 'sw-run__p sw-run__muted', words.note));
     shop.append(head);
-    const card = (key: string, kind: string, who: string, name: string, text: string) => {
+    const card = (
+      key: string,
+      kind: string,
+      who: string,
+      name: string,
+      text: string,
+      icon: IconName,
+      full = text,
+    ) => {
       const b = button('sw-run__pick', '', () => {
         pickedCore = key;
         render(ctl.state, true);
       });
       b.dataset.kind = kind;
       b.dataset.testid = `run-pick-${key}`;
-      b.append(el('span', 'sw-run__who', who), el('span', 'sw-run__uname', name));
+      // refine1 (critic #10): an icon beside the name, and the effect in one short line.
+      const top = el('span', 'sw-run__utop');
+      top.append(iconSvg(icon, 'sw-run__uicon'), el('span', 'sw-run__uname', name));
+      b.append(el('span', 'sw-run__who', who), top);
       b.append(el('span', 'sw-run__utext', text));
+      if (full !== text) b.title = full;
       b.setAttribute('aria-pressed', String(pickedCore === key));
       shop.append(b);
       return b;
     };
     for (const u of choices.upgrades) {
-      const b = card(u.id, 'upgrade', wrightName(u.wright), u.name, u.text);
+      const b = card(
+        u.id,
+        'upgrade',
+        wrightName(u.wright),
+        u.name,
+        UPGRADE_SHORT[u.id] ?? u.text,
+        WRIGHT_ICON[u.wright] ?? 'star',
+        u.text,
+      );
       b.style.setProperty('--sw-wright', WRIGHT_COLOR[u.wright]);
       if (!u.open) {
         b.disabled = true;
@@ -535,7 +571,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'mend',
         'Hearts',
         content.text.screens.mend.title,
-        `Heals ${to - run.glass} ${to - run.glass === 1 ? 'heart' : 'hearts'}: ${run.glass} to ${to} of ${run.glassMax}.`,
+        `+${to - run.glass} ${to - run.glass === 1 ? 'heart' : 'hearts'}: ${run.glass} to ${to} of ${run.glassMax}.`,
+        'heart',
       );
       b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
     }
