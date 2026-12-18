@@ -122,6 +122,8 @@ const C = {
   /** The selected wright: a bone ring under its feet and a frame on its tile. */
   selRing: matte(HEX.bone, 0.75, 0.26),
   selFrame: matte(HEX.bone, 0.35, 0.2),
+  /** Polish5: the armed ability's tile, a solid bright bone frame (the brightest matte mark). */
+  armed: matte(HEX.bone, 1, 0.6),
   /** A planned move's path and end: bone (moving shows no charge). */
   path: matte(HEX.bone, 0.85, 0.28),
   rime: lin(HEX.rime, 0.9),
@@ -269,6 +271,11 @@ export interface Selection {
   lane?: readonly Coord[];
   /** Reach tiles that would stack this wright with another on screen, drawn dim (polish1). */
   crowded?: readonly Coord[];
+  /**
+   * Polish5 (critic4 #18): the tile the armed ability waits on (first tap made, Confirm next).
+   * It is marked strongly and the other targets draw dim, so the choice reads at a glance.
+   */
+  armed?: Coord | null;
 }
 
 /**
@@ -286,6 +293,8 @@ export interface HintMarks {
 
 /** How dim the lit tiles a hint does not point at draw. */
 const HINT_DIM = 0.3;
+/** How dim the other targets draw while one is armed (polish5). */
+const ARMED_DIM = 0.4;
 
 export class Overlays {
   hoverTile: Coord | null = null;
@@ -1325,9 +1334,12 @@ export class Overlays {
       }
       d.dim = 1;
     }
+    const armed = s.armed ?? null;
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
       this.hintDim(d, p.x, p.y);
+      // The armed tile stands out; the other targets step back (still tappable).
+      if (armed && (armed.x !== p.x || armed.y !== p.y)) d.dim = Math.min(d.dim, ARMED_DIM);
       if (hero) {
         // Refine2: a solid wash and corner brackets in the hero's colour, readable at a glance.
         this.flat(d, 'quad', p.x, p.y, hero[0], 0, 0.92);
@@ -1343,6 +1355,15 @@ export class Overlays {
     }
     d.dim = 1;
     this.targetRings(d, s.targets, hero ? hero[1] : C.aimRing);
+    if (armed && this.model.tile(armed.x, armed.y)) {
+      // The chosen tile: a bone keyline frame, the hero's thick frame and a ring over it all.
+      const ring = hero ? hero[1] : C.aimRing;
+      this.flat(d, 'quad', armed.x, armed.y, hero ? hero[0] : C.aimFill, 0, 0.96, 0.006);
+      this.flat(d, 'frame', armed.x, armed.y, C.reachKey, 0, 1.04, 0.008);
+      this.flat(d, 'frame', armed.x, armed.y, C.armed, 0, 0.98, 0.009);
+      this.flat(d, 'frame', armed.x, armed.y, ring, 0, 0.88, 0.01);
+      this.flat(d, 'ring', armed.x, armed.y, C.armed, 0, 1.12, 0.012);
+    }
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
       const ux = Math.round(u.x);

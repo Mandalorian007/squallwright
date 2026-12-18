@@ -1730,6 +1730,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}. You can undo it.`,
       );
     }
+    // Polish5 (critic4 #18): an ability that would do nothing is not a choice to confirm. The
+    // button stays (the slot does not jump) but greys out and says why; the scene refuses a
+    // second tap on the tile with a note, so no input path fires a no-effect ability.
+    const noEffect =
+      waiting !== null &&
+      waiting !== 'move' &&
+      actionPreview !== null &&
+      outcomeChips(b, actionPreview.events, 1)[0]?.kind === 'none';
+    disable(confirmBtn, noEffect);
+    flag(confirmBtn, 'none', noEffect);
+    text(confirmSub, noEffect ? 'No effect' : 'Can take back');
     show(confirmSub, waiting !== null && waiting !== 'move');
     if (id)
       text(

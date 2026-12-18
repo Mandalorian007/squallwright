@@ -86,6 +86,7 @@ import {
 } from '../ui';
 import { bindHintButton, describeHint } from '../ui/hint';
 import { createIntros, type Intros } from '../ui/intro-card';
+import { outcomeChips } from '../ui/outcome';
 import { flashWeatherChip, weatherChanged, weatherRibbonText } from '../ui/weather-flash';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
@@ -521,7 +522,10 @@ export function createBattleScene(
     // Refine3 #3: the hint's ghost and arrow belong to its wright; picking another drops them.
     if (hintUnit !== null && next.unit !== hintUnit) showHintMarks(null);
     sel = next;
-    render.select(highlightOf(legal(), sel, state(), rangeOf, render.camera.pitch));
+    const hl = highlightOf(legal(), sel, state(), rangeOf, render.camera.pitch);
+    // Polish5 (critic4 #18): the armed ability's tile is marked on the board, strongly.
+    const aimed = sel.armed?.type === 'ability' ? { x: sel.armed.x, y: sel.armed.y } : null;
+    render.select(hl && aimed ? { ...hl, armed: aimed } : hl);
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
     showCommand();
     const preview = sel.armed ? controller.preview(sel.armed) : null;
@@ -897,6 +901,18 @@ export function createBattleScene(
     const r: TapResult = again
       ? { kind: 'dispatch', action: sel.armed!, sel: selectionAfter(sel.armed!) }
       : resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
+    // Polish5 (critic4 #18): a second tap never fires an ability that would do nothing; it is
+    // refused with a word, and the armed tile stays armed (its Confirm is greyed, "No effect").
+    if (r.kind === 'dispatch' && r.action.type === 'ability' && wouldDoNothing(r.action)) {
+      const note = `${abilityName(r.action.ability)} would do nothing there. Tap a tile it hits.`;
+      missNote = note;
+      showHelp();
+      ui.sayNote?.(note);
+      ui.nudgeHelp();
+      audio.cue('invalid');
+      if (pick) render.tapFlash?.(pick, 'refused');
+      return;
+    }
     // taps2 (D-032, critic-casual #7): resolveTap commits a move on one tap (Undo is unlimited);
     // an ability still previews first, and the second tap on the same target (or Confirm) fires it.
     armedAt = r.kind === 'arm' ? { px, py } : null;
@@ -959,6 +975,14 @@ export function createBattleScene(
   }
 
   /** Why the aimed ability can't take this tap (hud5): "Bolt can't reach the beetle: not in a line." */
+  /** An ability whose preview changes nothing on the board (its card's chip: "No effect"). */
+  function wouldDoNothing(a: Action): boolean {
+    if (a.type !== 'ability') return false;
+    const b = state().battle;
+    if (!b) return false;
+    return outcomeChips(b, controller.preview(a).events, 1)[0]?.kind === 'none';
+  }
+
   function reachNote(
     ability: NonNullable<Selection['ability']>,
     on: string | null,
@@ -1174,7 +1198,7 @@ export function createBattleScene(
       }
       case 'confirm': {
         // The Confirm button is the second tap: the same armed action, checked legal again.
-        if (gameInputLocked() || !sel.armed) break;
+        if (gameInputLocked() || !sel.armed || wouldDoNothing(sel.armed)) break;
         const a = sel.armed;
         armedAt = null;
         audio.cue('confirm');
@@ -1537,7 +1561,12 @@ export function createBattleScene(
     update(dt) {
       gestures.tick(now());
       if (ctx.input.pressed('back')) onBack();
-      else if (ctx.input.pressed('confirm') && !gameInputLocked() && sel.armed) {
+      else if (
+        ctx.input.pressed('confirm') &&
+        !gameInputLocked() &&
+        sel.armed &&
+        !wouldDoNothing(sel.armed)
+      ) {
         audio.cue('confirm');
         const a = sel.armed;
         sel = NO_SELECTION;

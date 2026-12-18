@@ -487,7 +487,6 @@ export function createRender(ctx: SwCtx): BoardView {
   };
   /** D-032: wrights that have done everything this turn show a touch dimmer. */
   let spent: ReadonlySet<string> = new Set();
-  const SPENT_ALPHA = 0.72;
 
   /** A unit faded for occlusion (it loses picks to what stands behind it). */
   const fadedUnit = (i: number): boolean => i < occl.unitFade.length && occl.unitFade[i]! > 0.5;
@@ -1136,7 +1135,10 @@ export function createRender(ctx: SwCtx): BoardView {
           const u = model.units[i]!;
           const f = on && i < occl.unitFade.length ? occl.unitFade[i]! : 0;
           const a = 1 - f * (1 - UNIT_FADE_ALPHA);
-          units.setFade(u.id, spent.has(u.id) ? Math.min(a, SPENT_ALPHA) : a);
+          // Polish5 (critic4 #16): a spent wright stays solid, only dimmed; the see-through
+          // alpha turned her into a flat grey disc that read as another object.
+          units.setFade(u.id, a);
+          units.setDim(u.id, spent.has(u.id) ? 1 : 0);
         }
       }
     },
