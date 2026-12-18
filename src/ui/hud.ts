@@ -337,8 +337,8 @@ function forecastAfter(p: Preview): Preview | null {
   }
 }
 
-/** "Turn 3 / 5" → "3/5": the rail beside pause and mute has room for about 26 px. */
-const turnNumber = (label: string): string => label.slice(5).replace(/ /g, '');
+/** "Turn 3 of 5" → "3 of 5" (refine1: calmer than "3/5"; the word "Turn" sits above it). */
+const turnNumber = (label: string): string => label.slice(5);
 
 function text(el: Element, s: string): void {
   if (el.textContent !== s) el.textContent = s;

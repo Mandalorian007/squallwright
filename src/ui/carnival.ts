@@ -275,13 +275,14 @@ ${PP} .sw-glass__heart { width: 22px; height: 22px; }
 ${PP} .sw-glass__num { font-size: 22px; }
 ${PP} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 16px); gap: 1px 3px; }
 ${PP} .sw-glass__mark { height: 13px; width: 16px; min-width: 0; }
-/* No vertical padding and a 13 px band: a two-line band ("On striped tiles") fits the chip's 46 px. */
+/* No vertical padding, an 18 px name and a 14 px band (the one portrait text under 15 px: two lines
+   of 15 do not fit under the name in the 46 px chip): a two-line band ("On striped tiles") fits the chip's 46 px. */
 ${PP} .sw-alm { flex-direction: row; align-items: center; padding: 0 8px; gap: 6px; border-radius: 26px; }
 ${PP} .sw-alm > .sw-label { display: none; }
 ${PP} .sw-alm__head { gap: 6px; }
 ${PP} .sw-alm .sw-glyph { width: 30px; height: 30px; }
-${PP} .sw-alm__name { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-${PP} .sw-alm__band { font-size: 13px; line-height: 1; display: -webkit-box; -webkit-box-orient: vertical;
+${PP} .sw-alm__name { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${PP} .sw-alm__band { font-size: 14px; line-height: 1; display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 ${PP} .sw-alm__name { line-height: 1; }
 ${PP} .sw-alm__short { display: none; }
@@ -292,8 +293,19 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__sub:not([hidden])) .sw-alm .sw
 ${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
 ${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
   text-shadow: 0 2px 0 var(--sc-line); }
-${PP} .sw-turn__word { font-size: 14px; letter-spacing: 0.04em; }
-${PP} .sw-turn__sub { margin: 0; font-size: 14px; }
+${PP} .sw-turn__word { font-size: 15px; letter-spacing: 0.04em; }
+${PP} .sw-turn__sub { margin: 0; font-size: 15px; }
+/* "Turn 1 of 5" (refine1): a calm count, not a countdown. Plain body type, soft colour, no shout. */
+.sw-turn__text { text-transform: none; }
+.sw-turn__num { font-family: var(--sw-font-body); font-weight: 800; letter-spacing: 0;
+  color: var(--sc-text); white-space: nowrap; }
+${PP} .sw-turn__text { text-shadow: none; }
+${PP} .sw-turn__word { font-family: var(--sw-font-body); font-weight: 700; color: var(--sc-soft);
+  text-transform: none; letter-spacing: 0; }
+${PP} .sw-turn__num { font-size: 16px; line-height: 1.1; }
+${PP} .sw-abil__hint { font-size: 15px; }
+${PL} .sw-turn__num { font-size: 15px; }
+${PL} .sw-turn__word { text-transform: none; letter-spacing: 0; }
 ${PP} .sw-turn__btns { gap: 4px; }
 ${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }
 
@@ -329,12 +341,12 @@ ${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__ico { grid-row
 ${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__head,
 ${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { grid-column: 2; }
 ${PP} .sw-abil .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { white-space: normal;
-  display: block; line-height: 1.05; font-size: 13px; }
+  display: block; line-height: 1.05; font-size: 15px; }
 ${PP} .sw-abtn__name { font-size: 18px; }
-${PP} .sw-abil .sw-abtn__text, ${PP} .sw-abtn__tip { font-size: 14px; }
+${PP} .sw-abil .sw-abtn__text, ${PP} .sw-abtn__tip { font-size: 15px; }
 ${PP} .sw-abtn[data-aiming] { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
 ${PP} .sw-abtn[data-aiming] .sw-abtn__head { flex-wrap: nowrap; align-items: baseline; }
-${PP} .sw-abtn[data-aiming] .sw-abtn__stat { font-size: 14px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+${PP} .sw-abtn[data-aiming] .sw-abtn__stat { font-size: 15px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 ${PP} .sw-abtn[data-aiming] .sw-abtn__name { flex: none; }
 ${PP} .sw-abil .sw-abtn[data-aiming] .sw-abtn__text { display: none; }
 ${PP} .sw-abtn[data-aiming] .sw-abtn__tip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -350,13 +362,13 @@ ${PP} .sw-abil__move { flex-direction: row; align-items: center; gap: 6px; }
 ${PP} .sw-abil__confirm { font-size: 20px; }
 ${PP} .sw-abil__cancel { width: 50px; }
 ${PP} .sw-ctl { height: 58px; gap: 6px; }
-${PP} .sw-ctl .sw-hb { flex-direction: column; gap: 0; padding: 2px 4px; font-size: 14px; min-width: 52px; }
+${PP} .sw-ctl .sw-hb { flex-direction: column; gap: 0; padding: 2px 4px; font-size: 15px; min-width: 52px; }
 ${PP} .sw-ctl .sw-ico { width: 24px; height: 24px; }
 ${PP} .sw-ctl__sub, ${PP} .sw-ctl__long { display: none; }
 ${PP} .sw-ctl__lines { align-items: center; line-height: 1; }
 ${PP} .sw-end { height: 58px; width: 150px; }
 ${PP} .sw-end__btn { font-size: 24px; }
-${PP} .sw-end__sub { font-size: 14px; }
+${PP} .sw-end__sub { font-size: 15px; }
 
 /* Desktop and tablet: Undo and Restart side by side, Hint on its own row under them (as landscape). */
 .tc-overlay:not([data-form-factor^="phone"]) .sw-ctl { flex-wrap: wrap; row-gap: 6px; }
@@ -372,7 +384,7 @@ ${PP} .sw-end__sub { font-size: 14px; }
   ${PP} .sw-alm { padding: 0 6px; gap: 4px; min-width: 0; }
   ${PP} .sw-alm .sw-glyph { width: 24px; height: 24px; }
   ${PP} .sw-alm__name { font-size: 17px; }
-  ${PP} .sw-alm__band { font-size: 13px; }
+  ${PP} .sw-alm__band { font-size: 14px; }
   ${PP} .sw-units { gap: 4px; }
   ${PP} .sw-wcard { padding-left: 3px; }
   ${PP} .sw-wcard__face { width: 36px; height: 36px; }

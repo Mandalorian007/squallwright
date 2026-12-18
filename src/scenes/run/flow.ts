@@ -18,6 +18,7 @@ import { type ContentPack, finalPage, resultLine } from '../../content';
 import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
+import { starsFor } from '../../rules';
 import type {
   Action,
   GameEvent,
@@ -414,35 +415,46 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const r = rewardOf(content, g);
     if (!r) return [el('div'), foot(null, ...others(ctl.legal()))];
     if (readPage && r.page) return pageScreen(r);
-    const center = el('div', 'sw-run__center sw-run__in');
+    // One tight, celebratory block (refine1): the stars, one line, the hearts healed and the
+    // battle's chips. The top bar already shows the hearts, so no second meter here.
+    const center = el('div', 'sw-run__center sw-run__center--win sw-run__in');
     center.dataset.testid = 'run-reward';
-    center.append(el('p', 'sw-run__eyebrow', r.why));
-    center.append(el('h2', 'sw-run__h', `${r.mapName} holds`));
+    const win = el('div', 'sw-run__win');
+    win.append(el('p', 'sw-run__eyebrow', r.why));
+    win.append(el('h2', 'sw-run__h', `${r.mapName} holds`));
     // D-032: the battle's stars, big: ★ won, ★★ at most one house hit, ★★★ none.
-    const got = rewardStars(g);
-    if (got) {
-      center.append(starRow(got, true));
-      const sw = el('p', 'sw-run__p sw-stars__words', starWords(got as 1 | 2 | 3));
+    // The run's mark for it, else the same count from the houses hit (a dev win marks none).
+    const got = rewardStars(g) ?? starsFor(r.housesHit);
+    const said = got
+      ? starWords(got as 1 | 2 | 3)
+      : resultLine(
+          content.text,
+          r.clean ? 'clean' : 'won',
+          `${g.run?.seed ?? ''}:${g.battle?.mapId ?? ''}`,
+        );
+    if (got) win.append(starRow(got, true));
+    if (said) {
+      const sw = el('p', 'sw-run__p sw-stars__words', said);
       sw.dataset.testid = 'run-stars-words';
-      center.append(sw);
+      win.append(sw);
     }
-    const mend = el('div', 'sw-run__mend');
-    mend.append(meter(r.glassAfter, r.glassMax, r.glassBefore, true));
-    if (r.mended > 0) mend.append(el('span', 'sw-run__plus', `+${r.mended}`));
-    center.append(mend);
-    let line: string;
-    if (r.mended === 0) line = r.glassAfter >= r.glassMax ? 'Hearts full!' : 'No hearts healed.';
-    else if (r.clean) line = `+${r.mended} hearts: no house was hit!`;
-    else line = `+${r.mended} hearts. Save every house for more.`;
-    const p = el('p', 'sw-run__p', line);
-    p.dataset.testid = 'run-mended';
-    center.append(p);
-    const flavor = resultLine(
-      content.text,
-      r.clean ? 'clean' : 'won',
-      `${g.run?.seed ?? ''}:${g.battle?.mapId ?? ''}`,
-    );
-    if (flavor) center.append(el('p', 'sw-run__p sw-run__muted sw-run__flavor', flavor));
+    const heal = el('p', 'sw-run__heal');
+    heal.dataset.testid = 'run-mended';
+    heal.append(el('span', 'sw-run__healheart', '♥'));
+    if (r.mended > 0) {
+      heal.dataset.kind = 'healed';
+      heal.append(
+        el('b', '', `+${r.mended}`),
+        doc.createTextNode(` ${r.mended === 1 ? 'heart' : 'hearts'} healed`),
+      );
+      heal.setAttribute('aria-label', `+${r.mended} hearts, now ${r.glassAfter} of ${r.glassMax}`);
+    } else {
+      heal.dataset.kind = r.glassAfter >= r.glassMax ? 'full' : 'none';
+      heal.append(
+        doc.createTextNode(r.glassAfter >= r.glassMax ? 'Hearts full!' : 'No hearts healed.'),
+      );
+    }
+    win.append(heal);
     const chips = el('div', 'sw-run__chips');
     const chip = (label: string, value: string | null, kind?: string) => {
       const c = el('span', 'sw-run__chip');
@@ -455,7 +467,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
     if (r.core) chip('charge core: an upgrade or hearts', '+1', 'core');
     if (r.page) chip('A page from the guild’s records', null, 'page');
-    center.append(chips);
+    win.append(chips);
+    center.append(win);
     const other = ctl.legal().filter((a) => a.type !== 'continue');
     if (r.page) {
       const read = lamp(

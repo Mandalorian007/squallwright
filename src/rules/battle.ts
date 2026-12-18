@@ -417,6 +417,9 @@ export function applyBattleAction(
         w.y = action.y;
         ctx.ev.push({ type: 'move', unit: w.id, path: dest.path });
         record(s, action);
+        // Belt and braces: the shore-clear win is also checked after a move, so a board with no
+        // Drowned left (an old save, a future rule) never waits for a kill to end.
+        checkWin(ctx);
         break;
       }
       case 'undoMove': {

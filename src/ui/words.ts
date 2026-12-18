@@ -384,7 +384,7 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
 }
 
 export function turnLabel(b: Pick<BattleState, 'turn' | 'turnLimit'>): string {
-  return b.turnLimit > 0 ? `Turn ${b.turn} / ${b.turnLimit}` : `Turn ${b.turn}`;
+  return b.turnLimit > 0 ? `Turn ${b.turn} of ${b.turnLimit}` : `Turn ${b.turn}`;
 }
 
 export function ordinal(n: number): string {
