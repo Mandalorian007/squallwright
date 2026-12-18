@@ -607,6 +607,8 @@ const CARNIVAL_RUN = `
 .sw-run__win .sw-run__chips { margin-top: 2px; }
 .sw-run__win .sw-run__chip { font-size: clamp(15px, 2.4vmin, 18px); }
 @media (max-height: 460px) {
+  /* No room for the portraits on a landscape phone: the beat keeps its confetti and its pause. */
+  .sw-run__heroes { display: none; }
   .sw-run__center--win { padding-bottom: 0; }
   .sw-run__win { gap: 4px; padding: 6px 16px 8px; width: min(100%, 760px); }
   .sw-run__win .sw-run__h { font-size: 24px; }
