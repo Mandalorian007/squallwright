@@ -410,6 +410,8 @@ export function createBattleScene(
   let rewindArmed = false;
   /** D-032 help: the Hint's outline is up (cleared by the next action or selection change). */
   let hintOn = false;
+  /** The wright the board's hint ghost and arrow are drawn for (refine3 #3), or null. */
+  let hintUnit: string | null = null;
   let hintButton: ReturnType<typeof bindHintButton> | null = null;
   /** refine2 (words5): a card the first time each kind of Drowned or boss is on the board. */
   let intros: Intros | null = null;
@@ -495,6 +497,8 @@ export function createBattleScene(
   function applySelection(next: Selection, _focus = true) {
     // A cancelled selection drops the Hint's outline; anything else keeps it until the action.
     if (hintOn && next.unit === null) clearHint();
+    // Refine3 #3: the hint's ghost and arrow belong to its wright; picking another drops them.
+    if (hintUnit !== null && next.unit !== hintUnit) showHintMarks(null);
     sel = next;
     render.select(highlightOf(legal(), sel, state(), rangeOf, render.camera.pitch));
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
@@ -533,6 +537,7 @@ export function createBattleScene(
     cue = next;
     cueFresh = true;
     hintOn = false;
+    showHintMarks(null);
     const h = cue?.highlight;
     render.highlight?.(h?.tiles ?? null, h?.unit ?? null);
     ui.highlight?.(h?.hudPart ?? null);
@@ -646,7 +651,8 @@ export function createBattleScene(
   function showHint() {
     if (gameInputLocked() || state().battle?.phase !== 'player') return audio.cue('invalid');
     const t0 = now();
-    const focus = describeHint(state(), hintPlan(rules, state()));
+    const plan = hintPlan(rules, state());
+    const focus = describeHint(state(), plan);
     if (!focus) return audio.cue('invalid');
     inspect(null);
     disarm();
@@ -663,6 +669,7 @@ export function createBattleScene(
     } else applySelection(NO_SELECTION);
     hintOn = true;
     render.highlight?.(focus.tiles, focus.unit);
+    showHintMarks(plan);
     if (!focus.unit) ui.highlight?.('endTurn');
     missNote = focus.text;
     showHelp();
@@ -674,8 +681,34 @@ export function createBattleScene(
       console.warn(`[sw:hint] suggestion took ${Math.round(now() - t0)} ms`);
   }
 
+  /**
+   * Refine3 #3 (overlay3): hand the plan's step to the board, which stands a see-through copy of
+   * the wright on the move's end tile, draws a thick arrow there and dims the other lit tiles.
+   */
+  function showHintMarks(plan: ReturnType<typeof hintPlan> | null) {
+    const a = plan?.action;
+    if (!a || (a.type !== 'move' && a.type !== 'ability')) {
+      if (hintUnit !== null) render.showHint?.(null);
+      hintUnit = null;
+      return;
+    }
+    const f = plan.follow;
+    hintUnit = a.unit;
+    render.showHint?.({
+      unit: a.unit,
+      move: a.type === 'move' ? { x: a.x, y: a.y } : null,
+      target:
+        a.type === 'ability'
+          ? { x: a.x, y: a.y }
+          : f?.type === 'ability'
+            ? { x: f.x, y: f.y }
+            : null,
+    });
+  }
+
   /** Drop the Hint's outline, giving the board back to the tutorial's cue (if any). */
   function clearHint() {
+    showHintMarks(null);
     if (!hintOn) return;
     hintOn = false;
     const h = cue?.highlight;

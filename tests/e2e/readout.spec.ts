@@ -137,7 +137,9 @@ for (const vp of VIEWPORTS) {
       isMobile: true,
     });
 
-    test('the land fills the free space and every unit wears its pips', async ({ page }) => {
+    test('the land fills the free space and only a boss wears a plate at rest', async ({
+      page,
+    }) => {
       await openBattle(page, 'situation=1');
       await page.waitForTimeout(400);
       const m = await page.evaluate(() => {
@@ -171,17 +173,15 @@ for (const vp of VIEWPORTS) {
       let shown = 0;
       for (const u of s.battle!.units) {
         const p = ps.get(u.id);
-        // Refine2 (frame2, quiet plates): a small unit at full health, unpicked and untouched by
-        // a preview, carries no plate. Every other unit wears its pips.
-        const quiet = u.hp >= u.maxHp && u.size < 2 && u.maxHp < 5;
-        if (quiet) {
-          expect(p, `no plate for ${u.id} at full health`).toBeUndefined();
+        // Refine3 (overlay3, one overlay per unit): at rest only a boss wears a plate, a compact
+        // number; a small unit shows its pips only when picked, aimed at or touched by a preview.
+        const boss = u.size >= 2 || u.maxHp >= 5;
+        if (!boss) {
+          expect(p, `no plate for ${u.id} at rest`).toBeUndefined();
           continue;
         }
         shown++;
         expect(p, `a plate for ${u.id}`).toBeDefined();
-        expect(p!.pips).toHaveLength(u.maxHp);
-        expect(p!.pips.filter((x) => x === 'on')).toHaveLength(u.hp);
         expect(p!.losing).toBe(0);
         // Over its own unit: within the tile across, and above the tile's centre.
         const c = await tileAt(page, u.x + (u.size - 1) / 2, u.y + (u.size - 1) / 2);
@@ -194,8 +194,8 @@ for (const vp of VIEWPORTS) {
         );
         expect(hit).toBe(false);
       }
-      // Situation 1's beetles start wounded, so some plates always show.
-      expect(shown).toBeGreaterThan(0);
+      // Situation 1 has no boss: the board at rest carries no plates at all.
+      expect(shown).toBe(0);
       await shot(page, `readout/e2e-${vp.name}`);
     });
   });
@@ -273,7 +273,8 @@ test.describe('previews on the pips (844×390)', () => {
     s = await probe(page, (p) => p.state());
     expect(healthOf(s, Object.keys(want))).toEqual(want);
     ps = await plates(page);
-    expect(byUnit(ps).get('osric')!.pips).toEqual(['on', 'on', 'off']);
+    // Wounded but unpicked: no plate at rest (refine3, overlay3); the HP is in the state.
+    expect(s.battle!.units.find((u) => u.id === 'osric')!.hp).toBe(2);
     for (const p of ps) expect(p.losing).toBe(0);
     expect(await probe(page, (p) => p.mismatches())).toEqual([]);
   });

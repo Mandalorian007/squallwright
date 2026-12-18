@@ -7,7 +7,9 @@
  *    the 3D overlay (overlays.ts), so shape, pattern and number carry it, not the hue.
  *  - **Outcome badges** on a preview: "Kills", "Saves house", "Hits house!", "Hurts Osric",
  *    each an icon and a word, hung under the target's tile (refine2: never over a plate).
- *  - **Spawn labels**: "Next turn" under each spawn mark.
+ *  - **Spawn labels**: "Next turn" painted on the floor of each spawn tile (refine3 #5: never a
+ *    floating pill). The words are fitted to the tile's projected diamond every frame, so they
+ *    stay on the tile whatever the camera's zoom, pan, pitch or yaw.
  *
  * Refine2 (critic-casual #3): chips never overlap. Each frame the chips are laid out after the
  * diamonds: one that meets a placed badge steps down (or up) until it is clear, and every chip
@@ -44,6 +46,8 @@ export type Project = (
   oz: number,
 ) => { px: number; py: number };
 
+/** A floor label's layout box, CSS px, before it is fitted to its tile. */
+const FLOOR = 100;
 /** Kept clear around each chip, and from the layer's edges, CSS px. */
 const GAP = 3;
 const EDGE = 6;
@@ -68,9 +72,10 @@ const CSS = `
 .sw-bdg--hit i { background: #fff; color: #c41d1d; }
 .sw-bdg--hurt { background: #fff1d6; color: #5a1f00; border-style: dashed; }
 .sw-bdg--out b { font-weight: 900; margin-left: 2px; }
-.sw-bdg--spawn { padding: 1px 4px; border-radius: 6px; background: #2a1a3de6; color: #ffd9a8;
-  border: 1.5px solid #ff8a3d; font-size: 10px; line-height: 11px; font-weight: 800;
-  text-transform: uppercase; letter-spacing: 0.02em; }
+.sw-bdg--spawn { width: ${FLOOR}px; height: ${FLOOR}px; transform-origin: 0 0; flex-direction: column;
+  color: #ffcf9e; font: 900 ${FLOOR * 0.25}px/0.92 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-transform: uppercase; letter-spacing: 0.02em; text-align: center; opacity: 0.92;
+  text-shadow: 0 0 3px #3a1020, 0 0 6px #3a1020, 0 2px 0 #3a1020; }
 @keyframes sw-bdg-pop { from { transform: var(--t) scale(0.6); opacity: 0; } to { transform: var(--t) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sw-bdg--out { animation: none; } }
 `;
@@ -125,6 +130,11 @@ export class BoardBadges {
           this.sizes[n * 2] = el.offsetWidth;
           this.sizes[n * 2 + 1] = el.offsetHeight;
         }
+        if (b.kind === 'spawn') {
+          this.floor(el, b, project, n);
+          n++;
+          continue;
+        }
         const w = this.sizes[n * 2] ?? 0;
         const h = this.sizes[n * 2 + 1] ?? 0;
         const p = project(
@@ -136,7 +146,7 @@ export class BoardBadges {
         );
         let x = p.px - w / 2;
         let y = b.below ? p.py : p.py - h / 2;
-        if (b.kind !== 'threat' && b.kind !== 'spawn' && lw > 0 && lh > 0) {
+        if (b.kind !== 'threat' && lw > 0 && lh > 0) {
           // Step clear of every badge placed before this one: down first, then up.
           for (let tries = 0; tries < 8; tries++) {
             const hit = this.overlap(box, n, x, y, w, h);
@@ -145,6 +155,10 @@ export class BoardBadges {
             const up = box[hit * 4 + 1]! - h - GAP;
             y = down + h <= lh - EDGE || up < EDGE ? down : up;
           }
+          x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
+          y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
+        } else if (lw > 0 && lh > 0) {
+          // A diamond stays whole on screen too (refine3 #5: nothing clipped at an edge).
           x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
           y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
         }
@@ -164,6 +178,33 @@ export class BoardBadges {
       const el = this.pool[i]!;
       if (!el.hidden) el.hidden = true;
     }
+  }
+
+  /**
+   * Fit a floor label to its tile: the box of the tile's four projected corners, the words
+   * scaled into it, squashed as the floor is. Takes no room from the chips (it is on the floor).
+   */
+  private floor(el: HTMLDivElement, b: BoardBadge, project: Project, n: number): void {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let k = 0; k < 4; k++) {
+      const p = project(b.x, b.y, b.lift ?? 0.02, k & 1 ? 0.5 : -0.5, k & 2 ? 0.5 : -0.5);
+      x0 = Math.min(x0, p.px);
+      x1 = Math.max(x1, p.px);
+      y0 = Math.min(y0, p.py);
+      y1 = Math.max(y1, p.py);
+    }
+    const sx = (x1 - x0) / FLOOR;
+    const sy = (y1 - y0) / FLOOR;
+    const box = this.box;
+    box[n * 4] = 0;
+    box[n * 4 + 1] = -1e6;
+    box[n * 4 + 2] = 0;
+    box[n * 4 + 3] = 0;
+    const t = `translate(${x0.toFixed(1)}px, ${y0.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    if (el.style.transform !== t) el.style.transform = t;
   }
 
   /** The first of the `n` placed boxes that (x, y, w, h) meets with its gap, or -1. */
@@ -211,7 +252,12 @@ export class BoardBadges {
     if (b.kind === 'spawn') {
       el.className = 'sw-bdg sw-bdg--spawn';
       el.dataset.badge = 'spawn';
-      el.textContent = b.text ?? 'Next turn';
+      // One word a line, so the words fit the diamond's middle.
+      for (const w of (b.text ?? 'Next turn').split(' ')) {
+        const s = el.ownerDocument.createElement('span');
+        s.textContent = w;
+        el.append(s);
+      }
       return;
     }
     el.className = `sw-bdg sw-bdg--out sw-bdg--${b.kind}`;
