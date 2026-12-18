@@ -259,10 +259,10 @@ describe('chooseRunAction', () => {
 
   it('mends the glass when two or more marks are missing, else buys the best upgrade', () => {
     expect(MEND_MISSING).toBe(2);
-    for (let glass = 1; glass <= 7; glass++) {
+    for (let glass = 1; glass <= 10; glass++) {
       const state = upgradeStage(glass);
       const a = chooseRunAction(state, real.legalActions(state));
-      if (glass <= 5) expect(a, `glass ${glass}`).toEqual({ type: 'mendGlass' });
+      if (glass <= 8) expect(a, `glass ${glass}`).toEqual({ type: 'mendGlass' });
       else
         expect(a, `glass ${glass}`).toEqual({ type: 'pickUpgrade', upgrade: UPGRADE_PRIORITY[0] });
     }
@@ -279,7 +279,7 @@ describe('chooseRunAction', () => {
       ['arc', 'crosswind', 'glacier', 'grounded', 'headwind', 'splinter'].sort(),
     );
     const owned = UPGRADE_PRIORITY.slice(0, 2);
-    const state = upgradeStage(7, owned);
+    const state = upgradeStage(10, owned);
     expect(chooseRunAction(state, real.legalActions(state))).toEqual({
       type: 'pickUpgrade',
       upgrade: UPGRADE_PRIORITY[2],
@@ -318,7 +318,7 @@ describe('bot full runs', () => {
     expect(stages.has('reward')).toBe(true);
     // The real prototype run ends at the final, so the core screen is checked from a set-up state,
     // at every glass and with every upgrade owned or not.
-    for (let glass = 1; glass <= 7; glass++) {
+    for (let glass = 1; glass <= 10; glass++) {
       for (const owned of [[], UPGRADE_PRIORITY.slice(0, 3), [...UPGRADE_PRIORITY]]) {
         const s = upgradeStage(glass, owned);
         const legal = real.legalActions(s);

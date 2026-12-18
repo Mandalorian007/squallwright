@@ -394,7 +394,7 @@ describe('maps', () => {
     }, /millrace\.json\.enemyPool\[0\]\.def: "maelstrom" can't surface/);
     expectIssue((c) => {
       c.m('millrace').deck.push({ kind: 'hail', count: 1 });
-    }, /millrace\.json\.deck\[4\]\.kind/);
+    }, /millrace\.json\.deck\[\d\]\.kind/);
     expectIssue((c) => {
       c.m('millrace').deck[0].count = 0;
     }, /millrace\.json\.deck\[0\]\.count/);

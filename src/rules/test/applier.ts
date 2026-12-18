@@ -2,6 +2,7 @@
 // way a renderer would, knowing nothing of the rules. If its result differs from the state the
 // rules returned, the events lied (architecture §4, a P0).
 
+import { applyBattleAction } from '../battle';
 import type { BattleState, Content, GameEvent, Intent, Unit } from '../types';
 
 const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
@@ -35,6 +36,14 @@ export function replay(c: Content, before: BattleState, events: GameEvent[]): Ba
         const snap = before.turnStart;
         if (!snap) throw new Error('applier: rewind without a snapshot');
         s = { ...copy(snap), turnStart: copy(snap) };
+        // A step undo (D-032) carries `undone`: the board is the turn start plus every recorded
+        // action but the last. A renderer resyncs from the returned state here; this applier
+        // replays the recorded actions, the one place it leans on the rules.
+        if (e.undone) {
+          const kept = (before.turnActions ?? []).slice(0, -1);
+          for (const a of kept) s = applyBattleAction(c, s, a).state;
+          s.seq = before.seq + 1;
+        }
         break;
       }
       case 'deploy': {

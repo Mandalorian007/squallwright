@@ -286,8 +286,12 @@ export function chooseBotAction(
   const first = (type: Action['type']) => legal.find((a) => a.type === type) ?? null;
 
   // Deploy (D-032): the rules' own auto-deploy, one action at a time, ending in confirmDeploy.
-  if (b?.phase === 'deploy')
-    return autoDeployActions(state)[0] ?? first('confirmDeploy') ?? pick(legal);
+  if (b?.phase === 'deploy') {
+    const auto = autoDeployActions(state)[0];
+    const key = auto ? JSON.stringify(auto) : '';
+    const ok = auto ? legal.find((a) => JSON.stringify(a) === key) : undefined;
+    return ok ?? first('confirmDeploy') ?? pick(legal);
+  }
 
   if (b?.phase !== 'player') return chooseRunAction(state, legal, opts);
   if (opts.skill === 'novice') return chooseNoviceAction(rules, state, legal, rng, opts);
