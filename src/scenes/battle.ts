@@ -17,6 +17,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createSaveStore } from '@thunderclap-engine/engine/save';
 import { type ContentPack, FIRST_MAP } from '../content';
+import { deployed } from '../game/casual';
 import {
   discard,
   restartTurn,
@@ -43,14 +44,18 @@ import { type DailyCard, mountDailyCard } from '../game/daily/card';
 import type { SwCtx } from '../game/engine';
 import { onBackground, onForeground, savedRun } from '../game/mobile';
 import {
+  addRetrySeconds,
+  forgetStart,
+  keepStart,
   type RetryOffer,
   type RetryRecord,
   type RetryStore,
   retryOffer,
+  retrySeconds,
   retryStoreOptions,
-  retryUsed,
-  spendRetry,
+  startOf,
 } from '../game/retry';
+import { recordStars, type StarredRun } from '../game/stars';
 import {
   type CueId,
   createTutorial,
@@ -69,7 +74,6 @@ import type { AbilityId, Action, GameEvent, GameState, Preview } from '../rules/
 import {
   ABILITY_NAME,
   abilityNeed,
-  DEPLOY_HELP,
   type HudExtra,
   type HudLayer,
   unitName,
@@ -84,7 +88,6 @@ import {
   aimHighlight,
   type Controller,
   canStillAct,
-  crowdedOf,
   findLegal,
   flowHint,
   foesOf,
@@ -97,7 +100,6 @@ import {
   type Selection,
   selectionAfter,
   settle,
-  stackedPair,
   stepBack,
   type TapResult,
   targetsOf,
@@ -106,15 +108,7 @@ import {
 import { cornerHolds, createEdgeHints, type EdgeHints, overhang, sideCorners } from './edge-hint';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
-import {
-  battleOneStart,
-  firstRunBattle,
-  isRunBattleOne,
-  runLabel,
-  runOver,
-  sceneFor,
-  tutorialMap,
-} from './flow';
+import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 
 export interface BattleOptions {
@@ -445,13 +439,13 @@ export function createBattleScene(
   let liveSeconds = 0;
   /** The battle began with the tutorial still to teach. */
   let taught = false;
-  /** D-030a: what a loss of this battle offers ("Try this battle again"), fixed at its start. */
+  /** D-032: what a loss of this battle offers ("Try again"), fixed at its start. */
   let retry: RetryOffer = null;
   /** The lost battle's start, while the loss panel offers to play it again. */
   let retryState: GameState | null = null;
   /**
-   * A loss that offered a retry is not over until the player says so: "End the run" reports it
-   * (Stormwatch) and empties the slot; "Try this battle again" leaves nothing to report.
+   * A loss that offered a retry is not over until the player says so: "Give up run" reports it
+   * (Stormwatch) and empties the slot; "Try again" leaves nothing to report (D-032).
    */
   let pendingEnd: (() => void) | null = null;
   /** The Drowned-act playback speed: the HUD saves it; read once at battle start (D-021). */
@@ -558,7 +552,8 @@ export function createBattleScene(
       fresh: cueFresh,
       sel,
       live: sel.unit !== null && canStillAct(L).includes(sel.unit),
-      deploy: s.battle?.phase === 'deploy' && !opts.bot ? deployLine(s, L, device) : null,
+      // D-032: no deploy phase (auto-deploy), so no deploy line.
+      deploy: null,
       device,
     });
     ui.setHelp(
@@ -568,13 +563,6 @@ export function createBattleScene(
       more,
     );
   }
-
-  /**
-   * D-031: the deploy stack warning is judged at the pitch the board is shown at, which a
-   * rotation changes (30° landscape, up to 62° phone portrait). When it moves during deploy, the
-   * dim tiles and the help line are judged again.
-   */
-  let judgedPitch = Number.NaN;
 
   /**
    * D-031: a side corner tile the crop (or a drag) leaves partly off the screen, holding a unit,
@@ -606,39 +594,6 @@ export function createBattleScene(
     edges.set('left', left, r ? r.left : 0);
     edges.set('right', right, r ? r.right : 0);
   }
-  function rejudgeStack() {
-    const p = render.camera.pitch;
-    if (p === undefined || !Number.isFinite(p) || Math.abs(p - judgedPitch) <= 0.01) return;
-    judgedPitch = p;
-    if (queue.busy || state().battle?.phase !== 'deploy') return;
-    render.select(highlightOf(legal(), sel, state(), rangeOf, p));
-    showHelp();
-  }
-
-  /**
-   * The deploy help line. polish1: a tile that would stand the picked wright behind another on
-   * screen is drawn dim, and the line says what dim means; with nothing picked, two wrights
-   * already stacked are named, with how to spread them. A warning only: Begin always works.
-   */
-  function deployLine(s: GameState, L: readonly Action[], device: 'mouse' | 'touch'): string {
-    const tap = device === 'mouse' ? 'Click' : 'Tap';
-    if (sel.unit !== null) {
-      const name = wrightName(sel.unit);
-      const dim = crowdedOf(s, sel.unit, reachOf(L, sel.unit), render.camera.pitch).length > 0;
-      return dim
-        ? `${tap} a lit tile to place ${name}, or tap Begin. Dim tiles hide one wright behind another.`
-        : `${tap} a lit tile to place ${name} there, or tap Begin.`;
-    }
-    const pair = stackedPair(s, render.camera.pitch);
-    if (pair) {
-      // The nearer one (the larger x + y) stands in front.
-      const [front, rear] =
-        pair[0].x + pair[0].y >= pair[1].x + pair[1].y ? pair : [pair[1], pair[0]];
-      return `${wrightName(front.id)} hides ${wrightName(rear.id)}. ${tap} one, then a bright tile, or tap Begin.`;
-    }
-    return DEPLOY_HELP;
-  }
-
   /** Tell the HUD what the selected wright can do and what waits for Confirm. */
   function showCommand() {
     if (sel.unit === null || state().battle?.phase !== 'player') return ui.setCommand(null);
@@ -1092,6 +1047,7 @@ export function createBattleScene(
       case 'continue':
         // The battle the tutorial teaches never ends the run (D-030a): its loss only retries.
         if (retry === 'tutorial' && retryState) {
+          addRetrySeconds(openRetryStore(), state(), liveSeconds);
           exit({ kind: 'restart', state: retryState });
           break;
         }
@@ -1100,7 +1056,10 @@ export function createBattleScene(
         exit(onward ?? { kind: 'title' });
         break;
       case 'retry':
-        if (retryState) exit({ kind: 'restart', state: retryState });
+        if (retryState) {
+          addRetrySeconds(openRetryStore(), state(), liveSeconds);
+          exit({ kind: 'restart', state: retryState });
+        }
         break;
       case 'helpTap':
         // D-023: a tap on the help line sends an `onTap` note away and brings the next cue.
@@ -1132,21 +1091,32 @@ export function createBattleScene(
     const won = s.battle!.phase === 'won';
     const report = () => {
       try {
-        opts.onEnded?.(s, { playSeconds: liveSeconds, tutorial: taught, daily: null });
+        // D-032: lost attempts of this battle (retried) count as played time in its report.
+        const carried = retry ? retrySeconds(openRetryStore(), s) : 0;
+        opts.onEnded?.(s, { playSeconds: liveSeconds + carried, tutorial: taught, daily: null });
       } catch {
         // A report never stops the battle's end.
       }
     };
-    // D-030a: a run's first battle, lost, can be played again from its start. The slot holds
-    // that start at once, so a reload or Quit to title comes back to it (the one retry is spent
-    // the moment it is offered). Nothing is reported until the player ends the run.
-    const again = !won && retry && s.run ? battleOneStart(rules, s) : null;
+    // D-032: stars for a won run battle (★ win, ★★ at most one house hit, ★★★ none), kept on
+    // the run so the reward screen, the run map and the run's end all read them.
+    if (won && s.run && s.battle) {
+      recordStars(s.run, s.battle.stats.housesHit);
+      const live = controller.state.run;
+      if (live && live !== s.run) (live as StarredRun).stars = (s.run as StarredRun).stars;
+      if (save) writeSave(save, s);
+    }
+    // D-032: any lost run battle can be played again from its start, with the hearts it began
+    // with, as often as the player likes. The slot holds that start at once, so a reload or Quit
+    // to title comes back to it. Nothing is reported until the player gives up the run.
+    const again =
+      !won && retry && s.run ? (startOf(openRetryStore(), s) ?? structuredClone(startState)) : null;
     if (again && s.run) {
-      if (retry === 'once') spendRetry(openRetryStore(), s.run.seed);
       retryState = again;
       if (save) writeSave(save, again);
       pendingEnd = () => {
         report();
+        forgetStart(openRetryStore());
         if (save && runOver(s)) discard(save);
       };
       onward = { kind: 'run', state: s, lastHits: turnHits };
@@ -1306,7 +1276,8 @@ export function createBattleScene(
         }),
         onForeground(() => ctx.audio.unpause()),
       );
-      startState = initialState();
+      // D-032: no deploy phase. A battle still in deploy is placed and begun (auto-deploy).
+      startState = deployed(rules, initialState());
       const run = startState.run;
       if (run) botRng = createRng(`bot:${run.seed}/${run.region}/${run.battleIndex}`);
       controller = DEPS.createController(rules, { initial: startState, save });
@@ -1334,13 +1305,12 @@ export function createBattleScene(
         tutorial !== null &&
         !tutorial.finished &&
         startState.battle?.mapId === tutorialMap(startState, FIRST_MAP);
-      // D-030a: a run's first battle can be played again if lost (the tutorial's, always).
-      const one = !opts.bot && !situation && !daily && isRunBattleOne(startState);
-      retry = retryOffer({
-        teaches: taught,
-        runBattleOne: one,
-        used: one && startState.run ? retryUsed(openRetryStore(), startState.run.seed) : false,
-      });
+      // D-032: every hand-played battle of a standard run can be played again if lost; its
+      // start (hearts and all, after auto-deploy) is kept for "Try again".
+      const runBattle =
+        !opts.bot && !situation && !daily && !opts.noSave && startState.run?.mode === 'standard';
+      retry = retryOffer({ teaches: taught, runBattle });
+      if (retry) keepStart(openRetryStore(), startState);
       retryState = null;
       pendingEnd = null;
       liveSeconds = 0;
@@ -1417,7 +1387,6 @@ export function createBattleScene(
         if (queue.busy) playSeconds += dt;
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
-        rejudgeStack();
         edgeTick();
         if (winHold > 0 && !queue.busy) {
           winHold -= dt;

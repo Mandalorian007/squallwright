@@ -100,7 +100,7 @@ export type HudExtra =
   | { kind: 'confirm' }
   /** The Move button: back to choosing a tile to move to (input2). */
   | { kind: 'move' }
-  /** D-030a: the loss panel's "Try this battle again" (only when `offerRetry` offered one). */
+  /** D-032: the loss panel's "Try again" (only when `offerRetry` offered one). */
   | { kind: 'retry' };
 
 /**
@@ -256,8 +256,8 @@ export interface HudLayer extends UiLayer {
   highlight(part: HudPart | null): void;
   /**
    * D-030a: what a loss of this battle offers. Set at battle start, before any loss can play:
-   * `tutorial` and `once` put "Try this battle again" on the loss panel (raising `retry`), and
-   * `once` names Continue "End the run"; null (the default) is the plain loss panel.
+   * `tutorial` and `always` put "Try again" on the loss panel (raising `retry`), and `always`
+   * adds "Give up run" (raising `continue`); null (the default) is the plain loss panel.
    */
   offerRetry?(offer: RetryOffer): void;
   /**

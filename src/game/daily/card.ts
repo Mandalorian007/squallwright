@@ -6,10 +6,11 @@
 import { loadContent } from '../../content';
 import type { DailyText } from '../../content/types';
 import { PALETTE as P } from '../palette';
-import type { DailyResult, Streaks } from './record';
+import { type DailyResult, type Streaks, starsOfResult } from './record';
 import { type CopyOutcome, copyText, SHARE_LEGEND, shareText } from './share';
 
 const CSS = `
+.swdc__stars { margin: 0 0 8px; font-size: 32px; line-height: 1; letter-spacing: 4px; color: #ffcf33; }
 .swdc { box-sizing: border-box; width: 100%; max-width: 420px; padding: 14px 16px 16px;
   background: ${P.slate}; border: 2px solid ${P.outline}; border-radius: 4px; color: ${P.bone};
   font-family: var(--sw-font-body, sans-serif); pointer-events: auto; }
@@ -132,6 +133,14 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   );
   const title = add(el, 'h2', 'swdc__title', w.outcomes[r.reason]);
   title.dataset.won = String(r.won);
+  // D-032: a won squall's stars, big, under the outcome.
+  const got = starsOfResult(r);
+  if (got > 0) {
+    const st = add(el, 'p', 'swdc__stars', '★'.repeat(got) + '☆'.repeat(3 - got));
+    st.dataset.testid = 'daily-stars';
+    st.dataset.stars = String(got);
+    st.setAttribute('aria-label', `${got} of 3 stars`);
+  }
 
   const stats = add(el, 'div', 'swdc__stats');
   const stat = (value: string, label: string) => {
