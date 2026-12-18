@@ -3,19 +3,26 @@
 // Every function is pure: inputs are never mutated, nothing reads a clock or Math.random, and all
 // randomness comes from the seeded streams inside the state (R-15).
 
-import { applyBattleAction, forecastBattle, legalBattleActions, newBattle } from './battle';
+import {
+  applyBattleAction,
+  autoDeployActions as autoDeployBattleActions,
+  canUndoBattle,
+  forecastBattle,
+  legalBattleActions,
+  newBattle,
+} from './battle';
 import { applyRunAction, legalRunActions, newRun, settleBattle } from './run';
 import { cloneGame, illegal } from './state';
 import type {
   Action,
   ApplyResult,
   BattleSetup,
+  CasualRulesApi,
   Content,
   CreateRules,
   GameEvent,
   GameState,
   Preview,
-  RulesApi,
 } from './types';
 
 const BATTLE_ACTIONS = new Set<Action['type']>([
@@ -25,6 +32,7 @@ const BATTLE_ACTIONS = new Set<Action['type']>([
   'undoMove',
   'ability',
   'endTurn',
+  'undo',
   'rewind',
 ]);
 
@@ -60,7 +68,25 @@ function apply(c: Content, state: GameState, action: Action): ApplyResult {
   return applyRunAction(c, state, action);
 }
 
-export const createRules: CreateRules = (content: Content): RulesApi => ({
+/**
+ * Casual (D-032): is there a player action this turn to take back? Pure, needs no content. When
+ * true, `{ type: 'undo' }` and `{ type: 'rewind' }` (restart turn) are both legal.
+ */
+export function canUndo(state: GameState): boolean {
+  if (!state.battle || (state.run && state.run.stage !== 'battle')) return false;
+  return canUndoBattle(state.battle);
+}
+
+/**
+ * Casual (D-032): the actions that auto-deploy the battle in `state` (deploy swaps, then
+ * confirmDeploy), or [] when it is not in its deploy phase. Pure, needs no content.
+ */
+export function autoDeployActions(state: GameState): Action[] {
+  if (!state.battle || (state.run && state.run.stage !== 'battle')) return [];
+  return autoDeployBattleActions(state.battle);
+}
+
+export const createRules: CreateRules = (content: Content): CasualRulesApi => ({
   newRun: (opts) => newRun(content, opts),
   newBattle: (setup: BattleSetup) => newBattle(content, setup),
   applyAction: (state, action) => apply(content, state, action),
@@ -85,4 +111,14 @@ export const createRules: CreateRules = (content: Content): RulesApi => ({
     if (!state.battle) return [];
     return legalBattleActions(content, state.battle);
   },
+  autoDeploy: (state) => {
+    let g = cloneGame(state);
+    for (const a of autoDeployActions(state)) g = apply(content, g, a).state;
+    return g;
+  },
+  undoAction: (state) =>
+    canUndo(state) ? apply(content, state, { type: 'undo' }).state : cloneGame(state),
+  canUndo,
 });
+
+export { GLASS_MAX, MEND_CLEAN, MEND_CORE, MEND_WIN, starsFor } from './run';

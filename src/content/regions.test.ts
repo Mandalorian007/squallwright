@@ -47,20 +47,20 @@ const REGIONS = {
     bossDef: 'anchor',
     bosses: 1,
     pool: ['sea-wall', 'the-stair', 'windbreak', 'needles', 'the-light'],
-    deck: { rain: 2, gust: 5, frost: 1, squall: 2, fog: 1, calm: 2 },
+    deck: { rain: 2, gust: 5, frost: 1 },
   },
   'rime-fens': {
     boss: 'still-pool',
     bossDef: 'singer',
     bosses: 3,
     pool: ['lantern-mere', 'ice-road', 'floodmeadow', 'reed-maze', 'black-ice'],
-    deck: { rain: 2, gust: 2, frost: 4, squall: 1, fog: 2, calm: 2 },
+    deck: { rain: 2, gust: 2, frost: 4 },
   },
 } as const;
 
 describe('the new regions (D-013)', () => {
   for (const [id, want] of Object.entries(REGIONS)) {
-    test(`${id}: 1 battle (D-032) from a pool of 5, a boss map and the R-9.6 deck`, () => {
+    test(`${id}: 1 battle (D-032) from a pool of 5, a boss map and a three-card deck`, () => {
       const r = content.regions[id]!;
       expect(r).toMatchObject({ order: 'free', battles: 1, bossMap: want.boss });
       expect(r.mapPool).toEqual(want.pool);
@@ -76,10 +76,11 @@ describe('the new regions (D-013)', () => {
     });
   }
 
-  test('Gale Cliffs leans on shellbacks; Rime Fens on siphons and tidecallers (design.md)', () => {
+  test('Gale Cliffs leans on shellbacks; Rime Fens on tidecallers; no Siphon anywhere (D-032)', () => {
     const pool = (id: string) => content.regions[id]!.enemyPool.map((e) => e.def);
     expect(pool('gale-cliffs')).toContain('shellback');
-    expect(pool('rime-fens')).toEqual(expect.arrayContaining(['siphon', 'tidecaller']));
+    expect(pool('rime-fens')).toContain('tidecaller');
+    for (const id of Object.keys(content.regions)) expect(pool(id), id).not.toContain('siphon');
   });
 
   test('every new map is distinct and phone-sized (D-014: at most 9 Drowned a battle)', () => {

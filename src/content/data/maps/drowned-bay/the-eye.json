@@ -94,10 +94,6 @@
       "weight": 1
     },
     {
-      "def": "siphon",
-      "weight": 1
-    },
-    {
       "def": "tidecaller",
       "weight": 1
     }

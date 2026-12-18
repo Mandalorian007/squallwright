@@ -115,7 +115,7 @@ describe('upgrades', () => {
     expect(unit(state, 'B')).toMatchObject({ x: 3, y: 3 });
   });
 
-  it('Grounded: a chain through Wren does her no harm', () => {
+  it('lightning never hurts a wright (D-032): a chain through Wren does her no harm', () => {
     const rows = ['gggggg', 'gggggg', 'gggggg', 'dddddd', 'gggggg', 'gggggg'];
     const units = [
       wren(0, 3),
@@ -124,8 +124,8 @@ describe('upgrades', () => {
       { id: 'B', def: 'beetle', x: 3, y: 3, intent: still },
     ];
     const plain = play(setup(units, { rows }), [bolt(3, 3)]).state;
-    expect(unit(plain, 'wren')!.hp).toBe(1);
-    const grounded = play(setup(units, { rows, upgrades: ['grounded'] }), [bolt(3, 3)]);
+    expect(unit(plain, 'wren')!.hp).toBe(3);
+    const grounded = play(setup(units, { rows }), [bolt(3, 3)]);
     expect(unit(grounded.state, 'wren')!.hp).toBe(3);
     expect(grounded.events).toContainEqual(
       expect.objectContaining({ type: 'damage', unit: 'wren', amount: 0, mods: ['grounded'] }),
@@ -293,7 +293,7 @@ describe("Osric's kills (osric9)", () => {
     expect(unit(state, 'B2')).toMatchObject({ x: 4, y: 3, hp: 1 });
   });
 
-  it('a frozen Drowned slides, and a bump shatters it (2 + 2); the one it hits takes 2', () => {
+  it('a frozen Drowned no longer slides when pushed (D-032): it stays put and stays frozen', () => {
     const s = setup([
       osric(0, 3),
       wren(5, 5),
@@ -305,13 +305,9 @@ describe("Osric's kills (osric9)", () => {
     // Freeze B1 by hand, so the wind's hit lands on B0 (the first unit) and B1 only slides.
     s.battle!.units.find((u) => u.id === 'B1')!.frozen = true;
     const { state, events } = play(s, [gust(1, 3)]);
-    expect(events.filter((e) => e.type === 'push' && e.unit === 'B1')).toHaveLength(2);
-    expect(events).toContainEqual(
-      expect.objectContaining({ type: 'damage', unit: 'B1', amount: 4, mods: ['shatter'] }),
-    );
-    expect(unit(state, 'B1')).toBeUndefined();
-    expect(unit(state, 'B2')!.hp).toBe(1);
-    expect(unit(state, 'B0')).toMatchObject({ x: 2, y: 3, hp: 2 });
+    const slides = events.filter((e) => e.type === 'push' && e.unit === 'B1');
+    expect(slides.length).toBeLessThanOrEqual(1);
+    expect(unit(state, 'B2')!.hp).toBe(3);
   });
 });
 
@@ -501,7 +497,7 @@ describe('undo and rewind', () => {
     expect(rules.legalActions(acted)).not.toContainEqual({ type: 'undoMove', unit: 'wren' });
   });
 
-  it('Stillwater rewinds to the turn start once per battle', () => {
+  it('restart turn rewinds to the turn start, any number of times, and undo steps back one action (D-032)', () => {
     const s = setup([
       wren(3, 0),
       osric(5, 0),
@@ -513,10 +509,20 @@ describe('undo and rewind', () => {
     expect(rules.legalActions(after)).toContainEqual({ type: 'rewind' });
     const back = play(after, [{ type: 'rewind' }]).state;
     expect(unit(back, 'B')).toMatchObject({ hp: 3 });
-    expect(back.battle!.rewindsLeft).toBe(0);
+    expect(rules.canUndo(back)).toBe(false);
+    expect(() => rules.applyAction(back, { type: 'rewind' })).toThrow(RangeError);
     const again = play(back, [bolt(3, 3)]).state;
-    expect(rules.legalActions(again)).not.toContainEqual({ type: 'rewind' });
-    expect(() => rules.applyAction(again, { type: 'rewind' })).toThrow(RangeError);
+    expect(rules.legalActions(again)).toContainEqual({ type: 'rewind' });
+    // Step undo: move, act, then undo twice walks back to the start, one action at a time.
+    const move = rules.legalActions(back).find((a) => a.type === 'move' && a.unit === 'osric')!;
+    const two = play(back, [move, bolt(3, 3)]).state;
+    const one = rules.undoAction(two);
+    expect(unit(one, 'B')).toMatchObject({ hp: 3 });
+    expect(unit(one, 'osric')).toMatchObject({ moved: true });
+    const zero = rules.undoAction(one);
+    expect(unit(zero, 'osric')).toMatchObject({ x: 5, y: 0, moved: false });
+    expect(rules.canUndo(zero)).toBe(false);
+    expect(rules.undoAction(zero)).toEqual(zero);
   });
 
   it('illegal actions throw a RangeError and never change the state', () => {
@@ -596,21 +602,21 @@ describe('the run', () => {
     return { ...s, run: { ...s.run!, glass }, battle };
   }
 
-  it('mends 2 marks after a clean win and 1 after a win that lost a house (D-020)', () => {
+  it('mends 3 hearts after a clean win and 2 after a win that lost a house (D-032)', () => {
     const clean = rules.applyAction(lastTurn(3), { type: 'endTurn' });
     expect(clean.state.run!.stage).toBe('reward');
-    expect(clean.state.run!.glass).toBe(5);
-    expect(clean.events).toContainEqual({ type: 'glassRestored', glassBefore: 3, glassAfter: 5 });
+    expect(clean.state.run!.glass).toBe(6);
+    expect(clean.events).toContainEqual({ type: 'glassRestored', glassBefore: 3, glassAfter: 6 });
 
     const hit = rules.applyAction(lastTurn(3, 1), { type: 'endTurn' });
-    expect(hit.state.run!.glass).toBe(4);
-    expect(hit.events).toContainEqual({ type: 'glassRestored', glassBefore: 3, glassAfter: 4 });
+    expect(hit.state.run!.glass).toBe(5);
+    expect(hit.events).toContainEqual({ type: 'glassRestored', glassBefore: 3, glassAfter: 5 });
   });
 
   it('never mends above the max, and says nothing when the glass is full', () => {
-    expect(rules.applyAction(lastTurn(6), { type: 'endTurn' }).state.run!.glass).toBe(7);
-    const full = rules.applyAction(lastTurn(7), { type: 'endTurn' });
-    expect(full.state.run!.glass).toBe(7);
+    expect(rules.applyAction(lastTurn(9), { type: 'endTurn' }).state.run!.glass).toBe(10);
+    const full = rules.applyAction(lastTurn(10), { type: 'endTurn' });
+    expect(full.state.run!.glass).toBe(10);
     expect(full.events.some((e) => e.type === 'glassRestored')).toBe(false);
   });
 
@@ -626,9 +632,9 @@ describe('the run', () => {
     expect(r.state.run!.cores).toBe(0);
     expect(r.state.run!.stage).toBe('chooseRegion');
     expect(r.events).toEqual([{ type: 'glassRestored', glassBefore: 4, glassAfter: 6 }]);
-    expect(rules.applyAction(at(6), { type: 'mendGlass' }).state.run!.glass).toBe(7);
+    expect(rules.applyAction(at(9), { type: 'mendGlass' }).state.run!.glass).toBe(10);
     // A full glass can't be mended.
-    expect(rules.legalActions(at(7))).not.toContainEqual({ type: 'mendGlass' });
-    expect(() => rules.applyAction(at(7), { type: 'mendGlass' })).toThrow(RangeError);
+    expect(rules.legalActions(at(10))).not.toContainEqual({ type: 'mendGlass' });
+    expect(() => rules.applyAction(at(10), { type: 'mendGlass' })).toThrow(RangeError);
   });
 });

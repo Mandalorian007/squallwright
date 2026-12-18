@@ -53,16 +53,31 @@ const only = args.filter((a) => !/^\d+$/.test(a) && !a.startsWith('--'));
 const botArg = args.find((a) => a.startsWith('--bot='))?.slice(6) ?? 'both';
 
 const content = await load('./src/content/index.ts');
-const { createRules } = await load('./src/rules/index.ts');
+const { createRules, GLASS_MAX } = await load('./src/rules/index.ts');
 const { createRng } = await load('./src/rules/rng.ts');
 const { chooseBotAction } = await load(process.env.BALANCE_BOT ?? './src/game/controller/bot.ts');
 // Optional bot options for sweeps, e.g. BALANCE_BOT_OPTS='{"mendAt":4}' (see BotOptions).
 const baseOpts = JSON.parse(process.env.BALANCE_BOT_OPTS ?? '{}');
+// The casual targets (docs/vision-casual.md) are checked against three players: the strong bot, the
+// novice (a first-run player who reads the attacks) and the casual (a novice who ignores the
+// coming turn 65% of the time, noise 8). `clueless` (blind 100%, noise 10) is a floor, on request.
 const bots: { name: string; opts: Any }[] = [
   { name: 'strong', opts: { ...baseOpts, skill: 'strong' } },
   { name: 'novice', opts: { ...baseOpts, skill: 'novice' } },
-].filter((b) => botArg === 'both' || botArg === b.name);
-if (bots.length === 0) throw new Error(`--bot=${botArg}: use strong, novice or both`);
+  { name: 'casual', opts: { ...baseOpts, skill: 'novice', blindChance: 0.65, noise: 8 } },
+  { name: 'clueless', opts: { ...baseOpts, skill: 'novice', blindChance: 1, noise: 10 } },
+].filter((b) =>
+  botArg === 'both'
+    ? b.name !== 'clueless'
+    : botArg === 'all' || botArg.split(',').includes(b.name),
+);
+if (bots.length === 0)
+  throw new Error(
+    `--bot=${botArg}: use strong, novice, casual, clueless, a comma list, both or all`,
+  );
+/** --runs: skip the per-map tables. --battles: skip the run lines. */
+const runsOnly = args.includes('--runs');
+const battlesOnly = args.includes('--battles');
 /** Seconds a player turn takes by hand (brief: about 40-60 s), for the session-length columns. */
 const HAND_S = [40, 60] as const;
 
@@ -174,7 +189,10 @@ function battleRows(botOpts: Any): Row[] {
       reasons: {},
     };
     for (let i = 0; i < seeds; i++) {
-      const setup = content.setupForMap(pack, map.id, { seed: `balance/${map.id}/${i}` });
+      const setup = content.setupForMap(pack, map.id, {
+        seed: `balance/${map.id}/${i}`,
+        glassMax: GLASS_MAX,
+      });
       const t = tally();
       const state = playBattle(
         rules,
@@ -205,7 +223,7 @@ function battleRows(botOpts: Any): Row[] {
 
 console.log(`Balance: ${seeds} seeds, real rules and content\n`);
 const allRows: Record<string, Row[]> = {};
-for (const bot of bots) {
+for (const bot of runsOnly ? [] : bots) {
   const rows = battleRows(bot.opts);
   allRows[bot.name] = rows;
   console.log(`Battles, ${bot.name} bot, from a full glass\n`);
@@ -223,7 +241,7 @@ for (const bot of bots) {
 
 // --- 3. Difficulty: both bots side by side ----------------------------------------------------
 
-if (bots.length === 2) {
+if (allRows.strong && allRows.novice) {
   const strong = allRows.strong as Row[];
   const novice = allRows.novice as Row[];
   console.log(
@@ -284,15 +302,16 @@ function runLines(bot: { name: string; opts: Any }, gentle: Record<string, numbe
       const runRegion = { ...region, battles: o.length - 1, bossMap: o.at(-1) };
       return createRules({ ...pack, regions: { [region.id]: runRegion } });
     };
-    lines.push({
-      name: `${region.name} in order`,
-      battles: order.length,
-      rules: one(order),
-      prep: (st) => {
-        st.run.regionMaps[region.id] = order.slice();
-      },
-      won: doneWith(region.id),
-    });
+    if (process.env.BALANCE_LONG)
+      lines.push({
+        name: `${region.name} in order`,
+        battles: order.length,
+        rules: one(order),
+        prep: (st) => {
+          st.run.regionMaps[region.id] = order.slice();
+        },
+        won: doneWith(region.id),
+      });
     // The region as a run plays it: its own battle count from its pool, then the boss.
     lines.push({
       name: `${region.name} as played`,
@@ -301,7 +320,7 @@ function runLines(bot: { name: string; opts: Any }, gentle: Record<string, numbe
       prep: () => {},
       won: doneWith(region.id),
     });
-    if (region.id !== 'reedwater') continue;
+    if (region.id !== 'reedwater' || !process.env.BALANCE_LONG) continue;
     const cycled: string[] = [];
     for (let i = 0; cycled.length < 9; i++) cycled.push(region.mapPool[i % region.mapPool.length]!);
     const stand = [...cycled, region.bossMap];
@@ -329,7 +348,7 @@ function runLines(bot: { name: string; opts: Any }, gentle: Record<string, numbe
     });
     // A proposal, measured without changing the rules (balance2): the same route, but each
     // region plays the gentler of its drawn maps first (by the novice's glass lost above).
-    if (gentle) {
+    if (gentle && process.env.BALANCE_LONG) {
       const rank = gentle;
       lines.push({
         name: 'Full run, gentler map first (proposal)',
@@ -487,4 +506,4 @@ function runLines(bot: { name: string; opts: Any }, gentle: Record<string, numbe
 const easeRows = allRows.novice ?? allRows.strong;
 const gentle: Record<string, number> = {};
 for (const r of easeRows ?? []) gentle[r.map] = r.glassLost / seeds;
-if (runRegions.length > 0) for (const bot of bots) runLines(bot, gentle);
+if (runRegions.length > 0 && !battlesOnly) for (const bot of bots) runLines(bot, gentle);

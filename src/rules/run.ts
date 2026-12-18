@@ -16,6 +16,14 @@ import type {
   UpgradeId,
 } from './types';
 
+/** Hearts a run starts with and can hold (D-032). The code says glass; the words say hearts. */
+export const GLASS_MAX = 10;
+
+/** Stars for a won battle (D-032): no house hit 3, one house hit 2, otherwise 1. */
+export function starsFor(housesHit: number): 1 | 2 | 3 {
+  return housesHit <= 0 ? 3 : housesHit === 1 ? 2 : 1;
+}
+
 /** The maps of a region (R-14.5): its pool shuffled by name, the first `battles`, then the boss. */
 export function regionMaps(seed: string, region: RegionDef): MapId[] {
   const pool = shuffle(createRng(`${seed}/maps/${region.id}`), region.mapPool.slice());
@@ -33,8 +41,8 @@ export function newRun(
     seed: opts.seed,
     mode: opts.mode,
     date: opts.date,
-    glass: 7,
-    glassMax: 7,
+    glass: GLASS_MAX,
+    glassMax: GLASS_MAX,
     stage: 'chooseRegion',
     regionsDone: [],
     region: null,
@@ -81,10 +89,10 @@ function startRunBattle(c: Content, run: RunState): BattleState {
   });
 }
 
-/** Marks a won battle mends (R-14.2, D-020). */
-export const MEND_WIN = 1;
-/** Marks a clean win (no house hit) mends. */
-export const MEND_CLEAN = 2;
+/** Hearts a won battle heals (R-14.2, D-032). */
+export const MEND_WIN = 2;
+/** Hearts a clean win (no house hit) heals. */
+export const MEND_CLEAN = 3;
 /** Marks "Mend the glass" mends when a charge core is spent on it (R-14.3a). */
 export const MEND_CORE = 2;
 

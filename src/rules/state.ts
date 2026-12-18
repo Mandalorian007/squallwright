@@ -90,6 +90,8 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
     },
     upgrades: s.upgrades,
     rewindsLeft: s.rewindsLeft,
+    // Never mutated in place: a new array is made when an action is recorded.
+    turnActions: s.turnActions ?? [],
     seq: s.seq,
     lastAbilitySeq: s.lastAbilitySeq,
     nextOrder: s.nextOrder,

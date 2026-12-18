@@ -84,9 +84,14 @@
       "def": "beetle",
       "x": 7,
       "y": 7
+    },
+    {
+      "def": "beetle",
+      "x": 0,
+      "y": 0
     }
   ],
-  "spawnSchedule": [0, 0, 0, 1],
+  "spawnSchedule": [0, 0, 0, 0],
   "turnLimit": 5,
   "blurb": "The fen roads froze into lanes of black ice. Push a Drowned along one and it skates to the end.",
   "teaches": "Two ice lanes, each with a rock at one end and the cliff at the other. A push along a lane carries a Drowned the whole way: a bump or a fall from one tile of push."

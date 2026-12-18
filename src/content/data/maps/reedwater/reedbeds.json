@@ -97,9 +97,14 @@
       "def": "beetle",
       "x": 7,
       "y": 7
+    },
+    {
+      "def": "beetle",
+      "x": 0,
+      "y": 0
     }
   ],
-  "spawnSchedule": [1, 0, 0, 0],
+  "spawnSchedule": [1, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "The fields are still soaked from last night's rain.",
   "teaches": "Wet ground carries a chain but dries in 2 turns; the rain-heavy deck soaks it again. The south house stands on dry ground, so not every house can be won with lightning.",
@@ -125,10 +130,6 @@
     {
       "kind": "frost",
       "count": 1
-    },
-    {
-      "kind": "calm",
-      "count": 2
     }
   ]
 }

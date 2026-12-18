@@ -9,9 +9,9 @@
   "grounded": {
     "id": "grounded",
     "wright": "wren",
-    "name": "Grounded",
-    "text": "Your lightning no longer hurts wrights.",
-    "effect": "Wren's lightning no longer hurts the wrights."
+    "name": "Long reach",
+    "text": "Bolt reaches 6 tiles instead of 4.",
+    "effect": "Wren's Bolt reaches 6 tiles instead of 4."
   },
   "headwind": {
     "id": "headwind",

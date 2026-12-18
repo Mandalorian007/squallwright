@@ -8,7 +8,9 @@ import { type Ctx, canFreeze, defOf, tileAt, unitAt } from './state';
 import type { AttackDef, Coord, Dir, Intent, Unit } from './types';
 
 /** A boss at or below half its HP is wounded: its attack grows (R-12.x.0). */
-export const isWounded = (u: Unit): boolean => u.hp * 2 <= u.maxHp;
+export const isWounded = (u: Unit): boolean => WOUNDED_GROWS && u.hp * 2 <= u.maxHp;
+/** Casual (D-032): a boss has one rule, so its attack no longer grows when it is wounded. */
+const WOUNDED_GROWS: boolean = false;
 
 /**
  * The line a unit telegraphs in `dir`. A wounded digger's line is one tile longer (the Dredger);

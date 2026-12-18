@@ -23,6 +23,87 @@ Words used precisely:
 
 ---
 
+## 0. The casual rules (D-032): read this first
+
+The casual redesign changed the rules below. **Where this section and a later one disagree, this
+section is the truth**, and so is `src/rules/`. The later sections still describe everything the
+casual rules left alone. Sections marked "(retired by §0)" keep their text for a later hard mode.
+
+**R-0.1 Hearts.** The storm-glass holds 10 (`GLASS_MAX`, `run.ts`). A won battle heals 2
+(`MEND_WIN`), a clean one (no house hit) heals 3 (`MEND_CLEAN`). A core spent on mending still
+heals 2 (`MEND_CORE`). Healing never goes above the max. `starsFor(housesHit)` rates a won battle:
+3 stars for no house hit, 2 for one, 1 for more.
+
+**R-0.2 Move and act in any order.** Each wright has one move and one ability a turn, in either
+order. A wright that has acted can still move if it has not moved (`battle.ts:canMove`). A frozen
+wright can do neither.
+
+**R-0.3 Undo anything, step by step.** The battle records every move, move undo and ability of the
+turn in `turnActions`. `{ type: 'undo' }` restores the turn's start and replays every recorded
+action but the last, so it steps back exactly one action, abilities included. It is legal in the
+player phase while `turnActions` is not empty (`canUndoBattle`). It emits the `rewind` event with
+`undone` set to the action it took back; a renderer resyncs from the returned state.
+`{ type: 'rewind' }` (restart turn) restores the turn's start in one go, as often as the player
+likes: the once-a-battle limit is gone, and `rewindsLeft` stays at 1 for old readers. `undoMove`
+(R-13.1) still works and no longer cares whether the wright has acted. Nothing can be undone once
+the turn has ended. R-13.2's limit is retired by this rule.
+
+**R-0.4 Lightning never hurts a wright.** A wright takes 0 from a Bolt or a Squall strike, direct
+or by chain (`damage.ts`, mod `grounded`). This was the Grounded upgrade and is now the rule.
+Houses still take a friendly chain. The Engine's strikes still hurt wrights. The upgrade with the
+id `grounded` is now **Long reach**: Bolt reaches 6 tiles instead of 4 (`abilities.ts:GROUNDED_REACH`).
+
+**R-0.5 Ability damage.** Bolt 3, Gust 2 (then the push), Rime 3 (then the freeze).
+
+**R-0.6 Osric has Gust only.** Draft is not in his kit. Its data and code stay, unused.
+
+**R-0.7 Weather decks.** Rain, Gust and Frost in every region. The Bay adds one Squall. No Fog and
+no Calm anywhere. Reedwater 4/3/2, Gale Cliffs 2/5/1, Rime Fens 2/2/4, Bay 3/3/2 plus the Squall.
+
+**R-0.8 The Drowned.** No Siphon surfaces or starts on a map. Nothing gets mired
+(`force.ts:MIRE`), and a frozen unit no longer slides when pushed (`force.ts:FROZEN_SLIDES`). Ice
+tiles still slide what crosses them. A wounded boss no longer grows stronger
+(`bosses.ts:WOUNDED_GROWS`): each boss keeps the one rule it shows from the first turn.
+
+**R-0.9 The run is seven fights.** Each free region is one battle and its boss; the Bay is the
+finale.
+
+**R-0.10 Auto-deploy.** `autoDeploy(state)` places the wrights on deploy tiles and confirms, so the
+battle starts at turn 1. It is deterministic. For each wright in turn it takes the free deploy tile
+that scores best: about three tiles from the nearest Drowned, never next to one, nearer the houses,
+not crowding another wright, and facing a Drowned no other wright already covers
+(`battle.ts:autoDeployTiles`). Outside the deploy phase it returns the state unchanged. The player
+can still swap tiles by hand where the screen offers it.
+
+**R-0.11 Hint.** `suggestAction(state)` (`src/game/controller/bot.ts`) names one legal action for
+the player phase, or `null` outside it. It is deterministic for a given state, suggests ending the
+turn only when it finds nothing worth doing, and runs in a few milliseconds (measured 6 ms at worst on the test
+machine, against a 50 ms budget).
+
+**The contract, exactly** (`src/rules/index.ts`, `src/rules/types.ts`):
+
+```ts
+GLASS_MAX = 10; MEND_WIN = 2; MEND_CLEAN = 3; MEND_CORE = 2;
+starsFor(housesHit: number): 1 | 2 | 3
+canUndo(state: GameState): boolean                    // pure; also rules.canUndo
+autoDeployActions(state: GameState): Action[]         // pure; the deploys, then confirmDeploy
+interface CasualRulesApi extends RulesApi {           // what createRules(content) returns
+  autoDeploy(state: GameState): GameState;
+  undoAction(state: GameState): GameState;            // unchanged copy when nothing to undo
+  canUndo(state: GameState): boolean;
+}
+Action       |= { type: 'undo' }
+GameEvent 'rewind': { type: 'rewind'; rewindsLeft: number; undone?: Action }
+BattleState.turnActions?: Action[]                    // absent in old saves: read as []
+suggestAction(state: GameState, rules?: RulesApi): Action | null   // src/game/controller
+```
+
+**Known stale text below.** The appendix walks (A to M) and the situation fixtures still show the
+old numbers for the lines that turned on friendly fire, Draft, the Siphon or wounded bosses; the
+tests mark those lines `STALE_D032`.
+
+---
+
 ## 1. The board (R-1)
 
 **R-1.1 Size.** Battles are 8×8. The situations are 6×6. Nothing in the rules depends on the size.
@@ -650,6 +731,8 @@ surface steps. (`state.ts:checkWin`)
 ---
 
 ## 13. Undo, Stillwater and previews (R-13)
+
+> Casual rules: see R-0.3. Undo now steps back through abilities too, and restart turn is unlimited.
 
 **R-13.1 Undo a move.** `undoMove(wright)` is legal while that wright has moved and not acted, no
 ability has resolved since its move (`moveSeq > lastAbilitySeq`), and its old tile is empty. It returns

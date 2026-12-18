@@ -27,7 +27,7 @@ describe('numbers match docs/rules.md', () => {
       expect(content.units[id]).toMatchObject({ side: 'wright', hp: 3, move: 3, size: 1 });
     }
     expect(content.units.wren!.abilities).toEqual(['bolt']);
-    expect(content.units.osric!.abilities).toEqual(['gust', 'draft']);
+    expect(content.units.osric!.abilities).toEqual(['gust']);
     expect(content.units.hesper!.abilities).toEqual(['rime']);
   });
 
@@ -47,11 +47,11 @@ describe('numbers match docs/rules.md', () => {
     expect(u.engine).toMatchObject({ hp: 6, size: 2, boss: true, braced: true });
   });
 
-  test('abilities: Bolt 2, Gust hits 1 then pushes, Draft hits 1 and pulls 2, Rime bites 2 and freezes', () => {
-    expect(content.abilities.bolt).toMatchObject({ minRange: 1, maxRange: 4, damage: 2 });
-    expect(content.abilities.gust).toMatchObject({ damage: 1, size: 3 });
+  test('abilities (D-032, +1 each): Bolt 3, Gust hits 2 then pushes, Rime bites 3 and freezes; Draft is retired', () => {
+    expect(content.abilities.bolt).toMatchObject({ minRange: 1, maxRange: 4, damage: 3 });
+    expect(content.abilities.gust).toMatchObject({ damage: 2, size: 3 });
     expect(content.abilities.draft).toMatchObject({ damage: 1, size: 2, minRange: 2, maxRange: 4 });
-    expect(content.abilities.rime).toMatchObject({ damage: 2, minRange: 1, maxRange: 4 });
+    expect(content.abilities.rime).toMatchObject({ damage: 3, minRange: 1, maxRange: 4 });
   });
 
   test('upgrades: two per wright; Osric’s first is called Headwind (D-013)', () => {
@@ -59,13 +59,13 @@ describe('numbers match docs/rules.md', () => {
     expect(content.upgrades.headwind!.name).toBe('Headwind');
   });
 
-  test('Reedwater: 1 battle and a boss (D-032), the R-9.6 deck', () => {
+  test('Reedwater: 1 battle and a boss (D-032), a three-card deck', () => {
     const r = content.regions.reedwater!;
     expect(r).toMatchObject({ order: 'free', battles: 1, bossMap: 'mill-dam' });
     expect(r.mapPool.length).toBeGreaterThanOrEqual(r.battles);
     expect(r.mapPool[0]).toBe(FIRST_MAP);
     const deck = Object.fromEntries(r.deck.map((d) => [d.kind, d.count]));
-    expect(deck).toEqual({ rain: 4, gust: 3, frost: 2, squall: 1, fog: 1, calm: 2 });
+    expect(deck).toEqual({ rain: 4, gust: 3, frost: 2 });
   });
 });
 

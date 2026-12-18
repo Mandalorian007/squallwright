@@ -76,7 +76,7 @@
       "y": 0
     },
     {
-      "def": "siphon",
+      "def": "tidecaller",
       "x": 6,
       "y": 2
     },
@@ -84,10 +84,15 @@
       "def": "beetle",
       "x": 7,
       "y": 5
+    },
+    {
+      "def": "beetle",
+      "x": 0,
+      "y": 0
     }
   ],
-  "spawnSchedule": [0, 0, 0, 1],
+  "spawnSchedule": [1, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "The lantern isles stand in open water. A bolt in the mere hits everything wading, and frost locks whoever stays.",
-  "teaches": "Houses on isles in a mere. Waders are easy chain targets and frost freezes them in place, but siphons drink the bolt and wrights in the water are hit too."
+  "teaches": "Houses on isles in a mere. Waders are easy chain targets and frost freezes them in place."
 }
