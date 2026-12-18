@@ -1,13 +1,10 @@
 # Squallwright: design
 
-Copied from the design board artifact (Squallwright tab only; the "Game ideas" tab was left out):
-https://claude.ai/artifact/HohLzNG3rVZumga9fhpRkq
+This is the written design after the casual redesign (D-032). It follows [vision-casual.md](vision-casual.md), and if the two ever disagree, the vision wins. The pre-redesign design is in git at the `pre-casual` tag. The original design board, with the animated key art and model sheets, is at https://claude.ai/artifact/HohLzNG3rVZumga9fhpRkq. Parts of that board are out of date now. The situations are in [situations.md](situations.md).
 
-The artifact has the animated key art, model sheets, tile specimens and the playable situations. This file has the written design. The situations are in [situations.md](situations.md).
+> Into the Breach's soul, with Heroes of the Storm's welcome. Three heroes aim the storm to keep the Drowned off the houses. A battle is a 3-minute puzzle you can't really fail. A run is a 25-minute evening.
 
-> Weather tactics in the Into the Breach mold. Three wrights hold back the Drowned by aiming the storm, while the valley's storm-glass falls with every house that's hit.
-
-**Tags:** Turn-based tactics · 5-minute battles · 40-minute runs · Thunderclap · WebGPU · browser · Daily storm via Stormwatch
+**Tags:** Turn-based tactics · 3-minute battles · 25-minute runs · portrait-first · Thunderclap · WebGPU · browser · Daily Squall via Stormwatch
 
 ---
 
@@ -15,213 +12,203 @@ The artifact has the animated key art, model sheets, tile specimens and the play
 
 | | |
 |---|---|
-| **Genre** | Turn-based tactics in the Into the Breach mold: every enemy move is shown before you act. |
-| **Board** | 8×8 isometric battles, landscape-first on phones. |
-| **Squad** | Three fixed wrights: Wren, Osric and Hesper. No unlocks for now. |
-| **Weather** | The Almanac shows next turn's weather, which resolves before the Drowned attack. |
-| **Friendly fire** | On from the start. The Grounded upgrade turns it off for your lightning. |
-| **Health** | The storm-glass: 7 marks for the whole run. Every house hit drops it one. |
-| **Run** | Three regions in any order, three battles and a boss each, then the Drowned Bay. |
+| **Genre** | Turn-based tactics in the Into the Breach mold: every enemy attack is shown before you act. |
+| **Board** | 8×8 isometric battles. Portrait phone is the layout we judge, and landscape still works. |
+| **Squad** | Three fixed wrights: Wren, Osric and Hesper. They start on sensible tiles, with no deploy step. |
+| **Weather** | The weather chip shows next turn's weather. It hits after your turn and before the Drowned attack. |
+| **Lightning** | Lightning never hurts wrights. It still hurts houses, so a careless bolt still costs. |
+| **Hearts** | 10 hearts for the whole run. Each house hit costs one. A win heals +2, and a win with no house hit heals +3. |
+| **Losing** | A lost battle offers **Try again** as often as you like, from that battle's start. The run ends only if you give up. |
+| **Run** | Three regions in any order, one battle and a boss each, then the Drowned Bay. 7 fights in about 25 minutes, saved between battles. |
 | **Engine** | Deterministic, seeded TypeScript rules engine, separate from rendering. |
 
 ---
 
 ## How a turn works
 
-- **You see everything.** Every attack, spawn and next turn's weather is shown before you act.
-- **Moving beats damage.** Push, pull, freeze and redirect. Enemies hit each other, fall, or get dragged into a chain.
-- **Hold the glass.** Houses feed the barometer, your health for the whole run. Kills don't.
-- **Weather is a third side.** Rain, gusts and frost hit everyone. Read the Almanac and it works for you.
+- **You see every attack.** Red badges and hatched tiles show where each Drowned will strike, and the weather chip shows what the storm does next.
+- **Position beats damage.** Push, zap and freeze. The Drowned hit each other, fall into chasms, and get dragged into chains.
+- **Guard the houses.** Hearts fall when houses are hit. Kills don't heal anything.
+- **Weather is a third side.** Rain, gusts and frost hit everyone. Read the chip and it works for you.
+- **No wrong moves.** Undo takes back anything this turn, step by step. **Restart turn** has no limit. **Hint** outlines a good next action whenever you want one.
 
 ### Turn order
 
-Weather resolves **before** enemies attack, so a forecast gust or freeze can break an attack you couldn't stop yourself.
+The weather hits **before** the Drowned attack, so a gust or a freeze can break an attack you couldn't stop yourself.
 
-1. **Telegraph:** the Drowned mark targets in orange
-2. **Almanac:** next weather posts its tiles
-3. **Your move:** each wright moves and acts once
-4. **Weather:** rain, gust, frost or squall *(the key step)*
-5. **The Drowned act:** bosses first, then the rest
-6. **Surface:** new Drowned rise where marked
+1. **Heads up:** the Drowned show their attacks with red badges.
+2. **Weather:** the chip shows what hits next and where.
+3. **Your turn:** each wright gets one move and one ability, in any order.
+4. **Weather:** rain, gust or frost (squall in the Bay) *(the key step)*.
+5. **The Drowned move:** bosses first, then the rest.
+6. **More Drowned:** new ones rise where marked.
 
-### The Almanac deck
+### The weather
 
 | Weather | What it does | Best play |
 |---|---|---|
-| Rain | Rows turn wet for 2 turns; wet ground conducts | Bolt a soaked crowd |
-| Gust | Every unbraced unit slides one tile | Line enemies up over a chasm |
-| Frost | Water freezes; anything standing in it is frozen | Pull enemies into the river first |
-| Squall | Lightning hits marked tiles for 2 | Shove enemies onto the marks |
-| Fog | Hides one spawn point, the only info you lose | Keep a wright in reserve |
-| Calm | Nothing, but the next card hits twice as wide | Set up for next turn |
+| Rain | Rows turn wet for 2 turns, and wet ground carries lightning | Bolt a soggy crowd |
+| Gust | Everything on the striped tiles slides one tile, except heavy ones | Line the Drowned up over a chasm |
+| Frost | Water freezes, and anything standing in it is frozen | Push the Drowned into the river first |
+| Squall (the Bay only) | Lightning hits the marked tiles and runs through water | Shove the Drowned onto the marks |
 
-### Tiles and collisions
+Fog and Calm are gone (D-032).
 
-- **Water, wet ground:** conduct lightning. Ground enemies pushed into water are mired for a turn.
-- **Ice:** walkable, slides units, and breaks chains, including your own.
-- **Chasm:** anything pushed in falls to the sea, except bosses and fliers.
-- **Bumps:** a pushed unit hitting anything deals 1 to both. A bump into a house hits the house. *(Superseded by "Osric's kills (osric9)" in DECISIONS.md: a bump deals 2 to a Drowned and 1 to a wright or a boss.)*
+### Tiles and bumps
+
+- **Water and wet ground** carry lightning.
+- **Ice** is walkable. It slides units and breaks chains.
+- **Chasms:** anything pushed in falls to the sea, except bosses and fliers.
+- **Bumps:** a pushed unit that hits something hurts both. A bump into a house hits the house.
 
 ### Playing on a phone
 
-A full 8×8 isometric board in portrait leaves tiles about 45 px wide and 22 tall, which is too small to tap reliably. The rules for mobile:
-
-- **Landscape first** on phones, with the storm-glass and Almanac docked at the sides. Portrait still works, with the HUD in slim strips above and below the board.
-- **Zoom around the action:** selecting a wright zooms to about 1.5× around it; pinch and drag work anywhere, and a tap on empty sea zooms back out.
-- **Forgiving taps:** a tap picks the nearest tile center, and units take priority over the tile they stand on.
-- **Two taps for everything:** the first tap previews, the second confirms, so a mis-tap never costs a move.
-- **Hold to see through:** holding anywhere fades units and houses so tiles behind them are visible.
-- **Icons over text on the board,** and every HUD control at least 44 px.
+- **Portrait first.** From top to bottom:
+  - hearts, the weather chip and pause
+  - the full-width board
+  - one help bubble
+  - three round hero buttons
+  - ability chips
+  - Undo, Hint and a gold End turn
+- **Forgiving taps.** A tap picks the nearest tile centre, and units take priority over the tile they stand on.
+- **Tap to preview, tap again to do it.** A mis-tap never costs a move, and Undo covers the rest.
+- **Ready glow.** Heroes who still have a move or an ability pulse softly.
+- **Icons over text,** and every control at least 44 px.
 
 ---
 
-## The last three wrights
+## The three wrights
 
-Each wright carries one glowing instrument and casts with a distinct pose.
+Each wright carries one bright instrument and has one job. Every wright ability deals +1 damage over the pre-casual numbers. The exact numbers are in `src/content/data/abilities.json`.
 
-### Wren Tallow: Stormcaller (color `#f2d98c`)
+### Wren Tallow: Stormcaller (yellow `#ffcf33`)
 
-The guild's last lightning-hand. Her copper rod was pulled from the Engine itself, which is why it never quite stops humming.
+The guild's last lightning-hand. Her copper rod came out of the Engine itself, which is why it never quite stops humming.
 
-- **Bolt:** strikes a tile up to 4 away in a line for 2. Chains through water and wet ground, and hits everyone on the chain.
-- **Upgrades:** Arc (chains jump a gap) · Grounded (wrights immune to her chains)
-- **Model notes:** copper rod from the Engine, crowned with charge · oilskin sou'wester with brass storm goggles · charge jar on her back, cabled to the rod · mustard oilskin coat, her color at a glance
+- **Bolt:** strikes a tile in a straight line. The bolt runs through water and wet ground and zaps every Drowned on the way. It never hurts your wrights.
 
-### Osric Vane: Galewright (color `#cfeee2`)
+### Osric Vane: Galewright (mint `#38d39f`)
 
-A sailmaker before the guild took him. Fights with a bellows-fan the size of a door and doesn't apologize for anything he pushes off a cliff.
+A sailmaker before the guild took him. He fights with a bellows-fan the size of a door, and he doesn't apologise for anything he pushes off a cliff.
 
-- **Gust · Draft:** push every unit in a 3-tile line one tile, or pull one unit a tile toward him. *(Superseded by squad8 and osric9: Gust hits the first unit for 1 before it pushes; Draft deals 1 to a Drowned before it pulls, a wright is pulled unhurt, and it reaches 2–4.)*
-- **Upgrades:** Squall (push two tiles) · Crosswind (also push to the sides)
-- **Model notes:** sailcloth fan in a brass ring that blurs to a disc when he casts · barrel chest and rope sash, the widest wright · scarf streams with the wind · rolled sleeves, anchor tattoo, sailmaker's apron
+- **Gust:** hits the first unit in a line, then pushes it. He has one ability now. Draft is gone (D-032).
 
-### Hesper Rime: Frostwarden (color `#a8e1ff`)
+### Hesper Rime: Frostwarden (ice `#5ab8ff`)
 
-Kept the fen lanterns until the fens froze over. Her cold slows the tide, and the tide has noticed.
+She kept the fen lanterns until the fens froze over. Her cold slows the tide, and the tide has noticed.
 
-- **Rime:** freeze a unit (skips its attack, can't be hurt) or turn water to ice (walkable, breaks chains). *(Superseded by "Every wright kills (squad8)" in DECISIONS.md: Rime reaches the first unit or water 1–3 tiles away in a line (1–4 since osric9), and a Drowned takes 2, then freezes. Frozen units slide when pushed.)*
-- **Upgrades:** Shatter (frozen enemies take +2) · Glacier (Rime covers two tiles) *(Superseded by squad8: shatter is baseline, and Splinter replaces the Shatter upgrade.)*
-- **Model notes:** crook and fen lantern, the highest light on the board · curled hood, the tallest silhouette · fur collar, veil and glowing eyes · layered slate-blue cloak with an icicle hem
+- **Rime:** hurts and freezes the first Drowned in a line, or turns water to ice. A frozen Drowned skips its attack. If you push it, it slides and shatters.
+
+Upgrades are picked after each win and last for the rest of the run (`upgrades.json`).
 
 ---
 
 ## The Drowned
 
-Bay-floor things the Engine stirred up. They telegraph every attack in signal orange, and they hurt each other as readily as they hurt you.
+Bay-floor things that the Engine stirred up. Every attack shows its red badge before you act, and they hurt each other as readily as they hurt you.
 
-| Enemy | Lore | Mechanics | Counter |
-|---|---|---|---|
-| **Brine beetle** | Scavengers wearing wreck-plate. They go for whatever is warm. | Hits one adjacent tile. 2 HP. | Push it so the hit lands on nothing. |
-| **Spitter** | Packs its sac with silt and lobs it over walls. | Lobs over units at a fixed tile. 2 HP. | Kill it; moving it won't change its aim. |
-| **Shellback** | An old one, grown into a hull. Braces like an anchor. | Can't be pushed, takes 1 less damage. 3 HP. | Freeze it, then shatter. |
-| **Siphon** | The Engine's lightning made them, and now they eat it. | Chains stop on it and feed it. 2 HP. | Gust it out of the water first. |
-| **Tidecaller** | Sings water up out of dry ground. | Floods a 2×2 each turn. 2 HP. | Its floods are your chain paths. |
-| **The Maelstrom** | The Engine's eye, still turning. | Acts first and pulls every adjacent unit into its mouth. 8 HP. | Let it eat its own. |
+| Enemy | What it does | Counter |
+|---|---|---|
+| **Brine beetle** | Attacks the tile next to it. | Push it, so the hit lands on nothing. |
+| **Spitter** | Spits at a fixed tile, over anything in the way. | Kill it. Pushing it won't move its aim. |
+| **Shellback** | Heavy, so pushes don't move it. Takes 1 less damage. | Freeze it, then shatter it. |
+| **Tidecaller** | Floods a patch of ground each turn. | Its floods are your lightning paths. |
+| **The Maelstrom** | Acts first and swallows everything next to it. | Let it eat its own. |
 
-Model-sheet reads: beetle (pincers, eye stalks) · spitter (bile sac and nozzle) · shellback (a hull with legs) · siphon (floats, glows when fed) · tidecaller (rises from its puddle) · Maelstrom (a toothed eye).
+Each region boss has **one** rule you can read, and it is tuned so a novice wins at least 90% of the time. Siphons and mire are out of play.
 
 ---
 
-## The valley under the glass
+## The valley
 
-The Lowmere is a valley of mill towns and reed fens that sits below the level of the bay. For three hundred years the Tidewall kept it dry, and every town kept a storm-glass in its square: a brass barometer taller than a house. When the glass falls, the sea is coming.
+The Lowmere is a valley of mill towns and reed fens that sits below the bay. For three hundred years the Tidewall kept it dry.
 
-The Wrights' Guild learned to write weather the way shipwrights build hulls. Eleven years ago they finished the Tempest Engine, built to hold every storm away from the valley at once. It worked. Then it cracked the Tidewall from underneath, and the bay began to turn.
+The Wrights' Guild learned to write weather the way shipwrights build hulls. Eleven years ago they finished the Tempest Engine, which was built to hold every storm away from the valley at once. It worked. Then it cracked the Tidewall from underneath, and the bay began to turn.
 
-Now the Drowned come up with every tide: bay-floor things wearing wreck-plate and barnacle, drawn to warm light. The guild is down to three wrights who can still read the Almanac. They can't stop the storm. They can only aim it.
+Now the Drowned come up with every tide. They are bay-floor things wearing wreck-plate and barnacle, and warm light draws them in. The guild is down to three wrights who can still read the sky. They can't stop the storm. They can only aim it.
 
-> **Where the run is heading.** The Maelstrom is the Tempest Engine's eye, still turning on the floor of the bay. To close it, the wrights have to break the only machine that lets them write weather at all.
-
-### Every rule has a reason
-
-| Rule | In-world reason |
-|---|---|
-| Barometer | The valley's storm-glass. Each house is a lit window, and every hit drops the glass. |
-| Forecast | The Almanac. Wrights read the sky one turn ahead, so you do too. |
-| Friendly fire | Weather doesn't pick sides. The guild's oldest rule. |
-| Calm rewind | Stillwater: the guild may rewrite one hour per storm, never more. |
-| Upgrades | Charge cores, pieces of the Engine that wash up after each battle. |
-| Daily Squall | The Stormwatch log. Every wright on the server faces the same storm that day. |
+> **Where the run is heading.** The Maelstrom is the Engine's eye, still turning on the floor of the bay. To close it, the wrights have to break the only machine that lets them write weather at all.
 
 ### The route
 
-Regions 1–3 can be played in any order, like Into the Breach's islands: three battles, then a region boss. The Bay is always last. **This week's prototype is the Reedwater plus the Maelstrom.**
+You can play regions 1 to 3 in any order: one battle, then the region boss. The Bay is always last.
 
-1. **Reedwater:** rivers, reed beds and rain. The first towns to flood. *Brine beetles, Spitters · boss: the Dredger, which digs new channels each turn.*
-2. **Gale Cliffs:** chasms and wind on the old sea wall. Everything that isn't braced moves. *Shellbacks · boss: the Anchor, a Shellback grown so huge it never moves, so you move everything else.*
-3. **Rime Fens:** ice and frost where the Frostwarden kept her lanterns. *Siphons, Tidecallers · boss: the Choir, Tidecallers linked into one flood.*
-4. **The Drowned Bay:** the Maelstrom, and the Engine turning underneath it. *Everything · final: the Maelstrom, then the Engine.*
+1. **Reedwater:** rivers, reed beds and rain. Brine beetles and Spitters. *Boss: the Dredger.*
+2. **Gale Cliffs:** chasms and wind on the old sea wall. Shellbacks. *Boss: the Anchor.*
+3. **Rime Fens:** ice and frost where Hesper kept her lanterns. Tidecallers. *Boss: the Choir.*
+4. **The Drowned Bay:** squalls, the Maelstrom, then the Engine.
+
+### Stars, not fail states
+
+Every won battle earns stars:
+
+| Stars | You get them for |
+|---|---|
+| ★ | winning |
+| ★★ | winning with at most 1 house hit |
+| ★★★ | winning with no house hit |
+
+The run screen and the Daily Squall share grid both show stars.
+
+A loss is warm and never blames the player. The panel says **So close!** and gives the cause in one line with a tip, for example: "The Drowned got 3 houses on turn 2. Tip: End turn warns you first." Then it offers **Try again**, which restarts the battle with the hearts you had at its start, as often as you like. **Give up the run** is there too. Retries send nothing to Stormwatch. Only the final outcome of a battle counts, and `run_ended` fires only when the run really ends.
 
 ### The first battle
 
-A first-timer's run opens on **Millrace**, the Reedwater map built to teach (D-023, D-030a). Its first turn threatens one house only (the mill); the other two beetles start in far corners. The tutorial's notes walk that battle, and it cannot end the run: lost, it says why and offers **Try this battle again** as often as it takes. Winning it once finishes the tutorial; "Replay the tutorial" appears on the title only after a player has met it.
+A first run opens on **Millrace**, the Reedwater map built to teach. Its first turn threatens one house only. The tutorial is at most five short lines:
 
-In any standard run, losing the **first battle** offers *Try this battle again* once per run (or *End the run*). The retry restarts that battle from its start: full glass, the same map and spawns. The offer is spent when it is shown, so quitting or reloading does not earn a second one. A retried battle reports only its final outcome to Stormwatch, and `run_ended` is sent only when the run really ends.
+1. Tap a hero.
+2. Tap a lit tile to move.
+3. Tap an ability, then a target.
+4. Red badges show where the Drowned strike, so guard the houses.
+5. Tap End turn.
 
-Every loss panel states its cause in one line, with the habit that prevents it: "3 houses were hit on turn 2. End turn shows the count before you commit." or "The last wright went down on turn 4. Each Drowned's mark shows who it will hit."
+It names Undo once and Hint once. Losing Millrace never ends the run. Winning it once finishes the tutorial. **How to play** is one screen of six icon rows, and you can open it from the title and from pause.
 
-### Story beats
+### Words
 
-1. The guild hall floods in the opening cutscene. The wrights escape with the Almanac and nothing else.
-2. Each region boss drops a charge core and a page from the guild's records. Read in order, the pages show the guild knew what the Engine was doing.
-3. In the Bay, the Maelstrom is beaten in two phases: first the eye, then the Engine itself as a board-wide hazard.
-4. Breaking the Engine ends the run. Wrights lose the ability to write weather, and the epilogue shows the valley rebuilding the wall by hand. The next run starts with the guild re-forming around the same three wrights.
+Use plain words in sentence case: **Weather** (not Almanac), **Hearts** (not storm-glass), **attack** (not telegraph). Names stay: wrights (called heroes in the tutorial and buttons), the Drowned, and the regions. The copy is short and warm. All of it lives in `src/content/data/text.json` and `src/ui/words.ts`.
 
 ---
 
-## Visual identity: slate, lamplight and storm
+## Look: Storm Carnival
 
-Every board is a small island of wet slate blocks sitting on a black sea, lit only by house lamps and lightning. It reads like Into the Breach at a glance, but the light sources tell the story.
+- **A bright twilight toy diorama:**
+  - saturated grass, warm block sides and red roofs
+  - a gradient sky instead of a black void
+  - the board fills the portrait screen
+- **Loud hero colours:** Wren yellow, Osric mint, Hesper ice. The Drowned stay murky teal and violet, so heroes and enemies never share a hue.
+- **Threat by shape and number.** Attack tiles are hatched, and a diamond badge shows the damage. It is colour-blind safe.
+- **Glow means act or react.** Glow and saturation go only on heroes, threats, houses and the one primary button. Scenery stays calmer than the actors. This replaces the old "three lights only" law.
+- **Chunky UI:**
+  - navy panels with a 14 px radius and 3 px outlines
+  - pressable buttons with a lip
+  - one gold primary button per screen
+  - a 14 px text floor and 44 to 56 px hero numerals
+- **Juice:**
+  - floating damage numbers
+  - "SUNK!" and "SAVED!" callouts
+  - a turn ribbon
+  - a selection hop
+  - stars and confetti on a win
 
-- **A diorama, not a map.** Isometric stone blocks with thick sides. Water sits lower than land, and chasms are gaps straight down to the sea.
-- **Three lights only.** Lamp for the houses you protect, charge for your lightning, signal for enemy threats. Rime blue for cold. Nothing else glows.
-- **Orange means incoming.** Signal orange is only ever an enemy hit on a tile. Weather shows as streaks and hatching, never a fill, so it can't hide a threat.
-
-### Palette
-
-| Name | Hex | Role |
-|---|---|---|
-| Deep sea | `#0c1819` | The ground everything sits on |
-| Slate | `#283536` | Block sides, UI panels |
-| Moss | `#56704f` | Land tops |
-| Tide | `#1c4e51` | Water; sits lower than land |
-| Bone | `#ddd2b3` | Drowned shells |
-| Whitewash | `#e6e0cf` | Houses |
-| Lamp | `#ffc56b` | Lit windows: what you protect |
-| Charge | `#fff1c2` | Your lightning and focus |
-| Signal | `#ff6a2b` | Enemy intent only |
-| Rime | `#a8e1ff` | Frost and the storm-glass |
-
-Supporting colors used in the prototype renderer: block side right `#1f2a2b`, block side left `#283536`, moss highlight `#6f8c64`, wet ground `#46624f`, ice `#c4e6f3`, Drowned body `#22302f`, Drowned eye glow `#86f5e8`, gale `#d3efe4`, roof `#46525c`, outline `#091213`.
-
-### Tiles
-
-| Tile | Role |
-|---|---|
-| Moss | Land |
-| River | Conducts |
-| Wet ground | Conducts for 2 turns |
-| Ice | Slides, breaks chains |
-| Rock | Blocks; bump 1 |
-| House | Lit: the glass holds |
-| House hit | The glass drops 1 |
-
-### Silhouette test
-
-Wrights are tall and vertical, each carrying one glowing instrument. The Drowned are low, wide and shelled. Both must stay readable as flat silhouettes.
+The palette tokens live in `src/game/palette.ts`.
 
 ### Type
 
-- **Big Shoulders Display:** titles, numbers, unit names. Condensed, like harbor signage. (e.g. "Glass 5 / 7")
-- **Instrument Sans:** body text, tooltips, the Almanac.
+- **Big Shoulders Display:** titles, numbers and unit names. Condensed, like harbour signage.
+- **Instrument Sans:** body text, tips and help bubbles.
 
 ---
 
 ## The engine
 
-> **Required.** The rules run on a high-performance, deterministic TypeScript engine, separate from rendering: a state plus an action gives a new state and a list of events, driven by a seed.
+> **Required.** The rules run on a high-performance, deterministic TypeScript engine, separate from rendering. A state plus an action gives a new state and a list of events, driven by a seed.
 
 - **Seeded:** the same seed always plays out the same way, so maps, storms and daily runs can be generated and replayed from a seed.
-- **Testable:** every rule is checked headless; the situations in [situations.md](situations.md) are its first test cases.
-- **Previews and undo for free:** run the engine on a copy of the state to preview a move, and keep past states to undo.
-- **Data-driven:** maps, enemies, abilities and the Almanac deck are JSON, not code.
+- **Testable:** every rule is checked headless. The situations in [situations.md](situations.md) are its first test cases.
+- **Previews, Undo and Hint come free:**
+  - Run the engine on a copy of the state to preview a move.
+  - Keep past states to undo.
+  - Ask the strong bot for a hint.
+- **Data-driven:** maps, enemies, abilities and the weather deck are JSON, not code.
+- **Checked by bots:** `pnpm balance` holds the targets. The novice bot finishes at least 90% of runs, and every boss falls to it at least 90% of the time.
