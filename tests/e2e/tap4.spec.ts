@@ -20,6 +20,7 @@ interface Probe {
   legal(): Action[];
   busy(): boolean;
   selection(): { unit: string | null; armed: Action | null };
+  history(): { action: Action }[];
   screenOf(x: number, y: number): { x: number; y: number };
   zoom(): number;
 }
@@ -232,10 +233,11 @@ for (const vp of VIEWPORTS) {
       expect(aim).not.toBeNull();
       await page.touchscreen.tap(aim!.tap.x, aim!.tap.y);
       await frames(page);
-      const armed = await page.evaluate(
-        () => (window as unknown as Win).__sw.battle!.selection().armed,
+      // taps2: the move commits on that one tap.
+      const last = await page.evaluate(
+        () => (window as unknown as Win).__sw.battle!.history().at(-1)?.action,
       );
-      expect(armed).toMatchObject({ type: 'move', unit: 'wren', x: aim!.m.x, y: aim!.m.y });
+      expect(last).toMatchObject({ type: 'move', unit: 'wren', x: aim!.m.x, y: aim!.m.y });
     });
   });
 }

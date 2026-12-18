@@ -121,7 +121,7 @@ async function playSituation1ByTouch(page: Page): Promise<void> {
   ] as const) {
     await tapTile(page, from[0], from[1]);
     expect((await probe(page, (p) => p.selection())).unit).toBe(unit);
-    await tapTile(page, to[0], to[1]);
+    // taps2: a move commits on one tap.
     await tapTile(page, to[0], to[1]);
     await idle(page);
   }
@@ -233,7 +233,7 @@ test.describe('phone, touch (844×390)', () => {
     await openBattle(page, 'situation=1');
     const before = units(await state(page));
     await tapTile(page, 3, 2);
-    await tapTile(page, 4, 1);
+    // taps2: one tap moves.
     await tapTile(page, 4, 1);
     await idle(page);
     expect(units(await state(page))).not.toBe(before);

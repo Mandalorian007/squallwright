@@ -125,26 +125,15 @@ test.describe('the command flow, by touch (844×390)', () => {
     await expect(cancel(page)).toBeVisible();
     await shot(page, 'input2/02-selected');
 
-    // Move: the first tap previews and puts up a Confirm button; nothing has happened yet.
+    // Move (taps2, critic-casual #7): one tap commits it, no Confirm. Undo is unlimited.
     await tapTile(page, 4, 1);
-    expect((await selection(page)).armed).toMatchObject({ type: 'move', unit: 'osric' });
-    expect(await history(page)).toEqual([]);
-    await expect(confirm(page)).toBeVisible();
-    await expectThumbSized(confirm(page));
-    await expectThumbSized(cancel(page));
-    await shot(page, 'input2/03-move-waiting');
-
-    // Cancel drops the waiting move and keeps the wright.
-    await tap(page, cancel(page));
-    expect(await selection(page)).toMatchObject({ unit: 'osric', armed: null });
-    await expect(confirm(page)).toBeHidden();
-
-    // Commit with the button.
-    await tapTile(page, 4, 1);
-    await tap(page, confirm(page));
     await idle(page);
+    expect(await history(page)).toEqual([{ type: 'move', unit: 'osric', x: 4, y: 1 }]);
     expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1 });
     expect((await selection(page)).unit).toBe('osric');
+    await expect(confirm(page)).toBeHidden();
+    await expectThumbSized(cancel(page));
+    await shot(page, 'input2/03-moved');
 
     // Undo (D-032: a step undo, it takes back the last action) takes the move back.
     await expect(undo(page)).toBeEnabled();
@@ -153,9 +142,8 @@ test.describe('the command flow, by touch (844×390)', () => {
     await idle(page);
     expect(await unit(page, 'osric')).toMatchObject({ x: 3, y: 2, moved: false });
 
-    // Commit with a second tap on the same tile (Osric is still the one chosen).
+    // And again, one tap (Osric is still the one chosen).
     expect((await selection(page)).unit).toBe('osric');
-    await tapTile(page, 4, 1);
     await tapTile(page, 4, 1);
     await idle(page);
     expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1 });
@@ -177,8 +165,11 @@ test.describe('the command flow, by touch (844×390)', () => {
     await tapTile(page, 2, 3);
     expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
     await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. You can undo it/);
+    // Confirm never takes Move's slot: Move is still there, where it was.
+    await expect(move(page)).toBeVisible();
     await shot(page, 'input2/05-target-waiting');
-    await tap(page, confirm(page));
+    // A second tap on the same target fires it.
+    await tapTile(page, 2, 3);
     await idle(page);
     expect((await history(page)).at(-1)).toMatchObject({ type: 'ability', ability: 'bolt' });
     // A spent wright looks spent.
@@ -196,28 +187,23 @@ test.describe('the command flow, by touch (844×390)', () => {
     expect(await probe(page, (p) => p.mismatches())).toEqual([]);
   });
 
-  test('ux10: an ability tapped while a move waits commits the move and aims from there', async ({
+  test('taps2: a move commits on one tap, and an ability aims from the new tile', async ({
     page,
   }) => {
     await openBattle(page, 'situation=1');
     await tapTile(page, 3, 2);
     await tapTile(page, 4, 1);
-    expect((await selection(page)).armed).toMatchObject({ type: 'move', unit: 'osric' });
-    // An ability with a target from the new tile reads "After this move: ready".
-    const ready = page.locator('button.sw-abtn', { hasText: 'After this move: ready' }).first();
+    await idle(page);
+    // One tap: the move is made at once (Undo takes it back), and nothing waits for Confirm.
+    expect(await history(page)).toEqual([{ type: 'move', unit: 'osric', x: 4, y: 1 }]);
+    expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1, moved: true });
+    expect(await selection(page)).toMatchObject({ unit: 'osric', armed: null });
+    await expect(confirm(page)).toBeHidden();
+    const ready = page.locator('button.sw-abtn:not([disabled])').first();
     await expect(ready).toBeVisible();
     const name = (await ready.locator('.sw-abtn__name').textContent())!.trim();
     await tap(page, ready);
-    await idle(page);
-    // Into the Breach: the move is made, not thrown away, and the ability aims from there.
-    expect(await history(page)).toEqual([{ type: 'move', unit: 'osric', x: 4, y: 1 }]);
-    expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1, moved: true });
-    expect(await selection(page)).toMatchObject({
-      unit: 'osric',
-      ability: name.toLowerCase(),
-      armed: null,
-    });
-    await expect(ready).toHaveCount(0);
+    expect(await selection(page)).toMatchObject({ unit: 'osric', ability: name.toLowerCase() });
     await shot(page, 'input2/ux10-move-then-aim');
     // Its targets are read from the new tile: every one is legal now.
     const legal = await probe(page, (p) =>
@@ -456,16 +442,13 @@ for (const [w, h] of [
       await expect(helpLine(page)).toContainText("Osric can't walk there");
       await shot(page, `input3/${w}x${h}-03-cannot-walk`);
 
-      // Move: the first tap previews, and Confirm takes Move's place without squeezing the rest.
+      // Move: one tap commits it (taps2); no Confirm comes up.
       await tapTile(page, 4, 1);
-      expect((await selection(page)).armed).toMatchObject({ type: 'move', unit: 'osric' });
-      await expect(confirm(page)).toBeVisible();
-      await expect(move(page)).toBeHidden();
-      await expectCommandRow(page);
-      await shot(page, `input3/${w}x${h}-04-move-waiting`);
-      await tap(page, confirm(page));
       await idle(page);
       expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1 });
+      await expect(confirm(page)).toBeHidden();
+      await expectCommandRow(page);
+      await shot(page, `input3/${w}x${h}-04-moved`);
       await expectThumbSized(undo(page));
       await expect(undo(page)).toBeEnabled();
 
@@ -475,9 +458,17 @@ for (const [w, h] of [
       await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');
       await expect(helpLine(page)).toContainText('Aiming Bolt');
       await expectCommandRow(page);
+      const moveAt = await move(page).boundingBox();
       await tapTile(page, 2, 3);
       expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
       await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. You can undo it/);
+      // Confirm never takes Move's slot (critic-casual #7): Move holds its place.
+      await expect(move(page)).toBeVisible();
+      expect(await move(page).boundingBox()).toEqual(moveAt);
+      const confirmAt = await confirm(page).boundingBox();
+      expect(confirmAt!.x, 'Confirm is not where Move is').toBeGreaterThanOrEqual(
+        moveAt!.x + moveAt!.width,
+      );
       await expectCommandRow(page);
       await shot(page, `input3/${w}x${h}-05-target-waiting`);
       await tap(page, confirm(page));
@@ -571,7 +562,6 @@ for (const [w, h] of [
       // Osric after his move: Move is spent (and Gust may have nothing to push).
       await tapTile(page, 3, 2);
       await tapTile(page, 4, 1);
-      await tap(page, confirm(page));
       await idle(page);
       expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1, moved: true });
       await expect(move(page)).toBeDisabled();

@@ -239,7 +239,7 @@ test.describe('previews on the pips (844×390)', () => {
       ],
     ] as const) {
       await tapTile(page, from[0], from[1]);
-      await tapTile(page, to[0], to[1]);
+      // taps2: one tap moves.
       await tapTile(page, to[0], to[1]);
       await idle(page);
     }
