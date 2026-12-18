@@ -42,7 +42,8 @@ uxa11y (docs/research/uxa11y-polish5.md) #7/#26, #8/#27, #10/#29, #16, #19, #20,
   - Carnival background: sun glow, clouds and a warm bottom.
   - At full hearts the heal chip reads "+N hearts healed: full again!".
 - **Header glyphs (uxa11y #29):** the pips and core diamond are removed from the run strip. Only
-  the hearts meter is left, labelled "Hearts".
+  the hearts meter is left. It is labelled "Hearts" in landscape; in portrait the hearts and
+  "10/10" stand alone.
 - **Title (critic4 #13, uxa11y #22/#23/#24):**
   - Portrait: the block sits in the upper third, so the heroes on the island show under the
     buttons at 390 and 360.
@@ -51,7 +52,8 @@ uxa11y (docs/research/uxa11y-polish5.md) #7/#26, #8/#27, #10/#29, #16, #19, #20,
   - "Link Discord" is a solid blurple secondary button and no longer looks disabled.
 - **Map weather (critic4 #14):** the "×N" text is replaced by chips (icon and name, most common
   first and outlined in gold) and a sentence: "Mostly Rain, with some Wind and Frost." /
-  "Rain every turn." (`weatherLine` in flow.ts).
+  "Rain every turn." (`weatherLine` in flow.ts). On short landscape screens (height 400 px or
+  less) the chips and sentence are more compact, so the Bay fits at 667x375.
 - **Refusal copy (critic4 #19):** "Try a glowing tile."
 - **Test-guard tweak (src/game/dev.ts `textOverflows`):** elements inside `.sw-party` are skipped,
   because confetti pieces start off screen.
@@ -106,8 +108,9 @@ if (won && (s.run.stage === 'reward' || (s.run.stage === 'won' && s.run.mode ===
     bossReward, upgrade, chooseRegion and bay;
   - `pnpm check`, including all 1037 unit tests;
   - `pnpm build`;
-  - the e2e specs discord (31/31), run-flow, runwire, buttons, title, daily-play and a11y (see
-    hand-back).
+  - the full e2e suite after `git merge main`: 246 of 247 passed. The one failure was onboard1, a
+    WebGPU scissor-rect race on resize in render code, not in this lane; it passed when rerun
+    alone.
 - **Assumed:**
   - The final-win flow through a real battle was checked by unit and e2e (runwire), not by
     playing it on a phone.
