@@ -59,12 +59,12 @@ const CSS = `
 .sw-bdg { position: absolute; left: 0; top: 0; will-change: transform; display: flex; align-items: center;
   justify-content: center; font: 800 15px/1 system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap; }
 .sw-bdg[hidden] { display: none; }
-.sw-bdg--threat { width: 26px; height: 26px; }
+.sw-bdg--threat { width: 23px; height: 23px; }
 .sw-bdg--threat::before { content: ''; position: absolute; inset: 3px; transform: rotate(45deg); border-radius: 4px;
   background: repeating-linear-gradient(45deg, #ff6a3d 0 4px, #c8361a 4px 7px); border: 2.5px solid #1a0d14;
   box-shadow: 0 2px 0 #1a0d14; }
-.sw-bdg--threat span { position: relative; color: #fff; font-size: 15px; text-shadow: 0 1px 0 #1a0d14, 0 0 3px #1a0d14; }
-.sw-bdg--done { width: 18px; height: 18px; border-radius: 50%; background: #e8e2cf; color: #0f1830;
+.sw-bdg--threat span { position: relative; color: #fff; font-size: 14px; text-shadow: 0 1px 0 #1a0d14, 0 0 3px #1a0d14; }
+.sw-bdg--done { width: 16px; height: 16px; border-radius: 50%; background: #e8e2cf; color: #0f1830;
   border: 2px solid #0f1830; box-sizing: border-box; font: 900 11px/1 system-ui, sans-serif;
   box-shadow: 0 2px 0 #0f1830; }
 .sw-bdg--threat.sw-bdg--mini { width: 18px; height: 18px; }
