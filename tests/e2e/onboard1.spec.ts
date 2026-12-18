@@ -96,7 +96,8 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
   await expect(retry).toHaveText('Try again');
   await expect(page.getByTestId('result-end-run')).toHaveCount(0);
   const panel = page.locator('body');
-  await expect(page.locator('.sw-panel')).toContainText('So close!');
+  // refine3 #10: "So close!" only for a real near miss; a lost-by-waiting battle usually isn't.
+  await expect(page.locator('.sw-panel')).toContainText(/So close!|The Drowned held the shore/);
   await expect(panel).toContainText(
     /(\d+ house hits? on turn \d+ took your last hearts|The hearts ran out on turn \d+)\. Tip: End turn warns you first/,
   );

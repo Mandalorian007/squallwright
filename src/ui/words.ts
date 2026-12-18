@@ -384,8 +384,13 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
   }
 }
 
-export function turnLabel(b: Pick<BattleState, 'turn' | 'turnLimit'>): string {
-  return b.turnLimit > 0 ? `Turn ${b.turn} of ${b.turnLimit}` : `Turn ${b.turn}`;
+export function turnLabel(
+  b: Pick<BattleState, 'turn' | 'turnLimit'> & Partial<Pick<BattleState, 'kind'>>,
+): string {
+  if (b.turnLimit > 0) return `Turn ${b.turn} of ${b.turnLimit}`;
+  // A boss has no turn limit: the slot names the fight instead (refine3 #10, critic2: "1 / no
+  // rush" read as odd copy in a Turn slot). "Turn 3 · Boss".
+  return b.kind === 'boss' ? `Turn ${b.turn} · ${BOSS_TURN_WORDS}` : `Turn ${b.turn}`;
 }
 
 export function ordinal(n: number): string {
@@ -749,6 +754,7 @@ export function resultWords(
   outcome: 'won' | 'lost',
   reason: string,
   region?: string | null,
+  near = true,
 ): { title: string; note: string } {
   if (outcome === 'won') {
     if (reason === 'bossDefeated') {
@@ -767,11 +773,32 @@ export function resultWords(
       return { title: 'Shore cleared!', note: 'Every Drowned is sunk. Nice work.' };
     return { title: 'You held on!', note: 'The tide goes out. For now.' };
   }
-  // A loss never blames (D-032): "So close!", then what happened and a way back in. The note is
-  // the cause (D-030b, `lossCause`); these are its stand-ins when the battle is not known.
-  if (reason === 'wrightsDown')
-    return { title: 'So close!', note: 'All three heroes are down. Try again?' };
-  return { title: 'So close!', note: 'You ran out of hearts. Try again?' };
+  // A loss never blames (D-032): "So close!" only for a real near miss (refine3 #10, critic2:
+  // it read wrong after nine turns of doing nothing), else plainly that the Drowned held. Then
+  // what happened and a way back in. The note is the cause (D-030b, `lossCause`); these are its
+  // stand-ins when the battle is not known.
+  const title = near ? 'So close!' : LOST_TITLE;
+  if (reason === 'wrightsDown') return { title, note: 'All three heroes are down. Try again?' };
+  return { title, note: 'You ran out of hearts. Try again?' };
+}
+
+/** A loss that was not a near miss (refine3 #10). */
+export const LOST_TITLE = 'The Drowned held the shore. Try again?';
+
+/**
+ * Was this loss a real near miss (refine3 #10)? The foe was nearly beaten: a boss down to its last
+ * quarter of health (2 or less counts too), or a battle lost on its last turn, or with a single
+ * Drowned of 2 health or less left on the board. Anything else gets the plain title.
+ */
+export function nearMiss(b: Pick<BattleState, 'kind' | 'turn' | 'turnLimit' | 'units'>): boolean {
+  const foes = b.units.filter((u) => u.side === 'drowned' && u.hp > 0);
+  if (b.kind === 'boss') {
+    const boss = foes.find((u) => isBossDef(u.def));
+    if (!boss) return true;
+    return boss.hp <= Math.max(2, Math.ceil(boss.maxHp / 4));
+  }
+  if (b.turnLimit > 0 && b.turn >= b.turnLimit) return true;
+  return foes.length === 0 || (foes.length === 1 && (foes[0]?.hp ?? 0) <= 2);
 }
 
 /**
@@ -814,8 +841,8 @@ export const UNDO_WORDS = {
   restartTip: 'Put everything back to the start of this turn.',
 } as const;
 
-/** Under a boss battle's bare turn number (no turn limit): friendly, never "no limit". */
-export const BOSS_TURN_WORDS = 'no rush';
+/** Beside a boss battle's bare turn number (no turn limit): "Turn 3 · Boss" (refine3 #10). */
+export const BOSS_TURN_WORDS = 'Boss';
 
 /** Hearts (the code's glass, D-032): the run's health. */
 export function heartsWords(hearts: number, max: number): string {
@@ -864,7 +891,12 @@ export function resultPanel(
   mended: number,
   loss: { lastHits?: number; retry?: RetryOffer } = {},
 ): ResultPanel {
-  const base = resultWords(outcome, reason, b.kind === 'boss' ? b.regionId : null);
+  const base = resultWords(
+    outcome,
+    reason,
+    b.kind === 'boss' ? b.regionId : null,
+    outcome === 'lost' ? nearMiss(b) : true,
+  );
   // D-030b: a loss says what lost it, in one line.
   const words =
     outcome === 'lost' && loss.lastHits !== undefined

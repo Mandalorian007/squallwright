@@ -55,7 +55,7 @@ describe('readPreview', () => {
       false,
       { what: 'bolt', before: prev([hit()], 1), after: prev([], 0) },
     );
-    expect(r.text).toBe('After this bolt: houses hit 1 → 0');
+    expect(r.text).toBe('After this bolt, if you end turn: houses hit 1 → 0');
     expect(r.text).not.toMatch(/kills|hurts|move/i);
     expect(r.warn).toBe(false);
   });
@@ -64,7 +64,7 @@ describe('readPreview', () => {
     const won = readPreview(prev([{ type: 'battleWon', reason: 'survived' } as GameEvent]), false, {
       what: 'bolt',
     });
-    expect(won.text).toBe('After this bolt: the battle is won');
+    expect(won.text).toBe('After this bolt, if you end turn: the battle is won');
   });
 
   it('a boss win names the boss, as a cleared shore says so (polish11)', () => {
@@ -101,14 +101,14 @@ describe('readPreview', () => {
       ),
       true,
     );
-    expect(r.text).toBe('If you end now: 1 house hit');
+    expect(r.text).toBe('If you end turn now: 1 house hit');
     expect(r.warn).toBe(true);
     expect(r.parts[0]?.tone).toBe('bad');
   });
 
   it('a safe forecast is calm', () => {
     const r = readPreview(prev([]), true);
-    expect(r.text).toBe('If you end now: houses safe');
+    expect(r.text).toBe('If you end turn now: houses safe');
     expect(r.warn).toBe(false);
   });
 
@@ -126,8 +126,8 @@ describe('readPreview', () => {
         before: prev([hit(), hit()], 2),
         after: prev([], 0),
       });
-      expect(r.text).toBe('After this bolt: houses hit 2 → 0');
-      expect(r.lead).toBe('After this bolt:');
+      expect(r.text).toBe('After this bolt, if you end turn: houses hit 2 → 0');
+      expect(r.lead).toBe('After this bolt, if you end turn:');
       expect(r.parts.at(-1)?.tone).toBe('good');
       // Never "houses safe" beside a forecast that says houses will be hit.
       expect(r.text).not.toMatch(/houses safe/);
@@ -138,7 +138,7 @@ describe('readPreview', () => {
         before: prev([hit()], 1),
         after: prev([hit()], 1),
       });
-      expect(r.text).toBe('After this gust: still 1 house hit');
+      expect(r.text).toBe('After this gust, if you end turn: still 1 house hit');
       expect(r.parts.at(-1)?.tone).toBe('bad');
     });
     it('names a worse forecast and a lost battle', () => {
@@ -147,7 +147,7 @@ describe('readPreview', () => {
         before: prev([], 0),
         after: prev([hit()], 1),
       });
-      expect(worse.text).toBe('After this move: houses hit 0 → 1');
+      expect(worse.text).toBe('After this move, if you end turn: houses hit 0 → 1');
       const lost = readPreview(kill, false, {
         what: 'move',
         before: prev([], 0),
@@ -160,7 +160,7 @@ describe('readPreview', () => {
     it('says houses safe when both are calm, and nothing when a forecast is missing', () => {
       expect(
         readPreview(kill, false, { what: 'bolt', before: prev([]), after: prev([]) }).text,
-      ).toBe('After this bolt: houses safe');
+      ).toBe('After this bolt, if you end turn: houses safe');
       const none = readPreview(kill, false, { what: 'bolt', before: prev([hit()], 1) });
       expect(none.text).toBe('');
       expect(none.lead).toBeNull();
@@ -171,7 +171,7 @@ describe('readPreview', () => {
 describe('the end-turn forecast counts Drowned the weather hurts (qa 13)', () => {
   it('a Drowned that only bumped still counts as hurt in the end-turn forecast', () => {
     const r = readPreview(prev([{ ...dmg('B1', 1), source: 'bump' } as GameEvent]), true);
-    expect(r.text).toBe('If you end now: houses safe · 1 Drowned hurt');
+    expect(r.text).toBe('If you end turn now: houses safe · 1 Drowned hurt');
   });
 });
 
@@ -205,7 +205,7 @@ describe('end-turn harm to the wrights in an action readout (qa 3)', () => {
       before: prev([hit(), hit()], 2),
       after: prev([hit(), dmg('hesper', 1)], 1),
     });
-    expect(r.text).toBe('After this move: houses hit 2 → 1 · Hesper takes 1');
+    expect(r.text).toBe('After this move, if you end turn: houses hit 2 → 1 · Hesper takes 1');
   });
 });
 
@@ -248,7 +248,7 @@ describe('the real rules on the-eye', () => {
     const a: Action = { type: 'move', unit: 'wren', x: 2, y: 3 };
     expect(rules.legalActions(s)).toContainEqual(a);
     const { r, after, done } = read(s, a, 'move');
-    expect(r.text).toBe('After this move: houses safe · Wren down');
+    expect(r.text).toBe('After this move, if you end turn: houses safe · Wren down');
     expect(r.parts.at(-1)?.tone).toBe('bad');
     expect(after.events.some((e) => e.type === 'wrightDown' && e.unit === 'wren')).toBe(true);
     expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'wren')).toBe(true);
@@ -257,7 +257,7 @@ describe('the real rules on the-eye', () => {
   it('a move that stays clear of the ring adds nothing', () => {
     const s = eye();
     const { r } = read(s, { type: 'move', unit: 'wren', x: 0, y: 4 }, 'move');
-    expect(r.text).toBe('After this move: houses safe');
+    expect(r.text).toBe('After this move, if you end turn: houses safe');
   });
 });
 
@@ -406,7 +406,7 @@ describe("the action's own harm to a wright (ux10)", () => {
       before: prev([]),
       after: prev([dmg('wren', 2)]),
     });
-    expect(r.text).toBe('After this bolt: houses safe · Wren takes 3');
+    expect(r.text).toBe('After this bolt, if you end turn: houses safe · Wren takes 3');
     const won = readPreview(
       prev([dmg('osric', 1), { type: 'battleWon', reason: 'shoreCleared' } as GameEvent]),
       false,

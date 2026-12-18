@@ -1,14 +1,14 @@
 /**
- * A boss battle's turn box (osric9, critic P3): "Turn 4" with "no limit" under it stays inside
- * its HUD box at the phone viewports and on desktop. Runs in the dev scene `?scene=hud`, with the
- * battle's turn limit set to 0 (as a boss battle's is).
+ * A boss battle's turn box (osric9, critic P3; refine3 #10): "Turn 14 · Boss" on one line stays
+ * inside its HUD box at the phone viewports and on desktop. Runs in the dev scene `?scene=hud`,
+ * with the battle's turn limit set to 0 and its kind 'boss' (as a boss battle's are).
  */
 import { expect, test } from './fixtures';
 import { boot, DEV_URL, frames, shot } from './helpers';
 
 type Win = {
   __swHud: {
-    state(): { battle: { turn: number; turnLimit: number } };
+    state(): { battle: { turn: number; turnLimit: number; kind: string } };
     select(id: string | null): void;
   };
   __swOverflows(): unknown[];
@@ -29,13 +29,14 @@ for (const [width, height] of VIEWPORTS) {
   test.describe(`boss turn box at ${width}×${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
 
-    test('"no rush" fits inside the turn box', async ({ page }) => {
+    test('"Turn 14 · Boss" fits inside the turn box', async ({ page }) => {
       await boot(page, `${DEV_URL}?scene=hud`);
       await page.evaluate(() => {
         const w = window as unknown as Win;
         const b = w.__swHud.state().battle;
         b.turnLimit = 0;
         b.turn = 14;
+        b.kind = 'boss';
         w.__swHud.select(null);
       });
       await frames(page);
@@ -49,21 +50,19 @@ for (const [width, height] of VIEWPORTS) {
         return {
           box: box('.sw-turn'),
           text: box('.sw-turn__text'),
-          sub: box('.sw-turn__sub'),
           num: box('.sw-turn__num'),
           btns: box('.sw-turn__btns'),
         };
       });
       const what = JSON.stringify(rects);
-      expect(rects.sub, what).not.toBeNull();
+      expect(rects.num, what).not.toBeNull();
+      expect(await page.locator('.sw-turn__num').textContent()).toBe('14 · Boss');
       const inside = (a: R | null, o: R | null) =>
         !!a && !!o && a.l >= o.l - 0.5 && a.t >= o.t - 0.5 && a.r <= o.r + 0.5 && a.b <= o.b + 0.5;
-      expect(inside(rects.sub, rects.box), what).toBe(true);
       expect(inside(rects.num, rects.box), what).toBe(true);
       // The words never run under the mute and pause buttons.
       const clear = (a: R | null, o: R | null) =>
         !a || !o || a.r <= o.l + 0.5 || o.r <= a.l + 0.5 || a.b <= o.t + 0.5 || o.b <= a.t + 0.5;
-      expect(clear(rects.sub, rects.btns), what).toBe(true);
       expect(clear(rects.num, rects.btns), what).toBe(true);
       expect(await page.evaluate(() => (window as unknown as Win).__swOverflows())).toEqual([]);
       await shot(page, `boss-turn/${width}x${height}`);

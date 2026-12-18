@@ -3,7 +3,7 @@ import { loadContent, setupForMap } from '../content';
 import { createRules } from '../rules';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
-import { outcomeWords } from './outcome';
+import { outcomeChips, outcomeWords } from './outcome';
 import { battleOf } from './testing';
 
 const rules = createRules(loadContent());
@@ -179,5 +179,45 @@ describe('outcomeWords', () => {
       y: 3,
     });
     expect(outcomeWords(b, p.events)).toMatch(/^Breaks the Maelstrom · wakes the Engine/);
+  });
+});
+
+describe('outcomeChips (refine3 #8)', () => {
+  it('turns every ability preview into 1 to max icon-and-number chips, kills matching the events', () => {
+    for (const sit of SITUATIONS) {
+      const state: GameState = { version: 1, run: null, battle: battleOf(sit) };
+      const b = state.battle;
+      if (!b) continue;
+      for (const a of rules.legalActions(state)) {
+        if (a.type !== 'ability') continue;
+        const p = rules.previewAction(state, a);
+        const all = outcomeChips(b, p.events, 9);
+        const two = outcomeChips(b, p.events, 2);
+        expect(all.length).toBeGreaterThan(0);
+        expect(two.length).toBeLessThanOrEqual(2);
+        expect(two).toEqual(all.slice(0, 2));
+        for (const c of all) expect(c.text.length).toBeLessThanOrEqual(9);
+        const kills = new Set(
+          p.events
+            .filter(
+              (e) =>
+                (e.type === 'death' || e.type === 'eaten') &&
+                b.units.find((u) => u.id === e.unit)?.side !== 'wright',
+            )
+            .map((e) => (e as { unit: string }).unit),
+        ).size;
+        const skull = all.find((c) => c.kind === 'kills');
+        expect(skull ? Number(skull.text) : 0).toBe(kills);
+      }
+    }
+  });
+
+  it('says No effect for nothing, and puts a house hit first', () => {
+    const b = battleOf(SITUATIONS[0]!);
+    expect(outcomeChips(b, [])).toEqual([
+      { icon: null, text: 'No effect', tone: 'plain', kind: 'none' },
+    ]);
+    const ev = [{ type: 'houseHit' } as unknown as GameEvent];
+    expect(outcomeChips(b, ev)[0]).toMatchObject({ icon: 'house', text: '−1', tone: 'bad' });
   });
 });

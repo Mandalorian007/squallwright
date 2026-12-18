@@ -6,7 +6,7 @@ import { loadContent, setupForMap } from '../content';
 import { hintPlan } from '../game/controller/assist';
 import { createRules, GLASS_MAX } from '../rules';
 import type { Action, GameState } from '../rules/types';
-import { describeHint } from '../ui/hint';
+import { costWords, describeHint } from '../ui/hint';
 import { aimLine, canStillAct, nearestTarget } from './battle-model';
 
 const content = loadContent();
@@ -79,5 +79,23 @@ describe('describeHint', () => {
         s = rules.applyAction(s, end).state;
       }
     }
+  });
+});
+
+describe('costWords (refine3 #8: the hint says what a step costs)', () => {
+  it('names each paying hero, and says nothing for a free or older plan', () => {
+    expect(costWords({})).toBe('');
+    expect(costWords({ cost: [] })).toBe('');
+    expect(costWords({ cost: null })).toBe('');
+    expect(costWords({ cost: [{ unit: 'osric', damage: 2 }] })).toBe(' Osric takes 2.');
+    expect(
+      costWords({
+        cost: [
+          { unit: 'wren', damage: 1 },
+          { unit: 'hesper', damage: 0 },
+          { unit: 'osric', damage: 3 },
+        ],
+      }),
+    ).toBe(' Wren takes 1 and Osric takes 3.');
   });
 });

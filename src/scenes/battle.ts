@@ -70,6 +70,7 @@ import {
 } from '../game/tutorial';
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { celebrate, rainOut } from '../render/floaters';
+import { GROUNDED_REACH } from '../rules/abilities';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { AbilityId, Action, GameEvent, GameState, Preview } from '../rules/types';
@@ -370,10 +371,16 @@ export function createBattleScene(
   const save: RunSave | null =
     situation || opts.bot || daily || opts.noSave ? null : DEPS.openSave();
   const words = (content as Partial<ContentPack>).text;
-  /** An ability's reach as content gives it (the dim lane under its targets, rime1). */
+  /**
+   * An ability's reach as played now (the dim lane under its targets, rime1; the aim line): content
+   * plus Long reach on Bolt (refine3 #8, hud3 hook: critic2 saw "1-4 tiles" with 6 lit).
+   */
   const rangeOf = (a: AbilityId) => {
     const d = content.abilities[a];
-    return d ? { min: d.minRange, max: d.maxRange } : null;
+    if (!d) return null;
+    const reach =
+      a === 'bolt' && state().battle?.upgrades.includes('grounded') ? GROUNDED_REACH : 0;
+    return { min: d.minRange, max: d.maxRange + reach };
   };
 
   function freshState(): GameState {

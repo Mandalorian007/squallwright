@@ -407,8 +407,9 @@ for (const [w, h] of [
     test('select, move, aim, commit and end the turn', async ({ page }) => {
       await openBattle(page, 'situation=1');
       await expect(helpLine(page)).toContainText('a hero to pick them');
-      // Nobody is picked: the command row says what it is for, and the first card is pointed at.
-      await expect(page.locator('.sw-abil__hint')).toBeVisible();
+      // Nobody is picked: the coach line says what to do and the first card is pointed at. One
+      // help line at a time (refine3 #10): the command row's own hint waits while the coach talks.
+      await expect(page.locator('.sw-abil__hint')).toBeHidden();
       await expect(card(page, 'Wren')).toHaveAttribute('data-next', '');
       await expectThumbSized(endTurn(page));
       await shot(page, `input3/${w}x${h}-01-idle`);

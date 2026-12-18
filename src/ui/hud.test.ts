@@ -12,6 +12,7 @@ import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
 import { firstRunBattle } from '../scenes/flow';
 import {
+  abilityStat,
   aimedShort,
   bannerSeconds,
   clickWord,
@@ -21,6 +22,8 @@ import {
   type HudExtra,
   type HudLayer,
   type HudPart,
+  liveAbilityWords,
+  liveRange,
   whyNothing,
 } from './hud';
 import { battleOf } from './testing';
@@ -423,7 +426,7 @@ describe('HUD', () => {
     hud.showPreview(p);
     // Numbers hold to their words with non-breaking spaces (polish11): read them as spaces.
     const line = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ');
-    expect(line).toMatch(/^After this \w+:/);
+    expect(line).toMatch(/^After this \w+, if you end turn:/);
     const before = fc.summary.housesHit;
     const after = rules.forecastTurn(p.state).summary.housesHit;
     if (before !== after) expect(line).toContain(`${before} → ${after}`);
@@ -439,7 +442,7 @@ describe('HUD', () => {
     hud.setForecast(fc);
     const fcEl = () => q('.sw-end__fc') as HTMLElement | null;
     const fcLine = () => (fcEl()?.hidden ? '' : (fcEl()?.textContent ?? ''));
-    expect(fcLine()).toMatch(/^If you end now:/);
+    expect(fcLine()).toMatch(/^If you end turn now:/);
     const act = rules
       .legalActions(state)
       .find((a) => a.type === 'ability' && rules.previewAction(state, a).summary.kills > 0);
@@ -452,11 +455,11 @@ describe('HUD', () => {
     const after = rules.forecastTurn(p.state).summary.housesHit;
     // Numbers hold to their words with non-breaking spaces (polish11): read them as spaces.
     const line = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ');
-    expect(line).toMatch(/^After this \w+:/);
+    expect(line).toMatch(/^After this \w+, if you end turn:/);
     if (after === 0 && fc.summary.housesHit === 0) expect(line).toContain('houses safe');
     // Let go of the preview and the standing forecast is back.
     hud.showPreview(null);
-    expect(fcLine()).toMatch(/^If you end now:/);
+    expect(fcLine()).toMatch(/^If you end turn now:/);
   });
 
   it('a switched-off Undo or Restart turn answers a tap with the reason', () => {
@@ -597,7 +600,9 @@ describe('HUD', () => {
 
   it('shows the loss panel the same way', () => {
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
-    expect(document.body.textContent).toContain('So close!');
+    // refine3 #10: turn 4 of 5 with the Drowned standing is no near miss.
+    expect(document.body.textContent).toContain('The Drowned held the shore. Try again?');
+    expect(document.body.textContent).not.toContain('So close!');
     expect(byText('Continue')).toBeTruthy();
   });
 
@@ -766,15 +771,14 @@ describe('HUD', () => {
     expect(byText('End turn')?.hasAttribute('data-hl')).toBe(true);
   });
 
-  it('a battle with no turn limit says so beside its bare turn number', () => {
-    const sub = () => q('.sw-turn__sub');
-    expect(sub()?.hidden).toBe(true);
+  it('a boss battle reads "Turn N · Boss" on one line (refine3 #10)', () => {
+    expect(q('.sw-turn__sub')).toBeNull();
     const b = state.battle;
     if (!b) throw new Error('no battle');
     b.turnLimit = 0;
+    b.kind = 'boss';
     hud.sync(state);
-    expect(sub()?.hidden).toBe(false);
-    expect(q('.sw-turn')?.textContent).toMatch(/Turn \d+no rush/);
+    expect(q('.sw-turn')?.textContent).toMatch(/^Turn\s*\d+ · Boss$/);
   });
 
   it('the restart button says Restart turn, never an old name (D-032)', () => {
@@ -888,5 +892,23 @@ describe('nothing to do says why (rime1)', () => {
     hud.sync(state);
     expect(bolt.textContent).toMatch(/Tap a marked tile/);
     expect(bolt.textContent).not.toMatch(/Click/);
+  });
+});
+
+describe('live ability numbers (refine3 #8: Long reach)', () => {
+  it('adds Long reach to Bolt, and only to Bolt', () => {
+    const none = { upgrades: [] as string[] } as never;
+    const long = { upgrades: ['grounded'] } as never;
+    expect(liveRange('bolt', none)).toEqual({ min: 1, max: 4 });
+    expect(liveRange('bolt', long)).toEqual({ min: 1, max: 6 });
+    expect(liveRange('rime', long)).toEqual(liveRange('rime', none));
+    expect(abilityStat('bolt', long)).toBe('Hits 3 · range 1–6');
+    expect(abilityStat('bolt')).toBe('Hits 3 · range 1–4');
+    expect(liveAbilityWords('bolt', 'Zaps a tile 1 to 4 away', long)).toBe(
+      'Zaps a tile 1 to 6 away',
+    );
+    expect(liveAbilityWords('bolt', 'Needs a Drowned within 4', none)).toBe(
+      'Needs a Drowned within 4',
+    );
   });
 });

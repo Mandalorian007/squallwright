@@ -112,7 +112,7 @@ const CTL_H = 2 * 44 + GAP;
  * The least screen height (inside the margins) with room for that forecast: the top bar, the
  * cards, two rows of controls, End turn and a four-line forecast (350 before the Hint row). A
  * shorter screen (844×390 included) puts the forecast on the readout line: a smaller box cut
- * "If you end now: 3 houses hit · Hesper takes 1" short (D-032 casual e2e).
+ * "If you end turn now: 3 houses hit · Hesper takes 1" short (D-032 casual e2e).
  */
 const FORECAST_ROOM = 402;
 

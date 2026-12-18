@@ -1,6 +1,6 @@
 /**
- * The board in plain words: the end-turn forecast, "If you end now: 1 house hit", and the same
- * forecast after a previewed action, "After this bolt: houses hit 2 → 0". Words say "hearts" for
+ * The board in plain words: the end-turn forecast, "If you end turn now: 1 house hit", and the
+ * same forecast after a previewed action, "After this bolt, if you end turn: houses hit 2 → 0". Words say "hearts" for
  * the code's storm-glass (D-032). Read only from the
  * previews' summaries and events, which are the rules' own result (R-13.3): the HUD counts, it
  * never re-derives.
@@ -18,7 +18,7 @@ export interface ReadoutPart {
 }
 
 export interface Readout {
-  /** "If you end now:" for a forecast, else null. */
+  /** "If you end turn now:" for a forecast, else null. */
   lead: string | null;
   parts: ReadoutPart[];
   /** The whole line as one string (for tests and aria). */
@@ -114,7 +114,7 @@ export function forecastGlass(
 }
 
 /**
- * A forecast reads "If you end now: 1 house hit · Wren takes 1".
+ * A forecast reads "If you end turn now: 1 house hit · Wren takes 1".
  *
  * An action reads the board after it, and nothing of the action itself: "After this bolt: houses
  * hit 2 → 0 · Wren safe". Who the action kills, hits and pushes is said once, on the armed
@@ -205,10 +205,13 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   // "Clears the shore: battle won" stands alone: it already says what the action does, and so
   // does "Breaks the dredger: battle won".
   const warnLoss = !forecast && !lost && parts.some((x) => x.text === AFTER_LOST);
+  // The bar is the end of the turn, never the action's own effect (refine3 #8, critic2: "Touches
+  // no one" on the panel beside "After this bolt: Osric takes 1" read as a contradiction), so its
+  // lead says so: "If you end turn now:", "After this bolt, if you end turn:".
   const lead = forecast
-    ? 'If you end now:'
+    ? FORECAST_LEAD
     : ctx && cost === 0 && !warnLoss && !(won && !lost && winWords() !== 'the battle is won')
-      ? `After this ${ctx.what}:`
+      ? `After this ${ctx.what}, if you end turn:`
       : null;
   const first = parts[0];
   if (first && !lead) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
@@ -246,6 +249,9 @@ function bossWin(ev: readonly GameEvent[]): string {
 }
 
 const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
+
+/** The end-turn forecast's lead (refine3 #8). */
+export const FORECAST_LEAD = 'If you end turn now:';
 
 /** An action after which ending the turn would lose: a warning, never "After this move:" first. */
 export const AFTER_LOST = 'careful: this could end the battle';
