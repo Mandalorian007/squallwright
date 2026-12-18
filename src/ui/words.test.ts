@@ -490,7 +490,9 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     expect(none.retry).toBeNull();
     expect(none.foot).toBe('The run ends here.');
     // A win never offers it.
-    expect(resultPanel('won', 'survived', b, run('reward'), 0, { retry: 'always' }).retry).toBeNull();
+    expect(
+      resultPanel('won', 'survived', b, run('reward'), 0, { retry: 'always' }).retry,
+    ).toBeNull();
   });
 
   it('names the region boss that fell', () => {

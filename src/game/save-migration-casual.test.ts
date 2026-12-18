@@ -49,6 +49,8 @@ describe('casual save migration (D-032)', () => {
   });
 
   it('leaves a new run alone', () => {
-    expect(migrateCasualState(content, rules, rules.newRun({ seed: 'n', mode: 'standard', date: null }))).toBeNull();
+    expect(
+      migrateCasualState(content, rules, rules.newRun({ seed: 'n', mode: 'standard', date: null })),
+    ).toBeNull();
   });
 });

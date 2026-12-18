@@ -2,22 +2,23 @@
 // tile and no move, only how the day went:
 //
 //   Squallwright · Daily Squall #1
-//   2026-12-15 · Coast held
-//   Turns 5/5 · Glass 5/7 · Houses 9/11
+//   2026-12-15 · Coast held ★★☆
+//   Turns 5/5 · Hearts 5/10 · Houses 9/11
 //   🟩🟩🟧🟩🟥
 //
-// One square per turn (SHARE_LEGEND): 🟩 no glass lost, 🟧 one mark, 🟥 two or more, ⬛ a turn
-// never reached. The glass left is a number on the line above (a second row of squares for it
+// D-032: a won squall shows its stars after the outcome. One square per turn (SHARE_LEGEND):
+// 🟩 no heart lost, 🟧 one, 🟥 two or more, ⬛ a turn never reached. The hearts left are a number
+// on the line above (a second row of squares for it
 // read as an unexplained black bar on a lost day: critic, launch1). Always under 200 characters
 // (UTF-16 units, the strictest count). Copying is local: no network.
 
-import type { DailyResult } from './record';
+import { type DailyResult, starsOfResult } from './record';
 
 export const SHARE_MAX = 200;
 
 /** What the squares mean, for the card under the share text (never part of the copied text). */
 export const SHARE_LEGEND =
-  'One square a turn: 🟩 no glass lost · 🟧 1 lost · 🟥 2+ lost · ⬛ not reached';
+  'One square a turn: 🟩 no heart lost · 🟧 1 lost · 🟥 2+ lost · ⬛ not reached';
 
 /** The outcome in two or three words. */
 export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
@@ -25,7 +26,7 @@ export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
     if (r.reason === 'shoreCleared') return 'Shore cleared';
     return r.reason === 'survived' ? 'Coast held' : 'Storm broken';
   }
-  return r.reason === 'glassEmpty' ? 'Glass shattered' : 'Wrights fell';
+  return r.reason === 'glassEmpty' ? 'Out of hearts' : 'Wrights fell';
 }
 
 export function turnRow(r: Pick<DailyResult, 'turnLoss' | 'turnLimit' | 'turns'>): string {
@@ -50,10 +51,11 @@ export function shareText(r: DailyResult, number: number): string {
   const title =
     number >= 1 ? `Squallwright · Daily Squall #${number}` : 'Squallwright · Daily Squall';
   const turns = r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`;
+  const stars = starsOfResult(r);
   const text = [
     title,
-    `${r.date} · ${outcomeWords(r)}`,
-    `Turns ${turns} · Glass ${r.glass}/${r.glassMax} · Houses ${r.housesSaved}/${r.houses}`,
+    `${r.date} · ${outcomeWords(r)}${stars > 0 ? ` ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : ''}`,
+    `Turns ${turns} · Hearts ${r.glass}/${r.glassMax} · Houses ${r.housesSaved}/${r.houses}`,
     turnRow(r),
   ].join('\n');
   return text.length <= SHARE_MAX ? text : text.slice(0, SHARE_MAX);

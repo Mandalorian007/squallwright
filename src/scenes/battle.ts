@@ -17,6 +17,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createSaveStore } from '@thunderclap-engine/engine/save';
 import { type ContentPack, FIRST_MAP } from '../content';
+import { deployed } from '../game/casual';
 import { discard, resume, writeSave } from '../game/controller';
 import { battleState } from '../game/controller/replay';
 import {
@@ -34,7 +35,6 @@ import {
 import { type DailyCard, mountDailyCard } from '../game/daily/card';
 import type { SwCtx } from '../game/engine';
 import { onBackground, onForeground, savedRun } from '../game/mobile';
-import { deployed } from '../game/casual';
 import {
   forgetStart,
   keepStart,
@@ -97,13 +97,7 @@ import {
 import { cornerHolds, createEdgeHints, type EdgeHints, overhang, sideCorners } from './edge-hint';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
-import {
-  firstRunBattle,
-  runLabel,
-  runOver,
-  sceneFor,
-  tutorialMap,
-} from './flow';
+import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 
 export interface BattleOptions {

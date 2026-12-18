@@ -17,6 +17,7 @@
 import { type ContentPack, finalPage, resultLine } from '../../content';
 import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
+import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import type {
   Action,
   GameEvent,
@@ -25,7 +26,6 @@ import type {
   UpgradeId,
   WrightId,
 } from '../../rules/types';
-import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import { discordUi } from '../../stormwatch/ui';
 import { weatherGlyph } from '../../ui/glyphs';
 import { lossCause } from '../../ui/words';
