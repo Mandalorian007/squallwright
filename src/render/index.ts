@@ -131,10 +131,24 @@ const PORTRAIT_PITCH_MAX = (68 * Math.PI) / 180;
 const PORTRAIT_CROP_KEEP = -16;
 const PORTRAIT_TILE = 56;
 /**
+ * Frame4 (D-032 refine4 #6): a board whose houses, spawn zone, deploy tiles and opening units
+ * do not fit across the screen at 56 px takes the largest tile that fits them, down to this
+ * floor. Tap snap covers the rest (tap.ts).
+ */
+const PORTRAIT_TILE_MIN = 50;
+/** CSS px the must-see span keeps from each side of the screen when the tile size is chosen. */
+const MUST_MARGIN = 4;
+/**
  * How much of a followed tile's half-width (and height) a pick keeps on screen: past 0.75, so
  * a followed corner tile is never "partly off" for the edge chevron (edge-hint.ts).
  */
 const FOLLOW_KEEP = 0.8;
+/**
+ * Frame4: at rest, where most of every must-see tile cannot be on screen at once (both tips hold
+ * something at 360 wide), each keeps its body instead: a house or a unit stands within 0.3 of
+ * a tile's width of its centre.
+ */
+const BODY_KEEP = 0.6;
 /** CSS px a followed tile keeps from the screen's sides. */
 const FOLLOW_MARGIN = 2;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
@@ -225,6 +239,44 @@ export function createRender(ctx: SwCtx): BoardView {
   } | null = null;
   const scr = { px: 0, py: 0 };
   const canvas = ctx.surface.canvas;
+  /**
+   * Frame4: the map's must-see span across the screen, in tile widths (0: none yet). The
+   * houses, the spawn zone, the deploy tiles and the units of a battle's first sync: anything a
+   * player must see at rest stands there. Screen x runs along x − y (yaw 45°), so the span is
+   * (max − min of x − y) / 2 tiles between centres, plus one whole tile. Solved once a battle
+   * (keyed on the map), so the tile size never changes during play.
+   */
+  let mustTiles = 0;
+  let lastBattle: GameState['battle'] | null = null;
+  let mustKey = '';
+  /** A new battle: the next `frameUnits` starts from the base fit (pan home) once. */
+  let rehome = true;
+  const mustSpan = (b: NonNullable<GameState['battle']>): void => {
+    let key = `${b.width}x${b.height}`;
+    for (const c of b.spawnZone) key += `,${c.x}.${c.y}`;
+    for (let i = 0; i < b.tiles.length; i++) if (b.tiles[i]!.kind === 'house') key += `;${i}`;
+    if (key === mustKey) return;
+    mustKey = key;
+    rehome = true;
+    let lo = Infinity;
+    let hi = -Infinity;
+    const at = (x: number, y: number): void => {
+      const d = x - y;
+      if (d < lo) lo = d;
+      if (d > hi) hi = d;
+    };
+    for (let i = 0; i < b.tiles.length; i++)
+      if (b.tiles[i]!.kind === 'house') at(i % b.width, Math.floor(i / b.width));
+    for (const c of b.spawnZone) at(c.x, c.y);
+    for (const c of b.deploy) at(c.x, c.y);
+    for (const u of b.units) {
+      if (u.hp <= 0) continue;
+      const n = u.size;
+      at(u.x, u.y + n - 1);
+      at(u.x + n - 1, u.y);
+    }
+    mustTiles = hi >= lo ? (hi - lo) / 2 + 1 : 0;
+  };
 
   // The canvas size and the safe-area insets, read on resize only (no per-frame DOM reads).
   let cw = 0;
@@ -309,7 +361,14 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.pitchMax = ff === 'phone-portrait' ? PORTRAIT_PITCH_MAX : PITCH_MAX;
     cam.cropKeep = ff === 'phone-portrait' ? PORTRAIT_CROP_KEEP : Number.NaN;
-    cam.cropTile = PORTRAIT_TILE;
+    // Frame4: the tile shrinks (to 50 px at least) until the map's must-see span fits across.
+    cam.cropTile =
+      mustTiles > 0
+        ? Math.max(
+            PORTRAIT_TILE_MIN,
+            Math.min(PORTRAIT_TILE, (fitRect.width - 2 * MUST_MARGIN) / mustTiles),
+          )
+        : PORTRAIT_TILE;
     cam.fit(cw, ch, fitRect);
     budget(ff);
   };
@@ -902,39 +961,48 @@ export function createRender(ctx: SwCtx): BoardView {
     fx.x1 = -Infinity;
     fx.y1 = -Infinity;
   };
-  const show = (ax: number, ay: number): void => {
+  const show = (ax: number, ay: number, keep = FOLLOW_KEEP): void => {
     const size = cam.tileSizePx();
-    const hw = (size.w / 2) * FOLLOW_KEEP;
-    const hh = (size.h / 2) * FOLLOW_KEEP;
+    const hw = (size.w / 2) * keep;
+    const hh = (size.h / 2) * keep;
     cam.keepInView(fx.x0 - hw, fx.y0 - hh, fx.x1 + hw, fx.y1 + hh, ax, ay, FOLLOW_MARGIN);
   };
   /**
-   * With no pick, after a sync or a playback: the units (the wrights first when all of them do
-   * not fit) are panned on screen. Same rule as `follow`, but measured from the base fit: the
-   * pan heads home first (integrate refine3: a pan left over from a pick or the last turn kept
-   * a threatened corner house half past the edge at 360 wide), then moves only if it must.
+   * With no pick, after a sync or a playback: what the player must see is panned on screen,
+   * by the smallest move, from where the board already is (frame4, D-032 refine4 #7: the camera
+   * holds still in the player's turn and never re-centres). In priority: the houses, the living
+   * units and the next turn's spawn marks; else the units and the marks; else the wrights. A new
+   * battle starts from the base fit once.
    */
   const frameUnits = (): void => {
     if (ctx.ui.layout.formFactor !== 'phone-portrait' || model.w <= 0) return;
     fitCamera();
-    if (cam.targetZoom === 1) cam.homePan();
-    for (const wrightsOnly of [false, true]) {
+    if (rehome && cam.targetZoom === 1) cam.homePan();
+    rehome = false;
+    const b = lastBattle;
+    for (let step = 0; step < 5; step++) {
+      // 0, 1: everything (most of each tile, then its body); 2, 3: no houses; 4: the wrights.
+      const level = step >> 1;
+      const keep = step & 1 ? BODY_KEEP : FOLLOW_KEEP;
       span();
       let n = 0;
       for (const u of model.units) {
-        if (u.hp <= 0 || (wrightsOnly && u.side !== 'wright')) continue;
+        if (u.hp <= 0 || (level === 2 && u.side !== 'wright')) continue;
         for (let dy = 0; dy < u.size; dy++)
           for (let dx = 0; dx < u.size; dx++) add(u.x + dx, u.y + dy);
         n++;
       }
       if (n === 0) return;
-      if (
-        fx.x1 - fx.x0 <= cw - 2 * FOLLOW_MARGIN - cam.tileSizePx().w * FOLLOW_KEEP ||
-        wrightsOnly
-      ) {
+      if (b && level < 2) {
+        for (const m of b.spawns) if (!m.hidden) add(m.x, m.y);
+        if (level === 0)
+          for (let i = 0; i < b.tiles.length; i++)
+            if (b.tiles[i]!.kind === 'house') add(i % b.width, Math.floor(i / b.width));
+      }
+      if (fx.x1 - fx.x0 <= cw - 2 * FOLLOW_MARGIN - cam.tileSizePx().w * keep || level === 2) {
         // Anchored at the board's centre: a set wider than the screen leaves the view centred.
         cam.toScreen(0, 0, 0, scr);
-        show(scr.px, scr.py);
+        show(scr.px, scr.py, keep);
         return;
       }
     }
@@ -971,8 +1039,12 @@ export function createRender(ctx: SwCtx): BoardView {
         return cam.currentPitch;
       },
       focus(tile) {
-        // A wright's focus leaves the framing be (D-030c); null gives the whole board back.
-        if (!tile) cam.resetView();
+        // A wright's focus leaves the framing be (D-030c). Null gives the whole board back after
+        // a pinch; in portrait at zoom 1 the pan stays (frame4: no re-centre on a deselect).
+        if (!tile && (cam.targetZoom !== 1 || ctx.ui.layout.formFactor !== 'phone-portrait')) {
+          cam.resetView();
+          rehome = true;
+        }
       },
       panBy(dx, dy) {
         fitCamera();
@@ -996,6 +1068,8 @@ export function createRender(ctx: SwCtx): BoardView {
       playback.cancel();
       const b = state.battle;
       if (b) resize(b.width, b.height);
+      lastBattle = b ?? null;
+      if (b) mustSpan(b);
       model.sync(b);
       syncModels(true);
       if (b) playback.synced(b.phase, (b.turnActions?.length ?? 0) === 0);

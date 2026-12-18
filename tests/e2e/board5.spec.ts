@@ -112,9 +112,11 @@ const VIEWPORTS = [
   { name: '932x430', width: 932, height: 430, minW: 79, minH: 39.5 },
   // Portrait (board3, D-032 refine3): 56 px tiles across (47 before), the side tips cropped and
   // the action panned into view on a pick.
-  { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 51 },
-  { name: '360x780', width: 360, height: 780, minW: 55.5, minH: 47 },
-  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 51 },
+  // Frame4 (D-032 refine4 #6): 56 px only where the map's houses, spawn zone and deploy tiles
+  // fit across at that size; else the largest tile that fits them, never under 50 px.
+  { name: '390x844', width: 390, height: 844, minW: 49.5, minH: 46 },
+  { name: '360x780', width: 360, height: 780, minW: 49.5, minH: 46 },
+  { name: '430x932', width: 430, height: 932, minW: 49.5, minH: 46 },
 ] as const;
 
 for (const vp of VIEWPORTS) {
