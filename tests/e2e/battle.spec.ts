@@ -496,13 +496,19 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     await expect(help(page)).toHaveText(/Bolt zaps in a straight line/);
     await shot(page, 'integrate/tutorial-844x390-after-move');
     // Aim, preview on the first tap of a target, cast on the second: the ability cue goes.
-    const cast = (await probe(page, (p) => p.legal())).find(
+    const casts = (await probe(page, (p) => p.legal())).filter(
       (a) => a.type === 'ability' && a.unit === 'wren',
-    ) as { ability: string; x: number; y: number } | undefined;
+    ) as { ability: string; x: number; y: number }[];
+    let cast = casts[0];
     if (cast) {
       const sel = await probe(page, (p) => p.selection());
       if (sel.ability !== cast.ability) await tapButton(page, 'ability-bolt');
-      await tapTile(page, cast.x, cast.y);
+      // Polish5 (overlay5): a cast that would do nothing is refused, so aim at one that hits.
+      for (const c of casts) {
+        cast = c;
+        await tapTile(page, c.x, c.y);
+        if ((await page.locator('.sw-abil__confirm[data-none]').count()) === 0) break;
+      }
       expect((await probe(page, (p) => p.selection())).armed).toMatchObject({ type: 'ability' });
       await tapTile(page, cast.x, cast.y);
       await idle(page);

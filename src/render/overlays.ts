@@ -122,6 +122,8 @@ const C = {
   /** The selected wright: a bone ring under its feet and a frame on its tile. */
   selRing: matte(HEX.bone, 0.75, 0.26),
   selFrame: matte(HEX.bone, 0.35, 0.2),
+  /** Polish5: the armed ability's tile, a solid bright bone frame (the brightest matte mark). */
+  armed: matte(HEX.bone, 1, 0.6),
   /** A planned move's path and end: bone (moving shows no charge). */
   path: matte(HEX.bone, 0.85, 0.28),
   rime: lin(HEX.rime, 0.9),
@@ -269,6 +271,11 @@ export interface Selection {
   lane?: readonly Coord[];
   /** Reach tiles that would stack this wright with another on screen, drawn dim (polish1). */
   crowded?: readonly Coord[];
+  /**
+   * Polish5 (critic4 #18): the tile the armed ability waits on (first tap made, Confirm next).
+   * It is marked strongly and the other targets draw dim, so the choice reads at a glance.
+   */
+  armed?: Coord | null;
 }
 
 /**
@@ -286,6 +293,8 @@ export interface HintMarks {
 
 /** How dim the lit tiles a hint does not point at draw. */
 const HINT_DIM = 0.3;
+/** How dim the other targets draw while one is armed (polish5). */
+const ARMED_DIM = 0.4;
 
 export class Overlays {
   hoverTile: Coord | null = null;
@@ -799,11 +808,22 @@ export class Overlays {
           out.push({ kind: 'threat', x, y, n, lift: 1.0 });
           continue;
         }
+        // The Hint's end tile keeps its ghost in sight (polish5): the diamond goes small, to
+        // the tile's right corner.
+        const hm = this.hint?.move;
+        if (hm && hm.x === x && hm.y === y && !m.unitAt(x, y)) {
+          if (n > 0)
+            out.push({ kind: 'threat', x, y, n, lift: 0.05, ox: 0.4, oz: -0.4, mini: true });
+          continue;
+        }
         // On a unit, the diamond steps off to the tile's right corner (critic-casual #3: a
         // beetle was buried under its plate and a diamond), so the unit and the number both read.
         const v = m.unitAt(x, y);
         if (v && !v.gone) {
           this.threatUnits.add(v.id);
+          // Polish5: a boss's tiles carry no diamond each: its plate shows the loss, and a ring
+          // of numbers round it hid the boss itself.
+          if (v.size >= 2 && (Math.round(v.x) !== x || Math.round(v.y) !== y)) continue;
           const k = 0.36 * v.size;
           out.push({
             kind: 'threat',
@@ -814,7 +834,28 @@ export class Overlays {
             ox: k + (v.size - 1) / 2,
             oz: -k + (v.size - 1) / 2,
           });
-        } else out.push({ kind: 'threat', x, y, n, lift: 0.05 });
+        } else if (n > 0) {
+          // Polish5 (critic4 #4, Into the Breach): an empty tile's hit is read from its hatch; a
+          // small diamond carries the number. A bare "!" on an empty tile says nothing the hatch
+          // does not (twelve of them ringed the Maelstrom and hid it), so it is left out.
+          out.push({ kind: 'threat', x, y, n, lift: 0.05, mini: true });
+        }
+      }
+    }
+    // Polish5 (critic4 #16): a wright done for the turn wears a small check at her tile's left
+    // corner (her model stays, dimmed), placed before the chips so they keep off it.
+    const rd = this.ready;
+    if (rd) {
+      for (const u of m.units) {
+        if (u.gone || u.side !== 'wright' || rd.includes(u.id)) continue;
+        out.push({
+          kind: 'done',
+          x: Math.round(u.x),
+          y: Math.round(u.y),
+          lift: 0.05,
+          ox: -0.36,
+          oz: 0.36,
+        });
       }
     }
     // Spawn marks say what they are (critic-casual #1): "Next turn" painted on the marked tile's
@@ -1325,9 +1366,12 @@ export class Overlays {
       }
       d.dim = 1;
     }
+    const armed = s.armed ?? null;
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
       this.hintDim(d, p.x, p.y);
+      // The armed tile stands out; the other targets step back (still tappable).
+      if (armed && (armed.x !== p.x || armed.y !== p.y)) d.dim = Math.min(d.dim, ARMED_DIM);
       if (hero) {
         // Refine2: a solid wash and corner brackets in the hero's colour, readable at a glance.
         this.flat(d, 'quad', p.x, p.y, hero[0], 0, 0.92);
@@ -1343,6 +1387,15 @@ export class Overlays {
     }
     d.dim = 1;
     this.targetRings(d, s.targets, hero ? hero[1] : C.aimRing);
+    if (armed && this.model.tile(armed.x, armed.y)) {
+      // The chosen tile: a bone keyline frame, the hero's thick frame and a ring over it all.
+      const ring = hero ? hero[1] : C.aimRing;
+      this.flat(d, 'quad', armed.x, armed.y, hero ? hero[0] : C.aimFill, 0, 0.96, 0.006);
+      this.flat(d, 'frame', armed.x, armed.y, C.reachKey, 0, 1.04, 0.008);
+      this.flat(d, 'frame', armed.x, armed.y, C.armed, 0, 0.98, 0.009);
+      this.flat(d, 'frame', armed.x, armed.y, ring, 0, 0.88, 0.01);
+      this.flat(d, 'ring', armed.x, armed.y, C.armed, 0, 1.12, 0.012);
+    }
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
       const ux = Math.round(u.x);

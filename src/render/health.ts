@@ -272,6 +272,34 @@ export class HealthPips {
   /** Screen centres (x, y pairs) of this frame's threat diamonds: a plate under one drops its tag. */
   diamonds: readonly number[] | null = null;
 
+  /**
+   * Polish5 (critic4 #4): every unit's screen box (x, y, w, h per unit, in the order `frame` gets
+   * them). A picked wright's name tag that would cover another unit is dropped (HESPER's tag hid
+   * Osric): the card rail and the selection ring already say who is picked.
+   */
+  bodies: readonly number[] | null = null;
+
+  /** A name tag over the plate anchored at (ax, ay) would cover a unit other than `self`. */
+  private tagCovers(self: number, ax: number, ay: number): boolean {
+    const b = this.bodies;
+    if (!b) return false;
+    // The tag row: about 60 by 20 px over the plate's pip row (16 px) that ends at the anchor.
+    const x0 = ax - 32;
+    const x1 = ax + 32;
+    const y0 = ay - 16 - TOP_H - 2;
+    const y1 = ay - 14;
+    for (let i = 0; i * 4 + 3 < b.length; i++) {
+      if (i === self) continue;
+      const w = b[i * 4 + 2]!;
+      if (w <= 0) continue;
+      const bx = b[i * 4]!;
+      const by = b[i * 4 + 1]!;
+      const bh = b[i * 4 + 3]!;
+      if (bx < x1 && bx + w > x0 && by < y1 && by + bh > y0) return true;
+    }
+    return false;
+  }
+
   /** A threat diamond's box (26 px, overlays-dom) overlaps a name tag over this anchor. */
   private underDiamond(ax: number, ay: number): boolean {
     const d = this.diamonds;
@@ -362,6 +390,8 @@ export class HealthPips {
         p.ay = Math.round(this.scr.py * 2) / 2 - GAP - CARET;
         // A neighbour's diamond over the name tag drops the name (a previewed loss stays).
         if (!threat && l.lose === 0 && !l.kill && this.underDiamond(p.ax, p.ay)) threat = true;
+        // Nor may the name cover another unit (polish5); a previewed loss still shows.
+        if (!threat && l.lose === 0 && !l.kill && this.tagCovers(i, p.ax, p.ay)) threat = true;
         show =
           p.ax >= rect.x &&
           p.ax <= rect.x + rect.width &&

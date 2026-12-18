@@ -78,6 +78,8 @@ export interface RenderLayer extends ViewLayer {
        * dim (polish1: deploy only). Absent: none.
        */
       crowded?: readonly { x: number; y: number }[];
+      /** Polish5: the armed ability's tile, marked strongly (others dim). Absent: none. */
+      armed?: { x: number; y: number } | null;
     } | null,
   ): void;
   /** Hover feedback for one tile, or null. */

@@ -167,6 +167,12 @@ export interface UnitModels {
    * depth, so what it hides is seen through it and is not x-rayed.
    */
   setFade(id: string, alpha: number): void;
+  /**
+   * Dim a unit that is done for the turn (polish5 critic4 #16): it stays a solid model, only
+   * darker, cooler and greyer, with its glows turned down. `k` 0 is normal, 1 fully dimmed; it
+   * eases there like `setFade`.
+   */
+  setDim(id: string, k: number): void;
   readonly drawCalls: number;
   readonly triangles: number;
   update(dt: number): void;
@@ -248,6 +254,9 @@ interface Rec {
   /** Opacity now and where it is easing to (`setFade`). */
   fade: number;
   fadeTo: number;
+  /** Done-for-the-turn dimming now and where it is easing to (`setDim`). */
+  dim: number;
+  dimTo: number;
   // Per-frame output.
   root: Float32Array;
   joints: Float32Array;
@@ -468,6 +477,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         xray: true,
         fade: 1,
         fadeTo: 1,
+        dim: 0,
+        dimTo: 0,
         root: affine(),
         joints: new Float32Array(n * AFFINE_FLOATS),
         local: affine(),
@@ -637,6 +648,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (r) r.fadeTo = Math.max(0, Math.min(1, alpha));
     },
 
+    setDim(id, k) {
+      const r = recs.get(id);
+      if (r) r.dimTo = Math.max(0, Math.min(1, k));
+    },
+
     busy(id) {
       const r = get(id);
       return r.moving || r.act >= 0 || r.hit >= 0 || (r.die >= 0 && !r.dead);
@@ -747,6 +763,14 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           tint[0] = (1 - 0.3 * f) * (1 + flash);
           tint[1] = (1 - 0.12 * f) * (1 + flash * 0.9);
           tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
+          // Done for the turn: darker and cooler, so the hue drains toward a slate grey
+          // (vertex colours only multiply, so this is as close to grey as a tint gets).
+          const d = r.dim;
+          if (d > 0) {
+            tint[0] *= 1 - 0.6 * d;
+            tint[1] *= 1 - 0.55 * d;
+            tint[2] *= 1 - 0.4 * d;
+          }
         }
         // A ghosted unit goes to its groups' blended batches (never in the silhouette view).
         const ghosted = !sil && r.fade < 0.995;
@@ -761,7 +785,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           ip.emissive =
             sil || g.power === 0
               ? 0
-              : g.power * r.out.glow[g.glow]! * (1 - 0.6 * f) * (ghosted ? r.fade : 1);
+              : g.power *
+                r.out.glow[g.glow]! *
+                (1 - 0.6 * f) *
+                (1 - 0.8 * r.dim) *
+                (ghosted ? r.fade : 1);
           writeInstanceParams(b.params, i * INSTANCE_PARAM_FLOATS, ip);
         }
         const e = r.spec.extent;
@@ -882,6 +910,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     if (r.fade !== r.fadeTo) {
       r.fade += (r.fadeTo - r.fade) * Math.min(1, dt * 12);
       if (Math.abs(r.fade - r.fadeTo) < 0.005) r.fade = r.fadeTo;
+    }
+    if (r.dim !== r.dimTo) {
+      r.dim += (r.dimTo - r.dim) * Math.min(1, dt * 8);
+      if (Math.abs(r.dim - r.dimTo) < 0.005) r.dim = r.dimTo;
     }
     r.woundK = Math.min(1, Math.max(0, r.woundK + (r.wounded ? dt : -dt) * 2.5));
     const frozen = r.frozen;
