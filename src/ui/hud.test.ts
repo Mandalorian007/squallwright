@@ -222,7 +222,9 @@ describe('HUD', () => {
 
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: 'bolt' });
     expect(confirm?.hidden).toBe(false);
-    expect(move?.hidden).toBe(true);
+    // taps2 (critic-casual #7): Confirm never takes Move's slot; Move stays.
+    expect(move?.hidden).toBe(false);
+    expect(confirm?.closest('.sw-abil__act')).toBeNull();
     expect(confirm?.getAttribute('aria-label')).toMatch(/^Confirm Bolt\. You can undo it/);
     confirm?.click();
     expect(extras.map((e) => e.kind)).toEqual(['confirm']);
@@ -254,7 +256,7 @@ describe('HUD', () => {
     expect(btn).toBeTruthy();
     expect(btn?.getAttribute('aria-pressed')).toBe('true');
     expect(btn?.textContent).toMatch(/Kills the |kills the /);
-    expect(btn?.textContent).toMatch(/Confirm, or tap another tile/);
+    expect(btn?.textContent).toMatch(/Tap again or Confirm/);
     expect(q<HTMLButtonElement>('button.sw-abil__confirm')?.hidden).toBe(false);
     // Stepping back to aiming brings the effect line back.
     hud.setCommand({ canMove: true, usable: [act.ability], confirm: null });
