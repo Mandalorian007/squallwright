@@ -17,7 +17,7 @@ export interface RetryRecord {
   /** D-030a's spent "once" retries. Kept so old saves validate; no longer read. */
   used: string[];
   /** The start of the run battle now being played (`battleKey`), after auto-deploy. */
-  start?: { key: string; state: GameState } | null;
+  start?: { key: string; state: GameState; seconds?: number } | null;
 }
 
 /**
@@ -108,6 +108,26 @@ export function startOf(store: RetryStore | null, state: GameState): GameState |
   if (!key) return null;
   const s = load(store).start;
   return s && s.key === key ? structuredClone(s.state) : null;
+}
+
+/**
+ * Add a lost attempt's play seconds to the kept start (a retry sends nothing to the hub, but the
+ * time was played: the battle's eventual report counts it, so a run's play time stays honest).
+ */
+export function addRetrySeconds(store: RetryStore | null, state: GameState, seconds: number): void {
+  const key = battleKey(state);
+  if (!key || !store) return;
+  const r = load(store);
+  if (!r.start || r.start.key !== key) return;
+  const add = Math.max(0, Math.floor(seconds));
+  write(store, { ...r, start: { ...r.start, seconds: (r.start.seconds ?? 0) + add } });
+}
+
+/** Seconds played in this battle's lost attempts (`addRetrySeconds`). */
+export function retrySeconds(store: RetryStore | null, state: GameState): number {
+  const key = battleKey(state);
+  const s = key ? load(store).start : null;
+  return s && s.key === key && typeof s.seconds === 'number' ? s.seconds : 0;
 }
 
 /** Forget the kept start (the run was given up, or is over). */

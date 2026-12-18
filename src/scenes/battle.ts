@@ -36,12 +36,14 @@ import { type DailyCard, mountDailyCard } from '../game/daily/card';
 import type { SwCtx } from '../game/engine';
 import { onBackground, onForeground, savedRun } from '../game/mobile';
 import {
+  addRetrySeconds,
   forgetStart,
   keepStart,
   type RetryOffer,
   type RetryRecord,
   type RetryStore,
   retryOffer,
+  retrySeconds,
   retryStoreOptions,
   startOf,
 } from '../game/retry';
@@ -980,6 +982,7 @@ export function createBattleScene(
       case 'continue':
         // The battle the tutorial teaches never ends the run (D-030a): its loss only retries.
         if (retry === 'tutorial' && retryState) {
+          addRetrySeconds(openRetryStore(), state(), liveSeconds);
           exit({ kind: 'restart', state: retryState });
           break;
         }
@@ -988,7 +991,10 @@ export function createBattleScene(
         exit(onward ?? { kind: 'title' });
         break;
       case 'retry':
-        if (retryState) exit({ kind: 'restart', state: retryState });
+        if (retryState) {
+          addRetrySeconds(openRetryStore(), state(), liveSeconds);
+          exit({ kind: 'restart', state: retryState });
+        }
         break;
       case 'helpTap':
         // D-023: a tap on the help line sends an `onTap` note away and brings the next cue.
@@ -1020,7 +1026,9 @@ export function createBattleScene(
     const won = s.battle!.phase === 'won';
     const report = () => {
       try {
-        opts.onEnded?.(s, { playSeconds: liveSeconds, tutorial: taught, daily: null });
+        // D-032: lost attempts of this battle (retried) count as played time in its report.
+        const carried = retry ? retrySeconds(openRetryStore(), s) : 0;
+        opts.onEnded?.(s, { playSeconds: liveSeconds + carried, tutorial: taught, daily: null });
       } catch {
         // A report never stops the battle's end.
       }
@@ -1042,8 +1050,8 @@ export function createBattleScene(
       retryState = again;
       if (save) writeSave(save, again);
       pendingEnd = () => {
-        forgetStart(openRetryStore());
         report();
+        forgetStart(openRetryStore());
         if (save && runOver(s)) discard(save);
       };
       onward = { kind: 'run', state: s, lastHits: turnHits };
