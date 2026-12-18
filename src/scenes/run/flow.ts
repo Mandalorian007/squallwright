@@ -25,6 +25,7 @@ import type {
   UpgradeId,
   WrightId,
 } from '../../rules/types';
+import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import { discordUi } from '../../stormwatch/ui';
 import { weatherGlyph } from '../../ui/glyphs';
 import { lossCause } from '../../ui/words';
@@ -90,6 +91,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   const { controller: ctl, content } = deps;
   const doc = ctx.ui.layers.panels.ownerDocument;
   ensureRunStyles(doc);
+  ensureStarStyles(doc);
   const root = doc.createElement('section');
   root.className = 'sw-screen sw-run';
   root.dataset.testid = 'run';
@@ -136,7 +138,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   const meter = (on: number, max: number, mendedFrom = on, big = false): HTMLElement => {
     const m = el('span', big ? 'sw-meter sw-meter--big' : 'sw-meter');
     m.setAttribute('role', 'img');
-    m.setAttribute('aria-label', `Storm-glass ${on} of ${max}`);
+    m.setAttribute('aria-label', `Hearts ${on} of ${max}`);
     for (let i = 0; i < max; i++) {
       const mark = el('span', 'sw-meter__mark');
       if (i < on) mark.dataset.on = '';
@@ -170,13 +172,25 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (p.pips.length > 0) {
       const pips = el('div', 'sw-run__pips');
       pips.setAttribute('aria-hidden', 'true');
-      for (const pip of p.pips) {
+      // D-032: a won battle's pip carries its stars.
+      const marks = run.region ? regionStars(run, run.region) : [];
+      p.pips.forEach((pip, i) => {
         const d = el('span', 'sw-run__pip');
         d.dataset.state = pip.state;
         if (pip.boss) d.dataset.boss = '';
+        const got = marks[i];
+        if (got) d.dataset.stars = String(got);
         pips.append(d);
-      }
+      });
       s.append(pips);
+    }
+    // D-032: the run's stars so far, beside the hearts.
+    const tally = starTotal(run);
+    if (tally.of > 0) {
+      const st = el('span', 'sw-stars-tally', `★ ${tally.got}`);
+      st.dataset.testid = 'run-star-tally';
+      st.setAttribute('aria-label', `${tally.got} stars of ${tally.of}`);
+      s.append(st);
     }
     if (p.mode) s.append(el('span', 'sw-run__mode', p.mode));
     if (run.cores > 0) {
@@ -191,7 +205,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     }
     const glass = el('span', 'sw-run__glass');
     glass.append(
-      el('span', 'sw-run__glasslabel', 'Storm-glass'),
+      el('span', 'sw-run__glasslabel', 'Hearts'),
       meter(run.glass, run.glassMax),
       el('span', '', `${run.glass}/${run.glassMax}`),
     );
@@ -332,6 +346,14 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       m.style.left = `${r.at.x}%`;
       m.style.top = `${(r.at.y / 64) * 100}%`;
       m.append(el('span', 'sw-run__dot'), el('span', 'sw-run__mname', r.name.replace(/^The /, '')));
+      // D-032: the stars won in a region so far, under its name.
+      const got = regionStars(g.run!, r.id).filter(Boolean);
+      if (got.length > 0) {
+        const sum = got.reduce((n, x) => n + x, 0);
+        const st = el('span', 'sw-stars sw-stars--map', `★ ${sum}/${r.battles * 3}`);
+        st.dataset.testid = `run-region-stars-${r.id}`;
+        m.append(st);
+      }
       m.setAttribute('aria-pressed', String(r.id === pickedRegion));
       if (r.done) {
         m.dataset.done = '';
@@ -396,16 +418,17 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     center.dataset.testid = 'run-reward';
     center.append(el('p', 'sw-run__eyebrow', r.why));
     center.append(el('h2', 'sw-run__h', `${r.mapName} holds`));
+    // D-032: the battle's stars, big: ★ won, ★★ at most one house hit, ★★★ none.
+    const got = rewardStars(g);
+    if (got) center.append(starRow(got, true));
     const mend = el('div', 'sw-run__mend');
     mend.append(meter(r.glassAfter, r.glassMax, r.glassBefore, true));
     if (r.mended > 0) mend.append(el('span', 'sw-run__plus', `+${r.mended}`));
     center.append(mend);
     let line: string;
-    if (r.mended === 0)
-      line =
-        r.glassAfter >= r.glassMax ? 'The glass is full.' : 'Only a clean win mends the glass.';
-    else if (r.clean) line = `Glass mended +${r.mended}: no house was hit.`;
-    else line = `Glass mended +${r.mended}. A clean win mends 2.`;
+    if (r.mended === 0) line = r.glassAfter >= r.glassMax ? 'Hearts full!' : 'No hearts healed.';
+    else if (r.clean) line = `+${r.mended} hearts: no house was hit!`;
+    else line = `+${r.mended} hearts. Save every house for more.`;
     const p = el('p', 'sw-run__p', line);
     p.dataset.testid = 'run-mended';
     center.append(p);
@@ -425,7 +448,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     };
     chip('Drowned sunk', String(r.kills));
     chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
-    if (r.core) chip('charge core: an upgrade or a mend', '+1', 'core');
+    if (r.core) chip('charge core: an upgrade or hearts', '+1', 'core');
     if (r.page) chip('A page from the guild’s records', null, 'page');
     center.append(chips);
     const other = ctl.legal().filter((a) => a.type !== 'continue');
@@ -492,9 +515,9 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       const b = card(
         'mend',
         'mend',
-        'The storm-glass',
+        'Hearts',
         content.text.screens.mend.title,
-        `Mends ${to - run.glass} ${to - run.glass === 1 ? 'mark' : 'marks'}: ${run.glass} to ${to} of ${run.glassMax}.`,
+        `Heals ${to - run.glass} ${to - run.glass === 1 ? 'heart' : 'hearts'}: ${run.glass} to ${to} of ${run.glassMax}.`,
       );
       b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
     }
@@ -513,7 +536,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     // What the lamp button will do, in words, before it is pressed; and what keeping means.
     const later = regionsOf(content, run, []).some((r) => !r.done && !r.last);
     let hint: string;
-    if (chosen && pickedCore === 'mend') hint = 'Spends the core. The storm-glass is mended now.';
+    if (chosen && pickedCore === 'mend') hint = 'Spends the core. Your hearts heal now.';
     else if (chosen) {
       const u = choices.upgrades.find((c) => c.id === pickedCore);
       const who = u ? (content.units[u.wright]?.name ?? u.wright) : 'the wright';
@@ -522,6 +545,28 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     else if (later) hint = 'Tap a card to pick it, or keep the core until the next boss falls.';
     else hint = 'Tap a card to pick it. Only the Bay is left: spend the core now.';
     return [shop, foot(hint, ...others(choices.other), ...keep, go)];
+  };
+
+  /** The stars the battle just won earned (the run's mark for it), or null. */
+  const rewardStars = (g: GameState): number | null => {
+    const run = g.run;
+    if (!run?.region) return null;
+    return regionStars(run, run.region)[run.battleIndex] ?? null;
+  };
+
+  const starRow = (n: number, big = false): HTMLElement => {
+    const row = el('div', big ? 'sw-stars sw-stars--big' : 'sw-stars');
+    row.dataset.testid = 'run-stars-won';
+    row.dataset.stars = String(n);
+    row.setAttribute('role', 'img');
+    row.setAttribute('aria-label', `${n} of 3 stars`);
+    for (let i = 0; i < 3; i++) {
+      const st = el('span', 'sw-star', '★');
+      if (i < n) st.dataset.on = '';
+      st.style.animationDelay = `${150 + i * 180}ms`;
+      row.append(st);
+    }
+    return row;
   };
 
   const wrightName = (w: WrightId): string => {
@@ -584,6 +629,19 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       );
       const flavor = resultLine(content.text, 'lost', run.seed);
       if (flavor) center.append(el('p', 'sw-run__p sw-run__muted sw-run__flavor', flavor));
+    }
+    // D-032: the run's stars, battle by battle.
+    const marks = starsOf(run);
+    if (marks.length > 0) {
+      const tally = starTotal(run);
+      const box = el('div', 'sw-stars-sum');
+      box.dataset.testid = 'run-stars';
+      box.append(el('p', 'sw-stars-sum__big', `★ ${tally.got} / ${tally.of}`));
+      const row = el('p', 'sw-stars-sum__row');
+      row.setAttribute('aria-hidden', 'true');
+      row.textContent = marks.map((m) => starText(m.stars)).join('  ');
+      box.append(row);
+      center.append(box);
     }
     const dl = el('dl', 'sw-run__totals');
     dl.dataset.testid = 'run-totals';
@@ -686,4 +744,32 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       root.remove();
     },
   };
+}
+
+/** D-032: the stars' own look (the skin lane may restyle; the class names are the contract). */
+const STAR_STYLE = `
+.sw-stars { display: inline-flex; gap: 4px; align-items: center; color: #ffcf33; font-weight: 800; }
+.sw-stars--big { gap: clamp(6px, 2vmin, 14px); margin: 4px 0 8px; }
+.sw-star { font-size: 22px; line-height: 1; color: rgba(255, 255, 255, 0.22);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+.sw-stars--big .sw-star { font-size: clamp(44px, 12vmin, 64px); }
+.sw-star[data-on] { color: #ffcf33; animation: sw-star-pop 420ms cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes sw-star-pop { from { transform: scale(0.2) rotate(-30deg); opacity: 0; }
+  to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sw-star[data-on] { animation: none; } }
+.sw-stars--map { display: block; font-size: 14px; margin-top: 2px; white-space: nowrap; }
+.sw-stars-tally { color: #ffcf33; font-weight: 800; font-size: 16px; white-space: nowrap; }
+.sw-run__pip[data-stars='3'] { background: #ffcf33; border-color: #ffcf33; }
+.sw-stars-sum { text-align: center; margin: 6px 0 10px; }
+.sw-stars-sum__big { margin: 0; font-size: clamp(32px, 9vmin, 48px); font-weight: 800; color: #ffcf33; }
+.sw-stars-sum__row { margin: 4px 0 0; font-size: 16px; letter-spacing: 1px; color: #ffcf33;
+  word-spacing: 6px; }
+`;
+
+function ensureStarStyles(doc: Document): void {
+  if (doc.getElementById('sw-run-stars')) return;
+  const st = doc.createElement('style');
+  st.id = 'sw-run-stars';
+  st.textContent = STAR_STYLE;
+  doc.head.append(st);
 }
