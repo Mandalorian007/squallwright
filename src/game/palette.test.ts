@@ -42,12 +42,6 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const LIGHTS = {
-  lamp: PALETTE.lamp,
-  charge: PALETTE.charge,
-  signal: PALETTE.signal,
-  rime: PALETTE.rime,
-};
 const WRIGHTS = Object.entries(WRIGHT_PALETTE);
 
 /** Hue angle in degrees (CIE LCh), and the shorter way round between two. */
