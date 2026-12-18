@@ -295,7 +295,7 @@ export const CARNIVAL_CSS = `
 .sw-result .sw-panel__title { text-wrap: balance; }
 ${PP} .sw-result[data-outcome="lost"] .sw-panel__title { font-size: 32px; line-height: 1.05; }
 /* Short landscape phones (844x390, 667x375): smaller stars and the buttons side by side, so the
-   whole result (Quit to title included) fits without a scroll (buttons e2e). */
+   whole result (Back to title included) fits without a scroll (buttons e2e). */
 ${PL} .sw-result__star .sw-ico { width: 44px; height: 44px; }
 ${PL} .sw-result__star:nth-child(2) .sw-ico { width: 56px; height: 56px; }
 ${PL} .sw-result__crest .sw-ico { width: 40px; height: 40px; }
