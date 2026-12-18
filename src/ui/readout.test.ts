@@ -285,7 +285,7 @@ describe('the glass an action costs now (truth6)', () => {
     return { p, r: readPreview(p, false, ctx), ctx };
   };
 
-  it('Gust into a house: "Costs 1 glass now", and Confirm costs exactly that', () => {
+  it('Gust into a house: "Costs 1 heart now", and Confirm costs exactly that', () => {
     const s = start('seed-12');
     const a: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 6 };
     expect(rules.legalActions(s)).toContainEqual(a);
@@ -297,7 +297,7 @@ describe('the glass an action costs now (truth6)', () => {
     expect(glass - r.glassCost).toBe(done);
     const n = ctx.after.summary.housesHit;
     expect(r.text).toBe(
-      `Costs 1 glass now · then ${n > 0 ? `${n} house${n === 1 ? '' : 's'} hit` : 'houses safe'}`,
+      `Costs 1 heart now · then ${n > 0 ? `${n} house${n === 1 ? '' : 's'} hit` : 'houses safe'}`,
     );
     expect(r.parts[0]?.tone).toBe('bad');
   });
@@ -307,7 +307,7 @@ describe('the glass an action costs now (truth6)', () => {
     expect(glassCost(p)).toBe(1);
     expect(
       readPreview(p, false, { what: 'gust', before: prev([], 0), after: prev([], 0) }).text,
-    ).toBe('Costs 1 glass now · then houses safe');
+    ).toBe('Costs 1 heart now · then houses safe');
   });
 
   it('a forecast never carries a cost now', () => {
@@ -329,7 +329,7 @@ describe('the glass an action costs now (truth6)', () => {
           const { r } = read(s, a);
           const done = rules.applyAction(s, a).state.battle!.glass;
           expect(s.battle!.glass - r.glassCost, JSON.stringify(a)).toBe(done);
-          expect(/glass now/.test(r.text), JSON.stringify(a)).toBe(r.glassCost > 0);
+          expect(/hearts? now/.test(r.text), JSON.stringify(a)).toBe(r.glassCost > 0);
           checked++;
           if (r.glassCost > 0) costly++;
         }
