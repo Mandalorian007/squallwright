@@ -663,7 +663,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
 
   // ---- Abilities ----
   const abilWho = h('div', { class: 'sw-abil__who' });
-  const abilHint = h('div', { class: 'sw-abil__hint' }, 'Tap a wright to act');
+  const abilHint = h('div', { class: 'sw-abil__hint' }, 'Tap a hero to act');
   const abilRow = h('div', { class: 'sw-abil__row' });
   const abilButtons: AbilityButton[] = [];
   for (let i = 0; i < 2; i++) {
@@ -1522,7 +1522,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     attr(
       glass,
       'aria-label',
-      cost > 0 ? `Storm-glass: this costs ${cost} now, ${n - cost} left` : 'Storm-glass',
+      cost > 0 ? `Hearts: this costs ${cost} now, ${n - cost} left` : 'Hearts',
     );
   }
 
@@ -1598,8 +1598,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       placing && id
         ? `${tapWord} a lit tile to place ${WRIGHT_NAME[id]}`
         : tall
-          ? 'Pick a wright to see what they can do.'
-          : 'Tap a wright to act',
+          ? 'Pick a hero to see what they can do.'
+          : 'Tap a hero to act',
     );
     show(
       abilHint,

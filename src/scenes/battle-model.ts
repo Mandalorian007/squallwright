@@ -594,7 +594,7 @@ export function flowHint(
   const tap = device === 'mouse' ? 'Click' : 'Tap';
   const ready = canStillAct(legal);
   if (sel.unit === null) {
-    if (ready.length === 0) return 'No wright can do more. End the turn.';
+    if (ready.length === 0) return 'No hero can do more. End the turn.';
     // An empty shore with only Fog-hidden marks: no one to hit and nowhere known to block, so
     // naming who can still act says nothing useful (osric9, critic P3).
     if (onlyHiddenSpawns(state))
@@ -602,7 +602,7 @@ export function flowHint(
     // Once a wright is spent, the line names who is left (input3).
     return ready.length < wrightsAlive(state)
       ? `${tap} ${nameList(ready, wrightOf)}: ${ready.length === 1 ? 'they' : 'both'} can still act.`
-      : `${tap} a wright to pick them.`;
+      : `${tap} a hero to pick them.`;
   }
   if (sel.armed) {
     if (device === 'mouse') return null;
@@ -627,7 +627,7 @@ export function flowHint(
   // Nothing left for this one (it acted, it froze, nothing in reach): name who is next.
   return ready.length > 0
     ? `${tap} ${nameList(ready, wrightOf)} next.`
-    : 'No wright can do more. End the turn.';
+    : 'No hero can do more. End the turn.';
 }
 
 const titleCase = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);

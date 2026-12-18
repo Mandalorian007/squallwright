@@ -328,9 +328,9 @@ export function totalsOf(run: RunState): TotalRow[] {
     { key: 'battlesWon', label: 'Battles won', value: String(t.battlesWon) },
     { key: 'kills', label: 'Drowned sunk', value: String(t.kills) },
     { key: 'housesHit', label: 'Houses hit', value: String(t.housesHit) },
-    { key: 'glass', label: 'Glass left', value: `${run.glass} / ${run.glassMax}` },
+    { key: 'glass', label: 'Hearts left', value: `${run.glass} / ${run.glassMax}` },
     { key: 'wrightDamage', label: 'Damage taken', value: String(t.wrightDamage) },
-    { key: 'wrightsDown', label: 'Wrights down', value: String(t.wrightsDown) },
+    { key: 'wrightsDown', label: 'Heroes down', value: String(t.wrightsDown) },
   ];
 }
 

@@ -53,8 +53,8 @@ export function createIdleNudge(after: number = IDLE_SECONDS): IdleNudge {
  * stand in for a pack without them.
  */
 const WORDS: Readonly<{ act: string; end: string }> = loadContent().text.ui?.idle ?? {
-  act: 'Tap a wright to move or act. End turn when you’re done.',
-  end: 'Your wrights have all acted. Tap End turn.',
+  act: 'Tap a hero to move or act. End turn when you’re done.',
+  end: 'Your heroes have all acted. Tap End turn.',
 };
 
 export interface IdleLine {

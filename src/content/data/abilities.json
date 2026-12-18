@@ -3,7 +3,7 @@
     "id": "bolt",
     "wright": "wren",
     "name": "Bolt",
-    "text": "Strike a tile up to 4 away in a line for 3. It runs through water and wet ground and hits every Drowned it reaches. Wrights are safe.",
+    "text": "Strike a tile up to 4 away in a line for 3. It runs through water and wet ground and hits every Drowned it reaches. Heroes are safe.",
     "minRange": 1,
     "maxRange": 4,
     "damage": 3,

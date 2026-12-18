@@ -420,11 +420,11 @@ describe('the result panel (qa 9 to 12, 16)', () => {
   it('wrights eaten are counted as down, not as "Health lost 0"', () => {
     const b = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 0, wrightsDown: 3 } });
     const p = resultPanel('lost', 'wrightsDown', b, run('lost'), 0);
-    expect(stat(p, 'Wrights down')).toBe('3 / 3');
+    expect(stat(p, 'Heroes down')).toBe('3 / 3');
     expect(stat(p, 'Damage taken')).toBeUndefined();
     const hurt = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 4, wrightsDown: 1 } });
     const q = resultPanel('won', 'survived', hurt, run('reward'), 2);
-    expect(stat(q, 'Wrights down')).toBe('1 / 3');
+    expect(stat(q, 'Heroes down')).toBe('1 / 3');
     expect(stat(q, 'Damage taken')).toBe('4');
   });
 
@@ -453,7 +453,7 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     );
     expect(lossCause('glassEmpty', b, 1)).toMatch(/^The Drowned got 1 house on turn 3\./);
     expect(lossCause('glassEmpty', b, 0)).toMatch(/^The hearts ran out on turn 3\./);
-    expect(lossCause('wrightsDown', b, 2)).toMatch(/^Your last wright went down on turn 3\./);
+    expect(lossCause('wrightsDown', b, 2)).toMatch(/^Your last hero went down on turn 3\./);
     const p = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { lastHits: 2 });
     expect(p.title).toBe('So close!');
     expect(p.note).toBe('The Drowned got 2 houses on turn 3. Tip: End turn warns you first.');

@@ -25,7 +25,7 @@ import { openHowTo } from '../ui/howto';
 import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
 export const TAGLINE =
-  "Three wrights hold back the Drowned by aiming the storm, while the valley's storm-glass falls with every house that's hit.";
+  "Three heroes hold back the Drowned by aiming the storm. Keep the houses dry: every house that's hit costs a heart.";
 
 const SEA = linearRgb(P.deepSea);
 const MUTED = 'rgba(221, 210, 179, 0.72)';

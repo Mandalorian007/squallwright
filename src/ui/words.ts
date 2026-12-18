@@ -769,7 +769,7 @@ export function resultWords(
   // A loss never blames (D-032): "So close!", then what happened and a way back in. The note is
   // the cause (D-030b, `lossCause`); these are its stand-ins when the battle is not known.
   if (reason === 'wrightsDown')
-    return { title: 'So close!', note: 'All three wrights are down. Try again?' };
+    return { title: 'So close!', note: 'All three heroes are down. Try again?' };
   return { title: 'So close!', note: 'You ran out of hearts. Try again?' };
 }
 
@@ -780,7 +780,7 @@ export function resultWords(
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
   if (reason === 'wrightsDown')
-    return `Your last wright went down on turn ${b.turn}. Tip: red badges show who gets hit.`;
+    return `Your last hero went down on turn ${b.turn}. Tip: red badges show who gets hit.`;
   if (lastHits <= 0) return `The hearts ran out on turn ${b.turn}. Tip: End turn warns you first.`;
   const hits = lastHits === 1 ? '1 house' : `${lastHits} houses`;
   return `The Drowned got ${hits} on turn ${b.turn}. Tip: End turn warns you first.`;
@@ -883,7 +883,7 @@ export function resultPanel(
   ];
   const down = b.stats.wrightsDown;
   if (down > 0) {
-    stats.push({ label: 'Wrights down', value: `${down} / ${WRIGHT_IDS.length}`, tone: 'bad' });
+    stats.push({ label: 'Heroes down', value: `${down} / ${WRIGHT_IDS.length}`, tone: 'bad' });
   }
   if (b.stats.wrightDamage > 0 || down === 0) {
     stats.push({ label: 'Damage taken', value: String(b.stats.wrightDamage) });

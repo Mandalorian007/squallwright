@@ -774,7 +774,7 @@ export function createBattleScene(
       case 'miss':
         missNote =
           r.why === 'wright'
-            ? `${wrightName(sel.unit!)} is aiming ${abilityName(r.ability!)}. Cancel first to pick another wright.`
+            ? `${wrightName(sel.unit!)} is aiming ${abilityName(r.ability!)}. Cancel first to pick another hero.`
             : r.why === 'waiting'
               ? `${wrightName(sel.unit!)}'s move waits: Confirm or Cancel it first.`
               : r.ability !== null

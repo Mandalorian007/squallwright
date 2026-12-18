@@ -4,7 +4,7 @@
       "fullName": "Wren Tallow",
       "title": "Stormcaller",
       "lore": "The guild's last lightning-hand. Her copper rod was pulled from the Engine itself.",
-      "tip": "Bolt the water to zap every Drowned in it. Her Bolt never hurts your wrights."
+      "tip": "Bolt the water to zap every Drowned in it. Her Bolt never hurts your heroes."
     },
     "osric": {
       "fullName": "Osric Vane",
@@ -178,7 +178,7 @@
     "lostTitle": "The storm wins this time",
     "lost": {
       "glassEmpty": "You ran out of hearts. The valley will be waiting when you come back.",
-      "wrightsDown": "All three wrights are down. Rest up and try again."
+      "wrightsDown": "All three heroes are down. Rest up and try again."
     },
     "again": "Ready for another go? Start a new run."
   },

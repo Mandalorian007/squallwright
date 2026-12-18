@@ -284,7 +284,7 @@ describe('battle-model: the command flow (input2)', () => {
     expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(
       'Tap the tile again, or Confirm, to move.',
     );
-    expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBe('Tap a wright to pick them.');
+    expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBe('Tap a hero to pick them.');
   });
 
   it('an empty shore with only a Fog-hidden mark says so, not who can still act', () => {
@@ -298,7 +298,7 @@ describe('battle-model: the command flow (input2)', () => {
     );
     // A shown mark is somewhere to stand: the usual line comes back.
     b.spawns[0]!.hidden = false;
-    expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe('Tap a wright to pick them.');
+    expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe('Tap a hero to pick them.');
   });
 
   it('with nothing left to do, the command line points at End turn', () => {
@@ -306,7 +306,7 @@ describe('battle-model: the command flow (input2)', () => {
     const none = legal.filter((a) => a.type !== 'move' && a.type !== 'ability');
     expect(canStillAct(none)).toEqual([]);
     expect(flowHint(s, none, NO_SELECTION, 'touch', name)).toBe(
-      'No wright can do more. End the turn.',
+      'No hero can do more. End the turn.',
     );
   });
 
