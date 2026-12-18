@@ -124,6 +124,30 @@ describe('HUD', () => {
     }
   });
 
+  it('a quick second tap after a Hint-pointed End turn never skips (teach5 + P1)', () => {
+    let t = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    try {
+      const end = q<HTMLButtonElement>('button.sw-end__btn');
+      const tap = () => {
+        end?.dispatchEvent(
+          new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
+        );
+        end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      };
+      hud.highlight('endTurn');
+      // One tap commits (no Confirm while the Hint points here) and playback starts.
+      tap();
+      expect(intents.map((i) => i.kind)).toContain('endTurn');
+      hud.setBusy(true);
+      t += 200;
+      tap();
+      expect(intents.map((i) => i.kind)).not.toContain('skip');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('End turn is named for what it does when it reads Confirm or Skip', () => {
     const end = q<HTMLButtonElement>('button.sw-end__btn');
     expect(end?.getAttribute('aria-label')).toBeNull();

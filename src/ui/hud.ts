@@ -1595,7 +1595,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // "can still act" confirm would contradict the advice the player is following.
     if (hlPart === 'endTurn') {
       raiseEndHover(false);
-      emit({ kind: 'endTurn' });
+      commitEnd();
       return;
     }
     if (lastPointer === 'mouse' && forecast && !forecast.warn) {
