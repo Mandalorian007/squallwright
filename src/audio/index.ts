@@ -33,12 +33,14 @@ import {
   tensionLevel,
   themeFor,
 } from './score';
+import { bindStings } from './stings';
 
 export { BANK } from './bank';
 export { planCues } from './cues';
 export { MASTER_LIMITER, UI_OF_SFX } from './master';
 export { ambienceMix } from './mix';
 export { STINGERS, type StingerName, THEME_IDS, type ThemeId } from './score';
+export { bindStings, type StingName, sting } from './stings';
 
 export type UiCue = Parameters<AudioLayer['cue']>[0];
 export type MixBus = 'master' | 'music' | 'sfx';
@@ -179,6 +181,11 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
   const ready = setup(engine);
   const rand = rng(seed);
   const director = acquireDirector(engine, seed + 1);
+  // Juice stings from outside the event players (SAVED!, celebrate, rainOut).
+  bindStings((name, delay, rate) => {
+    if (!engine.has(name)) return;
+    engine.play(name, { bus: 'sfx', delay: delay > 0 ? delay : undefined, rate });
+  });
   let released = false;
   /** A layer used again after `dispose` holds the director again. */
   const hold = () => {
