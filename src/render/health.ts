@@ -240,6 +240,12 @@ export class HealthPips {
   private order = new Int32Array(16);
   /** The picked wright: her plate names her (readable1). */
   picked: UnitId | null = null;
+  /**
+   * Refine2 (critic-casual #3, one overlay stack per unit): a plate shows only where it says
+   * something, on the picked wright, a hurt unit, a unit the preview hurts, and a boss. A unit
+   * at full health carries no plate, so the board reads as units, not pips.
+   */
+  quiet = false;
 
   /**
    * `parent` is the overlay layer the plates live in (the layer goes in first, under the HUD).
@@ -286,7 +292,20 @@ export class HealthPips {
         this.plates.push(p);
       }
       n++;
+      const l = this.loss.get(u.id) ?? NO_LOSS;
       let show = !tuck && u.alpha > 0.5;
+      if (
+        show &&
+        this.quiet &&
+        u.id !== this.picked &&
+        u.hp >= u.maxHp &&
+        l.lose === 0 &&
+        !l.kill &&
+        u.size < 2 &&
+        u.maxHp < 5
+      ) {
+        show = false;
+      }
       if (show && !this.project(u, this.scr)) show = false;
       if (show) {
         p.ax = Math.round(this.scr.px * 2) / 2;
@@ -298,7 +317,6 @@ export class HealthPips {
           p.ay <= rect.y + rect.height;
       }
       p.want = show;
-      const l = this.loss.get(u.id) ?? NO_LOSS;
       // A preview is read against the unit at rest; mid-playback health never over-marks.
       const lose = Math.min(l.lose, u.hp);
       if (

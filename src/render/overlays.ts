@@ -180,11 +180,21 @@ const C = {
  * matte so it never blooms; it breathes while the wright still has a move or an ability.
  */
 const READY: Record<string, Rgba> = {
-  wren: matte('#ffcf33', 0.9, 0.55),
-  osric: matte('#38d39f', 0.9, 0.55),
-  hesper: matte('#5ab8ff', 0.9, 0.55),
+  wren: matte('#ffcf33', 1, 1),
+  osric: matte('#38d39f', 1, 1),
+  hesper: matte('#5ab8ff', 1, 1),
 };
-const READY_DEFAULT: Rgba = matte(HEX.bone, 0.9, 0.5);
+/**
+ * Refine2 (critic-casual #2): an ability's valid target tiles are a solid wash in the hero's
+ * colour with a whole frame, not faint corner brackets; its empty lines keep dim brackets in the
+ * same hue. Fill, frame, lane per wright.
+ */
+const AIM_HERO: Record<string, readonly [Rgba, Rgba, Rgba]> = {
+  wren: [matte('#ffcf33', 0.5, 0.85), matte('#ffcf33', 1, 1.1), matte('#ffcf33', 0.55, 0.6)],
+  osric: [matte('#38d39f', 0.5, 0.85), matte('#38d39f', 1, 1.1), matte('#38d39f', 0.55, 0.6)],
+  hesper: [matte('#5ab8ff', 0.5, 0.85), matte('#5ab8ff', 1, 1.1), matte('#5ab8ff', 0.55, 0.6)],
+};
+const READY_DEFAULT: Rgba = matte(HEX.bone, 1, 0.9);
 
 /** Badge glyphs run ×2..×6 (assets.badges). */
 const BADGE_MAX = 6;
@@ -281,6 +291,8 @@ export class Overlays {
   private threat = new Uint16Array(0);
   /** 1 when the tile's threat is a hit with no number (a flood on a house). */
   private threatBare = new Uint8Array(0);
+  /** The intent that last counted a house's diamond (one heart per hit, once per intent). */
+  private threatStamp = new Uint16Array(0);
   private sinkDmg = 0;
   /** The intent being counted belongs to a Drowned the preview kills: no diamond for it. */
   private sinkGone = false;
@@ -714,7 +726,9 @@ export class Overlays {
     if (this.threat.length !== n) {
       this.threat = new Uint16Array(n);
       this.threatBare = new Uint8Array(n);
+      this.threatStamp = new Uint16Array(n);
     }
+    this.threatStamp.fill(0);
     this.threat.fill(0);
     this.threatBare.fill(0);
     for (let i = 0; i < units.length; i++) {
@@ -756,17 +770,57 @@ export class Overlays {
         const i = y * m.w + x;
         const n = this.threat[i]!;
         if (n === 0 && this.threatBare[i] === 0) continue;
-        out.push({ kind: 'threat', x, y, n, lift: m.tile(x, y)?.kind === 'house' ? 1.0 : 0.05 });
+        if (m.tile(x, y)?.kind === 'house') {
+          out.push({ kind: 'threat', x, y, n, lift: 1.0 });
+          continue;
+        }
+        // On a unit, the diamond steps off to the tile's right corner (critic-casual #3: a
+        // beetle was buried under its plate and a diamond), so the unit and the number both read.
+        const v = m.unitAt(x, y);
+        if (v && !v.gone) {
+          const k = 0.36 * v.size;
+          out.push({
+            kind: 'threat',
+            x,
+            y,
+            n,
+            lift: 0.05,
+            ox: k + (v.size - 1) / 2,
+            oz: -k + (v.size - 1) / 2,
+          });
+        } else out.push({ kind: 'threat', x, y, n, lift: 0.05 });
+      }
+    }
+    // Spawn marks say what they are (critic-casual #1): "Next turn" on the marked tile itself,
+    // which is empty, so the label covers no unit.
+    if (!this.previewWins) {
+      const sp = m.spawns;
+      for (let k = 0; k < sp.length; k++) {
+        const mk = sp[k]!;
+        if (mk.hidden) continue;
+        out.push({
+          kind: 'spawn',
+          x: mk.x,
+          y: mk.y,
+          text: 'Next turn',
+          lift: 0.05,
+        });
       }
     }
     for (const b of this.outcomes) out.push(b);
   }
 
-  /** D-032 ready glow: a breathing ring in the hero's colour under each wright that can act. */
+  /**
+   * D-032 ready glow, made loud (critic-casual: "a ready glow I could clearly notice" was not
+   * seen): a hero-coloured wash and a thick ring under each wright that can act, and a ring that
+   * ripples out from it every second and a half. Still holds when motion is reduced.
+   */
   private readyRings(d: Drawer, time: number): void {
     const r = this.ready;
     if (!r || r.length === 0) return;
-    const breathe = this.motion > 0 ? 0.5 + 0.5 * Math.sin(time * 3) : 0.7;
+    const moving = this.motion > 0;
+    const breathe = moving ? 0.5 + 0.5 * Math.sin(time * 3) : 0.7;
+    const ph = moving ? (time / 1.5) % 1 : 0;
     for (const id of r) {
       const u = this.model.unitById(id);
       if (!u || u.gone) continue;
@@ -775,10 +829,18 @@ export class Overlays {
       if (!this.model.tile(x, y)) continue;
       const base = READY[id] ?? READY_DEFAULT;
       const c = this.readyC;
-      const k = 0.75 + 0.45 * breathe;
+      for (let j = 0; j < 3; j++) c[j] = base[j]!;
+      c[3] = 0.22 + 0.14 * breathe;
+      this.flat(d, 'quad', x, y, c, 0, 0.9, 0.006);
+      const k = 0.85 + 0.25 * breathe;
       for (let j = 0; j < 3; j++) c[j] = base[j]! * k;
-      c[3] = 0.55 + 0.4 * breathe;
-      this.flat(d, 'ring', x, y, c, 0, 0.78 + 0.08 * breathe, 0.01);
+      c[3] = 0.95;
+      this.flat(d, 'ring', x, y, c, 0, 0.84, 0.01);
+      this.flat(d, 'ring', x, y, c, 0, 0.76, 0.011);
+      if (moving) {
+        c[3] = 0.9 * (1 - ph);
+        this.flat(d, 'ring', x, y, c, 0, 0.84 + ph * 0.5, 0.012);
+      }
     }
   }
 
@@ -1129,7 +1191,14 @@ export class Overlays {
       const cy = v ? Math.round(v.y) : y;
       if (cx >= 0 && cy >= 0 && cx < m.w && cy < m.h) {
         const i = cy * m.w + cx;
-        if (this.sinkDmg > 0) this.threat[i] = Math.min(99, this.threat[i]! + this.sinkDmg);
+        if (m.tile(cx, cy)?.kind === 'house') {
+          // Refine2 (PM): every hit on a house costs one heart, whatever its damage, so a
+          // house's diamond counts hits (the hearts it will cost), once per intent.
+          if (this.threatStamp[i] !== this.intentNo) {
+            this.threatStamp[i] = this.intentNo;
+            this.threat[i] = Math.min(99, this.threat[i]! + 1);
+          }
+        } else if (this.sinkDmg > 0) this.threat[i] = Math.min(99, this.threat[i]! + this.sinkDmg);
         else this.threatBare[i] = 1;
       }
     }
@@ -1205,15 +1274,23 @@ export class Overlays {
     }
     // The rest of the ability's lines, dim (rime1): a line with nothing in it still shows its
     // reach, so a new player sees the ability works and the line is simply empty.
+    const hero = AIM_HERO[s.unit];
     const lane = s.lane;
     if (lane) {
       for (let i = 0; i < lane.length; i++) {
         const p = lane[i]!;
-        this.flat(d, 'brackets', p.x, p.y, C.aimLane, 0, 0.74, 0.002);
+        this.flat(d, 'brackets', p.x, p.y, hero ? hero[2] : C.aimLane, 0, 0.74, 0.002);
       }
     }
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
+      if (hero) {
+        // Refine2: a solid wash and corner brackets in the hero's colour, readable at a glance.
+        this.flat(d, 'quad', p.x, p.y, hero[0], 0, 0.92);
+        this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.92, 0.002);
+        this.flat(d, 'brackets', p.x, p.y, hero[1], 0, 0.86, 0.003);
+        continue;
+      }
       this.flat(d, 'quad', p.x, p.y, C.aimFill, 0, 0.94);
       // Charge-hue brackets, matte (glow5): the move range's bone frame is a whole square, these
       // are corners, so the two differ by hue and by shape. Nothing here blooms.
@@ -1332,9 +1409,18 @@ export class Overlays {
         }
       }
     }
+    const kills = new Map<string, BoardBadge>();
     for (const [id, at] of this.dead) {
       if (side.get(id) !== 'drowned') continue;
-      out.push({ kind: 'kill', x: at.x, y: at.y, text: 'Kills', lift: 1.1 });
+      const k = `${at.x},${at.y}`;
+      const had = kills.get(k);
+      if (had) {
+        had.n = (had.n ?? 1) + 1;
+        continue;
+      }
+      const b: BoardBadge = { kind: 'kill', x: at.x, y: at.y, text: 'Kills', lift: 1.1 };
+      kills.set(k, b);
+      out.push(b);
     }
     for (let y = 0; y < m.h; y++) {
       for (let x = 0; x < m.w; x++) {
@@ -1352,6 +1438,14 @@ export class Overlays {
       const at = pos.get(id);
       if (!at) continue;
       out.push({ kind: 'hurt', x: at.x, y: at.y, text: `Hurts ${this.wrightName(id)}`, lift: 1.3 });
+    }
+    // Chips hang under the tile's near corner, below the unit, so they never cover a plate or
+    // a name tag over its head (critic-casual #3); the DOM layer stacks any that still meet.
+    for (const b of out) {
+      b.lift = 0;
+      b.ox = 0.46;
+      b.oz = 0.46;
+      b.below = true;
     }
     this.outcomes = out;
   }

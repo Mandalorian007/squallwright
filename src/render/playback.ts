@@ -140,6 +140,21 @@ export class Playback {
     }
   }
 
+  /**
+   * The board was synced without events (a battle's first turn, Try again, Undo, a reload).
+   * Turn 1 never sees a `step: player` event, so SAVED! never fired on it (critic-casual):
+   * snapshot the aimed-at houses here at the start of a turn, or when there is no snapshot yet.
+   * Mid-turn (an undo) an existing snapshot is kept: it is the turn's start.
+   */
+  synced(phase: string, turnStart: boolean): void {
+    if (phase !== 'player') {
+      this.aimed.clear();
+      this.struck.clear();
+      return;
+    }
+    if (turnStart || this.aimed.size === 0) this.snapAimed();
+  }
+
   /** SAVED! over every aimed-at house that came through unhurt. */
   private resolveSaved(at: number): void {
     const j = this.juice;

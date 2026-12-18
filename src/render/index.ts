@@ -120,14 +120,13 @@ const NEAREST_PX = 44;
  */
 const PORTRAIT_PITCH_MAX = (68 * Math.PI) / 180;
 /**
- * Phone portrait's crop (D-030c-2): the land runs past the screen's sides until a tile is
- * PORTRAIT_TILE px across, but no further than the two side corner tiles' centres sitting on the
- * free rect's edges (0 px in). At worst a corner tile keeps half its top on screen (a 28 × 49 px
- * target at 390 wide) and a drag shows the rest; every other tile is whole. 8×8 tiles: 47 → 56
- * px across at 390×844, 52 → 56 at 430×932, 43.5 → 51 at 360×780. A smaller board whose tiles
- * already reach PORTRAIT_TILE is not cropped.
+ * Phone portrait's crop (D-030c-2), now off (refine2, critic-casual #3): the crop ran the land
+ * past the screen's sides, and on the boss maps it cut Osric, a spawn mark and a "Saves house"
+ * chip in half. The whole land now fits inside the free rect on every map; the steep portrait
+ * pitch still turns the spare height into taller tiles. The camera keeps the crop for a caller
+ * that wants it (NaN: off).
  */
-const PORTRAIT_CROP_KEEP = 0;
+const PORTRAIT_CROP_KEEP = Number.NaN;
 const PORTRAIT_TILE = 56;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
@@ -374,6 +373,8 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.toScreen(headBox.cx, headBox.y1, headBox.cz, out);
     return true;
   });
+  health.quiet = true;
+
   // Juice (juice lane): damage numbers, callouts and turn ribbons, over the plates.
   const juice = new Floaters(ctx.ui.layers.layout, (x, y, h, out) => {
     if (model.w <= 0) return false;
@@ -391,9 +392,15 @@ export function createRender(ctx: SwCtx): BoardView {
   // D-032 (lane help): threat diamonds and outcome badges, crisp DOM over the board.
   const boardBadges = new BoardBadges(ctx.ui.layers.layout);
   const badgeAt = { px: 0, py: 0 };
-  const badgeProject = (x: number, y: number, h: number): { px: number; py: number } => {
+  const badgeProject = (
+    x: number,
+    y: number,
+    h: number,
+    ox: number,
+    oz: number,
+  ): { px: number; py: number } => {
     const t = model.tile(x, y);
-    cam.toScreen(space.wx(x), (t ? topOf(t.kind) : 0) + h, space.wz(y), badgeAt);
+    cam.toScreen(space.wx(x) + ox, (t ? topOf(t.kind) : 0) + h, space.wz(y) + oz, badgeAt);
     return badgeAt;
   };
   /** D-032: wrights that have done everything this turn show a touch dimmer. */
@@ -859,6 +866,7 @@ export function createRender(ctx: SwCtx): BoardView {
       if (b) resize(b.width, b.height);
       model.sync(b);
       syncModels(true);
+      if (b) playback.synced(b.phase, (b.turnActions?.length ?? 0) === 0);
       // The preview was of the old state.
       overlays.diff.setState(state);
       overlays.resetPreview();
