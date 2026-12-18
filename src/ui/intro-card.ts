@@ -177,8 +177,8 @@ function markSeen(store: IntroStore | null, kind: string): void {
 // ---- the card --------------------------------------------------------------------------------
 
 const CSS = `
-.sw-intro { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start;
-  justify-content: center; padding: max(72px, calc(env(safe-area-inset-top) + 64px)) 16px 16px;
+.sw-intro { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end;
+  justify-content: center; padding: 16px 16px max(28px, calc(env(safe-area-inset-bottom) + 20px));
   background: rgba(10, 14, 28, 0.35); pointer-events: auto; touch-action: manipulation;
   cursor: pointer; -webkit-tap-highlight-color: transparent; animation: sw-intro-fade 160ms ease-out; }
 .sw-intro__card { width: min(100%, 360px); box-sizing: border-box; background: #1f2a44;
@@ -200,7 +200,7 @@ const CSS = `
 @keyframes sw-intro-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sw-intro-pop { from { transform: translateY(-10px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sw-intro, .sw-intro__card { animation: none; } }
-@media (orientation: landscape) and (max-height: 500px) { .sw-intro { padding-top: 56px; } }
+@media (orientation: landscape) and (max-height: 500px) { .sw-intro { padding-bottom: 12px; } }
 `;
 
 function ensureStyle(doc: Document): void {
