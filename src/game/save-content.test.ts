@@ -1,11 +1,11 @@
 // harden5 P2.5: a save with the right shape but naming content this build lacks is discarded.
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it } from 'vitest';
-import { loadContent } from '../../content';
-import { createRules } from '../../rules';
-import type { GameState } from '../../rules/types';
-import { newRunState, tutorialRunBattle } from '../../scenes/flow';
-import { createRunSave, fitsContent, type ResumeMiss, resume, writeSave } from './save';
+import { loadContent } from '../content';
+import { createRules } from '../rules';
+import type { GameState } from '../rules/types';
+import { newRunState, tutorialRunBattle } from '../scenes/flow';
+import { createRunSave, fitsContent, type ResumeMiss, resume, writeSave } from './controller/save';
 
 const content = loadContent();
 const rules = createRules(content);
