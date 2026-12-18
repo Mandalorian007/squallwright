@@ -244,6 +244,46 @@ describe('intro cards (refine2 #5, #6)', () => {
     b.dispose();
   });
 
+  it('says ahead of time whether a check would open a card, so the battle can hold the first tap (final5)', () => {
+    const a = createIntros({ doc: document, store: store() });
+    const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const onTurn = (turn: number, ...defs: string[]) => {
+      const s = board(...defs);
+      (s.battle as unknown as { turn: number; phase: string }).turn = turn;
+      (s.battle as unknown as { turn: number; phase: string }).phase = 'player';
+      return s;
+    };
+    // A new kind on the board: a card is coming, and asking does not open or queue it.
+    expect(a.wouldShow(onTurn(1, 'wren', 'beetle', 'spitter'))).toBe(true);
+    expect(card()).toBeNull();
+    expect(a.pending()).toEqual([]);
+    a.check(onTurn(1, 'wren', 'beetle', 'spitter'));
+    expect(card()?.dataset.kind).toBe('beetle');
+    // A card is up: nothing more is coming over it.
+    expect(a.wouldShow(onTurn(1, 'wren', 'beetle', 'spitter'))).toBe(false);
+    card()!.click();
+    // This turn's card has shown: the queued one waits for the next turn.
+    expect(a.wouldShow(onTurn(1, 'wren', 'beetle', 'spitter'))).toBe(false);
+    expect(a.wouldShow(onTurn(2, 'wren', 'beetle', 'spitter'))).toBe(true);
+    a.check(onTurn(2, 'wren', 'beetle', 'spitter'));
+    card()!.click();
+    // Everything seen: no card is coming, so the board never waits for one.
+    expect(a.wouldShow(onTurn(3, 'wren', 'beetle', 'spitter'))).toBe(false);
+    // A queued kind that has left the board is not coming either.
+    const b = createIntros({ doc: document, store: store() });
+    b.check(onTurn(1, 'beetle', 'spitter'));
+    card()!.click();
+    expect(b.wouldShow(onTurn(2, 'beetle'))).toBe(false);
+    // Won or lost: never.
+    const c = createIntros({ doc: document, store: store() });
+    const won = onTurn(1, 'beetle');
+    (won.battle as unknown as { phase: string }).phase = 'won';
+    expect(c.wouldShow(won)).toBe(false);
+    a.dispose();
+    b.dispose();
+    c.dispose();
+  });
+
   it('reports the kind of the card that is up', () => {
     const a = createIntros({ doc: document, store: store() });
     expect(a.current()).toBeNull();

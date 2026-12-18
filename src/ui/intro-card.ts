@@ -354,6 +354,12 @@ export interface Intros {
   check(state: GameState | null | undefined): void;
   /** A card is up. */
   open(): boolean;
+  /**
+   * final5: would `check(state)` open a card now? (No card up, none yet this player turn, and a
+   * kind due.) The battle holds the player's input through the turn sweep while one is coming, so
+   * a card opens before the first tap of the turn, never just after it.
+   */
+  wouldShow(state: GameState | null | undefined): boolean;
   /** The kind of the card that is up (`weather:<kind>` for a weather card), or null. */
   current(): string | null;
   /** Kinds waiting for a settle (tests and probes). */
@@ -459,6 +465,10 @@ export function createIntros(opts: {
       if (turnOf(state) !== shownFor) showNext(state);
     },
     open: () => current !== null,
+    wouldShow(state) {
+      if (disposed || current || over(state) || turnOf(state) === shownFor) return false;
+      return queue.some((k) => stillDue(k, state)) || introsDue(state, known).length > 0;
+    },
     current: () => (current ? (current.el.dataset.kind ?? null) : null),
     pending: () => [...queue],
     flush,

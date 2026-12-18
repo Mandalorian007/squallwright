@@ -509,7 +509,13 @@ export function createBattleScene(
 
   const state = () => controller.state;
   const legal = () => controller.legal();
-  const gameInputLocked = () => queue.busy || paused || ended || !!opts.bot;
+  /**
+   * final5: a card is due this turn and waits out the "Your turn" sweep. The board takes no input
+   * until it opens, so the card comes before the turn's first tap (never just after it, over the
+   * Hint's glow), and the glow and the coach line come after the card is closed.
+   */
+  const introPending = () => introsIn > 0 && !!intros?.wouldShow(state());
+  const gameInputLocked = () => queue.busy || paused || ended || !!opts.bot || introPending();
 
   // ---- feedback --------------------------------------------------------------------------------
 
@@ -692,6 +698,8 @@ export function createBattleScene(
    * the tile and, after a move, the target it sets up. With no step, say why and point at End turn.
    */
   function showHint() {
+    // final5: an intro card is about to open; the Hint waits for it (silently: it is coming).
+    if (introPending()) return;
     if (gameInputLocked() || state().battle?.phase !== 'player') return audio.cue('invalid');
     const t0 = now();
     const plan = hintPlan(rules, state(), hintAfter);
