@@ -1,6 +1,7 @@
 /**
  * The board in plain words: the end-turn forecast, "If you end now: 1 house hit", and the same
- * forecast after a previewed action, "After this bolt: houses hit 2 → 0". Read only from the
+ * forecast after a previewed action, "After this bolt: houses hit 2 → 0". Words say "hearts" for
+ * the code's storm-glass (D-032). Read only from the
  * previews' summaries and events, which are the rules' own result (R-13.3): the HUD counts, it
  * never re-derives.
  */
@@ -168,12 +169,15 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
       // The glass the win mends, so "1 house hit" from 4 reads up to the 4 the glass will show.
       const g = forecastGlass(p);
       if (g && g.mended > 0) {
-        parts.push({ text: `glass mends ${g.mended} → ${g.after}/${g.max}`, tone: 'good' });
+        parts.push({
+          text: `+${g.mended} ${g.mended === 1 ? 'heart' : 'hearts'}, now ${g.after}/${g.max}`,
+          tone: 'good',
+        });
       }
     }
   } else {
     // What it costs now comes first (truth6): the glass the action itself cracks on Confirm.
-    if (cost > 0) parts.push({ text: `costs ${cost} glass now`, tone: 'bad' });
+    if (cost > 0) parts.push({ text: `costs ${plural(cost, 'heart')} now`, tone: 'bad' });
     if (won && !lost) {
       parts.push({ text: winWords(), tone: 'good' });
       // The action's own harm to a wright still reads, even on a win (ux10).

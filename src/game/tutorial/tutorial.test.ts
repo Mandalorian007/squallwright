@@ -10,6 +10,7 @@ import { createRng } from '../../rules/rng';
 import type { AbilityId, Action, GameEvent, GameState, Unit, UnitId } from '../../rules/types';
 import { chooseBotAction } from '../controller/bot';
 import {
+  CUE_TEXT,
   createTutorial,
   intentTiles,
   isProgress,
@@ -90,17 +91,21 @@ function harness(tutorial: Tutorial, map = 'millrace', seed = 'tut') {
 
 type H = ReturnType<typeof harness>;
 
+/** Into the player's turn: a deploy phase (pre-D-032 rules) is confirmed; auto-deploy skips it. */
+function begin(h: H) {
+  const first = h.start();
+  if (h.state.battle?.phase === 'deploy') return h.dispatch({ type: 'confirmDeploy' });
+  return first;
+}
+
 /**
- * Turn 1 of Millrace (seed 'tut'), as a first player might: read the notes, then Hesper steps
- * aside, Osric wades to the race and blows the beetle in it back onto the one at the mill, Wren
- * stands on the spawn mark and bolts the race, which chains through both, and the turn ends with
- * the mill unhit (D-030a: turn 1 threatens that one house only).
+ * Turn 1 of Millrace (seed 'tut'), as a first player might: Hesper steps aside, Osric wades to the
+ * race and blows the beetle in it back onto the one at the mill, Wren bolts the race, which
+ * chains through both, and the turn ends.
  */
 function playTurnOne(h: H, opts: { readNotes: boolean }) {
   const ids: (string | undefined)[] = [];
-  ids.push(h.start()?.id);
-  ids.push(h.dispatch({ type: 'confirmDeploy' })?.id);
-  if (opts.readNotes) for (let i = 0; i < 4; i++) ids.push(h.tap()?.id);
+  ids.push(begin(h)?.id);
   ids.push(h.select('hesper')?.id);
   ids.push(h.dispatch({ type: 'move', unit: 'hesper', x: 4, y: 6 })?.id);
   ids.push(h.select('osric')?.id);
@@ -108,6 +113,7 @@ function playTurnOne(h: H, opts: { readNotes: boolean }) {
   ids.push(h.choose('gust')?.id);
   ids.push(h.aim(2, 3)?.id);
   ids.push(h.dispatch({ type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 3 })?.id);
+  if (opts.readNotes) ids.push(h.tap()?.id);
   ids.push(h.select('wren')?.id);
   ids.push(h.dispatch({ type: 'move', unit: 'wren', x: 1, y: 4 })?.id);
   ids.push(h.choose('bolt')?.id);
@@ -133,83 +139,41 @@ function playOut(h: H, seed = 'tut-bot') {
   }
 }
 
-describe('tutorial on Millrace', () => {
-  it('teaches turn one in order, one line at a time', () => {
-    const t = createTutorial();
-    const h = harness(t);
-    const ids = playTurnOne(h, { readNotes: true });
-    expect(h.shown).toEqual([
-      'deploy',
-      'intents',
-      'glass',
-      'almanac',
-      'spawns',
-      'select',
-      'move',
-      'ability',
-      'preview',
-      'push',
-      'chain',
-      'endTurn',
-      'blocked',
-    ]);
-    // Each step's answer: the deploy note, the four notes tapped through, then the instructions.
-    expect(ids).toEqual([
-      'deploy',
-      'intents',
-      'glass',
-      'almanac',
-      'spawns',
-      'select',
-      'move', // Hesper chosen
-      'ability', // Hesper moved
-      undefined, // Osric chosen instead: Hesper's prompt goes, and Osric has not moved
-      undefined, // Osric wades into the race
-      undefined,
-      'preview', // Gust aimed: the real preview is on the board
-      'push', // the gust happened: arrows and the chasm
-      'push', // still up while Wren is chosen (a note goes on tap or the next action)
-      undefined,
-      undefined,
-      'chain', // the bolt is aimed into the race
-      'endTurn', // everyone has acted or moved
-      'endTurn',
-      'blocked', // the turn played out: Wren held the mark
-    ]);
+describe('tutorial on Millrace (D-032: five cues)', () => {
+  it('teaches the five cues in order, one line at a time', () => {
+    const h = harness(createTutorial());
+    playTurnOne(h, { readNotes: true });
+    expect(h.shown).toEqual(['select', 'move', 'ability', 'intents', 'endTurn']);
     expect(h.state.battle?.turn).toBe(2);
-    // Beetles have 3 HP (squad8): the chain sinks one, the other is left wounded.
-    expect(h.state.battle?.stats.kills).toBe(1);
+  });
+
+  it('says each line in a few warm words, naming Hint and Undo once', () => {
+    const lines = Object.values(CUE_TEXT);
+    expect(lines).toHaveLength(5);
+    for (const l of lines) {
+      expect(l.split(/\s+/).length).toBeLessThanOrEqual(12);
+      expect(l.length).toBeLessThanOrEqual(75);
+      expect(l).not.toMatch(/glass|almanac|telegraph|deploy|begin/i);
+    }
+    expect(lines.filter((l) => /\bHint\b/.test(l))).toHaveLength(1);
+    expect(lines.filter((l) => /\bUndo\b/.test(l))).toHaveLength(1);
   });
 
   it('points at the right things', () => {
-    const t = createTutorial();
-    const h = harness(t);
-    const deploy = h.start();
-    expect(deploy?.highlight?.tiles).toHaveLength(6);
-    const intents = h.dispatch({ type: 'confirmDeploy' });
-    // The beetle wading at the mill, and every tile the Drowned will hit: the mill is the one
-    // house in reach on turn 1 (D-030a); the farm's beetle starts in the far corner.
-    expect(intents?.highlight).toEqual({
-      unit: 'd1',
-      tiles: [
-        { x: 3, y: 2 },
-        { x: 5, y: 1 },
-        { x: 2, y: 4 },
-      ],
+    const h = harness(createTutorial());
+    expect(begin(h)).toMatchObject({ id: 'select', dismiss: 'onAction' });
+    expect(h.select('wren')).toMatchObject({ id: 'move', highlight: { unit: 'wren' } });
+    h.dispatch({ type: 'move', unit: 'wren', x: 1, y: 4 });
+    // The battle scene's settle() selects Bolt for a moved Wren: the line asks for a target and
+    // stays up through the preview, until the bolt lands.
+    expect(h.choose('bolt')).toMatchObject({
+      id: 'ability',
+      highlight: { unit: 'wren', hudPart: 'abilities' },
     });
-    expect(h.tap()?.highlight?.hudPart).toBe('glass');
-    const almanac = h.tap();
-    expect(almanac?.highlight?.hudPart).toBe('almanac');
-    expect(almanac?.highlight?.tiles?.every((c) => c.x === 5)).toBe(true); // rain on column 5
-    expect(h.tap()?.highlight?.tiles).toEqual([
-      { x: 6, y: 2 },
-      { x: 1, y: 4 },
-    ]);
-    expect(h.tap()).toMatchObject({
-      id: 'select',
-      dismiss: 'onAction',
-      highlight: { unit: 'wren' },
-    });
+    expect(h.aim(1, 2)?.id).toBe('ability');
+    const intents = h.dispatch({ type: 'ability', unit: 'wren', ability: 'bolt', x: 1, y: 2 });
+    expect(intents?.id).toBe('intents');
+    expect(intents?.highlight?.tiles?.length).toBeGreaterThan(0);
   });
 
   it('never repeats a cue, holds at most one, and goes quiet once Millrace is finished', () => {
@@ -217,11 +181,9 @@ describe('tutorial on Millrace', () => {
     const t = createTutorial(undefined, { onProgress: (p) => saved.push(p) });
     const h = harness(t);
     playTurnOne(h, { readNotes: true });
-    h.tap();
     playOut(h);
     expect(h.state.battle?.phase).toBe('won');
     expect(new Set(h.shown).size).toBe(h.shown.length);
-    expect(h.shown).toContain('forecast');
     expect(t.finished).toBe(true);
     expect(t.active).toBeNull();
     const last = saved[saved.length - 1] as TutorialProgress;
@@ -237,42 +199,8 @@ describe('tutorial on Millrace', () => {
   it('lets a player who never taps the notes play on', () => {
     const h = harness(createTutorial());
     playTurnOne(h, { readNotes: false });
-    // Notes give way to the next dispatched action; selecting before the prompt counts as learned.
-    expect(h.shown.slice(0, 3)).toEqual(['deploy', 'intents', 'glass']);
     expect(new Set(h.shown).size).toBe(h.shown.length);
-    expect(h.shown).not.toContain('select');
-  });
-
-  it("asks for a target when the scene picks a moved wright's lone ability itself", () => {
-    const h = harness(createTutorial());
-    h.start();
-    h.dispatch({ type: 'confirmDeploy' });
-    for (let i = 0; i < 4; i++) h.tap();
-    expect(h.select('wren')?.id).toBe('move');
-    h.dispatch({ type: 'move', unit: 'wren', x: 1, y: 4 });
-    // The battle scene's settle() selects Bolt for a moved Wren: no ability tap needed.
-    expect(h.choose('bolt')).toMatchObject({ id: 'ability', highlight: { unit: 'wren' } });
-    expect(h.aim(1, 2)?.id).toBe('preview');
-  });
-
-  it('warns when a preview would hurt a wright', () => {
-    const t = createTutorial();
-    const h = harness(t);
-    h.start();
-    // Hesper deploys by the race (the default puts her a row back): she swaps with Osric.
-    h.dispatch({ type: 'deploy', unit: 'hesper', x: 4, y: 5 });
-    h.dispatch({ type: 'confirmDeploy' });
-    for (let i = 0; i < 4; i++) h.tap();
-    h.select('hesper');
-    h.dispatch({ type: 'move', unit: 'hesper', x: 4, y: 3 }); // wading into the race
-    h.select('wren');
-    h.choose('bolt');
-    const cue = h.aim(2, 2);
-    expect(cue?.id).toBe('preview');
-    expect(h.dispatch({ type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 2 })?.id).toBe(
-      'chain',
-    );
-    expect(h.tap()).toMatchObject({ id: 'friendlyFire', highlight: { unit: 'hesper' } });
+    expect(h.shown).toContain('intents');
   });
 
   it('resumes mid-battle without repeating, through the engine save store', () => {
@@ -290,16 +218,15 @@ describe('tutorial on Millrace', () => {
       onProgress: (p) => saveProgress(store, p),
     });
     const h = harness(t);
-    h.start();
-    h.dispatch({ type: 'confirmDeploy' });
-    h.tap(); // intents read, glass up
+    begin(h);
+    h.select('wren'); // select done, move up
     store.flush();
 
-    // The page reloads: the glass note was on screen, so it counts as seen.
+    // The page reloads: the move line was on screen, so it counts as seen.
     const reopened = open();
-    expect(loadProgress(reopened).seen).toEqual(['deploy', 'intents', 'glass']);
+    expect(loadProgress(reopened).seen).toEqual(['select', 'move']);
     const t2 = createTutorial(undefined, { progress: loadProgress(reopened) });
-    expect(t2.step(h.state, [])?.id).toBe('almanac');
+    expect(t2.step(h.state, [])).toBeNull();
 
     resetProgress(reopened);
     expect(loadProgress(open())).toEqual({ version: 1, seen: [], finished: false });
@@ -308,16 +235,15 @@ describe('tutorial on Millrace', () => {
   it('reset plays the cues again', () => {
     const t = createTutorial(undefined, { progress: { version: 1, seen: [], finished: true } });
     const h = harness(t);
-    expect(h.start()).toBeNull();
+    expect(begin(h)).toBeNull();
     t.reset();
     expect(t.finished).toBe(false);
-    expect(h.start()?.id).toBe('deploy');
+    expect(h.select(null)?.id).toBe('select');
   });
 
   it('stays silent on every other map, and on unreadable saves starts fresh', () => {
     const h = harness(createTutorial(), 'reedbeds', 'x');
-    expect(h.start()).toBeNull();
-    expect(h.dispatch({ type: 'confirmDeploy' })).toBeNull();
+    expect(begin(h)).toBeNull();
     expect(loadProgress({ get: () => ({ junk: true }), set: () => true })).toEqual({
       version: 1,
       seen: [],
@@ -337,33 +263,27 @@ describe('tutorial on Millrace', () => {
     for (const seed of ['a', 'b', 'c', 'd']) {
       const t = createTutorial();
       const h = harness(t, 'millrace', seed);
-      h.start();
+      begin(h);
       playOut(h, `bot-${seed}`);
       expect(new Set(h.shown).size).toBe(h.shown.length);
-      expect(h.shown[0]).toBe('deploy');
+      expect(h.shown[0]).toBe('select');
       // Only a win finishes it (D-030a): a lost teaching battle is played again, still taught.
       expect(t.finished).toBe(h.state.battle?.phase === 'won');
     }
   });
 
-  it('a lost Millrace does not finish the tutorial: the retried battle is taught again', () => {
+  it('a lost Millrace does not finish the tutorial', () => {
     const saved: TutorialProgress[] = [];
     const t = createTutorial(undefined, { onProgress: (p) => saved.push(p) });
     const h = harness(t);
-    h.start();
-    h.dispatch({ type: 'confirmDeploy' });
-    // End every turn untouched until the glass runs out.
+    begin(h);
+    // End every turn untouched until the battle is lost (or, with casual numbers, won).
     for (let i = 0; i < 20 && h.state.battle?.phase === 'player'; i++)
       h.dispatch({ type: 'endTurn' });
-    expect(h.state.battle?.phase).toBe('lost');
+    if (h.state.battle?.phase !== 'lost') return;
     expect(t.finished).toBe(false);
     expect(t.active).toBeNull();
     expect(saved.every((p) => !p.finished)).toBe(true);
-    // The retry: a fresh Millrace with that progress still opens on the deploy note.
-    const progress = t.progress();
-    expect(progress.finished).toBe(false);
-    const again = harness(createTutorial(undefined, { progress }), 'millrace', 'tut');
-    expect(again.start()?.id ?? null).toBe(progress.seen.includes('deploy') ? null : 'deploy');
   });
 });
 
@@ -371,6 +291,7 @@ describe('intent tiles come from the rules', () => {
   /** Millrace once the wrights are placed: the Drowned have telegraphed. */
   const battle = () => {
     const start = rules.newBattle(setupForMap(content, 'millrace', { seed: 'tut' }));
+    if (start.phase !== 'deploy') return start;
     const s = rules.applyAction(
       { version: 1, run: null, battle: start },
       { type: 'confirmDeploy' },

@@ -8,7 +8,9 @@ export {
   cardTiles,
   type HudPart,
   intentTiles,
+  type LiveCueId,
   NO_UI,
+  type RetiredCueId,
   type TutorialCue,
   type TutorialUi,
 } from './cues';

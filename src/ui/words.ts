@@ -1,6 +1,7 @@
 /**
- * Every player-facing word the HUD says, in one place: names, the Almanac in plain words, what a
- * tile does, what a Drowned is about to do. Pure functions of the state they are handed (no DOM),
+ * Every player-facing word the HUD says, in one place: names, the weather in plain words, what a
+ * tile does, what a Drowned is about to do. D-032: warm, short and casual. "Hearts" (the code's
+ * glass), "Weather" (the code's Almanac), "attack" (the code's telegraph). Pure functions of the state they are handed (no DOM),
  * so they are unit-tested in Node.
  *
  * The HUD reads the state and describes it; it never re-derives a rule. Where a sentence needs a
@@ -88,7 +89,6 @@ export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEnt
 const ABILITY_NEEDS: Readonly<Record<string, string>> = {
   bolt: 'Needs a target in a line within 4',
   gust: 'Needs a tile ahead to push into',
-  draft: 'Needs a unit 2–4 tiles off in a line',
   rime: 'Needs a unit or water within 4 in a line',
 };
 export function abilityNeed(a: AbilityId): string {
@@ -290,31 +290,27 @@ export function weatherEffect(
   b?: BattleState | null,
   forecast?: readonly GameEvent[] | null,
 ): string {
-  const bands = card.bands.length > 1 ? 'the striped lines' : 'the striped line';
-  if (unbanded(card)) return 'It falls on no tiles this turn.';
+  if (unbanded(card)) return 'It misses the board this turn.';
   switch (card.kind) {
     case 'rain':
-      return `Ground in ${bands} turns wet for 2 turns. Wet ground carries lightning.`;
+      return 'The striped tiles get wet. Wet ground carries lightning.';
     case 'gust': {
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
-      const base = `Every unbraced unit in ${bands} slides one tile${dir}${hasIce(b) ? ', and keeps sliding on ice' : ''}.`;
+      const base = `Everything on the striped tiles slides one tile${dir}${hasIce(b) ? ', and keeps sliding on ice' : ''}. Heavy ones hold.`;
       const now = b ? gustNow(b, forecast, 4) : null;
       return now ? `${base} This turn: ${now}` : base;
     }
     case 'frost':
-      return `Water in ${bands} freezes. Anything standing in it is frozen.`;
+      return 'Water on the striped tiles freezes, and so does anyone standing in it.';
     case 'squall':
       return card.marks.length === 0
-        ? 'No tiles to mark this turn.'
-        : `Lightning hits ${plural(card.marks.length, 'marked tile')} for 2. It chains through water.`;
+        ? 'No lightning this turn.'
+        : `Lightning hits ${plural(card.marks.length, 'marked tile')} for 2 and runs through water.`;
+    // Fog and Calm are cut from play (D-032); a few quiet words while the rules still name them.
     case 'fog':
-      return card.hide === 0
-        ? 'Nothing to hide this turn.'
-        : card.hide === 1
-          ? 'Hides one spawn mark. A Drowned still rises there.'
-          : `Hides ${card.hide} spawn marks. Drowned still rise there.`;
+      return 'Fog rolls in.';
     case 'calm':
-      return 'Nothing happens. The next card hits twice as wide.';
+      return 'A quiet turn. The next weather hits twice as wide.';
   }
 }
 
@@ -324,10 +320,10 @@ export function weatherShort(
   b?: BattleState | null,
   forecast?: readonly GameEvent[] | null,
 ): string {
-  if (unbanded(card)) return 'Falls on no tiles.';
+  if (unbanded(card)) return 'Misses the board.';
   switch (card.kind) {
     case 'rain':
-      return 'Ground turns wet. Wet ground conducts.';
+      return 'Tiles get wet. Wet carries lightning.';
     case 'gust': {
       const now = b ? gustNow(b, forecast) : null;
       if (now) return now;
@@ -335,18 +331,18 @@ export function weatherShort(
       return hasIce(b) ? `Units slide${dir}, further on ice.` : `Units slide 1${dir}.`;
     }
     case 'frost':
-      return 'Water freezes, and who stands in it.';
+      return 'Water freezes, and anyone in it.';
     case 'squall':
-      return card.marks.length === 0 ? 'No tiles to mark.' : 'Lightning on the marks for 2.';
+      return card.marks.length === 0 ? 'No lightning.' : 'Lightning on the marks for 2.';
     case 'fog':
-      return card.hide === 0 ? 'Nothing to hide this turn.' : 'Hides a spawn mark.';
+      return 'Fog rolls in.';
     case 'calm':
-      return 'Nothing. Next card is wide.';
+      return 'A quiet turn.';
   }
 }
 
 /** When the card resolves, which is the whole point of reading it. */
-export const WEATHER_WHEN = 'After your move, before the Drowned act.';
+export const WEATHER_WHEN = 'Hits after your turn, before the Drowned attack.';
 
 /**
  * The line under the current card about the one after it (the draw pile is hidden, R-9). null on
@@ -358,8 +354,8 @@ export function nextCardLine(
   b?: Pick<BattleState, 'turn' | 'turnLimit'> | null,
 ): string | null {
   if (b && b.turnLimit > 0 && b.turn >= b.turnLimit) return null;
-  if (card?.kind === 'calm' || wideNext) return 'Next card hits twice as wide.';
-  return 'Drawn at the start of next turn.';
+  if (card?.kind === 'calm' || wideNext) return 'Next weather hits twice as wide.';
+  return 'New weather next turn.';
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -370,19 +366,19 @@ export function nextCardLine(
 export function stepBanner(step: BattleStep): { title: string; note: string } | null {
   switch (step) {
     case 'telegraph':
-      return { title: 'Telegraph', note: 'The Drowned mark their targets' };
+      return { title: 'Heads up', note: 'The Drowned pick their targets' };
     case 'almanac':
-      return { title: 'Almanac', note: 'Weather marks its tiles' };
+      return { title: 'Weather', note: 'The storm picks its tiles' };
     case 'player':
-      return { title: 'Your move', note: 'Each wright moves and acts once' };
+      return { title: 'Your turn', note: 'Each hero can move and act' };
     case 'weather':
-      return { title: 'Weather', note: 'The storm hits everyone' };
+      return { title: 'Weather', note: 'The storm hits' };
     case 'drowned':
-      return { title: 'The Drowned act', note: 'Bosses first, then the rest' };
+      return { title: 'The Drowned move', note: 'Watch the red badges' };
     case 'surface':
-      return { title: 'Surface', note: 'New Drowned rise where marked' };
+      return { title: 'More Drowned', note: 'New ones rise from the marks' };
     case 'deploy':
-      return { title: 'Deploy', note: 'Place your wrights' };
+      return { title: 'Get ready', note: 'Your heroes take their places' };
     case 'roundEnd':
       return null;
   }
@@ -436,26 +432,29 @@ export function tileWords(t: Tile): { name: string; text: string } {
     case 'water':
       return {
         name: 'River',
-        text: 'Carries lightning. Drowned pushed in get stuck.',
+        text: 'Carries lightning. Zap it to hit everyone standing in it.',
       };
     case 'ice':
-      return { name: 'Ice', text: 'Walkable. Pushed units slide. Doesn’t carry lightning.' };
+      return {
+        name: 'Ice',
+        text: 'Slippery: anything pushed onto it slides. Doesn’t carry lightning.',
+      };
     case 'chasm':
       return {
         name: 'Chasm',
-        text: 'A gap down to the open sea. Anything pushed in sinks, except bosses and fliers.',
+        text: 'Push a Drowned in and it’s gone for good. Bosses are too big to fall.',
       };
     case 'rock':
-      return { name: 'Rock', text: 'Blocks. A unit pushed into it takes 1.' };
+      return { name: 'Rock', text: 'Blocks the way. Anything pushed into it takes 1.' };
     case 'mountain':
-      return { name: 'Crag', text: 'Blocks. A unit pushed into it takes 1.' };
+      return { name: 'Crag', text: 'Blocks the way. Anything pushed into it takes 1.' };
     case 'house':
       return t.hits > 0
         ? {
             name: 'House',
-            text: `Hit ${t.hits === 1 ? 'once' : `${t.hits} times`} this battle. Every hit drops the glass 1.`,
+            text: `Hit ${t.hits === 1 ? 'once' : `${t.hits} times`} this battle. Each hit costs a heart.`,
           }
-        : { name: 'House', text: 'People live here. Each hit drops the glass 1.' };
+        : { name: 'House', text: 'People live here. Each hit costs a heart.' };
   }
 }
 
@@ -476,7 +475,7 @@ function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** A Drowned's telegraphed attack in words, naming what it will land on. */
+/** A Drowned's next attack in words, naming what it will land on. */
 export function intentWords(b: BattleState, u: Unit, intent: Intent | null): string {
   if (u.frozen) return 'Frozen: it skips its attack.';
   if (!intent) return 'No attack this turn.';
@@ -484,11 +483,11 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
     case 'melee': {
       const d: Dir = intent.dy < 0 ? 'N' : intent.dy > 0 ? 'S' : intent.dx > 0 ? 'E' : 'W';
       const what = targetWords(b, u.x + intent.dx, u.y + intent.dy, u);
-      return `Hits the tile ${DIR_WORD[d]} of it for ${intent.damage}: ${what}.`;
+      return `Attacks ${DIR_WORD[d]} for ${intent.damage}: ${what}.`;
     }
     case 'lob': {
       const what = targetWords(b, intent.x, intent.y, u);
-      return `Lobs at a fixed tile for ${intent.damage}: ${what}. Moving it won’t change its aim.`;
+      return `Spits at a tile for ${intent.damage}: ${what}. Pushing it won’t move its aim.`;
     }
     case 'flood': {
       if (intent.frost) return frostWords(b, attackOutcome(b, u, intent));
@@ -503,7 +502,7 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
         : 'Floods a 2×2 patch into water.';
     }
     case 'pull':
-      return 'Eats every unit in the ring around it.';
+      return 'Swallows everything right next to it.';
     case 'line': {
       if (intent.drag) {
         if (!intent.both) return chainWords(b, u, intent.dir, attackOutcome(b, u, intent));
@@ -521,7 +520,7 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
       return `Hits the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it for ${intent.damage}.`;
     }
     case 'strikes':
-      return `Lightning on ${plural(intent.tiles.length, 'tile')} for ${intent.damage}. It chains.`;
+      return `Lightning on ${plural(intent.tiles.length, 'tile')} for ${intent.damage}. It runs through water.`;
   }
 }
 
@@ -673,19 +672,19 @@ function frostWords(b: BattleState, ev: readonly GameEvent[]): string {
 /** The words for the tag chips: content's `text.ui.tags`, with these if it has none. */
 const TAG_WORDS: Readonly<Record<UiTagId, { label: string; tip: string }>> = {
   conducts: {
-    label: 'Conducts in water',
-    tip: 'In water, your chains run through it. Bolt the water to reach it.',
+    label: 'Carries lightning',
+    tip: 'In water, your Bolt runs through it. Zap the water to reach it.',
   },
   chain: {
     label: 'Chain',
-    tip: 'Drags the first unit or house in line back toward it.',
+    tip: 'Yanks the first unit or house in line toward it.',
   },
   frost: {
     label: 'Frost',
-    tip: 'Even turns: water in its 2×2 turns to ice, and anyone in it freezes.',
+    tip: 'Every other turn, its pool freezes, and anyone in it too.',
   },
-  still: { label: 'Never moves', tip: 'Can’t be moved. Move everything else.' },
-  wounded: { label: 'Wounded', tip: 'At half health or less, its attack grows.' },
+  still: { label: 'Never moves', tip: 'It can’t be moved. Move everything else.' },
+  wounded: { label: 'Wounded', tip: 'Hurt to half health, it hits harder.' },
   ...CONTENT.text.ui?.tags,
 };
 
@@ -724,8 +723,8 @@ export function woundedWords(def: string): string | null {
   if (!woundMatters(def)) return null;
   const a = CONTENT.units[def]!.attack;
   return a.kind === 'line' && (a.drag ?? 0) > 0
-    ? 'Wounded, its chain drags 1 tile further.'
-    : 'Wounded, its dig line is 1 tile longer.';
+    ? 'Wounded, its chain yanks 1 tile further.'
+    : 'Wounded, it digs 1 tile further.';
 }
 
 /**
@@ -756,9 +755,9 @@ function bossName(region: string | null | undefined): string | null {
 
 /** How each region boss ends (qa 12): the title names it. */
 const BOSS_END: Readonly<Record<string, { verb: string; note: string }>> = {
-  'The Dredger': { verb: 'is down', note: 'The mill dam holds. The tide turns.' },
-  'The Anchor': { verb: 'is down', note: 'Its chain goes slack. The tide turns.' },
-  'The Choir': { verb: 'falls silent', note: 'The song stops. The tide turns.' },
+  'The Dredger': { verb: 'is down!', note: 'The mill dam holds. The tide turns.' },
+  'The Anchor': { verb: 'is down!', note: 'Its chain goes slack. The tide turns.' },
+  'The Choir': { verb: 'falls silent!', note: 'The song stops. The tide turns.' },
 };
 
 /** The battle's end words for the result panel. `region` names the boss that fell. */
@@ -772,34 +771,67 @@ export function resultWords(
       const name = bossName(region);
       const end = name ? BOSS_END[name] : undefined;
       if (name)
-        return { title: `${name} ${end?.verb ?? 'is down'}`, note: end?.note ?? 'The tide turns.' };
-      return { title: 'The boss is down', note: 'The tide turns.' };
+        return {
+          title: `${name} ${end?.verb ?? 'is down!'}`,
+          note: end?.note ?? 'The tide turns.',
+        };
+      return { title: 'The boss is down!', note: 'The tide turns.' };
     }
     if (reason === 'engineBroken')
-      return { title: 'The Engine is broken', note: 'The storm is over.' };
+      return { title: 'You broke the Engine!', note: 'The storm is over.' };
     if (reason === 'shoreCleared')
-      return { title: 'Shore cleared', note: 'No Drowned are left. The tide goes out.' };
-    return { title: 'The valley holds', note: 'The tide goes out. For now.' };
+      return { title: 'Shore cleared!', note: 'Every Drowned is sunk. Nice work.' };
+    return { title: 'You held on!', note: 'The tide goes out. For now.' };
   }
-  // The loss panel's note is the cause (D-030b, `lossCause`); these are its stand-ins when the
-  // battle that was lost is not known.
+  // A loss never blames (D-032): "So close!", then what happened and a way back in. The note is
+  // the cause (D-030b, `lossCause`); these are its stand-ins when the battle is not known.
   if (reason === 'wrightsDown')
-    return { title: 'The wrights are down', note: 'No one is left to aim the storm.' };
-  return { title: 'The glass is empty', note: 'Every mark of the storm-glass is gone.' };
+    return { title: 'So close!', note: 'All three wrights are down. Try again?' };
+  return { title: 'So close!', note: 'You ran out of hearts. Try again?' };
 }
 
 /**
- * Why the battle was lost, in one line that also says how to see it coming (D-030b).
+ * What happened, warmly, with one tip for next time (D-030b, D-032: never blame).
  * `lastHits` is the houses hit in the turn that ended it (`b.turn`, its `houseHit` events).
- *   "3 houses were hit on turn 2. End turn shows the count before you commit."
+ *   "The Drowned got 3 houses on turn 2. Tip: End turn warns you first."
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
   if (reason === 'wrightsDown')
-    return `The last wright went down on turn ${b.turn}. Each Drowned's mark shows who it will hit.`;
-  if (lastHits <= 0)
-    return `The glass ran out on turn ${b.turn}. End turn shows the houses hit before you commit.`;
-  const hits = lastHits === 1 ? '1 house was hit' : `${lastHits} houses were hit`;
-  return `${hits} on turn ${b.turn}. End turn shows the count before you commit.`;
+    return `Your last wright went down on turn ${b.turn}. Tip: red badges show who gets hit.`;
+  if (lastHits <= 0) return `The hearts ran out on turn ${b.turn}. Tip: End turn warns you first.`;
+  const hits = lastHits === 1 ? '1 house' : `${lastHits} houses`;
+  return `The Drowned got ${hits} on turn ${b.turn}. Tip: End turn warns you first.`;
+}
+
+/**
+ * Stars for a won battle (D-032): ★ a win, ★★ at most 1 house hit, ★★★ no house hit. The count
+ * is the rules' `starsFor`; these are its words.
+ */
+export function starWords(stars: 1 | 2 | 3): string {
+  if (stars === 3) return 'Three stars! Not a house touched.';
+  if (stars === 2) return 'Two stars! Only one house hit.';
+  return 'One star. Keep every house safe for three.';
+}
+
+/** The Hint button (D-032): free and unlimited. */
+export const HINT_WORDS = {
+  label: 'Hint',
+  tip: 'Shows a good next move.',
+  none: 'No hint right now. Try End turn.',
+} as const;
+
+/** Undo and Restart turn (D-032): undo anything this turn, step by step. */
+export const UNDO_WORDS = {
+  label: 'Undo',
+  tip: 'Takes back your last move or ability.',
+  none: 'Nothing to undo yet.',
+  restart: 'Restart turn',
+  restartTip: 'Put everything back to the start of this turn.',
+} as const;
+
+/** Hearts (the code's glass, D-032): the run's health. */
+export function heartsWords(hearts: number, max: number): string {
+  return `${hearts} of ${max} hearts`;
 }
 
 export interface ResultStat {
@@ -812,7 +844,7 @@ export interface ResultPanel {
   title: string;
   note: string;
   stats: ResultStat[];
-  /** The glass mending, or a clean win: the one good line. */
+  /** The hearts healed, or a clean win: the one good line. */
   good: string | null;
   /** What happens to the run now. null when there is nothing true to say (a battle with no run). */
   foot: string | null;
@@ -858,10 +890,10 @@ export function resultPanel(
   const after = run ? run.glass : b.glass;
   const left = Math.max(0, after - mended);
   const stats: ResultStat[] = [
-    // "Houses hit", as the run's own totals say it (hud4): each hit is one mark of glass lost.
+    // "Houses hit", as the run's own totals say it (hud4): each hit costs a heart.
     { label: 'Houses hit', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
     {
-      label: 'Glass left',
+      label: 'Hearts left',
       value: `${left} / ${max}`,
     },
     { label: 'Drowned sunk', value: String(b.stats.kills) },
@@ -871,13 +903,13 @@ export function resultPanel(
     stats.push({ label: 'Wrights down', value: `${down} / ${WRIGHT_IDS.length}`, tone: 'bad' });
   }
   if (b.stats.wrightDamage > 0 || down === 0) {
-    stats.push({ label: 'Health lost', value: String(b.stats.wrightDamage) });
+    stats.push({ label: 'Damage taken', value: String(b.stats.wrightDamage) });
   }
   const good =
     mended > 0
-      ? `${lost === 0 ? 'No house hit: the' : 'The'} glass mends ${mended} → ${after} / ${max}.`
+      ? `${lost === 0 ? 'No house hit! ' : ''}+${mended} ${mended === 1 ? 'heart' : 'hearts'}, now ${after} / ${max}.`
       : outcome === 'won' && lost === 0
-        ? 'No house hit.'
+        ? 'No house hit!'
         : null;
   const over = run?.stage === 'won' || run?.stage === 'lost';
   const standard = run?.mode === 'standard';
@@ -887,33 +919,31 @@ export function resultPanel(
       ? !standard
         ? null
         : run.stage === 'lost'
-          ? 'The run ends here.'
-          : 'The coast holds. The run is won.'
+          ? 'The run ends here. Thanks for playing!'
+          : 'The coast holds. You won the run!'
       : standard && outcome === 'won'
-        ? 'Saved. A good place to stop.'
+        ? 'Progress saved. A good place for a break.'
         : null;
   // One word on the way out (the e2e suites and the daily card find it by name); the foot line
   // says where it leads. A lost run's way out leads to its summary, and says so (hud4).
   const go = standard && run?.stage === 'lost' ? 'See the run' : 'Continue';
-  // D-030a: a run's first battle, lost, can be played again from its start.
+  // D-032: a lost battle can be tried again, as often as you like, from its start.
   if (retry === 'tutorial')
     return {
       ...words,
       stats,
       good,
-      foot: 'This first battle is practice. Your run goes on: try it again.',
+      foot: 'This one is practice. Try it as often as you like.',
       go,
       retry: RETRY_LABEL,
       end: null,
     };
-  // D-032 (flow lane hook): every lost run battle can be played again, from its start, with the
-  // hearts it began with. The run ends only if the player gives up.
-  if (retry === 'always')
+  if (retry)
     return {
       ...words,
       stats,
       good,
-      foot: 'So close! Try again from the start of this battle, with the hearts you had.',
+      foot: 'Start this battle over with the hearts you had. No limit.',
       go,
       retry: RETRY_LABEL,
       end: GIVE_UP_LABEL,
@@ -921,10 +951,11 @@ export function resultPanel(
   return { ...words, stats, good, foot, go, retry: null, end: null };
 }
 
-/** The loss panel's retry button (D-032). */
+/** The loss panel's retry button (D-030a, D-032). */
 export const RETRY_LABEL = 'Try again';
-/** The loss panel's quiet way out of a run (D-032). */
-export const GIVE_UP_LABEL = 'Give up run';
+
+/** The loss panel's quiet way out: the only way a run ends now (D-032). */
+export const GIVE_UP_LABEL = 'Give up the run';
 
 /**
  * The blow that breaks a boss into its next shape (the Maelstrom into the Engine, R-11.8): the
@@ -951,10 +982,10 @@ export function phaseWords(next: string): {
   };
 }
 
-/** A one-line tip for an Almanac card, from text.json ("Bolt a soaked crowd."). */
+/** A one-line tip for a weather card, from text.json ("Bolt a soggy crowd."). */
 export function weatherTip(kind: WeatherKind): string | null {
   return CONTENT.text.weather[kind]?.tip ?? null;
 }
 
-/** The deploy help line: content's `text.tutorial.deploy`. */
-export const DEPLOY_HELP: string = CONTENT.text.tutorial.deploy;
+/** The deploy help line. D-032: wrights auto-deploy, so it only says they are ready. */
+export const DEPLOY_HELP = 'Your heroes are in place. Tap one to start.';

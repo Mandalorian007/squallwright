@@ -298,7 +298,7 @@ describe('HUD', () => {
   it('plays a step banner and a house hit with durations', () => {
     const t = hud.play([{ type: 'step', step: 'drowned', turn: 1 } as GameEvent], state);
     expect(t).toBeGreaterThan(0);
-    expect(root.textContent).toMatch(/The Drowned act/);
+    expect(root.textContent).toMatch(/The Drowned move/);
     const h = hud.play(
       [
         {
@@ -526,7 +526,7 @@ describe('HUD', () => {
     );
     const text = document.body.textContent ?? '';
     expect(text).toContain('Houses hit');
-    expect(text).toContain('glass mends 1');
+    expect(text).toContain('+1 heart');
     byText('Continue')?.click();
     expect(extras.map((e) => e.kind)).toContain('continue');
   });
@@ -568,7 +568,7 @@ describe('HUD', () => {
     const after = rules.applyAction(state, a).state.battle!.glass;
     expect(glass - after).toBe(1);
     expect((q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ')).toMatch(
-      /^Costs 1 glass now · then /,
+      /^Costs 1 heart now · then /,
     );
     const pending = root.querySelectorAll('.sw-glass__mark[data-pending]');
     expect(pending).toHaveLength(1);
@@ -591,11 +591,11 @@ describe('HUD', () => {
 
   it('shows the loss panel the same way', () => {
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
-    expect(document.body.textContent).toContain('The glass is empty');
+    expect(document.body.textContent).toContain('So close!');
     expect(byText('Continue')).toBeTruthy();
   });
 
-  it('a loss with the retry offered: Try again, Give up run, Quit (D-032)', () => {
+  it('a loss with the retry offered: Try again, Give up the run, Quit (D-030a)', () => {
     state.battle!.turn = 2;
     hud.offerRetry?.('always');
     const lost = [
@@ -605,7 +605,7 @@ describe('HUD', () => {
     ] as unknown as GameEvent[];
     hud.heard?.(lost);
     hud.play(lost, state);
-    expect(document.body.textContent).toContain('2 houses were hit on turn 2');
+    expect(document.body.textContent).toContain('The Drowned got 2 houses on turn 2');
     expect(q('[data-testid="result-continue"]')).toBeNull();
     expect(q('[data-testid="result-quit"]')).toBeTruthy();
     expect(q('[data-testid="result-end-run"]')).toBeTruthy();
@@ -634,7 +634,7 @@ describe('HUD', () => {
       { type: 'battleLost', reason: 'glassEmpty' },
     ] as unknown as GameEvent[]);
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' }] as GameEvent[], state);
-    expect(document.body.textContent).toContain('3 houses were hit on turn 3');
+    expect(document.body.textContent).toContain('The Drowned got 3 houses on turn 3');
   });
 
   it('the tutorial loss has no way to end the run (D-030a)', () => {
@@ -707,7 +707,7 @@ describe('HUD', () => {
     hud.update(10);
     expect(line()).toBe('');
     hud.update(15);
-    expect(line()).toMatch(/^Tap a wright to move or act/);
+    expect(line()).toMatch(/^Tap a hero to move or act/);
     expect(q('.sw-units')?.hasAttribute('data-hl')).toBe(true);
     // Any tap sends it away, and it never comes back this battle.
     document.dispatchEvent(new Event('pointerdown'));
@@ -737,7 +737,7 @@ describe('HUD', () => {
     expect(q('.sw-read[data-help]')).toBeNull();
     hud.setBusy(false);
     hud.update(25);
-    expect(line()).toMatch(/^Tap a wright/);
+    expect(line()).toMatch(/^Tap a hero/);
   });
 
   it('a prompt line keeps its words when the nudge comes: only the outline is added', () => {
