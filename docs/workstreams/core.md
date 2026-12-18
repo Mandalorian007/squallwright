@@ -32,12 +32,12 @@ Branch `ws/core`, port 5491. Read `../vision-casual.md`, `_casual.md` and `../re
 
 **Final balance table** (`node scripts/balance.ts 200 --bot=all --runs`, full run of 7 fights, no retries)
 
-| Bot | Runs won | Battles won | Hearts at end | Lost per won battle | Player turns in a won run |
+| Bot | Runs won | Fights won (of 7) | Hearts at end | Lost per won battle | Player turns in a won run |
 |---|---|---|---|---|---|
-| strong | 100% (199 of 200) | 100% | 9.9 | 0.8 | 13 |
-| novice | 98% | 100% | 9.7 | 1.5 | 15 |
-| casual | 96% | 99% | 9.5 | 1.7 | 16 |
-| clueless | 73% | 91% | 8.1 | 2.0 | 17 |
+| strong | 100% (199 of 200) | 7.0 | 9.9 | 0.8 | 13 |
+| novice | 98% | 7.0 | 9.7 | 1.5 | 15 |
+| casual | 96% | 7.0 | 9.5 | 1.7 | 16 |
+| clueless | 73% | 6.5 | 8.1 | 2.0 | 17 |
 
 Per fight, novice bot from full hearts (60 seeds): every regular battle 100%; Mill-dam 100% (2.1 turns), Blowhole 100% (3.4), Still-pool 100% (4.0), the Eye 97% (4.4). Regular battles run 1.9 to 4.5 turns and cost 0.1 to 4.5 hearts; Reed-maze is the hardest (4.5 hearts, strong bot 98%). Targets: novice run 90% met, casual run 80% met, every boss 90% for the novice met, strong near 100% met.
 
