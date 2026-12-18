@@ -250,11 +250,16 @@ test.describe('the command flow, by touch (844×390)', () => {
       await tap(page, card(page, name(c.w)));
       const before = await selection(page);
       expect(before.unit).toBe(c.w);
+      const n = (await history(page)).length;
       await tapTile(page, c.x, c.y);
+      await idle(page);
       const after = await selection(page);
-      // Lit, it arms a move; unlit, the wright stays chosen and the line says why.
+      // Lit, it moves there (taps2: one tap); unlit, the wright stays chosen and says why.
       expect(after.unit, `${c.w}: tap ${c.x},${c.y}`).toBe(c.w);
-      if (after.armed) await tap(page, cancel(page));
+      if ((await history(page)).length > n) {
+        await tap(page, undo(page));
+        await idle(page);
+      }
     }
     await shot(page, 'input2/ux10-tap-behind-selected');
   });
@@ -277,8 +282,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     await tap(page, cancel(page));
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: null });
 
-    // By the game: after her move, Wren's only ability is aimed for her.
-    await tapTile(page, 1, 0);
+    // By the game: after her move (one tap), Wren's only ability is aimed for her.
     await tapTile(page, 1, 0);
     await idle(page);
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: 'bolt' });
@@ -321,21 +325,26 @@ test.describe('the command flow, by touch (844×390)', () => {
       await tap(page, card(page, name(c.mover)));
       expect((await selection(page)).unit).toBe(c.mover);
       await tapTile(page, c.x, c.y);
+      await idle(page);
       const sel = await selection(page);
       expect(sel.unit, `${c.mover} to ${c.x},${c.y} behind ${c.front}`).toBe(c.mover);
-      expect(sel.armed, `${c.mover} to ${c.x},${c.y} behind ${c.front}`).toMatchObject({
-        type: 'move',
-        unit: c.mover,
-        x: c.x,
-        y: c.y,
-      });
-      // Drop the waiting move before the next case.
-      await tap(page, cancel(page));
-      expect(await selection(page)).toMatchObject({ unit: c.mover, armed: null });
+      // taps2: the tap moved the wright at once.
+      expect((await history(page)).at(-1), `${c.mover} to ${c.x},${c.y} behind ${c.front}`).toEqual(
+        {
+          type: 'move',
+          unit: c.mover,
+          x: c.x,
+          y: c.y,
+        },
+      );
+      // Take the move back before the next case.
+      await tap(page, undo(page));
+      await idle(page);
     }
     await shot(page, 'input2/07-tile-behind-wright');
 
     // The same for an aimed ability: a target tile behind a wright takes the tap.
+    const done = (await history(page)).length;
     const aim = await probe(page, (p) => {
       const ws = p.state().battle!.units.filter((u) => u.side === 'wright');
       for (const a of p.legal()) {
@@ -356,7 +365,8 @@ test.describe('the command flow, by touch (844×390)', () => {
         y: aim.y,
       });
     }
-    expect(await history(page)).toHaveLength(0);
+    // Aimed, nothing fires until the second tap.
+    expect(await history(page)).toHaveLength(done);
   });
 });
 

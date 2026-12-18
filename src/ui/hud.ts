@@ -1723,7 +1723,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         !pending
           ? `${mouse ? 'Click' : 'Tap'} a marked tile`
           : waiting !== null
-            ? `Confirm, or ${mouse ? 'click' : 'tap'} another tile`
+            ? 'Tap again or Confirm'
             : mouse
               ? 'Click to cast'
               : 'Tap again to cast',

@@ -480,6 +480,37 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     const wren = (await state(page)).battle!.units.find((u) => u.id === 'wren')!;
     await tapTile(page, wren.x, wren.y);
     await expect(help(page)).toHaveText(/Tap a lit tile to move/);
+    // taps2: one tap on a lit tile moves her, and the ability cue follows the move.
+    const step = (await probe(page, (p) => p.legal())).find(
+      (a) => a.type === 'move' && a.unit === 'wren',
+    ) as { x: number; y: number } | undefined;
+    expect(step).toBeDefined();
+    await tapTile(page, step!.x, step!.y);
+    await idle(page);
+    expect((await probe(page, (p) => p.history())).at(-1)?.action).toMatchObject({
+      type: 'move',
+      unit: 'wren',
+    });
+    await expect(help(page)).toHaveText(/then tap again to do it/);
+    await shot(page, 'integrate/tutorial-844x390-after-move');
+    // Aim, preview on the first tap of a target, cast on the second: the ability cue goes.
+    const cast = (await probe(page, (p) => p.legal())).find(
+      (a) => a.type === 'ability' && a.unit === 'wren',
+    ) as { ability: string; x: number; y: number } | undefined;
+    if (cast) {
+      const sel = await probe(page, (p) => p.selection());
+      if (sel.ability !== cast.ability) await tapButton(page, 'ability-bolt');
+      await tapTile(page, cast.x, cast.y);
+      expect((await probe(page, (p) => p.selection())).armed).toMatchObject({ type: 'ability' });
+      await tapTile(page, cast.x, cast.y);
+      await idle(page);
+      expect((await probe(page, (p) => p.history())).at(-1)?.action).toMatchObject({
+        type: 'ability',
+        unit: 'wren',
+      });
+      await expect(help(page)).not.toHaveText(/then tap again to do it/);
+      await shot(page, 'integrate/tutorial-844x390-after-cast');
+    }
     await noMismatches(page);
   });
 
