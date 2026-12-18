@@ -32,7 +32,15 @@ import type {
   UnitId,
   WrightId,
 } from '../rules/types';
-import { setGlyph, weatherGlyph } from './glyphs';
+import {
+  abilityIcon,
+  iconSvg,
+  setGlyph,
+  setIcon,
+  type WrightFace,
+  weatherGlyph,
+  wrightFace,
+} from './glyphs';
 import { openHowTo } from './howto';
 import { createIdleNudge, type IdleLine, idleLine } from './idle';
 import {
@@ -101,7 +109,9 @@ export type HudExtra =
   /** The Move button: back to choosing a tile to move to (input2). */
   | { kind: 'move' }
   /** D-030a: the loss panel's "Try this battle again" (only when `offerRetry` offered one). */
-  | { kind: 'retry' };
+  | { kind: 'retry' }
+  /** D-032: the Hint button (`data-action="hint"`). The help lane wires what it shows. */
+  | { kind: 'hint' };
 
 /**
  * What the selected wright can do right now, from the rules' legal list (input2). The HUD has
@@ -286,26 +296,7 @@ const STEP_S = 0.4;
 /** The Engine's waking holds longer than a step banner: it is the fight's turning point. */
 const PHASE_BANNER_S = 2.6;
 const HOUSE_S = 0.5;
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function icon(paths: readonly string[]): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const d of paths) {
-    const p = document.createElementNS(SVG_NS, 'path');
-    p.setAttribute('d', d);
-    svg.append(p);
-  }
-  return svg;
-}
-
-const ICON_UNDO = ['M9 14L4 9l5-5', 'M4 9h10a6 6 0 0 1 0 12h-3'];
-const ICON_REWIND = ['M12 3a9 9 0 1 1-8.5 6', 'M3 3v6h6', 'M12 8v4l3 2'];
-const ICON_PAUSE = ['M9 5v14', 'M15 5v14'];
-const ICON_SOUND = ['M4 9v6h4l5 4V5L8 9H4z', 'M16 9a4 4 0 0 1 0 6', 'M19 6a8 8 0 0 1 0 12'];
-const ICON_MUTED = ['M4 9v6h4l5 4V5L8 9H4z', 'M16 9l5 6', 'M21 9l-5 6'];
-const ICON_CLOSE = ['M6 6l12 12', 'M18 6L6 18'];
 
 // Cached DOM writes.
 /**
@@ -350,6 +341,8 @@ function disable(el: HTMLButtonElement, off: boolean): void {
 interface WrightCard {
   el: HTMLButtonElement;
   role: HTMLElement;
+  /** The hero's HP as a number, on the portrait's badge (D-032). */
+  hpNum: HTMLElement;
   pips: HTMLElement[];
   state: HTMLElement;
   kit: HTMLElement;
@@ -363,6 +356,9 @@ interface AbilityButton {
   stat: HTMLElement;
   /** What the next tap does, shown while the ability is armed (input3). */
   tip: HTMLElement;
+  /** The ability's icon and its damage number, the chip's face (D-032: icon + number). */
+  ico: SVGSVGElement;
+  num: HTMLElement;
   ability: AbilityId | null;
 }
 
@@ -401,6 +397,14 @@ export function aimedShort(a: AbilityId): string {
   const s = ABILITY_SHORT[a];
   const rest = s.replace(/^hits (for )?\d+(,| and)\s*/i, '');
   return rest === s ? s : rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/**
+ * Stars for a won battle (D-032): no house hit 3, one 2, else 1. The rules' `starsFor`
+ * (src/rules/run.ts, core lane) is the source; this mirrors it until the lanes meet.
+ */
+export function starsShown(housesHit: number): 1 | 2 | 3 {
+  return housesHit <= 0 ? 3 : housesHit === 1 ? 2 : 1;
 }
 
 /**
@@ -518,7 +522,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const glass = h(
     'div',
     { class: 'sw-hud sw-card sw-glass', role: 'meter', 'aria-label': 'Storm-glass' },
-    h('div', { class: 'sw-glass__row' }, h('span', { class: 'sw-label' }, 'Storm-glass'), glassNum),
+    h(
+      'div',
+      { class: 'sw-glass__row' },
+      iconSvg('heart', 'sw-glass__heart'),
+      h('span', { class: 'sw-label' }, 'Storm-glass'),
+      glassNum,
+    ),
     glassMarks,
   );
 
@@ -542,7 +552,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       'aria-label': 'Pause',
       on: { click: () => openPause() },
     },
-    icon(ICON_PAUSE),
+    iconSvg('pause'),
   );
   // Always reachable (beside pause): one tap mutes everything. Hidden with no audio handle.
   const muteBtn = h('button', {
@@ -564,7 +574,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     if (audio.muted === muteShown) return;
     muteShown = audio.muted;
-    muteBtn.replaceChildren(icon(muteShown ? ICON_MUTED : ICON_SOUND));
+    muteBtn.replaceChildren(iconSvg(muteShown ? 'muted' : 'sound'));
     muteBtn.setAttribute(
       'aria-label',
       muteShown ? 'Sound off. Tap to turn on' : 'Sound on. Tap to mute',
@@ -593,6 +603,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     const state = h('span', { class: 'sw-wcard__state' });
     const kit = h('span', { class: 'sw-wcard__kit' });
+    const hpNum = h('span', { class: 'sw-wcard__hpnum', 'aria-hidden': 'true' });
+    // The round portrait (D-032): the hero's face, an HP badge, and a tick once it is done.
+    const face = h(
+      'span',
+      { class: 'sw-wcard__face', 'aria-hidden': 'true' },
+      wrightFace(id as WrightFace),
+      hpNum,
+      iconSvg('check', 'sw-wcard__tick'),
+    );
     const el = h(
       'button',
       {
@@ -610,13 +629,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           },
         },
       },
+      face,
       h('span', { class: 'sw-wcard__name' }, WRIGHT_NAME[id], role),
       hp,
       state,
       h('span', {}),
       kit,
     );
-    cards.set(id, { el, role, pips, state, kit });
+    cards.set(id, { el, role, hpNum, pips, state, kit });
     units.append(el);
   }
 
@@ -630,12 +650,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const txt = h('span', { class: 'sw-abtn__text' });
     const stat = h('span', { class: 'sw-abtn__stat' });
     const tip = h('span', { class: 'sw-abtn__tip' });
+    const ico = iconSvg('target', 'sw-abtn__ico');
+    const num = h('span', { class: 'sw-abtn__num', 'aria-hidden': 'true' });
     stat.hidden = true;
     tip.hidden = true;
     const b: AbilityButton = {
       el: h(
         'button',
         { class: 'sw-hb sw-abtn', type: 'button', 'aria-pressed': 'false' },
+        ico,
+        num,
         h('span', { class: 'sw-abtn__head' }, name, stat),
         txt,
         tip,
@@ -644,6 +668,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       text: txt,
       stat,
       tip,
+      ico,
+      num,
       ability: null,
     };
     b.el.addEventListener('pointerdown', pointer);
@@ -675,7 +701,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       'aria-label': 'Cancel',
       on: { click: () => emit({ kind: 'cancel' }) },
     },
-    icon(ICON_CLOSE),
+    iconSvg('close'),
   );
   const cancelWord = h('span', { class: 'sw-abil__cancel-word' }, 'Cancel');
   cancelBtn.append(cancelWord);
@@ -706,6 +732,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       'aria-pressed': 'false',
       on: { click: () => emitExtra({ kind: 'move' }) },
     },
+    iconSvg('move', 'sw-abtn__ico'),
     h('span', { class: 'sw-abtn__name' }, 'Move'),
     moveText,
   );
@@ -764,7 +791,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         },
       },
     },
-    icon(ICON_UNDO),
+    iconSvg('undo'),
     h('span', { class: 'sw-ctl__lines' }, 'Undo', undoSub),
   );
   const rewindBtn = h(
@@ -780,7 +807,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         },
       },
     },
-    icon(ICON_REWIND),
+    iconSvg('restart'),
     // Phone landscape drops " turn" (hud5: at 667 px "Rewind turn / 1 left" made three lines).
     h(
       'span',
@@ -789,7 +816,25 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       rewindSub,
     ),
   );
-  const controls = h('div', { class: 'sw-hud sw-ctl' }, undoBtn, rewindBtn);
+  // D-032: the Hint slot. The help lane wires what a tap shows (the strong bot's next action);
+  // the HUD only raises `{ kind: 'hint' }`.
+  const hintBtn = h(
+    'button',
+    {
+      class: 'sw-hb sw-ctl__hint',
+      type: 'button',
+      'data-action': 'hint',
+      'aria-label': 'Hint: show a good next move',
+      on: {
+        click: () => {
+          if (playing()) emitExtra({ kind: 'hint' });
+        },
+      },
+    },
+    iconSvg('hint'),
+    h('span', { class: 'sw-ctl__lines' }, 'Hint'),
+  );
+  const controls = h('div', { class: 'sw-hud sw-ctl' }, undoBtn, rewindBtn, hintBtn);
   // A switched-off button swallows its tap, so the row hears it instead (the buttons let it
   // through, see styles) and the help line says why nothing can be taken back.
   controls.addEventListener('click', (e) => {
@@ -1163,9 +1208,32 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           button(words.go, { kind: 'continue' }, true, 'result-continue'),
           button('Quit to title', { kind: 'quit' }, false, 'result-quit'),
         ];
+    // D-032: a win shows its stars (1–3, by houses hit: core's `starsFor`, mirrored here), a
+    // loss a warm "so close" face. Both lead the panel, big, over the words.
+    const stars = outcome === 'won' ? starsShown(b.stats.housesHit) : 0;
+    const crest =
+      outcome === 'won'
+        ? h(
+            'div',
+            {
+              class: 'sw-result__stars',
+              role: 'img',
+              'aria-label': `${stars} of 3 stars`,
+              'data-stars': String(stars),
+            },
+            ...[0, 1, 2].map((i) =>
+              h(
+                'span',
+                { class: 'sw-result__star', ...(i < stars ? { 'data-on': '' } : {}) },
+                iconSvg('star'),
+              ),
+            ),
+          )
+        : h('div', { class: 'sw-result__crest', 'aria-hidden': 'true' }, iconSvg('heart'));
     const content = h(
       'div',
       { class: 'sw-panel sw-result', 'data-outcome': outcome },
+      crest,
       h('h2', { class: 'sw-panel__title' }, words.title),
       h('p', { class: 'sw-panel__note' }, words.note),
       h(
@@ -1450,6 +1518,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       const u = b.units.find((x) => x.id === id) ?? null;
       const hp = u?.hp ?? 0;
       for (let i = 0; i < 3; i++) flag(c.pips[i] as HTMLElement, 'on', i < hp);
+      text(c.hpNum, String(hp));
       let st: string;
       let state: string;
       if (!u) {
@@ -1593,6 +1662,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       show(btn.el, !(armedNow && !aiming && waiting !== null));
       flag(btn.el, 'aside', armedNow && !aiming);
       text(btn.name, ABILITY_NAME[a]);
+      setIcon(btn.ico, abilityIcon(a));
+      btn.el.dataset.ability = a;
+      const dmg = ABILITY_DEFS[a]?.damage ?? 0;
+      text(btn.num, dmg > 0 ? String(dmg) : '');
+      show(btn.num, dmg > 0);
       text(btn.stat, abilityStat(a));
       show(btn.stat, aiming);
       text(
@@ -1663,6 +1737,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     text(rewindSub, b.rewindsLeft > 0 ? `${b.rewindsLeft} left` : 'Used');
     const ut = undoTarget();
     text(undoSub, ut && isWright(ut) ? WRIGHT_NAME[ut] : 'Move');
+    disable(hintBtn, !playing());
   }
 
   function renderEnd(): void {
