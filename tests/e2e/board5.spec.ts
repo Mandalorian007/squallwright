@@ -51,12 +51,6 @@ async function still(page: Page): Promise<void> {
   }
 }
 
-/** Phone portrait: the board is cropped at the sides by design (D-030c-2). */
-function innerHeightGreater(page: Page): boolean {
-  const v = page.viewportSize();
-  return v != null && v.height > v.width;
-}
-
 /** Tile size, and every tile sample point that is off screen or under the HUD. */
 function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, spread: number) {
   return page.evaluate(
@@ -100,7 +94,8 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
       }
       return { tw, th, bad, w: b.width, h: b.height, zoom: p.zoom() };
     },
-    [tiles, spread, innerHeightGreater(page)] as const,
+    // Refine2 #3: portrait no longer crops, so no tile may hang off any side.
+    [tiles, spread, false] as const,
   );
 }
 
@@ -108,11 +103,11 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 71, minH: 35.5 },
   { name: '667x375', width: 667, height: 375, minW: 55, minH: 38.5 },
   { name: '932x430', width: 932, height: 430, minW: 79, minH: 39.5 },
-  // Portrait (D-030c-2): the tap-size floor. The crop grows tiles to 56 px across; the side
-  // corner tiles' centres on the screen's edges bound it, so a narrower phone gets a little less.
-  { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 49 },
-  { name: '360x780', width: 360, height: 780, minW: 51, minH: 45 },
-  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 49 },
+  // Portrait (refine2 #3, critic-casual): the whole board plus a chip margin fits the width, so
+  // nothing is clipped (the D-030c-2 side crop hid boss tiles). Tiles are a little smaller.
+  { name: '390x844', width: 390, height: 844, minW: 46.5, minH: 43 },
+  { name: '360x780', width: 360, height: 780, minW: 43, minH: 39.5 },
+  { name: '430x932', width: 430, height: 932, minW: 51.5, minH: 47 },
 ] as const;
 
 for (const vp of VIEWPORTS) {
