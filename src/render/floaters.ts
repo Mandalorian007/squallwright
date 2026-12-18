@@ -302,7 +302,7 @@ export class Floaters {
     this.ribbonText!.textContent = text;
     el.dataset.tone = tone;
     el.hidden = false;
-    this.ribbonAnim?.cancel();
+    // No cancel: the new sweep outranks the old one (and a cancel rejects its promise).
     if (typeof el.animate !== 'function') return;
     const a = el.animate(this.reduced ? RIBBON_CALM : RIBBON, {
       duration: ms,
@@ -324,7 +324,7 @@ export class Floaters {
 
   dispose(): void {
     this.clear();
-    this.ribbonAnim?.cancel();
+    this.ribbonAnim = null;
     this.host.remove();
     this.pops.length = 0;
     if (live === this) live = null;
@@ -344,7 +344,7 @@ export class Floaters {
   }
 
   private recycle(p: Pop): Pop {
-    p.anim?.cancel();
+    // Hidden, then outranked by its next start: no cancel (that rejects the finished promise).
     p.anim = null;
     p.active = false;
     p.started = false;
