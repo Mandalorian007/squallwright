@@ -120,3 +120,51 @@ The first run was 169 failed and 69 passed, before the layout fixes and the spec
 - In short landscape the weather card hides its long text.
 - The hero card and chip text is 13 to 15 px.
 - The battle-glass unit test's mend assertion was relaxed to `>= 0`.
+
+## Refine wave 2
+
+Integrator: one agent in the main checkout, with the PM's authorisation to merge into and push main.
+
+**Merges.** `--no-ff` in the order refine1, words5, taps2, frame2, hint2. All five were clean, with no conflicts, and `pnpm check` passed after each one (990 tests, then 996 after hint2).
+
+**Sweep.** Commits 0726760 and c9778ed.
+- *Dead two-tap move code.* `why:'waiting'` and "Tap the tile again, or Confirm, to move." are gone. On touch, only abilities arm, and a Hint-armed move reads "Tap the glowing tile to move there." The resolveTap tests were rewritten: one tap commits a move on touch and mouse alike, a second ability tap elsewhere re-arms, and a miss drops the Hint's move. The obsolete "while a move waits" test was removed.
+- *HINT_WORDS.none* is dropped.
+- *run/view.ts.* "Houses hit" is now "Hearts lost". "Hero damage" shows only when it is above 0. The "+1 hearts" copy in flow.ts was already honest: the charge-core chip names hearts only below max, and mend shows only when the rules offer it.
+- *Intro card vs tutorial.* The tutorial battle shows no intro cards. Its kinds stay unseen, so their cards show in the next battle. The live check showed the boss card opening battle 2.
+- *Loss preview at 3/10 hearts.* This was not a bug. A probe over 2487 glassEmpty after-move forecasts found every one with housesHit ≥ the hearts left. The text is softened to "Careful: this could end the battle" (`AFTER_LOST` in readout.ts), still shown as a warning.
+- *Move sub-label while aiming* is blank. Before, it read "Walk first". The ability's number badge is also hidden while aiming (`.sw-abtn[data-aiming] .sw-abtn__num`), because the stat line already says "Hits N".
+- *Hero-colour target fill.* It reads clearly at 390×844 (Wren yellow, Osric teal), so no change was made.
+
+**Gate.** The first run was 19 failed and 226 passed. Every failure came from merge interplay, and they were fixed in 3df3379:
+- *src fixes.*
+  - The weather band "On striped tiles" became "On stripes": three lines clipped in the portrait chip.
+  - The portrait Restart turn button uses a 20 px icon and 14 px lines. Before, it was 52 px of words in a 48 px button.
+- *Specs updated, none deleted.*
+  - tap4 portrait floors now match board5's (no crop).
+  - edge-hint: with the portrait crop off, no chevron shows.
+  - The tutorial aim line follows hint2.
+  - The Bolt action text follows words5.
+  - The readout specs follow frame2's quiet plates.
+  - The runwire loss-cause regex accepts "N house hits on turn N".
+
+`GATE_SERIAL=1 pnpm gate` is green: 102 files and 995 tests, then e2e 245 passed with 0 failed in 4.4 min. The overflow guard is clean at every viewport.
+
+**Ship.** Pushed 3df3379. CI and Pages are green. `pnpm smoke:live --expect 3df3379` passed, with every hub request answered by the local stub.
+
+**Live check.** 390×844, touch, fresh profile, hub stubbed.
+- The title leads to battle 1 with no intro card.
+- The Hint says "Wren's Bolt on the beetle. Saves a house." It arms the Bolt, and the badges read Kills and Saves house.
+- Osric moves on one tap, and Undo restores him.
+- The Bolt takes two taps. The first shows "After this bolt: houses hit 1 → 0", and the second kills 2 beetles.
+- Played to the end by Hint: "Millrace holds", three stars, "Hearts full!", 5 Drowned sunk, 0 houses hit.
+- Battle 2 opens with the Dredger boss card.
+- No console errors and no failed requests.
+
+**Rough edges.**
+- The battle result card still says "houses hit". The run's end says "Hearts lost". The numbers match, but the words differ.
+- Health pips hide at full health (frame2 quiet plates), so a fresh board shows no plates until something is hurt or picked.
+- In battle 2 the turn chip reads "1 / no rush".
+- Landscape text is still 11 to 13 px.
+- The Rime target screenshot was not captured, only Bolt and Gust.
+- The tutorial's intro cards move to battle 2, which then opens with a card on top of the board.
