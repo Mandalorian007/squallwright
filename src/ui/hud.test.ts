@@ -828,10 +828,10 @@ describe('an armed ability says its numbers once (ux10, critic9)', () => {
 });
 
 describe('nothing to do says why (rime1)', () => {
-  it('whyNothing: walk first when the wright can still move', () => {
-    expect(whyNothing(true, false, true)).toBe('Nothing in line — walk first');
+  it('whyNothing: after a move, or use it here, when the wright can still move (critic3 #8)', () => {
+    expect(whyNothing(true, false, true)).toBe('Nothing in line — use it after a move');
     expect(whyNothing(true, false, false)).toBeNull();
-    expect(whyNothing(false, true, true)).toBe('No Drowned in reach — walk first');
+    expect(whyNothing(false, true, true)).toBe('No Drowned in reach — move, or use it here');
     expect(whyNothing(false, true, false)).toBe('No Drowned in reach');
     expect(whyNothing(false, false, true)).toBeNull();
   });
@@ -840,13 +840,13 @@ describe('nothing to do says why (rime1)', () => {
     hud.setSelection({ unit: 'wren', ability: null });
     hud.setCommand({ canMove: true, usable: [], confirm: null });
     const bolt = byText('Bolt') as HTMLButtonElement;
-    expect(bolt.textContent).toMatch(/Nothing in line — walk first/);
-    expect(bolt.getAttribute('aria-label')).toMatch(/Walk first/);
+    expect(bolt.textContent).toMatch(/Nothing in line — use it after a move/);
+    expect(bolt.getAttribute('aria-label')).toMatch(/Use it after a move/);
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null, foes: [] });
     expect(bolt.disabled).toBe(false);
-    expect(bolt.textContent).toMatch(/No Drowned in reach — walk first/);
+    expect(bolt.textContent).toMatch(/No Drowned in reach — move, or use it here/);
     hud.setSelection({ unit: 'wren', ability: 'bolt' });
-    expect(bolt.textContent).toMatch(/No Drowned in reach — walk first/);
+    expect(bolt.textContent).toMatch(/No Drowned in reach — move, or use it here/);
     // With a Drowned in reach, the plain words come back.
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null, foes: ['bolt'] });
     expect(bolt.textContent).not.toMatch(/No Drowned/);

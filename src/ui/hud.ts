@@ -489,8 +489,9 @@ export function starsShown(housesHit: number): 1 | 2 | 3 {
  * `empty`: no legal target at all; `noFoe`: targets, but no Drowned among them.
  */
 export function whyNothing(empty: boolean, noFoe: boolean, canMove: boolean): string | null {
-  if (empty) return canMove ? 'Nothing in line — walk first' : null;
-  if (noFoe) return canMove ? 'No Drowned in reach — walk first' : 'No Drowned in reach';
+  // critic3 #8: never "walk first" for an ability that works here; say which it is.
+  if (empty) return canMove ? 'Nothing in line — use it after a move' : null;
+  if (noFoe) return canMove ? 'No Drowned in reach — move, or use it here' : 'No Drowned in reach';
   return null;
 }
 
@@ -1790,18 +1791,18 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       // Portrait's line 2 (refine3 #2, #8): what a waiting target does as chips, else one short
       // status, else the numbers as chips. Never a sentence, so never "…".
       // Each status is at most ~75 px of 14 px type: it fits the narrowest card (360 wide).
+      // critic3 #8: "Walk first" read as if the ability needed a walk, but it works from here
+      // when it has any target. No target here: "After move". Targets but no Drowned: "Use here".
       const status = pending
         ? null
         : empty
           ? canMove && !armedNow
-            ? 'Walk first'
+            ? 'After move'
             : 'No target'
           : readyAfter
             ? 'After move'
             : why !== null && !aiming && !armedNow
-              ? canMove
-                ? 'Walk first'
-                : 'No target'
+              ? 'Use here'
               : null;
       const chips: LineChip[] = pending
         ? outcomeChips(b, actionPreview?.events ?? [], 2).map((c) => ({
@@ -1856,9 +1857,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             : aiming
               ? 'aiming. '
               : empty
-                ? `no target from here. ${liveAbilityWords(a, abilityNeed(a), b)}. ${canMove ? 'Walk first. ' : ''}`
+                ? `no target from here. ${liveAbilityWords(a, abilityNeed(a), b)}. ${canMove ? 'Use it after a move. ' : ''}`
                 : noFoe
-                  ? `no Drowned in reach${canMove ? ', walk first' : ''}. `
+                  ? `no Drowned in reach${canMove ? ', move or use it here' : ''}. `
                   : ''
         }${liveAbilityWords(a, ABILITY_TEXT[a], b)}`,
       );

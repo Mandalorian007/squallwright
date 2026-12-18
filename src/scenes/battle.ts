@@ -79,6 +79,7 @@ import {
   abilityNeed,
   type HudExtra,
   type HudLayer,
+  refusalLine,
   unitName,
   unitShort,
   WRIGHT_NAME,
@@ -934,14 +935,11 @@ export function createBattleScene(
       for (let dy = 0; dy < u.size; dy++)
         for (let dx = 0; dx < u.size; dx++) tiles.push({ x: u.x + dx, y: u.y + dy });
     } else if (pick) tiles.push({ x: pick.x, y: pick.y });
-    const def = content.abilities[ability];
-    const why = reachWhy(s, sel.unit!, ability, tiles, {
-      min: def?.minRange ?? 1,
-      max: def?.maxRange ?? 1,
-    });
+    const range = rangeOf(ability) ?? { min: 1, max: 1 };
+    const why = reachWhy(s, sel.unit!, ability, tiles, range);
     const name = u ? unitName(u.def) : '';
     const what = !u
-      ? 'there'
+      ? null
       : u.side === 'wright'
         ? name
         : name.startsWith('The ')
@@ -962,7 +960,9 @@ export function createBattleScene(
       : near
         ? ' Try the glowing tile.'
         : ' Tap a lit tile, or Cancel.';
-    return `${abilityName(ability)} can't reach ${what}: ${why}.${next}`;
+    // critic3 #9: the rule first, in the ability's words ("Out of line: Rime goes in straight
+    // lines."), from words.refusalLine.
+    return `${refusalLine(abilityName(ability), what, why, range)}${next}`;
   }
 
   function onHover(p: { px: number; py: number } | null) {

@@ -16,7 +16,7 @@ import type {
   Unit,
   UnitId,
 } from '../rules/types';
-import { unitShort } from '../ui/words';
+import { coldNote, unitShort } from '../ui/words';
 
 /** C10 (docs/architecture.md §5), exactly. The scene talks to the controller through this. */
 export interface Controller {
@@ -344,6 +344,8 @@ export function reachWhy(
   }
   if (ability === 'rime') {
     const there = unitOn(state, to.x, to.y);
+    // critic3 #9: the Engine "had nothing to freeze there", as if the tap missed it.
+    if (there && coldNote(there.def)) return "can't be frozen";
     return there?.frozen ? 'already frozen' : 'nothing to freeze there';
   }
   return 'blocked';

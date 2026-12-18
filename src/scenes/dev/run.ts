@@ -185,9 +185,7 @@ export default function createRunDevScene(
         break;
     }
     sync();
-    if (steps === 'page') {
-      doc.querySelector<HTMLButtonElement>('[data-testid="run-read-page"]')?.click();
-    }
+    // 'page' is now the boss reward itself: the mid-run lore page is gone (critic3 #10).
   };
 
   const levers: RunLevers = {

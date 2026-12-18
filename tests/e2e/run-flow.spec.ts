@@ -95,8 +95,8 @@ test.describe('run flow', () => {
     // The boss: a page, then the core.
     await tid(page, 'dev-win').click();
     await expect(tid(page, 'run-reward')).toContainText('Boss beaten');
-    await tid(page, 'run-read-page').click();
-    await expect(tid(page, 'run-page')).toContainText('page 1 of 3');
+    // critic3 #10: no lore detour mid-run; Continue is the only way on.
+    await expect(tid(page, 'run-read-page')).toHaveCount(0);
     await tid(page, 'run-continue').click();
     expect(await stage(page)).toBe('upgrade');
     await expect(tid(page, 'run-upgrade')).toBeVisible();
@@ -124,11 +124,24 @@ test.describe('run flow', () => {
       for (let i = 0; i < 2; i++) {
         await tid(page, 'dev-win').click();
         if (i === 1) {
-          await tid(page, 'run-read-page').click();
           await tid(page, 'run-continue').click();
-          // The upgrade already owned is never offered again; keep this core.
+          // The upgrade already owned is never offered again.
           await expect(tid(page, `run-pick-${taken}`)).toHaveCount(0);
-          await tid(page, 'run-skip').click();
+          if (region === 'gale-cliffs') {
+            await tid(page, 'run-skip').click();
+          } else {
+            // critic3 #10: only the Bay is left, so no "Keep the core": the foot says spend it.
+            await expect(tid(page, 'run-skip')).toHaveCount(0);
+            await expect(tid(page, 'run')).toContainText('spend the core now');
+            // Two cores (one kept from the Cliffs): both are spent here.
+            for (let n = 0; n < 2; n++) {
+              await page
+                .locator('[data-kind="upgrade"][data-testid^="run-pick-"]:enabled')
+                .first()
+                .click();
+              await tid(page, 'run-take').click();
+            }
+          }
         } else {
           await tid(page, 'run-continue').click();
         }
@@ -142,6 +155,9 @@ test.describe('run flow', () => {
     await tid(page, 'dev-win').click();
     expect(await stage(page)).toBe('won');
     await expect(tid(page, 'run-won')).toBeVisible();
+    // critic3 #10: a beat first (the heroes cheer), then the stats; no core count at the end.
+    await expect(tid(page, 'run-won-heroes')).toBeVisible();
+    await expect(tid(page, 'run-strip')).not.toContainText(/\bcores?\b/);
     await expect(tid(page, 'run-totals').locator('[data-key="battlesWon"] dd')).toHaveText('7');
     expect(await tapTargets(page)).toEqual([]);
 

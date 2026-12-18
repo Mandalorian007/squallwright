@@ -1,6 +1,6 @@
 /**
  * rime1 (launch wave 1), by touch on a phone: Hesper's Rime in situation 1 reaches only friends
- * and water, so its button says why ("No Drowned in reach — walk first") instead of letting a
+ * and water, so its button says why ("No Drowned in reach — move, or use it here") instead of letting a
  * new player stall; a finger never reads "Click"; and once no wright can act, End turn ends the
  * turn in one tap (no Confirm).
  *
@@ -48,7 +48,7 @@ test.describe('rime1: why nothing, Tap not Click, one-tap End turn (844×390)', 
     await expect
       .poll(() => page.evaluate(() => (window as unknown as Win).__sw.battle!.selection().unit))
       .toBe('hesper');
-    await expect(rime(page)).toContainText('No Drowned in reach — walk first');
+    await expect(rime(page)).toContainText('No Drowned in reach — move, or use it here');
     await expect(rime(page)).toBeEnabled();
     expect(await hudText(page)).not.toMatch(/\bClick\b/);
     await shot(page, 'rime1/01-hesper-no-drowned');
@@ -56,7 +56,7 @@ test.describe('rime1: why nothing, Tap not Click, one-tap End turn (844×390)', 
     // Aimed anyway: still says why, every line of its reach is marked (screenshot), no Click.
     await rime(page).tap();
     await frames(page);
-    await expect(rime(page)).toContainText('No Drowned in reach — walk first');
+    await expect(rime(page)).toContainText('No Drowned in reach — move, or use it here');
     await expect(rime(page)).toContainText('Tap a marked tile');
     expect(await hudText(page)).not.toMatch(/\bClick\b/);
     await shot(page, 'rime1/02-rime-aimed-lane');

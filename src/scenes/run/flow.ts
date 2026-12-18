@@ -18,6 +18,7 @@ import { type ContentPack, finalPage, resultLine } from '../../content';
 import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
+import { celebrate } from '../../render/floaters';
 import { starsFor } from '../../rules';
 import type {
   Action,
@@ -28,7 +29,7 @@ import type {
   WrightId,
 } from '../../rules/types';
 import { discordUi } from '../../stormwatch/ui';
-import { type IconName, iconSvg, weatherGlyph } from '../../ui/glyphs';
+import { type IconName, iconSvg, weatherGlyph, wrightFace } from '../../ui/glyphs';
 import { lossCause, starWords } from '../../ui/words';
 import { ensureRunStyles } from './styles';
 import {
@@ -38,13 +39,15 @@ import {
   MEND_MARKS,
   progressOf,
   type RegionView,
-  type RewardView,
   regionsOf,
   rewardOf,
   type Screen,
   screenOf,
   totalsOf,
 } from './view';
+
+/** The run-win beat (critic3 #10): the heroes and confetti before the stats card fades in. */
+export const WIN_BEAT_MS = 2600;
 
 /** Each hero's upgrades wear their ability's icon (refine1, critic #10). */
 const WRIGHT_ICON: Record<string, IconName> = { wren: 'bolt', osric: 'gust', hesper: 'rime' };
@@ -121,6 +124,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   let pickedCore: string | null = null;
   /** The reward of a region boss shows its page first, then the reward. */
   let readPage = false;
+  /** The run whose win was cheered (the beat plays once). */
+  let cheered: number | string | null = null;
   let lastKey = '';
 
   const el = <K extends keyof HTMLElementTagNameMap>(
@@ -208,7 +213,9 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       s.append(st);
     }
     if (p.mode) s.append(el('span', 'sw-run__mode', p.mode));
-    if (run.cores > 0) {
+    // critic3 #10: the run's end has nothing left to spend a core on; it does not count them.
+    const over = run.stage === 'won' || run.stage === 'lost';
+    if (run.cores > 0 && !over) {
       const cores = el('span', 'sw-run__cores');
       cores.setAttribute('aria-label', `${run.cores} charge core${run.cores === 1 ? '' : 's'}`);
       // clarity (critic C16): the marks say what they count.
@@ -403,32 +410,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     return [body, foot(hint, ...others(other), go)];
   };
 
-  // ---- reward and page ----
-
-  const pageScreen = (r: RewardView): HTMLElement[] => {
-    const page = r.page!;
-    const center = el('div', 'sw-run__center sw-run__in');
-    const sheet = el('article', 'sw-run__sheet');
-    sheet.dataset.testid = 'run-page';
-    sheet.append(
-      el(
-        'p',
-        'sw-run__eyebrow',
-        `${content.text.screens.record.title} · page ${page.number} of ${page.of}`,
-      ),
-    );
-    sheet.append(el('h2', 'sw-run__h', page.page.title));
-    for (const para of page.page.body) sheet.append(el('p', 'sw-run__p', para));
-    sheet.append(el('p', 'sw-run__hand', page.page.hand));
-    center.append(sheet);
-    const go = lamp(r.go, () => dispatch({ type: 'continue' }), 'run-continue');
-    return [center, foot(null, go)];
-  };
+  // ---- reward ----
 
   const rewardScreen = (g: GameState): HTMLElement[] => {
     const r = rewardOf(content, g);
     if (!r) return [el('div'), foot(null, ...others(ctl.legal()))];
-    if (readPage && r.page) return pageScreen(r);
     // One tight, celebratory block (refine1): the stars, one line, the hearts healed and the
     // battle's chips. The top bar already shows the hearts, so no second meter here.
     const center = el('div', 'sw-run__center sw-run__center--win sw-run__in');
@@ -487,15 +473,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'core',
       );
     win.append(chips);
-    // The guild's page is optional lore (critic #10): a quiet link, never the main path.
-    if (r.page) {
-      const read = button('sw-run__link', 'Read the guild’s page', () => {
-        readPage = true;
-        render(ctl.state, true);
-      });
-      read.dataset.testid = 'run-read-page';
-      win.append(read);
-    }
+    // critic3 #10: no lore link here. Mid-run, the only way on is Continue; the guild's last page
+    // waits on the won screen.
     center.append(win);
     const other = ctl.legal().filter((a) => a.type !== 'continue');
     const go = lamp(r.go, () => dispatch({ type: 'continue' }), 'run-continue');
@@ -597,19 +576,21 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         : `Take ${content.upgrades[pickedCore as UpgradeId]?.name ?? ''}`;
     const go = lamp(label, () => chosen && dispatch(chosen), 'run-take');
     go.disabled = !chosen;
-    const keep = choices.skip
-      ? [button('sw-run__link', 'Keep the core for later', () => dispatch(choices.skip!))]
-      : [];
-    for (const k of keep) k.dataset.testid = 'run-skip';
     // What the lamp button will do, in words, before it is pressed; and what keeping means.
     const later = regionsOf(content, run, []).some((r) => !r.done && !r.last);
+    // critic3 #10: no "Keep the core" when the foot says spend it (only the Bay is left).
+    const keep =
+      choices.skip && later
+        ? [button('sw-run__link', 'Keep the core for later', () => dispatch(choices.skip!))]
+        : [];
+    for (const k of keep) k.dataset.testid = 'run-skip';
     let hint: string;
     if (chosen && pickedCore === 'mend') hint = 'Spends the core. Your hearts heal now.';
     else if (chosen) {
       const u = choices.upgrades.find((c) => c.id === pickedCore);
       const who = u ? (content.units[u.wright]?.name ?? u.wright) : 'the wright';
       hint = `Spends the core. ${who} keeps ${u?.name ?? 'it'} for the rest of the run.`;
-    } else if (!choices.skip) hint = 'Tap a card to pick it.';
+    } else if (!choices.skip && later) hint = 'Tap a card to pick it.';
     else if (later) hint = 'Tap a card to pick it, or keep the core until the next boss falls.';
     else hint = 'Tap a card to pick it. Only the Bay is left: spend the core now.';
     return [shop, foot(hint, ...others(choices.other), ...keep, go)];
@@ -673,7 +654,21 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     }
     const center = el('div', 'sw-run__center sw-run__in');
     center.dataset.testid = won ? 'run-won' : 'run-lost';
+    // critic3 #10: the win gets a beat before the stats: confetti and the three heroes cheering,
+    // then the card. Once per run (a re-render, the last page and back, skips it); a tap skips it.
+    const beat = won && cheered !== run.seed;
     if (won) {
+      cheered = run.seed;
+      const heroes = el('div', 'sw-run__heroes');
+      heroes.dataset.testid = 'run-won-heroes';
+      heroes.setAttribute('aria-hidden', 'true');
+      for (const w of ['wren', 'osric', 'hesper'] as const) {
+        const h = el('span', 'sw-run__hero');
+        h.dataset.wright = w;
+        h.append(wrightFace(w));
+        heroes.append(h);
+      }
+      center.append(heroes);
       center.append(el('p', 'sw-run__eyebrow', 'The run is won'));
       center.append(el('h2', 'sw-run__h', content.text.run.won));
       // The epilogue's first two paragraphs fit a phone beside the totals.
@@ -709,9 +704,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       row.setAttribute('aria-hidden', 'true');
       row.textContent = marks.map((m) => starText(m.stars)).join('  ');
       box.append(row);
+      box.dataset.after = '';
       center.append(box);
     }
     const dl = el('dl', 'sw-run__totals');
+    dl.dataset.after = '';
     dl.dataset.testid = 'run-totals';
     for (const row of totalsOf(run)) {
       const t = el('div', 'sw-run__total');
@@ -736,10 +733,25 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     }
     if (deps.onNewRun) buttons.push(lamp('New run', () => deps.onNewRun?.(), 'run-new'));
     const f = foot(null, ...buttons);
-    // Where Stormwatch rewards go (D-028), in the foot's empty line: only when a hub is on.
-    // Keyed by the run's seed, the same id the reporter sends this run's facts under.
+    // Where Stormwatch rewards go (D-028), only when a hub is on: under the stats, not beside New
+    // run (critic3 #10: the climax ended on a sign-up prompt). Keyed by the run's seed, the same
+    // id the reporter sends this run's facts under.
     const discord = discordUi()?.endCard(run.seed);
-    if (discord) f.firstElementChild?.replaceWith(discord);
+    if (discord) {
+      discord.dataset.after = '';
+      center.append(discord);
+    }
+    if (beat) {
+      const tally = starTotal(run);
+      celebrate(tally.of > 0 ? Math.round((3 * tally.got) / tally.of) : 3, { doc });
+      root.dataset.beat = '';
+      const done = () => {
+        delete root.dataset.beat;
+        root.removeEventListener('pointerdown', done);
+      };
+      root.addEventListener('pointerdown', done);
+      setTimeout(done, WIN_BEAT_MS);
+    }
     return [center, f];
   };
 
@@ -760,6 +772,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     lastKey = key;
     primary = null;
     root.replaceChildren();
+    if (s !== 'won') delete root.dataset.beat;
     if (!run || s === 'battle') {
       screen = 'battle';
       root.hidden = true;

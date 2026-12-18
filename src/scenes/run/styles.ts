@@ -498,8 +498,33 @@ const CSS = `
   .sw-run__shophead .sw-run__p { font-size: 13px; min-width: 0; }
 }
 
+/* critic3 #10: the run-win beat. The three heroes cheer, confetti falls; the stars, totals and
+   buttons wait (data-beat on the root), then fade in. */
+.sw-run__heroes { display: flex; justify-content: center; gap: clamp(10px, 4vmin, 22px); margin: 0 0 8px; }
+.sw-run__hero { width: clamp(56px, 17vmin, 84px); height: clamp(56px, 17vmin, 84px); border-radius: 50%;
+  border: 3px solid #141a2e; box-shadow: 0 4px 0 #141a2e; --sc-hero: var(--sc-wren, #ffcf33);
+  animation: sw-run-cheer 900ms cubic-bezier(.3, 1.6, .5, 1) both; }
+.sw-run__hero[data-wright="osric"] { --sc-hero: var(--sc-osric, #38d39f); animation-delay: 150ms; }
+.sw-run__hero[data-wright="hesper"] { --sc-hero: var(--sc-hesper, #5ab8ff); animation-delay: 300ms; }
+@keyframes sw-run-cheer { 0% { transform: translateY(40px) scale(0.4); opacity: 0; }
+  60% { transform: translateY(-14px) scale(1.08); opacity: 1; } 80% { transform: translateY(0) scale(0.97); }
+  100% { transform: none; opacity: 1; } }
+/* The faces' own paint, here too: the run screens can open before any battle HUD (a resumed end). */
+.sw-run__hero .sw-face { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.sw-run__hero .sw-face__bg { fill: var(--sc-hero); }
+.sw-run__hero .sw-face__glow { fill: rgba(255, 255, 255, 0.35); }
+.sw-run__hero .sw-face__cloak { fill: #2a3561; stroke: #141a2e; stroke-width: 1.5; }
+.sw-run__hero .sw-face__skin { fill: #ffd7b0; stroke: #141a2e; stroke-width: 1.5; }
+.sw-run__hero .sw-face__eye { fill: #141a2e; }
+.sw-run__hero .sw-face__mouth { fill: none; stroke: #141a2e; stroke-width: 1.5; stroke-linecap: round; }
+.sw-run__hero .sw-face__hat { fill: #3b4a80; stroke: #141a2e; stroke-width: 1.5; stroke-linejoin: round; }
+.sw-run__hero .sw-face__band { fill: var(--sc-hero); stroke: #141a2e; stroke-width: 1.2; }
+.sw-run__hero .sw-face__mark { fill: #ffc83d; stroke: #141a2e; stroke-width: 1.2; stroke-linejoin: round; }
+.sw-run [data-after], .sw-run[data-screen="won"] .sw-run__foot { transition: opacity 450ms ease-out; }
+.sw-run[data-beat] [data-after], .sw-run[data-beat] .sw-run__foot { opacity: 0; pointer-events: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .sw-run__in, .sw-meter__mark[data-mended] { animation: none; }
+  .sw-run__in, .sw-meter__mark[data-mended], .sw-run__hero { animation: none; }
 }
 `;
 
@@ -582,6 +607,8 @@ const CARNIVAL_RUN = `
 .sw-run__win .sw-run__chips { margin-top: 2px; }
 .sw-run__win .sw-run__chip { font-size: clamp(15px, 2.4vmin, 18px); }
 @media (max-height: 460px) {
+  /* No room for the portraits on a landscape phone: the beat keeps its confetti and its pause. */
+  .sw-run__heroes { display: none; }
   .sw-run__center--win { padding-bottom: 0; }
   .sw-run__win { gap: 4px; padding: 6px 16px 8px; width: min(100%, 760px); }
   .sw-run__win .sw-run__h { font-size: 24px; }
