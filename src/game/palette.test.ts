@@ -8,7 +8,7 @@ import {
   over,
   simulate,
 } from './a11y/colour';
-import { linearRgb, PALETTE, WRIGHT_PALETTE } from './palette';
+import { DROWNED_PALETTE, linearRgb, PALETTE, SCENERY, WRIGHT_PALETTE } from './palette';
 
 /** CIE L*a*b* (D65) of a hex colour, for perceptual distances. */
 function lab(hex: string): [number, number, number] {
@@ -50,11 +50,25 @@ const LIGHTS = {
 };
 const WRIGHTS = Object.entries(WRIGHT_PALETTE);
 
+/** Hue angle in degrees (CIE LCh), and the shorter way round between two. */
+function hue(hex: string): number {
+  const [, a, b] = lab(hex);
+  return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
+}
+function hueGap(a: string, b: string): number {
+  const d = Math.abs(hue(a) - hue(b));
+  return Math.min(d, 360 - d);
+}
+
 describe('palette', () => {
-  it('is fourteen six-digit hex colours', () => {
+  it('is six-digit hex colours', () => {
     const values = Object.values(PALETTE);
-    expect(values).toHaveLength(14);
+    expect(values.length).toBeGreaterThanOrEqual(30);
     for (const v of values) expect(v).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('keeps the heroes on the vision colours (D-032)', () => {
+    expect(WRIGHT_PALETTE).toEqual({ wren: '#ffcf33', osric: '#38d39f', hesper: '#5ab8ff' });
   });
 
   it('converts sRGB hex to linear light', () => {
@@ -67,39 +81,74 @@ describe('palette', () => {
   });
 });
 
-describe('wright colours (three lights only)', () => {
-  it('are plainly apart from every reserved light', () => {
+/**
+ * The palette law (D-032, docs/vision-casual.md "Look"): glow and saturation are for the
+ * actors; scenery stays calmer. Heroes and the Drowned never share a hue.
+ */
+describe('palette law: actors outshine scenery', () => {
+  it('every hero is lighter and more saturated than every scenery colour', () => {
     for (const [id, hex] of WRIGHTS)
-      for (const [light, lhex] of Object.entries(LIGHTS))
-        expect(deltaE(hex, lhex), `${id} vs ${light}`).toBeGreaterThanOrEqual(20);
+      for (const s of SCENERY) {
+        expect(lab(hex)[0], `${id} L* vs ${s}`).toBeGreaterThanOrEqual(lab(s)[0] + 3);
+        expect(chroma(hex), `${id} chroma vs ${s}`).toBeGreaterThan(chroma(s));
+      }
   });
 
-  it('are plainly apart from each other', () => {
+  it('the threat red and the reward gold outshine the scenery too', () => {
+    for (const hex of [PALETTE.threat, PALETTE.gold, PALETTE.roof])
+      for (const s of SCENERY) expect(chroma(hex), `${hex} vs ${s}`).toBeGreaterThan(chroma(s));
+  });
+
+  it('the heroes are plainly apart from each other', () => {
     for (let i = 0; i < WRIGHTS.length; i++)
       for (let j = i + 1; j < WRIGHTS.length; j++) {
         const [a, ah] = WRIGHTS[i] as [string, string];
         const [b, bh] = WRIGHTS[j] as [string, string];
-        expect(deltaE(ah, bh), `${a} vs ${b}`).toBeGreaterThanOrEqual(20);
+        expect(deltaE(ah, bh), `${a} vs ${b}`).toBeGreaterThanOrEqual(30);
+        expect(hueGap(ah, bh), `${a} vs ${b} hue`).toBeGreaterThanOrEqual(60);
       }
   });
 
-  it('read as material, not light: dimmer than lamp, charge and rime, duller than signal', () => {
-    const lightness = (h: string) => lab(h)[0];
-    const dimmest = Math.min(
-      lightness(LIGHTS.lamp),
-      lightness(LIGHTS.charge),
-      lightness(LIGHTS.rime),
-    );
+  it('heroes and the Drowned never share a hue', () => {
+    for (const [id, hex] of WRIGHTS)
+      for (const d of DROWNED_PALETTE) {
+        expect(hueGap(hex, d), `${id} vs ${d}`).toBeGreaterThanOrEqual(20);
+        expect(deltaE(hex, d), `${id} vs ${d}`).toBeGreaterThanOrEqual(30);
+      }
+  });
+
+  it('the Drowned are murkier than the heroes (darker, so the heroes pop)', () => {
+    for (const d of DROWNED_PALETTE)
+      for (const [id, hex] of WRIGHTS)
+        expect(lab(d)[0], `${d} vs ${id}`).toBeLessThanOrEqual(lab(hex)[0] - 25);
+  });
+
+  // Tritanopia pulls mint and ice blue closest (13.4 today); the silhouettes and the HUD
+  // buttons' order carry the rest. The floor pins today's separation.
+  it('the heroes stay apart under colour-vision deficiency', () => {
+    for (const cvd of CVDS)
+      for (let i = 0; i < WRIGHTS.length; i++)
+        for (let j = i + 1; j < WRIGHTS.length; j++) {
+          const [a, ah] = WRIGHTS[i] as [string, string];
+          const [b, bh] = WRIGHTS[j] as [string, string];
+          expect(
+            a11yDeltaE(simulate(ah, cvd), simulate(bh, cvd)),
+            `${a}/${b} ${cvd}`,
+          ).toBeGreaterThanOrEqual(12);
+        }
+  });
+
+  it('the heroes are legible on the dark HUD panels (WCAG AA, 4.5:1)', () => {
     for (const [id, hex] of WRIGHTS) {
-      expect(lightness(hex), id).toBeLessThanOrEqual(dimmest - 10);
-      expect(chroma(hex), id).toBeLessThan(chroma(LIGHTS.lamp));
-      expect(chroma(hex), id).toBeLessThan(chroma(LIGHTS.signal));
+      expect(contrast(hex, PALETTE.slate), `${id} on slate`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex, PALETTE.panel), `${id} on panel`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it('are legible on the slate HUD panels (WCAG AA, 4.5:1)', () => {
-    for (const [id, hex] of WRIGHTS)
-      expect(contrast(hex, PALETTE.slate), id).toBeGreaterThanOrEqual(4.5);
+  it('the houses read: red roofs off the grass, cream walls off the roofs', () => {
+    expect(deltaE(PALETTE.roof, PALETTE.grass)).toBeGreaterThanOrEqual(40);
+    expect(deltaE(PALETTE.wall, PALETTE.roof)).toBeGreaterThanOrEqual(40);
+    expect(deltaE(PALETTE.water, PALETTE.grass)).toBeGreaterThanOrEqual(25);
   });
 });
 

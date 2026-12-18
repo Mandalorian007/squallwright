@@ -18,6 +18,7 @@ import {
 import { onReducedMotion, prefersReducedMotion } from '../game/a11y';
 import type { SwCtx } from '../game/engine';
 import { onResize, safeInsets } from '../game/mobile';
+import { PALETTE } from '../game/palette';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import { hudKeepouts } from '../ui/layout';
@@ -65,7 +66,10 @@ export interface BoardView extends RenderLayer {
   readonly busy: boolean;
 }
 
-/** The battle's post look (bloom for the three lights, ACES for hot lamps, a vignette). */
+/**
+ * The battle's post look (D-032): bloom for the actors' glows, ACES for hot lamps, a light
+ * indigo vignette (not a black one) and a little extra saturation for the toy colours.
+ */
 export function boardPost(): Partial<PostSettings> {
   return {
     bloom: {
@@ -86,17 +90,17 @@ export function boardPost(): Partial<PostSettings> {
     } as PostSettings['ao'],
     vignette: {
       enabled: true,
-      intensity: 0.55,
-      radius: 0.55,
-      softness: 0.65,
-      color: [0, 0.004, 0.005],
+      intensity: 0.3,
+      radius: 0.7,
+      softness: 0.7,
+      color: [0.012, 0.016, 0.06],
     } as PostSettings['vignette'],
     grade: {
       enabled: true,
       tonemap: 'aces',
-      exposure: 1.1,
-      saturation: 0.95,
-      contrast: 1.08,
+      exposure: 1.0,
+      saturation: 1.12,
+      contrast: 1.04,
     } as PostSettings['grade'],
   };
 }
@@ -128,9 +132,10 @@ const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
 const boxMax = [0, 0, 0];
 
-const AMBIENT = lin3('#6f8f9e', 0.6);
-const MOON = lin3('#a9c2cc', 1.35);
-const CLEAR = lin(HEX.deepSea, 1, 0.32);
+/** D-032 lighting: a cool sky fill and a warm low key, a toy diorama at golden twilight. */
+const AMBIENT = lin3('#9db4ff', 0.7);
+const MOON = lin3('#ffe2b8', 1.7);
+const CLEAR = lin(PALETTE.skyTop, 1, 0.9);
 const FLASH_FILL = [0, 0, 0, 1];
 const MAX_UNIT_LIGHTS = 4;
 /** The shell's backbuffer cap (src/game/engine.ts `surface.maxDpr`). */
