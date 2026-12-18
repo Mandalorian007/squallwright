@@ -31,7 +31,7 @@ import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { loadContent, SANDBOX_MAP } from './content';
-import { guardDevice, showUnsupported } from './game/boot';
+import { guardDevice, quietWarmDraws, showUnsupported } from './game/boot';
 import { createController, discard, resume, writeSave } from './game/controller';
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
 import { exposeDev, exposeOverflows } from './game/dev';
@@ -84,6 +84,8 @@ async function main(root: HTMLElement): Promise<void> {
   const routes = import.meta.env.DEV ? parseDevRoutes(location.search) : NO_ROUTES;
   // Before createGame: the unsupported screen it may show is restyled by this sheet.
   ensureShellStyles(document);
+  // harden5 P2.7: no "vertex count of 0" warning from the engine's pipeline warm-up on Chromium.
+  quietWarmDraws();
 
   await stormwatch;
   const ctx = await createGame(
