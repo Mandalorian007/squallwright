@@ -24,7 +24,7 @@ export function allowErrors(page: Page, ...substrings: string[]): void {
   allowed.set(page, [...(allowed.get(page) ?? []), ...substrings]);
 }
 
-/** Every kind with an intro card (src/ui/intro-card.ts INTRO_KINDS; intro-card.test.ts keeps
+/** Every kind with an intro card, weather included (src/ui/intro-card.ts INTRO_KINDS; intro-card.test.ts keeps
  *  the two lists equal). */
 export const INTRO_KINDS = [
   'beetle',
@@ -37,6 +37,12 @@ export const INTRO_KINDS = [
   'singer',
   'maelstrom',
   'engine',
+  'weather:rain',
+  'weather:gust',
+  'weather:frost',
+  'weather:squall',
+  'weather:fog',
+  'weather:calm',
 ];
 
 /** Schemes that never leave the page. */

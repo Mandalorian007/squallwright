@@ -47,6 +47,11 @@ export interface Tutorial {
   tap(): TutorialCue | null;
   /** True when no cue will ever show again (the battle that teaches was won once). */
   readonly finished: boolean;
+  /**
+   * True once the line is free and every cue has been shown (or learned), or the tutorial is
+   * finished: the battle can show its own cards now (refine3 #7, intro cards after the last cue).
+   */
+  readonly taught: boolean;
   /** A copy of the progress, for saving. */
   progress(): TutorialProgress;
   /** Forget every cue and the finished flag (the settings' "replay the tutorial"). */
@@ -176,6 +181,9 @@ export function createTutorial(
     },
     get finished() {
       return progress.finished;
+    },
+    get taught() {
+      return progress.finished || (!active && CUES.every((d) => seen.has(d.id)));
     },
     progress() {
       return { version: 1, seen: [...seen], finished: progress.finished };

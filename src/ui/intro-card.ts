@@ -1,11 +1,13 @@
 /**
- * Intro cards (refine2 #5, #6): the first time a kind of Drowned or a boss is on the board, a
- * short friendly card says what it is and the one thing to know about it. One tap anywhere
- * closes it. Each kind is shown once per profile, remembered in the engine save store (slot
- * `thunderclap:squallwright:intros`).
+ * Intro cards (refine2 #5, #6; refine3 #7): the first time a kind of Drowned or a boss is on the
+ * board, or a kind of weather is on the chip, a short friendly card says what it is and the one
+ * thing to know about it. One tap anywhere closes it. Each kind is shown once per profile,
+ * remembered in the engine save store (slot `thunderclap:squallwright:intros`). Weather kinds are
+ * keyed `weather:<kind>` (rain, gust, frost, squall, fog, calm).
  *
  *   showIntroCard('dredger')                  one card now, whatever the store says
- *   createIntros({ doc, host }).check(state)  cards for kinds on the board not yet seen, in turn
+ *   createIntros({ doc, host }).check(state)  cards for kinds on the board not yet seen: never two
+ *                                             at once, and at most one per settled state
  *
  * Pure DOM, no canvas. While a card is up a see-through backdrop takes every tap, so the tap that
  * closes it never reaches the board.
@@ -14,7 +16,7 @@ import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-
 import type { GameState } from '../rules/types';
 
 export interface IntroCopy {
-  /** "New Drowned" or "Boss". */
+  /** "New Drowned", "Boss" or "New weather". */
   kicker: string;
   name: string;
   /** The one thing to know, one short sentence or two. */
@@ -22,12 +24,51 @@ export interface IntroCopy {
   /** A boss's second line: there is no clock. */
   foot: string | null;
   boss: boolean;
+  /** A weather card (`weather:<kind>`). */
+  weather?: boolean;
 }
 
 const BOSS_FOOT = 'No turn limit. Take your time.';
 
 /** The words, by unit def. Kept short: a card is read in two seconds. */
 const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
+  // The weather (refine3 #7): one line on first sight. It all lands when you end the turn.
+  'weather:rain': {
+    name: 'Rain',
+    line: 'When you end the turn, the striped tiles get wet. Wet ground carries Bolt.',
+    boss: false,
+    weather: true,
+  },
+  'weather:gust': {
+    name: 'Wind',
+    line: 'When you end the turn, everyone on the stripes slides 1 tile. Let it shove the Drowned.',
+    boss: false,
+    weather: true,
+  },
+  'weather:frost': {
+    name: 'Frost',
+    line: 'When you end the turn, water on the stripes freezes, with anyone standing in it.',
+    boss: false,
+    weather: true,
+  },
+  'weather:squall': {
+    name: 'Squall',
+    line: 'When you end the turn, lightning hits the marked tiles. Push the Drowned onto them.',
+    boss: false,
+    weather: true,
+  },
+  'weather:fog': {
+    name: 'Fog',
+    line: 'Fog hides where some Drowned will come up next turn. Guard the houses.',
+    boss: false,
+    weather: true,
+  },
+  'weather:calm': {
+    name: 'Calm',
+    line: 'A quiet turn: no weather. The next weather covers twice as much.',
+    boss: false,
+    weather: true,
+  },
   beetle: {
     name: 'Brine beetle',
     line: 'It bites the tile next to it. Push it away and it bites nothing.',
@@ -84,15 +125,16 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
 export function introCopy(kind: string): IntroCopy | null {
   const c = COPY[kind];
   if (!c) return null;
-  return { ...c, kicker: c.boss ? 'Boss' : 'New Drowned', foot: c.boss ? BOSS_FOOT : null };
+  const kicker = c.boss ? 'Boss' : c.weather ? 'New weather' : 'New Drowned';
+  return { ...c, kicker, foot: c.boss ? BOSS_FOOT : null };
 }
 
 /** Every kind that has a card. */
 export const INTRO_KINDS: readonly string[] = Object.keys(COPY);
 
 /**
- * The kinds on the board that still need a card, bosses first, then in board order. `seen`
- * holds the kinds already shown.
+ * The kinds on the board that still need a card: bosses first, then Drowned in board order, then
+ * the weather on the chip. `seen` holds the kinds already shown (or queued).
  */
 export function introsDue(
   state: GameState | null | undefined,
@@ -106,7 +148,11 @@ export function introsDue(
     if (seen.has(u.def) || out.includes(u.def) || !COPY[u.def]) continue;
     out.push(u.def);
   }
-  return out.sort((a, b) => Number(!!COPY[b]?.boss) - Number(!!COPY[a]?.boss));
+  out.sort((a, b) => Number(!!COPY[b]?.boss) - Number(!!COPY[a]?.boss));
+  const w = b.almanac?.current?.kind;
+  const wk = w ? `weather:${w}` : null;
+  if (wk && COPY[wk] && !seen.has(wk)) out.push(wk);
+  return out;
 }
 
 // ---- the store -------------------------------------------------------------------------------
@@ -189,6 +235,7 @@ const CSS = `
   font-family: var(--sw-font-display, inherit); font-weight: 900; font-size: 14px; letter-spacing: 0.08em;
   text-transform: uppercase; color: #141a2e; background: #38d39f; }
 .sw-intro[data-boss] .sw-intro__kicker { background: #ff4d3a; color: #ffffff; }
+.sw-intro[data-weather] .sw-intro__kicker { background: #5ab8ff; color: #141a2e; }
 .sw-intro__name { margin: 0; font-family: var(--sw-font-display, inherit); font-weight: 900; font-size: 26px;
   line-height: 1.1; color: #ffc83d; text-shadow: 0 2px 0 #141a2e; }
 .sw-intro__line { margin: 6px 0 0; font-size: 17px; line-height: 1.3; font-weight: 600; }
@@ -243,6 +290,7 @@ export function showIntroCard(kind: string, opts: ShowIntroOptions = {}): IntroC
   root.dataset.testid = 'intro-card';
   root.dataset.kind = kind;
   if (copy.boss) root.dataset.boss = '';
+  if (copy.weather) root.dataset.weather = '';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', `${copy.kicker}: ${copy.name}`);
@@ -289,10 +337,16 @@ export function showIntroCard(kind: string, opts: ShowIntroOptions = {}): IntroC
 }
 
 export interface Intros {
-  /** Show cards, one after another, for kinds on the board not yet seen. */
+  /**
+   * The state settled (or the board went quiet): queue cards for kinds not yet seen, and show the
+   * next one if no card is up and none has shown for this state yet. So two cards never stack,
+   * and a queued card waits for the next settle instead of following the last one at once.
+   */
   check(state: GameState | null | undefined): void;
   /** A card is up. */
   open(): boolean;
+  /** Kinds waiting for a settle (tests and probes). */
+  pending(): readonly string[];
   dispose(): void;
 }
 
@@ -303,34 +357,47 @@ export function createIntros(opts: {
   store?: IntroStore | null;
 }): Intros {
   const store = opts.store === undefined ? openIntroStore() : opts.store;
-  const seen = readSeen(store);
+  /** Shown before (the store) or queued on this page. */
+  const known = readSeen(store);
   const queue: string[] = [];
   let current: IntroCardHandle | null = null;
+  /** The state the last card showed for: one card per settle. */
+  let shownFor: unknown = undefined;
   let disposed = false;
-  const next = () => {
-    current = null;
-    if (disposed) return;
-    const kind = queue.shift();
-    if (!kind) return;
-    current = showIntroCard(kind, { doc: opts.doc, host: opts.host, onDone: next });
-    if (!current) next();
+  const showNext = (state: unknown) => {
+    while (!disposed && !current && queue.length) {
+      const kind = queue.shift()!;
+      const h = showIntroCard(kind, {
+        doc: opts.doc,
+        host: opts.host,
+        onDone: () => {
+          if (current === h) current = null;
+        },
+      });
+      if (!h) continue;
+      current = h;
+      shownFor = state;
+      // Seen once it is on screen (a card queued but never shown stays due next time).
+      markSeen(store, kind);
+    }
   };
   return {
     check(state) {
       if (disposed) return;
-      for (const kind of introsDue(state, seen)) {
-        seen.add(kind);
-        markSeen(store, kind);
+      for (const kind of introsDue(state, known)) {
+        known.add(kind);
         queue.push(kind);
       }
-      if (!current) next();
+      if (!current && state !== shownFor) showNext(state);
     },
     open: () => current !== null,
+    pending: () => [...queue],
     dispose() {
       disposed = true;
       queue.length = 0;
-      current?.close();
+      const c = current;
       current = null;
+      c?.close();
     },
   };
 }

@@ -69,10 +69,10 @@ import {
   tutorialStoreOptions,
 } from '../game/tutorial';
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
-import { celebrate, rainOut } from '../render/floaters';
+import { celebrate, rainOut, ribbon } from '../render/floaters';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
-import type { AbilityId, Action, GameEvent, GameState, Preview } from '../rules/types';
+import type { AbilityId, Action, GameEvent, GameState, Preview, WeatherKind } from '../rules/types';
 import {
   ABILITY_NAME,
   abilityNeed,
@@ -84,6 +84,7 @@ import {
 } from '../ui';
 import { bindHintButton, describeHint } from '../ui/hint';
 import { createIntros, type Intros } from '../ui/intro-card';
+import { flashWeatherChip, weatherChanged, weatherRibbonText } from '../ui/weather-flash';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
   abilitiesOf,
@@ -202,6 +203,8 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
 const DROWNED_PACE = 1.4;
 /** How long a won run battle holds its "Shore cleared" banner before the reward screen. */
 const WIN_HOLD_S = 1.8;
+/** refine3 #7: the weather-change ribbon waits this long after the settle (the turn ribbon's sweep). */
+const WEATHER_RIBBON_DELAY_S = 0.9;
 
 /** The scene's marker fills the stage and takes no input (the HUD owns every panel, D-021). */
 const STYLE = `
@@ -413,6 +416,11 @@ export function createBattleScene(
   let hintButton: ReturnType<typeof bindHintButton> | null = null;
   /** refine2 (words5): a card the first time each kind of Drowned or boss is on the board. */
   let intros: Intros | null = null;
+  /** refine3 #7: the weather kind on the chip at the last settle, to spot a mid-battle change. */
+  let lastWeather: WeatherKind | null = null;
+  /** Seconds until the weather-change ribbon plays (after the turn's own ribbon); 0 when none. */
+  let weatherRibbonIn = 0;
+  let weatherRibbonKind: WeatherKind | null = null;
   let paused = false;
   let ended = false;
   /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
@@ -531,6 +539,10 @@ export function createBattleScene(
   function showCue(next: TutorialCue | null) {
     if (next === cue) return;
     cue = next;
+    if (!next && !queue.busy) {
+      const s = state();
+      if (s.battle?.phase === 'player') checkIntros(s);
+    }
     cueFresh = true;
     hintOn = false;
     const h = cue?.highlight;
@@ -741,17 +753,36 @@ export function createBattleScene(
     if (inspected) ui.inspect(inspected, s);
     const b = s.battle;
     if (b && (b.phase === 'won' || b.phase === 'lost')) battleOver(s);
-    else checkIntros(s);
+    else {
+      noteWeather(s);
+      checkIntros(s);
+    }
     showForecast(s);
   }
 
   /**
-   * Intro cards for new Drowned kinds (words5). The battle the tutorial teaches shows none
-   * (refine2): a card over the first cues buried the lesson. Its kinds stay unseen, so their cards
-   * show in the next battle that has them.
+   * refine3 #7: the weather turned into another kind mid-battle. The chip pulses now; the ribbon
+   * waits out the "Your turn" sweep that just played, so the two never cover each other.
+   */
+  function noteWeather(s: GameState) {
+    const k = s.battle?.almanac.current?.kind ?? null;
+    const changed = weatherChanged(lastWeather, k);
+    lastWeather = k;
+    if (!changed || !k || opts.bot) return;
+    flashWeatherChip(doc);
+    weatherRibbonKind = k;
+    weatherRibbonIn = WEATHER_RIBBON_DELAY_S;
+  }
+
+  /**
+   * Intro cards for new Drowned, bosses and weather (words5, refine3 #7). The battle the tutorial
+   * teaches holds them until its cues are done (refine2: a card over the first cues buried the
+   * lesson), then shows them there, so a kind is introduced the first time it is on the board
+   * (critic2: the beetle card came one battle late). Turn 3 with the line free also counts, for a
+   * cue whose moment never comes. One card per settle, never two at once (intros.check).
    */
   function checkIntros(s: GameState) {
-    if (taught) return;
+    if (taught && tutorial && !tutorial.taught && (cue || (s.battle?.turn ?? 0) < 3)) return;
     intros?.check(s);
   }
 
@@ -1405,6 +1436,9 @@ export function createBattleScene(
       onward = null;
       applySelection(NO_SELECTION, false);
       showForecast(startState);
+      lastWeather = startState.battle?.almanac.current?.kind ?? null;
+      weatherRibbonIn = 0;
+      weatherRibbonKind = null;
       if (!opts.bot && !situation) {
         const it = createIntros({ doc, host: ctx.ui.layers.panels });
         intros = it;
@@ -1440,6 +1474,13 @@ export function createBattleScene(
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
         edgeTick();
+        if (weatherRibbonIn > 0) {
+          weatherRibbonIn -= dt;
+          if (weatherRibbonIn <= 0 && weatherRibbonKind) {
+            ribbon(weatherRibbonText(weatherRibbonKind), 'gold');
+            weatherRibbonKind = null;
+          }
+        }
         if (winHold > 0 && !queue.busy) {
           winHold -= dt;
           if (winHold <= 0 && onward) exit(onward);
