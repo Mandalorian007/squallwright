@@ -206,10 +206,13 @@ export function keepNumbers(t: string): string {
   return t.replace(/ (\d+)(?=\s*[.,;:·)→]|\s*$)/g, '\u00a0$1');
 }
 
-/** "On stripes", "3 marked tiles": what the card touches, as the board shows it. */
+/**
+ * "On stripes", "On 3 marks": what the card touches, as the board shows it. Short, like "On
+ * stripes" (screens5, critic4 #9: "3 marked tiles" took three lines in the 360 px weather pill).
+ */
 export function bandLabel(card: AlmanacCard): string {
   if (card.kind === 'squall') {
-    return card.marks.length === 0 ? 'No marks' : plural(card.marks.length, 'marked tile');
+    return card.marks.length === 0 ? 'No marks' : `On ${plural(card.marks.length, 'mark')}`;
   }
   if (card.kind === 'fog')
     return card.hide === 0 ? 'Nothing to hide' : plural(card.hide, 'spawn mark');

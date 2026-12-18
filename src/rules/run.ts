@@ -76,14 +76,29 @@ export const UPGRADE_OFFER = 3;
 
 /**
  * The upgrades offered now (refine3 #9): every upgrade shuffled by the run's seed and the number
- * of bosses beaten, the owned ones dropped, the first UPGRADE_OFFER kept, in id order. Pure: the
+ * of bosses beaten, the owned ones dropped, one per hero first (screens5), the first
+ * UPGRADE_OFFER kept, in id order. Pure: the
  * same run always gets the same offer. Taking one (with a second core) moves the next in line up.
  */
 export function offeredUpgrades(c: Content, run: RunState): UpgradeId[] {
   const all = (Object.keys(c.upgrades) as UpgradeId[]).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const order = shuffle(createRng(`${run.seed}/offer/${run.regionsDone.length}`), all);
-  return order
-    .filter((u) => !run.upgrades.includes(u))
+  const order = shuffle(createRng(`${run.seed}/offer/${run.regionsDone.length}`), all).filter(
+    (u) => !run.upgrades.includes(u),
+  );
+  // screens5 (critic4 #6): spread the offer across the heroes. Each hero's first upgrade in the
+  // shuffled order comes first; a hero repeats only when fewer heroes have one left.
+  const seen = new Set<string>();
+  const firsts: UpgradeId[] = [];
+  const rest: UpgradeId[] = [];
+  for (const u of order) {
+    const w = c.upgrades[u]?.wright ?? u;
+    if (seen.has(w)) rest.push(u);
+    else {
+      seen.add(w);
+      firsts.push(u);
+    }
+  }
+  return [...firsts, ...rest]
     .slice(0, UPGRADE_OFFER)
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }

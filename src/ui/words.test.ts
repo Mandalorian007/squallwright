@@ -85,7 +85,7 @@ describe('the Almanac in words', () => {
     expect(bandLabel(card({ axis: 'col', bands: [1, 4] }))).toBe('On stripes');
     expect(
       bandLabel(card({ kind: 'squall', axis: null, bands: [], marks: [{ x: 1, y: 1 }] })),
-    ).toBe('1 marked tile');
+    ).toBe('On 1 mark');
   });
 
   it('every card variant reads as plain words, wide and empty ones included (polish11)', () => {

@@ -45,6 +45,14 @@ describe('the upgrade offer (refine3 #9)', () => {
     expect(later.some((o) => o !== first)).toBe(true);
   });
 
+  it('spreads the offer across the heroes: no hero twice while another has one left', () => {
+    for (let i = 0; i < 40; i++) {
+      const offer = offeredUpgrades(content, atCoreScreen(`spread${i}`, 1, 10, 1 + (i % 3)).run!);
+      const heroes = offer.map((u) => content.upgrades[u].wright);
+      expect(new Set(heroes).size).toBe(offer.length);
+    }
+  });
+
   it('refuses an upgrade that is not on offer', () => {
     const g = atCoreScreen('offer-c');
     const offer = offeredUpgrades(content, g.run!);
