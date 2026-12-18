@@ -848,10 +848,13 @@ export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits
  * Stars for a won battle (D-032): ★ a win, ★★ at most 1 house hit, ★★★ no house hit. The count
  * is the rules' `starsFor`; these are its words.
  */
-export function starWords(stars: 1 | 2 | 3): string {
+export function starWords(stars: 1 | 2 | 3, housesHit?: number): string {
   if (stars === 3) return 'Three stars! Not a house touched.';
-  if (stars === 2) return 'Two stars! Only one house hit.';
-  return 'One star. Keep every house safe for three.';
+  // critic5 #11: a lost star comes with one plain tip for how to keep it next time.
+  const tip = 'Tip: before End turn, sink or push any Drowned with a red badge on a house.';
+  if (stars === 2) return `Two stars! Only one house hit. ${tip}`;
+  const hit = housesHit && housesHit > 1 ? `${housesHit} houses were hit` : 'Houses were hit';
+  return `One star. ${hit}. ${tip}`;
 }
 
 /** The Hint button (D-032): free and unlimited. */

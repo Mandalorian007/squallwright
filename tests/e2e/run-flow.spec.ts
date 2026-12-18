@@ -129,12 +129,17 @@ test.describe('run flow', () => {
           await expect(tid(page, `run-pick-${taken}`)).toHaveCount(0);
           if (region === 'gale-cliffs') {
             await tid(page, 'run-skip').click();
+            // critic5 #5: the saved pick shows on the map.
+            await expect(tid(page, 'run-saved-picks')).toHaveText('1 upgrade saved');
           } else {
             // critic3 #10: only the Bay is left, so no "Save it for later": the foot says pick now.
             await expect(tid(page, 'run-skip')).toHaveCount(0);
-            await expect(tid(page, 'run')).toContainText('so pick one now');
+            await expect(tid(page, 'run')).toContainText('so use your picks now');
+            await expect(tid(page, 'run')).toContainText('2 to pick');
             // Two cores (one kept from the Cliffs): both are spent here.
             for (let n = 0; n < 2; n++) {
+              // critic5 #5: after the first pick the header says one more is left.
+              if (n === 1) await expect(tid(page, 'run')).toContainText('1 more to pick');
               await page
                 .locator('[data-kind="upgrade"][data-testid^="run-pick-"]:enabled')
                 .first()

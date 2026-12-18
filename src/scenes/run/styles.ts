@@ -82,6 +82,16 @@ const CSS = `
   color: ${MUTED};
   white-space: nowrap;
 }
+.sw-run__saved {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--sw-lamp);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sw-lamp);
+  white-space: nowrap;
+}
 .sw-run__glasslabel {
   font-family: var(--sw-font-display);
   font-size: 12px;
