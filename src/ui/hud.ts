@@ -1249,7 +1249,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       'div',
       { class: 'sw-panel sw-result', 'data-outcome': outcome },
       crest,
-      outcome === 'lost' ? h('p', { class: 'sw-result__eyebrow' }, 'So close!') : null,
       h('h2', { class: 'sw-panel__title' }, words.title),
       h('p', { class: 'sw-panel__note' }, words.note),
       h(

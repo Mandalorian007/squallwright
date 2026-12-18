@@ -245,9 +245,8 @@ export const CARNIVAL_CSS = `
 .sw-result__star:nth-child(3) { animation-delay: 0.36s; }
 .sw-result__star[data-on] { color: var(--sc-gold); filter: drop-shadow(0 0 10px rgba(255, 200, 61, 0.65)); }
 @keyframes sc-star-in { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
-.sw-result__eyebrow { margin: -6px 0 -4px; font-family: var(--sc-font); font-weight: 900; font-size: 28px;
-  color: var(--sc-gold); text-shadow: 0 2px 0 var(--sc-line); }
-.sw-result[data-outcome="lost"] .sw-panel__title { font-size: 34px; color: var(--sc-text); }
+.sw-result[data-outcome="lost"] .sw-panel__title { font-size: 38px; color: var(--sc-gold);
+  text-shadow: 0 3px 0 var(--sc-line); text-transform: none; }
 /* One gold button, full width; the rest step back as quiet text buttons (D-032: "Give up"). */
 .sw-result .sw-panel__row { flex-direction: column; align-items: stretch; gap: 6px; }
 .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary) { background: transparent; border-color: transparent;
