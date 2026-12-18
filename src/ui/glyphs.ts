@@ -90,7 +90,9 @@ export type IconName =
 type Part = readonly [string, 1?];
 
 const ICONS: Readonly<Record<IconName, readonly Part[]>> = {
-  heart: [['M12 21s-8.5-5.2-8.5-11.2A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 8.5 3.2C20.5 15.8 12 21 12 21z']],
+  heart: [
+    ['M12 21s-8.5-5.2-8.5-11.2A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 8.5 3.2C20.5 15.8 12 21 12 21z'],
+  ],
   bolt: [['M13.5 2L4.5 13.5h6L9.5 22l10-12.5h-6.2z']],
   gust: [
     ['M3 8.5h10.5a2.8 2.8 0 1 0-2.8-2.8', 1],
@@ -109,15 +111,21 @@ const ICONS: Readonly<Record<IconName, readonly Part[]>> = {
     ['M12 3a8 8 0 0 0-8 8c0 2.8 1.4 4.6 3 5.6V20h10v-3.4c1.6-1 3-2.8 3-5.6a8 8 0 0 0-8-8z'],
     ['M9 10.5a1.6 1.6 0 1 0 0.01 0M15 10.5a1.6 1.6 0 1 0 0.01 0', 1],
   ],
-  undo: [['M9 14L4 9l5-5', 1], ['M4 9h10a6 6 0 0 1 0 12h-3', 1]],
-  restart: [['M20 12a8 8 0 1 1-2.6-5.9', 1], ['M20 3.5V8h-4.5', 1]],
-  hint: [
-    ['M12 2.5a6.5 6.5 0 0 0-3.8 11.8V17h7.6v-2.7A6.5 6.5 0 0 0 12 2.5z'],
-    ['M9 20.5h6', 1],
+  undo: [
+    ['M9 14L4 9l5-5', 1],
+    ['M4 9h10a6 6 0 0 1 0 12h-3', 1],
   ],
+  restart: [
+    ['M20 12a8 8 0 1 1-2.6-5.9', 1],
+    ['M20 3.5V8h-4.5', 1],
+  ],
+  hint: [['M12 2.5a6.5 6.5 0 0 0-3.8 11.8V17h7.6v-2.7A6.5 6.5 0 0 0 12 2.5z'], ['M9 20.5h6', 1]],
   star: [['M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z']],
   pause: [['M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z']],
-  sound: [['M3.5 9v6h4l5.5 4.5v-15L7.5 9z'], ['M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11', 1]],
+  sound: [
+    ['M3.5 9v6h4l5.5 4.5v-15L7.5 9z'],
+    ['M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11', 1],
+  ],
   muted: [['M3.5 9v6h4l5.5 4.5v-15L7.5 9z'], ['M16 9.5l5 5M21 9.5l-5 5', 1]],
   move: [['M8 3h5.5l.8 8.5 5.2 2.7c1 .5 1.5 1.3 1.5 2.3V19H4v-3z'], ['M4 21h16.5', 1]],
   close: [['M6 6l12 12M18 6L6 18', 1]],
@@ -127,10 +135,7 @@ const ICONS: Readonly<Record<IconName, readonly Part[]>> = {
   drop: [['M12 2.5S5 10.3 5 14.5a7 7 0 0 0 14 0C19 10.3 12 2.5 12 2.5z']],
   play: [['M7 4.5v15l12.5-7.5z']],
   home: [['M3 11.5L12 4l9 7.5V21h-6v-6H9v6H3z']],
-  info: [
-    ['M12 2.5a9.5 9.5 0 1 0 0.01 0z'],
-    ['M12 11v6M12 7.5v.01', 1],
-  ],
+  info: [['M12 2.5a9.5 9.5 0 1 0 0.01 0z'], ['M12 11v6M12 7.5v.01', 1]],
   rain: [
     ['M6.5 15.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6-1.2A4.6 4.6 0 0 1 17.5 15.5z'],
     ['M8 18.5l-1 2.5M12 18.5l-1 2.5M16 18.5l-1 2.5', 1],
@@ -146,13 +151,13 @@ const ICONS: Readonly<Record<IconName, readonly Part[]>> = {
   ],
   calm: [
     ['M12 7.5a4.5 4.5 0 1 0 0.01 0z'],
-    ['M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8', 1],
+    [
+      'M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8',
+      1,
+    ],
   ],
   fog: [['M3 8h13M6 12h15M3 16h12M9 20h10', 1]],
-  target: [
-    ['M12 3a9 9 0 1 0 0.01 0z'],
-    ['M12 1v5M12 18v5M1 12h5M18 12h5', 1],
-  ],
+  target: [['M12 3a9 9 0 1 0 0.01 0z'], ['M12 1v5M12 18v5M1 12h5M18 12h5', 1]],
 };
 
 /** A fresh Storm Carnival icon. `.sw-ico` sizes and inks it (1em, currentColor by default). */
@@ -232,14 +237,23 @@ export function wrightFace(id: WrightFace): SVGSVGElement {
   add('circle', { cx: '27.2', cy: '26.5', r: '1.6', class: 'sw-face__eye' });
   add('path', { d: 'M21.5 30.5q2.5 2 5 0', class: 'sw-face__mouth' });
   if (id === 'wren') {
-    add('path', { d: 'M12 26c0-9 5-16 12-20 7 4 12 11 12 20l-4-4c-2-3-5-4-8-4s-6 1-8 4z', class: 'sw-face__hat' });
+    add('path', {
+      d: 'M12 26c0-9 5-16 12-20 7 4 12 11 12 20l-4-4c-2-3-5-4-8-4s-6 1-8 4z',
+      class: 'sw-face__hat',
+    });
     add('path', { d: 'M26 3l-5 7h3.5l-2 5.5 5.5-7.5h-3.5z', class: 'sw-face__mark' });
   } else if (id === 'osric') {
-    add('path', { d: 'M5 21c3-2 9-3 19-3s16 1 19 3c-2 2-8 3-19 3S7 23 5 21z', class: 'sw-face__hat' });
+    add('path', {
+      d: 'M5 21c3-2 9-3 19-3s16 1 19 3c-2 2-8 3-19 3S7 23 5 21z',
+      class: 'sw-face__hat',
+    });
     add('path', { d: 'M15 19c0-6 4-10 9-10s9 4 9 10z', class: 'sw-face__hat' });
     add('path', { d: 'M15 17.5h18', class: 'sw-face__band' });
   } else {
-    add('path', { d: 'M13 24c0-5 3-9 11-9s11 4 11 9l-3-1c-2-2-5-3-8-3s-6 1-8 3z', class: 'sw-face__hat' });
+    add('path', {
+      d: 'M13 24c0-5 3-9 11-9s11 4 11 9l-3-1c-2-2-5-3-8-3s-6 1-8 3z',
+      class: 'sw-face__hat',
+    });
     add('path', { d: 'M15 16l2.5-9 3.5 6 3-9 3 9 3.5-6 2.5 9z', class: 'sw-face__mark' });
   }
   return svg;

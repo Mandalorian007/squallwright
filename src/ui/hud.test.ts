@@ -269,7 +269,14 @@ describe('HUD', () => {
   });
 
   it('the card of the next wright that can act is pointed at (input3)', () => {
-    const next = () => q('.sw-wcard[data-next]')?.textContent ?? null;
+    // The card's text after its portrait (whose HP badge leads it since the skin, D-032).
+    const next = () => {
+      const card = q('.sw-wcard[data-next]');
+      if (!card) return null;
+      return (card.textContent ?? '').slice(
+        q('.sw-wcard[data-next] .sw-wcard__face')?.textContent?.length ?? 0,
+      );
+    };
     // Nobody picked: the first wright.
     expect(next()).toMatch(/^Wren/);
     // A wright with something left in hand: no pointer.

@@ -297,7 +297,6 @@ const STEP_S = 0.4;
 const PHASE_BANNER_S = 2.6;
 const HOUSE_S = 0.5;
 
-
 // Cached DOM writes.
 /**
  * The rules, for one thing only: the end-turn forecast after a previewed action
