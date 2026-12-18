@@ -196,6 +196,20 @@ describe('tutorial on Millrace (D-032: five cues)', () => {
     expect(again.shown).toEqual([]);
   });
 
+  it('says it has taught once the last cue is gone, before the battle ends (refine3 #7)', () => {
+    const t = createTutorial();
+    const h = harness(t);
+    expect(t.taught).toBe(false);
+    begin(h);
+    expect(t.taught).toBe(false);
+    playTurnOne(h, { readNotes: true });
+    // Turn 2: every cue has had its line and none is up, so the battle's own cards may show.
+    expect(h.state.battle?.turn).toBe(2);
+    expect(t.active).toBeNull();
+    expect(t.finished).toBe(false);
+    expect(t.taught).toBe(true);
+  });
+
   it('lets a player who never taps the notes play on', () => {
     const h = harness(createTutorial());
     playTurnOne(h, { readNotes: false });

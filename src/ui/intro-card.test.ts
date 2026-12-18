@@ -14,9 +14,12 @@ import {
   showIntroCard,
 } from './intro-card';
 
-const board = (...defs: string[]): GameState =>
+const board = (...defs: string[]): GameState => weathered(null, ...defs);
+
+const weathered = (weather: string | null, ...defs: string[]): GameState =>
   ({
     battle: {
+      almanac: { current: weather ? { kind: weather } : null },
       units: defs.map((def, i) => ({
         id: `u${i}`,
         def,
@@ -51,7 +54,7 @@ describe('intro cards (refine2 #5, #6)', () => {
   it('keeps the e2e list of kinds in step', () => {
     const src = readFileSync(`${process.cwd()}/tests/e2e/fixtures.ts`, 'utf8');
     const list = /export const INTRO_KINDS = \[([^\]]*)\]/.exec(src)?.[1] ?? '';
-    const e2e = [...list.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+    const e2e = [...list.matchAll(/'([a-z:]+)'/g)].map((m) => m[1]);
     expect(e2e.sort()).toEqual([...INTRO_KINDS].sort());
   });
 
@@ -73,16 +76,26 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(document.querySelector('[data-testid="intro-card"]')).toBeNull();
   });
 
-  it('shows each kind once per profile, one card at a time', () => {
+  it('shows each kind once per profile, one card per settle, never two at once', () => {
     const st = store();
     const a = createIntros({ doc: document, store: st });
-    a.check(board('beetle', 'spitter'));
     const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const cards = () => document.querySelectorAll('[data-testid="intro-card"]').length;
+    const s1 = board('beetle', 'spitter');
+    a.check(s1);
     expect(card()?.dataset.kind).toBe('beetle');
-    card()!.click();
-    expect(card()?.dataset.kind).toBe('spitter');
+    // Checking again while it is up (or on the same state after) never stacks a second card.
+    a.check(s1);
+    expect(cards()).toBe(1);
     card()!.click();
     expect(card()).toBeNull();
+    a.check(s1);
+    expect(card()).toBeNull();
+    expect(a.pending()).toEqual(['spitter']);
+    // The next settle brings the queued card.
+    a.check(board('beetle', 'spitter'));
+    expect(card()?.dataset.kind).toBe('spitter');
+    card()!.click();
     a.check(board('beetle', 'spitter'));
     expect(card()).toBeNull();
     expect(st.get().seen).toEqual(['beetle', 'spitter']);
@@ -92,5 +105,37 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(card()?.dataset.kind).toBe('shellback');
     b.dispose();
     expect(card()).toBeNull();
+  });
+
+  it('a queued card never shown stays due for the next battle', () => {
+    const st = store();
+    const a = createIntros({ doc: document, store: st });
+    a.check(board('beetle', 'spitter'));
+    document.querySelector<HTMLElement>('[data-testid="intro-card"]')!.click();
+    a.dispose();
+    expect(st.get().seen).toEqual(['beetle']);
+    const b = createIntros({ doc: document, store: st });
+    b.check(board('spitter'));
+    expect(document.querySelector<HTMLElement>('[data-testid="intro-card"]')?.dataset.kind).toBe(
+      'spitter',
+    );
+    b.dispose();
+  });
+
+  it('gives each weather a one-line first card, after the Drowned', () => {
+    for (const w of ['rain', 'gust', 'frost', 'squall', 'fog', 'calm']) {
+      const c = introCopy(`weather:${w}`)!;
+      expect(c.kicker).toBe('New weather');
+      expect(c.foot).toBeNull();
+      expect(c.line.length).toBeLessThanOrEqual(90);
+    }
+    expect(introCopy('weather:gust')?.name).toBe('Wind');
+    const s = weathered('gust', 'wren', 'beetle', 'dredger');
+    expect(introsDue(s, new Set())).toEqual(['dredger', 'beetle', 'weather:gust']);
+    expect(introsDue(s, new Set(['weather:gust', 'beetle']))).toEqual(['dredger']);
+    const h = showIntroCard('weather:frost')!;
+    expect(h.el.dataset.weather).toBe('');
+    expect(h.el.textContent).toContain('Frost');
+    h.close();
   });
 });
