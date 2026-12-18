@@ -105,7 +105,7 @@ describe('run screens on the real rules', () => {
     expect(r.page?.of).toBe(3);
     // The first page found is the guild's first record, whichever region it came from.
     expect(r.page?.page.title).toBe(content.text.records[0]?.title);
-    expect(r.next).toBe('Next: spend your charge core');
+    expect(r.next).toBe('Next: pick an upgrade');
     expect(r.go).toBe('Continue: pick an upgrade');
 
     ctl.dispatch({ type: 'continue' });
@@ -176,7 +176,7 @@ describe('run screens on the real rules', () => {
     const rows = totalsOf(run);
     expect(rows.find((r) => r.key === 'battlesWon')?.value).toBe('7');
     expect(rows.find((r) => r.key === 'glass')?.value).toBe('10 / 10');
-    expect(rows.find((r) => r.key === 'housesHit')?.label).toBe('Hearts lost');
+    expect(rows.find((r) => r.key === 'housesHit')?.label).toBe('Houses hit');
     // Hero damage shows only when there was some.
     const dmg = rows.find((r) => r.key === 'wrightDamage');
     if (run.totals.wrightDamage > 0) expect(dmg?.label).toBe('Hero damage');

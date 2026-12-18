@@ -100,11 +100,11 @@ test.describe('run flow', () => {
     await tid(page, 'run-continue').click();
     expect(await stage(page)).toBe('upgrade');
     await expect(tid(page, 'run-upgrade')).toBeVisible();
-    await expect(tid(page, 'run-take')).toBeDisabled();
-    // refine3 #9: three upgrade cards plus the hearts card; keeping the core is a small link.
+    // screens5 (uxa11y #7): no greyed button before a pick; it appears once a card is picked.
+    await expect(tid(page, 'run-take')).toHaveCount(0);
+    // Three upgrade cards; the hearts card only when a heart is missing (uxa11y #29).
     const cards = page.locator('[data-kind="upgrade"][data-testid^="run-pick-"]');
     await expect(cards).toHaveCount(3);
-    await expect(tid(page, 'run-pick-mend')).toBeVisible();
     const taken = ((await cards.first().getAttribute('data-testid')) ?? '').slice(
       'run-pick-'.length,
     );
@@ -130,9 +130,9 @@ test.describe('run flow', () => {
           if (region === 'gale-cliffs') {
             await tid(page, 'run-skip').click();
           } else {
-            // critic3 #10: only the Bay is left, so no "Keep the core": the foot says spend it.
+            // critic3 #10: only the Bay is left, so no "Save it for later": the foot says pick now.
             await expect(tid(page, 'run-skip')).toHaveCount(0);
-            await expect(tid(page, 'run')).toContainText('spend the core now');
+            await expect(tid(page, 'run')).toContainText('so pick one now');
             // Two cores (one kept from the Cliffs): both are spent here.
             for (let n = 0; n < 2; n++) {
               await page
@@ -185,7 +185,7 @@ test.describe('run flow', () => {
     });
     await expect(tid(page, 'run-pick-mend')).toBeVisible();
     await tid(page, 'run-pick-mend').click();
-    await expect(tid(page, 'run-take')).toHaveText(/Mend/i);
+    await expect(tid(page, 'run-take')).toHaveText(/Heal/i);
     await tid(page, 'run-take').click();
     expect(await stage(page)).toBe('chooseRegion');
     await expect(tid(page, 'run-strip')).toContainText('9/10');

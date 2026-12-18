@@ -240,6 +240,16 @@ const upgradeStage = (glass: number, owned: UpgradeId[] = [], cores = 1): GameSt
   };
 };
 
+/** The highest-priority upgrade the rules actually offer (the offer is spread across heroes). */
+const bestOffered = (state: GameState): UpgradeId => {
+  const offered = real
+    .legalActions(state)
+    .flatMap((x) => (x.type === 'pickUpgrade' ? [x.upgrade] : []));
+  const found = UPGRADE_PRIORITY.find((u) => offered.includes(u));
+  if (!found) throw new Error('no upgrade offered');
+  return found;
+};
+
 describe('chooseRunAction', () => {
   const region = (r: string): Action => ({ type: 'chooseRegion', region: r });
   const s = upgradeStage(7);
@@ -264,13 +274,13 @@ describe('chooseRunAction', () => {
       const a = chooseRunAction(state, real.legalActions(state));
       if (glass <= 8) expect(a, `glass ${glass}`).toEqual({ type: 'mendGlass' });
       else
-        expect(a, `glass ${glass}`).toEqual({ type: 'pickUpgrade', upgrade: UPGRADE_PRIORITY[0] });
+        expect(a, `glass ${glass}`).toEqual({ type: 'pickUpgrade', upgrade: bestOffered(state) });
     }
     // The threshold is an option (balance sweeps use it).
     const low = upgradeStage(4);
     expect(chooseRunAction(low, real.legalActions(low), { mendAt: 3 })).toEqual({
       type: 'pickUpgrade',
-      upgrade: UPGRADE_PRIORITY[0],
+      upgrade: bestOffered(low),
     });
   });
 

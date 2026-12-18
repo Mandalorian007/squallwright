@@ -2541,6 +2541,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   /** "Shore cleared": the battle's end words, held until the scene moves on to the reward. */
+  /**
+   * A won battle whose next screen is the run's own: the reward, or (screens5, critic4 #7) the
+   * run-won celebration after the final. No in-battle result panel then: its hearts sum read
+   * against the top bar's ("Hearts left 9/10" then "+1, now 10/10"). The daily keeps its panel.
+   */
+  function onToRunScreen(state: GameState): boolean {
+    const stage = state.run?.stage;
+    return stage === 'reward' || (stage === 'won' && state.run?.mode === 'standard');
+  }
+
   function showWinBanner(reason: string, b: BattleState): void {
     const words = resultWords('won', reason, b.kind === 'boss' ? b.regionId : null);
     text(bannerTitle, words.title);
@@ -2639,7 +2649,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           case 'glassRestored': {
             mended += e.glassAfter - e.glassBefore;
             // Held for the reward screen's reveal (see renderGlass).
-            if (result?.outcome === 'won' && state.run?.stage === 'reward') break;
+            if (result?.outcome === 'won' && onToRunScreen(state)) break;
             glassShown = e.glassAfter;
             const m = marks[e.glassAfter - 1];
             if (m) {
@@ -2674,8 +2684,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         // One win screen (osric9, critic P3): a run's won battle goes straight on to the run's
         // reward screen, which shows the glass, the mend and the spoils. The HUD only says why it
         // was won, in the banner, while the battle scene holds a beat before it moves on.
-        if (result.outcome === 'won' && state.run?.stage === 'reward')
-          showWinBanner(result.reason, b);
+        if (result.outcome === 'won' && onToRunScreen(state)) showWinBanner(result.reason, b);
         else openResult(result.outcome, result.reason, b, state, mended, turnHits);
       }
       return t;

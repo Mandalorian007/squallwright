@@ -1057,7 +1057,7 @@ export function createBattleScene(
     const next = why.includes(' in the way ')
       ? ''
       : near
-        ? ' Try the glowing tile.'
+        ? ' Try a glowing tile.'
         : ' Tap a lit tile, or Cancel.';
     // critic3 #9: the rule first, in the ability's words ("Out of line: Rime goes in straight
     // lines."), from words.refusalLine.
@@ -1359,7 +1359,10 @@ export function createBattleScene(
       // One win screen (osric9): a won battle that leads to the run's reward screen shows no
       // result panel of its own. The HUD's banner says why it was won; after a beat (or a tap)
       // the scene goes on to the reward, which shows the glass and the spoils.
-      if (won && s.run.stage === 'reward') winHold = WIN_HOLD_S;
+      // screens5 (critic4 #7): the run's last win goes the same way, straight to the run-won
+      // celebration (which has the confetti, the hearts and the stars), after the banner's beat.
+      if (won && (s.run.stage === 'reward' || (s.run.stage === 'won' && s.run.mode === 'standard')))
+        winHold = WIN_HOLD_S;
       return;
     }
     // A battle with no run (an old single-battle save): nothing follows it.

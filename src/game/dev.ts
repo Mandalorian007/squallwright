@@ -35,6 +35,9 @@ export interface DevHandle {
 export function textOverflows(root: ParentNode): string[] {
   const out: string[] = [];
   for (const el of root.querySelectorAll<HTMLElement>('.sw-screen, .sw-screen *')) {
+    // Confetti is decoration, not text: its pieces start above the screen (screens5 moves it
+    // behind the run-end screen, inside .sw-run).
+    if (el.closest('.sw-party')) continue;
     if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
       if (getComputedStyle(el).overflow === 'visible' && el.classList.contains('sw-screen')) {
         out.push(`.${el.className.split(' ').join('.')}: ${el.textContent?.slice(0, 40) ?? ''}`);

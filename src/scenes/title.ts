@@ -128,6 +128,32 @@ const CARNIVAL_TITLE = `
   .sw-title__actions > .sw-btn:first-child { min-height: 56px; font-size: 28px; }
   .sw-title__name { -webkit-text-stroke-width: 6px; }
 }
+/* screens5 (critic4 #13, uxa11y #22/#23): in portrait the name sits in the upper third and the
+   buttons stop above the heroes on the island; in landscape the column stays narrow enough to
+   leave Hesper, on the right, in view. */
+@media (orientation: portrait) {
+  .sw-screen.sw-title { justify-content: flex-start;
+    padding-top: max(clamp(48px, 11vh, 120px), var(--sw-safe-top)); }
+  .sw-title__actions { gap: 10px; }
+  .sw-title__actions > .sw-btn:first-child { min-height: 64px; }
+}
+@media (orientation: portrait) and (max-height: 800px) {
+  .sw-screen.sw-title { padding-top: max(72px, 9vh, var(--sw-safe-top)); gap: 10px; }
+  .sw-title__tag { font-size: 16px; }
+  .sw-title__actions > .sw-btn:first-child { min-height: 58px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sw-title__actions { width: min(100%, 380px, calc(100% - 208px)); }
+  .sw-title .sw-disc-entry__why { white-space: normal; font-size: 12px; }
+}
+/* uxa11y #24: "Link Discord" is a real choice, so it looks like one: white words on a solid,
+   friendly button, quieter than Start but never greyed out. */
+.sw-title .sw-disc-entry:not([data-linked]) { color: #fff; border: 3px solid #141a2e;
+  background: linear-gradient(180deg, #5865f2, #4752c4); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 4px 0 #141a2e; }
+.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__name { color: #fff; text-shadow: 0 2px 0 #141a2e;
+  white-space: nowrap; flex: none; }
+.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__why { color: #eef0ff; }
+.sw-title .sw-disc-entry[data-linked] .sw-disc-entry__name { color: #dfe6fb; }
 `;
 
 export interface TitleOptions {

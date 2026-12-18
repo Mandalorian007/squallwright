@@ -224,7 +224,7 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
     next = n === of ? `Next: the boss, battle ${n} of ${of}` : `Next: battle ${n} of ${of}`;
     go = n === of ? 'Continue: the boss' : `Continue: battle ${n}`;
   } else if (run.cores > 0) {
-    next = 'Next: spend your charge core';
+    next = 'Next: pick an upgrade';
     go = 'Continue: pick an upgrade';
   }
   return {
@@ -347,7 +347,9 @@ export function totalsOf(run: RunState): TotalRow[] {
   const rows: TotalRow[] = [
     { key: 'battlesWon', label: 'Battles won', value: String(t.battlesWon) },
     { key: 'kills', label: 'Drowned sunk', value: String(t.kills) },
-    { key: 'housesHit', label: 'Hearts lost', value: String(t.housesHit) },
+    // screens5 (uxa11y #19): over a whole run hearts heal, so "Hearts lost 10" beside "10 / 10"
+    // read as a contradiction. The run counts what happened: houses hit.
+    { key: 'housesHit', label: 'Houses hit', value: String(t.housesHit) },
     { key: 'glass', label: 'Hearts left', value: `${run.glass} / ${run.glassMax}` },
   ];
   if (t.wrightDamage > 0)
