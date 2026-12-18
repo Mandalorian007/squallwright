@@ -314,6 +314,21 @@ const ICON_CLOSE = ['M6 6l12 12', 'M18 6L6 18'];
  * The same code the controller runs on a copy; made on first use.
  */
 let forecastRules: RulesApi | null = null;
+/**
+ * D-032 (lane help): does the rules' own step undo apply here? Core adds an `undo` action that
+ * takes back the last action of the turn, abilities included. Until it lands this is false and
+ * Undo stays a move undo. SWAP POINT: once core's `canUndo(state)` exists, it can replace this.
+ */
+function stepUndoLegal(g: GameState | null): boolean {
+  if (!g?.battle || g.battle.phase !== 'player') return false;
+  try {
+    forecastRules ??= createRules(loadContent());
+    return forecastRules.legalActions(g).some((a) => (a.type as string) === 'undo');
+  } catch {
+    return false;
+  }
+}
+
 function forecastAfter(p: Preview): Preview | null {
   try {
     forecastRules ??= createRules(loadContent());
@@ -683,8 +698,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // rail taller and the ability buttons stay under the thumb (critic P1-6).
   // Confirm does what the second tap on the tile does, for players who look for a button. It
   // takes the name's place in the head row, so it never pushes the ability buttons down.
-  /** Under Confirm for an ability: Undo goes once it is used (hud4); Rewind turn stays. */
-  const confirmSub = h('span', { class: 'sw-abil__confirm-sub' }, 'Can’t undo');
+  /** Under Confirm for an ability. D-032: abilities undo too now, so it no longer warns. */
+  const confirmSub = h('span', { class: 'sw-abil__confirm-sub' }, 'Undo works');
   const confirmBtn = h(
     'button',
     {
@@ -756,7 +771,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       'aria-label': 'Undo move',
       on: {
         click: () => {
-          const u = undoTarget();
+          // D-032: the scene takes back the last action (assist.undoStep); the unit is a
+          // preference for today's move undo.
+          const u = undoTarget() ?? (canStepUndo() ? (sel.unit ?? 'wren') : null);
           if (u) {
             disarm();
             emit({ kind: 'undoMove', unit: u });
@@ -772,7 +789,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     {
       class: 'sw-hb',
       type: 'button',
-      'aria-label': 'Rewind turn: run this turn back',
+      'aria-label': 'Restart turn: run this turn back',
       on: {
         click: () => {
           disarm();
@@ -781,11 +798,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       },
     },
     icon(ICON_REWIND),
-    // Phone landscape drops " turn" (hud5: at 667 px "Rewind turn / 1 left" made three lines).
+    // Phone landscape drops " turn". D-032: unlimited, so no "1 left" counter.
     h(
       'span',
       { class: 'sw-ctl__lines' },
-      h('span', {}, 'Rewind', h('span', { class: 'sw-ctl__long' }, ' turn')),
+      h('span', {}, 'Restart', h('span', { class: 'sw-ctl__long' }, ' turn')),
       rewindSub,
     ),
   );
@@ -1226,14 +1243,20 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return best?.id ?? null;
   }
 
+  /** D-032: core's step undo can take back the turn's last action (abilities too). */
+  function canStepUndo(): boolean {
+    return playing() && stepUndoLegal(game);
+  }
+
+  /** D-032: Restart turn is unlimited; it is on whenever this turn has something to take back. */
   function canRewind(): boolean {
     const b = battle();
-    return !!b && playing() && b.rewindsLeft > 0 && b.turnStart !== null && b.turnStart.seq < b.seq;
+    return !!b && playing() && b.turnStart !== null && b.turnStart.seq < b.seq;
   }
 
   /** Why Undo is switched off, in the player's words (null: it is on). */
   function whyNoUndo(): string | null {
-    if (undoTarget() !== null) return null;
+    if (undoTarget() !== null || canStepUndo()) return null;
     const b = battle();
     if (!b) return null;
     if (busy) return 'Wait for the turn to play out.';
@@ -1248,8 +1271,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (blocked)
       return `${isWright(blocked.def) ? WRIGHT_NAME[blocked.def] : 'Their'}'s old tile is taken. Undo can't put them back.`;
     if (!moved) return 'Nothing to undo yet. Undo takes back a move.';
-    const tail = canRewind() ? ' Rewind turn runs the whole turn back.' : '';
-    return `Undo takes back a move, not an ability.${tail}`;
+    const tail = canRewind() ? ' Restart turn runs the whole turn back.' : '';
+    return `Undo takes back a move.${tail}`;
   }
 
   /** Why Rewind turn is switched off (null: it is on). */
@@ -1258,8 +1281,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const b = battle();
     if (!b) return null;
     if (busy) return 'Wait for the turn to play out.';
-    if (b.rewindsLeft <= 0) return 'Rewind turn is used up for this battle.';
-    return 'Nothing to rewind yet this turn.';
+    return 'Nothing to restart yet this turn.';
   }
 
   /**
@@ -1539,7 +1561,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         'aria-label',
         waiting === 'move'
           ? 'Confirm move'
-          : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}. Can’t undo after this; Rewind turn still works.`,
+          : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}. You can undo it.`,
       );
     }
     show(confirmSub, waiting !== null && waiting !== 'move');
@@ -1657,12 +1679,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function renderControls(b: BattleState): void {
     // Rewind read "1 left" under the win banner as if it could still be used (critic10).
     flag(controls, 'over', over(b));
-    disable(undoBtn, undoTarget() === null);
+    const step = canStepUndo();
+    disable(undoBtn, undoTarget() === null && !step);
     const r = canRewind();
     disable(rewindBtn, !r);
-    text(rewindSub, b.rewindsLeft > 0 ? `${b.rewindsLeft} left` : 'Used');
+    // D-032: unlimited, no "1 left" counter (the sub stays for layout, empty).
+    text(rewindSub, '');
     const ut = undoTarget();
-    text(undoSub, ut && isWright(ut) ? WRIGHT_NAME[ut] : 'Move');
+    text(undoSub, step ? 'Last step' : ut && isWright(ut) ? WRIGHT_NAME[ut] : 'Move');
   }
 
   function renderEnd(): void {
@@ -2324,7 +2348,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             woke = e.def;
             break;
           case 'rewind':
-            ui.toasts.show('Rewind turn: the turn runs back.', { duration: 2200 });
+            ui.toasts.show('Turn restarted.', { duration: 1800 });
             break;
           default:
             break;

@@ -659,7 +659,7 @@ export interface HelpInput {
  * in hand.
  */
 export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
-  if (i.rewind) return { text: 'Tap Rewind turn again to run the turn back.', more: false };
+  if (i.rewind) return { text: 'Tap Restart turn again to run the turn back.', more: false };
   if (i.note !== null) return { text: i.note, more: false };
   const c = i.cue;
   if (!c) return { text: i.deploy ?? i.hint, more: false };
