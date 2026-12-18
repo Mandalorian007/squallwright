@@ -7,7 +7,7 @@ Source: the critic4 cold pass on main (P1, P2-1 to P2-5, P3-6, P3-7).
 
 ### 2026-12-18: polish wave 5 (port 5544): HUD chrome, a11y, and the End-turn SKIP guard
 
-Source: the uxa11y findings in `docs/research/` (polish 5), critic4 #9, and the coordinator's P1 from harden-polish5. The shots are in `docs/research/shots-polish5/hud5/` (after) and the session scratchpad (`before/`, `after/`). Each set covers 360×780, 390×844, 430×932 and 844×390.
+Source: the uxa11y findings in `docs/research/` (polish 5), critic4 #9, and the coordinator's P1 from harden-polish5. The shots are in `docs/research/shots-polish5/hud5/`: the after set at all sizes, plus `before-*` for six key screens. Each set covers 360×780, 390×844, 430×932 and 844×390.
 
 **What landed**
 - **P1 (harden-polish5): a double or triple tap on End turn no longer skips the Drowned turn.**
@@ -44,9 +44,10 @@ Source: the uxa11y findings in `docs/research/` (polish 5), critic4 #9, and the 
 - The result and pause sheets use "Back to title".
 
 **Verified:**
-- `pnpm typecheck`, unit tests (1046 passed, 110 files), `pnpm build` + check-dist, check:boundaries and check:public.
-- e2e: see the gate line below.
+- `pnpm typecheck`, unit tests (1061 passed, 112 files), `pnpm build` + check-dist, check:boundaries and check:public, all on main e537f68 merged in.
+- e2e under the lock: a11y, hud, hud4, hud5, hud-bounds, truth6, buttons, daily, daily-play, hint-button, battle, input2, readout, mobile, smoke, edge-hint, units4 and aim5 pass: 132 of 133. The one failure is on main, not this lane: `smoke.spec.ts:110` expects the no-WebGPU card at rgb(12, 24, 25), but harden5's 782df28 restyled it to `--sc-panel` (rgb(31, 42, 68)). That spec needs its expected colour updated.
 - Shots looked at by eye at all four sizes.
+- The visually hidden ", " in End turn carries `opacity: 0`, so `ui/clip.ts` doesn't report it as clipped text.
 
 **Gate gap:** `pnpm lint` (`biome check .`) fails on main's own files: `scripts/repro/*.mjs` (harden) and `src/game/save-migration.test.ts`. None of them are in my lane, and my files are formatted and clean except for two older optional-chain warnings in `hud.ts`.
 
