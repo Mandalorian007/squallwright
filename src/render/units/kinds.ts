@@ -80,6 +80,26 @@ export const BIG_KINDS: readonly ModelKind[] = ['maelstrom', 'engine', 'anchor']
 export const REGION_BOSS_KINDS: readonly ModelKind[] = ['dredger', 'anchor', 'singer'];
 /** True for a kind that stands on a 2 × 2 footprint. */
 export const isBigKind = (k: ModelKind): boolean => BIG_KINDS.includes(k);
+/**
+ * Every boss on the board (boss5, critic4 #17): the three region bosses and the Maelstrom in
+ * both phases. They stand on a violet ground ring under a violet keyline, so a boss reads as a
+ * boss at a glance on a phone; the size-1 ones are also drawn larger than any other Drowned.
+ */
+export const BOSS_KINDS: readonly ModelKind[] = [
+  'dredger',
+  'anchor',
+  'singer',
+  'maelstrom',
+  'engine',
+];
+/** True for a boss kind (`BOSS_KINDS`). */
+export const isBossKind = (k: ModelKind): boolean => BOSS_KINDS.includes(k);
+/**
+ * How far a size-1 boss may overhang its tile centre (|x|, |z|), against 0.55 for every other
+ * size-1 unit. Bosses are the one unit allowed to dominate (boss5): a little low hull or pool
+ * edge over the tile line, never enough to cover a neighbour's model (they stand 0.5 further).
+ */
+export const BOSS_HALF = 0.62;
 
 // ── Kinds ────────────────────────────────────────────────────────────────────────────────────
 
@@ -135,9 +155,10 @@ export const UNIT_SCALE: Record<ModelKind, number> = {
   tidecaller: 1.25,
   maelstrom: 1.05,
   engine: 1.05,
-  dredger: 1.32,
+  // Size-1 bosses: a third larger than the small Drowned (boss5), inside `BOSS_HALF`.
+  dredger: 1.5,
   anchor: 1.0,
-  singer: 1.25,
+  singer: 1.42,
 };
 
 function scaled(e: ModelExtent, s: number): ModelExtent {
