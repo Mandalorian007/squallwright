@@ -17,7 +17,15 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createSaveStore } from '@thunderclap-engine/engine/save';
 import { type ContentPack, FIRST_MAP } from '../content';
-import { discard, resume, writeSave } from '../game/controller';
+import {
+  discard,
+  restartTurn,
+  resume,
+  suggest,
+  turnTouched,
+  undoStep,
+  writeSave,
+} from '../game/controller';
 import { battleState } from '../game/controller/replay';
 import {
   createDailySave,
@@ -56,6 +64,7 @@ import {
 } from '../game/tutorial';
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { createRng } from '../rules/rng';
+import { bindHintButton, describeHint } from '../ui/hint';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { AbilityId, Action, GameEvent, GameState, Preview } from '../rules/types';
 import {
@@ -399,6 +408,9 @@ export function createBattleScene(
 
   let sel: Selection = NO_SELECTION;
   let rewindArmed = false;
+  /** D-032 help: the Hint's outline is up (cleared by the next action or selection change). */
+  let hintOn = false;
+  let hintButton: ReturnType<typeof bindHintButton> | null = null;
   let paused = false;
   let ended = false;
   /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
@@ -479,6 +491,8 @@ export function createBattleScene(
    * whether a change would have focused the wright no longer matters.
    */
   function applySelection(next: Selection, _focus = true) {
+    // A cancelled selection drops the Hint's outline; anything else keeps it until the action.
+    if (hintOn && next.unit === null) clearHint();
     sel = next;
     render.select(highlightOf(legal(), sel, state(), rangeOf, render.camera.pitch));
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
@@ -516,6 +530,7 @@ export function createBattleScene(
     if (next === cue) return;
     cue = next;
     cueFresh = true;
+    hintOn = false;
     const h = cue?.highlight;
     render.highlight?.(h?.tiles ?? null, h?.unit ?? null);
     ui.highlight?.(h?.hudPart ?? null);
@@ -652,7 +667,45 @@ export function createBattleScene(
     const live = s.battle?.phase === 'player' && !ended;
     // Who can still act, one definition for the headline, the cards and End turn (polish7).
     ui.setActive?.(live ? canStillAct(legal()) : null);
+    hintButton?.setEnabled(live);
     ui.setForecast(live ? controller.forecast() : null);
+  }
+
+  // ---- the Hint (D-032, lane help) -------------------------------------------------------------
+
+  /** Outline the suggested next action: its wright, its tile or target, and a line to read. */
+  function showHint() {
+    if (gameInputLocked() || state().battle?.phase !== 'player') return audio.cue('invalid');
+    const t0 = now();
+    const focus = describeHint(state(), suggest(rules, state()));
+    if (!focus) return audio.cue('invalid');
+    inspect(null);
+    disarm();
+    if (focus.select) {
+      // Select the wright (and the ability) so the target lights as it would by hand.
+      const L = legal();
+      const next: Selection = { unit: focus.select.unit, ability: null, armed: null };
+      if (focus.select.ability && targetsOf(L, focus.select.unit, focus.select.ability as never).length > 0)
+        next.ability = focus.select.ability as never;
+      applySelection(next);
+    } else applySelection(NO_SELECTION);
+    hintOn = true;
+    render.highlight?.(focus.tiles, focus.unit);
+    if (!focus.unit) ui.highlight?.('endTurn');
+    missNote = focus.text;
+    showHelp();
+    audio.cue('select');
+    if (import.meta.env.DEV && now() - t0 > 50)
+      console.warn(`[sw:hint] suggestion took ${Math.round(now() - t0)} ms`);
+  }
+
+  /** Drop the Hint's outline, giving the board back to the tutorial's cue (if any). */
+  function clearHint() {
+    if (!hintOn) return;
+    hintOn = false;
+    const h = cue?.highlight;
+    render.highlight?.(h?.tiles ?? null, h?.unit ?? null);
+    ui.highlight?.(h?.hudPart ?? null);
   }
 
   function mark(t0: number) {
@@ -668,6 +721,7 @@ export function createBattleScene(
     if (!ok) throw new RangeError(`not a legal action: ${JSON.stringify(action)}`);
     const before = controller.state;
     disarm();
+    clearHint();
     showPreview(null);
     render.hover(null);
     render.select(null);
@@ -934,15 +988,18 @@ export function createBattleScene(
         audio.cue('cancel');
         break;
       case 'undoMove': {
-        const a = findLegal(L, { type: 'undoMove', unit: i.unit });
+        // D-032: Undo takes back the last action of this turn, step by step (assist.undoStep:
+        // core's step undo once it lands, today's undoMove until then).
+        const a = undoStep(state(), L, i.unit);
         if (!a) return audio.cue('invalid');
         audio.cue('confirm');
         dispatch(a);
         break;
       }
       case 'rewind': {
-        const a = findLegal(L, { type: 'rewind' });
-        if (!a) return audio.cue('invalid');
+        // D-032: Restart turn is unlimited (assist.restartTurn: core's restartTurn, else rewind).
+        const a = restartTurn(L);
+        if (!a || !turnTouched(state())) return audio.cue('invalid');
         if (!rewindArmed) {
           rewindArmed = true;
           showHelp();
@@ -964,6 +1021,9 @@ export function createBattleScene(
         dispatch(a);
         break;
       }
+      case 'hint':
+        showHint();
+        break;
       case 'hoverAbility':
         if (i.ability && sel.unit === i.unit) {
           render.select(aimHighlight(L, i.unit, i.ability as never, state(), rangeOf));
@@ -1299,6 +1359,18 @@ export function createBattleScene(
       });
       for (const l of [render, fx, ui, audio]) l.sync(startState);
       offs.push(ui.onIntent(onIntent), ui.onExtra(onExtra));
+      if (!opts.bot) {
+        const hb = bindHintButton(doc, doc.body, ctx.ui.layers.panels, () => {
+          const t0 = now();
+          showHint();
+          mark(t0);
+        });
+        hintButton = hb;
+        offs.push(() => {
+          hb.dispose();
+          if (hintButton === hb) hintButton = null;
+        });
+      }
       offs.push(bindGestures(canvas, gestures, now));
       const onDown = (e: PointerEvent) => {
         lastDevice =

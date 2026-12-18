@@ -116,6 +116,8 @@ export type UiIntent =
   | { kind: 'endTurn' }
   | { kind: 'undoMove'; unit: UnitId }
   | { kind: 'rewind' }
+  /** D-032: outline the suggested next action (the Hint button, lane help). */
+  | { kind: 'hint' }
   | { kind: 'skip' }
   | { kind: 'pause' }
   | { kind: 'hoverAbility'; unit: UnitId; ability: string | null }
