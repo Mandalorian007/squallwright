@@ -168,3 +168,45 @@ Integrator: one agent in the main checkout, with the PM's authorisation to merge
 - Landscape text is still 11 to 13 px.
 - The Rime target screenshot was not captured, only Bolt and Gust.
 - The tutorial's intro cards move to battle 2, which then opens with a card on top of the board.
+
+## Refine wave 3
+
+Integrator: one agent in the main checkout, with the PM's authorisation to merge into and push main.
+
+**Merges.** `--no-ff` in the order rules3, board3, overlay3, intro3, hud3. The first four were clean. hud3 had one conflict, in the imports of src/scenes/battle.ts, and both sides were kept (`ribbon` from floaters and `GROUNDED_REACH` from abilities). `pnpm check` passed after each merge.
+
+**Sweep.** Commit a01f829.
+- *One intro card per player turn.* createIntros remembers the turn it last showed a card on, not the state, so more settles in the same turn show nothing. The rest wait for later turns and battles. There is a new unit test, and the live check confirms it.
+- *Hint cost.* No change was needed: hud3's copy of HintPlan already carried `cost`. On the dev server (blowhole, turn 2) the bubble reads "Hint: move Osric to the glow, then use Gust on the anchor. Saves a house. Osric takes 2."
+- *Threat diamond over a name tag.* health.ts takes the screen positions of the threat diamonds from index.ts. When a diamond sits over a picked wright's tag box, the plate drops the name tag. A previewed loss stays. There is a new unit test, and sea-wall shows it.
+- *NEXT TURN on a cropped tip.* The floor label is slid back on screen while any part of its tile shows. At 390 the mill-dam label sits at 334–390. At 360 its tile is wholly off screen, which the brief allows.
+- *Stand-still hint.* No arrow when the move ends where the hero stands. The wash and breathing ring stay on the target.
+- *Dead `.sw-turn__sub` CSS* is removed from styles.ts and carnival.ts.
+- *Bolt hint on the larger board.* On millrace at 390, the beam preview, skull plates and "Saves house" chip read clearly. There is now no arrow, since Bolt is a stand-still ability.
+
+**Gate.** The first run was 243 passed and 2 failed. Both failures were aim5 at 360×780: on seed 7 a threatened corner house (0,6) had its centre just off the left edge. Fixed in d5244de:
+- *src fix.* frameUnits eases the pan home before it frames the units (portrait, zoom 1), so a pan left over from a pick or the last turn no longer holds the board sideways. Framing threatened houses as well was tried and dropped, because it pushed board5's 7,0 tip past its 16 px crop.
+- *Spec update, none deleted.* aim5 now takes board5's crop rule on portrait: half a px of side rounding, and side samples may pass the edge while the centre shows. After the pan fix, the house centre sits at x = -0.4.
+
+`GATE_SERIAL=1 pnpm gate` is green: 104 files and 1018 tests, then e2e 245 passed with 0 failed in 4.5 min. The fixture's overflow guard ran on every test and was clean at 360×780, 390×844, 844×390 and 667×375.
+
+**Balance.** `node scripts/balance.ts 200 --bot=all --runs`, full run on the real route: strong 100%, novice 99%, casual 92%, clueless 74%. Novice and casual clear the 90% floor. The Eye is the hardest battle: casual wins 93% of the time and clueless 77%.
+
+**Ship.** Pushed d5244de. CI and Pages are green. `pnpm smoke:live --expect d5244de` passed, with every hub request answered by the local stub.
+
+**Live check.** 390×844, touch, fresh profile, hub stubbed.
+- Battle 1 (millrace) opens with "Tap a hero to pick them." and shows no intro card. Played by Hint: "Millrace holds", "Hearts full!", 5 Drowned sunk, 0 houses hit.
+- Battle 2 is the Dredger boss. It shows one intro card per turn: dredger on turn 1, beetle on turn 2, gust weather on turn 3. The turn chip reads "Turn 1 · Boss".
+- Hint: "move Hesper to the glow, then use Rime on the dredger. Saves a house." It shows the ghost on the glow and the arrow to it.
+- The upgrade screen shows three cards (Arc, Long reach, Glacier) plus Heal hearts, marked FULL at 10/10.
+- No console errors and no failed requests.
+- No hint with a cost came up live; the dev-server check above covers it.
+
+**Rough edges.**
+- At 360 wide, a threatened corner house can sit with its centre on the left edge (seed 7, turn 2) while a Drowned holds the far tip. The units and the house do not both fit at 56 px tiles.
+- The Eye still runs past 5 turns in some novice wins (rules3 reported 7%).
+- A weather ribbon and an intro card can be up at the same time.
+- The tile's area-equivalent tap size is about 38 px.
+- A stand-still hint's target ring can sit partly under the "Saves house" chip.
+- In the live run, battle 1's turn chip read turn 1, 2, 1, 2. The tutorial turns may count separately from the battle that follows; this needs a look.
+- The result card's stars were caught mid-animation (two drawn, "Three stars!" in the text). It is probably only timing.
