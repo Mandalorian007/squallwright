@@ -48,3 +48,75 @@ Four things are open:
 - **Wording.** `hud.ts:1531` still says "Pick a wright to see what they can do." The vision's word is "hero".
 - **Board.** It still clips slightly at the right edge at 390 px.
 - **Run styles.** flow injects its star styles in `#sw-run-stars` (run/flow.ts). You may restyle them, but the class names are the contract.
+
+## Phase B: core, skin, sweep, e2e, ship (2026-12-18)
+
+**Merges.** ws/core, then ws/skin (e9d2022, no conflicts).
+
+**Core wiring (353f466).**
+- `casual.ts` now re-exports `starsFor` and wraps `autoDeploy`.
+- `setupForMap` defaults to 10 hearts.
+- A step undo rewinds without a full replay.
+- Restart turn shows whenever `rewind` is legal.
+- Tests that pinned the old rules were updated:
+  - The Draft and frozen-slide tests are gone.
+  - Mends are now +2 for a win and +3 for a clean win.
+  - The run totals read 10 / 10.
+
+**Text sweep (8c160b3).** Player text now says Hearts (was storm-glass or glass), Weather (was Almanac), attack (was telegraph) and hero (was wright). This covers the title tagline, the HUD, the run screens, words, idle, battle-model, text.json and abilities.json. The Bay's last page and the Hesper and Draft copy were caught later, in eb635a3.
+
+**Layout (50283c9).**
+- `clip.ts`: the new `overflowsInFlow` ignores absolutely positioned badges.
+- Carnival rules:
+  - At 360 px portrait, the hearts, weather and hero cards are tighter.
+  - In short landscape the weather card is reduced to its name.
+  - On desktop the control row can wrap.
+  - Ability text in portrait wraps instead of being cut off.
+- The dev `jump()` routes now know that a region has 1 battle plus its boss.
+
+**E2E rewrite (eb635a3).** Four parallel agents, one per group of spec files:
+- No Begin: battles open deployed.
+- A run is 7 fights.
+- Try again and Give up.
+- Step undo after an ability.
+- Hearts start at 10.
+- Gust only; seed 12 for the truth6 heart-cost preview.
+- The contrast check now handles gradient backgrounds.
+- 360×780 was added to the fit and tap-target checks.
+
+No spec was deleted. The src bugs the agents found and fixed:
+- Forecast in short landscape: `FORECAST_MIN` is 56 and `FORECAST_ROOM` 402, so at 844×390 the forecast sits on the readout line.
+- Sound and pause buttons in landscape are 44 px.
+- The result panel fits landscape phones.
+- The daily tag is now a chip.
+- The inspect card is placed below the weather card on desktop.
+- Juice pop-ups are excluded from the overflow guard.
+- Run cards grow with their text.
+- The title button column fits at 667×375.
+- A dev `hurt` lever was added.
+
+**Gate.** `GATE_SERIAL=1 pnpm gate` is green:
+- check: 99 files, 982 tests
+- build and check-dist pass
+- e2e: 245 passed, 0 failed, 0 flaky, 4.5 min
+
+The first run was 169 failed and 69 passed, before the layout fixes and the spec rewrite.
+
+**Ship.** Pushed eb635a3. CI and Pages are green. `pnpm smoke:live --expect eb635a3` passed, with every hub request going to the local stub.
+
+**Live check.** 390×844 against Pages, with the hub stubbed and foreign requests aborted.
+- Hearts are 10/10 at the start.
+- The Hint says "Try: Wren bolts the beetle." and arms the Bolt.
+- The Bolt hits, and Undo restores the board and greys out again.
+- END TURN asks for confirmation ("CONFIRM · 3 can still act"). It moves to turn 2/5 with 9/10 hearts.
+- Win: a save edit leaves one beetle at 1 HP, and the Bolt clears the shore. The screen reads "Millrace holds", three stars and "Hearts full!".
+- Loss: a save edit sets 1 heart, then End turn. The screen reads "So close!", with Try again and Quit to title.
+- No console errors and no aborted requests.
+
+**Rough edges.**
+- The turn counter still shows "TURN 1/5".
+- Clearing the shore by a save edit with no kill does not win until something is attacked. The win check runs after attacks only (this is a test artefact, not something a player can reach).
+- The 360 px portrait layout is tight.
+- In short landscape the weather card hides its long text.
+- The hero card and chip text is 13 to 15 px.
+- The battle-glass unit test's mend assertion was relaxed to `>= 0`.
