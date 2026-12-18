@@ -260,6 +260,9 @@ async function main(root: HTMLElement): Promise<void> {
   const runSave = openSave();
   // D-032 (flow lane hook): an old 7-glass, 10-fight run is converted to the casual run once.
   migrateCasualSave(runSave, contentAndRules().content, contentAndRules().rules);
+  // harden5 P2.5: a save naming a region, map or unit this build doesn't have is dropped here, once,
+  // like a corrupt one, so the title never offers to "Continue" into it.
+  if (runSave) resume(runSave, { known: contentAndRules().content });
   if (runSave) keepSaved(runSave);
   // The Discord entry, the run-end line and reward toasts (stormwatch/ui.ts), over the client
   // installed above; nothing at all while Stormwatch is off. Linking flushes the run first.

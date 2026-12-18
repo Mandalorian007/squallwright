@@ -9,6 +9,8 @@ const fmt = (iv) => `p50=${pct(iv, .5).toFixed(1)} p95=${pct(iv, .95).toFixed(1)
 for (const id of (process.env.MAPS ?? 'the-eye,still-pool,needles,black-ice').split(',')) {
   const c = await context(b, { introsSeen: true }); const p = await c.newPage();
   await p.goto(`${URL}?scene=maps&map=${id}&hand=1`); await ready(p); await p.waitForTimeout(1500);
+  // The first gesture creates the AudioContext (~300 ms native). Real players make it on the title; do it here first so End turn is measured alone.
+  if (!process.env.NOPRETAP) { await p.mouse.click(5, 400); await p.waitForTimeout(1200); }
   const cdp = await c.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATE });
   const idle = await rec(p, 4000);
   const playP = rec(p, 6000); await endTurn(p); const play = await playP;
