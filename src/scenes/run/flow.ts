@@ -53,11 +53,11 @@ const WRIGHT_ICON: Record<string, IconName> = { wren: 'bolt', osric: 'gust', hes
 
 /** Each upgrade's effect in about six words, for its card; the full text is the card's title. */
 const UPGRADE_SHORT: Record<string, string> = {
-  arc: 'Bolt jumps a one-tile dry gap.',
+  arc: "Bolt's chain can skip one dry tile.",
   grounded: 'Bolt reaches 6 tiles, not 4.',
   headwind: 'Gust pushes 2 tiles, not 1.',
   crosswind: 'Gust also shoves units beside Osric.',
-  splinter: 'Shattered ice hits neighbours for 1.',
+  splinter: 'Hits on frozen Drowned splash 1 nearby.',
   glacier: 'Rime freezes one more tile.',
 };
 
@@ -121,6 +121,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   /** Local, per-screen picks (the first of two taps). Reset whenever the stage changes. */
   let pickedRegion: RegionId | null = null;
   let pickedCore: string | null = null;
+  /** Cores held when this upgrade visit opened, so the screen can say "1 more to pick". */
+  let upgradeStartCores: number | null = null;
   /** The reward of a region boss shows its page first, then the reward. */
   let readPage = false;
   /** The run whose win was cheered (the beat plays once). */
@@ -205,6 +207,17 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       s.append(st);
     }
     if (p.mode) s.append(el('span', 'sw-run__mode', p.mode));
+    // critic5 #5: a saved pick leaves a trace on the map, so "Save it for later" visibly did something.
+    if (run.cores > 0 && run.stage !== 'upgrade' && !over) {
+      const saved = el(
+        'span',
+        'sw-run__saved',
+        run.cores === 1 ? '1 upgrade saved' : `${run.cores} upgrades saved`,
+      );
+      saved.dataset.testid = 'run-saved-picks';
+      saved.title = 'You pick it after the next boss.';
+      s.append(saved);
+    }
     const glass = el('span', 'sw-run__glass');
     glass.append(
       el('span', 'sw-run__glasslabel', 'Hearts'),
@@ -384,12 +397,15 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       'run-set-out',
     );
     go.disabled = !picked;
+    const saved = g.run!.cores;
     const hint =
-      open.length > 1
-        ? 'Pick a region, then Set out. Any order; the Bay comes last.'
-        : open.length === 1 && picked?.last
-          ? 'The last region. Break the Engine.'
-          : null;
+      open.length > 1 && saved > 0
+        ? `Pick a region, then Set out. ${saved === 1 ? 'Your saved upgrade waits' : 'Your saved upgrades wait'} for the next boss.`
+        : open.length > 1
+          ? 'Pick a region, then Set out. Any order; the Bay comes last.'
+          : open.length === 1 && picked?.last
+            ? 'The last region. Break the Engine.'
+            : null;
     const other = ctl.legal().filter((a) => a.type !== 'chooseRegion');
     return [body, foot(hint, ...others(other), go)];
   };
@@ -410,7 +426,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     // The run's mark for it, else the same count from the houses hit (a dev win marks none).
     const got = rewardStars(g) ?? starsFor(r.housesHit);
     const said = got
-      ? starWords(got as 1 | 2 | 3)
+      ? starWords(got as 1 | 2 | 3, r.housesHit)
       : resultLine(
           content.text,
           r.clean ? 'clean' : 'won',
@@ -486,10 +502,24 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (choices.mend) shop.dataset.mend = '';
     const head = el('div', 'sw-run__shophead');
     const words = content.text.screens.upgrade;
-    head.append(
-      el('h2', 'sw-run__h', run.cores > 1 ? `${words.title} · ${run.cores} to pick` : words.title),
-    );
-    head.append(el('p', 'sw-run__p sw-run__muted', words.note));
+    // critic5 #5: the 2-pick screen says "2 to pick" and then "pick one now, then one more"; after
+    // the first pick it says "1 more to pick", not a bare title.
+    if (upgradeStartCores === null) upgradeStartCores = run.cores;
+    const pickedSoFar = Math.max(0, upgradeStartCores - run.cores);
+    const title =
+      run.cores > 1
+        ? `${words.title} · ${run.cores} to pick`
+        : pickedSoFar > 0
+          ? `${words.title} · 1 more to pick`
+          : words.title;
+    const note =
+      run.cores > 1
+        ? `Pick one now, then ${run.cores - 1 === 1 ? 'one more' : `${run.cores - 1} more`}. Each lasts for the rest of the run.`
+        : pickedSoFar > 0
+          ? 'Your last pick here. It lasts for the rest of the run.'
+          : words.note;
+    head.append(el('h2', 'sw-run__h', title));
+    head.append(el('p', 'sw-run__p sw-run__muted', note));
     shop.append(head);
     const card = (
       key: string,
@@ -570,7 +600,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       const who = u ? (content.units[u.wright]?.name ?? u.wright) : 'Your hero';
       hint = `${who} keeps ${u?.name ?? 'it'} for the rest of the run.`;
     } else if (!choices.skip && later) hint = 'Tap a card to pick it.';
-    else if (later) hint = 'Tap a card to pick it, or save your pick for after the next boss.';
+    else if (later)
+      // critic5 #5: the offer is redrawn after each boss, so don't promise these cards come back.
+      hint = `Tap a card to pick it, or save ${run.cores > 1 ? 'your picks' : 'your pick'} for after the next boss (new cards then).`;
+    else if (run.cores > 1)
+      hint = 'Tap a card to pick it. Only the Bay is left, so use your picks now.';
     else hint = 'Tap a card to pick it. Only the Bay is left, so pick one now.';
     return [shop, foot(hint, ...others(choices.other), ...keep, ...go)];
   };
@@ -757,6 +791,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       readPage = false;
     }
     lastKey = key;
+    if (run?.stage !== 'upgrade') upgradeStartCores = null;
     primary = null;
     root.replaceChildren();
     if (s !== 'won') delete root.dataset.beat;

@@ -704,7 +704,7 @@ export function createBattleScene(
     const t0 = now();
     const plan = hintPlan(rules, state(), hintAfter);
     hintShown = plan;
-    const focus = describeHint(state(), plan);
+    const focus = describeHint(state(), plan, lastDevice !== 'mouse');
     if (!focus) return audio.cue('invalid');
     inspect(null);
     disarm();

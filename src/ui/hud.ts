@@ -629,11 +629,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // ---- Turn and pause ----
   const turnCount = h('span', { class: 'sw-turn__count' });
   // Its own span so landscape's narrow box can stack it under the number (refine3 #10).
+  const turnKind = h('span', { class: 'sw-turn__kind' }, BOSS_TURN_WORDS);
   const turnBoss = h(
     'span',
     { class: 'sw-turn__boss' },
     h('span', { class: 'sw-turn__dot' }, ' · '),
-    BOSS_TURN_WORDS,
+    turnKind,
   );
   const turnNum = h('span', { class: 'sw-turn__num' }, turnCount, turnBoss);
   // A boss battle has no turn limit (rules: turnLimit 0), so its count is a bare number with the
@@ -2134,7 +2135,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const b = battle();
     if (!b) return;
     text(turnCount, turnNumber(turnLabel({ turn: b.turn, turnLimit: b.turnLimit })));
-    show(turnBoss, b.turnLimit <= 0 && b.kind === 'boss');
+    // critic5 #13: the final reads "Turn 1 · Final", as a boss fight reads "Turn 1 · Boss".
+    show(turnBoss, b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final'));
+    text(turnKind, b.kind === 'final' ? 'Final' : BOSS_TURN_WORDS);
     attr(
       turnText,
       'title',
