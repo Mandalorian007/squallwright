@@ -1,8 +1,7 @@
 /**
  * D-031: a side corner tile half off the screen that holds something (a lit move tile once a hero
- * is picked) gets a small chevron on that screen edge. Board3 (D-032 refine3) crops phone
- * portrait's side tips again for 56 px tiles, but a pick pans her moves into view, so the corner
- * she can reach is on screen and no chevron shows. Landscape never crops.
+ * is picked) gets a small chevron on that screen edge. Rough5 (polish wave 5): no orientation
+ * crops now, so the corner she can reach is on screen and no chevron shows.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -42,8 +41,8 @@ const tick = (page: Page) => page.waitForTimeout(250);
 test.describe('edge chevron, phone portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  // Board3: the side tips are cropped at rest; picking Hesper pans her corner move into view.
-  test('a pick pans the corner she can reach on screen, so no chevron shows', async ({ page }) => {
+  // Rough5: the whole board fits, so her corner move is on screen at rest and after the pick.
+  test('the corner she can reach is on screen, so no chevron shows', async ({ page }) => {
     await ready(page);
     // Pick Hesper: the corner (0,7) is one of her lit move tiles.
     const h = await hesper(page);

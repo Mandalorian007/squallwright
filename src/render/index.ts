@@ -120,24 +120,12 @@ const NEAREST_PX = 44;
  */
 const PORTRAIT_PITCH_MAX = (68 * Math.PI) / 180;
 /**
- * Phone portrait's crop (D-030c-2; off in refine2, back in board3 for D-032's 56 px taps): the
- * land runs past the screen's sides until a tile is 56 px across, its two side corner tiles'
- * centres up to 16 px past the edge (none at 390 wide, 16 px at 360). Nothing the player needs
- * stays hidden: picking a wright pans just far enough to show her, her moves and her targets
- * (`follow`), a one-finger drag pans, and the edge chevrons (D-031) flag a clipped corner that
- * holds something. Measured side by side against a square (yaw 0) view, which lost the diorama
- * look for less tap size (docs/workstreams/board3.md).
+ * Rough5 (polish wave 5): phone portrait no longer crops. The board3 / frame4 crop let the 8×8
+ * diamond's side tips run past the screen for 50-56 px tiles, which a cold player read as a
+ * clipped board (critic4: tiles cut at x = 0 with 150 px of sky above). Every tile is on screen
+ * now, in every orientation: the width binds the tile (about 47 px at 390, 43.5 at 360, 52 at
+ * 430) and the pitch rises to turn the spare height into taller tiles. A pick never has to pan.
  */
-const PORTRAIT_CROP_KEEP = -16;
-const PORTRAIT_TILE = 56;
-/**
- * Frame4 (D-032 refine4 #6): a board whose houses, spawn zone, deploy tiles and opening units
- * do not fit across the screen at 56 px takes the largest tile that fits them, down to this
- * floor. Tap snap covers the rest (tap.ts).
- */
-const PORTRAIT_TILE_MIN = 50;
-/** CSS px the must-see span keeps from each side of the screen when the tile size is chosen. */
-const MUST_MARGIN = 4;
 /**
  * How much of a followed tile's half-width (and height) a pick keeps on screen: past 0.75, so
  * a followed corner tile is never "partly off" for the edge chevron (edge-hint.ts).
@@ -151,6 +139,13 @@ const FOLLOW_KEEP = 0.8;
 const BODY_KEEP = 0.6;
 /** CSS px a followed tile keeps from the screen's sides. */
 const FOLLOW_MARGIN = 2;
+/**
+ * Rough5: how much of a move tile's half-width a pick keeps on screen. Only its centre (0): half
+ * the tile shows and takes taps (tap snap does the rest), and the edge chevron (D-031) flags the
+ * rest. The board only slides on a pick when a move tile would be more than half off, or for the
+ * wright herself and her targets (FOLLOW_KEEP): at 360 px a tip move no longer pans 17-40 px.
+ */
+const REACH_KEEP = 0;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
@@ -239,43 +234,18 @@ export function createRender(ctx: SwCtx): BoardView {
   } | null = null;
   const scr = { px: 0, py: 0 };
   const canvas = ctx.surface.canvas;
-  /**
-   * Frame4: the map's must-see span across the screen, in tile widths (0: none yet). The
-   * houses, the spawn zone, the deploy tiles and the units of a battle's first sync: anything a
-   * player must see at rest stands there. Screen x runs along x − y (yaw 45°), so the span is
-   * (max − min of x − y) / 2 tiles between centres, plus one whole tile. Solved once a battle
-   * (keyed on the map), so the tile size never changes during play.
-   */
-  let mustTiles = 0;
   let lastBattle: GameState['battle'] | null = null;
   let mustKey = '';
   /** A new battle: the next `frameUnits` starts from the base fit (pan home) once. */
   let rehome = true;
-  const mustSpan = (b: NonNullable<GameState['battle']>): void => {
+  /** A new map (its size, houses or spawn zone): frame it from the base fit once. */
+  const newBoard = (b: NonNullable<GameState['battle']>): void => {
     let key = `${b.width}x${b.height}`;
     for (const c of b.spawnZone) key += `,${c.x}.${c.y}`;
     for (let i = 0; i < b.tiles.length; i++) if (b.tiles[i]!.kind === 'house') key += `;${i}`;
     if (key === mustKey) return;
     mustKey = key;
     rehome = true;
-    let lo = Infinity;
-    let hi = -Infinity;
-    const at = (x: number, y: number): void => {
-      const d = x - y;
-      if (d < lo) lo = d;
-      if (d > hi) hi = d;
-    };
-    for (let i = 0; i < b.tiles.length; i++)
-      if (b.tiles[i]!.kind === 'house') at(i % b.width, Math.floor(i / b.width));
-    for (const c of b.spawnZone) at(c.x, c.y);
-    for (const c of b.deploy) at(c.x, c.y);
-    for (const u of b.units) {
-      if (u.hp <= 0) continue;
-      const n = u.size;
-      at(u.x, u.y + n - 1);
-      at(u.x + n - 1, u.y);
-    }
-    mustTiles = hi >= lo ? (hi - lo) / 2 + 1 : 0;
   };
 
   // The canvas size and the safe-area insets, read on resize only (no per-frame DOM reads).
@@ -360,15 +330,8 @@ export function createRender(ctx: SwCtx): BoardView {
     const band = ff === 'phone-portrait' ? 6 + BANNER_H + 4 : 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.pitchMax = ff === 'phone-portrait' ? PORTRAIT_PITCH_MAX : PITCH_MAX;
-    cam.cropKeep = ff === 'phone-portrait' ? PORTRAIT_CROP_KEEP : Number.NaN;
-    // Frame4: the tile shrinks (to 50 px at least) until the map's must-see span fits across.
-    cam.cropTile =
-      mustTiles > 0
-        ? Math.max(
-            PORTRAIT_TILE_MIN,
-            Math.min(PORTRAIT_TILE, (fitRect.width - 2 * MUST_MARGIN) / mustTiles),
-          )
-        : PORTRAIT_TILE;
+    // Rough5: no crop; the whole board fits the free rect's width.
+    cam.cropKeep = Number.NaN;
     cam.fit(cw, ch, fitRect);
     budget(ff);
   };
@@ -949,7 +912,7 @@ export function createRender(ctx: SwCtx): BoardView {
   /**
    * Board3: a pick pans the cropped portrait board just far enough that the wright, her moves and
    * her targets are on screen, each tile's centre and most of its width (FOLLOW_KEEP of the
-   * half-width) at least FOLLOW_MARGIN px inside. Nothing moves when they already are, so a
+   * half-width; a move tile only its centre, REACH_KEEP) at least FOLLOW_MARGIN px inside. Nothing moves when they already are, so a
    * board that shows them all never slides under the finger.
    */
   let wasBusy = false;
@@ -1007,13 +970,17 @@ export function createRender(ctx: SwCtx): BoardView {
       }
     }
   };
-  const add = (x: number, y: number): void => {
+  /**
+   * Add a tile's centre to the span. `ix`, `iy` pull it in (px): the span is grown by the kept
+   * half-tile afterwards (`show`), so a tile that needs less of itself on screen comes in less.
+   */
+  const add = (x: number, y: number, ix = 0, iy = 0): void => {
     const t = model.tile(x, y);
     cam.toScreen(space.wx(x), t ? topOf(t.kind) : 0, space.wz(y), scr);
-    if (scr.px < fx.x0) fx.x0 = scr.px;
-    if (scr.px > fx.x1) fx.x1 = scr.px;
-    if (scr.py < fx.y0) fx.y0 = scr.py;
-    if (scr.py > fx.y1) fx.y1 = scr.py;
+    if (scr.px + ix < fx.x0) fx.x0 = scr.px + ix;
+    if (scr.px - ix > fx.x1) fx.x1 = scr.px - ix;
+    if (scr.py + iy < fx.y0) fx.y0 = scr.py + iy;
+    if (scr.py - iy > fx.y1) fx.y1 = scr.py - iy;
   };
   const follow = (sel: Parameters<BoardView['select']>[0]): void => {
     if (!sel || ctx.ui.layout.formFactor !== 'phone-portrait') return;
@@ -1021,7 +988,11 @@ export function createRender(ctx: SwCtx): BoardView {
     if (!u) return;
     fitCamera();
     span();
-    for (const c of sel.reach) add(c.x, c.y);
+    // A move tile needs only REACH_KEEP of itself on screen; targets and the wright FOLLOW_KEEP.
+    const size = cam.tileSizePx();
+    const ix = (size.w / 2) * (FOLLOW_KEEP - REACH_KEEP);
+    const iy = (size.h / 2) * (FOLLOW_KEEP - REACH_KEEP);
+    for (const c of sel.reach) add(c.x, c.y, ix, iy);
     for (const c of sel.targets) add(c.x, c.y);
     add(u.x, u.y);
     // The last add was the wright's own tile: the anchor when the set is wider than the screen.
@@ -1069,7 +1040,7 @@ export function createRender(ctx: SwCtx): BoardView {
       const b = state.battle;
       if (b) resize(b.width, b.height);
       lastBattle = b ?? null;
-      if (b) mustSpan(b);
+      if (b) newBoard(b);
       model.sync(b);
       syncModels(true);
       if (b) playback.synced(b.phase, (b.turnActions?.length ?? 0) === 0);
