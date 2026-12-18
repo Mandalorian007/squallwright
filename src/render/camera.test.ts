@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BoardCamera } from './camera';
+import { BoardCamera, shift } from './camera';
 import { BoardSpace } from './layout';
 
 /** The HUD's free rect per viewport (src/ui/layout.ts: rails and a 44 px top band, or strips). */
@@ -113,6 +113,50 @@ describe('BoardCamera fit', () => {
     cam.fit(c.cw, c.ch, c.free);
     expect(plain).toBeGreaterThan(56);
     expect(cam.tileSizePx().w).toBeCloseTo(plain, 3);
+  });
+
+  it('board3: a negative keep lets the corner centres run past a 360 screen for 56 px tiles', () => {
+    const free = { x: 0, y: 60, width: 360, height: 468 };
+    const cam = new BoardCamera(new BoardSpace());
+    cam.topBand = 76;
+    cam.pitchMax = (68 * Math.PI) / 180;
+    cam.cropKeep = -16;
+    cam.fit(360, 780, free);
+    expect(cam.tileSizePx().w).toBeCloseTo(56, 0);
+    const p = { px: 0, py: 0 };
+    cam.toScreen(-3.5, 0, 3.5, p);
+    expect(p.px).toBeGreaterThanOrEqual(-16.5);
+    expect(p.px).toBeLessThan(0);
+  });
+
+  it('board3: keepInView pans just enough to show a box, and never when it already shows', () => {
+    const free = { x: 0, y: 60, width: 360, height: 468 };
+    const cam = new BoardCamera(new BoardSpace());
+    cam.topBand = 76;
+    cam.pitchMax = (68 * Math.PI) / 180;
+    cam.cropKeep = -16;
+    cam.fit(360, 780, free);
+    const p = { px: 0, py: 0 };
+    cam.toScreen(-3.5, 0, 3.5, p);
+    const x0 = p.px;
+    // Already inside: no move.
+    expect(cam.keepInView(100, 200, 200, 300, 150, 250, 2)).toBe(false);
+    // The left corner tile's centre: brought to 2 px inside.
+    expect(cam.keepInView(x0, 300, x0 + 10, 310, x0, 300, 2)).toBe(true);
+    cam.settle();
+    cam.fit(360, 780, free);
+    cam.toScreen(-3.5, 0, 3.5, p);
+    expect(p.px).toBeCloseTo(2, 1);
+    // Asked twice before the ease lands, it does not double the pan.
+    expect(cam.keepInView(p.px, 300, p.px + 10, 310, p.px, 300, 2)).toBe(false);
+  });
+
+  it('shift moves a span inside a range, or keeps its anchor inside when too wide', () => {
+    expect(shift(10, 20, 15, 0, 100)).toBe(0);
+    expect(shift(-5, 20, 0, 0, 100)).toBe(5);
+    expect(shift(90, 110, 100, 0, 100)).toBe(-10);
+    expect(shift(-50, 150, 50, 0, 100)).toBe(0);
+    expect(shift(-50, 150, -10, 0, 100)).toBe(10);
   });
 
   it('a zoomed, panned board stays in view, and zoom 1 recentres', () => {

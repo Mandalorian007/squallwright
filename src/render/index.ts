@@ -120,14 +120,23 @@ const NEAREST_PX = 44;
  */
 const PORTRAIT_PITCH_MAX = (68 * Math.PI) / 180;
 /**
- * Phone portrait's crop (D-030c-2), now off (refine2, critic-casual #3): the crop ran the land
- * past the screen's sides, and on the boss maps it cut Osric, a spawn mark and a "Saves house"
- * chip in half. The whole land now fits inside the free rect on every map; the steep portrait
- * pitch still turns the spare height into taller tiles. The camera keeps the crop for a caller
- * that wants it (NaN: off).
+ * Phone portrait's crop (D-030c-2; off in refine2, back in board3 for D-032's 56 px taps): the
+ * land runs past the screen's sides until a tile is 56 px across, its two side corner tiles'
+ * centres up to 16 px past the edge (none at 390 wide, 16 px at 360). Nothing the player needs
+ * stays hidden: picking a wright pans just far enough to show her, her moves and her targets
+ * (`follow`), a one-finger drag pans, and the edge chevrons (D-031) flag a clipped corner that
+ * holds something. Measured side by side against a square (yaw 0) view, which lost the diorama
+ * look for less tap size (docs/workstreams/board3.md).
  */
-const PORTRAIT_CROP_KEEP = Number.NaN;
+const PORTRAIT_CROP_KEEP = -16;
 const PORTRAIT_TILE = 56;
+/**
+ * How much of a followed tile's half-width (and height) a pick keeps on screen: past 0.75, so
+ * a followed corner tile is never "partly off" for the edge chevron (edge-hint.ts).
+ */
+const FOLLOW_KEEP = 0.8;
+/** CSS px a followed tile keeps from the screen's sides. */
+const FOLLOW_MARGIN = 2;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
@@ -828,6 +837,76 @@ export function createRender(ctx: SwCtx): BoardView {
     }
   };
 
+  /**
+   * Board3: a pick pans the cropped portrait board just far enough that the wright, her moves and
+   * her targets are on screen, each tile's centre and most of its width (FOLLOW_KEEP of the
+   * half-width) at least FOLLOW_MARGIN px inside. Nothing moves when they already are, so a
+   * board that shows them all never slides under the finger.
+   */
+  let wasBusy = false;
+  let seenLayouts = -1;
+  const fx = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const span = (): void => {
+    fx.x0 = Infinity;
+    fx.y0 = Infinity;
+    fx.x1 = -Infinity;
+    fx.y1 = -Infinity;
+  };
+  const show = (ax: number, ay: number): void => {
+    const size = cam.tileSizePx();
+    const hw = (size.w / 2) * FOLLOW_KEEP;
+    const hh = (size.h / 2) * FOLLOW_KEEP;
+    cam.keepInView(fx.x0 - hw, fx.y0 - hh, fx.x1 + hw, fx.y1 + hh, ax, ay, FOLLOW_MARGIN);
+  };
+  /**
+   * With no pick, after a sync or a playback: the units (the wrights first when all of them do
+   * not fit) are panned on screen. Same rule as `follow`: nothing moves if they already show.
+   */
+  const frameUnits = (): void => {
+    if (ctx.ui.layout.formFactor !== 'phone-portrait' || model.w <= 0) return;
+    fitCamera();
+    for (const wrightsOnly of [false, true]) {
+      span();
+      let n = 0;
+      for (const u of model.units) {
+        if (u.hp <= 0 || (wrightsOnly && u.side !== 'wright')) continue;
+        for (let dy = 0; dy < u.size; dy++)
+          for (let dx = 0; dx < u.size; dx++) add(u.x + dx, u.y + dy);
+        n++;
+      }
+      if (n === 0) return;
+      if (
+        fx.x1 - fx.x0 <= cw - 2 * FOLLOW_MARGIN - cam.tileSizePx().w * FOLLOW_KEEP ||
+        wrightsOnly
+      ) {
+        // Anchored at the board's centre: a set wider than the screen leaves the view centred.
+        cam.toScreen(0, 0, 0, scr);
+        show(scr.px, scr.py);
+        return;
+      }
+    }
+  };
+  const add = (x: number, y: number): void => {
+    const t = model.tile(x, y);
+    cam.toScreen(space.wx(x), t ? topOf(t.kind) : 0, space.wz(y), scr);
+    if (scr.px < fx.x0) fx.x0 = scr.px;
+    if (scr.px > fx.x1) fx.x1 = scr.px;
+    if (scr.py < fx.y0) fx.y0 = scr.py;
+    if (scr.py > fx.y1) fx.y1 = scr.py;
+  };
+  const follow = (sel: Parameters<BoardView['select']>[0]): void => {
+    if (!sel || ctx.ui.layout.formFactor !== 'phone-portrait') return;
+    const u = model.unitById(sel.unit);
+    if (!u) return;
+    fitCamera();
+    span();
+    for (const c of sel.reach) add(c.x, c.y);
+    for (const c of sel.targets) add(c.x, c.y);
+    add(u.x, u.y);
+    // The last add was the wright's own tile: the anchor when the set is wider than the screen.
+    show(scr.px, scr.py);
+  };
+
   const layer: BoardView = {
     core,
     renderCore: core,
@@ -873,6 +952,7 @@ export function createRender(ctx: SwCtx): BoardView {
       overlays.setPreview(null);
       health.setPreview(null, model.units);
       keepTouched(null);
+      if (!selection) frameUnits();
     },
 
     play(events: readonly GameEvent[], state: GameState): number {
@@ -898,6 +978,20 @@ export function createRender(ctx: SwCtx): BoardView {
     update(dt: number): void {
       time += dt;
       playback.update(dt);
+      // A playback just ended (an action, the Drowned turn): show the picked wright's action, or
+      // with no pick, the units.
+      const busyNow = playback.busy;
+      // So has a new layout (the HUD's free rect settling, a rotation): the pan was re-clamped.
+      if (cam.layouts !== seenLayouts && !busyNow) {
+        fitCamera();
+        seenLayouts = cam.layouts;
+        if (selection) follow(selection);
+        else frameUnits();
+      } else if (wasBusy && !busyNow) {
+        if (selection) follow(selection);
+        else frameUnits();
+      }
+      wasBusy = busyNow;
       juice.update(dt);
       driveUnits(dt);
       cam.update(dt);
@@ -951,6 +1045,7 @@ export function createRender(ctx: SwCtx): BoardView {
 
     select(sel): void {
       selection = sel;
+      follow(sel);
       overlays.sel = sel;
       // A unit the armed ability can target never fades for occlusion (units4).
       occl.keepTiles = sel && sel.targets.length > 0 ? sel.targets : null;

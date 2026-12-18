@@ -7,11 +7,13 @@
  *   - with a wright picked and an ability armed, every lit tile is on screen and clear of the
  *     HUD;
  *   - D-030c: the framing is fixed for the player turn: picking a wright, Move or an ability
- *     never re-zooms or pans the board (no tile slides under the finger before the confirm).
- *   - D-030c-2: in phone portrait the land runs past the screen's sides until tiles are 56 px
- *     across, never past the two side corner tiles' centres sitting on its edges. There a
- *     tile's sample left or right of its centre may be past the screen's side; its centre may
- *     not, and nothing may be under the HUD.
+ *     never re-zooms the board, and in landscape never pans it either (no tile slides under the
+ *     finger before the confirm).
+ *   - D-030c-2, back in board3 (D-032 refine3): in phone portrait the land runs past the screen's
+ *     sides until tiles are 56 px across, the two side corner tiles' centres at most 16 px past
+ *     the edges. There a tile's sample left or right of its centre may be past the screen's
+ *     side, and so may those two corner centres; nothing may be under the HUD. A pick pans the
+ *     board sideways only as far as it takes to show her moves and targets.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/board5/.
  */
@@ -78,9 +80,14 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
           const x = c.x + dx!;
           const y = c.y + dy!;
           if (x < -0.5 || x > innerWidth + 0.5 || y < 0 || y > innerHeight) {
-            // Portrait crop (D-030c-2): a side sample past the screen's side, centre on screen.
+            // Portrait crop (D-030c-2): a side sample past the screen's side, centre on screen,
+            // or a side corner tile (the diamond's left and right tips) up to 16 px past it.
             const sideOnly = dx !== 0 && y >= 0 && y <= innerHeight;
-            if (crop && sideOnly) continue;
+            const tip =
+              ((t.x === 0 && t.y === b.height - 1) || (t.x === b.width - 1 && t.y === 0)) &&
+              x > -16.5 &&
+              x < innerWidth + 16.5;
+            if (crop && (sideOnly || tip)) continue;
             bad.push(`${t.x},${t.y} off screen`);
             break;
           }
@@ -94,8 +101,8 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
       }
       return { tw, th, bad, w: b.width, h: b.height, zoom: p.zoom() };
     },
-    // Refine2 #3: portrait no longer crops, so no tile may hang off any side.
-    [tiles, spread, false] as const,
+    // Board3: portrait crops again (56 px tiles); landscape never does.
+    [tiles, spread, page.viewportSize()!.height > page.viewportSize()!.width] as const,
   );
 }
 
@@ -103,11 +110,11 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 71, minH: 35.5 },
   { name: '667x375', width: 667, height: 375, minW: 55, minH: 38.5 },
   { name: '932x430', width: 932, height: 430, minW: 79, minH: 39.5 },
-  // Portrait (refine2 #3, critic-casual): the whole board plus a chip margin fits the width, so
-  // nothing is clipped (the D-030c-2 side crop hid boss tiles). Tiles are a little smaller.
-  { name: '390x844', width: 390, height: 844, minW: 46.5, minH: 43 },
-  { name: '360x780', width: 360, height: 780, minW: 43, minH: 39.5 },
-  { name: '430x932', width: 430, height: 932, minW: 51.5, minH: 47 },
+  // Portrait (board3, D-032 refine3): 56 px tiles across (47 before), the side tips cropped and
+  // the action panned into view on a pick.
+  { name: '390x844', width: 390, height: 844, minW: 55.5, minH: 51 },
+  { name: '360x780', width: 360, height: 780, minW: 55.5, minH: 47 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 51 },
 ] as const;
 
 for (const vp of VIEWPORTS) {
@@ -235,6 +242,22 @@ for (const vp of VIEWPORTS) {
         });
       const f0 = await frame();
       expect(f0[0]).toBe(1);
+      // Landscape: not a px of movement. Portrait (board3): the same zoom, and at most a sideways
+      // slide of the whole board (no more than its 56 px crop overhangs the screen).
+      const portrait = vp.height > vp.width;
+      const same = (f: number[]): void => {
+        if (!portrait) {
+          expect(f).toEqual(f0);
+          return;
+        }
+        expect(f[0]).toBe(f0[0]);
+        const dx = f[1]! - f0[1]!;
+        expect(Math.abs(dx)).toBeLessThanOrEqual(50);
+        for (let i = 1; i < f.length; i += 2) {
+          expect(Math.abs(f[i]! - f0[i]! - dx)).toBeLessThanOrEqual(0.3);
+          expect(Math.abs(f[i + 1]! - f0[i + 1]!)).toBeLessThanOrEqual(6);
+        }
+      };
       const whole = await measure(page, null, 0.3);
       console.log(
         `[board5] ${vp.name}: 8×8 turn frame tile ${whole.tw.toFixed(1)} x ${whole.th.toFixed(1)}`,
@@ -256,27 +279,27 @@ for (const vp of VIEWPORTS) {
       };
       await page.touchscreen.tap(wren.at.x, wren.at.y);
       await settle();
-      expect(await frame()).toEqual(f0);
+      same(await frame());
       // With the bottom strip's commands up, the board is still whole and clear of the HUD.
       expect((await measure(page, null, 0.3)).bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-8x8-selected`);
 
       await page.locator('button.sw-abtn', { hasText: 'Bolt' }).tap();
       await settle();
-      expect(await frame()).toEqual(f0);
+      same(await frame());
       expect((await measure(page, null, 0.3)).bad).toEqual([]);
 
       const move = page.locator('.sw-abil__move');
       if (await move.isVisible()) {
         await move.tap();
         await settle();
-        expect(await frame()).toEqual(f0);
+        same(await frame());
       }
 
       // Putting her down leaves it be too.
       await page.locator('.sw-abil__cancel').tap();
       await settle();
-      expect(await frame()).toEqual(f0);
+      same(await frame());
     });
   });
 }
