@@ -148,7 +148,7 @@
       "title": "Minutes of the Wright Council",
       "body": [
         "The fleet reports a slow turning in the bay, and things on the bottom that crawl toward lamplight. The surveyor's cracks have reached the mill town cellars.",
-        "Resolved: the cracks are old. Resolved: no wright will be the one to let the storms back. Resolved: the survey is not to be copied."
+        "Resolved: the cracks are old. Resolved: no hero will be the one to let the storms back. Resolved: the survey is not to be copied."
       ],
       "hand": "Council minutes, year seven of the Engine"
     },
@@ -172,7 +172,7 @@
   "run": {
     "epilogue": [
       "The Engine stops turning, and the bay goes still. Rain falls where it likes now, and no one will write weather again.",
-      "The valley rebuilds the Tidewall by hand, and every window behind it is lit. In spring, three wrights open a guild hall with no Engine in it. They still check the weather. Somebody has to."
+      "The valley rebuilds the Tidewall by hand, and every window behind it is lit. In spring, three heroes open a guild hall with no Engine in it. They still check the weather. Somebody has to."
     ],
     "won": "You broke the Engine!",
     "lostTitle": "The storm wins this time",

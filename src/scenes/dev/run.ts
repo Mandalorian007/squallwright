@@ -11,6 +11,7 @@
  *   jump(name)        a fresh run played to: chooseRegion, battle, reward, bossReward, page,
  *                     upgrade, secondRegion, bay, won, lost
  *   win(housesHit?)   win the current battle; lose() loses it
+ *   hurt(marks)       take hearts off the run (never the last), so a core's Mend is offered
  *   state()           the controller's state
  *
  * Dev only: main.ts loads `scenes/dev/*` behind `import.meta.env.DEV`.
@@ -42,6 +43,7 @@ export interface RunLevers {
   jump(name: Jump): void;
   win(housesHit?: number): void;
   lose(): void;
+  hurt(marks: number): void;
   state(): GameState;
 }
 
@@ -192,6 +194,11 @@ export default function createRunDevScene(
     jump: play,
     win: (housesHit = 0) => finish({ outcome: 'won', housesHit }),
     lose: () => finish({ outcome: 'lost' }),
+    hurt: (marks) => {
+      const g = structuredClone(ctl.state) as GameState;
+      if (g.run) g.run.glass = Math.max(1, g.run.glass - marks);
+      reset(g);
+    },
     state: () => ctl.state,
   };
 

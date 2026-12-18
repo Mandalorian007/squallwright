@@ -26,17 +26,15 @@ interface Probe {
 type Win = { __sw: { battle: Probe | null } };
 type C = { x: number; y: number };
 
-/** The 8×8 battle, deployed as dealt, on the first player turn. */
+/** The 8×8 battle, auto-deployed (D-032), on the first player turn. */
 async function openTurn(page: Page): Promise<void> {
   await boot(page, `${DEV_URL}?scene=battle&seed=7`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
-  await frames(page);
-  await page.locator('button.sw-end__btn').tap();
+  // Already deployed (D-032): the battle opens straight into the player's turn.
   await page.waitForFunction(
     () => (window as unknown as Win).__sw.battle?.state().battle?.phase === 'player',
   );
-  await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
   await frames(page);
   await still(page);
 }

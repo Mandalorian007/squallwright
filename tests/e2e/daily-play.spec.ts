@@ -48,7 +48,8 @@ for (const [width, height, name] of [
     await expect(daily).toHaveText(/^Daily Squall #\d+$/);
     await daily.click();
     await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
-    // The battle says it is the Daily Squall (launch1), on the Almanac card's label.
+    // The battle says it is the Daily Squall (launch1), on the weather card's label (a tab on
+    // phones, where the skin hides the label itself).
     await expect(page.getByTestId('daily-tag')).toBeVisible();
     await expect(page.getByTestId('daily-tag')).toHaveAttribute(
       'aria-label',
@@ -144,16 +145,17 @@ test.describe('the title (844×390)', () => {
     await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
     await expect(buttons).toHaveText([/^Continue · /, 'New run', /^Daily Squall #\d+$/]);
 
-    // Replay the tutorial forgets what was seen (the deploy cue was seen on the battle above).
+    // Replay the tutorial forgets what was seen (the select cue was seen on the battle above;
+    // there is no deploy cue since D-032).
     const seen = () =>
       page.evaluate(() => localStorage.getItem('thunderclap:squallwright:tutorial') ?? '');
-    await expect.poll(seen).toContain('deploy');
+    await expect.poll(seen).toContain('select');
     const replay = page.getByTestId('replay-tutorial');
     const box = await replay.boundingBox();
     expect(box && box.height >= 44).toBe(true);
     await replay.tap();
     await expect(replay).toHaveText('The tutorial will play again.');
-    expect(await seen()).not.toContain('deploy');
+    expect(await seen()).not.toContain('select');
   });
 });
 
@@ -178,7 +180,8 @@ test('the title at 1280x720: the ways in are opaque and one line each (launch1)'
       r.selectNodeContents(b);
       return {
         id,
-        bg: cs.backgroundColor,
+        // Storm Carnival (D-032): a gold or navy gradient, else a flat colour.
+        bg: cs.backgroundImage.includes('gradient') ? cs.backgroundImage : cs.backgroundColor,
         lines: Math.round(r.getBoundingClientRect().height / lineHeight),
         fits: b.scrollWidth <= b.clientWidth + 1,
       };

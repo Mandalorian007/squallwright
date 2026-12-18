@@ -774,6 +774,8 @@ ${SHORT} { .sw-disc { width: min(88vw, 460px); gap: 8px; } .sw-disc__title { fon
   border: 2px solid ${FAINT}; border-radius: 3px; cursor: pointer; touch-action: manipulation;
   white-space: nowrap; }
 @media (orientation: portrait) { .sw-run__foot > .sw-disc-end { flex-basis: 100%; } }
+/* A short landscape phone's crowded foot leaves the line ~110 px: three lines, not a cut (667x375). */
+${SHORT} { .sw-disc-end__text { -webkit-line-clamp: 3; } }
 .sw-disc-end__link:active { border-color: var(--sw-bone); }
 .sw-disc-end__link:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 2px; }
 

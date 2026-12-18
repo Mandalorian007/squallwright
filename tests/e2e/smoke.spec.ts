@@ -144,12 +144,21 @@ test.describe('fit', () => {
       expect(start.width).toBeGreaterThanOrEqual(44);
       expect(name.y).toBeGreaterThanOrEqual(0);
       expect(start.y + start.height).toBeLessThanOrEqual(h);
-      // The field behind the title is dark: the canvas clears to deep sea, and the title-art
-      // backdrop (its veil, then the dusk diorama under a scrim) stays as dark or darker.
+      // The field behind the title is the Storm Carnival twilight wash (D-032): dark enough
+      // that the white logo and lines read on it at AA.
       await frames(page);
       const px = await pixel(page, 8, Math.round(h / 2));
-      const ch = [1, 3, 5].map((i) => Number.parseInt(px.slice(i, i + 2), 16));
-      expect(Math.max(...ch), px).toBeLessThanOrEqual(0x40);
+      const lin = (v: number) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      const [r, g, b] = [1, 3, 5].map((i) => lin(Number.parseInt(px.slice(i, i + 2), 16))) as [
+        number,
+        number,
+        number,
+      ];
+      const white = 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+      expect(white, px).toBeGreaterThanOrEqual(4.5);
       await shot(page, `foundation/title-${w}x${h}`);
     });
   }

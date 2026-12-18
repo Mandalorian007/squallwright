@@ -95,15 +95,16 @@ test.describe('a real run (844×390)', () => {
     await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
     expect((await battleState(page))?.battle?.mapId).toBe('millrace');
 
-    for (let i = 0; i < 3; i++) {
+    // D-032: a region is one battle and its boss.
+    for (let i = 0; i < 2; i++) {
       const end = await botBattle(page);
       expect(end.battle?.phase).toBe('won');
       expect(end.run?.battleIndex).toBe(i);
       const s = (await runState(page))!;
       expect(s.run?.stage).toBe('reward');
       await expect(tid(page, 'run-reward')).toBeVisible();
-      await expect(tid(page, 'run-strip')).toContainText(`battle ${i + 1} of 3`);
-      if (i < 2) {
+      await expect(tid(page, 'run-strip')).toContainText(`battle ${i + 1} of 2`);
+      if (i < 1) {
         if (i === 0) await shot(page, 'runwire/run-844x390-reward');
         await tid(page, 'run-continue').click();
         await expect(screen(page, 'battle')).toBeAttached();
@@ -173,7 +174,7 @@ for (const vp of VIEWPORTS) {
       // Reload: the title offers the run, and Continue opens the reward, not a battle.
       await boot(page, DEV_URL);
       const cont = page.getByTestId('continue');
-      await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of 3/);
+      await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of 2/);
       await cont.click();
       await expect(screen(page, 'run')).toBeAttached();
       await expect(tid(page, 'run-reward')).toBeVisible();
@@ -190,7 +191,7 @@ for (const vp of VIEWPORTS) {
       await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
       expect((await battleState(page))?.run?.battleIndex).toBe(1);
       await boot(page, DEV_URL);
-      await expect(page.getByTestId('continue')).toHaveText(/battle 2 of 3/);
+      await expect(page.getByTestId('continue')).toHaveText(/battle 2 of 2/);
 
       // A run that ended (saved on its last screen): Continue shows the end, then the slot is
       // empty.
@@ -251,7 +252,7 @@ async function stageLastStand(page: Page): Promise<GameState> {
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(screen(page, 'battle')).toBeAttached();
   await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
-  // Set the wrights out and begin, one legal action at a time.
+  // D-032: a battle starts deployed; an older deploy phase would still be set out here.
   await page.waitForFunction(
     () => {
       const b = (window as unknown as Win).__sw.battle!;
@@ -269,8 +270,8 @@ async function stageLastStand(page: Page): Promise<GameState> {
   const s = structuredClone((await battleState(page))!);
   const b = s.battle!;
   expect(b.phase).toBe('player');
-  // Not the run's first battle: that one is offered again when lost (D-030a, onboard1), so
-  // only a later battle's loss ends the run.
+  // Not the run's first battle (the tutorial's practice one, onboard1): a later one, whose loss
+  // offers Try again beside Give up the run (D-032).
   s.run!.battleIndex = 1;
   const kind = (x: number, y: number) =>
     x < 0 || y < 0 || x >= b.width || y >= b.height ? null : b.tiles[y * b.width + x]!.kind;
@@ -319,7 +320,7 @@ async function stageLastStand(page: Page): Promise<GameState> {
   return s;
 }
 
-/** Open the kept save from the title and end the turn; the run is lost in the battle scene. */
+/** Open the kept save from the title and end the turn; the battle is lost in the battle scene. */
 async function loseFromSave(page: Page): Promise<void> {
   await boot(page, DEV_URL);
   await page.getByTestId('continue').click();
@@ -346,28 +347,42 @@ async function loseFromSave(page: Page): Promise<void> {
 test.describe('a run that ends in battle (844×390)', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test('the slot is emptied as the run ends, before the end screen', async ({ page }) => {
+  test('a lost battle keeps the run for Try again; Give up empties the slot before the end screen', async ({
+    page,
+  }) => {
     await boot(page, DEV_URL);
     await page.evaluate(() => localStorage.clear());
     await boot(page, DEV_URL);
     const stand = await stageLastStand(page);
     await page.evaluate((s) => (window as unknown as Win).__sw.keep(s), stand);
 
-    // Lost, and the page is closed on the battle's result: nothing is left to continue.
+    // Lost: Try again, and the run goes on. This first map is the tutorial's, so its loss is
+    // practice (no Give up, onboard1); then as a player who has finished the tutorial.
     await loseFromSave(page);
+    await expect(page.getByTestId('result-retry')).toHaveText('Try again');
+    await expect(page.getByTestId('result-end-run')).toHaveCount(0);
+    const tut = await page.evaluate(() => {
+      const key = 'thunderclap:squallwright:tutorial';
+      const raw = localStorage.getItem(key) ?? '';
+      localStorage.setItem(key, raw.replace('"finished":false', '"finished":true'));
+      return raw;
+    });
+    expect(tut).toContain('"finished":false');
+    // The page is closed on the loss panel: Continue comes back to the battle's start.
     await boot(page, DEV_URL);
-    await expect(page.getByTestId('continue')).toHaveCount(0);
+    await expect(page.getByTestId('continue')).toHaveCount(1);
 
-    // Lost again, and Continue still opens the run's end screen; the slot stays empty after it.
-    await page.evaluate((s) => (window as unknown as Win).__sw.keep(s), stand);
+    // Lost again: D-032 offers Try again (no limit) or Give up the run; given up, the run's end
+    // says the cause, and the slot is empty after it.
     await loseFromSave(page);
-    const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
-    await expect(go).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('result-retry')).toHaveText('Try again');
+    const end = page.getByTestId('result-end-run');
+    await expect(end).toHaveText('Give up the run', { timeout: 20_000 });
     // D-030b: the battle's loss panel names its cause in one line, and the run's end says the same.
-    const cause = /(hit|ran out|went down) on turn \d+/;
+    const cause = /(got \d+ houses?|ran out|went down) on turn \d+/;
     const said = (await page.locator('.sw-panel').innerText()).match(cause)?.[0];
     expect(said).toBeTruthy();
-    await go.click();
+    await end.click();
     await expect(tid(page, 'run-lost')).toBeVisible();
     await expect(tid(page, 'run-lost')).toContainText(said ?? 'no cause');
     await boot(page, DEV_URL);

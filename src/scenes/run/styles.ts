@@ -298,7 +298,8 @@ const CSS = `
   grid-template-rows: auto auto;
   align-items: center;
   column-gap: 3px;
-  width: clamp(44px, 9vmin, 64px);
+  /* At least this wide, and never narrower than its icon and count (390 px: "×4" spilled). */
+  min-width: clamp(44px, 9vmin, 64px);
   padding: 4px 4px 3px;
   box-sizing: border-box;
   background: var(--sw-deep-sea);

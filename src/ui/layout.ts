@@ -101,7 +101,7 @@ const END_H = 50;
  * column can spare between the wrights' cards and Undo/Rewind (hud4: it used to overflow up
  * over them).
  */
-const FORECAST_MIN = 30;
+const FORECAST_MIN = 56;
 const FORECAST_MAX = 56;
 /**
  * Undo, Rewind and Hint in two rows (Undo and Rewind, then Hint): the side column has room for
@@ -110,9 +110,11 @@ const FORECAST_MAX = 56;
 const CTL_H = 2 * 44 + GAP;
 /**
  * The least screen height (inside the margins) with room for that forecast: the top bar, the
- * cards, two rows of controls, End turn and the smallest forecast (350 before the Hint row).
+ * cards, two rows of controls, End turn and a four-line forecast (350 before the Hint row). A
+ * shorter screen (844×390 included) puts the forecast on the readout line: a smaller box cut
+ * "If you end now: 3 houses hit · Hesper takes 1" short (D-032 casual e2e).
  */
-const FORECAST_ROOM = 376;
+const FORECAST_ROOM = 402;
 
 /**
  * Phone landscape: every widget's rect for a `width`×`height` overlay with safe-area `safe`.

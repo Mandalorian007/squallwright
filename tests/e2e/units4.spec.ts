@@ -101,14 +101,11 @@ for (const vp of VIEWPORTS) {
     });
 
     test('plates never overlap; an aimed-at unit stays solid', async ({ page }) => {
-      // seed 11 deploys the three wrights side by side (input2's worst case for plates).
+      // seed 11 auto-deploys the three heroes (D-032) and opens on the player's turn.
       await openBattle(page, 'seed=11');
       await page.waitForTimeout(400);
       expect(overlaps(await plates(page))).toEqual([]);
-      await shot(page, `units4/${vp.name}-deploy`);
-      await page.locator('button.sw-end__btn', { hasText: 'Begin' }).tap();
-      await idle(page);
-      expect(overlaps(await plates(page))).toEqual([]);
+      await shot(page, `units4/${vp.name}-turn`);
 
       // Wren arms Bolt; every Drowned it can reach is tapped once (a preview) and shot.
       const s = await page.evaluate(() => (window as unknown as Win).__sw.battle!.state());

@@ -2077,7 +2077,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const host = floatHost.getBoundingClientRect();
     s.bottom = 'auto';
     s.minHeight = '';
-    const below = glass.getBoundingClientRect().bottom - host.top + gap;
+    // Under both the glass and the Almanac: the rails stack the glass first since D-032 (hearts,
+    // then weather), phone landscape the Almanac first.
+    const below =
+      Math.max(glass.getBoundingClientRect().bottom, almanac.getBoundingClientRect().bottom) -
+      host.top +
+      gap;
     const cmdTop = topOfShown(abilities, rail.y + rail.height - pad + host.top) - host.top - gap;
     const put = (col: { x: number; width: number }, top: number, bottom: number): number => {
       s.width = `${Math.round(col.width - 2 * pad)}px`;

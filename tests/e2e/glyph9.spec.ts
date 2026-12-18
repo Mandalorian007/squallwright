@@ -28,15 +28,13 @@ async function idle(page: Page): Promise<void> {
   await frames(page);
 }
 
+/** The battle opens already deployed (D-032), straight into the player's turn. */
 async function begin(page: Page): Promise<void> {
   await boot(page, `${DEV_URL}?scene=battle&situation=${SITUATION}`);
-  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+  await page.waitForFunction(
+    () => (window as unknown as Win).__sw?.battle?.state().battle?.phase === 'player',
+  );
   await idle(page);
-  const go = page.locator('button.sw-end__btn', { hasText: 'Begin' });
-  if (await go.isVisible()) {
-    await go.tap();
-    await idle(page);
-  }
 }
 
 async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {

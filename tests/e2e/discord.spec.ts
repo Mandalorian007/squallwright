@@ -4,7 +4,7 @@
  * the page. The first test checks the shipped state: the hub is on (D-029), so the real client
  * draws Link Discord on the title (its origin stubbed by the fixture).
  *
- * At the four reference viewports: the title's Link Discord entry (and its waiting note), the
+ * At the reference viewports (and 360x780): the title's Link Discord entry (and its waiting note), the
  * confirm before the redirect (save flushed first), the linked status and its Discord panel,
  * Unlink behind its confirm, the merged "linked" toast, toasts held through a battle and shown
  * between battles below the strip, and the run-end line. Every tap target is at least 44 px and
@@ -18,6 +18,7 @@ import { boot, DEV_URL, frames, screen, shot } from './helpers';
 
 const VIEWPORTS = [
   { name: '390x844', width: 390, height: 844, phone: true },
+  { name: '360x780', width: 360, height: 780, phone: true },
   { name: '844x390', width: 844, height: 390, phone: true },
   { name: '667x375', width: 667, height: 375, phone: true },
   { name: '1280x720', width: 1280, height: 720, phone: false },

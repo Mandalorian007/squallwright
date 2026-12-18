@@ -77,12 +77,11 @@ async function tapTile(page: Page, x: number, y: number): Promise<void> {
   await frames(page);
 }
 
-/** The HUD's buttons (src/ui) by what they say. In deploy, End turn reads Begin. */
+/** The HUD's buttons (src/ui) by what they say. */
 const HUD = {
   'ability-bolt': (page: Page) => page.locator('button.sw-abtn', { hasText: 'Bolt' }),
   'end-turn': (page: Page) => page.locator('button.sw-end__btn'),
   undo: (page: Page) => page.getByRole('button', { name: 'Undo move' }),
-  begin: (page: Page) => page.locator('button.sw-end__btn', { hasText: 'Begin' }),
   pause: (page: Page) => page.getByRole('button', { name: 'Pause' }),
   continue: (page: Page) =>
     page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ }),
@@ -247,19 +246,36 @@ test.describe('phone, touch (844×390)', () => {
     await noMismatches(page);
   });
 
+  test('undo takes back an ability too (D-032 step undo)', async ({ page }) => {
+    await openBattle(page, 'situation=1');
+    const before = units(await state(page));
+    await tapTile(page, 2, 0);
+    await tapButton(page, 'ability-bolt');
+    await tapTile(page, 2, 3);
+    await tapTile(page, 2, 3);
+    await idle(page);
+    // The bolt killed the beetle.
+    expect((await state(page)).battle!.units.some((u) => u.id === 'B')).toBe(false);
+    await expect(HUD.undo(page)).toBeEnabled();
+    await tapButton(page, 'undo');
+    await idle(page);
+    expect(units(await state(page))).toBe(before);
+    expect(
+      (await probe(page, (p) => p.legal())).some((a) => a.type === 'ability' && a.unit === 'wren'),
+    ).toBe(true);
+    await noMismatches(page);
+  });
+
   test('a battle resumes exactly after a reload, and the title offers Continue', async ({
     page,
   }) => {
     await boot(page, DEV_URL);
     await page.evaluate(() => localStorage.clear());
     await openBattle(page, 'seed=11');
-    // Deploy: place the wrights (or keep where they stand), then Begin; then one move.
-    await expect(HUD.begin(page)).toBeVisible();
-    await expect(HUD.begin(page)).toBeEnabled();
-    await shot(page, 'battle/phone-844x390-deploy');
-    await tapButton(page, 'begin');
-    await expect(HUD.begin(page)).toBeHidden();
-    await idle(page);
+    // D-032: no deploy phase. The heroes stand ready and the turn is the player's; one move.
+    expect((await state(page)).battle?.phase).toBe('player');
+    await expect(page.locator('button.sw-end__btn', { hasText: 'Begin' })).toHaveCount(0);
+    await shot(page, 'battle/phone-844x390-start');
     const move = (await probe(page, (p) => p.legal())).find((a) => a.type === 'move')!;
     await probe(page, (p) => p.legal()); // warm
     await page.evaluate((a) => (window as unknown as Win).__sw.battle!.dispatch(a), move);
@@ -272,7 +288,7 @@ test.describe('phone, touch (844×390)', () => {
     await boot(page, DEV_URL);
     const cont = page.getByTestId('continue');
     await expect(cont).toBeVisible();
-    await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of 3/);
+    await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of \d/);
     await cont.tap();
     await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
     expect(JSON.stringify(await state(page))).toBe(saved);
@@ -408,10 +424,13 @@ for (const [w, h, touch] of [
         : { viewport: { width: w, height: h } },
     );
 
-    test('deploy with Begin', async ({ page }) => {
+    test('a run battle opens straight into the player turn', async ({ page }) => {
       await openBattle(page, 'seed=11');
-      await expect(HUD.begin(page)).toBeEnabled();
-      await shot(page, `battle/${w}x${h}-deploy`);
+      // D-032: auto-deploy, no Begin: End turn is there and the board is the player's.
+      expect((await state(page)).battle?.phase).toBe('player');
+      await expect(page.locator('button.sw-end__btn', { hasText: 'Begin' })).toHaveCount(0);
+      await expect(HUD['end-turn'](page)).toBeEnabled();
+      await shot(page, `battle/${w}x${h}-start-run`);
     });
 
     test('selection, an armed bolt, and pause', async ({ page }) => {
@@ -450,26 +469,28 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
 
   const help = (page: Page) => page.locator('.sw-read[data-help] .sw-read__body');
 
-  test('the first cue shows at deploy, and the next follows Begin', async ({ page }) => {
+  test('the first cue shows at the start, and the next follows a pick', async ({ page }) => {
     await openBattle(page, 'seed=13');
     expect((await state(page)).battle?.mapId).toBe('millrace');
-    expect((await state(page)).battle?.phase).toBe('deploy');
-    // The tutorial's own deploy line (no words entry) takes the scene's deploy line's place.
-    await expect(help(page)).toHaveText(/Guard the houses: tap a wright, then a lit tile/);
-    await shot(page, 'integrate/tutorial-844x390-deploy');
-    await tapButton(page, 'begin');
-    await idle(page);
-    // The words lane's line for the intents cue (content text.tutorial.intents).
-    await expect(help(page)).toHaveText('Orange rings show what each Drowned will hit this turn.');
+    // D-032: no deploy; the battle opens on the player's turn with the selectWright cue.
+    expect((await state(page)).battle?.phase).toBe('player');
+    await expect(help(page)).toHaveText('Tap a hero to pick them.');
+    await shot(page, 'integrate/tutorial-844x390-start');
+    // Pick a hero: the move cue (content text.tutorial.move) follows.
+    const wren = (await state(page)).battle!.units.find((u) => u.id === 'wren')!;
+    await tapTile(page, wren.x, wren.y);
+    await expect(help(page)).toHaveText(/Tap a lit tile to move/);
     await noMismatches(page);
   });
 
   test('a bot battle and a situation get no tutorial', async ({ page }) => {
     await openBattle(page, 'situation=1');
     // Only the prompt for what to tap next (input2), never a tutorial line.
-    await expect(help(page)).toHaveText(/a wright to pick them/);
+    await expect(help(page)).toHaveText(/a hero to pick them/);
     await openBattle(page, 'seed=7&bot=1');
     await frames(page);
-    await expect(page.locator('.sw-read__body')).not.toHaveText(/Guard the houses|Orange rings/);
+    await expect(page.locator('.sw-read__body')).not.toHaveText(
+      /Red badges show|Undo takes back anything|or Hint if you're stuck/,
+    );
   });
 });

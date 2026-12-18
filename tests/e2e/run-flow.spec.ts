@@ -4,7 +4,7 @@
  * reward, the boss page, spending a core, the next region, the Bay, the run won; and a run lost.
  * Every tap target is at least 44 px, and the fixture fails any overflow or console error.
  *
- * Screenshots (git-ignored) of every screen at the four reference viewports go to
+ * Screenshots (git-ignored) of every screen at the reference viewports (360x780 too) go to
  * docs/design/screens/local/run-flow/.
  */
 import type { Page } from '@playwright/test';
@@ -15,6 +15,7 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, phone: true },
   { name: '667x375', width: 667, height: 375, phone: true },
   { name: '390x844', width: 390, height: 844, phone: true },
+  { name: '360x780', width: 360, height: 780, phone: true },
   { name: '1280x720', width: 1280, height: 720, phone: false },
 ] as const;
 
@@ -82,17 +83,12 @@ test.describe('run flow', () => {
     expect(await stage(page)).toBe('battle');
     await expect(tid(page, 'dev-battle')).toBeVisible();
 
-    // Battle 1: two houses hit, so no glass mended on this rule set.
+    // Battle 1: two houses hit; the win heals 2 hearts (D-032), back to full.
     await tid(page, 'dev-win-hit').click();
     await expect(tid(page, 'run-reward')).toBeVisible();
-    await expect(tid(page, 'run-strip')).toContainText('battle 1 of 3');
-    await expect(page.locator('.sw-run__foot')).toContainText('Next: battle 2 of 3');
-    await tid(page, 'run-continue').click();
-
-    // Battle 2: clean; the next is the boss.
-    await tid(page, 'dev-win').click();
-    await expect(tid(page, 'run-mended')).toBeVisible();
-    await expect(page.locator('.sw-run__foot')).toContainText('the boss, battle 3 of 3');
+    await expect(tid(page, 'run-strip')).toContainText('battle 1 of 2');
+    await expect(tid(page, 'run-mended')).toContainText('+2 hearts');
+    await expect(page.locator('.sw-run__foot')).toContainText('Next: the boss, battle 2 of 2');
     await tid(page, 'run-continue').click();
 
     // The boss: a page, then the core.
@@ -113,12 +109,13 @@ test.describe('run flow', () => {
     await expect(tid(page, 'run-strip')).toContainText('1 of 4 regions held');
     await expect(tid(page, 'run-region-reedwater')).toBeDisabled();
 
+    // Each region is one battle and its boss (D-032: a run is 7 fights).
     for (const region of ['gale-cliffs', 'rime-fens']) {
       await tid(page, `run-region-${region}`).click();
       await tid(page, 'run-set-out').click();
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 2; i++) {
         await tid(page, 'dev-win').click();
-        if (i === 2) {
+        if (i === 1) {
           await tid(page, 'run-read-page').click();
           await tid(page, 'run-continue').click();
           // The upgrade already owned is marked; keep this core.
@@ -137,7 +134,7 @@ test.describe('run flow', () => {
     await tid(page, 'dev-win').click();
     expect(await stage(page)).toBe('won');
     await expect(tid(page, 'run-won')).toBeVisible();
-    await expect(tid(page, 'run-totals')).toContainText('10');
+    await expect(tid(page, 'run-totals').locator('[data-key="battlesWon"] dd')).toHaveText('7');
     expect(await tapTargets(page)).toEqual([]);
 
     await tid(page, 'run-new').click();
@@ -149,21 +146,25 @@ test.describe('run flow', () => {
     await tid(page, 'run-set-out').click();
     await tid(page, 'dev-lose').click();
     expect(await stage(page)).toBe('lost');
-    await expect(tid(page, 'run-lost')).toContainText('storm-glass is empty');
+    await expect(tid(page, 'run-lost')).toContainText('ran out of hearts');
     await expect(tid(page, 'run-totals')).toBeVisible();
   });
 
-  test('a core can mend the glass instead of an upgrade', async ({ page }) => {
+  test('a core can mend hearts instead of an upgrade', async ({ page }) => {
     await open(page);
-    await page.evaluate(() =>
-      (window as unknown as { __swRun: { jump(j: string): void } }).__swRun.jump('upgrade'),
-    );
+    // Wins heal, so a run reaches its core with full hearts unless it was hurt: take 3 off.
+    await page.evaluate(() => {
+      const r = (window as unknown as { __swRun: { jump(j: string): void; hurt(n: number): void } })
+        .__swRun;
+      r.jump('upgrade');
+      r.hurt(3);
+    });
     await expect(tid(page, 'run-pick-mend')).toBeVisible();
     await tid(page, 'run-pick-mend').click();
     await expect(tid(page, 'run-take')).toHaveText(/Mend/i);
     await tid(page, 'run-take').click();
     expect(await stage(page)).toBe('chooseRegion');
-    await expect(tid(page, 'run-strip')).toContainText('7/7');
+    await expect(tid(page, 'run-strip')).toContainText('9/10');
   });
 
   test('the confirm key takes the chosen option', async ({ page }) => {

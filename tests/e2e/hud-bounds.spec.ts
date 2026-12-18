@@ -1,8 +1,9 @@
 /**
  * Every HUD control stays on screen (hud3, critic P1-6), at the checked viewports: with each
  * wright selected and each of its abilities armed, every visible HUD button lies inside the
- * viewport and is at least 44 px. Also: the Almanac label clears the card's top edge (a11y R5),
- * the storm-glass marks are rime, an action readout leads with the action and reads the
+ * viewport and is at least 44 px. Also: the weather card's label, where it shows, clears the
+ * card's top edge (a11y R5), the hearts are the flat threat red of the Storm Carnival skin
+ * (D-032), an action readout leads with the action and reads the
  * end-turn change (critic P1-2), and a long help line wraps inside its band.
  *
  * Runs in the dev scene `?scene=hud` (the real HUD over the real rules). Screenshots
@@ -127,25 +128,28 @@ for (const [width, height] of VIEWPORTS) {
         await page.locator('.sw-abil__cancel').click();
       }
 
-      // a11y R5: the Almanac label sits clear of its card's top edge.
+      // a11y R5: the weather card's label sits clear of its card's top edge. The portrait chip
+      // and the short landscape card (height <= 420) show no label (D-032).
       const gap = await page.evaluate(() => {
         const card = document.querySelector('.sw-alm')?.getBoundingClientRect();
-        const label = document.querySelector('.sw-alm .sw-label')?.getBoundingClientRect();
-        return card && label ? label.top - card.top : -1;
+        const el = document.querySelector<HTMLElement>('.sw-alm > .sw-label');
+        if (!el || el.getClientRects().length === 0) return null;
+        const label = el.getBoundingClientRect();
+        return card ? label.top - card.top : -1;
       });
-      expect(gap).toBeGreaterThanOrEqual(4);
+      if (gap !== null) expect(gap).toBeGreaterThanOrEqual(4);
 
-      // The glass is rime blue (design.md palette), flat: no glow.
+      // The hearts are the skin's threat red (D-032), flat: no glow.
       const mark = await page.evaluate(() => {
         const m = document.querySelector('.sw-glass__mark[data-on]');
         const s = m ? getComputedStyle(m) : null;
         return s ? { bg: s.backgroundColor, shadow: s.boxShadow } : null;
       });
-      expect(mark?.bg).toBe('rgb(168, 225, 255)');
+      expect(mark?.bg).toBe('rgb(255, 77, 58)');
       expect(mark?.shadow).toBe('none');
     });
 
-    test('the forecast keeps clear of Undo and Rewind, and an inspect card of the Almanac', async ({
+    test('the forecast keeps clear of Undo and Restart, and an inspect card of the weather card', async ({
       page,
     }) => {
       await boot(page, `${DEV_URL}?scene=hud`);
@@ -161,14 +165,14 @@ for (const [width, height] of VIEWPORTS) {
           expect(overlaps(fc, c), `forecast over ${ctl} with ${name}`).toBe(false);
         }
         if (name === 'Osric') await shot(page, `hud4/e2e-${width}x${height}-forecast`);
-        // Nothing cut short: the forecast, the ability words, the Almanac's lines.
+        // Nothing cut short: the forecast, the ability words, the weather card's lines.
         expect(
           await clipped(page, '.sw-end__fc, .sw-abtn__text, .sw-alm__short, .sw-alm__name'),
           name,
         ).toEqual([]);
       }
 
-      // A tile or a unit inspected: the Almanac and the storm-glass stay in sight.
+      // A tile or a unit inspected: the weather card and the hearts stay in sight.
       for (const open of [
         () => page.evaluate(() => (window as unknown as Win).__swHud.inspect(3, 3)),
         () => page.evaluate(() => (window as unknown as Win).__swHud.inspectUnit('wren')),

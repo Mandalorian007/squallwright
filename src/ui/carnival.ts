@@ -255,6 +255,15 @@ export const CARNIVAL_CSS = `
 .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary):active { transform: none; color: var(--sc-text); }
 .sw-result__crest { display: flex; justify-content: center; color: var(--sc-threat); }
 .sw-result__crest .sw-ico { width: 64px; height: 64px; filter: drop-shadow(0 0 10px rgba(255, 77, 58, 0.5)); }
+/* Short landscape phones (844x390, 667x375): smaller stars and the buttons side by side, so the
+   whole result (Quit to title included) fits without a scroll (buttons e2e). */
+${PL} .sw-result__star .sw-ico { width: 44px; height: 44px; }
+${PL} .sw-result__star:nth-child(2) .sw-ico { width: 56px; height: 56px; }
+${PL} .sw-result__crest .sw-ico { width: 40px; height: 40px; }
+${PL} .sw-result .sw-panel__title { font-size: 36px; }
+${PL} .sw-result .sw-panel__row { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; }
+${PL} .sw-result .sw-panel__row .sw-hb--primary { flex: 1 1 auto; }
+${PL} .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary) { flex: 0 0 auto; }
 
 /* ================= Phone portrait: the casual layout (D-032) ================= */
 /* Top bar: hearts, weather chip, turn + pause. */
@@ -266,16 +275,20 @@ ${PP} .sw-glass__heart { width: 22px; height: 22px; }
 ${PP} .sw-glass__num { font-size: 22px; }
 ${PP} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 16px); gap: 1px 3px; }
 ${PP} .sw-glass__mark { height: 13px; width: 16px; min-width: 0; }
-${PP} .sw-alm { flex-direction: row; align-items: center; padding: 2px 8px; gap: 6px; border-radius: 26px; }
+/* No vertical padding and a 13 px band: a two-line band ("On striped tiles") fits the chip's 46 px. */
+${PP} .sw-alm { flex-direction: row; align-items: center; padding: 0 8px; gap: 6px; border-radius: 26px; }
 ${PP} .sw-alm > .sw-label { display: none; }
 ${PP} .sw-alm__head { gap: 6px; }
 ${PP} .sw-alm .sw-glyph { width: 30px; height: 30px; }
 ${PP} .sw-alm__name { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-${PP} .sw-alm__band { font-size: 14px; line-height: 1.05; display: -webkit-box; -webkit-box-orient: vertical;
+${PP} .sw-alm__band { font-size: 13px; line-height: 1; display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 ${PP} .sw-alm__name { line-height: 1; }
 ${PP} .sw-alm__short { display: none; }
 ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
+/* A boss battle's "no limit" widens the turn box: the weather chip gives up its icon so the band's
+   two lines still fit (boss-turn e2e at 390 and 360 px). */
+${PP} .tc-region[data-region="top"]:has(.sw-turn__sub:not([hidden])) .sw-alm .sw-glyph { display: none; }
 ${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
 ${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
   text-shadow: 0 2px 0 var(--sc-line); }
@@ -356,7 +369,7 @@ ${PP} .sw-end__sub { font-size: 14px; }
   ${PP} .sw-glass__marks { grid-template-columns: repeat(5, 14px); gap: 1px 2px; }
   ${PP} .sw-glass__mark { width: 14px; height: 12px; }
   ${PP} .sw-glass__num { font-size: 20px; }
-  ${PP} .sw-alm { padding: 2px 6px; gap: 4px; min-width: 0; }
+  ${PP} .sw-alm { padding: 0 6px; gap: 4px; min-width: 0; }
   ${PP} .sw-alm .sw-glyph { width: 24px; height: 24px; }
   ${PP} .sw-alm__name { font-size: 17px; }
   ${PP} .sw-alm__band { font-size: 13px; }
@@ -364,6 +377,7 @@ ${PP} .sw-end__sub { font-size: 14px; }
   ${PP} .sw-wcard { padding-left: 3px; }
   ${PP} .sw-wcard__face { width: 36px; height: 36px; }
   ${PP} .sw-wcard__name { font-size: 15px; }
+  ${PP} .sw-read, ${PP} .sw-read[data-help] { font-size: 15px; padding: 0 8px; }
 }
 
 /* ================= Phone landscape: same skin, the corners stay tight ================= */
@@ -380,7 +394,7 @@ ${PL} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 14px); 
 ${PL} .sw-glass__mark { height: 11px; width: 14px; min-width: 0; }
 ${PL} .sw-turn { background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel)); border: 3px solid var(--sc-line);
   border-radius: var(--sc-radius); }
-${PL} .sw-turn__btns .sw-hb { width: 40px; height: 40px; min-height: 40px; min-width: 40px; margin: 0; }
+${PL} .sw-turn__btns .sw-hb { width: 44px; height: 44px; min-height: 44px; min-width: 44px; margin: 0; }
 ${PL} .sw-hb { margin-bottom: 3px; }
 ${PL} .sw-read { background: var(--sc-cream); color: var(--sc-line); border: 2px solid var(--sc-line); border-radius: 12px; }
 ${PL} .sw-read .sw-read__body, ${PL} .sw-read[data-help] .sw-read__body { color: var(--sc-line); font-weight: 700; }
@@ -392,6 +406,9 @@ ${PL} .sw-ctl .sw-hb { flex: 1 1 40%; min-width: 44px; padding: 2px 3px; height:
 ${PL} .sw-ctl .sw-ctl__hint { flex-basis: 100%; }
 ${PL} .sw-ctl__hint .sw-ico { display: block; width: 20px; height: 20px; }
 ${PL} .sw-ctl .sw-ctl__lines { min-width: 0; overflow: hidden; }
+/* The narrowest landscape phones (667 px: two 48 px buttons): "Last step" under Undo was cut
+   short, so the sub steps aside there, as it does in portrait. */
+@media (max-width: 700px) { ${PL} .sw-ctl__sub { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .sw-hb { transition: none; }

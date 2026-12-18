@@ -9,7 +9,7 @@ import { expect, test } from './fixtures';
 import { boot, DEV_URL, shot } from './helpers';
 
 const SHARE =
-  /^Squallwright · Daily Squall #\d+\n\d{4}-\d{2}-\d{2} · [A-Z][a-z]+ [a-z]+\nTurns \d+\/\d+ · Glass \d+\/\d+ · Houses \d+\/\d+\n[🟩🟧🟥⬛]+$/u;
+  /^Squallwright · Daily Squall #\d+\n\d{4}-\d{2}-\d{2} · [A-Z][a-z]+ [a-z]+(?: [★☆]+)?\nTurns \d+\/\d+ · Hearts \d+\/\d+ · Houses \d+\/\d+\n[🟩🟧🟥⬛]+$/u;
 
 for (const [width, height, name] of [
   [844, 390, 'landscape'],
@@ -31,7 +31,7 @@ for (const [width, height, name] of [
     expect(text.length).toBeLessThan(200);
 
     await page.getByTestId('daily-copy').click();
-    await expect(card.getByRole('status')).toHaveText('Copied.');
+    await expect(card.getByRole('status')).toHaveText('Copied!');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     await shot(page, `daily/${name}-result`);
 

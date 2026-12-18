@@ -1,7 +1,7 @@
 /**
- * truth6 (critic5): the board tells the truth about the glass. A gust that throws the siphon
- * into a house cracks the storm-glass on Confirm; the preview now says "Costs 1 glass now" and
- * hollows the mark it will take, and the glass after Confirm is the glass it forecast. Confirm
+ * truth6 (critic5): the board tells the truth about the hearts (the code's glass). A gust that
+ * throws the siphon into a house costs a heart on Confirm; the preview says "Costs 1 heart now"
+ * and hollows the mark it will take, and the hearts after Confirm are the hearts it forecast. Confirm
  * and Cancel keep one spot, at the foot of the left column, whatever the panel over them shows.
  * Screenshots (git-ignored) go to docs/design/screens/local/truth6/.
  */
@@ -18,19 +18,24 @@ interface Probe {
 }
 type Win = { __sw: { battle: Probe | null } };
 
-/** Seed 12's first battle: Osric's gust east from (4,6) throws the siphon into a house. */
-const GUST: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 6 };
+/**
+ * Seed 12's first battle, auto-deployed (D-032): Osric steps to (5,1), and his gust at (4,1)
+ * then throws a Drowned into a house.
+ */
+const STEP = { x: 5, y: 1 };
+const GUST: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 1 };
 
 async function idle(page: Page): Promise<void> {
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
   await frames(page);
 }
 
+/** The battle opens already deployed (D-032), straight into the player's turn. */
 async function begin(page: Page): Promise<void> {
   await boot(page, `${DEV_URL}?scene=battle&seed=12`);
-  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
-  await idle(page);
-  await page.locator('button.sw-end__btn', { hasText: 'Begin' }).tap();
+  await page.waitForFunction(
+    () => (window as unknown as Win).__sw?.battle?.state().battle?.phase === 'player',
+  );
   await idle(page);
 }
 
@@ -82,15 +87,38 @@ for (const [width, height] of VIEWPORTS) {
   test.describe(`truth6 at ${width}×${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-    test('Gust into a house forecasts the glass Confirm takes', async ({ page }) => {
+    test('Gust into a house forecasts the hearts Confirm takes', async ({ page }) => {
       await begin(page);
-      const legal = await page.evaluate(() => (window as unknown as Win).__sw.battle!.legal());
-      expect(legal).toContainEqual(GUST);
       const before = await glassNow(page);
 
+      // Pick Osric (Move and Cancel up), and step him by touch: a tap previews, a second confirms.
       await page.getByRole('button', { name: /^Osric,/ }).tap();
       await idle(page);
       const picked = await commitRow(page);
+      for (let i = 0; i < 2; i++) {
+        const t = await tileAt(page, STEP.x, STEP.y);
+        await page.touchscreen.tap(t.x, t.y);
+        await frames(page);
+      }
+      await idle(page);
+      const osric = await page.evaluate(
+        () =>
+          (window as unknown as Win).__sw
+            .battle!.state()
+            .battle!.units.find((u) => u.id === 'osric')!,
+      );
+      expect({ x: osric.x, y: osric.y }).toEqual(STEP);
+      const legal = await page.evaluate(() => (window as unknown as Win).__sw.battle!.legal());
+      expect(legal).toContainEqual(GUST);
+      expect(await glassNow(page)).toBe(before);
+
+      if (
+        (await page.locator('.sw-abil__cancel').count()) === 0 ||
+        !(await page.locator('.sw-abil__cancel').isVisible())
+      ) {
+        await page.getByRole('button', { name: /^Osric,/ }).tap();
+        await idle(page);
+      }
       await page.getByRole('button', { name: /^Gust:/ }).tap();
       await frames(page);
       const aiming = await commitRow(page);
@@ -101,7 +129,7 @@ for (const [width, height] of VIEWPORTS) {
       await expect(page.locator('.sw-abil__confirm')).toBeVisible();
 
       // The forecast: the line names the cost now, the meter hollows that many marks.
-      await expect(page.locator('.sw-read')).toContainText(/^Costs 1 glass now · then /);
+      await expect(page.locator('.sw-read')).toContainText(/^Costs 1 heart now · then /);
       const pending = await page.locator('.sw-glass__mark[data-pending]').count();
       expect(pending).toBe(1);
       const forecast = before - pending;
@@ -122,7 +150,7 @@ for (const [width, height] of VIEWPORTS) {
         }
       }
 
-      // Confirm: the glass is what the preview said it would be.
+      // Confirm: the hearts are what the preview said they would be.
       await page.locator('.sw-abil__confirm').tap();
       await idle(page);
       expect(await glassNow(page)).toBe(forecast);

@@ -27,8 +27,7 @@ async function begin(page: Page): Promise<void> {
   await boot(page, `${DEV_URL}?scene=battle&seed=7`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
-  await page.locator('button.sw-end__btn', { hasText: 'Begin' }).tap();
-  await idle(page);
+  // D-032: no deploy, no Begin: the battle opens on the player's turn.
 }
 
 const battle = (page: Page) =>
@@ -166,7 +165,7 @@ for (const [width, height] of VIEWPORTS) {
       expect(await selection(page)).toMatchObject({ unit: pick!.unit, ability: pick!.ability });
       await tapTile(page, pick!.x, pick!.y);
       expect(await selection(page)).toMatchObject({ unit: pick!.unit, ability: pick!.ability });
-      await expect(help(page)).toContainText(/Cancel first to pick another wright/);
+      await expect(help(page)).toContainText(/Cancel first to pick another hero/);
       await shot(page, `hud5/e2e-${width}x${height}-aiming-other-wright`);
     });
   });

@@ -84,7 +84,9 @@ const CSS = `
   color: ${P.bone};
 }
 @media (orientation: landscape) and (max-height: 500px) {
-  .sw-title__actions { width: min(100%, 520px); gap: 8px; }
+  /* Clear of the corner's "How to play" (about 100 px) on both sides: at 667 px a 520 px column
+     ran over it (discord e2e). */
+  .sw-title__actions { width: min(100%, 520px, calc(100% - 208px)); gap: 8px; }
   .sw-title__actions .sw-btn { min-height: 46px; }
   /* With the Discord entry (D-028) as a fourth row, a saved run's title stays one screen. */
   .sw-title__actions:has(> .sw-title__discord:not([hidden])) { gap: 6px; }

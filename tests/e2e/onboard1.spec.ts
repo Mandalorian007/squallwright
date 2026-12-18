@@ -1,14 +1,13 @@
 /**
- * onboard1 (D-030a/b): a first battle lost is not the end.
+ * onboard1 (D-030a/b, D-032): a lost battle is never the end unless the player says so.
  *   - A fresh profile sees no "Replay the tutorial" (it has never met the tutorial).
  *   - The tutorial's battle (Millrace), lost: the loss says its cause in one line and offers
- *     "Try this battle again" with no way to end the run; the retry opens the same battle at
- *     deploy with the glass full, and nothing reaches the hub but run_begun.
- *   - A run's first battle (tutorial done), lost: the retry is offered once, beside "End the
- *     run"; the retried attempt reports nothing; lost again, there is no retry, and only then
- *     the hub hears one battle_ended and one run_ended.
+ *     "Try again" with no way to end the run; the retry opens the same battle at its start with
+ *     the hearts full, and nothing reaches the hub but run_begun.
+ *   - A run's first battle (tutorial done), lost: "Try again" beside "Give up the run", with no
+ *     limit (D-032); the retried attempts report nothing; only Give up the run ends it, and only
+ *     then the hub hears one battle_ended and one run_ended.
  * The hub is the dev server's local fake (`?sw=fake`), behind the fixture's stub of the real one.
- * Run on its own: node scripts/e2e-lock.mjs run -- pnpm exec playwright test tests/e2e/onboard1.spec.ts
  */
 import { expect, type Page, test } from './fixtures';
 import { boot, DEV_URL, shot } from './helpers';
@@ -17,7 +16,13 @@ type SwEvent = { type: string; payload: Record<string, unknown> };
 type Probe = {
   state(): {
     run: { glass: number; glassMax: number } | null;
-    battle: { phase: string; mapId: string; glass: number; glassMax: number } | null;
+    battle: {
+      phase: string;
+      mapId: string;
+      turn: number;
+      glass: number;
+      glassMax: number;
+    } | null;
   };
   busy(): boolean;
   skip(): void;
@@ -31,7 +36,7 @@ const events = (page: Page) =>
 const W = 390;
 const H = 844;
 
-/** Play nothing: confirm the deploy, then end every turn until the result panel is up. */
+/** Play nothing: end every turn (confirming a deploy, if any) until the result panel is up. */
 async function loseByWaiting(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
@@ -55,16 +60,17 @@ async function loseByWaiting(page: Page): Promise<void> {
   );
 }
 
-const atDeploy = (page: Page) =>
-  page.waitForFunction(() => {
+/** The battle at its start again (D-032: already deployed, turn 1), with `glass` hearts. */
+const atStart = (page: Page, glass: number) =>
+  page.waitForFunction((glass) => {
     const s = (window as unknown as Win).__sw.battle?.state();
-    return s?.battle?.phase === 'deploy' && s.battle.glass === s.battle.glassMax;
-  });
+    return s?.battle?.phase === 'player' && s.battle.turn === 1 && s.battle.glass === glass;
+  }, glass);
 
-test('a lost first battle offers the retry: always in the tutorial, once in a run', async ({
+test('a lost battle offers Try again: always, and only Give up the run ends a run', async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: W, height: H });
   await boot(page, `${DEV_URL}?sw=fake&seed=3`);
 
@@ -80,24 +86,29 @@ test('a lost first battle offers the retry: always in the tutorial, once in a ru
   expect(
     await page.evaluate(() => (window as unknown as Win).__sw.battle!.state().battle?.mapId),
   ).toBe('millrace');
+  const full = await page.evaluate(
+    () => (window as unknown as Win).__sw.battle!.state().battle!.glassMax,
+  );
+  expect(full).toBe(10);
   await loseByWaiting(page);
   const retry = page.getByTestId('result-retry');
   await expect(retry).toBeVisible();
-  await expect(retry).toHaveText('Try this battle again');
+  await expect(retry).toHaveText('Try again');
   await expect(page.getByTestId('result-end-run')).toHaveCount(0);
   const panel = page.locator('body');
+  await expect(page.locator('.sw-panel')).toContainText('So close!');
   await expect(panel).toContainText(
-    /\d+ houses? (was|were) hit on turn \d+\. End turn shows the count/,
+    /(got \d+ houses?|hearts ran out) on turn \d+\. Tip: End turn warns you first/,
   );
-  await expect(panel).toContainText('This first battle is practice.');
+  await expect(panel).toContainText('This one is practice.');
   await expect(panel).not.toContainText('The run ends here');
   await expect(panel).not.toContainText('Lowmere');
   await shot(page, 'onboard1/tutorial-loss-390');
   expect(await events(page)).toEqual(['squallwright.run_begun']);
 
-  // Again: the same battle, at deploy, the glass full; still nothing reported.
+  // Again: the same battle, at its start, the hearts full; still nothing reported.
   await retry.click();
-  await atDeploy(page);
+  await atStart(page, full);
   expect(
     await page.evaluate(() => (window as unknown as Win).__sw.battle!.state().battle?.mapId),
   ).toBe('millrace');
@@ -119,30 +130,30 @@ test('a lost first battle offers the retry: always in the tutorial, once in a ru
   await page.waitForFunction(() => !!(window as unknown as Win).__sw.battle);
   const before = (await events(page)).length;
 
-  await loseByWaiting(page);
-  await expect(page.getByTestId('result-retry')).toBeVisible();
-  await expect(page.getByTestId('result-end-run')).toHaveText('End the run');
-  await expect(panel).toContainText("A run's first battle can be played again, once.");
-  await shot(page, 'onboard1/run-loss-once-390');
-  await page.getByTestId('result-retry').click();
-  await atDeploy(page);
-  // The retried attempt reported nothing.
-  expect((await events(page)).length).toBe(before);
+  // Lost twice, retried twice: D-032 has no limit, and a retry reports nothing.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await loseByWaiting(page);
+    await expect(page.getByTestId('result-retry')).toHaveText('Try again');
+    await expect(page.getByTestId('result-end-run')).toHaveText('Give up the run');
+    await expect(panel).toContainText('Start this battle over with the hearts you had. No limit.');
+    if (attempt === 0) await shot(page, 'onboard1/run-loss-390');
+    await page.getByTestId('result-retry').click();
+    await atStart(page, full);
+    expect((await events(page)).length).toBe(before);
+  }
 
-  // Lost again: no second retry; the run ends, and only now the hub hears it, once.
+  // Lost a third time, and given up: only now the hub hears it, once.
   await loseByWaiting(page);
-  await expect(page.getByTestId('result-continue')).toBeVisible();
-  await expect(page.getByTestId('result-retry')).toHaveCount(0);
-  await expect(panel).toContainText('The run ends here.');
-  await shot(page, 'onboard1/run-loss-final-390');
-  // The wide sizes last: a portrait battle entered after a resize from landscape logs a
-  // [layout] overflow of the Almanac (open issue, not this lane's; see onboard1.md).
+  await expect(page.getByTestId('result-end-run')).toBeVisible();
+  // The wide sizes last: a portrait battle entered after a resize from landscape could log a
+  // [layout] overflow (see onboard1.md).
   await page.setViewportSize({ width: 1280, height: 720 });
-  await shot(page, 'onboard1/run-loss-final-1280');
+  await shot(page, 'onboard1/run-loss-1280');
   await page.setViewportSize({ width: 667, height: 375 });
-  await shot(page, 'onboard1/run-loss-final-667');
-  await page.getByTestId('result-continue').click();
+  await shot(page, 'onboard1/run-loss-667');
+  await page.getByTestId('result-end-run').click();
   await expect(page.locator('#app[data-scene="run"]')).toBeAttached();
+  await expect(page.getByTestId('run-lost')).toBeVisible();
   await expect
     .poll(async () => (await events(page)).slice(before))
     .toEqual(['squallwright.battle_ended', 'squallwright.run_ended']);

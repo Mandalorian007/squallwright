@@ -1,6 +1,6 @@
 /**
  * polish1 (launch follow-ups): a phone rotated mid-battle, portrait → landscape → portrait, keeps
- * every HUD widget inside its region. The Almanac's flip used to replay whenever the layout moved
+ * every HUD widget inside its region. The weather card's (the Almanac's) flip used to replay whenever the layout moved
  * it to another region, and the layout measured it mid-flip ("hud-almanac overflows its top
  * region (81px in 64px)").
  *
@@ -36,7 +36,7 @@ test.describe('polish1: rotating mid-battle', () => {
     hasTouch: true,
   });
 
-  test('portrait → landscape → portrait: nothing overflows, the Almanac does not re-flip', async ({
+  test('portrait → landscape → portrait: nothing overflows, the weather card does not re-flip', async ({
     page,
   }) => {
     const warned: string[] = [];
@@ -46,8 +46,7 @@ test.describe('polish1: rotating mid-battle', () => {
     await boot(page, `${DEV_URL}?scene=battle&seed=1`);
     await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
     await idle(page);
-    // Deploy shows no card ("None yet"); Begin draws turn 1's card, and the Almanac flips to it.
-    await page.getByRole('button', { name: /^Begin$/i }).click();
+    // No deploy (D-032): the battle opens on the player's turn, the weather card flipped to it.
     await page.waitForFunction(
       () => (window as unknown as Win).__sw.battle?.state().battle?.phase === 'player',
     );

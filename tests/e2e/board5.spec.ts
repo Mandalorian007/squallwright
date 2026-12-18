@@ -215,8 +215,7 @@ for (const vp of VIEWPORTS) {
       page,
     }) => {
       await openBattle(page, 'seed=7');
-      // Deploy as dealt, then the first turn.
-      await page.locator('button.sw-end__btn').tap();
+      // Already deployed (D-032): the first turn is up.
       await page.waitForFunction(
         () => (window as unknown as Win).__sw.battle?.state().battle?.phase === 'player',
       );

@@ -62,16 +62,31 @@ function audit(page: Page) {
       b: f.b * f.a + g.b * (1 - f.a),
       a: 1,
     });
-    // The ground under the HUD is the deep sea (the board's clear colour).
-    const ground = (el: Element): C => {
-      const stack: C[] = [];
+    // The ground under the HUD is the deep sea (the board's clear colour). A gradient layer (the
+    // Storm Carnival panels and the gold End turn) counts as each of its stops, and the text has to
+    // clear AA on the worst of them.
+    const layers = (el: Element): C[][] => {
+      const stack: C[][] = [];
       for (let e: Element | null = el; e; e = e.parentElement) {
-        const c = parse(getComputedStyle(e).backgroundColor);
-        if (c && c.a > 0) stack.push(c);
+        const s = getComputedStyle(e);
+        const c = parse(s.backgroundColor);
+        const img = s.backgroundImage;
+        if (img.includes('gradient')) {
+          const stops = (img.match(/rgba?\([^)]+\)/g) ?? [])
+            .map(parse)
+            .filter((x): x is C => !!x && x.a > 0);
+          if (stops.length > 0) stack.push(stops.map((x) => (c && c.a > 0 ? mix(x, c) : x)));
+          else if (c && c.a > 0) stack.push([c]);
+        } else if (c && c.a > 0) stack.push([c]);
       }
-      let g: C = { r: 12, g: 24, b: 25, a: 1 };
-      for (let i = stack.length - 1; i >= 0; i--) g = mix(stack[i] as C, g);
-      return g;
+      return stack;
+    };
+    const grounds = (el: Element): C[] => {
+      const stack = layers(el);
+      let gs: C[] = [{ r: 12, g: 24, b: 25, a: 1 }];
+      for (let i = stack.length - 1; i >= 0; i--)
+        gs = (stack[i] as C[]).flatMap((f) => gs.map((g) => mix(f, g))).slice(0, 64);
+      return gs;
     };
     const opacity = (el: Element) => {
       let o = 1;
@@ -91,16 +106,19 @@ function audit(page: Page) {
       const text = n.textContent?.trim() ?? '';
       if (!el || !text || !visible(el) || el.closest('button:disabled')) continue;
       const s = getComputedStyle(el);
-      const bg = ground(el);
       const fg0 = parse(s.color) ?? { r: 0, g: 0, b: 0, a: 1 };
-      const fg = mix({ ...fg0, a: fg0.a * opacity(el) }, bg);
-      const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a) as [number, number];
+      let ratio = Number.POSITIVE_INFINITY;
+      for (const bg of grounds(el)) {
+        const fg = mix({ ...fg0, a: fg0.a * opacity(el) }, bg);
+        const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a) as [number, number];
+        ratio = Math.min(ratio, (hi + 0.05) / (lo + 0.05));
+      }
       const px = Number.parseFloat(s.fontSize);
       const large = px >= 24 || (Number(s.fontWeight) >= 700 && px >= 18.66);
       texts.push({
         text: text.slice(0, 32),
         px,
-        ratio: (hi + 0.05) / (lo + 0.05),
+        ratio,
         need: large ? 3 : 4.5,
       });
     }
@@ -175,7 +193,7 @@ test.describe('a11y semantics', () => {
     await openHud(page);
     await expect(page.locator('.sw-banner[aria-live="polite"]')).toBeAttached();
     await expect(page.locator('.sw-read[aria-live="polite"]')).toBeAttached();
-    await expect(page.getByRole('meter', { name: 'Storm-glass' })).toBeVisible();
+    await expect(page.getByRole('meter', { name: 'Hearts' })).toBeVisible();
     // The forecast ("If you end now: …") is the End turn button's description.
     const end = page.locator('.sw-end__btn');
     await expect(end).toHaveAttribute('aria-describedby', 'sw-end-fc');
@@ -233,8 +251,8 @@ test.describe('a11y semantics', () => {
     expect(s.flip).toBe('none');
     expect(s.crack).toBe('none');
     expect(s.banner).toBe('0s');
-    // Muted (bone at 72%) becomes full bone.
-    expect(s.state).toBe('rgb(221, 210, 179)');
+    // Muted (Storm Carnival's soft blue-white) becomes full white text.
+    expect(s.state).toBe('rgb(255, 255, 255)');
   });
 });
 

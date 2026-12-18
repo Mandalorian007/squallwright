@@ -27,7 +27,7 @@
     "id": "draft",
     "wright": "osric",
     "name": "Draft",
-    "text": "Pulls the first unit 2 to 4 tiles away up to 2 tiles toward you. A Drowned takes 1 first. A wright takes nothing, so you can pull one clear.",
+    "text": "Pulls the first unit 2 to 4 tiles away up to 2 tiles toward you. A Drowned takes 1 first. A hero takes nothing, so you can pull one clear.",
     "minRange": 2,
     "maxRange": 4,
     "damage": 1,

@@ -55,6 +55,9 @@ export function clippedText(roots: readonly ParentNode[]): string[] {
   for (const root of roots) {
     for (const el of root.querySelectorAll<HTMLElement>('*')) {
       if (el instanceof SVGElement) continue;
+      // The board's juice (render/floaters: "-2", "SUNK!") is decoration that flies by on a
+      // scale-and-rotate animation; read mid-flight it looks wider than its box, but it cuts nothing.
+      if (el.closest('.sw-juice')) continue;
       const txt = el.textContent?.trim() ?? '';
       if (!txt) continue;
       const cs = getComputedStyle(el);

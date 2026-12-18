@@ -24,6 +24,7 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, phone: true },
   { name: '667x375', width: 667, height: 375, phone: true },
   { name: '390x844', width: 390, height: 844, phone: true },
+  { name: '360x780', width: 360, height: 780, phone: true },
   // Larger screens too: there the title's buttons stay narrow while their type grows.
   { name: '1024x768', width: 1024, height: 768, phone: false },
   { name: '1280x720', width: 1280, height: 720, phone: false },

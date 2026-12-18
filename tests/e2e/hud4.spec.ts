@@ -3,8 +3,8 @@
  * not a bare "Confirm"), in the dev scene `?scene=hud` on a short landscape phone. The boss
  * inspect card (chips, health pips, wounded) is covered in src/ui/hud.test.ts.
  *
- * In the battle scene (critic3): deploy says what to tap and places a wright on one tap; an
- * inspect card never covers the Almanac or the storm-glass and goes at the next tap. Screenshots
+ * In the battle scene (critic3): an inspect card never covers the Weather card (`.sw-alm`) or the
+ * hearts (`.sw-glass`) and goes at the next tap. (Deploy is gone since D-032.) Screenshots
  * (git-ignored) go to docs/design/screens/local/hud4/.
  */
 import type { Page } from '@playwright/test';
@@ -72,8 +72,6 @@ async function tapTile(page: Page, x: number, y: number): Promise<void> {
   await frames(page);
 }
 
-const help = (page: Page) => page.locator('.sw-read');
-
 const VIEWPORTS = [
   [844, 390],
   [667, 375],
@@ -85,47 +83,11 @@ for (const [width, height] of VIEWPORTS) {
   test.describe(`battle at ${width}×${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
 
-    test('deploy: tap a wright, then a lit tile, and it stands there', async ({ page }) => {
-      await openBattle(page, 'seed=7');
-      const b = await battle(page);
-      expect(b.phase).toBe('deploy');
-      const wren = b.units.find((u) => u.id === 'wren')!;
-      // A free deploy tile (one no wright stands on).
-      const free = await page.evaluate(() => {
-        const p = (window as unknown as Win).__sw.battle!;
-        const s = p.state().battle!;
-        const a = p
-          .legal()
-          .find(
-            (x) =>
-              x.type === 'deploy' &&
-              x.unit === 'wren' &&
-              !s.units.some(
-                (u) => u.x === (x as { x: number }).x && u.y === (x as { y: number }).y,
-              ),
-          ) as { x: number; y: number } | undefined;
-        return a ? { x: a.x, y: a.y } : null;
-      });
-      expect(free).not.toBeNull();
-      await tapTile(page, wren.x, wren.y);
-      // A first battle keeps the tutorial's deploy cue on the help line; it says the same.
-      await expect(help(page)).toContainText(/a lit tile/);
-      // Nothing to move or aim yet: the panel says where to stand.
-      await expect(page.locator('.sw-abil__hint')).toHaveText(/a lit tile to place Wren/);
-      await expect(page.locator('.sw-abtn:visible')).toHaveCount(0);
-      await shot(page, `hud4/e2e-${width}x${height}-deploy-picked`);
-      await tapTile(page, free!.x, free!.y);
-      await idle(page);
-      const moved = (await battle(page)).units.find((u) => u.id === 'wren')!;
-      expect({ x: moved.x, y: moved.y }).toEqual(free);
-    });
-
     test('an inspect card leaves the Almanac and glass in sight, and goes at the next tap', async ({
       page,
     }) => {
+      // D-032: no deploy, no Begin: the battle opens on the player's turn.
       await openBattle(page, 'seed=7');
-      await page.locator('button.sw-end__btn', { hasText: 'Begin' }).tap();
-      await idle(page);
       const drowned = (await battle(page)).units.find((u) => u.side === 'drowned' && u.hp > 0)!;
       await tapTile(page, drowned.x, drowned.y);
       const card = page.locator('.sw-insp');

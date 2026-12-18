@@ -110,7 +110,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     // Nobody has acted: End turn is not the loud button yet.
     await expect(endTurn(page)).not.toHaveClass(/sw-hb--primary/);
     // The prompt always says what to tap next.
-    await expect(helpLine(page)).toContainText('a wright to pick them');
+    await expect(helpLine(page)).toContainText('a hero to pick them');
 
     // Select: one tap. The command line says both things the wright can do (critic2 C3).
     await tapTile(page, 3, 2);
@@ -146,9 +146,9 @@ test.describe('the command flow, by touch (844×390)', () => {
     expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1 });
     expect((await selection(page)).unit).toBe('osric');
 
-    // Undo says whose move it takes back, and takes it back.
+    // Undo (D-032: a step undo, it takes back the last action) takes the move back.
     await expect(undo(page)).toBeEnabled();
-    await expect(undo(page)).toContainText('Osric');
+    await expect(undo(page)).toContainText('Undo');
     await tap(page, undo(page));
     await idle(page);
     expect(await unit(page, 'osric')).toMatchObject({ x: 3, y: 2, moved: false });
@@ -176,7 +176,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     await tap(page, ability(page, 'Bolt'));
     await tapTile(page, 2, 3);
     expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
-    await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. Can’t undo/);
+    await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. You can undo it/);
     await shot(page, 'input2/05-target-waiting');
     await tap(page, confirm(page));
     await idle(page);
@@ -234,10 +234,9 @@ test.describe('the command flow, by touch (844×390)', () => {
   test("ux10: a tap on a tile behind the selected wright never hits the wright's model", async ({
     page,
   }) => {
-    // A deploy battle, the wrights side by side; then the bare tiles up the screen from each.
+    // A run battle, the heroes auto-deployed side by side; then the bare tiles up the screen
+    // from each.
     await openBattle(page, 'seed=11');
-    await tap(page, endTurn(page));
-    await idle(page);
     const cases = await probe(page, (p) => {
       const b = p.state().battle!;
       const out: { w: string; x: number; y: number }[] = [];
@@ -316,10 +315,8 @@ test.describe('the command flow, by touch (844×390)', () => {
   });
 
   test('C1: a lit tile behind a wright takes the tap, not the wright', async ({ page }) => {
-    // A deploy battle: the three wrights start side by side, the worst case for this.
+    // A run battle: the three heroes are auto-deployed side by side, the worst case for this.
     await openBattle(page, 'seed=11');
-    await tap(page, endTurn(page));
-    await idle(page);
     // Every legal move onto the tile straight behind a wright (up the screen from its feet,
     // under its body), the mover's own body included.
     const cases = await probe(page, (p) => {
@@ -373,7 +370,7 @@ test.describe('the command flow, by touch (844×390)', () => {
         y: aim.y,
       });
     }
-    expect(await history(page)).toHaveLength(1);
+    expect(await history(page)).toHaveLength(0);
   });
 });
 
@@ -413,7 +410,7 @@ for (const [w, h] of [
 
     test('select, move, aim, commit and end the turn', async ({ page }) => {
       await openBattle(page, 'situation=1');
-      await expect(helpLine(page)).toContainText('a wright to pick them');
+      await expect(helpLine(page)).toContainText('a hero to pick them');
       // Nobody is picked: the command row says what it is for, and the first card is pointed at.
       await expect(page.locator('.sw-abil__hint')).toBeVisible();
       await expect(card(page, 'Wren')).toHaveAttribute('data-next', '');
@@ -427,7 +424,6 @@ for (const [w, h] of [
       await expect(move(page)).toBeVisible();
       await expect(move(page)).toHaveAttribute('aria-pressed', 'true');
       await expect(ability(page, 'Gust')).toBeVisible();
-      await expect(ability(page, 'Draft')).toBeVisible();
       await expect(cancel(page)).toBeVisible();
       await expect(card(page, 'Wren')).not.toHaveAttribute('data-next', '');
       await expectCommandRow(page);
@@ -481,17 +477,18 @@ for (const [w, h] of [
       await expectCommandRow(page);
       await tapTile(page, 2, 3);
       expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
-      await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. Can’t undo/);
+      await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. You can undo it/);
       await expectCommandRow(page);
       await shot(page, `input3/${w}x${h}-05-target-waiting`);
       await tap(page, confirm(page));
       await idle(page);
       expect((await history(page)).at(-1)).toMatchObject({ type: 'ability', ability: 'bolt' });
 
-      // Wren is spent: the line names who is left, and the next card is pointed at.
+      // Wren has acted. D-032: moving after acting is legal, so every hero can still do
+      // something and the line asks for a pick; one card is pointed at.
       await expect(card(page, 'Wren')).toHaveAttribute('data-state', 'done');
-      await expect(helpLine(page)).toContainText('Osric or Hesper');
-      await expect(card(page, 'Osric')).toHaveAttribute('data-next', '');
+      await expect(helpLine(page)).toContainText('a hero to pick them');
+      await expect(page.locator('.sw-wcard[data-next]')).toHaveCount(1);
       await shot(page, `input3/${w}x${h}-06-next-wright`);
 
       await tap(page, endTurn(page));
@@ -531,7 +528,7 @@ for (const [w, h] of [
       await tap(page, bolt);
       await expect(bolt).toHaveAttribute('aria-pressed', 'true');
       await expect(bolt).toHaveAttribute('data-aiming', '');
-      await expect(bolt).toContainText('Hits 2 · range 1–4');
+      await expect(bolt).toContainText('Hits 3 · range 1–4');
       await expect(bolt).toContainText('Bolt a tile and its water');
       await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
       await expect(card(page, 'Wren')).toHaveAttribute('aria-pressed', 'true');
@@ -571,7 +568,7 @@ for (const [w, h] of [
 
     test('a command that cannot be used still answers a tap', async ({ page }) => {
       await openBattle(page, 'situation=1');
-      // Osric after his move: Move is spent, and Draft has nothing to pull.
+      // Osric after his move: Move is spent (and Gust may have nothing to push).
       await tapTile(page, 3, 2);
       await tapTile(page, 4, 1);
       await tap(page, confirm(page));
@@ -583,12 +580,13 @@ for (const [w, h] of [
       await frames(page);
       await expect(helpLine(page)).toContainText('Osric has moved');
       await expect(helpLine(page)).toHaveAttribute('data-nudge', '');
-      const draft = ability(page, 'Draft');
-      if (await draft.isDisabled()) {
-        const d = await draft.boundingBox();
+      const gust = ability(page, 'Gust');
+      await expect(gust).toBeVisible();
+      if (await gust.isDisabled()) {
+        const d = await gust.boundingBox();
         await page.touchscreen.tap(d!.x + d!.width / 2, d!.y + d!.height / 2);
         await frames(page);
-        await expect(helpLine(page)).toContainText('Draft has no target from here');
+        await expect(helpLine(page)).toContainText('Gust has no target from here');
       }
       expect((await selection(page)).unit).toBe('osric');
     });
