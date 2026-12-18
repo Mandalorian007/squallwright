@@ -28,6 +28,7 @@ import {
   ordinal,
   phaseWords,
   RETRY_LABEL,
+  refusalLine,
   resultPanel,
   resultWords,
   stepBanner,
@@ -536,5 +537,33 @@ describe('the Engine wakes (qa 4)', () => {
       title: 'The Engine wakes',
       note: 'The Maelstrom is broken · Lightning on 3 tiles a turn now, 2 each',
     });
+  });
+});
+
+describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () => {
+  const r = { min: 1, max: 4 };
+  it('says the line, the reach or the ice plainly', () => {
+    expect(refusalLine('Rime', 'the Engine', 'not in a line', r)).toBe(
+      'Out of line: Rime goes in straight lines.',
+    );
+    expect(refusalLine('Bolt', null, 'out of range (6)', { min: 1, max: 6 })).toBe(
+      'Too far: Bolt reaches 1-6 tiles.',
+    );
+    expect(refusalLine('Gust', 'the beetle', 'too close (2 to 3)', { min: 2, max: 3 })).toBe(
+      'Too close: Gust reaches 2-3 tiles.',
+    );
+    expect(refusalLine('Rime', 'the Engine', "can't be frozen", r)).toBe(
+      "The Engine can't be frozen.",
+    );
+    expect(refusalLine('Rime', 'the beetle', 'already frozen', r)).toBe(
+      'The beetle is already frozen.',
+    );
+    expect(refusalLine('Rime', null, 'nothing to freeze there', r)).toBe(
+      'Nothing to freeze there: Rime needs a unit or water.',
+    );
+    expect(refusalLine('Rime', 'the beetle', 'water in the way stops the frost first', r)).toBe(
+      "Rime can't reach the beetle: water in the way stops the frost first.",
+    );
+    expect(refusalLine('Bolt', null, 'blocked', r)).toBe("Bolt can't reach there.");
   });
 });

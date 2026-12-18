@@ -277,7 +277,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     // A tap Bolt cannot reach keeps the aim and says why.
     await tapTile(page, 5, 5);
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: 'bolt', armed: null });
-    await expect(helpLine(page)).toContainText("can't reach there");
+    await expect(helpLine(page)).toContainText('Out of line: Bolt goes in straight lines');
     // Cancel is the way out: one step back, to the bare wright.
     await tap(page, cancel(page));
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: null });
@@ -539,7 +539,7 @@ for (const [w, h] of [
 
       // A tile Bolt cannot reach: still armed, and the line says why (never silence).
       await tapTile(page, 5, 5);
-      await expect(helpLine(page)).toContainText("can't reach there");
+      await expect(helpLine(page)).toContainText('Out of line: Bolt goes in straight lines');
       await expect(helpLine(page)).toHaveAttribute('data-nudge', '');
       await expect(bolt).toHaveAttribute('data-aiming', '');
 

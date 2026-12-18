@@ -132,9 +132,16 @@ export function introCopy(kind: string): IntroCopy | null {
 /** Every kind that has a card. */
 export const INTRO_KINDS: readonly string[] = Object.keys(COPY);
 
+/** The weather kind on the chip (`weather:<kind>`), or null. */
+const weatherKey = (state: GameState | null | undefined): string | null => {
+  const w = state?.battle?.almanac?.current?.kind;
+  return w ? `weather:${w}` : null;
+};
+
 /**
- * The kinds on the board that still need a card: bosses first, then Drowned in board order, then
- * the weather on the chip. `seen` holds the kinds already shown (or queued).
+ * The kinds on the board that still need a card: bosses first, then the weather on the chip (it
+ * only lasts a turn or two; critic3 #3), then Drowned in board order. `seen` holds the kinds
+ * already shown (or queued).
  */
 export function introsDue(
   state: GameState | null | undefined,
@@ -149,9 +156,8 @@ export function introsDue(
     out.push(u.def);
   }
   out.sort((a, b) => Number(!!COPY[b]?.boss) - Number(!!COPY[a]?.boss));
-  const w = b.almanac?.current?.kind;
-  const wk = w ? `weather:${w}` : null;
-  if (wk && COPY[wk] && !seen.has(wk)) out.push(wk);
+  const wk = weatherKey(state);
+  if (wk && COPY[wk] && !seen.has(wk)) out.splice(out.filter((k) => COPY[k]?.boss).length, 0, wk);
   return out;
 }
 
@@ -350,6 +356,19 @@ export interface Intros {
   dispose(): void;
 }
 
+/**
+ * Is a queued card still about the board? A weather card only while that weather is on the chip
+ * (critic3 #3: a card queued behind another showed a turn late, describing the weather you had
+ * just left); a Drowned or boss card only while one is alive. A state with no battle (tests) keeps
+ * everything.
+ */
+function stillDue(kind: string, state: GameState | null | undefined): boolean {
+  const b = state?.battle;
+  if (!b) return true;
+  if (kind.startsWith('weather:')) return weatherKey(state) === kind;
+  return b.units.some((u) => u.def === kind && u.hp > 0);
+}
+
 /** The battle's intro cards: each kind once per profile, remembered in `store`. */
 export function createIntros(opts: {
   doc: Document;
@@ -362,35 +381,67 @@ export function createIntros(opts: {
   const queue: string[] = [];
   let current: IntroCardHandle | null = null;
   /** The turn the last card showed on: one card per player turn (integrate refine3). */
-  let shownFor: unknown = undefined;
+  let shownFor: unknown;
+  /** The last state checked, for a weather card that follows a card closed this turn. */
+  let last: GameState | null | undefined = null;
   /** The battle's turn number; a state with no turn (tests) counts as its own turn. */
   const turnOf = (state: GameState | null | undefined): unknown => state?.battle?.turn ?? state;
   let disposed = false;
-  const showNext = (state: unknown) => {
-    while (!disposed && !current && queue.length) {
-      const kind = queue.shift()!;
-      const h = showIntroCard(kind, {
-        doc: opts.doc,
-        host: opts.host,
-        onDone: () => {
-          if (current === h) current = null;
-        },
-      });
-      if (!h) continue;
-      current = h;
-      shownFor = turnOf(state as GameState);
-      // Seen once it is on screen (a card queued but never shown stays due next time).
-      markSeen(store, kind);
+  /** Drop queued cards the board has moved past; they are due again when their kind returns. */
+  const prune = (state: GameState | null | undefined) => {
+    for (let i = queue.length - 1; i >= 0; i--) {
+      const kind = queue[i]!;
+      if (stillDue(kind, state)) continue;
+      queue.splice(i, 1);
+      known.delete(kind);
     }
+  };
+  const show = (kind: string, state: GameState | null | undefined): boolean => {
+    const h = showIntroCard(kind, {
+      doc: opts.doc,
+      host: opts.host,
+      onDone: () => {
+        if (current !== h) return;
+        current = null;
+        // critic3 #3: the weather card belongs to the turn the weather starts. When another card
+        // took this turn's slot, the new weather's card follows it straight away (never stacked).
+        if (!disposed) showWeather(last);
+      },
+    });
+    if (!h) return false;
+    current = h;
+    shownFor = turnOf(state);
+    // Seen once it is on screen (a card queued but never shown stays due next time).
+    markSeen(store, kind);
+    return true;
+  };
+  /** The chip's weather card, if it is queued: it never waits a turn. */
+  const showWeather = (state: GameState | null | undefined) => {
+    if (current) return;
+    prune(state);
+    const wk = weatherKey(state);
+    const i = wk ? queue.indexOf(wk) : -1;
+    if (i < 0) return;
+    queue.splice(i, 1);
+    show(wk!, state);
+  };
+  const showNext = (state: GameState | null | undefined) => {
+    // A boss card first (it opens the fight), then the chip's new weather, then the rest.
+    if (!queue.some((k) => introCopy(k)?.boss)) showWeather(state);
+    prune(state);
+    while (!disposed && !current && queue.length) show(queue.shift()!, state);
   };
   return {
     check(state) {
       if (disposed) return;
+      last = state;
       for (const kind of introsDue(state, known)) {
         known.add(kind);
         queue.push(kind);
       }
-      if (!current && turnOf(state) !== shownFor) showNext(state);
+      if (current) return;
+      if (turnOf(state) !== shownFor) showNext(state);
+      else showWeather(state);
     },
     open: () => current !== null,
     pending: () => [...queue],

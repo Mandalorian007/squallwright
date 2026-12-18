@@ -146,7 +146,7 @@ describe('intro cards (refine2 #5, #6)', () => {
     b.dispose();
   });
 
-  it('gives each weather a one-line first card, after the Drowned', () => {
+  it('gives each weather a one-line first card, after a boss and before the Drowned', () => {
     for (const w of ['rain', 'gust', 'frost', 'squall', 'fog', 'calm']) {
       const c = introCopy(`weather:${w}`)!;
       expect(c.kicker).toBe('New weather');
@@ -155,11 +155,59 @@ describe('intro cards (refine2 #5, #6)', () => {
     }
     expect(introCopy('weather:gust')?.name).toBe('Wind');
     const s = weathered('gust', 'wren', 'beetle', 'dredger');
-    expect(introsDue(s, new Set())).toEqual(['dredger', 'beetle', 'weather:gust']);
+    expect(introsDue(s, new Set())).toEqual(['dredger', 'weather:gust', 'beetle']);
     expect(introsDue(s, new Set(['weather:gust', 'beetle']))).toEqual(['dredger']);
     const h = showIntroCard('weather:frost')!;
     expect(h.el.dataset.weather).toBe('');
     expect(h.el.textContent).toContain('Frost');
     h.close();
+  });
+
+  it('shows the weather card on the turn the weather starts, never a turn late (critic3 #3)', () => {
+    const a = createIntros({ doc: document, store: store() });
+    const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const at = (turn: number, weather: string, ...defs: string[]) => {
+      const s = weathered(weather, ...defs);
+      (s.battle as unknown as { turn: number }).turn = turn;
+      return s;
+    };
+    // A boss takes the turn's slot; the rain card follows it as soon as it closes.
+    a.check(at(1, 'rain', 'wren', 'dredger', 'beetle'));
+    expect(card()?.dataset.kind).toBe('dredger');
+    card()!.click();
+    expect(card()?.dataset.kind).toBe('weather:rain');
+    card()!.click();
+    expect(card()).toBeNull();
+    // The beetle waits; the next turn's new weather still shows on its own turn.
+    a.check(at(2, 'gust', 'wren', 'dredger', 'beetle'));
+    expect(card()?.dataset.kind).toBe('weather:gust');
+    card()!.click();
+    expect(card()).toBeNull();
+    a.check(at(3, 'gust', 'wren', 'dredger', 'beetle'));
+    expect(card()?.dataset.kind).toBe('beetle');
+    card()!.click();
+    a.dispose();
+  });
+
+  it('drops a queued weather card once that weather is gone, due again when it returns', () => {
+    const a = createIntros({ doc: document, store: store() });
+    const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const at = (turn: number, weather: string, ...defs: string[]) => {
+      const s = weathered(weather, ...defs);
+      (s.battle as unknown as { turn: number }).turn = turn;
+      return s;
+    };
+    // Two cards in one turn queue; the boss card stays up past the weather's turn.
+    a.check(at(1, 'frost', 'anchor'));
+    expect(card()?.dataset.kind).toBe('anchor');
+    a.check(at(2, 'rain', 'anchor'));
+    card()!.click();
+    // Frost is gone: its card never shows under rain.
+    expect(card()?.dataset.kind).toBe('weather:rain');
+    card()!.click();
+    expect(a.pending()).not.toContain('weather:frost');
+    a.check(at(3, 'frost', 'anchor'));
+    expect(card()?.dataset.kind).toBe('weather:frost');
+    a.dispose();
   });
 });
