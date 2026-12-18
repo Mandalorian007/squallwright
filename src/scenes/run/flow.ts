@@ -36,7 +36,6 @@ import {
   actionWords,
   coreChoicesOf,
   lostReason,
-  MEND_MARKS,
   progressOf,
   type RegionView,
   regionsOf,
@@ -428,9 +427,12 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     heal.append(el('span', 'sw-run__healheart', '♥'));
     if (r.mended > 0) {
       heal.dataset.kind = 'healed';
+      // screens5 (uxa11y #10): say the heal brought you back to full, so "+2" beside 10/10 adds up.
       heal.append(
         el('b', '', `+${r.mended}`),
-        doc.createTextNode(` ${r.mended === 1 ? 'heart' : 'hearts'} healed`),
+        doc.createTextNode(
+          ` ${r.mended === 1 ? 'heart' : 'hearts'} healed${r.glassAfter >= r.glassMax ? ': full again!' : ''}`,
+        ),
       );
       heal.setAttribute('aria-label', `+${r.mended} hearts, now ${r.glassAfter} of ${r.glassMax}`);
     } else {
@@ -541,27 +543,18 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'heart',
       );
       b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
-    } else if (choices.heartsFull) {
-      // refine3 #9: the hearts card is always one of the four, greyed out at full hearts.
-      const b = card(
-        'mend',
-        'mend',
-        'Hearts',
-        content.text.screens.mend.title,
-        `+${MEND_MARKS} hearts. Your hearts are full.`,
-        'heart',
-      );
-      b.disabled = true;
-      b.append(el('span', 'sw-run__tag', 'Full'));
     }
+    // screens5 (uxa11y #10/#29): at full hearts there is no heal card; a greyed "Full" card was a
+    // choice that was never a choice. The cards share one row in landscape, however many there are.
+    shop.style.setProperty('--sw-cards', String(shop.querySelectorAll('.sw-run__pick').length));
     const chosen = pickedCore ? pickable.get(pickedCore) : undefined;
-    const label = !chosen
-      ? 'Choose one'
-      : pickedCore === 'mend'
-        ? 'Mend'
+    // screens5 (uxa11y #7): no greyed "Choose one" button before a pick; the foot says what to do
+    // and the gold button appears once a card is picked.
+    const label =
+      pickedCore === 'mend'
+        ? 'Heal'
         : `Take ${content.upgrades[pickedCore as UpgradeId]?.name ?? ''}`;
-    const go = lamp(label, () => chosen && dispatch(chosen), 'run-take');
-    go.disabled = !chosen;
+    const go = chosen ? [lamp(label, () => dispatch(chosen), 'run-take')] : [];
     // What the lamp button will do, in words, before it is pressed; and what keeping means.
     const later = regionsOf(content, run, []).some((r) => !r.done && !r.last);
     // critic3 #10: no "Keep the core" when the foot says spend it (only the Bay is left).
@@ -579,7 +572,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     } else if (!choices.skip && later) hint = 'Tap a card to pick it.';
     else if (later) hint = 'Tap a card to pick it, or save your pick for after the next boss.';
     else hint = 'Tap a card to pick it. Only the Bay is left, so pick one now.';
-    return [shop, foot(hint, ...others(choices.other), ...keep, go)];
+    return [shop, foot(hint, ...others(choices.other), ...keep, ...go)];
   };
 
   /** The stars the battle just won earned (the run's mark for it), or null. */
@@ -707,7 +700,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     center.append(dl);
     const buttons: HTMLElement[] = [];
     if (deps.onQuit) {
-      const q = button('sw-run__ghost', 'Title', () => deps.onQuit?.());
+      const q = button('sw-run__ghost', 'Back to title', () => deps.onQuit?.());
       q.dataset.testid = 'run-quit';
       buttons.push(q);
     }

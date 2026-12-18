@@ -98,9 +98,7 @@ export function offeredUpgrades(c: Content, run: RunState): UpgradeId[] {
       firsts.push(u);
     }
   }
-  return [...firsts, ...rest]
-    .slice(0, UPGRADE_OFFER)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return [...firsts, ...rest].slice(0, UPGRADE_OFFER).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 function startRunBattle(c: Content, run: RunState): BattleState {

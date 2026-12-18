@@ -627,6 +627,84 @@ const CARNIVAL_RUN = `
 }
 `;
 
+/**
+ * screens5 (critic4 #11, #12, #14; uxa11y #7, #8, #20, #26, #27, #30): the carnival sky gets a sun
+ * glow and soft clouds; the reward and run-end buttons sit centred under their panel; the upgrade
+ * cards share one even row in landscape; the run-end stats sit evenly; the confetti falls behind
+ * the words.
+ */
+const SCREENS5 = `
+.sw-run {
+  background:
+    radial-gradient(60% 34% at 50% 0%, rgba(255, 200, 61, 0.30), rgba(255, 200, 61, 0) 70%),
+    radial-gradient(38% 10% at 14% 22%, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(30% 8% at 84% 40%, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(44% 9% at 26% 70%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(120% 40% at 50% 112%, rgba(255, 140, 90, 0.38), rgba(255, 140, 90, 0) 70%),
+    linear-gradient(180deg, #2b3f7a 0%, #3c5296 48%, #5a6fb8 100%);
+}
+.sw-run > .sw-party[data-behind] { position: absolute; z-index: 0; }
+.sw-run > :not(.sw-party) { position: relative; z-index: 1; }
+/* The map's weather: icon chips with names, then one plain line. */
+.sw-run .sw-run__deck .sw-run__card { display: inline-flex; align-items: center; gap: 6px; width: auto;
+  min-width: 0; padding: 4px 12px 4px 8px; }
+.sw-run .sw-run__deck .sw-run__card .sw-glyph { width: 22px; height: 22px; }
+.sw-run .sw-run__deck .sw-run__cname { font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; }
+.sw-run__card[data-most] { box-shadow: inset 0 0 0 2px #ffc83d, 0 3px 0 #141a2e; }
+.sw-run__decknote { margin: 0; font-size: clamp(13px, 2.6vmin, 16px); line-height: 1.3; color: #dfe6fb; }
+@media (orientation: landscape) and (max-height: 400px) {
+  .sw-run .sw-run__deck .sw-run__card { padding: 2px 10px 2px 6px; }
+  .sw-run .sw-run__deck .sw-run__card .sw-glyph { width: 18px; height: 18px; }
+  .sw-run .sw-run__deck .sw-run__cname { font-size: 13px; }
+  .sw-run__decknote { font-size: 12px; line-height: 1.2; }
+}
+/* Upgrade cards: the hero's name is readable, and the cards fill one row however many there are. */
+.sw-run .sw-run__who { font-size: clamp(12px, 2.2vmin, 14px); font-weight: 700; color: #dfe6fb; }
+.sw-run__shop, .sw-run__shop[data-mend] { grid-template-columns: repeat(var(--sw-cards, 3), minmax(0, 1fr)); }
+.sw-run__pick[data-kind='mend'] { grid-column: auto; grid-row: auto; }
+.sw-run .sw-run__shop { grid-template-rows: auto auto; align-content: center; }
+.sw-run .sw-run__pick { min-height: clamp(120px, 30vh, 220px); }
+/* The run's stars: one group per battle, never one lonely group on its own line. */
+.sw-stars-sum__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px;
+  margin: 6px auto 0; max-width: 100%; letter-spacing: 1px; }
+.sw-stars-sum__group { white-space: nowrap; font-size: 17px; }
+@media (max-width: 560px) {
+  .sw-stars-sum__row[data-count='7'], .sw-stars-sum__row[data-count='8'] { max-width: 290px; }
+  .sw-stars-sum__group { font-size: 16px; }
+}
+/* The run's totals: centred rows, so an odd count never leaves one alone in a column. */
+.sw-run .sw-run__totals { display: flex; flex-wrap: wrap; justify-content: center;
+  gap: clamp(6px, 1.6vmin, 12px) clamp(14px, 4vmin, 34px); max-width: 520px; }
+.sw-run .sw-run__total { flex: 0 0 auto; min-width: 84px; }
+/* Reward and run end: the buttons sit centred under the panel, not far off at the bottom right. */
+.sw-run[data-screen='reward'] .sw-run__foot, .sw-run[data-screen='won'] .sw-run__foot,
+.sw-run[data-screen='lost'] .sw-run__foot { justify-content: center; flex-wrap: wrap; }
+.sw-run[data-screen='reward'] .sw-run__next, .sw-run[data-screen='won'] .sw-run__next,
+.sw-run[data-screen='lost'] .sw-run__next { flex-basis: 100%; text-align: center; }
+.sw-run[data-screen='reward'] .sw-run__center--win { padding-bottom: 0; }
+/* uxa11y #24: the run end's Discord line reads in white, with a friendly button beside it. */
+.sw-run .sw-disc-end { justify-content: center; }
+.sw-run .sw-disc-end__text { color: #dfe6fb; }
+.sw-run .sw-disc-end__link { color: #fff; background: linear-gradient(180deg, #5865f2, #4752c4);
+  border: 3px solid #141a2e; border-radius: 12px; box-shadow: 0 3px 0 #141a2e; text-shadow: 0 2px 0 #141a2e; }
+/* uxa11y #30, #8: the buttons dock under the panel; the space left over sits above and below the
+   pair, not between them. */
+.sw-run[data-screen='reward'], .sw-run[data-screen='won'], .sw-run[data-screen='lost'] {
+  grid-template-rows: auto minmax(min-content, 1fr) auto minmax(0, 0.6fr); align-content: start; }
+.sw-run[data-screen='reward'] .sw-run__center, .sw-run[data-screen='won'] .sw-run__center,
+.sw-run[data-screen='lost'] .sw-run__center { justify-content: safe flex-end; min-height: min-content; }
+.sw-run__strip { align-self: start; align-content: flex-start; }
+@media (orientation: portrait) {
+  /* Every screen's foot: the hint, the quiet buttons sharing a row, then the gold one, full width. */
+  .sw-run__foot { justify-content: center; width: 100%; max-width: 480px; justify-self: center; }
+  .sw-run__next { text-align: center; }
+  .sw-run__foot > .sw-run__ghost { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; }
+  .sw-run__foot > .sw-btn { flex: 1 1 100%; min-width: 0; }
+  .sw-run__shop, .sw-run__shop[data-mend] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .sw-run .sw-run__pick { min-height: 0; }
+}
+`;
+
 const STYLE_ID = 'sw-run-style';
 
 /** The run screens' sheet, once per document. */
@@ -634,7 +712,7 @@ export function ensureRunStyles(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) return;
   const style = doc.createElement('style');
   style.id = STYLE_ID;
-  style.textContent = CSS + CARNIVAL_RUN;
+  style.textContent = CSS + CARNIVAL_RUN + SCREENS5;
   doc.head.append(style);
   ensureCarnivalShell(doc);
 }
