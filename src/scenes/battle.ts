@@ -207,6 +207,10 @@ const DROWNED_PACE = 1.4;
 const WIN_HOLD_S = 1.8;
 /** refine3 #7: the weather-change ribbon waits this long after the settle (the turn ribbon's sweep). */
 const WEATHER_RIBBON_DELAY_S = 0.9;
+/** teach5 (critic4 #10): a new turn's intro card waits this long, for the turn ribbon's sweep. */
+const INTRO_AFTER_SWEEP_S = 0.9;
+/** The tutorial's hands-on cues: an intro card waits while one of them is up (refine2). */
+const HANDS_ON: ReadonlySet<string> = new Set(['select', 'move', 'ability']);
 
 /** The scene's marker fills the stage and takes no input (the HUD owns every panel, D-021). */
 const STYLE = `
@@ -436,6 +440,12 @@ export function createBattleScene(
   /** Seconds until the weather-change ribbon plays (after the turn's own ribbon); 0 when none. */
   let weatherRibbonIn = 0;
   let weatherRibbonKind: WeatherKind | null = null;
+  /**
+   * teach5 (critic4 #10): a new turn's intro cards wait out its "Your turn" sweep, so a card never
+   * slides up under a ribbon still crossing the screen. Seconds left; the turn it waits for.
+   */
+  let introsIn = 0;
+  let introsTurn: number | null = null;
   let paused = false;
   let ended = false;
   /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
@@ -853,14 +863,39 @@ export function createBattleScene(
 
   /**
    * Intro cards for new Drowned, bosses and weather (words5, refine3 #7). The battle the tutorial
-   * teaches holds them until its cues are done (refine2: a card over the first cues buried the
+   * teaches holds them through its hands-on cues (refine2: a card over the first cues buried the
    * lesson), then shows them there, so a kind is introduced the first time it is on the board
-   * (critic2: the beetle card came one battle late). Turn 3 with the line free also counts, for a
-   * cue whose moment never comes. One card per player turn, never two at once (intros.check).
+   * (critic2, harden5 #2: the beetle card came one battle late). Turn 3 also counts, for a cue
+   * whose moment never comes. One card per player turn, the most urgent first (intros.check).
    */
   function checkIntros(s: GameState) {
-    if (taught && tutorial && !tutorial.taught && (cue || (s.battle?.turn ?? 0) < 3)) return;
-    intros?.check(s);
+    if (!intros) return;
+    const phase = s.battle?.phase;
+    // uxa11y #1 (P0): won or lost, no card is due; one up or queued goes, never over the result.
+    if (phase === 'won' || phase === 'lost') {
+      introsIn = 0;
+      intros.flush();
+      return;
+    }
+    // teach5 (critic4 #2): the taught battle holds its cards only through the hands-on lessons
+    // (pick, move, act). Once the player has acted, the weather's card shows on that same turn,
+    // before End turn sets the weather off, never a battle late.
+    if (taught && tutorial && !tutorial.taught && cue && HANDS_ON.has(cue.id)) {
+      if ((s.battle?.turn ?? 0) < 3) return;
+    }
+    const turn = s.battle?.turn ?? null;
+    if (turn !== introsTurn) {
+      introsTurn = turn;
+      introsIn = INTRO_AFTER_SWEEP_S;
+    }
+    if (introsIn > 0) return;
+    intros.check(s);
+    // The weather's own card names it: the "Now: <weather>" ribbon would only cover the card.
+    const k = intros.current();
+    if (k && weatherRibbonKind && k === `weather:${weatherRibbonKind}`) {
+      weatherRibbonKind = null;
+      weatherRibbonIn = 0;
+    }
   }
 
   // ---- taps and gestures ----------------------------------------------------------------------
@@ -1243,6 +1278,7 @@ export function createBattleScene(
   function battleOver(s: GameState) {
     if (ended) return;
     ended = true;
+    checkIntros(s);
     // D-032 (juice): confetti and one ping per star on a win; a soft rain on a loss. The run's
     // last battle leaves its win to the run-won screen next, which has its own confetti and
     // sting (run/flow.ts), so the climax plays once.
@@ -1527,6 +1563,8 @@ export function createBattleScene(
       lastWeather = startState.battle?.almanac.current?.kind ?? null;
       weatherRibbonIn = 0;
       weatherRibbonKind = null;
+      introsIn = 0;
+      introsTurn = null;
       if (!opts.bot && !situation) {
         const it = createIntros({ doc, host: ctx.ui.layers.panels });
         intros = it;
@@ -1563,11 +1601,23 @@ export function createBattleScene(
         for (const l of [render, fx, ui, audio]) l.update(dt);
         edgeTick();
         if (hintStepTwo) stepTwo();
+        if (introsIn > 0) {
+          introsIn -= dt;
+          if (introsIn <= 0) {
+            introsIn = 0;
+            const s = state();
+            if (!queue.busy && s.battle?.phase === 'player') checkIntros(s);
+          }
+        }
         if (weatherRibbonIn > 0) {
           weatherRibbonIn -= dt;
           if (weatherRibbonIn <= 0 && weatherRibbonKind) {
-            ribbon(weatherRibbonText(weatherRibbonKind), 'gold');
-            weatherRibbonKind = null;
+            // A card is up (a boss's, say): the ribbon waits for it, never sweeps under it.
+            if (intros?.open()) weatherRibbonIn = 0.25;
+            else {
+              ribbon(weatherRibbonText(weatherRibbonKind), 'gold');
+              weatherRibbonKind = null;
+            }
           }
         }
         if (winHold > 0 && !queue.busy) {

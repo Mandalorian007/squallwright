@@ -324,7 +324,7 @@ export function weatherEffect(
       return 'The striped tiles get wet. Wet ground carries lightning.';
     case 'gust': {
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
-      const base = `The wind blows everything on the striped tiles one tile${dir}${hasIce(b) ? ', and keeps sliding on ice' : ''}. Heavy ones hold.`;
+      const base = `Everything on the stripes slides 1 tile${dir}${hasIce(b) ? ', further on ice' : ''}. Heavy ones hold.`;
       const now = b ? gustNow(b, forecast, 4) : null;
       return now ? `${base} This turn: ${now}` : base;
     }
