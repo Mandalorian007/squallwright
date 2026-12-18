@@ -965,6 +965,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   });
 
   // ---- End turn ----
+  /** How long SKIP ignores presses after End turn is committed or playback starts. */
+  const SKIP_GUARD_MS = 600;
+  const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  let busySince = Number.NEGATIVE_INFINITY;
+  let committedAt = Number.NEGATIVE_INFINITY;
+  let endDownAt = Number.NEGATIVE_INFINITY;
   const endWord = h('span', {}, 'End turn');
   const endSub = h('span', { class: 'sw-end__sub' });
   // Read aloud, the word and the line under it are two phrases ("End turn, 1 house hit"), never
@@ -986,7 +992,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   endBtn.addEventListener('pointerleave', (e) => {
     if (e.pointerType === 'mouse' && !armed) raiseEndHover(false);
   });
-  endBtn.addEventListener('click', () => onEnd());
+  // A SKIP press counts only from a tap that began on SKIP, well after the turn was committed
+  // (harden-polish5 P1: a double tap on Confirm landed on SKIP and cut the Drowned's turn from 4 s
+  // to 1 s, hearts lost unseen). A keyboard press (no pointer) needs only the wait.
+  endBtn.addEventListener('pointerdown', () => {
+    endDownAt = now();
+  });
+  endBtn.addEventListener('click', (e) => onEnd(e.detail === 0));
 
   // ---- Readout / help line ----
   const readLead = h('span', { class: 'sw-read__lead' });
@@ -1536,20 +1548,27 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     render();
   }
 
-  function onEnd(): void {
+  function commitEnd(): void {
+    committedAt = now();
+    emit({ kind: 'endTurn' });
+  }
+
+  function onEnd(keyboard = false): void {
     if (busy) {
-      emit({ kind: 'skip' });
+      const t = now();
+      const fresh = keyboard || endDownAt >= busySince;
+      if (fresh && t - Math.max(busySince, committedAt) >= SKIP_GUARD_MS) emit({ kind: 'skip' });
       return;
     }
     if (!canEnd()) return;
     if (deploying()) {
-      emit({ kind: 'endTurn' });
+      commitEnd();
       return;
     }
     if (armed) {
       armed = false;
       raiseEndHover(false);
-      emit({ kind: 'endTurn' });
+      commitEnd();
       render();
       return;
     }
@@ -1557,19 +1576,19 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // turn needs no "can still act" confirm (squad8).
     if (noDrowned()) {
       raiseEndHover(false);
-      emit({ kind: 'endTurn' });
+      commitEnd();
       return;
     }
     // Every wright is done (rime1): there is nothing left to waste, and the forecast already
     // sits on or under the button, so a Confirm would only be an extra tap every turn.
     if (idleWrights() === 0) {
       raiseEndHover(false);
-      emit({ kind: 'endTurn' });
+      commitEnd();
       return;
     }
     if (lastPointer === 'mouse' && forecast && !forecast.warn) {
       raiseEndHover(false);
-      emit({ kind: 'endTurn' });
+      commitEnd();
       return;
     }
     armed = true;
@@ -2704,6 +2723,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     },
     setBusy(on) {
       if (on) wake();
+      if (on && !busy) busySince = now();
       busy = on;
       if (on) {
         ctlNote = null;

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import type { SwCtx } from '../game/engine';
 import { PALETTE } from '../game/palette';
@@ -83,6 +83,43 @@ describe('HUD', () => {
     expect(intents.map((i) => i.kind)).toEqual(['hoverEndTurn']);
     end?.click();
     expect(intents.map((i) => i.kind)).toContain('endTurn');
+  });
+
+  it('a double tap on Confirm never skips the Drowned turn (harden-polish5 P1)', () => {
+    let t = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    try {
+      const end = q<HTMLButtonElement>('button.sw-end__btn');
+      const tap = () => {
+        end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+        end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      };
+      // End turn, then Confirm: the turn is committed and playback starts.
+      tap();
+      t += 120;
+      tap();
+      expect(intents.map((i) => i.kind)).toContain('endTurn');
+      hud.setBusy(true);
+      // A third tap 150 ms on lands on SKIP: ignored.
+      t += 150;
+      tap();
+      // A pointer that went down before SKIP showed, released later: ignored too.
+      t += 100;
+      hud.setBusy(false);
+      hud.setBusy(true);
+      end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+      t += 800;
+      hud.setBusy(false);
+      hud.setBusy(true);
+      t += 700;
+      end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      expect(intents.map((i) => i.kind)).not.toContain('skip');
+      // A fresh, deliberate tap once the turn is well under way: skips.
+      tap();
+      expect(intents.map((i) => i.kind)).toContain('skip');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('End turn is named for what it does when it reads Confirm or Skip', () => {
@@ -373,7 +410,7 @@ describe('HUD', () => {
     expect(byText('1×')).toBeTruthy();
     byText('Resume')?.click();
     root.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
-    byText('Quit to title')?.click();
+    byText('Back to title')?.click();
     expect(extras.map((e) => e.kind)).toContain('quit');
   });
 
