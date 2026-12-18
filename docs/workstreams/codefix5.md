@@ -36,8 +36,8 @@ Branch `ws/codefix5`, from `ws/codereview`. Source: `docs/research/codereview-po
   fallback beside it. No e2e touched the Hint button before; a first attempt at fix 2 (skip the
   HUD button in the binding only) broke the button in the browser while the unit test passed.
 
-## Gaps
+## Checked
 
-- The "Try again" retry slot (`src/game/retry.ts`) can hold a battle start saved by the old build
-  (glass of 7). It is not migrated; a loss in that one battle retries at the old hearts. The next
-  battle's start replaces it.
+- The "Try again" slot (`src/game/retry.ts`) needs no migration: its `start` field came in with
+  the casual redesign itself (447af68), so no pre-casual save holds a start with the old glass.
+  The first enter after loading keeps the migrated state as the start.
