@@ -112,9 +112,13 @@ function measure(page: Page, lit: readonly C[]) {
 }
 
 const VIEWPORTS = [
-  { name: '844x390', width: 844, height: 390, minW: 72, minH: 36.5 },
+  // board6 (polish wave 5) gave the landscape bottom blocks 10 px off the edge and the board 8 px
+  // off the bottom (critic5 #4), which cost under a pixel of tile width: 71.4 at 844×390 and
+  // 79.7 at 932×430 (and about 0.3 px of height). The floors follow, under a px down; board5
+  // keeps its own 71 floor.
+  { name: '844x390', width: 844, height: 390, minW: 71, minH: 36 },
   { name: '667x375', width: 667, height: 375, minW: 56, minH: 38.5 },
-  { name: '932x430', width: 932, height: 430, minW: 80, minH: 39.5 },
+  { name: '932x430', width: 932, height: 430, minW: 79, minH: 39 },
   // Portrait, rough5 (polish wave 5): the whole board fits the width, no crop (board5's floors).
   { name: '390x844', width: 390, height: 844, minW: 47, minH: 43.5 },
   { name: '360x780', width: 360, height: 780, minW: 43, minH: 40 },
