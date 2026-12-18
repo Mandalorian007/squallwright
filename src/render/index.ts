@@ -800,6 +800,42 @@ export function createRender(ctx: SwCtx): BoardView {
     }
   };
 
+  /**
+   * Refine3 #3 (overlay3): a see-through copy of the hinted wright on the tile her move ends on,
+   * so "move to the glow" shows the wright already standing there. A model of her kind under
+   * its own id, faded; removed when the hint goes.
+   */
+  const HINT_GHOST = 'hint-ghost';
+  const HINT_GHOST_ALPHA = 0.45;
+  let hintGhostKind: ModelKind | null = null;
+  const placeHintGhost = (): void => {
+    const h = overlays.hint;
+    const u = h?.move ? model.unitById(h.unit) : null;
+    const kind = u ? unitKindOf(u.def) : null;
+    if (!h?.move || !u || !kind || !model.tile(h.move.x, h.move.y)) {
+      if (hintGhostKind) units.remove(HINT_GHOST);
+      hintGhostKind = null;
+      return;
+    }
+    if (hintGhostKind !== kind) {
+      if (hintGhostKind) units.remove(HINT_GHOST);
+      units.add(HINT_GHOST, kind);
+      hintGhostKind = kind;
+    }
+    const t = model.tile(h.move.x, h.move.y)!;
+    // Facing the way she walks, so the copy reads as "she goes here".
+    const yaw = Math.atan2(-(h.move.y - u.y), h.move.x - u.x);
+    units.place(
+      HINT_GHOST,
+      space.wx(h.move.x) + (u.size - 1) / 2,
+      standOf(t.kind),
+      space.wz(h.move.y) + (u.size - 1) / 2,
+      yaw + Math.PI / 2,
+    );
+    units.setStatus(HINT_GHOST, { frozen: false, mired: false, charge: 0, wounded: false });
+    units.setFade(HINT_GHOST, HINT_GHOST_ALPHA);
+  };
+
   const drawFlashes = (): void => {
     for (let y = 0; y < model.h; y++) {
       for (let x = 0; x < model.w; x++) {
@@ -940,6 +976,7 @@ export function createRender(ctx: SwCtx): BoardView {
         drawUnits();
         lightUnits();
         if (see < 0.5) units.render(frame);
+        health.threatened = overlays.threatUnits;
         health.frame(model.units, plateRect, see >= 0.5);
         juice.frame();
         boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5);
@@ -960,6 +997,7 @@ export function createRender(ctx: SwCtx): BoardView {
       // The picked wright hops (juice lane).
       if (sel && sel.unit !== health.picked) playback.hop(sel.unit);
       health.picked = sel ? sel.unit : null;
+      health.targetTiles = sel && sel.targets.length > 0 ? sel.targets : null;
     },
 
     hover(tile): void {
@@ -988,6 +1026,17 @@ export function createRender(ctx: SwCtx): BoardView {
           if (u.side === 'wright' && !ready.includes(u.id)) next.add(u.id);
       }
       spent = next;
+    },
+
+    showHint(h): void {
+      overlays.hint = h
+        ? {
+            unit: h.unit,
+            move: h.move ? { x: h.move.x, y: h.move.y } : null,
+            target: h.target ? { x: h.target.x, y: h.target.y } : null,
+          }
+        : null;
+      placeHintGhost();
     },
 
     highlight(tiles, unit): void {

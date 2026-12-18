@@ -269,8 +269,27 @@ export interface Selection {
   crowded?: readonly Coord[];
 }
 
+/**
+ * Refine3 #3 (critic2: "the glow" was hard to find): the Hint's step as the board draws it. The
+ * wright, the tile a move ends on (a see-through copy of the wright stands there, index.ts) and
+ * the ability's target, if any. While it shows, every other lit tile goes dim.
+ */
+export interface HintMarks {
+  unit: string;
+  /** Where the hinted move ends; null for an ability from where the wright stands. */
+  move: Coord | null;
+  /** The ability's target tile (the step's, or the follow-up after the move); null: none. */
+  target: Coord | null;
+}
+
+/** How dim the lit tiles a hint does not point at draw. */
+const HINT_DIM = 0.3;
+
 export class Overlays {
   hoverTile: Coord | null = null;
+  /** Refine3 #3: the Hint's step (ghost, thick arrow, other lit tiles dim); null when none. */
+  hint: HintMarks | null = null;
+  private readonly hintC: [number, number, number, number] = [0, 0, 0, 1];
   /** The last board tap's flash (input3: no silent taps). `flashAt` < 0: start on next draw. */
   private flashX = 0;
   private flashY = 0;
@@ -298,6 +317,8 @@ export class Overlays {
   private sinkGone = false;
   /** The preview's outcome badges (Kills, Saves house, Hits house!, Hurts ...). */
   private outcomes: BoardBadge[] = [];
+  /** Units with a threat diamond on their tile this frame: their plates carry no tag (refine3 #5). */
+  readonly threatUnits = new Set<string>();
   /** Every DOM badge for this frame: threat diamonds, then the preview's outcomes. */
   readonly badgesOut: BoardBadge[] = [];
   /** Names for the "Hurts <wright>" badge; the render layer may set real ones. */
@@ -452,6 +473,7 @@ export class Overlays {
     this.readyRings(d, time);
     this.selection(d);
     this.preview(d, time);
+    this.hintMarks(d, time);
     const h = this.hoverTile;
     if (h && this.model.tile(h.x, h.y)) {
       if (this.isTarget(h.x, h.y)) {
@@ -764,6 +786,7 @@ export class Overlays {
   private collectBadges(): void {
     const out = this.badgesOut;
     out.length = 0;
+    this.threatUnits.clear();
     const m = this.model;
     for (let y = 0; y < m.h; y++) {
       for (let x = 0; x < m.w; x++) {
@@ -778,6 +801,7 @@ export class Overlays {
         // beetle was buried under its plate and a diamond), so the unit and the number both read.
         const v = m.unitAt(x, y);
         if (v && !v.gone) {
+          this.threatUnits.add(v.id);
           const k = 0.36 * v.size;
           out.push({
             kind: 'threat',
@@ -791,19 +815,22 @@ export class Overlays {
         } else out.push({ kind: 'threat', x, y, n, lift: 0.05 });
       }
     }
-    // Spawn marks say what they are (critic-casual #1): "Next turn" on the marked tile itself,
-    // which is empty, so the label covers no unit.
+    // Spawn marks say what they are (critic-casual #1): "Next turn" painted on the marked tile's
+    // floor (refine3 #5), and only while it is empty: a unit standing there keeps the mark, but
+    // no words over it (critic2: a NEXT TURN pill sat on a hero).
     if (!this.previewWins) {
       const sp = m.spawns;
       for (let k = 0; k < sp.length; k++) {
         const mk = sp[k]!;
         if (mk.hidden) continue;
+        const on = m.unitAt(mk.x, mk.y);
+        if (on && !on.gone) continue;
         out.push({
           kind: 'spawn',
           x: mk.x,
           y: mk.y,
           text: 'Next turn',
-          lift: 0.05,
+          lift: 0.02,
         });
       }
     }
@@ -1254,6 +1281,16 @@ export class Overlays {
   //    Move range: an unlit bone wash and a whole bone frame on a dark keyline. Ability range: charge
   //    hairlines over a faint charge fill. Only one shows at a time; the selected wright's tile
   //    is always marked, with a bone ring under its feet.
+  /** Refine3 #3: a lit tile the hint does not point at draws dim while the hint shows. */
+  private hintDim(d: Drawer, x: number, y: number): void {
+    const h = this.hint;
+    if (!h || this.sel?.unit !== h.unit) return;
+    const on =
+      (h.move && h.move.x === x && h.move.y === y) ||
+      (h.target && h.target.x === x && h.target.y === y);
+    d.dim = on ? 1 : HINT_DIM;
+  }
+
   private selection(d: Drawer): void {
     const s = this.sel;
     if (!s) return;
@@ -1261,6 +1298,7 @@ export class Overlays {
     if (!aiming) {
       for (let i = 0; i < s.reach.length; i++) {
         const p = s.reach[i]!;
+        this.hintDim(d, p.x, p.y);
         // A tile that would hide one wright behind another (polish1): a hairline, no wash, so it
         // reads as "possible, not advised" beside the lit tiles.
         if (this.isCrowded(p.x, p.y)) {
@@ -1271,19 +1309,23 @@ export class Overlays {
         this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.9, 0.002);
         this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.84, 0.003);
       }
+      d.dim = 1;
     }
     // The rest of the ability's lines, dim (rime1): a line with nothing in it still shows its
     // reach, so a new player sees the ability works and the line is simply empty.
     const hero = AIM_HERO[s.unit];
     const lane = s.lane;
     if (lane) {
+      if (this.hint && this.hint.unit === s.unit) d.dim = HINT_DIM;
       for (let i = 0; i < lane.length; i++) {
         const p = lane[i]!;
         this.flat(d, 'brackets', p.x, p.y, hero ? hero[2] : C.aimLane, 0, 0.74, 0.002);
       }
+      d.dim = 1;
     }
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
+      this.hintDim(d, p.x, p.y);
       if (hero) {
         // Refine2: a solid wash and corner brackets in the hero's colour, readable at a glance.
         this.flat(d, 'quad', p.x, p.y, hero[0], 0, 0.92);
@@ -1296,6 +1338,7 @@ export class Overlays {
       // are corners, so the two differ by hue and by shape. Nothing here blooms.
       this.flat(d, 'brackets', p.x, p.y, C.aimMark, 0, 0.86, 0.003);
     }
+    d.dim = 1;
     this.targetRings(d, s.targets);
     const u = this.model.byId.get(s.unit);
     if (u && !u.gone) {
@@ -1323,6 +1366,87 @@ export class Overlays {
       );
       d.mesh(a.ring, a.mark, wx, y + 0.01, wz, sz * 1.15, 1, sz * 1.15, 0, C.selRing, 1, 0, false);
     }
+  }
+
+  /**
+   * Refine3 #3: the Hint's step at a glance. A thick arrow in the wright's colour runs from her
+   * tile to where the move ends (or, for an ability from where she stands, to its target), drawn
+   * over everything with a dark edge, and a breathing ring marks the end tile. The see-through
+   * copy of the wright on that tile is a unit model (index.ts `showHint`).
+   */
+  private hintMarks(d: Drawer, time: number): void {
+    const h = this.hint;
+    if (!h) return;
+    const u = this.model.unitById(h.unit);
+    if (!u || u.gone) return;
+    const ux = Math.round(u.x);
+    const uy = Math.round(u.y);
+    const end = h.move ?? h.target;
+    if (!end || !this.model.tile(end.x, end.y)) return;
+    const base = READY[h.unit] ?? READY_DEFAULT;
+    const c = this.hintC;
+    const breathe = this.motion > 0 ? 0.5 + 0.5 * Math.sin(time * 4) : 0.7;
+    if (end.x !== ux || end.y !== uy) {
+      this.thickArrow(d, ux, uy, end.x, end.y, base);
+    }
+    // The end tile: a bright wash and a ring that breathes, so the eye lands there.
+    for (let j = 0; j < 3; j++) c[j] = base[j]! * (1 + 0.3 * breathe);
+    c[3] = 0.35 + 0.2 * breathe;
+    this.flat(d, 'quad', end.x, end.y, c, 0, 0.94, 0.009);
+    c[3] = 1;
+    this.flat(d, 'ring', end.x, end.y, c, 0, 1.0 + 0.12 * breathe, 0.014);
+    // After a move, a thinner arrow on to the ability's target.
+    if (h.move && h.target && (h.target.x !== h.move.x || h.target.y !== h.move.y)) {
+      this.thickArrow(d, h.move.x, h.move.y, h.target.x, h.target.y, base, 0.6);
+    }
+  }
+
+  /**
+   * A thick flat arrow from tile a to tile b in colour `c`, with a dark edge, drawn over units
+   * (no depth test). A shaft (a stretched quad) and a fixed-size head, so a long arrow keeps
+   * its head the size of a short one. `k` scales its width.
+   */
+  private thickArrow(
+    d: Drawer,
+    ax: number,
+    ay: number,
+    bx: number,
+    by: number,
+    c: Rgba,
+    k = 1,
+  ): void {
+    const a = this.a;
+    const x0 = this.space.wx(ax);
+    const z0 = this.space.wz(ay);
+    const x1 = this.space.wx(bx);
+    const z1 = this.space.wz(by);
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) return;
+    const ux = dx / len;
+    const uz = dz / len;
+    const rot = Math.atan2(-dz, dx);
+    const y = Math.max(this.topAt(ax, ay), this.topAt(bx, by), LAND_Y) + ABOVE + 0.05;
+    // From the edge of the start tile's ring to just short of the end tile's centre.
+    const s0 = 0.32;
+    const head = 0.62 * k;
+    const s1 = len - 0.12;
+    const shaft = s1 - head * 0.55 - s0;
+    const edge = C.edge;
+    const w = 0.24 * k;
+    if (shaft > 0.02) {
+      const m = s0 + shaft / 2;
+      const cx = x0 + ux * m;
+      const cz = z0 + uz * m;
+      d.mesh(a.quad, a.markTop, cx, y, cz, shaft + 0.08, 1, w + 0.08, rot, edge, 1, 0, false);
+      d.mesh(a.quad, a.markTop, cx, y + 0.002, cz, shaft, 1, w, rot, c, 1, 0, false);
+    }
+    const hm = s1 - head / 2;
+    const hx = x0 + ux * hm;
+    const hz = z0 + uz * hm;
+    d.mesh(a.arrow, a.markTop, hx, y, hz, head + 0.12, 1, k * 1.5 + 0.22, rot, edge, 1, 0, false);
+    d.mesh(a.arrow, a.markTop, hx, y + 0.002, hz, head, 1, k * 1.5, rot, c, 1, 0, false);
   }
 
   /**
@@ -1374,7 +1498,7 @@ export class Overlays {
     // landed on the unit standing behind it on screen (launch critic: Bolt's "-2" sat over Osric,
     // Draft's kill skull over Hesper), so here each unit the preview hurts or kills gets a ring
     // at its feet instead, over every model: the target reads, and its plate names the loss.
-    this.buildOutcomes(p, pos);
+    this.buildOutcomes(p);
     this.hurt.clear();
     for (const [id, h] of hp) if (h.hp < h.before) this.hurt.add(id);
     for (const id of this.dead.keys()) this.hurt.add(id);
@@ -1386,22 +1510,16 @@ export class Overlays {
   }
 
   /**
-   * D-032 outcome badges: what this preview does, in an icon and a word by the target.
-   * "Kills" by each Drowned it kills, "Hits house!" by each house it hits (or newly exposes to a
-   * Drowned), "Saves house" by each house it takes every attack off, "Hurts Osric" by a wright
-   * it hurts (bumps can). Lightning no longer hurts wrights, but a bump still can.
+   * D-032 outcome badges: what this preview does to houses, in an icon and a word. "Hits house!"
+   * by each house it hits (or newly exposes to a Drowned), "Saves house" by each house it takes
+   * every attack off. Kills and hurt wrights show on the unit's plate (refine3 #5).
    */
-  private buildOutcomes(p: Preview, pos: Map<string, Coord>): void {
+  private buildOutcomes(p: Preview): void {
     const out: BoardBadge[] = [];
     const m = this.model;
-    const side = new Map<string, string>();
-    for (const u of m.units) side.set(u.id, u.side);
-    const hurt = new Map<string, number>();
     const houses = new Set<string>();
     for (const e of p.events) {
-      if (e.type === 'damage' && side.get(e.unit) === 'wright' && e.amount > 0) {
-        hurt.set(e.unit, (hurt.get(e.unit) ?? 0) + e.amount);
-      } else if (e.type === 'houseHit') {
+      if (e.type === 'houseHit') {
         const k = `${e.at.x},${e.at.y}`;
         if (!houses.has(k)) {
           houses.add(k);
@@ -1409,19 +1527,8 @@ export class Overlays {
         }
       }
     }
-    const kills = new Map<string, BoardBadge>();
-    for (const [id, at] of this.dead) {
-      if (side.get(id) !== 'drowned') continue;
-      const k = `${at.x},${at.y}`;
-      const had = kills.get(k);
-      if (had) {
-        had.n = (had.n ?? 1) + 1;
-        continue;
-      }
-      const b: BoardBadge = { kind: 'kill', x: at.x, y: at.y, text: 'Kills', lift: 1.1 };
-      kills.set(k, b);
-      out.push(b);
-    }
+    // Refine3 #5 (one overlay per unit): a kill or a hurt wright reads on that unit's own plate
+    // (the skull, "−2"), so no chip repeats it; chips are for houses, which wear no plate.
     for (let y = 0; y < m.h; y++) {
       for (let x = 0; x < m.w; x++) {
         if (m.tile(x, y)?.kind !== 'house') continue;
@@ -1433,11 +1540,6 @@ export class Overlays {
           out.push({ kind: 'hit', x, y, text: 'Hits house!', lift: 1.3 });
         }
       }
-    }
-    for (const [id] of hurt) {
-      const at = pos.get(id);
-      if (!at) continue;
-      out.push({ kind: 'hurt', x: at.x, y: at.y, text: `Hurts ${this.wrightName(id)}`, lift: 1.3 });
     }
     // Chips hang under the tile's near corner, below the unit, so they never cover a plate or
     // a name tag over its head (critic-casual #3); the DOM layer stacks any that still meet.

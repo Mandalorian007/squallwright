@@ -177,6 +177,12 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     expect(plateTag('drowned', 'd1', 0, false, true)).toEqual({ name: null, loss: null });
   });
 
+  it('says one thing at most: a threat diamond wins, then the loss, then the name', () => {
+    expect(plateTag('wright', 'osric', 1, false, true, true)).toEqual({ name: null, loss: null });
+    expect(plateTag('wright', 'osric', 1, false, true)).toEqual({ name: null, loss: '-1' });
+    expect(plateTag('wright', 'osric', 0, false, true)).toEqual({ name: 'Osric', loss: null });
+  });
+
   it('puts "-N" and the skull inside the plate of the unit that loses them, never another', () => {
     // Each unit's head at its own point: the beetle stands just under Osric on screen, as when
     // the critic saw Bolt's "-2" over Osric.

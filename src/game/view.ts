@@ -103,6 +103,18 @@ export interface RenderLayer extends ViewLayer {
    * colour; the others dim a little. null: none (not the player's turn).
    */
   setReady?(ready: readonly UnitId[] | null): void;
+  /**
+   * Refine3 #3 (overlay3): the Hint's step on the board. A see-through copy of the wright stands
+   * on the tile the move ends on, a thick arrow runs there from her, and every other lit tile
+   * goes dim. `move` null: an ability from where she stands. null clears it.
+   */
+  showHint?(
+    hint: {
+      unit: UnitId;
+      move: { x: number; y: number } | null;
+      target: { x: number; y: number } | null;
+    } | null,
+  ): void;
 }
 
 /**

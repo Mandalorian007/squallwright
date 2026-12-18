@@ -77,6 +77,8 @@ const NUM_W = 24;
  * aria-hidden like the plate, so the plate holds no text for the layout guard to call spilled.
  */
 const TOP_H = 20;
+/** A compact boss plate's outer size (its number and one pip), CSS px. */
+const COMPACT: [number, number] = [34, 19];
 /** Clear space kept between two plates. */
 const CLEAR = 2;
 
@@ -102,16 +104,23 @@ const SKULL_MASK = `url("data:image/svg+xml,${encodeURIComponent(
   ).join('')}</svg>`,
 )}")`;
 
-/** What a plate's tag row says over a unit: its previewed loss, and a picked wright's name. */
+/**
+ * What a plate's tag row says over a unit: one thing at most (refine3 #5, one overlay per unit).
+ * A threat diamond on the unit outranks everything (the tag stays empty), then the previewed
+ * loss, then a picked wright's name.
+ */
 export function plateTag(
   side: 'wright' | 'drowned',
   id: string,
   lose: number,
   kill: boolean,
   picked: boolean,
+  threatened = false,
 ): { name: string | null; loss: 'kill' | `-${number}` | null } {
-  const name = picked && side === 'wright' ? id.charAt(0).toUpperCase() + id.slice(1) : null;
+  if (threatened) return { name: null, loss: null };
   const loss = kill ? 'kill' : lose > 0 ? (`-${lose}` as const) : null;
+  const name =
+    !loss && picked && side === 'wright' ? id.charAt(0).toUpperCase() + id.slice(1) : null;
   return { name, loss };
 }
 
@@ -141,6 +150,11 @@ const CSS = `
   padding: 0 3px; border-radius: 3px; background: ${PALETTE.outline}d9; color: ${BONE};
   font: 700 13px/15px var(--sw-font-display, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
 .sw-hp b[hidden] { display: none; }
+.sw-hp[data-compact] { grid-template-columns: auto; padding: 1px 2px; }
+.sw-hp[data-compact] i { display: none; }
+.sw-hp[data-compact] b { position: static; transform: none; margin: 0; padding: 0 2px; background: none;
+  display: flex; align-items: center; gap: 3px; }
+.sw-hp[data-compact] b::after { content: ''; width: 6px; height: 9px; border-radius: 1px; background: ${BONE}; }
 .sw-hp[data-side="wright"] { box-shadow: inset 0 -2px 0 var(--sw-w, ${BONE}); }
 .sw-hp__top { position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%);
   display: flex; gap: 3px; align-items: stretch; white-space: nowrap; }
@@ -181,6 +195,9 @@ interface Plate {
   name: HTMLElement;
   lossEl: HTMLElement;
   picked: boolean;
+  /** Refine3 #5: a boss off the spotlight shows its number only; a threatened unit no tag. */
+  compact: boolean;
+  threat: boolean;
   pips: HTMLElement[];
   typed: Typed | null;
   /** What the plate last showed: written again only when one of these changes. */
@@ -246,6 +263,27 @@ export class HealthPips {
    * at full health carries no plate, so the board reads as units, not pips.
    */
   quiet = false;
+  /**
+   * Refine3 #5: units with a threat diamond on their tile this frame (overlays.ts), whose plate
+   * then carries no tag, and the tiles the selection targets, whose units show their pips.
+   */
+  threatened: ReadonlySet<UnitId> | null = null;
+  targetTiles: readonly { x: number; y: number }[] | null = null;
+
+  /** Picked, or a Drowned on a tile the selection targets: the plate shows its pips (refine3 #5). */
+  private spotlit(u: UnitView): boolean {
+    if (u.id === this.picked) return true;
+    const t = this.targetTiles;
+    // A wright on a lit tile is not what the player aims at; a hurt one shows by its preview.
+    if (!t || u.side === 'wright') return false;
+    const ux = Math.round(u.x);
+    const uy = Math.round(u.y);
+    for (let i = 0; i < t.length; i++) {
+      const p = t[i]!;
+      if (p.x >= ux && p.x < ux + u.size && p.y >= uy && p.y < uy + u.size) return true;
+    }
+    return false;
+  }
 
   /**
    * `parent` is the overlay layer the plates live in (the layer goes in first, under the HUD).
@@ -294,18 +332,13 @@ export class HealthPips {
       n++;
       const l = this.loss.get(u.id) ?? NO_LOSS;
       let show = !tuck && u.alpha > 0.5;
-      if (
-        show &&
-        this.quiet &&
-        u.id !== this.picked &&
-        u.hp >= u.maxHp &&
-        l.lose === 0 &&
-        !l.kill &&
-        u.size < 2 &&
-        u.maxHp < 5
-      ) {
-        show = false;
-      }
+      // Refine3 #5 (critic2: five overlays on one unit): pips only on the picked unit, a unit
+      // the selection targets, and one the preview hurts. A boss keeps a small number plate.
+      const lit = this.spotlit(u) || l.lose > 0 || l.kill;
+      const boss = u.size >= 2 || u.maxHp >= 5;
+      if (show && this.quiet && !lit && !boss) show = false;
+      const compact = this.quiet && !lit && boss;
+      const threat = this.threatened?.has(u.id) ?? false;
       if (show && !this.project(u, this.scr)) show = false;
       if (show) {
         p.ax = Math.round(this.scr.px * 2) / 2;
@@ -325,9 +358,11 @@ export class HealthPips {
         p.max !== u.maxHp ||
         p.lose !== lose ||
         p.kill !== l.kill ||
-        p.picked !== (u.id === this.picked)
+        p.picked !== (u.id === this.picked) ||
+        p.compact !== compact ||
+        p.threat !== threat
       ) {
-        this.fill(p, u, lose, l.kill);
+        this.fill(p, u, lose, l.kill, compact, threat);
       }
     }
     this.place(n);
@@ -446,6 +481,8 @@ export class HealthPips {
       name,
       lossEl,
       picked: false,
+      compact: false,
+      threat: false,
       pips: [],
       typed: typedOf(el),
       id: '',
@@ -483,7 +520,14 @@ export class HealthPips {
   }
 
   /** Rewrite a plate's pips. Runs only when the unit, its health or its previewed loss change. */
-  private fill(p: Plate, u: UnitView, lose: number, kill: boolean): void {
+  private fill(
+    p: Plate,
+    u: UnitView,
+    lose: number,
+    kill: boolean,
+    compact = false,
+    threat = false,
+  ): void {
     const max = u.maxHp;
     const hp = Math.max(0, Math.min(max, u.hp));
     while (p.pips.length < max) {
@@ -508,16 +552,17 @@ export class HealthPips {
     d.max = String(max);
     d.losing = String(lose);
     // More health than one row counts: say the number beside the pips.
-    p.num.hidden = max <= ROW;
-    if (max > ROW) p.num.textContent = String(hp);
-    const [w, h] = plateSize(max);
+    flag(d, 'compact', compact);
+    p.num.hidden = max <= ROW && !compact;
+    if (max > ROW || compact) p.num.textContent = String(hp);
+    const [w, h] = compact ? COMPACT : plateSize(max);
     p.w = w;
     p.h = h;
-    p.left = max > ROW ? NUM_W : 0;
+    p.left = max > ROW && !compact ? NUM_W : 0;
     p.right = 0;
     // The tag row: the previewed loss over its own unit, and the picked wright's name.
     const picked = u.id === this.picked;
-    const tag = plateTag(u.side, u.id, lose, kill, picked);
+    const tag = plateTag(u.side, u.id, lose, kill, picked, threat);
     p.top.hidden = !tag.name && !tag.loss;
     p.name.hidden = !tag.name;
     if (tag.name) p.name.dataset.t = tag.name;
@@ -534,6 +579,8 @@ export class HealthPips {
     if (u.side === 'wright') p.el.style.setProperty('--sw-w', WRIGHT_COLOURS[u.id] ?? BONE);
     if (!p.top.hidden) p.h += TOP_H;
     p.picked = picked;
+    p.compact = compact;
+    p.threat = threat;
     p.id = u.id;
     p.hp = u.hp;
     p.max = max;
