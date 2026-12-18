@@ -315,8 +315,8 @@ ${PP} .sw-abtn:not([data-aiming]):not([data-pending]) { display: grid; grid-temp
 ${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__ico { grid-row: 1 / span 2; }
 ${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__head,
 ${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { grid-column: 2; }
-${PP} .sw-abil .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; display: block; line-height: 1.1; }
+${PP} .sw-abil .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { white-space: normal;
+  display: block; line-height: 1.05; font-size: 13px; }
 ${PP} .sw-abtn__name { font-size: 18px; }
 ${PP} .sw-abil .sw-abtn__text, ${PP} .sw-abtn__tip { font-size: 14px; }
 ${PP} .sw-abtn[data-aiming] { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
@@ -345,7 +345,34 @@ ${PP} .sw-end { height: 58px; width: 150px; }
 ${PP} .sw-end__btn { font-size: 24px; }
 ${PP} .sw-end__sub { font-size: 14px; }
 
+/* Desktop and tablet: Undo and Restart side by side, Hint on its own row under them (as landscape). */
+.tc-overlay:not([data-form-factor^="phone"]) .sw-ctl { flex-wrap: wrap; row-gap: 6px; }
+.tc-overlay:not([data-form-factor^="phone"]) .sw-ctl .sw-ctl__hint { flex-basis: 100%; }
+
+/* Narrow phones (360 px): the top bar and the hero buttons give up a little so no word is cut. */
+@media (max-width: 380px) {
+  ${PP} .tc-region[data-region="top"] { gap: 4px; }
+  ${PP} .sw-glass { width: 112px; padding: 4px 6px; }
+  ${PP} .sw-glass__marks { grid-template-columns: repeat(5, 14px); gap: 1px 2px; }
+  ${PP} .sw-glass__mark { width: 14px; height: 12px; }
+  ${PP} .sw-glass__num { font-size: 20px; }
+  ${PP} .sw-alm { padding: 2px 6px; gap: 4px; min-width: 0; }
+  ${PP} .sw-alm .sw-glyph { width: 24px; height: 24px; }
+  ${PP} .sw-alm__name { font-size: 17px; }
+  ${PP} .sw-alm__band { font-size: 13px; }
+  ${PP} .sw-units { gap: 4px; }
+  ${PP} .sw-wcard { padding-left: 3px; }
+  ${PP} .sw-wcard__face { width: 36px; height: 36px; }
+  ${PP} .sw-wcard__name { font-size: 15px; }
+}
+
 /* ================= Phone landscape: same skin, the corners stay tight ================= */
+/* Short landscape phones: the weather card keeps its name and band; the long line is a tap away. */
+@media (max-height: 420px) {
+  ${PL} .sw-alm__short, ${PL} .sw-alm__more { display: none !important; }
+  ${PL} .sw-alm { justify-content: center; }
+  ${PL} .sw-alm > .sw-label { display: none; }
+}
 ${PL} .sw-glass .sw-label { display: none; }
 ${PL} .sw-glass__row { justify-content: flex-start; gap: 4px; }
 ${PL} .sw-glass__heart { width: 18px; height: 18px; }

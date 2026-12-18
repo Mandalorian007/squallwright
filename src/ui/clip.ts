@@ -27,6 +27,28 @@ function nameOf(el: Element): string {
   return c ? `.${c.split(/\s+/).join('.')}` : el.tagName.toLowerCase();
 }
 
+/**
+ * Whether `el` still overflows with its absolutely placed descendants taken out: a badge set to
+ * overhang its button's corner (the hero card's HP, an ability's damage, D-032 skin) widens the
+ * scroll box but cuts no text.
+ */
+function overflowsInFlow(el: HTMLElement, x: boolean, y: number | null): boolean {
+  const abs = [...el.querySelectorAll<HTMLElement>('*')].filter((d) => {
+    const p = getComputedStyle(d).position;
+    return p === 'absolute' || p === 'fixed';
+  });
+  if (abs.length === 0) return true;
+  const was = abs.map((d) => d.style.display);
+  for (const d of abs) d.style.display = 'none';
+  const still =
+    (x && el.scrollWidth > el.clientWidth + 1) ||
+    (y !== null && el.scrollHeight > el.clientHeight + y);
+  abs.forEach((d, i) => {
+    d.style.display = was[i] ?? '';
+  });
+  return still;
+}
+
 /** Clipped text under `roots`, as `selector: text`. */
 export function clippedText(roots: readonly ParentNode[]): string[] {
   const out: string[] = [];
@@ -54,7 +76,11 @@ export function clippedText(roots: readonly ParentNode[]): string[] {
       const cutsY = CLIPS.has(cs.overflowY) || clamp;
       const slopY = cutsY ? SLOP_Y : Math.max(SLOP_Y, 0.5 * Number.parseFloat(cs.fontSize));
       const overY = clipY && !oneLine && el.scrollHeight > el.clientHeight + slopY;
-      if ((overX || overY) && !transparent(el)) {
+      if (
+        (overX || overY) &&
+        !transparent(el) &&
+        overflowsInFlow(el, overX, overY && !oneLine ? slopY : null)
+      ) {
         const how = CLIPS.has(overY ? cs.overflowY : cs.overflowX) || clamp ? 'clipped' : 'spills';
         const axis = overX ? 'across' : 'down';
         out.push(`${nameOf(el)}: ${how} ${axis} "${txt.slice(0, 40)}"`);

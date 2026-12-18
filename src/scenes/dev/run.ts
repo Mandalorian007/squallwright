@@ -119,12 +119,17 @@ export default function createRunDevScene(
     const win = (hits = 0) => finishBattle(ctl, { outcome: 'won', housesHit: hits });
     const cont = () => ctl.dispatch({ type: 'continue' });
     const region = (id: string) => ctl.dispatch({ type: 'chooseRegion', region: id });
-    const clearRegion = (id: string, pick: string | null) => {
+    /** Into region `id` and through its battles before the boss (D-032: their count is data). */
+    const toBoss = (id: string) => {
       region(id);
-      win(1);
-      cont();
-      win(0);
-      cont();
+      const n = content.regions[id]?.battles ?? 0;
+      for (let i = 0; i < n; i++) {
+        win(i === 0 ? 1 : 0);
+        cont();
+      }
+    };
+    const clearRegion = (id: string, pick: string | null) => {
+      toBoss(id);
       win(2);
       cont();
       const legal = ctl.legal();
@@ -150,11 +155,7 @@ export default function createRunDevScene(
       case 'bossReward':
       case 'page':
       case 'upgrade':
-        region(first);
-        win(1);
-        cont();
-        win(0);
-        cont();
+        toBoss(first);
         win(2);
         if (steps === 'upgrade') cont();
         break;
@@ -174,8 +175,10 @@ export default function createRunDevScene(
         break;
       case 'lost':
         region(first);
-        win(1);
-        cont();
+        if ((content.regions[first]?.battles ?? 0) > 0) {
+          win(1);
+          cont();
+        }
         finishBattle(ctl, { outcome: 'lost' });
         break;
     }
