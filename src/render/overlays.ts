@@ -7,6 +7,7 @@
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
 import type { Mesh } from '@thunderclap-engine/engine/render';
+import type { BoardBadge } from './overlays-dom';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
@@ -174,6 +175,17 @@ const C = {
   frost: lin(HEX.rime, 0.42),
 };
 
+/**
+ * D-032 ready glow: a soft ring in each wright's hero colour (vision "Loud hero colours"),
+ * matte so it never blooms; it breathes while the wright still has a move or an ability.
+ */
+const READY: Record<string, Rgba> = {
+  wren: matte('#ffcf33', 0.9, 0.55),
+  osric: matte('#38d39f', 0.9, 0.55),
+  hesper: matte('#5ab8ff', 0.9, 0.55),
+};
+const READY_DEFAULT: Rgba = matte(HEX.bone, 0.9, 0.5);
+
 /** Badge glyphs run ×2..×6 (assets.badges). */
 const BADGE_MAX = 6;
 /** Screen-right in world xz under the camera's yaw (the camera looks along (-1, -, -1)). */
@@ -262,6 +274,22 @@ export class Overlays {
   private readonly cueC: [number, number, number, number] = [0, 0, 0, 1];
   private readonly cueFillC: [number, number, number, number] = [0, 0, 0, 0];
   sel: Selection | null = null;
+  /** D-032: wrights with a move or an ability left (a breathing ring); null: none shown. */
+  ready: readonly string[] | null = null;
+  private readonly readyC: [number, number, number, number] = [0, 0, 0, 1];
+  /** D-032: damage the Drowned will deal per tile this frame (the threat diamonds). */
+  private threat = new Uint16Array(0);
+  /** 1 when the tile's threat is a hit with no number (a flood on a house). */
+  private threatBare = new Uint8Array(0);
+  private sinkDmg = 0;
+  /** The intent being counted belongs to a Drowned the preview kills: no diamond for it. */
+  private sinkGone = false;
+  /** The preview's outcome badges (Kills, Saves house, Hits house!, Hurts ...). */
+  private outcomes: BoardBadge[] = [];
+  /** Every DOM badge for this frame: threat diamonds, then the preview's outcomes. */
+  readonly badgesOut: BoardBadge[] = [];
+  /** Names for the "Hurts <wright>" badge; the render layer may set real ones. */
+  wrightName: (id: string) => string = (id) => id.charAt(0).toUpperCase() + id.slice(1);
   private marks: Mark[] = [];
   /** House tiles a preview hits (their windows dim in the preview). */
   previewHouses: Coord[] = [];
@@ -409,6 +437,7 @@ export class Overlays {
     this.spawns(d, time);
     d.dim = 1;
     this.intents(d, time, pulse);
+    this.readyRings(d, time);
     this.selection(d);
     this.preview(d, time);
     const h = this.hoverTile;
@@ -682,6 +711,12 @@ export class Overlays {
       this.stamp = new Uint16Array(n);
     }
     this.hits.fill(0);
+    if (this.threat.length !== n) {
+      this.threat = new Uint16Array(n);
+      this.threatBare = new Uint8Array(n);
+    }
+    this.threat.fill(0);
+    this.threatBare.fill(0);
     for (let i = 0; i < units.length; i++) {
       const u = units[i]!;
       // A conductive boss standing in water: the water's ripple runs on under it, so the
@@ -700,10 +735,51 @@ export class Overlays {
       if (u.hp <= 0 || u.pose === 'die' || u.lift < -0.1) continue;
       // One the preview kills draws its intent dim: the board shows it will not happen.
       d.dim = this.lastPreview && this.dead.has(u.id) ? Overlays.VANISH_DIM : 1;
+      this.sinkGone = d.dim < 1;
+      const it = u.intent as { damage?: number };
+      this.sinkDmg = typeof it.damage === 'number' ? it.damage : 0;
       this.intent(d, u, u.intent, time, pulse);
+      this.sinkGone = false;
       d.dim = 1;
     }
     this.badges(d);
+    this.collectBadges();
+  }
+
+  /** D-032: the DOM badges for this frame: a diamond per threatened tile, then the outcomes. */
+  private collectBadges(): void {
+    const out = this.badgesOut;
+    out.length = 0;
+    const m = this.model;
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        const i = y * m.w + x;
+        const n = this.threat[i]!;
+        if (n === 0 && this.threatBare[i] === 0) continue;
+        out.push({ kind: 'threat', x, y, n, lift: m.tile(x, y)?.kind === 'house' ? 1.0 : 0.05 });
+      }
+    }
+    for (const b of this.outcomes) out.push(b);
+  }
+
+  /** D-032 ready glow: a breathing ring in the hero's colour under each wright that can act. */
+  private readyRings(d: Drawer, time: number): void {
+    const r = this.ready;
+    if (!r || r.length === 0) return;
+    const breathe = this.motion > 0 ? 0.5 + 0.5 * Math.sin(time * 3) : 0.7;
+    for (const id of r) {
+      const u = this.model.unitById(id);
+      if (!u || u.gone) continue;
+      const x = Math.round(u.x);
+      const y = Math.round(u.y);
+      if (!this.model.tile(x, y)) continue;
+      const base = READY[id] ?? READY_DEFAULT;
+      const c = this.readyC;
+      const k = 0.75 + 0.45 * breathe;
+      for (let j = 0; j < 3; j++) c[j] = base[j]! * k;
+      c[3] = 0.55 + 0.4 * breathe;
+      this.flat(d, 'ring', x, y, c, 0, 0.78 + 0.08 * breathe, 0.01);
+    }
   }
 
   /** Count one intent's hit on (x, y): a unit's on its footprint's top-left, once per intent. */
@@ -920,6 +996,8 @@ export class Overlays {
     if (!house && !(flags & DIG)) {
       this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
     }
+    // D-032: hatching, so an attack tile reads by pattern as well as by colour (colour-blind safe).
+    if (!house && !soak) this.flat(d, 'hatch', x, y, C.sigFlat, SIG * GLOW.signal * 0.5, 0.9, 0.005);
     if (house) {
       // Self-lit at about 0.6 of a plain signal frame's light: orange, under the lamp, never white.
       const glow = (GLOW.signal * 0.6 * (0.6 + 0.4 * pulse)) / SELF_K;
@@ -1041,6 +1119,19 @@ export class Overlays {
     }
     if (flags & DIG && !this.diff.cleared(x, y)) this.waterTile(d, x, y, this.sinkTime);
     this.hitTile(d, x, y, this.sinkPulse, flags);
+    // D-032: threat by shape and number. Hatched (in hitTile) and a diamond with the damage.
+    const m = this.model;
+    const soakOnly = (flags & SOAK) !== 0 && m.tile(x, y)?.kind !== 'house';
+    if (!this.sinkGone && !soakOnly && !this.diff.cleared(x, y)) {
+      const v = m.unitAt(x, y);
+      const cx = v ? Math.round(v.x) : x;
+      const cy = v ? Math.round(v.y) : y;
+      if (cx >= 0 && cy >= 0 && cx < m.w && cy < m.h) {
+        const i = cy * m.w + cx;
+        if (this.sinkDmg > 0) this.threat[i] = Math.min(99, this.threat[i]! + this.sinkDmg);
+        else this.threatBare[i] = 1;
+      }
+    }
     // A flood hits only a house; everything else hits what stands there.
     if (!(flags & SOAK) || this.model.tile(x, y)?.kind === 'house') this.count(x, y);
   };
@@ -1191,6 +1282,7 @@ export class Overlays {
     this.diff.setPreview(p);
     this.dead.clear();
     this.previewWins = false;
+    this.outcomes = [];
     if (!p) return;
     for (const e of p.events) if (e.type === 'battleWon') this.previewWins = true;
     this.newHits();
@@ -1204,6 +1296,7 @@ export class Overlays {
     // landed on the unit standing behind it on screen (launch critic: Bolt's "-2" sat over Osric,
     // Draft's kill skull over Hesper), so here each unit the preview hurts or kills gets a ring
     // at its feet instead, over every model: the target reads, and its plate names the loss.
+    this.buildOutcomes(p, pos);
     this.hurt.clear();
     for (const [id, h] of hp) if (h.hp < h.before) this.hurt.add(id);
     for (const id of this.dead.keys()) this.hurt.add(id);
@@ -1212,6 +1305,54 @@ export class Overlays {
       if (!u || u.gone) continue;
       this.targetRing(u);
     }
+  }
+
+  /**
+   * D-032 outcome badges: what this preview does, in an icon and a word by the target.
+   * "Kills" by each Drowned it kills, "Hits house!" by each house it hits (or newly exposes to a
+   * Drowned), "Saves house" by each house it takes every attack off, "Hurts Osric" by a wright
+   * it hurts (bumps can). Lightning no longer hurts wrights, but a bump still can.
+   */
+  private buildOutcomes(p: Preview, pos: Map<string, Coord>): void {
+    const out: BoardBadge[] = [];
+    const m = this.model;
+    const side = new Map<string, string>();
+    for (const u of m.units) side.set(u.id, u.side);
+    const hurt = new Map<string, number>();
+    const houses = new Set<string>();
+    for (const e of p.events) {
+      if (e.type === 'damage' && side.get(e.unit) === 'wright' && e.amount > 0) {
+        hurt.set(e.unit, (hurt.get(e.unit) ?? 0) + e.amount);
+      } else if (e.type === 'houseHit') {
+        const k = `${e.at.x},${e.at.y}`;
+        if (!houses.has(k)) {
+          houses.add(k);
+          out.push({ kind: 'hit', x: e.at.x, y: e.at.y, text: 'Hits house!', lift: 1.3 });
+        }
+      }
+    }
+    for (const [id, at] of this.dead) {
+      if (side.get(id) !== 'drowned') continue;
+      out.push({ kind: 'kill', x: at.x, y: at.y, text: 'Kills', lift: 1.1 });
+    }
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        if (m.tile(x, y)?.kind !== 'house') continue;
+        const k = `${x},${y}`;
+        if (this.diff.cleared(x, y) && !houses.has(k)) {
+          out.push({ kind: 'save', x, y, text: 'Saves house', lift: 1.3 });
+        } else if (this.diff.added(x, y) > 0 && !houses.has(k)) {
+          houses.add(k);
+          out.push({ kind: 'hit', x, y, text: 'Hits house!', lift: 1.3 });
+        }
+      }
+    }
+    for (const [id] of hurt) {
+      const at = pos.get(id);
+      if (!at) continue;
+      out.push({ kind: 'hurt', x: at.x, y: at.y, text: `Hurts ${this.wrightName(id)}`, lift: 1.3 });
+    }
+    this.outcomes = out;
   }
 
   /** Units the current preview hurts or kills (each has a target ring; tests read it). */

@@ -667,6 +667,7 @@ export function createBattleScene(
     const live = s.battle?.phase === 'player' && !ended;
     // Who can still act, one definition for the headline, the cards and End turn (polish7).
     ui.setActive?.(live ? canStillAct(legal()) : null);
+    render.setReady?.(live ? canStillAct(legal()) : null);
     hintButton?.setEnabled(live);
     ui.setForecast(live ? controller.forecast() : null);
   }
@@ -735,6 +736,7 @@ export function createBattleScene(
       }
     }
     fastPlayback = ok.type === 'endTurn';
+    if (ok.type === 'endTurn') render.setReady?.(null);
     playSeconds = 0;
     history.push({ action: ok, events: events.length, seconds: 0 });
     lastEvents = events;
