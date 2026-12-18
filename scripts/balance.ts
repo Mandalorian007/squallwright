@@ -152,6 +152,8 @@ interface Row {
   minutes: number;
   /** Minutes of each battle, for the median. */
   each: number[];
+  /** The turn each won battle ended on, for the boss-length table (refine3 #6). */
+  wonTurns: number[];
   reasons: Record<string, number>;
 }
 
@@ -186,6 +188,7 @@ function battleRows(botOpts: Any): Row[] {
       lost2: 0,
       minutes: 0,
       each: [],
+      wonTurns: [],
       reasons: {},
     };
     for (let i = 0; i < seeds; i++) {
@@ -206,6 +209,7 @@ function battleRows(botOpts: Any): Row[] {
       if (b.phase === 'won') {
         r.won++;
         r.wonGlassLost += setup.glass - b.glass;
+        r.wonTurns.push(b.turn);
       }
       r.reasons[res.reason] = (r.reasons[res.reason] ?? 0) + 1;
       r.turns += b.turn;
@@ -234,6 +238,26 @@ for (const bot of runsOnly ? [] : bots) {
   for (const r of rows) {
     console.log(
       `| ${r.map} | ${r.kind} | ${pct(r.won)} | ${f(r.turns)} | ${f(r.actions)} | ${f(r.enemyEvents)} | ${f(r.glassLost)} | ${pct(r.lost2)} | ${f(r.wonGlassLost, r.won)} | ${f(r.minutes)} | ${median(r.each).toFixed(1)} | ${list(r.reasons)} |`,
+    );
+  }
+  console.log('');
+}
+
+// --- 1b. Boss length (refine3 #6: a novice finishes every boss in 3-5 turns) ------------------
+
+for (const bot of runsOnly ? [] : bots) {
+  const rows = (allRows[bot.name] as Row[]).filter((r) => r.kind !== 'battle');
+  if (rows.length === 0) continue;
+  console.log(`Boss length, ${bot.name} bot: the turn each win ended on (target 3-5)\n`);
+  console.log('| Map | Kind | Wins | Mean | Median | Min | Max | In 3-5 | Under 3 | Over 5 |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|');
+  for (const r of rows) {
+    const ts = r.wonTurns;
+    const n = ts.length;
+    const mean = n ? ts.reduce((a, b) => a + b, 0) / n : 0;
+    const inBand = ts.filter((t) => t >= 3 && t <= 5).length;
+    console.log(
+      `| ${r.map} | ${r.kind} | ${pct(r.won)} | ${mean.toFixed(1)} | ${median(ts)} | ${n ? Math.min(...ts) : '-'} | ${n ? Math.max(...ts) : '-'} | ${pct(inBand, n)} | ${pct(ts.filter((t) => t < 3).length, n)} | ${pct(ts.filter((t) => t > 5).length, n)} |`,
     );
   }
   console.log('');

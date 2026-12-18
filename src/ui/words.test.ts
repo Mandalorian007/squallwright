@@ -8,6 +8,7 @@ import { battleOf } from './testing';
 // The Anchor's health is content (balance2 tunes it): read it, and the health it is wounded at.
 const anchorHp = loadContent().units.anchor?.hp as number;
 const anchorWounded = Math.floor(anchorHp / 2);
+const singerHp = loadContent().units.singer?.hp as number;
 
 import {
   ABILITY_NAME,
@@ -300,7 +301,10 @@ describe('boss words', () => {
       woundedAt: null,
       text: `${anchorWounded} / ${anchorHp} health`,
     });
-    expect(healthWords(s)).toMatchObject({ woundedAt: null, text: '8 / 8 health' });
+    expect(healthWords(s)).toMatchObject({
+      woundedAt: null,
+      text: `${singerHp} / ${singerHp} health`,
+    });
     expect(isBossDef('anchor')).toBe(true);
     expect(isBossDef('wren')).toBe(false);
   });

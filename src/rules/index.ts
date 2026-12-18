@@ -121,4 +121,12 @@ export const createRules: CreateRules = (content: Content): CasualRulesApi => ({
   canUndo,
 });
 
-export { GLASS_MAX, MEND_CLEAN, MEND_CORE, MEND_WIN, starsFor } from './run';
+export {
+  GLASS_MAX,
+  MEND_CLEAN,
+  MEND_CORE,
+  MEND_WIN,
+  offeredUpgrades,
+  starsFor,
+  UPGRADE_OFFER,
+} from './run';

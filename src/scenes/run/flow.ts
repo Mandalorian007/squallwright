@@ -35,6 +35,7 @@ import {
   actionWords,
   coreChoicesOf,
   lostReason,
+  MEND_MARKS,
   progressOf,
   type RegionView,
   type RewardView,
@@ -575,6 +576,18 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'heart',
       );
       b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
+    } else if (choices.heartsFull) {
+      // refine3 #9: the hearts card is always one of the four, greyed out at full hearts.
+      const b = card(
+        'mend',
+        'mend',
+        'Hearts',
+        content.text.screens.mend.title,
+        `+${MEND_MARKS} hearts. Your hearts are full.`,
+        'heart',
+      );
+      b.disabled = true;
+      b.append(el('span', 'sw-run__tag', 'Full'));
     }
     const chosen = pickedCore ? pickable.get(pickedCore) : undefined;
     const label = !chosen
@@ -585,7 +598,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const go = lamp(label, () => chosen && dispatch(chosen), 'run-take');
     go.disabled = !chosen;
     const keep = choices.skip
-      ? [button('sw-run__ghost', 'Keep the core', () => dispatch(choices.skip!))]
+      ? [button('sw-run__link', 'Keep the core for later', () => dispatch(choices.skip!))]
       : [];
     for (const k of keep) k.dataset.testid = 'run-skip';
     // What the lamp button will do, in words, before it is pressed; and what keeping means.
