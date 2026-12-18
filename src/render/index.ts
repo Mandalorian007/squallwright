@@ -116,7 +116,7 @@ const NEAREST_PX = 44;
  * at 62°; D-030c; 56 × 49 with the crop below). Steeper than ~62° the wrights read as discs
  * from above.
  */
-const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
+const PORTRAIT_PITCH_MAX = (68 * Math.PI) / 180;
 /**
  * Phone portrait's crop (D-030c-2): the land runs past the screen's sides until a tile is
  * PORTRAIT_TILE px across, but no further than the two side corner tiles' centres sitting on the
