@@ -31,15 +31,20 @@ for (const [width, height] of VIEWPORTS) {
 
     test('"Turn 14 · Boss" fits inside the turn box', async ({ page }) => {
       await boot(page, `${DEV_URL}?scene=hud`);
-      await page.evaluate(() => {
-        const w = window as unknown as Win;
-        const b = w.__swHud.state().battle;
-        b.turnLimit = 0;
-        b.turn = 14;
-        b.kind = 'boss';
-        w.__swHud.select(null);
-      });
-      await frames(page);
+      // The scene's opening turn banner can still be playing and set the turn back to 1: retry
+      // until the boss turn holds.
+      await expect(async () => {
+        await page.evaluate(() => {
+          const w = window as unknown as Win;
+          const b = w.__swHud.state().battle;
+          b.turnLimit = 0;
+          b.turn = 14;
+          b.kind = 'boss';
+          w.__swHud.select(null);
+        });
+        await frames(page);
+        expect(await page.locator('.sw-turn__num').textContent()).toBe('14 · Boss');
+      }).toPass({ timeout: 10_000 });
       const rects = await page.evaluate(() => {
         const box = (s: string) => {
           const el = document.querySelector<HTMLElement>(s);
@@ -56,7 +61,6 @@ for (const [width, height] of VIEWPORTS) {
       });
       const what = JSON.stringify(rects);
       expect(rects.num, what).not.toBeNull();
-      expect(await page.locator('.sw-turn__num').textContent()).toBe('14 · Boss');
       const inside = (a: R | null, o: R | null) =>
         !!a && !!o && a.l >= o.l - 0.5 && a.t >= o.t - 0.5 && a.r <= o.r + 0.5 && a.b <= o.b + 0.5;
       expect(inside(rects.num, rects.box), what).toBe(true);
