@@ -166,7 +166,7 @@ export const CARNIVAL_CSS = `
 .sw-abtn[data-aiming] .sw-abtn__ico { color: var(--sc-line); }
 .sw-abtn[data-pending] { background: var(--sc-panel); color: var(--sc-text); }
 .sw-abtn[data-pending] .sw-abtn__text { color: var(--sc-text); }
-.sw-abtn[data-pending] .sw-abtn__tip { color: var(--sc-soft); }
+.sw-abtn[data-pending] .sw-abtn__tip, .sw-abtn[data-pending] .sw-abtn__stat { color: var(--sc-soft); }
 .sw-abil[data-wright] .sw-abtn, .sw-abil[data-wright] .sw-abil__move { border-left: 3px solid var(--sc-line); }
 .sw-abil[data-wright] .sw-abil__who { color: var(--sc-text); }
 .sw-abil__hint { color: var(--sc-soft); }
@@ -276,6 +276,7 @@ ${PP} .sw-alm__band { font-size: 14px; line-height: 1.05; display: -webkit-box; 
   -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 ${PP} .sw-alm__name { line-height: 1; }
 ${PP} .sw-alm__short { display: none; }
+${PP} .sw-alm[data-none] .sw-glyph { display: none; }
 ${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
 ${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
   text-shadow: 0 2px 0 var(--sc-line); }
@@ -349,8 +350,8 @@ ${PP} .sw-end__sub { font-size: 14px; }
 ${PL} .sw-glass .sw-label { display: none; }
 ${PL} .sw-glass__row { justify-content: flex-start; gap: 4px; }
 ${PL} .sw-glass__heart { width: 18px; height: 18px; }
-${PL} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px 2px; }
-${PL} .sw-glass__mark { height: 10px; min-width: 0; }
+${PL} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 14px); gap: 1px 3px; }
+${PL} .sw-glass__mark { height: 11px; width: 14px; min-width: 0; }
 ${PL} .sw-turn { background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel)); border: 3px solid var(--sc-line);
   border-radius: var(--sc-radius); }
 ${PL} .sw-turn__btns .sw-hb { width: 40px; height: 40px; min-height: 40px; min-width: 40px; margin: 0; }
@@ -360,7 +361,10 @@ ${PL} .sw-read .sw-read__body, ${PL} .sw-read[data-help] .sw-read__body { color:
 ${PL} .sw-wcard { border-radius: 12px; }
 ${PL} .sw-abtn > .sw-abtn__ico, ${PL} .sw-abil__move > .sw-abtn__ico { display: none; }
 ${PL} .sw-abtn__num { top: -6px; right: -4px; min-width: 20px; height: 20px; font-size: 13px; line-height: 16px; }
-${PL} .sw-ctl__hint { display: none; }
+${PL} .sw-ctl__hint .sw-ico { display: none; }
+${PL} .sw-ctl { min-width: 0; }
+${PL} .sw-ctl .sw-hb { flex: 1 1 0; min-width: 44px; padding: 2px 3px; }
+${PL} .sw-ctl .sw-ctl__lines { min-width: 0; overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
   .sw-hb { transition: none; }
@@ -373,3 +377,38 @@ ${PL} .sw-ctl__hint { display: none; }
   .sw-label, .sw-muted, .sw-wcard__state, .sw-abtn__text, .sw-ctl__sub, .sw-panel__note { color: var(--sc-text); }
 }
 `;
+
+/** A heart mask, for any meter drawn as hearts (the run screens' glass, D-032). */
+export const HEART_MASK = HEART;
+
+/**
+ * The shell's own buttons (`.sw-btn`, game/styles.ts) in the Storm Carnival skin: a gold
+ * primary with a lip, the quiet variant navy. Installed by the title and the run screens.
+ */
+const SHELL_CSS = `
+#app { ${TOKENS} }
+.sw-btn { font-family: var(--sw-font-display); font-weight: 900; letter-spacing: 0.04em;
+  color: var(--sc-line); background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
+  border: 3px solid var(--sc-line); border-radius: 16px; min-height: 56px; margin-bottom: 5px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 5px 0 var(--sc-gold-lo), 0 5px 0 3px var(--sc-line);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; }
+@media (hover: hover) { .sw-btn:hover { background: linear-gradient(180deg, #fff0b0 0%, var(--sc-gold-hi) 60%, var(--sc-gold) 100%); } }
+.sw-btn:active { transform: translateY(4px); background: var(--sc-gold);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 1px 0 var(--sc-gold-lo), 0 1px 0 3px var(--sc-line); }
+.sw-btn:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 4px; }
+.sw-btn.sw-btn--quiet { color: var(--sc-text); background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel));
+  border-color: var(--sc-line); text-shadow: 0 2px 0 var(--sc-line);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 5px 0 var(--sc-line); }
+@media (hover: hover) { .sw-btn.sw-btn--quiet:hover { background: var(--sc-panel-hi); } }
+.sw-btn.sw-btn--quiet:active { background: var(--sc-panel); box-shadow: 0 1px 0 var(--sc-line); }
+@media (prefers-reduced-motion: reduce) { .sw-btn { transition: none; } }
+`;
+
+/** Install the shell's Storm Carnival buttons once per document. */
+export function ensureCarnivalShell(doc: Document = document): void {
+  if (doc.getElementById('sw-carnival-shell')) return;
+  const el = doc.createElement('style');
+  el.id = 'sw-carnival-shell';
+  el.textContent = SHELL_CSS;
+  doc.head.append(el);
+}

@@ -6,7 +6,6 @@
  * The scrim is a soft ellipse of deep sea round the title's column, plus a darker floor in the
  * corners where the small links sit; the diorama shows round it.
  */
-import { PALETTE as P } from '../../game/palette';
 
 const CSS = `
 .sw-title-art { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -21,7 +20,19 @@ const CSS = `
       rgba(12, 24, 25, 0.6) 55%, rgba(12, 24, 25, 0) 100%),
     linear-gradient(to top, rgba(12, 24, 25, 0.5), rgba(12, 24, 25, 0) 12%); }
 }
-.sw-title-art__veil { position: absolute; inset: 0; background: ${P.deepSea}; opacity: 1;
+/* Storm Carnival (D-032): a bright twilight wash over the art, deep blue at the top to a lilac
+   horizon, so the title reads as an evening, not a night; the column keeps a soft navy pool. */
+.sw-title-art__scrim { background:
+    radial-gradient(ellipse 60% 40% at 50% 50%, rgba(31, 42, 68, 0.55) 0%, rgba(31, 42, 68, 0) 100%),
+    linear-gradient(to bottom, rgba(43, 63, 122, 0.85) 0%, rgba(90, 111, 184, 0.55) 45%, rgba(90, 111, 184, 0) 72%),
+    linear-gradient(to top, rgba(20, 26, 46, 0.45), rgba(20, 26, 46, 0) 14%); }
+@media (orientation: portrait) {
+  .sw-title-art__scrim { background:
+    radial-gradient(ellipse 85% 26% at 50% 50%, rgba(31, 42, 68, 0.6) 0%, rgba(31, 42, 68, 0) 100%),
+    linear-gradient(to bottom, rgba(43, 63, 122, 0.88) 0%, rgba(90, 111, 184, 0.6) 40%, rgba(90, 111, 184, 0) 66%),
+    linear-gradient(to top, rgba(20, 26, 46, 0.45), rgba(20, 26, 46, 0) 10%); }
+}
+.sw-title-art__veil { position: absolute; inset: 0; background: #2b3f7a; opacity: 1;
   transition: opacity 1100ms ease-out; }
 .sw-title-art--up .sw-title-art__veil { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
