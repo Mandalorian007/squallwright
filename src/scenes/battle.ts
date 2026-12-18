@@ -34,15 +34,18 @@ import {
 import { type DailyCard, mountDailyCard } from '../game/daily/card';
 import type { SwCtx } from '../game/engine';
 import { onBackground, onForeground, savedRun } from '../game/mobile';
+import { deployed } from '../game/casual';
 import {
+  forgetStart,
+  keepStart,
   type RetryOffer,
   type RetryRecord,
   type RetryStore,
   retryOffer,
   retryStoreOptions,
-  retryUsed,
-  spendRetry,
+  startOf,
 } from '../game/retry';
+import { recordStars, type StarredRun } from '../game/stars';
 import {
   type CueId,
   createTutorial,
@@ -98,9 +101,7 @@ import { cornerHolds, createEdgeHints, type EdgeHints, overhang, sideCorners } f
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
 import {
-  battleOneStart,
   firstRunBattle,
-  isRunBattleOne,
   runLabel,
   runOver,
   sceneFor,
@@ -433,13 +434,13 @@ export function createBattleScene(
   let liveSeconds = 0;
   /** The battle began with the tutorial still to teach. */
   let taught = false;
-  /** D-030a: what a loss of this battle offers ("Try this battle again"), fixed at its start. */
+  /** D-032: what a loss of this battle offers ("Try again"), fixed at its start. */
   let retry: RetryOffer = null;
   /** The lost battle's start, while the loss panel offers to play it again. */
   let retryState: GameState | null = null;
   /**
-   * A loss that offered a retry is not over until the player says so: "End the run" reports it
-   * (Stormwatch) and empties the slot; "Try this battle again" leaves nothing to report.
+   * A loss that offered a retry is not over until the player says so: "Give up run" reports it
+   * (Stormwatch) and empties the slot; "Try again" leaves nothing to report (D-032).
    */
   let pendingEnd: (() => void) | null = null;
   /** The Drowned-act playback speed: the HUD saves it; read once at battle start (D-021). */
@@ -1072,15 +1073,24 @@ export function createBattleScene(
         // A report never stops the battle's end.
       }
     };
-    // D-030a: a run's first battle, lost, can be played again from its start. The slot holds
-    // that start at once, so a reload or Quit to title comes back to it (the one retry is spent
-    // the moment it is offered). Nothing is reported until the player ends the run.
-    const again = !won && retry && s.run ? battleOneStart(rules, s) : null;
+    // D-032: stars for a won run battle (★ win, ★★ at most one house hit, ★★★ none), kept on
+    // the run so the reward screen, the run map and the run's end all read them.
+    if (won && s.run && s.battle) {
+      recordStars(s.run, s.battle.stats.housesHit);
+      const live = controller.state.run;
+      if (live && live !== s.run) (live as StarredRun).stars = (s.run as StarredRun).stars;
+      if (save) writeSave(save, s);
+    }
+    // D-032: any lost run battle can be played again from its start, with the hearts it began
+    // with, as often as the player likes. The slot holds that start at once, so a reload or Quit
+    // to title comes back to it. Nothing is reported until the player gives up the run.
+    const again =
+      !won && retry && s.run ? (startOf(openRetryStore(), s) ?? structuredClone(startState)) : null;
     if (again && s.run) {
-      if (retry === 'once') spendRetry(openRetryStore(), s.run.seed);
       retryState = again;
       if (save) writeSave(save, again);
       pendingEnd = () => {
+        forgetStart(openRetryStore());
         report();
         if (save && runOver(s)) discard(save);
       };
@@ -1241,7 +1251,8 @@ export function createBattleScene(
         }),
         onForeground(() => ctx.audio.unpause()),
       );
-      startState = initialState();
+      // D-032: no deploy phase. A battle still in deploy is placed and begun (auto-deploy).
+      startState = deployed(rules, initialState());
       const run = startState.run;
       if (run) botRng = createRng(`bot:${run.seed}/${run.region}/${run.battleIndex}`);
       controller = DEPS.createController(rules, { initial: startState, save });
@@ -1269,13 +1280,12 @@ export function createBattleScene(
         tutorial !== null &&
         !tutorial.finished &&
         startState.battle?.mapId === tutorialMap(startState, FIRST_MAP);
-      // D-030a: a run's first battle can be played again if lost (the tutorial's, always).
-      const one = !opts.bot && !situation && !daily && isRunBattleOne(startState);
-      retry = retryOffer({
-        teaches: taught,
-        runBattleOne: one,
-        used: one && startState.run ? retryUsed(openRetryStore(), startState.run.seed) : false,
-      });
+      // D-032: every hand-played battle of a standard run can be played again if lost; its
+      // start (hearts and all, after auto-deploy) is kept for "Try again".
+      const runBattle =
+        !opts.bot && !situation && !daily && !opts.noSave && startState.run?.mode === 'standard';
+      retry = retryOffer({ teaches: taught, runBattle });
+      if (retry) keepStart(openRetryStore(), startState);
       retryState = null;
       pendingEnd = null;
       liveSeconds = 0;

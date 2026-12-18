@@ -598,9 +598,9 @@ describe('HUD', () => {
     expect(byText('Continue')).toBeTruthy();
   });
 
-  it('a loss with the retry offered: Try this battle again, End the run, Quit (D-030a)', () => {
+  it('a loss with the retry offered: Try again, Give up run, Quit (D-032)', () => {
     state.battle!.turn = 2;
-    hud.offerRetry?.('once');
+    hud.offerRetry?.('always');
     const lost = [
       { type: 'houseHit', x: 0, y: 0, glassAfter: 1 },
       { type: 'houseHit', x: 1, y: 0, glassAfter: 0 },
@@ -616,7 +616,7 @@ describe('HUD', () => {
     expect(extras.map((e) => e.kind)).toEqual(['retry']);
     // Or end the run instead: that is the panel's continue.
     make();
-    hud.offerRetry?.('once');
+    hud.offerRetry?.('always');
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
     q<HTMLButtonElement>('[data-testid="result-end-run"]')?.click();
     expect(extras.map((e) => e.kind)).toEqual(['continue']);
@@ -643,7 +643,7 @@ describe('HUD', () => {
   it('the tutorial loss has no way to end the run (D-030a)', () => {
     hud.offerRetry?.('tutorial');
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
-    expect(q('[data-testid="result-retry"]')?.textContent).toContain('Try this battle again');
+    expect(q('[data-testid="result-retry"]')?.textContent).toContain('Try again');
     expect(q('[data-testid="result-end-run"]')).toBeNull();
     expect(document.body.textContent).not.toContain('The run ends here');
   });

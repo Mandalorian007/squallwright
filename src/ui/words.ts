@@ -906,21 +906,25 @@ export function resultPanel(
       retry: RETRY_LABEL,
       end: null,
     };
-  if (retry === 'once')
+  // D-032 (flow lane hook): every lost run battle can be played again, from its start, with the
+  // hearts it began with. The run ends only if the player gives up.
+  if (retry === 'always')
     return {
       ...words,
       stats,
       good,
-      foot: "A run's first battle can be played again, once. Or end the run here.",
+      foot: 'So close! Try again from the start of this battle, with the hearts you had.',
       go,
       retry: RETRY_LABEL,
-      end: 'End the run',
+      end: GIVE_UP_LABEL,
     };
   return { ...words, stats, good, foot, go, retry: null, end: null };
 }
 
-/** The loss panel's retry button (D-030a). */
-export const RETRY_LABEL = 'Try this battle again';
+/** The loss panel's retry button (D-032). */
+export const RETRY_LABEL = 'Try again';
+/** The loss panel's quiet way out of a run (D-032). */
+export const GIVE_UP_LABEL = 'Give up run';
 
 /**
  * The blow that breaks a boss into its next shape (the Maelstrom into the Engine, R-11.8): the

@@ -473,15 +473,15 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     );
   });
 
-  it("offers the retry on a run's first battle: once, or always for the tutorial (D-030a)", () => {
+  it('offers Try again on every lost run battle, with Give up run; the tutorial has no give-up (D-032)', () => {
     const b = battle({ turn: 3 });
     const once = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, {
       lastHits: 3,
-      retry: 'once',
+      retry: 'always',
     });
     expect(once.retry).toBe(RETRY_LABEL);
-    expect(once.end).toBe('End the run');
-    expect(once.foot).toMatch(/once/);
+    expect(once.end).toBe('Give up run');
+    expect(once.foot).toMatch(/So close/);
     const tut = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { retry: 'tutorial' });
     expect(tut.retry).toBe(RETRY_LABEL);
     expect(tut.end).toBeNull();
@@ -490,7 +490,7 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     expect(none.retry).toBeNull();
     expect(none.foot).toBe('The run ends here.');
     // A win never offers it.
-    expect(resultPanel('won', 'survived', b, run('reward'), 0, { retry: 'once' }).retry).toBeNull();
+    expect(resultPanel('won', 'survived', b, run('reward'), 0, { retry: 'always' }).retry).toBeNull();
   });
 
   it('names the region boss that fell', () => {
