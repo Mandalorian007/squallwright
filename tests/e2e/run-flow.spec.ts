@@ -124,6 +124,9 @@ test.describe('run flow', () => {
       for (let i = 0; i < 2; i++) {
         await tid(page, 'dev-win').click();
         if (i === 1) {
+          // The boss's own pick is "+1 upgrade to pick" on its reward, never "saved" (polish 5).
+          if (region === 'gale-cliffs') await expect(tid(page, 'run-saved-picks')).toHaveCount(0);
+          else await expect(tid(page, 'run-saved-picks')).toHaveText('1 upgrade saved');
           await tid(page, 'run-continue').click();
           // The upgrade already owned is never offered again.
           await expect(tid(page, `run-pick-${taken}`)).toHaveCount(0);

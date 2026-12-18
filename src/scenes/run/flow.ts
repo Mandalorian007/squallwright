@@ -208,11 +208,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     }
     if (p.mode) s.append(el('span', 'sw-run__mode', p.mode));
     // critic5 #5: a saved pick leaves a trace on the map, so "Save it for later" visibly did something.
-    if (run.cores > 0 && run.stage !== 'upgrade' && !over) {
+    // On a boss's reward, the pick it just gave is "+1 upgrade to pick", not a saved one.
+    const banked = run.cores - (run.stage === 'reward' && rewardOf(content, g)?.core ? 1 : 0);
+    if (banked > 0 && run.stage !== 'upgrade' && !over) {
       const saved = el(
         'span',
         'sw-run__saved',
-        run.cores === 1 ? '1 upgrade saved' : `${run.cores} upgrades saved`,
+        banked === 1 ? '1 upgrade saved' : `${banked} upgrades saved`,
       );
       saved.dataset.testid = 'run-saved-picks';
       saved.title = 'You pick it after the next boss.';
