@@ -7,9 +7,22 @@
  * The button itself is the skin lane's (`data-action="hint"` in the HUD's bottom bar); if the HUD
  * has none, `bindHintButton` adds a fallback so the feature is never missing.
  */
+
 import type { Action, Coord, GameState, Unit } from '../rules/types';
-import type { HintPlan } from '../game/controller/assist';
 import { HINT_WORDS, unitShort, WRIGHT_NAME } from './words';
+
+/**
+ * The Hint's plan as this module reads it: the shape `hintPlan` (controller/assist.ts) returns.
+ * Declared here because ui/ must not import the controller.
+ */
+export interface HintPlan {
+  kind: 'step' | 'safe' | 'helpless';
+  action: Action | null;
+  follow: Action | null;
+  risk: number;
+  after: number;
+  kills: number;
+}
 
 /** What the board shows for a hint: the wright to ring, the tiles to pulse, the selection. */
 export interface HintFocus {
@@ -103,17 +116,15 @@ export function abilityVerb(ability: string): string {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
-/** What the step wins, in a few words: "Saves a house", "Kills 2". Empty when neither. */
+/**
+ * What the step wins, in one short phrase so the line fits two lines on a phone: the houses it
+ * saves first, else the Drowned it kills. Empty when neither.
+ */
 function gains(plan: HintPlan): string {
-  const out: string[] = [];
   const saved = plan.risk - plan.after;
-  if (saved > 0) out.push(`saves ${plural(saved, 'a house', 'houses')}`);
-  if (plan.kills > 0) out.push(`kills ${plural(plan.kills, 'one', '')}`.trimEnd());
-  if (plan.after > 0 && plan.risk > 0)
-    out.push(`${plural(plan.after, 'a house', 'houses')} still hit`);
-  if (!out.length) return '';
-  const s = out.join(', ');
-  return ` ${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
+  if (saved > 0) return ` Saves ${plural(saved, 'a house', 'houses')}.`;
+  if (plan.kills > 0) return ` Kills ${plural(plan.kills, 'one', 'of them')}.`;
+  return '';
 }
 
 /**
@@ -133,20 +144,25 @@ export function describeHint(state: GameState, plan: HintPlan | null): HintFocus
   }
   const who = wrightName(a.unit);
   if (a.type === 'move') {
-    const then = plan.then?.type === 'ability' ? plan.then : null;
+    const then = plan.follow?.type === 'ability' ? plan.follow : null;
     const next = then
-      ? `, then ${ABILITY[then.ability] ?? then.ability} ${targetWords(movedState(state, a), then)}`
+      ? `, then use ${ABILITY[then.ability] ?? then.ability} on ${targetWords(movedState(state, a), then)}`
       : '';
     return {
-      text: `Hint: move ${who} to the glow${next}.${gains(plan)} Tap the glow to move.`,
+      text: `Hint: move ${who} to the glow${next}.${gains(plan)}`,
       unit: a.unit,
-      tiles: then ? [{ x: a.x, y: a.y }, { x: then.x, y: then.y }] : [{ x: a.x, y: a.y }],
+      tiles: then
+        ? [
+            { x: a.x, y: a.y },
+            { x: then.x, y: then.y },
+          ]
+        : [{ x: a.x, y: a.y }],
       select: { unit: a.unit, ability: null, armed: a },
       kind: 'step',
     };
   }
   return {
-    text: `Hint: ${who}'s ${abilityWords(state, a)}.${gains(plan)} Tap the glow to do it.`,
+    text: `Hint: ${who}'s ${abilityWords(state, a)}.${gains(plan)} Tap the glow.`,
     unit: a.unit,
     tiles: [{ x: a.x, y: a.y }],
     select: { unit: a.unit, ability: a.ability, armed: a },

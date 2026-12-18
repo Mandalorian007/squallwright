@@ -90,12 +90,12 @@ import {
   type Controller,
   canStillAct,
   findLegal,
-  nearestTarget,
   flowHint,
   foesOf,
   helpLine,
   highlightOf,
   NO_SELECTION,
+  nearestTarget,
   reachOf,
   reachWhy,
   resolveTap,
@@ -544,9 +544,7 @@ export function createBattleScene(
     // (an emulated hover, a synthetic click) does not turn the copy.
     const device = lastDevice === 'mouse' && !COARSE ? 'mouse' : 'touch';
     const L = legal();
-    const hint = opts.bot
-      ? null
-      : flowHint(s, L, sel, device, abilityName, wrightName, rangeOf);
+    const hint = opts.bot ? null : flowHint(s, L, sel, device, abilityName, wrightName, rangeOf);
     // Why the last tap did nothing, until the next thing happens.
     const note = missNote;
     missNote = null;
@@ -664,6 +662,9 @@ export function createBattleScene(
     if (!focus.unit) ui.highlight?.('endTurn');
     missNote = focus.text;
     showHelp();
+    // An armed step holds the readout with its preview: the hint's line goes over it (as a
+    // refused tap's note does), so the words and the ghost show together.
+    if (sel.armed) ui.sayNote?.(focus.text);
     audio.cue('select');
     if (import.meta.env.DEV && now() - t0 > 50)
       console.warn(`[sw:hint] suggestion took ${Math.round(now() - t0)} ms`);

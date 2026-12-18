@@ -37,7 +37,13 @@ describe('nearestTarget', () => {
     ];
     expect(nearestTarget(legal, 'wren', 'bolt', [{ x: 4, y: 5 }])).toEqual({ x: 5, y: 5 });
     expect(
-      nearestTarget(legal, 'wren', 'bolt', [{ x: 4, y: 5 }], (a) => a.type === 'ability' && a.x === 0),
+      nearestTarget(
+        legal,
+        'wren',
+        'bolt',
+        [{ x: 4, y: 5 }],
+        (a) => a.type === 'ability' && a.x === 0,
+      ),
     ).toEqual({ x: 0, y: 0 });
     expect(nearestTarget(legal, 'wren', 'rime', [{ x: 1, y: 1 }])).toBeNull();
   });

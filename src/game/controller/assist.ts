@@ -91,7 +91,7 @@ export interface HintPlan {
   /** The move or ability to show. null for `safe` and `helpless` (End turn). */
   action: Action | null;
   /** After a suggested move: the ability it sets up for the same wright, or null. */
-  then: Action | null;
+  follow: Action | null;
   /** Hearts the coming Drowned turn costs if the turn ended now (houses hit). */
   risk: number;
   /** Hearts it costs after the step (and its follow-up). */
@@ -109,14 +109,14 @@ export function housesAtRisk(rules: RulesApi, state: GameState): number {
 const isStep = (a: Action | null): a is Action => a?.type === 'move' || a?.type === 'ability';
 
 /** The rescue search's time box: enough for every move and follow-up on a phone, most turns. */
-export const RESCUE_BUDGET_MS = 60;
+export const RESCUE_BUDGET_MS = 35;
 
 const clock = (): number =>
   typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
 
 interface Line {
   action: Action;
-  then: Action | null;
+  follow: Action | null;
   after: number;
   kills: number;
   score: number;
@@ -138,9 +138,9 @@ function rescue(rules: RulesApi, state: GameState, budget = RESCUE_BUDGET_MS): L
     l.after < best.after ||
     (l.after === best.after && l.kills > best.kills) ||
     (l.after === best.after && l.kills === best.kills && l.score > best.score);
-  const lineOf = (action: Action, then: Action | null, end: Preview, kills: number): Line => ({
+  const lineOf = (action: Action, follow: Action | null, end: Preview, kills: number): Line => ({
     action,
-    then,
+    follow,
     after: housesAtRisk(rules, end.state) + end.summary.housesHit,
     kills,
     score: -end.summary.wrightDamage - 10 * end.summary.wrightsDown,
@@ -208,7 +208,7 @@ export function hintPlan(rules: RulesApi, state: GameState): HintPlan | null {
     const end = f?.p ?? p;
     line = {
       action: pick,
-      then: f?.a ?? null,
+      follow: f?.a ?? null,
       after: housesAtRisk(rules, end.state) + p.summary.housesHit + (f ? f.p.summary.housesHit : 0),
       kills: p.summary.kills + (f ? f.p.summary.kills : 0),
       score: 0,
@@ -219,13 +219,20 @@ export function hintPlan(rules: RulesApi, state: GameState): HintPlan | null {
     if (r && r.after < risk && (!line || r.after < line.after)) line = r;
   }
   if (line && (risk === 0 || line.after < risk || line.kills > 0)) {
-    return { kind: 'step', action: line.action, then: line.then, risk, after: line.after, kills: line.kills };
+    return {
+      kind: 'step',
+      action: line.action,
+      follow: line.follow,
+      risk,
+      after: line.after,
+      kills: line.kills,
+    };
   }
   // Nothing helps: say why rather than go quiet.
   return {
     kind: risk > 0 ? 'helpless' : 'safe',
     action: null,
-    then: null,
+    follow: null,
     risk,
     after: risk,
     kills: 0,

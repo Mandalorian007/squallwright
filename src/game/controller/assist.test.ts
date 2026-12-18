@@ -27,7 +27,15 @@ describe('hintPlan', () => {
     let steps = 0;
     let helpless = 0;
     let rescued = 0;
-    for (const map of ['millrace', 'mill-dam', 'the-stair', 'blowhole', 'still-pool', 'the-eye', 'reed-maze']) {
+    for (const map of [
+      'millrace',
+      'mill-dam',
+      'the-stair',
+      'blowhole',
+      'still-pool',
+      'the-eye',
+      'reed-maze',
+    ]) {
       for (const seed of ['a', 'b']) {
         let s = battle(map, seed);
         // Pass every turn for a while (a player who is behind), asking for a hint each turn.
