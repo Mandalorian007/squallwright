@@ -1,0 +1,77 @@
+// refine2 (hint2): the aim line teaches the straight line; a miss finds a working tile; the
+// coach line and the hero ticks read one "can still act".
+
+import { describe, expect, it } from 'vitest';
+import { loadContent, setupForMap } from '../content';
+import { hintPlan } from '../game/controller/assist';
+import { createRules, GLASS_MAX } from '../rules';
+import type { Action, GameState } from '../rules/types';
+import { describeHint } from '../ui/hint';
+import { aimLine, canStillAct, nearestTarget } from './battle-model';
+
+const content = loadContent();
+const rules = createRules(content);
+const start = (map: string): GameState =>
+  rules.autoDeploy({
+    version: 1,
+    run: null,
+    battle: rules.newBattle(setupForMap(content, map, { seed: 'r2', glassMax: GLASS_MAX })),
+  });
+
+describe('aimLine', () => {
+  it('names the ability, its verb and its straight-line reach', () => {
+    expect(aimLine('Bolt', 'bolt', { min: 1, max: 4 }, 'Wren', 'Tap')).toBe(
+      'Bolt zaps in a straight line, 1-4 tiles. Tap a lit tile.',
+    );
+    expect(aimLine('Gust', 'gust', { min: 1, max: 1 }, 'Osric', 'Tap')).toBe(
+      'Gust pushes a tile next to Osric. Tap a lit tile.',
+    );
+  });
+});
+
+describe('nearestTarget', () => {
+  it('prefers a target that touches the tapped unit, else the nearest', () => {
+    const legal: Action[] = [
+      { type: 'ability', unit: 'wren', ability: 'bolt', x: 0, y: 0 },
+      { type: 'ability', unit: 'wren', ability: 'bolt', x: 5, y: 5 },
+    ];
+    expect(nearestTarget(legal, 'wren', 'bolt', [{ x: 4, y: 5 }])).toEqual({ x: 5, y: 5 });
+    expect(
+      nearestTarget(legal, 'wren', 'bolt', [{ x: 4, y: 5 }], (a) => a.type === 'ability' && a.x === 0),
+    ).toEqual({ x: 0, y: 0 });
+    expect(nearestTarget(legal, 'wren', 'rime', [{ x: 1, y: 1 }])).toBeNull();
+  });
+});
+
+describe('canStillAct with the state', () => {
+  it('counts a wright that has acted as done, as its card does', () => {
+    const s = start('millrace');
+    const b = s.battle!;
+    const acted: GameState = {
+      ...s,
+      battle: { ...b, units: b.units.map((u) => (u.id === 'wren' ? { ...u, acted: true } : u)) },
+    };
+    const legal: Action[] = [
+      { type: 'move', unit: 'wren', x: 0, y: 0 },
+      { type: 'move', unit: 'osric', x: 0, y: 0 },
+    ];
+    expect(canStillAct(legal)).toEqual(['wren', 'osric']);
+    expect(canStillAct(legal, acted)).toEqual(['osric']);
+  });
+});
+
+describe('describeHint', () => {
+  it('always says something concrete in the player phase', () => {
+    for (const map of ['millrace', 'mill-dam', 'blowhole']) {
+      let s = start(map);
+      for (let t = 0; t < 3 && s.battle?.phase === 'player'; t++) {
+        const f = describeHint(s, hintPlan(rules, s))!;
+        expect(f.text.length, map).toBeGreaterThan(10);
+        expect(f.text).not.toMatch(/No hint/);
+        if (f.kind === 'step') expect(f.select?.armed).toBeTruthy();
+        const end = rules.legalActions(s).find((a) => a.type === 'endTurn')!;
+        s = rules.applyAction(s, end).state;
+      }
+    }
+  });
+});

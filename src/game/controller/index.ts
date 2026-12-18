@@ -1,7 +1,16 @@
 // The controller (C8, C10): the one place that calls the rules API and touches the save store.
 // Only scenes (and the app entry) import this folder (C9, scripts/check-boundaries.mjs).
 
-export { fallbackSuggest, restartTurn, suggest, turnTouched, undoStep } from './assist';
+export {
+  fallbackSuggest,
+  type HintPlan,
+  hintPlan,
+  housesAtRisk,
+  restartTurn,
+  suggest,
+  turnTouched,
+  undoStep,
+} from './assist';
 export {
   type BotOptions,
   chooseBotAction,

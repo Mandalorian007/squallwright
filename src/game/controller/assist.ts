@@ -13,7 +13,7 @@
  *    today's `undoMove` and `rewind`, so the buttons swap over by themselves when core lands.
  */
 import { createRng } from '../../rules/rng';
-import type { Action, GameState, RulesApi, UnitId } from '../../rules/types';
+import type { Action, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
 import * as bot from './bot';
 
 type Suggest = (state: GameState) => Action | null;
@@ -77,4 +77,157 @@ export function restartTurn(legal: readonly Action[]): Action | null {
 export function turnTouched(state: GameState): boolean {
   const b = state.battle;
   return !!b && b.phase === 'player' && b.turnStart !== null && b.turnStart.seq < b.seq;
+}
+
+// ---- The Hint's plan (refine2, hint2: critic-casual #1) -----------------------------------------
+
+/**
+ * What the Hint shows. It never goes quiet while a house is about to be hit: either a concrete
+ * first step (`step`), or the reason there is none (`helpless`: nothing stops that hit this
+ * turn), or the all-clear (`safe`: nothing is threatened, End turn).
+ */
+export interface HintPlan {
+  kind: 'step' | 'safe' | 'helpless';
+  /** The move or ability to show. null for `safe` and `helpless` (End turn). */
+  action: Action | null;
+  /** After a suggested move: the ability it sets up for the same wright, or null. */
+  then: Action | null;
+  /** Hearts the coming Drowned turn costs if the turn ended now (houses hit). */
+  risk: number;
+  /** Hearts it costs after the step (and its follow-up). */
+  after: number;
+  /** Drowned the step (and its follow-up) kills. */
+  kills: number;
+}
+
+/** Houses the coming Drowned turn hits if the turn ended in `state` (0 once the battle is over). */
+export function housesAtRisk(rules: RulesApi, state: GameState): number {
+  if (state.battle?.phase !== 'player') return 0;
+  return rules.forecastTurn(state).summary.housesHit;
+}
+
+const isStep = (a: Action | null): a is Action => a?.type === 'move' || a?.type === 'ability';
+
+/** The rescue search's time box: enough for every move and follow-up on a phone, most turns. */
+export const RESCUE_BUDGET_MS = 60;
+
+const clock = (): number =>
+  typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+
+interface Line {
+  action: Action;
+  then: Action | null;
+  after: number;
+  kills: number;
+  score: number;
+}
+
+/**
+ * The line that leaves the fewest houses hit: every ability from where the wrights stand, then
+ * every move of every wright that can still move, each with that wright's best ability after it.
+ * Ties go to more kills. Stops looking after `budget` ms (the best line so far stands).
+ */
+function rescue(rules: RulesApi, state: GameState, budget = RESCUE_BUDGET_MS): Line | null {
+  const b = state.battle;
+  if (!b || b.phase !== 'player') return null;
+  const t0 = clock();
+  const legal = rules.legalActions(state);
+  let best: Line | null = null;
+  const better = (l: Line) =>
+    !best ||
+    l.after < best.after ||
+    (l.after === best.after && l.kills > best.kills) ||
+    (l.after === best.after && l.kills === best.kills && l.score > best.score);
+  const lineOf = (action: Action, then: Action | null, end: Preview, kills: number): Line => ({
+    action,
+    then,
+    after: housesAtRisk(rules, end.state) + end.summary.housesHit,
+    kills,
+    score: -end.summary.wrightDamage - 10 * end.summary.wrightsDown,
+  });
+  for (const a of legal) {
+    if (a.type !== 'ability') continue;
+    const p = rules.previewAction(state, a);
+    const l = lineOf(a, null, p, p.summary.kills);
+    if (better(l)) best = l;
+  }
+  for (const u of b.units) {
+    if (u.side !== 'wright' || u.moved || u.frozen) continue;
+    for (const m of legal) {
+      if (m.type !== 'move' || m.unit !== u.id) continue;
+      if (clock() - t0 > budget) return best;
+      const pm = rules.previewAction(state, m);
+      const lm = lineOf(m, null, pm, 0);
+      if (better(lm)) best = lm;
+      for (const a of rules.legalActions(pm.state)) {
+        if (a.type !== 'ability' || a.unit !== u.id) continue;
+        const pa = rules.previewAction(pm.state, a);
+        const l = lineOf(m, a, pa, pa.summary.kills);
+        // A move with a follow-up must beat the same move alone (or the follow-up adds nothing).
+        if (better(l)) best = l;
+      }
+    }
+  }
+  return best;
+}
+
+/** The follow-up ability a suggested move sets up: the best that wright can do from there. */
+function followUp(
+  rules: RulesApi,
+  state: GameState,
+  move: Action,
+): { p: Preview; a: Action } | null {
+  if (move.type !== 'move') return null;
+  const pm = rules.previewAction(state, move);
+  const risk = housesAtRisk(rules, pm.state);
+  let best: { p: Preview; a: Action; key: number } | null = null;
+  for (const a of rules.legalActions(pm.state)) {
+    if (a.type !== 'ability' || a.unit !== move.unit) continue;
+    const p = rules.previewAction(pm.state, a);
+    const after = housesAtRisk(rules, p.state) + p.summary.housesHit;
+    const key = (risk - after) * 100 + p.summary.kills * 10 - p.summary.wrightDamage;
+    if (key > 0 && (!best || key > best.key)) best = { p, a, key };
+  }
+  return best ? { p: best.p, a: best.a } : null;
+}
+
+/**
+ * The Hint's plan for `state` (null outside the player phase): the strong bot's suggestion,
+ * checked against the houses. When a house is threatened and the suggestion does not lower the
+ * hits (or there is none), every line is searched for one that does; if none does, the plan
+ * says so (`helpless`) instead of going quiet.
+ */
+export function hintPlan(rules: RulesApi, state: GameState): HintPlan | null {
+  if (state.battle?.phase !== 'player') return null;
+  const risk = housesAtRisk(rules, state);
+  const pick = suggest(rules, state);
+  let line: Line | null = null;
+  if (isStep(pick)) {
+    const p = rules.previewAction(state, pick);
+    const f = pick.type === 'move' ? followUp(rules, state, pick) : null;
+    const end = f?.p ?? p;
+    line = {
+      action: pick,
+      then: f?.a ?? null,
+      after: housesAtRisk(rules, end.state) + p.summary.housesHit + (f ? f.p.summary.housesHit : 0),
+      kills: p.summary.kills + (f ? f.p.summary.kills : 0),
+      score: 0,
+    };
+  }
+  if (risk > 0 && (!line || line.after >= risk)) {
+    const r = rescue(rules, state);
+    if (r && r.after < risk && (!line || r.after < line.after)) line = r;
+  }
+  if (line && (risk === 0 || line.after < risk || line.kills > 0)) {
+    return { kind: 'step', action: line.action, then: line.then, risk, after: line.after, kills: line.kills };
+  }
+  // Nothing helps: say why rather than go quiet.
+  return {
+    kind: risk > 0 ? 'helpless' : 'safe',
+    action: null,
+    then: null,
+    risk,
+    after: risk,
+    kills: 0,
+  };
 }
