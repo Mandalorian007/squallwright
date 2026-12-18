@@ -272,6 +272,9 @@ export function createRender(ctx: SwCtx): BoardView {
   // Phone landscape (board5): the HUD sits in the screen's corners, and the board's outline is
   // fitted against its blocks (frame.ts). Solved when the screen or the board changes only.
   const snug = { x: 0, y: 0, width: 0, height: 0 };
+  const fitBounds = { x: 0, y: 0, width: 0, height: 0 };
+  /** Phone landscape: px kept under the board's near corner (room for its cliff) with no bottom inset. */
+  const LAND_BOTTOM = 8;
   let snugKey = -1;
 
   const fitCamera = (): void => {
@@ -293,7 +296,13 @@ export function createRender(ctx: SwCtx): BoardView {
         safeRect.width = Math.max(0, cw - inset.left - inset.right);
         safeRect.height = Math.max(0, ch - inset.top - inset.bottom);
         const keep = hudKeepouts(ff, cw, ch, inset) ?? [];
-        const fr = fitFrame(safeRect, keep, space.w, space.h).rect;
+        // Critic5 #4: the near corner stays clear of the screen's bottom edge, as the HUD's
+        // bottom blocks do (layout.ts BOTTOM_M), unless a home-indicator inset already does.
+        fitBounds.x = safeRect.x;
+        fitBounds.y = safeRect.y;
+        fitBounds.width = safeRect.width;
+        fitBounds.height = Math.max(0, safeRect.height - (inset.bottom > 0 ? 0 : LAND_BOTTOM));
+        const fr = fitFrame(fitBounds, keep, space.w, space.h).rect;
         snug.x = fr.x;
         snug.y = fr.y;
         snug.width = fr.width;

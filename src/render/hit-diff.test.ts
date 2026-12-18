@@ -3,7 +3,7 @@ import { loadContent } from '../content';
 import { createRules } from '../rules';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { GameState, Preview } from '../rules/types';
-import { HitDiff } from './hit-diff';
+import { HitDiff, stoppedUnits } from './hit-diff';
 
 const rules = createRules(loadContent());
 
@@ -65,5 +65,63 @@ describe('hit diff (C13)', () => {
     done.battle!.phase = 'won';
     d.setPreview(previewOf(done));
     expect(d.active).toBe(false);
+  });
+});
+
+describe('stopped intents (critic5 #2: a red badge while End turn says "Houses safe")', () => {
+  /** Every Drowned with an intent in the opening, and the same board under a Frost on its row. */
+  function frosted(): { state: GameState; id: string } {
+    for (const s of SITUATIONS) {
+      const battle = rules.newBattle(setupOf(s, s.lines[0]!));
+      if (battle.phase !== 'player') continue;
+      const state = { version: 1, run: null, battle } as GameState;
+      const attackers = new Set(
+        rules.forecastTurn(state).events.flatMap((e) => (e.type === 'attack' ? [e.unit] : [])),
+      );
+      for (const u of battle.units) {
+        if (u.side !== 'drowned' || !u.intent || !attackers.has(u.id)) continue;
+        const iced = structuredClone(state);
+        const b = iced.battle!;
+        b.tiles[u.y * b.width + u.x]!.kind = 'water';
+        b.almanac.current = {
+          kind: 'frost',
+          wide: false,
+          axis: 'row',
+          bands: [u.y],
+          dir: null,
+          marks: [],
+          hide: 0,
+        };
+        const f = rules.forecastTurn(iced).events;
+        if (f.some((e) => e.type === 'attackSkipped' && e.unit === u.id))
+          return { state: iced, id: u.id };
+      }
+    }
+    throw new Error('no situation where Frost freezes an attacker first');
+  }
+
+  it('a Drowned the forecast lets attack is not stopped', () => {
+    const { state } = opening();
+    const attackers = rules
+      .forecastTurn(state)
+      .events.flatMap((e) => (e.type === 'attack' ? [e.unit] : []));
+    const stopped = stoppedUnits(state);
+    for (const id of attackers) expect(stopped.has(id)).toBe(false);
+  });
+
+  it('one the Frost freezes before it acts is stopped, frozen: the board must not shout its hit', () => {
+    const { state, id } = frosted();
+    expect(stoppedUnits(state).get(id)).toBe('frozen');
+    const d = new HitDiff();
+    d.setState(state);
+    expect(d.stopped().get(id)).toBe('frozen');
+    // And the forecast End turn reads agrees: no attack of its lands.
+    const f = rules.forecastTurn(state).events;
+    expect(f.some((e) => e.type === 'attack' && e.unit === id)).toBe(false);
+  });
+
+  it('a state the rules cannot read stops nothing', () => {
+    expect(stoppedUnits(null).size).toBe(0);
+    expect(stoppedUnits({ version: 1, run: null, battle: null } as GameState).size).toBe(0);
   });
 });

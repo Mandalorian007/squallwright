@@ -326,6 +326,10 @@ export class Overlays {
   private sinkDmg = 0;
   /** The intent being counted belongs to a Drowned the preview kills: no diamond for it. */
   private sinkGone = false;
+  /** While drawing an intent the end-turn forecast stops (critic5 #2): 1 frozen, 2 gone. */
+  private sinkStop = 0;
+  /** On a house only a stopped intent aims at (1 frozen, 2 gone): a muted diamond, not red. */
+  private threatStop = new Uint8Array(0);
   /** The preview's outcome badges (Kills, Saves house, Hits house!, Hurts ...). */
   private outcomes: BoardBadge[] = [];
   /** Units with a threat diamond on their tile this frame: their plates carry no tag (refine3 #5). */
@@ -642,8 +646,18 @@ export class Overlays {
       for (let i = 0; i < n; i++) {
         const x = card.axis === 'row' ? i : idx;
         const y = card.axis === 'row' ? idx : i;
-        if (!m.tile(x, y)) continue;
-        this.flat(d, 'hatch', x, y, c, glow, 1, 0.002);
+        // Polish5 (critic5 #6): a chasm is open sea on screen (the terrain draws no tile there),
+        // so the band skips it rather than hang its stripes over empty water off the board.
+        const t = m.tile(x, y);
+        if (!t || t.kind === 'chasm') continue;
+        // Critic5 #12: a unit stands clear of its band. Its tile's stripes go faint and lose
+        // their glow (white bars hid a beetle), and the flake keeps off it.
+        const on = m.unitAt(x, y);
+        const occupied = !!on && !on.gone;
+        const keep = d.dim;
+        if (occupied) d.dim = keep * 0.22;
+        this.flat(d, 'hatch', x, y, c, occupied ? 0 : glow, 1, 0.002);
+        d.dim = keep;
         const wx = this.space.wx(x);
         const wz = this.space.wz(y);
         const top = this.topAt(x, y);
@@ -665,7 +679,7 @@ export class Overlays {
             0,
             false,
           );
-        } else if (card.kind === 'frost' && i % 2 === 0) {
+        } else if (card.kind === 'frost' && i % 2 === 0 && !occupied) {
           this.flat(d, 'flake', x, y, C.rime, GLOW.rime * 0.5, 0.8, 0.012, YAW);
         } else if (card.kind === 'gust' && card.dir && i % 2 === 1) {
           const dx = DIR_X[card.dir];
@@ -760,10 +774,13 @@ export class Overlays {
       this.threat = new Uint16Array(n);
       this.threatBare = new Uint8Array(n);
       this.threatStamp = new Uint16Array(n);
+      this.threatStop = new Uint8Array(n);
     }
     this.threatStamp.fill(0);
     this.threat.fill(0);
     this.threatBare.fill(0);
+    this.threatStop.fill(0);
+    const stopped = this.diff.stopped();
     for (let i = 0; i < units.length; i++) {
       const u = units[i]!;
       // A conductive boss standing in water: the water's ripple runs on under it, so the
@@ -780,13 +797,18 @@ export class Overlays {
       // A Drowned already dying (hit to 0, the death pose, sinking or eaten) threatens no one:
       // its square goes with it, not after its death plays out (ux10, critic9).
       if (u.hp <= 0 || u.pose === 'die' || u.lift < -0.1) continue;
-      // One the preview kills draws its intent dim: the board shows it will not happen.
-      d.dim = this.lastPreview && this.dead.has(u.id) ? Overlays.VANISH_DIM : 1;
+      // One the preview kills draws its intent dim: the board shows it will not happen. So does
+      // one the end-turn forecast stops (critic5 #2: the weather freezes it first): End turn says
+      // "Houses safe", so its house wears a muted frost diamond, never the red one.
+      const stop = stopped.get(u.id);
+      d.dim = (this.lastPreview && this.dead.has(u.id)) || stop ? Overlays.VANISH_DIM : 1;
       this.sinkGone = d.dim < 1;
+      this.sinkStop = stop === 'frozen' ? 1 : stop ? 2 : 0;
       const it = u.intent as { damage?: number };
       this.sinkDmg = typeof it.damage === 'number' ? it.damage : 0;
       this.intent(d, u, u.intent, time, pulse);
       this.sinkGone = false;
+      this.sinkStop = 0;
       d.dim = 1;
     }
     this.badges(d);
@@ -803,7 +825,20 @@ export class Overlays {
       for (let x = 0; x < m.w; x++) {
         const i = y * m.w + x;
         const n = this.threat[i]!;
-        if (n === 0 && this.threatBare[i] === 0) continue;
+        if (n === 0 && this.threatBare[i] === 0) {
+          const st = this.threatStop[i];
+          if (st) {
+            out.push({
+              kind: 'threat',
+              x,
+              y,
+              n: 0,
+              lift: 1.0,
+              stopped: st === 1 ? 'frozen' : 'gone',
+            });
+          }
+          continue;
+        }
         if (m.tile(x, y)?.kind === 'house') {
           out.push({ kind: 'threat', x, y, n, lift: 1.0 });
           continue;
@@ -872,7 +907,7 @@ export class Overlays {
           kind: 'spawn',
           x: mk.x,
           y: mk.y,
-          text: 'Next turn',
+          text: 'Drowned|next turn',
           lift: 0.02,
         });
       }
@@ -1255,6 +1290,9 @@ export class Overlays {
     // D-032: threat by shape and number. Hatched (in hitTile) and a diamond with the damage.
     const m = this.model;
     const soakOnly = (flags & SOAK) !== 0 && m.tile(x, y)?.kind !== 'house';
+    if (this.sinkStop && !soakOnly && m.tile(x, y)?.kind === 'house' && !m.unitAt(x, y)) {
+      this.threatStop[y * m.w + x] = this.sinkStop;
+    }
     if (!this.sinkGone && !soakOnly && !this.diff.cleared(x, y)) {
       const v = m.unitAt(x, y);
       const cx = v ? Math.round(v.x) : x;
