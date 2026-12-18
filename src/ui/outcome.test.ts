@@ -21,7 +21,15 @@ describe('outcomeWords', () => {
         const words = outcomeWords(b, p.events, a.ability === 'draft' ? 'pulls' : 'pushes');
         expect(words.length).toBeGreaterThan(0);
         const kills = p.events.filter((e) => e.type === 'death' && e.side === 'drowned').length;
-        expect(words.match(/kills /gi)?.length ?? 0).toBe(kills);
+        // Two of a kind read once, with a count: "kills 2 beetles" (refine2 #9).
+        const said = [...words.matchAll(/kills (\d+ )?/gi)].reduce(
+          (n, m) => n + (m[1] ? Number(m[1]) : 1),
+          0,
+        );
+        expect(said).toBe(kills);
+        expect(words.toLowerCase().split(' · ').length).toBe(
+          new Set(words.toLowerCase().split(' · ')).size,
+        );
         const touched = p.events.some(
           (e) =>
             (e.type === 'damage' && e.amount > 0) ||

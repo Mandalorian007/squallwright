@@ -4,37 +4,37 @@
       "fullName": "Wren Tallow",
       "title": "Stormcaller",
       "lore": "The guild's last lightning-hand. Her copper rod was pulled from the Engine itself.",
-      "tip": "Bolt the water to zap every Drowned in it. Her Bolt never hurts your heroes."
+      "tip": "Bolt zaps in a straight line. Hit water to zap every Drowned in it. It never hurts your heroes."
     },
     "osric": {
       "fullName": "Osric Vane",
       "title": "Galewright",
       "lore": "A sailmaker before the guild took him. He doesn't apologize for anything he pushes off a cliff.",
-      "tip": "Gust shoves the first Drowned in line. Push it into rock, water or a chasm."
+      "tip": "Gust pushes the line ahead. Shove a Drowned into rock, water or another Drowned."
     },
     "hesper": {
       "fullName": "Hesper Rime",
       "title": "Frostwarden",
       "lore": "Kept the fen lanterns until the fens froze over. The tide has noticed.",
-      "tip": "Freeze a Drowned and it skips its attack. Hit it again for extra damage."
+      "tip": "Rime freezes in a straight line. A frozen Drowned skips its attack."
     },
     "beetle": {
       "fullName": "Brine beetle",
       "title": "Drowned",
       "lore": "Scavengers wearing wreck-plate. They go for whatever is warm.",
-      "tip": "It hits the tile next to it. Push it away and the hit lands on nothing."
+      "tip": "It bites the tile next to it. Push it away and it bites nothing."
     },
     "spitter": {
       "fullName": "Spitter",
       "title": "Drowned",
       "lore": "Packs its sac with silt and lobs it over walls.",
-      "tip": "Its aim stays put even if you move it. Sink it or freeze it."
+      "tip": "It lobs a blob over walls. Its aim stays put, even if you move it."
     },
     "shellback": {
       "fullName": "Shellback",
       "title": "Drowned",
       "lore": "An old one, grown into a hull. Braces like an anchor.",
-      "tip": "Too heavy to push, and tough. Freeze it to stop its attack."
+      "tip": "Tough and too heavy to push. Freeze it with Rime to stop its attack."
     },
     "siphon": {
       "fullName": "Siphon",
@@ -86,9 +86,9 @@
       "tip": "Bolt a soggy crowd."
     },
     "gust": {
-      "name": "Gust",
-      "text": "Everything on the striped tiles slides one tile with the wind.",
-      "tip": "Let the wind push them into a chasm."
+      "name": "Wind",
+      "text": "The wind blows everything on the striped tiles one tile along.",
+      "tip": "Let the wind push the Drowned into rocks or each other."
     },
     "frost": {
       "name": "Frost",
@@ -111,7 +111,7 @@
       }
     },
     "gale-cliffs": {
-      "intro": "Windy cliffs split by deep chasms. Push the Drowned over the edge.",
+      "intro": "Windy sea cliffs. The wind shoves everyone around, so let it push the Drowned for you.",
       "boss": "The Anchor in the blowhole",
       "at": {
         "x": 54,
@@ -202,7 +202,7 @@
       "Perfect. Not a scratch.",
       "The valley slept right through it.",
       "Every lamp burns on.",
-      "Three stars. The guild is proud!"
+      "The guild is proud of you!"
     ],
     "won": [
       "The Drowned sink back into the bay.",
@@ -235,7 +235,7 @@
     "cards": [
       {
         "title": "Guard the houses",
-        "text": "The Drowned want the houses. Each house hit costs a heart."
+        "text": "The Drowned attack the houses. Every hit on a house costs one heart."
       },
       {
         "title": "See every attack",
@@ -246,12 +246,12 @@
         "text": "Tap a hero, then a lit tile to move. Each hero also gets one ability a turn."
       },
       {
-        "title": "Push, zap, freeze",
-        "text": "Wren zaps, Osric pushes, Hesper freezes. Wren's Bolt never hurts your heroes."
+        "title": "Bolt, Gust, Rime",
+        "text": "Wren's Bolt zaps in a straight line. Osric's Gust pushes. Hesper's Rime freezes."
       },
       {
         "title": "Use the weather",
-        "text": "The weather chip shows what the storm does next. Use it against the Drowned."
+        "text": "The weather chip shows what Rain, Wind or Frost does next. Use it on the Drowned."
       },
       {
         "title": "No wrong moves",
@@ -277,7 +277,7 @@
       "bossDefeated": "Storm broken",
       "engineBroken": "Storm broken",
       "glassEmpty": "Out of hearts",
-      "wrightsDown": "Wrights down"
+      "wrightsDown": "Heroes down"
     },
     "streak": {
       "none": "No streak yet.",

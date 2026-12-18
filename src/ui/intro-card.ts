@@ -1,0 +1,336 @@
+/**
+ * Intro cards (refine2 #5, #6): the first time a kind of Drowned or a boss is on the board, a
+ * short friendly card says what it is and the one thing to know about it. One tap anywhere
+ * closes it. Each kind is shown once per profile, remembered in the engine save store (slot
+ * `thunderclap:squallwright:intros`).
+ *
+ *   showIntroCard('dredger')                  one card now, whatever the store says
+ *   createIntros({ doc, host }).check(state)  cards for kinds on the board not yet seen, in turn
+ *
+ * Pure DOM, no canvas. While a card is up a see-through backdrop takes every tap, so the tap that
+ * closes it never reaches the board.
+ */
+import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
+import type { GameState } from '../rules/types';
+
+export interface IntroCopy {
+  /** "New Drowned" or "Boss". */
+  kicker: string;
+  name: string;
+  /** The one thing to know, one short sentence or two. */
+  line: string;
+  /** A boss's second line: there is no clock. */
+  foot: string | null;
+  boss: boolean;
+}
+
+const BOSS_FOOT = 'No turn limit. Take your time.';
+
+/** The words, by unit def. Kept short: a card is read in two seconds. */
+const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
+  beetle: {
+    name: 'Brine beetle',
+    line: 'It bites the tile next to it. Push it away and it bites nothing.',
+    boss: false,
+  },
+  spitter: {
+    name: 'Spitter',
+    line: 'It lobs a blob over walls. Its aim stays put, even if you move it.',
+    boss: false,
+  },
+  shellback: {
+    name: 'Shellback',
+    line: 'Tough, and too heavy to push. Freeze it with Rime to stop its attack.',
+    boss: false,
+  },
+  siphon: {
+    name: 'Siphon',
+    line: 'It drinks lightning. Push it out of the water, then hit it.',
+    boss: false,
+  },
+  tidecaller: {
+    name: 'Tidecaller',
+    line: 'It floods tiles. The new water helps your Bolt.',
+    boss: false,
+  },
+  dredger: {
+    name: 'The Dredger',
+    line: 'It digs ground into water. Bolt that water to zap it.',
+    boss: true,
+  },
+  anchor: {
+    name: 'The Anchor',
+    line: 'Its chain yanks the first thing in line. Put a Drowned in the way.',
+    boss: true,
+  },
+  singer: {
+    name: 'The Choir',
+    line: 'Three singers share one pool. Bolt the pool to zap them all.',
+    boss: true,
+  },
+  maelstrom: {
+    name: 'The Maelstrom',
+    line: 'It swallows anything next to it. Push the Drowned in and keep your heroes clear.',
+    boss: true,
+  },
+  engine: {
+    name: 'The Engine',
+    line: 'Its lightning runs through water. Break it and the storm is over.',
+    boss: true,
+  },
+};
+
+/** The card's words for a unit def, or null for a hero or a kind with no card. */
+export function introCopy(kind: string): IntroCopy | null {
+  const c = COPY[kind];
+  if (!c) return null;
+  return { ...c, kicker: c.boss ? 'Boss' : 'New Drowned', foot: c.boss ? BOSS_FOOT : null };
+}
+
+/** Every kind that has a card. */
+export const INTRO_KINDS: readonly string[] = Object.keys(COPY);
+
+/**
+ * The kinds on the board that still need a card, bosses first, then in board order. `seen`
+ * holds the kinds already shown.
+ */
+export function introsDue(
+  state: GameState | null | undefined,
+  seen: ReadonlySet<string>,
+): string[] {
+  const b = state?.battle;
+  if (!b) return [];
+  const out: string[] = [];
+  for (const u of b.units) {
+    if (u.side !== 'drowned' || u.hp <= 0) continue;
+    if (seen.has(u.def) || out.includes(u.def) || !COPY[u.def]) continue;
+    out.push(u.def);
+  }
+  return out.sort((a, b) => Number(!!COPY[b]?.boss) - Number(!!COPY[a]?.boss));
+}
+
+// ---- the store -------------------------------------------------------------------------------
+
+export interface IntroRecord {
+  version: 1;
+  /** Kinds already shown, oldest first. */
+  seen: string[];
+}
+
+const emptyRecord = (): IntroRecord => ({ version: 1, seen: [] });
+
+const isRecord = (v: unknown): v is IntroRecord =>
+  typeof v === 'object' &&
+  v !== null &&
+  (v as { version?: unknown }).version === 1 &&
+  Array.isArray((v as { seen?: unknown }).seen);
+
+export type IntroStore = SaveStore<IntroRecord>;
+
+/** The save slot's options (`thunderclap:squallwright:intros`). */
+export function introStoreOptions(
+  opts: { storage?: StorageLike | null; debounceMs?: number; autoFlush?: boolean } = {},
+) {
+  return {
+    game: 'squallwright',
+    slot: 'intros',
+    version: 1,
+    defaults: emptyRecord,
+    schema: isRecord,
+    ...opts,
+  };
+}
+
+let shared: IntroStore | null | undefined;
+/** The page's intro store, opened once; null where storage is unavailable. */
+export function openIntroStore(): IntroStore | null {
+  if (shared !== undefined) return shared;
+  try {
+    shared = createSaveStore<IntroRecord>(introStoreOptions());
+  } catch {
+    shared = null;
+  }
+  return shared;
+}
+
+function readSeen(store: IntroStore | null): Set<string> {
+  if (!store) return new Set();
+  try {
+    return new Set(store.get().seen);
+  } catch {
+    return new Set();
+  }
+}
+
+function markSeen(store: IntroStore | null, kind: string): void {
+  if (!store) return;
+  try {
+    const r = store.get();
+    if (r.seen.includes(kind)) return;
+    store.set({ version: 1, seen: [...r.seen, kind] });
+    store.flush();
+  } catch {
+    // Storage can fail in any way; the card was still shown.
+  }
+}
+
+// ---- the card --------------------------------------------------------------------------------
+
+const CSS = `
+.sw-intro { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start;
+  justify-content: center; padding: max(72px, calc(env(safe-area-inset-top) + 64px)) 16px 16px;
+  background: rgba(10, 14, 28, 0.35); pointer-events: auto; touch-action: manipulation;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; animation: sw-intro-fade 160ms ease-out; }
+.sw-intro__card { width: min(100%, 360px); box-sizing: border-box; background: #1f2a44;
+  border: 3px solid #141a2e; border-radius: 14px; box-shadow: 0 5px 0 #141a2e, 0 10px 24px rgba(0,0,0,0.35);
+  padding: 14px 16px 12px; color: #ffffff; font-family: var(--sw-font-body, system-ui, sans-serif);
+  text-align: left; animation: sw-intro-pop 220ms cubic-bezier(.2,1.4,.4,1); }
+.sw-intro__kicker { display: inline-block; margin: 0 0 6px; padding: 2px 10px; border-radius: 20px;
+  font-family: var(--sw-font-display, inherit); font-weight: 900; font-size: 14px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #141a2e; background: #38d39f; }
+.sw-intro[data-boss] .sw-intro__kicker { background: #ff4d3a; color: #ffffff; }
+.sw-intro__name { margin: 0; font-family: var(--sw-font-display, inherit); font-weight: 900; font-size: 26px;
+  line-height: 1.1; color: #ffc83d; text-shadow: 0 2px 0 #141a2e; }
+.sw-intro__line { margin: 6px 0 0; font-size: 17px; line-height: 1.3; font-weight: 600; }
+.sw-intro__foot { margin: 6px 0 0; font-size: 15px; line-height: 1.3; color: #c9d4f2; }
+.sw-intro__go { display: block; margin: 12px 0 0 auto; min-height: 44px; min-width: 96px; padding: 4px 18px;
+  border-radius: 12px; border: 3px solid #141a2e; background: #ffc83d; color: #141a2e; font: inherit;
+  font-weight: 900; font-size: 17px; box-shadow: 0 3px 0 #c98a12; cursor: pointer; }
+.sw-intro__go:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+@keyframes sw-intro-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sw-intro-pop { from { transform: translateY(-10px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sw-intro, .sw-intro__card { animation: none; } }
+@media (orientation: landscape) and (max-height: 500px) { .sw-intro { padding-top: 56px; } }
+`;
+
+function ensureStyle(doc: Document): void {
+  if (doc.getElementById('sw-intro-style')) return;
+  const st = doc.createElement('style');
+  st.id = 'sw-intro-style';
+  st.textContent = CSS;
+  doc.head.append(st);
+}
+
+export interface IntroCardHandle {
+  el: HTMLElement;
+  close(): void;
+}
+
+export interface ShowIntroOptions {
+  doc?: Document;
+  /** Where the card goes; the document's body by default. */
+  host?: HTMLElement;
+  /** Fires once, when the card closes. */
+  onDone?: () => void;
+}
+
+/**
+ * Show the card for `kind` now (whatever the store says), or null when the kind has none. One
+ * tap anywhere, Enter, Space or Escape closes it.
+ */
+export function showIntroCard(kind: string, opts: ShowIntroOptions = {}): IntroCardHandle | null {
+  const copy = introCopy(kind);
+  if (!copy) return null;
+  const doc = opts.doc ?? document;
+  ensureStyle(doc);
+  const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') => {
+    const el = doc.createElement(tag);
+    el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const root = mk('div', 'sw-intro');
+  root.dataset.testid = 'intro-card';
+  root.dataset.kind = kind;
+  if (copy.boss) root.dataset.boss = '';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', `${copy.kicker}: ${copy.name}`);
+  const card = mk('div', 'sw-intro__card');
+  card.append(
+    mk('p', 'sw-intro__kicker', copy.kicker),
+    mk('h2', 'sw-intro__name', copy.name),
+    mk('p', 'sw-intro__line', copy.line),
+  );
+  if (copy.foot) card.append(mk('p', 'sw-intro__foot', copy.foot));
+  const go = mk('button', 'sw-intro__go', 'Got it');
+  go.type = 'button';
+  go.dataset.testid = 'intro-go';
+  card.append(go);
+  root.append(card);
+
+  let open = true;
+  const close = () => {
+    if (!open) return;
+    open = false;
+    doc.removeEventListener('keydown', onKey, true);
+    root.remove();
+    opts.onDone?.();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  };
+  // The whole card is the button: the tap that closes it stops here, never on the board.
+  const swallow = (e: Event) => e.stopPropagation();
+  root.addEventListener('pointerdown', swallow);
+  root.addEventListener('pointerup', swallow);
+  root.addEventListener('click', (e) => {
+    e.stopPropagation();
+    close();
+  });
+  doc.addEventListener('keydown', onKey, true);
+  (opts.host ?? doc.body).append(root);
+  go.focus({ preventScroll: true });
+  return { el: root, close };
+}
+
+export interface Intros {
+  /** Show cards, one after another, for kinds on the board not yet seen. */
+  check(state: GameState | null | undefined): void;
+  /** A card is up. */
+  open(): boolean;
+  dispose(): void;
+}
+
+/** The battle's intro cards: each kind once per profile, remembered in `store`. */
+export function createIntros(opts: {
+  doc: Document;
+  host?: HTMLElement;
+  store?: IntroStore | null;
+}): Intros {
+  const store = opts.store === undefined ? openIntroStore() : opts.store;
+  const seen = readSeen(store);
+  const queue: string[] = [];
+  let current: IntroCardHandle | null = null;
+  let disposed = false;
+  const next = () => {
+    current = null;
+    if (disposed) return;
+    const kind = queue.shift();
+    if (!kind) return;
+    current = showIntroCard(kind, { doc: opts.doc, host: opts.host, onDone: next });
+    if (!current) next();
+  };
+  return {
+    check(state) {
+      if (disposed) return;
+      for (const kind of introsDue(state, seen)) {
+        seen.add(kind);
+        markSeen(store, kind);
+        queue.push(kind);
+      }
+      if (!current) next();
+    },
+    open: () => current !== null,
+    dispose() {
+      disposed = true;
+      queue.length = 0;
+      current?.close();
+      current = null;
+    },
+  };
+}

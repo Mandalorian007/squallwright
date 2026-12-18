@@ -82,6 +82,7 @@ import {
   WRIGHT_NAME,
 } from '../ui';
 import { bindHintButton, describeHint } from '../ui/hint';
+import { createIntros, type Intros } from '../ui/intro-card';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
   abilitiesOf,
@@ -408,6 +409,8 @@ export function createBattleScene(
   /** D-032 help: the Hint's outline is up (cleared by the next action or selection change). */
   let hintOn = false;
   let hintButton: ReturnType<typeof bindHintButton> | null = null;
+  /** refine2 (words5): a card the first time each kind of Drowned or boss is on the board. */
+  let intros: Intros | null = null;
   let paused = false;
   let ended = false;
   /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
@@ -728,6 +731,7 @@ export function createBattleScene(
     if (inspected) ui.inspect(inspected, s);
     const b = s.battle;
     if (b && (b.phase === 'won' || b.phase === 'lost')) battleOver(s);
+    else intros?.check(s);
     showForecast(s);
   }
 
@@ -1368,6 +1372,15 @@ export function createBattleScene(
       onward = null;
       applySelection(NO_SELECTION, false);
       showForecast(startState);
+      if (!opts.bot && !situation) {
+        const it = createIntros({ doc, host: ctx.ui.layers.panels });
+        intros = it;
+        offs.push(() => {
+          it.dispose();
+          if (intros === it) intros = null;
+        });
+        it.check(startState);
+      }
     },
     exit() {
       for (const off of offs.splice(0)) off();

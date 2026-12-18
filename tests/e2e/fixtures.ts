@@ -24,6 +24,21 @@ export function allowErrors(page: Page, ...substrings: string[]): void {
   allowed.set(page, [...(allowed.get(page) ?? []), ...substrings]);
 }
 
+/** Every kind with an intro card (src/ui/intro-card.ts INTRO_KINDS; intro-card.test.ts keeps
+ *  the two lists equal). */
+export const INTRO_KINDS = [
+  'beetle',
+  'spitter',
+  'shellback',
+  'siphon',
+  'tidecaller',
+  'dredger',
+  'anchor',
+  'singer',
+  'maelstrom',
+  'engine',
+];
+
 /** Schemes that never leave the page. */
 const LOCAL_SCHEMES = new Set(['data:', 'blob:', 'about:']);
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -63,7 +78,32 @@ async function answerHub(route: Route): Promise<void> {
   return json(404, { error: 'not_found' });
 }
 
-export const test = base.extend<{ guards: undefined; foreign: string[]; hub: string[] }>({
+export const test = base.extend<{
+  guards: undefined;
+  foreign: string[];
+  hub: string[];
+  introsSeen: boolean;
+  intros: undefined;
+}>({
+  // refine2 (words5): every enemy and boss intro card counts as seen, so no card covers the
+  // board a spec taps. A spec about the cards sets `test.use({ introsSeen: false })`.
+  introsSeen: [true, { option: true }],
+  intros: [
+    async ({ context, introsSeen }, use) => {
+      if (introsSeen) {
+        await context.addInitScript((kinds: string[]) => {
+          try {
+            const env = { v: 1, t: 0, d: { version: 1, seen: kinds } };
+            localStorage.setItem('thunderclap:squallwright:intros', JSON.stringify(env));
+          } catch {
+            // No storage: the cards still show.
+          }
+        }, INTRO_KINDS);
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
   foreign: [
     async ({ context }, use) => {
       const heard: string[] = [];

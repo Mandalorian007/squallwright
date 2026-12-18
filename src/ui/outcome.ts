@@ -140,9 +140,41 @@ export function outcomeParts(
   if (out.length === 0) out.push({ text: 'touches no one', tone: 'plain' });
   // The blow that ends the battle says so where the thumb is (polish11, critic10).
   if (ev.some((e) => e.type === 'battleWon')) out.push({ text: 'battle won', tone: 'good' });
+  merged(out);
   const first = out[0];
   if (first) first.text = cap(first.text);
   return out;
+}
+
+/**
+ * Two Drowned of one kind read as one clause, not twice (critic-casual #9: "Kills the beetle ·
+ * kills the beetle"): "kills 2 beetles", "pushes 2 beetles up-right". A clause that does not
+ * lead with a verb and "the" keeps its words and gains a count ("the beetle bumps, takes 1 ×2").
+ * In place, first place kept.
+ */
+function merged(out: OutcomePart[]): void {
+  const counts = new Map<string, number>();
+  for (const p of out) counts.set(p.text, (counts.get(p.text) ?? 0) + 1);
+  if (![...counts.values()].some((n) => n > 1)) return;
+  const kept: OutcomePart[] = [];
+  const done = new Set<string>();
+  for (const p of out) {
+    const n = counts.get(p.text) ?? 1;
+    if (n === 1) {
+      kept.push(p);
+      continue;
+    }
+    if (done.has(p.text)) continue;
+    done.add(p.text);
+    const m =
+      /^((?:\w+ and )?\w+) the ([a-z][a-z ]*?)((?: for \d+| \d+ tiles| up-| down-).*)?$/.exec(
+        p.text,
+      );
+    const text = m ? `${m[1]} ${n} ${m[2]}s${m[3] ?? ''}` : `${p.text} ×${n}`;
+    kept.push({ ...p, text });
+  }
+  out.length = 0;
+  out.push(...kept);
 }
 
 export function outcomeWords(b: BattleState, ev: readonly GameEvent[], verb?: ForceVerb): string {

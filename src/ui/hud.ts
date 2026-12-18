@@ -60,6 +60,7 @@ import {
   ABILITY_TEXT,
   abilityNeed,
   almanacBand,
+  BOSS_TURN_WORDS,
   bandLabel,
   coldNote,
   drownedNote,
@@ -555,8 +556,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // ---- Turn and pause ----
   const turnNum = h('span', { class: 'sw-turn__num' });
   // A boss battle has no turn limit (rules: turnLimit 0), so its count is a bare number. The
-  // words under it say so: "no limit" (screens2, critic C19).
-  const turnSub = h('span', { class: 'sw-turn__sub', hidden: true }, 'no limit');
+  // words under it say so, kindly: "no rush" (screens2, critic C19, refine2 #6).
+  const turnSub = h('span', { class: 'sw-turn__sub', hidden: true }, BOSS_TURN_WORDS);
   const turnText = h(
     'span',
     { class: 'sw-turn__text' },
@@ -1916,7 +1917,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       turnText,
       'title',
       b.turnLimit === 0
-        ? 'No turn limit: the battle lasts until the boss falls.'
+        ? 'No turn limit: take your time, the battle lasts until the boss falls.'
         : `Hold out until turn ${b.turnLimit} ends.`,
     );
     renderAlmanac(b);
