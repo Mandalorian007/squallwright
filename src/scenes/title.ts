@@ -20,6 +20,7 @@ import { FONT_BODY } from '../game/fonts';
 import { onUpdateReady } from '../game/offline/register';
 import { linearRgb, PALETTE as P } from '../game/palette';
 import { discordUi, watchDiscordUi } from '../stormwatch/ui';
+import { ensureCarnivalShell } from '../ui/carnival';
 import { openHowTo } from '../ui/howto';
 import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
@@ -96,9 +97,36 @@ function ensureStyle(doc: Document) {
   if (doc.getElementById('sw-title-style')) return;
   const st = doc.createElement('style');
   st.id = 'sw-title-style';
-  st.textContent = CSS;
+  st.textContent = CSS + CARNIVAL_TITLE;
   doc.head.append(st);
+  ensureCarnivalShell(doc);
 }
+
+/**
+ * Storm Carnival (D-032): a bright twilight over the art, a chunky outlined name, one big gold
+ * Play. Kept after the title's own rules so it wins.
+ */
+const CARNIVAL_TITLE = `
+.sw-title__name { color: #fff; font-size: clamp(48px, min(17vmin, 12.5vw), 184px); letter-spacing: 0.01em;
+  -webkit-text-stroke: 8px #141a2e; paint-order: stroke fill;
+  text-shadow: 0 6px 0 #141a2e, 0 10px 24px rgba(20, 26, 46, 0.55); }
+.sw-title__rule { height: 6px; border-radius: 3px; background: #ffc83d; box-shadow: 0 3px 0 #141a2e; }
+.sw-title__tag { color: #fff; font-weight: 600; text-shadow: 0 2px 0 #141a2e, 0 0 12px rgba(20, 26, 46, 0.8);
+  font-size: clamp(16px, 2.6vmin, 22px); }
+.sw-title__actions { gap: 14px; }
+.sw-title__actions > .sw-btn:first-child { min-height: 72px; font-size: clamp(30px, 5vmin, 40px); }
+.sw-btn.sw-title__daily--done { color: #c9d4f2; border-style: solid; }
+.sw-title__tick { color: #4fd18b; }
+.sw-title__ask { background: #1f2a44; border: 3px solid #141a2e; border-radius: 14px; }
+.sw-title__ask p { color: #fff; }
+.sw-title .sw-disc-entry { background: #1f2a44; border-radius: 14px; }
+.sw-title__link { color: #fff; font-size: 15px; text-shadow: 0 1px 0 #141a2e, 0 0 6px #141a2e; }
+.sw-title__version { color: #c9d4f2; text-shadow: 0 1px 0 #141a2e; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sw-title__actions > .sw-btn:first-child { min-height: 56px; font-size: 28px; }
+  .sw-title__name { -webkit-text-stroke-width: 6px; }
+}
+`;
 
 export interface TitleOptions {
   version: string;

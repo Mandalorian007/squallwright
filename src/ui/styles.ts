@@ -8,6 +8,8 @@
  * rules fold the rails into strips. Form factor comes from `.tc-overlay[data-form-factor]`.
  */
 
+import { CARNIVAL_CSS } from './carnival';
+
 const STYLE_ID = 'sw-hud-styles';
 
 const PL = '.tc-overlay[data-form-factor="phone-landscape"]';
@@ -563,6 +565,7 @@ export function ensureHudStyles(doc: Document = document): void {
   if (doc.getElementById(STYLE_ID)) return;
   const el = doc.createElement('style');
   el.id = STYLE_ID;
-  el.textContent = CSS;
+  // Storm Carnival (D-032) goes last, so its skin wins over the base rules.
+  el.textContent = CSS + CARNIVAL_CSS;
   doc.head.append(el);
 }

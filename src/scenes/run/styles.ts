@@ -11,6 +11,8 @@
  * insets pad every edge, and each screen fits 667×375 without scrolling.
  */
 
+import { ensureCarnivalShell, HEART_MASK } from '../../ui/carnival';
+
 const MUTED = 'rgba(221, 210, 179, 0.72)';
 const FAINT = 'rgba(221, 210, 179, 0.4)';
 const PANEL = 'rgba(40, 53, 54, 0.92)';
@@ -492,6 +494,59 @@ const CSS = `
 }
 `;
 
+/**
+ * Storm Carnival (D-032): the run screens in the casual skin. A twilight sky behind, chunky
+ * navy panels with a 3 px outline and a 14 px radius, hearts for the glass, a gold primary.
+ * Last, so it wins over the rules above.
+ */
+const CARNIVAL_RUN = `
+.sw-run { background: linear-gradient(180deg, #2b3f7a 0%, #3c5296 48%, #5a6fb8 100%); color: #fff; }
+.sw-run__region, .sw-run__h { color: #fff; text-shadow: 0 3px 0 #141a2e; }
+.sw-run__battle, .sw-run__mode, .sw-run__glasslabel, .sw-run__muted, .sw-run__facts, .sw-run__decklabel,
+.sw-run__total dt { color: #dfe6fb; }
+.sw-run__p, .sw-run__next { color: #fff; }
+.sw-run__eyebrow { color: #ffc83d; text-shadow: 0 2px 0 #141a2e; }
+.sw-run__pip { border-color: rgba(255, 255, 255, 0.55); }
+.sw-run__pip[data-state='done'] { background: #ffc83d; border-color: #141a2e; }
+.sw-run__pip[data-state='now'] { border-color: #fff; background: rgba(255, 255, 255, 0.3); }
+.sw-run__glass { color: #fff; text-shadow: 0 2px 0 #141a2e; }
+.sw-meter { gap: 2px; align-items: center; }
+.sw-meter__mark, .sw-meter--big .sw-meter__mark { border: none; border-radius: 0; width: 16px; height: 15px;
+  background: rgba(20, 26, 46, 0.45); -webkit-mask: ${HEART_MASK} center / contain no-repeat;
+  mask: ${HEART_MASK} center / contain no-repeat; }
+.sw-meter__mark[data-on] { background: #ff4d3a; }
+.sw-meter--big { gap: clamp(4px, 1vmin, 8px); }
+.sw-meter--big .sw-meter__mark { width: clamp(24px, 6vmin, 44px); height: clamp(22px, 5.6vmin, 40px); }
+@keyframes sw-mend { 0% { background: #4fd18b; transform: scale(0.3); } 100% { background: #ff4d3a; transform: none; } }
+.sw-run__core { border-color: #ffc83d; background: #ffc83d; box-shadow: 0 0 0 2px #141a2e; }
+.sw-run__cores { color: #fff; }
+.sw-run__detail, .sw-run__pick, .sw-run__card, .sw-run__chip {
+  background: linear-gradient(180deg, #2f3e66 0%, #1f2a44 40%); border: 3px solid #141a2e; border-radius: 14px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 4px 0 #141a2e; color: #fff; }
+.sw-run__chip { border-radius: 18px; }
+.sw-run__card { border-radius: 10px; box-shadow: 0 3px 0 #141a2e; }
+.sw-run__pick { border-top: 6px solid var(--sw-wright, #2f3e66); }
+.sw-run__pick[aria-pressed='true'] { border-color: #141a2e; border-top-color: var(--sw-wright, #ffc83d);
+  background: linear-gradient(180deg, #3b4d80, #2a3861); box-shadow: inset 0 0 0 3px #ffc83d, 0 4px 0 #141a2e; }
+.sw-run__dot { width: 28px; height: 28px; border: 3px solid #141a2e; background: #fff; box-shadow: 0 3px 0 #141a2e; }
+.sw-run__marker[data-done] .sw-run__dot { background: #ffc83d; border-color: #141a2e; }
+.sw-run__marker[data-locked] .sw-run__dot { background: rgba(255, 255, 255, 0.35); border-color: #141a2e; border-style: dashed; }
+.sw-run__marker[aria-pressed='true'] .sw-run__dot { background: #ffc83d; border-color: #141a2e;
+  box-shadow: 0 0 0 4px #fff, 0 0 0 7px #141a2e, 0 0 18px 6px rgba(255, 200, 61, 0.6); }
+.sw-run__mname { background: #1f2a44; color: #fff; border: 2px solid #141a2e; border-radius: 10px; padding: 2px 8px;
+  box-shadow: 0 2px 0 #141a2e; }
+.sw-run__marker[data-locked] .sw-run__mname { color: #c9d4f2; }
+.sw-run__marker[aria-pressed='true'] .sw-run__mname { color: #141a2e; background: #ffc83d; }
+.sw-run__ghost { color: #fff; background: linear-gradient(180deg, #2f3e66, #1f2a44); border: 3px solid #141a2e;
+  border-radius: 14px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), 0 4px 0 #141a2e; margin-bottom: 4px; }
+.sw-run__ghost:active { border-color: #141a2e; transform: translateY(3px); box-shadow: 0 1px 0 #141a2e; }
+.sw-run .sw-btn:disabled { background: rgba(31, 42, 68, 0.6); color: #c9d4f2; border-color: #141a2e;
+  box-shadow: none; text-shadow: none; }
+.sw-run__sheet { border-radius: 14px; border: 3px solid #141a2e; box-shadow: 0 4px 0 #141a2e; }
+.sw-run__total dd { color: #fff; text-shadow: 0 2px 0 #141a2e; }
+.sw-run__ghost:focus-visible, .sw-run__pick:focus-visible, .sw-run__marker:focus-visible { outline: 3px solid #fff; }
+`;
+
 const STYLE_ID = 'sw-run-style';
 
 /** The run screens' sheet, once per document. */
@@ -499,6 +554,7 @@ export function ensureRunStyles(doc: Document): void {
   if (doc.getElementById(STYLE_ID)) return;
   const style = doc.createElement('style');
   style.id = STYLE_ID;
-  style.textContent = CSS;
+  style.textContent = CSS + CARNIVAL_RUN;
   doc.head.append(style);
+  ensureCarnivalShell(doc);
 }

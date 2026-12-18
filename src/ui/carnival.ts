@@ -1,0 +1,414 @@
+/**
+ * Storm Carnival (D-032, docs/research/casual-visual.md): the casual skin over the HUD and its
+ * panels. It is one layer, appended after the HUD sheet (styles.ts) so it wins: chunky navy
+ * panels with a 3 px outline and a 14 px radius, pressable buttons with a lip, one gold primary
+ * per screen, a 14 px text floor and big hero numerals.
+ *
+ * The tokens are `--sc-*`, set here on the overlay and the panels; the shell's `--sw-*` palette
+ * (game/palette, world lane) is untouched.
+ */
+
+const PL = '.tc-overlay[data-form-factor="phone-landscape"]';
+const PP = '.tc-overlay[data-form-factor="phone-portrait"]';
+
+/** A heart, as a mask for the glass marks (hearts, D-032). */
+const HEART =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.3C5.6 16.3 1.5 12.8 1.5 8.3 1.5 5.1 4 2.7 7 2.7c2 0 3.8 1 5 2.6 1.2-1.6 3-2.6 5-2.6 3 0 5.5 2.4 5.5 5.6 0 4.5-4.1 8-10.5 13z'/%3E%3C/svg%3E\")";
+
+export const TOKENS = `
+  --sc-panel: #1f2a44;
+  --sc-panel-hi: #2f3e66;
+  --sc-panel-lo: #18213a;
+  --sc-line: #141a2e;
+  --sc-gold: #ffc83d;
+  --sc-gold-hi: #ffe07a;
+  --sc-gold-lo: #c98a12;
+  --sc-threat: #ff4d3a;
+  --sc-threat-lo: #b42a1d;
+  --sc-heal: #4fd18b;
+  --sc-friend: #3aa0ff;
+  --sc-text: #ffffff;
+  --sc-soft: #c9d4f2;
+  --sc-cream: #fff6dc;
+  --sc-wren: #ffcf33;
+  --sc-osric: #38d39f;
+  --sc-hesper: #5ab8ff;
+  --sc-radius: 14px;
+  --sc-font: var(--sw-font-display);
+`;
+
+export const CARNIVAL_CSS = `
+.tc-overlay, .tc-panel.sw-panel-host, #app { ${TOKENS} }
+
+/* ---- Icons (glyphs.ts iconSvg): filled, with a dark outline drawn under the fill ---- */
+.sw-ico { width: 22px; height: 22px; flex: none; fill: currentColor; stroke: var(--sc-line);
+  stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; paint-order: stroke; overflow: visible; }
+.sw-ico [data-line] { fill: none; stroke: currentColor; stroke-width: 2.4; }
+.sw-hb .sw-ico { width: 22px; height: 22px; fill: currentColor; stroke: var(--sc-line); stroke-width: 1.6; }
+.sw-hb .sw-ico [data-line] { fill: none; stroke: currentColor; stroke-width: 2.4; }
+
+/* ---- Panels: navy, 14 px radius, 3 px outline, a bevel on top ---- */
+.sw-card { background: linear-gradient(180deg, var(--sc-panel-hi) 0%, var(--sc-panel) 38%, var(--sc-panel) 100%);
+  border: 3px solid var(--sc-line); border-radius: var(--sc-radius);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(10, 14, 28, 0.55); color: var(--sc-text); }
+.sw-hud { color: var(--sc-text); }
+.sw-label { color: var(--sc-soft); letter-spacing: 0.04em; }
+.sw-muted { color: var(--sc-soft); }
+
+/* ---- Buttons: chunky, a 4 px lip, a press drops 3 px ---- */
+.sw-hud .sw-hb, .sw-panel .sw-hb { font-family: var(--sc-font); font-weight: 800; }
+.sw-hb { border: 3px solid var(--sc-line); border-radius: 12px; background: var(--sc-panel-hi); color: var(--sc-text);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 4px 0 var(--sc-line);
+  font-family: var(--sc-font); font-weight: 800; letter-spacing: 0.02em;
+  transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; margin-bottom: 4px; }
+.sw-hb:active:not(:disabled) { transform: translateY(3px); border-color: var(--sc-line);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 1px 0 var(--sc-line); }
+.sw-hb:disabled { opacity: 0.45; box-shadow: 0 2px 0 var(--sc-line); }
+.sw-hb[aria-pressed="true"] { border-color: var(--sc-line); box-shadow: inset 0 0 0 3px var(--sc-gold), 0 4px 0 var(--sc-line); }
+.sw-hb--ghost { background: var(--sc-panel); border-color: var(--sc-line); }
+/* The one gold button on a screen. */
+.sw-hb.sw-hb--primary { background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
+  color: var(--sc-line); border-color: var(--sc-line);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
+.sw-hb.sw-hb--primary:active:not(:disabled) { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 1px 0 var(--sc-gold-lo); }
+/* A warning End turn: coral, still loud, still one. */
+.sw-hb.sw-hb--warn { background: linear-gradient(180deg, #ff8a6e 0%, var(--sc-threat) 60%); color: var(--sc-text);
+  border-color: var(--sc-line); text-shadow: 0 2px 0 rgba(20, 26, 46, 0.6);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--sc-threat-lo), 0 4px 0 3px var(--sc-line); }
+.sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 2px; }
+.sw-ctl[data-over] .sw-hb, .sw-end__btn[data-over] { opacity: 0.3; }
+
+/* ---- Hearts: the glass ---- */
+.sw-glass__heart { color: var(--sc-threat); width: 24px; height: 24px; }
+.sw-glass__num { font-family: var(--sc-font); font-weight: 900; color: var(--sc-text);
+  text-shadow: 0 2px 0 var(--sc-line); }
+.sw-glass__marks { gap: 2px; }
+.sw-glass__mark { border: none; border-radius: 0; background: rgba(201, 212, 242, 0.28);
+  -webkit-mask: ${HEART} center / contain no-repeat; mask: ${HEART} center / contain no-repeat; }
+.sw-glass__mark[data-on] { background: var(--sc-threat); border: none; }
+.sw-glass__mark[data-on][data-pending] { border: none; background: var(--sc-gold);
+  animation: sc-heart-pending 0.9s steps(1, end) infinite; }
+@keyframes sc-heart-pending { 50% { background: rgba(201, 212, 242, 0.28); } }
+@keyframes sw-crack { 0% { background: var(--sc-text); transform: scale(1.5); } 100% { background: rgba(201, 212, 242, 0.28); transform: none; } }
+@keyframes sw-gain { 0% { transform: scale(0.2); background: var(--sc-heal); } 100% { transform: none; } }
+
+/* ---- Weather chip (the Almanac card) ---- */
+.sw-alm { border-left: 3px solid var(--sc-line); }
+.sw-alm .sw-glyph { stroke: var(--sc-text); }
+.sw-alm__name { color: var(--sc-text); }
+.sw-alm__band { color: var(--sc-gold); }
+.sw-alm__short, .sw-alm__fx { color: var(--sc-soft); }
+.sw-alm__when, .sw-alm__next, .sw-alm__more { color: var(--sc-soft); }
+.sw-alm__next { border-top-color: var(--sc-panel-hi); }
+
+/* ---- Turn ---- */
+.sw-turn__text { color: var(--sc-text); }
+.sw-turn__sub, .sw-turn__word { color: var(--sc-soft); }
+.sw-turn__btns .sw-hb { border-radius: 50%; padding: 0; width: 44px; height: 44px; min-height: 44px; }
+
+/* ---- Hero buttons (wright cards) ---- */
+.sw-wcard { --sc-hero: var(--sw-wright); border-left: 3px solid var(--sc-line); position: relative; }
+.sw-wcard[data-wright="wren"] { --sc-hero: var(--sc-wren); }
+.sw-wcard[data-wright="osric"] { --sc-hero: var(--sc-osric); }
+.sw-wcard[data-wright="hesper"] { --sc-hero: var(--sc-hesper); }
+.sw-wcard__name { color: var(--sc-hero); text-shadow: 0 2px 0 var(--sc-line); }
+.sw-wcard__role, .sw-wcard__kit { color: var(--sc-soft); }
+.sw-wcard__state { color: var(--sc-soft); font-size: 14px; }
+.sw-wcard__state[data-ready] { color: var(--sc-text); }
+.sw-pip { border: 2px solid var(--sc-line); border-radius: 50%; background: rgba(201, 212, 242, 0.25); }
+.sw-pip[data-on] { background: var(--sc-heal); }
+.sw-wcard[aria-pressed="true"] { border-color: var(--sc-line); border-left-color: var(--sc-line);
+  box-shadow: inset 0 0 0 3px var(--sc-hero), 0 0 0 3px var(--sc-line), 0 0 16px 2px var(--sc-hero); }
+.sw-wcard[data-state="done"] { border-left-color: var(--sc-line); filter: saturate(0.25); }
+.sw-wcard[data-state="done"] .sw-wcard__name { opacity: 0.75; }
+.sw-wcard[data-state="down"] { opacity: 0.45; filter: grayscale(1); }
+.sw-wcard[data-next] { animation: sc-ready 1.6s ease-in-out infinite; }
+@keyframes sc-ready { 0%, 100% { box-shadow: inset 0 2px 0 rgba(255,255,255,0.12), 0 3px 0 rgba(10,14,28,0.55); }
+  50% { box-shadow: inset 0 0 0 2px var(--sc-hero), 0 0 14px 1px var(--sc-hero); } }
+
+/* The portrait: a round face in a hero-colour ring, an HP badge, a tick once done. */
+.sw-wcard__face { display: none; position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%;
+  background: var(--sc-hero); border: 3px solid var(--sc-line); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18); }
+.sw-face { width: 100%; height: 100%; border-radius: 50%; display: block; }
+.sw-face__bg { fill: var(--sc-hero); }
+.sw-face__glow { fill: rgba(255, 255, 255, 0.35); }
+.sw-face__cloak { fill: #2a3561; stroke: var(--sc-line); stroke-width: 1.5; }
+.sw-face__skin { fill: #ffd7b0; stroke: var(--sc-line); stroke-width: 1.5; }
+.sw-face__eye { fill: var(--sc-line); }
+.sw-face__mouth { fill: none; stroke: var(--sc-line); stroke-width: 1.5; stroke-linecap: round; }
+.sw-face__hat { fill: #3b4a80; stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
+.sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
+.sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
+.sw-wcard__hpnum { position: absolute; right: -6px; bottom: -4px; min-width: 22px; height: 22px; padding: 0 4px;
+  border-radius: 11px; background: var(--sc-heal); color: var(--sc-line); border: 2px solid var(--sc-line);
+  font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 18px; text-align: center; }
+.sw-wcard__tick { display: none; position: absolute; left: -4px; top: -4px; width: 22px; height: 22px;
+  color: var(--sc-text); background: var(--sc-heal); border-radius: 50%; border: 2px solid var(--sc-line); padding: 2px; }
+.sw-wcard[data-state="done"] .sw-wcard__tick, .sw-wcard[data-state="moved"] .sw-wcard__tick { display: block; }
+.sw-wcard[data-state="moved"] .sw-wcard__tick { background: var(--sc-gold); }
+.sw-wcard[data-state="down"] .sw-wcard__hpnum { background: var(--sc-threat); color: var(--sc-text); }
+
+/* ---- Ability chips: icon + number ---- */
+.sw-abtn__ico { color: var(--sc-gold); }
+.sw-abtn[data-ability="bolt"] .sw-abtn__ico { color: var(--sc-gold); }
+.sw-abtn[data-ability="gust"] .sw-abtn__ico, .sw-abtn[data-ability="draft"] .sw-abtn__ico { color: var(--sc-osric); }
+.sw-abtn[data-ability="rime"] .sw-abtn__ico { color: var(--sc-hesper); }
+.sw-abtn__num { position: absolute; top: -8px; right: -6px; min-width: 24px; height: 24px; padding: 0 5px;
+  border-radius: 12px; background: var(--sc-threat); color: var(--sc-text); border: 2px solid var(--sc-line);
+  font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 20px; text-align: center;
+  box-shadow: 0 2px 0 var(--sc-line); pointer-events: none; }
+.sw-abtn { position: relative; }
+.sw-abtn__text, .sw-abtn__tip, .sw-abtn__stat { color: var(--sc-soft); }
+.sw-abtn[aria-pressed="true"] .sw-abtn__text { color: var(--sc-text); }
+.sw-abtn[data-aiming], .sw-abil__move[data-aiming] { background: var(--sc-cream); color: var(--sc-line); }
+.sw-abtn[data-aiming] .sw-abtn__text, .sw-abtn[data-aiming] .sw-abtn__tip, .sw-abtn[data-aiming] .sw-abtn__stat,
+.sw-abil__move[data-aiming] .sw-abtn__text { color: var(--sc-line); }
+.sw-abtn[data-aiming] .sw-abtn__ico { color: var(--sc-line); }
+.sw-abtn[data-pending] { background: var(--sc-panel); color: var(--sc-text); }
+.sw-abtn[data-pending] .sw-abtn__text { color: var(--sc-text); }
+.sw-abtn[data-pending] .sw-abtn__tip, .sw-abtn[data-pending] .sw-abtn__stat { color: var(--sc-soft); }
+.sw-abil[data-wright] .sw-abtn, .sw-abil[data-wright] .sw-abil__move { border-left: 3px solid var(--sc-line); }
+.sw-abil[data-wright] .sw-abil__who { color: var(--sc-text); }
+.sw-abil__hint { color: var(--sc-soft); }
+.sw-abil__confirm { background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 60%); color: var(--sc-line);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
+.sw-abil__move .sw-abtn__ico { color: var(--sc-heal); }
+
+/* ---- Undo, restart, hint, End turn ---- */
+.sw-ctl__sub { color: var(--sc-soft); }
+.sw-ctl .sw-hb .sw-ico { color: var(--sc-text); }
+.sw-ctl__hint .sw-ico { color: var(--sc-gold); }
+.sw-end__btn { font-family: var(--sc-font); font-weight: 900; letter-spacing: 0.03em; }
+/* End turn is the HUD's one gold button whenever it can be pressed (D-032). */
+.sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled) {
+  background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
+  color: var(--sc-line);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
+.sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled):active {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 1px 0 var(--sc-gold-lo); }
+.sw-end__sub { color: inherit; opacity: 0.85; }
+.sw-end__fc { color: var(--sc-text); }
+.sw-end__fc[data-warn] { color: var(--sc-gold); }
+
+/* ---- The help bubble: cream, navy text, a tail pointing at the board ---- */
+.sw-read__lead { color: var(--sc-line); }
+.sw-read__part[data-tone="good"] { color: #17784a; }
+.sw-read__part[data-tone="bad"] { color: #c0281a; }
+.sw-read__sep { color: #5a6283; }
+
+/* ---- Banner: a ribbon ---- */
+.sw-banner { background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel)); }
+.sw-banner__title { color: var(--sc-text); text-shadow: 0 3px 0 var(--sc-line); }
+.sw-banner__note { color: var(--sc-soft); }
+.sw-banner[data-step="drowned"] .sw-banner__title, .sw-banner[data-step="phase"] .sw-banner__title { color: var(--sc-threat); }
+.sw-banner[data-step="player"] .sw-banner__title { color: var(--sc-gold); }
+
+/* ---- Inspect card ---- */
+.sw-insp { background: var(--sc-panel); }
+.sw-insp[data-wright] { border-left: 3px solid var(--sc-line); }
+.sw-insp__meta, .sw-insp__line[data-tag] { color: var(--sc-soft); }
+.sw-insp__line[data-intent] { color: #ff8a6e; }
+.sw-insp__pip { border-color: var(--sc-line); background: rgba(201, 212, 242, 0.25); border-radius: 2px; }
+.sw-insp__pip[data-on] { background: var(--sc-heal); }
+.sw-insp__hp[data-wounded] .sw-insp__pip[data-on] { background: var(--sc-threat); border-color: var(--sc-line); }
+.sw-insp__tag { border-color: var(--sc-soft); color: var(--sc-text); }
+.sw-insp__tag[data-tag="wounded"] { border-color: var(--sc-threat); color: #ff8a6e; }
+
+/* ---- Engine panels (pause, Almanac, result): the chunky card ---- */
+.tc-panel.sw-panel-host { background: linear-gradient(180deg, var(--sc-panel-hi) 0%, var(--sc-panel) 22%);
+  border: 3px solid var(--sc-line); border-radius: 20px; color: var(--sc-text);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.14), 0 6px 0 var(--sc-line), 0 18px 40px rgba(0, 0, 0, 0.45); }
+.tc-panel-host:has(.sw-panel-host) .tc-backdrop { background: rgba(18, 24, 48, 0.72); }
+.sw-panel { color: var(--sc-text); }
+.sw-panel__title { font-family: var(--sc-font); color: var(--sc-text); text-shadow: 0 3px 0 var(--sc-line); }
+.sw-panel__note { color: var(--sc-soft); font-size: 16px; }
+.sw-panel__stats dt { color: var(--sc-soft); }
+.sw-panel__stats dd[data-tone="bad"] { color: #ff8a6e; }
+.sw-panel__good { color: var(--sc-gold); font-size: 16px; }
+.sw-panel .sw-hb { min-height: 52px; font-size: 20px; }
+.sw-panel .sw-hb.sw-hb--primary { min-height: 60px; font-size: 24px; }
+.sw-seg__label { font-size: 16px; }
+.sw-vol { accent-color: var(--sc-gold); }
+.sw-panel p.sw-alm__fx { color: var(--sc-text); font-size: 16px; }
+
+/* The result: big stars on a win, a warm heart on a loss, then the words. */
+.sw-result { align-items: stretch; text-align: center; }
+.sw-result .sw-panel__title { font-size: 48px; text-align: center; }
+.sw-result[data-outcome="won"] .sw-panel__title { color: var(--sc-gold); }
+.sw-result .sw-panel__stats { text-align: left; background: rgba(20, 26, 46, 0.45); border-radius: 12px;
+  padding: 8px 12px; }
+.sw-result__stars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: -4px 0 0; }
+.sw-result__star { display: block; color: rgba(201, 212, 242, 0.22); animation: sc-star-in 0.42s cubic-bezier(.3,1.6,.5,1) both; }
+.sw-result__star .sw-ico { width: 64px; height: 64px; stroke-width: 1.4; }
+.sw-result__star:nth-child(2) .sw-ico { width: 84px; height: 84px; }
+.sw-result__star:nth-child(2) { animation-delay: 0.18s; }
+.sw-result__star:nth-child(3) { animation-delay: 0.36s; }
+.sw-result__star[data-on] { color: var(--sc-gold); filter: drop-shadow(0 0 10px rgba(255, 200, 61, 0.65)); }
+@keyframes sc-star-in { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.sw-result[data-outcome="lost"] .sw-panel__title { font-size: 38px; color: var(--sc-gold);
+  text-shadow: 0 3px 0 var(--sc-line); text-transform: none; }
+/* One gold button, full width; the rest step back as quiet text buttons (D-032: "Give up"). */
+.sw-result .sw-panel__row { flex-direction: column; align-items: stretch; gap: 6px; }
+.sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary) { background: transparent; border-color: transparent;
+  box-shadow: none; color: var(--sc-soft); font-size: 18px; min-height: 44px; margin: 0; text-decoration: underline;
+  text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary):active { transform: none; color: var(--sc-text); }
+.sw-result__crest { display: flex; justify-content: center; color: var(--sc-threat); }
+.sw-result__crest .sw-ico { width: 64px; height: 64px; filter: drop-shadow(0 0 10px rgba(255, 77, 58, 0.5)); }
+
+/* ================= Phone portrait: the casual layout (D-032) ================= */
+/* Top bar: hearts, weather chip, turn + pause. */
+${PP} .tc-region[data-region="top"] { gap: 6px; align-items: stretch; }
+${PP} .sw-glass { width: 128px; flex: none; padding: 4px 8px; gap: 2px; }
+${PP} .sw-glass .sw-label { display: none; }
+${PP} .sw-glass__row { justify-content: flex-start; gap: 6px; }
+${PP} .sw-glass__heart { width: 22px; height: 22px; }
+${PP} .sw-glass__num { font-size: 22px; }
+${PP} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 16px); gap: 1px 3px; }
+${PP} .sw-glass__mark { height: 13px; width: 16px; min-width: 0; }
+${PP} .sw-alm { flex-direction: row; align-items: center; padding: 2px 8px; gap: 6px; border-radius: 26px; }
+${PP} .sw-alm > .sw-label { display: none; }
+${PP} .sw-alm__head { gap: 6px; }
+${PP} .sw-alm .sw-glyph { width: 30px; height: 30px; }
+${PP} .sw-alm__name { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${PP} .sw-alm__band { font-size: 14px; line-height: 1.05; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+${PP} .sw-alm__name { line-height: 1; }
+${PP} .sw-alm__short { display: none; }
+${PP} .sw-alm[data-none] .sw-glyph { display: none; }
+${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
+${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
+  text-shadow: 0 2px 0 var(--sc-line); }
+${PP} .sw-turn__word { font-size: 14px; letter-spacing: 0.04em; }
+${PP} .sw-turn__sub { margin: 0; font-size: 14px; }
+${PP} .sw-turn__btns { gap: 4px; }
+${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }
+
+/* The help bubble. */
+${PP} .sw-read { background: var(--sc-cream); color: var(--sc-line); border: 3px solid var(--sc-line);
+  border-radius: 16px; font-size: 16px; padding: 0 12px; box-shadow: 0 3px 0 var(--sc-line); position: relative; }
+${PP} .sw-read[data-empty] { visibility: hidden; }
+${PP} .sw-read[data-help] { font-size: 16px; }
+${PP} .sw-read .sw-read__body, ${PP} .sw-read[data-help] .sw-read__body { color: var(--sc-line); font-weight: 700; }
+${PP} .sw-read__line { line-height: 1.15; }
+${PP} .sw-read[data-more] .sw-read__body::after { border-color: var(--sc-line); color: var(--sc-line);
+  background: var(--sc-gold); border-width: 2px; }
+
+/* Three round hero buttons. */
+${PP} .sw-units { gap: 6px; }
+${PP} .sw-wcard { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 5px; border-radius: 40px;
+  min-height: 60px; flex-wrap: nowrap; }
+${PP} .sw-wcard__face { display: block; width: 46px; height: 46px; }
+${PP} .sw-wcard { padding-right: 4px; gap: 4px; }
+${PP} .sw-wcard__name { font-size: 18px; letter-spacing: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+${PP} .sw-wcard__hp { display: none; }
+${PP} .sw-wcard__state { display: none; }
+
+/* Bottom: the picked hero's chips, then Undo, Restart, Hint and the gold End turn. */
+${PP} .tc-region[data-region="bottom"] { row-gap: 4px; column-gap: 6px; padding-top: 6px; }
+${PP} .sw-abil { height: 58px; gap: 6px; }
+${PP} .sw-abtn { flex-direction: row; align-items: center; gap: 6px; padding: 2px 8px; min-height: 50px; }
+${PP} .sw-abtn > .sw-abtn__ico { width: 28px; height: 28px; }
+${PP} .sw-abtn__head, ${PP} .sw-abtn__text, ${PP} .sw-abtn__tip { min-width: 0; }
+${PP} .sw-abtn:not([data-aiming]):not([data-pending]) { display: grid; grid-template-columns: auto minmax(0, 1fr);
+  align-items: center; align-content: center; column-gap: 8px; row-gap: 0; justify-items: start; text-align: left; }
+${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__ico { grid-row: 1 / span 2; }
+${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__head,
+${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { grid-column: 2; }
+${PP} .sw-abil .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; display: block; line-height: 1.1; }
+${PP} .sw-abtn__name { font-size: 18px; }
+${PP} .sw-abil .sw-abtn__text, ${PP} .sw-abtn__tip { font-size: 14px; }
+${PP} .sw-abtn[data-aiming] { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
+${PP} .sw-abtn[data-aiming] .sw-abtn__head { flex-wrap: nowrap; align-items: baseline; }
+${PP} .sw-abtn[data-aiming] .sw-abtn__stat { font-size: 14px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+${PP} .sw-abtn[data-aiming] .sw-abtn__name { flex: none; }
+${PP} .sw-abil .sw-abtn[data-aiming] .sw-abtn__text { display: none; }
+${PP} .sw-abtn[data-aiming] .sw-abtn__tip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A target waits: what it will do, in two lines; the name steps aside. */
+${PP} .sw-abtn[data-pending] .sw-abtn__head { display: none; }
+${PP} .sw-abtn[data-pending] .sw-abtn__tip { display: none; }
+${PP} .sw-abtn[data-pending] .sw-abtn__num { display: none; }
+${PP} .sw-abil .sw-abtn[data-pending] .sw-abtn__text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.15; white-space: normal; }
+${PP} .sw-abil__move .sw-abtn__text { display: none; }
+${PP} .sw-abtn[data-aiming] > .sw-abtn__ico { display: none; }
+${PP} .sw-abil__move { flex-direction: row; align-items: center; gap: 6px; }
+${PP} .sw-abil__confirm { font-size: 20px; }
+${PP} .sw-abil__cancel { width: 50px; }
+${PP} .sw-ctl { height: 58px; gap: 6px; }
+${PP} .sw-ctl .sw-hb { flex-direction: column; gap: 0; padding: 2px 4px; font-size: 14px; min-width: 52px; }
+${PP} .sw-ctl .sw-ico { width: 24px; height: 24px; }
+${PP} .sw-ctl__sub, ${PP} .sw-ctl__long { display: none; }
+${PP} .sw-ctl__lines { align-items: center; line-height: 1; }
+${PP} .sw-end { height: 58px; width: 150px; }
+${PP} .sw-end__btn { font-size: 24px; }
+${PP} .sw-end__sub { font-size: 14px; }
+
+/* ================= Phone landscape: same skin, the corners stay tight ================= */
+${PL} .sw-glass .sw-label { display: none; }
+${PL} .sw-glass__row { justify-content: flex-start; gap: 4px; }
+${PL} .sw-glass__heart { width: 18px; height: 18px; }
+${PL} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 14px); gap: 1px 3px; }
+${PL} .sw-glass__mark { height: 11px; width: 14px; min-width: 0; }
+${PL} .sw-turn { background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel)); border: 3px solid var(--sc-line);
+  border-radius: var(--sc-radius); }
+${PL} .sw-turn__btns .sw-hb { width: 40px; height: 40px; min-height: 40px; min-width: 40px; margin: 0; }
+${PL} .sw-hb { margin-bottom: 3px; }
+${PL} .sw-read { background: var(--sc-cream); color: var(--sc-line); border: 2px solid var(--sc-line); border-radius: 12px; }
+${PL} .sw-read .sw-read__body, ${PL} .sw-read[data-help] .sw-read__body { color: var(--sc-line); font-weight: 700; }
+${PL} .sw-wcard { border-radius: 12px; }
+${PL} .sw-abtn > .sw-abtn__ico, ${PL} .sw-abil__move > .sw-abtn__ico { display: none; }
+${PL} .sw-abtn__num { top: -6px; right: -4px; min-width: 20px; height: 20px; font-size: 13px; line-height: 16px; }
+${PL} .sw-ctl { min-width: 0; flex-wrap: wrap; align-content: stretch; }
+${PL} .sw-ctl .sw-hb { flex: 1 1 40%; min-width: 44px; padding: 2px 3px; height: auto; min-height: 44px; }
+${PL} .sw-ctl .sw-ctl__hint { flex-basis: 100%; }
+${PL} .sw-ctl__hint .sw-ico { display: block; width: 20px; height: 20px; }
+${PL} .sw-ctl .sw-ctl__lines { min-width: 0; overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-hb { transition: none; }
+  .sw-wcard[data-next] { animation: none; box-shadow: inset 0 0 0 2px var(--sc-hero); }
+  .sw-result__star { animation: none; }
+  .sw-glass__mark[data-on][data-pending] { animation: none; }
+}
+@media (prefers-contrast: more) {
+  .sw-card, .sw-hb { border-color: #000; }
+  .sw-label, .sw-muted, .sw-wcard__state, .sw-abtn__text, .sw-ctl__sub, .sw-panel__note { color: var(--sc-text); }
+}
+`;
+
+/** A heart mask, for any meter drawn as hearts (the run screens' glass, D-032). */
+export const HEART_MASK = HEART;
+
+/**
+ * The shell's own buttons (`.sw-btn`, game/styles.ts) in the Storm Carnival skin: a gold
+ * primary with a lip, the quiet variant navy. Installed by the title and the run screens.
+ */
+const SHELL_CSS = `
+#app { ${TOKENS} }
+.sw-btn { font-family: var(--sw-font-display); font-weight: 900; letter-spacing: 0.04em;
+  color: var(--sc-line); background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
+  border: 3px solid var(--sc-line); border-radius: 16px; min-height: 56px; margin-bottom: 5px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 5px 0 var(--sc-gold-lo), 0 5px 0 3px var(--sc-line);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; }
+@media (hover: hover) { .sw-btn:hover { background: linear-gradient(180deg, #fff0b0 0%, var(--sc-gold-hi) 60%, var(--sc-gold) 100%); } }
+.sw-btn:active { transform: translateY(4px); background: var(--sc-gold);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 1px 0 var(--sc-gold-lo), 0 1px 0 3px var(--sc-line); }
+.sw-btn:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 4px; }
+.sw-btn.sw-btn--quiet { color: var(--sc-text); background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel));
+  border-color: var(--sc-line); text-shadow: 0 2px 0 var(--sc-line);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 5px 0 var(--sc-line); }
+@media (hover: hover) { .sw-btn.sw-btn--quiet:hover { background: var(--sc-panel-hi); } }
+.sw-btn.sw-btn--quiet:active { background: var(--sc-panel); box-shadow: 0 1px 0 var(--sc-line); }
+@media (prefers-reduced-motion: reduce) { .sw-btn { transition: none; } }
+`;
+
+/** Install the shell's Storm Carnival buttons once per document. */
+export function ensureCarnivalShell(doc: Document = document): void {
+  if (doc.getElementById('sw-carnival-shell')) return;
+  const el = doc.createElement('style');
+  el.id = 'sw-carnival-shell';
+  el.textContent = SHELL_CSS;
+  doc.head.append(el);
+}
