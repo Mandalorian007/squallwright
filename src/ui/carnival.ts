@@ -365,6 +365,9 @@ ${PP} .sw-ctl { height: 58px; gap: 6px; }
 ${PP} .sw-ctl .sw-hb { flex-direction: column; gap: 0; padding: 2px 4px; font-size: 15px; min-width: 52px; }
 ${PP} .sw-ctl .sw-ico { width: 24px; height: 24px; }
 ${PP} .sw-ctl__sub, ${PP} .sw-ctl__long { display: none; }
+/* refine2 #8: the button says what it does, "Restart turn", on two short lines under its icon. */
+${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__long { display: inline; }
+${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { white-space: normal; text-align: center; }
 ${PP} .sw-ctl__lines { align-items: center; line-height: 1; }
 ${PP} .sw-end { height: 58px; width: 150px; }
 ${PP} .sw-end__btn { font-size: 24px; }

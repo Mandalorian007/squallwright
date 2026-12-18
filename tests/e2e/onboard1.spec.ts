@@ -98,7 +98,7 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
   const panel = page.locator('body');
   await expect(page.locator('.sw-panel')).toContainText('So close!');
   await expect(panel).toContainText(
-    /(got \d+ houses?|hearts ran out) on turn \d+\. Tip: End turn warns you first/,
+    /(\d+ house hits? on turn \d+ took your last hearts|The hearts ran out on turn \d+)\. Tip: End turn warns you first/,
   );
   await expect(panel).toContainText('This one is practice.');
   await expect(panel).not.toContainText('The run ends here');

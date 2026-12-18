@@ -295,7 +295,7 @@ export function weatherEffect(
       return 'The striped tiles get wet. Wet ground carries lightning.';
     case 'gust': {
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
-      const base = `Everything on the striped tiles slides one tile${dir}${hasIce(b) ? ', and keeps sliding on ice' : ''}. Heavy ones hold.`;
+      const base = `The wind blows everything on the striped tiles one tile${dir}${hasIce(b) ? ', and keeps sliding on ice' : ''}. Heavy ones hold.`;
       const now = b ? gustNow(b, forecast, 4) : null;
       return now ? `${base} This turn: ${now}` : base;
     }
@@ -327,7 +327,7 @@ export function weatherShort(
       const now = b ? gustNow(b, forecast) : null;
       if (now) return now;
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
-      return hasIce(b) ? `Units slide${dir}, further on ice.` : `Units slide 1${dir}.`;
+      return hasIce(b) ? `Wind slides units${dir}, further on ice.` : `Wind pushes units 1${dir}.`;
     }
     case 'frost':
       return 'Water freezes, and anyone in it.';
@@ -776,14 +776,16 @@ export function resultWords(
 /**
  * What happened, warmly, with one tip for next time (D-030b, D-032: never blame).
  * `lastHits` is the houses hit in the turn that ended it (`b.turn`, its `houseHit` events).
- *   "The Drowned got 3 houses on turn 2. Tip: End turn warns you first."
+ *   "3 house hits on turn 2 took your last hearts. Tip: End turn warns you first."
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
   if (reason === 'wrightsDown')
     return `Your last hero went down on turn ${b.turn}. Tip: red badges show who gets hit.`;
   if (lastHits <= 0) return `The hearts ran out on turn ${b.turn}. Tip: End turn warns you first.`;
-  const hits = lastHits === 1 ? '1 house' : `${lastHits} houses`;
-  return `The Drowned got ${hits} on turn ${b.turn}. Tip: End turn warns you first.`;
+  // One hit on a house is one heart (D-032, refine2 #4): the same count as the top bar and the
+  // "Hearts lost" stat beside it, so the numbers always add up.
+  const hits = lastHits === 1 ? '1 house hit' : `${lastHits} house hits`;
+  return `${hits} on turn ${b.turn} took your last hearts. Tip: End turn warns you first.`;
 }
 
 /**
@@ -811,6 +813,9 @@ export const UNDO_WORDS = {
   restart: 'Restart turn',
   restartTip: 'Put everything back to the start of this turn.',
 } as const;
+
+/** Under a boss battle's bare turn number (no turn limit): friendly, never "no limit". */
+export const BOSS_TURN_WORDS = 'no rush';
 
 /** Hearts (the code's glass, D-032): the run's health. */
 export function heartsWords(hearts: number, max: number): string {
@@ -873,8 +878,9 @@ export function resultPanel(
   const after = run ? run.glass : b.glass;
   const left = Math.max(0, after - mended);
   const stats: ResultStat[] = [
-    // "Houses hit", as the run's own totals say it (hud4): each hit costs a heart.
-    { label: 'Houses hit', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
+    // Each hit on a house costs one heart (D-032, refine2 #4), so the panel counts hearts, as
+    // the top bar does: "Hearts lost 4" beside "Hearts left 6 / 10".
+    { label: 'Hearts lost', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
     {
       label: 'Hearts left',
       value: `${left} / ${max}`,
@@ -885,8 +891,10 @@ export function resultPanel(
   if (down > 0) {
     stats.push({ label: 'Heroes down', value: `${down} / ${WRIGHT_IDS.length}`, tone: 'bad' });
   }
-  if (b.stats.wrightDamage > 0 || down === 0) {
-    stats.push({ label: 'Damage taken', value: String(b.stats.wrightDamage) });
+  // Harm to the heroes is not hearts: it shows only when there was some, under its own name
+  // (critic-casual: "Damage taken 0" beside "Houses hit 10" read as a contradiction).
+  if (b.stats.wrightDamage > 0) {
+    stats.push({ label: 'Hero damage', value: String(b.stats.wrightDamage) });
   }
   const good =
     mended > 0

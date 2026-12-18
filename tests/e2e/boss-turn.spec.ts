@@ -29,7 +29,7 @@ for (const [width, height] of VIEWPORTS) {
   test.describe(`boss turn box at ${width}×${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
 
-    test('"no limit" fits inside the turn box', async ({ page }) => {
+    test('"no rush" fits inside the turn box', async ({ page }) => {
       await boot(page, `${DEV_URL}?scene=hud`);
       await page.evaluate(() => {
         const w = window as unknown as Win;

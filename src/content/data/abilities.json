@@ -3,13 +3,13 @@
     "id": "bolt",
     "wright": "wren",
     "name": "Bolt",
-    "text": "Strike a tile up to 4 away in a line for 3. It runs through water and wet ground and hits every Drowned it reaches. Heroes are safe.",
+    "text": "Zap a tile in a straight line, 1 to 4 away, for 3. Lightning runs through water and wet ground to every Drowned it reaches. Heroes are safe.",
     "minRange": 1,
     "maxRange": 4,
     "damage": 3,
     "size": 1,
-    "action": "Bolt a tile and its water",
-    "effect": "Lightning hits a tile for 3, and every Drowned on water or wet ground joined to it."
+    "action": "Zap in a straight line",
+    "effect": "Zaps a tile in a straight line, 1 to 4 away, for 3, and every Drowned in water joined to it."
   },
   "gust": {
     "id": "gust",
@@ -39,12 +39,12 @@
     "id": "rime",
     "wright": "hesper",
     "name": "Rime",
-    "text": "Frost reaches the first unit or water up to 4 away. A Drowned takes 3 and freezes. Frozen Drowned take 2 more from any hit, a bump included.",
+    "text": "Freeze the first unit or water in a straight line, up to 4 away. A Drowned takes 3 and freezes, then takes 2 more from any hit.",
     "minRange": 1,
     "maxRange": 4,
     "damage": 3,
     "size": 1,
-    "action": "Hits for 3 and freezes",
-    "effect": "The first unit or water within 4: a Drowned takes 3 and freezes, water turns to ice."
+    "action": "Freeze in a straight line",
+    "effect": "The first unit or water in a straight line, up to 4: a Drowned takes 3 and skips its attack."
   }
 }

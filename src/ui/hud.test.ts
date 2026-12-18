@@ -210,7 +210,7 @@ describe('HUD', () => {
     // Armed, the button is the ability's panel (input3): numbers, effect, what to tap.
     expect(q('.sw-abil__who')?.textContent).toBe('Wren: aiming Bolt');
     expect(bolt.textContent).toMatch(/Hits 3 · range 1–4/);
-    expect(bolt.textContent).toMatch(/Bolt a tile and its water/);
+    expect(bolt.textContent).toMatch(/Zap in a straight line/);
     expect(bolt.textContent).toMatch(/Tap a marked tile/);
     expect(move?.getAttribute('aria-pressed')).toBe('false');
     move?.click();
@@ -512,7 +512,7 @@ describe('HUD', () => {
   it('a battle with no run does not claim to be saved (qa 16)', () => {
     hud.play([{ type: 'battleWon', reason: 'survived' } as GameEvent], state);
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Houses hit');
+    expect(text).toContain('Hearts lost');
     expect(text).not.toMatch(/Saved/);
   });
 
@@ -528,7 +528,7 @@ describe('HUD', () => {
       state,
     );
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Houses hit');
+    expect(text).toContain('Hearts lost');
     expect(text).toContain('+1 heart');
     byText('Continue')?.click();
     expect(extras.map((e) => e.kind)).toContain('continue');
@@ -609,7 +609,7 @@ describe('HUD', () => {
     ] as unknown as GameEvent[];
     hud.heard?.(lost);
     hud.play(lost, state);
-    expect(document.body.textContent).toContain('The Drowned got 2 houses on turn 2');
+    expect(document.body.textContent).toContain('2 house hits on turn 2 took your last hearts');
     expect(q('[data-testid="result-continue"]')).toBeNull();
     expect(q('[data-testid="result-quit"]')).toBeTruthy();
     expect(q('[data-testid="result-end-run"]')).toBeTruthy();
@@ -638,7 +638,7 @@ describe('HUD', () => {
       { type: 'battleLost', reason: 'glassEmpty' },
     ] as unknown as GameEvent[]);
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' }] as GameEvent[], state);
-    expect(document.body.textContent).toContain('The Drowned got 3 houses on turn 3');
+    expect(document.body.textContent).toContain('3 house hits on turn 3 took your last hearts');
   });
 
   it('the tutorial loss has no way to end the run (D-030a)', () => {
@@ -772,7 +772,7 @@ describe('HUD', () => {
     b.turnLimit = 0;
     hud.sync(state);
     expect(sub()?.hidden).toBe(false);
-    expect(q('.sw-turn')?.textContent).toMatch(/Turn \d+no limit/);
+    expect(q('.sw-turn')?.textContent).toMatch(/Turn \d+no rush/);
   });
 
   it('the restart button says Restart turn, never an old name (D-032)', () => {
@@ -817,7 +817,7 @@ describe('an armed ability says its numbers once (ux10, critic9)', () => {
     expect(aimedShort('draft')).toBe('Pulls the first unit 2 tiles');
     expect(aimedShort('gust')).toBe('Pushes 1 tile');
     expect(aimedShort('rime')).toBe('Freezes the first unit or water');
-    expect(aimedShort('bolt')).toBe('Bolt a tile and its water');
+    expect(aimedShort('bolt')).toBe('Zap in a straight line');
   });
 });
 
