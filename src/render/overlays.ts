@@ -7,7 +7,6 @@
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
 import type { Mesh } from '@thunderclap-engine/engine/render';
-import type { BoardBadge } from './overlays-dom';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
@@ -33,6 +32,7 @@ import {
 } from './intents';
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
+import type { BoardBadge } from './overlays-dom';
 
 /**
  * Albedo kept by a self-lit mark: almost none, so a lamp beside it can't light it past white (a
@@ -997,7 +997,8 @@ export class Overlays {
       this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
     }
     // D-032: hatching, so an attack tile reads by pattern as well as by colour (colour-blind safe).
-    if (!house && !soak) this.flat(d, 'hatch', x, y, C.sigFlat, SIG * GLOW.signal * 0.5, 0.9, 0.005);
+    if (!house && !soak)
+      this.flat(d, 'hatch', x, y, C.sigFlat, SIG * GLOW.signal * 0.5, 0.9, 0.005);
     if (house) {
       // Self-lit at about 0.6 of a plain signal frame's light: orange, under the lamp, never white.
       const glow = (GLOW.signal * 0.6 * (0.6 + 0.4 * pulse)) / SELF_K;

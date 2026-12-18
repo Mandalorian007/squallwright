@@ -222,7 +222,7 @@ describe('HUD', () => {
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: 'bolt' });
     expect(confirm?.hidden).toBe(false);
     expect(move?.hidden).toBe(true);
-    expect(confirm?.getAttribute('aria-label')).toMatch(/^Confirm Bolt\. Can’t undo/);
+    expect(confirm?.getAttribute('aria-label')).toMatch(/^Confirm Bolt\. You can undo it/);
     confirm?.click();
     expect(extras.map((e) => e.kind)).toEqual(['confirm']);
 
@@ -454,10 +454,10 @@ describe('HUD', () => {
     expect(fcLine()).toMatch(/^If you end now:/);
   });
 
-  it('a switched-off Undo or Rewind answers a tap with the reason', () => {
+  it('a switched-off Undo or Restart turn answers a tap with the reason', () => {
     const ctl = q('.sw-ctl') as HTMLElement;
     const undo = byText('Undo') as HTMLButtonElement;
-    const rewind = byText('Rewind turn') as HTMLButtonElement;
+    const rewind = byText('Restart turn') as HTMLButtonElement;
     expect(undo.disabled).toBe(true);
     expect(rewind.disabled).toBe(true);
     // happy-dom lays nothing out: give the two buttons their own boxes.
@@ -472,17 +472,13 @@ describe('HUD', () => {
     expect(line()).toBe('Nothing to undo yet. Undo takes back a move.');
     expect(q('.sw-read')?.hasAttribute('data-nudge')).toBe(true);
     tap(70);
-    expect(line()).toBe('Nothing to rewind yet this turn.');
+    expect(line()).toBe('Nothing to restart yet this turn.');
     // The next thing the player does clears it.
     hud.setSelection({ unit: 'wren', ability: null });
-    expect(line()).not.toMatch(/rewind/i);
-    // Spent for the battle, it says so.
+    expect(line()).not.toMatch(/restart/i);
+    // D-032: Restart turn is unlimited, so there is no "used up" line any more.
     const b = state.battle;
     if (!b) throw new Error('no battle');
-    b.rewindsLeft = 0;
-    hud.sync(state);
-    tap(70);
-    expect(line()).toBe('Rewind turn is used up for this battle.');
     // After an ability, a move can no longer be taken back.
     const wren = b.units.find((u) => u.id === 'wren');
     if (!wren) throw new Error('fixture');
@@ -491,7 +487,8 @@ describe('HUD', () => {
     wren.moveFrom = { x: wren.x, y: wren.y };
     hud.sync(state);
     tap(10);
-    expect(line()).toBe('Undo takes back a move, not an ability.');
+    // Until core's step undo lands, an ability still cannot be taken back by Undo.
+    expect(line()).toMatch(/^Undo takes back a move\./);
     expect(intents.some((i) => i.kind === 'undoMove' || i.kind === 'rewind')).toBe(false);
   });
 
@@ -776,9 +773,9 @@ describe('HUD', () => {
     expect(q('.sw-banner')?.textContent).toMatch(/no turn limit/);
   });
 
-  it('the rewind button and its toast say Rewind turn, never the old name', () => {
+  it('the restart button says Restart turn, never an old name (D-032)', () => {
     expect(root.innerHTML).not.toMatch(/Stillwater/);
-    expect(root.querySelector('[aria-label^="Rewind turn"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label^="Restart turn"]')).not.toBeNull();
   });
 
   it('reports non-negative safe insets', () => {

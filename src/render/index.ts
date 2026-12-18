@@ -947,7 +947,8 @@ export function createRender(ctx: SwCtx): BoardView {
       overlays.ready = ready;
       const next = new Set<string>();
       if (ready) {
-        for (const u of model.units) if (u.side === 'wright' && !ready.includes(u.id)) next.add(u.id);
+        for (const u of model.units)
+          if (u.side === 'wright' && !ready.includes(u.id)) next.add(u.id);
       }
       spent = next;
     },

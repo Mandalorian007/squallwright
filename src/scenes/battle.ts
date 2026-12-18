@@ -64,7 +64,6 @@ import {
 } from '../game/tutorial';
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { createRng } from '../rules/rng';
-import { bindHintButton, describeHint } from '../ui/hint';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { AbilityId, Action, GameEvent, GameState, Preview } from '../rules/types';
 import {
@@ -77,6 +76,7 @@ import {
   unitShort,
   WRIGHT_NAME,
 } from '../ui';
+import { bindHintButton, describeHint } from '../ui/hint';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
   abilitiesOf,
@@ -686,7 +686,10 @@ export function createBattleScene(
       // Select the wright (and the ability) so the target lights as it would by hand.
       const L = legal();
       const next: Selection = { unit: focus.select.unit, ability: null, armed: null };
-      if (focus.select.ability && targetsOf(L, focus.select.unit, focus.select.ability as never).length > 0)
+      if (
+        focus.select.ability &&
+        targetsOf(L, focus.select.unit, focus.select.ability as never).length > 0
+      )
         next.ability = focus.select.ability as never;
       applySelection(next);
     } else applySelection(NO_SELECTION);

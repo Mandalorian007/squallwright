@@ -53,7 +53,7 @@ const typed = (legal: readonly Action[], type: string): Action | undefined =>
  * picked wright (or the latest mover), else null (nothing to take back).
  */
 export function undoStep(
-  state: GameState,
+  _state: GameState,
   legal: readonly Action[],
   prefer: UnitId | null = null,
 ): Action | null {

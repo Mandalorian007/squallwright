@@ -699,7 +699,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // Confirm does what the second tap on the tile does, for players who look for a button. It
   // takes the name's place in the head row, so it never pushes the ability buttons down.
   /** Under Confirm for an ability. D-032: abilities undo too now, so it no longer warns. */
-  const confirmSub = h('span', { class: 'sw-abil__confirm-sub' }, 'Undo works');
+  const confirmSub = h('span', { class: 'sw-abil__confirm-sub' }, 'Can take back');
   const confirmBtn = h(
     'button',
     {

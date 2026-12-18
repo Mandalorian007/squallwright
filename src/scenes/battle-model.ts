@@ -179,6 +179,27 @@ export function settle(legal: readonly Action[], sel: Selection): Selection {
 const select = (unit: UnitId | null, ability: AbilityId | null = null): Selection =>
   unit === null ? NO_SELECTION : { unit, ability, armed: null };
 
+/**
+ * D-032 tap the target directly: with a wright picked and no ability aimed, a tap on a Drowned
+ * that exactly one of her abilities can hit from here means that ability on it (no ability
+ * chip first). Two or more would be a guess, so none. Touch still previews before it fires.
+ */
+export function directAbility(
+  legal: readonly Action[],
+  unit: UnitId,
+  on: Unit,
+): Action | undefined {
+  if (on.side !== 'drowned') return undefined;
+  let found: Action | undefined;
+  for (const ability of abilitiesOf(legal, unit)) {
+    const a = abilityOn(legal, unit, ability, on);
+    if (!a) continue;
+    if (found) return undefined;
+    found = a;
+  }
+  return found;
+}
+
 /** What stays selected once `action` is done: the wright after a move, nothing otherwise. */
 export function selectionAfter(action: Action): Selection {
   return action.type === 'move' ? select(action.unit) : NO_SELECTION;
@@ -246,6 +267,21 @@ export function resolveTap(
       return { kind: 'select', sel: select(own.id), cue: 'select' };
     }
     // hud5: while a move waits for Confirm, a unit tap opens no card over Confirm: it says so.
+    if (there && sel.armed && sel.armed.type === 'move')
+      return { kind: 'miss', ability: null, on: there.id, why: 'waiting' };
+    // D-032: a Drowned one ability can hit is aimed at directly (the chip step is skipped).
+    if (there) {
+      const direct = directAbility(legal, sel.unit, there);
+      // It always previews first, mouse too: the player never picked the ability, so a stray
+      // click must not fire it (and a hit on a house waits for Confirm, D-032).
+      if (direct && direct.type === 'ability') {
+        return {
+          kind: 'arm',
+          sel: { unit: sel.unit, ability: direct.ability, armed: direct },
+          action: direct,
+        };
+      }
+    }
     if (there && sel.armed) return { kind: 'miss', ability: null, on: there.id, why: 'waiting' };
     if (there) return { kind: 'inspect', pick };
     // A miss while a move waits for its second tap only drops the move: the wright stays chosen.
@@ -355,7 +391,9 @@ export function actionUnder(
       (there ? abilityOn(legal, sel.unit, sel.ability, there) : undefined)
     );
   }
-  return moveTo(legal, sel.unit, x, y);
+  // D-032: hovering a Drowned the picked wright can hit directly previews that hit.
+  const on = there ?? unitOn(state, x, y);
+  return moveTo(legal, sel.unit, x, y) ?? (on ? directAbility(legal, sel.unit, on) : undefined);
 }
 
 /**
