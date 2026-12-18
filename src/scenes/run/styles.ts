@@ -575,7 +575,7 @@ const CARNIVAL_RUN = `
   text-shadow: 0 2px 0 #141a2e; }
 .sw-run__healheart { color: #ff4d3a; font-size: 1.4em; line-height: 1; text-shadow: 0 2px 0 #141a2e; }
 .sw-run__heal[data-kind='healed'] { border-color: #4fd18b; box-shadow: 0 0 14px rgba(79, 209, 139, 0.45); }
-.sw-run__win .sw-stars--big { margin: 0; }
+.sw-run__win .sw-stars--big { margin: -4px 0; padding: 4px 14px; } /* room for the stars' pop overshoot */
 .sw-run__win .sw-stars--big .sw-star { font-size: clamp(52px, 14vmin, 76px); }
 .sw-run__win .sw-star[data-on] { text-shadow: 0 3px 0 #141a2e, 0 0 18px rgba(255, 207, 51, 0.6); }
 .sw-run__win .sw-run__chips { margin-top: 2px; }
