@@ -42,7 +42,9 @@ describe('forecastGlass (polish7, critic6 P2-1)', () => {
         if (g && g.mended > 0) {
           mends++;
           // The forecast says the mend, and its numbers add up on their face.
-          expect(line.text).toContain(`glass mends ${g.mended} → ${after}/`);
+          expect(line.text).toContain(
+            `+${g.mended} ${g.mended === 1 ? 'heart' : 'hearts'}, now ${after}/`,
+          );
           expect(g.before + g.mended).toBe(after);
         }
         hits += fc.summary.housesHit;

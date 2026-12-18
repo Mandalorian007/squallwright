@@ -376,13 +376,9 @@ describe('the Almanac on the last turn and with nothing to hide (qa 14)', () => 
   it('says nothing about a next card on the last turn of a timed battle', () => {
     const c = card({});
     expect(nextCardLine(c, false, { turn: 5, turnLimit: 5 })).toBeNull();
-    expect(nextCardLine(c, false, { turn: 4, turnLimit: 5 })).toBe(
-      'New weather next turn.',
-    );
+    expect(nextCardLine(c, false, { turn: 4, turnLimit: 5 })).toBe('New weather next turn.');
     // A boss fight has no last turn.
-    expect(nextCardLine(c, false, { turn: 9, turnLimit: 0 })).toBe(
-      'New weather next turn.',
-    );
+    expect(nextCardLine(c, false, { turn: 9, turnLimit: 0 })).toBe('New weather next turn.');
   });
 
   it('fog with nothing to hide does not also say it hides a mark', () => {
