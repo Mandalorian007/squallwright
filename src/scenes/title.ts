@@ -107,7 +107,7 @@ function ensureStyle(doc: Document) {
  * Play. Kept after the title's own rules so it wins.
  */
 const CARNIVAL_TITLE = `
-.sw-title__name { color: #fff; font-size: clamp(48px, min(17vmin, 14.5vw), 184px); letter-spacing: 0.01em;
+.sw-title__name { color: #fff; font-size: clamp(48px, min(17vmin, 12.5vw), 184px); letter-spacing: 0.01em;
   -webkit-text-stroke: 8px #141a2e; paint-order: stroke fill;
   text-shadow: 0 6px 0 #141a2e, 0 10px 24px rgba(20, 26, 46, 0.55); }
 .sw-title__rule { height: 6px; border-radius: 3px; background: #ffc83d; box-shadow: 0 3px 0 #141a2e; }

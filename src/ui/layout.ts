@@ -103,8 +103,16 @@ const END_H = 50;
  */
 const FORECAST_MIN = 30;
 const FORECAST_MAX = 56;
-/** The least screen height (inside the margins) with room for that forecast. */
-const FORECAST_ROOM = 350;
+/**
+ * Undo, Rewind and Hint in two rows (Undo and Rewind, then Hint): the side column has room for
+ * only two 44 px buttons side by side (skin, D-032).
+ */
+const CTL_H = 2 * 44 + GAP;
+/**
+ * The least screen height (inside the margins) with room for that forecast: the top bar, the
+ * cards, two rows of controls, End turn and the smallest forecast (350 before the Hint row).
+ */
+const FORECAST_ROOM = 376;
 
 /**
  * Phone landscape: every widget's rect for a `width`×`height` overlay with safe-area `safe`.
@@ -135,7 +143,7 @@ export function landscapeRects(
   const abilY = glassY + GLASS_H + GAP;
   const unitsH = 3 * CARD_H + 2 * GAP;
   // A short screen has no room for the forecast over End turn: the readout line carries it.
-  const spare = y1 - (top + unitsH + GAP) - 44 - GAP - END_H - 2 * GAP;
+  const spare = y1 - (top + unitsH + GAP) - CTL_H - GAP - END_H - 2 * GAP;
   const fcH = Math.max(FORECAST_MIN, Math.min(FORECAST_MAX, spare));
   const endH = y1 - y0 >= FORECAST_ROOM ? END_H + GAP + fcH : END_H;
   const rx = x1 - side;
@@ -146,7 +154,7 @@ export function landscapeRects(
     abilities: { x: x0, y: abilY, width: side, height: Math.max(0, y1 - abilY) },
     turn: { x: x1 - TURN_W, y: y0, width: TURN_W, height: TOP_H },
     units: { x: rx, y: top, width: side, height: unitsH },
-    controls: { x: rx, y: y1 - endH - GAP - 44, width: side, height: 44 },
+    controls: { x: rx, y: y1 - endH - GAP - CTL_H, width: side, height: CTL_H },
     end: { x: rx, y: y1 - endH, width: side, height: endH },
     left: { x: x0, y: top, width: side, height: Math.max(0, y1 - top) },
     right: { x: rx, y: top, width: side, height: Math.max(0, y1 - top) },

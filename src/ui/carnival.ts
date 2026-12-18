@@ -361,9 +361,10 @@ ${PL} .sw-read .sw-read__body, ${PL} .sw-read[data-help] .sw-read__body { color:
 ${PL} .sw-wcard { border-radius: 12px; }
 ${PL} .sw-abtn > .sw-abtn__ico, ${PL} .sw-abil__move > .sw-abtn__ico { display: none; }
 ${PL} .sw-abtn__num { top: -6px; right: -4px; min-width: 20px; height: 20px; font-size: 13px; line-height: 16px; }
-${PL} .sw-ctl__hint .sw-ico { display: none; }
-${PL} .sw-ctl { min-width: 0; }
-${PL} .sw-ctl .sw-hb { flex: 1 1 0; min-width: 44px; padding: 2px 3px; }
+${PL} .sw-ctl { min-width: 0; flex-wrap: wrap; align-content: stretch; }
+${PL} .sw-ctl .sw-hb { flex: 1 1 40%; min-width: 44px; padding: 2px 3px; height: auto; min-height: 44px; }
+${PL} .sw-ctl .sw-ctl__hint { flex-basis: 100%; }
+${PL} .sw-ctl__hint .sw-ico { display: block; width: 20px; height: 20px; }
 ${PL} .sw-ctl .sw-ctl__lines { min-width: 0; overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
