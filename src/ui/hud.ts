@@ -21,6 +21,7 @@ import type { SwCtx } from '../game/engine';
 import type { RetryOffer } from '../game/retry';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
 import { createRules } from '../rules';
+import { GROUNDED_REACH } from '../rules/abilities';
 import type {
   AbilityId,
   AlmanacCard,
@@ -35,6 +36,7 @@ import type {
 } from '../rules/types';
 import {
   abilityIcon,
+  type IconName,
   iconSvg,
   setGlyph,
   setIcon,
@@ -51,7 +53,7 @@ import {
   landscapeRects,
   type WidgetName,
 } from './layout';
-import { outcomeWords } from './outcome';
+import { outcomeChips, outcomeWords } from './outcome';
 import { type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
 import {
@@ -383,6 +385,12 @@ interface AbilityButton {
   /** The ability's icon and its damage number, the chip's face (D-032: icon + number). */
   ico: SVGSVGElement;
   num: HTMLElement;
+  /**
+   * Portrait's second line (refine3 #2, #8): one short status, or icon-and-number chips. Line 1
+   * is the icon and the name; nothing else, so the card never runs past two lines.
+   */
+  line: HTMLElement;
+  lineKey: string;
   ability: AbilityId | null;
 }
 
@@ -397,18 +405,66 @@ const FIRST_IN_LINE: Readonly<Partial<Record<AbilityId, string>>> = {
   draft: 'Pulls the first unit 2 tiles',
 };
 
+/** The part of a battle an ability's live numbers read: its upgrades. */
+type Ups = { upgrades: BattleState['upgrades'] };
+
 /**
- * "Hits 2 · range 1–4", "Range 2–3": the numbers of an ability, from its definition. Short
- * enough for one line of the narrowest landscape column (88 px of 11 px type).
+ * An ability's reach as the rules play it now, upgrades included (refine3 #8, critic2: Bolt
+ * still said "range 1–4" with Long reach lighting 6 tiles). The same sum as `boltTargets`.
  */
-function abilityStat(a: AbilityId): string {
+export function liveRange(a: AbilityId, b: Ups | null): { min: number; max: number } | null {
   const d = ABILITY_DEFS[a];
-  if (!d) return '';
+  if (!d) return null;
+  const reach = a === 'bolt' && b?.upgrades.includes('grounded') ? GROUNDED_REACH : 0;
+  return { min: d.minRange, max: d.maxRange + reach };
+}
+
+/** "1–6", "1": a reach in numbers. */
+const rangeText = (r: { min: number; max: number }): string =>
+  r.min === r.max ? String(r.max) : `${r.min}–${r.max}`;
+
+/**
+ * "Hits 2 · range 1–4", "Range 2–3": the numbers of an ability, from its definition and the
+ * run's upgrades. Short enough for one line of the narrowest landscape column (88 px of 11 px).
+ */
+export function abilityStat(a: AbilityId, b: Ups | null = null): string {
+  const d = ABILITY_DEFS[a];
+  const r = liveRange(a, b);
+  if (!d || !r) return '';
   // Both ends, always (ux10, critic9: Rime's "range 4" read as exactly 4).
-  const range =
-    d.minRange === d.maxRange ? `range ${d.maxRange}` : `range ${d.minRange}–${d.maxRange}`;
+  const range = `range ${rangeText(r)}`;
   const out = d.damage > 0 ? `hits ${d.damage} · ${range}` : range;
   return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+/**
+ * An ability's words with its reach as played now: content says "1 to 4 away" and "within 4";
+ * Long reach makes both 6 (refine3 #8).
+ */
+export function liveAbilityWords(a: AbilityId, words: string, b: Ups | null): string {
+  const d = ABILITY_DEFS[a];
+  const r = liveRange(a, b);
+  if (!d || !r || r.max === d.maxRange) return words;
+  return words
+    .replace(`${d.minRange} to ${d.maxRange}`, `${r.min} to ${r.max}`)
+    .replace(`within ${d.maxRange}`, `within ${r.max}`);
+}
+
+/** One chip of the portrait card's second line: an icon and a number, or a short word. */
+interface LineChip {
+  icon: IconName | null;
+  text: string;
+  tone: 'good' | 'bad' | 'plain';
+}
+
+/** The card's numbers as chips: damage, then reach ("⚔3 ◎1–6"). */
+function statChips(a: AbilityId, b: Ups | null): LineChip[] {
+  const d = ABILITY_DEFS[a];
+  const r = liveRange(a, b);
+  const out: LineChip[] = [];
+  if (d && d.damage > 0) out.push({ icon: 'sword', text: String(d.damage), tone: 'plain' });
+  if (r) out.push({ icon: 'target', text: rangeText(r), tone: 'plain' });
+  return out;
 }
 
 /**
@@ -554,16 +610,22 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   );
 
   // ---- Turn and pause ----
-  const turnNum = h('span', { class: 'sw-turn__num' });
-  // A boss battle has no turn limit (rules: turnLimit 0), so its count is a bare number. The
-  // words under it say so, kindly: "no rush" (screens2, critic C19, refine2 #6).
-  const turnSub = h('span', { class: 'sw-turn__sub', hidden: true }, BOSS_TURN_WORDS);
+  const turnCount = h('span', { class: 'sw-turn__count' });
+  // Its own span so landscape's narrow box can stack it under the number (refine3 #10).
+  const turnBoss = h(
+    'span',
+    { class: 'sw-turn__boss' },
+    h('span', { class: 'sw-turn__dot' }, ' · '),
+    BOSS_TURN_WORDS,
+  );
+  const turnNum = h('span', { class: 'sw-turn__num' }, turnCount, turnBoss);
+  // A boss battle has no turn limit (rules: turnLimit 0), so its count is a bare number with the
+  // fight's name beside it: "Turn 3 · Boss" (refine3 #10; "no rush" read as odd copy).
   const turnText = h(
     'span',
     { class: 'sw-turn__text' },
     h('span', { class: 'sw-turn__word' }, 'Turn '),
     turnNum,
-    turnSub,
   );
   const pauseBtn = h(
     'button',
@@ -674,6 +736,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const tip = h('span', { class: 'sw-abtn__tip' });
     const ico = iconSvg('target', 'sw-abtn__ico');
     const num = h('span', { class: 'sw-abtn__num', 'aria-hidden': 'true' });
+    const line = h('span', { class: 'sw-abtn__line', 'aria-hidden': 'true' });
     stat.hidden = true;
     tip.hidden = true;
     const b: AbilityButton = {
@@ -685,6 +748,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         h('span', { class: 'sw-abtn__head' }, name, stat),
         txt,
         tip,
+        line,
       ),
       name,
       text: txt,
@@ -692,6 +756,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       tip,
       ico,
       num,
+      line,
+      lineKey: '',
       ability: null,
     };
     b.el.addEventListener('pointerdown', pointer);
@@ -1586,6 +1652,23 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
   }
 
+  /** Fill a card's portrait line with chips, rebuilt only when they change. */
+  function setLine(btn: AbilityButton, chips: readonly LineChip[]): void {
+    const key = chips.map((c) => `${c.icon}:${c.tone}:${c.text}`).join('|');
+    if (key === btn.lineKey) return;
+    btn.lineKey = key;
+    btn.line.replaceChildren(
+      ...chips.map((c) =>
+        h(
+          'span',
+          { class: c.icon ? 'sw-chip' : 'sw-chip sw-chip--word', 'data-tone': c.tone },
+          ...(c.icon ? [iconSvg(c.icon, 'sw-chip__ico')] : []),
+          c.text,
+        ),
+      ),
+    );
+  }
+
   function renderAbilities(b: BattleState): void {
     const u = wright(sel.unit);
     const id = u && isWright(u.def) ? u.def : null;
@@ -1605,6 +1688,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           ? 'Pick a hero to see what they can do.'
           : 'Tap a hero to act',
     );
+    // One help line at a time (refine3 #10, critic2: "Pick a hero…" stood under the cards while
+    // the coach bar said something else). In portrait it shows only while the coach bar is empty.
     show(
       abilHint,
       placing ||
@@ -1612,7 +1697,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           !busy &&
           bannerLeft <= 0 &&
           panel === null &&
-          (tall ? playing() : readMode() !== 'help')),
+          (tall ? playing() && readMode() === 'none' : readMode() !== 'help')),
     );
     const waiting = canAct && !busy ? (command?.confirm ?? null) : null;
     const canMove = canAct && (command ? command.canMove : !u?.moved);
@@ -1700,8 +1785,34 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       const dmg = ABILITY_DEFS[a]?.damage ?? 0;
       text(btn.num, dmg > 0 ? String(dmg) : '');
       show(btn.num, dmg > 0);
-      text(btn.stat, abilityStat(a));
+      text(btn.stat, abilityStat(a, b));
       show(btn.stat, aiming);
+      // Portrait's line 2 (refine3 #2, #8): what a waiting target does as chips, else one short
+      // status, else the numbers as chips. Never a sentence, so never "…".
+      // Each status is at most ~75 px of 14 px type: it fits the narrowest card (360 wide).
+      const status = pending
+        ? null
+        : empty
+          ? canMove && !armedNow
+            ? 'Walk first'
+            : 'No target'
+          : readyAfter
+            ? 'After move'
+            : why !== null && !aiming && !armedNow
+              ? canMove
+                ? 'Walk first'
+                : 'No target'
+              : null;
+      const chips: LineChip[] = pending
+        ? outcomeChips(b, actionPreview?.events ?? [], 2).map((c) => ({
+            icon: c.icon,
+            text: c.text,
+            tone: c.tone,
+          }))
+        : status !== null
+          ? [{ icon: null, text: status, tone: 'plain' }]
+          : statChips(a, b);
+      setLine(btn, chips);
       text(
         btn.text,
         pending
@@ -1710,15 +1821,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             ? // Aside (one line, polish7): the short word; the full need is in its label.
               armedNow
               ? 'No target here'
-              : (why ?? abilityNeed(a))
+              : (why ?? liveAbilityWords(a, abilityNeed(a), b))
             : readyAfter
-              ? 'After this move: ready'
+              ? 'Ready after this move'
               : why !== null && (aiming || !armedNow)
                 ? why
                 : aiming
                   ? aimedShort(a)
                   : layout.formFactor === 'desktop' || layout.formFactor === 'tablet'
-                    ? ABILITY_TEXT[a]
+                    ? liveAbilityWords(a, ABILITY_TEXT[a], b)
                     : ABILITY_SHORT[a],
       );
       text(
@@ -1745,11 +1856,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             : aiming
               ? 'aiming. '
               : empty
-                ? `no target from here. ${abilityNeed(a)}. ${canMove ? 'Walk first. ' : ''}`
+                ? `no target from here. ${liveAbilityWords(a, abilityNeed(a), b)}. ${canMove ? 'Walk first. ' : ''}`
                 : noFoe
                   ? `no Drowned in reach${canMove ? ', walk first' : ''}. `
                   : ''
-        }${ABILITY_TEXT[a]}`,
+        }${liveAbilityWords(a, ABILITY_TEXT[a], b)}`,
       );
       // No target from here: off, but a tap still gets an answer through the rail (input3).
       disable(btn.el, !canAct || empty);
@@ -1916,8 +2027,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (disposed) return;
     const b = battle();
     if (!b) return;
-    text(turnNum, turnNumber(turnLabel(b)));
-    show(turnSub, b.turnLimit === 0);
+    text(turnCount, turnNumber(turnLabel({ turn: b.turn, turnLimit: b.turnLimit })));
+    show(turnBoss, b.turnLimit <= 0 && b.kind === 'boss');
     attr(
       turnText,
       'title',
@@ -2159,7 +2270,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         insp.style.setProperty('--sw-wright', WRIGHT_COLOR[id]);
         text(inspMeta, `${WRIGHT_ROLE[id]} · ${u.hp} / ${u.maxHp} health`);
         for (const a of WRIGHT_ABILITIES[id])
-          lines.push({ text: `${ABILITY_NAME[a]}: ${ABILITY_TEXT[a]}` });
+          lines.push({ text: `${ABILITY_NAME[a]}: ${liveAbilityWords(a, ABILITY_TEXT[a], b)}` });
         for (const up of b.upgrades)
           if (UPGRADE_WRIGHT[up] === id)
             lines.push({ text: `${UPGRADE_NAME[up]}: ${UPGRADE_TEXT[up]}`, upgrade: true });
@@ -2299,7 +2410,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return;
     }
     text(bannerTitle, words.title);
-    const t = b ? turnLabel({ turn: step.turn, turnLimit: b.turnLimit }) : `Turn ${step.turn}`;
+    const t = b
+      ? turnLabel({ turn: step.turn, turnLimit: b.turnLimit, kind: b.kind })
+      : `Turn ${step.turn}`;
     // A boss battle's count has no "/ 5": say why, once a turn, in the banner.
     const open = b?.turnLimit === 0 ? ', no turn limit' : '';
     text(bannerNote, step.step === 'player' ? `${t}${open} · ${words.note}` : words.note);
@@ -2396,7 +2509,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           case 'step':
             showBanner(e, b);
             text(
-              turnNum,
+              turnCount,
               b ? turnNumber(turnLabel({ turn: e.turn, turnLimit: b.turnLimit })) : String(e.turn),
             );
             if (stepBanner(e.step)) t = Math.max(t, STEP_S);

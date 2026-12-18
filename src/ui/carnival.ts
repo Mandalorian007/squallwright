@@ -173,6 +173,21 @@ export const CARNIVAL_CSS = `
 .sw-abil__confirm { background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 60%); color: var(--sc-line);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
 .sw-abil__move .sw-abtn__ico { color: var(--sc-heal); }
+/* The card's line 2 (portrait only): icon-and-number chips, or one short word. */
+.sw-abtn__line { display: none; }
+.sw-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 5px 2px 3px; border-radius: 8px;
+  font-family: var(--sw-font-body); font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: 0;
+  background: rgba(255, 255, 255, 0.12); color: var(--sc-text); }
+.sw-hb .sw-chip__ico { width: 15px; height: 15px; flex: none; stroke-width: 1.2; }
+.sw-chip--word { padding: 2px 0; background: none; color: var(--sc-soft); font-weight: 700; font-size: 14px; }
+.sw-chip[data-tone="good"]:not(.sw-chip--word) { background: var(--sc-heal); color: var(--sc-line); }
+.sw-chip[data-tone="bad"]:not(.sw-chip--word) { background: var(--sc-threat); color: var(--sc-text); }
+/* The reach ring reads as a ring at 15 px, not a filled disc. */
+.sw-chip__ico[data-icon="target"] path:not([data-line]) { fill: none; stroke: currentColor; stroke-width: 2.6; }
+.sw-abtn[data-aiming]:not([data-pending]) .sw-chip { background: rgba(20, 26, 46, 0.1); color: var(--sc-line); }
+.sw-abtn[data-aiming]:not([data-pending]) .sw-chip--word { background: none; }
+.sw-abtn[data-pending] .sw-abtn__ico { color: var(--sc-gold); }
+.sw-abtn:disabled .sw-chip { opacity: 0.75; }
 
 /* ---- Undo, restart, hint, End turn ---- */
 .sw-ctl__sub { color: var(--sc-soft); }
@@ -287,14 +302,13 @@ ${PP} .sw-alm__band { font-size: 14px; line-height: 1; display: -webkit-box; -we
 ${PP} .sw-alm__name { line-height: 1; }
 ${PP} .sw-alm__short { display: none; }
 ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
-/* A boss battle's "no limit" widens the turn box: the weather chip gives up its icon so the band's
+/* A boss battle's "14 · Boss" widens the turn box: the weather chip gives up its icon so the band's
    two lines still fit (boss-turn e2e at 390 and 360 px). */
-${PP} .tc-region[data-region="top"]:has(.sw-turn__sub:not([hidden])) .sw-alm .sw-glyph { display: none; }
+${PP} .tc-region[data-region="top"]:has(.sw-turn__boss:not([hidden])) .sw-alm .sw-glyph { display: none; }
 ${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
 ${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
   text-shadow: 0 2px 0 var(--sc-line); }
 ${PP} .sw-turn__word { font-size: 15px; letter-spacing: 0.04em; }
-${PP} .sw-turn__sub { margin: 0; font-size: 15px; }
 /* "Turn 1 of 5" (refine1): a calm count, not a countdown. Plain body type, soft colour, no shout. */
 .sw-turn__text { text-transform: none; }
 .sw-turn__num { font-family: var(--sw-font-body); font-weight: 800; letter-spacing: 0;
@@ -305,6 +319,11 @@ ${PP} .sw-turn__word { font-family: var(--sw-font-body); font-weight: 700; color
 ${PP} .sw-turn__num { font-size: 16px; line-height: 1.1; }
 ${PP} .sw-abil__hint { font-size: 15px; }
 ${PL} .sw-turn__num { font-size: 15px; }
+/* refine3 #10: a boss battle's "Turn 14 · Boss" reads on one line in portrait; landscape's box is
+   35 px wide, so "Boss" stacks small under the number there. */
+.sw-turn__boss[hidden] { display: none; }
+${PL} .sw-turn__boss:not([hidden]) { display: block; font-size: 10px; line-height: 1; color: var(--sc-gold); }
+${PL} .sw-turn__dot { display: none; }
 ${PL} .sw-turn__word { text-transform: none; letter-spacing: 0; }
 ${PP} .sw-turn__btns { gap: 4px; }
 ${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }
@@ -332,34 +351,21 @@ ${PP} .sw-wcard__state { display: none; }
 /* Bottom: the picked hero's chips, then Undo, Restart, Hint and the gold End turn. */
 ${PP} .tc-region[data-region="bottom"] { row-gap: 4px; column-gap: 6px; padding-top: 6px; }
 ${PP} .sw-abil { height: 58px; gap: 6px; }
-${PP} .sw-abtn { flex-direction: row; align-items: center; gap: 6px; padding: 2px 8px; min-height: 50px; }
-${PP} .sw-abtn > .sw-abtn__ico { width: 28px; height: 28px; }
-${PP} .sw-abtn__head, ${PP} .sw-abtn__text, ${PP} .sw-abtn__tip { min-width: 0; }
-${PP} .sw-abtn:not([data-aiming]):not([data-pending]) { display: grid; grid-template-columns: auto minmax(0, 1fr);
-  align-items: center; align-content: center; column-gap: 8px; row-gap: 0; justify-items: start; text-align: left; }
-${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__ico { grid-row: 1 / span 2; }
-${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__head,
-${PP} .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { grid-column: 2; }
-${PP} .sw-abil .sw-abtn:not([data-aiming]):not([data-pending]) > .sw-abtn__text { white-space: normal;
-  display: block; line-height: 1.05; font-size: 15px; }
-${PP} .sw-abtn__name { font-size: 18px; }
-${PP} .sw-abil .sw-abtn__text, ${PP} .sw-abtn__tip { font-size: 15px; }
-${PP} .sw-abtn[data-aiming] { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
-${PP} .sw-abtn[data-aiming] .sw-abtn__head { flex-wrap: nowrap; align-items: baseline; }
-${PP} .sw-abtn[data-aiming] .sw-abtn__stat { font-size: 15px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-${PP} .sw-abtn[data-aiming] .sw-abtn__name { flex: none; }
-${PP} .sw-abil .sw-abtn[data-aiming] .sw-abtn__text { display: none; }
-${PP} .sw-abtn[data-aiming] .sw-abtn__tip { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* A target waits: what it will do, in two lines; the name steps aside. */
-${PP} .sw-abtn[data-pending] .sw-abtn__head { display: none; }
-${PP} .sw-abtn[data-pending] .sw-abtn__tip { display: none; }
-${PP} .sw-abtn[data-pending] .sw-abtn__num { display: none; }
-/* refine2 integrator: aimed, the stat line already says "Hits N", and the badge sat over its range. */
-${PP} .sw-abtn[data-aiming] .sw-abtn__num { display: none; }
-${PP} .sw-abil .sw-abtn[data-pending] .sw-abtn__text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
-  -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.15; white-space: normal; }
+/* refine3 #2, #8: every ability card is two lines in portrait, whatever its state. Line 1 is the
+   icon and the name; line 2 one short status, or icon-and-number chips. The long words (what it
+   does, what it will do, what to tap) live in its label and on the coach bar, never stacked here.
+   [class] lifts these over styles.ts's aiming and pending card rules. */
+${PP} .sw-abil .sw-abtn[class] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto;
+  align-content: center; align-items: center; justify-items: start; column-gap: 5px; row-gap: 3px;
+  padding: 2px 8px; min-height: 50px; text-align: left; }
+${PP} .sw-abil .sw-abtn[class] > .sw-abtn__ico { display: block; grid-row: 1; grid-column: 1; width: 22px; height: 22px; }
+${PP} .sw-abil .sw-abtn[class] > .sw-abtn__head { display: flex; grid-row: 1; grid-column: 2; flex-wrap: nowrap; min-width: 0; }
+${PP} .sw-abtn__name { font-size: 18px; line-height: 1; flex: none; }
+${PP} .sw-abil .sw-abtn[class] .sw-abtn__stat, ${PP} .sw-abil .sw-abtn[class] > .sw-abtn__text,
+${PP} .sw-abil .sw-abtn[class] > .sw-abtn__tip, ${PP} .sw-abil .sw-abtn[class] > .sw-abtn__num { display: none; }
+${PP} .sw-abil .sw-abtn[class] > .sw-abtn__line { display: flex; grid-row: 2; grid-column: 1 / -1; flex-wrap: nowrap;
+  gap: 4px; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; }
 ${PP} .sw-abil__move .sw-abtn__text { display: none; }
-${PP} .sw-abtn[data-aiming] > .sw-abtn__ico { display: none; }
 ${PP} .sw-abil__move { flex-direction: row; align-items: center; gap: 6px; }
 ${PP} .sw-abil__confirm { font-size: 20px; }
 ${PP} .sw-abil__cancel { width: 50px; }

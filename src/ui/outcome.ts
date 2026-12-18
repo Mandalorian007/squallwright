@@ -182,3 +182,73 @@ export function outcomeWords(b: BattleState, ev: readonly GameEvent[], verb?: Fo
     .map((p) => p.text)
     .join(' · ');
 }
+
+/**
+ * One chip of an action's outcome on a phone's ability card (refine3 #8, critic2: "Hits the
+ * anchor for …" truncated): an icon and a number, never a sentence. The words stay in the
+ * button's label (`outcomeWords`).
+ */
+export interface OutcomeChip {
+  /** The icon's name in glyphs.ts, or null for a word chip ("No effect"). */
+  icon: 'house' | 'heart' | 'skull' | 'sword' | 'rime' | 'gust' | 'star' | null;
+  text: string;
+  tone: OutcomePart['tone'];
+  /** What the chip means, for its title and tests: "kills", "hits", "house", "hero". */
+  kind: 'win' | 'house' | 'hero' | 'kills' | 'hits' | 'freezes' | 'moves' | 'ice' | 'none';
+}
+
+/**
+ * The outcome as chips, most important first, at most `max`: the win, then any cost (houses hit,
+ * hero health lost, a minus), then kills, damage to the Drowned, freezes and pushes. Read from the
+ * same events as `outcomeParts`.
+ */
+export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3): OutcomeChip[] {
+  const side = (id: UnitId) => b.units.find((x) => x.id === id)?.side;
+  let houses = 0;
+  let heroLoss = 0;
+  let heroDown = 0;
+  let kills = 0;
+  let iced = 0;
+  let won = false;
+  const hurt = new Map<UnitId, number>();
+  const dead = new Set<UnitId>();
+  const frozen = new Set<UnitId>();
+  const moved = new Set<UnitId>();
+  for (const e of ev) {
+    if (e.type === 'houseHit') houses++;
+    else if (e.type === 'battleWon') won = true;
+    else if (e.type === 'damage' && e.amount > 0) {
+      if (side(e.unit) === 'wright') heroLoss += e.amount;
+      else hurt.set(e.unit, (hurt.get(e.unit) ?? 0) + e.amount);
+    } else if (e.type === 'death' || e.type === 'eaten' || e.type === 'wrightDown') {
+      if (dead.has(e.unit)) continue;
+      dead.add(e.unit);
+      if (side(e.unit) === 'wright') heroDown++;
+      else kills++;
+    } else if (e.type === 'freeze' && side(e.unit) !== 'wright') frozen.add(e.unit);
+    else if (e.type === 'push') moved.add(e.unit);
+    else if (e.type === 'tile' && e.to === 'ice') iced++;
+  }
+  let dmg = 0;
+  for (const [id, n] of hurt) if (!dead.has(id)) dmg += n;
+  const out: OutcomeChip[] = [];
+  if (won) out.push({ icon: 'star', text: 'Win', tone: 'good', kind: 'win' });
+  if (houses > 0) out.push({ icon: 'house', text: `−${houses}`, tone: 'bad', kind: 'house' });
+  if (heroLoss > 0 || heroDown > 0)
+    out.push({
+      icon: 'heart',
+      text: heroLoss > 0 ? `−${heroLoss}` : 'Down',
+      tone: 'bad',
+      kind: 'hero',
+    });
+  if (kills > 0) out.push({ icon: 'skull', text: String(kills), tone: 'good', kind: 'kills' });
+  if (dmg > 0) out.push({ icon: 'sword', text: String(dmg), tone: 'good', kind: 'hits' });
+  if (frozen.size > 0)
+    out.push({ icon: 'rime', text: String(frozen.size), tone: 'good', kind: 'freezes' });
+  if (moved.size > 0)
+    out.push({ icon: 'gust', text: String(moved.size), tone: 'plain', kind: 'moves' });
+  if (out.length === 0 && iced > 0)
+    out.push({ icon: 'rime', text: 'Ice', tone: 'plain', kind: 'ice' });
+  if (out.length === 0) out.push({ icon: null, text: 'No effect', tone: 'plain', kind: 'none' });
+  return out.slice(0, Math.max(1, max));
+}

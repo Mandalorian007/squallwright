@@ -22,6 +22,11 @@ export interface HintPlan {
   risk: number;
   after: number;
   kills: number;
+  /**
+   * refine3 #4 (rules3): the health each wright pays for the step, `{ unit, damage }` per wright
+   * that pays. Optional: a plan without it (or empty) reads as free.
+   */
+  cost?: readonly { unit: string; damage: number }[] | null;
 }
 
 /** What the board shows for a hint: the wright to ring, the tiles to pulse, the selection. */
@@ -128,6 +133,18 @@ function gains(plan: HintPlan): string {
 }
 
 /**
+ * What the step costs the heroes, after its gains so it reads as the price: " Osric takes 2."
+ * Empty when the plan pays nothing or says nothing (refine3 #8, hud3).
+ */
+export function costWords(plan: Pick<HintPlan, 'cost'>): string {
+  const paid = (plan.cost ?? []).filter((c) => c && c.damage > 0);
+  if (paid.length === 0) return '';
+  const parts = paid.map((c) => `${wrightName(c.unit)} takes ${c.damage}`);
+  const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+  return ` ${line}.`;
+}
+
+/**
  * Words and marks for the Hint's plan (`hintPlan` in src/game/controller/assist.ts). null:
  * nothing to show (not the player's turn). It never goes quiet while a house is threatened: a
  * step names the wright, the tile or target and what it saves; with no step it says why.
@@ -149,7 +166,7 @@ export function describeHint(state: GameState, plan: HintPlan | null): HintFocus
       ? `, then use ${ABILITY[then.ability] ?? then.ability} on ${targetWords(movedState(state, a), then)}`
       : '';
     return {
-      text: `Hint: move ${who} to the glow${next}.${gains(plan)}`,
+      text: `Hint: move ${who} to the glow${next}.${gains(plan)}${costWords(plan)}`,
       unit: a.unit,
       tiles: then
         ? [
@@ -162,7 +179,7 @@ export function describeHint(state: GameState, plan: HintPlan | null): HintFocus
     };
   }
   return {
-    text: `Hint: ${who}'s ${abilityWords(state, a)}.${gains(plan)} Tap the glow.`,
+    text: `Hint: ${who}'s ${abilityWords(state, a)}.${gains(plan)}${costWords(plan)} Tap the glow.`,
     unit: a.unit,
     tiles: [{ x: a.x, y: a.y }],
     select: { unit: a.unit, ability: a.ability, armed: a },

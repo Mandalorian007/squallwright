@@ -21,7 +21,9 @@ import {
   healthWords,
   intentWords,
   isBossDef,
+  LOST_TITLE,
   lossCause,
+  nearMiss,
   nextCardLine,
   ordinal,
   phaseWords,
@@ -139,6 +141,8 @@ describe('turn words', () => {
   it('labels turns and ordinals', () => {
     expect(turnLabel({ turn: 2, turnLimit: 5 })).toBe('Turn 2 of 5');
     expect(turnLabel({ turn: 2, turnLimit: 0 })).toBe('Turn 2');
+    // refine3 #10: a boss battle names itself on the same line.
+    expect(turnLabel({ turn: 3, turnLimit: 0, kind: 'boss' })).toBe('Turn 3 · Boss');
     expect([1, 2, 3, 4, 11, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '22nd']);
   });
   it('words the result', () => {
@@ -450,6 +454,24 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     expect(daily.go).toBe('Continue');
   });
 
+  it('"So close!" only for a real near miss (refine3 #10)', () => {
+    const b = battle({ turn: 3, turnLimit: 5 });
+    const foes = b.units.filter((u) => u.side === 'drowned');
+    expect(foes.length).toBeGreaterThan(1);
+    expect(nearMiss(b)).toBe(false);
+    expect(resultPanel('lost', 'glassEmpty', b, run('lost'), 0).title).toBe(LOST_TITLE);
+    // The last turn of a timed battle is close.
+    expect(nearMiss(battle({ turn: 5, turnLimit: 5 }))).toBe(true);
+    // One weak Drowned left is close.
+    const last = { ...foes[0]!, hp: 1 };
+    const nearly = battle({
+      turn: 2,
+      units: [...b.units.filter((u) => u.side !== 'drowned'), last],
+    });
+    expect(nearMiss(nearly)).toBe(true);
+    expect(resultPanel('lost', 'glassEmpty', nearly, run('lost'), 0).title).toBe('So close!');
+  });
+
   it('a loss says its cause in one line (D-030b)', () => {
     const b = battle({ turn: 3 });
     expect(lossCause('glassEmpty', b, 3)).toBe(
@@ -459,7 +481,8 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     expect(lossCause('glassEmpty', b, 0)).toMatch(/^The hearts ran out on turn 3\./);
     expect(lossCause('wrightsDown', b, 2)).toMatch(/^Your last hero went down on turn 3\./);
     const p = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { lastHits: 2 });
-    expect(p.title).toBe('So close!');
+    // refine3 #10: turn 3 with the Drowned standing is no near miss.
+    expect(p.title).toBe(LOST_TITLE);
     expect(p.note).toBe(
       '2 house hits on turn 3 took your last hearts. Tip: End turn warns you first.',
     );

@@ -73,3 +73,27 @@ Gate: `pnpm check`, `pnpm build`, and the battle, smoke, mobile, daily-play, hud
 - Banner height: hud3 changed only the banner's *timing*, not its size or position, so board2's `BANNER_H = 66` in `src/render/camera.ts` still holds.
   - Request (board3/PM): if the constant should go, the HUD can report the banner's band as a top inset from `hud.safeInsets()`. I didn't add that here, because nothing in the banner layout changed and it would move the board for every caller.
 - The daily tries clause reads "Your best of N tries." daily-play e2e pins the lower-case "best of N tries".
+
+### 2026-12-18: refine3 (#2, #8, #10)
+
+**Branch** `ws/hud3`. **Routes checked**: `?scene=battle&seed=7` (and seed 2 for a killing Bolt), `?scene=hud` with a boss battle, a lost battle; at 390×844, 360×780 and 844×390. Screens (git-ignored) are in `docs/design/screens/local/hud3/`. `window.__swOverflows()` is empty at all three on every step shot.
+
+1. **#2 Ability card, two lines max (portrait).** Line 1 is the icon and the name. Line 2 (`.sw-abtn__line`) is one short status ("After move", "Walk first", "No target", each ≤ ~75 px so it fits the 360-wide card) or icon-and-number chips. The long words (what it does, the tip, the count badge) are hidden in portrait; they stay in the aria-label and on the coach bar. Landscape and desktop are unchanged. The `[class]` bump in carnival.ts lifts these rules over styles.ts's aiming and pending card rules.
+2. **#8 Chips.** `outcomeChips(b, events, max)` in outcome.ts: star Win, house −N, heart −N or Down, skull N, sword N (damage to Drowned that survive), rime N, gust N, else "Ice" or "No effect". The pending card shows the first 2; an idle or aiming card shows sword damage and the reach ring with the live range. No "…" anywhere: the line is nowrap with an overflow clip as a backstop.
+3. **#8 Live range (Long reach).** `liveRange`, `abilityStat` and `liveAbilityWords` in hud.ts add `GROUNDED_REACH` to Bolt when the run holds `grounded`: the card chips, the landscape stat line ("range 1–6"), the ability text ("1 to 6 away") and the inspector. **Hook outside my files:** `rangeOf` in `src/scenes/battle.ts` (no owner this wave) now does the same, so the coach bar's aim line and the dim lane say 1-6 too.
+4. **#8 Forecast label.** "If you end turn now:" (`FORECAST_LEAD`). A selected action reads "After this bolt, if you end turn:".
+5. **#8 Hint cost.** `costWords` in hint.ts appends " Osric takes 2." (or "Wren takes 1 and Osric takes 3.") after the gains. It reads rules3's `cost?: { unit, damage }[]` (their commit 17181ea on ws/rules3) and is a no-op when the field is missing, null or empty. hint.ts has no owner this wave: logged as a hook.
+6. **#10 One help line.** The command row's own hint (`.sw-abil__hint`) shows in portrait only when nothing is picked and the coach bar is empty. input2.spec now expects it hidden while the coach says "Tap a hero to pick them".
+7. **#10 "Turn 3 · Boss".** `turnLabel` takes `kind`. The HUD renders the count and a `.sw-turn__boss` span. Portrait reads "Turn / 14 · Boss" and the weather chip drops its icon to make room. Landscape's turn box is 35 px wide, so "Boss" stacks small and gold under the number. The "no rush" sub-line is gone. boss-turn.spec checks "14 · Boss" and the fit at 5 viewports.
+8. **#10 Loss title.** `nearMiss(b)` is true when:
+   - the boss is at ≤ max(2, ¼) health;
+   - it is the last turn of a timed battle;
+   - or at most one Drowned with ≤ 2 health is left.
+
+   Only then is the title "So close!". Otherwise it reads "The Drowned held the shore. Try again?", which takes 3 lines at 360 wide and 1 in landscape.
+
+**Gate:** `pnpm check` passed (1000 unit tests) and `pnpm build` passed. e2e under the lock, with my dev server stopped:
+- 47 passed: hud-bounds, boss-turn, onboard1, input2 and a11y;
+- 60 passed: aim5, battle, board5, hud5, readout, rime1 and units4.
+
+**Note:** vite's watcher ignores paths under `.claude/`, so a dev server started in a worktree doesn't hot-reload. Restart it to see an edit.
