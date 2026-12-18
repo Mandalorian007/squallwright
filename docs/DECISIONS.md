@@ -413,3 +413,23 @@ The rollout has three gates:
 - **Edge chevron (PM add-on):** when a cropped side corner tile is partly off the screen and holds a unit, a house a Drowned threatens, or a lit tile, a small parchment chevron marks that screen edge, level with the tile. It is ink, not a light, takes no input, and hides when zoomed in or the battle is over. `src/scenes/edge-hint.ts`, `tests/e2e/edge-hint.spec.ts`.
 - **Stacked-deploy soft warning (polish1):** in deploy, with a wright picked, a lit tile that would stand one wright directly behind another on screen draws dim, and the help line says why. Never forbidden: stacking is legal and the x-ray still shows the hidden wright. The test is judged at the pitch the board is shown at (integrator fix): at portrait's 62° a wright one row behind another stands clear (cover 0.03 vs 0.50 at 30°), so a landscape-pitch rule dimmed tiles that were not stacked. A rotation during deploy re-judges the dim tiles and the help line. `wrightsStack(a, b, pitch?)`, `crowdedOf(…, pitch?)`, `stackedPair(state, pitch?)`, `BoardCameraControl.pitch?`.
 - **Run-lost cause line (polish1, D-030b):** the run's lost screen repeats the battle loss panel's cause ("3 houses were hit on turn 4. …"), falling back to the generic line when there is no count (a resumed save).
+
+## D-032 · The casual redesign ("Blizzardify") (2026-12-18, supersedes the conflicting parts of design.md, D-012 portrait priority, and CLAUDE.md #3)
+- **Why:** the owner found the game too hard. The measurements agree: casual-proxy bots finished 5% of runs and the novice bot 1–12%. A first run took 70–90 minutes, and a player had about 75 rules to learn. Into the Breach's core stays; its chores go, the way Heroes of the Storm made Dota casual. Full text: `docs/vision-casual.md`. Research: `docs/research/casual-*.md`. Rollback point: tag `pre-casual`.
+- **Rules:**
+  - Hearts: 10. A win heals +2, a clean win +3.
+  - A lost battle can be retried as often as you like; it never ends the run.
+  - 7 fights: each region is 1 battle + its boss.
+  - Move and act in any order.
+  - Undo anything this turn; Restart turn is unlimited.
+  - Lightning never hurts wrights (it still hurts houses).
+  - Wright abilities +1 damage.
+  - Osric has Gust only.
+  - Weather is Rain, Gust and Frost; Squall appears only in the Bay; Fog and Calm are gone.
+  - Siphon, mire and slide are gone.
+  - Each boss has one rule.
+  - Wrights are deployed automatically.
+- **Added:** 1–3 stars per battle, Hint (the strong bot's suggestion), a ready glow, outcome badges, threats shown by shape and number, and juice.
+- **Look:** "Storm Carnival", a bright toy diorama with chunky UI and loud hero colours. **Portrait phone is now the primary layout** (this reverses D-012's landscape-first). The "three lights only" law is retired. The new law: glow and saturation are only for what you act on or react to; scenery stays calmer than the actors.
+- **Kept:** every enemy action is shown before you commit, previews always match the result, position beats damage, houses come first, three distinct wrights, short battles on a clock, determinism, and the Daily.
+- **Backlog:** a "Squall rules" hard mode with the pre-casual numbers.

@@ -4,7 +4,7 @@ A turn-based weather tactics game in the Into the Breach mold. Three squall-wrig
 
 **Read first, in order:**
 1. `docs/README.md` (the hub)
-2. `docs/design.md` (canonical vision)
+2. `docs/vision-casual.md` (the casual redesign, which overrides design.md wherever they conflict), then `docs/design.md`
 3. `docs/situations.md` (the nine situations, which are also the rules' first test cases)
 4. `docs/rules.md` (exact rules) and `docs/architecture.md` (contracts)
 5. `docs/engineering.md`
@@ -19,8 +19,8 @@ A turn-based weather tactics game in the Into the Breach mold. Three squall-wrig
    - Previews and undo run the same code on a copy of the state.
    - Everything else may import rules; rules import nothing from the game. This is enforced by `pnpm check:boundaries`.
 2. **The board tells the truth.** Every intent, push, chain, weather card and hazard the rules will resolve is shown before the player commits. If a preview and the result ever differ, that is a P0 bug.
-3. **Three lights only.** Lamp (houses), charge (your lightning) and signal (enemy threats) glow, and rime blue means cold. Nothing else glows. The palette and silhouette rules in `docs/design.md` are law.
-4. **Phone-first input.** Landscape-first, with 44 px minimum tap targets. Follow the mobile rules in `docs/design.md`.
+3. **Casual first (D-032, `docs/vision-casual.md`).** The game is a bright "Storm Carnival" toy diorama. Glow and saturation are only for what you act on or react to (heroes, threats, houses, the primary button); scenery stays calmer than the actors. Accessibility and a cold casual player's comfort come first.
+4. **Phone-first input.** Portrait phone is the primary layout, with 44 px minimum tap targets; landscape must still work.
 5. **`pnpm check` and `pnpm build` pass** before you report done. No skipped or flaky tests; fix the cause.
 6. **All art and audio are procedural** (code). No image, model or audio files. Fonts come from `@fontsource` packages (bundled, never fetched at runtime).
 7. **Public repo.** No secrets, tokens, personal names, emails or home paths (`pnpm check:public`). No runtime network calls, except the optional Stormwatch hub URL in `src/stormwatch/config.ts`, (on since D-029: `https://opulent-cat-636.convex.site`, staging; `null` is the kill switch). Storage goes through the engine save store only.
