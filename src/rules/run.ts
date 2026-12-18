@@ -71,6 +71,23 @@ export function openUpgrades(c: Content, run: RunState): UpgradeId[] {
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** Upgrades the core screen offers at once (refine3 #9): three cards, plus +2 hearts. */
+export const UPGRADE_OFFER = 3;
+
+/**
+ * The upgrades offered now (refine3 #9): every upgrade shuffled by the run's seed and the number
+ * of bosses beaten, the owned ones dropped, the first UPGRADE_OFFER kept, in id order. Pure: the
+ * same run always gets the same offer. Taking one (with a second core) moves the next in line up.
+ */
+export function offeredUpgrades(c: Content, run: RunState): UpgradeId[] {
+  const all = (Object.keys(c.upgrades) as UpgradeId[]).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const order = shuffle(createRng(`${run.seed}/offer/${run.regionsDone.length}`), all);
+  return order
+    .filter((u) => !run.upgrades.includes(u))
+    .slice(0, UPGRADE_OFFER)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
 function startRunBattle(c: Content, run: RunState): BattleState {
   const region = run.region ? c.regions[run.region] : undefined;
   if (!region) throw new RangeError(`no region ${run.region}`);
@@ -183,7 +200,7 @@ export function applyRunAction(
     }
     case 'pickUpgrade': {
       if (run.stage !== 'upgrade' || run.cores <= 0) throw illegal(action, 'no core to spend');
-      if (!openUpgrades(c, run).includes(action.upgrade)) throw illegal(action, 'not available');
+      if (!offeredUpgrades(c, run).includes(action.upgrade)) throw illegal(action, 'not on offer');
       run.upgrades.push(action.upgrade);
       run.cores--;
       ev.push({ type: 'upgradePicked', upgrade: action.upgrade });
@@ -218,7 +235,7 @@ export function legalRunActions(c: Content, run: RunState): Action[] {
   } else if (run.stage === 'reward') {
     out.push({ type: 'continue' });
   } else if (run.stage === 'upgrade' && run.cores > 0) {
-    for (const u of openUpgrades(c, run)) out.push({ type: 'pickUpgrade', upgrade: u });
+    for (const u of offeredUpgrades(c, run)) out.push({ type: 'pickUpgrade', upgrade: u });
     if (run.glass < run.glassMax) out.push({ type: 'mendGlass' });
     out.push({ type: 'skipUpgrade' });
   }

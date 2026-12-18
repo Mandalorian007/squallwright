@@ -121,12 +121,14 @@ test.describe('a real run (844×390)', () => {
     await expect(tid(page, 'run-upgrade')).toBeVisible();
     expect((await runState(page))?.run?.stage).toBe('upgrade');
     await shot(page, 'runwire/run-844x390-core');
-    await tid(page, 'run-pick-arc').click();
+    const card = page.locator('[data-kind="upgrade"][data-testid^="run-pick-"]').first();
+    const taken = ((await card.getAttribute('data-testid')) ?? '').slice('run-pick-'.length);
+    await card.click();
     await tid(page, 'run-take').click();
 
     // Back on the map with the Reedwater held; the second region opens its first battle.
     await expect(tid(page, 'run-strip')).toContainText('1 of 4 regions held');
-    expect((await runState(page))?.run?.upgrades).toContain('arc');
+    expect((await runState(page))?.run?.upgrades).toContain(taken);
     await tid(page, 'run-region-gale-cliffs').click();
     await tid(page, 'run-set-out').click();
     await expect(screen(page, 'battle')).toBeAttached();

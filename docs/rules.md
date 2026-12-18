@@ -80,10 +80,34 @@ the player phase, or `null` outside it. It is deterministic for a given state, s
 turn only when it finds nothing worth doing, and runs in a few milliseconds (measured 6 ms at worst on the test
 machine, against a 50 ms budget).
 
+**R-0.12 The Hint's plan** (`src/game/controller/assist.ts:hintPlan`, refine3). The plan starts
+from `suggestAction` and weighs a wright's health about the same as a house (`HURT_WEIGHT` 1 per
+point, `WRIGHT_DOWN` 2 more for a knock-out). When the suggestion costs a wright health, or a
+house is threatened and it saves none, every line (each ability, each move, each move then that
+wright's ability) is searched; a line that saves more houses wins, and a costly suggestion gives
+way to a line that saves as many houses at a lower net cost (kills and damage dealt count in its
+favour: `KILL_WORTH` 1, `HIT_WORTH` 0.4 a point). A step that only hurts a wright is never
+suggested. A step is offered when nothing is threatened, or when it saves a house, sinks a
+Drowned or hurts one (so a boss fight goes on while a hit can't be stopped); otherwise the plan
+says `safe` or `helpless`. A step plan carries `cost: {unit, damage}[]`: for each wright, the
+health the step (and its follow-up) and the coming Drowned turn take from it, less what the
+coming turn takes if the turn ended now. Empty means free.
+
+**R-0.13 The upgrade offer** (`run.ts:offeredUpgrades`, refine3). The core screen offers three
+upgrades (`UPGRADE_OFFER`): every upgrade shuffled by `${seed}/offer/${regionsDone.length}`, the
+owned ones dropped, the first three kept, in id order. Only those are legal `pickUpgrade`s. Below
+full hearts, `mendGlass` (+2, `MEND_CORE`) is the fourth choice; `skipUpgrade` keeps the core. With
+a second core, taking one moves the next upgrade in line onto the offer.
+
+**R-0.14 Boss length** (refine3). Boss health is tuned so the novice bot finishes each boss in 3
+to 5 turns (`node scripts/balance.ts`, the "Boss length" table): the Dredger 12 HP, each Choir
+singer 7 HP. The Anchor (14) and the Maelstrom/Engine (8/6) were already in the band.
+
 **The contract, exactly** (`src/rules/index.ts`, `src/rules/types.ts`):
 
 ```ts
-GLASS_MAX = 10; MEND_WIN = 2; MEND_CLEAN = 3; MEND_CORE = 2;
+GLASS_MAX = 10; MEND_WIN = 2; MEND_CLEAN = 3; MEND_CORE = 2; UPGRADE_OFFER = 3;
+offeredUpgrades(content: Content, run: RunState): UpgradeId[]   // pure; the three on offer
 starsFor(housesHit: number): 1 | 2 | 3
 canUndo(state: GameState): boolean                    // pure; also rules.canUndo
 autoDeployActions(state: GameState): Action[]         // pure; the deploys, then confirmDeploy
@@ -480,9 +504,9 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 | Tidecaller | 2 | 2 | flood a 2×2 with a tile within 3 (Chebyshev) | |
 | **The Maelstrom** (boss) | 8 | 0 | pull (R-11.8) | size 2, braced, boss |
 | **The Engine** (boss, phase 2) | 6 | 0 | 3 lightning strikes for 2 | size 2, braced, boss, can't be frozen |
-| **The Dredger** (Reedwater boss, R-11.7d) | 5 | 3 | `line` of 4 for 1, digs ground to water | boss, conductive |
-| **The Anchor** (Gale Cliffs boss, R-11.7e) | 16 | 0 | `line` of 4 for 1, drags 2, thrown both ways (a chain) | size 2, braced, boss, can't be frozen |
-| **Choir singer** (Rime Fens boss ×3, R-11.7f) | 8 | 0 | flood a 2×2 within 1; frost song on even turns | braced, boss, conductive |
+| **The Dredger** (Reedwater boss, R-11.7d) | 12 | 3 | `line` of 4 for 1, digs ground to water | boss, conductive |
+| **The Anchor** (Gale Cliffs boss, R-11.7e) | 14 | 0 | `line` of 4 for 1, drags 2, thrown both ways (a chain) | size 2, braced, boss, can't be frozen |
+| **Choir singer** (Rime Fens boss ×3, R-11.7f) | 7 | 0 | flood a 2×2 within 1; frost song on even turns | braced, boss, conductive |
 
 **R-11.2 Intents and how they resolve.** Signal orange on the tiles they will hit.
 
@@ -615,7 +639,7 @@ validation). (`state.ts:conducts`, `content/validate.ts`)
 south, else `from.y`. So a size-2 line runs along the footprint's top row (east or west) or its left
 column (north or south). (`drowned.ts:intentTiles`)
 
-**R-11.7d The Dredger** (Reedwater; 5 HP, move 3, conductive, freezable). It walks like any Drowned
+**R-11.7d The Dredger** (Reedwater; 12 HP (refine3), move 3, conductive, freezable). It walks like any Drowned
 (R-11.4) and telegraphs a `line` of 4 for 1 with dig: each tile is hit, then ground (wet or dry) on it
 becomes water. Wounded (R-11.7a), the line is 5 long. It conducts (R-11.7b), so a Bolt in the water
 it has dug reaches it and everything linked to it; freezing it first breaks that wire. Counter: bolt
@@ -663,7 +687,7 @@ at (5,3) in its east lane and houses at (1,3) and (3,7) in its west and south la
 (`drowned.ts:optionsAt`, `drowned.ts:optionValue`, `drowned.ts:attackUnit`, `bosses.ts:chainCatch`,
 `bosses.ts:chainValue`, `bosses.ts:anchorChain`)
 
-**R-11.7f The Choir** (Rime Fens; three singers, each 8 HP, move 0, braced, conductive, freezable).
+**R-11.7f The Choir** (Rime Fens; three singers, each 7 HP (refine3), move 0, braced, conductive, freezable).
 Every singer is a boss; the battle is won when all three are dead. Each telegraphs a `flood` of a 2×2
 within Chebyshev 1. On **odd turns** it floods as usual (R-11.2). On **even turns** it sings
 **frost** instead (the intent carries `frost`): in reading order, each water tile of the 2×2 not

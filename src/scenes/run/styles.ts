@@ -392,8 +392,9 @@ const CSS = `
 .sw-run__shop {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto repeat(2, minmax(0, 1fr));
-  grid-auto-flow: column;
+  /* refine3: three upgrades on offer, so one row of cards (and the hearts card beside them). */
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-auto-flow: row;
   gap: clamp(5px, 1.4vmin, 12px);
   min-height: 0;
 }
@@ -447,7 +448,7 @@ const CSS = `
   text-transform: uppercase;
   color: var(--sw-lamp);
 }
-.sw-run__pick[data-kind='mend'] { grid-column: 4; grid-row: 2 / 4; border-top-color: var(--sw-rime); justify-content: center; }
+.sw-run__pick[data-kind='mend'] { grid-column: 4; grid-row: 2; border-top-color: var(--sw-rime); justify-content: center; }
 .sw-run__pick[data-kind='mend'] .sw-run__uname { color: var(--sw-rime); }
 
 /* ---- won / lost ---- */

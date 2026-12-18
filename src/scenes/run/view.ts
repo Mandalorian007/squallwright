@@ -273,10 +273,15 @@ export interface UpgradeView {
 }
 
 export interface CoreChoices {
-  /** Every upgrade, grouped by wright in squad order (Wren, Osric, Hesper), two each. */
+  /**
+   * The upgrades on offer now (refine3 #9: the rules offer three), in squad order (Wren, Osric,
+   * Hesper). Owned and unoffered upgrades are not listed.
+   */
   upgrades: UpgradeView[];
   /** "Mend the glass" with a core (D-020), when the rules offer it. */
   mend: { action: Action; marks: number } | null;
+  /** The +2 hearts card shows even at full hearts, greyed out (refine3 #9). */
+  heartsFull: boolean;
   /** Keep the core for later. */
   skip: Action | null;
   /** Legal actions this screen has no bespoke card for (a newer rules build). */
@@ -303,6 +308,7 @@ export function coreChoicesOf(
   }
   const ids = Object.keys(c.upgrades) as UpgradeId[];
   const upgrades = ids
+    .filter((id) => open.has(id))
     .map((id): UpgradeView => {
       const u = c.upgrades[id];
       return {
@@ -315,7 +321,13 @@ export function coreChoicesOf(
       };
     })
     .sort((a, b) => WRIGHTS.indexOf(a.wright) - WRIGHTS.indexOf(b.wright));
-  return { upgrades, mend: mend ? { action: mend, marks: MEND_MARKS } : null, skip, other };
+  return {
+    upgrades,
+    mend: mend ? { action: mend, marks: MEND_MARKS } : null,
+    heartsFull: run.glass >= run.glassMax,
+    skip,
+    other,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../../content';
 import { createController } from '../../game/controller';
-import { createRules } from '../../rules';
+import { createRules, offeredUpgrades } from '../../rules';
 import type { Action } from '../../rules/types';
 import { finishBattle, runContent } from './testing';
 import { coreChoicesOf, progressOf, regionsOf, rewardOf, screenOf, totalsOf, winWhy } from './view';
@@ -90,7 +90,7 @@ describe('run screens on the real rules', () => {
     expect(clean.next).toBe('Next: the boss, battle 2 of 2');
   });
 
-  it('a region boss pays a core and a page, then the core screen offers every upgrade', () => {
+  it('a region boss pays a core and a page, then the core screen offers three upgrades', () => {
     const { content, ctl } = makeRun();
     ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
     for (let i = 0; i < 1; i++) {
@@ -111,22 +111,23 @@ describe('run screens on the real rules', () => {
     ctl.dispatch({ type: 'continue' });
     expect(screenOf(ctl.state)).toBe('upgrade');
     const choices = coreChoicesOf(content, ctl.state.run!, ctl.legal());
-    expect(choices.upgrades).toHaveLength(6);
-    expect(choices.upgrades.map((u) => u.wright)).toEqual([
-      'wren',
-      'wren',
-      'osric',
-      'osric',
-      'hesper',
-      'hesper',
-    ]);
+    // refine3 #9: three upgrades on offer, in squad order, plus the hearts card (full: greyed).
+    expect(choices.upgrades).toHaveLength(3);
+    const order = ['wren', 'osric', 'hesper'];
+    const ws = choices.upgrades.map((u) => order.indexOf(u.wright));
+    expect(ws).toEqual(ws.slice().sort((a, b) => a - b));
     expect(choices.upgrades.every((u) => u.open && !u.owned && u.text.length > 0)).toBe(true);
+    expect(choices.upgrades.map((u) => u.id).sort()).toEqual(
+      offeredUpgrades(content, ctl.state.run!),
+    );
+    expect(choices.mend === null).toBe(choices.heartsFull);
     expect(choices.skip).not.toBeNull();
     expect(choices.other).toEqual([]);
 
-    ctl.dispatch({ type: 'pickUpgrade', upgrade: 'arc' });
+    const taken = choices.upgrades[0]!.id;
+    ctl.dispatch({ type: 'pickUpgrade', upgrade: taken });
     expect(screenOf(ctl.state)).toBe('chooseRegion');
-    expect(ctl.state.run!.upgrades).toEqual(['arc']);
+    expect(ctl.state.run!.upgrades).toEqual([taken]);
     const after = regionsOf(content, ctl.state.run!, ctl.legal());
     expect(after.find((x) => x.id === 'reedwater')?.done).toBe(true);
     expect(after.find((x) => x.id === 'reedwater')?.open).toBe(false);
