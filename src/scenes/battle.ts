@@ -4,8 +4,9 @@
  *
  *   input ─> resolveTap (battle-model) ─> controller.dispatch ─> event queue ─> layers ─> sync
  *
- * - Input is touch first (D-012): every act is two taps (the first previews, the second
- *   confirms); a mouse click acts at once because hovering already previewed. Drag pans, pinch
+ * - Input is touch first (D-012): a move is one tap (Undo is unlimited, taps2); an ability is
+ *   two taps on the same target (the first previews, the second fires) or a tap then Confirm;
+ *   a mouse click acts at once because hovering already previewed. Drag pans, pinch
  *   zooms, hold sees through, tapping the sea zooms out. Gestures never count as taps
  *   (gestures.ts). Only actions from `controller.legal()` are ever dispatched.
  * - While events play, game input is locked; skip, pause, the camera and hold stay live.
@@ -766,9 +767,15 @@ export function createBattleScene(
       sel.armed &&
       armedAt &&
       Math.hypot(px - armedAt.px, py - armedAt.py) <= 24;
-    const r: TapResult = again
+    let r: TapResult = again
       ? { kind: 'dispatch', action: sel.armed!, sel: selectionAfter(sel.armed!) }
       : resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
+    // taps2 (D-032, critic-casual #7): a move commits on one tap. Undo is unlimited, so the
+    // preview tap only slowed the phone down. An ability still previews first: the second tap
+    // on the same target (or Confirm) fires it.
+    if (r.kind === 'arm' && r.action.type === 'move') {
+      r = { kind: 'dispatch', action: r.action, sel: selectionAfter(r.action) };
+    }
     armedAt = r.kind === 'arm' ? { px, py } : null;
     // No board tap is silent (board4): its tile flashes, bone for a refusal, muted for a move
     // or a pick, charge while an ability is aimed.

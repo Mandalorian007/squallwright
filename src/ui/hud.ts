@@ -744,6 +744,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     confirmSub,
   );
   confirmBtn.hidden = true;
+  abilRow.append(confirmBtn);
   // Move is a choice like the abilities, so "what can I do" is one list of labelled buttons.
   const moveText = h('span', { class: 'sw-abtn__text' });
   const moveBtn = h(
@@ -759,8 +760,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     moveText,
   );
   const abilHead = h('div', { class: 'sw-abil__head' }, abilWho);
-  // One row for Move (or Confirm, while a tap waits) with Cancel always beside it.
-  const abilAct = h('div', { class: 'sw-abil__act' }, moveBtn, confirmBtn, cancelBtn);
+  // One row for Move with Cancel always beside it. taps2 (critic-casual #7): Confirm never takes
+  // Move's slot (the button under the thumb never changes meaning); it sits after the aimed
+  // ability's panel, in the place the other ability steps out of while a target waits.
+  const abilAct = h('div', { class: 'sw-abil__act' }, moveBtn, cancelBtn);
   const abilities = h('div', { class: 'sw-hud sw-abil' }, abilHead, abilHint, abilAct, abilRow);
   // A switched-off button swallows its tap, so the rail hears it instead (the buttons let it
   // through, see styles) and asks the scene, which says why nothing can happen (input3).
@@ -1620,7 +1623,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     show(abilWho, !!id && !placing);
     show(abilAct, !!id && !placing);
     show(confirmBtn, waiting !== null);
-    show(moveBtn, waiting === null);
+    show(moveBtn, true);
     attr(moveBtn, 'aria-pressed', String(moving));
     flag(moveBtn, 'aiming', moving);
     disable(moveBtn, !canMove);
@@ -1721,7 +1724,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         !pending
           ? `${mouse ? 'Click' : 'Tap'} a marked tile`
           : waiting !== null
-            ? `Confirm, or ${mouse ? 'click' : 'tap'} another tile`
+            ? 'Tap again or Confirm'
             : mouse
               ? 'Click to cast'
               : 'Tap again to cast',

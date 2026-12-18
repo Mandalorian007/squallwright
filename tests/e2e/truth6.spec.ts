@@ -91,11 +91,11 @@ for (const [width, height] of VIEWPORTS) {
       await begin(page);
       const before = await glassNow(page);
 
-      // Pick Osric (Move and Cancel up), and step him by touch: a tap previews, a second confirms.
+      // Pick Osric (Move and Cancel up), and step him by touch: one tap moves him (taps2).
       await page.getByRole('button', { name: /^Osric,/ }).tap();
       await idle(page);
       const picked = await commitRow(page);
-      for (let i = 0; i < 2; i++) {
+      {
         const t = await tileAt(page, STEP.x, STEP.y);
         await page.touchscreen.tap(t.x, t.y);
         await frames(page);
@@ -141,8 +141,10 @@ for (const [width, height] of VIEWPORTS) {
       if (width > height) {
         expect(aiming.cancel?.y, 'Cancel while aiming').toBe(picked.cancel?.y);
         expect(waiting.cancel?.y, 'Cancel while a target waits').toBe(aiming.cancel?.y);
-        expect(waiting.confirm?.y, 'Confirm where Move was').toBe(aiming.move?.y);
       }
+      // taps2 (critic-casual #7): Confirm never takes Move's slot; Move stays put under the thumb.
+      expect(waiting.move, 'Move still shown while a target waits').toBeDefined();
+      expect(waiting.move?.y, 'Move holds its row').toBe(aiming.move?.y);
       for (const row of [picked, aiming, waiting]) {
         for (const [k, b] of Object.entries(row)) {
           expect(b.h, `${k} height`).toBeGreaterThanOrEqual(44);

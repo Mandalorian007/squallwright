@@ -110,7 +110,7 @@ for (const [width, height] of VIEWPORTS) {
       expect(cards, 'at least one card opened').toBeGreaterThan(0);
       await shot(page, `hud5/e2e-${width}x${height}-inspect-with-commands`);
 
-      // A move waiting for Confirm: a tap on a Drowned opens no card and says why.
+      // taps2: a move commits on one tap, so nothing waits for Confirm and the controls stay clear.
       const move = (await page.evaluate(() =>
         (window as unknown as Win).__sw
           .battle!.legal()
@@ -118,14 +118,11 @@ for (const [width, height] of VIEWPORTS) {
       )) as { x: number; y: number } | undefined;
       expect(move).toBeDefined();
       await tapTile(page, move!.x, move!.y);
-      await expect(page.locator('.sw-abil__confirm')).toBeVisible();
-      const d = drowned[0]!;
-      await tapTile(page, d.x, d.y);
-      await expect(page.locator('.sw-insp')).toBeHidden();
-      await expect(help(page)).toContainText(/waits: Confirm or Cancel/);
-      expect((await selection(page)).armed).not.toBeNull();
+      await idle(page);
+      await expect(page.locator('.sw-abil__confirm')).toBeHidden();
+      expect((await selection(page)).armed).toBeNull();
       expect(await coveredControls(page)).toEqual([]);
-      await shot(page, `hud5/e2e-${width}x${height}-move-waits`);
+      await shot(page, `hud5/e2e-${width}x${height}-moved`);
     });
 
     test('aiming, a tap on another wright keeps the selection and says Cancel first', async ({
