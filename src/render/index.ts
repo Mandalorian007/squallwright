@@ -26,6 +26,7 @@ import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
+import { Floaters } from './floaters';
 import { fitFrame, PITCH_MAX } from './frame';
 import { HealthPips } from './health';
 import { DIR_X, DIR_Y } from './intents';
@@ -166,10 +167,16 @@ export function createRender(ctx: SwCtx): BoardView {
   // Reduced motion (a11y R4): the camera snaps to its goals and hit houses don't shake.
   const setMotion = (reduced: boolean): void => {
     cam.snap = reduced;
+    // Juice (juice lane): numbers stay, hop/bob/hit-stop/shake/sweeps go.
+    if (juiceRef) {
+      juiceRef.juice.reduced = reduced;
+      juiceRef.playback.reduced = reduced;
+    }
     terrain.motion = reduced ? 0 : 1;
     if (overlaysRef) overlaysRef.motion = reduced ? 0 : 1;
   };
   let overlaysRef: Overlays | null = null;
+  let juiceRef: { juice: Floaters; playback: Playback } | null = null;
   setMotion(prefersReducedMotion());
   const offMotion = onReducedMotion(setMotion);
   const units: UnitModels = createUnitModels(renderer);
@@ -361,6 +368,19 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.toScreen(headBox.cx, headBox.y1, headBox.cz, out);
     return true;
   });
+  // Juice (juice lane): damage numbers, callouts and turn ribbons, over the plates.
+  const juice = new Floaters(ctx.ui.layers.layout, (x, y, h, out) => {
+    if (model.w <= 0) return false;
+    const t = model.tile(Math.round(x), Math.round(y));
+    cam.toScreen(space.wx(x), (t ? topOf(t.kind) : 0) + h, space.wz(y), out);
+    return true;
+  });
+  juice.shakeTarget = canvas as unknown as HTMLElement;
+  playback.juice = juice;
+  playback.board = board;
+  juice.reduced = prefersReducedMotion();
+  playback.reduced = juice.reduced;
+  juiceRef = { juice, playback };
 
   /** A unit faded for occlusion (it loses picks to what stands behind it). */
   const fadedUnit = (i: number): boolean => i < occl.unitFade.length && occl.unitFade[i]! > 0.5;
@@ -852,6 +872,7 @@ export function createRender(ctx: SwCtx): BoardView {
     update(dt: number): void {
       time += dt;
       playback.update(dt);
+      juice.update(dt);
       driveUnits(dt);
       cam.update(dt);
       const k = 1 - Math.exp(-14 * dt);
@@ -893,6 +914,7 @@ export function createRender(ctx: SwCtx): BoardView {
         lightUnits();
         if (see < 0.5) units.render(frame);
         health.frame(model.units, plateRect, see >= 0.5);
+        juice.frame();
       }
       drawer.frame = null;
     },
@@ -907,6 +929,8 @@ export function createRender(ctx: SwCtx): BoardView {
       // The picked wright never fades either (polish7): the one acting is never a ghost.
       occl.keepSelf = sel ? sel.unit : null;
       // Her plate names her, in her card's colour (readable1): the card and the unit match.
+      // The picked wright hops (juice lane).
+      if (sel && sel.unit !== health.picked) playback.hop(sel.unit);
       health.picked = sel ? sel.unit : null;
     },
 
@@ -971,6 +995,7 @@ export function createRender(ctx: SwCtx): BoardView {
       offResize();
       offMotion();
       health.dispose();
+      juice.dispose();
       playback.cancel();
       units.destroy();
       terrain.destroy();

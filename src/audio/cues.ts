@@ -115,6 +115,9 @@ export function planCues(
   let choirFrost = false;
   /** Dug or frozen tiles so far in the group: they sweep along the attack. */
   let tiles = 0;
+  /** Juice (D-032): Drowned sunk in this group, and a Drowned hit by a Drowned (COMBO!). */
+  let kills = 0;
+  let friendlyFire = false;
   const wobble = (cents: number) => 2 ** (((rand() * 2 - 1) * cents) / 1200);
   const add = (
     sound: string,
@@ -249,6 +252,7 @@ export function planCues(
       case 'damage': {
         const gain = e.amount > 0 ? Math.min(1, 0.65 + e.amount * 0.15) : 0.45;
         if (e.mods.includes('shatter')) add('ice.shatter', { at: e.at });
+        if (e.source === 'attack' && !WRIGHTS.has(e.unit) && e.amount > 0) friendlyFire = true;
         if (WRIGHTS.has(e.unit)) add('hit.wright', { at: e.at, gain });
         else if (e.mods.includes('armor')) add('hit.armor', { at: e.at, gain });
         else add('hit.drowned', { at: e.at, gain });
@@ -260,6 +264,9 @@ export function planCues(
           ducks(0.8);
         } else {
           add('death.drowned', { at: e.at });
+          // The juice sting lands just after the hit-stop (render HIT_STOP), rising per kill.
+          add('sting.kill', { at: e.at, delay: 0.07, gain: 0.85, rate: 2 ** ((kills * 2) / 12) });
+          kills++;
           if (e.def === SINGER) {
             add('choir.fall', { at: e.at });
             ducks(0.6);
@@ -379,5 +386,6 @@ export function planCues(
       }
     }
   }
+  if (kills >= 2 || friendlyFire) add('sting.combo', { delay: 0.2, gain: 0.9, pan: 0 });
   return { plays, length, duck };
 }
