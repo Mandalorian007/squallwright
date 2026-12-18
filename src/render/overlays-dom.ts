@@ -6,13 +6,18 @@
  *    ("2"), or "!" for a hit with no number (a flood on a house). The tile itself is hatched in
  *    the 3D overlay (overlays.ts), so shape, pattern and number carry it, not the hue.
  *  - **Outcome badges** on a preview: "Kills", "Saves house", "Hits house!", "Hurts Osric",
- *    each an icon and a word, placed by the target.
+ *    each an icon and a word, hung under the target's tile (refine2: never over a plate).
+ *  - **Spawn labels**: "Next turn" under each spawn mark.
+ *
+ * Refine2 (critic-casual #3): chips never overlap. Each frame the chips are laid out after the
+ * diamonds: one that meets a placed badge steps down (or up) until it is clear, and every chip
+ * is kept inside the layer (the board's safe area) with a small margin.
  *
  * Positions come from a projection the render layer gives each frame (canvas CSS px); the layer
  * sits in the HUD's layout layer like the health plates (health.ts), under the HUD's panels.
  */
 
-export type BadgeKind = 'threat' | 'kill' | 'save' | 'hit' | 'hurt';
+export type BadgeKind = 'threat' | 'kill' | 'save' | 'hit' | 'hurt' | 'spawn';
 
 export interface BoardBadge {
   kind: BadgeKind;
@@ -24,9 +29,24 @@ export interface BoardBadge {
   text?: string;
   /** Height above the tile top to anchor at, world units. */
   lift?: number;
+  /** World offset from the tile's centre, tiles (x and z). */
+  ox?: number;
+  oz?: number;
+  /** Hang under the anchor (its top edge there) instead of centred on it. */
+  below?: boolean;
 }
 
-export type Project = (x: number, y: number, height: number) => { px: number; py: number };
+export type Project = (
+  x: number,
+  y: number,
+  height: number,
+  ox: number,
+  oz: number,
+) => { px: number; py: number };
+
+/** Kept clear around each chip, and from the layer's edges, CSS px. */
+const GAP = 3;
+const EDGE = 6;
 
 const CSS = `
 .sw-bdg-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; contain: strict; z-index: 1; }
@@ -47,12 +67,16 @@ const CSS = `
 .sw-bdg--hit { background: #ff4d4d; color: #fff; }
 .sw-bdg--hit i { background: #fff; color: #c41d1d; }
 .sw-bdg--hurt { background: #fff1d6; color: #5a1f00; border-style: dashed; }
+.sw-bdg--out b { font-weight: 900; margin-left: 2px; }
+.sw-bdg--spawn { padding: 1px 4px; border-radius: 6px; background: #2a1a3de6; color: #ffd9a8;
+  border: 1.5px solid #ff8a3d; font-size: 10px; line-height: 11px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.02em; }
 @keyframes sw-bdg-pop { from { transform: var(--t) scale(0.6); opacity: 0; } to { transform: var(--t) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sw-bdg--out { animation: none; } }
 `;
 
 /** The icon each outcome badge leads with: shape, not colour, says what it is. */
-const ICON: Record<Exclude<BadgeKind, 'threat'>, string> = {
+const ICON: Record<Exclude<BadgeKind, 'threat' | 'spawn'>, string> = {
   kill: '✕',
   save: '✓',
   hit: '!',
@@ -77,24 +101,62 @@ export class BoardBadges {
     host.prepend(this.layer);
   }
 
+  /** Each pooled element's size (measured once per content), CSS px. */
+  private readonly sizes: number[] = [];
+  /** This frame's placed boxes: x, y, w, h per badge. */
+  private box = new Float64Array(64);
+
   /** Place every badge for this frame; hide the rest. */
   frame(items: readonly BoardBadge[], project: Project, show = true): void {
     let n = 0;
     if (show) {
+      const lw = this.layer.clientWidth;
+      const lh = this.layer.clientHeight;
+      if (this.box.length < items.length * 4) this.box = new Float64Array(items.length * 8);
+      const box = this.box;
       for (const b of items) {
         const el = this.el(n);
         const key = `${b.kind}|${b.n ?? ''}|${b.text ?? ''}`;
+        if (el.hidden) el.hidden = false;
         if (this.shown[n] !== key) {
           this.shown[n] = key;
           this.fill(el, b);
+          // Measure once per content (a write-then-read, but only when the chip changes).
+          this.sizes[n * 2] = el.offsetWidth;
+          this.sizes[n * 2 + 1] = el.offsetHeight;
         }
-        const p = project(b.x, b.y, b.lift ?? (b.kind === 'threat' ? 0.05 : 0.9));
-        const t = `translate(${Math.round(p.px)}px, ${Math.round(p.py)}px) translate(-50%, -50%)`;
+        const w = this.sizes[n * 2] ?? 0;
+        const h = this.sizes[n * 2 + 1] ?? 0;
+        const p = project(
+          b.x,
+          b.y,
+          b.lift ?? (b.kind === 'threat' ? 0.05 : 0.9),
+          b.ox ?? 0,
+          b.oz ?? 0,
+        );
+        let x = p.px - w / 2;
+        let y = b.below ? p.py : p.py - h / 2;
+        if (b.kind !== 'threat' && b.kind !== 'spawn' && lw > 0 && lh > 0) {
+          // Step clear of every badge placed before this one: down first, then up.
+          for (let tries = 0; tries < 8; tries++) {
+            const hit = this.overlap(box, n, x, y, w, h);
+            if (hit < 0) break;
+            const down = box[hit * 4 + 1]! + box[hit * 4 + 3]! + GAP;
+            const up = box[hit * 4 + 1]! - h - GAP;
+            y = down + h <= lh - EDGE || up < EDGE ? down : up;
+          }
+          x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
+          y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
+        }
+        box[n * 4] = x;
+        box[n * 4 + 1] = y;
+        box[n * 4 + 2] = w;
+        box[n * 4 + 3] = h;
+        const t = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
         if (el.style.transform !== t) {
           el.style.transform = t;
           el.style.setProperty('--t', t);
         }
-        if (el.hidden) el.hidden = false;
         n++;
       }
     }
@@ -102,6 +164,25 @@ export class BoardBadges {
       const el = this.pool[i]!;
       if (!el.hidden) el.hidden = true;
     }
+  }
+
+  /** The first of the `n` placed boxes that (x, y, w, h) meets with its gap, or -1. */
+  private overlap(
+    box: Float64Array,
+    n: number,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): number {
+    for (let i = 0; i < n; i++) {
+      const bx = box[i * 4]!;
+      const by = box[i * 4 + 1]!;
+      const bw = box[i * 4 + 2]!;
+      const bh = box[i * 4 + 3]!;
+      if (x < bx + bw + GAP && x + w + GAP > bx && y < by + bh + GAP && y + h + GAP > by) return i;
+    }
+    return -1;
   }
 
   private el(i: number): HTMLDivElement {
@@ -127,11 +208,22 @@ export class BoardBadges {
       el.setAttribute('aria-label', b.n ? `Attack: ${b.n} damage` : 'Attack');
       return;
     }
+    if (b.kind === 'spawn') {
+      el.className = 'sw-bdg sw-bdg--spawn';
+      el.dataset.badge = 'spawn';
+      el.textContent = b.text ?? 'Next turn';
+      return;
+    }
     el.className = `sw-bdg sw-bdg--out sw-bdg--${b.kind}`;
     el.dataset.badge = b.kind;
     const i = el.ownerDocument.createElement('i');
     i.textContent = ICON[b.kind];
     el.append(i, b.text ?? '');
+    if (b.n && b.n > 1) {
+      const c = el.ownerDocument.createElement('b');
+      c.textContent = `×${b.n}`;
+      el.append(c);
+    }
   }
 
   dispose(): void {
