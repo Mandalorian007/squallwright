@@ -16,6 +16,7 @@ import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent, type UiTagId } from '../content';
+import { starsFor } from '../game/casual';
 import type { SwCtx } from '../game/engine';
 import type { RetryOffer } from '../game/retry';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
@@ -413,12 +414,9 @@ export function aimedShort(a: AbilityId): string {
   return rest === s ? s : rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-/**
- * Stars for a won battle (D-032): no house hit 3, one 2, else 1. The rules' `starsFor`
- * (src/rules/run.ts, core lane) is the source; this mirrors it until the lanes meet.
- */
+/** Stars for a won battle (D-032): the flow lane's `starsFor`, so the panel and the run agree. */
 export function starsShown(housesHit: number): 1 | 2 | 3 {
-  return housesHit <= 0 ? 3 : housesHit === 1 ? 2 : 1;
+  return starsFor(housesHit);
 }
 
 /**
