@@ -278,7 +278,7 @@ describe('battle-model: the command flow (input2)', () => {
       /^Osric: click a lit tile to move, or (an ability|Gust|Draft) to act here\.$/,
     );
     expect(flowHint(s, legal, { ...wren, ability: 'bolt' }, 'touch', name)).toBe(
-      'Aiming Bolt. Tap a marked tile to see what it does.',
+      'Bolt zaps in a straight line. Tap a lit tile.',
     );
     const armed = legal.find((a) => a.type === 'move' && a.unit === 'wren')!;
     expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(
@@ -322,7 +322,7 @@ describe('battle-model: the command flow (input2)', () => {
     expect(nextWright(left, { unit: 'osric', ability: null, armed: null })).toBeNull();
     const last = left.filter((a) => !('unit' in a) || a.unit !== 'osric');
     expect(flowHint(s, last, NO_SELECTION, 'mouse', name, (u) => `the ${u}`)).toBe(
-      'Click the hesper: they can still act.',
+      'Click the hesper: still free to act.',
     );
   });
 

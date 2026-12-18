@@ -374,6 +374,64 @@ function blockerOf(state: GameState, u: Unit, to: Coord, water: boolean): string
   return null;
 }
 
+/**
+ * The target tile to flash when a tap misses (refine2 #2: "tapping an unreachable enemy flashes
+ * the nearest working tile"): of `unit`'s `ability` targets, one whose action touches `on` (the
+ * Drowned tapped) when `touches` says so, else the one nearest the tapped tiles. null: no target.
+ */
+export function nearestTarget(
+  legal: readonly Action[],
+  unit: UnitId,
+  ability: AbilityId,
+  near: readonly Coord[],
+  touches?: (a: Action) => boolean,
+): Coord | null {
+  let best: Coord | null = null;
+  let bestKey = Number.POSITIVE_INFINITY;
+  for (const a of legal) {
+    if (a.type !== 'ability' || a.unit !== unit || a.ability !== ability) continue;
+    let d = Number.POSITIVE_INFINITY;
+    for (const t of near) d = Math.min(d, Math.abs(t.x - a.x) + Math.abs(t.y - a.y));
+    if (!Number.isFinite(d)) d = 0;
+    // A target that does something to the tapped Drowned always beats one that merely sits near.
+    const key = (touches?.(a) ? 0 : 1000) + d;
+    if (key < bestKey) {
+      bestKey = key;
+      best = { x: a.x, y: a.y };
+    }
+  }
+  return best;
+}
+
+/** The words for an ability's straight-line rule, for the aim line (refine2 #2). */
+const AIM_VERB: Record<string, string> = {
+  bolt: 'zaps',
+  gust: 'pushes',
+  rime: 'freezes',
+  draft: 'pulls',
+};
+
+/**
+ * The aim line: the ability's one name, its verb and its straight-line reach, then what to tap
+ * ("Bolt zaps in a straight line, 1-4 tiles. Tap a lit tile."). Taught every time an ability is
+ * picked, so the rule is never a surprise ("Can't reach: not in a line").
+ */
+export function aimLine(
+  name: string,
+  ability: AbilityId,
+  range: AbilityRange | null,
+  who: string,
+  tap: string,
+): string {
+  const verb = AIM_VERB[ability] ?? 'reaches';
+  const reach = !range
+    ? 'in a straight line'
+    : range.max <= 1
+      ? `a tile next to ${who}`
+      : `in a straight line, ${range.min === range.max ? range.min : `${range.min}-${range.max}`} tiles`;
+  return `${name} ${verb} ${reach}. ${tap} a lit tile.`;
+}
+
 /** The tile a hover or an armed tap points at, as the action it would be (or undefined). */
 export function actionUnder(
   legal: readonly Action[],
@@ -568,13 +626,21 @@ export function stepBack(legal: readonly Action[], sel: Selection): Selection {
   return NO_SELECTION;
 }
 
-/** Wrights with a legal move or ability left this turn. */
-export function canStillAct(legal: readonly Action[]): UnitId[] {
+/**
+ * Wrights with a legal move or ability left this turn. With `state` (refine2 #9), a wright that
+ * has used its ability counts as done even if it may still step: that is what its card's tick
+ * and the ready glow say, so the coach line never names a wright the cards show as done.
+ */
+export function canStillAct(legal: readonly Action[], state?: GameState): UnitId[] {
   const out: UnitId[] = [];
   for (const a of legal) {
     if ((a.type === 'move' || a.type === 'ability') && !out.includes(a.unit)) out.push(a.unit);
   }
-  return out;
+  if (!state?.battle) return out;
+  return out.filter((id) => {
+    const u = unitById(state, id);
+    return !u || (!u.acted && !u.frozen);
+  });
 }
 
 /**
@@ -589,10 +655,11 @@ export function flowHint(
   device: Device,
   nameOf: (ability: AbilityId) => string,
   wrightOf: (unit: UnitId) => string = titleCase,
+  rangeOf?: (ability: AbilityId) => AbilityRange | null,
 ): string | null {
   if (state.battle?.phase !== 'player') return null;
   const tap = device === 'mouse' ? 'Click' : 'Tap';
-  const ready = canStillAct(legal);
+  const ready = canStillAct(legal, state);
   if (sel.unit === null) {
     if (ready.length === 0) return 'No hero can do more. End the turn.';
     // An empty shore with only Fog-hidden marks: no one to hit and nowhere known to block, so
@@ -601,7 +668,9 @@ export function flowHint(
       return 'A Drowned will surface somewhere hidden. End the turn or stand guard.';
     // Once a wright is spent, the line names who is left (input3).
     return ready.length < wrightsAlive(state)
-      ? `${tap} ${nameList(ready, wrightOf)}: ${ready.length === 1 ? 'they' : 'both'} can still act.`
+      ? ready.length === 1
+        ? `${tap} ${nameList(ready, wrightOf)}: still free to act.`
+        : `${tap} ${nameList(ready, wrightOf)}: both can still act.`
       : `${tap} a hero to pick them.`;
   }
   if (sel.armed) {
@@ -611,7 +680,13 @@ export function flowHint(
       : 'Tap the tile again, or Confirm, to move.';
   }
   if (sel.ability !== null) {
-    return `Aiming ${nameOf(sel.ability)}. ${tap} a marked tile to see what it does.`;
+    return aimLine(
+      nameOf(sel.ability),
+      sel.ability,
+      rangeOf?.(sel.ability) ?? null,
+      wrightOf(sel.unit),
+      tap,
+    );
   }
   const moves = reachOf(legal, sel.unit).length > 0;
   const abilities = abilitiesOf(legal, sel.unit);
@@ -657,8 +732,12 @@ function wrightsAlive(state: GameState): number {
  * The next wright to point at (input3): the first that can still move or act, when the player
  * holds none, or holds one with nothing left. null: someone useful is in hand, or no one is left.
  */
-export function nextWright(legal: readonly Action[], sel: Selection): UnitId | null {
-  const ready = canStillAct(legal);
+export function nextWright(
+  legal: readonly Action[],
+  sel: Selection,
+  state?: GameState,
+): UnitId | null {
+  const ready = canStillAct(legal, state);
   if (sel.unit !== null && ready.includes(sel.unit)) return null;
   return ready[0] ?? null;
 }
@@ -717,7 +796,13 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
       : { text: c.text, more: true };
   }
   const waiting = i.sel.armed !== null && i.device !== 'mouse';
-  if (i.hint !== null && (waiting || (c.id === 'endTurn' && i.sel.unit !== null && i.live))) {
+  // refine2 #2: once an ability is aimed, its straight-line rule (the aim line) beats the
+  // tutorial's general "tap an ability" line: the first pick is where the rule is learned.
+  const aiming = c.id === 'ability' && i.sel.ability !== null;
+  if (
+    i.hint !== null &&
+    (waiting || aiming || (c.id === 'endTurn' && i.sel.unit !== null && i.live))
+  ) {
     return { text: i.hint, more: false };
   }
   return { text: c.text, more: false };

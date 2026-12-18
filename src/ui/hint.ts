@@ -2,13 +2,27 @@
  * The Hint (D-032, lane help): one tap and the suggested next action is outlined on the board,
  * with a line for the help bubble ("Try: Wren bolts the beetle"). Unlimited and free.
  *
- * This module is pure words and DOM: the scene asks the controller for the suggestion
- * (`suggest` in src/game/controller/assist.ts) and hands the action here to describe and outline.
+ * This module is pure words and DOM: the scene asks the controller for the plan (`hintPlan` in
+ * src/game/controller/assist.ts) and hands it here to describe and outline.
  * The button itself is the skin lane's (`data-action="hint"` in the HUD's bottom bar); if the HUD
  * has none, `bindHintButton` adds a fallback so the feature is never missing.
  */
+
 import type { Action, Coord, GameState, Unit } from '../rules/types';
 import { HINT_WORDS, unitShort, WRIGHT_NAME } from './words';
+
+/**
+ * The Hint's plan as this module reads it: the shape `hintPlan` (controller/assist.ts) returns.
+ * Declared here because ui/ must not import the controller.
+ */
+export interface HintPlan {
+  kind: 'step' | 'safe' | 'helpless';
+  action: Action | null;
+  follow: Action | null;
+  risk: number;
+  after: number;
+  kills: number;
+}
 
 /** What the board shows for a hint: the wright to ring, the tiles to pulse, the selection. */
 export interface HintFocus {
@@ -16,18 +30,35 @@ export interface HintFocus {
   text: string;
   /** The wright to outline (null: End turn). */
   unit: string | null;
-  /** The tile to pulse: the move's end or the ability's target. Empty for End turn. */
+  /**
+   * The tiles to pulse, in order: the move's end (or the ability's target), then, after a move,
+   * the target of the ability it sets up. Empty for End turn.
+   */
   tiles: Coord[];
-  /** What the scene should select so the target lights: the wright and, for an ability, it. */
-  select: { unit: string; ability: string | null } | null;
+  /**
+   * What the scene should select so the step shows as it would by hand: the wright, the ability
+   * (for an ability step) and the action to arm, so its preview chip and ghost show at once and
+   * one more tap on the target does it. null: End turn.
+   */
+  select: { unit: string; ability: string | null; armed: Action | null } | null;
+  /** The plan's kind: a step to take, nothing threatened, or nothing that helps. */
+  kind: HintPlan['kind'];
 }
 
-/** The verb an ability takes in a hint ("Wren bolts the beetle"). */
+/** The verb each ability takes in a hint ("Wren zaps the beetle"): one name, one verb. */
 const VERB: Record<string, string> = {
-  bolt: 'bolts',
-  gust: 'gusts',
-  rime: 'freezes',
-  draft: 'pulls',
+  bolt: 'zap',
+  gust: 'push',
+  rime: 'freeze',
+  draft: 'pull',
+};
+
+/** The ability's one name (Bolt, Gust, Rime). */
+const ABILITY: Record<string, string> = {
+  bolt: 'Bolt',
+  gust: 'Gust',
+  rime: 'Rime',
+  draft: 'Draft',
 };
 
 const wrightName = (id: string): string =>
@@ -46,53 +77,110 @@ function nameOf(u: Unit): string {
   return `the ${n}`;
 }
 
-/**
- * Words and marks for a suggested action. null: nothing to suggest (not the player's turn).
- * `none` is the line when the bot has no suggestion at all.
- */
-export function describeHint(state: GameState, action: Action | null): HintFocus | null {
-  if (state.battle?.phase !== 'player') return null;
-  if (!action || action.type === 'endTurn') {
-    return {
-      text: HINT_WORDS.none,
-      unit: null,
-      tiles: [],
-      select: null,
-    };
-  }
-  if (action.type === 'move') {
-    const who = wrightName(action.unit);
-    return {
-      text: `Try: move ${who} to the pulsing tile.`,
-      unit: action.unit,
-      tiles: [{ x: action.x, y: action.y }],
-      select: { unit: action.unit, ability: null },
-    };
-  }
-  if (action.type === 'ability') {
-    const who = wrightName(action.unit);
-    const verb = VERB[action.ability] ?? 'uses';
-    const there = unitOn(state, action.x, action.y);
-    let what: string;
-    if (there && there.id !== action.unit) what = nameOf(there);
-    else if (action.ability === 'gust') what = 'that way';
-    else {
-      const t = state.battle.tiles[action.y * state.battle.width + action.x];
-      what = t?.kind === 'water' ? 'the water' : 'that tile';
+/** The Drowned nearest (x, y), for "the water by the beetle". */
+function nearestFoe(state: GameState, x: number, y: number): Unit | undefined {
+  let best: Unit | undefined;
+  let d = Number.POSITIVE_INFINITY;
+  for (const u of state.battle?.units ?? []) {
+    if (u.side !== 'drowned') continue;
+    const dx = Math.max(u.x - x, 0, x - (u.x + u.size - 1));
+    const dy = Math.max(u.y - y, 0, y - (u.y + u.size - 1));
+    if (dx + dy < d) {
+      d = dx + dy;
+      best = u;
     }
-    // Gust names its direction's first target when there is one; otherwise "that way".
+  }
+  return best;
+}
+
+/** What an ability is aimed at, in a few plain words: "the beetle", "the water by the beetle". */
+function targetWords(state: GameState, a: Extract<Action, { type: 'ability' }>): string {
+  const there = unitOn(state, a.x, a.y);
+  if (there && there.id !== a.unit) return nameOf(there);
+  const b = state.battle;
+  const t = b?.tiles[a.y * (b?.width ?? 0) + a.x];
+  const place = t?.kind === 'water' ? 'the water' : 'the lit tile';
+  const foe = nearestFoe(state, a.x, a.y);
+  return foe ? `${place} by ${nameOf(foe)}` : place;
+}
+
+/** "Bolt on the beetle": the step in the words the ability chips use. */
+function abilityWords(state: GameState, a: Extract<Action, { type: 'ability' }>): string {
+  return `${ABILITY[a.ability] ?? a.ability} on ${targetWords(state, a)}`;
+}
+
+/** "Bolt zaps in a straight line": the ability's one name with its verb, for the aim line. */
+export function abilityVerb(ability: string): string {
+  return VERB[ability] ?? 'use';
+}
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+
+/**
+ * What the step wins, in one short phrase so the line fits two lines on a phone: the houses it
+ * saves first, else the Drowned it kills. Empty when neither.
+ */
+function gains(plan: HintPlan): string {
+  const saved = plan.risk - plan.after;
+  if (saved > 0) return ` Saves ${plural(saved, 'a house', 'houses')}.`;
+  if (plan.kills > 0) return ` Kills ${plural(plan.kills, 'one', 'of them')}.`;
+  return '';
+}
+
+/**
+ * Words and marks for the Hint's plan (`hintPlan` in src/game/controller/assist.ts). null:
+ * nothing to show (not the player's turn). It never goes quiet while a house is threatened: a
+ * step names the wright, the tile or target and what it saves; with no step it says why.
+ */
+export function describeHint(state: GameState, plan: HintPlan | null): HintFocus | null {
+  if (state.battle?.phase !== 'player' || !plan) return null;
+  const a = plan.action;
+  if (plan.kind !== 'step' || !a || (a.type !== 'move' && a.type !== 'ability')) {
     const text =
-      action.ability === 'gust' && there && there.id !== action.unit
-        ? `Try: ${who} gusts toward ${what}.`
-        : `Try: ${who} ${verb} ${what}.`;
+      plan.kind === 'helpless'
+        ? `Nothing can stop ${plan.risk === 1 ? 'that hit' : 'those hits'} this turn. Tap End turn.`
+        : 'Every house is safe this turn. Tap End turn.';
+    return { text, unit: null, tiles: [], select: null, kind: plan.kind };
+  }
+  const who = wrightName(a.unit);
+  if (a.type === 'move') {
+    const then = plan.follow?.type === 'ability' ? plan.follow : null;
+    const next = then
+      ? `, then use ${ABILITY[then.ability] ?? then.ability} on ${targetWords(movedState(state, a), then)}`
+      : '';
     return {
-      text,
-      unit: action.unit,
-      tiles: [{ x: action.x, y: action.y }],
-      select: { unit: action.unit, ability: action.ability },
+      text: `Hint: move ${who} to the glow${next}.${gains(plan)}`,
+      unit: a.unit,
+      tiles: then
+        ? [
+            { x: a.x, y: a.y },
+            { x: then.x, y: then.y },
+          ]
+        : [{ x: a.x, y: a.y }],
+      select: { unit: a.unit, ability: null, armed: a },
+      kind: 'step',
     };
   }
-  return null;
+  return {
+    text: `Hint: ${who}'s ${abilityWords(state, a)}.${gains(plan)} Tap the glow.`,
+    unit: a.unit,
+    tiles: [{ x: a.x, y: a.y }],
+    select: { unit: a.unit, ability: a.ability, armed: a },
+    kind: 'step',
+  };
+}
+
+/** The state with `move`'s wright stood on its end tile, for naming what it then aims at. */
+function movedState(state: GameState, move: Extract<Action, { type: 'move' }>): GameState {
+  const b = state.battle;
+  if (!b) return state;
+  return {
+    ...state,
+    battle: {
+      ...b,
+      units: b.units.map((u) => (u.id === move.unit ? { ...u, x: move.x, y: move.y } : u)),
+    },
+  };
 }
 
 /** The selector the skin lane gives the Hint button. */

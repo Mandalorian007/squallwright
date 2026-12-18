@@ -21,9 +21,9 @@ import { type ContentPack, FIRST_MAP } from '../content';
 import { deployed, starsFor } from '../game/casual';
 import {
   discard,
+  hintPlan,
   restartTurn,
   resume,
-  suggest,
   turnTouched,
   undoStep,
   writeSave,
@@ -97,6 +97,7 @@ import {
   helpLine,
   highlightOf,
   NO_SELECTION,
+  nearestTarget,
   reachOf,
   reachWhy,
   resolveTap,
@@ -547,7 +548,7 @@ export function createBattleScene(
     // (an emulated hover, a synthetic click) does not turn the copy.
     const device = lastDevice === 'mouse' && !COARSE ? 'mouse' : 'touch';
     const L = legal();
-    const hint = opts.bot ? null : flowHint(s, L, sel, device, abilityName, wrightName);
+    const hint = opts.bot ? null : flowHint(s, L, sel, device, abilityName, wrightName, rangeOf);
     // Why the last tap did nothing, until the next thing happens.
     const note = missNote;
     missNote = null;
@@ -628,26 +629,31 @@ export function createBattleScene(
   function showForecast(s: GameState) {
     const live = s.battle?.phase === 'player' && !ended;
     // Who can still act, one definition for the headline, the cards and End turn (polish7).
-    ui.setActive?.(live ? canStillAct(legal()) : null);
-    render.setReady?.(live ? canStillAct(legal()) : null);
+    // refine2 #9: the cards, the glow and the coach line read one list (an acted wright is done).
+    ui.setActive?.(live ? canStillAct(legal(), s) : null);
+    render.setReady?.(live ? canStillAct(legal(), s) : null);
     hintButton?.setEnabled(live);
     ui.setForecast(live ? controller.forecast() : null);
   }
 
   // ---- the Hint (D-032, lane help) -------------------------------------------------------------
 
-  /** Outline the suggested next action: its wright, its tile or target, and a line to read. */
+  /**
+   * Show the Hint's plan (refine2, hint2): select its wright and ability and arm its action, so
+   * the preview chip (and a move's ghost) show at once and one tap on the glow does it; pulse
+   * the tile and, after a move, the target it sets up. With no step, say why and point at End turn.
+   */
   function showHint() {
     if (gameInputLocked() || state().battle?.phase !== 'player') return audio.cue('invalid');
     const t0 = now();
-    const focus = describeHint(state(), suggest(rules, state()));
+    const focus = describeHint(state(), hintPlan(rules, state()));
     if (!focus) return audio.cue('invalid');
     inspect(null);
     disarm();
     if (focus.select) {
-      // Select the wright (and the ability) so the target lights as it would by hand.
       const L = legal();
-      const next: Selection = { unit: focus.select.unit, ability: null, armed: null };
+      const armed = focus.select.armed ? (findLegal(L, focus.select.armed) ?? null) : null;
+      const next: Selection = { unit: focus.select.unit, ability: null, armed };
       if (
         focus.select.ability &&
         targetsOf(L, focus.select.unit, focus.select.ability as never).length > 0
@@ -660,6 +666,9 @@ export function createBattleScene(
     if (!focus.unit) ui.highlight?.('endTurn');
     missNote = focus.text;
     showHelp();
+    // An armed step holds the readout with its preview: the hint's line goes over it (as a
+    // refused tap's note does), so the words and the ghost show together.
+    if (sel.armed) ui.sayNote?.(focus.text);
     audio.cue('select');
     if (import.meta.env.DEV && now() - t0 > 50)
       console.warn(`[sw:hint] suggestion took ${Math.round(now() - t0)} ms`);
@@ -863,8 +872,21 @@ export function createBattleScene(
         : name.startsWith('The ')
           ? `the ${name.slice(4)}`
           : `the ${unitShort(u.def)}`;
+    // refine2 #2: flash the nearest tile that works (one that touches this Drowned first).
+    const L = legal();
+    const near = nearestTarget(L, sel.unit!, ability, tiles, (a) =>
+      u ? controller.preview(a).events.some((e) => 'unit' in e && e.unit === u.id) : false,
+    );
+    if (near) {
+      hintOn = true;
+      render.highlight?.([near], sel.unit);
+    }
     // A blocked line's reason is long enough on its own: it fits two lines at 360 px (polish11).
-    const next = why.includes(' in the way ') ? '' : ' Tap a marked tile, or Cancel.';
+    const next = why.includes(' in the way ')
+      ? ''
+      : near
+        ? ' Try the glowing tile.'
+        : ' Tap a lit tile, or Cancel.';
     return `${abilityName(ability)} can't reach ${what}: ${why}.${next}`;
   }
 
