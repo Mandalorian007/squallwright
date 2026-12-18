@@ -844,6 +844,15 @@ describe('HUD', () => {
     expect(q('.sw-turn')?.textContent).toMatch(/^Turn\s*\d+ · Boss$/);
   });
 
+  it('the final reads "Turn N · Final", like a boss fight (critic5 #13)', () => {
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    b.turnLimit = 0;
+    b.kind = 'final';
+    hud.sync(state);
+    expect(q('.sw-turn')?.textContent).toMatch(/^Turn\s*\d+ · Final$/);
+  });
+
   it('the restart button says Restart turn, never an old name (D-032)', () => {
     expect(root.innerHTML).not.toMatch(/Stillwater/);
     expect(root.querySelector('[aria-label^="Restart turn"]')).not.toBeNull();

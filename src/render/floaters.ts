@@ -46,8 +46,37 @@ export const POP_LIFE: Readonly<Record<PopKind, number>> = {
 
 /** Pops alive at once; past this the oldest is recycled. */
 const POOL = 24;
-/** Stacked pops at one spot step up this far, CSS px. */
-const STACK_PX = 26;
+/** Each pop's font size, CSS px (the CSS below): its box for the layout. */
+const FONT_PX: Readonly<Record<PopKind, number>> = {
+  dmg: 34,
+  hurt: 34,
+  heal: 30,
+  bump: 26,
+  sunk: 46,
+  combo: 50,
+  saved: 40,
+};
+/**
+ * final5: pops near each other never start on the same beat. One that would start within this
+ * long of another pop near it (seconds) waits until this long after that one, so a kill's "-1",
+ * BUMP!, SUNK! and SAVED! land one, two, three, four instead of all at once.
+ */
+export const POP_STAGGER = 0.12;
+/** Pops whose anchors are closer than this (board tiles) count as near, for the stagger. */
+const NEAR_TILES = 2.5;
+/** The longest a pop waits for a clear spot before it shows anyway, seconds. */
+const MAX_WAIT = 0.45;
+/** How far over its anchor a pop may stand on a stack before it tries beside it, CSS px. */
+const MAX_CLIMB = 130;
+/** Clear space between two placed pops, CSS px. */
+const POP_GAP = 6;
+/** A pop's box stays this far inside the layer's sides and bottom, CSS px. */
+const EDGE_PAD = 6;
+/**
+ * A pop's top stays below this, CSS px from the layer's top: the HUD's top bar plus the rise its
+ * animation still has to make, so a stack never climbs off the board into the corner.
+ */
+const TOP_PAD = 110;
 
 const STYLE_ID = 'sw-juice-styles';
 const C = JUICE_COLORS;
@@ -162,9 +191,35 @@ const SHAKE_OPTS: KeyframeAnimationOptions = { duration: 240, easing: 'ease-out'
 const SHAKE_SMALL_OPTS: KeyframeAnimationOptions = { duration: 160, easing: 'ease-out' };
 
 const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved']);
-/** Two slam stamps closer than this (px, centre to centre) stack instead (polish5). */
-const SLAM_W = 150;
-const SLAM_H = 50;
+
+/** [offset, rise px] along RISE and SLAM (their translateY, up as positive), for the layout. */
+const RISE_PX: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0.16, 10],
+  [0.3, 16],
+  [0.72, 34],
+  [1, 46],
+];
+const SLAM_PX: readonly (readonly [number, number])[] = [
+  [0, 14],
+  [0.24, 14],
+  [0.34, 18],
+  [0.8, 30],
+  [1, 40],
+];
+
+/** How far a pop's word has risen over its anchor `t` seconds into its animation, CSS px. */
+export function riseAt(kind: PopKind, t: number, reduced = false): number {
+  if (reduced) return 0;
+  const k = SLAMS.has(kind) ? SLAM_PX : RISE_PX;
+  const f = Math.min(1, Math.max(0, t / POP_LIFE[kind]));
+  for (let i = 1; i < k.length; i++) {
+    const [o1, v1] = k[i]!;
+    const [o0, v0] = k[i - 1]!;
+    if (f <= o1) return v0 + ((v1 - v0) * (f - o0)) / (o1 - o0);
+  }
+  return k[k.length - 1]![1];
+}
 const OPTS = {} as Record<PopKind, KeyframeAnimationOptions>;
 for (const k of Object.keys(POP_LIFE) as PopKind[]) {
   OPTS[k] = { duration: POP_LIFE[k] * 1000, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' };
@@ -183,10 +238,29 @@ interface Pop {
   x: number;
   y: number;
   h: number;
-  lift: number;
+  /** Placed: `ox`, `oy` (CSS px off its anchor) were chosen on its first frame on screen. */
+  placed: boolean;
+  /** It has waited MAX_WAIT for a clear spot: it takes the best one there is. */
+  late: boolean;
+  ox: number;
+  oy: number;
+  /** Its box, CSS px: centred on `px`, standing on `py`. */
+  bw: number;
+  bh: number;
   px: number;
   py: number;
   anim: Animation | null;
+}
+
+/** A pop's box size, CSS px, from its word and kind (the display face is about half an em wide). */
+export function popBox(kind: PopKind, word: string): { w: number; h: number } {
+  const fs = FONT_PX[kind];
+  const stroke = SLAMS.has(kind) ? 4 : 3;
+  // Slams also stand tilted (-4 deg): a little more height.
+  return {
+    w: Math.ceil(word.length * fs * 0.52 + stroke * 2 + 4),
+    h: Math.ceil(fs + stroke * 2 + (SLAMS.has(kind) ? 6 : 0)),
+  };
 }
 
 /** The live layer: the module-level `ribbon()` and `shakeScreen()` speak to it. */
@@ -218,12 +292,10 @@ export class Floaters {
     live = this;
   }
 
-  /** Screen spots (x, y pairs) of the slams placed so far this frame. */
-  private readonly slamAt: number[] = [];
-
   /**
    * Pop `word` over board tile (x, y), `h` world units above the ground, after `delay` seconds.
-   * Pops that start at the same spot together stack upward.
+   * A pop near another that would start on the same beat waits `POP_STAGGER` after it, and each
+   * pop is placed clear of those on screen (final5).
    */
   pop(kind: PopKind, word: string, x: number, y: number, h = 1, delay = 0): void {
     let p: Pop | null = null;
@@ -241,16 +313,19 @@ export class Floaters {
         this.pops.push(p);
       } else p = this.recycle(oldest!);
     }
-    // Stack over pops that start at this spot within a beat of this one.
-    let lift = 0;
-    for (const q of this.pops) {
-      if (q === p || !q.active) continue;
-      if (
-        Math.abs(q.x - x) < 0.5 &&
-        Math.abs(q.y - y) < 0.5 &&
-        Math.abs(q.delay - q.age - delay) < 0.35
-      )
-        lift = Math.max(lift, q.lift + STACK_PX);
+    // final5: never on the same beat as a pop near it; each one waits its turn.
+    for (let tries = 0; tries < POOL; tries++) {
+      let moved = false;
+      for (const q of this.pops) {
+        if (q === p || !q.active) continue;
+        if (Math.abs(q.x - x) >= NEAR_TILES || Math.abs(q.y - y) >= NEAR_TILES) continue;
+        const qAt = q.delay - q.age;
+        if (Math.abs(qAt - delay) < POP_STAGGER - 1e-6) {
+          delay = qAt + POP_STAGGER;
+          moved = true;
+        }
+      }
+      if (!moved) break;
     }
     p.kind = kind;
     p.word = word;
@@ -261,7 +336,7 @@ export class Floaters {
     p.x = x;
     p.y = y;
     p.h = h;
-    p.lift = lift;
+    p.placed = false;
   }
 
   /** Steps the pops' clocks: starts pops whose delay ran out, retires finished ones. */
@@ -271,16 +346,23 @@ export class Floaters {
       if (!p.active) continue;
       p.age += dt;
       if (!p.started && p.age >= p.delay) this.start(p);
+      // final5: a pop with no clear spot yet waits (its life starts once it is placed).
+      if (p.started && !p.placed) {
+        if (p.age - p.delay < MAX_WAIT) continue;
+        p.late = true; // frame() places it anyway
+        continue;
+      }
       if (p.started && p.age - p.delay >= POP_LIFE[p.kind]) this.recycle(p);
     }
   }
 
-  /** Once a frame, after the camera: move started pops to their anchors. */
+  /**
+   * Once a frame, after the camera: move started pops to their anchors. A pop's first frame on
+   * screen places it (final5): over its anchor if that is clear, else stepped up over the pops
+   * already there, else to the side when the stack would climb under the HUD; and always inside the
+   * layer. The offset holds for its life, so a pop never jumps when another one goes.
+   */
   frame(): void {
-    // Polish5 (critic4 #8): the big stamps (SUNK!, SAVED!, combo) on near tiles must not land on
-    // each other at a win. Each slam steps up over any slam placed before it this frame.
-    const slam = this.slamAt;
-    slam.length = 0;
     for (let i = 0; i < this.pops.length; i++) {
       const p = this.pops[i]!;
       if (!p.active || !p.started) continue;
@@ -288,24 +370,108 @@ export class Floaters {
         if (!p.el.hidden) p.el.hidden = true;
         continue;
       }
+      if (!p.placed && !this.place(p, this.scr.px, this.scr.py)) continue;
       if (p.el.hidden) p.el.hidden = false;
-      const px = Math.round(this.scr.px);
-      let py = Math.round(this.scr.py - p.lift);
-      if (SLAMS.has(p.kind)) {
-        for (let tries = 0; tries < 6; tries++) {
-          let hit = false;
-          for (let k = 0; k + 1 < slam.length; k += 2) {
-            if (Math.abs(slam[k]! - px) < SLAM_W && Math.abs(slam[k + 1]! - py) < SLAM_H) {
-              py = slam[k + 1]! - SLAM_H;
-              hit = true;
-            }
-          }
-          if (!hit) break;
-        }
-        slam.push(px, py);
-      }
+      const px = Math.round(this.clampX(this.scr.px + p.ox, p.bw));
+      const py = Math.round(this.clampY(this.scr.py + p.oy, p.bh));
       if (px !== p.px || py !== p.py) this.move(p, px, py);
     }
+  }
+
+  /** The layer's size, CSS px, read when a pop is placed (0 before layout: no clamp). */
+  private hostW = 0;
+  private hostH = 0;
+
+  private clampX(px: number, w: number): number {
+    const W = this.hostW;
+    if (W <= 0) return px;
+    const lo = w / 2 + EDGE_PAD;
+    const hi = W - w / 2 - EDGE_PAD;
+    return lo > hi ? W / 2 : Math.min(hi, Math.max(lo, px));
+  }
+
+  private clampY(py: number, h: number): number {
+    const H = this.hostH;
+    if (H <= 0) return py;
+    const lo = Math.min(TOP_PAD, H / 3) + h;
+    const hi = H - EDGE_PAD;
+    return lo > hi ? hi : Math.min(hi, Math.max(lo, py));
+  }
+
+  /**
+   * How much a box at (px, py) of `w`×`h` (centred on px, standing on py) overlaps the placed pops
+   * (`p` itself aside), in px². An older pop has risen since it was placed: its box reaches up that
+   * much further (less what the fresh pop's own start rises, `own`).
+   */
+  private overlap(p: Pop, px: number, py: number, w: number, h: number, own: number): number {
+    let sum = 0;
+    for (const q of this.pops) {
+      if (q === p || !q.active || !q.placed || q.el.hidden || Number.isNaN(q.px)) continue;
+      const up = Math.max(0, riseAt(q.kind, q.age - q.delay, this.reduced) - own);
+      const ox = (q.bw + w) / 2 + POP_GAP - Math.abs(q.px - px);
+      if (ox <= 0) continue;
+      const oy = Math.min(py, q.py) - Math.max(py - h, q.py - q.bh - up) + POP_GAP;
+      if (oy <= 0) continue;
+      sum += ox * oy;
+    }
+    return sum;
+  }
+
+  /** Candidate spots off a pop's anchor, best first: [dx in widths, dy in heights (up < 0)]. */
+  private static readonly SPOTS: readonly (readonly [number, number])[] = (() => {
+    const out: [number, number][] = [];
+    for (const i of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8])
+      for (const j of [0, -1, -2, -3, -4, 1]) out.push([i, j]);
+    // Up is cheap (the words rise anyway), down costs more (it covers the unit), sideways between.
+    const cost = ([i, j]: [number, number]) => Math.abs(i) * 1.6 + (j < 0 ? -j : j * 2.5);
+    return out.sort((a, b) => cost(a) - cost(b));
+  })();
+
+  /**
+   * Choose a fresh pop's offset off its anchor (ax, ay): the nearest spot clear of every pop on
+   * screen (over the anchor, stacked over it, half a word beside it), inside the layer and under
+   * the HUD. False when none is clear: it waits a frame (update), up to MAX_WAIT, then takes the
+   * nearest clear spot further out, else the one it overlaps least. Its animation starts once it is placed.
+   */
+  private place(p: Pop, ax: number, ay: number): boolean {
+    this.hostW = this.host.clientWidth;
+    this.hostH = this.host.clientHeight;
+    const { bw: w, bh: h } = p;
+    const own = riseAt(p.kind, 0, this.reduced);
+    // A pop that waited for room still keeps the beat: never two near pops on the same frame.
+    for (const q of this.pops) {
+      if (q === p || !q.active || !q.placed || q.age - q.delay >= POP_STAGGER - 1e-6) continue;
+      if (Math.abs(q.x - p.x) < NEAR_TILES && Math.abs(q.y - p.y) < NEAR_TILES) return false;
+    }
+    const late = p.late;
+    let bx = ax;
+    let by = ay;
+    let least = Number.POSITIVE_INFINITY;
+    for (const [i, j] of Floaters.SPOTS) {
+      // On time, only the spots near its anchor (over it, or half a word aside, up to two high):
+      // a pop would rather wait a beat for its own spot than land far from its unit.
+      if (!late && (Math.abs(i) > 0.6 || j < -2 || j > 0)) continue;
+      const x = this.clampX(ax + i * w, w);
+      const y = this.clampY(ay + j * (h + POP_GAP), h);
+      if (ay - y > MAX_CLIMB) continue;
+      const o = this.overlap(p, x, y, w, h, own);
+      if (o < least) {
+        least = o;
+        bx = x;
+        by = y;
+        if (o === 0) break;
+      }
+    }
+    if (least > 0 && !late) return false;
+    p.placed = true;
+    p.delay = p.age; // its life starts now
+    p.ox = bx - ax;
+    p.oy = by - ay;
+    if (typeof p.text.animate === 'function') {
+      const frames = this.reduced ? CALM : SLAMS.has(p.kind) ? SLAM : RISE;
+      p.anim = p.text.animate(frames, OPTS[p.kind]);
+    }
+    return true;
   }
 
   /** Drop every pop (a sync or a rewind). */
@@ -366,13 +532,14 @@ export class Floaters {
     p.started = true;
     p.el.dataset.k = p.kind;
     p.text.textContent = p.word;
+    const box = popBox(p.kind, p.word);
+    p.bw = box.w;
+    p.bh = box.h;
+    p.placed = false;
+    p.late = false;
     p.px = Number.NaN;
     p.py = Number.NaN;
-    p.el.hidden = true; // shown by frame() once placed
-    if (typeof p.text.animate === 'function') {
-      const frames = this.reduced ? CALM : SLAMS.has(p.kind) ? SLAM : RISE;
-      p.anim = p.text.animate(frames, OPTS[p.kind]);
-    }
+    p.el.hidden = true; // shown, and animated, by frame() once placed
   }
 
   private recycle(p: Pop): Pop {
@@ -417,7 +584,12 @@ export class Floaters {
       x: 0,
       y: 0,
       h: 0,
-      lift: 0,
+      placed: false,
+      late: false,
+      ox: 0,
+      oy: 0,
+      bw: 0,
+      bh: 0,
       px: Number.NaN,
       py: Number.NaN,
       anim: null,

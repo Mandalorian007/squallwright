@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SwCtx } from '../game/engine';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameState } from '../rules/types';
-import { bindHintButton } from './hint';
+import { bindHintButton, describeHint } from './hint';
 import { createHud } from './hud';
 import { battleOf } from './testing';
 
@@ -81,5 +81,36 @@ describe('the Hint button binding', () => {
     expect(fire).toHaveBeenCalledTimes(1);
     bound.dispose();
     expect(host.querySelector('.sw-hint-fallback')).toBeNull();
+  });
+});
+
+describe('the Hint words (critic5)', () => {
+  const state: GameState = {
+    version: 1,
+    run: null,
+    battle: battleOf(SITUATIONS[4] as (typeof SITUATIONS)[number]),
+  };
+  const none = { action: null, follow: null, after: 0, kills: 0 } as const;
+
+  it('names an unused hero when it says End turn (#10)', () => {
+    const f = describeHint(state, { ...none, kind: 'helpless', risk: 1, idle: ['osric'] });
+    expect(f?.text).toBe(
+      'Nothing can stop that hit this turn. Osric has nothing useful to do this turn, so tap End turn.',
+    );
+    const g = describeHint(state, { ...none, kind: 'safe', risk: 0, idle: [] });
+    expect(g?.text).toBe('Every house is safe. Tap End turn.');
+  });
+
+  it('an armed step says Tap Confirm, not Tap the glow (#9)', () => {
+    const a = state.battle!;
+    const w = a.units.find((u) => u.side === 'wright')!;
+    const f = describeHint(state, {
+      ...none,
+      kind: 'step',
+      risk: 0,
+      action: { type: 'move', unit: w.id, x: w.x, y: w.y },
+    });
+    expect(f?.text).toMatch(/Tap Confirm\./);
+    expect(f?.text).not.toMatch(/glow/);
   });
 });

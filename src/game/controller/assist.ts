@@ -160,6 +160,11 @@ export interface HintPlan {
   part?: 1 | 2;
   /** A free step closer to the Drowned, when nothing can be hit this turn and nothing threatens. */
   approach?: boolean;
+  /**
+   * critic5 #10: on `safe` and `helpless`, the heroes who could still act but have nothing that
+   * helps, so the Hint can name them rather than leave "End turn" looking like a mistake.
+   */
+  idle?: string[];
 }
 
 /** Houses the coming Drowned turn hits if the turn ended in `state` (0 once the battle is over). */
@@ -756,5 +761,6 @@ export function hintPlan(
     risk,
     after: risk,
     kills: 0,
+    idle: [...base.free],
   };
 }

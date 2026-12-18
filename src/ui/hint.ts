@@ -45,6 +45,8 @@ export interface HintPlan {
   part?: 1 | 2;
   /** A free step closer to the Drowned (nothing can be hit this turn, nothing threatens). */
   approach?: boolean;
+  /** critic5 #10: on safe/helpless, the heroes who could still act but have nothing useful. */
+  idle?: readonly string[];
 }
 
 /** What the board shows for a hint: the wright to ring, the tiles to pulse, the selection. */
@@ -200,21 +202,36 @@ export function costWords(plan: Pick<HintPlan, 'cost'>): string {
  * nothing to show (not the player's turn). It never goes quiet while a house is threatened: a
  * step names the wright, the tile or target and what it saves; with no step it says why.
  */
-export function describeHint(state: GameState, plan: HintPlan | null): HintFocus | null {
+export function describeHint(
+  state: GameState,
+  plan: HintPlan | null,
+  /**
+   * critic5 #9: a touch player sees a Confirm button for the armed step; a mouse taps the tile.
+   * The tap goes before the gains, so a clipped readout still says what to do.
+   */
+  confirm = true,
+): HintFocus | null {
   if (state.battle?.phase !== 'player' || !plan) return null;
+  const go = confirm ? ' Tap Confirm.' : ' Click the marked tile.';
   const a = plan.action;
   if (plan.kind !== 'step' || !a || (a.type !== 'move' && a.type !== 'ability')) {
     // The Hint offers any hit that costs at most 1 health first, so say why no hero acts (critic4 #21).
+    // critic5 #10: name the heroes still standing by, so ending with them unused reads as a choice.
+    const idle = (plan.idle ?? []).map(wrightName);
+    const names = idle.length > 1 ? `${idle.slice(0, -1).join(', ')} and ${idle.at(-1)}` : idle[0];
+    const why = names
+      ? ` ${names} ${idle.length > 1 ? 'have' : 'has'} nothing useful to do this turn, so tap End turn.`
+      : ' Tap End turn.';
     const text =
       plan.kind === 'helpless'
-        ? `Nothing can stop ${plan.risk === 1 ? 'that hit' : 'those hits'}, and no hero has a safe hit. Tap End turn.`
-        : 'Every house is safe, and no hero has a safe hit. Tap End turn.';
+        ? `Nothing can stop ${plan.risk === 1 ? 'that hit' : 'those hits'} this turn.${why}`
+        : `Every house is safe.${why}`;
     return { text, unit: null, tiles: [], select: null, kind: plan.kind };
   }
   const who = wrightName(a.unit);
   if (a.type === 'move' && plan.approach) {
     return {
-      text: `Hint: nothing is in reach yet. Move ${who} to the glow to close in.`,
+      text: `Hint: nothing is in reach yet. Move ${who} to the arrow to close in.${go}`,
       unit: a.unit,
       tiles: [{ x: a.x, y: a.y }],
       select: { unit: a.unit, ability: null, armed: a },
@@ -227,7 +244,7 @@ export function describeHint(state: GameState, plan: HintPlan | null): HintFocus
       ? `, then use ${ABILITY[then.ability] ?? then.ability} on ${targetWords(movedState(state, a), then)}`
       : '';
     return {
-      text: `Hint: move ${who} to the glow${next}.${gains(plan)}${costWords(plan)}`,
+      text: `Hint: move ${who} to the arrow${next}.${go}${gains(plan)}${costWords(plan)}`,
       unit: a.unit,
       tiles: then
         ? [
@@ -240,7 +257,7 @@ export function describeHint(state: GameState, plan: HintPlan | null): HintFocus
     };
   }
   return {
-    text: `${plan.part === 2 ? 'Step 2' : 'Hint'}: ${who}'s ${abilityWords(state, a)}.${gains(plan)}${costWords(plan)} Tap the glow.`,
+    text: `${plan.part === 2 ? 'Step 2' : 'Hint'}: ${who}'s ${abilityWords(state, a)}.${go}${gains(plan)}${costWords(plan)}`,
     unit: a.unit,
     tiles: [{ x: a.x, y: a.y }],
     select: { unit: a.unit, ability: a.ability, armed: a },
