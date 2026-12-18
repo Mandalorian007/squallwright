@@ -131,6 +131,7 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     almanac: { deck: buildDeck(deckList, rng.deck), discard: [], current: null, wideNext: false },
     upgrades: setup.upgrades.slice(),
     rewindsLeft: 1,
+    turnActions: [],
     turnStart: null,
     seq: 0,
     lastAbilitySeq: -1,
@@ -228,6 +229,7 @@ function beginTurn(ctx: Ctx): void {
   }
   s.lastAbilitySeq = -1;
   s.phase = 'player';
+  s.turnActions = [];
   s.turnStart = snapshotOf(s);
 }
 
@@ -322,18 +324,32 @@ export function moveDests(ctx: Ctx, w: Unit): WrightDest[] {
   return out.sort((a, b) => a.at.y - b.at.y || a.at.x - b.at.x);
 }
 
-const canMove = (w: Unit): boolean => !w.moved && !w.acted && !w.frozen;
+// Casual (D-032): one move and one ability per wright per turn, in either order.
+const canMove = (w: Unit): boolean => !w.moved && !w.frozen;
 const canAct = (w: Unit): boolean => !w.acted && !w.frozen;
 
-function canUndo(ctx: Ctx, w: Unit): boolean {
+/** `undoMove`: the wright's move, if no ability has resolved since and its old tile is free. */
+function canUndoMove(ctx: Ctx, w: Unit): boolean {
   const s = ctx.s;
-  if (!w.moved || w.acted || !w.moveFrom) return false;
+  if (!w.moved || !w.moveFrom) return false;
   if (w.moveSeq <= s.lastAbilitySeq) return false;
   return unitAt(s, w.moveFrom.x, w.moveFrom.y) === null;
 }
 
-const canRewind = (s: BattleState): boolean =>
-  s.phase === 'player' && s.rewindsLeft > 0 && s.turnStart !== null && s.seq > s.turnStart.seq;
+/**
+ * Casual (D-032): is there a player action this turn to take back? True in the player phase once
+ * a move, undoMove or ability has been applied since the turn began. `undo` steps back one action;
+ * `rewind` (restart turn) goes back to the turn's start. Both are unlimited.
+ */
+export const canUndoBattle = (s: BattleState): boolean =>
+  s.phase === 'player' && s.turnStart !== null && (s.turnActions?.length ?? 0) > 0;
+
+const canRewind = canUndoBattle;
+
+/** Record a player action of this turn for `undo`. */
+function record(s: BattleState, action: Action): void {
+  if (s.phase === 'player') s.turnActions = [...(s.turnActions ?? []), action];
+}
 
 const ABILITY_ORDER: AbilityId[] = ['bolt', 'gust', 'draft', 'rime'];
 
@@ -360,7 +376,7 @@ export function applyBattleAction(
   const s = ctx.s;
   // Every battle action advances seq (rewind sets its own; endTurn counts itself), so the
   // controller's caches keyed by seq never go stale.
-  if (action.type !== 'rewind' && action.type !== 'endTurn') s.seq++;
+  if (action.type !== 'rewind' && action.type !== 'undo' && action.type !== 'endTurn') s.seq++;
   try {
     switch (action.type) {
       case 'deploy': {
@@ -400,12 +416,13 @@ export function applyBattleAction(
         w.x = action.x;
         w.y = action.y;
         ctx.ev.push({ type: 'move', unit: w.id, path: dest.path });
+        record(s, action);
         break;
       }
       case 'undoMove': {
         if (s.phase !== 'player') throw illegal(action, 'not your turn');
         const w = wrightOf(ctx, action, action.unit);
-        if (!canUndo(ctx, w)) throw illegal(action, 'this move cannot be undone');
+        if (!canUndoMove(ctx, w)) throw illegal(action, 'this move cannot be undone');
         const from = { x: w.x, y: w.y };
         const to = w.moveFrom!;
         w.x = to.x;
@@ -414,6 +431,7 @@ export function applyBattleAction(
         w.moveFrom = null;
         w.moveSeq = -1;
         ctx.ev.push({ type: 'undoMove', unit: w.id, from, to: { x: to.x, y: to.y } });
+        record(s, action);
         break;
       }
       case 'ability': {
@@ -425,6 +443,7 @@ export function applyBattleAction(
         if (!t) throw illegal(action, 'not a legal target');
         s.lastAbilitySeq = s.seq;
         w.acted = true;
+        record(s, action);
         resolveAbility(ctx, w, action.ability, t);
         checkWin(ctx);
         break;
@@ -438,10 +457,28 @@ export function applyBattleAction(
         if (!canRewind(s)) throw illegal(action, 'nothing to rewind');
         const snap = s.turnStart!;
         const restored = fromSnapshot(snap, snap);
-        restored.rewindsLeft = 0;
         restored.seq = s.seq + 1;
         ctx.s = restored;
-        ctx.ev.push({ type: 'rewind', rewindsLeft: 0 });
+        ctx.ev.push({ type: 'rewind', rewindsLeft: restored.rewindsLeft });
+        break;
+      }
+      case 'undo': {
+        // Step back one action: the turn's start, then every action but the last, replayed. The
+        // rules are deterministic, so this is exactly the state before that action.
+        if (!canUndoBattle(s)) throw illegal(action, 'nothing to undo');
+        const snap = s.turnStart!;
+        const actions = s.turnActions ?? [];
+        let restored = fromSnapshot(snap, snap);
+        for (let i = 0; i < actions.length - 1; i++) {
+          restored = applyBattleAction(c, restored, actions[i]!).state;
+        }
+        restored.seq = s.seq + 1;
+        ctx.s = restored;
+        ctx.ev.push({
+          type: 'rewind',
+          rewindsLeft: restored.rewindsLeft,
+          undone: actions[actions.length - 1]!,
+        });
         break;
       }
       default:
@@ -506,11 +543,113 @@ export function legalBattleActions(c: Content, s: BattleState): Action[] {
         }
       }
     }
-    if (canUndo(ctx, w)) out.push({ type: 'undoMove', unit: id });
+    if (canUndoMove(ctx, w)) out.push({ type: 'undoMove', unit: id });
   }
+  if (canUndoBattle(s)) out.push({ type: 'undo' });
   if (canRewind(s)) out.push({ type: 'rewind' });
   out.push({ type: 'endTurn' });
   return out;
 }
 
 export { blankCard };
+
+// ---------------------------------------------------------------------------------------------
+// Auto-deploy (casual, D-032)
+// ---------------------------------------------------------------------------------------------
+
+const manhattan = (ax: number, ay: number, bx: number, by: number): number =>
+  Math.abs(ax - bx) + Math.abs(ay - by);
+
+/** Distance from a tile to the nearest footprint tile of `u`. */
+function distToUnit(u: Unit, x: number, y: number): number {
+  const dx = Math.max(u.x - x, 0, x - (u.x + u.size - 1));
+  const dy = Math.max(u.y - y, 0, y - (u.y + u.size - 1));
+  return dx + dy;
+}
+
+/**
+ * The deploy tiles auto-deploy gives Wren, Osric and Hesper, in that order. Deterministic, and it
+ * reads only the state. Each wright in turn takes the best free deploy tile: about three tiles
+ * from the nearest Drowned (one walk from acting on it, never next to it), near the houses, not
+ * crowding a wright already placed and not covering the same Drowned. Ties go to reading order.
+ */
+export function autoDeployTiles(s: BattleState): Coord[] {
+  const drowned = s.units.filter((u) => u.side === 'drowned');
+  const houses: Coord[] = [];
+  for (let y = 0; y < s.height; y++)
+    for (let x = 0; x < s.width; x++) if (tileAt(s, x, y).kind === 'house') houses.push({ x, y });
+  const tiles = s.deploy
+    .filter((p) => {
+      const o = unitAt(s, p.x, p.y);
+      return !o || o.side === 'wright';
+    })
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+  const nearest = (p: Coord): { d: number; id: string | null } => {
+    let d = Number.POSITIVE_INFINITY;
+    let id: string | null = null;
+    for (const u of drowned) {
+      const k = distToUnit(u, p.x, p.y);
+      if (k < d) {
+        d = k;
+        id = u.id;
+      }
+    }
+    return { d, id };
+  };
+  const placed: { at: Coord; covers: string | null }[] = [];
+  for (let n = 0; n < WRIGHT_IDS.length; n++) {
+    let best: Coord | null = null;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    let bestCovers: string | null = null;
+    for (const p of tiles) {
+      if (placed.some((q) => q.at.x === p.x && q.at.y === p.y)) continue;
+      const near = nearest(p);
+      let score = 0;
+      if (near.id !== null) score -= near.d <= 1 ? 8 : 2 * Math.abs(near.d - 3);
+      let house = Number.POSITIVE_INFINITY;
+      for (const h of houses) house = Math.min(house, manhattan(h.x, h.y, p.x, p.y));
+      if (Number.isFinite(house)) score -= 0.25 * house;
+      for (const q of placed) {
+        if (manhattan(q.at.x, q.at.y, p.x, p.y) <= 1) score -= 1.5;
+        if (near.id !== null && q.covers === near.id) score -= 2;
+      }
+      if (score > bestScore) {
+        best = p;
+        bestScore = score;
+        bestCovers = near.id;
+      }
+    }
+    if (!best) break;
+    placed.push({ at: best, covers: bestCovers });
+  }
+  return placed.map((q) => q.at);
+}
+
+/**
+ * The actions that auto-deploy a battle in its deploy phase: the `deploy` swaps that put the
+ * wrights on `autoDeployTiles`, then `confirmDeploy`. Empty outside the deploy phase. Apply them
+ * in order through `applyAction` to keep the events (battleStart, the first telegraph).
+ */
+export function autoDeployActions(s: BattleState): Action[] {
+  if (s.phase !== 'deploy') return [];
+  const targets = autoDeployTiles(s);
+  const pos = new Map<string, Coord>();
+  for (const id of WRIGHT_IDS) {
+    const w = unitById(s, id);
+    if (w) pos.set(id, { x: w.x, y: w.y });
+  }
+  const out: Action[] = [];
+  WRIGHT_IDS.forEach((id, i) => {
+    const t = targets[i];
+    const at = pos.get(id);
+    if (!t || !at || (at.x === t.x && at.y === t.y)) return;
+    // A deploy onto another wright's tile swaps the two (R-10.1).
+    for (const [other, p] of pos) {
+      if (other !== id && p.x === t.x && p.y === t.y) pos.set(other, { x: at.x, y: at.y });
+    }
+    pos.set(id, { x: t.x, y: t.y });
+    out.push({ type: 'deploy', unit: id, x: t.x, y: t.y });
+  });
+  out.push({ type: 'confirmDeploy' });
+  return out;
+}
