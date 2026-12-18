@@ -107,6 +107,30 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(card()).toBeNull();
   });
 
+  it('shows at most one card per player turn, the rest on later turns', () => {
+    const a = createIntros({ doc: document, store: store() });
+    const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const onTurn = (turn: number) => {
+      const s = board('beetle', 'spitter', 'shellback');
+      (s.battle as unknown as { turn: number }).turn = turn;
+      return s;
+    };
+    a.check(onTurn(2));
+    expect(card()?.dataset.kind).toBe('beetle');
+    card()!.click();
+    // More settles on the same turn bring nothing.
+    a.check(onTurn(2));
+    a.check(onTurn(2));
+    expect(card()).toBeNull();
+    a.check(onTurn(3));
+    expect(card()?.dataset.kind).toBe('spitter');
+    card()!.click();
+    a.check(onTurn(3));
+    expect(card()).toBeNull();
+    expect(a.pending()).toEqual(['shellback']);
+    a.dispose();
+  });
+
   it('a queued card never shown stays due for the next battle', () => {
     const st = store();
     const a = createIntros({ doc: document, store: st });

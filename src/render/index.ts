@@ -412,6 +412,20 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.toScreen(space.wx(x) + ox, (t ? topOf(t.kind) : 0) + h, space.wz(y) + oz, badgeAt);
     return badgeAt;
   };
+  /**
+   * Integrate refine3: the screen centre of each threat diamond this frame, so a neighbour's plate
+   * under one drops its name tag (sea-wall: a diamond sat on Osric's name).
+   */
+  const diamondXY: number[] = [];
+  const diamondBoxes = (): readonly number[] => {
+    diamondXY.length = 0;
+    for (const b of overlays.badgesOut) {
+      if (b.kind !== 'threat') continue;
+      const p = badgeProject(b.x, b.y, b.lift ?? 0.05, b.ox ?? 0, b.oz ?? 0);
+      diamondXY.push(p.px, p.py);
+    }
+    return diamondXY;
+  };
   /** D-032: wrights that have done everything this turn show a touch dimmer. */
   let spent: ReadonlySet<string> = new Set();
   const SPENT_ALPHA = 0.72;
@@ -1071,6 +1085,7 @@ export function createRender(ctx: SwCtx): BoardView {
         lightUnits();
         if (see < 0.5) units.render(frame);
         health.threatened = overlays.threatUnits;
+        health.diamonds = diamondBoxes();
         health.frame(model.units, plateRect, see >= 0.5);
         juice.frame();
         boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5);

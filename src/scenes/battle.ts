@@ -819,7 +819,7 @@ export function createBattleScene(
    * teaches holds them until its cues are done (refine2: a card over the first cues buried the
    * lesson), then shows them there, so a kind is introduced the first time it is on the board
    * (critic2: the beetle card came one battle late). Turn 3 with the line free also counts, for a
-   * cue whose moment never comes. One card per settle, never two at once (intros.check).
+   * cue whose moment never comes. One card per player turn, never two at once (intros.check).
    */
   function checkIntros(s: GameState) {
     if (taught && tutorial && !tutorial.taught && (cue || (s.battle?.turn ?? 0) < 3)) return;

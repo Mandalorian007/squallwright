@@ -242,4 +242,21 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     expect(name('osric').hidden).toBe(true);
     expect(name('hesper').dataset.t).toBe('Hesper');
   });
+
+  it("drops a picked wright's name when a neighbour's threat diamond sits over it", () => {
+    const { h } = layer({ px: 100, py: 80 });
+    const units = [wright('osric')];
+    h.picked = 'osric';
+    const name = () => h.host.querySelector<HTMLElement>('.sw-hp[data-unit="osric"] .sw-hp__name')!;
+    h.frame(units, RECT, false);
+    expect(name().hidden).toBe(false);
+    // A diamond centred just over the tag (the tag sits on the anchor, a few px above the head).
+    h.diamonds = [110, 66];
+    h.frame(units, RECT, false);
+    expect(name().hidden).toBe(true);
+    // One well clear leaves the name.
+    h.diamonds = [300, 66];
+    h.frame(units, RECT, false);
+    expect(name().hidden).toBe(false);
+  });
 });

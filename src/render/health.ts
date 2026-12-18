@@ -269,6 +269,23 @@ export class HealthPips {
    */
   threatened: ReadonlySet<UnitId> | null = null;
   targetTiles: readonly { x: number; y: number }[] | null = null;
+  /** Screen centres (x, y pairs) of this frame's threat diamonds: a plate under one drops its tag. */
+  diamonds: readonly number[] | null = null;
+
+  /** A threat diamond's box (26 px, overlays-dom) overlaps a name tag over this anchor. */
+  private underDiamond(ax: number, ay: number): boolean {
+    const d = this.diamonds;
+    if (!d) return false;
+    for (let i = 0; i + 1 < d.length; i += 2) {
+      // The name tag is about 56 by 20 px, over a 16 px pip row that ends at the anchor; the
+      // diamond is 26 px round its centre.
+      const dy = d[i + 1]!;
+      if (Math.abs(d[i]! - ax) < 28 + 13 && dy > ay - 36 - 13 && dy < ay - 16 + 13) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /** Picked, or a Drowned on a tile the selection targets: the plate shows its pips (refine3 #5). */
   private spotlit(u: UnitView): boolean {
@@ -338,11 +355,13 @@ export class HealthPips {
       const boss = u.size >= 2 || u.maxHp >= 5;
       if (show && this.quiet && !lit && !boss) show = false;
       const compact = this.quiet && !lit && boss;
-      const threat = this.threatened?.has(u.id) ?? false;
+      let threat = this.threatened?.has(u.id) ?? false;
       if (show && !this.project(u, this.scr)) show = false;
       if (show) {
         p.ax = Math.round(this.scr.px * 2) / 2;
         p.ay = Math.round(this.scr.py * 2) / 2 - GAP - CARET;
+        // A neighbour's diamond over the name tag drops the name (a previewed loss stays).
+        if (!threat && l.lose === 0 && !l.kill && this.underDiamond(p.ax, p.ay)) threat = true;
         show =
           p.ax >= rect.x &&
           p.ax <= rect.x + rect.width &&

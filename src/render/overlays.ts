@@ -1370,7 +1370,7 @@ export class Overlays {
 
   /**
    * Refine3 #3: the Hint's step at a glance. A thick arrow in the wright's colour runs from her
-   * tile to where the move ends (or, for an ability from where she stands, to its target), drawn
+   * tile to where the move ends (none for an ability from where she stands: the ring does), drawn
    * over everything with a dark edge, and a breathing ring marks the end tile. The see-through
    * copy of the wright on that tile is a unit model (index.ts `showHint`).
    */
@@ -1386,7 +1386,9 @@ export class Overlays {
     const base = READY[h.unit] ?? READY_DEFAULT;
     const c = this.hintC;
     const breathe = this.motion > 0 ? 0.5 + 0.5 * Math.sin(time * 4) : 0.7;
-    if (end.x !== ux || end.y !== uy) {
+    // An ability from where she stands draws no arrow: it lay along the ability's own beam and
+    // read weakly (integrate refine3). The target's wash and ring carry it.
+    if (h.move && (end.x !== ux || end.y !== uy)) {
       this.thickArrow(d, ux, uy, end.x, end.y, base);
     }
     // The end tile: a bright wash and a ring that breathes, so the eye lands there.

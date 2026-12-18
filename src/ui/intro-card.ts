@@ -339,8 +339,8 @@ export function showIntroCard(kind: string, opts: ShowIntroOptions = {}): IntroC
 export interface Intros {
   /**
    * The state settled (or the board went quiet): queue cards for kinds not yet seen, and show the
-   * next one if no card is up and none has shown for this state yet. So two cards never stack,
-   * and a queued card waits for the next settle instead of following the last one at once.
+   * next one if no card is up and none has shown this player turn yet. So two cards never stack,
+   * and a queued card waits for a later turn (or battle) instead of following the last one.
    */
   check(state: GameState | null | undefined): void;
   /** A card is up. */
@@ -361,8 +361,10 @@ export function createIntros(opts: {
   const known = readSeen(store);
   const queue: string[] = [];
   let current: IntroCardHandle | null = null;
-  /** The state the last card showed for: one card per settle. */
+  /** The turn the last card showed on: one card per player turn (integrate refine3). */
   let shownFor: unknown = undefined;
+  /** The battle's turn number; a state with no turn (tests) counts as its own turn. */
+  const turnOf = (state: GameState | null | undefined): unknown => state?.battle?.turn ?? state;
   let disposed = false;
   const showNext = (state: unknown) => {
     while (!disposed && !current && queue.length) {
@@ -376,7 +378,7 @@ export function createIntros(opts: {
       });
       if (!h) continue;
       current = h;
-      shownFor = state;
+      shownFor = turnOf(state as GameState);
       // Seen once it is on screen (a card queued but never shown stays due next time).
       markSeen(store, kind);
     }
@@ -388,7 +390,7 @@ export function createIntros(opts: {
         known.add(kind);
         queue.push(kind);
       }
-      if (!current && state !== shownFor) showNext(state);
+      if (!current && turnOf(state) !== shownFor) showNext(state);
     },
     open: () => current !== null,
     pending: () => [...queue],

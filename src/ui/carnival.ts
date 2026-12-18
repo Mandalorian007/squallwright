@@ -103,7 +103,7 @@ export const CARNIVAL_CSS = `
 
 /* ---- Turn ---- */
 .sw-turn__text { color: var(--sc-text); }
-.sw-turn__sub, .sw-turn__word { color: var(--sc-soft); }
+.sw-turn__word { color: var(--sc-soft); }
 .sw-turn__btns .sw-hb { border-radius: 50%; padding: 0; width: 44px; height: 44px; min-height: 44px; }
 
 /* ---- Hero buttons (wright cards) ---- */

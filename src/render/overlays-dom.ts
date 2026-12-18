@@ -198,6 +198,13 @@ export class BoardBadges {
     }
     const sx = (x1 - x0) / FLOOR;
     const sy = (y1 - y0) / FLOOR;
+    // A tile partly past a side edge (board3's cropped tips) keeps its words whole on screen: the
+    // label slides in by what is cut off. A tile wholly off screen keeps its label with it.
+    const lw = this.layer.clientWidth;
+    if (lw > 0 && x1 > 0 && x0 < lw) {
+      const dx = x0 < 0 ? -x0 : x1 > lw ? lw - x1 : 0;
+      x0 += dx;
+    }
     const box = this.box;
     box[n * 4] = 0;
     box[n * 4 + 1] = -1e6;
