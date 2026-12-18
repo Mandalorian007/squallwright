@@ -494,7 +494,7 @@ ${PL} .sw-abtn__text, ${PL} .sw-abtn__tip, ${PL} .sw-abtn__stat { font-size: 11p
 ${PL} .sw-abil__move { padding: 2px 5px; }
 /* hud5: at 667 wide the Move button is 52 px: its name fits at 13 px. */
 @media (max-width: 700px) { ${PL} .sw-abil__move .sw-abtn__name { font-size: 13px; letter-spacing: 0; } }
-/* polish7: Move's second line is one line ("Tap a tile", "Walk first", "Moved"), never two. */
+/* polish7: Move's second line is one line ("Tap a tile", "Moved", or none while aiming), never two. */
 ${PL} .sw-abil__move .sw-abtn__text { white-space: nowrap; }
 @media (max-width: 700px) { ${PL} .sw-abil__move .sw-abtn__text { font-size: 10px; letter-spacing: -0.1px; } }
 ${PL} .sw-abil__confirm { font-size: 13px; padding: 2px; min-height: 44px; }

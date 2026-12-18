@@ -57,24 +57,30 @@ describe('battle-model: taps', () => {
     });
   });
 
-  it('touch moves take two taps on the same tile; mouse moves take one', () => {
+  it('a move commits on one tap, touch and mouse alike (taps2)', () => {
     const tile = { kind: 'tile' as const, x: 4, y: 1 };
     const osric: Selection = { unit: 'osric', ability: null, armed: null };
-    const first = resolveTap(s, legal, osric, tile, 'touch');
-    expect(first.kind).toBe('arm');
-    if (first.kind !== 'arm') return;
-    expect(key(first.action)).toBe(key({ type: 'move', unit: 'osric', x: 4, y: 1 }));
-    const second = resolveTap(s, legal, first.sel, tile, 'touch');
-    expect(second).toMatchObject({ kind: 'dispatch', action: first.action });
-    expect(resolveTap(s, legal, osric, tile, 'mouse').kind).toBe('dispatch');
+    for (const device of ['touch', 'mouse'] as const) {
+      const r = resolveTap(s, legal, osric, tile, device);
+      expect(r.kind).toBe('dispatch');
+      if (r.kind !== 'dispatch') return;
+      expect(key(r.action)).toBe(key({ type: 'move', unit: 'osric', x: 4, y: 1 }));
+    }
   });
 
-  it('a second tap elsewhere re-arms instead of acting', () => {
-    const osric: Selection = { unit: 'osric', ability: null, armed: null };
-    const first = resolveTap(s, legal, osric, { kind: 'tile', x: 4, y: 1 }, 'touch');
+  it('a second ability tap elsewhere re-arms instead of acting', () => {
+    const wrenAim: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    const at = { kind: 'unit' as const, unit: 'B', x: 2, y: 3 };
+    const first = resolveTap(s, legal, wrenAim, at, 'touch');
     if (first.kind !== 'arm') throw new Error('expected arm');
-    const other = resolveTap(s, legal, first.sel, { kind: 'tile', x: 4, y: 2 }, 'touch');
-    expect(other.kind).toBe('arm');
+    expect(resolveTap(s, legal, first.sel, at, 'touch').kind).toBe('dispatch');
+    const other = legal.find(
+      (a) => a.type === 'ability' && a.unit === 'wren' && key(a) !== key(first.action),
+    );
+    expect(other).toBeDefined();
+    if (other?.type !== 'ability') return;
+    const r = resolveTap(s, legal, first.sel, { kind: 'tile', x: other.x, y: other.y }, 'touch');
+    expect(r.kind).toBe('arm');
   });
 
   it('with an ability chosen, targets arm and act; a non-target keeps the aim and says so', () => {
@@ -103,14 +109,6 @@ describe('battle-model: taps', () => {
     const first = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
     if (first.kind !== 'arm') throw new Error('expected arm');
     expect(resolveTap(s, legal, first.sel, at, 'touch')).toMatchObject({ kind: 'miss' });
-  });
-
-  it('while a move waits, a tap on a Drowned opens no card over Confirm (hud5)', () => {
-    const osric: Selection = { unit: 'osric', ability: null, armed: null };
-    const first = resolveTap(s, legal, osric, { kind: 'tile', x: 4, y: 1 }, 'touch');
-    if (first.kind !== 'arm') throw new Error('expected arm');
-    const r = resolveTap(s, legal, first.sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
-    expect(r).toEqual({ kind: 'miss', ability: null, on: 'B', why: 'waiting' });
   });
 
   it('reachWhy says why a target is out of reach (hud5)', () => {
@@ -217,11 +215,10 @@ describe('battle-model: the command flow (input2)', () => {
     expect(settle(legal, mine)).toBe(mine);
   });
 
-  it('a miss while a move waits drops the move and keeps the wright', () => {
+  it("a miss while the Hint's move is set up drops the move and keeps the wright", () => {
     const osric: Selection = { unit: 'osric', ability: null, armed: null };
-    const first = resolveTap(s, legal, osric, { kind: 'tile', x: 4, y: 1 }, 'touch');
-    if (first.kind !== 'arm') throw new Error('expected arm');
-    const miss = resolveTap(s, legal, first.sel, { kind: 'tile', x: 7, y: 7 }, 'touch');
+    const armed = legal.find((a) => a.type === 'move' && a.unit === 'osric')!;
+    const miss = resolveTap(s, legal, { ...osric, armed }, { kind: 'tile', x: 7, y: 7 }, 'touch');
     expect(miss).toMatchObject({ kind: 'select', sel: { unit: 'osric', armed: null } });
     // Unarmed, the same miss keeps the wright and says why (input3): it still has things to do.
     expect(resolveTap(s, legal, osric, { kind: 'tile', x: 7, y: 7 }, 'touch')).toEqual({
@@ -282,7 +279,7 @@ describe('battle-model: the command flow (input2)', () => {
     );
     const armed = legal.find((a) => a.type === 'move' && a.unit === 'wren')!;
     expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(
-      'Tap the tile again, or Confirm, to move.',
+      'Tap the glowing tile to move there.',
     );
     expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBe('Tap a hero to pick them.');
   });

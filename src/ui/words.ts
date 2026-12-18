@@ -802,7 +802,6 @@ export function starWords(stars: 1 | 2 | 3): string {
 export const HINT_WORDS = {
   label: 'Hint',
   tip: 'Shows a good next move.',
-  none: 'No hint right now. Try End turn.',
 } as const;
 
 /** Undo and Restart turn (D-032): undo anything this turn, step by step. */

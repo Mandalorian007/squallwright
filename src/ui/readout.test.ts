@@ -153,7 +153,9 @@ describe('readPreview', () => {
         before: prev([], 0),
         after: prev([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], 0),
       });
-      expect(lost.text).toBe('After this move: the battle is lost');
+      // refine2: the forecast is right, but the turn is not over: a warning, not a verdict.
+      expect(lost.text).toBe('Careful: this could end the battle');
+      expect(lost.warn).toBe(true);
     });
     it('says houses safe when both are calm, and nothing when a forecast is missing', () => {
       expect(

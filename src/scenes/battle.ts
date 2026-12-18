@@ -741,8 +741,18 @@ export function createBattleScene(
     if (inspected) ui.inspect(inspected, s);
     const b = s.battle;
     if (b && (b.phase === 'won' || b.phase === 'lost')) battleOver(s);
-    else intros?.check(s);
+    else checkIntros(s);
     showForecast(s);
+  }
+
+  /**
+   * Intro cards for new Drowned kinds (words5). The battle the tutorial teaches shows none
+   * (refine2): a card over the first cues buried the lesson. Its kinds stay unseen, so their cards
+   * show in the next battle that has them.
+   */
+  function checkIntros(s: GameState) {
+    if (taught) return;
+    intros?.check(s);
   }
 
   // ---- taps and gestures ----------------------------------------------------------------------
@@ -776,15 +786,11 @@ export function createBattleScene(
       sel.armed &&
       armedAt &&
       Math.hypot(px - armedAt.px, py - armedAt.py) <= 24;
-    let r: TapResult = again
+    const r: TapResult = again
       ? { kind: 'dispatch', action: sel.armed!, sel: selectionAfter(sel.armed!) }
       : resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
-    // taps2 (D-032, critic-casual #7): a move commits on one tap. Undo is unlimited, so the
-    // preview tap only slowed the phone down. An ability still previews first: the second tap
-    // on the same target (or Confirm) fires it.
-    if (r.kind === 'arm' && r.action.type === 'move') {
-      r = { kind: 'dispatch', action: r.action, sel: selectionAfter(r.action) };
-    }
+    // taps2 (D-032, critic-casual #7): resolveTap commits a move on one tap (Undo is unlimited);
+    // an ability still previews first, and the second tap on the same target (or Confirm) fires it.
     armedAt = r.kind === 'arm' ? { px, py } : null;
     // No board tap is silent (board4): its tile flashes, bone for a refusal, muted for a move
     // or a pick, charge while an ability is aimed.
@@ -808,15 +814,13 @@ export function createBattleScene(
         missNote =
           r.why === 'wright'
             ? `${wrightName(sel.unit!)} is aiming ${abilityName(r.ability!)}. Cancel first to pick another hero.`
-            : r.why === 'waiting'
-              ? `${wrightName(sel.unit!)}'s move waits: Confirm or Cancel it first.`
-              : r.ability !== null
-                ? reachNote(r.ability, r.on ?? null, pick)
-                : state().battle?.phase === 'deploy'
-                  ? `${wrightName(sel.unit!)} can't start there. Tap a lit tile.`
-                  : reachOf(legal(), sel.unit!).length > 0
-                    ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
-                    : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
+            : r.ability !== null
+              ? reachNote(r.ability, r.on ?? null, pick)
+              : state().battle?.phase === 'deploy'
+                ? `${wrightName(sel.unit!)} can't start there. Tap a lit tile.`
+                : reachOf(legal(), sel.unit!).length > 0
+                  ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
+                  : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
         {
           const said = missNote;
           showHelp();
@@ -1408,7 +1412,7 @@ export function createBattleScene(
           it.dispose();
           if (intros === it) intros = null;
         });
-        it.check(startState);
+        checkIntros(startState);
       }
     },
     exit() {

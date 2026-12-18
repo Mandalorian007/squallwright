@@ -330,14 +330,18 @@ export interface TotalRow {
 
 export function totalsOf(run: RunState): TotalRow[] {
   const t = run.totals;
-  return [
+  // words5 (refine2): every house hit costs one heart, so the run counts "Hearts lost", the
+  // battle result's word; hero damage shows only when there was some.
+  const rows: TotalRow[] = [
     { key: 'battlesWon', label: 'Battles won', value: String(t.battlesWon) },
     { key: 'kills', label: 'Drowned sunk', value: String(t.kills) },
-    { key: 'housesHit', label: 'Houses hit', value: String(t.housesHit) },
+    { key: 'housesHit', label: 'Hearts lost', value: String(t.housesHit) },
     { key: 'glass', label: 'Hearts left', value: `${run.glass} / ${run.glassMax}` },
-    { key: 'wrightDamage', label: 'Damage taken', value: String(t.wrightDamage) },
-    { key: 'wrightsDown', label: 'Heroes down', value: String(t.wrightsDown) },
   ];
+  if (t.wrightDamage > 0)
+    rows.push({ key: 'wrightDamage', label: 'Hero damage', value: String(t.wrightDamage) });
+  rows.push({ key: 'wrightsDown', label: 'Heroes down', value: String(t.wrightsDown) });
+  return rows;
 }
 
 /** Why a run was lost, as the rules recorded it on the last battle. */

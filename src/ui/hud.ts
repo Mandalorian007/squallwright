@@ -1632,7 +1632,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     flag(moveBtn, 'spent', canAct && !canMove);
     // Two short words (polish7): "Tap a lit tile" wrapped and clipped at 844×390; the help line
     // over the board says the whole of it ("Hesper: tap a lit tile to move.").
-    text(moveText, moving ? 'Tap a tile' : canMove ? 'Walk first' : u?.moved ? 'Moved' : '');
+    // While an ability is aimed, Move is just the way back to walking: no sub-line (refine2; it
+    // read "Walk first", as if the aimed ability needed a walk).
+    text(moveText, moving ? 'Tap a tile' : canMove ? '' : u?.moved ? 'Moved' : '');
     if (waiting !== null) {
       attr(
         confirmBtn,

@@ -29,7 +29,10 @@ export interface Controller {
   subscribe(fn: (events: GameEvent[], state: GameState) => void): () => void;
 }
 
-/** What the player has picked so far. `armed` is a touch first tap waiting for its second. */
+/**
+ * What the player has picked so far. `armed`: an ability target waiting for its second tap (touch),
+ * or a step the Hint set up (a move there is one tap on its glow, taps2).
+ */
 export interface Selection {
   unit: UnitId | null;
   ability: AbilityId | null;
@@ -49,11 +52,10 @@ export type TapResult =
   /**
    * A tap the aimed ability cannot reach, or (`ability: null`, input3) an empty tile the picked
    * wright cannot walk to: nothing changes, and the scene says why. `on`: the unit tapped, if
-   * any. `why` (hud5): `wright`, another wright tapped while an ability is aimed (Cancel first);
-   * `waiting`, a unit tapped while a move waits for Confirm (no inspect card over Confirm).
+   * any. `why` (hud5): `wright`, another wright tapped while an ability is aimed (Cancel first).
    */
-  | { kind: 'miss'; ability: AbilityId | null; on?: UnitId; why?: 'wright' | 'waiting' }
-  /** Touch first tap on a legal target: show its preview and wait for a second tap. */
+  | { kind: 'miss'; ability: AbilityId | null; on?: UnitId; why?: 'wright' }
+  /** Touch first tap on an ability target: show its preview and wait for a second tap. */
   | { kind: 'arm'; sel: Selection; action: Action }
   /** Do it. `sel` is the selection after the action resolves. */
   | { kind: 'dispatch'; action: Action; sel: Selection }
@@ -230,8 +232,9 @@ export function resolveTap(
   const own = there?.side === 'wright' ? there : undefined;
 
   const act = (action: Action, after: Selection): TapResult =>
-    // A deploy places a wright at once: it is undone by placing again, and Begin is the commit.
-    device === 'touch' && action.type !== 'deploy' && !sameAction(sel.armed, action)
+    // A deploy places a wright at once, and a move commits on one tap (taps2, D-032: Undo is
+    // unlimited). Only an ability previews on a touch first tap.
+    device === 'touch' && action.type === 'ability' && !sameAction(sel.armed, action)
       ? { kind: 'arm', sel: { ...sel, armed: action }, action }
       : { kind: 'dispatch', action, sel: after };
 
@@ -266,9 +269,6 @@ export function resolveTap(
       if (own.id === sel.unit) return { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
       return { kind: 'select', sel: select(own.id), cue: 'select' };
     }
-    // hud5: while a move waits for Confirm, a unit tap opens no card over Confirm: it says so.
-    if (there && sel.armed && sel.armed.type === 'move')
-      return { kind: 'miss', ability: null, on: there.id, why: 'waiting' };
     // D-032: a Drowned one ability can hit is aimed at directly (the chip step is skipped).
     if (there) {
       const direct = directAbility(legal, sel.unit, there);
@@ -282,9 +282,8 @@ export function resolveTap(
         };
       }
     }
-    if (there && sel.armed) return { kind: 'miss', ability: null, on: there.id, why: 'waiting' };
     if (there) return { kind: 'inspect', pick };
-    // A miss while a move waits for its second tap only drops the move: the wright stays chosen.
+    // A miss while the Hint's move is set up only drops the move: the wright stays chosen.
     if (sel.armed) return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
     // An unlit tile, and the wright still has something to do: keep them and say why (input3:
     // the wright used to drop without a word). A spent wright lets go, as before.
@@ -677,7 +676,7 @@ export function flowHint(
     if (device === 'mouse') return null;
     return sel.armed.type === 'ability'
       ? `Tap the tile again, or Confirm, to use ${nameOf(sel.armed.ability)}.`
-      : 'Tap the tile again, or Confirm, to move.';
+      : `${tap} the glowing tile to move there.`;
   }
   if (sel.ability !== null) {
     return aimLine(

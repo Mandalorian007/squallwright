@@ -175,6 +175,11 @@ describe('run screens on the real rules', () => {
     const rows = totalsOf(run);
     expect(rows.find((r) => r.key === 'battlesWon')?.value).toBe('7');
     expect(rows.find((r) => r.key === 'glass')?.value).toBe('10 / 10');
+    expect(rows.find((r) => r.key === 'housesHit')?.label).toBe('Hearts lost');
+    // Hero damage shows only when there was some.
+    const dmg = rows.find((r) => r.key === 'wrightDamage');
+    if (run.totals.wrightDamage > 0) expect(dmg?.label).toBe('Hero damage');
+    else expect(dmg).toBeUndefined();
   });
 
   it('a loss ends the run on the lost screen with the reason', () => {

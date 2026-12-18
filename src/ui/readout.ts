@@ -204,9 +204,10 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   // An action that costs glass now leads with that cost, no "After this gust:" before it.
   // "Clears the shore: battle won" stands alone: it already says what the action does, and so
   // does "Breaks the dredger: battle won".
+  const warnLoss = !forecast && !lost && parts.some((x) => x.text === AFTER_LOST);
   const lead = forecast
     ? 'If you end now:'
-    : ctx && cost === 0 && !(won && !lost && winWords() !== 'the battle is won')
+    : ctx && cost === 0 && !warnLoss && !(won && !lost && winWords() !== 'the battle is won')
       ? `After this ${ctx.what}:`
       : null;
   const first = parts[0];
@@ -218,7 +219,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     glassCost: cost,
     parts,
     text: lead && parts.length > 0 ? `${lead} ${body}` : body,
-    warn: houses > 0 || lost,
+    warn: houses > 0 || lost || warnLoss,
   };
 }
 
@@ -246,6 +247,9 @@ function bossWin(ev: readonly GameEvent[]): string {
 
 const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
 
+/** An action after which ending the turn would lose: a warning, never "After this move:" first. */
+export const AFTER_LOST = 'careful: this could end the battle';
+
 /**
  * The end of the turn after an action, against the forecast before it: "houses hit 2 → 0 · Wren
  * takes 2". Unchanged houses read "houses safe" or "still 2 houses hit". A wright the turn's end
@@ -259,7 +263,9 @@ export function endTurnDelta(
   now: readonly Harm[] = [],
 ): ReadoutPart[] {
   if (!before || !after) return [];
-  if (isLost(after)) return [{ text: 'the battle is lost', tone: 'bad' }];
+  // refine2: the end-turn forecast is right (its house hits reach the hearts left), but the
+  // turn is not over: the player can still change it, so the line warns rather than rules.
+  if (isLost(after)) return [{ text: AFTER_LOST, tone: 'bad' }];
   const out: ReadoutPart[] = [];
   const b = before.summary.housesHit;
   const a = after.summary.housesHit;
