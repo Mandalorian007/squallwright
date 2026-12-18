@@ -354,6 +354,8 @@ ${PP} .sw-abtn[data-aiming] .sw-abtn__tip { display: block; white-space: nowrap;
 ${PP} .sw-abtn[data-pending] .sw-abtn__head { display: none; }
 ${PP} .sw-abtn[data-pending] .sw-abtn__tip { display: none; }
 ${PP} .sw-abtn[data-pending] .sw-abtn__num { display: none; }
+/* refine2 integrator: aimed, the stat line already says "Hits N", and the badge sat over its range. */
+${PP} .sw-abtn[data-aiming] .sw-abtn__num { display: none; }
 ${PP} .sw-abil .sw-abtn[data-pending] .sw-abtn__text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; line-height: 1.15; white-space: normal; }
 ${PP} .sw-abil__move .sw-abtn__text { display: none; }
