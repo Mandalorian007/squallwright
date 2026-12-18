@@ -260,6 +260,10 @@ const DAILY_STYLE = `
 /* The portrait chip is one row with the weather's name in its top corner: the tab hangs off its
    bottom edge instead, as the skin's badges do. */
 .tc-overlay[data-form-factor="phone-portrait"] .sw-alm > .sw-label:has(.sw-daily-tag) { top: auto; bottom: -9px; right: 8px; }
+/* Landscape's chip is a column: the tab sits in it, under the band, never over the weather's
+   name (hud5, uxa11y #3: "WI DAILY #4" hid "Wind"). */
+.tc-overlay[data-form-factor="phone-landscape"] .sw-alm > .sw-label:has(.sw-daily-tag) { position: static;
+  order: 9; align-self: flex-start; margin-top: 3px; }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag { font-size: 11px; font-weight: 800; color: var(--sc-gold, #ffc83d); }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag::after { content: none; }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag__full { display: none; }

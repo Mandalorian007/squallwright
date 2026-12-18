@@ -148,6 +148,22 @@ export interface HudCommand {
  * The device has no mouse at all (launch1: a finger never reads "Click"): no pointer that can
  * hover. A touch laptop with a trackpad still clicks.
  */
+/**
+ * The weather chip's band word: the shortest true one, so name and band sit on two lines in the
+ * top bar at 360 px (hud5, uxa11y #2, critic4 #9). The long label ("3 marked tiles") stays in the
+ * chip's accessible name and in the sheet a tap opens.
+ */
+export function chipBand(card: AlmanacCard): string {
+  if (card.kind === 'squall') {
+    const n = card.marks.length;
+    return n === 0 ? 'No marks' : `${n} ${n === 1 ? 'mark' : 'marks'}`;
+  }
+  if (card.kind === 'fog') return card.hide === 0 ? 'Hides none' : `Hides ${card.hide}`;
+  if (card.kind === 'calm') return 'Next is wide';
+  if (card.axis === null || card.bands.length === 0) return 'No tiles';
+  return card.wide ? 'Wide stripes' : 'On stripes';
+}
+
 function touchOnly(): boolean {
   if (typeof matchMedia !== 'function') return false;
   return !matchMedia('(any-hover: hover)').matches && matchMedia('(any-pointer: coarse)').matches;
@@ -570,7 +586,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const almShort = h('div', { class: 'sw-alm__short' });
   const almWhen = h('div', { class: 'sw-alm__when' }, WEATHER_WHEN);
   const almNext = h('div', { class: 'sw-alm__next' });
-  const almMore = h('div', { class: 'sw-alm__more' }, 'Tap for more');
+  const almMore = h('div', { class: 'sw-alm__more' }, 'Tap for more.');
   const almanac = h(
     'button',
     {
@@ -902,7 +918,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       },
     },
     iconSvg('restart'),
-    // Phone landscape drops " turn". D-032: unlimited, so no "1 left" counter.
+    // "Restart turn" in both orientations (hud5, uxa11y #15). D-032: unlimited, so no "1 left" counter.
     h(
       'span',
       { class: 'sw-ctl__lines' },
@@ -951,10 +967,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // ---- End turn ----
   const endWord = h('span', {}, 'End turn');
   const endSub = h('span', { class: 'sw-end__sub' });
+  // Read aloud, the word and the line under it are two phrases ("End turn, 1 house hit"), never
+  // one run-on ("End turn1 house hit", uxa11y #13). The comma is for the ear only.
+  const endSep = h('span', { class: 'sw-sr' }, ', ');
   const endBtn = h(
     'button',
     { class: 'sw-hb sw-hb--primary sw-end__btn', type: 'button', 'aria-describedby': 'sw-end-fc' },
     endWord,
+    endSep,
     endSub,
   );
   const endFc = h('div', { class: 'sw-end__fc', id: 'sw-end-fc' });
@@ -1059,7 +1079,30 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   };
   almanac.addEventListener('animationend', endOneShot);
   glass.addEventListener('animationend', endOneShot);
+  // Tab order follows the screen, top to bottom (uxa11y #32): the engine lays its regions out as
+  // top, left, right, bottom, then the card and caption lanes, so in portrait Undo and End turn
+  // came before the heroes above them. The regions are placed by grid area, not by order, so the
+  // lanes can step in front of the bottom bar without moving on screen. Once, while nothing in
+  // them has focus.
+  const readingOrder = () => {
+    const root = floatHost.matches('.tc-layout')
+      ? floatHost
+      : floatHost.querySelector<HTMLElement>('.tc-layout');
+    const region = (n: string) =>
+      root?.querySelector<HTMLElement>(`:scope > .tc-region[data-region="${n}"]`) ?? null;
+    const bottom = region('bottom');
+    const lanes = [region('captionLane'), region('cardLane')].filter(
+      (e): e is HTMLElement => e !== null,
+    );
+    if (!bottom || lanes.length === 0) return;
+    const after = lanes.some(
+      (e) => bottom.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    if (after) bottom.before(...lanes);
+  };
+  readingOrder();
   const offLayout = layout.onChange(() => {
+    readingOrder();
     placeFloats();
     render(); // the form factor decides where the forecast shows
   });
@@ -1149,10 +1192,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     };
     const sound: HTMLElement[] = [];
     if (audio) {
-      const mute = h('button', { class: 'sw-hb', type: 'button' });
+      // A switch, and it reads as one (uxa11y #17): "Sound" beside "On" or "Off", the state.
+      const mute = h('button', {
+        class: 'sw-hb sw-switch',
+        type: 'button',
+        role: 'switch',
+        'aria-label': 'Sound',
+      });
       const showMute = () => {
-        mute.textContent = audio.muted ? 'Sound off' : 'Sound on';
-        mute.setAttribute('aria-pressed', String(audio.muted));
+        mute.textContent = audio.muted ? 'Off' : 'On';
+        mute.setAttribute('aria-checked', String(!audio.muted));
         renderMute();
       };
       mute.addEventListener('click', () => {
@@ -1197,7 +1246,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           h(
             'div',
             { class: 'sw-seg' },
-            h('span', { class: 'sw-seg__label' }, 'Drowned act speed'),
+            h('span', { class: 'sw-seg__label' }, 'Enemy speed'),
             one,
             two,
           ),
@@ -1225,7 +1274,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
               },
             },
           },
-          'Quit to title',
+          'Back to title',
         ),
         // clarity: the how-to cards open over the pause panel and close back to it.
         h(
@@ -1296,11 +1345,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       ? [
           button(words.retry, { kind: 'retry' }, true, 'result-retry'),
           words.end ? button(words.end, { kind: 'continue' }, false, 'result-end-run') : null,
-          button('Quit to title', { kind: 'quit' }, false, 'result-quit'),
+          button('Back to title', { kind: 'quit' }, false, 'result-quit'),
         ]
       : [
           button(words.go, { kind: 'continue' }, true, 'result-continue'),
-          button('Quit to title', { kind: 'quit' }, false, 'result-quit'),
+          button('Back to title', { kind: 'quit' }, false, 'result-quit'),
         ];
     // D-032: a win shows its stars (1–3, by houses hit: core's `starsFor`, mirrored here), a
     // loss a warm "so close" face. Both lead the panel, big, over the words.
@@ -1323,7 +1372,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
               ),
             ),
           )
-        : h('div', { class: 'sw-result__crest', 'aria-hidden': 'true' }, iconSvg('heart'));
+        : h(
+            'div',
+            {
+              class: 'sw-result__crest',
+              'aria-hidden': 'true',
+              // No hearts left: an empty heart, never a full one over "0 / 10" (uxa11y #7).
+              ...(b.glass <= 0 ? { 'data-empty': '' } : {}),
+            },
+            iconSvg('heart'),
+          );
     const content = h(
       'div',
       { class: 'sw-panel sw-result', 'data-outcome': outcome },
@@ -1543,21 +1601,22 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     flag(almanac, 'none', !c);
     // A wide card says so first, in one phrase (polish7: "The striped lines / · wide" broke
     // across lines in the narrow rail).
-    text(almBand, c ? almanacBand(c) : 'Starts turn 1');
+    text(almBand, c ? chipBand(c) : 'Starts turn 1');
     // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
     const fc = forecastNow?.events;
     text(almFx, c ? weatherEffect(c, b, fc) : 'New weather comes at the start of each turn.');
     text(almShort, c ? weatherShort(c, b, fc) : '');
     show(almShort, !!c);
     // No "Next" on the last turn of a timed battle (qa 14): no card follows it.
-    const next = c ? nextCardLine(c, b.almanac.wideNext, b) : null;
-    text(almNext, next ? `Next: ${next}` : '');
+    // Only a wide next card is news; "New weather next turn" is every turn (uxa11y #18).
+    const next = c && b.almanac.wideNext ? nextCardLine(c, true, b) : null;
+    text(almNext, next ?? '');
     show(almNext, !!next);
     attr(
       almanac,
       'aria-label',
       c
-        ? `Weather: ${WEATHER_NAME[c.kind]}, ${bandLabel(c).toLowerCase()}. Tap for more.`
+        ? `Weather: ${WEATHER_NAME[c.kind]}, ${almanacBand(c).toLowerCase()}. Tap for more.`
         : 'Weather',
     );
   }
@@ -1903,9 +1962,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       flag(endBtn, 'idle', false);
       disable(endBtn, true);
     } else if (busy) {
+      // Skip says what it skips (uxa11y #12): the enemy's turn, or the playback of your own move.
+      const enemy = battle()?.phase !== undefined && battle()?.phase !== 'player';
       text(endWord, 'Skip');
-      text(endSub, '');
-      attr(endBtn, 'aria-label', END_ARIA.skip);
+      text(endSub, enemy ? 'Enemy turn' : '');
+      attr(endBtn, 'aria-label', enemy ? 'Skip the enemy turn' : END_ARIA.skip);
       attr(endBtn, 'class', 'sw-hb sw-end__btn');
       flag(endBtn, 'idle', false);
       disable(endBtn, false);
