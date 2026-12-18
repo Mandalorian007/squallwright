@@ -68,6 +68,70 @@ describe('hintPlan', () => {
     expect(steps).toBeGreaterThan(0);
   });
 
+  it('never says End turn while a hero can land a free hit (teach5, critic4 #21)', () => {
+    // A free hit: one ability, no move, that damages a Drowned, hurts no hero and adds no house hit.
+    const freeHit = (s: GameState): string | null => {
+      const b = s.battle!;
+      const side = new Map(b.units.map((u) => [u.id, u.side]));
+      const risk = housesAtRisk(rules, s);
+      const tally = (evs: GameEvent[]) => {
+        let hits = 0;
+        let hurt = 0;
+        for (const e of evs) {
+          if (e.type !== 'damage') continue;
+          if (side.get(e.unit) === 'drowned') hits += e.hpBefore - e.hpAfter;
+          else if (side.get(e.unit) === 'wright') hurt += e.hpBefore - e.hpAfter;
+        }
+        return { hits, hurt };
+      };
+      const ok = (
+        steps: { events: GameEvent[]; state: GameState; summary: { housesHit: number } }[],
+      ) => {
+        const t = tally(steps.flatMap((p) => p.events));
+        if (t.hits <= 0 || t.hurt > 0 || steps.some((p) => p.summary.housesHit > 0)) return false;
+        return housesAtRisk(rules, steps[steps.length - 1]!.state) <= risk;
+      };
+      const legal = rules.legalActions(s);
+      for (const a of legal)
+        if (a.type === 'ability' && ok([rules.previewAction(s, a)])) return J(a);
+      for (const m of legal) {
+        if (m.type !== 'move') continue;
+        const pm = rules.previewAction(s, m);
+        for (const a of rules.legalActions(pm.state))
+          if (
+            a.type === 'ability' &&
+            a.unit === m.unit &&
+            ok([pm, rules.previewAction(pm.state, a)])
+          )
+            return J([m, a]);
+      }
+      return null;
+    };
+    let checked = 0;
+    for (const map of ['black-ice', 'mill-dam', 'the-eye', 'needles']) {
+      for (const seed of ['a', 'b', 'c']) {
+        let s = battle(map, seed);
+        for (let turn = 0; turn < 4 && s.battle?.phase === 'player'; turn++) {
+          // Follow the Hint until it says End turn, then check that no hero had a free hit left.
+          for (let step = 0; step < 12 && s.battle?.phase === 'player'; step++) {
+            const plan = hintPlan(rules, s)!;
+            if (plan.kind === 'step') {
+              s = rules.applyAction(s, plan.action!).state;
+              continue;
+            }
+            checked++;
+            expect(freeHit(s), `${map}/${seed} turn ${turn + 1}: ${plan.kind}`).toBeNull();
+            break;
+          }
+          if (s.battle?.phase !== 'player') break;
+          const end = rules.legalActions(s).find((a: Action) => a.type === 'endTurn')!;
+          s = rules.applyAction(s, end).state;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('states every health a step costs (refine3 #4: never hurts a wright silently)', () => {
     let costed = 0;
     let checked = 0;
