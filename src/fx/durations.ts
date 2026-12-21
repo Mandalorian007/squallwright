@@ -3,7 +3,20 @@
  * in its group). These are the beats the eye needs, not the full life of every mote: sparks and
  * dust keep fading under the next group. Pure, so the scene's pacing is testable.
  */
-import type { GameEvent } from '../rules/types';
+import type { AbilityId, GameEvent } from '../rules/types';
+
+/**
+ * The hero's wind-up (vfx7, feel7 §2b "anticipation"): the cast is a beat of its own (beats.ts)
+ * and its effect lands this long after the tap: Bolt's stroke falls at 180 ms, Gust and Rime hit
+ * as their beat opens. Mirrors audio `CAST_LEAD` (audio/cues.ts, audio7), whose cues land on the
+ * impact; durations.test.ts holds the two together.
+ */
+export const WINDUP: Record<AbilityId, number> = {
+  bolt: 0.18,
+  gust: 0.15,
+  draft: 0.15,
+  rime: 0.16,
+};
 
 /**
  * pace7 (feel7 E1): one house hit's beat, seconds of queue time. The Drowned turn's attacks are
@@ -15,6 +28,8 @@ export const HOUSE_BEAT = 0.42;
 
 export function fxDuration(e: GameEvent): number {
   switch (e.type) {
+    case 'cast':
+      return WINDUP[e.ability] ?? 0;
     case 'strike':
       return 0.3;
     case 'chain':

@@ -5,6 +5,8 @@
  * - A new beat opens at a step, a cast, a move, a strike, an attack, a weather card, a surfacing,
  *   a boss phase, a fall, and at each new chain depth.
  * - A second push of the same unit (a slide, a gust then a draft) opens a beat.
+ * - A cast is a beat of its own (vfx7): the hero's wind-up plays in it (`fxDuration('cast')`),
+ *   and what the ability does lands in the next beat, once the wind-up is through.
  * - Results that the rules list after the whole chain (damage, death, siphon, house hits) join
  *   the beat in which lightning reached their tile, so a unit dies when the arc touches it.
  *
@@ -72,6 +74,7 @@ export function beats(events: readonly GameEvent[]): GameEvent[][] {
     if (e.type === 'push' && cur.some((x) => x.type === 'push' && x.unit === e.unit)) open = true;
     if (open) close();
     cur.push(e);
+    if (e.type === 'cast') close();
     if (e.type === 'strike') lit.set(key(e.at), out.length);
     if (e.type === 'chain') lit.set(key(e.to), out.length);
   }

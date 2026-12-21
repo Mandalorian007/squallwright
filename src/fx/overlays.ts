@@ -25,6 +25,10 @@ interface Shell {
   size: number;
   k: number;
   target: number;
+  /** Seconds before it starts to grow (Glacier's second tile, vfx7). */
+  wait: number;
+  /** 1: grown in play (swells past full); 0: there at a sync. */
+  grow: number;
 }
 
 export interface Crackle {
@@ -71,6 +75,8 @@ export class Overlays {
   /** Phase 2 waking: 0..1 ramp after a bossPhase event. */
   private wake = 1;
   scale = 1;
+  /** Reduced motion: no overshoot on the ice (vfx7). */
+  still = false;
 
   constructor(space: BoardSpace) {
     this.space = space;
@@ -92,7 +98,16 @@ export class Overlays {
     this.shells.length = 0;
     for (const u of b.units) {
       if (!u.frozen) continue;
-      this.shells.push({ id: u.id, x: u.x, y: u.y, size: u.size, k: 1, target: 1 });
+      this.shells.push({
+        id: u.id,
+        x: u.x,
+        y: u.y,
+        size: u.size,
+        k: 1,
+        target: 1,
+        wait: 0,
+        grow: 0,
+      });
     }
     this.setCard(b.almanac.current, b);
     this.fog = this.fogTarget;
@@ -158,13 +173,13 @@ export class Overlays {
     this.rimeFade[j] = -1;
   }
 
-  freeze(id: string, x: number, y: number, size: number): void {
+  freeze(id: string, x: number, y: number, size: number, delay = 0): void {
     for (const s of this.shells)
       if (s.id === id) {
         s.target = 1;
         return;
       }
-    this.shells.push({ id, x, y, size, k: 0, target: 1 });
+    this.shells.push({ id, x, y, size, k: 0, target: 1, wait: delay, grow: 1 });
   }
 
   thaw(id: string): void {
@@ -227,7 +242,9 @@ export class Overlays {
     let s = 0;
     while (s < this.shells.length) {
       const sh = this.shells[s]!;
-      sh.k = sh.target > sh.k ? Math.min(1, sh.k + dt * 4) : Math.max(0, sh.k - dt * 6);
+      // vfx7: the ice grows in 160 ms (with an overshoot in render), once its delay is out.
+      if (sh.wait > 0) sh.wait -= dt;
+      else sh.k = sh.target > sh.k ? Math.min(1, sh.k + dt * 6.25) : Math.max(0, sh.k - dt * 6);
       if (sh.target === 0 && sh.k <= 0) {
         this.shells[s] = this.shells[this.shells.length - 1]!;
         this.shells.length--;
@@ -371,8 +388,10 @@ export class Overlays {
       const cx = big ? sp.wx(sh.x + 0.5) : sp.wx(sh.x);
       const cz = big ? sp.wz(sh.y + 0.5) : sp.wz(sh.y);
       const fy = sp.floorY(sh.x, sh.y);
-      const e = k * (big ? 1.6 : 0.64);
-      const hgt = (big ? 1.1 : 0.84) * k;
+      // vfx7: growing in, the block swells 10% past full and settles (feel7 B3).
+      const g = sh.grow && sh.target === 1 && !this.still ? k + 0.1 * Math.sin(k * Math.PI) : k;
+      const e = g * (big ? 1.6 : 0.7);
+      const hgt = (big ? 1.1 : 0.9) * g;
       v[0] = cx;
       v[1] = fy + hgt / 2;
       v[2] = cz;
@@ -382,8 +401,8 @@ export class Overlays {
       v[6] = ICE[0];
       v[7] = ICE[1];
       v[8] = ICE[2];
-      v[9] = 0.36 * k;
-      v[10] = 0;
+      v[9] = 0.48 * k;
+      v[10] = 0.12;
       v[11] = 0.2;
       sheen.box();
       v[1] = fy + hgt + 0.01;
@@ -393,8 +412,25 @@ export class Overlays {
       v[6] = RIME[0];
       v[7] = RIME[1];
       v[8] = RIME[2];
+      v[9] = 0.7 * k;
+      v[10] = 0.45;
+      sheen.box();
+      // Two crystal points through the lid: it reads as ice, not a glass box.
+      v[3] = e * 0.22;
+      v[4] = hgt * 0.45;
+      v[5] = e * 0.22;
       v[9] = 0.6 * k;
-      v[10] = 0.15;
+      v[10] = 0.35;
+      v[0] = cx - e * 0.22;
+      v[1] = fy + hgt * 1.02;
+      v[2] = cz + e * 0.12;
+      v[11] = 0.8;
+      sheen.box();
+      v[0] = cx + e * 0.2;
+      v[1] = fy + hgt * 0.95;
+      v[2] = cz - e * 0.18;
+      v[4] = hgt * 0.32;
+      v[11] = 1.9;
       sheen.box();
     }
 
