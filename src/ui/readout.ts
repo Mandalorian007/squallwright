@@ -1,6 +1,6 @@
 /**
  * The board in plain words: the end-turn forecast, "If you end turn now: 1 house hit", and the
- * same forecast after a previewed action, "After this bolt, if you end turn: houses hit 2 → 0". Words say "hearts" for
+ * same forecast after a previewed action, "After this bolt, if you end turn: house hits 2 → 0". Words say "hearts" for
  * the code's storm-glass (D-032). Read only from the
  * previews' summaries and events, which are the rules' own result (R-13.3): the HUD counts, it
  * never re-derives.
@@ -169,7 +169,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
       } else if (e.type === 'eaten') hurt.delete(e.unit);
     }
     parts.push({
-      text: houses > 0 ? `${plural(houses, 'house')} hit` : 'houses safe',
+      text: houses > 0 ? houseHits(houses) : 'houses safe',
       tone: houses > 0 ? 'bad' : 'good',
     });
     // hint9 (critic8 P0): a hero the turn takes leads the line, in the Hint's own words
@@ -211,12 +211,12 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
       const delta = endTurnDelta(ctx?.before ?? null, ctx?.after ?? null, wrightHarm(ev));
       const a = ctx?.after;
       if (cost > 0 && a && delta.length > 0 && !isLost(a)) {
-        // Then the end of the turn, as a count: "houses hit 2 → 1" beside a glass lost now
+        // Then the end of the turn, as a count: "house hits 2 → 1" beside a glass lost now
         // would read as if the action saved a house it did not.
         const n = a.summary.housesHit;
         delta[0] =
           n > 0
-            ? { text: `then ${plural(n, 'house')} hit`, tone: 'bad' }
+            ? { text: `then ${houseHits(n)}`, tone: 'bad' }
             : { text: 'then houses safe', tone: 'good' };
       }
       parts.push(...delta);
@@ -286,6 +286,15 @@ export function endSubtitle(r: Readout): string {
   return (r.parts.find((p) => p.tone === 'bad') ?? r.parts[0])?.text ?? '';
 }
 
+/**
+ * intro10 (critic9 P2: "2 houses hit" under End turn while one house's diamond read 2): the count
+ * is hits, as the diamonds count them, so it says hits: "1 house hit", "2 house hits" (the loss
+ * line's own words).
+ */
+export function houseHits(n: number): string {
+  return n === 1 ? '1 house hit' : `${n} house hits`;
+}
+
 /** The end-turn forecast's lead (refine3 #8). */
 export const FORECAST_LEAD = 'If you end turn now:';
 
@@ -293,8 +302,8 @@ export const FORECAST_LEAD = 'If you end turn now:';
 export const AFTER_LOST = 'careful: this could end the battle';
 
 /**
- * The end of the turn after an action, against the forecast before it: "houses hit 2 → 0 · Wren
- * takes 2". Unchanged houses read "houses safe" or "still 2 houses hit". A wright the turn's end
+ * The end of the turn after an action, against the forecast before it: "house hits 2 → 0 · Wren
+ * takes 2". Unchanged houses read "houses safe" or "still 2 house hits". A wright the turn's end
  * would hurt after the action is always named (qa 3: a move into a marked tile must say so before
  * it is made), and one the action gets out of harm reads "Wren safe". Empty when either forecast
  * is missing.
@@ -313,17 +322,17 @@ export function endTurnDelta(
   const a = after.summary.housesHit;
   if (isLost(before)) {
     out.push({
-      text: `no longer lost, ${a > 0 ? `${plural(a, 'house')} hit` : 'houses safe'}`,
+      text: `no longer lost, ${a > 0 ? houseHits(a) : 'houses safe'}`,
       tone: 'good',
     });
   } else if (a === b) {
     out.push(
       a > 0
-        ? { text: `still ${plural(a, 'house')} hit`, tone: 'bad' }
+        ? { text: `still ${houseHits(a)}`, tone: 'bad' }
         : { text: 'houses safe', tone: 'good' },
     );
   } else {
-    out.push({ text: `houses hit ${b} → ${a}`, tone: a < b ? 'good' : 'bad' });
+    out.push({ text: `house hits ${b} → ${a}`, tone: a < b ? 'good' : 'bad' });
   }
   const was = wrightHarm(before.events);
   const will = wrightHarm(after.events);
