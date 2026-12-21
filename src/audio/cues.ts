@@ -76,6 +76,9 @@ const WEATHER_STINGER: Record<WeatherKind, string> = {
   calm: 'weather.calm',
 };
 
+/** A melee attacker's wind-up before its blow lands, s (= render/playback `ATTACK_LEAD`). */
+export const MELEE_LEAD = 0.12;
+
 const ATTACK_SOUND = {
   melee: 'attack.claw',
   lob: 'attack.spit',
@@ -118,6 +121,11 @@ export function planCues(
   /** Juice (D-032): Drowned sunk in this group, and a Drowned hit by a Drowned (COMBO!). */
   let kills = 0;
   let friendlyFire = false;
+  /**
+   * death7 (feel7 C2/D6): after a melee attacker's claw (its wind-up, at 0) the blow's sounds
+   * wait for the lunge to land (render/playback `ATTACK_LEAD`, mirrored here to keep audio pure).
+   */
+  let lead = 0;
   const wobble = (cents: number) => 2 ** (((rand() * 2 - 1) * cents) / 1200);
   const add = (
     sound: string,
@@ -128,7 +136,7 @@ export function planCues(
     counts.set(sound, n + 1);
     plays.push({
       sound,
-      delay: (o.delay ?? 0) + n * 0.04,
+      delay: (o.delay ?? 0) + lead + n * 0.04,
       gain: (o.gain ?? 1) / (1 + n * 0.5),
       rate: (o.rate ?? 1) * wobble(25),
       pan: o.pan ?? panFor(o.at, size),
@@ -356,6 +364,7 @@ export function planCues(
           hold(0.3);
         } else add(ATTACK_SOUND[i.kind], { at });
         if (i.kind === 'pull') ducks(0.8);
+        if (i.kind === 'melee') lead = MELEE_LEAD;
         break;
       }
       case 'attackSkipped':

@@ -3,7 +3,7 @@
  * emit a flat list (C2); the eye wants a strike, then each chain depth, then the next force.
  *
  * - A new beat opens at a step, a cast, a move, a strike, an attack, a weather card, a surfacing,
- *   a boss phase, a fall, and at each new chain depth.
+ *   a boss phase, a fall, the battle's end, and at each new chain depth.
  * - A second push of the same unit (a slide, a gust then a draft) opens a beat.
  * - Results that the rules list after the whole chain (damage, death, siphon, house hits) join
  *   the beat in which lightning reached their tile, so a unit dies when the arc touches it.
@@ -26,6 +26,10 @@ const OPENS = new Set<GameEvent['type']>([
   'fall',
   'eaten',
   'deploy',
+  // death7: the battle's end is its own beat, so the result panel waits for the last death to
+  // finish (a boss's 1.4 s collapse, a blown-off Drowned's splash) instead of opening over it.
+  'battleWon',
+  'battleLost',
 ]);
 
 const key = (c: Coord) => c.y * 1024 + c.x;

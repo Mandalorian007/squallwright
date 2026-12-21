@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameEvent, GameState } from '../rules/types';
 import { Floaters, POP_STAGGER, type PopKind, popBox } from './floaters';
 import { BoardModel, newTileView, newUnitView } from './model';
-import { HIT_STOP, Playback, RIBBON_HOLD } from './playback';
+import { DEATH, HIT_STOP, Playback, RIBBON_HOLD } from './playback';
 
 function board() {
   const m = new BoardModel();
@@ -116,7 +116,7 @@ describe('juice playback', () => {
       STATE,
     );
     expect(juice.count()).toBe(1);
-    expect(secs).toBeLessThan(0.4 + HIT_STOP / 2);
+    expect(secs).toBeLessThan(DEATH.sunk + HIT_STOP / 2);
   });
 
   it('a still frame writes nothing', () => {

@@ -149,6 +149,11 @@ export interface UnitModels {
   flash(id: string, rgb: readonly [number, number, number], k: number, ms: number): void;
   /** impact7: the 180 ms squash-and-stretch on the unit's root (feel7 A2). */
   squash(id: string): void;
+  /**
+   * death7: a dying unit's extra root motion (feel7 C1): `tumble` rolls it (rad, a blown-off
+   * unit cartwheeling), `squat` scales its height (1 none; a sunk unit slumps to 0.6).
+   */
+  deathPose(id: string, tumble: number, squat: number): void;
   setStatus(id: string, status: UnitStatus): void;
   revive(id: string): void;
   pose(id: string, pose: UnitPose): number;
@@ -256,6 +261,9 @@ interface Rec {
   flK: number;
   flC: Float32Array;
   sq: number;
+  /** death7: roll (rad) and height scale from `deathPose`. */
+  tumble: number;
+  squat: number;
   die: number;
   dead: boolean;
   fallen: boolean;
@@ -547,6 +555,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         flK: 0,
         flC: new Float32Array(3),
         sq: -1,
+        tumble: 0,
+        squat: 1,
         die: -1,
         dead: false,
         fallen: false,
@@ -671,6 +681,13 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (r) r.sq = 0;
     },
 
+    deathPose(id, tumble, squat) {
+      const r = recs.get(id);
+      if (!r) return;
+      r.tumble = tumble;
+      r.squat = squat;
+    },
+
     play(id, motion) {
       const r = get(id);
       if (motion === 'act') {
@@ -696,6 +713,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     revive(id) {
       const r = get(id);
       r.dead = false;
+      r.tumble = 0;
+      r.squat = 1;
       r.die = -1;
       r.fallen = false;
       r.fall = 0;
@@ -1150,11 +1169,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     rootArgs[2] = r.z + bz;
     rootArgs[3] = lean - 0.12 * hk - 0.9 * dk * dk + 0.5 * r.fall;
     rootArgs[4] = r.yaw;
-    rootArgs[5] = wobble;
+    rootArgs[5] = wobble + r.tumble;
     // impact7: squash-and-stretch about the feet (feel7 A2).
     squashAt(r.sq, sqOut);
     rootArgs[6] = sc * sqOut[0]!;
-    rootArgs[7] = sc * (1 - 0.06 * r.mireK) * sqOut[1]!;
+    rootArgs[7] = sc * (1 - 0.06 * r.mireK) * sqOut[1]! * r.squat;
     rootArgs[8] = sc * sqOut[0]!;
     trsFrom(r.root, rootArgs);
     // Joints, parents first.

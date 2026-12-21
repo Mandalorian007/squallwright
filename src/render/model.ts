@@ -54,6 +54,10 @@ export interface UnitView {
   hit: number;
   /** Facing, radians about y (0 = +x). */
   facing: number;
+  /** death7: a dying unit's extra yaw (whirl), roll (tumble) and height scale (slump). */
+  spin: number;
+  tumble: number;
+  squat: number;
   pose: UnitPose;
   /** Removed from the board by playback (dead, fallen, eaten): not drawn or picked. */
   gone: boolean;
@@ -89,6 +93,9 @@ export function newUnitView(id: UnitId): UnitView {
     scale: 1,
     hit: 0,
     facing: -Math.PI / 4,
+    spin: 0,
+    tumble: 0,
+    squat: 1,
     pose: 'idle',
     gone: false,
     marching: false,
@@ -202,6 +209,9 @@ export function copyUnit(u: UnitView, s: Unit): void {
   u.lift = 0;
   u.alpha = 1;
   u.scale = 1;
+  u.spin = 0;
+  u.tumble = 0;
+  u.squat = 1;
   u.hit = 0;
   u.pose = 'idle';
   u.gone = false;
