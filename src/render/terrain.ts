@@ -16,6 +16,7 @@ import type {
   Renderer,
 } from '@thunderclap-engine/engine/render';
 import { type Mesh, Transform } from '@thunderclap-engine/engine/render';
+import { LOOK, type SkyPaint } from '../game/look';
 import { PALETTE } from '../game/palette';
 import type { Coord } from '../rules/types';
 import type { Assets } from './assets';
@@ -52,28 +53,41 @@ export const WATER_LAYER = 4;
  * Tints (linear). The scene is lit by a warm key and a cool fill (index.ts) and graded with
  * ACES, so tints sit a little under their palette hex to land near it on screen.
  */
+/** A dev look's tint drive per material (game/look.ts); today's values otherwise. */
+const K = LOOK?.tint ?? {
+  side: 0.82,
+  dry: 0.62,
+  dryAlt: 0.6,
+  wet: 0.55,
+  water: 0.7,
+  rock: 0.62,
+  wall: 0.62,
+  roof: 0.72,
+};
 const T = {
-  side: lin(PALETTE.earth, 1, 0.82),
-  dry: lin(PALETTE.grass, 1, 0.62),
-  dryAlt: lin(PALETTE.grassAlt, 1, 0.6),
-  wet: mixLin(PALETTE.grass, PALETTE.water, 0.45, 0.55),
-  water: lin(PALETTE.water, 1, 0.7),
+  side: lin(PALETTE.earth, 1, K.side),
+  dry: lin(PALETTE.grass, 1, K.dry),
+  dryAlt: lin(PALETTE.grassAlt, 1, K.dryAlt),
+  wet: mixLin(PALETTE.grass, PALETTE.water, 0.45, K.wet),
+  water: lin(PALETTE.water, 1, K.water),
   ice: lin(PALETTE.ice, 1, 0.7),
-  rock: lin(PALETTE.stone, 1, 0.62),
-  rockDark: mixLin(PALETTE.stone, PALETTE.earthDark, 0.5, 0.55),
-  mountain: mixLin(PALETTE.stone, PALETTE.wall, 0.2, 0.62),
-  wall: lin(PALETTE.wall, 1, 0.62),
-  roof: lin(PALETTE.roof, 1, 0.72),
+  rock: lin(PALETTE.stone, 1, K.rock),
+  rockDark: mixLin(PALETTE.stone, PALETTE.earthDark, 0.5, K.rock - 0.07),
+  mountain: mixLin(PALETTE.stone, PALETTE.wall, 0.2, K.rock),
+  wall: lin(PALETTE.wall, 1, K.wall),
+  roof: lin(PALETTE.roof, 1, K.roof),
   lamp: lin(HEX.lamp),
   dark: lin(HEX.outline, 1, 1.4),
   /** The backdrop's vertex colours carry the gradient; the tint only scales it. */
-  sea: [0.2, 0.2, 0.2, 1],
+  sea: LOOK ? [LOOK.sky.lit, LOOK.sky.lit, LOOK.sky.lit, 1] : [0.2, 0.2, 0.2, 1],
   sparkle: lin('#ffffff', 0.9),
 };
 
+/** A dev look's backdrop is mostly self-lit paint (its sky must not depend on the key). */
+const SEA_EMIT = LOOK ? LOOK.sky.emit : 0;
 /** The backdrop: one wide sea plane, its gradient baked into vertex colours (built once). */
 const SEA_SIZE = 90;
-const SEA_SEGS = 45;
+const SEA_SEGS = LOOK ? 150 : 45;
 /** Sparkles on the lagoon: fixed spots (world x, z offsets from the island's edge), twinkling. */
 const SPARKS = 18;
 
@@ -89,6 +103,10 @@ function smooth(a: number, b: number, v: number): number {
  * island's half-size). Linear RGB, written into the geometry in place.
  */
 function paintSea(vertices: Float32Array, floats: number, r: number): void {
+  if (LOOK) {
+    paintSky(vertices, floats, r, LOOK.sky);
+    return;
+  }
   const top = lin(PALETTE.skyTop);
   const bottom = lin(PALETTE.skyBottom);
   const sea = lin(PALETTE.sea);
@@ -107,6 +125,106 @@ function paintSea(vertices: Float32Array, floats: number, r: number): void {
       v += (sea[c]! - v) * seaK * 0.6;
       v += (shallow[c]! - v) * lagoon * 0.8;
       vertices[i + 8 + c] = v;
+    }
+    vertices[i + 11] = 1;
+  }
+}
+
+/** A cheap hash noise for the sky's cloud bands (build time only). */
+function hash2(x: number, y: number): number {
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+function vnoise(x: number, y: number): number {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy);
+  const b = hash2(ix + 1, iy);
+  const c = hash2(ix, iy + 1);
+  const d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function fbm(x: number, y: number): number {
+  let v = 0;
+  let amp = 0.5;
+  for (let o = 0; o < 3; o++) {
+    v += vnoise(x, y) * amp;
+    x = x * 2.03 + 17.1;
+    y = y * 2.03 + 9.7;
+    amp *= 0.5;
+  }
+  return v / 0.875;
+}
+
+/**
+ * A dev look's backdrop (game/look.ts): the far side of the plane (top of the screen) is a
+ * storm sky, a gradient from `top` down to a `horizon` haze, with layered cloud bands stretched
+ * screen-wide (dark undersides, lit edges toward the glow) and a soft glow; the near side is a
+ * deep sea with swell bands, and a lit lagoon hugs the island.
+ */
+function paintSky(vertices: Float32Array, floats: number, r: number, k: SkyPaint): void {
+  const top = lin(k.top);
+  const mid = lin(k.mid);
+  const hor = lin(k.horizon);
+  const sea = lin(k.sea);
+  const deep = lin(k.deep);
+  const shallow = lin(k.shallow);
+  const cloud = lin(k.cloud);
+  const lit = lin(k.cloudLit);
+  const glow = lin(k.glow);
+  // The board's far tip sits at v = -2r; the screen's top is about 7 units above it in portrait.
+  const hv = -r * 0.9;
+  const c = [0, 0, 0];
+  for (let i = 0; i + floats <= vertices.length; i += floats) {
+    const x = vertices[i]!;
+    const z = vertices[i + 2]!;
+    // v: screen-vertical (negative = top of the screen); u: screen-horizontal.
+    const v = x + z;
+    const u = x - z;
+    const d = Math.max(0, Math.hypot(Math.max(0, Math.abs(x) - r), Math.max(0, Math.abs(z) - r)));
+    // Sky above the horizon line (behind the island): top -> mid -> a hazy horizon.
+    const g1 = smooth(-2 * r - 9, -2 * r - 1, v);
+    const g2 = smooth(-2 * r - 2, hv, v);
+    for (let j = 0; j < 3; j++) {
+      let s = top[j]! + (mid[j]! - top[j]!) * g1;
+      s += (hor[j]! - s) * g2;
+      c[j] = s;
+    }
+    // Cloud bands: wide horizontal streaks, heavier high up.
+    const n = fbm(u * 0.08, v * 0.3);
+    const n2 = fbm(u * 0.16 + 40, v * 0.6 + 13);
+    const dens = n * 0.72 + n2 * 0.28;
+    const cover = k.cover * (1 - 0.45 * g2);
+    const band = smooth(1 - cover, 1 - cover + 0.1, dens);
+    const gd = Math.hypot((u - k.glowU) * 0.55, v - k.glowV);
+    const glowK = Math.exp(-(gd * gd) / (k.glowR * k.glowR));
+    const edge = Math.min(1, band * (1 - band) * 4);
+    const cl = band * k.cloudK;
+    for (let j = 0; j < 3; j++) {
+      const under = cloud[j]! + (lit[j]! - cloud[j]!) * Math.min(1, edge * 0.5 + glowK * 0.9);
+      c[j] = c[j]! + (under - c[j]!) * cl;
+      c[j] = c[j]! + glow[j]! * glowK * k.glowK * (1 - cl * 0.5);
+    }
+    // The sea below the horizon: lit by the horizon near it, deep toward the screen's bottom,
+    // swell bands and a faint cloud reflection; a lit lagoon hugs the island.
+    const seaMask = smooth(hv - 0.5, hv + 1.5, v);
+    const toDeep = smooth(hv, 2 * r + 12, v);
+    const sw = Math.sin(v * 0.9 + fbm(u * 0.12, v * 0.12) * 4);
+    const swell = smooth(0.2, 1, sw) * k.swell;
+    const lagoon = 1 - smooth(0, 3.5, d);
+    const refl = (fbm(u * 0.11, -v * 0.3 + 7) - 0.5) * 0.35;
+    for (let j = 0; j < 3; j++) {
+      let w = sea[j]! + (deep[j]! - sea[j]!) * toDeep;
+      w += (hor[j]! - w) * (1 - smooth(hv, hv + 6, v)) * 0.45;
+      w *= 1 + refl;
+      w += (lit[j]! - w) * swell * 0.22 * (1 - lagoon);
+      w += (shallow[j]! - w) * lagoon * 0.75;
+      const m = Math.max(seaMask, lagoon);
+      vertices[i + 8 + j] = c[j]! + (w - c[j]!) * m;
     }
     vertices[i + 11] = 1;
   }
@@ -256,9 +374,10 @@ export class Terrain {
     d.receiveShadow = false;
     d.layers = WATER_LAYER;
     const half = Math.max(this.space.w, this.space.h) / 2;
-    d.mesh(this.sea(half), a.sea, 0, SEA_Y, 0, 1, 1, 1, 0, T.sea, 1, 0, false);
+    d.mesh(this.sea(half), a.sea, 0, SEA_Y, 0, 1, 1, 1, 0, T.sea, 1, SEA_EMIT, false);
     const sp = this.sparks;
-    for (let i = 0; i < SPARKS; i++) {
+    const sparks = LOOK && !LOOK.sky.sparkles ? 0 : SPARKS;
+    for (let i = 0; i < sparks; i++) {
       const tw = Math.sin(time * 2.2 + sp[i * 3 + 2]! * 6.283);
       if (tw < 0.35) continue;
       const k = (tw - 0.35) / 0.65;

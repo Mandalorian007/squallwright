@@ -38,6 +38,7 @@ import { BoardSpace as FxSpace } from '../../fx/space';
 import { Storm } from '../../fx/storm';
 import { motionScale, onReducedMotion } from '../../game/a11y/motion';
 import type { SwCtx } from '../../game/engine';
+import { LOOK } from '../../game/look';
 import { boardPost } from '../../render';
 import { createAssets } from '../../render/assets';
 import { HEX, lin, lin3, mixLin } from '../../render/colors';
@@ -88,11 +89,11 @@ export interface TitleBackdropOptions {
   seed?: number;
 }
 
-const AMBIENT = lin3('#6f8f9e', 0.55);
+const AMBIENT = LOOK ? lin3(LOOK.light.ambient, LOOK.light.ambientK * 0.8) : lin3('#6f8f9e', 0.55);
 /** What a full flash adds to the ambient: a cold lift (not a glow; nothing is emissive). */
 const FLASH_AMBIENT = lin3('#b8ccd4', 0.35);
-const MOON = lin3('#a9c2cc', 1.2);
-const CLEAR = lin(HEX.deepSea, 1, 0.32);
+const MOON = LOOK ? lin3(LOOK.light.key, LOOK.light.keyK * 0.7) : lin3('#a9c2cc', 1.2);
+const CLEAR = LOOK ? lin(LOOK.sky.top) : lin(HEX.deepSea, 1, 0.32);
 /** The flash's light in the cloud and on the water where the bolt lands. */
 const CHARGE_LIGHT = lin3(HEX.charge, 1);
 /**
