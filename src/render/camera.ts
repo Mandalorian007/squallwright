@@ -37,6 +37,8 @@ export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 2.5;
 /** Easing rate (1/s): the view covers ~95% of the way in 0.3 s. */
 const EASE = 10;
+/** CSS px a side corner tile's centre keeps inside the free rect while the crop pans (frame8). */
+const CROP_PAN_KEEP = 2;
 const ORIGIN = [0, 0, 0] as const;
 const UP = [0, 1, 0] as const;
 
@@ -111,6 +113,26 @@ export class BoardCamera {
   cropTile = 56;
   private fck = Number.NaN;
   private fct = 0;
+  /**
+   * World units of the island's side the frame keeps under the land's near edge (frame8: phone
+   * landscape keeps the whole cliff on screen; `fitFrame` must be given the same).
+   */
+  get skirt(): number {
+    return this.skirtH;
+  }
+  set skirt(v: number) {
+    if (v === this.skirtH) return;
+    this.skirtH = v;
+    this.measureBoard();
+  }
+  private skirtH = SKIRT;
+  /**
+   * Frame8: sit the frame on the free rect's bottom instead of centring it, so the spare height
+   * of a tall free rect (phone portrait) is sky over the board, not a gap between the board and
+   * the bars under it.
+   */
+  alignBottom = false;
+  private fab = false;
   /** Counts layout solves (a resize, a new board, the HUD's free rect moving). */
   layouts = 0;
   /** Reduced motion: jump to each zoom and pan goal instead of easing. */
@@ -192,7 +214,7 @@ export class BoardCamera {
     // is the highest thing the frame must hold.
     const head = v[1]! * (0.5 - hw) + v[5]! * HEAD + v[9]! * (0.5 - hh) + v[13]!;
     const y1 = Math.max(land, head);
-    y0 -= v[5]! * SKIRT;
+    y0 -= v[5]! * this.skirtH;
     this.landTop = land;
     this.boxTop = y1;
     this.bcx = (x0 + x1) / 2;
@@ -212,7 +234,7 @@ export class BoardCamera {
     const c = Math.cos(pitch);
     const land = ((this.space.w + this.space.h) / Math.SQRT2) * s;
     const head = Math.max(0, HEAD * c - (Math.SQRT2 / 2) * s);
-    return Math.max(EDGE_Y + head / u, this.topBand) + (land + SKIRT * c) / u + EDGE_Y;
+    return Math.max(EDGE_Y + head / u, this.topBand) + (land + this.skirtH * c) / u + EDGE_Y;
   }
 
   /** Ease towards zoom `z` (1..2.5), centred on world point (wx, wz) if given. */
@@ -320,6 +342,15 @@ export class BoardCamera {
       const over = (this.bw - this.fw * u) / 2;
       lx = over <= 0 ? Math.min(-over, mx) : over + mx;
       ly = Math.max(0, (this.bh - this.fh * u) / 2 + my);
+      // Frame8: the portrait crop at zoom 1 pans only while both side corner tiles keep their
+      // centres CROP_PAN_KEEP px inside the free rect (every tile stays tappable, and the framing
+      // never slides more than a few px), or, for a crop that puts them off screen, just far
+      // enough to bring one of them in.
+      if (!Number.isNaN(this.cropKeep) && st[ZT] === MIN_ZOOM) {
+        const reach = this.bw / 2 - Math.SQRT2 / 2;
+        const both = (this.fw / 2 - CROP_PAN_KEEP) * u - reach;
+        lx = Math.min(lx, Math.max(0, both, (CROP_PAN_KEEP - this.cropKeep) * u));
+      }
     }
     st[PXT] = Math.max(-lx, Math.min(lx, st[PXT]!));
     st[PYT] = Math.max(-ly, Math.min(ly, st[PYT]!));
@@ -427,6 +458,7 @@ export class BoardCamera {
       this.pitchMax !== this.fpm ||
       !Object.is(this.cropKeep, this.fck) ||
       this.cropTile !== this.fct ||
+      this.alignBottom !== this.fab ||
       cw !== this.cw ||
       ch !== this.ch ||
       fx !== this.fx ||
@@ -444,6 +476,7 @@ export class BoardCamera {
       this.fpm = this.pitchMax;
       this.fck = this.cropKeep;
       this.fct = this.cropTile;
+      this.fab = this.alignBottom;
       this.solveLayout();
       this.layoutDirty = false;
       this.layouts++;
@@ -528,6 +561,7 @@ export class BoardCamera {
     // Centre the frame in what is left, or lower it just enough to clear the band.
     const boxPx = this.bh / u0;
     this.offY = Math.max(0, edge + boxPx / 2 - fh / 2);
+    if (this.alignBottom) this.offY = Math.max(this.offY, fh / 2 - boxPx / 2 - EDGE_Y);
     this.clampPan();
   }
 

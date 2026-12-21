@@ -50,8 +50,11 @@ const N = 9;
 const unit = new Float64Array(N * 2);
 const pts = new Float64Array(N * 2);
 
-/** Build the unit outline of a `w`×`h` board seen at `pitch`. Returns its top and bottom. */
-function outline(w: number, h: number, pitch: number): void {
+/**
+ * Build the unit outline of a `w`×`h` board seen at `pitch`, with `skirtH` world units of the
+ * island's side under the land's near edge.
+ */
+function outline(w: number, h: number, pitch: number, skirtH = SKIRT): void {
   const s = Math.sin(pitch);
   const c = Math.cos(pitch);
   const a = (w + h) / (2 * Math.SQRT2);
@@ -61,7 +64,7 @@ function outline(w: number, h: number, pitch: number): void {
   const head = HEAD * c;
   const top = -(b - half * s) - head;
   const side = a - half + BODY;
-  const skirt = SKIRT * c;
+  const skirt = skirtH * c;
   let i = 0;
   const put = (x: number, y: number): void => {
     unit[i++] = x;
@@ -183,7 +186,9 @@ function largest(bounds: FrameRect, keep: readonly FrameRect[], gap: number): vo
 /**
  * The largest board outline inside `bounds` that keeps `gap` px clear of every rect in `keep`
  * (all in the same CSS px space). Pitch is 30° unless raising it costs no width: then the tiles
- * grow taller, up to 45°.
+ * grow taller, up to 45°. `skirt`: world units of the island's side kept on screen under the
+ * land's near edge (frame8: phone landscape shows the whole cliff, so the island never runs off
+ * the screen's bottom).
  */
 export function fitFrame(
   bounds: FrameRect,
@@ -191,8 +196,9 @@ export function fitFrame(
   w: number,
   h: number,
   gap = 4,
+  skirt = SKIRT,
 ): Frame {
-  outline(w, h, PITCH);
+  outline(w, h, PITCH, skirt);
   largest(bounds, keep, gap);
   let pitch = PITCH;
   let k = best.k;
@@ -204,7 +210,7 @@ export function fitFrame(
     let hi = PITCH_MAX;
     for (let n = 0; n < 7; n++) {
       const mid = n === 0 ? PITCH_MAX : (lo + hi) / 2;
-      outline(w, h, mid);
+      outline(w, h, mid, skirt);
       largest(bounds, keep, gap);
       if (best.k >= want) {
         lo = mid;
@@ -216,7 +222,7 @@ export function fitFrame(
       } else hi = mid;
     }
   }
-  outline(w, h, pitch);
+  outline(w, h, pitch, skirt);
   const a = (w + h) / (2 * Math.SQRT2);
   const top = unit[1] as number;
   const bottom = unit[11] as number;
