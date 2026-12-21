@@ -54,10 +54,10 @@ export const STRIKE_LAND = 0.06;
 /** A bump's lurch meets its wall half-way through the bump (render BUMP_CONTACT). */
 export const BUMP_CONTACT = 0.1;
 /**
- * D6: the Drowned's growl leads its blow by this much. The rear (feel7 C2) is not on the board
- * yet, so the blow stays where it was and the growl rides under it; set 0.14 with C2.
+ * D6: the Drowned's growl leads its blow by this much: a melee attacker's rear-and-lunge
+ * (death7, feel7 C2) lands at render/playback `ATTACK_LEAD`, so the blow waits for it.
  */
-export const ATTACK_LEAD = 0;
+export const ATTACK_LEAD = 0.12;
 /** D4: the music sinks −6 dB (gain 0.5 at `DUCK_DEPTH` 0.7) over the wind-up, back in 0.4 s. */
 export const WINDUP_DUCK = 0.72;
 
@@ -154,6 +154,9 @@ const WEATHER_STINGER: Record<WeatherKind, string> = {
   calm: 'weather.calm',
 };
 
+/** A melee attacker's wind-up before its blow lands, s (= render/playback `ATTACK_LEAD`). */
+export const MELEE_LEAD = ATTACK_LEAD;
+
 const ATTACK_SOUND = {
   melee: 'attack.claw',
   lob: 'attack.spit',
@@ -196,6 +199,11 @@ export function planCues(
   /** Juice (D-032): Drowned sunk in this group, and a Drowned hit by a Drowned (COMBO!). */
   let kills = 0;
   let friendlyFire = false;
+  /**
+   * death7 (feel7 C2/D6): after a melee attacker's claw (its wind-up, at 0) the blow's sounds
+   * wait for the lunge to land (render/playback `ATTACK_LEAD`, mirrored here to keep audio pure).
+   */
+  let lead = 0;
   /** C1 death causes seen so far in the group, by unit. */
   const shattered = new Set<string>();
   const fell = new Set<string>();
@@ -214,7 +222,7 @@ export function planCues(
     counts.set(sound, n + 1);
     plays.push({
       sound,
-      delay: (o.delay ?? 0) + n * 0.04,
+      delay: (o.delay ?? 0) + lead + n * 0.04,
       // D5: equal hits rise a semitone and fall 1.5 dB each, so a chain climbs, not smears.
       gain: hitLayer ? (o.gain ?? 1) * 10 ** ((-1.5 * n) / 20) : (o.gain ?? 1) / (1 + n * 0.5),
       rate: (o.rate ?? 1) * (hitLayer ? 2 ** (n / 12) : 1) * wobble(25),
@@ -467,9 +475,10 @@ export function planCues(
         } else {
           // D6: the rear's growl, then the blow (the anticipation carries the threat).
           add('drowned.growl', { at, rate: voiceRate(unitDef(state, e.unit)), gain: 0.8 });
-          add(ATTACK_SOUND[i.kind], { at, delay: ATTACK_LEAD });
+          add(ATTACK_SOUND[i.kind], { at, delay: i.kind === 'melee' ? ATTACK_LEAD : 0 });
         }
         if (i.kind === 'pull') ducks(0.8);
+        if (i.kind === 'melee') lead = MELEE_LEAD;
         break;
       }
       case 'attackSkipped':

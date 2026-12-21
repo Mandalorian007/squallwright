@@ -3,7 +3,7 @@
  * emit a flat list (C2); the eye wants a strike, then each chain depth, then the next force.
  *
  * - A new beat opens at a step, a cast, a move, a strike, an attack, a weather card, a surfacing,
- *   a boss phase, a fall, and at each new chain depth.
+ *   a boss phase, a fall, the battle's end, and at each new chain depth.
  * - A second push of the same unit (a slide, a gust then a draft) opens a beat.
  * - A cast is a beat of its own (vfx7): the hero's wind-up plays in it (`fxDuration('cast')`),
  *   and what the ability does lands in the next beat, once the wind-up is through.
@@ -28,6 +28,10 @@ const OPENS = new Set<GameEvent['type']>([
   'fall',
   'eaten',
   'deploy',
+  // death7: the battle's end is its own beat, so the result panel waits for the last death to
+  // finish (a boss's 1.4 s collapse, a blown-off Drowned's splash) instead of opening over it.
+  'battleWon',
+  'battleLost',
 ]);
 
 const key = (c: Coord) => c.y * 1024 + c.x;

@@ -21,6 +21,7 @@ import {
 import { motionScale, onReducedMotion } from '../game/a11y';
 import type { CreateFx, FxLayer, RenderLayer } from '../game/view';
 import { impact } from '../render/impact';
+import { ATTACK_LEAD, BLOWN_OUT, DEATH, isBossUnit, TIMING } from '../render/playback';
 import type {
   AbilityId,
   BattleState,
@@ -194,6 +195,12 @@ export function createFxLayer(
     rad: number,
   ) => mix.add(x, y, z, r, g, b, rad);
   const bossL = { x: 0, y: 0, z: 0, strength: 0 };
+  /** death7, per group: units a shatter killed; each unit's last shove direction. */
+  const shatteredNow = new Set<string>();
+  /** death7: units that fell this group; their death is the fall's far splash (`fall`). */
+  const fellNow = new Set<string>();
+  const pushDir = new Map<string, Dir>();
+  const pushSteps = new Map<string, number>();
   const crackleOpts = { life: 0.14 };
   const crackle = {
     arc(ax: number, ay: number, az: number, bx: number, by: number, bz: number, life: number) {
@@ -594,7 +601,30 @@ export function createFxLayer(
     }
   }
 
+  /**
+   * death7, blown off (feel7 C1): the board's unit tumbles out along its shove (render/playback
+   * `fallAt`); fx sends it off with a gale streak and catches it with a big far splash where it
+   * meets the sea, and a ring that spreads there.
+   */
   function fall(e: Extract<GameEvent, { type: 'fall' }>): void {
+    const d = pushDir.get(e.unit);
+    let ox = d ? DX[d] : 0;
+    let oy = d ? DY[d] : 0;
+    // Into a hole in the board it drops straight through (the board does the same).
+    if (space.inside(e.at.x + ox, e.at.y + oy)) {
+      ox = 0;
+      oy = 0;
+    }
+    const lx = wx(e.at.x + ox * BLOWN_OUT);
+    const lz = wz(e.at.y + oy * BLOWN_OUT);
+    if (ox !== 0 || oy !== 0) galeStreak(wx(e.at.x), floor(e.at), wz(e.at.y), ox, oy, 8);
+    // The board's tumble starts once its shove steps are done (pushPerTile each).
+    const after = (pushSteps.get(e.unit) ?? 0) * TIMING.pushPerTile;
+    at(after + DEATH.blown - 0.02, () => {
+      splash(lx, SEA_Y, lz, true);
+      droplets(lx, SEA_Y, lz, 18, 4.4);
+      ring(lx, SEA_Y, lz, 0.9, C.whitewash, 0.6);
+    });
     const x = wx(e.at.x);
     const z = wz(e.at.y);
     // A streak down the chasm, then the sea takes it.
@@ -609,14 +639,153 @@ export function createFxLayer(
       particles.emit();
     }
     puff(x, 0, z, 4, C.slate, 0.4, 0.6, 0.14);
-    at(0.32, () => splash(x, SEA_Y, z, true));
+  }
+
+  /**
+   * death7, shattered (feel7 C1/B3): the body is gone in two frames; big ice chunks fly and bounce,
+   * glints sparkle, and a frost film stays on the floor a moment.
+   */
+  function shatterDeath(x: number, y: number, z: number): void {
+    // Big chunks, a third of them a deeper tide blue so they read against a pale board or a
+    // bolt's glare (the first shots had all-white chunks that vanished under the strike).
+    for (let i = 0; i < n(10, 6); i++) {
+      const a = (i / 10) * Math.PI * 2 + jit.signed(0.3);
+      const sp = jit.range(1.5, 2.6);
+      spec.reset().at(x + Math.cos(a) * 0.1, y + jit.range(0.25, 0.55), z + Math.sin(a) * 0.1);
+      spec.vel(Math.cos(a) * sp, jit.range(2.4, 3.8), Math.sin(a) * sp);
+      spec.color(i % 3 === 0 ? C.tide : i % 2 ? C.ice : C.rime, 1);
+      spec.e = i % 3 === 1 ? 0.6 : 0.15;
+      spec.life = jit.range(0.9, 1.2);
+      spec.size = jit.range(0.2, 0.27);
+      spec.size1 = 0.13;
+      spec.grav = 11;
+      spec.drag = 0.6;
+      spec.floor = y + 0.02;
+      particles.emit();
+    }
+    for (let i = 0; i < n(20, 6); i++) {
+      spec.reset().at(x + jit.signed(0.2), y + jit.range(0.2, 0.7), z + jit.signed(0.2));
+      spec.vel(jit.signed(2.6), jit.range(0.6, 2.4), jit.signed(2.6));
+      spec.color(C.rime, 1);
+      spec.glow = true;
+      spec.e = jit.range(3, 5);
+      spec.life = jit.range(0.25, 0.5);
+      spec.size = 0.035;
+      spec.size1 = 0.005;
+      spec.grav = 4;
+      spec.drag = 2;
+      particles.emit();
+    }
+    // The frost film: a pale disc on the floor that lasts ~1.5 s.
+    spec.reset().at(x, y + 0.015, z);
+    spec.color(C.ice, 0.55);
+    spec.life = 1.5;
+    spec.size = 0.75;
+    spec.size1 = 0.85;
+    spec.flat = 0.03;
+    particles.emit();
+  }
+
+  /**
+   * death7, sunk (feel7 C1): a brine whirl spirals in while the body slumps and turns down
+   * (playback `dieAt`), a splash ring, then a pop of bubbles as it goes under.
+   */
+  function sunkDeath(x: number, y: number, z: number, k: number): void {
+    const N = n(10 * k, 6);
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const r = 0.42 * k;
+      spec.reset().at(x + Math.cos(a) * r, y + 0.03 + jit.range(0, 0.05), z + Math.sin(a) * r);
+      // Tangential plus inward: a spiral that closes on the body as the drag bleeds it.
+      const t = 2.4 * k;
+      spec.vel(-Math.sin(a) * t - Math.cos(a) * 0.9, 0, Math.cos(a) * t - Math.sin(a) * 0.9);
+      spec.color(i % 2 ? C.tide : C.gale, 0.75);
+      spec.life = 0.55;
+      spec.size = 0.07;
+      spec.size1 = 0.03;
+      spec.stretch = 0.05;
+      spec.flat = 0.3;
+      spec.drag = 2.2;
+      particles.emit();
+    }
+    ring(x, y, z, 0.55 * k, C.gale, 0.6);
+    at(0.3, () => {
+      for (let i = 0; i < n(6 * k, 3); i++) {
+        spec.reset().at(x + jit.signed(0.18 * k), y + 0.02, z + jit.signed(0.18 * k));
+        spec.vel(jit.signed(0.25), jit.range(0.8, 1.5), jit.signed(0.25));
+        spec.color(C.gale, 0.8);
+        spec.e = 0.2;
+        spec.life = jit.range(0.25, 0.4);
+        spec.size = jit.range(0.04, 0.07);
+        spec.size1 = 0.09;
+        particles.emit();
+      }
+      droplets(x, y, z, 6 * k, 1.8);
+    });
+  }
+
+  /**
+   * death7, a boss down (feel7 C3): three staggered bursts with the board's kicks, a sheet of
+   * sky light (through the flash governor), and a whirlpool that opens under it as it sinks.
+   */
+  function bossDeath(x: number, y: number, z: number): void {
+    const bursts = [0, 0.18, 0.36];
+    for (let b = 0; b < bursts.length; b++) {
+      at(bursts[b]!, () => {
+        const ox = jit.signed(0.5);
+        const oz = jit.signed(0.5);
+        sparks(x + ox, y + 0.8, z + oz, 26, 3.4, 3);
+        chips(x + ox, y + 0.9, z + oz, 10, C.drownedBody, 2.2);
+        puff(x + ox, y + 0.4, z + oz, 6, C.slate, 0.5, 1.4, 0.26);
+        splash(x + ox, y, z + oz, true);
+      });
+    }
+    at(0.4, () => {
+      storm.sheetNow(0.6);
+      coinBurst(x, y + 0.9, z, 3);
+    });
+    // The whirlpool: rings of brine spiralling in, four waves over 0.8 s.
+    for (let w = 0; w < 4; w++) at(0.4 + w * 0.2, () => sunkDeath(x, y, z, 2.4 - w * 0.3));
+  }
+
+  /** Lamp-gold sparks up off a kill, like a coin pop (D-032). */
+  function coinBurst(x: number, y: number, z: number, k: number): void {
+    for (let i = 0; i < n(16 * k, 6); i++) {
+      const a = (i / 16) * Math.PI * 2;
+      spec.reset().at(x, y, z);
+      spec.vel(
+        Math.cos(a) * jit.range(1.2, 2.2) * k,
+        jit.range(2.2, 3.6),
+        Math.sin(a) * jit.range(1.2, 2.2) * k,
+      );
+      spec.color(i % 3 === 0 ? C.bone : C.lamp, 1);
+      spec.life = jit.range(0.45, 0.7);
+      spec.size = 0.06;
+      spec.size1 = 0.01;
+      spec.stretch = 0.04;
+      spec.drag = 2.5;
+      spec.grav = 6;
+      spec.glow = true;
+      particles.emit();
+    }
   }
 
   function death(e: Extract<GameEvent, { type: 'death' }>): void {
     const { x, z, big } = unitCentre(e.unit, e.at);
     const y = floor(e.at);
     const k = big ? 2 : 1;
+    if (e.side === 'drowned' && (big || isBossUnit({ size: 1, def: e.def }))) {
+      bossDeath(x, y, z);
+      return;
+    }
+    if (fellNow.has(e.unit)) return;
+    if (e.side === 'drowned' && shatteredNow.has(e.unit)) {
+      coinBurst(x, y + 0.45, z, 1);
+      shatterDeath(x, y, z);
+      return;
+    }
     if (e.side === 'drowned') {
+      sunkDeath(x, y, z, k);
       // Juice (D-032): a burst of lamp-gold sparks flies up off the kill, like a coin pop.
       for (let i = 0; i < n(16 * k, 6); i++) {
         const a = (i / 16) * Math.PI * 2;
@@ -677,8 +846,26 @@ export function createFxLayer(
     mix.flicker(x + 0.7, z + 0.7, 0.9);
     chips(x, y + 0.5, z, 10, C.whitewash, 1.6);
     chips(x, y + 0.8, z, 6, C.roof, 1.8);
+    // death7 (feel7 C2): roof chunks that read at phone scale, splinters and a spit of lamp sparks
+    // from the window as the lights flicker.
+    roofChunks(x, y + 0.95, z);
+    sparks(x, y + 0.55, z, 10, 1.8, 2.2);
     puff(x, y + 0.1, z, 8, C.bone, 0.4, 1, 0.18);
     if (e.cause === 'flood') splash(x, y, z, true);
+  }
+
+  function roofChunks(x: number, y: number, z: number): void {
+    for (let i = 0; i < n(6, 4); i++) {
+      spec.reset().at(x + jit.signed(0.2), y, z + jit.signed(0.2));
+      spec.vel(jit.signed(1.8), jit.range(1.8, 3), jit.signed(1.8));
+      spec.color(i % 3 === 0 ? C.outline : C.roof, 1);
+      spec.life = jit.range(0.6, 0.85);
+      spec.size = jit.range(0.09, 0.13);
+      spec.size1 = 0.06;
+      spec.grav = 10;
+      spec.floor = y - 0.95;
+      particles.emit();
+    }
   }
 
   function freeze(e: Extract<GameEvent, { type: 'freeze' }>, order: number): void {
@@ -1301,6 +1488,7 @@ export function createFxLayer(
       dimLeft = 0;
       chainFrom = new Map();
       dragged.clear();
+      pushDir.clear();
       units = new Map();
       clearing = 0;
       if (!b) {
@@ -1324,10 +1512,30 @@ export function createFxLayer(
       const cast = lastCast;
       lastCast = null;
       if (cast && !events.some((e) => e.type === 'cast')) castImpact(cast, events, b);
+      shatteredNow.clear();
+      fellNow.clear();
+      // pushDir lives across this dispatch's groups (a push and its fall are often two beats);
+      // sync clears it. pushSteps is this group's: a fall in a later group waits for none.
+      pushSteps.clear();
+      let melee = false;
+      for (const e of events) {
+        if (e.type === 'thaw' && e.cause === 'shatter') shatteredNow.add(e.unit);
+        else if (e.type === 'damage' && e.mods.includes('shatter')) shatteredNow.add(e.unit);
+        else if (e.type === 'fall') fellNow.add(e.unit);
+        else if (e.type === 'push') {
+          pushDir.set(e.unit, e.dir);
+          pushSteps.set(e.unit, (pushSteps.get(e.unit) ?? 0) + 1);
+        } else if (e.type === 'attack' && e.intent.kind === 'melee') melee = true;
+      }
+      // A melee attacker winds up first (render/playback `ATTACK_LEAD`): its blow's fx wait.
+      let lead = 0;
       let freezes = 0;
       for (const e of events) {
-        playOne(e, b, events, freezes);
+        const order = freezes;
+        if (lead > 0) at(lead, () => playOne(e, b, events, order));
+        else playOne(e, b, events, order);
         if (e.type === 'freeze') freezes++;
+        if (melee && e.type === 'attack') lead = ATTACK_LEAD;
       }
       if (events.some((e) => e.type === 'bossPhase')) storm.engine = 2;
       return groupDuration(events);

@@ -32,7 +32,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { prewarmAudio } from './audio/prewarm';
 import { loadContent, SANDBOX_MAP } from './content';
-import { guardDevice, quietWarmDraws, showUnsupported } from './game/boot';
+import { clampPassRects, guardDevice, quietWarmDraws, showUnsupported } from './game/boot';
 import { createController, discard, resume, writeSave } from './game/controller';
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
 import { exposeDev, exposeOverflows } from './game/dev';
@@ -87,6 +87,8 @@ async function main(root: HTMLElement): Promise<void> {
   ensureShellStyles(document);
   // harden5 P2.7: no "vertex count of 0" warning from the engine's pipeline warm-up on Chromium.
   quietWarmDraws();
+  // death7: a rotate can leave one frame's scissor larger than its new target (onboard1 flake).
+  clampPassRects();
 
   await stormwatch;
   const ctx = await createGame(

@@ -18,6 +18,7 @@
 import { watchDeviceLoss } from './device-lost';
 import { engineDetail, showNoGpu } from './screens';
 
+export { clampPassRects } from './clamp-rects';
 export { REBUILD_WINDOW_MS, shouldRebuild } from './device-lost';
 export { isChromium, quietWarmDraws } from './quiet-warm';
 export { showLost, showNoGpu, showRelighting } from './screens';

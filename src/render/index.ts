@@ -867,7 +867,9 @@ export function createRender(ctx: SwCtx): BoardView {
       if (it && it.kind === 'line' && it.drag && !u.frozen) {
         u.facing = Math.atan2(-DIR_Y[it.dir], DIR_X[it.dir]);
       }
-      units.place(u.id, cx, feetAt(u) + u.lift, cz, u.facing + Math.PI / 2);
+      units.place(u.id, cx, feetAt(u) + u.lift, cz, u.facing + u.spin + Math.PI / 2);
+      // death7: a dying unit's whirl, tumble and slump (feel7 C1); 0/1 otherwise.
+      units.deathPose(u.id, u.tumble, u.squat);
       const marching = u.pose === 'move';
       if (marching !== u.marching) {
         u.marching = marching;

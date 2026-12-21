@@ -17,6 +17,7 @@ import type { BoardQuery } from './intents';
 import { intentTiles } from './intents';
 import { SEA_Y } from './layout';
 import { type BoardModel, copyUnit, newUnitView, type TileView, type UnitView } from './model';
+import { BOSS_KINDS } from './units/kinds';
 
 const TIMING_BUMP = 0.2;
 
@@ -41,8 +42,8 @@ interface Pending {
   t: number;
   spec: HitSpec;
   colour: ImpactColour | null;
-  /** 0 full hit; 1 flash + squash only (+ the kill's 30 ms); 2 a bare stop of `ms`. */
-  mode: 0 | 1 | 2;
+  /** 0 full hit; 1 flash + squash only (+ the kill's 30 ms); 2 a bare stop of `ms`; 3 a bare kick of `ms` px. */
+  mode: 0 | 1 | 2 | 3;
   ms: number;
   dir: { x: number; y: number };
 }
@@ -64,6 +65,43 @@ export const RIBBON_MS = { you: 600, foe: 800 } as const;
 function headOf(u: UnitView): number {
   return u.size > 1 ? 2 : u.side === 'wright' ? 1.35 : 1.05;
 }
+
+/**
+ * death7 (feel7 C1/C3): how long each death takes, seconds. Sunk: slump, whirl and sink;
+ * shattered: gone two frames after the white flash (the ice chunks take over); blown off: a
+ * tumbling arc off the board into the sea; a boss: the 1.4 s collapse.
+ */
+/**
+ * A boss: two-tile, or one of the size-1 region bosses (the Dredger and kin), by def. death7: the
+ * big stop and the collapse were keyed on size alone, so the mill-dam Dredger died like a beetle.
+ */
+export function isBossUnit(u: { size: number; def: string }): boolean {
+  return u.size > 1 || (BOSS_KINDS as readonly string[]).includes(u.def);
+}
+
+export const DEATH = { sunk: 0.5, shatter: 0.05, blown: 0.7, boss: 1.4 } as const;
+/** How a death plays (`Anim.ax` of a 'die'). */
+const SUNK = 0;
+const SHATTERED = 1;
+const BOSS_DOWN = 2;
+/**
+ * feel7 C2: a melee attacker's wind-up. It rears, then lunges; the blow (the house's jolt, the
+ * hero's hurt flash) lands this far into its beat. Inside the beat, not added to it: the house
+ * shake is shortened by the same, so pace7's enemy-turn budget holds.
+ */
+export const ATTACK_LEAD = 0.12;
+/** The lunge's reach and its rear-back, tiles; the return after the blow, s. */
+const LUNGE = 0.28;
+const REAR = 0.07;
+const LUNGE_BACK = 0.14;
+/** The wind-up tell on the attacker: a hot ember flash (linear RGB), ms. */
+const TELL: readonly [number, number, number] = [1, 0.28, 0.08];
+const TELL_MS = 200;
+/** The boss's collapse: kicks at these offsets (s) after it starts, px (feel7 C3). */
+const BOSS_KICKS = [0.18, 0.36] as const;
+const BOSS_KICK_PX = 6;
+/** How far the boss sinks, tiles. */
+const BOSS_SINK = 1.2;
 
 /** Words the board shouts (the words lane may replace these). */
 export const JUICE_WORDS = {
@@ -90,7 +128,17 @@ export const TIMING = {
 } as const;
 
 type AnimKind =
-  'path' | 'step' | 'bump' | 'hit' | 'die' | 'fall' | 'eaten' | 'surface' | 'shake' | 'flash';
+  | 'path'
+  | 'step'
+  | 'bump'
+  | 'hit'
+  | 'die'
+  | 'fall'
+  | 'eaten'
+  | 'surface'
+  | 'shake'
+  | 'flash'
+  | 'lunge';
 
 interface Anim {
   kind: AnimKind;
@@ -155,6 +203,18 @@ export class Playback {
   private hopT = -1;
   private bobT = 0;
   private readonly atk = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
+  /** death7, per group: units a shatter killed, the last push of each unit, when blows land. */
+  private readonly shattered = new Set<UnitId>();
+  /** This group's units that fell (off the board or into a chasm): their fall is their death. */
+  private readonly fell = new Set<UnitId>();
+  /**
+   * Each unit's last push this dispatch, for the way a fall goes. Kept across groups (the push
+   * and its fall are often separate beats) and cleared when the queue settles (`synced`).
+   */
+  private readonly pushes = new Map<UnitId, Extract<GameEvent, { type: 'push' }>>();
+  private readonly landAt = new Map<UnitId, number>();
+  /** This group's blows wait this long for an attacker's wind-up (feel7 C2), s. */
+  private lead = 0;
   private readonly onAimed = (x: number, y: number): void => {
     if (this.model.tile(x, y)?.kind === 'house') this.aimed.add(x + y * 64);
   };
@@ -201,6 +261,7 @@ export class Playback {
    * Mid-turn (an undo) an existing snapshot is kept: it is the turn's start.
    */
   synced(phase: string, turnStart: boolean): void {
+    this.pushes.clear();
     if (phase !== 'player') {
       this.aimed.clear();
       this.struck.clear();
@@ -233,7 +294,7 @@ export class Playback {
    */
   private impactAt(
     t: number,
-    mode: 0 | 1 | 2,
+    mode: 0 | 1 | 2 | 3,
     unit: UnitView | null,
     dmg: number,
     kill: boolean,
@@ -261,7 +322,7 @@ export class Playback {
     s.unit = unit ? unit.id : null;
     s.dmg = dmg;
     s.kill = kill;
-    s.boss = unit ? unit.size > 1 : false;
+    s.boss = unit ? isBossUnit(unit) : false;
     s.hero = unit ? unit.side === 'wright' : false;
     s.kind = kind;
     s.chained = chained;
@@ -271,7 +332,7 @@ export class Playback {
       slot.dir.y = ty - this.srcY;
       s.dir = slot.dir;
     } else s.dir = null;
-    if (this.reduced) return 0;
+    if (this.reduced || mode === 3) return 0;
     if (mode === 2) return ms / 1000;
     if (mode === 1) return kill ? 0.03 : 0;
     return hitStopMs(s) / 1000;
@@ -295,6 +356,10 @@ export class Playback {
     const s = p.spec;
     if (p.mode === 2) {
       im.stop(p.ms);
+      return;
+    }
+    if (p.mode === 3) {
+      im.kick(0, 1, p.ms, 140);
       return;
     }
     // The blow's sound on the stop's first frame (audio7, feel7 D1); audio keeps wall time. A
@@ -353,7 +418,8 @@ export class Playback {
 
   /** When `unit` can start its next step in this group. */
   private slot(id: UnitId): number {
-    return Math.max(this.clock, this.busyUntil.get(id) ?? this.clock);
+    const t0 = this.clock + this.lead;
+    return Math.max(t0, this.busyUntil.get(id) ?? t0);
   }
 
   private face(u: UnitView, dx: number, dy: number): void {
@@ -371,8 +437,16 @@ export class Playback {
     this.carrySrc = false;
     // A beat with a chain in it is a later depth: its bolts get the short stop.
     let chained = false;
+    this.lead = 0;
+    this.shattered.clear();
+    this.fell.clear();
+    this.landAt.clear();
     for (const e of events) {
       if (e.type === 'chain' && e.depth > 0) chained = true;
+      else if (e.type === 'thaw' && e.cause === 'shatter') this.shattered.add(e.unit);
+      else if (e.type === 'damage' && e.mods.includes('shatter')) this.shattered.add(e.unit);
+      else if (e.type === 'push') this.pushes.set(e.unit, e);
+      else if (e.type === 'fall') this.fell.add(e.unit);
     }
     const at = (e: Anim) => {
       end = Math.max(end, e.start + e.dur);
@@ -489,6 +563,7 @@ export class Playback {
           if (e.source === 'bolt' || e.source === 'squall' || e.source === 'engine') {
             land += chained ? 0 : STRIKE_LAND;
           } else if (e.source === 'bump') land += BUMP_CONTACT;
+          this.landAt.set(u.id, land);
           if (e.amount > 0) {
             const shatter = e.mods.includes('shatter');
             const colour: ImpactColour | null =
@@ -526,17 +601,59 @@ export class Playback {
         case 'death': {
           const u = m.byId.get(e.unit);
           if (!u) break;
-          const a = this.add('die', this.slot(u.id), TIMING.death, u);
-          at(a);
+          // death7: the death says how (feel7 C1). A shatter goes at once, two frames after its
+          // white flash; a sunk unit slumps as its hit recoil ends; a boss collapses.
+          const boss = isBossUnit(u);
+          const style = boss ? BOSS_DOWN : this.shattered.has(u.id) ? SHATTERED : SUNK;
+          const land = this.landAt.get(u.id);
+          const start =
+            style === SHATTERED && land !== undefined
+              ? land + 0.03
+              : style === SUNK && land !== undefined
+                ? Math.max(this.clock, land + 0.12)
+                : this.slot(u.id);
+          const dur = boss ? DEATH.boss : style === SHATTERED ? DEATH.shatter : DEATH.sunk;
+          // A unit that fell this group already tumbled into the sea: its death is the splash.
+          // (A die here would bring it back, hovering over the water past the edge.)
+          let a: { start: number } = { start: this.slot(u.id) };
+          if (!this.fell.has(u.id) || boss) {
+            const die = this.add('die', start, dur, u);
+            die.ax = style;
+            at(die);
+            a = die;
+          }
+          if (boss && !this.reduced) {
+            for (const dt of BOSS_KICKS) {
+              this.impactAt(
+                a.start + dt,
+                3,
+                null,
+                0,
+                true,
+                'death',
+                null,
+                false,
+                0,
+                0,
+                BOSS_KICK_PX,
+              );
+            }
+          }
           if (e.side === 'drowned') {
             this.actionKills++;
             // A boss going down: its own big kick and stop (feel7 A1/A3).
-            if (u.size > 1) {
+            if (isBossUnit(u)) {
               hold += this.impactAt(a.start, 0, u, 0, true, 'death', null, false, e.at.x, e.at.y);
             }
             if (j) {
-              const cx = e.at.x + (u.size - 1) / 2;
-              const cy = e.at.y + (u.size - 1) / 2;
+              let cx = e.at.x + (u.size - 1) / 2;
+              let cy = e.at.y + (u.size - 1) / 2;
+              // impact7's gap: a wright on the tile just above on screen would wear the stamp;
+              // nudge it half a tile to the side (feel7 A4).
+              if (this.wrightAbove(e.at.x, e.at.y)) {
+                cx += NUDGE;
+                cy -= NUDGE;
+              }
               const dt0 = a.start - this.clock;
               j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.15, dt0);
               if (this.actionKills >= 2) {
@@ -551,7 +668,18 @@ export class Playback {
         case 'fall': {
           const u = m.byId.get(e.unit);
           if (!u) break;
-          const a = this.add('fall', this.slot(u.id), TIMING.death, u);
+          // death7: blown off (feel7 C1) — a tumbling arc away along the shove, into the sea.
+          const a = this.add('fall', this.slot(u.id), DEATH.blown, u);
+          const p = this.pushes.get(u.id);
+          a.ax = e.at.x;
+          a.ay = e.at.y;
+          a.bx = p ? Math.sign(p.to.x - p.from.x) : 0;
+          a.by = p ? Math.sign(p.to.y - p.from.y) : 0;
+          // Off the board's edge it flies clear; into a hole in the board it drops through.
+          if (m.tile(e.at.x + a.bx, e.at.y + a.by)) {
+            a.bx = 0;
+            a.by = 0;
+          }
           at(a);
           break;
         }
@@ -618,8 +746,10 @@ export class Playback {
           if (!t) break;
           t.hits++;
           this.struck.add(e.at.x + e.at.y * 64);
-          // pace7: the shake runs its full length, but the beat moves on at HOUSE_BEAT.
-          const a = this.add('shake', this.clock, TIMING.houseHit, null, t);
+          // After an attacker's wind-up the house jolts at the lunge's contact (feel7 C2); pace7:
+          // the beat still moves on at HOUSE_BEAT.
+          const a = this.add('shake', this.clock + this.lead, TIMING.houseHit - this.lead, null, t);
+          at(a);
           end = Math.max(end, this.clock + HOUSE_BEAT);
           hold += this.impactAt(a.start, 0, null, 1, false, 'house', null, false, e.at.x, e.at.y);
           break;
@@ -670,6 +800,7 @@ export class Playback {
             this.srcX = Math.round(u.x);
             this.srcY = Math.round(u.y);
             this.hasSrc = true;
+            if (e.type === 'attack') at(this.windUp(u, e.intent));
           }
           break;
         }
@@ -716,6 +847,38 @@ export class Playback {
     }
     this.carrySrc = this.hasSrc && events.length === 1 && events[0]!.type === 'cast';
     return Math.max(0, end - this.clock) + Math.min(MAX_HOLD, hold);
+  }
+
+  /**
+   * feel7 C2: the attacker's tell (an ember flash, its act pose) and, for a melee blow, the
+   * rear-and-lunge that carries the hit; the group's blows wait `ATTACK_LEAD` for it.
+   */
+  private windUp(u: UnitView, it: Extract<GameEvent, { type: 'attack' }>['intent']): Anim {
+    this.impact.flash(u.id, TELL, TELL_MS);
+    u.pose = 'act';
+    const melee = it.kind === 'melee';
+    if (melee) this.lead = ATTACK_LEAD;
+    const a = this.add('lunge', this.clock, melee ? ATTACK_LEAD + LUNGE_BACK : 0.2, u);
+    a.ax = u.x;
+    a.ay = u.y;
+    if (melee) {
+      const l = Math.hypot(it.dx, it.dy) || 1;
+      a.bx = it.dx / l;
+      a.by = it.dy / l;
+      this.face(u, it.dx, it.dy);
+    }
+    return a;
+  }
+
+  /** A living wright stands on a tile just above (x, y) on screen (the camera looks from +x+y). */
+  private wrightAbove(x: number, y: number): boolean {
+    for (const v of this.model.units) {
+      if (v.gone || v.side !== 'wright') continue;
+      const dx = Math.round(v.x) - x;
+      const dy = Math.round(v.y) - y;
+      if (dx <= 0 && dy <= 0 && dx >= -1 && dy >= -1 && dx + dy < 0) return true;
+    }
+    return false;
   }
 
   private flash(t: TileView, c: ArrayLike<number>, start: number, dur: number, k: number): Anim {
@@ -833,17 +996,24 @@ export class Playback {
       }
       case 'die': {
         if (!u) break;
-        u.alpha = 1 - f;
-        u.lift = -0.3 * f;
-        u.pose = 'die';
-        if (f >= 1) u.gone = true;
+        dieAt(u, a.ax, f, a.dur, this.reduced);
         break;
       }
       case 'fall': {
         if (!u) break;
-        u.lift = (SEA_Y - 0.4) * f * f;
-        u.alpha = f < 0.7 ? 1 : 1 - (f - 0.7) / 0.3;
-        if (f >= 1) u.gone = true;
+        fallAt(u, a, f, this.reduced);
+        break;
+      }
+      case 'lunge': {
+        if (!u) break;
+        const k = this.reduced ? 0 : lungeAt(f * a.dur, a.dur);
+        u.x = a.ax + a.bx * k;
+        u.y = a.ay + a.by * k;
+        if (f >= 1) {
+          u.x = a.ax;
+          u.y = a.ay;
+          if (u.pose === 'act') u.pose = 'idle';
+        }
         break;
       }
       case 'eaten': {
@@ -874,6 +1044,86 @@ export class Playback {
     }
   }
 }
+
+/** The SUNK! stamp's sideways nudge off a wright above it, tiles along each axis (~½ tile on screen). */
+const NUDGE = 0.35;
+
+/** The lunge's reach (tiles toward the target) `t` s into a lunge of `dur` (feel7 C2). */
+export function lungeAt(t: number, dur: number): number {
+  const L = ATTACK_LEAD;
+  if (t <= 0 || dur <= 0) return 0;
+  if (dur < L) return 0;
+  if (t < L * 0.45) return -REAR * ease(t / (L * 0.45));
+  if (t < L) return -REAR + (LUNGE + REAR) * ease((t - L * 0.45) / (L * 0.55));
+  return LUNGE * (1 - ease(Math.min(1, (t - L) / Math.max(1e-3, dur - L))));
+}
+
+/** A death `f` (0..1) of the way through, on the unit's view (feel7 C1/C3). */
+export function dieAt(u: UnitView, style: number, f: number, dur: number, reduced: boolean): void {
+  const t = f * dur;
+  if (style === SHATTERED) {
+    // Two frames of white, then nothing: the ice chunks are the body now.
+    u.pose = 'hit';
+    if (f >= 1) {
+      u.gone = true;
+      u.pose = 'idle';
+      u.alpha = 0;
+    }
+    return;
+  }
+  if (style === BOSS_DOWN) {
+    // The collapse: it shudders, then goes down turning, into the whirlpool fx draws under it.
+    u.pose = t < 0.45 ? 'hit' : 'die';
+    const k = ease(Math.min(1, t / dur));
+    u.lift = -BOSS_SINK * k * k;
+    u.spin = reduced ? 0 : 0.9 * Math.PI * k * k;
+    u.tumble = reduced ? 0 : 0.06 * Math.sin(t * 40) * (1 - k);
+    u.alpha = 1 - k;
+    if (f >= 1) {
+      u.gone = true;
+      u.tumble = 0;
+    }
+    return;
+  }
+  // Sunk: slump to 0.6 tall over 120 ms, then whirl down half a tile into the brine.
+  u.pose = 'die';
+  u.squat = 1 - 0.4 * ease(Math.min(1, t / 0.12));
+  u.spin = reduced ? 0 : 2.5 * Math.PI * f * f;
+  u.lift = -0.5 * f * f;
+  u.alpha = 1 - f;
+  if (f >= 1) u.gone = true;
+}
+
+/** A blown-off unit `f` of the way along its tumble (feel7 C1): out `bx, by`, up, then the sea. */
+function fallAt(
+  u: UnitView,
+  a: { ax: number; ay: number; bx: number; by: number },
+  f: number,
+  reduced: boolean,
+): void {
+  const S = SEA_Y - 0.4;
+  if (reduced) {
+    u.lift = S * f * f;
+  } else {
+    // A ballistic arc: peak 0.5 tile up, landing on the sea at f = 1.
+    const v0 = 1 + Math.sqrt(1 - 2 * S);
+    const g = v0 - S;
+    const out = BLOWN_OUT * f;
+    u.x = a.ax + a.bx * out;
+    u.y = a.ay + a.by * out;
+    u.lift = v0 * f - g * f * f;
+    const side = a.bx + a.by >= 0 ? 1 : -1;
+    u.tumble = side * 3 * Math.PI * f;
+  }
+  u.alpha = f < 0.8 ? 1 : 1 - (f - 0.8) / 0.2;
+  if (f >= 1) {
+    u.gone = true;
+    u.tumble = 0;
+  }
+}
+
+/** How far a blown-off unit flies past the board's edge, tiles (feel7 C1). */
+export const BLOWN_OUT = 1.2;
 
 function findUnit(state: GameState, id: UnitId): Unit | null {
   const units = state.battle?.units;
