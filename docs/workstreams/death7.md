@@ -15,6 +15,7 @@ Brief: docs/workstreams/_vibe7.md. Spec: docs/research/feel7-combat.md §2(c) (C
   - A melee attacker also rears back and lunges toward its target. The blow lands `ATTACK_LEAD` = 0.12 s into the beat.
   - The house shake, the fx and the audio (`MELEE_LEAD`) all wait for that lead. The house shake is shortened by the same amount, so the beat is no longer than before (tested: ≤ 0.58 s).
   - A house hit adds roof chunks and a burst of sparks to the existing jolt and lamp flicker.
+  - Audio (after merging audio7): `ATTACK_LEAD` in `src/audio/cues.ts` is now 0.12, matching the render rear. The Drowned's growl plays at the claw, and a melee attack's sound waits for the lunge. The group's other cues wait `MELEE_LEAD` (= `ATTACK_LEAD`). A blow's thump comes from `Playback.fire`, so it already lands on the deferred impact frame.
   - Non-melee attacks get a 0.2 s minimum on the board because of the tell anim. pace7 should take a look.
 - **Bosses (C3).**
   - `isBossUnit` covers 2-tile bosses and the size-1 region bosses by def (Dredger, Anchor, Singer). Before this, the mill-dam Dredger got a beetle's death and no boss stop.
@@ -54,6 +55,6 @@ See the hand-back for the e2e results.
   - the glass pip flying to the HUD
   - the heart pip flying to the portrait
   - the one-frame crack overlay on a boss hit
-  - the music cut on a boss death (audio7 is not on main; the cue call points are `planCues` with `MELEE_LEAD`)
+  - the music cut on a boss death. audio7's `boss.fall` blow does fire on the boss death impact, because `isBossUnit` now marks the Dredger and the other region bosses, so `boss.hit` and `boss.fall` reach them too.
 - Enemy hitting a hero: the shots were looked at only at sheet scale. The lunge and hit read, but nobody has tuned them by eye at full res.
 - Shatter chunks are fast at the snap rate. Worth a hand look on a phone.
