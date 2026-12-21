@@ -1,0 +1,228 @@
+/**
+ * Impact core (wave 7 "Stormlit", lane impact7; spec docs/research/feel7-combat.md §2a).
+ * One place that makes a blow land: hit-stop (the board and the fx layer freeze together),
+ * a white flash and squash on the target (red on a hurt wright, rime blue on ice), and a
+ * directional camera kick in view space (it replaced the CSS canvas shake).
+ *
+ * STABLE API (other lanes call these; keep the signatures):
+ *
+ *   import { impact } from '../render/impact';
+ *
+ *   impact.hit({ unit, dmg, kill, boss, hero, kind, dir }): number
+ *     The whole recipe for one blow: stop + kick + flash + squash, scaled by the spec's table
+ *     (`hitStopMs`, `kickPx`). Returns the hit-stop it added, seconds. `kind` is 'hit'
+ *     (default), 'bump', 'shatter', 'house' or 'death'; `dir` is the blow's direction in
+ *     board tiles (target − source, e.g. {x: 1, y: 0}), or null for straight down (lightning).
+ *     Playback already calls it for every damage, bump, shatter, house hit and boss death;
+ *     fx lanes call it only for blows playback does not see.
+ *   impact.stop(ms): void          Hold the board and fx clocks `ms` (sums, capped at 250 ms).
+ *   impact.kick(dx, dy, px, ms?)   Camera kick along screen dir (dx, dy) (CSS px, +y down),
+ *                                  `px` peak, `ms` long (default 160). Kicks overlapping take
+ *                                  the larger, they never sum.
+ *   impact.flash(unit, colour, ms?) Flash a unit: 'white' | 'hurt' | 'rime' | [r, g, b] linear.
+ *   impact.squash(unit): void      The 180 ms squash-and-stretch on a unit's root.
+ *   impact.held(dt): number        The dt a layer should advance this frame (0 during a stop):
+ *                                  the fx layer passes its dt through this, so sparks freeze too.
+ *   impact.frozen: boolean         A hit-stop is holding right now.
+ *
+ * Reduced motion (`impact.reduced`, set by the board layer): no stop, kick or squash; a flash
+ * becomes a 200 ms half-strength colour tint (the information stays).
+ *
+ * Cost: no allocation per hit, no draws (a flash is a per-instance tint, a kick is two floats
+ * in the projection). The board layer binds the target when it is made, and unbinds on dispose.
+ */
+
+/** A flash colour: named, or linear RGB. */
+export type ImpactColour = 'white' | 'hurt' | 'rime' | readonly [number, number, number];
+
+export type HitKind = 'hit' | 'bump' | 'shatter' | 'house' | 'death';
+
+export interface HitSpec {
+  /** The unit struck (flash + squash), or null for a tile (a house). */
+  unit?: string | null;
+  /** HP lost (0 for a bump that only nudges). */
+  dmg?: number;
+  /** The blow kills. */
+  kill?: boolean;
+  /** The target is a boss (2×2). */
+  boss?: boolean;
+  /** The target is a wright (a hurt hero: red flash). */
+  hero?: boolean;
+  kind?: HitKind;
+  /** Board-tile direction of the blow (target − source); null/absent: straight down. */
+  dir?: { x: number; y: number } | null;
+  /** A later chain depth: a short stop only. */
+  chained?: boolean;
+}
+
+/** What the board layer does for impact (bound by render/index.ts). */
+export interface ImpactTarget {
+  /** Screen direction (CSS px, +y down) of a board-tile direction. */
+  screenDir(dx: number, dy: number, out: { x: number; y: number }): void;
+  kick(dx: number, dy: number, px: number, ms: number): void;
+  flash(unit: string, rgb: readonly [number, number, number], k: number, ms: number): void;
+  squash(unit: string): void;
+}
+
+/** The most hit-stop held at once, seconds (a five-kill chain doesn't stall). */
+export const MAX_HOLD = 0.25;
+/** A later chain depth's stop, ms. */
+const CHAIN_STOP = 40;
+
+/** Hit-stop for a blow, ms (feel7 §2a A1). */
+export function hitStopMs(h: HitSpec): number {
+  const kind = h.kind ?? 'hit';
+  if (h.chained) return CHAIN_STOP;
+  let ms: number;
+  if (kind === 'bump') ms = 80;
+  else if (kind === 'shatter') ms = 110;
+  else if (kind === 'house') ms = 70;
+  else if (kind === 'death') ms = 80;
+  else if (h.hero) ms = 90;
+  else {
+    const d = h.dmg ?? 1;
+    ms = d <= 0 ? 0 : d === 1 ? 50 : d === 2 ? 70 : 90;
+  }
+  if (h.kill && kind !== 'death') ms += 30;
+  if (h.boss) ms += 60;
+  return ms;
+}
+
+/** Camera kick peak for a blow, CSS px (feel7 §2a A3). */
+export function kickPx(h: HitSpec): number {
+  const kind = h.kind ?? 'hit';
+  if (kind === 'death') return h.boss ? 14 : 4;
+  if (h.boss) return 10;
+  if (kind === 'bump') return 6;
+  if (kind === 'house') return 5;
+  if (kind === 'shatter') return 6;
+  if (h.hero) return 6;
+  const d = h.dmg ?? 1;
+  let px = d <= 1 ? 3 : d === 2 ? 5 : 7;
+  if (h.kill) px += 3;
+  return px;
+}
+
+/** The kick's length for a peak, ms: 120 small → 220 big. */
+export function kickMs(px: number): number {
+  return Math.round(Math.min(220, Math.max(120, 100 + px * 9)));
+}
+
+/**
+ * The kick's offset factor `t` seconds into a kick of `ms`: one overshoot,
+ * e^(−t/τ)·cos(2πt/period), period = ms × 0.8, τ = ms / 3. 0 once over.
+ */
+export function kickAt(t: number, ms: number): number {
+  const s = ms / 1000;
+  if (t < 0 || t >= s) return 0;
+  const k = Math.exp(-t / (s / 3)) * Math.cos((2 * Math.PI * t) / (s * 0.8));
+  // Ease the tail to exactly 0 at the end (no pop as it stops).
+  return k * Math.min(1, (s - t) / (s * 0.25));
+}
+
+const COLOURS: Record<'white' | 'hurt' | 'rime', readonly [number, number, number]> = {
+  white: [1, 1, 1],
+  hurt: [1, 0.06, 0.03],
+  rime: [0.55, 0.85, 1],
+};
+
+export class Impact {
+  /** Reduced motion: no stop, kick or squash; flashes become a soft tint. */
+  reduced = false;
+  private target: ImpactTarget | null = null;
+  private hold = 0;
+  /** Held this frame (since `frame()`), seconds. */
+  private heldNow = 0;
+  private readonly dir = { x: 0, y: 0 };
+
+  bind(t: ImpactTarget | null): void {
+    this.target = t;
+    if (!t) this.reset();
+  }
+
+  isBound(t: ImpactTarget): boolean {
+    return this.target === t;
+  }
+
+  /** Drop any hold (a sync, a skip). */
+  reset(): void {
+    this.hold = 0;
+    this.heldNow = 0;
+  }
+
+  get frozen(): boolean {
+    return this.hold > 0 || this.heldNow > 0;
+  }
+
+  /** Seconds of stop still to hold. */
+  get pending(): number {
+    return this.hold;
+  }
+
+  stop(ms: number): void {
+    if (this.reduced || !(ms > 0)) return;
+    this.hold = Math.min(MAX_HOLD, this.hold + ms / 1000);
+  }
+
+  kick(dx: number, dy: number, px: number, ms = 160): void {
+    if (this.reduced || !this.target || !(px > 0)) return;
+    const l = Math.hypot(dx, dy);
+    if (l < 1e-6) this.target.kick(0, 1, px, ms);
+    else this.target.kick(dx / l, dy / l, px, ms);
+  }
+
+  flash(unit: string, colour: ImpactColour, ms = 120): void {
+    if (!this.target) return;
+    const rgb = typeof colour === 'string' ? COLOURS[colour] : colour;
+    if (this.reduced) this.target.flash(unit, rgb, 0.5, 200);
+    else this.target.flash(unit, rgb, 1, ms);
+  }
+
+  squash(unit: string): void {
+    if (this.reduced || !this.target) return;
+    this.target.squash(unit);
+  }
+
+  hit(h: HitSpec): number {
+    const before = this.hold;
+    this.stop(hitStopMs(h));
+    const t = this.target;
+    if (t) {
+      const px = kickPx(h);
+      const d = this.dir;
+      if (h.dir && (h.dir.x !== 0 || h.dir.y !== 0)) t.screenDir(h.dir.x, h.dir.y, d);
+      else {
+        d.x = 0;
+        d.y = 1;
+      }
+      this.kick(d.x, d.y, h.chained ? px * 0.6 : px, kickMs(px));
+      if (h.unit && (h.kind ?? 'hit') !== 'death') {
+        this.flash(h.unit, h.hero ? 'hurt' : h.kind === 'shatter' ? 'rime' : 'white');
+        this.squash(h.unit);
+      }
+    }
+    return this.hold - before;
+  }
+
+  /** Start of a frame (the board layer's update): forget last frame's held time. */
+  frame(): void {
+    this.heldNow = 0;
+  }
+
+  /** Consume up to `dt` of the stop: returns what is left to advance (the board's clock). */
+  consume(dt: number): number {
+    if (this.hold <= 0 || dt <= 0) return dt;
+    const h = Math.min(this.hold, dt);
+    this.hold -= h;
+    this.heldNow += h;
+    return dt - h;
+  }
+
+  /** The dt another layer (fx) should advance this frame: the board's, less what was held. */
+  held(dt: number): number {
+    return Math.max(0, dt - this.heldNow);
+  }
+}
+
+/** The live board's impact (one board at a time, like the floaters' `live`). */
+export const impact = new Impact();
