@@ -100,15 +100,7 @@
   "deck": [
     {
       "kind": "rain",
-      "count": 3
-    },
-    {
-      "kind": "gust",
-      "count": 2
-    },
-    {
-      "kind": "frost",
-      "count": 1
+      "count": 6
     }
   ]
 }

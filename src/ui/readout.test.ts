@@ -56,7 +56,7 @@ describe('readPreview', () => {
       false,
       { what: 'bolt', before: prev([hit()], 1), after: prev([], 0) },
     );
-    expect(r.text).toBe('After this bolt, if you end turn: houses hit 1 → 0');
+    expect(r.text).toBe('After this bolt, if you end turn: house hits 1 → 0');
     expect(r.text).not.toMatch(/kills|hurts|move/i);
     expect(r.warn).toBe(false);
   });
@@ -127,7 +127,7 @@ describe('readPreview', () => {
         before: prev([hit(), hit()], 2),
         after: prev([], 0),
       });
-      expect(r.text).toBe('After this bolt, if you end turn: houses hit 2 → 0');
+      expect(r.text).toBe('After this bolt, if you end turn: house hits 2 → 0');
       expect(r.lead).toBe('After this bolt, if you end turn:');
       expect(r.parts.at(-1)?.tone).toBe('good');
       // Never "houses safe" beside a forecast that says houses will be hit.
@@ -148,7 +148,7 @@ describe('readPreview', () => {
         before: prev([], 0),
         after: prev([hit()], 1),
       });
-      expect(worse.text).toBe('After this move, if you end turn: houses hit 0 → 1');
+      expect(worse.text).toBe('After this move, if you end turn: house hits 0 → 1');
       const lost = readPreview(kill, false, {
         what: 'move',
         before: prev([], 0),
@@ -206,7 +206,7 @@ describe('end-turn harm to the wrights in an action readout (qa 3)', () => {
       before: prev([hit(), hit()], 2),
       after: prev([hit(), dmg('hesper', 1)], 1),
     });
-    expect(r.text).toBe('After this move, if you end turn: houses hit 2 → 1 · Hesper takes 1');
+    expect(r.text).toBe('After this move, if you end turn: house hits 2 → 1 · Hesper takes 1');
   });
 });
 
@@ -302,7 +302,7 @@ describe('the glass an action costs now (truth6)', () => {
     expect(glass - r.glassCost).toBe(done);
     const n = ctx.after.summary.housesHit;
     expect(r.text).toBe(
-      `Costs 1 heart now · then ${n > 0 ? `${n} house${n === 1 ? '' : 's'} hit` : 'houses safe'}`,
+      `Costs 1 heart now · then ${n > 0 ? `${n} house ${n === 1 ? 'hit' : 'hits'}` : 'houses safe'}`,
     );
     expect(r.parts[0]?.tone).toBe('bad');
   });

@@ -151,6 +151,9 @@ export interface HudCommand {
  * The device has no mouse at all (launch1: a finger never reads "Click"): no pointer that can
  * hover. A touch laptop with a trackpad still clicks.
  */
+/** The frost chip's band: the snowflake as text (U+FE0E), never a colour emoji. */
+export const CHIP_FROST = 'On \u2744\ufe0e tiles';
+
 /**
  * The weather chip's band word: the shortest true one, so name and band sit on two lines in the
  * top bar at 360 px (hud5, uxa11y #2, critic4 #9). The long label ("3 marked tiles") stays in the
@@ -165,8 +168,12 @@ export function chipBand(card: AlmanacCard): string {
   if (card.kind === 'calm') return 'Next is wide';
   if (card.axis === null || card.bands.length === 0) return 'No tiles';
   // intro9 (critic8 P2): the board draws puddles, arrows or snowflakes now, never stripes.
-  const sign = BAND_SIGN[card.kind === 'frost' || card.kind === 'gust' ? card.kind : 'rain'];
-  return card.wide ? `Wide · ${sign}` : `On ${sign}`;
+  // intro10 (critic9 P2: "On snowfla…" at 390): the chip's band has ~55 px at 360, so frost says
+  // its sign as the glyph ("On ❄ tiles", text presentation) and a wide card says "Wide band"
+  // (the sheet a tap opens names its sign: "On tiles with puddles (wide)").
+  if (card.wide) return 'Wide band';
+  if (card.kind === 'frost') return CHIP_FROST;
+  return `On ${BAND_SIGN[card.kind === 'gust' ? 'gust' : 'rain']}`;
 }
 
 function touchOnly(): boolean {
@@ -1547,6 +1554,26 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   /**
+   * intro10 (critic9 P2: "3 can still act" right after Osric moved read as a miscount): the
+   * confirm names who can still act: "Osric can still act", "Osric, Hesper to act" (two names
+   * fit the button at 360 only that short); all three read "All 3 can still act" (a hero who
+   * has only moved still has their ability).
+   */
+  function idleWho(): string {
+    const b = battle();
+    if (!b || !playing()) return '';
+    const names: string[] = [];
+    for (const u of b.units) {
+      if (u.side === 'wright' && canStill(u)) {
+        names.push(isWright(u.def) ? WRIGHT_NAME[u.def] : u.def);
+      }
+    }
+    if (names.length === 1) return `${names[0]} can still act`;
+    if (names.length === 2) return `${names[0]}, ${names[1]} to act`;
+    return names.length > 2 ? `All ${names.length} can still act` : '';
+  }
+
+  /**
    * No Drowned stands on the board and no shown mark is pending: nothing is left for a wright to
    * kill or block (a mark hidden in Fog may still surface). With a shown mark, the confirm stays:
    * a wright can still stand on it (situation 1).
@@ -2062,7 +2089,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         forecast?.alert
           ? forecast.alert
           : idle > 0
-            ? `${idle} can still act`
+            ? idleWho()
             : forecast
               ? endSubtitle(forecast)
               : 'Tap again',

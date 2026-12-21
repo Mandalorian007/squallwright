@@ -343,7 +343,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         deck.append(card);
       }
       d.append(deck);
-      d.append(el('p', 'sw-run__decknote', weatherLine(kinds.map((k) => k.name))));
+      d.append(el('p', 'sw-run__decknote', weatherLine(kinds)));
     }
     return d;
   };
@@ -851,14 +851,23 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   };
 }
 
-/** "Mostly Rain, with some Wind and Frost." from the weather names, most common first. */
-export function weatherLine(names: readonly string[]): string {
-  const [top, ...rest] = names;
-  if (!top) return '';
-  if (rest.length === 0) return `${top} every turn.`;
-  const some =
-    rest.length === 1 ? rest[0] : `${rest.slice(0, -1).join(', ')} and ${rest[rest.length - 1]}`;
-  return `Mostly ${top}, with some ${some}.`;
+/**
+ * The region's weather in words, from its deck (most common first): "Frost most often, sometimes
+ * Rain or Wind." intro10 (critic9 P2: "Mostly Frost" over a first battle that opened in Rain): the
+ * Almanac shuffles the deck and draws a new card each turn, so the line says "most often", never
+ * "mostly", and a tie names both ("Rain and Wind most often").
+ */
+export function weatherLine(kinds: readonly { name: string; count: number }[]): string {
+  const sorted = [...kinds].sort((a, b) => b.count - a.count);
+  const first = sorted[0];
+  if (!first) return '';
+  if (sorted.length === 1) return `${first.name} every turn.`;
+  const top = sorted.filter((k) => k.count === first.count).map((k) => k.name);
+  const rest = sorted.filter((k) => k.count !== first.count).map((k) => k.name);
+  const and = (xs: readonly string[], w: string) =>
+    xs.length === 1 ? xs[0]! : `${xs.slice(0, -1).join(', ')} ${w} ${xs[xs.length - 1]}`;
+  if (rest.length === 0) return `${and(top, 'and')}, turn by turn.`;
+  return `${and(top, 'and')} most often, sometimes ${and(rest, 'or')}.`;
 }
 
 /** D-032: the stars' own look (the skin lane may restyle; the class names are the contract). */

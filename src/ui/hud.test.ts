@@ -224,7 +224,7 @@ describe('HUD', () => {
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
     expect(end?.textContent).toMatch(/Confirm/);
-    expect(end?.textContent).toMatch(/\d can still act/);
+    expect(end?.textContent).toMatch(/All 3 can still act/);
     const b = state.battle;
     if (!b) throw new Error('no battle');
     const done = b.units.map((u) => (u.side === 'wright' ? { ...u, acted: true } : u));
@@ -250,7 +250,10 @@ describe('HUD', () => {
     expect(card('Wren')?.getAttribute('aria-label')).toMatch(/done$/);
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
-    expect(end?.textContent).toMatch(/1 can still act/);
+    expect(end?.textContent).toMatch(/Osric can still act/);
+    // intro10: two read by name, short enough for the button at 360.
+    hud.setActive?.(['osric', 'hesper']);
+    expect(end?.textContent).toMatch(/Osric, Hesper to act/);
     // Nobody left: End turn goes loud and the confirm drops the count.
     hud.setActive?.([]);
     expect(end?.className).toContain('sw-hb--primary');

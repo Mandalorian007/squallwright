@@ -202,7 +202,7 @@ for (const [width, height] of VIEWPORTS) {
       const read = page.locator('.sw-read');
       await expect(read).toHaveText(/^After this \w+, if you end turn:/);
       // Situation 3: the bolt kills 2, and the forecast's 2 house hits drop to 0.
-      await expect(read).toContainText('houses hit 2 → 0');
+      await expect(read).toContainText('house hits 2 → 0');
       await expect(read).not.toContainText('houses safe');
       const fits = () =>
         page.evaluate(() => {

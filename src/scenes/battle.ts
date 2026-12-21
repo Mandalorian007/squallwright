@@ -222,8 +222,6 @@ export function drownedPace(speed: 1 | 2, holding: boolean): number {
 const WIN_HOLD_S = 1.8;
 /** refine3 #7: the weather-change ribbon waits this long after the settle (the turn ribbon's sweep). */
 const WEATHER_RIBBON_DELAY_S = 0.6;
-/** teach5 (critic4 #10): a new turn's intro card waits this long, for the turn ribbon's sweep. */
-const INTRO_AFTER_SWEEP_S = 0.6;
 /** The tutorial's hands-on cues: an intro card waits while one of them is up (refine2). */
 const HANDS_ON: ReadonlySet<string> = new Set(['select', 'move', 'ability']);
 
@@ -469,12 +467,6 @@ export function createBattleScene(
   /** Seconds until the weather-change ribbon plays (after the turn's own ribbon); 0 when none. */
   let weatherRibbonIn = 0;
   let weatherRibbonKind: WeatherKind | null = null;
-  /**
-   * teach5 (critic4 #10): a new turn's intro cards wait out its "Your turn" sweep, so a card never
-   * slides up under a ribbon still crossing the screen. Seconds left; the turn it waits for.
-   */
-  let introsIn = 0;
-  let introsTurn: number | null = null;
   let paused = false;
   let ended = false;
   /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
@@ -545,11 +537,11 @@ export function createBattleScene(
   const state = () => controller.state;
   const legal = () => controller.legal();
   /**
-   * final5: a card is due this turn and waits out the "Your turn" sweep. The board takes no input
-   * until it opens, so the card comes before the turn's first tap (never just after it, over the
-   * Hint's glow), and the glow and the coach line come after the card is closed.
+   * final5, intro10: a card is up. The board takes no input until it closes, so the card comes
+   * before the turn's first tap (never just after it, over the Hint's glow), and the glow and the
+   * coach line come after the card is closed. (Its backdrop takes taps; this also holds keys.)
    */
-  const introPending = () => introsIn > 0 && !!intros?.wouldShow(state());
+  const introPending = () => !!intros?.open();
   const gameInputLocked = () => queue.busy || paused || ended || !!opts.bot || introPending();
 
   // ---- feedback --------------------------------------------------------------------------------
@@ -941,7 +933,6 @@ export function createBattleScene(
     const phase = s.battle?.phase;
     // uxa11y #1 (P0): won or lost, no card is due; one up or queued goes, never over the result.
     if (phase === 'won' || phase === 'lost') {
-      introsIn = 0;
       intros.flush();
       return;
     }
@@ -958,12 +949,10 @@ export function createBattleScene(
       HANDS_ON.has(cue.id) &&
       (s.battle?.turn ?? 0) < 3;
     intros.hold(handsOn ? (kind) => !kind.startsWith('weather:') : null);
-    const turn = s.battle?.turn ?? null;
-    if (turn !== introsTurn) {
-      introsTurn = turn;
-      introsIn = INTRO_AFTER_SWEEP_S;
-    }
-    if (introsIn > 0) return;
+    // intro10 (critic9 P1): a new turn's card opens the moment the Drowned turn settles, before
+    // the hero bar takes a tap. It used to wait 0.6 s for the "Your turn" sweep, which the beat9
+    // stage can queue behind a callout, so the card came ~1.9 s after the ribbon with the bar
+    // live. An open card hides the ribbon (floaters' CSS), so the card stands in place of it.
     // hud8 (critic8): never between a player's picks. A card opens at the turn's start (input
     // waits for it) or after an action settles with nobody picked; with a wright picked or an
     // ability aimed it waits for the next settle, or the next turn.
@@ -1685,8 +1674,6 @@ export function createBattleScene(
       lastWeather = startState.battle?.almanac.current?.kind ?? null;
       weatherRibbonIn = 0;
       weatherRibbonKind = null;
-      introsIn = 0;
-      introsTurn = null;
       if (!opts.bot && !situation) {
         const it = createIntros({ doc, host: ctx.ui.layers.panels });
         intros = it;
@@ -1695,9 +1682,8 @@ export function createBattleScene(
           if (intros === it) intros = null;
         });
         // intro9 (critic8 P1: on Continue the card came 1-4 s after the board, as the player
-        // tapped): a battle opens with no "Your turn" sweep to wait out, so its cards open now,
-        // before the board's first frame takes a tap. Later turns still wait for their sweep.
-        if (startState.battle?.phase === 'player') introsTurn = startState.battle.turn;
+        // tapped): a battle's cards open now, before the board's first frame takes a tap.
+        // intro10: later turns' cards open on the Drowned turn's settle the same way.
         checkIntros(startState);
       }
     },
@@ -1732,14 +1718,6 @@ export function createBattleScene(
         for (const l of [render, fx, ui, audio]) l.update(dt);
         edgeTick();
         if (hintStepTwo) stepTwo();
-        if (introsIn > 0) {
-          introsIn -= dt;
-          if (introsIn <= 0) {
-            introsIn = 0;
-            const s = state();
-            if (!queue.busy && s.battle?.phase === 'player') checkIntros(s);
-          }
-        }
         if (weatherRibbonIn > 0) {
           weatherRibbonIn -= dt;
           if (weatherRibbonIn <= 0 && weatherRibbonKind) {
