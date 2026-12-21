@@ -26,6 +26,7 @@ import { mat4 } from '@thunderclap-engine/engine/core';
 import { createRay, type Ray, screenRay } from '@thunderclap-engine/engine/input';
 import { Camera, type CameraPoint } from '@thunderclap-engine/engine/render';
 import { EDGE_X, EDGE_Y, HEAD, PITCH, PITCH_MAX, SKIRT } from './frame';
+import { kickAt } from './impact';
 import type { BoardSpace } from './layout';
 
 const YAW = Math.PI / 4;
@@ -115,6 +116,19 @@ export class BoardCamera {
   /** Reduced motion: jump to each zoom and pan goal instead of easing. */
   snap = false;
   private readonly sizeOut = { w: 0, h: 0 };
+  /**
+   * impact7: the camera kick (feel7 A3), additive on the pan, outside the ease. Screen dir
+   * (CSS px, +y down), peak px, length ms, age s; the offset now, and as last fitted.
+   */
+  private kdx = 0;
+  private kdy = 0;
+  private kpx = 0;
+  private kms = 0;
+  private kt = 0;
+  private kox = 0;
+  private koy = 0;
+  private fkx = 0;
+  private fky = 0;
 
   constructor(private readonly space: BoardSpace) {
     const cam = Camera.perspective(1, 1, 1, 100);
@@ -348,8 +362,36 @@ export class BoardCamera {
     this.settle();
   }
 
+  /**
+   * A directional kick (impact7): the board jolts `px` CSS px along screen dir (dx, dy) and
+   * springs back with one overshoot over `ms`. A kick while one plays keeps the larger.
+   */
+  kick(dx: number, dy: number, px: number, ms: number): void {
+    const now = this.kpx * Math.abs(kickAt(this.kt, this.kms));
+    if (px < now) return;
+    this.kdx = dx;
+    this.kdy = dy;
+    this.kpx = px;
+    this.kms = ms;
+    this.kt = 0;
+    this.kox = dx * px;
+    this.koy = dy * px;
+  }
+
+  /** The kick's offset now, CSS px (tests, probes). */
+  get kickOffset(): { x: number; y: number } {
+    return { x: this.kox, y: this.koy };
+  }
+
   /** Ease the view towards its target. Allocation-free. */
   update(dt: number): void {
+    if (this.kpx > 0) {
+      this.kt += dt;
+      const k = kickAt(this.kt, this.kms);
+      if (k === 0 && this.kt * 1000 >= this.kms) this.kpx = 0;
+      this.kox = this.kdx * this.kpx * k;
+      this.koy = this.kdy * this.kpx * k;
+    }
     const st = this.st;
     const k = this.snap ? 1 : 1 - Math.exp(-EASE * dt);
     st[Z] = st[Z]! + (st[ZT]! - st[Z]!) * k;
@@ -406,9 +448,17 @@ export class BoardCamera {
       this.layoutDirty = false;
       this.layouts++;
       st[FZ] = -1;
-    } else if (st[Z] === st[FZ] && st[PX] === st[FPX] && st[PY] === st[FPY]) {
+    } else if (
+      st[Z] === st[FZ] &&
+      st[PX] === st[FPX] &&
+      st[PY] === st[FPY] &&
+      this.kox === this.fkx &&
+      this.koy === this.fky
+    ) {
       return;
     }
+    this.fkx = this.kox;
+    this.fky = this.koy;
     st[FZ] = st[Z]!;
     st[FPX] = st[PX]!;
     st[FPY] = st[PY]!;
@@ -419,8 +469,9 @@ export class BoardCamera {
     // (which fades as you zoom in, where the pan clamp already keeps the board in view).
     const fcx = fx + fw / 2;
     const fcy = fy + fh / 2 + this.offY / zoom;
-    const left = this.bcx + st[PX]! - fcx * u;
-    const top = this.bcy + st[PY]! + fcy * u;
+    // The kick moves the board's content along its dir: the view goes the other way.
+    const left = this.bcx + st[PX]! - (fcx + this.kox) * u;
+    const top = this.bcy + st[PY]! + (fcy + this.koy) * u;
     // mat4.ortho(proj, left, left + cw·u, top − ch·u, top, 1, 2·CAM_DIST), written in place.
     const p = this.proj;
     const near = 1;

@@ -15,6 +15,20 @@
 import { sting } from '../audio/stings';
 import { FONT_DISPLAY } from '../game/fonts';
 import { type Typed, typedOf } from './health';
+import { impact } from './impact';
+
+/**
+ * impact7 (feel7 A4): a damage number's options. `size` 1/2/3+ sets 30/36/44 px; `kill` turns it
+ * gold-tinted; `hit` pops it in and holds it at 1.35× through the hit-stop, then springs to 1.
+ */
+export interface PopOptions {
+  size?: number;
+  kill?: boolean;
+  hit?: boolean;
+}
+
+/** A damage number's font size by amount, CSS px (feel7 A4). */
+export const DMG_PX = [30, 36, 44] as const;
 
 /** What a pop says. Each has its own size and colour. */
 export type PopKind = 'dmg' | 'hurt' | 'heal' | 'sunk' | 'combo' | 'saved' | 'bump';
@@ -98,6 +112,10 @@ const CSS = `
 .sw-pop[data-k="sunk"] > span { font-size: 46px; color: var(--sw-gold, ${C.gold}); ${stroke(4)} }
 .sw-pop[data-k="combo"] > span { font-size: 50px; color: ${C.combo}; ${stroke(4)} }
 .sw-pop[data-k="saved"] > span { font-size: 40px; color: var(--sw-heal, ${C.heal}); ${stroke(4)} }
+.sw-pop[data-s="1"] > span { font-size: ${DMG_PX[0]}px; }
+.sw-pop[data-s="2"] > span { font-size: ${DMG_PX[1]}px; }
+.sw-pop[data-s="3"] > span { font-size: ${DMG_PX[2]}px; ${stroke(4)} }
+.sw-pop[data-kill] > span { color: #ffe27a; }
 
 .sw-ribbon { position: absolute; left: 0; right: 0; top: 30%; height: 76px; display: flex;
   align-items: center; justify-content: center; opacity: 0; will-change: transform, opacity;
@@ -150,6 +168,23 @@ const SLAM: Keyframe[] = [
   { transform: 'translateY(-30px) scale(1) rotate(-4deg)', opacity: 1, offset: 0.8 },
   { transform: 'translateY(-40px) scale(1.05) rotate(-4deg)', opacity: 0, offset: 1 },
 ];
+/**
+ * impact7: a blow's number (feel7 A4). Linear overall, eased per segment: it snaps to 1.35× in
+ * ~45 ms, holds there through the hit-stop (~70 ms), springs to 1, then rises and fades as RISE.
+ */
+const RISE_HIT: Keyframe[] = [
+  { transform: 'translateY(0) scale(0.4)', opacity: 0, offset: 0, easing: 'ease-out' },
+  { transform: 'translateY(-4px) scale(1.35)', opacity: 1, offset: 0.05, easing: 'linear' },
+  {
+    transform: 'translateY(-5px) scale(1.35)',
+    opacity: 1,
+    offset: 0.13,
+    easing: 'cubic-bezier(.3,1.6,.5,1)',
+  },
+  { transform: 'translateY(-14px) scale(1)', opacity: 1, offset: 0.26, easing: 'ease-out' },
+  { transform: 'translateY(-34px) scale(1)', opacity: 1, offset: 0.72, easing: 'ease-in' },
+  { transform: 'translateY(-46px) scale(0.92)', opacity: 0, offset: 1 },
+];
 const CALM: Keyframe[] = [
   { opacity: 0, offset: 0 },
   { opacity: 1, offset: 0.12 },
@@ -173,23 +208,6 @@ const RIBBON_CALM: Keyframe[] = [
   { opacity: 1, offset: 0.8 },
   { opacity: 0, offset: 1 },
 ];
-const SHAKE: Keyframe[] = [
-  { transform: 'translate(0, 0)' },
-  { transform: 'translate(-7px, 3px)' },
-  { transform: 'translate(6px, -4px)' },
-  { transform: 'translate(-4px, -2px)' },
-  { transform: 'translate(3px, 2px)' },
-  { transform: 'translate(0, 0)' },
-];
-const SHAKE_SMALL: Keyframe[] = [
-  { transform: 'translate(0, 0)' },
-  { transform: 'translate(-3px, 2px)' },
-  { transform: 'translate(3px, -2px)' },
-  { transform: 'translate(0, 0)' },
-];
-const SHAKE_OPTS: KeyframeAnimationOptions = { duration: 240, easing: 'ease-out' };
-const SHAKE_SMALL_OPTS: KeyframeAnimationOptions = { duration: 160, easing: 'ease-out' };
-
 const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved']);
 
 /** [offset, rise px] along RISE and SLAM (their translateY, up as positive), for the layout. */
@@ -221,8 +239,10 @@ export function riseAt(kind: PopKind, t: number, reduced = false): number {
   return k[k.length - 1]![1];
 }
 const OPTS = {} as Record<PopKind, KeyframeAnimationOptions>;
+const OPTS_HIT = {} as Record<PopKind, KeyframeAnimationOptions>;
 for (const k of Object.keys(POP_LIFE) as PopKind[]) {
   OPTS[k] = { duration: POP_LIFE[k] * 1000, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both' };
+  OPTS_HIT[k] = { duration: POP_LIFE[k] * 1000, easing: 'linear', fill: 'both' };
 }
 
 interface Pop {
@@ -231,6 +251,10 @@ interface Pop {
   typed: Typed | null;
   kind: PopKind;
   word: string;
+  /** impact7: damage-number size (0: the kind's), gold kill tint, the hit-stop hold. */
+  size: number;
+  kill: boolean;
+  hit: boolean;
   active: boolean;
   started: boolean;
   delay: number;
@@ -253,8 +277,8 @@ interface Pop {
 }
 
 /** A pop's box size, CSS px, from its word and kind (the display face is about half an em wide). */
-export function popBox(kind: PopKind, word: string): { w: number; h: number } {
-  const fs = FONT_PX[kind];
+export function popBox(kind: PopKind, word: string, size = 0): { w: number; h: number } {
+  const fs = size > 0 ? DMG_PX[Math.min(3, size) - 1]! : FONT_PX[kind];
   const stroke = SLAMS.has(kind) ? 4 : 3;
   // Slams also stand tilted (-4 deg): a little more height.
   return {
@@ -276,8 +300,6 @@ export class Floaters {
   private ribbonAnim: Animation | null = null;
   /** Reduced motion: numbers stay, motion goes. */
   reduced = false;
-  /** What shakes on a kill (the board canvas); null shakes nothing. */
-  shakeTarget: HTMLElement | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -297,7 +319,7 @@ export class Floaters {
    * A pop near another that would start on the same beat waits `POP_STAGGER` after it, and each
    * pop is placed clear of those on screen (final5).
    */
-  pop(kind: PopKind, word: string, x: number, y: number, h = 1, delay = 0): void {
+  pop(kind: PopKind, word: string, x: number, y: number, h = 1, delay = 0, opt?: PopOptions): void {
     let p: Pop | null = null;
     let oldest: Pop | null = null;
     for (const q of this.pops) {
@@ -329,6 +351,9 @@ export class Floaters {
     }
     p.kind = kind;
     p.word = word;
+    p.size = opt?.size ? Math.min(3, Math.max(1, Math.round(opt.size))) : 0;
+    p.kill = opt?.kill === true;
+    p.hit = opt?.hit === true;
     p.active = true;
     p.started = false;
     p.delay = delay;
@@ -468,8 +493,9 @@ export class Floaters {
     p.ox = bx - ax;
     p.oy = by - ay;
     if (typeof p.text.animate === 'function') {
-      const frames = this.reduced ? CALM : SLAMS.has(p.kind) ? SLAM : RISE;
-      p.anim = p.text.animate(frames, OPTS[p.kind]);
+      const hit = p.hit && !this.reduced;
+      const frames = this.reduced ? CALM : hit ? RISE_HIT : SLAMS.has(p.kind) ? SLAM : RISE;
+      p.anim = p.text.animate(frames, hit ? OPTS_HIT[p.kind] : OPTS[p.kind]);
     }
     return true;
   }
@@ -513,11 +539,13 @@ export class Floaters {
     };
   }
 
-  /** A short screen shake (none under reduced motion). */
+  /**
+   * A short kick of the board (none under reduced motion). impact7: no longer a CSS translate
+   * of the canvas (that moved the pops' frame of reference); the camera kicks in view space.
+   */
   shake(big = true): void {
-    const t = this.shakeTarget;
-    if (this.reduced || !t || typeof t.animate !== 'function') return;
-    t.animate(big ? SHAKE : SHAKE_SMALL, big ? SHAKE_OPTS : SHAKE_SMALL_OPTS);
+    if (this.reduced) return;
+    impact.kick(0, 1, big ? 7 : 3, big ? 200 : 140);
   }
 
   dispose(): void {
@@ -531,8 +559,12 @@ export class Floaters {
   private start(p: Pop): void {
     p.started = true;
     p.el.dataset.k = p.kind;
+    if (p.size > 0) p.el.dataset.s = String(p.size);
+    else delete p.el.dataset.s;
+    if (p.kill) p.el.dataset.kill = '';
+    else delete p.el.dataset.kill;
     p.text.textContent = p.word;
-    const box = popBox(p.kind, p.word);
+    const box = popBox(p.kind, p.word, p.size);
     p.bw = box.w;
     p.bh = box.h;
     p.placed = false;
@@ -577,6 +609,9 @@ export class Floaters {
       typed: typedOf(el),
       kind: 'dmg',
       word: '',
+      size: 0,
+      kill: false,
+      hit: false,
       active: false,
       started: false,
       delay: 0,

@@ -30,6 +30,7 @@ import { Drawer } from './draw';
 import { Floaters } from './floaters';
 import { fitFrame, PITCH_MAX } from './frame';
 import { HealthPips } from './health';
+import { type ImpactTarget, impact } from './impact';
 import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
@@ -198,6 +199,7 @@ export function createRender(ctx: SwCtx): BoardView {
     if (juiceRef) {
       juiceRef.juice.reduced = reduced;
       juiceRef.playback.reduced = reduced;
+      impact.reduced = reduced;
     }
     terrain.motion = reduced ? 0 : 1;
     if (overlaysRef) overlaysRef.motion = reduced ? 0 : 1;
@@ -213,7 +215,7 @@ export function createRender(ctx: SwCtx): BoardView {
   overlaysRef = overlays;
   // The Anchor's chain leaves its model's anchor ring on the lane's side (units2 ask 2).
   overlays.chainFrom = (id, dx, dz, out) => units.chainPointToward(id, dx, dz, out);
-  const playback = new Playback(model);
+  const playback = new Playback(model, impact);
   const occl = new Occlusion(model, board);
   terrain.fade = occl.tileFade;
   /** Units the pending preview touches: never faded (units4). Refilled per preview. */
@@ -426,12 +428,36 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.toScreen(space.wx(x), (t ? topOf(t.kind) : 0) + h, space.wz(y), out);
     return true;
   });
-  juice.shakeTarget = canvas as unknown as HTMLElement;
   playback.juice = juice;
   playback.board = board;
   juice.reduced = prefersReducedMotion();
   playback.reduced = juice.reduced;
   juiceRef = { juice, playback };
+  impact.reduced = juice.reduced;
+
+  // impact7: the impact core's hands on this board (camera kick, unit flash and squash).
+  const kickA = { px: 0, py: 0 };
+  const kickB = { px: 0, py: 0 };
+  const impactTarget: ImpactTarget = {
+    screenDir(dx, dy, out) {
+      const c = model.w / 2;
+      cam.toScreen(space.wx(c), 0, space.wz(c), kickA);
+      cam.toScreen(space.wx(c + dx), 0, space.wz(c + dy), kickB);
+      const x = kickB.px - kickA.px;
+      const y = kickB.py - kickA.py;
+      const l = Math.hypot(x, y) || 1;
+      out.x = x / l;
+      out.y = y / l;
+    },
+    kick: (dx, dy, px, ms) => cam.kick(dx, dy, px, ms),
+    flash(id, rgb, k, ms) {
+      if (units.has(id)) units.flash(id, rgb, k, ms);
+    },
+    squash(id) {
+      if (units.has(id)) units.squash(id);
+    },
+  };
+  impact.bind(impactTarget);
 
   // D-032 (lane help): threat diamonds and outcome badges, crisp DOM over the board.
   const boardBadges = new BoardBadges(ctx.ui.layers.layout);
@@ -1122,7 +1148,11 @@ export function createRender(ctx: SwCtx): BoardView {
 
     update(dt: number): void {
       time += dt;
+      impact.frame();
       playback.update(dt);
+      // impact7: a hit-stop holds the units, the pops' clocks and (through `impact.held`) fx;
+      // the camera (its kick) and the board's idle time run on.
+      const held = impact.held(dt);
       // A playback just ended (an action, the Drowned turn): show the picked wright's action, or
       // with no pick, the units.
       const busyNow = playback.busy;
@@ -1137,8 +1167,8 @@ export function createRender(ctx: SwCtx): BoardView {
         else frameUnits();
       }
       wasBusy = busyNow;
-      juice.update(dt);
-      driveUnits(dt);
+      juice.update(held);
+      driveUnits(held);
       cam.update(dt);
       const k = 1 - Math.exp(-14 * dt);
       see += (seeTo - see) * k;
@@ -1293,6 +1323,7 @@ export function createRender(ctx: SwCtx): BoardView {
       offMotion();
       health.dispose();
       juice.dispose();
+      if (impact.isBound(impactTarget)) impact.bind(null);
       boardBadges.dispose();
       playback.cancel();
       units.destroy();
