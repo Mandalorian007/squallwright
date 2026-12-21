@@ -7,6 +7,7 @@
  * Lightning (`strike`, `chain`) and weather belong to fx; the board returns 0 for them.
  */
 import { sting } from '../audio/stings';
+import { HOUSE_BEAT } from '../fx/durations';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
 import { HEX, lin3 } from './colors';
 import type { Floaters } from './floaters';
@@ -50,8 +51,13 @@ const HOP_T = 0.26;
 /** The idle bob on wrights: height (tiles) and rate (rad/s). */
 const BOB_H = 0.035;
 const BOB_W = 3.2;
-/** Every enemy turn waits at least this long for its ribbon to read. */
-export const RIBBON_HOLD = 0.7;
+/**
+ * Every enemy turn waits at least this long for its ribbon to read (queue seconds; pace7 / feel7
+ * E1: 0.7 → 0.45, the HUD strip keeps the words up for the rest of the turn).
+ */
+export const RIBBON_HOLD = 0.45;
+/** pace7 (feel7 E1, E4): the turn ribbons' sweeps, ms. "Your turn" is quick; input never waits on it. */
+export const RIBBON_MS = { you: 600, foe: 800 } as const;
 
 /** Pop height over a unit's tile, world units: wrights stand taller than a 1-tile Drowned. */
 function headOf(u: UnitView): number {
@@ -600,8 +606,9 @@ export class Playback {
           if (!t) break;
           t.hits++;
           this.struck.add(e.at.x + e.at.y * 64);
+          // pace7: the shake runs its full length, but the beat moves on at HOUSE_BEAT.
           const a = this.add('shake', this.clock, TIMING.houseHit, null, t);
-          at(a);
+          end = Math.max(end, this.clock + HOUSE_BEAT);
           hold += this.impactAt(a.start, 0, null, 1, false, 'house', null, false, e.at.x, e.at.y);
           break;
         }
@@ -625,9 +632,9 @@ export class Playback {
           this.actionKills = 0;
           if (e.step === 'player') {
             this.snapAimed();
-            j?.ribbon(JUICE_WORDS.yourTurn, 'you');
+            j?.ribbon(JUICE_WORDS.yourTurn, 'you', RIBBON_MS.you);
           } else if (e.step === 'drowned') {
-            j?.ribbon(JUICE_WORDS.theirTurn, 'foe');
+            j?.ribbon(JUICE_WORDS.theirTurn, 'foe', RIBBON_MS.foe);
             end = Math.max(end, this.clock + RIBBON_HOLD);
           } else if (e.step === 'surface' || e.step === 'roundEnd') {
             if (this.aimed.size > 0) this.resolveSaved(0.1);
