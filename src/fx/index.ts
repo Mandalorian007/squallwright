@@ -20,6 +20,7 @@ import {
 } from '@thunderclap-engine/engine/render';
 import { motionScale, onReducedMotion } from '../game/a11y';
 import type { CreateFx, FxLayer, RenderLayer } from '../game/view';
+import { impact } from '../render/impact';
 import type { BattleState, Coord, Dir, GameEvent, GameState, Unit } from '../rules/types';
 import { Arcs } from './arcs';
 import { Bolts } from './bolts';
@@ -895,6 +896,8 @@ export function createFxLayer(
     },
 
     update(dt: number) {
+      // impact7: a hit-stop on the board freezes the effects with it (sparks, bolts, cues).
+      dt = impact.held(dt);
       clock += dt;
       sky.update(dt);
       let i = 0;

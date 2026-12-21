@@ -8,7 +8,7 @@
  *
  *   import { impact } from '../render/impact';
  *
- *   impact.hit({ unit, dmg, kill, boss, hero, kind, dir }): number
+ *   impact.hit({ unit, dmg, kill, boss, hero, kind, dir, chained?, colour? }): number
  *     The whole recipe for one blow: stop + kick + flash + squash, scaled by the spec's table
  *     (`hitStopMs`, `kickPx`). Returns the hit-stop it added, seconds. `kind` is 'hit'
  *     (default), 'bump', 'shatter', 'house' or 'death'; `dir` is the blow's direction in
@@ -53,6 +53,8 @@ export interface HitSpec {
   dir?: { x: number; y: number } | null;
   /** A later chain depth: a short stop only. */
   chained?: boolean;
+  /** Override the flash colour (default: white, 'hurt' on a hero, 'rime' on a shatter). */
+  colour?: ImpactColour;
 }
 
 /** What the board layer does for impact (bound by render/index.ts). */
@@ -197,7 +199,7 @@ export class Impact {
       }
       this.kick(d.x, d.y, h.chained ? px * 0.6 : px, kickMs(px));
       if (h.unit && (h.kind ?? 'hit') !== 'death') {
-        this.flash(h.unit, h.hero ? 'hurt' : h.kind === 'shatter' ? 'rime' : 'white');
+        this.flash(h.unit, h.colour ?? (h.hero ? 'hurt' : h.kind === 'shatter' ? 'rime' : 'white'));
         this.squash(h.unit);
       }
     }
