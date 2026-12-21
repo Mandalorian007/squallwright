@@ -331,7 +331,10 @@ function angleLerp(a: number, b: number, k: number): number {
   return a + d * k;
 }
 
-/** The wrights: no keyline (their identity colours and lit instruments carry them). */
+/**
+ * The wrights: no cool Drowned keyline. hero10: each wears her own (`hero` + `heroEdge` x-ray
+ * modes), a dark ink line inside a halo in her colour.
+ */
 const WRIGHT_KINDS: ReadonlySet<ModelKind> = new Set<ModelKind>(['wren', 'osric', 'hesper']);
 
 /** impact7: the flash's full-strength hold (one frame), its HDR push and its glow. */
@@ -510,6 +513,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   const keyline = createXray(renderer, kinds, cap, 'keyline');
   /** A boss's keyline (boss5): the same edge, twice as wide and in the boss violet. */
   const bossline = createXray(renderer, kinds, cap, 'boss');
+  /** hero10: a wright's colour halo, then her dark ink line inside it (drawn in that order). */
+  const heroRim = createXray(renderer, kinds, cap, 'hero');
+  const heroEdge = createXray(renderer, kinds, cap, 'heroEdge');
 
   const api: UnitModels = {
     silhouette: false,
@@ -882,6 +888,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       xray.begin();
       keyline.begin();
       bossline.begin();
+      heroEdge.begin();
+      heroRim.begin();
       for (let li = 0; li < live.length; li++) {
         const r = live[li]!;
         if (!r.placed || r.dead) continue;
@@ -948,6 +956,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           xray.add(r.kind, r.joints, xbox);
           if (isBossKind(r.kind)) bossline.add(r.kind, r.joints, xbox);
           else if (!WRIGHT_KINDS.has(r.kind)) keyline.add(r.kind, r.joints, xbox);
+          else {
+            // Done for the turn: the halo dims with the model, the ink stays.
+            heroRim.add(r.kind, r.joints, xbox, 1 - 0.55 * r.dim);
+            heroEdge.add(r.kind, r.joints, xbox);
+          }
         }
         if (f > 0.01) {
           const w = Math.min(e.radius * 2 + 0.12, isBigKind(r.kind) ? 2 : 1.05);
@@ -1046,9 +1059,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (xray.count > 0) frame.drawable(xray);
       if (keyline.count > 0) frame.drawable(keyline);
       if (bossline.count > 0) frame.drawable(bossline);
+      if (heroRim.count > 0) frame.drawable(heroRim);
+      if (heroEdge.count > 0) frame.drawable(heroEdge);
       // The x-ray's own draws (four a kind on the board) as of the frame before.
       (api as { drawCalls: number }).drawCalls =
-        draws + xray.draws + keyline.draws + bossline.draws;
+        draws + xray.draws + keyline.draws + bossline.draws + heroEdge.draws + heroRim.draws;
       (api as { triangles: number }).triangles = tris;
     },
 
@@ -1058,6 +1073,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       xray.destroy();
       keyline.destroy();
       bossline.destroy();
+      heroEdge.destroy();
+      heroRim.destroy();
       recs.clear();
       live.length = 0;
     },
