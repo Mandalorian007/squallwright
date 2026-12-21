@@ -2,7 +2,9 @@
  * D-031: a side corner tile half off the screen that holds something (a lit move tile once a hero
  * is picked) gets a small chevron on that screen edge. Frame8 brings the portrait crop back at
  * 12 px (rough5 had dropped it): the corner she can reach keeps its centre on screen, so it is
- * tappable, and its cut side earns the chevron. Landscape shows the whole board: no chevron.
+ * tappable, and its cut side earns the chevron. Frame9: the crop only cuts an empty tip (a house,
+ * unit or spawn there shows whole); a lit move tile on a tip still may be cut, so the chevron
+ * stays. Landscape shows the whole board: no chevron.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';

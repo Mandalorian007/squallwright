@@ -409,3 +409,31 @@ describe('Overlays: a push shows where it lands (fall9, critic8 P2)', () => {
     expect(deaths).toBeGreaterThan(0);
   });
 });
+
+describe('Overlays: the done check (frame9, critic8 P2)', () => {
+  it("rides its own wright's live position, on the near side of her feet", () => {
+    const s = SITUATIONS[0]!;
+    const st: GameState = {
+      version: 1,
+      run: null,
+      battle: rules.newBattle(setupOf(s, s.lines[0]!)),
+    };
+    const { o, model, draw } = rig(st);
+    const w = model.units.filter((u) => u.side === 'wright' && !u.gone);
+    expect(w.length).toBeGreaterThan(1);
+    const done = w[0]!;
+    o.ready = w.slice(1).map((u) => u.id);
+    // Mid-walk: a float position.
+    done.x += 0.5;
+    draw();
+    const marks = o.badgesOut.filter((b) => b.kind === 'done');
+    expect(marks).toHaveLength(1);
+    const b = marks[0]!;
+    expect(b.x).toBe(done.x);
+    expect(b.y).toBe(done.y);
+    // Toward the camera (+x +z), within her own tile.
+    expect(b.ox).toBeGreaterThan(0);
+    expect(b.oz).toBeGreaterThan(0);
+    expect(Math.hypot(b.ox!, b.oz!)).toBeLessThan(0.5);
+  });
+});

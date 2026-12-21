@@ -24,7 +24,7 @@ import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/type
 import { hudKeepouts } from '../ui/layout';
 import { createAssets } from './assets';
 import { boardQuery } from './board-query';
-import { BoardCamera } from './camera';
+import { BoardCamera, KEEP_PX } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
 import { Floaters } from './floaters';
@@ -260,9 +260,72 @@ export function createRender(ctx: SwCtx): BoardView {
     let key = `${b.width}x${b.height}`;
     for (const c of b.spawnZone) key += `,${c.x}.${c.y}`;
     for (let i = 0; i < b.tiles.length; i++) if (b.tiles[i]!.kind === 'house') key += `;${i}`;
-    if (key === mustKey) return;
+    if (key === mustKey && b.seq >= keepSeq) return;
     mustKey = key;
     rehome = true;
+    keepLo = Infinity;
+    keepHi = -Infinity;
+    keepEase = false;
+  };
+  /**
+   * Frame9 (critic8 P1): the portrait crop never hides what matters. The view-x span of every
+   * tile holding a house, a living unit, a shown spawn mark, a chasm or a fixed enemy strike
+   * (each Drowned's melee, lob, flood or lightning tiles) is kept wholly on screen; only empty
+   * side tips may run off. The span only grows within a battle (a calm board does not breathe
+   * in and out), and a grown span eases the board out from the view on screen.
+   */
+  let keepLo = Infinity;
+  let keepHi = -Infinity;
+  let keepSeq = 0;
+  let keepEase = false;
+  /** A keep span grew mid-battle: `frameUnits` again once the eased zoom lands. */
+  let reframe = false;
+  const keepTile = (x: number, y: number): void => {
+    if (!space.inside(x, y)) return;
+    const v = cam.viewX(space.wx(x), space.wz(y));
+    if (v < keepLo) {
+      keepLo = v;
+      keepEase = true;
+    }
+    if (v > keepHi) {
+      keepHi = v;
+      keepEase = true;
+    }
+  };
+  /** Each tile the portrait frame must keep whole: see `growKeep`. */
+  const eachKeep = (
+    b: NonNullable<GameState['battle']>,
+    fn: (x: number, y: number) => void,
+  ): void => {
+    for (let i = 0; i < b.tiles.length; i++) {
+      const k = b.tiles[i]!.kind;
+      if (k === 'house' || k === 'chasm') fn(i % b.width, Math.floor(i / b.width));
+    }
+    if (b.phase === 'deploy') for (const c of b.deploy) fn(c.x, c.y);
+    for (const m of b.spawns) if (!m.hidden) fn(m.x, m.y);
+    for (const u of b.units) {
+      for (let dy = 0; dy < u.size; dy++)
+        for (let dx = 0; dx < u.size; dx++) fn(u.x + dx, u.y + dy);
+      const it = u.intent;
+      if (!it) continue;
+      if (it.kind === 'melee') fn(u.x + it.dx, u.y + it.dy);
+      else if (it.kind === 'lob') fn(it.x, it.y);
+      else if (it.kind === 'flood') {
+        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) fn(it.x + dx, it.y + dy);
+      } else if (it.kind === 'strikes') for (const c of it.tiles) fn(c.x, c.y);
+    }
+  };
+  const growKeep = (b: NonNullable<GameState['battle']>): void => {
+    keepSeq = b.seq;
+    const was = keepLo;
+    keepEase = false;
+    eachKeep(b, keepTile);
+    // The first fit of a board takes its span at once; a later growth eases out.
+    const ease = keepEase && Number.isFinite(was);
+    // Once the scale has eased out, frame the action again at the new scale.
+    if (ease) reframe = true;
+    if (Number.isFinite(keepLo)) cam.setKeep(keepLo, keepHi, ease);
+    else cam.setKeep(Number.NaN, Number.NaN);
   };
 
   // The canvas size and the safe-area insets, read on resize only (no per-frame DOM reads).
@@ -486,7 +549,8 @@ export function createRender(ctx: SwCtx): BoardView {
     ox: number,
     oz: number,
   ): { px: number; py: number } => {
-    const t = model.tile(x, y);
+    // A badge may ride a moving unit (the done check): its tile is the nearest one.
+    const t = model.tile(Math.round(x), Math.round(y));
     cam.toScreen(space.wx(x) + ox, (t ? topOf(t.kind) : 0) + h, space.wz(y) + oz, badgeAt);
     return badgeAt;
   };
@@ -1062,11 +1126,11 @@ export function createRender(ctx: SwCtx): BoardView {
     fx.x1 = -Infinity;
     fx.y1 = -Infinity;
   };
-  const show = (ax: number, ay: number, keep = FOLLOW_KEEP): void => {
+  const show = (ax: number, ay: number, keep = FOLLOW_KEEP, margin = FOLLOW_MARGIN): void => {
     const size = cam.tileSizePx();
     const hw = (size.w / 2) * keep;
     const hh = (size.h / 2) * keep;
-    cam.keepInView(fx.x0 - hw, fx.y0 - hh, fx.x1 + hw, fx.y1 + hh, ax, ay, FOLLOW_MARGIN);
+    cam.keepInView(fx.x0 - hw, fx.y0 - hh, fx.x1 + hw, fx.y1 + hh, ax, ay, margin);
   };
   /**
    * With no pick, after a sync or a playback: what the player must see is panned on screen,
@@ -1081,6 +1145,18 @@ export function createRender(ctx: SwCtx): BoardView {
     if (rehome && cam.targetZoom === 1) cam.homePan();
     rehome = false;
     const b = lastBattle;
+    // Frame9: first, every tile the crop keeps (houses, units, marks, chasms, strikes) whole,
+    // KEEP_PX in: the fit sized the board so that it always fits at zoom 1.
+    if (b) {
+      span();
+      eachKeep(b, add);
+      // (+1: the fit sized it to fit exactly; rounding must not drop it to the levels below.)
+      if (Number.isFinite(fx.x0) && fx.x1 - fx.x0 <= cw + 1 - 2 * KEEP_PX - cam.tileSizePx().w) {
+        cam.toScreen(0, 0, 0, scr);
+        show(scr.px, scr.py, 1, KEEP_PX);
+        return;
+      }
+    }
     for (let step = 0; step < 5; step++) {
       // 0, 1: everything (most of each tile, then its body); 2, 3: no houses; 4: the wrights.
       const level = step >> 1;
@@ -1179,6 +1255,7 @@ export function createRender(ctx: SwCtx): BoardView {
       if (b) resize(b.width, b.height);
       lastBattle = b ?? null;
       if (b) newBoard(b);
+      if (b) growKeep(b);
       model.sync(b);
       syncModels(true);
       if (b) playback.synced(b.phase, (b.turnActions?.length ?? 0) === 0);
@@ -1231,6 +1308,9 @@ export function createRender(ctx: SwCtx): BoardView {
       } else if (wasBusy && !busyNow) {
         if (selection) follow(selection);
         else frameUnits();
+      } else if (reframe && !busyNow && cam.zoom === cam.targetZoom) {
+        reframe = false;
+        if (!selection) frameUnits();
       }
       wasBusy = busyNow;
       juice.update(held);

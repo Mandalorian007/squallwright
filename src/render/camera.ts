@@ -39,6 +39,8 @@ export const MAX_ZOOM = 2.5;
 const EASE = 10;
 /** CSS px a side corner tile's centre keeps inside the free rect while the crop pans (frame8). */
 const CROP_PAN_KEEP = 2;
+/** CSS px the kept span's end tiles keep from the free rect's sides (frame9). */
+export const KEEP_PX = 4;
 const ORIGIN = [0, 0, 0] as const;
 const UP = [0, 1, 0] as const;
 
@@ -113,6 +115,16 @@ export class BoardCamera {
   cropTile = 56;
   private fck = Number.NaN;
   private fct = 0;
+  /**
+   * Frame9: the view-x span (view units, tile centres) of what must stay wholly on screen: the
+   * houses, units, spawn marks and chasms (`setKeep`). With it set, the crop (on whenever
+   * `cropKeep` is a number) fits that span, each end tile whole plus `KEEP_PX`, into the free
+   * rect's width instead of the frame8 corner rule: only empty side tips ever run off. NaN: unset.
+   */
+  private kx0 = Number.NaN;
+  private kx1 = Number.NaN;
+  /** Ease the next solve's scale change from the view on screen (a grown keep span). */
+  private easeNext = false;
   /**
    * World units of the island's side the frame keeps under the land's near edge (frame8: phone
    * landscape keeps the whole cliff on screen; `fitFrame` must be given the same).
@@ -237,6 +249,30 @@ export class BoardCamera {
     return Math.max(EDGE_Y + head / u, this.topBand) + (land + this.skirtH * c) / u + EDGE_Y;
   }
 
+  /** A world point's view x (view units; the yaw alone sets it, so any pitch gives the same). */
+  viewX(wx: number, wz: number): number {
+    const v = this.camera.view;
+    return v[0]! * wx + v[8]! * wz + v[12]!;
+  }
+
+  /**
+   * Frame9: the span of tile centres (view x, `viewX`) that the portrait crop keeps wholly on
+   * screen; NaN clears it. A change refits; with `ease`, the scale eases from the view on screen
+   * to the new fit (a zoom out mid-battle never jumps).
+   */
+  setKeep(x0: number, x1: number, ease = false): void {
+    if (Object.is(x0, this.kx0) && Object.is(x1, this.kx1)) return;
+    this.kx0 = x0;
+    this.kx1 = x1;
+    this.easeNext = ease && this.u0 > 0;
+    this.layoutDirty = true;
+  }
+
+  /** The kept span's width in CSS px at zoom 1, tile centres (tests, probes). NaN: unset. */
+  get keepSpanPx(): number {
+    return this.u0 > 0 ? (this.kx1 - this.kx0) / this.u0 : Number.NaN;
+  }
+
   /** Ease towards zoom `z` (1..2.5), centred on world point (wx, wz) if given. */
   setZoom(z: number, wx?: number, wz?: number, wy = 0): void {
     const st = this.st;
@@ -342,11 +378,12 @@ export class BoardCamera {
       const over = (this.bw - this.fw * u) / 2;
       lx = over <= 0 ? Math.min(-over, mx) : over + mx;
       ly = Math.max(0, (this.bh - this.fh * u) / 2 + my);
-      // Frame8: the portrait crop at zoom 1 pans only while both side corner tiles keep their
+      // Frame9: with a keep span, a drag pans as far as the land overhangs (the cropped tips
+      // are empty, and a drag may show them whole). Frame8: the portrait crop at zoom 1 pans only while both side corner tiles keep their
       // centres CROP_PAN_KEEP px inside the free rect (every tile stays tappable, and the framing
       // never slides more than a few px), or, for a crop that puts them off screen, just far
       // enough to bring one of them in.
-      if (!Number.isNaN(this.cropKeep) && st[ZT] === MIN_ZOOM) {
+      if (!Number.isNaN(this.cropKeep) && Number.isNaN(this.kx0) && st[ZT] === MIN_ZOOM) {
         const reach = this.bw / 2 - Math.SQRT2 / 2;
         const both = (this.fw / 2 - CROP_PAN_KEEP) * u - reach;
         lx = Math.min(lx, Math.max(0, both, (CROP_PAN_KEEP - this.cropKeep) * u));
@@ -530,9 +567,25 @@ export class BoardCamera {
     // a tile in from the land's tips) stop `cropKeep` px inside the free rect.
     const keep = this.cropKeep;
     if (!Number.isNaN(keep) && this.cropTile > 0) {
+      // Frame8: the side corner tiles' centres stay `cropKeep` px inside (every tile tappable).
       const reach = this.bw / 2 - Math.SQRT2 / 2;
-      const corner = reach / Math.max(1, fw / 2 - keep);
-      ux = Math.min(ux, Math.max(corner, Math.SQRT2 / this.cropTile));
+      let need = reach / Math.max(1, fw / 2 - keep);
+      if (!Number.isNaN(this.kx0) && !Number.isNaN(this.kx1)) {
+        // Frame9: and the kept span's end tiles whole (half a tile past each centre), KEEP_PX in,
+        // with one pan that also keeps both corner centres `keep` in: the span fits, and each
+        // end of it fits beside the opposite corner. A pan that brings the span on screen by the
+        // least move (`keepInView`) then never pushes a corner's centre off.
+        const a = this.kx0 - this.bcx - Math.SQRT2 / 2;
+        const b = this.kx1 - this.bcx + Math.SQRT2 / 2;
+        const side = Math.max(1, fw - KEEP_PX - keep);
+        need = Math.max(
+          need,
+          (b - a) / Math.max(1, fw - 2 * KEEP_PX),
+          (b + reach) / side,
+          (reach - a) / side,
+        );
+      }
+      ux = Math.min(ux, Math.max(need, Math.SQRT2 / this.cropTile));
     }
     const pmax = Math.max(PITCH, this.pitchMax);
     let pitch = PITCH;
@@ -557,6 +610,12 @@ export class BoardCamera {
       (this.bh - slack) / Math.max(1, fh - EDGE_Y - this.topBand),
     );
     const edge = Math.max(EDGE_Y, this.topBand - slack / u0);
+    // Frame9: a grown keep span eases out from the scale on screen (zoom below 1 for a moment).
+    const st = this.st;
+    if (this.easeNext && this.u0 > 0 && !this.snap && st[ZT] === MIN_ZOOM) {
+      st[Z] = Math.min(MAX_ZOOM, (u0 * st[Z]!) / this.u0);
+    }
+    this.easeNext = false;
     this.u0 = u0;
     // Centre the frame in what is left, or lower it just enough to clear the band.
     const boxPx = this.bh / u0;
@@ -603,7 +662,8 @@ export class BoardCamera {
  * than that keeps its anchor inside instead. 0 when it already fits.
  */
 export function shift(a: number, b: number, c: number, lo: number, hi: number): number {
-  if (b - a > hi - lo) {
+  // Half a px of rounding: a span the fit sized to fit exactly still fits (frame9).
+  if (b - a > hi - lo + 0.5) {
     if (c < lo) return lo - c;
     if (c > hi) return hi - c;
     return 0;

@@ -174,6 +174,78 @@ describe('BoardCamera fit', () => {
     }
   });
 
+  it('frame9: a keep span stays whole at 390 and 360; only empty tips run off', () => {
+    for (const [w, h, fh] of [
+      [390, 844, 532],
+      [360, 780, 468],
+    ] as const) {
+      const free = { x: 0, y: 60, width: w, height: fh };
+      const cam = new BoardCamera(new BoardSpace());
+      cam.topBand = 76;
+      cam.pitchMax = (58 * Math.PI) / 180;
+      cam.cropKeep = 12;
+      cam.cropTile = 56;
+      cam.alignBottom = true;
+      cam.fit(w, h, free);
+      const full = { x0: cam.viewX(-3.5, 3.5), x1: cam.viewX(3.5, -3.5) };
+      const p = { px: 0, py: 0 };
+      const whole = (tx: number, tz: number) => {
+        const t = cam.tileSizePx();
+        cam.toScreen(tx, 0, tz, p);
+        return p.px - t.w / 2 >= -0.5 && p.px + t.w / 2 <= w + 0.5;
+      };
+      // Every tile wanted: the whole land fits (no crop), both tips whole.
+      cam.setKeep(full.x0, full.x1);
+      cam.fit(w, h, free);
+      expect(whole(-3.5, 3.5) && whole(3.5, -3.5)).toBe(true);
+      const plain = cam.tileSizePx().w;
+      // Only the middle diagonals: bigger tiles (the frame8 corner rule caps them).
+      const a = cam.viewX(-2.5, 2.5);
+      const b = cam.viewX(2.5, -2.5);
+      cam.setKeep(a, b);
+      cam.fit(w, h, free);
+      const big = cam.tileSizePx().w;
+      expect(big).toBeGreaterThan(plain * 1.05);
+      expect(big).toBeLessThanOrEqual(56.01);
+      // The span's width plus a tile fits the screen (frameUnits pans it on).
+      expect(cam.keepSpanPx + big).toBeLessThanOrEqual(w - 2 * 4 + 0.5);
+      // A grown span with ease: it starts at the old scale (zoom over 1) and eases out.
+      cam.setKeep(full.x0, full.x1, true);
+      cam.fit(w, h, free);
+      expect(cam.zoom).toBeGreaterThan(1);
+      cam.settle();
+      cam.fit(w, h, free);
+      expect(cam.tileSizePx().w).toBeCloseTo(plain, 3);
+    }
+  });
+
+  it('frame9: a lopsided keep span pans on whole and leaves both corner centres on screen', () => {
+    const free = { x: 0, y: 60, width: 360, height: 468 };
+    const cam = new BoardCamera(new BoardSpace());
+    cam.topBand = 76;
+    cam.pitchMax = (58 * Math.PI) / 180;
+    cam.cropKeep = 12;
+    cam.cropTile = 56;
+    cam.alignBottom = true;
+    cam.setKeep(cam.viewX(-2.5, 2.5), cam.viewX(3.5, -3.5));
+    cam.fit(360, 780, free);
+    const p = { px: 0, py: 0 };
+    const t = cam.tileSizePx().w;
+    cam.toScreen(-2.5, 0, 2.5, p);
+    const x0 = p.px - t / 2;
+    cam.toScreen(3.5, 0, -3.5, p);
+    const x1 = p.px + t / 2;
+    cam.keepInView(x0, 300, x1, 310, 180, 305, 4);
+    cam.settle();
+    cam.fit(360, 780, free);
+    cam.toScreen(3.5, 0, -3.5, p);
+    expect(p.px + t / 2).toBeLessThanOrEqual(360 - 3.5);
+    cam.toScreen(-2.5, 0, 2.5, p);
+    expect(p.px - t / 2).toBeGreaterThanOrEqual(3.5);
+    cam.toScreen(-3.5, 0, 3.5, p);
+    expect(p.px).toBeGreaterThanOrEqual(11.5);
+  });
+
   it('shift moves a span inside a range, or keeps its anchor inside when too wide', () => {
     expect(shift(10, 20, 15, 0, 100)).toBe(0);
     expect(shift(-5, 20, 0, 0, 100)).toBe(5);

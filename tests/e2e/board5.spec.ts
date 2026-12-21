@@ -12,6 +12,8 @@
  *   - Frame8: portrait crops the board's two side tips again (their centres stay on screen, so
  *     every tile is tappable) for bigger tiles and taller units; landscape shows every sample
  *     point of every tile. Nothing is ever under the HUD.
+ *   - Frame9 (critic8 P1): the crop only ever cuts an empty tip. A house, unit, deploy tile or
+ *     spawn on a tip stays whole on screen, at a tile at most a few px smaller.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/board5/.
  */
@@ -106,11 +108,52 @@ const VIEWPORTS = [
   { name: '932x430', width: 932, height: 430, minW: 70.5, minH: 35.5 },
   // Portrait, frame8: a 58° pitch (was 68°) stands the units ~1.4× taller per tile, and the side
   // tips are cropped to their centres so the tile grows: 48.0 px at 360, 52.3 at 390, 56 at 430
-  // (the crop's cap). The board sits on the caption bar.
+  // (the crop's cap). The board sits on the caption bar. Frame9 left these alone on purpose:
+  // seed 7 has nothing at a tip, so its crop is frame8's. A map with a house, unit or spawn on a
+  // tip gives up ~2 px of tile to show it whole (49.9 at 390, 45.9 at 360; tested below).
   { name: '390x844', width: 390, height: 844, minW: 52, minH: 44 },
   { name: '360x780', width: 360, height: 780, minW: 47.5, minH: 40.5 },
   { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 47 },
 ] as const;
+
+// Frame9 (critic8 P1): maps with a house on a side tip (the-light, weir: the left tip; sea-wall,
+// mill-dam: the right). Frame8's fixed crop cut those houses in half.
+for (const vp of [
+  { name: '390x844', width: 390, height: 844, minW: 49.5 },
+  { name: '360x780', width: 360, height: 780, minW: 45.5 },
+] as const) {
+  test.describe(`frame9 tips @ ${vp.name}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, isMobile: true, hasTouch: true });
+
+    for (const map of ['the-light', 'sea-wall']) {
+      test(`${map}: every house, unit and deploy tile is whole on screen`, async ({ page }) => {
+        await boot(page, `${DEV_URL}?scene=maps&map=${map}&hand=1`);
+        await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+        await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+        await frames(page);
+        await still(page);
+        const r = await page.evaluate(() => {
+          const p = (window as unknown as Win).__sw.battle!;
+          const b = p.state().battle!;
+          const keep: { x: number; y: number }[] = [...b.deploy, ...b.units];
+          b.tiles.forEach((t, i) => {
+            if (t.kind === 'house') keep.push({ x: i % b.width, y: Math.floor(i / b.width) });
+          });
+          const tw = Math.abs(p.screenOf(4, 3).x - p.screenOf(3, 4).x);
+          const bad = keep
+            .map(({ x, y }) => ({ x, y, s: p.screenOf(x, y) }))
+            .filter(({ s }) => s.x - tw / 2 < -0.5 || s.x + tw / 2 > innerWidth + 0.5)
+            .map(({ x, y, s }) => `${x},${y} at ${s.x.toFixed(1)}`);
+          return { tw, bad, n: keep.length };
+        });
+        console.log(`[board5] frame9 ${vp.name} ${map}: tile ${r.tw.toFixed(1)}, ${r.n} kept`);
+        expect(r.bad).toEqual([]);
+        expect(r.tw).toBeGreaterThanOrEqual(vp.minW);
+        await shot(page, `board5/frame9-${map}-${vp.name}`);
+      });
+    }
+  });
+}
 
 for (const vp of VIEWPORTS) {
   test.describe(`phone ${vp.name}`, () => {
@@ -238,7 +281,8 @@ for (const vp of VIEWPORTS) {
       const f0 = await frame();
       expect(f0[0]).toBe(1);
       // Landscape: not a px of movement. Portrait: the same zoom, and at most a sideways slide of
-      // the whole board (frame8: the crop pans a few px at most, both tip centres stay on screen).
+      // the whole board (frame8: the crop pans a few px at most, both tip centres stay on screen;
+      // frame9 keeps that: on seed 7 the crop is frame8's).
       const portrait = vp.height > vp.width;
       const same = (f: number[]): void => {
         if (!portrait) {
