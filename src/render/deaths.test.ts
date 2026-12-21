@@ -3,7 +3,7 @@ import { beats } from '../fx/beats';
 import { HOUSE_BEAT } from '../fx/durations';
 import type { GameEvent, GameState } from '../rules/types';
 import { BoardModel, newTileView, newUnitView } from './model';
-import { ATTACK_LEAD, DEATH, lungeAt, Playback } from './playback';
+import { ATTACK_LEAD, DEATH, LIP, lungeAt, Playback } from './playback';
 
 /** A 4×4 board, a beetle at (1,1), a house at (3,3); the unit at (3,1) is on the east edge. */
 function board() {
@@ -102,17 +102,15 @@ describe('death7: deaths that say how (feel7 C1)', () => {
     const secs = pb.play(ev, STATE);
     expect(secs).toBeGreaterThanOrEqual(DEATH.blown);
     let maxX = 0;
-    let maxLift = 0;
-    let maxTumble = 0;
+    let maxTip = 0;
     run(pb, 3, () => {
       maxX = Math.max(maxX, beetle.x);
-      maxLift = Math.max(maxLift, beetle.lift);
-      maxTumble = Math.max(maxTumble, Math.abs(beetle.tumble));
+      maxTip = Math.max(maxTip, Math.hypot(beetle.pitch, beetle.tumble));
     });
     expect(beetle.gone).toBe(true);
     expect(maxX).toBeGreaterThan(3.8);
-    expect(maxLift).toBeGreaterThan(0.3);
-    expect(maxTumble).toBeGreaterThan(Math.PI);
+    // fall9: it tips over the lip and turns over on the way down (was a cartwheel arc up).
+    expect(maxTip).toBeGreaterThan(Math.PI / 2);
     expect(beetle.lift).toBeLessThan(-1.5);
     expect(beetle.pose).not.toBe('die');
   });
@@ -190,5 +188,90 @@ describe('death7: enemy wind-up (feel7 C2)', () => {
     expect(lungeAt(0.03, dur)).toBeLessThan(0);
     expect(lungeAt(ATTACK_LEAD, dur)).toBeGreaterThan(0.25);
     expect(lungeAt(dur, dur)).toBeCloseTo(0, 5);
+  });
+});
+
+describe('fall9: shoves and falls that read (critic8 P1)', () => {
+  const shove = (from: number, to: number, cause = 'gust'): GameEvent =>
+    ({
+      type: 'push',
+      unit: 'd1',
+      from: { x: from, y: 1 },
+      to: { x: to, y: 1 },
+      dir: 'E',
+      cause,
+    }) as GameEvent;
+
+  it("a hero's shove braces into the wind before it slides, then overshoots and settles", () => {
+    const { pb, beetle } = board();
+    pb.play([shove(1, 2)], STATE);
+    let t = 0;
+    let movedAt = -1;
+    let minSquat = 1;
+    let maxX = 0;
+    let tipped = 0;
+    run(pb, 2, () => {
+      t += 1 / 60;
+      if (beetle.x > 1.001 && movedAt < 0) movedAt = t;
+      if (movedAt < 0) {
+        minSquat = Math.min(minSquat, beetle.squat);
+        tipped = Math.max(tipped, Math.hypot(beetle.pitch, beetle.tumble));
+      }
+      maxX = Math.max(maxX, beetle.x);
+    });
+    // The brace: ~120 ms in place, squatting and leaning back.
+    expect(movedAt).toBeGreaterThan(0.1);
+    expect(minSquat).toBeLessThan(0.9);
+    expect(tipped).toBeGreaterThan(0.2);
+    // Eased out past the tile and back.
+    expect(maxX).toBeGreaterThan(2.02);
+    expect(beetle.x).toBe(2);
+    expect(beetle.squat).toBe(1);
+    expect(beetle.pitch).toBe(0);
+  });
+
+  it('a weather push slides at once (no brace), so the Drowned turn keeps its pace', () => {
+    const { pb, beetle } = board();
+    pb.play([shove(1, 2, 'weather')], STATE);
+    let t = 0;
+    let movedAt = -1;
+    run(pb, 2, () => {
+      t += 1 / 60;
+      if (beetle.x > 1.001 && movedAt < 0) movedAt = t;
+    });
+    expect(movedAt).toBeLessThan(0.05);
+  });
+
+  it('into a hole it stops at the lip, tips over, then drops, shrinks and darkens', () => {
+    const { m, pb, beetle } = board();
+    m.tiles[1 * 4 + 2]!.kind = 'chasm';
+    const ev = [
+      shove(1, 2),
+      { type: 'fall', unit: 'd1', at: { x: 2, y: 1 } },
+      { type: 'death', unit: 'd1', at: { x: 2, y: 1 }, side: 'drowned', def: 'beetle' },
+    ] as GameEvent[];
+    pb.play(ev, STATE);
+    let maxX = 0;
+    let minScale = 1;
+    let minAlpha = 1;
+    let minLift = 0;
+    let liftAtLip = 1;
+    run(pb, 3, () => {
+      maxX = Math.max(maxX, beetle.x);
+      minScale = Math.min(minScale, beetle.scale);
+      minAlpha = Math.min(minAlpha, beetle.alpha);
+      minLift = Math.min(minLift, beetle.lift);
+      // Still on the ground as it passes the lip (it didn't drop mid-slide).
+      if (Math.abs(beetle.x - (2 - LIP)) < 0.02 && liftAtLip === 1) liftAtLip = beetle.lift;
+    });
+    expect(beetle.gone).toBe(true);
+    expect(liftAtLip).toBeGreaterThan(-0.06);
+    // Straight down the hole: never past the far half of the chasm tile.
+    expect(maxX).toBeLessThan(2.3);
+    expect(minLift).toBeLessThan(-1.2);
+    expect(minScale).toBeLessThan(0.7);
+    expect(minAlpha).toBeLessThan(0.1);
+    // Reset for a later revive.
+    expect(beetle.scale).toBe(1);
   });
 });

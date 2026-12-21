@@ -40,11 +40,27 @@ export const PUSH_TILE = 0.17;
  */
 export const HERO_SHOVE = 0.25;
 
-/** How long one push step slides: `first` is the unit's first step this group. */
+/**
+ * fall9 (critic8 P1: the push read as a fast slide): before a hero's shove slides, the target
+ * braces against the wind for this long (it leans back and squats as the wedge hits it), then
+ * goes. Part of the step's time (`pushStep`), so board and fx stay in step. Hero shoves only:
+ * the Drowned turn's pushes keep PUSH_TILE and pace7 is unchanged.
+ */
+export const SHOVE_LEAN = 0.12;
+
+const heroCause = (cause: Cause): boolean =>
+  cause === 'gust' || cause === 'draft' || cause === 'crosswind';
+
+/** The brace before a push step slides, seconds: `first` is the unit's first step this group. */
+export function shoveLean(cause: Cause, first: boolean): number {
+  return first && heroCause(cause) ? SHOVE_LEAN : 0;
+}
+
+/**
+ * How long one push step takes, brace included: `first` is the unit's first step this group.
+ */
 export function pushStep(cause: Cause, first: boolean): number {
-  return first && (cause === 'gust' || cause === 'draft' || cause === 'crosswind')
-    ? HERO_SHOVE
-    : PUSH_TILE;
+  return first && heroCause(cause) ? SHOVE_LEAN + HERO_SHOVE : PUSH_TILE;
 }
 
 export function fxDuration(e: GameEvent): number {

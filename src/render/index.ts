@@ -874,7 +874,10 @@ export function createRender(ctx: SwCtx): BoardView {
       const u = model.units[i]!;
       if (!units.has(u.id)) continue;
       if (u.gone && u.pose !== 'die') {
+        // Parked far under the sea, and never x-rayed there: its silhouette showed through the
+        // board as a stray hero-coloured "pin" after a fall (critic8 P1, Wren).
         units.place(u.id, 0, SEA_Y - 4, 0);
+        units.setXray(u.id, false);
         continue;
       }
       const cx = space.wx(u.x) + (u.size - 1) / 2;
@@ -886,7 +889,10 @@ export function createRender(ctx: SwCtx): BoardView {
       }
       units.place(u.id, cx, feetAt(u) + u.lift, cz, u.facing + u.spin + Math.PI / 2);
       // death7: a dying unit's whirl, tumble and slump (feel7 C1); 0/1 otherwise.
-      units.deathPose(u.id, u.tumble, u.squat);
+      units.deathPose(u.id, u.tumble, u.squat, u.pitch, u.scale);
+      // fall9: no x-ray for a unit below the board's top (going down a chasm, sinking): its
+      // silhouette drew through the board as a flat smear (critic8 P1).
+      units.setXray(u.id, u.lift > -0.15);
       const marching = u.pose === 'move';
       if (marching !== u.marching) {
         u.marching = marching;
@@ -971,6 +977,46 @@ export function createRender(ctx: SwCtx): BoardView {
     );
     units.setStatus(HINT_GHOST, { frozen: false, mired: false, charge: 0, wounded: false });
     units.setFade(HINT_GHOST, HINT_GHOST_ALPHA);
+  };
+
+  /**
+   * fall9 (critic8 P2): a see-through copy of each unit a preview pushes, standing on the tile
+   * it lands on (a death's tile gets the skull chip instead). Like the Hint's ghost: models of
+   * the unit's kind under their own ids, faded; removed when the preview goes.
+   */
+  const PUSH_GHOSTS = 3;
+  const pushGhostKind: (ModelKind | null)[] = [null, null, null];
+  const placePushGhosts = (): void => {
+    let n = 0;
+    for (const l of overlays.landings) {
+      if (n >= PUSH_GHOSTS) break;
+      if (l.dies) continue;
+      const u = model.unitById(l.unit);
+      const kind = u ? unitKindOf(u.def) : null;
+      const t = model.tile(l.bx, l.by);
+      if (!u || !kind || !t) continue;
+      const id = `push-ghost-${n}`;
+      if (pushGhostKind[n] !== kind) {
+        if (pushGhostKind[n]) units.remove(id);
+        units.add(id, kind);
+        pushGhostKind[n] = kind;
+      }
+      // Shoved, it keeps facing the way it did (units' 'slide').
+      units.place(
+        id,
+        space.wx(l.bx) + (u.size - 1) / 2,
+        standOf(t.kind),
+        space.wz(l.by) + (u.size - 1) / 2,
+        u.facing + Math.PI / 2,
+      );
+      units.setStatus(id, { frozen: u.frozen, mired: false, charge: 0, wounded: false });
+      units.setFade(id, HINT_GHOST_ALPHA);
+      n++;
+    }
+    for (let i = n; i < PUSH_GHOSTS; i++) {
+      if (pushGhostKind[i]) units.remove(`push-ghost-${i}`);
+      pushGhostKind[i] = null;
+    }
   };
 
   const drawFlashes = (): void => {
@@ -1141,6 +1187,7 @@ export function createRender(ctx: SwCtx): BoardView {
       overlays.resetPreview();
       overlays.setPreview(null);
       health.setPreview(null, model.units);
+      placePushGhosts();
       keepTouched(null);
       if (!selection) frameUnits();
     },
@@ -1206,7 +1253,8 @@ export function createRender(ctx: SwCtx): BoardView {
           // Polish5 (critic4 #16): a spent wright stays solid, only dimmed; the see-through
           // alpha turned her into a flat grey disc that read as another object.
           units.setFade(u.id, a);
-          units.setDim(u.id, spent.has(u.id) ? 1 : 0);
+          // fall9: a unit going into the dark (a chasm drop, a sinking death) darkens as it goes.
+          units.setDim(u.id, Math.max(spent.has(u.id) ? 1 : 0, 1 - u.alpha));
         }
       }
     },
@@ -1271,6 +1319,7 @@ export function createRender(ctx: SwCtx): BoardView {
       overlays.setPreview(preview);
       health.setPreview(preview, model.units);
       keepTouched(preview);
+      placePushGhosts();
     },
 
     setSeeThrough(on: boolean): void {

@@ -247,6 +247,21 @@ const YAW = Math.PI / 4;
 /** Lift above a tile's top so marks never z-fight it. */
 const ABOVE = 0.012;
 
+/** fall9: a unit a preview pushes: from (ax, ay) to (bx, by); `dies` there. */
+export interface PushLanding {
+  unit: string;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  dies: boolean;
+  /** It went over into a chasm (or off the board). */
+  fell: boolean;
+}
+
+/** fall9: the push preview's arrow, Osric's teal (the hero who pushes), matte. */
+export const PUSH_ARROW: Rgba = matte('#38d39f', 1, 1.1);
+
 /** One static preview mark, built once per showPreview. */
 interface Mark {
   mesh:
@@ -397,6 +412,14 @@ export class Overlays {
   private lastPreview: Preview | null = null;
   /** Units the preview kills, and where: one skull each (fall then death counts once). */
   private readonly dead = new Map<string, Coord>();
+  /**
+   * fall9 (critic8 P2: the Gust preview hid where the target lands): each unit the preview
+   * pushes, from where it stands to where it ends up, and whether it dies there (falls, drowns,
+   * a bump that kills). A thick arrow in Osric's teal joins the two; the board puts a ghost of
+   * the unit on a survivor's landing tile and a skull chip on a death's. From the preview's own
+   * events, so the preview equals the result.
+   */
+  readonly landings: PushLanding[] = [];
   /** The preview wins the battle: every spawn mark it cancels draws dim (polish11). */
   private previewWins = false;
   /** How dim a mark the preview shows will vanish draws (the dying's intent, cancelled marks). */
@@ -1054,7 +1077,11 @@ export class Overlays {
       if (!u || u.gone) continue;
       const x = Math.round(u.x);
       const y = Math.round(u.y);
-      if (!this.model.tile(x, y)) continue;
+      const t = this.model.tile(x, y);
+      if (!t) continue;
+      // fall9 (critic8: a flat yellow smear as Wren fell): a wright going over into a chasm, or
+      // sinking, leaves her ring behind; it lit the void's mouth until she was gone.
+      if (t.kind === 'chasm' || u.lift < -0.1) continue;
       const base = READY[id] ?? READY_DEFAULT;
       const c = this.readyC;
       for (let j = 0; j < 3; j++) c[j] = base[j]!;
@@ -1644,6 +1671,8 @@ export class Overlays {
     by: number,
     c: Rgba,
     k = 1,
+    from = 0.32,
+    short = 0.12,
   ): void {
     const a = this.a;
     const x0 = this.space.wx(ax);
@@ -1659,9 +1688,9 @@ export class Overlays {
     const rot = Math.atan2(-dz, dx);
     const y = Math.max(this.topAt(ax, ay), this.topAt(bx, by), LAND_Y) + ABOVE + 0.05;
     // From the edge of the start tile's ring to just short of the end tile's centre.
-    const s0 = 0.32;
+    const s0 = from;
     const head = 0.62 * k;
-    const s1 = len - 0.12;
+    const s1 = len - short;
     const shaft = s1 - head * 0.55 - s0;
     const edge = C.edge;
     const w = 0.24 * k;
@@ -1713,6 +1742,7 @@ export class Overlays {
     this.previewHouses = [];
     this.diff.setPreview(p);
     this.dead.clear();
+    this.landings.length = 0;
     this.previewWins = false;
     this.outcomes = [];
     if (!p) return;
@@ -1722,7 +1752,32 @@ export class Overlays {
     for (const u of this.model.units) pos.set(u.id, { x: Math.round(u.x), y: Math.round(u.y) });
     const hp = new Map<string, { hp: number; max: number; before: number }>();
     for (const u of this.model.units) hp.set(u.id, { hp: u.hp, max: u.maxHp, before: u.hp });
+    const from = new Map<string, Coord>();
+    for (const [id, c] of pos) from.set(id, c);
+    const fell = new Set<string>();
+    const pushed: string[] = [];
+    for (const e of p.events) {
+      if (e.type === 'push' && !pushed.includes(e.unit)) pushed.push(e.unit);
+      else if (e.type === 'fall') fell.add(e.unit);
+    }
     for (const e of p.events) this.previewEvent(e, pos, hp);
+    for (const id of pushed) {
+      const a = from.get(id);
+      const b = pos.get(id);
+      if (!a || !b || (a.x === b.x && a.y === b.y)) continue;
+      const dies = this.dead.has(id);
+      this.landings.push({
+        unit: id,
+        ax: a.x,
+        ay: a.y,
+        bx: b.x,
+        by: b.y,
+        dies,
+        fell: fell.has(id),
+      });
+      // Where it ends up, a crisp ghost frame (the board stands a ghost of it there).
+      if (!dies) this.mark('thinFrame', b.x, b.y, C.ghost, 0, 0.86, 0.004);
+    }
     // What each unit loses ("-N", the kill skull) rides on its own health plate, a DOM tag over
     // the plate its caret points from (health.ts, readable1). A world glyph lifted over a head
     // landed on the unit standing behind it on screen (launch critic: Bolt's "-2" sat over Osric,
@@ -1783,12 +1838,29 @@ export class Overlays {
     // "DOWN!", read from the preview's own events (an ally can never die unwarned). First, so
     // the layout places it before any house chip.
     const downs = heroDowns(m.units, p.events);
+    // fall9: a Drowned the push kills where it lands wears the skull there (a hero, the danger
+    // chip below): the push arrow ends on it, so "it goes there and dies" reads in one look.
+    for (const l of this.landings) {
+      const u = m.byId.get(l.unit);
+      if (!l.dies || !u || u.side === 'wright') continue;
+      out.unshift({
+        kind: 'fell',
+        x: l.bx,
+        y: l.by,
+        text: l.fell ? 'FALLS!' : '',
+        lift: 0,
+        ox: 0.46,
+        oz: 0.46,
+        below: true,
+      });
+    }
     for (let i = downs.length - 1; i >= 0; i--) {
       const d = downs[i]!;
+      const l = this.landings.find((x) => x.unit === d.id);
       out.unshift({
         kind: 'down',
-        x: d.x,
-        y: d.y,
+        x: l ? l.bx : d.x,
+        y: l ? l.by : d.y,
         text: downWord(d),
         lift: 0,
         ox: 0.46,
@@ -1926,23 +1998,10 @@ export class Overlays {
         if (mine && last) this.mark('thinFrame', last.x, last.y, C.path, 0, 0.9, 0.006);
         break;
       }
-      case 'push': {
-        const dx = e.to.x - e.from.x;
-        const dy = e.to.y - e.from.y;
-        this.mark(
-          'arrow',
-          e.from.x + dx * 0.5,
-          e.from.y + dy * 0.5,
-          C.push,
-          0,
-          0.8,
-          0.05,
-          Math.atan2(-dy, dx),
-        );
-        this.mark('thinFrame', e.to.x, e.to.y, C.ghost, 0, 0.86, 0.004);
+      case 'push':
+        // fall9: drawn per unit, start to landing, once the walk is done (`landings`).
         pos.set(e.unit, { x: e.to.x, y: e.to.y });
         break;
-      }
       case 'pushResisted':
       case 'pushEdge':
         this.mark('frame', e.at.x, e.at.y, C.stuck, 0, 0.7, 0.004);
@@ -1999,6 +2058,12 @@ export class Overlays {
 
   private preview(d: Drawer, time: number): void {
     const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 7));
+    for (let i = 0; i < this.landings.length; i++) {
+      const l = this.landings[i]!;
+      // From under the unit (drawn over it) to the landing tile's centre, where its ghost
+      // stands: a one-tile shove is a whole arrow, not a head behind the model (fall9 shots).
+      this.thickArrow(d, l.ax, l.ay, l.bx, l.by, PUSH_ARROW, 0.7, 0.02, -0.02);
+    }
     for (let i = 0; i < this.marks.length; i++) {
       const m = this.marks[i]!;
       const k = m.blink ? blink : 1;

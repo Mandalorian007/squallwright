@@ -20,7 +20,8 @@
  */
 import { SKULL_MASK } from './health';
 
-export type BadgeKind = 'threat' | 'kill' | 'save' | 'hit' | 'hurt' | 'down' | 'spawn' | 'done';
+export type BadgeKind =
+  'threat' | 'kill' | 'save' | 'hit' | 'hurt' | 'down' | 'fell' | 'spawn' | 'done';
 
 export interface BoardBadge {
   kind: BadgeKind;
@@ -101,6 +102,11 @@ const CSS = `
 .sw-bdg--down i { width: 20px; height: 20px; background: #fff; }
 .sw-bdg--down i::before { content: ''; width: 13px; height: 13px; background: #a3150c;
   -webkit-mask: ${SKULL_MASK} center / contain no-repeat; mask: ${SKULL_MASK} center / contain no-repeat; }
+.sw-bdg--out.sw-bdg--fell { background: #1a0508; color: #fff; font-size: 14px; font-weight: 900;
+  letter-spacing: 0.05em; padding: 3px 8px 3px 3px; border-color: #d42a1f; box-shadow: 0 2px 0 #000; }
+.sw-bdg--fell i { width: 20px; height: 20px; background: #d42a1f; }
+.sw-bdg--fell i::before { content: ''; width: 13px; height: 13px; background: #fff;
+  -webkit-mask: ${SKULL_MASK} center / contain no-repeat; mask: ${SKULL_MASK} center / contain no-repeat; }
 @keyframes sw-bdg-danger { 0%, 100% { box-shadow: 0 2px 0 #1a0508, 0 0 0 0 rgba(255, 70, 50, 0.0); }
   50% { box-shadow: 0 2px 0 #1a0508, 0 0 0 4px rgba(255, 70, 50, 0.55); } }
 @keyframes sw-bdg-pop { from { transform: var(--t) scale(0.6); opacity: 0; } to { transform: var(--t) scale(1); opacity: 1; } }
@@ -115,6 +121,8 @@ const ICON: Record<Exclude<BadgeKind, 'threat' | 'spawn' | 'done'>, string> = {
   hurt: '−',
   // ally8: the skull is a CSS mask on the icon (health.ts's pixels), not a glyph.
   down: '',
+  // fall9: a Drowned a push sends to its death: the same skull, red on a dark chip.
+  fell: '',
 };
 
 export class BoardBadges {

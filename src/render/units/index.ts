@@ -152,8 +152,10 @@ export interface UnitModels {
   /**
    * death7: a dying unit's extra root motion (feel7 C1): `tumble` rolls it (rad, a blown-off
    * unit cartwheeling), `squat` scales its height (1 none; a sunk unit slumps to 0.6).
+   * fall9: `pitch` tips it forward or back (rad, a shoved unit bracing or going over a lip) and
+   * `scale` shrinks it whole (1 none; a unit dropping into a chasm shrinks into the dark).
    */
-  deathPose(id: string, tumble: number, squat: number): void;
+  deathPose(id: string, tumble: number, squat: number, pitch?: number, scale?: number): void;
   setStatus(id: string, status: UnitStatus): void;
   revive(id: string): void;
   pose(id: string, pose: UnitPose): number;
@@ -264,6 +266,9 @@ interface Rec {
   /** death7: roll (rad) and height scale from `deathPose`. */
   tumble: number;
   squat: number;
+  /** fall9: extra pitch (rad) and whole-body scale from `deathPose`. */
+  pitch: number;
+  shrink: number;
   die: number;
   dead: boolean;
   fallen: boolean;
@@ -557,6 +562,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         sq: -1,
         tumble: 0,
         squat: 1,
+        pitch: 0,
+        shrink: 1,
         die: -1,
         dead: false,
         fallen: false,
@@ -681,11 +688,13 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (r) r.sq = 0;
     },
 
-    deathPose(id, tumble, squat) {
+    deathPose(id, tumble, squat, pitch = 0, scale = 1) {
       const r = recs.get(id);
       if (!r) return;
       r.tumble = tumble;
       r.squat = squat;
+      r.pitch = pitch;
+      r.shrink = scale;
     },
 
     play(id, motion) {
@@ -715,6 +724,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       r.dead = false;
       r.tumble = 0;
       r.squat = 1;
+      r.pitch = 0;
+      r.shrink = 1;
       r.die = -1;
       r.fallen = false;
       r.fall = 0;
@@ -1163,11 +1174,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     const bz = -Math.cos(r.yaw) * back;
     const shrink = 1 - 0.35 * dk - 0.5 * r.fall;
     const wobble = r.die >= 0 ? 0.1 * Math.sin(r.die * 26) * (1 - dk) : 0;
-    const sc = shrink * r.spec.scale;
+    const sc = shrink * r.shrink * r.spec.scale;
     rootArgs[0] = r.x + bx;
     rootArgs[1] = r.y - sink;
     rootArgs[2] = r.z + bz;
-    rootArgs[3] = lean - 0.12 * hk - 0.9 * dk * dk + 0.5 * r.fall;
+    rootArgs[3] = lean - 0.12 * hk - 0.9 * dk * dk + 0.5 * r.fall + r.pitch;
     rootArgs[4] = r.yaw;
     rootArgs[5] = wobble + r.tumble;
     // impact7: squash-and-stretch about the feet (feel7 A2).

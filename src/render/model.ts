@@ -58,6 +58,8 @@ export interface UnitView {
   spin: number;
   tumble: number;
   squat: number;
+  /** fall9: a forward/back tip (rad): a shoved unit bracing, a unit going over a chasm's lip. */
+  pitch: number;
   pose: UnitPose;
   /** Removed from the board by playback (dead, fallen, eaten): not drawn or picked. */
   gone: boolean;
@@ -96,6 +98,7 @@ export function newUnitView(id: UnitId): UnitView {
     spin: 0,
     tumble: 0,
     squat: 1,
+    pitch: 0,
     pose: 'idle',
     gone: false,
     marching: false,
@@ -212,6 +215,7 @@ export function copyUnit(u: UnitView, s: Unit): void {
   u.spin = 0;
   u.tumble = 0;
   u.squat = 1;
+  u.pitch = 0;
   u.hit = 0;
   u.pose = 'idle';
   u.gone = false;
