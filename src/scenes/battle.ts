@@ -190,6 +190,11 @@ export interface BattleProbe {
   latency(): { handler: number[]; frame: number[]; interval: number[] };
   /** Every dispatch this scene made: the action, its event count, the playback length (s). */
   history(): { action: Action; events: number; seconds: number }[];
+  /**
+   * The last dispatch's beats as the queue played them (pace7): each group's event types and its
+   * length in queue seconds (before the Drowned pace and speed divide it).
+   */
+  beats(): { types: string[]; seconds: number }[];
   mismatches(): string[];
   zoom(): number;
   speed(): number;
@@ -200,16 +205,24 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
 }
 
 /**
- * The Drowned turn plays a little brisker than the player's own actions, to keep it inside
- * D-014's 2-4 s (measured with the real rules: 2.0-5.3 s at 1×, so about 1.5-3.8 s at this pace).
+ * The Drowned turn plays a little brisker than the player's own actions. pace7 (feel7 E1): 1.4 →
+ * 1.5, with the one-strip banner, the shorter ribbon and house beats, a typical turn is ≤ 1.8 s
+ * at 1× (was 2.7-4.3 s on Reedwater battle 1; docs/workstreams/pace7.md has the timings).
  */
-const DROWNED_PACE = 1.4;
+export const DROWNED_PACE = 1.5;
+/** pace7 (feel7 E2): a finger held down anywhere during the Drowned turn plays it at this. */
+export const HOLD_PACE = 2.5;
+/** The Drowned turn's playback rate: the pace times the saved speed, or the hold's when faster. */
+export function drownedPace(speed: 1 | 2, holding: boolean): number {
+  const r = DROWNED_PACE * speed;
+  return holding ? Math.max(r, DROWNED_PACE * HOLD_PACE) : r;
+}
 /** How long a won run battle holds its "Shore cleared" banner before the reward screen. */
 const WIN_HOLD_S = 1.8;
 /** refine3 #7: the weather-change ribbon waits this long after the settle (the turn ribbon's sweep). */
-const WEATHER_RIBBON_DELAY_S = 0.9;
+const WEATHER_RIBBON_DELAY_S = 0.6;
 /** teach5 (critic4 #10): a new turn's intro card waits this long, for the turn ribbon's sweep. */
-const INTRO_AFTER_SWEEP_S = 0.9;
+const INTRO_AFTER_SWEEP_S = 0.6;
 /** The tutorial's hands-on cues: an intro card waits while one of them is up (refine2). */
 const HANDS_ON: ReadonlySet<string> = new Set(['select', 'move', 'ability']);
 
@@ -482,10 +495,14 @@ export function createBattleScene(
     ui.inspect(pick, state());
   }
   let fastPlayback = false;
+  /** Pointers pressed down during the Drowned turn and not yet lifted (hold to fast-forward). */
+  const held = new Set<number>();
   let botWait = 0;
   /** The bot's dice, per battle: a run's battle by its place in the run, so a seed replays. */
   let botRng = createRng(`bot:${seedText}`);
   const history: { action: Action; events: number; seconds: number }[] = [];
+  /** The last dispatch's beats (probe `beats()`). */
+  let beatLog: { types: string[]; seconds: number }[] = [];
   const mismatches: string[] = [];
   const latency = { handler: [] as number[], frame: [] as number[], interval: [] as number[] };
   let pendingFrameMark: number | null = null;
@@ -821,6 +838,7 @@ export function createBattleScene(
     if (ok.type === 'endTurn') render.setReady?.(null);
     playSeconds = 0;
     history.push({ action: ok, events: events.length, seconds: 0 });
+    beatLog = [];
     lastEvents = events;
     ui.heard?.(events);
     for (const e of events) {
@@ -835,6 +853,7 @@ export function createBattleScene(
 
   function onSettled(s: GameState) {
     fastPlayback = false;
+    held.clear();
     const h = history[history.length - 1];
     if (h) h.seconds = Math.round(playSeconds * 100) / 100;
     // The tutorial hears the dispatch's events now they have played (applySelection steps it).
@@ -1497,6 +1516,7 @@ export function createBattleScene(
       interval: [...latency.interval],
     }),
     history: () => history.map((h) => ({ ...h })),
+    beats: () => beatLog.map((b) => ({ types: [...b.types], seconds: b.seconds })),
     mismatches: () => [...mismatches],
     zoom: () => render.camera.zoom,
     speed: () => drownedSpeed,
@@ -1579,6 +1599,9 @@ export function createBattleScene(
         players: [render, fx, ui, audio],
         onBusy: (b) => ui.setBusy(b),
         onSettled,
+        onGroup: (g, d) => {
+          if (beatLog.length < 200) beatLog.push({ types: g.map((e) => e.type), seconds: d });
+        },
       });
       for (const l of [render, fx, ui, audio]) l.sync(startState);
       offs.push(ui.onIntent(onIntent), ui.onExtra(onExtra));
@@ -1601,9 +1624,21 @@ export function createBattleScene(
         // The inspect card goes at the next press anywhere (hud4): it never outstays the tap that
         // opened it. A tap that inspects again reopens it when the finger lifts.
         if (inspected) inspect(null);
+        // pace7 (feel7 E2): a press that starts during the Drowned turn fast-forwards it while held.
+        if (fastPlayback && queue.busy) held.add(e.pointerId);
+      };
+      const onUp = (e: PointerEvent) => {
+        held.delete(e.pointerId);
       };
       doc.addEventListener('pointerdown', onDown, { capture: true });
-      offs.push(() => doc.removeEventListener('pointerdown', onDown, { capture: true }));
+      doc.addEventListener('pointerup', onUp, { capture: true });
+      doc.addEventListener('pointercancel', onUp, { capture: true });
+      offs.push(() => {
+        doc.removeEventListener('pointerdown', onDown, { capture: true });
+        doc.removeEventListener('pointerup', onUp, { capture: true });
+        doc.removeEventListener('pointercancel', onUp, { capture: true });
+        held.clear();
+      });
       sel = NO_SELECTION;
       ended = false;
       winHold = 0;
@@ -1650,7 +1685,7 @@ export function createBattleScene(
       }
       if (!paused) {
         liveSeconds += dt;
-        const step = dt * (fastPlayback ? DROWNED_PACE * drownedSpeed : 1);
+        const step = dt * (fastPlayback ? drownedPace(drownedSpeed, held.size > 0) : 1);
         if (queue.busy) playSeconds += dt;
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);

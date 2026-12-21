@@ -25,7 +25,55 @@ export interface Player {
  * board, effects, HUD and sound share one grouping (a new beat at each chain depth, each bolt's
  * results in the beat of the arc that reached them).
  */
-export const groupEvents: (events: readonly GameEvent[]) => GameEvent[][] = beats;
+export function groupEvents(events: readonly GameEvent[]): GameEvent[][] {
+  return together(beats(events));
+}
+
+/**
+ * pace7 (feel7 E1): beats that read as one moment play as one. The Drowned walking to their next
+ * places (each its own beat in `beats()`: one walk, then its new intent) all walk at once, and
+ * the Drowned rising from their marks all rise at once. Each unit still moves in its own
+ * sequence (render/playback queues a unit's steps), and attacks stay one beat each, so every
+ * blow can still be watched.
+ */
+const TOGETHER: Partial<Record<GameEvent['type'], ReadonlySet<GameEvent['type']>>> = {
+  enemyMove: new Set<GameEvent['type']>(['enemyMove', 'intent']),
+  surface: new Set<GameEvent['type']>(['surface', 'spawnBlocked', 'intent']),
+};
+
+function moverOf(e: GameEvent): string | null {
+  return e.type === 'enemyMove' || e.type === 'surface' ? e.unit : null;
+}
+
+export function together(groups: GameEvent[][]): GameEvent[][] {
+  const out: GameEvent[][] = [];
+  for (const g of groups) {
+    const prev = out[out.length - 1];
+    const lead = g[0]?.type;
+    const ok = lead ? TOGETHER[lead] : undefined;
+    if (
+      prev &&
+      ok &&
+      prev[0]?.type === lead &&
+      g.every((e) => ok.has(e.type)) &&
+      prev.every((e) => ok.has(e.type))
+    ) {
+      // One unit's two walks stay two beats (its second walk starts where the first ended).
+      const units = new Set(prev.map(moverOf));
+      if (
+        !g.some((e) => {
+          const u = moverOf(e);
+          return u !== null && units.has(u);
+        })
+      ) {
+        prev.push(...g);
+        continue;
+      }
+    }
+    out.push(g);
+  }
+  return out;
+}
 
 /**
  * Events a skip must still deliver. A layer settles on the state with `sync`, but the battle's end

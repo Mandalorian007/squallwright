@@ -1,0 +1,133 @@
+/**
+ * pace7 (feel7 E1, E2): the Drowned turn's pacing on a phone (390×844). A typical turn of
+ * Reedwater battle 1 plays in ≤ 1.8 s at 1× (it was 3.7-4.3 s), under one banner strip that stays
+ * up and changes its words in place; Calm weather costs nothing; a finger held down plays the turn
+ * faster. Timings are printed for docs/workstreams/pace7.md.
+ */
+import type { Page } from '@playwright/test';
+import type { Action, GameState } from '../../src/rules/types';
+import { expect, test } from './fixtures';
+import { boot, DEV_URL, frames, shot } from './helpers';
+
+interface Probe {
+  state(): GameState;
+  dispatch(action: Action): unknown;
+  busy(): boolean;
+  history(): { action: Action; events: number; seconds: number }[];
+  beats(): { types: string[]; seconds: number }[];
+}
+type Win = {
+  __sw: { battle: Probe | null };
+  __strip?: { title: string; on: boolean; t: number }[];
+};
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+async function open(page: Page, query: string): Promise<void> {
+  await boot(page, `${DEV_URL}?scene=battle&${query}`);
+  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+  await idle(page);
+}
+
+async function idle(page: Page): Promise<void> {
+  await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+  await frames(page);
+}
+
+/** End the turn and wait for the Drowned's playback; returns its seconds (the scene's own clock). */
+async function enemyTurn(page: Page, during?: () => Promise<void>): Promise<number> {
+  await page.evaluate(() =>
+    (window as unknown as Win).__sw.battle!.dispatch({ type: 'endTurn' } as Action),
+  );
+  if (during) await during();
+  await idle(page);
+  return page.evaluate(
+    () =>
+      (window as unknown as Win).__sw
+        .battle!.history()
+        .filter((h) => h.action.type === 'endTurn')
+        .at(-1)!.seconds,
+  );
+}
+
+test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words in place', async ({
+  page,
+}) => {
+  await open(page, 'seed=11');
+  // Watch the banner every frame of the turn: what it says and whether it is up.
+  await page.evaluate(() => {
+    const w = window as unknown as Win;
+    const log: { title: string; on: boolean; t: number }[] = [];
+    w.__strip = log;
+    const t0 = performance.now();
+    const tick = () => {
+      const b = document.querySelector('.sw-banner');
+      const title = b?.querySelector('.sw-banner__title')?.textContent ?? '';
+      const on = !!b?.hasAttribute('data-on');
+      const last = log[log.length - 1];
+      if (!last || last.title !== title || last.on !== on)
+        log.push({ title, on, t: performance.now() - t0 });
+      if (performance.now() - t0 < 4000) requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  let mid = '';
+  const s = await enemyTurn(page, async () => {
+    await page.waitForTimeout(250);
+    mid = await shot(page, 'pace7/strip-mid-turn');
+  });
+  const beats = await page.evaluate(() => (window as unknown as Win).__sw.battle!.beats());
+  console.log(
+    `[pace7] seed 11 turn 1: ${s.toFixed(2)} s; beats ${beats
+      .filter((b) => b.seconds > 0)
+      .map((b) => `${b.types.join('+')} ${b.seconds.toFixed(2)}`)
+      .join(', ')}; shot ${mid}`,
+  );
+  // 1.8 s target, with a frame or two of headless jitter.
+  expect(s).toBeLessThanOrEqual(1.85);
+  const log = await page.evaluate(() => (window as unknown as Win).__strip!);
+  const shown = log.filter((l) => l.on).map((l) => l.title);
+  expect(shown).toContain('The Drowned move');
+  // From the first word to the last, the strip never went down and up again.
+  const first = log.findIndex((l) => l.on);
+  const lastOn = log.map((l) => l.on).lastIndexOf(true);
+  expect(
+    log.slice(first, lastOn + 1).every((l) => l.on),
+    JSON.stringify(log),
+  ).toBe(true);
+  // The Drowned walk together: no two walk beats in a row.
+  const walks = beats.map((b) => b.types[0] === 'enemyMove');
+  expect(walks.some((w, i) => w && walks[i + 1])).toBe(false);
+  // And it is gone once the turn is the player's.
+  await expect(page.locator('.sw-banner[data-on]')).toHaveCount(0);
+});
+
+test('Calm weather costs the Drowned turn no time', async ({ page }) => {
+  // Situation 8 (the Maelstrom) plays under Calm.
+  await open(page, 'situation=8');
+  const s = await enemyTurn(page);
+  const beats = await page.evaluate(() => (window as unknown as Win).__sw.battle!.beats());
+  const calm = beats.find((b) => b.types.includes('weather'));
+  console.log(`[pace7] situation 8 (boss) turn 1: ${s.toFixed(2)} s`);
+  expect(calm?.seconds).toBe(0);
+  // A boss turn (the Maelstrom eats two) may run a little longer than a typical one.
+  expect(s).toBeLessThanOrEqual(2.1);
+});
+
+test('a finger held down plays the Drowned turn faster', async ({ page }) => {
+  await open(page, 'seed=11');
+  const s = await enemyTurn(page, async () => {
+    await page.evaluate(() =>
+      document.dispatchEvent(
+        new PointerEvent('pointerdown', { pointerId: 7, pointerType: 'touch', bubbles: true }),
+      ),
+    );
+  });
+  await page.evaluate(() =>
+    document.dispatchEvent(
+      new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', bubbles: true }),
+    ),
+  );
+  console.log(`[pace7] seed 11 turn 1 held: ${s.toFixed(2)} s`);
+  expect(s).toBeLessThan(1.1);
+});
