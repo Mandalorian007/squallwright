@@ -22,7 +22,7 @@ describe('impact core', () => {
     expect(hitStopMs({ dmg: 4 })).toBe(90);
     expect(hitStopMs({ dmg: 1, kill: true })).toBe(80);
     expect(hitStopMs({ dmg: 1, boss: true })).toBe(110);
-    expect(hitStopMs({ kind: 'bump' })).toBe(80);
+    expect(hitStopMs({ kind: 'bump' })).toBe(100);
     expect(hitStopMs({ kind: 'shatter', dmg: 2 })).toBe(110);
     expect(hitStopMs({ hero: true, dmg: 1 })).toBe(90);
     expect(hitStopMs({ dmg: 3, chained: true })).toBe(40);

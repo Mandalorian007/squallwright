@@ -76,7 +76,8 @@ export function hitStopMs(h: HitSpec): number {
   const kind = h.kind ?? 'hit';
   if (h.chained) return CHAIN_STOP;
   let ms: number;
-  if (kind === 'bump') ms = 80;
+  // fx8: a bump is a collision, not a tap: a longer stop and a harder kick than a 1-damage hit.
+  if (kind === 'bump') ms = 100;
   else if (kind === 'shatter') ms = 110;
   else if (kind === 'house') ms = 70;
   else if (kind === 'death') ms = 80;
@@ -95,7 +96,7 @@ export function kickPx(h: HitSpec): number {
   const kind = h.kind ?? 'hit';
   if (kind === 'death') return h.boss ? 14 : 4;
   if (h.boss) return 10;
-  if (kind === 'bump') return 6;
+  if (kind === 'bump') return 8;
   if (kind === 'house') return 5;
   if (kind === 'shatter') return 6;
   if (h.hero) return 6;

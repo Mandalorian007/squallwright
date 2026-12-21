@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import type { GameEvent, GameState } from '../rules/types';
-import { Floaters, POP_STAGGER, type PopKind, popBox } from './floaters';
+import { Floaters, isCallout, MAX_CALLOUTS, POP_STAGGER, type PopKind, popBox } from './floaters';
 import { BoardModel, newTileView, newUnitView } from './model';
 import { DEATH, HIT_STOP, Playback, RIBBON_HOLD } from './playback';
 
@@ -226,5 +226,110 @@ describe('impact7 playback', () => {
     // The stop fires on the first frame and holds the board.
     pb.update(0.016);
     expect(im.frozen).toBe(true);
+  });
+});
+
+describe('fx8 callouts', () => {
+  const words = (parent: HTMLElement) =>
+    [...parent.querySelectorAll<HTMLElement>('.sw-pop')]
+      .filter((el) => !el.hidden)
+      .map((el) => el.textContent);
+
+  it('never shows more than MAX_CALLOUTS callouts at once, and shows them in order', () => {
+    const parent = document.createElement('div');
+    const juice = new Floaters(parent, (x, y, h, out) => {
+      out.px = 200 + (x - y) * 40;
+      out.py = 400 + (x + y) * 22 - h * 36;
+      return true;
+    });
+    // An enemy turn's pile: five callouts inside a third of a second, all over the board.
+    const pile: [PopKind, string, number, number][] = [
+      ['sunk', 'SUNK!', 1, 1],
+      ['combo', 'COMBO!', 3, 1],
+      ['saved', 'SAVED!', 1, 4],
+      ['sunk', 'SUNK!', 4, 4],
+      ['fell', 'FELL!', 2, 5],
+    ];
+    for (const [i, [k, w, x, y]] of pile.entries()) juice.pop(k, w, x, y, 1, i * 0.08);
+    const first = new Map<string, number>();
+    let most = 0;
+    for (let t = 0; t < 8; t += 1 / 60) {
+      juice.update(1 / 60);
+      juice.frame();
+      most = Math.max(most, juice.callouts());
+      parent.querySelectorAll<HTMLElement>('.sw-pop').forEach((el, i) => {
+        if (!el.hidden && !first.has(`${i}`)) first.set(`${i}`, t);
+      });
+    }
+    expect(most).toBeLessThanOrEqual(MAX_CALLOUTS);
+    expect(first.size).toBe(pile.length); // every one gets its turn
+    const starts = [...first.entries()].sort((a, b) => Number(a[0]) - Number(b[0]));
+    for (let i = 1; i < starts.length; i++)
+      expect(starts[i]![1]).toBeGreaterThanOrEqual(starts[i - 1]![1]);
+    expect(words(parent)).toEqual([]); // all gone in the end
+  });
+
+  it('isCallout covers the slam words only', () => {
+    for (const k of ['sunk', 'combo', 'saved', 'shatter', 'fell', 'alarm'] as PopKind[])
+      expect(isCallout(k)).toBe(true);
+    expect(isCallout('dmg')).toBe(false);
+  });
+
+  it('a non-lethal shatter calls SHATTER! +2 next to its number', () => {
+    const { pb, juice, parent } = board();
+    pb.play(
+      [
+        {
+          type: 'damage',
+          unit: 'd1',
+          at,
+          source: 'bolt',
+          base: 1,
+          amount: 1,
+          hpBefore: 2,
+          hpAfter: 1,
+          mods: ['shatter'],
+        },
+      ] as GameEvent[],
+      STATE,
+    );
+    for (let i = 0; i < 20; i++) {
+      pb.update(0.05);
+      juice.update(0.05);
+      juice.frame();
+    }
+    const seen = [...parent.querySelectorAll('.sw-pop > span')].map((e) => e.textContent);
+    expect(seen).toContain('-1');
+    expect(seen).toContain('SHATTER! +2');
+  });
+
+  it('a unit blown off the edge calls FELL!, never SUNK!', () => {
+    const { pb, juice, parent, beetle } = board();
+    beetle.x = 3;
+    beetle.y = 1;
+    pb.play(
+      [
+        { type: 'cast', unit: 'wren', ability: 'gust', target: { x: 3, y: 1 }, dir: 'E' },
+        {
+          type: 'push',
+          unit: 'd1',
+          from: { x: 2, y: 1 },
+          to: { x: 3, y: 1 },
+          dir: 'E',
+          cause: 'gust',
+        },
+        { type: 'fall', unit: 'd1', at: { x: 3, y: 1 } },
+        { type: 'death', unit: 'd1', at: { x: 3, y: 1 }, side: 'drowned', def: 'beetle' },
+      ] as GameEvent[],
+      STATE,
+    );
+    for (let i = 0; i < 40; i++) {
+      pb.update(0.05);
+      juice.update(0.05);
+      juice.frame();
+    }
+    const seen = [...parent.querySelectorAll('.sw-pop > span')].map((e) => e.textContent);
+    expect(seen).toContain('FELL!');
+    expect(seen).not.toContain('SUNK!');
   });
 });

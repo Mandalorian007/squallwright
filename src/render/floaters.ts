@@ -33,18 +33,36 @@ export interface PopOptions {
 export const DMG_PX = [30, 36, 44] as const;
 
 /** What a pop says. Each has its own size and colour. */
-export type PopKind = 'dmg' | 'hurt' | 'heal' | 'sunk' | 'combo' | 'saved' | 'bump' | 'down';
+export type PopKind =
+  | 'dmg'
+  | 'hurt'
+  | 'heal'
+  | 'sunk'
+  | 'combo'
+  | 'saved'
+  | 'bump'
+  | 'down'
+  | 'shatter'
+  | 'fell'
+  | 'alarm';
 
 /** Where a pop's anchor is on the screen: board tile coords plus a height in world units. */
 export type Project = (x: number, y: number, h: number, out: { px: number; py: number }) => boolean;
 
-/** The casual palette (research/casual-visual.md §3.1); CSS vars from the skin win when set. */
+/**
+ * The casual palette (research/casual-visual.md §3.1); CSS vars from the skin win when set.
+ * fx8: the callout words keep to four: gold (SUNK!, FELL!), cream (COMBO!, SAVED!), ice cyan
+ * (SHATTER!) and threat red (`alarm`: a loss such as HERO DOWN). No pink: it read off-palette.
+ */
 export const JUICE_COLORS = {
   gold: '#ffc83d',
   threat: '#ff4d3a',
   heal: '#4fd18b',
   friendly: '#3aa0ff',
-  combo: '#ff7ad9',
+  cream: '#fff1cf',
+  ice: '#8ff0ff',
+  /** fx8: COMBO! is cream now (it was pink, off the palette). */
+  combo: '#fff1cf',
   white: '#ffffff',
   outline: '#141a2e',
 } as const;
@@ -58,6 +76,9 @@ export const POP_LIFE: Readonly<Record<PopKind, number>> = {
   combo: 1.2,
   saved: 1.3,
   bump: 0.7,
+  shatter: 1.2,
+  fell: 1.1,
+  alarm: 1.4,
   down: 1.5,
 };
 
@@ -70,10 +91,21 @@ const FONT_PX: Readonly<Record<PopKind, number>> = {
   heal: 30,
   bump: 26,
   sunk: 46,
-  combo: 50,
+  combo: 46,
   saved: 40,
+  shatter: 46,
+  fell: 46,
+  alarm: 44,
   down: 40,
 };
+/**
+ * fx8: callouts (the slammed words) on screen at once. A third waits, in order, until one of
+ * those has begun to fade, so an enemy turn's COMBO!, SUNK!, SAVED! come one or two at a time
+ * instead of a heap in the corner.
+ */
+export const MAX_CALLOUTS = 2;
+/** fx8: a callout past this share of its life (its last few frames of fade) frees its slot. */
+const CALLOUT_HOLD = 0.95;
 /**
  * final5: pops near each other never start on the same beat. One that would start within this
  * long of another pop near it (seconds) waits until this long after that one, so a kill's "-1",
@@ -114,10 +146,25 @@ const CSS = `
 .sw-pop[data-k="heal"] > span { font-size: 30px; color: var(--sw-heal, ${C.heal}); }
 .sw-pop[data-k="bump"] > span { font-size: 26px; color: ${C.white}; ${stroke(3)} }
 .sw-pop[data-k="sunk"] > span { font-size: 46px; color: var(--sw-gold, ${C.gold}); ${stroke(4)} }
-.sw-pop[data-k="combo"] > span { font-size: 50px; color: ${C.combo}; ${stroke(4)} }
-.sw-pop[data-k="saved"] > span { font-size: 40px; color: var(--sw-heal, ${C.heal}); ${stroke(4)} }
+.sw-pop[data-k="fell"] > span { font-size: 46px; color: var(--sw-gold, ${C.gold}); ${stroke(4)} }
+.sw-pop[data-k="combo"] > span { font-size: 46px; color: ${C.cream}; ${stroke(4)} }
+.sw-pop[data-k="saved"] > span { font-size: 40px; color: ${C.cream}; ${stroke(4)} }
+.sw-pop[data-k="shatter"] > span { font-size: 46px; color: ${C.ice}; ${stroke(4)} }
+.sw-pop[data-k="alarm"] > span { font-size: 44px; color: var(--sw-threat, ${C.threat}); ${stroke(4)} }
 .sw-pop[data-k="down"] > span { font-size: 40px; color: var(--sw-down, ${C.white}); text-transform: uppercase;
   letter-spacing: 0.03em; ${stroke(5)} }
+/* fx8: callouts stand on a soft dark plate (darker, never brighter, so it adds no flash), so a
+   hero-coloured word (HESPER DOWN in blue) or ice cyan reads over sea, grass and glare alike. The
+   plate is a pseudo-element: the word's box (the layout's popBox) does not change. */
+.sw-pop[data-k="sunk"] > span, .sw-pop[data-k="fell"] > span, .sw-pop[data-k="combo"] > span,
+.sw-pop[data-k="saved"] > span, .sw-pop[data-k="shatter"] > span, .sw-pop[data-k="alarm"] > span,
+.sw-pop[data-k="down"] > span { position: relative; isolation: isolate; }
+.sw-pop[data-k="sunk"] > span::before, .sw-pop[data-k="fell"] > span::before,
+.sw-pop[data-k="combo"] > span::before, .sw-pop[data-k="saved"] > span::before,
+.sw-pop[data-k="shatter"] > span::before, .sw-pop[data-k="alarm"] > span::before,
+.sw-pop[data-k="down"] > span::before { content: ''; position: absolute; inset: -2px -12px -4px;
+  z-index: -1; border-radius: 16px; background: rgba(7, 16, 26, 0.62);
+  box-shadow: 0 0 14px 6px rgba(7, 16, 26, 0.42); -webkit-text-stroke: 0; }
 .sw-pop[data-s="1"] > span { font-size: ${DMG_PX[0]}px; }
 .sw-pop[data-s="2"] > span { font-size: ${DMG_PX[1]}px; }
 .sw-pop[data-s="3"] > span { font-size: ${DMG_PX[2]}px; ${stroke(4)} }
@@ -171,8 +218,9 @@ const SLAM: Keyframe[] = [
   { transform: 'translateY(-14px) scale(0.9) rotate(-4deg)', opacity: 1, offset: 0.14 },
   { transform: 'translateY(-14px) scale(1.12) rotate(-4deg)', opacity: 1, offset: 0.24 },
   { transform: 'translateY(-18px) scale(1) rotate(-4deg)', opacity: 1, offset: 0.34 },
-  { transform: 'translateY(-30px) scale(1) rotate(-4deg)', opacity: 1, offset: 0.8 },
-  { transform: 'translateY(-40px) scale(1.05) rotate(-4deg)', opacity: 0, offset: 1 },
+  { transform: 'translateY(-28px) scale(1) rotate(-4deg)', opacity: 1, offset: 0.84 },
+  // fx8: a short fade in alpha alone, so the word never lingers half-seen (it read muddy).
+  { transform: 'translateY(-32px) scale(1) rotate(-4deg)', opacity: 0, offset: 1 },
 ];
 /**
  * impact7: a blow's number (feel7 A4). Linear overall, eased per segment: it snaps to 1.35× in
@@ -214,7 +262,12 @@ const RIBBON_CALM: Keyframe[] = [
   { opacity: 1, offset: 0.8 },
   { opacity: 0, offset: 1 },
 ];
-const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved', 'down']);
+const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved', 'down', 'shatter', 'fell', 'alarm']);
+
+/** fx8: is this kind a callout (a slammed word, capped at MAX_CALLOUTS on screen)? */
+export function isCallout(kind: PopKind): boolean {
+  return SLAMS.has(kind);
+}
 
 /** [offset, rise px] along RISE and SLAM (their translateY, up as positive), for the layout. */
 const RISE_PX: readonly (readonly [number, number])[] = [
@@ -228,8 +281,8 @@ const SLAM_PX: readonly (readonly [number, number])[] = [
   [0, 14],
   [0.24, 14],
   [0.34, 18],
-  [0.8, 30],
-  [1, 40],
+  [0.84, 28],
+  [1, 32],
 ];
 
 /** How far a pop's word has risen over its anchor `t` seconds into its animation, CSS px. */
@@ -454,7 +507,7 @@ export class Floaters {
   private static readonly SPOTS: readonly (readonly [number, number])[] = (() => {
     const out: [number, number][] = [];
     for (const i of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8])
-      for (const j of [0, -1, -2, -3, -4, 1]) out.push([i, j]);
+      for (const j of [0, -1, -2, -3, -4, 1, 2]) out.push([i, j]);
     // Up is cheap (the words rise anyway), down costs more (it covers the unit), sideways between.
     const cost = ([i, j]: [number, number]) => Math.abs(i) * 1.6 + (j < 0 ? -j : j * 2.5);
     return out.sort((a, b) => cost(a) - cost(b));
@@ -470,6 +523,9 @@ export class Floaters {
     this.hostW = this.host.clientWidth;
     this.hostH = this.host.clientHeight;
     const { bw: w, bh: h } = p;
+    // fx8: a callout waits its turn while MAX_CALLOUTS others still stand (not yet fading).
+    if (SLAMS.has(p.kind) && (this.calloutsUp(p) >= MAX_CALLOUTS || this.olderWaiting(p)))
+      return false;
     const own = riseAt(p.kind, 0, this.reduced);
     // A pop that waited for room still keeps the beat: never two near pops on the same frame.
     for (const q of this.pops) {
@@ -483,7 +539,14 @@ export class Floaters {
     for (const [i, j] of Floaters.SPOTS) {
       // On time, only the spots near its anchor (over it, or half a word aside, up to two high):
       // a pop would rather wait a beat for its own spot than land far from its unit.
-      if (!late && (Math.abs(i) > 0.6 || j < -2 || j > 0)) continue;
+      // fx8: a callout may also go a full word aside or a line under its anchor on time (by the
+      // unit's feet) rather than wait out a crowd of numbers over the head: a word that waits
+      // half a second reads as a different event.
+      const slam = SLAMS.has(p.kind);
+      if (!slam && j > 1) continue; // (two lines down: callouts only)
+      if (!late && (Math.abs(i) > (slam ? 1.2 : 0.6) || j < -2 || j > (slam ? 2 : 0))) continue;
+      // fx8: a callout stays by its event even late (never flung far up the stack).
+      if (late && SLAMS.has(p.kind) && (Math.abs(i) > 1.2 || j < -2)) continue;
       const x = this.clampX(ax + i * w, w);
       const y = this.clampY(ay + j * (h + POP_GAP), h);
       if (ay - y > MAX_CLIMB) continue;
@@ -506,6 +569,40 @@ export class Floaters {
       p.anim = p.text.animate(frames, hit ? OPTS_HIT[p.kind] : OPTS[p.kind]);
     }
     return true;
+  }
+
+  /** Callouts placed and not yet fading (`p` aside). */
+  private calloutsUp(p: Pop): number {
+    let n = 0;
+    for (const q of this.pops) {
+      if (q === p || !q.active || !q.placed || !SLAMS.has(q.kind)) continue;
+      if (q.age - q.delay < POP_LIFE[q.kind] * CALLOUT_HOLD) n++;
+    }
+    return n;
+  }
+
+  /** A callout started before `p` still waits for its slot: they go in order. */
+  private olderWaiting(p: Pop): boolean {
+    for (const q of this.pops) {
+      if (q === p || !q.active || !q.started || q.placed || !SLAMS.has(q.kind)) continue;
+      const waited = q.age - q.delay;
+      // (One stuck off screen for 2 s no longer holds the line.)
+      if (waited > p.age - p.delay && waited < 2) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Callouts standing on screen now (tests and probes): placed, shown, and not yet in the last
+   * few frames of their fade (where the next one may already slam in under a faint ghost).
+   */
+  callouts(): number {
+    let n = 0;
+    for (const q of this.pops) {
+      if (!q.active || !q.placed || !SLAMS.has(q.kind) || q.el.hidden) continue;
+      if (q.age - q.delay < POP_LIFE[q.kind] * CALLOUT_HOLD) n++;
+    }
+    return n;
   }
 
   /** Drop every pop (a sync or a rewind). */

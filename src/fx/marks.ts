@@ -32,8 +32,16 @@ export type MarkKind = (typeof MK)[keyof typeof MK];
 /** Strip flags. */
 export const PULL = 1;
 export const STILL = 2;
+/**
+ * fx8: a wedge of wind (Gust, Draft): the band widens along the lane and fills in behind its
+ * leading edge, low-lit (colour and shape, not a glare: flash8), its streaks skimming the ground
+ * under the units' bodies, and it holds ~60% of its life before it fades.
+ */
+export const WEDGE = 4;
 
 const MAX = 48;
+/** fx8: a wedge's band, in pieces. */
+const WEDGE_SEGS = 4;
 /** kind, x y z, size, size2, dx dz, r g b, age, life, delay, seed, alpha, len, flags, ty */
 const STRIDE = 19;
 const K = 0;
@@ -353,13 +361,20 @@ export class Marks {
     const flags = d[b + FLAGS]!;
     const pull = (flags & PULL) !== 0;
     const still = (flags & STILL) !== 0;
+    const wedge = (flags & WEDGE) !== 0;
     const seed = d[b + SEED]!;
     const env = still
       ? Math.min(1, t * 10) * (t < 0.8 ? 1 : (1 - t) / 0.2)
-      : Math.min(1, t / 0.12) * (t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.55));
+      : wedge
+        ? Math.min(1, t / 0.08) * (t < 0.6 ? 1 : Math.max(0, 1 - (t - 0.6) / 0.4))
+        : Math.min(1, t / 0.12) * (t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.55));
     const a = d[b + A]! * env;
     if (a <= 0.01) return;
     const yaw = Math.atan2(-dz, dx);
+    if (wedge) {
+      this.wedge(b, t, a, x, y, z, w, dx, dz, len, pull, still, seed, yaw, soft);
+      return;
+    }
     // The band: the lane the wind takes, faintly lit so it reads on the dark storm board.
     // (vfx7 shots: at 0.34 it vanished on the bright grass of the day look — 0.5, and lit.)
     this.colour(v, b, 0.5 * a, 0.9 * a);
@@ -411,6 +426,98 @@ export class Marks {
       v[3] = dash;
       v[4] = 0.07;
       v[5] = 0.1;
+      v[11] = yaw;
+      soft.box();
+    }
+  }
+
+  /**
+   * fx8: the Gust's wedge (WEDGE). The band in WEDGE_SEGS pieces, each wider than the last,
+   * appearing as the leading edge passes; a tinted spine at that edge; streaks low over the ground.
+   * Emissive stays under ~0.9 so it reads as wind, not light.
+   */
+  private wedge(
+    b: number,
+    t: number,
+    a: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    dx: number,
+    dz: number,
+    len: number,
+    pull: boolean,
+    still: boolean,
+    seed: number,
+    yaw: number,
+    soft: Batch,
+  ): void {
+    const d = this.d;
+    const v = soft.v;
+    const head = still ? 1 : Math.min(1, t / 0.22);
+    const seg = len / WEDGE_SEGS;
+    for (let i = 0; i < WEDGE_SEGS; i++) {
+      const f = (i + 0.5) / WEDGE_SEGS;
+      // How far the leading edge has come past this piece (the wind fills in behind it).
+      const reach = pull ? head - (1 - f) : head - f;
+      const fill = still ? 1 : Math.min(1, Math.max(0, reach * WEDGE_SEGS + 0.5));
+      if (fill <= 0.02) continue;
+      // Wider and a touch fainter as it fans out along the lane.
+      const fan = pull ? 1 - f : f;
+      this.colour(v, b, (0.5 - 0.12 * fan) * a * fill, (0.5 - 0.15 * fan) * a * fill);
+      v[0] = x + dx * seg * (i + 0.5);
+      v[1] = y + 0.03;
+      v[2] = z + dz * seg * (i + 0.5);
+      v[3] = seg * 1.02;
+      v[4] = 0.01;
+      v[5] = w * (0.42 + 0.7 * fan);
+      v[11] = yaw;
+      soft.box();
+    }
+    // The leading edge: a short tinted bar across the lane, sweeping along it.
+    if (!still && head < 1) {
+      const along = (pull ? 1 - head : head) * len;
+      const fan = pull ? 1 - head : head;
+      v[0] = x + dx * along;
+      v[1] = y + 0.05;
+      v[2] = z + dz * along;
+      v[3] = Math.min(0.5, len * 0.2);
+      v[4] = 0.015;
+      v[5] = w * (0.45 + 0.7 * fan);
+      v[6] = 0.35 + d[b + R]! * 0.65;
+      v[7] = 0.35 + d[b + R + 1]! * 0.65;
+      v[8] = 0.35 + d[b + R + 2]! * 0.65;
+      v[9] = 0.75 * a;
+      v[10] = 0.9 * a;
+      v[11] = yaw;
+      soft.box();
+    }
+    // Streaks: skimming the ground, under the bodies, racing on.
+    const px = -dz;
+    const pz = dx;
+    v[6] = 0.5 + d[b + R]! * 0.5;
+    v[7] = 0.5 + d[b + R + 1]! * 0.5;
+    v[8] = 0.5 + d[b + R + 2]! * 0.5;
+    for (let s = 0; s < 9; s++) {
+      const phase = h(seed, s);
+      const speed = 2 + h(seed, s + 11) * 1.4;
+      let p = still ? phase : (phase + t * speed) % 1;
+      if (pull) p = 1 - p;
+      const fan = pull ? 1 - p : p;
+      const lat = ((s + 0.5) / 9 - 0.5) * w * (0.42 + 0.7 * fan) * 0.9;
+      const along = p * len;
+      const dash = Math.min(0.75, len * 0.28) * (0.7 + 0.6 * h(seed, s + 30));
+      const k = Math.sin(p * Math.PI);
+      v[9] = Math.min(1, 0.85 * a * k);
+      v[10] = 0.8 * a * k;
+      if (v[9]! < 0.02) continue;
+      v[0] = x + dx * along + px * lat;
+      v[1] = y + 0.05 + h(seed, s + 50) * 0.2;
+      v[2] = z + dz * along + pz * lat;
+      v[3] = dash;
+      v[4] = 0.04;
+      v[5] = 0.06;
       v[11] = yaw;
       soft.box();
     }

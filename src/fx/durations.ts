@@ -3,7 +3,7 @@
  * in its group). These are the beats the eye needs, not the full life of every mote: sparks and
  * dust keep fading under the next group. Pure, so the scene's pacing is testable.
  */
-import type { AbilityId, GameEvent } from '../rules/types';
+import type { AbilityId, Cause, GameEvent } from '../rules/types';
 
 /**
  * The hero's wind-up (vfx7, feel7 §2b "anticipation"): the cast is a beat of its own (beats.ts)
@@ -25,6 +25,23 @@ export const WINDUP: Record<AbilityId, number> = {
  * HUD (ui/hud `HOUSE_S`) wait the same; durations.test.ts keeps them equal.
  */
 export const HOUSE_BEAT = 0.42;
+
+/** A shoved unit's step, one tile, seconds (the board's push slide; architecture §4). */
+export const PUSH_TILE = 0.17;
+/**
+ * fx8: a hero's shove (Gust, Draft, Osric's crosswind) slides its first tile this long, eased,
+ * so the push reads as the wind carrying the unit, not a snap. Every other push (weather, the
+ * Anchor's drag, an ice slide) and the later tiles keep PUSH_TILE, so the Drowned turn's pace
+ * (pace7) is unchanged.
+ */
+export const HERO_SHOVE = 0.25;
+
+/** How long one push step slides: `first` is the unit's first step this group. */
+export function pushStep(cause: Cause, first: boolean): number {
+  return first && (cause === 'gust' || cause === 'draft' || cause === 'crosswind')
+    ? HERO_SHOVE
+    : PUSH_TILE;
+}
 
 export function fxDuration(e: GameEvent): number {
   switch (e.type) {
