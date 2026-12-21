@@ -11,16 +11,16 @@
  * `data-scene` (`unsupported`, `relighting`, `lost`) for the tests.
  */
 import { showMessageScreen } from '@thunderclap-engine/engine/platform';
-import { PALETTE as P } from '../palette';
+import { GLASS_BG_SOLID, GLASS_SHADOW, GOLD_BG, HUD as H } from '../hud-tokens';
 import { familyOf, inAppBrowser, lostCopy, noGpuCopy, RELIGHTING, type ScreenCopy } from './copy';
 
-const SOFT = '#c9d4f2';
+const SOFT = H.soft;
 const STYLE_ID = 'sw-fallback-style';
 
 /**
- * Storm Carnival (D-032; harden5 P2.6): the twilight sky behind a chunky navy panel with a 3 px
- * ink outline and a 14 px radius, white words, the gold primary button with a lip, and the
- * visitor's own platform first and brightest. `.engine-msg.sw-fallback` outranks the older
+ * The casual card (D-032; harden5 P2.6) in wave 7's "Stormlit" colour: a storm sky behind a
+ * storm-glass panel with a 14 px radius, bone words, the lantern-gold primary button with a lip,
+ * and the visitor's own platform first and brightest. `.engine-msg.sw-fallback` outranks the older
  * night-palette restyle in game/styles.ts, which stays for any engine screen shown without it.
  */
 const F = '#app .engine-msg.sw-fallback';
@@ -32,30 +32,29 @@ ${F} {
   -webkit-user-select: text;
   user-select: text;
   touch-action: pan-y;
-  background: radial-gradient(ellipse at 50% 30%, ${P.skyBottom} 0%, ${P.skyTop} 70%);
-  color: #ffffff;
+  background: radial-gradient(ellipse at 50% 30%, #2a4a52 0%, #0f1d24 72%);
+  color: ${H.text};
   /* A card taller than the screen (phone landscape) scrolls from its top, never clipped above. */
   align-items: flex-start;
 }
 ${F} .engine-msg__card {
   max-width: 560px;
   margin: auto;
-  background-color: ${P.panel};
-  background-image: linear-gradient(180deg, #2f3e66 0%, ${P.panel} 38%, ${P.panel} 100%);
-  border: 3px solid ${P.ink};
+  background-color: ${H.panel};
+  background-image: ${GLASS_BG_SOLID};
+  border: 3px solid ${H.line};
   border-radius: 14px;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 4px 0 rgba(10, 14, 28, 0.55),
-    0 18px 48px rgba(10, 14, 28, 0.45);
+  box-shadow: ${GLASS_SHADOW}, 0 18px 48px rgba(0, 0, 0, 0.45);
 }
-${F} .engine-msg__eyebrow { color: ${P.gold}; letter-spacing: 0.14em; }
-${F} .engine-msg__heading { color: #ffffff; font-weight: 900; text-shadow: 0 2px 0 ${P.ink}; }
-${F} .engine-msg__body { color: #ffffff; }
+${F} .engine-msg__eyebrow { color: ${H.gold}; letter-spacing: 0.14em; }
+${F} .engine-msg__heading { color: ${H.text}; font-weight: 900; text-shadow: 0 2px 0 ${H.line}; }
+${F} .engine-msg__body { color: ${H.text}; }
 ${F} .engine-msg__body + .engine-msg__body { color: ${SOFT}; }
 ${F} .engine-msg__small { color: ${SOFT}; opacity: 0.8; }
 ${F} .engine-msg__list { padding-left: 1.1em; }
 ${F} .engine-msg__list li { color: ${SOFT}; }
-${F} .engine-msg__list li:first-child { color: #ffffff; font-weight: 600; }
-${F} .engine-msg__list li::marker { color: ${P.gold}; }
+${F} .engine-msg__list li:first-child { color: ${H.text}; font-weight: 600; }
+${F} .engine-msg__list li::marker { color: ${H.gold}; }
 ${F} .engine-msg__actions { flex-wrap: wrap; gap: 12px; }
 ${F} .engine-msg__btn {
   min-width: 132px;
@@ -66,19 +65,19 @@ ${F} .engine-msg__btn {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   touch-action: manipulation;
-  color: ${P.ink};
-  background: linear-gradient(180deg, #ffe07a 0%, ${P.gold} 55%);
-  border: 3px solid ${P.ink};
+  color: ${H.ink};
+  background: ${GOLD_BG};
+  border: 3px solid ${H.line};
   border-radius: 12px;
-  box-shadow: 0 4px 0 #c98a12, 0 6px 0 ${P.ink};
+  box-shadow: 0 4px 0 ${H.goldLo}, 0 6px 0 ${H.line};
   transition: transform 80ms ease-out, box-shadow 80ms ease-out;
 }
-${F} .engine-msg__btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #c98a12, 0 3px 0 ${P.ink}; }
-${F} .engine-msg__btn:focus-visible { outline: 3px solid #ffffff; outline-offset: 3px; }
+${F} .engine-msg__btn:active { transform: translateY(3px); box-shadow: 0 1px 0 ${H.goldLo}, 0 3px 0 ${H.line}; }
+${F} .engine-msg__btn:focus-visible { outline: 3px solid ${H.text}; outline-offset: 3px; }
 ${F} .engine-msg__btn.sw-fallback__quiet {
-  color: #ffffff;
-  background: #2f3e66;
-  box-shadow: 0 4px 0 #18213a, 0 6px 0 ${P.ink};
+  color: ${H.text};
+  background: linear-gradient(180deg, rgba(50, 76, 82, 0.96) 0%, rgba(28, 46, 51, 0.96) 100%);
+  box-shadow: inset 0 0 0 1px ${H.rim}, 0 4px 0 rgba(2, 8, 10, 0.75), 0 6px 0 ${H.line};
 }
 @media (max-height: 520px) {
   ${F} .engine-msg__card { padding: 14px 20px; }

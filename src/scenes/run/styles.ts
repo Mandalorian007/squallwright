@@ -447,8 +447,8 @@ const CSS = `
 .sw-run__utext { font-size: clamp(15px, 2.5vmin, 17px); line-height: 1.25; color: var(--sw-bone); }
 .sw-run__utop { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sw-run__uicon { flex: none; width: clamp(26px, 6vmin, 36px); height: clamp(26px, 6vmin, 36px);
-  color: var(--sw-wright, #ffc83d); fill: currentColor; stroke: currentColor; }
-.sw-run__pick[data-kind='mend'] .sw-run__uicon { color: #ff4d3a; }
+  color: var(--sw-wright, var(--sc-gold)); fill: currentColor; stroke: currentColor; }
+.sw-run__pick[data-kind='mend'] .sw-run__uicon { color: var(--sc-threat); }
 .sw-run__tag {
   margin-top: auto;
   font-family: var(--sw-font-display);
@@ -512,10 +512,10 @@ const CSS = `
    buttons wait (data-beat on the root), then fade in. */
 .sw-run__heroes { display: flex; justify-content: center; gap: clamp(10px, 4vmin, 22px); margin: 0 0 8px; }
 .sw-run__hero { width: clamp(56px, 17vmin, 84px); height: clamp(56px, 17vmin, 84px); border-radius: 50%;
-  border: 3px solid #141a2e; box-shadow: 0 4px 0 #141a2e; --sc-hero: var(--sc-wren, #ffcf33);
+  border: 3px solid var(--sc-line); box-shadow: 0 4px 0 var(--sc-line); --sc-hero: var(--sc-wren);
   animation: sw-run-cheer 900ms cubic-bezier(.3, 1.6, .5, 1) both; }
-.sw-run__hero[data-wright="osric"] { --sc-hero: var(--sc-osric, #38d39f); animation-delay: 150ms; }
-.sw-run__hero[data-wright="hesper"] { --sc-hero: var(--sc-hesper, #5ab8ff); animation-delay: 300ms; }
+.sw-run__hero[data-wright="osric"] { --sc-hero: var(--sc-osric); animation-delay: 150ms; }
+.sw-run__hero[data-wright="hesper"] { --sc-hero: var(--sc-hesper); animation-delay: 300ms; }
 @keyframes sw-run-cheer { 0% { transform: translateY(40px) scale(0.4); opacity: 0; }
   60% { transform: translateY(-14px) scale(1.08); opacity: 1; } 80% { transform: translateY(0) scale(0.97); }
   100% { transform: none; opacity: 1; } }
@@ -523,13 +523,13 @@ const CSS = `
 .sw-run__hero .sw-face { width: 100%; height: 100%; border-radius: 50%; display: block; }
 .sw-run__hero .sw-face__bg { fill: var(--sc-hero); }
 .sw-run__hero .sw-face__glow { fill: rgba(255, 255, 255, 0.35); }
-.sw-run__hero .sw-face__cloak { fill: #2a3561; stroke: #141a2e; stroke-width: 1.5; }
-.sw-run__hero .sw-face__skin { fill: #ffd7b0; stroke: #141a2e; stroke-width: 1.5; }
-.sw-run__hero .sw-face__eye { fill: #141a2e; }
-.sw-run__hero .sw-face__mouth { fill: none; stroke: #141a2e; stroke-width: 1.5; stroke-linecap: round; }
-.sw-run__hero .sw-face__hat { fill: #3b4a80; stroke: #141a2e; stroke-width: 1.5; stroke-linejoin: round; }
-.sw-run__hero .sw-face__band { fill: var(--sc-hero); stroke: #141a2e; stroke-width: 1.2; }
-.sw-run__hero .sw-face__mark { fill: #ffc83d; stroke: #141a2e; stroke-width: 1.2; stroke-linejoin: round; }
+.sw-run__hero .sw-face__cloak { fill: var(--sc-cloak); stroke: var(--sc-line); stroke-width: 1.5; }
+.sw-run__hero .sw-face__skin { fill: #ffd7b0; stroke: var(--sc-line); stroke-width: 1.5; }
+.sw-run__hero .sw-face__eye { fill: var(--sc-line); }
+.sw-run__hero .sw-face__mouth { fill: none; stroke: var(--sc-line); stroke-width: 1.5; stroke-linecap: round; }
+.sw-run__hero .sw-face__hat { fill: var(--sc-hat); stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
+.sw-run__hero .sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
+.sw-run__hero .sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
 /* The Stormwatch end line sits under the stats now (polish4), not in the foot's row: there it was
    flex 1 1 auto, which in this column grew it down past a landscape phone's height. */
 .sw-run__center > .sw-disc-end { flex: 0 0 auto; justify-content: center; max-width: min(100%, 560px); }
@@ -542,81 +542,81 @@ const CSS = `
 `;
 
 /**
- * Storm Carnival (D-032): the run screens in the casual skin. A twilight sky behind, chunky
- * navy panels with a 3 px outline and a 14 px radius, hearts for the glass, a gold primary.
+ * The run screens in the casual skin (D-032 layout, wave 7 "Stormlit" colour): a storm sky
+ * behind, storm-glass panels with a 14 px radius, hearts for the glass, one lantern-gold primary.
  * Last, so it wins over the rules above.
  */
 const CARNIVAL_RUN = `
-.sw-run { background: linear-gradient(180deg, #2b3f7a 0%, #3c5296 48%, #5a6fb8 100%); color: #fff; }
-.sw-run__region, .sw-run__h { color: #fff; text-shadow: 0 3px 0 #141a2e; }
+.sw-run { background: linear-gradient(180deg, #0f1d24 0%, #1c3540 50%, #2a4a52 100%); color: var(--sc-text); }
+.sw-run__region, .sw-run__h { color: var(--sc-text); text-shadow: 0 3px 0 var(--sc-line); }
 .sw-run__battle, .sw-run__mode, .sw-run__glasslabel, .sw-run__muted, .sw-run__facts, .sw-run__decklabel,
-.sw-run__total dt { color: #dfe6fb; }
-.sw-run__p, .sw-run__next { color: #fff; }
-.sw-run__eyebrow { color: #ffc83d; text-shadow: 0 2px 0 #141a2e; }
-.sw-run__pip { border-color: rgba(255, 255, 255, 0.55); }
-.sw-run__pip[data-state='done'] { background: #ffc83d; border-color: #141a2e; }
-.sw-run__pip[data-state='now'] { border-color: #fff; background: rgba(255, 255, 255, 0.3); }
-.sw-run__glass { color: #fff; text-shadow: 0 2px 0 #141a2e; }
+.sw-run__total dt { color: var(--sc-soft); }
+.sw-run__p, .sw-run__next { color: var(--sc-text); }
+.sw-run__eyebrow { color: var(--sc-gold); text-shadow: 0 2px 0 var(--sc-line); }
+.sw-run__pip { border-color: rgba(243, 236, 220, 0.55); }
+.sw-run__pip[data-state='done'] { background: var(--sc-gold); border-color: var(--sc-line); }
+.sw-run__pip[data-state='now'] { border-color: var(--sc-text); background: rgba(243, 236, 220, 0.3); }
+.sw-run__glass { color: var(--sc-text); text-shadow: 0 2px 0 var(--sc-line); }
 .sw-meter { gap: 2px; align-items: center; }
 .sw-meter__mark, .sw-meter--big .sw-meter__mark { border: none; border-radius: 0; width: 16px; height: 15px;
-  background: rgba(20, 26, 46, 0.45); -webkit-mask: ${HEART_MASK} center / contain no-repeat;
+  background: rgba(6, 15, 18, 0.45); -webkit-mask: ${HEART_MASK} center / contain no-repeat;
   mask: ${HEART_MASK} center / contain no-repeat; }
-.sw-meter__mark[data-on] { background: #ff4d3a; }
+.sw-meter__mark[data-on] { background: var(--sc-threat); }
 .sw-meter--big { gap: clamp(4px, 1vmin, 8px); }
 .sw-meter--big .sw-meter__mark { width: clamp(24px, 6vmin, 44px); height: clamp(22px, 5.6vmin, 40px); }
-@keyframes sw-mend { 0% { background: #4fd18b; transform: scale(0.3); } 100% { background: #ff4d3a; transform: none; } }
-.sw-run__core { border-color: #ffc83d; background: #ffc83d; box-shadow: 0 0 0 2px #141a2e; }
-.sw-run__cores { color: #fff; }
+@keyframes sw-mend { 0% { background: var(--sc-heal); transform: scale(0.3); } 100% { background: var(--sc-threat); transform: none; } }
+.sw-run__core { border-color: var(--sc-gold); background: var(--sc-gold); box-shadow: 0 0 0 2px var(--sc-line); }
+.sw-run__cores { color: var(--sc-text); }
 .sw-run__detail, .sw-run__pick, .sw-run__card, .sw-run__chip {
-  background: linear-gradient(180deg, #2f3e66 0%, #1f2a44 40%); border: 3px solid #141a2e; border-radius: 14px;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 4px 0 #141a2e; color: #fff; }
+  background: var(--sc-glass); border: 3px solid rgba(6, 15, 18, 0.8); border-radius: 14px;
+  box-shadow: var(--sc-glass-shadow); color: var(--sc-text); }
 .sw-run__chip { border-radius: 18px; }
-.sw-run__card { border-radius: 10px; box-shadow: 0 3px 0 #141a2e; }
-.sw-run__pick { border-top: 6px solid var(--sw-wright, #2f3e66); }
-.sw-run__pick[aria-pressed='true'] { border-color: #141a2e; border-top-color: var(--sw-wright, #ffc83d);
-  background: linear-gradient(180deg, #3b4d80, #2a3861); box-shadow: inset 0 0 0 3px #ffc83d, 0 4px 0 #141a2e; }
-.sw-run__dot { width: 28px; height: 28px; border: 3px solid #141a2e; background: #fff; box-shadow: 0 3px 0 #141a2e; }
-.sw-run__marker[data-done] .sw-run__dot { background: #ffc83d; border-color: #141a2e; }
-.sw-run__marker[data-locked] .sw-run__dot { background: rgba(255, 255, 255, 0.35); border-color: #141a2e; border-style: dashed; }
-.sw-run__marker[aria-pressed='true'] .sw-run__dot { background: #ffc83d; border-color: #141a2e;
-  box-shadow: 0 0 0 4px #fff, 0 0 0 7px #141a2e, 0 0 18px 6px rgba(255, 200, 61, 0.6); }
-.sw-run__mname { background: #1f2a44; color: #fff; border: 2px solid #141a2e; border-radius: 10px; padding: 2px 8px;
-  box-shadow: 0 2px 0 #141a2e; }
-.sw-run__marker[data-locked] .sw-run__mname { color: #c9d4f2; }
-.sw-run__marker[aria-pressed='true'] .sw-run__mname { color: #141a2e; background: #ffc83d; }
-.sw-run__ghost { color: #fff; background: linear-gradient(180deg, #2f3e66, #1f2a44); border: 3px solid #141a2e;
-  border-radius: 14px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), 0 4px 0 #141a2e; margin-bottom: 4px; }
-.sw-run__ghost:active { border-color: #141a2e; transform: translateY(3px); box-shadow: 0 1px 0 #141a2e; }
-.sw-run .sw-btn:disabled { background: rgba(31, 42, 68, 0.6); color: #c9d4f2; border-color: #141a2e;
+.sw-run__card { border-radius: 10px; box-shadow: inset 0 0 0 1px var(--sc-rim), 0 3px 0 rgba(2, 8, 10, 0.6); }
+.sw-run__pick { border-top: 6px solid var(--sw-wright, var(--sc-panel-hi)); }
+.sw-run__pick[aria-pressed='true'] { border-color: var(--sc-line); border-top-color: var(--sw-wright, var(--sc-gold));
+  background: linear-gradient(180deg, rgba(82, 66, 36, 0.96), rgba(40, 36, 26, 0.96));
+  box-shadow: inset 0 0 0 3px var(--sc-gold), 0 0 18px rgba(247, 181, 56, 0.3), 0 4px 0 var(--sc-line); }
+.sw-run__dot { width: 28px; height: 28px; border: 3px solid var(--sc-line); background: var(--sc-text); box-shadow: 0 3px 0 var(--sc-line); }
+.sw-run__marker[data-done] .sw-run__dot { background: var(--sc-gold); border-color: var(--sc-line); }
+.sw-run__marker[data-locked] .sw-run__dot { background: rgba(243, 236, 220, 0.35); border-color: var(--sc-line); border-style: dashed; }
+.sw-run__marker[aria-pressed='true'] .sw-run__dot { background: var(--sc-gold); border-color: var(--sc-line);
+  box-shadow: 0 0 0 4px var(--sc-text), 0 0 0 7px var(--sc-line), 0 0 18px 6px rgba(247, 181, 56, 0.6); }
+.sw-run__mname { background: rgba(16, 28, 32, 0.94); color: var(--sc-text); border: 2px solid var(--sc-line); border-radius: 10px; padding: 2px 8px;
+  box-shadow: 0 2px 0 var(--sc-line); }
+.sw-run__marker[data-locked] .sw-run__mname { color: var(--sc-soft); }
+.sw-run__marker[aria-pressed='true'] .sw-run__mname { color: var(--sc-ink); background: var(--sc-gold); }
+.sw-run__ghost { color: var(--sc-text); background: var(--sc-glass); border: 3px solid rgba(6, 15, 18, 0.85);
+  border-radius: 14px; box-shadow: var(--sc-glass-shadow); margin-bottom: 4px; }
+.sw-run__ghost:active { transform: translateY(3px); box-shadow: inset 0 0 0 1px var(--sc-rim), 0 1px 0 rgba(2, 8, 10, 0.75); }
+.sw-run .sw-btn:disabled { background: rgba(22, 38, 43, 0.6); color: var(--sc-soft); border-color: var(--sc-line);
   box-shadow: none; text-shadow: none; }
-.sw-run__sheet { border-radius: 14px; border: 3px solid #141a2e; box-shadow: 0 4px 0 #141a2e; }
-.sw-run__total dd { color: #fff; text-shadow: 0 2px 0 #141a2e; }
-.sw-run__ghost:focus-visible, .sw-run__pick:focus-visible, .sw-run__marker:focus-visible { outline: 3px solid #fff; }
+.sw-run__sheet { border-radius: 14px; border: 3px solid var(--sc-line); box-shadow: var(--sc-glass-shadow); }
+.sw-run__total dd { color: var(--sc-text); text-shadow: 0 2px 0 var(--sc-line); }
+.sw-run__ghost:focus-visible, .sw-run__pick:focus-visible, .sw-run__marker:focus-visible { outline: 3px solid var(--sc-text); }
 /* The guild's page: optional lore, a quiet link under the results (refine1, critic #10). */
 .sw-run__link { align-self: center; min-height: 44px; padding: 0 12px; background: none; border: none;
-  font-size: 16px; font-weight: 600; color: #dfe6fb; text-decoration: underline; text-underline-offset: 3px;
+  font-size: 16px; font-weight: 600; color: var(--sc-soft); text-decoration: underline; text-underline-offset: 3px;
   cursor: pointer; }
-.sw-run__link:focus-visible { outline: 3px solid #fff; border-radius: 8px; }
+.sw-run__link:focus-visible { outline: 3px solid var(--sc-text); border-radius: 8px; }
 /* The won screen (refine1): one tight block, lifted toward the optical centre. */
 .sw-run__center--win { justify-content: center; padding-bottom: min(12vh, 110px); }
 .sw-run__win { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.6vmin, 14px);
   width: min(100%, 420px); box-sizing: border-box; padding: clamp(14px, 3vmin, 26px) clamp(14px, 3vmin, 26px) clamp(16px, 3.4vmin, 28px);
-  background: radial-gradient(120% 70% at 50% 0%, rgba(255, 200, 61, 0.28), rgba(255, 200, 61, 0) 60%),
-    linear-gradient(180deg, #2f3e66 0%, #1f2a44 70%);
-  border: 3px solid #141a2e; border-radius: 22px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 6px 0 #141a2e; }
+  background: radial-gradient(120% 70% at 50% 0%, rgba(247, 181, 56, 0.24), rgba(247, 181, 56, 0) 60%), var(--sc-glass-solid);
+  border: 3px solid var(--sc-line); border-radius: 22px; box-shadow: var(--sc-glass-shadow); }
 .sw-run__win .sw-run__eyebrow, .sw-run__win .sw-run__h { margin: 0; }
 .sw-run__win .sw-run__h { font-size: clamp(28px, 7.4vmin, 52px); line-height: 1.05; }
 .sw-run__win .sw-stars__words { margin: 0; font-size: clamp(17px, 2.6vmin, 22px); font-weight: 700; }
 .sw-run__heal { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 16px 6px 10px;
-  font-size: clamp(17px, 2.6vmin, 22px); font-weight: 700; color: #fff; background: rgba(20, 26, 46, 0.55);
-  border: 2px solid #141a2e; border-radius: 999px; }
+  font-size: clamp(17px, 2.6vmin, 22px); font-weight: 700; color: var(--sc-text); background: rgba(6, 15, 18, 0.55);
+  border: 2px solid var(--sc-line); border-radius: 999px; }
 .sw-run__heal b { font-family: var(--sw-font-display); font-weight: 900; font-size: 1.3em; color: #7dffb0;
-  text-shadow: 0 2px 0 #141a2e; }
-.sw-run__healheart { color: #ff4d3a; font-size: 1.4em; line-height: 1; text-shadow: 0 2px 0 #141a2e; }
-.sw-run__heal[data-kind='healed'] { border-color: #4fd18b; box-shadow: 0 0 14px rgba(79, 209, 139, 0.45); }
+  text-shadow: 0 2px 0 var(--sc-line); }
+.sw-run__healheart { color: var(--sc-threat); font-size: 1.4em; line-height: 1; text-shadow: 0 2px 0 var(--sc-line); }
+.sw-run__heal[data-kind='healed'] { border-color: var(--sc-heal); box-shadow: 0 0 14px rgba(69, 214, 142, 0.45); }
 .sw-run__win .sw-stars--big { margin: -4px 0; padding: 4px 14px; } /* room for the stars' pop overshoot */
 .sw-run__win .sw-stars--big .sw-star { font-size: clamp(52px, 14vmin, 76px); }
-.sw-run__win .sw-star[data-on] { text-shadow: 0 3px 0 #141a2e, 0 0 18px rgba(255, 207, 51, 0.6); }
+.sw-run__win .sw-star[data-on] { text-shadow: 0 3px 0 var(--sc-line), 0 0 18px rgba(247, 181, 56, 0.6); }
 .sw-run__win .sw-run__chips { margin-top: 2px; }
 .sw-run__win .sw-run__chip { font-size: clamp(15px, 2.4vmin, 18px); }
 @media (max-height: 460px) {
@@ -638,20 +638,20 @@ const CARNIVAL_RUN = `
 `;
 
 /**
- * screens5 (critic4 #11, #12, #14; uxa11y #7, #8, #20, #26, #27, #30): the carnival sky gets a sun
- * glow and soft clouds; the reward and run-end buttons sit centred under their panel; the upgrade
+ * screens5 (critic4 #11, #12, #14; uxa11y #7, #8, #20, #26, #27, #30): the storm sky gets a low
+ * lantern glow and soft clouds; the reward and run-end buttons sit centred under their panel; the upgrade
  * cards share one even row in landscape; the run-end stats sit evenly; the confetti falls behind
  * the words.
  */
 const SCREENS5 = `
 .sw-run {
   background:
-    radial-gradient(60% 34% at 50% 0%, rgba(255, 200, 61, 0.30), rgba(255, 200, 61, 0) 70%),
-    radial-gradient(38% 10% at 14% 22%, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(30% 8% at 84% 40%, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(44% 9% at 26% 70%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(120% 40% at 50% 112%, rgba(255, 140, 90, 0.38), rgba(255, 140, 90, 0) 70%),
-    linear-gradient(180deg, #2b3f7a 0%, #3c5296 48%, #5a6fb8 100%);
+    radial-gradient(70% 30% at 50% 0%, rgba(120, 170, 175, 0.16), rgba(120, 170, 175, 0) 70%),
+    radial-gradient(42% 11% at 14% 20%, rgba(150, 190, 190, 0.10), rgba(150, 190, 190, 0) 70%),
+    radial-gradient(34% 9% at 84% 38%, rgba(150, 190, 190, 0.08), rgba(150, 190, 190, 0) 70%),
+    radial-gradient(48% 10% at 26% 68%, rgba(150, 190, 190, 0.06), rgba(150, 190, 190, 0) 70%),
+    radial-gradient(110% 38% at 50% 110%, rgba(232, 168, 96, 0.30), rgba(232, 168, 96, 0) 70%),
+    linear-gradient(180deg, #0f1d24 0%, #1c3540 50%, #2a4a52 100%);
 }
 .sw-run > .sw-party[data-behind] { position: absolute; z-index: 0; }
 .sw-run > :not(.sw-party) { position: relative; z-index: 1; }
@@ -659,9 +659,9 @@ const SCREENS5 = `
 .sw-run .sw-run__deck .sw-run__card { display: inline-flex; align-items: center; gap: 6px; width: auto;
   min-width: 0; padding: 4px 12px 4px 8px; }
 .sw-run .sw-run__deck .sw-run__card .sw-glyph { width: 22px; height: 22px; }
-.sw-run .sw-run__deck .sw-run__cname { font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; }
-.sw-run__card[data-most] { box-shadow: inset 0 0 0 2px #ffc83d, 0 3px 0 #141a2e; }
-.sw-run__decknote { margin: 0; font-size: clamp(13px, 2.6vmin, 16px); line-height: 1.3; color: #dfe6fb; }
+.sw-run .sw-run__deck .sw-run__cname { font-size: 15px; font-weight: 700; color: var(--sc-text); white-space: nowrap; }
+.sw-run__card[data-most] { box-shadow: inset 0 0 0 2px var(--sc-gold), 0 3px 0 var(--sc-line); }
+.sw-run__decknote { margin: 0; font-size: clamp(13px, 2.6vmin, 16px); line-height: 1.3; color: var(--sc-soft); }
 @media (orientation: landscape) and (max-height: 400px) {
   .sw-run .sw-run__deck .sw-run__card { padding: 2px 10px 2px 6px; }
   .sw-run .sw-run__deck .sw-run__card .sw-glyph { width: 18px; height: 18px; }
@@ -669,7 +669,7 @@ const SCREENS5 = `
   .sw-run__decknote { font-size: 12px; line-height: 1.2; }
 }
 /* Upgrade cards: the hero's name is readable, and the cards fill one row however many there are. */
-.sw-run .sw-run__who { font-size: clamp(12px, 2.2vmin, 14px); font-weight: 700; color: #dfe6fb; }
+.sw-run .sw-run__who { font-size: clamp(12px, 2.2vmin, 14px); font-weight: 700; color: var(--sc-soft); }
 .sw-run__shop, .sw-run__shop[data-mend] { grid-template-columns: repeat(var(--sw-cards, 3), minmax(0, 1fr)); }
 .sw-run__pick[data-kind='mend'] { grid-column: auto; grid-row: auto; }
 .sw-run .sw-run__shop { grid-template-rows: auto auto; align-content: center; }
@@ -692,11 +692,12 @@ const SCREENS5 = `
 .sw-run[data-screen='reward'] .sw-run__next, .sw-run[data-screen='won'] .sw-run__next,
 .sw-run[data-screen='lost'] .sw-run__next { flex-basis: 100%; text-align: center; }
 .sw-run[data-screen='reward'] .sw-run__center--win { padding-bottom: 0; }
-/* uxa11y #24: the run end's Discord line reads in white, with a friendly button beside it. */
+/* uxa11y #24: the run end's Discord line reads in bone, with a friendly button beside it. */
 .sw-run .sw-disc-end { justify-content: center; }
-.sw-run .sw-disc-end__text { color: #dfe6fb; }
-.sw-run .sw-disc-end__link { color: #fff; background: linear-gradient(180deg, #5865f2, #4752c4);
-  border: 3px solid #141a2e; border-radius: 12px; box-shadow: 0 3px 0 #141a2e; text-shadow: 0 2px 0 #141a2e; }
+.sw-run .sw-disc-end__text { color: var(--sc-soft); }
+.sw-run .sw-disc-end__link { color: var(--sc-text); background: linear-gradient(180deg, rgba(56, 62, 104, 0.96), rgba(30, 36, 60, 0.96));
+  border: 3px solid var(--sc-line); border-radius: 12px; text-shadow: 0 2px 0 var(--sc-line);
+  box-shadow: inset 0 0 0 2px rgba(124, 136, 255, 0.55), 0 3px 0 rgba(2, 8, 10, 0.75); }
 /* uxa11y #30, #8: the buttons dock under the panel; the space left over sits above and below the
    pair, not between them. */
 .sw-run[data-screen='reward'], .sw-run[data-screen='won'], .sw-run[data-screen='lost'] {

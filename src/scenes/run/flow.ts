@@ -863,21 +863,21 @@ export function weatherLine(names: readonly string[]): string {
 
 /** D-032: the stars' own look (the skin lane may restyle; the class names are the contract). */
 const STAR_STYLE = `
-.sw-stars { display: inline-flex; gap: 4px; align-items: center; color: #ffcf33; font-weight: 800; }
+.sw-stars { display: inline-flex; gap: 4px; align-items: center; color: var(--sc-gold); font-weight: 800; }
 .sw-stars--big { gap: clamp(6px, 2vmin, 14px); margin: 4px 0 8px; }
 .sw-star { font-size: 22px; line-height: 1; color: rgba(255, 255, 255, 0.22);
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
 .sw-stars--big .sw-star { font-size: clamp(44px, 12vmin, 64px); }
-.sw-star[data-on] { color: #ffcf33; animation: sw-star-pop 420ms cubic-bezier(.2, 1.6, .4, 1) both; }
+.sw-star[data-on] { color: var(--sc-gold); animation: sw-star-pop 420ms cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes sw-star-pop { from { transform: scale(0.2) rotate(-30deg); opacity: 0; }
   to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sw-star[data-on] { animation: none; } }
 .sw-stars--map { display: block; font-size: 14px; margin-top: 2px; white-space: nowrap; }
-.sw-stars-tally { color: #ffcf33; font-weight: 800; font-size: 16px; white-space: nowrap; }
-.sw-run__pip[data-stars='3'] { background: #ffcf33; border-color: #ffcf33; }
+.sw-stars-tally { color: var(--sc-gold); font-weight: 800; font-size: 16px; white-space: nowrap; }
+.sw-run__pip[data-stars='3'] { background: var(--sc-gold); border-color: var(--sc-gold); }
 .sw-stars-sum { text-align: center; margin: 6px 0 10px; }
-.sw-stars-sum__big { margin: 0; font-size: clamp(32px, 9vmin, 48px); font-weight: 800; color: #ffcf33; }
-.sw-stars-sum__row { margin: 4px 0 0; font-size: 16px; letter-spacing: 1px; color: #ffcf33;
+.sw-stars-sum__big { margin: 0; font-size: clamp(32px, 9vmin, 48px); font-weight: 800; color: var(--sc-gold); }
+.sw-stars-sum__row { margin: 4px 0 0; font-size: 16px; letter-spacing: 1px; color: var(--sc-gold);
   word-spacing: 6px; }
 `;
 
