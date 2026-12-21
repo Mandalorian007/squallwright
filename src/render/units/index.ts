@@ -142,6 +142,13 @@ export interface UnitModels {
   moveTo(id: string, x: number, y: number, z: number, opts?: MoveOptions): number;
   face(id: string, yaw: number, secs?: number): void;
   play(id: string, motion: 'act' | 'hit' | 'die'): number;
+  /**
+   * impact7: flash the unit toward linear `rgb` at strength `k` (0..1): held a frame, then gone
+   * over `ms`. A per-instance tint and glow, no draws.
+   */
+  flash(id: string, rgb: readonly [number, number, number], k: number, ms: number): void;
+  /** impact7: the 180 ms squash-and-stretch on the unit's root (feel7 A2). */
+  squash(id: string): void;
   setStatus(id: string, status: UnitStatus): void;
   revive(id: string): void;
   pose(id: string, pose: UnitPose): number;
@@ -243,6 +250,12 @@ interface Rec {
   marching: boolean;
   act: number;
   hit: number;
+  /** impact7: flash age (s, −1 none), length (s), strength and colour; squash age (−1 none). */
+  fl: number;
+  flDur: number;
+  flK: number;
+  flC: Float32Array;
+  sq: number;
   die: number;
   dead: boolean;
   fallen: boolean;
@@ -307,6 +320,41 @@ function angleLerp(a: number, b: number, k: number): number {
 
 /** The wrights: no keyline (their identity colours and lit instruments carry them). */
 const WRIGHT_KINDS: ReadonlySet<ModelKind> = new Set<ModelKind>(['wren', 'osric', 'hesper']);
+
+/** impact7: the flash's full-strength hold (one frame), its HDR push and its glow. */
+const FLASH_HOLD = 1 / 60;
+const FLASH_HDR = 3.2;
+const FLASH_GLOW = 0.9;
+/** impact7: squash keys (feel7 A2): (xz, y) at 0, 70 and 180 ms. */
+export const SQUASH_SECS = 0.18;
+const SQ_MID = 0.07;
+
+/** The flash strength now (0 when none): held a frame at full, then linear to 0. */
+function flashAt(r: { fl: number; flDur: number; flK: number }): number {
+  if (r.fl < 0) return 0;
+  if (r.fl <= FLASH_HOLD) return r.flK;
+  return r.flK * Math.max(0, 1 - (r.fl - FLASH_HOLD) / r.flDur);
+}
+
+/** Squash scale (xz, y) `t` s into a squash (t < 0: none), into `out`. */
+export function squashAt(t: number, out: { [i: number]: number }): void {
+  if (t < 0 || t >= SQUASH_SECS) {
+    out[0] = 1;
+    out[1] = 1;
+    return;
+  }
+  if (t < SQ_MID) {
+    const k = t / SQ_MID;
+    const e = k * k * (3 - 2 * k);
+    out[0] = 1.25 + (0.92 - 1.25) * e;
+    out[1] = 0.78 + (1.1 - 0.78) * e;
+    return;
+  }
+  const k = (t - SQ_MID) / (SQUASH_SECS - SQ_MID);
+  const e = k * k * (3 - 2 * k);
+  out[0] = 0.92 + (1 - 0.92) * e;
+  out[1] = 1.1 + (1 - 1.1) * e;
+}
 
 export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {}): UnitModels {
   const cap = opts.capacity ?? 16;
@@ -436,6 +484,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   /** A unit's x-ray box (see `Xray.add`). */
   const xbox = new Float32Array(5);
 
+  const sqOut = new Float64Array(2);
+
   const get = (id: string): Rec => {
     const r = recs.get(id);
     if (!r) throw new Error(`units: no unit ${id}`);
@@ -492,6 +542,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         marching: false,
         act: -1,
         hit: -1,
+        fl: -1,
+        flDur: 0.12,
+        flK: 0,
+        flC: new Float32Array(3),
+        sq: -1,
         die: -1,
         dead: false,
         fallen: false,
@@ -598,6 +653,22 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         r.yaw = yaw;
         r.yawT = 1;
       }
+    },
+
+    flash(id, rgb, k, ms) {
+      const r = recs.get(id);
+      if (!r) return;
+      r.fl = 0;
+      r.flDur = Math.max(0.03, ms / 1000);
+      r.flK = k;
+      r.flC[0] = rgb[0];
+      r.flC[1] = rgb[1];
+      r.flC[2] = rgb[2];
+    },
+
+    squash(id) {
+      const r = recs.get(id);
+      if (r) r.sq = 0;
     },
 
     play(id, motion) {
@@ -787,6 +858,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         const gs = groups[r.kind];
         // Tint: white (vertex colours), a pale flash when hit, cool when frozen.
         const flash = r.hit >= 0 ? (1 - r.hit) * (1 - r.hit) * 0.55 : 0;
+        // impact7: the impact flash, held one frame then linear over its length.
+        const fl = sil ? 0 : flashAt(r);
         const f = r.freezeK;
         if (sil) {
           tint[0] = 0;
@@ -807,6 +880,13 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         }
         // A ghosted unit goes to its groups' blended batches (never in the silhouette view).
         const ghosted = !sil && r.fade < 0.995;
+        if (fl > 0) {
+          // Vertex colours multiply the tint, so "white" is an HDR push the tonemap blows out.
+          const c = r.flC;
+          tint[0] = tint[0]! * (1 - fl) + c[0]! * FLASH_HDR * fl;
+          tint[1] = tint[1]! * (1 - fl) + c[1]! * FLASH_HDR * fl;
+          tint[2] = tint[2]! * (1 - fl) + c[2]! * FLASH_HDR * fl;
+        }
         tint[3] = ghosted ? r.fade : 1;
         for (let gi = 0; gi < gs.length; gi++) {
           const g = gs[gi]!;
@@ -823,6 +903,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
                 (1 - 0.6 * f) *
                 (1 - 0.8 * r.dim) *
                 (ghosted ? r.fade : 1);
+          if (fl > 0) ip.emissive += FLASH_GLOW * fl;
           writeInstanceParams(b.params, i * INSTANCE_PARAM_FLOATS, ip);
         }
         const e = r.spec.extent;
@@ -1034,6 +1115,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       if (r.act >= 0) r.act = r.act + dt / ACT_SECS >= 1 ? -1 : r.act + dt / ACT_SECS;
     }
     if (r.hit >= 0) r.hit = r.hit + dt / HIT_SECS >= 1 ? -1 : r.hit + dt / HIT_SECS;
+    if (r.fl >= 0) r.fl = r.fl + dt >= FLASH_HOLD + r.flDur ? -1 : r.fl + dt;
+    if (r.sq >= 0) r.sq = r.sq + dt >= SQUASH_SECS ? -1 : r.sq + dt;
     if (r.die >= 0 && !r.dead) {
       r.die = Math.min(1, r.die + dt / DIE_SECS);
       if (r.die >= 1) r.dead = true;
@@ -1068,9 +1151,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     rootArgs[3] = lean - 0.12 * hk - 0.9 * dk * dk + 0.5 * r.fall;
     rootArgs[4] = r.yaw;
     rootArgs[5] = wobble;
-    rootArgs[6] = sc;
-    rootArgs[7] = sc * (1 - 0.06 * r.mireK);
-    rootArgs[8] = sc;
+    // impact7: squash-and-stretch about the feet (feel7 A2).
+    squashAt(r.sq, sqOut);
+    rootArgs[6] = sc * sqOut[0]!;
+    rootArgs[7] = sc * (1 - 0.06 * r.mireK) * sqOut[1]!;
+    rootArgs[8] = sc * sqOut[0]!;
     trsFrom(r.root, rootArgs);
     // Joints, parents first.
     const def = r.spec.def;

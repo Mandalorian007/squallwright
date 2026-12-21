@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AlmanacCard, GameEvent } from '../rules/types';
-import { fxDuration, groupDuration } from './durations';
+import { fxDuration, groupDuration, HOUSE_BEAT } from './durations';
 
 const card = (kind: AlmanacCard['kind']): AlmanacCard => ({
   kind,
@@ -18,7 +18,9 @@ describe('fxDuration', () => {
       0.3,
     );
     expect(fxDuration({ type: 'step', step: 'player', turn: 1 })).toBe(0);
-    expect(fxDuration({ type: 'weather', card: card('calm') })).toBe(0.6);
+    // pace7 (feel7 E1): Calm does nothing on the board, so it costs no time.
+    expect(fxDuration({ type: 'weather', card: card('calm') })).toBe(0);
+    expect(fxDuration({ type: 'weather', card: card('rain') })).toBeLessThanOrEqual(0.4);
     expect(fxDuration({ type: 'weather', card: card('squall') })).toBe(0.25);
   });
 
@@ -44,7 +46,7 @@ describe('fxDuration', () => {
       { type: 'chain', from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, depth: 1, jump: false },
       { type: 'houseHit', at: { x: 1, y: 0 }, cause: 'bolt', glassBefore: 5, glassAfter: 4 },
     ];
-    expect(groupDuration(g)).toBe(0.5);
+    expect(groupDuration(g)).toBe(HOUSE_BEAT);
     expect(groupDuration([])).toBe(0);
   });
 });

@@ -198,3 +198,33 @@ describe('a boss kill does not pile its floaters up (final5)', () => {
       expect(starts[i]! - starts[i - 1]!).toBeGreaterThanOrEqual(POP_STAGGER - 0.02);
   });
 });
+
+describe('impact7 playback', () => {
+  it('every damaging hit stops the board, scaled, and the stop holds the clock', async () => {
+    const { Impact } = await import('./impact');
+    const m = new BoardModel();
+    const u = newUnitView('d1');
+    m.units.push(u);
+    m.byId.set('d1', u);
+    const im = new Impact();
+    const pb = new Playback(m, im);
+    const hit = (amount: number, hpAfter: number): GameEvent => ({
+      type: 'damage',
+      unit: 'd1',
+      at,
+      source: 'attack',
+      base: amount,
+      amount,
+      hpBefore: hpAfter + amount,
+      hpAfter,
+      mods: [],
+    });
+    const one = pb.play([hit(1, 2)], STATE);
+    pb.cancel();
+    const three = pb.play([hit(3, 0)], STATE);
+    expect(three - one).toBeCloseTo(0.12 - 0.05);
+    // The stop fires on the first frame and holds the board.
+    pb.update(0.016);
+    expect(im.frozen).toBe(true);
+  });
+});
