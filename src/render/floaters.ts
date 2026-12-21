@@ -199,6 +199,9 @@ const CSS = `
 .sw-ribbon[hidden] { display: none; }
 /* harden5 P2.8: an intro card outranks the turn ribbon; no slab peeks out behind it. */
 body:has([data-testid="intro-card"]) .sw-ribbon { visibility: hidden; }
+/* label10 (critic9 P2): the enemy turn is announced once at a time: while THE DROWNED MOVE sweeps
+   across, the top strip's same words wait under it (they stay up after it, as the turn's label). */
+body:has(.sw-ribbon[data-tone="foe"]:not([hidden])) .sw-banner[data-step="drowned"] { visibility: hidden; }
 
 .sw-party { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483000; contain: strict;
   /* refine1: the confetti fades out above the bottom bar, so it never covers Continue. */
@@ -280,7 +283,20 @@ const RIBBON_CALM: Keyframe[] = [
   { opacity: 1, offset: 0.8 },
   { opacity: 0, offset: 1 },
 ];
-const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved', 'down', 'shatter', 'fell', 'alarm']);
+/**
+ * label10 (critic9 P1): BUMP! is a word too: it takes the one-big-word stage in turn (it piled up
+ * with COMBO!, -2 and SUNK! on the Drowned turn).
+ */
+const SLAMS = new Set<PopKind>([
+  'sunk',
+  'combo',
+  'saved',
+  'down',
+  'shatter',
+  'fell',
+  'alarm',
+  'bump',
+]);
 
 /** fx8: is this kind a callout (a slammed word, capped at MAX_CALLOUTS on screen)? */
 export function isCallout(kind: PopKind): boolean {
@@ -646,6 +662,13 @@ export class Floaters {
       if (oy <= 0) continue;
       sum += ox * oy;
     }
+    for (const a of this.avoid) {
+      const ox = (a.w + w) / 2 + POP_GAP - Math.abs(a.px - px);
+      if (ox <= 0) continue;
+      const oy = Math.min(py, a.py) - Math.max(py - h, a.py - a.h) + POP_GAP;
+      if (oy <= 0) continue;
+      sum += ox * oy;
+    }
     return sum;
   }
 
@@ -660,21 +683,43 @@ export class Floaters {
   })();
 
   /**
-   * polish9: a callout's spots, best first. A slammed word belongs on its unit: when a number
-   * already stands over the head, it stamps over the body (a line under) or half a word aside
-   * before it climbs a line over the number. Climbing put SUNK! far up in the sky over a unit at
-   * the top of the board, where its fade read as a stray, murky second word. At most one line up.
+   * polish9, label10: a callout's spots, best first. A slammed word belongs over its unit: when a
+   * number already stands over the head, it lifts a line over it (then half a word aside, then a
+   * second line), and only goes under the unit when nothing above is clear. Stamping under the
+   * unit first (polish9) laid ZAPPED! over the board's middle and a spawn's "DROWNED NEXT TURN"
+   * label (critic9 P1). At most two lines up, so it never reads as a stray word in the sky.
    */
   private static readonly SLAM_SPOTS: readonly (readonly [number, number])[] = (() => {
     // A line under steps a tenth further: the number over the head stands a few px under the
     // callout's own anchor, so an exact line under would touch it.
-    const out = Floaters.SPOTS.filter(([, j]) => j >= -1).map(
+    const out = Floaters.SPOTS.filter(([, j]) => j >= -2).map(
       ([i, j]) => [i, j > 0 ? j * 1.1 : j] as [number, number],
     );
-    const cost = ([i, j]: [number, number]) =>
-      Math.abs(i) * 1.6 + (j < 0 ? -j * 2.2 : j * j * 0.75);
+    const cost = ([i, j]: [number, number]) => Math.abs(i) * 1.6 + (j < 0 ? -j * 0.9 : j * j * 2.5);
     return out.sort((a, b) => cost(a) - cost(b));
   })();
+
+  /**
+   * label10 (critic9 P1): the board's spawn labels ("DROWNED / next turn") a big word keeps
+   * clear of, as boxes in this layer (centred on px, standing on py). Read when a callout is placed.
+   */
+  private readonly avoid: { px: number; py: number; w: number; h: number }[] = [];
+  private readAvoid(): void {
+    this.avoid.length = 0;
+    const els = this.doc.querySelectorAll('.sw-bdg--spawn');
+    if (els.length === 0 || typeof this.host.getBoundingClientRect !== 'function') return;
+    const top = this.host.getBoundingClientRect();
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      this.avoid.push({
+        px: r.left + r.width / 2 - top.left,
+        py: r.bottom - top.top,
+        w: r.width,
+        h: r.height,
+      });
+    }
+  }
 
   /**
    * Choose a fresh pop's offset off its anchor (ax, ay): the nearest spot clear of every pop on
@@ -691,6 +736,8 @@ export class Floaters {
       return false;
     if (SLAMS.has(p.kind) && this.nextUp() !== p) return false;
     this.topPad = this.bannerPad();
+    if (SLAMS.has(p.kind)) this.readAvoid();
+    else this.avoid.length = 0;
     const own = riseAt(p.kind, 0, this.reduced);
     // A pop that waited for room still keeps the beat: never two near pops on the same frame.
     for (const q of this.pops) {
