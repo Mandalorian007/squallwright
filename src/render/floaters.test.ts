@@ -85,8 +85,56 @@ describe('juice playback', () => {
       ] as GameEvent[],
       STATE,
     );
-    // Two SUNK! and one COMBO!.
-    expect(juice.count()).toBe(3);
+    // polish9: one SUNK! and one COMBO! (never a second SUNK! queued behind them).
+    expect(juice.count()).toBe(2);
+  });
+
+  it('a Bolt chain that sinks two says SUNK! once, then COMBO! (polish9)', () => {
+    const { pb, juice, parent, m } = board();
+    const b2 = newUnitView('d2');
+    b2.def = 'beetle';
+    b2.x = 2;
+    b2.y = 2;
+    b2.hp = 2;
+    b2.maxHp = 2;
+    m.units.push(b2);
+    m.byId.set('d2', b2);
+    const hit = (unit: string, x: number, y: number): GameEvent => ({
+      type: 'damage',
+      unit,
+      at: { x, y },
+      source: 'bolt',
+      base: 2,
+      amount: 2,
+      hpBefore: 2,
+      hpAfter: 0,
+      mods: [],
+    });
+    pb.play(
+      [
+        { type: 'cast', unit: 'wren', ability: 'bolt', target: at, dir: 'E' },
+        hit('d1', 1, 1),
+        hit('d2', 2, 2),
+        { type: 'death', unit: 'd1', at, side: 'drowned', def: 'beetle' },
+        { type: 'death', unit: 'd2', at: { x: 2, y: 2 }, side: 'drowned', def: 'beetle' },
+      ] as GameEvent[],
+      STATE,
+    );
+    // Each callout as it first shows (a pop element shown again later is a new callout).
+    const seen: string[] = [];
+    const up = new Set<HTMLElement>();
+    for (let t = 0; t < 4; t += 1 / 60) {
+      pb.update(1 / 60);
+      juice.update(1 / 60);
+      juice.frame();
+      for (const el of parent.querySelectorAll<HTMLElement>('.sw-pop')) {
+        const on = !el.hidden && isCallout(el.dataset.k as PopKind);
+        if (on && !up.has(el)) seen.push(el.textContent ?? '');
+        if (on) up.add(el);
+        else up.delete(el);
+      }
+    }
+    expect(seen).toEqual(['SUNK!', 'COMBO!']);
   });
 
   it('SAVED! over an aimed house that comes through unhurt', () => {
@@ -267,6 +315,37 @@ describe('fx8 callouts', () => {
     for (let i = 1; i < starts.length; i++)
       expect(starts[i]![1]).toBeGreaterThanOrEqual(starts[i - 1]![1]);
     expect(words(parent)).toEqual([]); // all gone in the end
+  });
+
+  it('a callout never climbs over a kill number into the sky (polish9)', () => {
+    const parent = document.createElement('div');
+    Object.defineProperty(parent, 'clientWidth', { value: 390 });
+    Object.defineProperty(parent, 'clientHeight', { value: 844 });
+    const juice = new Floaters(parent, (x, y, h, out) => {
+      out.px = 200 + (x - y) * 40;
+      out.py = 400 + (x + y) * 22 - h * 36;
+      return true;
+    });
+    Object.defineProperty(juice.host, 'clientWidth', { value: 390 });
+    Object.defineProperty(juice.host, 'clientHeight', { value: 844 });
+    // A Bolt's kill: the gold -3 over the head, then SUNK! a beat later on the same unit.
+    juice.pop('dmg', '-3', 2, 2, 1.05, 0, { size: 3, kill: true });
+    juice.pop('sunk', 'SUNK!', 2, 2, 1.2, 0.3);
+    const anchor = 400 + 4 * 22 - 1.2 * 36;
+    let sunkY = Number.NaN;
+    for (let t = 0; t < 1.5 && Number.isNaN(sunkY); t += 1 / 60) {
+      juice.update(1 / 60);
+      juice.frame();
+      for (const el of parent.querySelectorAll<HTMLElement>('.sw-pop')) {
+        if (el.hidden || el.textContent !== 'SUNK!') continue;
+        const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(el.style.transform);
+        if (m) sunkY = Number(m[2]);
+      }
+    }
+    expect(Number.isNaN(sunkY)).toBe(false);
+    // It stands at or under its anchor (stamped on the body, or beside the number), never a line
+    // or two over the number.
+    expect(sunkY).toBeGreaterThanOrEqual(anchor - 1);
   });
 
   it('isCallout covers the slam words only', () => {

@@ -311,6 +311,35 @@ describe('intro cards (refine2 #5, #6)', () => {
     c.dispose();
   });
 
+  it('a held kind waits while the weather opens at the turn start; released, it comes next turn (polish9)', () => {
+    const a = createIntros({ doc: document, store: store() });
+    const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const at = (turn: number) => {
+      const s = weathered('rain', 'wren', 'beetle');
+      (s.battle as unknown as { turn: number; phase: string }).turn = turn;
+      (s.battle as unknown as { turn: number; phase: string }).phase = 'player';
+      return s;
+    };
+    // The taught battle's hands-on lesson: Drowned cards wait, the weather's does not.
+    a.hold((k) => !k.startsWith('weather:'));
+    expect(a.wouldShow(at(1))).toBe(true);
+    a.check(at(1));
+    expect(card()?.dataset.kind).toBe('weather:rain');
+    card()!.click();
+    // The beetle is held: no second card follows the weather's "Got it".
+    expect(card()).toBeNull();
+    expect(a.pending()).toEqual(['beetle']);
+    expect(a.wouldShow(at(1))).toBe(false);
+    // The lesson is done (released) mid-turn: a card already showed this turn, so it waits for turn 2.
+    a.hold(null);
+    a.check(at(1));
+    expect(card()).toBeNull();
+    expect(a.wouldShow(at(2))).toBe(true);
+    a.check(at(2));
+    expect(card()?.dataset.kind).toBe('beetle');
+    a.dispose();
+  });
+
   it('reports the kind of the card that is up', () => {
     const a = createIntros({ doc: document, store: store() });
     expect(a.current()).toBeNull();

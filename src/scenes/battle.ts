@@ -930,12 +930,19 @@ export function createBattleScene(
       intros.flush();
       return;
     }
-    // teach5 (critic4 #2): the taught battle holds its cards only through the hands-on lessons
-    // (pick, move, act). Once the player has acted, the weather's card shows on that same turn,
-    // before End turn sets the weather off, never a battle late.
-    if (taught && tutorial && !tutorial.taught && cue && HANDS_ON.has(cue.id)) {
-      if ((s.battle?.turn ?? 0) < 3) return;
-    }
+    // teach5 (critic4 #2): the taught battle holds its Drowned cards only through the hands-on
+    // lessons (pick, move, act), never a battle late. polish9: the weather is never held. Its card
+    // opens at the turn's start, before the first tap (input waits for it), so the lesson starts
+    // after it, never under it, and the player knows the weather before it strikes. (Held with
+    // the rest, it slipped to after the first cast.)
+    const handsOn =
+      taught &&
+      tutorial &&
+      !tutorial.taught &&
+      cue &&
+      HANDS_ON.has(cue.id) &&
+      (s.battle?.turn ?? 0) < 3;
+    intros.hold(handsOn ? (kind) => !kind.startsWith('weather:') : null);
     const turn = s.battle?.turn ?? null;
     if (turn !== introsTurn) {
       introsTurn = turn;
