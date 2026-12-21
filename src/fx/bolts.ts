@@ -7,17 +7,12 @@
 import { Lightning } from '@thunderclap-engine/engine/fx/weather';
 import type { RenderCore } from '@thunderclap-engine/engine/render';
 import { C } from './color';
-import { Flash } from './flash';
+import { FLASH_HELD, Flash } from './flash';
 
 const POOL = 4;
 /** Bolt colour: charge pushed far over the bloom threshold (render spike). */
 const HOT = 4.5;
 const CHARGE = C.charge;
-/**
- * A bolt struck inside the flash gap (the sky flash is held, not restarted) burns at this much of
- * full: still plainly a bolt, but it adds no fresh flash to its corner of the screen (WCAG 2.3.1).
- */
-const HELD = 0.15;
 /**
  * vfx7 (feel7 B1): the stroke is 0.30 wide (was 0.16) with a halo twice as wide at 35%, one
  * strand only — the engine's branches walk down past the strike point, and on the phone the bolt
@@ -70,10 +65,12 @@ export class Bolts {
   }
 
   /**
-   * A bolt down onto (x, y, z). `wash`: the whole sky flashes (weather, the Engine, a big kill;
-   * governed); false lights only the ground where it lands (a hero's ordinary Bolt, vfx7).
+   * A bolt down onto (x, y, z). `wash`: the whole sky flashes (weather, the Engine, a big kill);
+   * false lights only the ground where it lands (a hero's ordinary Bolt, vfx7). Either way the
+   * flash governor decides: returns the strike's strength, 1 for a fresh flash (or one joining
+   * the blow just begun), less inside the gap. Its contact debris should burn at the same.
    */
-  strike(x: number, y: number, z: number, wash = true): void {
+  strike(x: number, y: number, z: number, wash = true): number {
     const i = this.next;
     this.next = (this.next + 1) % POOL;
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
@@ -84,7 +81,11 @@ export class Bolts {
     this.at[i * 3 + 1] = y;
     this.at[i * 3 + 2] = z;
     this.age[i] = 0;
-    this.gain[i] = !wash || this.sky.trigger(1) ? 1 : HELD;
+    // Inside the flash gap a bolt burns held (FLASH_HELD): still plainly a bolt, but it adds no
+    // fresh flash to its corner of the screen (WCAG 2.3.1).
+    const g = wash ? (this.sky.trigger(1) ? 1 : FLASH_HELD) : this.sky.claim();
+    this.gain[i] = g;
+    return g;
   }
 
   clear(): void {
@@ -128,8 +129,10 @@ export class Bolts {
   glow(i: number): number {
     const a = this.age[i]!;
     if (this.washed[i]) return a < 0.6 ? this.sky.value : 0;
-    if (a < LOCAL_HOLD) return 1.4;
-    return a < LOCAL_HOLD + LOCAL_FADE ? 1.4 * (1 - (a - LOCAL_HOLD) / LOCAL_FADE) : 0;
+    // A local bloom held by the governor lights its ground no more than a held column.
+    const g = 1.4 * this.gain[i]!;
+    if (a < LOCAL_HOLD) return g;
+    return a < LOCAL_HOLD + LOCAL_FADE ? g * (1 - (a - LOCAL_HOLD) / LOCAL_FADE) : 0;
   }
 
   x(i: number): number {

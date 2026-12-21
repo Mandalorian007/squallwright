@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measureFlashes } from '../game/a11y/flash';
-import { FLASH_GAP, FLASH_TIME, Flash } from './flash';
+import { FLASH_GAP, FLASH_HELD, FLASH_MERGE, FLASH_TIME, Flash } from './flash';
 
 const DT = 1 / 60;
 
@@ -83,5 +83,75 @@ describe('Flash governor (WCAG 2.3.1)', () => {
     expect(f.value).toBe(0.5);
     f.update(0.1);
     expect(f.value).toBeLessThan(0.5);
+  });
+
+  it('claim: a local transient takes a fresh onset, joins one just begun, burns held in the gap', () => {
+    const f = new Flash();
+    expect(f.claim()).toBe(1);
+    expect(f.onsets).toBe(1);
+    f.update(FLASH_MERGE / 2);
+    expect(f.claim()).toBe(1); // the same blow
+    expect(f.trigger(1)).toBe(true); // the sky rises with it
+    expect(f.onsets).toBe(1);
+    f.update(0.2);
+    expect(f.claim()).toBe(FLASH_HELD);
+    expect(f.trigger(1)).toBe(false);
+    f.update(FLASH_GAP);
+    expect(f.claim()).toBe(1);
+    expect(f.onsets).toBe(2);
+  });
+
+  it('claim(true): ambient crackle never takes an onset', () => {
+    const f = new Flash();
+    expect(f.claim(true)).toBe(FLASH_HELD);
+    expect(f.onsets).toBe(0);
+    f.claim();
+    f.update(FLASH_MERGE / 2);
+    expect(f.claim(true)).toBe(1); // joins the blow
+  });
+
+  it('a blow takes over ambient sheet lightning, then waits a second after it', () => {
+    const f = new Flash();
+    expect(f.trigger(0.4, 0.4, true)).toBe(true);
+    f.update(0.1);
+    expect(f.trigger(1)).toBe(true); // the strike gets its flash
+    expect(f.value).toBe(1);
+    expect(f.onsets).toBe(2);
+    f.update(0.8);
+    expect(f.claim()).toBe(FLASH_HELD); // 0.9 s after the sheet: still waiting
+    f.update(0.15);
+    expect(f.claim()).toBe(1);
+    // No takeover of a non-ambient flash, nor of sheet lightning right after a blow.
+    const g = new Flash();
+    g.trigger(1);
+    g.update(0.6);
+    g.trigger(0.4, 0.4, true);
+    g.update(0.1);
+    expect(g.trigger(1)).toBe(false);
+    expect(g.onsets).toBe(2);
+  });
+
+  it('starts at most two onsets in any second, however sources mix', () => {
+    let seed = 11;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let run = 0; run < 50; run++) {
+      const f = new Flash();
+      const at: number[] = [];
+      for (let i = 0; i * DT < 6; i++) {
+        f.update(DT);
+        const before = f.onsets;
+        const r = rnd();
+        if (r < 0.04) f.trigger(0.4, 0.4, true);
+        else if (r < 0.1) f.trigger(1);
+        else if (r < 0.16) f.claim();
+        else if (r < 0.2) f.claim(true);
+        if (f.onsets > before) at.push(i * DT);
+      }
+      for (let k = 2; k < at.length; k++)
+        expect(at[k]! - at[k - 2]!, `run ${run}`).toBeGreaterThanOrEqual(1 - 1e-9);
+    }
   });
 });
