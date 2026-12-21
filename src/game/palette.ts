@@ -62,7 +62,7 @@ const BASE_PALETTE = {
   ink: '#141a2e',
 } as const;
 
-/** The palette in force: the base, or a dev look's overrides over it (`?look=`, game/look.ts). */
+/** The palette in force: the base with the look's overrides over it (game/look.ts). */
 export const PALETTE = withLook(BASE_PALETTE, 'palette');
 
 /** The three wright identity colours, by wright id. */
