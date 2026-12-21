@@ -26,6 +26,7 @@ import {
   BLOWN_OUT,
   BUMP_CONTACT,
   DEATH,
+  FALL_TIP,
   isBossUnit,
   STRIKE_LAND,
   TIMING,
@@ -44,7 +45,7 @@ import { Bolts } from './bolts';
 import { effectScale, readView, scaled } from './budget';
 import { C, type Rgb } from './color';
 import { Batch } from './draw';
-import { groupDuration, pushStep, WINDUP } from './durations';
+import { groupDuration, pushStep, shoveLean, WINDUP } from './durations';
 import { FLASH_GAP, Flash } from './flash';
 import { Jitter } from './jitter';
 import { LightMix } from './lights';
@@ -542,9 +543,43 @@ export function createFxLayer(
     // after another), and a hero's first shove slides longer (durations `pushStep`).
     const t0 = pushFx.get(e.unit);
     const dur = pushStep(e.cause, t0 === undefined);
+    // fall9: a hero's shove braces first (durations `shoveLean`); the slide's fx wait for it.
+    const lean = shoveLean(e.cause, t0 === undefined);
     pushFx.set(e.unit, (t0 ?? 0) + dur);
-    if (t0) at(t0, () => pushStep0(e, dur));
+    const start = (t0 ?? 0) + lean;
+    if (lean > 0) braceGust(e);
+    if (start > 0) at(start, () => pushStep0(e, dur - lean));
     else pushStep0(e, dur);
+  }
+
+  /**
+   * fall9: the wind hits the target before it slides: a few gale streaks break against its
+   * windward side while it braces (playback leans it back and squats it).
+   */
+  function braceGust(e: Extract<GameEvent, { type: 'push' }>): void {
+    const x = wx(e.from.x) - DX[e.dir] * 0.35;
+    const z = wz(e.from.y) - DY[e.dir] * 0.35;
+    const y = floor(e.from);
+    for (let i = 0; i < n(6, 3); i++) {
+      spec
+        .reset()
+        .at(
+          x - DX[e.dir] * jit.range(0.1, 0.4),
+          y + jit.range(0.15, 0.7),
+          z - DY[e.dir] * jit.range(0.1, 0.4),
+        );
+      spec.vel(
+        DX[e.dir] * 2.2 + jit.signed(0.4),
+        jit.signed(0.3),
+        DY[e.dir] * 2.2 + jit.signed(0.4),
+      );
+      spec.color(C.gale, 0.5);
+      spec.life = 0.14;
+      spec.size = 0.025;
+      spec.size1 = 0.01;
+      spec.stretch = 0.14;
+      particles.emit();
+    }
   }
 
   function pushStep0(e: Extract<GameEvent, { type: 'push' }>, dur: number): void {
@@ -596,7 +631,16 @@ export function createFxLayer(
     } else dragged.delete(e.unit);
     puff(fx0, fy, fz0, 3, C.bone, 0.3, 0.4, 0.12);
     const k = space.kind(e.to.x, e.to.y);
-    if (k === 'water') at(dur * 0.88, () => splash(tx, WATER_Y, tz, true));
+    if (k === 'chasm') {
+      // fall9: into a chasm the board stops it at the lip (playback); the dust kicks up there,
+      // on the ground it scrapes off, not down in the void where the black floor hides it.
+      const lx = fx0 + (tx - fx0) * 0.5;
+      const lz = fz0 + (tz - fz0) * 0.5;
+      at(dur * 0.7, () => {
+        puff(lx, fy + 0.02, lz, 8, C.bone, 0.5, 1.2, 0.17);
+        chips(lx, fy + 0.05, lz, 5, C.slate, 1.2);
+      });
+    } else if (k === 'water') at(dur * 0.88, () => splash(tx, WATER_Y, tz, true));
     else if (e.cause !== 'drag' && k !== 'ice') {
       // vfx7: the shove lands — a skid of dust kicked up where it stops (feel7 A5 follow-through).
       const ty = floor(e.to);
@@ -674,37 +718,60 @@ export function createFxLayer(
    */
   function fall(e: Extract<GameEvent, { type: 'fall' }>): void {
     const d = pushDir.get(e.unit);
-    let ox = d ? DX[d] : 0;
-    let oy = d ? DY[d] : 0;
+    const dx = d ? DX[d] : 0;
+    const dy = d ? DY[d] : 0;
+    let ox = dx;
+    let oy = dy;
     // Into a hole in the board it drops straight through (the board does the same).
-    if (space.inside(e.at.x + ox, e.at.y + oy)) {
+    const hole = space.inside(e.at.x + ox, e.at.y + oy);
+    if (hole) {
       ox = 0;
       oy = 0;
     }
-    const lx = wx(e.at.x + ox * BLOWN_OUT);
-    const lz = wz(e.at.y + oy * BLOWN_OUT);
-    if (ox !== 0 || oy !== 0) galeStreak(wx(e.at.x), floor(e.at), wz(e.at.y), ox, oy, 8);
     // The board's tumble starts once its shove steps are done (durations `pushStep` each).
     const after = pushSteps.get(e.unit) ?? 0;
-    at(after + DEATH.blown - 0.02, () => {
-      splash(lx, SEA_Y, lz, true);
-      droplets(lx, SEA_Y, lz, 18, 4.4);
-      ring(lx, SEA_Y, lz, 0.9, C.whitewash, 0.6);
+    // fall9: it tips off the lip (the near edge of the chasm tile) along the shove.
+    const lipX = wx(e.at.x - dx * 0.5);
+    const lipZ = wz(e.at.y - dy * 0.5);
+    const lipY = space.floorY(e.at.x - dx, e.at.y - dy);
+    at(after + DEATH.blown * FALL_TIP * 0.5, () => {
+      puff(lipX, lipY + 0.02, lipZ, 5, C.bone, 0.4, 0.8, 0.14);
     });
+    if (!hole) {
+      // Off the board's edge: a gale streak sends it out, the sea catches it with a splash.
+      const lx = wx(e.at.x + ox * BLOWN_OUT);
+      const lz = wz(e.at.y + oy * BLOWN_OUT);
+      at(after, () => galeStreak(lipX, lipY, lipZ, ox, oy, 8));
+      at(after + DEATH.blown - 0.02, () => {
+        splash(lx, SEA_Y, lz, true);
+        droplets(lx, SEA_Y, lz, 18, 4.4);
+        ring(lx, SEA_Y, lz, 0.9, C.whitewash, 0.6);
+      });
+      return;
+    }
+    // Down a hole: the black floor hides any splash, so the fall is the body going dark
+    // (playback) and a few dark motes and grit dropping with it into the void.
     const x = wx(e.at.x);
     const z = wz(e.at.y);
-    // A streak down the chasm, then the sea takes it.
-    for (let i = 0; i < n(10, 4); i++) {
-      spec.reset().at(x + jit.signed(0.25), jit.range(-0.1, 0.2), z + jit.signed(0.25));
-      spec.vel(0, -jit.range(4, 6), 0);
-      spec.color(C.gale, 0.5);
-      spec.life = 0.4;
-      spec.size = 0.02;
-      spec.stretch = 0.08;
-      spec.floor = SEA_Y;
-      particles.emit();
-    }
-    puff(x, 0, z, 4, C.slate, 0.4, 0.6, 0.14);
+    at(after + DEATH.blown * FALL_TIP, () => {
+      for (let i = 0; i < n(10, 4); i++) {
+        spec
+          .reset()
+          .at(
+            x - dx * 0.25 + jit.signed(0.2),
+            lipY + jit.range(-0.05, 0.2),
+            z - dy * 0.25 + jit.signed(0.2),
+          );
+        spec.vel(jit.signed(0.3), -jit.range(1.5, 3), jit.signed(0.3));
+        spec.color(i % 2 ? C.slate : C.outline, 0.85);
+        spec.life = 0.45;
+        spec.size = 0.05;
+        spec.size1 = 0.02;
+        spec.grav = 6;
+        spec.floor = SEA_Y;
+        particles.emit();
+      }
+    });
   }
 
   /**

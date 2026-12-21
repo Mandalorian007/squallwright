@@ -15,7 +15,7 @@ import { HEX, lin } from './colors';
 import { Drawer } from './draw';
 import { BoardSpace, LAND_Y, topOf, WATER_Y } from './layout';
 import { BoardModel } from './model';
-import { Overlays } from './overlays';
+import { Overlays, PUSH_ARROW } from './overlays';
 
 /**
  * Fake assets: one distinct object per key, so a recorded mesh says which mark it is. Each
@@ -357,5 +357,55 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
       return;
     }
     throw new Error('no live intent found');
+  });
+});
+
+describe('Overlays: a push shows where it lands (fall9, critic8 P2)', () => {
+  it('draws a teal arrow to the landing tile and calls the death there, equal to the result', () => {
+    let pushes = 0;
+    let deaths = 0;
+    let arrows = 0;
+    for (const st of states()) {
+      if (!st.battle) continue;
+      const { o, draw } = rig(st);
+      for (const a of rules.legalActions(st)) {
+        if (a.type !== 'ability') continue;
+        const p = rules.previewAction(st, a);
+        if (!p.events.some((e) => e.type === 'push')) continue;
+        o.setPreview(p);
+        const after = rules.applyAction(st, a).state.battle;
+        for (const l of o.landings) {
+          pushes++;
+          const u = after?.units.find((v) => v.id === l.unit);
+          if (l.dies) {
+            deaths++;
+            expect(u?.hp ?? 0, `${l.unit} is called dead`).toBe(0);
+          } else if (u && after) {
+            expect([u.x, u.y], `${l.unit} lands where the preview says`).toEqual([l.bx, l.by]);
+          }
+          if (!l.dies) {
+            expect(
+              (
+                o as unknown as { outcomes: { kind: string; x: number; y: number }[] }
+              ).outcomes.some((b) => b.kind === 'fell' && b.x === l.bx && b.y === l.by),
+            ).toBe(false);
+          }
+        }
+        const teal = draw().filter(
+          (m) =>
+            m.mesh === 'arrow' &&
+            Math.abs((m.c[0] ?? 0) - PUSH_ARROW[0]) + Math.abs((m.c[1] ?? 0) - PUSH_ARROW[1]) <
+              1e-3,
+        );
+        if (o.landings.length > 0) expect(teal.length).toBeGreaterThan(0);
+        arrows += teal.length;
+        o.setPreview(null);
+        expect(o.landings.length).toBe(0);
+      }
+    }
+    expect(pushes).toBeGreaterThan(20);
+    expect(arrows).toBeGreaterThan(0);
+    // The walk reaches pushes that kill (into a chasm, the sea, a bump at 1 hp).
+    expect(deaths).toBeGreaterThan(0);
   });
 });

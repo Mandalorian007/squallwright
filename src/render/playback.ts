@@ -8,7 +8,7 @@
  */
 import { blow } from '../audio/blows';
 import { sting } from '../audio/stings';
-import { HOUSE_BEAT, PUSH_TILE, pushStep } from '../fx/durations';
+import { HOUSE_BEAT, PUSH_TILE, pushStep, shoveLean } from '../fx/durations';
 import { WRIGHT_PALETTE } from '../game/palette';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
 import { WRIGHT_NAME } from '../ui/words';
@@ -173,6 +173,8 @@ interface Anim {
   ay: number;
   bx: number;
   by: number;
+  /** fall9, a push step: the brace's share of the step (0..1) before it slides. */
+  lean: number;
   done: boolean;
 }
 
@@ -229,6 +231,8 @@ export class Playback {
   private readonly shattered = new Set<UnitId>();
   /** This group's units that fell (off the board or into a chasm): their fall is their death. */
   private readonly fell = new Set<UnitId>();
+  /** fall9: where each unit that fell this group went over (its chasm tile). */
+  private readonly fellAt = new Map<UnitId, Coord>();
   /** fx8: where and when each unit that fell this group meets the sea (its FELL!). */
   private readonly fallPop = new Map<UnitId, { t: number; x: number; y: number }>();
   /** fx8: this group's units that have taken a push step already. */
@@ -436,6 +440,7 @@ export class Playback {
       ay: 0,
       bx: 0,
       by: 0,
+      lean: 0,
       done: false,
     };
     this.anims.push(a);
@@ -466,6 +471,7 @@ export class Playback {
     this.lead = 0;
     this.shattered.clear();
     this.fell.clear();
+    this.fellAt.clear();
     this.stepped.clear();
     this.landAt.clear();
     for (const e of events) {
@@ -473,7 +479,10 @@ export class Playback {
       else if (e.type === 'thaw' && e.cause === 'shatter') this.shattered.add(e.unit);
       else if (e.type === 'damage' && e.mods.includes('shatter')) this.shattered.add(e.unit);
       else if (e.type === 'push') this.pushes.set(e.unit, e);
-      else if (e.type === 'fall') this.fell.add(e.unit);
+      else if (e.type === 'fall') {
+        this.fell.add(e.unit);
+        this.fellAt.set(e.unit, e.at);
+      }
     }
     const at = (e: Anim) => {
       end = Math.max(end, e.start + e.dur);
@@ -514,16 +523,25 @@ export class Playback {
           // fx8: a hero's shove slides its first tile longer (fx/durations `pushStep`).
           const first = !this.stepped.has(u.id);
           this.stepped.add(u.id);
-          const a = this.add('step', this.slot(u.id), pushStep(e.cause, first), u);
+          const dur = pushStep(e.cause, first);
+          const a = this.add('step', this.slot(u.id), dur, u);
           a.ax = e.from.x;
           a.ay = e.from.y;
           a.bx = e.to.x;
           a.by = e.to.y;
+          // fall9: a hero's shove braces first (the target leans into the wind, squats).
+          a.lean = shoveLean(e.cause, first) / dur;
+          // fall9: into a chasm it stops at the lip (the tile's near edge); the fall tips it over.
+          const over = this.fellAt.get(u.id);
+          if (over && over.x === e.to.x && over.y === e.to.y) {
+            a.bx = e.to.x - (e.to.x - e.from.x) * LIP;
+            a.by = e.to.y - (e.to.y - e.from.y) * LIP;
+          }
           at(a);
           // The landing: a 40 ms micro-stop as the shove settles (feel7 A5); a slide lands once.
           hold -= this.dropLanding(u.id);
           hold += this.impactAt(
-            a.start + a.dur * 0.55,
+            a.start + a.dur * (a.lean + (1 - a.lean) * 0.55),
             2,
             u,
             0,
@@ -718,21 +736,20 @@ export class Playback {
           const p = this.pushes.get(u.id);
           a.ax = e.at.x;
           a.ay = e.at.y;
+          // fall9: the way it was shoved (it tips over the lip that way), and whether it goes
+          // out over the board's edge into the sea (lean 1) or down a hole in the board (0).
           a.bx = p ? Math.sign(p.to.x - p.from.x) : 0;
           a.by = p ? Math.sign(p.to.y - p.from.y) : 0;
-          // Off the board's edge it flies clear; into a hole in the board it drops through.
-          if (m.tile(e.at.x + a.bx, e.at.y + a.by)) {
-            a.bx = 0;
-            a.by = 0;
-          }
+          a.lean = (a.bx !== 0 || a.by !== 0) && !m.tile(e.at.x + a.bx, e.at.y + a.by) ? 1 : 0;
           at(a);
           {
             const fp = this.fallPop.get(u.id) ?? { t: 0, x: 0, y: 0 };
             // FELL! calls it mid-drop (over the lip, falling), not at the splash: a won battle's
             // panel follows the last death closely, and the word must land before it.
             fp.t = a.start + a.dur * 0.5;
-            fp.x = a.ax + a.bx * BLOWN_OUT * 0.6;
-            fp.y = a.ay + a.by * BLOWN_OUT * 0.6;
+            const out = a.lean ? BLOWN_OUT * 0.6 : 0;
+            fp.x = a.ax + a.bx * out;
+            fp.y = a.ay + a.by * out;
             this.fallPop.set(u.id, fp);
           }
           break;
@@ -1059,9 +1076,7 @@ export class Playback {
       }
       case 'step': {
         if (!u) break;
-        const k = this.reduced ? f : easeBack(f);
-        u.x = a.ax + (a.bx - a.ax) * k;
-        u.y = a.ay + (a.by - a.ay) * k;
+        stepAt(u, a, f, this.reduced);
         break;
       }
       case 'bump': {
@@ -1179,33 +1194,139 @@ export function dieAt(u: UnitView, style: number, f: number, dur: number, reduce
   if (f >= 1) u.gone = true;
 }
 
-/** A blown-off unit `f` of the way along its tumble (feel7 C1): out `bx, by`, up, then the sea. */
-function fallAt(
+/**
+ * fall9: how far a push step into a chasm goes, tiles: it stops at the lip (the chasm tile's
+ * near edge), and the fall tips it over from there.
+ */
+export const LIP = 0.5;
+/** fall9: the share of a fall spent tipping over the lip before it drops. */
+export const FALL_TIP = 0.22;
+/** fall9: how far a shoved unit leans back into the wind while it braces, rad. */
+const BRACE_TILT = 0.32;
+/** fall9: how far it tips over the lip before it drops, rad. */
+const TIP_TILT = 1.25;
+
+/**
+ * Tilt unit `u` by `angle` (rad) toward world direction (dx, dy) on the board (a unit vector),
+ * as the model's pitch and roll about its own yaw (units `trsFrom`: yaw, then pitch, then roll).
+ */
+export function tiltToward(u: UnitView, dx: number, dy: number, angle: number): void {
+  const yaw = u.facing + u.spin + Math.PI / 2;
+  const sy = Math.sin(yaw);
+  const cy = Math.cos(yaw);
+  u.pitch = angle * (dx * sy + dy * cy);
+  u.tumble = angle * (-dx * cy + dy * sy);
+}
+
+/**
+ * A push step `f` (0..1) of the way through (fall9). A hero's shove braces for its first `lean`
+ * of the step: the unit leans back into the wind and squats; then it slides, eased out with a
+ * little overshoot, and stands up straight as it settles.
+ */
+export function stepAt(
   u: UnitView,
-  a: { ax: number; ay: number; bx: number; by: number },
+  a: { ax: number; ay: number; bx: number; by: number; lean: number },
   f: number,
   reduced: boolean,
 ): void {
-  const S = SEA_Y - 0.4;
-  if (reduced) {
-    u.lift = S * f * f;
-  } else {
-    // A ballistic arc: peak 0.5 tile up, landing on the sea at f = 1.
-    const v0 = 1 + Math.sqrt(1 - 2 * S);
-    const g = v0 - S;
-    const out = BLOWN_OUT * f;
-    u.x = a.ax + a.bx * out;
-    u.y = a.ay + a.by * out;
-    u.lift = v0 * f - g * f * f;
-    const side = a.bx + a.by >= 0 ? 1 : -1;
-    u.tumble = side * 3 * Math.PI * f;
+  const L = a.lean;
+  const len = Math.hypot(a.bx - a.ax, a.by - a.ay) || 1;
+  const dx = (a.bx - a.ax) / len;
+  const dy = (a.by - a.ay) / len;
+  if (L > 0 && f < L) {
+    const k = f / L;
+    u.x = a.ax;
+    u.y = a.ay;
+    if (!reduced) {
+      // Into the wind: lean back against it and squat, a coil before the shove lets go.
+      tiltToward(u, -dx, -dy, BRACE_TILT * ease(k));
+      u.squat = 1 - 0.14 * ease(k);
+    }
+    return;
   }
-  u.alpha = f < 0.8 ? 1 : 1 - (f - 0.8) / 0.2;
+  const g = L > 0 ? (f - L) / (1 - L) : f;
+  const k = reduced ? g : easeBack(g);
+  u.x = a.ax + (a.bx - a.ax) * k;
+  u.y = a.ay + (a.by - a.ay) * k;
+  if (L > 0 && !reduced) {
+    // Released: springs up and straightens over the first third of the slide.
+    const r = 1 - ease(Math.min(1, g * 3));
+    tiltToward(u, -dx, -dy, BRACE_TILT * r);
+    u.squat = 1 - 0.14 * r + 0.06 * Math.sin(Math.min(1, g * 3) * Math.PI);
+  }
+  if (f >= 1) {
+    u.pitch = 0;
+    u.tumble = 0;
+    u.squat = 1;
+  }
+}
+
+/**
+ * A falling unit `f` of the way along its fall (fall9, critic8 P1). It starts at the chasm's lip
+ * (the push step stopped it there) and tips over it along the shove (`bx, by`); then, down a hole
+ * in the board (`lean` 0), it drops into the dark, shrinking and darkening as it goes; off the
+ * board's edge (`lean` 1) it tumbles out and down to the sea, where fx splashes it.
+ */
+export function fallAt(
+  u: UnitView,
+  a: { ax: number; ay: number; bx: number; by: number; lean: number },
+  f: number,
+  reduced: boolean,
+): void {
+  const sea = a.lean > 0;
+  const lipX = a.ax - a.bx * LIP;
+  const lipY = a.ay - a.by * LIP;
+  if (reduced) {
+    // No tumble: it slides in from the lip and sinks away.
+    const k = ease(f);
+    u.x = lipX + a.bx * LIP * k;
+    u.y = lipY + a.by * LIP * k;
+    u.lift = (sea ? SEA_Y - 0.4 : HOLE_DROP) * f * f;
+    u.alpha = 1 - f;
+    if (f >= 1) u.gone = true;
+    return;
+  }
+  if (f < FALL_TIP) {
+    // Teeter and tip: its weight goes over the edge, a hair of a dip as the lip gives.
+    const k = f / FALL_TIP;
+    const e = k * k;
+    u.x = lipX + a.bx * 0.22 * e;
+    u.y = lipY + a.by * 0.22 * e;
+    u.lift = -0.05 * e;
+    tiltToward(u, a.bx, a.by, TIP_TILT * 0.55 * e);
+    u.alpha = 1;
+    u.scale = 1;
+    return;
+  }
+  const g = (f - FALL_TIP) / (1 - FALL_TIP);
+  if (sea) {
+    // Out over the edge and down to the sea, still turning over.
+    const out = 0.22 + (LIP - 0.22 + BLOWN_OUT) * g;
+    u.x = lipX + a.bx * out;
+    u.y = lipY + a.by * out;
+    u.lift = -0.05 + (SEA_Y - 0.35) * g * g;
+    tiltToward(u, a.bx, a.by, TIP_TILT * (0.55 + 1.6 * g));
+    u.alpha = g < 0.8 ? 1 : 1 - (g - 0.8) / 0.2;
+  } else {
+    // Down the hole: it drops (gravity), falls on over, shrinks and goes dark under the veils.
+    const out = 0.22 + 0.25 * ease(g);
+    u.x = lipX + a.bx * out;
+    u.y = lipY + a.by * out;
+    u.lift = -0.05 + HOLE_DROP * g * g;
+    tiltToward(u, a.bx, a.by, TIP_TILT * (0.55 + 0.45 * g));
+    u.scale = 1 - 0.45 * g;
+    u.alpha = 1 - g;
+  }
   if (f >= 1) {
     u.gone = true;
     u.tumble = 0;
+    u.pitch = 0;
+    u.scale = 1;
   }
 }
+
+/** fall9: how deep a unit falls down a hole in the board before it is gone, world units. */
+const HOLE_DROP = -1.5;
 
 /** How far a blown-off unit flies past the board's edge, tiles (feel7 C1). */
 export const BLOWN_OUT = 1.2;
