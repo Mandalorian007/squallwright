@@ -9,7 +9,9 @@
  * The first block is the UI's (and the old night board's) names, kept so the HUD lanes keep
  * compiling while they re-skin; the second is the bright twilight diorama.
  */
-export const PALETTE = {
+import { withLook } from './look';
+
+const BASE_PALETTE = {
   deepSea: '#0c1819',
   slate: '#283536',
   moss: '#56704f',
@@ -59,6 +61,9 @@ export const PALETTE = {
   panel: '#1f2a44',
   ink: '#141a2e',
 } as const;
+
+/** The palette in force: the base, or a dev look's overrides over it (`?look=`, game/look.ts). */
+export const PALETTE = withLook(BASE_PALETTE, 'palette');
 
 /** The three wright identity colours, by wright id. */
 export const WRIGHT_PALETTE = {
