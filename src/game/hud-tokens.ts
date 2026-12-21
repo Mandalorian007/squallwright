@@ -7,8 +7,8 @@
  * with a cool rim and a soft inner glow, bone words, and ONE warm lantern gold for the primary
  * action and the selection. Hero colours stay on the hero chips; threat red stays red.
  *
- * Contrast (WCAG, over the panel's darkest-light stop #24393f): text 12.1:1, soft 7.6:1,
- * gold 7.9:1; ink on gold 10.2:1 (hud-tokens.test.ts holds these).
+ * Contrast (WCAG, over the panel's lightest stop #24393f): text 10.3:1, soft 7.3:1, gold 6.7:1;
+ * ink on gold 10.1:1. hud-tokens.test.ts pins all of them at 4.5:1 or better.
  */
 export const HUD = {
   /** Slate glass, solid stops (a panel's top, middle and foot). */
