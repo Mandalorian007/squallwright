@@ -9,8 +9,9 @@
  *   - D-030c: the framing is fixed for the player turn: picking a wright, Move or an ability
  *     never re-zooms the board, and in landscape never pans it either (no tile slides under the
  *     finger before the confirm).
- *   - Rough5 (polish wave 5) drops the D-030c-2 portrait crop: every tile of every board is on
- *     screen in every orientation (the width sets the portrait tile), nothing under the HUD.
+ *   - Frame8: portrait crops the board's two side tips again (their centres stay on screen, so
+ *     every tile is tappable) for bigger tiles and taller units; landscape shows every sample
+ *     point of every tile. Nothing is ever under the HUD.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/board5/.
  */
@@ -77,6 +78,8 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
           const x = c.x + dx!;
           const y = c.y + dy!;
           if (x < -0.5 || x > innerWidth + 0.5 || y < 0 || y > innerHeight) {
+            // Frame8: the portrait crop may cut a side tip tile's sides, never its centre.
+            if (dx !== 0 && dy === 0 && innerHeight > innerWidth) continue;
             bad.push(`${t.x},${t.y} off screen`);
             break;
           }
@@ -90,21 +93,23 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
       }
       return { tw, th, bad, w: b.width, h: b.height, zoom: p.zoom() };
     },
-    // Rough5 (polish wave 5): no orientation crops any more; every sample must be on screen.
+    // Frame8: only portrait's side tips may lose their sides off screen (see above).
     [tiles, spread] as const,
   );
 }
 
 const VIEWPORTS = [
-  { name: '844x390', width: 844, height: 390, minW: 71, minH: 35.5 },
-  { name: '667x375', width: 667, height: 375, minW: 55, minH: 38.5 },
-  { name: '932x430', width: 932, height: 430, minW: 79, minH: 39.5 },
-  // Portrait, rough5 (polish wave 5): the whole board on screen (critic4 read board3's cropped
-  // side tips as a clipped board), so the width sets the tile: 43.5 px at 360, 47.3 at 390,
-  // 52.3 at 430, and the pitch turns the spare height into taller tiles.
-  { name: '390x844', width: 390, height: 844, minW: 47, minH: 43.5 },
-  { name: '360x780', width: 360, height: 780, minW: 43, minH: 40 },
-  { name: '430x932', width: 430, height: 932, minW: 52, minH: 48 },
+  // Frame8: landscape keeps the island's whole cliff on screen above the bottom edge (the
+  // board used to run off it), which costs about a tenth of the tile: 64.1 at 844×390.
+  { name: '844x390', width: 844, height: 390, minW: 63.5, minH: 32 },
+  { name: '667x375', width: 667, height: 375, minW: 55.5, minH: 32.5 },
+  { name: '932x430', width: 932, height: 430, minW: 70.5, minH: 35.5 },
+  // Portrait, frame8: a 58° pitch (was 68°) stands the units ~1.4× taller per tile, and the side
+  // tips are cropped to their centres so the tile grows: 48.0 px at 360, 52.3 at 390, 56 at 430
+  // (the crop's cap). The board sits on the caption bar.
+  { name: '390x844', width: 390, height: 844, minW: 52, minH: 44 },
+  { name: '360x780', width: 360, height: 780, minW: 47.5, minH: 40.5 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 47 },
 ] as const;
 
 for (const vp of VIEWPORTS) {
@@ -233,7 +238,7 @@ for (const vp of VIEWPORTS) {
       const f0 = await frame();
       expect(f0[0]).toBe(1);
       // Landscape: not a px of movement. Portrait: the same zoom, and at most a sideways slide of
-      // the whole board (rough5: the board fits whole, so in practice none).
+      // the whole board (frame8: the crop pans a few px at most, both tip centres stay on screen).
       const portrait = vp.height > vp.width;
       const same = (f: number[]): void => {
         if (!portrait) {
@@ -252,7 +257,7 @@ for (const vp of VIEWPORTS) {
       console.log(
         `[board5] ${vp.name}: 8×8 turn frame tile ${whole.tw.toFixed(1)} x ${whole.th.toFixed(1)}`,
       );
-      // The whole board is on screen and clear of the HUD: never clipped.
+      // The whole board is on screen (portrait: bar the side tips' outer halves) and clear of the HUD.
       expect(whole.bad).toEqual([]);
 
       const wren = await page.evaluate(() => {

@@ -1,7 +1,8 @@
 /**
  * D-031: a side corner tile half off the screen that holds something (a lit move tile once a hero
- * is picked) gets a small chevron on that screen edge. Rough5 (polish wave 5): no orientation
- * crops now, so the corner she can reach is on screen and no chevron shows.
+ * is picked) gets a small chevron on that screen edge. Frame8 brings the portrait crop back at
+ * 12 px (rough5 had dropped it): the corner she can reach keeps its centre on screen, so it is
+ * tappable, and its cut side earns the chevron. Landscape shows the whole board: no chevron.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -41,8 +42,10 @@ const tick = (page: Page) => page.waitForTimeout(250);
 test.describe('edge chevron, phone portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  // Rough5: the whole board fits, so her corner move is on screen at rest and after the pick.
-  test('the corner she can reach is on screen, so no chevron shows', async ({ page }) => {
+  // Frame8: her corner move keeps its centre on screen, and the chevron marks its cut side.
+  test('the corner she can reach is tappable, and a chevron marks its cut side', async ({
+    page,
+  }) => {
     await ready(page);
     // Pick Hesper: the corner (0,7) is one of her lit move tiles.
     const h = await hesper(page);
@@ -50,8 +53,14 @@ test.describe('edge chevron, phone portrait', () => {
     await tick(page);
     await tick(page);
     const corner = await at(page, 0, 7);
-    expect(corner.x).toBeGreaterThan(20);
-    await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(0);
+    const next = await at(page, 1, 7);
+    const half = Math.abs(next.x - corner.x);
+    expect(corner.x).toBeGreaterThanOrEqual(1.5);
+    // The hint's own rule (overhang): more than a quarter of the half-width off the edge.
+    const cut = corner.x - half < -half * 0.25;
+    await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(
+      cut ? 1 : 0,
+    );
     await shot(page, 'edge-hint/portrait-pick');
   });
 });
