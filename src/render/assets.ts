@@ -53,6 +53,8 @@ export interface Assets {
   arrow: Mesh;
   /** A flat ring on y = 0, radius 0.36 (spawn marks). */
   ring: Mesh;
+  /** A thinner flat ring, radius 0.36 (rain ripples on a wet band; not a pick or a target). */
+  ripple: Mesh;
   /** A flat X on y = 0 spanning 1×1 (kill marks). */
   cross: Mesh;
   /** A flat burst (eight spikes) on y = 0 spanning 1×1 (bump marks). */
@@ -267,6 +269,10 @@ export function createAssets(renderer: Renderer): Assets {
     torus({ radius: 0.34, tube: 0.045, segments: [6, 28] }),
     [1, 0, 0, 0, 0, 0.35, 0, 0.016, 0, 0, 1, 0],
   );
+  const rippleG = transformGeometry(
+    torus({ radius: 0.36, tube: 0.026, segments: [4, 24] }),
+    [1, 0, 0, 0, 0, 0.35, 0, 0.01, 0, 0, 1, 0],
+  );
   const crossG = mergeGeometry(
     stroke(0, 0, 0.95, 0.14, Math.PI / 4),
     stroke(0, 0, 0.95, 0.14, -Math.PI / 4),
@@ -387,6 +393,7 @@ export function createAssets(renderer: Renderer): Assets {
     brackets: mk(mergeGeometry(...bracketParts), 'board-brackets'),
     arrow: mk(arrowG, 'board-arrow'),
     ring: mk(ringG, 'board-ring'),
+    ripple: mk(rippleG, 'board-ripple'),
     cross: mk(crossG, 'board-cross'),
     burst: mk(mergeGeometry(...burstParts), 'board-burst'),
     hatch: mk(mergeGeometry(...hatchParts), 'board-hatch'),
@@ -430,6 +437,7 @@ export function createAssets(renderer: Renderer): Assets {
         assets.flake,
         assets.bolt,
         assets.link,
+        assets.ripple,
         assets.drops,
         ...assets.badges,
         ...assets.badgeEdges,

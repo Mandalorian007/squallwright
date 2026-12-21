@@ -33,6 +33,8 @@ import {
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
 import type { BoardBadge } from './overlays-dom';
+import { BOSS_KINDS } from './units/kinds';
+import { KEYLINE_HEX } from './units/xray';
 
 /**
  * Albedo kept by a self-lit mark: almost none, so a lamp beside it can't light it past white (a
@@ -169,13 +171,30 @@ const C = {
   link: lin(HEX.signal, 0.7, 0.75),
   /** A spawn mark's ground stain. */
   spawnFill: lin(HEX.signal, 0.16),
-  /** Rain: tide streaks and drops, unlit (wet, not cold, not wind). */
-  // Lifted 2x (was 3.2 at 0.75): the band read as pale filled diamonds, near white (critic3).
-  rain: lin(HEX.tide, 0.6, 2),
+  /**
+   * board8 (critic: the wind band's white bars read as picket fences, rain's were near
+   * invisible): the weather band is a soft wash plus the weather's own moving sign, all matte at
+   * one level, so it reads as "the weather falls here" and never as geometry, a threat or a
+   * target. The wash: one alpha for every weather; the hue says which.
+   */
+  rainWash: matte('#6fb6cf', 0.13, 0.5),
+  galeWash: matte(HEX.gale, 0.13, 0.42),
+  frostWash: matte(HEX.rime, 0.13, 0.5),
+  /** The signs over the wash: ripples, wind streaks and arrows, flakes. One alpha, matte. */
+  rainSign: matte('#a9dcec', 0.75, 0.62),
+  galeSign: matte(HEX.gale, 0.75, 0.62),
+  frostSign: matte(HEX.rime, 0.75, 0.66),
   drops: lin(HEX.whitewash, 0.5),
-  /** Frost: rime, stronger than a frost tile's fill so the band reads cold at a glance. */
-  frost: lin(HEX.rime, 0.42),
 };
+/**
+ * board8 (critic: the Drowned were dark brown on dark green, only the eyes popped): a dark base
+ * plate under each standing Drowned, ringed in its keyline's cool tone, so its footprint reads
+ * at 20-45 px the way a wright's ready ring does. Matte; a boss keeps its violet ring instead.
+ */
+const PLATE = lin(HEX.outline, 0.55);
+const PLATE_RING = matte(KEYLINE_HEX, 0.5, 0.5);
+/** board8: the band's marks on a tile a unit stands on: kept, but well under the unit. */
+const BAND_OCCUPIED = 0.3;
 
 /**
  * D-032 ready glow: a soft ring in each wright's hero colour (vision "Loud hero colours"),
@@ -484,6 +503,7 @@ export class Overlays {
     d.dim = this.previewWins ? Overlays.VANISH_DIM : 1;
     this.spawns(d, time);
     d.dim = 1;
+    this.plates(d);
     this.intents(d, time, pulse);
     this.readyRings(d, time);
     this.selection(d);
@@ -612,10 +632,12 @@ export class Overlays {
     d.mesh(this.a.brackets, this.a.mark, cx, y, cz, s, 1, s, 0, cc, 1, 0, false);
   }
 
-  // ── The Almanac's weather band: striped rows or columns ("the striped line"), each kind
-  //    its own stripes and its own sign (critic2 C12): rain is wet tide streaks with falling
-  //    drops, frost is rime stripes with flakes, gust is pale stripes with sliding arrows. A
-  //    squall marks its tiles with a charge bolt, the lightning it will be.
+  // ── The Almanac's weather band ("the stripes"): each kind a soft wash in its own hue and its
+  //    own moving sign over it (critic2 C12; board8: the old hatch bars read as fences and
+  //    walls, and rain's were near invisible). Rain: ripples rings and falling drops; gust:
+  //    streaks and an arrow sliding along the push; frost: a rime flake. All matte at one level,
+  //    under the threats (signal) and the targets (hero gold). A squall marks its tiles with a
+  //    charge bolt, the lightning it will be.
   private band(d: Drawer, time: number): void {
     const card: AlmanacCard | null = this.model.card;
     if (!card) return;
@@ -637,71 +659,127 @@ export class Overlays {
       return;
     }
     if (card.kind !== 'rain' && card.kind !== 'gust' && card.kind !== 'frost') return;
-    const c = card.kind === 'frost' ? C.frost : card.kind === 'rain' ? C.rain : C.gale;
-    const glow = card.kind === 'frost' ? 0.35 : 0;
-    const fall = this.motion > 0 ? (time * 0.9) % 1 : 0.5;
+    const kind = card.kind;
+    const wash = kind === 'frost' ? C.frostWash : kind === 'rain' ? C.rainWash : C.galeWash;
+    const sign = kind === 'frost' ? C.frostSign : kind === 'rain' ? C.rainSign : C.galeSign;
+    const moving = this.motion > 0;
+    const fall = moving ? (time * 0.9) % 1 : 0.5;
+    // Gust: the push in world xz, its turn for a flat mark, and the across axis.
+    const dir = kind === 'gust' ? card.dir : undefined;
+    const dx = dir ? DIR_X[dir] : 0;
+    const dy = dir ? DIR_Y[dir] : 0;
+    const rot = Math.atan2(-dy, dx);
     for (let b = 0; b < card.bands.length; b++) {
       const idx = card.bands[b]!;
       const n = card.axis === 'row' ? m.w : m.h;
       for (let i = 0; i < n; i++) {
         const x = card.axis === 'row' ? i : idx;
         const y = card.axis === 'row' ? idx : i;
-        // Polish5 (critic5 #6): a chasm is open sea on screen (the terrain draws no tile there),
-        // so the band skips it rather than hang its stripes over empty water off the board.
+        // Polish5 (critic5 #6): a chasm is a hole (the terrain draws a void there), so the band
+        // skips it rather than hang its marks over nothing.
         const t = m.tile(x, y);
         if (!t || t.kind === 'chasm') continue;
-        // Critic5 #12: a unit stands clear of its band. Its tile's stripes go faint and lose
-        // their glow (white bars hid a beetle), and the flake keeps off it.
+        // Critic5 #12: a unit stands clear of its band. Its tile's marks go faint (white bars hid
+        // a beetle), and the sign keeps off it.
         const on = m.unitAt(x, y);
         const occupied = !!on && !on.gone;
         const keep = d.dim;
-        if (occupied) d.dim = keep * 0.22;
-        this.flat(d, 'hatch', x, y, c, occupied ? 0 : glow, 1, 0.002);
-        d.dim = keep;
+        if (occupied) d.dim = keep * BAND_OCCUPIED;
+        this.flat(d, 'quad', x, y, wash, 0, 0.86, 0.001);
         const wx = this.space.wx(x);
         const wz = this.space.wz(y);
-        const top = this.topAt(x, y);
-        if (card.kind === 'rain') {
-          // Drops fall through a short column over the tile and fade as they land.
+        const top = this.markTop(x, y) + ABOVE;
+        if (kind === 'rain') {
+          // Two small ripples spread and fade at different spots on the wet tile, never
+          // concentric (concentric rings are the threat's target glyph); drops fall over it.
           const k = (fall + i * 0.37) % 1;
+          const s = 0.22 + 0.32 * k;
+          const o = (i % 2 === 0 ? 1 : -1) * 0.17;
           d.mesh(
-            a.drops,
+            a.ripple,
             a.mark,
-            wx,
-            top + 0.75 - k * 0.5,
-            wz,
-            0.8,
-            0.8,
-            0.8,
-            YAW,
-            C.drops,
-            1 - k * 0.7,
+            wx + o,
+            top + 0.004,
+            wz - o * 0.6,
+            s,
+            1,
+            s,
+            0,
+            sign,
+            1 - k,
             0,
             false,
           );
-        } else if (card.kind === 'frost' && i % 2 === 0 && !occupied) {
-          this.flat(d, 'flake', x, y, C.rime, GLOW.rime * 0.5, 0.8, 0.012, YAW);
-        } else if (card.kind === 'gust' && card.dir && i % 2 === 1) {
-          const dx = DIR_X[card.dir];
-          const dy = DIR_Y[card.dir];
-          const slide = this.motion > 0 ? ((time * 0.8) % 1) * 0.4 - 0.2 : 0;
-          const rot = Math.atan2(-dy, dx);
+          const k2 = (k + 0.5) % 1;
+          const s2 = 0.22 + 0.32 * k2;
           d.mesh(
-            a.arrow,
+            a.ripple,
             a.mark,
-            wx + dx * slide,
-            top + 0.05,
-            wz + dy * slide,
-            0.5,
+            wx - o,
+            top + 0.005,
+            wz + o,
+            s2,
             1,
-            0.5,
-            rot,
-            C.gale,
-            1,
-            0, // matte (glyph9): it glowed at 0.1, and in this engine every emissive blooms
+            s2,
+            0,
+            sign,
+            1 - k2,
+            0,
             false,
           );
+          if (!occupied) {
+            const kd = (fall + i * 0.37 + 0.2) % 1;
+            d.mesh(
+              a.drops,
+              a.mark,
+              wx,
+              this.topAt(x, y) + 0.75 - kd * 0.5,
+              wz,
+              0.8,
+              0.8,
+              0.8,
+              YAW,
+              C.drops,
+              1 - kd * 0.7,
+              0,
+              false,
+            );
+          }
+        } else if (kind === 'frost') {
+          if (!occupied) this.flat(d, 'flake', x, y, sign, 0, 0.62, 0.008, YAW);
+        } else if (dir) {
+          // Two soft streaks either side of the tile's middle and an arrow down it, sliding with
+          // the wind and fading in and out, out of step from tile to tile.
+          for (let s = 0; s < 3; s++) {
+            const ph = moving ? (time * (s === 1 ? 0.8 : 1.15) + i * 0.29 + s * 0.41) % 1 : 0.5;
+            const along = ph * 0.56 - 0.28;
+            const fade = Math.sin(ph * Math.PI);
+            const off = (s - 1) * 0.25;
+            const px = wx + dx * along - dy * off;
+            const pz = wz + dy * along + dx * off;
+            if (s === 1) {
+              if (occupied) continue;
+              d.mesh(
+                a.arrow,
+                a.mark,
+                px,
+                top + 0.006,
+                pz,
+                0.38,
+                1,
+                0.42,
+                rot,
+                sign,
+                fade,
+                0,
+                false,
+              );
+            } else {
+              d.mesh(a.quad, a.mark, px, top + 0.005, pz, 0.4, 1, 0.045, rot, sign, fade, 0, false);
+            }
+          }
         }
+        d.dim = keep;
       }
     }
   }
@@ -913,6 +991,28 @@ export class Overlays {
       }
     }
     for (const b of this.outcomes) out.push(b);
+  }
+
+  /** board8: a dark plate and a cool ring under each standing Drowned (not a boss). */
+  private plates(d: Drawer): void {
+    const units = this.model.units;
+    const a = this.a;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i]!;
+      if (u.gone || u.side !== 'drowned' || u.size > 1) continue;
+      if ((BOSS_KINDS as readonly string[]).includes(u.def)) continue;
+      if (u.lift < -0.1 || u.alpha < 0.05) continue;
+      const x = Math.round(u.x);
+      const y = Math.round(u.y);
+      if (!this.model.tile(x, y)) continue;
+      const k = u.alpha;
+      const wx = this.space.wx(u.x);
+      const wz = this.space.wz(u.y);
+      const top = this.markTop(x, y) + ABOVE + 0.004;
+      // A cool rim disc with the dark plate over it: one batch, no ring (rings are picks).
+      d.mesh(a.ball, a.mark, wx, top, wz, 0.84, 0.012, 0.84, 0, PLATE_RING, k, 0, false);
+      d.mesh(a.ball, a.mark, wx, top + 0.003, wz, 0.74, 0.012, 0.74, 0, PLATE, k, 0, false);
+    }
   }
 
   /**

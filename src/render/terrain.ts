@@ -41,6 +41,8 @@ import { TERRAIN_FADE } from './occlusion';
 /** The column bottoms sink into the sea. */
 const BASE_Y = SEA_Y + 0.25;
 const SIZE = 1 - GAP;
+/** A chasm's lip (board8): how far the pale band reaches in from the edge of its rim tiles. */
+const LIP = 0.07;
 /** Houses get a lamp each, up to this many (fx keeps the rest of the 16 point lights). */
 export const MAX_LAMPS = 8;
 /**
@@ -72,6 +74,14 @@ const T = {
   /** The backdrop's vertex colours carry the gradient; the tint only scales it. */
   sea: [LOOK.sky.lit, LOOK.sky.lit, LOOK.sky.lit, 1],
   sparkle: lin('#ffffff', 0.9),
+  /**
+   * board8 (critic: chasms read as dark-teal water): a chasm is a void. Its floor is near black,
+   * two dark veils inside the hole fade its walls into the dark, and a pale stone lip edges
+   * every land tile on its rim, so it reads as a drop, never as water.
+   */
+  void: lin('#020304', 1, 0.6),
+  veil: lin('#010203', 0.5),
+  lip: mixLin(PALETTE.stone, '#f4efe2', 0.35, 0.95),
 };
 
 /** The backdrop is mostly self-lit paint (its sky must not depend on the key). */
@@ -320,6 +330,45 @@ export class Terrain {
   }
 
   /**
+   * A chasm (board8): a black floor where the columns meet the sea, two dark veils down the
+   * hole so its walls fade into the dark, and a pale lip on each land neighbour's edge. A unit
+   * that falls is lost in the dark under the veils. No shadow casting, no new materials.
+   */
+  private chasm(d: Drawer, x: number, y: number, wx: number, wz: number): void {
+    const a = this.a;
+    d.mesh(a.cube, a.solid, wx, BASE_Y, wz, 1, 0.04, 1, 0, T.void, 1, 0, false);
+    d.mesh(a.quad, a.mark, wx, LAND_Y - 0.3, wz, 1, 1, 1, 0, T.veil, 0.55, 0, false);
+    d.mesh(a.quad, a.mark, wx, LAND_Y - 0.7, wz, 1, 1, 1, 0, T.veil, 1.4, 0, false);
+    const m = this.model;
+    for (let k = 0; k < 4; k++) {
+      const nx = x + (k === 0 ? 1 : k === 1 ? -1 : 0);
+      const ny = y + (k === 2 ? 1 : k === 3 ? -1 : 0);
+      if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h) continue;
+      const n = m.tiles[ny * m.w + nx]!;
+      if (n.kind === 'chasm' || n.kind === 'water') continue;
+      // The lip: a thin pale band on the neighbour's top, along the shared edge.
+      const top = n.kind === 'ice' ? ICE_Y : LAND_Y;
+      const e = 0.5 - GAP / 2 - LIP / 2;
+      const along = k < 2;
+      d.mesh(
+        a.cube,
+        a.solid,
+        wx + (k === 0 ? 1 - e : k === 1 ? -(1 - e) : 0) * (along ? 1 : 0),
+        top + 0.004,
+        wz + (k === 2 ? 1 - e : k === 3 ? -(1 - e) : 0) * (along ? 0 : 1),
+        along ? LIP : SIZE,
+        0.012,
+        along ? SIZE : LIP,
+        0,
+        T.lip,
+        1,
+        0,
+        false,
+      );
+    }
+  }
+
+  /**
    * Draw the island. `see` 0..1 fades houses and hills (see-through); `time` drives the water.
    * Lamps are written into `this.lamps` (the caller hands them to frame.lights).
    */
@@ -473,6 +522,9 @@ export class Terrain {
           }
           case 'house':
             this.house(d, x, y, wx, wz, tile.hits, tile.shake, time, tsee, see > 0.001);
+            break;
+          case 'chasm':
+            this.chasm(d, x, y, wx, wz);
             break;
           default:
             break;
