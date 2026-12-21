@@ -3,15 +3,20 @@
  * (render spike gotcha 1). Each arc is a jagged polyline of thin glowing boxes, re-jagged every
  * 50 ms, bright for a beat and then dying back. A "pull" arc slides its tail into its head: a
  * Siphon drinking the chain. Fixed pool, no allocation per frame.
+ *
+ * Each arc asks the flash governor (flash.ts) for its strength when it is added: a chain beat
+ * inside the gap after another flash burns held (WCAG 2.3.1), and a squall mark's crackle is
+ * ambient (always held: it never takes a flash of its own).
  */
 import { C } from './color';
 import type { Batch } from './draw';
+import type { Flash } from './flash';
 import { Jitter } from './jitter';
 
 const MAX = 32;
 const SEGS = 7;
-/** Floats per arc: a, b, age, life, delay, flags, rejag timer, then the interior jitter. */
-const HEAD = 11;
+/** Floats per arc: a, b, age, life, delay, flags, rejag timer, gain, then the interior jitter. */
+const HEAD = 12;
 const STRIDE = HEAD + (SEGS - 1) * 3;
 const REJAG = 0.05;
 /** Emissive of a live arc: far over the bloom threshold (charge is one of the three lights). */
@@ -26,6 +31,11 @@ export class Arcs {
   private readonly jit = new Jitter(91);
   /** The arcs' combined light this frame: a weighted centre and a strength (0 = none). */
   readonly light = { x: 0, y: 0, z: 0, strength: 0 };
+  private readonly gov: Flash | null;
+
+  constructor(gov: Flash | null = null) {
+    this.gov = gov;
+  }
 
   get count(): number {
     return this.n;
@@ -39,7 +49,7 @@ export class Arcs {
     bx: number,
     by: number,
     bz: number,
-    opts: { life?: number; delay?: number; jump?: boolean; pull?: boolean } = {},
+    opts: { life?: number; delay?: number; jump?: boolean; pull?: boolean; ambient?: boolean } = {},
   ): void {
     if (this.n >= MAX) this.remove(0);
     const o = this.n * STRIDE;
@@ -55,6 +65,7 @@ export class Arcs {
     d[o + 8] = opts.delay ?? 0;
     d[o + 9] = (opts.jump ? FLAG_JUMP : 0) | (opts.pull ? FLAG_PULL : 0);
     d[o + 10] = 0;
+    d[o + 11] = this.gov ? this.gov.claim(opts.ambient) : 1;
     this.rejag(o);
     this.n++;
   }
@@ -100,6 +111,7 @@ export class Arcs {
     let ly = 0;
     let lz = 0;
     let lw = 0;
+    let gmax = 0;
     let i = 0;
     while (i < this.n) {
       const o = i * STRIDE;
@@ -120,11 +132,12 @@ export class Arcs {
         this.rejag(o);
         d[o + 10] = REJAG;
       }
-      const w = Arcs.glow(age, d[o + 7]!);
+      const w = Arcs.glow(age, d[o + 7]!) * d[o + 11]!;
       lx += ((d[o]! + d[o + 3]!) / 2) * w;
       ly += ((d[o + 1]! + d[o + 4]!) / 2) * w;
       lz += ((d[o + 2]! + d[o + 5]!) / 2) * w;
       lw += w;
+      if (w > 0 && d[o + 11]! > gmax) gmax = d[o + 11]!;
       i++;
     }
     const L = this.light;
@@ -133,7 +146,9 @@ export class Arcs {
       L.y = ly / lw;
       L.z = lz / lw;
     }
-    L.strength = Math.min(1.6, lw);
+    // Held arcs never sum back up to a fresh flash's light: the cap follows the strongest
+    // live arc's governor gain.
+    L.strength = Math.min(1.6 * gmax, lw);
   }
 
   render(glow: Batch): void {
@@ -165,9 +180,11 @@ export class Arcs {
       let px = ax;
       let py = ay;
       let pz = az;
-      v[10] = HOT * w;
+      // The governor's gain (flash.ts): a held arc is a thin line with no bloom.
+      const g = d[o + 11]!;
+      v[10] = HOT * w * g;
       // vfx7: ≥ 4 px on a phone while it is hot (was ~1.5 px).
-      v[11] = 0.05 + 0.07 * w;
+      v[11] = 0.05 + 0.07 * w * g;
       for (let s = 1; s <= SEGS; s++) {
         const t = s / SEGS;
         let x = ax + (bx - ax) * t;

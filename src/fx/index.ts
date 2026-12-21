@@ -106,7 +106,8 @@ export function createFxLayer(
   // C11 types `render.core` as the stack Scene; the drawables need the renderer's RenderCore.
   const core = retainedCore(renderer);
   const space = new BoardSpace(render as unknown as BoardHeights);
-  // One governor for all sky light (WCAG 2.3.1): bolts, the Engine and sheet lightning.
+  // One governor for every light transient (WCAG 2.3.1, flash.ts): the sky's wash (bolts, the
+  // Engine, sheet lightning) and every local one (a Bolt's bloom, chain arcs, contact bursts).
   const sky = new Flash();
   const storm = new Storm(core, renderer, sky);
   const bolts = new Bolts(core, sky);
@@ -124,7 +125,8 @@ export function createFxLayer(
   };
   motion();
   const offMotion = onReducedMotion(motion);
-  const arcs = new Arcs();
+  // Arcs ask the same governor for their strength (a chain beat inside the gap burns held).
+  const arcs = new Arcs(sky);
   const mix = new LightMix();
   const particles = new Particles(1200);
   const spec = particles.spec;
@@ -217,7 +219,8 @@ export function createFxLayer(
   const pushFx = new Map<string, number>();
   /** fx8: when each shattered unit's blow lands this group, seconds (its ice breaks then). */
   const shatterLand = new Map<string, number>();
-  const crackleOpts = { life: 0.14 };
+  // A squall mark's crackle is ambient: always held by the governor, never a flash of its own.
+  const crackleOpts = { life: 0.14, ambient: true };
   const crackle = {
     arc(ax: number, ay: number, az: number, bx: number, by: number, bz: number, life: number) {
       crackleOpts.life = life;
@@ -233,13 +236,17 @@ export function createFxLayer(
 
   // ── emitters (allocation-free: they fill the pool's spec) ──────────────────────────────────
 
-  function sparks(x: number, y: number, z: number, count: number, speed = 3, up = 2): void {
-    for (let i = 0; i < n(count, 3); i++) {
+  /**
+   * `k`: the flash governor's strength for this burst (1, or `FLASH_HELD` inside the gap: a
+   * third of the sparks, barely glowing, so they add no fresh flash).
+   */
+  function sparks(x: number, y: number, z: number, count: number, speed = 3, up = 2, k = 1): void {
+    for (let i = 0; i < n(k < 1 ? count / 3 : count, 3); i++) {
       spec.reset().at(x, y, z);
       spec.vel(jit.signed(speed), jit.range(0.3, 1) * up + 0.5, jit.signed(speed));
       spec.color(C.charge);
       spec.glow = true;
-      spec.e = jit.range(3, 6);
+      spec.e = jit.range(3, 6) * k;
       spec.life = jit.range(0.18, 0.42);
       spec.size = 0.03;
       spec.size1 = 0.01;
@@ -384,10 +391,10 @@ export function createFxLayer(
       heroBolt(c, top, x, z, big);
       return;
     }
-    bolts.strike(x, top, z);
+    const k = bolts.strike(x, top, z);
     at(0.07, () => {
-      sparks(x, top + 0.05, z, 18, 2.6, 2.6);
-      ring(x, top, z, 0.5, C.charge, 0.6);
+      sparks(x, top + 0.05, z, 18, 2.6, 2.6, k);
+      ring(x, top, z, 0.5, C.charge, 0.6 * k);
     });
     if (source === 'squall') overlays.markStruck(c.x, c.y);
     if (source === 'engine' && from) {
@@ -406,24 +413,34 @@ export function createFxLayer(
    */
   function heroBolt(c: Coord, top: number, x: number, z: number, big: boolean): void {
     const fy = floor(c);
-    bolts.strike(x, top, z, big);
+    // The contact burns as bright as the governor let the bolt (WCAG 2.3.1): full on a fresh
+    // flash; held when it lands inside the gap after another (no star: the star is the flash).
+    const k = bolts.strike(x, top, z, big);
     at(0.06, () => {
-      if (!still) marks.add(MK.star, x, top + 0.05, z, C.wren, 0.16, { size: 0.8 });
-      marks.add(MK.ring, x, fy + 0.03, z, C.wren, 0.32, { size: 0.25, size2: 1.1 });
+      if (!still && k === 1) marks.add(MK.star, x, top + 0.05, z, C.wren, 0.16, { size: 0.8 });
+      marks.add(MK.ring, x, fy + 0.03, z, C.wren, 0.32, { size: 0.25, size2: 1.1, alpha: k });
       marks.add(MK.scorch, x, fy, z, C.char, 1.6, { size: 0.85 });
-      heroSparks(x, top + 0.05, z, 24, 3.4, C.wren);
+      heroSparks(x, top + 0.05, z, 24, 3.4, C.wren, k);
     });
     at(0.16, () => smoke(x, fy + 0.3, z, 4));
   }
 
-  /** Bigger sparks than `sparks` (a phone reads 2–3 px, not 1): gold-white, hot. */
-  function heroSparks(x: number, y: number, z: number, count: number, speed: number, c: Rgb): void {
-    for (let i = 0; i < n(count, 4); i++) {
+  /** Bigger sparks than `sparks` (a phone reads 2–3 px, not 1): gold-white, hot. `k` as `sparks`. */
+  function heroSparks(
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    speed: number,
+    c: Rgb,
+    k = 1,
+  ): void {
+    for (let i = 0; i < n(k < 1 ? count / 3 : count, 4); i++) {
       spec.reset().at(x, y, z);
       spec.vel(jit.signed(speed), jit.range(0.4, 1) * speed * 0.8 + 0.5, jit.signed(speed));
       spec.color(i % 3 === 0 ? C.charge : c);
       spec.glow = true;
-      spec.e = jit.range(4, 7);
+      spec.e = jit.range(4, 7) * k;
       spec.life = jit.range(0.22, 0.45);
       spec.size = 0.065;
       spec.size1 = 0.015;
@@ -455,10 +472,12 @@ export function createFxLayer(
     const bx = wx(e.to.x);
     const bz = wz(e.to.y);
     arcs.add(ax, ay, az, bx, by, bz, { jump: e.jump });
+    // The link's contact burns with its arc: full in a fresh beat, held inside the gap.
+    const k = sky.claim();
     chainFrom.set(e.to.y * 64 + e.to.x, e.from);
     at(0.04, () => {
-      if (!still) marks.add(MK.star, bx, by - 0.05, bz, C.wren, 0.14, { size: 0.45 });
-      heroSparks(bx, by - 0.08, bz, 10, 2.2, C.wren);
+      if (!still && k === 1) marks.add(MK.star, bx, by - 0.05, bz, C.wren, 0.14, { size: 0.45 });
+      heroSparks(bx, by - 0.08, bz, 10, 2.2, C.wren, k);
     });
     // The Arc upgrade: the leap over the gap leaves sparks hanging in the air where it rose.
     if (e.jump) {
@@ -470,7 +489,7 @@ export function createFxLayer(
         spec.vel(jit.signed(0.3), jit.range(-0.2, 0.2), jit.signed(0.3));
         spec.color(i % 2 ? C.charge : C.wren);
         spec.glow = true;
-        spec.e = 5;
+        spec.e = 5 * k;
         spec.life = jit.range(0.5, 0.8);
         spec.size = 0.06;
         spec.size1 = 0.02;
@@ -501,6 +520,7 @@ export function createFxLayer(
         delay: i * 0.05,
       });
     }
+    const k = sky.claim();
     for (let i = 0; i < n(14, 5); i++) {
       const a = jit.next() * Math.PI * 2;
       const r = jit.range(0.6, 0.9);
@@ -508,7 +528,7 @@ export function createFxLayer(
       spec.vel(-Math.cos(a) * r * 2.6, 0, -Math.sin(a) * r * 2.6);
       spec.color(C.charge);
       spec.glow = true;
-      spec.e = 4;
+      spec.e = 4 * k;
       spec.life = 0.36;
       spec.size = 0.035;
       spec.size1 = 0.01;
@@ -1142,8 +1162,8 @@ export function createFxLayer(
       const [ox, oy] = corners[i]!;
       // FLASH_GAP apart, so each corner's bolt is a flash of its own, never a fourth a second.
       at(i * (FLASH_GAP + 0.02), () => {
-        bolts.strike(wx(bx + ox), fy, wz(by + oy));
-        sparks(wx(bx + ox), fy + 0.1, wz(by + oy), 14, 2.6, 2.4);
+        const k = bolts.strike(wx(bx + ox), fy, wz(by + oy));
+        sparks(wx(bx + ox), fy + 0.1, wz(by + oy), 14, 2.6, 2.4, k);
       });
     }
     // With the last corner's bolt, so the sheet extends that flash rather than start another.

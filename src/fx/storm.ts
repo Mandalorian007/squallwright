@@ -227,9 +227,12 @@ export class Storm {
     this.hush = 1;
   }
 
-  /** Strike out at sea now (bossPhase, debug): one governed flash, no double pulse. */
-  sheetNow(peak = 0.4): void {
-    this.sky.trigger(peak * this.sheetScale, 0.4);
+  /**
+   * Strike out at sea now (bossPhase, debug): one governed flash, no double pulse. `ambient`:
+   * the sky's own far-off flicker, which yields to a blow that lands inside its gap (flash.ts).
+   */
+  sheetNow(peak = 0.4, ambient = false): void {
+    this.sky.trigger(peak * this.sheetScale, 0.4, ambient);
   }
 
   /** Write the board's tile tops into the occlusion map, so rain stops on blocks. */
@@ -295,6 +298,7 @@ export class Storm {
       if (sky.gap > 0)
         this.sheetNow(
           this.kind === 'squall' ? this.jit.range(0.3, 0.5) : this.jit.range(0.12, 0.3),
+          true,
         );
     }
   }
