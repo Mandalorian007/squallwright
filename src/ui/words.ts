@@ -798,7 +798,7 @@ export function resultWords(
     if (reason === 'engineBroken')
       return { title: 'You broke the Engine!', note: 'The storm is over.' };
     if (reason === 'shoreCleared')
-      return { title: 'Shore cleared!', note: 'Every Drowned is sunk. Nice work.' };
+      return { title: 'Shore cleared!', note: 'Every Drowned is beaten. Nice work.' };
     return { title: 'You held on!', note: 'The tide goes out. For now.' };
   }
   // A loss never blames (D-032): "So close!" only for a real near miss (refine3 #10, critic2:
@@ -948,7 +948,7 @@ export function resultPanel(
       label: 'Hearts left',
       value: `${left} / ${max}`,
     },
-    { label: 'Drowned sunk', value: String(b.stats.kills) },
+    { label: 'Drowned beaten', value: String(b.stats.kills) },
   ];
   const down = b.stats.wrightsDown;
   if (down > 0) {

@@ -23,8 +23,12 @@ export const WINDUP: Record<AbilityId, number> = {
  * one beat each (telegraph + impact + a short gap, about 0.3 s at 1× after the Drowned pace);
  * the shake and the glass mark run on under the next beat. The board (render/playback) and the
  * HUD (ui/hud `HOUSE_S`) wait the same; durations.test.ts keeps them equal.
+ * beat9 (owner feedback "combat feel seems off", critic8 P1 "the enemy turn reads as a 1 s blur"):
+ * readability over speed. 0.42 → 0.55 queue s; with the 90 ms hit-stop that is about 0.43 s a
+ * house hit at the Drowned pace (1.5×), so the wind-up, the jolt and the big red "-1" each read;
+ * a typical turn stays ≤ ~2.2 s and hold-to-fast-forward still plays it at 3.75×.
  */
-export const HOUSE_BEAT = 0.42;
+export const HOUSE_BEAT = 0.55;
 
 /** A shoved unit's step, one tile, seconds (the board's push slide; architecture §4). */
 export const PUSH_TILE = 0.17;

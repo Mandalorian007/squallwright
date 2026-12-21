@@ -79,7 +79,8 @@ export function hitStopMs(h: HitSpec): number {
   // fx8: a bump is a collision, not a tap: a longer stop and a harder kick than a 1-damage hit.
   if (kind === 'bump') ms = 100;
   else if (kind === 'shatter') ms = 110;
-  else if (kind === 'house') ms = 70;
+  // beat9 (critic8 P1): a house hit is the Drowned turn's main event: it lands like a bump.
+  else if (kind === 'house') ms = 90;
   else if (kind === 'death') ms = 80;
   else if (h.hero) ms = 90;
   else {
@@ -97,7 +98,7 @@ export function kickPx(h: HitSpec): number {
   if (kind === 'death') return h.boss ? 14 : 4;
   if (h.boss) return 10;
   if (kind === 'bump') return 8;
-  if (kind === 'house') return 5;
+  if (kind === 'house') return 9; // beat9: the board jolts with the house
   if (kind === 'shatter') return 6;
   if (h.hero) return 6;
   const d = h.dmg ?? 1;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { beats } from '../fx/beats';
+import { HOUSE_BEAT } from '../fx/durations';
 import type { GameEvent, GameState } from '../rules/types';
 import { BoardModel, newTileView, newUnitView } from './model';
 import { ATTACK_LEAD, DEATH, lungeAt, Playback } from './playback';
@@ -168,8 +169,8 @@ describe('death7: enemy wind-up (feel7 C2)', () => {
     ] as GameEvent[];
     const secs = pb.play(ev, STATE);
     expect(beetle.pose).toBe('act');
-    // Not longer than the old house beat plus its stop.
-    expect(secs).toBeLessThanOrEqual(0.5 + 0.08);
+    // The house beat plus its stop: the wind-up rides inside it (beat9: HOUSE_BEAT 0.62, 90 ms).
+    expect(secs).toBeLessThanOrEqual(HOUSE_BEAT + 0.09 + 1e-6);
     let t = 0;
     let firstShake = -1;
     let reach = 0;

@@ -44,7 +44,9 @@ export type PopKind =
   | 'down'
   | 'shatter'
   | 'fell'
-  | 'alarm';
+  | 'alarm'
+  /** beat9: a house's damage ("-1"), big and red: the Drowned turn's main event. */
+  | 'house';
 
 /** Where a pop's anchor is on the screen: board tile coords plus a height in world units. */
 export type Project = (x: number, y: number, h: number, out: { px: number; py: number }) => boolean;
@@ -80,6 +82,7 @@ export const POP_LIFE: Readonly<Record<PopKind, number>> = {
   fell: 1.1,
   alarm: 1.4,
   down: 1.5,
+  house: 1.2,
 };
 
 /** Pops alive at once; past this the oldest is recycled. */
@@ -97,15 +100,29 @@ const FONT_PX: Readonly<Record<PopKind, number>> = {
   fell: 46,
   alarm: 44,
   down: 40,
+  house: 56,
 };
 /**
- * fx8: callouts (the slammed words) on screen at once. A third waits, in order, until one of
- * those has begun to fade, so an enemy turn's COMBO!, SUNK!, SAVED! come one or two at a time
- * instead of a heap in the corner.
+ * beat9 (critic8 P1): big words on screen at once. The callouts (the slammed words) and the turn
+ * ribbon share one stage: one big word at a time, the next waits its turn in the order asked
+ * (fx8 allowed two callouts, and the ribbon swept over them: WREN DOWN, THE DROWNED MOVE, SAVED!
+ * and YOUR TURN piled up into one blur).
  */
-export const MAX_CALLOUTS = 2;
-/** fx8: a callout past this share of its life (its last few frames of fade) frees its slot. */
-const CALLOUT_HOLD = 0.95;
+export const MAX_CALLOUTS = 1;
+/**
+ * beat9: a big word holds the stage at least this long (s); a word waiting behind it then cuts it
+ * to its fade, so a queue of three still reads in about two seconds.
+ */
+export const STAGE_MIN_SHOW = 0.55;
+/** beat9: clear air between one big word's last frame and the next one's first, s. */
+export const STAGE_GAP = 0.04;
+/** beat9: a callout that waited this long for the stage (s) is stale: it is dropped. */
+const STAGE_MAX_WAIT = 3.5;
+/** Where SLAM (CALM under reduced motion) and RIBBON (RIBBON_CALM) begin their fade out. */
+const SLAM_OUT = 0.84;
+const CALM_OUT = 0.75;
+const RIBBON_OUT = 0.78;
+const RIBBON_CALM_OUT = 0.8;
 /**
  * final5: pops near each other never start on the same beat. One that would start within this
  * long of another pop near it (seconds) waits until this long after that one, so a kill's "-1",
@@ -151,6 +168,7 @@ const CSS = `
 .sw-pop[data-k="saved"] > span { font-size: 40px; color: ${C.cream}; ${stroke(4)} }
 .sw-pop[data-k="shatter"] > span { font-size: 46px; color: ${C.ice}; ${stroke(4)} }
 .sw-pop[data-k="alarm"] > span { font-size: 44px; color: var(--sw-threat, ${C.threat}); ${stroke(4)} }
+.sw-pop[data-k="house"] > span { font-size: 56px; color: var(--sw-threat, ${C.threat}); ${stroke(5)} }
 .sw-pop[data-k="down"] > span { font-size: 40px; color: var(--sw-down, ${C.white}); text-transform: uppercase;
   letter-spacing: 0.03em; ${stroke(5)} }
 /* fx8: callouts stand on a soft dark plate (darker, never brighter, so it adds no flash), so a
@@ -319,6 +337,8 @@ interface Pop {
   started: boolean;
   delay: number;
   age: number;
+  /** beat9: the layer clock when it asked for the stage (callouts; its delay ran out). */
+  reqAt: number;
   x: number;
   y: number;
   h: number;
@@ -339,13 +359,16 @@ interface Pop {
 /** A pop's box size, CSS px, from its word and kind (the display face is about half an em wide). */
 export function popBox(kind: PopKind, word: string, size = 0): { w: number; h: number } {
   const fs = size > 0 ? DMG_PX[Math.min(3, size) - 1]! : FONT_PX[kind];
-  const stroke = SLAMS.has(kind) ? 4 : 3;
+  const stroke = kind === 'house' ? 5 : SLAMS.has(kind) ? 4 : 3;
   // Slams also stand tilted (-4 deg): a little more height.
   return {
     w: Math.ceil(word.length * fs * 0.52 + stroke * 2 + 4),
     h: Math.ceil(fs + stroke * 2 + (SLAMS.has(kind) ? 6 : 0)),
   };
 }
+
+/** A ribbon's colour: you (blue), foe (red), gold (the weather). */
+export type RibbonTone = 'you' | 'foe' | 'gold';
 
 /** The live layer: the module-level `ribbon()` and `shakeScreen()` speak to it. */
 let live: Floaters | null = null;
@@ -360,6 +383,19 @@ export class Floaters {
   private ribbonAnim: Animation | null = null;
   /** Reduced motion: numbers stay, motion goes. */
   reduced = false;
+  /** beat9: the layer's clock, s (wall time, as the pops' ages). */
+  private clock = 0;
+  /** beat9, the stage: what holds it (a callout, the ribbon, nothing) and when it is free again. */
+  private owner: Pop | 'ribbon' | null = null;
+  private stageFree = 0;
+  /** beat9: ribbons asked for and waiting for the stage, in order. */
+  private readonly ribbonQ: { text: string; tone: RibbonTone; ms: number; at: number }[] = [];
+  /** beat9: the ribbon on the stage: when it went up, when it goes, its length (s). */
+  private ribbonStart = 0;
+  private ribbonEnd = -1;
+  private ribbonDur = 0;
+  /** beat9: the top bar's banner ("Heads up") bottom, CSS px in the layer (0: none up). */
+  private topPad = TOP_PAD;
 
   constructor(
     parent: HTMLElement,
@@ -427,6 +463,7 @@ export class Floaters {
 
   /** Steps the pops' clocks: starts pops whose delay ran out, retires finished ones. */
   update(dt: number): void {
+    this.clock += dt;
     for (let i = 0; i < this.pops.length; i++) {
       const p = this.pops[i]!;
       if (!p.active) continue;
@@ -434,12 +471,121 @@ export class Floaters {
       if (!p.started && p.age >= p.delay) this.start(p);
       // final5: a pop with no clear spot yet waits (its life starts once it is placed).
       if (p.started && !p.placed) {
+        // beat9: a callout that waited seconds for the stage is old news.
+        if (SLAMS.has(p.kind) && this.clock - p.reqAt > STAGE_MAX_WAIT) {
+          this.recycle(p);
+          continue;
+        }
         if (p.age - p.delay < MAX_WAIT) continue;
         p.late = true; // frame() places it anyway
         continue;
       }
       if (p.started && p.age - p.delay >= POP_LIFE[p.kind]) this.recycle(p);
     }
+    this.stage();
+  }
+
+  /**
+   * beat9: the stage's turn-taking, once a tick. The ribbon on stage goes when its time is up; a
+   * big word with another waiting behind it is cut to its fade once it has held STAGE_MIN_SHOW;
+   * and when the stage is free, a ribbon whose turn it is goes up (a callout takes its turn in
+   * `place`, where it finds its spot).
+   */
+  private stage(): void {
+    if (this.owner === 'ribbon' && this.clock >= this.ribbonEnd - 1e-9) {
+      if (this.ribbonEl) this.ribbonEl.hidden = true;
+      this.ribbonAnim = null;
+      this.owner = null;
+    }
+    if (this.owner !== null && typeof this.owner !== 'string' && !this.owner.active)
+      this.owner = null;
+    const next = this.nextUp();
+    if (next === null) return;
+    if (this.owner !== null) this.cut();
+    else if (next === 'ribbon' && this.clock >= this.stageFree - 1e-9) this.raiseRibbon();
+  }
+
+  /** beat9: who has the next turn on the stage: the oldest ask (a ribbon, a callout), or null. */
+  private nextUp(): Pop | 'ribbon' | null {
+    let best: Pop | 'ribbon' | null = null;
+    let at = Number.POSITIVE_INFINITY;
+    const r = this.ribbonQ[0];
+    if (r) {
+      best = 'ribbon';
+      at = r.at;
+    }
+    for (const q of this.pops) {
+      if (!q.active || !q.started || q.placed || !SLAMS.has(q.kind)) continue;
+      if (q.reqAt < at) {
+        at = q.reqAt;
+        best = q;
+      }
+    }
+    return best;
+  }
+
+  /** beat9: someone waits: the big word on stage goes to its fade once it has had its moment. */
+  private cut(): void {
+    const o = this.owner;
+    if (o === 'ribbon') {
+      const shown = this.clock - this.ribbonStart;
+      const out = (this.reduced ? RIBBON_CALM_OUT : RIBBON_OUT) * this.ribbonDur;
+      if (shown < Math.min(STAGE_MIN_SHOW, out) || shown >= out) return;
+      if (this.ribbonAnim) this.ribbonAnim.currentTime = out * 1000;
+      this.ribbonStart = this.clock - out;
+      this.ribbonEnd = this.ribbonStart + this.ribbonDur;
+      this.stageFree = this.ribbonEnd + STAGE_GAP;
+      return;
+    }
+    if (o === null) return;
+    const life = POP_LIFE[o.kind];
+    const shown = o.age - o.delay;
+    const out = (this.reduced ? CALM_OUT : SLAM_OUT) * life;
+    if (shown < STAGE_MIN_SHOW || shown >= out) return;
+    o.delay = o.age - out;
+    if (o.anim) o.anim.currentTime = out * 1000;
+    this.stageFree = this.clock + (life - out) + STAGE_GAP;
+  }
+
+  /** beat9: the next ribbon in line sweeps across now. */
+  private raiseRibbon(): void {
+    const r = this.ribbonQ.shift();
+    if (!r) return;
+    if (!this.ribbonEl) {
+      this.ribbonEl = this.doc.createElement('div');
+      this.ribbonEl.className = 'sw-ribbon';
+      this.ribbonEl.dataset.ribbon = '';
+      this.ribbonText = this.doc.createElement('span');
+      this.ribbonEl.append(this.ribbonText);
+      this.host.append(this.ribbonEl);
+    }
+    const el = this.ribbonEl;
+    this.ribbonText!.textContent = r.text;
+    el.dataset.tone = r.tone;
+    el.hidden = false;
+    this.owner = 'ribbon';
+    this.ribbonStart = this.clock;
+    this.ribbonDur = r.ms / 1000;
+    this.ribbonEnd = this.clock + this.ribbonDur;
+    this.stageFree = this.ribbonEnd + STAGE_GAP;
+    this.ribbonAnim = null;
+    // No cancel: the new sweep outranks the old one (and a cancel rejects its promise).
+    if (typeof el.animate !== 'function') return;
+    this.ribbonAnim = el.animate(this.reduced ? RIBBON_CALM : RIBBON, {
+      duration: r.ms,
+      easing: 'cubic-bezier(.25,.9,.3,1)',
+      fill: 'forwards',
+    });
+  }
+
+  /**
+   * beat9: what holds the stage now, for tests and probes: the ribbon's text, a callout's word,
+   * or null. A word in the last frames of its fade still holds it (no overlap, ever).
+   */
+  onStage(): string | null {
+    if (this.owner === 'ribbon') return this.ribbonText?.textContent ?? '';
+    if (this.owner && this.owner.active) return this.owner.word;
+    return null;
   }
 
   /**
@@ -479,7 +625,7 @@ export class Floaters {
   private clampY(py: number, h: number): number {
     const H = this.hostH;
     if (H <= 0) return py;
-    const lo = Math.min(TOP_PAD, H / 3) + h;
+    const lo = Math.min(this.topPad, H / 3) + h;
     const hi = H - EDGE_PAD;
     return lo > hi ? hi : Math.min(hi, Math.max(lo, py));
   }
@@ -540,9 +686,11 @@ export class Floaters {
     this.hostW = this.host.clientWidth;
     this.hostH = this.host.clientHeight;
     const { bw: w, bh: h } = p;
-    // fx8: a callout waits its turn while MAX_CALLOUTS others still stand (not yet fading).
-    if (SLAMS.has(p.kind) && (this.calloutsUp(p) >= MAX_CALLOUTS || this.olderWaiting(p)))
+    // beat9: a callout waits for the stage: free, and its own turn (the oldest ask).
+    if (SLAMS.has(p.kind) && (this.owner !== null || this.clock < this.stageFree - 1e-9))
       return false;
+    if (SLAMS.has(p.kind) && this.nextUp() !== p) return false;
+    this.topPad = this.bannerPad();
     const own = riseAt(p.kind, 0, this.reduced);
     // A pop that waited for room still keeps the beat: never two near pops on the same frame.
     for (const q of this.pops) {
@@ -579,6 +727,10 @@ export class Floaters {
     if (least > 0 && !late) return false;
     p.placed = true;
     p.delay = p.age; // its life starts now
+    if (slam) {
+      this.owner = p;
+      this.stageFree = this.clock + POP_LIFE[p.kind] + STAGE_GAP;
+    }
     p.ox = bx - ax;
     p.oy = by - ay;
     if (typeof p.text.animate === 'function') {
@@ -589,43 +741,36 @@ export class Floaters {
     return true;
   }
 
-  /** Callouts placed and not yet fading (`p` aside). */
-  private calloutsUp(p: Pop): number {
-    let n = 0;
-    for (const q of this.pops) {
-      if (q === p || !q.active || !q.placed || !SLAMS.has(q.kind)) continue;
-      if (q.age - q.delay < POP_LIFE[q.kind] * CALLOUT_HOLD) n++;
-    }
-    return n;
-  }
-
-  /** A callout started before `p` still waits for its slot: they go in order. */
-  private olderWaiting(p: Pop): boolean {
-    for (const q of this.pops) {
-      if (q === p || !q.active || !q.started || q.placed || !SLAMS.has(q.kind)) continue;
-      const waited = q.age - q.delay;
-      // (One stuck off screen for 2 s no longer holds the line.)
-      if (waited > p.age - p.delay && waited < 2) return true;
-    }
-    return false;
-  }
-
   /**
-   * Callouts standing on screen now (tests and probes): placed, shown, and not yet in the last
-   * few frames of their fade (where the next one may already slam in under a faint ghost).
+   * beat9: the top bar's banner ("Heads up", the Drowned's words) may hang under the HUD: a word
+   * stays clear under it (and the rise its animation still makes), never across it.
    */
+  private bannerPad(): number {
+    const b = this.doc.querySelector('.sw-banner[data-on]');
+    if (!b || typeof b.getBoundingClientRect !== 'function') return TOP_PAD;
+    const r = b.getBoundingClientRect();
+    if (r.height <= 0) return TOP_PAD;
+    const top = this.host.getBoundingClientRect().top;
+    return Math.max(TOP_PAD, r.bottom - top + 40);
+  }
+
+  /** Callouts standing on screen now (tests and probes): placed, shown, still alive. */
   callouts(): number {
     let n = 0;
     for (const q of this.pops) {
       if (!q.active || !q.placed || !SLAMS.has(q.kind) || q.el.hidden) continue;
-      if (q.age - q.delay < POP_LIFE[q.kind] * CALLOUT_HOLD) n++;
+      if (q.age - q.delay < POP_LIFE[q.kind]) n++;
     }
     return n;
   }
 
-  /** Drop every pop (a sync or a rewind). */
+  /** Drop every pop (a sync or a rewind). A ribbon on stage or waiting still sweeps. */
   clear(): void {
     for (const p of this.pops) if (p.active) this.recycle(p);
+    if (this.owner !== 'ribbon') {
+      this.owner = null;
+      this.stageFree = this.clock;
+    }
   }
 
   /** Live pops (tests and probes). */
@@ -635,31 +780,21 @@ export class Floaters {
     return n;
   }
 
-  /** A ribbon sweeps across the screen: `tone` you (blue), foe (red), gold. */
-  ribbon(text: string, tone: 'you' | 'foe' | 'gold' = 'you', ms = 1100): void {
-    if (!this.ribbonEl) {
-      this.ribbonEl = this.doc.createElement('div');
-      this.ribbonEl.className = 'sw-ribbon';
-      this.ribbonEl.dataset.ribbon = '';
-      this.ribbonText = this.doc.createElement('span');
-      this.ribbonEl.append(this.ribbonText);
-      this.host.append(this.ribbonEl);
+  /**
+   * A ribbon sweeps across the screen: `tone` you (blue), foe (red), gold. beat9: it takes the
+   * stage in turn with the callouts (never over one); asked again while the same words wait, it
+   * is one ask.
+   */
+  ribbon(text: string, tone: RibbonTone = 'you', ms = 1100): void {
+    const last = this.ribbonQ[this.ribbonQ.length - 1];
+    if (last && last.text === text) return;
+    // A turn ribbon says whose turn it is now: one waiting for an older turn is dropped.
+    if (tone !== 'gold') {
+      for (let i = this.ribbonQ.length - 1; i >= 0; i--)
+        if (this.ribbonQ[i]!.tone !== 'gold') this.ribbonQ.splice(i, 1);
     }
-    const el = this.ribbonEl;
-    this.ribbonText!.textContent = text;
-    el.dataset.tone = tone;
-    el.hidden = false;
-    // No cancel: the new sweep outranks the old one (and a cancel rejects its promise).
-    if (typeof el.animate !== 'function') return;
-    const a = el.animate(this.reduced ? RIBBON_CALM : RIBBON, {
-      duration: ms,
-      easing: 'cubic-bezier(.25,.9,.3,1)',
-      fill: 'forwards',
-    });
-    this.ribbonAnim = a;
-    a.onfinish = () => {
-      if (this.ribbonAnim === a) el.hidden = true;
-    };
+    this.ribbonQ.push({ text, tone, ms, at: this.clock });
+    this.stage();
   }
 
   /**
@@ -681,6 +816,7 @@ export class Floaters {
 
   private start(p: Pop): void {
     p.started = true;
+    p.reqAt = this.clock;
     p.el.dataset.k = p.kind;
     if (p.size > 0) p.el.dataset.s = String(p.size);
     else delete p.el.dataset.s;
@@ -700,6 +836,10 @@ export class Floaters {
   }
 
   private recycle(p: Pop): Pop {
+    if (this.owner === p) {
+      this.owner = null;
+      this.stageFree = Math.min(this.stageFree, this.clock + STAGE_GAP);
+    }
     // Hidden, then outranked by its next start: no cancel (that rejects the finished promise).
     p.anim = null;
     p.active = false;
@@ -742,6 +882,7 @@ export class Floaters {
       started: false,
       delay: 0,
       age: 0,
+      reqAt: 0,
       x: 0,
       y: 0,
       h: 0,
@@ -759,7 +900,7 @@ export class Floaters {
 }
 
 /** Sweep a ribbon across the battle ("Your turn"). No-op when no board is up. */
-export function ribbon(text: string, tone: 'you' | 'foe' | 'gold' = 'you', ms?: number): void {
+export function ribbon(text: string, tone: RibbonTone = 'you', ms?: number): void {
   live?.ribbon(text, tone, ms);
 }
 
