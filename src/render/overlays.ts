@@ -383,6 +383,12 @@ export class Overlays {
   private sinkStop = 0;
   /** On a house only a stopped intent aims at (1 frozen, 2 gone): a muted diamond, not red. */
   private threatStop = new Uint8Array(0);
+  /**
+   * A house a dim (preview-killed) intent aims at: it may get a target glyph, drawn after every
+   * intent and only where no diamond stands over the roof (critic P2: the diamond hid the
+   * target's middle, and its ends read as a stray orange shape).
+   */
+  private targetAt = new Uint8Array(0);
   /** The preview's outcome badges (Kills, Saves house, Hits house!, Hurts ...). */
   private outcomes: BoardBadge[] = [];
   /** Units with a threat diamond on their tile this frame: their plates carry no tag (refine3 #5). */
@@ -898,7 +904,9 @@ export class Overlays {
       this.threatBare = new Uint8Array(n);
       this.threatStamp = new Uint16Array(n);
       this.threatStop = new Uint8Array(n);
+      this.targetAt = new Uint8Array(n);
     }
+    this.targetAt.fill(0);
     this.threatStamp.fill(0);
     this.threat.fill(0);
     this.threatBare.fill(0);
@@ -934,6 +942,7 @@ export class Overlays {
       this.sinkStop = 0;
       d.dim = 1;
     }
+    this.houseTargets(d, pulse);
     this.badges(d);
     this.collectBadges();
   }
@@ -1346,7 +1355,9 @@ export class Overlays {
       // Self-lit at about 0.6 of a plain signal frame's light: orange, under the lamp, never white.
       const glow = (GLOW.signal * 0.6 * (0.6 + 0.4 * pulse)) / SELF_K;
       this.flat(d, 'dashFrame', x, y, C.houseSignal, glow, 0.92, 0.003);
-      this.target(d, x, y, pulse);
+      // A live hit puts the red number diamond over the roof, and a stopped one a muted diamond:
+      // either says it all. Only a preview-killed intent's house may keep a (dim) target.
+      if (this.sinkGone && !this.sinkStop) this.targetAt[y * this.model.w + x] = 1;
       return;
     }
     this.flat(
@@ -1371,6 +1382,18 @@ export class Overlays {
         0.008,
         YAW,
       );
+    }
+  }
+
+  /** Dim targets on houses only a preview-killed intent aims at (no diamond over the roof). */
+  private houseTargets(d: Drawer, pulse: number): void {
+    const m = this.model;
+    const t = this.targetAt;
+    for (let i = 0; i < t.length; i++) {
+      if (!t[i] || this.threat[i] || this.threatBare[i] || this.threatStop[i]) continue;
+      d.dim = Overlays.VANISH_DIM;
+      this.target(d, i % m.w, Math.floor(i / m.w), pulse);
+      d.dim = 1;
     }
   }
 

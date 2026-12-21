@@ -437,3 +437,68 @@ describe('Overlays: the done check (frame9, critic8 P2)', () => {
     expect(Math.hypot(b.ox!, b.oz!)).toBeLessThan(0.5);
   });
 });
+
+describe('Overlays: a house threat shows one clean mark (critic P2: stray orange glyph)', () => {
+  it('never draws the target glyph under a house diamond; a preview-killed hit keeps a dim one', () => {
+    let diamonds = 0;
+    let targets = 0;
+    const check = (o: Overlays, space: BoardSpace, model: BoardModel, seen: Seen[]) => {
+      const houses = o.badgesOut.filter(
+        (b) => b.kind === 'threat' && model.tile(b.x, b.y)?.kind === 'house',
+      );
+      diamonds += houses.length;
+      for (const m of seen) {
+        if (m.mesh !== 'target' && m.mesh !== 'targetEdge') continue;
+        if (m.mesh === 'target') targets++;
+        const under = houses.find(
+          (b) => Math.abs(space.wx(b.x) - m.x) < 0.1 && Math.abs(space.wz(b.y) - m.z) < 0.1,
+        );
+        expect(under, `target under a diamond at ${m.x},${m.z}`).toBeUndefined();
+      }
+    };
+    for (const st of states()) {
+      if (!st.battle) continue;
+      const { o, space, model, draw } = rig(st);
+      check(o, space, model, draw());
+      for (const a of rules.legalActions(st)) {
+        if (a.type !== 'ability') continue;
+        o.setPreview(rules.previewAction(st, a));
+        check(o, space, model, draw());
+        o.setPreview(null);
+      }
+    }
+    expect(diamonds).toBeGreaterThan(20);
+    expect(targets).toBeGreaterThan(0);
+  });
+});
+
+describe('Overlays: one skull chip per fall (fall9 + hint9 merged)', () => {
+  it('never shows two down/fell chips on one tile, idle or previewed', () => {
+    let chips = 0;
+    const check = (o: Overlays, what: string) => {
+      const seen = new Set<string>();
+      for (const b of o.badgesOut) {
+        if (b.kind !== 'down' && b.kind !== 'fell') continue;
+        chips++;
+        const k = `${b.x},${b.y}`;
+        expect(seen.has(k), `${what}: two skull chips at ${k}`).toBe(false);
+        seen.add(k);
+      }
+    };
+    for (const st of states()) {
+      if (!st.battle) continue;
+      const { o, draw } = rig(st);
+      o.ready = [];
+      draw();
+      check(o, 'idle');
+      for (const a of rules.legalActions(st)) {
+        if (a.type !== 'ability' && a.type !== 'move') continue;
+        o.setPreview(rules.previewAction(st, a));
+        draw();
+        check(o, `${a.type} preview`);
+        o.setPreview(null);
+      }
+    }
+    expect(chips).toBeGreaterThan(0);
+  });
+});
