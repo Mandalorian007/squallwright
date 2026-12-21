@@ -5,9 +5,14 @@
 
 import { loadContent } from '../../content';
 import type { DailyText } from '../../content/types';
+import { HUD } from '../hud-tokens';
 import { PALETTE as P } from '../palette';
 import { type DailyResult, type Streaks, starsOfResult } from './record';
 import { type CopyOutcome, copyText, SHARE_LEGEND, shareText } from './share';
+
+/** The HUD's glass button (ui/carnival `.sw-hb`), from the one token file. */
+const GLASS_BTN = 'linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%)';
+const GLASS_BTN_SHADOW = `inset 0 0 0 1px ${HUD.rim}, inset 0 1px 0 rgba(225, 245, 240, 0.22), 0 4px 0 rgba(2, 8, 10, 0.75)`;
 
 const CSS = `
 .swdc__stars { margin: 0 0 8px; font-size: 32px; line-height: 1; letter-spacing: 4px; color: var(--sc-gold); }
@@ -20,19 +25,29 @@ const CSS = `
   line-height: 1; letter-spacing: 0.03em; text-transform: uppercase; color: ${P.whitewash}; }
 .swdc__title[data-won='true'] { color: ${P.lamp}; }
 .swdc__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 12px; }
-.swdc__stat { background: ${P.deepSea}; border-radius: 3px; padding: 6px 8px; }
+.swdc__stat { background: rgba(6, 15, 18, 0.45); border-radius: 10px; padding: 6px 8px; }
 .swdc__stat b { display: block; font-family: var(--sw-font-display, sans-serif); font-size: 22px;
   color: ${P.whitewash}; font-weight: 600; }
 .swdc__stat span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
   color: rgba(221, 210, 179, 0.72); }
-.swdc__share { margin: 0 0 10px; padding: 8px 10px; background: ${P.deepSea}; border-radius: 3px;
+.swdc__share { margin: 0 0 10px; padding: 8px 10px; background: rgba(6, 15, 18, 0.45); border-radius: 10px;
   font: 13px/1.45 var(--sw-font-body, sans-serif); white-space: pre-wrap; user-select: text;
   -webkit-user-select: text; color: ${P.bone}; }
 .swdc__row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.swdc button { min-height: 44px; min-width: 44px; padding: 0 18px; font-family: var(--sw-font-display, sans-serif);
-  font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; color: ${P.outline};
-  background: ${P.bone}; border: 2px solid ${P.outline}; border-radius: 3px; cursor: pointer; }
-.swdc button.swdc__quiet { color: ${P.bone}; background: transparent; border-color: ${P.moss}; }
+/* hud8 (critic8): storm glass, not cream and moss. Both are second to the screen's one gold
+   button (the result's Continue), so both are glass: bone words, a cool rim and a short lip. */
+.swdc button { flex: 1 1 0; min-height: 48px; min-width: 44px; padding: 0 14px; margin-bottom: 4px;
+  font-family: var(--sw-font-display, sans-serif); font-weight: 800; font-size: 18px; letter-spacing: 0.04em;
+  text-transform: uppercase; color: ${HUD.text}; background: ${GLASS_BTN};
+  border: 3px solid rgba(6, 15, 18, 0.85); border-radius: 12px; cursor: pointer;
+  text-shadow: 0 2px 0 ${HUD.line}; box-shadow: ${GLASS_BTN_SHADOW};
+  transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; }
+.swdc button:active { transform: translateY(3px);
+  box-shadow: inset 0 0 0 1px ${HUD.rim}, 0 1px 0 rgba(2, 8, 10, 0.75); }
+.swdc button:focus-visible { outline: 3px solid ${HUD.text}; outline-offset: 2px; }
+.swdc__row .swdc__note { flex-basis: 100%; }
+.swdc__row .swdc__note:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .swdc button { transition: none; } }
 .swdc__note { font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__streak { margin: 10px 0 0; font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__legend { margin: -4px 0 10px; font-size: 12px; line-height: 1.35; color: rgba(221, 210, 179, 0.72); }

@@ -2303,6 +2303,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
    */
   function placeInspect(): void {
     if (insp.hidden) return;
+    if (tip) {
+      placeTip();
+      return;
+    }
     const r = layout.freeRect;
     const wide = landscape();
     const rail = wide ? rects().left : layout.state.regions.left;
@@ -2368,9 +2372,83 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     return top;
   }
 
+  // ---- Tile tip (hud8) ----
+  /**
+   * A tile's words are a small bubble over the tapped tile (critic8 P1: the full-width card for
+   * "River" read as the action bar going away). It never covers a command, goes at the next
+   * press anywhere, and on its own after TIP_MS. A unit keeps the full inspect card.
+   */
+  let tip: { x: number; y: number; at: { x: number; y: number } | null } | null = null;
+  /** The tile the tip last went away from by itself: a settle's re-read does not bring it back. */
+  let tipGone: { x: number; y: number } | null = null;
+  let tipTimer: ReturnType<typeof setTimeout> | null = null;
+  const TIP_MS = 4000;
+  function dropTip(): void {
+    if (tipTimer !== null) clearTimeout(tipTimer);
+    tipTimer = null;
+    if (!tip) return;
+    tipGone = { x: tip.x, y: tip.y };
+    tip = null;
+    attr(insp, 'data-tip', null);
+    show(insp, false);
+  }
+  /** Over the tile (under it when there is no room above), inside the board's space. */
+  function placeTip(): void {
+    if (!tip) return;
+    const r = layout.freeRect;
+    const host = floatHost.getBoundingClientRect();
+    const s = insp.style;
+    const m = 6;
+    s.minHeight = '';
+    s.maxHeight = '';
+    s.bottom = 'auto';
+    s.width = `${Math.round(Math.min(260, r.width - 2 * m))}px`;
+    const w = insp.offsetWidth;
+    const ht = insp.offsetHeight;
+    // Without a point (a dev call), it sits at the foot of the board's space, centred.
+    const ax = tip.at ? tip.at.x - host.left : r.x + r.width / 2;
+    const ay = tip.at ? tip.at.y - host.top : r.y + r.height - m;
+    const gap = 26;
+    let top = tip.at ? ay - gap - ht : ay - ht;
+    if (top < r.y + m) top = Math.min(ay + gap, r.y + r.height - ht - m);
+    top = Math.max(r.y + m, top);
+    const left = Math.max(r.x + m, Math.min(ax - w / 2, r.x + r.width - w - m));
+    s.left = `${Math.round(left)}px`;
+    s.top = `${Math.round(top)}px`;
+    // The tail points at the tile, wherever the clamp put the bubble.
+    insp.style.setProperty(
+      '--sw-tip-x',
+      `${Math.round(Math.max(14, Math.min(w - 14, ax - left)))}px`,
+    );
+    attr(insp, 'data-below', top > ay ? '' : null);
+  }
+
   // ---- Inspect ----
-  function inspect(target: Pick | null, state: GameState): void {
+  function inspect(
+    target: Pick | null,
+    state: GameState,
+    at?: { x: number; y: number } | null,
+  ): void {
     const b = state.battle;
+    if (
+      target?.kind === 'tile' &&
+      !at &&
+      !tip &&
+      tipGone?.x === target.x &&
+      tipGone.y === target.y
+    ) {
+      return;
+    }
+    if (tipTimer !== null) clearTimeout(tipTimer);
+    tipTimer = null;
+    const keepAt = tip && target?.kind === 'tile' && tip.x === target.x && tip.y === target.y;
+    tip =
+      target?.kind === 'tile'
+        ? { x: target.x, y: target.y, at: at ?? (keepAt ? tip!.at : null) }
+        : null;
+    if (at || !target) tipGone = null;
+    attr(insp, 'data-tip', tip ? '' : null);
+    attr(insp, 'data-below', null);
     if (!target || !b) {
       show(insp, false);
       return;
@@ -2475,6 +2553,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     show(inspTags, tags.length > 0);
     show(insp, true);
     placeInspect();
+    if (tip) tipTimer = setTimeout(dropTip, TIP_MS);
   }
 
   /** Fill the boss health pips: kept, lost, and a mark after the wounded line. */
@@ -2672,6 +2751,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       // The most recent press anywhere says which word the copy uses (launch1).
       lastPointer = (e as PointerEvent).pointerType;
       mouseSeen = clickWord(lastPointer) === 'Click';
+      // The tile tip goes at the next press anywhere (a tap on another tile opens its own).
+      if (tip) dropTip();
     }
     wake();
   };
@@ -2791,6 +2872,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       layout.setForms(null);
       settings.dispose();
       banner.remove();
+      if (tipTimer !== null) clearTimeout(tipTimer);
       insp.remove();
       hlEl?.removeAttribute('data-hl');
       intentSubs.clear();

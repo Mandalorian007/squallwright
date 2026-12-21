@@ -113,14 +113,25 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-wcard__state[data-ready] { color: var(--sc-text); }
 .sw-pip { border: 2px solid var(--sc-line); border-radius: 50%; background: rgba(185, 205, 202, 0.25); }
 .sw-pip[data-on] { background: var(--sc-heal); }
-.sw-wcard[aria-pressed="true"] { border-color: var(--sc-line); border-left-color: var(--sc-line);
-  box-shadow: inset 0 0 0 3px var(--sc-hero), 0 0 0 3px var(--sc-line), 0 0 16px 2px var(--sc-hero); }
+/* Picked (hud8, critic8 P1): a bone rim, a lift and a breathing bone glow. Never a hero hue or
+   gold: Wren's own colour is gold, so a hero-colour ring made her card read as picked when no
+   one was. Bone is the HUD's "this one" (focus, the board's selection ring), hue-free. */
+.sw-wcard[aria-pressed="true"] { border-color: var(--sc-text); border-left-color: var(--sc-text);
+  background: linear-gradient(180deg, rgba(70, 100, 106, 0.96) 0%, rgba(36, 58, 64, 0.96) 100%);
+  transform: translateY(-3px); box-shadow: 0 0 0 2px var(--sc-line), 0 0 16px 3px rgba(243, 236, 220, 0.5);
+  animation: sc-picked 1.3s ease-in-out infinite; }
+@keyframes sc-picked { 0%, 100% { box-shadow: 0 0 0 2px var(--sc-line), 0 0 12px 2px rgba(243, 236, 220, 0.38); }
+  50% { box-shadow: 0 0 0 2px var(--sc-line), 0 0 22px 6px rgba(243, 236, 220, 0.72); } }
 .sw-wcard[data-state="done"] { border-left-color: var(--sc-line); filter: saturate(0.25); }
 .sw-wcard[data-state="done"] .sw-wcard__name { opacity: 0.75; }
 .sw-wcard[data-state="down"] { opacity: 0.45; filter: grayscale(1); }
-.sw-wcard[data-next] { animation: sc-ready 1.6s ease-in-out infinite; }
-@keyframes sc-ready { 0%, 100% { box-shadow: var(--sc-glass-shadow); }
-  50% { box-shadow: inset 0 0 0 2px var(--sc-hero), 0 0 14px 1px var(--sc-hero); } }
+/* Who's next: the hero's face and name breathe in their own colour. No ring round the card, so
+   it never looks like the picked one (hud8). */
+.sw-wcard[data-next] .sw-wcard__face { animation: sc-ready 1.6s ease-in-out infinite; }
+.sw-wcard[data-next] .sw-wcard__name { animation: sc-ready-name 1.6s ease-in-out infinite; }
+@keyframes sc-ready { 0%, 100% { transform: none; } 50% { transform: scale(1.08); } }
+@keyframes sc-ready-name { 0%, 100% { text-shadow: 0 2px 0 var(--sc-line); }
+  50% { text-shadow: 0 2px 0 var(--sc-line), 0 0 10px var(--sc-hero); } }
 
 /* The portrait: a round face in a hero-colour ring, an HP badge, a tick once done. */
 .sw-wcard__face { display: none; position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%;
@@ -230,6 +241,19 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-insp__hp[data-wounded] .sw-insp__pip[data-on] { background: var(--sc-threat); border-color: var(--sc-line); }
 .sw-insp__tag { border-color: var(--sc-soft); color: var(--sc-text); }
 .sw-insp__tag[data-tag="wounded"] { border-color: var(--sc-threat); color: #ff8a6e; }
+/* A tile's tip (hud8): a small glass bubble over the tapped tile with a tail pointing at it, so
+   the action bar under the thumb never goes away. */
+.sw-insp[data-tip] { overflow: visible; padding: 7px 12px 8px; gap: 2px; border-width: 2px; border-radius: 12px;
+  animation: sc-tip-in 0.14s ease-out both; }
+.sw-insp[data-tip] .sw-insp__meta { display: none; }
+.tc-overlay .sw-insp[data-tip] .sw-insp__name { font-size: 16px; }
+.tc-overlay .sw-insp[data-tip] .sw-insp__line { font-size: 14px; line-height: 1.3; }
+.sw-insp[data-tip]::after { content: ''; position: absolute; left: var(--sw-tip-x, 50%); bottom: -11px;
+  margin-left: -9px; border: 9px solid transparent; border-bottom: 0; border-top: 10px solid rgba(16, 28, 32, 0.98);
+  filter: drop-shadow(0 2px 0 rgba(6, 15, 18, 0.8)); }
+.sw-insp[data-tip][data-below]::after { bottom: auto; top: -11px; border-top: 0;
+  border-bottom: 10px solid rgba(42, 66, 72, 0.98); filter: drop-shadow(0 -2px 0 rgba(6, 15, 18, 0.8)); }
+@keyframes sc-tip-in { from { opacity: 0; transform: translateY(4px) scale(0.96); } to { opacity: 1; transform: none; } }
 
 /* ---- Engine panels (pause, Almanac, result): the chunky card ---- */
 .tc-panel.sw-panel-host { background: var(--sc-glass-solid); border: 3px solid var(--sc-line); border-radius: 20px;
@@ -465,7 +489,9 @@ ${PL} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { display: block
 
 @media (prefers-reduced-motion: reduce) {
   .sw-hb { transition: none; }
-  .sw-wcard[data-next] { animation: none; box-shadow: inset 0 0 0 2px var(--sc-hero); }
+  .sw-wcard[data-next] .sw-wcard__face, .sw-wcard[data-next] .sw-wcard__name { animation: none; }
+  .sw-wcard[aria-pressed="true"] { animation: none; }
+  .sw-insp[data-tip] { animation: none; }
   .sw-result__star { animation: none; }
   .sw-hud [data-hl], .sw-hud[data-hl] { animation: none; }
   .sw-glass__mark[data-on][data-pending] { animation: none; }

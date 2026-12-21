@@ -300,9 +300,12 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
         const rings = draw().filter((m) => m.mesh === 'ring' && m.mat === 'mark');
         const u = model.byId.get(w.id)!;
         expect(u.x, w.id).toBe(w.x);
-        expect(rings, w.id).toHaveLength(1);
-        expect(rings[0]!.x).toBeCloseTo(space.wx(w.x) + (w.size - 1) / 2, 6);
-        expect(rings[0]!.z).toBeCloseTo(space.wz(w.y) + (w.size - 1) / 2, 6);
+        // hud8: the pick is a double bone ring (plus its ripple), all on the one tile.
+        expect(rings.length, w.id).toBeGreaterThanOrEqual(1);
+        for (const r of rings) {
+          expect(r.x).toBeCloseTo(space.wx(w.x) + (w.size - 1) / 2, 6);
+          expect(r.z).toBeCloseTo(space.wz(w.y) + (w.size - 1) / 2, 6);
+        }
         checked++;
       }
     }
