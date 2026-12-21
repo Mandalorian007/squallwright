@@ -5,9 +5,10 @@
  * brass, skin, dark leather) are muted to sit in the dark wet slate (D-010) and are listed in the
  * units Log as a palette request.
  */
+import { withLook } from '../../game/look';
 import { linearRgb, PALETTE } from '../../game/palette';
 
-export const UNIT_HEX = {
+const BASE_UNIT_HEX = {
   // Palette.
   deepSea: PALETTE.deepSea,
   slate: PALETTE.slate,
@@ -58,6 +59,8 @@ export const UNIT_HEX = {
   // under a boss and its keyline (x-ray `boss` mode) are this colour.
   boss: '#a259ff',
 } as const;
+
+export const UNIT_HEX = withLook(BASE_UNIT_HEX, 'units');
 
 export type UnitHex = keyof typeof UNIT_HEX;
 
