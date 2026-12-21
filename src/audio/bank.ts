@@ -253,6 +253,201 @@ const lightning = {
   ),
 } satisfies Record<string, SoundDef>;
 
+// ------------------------------------------------------------- combat feel (wave 7, audio7)
+//
+// feel7 §2(d). Each blow is anticipation → impact → follow-through, and these are the layers
+// the old bank lacked: a body thump on the hit-stop's first frame, Rime's own voice, Gust's
+// breath-in and blast, the Drowned's growl before they strike, deaths that say how, and a boss
+// that takes a hit like a hull. Phones can't play 60 Hz, so every low layer carries an upper
+// partial (120–250 Hz) that a phone speaker does reproduce; headphones get the floor as well.
+
+const feel = {
+  /**
+   * D1. The blow itself, on frame 1 of the hit-stop, under the `hit.*` layer: a sine falling
+   * 60 → 40 Hz over 70 ms, its octave (120 → 80 Hz) so a phone hears it, and an 8 ms click.
+   */
+  'impact.thump': sfx(
+    oneShot(
+      [
+        tone('sine', 60, hit(0.07, 0.001), { freqEnd: 40, glide: 0.07, gain: 1 }),
+        tone('sine', 120, hit(0.05, 0.001), { freqEnd: 80, glide: 0.05, gain: 0.55 }),
+        noise('white', 201, hit(0.008, 0.0005), { filter: bp(2800, 0.9), gain: 0.4 }),
+        noise('brown', 202, hit(0.03, 0.001), { filter: lp(320), gain: 0.35 }),
+      ],
+      0.7,
+      0.03,
+    ),
+    0,
+    6,
+  ),
+  /**
+   * A boss takes a hit: a hull struck under water. A 45 → 28 Hz drop with a 110 Hz body, a low
+   * iron ring (FM, inharmonic) and a long brown-noise surge.
+   */
+  'boss.hit': sfx(
+    oneShot(
+      [
+        tone('sine', 45, hit(0.32, 0.002), { freqEnd: 28, glide: 0.28, gain: 1 }),
+        tone('sine', 110, hit(0.18, 0.002), { freqEnd: 62, glide: 0.16, gain: 0.6 }),
+        bell(hz(38), 0.9, { ratio: 1.41, index: 3.2, gain: 0.45 }),
+        noise('brown', 203, hit(0.45, 0.004), { filter: lp(380, 120), gain: 0.7 }),
+        noise('white', 204, hit(0.015, 0.0005), { filter: bp(1900, 1.2), gain: 0.35 }),
+      ],
+      0.8,
+    ),
+    0,
+    2,
+  ),
+  /**
+   * D2. Hesper draws the cold: a rising glass gliss, 160 ms. Two sines a fifth apart sweep
+   * 1.17 → 2.35 kHz (D6 to D7) under a breath of high air, and a struck glass partial at the top.
+   */
+  'rime.cast': sfx(
+    oneShot(
+      [
+        tone('sine', hz(84), swell(0.12, 0.05), { freqEnd: hz(96), glide: 0.14, gain: 0.7 }),
+        tone('triangle', hz(91), swell(0.12, 0.05), { freqEnd: hz(103), glide: 0.14, gain: 0.3 }),
+        noise('white', 205, swell(0.13, 0.04), { filter: bp(5200, 1.4, 8000), gain: 0.3 }),
+        bell(hz(98), 0.22, { ratio: 3.5, index: 1.1, gain: 0.28, start: 0.13 }),
+      ],
+      0.7,
+    ),
+    0,
+    3,
+  ),
+  /** D2. Ice taking hold at the freeze: a crisp, dry crackle with a high glass tick, 140 ms. */
+  'ice.grow': sfx(
+    oneShot(
+      [
+        crackle(520, 206, swell(0.01, 0.13), { filter: hp(3200), gain: 1 }),
+        noise('white', 207, hit(0.1, 0.001), { filter: bp(6400, 2.2), gain: 0.45 }),
+        tone('sine', 3136, hit(0.06), { freqEnd: 3520, glide: 0.04, gain: 0.18 }),
+        noise('brown', 208, hit(0.04), { filter: lp(500), gain: 0.25 }),
+      ],
+      0.65,
+    ),
+    0,
+    4,
+  ),
+  /**
+   * D3. Osric breathes in: a reverse swell, 150 ms. Pink noise rises 400 → 1800 Hz under a slow
+   * attack and stops on a cliff (the blast takes over), with a low draw under it.
+   */
+  'gust.inhale': sfx(
+    oneShot(
+      [
+        noise('pink', 209, swell(0.14, 0.012), { filter: bp(400, 1, 1800), gain: 1 }),
+        noise('brown', 210, swell(0.13, 0.015), { filter: lp(240), gain: 0.45 }),
+        noise('white', 211, swell(0.12, 0.01), { filter: bp(3400, 1.6), gain: 0.15 }),
+      ],
+      0.6,
+      0.02,
+    ),
+    0,
+    3,
+  ),
+  /**
+   * D3. The gust lands: a hard-attack blast of air falling 1.6 kHz → 300 Hz over 350 ms, a body
+   * of low wind and a 90 → 45 Hz punch on its front.
+   */
+  'gust.blast': sfx(
+    oneShot(
+      [
+        noise('pink', 212, hit(0.35, 0.004), { filter: bp(1600, 0.7, 300), gain: 1 }),
+        noise('brown', 213, hit(0.28, 0.003), { filter: lp(220), gain: 0.7 }),
+        noise('white', 214, hit(0.12, 0.002), { filter: hp(2600), gain: 0.3 }),
+        tone('sine', 90, hit(0.12, 0.001), { freqEnd: 45, glide: 0.1, gain: 0.6 }),
+      ],
+      0.8,
+    ),
+    0,
+    3,
+  ),
+  /**
+   * D6. A Drowned rears before it strikes: a wet throat growl, 80 ms. A sawtooth at 70 Hz
+   * through a vowel-ish band, rattled at 32 Hz, over gurgling brown noise.
+   */
+  'drowned.growl': sfx(
+    oneShot(
+      [
+        tone('sawtooth', 70, swell(0.025, 0.06), {
+          freqEnd: 58,
+          glide: 0.08,
+          filter: bp(480, 2.5),
+          tremolo: { rate: 32, depth: 0.6 },
+          gain: 1,
+        }),
+        noise('brown', 215, swell(0.02, 0.06), { filter: lp(600), gain: 0.6 }),
+      ],
+      0.55,
+      0.03,
+    ),
+    1,
+    4,
+  ),
+  /**
+   * C1/D. Shattered: the body was ice. Falling shards (four glass partials stepping down, staggered)
+   * and a fine dry crackle, 0.6 s; it follows `ice.shatter`'s burst, so it has no attack of its own.
+   */
+  'death.shatter': sfx(
+    oneShot(
+      [
+        ...[0, 0.06, 0.13, 0.22].map((t, i) =>
+          bell(hz(100 - i * 3), 0.32, {
+            ratio: 3.4,
+            index: 1.4,
+            gain: 0.35 - i * 0.05,
+            start: t,
+            pan: (i % 2 ? 1 : -1) * 0.35,
+          }),
+        ),
+        crackle(260, 216, swell(0.02, 0.45), { filter: hp(4200), gain: 0.5 }),
+      ],
+      0.6,
+    ),
+    1,
+    3,
+  ),
+  /**
+   * C1/D. Blown off: a body flung over the edge, a short whoosh away (the `fall.chasm` whistle
+   * and far splash follow it).
+   */
+  'death.blown': sfx(
+    oneShot(
+      [
+        noise('pink', 217, swell(0.03, 0.32), { filter: bp(2000, 1, 600), gain: 1 }),
+        tone('sine', 520, swell(0.02, 0.3), { freqEnd: 260, glide: 0.3, gain: 0.25 }),
+      ],
+      0.6,
+    ),
+    1,
+    3,
+  ),
+  /**
+   * C3/D. A boss goes down: a long hull groan into a sinking boom, 1.6 s. The low drop of
+   * `boss.hit`, stretched, and a whirlpool of filtered noise draining downward.
+   */
+  'boss.fall': sfx(
+    oneShot(
+      [
+        tone('sine', 52, hit(1.2, 0.004), { freqEnd: 24, glide: 1.1, gain: 1 }),
+        tone('sine', 104, hit(0.6, 0.004), { freqEnd: 48, glide: 0.55, gain: 0.5 }),
+        bell(hz(33), 1.5, { ratio: 1.41, index: 3.5, gain: 0.4 }),
+        noise('pink', 218, swell(0.4, 1.1), {
+          filter: bp(900, 1.2, 160),
+          tremolo: { rate: 7, depth: 0.5 },
+          gain: 0.7,
+          start: 0.25,
+        }),
+        noise('brown', 219, hit(0.9, 0.006), { filter: lp(260), gain: 0.8 }),
+      ],
+      0.85,
+    ),
+    1,
+    2,
+  ),
+} satisfies Record<string, SoundDef>;
+
 // ------------------------------------------------------------------------- forces, water
 
 const forces = {
@@ -1361,6 +1556,7 @@ const stings = {
 export const BANK: Readonly<Record<string, SoundDef>> = {
   ...ui,
   ...stings,
+  ...feel,
   ...lightning,
   ...forces,
   ...damage,

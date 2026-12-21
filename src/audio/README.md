@@ -6,6 +6,8 @@ Procedural sound and music. There are no audio files: every sound is a synth spe
 |---|---|
 | `index.ts` | The C11 `AudioLayer` (`createAudio`, `createAudioLayer`): sfx, ambience, ducking, the mixer, and the music API below. |
 | `bank.ts`, `cues.ts`, `mix.ts`, `synth.ts` | The sfx bank, the event-to-sound planner, the ambience table and the synth builders (ws/audio). |
+| `blows.ts` | The board's blow bus (audio7): the hit-stop hook (`render/playback.ts` `fire`) calls `blow(...)` on the land frame, and the layer plays the thump, boss hit, bump thud, ice growth or boss fall from it, in sync with the freeze. |
+| `prewarm.ts` | Creates the AudioContext at boot, behind the loading shell, so the first tap only resumes it (no ~250 ms stall). |
 | `score.ts` | The music as data. Every theme (notes per stem, motifs, mode, tempo), the tension tiers, theme selection from a `GameState`, and the stinger mapping. Pure, tested in Node. |
 | `orchestra.ts` | The instruments as synth layers, and the specs of every stem, melody note and stinger. Pure. |
 | `music.ts` | The director. Renders themes on demand and plays them on the engine's beat grid (`createMusic`), with tension crossfades, theme changes on the beat, melody phrases and stingers. |
@@ -88,6 +90,7 @@ musicStats(): DirectorStats;                   // dev: theme, tier, voices
   - Up to 2 fen sounds.
 
   A typical moment uses 4 to 6 voices. The update loop does not allocate per frame; it allocates only once per phrase.
+- **Combat feel (audio7, feel7 §2(d)).** Hits are two layers: the event planner's voice per Drowned (`hit.drowned`, timed to the stroke: `STRIKE_LAND`, `BUMP_CONTACT`) and the board's `impact.thump` from `blows.ts` on the hit-stop frame. A cast's wind-up ducks the music −6 dB over its anticipation (`WINDUP_DUCK`, shaped duck: attack 0.18 s, hold 0.25 s, release 0.4 s). One planned group sends at most `VOICE_CAP` (6) sfx, by priority kill > damage > crack > thunder > ambience; equal hits in a chain, and equal blows within 0.3 s, step +1 semitone and −1.5 dB each. Deaths say how: `death.drowned` (sunk, pitched by size), `death.shatter`, `death.blown`, `boss.fall`.
 - **Mobile.** Everything waits for the engine's unlock on the first tap. Stems are engine voices, so the game's pause and the context suspend on background stop them. When the page comes back, they resume in phase.
 - **Mix.** Everything is on the `music` bus, which big events duck; the duck lets go early when a stinger follows. Peaks are set at render time (stems 0.18 joint per tier set, notes 0.2, stingers 0.35), so at the default volumes the music sits at least 4 dB under the rain bed and a house hit. `tests/e2e/music.spec.ts` checks this.
 - **Master.** The engine's master limiter is retuned (`master.ts`: -12 dB threshold, 8 dB knee, ratio 12) with a trim in front that cancels Chrome's makeup gain, so the mix below the knee is unchanged and a full battle beat at fast playback peaks near 0.74, not past 1. The `ui` bus has no slider of its own: it follows Effects (`UI_OF_SFX`), so Effects at 0 is silent.

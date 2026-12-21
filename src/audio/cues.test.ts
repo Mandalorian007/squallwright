@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { AlmanacCard, GameEvent, GameState, Intent } from '../rules/types';
 import { BANK } from './bank';
-import { chainRate, glassRate, panFor, planCues, thunderDelay } from './cues';
+import {
+  BUMP_CONTACT,
+  CAST_LEAD,
+  capVoices,
+  chainRate,
+  glassRate,
+  type Play,
+  panFor,
+  planCues,
+  STRIKE_LAND,
+  thunderDelay,
+  VOICE_CAP,
+  WINDUP_DUCK,
+} from './cues';
 
 const state = {
   version: 1,
@@ -84,8 +97,11 @@ const EVERY: GameEvent[] = [
   { type: 'upgradePicked', upgrade: 'u' as never },
 ];
 
-/** Events that are deliberately silent. */
-const SILENT = new Set(['pushEdge', 'dry', 'calm']);
+/**
+ * Events that are deliberately silent here. A bump is heard on its contact frame, from the
+ * board's blow (blows.ts), not from the event group.
+ */
+const SILENT = new Set(['pushEdge', 'dry', 'calm', 'bump']);
 
 describe('event cues', () => {
   it('every event that matters makes a sound, and every sound exists', () => {
@@ -282,5 +298,163 @@ describe('event cues', () => {
     const b = planCues(EVERY, state, () => 0.3);
     expect(a).toEqual(b);
     expect(a.length).toBeLessThanOrEqual(0.8);
+  });
+
+  describe('combat feel (feel7 §2(d))', () => {
+    const cast = (ability: 'bolt' | 'gust' | 'draft' | 'rime'): GameEvent => ({
+      type: 'cast',
+      unit: 'hesper',
+      ability,
+      target: c(4, 2),
+      dir: 'n' as never,
+    });
+    const names = (plan: { plays: Play[] }) => plan.plays.map((p) => p.sound);
+    const dmg = (unit: string, amount: number, source = 'bolt', mods: string[] = []): GameEvent =>
+      ({
+        type: 'damage',
+        unit,
+        at: c(4, 2),
+        source,
+        base: amount,
+        amount,
+        hpBefore: 3,
+        hpAfter: 3 - amount,
+        mods,
+      }) as unknown as GameEvent;
+
+    it('D2: Rime casts with its own glass voice, not the undo whoosh', () => {
+      expect(names(planCues([cast('rime')], state, still))).toEqual(['rime.cast']);
+    });
+
+    it('D3: Gust breathes in at the cast and blasts at the impact', () => {
+      const plan = planCues([cast('gust')], state, still);
+      const inhale = plan.plays.find((p) => p.sound === 'gust.inhale')!;
+      const blast = plan.plays.find((p) => p.sound === 'gust.blast')!;
+      expect(inhale.delay).toBe(0);
+      expect(blast.delay).toBeCloseTo(CAST_LEAD.gust, 5);
+      expect(names(plan)).not.toContain('gust.whoosh');
+    });
+
+    it('D3: a bump that kills slams an octave lower on the contact', () => {
+      const bump: GameEvent = {
+        type: 'bump',
+        unit: 'd1',
+        at: c(4, 2),
+        dir: 'e' as never,
+        into: { kind: 'unit', unit: 'wren', at: c(5, 2) },
+      };
+      const death: GameEvent = {
+        type: 'death',
+        unit: 'd1',
+        at: c(4, 2),
+        side: 'drowned',
+        def: 'beetle' as never,
+      };
+      expect(names(planCues([bump], state, still))).not.toContain('bump.thud');
+      const slam = planCues([bump, death], state, still).plays.find(
+        (p) => p.sound === 'bump.thud',
+      )!;
+      expect(slam.rate).toBeCloseTo(0.5, 1);
+      expect(slam.delay).toBeCloseTo(BUMP_CONTACT, 5);
+    });
+
+    it('D4: every hero wind-up ducks the music −6 dB over the anticipation, back in 0.4 s', () => {
+      for (const a of ['bolt', 'gust', 'draft', 'rime'] as const) {
+        const plan = planCues([cast(a)], state, still);
+        expect(plan.duck, a).toBe(WINDUP_DUCK);
+        expect(1 - 0.7 * plan.duck).toBeCloseTo(0.5, 1);
+        expect(plan.duckShape, a).toEqual({ attack: CAST_LEAD.bolt, hold: 0.25, release: 0.4 });
+      }
+      expect(planCues([cast('bolt')], state, still).length).toBe(CAST_LEAD.bolt);
+      // A big event keeps the big duck's own shape.
+      const won = planCues(
+        [cast('bolt'), { type: 'battleWon', reason: 'x' as never }],
+        state,
+        still,
+      );
+      expect(won.duckShape).toBeUndefined();
+    });
+
+    it('the hit layer meets the board: lightning waits for its stroke, chained hits do not', () => {
+      const plan = planCues(
+        [
+          { type: 'strike', at: c(4, 2), source: 'bolt', from: null },
+          dmg('d1', 1),
+          { type: 'chain', from: c(4, 2), to: c(4, 3), depth: 1, jump: false },
+          dmg('d2', 1),
+        ],
+        state,
+        still,
+      );
+      const hits = plan.plays.filter((p) => p.sound === 'hit.drowned');
+      expect(hits[0]!.delay).toBeCloseTo(STRIKE_LAND, 5);
+      expect(hits[1]!.delay).toBeLessThan(STRIKE_LAND);
+    });
+
+    it('D5: equal hits in one chain rise a semitone and fall 1.5 dB each', () => {
+      const plan = planCues(
+        [dmg('a', 1, 'attack'), dmg('b', 1, 'attack'), dmg('c', 1, 'attack')],
+        state,
+        still,
+      );
+      const hits = plan.plays.filter((p) => p.sound === 'hit.drowned');
+      expect(hits).toHaveLength(3);
+      for (let i = 1; i < hits.length; i++) {
+        expect(hits[i]!.rate / hits[i - 1]!.rate).toBeCloseTo(2 ** (1 / 12), 4);
+        expect(20 * Math.log10(hits[i]!.gain / hits[i - 1]!.gain)).toBeCloseTo(-1.5, 4);
+      }
+    });
+
+    it('D5: a group sends at most six sfx, kills and hits first, a walk counting once', () => {
+      const big: GameEvent[] = [
+        { type: 'strike', at: c(4, 2), source: 'bolt', from: null },
+        ...['a', 'b', 'c', 'd'].flatMap((u, i) => [
+          { type: 'chain', from: c(4, 2), to: c(4, 3 + i), depth: i + 1, jump: false } as GameEvent,
+          dmg(u, 3),
+          { type: 'death', unit: u, at: c(4, 3 + i), side: 'drowned', def: 'beetle' } as GameEvent,
+        ]),
+      ];
+      const plan = planCues(big, state, still);
+      expect(plan.plays.length).toBeLessThanOrEqual(VOICE_CAP);
+      expect(names(plan)).toContain('death.drowned');
+      expect(names(plan)).toContain('sting.kill');
+      expect(names(plan)).not.toContain('thunder.near');
+      const walk: Play[] = Array.from({ length: 5 }, () => ({
+        sound: 'wright.step',
+        delay: 0,
+        gain: 1,
+        rate: 1,
+        pan: 0,
+      }));
+      expect(capVoices(walk)).toHaveLength(5);
+    });
+
+    it('C1: deaths say how — sunk, shattered, blown off — and big Drowned sound lower', () => {
+      const die = (def: string): GameEvent =>
+        ({ type: 'death', unit: 'd1', at: c(4, 2), side: 'drowned', def }) as unknown as GameEvent;
+      expect(names(planCues([die('beetle')], state, still))).toContain('death.drowned');
+      const shatter = names(
+        planCues([dmg('d1', 3, 'rime', ['shatter']), die('beetle')], state, still),
+      );
+      expect(shatter).toContain('death.shatter');
+      expect(shatter).not.toContain('death.drowned');
+      const blown = names(
+        planCues([{ type: 'fall', unit: 'd1', at: c(4, 2) }, die('beetle')], state, still),
+      );
+      expect(blown).toContain('death.blown');
+      expect(blown).toContain('fall.chasm');
+      const rate = (def: string) =>
+        planCues([die(def)], state, still).plays.find((p) => p.sound === 'death.drowned')!.rate;
+      expect(rate('shellback')).toBeLessThan(rate('beetle'));
+    });
+
+    it('D6: a Drowned growls as it rears, then strikes', () => {
+      const plan = planCues(
+        [{ type: 'attack', unit: 'd1', intent: intent('melee'), tiles: [c(5, 5)] }],
+        state,
+        still,
+      );
+      expect(names(plan)).toEqual(['drowned.growl', 'attack.claw']);
+    });
   });
 });

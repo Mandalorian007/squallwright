@@ -6,6 +6,7 @@
  *
  * Lightning (`strike`, `chain`) and weather belong to fx; the board returns 0 for them.
  */
+import { blow } from '../audio/blows';
 import { sting } from '../audio/stings';
 import { HOUSE_BEAT } from '../fx/durations';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
@@ -293,6 +294,13 @@ export class Playback {
     if (p.mode === 2) {
       im.stop(p.ms);
       return;
+    }
+    // The blow's sound on the stop's first frame (audio7, feel7 D1); audio keeps wall time. A
+    // bump's victim (mode 1, damage) is heard in the bump's contact; a freeze is ice forming.
+    const dmg = s.dmg ?? 0;
+    if (p.mode === 0 || (dmg <= 0 && p.colour === 'rime')) {
+      const kind = p.mode === 1 ? 'freeze' : (s.kind ?? 'hit');
+      blow(kind, dmg, s.kill === true, s.boss === true, s.hero === true, s.chained === true);
     }
     if (p.mode === 1) {
       if (s.unit) {
