@@ -17,6 +17,7 @@ import {
 } from '@thunderclap-engine/engine/render';
 import { onReducedMotion, prefersReducedMotion } from '../game/a11y';
 import type { SwCtx } from '../game/engine';
+import { LOOK, type Look } from '../game/look';
 import { onResize, safeInsets } from '../game/mobile';
 import { PALETTE } from '../game/palette';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
@@ -73,6 +74,7 @@ export interface BoardView extends RenderLayer {
  * indigo vignette (not a black one) and a little extra saturation for the toy colours.
  */
 export function boardPost(): Partial<PostSettings> {
+  if (LOOK) return lookPost(LOOK);
   return {
     bloom: {
       enabled: true,
@@ -103,6 +105,46 @@ export function boardPost(): Partial<PostSettings> {
       exposure: 1.0,
       saturation: 1.12,
       contrast: 1.04,
+    } as PostSettings['grade'],
+  };
+}
+
+/** A dev look's post (game/look.ts): the same passes, the look's bloom, vignette and grade. */
+function lookPost(look: Look): Partial<PostSettings> {
+  const p = look.post;
+  return {
+    bloom: {
+      enabled: true,
+      intensity: p.bloom,
+      threshold: 1.0,
+      knee: 0.3,
+      scatter: 0.7,
+    } as PostSettings['bloom'],
+    mist: { enabled: false, density: 0 } as PostSettings['mist'],
+    godRays: { enabled: false, intensity: 0 } as PostSettings['godRays'],
+    ao: {
+      enabled: true,
+      radius: 0.5,
+      intensity: 1.0,
+      bias: 0.03,
+      power: 1.4,
+    } as PostSettings['ao'],
+    vignette: {
+      enabled: true,
+      intensity: p.vignette,
+      radius: 0.7,
+      softness: 0.7,
+      color: p.vignetteColor,
+    } as PostSettings['vignette'],
+    grade: {
+      enabled: true,
+      tonemap: 'aces',
+      exposure: p.exposure,
+      saturation: p.saturation,
+      contrast: p.contrast,
+      lift: p.lift,
+      gamma: p.gamma,
+      gain: p.gain,
     } as PostSettings['grade'],
   };
 }
@@ -152,9 +194,9 @@ const boxMin = [0, 0, 0];
 const boxMax = [0, 0, 0];
 
 /** D-032 lighting: a cool sky fill and a warm low key, a toy diorama at golden twilight. */
-const AMBIENT = lin3('#9db4ff', 0.7);
-const MOON = lin3('#ffe2b8', 1.7);
-const CLEAR = lin(PALETTE.skyTop, 1, 0.9);
+const AMBIENT = LOOK ? lin3(LOOK.light.ambient, LOOK.light.ambientK) : lin3('#9db4ff', 0.7);
+const MOON = LOOK ? lin3(LOOK.light.key, LOOK.light.keyK) : lin3('#ffe2b8', 1.7);
+const CLEAR = LOOK ? lin(LOOK.clear) : lin(PALETTE.skyTop, 1, 0.9);
 const FLASH_FILL = [0, 0, 0, 1];
 const MAX_UNIT_LIGHTS = 4;
 /** The shell's backbuffer cap (src/game/engine.ts `surface.maxDpr`). */
