@@ -63,6 +63,7 @@ import {
   ABILITY_TEXT,
   abilityNeed,
   almanacBand,
+  BAND_SIGN,
   BOSS_TURN_WORDS,
   bandLabel,
   coldNote,
@@ -162,7 +163,9 @@ export function chipBand(card: AlmanacCard): string {
   if (card.kind === 'fog') return card.hide === 0 ? 'Hides none' : `Hides ${card.hide}`;
   if (card.kind === 'calm') return 'Next is wide';
   if (card.axis === null || card.bands.length === 0) return 'No tiles';
-  return card.wide ? 'Wide stripes' : 'On stripes';
+  // intro9 (critic8 P2): the board draws puddles, arrows or snowflakes now, never stripes.
+  const sign = BAND_SIGN[card.kind === 'frost' || card.kind === 'gust' ? card.kind : 'rain'];
+  return card.wide ? `Wide · ${sign}` : `On ${sign}`;
 }
 
 function touchOnly(): boolean {

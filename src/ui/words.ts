@@ -206,7 +206,23 @@ export function keepNumbers(t: string): string {
   return t.replace(/ (\d+)(?=\s*[.,;:·)→]|\s*$)/g, '\u00a0$1');
 }
 
-/** "On stripes", "3 marked tiles": what the card touches, as the board shows it. */
+/**
+ * The sign each banded weather draws on its tiles (board8: a soft wash with blue puddles, arrows or
+ * snowflakes; the old stripes are gone). intro9 (critic8 P2: "On stripes" with no stripes in
+ * sight): the words name the mark the player can see.
+ */
+export const BAND_SIGN: Readonly<Record<'rain' | 'gust' | 'frost', string>> = {
+  rain: 'puddles',
+  gust: 'arrows',
+  frost: 'snowflakes',
+};
+
+const bandSign = (card: AlmanacCard): string =>
+  card.kind === 'rain' || card.kind === 'gust' || card.kind === 'frost'
+    ? BAND_SIGN[card.kind]
+    : 'marks';
+
+/** "On tiles with puddles", "3 marked tiles": what the card touches, as the board shows it. */
 export function bandLabel(card: AlmanacCard): string {
   if (card.kind === 'squall') {
     return card.marks.length === 0 ? 'No marks' : plural(card.marks.length, 'marked tile');
@@ -215,10 +231,10 @@ export function bandLabel(card: AlmanacCard): string {
     return card.hide === 0 ? 'Nothing to hide' : plural(card.hide, 'spawn mark');
   if (card.kind === 'calm') return 'Next card is wide';
   if (card.axis === null || card.bands.length === 0) return 'No tiles';
-  // No row or column numbers: the board shows none. The band is striped on the board, and the
-  // label says plainly that the weather falls there (ux10, critic9: "The striped line" was cryptic).
-  // Short (refine2): beside a four-letter card name, "On striped tiles" took three lines.
-  return 'On stripes';
+  // No row or column numbers: the board shows none. The label names the mark the board draws
+  // there (ux10, critic9: "The striped line" was cryptic; intro9: the stripes became puddles,
+  // arrows and snowflakes). The chip has its own shorter word (hud chipBand).
+  return `On tiles with ${bandSign(card)}`;
 }
 
 /**
@@ -228,7 +244,7 @@ export function bandLabel(card: AlmanacCard): string {
  */
 export function almanacBand(card: AlmanacCard): string {
   const label = bandLabel(card);
-  return card.wide && label === 'On stripes' ? 'On wide stripes' : label;
+  return card.wide && label.startsWith('On tiles with') ? `${label} (wide)` : label;
 }
 
 /** A banded card (Rain, Gust, Frost) with no band on this board. */
@@ -321,15 +337,15 @@ export function weatherEffect(
   if (unbanded(card)) return 'It misses the board this turn.';
   switch (card.kind) {
     case 'rain':
-      return 'The striped tiles get wet. Wet ground carries lightning.';
+      return 'Rain soaks the blue puddle tiles. Wet ground carries lightning.';
     case 'gust': {
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
-      const base = `Everything on the stripes slides 1 tile${dir}${hasIce(b) ? ', further on ice' : ''}. Heavy ones hold.`;
+      const base = `Everything on the arrows slides 1 tile${dir}${hasIce(b) ? ', further on ice' : ''}. Heavy ones hold.`;
       const now = b ? gustNow(b, forecast, 4) : null;
       return now ? `${base} This turn: ${now}` : base;
     }
     case 'frost':
-      return 'Water on the striped tiles freezes, and so does anyone standing in it.';
+      return 'Water on the snowflake tiles freezes, and so does anyone standing in it.';
     case 'squall':
       return card.marks.length === 0
         ? 'No lightning this turn.'

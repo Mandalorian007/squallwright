@@ -6,13 +6,16 @@
  * keyed `weather:<kind>` (rain, gust, frost, squall, fog, calm).
  *
  *   showIntroCard('dredger')                  one card now, whatever the store says
+ *   showIntroCard(['dredger', 'weather:rain']) one card with a section for each kind
  *   createIntros({ doc, host }).check(state)  cards for kinds on the board not yet seen: never two
- *                                             at once; at most PER_TURN a player turn, the
- *                                             second right after the first's "Got it"
+ *                                             at once; at most PER_TURN kinds a player turn,
+ *                                             merged into one card with one "Got it" (intro9)
  *
  * Pure DOM, no canvas. While a card is up a see-through backdrop takes every tap, so the tap that
  * closes it never reaches the board. hud8 (critic8): the backdrop only shades the foot of the
- * screen behind the card; the board stays undimmed.
+ * screen behind the card; the board stays undimmed. intro9 (critic8 P1): a tap that lands while
+ * the card is still popping in (or whose press began before the card was there) is swallowed and
+ * does not close it: a tap meant for the board is never taken as "Got it".
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { GameState } from '../rules/types';
@@ -31,8 +34,9 @@ export interface IntroCopy {
 }
 
 /**
- * Cards a player turn may open (final5, critic5 #1): a boss and the weather it opens under both
- * matter on turn 1, so the second follows the first back to back. A third waits a turn.
+ * Kinds a player turn may introduce (final5, critic5 #1): a boss and the weather it opens under
+ * both matter on turn 1. intro9 (critic8 P1: the boss stacked two cards back to back): kinds due
+ * together share one card, a section each, one "Got it". A third kind waits a turn.
  */
 export const PER_TURN = 2;
 
@@ -43,19 +47,19 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
   // The weather (refine3 #7): one line on first sight. It all lands when you end the turn.
   'weather:rain': {
     name: 'Rain',
-    line: 'When you end the turn, the striped tiles get wet. Wet ground carries Bolt.',
+    line: 'When you end the turn, rain soaks the blue puddle tiles. Wet ground carries Bolt.',
     boss: false,
     weather: true,
   },
   'weather:gust': {
     name: 'Wind',
-    line: 'When you end the turn, everyone on the stripes slides 1 tile. Let it shove the Drowned.',
+    line: 'When you end the turn, everyone on the arrows slides 1 tile. Let it shove the Drowned.',
     boss: false,
     weather: true,
   },
   'weather:frost': {
     name: 'Frost',
-    line: 'When you end the turn, water on the stripes freezes, with anyone standing in it.',
+    line: 'When you end the turn, water on the snowflakes freezes, with anyone standing in it.',
     boss: false,
     weather: true,
   },
@@ -259,6 +263,11 @@ const CSS = `
   border-radius: 12px; border: 3px solid var(--sc-line); background: var(--sc-gold-bg); color: var(--sc-ink); font: inherit;
   font-weight: 900; font-size: 17px; box-shadow: inset 0 2px 0 rgba(255, 246, 220, 0.6), 0 3px 0 var(--sc-gold-lo),
   0 0 16px rgba(255, 170, 60, 0.28); cursor: pointer; }
+.sw-intro__sec + .sw-intro__sec { margin-top: 10px; padding-top: 10px; border-top: 2px solid var(--sc-line); }
+.sw-intro[data-many] .sw-intro__name { font-size: 22px; }
+.sw-intro[data-many] .sw-intro__line { font-size: 16px; }
+.sw-intro__sec[data-boss] .sw-intro__kicker { background: var(--sc-threat-lo); color: var(--sc-text); }
+.sw-intro__sec[data-weather] .sw-intro__kicker { background: var(--sc-hesper); color: var(--sc-ink); }
 .sw-intro__go:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 2px; }
 @keyframes sw-intro-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sw-intro-pop { from { transform: translateY(-10px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -291,12 +300,26 @@ export interface ShowIntroOptions {
 }
 
 /**
- * Show the card for `kind` now (whatever the store says), or null when the kind has none. One
- * tap anywhere, Enter, Space or Escape closes it.
+ * intro9 (critic8 P1): a tap is only "Got it" when its press began on the card and the card has
+ * finished popping in. A tap meant for the board that lands as the card arrives is swallowed.
  */
-export function showIntroCard(kind: string, opts: ShowIntroOptions = {}): IntroCardHandle | null {
-  const copy = introCopy(kind);
-  if (!copy) return null;
+export const INTRO_GUARD_MS = 200;
+
+const nowMs = (doc: Document): number => doc.defaultView?.performance?.now() ?? Date.now();
+
+/**
+ * Show the card for `kind` now (whatever the store says), or null when the kind has none. A list
+ * of kinds makes one card with a section each (intro9), in the order given. One tap anywhere,
+ * Enter, Space or Escape closes it.
+ */
+export function showIntroCard(
+  kinds: string | readonly string[],
+  opts: ShowIntroOptions = {},
+): IntroCardHandle | null {
+  const list = (typeof kinds === 'string' ? [kinds] : kinds).filter((k) => introCopy(k));
+  const copies = list.map((k) => introCopy(k)!);
+  const first = copies[0];
+  if (!first) return null;
   const doc = opts.doc ?? document;
   ensureStyle(doc);
   const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') => {
@@ -307,19 +330,29 @@ export function showIntroCard(kind: string, opts: ShowIntroOptions = {}): IntroC
   };
   const root = mk('div', 'sw-intro');
   root.dataset.testid = 'intro-card';
-  root.dataset.kind = kind;
-  if (copy.boss) root.dataset.boss = '';
-  if (copy.weather) root.dataset.weather = '';
+  root.dataset.kind = list[0]!;
+  root.dataset.kinds = list.join(' ');
+  if (first.boss) root.dataset.boss = '';
+  if (first.weather) root.dataset.weather = '';
+  if (copies.length > 1) root.dataset.many = '';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-label', `${copy.kicker}: ${copy.name}`);
+  root.setAttribute('aria-label', copies.map((c) => `${c.kicker}: ${c.name}`).join('. '));
   const card = mk('div', 'sw-intro__card');
-  card.append(
-    mk('p', 'sw-intro__kicker', copy.kicker),
-    mk('h2', 'sw-intro__name', copy.name),
-    mk('p', 'sw-intro__line', copy.line),
-  );
-  if (copy.foot) card.append(mk('p', 'sw-intro__foot', copy.foot));
+  for (let i = 0; i < copies.length; i++) {
+    const copy = copies[i]!;
+    const sec = mk('section', 'sw-intro__sec');
+    sec.dataset.kind = list[i]!;
+    if (copy.boss) sec.dataset.boss = '';
+    if (copy.weather) sec.dataset.weather = '';
+    sec.append(
+      mk('p', 'sw-intro__kicker', copy.kicker),
+      mk('h2', 'sw-intro__name', copy.name),
+      mk('p', 'sw-intro__line', copy.line),
+    );
+    if (copy.foot) sec.append(mk('p', 'sw-intro__foot', copy.foot));
+    card.append(sec);
+  }
   const go = mk('button', 'sw-intro__go', 'Got it');
   go.type = 'button';
   go.dataset.testid = 'intro-go';
@@ -327,6 +360,10 @@ export function showIntroCard(kind: string, opts: ShowIntroOptions = {}): IntroC
   root.append(card);
 
   let open = true;
+  const openedAt = nowMs(doc);
+  const settled = () => nowMs(doc) - openedAt >= INTRO_GUARD_MS;
+  /** The press that began on the card (a tap whose press began on the board never closes it). */
+  let pressed = false;
   const close = () => {
     if (!open) return;
     open = false;
@@ -338,15 +375,22 @@ export function showIntroCard(kind: string, opts: ShowIntroOptions = {}): IntroC
     if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       e.stopPropagation();
-      close();
+      // A key held or pressed for the board as the card arrives does not close it.
+      if (!e.repeat && settled()) close();
     }
   };
   // The whole card is the button: the tap that closes it stops here, never on the board.
-  const swallow = (e: Event) => e.stopPropagation();
-  root.addEventListener('pointerdown', swallow);
-  root.addEventListener('pointerup', swallow);
+  root.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    pressed = settled();
+  });
+  root.addEventListener('pointerup', (e) => e.stopPropagation());
   root.addEventListener('click', (e) => {
     e.stopPropagation();
+    // A pointer click (detail > 0) counts only if its press began on the settled card; a
+    // synthetic click (detail 0: a screen reader, or el.click()) always does.
+    if (e.detail > 0 && !pressed) return;
+    pressed = false;
     close();
   });
   doc.addEventListener('keydown', onKey, true);
@@ -370,8 +414,10 @@ export interface Intros {
    * a card opens before the first tap of the turn, never just after it.
    */
   wouldShow(state: GameState | null | undefined): boolean;
-  /** The kind of the card that is up (`weather:<kind>` for a weather card), or null. */
+  /** The first kind on the card that is up (`weather:<kind>` for a weather card), or null. */
   current(): string | null;
+  /** intro9: every kind on the card that is up (a merged card has more than one), or []. */
+  kinds(): readonly string[];
   /**
    * polish9: kinds that must wait for now (still queued, shown on a later check once released);
    * null releases them all. The taught battle holds its Drowned cards through the hands-on cues
@@ -415,8 +461,6 @@ export function createIntros(opts: {
   /** The turn the last card showed on, and how many showed on it (PER_TURN at most). */
   let shownFor: unknown;
   let shownCount = 0;
-  /** The last state checked: a second card on the same turn follows the first one's "Got it". */
-  let last: GameState | null | undefined;
   /** The battle's turn number; a state with no turn (tests) counts as its own turn. */
   const turnOf = (state: GameState | null | undefined): unknown => state?.battle?.turn ?? state;
   let disposed = false;
@@ -432,29 +476,23 @@ export function createIntros(opts: {
       known.delete(kind);
     }
   };
-  const show = (kind: string, state: GameState | null | undefined): boolean => {
+  const show = (kinds: readonly string[], state: GameState | null | undefined): boolean => {
     if (over(state)) return false;
-    const h = showIntroCard(kind, {
+    const h = showIntroCard(kinds, {
       doc: opts.doc,
       host: opts.host,
       onDone: () => {
         if (current !== h) return;
         current = null;
-        // final5 (critic5 #1): one card a turn made the next ones late (the Rain card came after
-        // the rain, the Squall card never). A second due card follows at once, the most urgent
-        // first; a third waits a turn (harden5 #2: never a wall of cards).
-        if (!disposed && shownCount < PER_TURN && turnOf(last) === shownFor && !over(last)) {
-          showNext(last);
-        }
       },
     });
     if (!h) return false;
     current = h;
     if (turnOf(state) !== shownFor) shownCount = 0;
     shownFor = turnOf(state);
-    shownCount++;
+    shownCount += kinds.length;
     // Seen once it is on screen (a card queued but never shown stays due next time).
-    markSeen(store, kind);
+    for (const kind of kinds) markSeen(store, kind);
     return true;
   };
   const flush = () => {
@@ -470,27 +508,29 @@ export function createIntros(opts: {
     return p === 'won' || p === 'lost';
   };
   /**
-   * The most urgent due card: a boss first (it opens the fight), then the weather that is on now
-   * (it may be gone next turn), then the Drowned in the order they came. The rest wait a turn.
+   * The most urgent due kinds, PER_TURN at most, on one card (intro9, critic8 P1: two cards back
+   * to back over the boss's first turn): a boss first (it opens the fight), then the weather that
+   * is on now (it may be gone next turn), then the Drowned in the order they came. The rest wait
+   * a turn.
    */
   const showNext = (state: GameState | null | undefined) => {
+    if (disposed || current) return;
     prune(state);
     const rank = (k: string) => (introCopy(k)?.boss ? 0 : k === weatherKey(state) ? 1 : 2);
-    while (!disposed && !current) {
-      let i = -1;
-      for (let j = 0; j < queue.length; j++) {
-        if (!free(queue[j]!)) continue;
-        if (i < 0 || rank(queue[j]!) < rank(queue[i]!)) i = j;
-      }
-      if (i < 0) break;
-      show(queue.splice(i, 1)[0]!, state);
-    }
+    const picks = queue
+      .map((k, i) => ({ k, i }))
+      .filter(({ k }) => free(k))
+      .sort((a, b) => rank(a.k) - rank(b.k) || a.i - b.i)
+      .slice(0, Math.max(0, PER_TURN - (turnOf(state) === shownFor ? shownCount : 0)))
+      .map(({ k }) => k);
+    if (picks.length === 0) return;
+    for (const k of picks) queue.splice(queue.indexOf(k), 1);
+    show(picks, state);
   };
   return {
     check(state) {
       if (disposed) return;
       if (over(state)) return flush();
-      last = state;
       for (const kind of introsDue(state, known)) {
         known.add(kind);
         queue.push(kind);
@@ -507,6 +547,7 @@ export function createIntros(opts: {
       wait = w;
     },
     current: () => (current ? (current.el.dataset.kind ?? null) : null),
+    kinds: () => (current ? (current.el.dataset.kinds ?? '').split(' ').filter(Boolean) : []),
     pending: () => [...queue],
     flush,
     dispose() {

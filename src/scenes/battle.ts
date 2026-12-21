@@ -955,8 +955,7 @@ export function createBattleScene(
     if (sel.unit !== null && !intros.open()) return;
     intros.check(s);
     // The weather's own card names it: the "Now: <weather>" ribbon would only cover the card.
-    const k = intros.current();
-    if (k && weatherRibbonKind && k === `weather:${weatherRibbonKind}`) {
+    if (weatherRibbonKind && intros.kinds().includes(`weather:${weatherRibbonKind}`)) {
       weatherRibbonKind = null;
       weatherRibbonIn = 0;
     }
@@ -1680,6 +1679,10 @@ export function createBattleScene(
           it.dispose();
           if (intros === it) intros = null;
         });
+        // intro9 (critic8 P1: on Continue the card came 1-4 s after the board, as the player
+        // tapped): a battle opens with no "Your turn" sweep to wait out, so its cards open now,
+        // before the board's first frame takes a tap. Later turns still wait for their sweep.
+        if (startState.battle?.phase === 'player') introsTurn = startState.battle.turn;
         checkIntros(startState);
       }
     },
@@ -1728,8 +1731,8 @@ export function createBattleScene(
             // A card is up (a boss's, say): the ribbon waits for it, never sweeps under it.
             if (intros?.open()) {
               weatherRibbonIn = 0.25;
-              // final5: the weather's own card followed the boss's: it names the weather already.
-              if (intros.current() === `weather:${weatherRibbonKind}`) {
+              // final5: the weather's own card (or section, intro9) names the weather already.
+              if (intros.kinds().includes(`weather:${weatherRibbonKind}`)) {
                 weatherRibbonKind = null;
                 weatherRibbonIn = 0;
               }

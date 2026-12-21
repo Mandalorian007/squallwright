@@ -82,17 +82,17 @@
   "weather": {
     "rain": {
       "name": "Rain",
-      "text": "The striped tiles get wet. Wet ground carries lightning.",
+      "text": "Rain soaks the blue puddle tiles. Wet ground carries lightning.",
       "tip": "Bolt a soggy crowd."
     },
     "gust": {
       "name": "Wind",
-      "text": "The wind blows everything on the striped tiles one tile along.",
+      "text": "The wind blows everything on the arrows one tile along.",
       "tip": "Blow the Drowned into rocks or each other."
     },
     "frost": {
       "name": "Frost",
-      "text": "Water on the striped tiles freezes, and so does anyone standing in it.",
+      "text": "Water on the snowflake tiles freezes, and so does anyone standing in it.",
       "tip": "Get the Drowned into the river first."
     },
     "squall": {
