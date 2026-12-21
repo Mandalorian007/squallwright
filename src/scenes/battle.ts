@@ -274,7 +274,7 @@ const DAILY_STYLE = `
 .tc-overlay[data-form-factor^="phone"] .sw-alm { position: relative; }
 .tc-overlay[data-form-factor^="phone"] .sw-alm > .sw-label:has(.sw-daily-tag) { display: block;
   position: absolute; top: 2px; right: 10px; z-index: 1; font-size: 0; line-height: 1; padding: 2px 6px;
-  border-radius: 8px; background: var(--sc-line, #141a2e); }
+  border-radius: 8px; background: var(--sc-line); }
 /* The portrait chip is one row with the weather's name in its top corner: the tab hangs off its
    bottom edge instead, as the skin's badges do. */
 .tc-overlay[data-form-factor="phone-portrait"] .sw-alm > .sw-label:has(.sw-daily-tag) { top: auto; bottom: -9px; right: 8px; }
@@ -282,7 +282,7 @@ const DAILY_STYLE = `
    name (hud5, uxa11y #3: "WI DAILY #4" hid "Wind"). */
 .tc-overlay[data-form-factor="phone-landscape"] .sw-alm > .sw-label:has(.sw-daily-tag) { position: static;
   order: 9; align-self: flex-start; margin-top: 3px; }
-.tc-overlay[data-form-factor^="phone"] .sw-daily-tag { font-size: 11px; font-weight: 800; color: var(--sc-gold, #ffc83d); }
+.tc-overlay[data-form-factor^="phone"] .sw-daily-tag { font-size: 11px; font-weight: 800; color: var(--sc-gold); }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag::after { content: none; }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag__full { display: none; }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag__short { display: inline; }`;

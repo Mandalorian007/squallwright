@@ -145,7 +145,7 @@ for (const [width, height] of VIEWPORTS) {
         const s = m ? getComputedStyle(m) : null;
         return s ? { bg: s.backgroundColor, shadow: s.boxShadow } : null;
       });
-      expect(mark?.bg).toBe('rgb(255, 77, 58)');
+      expect(mark?.bg).toBe('rgb(255, 82, 51)');
       expect(mark?.shadow).toBe('none');
     });
 

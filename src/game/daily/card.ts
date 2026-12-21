@@ -10,7 +10,7 @@ import { type DailyResult, type Streaks, starsOfResult } from './record';
 import { type CopyOutcome, copyText, SHARE_LEGEND, shareText } from './share';
 
 const CSS = `
-.swdc__stars { margin: 0 0 8px; font-size: 32px; line-height: 1; letter-spacing: 4px; color: #ffcf33; }
+.swdc__stars { margin: 0 0 8px; font-size: 32px; line-height: 1; letter-spacing: 4px; color: var(--sc-gold); }
 .swdc { box-sizing: border-box; width: 100%; max-width: 420px; padding: 14px 16px 16px;
   background: ${P.slate}; border: 2px solid ${P.outline}; border-radius: 4px; color: ${P.bone};
   font-family: var(--sw-font-body, sans-serif); pointer-events: auto; }

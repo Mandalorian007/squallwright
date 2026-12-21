@@ -7,14 +7,15 @@ import type { AbilityId, GameEvent } from '../rules/types';
 
 /**
  * The hero's wind-up (vfx7, feel7 §2b "anticipation"): the cast is a beat of its own (beats.ts)
- * and its effect lands this long after the tap. Bolt's stroke grows 60 ms more, so its contact
- * lands at ~200 ms; Gust and Rime hit as their beat opens.
+ * and its effect lands this long after the tap: Bolt's stroke falls at 180 ms, Gust and Rime hit
+ * as their beat opens. Mirrors audio `CAST_LEAD` (audio/cues.ts, audio7), whose cues land on the
+ * impact; durations.test.ts holds the two together.
  */
 export const WINDUP: Record<AbilityId, number> = {
-  bolt: 0.14,
-  gust: 0.17,
-  draft: 0.17,
-  rime: 0.17,
+  bolt: 0.18,
+  gust: 0.15,
+  draft: 0.15,
+  rime: 0.16,
 };
 
 /**

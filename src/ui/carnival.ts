@@ -1,12 +1,14 @@
 /**
- * Storm Carnival (D-032, docs/research/casual-visual.md): the casual skin over the HUD and its
- * panels. It is one layer, appended after the HUD sheet (styles.ts) so it wins: chunky navy
- * panels with a 3 px outline and a 14 px radius, pressable buttons with a lip, one gold primary
- * per screen, a 14 px text floor and big hero numerals.
+ * The casual skin over the HUD and its panels (D-032's layout, wave 7's "Stormlit" colour, hud7).
+ * It is one layer, appended after the HUD sheet (styles.ts) so it wins: storm-glass panels
+ * (translucent slate, a cool rim, a soft inner glow) with a 14 px radius, pressable buttons with a
+ * short lip, bone words, ONE lantern-gold primary per screen, a 14 px text floor and big hero
+ * numerals. The file keeps its old name so other lanes' imports hold.
  *
- * The tokens are `--sc-*`, set here on the overlay and the panels; the shell's `--sw-*` palette
- * (game/palette, world lane) is untouched.
+ * The tokens are `--sc-*` from game/hud-tokens.ts (the one token file), set here on the overlay
+ * and the panels; the shell's `--sw-*` palette (game/palette, world lane) is untouched.
  */
+import { HUD_ROOTS, HUD_VARS } from '../game/hud-tokens';
 
 const PL = '.tc-overlay[data-form-factor="phone-landscape"]';
 const PP = '.tc-overlay[data-form-factor="phone-portrait"]';
@@ -15,30 +17,11 @@ const PP = '.tc-overlay[data-form-factor="phone-portrait"]';
 const HEART =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.3C5.6 16.3 1.5 12.8 1.5 8.3 1.5 5.1 4 2.7 7 2.7c2 0 3.8 1 5 2.6 1.2-1.6 3-2.6 5-2.6 3 0 5.5 2.4 5.5 5.6 0 4.5-4.1 8-10.5 13z'/%3E%3C/svg%3E\")";
 
-export const TOKENS = `
-  --sc-panel: #1f2a44;
-  --sc-panel-hi: #2f3e66;
-  --sc-panel-lo: #18213a;
-  --sc-line: #141a2e;
-  --sc-gold: #ffc83d;
-  --sc-gold-hi: #ffe07a;
-  --sc-gold-lo: #c98a12;
-  --sc-threat: #ff4d3a;
-  --sc-threat-lo: #b42a1d;
-  --sc-heal: #4fd18b;
-  --sc-friend: #3aa0ff;
-  --sc-text: #ffffff;
-  --sc-soft: #c9d4f2;
-  --sc-cream: #fff6dc;
-  --sc-wren: #ffcf33;
-  --sc-osric: #38d39f;
-  --sc-hesper: #5ab8ff;
-  --sc-radius: 14px;
-  --sc-font: var(--sw-font-display);
-`;
+/** The HUD's tokens (game/hud-tokens.ts, the one token file): kept under this name for howto.ts. */
+export const TOKENS = HUD_VARS;
 
 export const CARNIVAL_CSS = `
-.tc-overlay, .tc-panel.sw-panel-host, #app { ${TOKENS} }
+${HUD_ROOTS} { ${TOKENS} }
 
 /* ---- Icons (glyphs.ts iconSvg): filled, with a dark outline drawn under the fill ---- */
 .sw-ico { width: 22px; height: 22px; flex: none; fill: currentColor; stroke: var(--sc-line);
@@ -47,45 +30,44 @@ export const CARNIVAL_CSS = `
 .sw-hb .sw-ico { width: 22px; height: 22px; fill: currentColor; stroke: var(--sc-line); stroke-width: 1.6; }
 .sw-hb .sw-ico [data-line] { fill: none; stroke: currentColor; stroke-width: 2.4; }
 
-/* ---- Panels: navy, 14 px radius, 3 px outline, a bevel on top ---- */
-.sw-card { background: linear-gradient(180deg, var(--sc-panel-hi) 0%, var(--sc-panel) 38%, var(--sc-panel) 100%);
-  border: 3px solid var(--sc-line); border-radius: var(--sc-radius);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(10, 14, 28, 0.55); color: var(--sc-text); }
+/* ---- Panels: storm glass, 14 px radius, a dark edge with a cool rim inside it ---- */
+.sw-card { background: var(--sc-glass); border: 3px solid rgba(6, 15, 18, 0.8); border-radius: var(--sc-radius);
+  box-shadow: var(--sc-glass-shadow); color: var(--sc-text); }
 .sw-hud { color: var(--sc-text); }
 .sw-label { color: var(--sc-soft); letter-spacing: 0.04em; }
 .sw-muted { color: var(--sc-soft); }
 
-/* ---- Buttons: chunky, a 4 px lip, a press drops 3 px ---- */
+/* ---- Buttons: glass, a short lip, a press drops 3 px ---- */
 .sw-hud .sw-hb, .sw-panel .sw-hb { font-family: var(--sc-font); font-weight: 800; }
-.sw-hb { border: 3px solid var(--sc-line); border-radius: 12px; background: var(--sc-panel-hi); color: var(--sc-text);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 4px 0 var(--sc-line);
+.sw-hb { border: 3px solid rgba(6, 15, 18, 0.85); border-radius: 12px; color: var(--sc-text);
+  background: linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%);
+  box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22), 0 4px 0 rgba(2, 8, 10, 0.75);
   font-family: var(--sc-font); font-weight: 800; letter-spacing: 0.02em;
   transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; margin-bottom: 4px; }
-.sw-hb:active:not(:disabled) { transform: translateY(3px); border-color: var(--sc-line);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 1px 0 var(--sc-line); }
-.sw-hb:disabled { opacity: 0.45; box-shadow: 0 2px 0 var(--sc-line); }
+.sw-hb:active:not(:disabled) { transform: translateY(3px);
+  box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22), 0 1px 0 rgba(2, 8, 10, 0.75); }
+.sw-hb:disabled { opacity: 0.45; box-shadow: 0 2px 0 rgba(2, 8, 10, 0.75); }
 /* An off HUD button stays solid: at 45 % the board's rain and fences showed through it as stray
    grey bars (uxa11y #15). Its words and icon dim instead. */
-.sw-hud .sw-hb:disabled { opacity: 1; background: var(--sc-panel-lo); color: rgba(201, 212, 242, 0.42); }
+.sw-hud .sw-hb:disabled { opacity: 1; background: rgba(16, 28, 32, 0.94); color: rgba(185, 205, 202, 0.5); }
 .sw-hud .sw-hb:disabled .sw-ico { opacity: 0.42; }
-.sw-hb[aria-pressed="true"] { border-color: var(--sc-line); box-shadow: inset 0 0 0 3px var(--sc-gold), 0 4px 0 var(--sc-line); }
-.sw-hb--ghost { background: var(--sc-panel); border-color: var(--sc-line); }
-/* The one gold button on a screen. */
-.sw-hb.sw-hb--primary { background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
-  color: var(--sc-line); border-color: var(--sc-line);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
-.sw-hb.sw-hb--primary:active:not(:disabled) { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 1px 0 var(--sc-gold-lo); }
-/* A warning End turn: coral, still loud, still one. */
-.sw-hb.sw-hb--warn { background: linear-gradient(180deg, #ff8a6e 0%, var(--sc-threat) 60%); color: var(--sc-text);
-  border-color: var(--sc-line); text-shadow: 0 2px 0 rgba(20, 26, 46, 0.6);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 var(--sc-threat-lo), 0 4px 0 3px var(--sc-line); }
+.sw-hb[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--sc-gold), 0 0 12px rgba(247, 181, 56, 0.3), 0 4px 0 rgba(2, 8, 10, 0.75); }
+.sw-hb--ghost { background: rgba(22, 38, 43, 0.9); }
+/* The one lantern-gold button on a screen. */
+.sw-hb.sw-hb--primary { background: var(--sc-gold-bg); color: var(--sc-ink); border-color: var(--sc-line);
+  box-shadow: var(--sc-gold-shadow); }
+.sw-hb.sw-hb--primary:active:not(:disabled) { box-shadow: var(--sc-gold-shadow-down); }
+/* A warning End turn: ember red, still loud, still one (bone words at 5:1 on its foot). */
+.sw-hb.sw-hb--warn { background: linear-gradient(180deg, #e2563a 0%, #c23c22 50%, #a8301c 100%); color: var(--sc-text);
+  border-color: var(--sc-line); text-shadow: 0 2px 0 rgba(6, 15, 18, 0.6);
+  box-shadow: inset 0 2px 0 rgba(255, 220, 200, 0.3), 0 4px 0 #6a1d10, 0 4px 0 3px var(--sc-line), 0 0 18px rgba(255, 82, 51, 0.3); }
 .sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 2px; }
 /* The help lane's "look here" (data-hl): a gold, rounded, breathing glow, never the thin pale
    square that read as a stray focus ring around the ability row (uxa11y #33). */
 .sw-hud [data-hl], .sw-hud[data-hl] { outline: 3px solid var(--sc-gold); outline-offset: 0; border-radius: 16px;
   animation: sc-hl 1.4s ease-in-out infinite; }
-@keyframes sc-hl { 0%, 100% { outline-color: var(--sc-gold); box-shadow: 0 0 14px rgba(255, 200, 61, 0.5); }
-  50% { outline-color: rgba(255, 200, 61, 0.4); box-shadow: 0 0 0 rgba(255, 200, 61, 0); } }
+@keyframes sc-hl { 0%, 100% { outline-color: var(--sc-gold); box-shadow: 0 0 16px rgba(247, 181, 56, 0.55); }
+  50% { outline-color: rgba(247, 181, 56, 0.4); box-shadow: 0 0 0 rgba(247, 181, 56, 0); } }
 /* A row is never a stop of its own (uxa11y #33): only its buttons show focus. */
 .sw-abil:focus, .sw-ctl:focus, .sw-units:focus, .sw-end:focus, .sw-abil__row:focus { outline: none; }
 .sw-ctl[data-over] .sw-hb, .sw-end__btn[data-over] { opacity: 0.3; }
@@ -93,17 +75,17 @@ export const CARNIVAL_CSS = `
 /* ---- Hearts: the glass ---- */
 .sw-glass__heart { color: var(--sc-threat); width: 24px; height: 24px; }
 /* No hearts left: the big heart empties too (uxa11y #7). */
-.sw-glass[data-empty] .sw-glass__heart { color: rgba(201, 212, 242, 0.35); }
+.sw-glass[data-empty] .sw-glass__heart { color: rgba(185, 205, 202, 0.35); }
 .sw-glass__num { font-family: var(--sc-font); font-weight: 900; color: var(--sc-text);
   text-shadow: 0 2px 0 var(--sc-line); }
 .sw-glass__marks { gap: 2px; }
-.sw-glass__mark { border: none; border-radius: 0; background: rgba(201, 212, 242, 0.28);
+.sw-glass__mark { border: none; border-radius: 0; background: rgba(185, 205, 202, 0.28);
   -webkit-mask: ${HEART} center / contain no-repeat; mask: ${HEART} center / contain no-repeat; }
 .sw-glass__mark[data-on] { background: var(--sc-threat); border: none; }
 .sw-glass__mark[data-on][data-pending] { border: none; background: var(--sc-gold);
   animation: sc-heart-pending 0.9s steps(1, end) infinite; }
-@keyframes sc-heart-pending { 50% { background: rgba(201, 212, 242, 0.28); } }
-@keyframes sw-crack { 0% { background: var(--sc-text); transform: scale(1.5); } 100% { background: rgba(201, 212, 242, 0.28); transform: none; } }
+@keyframes sc-heart-pending { 50% { background: rgba(185, 205, 202, 0.28); } }
+@keyframes sw-crack { 0% { background: var(--sc-text); transform: scale(1.5); } 100% { background: rgba(185, 205, 202, 0.28); transform: none; } }
 @keyframes sw-gain { 0% { transform: scale(0.2); background: var(--sc-heal); } 100% { transform: none; } }
 
 /* ---- Weather chip (the Almanac card) ---- */
@@ -129,7 +111,7 @@ export const CARNIVAL_CSS = `
 .sw-wcard__role, .sw-wcard__kit { color: var(--sc-soft); }
 .sw-wcard__state { color: var(--sc-soft); font-size: 14px; }
 .sw-wcard__state[data-ready] { color: var(--sc-text); }
-.sw-pip { border: 2px solid var(--sc-line); border-radius: 50%; background: rgba(201, 212, 242, 0.25); }
+.sw-pip { border: 2px solid var(--sc-line); border-radius: 50%; background: rgba(185, 205, 202, 0.25); }
 .sw-pip[data-on] { background: var(--sc-heal); }
 .sw-wcard[aria-pressed="true"] { border-color: var(--sc-line); border-left-color: var(--sc-line);
   box-shadow: inset 0 0 0 3px var(--sc-hero), 0 0 0 3px var(--sc-line), 0 0 16px 2px var(--sc-hero); }
@@ -137,20 +119,20 @@ export const CARNIVAL_CSS = `
 .sw-wcard[data-state="done"] .sw-wcard__name { opacity: 0.75; }
 .sw-wcard[data-state="down"] { opacity: 0.45; filter: grayscale(1); }
 .sw-wcard[data-next] { animation: sc-ready 1.6s ease-in-out infinite; }
-@keyframes sc-ready { 0%, 100% { box-shadow: inset 0 2px 0 rgba(255,255,255,0.12), 0 3px 0 rgba(10,14,28,0.55); }
+@keyframes sc-ready { 0%, 100% { box-shadow: var(--sc-glass-shadow); }
   50% { box-shadow: inset 0 0 0 2px var(--sc-hero), 0 0 14px 1px var(--sc-hero); } }
 
 /* The portrait: a round face in a hero-colour ring, an HP badge, a tick once done. */
 .sw-wcard__face { display: none; position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%;
-  background: var(--sc-hero); border: 3px solid var(--sc-line); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18); }
+  background: var(--sc-hero); border: 3px solid var(--sc-line); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18), 0 0 10px -2px var(--sc-hero); }
 .sw-face { width: 100%; height: 100%; border-radius: 50%; display: block; }
 .sw-face__bg { fill: var(--sc-hero); }
-.sw-face__glow { fill: rgba(255, 255, 255, 0.35); }
-.sw-face__cloak { fill: #2a3561; stroke: var(--sc-line); stroke-width: 1.5; }
-.sw-face__skin { fill: #ffd7b0; stroke: var(--sc-line); stroke-width: 1.5; }
+.sw-face__glow { fill: rgba(255, 248, 230, 0.32); }
+.sw-face__cloak { fill: var(--sc-cloak); stroke: var(--sc-line); stroke-width: 1.5; }
+.sw-face__skin { fill: #f6d2ac; stroke: var(--sc-line); stroke-width: 1.5; }
 .sw-face__eye { fill: var(--sc-line); }
 .sw-face__mouth { fill: none; stroke: var(--sc-line); stroke-width: 1.5; stroke-linecap: round; }
-.sw-face__hat { fill: #3b4a80; stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
+.sw-face__hat { fill: var(--sc-hat); stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
 .sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
 .sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
 .sw-wcard__hpnum { position: absolute; right: -6px; bottom: -4px; min-width: 22px; height: 22px; padding: 0 4px;
@@ -174,31 +156,33 @@ export const CARNIVAL_CSS = `
 .sw-abtn { position: relative; }
 .sw-abtn__text, .sw-abtn__tip, .sw-abtn__stat { color: var(--sc-soft); }
 .sw-abtn[aria-pressed="true"] .sw-abtn__text { color: var(--sc-text); }
-.sw-abtn[data-aiming], .sw-abil__move[data-aiming] { background: var(--sc-cream); color: var(--sc-line); }
+/* Aiming: the card is lit by the lantern (a warm glass and a gold ring), bone words. */
+.sw-abtn[data-aiming], .sw-abil__move[data-aiming] { color: var(--sc-text);
+  background: linear-gradient(180deg, rgba(96, 74, 36, 0.96) 0%, rgba(58, 45, 24, 0.96) 100%);
+  box-shadow: inset 0 0 0 3px var(--sc-gold), 0 0 14px rgba(247, 181, 56, 0.35), 0 4px 0 rgba(2, 8, 10, 0.75); }
 .sw-abtn[data-aiming] .sw-abtn__text, .sw-abtn[data-aiming] .sw-abtn__tip, .sw-abtn[data-aiming] .sw-abtn__stat,
-.sw-abil__move[data-aiming] .sw-abtn__text { color: var(--sc-line); }
-.sw-abtn[data-aiming] .sw-abtn__ico { color: var(--sc-line); }
-.sw-abtn[data-pending] { background: var(--sc-panel); color: var(--sc-text); }
+.sw-abil__move[data-aiming] .sw-abtn__text { color: var(--sc-text); }
+.sw-abtn[data-aiming] .sw-abtn__ico { color: var(--sc-gold-hi); }
+.sw-abtn[data-pending] { background: rgba(22, 38, 43, 0.94); color: var(--sc-text); }
 .sw-abtn[data-pending] .sw-abtn__text { color: var(--sc-text); }
 .sw-abtn[data-pending] .sw-abtn__tip, .sw-abtn[data-pending] .sw-abtn__stat { color: var(--sc-soft); }
 .sw-abil[data-wright] .sw-abtn, .sw-abil[data-wright] .sw-abil__move { border-left: 3px solid var(--sc-line); }
 .sw-abil[data-wright] .sw-abil__who { color: var(--sc-text); }
 .sw-abil__hint { color: var(--sc-soft); }
-.sw-abil__confirm { background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 60%); color: var(--sc-line);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
+.sw-abil__confirm { background: var(--sc-gold-bg); color: var(--sc-ink); box-shadow: var(--sc-gold-shadow); }
 .sw-abil__move .sw-abtn__ico { color: var(--sc-heal); }
 /* The card's line 2 (portrait only): icon-and-number chips, or one short word. */
 .sw-abtn__line { display: none; }
 .sw-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 5px 2px 3px; border-radius: 8px;
   font-family: var(--sw-font-body); font-weight: 800; font-size: 15px; line-height: 1; letter-spacing: 0;
-  background: rgba(255, 255, 255, 0.12); color: var(--sc-text); }
+  background: rgba(200, 235, 230, 0.12); color: var(--sc-text); }
 .sw-hb .sw-chip__ico { width: 15px; height: 15px; flex: none; stroke-width: 1.2; }
 .sw-chip--word { padding: 2px 0; background: none; color: var(--sc-soft); font-weight: 700; font-size: 14px; }
-.sw-chip[data-tone="good"]:not(.sw-chip--word) { background: var(--sc-heal); color: var(--sc-line); }
-.sw-chip[data-tone="bad"]:not(.sw-chip--word) { background: var(--sc-threat); color: var(--sc-text); }
+.sw-chip[data-tone="good"]:not(.sw-chip--word) { background: var(--sc-heal); color: var(--sc-ink); }
+.sw-chip[data-tone="bad"]:not(.sw-chip--word) { background: var(--sc-threat-lo); color: var(--sc-text); }
 /* The reach ring reads as a ring at 15 px, not a filled disc. */
 .sw-chip__ico[data-icon="target"] path:not([data-line]) { fill: none; stroke: currentColor; stroke-width: 2.6; }
-.sw-abtn[data-aiming]:not([data-pending]) .sw-chip { background: rgba(20, 26, 46, 0.1); color: var(--sc-line); }
+.sw-abtn[data-aiming]:not([data-pending]) .sw-chip { background: rgba(6, 15, 18, 0.35); color: var(--sc-text); }
 .sw-abtn[data-aiming]:not([data-pending]) .sw-chip--word { background: none; }
 .sw-abtn[data-pending] .sw-abtn__ico { color: var(--sc-gold); }
 .sw-abtn:disabled .sw-chip { opacity: 0.75; }
@@ -208,53 +192,50 @@ export const CARNIVAL_CSS = `
 .sw-ctl .sw-hb .sw-ico { color: var(--sc-text); }
 .sw-ctl__hint .sw-ico { color: var(--sc-gold); }
 .sw-end__btn { font-family: var(--sc-font); font-weight: 900; letter-spacing: 0.03em; }
-/* End turn is the HUD's one gold button whenever it can be pressed (D-032). */
+/* End turn is the HUD's one lantern-gold button whenever it can be pressed (D-032). */
 .sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled) {
-  background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
-  color: var(--sc-line);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
-.sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled):active {
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 1px 0 var(--sc-gold-lo); }
+  background: var(--sc-gold-bg); color: var(--sc-ink); border-color: var(--sc-line); box-shadow: var(--sc-gold-shadow); }
+.sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled):active { box-shadow: var(--sc-gold-shadow-down); }
 .sw-end__sub { color: inherit; opacity: 0.85; }
 /* Spoken only (a separator in an accessible name). Opacity 0 also tells the clipped-text check
    (ui/clip.ts) it is not a cut line; screen readers still read it. */
 .sw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; }
 /* The pause sheet's Sound switch: "On" reads as lit, "Off" as dim. */
 .sw-switch { min-width: 72px; }
-.sw-switch[aria-checked="true"] { background: var(--sc-gold); color: var(--sc-line); border-color: var(--sc-line); }
-.sw-switch[aria-checked="false"] { background: var(--sc-panel-hi); color: var(--sc-soft); }
+.sw-switch[aria-checked="true"] { background: var(--sc-gold-bg); color: var(--sc-ink); border-color: var(--sc-line); }
+.sw-switch[aria-checked="false"] { background: rgba(16, 28, 32, 0.94); color: var(--sc-soft); }
 .sw-end__fc { color: var(--sc-text); }
 .sw-end__fc[data-warn] { color: var(--sc-gold); }
 
-/* ---- The help bubble: cream, navy text, a tail pointing at the board ---- */
-.sw-read__lead { color: var(--sc-line); }
-.sw-read__part[data-tone="good"] { color: #17784a; }
-.sw-read__part[data-tone="bad"] { color: #c0281a; }
-.sw-read__sep { color: #5a6283; }
+/* ---- The coach strip: storm glass, bone words; good news green, bad news ember ---- */
+.sw-read__lead { color: var(--sc-text); }
+.sw-read__part[data-tone="good"] { color: #7fe3ad; }
+.sw-read__part[data-tone="bad"] { color: #ff9a82; }
+.sw-read__sep { color: var(--sc-soft); }
 
 /* ---- Banner: a ribbon ---- */
-.sw-banner { background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel)); }
+.sw-banner { background: var(--sc-glass-solid); }
 .sw-banner__title { color: var(--sc-text); text-shadow: 0 3px 0 var(--sc-line); }
 .sw-banner__note { color: var(--sc-soft); }
 .sw-banner[data-step="drowned"] .sw-banner__title, .sw-banner[data-step="phase"] .sw-banner__title { color: var(--sc-threat); }
 .sw-banner[data-step="player"] .sw-banner__title { color: var(--sc-gold); }
 
 /* ---- Inspect card ---- */
-.sw-insp { background: var(--sc-panel); }
+.sw-insp { background: var(--sc-glass-solid); box-shadow: var(--sc-glass-shadow); }
 .sw-insp[data-wright] { border-left: 3px solid var(--sc-line); }
 .sw-insp__meta, .sw-insp__line[data-tag] { color: var(--sc-soft); }
 .sw-insp__line[data-intent] { color: #ff8a6e; }
-.sw-insp__pip { border-color: var(--sc-line); background: rgba(201, 212, 242, 0.25); border-radius: 2px; }
+.sw-insp__pip { border-color: var(--sc-line); background: rgba(185, 205, 202, 0.25); border-radius: 2px; }
 .sw-insp__pip[data-on] { background: var(--sc-heal); }
 .sw-insp__hp[data-wounded] .sw-insp__pip[data-on] { background: var(--sc-threat); border-color: var(--sc-line); }
 .sw-insp__tag { border-color: var(--sc-soft); color: var(--sc-text); }
 .sw-insp__tag[data-tag="wounded"] { border-color: var(--sc-threat); color: #ff8a6e; }
 
 /* ---- Engine panels (pause, Almanac, result): the chunky card ---- */
-.tc-panel.sw-panel-host { background: linear-gradient(180deg, var(--sc-panel-hi) 0%, var(--sc-panel) 22%);
-  border: 3px solid var(--sc-line); border-radius: 20px; color: var(--sc-text);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.14), 0 6px 0 var(--sc-line), 0 18px 40px rgba(0, 0, 0, 0.45); }
-.tc-panel-host:has(.sw-panel-host) .tc-backdrop { background: rgba(18, 24, 48, 0.72); }
+.tc-panel.sw-panel-host { background: var(--sc-glass-solid); border: 3px solid var(--sc-line); border-radius: 20px;
+  color: var(--sc-text); box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22),
+  inset 0 0 28px rgba(120, 190, 195, 0.1), 0 5px 0 rgba(2, 8, 10, 0.8), 0 18px 40px rgba(0, 0, 0, 0.5); }
+.tc-panel-host:has(.sw-panel-host) .tc-backdrop { background: var(--sc-scrim); }
 .sw-panel { color: var(--sc-text); }
 .sw-panel__title { font-family: var(--sc-font); color: var(--sc-text); text-shadow: 0 3px 0 var(--sc-line); }
 .sw-panel__note { color: var(--sc-soft); font-size: 16px; }
@@ -271,15 +252,15 @@ export const CARNIVAL_CSS = `
 .sw-result { align-items: stretch; text-align: center; }
 .sw-result .sw-panel__title { font-size: 48px; text-align: center; }
 .sw-result[data-outcome="won"] .sw-panel__title { color: var(--sc-gold); }
-.sw-result .sw-panel__stats { text-align: left; background: rgba(20, 26, 46, 0.45); border-radius: 12px;
+.sw-result .sw-panel__stats { text-align: left; background: rgba(6, 15, 18, 0.45); border-radius: 12px;
   padding: 8px 12px; }
 .sw-result__stars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: -4px 0 0; }
-.sw-result__star { display: block; color: rgba(201, 212, 242, 0.22); animation: sc-star-in 0.42s cubic-bezier(.3,1.6,.5,1) both; }
+.sw-result__star { display: block; color: rgba(185, 205, 202, 0.22); animation: sc-star-in 0.42s cubic-bezier(.3,1.6,.5,1) both; }
 .sw-result__star .sw-ico { width: 64px; height: 64px; stroke-width: 1.4; }
 .sw-result__star:nth-child(2) .sw-ico { width: 84px; height: 84px; }
 .sw-result__star:nth-child(2) { animation-delay: 0.18s; }
 .sw-result__star:nth-child(3) { animation-delay: 0.36s; }
-.sw-result__star[data-on] { color: var(--sc-gold); filter: drop-shadow(0 0 10px rgba(255, 200, 61, 0.65)); }
+.sw-result__star[data-on] { color: var(--sc-gold); filter: drop-shadow(0 0 12px rgba(255, 170, 60, 0.6)); }
 @keyframes sc-star-in { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .sw-result[data-outcome="lost"] .sw-panel__title { font-size: 38px; color: var(--sc-gold);
   text-shadow: 0 3px 0 var(--sc-line); text-transform: none; }
@@ -290,9 +271,9 @@ export const CARNIVAL_CSS = `
   text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary):active { transform: none; color: var(--sc-text); }
 .sw-result__crest { display: flex; justify-content: center; color: var(--sc-threat); }
-.sw-result__crest .sw-ico { width: 64px; height: 64px; filter: drop-shadow(0 0 10px rgba(255, 77, 58, 0.5)); }
+.sw-result__crest .sw-ico { width: 64px; height: 64px; filter: drop-shadow(0 0 10px rgba(255, 82, 51, 0.5)); }
 /* 0 hearts left: the heart is empty, never a full one beside "0 / 10" (uxa11y #7). */
-.sw-result__crest[data-empty] .sw-ico { fill: rgba(20, 26, 46, 0.55); stroke: var(--sc-threat); stroke-width: 2; filter: none; }
+.sw-result__crest[data-empty] .sw-ico { fill: rgba(6, 15, 18, 0.55); stroke: var(--sc-threat); stroke-width: 2; filter: none; }
 .sw-result .sw-panel__title { text-wrap: balance; }
 ${PP} .sw-result[data-outcome="lost"] .sw-panel__title { font-size: 32px; line-height: 1.05; }
 /* Short landscape phones (844x390, 667x375): smaller stars and the buttons side by side, so the
@@ -358,13 +339,13 @@ ${PP} .sw-turn__btns { gap: 4px; }
 ${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }
 
 /* The help bubble. */
-${PP} .sw-read { background: var(--sc-cream); color: var(--sc-line); border: 3px solid var(--sc-line);
-  border-radius: 16px; font-size: 16px; padding: 0 12px; box-shadow: 0 3px 0 var(--sc-line); position: relative; }
+${PP} .sw-read { background: var(--sc-glass-solid); color: var(--sc-text); border: 3px solid rgba(6, 15, 18, 0.85);
+  border-radius: 16px; font-size: 16px; padding: 0 12px; box-shadow: var(--sc-glass-shadow); position: relative; }
 ${PP} .sw-read[data-empty] { visibility: hidden; }
 ${PP} .sw-read[data-help] { font-size: 16px; }
-${PP} .sw-read .sw-read__body, ${PP} .sw-read[data-help] .sw-read__body { color: var(--sc-line); font-weight: 700; }
+${PP} .sw-read .sw-read__body, ${PP} .sw-read[data-help] .sw-read__body { color: var(--sc-text); font-weight: 700; }
 ${PP} .sw-read__line { line-height: 1.15; }
-${PP} .sw-read[data-more] .sw-read__body::after { border-color: var(--sc-line); color: var(--sc-line);
+${PP} .sw-read[data-more] .sw-read__body::after { border-color: var(--sc-line); color: var(--sc-ink);
   background: var(--sc-gold); border-width: 2px; }
 
 /* Three round hero buttons. */
@@ -461,12 +442,13 @@ ${PL} .sw-glass__mark { height: 10px; width: 11px; min-width: 0; }
   ${PL} .sw-glass__mark { width: 9px; height: 9px; }
   ${PL} .sw-glass__num { font-size: 15px; }
 }
-${PL} .sw-turn { background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel)); border: 3px solid var(--sc-line);
-  border-radius: var(--sc-radius); }
+${PL} .sw-turn { background: var(--sc-glass); border: 3px solid rgba(6, 15, 18, 0.8);
+  border-radius: var(--sc-radius); box-shadow: var(--sc-glass-shadow); }
 ${PL} .sw-turn__btns .sw-hb { width: 44px; height: 44px; min-height: 44px; min-width: 44px; margin: 0; }
 ${PL} .sw-hb { margin-bottom: 3px; }
-${PL} .sw-read { background: var(--sc-cream); color: var(--sc-line); border: 2px solid var(--sc-line); border-radius: 12px; }
-${PL} .sw-read .sw-read__body, ${PL} .sw-read[data-help] .sw-read__body { color: var(--sc-line); font-weight: 700; }
+${PL} .sw-read { background: var(--sc-glass-solid); color: var(--sc-text); border: 2px solid rgba(6, 15, 18, 0.85);
+  border-radius: 12px; box-shadow: var(--sc-glass-shadow); }
+${PL} .sw-read .sw-read__body, ${PL} .sw-read[data-help] .sw-read__body { color: var(--sc-text); font-weight: 700; }
 ${PL} .sw-wcard { border-radius: 12px; padding-top: 5px; padding-bottom: 3px; align-content: center; }
 ${PL} .sw-wcard__name { line-height: 1.1; }
 ${PL} .sw-abtn > .sw-abtn__ico, ${PL} .sw-abil__move > .sw-abtn__ico { display: none; }
@@ -498,29 +480,28 @@ ${PL} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { display: block
 export const HEART_MASK = HEART;
 
 /**
- * The shell's own buttons (`.sw-btn`, game/styles.ts) in the Storm Carnival skin: a gold
- * primary with a lip, the quiet variant navy. Installed by the title and the run screens.
+ * The shell's own buttons (`.sw-btn`, game/styles.ts) in the storm-glass skin: a lantern-gold
+ * primary with a lip, the quiet variant glass. Installed by the title and the run screens.
  */
 const SHELL_CSS = `
-#app { ${TOKENS} }
+${HUD_ROOTS} { ${TOKENS} }
 .sw-btn { font-family: var(--sw-font-display); font-weight: 900; letter-spacing: 0.04em;
-  color: var(--sc-line); background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
+  color: var(--sc-ink); background: var(--sc-gold-bg);
   border: 3px solid var(--sc-line); border-radius: 16px; min-height: 56px; margin-bottom: 5px;
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 5px 0 var(--sc-gold-lo), 0 5px 0 3px var(--sc-line);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4); transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; }
-@media (hover: hover) { .sw-btn:hover { background: linear-gradient(180deg, #fff0b0 0%, var(--sc-gold-hi) 60%, var(--sc-gold) 100%); } }
-.sw-btn:active { transform: translateY(4px); background: var(--sc-gold);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), 0 1px 0 var(--sc-gold-lo), 0 1px 0 3px var(--sc-line); }
+  box-shadow: var(--sc-gold-shadow); text-shadow: 0 1px 0 rgba(255, 240, 200, 0.4);
+  transition: transform 0.06s ease-out, box-shadow 0.06s ease-out; }
+@media (hover: hover) { .sw-btn:hover { background: linear-gradient(180deg, #ffe6ad 0%, var(--sc-gold-hi) 55%, var(--sc-gold) 100%); } }
+.sw-btn:active { transform: translateY(4px); background: var(--sc-gold); box-shadow: var(--sc-gold-shadow-down); }
 .sw-btn:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 4px; }
-.sw-btn.sw-btn--quiet { color: var(--sc-text); background: linear-gradient(180deg, var(--sc-panel-hi), var(--sc-panel));
-  border-color: var(--sc-line); text-shadow: 0 2px 0 var(--sc-line);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.16), 0 5px 0 var(--sc-line); }
-@media (hover: hover) { .sw-btn.sw-btn--quiet:hover { background: var(--sc-panel-hi); } }
-.sw-btn.sw-btn--quiet:active { background: var(--sc-panel); box-shadow: 0 1px 0 var(--sc-line); }
+.sw-btn.sw-btn--quiet { color: var(--sc-text); background: var(--sc-glass); border-color: rgba(6, 15, 18, 0.85);
+  text-shadow: 0 2px 0 var(--sc-line); box-shadow: var(--sc-glass-shadow); }
+@media (hover: hover) { .sw-btn.sw-btn--quiet:hover { background: linear-gradient(180deg, rgba(58, 86, 92, 0.94), rgba(30, 50, 55, 0.94)); } }
+.sw-btn.sw-btn--quiet:active { background: rgba(22, 38, 43, 0.94);
+  box-shadow: inset 0 0 0 1px var(--sc-rim), 0 1px 0 rgba(2, 8, 10, 0.75); }
 @media (prefers-reduced-motion: reduce) { .sw-btn { transition: none; } }
 `;
 
-/** Install the shell's Storm Carnival buttons once per document. */
+/** Install the shell's storm-glass buttons once per document. */
 export function ensureCarnivalShell(doc: Document = document): void {
   if (doc.getElementById('sw-carnival-shell')) return;
   const el = doc.createElement('style');

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { CAST_LEAD } from '../audio/cues';
 import type { AlmanacCard, GameEvent } from '../rules/types';
-import { fxDuration, groupDuration, HOUSE_BEAT } from './durations';
+import { fxDuration, groupDuration, HOUSE_BEAT, WINDUP } from './durations';
 
 const card = (kind: AlmanacCard['kind']): AlmanacCard => ({
   kind,
@@ -48,5 +49,11 @@ describe('fxDuration', () => {
     ];
     expect(groupDuration(g)).toBe(HOUSE_BEAT);
     expect(groupDuration([])).toBe(0);
+  });
+});
+
+describe('wind-up (vfx7)', () => {
+  it('matches the audio cast lead, so sound and sight land together', () => {
+    expect(WINDUP).toEqual(CAST_LEAD);
   });
 });

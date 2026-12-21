@@ -14,13 +14,13 @@ import { TOKENS } from './carnival';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const CSS = `
-/* Storm Carnival (D-032), the same chunky navy card and gold button as the pause sheet, on the
-   title too, where the HUD's sheet is not loaded (hud5, uxa11y #21). */
+/* The same storm-glass card and lantern-gold button as the pause sheet, on the title too, where
+   the HUD's sheet is not loaded (hud5, uxa11y #21; wave 7 colour). */
 .tc-panel:has(> .sw-howto), .tc-panel:has(.sw-howto) { ${TOKENS}
-  background: linear-gradient(180deg, var(--sc-panel-hi) 0%, var(--sc-panel) 22%);
-  border: 3px solid var(--sc-line); border-radius: 20px; color: var(--sc-text);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.14), 0 6px 0 var(--sc-line), 0 18px 40px rgba(0, 0, 0, 0.45); }
-.tc-panel-host:has(.sw-howto) .tc-backdrop { background: rgba(18, 24, 48, 0.72); }
+  background: var(--sc-glass-solid); border: 3px solid var(--sc-line); border-radius: 20px; color: var(--sc-text);
+  box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22),
+    inset 0 0 28px rgba(120, 190, 195, 0.1), 0 5px 0 rgba(2, 8, 10, 0.8), 0 18px 40px rgba(0, 0, 0, 0.5); }
+.tc-panel-host:has(.sw-howto) .tc-backdrop { background: var(--sc-scrim); }
 .sw-howto { ${TOKENS}
   font-family: var(--sw-font-body); color: var(--sc-text); display: flex; flex-direction: column;
   gap: 12px; width: min(88vw, 460px); text-align: left; max-height: 86vh; }
@@ -33,7 +33,7 @@ const CSS = `
 .sw-howto__item { display: flex; align-items: center; gap: 12px; }
 .sw-howto__icon { flex: none; width: 48px; height: 48px; background: var(--sc-panel-lo);
   border: 2px solid var(--sc-line); border-radius: 12px; display: block;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08); }
+  box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 0 12px rgba(120, 190, 195, 0.1); }
 .sw-howto__words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sw-howto__title { margin: 0; font-family: var(--sc-font); font-size: 20px; font-weight: 800; line-height: 1.1;
   letter-spacing: 0.02em; color: var(--sc-gold); }
@@ -41,11 +41,10 @@ const CSS = `
 .sw-howto__row { display: flex; gap: 8px; padding-bottom: 4px; }
 .sw-howto__btn { flex: 1 1 0; min-height: 56px; min-width: 44px; padding: 4px 12px; border-radius: 12px;
   font-family: var(--sc-font); font-weight: 800; font-size: 24px; letter-spacing: 0.02em; cursor: pointer;
-  touch-action: manipulation; color: var(--sc-text); background: var(--sc-panel-hi);
-  border: 3px solid var(--sc-line); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 4px 0 var(--sc-line); }
-.sw-howto__btn--main { color: var(--sc-line);
-  background: linear-gradient(180deg, var(--sc-gold-hi) 0%, var(--sc-gold) 55%, #f5b52a 100%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 4px 0 var(--sc-gold-lo), 0 4px 0 3px var(--sc-line); }
+  touch-action: manipulation; color: var(--sc-text);
+  background: linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%);
+  border: 3px solid var(--sc-line); box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22), 0 4px 0 rgba(2, 8, 10, 0.75); }
+.sw-howto__btn--main { color: var(--sc-ink); background: var(--sc-gold-bg); box-shadow: var(--sc-gold-shadow); }
 .sw-howto__btn:active { transform: translateY(3px); }
 .sw-howto__btn:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 3px; }
 @media (orientation: landscape) and (max-height: 500px) {

@@ -4,10 +4,11 @@ Lane vfx7, branch ws/vfx7, port 5567. Spec: docs/research/feel7-combat.md §2b (
 
 ## What changed
 
-- **Wind-ups (#4).** `cast` is now its own beat (`fx/beats.ts`), lasting `WINDUP` (bolt 140 ms,
-  gust/rime 170 ms; `fx/durations.ts`). The results land in the next beat. Playback keeps the
-  caster as the kick source across that beat (`render/playback.ts` `carrySrc`). The audio Bolt
-  cast hold went from 0.3 to 0.14 s (`audio/cues.ts`) so it matches the beat.
+- **Wind-ups (#4).** `cast` is now its own beat (`fx/beats.ts`), lasting `WINDUP` (bolt 180 ms,
+  gust 150 ms, rime 160 ms; `fx/durations.ts`). These match audio7's `CAST_LEAD`, and
+  `durations.test.ts` checks that they stay equal. The results land in the next beat. Playback keeps the
+  caster as the kick source across that beat (`render/playback.ts` `carrySrc`). After merging main, audio7's
+  `cues.ts` is used as is, with its cast cues, blast delay and wind-up duck.
   - Bolt: charge arcs crawl over Wren, gold motes are drawn in, a gold reticle closes on the
     target, a gold light, and the sky dims a little (not under reduced motion).
   - Gust: teal motes swirl into Osric, a pale lane is pulled toward him, a teal light.
