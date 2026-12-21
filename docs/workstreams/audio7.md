@@ -83,7 +83,7 @@ measurement was taken on a fresh dev server.
   `src/game/controller/assist.rough5.test.ts` (a time-budgeted hint search; flaky, passes 2 of 3
   alone, not audio).
 - `pnpm build`: ok.
-- e2e `tests/e2e/music.spec.ts` + `tests/e2e/battle.spec.ts` via the e2e lock: see the hand-back.
+- e2e `tests/e2e/music.spec.ts` + `tests/e2e/battle.spec.ts` via the e2e lock: 25 passed (1.8 m).
 
 ## Gaps
 
