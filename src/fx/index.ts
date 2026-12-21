@@ -711,7 +711,7 @@ export function createFxLayer(
    * death7, shattered (feel7 C1/B3): the body is gone in two frames; big ice chunks fly and bounce,
    * glints sparkle, and a frost film stays on the floor a moment.
    */
-  function shatterDeath(x: number, y: number, z: number): void {
+  function shatterDeath(x: number, y: number, z: number, k = 1): void {
     // Big chunks, a third of them a deeper tide blue so they read against a pale board or a
     // bolt's glare (the first shots had all-white chunks that vanished under the strike).
     for (let i = 0; i < n(10, 6); i++) {
@@ -729,12 +729,12 @@ export function createFxLayer(
       spec.floor = y + 0.02;
       particles.emit();
     }
-    for (let i = 0; i < n(20, 6); i++) {
+    for (let i = 0; i < n(k < 1 ? 7 : 20, 3); i++) {
       spec.reset().at(x + jit.signed(0.2), y + jit.range(0.2, 0.7), z + jit.signed(0.2));
       spec.vel(jit.signed(2.6), jit.range(0.6, 2.4), jit.signed(2.6));
       spec.color(C.rime, 1);
       spec.glow = true;
-      spec.e = jit.range(3, 5);
+      spec.e = jit.range(3, 5) * k;
       spec.life = jit.range(0.25, 0.5);
       spec.size = 0.035;
       spec.size1 = 0.005;
@@ -848,9 +848,11 @@ export function createFxLayer(
     if (e.side === 'drowned' && shatteredNow.has(e.unit)) {
       // fx8: with the board's shattered death (render/playback: its land + 0.03 s).
       const land = shatterLand.get(e.unit) ?? 0;
+      // Its glints are a light transient: claimed now, with the blow (flash.ts), burnt at land.
+      const g = sky.claim();
       const go = () => {
         coinBurst(x, y + 0.45, z, 1);
-        shatterDeath(x, y, z);
+        shatterDeath(x, y, z, g);
       };
       if (land > 0) at(land + 0.01, go);
       else go();
@@ -975,8 +977,11 @@ export function createFxLayer(
     // fx8: the ice breaks when the blow lands (the bolt's stroke down, a bump's contact), not as
     // the beat opens: the first shots had the block gone before the bolt even struck.
     const land = shatterLand.get(e.unit) ?? 0;
-    if (land > 0) at(land, () => shatterBurst(e.unit, x, fy, z, big));
-    else shatterBurst(e.unit, x, fy, z, big);
+    // flash8: the burst's star and glints are light. Claimed as the beat opens, with the blow
+    // that breaks the ice (the bolt's onset), so they join its flash rather than start another.
+    const k = sky.claim();
+    if (land > 0) at(land, () => shatterBurst(e.unit, x, fy, z, big, k));
+    else shatterBurst(e.unit, x, fy, z, big, k);
   }
 
   /**
@@ -985,7 +990,7 @@ export function createFxLayer(
    * is thrown off its whole footprint, chunks from its flanks and crown, not hidden inside it),
    * and a third of the chunks deep tide blue so they read against the bolt's glare.
    */
-  function shatterBurst(id: string, x: number, fy: number, z: number, big: boolean): void {
+  function shatterBurst(id: string, x: number, fy: number, z: number, big: boolean, k = 1): void {
     overlays.thaw(id);
     const r = big ? 0.75 : 0.15;
     const top = big ? 1.3 : 0.6;
@@ -1007,12 +1012,12 @@ export function createFxLayer(
       spec.floor = fy - 0.05;
       particles.emit();
     }
-    for (let i = 0; i < n(20, 6); i++) {
+    for (let i = 0; i < n(k < 1 ? 7 : 20, 3); i++) {
       spec.reset().at(x + jit.signed(0.2), fy + jit.range(0.2, 0.7), z + jit.signed(0.2));
       spec.vel(jit.signed(3), jit.range(0.5, 3), jit.signed(3));
       spec.color(i % 2 ? C.ice : C.whitewash);
       spec.glow = true;
-      spec.e = 6;
+      spec.e = 6 * k;
       spec.life = jit.range(0.2, 0.45);
       spec.size = 0.05;
       spec.size1 = 0.01;
@@ -1021,7 +1026,7 @@ export function createFxLayer(
       spec.stretch = 0.03;
       particles.emit();
     }
-    if (!still) marks.add(MK.star, x, fy + 0.45, z, C.ice, 0.18, { size: 0.9 });
+    if (!still && k === 1) marks.add(MK.star, x, fy + 0.45, z, C.ice, 0.18, { size: 0.9 });
     marks.add(MK.ring, x, fy + 0.03, z, C.rime, 0.3, { size: 0.3, size2: 1 });
     marks.add(MK.ice, x, fy, z, C.ice, 1.5, { size: big ? 1.1 : 0.6 });
   }

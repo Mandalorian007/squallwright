@@ -21,6 +21,12 @@ type Win = {
   __strip?: { title: string; on: boolean; t: number }[];
 };
 
+/**
+ * Mirrors `HERO_DOWN_BEAT` in src/render/playback.ts (ally8's hero-down hold, s). Not imported:
+ * playback pulls in vite-only `?url` assets that neither tsc's test project nor Playwright load.
+ */
+const HERO_DOWN_BEAT = 0.6;
+
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 async function open(page: Page, query: string): Promise<void> {
@@ -108,10 +114,12 @@ test('Calm weather costs the Drowned turn no time', async ({ page }) => {
   const s = await enemyTurn(page);
   const beats = await page.evaluate(() => (window as unknown as Win).__sw.battle!.beats());
   const calm = beats.find((b) => b.types.includes('weather'));
-  console.log(`[pace7] situation 8 (boss) turn 1: ${s.toFixed(2)} s`);
+  // ally8: each hero who goes down in the turn earns a deliberate beat (HERO_DOWN_BEAT) on top.
+  const downs = beats.reduce((n, b) => n + b.types.filter((t) => t === 'wrightDown').length, 0);
+  console.log(`[pace7] situation 8 (boss) turn 1: ${s.toFixed(2)} s; heroes down ${downs}`);
   expect(calm?.seconds).toBe(0);
   // A boss turn (the Maelstrom eats two) may run a little longer than a typical one.
-  expect(s).toBeLessThanOrEqual(2.1);
+  expect(s).toBeLessThanOrEqual(2.1 + downs * HERO_DOWN_BEAT);
 });
 
 test('a finger held down plays the Drowned turn faster', async ({ page }) => {
