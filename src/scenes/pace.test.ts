@@ -60,11 +60,15 @@ describe('the Drowned turn plays together where it reads as one moment', () => {
   });
 });
 
-describe('the Drowned turn budget (≤ 1.8 s typical at 1×)', () => {
+describe('the Drowned turn budget (≤ 2.1 s typical at 1×)', () => {
   it('a typical turn fits: storm, ribbon, three house hits, a heads-up and one walk beat', () => {
     // The beats of a Reedwater battle-1 turn with three hits (pace7 measured 1.70 s in browser).
+    // beat9 (owner feedback, critic8 P1): 1.8 → 2.1 s. Readability over speed: each house hit is
+    // a beat of its own (HOUSE_BEAT 0.42 → 0.62 queue s, ~0.41 s on screen).
     const queue = 0.4 + RIBBON_HOLD + 3 * HOUSE_BEAT + STRIP_STEP_S.telegraph! + 0.24;
-    expect(queue / drownedPace(1, false)).toBeLessThanOrEqual(1.8);
+    expect(queue / drownedPace(1, false)).toBeLessThanOrEqual(2.1);
+    // Held down, the same turn still flies by.
+    expect(queue / drownedPace(1, true)).toBeLessThanOrEqual(0.9);
   });
 
   it('the ribbon holds 0.45 s; the strip\u2019s own words cost at most one crossfade', () => {

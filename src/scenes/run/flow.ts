@@ -468,7 +468,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       if (kind) c.dataset.kind = kind;
       chips.append(c);
     };
-    chip('Drowned sunk', String(r.kills));
+    chip('Drowned beaten', String(r.kills));
     chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
     // "or hearts" only when the upgrade screen will offer hearts (it does below full).
     // screens5 (critic4 #6): no "charge core"; the boss's prize is simply a pick.

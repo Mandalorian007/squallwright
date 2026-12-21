@@ -40,7 +40,7 @@ const STATE = { battle: null } as unknown as GameState;
 const at = { x: 1, y: 1 };
 
 describe('juice playback', () => {
-  it('pops the damage number and SUNK! on a kill, and holds for the hit-stop', () => {
+  it('pops the damage number and ZAPPED! on a Bolt kill, and holds for the hit-stop', () => {
     const { pb, juice, parent } = board();
     const ev: GameEvent[] = [
       {
@@ -67,7 +67,9 @@ describe('juice playback', () => {
     }
     const words = [...parent.querySelectorAll('.sw-pop > span')].map((e) => e.textContent);
     expect(words).toContain('-2');
-    expect(words).toContain('SUNK!');
+    // beat9 (critic8 P1): a bolted Drowned was zapped, not sunk.
+    expect(words).toContain('ZAPPED!');
+    expect(words).not.toContain('SUNK!');
   });
 
   it('calls COMBO! when one action sinks two', () => {
@@ -89,7 +91,7 @@ describe('juice playback', () => {
     expect(juice.count()).toBe(2);
   });
 
-  it('a Bolt chain that sinks two says SUNK! once, then COMBO! (polish9)', () => {
+  it('a Bolt chain that kills two says ZAPPED! once, then COMBO! (polish9, beat9)', () => {
     const { pb, juice, parent, m } = board();
     const b2 = newUnitView('d2');
     b2.def = 'beetle';
@@ -134,7 +136,7 @@ describe('juice playback', () => {
         else up.delete(el);
       }
     }
-    expect(seen).toEqual(['SUNK!', 'COMBO!']);
+    expect(seen).toEqual(['ZAPPED!', 'COMBO!']);
   });
 
   it('SAVED! over an aimed house that comes through unhurt', () => {
@@ -152,7 +154,8 @@ describe('juice playback', () => {
     pb.play([{ type: 'step', step: 'player', turn: 1 }], STATE);
     expect(juice.count()).toBe(0);
     pb.play([{ type: 'step', step: 'surface', turn: 1 }], STATE);
-    expect(juice.count()).toBe(1);
+    // beat9: one SAVED! callout, and the small "safe" mark on the house.
+    expect(juice.count()).toBe(2);
   });
 
   it('reduced motion keeps the numbers and drops the hit-stop', () => {

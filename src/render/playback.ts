@@ -91,7 +91,7 @@ const BOSS_DOWN = 2;
  * hero's hurt flash) lands this far into its beat. Inside the beat, not added to it: the house
  * shake is shortened by the same, so pace7's enemy-turn budget holds.
  */
-export const ATTACK_LEAD = 0.12;
+export const ATTACK_LEAD = 0.18;
 /** The lunge's reach and its rear-back, tiles; the return after the blow, s. */
 const LUNGE = 0.28;
 const REAR = 0.07;
@@ -124,6 +124,14 @@ export function heroDownWord(id: UnitId): string {
 /** Words the board shouts (the words lane may replace these). */
 export const JUICE_WORDS = {
   sunk: 'SUNK!',
+  /** beat9 (critic8 P1): a Drowned killed by lightning (Bolt, a squall, the Engine). */
+  zapped: 'ZAPPED!',
+  /** beat9: a frozen Drowned broken by the blow that killed it. */
+  shattered: 'SHATTERED!',
+  /** beat9: aimed-at houses that all came through (one callout for the lot). */
+  savedMany: (n: number) => `${n} SAVED!`,
+  /** beat9: the small mark on each of them. */
+  safe: 'safe',
   combo: 'COMBO!',
   saved: 'SAVED!',
   bump: 'BUMP!',
@@ -134,6 +142,39 @@ export const JUICE_WORDS = {
   yourTurn: 'Your turn',
   theirTurn: 'The Drowned move',
 } as const;
+
+/**
+ * beat9 (critic8 P1): how a Drowned died, for its callout. Bolt kills read "SUNK!" before, though
+ * nothing sank: the word says the cause now. Lightning zaps, a shattering blow shatters, a shove
+ * off the board or into a chasm is a fall, and every other blow sinks it (it slumps into the sea).
+ */
+export type DeathCause = 'zapped' | 'shattered' | 'fell' | 'sunk';
+
+/** The cause of a Drowned's death from what killed it this action. */
+export function deathCause(o: {
+  fell: boolean;
+  shattered: boolean;
+  source: string | null | undefined;
+}): DeathCause {
+  if (o.fell) return 'fell';
+  if (o.shattered) return 'shattered';
+  if (o.source === 'bolt' || o.source === 'squall' || o.source === 'engine') return 'zapped';
+  return 'sunk';
+}
+
+/** The callout a death gets by its cause: the pop kind (its colour) and the word. */
+export function deathCallout(c: DeathCause): { kind: 'sunk' | 'shatter' | 'fell'; word: string } {
+  switch (c) {
+    case 'zapped':
+      return { kind: 'sunk', word: JUICE_WORDS.zapped };
+    case 'shattered':
+      return { kind: 'shatter', word: JUICE_WORDS.shattered };
+    case 'fell':
+      return { kind: 'fell', word: JUICE_WORDS.fell };
+    default:
+      return { kind: 'sunk', word: JUICE_WORDS.sunk };
+  }
+}
 
 /** Default timings (architecture §4), seconds. */
 export const TIMING = {
@@ -239,6 +280,8 @@ export class Playback {
    */
   private readonly pushes = new Map<UnitId, Extract<GameEvent, { type: 'push' }>>();
   private readonly landAt = new Map<UnitId, number>();
+  /** beat9: what dealt each unit's last blow this dispatch (its death's callout). */
+  private readonly lastSrc = new Map<UnitId, string>();
   /** This group's blows wait this long for an attacker's wind-up (feel7 C2), s. */
   private lead = 0;
   private readonly onAimed = (x: number, y: number): void => {
@@ -288,6 +331,7 @@ export class Playback {
    */
   synced(phase: string, turnStart: boolean): void {
     this.pushes.clear();
+    this.lastSrc.clear();
     if (phase !== 'player') {
       this.aimed.clear();
       this.struck.clear();
@@ -300,14 +344,24 @@ export class Playback {
   private resolveSaved(at: number): void {
     const j = this.juice;
     let i = 0;
+    let sx = 0;
+    let sy = 0;
     if (j) {
+      // beat9: one SAVED! for the lot (one big word at a time), over the middle of them; each
+      // house gets its own small "safe" mark, so the eye still finds which.
       for (const k of this.aimed) {
         if (this.struck.has(k)) continue;
         const x = k % 64;
         const y = (k - x) / 64;
-        j.pop('saved', JUICE_WORDS.saved, x, y, 1.1, at + i * 0.15);
+        sx += x;
+        sy += y;
+        j.pop('heal', JUICE_WORDS.safe, x, y, 0.9, at + 0.12 + i * 0.1);
         sting('sting.saved', at + i * 0.15, 2 ** (((i % 4) * 2) / 12));
         i++;
+      }
+      if (i > 0) {
+        const word = i === 1 ? JUICE_WORDS.saved : JUICE_WORDS.savedMany(i);
+        j.pop('saved', word, sx / i, sy / i, 1.4, at);
       }
     }
     this.aimed.clear();
@@ -588,6 +642,7 @@ export class Playback {
           a.ax = e.hpAfter;
           at(a);
           const kill = e.hpAfter <= 0;
+          this.lastSrc.set(u.id, e.source);
           // When the blow lands: lightning once its stroke reaches the ground, a bump at contact.
           let land = a.start;
           if (e.source === 'bolt' || e.source === 'squall' || e.source === 'engine') {
@@ -625,7 +680,8 @@ export class Playback {
             // fx8: the ice broke — its own word, in ice cyan, with the bonus it paid. Anchored at
             // the waist, under the number, so it has its own clear spot on time (a boss near the
             // top of the view clamps its number under the HUD, where a word over it would wait).
-            if (e.mods.includes('shatter'))
+            // beat9: a kill says SHATTERED! as its death's word instead (one big word per blow).
+            if (e.mods.includes('shatter') && !kill)
               j.pop('shatter', JUICE_WORDS.shatter, cx, cy, headOf(u) * 0.4, dt0 + 0.05);
             // A Drowned hitting a Drowned: the player turned their claws on each other.
             if (u.side === 'drowned' && e.source === 'attack')
@@ -696,7 +752,15 @@ export class Playback {
                 dt0 = fall.t - this.clock;
                 j.pop('fell', JUICE_WORDS.fell, fall.x, fall.y, 0.3, dt0);
               } else if (this.actionKills < 2) {
-                j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.15, dt0);
+                // beat9: the word says how it died (ZAPPED!, SHATTERED!, SUNK!).
+                const c = deathCallout(
+                  deathCause({
+                    fell: false,
+                    shattered: this.shattered.has(u.id),
+                    source: this.lastSrc.get(u.id),
+                  }),
+                );
+                j.pop(c.kind, c.word, cx, cy, headOf(u) + 0.15, dt0);
               }
               // polish9: one SUNK! per action. A second kill in the same action (a Bolt chain)
               // escalates to COMBO! in the stamp's place, never a second SUNK! (that one queued
@@ -832,6 +896,14 @@ export class Playback {
           const a = this.add('shake', this.clock + this.lead, TIMING.houseHit - this.lead, null, t);
           end = Math.max(end, this.clock + HOUSE_BEAT);
           hold += this.impactAt(a.start, 0, null, 1, false, 'house', null, false, e.at.x, e.at.y);
+          // beat9 (critic8 P1): the house hit is a beat of its own: the board jolts with it
+          // (impact.ts: 9 px, 90 ms stop) and the loss rises in big red over the house.
+          if (j) {
+            const lost = Math.max(1, e.glassBefore - e.glassAfter);
+            j.pop('house', `-${lost}`, e.at.x, e.at.y, 0.85, a.start - this.clock, {
+              hit: !this.reduced,
+            });
+          }
           break;
         }
         case 'intent': {

@@ -925,6 +925,9 @@ export function createFxLayer(
     roofChunks(x, y + 0.95, z);
     sparks(x, y + 0.55, z, 10, 1.8, 2.2);
     puff(x, y + 0.1, z, 8, C.bone, 0.4, 1, 0.18);
+    // beat9 (critic8 P1): a dark smoke burst off the roof, big enough to read at phone scale
+    // (darker than the board, so it adds no flash).
+    puff(x, y + 0.9, z, 10, C.slate, 0.55, 0.7, 0.3);
     if (e.cause === 'flood') splash(x, y, z, true);
   }
 

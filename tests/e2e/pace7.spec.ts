@@ -89,8 +89,10 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
       .map((b) => `${b.types.join('+')} ${b.seconds.toFixed(2)}`)
       .join(', ')}; shot ${mid}`,
   );
-  // 1.8 s target, with a frame or two of headless jitter.
-  expect(s).toBeLessThanOrEqual(1.85);
+  // beat9 (owner feedback, readability over speed): each house hit is now a full HOUSE_BEAT
+  // (0.55 s + hit-stop, ~0.43 s at the Drowned pace), so the 1.8 s target is now ~2.15 s, with a frame or two
+  // of headless jitter on top. Still well under the ~3.5 s ceiling for a typical turn.
+  expect(s).toBeLessThanOrEqual(2.25);
   const log = await page.evaluate(() => (window as unknown as Win).__strip!);
   const shown = log.filter((l) => l.on).map((l) => l.title);
   expect(shown).toContain('The Drowned move');
@@ -119,7 +121,8 @@ test('Calm weather costs the Drowned turn no time', async ({ page }) => {
   console.log(`[pace7] situation 8 (boss) turn 1: ${s.toFixed(2)} s; heroes down ${downs}`);
   expect(calm?.seconds).toBe(0);
   // A boss turn (the Maelstrom eats two) may run a little longer than a typical one.
-  expect(s).toBeLessThanOrEqual(2.1 + downs * HERO_DOWN_BEAT);
+  // beat9 (owner feedback, readability over speed): 2.1 -> 2.6 s for the slower house-hit beat.
+  expect(s).toBeLessThanOrEqual(2.6 + downs * HERO_DOWN_BEAT);
 });
 
 test('a finger held down plays the Drowned turn faster', async ({ page }) => {
@@ -137,5 +140,6 @@ test('a finger held down plays the Drowned turn faster', async ({ page }) => {
     ),
   );
   console.log(`[pace7] seed 11 turn 1 held: ${s.toFixed(2)} s`);
-  expect(s).toBeLessThan(1.1);
+  // beat9 (owner feedback, readability over speed): 1.1 -> 1.25 s; held is still ~2.5x faster.
+  expect(s).toBeLessThan(1.25);
 });
