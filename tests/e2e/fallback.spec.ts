@@ -50,8 +50,8 @@ async function expectNoGpuScreen(page: Page, detail: string): Promise<void> {
       body: css('.engine-msg__body').fontFamily,
     };
   });
-  // Storm Carnival navy (harden5 P2.6).
-  expect(look.card).toBe('rgb(31, 42, 68)');
+  // Stormlit storm-slate panel (look7; was Storm Carnival navy, harden5 P2.6).
+  expect(look.card).toBe('rgb(22, 38, 43)');
   expect(look.heading).toContain('Big Shoulders Display');
   expect(look.body).toContain('Instrument Sans');
   for (const name of ['Try again', 'Copy link']) {

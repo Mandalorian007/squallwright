@@ -53,17 +53,8 @@ export const WATER_LAYER = 4;
  * Tints (linear). The scene is lit by a warm key and a cool fill (index.ts) and graded with
  * ACES, so tints sit a little under their palette hex to land near it on screen.
  */
-/** A dev look's tint drive per material (game/look.ts); today's values otherwise. */
-const K = LOOK?.tint ?? {
-  side: 0.82,
-  dry: 0.62,
-  dryAlt: 0.6,
-  wet: 0.55,
-  water: 0.7,
-  rock: 0.62,
-  wall: 0.62,
-  roof: 0.72,
-};
+/** The look's tint drive per material (game/look.ts). */
+const K = LOOK.tint;
 const T = {
   side: lin(PALETTE.earth, 1, K.side),
   dry: lin(PALETTE.grass, 1, K.dry),
@@ -79,15 +70,15 @@ const T = {
   lamp: lin(HEX.lamp),
   dark: lin(HEX.outline, 1, 1.4),
   /** The backdrop's vertex colours carry the gradient; the tint only scales it. */
-  sea: LOOK ? [LOOK.sky.lit, LOOK.sky.lit, LOOK.sky.lit, 1] : [0.2, 0.2, 0.2, 1],
+  sea: [LOOK.sky.lit, LOOK.sky.lit, LOOK.sky.lit, 1],
   sparkle: lin('#ffffff', 0.9),
 };
 
-/** A dev look's backdrop is mostly self-lit paint (its sky must not depend on the key). */
-const SEA_EMIT = LOOK ? LOOK.sky.emit : 0;
+/** The backdrop is mostly self-lit paint (its sky must not depend on the key). */
+const SEA_EMIT = LOOK.sky.emit;
 /** The backdrop: one wide sea plane, its gradient baked into vertex colours (built once). */
 const SEA_SIZE = 90;
-const SEA_SEGS = LOOK ? 150 : 45;
+const SEA_SEGS = 150;
 /** Sparkles on the lagoon: fixed spots (world x, z offsets from the island's edge), twinkling. */
 const SPARKS = 18;
 
@@ -97,37 +88,9 @@ function smooth(a: number, b: number, v: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/**
- * The sea plane's vertex colours: twilight indigo where the screen's top is (the far side, -x -z),
- * a periwinkle sea toward the bottom, and a bright shallow lagoon round the island (`r` is the
- * island's half-size). Linear RGB, written into the geometry in place.
- */
+/** The sea plane's vertex colours: the look's storm sky and sea (`r` is the island's half-size). */
 function paintSea(vertices: Float32Array, floats: number, r: number): void {
-  if (LOOK) {
-    paintSky(vertices, floats, r, LOOK.sky);
-    return;
-  }
-  const top = lin(PALETTE.skyTop);
-  const bottom = lin(PALETTE.skyBottom);
-  const sea = lin(PALETTE.sea);
-  const shallow = lin(PALETTE.water);
-  for (let i = 0; i + floats <= vertices.length; i += floats) {
-    const x = vertices[i]!;
-    const z = vertices[i + 2]!;
-    // Screen-vertical: far (top of the screen) is x + z < 0.
-    const g = smooth(-22, 16, x + z);
-    // Square-ish distance from the island's edge (the board is a square on the grid).
-    const d = Math.max(0, Math.hypot(Math.max(0, Math.abs(x) - r), Math.max(0, Math.abs(z) - r)));
-    const lagoon = 1 - smooth(0, 4.5, d);
-    const seaK = 1 - smooth(4, 14, d);
-    for (let c = 0; c < 3; c++) {
-      let v = top[c]! + (bottom[c]! - top[c]!) * g;
-      v += (sea[c]! - v) * seaK * 0.6;
-      v += (shallow[c]! - v) * lagoon * 0.8;
-      vertices[i + 8 + c] = v;
-    }
-    vertices[i + 11] = 1;
-  }
+  paintSky(vertices, floats, r, LOOK.sky);
 }
 
 /** A cheap hash noise for the sky's cloud bands (build time only). */
@@ -161,7 +124,7 @@ function fbm(x: number, y: number): number {
 }
 
 /**
- * A dev look's backdrop (game/look.ts): the far side of the plane (top of the screen) is a
+ * The look's backdrop (game/look.ts): the far side of the plane (top of the screen) is a
  * storm sky, a gradient from `top` down to a `horizon` haze, with layered cloud bands stretched
  * screen-wide (dark undersides, lit edges toward the glow) and a soft glow; the near side is a
  * deep sea with swell bands, and a lit lagoon hugs the island.
@@ -376,7 +339,7 @@ export class Terrain {
     const half = Math.max(this.space.w, this.space.h) / 2;
     d.mesh(this.sea(half), a.sea, 0, SEA_Y, 0, 1, 1, 1, 0, T.sea, 1, SEA_EMIT, false);
     const sp = this.sparks;
-    const sparks = LOOK && !LOOK.sky.sparkles ? 0 : SPARKS;
+    const sparks = LOOK.sky.sparkles ? SPARKS : 0;
     for (let i = 0; i < sparks; i++) {
       const tw = Math.sin(time * 2.2 + sp[i * 3 + 2]! * 6.283);
       if (tw < 0.35) continue;

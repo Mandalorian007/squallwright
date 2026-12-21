@@ -17,9 +17,8 @@ import {
 } from '@thunderclap-engine/engine/render';
 import { onReducedMotion, prefersReducedMotion } from '../game/a11y';
 import type { SwCtx } from '../game/engine';
-import { LOOK, type Look } from '../game/look';
+import { LOOK } from '../game/look';
 import { onResize, safeInsets } from '../game/mobile';
-import { PALETTE } from '../game/palette';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import { hudKeepouts } from '../ui/layout';
@@ -70,48 +69,11 @@ export interface BoardView extends RenderLayer {
 }
 
 /**
- * The battle's post look (D-032): bloom for the actors' glows, ACES for hot lamps, a light
- * indigo vignette (not a black one) and a little extra saturation for the toy colours.
+ * The battle's post (Stormlit, game/look.ts): bloom for the actors' glows and the lamps, ACES,
+ * a soft storm-slate vignette and the look's grade.
  */
 export function boardPost(): Partial<PostSettings> {
-  if (LOOK) return lookPost(LOOK);
-  return {
-    bloom: {
-      enabled: true,
-      intensity: 0.75,
-      threshold: 1.0,
-      knee: 0.3,
-      scatter: 0.7,
-    } as PostSettings['bloom'],
-    mist: { enabled: false, density: 0 } as PostSettings['mist'],
-    godRays: { enabled: false, intensity: 0 } as PostSettings['godRays'],
-    ao: {
-      enabled: true,
-      radius: 0.5,
-      intensity: 1.0,
-      bias: 0.03,
-      power: 1.4,
-    } as PostSettings['ao'],
-    vignette: {
-      enabled: true,
-      intensity: 0.3,
-      radius: 0.7,
-      softness: 0.7,
-      color: [0.012, 0.016, 0.06],
-    } as PostSettings['vignette'],
-    grade: {
-      enabled: true,
-      tonemap: 'aces',
-      exposure: 1.0,
-      saturation: 1.12,
-      contrast: 1.04,
-    } as PostSettings['grade'],
-  };
-}
-
-/** A dev look's post (game/look.ts): the same passes, the look's bloom, vignette and grade. */
-function lookPost(look: Look): Partial<PostSettings> {
-  const p = look.post;
+  const p = LOOK.post;
   return {
     bloom: {
       enabled: true,
@@ -193,10 +155,10 @@ const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
 const boxMax = [0, 0, 0];
 
-/** D-032 lighting: a cool sky fill and a warm low key, a toy diorama at golden twilight. */
-const AMBIENT = LOOK ? lin3(LOOK.light.ambient, LOOK.light.ambientK) : lin3('#9db4ff', 0.7);
-const MOON = LOOK ? lin3(LOOK.light.key, LOOK.light.keyK) : lin3('#ffe2b8', 1.7);
-const CLEAR = LOOK ? lin(LOOK.clear) : lin(PALETTE.skyTop, 1, 0.9);
+/** Stormlit lighting: a cool teal storm fill and a warm low lantern key. */
+const AMBIENT = lin3(LOOK.light.ambient, LOOK.light.ambientK);
+const MOON = lin3(LOOK.light.key, LOOK.light.keyK);
+const CLEAR = lin(LOOK.clear);
 const FLASH_FILL = [0, 0, 0, 1];
 const MAX_UNIT_LIGHTS = 4;
 /** The shell's backbuffer cap (src/game/engine.ts `surface.maxDpr`). */

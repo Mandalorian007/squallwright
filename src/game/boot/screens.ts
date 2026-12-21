@@ -41,7 +41,7 @@ ${F} .engine-msg__card {
   max-width: 560px;
   margin: auto;
   background-color: ${P.panel};
-  background-image: linear-gradient(180deg, #2f3e66 0%, ${P.panel} 38%, ${P.panel} 100%);
+  background-image: linear-gradient(180deg, #24393f 0%, ${P.panel} 38%, ${P.panel} 100%);
   border: 3px solid ${P.ink};
   border-radius: 14px;
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.12), 0 4px 0 rgba(10, 14, 28, 0.55),
