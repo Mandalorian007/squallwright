@@ -18,8 +18,9 @@
  * Positions come from a projection the render layer gives each frame (canvas CSS px); the layer
  * sits in the HUD's layout layer like the health plates (health.ts), under the HUD's panels.
  */
+import { SKULL_MASK } from './health';
 
-export type BadgeKind = 'threat' | 'kill' | 'save' | 'hit' | 'hurt' | 'spawn' | 'done';
+export type BadgeKind = 'threat' | 'kill' | 'save' | 'hit' | 'hurt' | 'down' | 'spawn' | 'done';
 
 export interface BoardBadge {
   kind: BadgeKind;
@@ -94,8 +95,16 @@ const CSS = `
   text-shadow: 0 0 3px #3a1020, 0 0 6px #3a1020, 0 2px 0 #3a1020; }
 .sw-bdg--spawn span:first-child { font-size: ${FLOOR * 0.17}px; letter-spacing: 0; }
 .sw-bdg--spawn span + span { font-size: ${FLOOR * 0.13}px; letter-spacing: 0; margin-top: ${FLOOR * 0.04}px; opacity: 0.9; }
+.sw-bdg--out.sw-bdg--down { background: #d42a1f; color: #fff; font-size: 15px; font-weight: 900;
+  letter-spacing: 0.05em; padding: 4px 9px 4px 4px; border-color: #1a0508; box-shadow: 0 2px 0 #1a0508;
+  text-shadow: 0 1px 0 #5a0a06; animation: sw-bdg-pop 0.22s ease-out, sw-bdg-danger 0.9s ease-in-out 0.22s infinite; }
+.sw-bdg--down i { width: 20px; height: 20px; background: #fff; }
+.sw-bdg--down i::before { content: ''; width: 13px; height: 13px; background: #a3150c;
+  -webkit-mask: ${SKULL_MASK} center / contain no-repeat; mask: ${SKULL_MASK} center / contain no-repeat; }
+@keyframes sw-bdg-danger { 0%, 100% { box-shadow: 0 2px 0 #1a0508, 0 0 0 0 rgba(255, 70, 50, 0.0); }
+  50% { box-shadow: 0 2px 0 #1a0508, 0 0 0 4px rgba(255, 70, 50, 0.55); } }
 @keyframes sw-bdg-pop { from { transform: var(--t) scale(0.6); opacity: 0; } to { transform: var(--t) scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sw-bdg--out { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sw-bdg--out, .sw-bdg--out.sw-bdg--down { animation: none; } }
 `;
 
 /** The icon each outcome badge leads with: shape, not colour, says what it is. */
@@ -104,6 +113,8 @@ const ICON: Record<Exclude<BadgeKind, 'threat' | 'spawn' | 'done'>, string> = {
   save: '✓',
   hit: '!',
   hurt: '−',
+  // ally8: the skull is a CSS mask on the icon (health.ts's pixels), not a glyph.
+  down: '',
 };
 
 export class BoardBadges {

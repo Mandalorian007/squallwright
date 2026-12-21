@@ -95,7 +95,7 @@ export function plateSize(max: number): [number, number] {
 
 /** The kill skull (assets.ts's glyph9 pixels), as a CSS mask: bone where '#'. */
 const SKULL = ['.#####.', '#######', '#..#..#', '#..#..#', '###.###', '.#####.', '.#.#.#.'];
-const SKULL_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+export const SKULL_MASK = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'>${SKULL.map(
     (row, y) =>
       [...row]

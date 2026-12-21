@@ -25,13 +25,15 @@ export interface PopOptions {
   size?: number;
   kill?: boolean;
   hit?: boolean;
+  /** ally8: the word's colour (a hero's own, for "HESPER DOWN"); the kind's colour if unset. */
+  colour?: string;
 }
 
 /** A damage number's font size by amount, CSS px (feel7 A4). */
 export const DMG_PX = [30, 36, 44] as const;
 
 /** What a pop says. Each has its own size and colour. */
-export type PopKind = 'dmg' | 'hurt' | 'heal' | 'sunk' | 'combo' | 'saved' | 'bump';
+export type PopKind = 'dmg' | 'hurt' | 'heal' | 'sunk' | 'combo' | 'saved' | 'bump' | 'down';
 
 /** Where a pop's anchor is on the screen: board tile coords plus a height in world units. */
 export type Project = (x: number, y: number, h: number, out: { px: number; py: number }) => boolean;
@@ -56,6 +58,7 @@ export const POP_LIFE: Readonly<Record<PopKind, number>> = {
   combo: 1.2,
   saved: 1.3,
   bump: 0.7,
+  down: 1.5,
 };
 
 /** Pops alive at once; past this the oldest is recycled. */
@@ -69,6 +72,7 @@ const FONT_PX: Readonly<Record<PopKind, number>> = {
   sunk: 46,
   combo: 50,
   saved: 40,
+  down: 40,
 };
 /**
  * final5: pops near each other never start on the same beat. One that would start within this
@@ -112,6 +116,8 @@ const CSS = `
 .sw-pop[data-k="sunk"] > span { font-size: 46px; color: var(--sw-gold, ${C.gold}); ${stroke(4)} }
 .sw-pop[data-k="combo"] > span { font-size: 50px; color: ${C.combo}; ${stroke(4)} }
 .sw-pop[data-k="saved"] > span { font-size: 40px; color: var(--sw-heal, ${C.heal}); ${stroke(4)} }
+.sw-pop[data-k="down"] > span { font-size: 40px; color: var(--sw-down, ${C.white}); text-transform: uppercase;
+  letter-spacing: 0.03em; ${stroke(5)} }
 .sw-pop[data-s="1"] > span { font-size: ${DMG_PX[0]}px; }
 .sw-pop[data-s="2"] > span { font-size: ${DMG_PX[1]}px; }
 .sw-pop[data-s="3"] > span { font-size: ${DMG_PX[2]}px; ${stroke(4)} }
@@ -208,7 +214,7 @@ const RIBBON_CALM: Keyframe[] = [
   { opacity: 1, offset: 0.8 },
   { opacity: 0, offset: 1 },
 ];
-const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved']);
+const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved', 'down']);
 
 /** [offset, rise px] along RISE and SLAM (their translateY, up as positive), for the layout. */
 const RISE_PX: readonly (readonly [number, number])[] = [
@@ -255,6 +261,7 @@ interface Pop {
   size: number;
   kill: boolean;
   hit: boolean;
+  colour: string;
   active: boolean;
   started: boolean;
   delay: number;
@@ -354,6 +361,7 @@ export class Floaters {
     p.size = opt?.size ? Math.min(3, Math.max(1, Math.round(opt.size))) : 0;
     p.kill = opt?.kill === true;
     p.hit = opt?.hit === true;
+    p.colour = opt?.colour ?? '';
     p.active = true;
     p.started = false;
     p.delay = delay;
@@ -563,6 +571,8 @@ export class Floaters {
     else delete p.el.dataset.s;
     if (p.kill) p.el.dataset.kill = '';
     else delete p.el.dataset.kill;
+    if (p.colour) p.el.style.setProperty('--sw-down', p.colour);
+    else p.el.style.removeProperty('--sw-down');
     p.text.textContent = p.word;
     const box = popBox(p.kind, p.word, p.size);
     p.bw = box.w;
@@ -612,6 +622,7 @@ export class Floaters {
       size: 0,
       kill: false,
       hit: false,
+      colour: '',
       active: false,
       started: false,
       delay: 0,

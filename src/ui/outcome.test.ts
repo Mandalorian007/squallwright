@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import { createRules } from '../rules';
 import { SITUATIONS } from '../rules/situations/fixtures';
-import type { GameEvent, GameState } from '../rules/types';
-import { outcomeChips, outcomeWords } from './outcome';
+import type { Action, GameEvent, GameState } from '../rules/types';
+import { downWord, heroDownLine, heroDowns, outcomeChips, outcomeWords } from './outcome';
 import { battleOf } from './testing';
 
 const rules = createRules(loadContent());
@@ -228,5 +228,90 @@ describe('outcomeChips (refine3 #8)', () => {
     expect(outcomeChips(b, ev)).toEqual([
       { icon: 'rime', text: 'Shields', tone: 'good', kind: 'shields' },
     ]);
+  });
+});
+
+describe('ally8: the preview warns before a hero goes down', () => {
+  const NAME = (id: string) => id[0]!.toUpperCase() + id.slice(1);
+  /** Situation 4: Hesper walks to the chasm's lip, Osric lines up behind her on row 2. */
+  function lipOfTheChasm(): GameState {
+    const sit = SITUATIONS.find((s) => s.id === 4)!;
+    let g: GameState = { version: 1, run: null, battle: battleOf(sit) };
+    for (const a of [
+      { type: 'move', unit: 'hesper', x: 4, y: 2 },
+      { type: 'move', unit: 'osric', x: 2, y: 2 },
+    ] as Action[]) {
+      expect(rules.legalActions(g)).toContainEqual(a);
+      g = rules.applyAction(g, a).state;
+    }
+    return g;
+  }
+
+  it("Osric's Gust east blows Hesper into the chasm: FALLS!, a red line, a skull chip", () => {
+    const g = lipOfTheChasm();
+    const b = g.battle!;
+    const gust: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 2 };
+    const p = rules.previewAction(g, gust);
+    const downs = heroDowns(b.units, p.events);
+    expect(downs).toEqual([{ id: 'hesper', x: 4, y: 2, falls: true }]);
+    expect(downWord(downs[0]!)).toBe('FALLS!');
+    expect(heroDownLine(downs, NAME)).toBe('Hesper falls!');
+    const hero = outcomeChips(b, p.events, 4).find((c) => c.kind === 'hero');
+    expect(hero).toMatchObject({ icon: 'skull', text: 'Down', tone: 'bad' });
+    // The preview is the result: the same action applied downs the same hero.
+    const r = rules.applyAction(g, gust);
+    expect(heroDowns(b.units, r.events)).toEqual(downs);
+  });
+
+  it('a gust that downs nobody raises no warning', () => {
+    const g = lipOfTheChasm();
+    const p = rules.previewAction(g, {
+      type: 'ability',
+      unit: 'osric',
+      ability: 'gust',
+      x: 2,
+      y: 1,
+    });
+    expect(heroDowns(g.battle!.units, p.events)).toEqual([]);
+    expect(heroDownLine([], NAME)).toBeNull();
+  });
+
+  it('lethal damage reads DOWN!, and two heroes read as one line', () => {
+    const units = [
+      { id: 'wren', x: 1, y: 1, side: 'wright' },
+      { id: 'hesper', x: 2, y: 1, side: 'wright' },
+      { id: 'd1', x: 3, y: 1, side: 'drowned' },
+    ];
+    const ev = [
+      { type: 'death', unit: 'd1', at: { x: 3, y: 1 }, side: 'drowned', def: 'beetle' },
+      { type: 'death', unit: 'wren', at: { x: 1, y: 1 }, side: 'wright', def: 'wren' },
+      { type: 'wrightDown', unit: 'wren' },
+      { type: 'fall', unit: 'hesper', at: { x: 3, y: 1 } },
+      { type: 'wrightDown', unit: 'hesper' },
+      { type: 'wrightDown', unit: 'hesper' },
+    ] as GameEvent[];
+    const downs = heroDowns(units, ev);
+    expect(downs.map((d) => [d.id, downWord(d)])).toEqual([
+      ['wren', 'DOWN!'],
+      ['hesper', 'FALLS!'],
+    ]);
+    expect(heroDownLine(downs, NAME)).toBe('Wren and Hesper go down!');
+  });
+
+  it('every situation: a warning shows exactly when the preview downs a hero', () => {
+    for (const sit of SITUATIONS) {
+      const state: GameState = { version: 1, run: null, battle: battleOf(sit) };
+      const b = state.battle!;
+      for (const a of rules.legalActions(state)) {
+        if (a.type !== 'ability') continue;
+        const p = rules.previewAction(state, a);
+        const downed = new Set(p.events.flatMap((e) => (e.type === 'wrightDown' ? [e.unit] : [])));
+        expect(
+          heroDowns(b.units, p.events)
+            .map((d) => d.id)
+            .sort(),
+        ).toEqual([...downed].sort());
+      }
+    }
   });
 });

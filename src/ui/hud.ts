@@ -54,7 +54,7 @@ import {
   landscapeRects,
   type WidgetName,
 } from './layout';
-import { outcomeChips, outcomeWords } from './outcome';
+import { heroDownLine, heroDowns, outcomeChips, outcomeWords } from './outcome';
 import { type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
 import {
@@ -1750,6 +1750,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         state = 'ready';
       }
       text(c.state, st);
+      // A hero back on the board (a rewind, the next battle) drops the going-down look.
+      if (u) flag(c.el, 'downing', false);
       flag(c.state, 'ready', state === 'ready' || state === 'moved');
       attr(c.el, 'data-state', state);
       flag(c.el, 'next', id === next);
@@ -1834,15 +1836,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // While an ability is aimed, Move is just the way back to walking: no sub-line (refine2; it
     // read "Walk first", as if the aimed ability needed a walk).
     text(moveText, moving ? 'Tap a tile' : canMove ? '' : u?.moved ? 'Moved' : '');
-    if (waiting !== null) {
-      attr(
-        confirmBtn,
-        'aria-label',
-        waiting === 'move'
-          ? 'Confirm move'
-          : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}. You can undo it.`,
-      );
-    }
     // Polish5 (critic4 #18): an ability that would do nothing is not a choice to confirm. The
     // button stays (the slot does not jump) but greys out and says why; the scene refuses a
     // second tap on the tile with a note, so no input path fires a no-effect ability.
@@ -1851,9 +1844,29 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       waiting !== 'move' &&
       actionPreview !== null &&
       outcomeChips(b, actionPreview.events, 1)[0]?.kind === 'none';
+    // ally8: an aimed ability that would drop one of your own heroes says so in red, on the
+    // panel and under Confirm, before the tap that does it (the board marks the hero too).
+    const danger =
+      waiting !== null && waiting !== 'move' && actionPreview !== null && !busy
+        ? heroDownLine(
+            heroDowns(b.units, actionPreview.events),
+            (u) => WRIGHT_NAME[u as WrightId] ?? u,
+          )
+        : null;
     disable(confirmBtn, noEffect);
     flag(confirmBtn, 'none', noEffect);
-    text(confirmSub, noEffect ? 'No effect' : 'Can take back');
+    flag(confirmBtn, 'danger', danger !== null);
+    text(confirmSub, noEffect ? 'No effect' : (danger ?? 'Can take back'));
+    if (waiting !== null) {
+      attr(
+        confirmBtn,
+        'aria-label',
+        waiting === 'move'
+          ? 'Confirm move'
+          : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}. ${danger ? `Warning: ${danger} ` : ''}You can undo it.`,
+      );
+    }
+
     show(confirmSub, waiting !== null && waiting !== 'move');
     if (id)
       text(
@@ -1938,10 +1951,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           ? [{ icon: null, text: status, tone: 'plain' }]
           : statChips(a, b);
       setLine(btn, chips);
+      const warn = pending ? danger : null;
+      flag(btn.el, 'danger', warn !== null);
       text(
         btn.text,
         pending
-          ? outcome
+          ? (warn ?? outcome)
           : empty
             ? // Aside (one line, polish7): the short word; the full need is in its label.
               armedNow
@@ -1977,7 +1992,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         'aria-label',
         `${ABILITY_NAME[a]}: ${
           pending
-            ? `${outcome}. `
+            ? `${warn ? `Warning: ${warn} ` : ''}${outcome}. `
             : aiming
               ? 'aiming. '
               : empty
@@ -2735,6 +2750,20 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             }
             if (b) renderGlass(b);
             t = Math.max(t, HOUSE_S);
+            break;
+          }
+          case 'wrightDown': {
+            // ally8: the card shakes, then greys, as the hero goes (styles: sw-downing); the
+            // board's "HESPER DOWN" and hit-stop are in playback. Restarted for a second loss.
+            const c = cards.get(e.unit as WrightId);
+            if (c) {
+              // In step with the board: after a fall's tumble, else after the blow lands.
+              const fell = events.some((f) => f.type === 'fall' && f.unit === e.unit);
+              c.el.style.setProperty('--sw-down-at', fell ? '0.85s' : '0.45s');
+              c.el.removeAttribute('data-downing');
+              void c.el.offsetWidth;
+              c.el.setAttribute('data-downing', '');
+            }
             break;
           }
           case 'battleWon':

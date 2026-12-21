@@ -170,6 +170,10 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-abil[data-wright] .sw-abil__who { color: var(--sc-text); }
 .sw-abil__hint { color: var(--sc-soft); }
 .sw-abil__confirm { background: var(--sc-gold-bg); color: var(--sc-ink); box-shadow: var(--sc-gold-shadow); }
+/* ally8: Confirm would drop one of your own heroes: it turns red and says who, under the word. */
+.sw-abil__confirm[data-danger] { background: linear-gradient(180deg, #e8493d 0%, #b3211a 100%); color: #fff;
+  box-shadow: inset 0 0 0 2px #ff9a8c, 0 4px 0 rgba(2, 8, 10, 0.75); text-shadow: 0 2px 0 #4a0805; }
+.sw-abil__confirm[data-danger] .sw-abil__confirm-sub { color: #fff; font-weight: 800; }
 .sw-abil__move .sw-abtn__ico { color: var(--sc-heal); }
 /* The card's line 2 (portrait only): icon-and-number chips, or one short word. */
 .sw-abtn__line { display: none; }

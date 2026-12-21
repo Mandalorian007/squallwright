@@ -246,10 +246,12 @@ export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3):
   const out: OutcomeChip[] = [];
   if (won) out.push({ icon: 'star', text: 'Win', tone: 'good', kind: 'win' });
   if (houses > 0) out.push({ icon: 'house', text: `−${houses}`, tone: 'bad', kind: 'house' });
+  // ally8: a hero the action downs reads "Down" with the skull, never a bare "−2" (the cold
+  // critic's Hesper fell into a chasm under a chip that only said she lost two).
   if (heroLoss > 0 || heroDown > 0)
     out.push({
-      icon: 'heart',
-      text: heroLoss > 0 ? `−${heroLoss}` : 'Down',
+      icon: heroDown > 0 ? 'skull' : 'heart',
+      text: heroDown > 0 ? 'Down' : `−${heroLoss}`,
       tone: 'bad',
       kind: 'hero',
     });
@@ -264,4 +266,56 @@ export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3):
     out.push({ icon: 'rime', text: 'Ice', tone: 'plain', kind: 'ice' });
   if (out.length === 0) out.push({ icon: null, text: 'No effect', tone: 'plain', kind: 'none' });
   return out.slice(0, Math.max(1, max));
+}
+
+/** A hero an action would take off the board (ally8): who, and how. */
+export interface HeroDown {
+  id: UnitId;
+  /** Where the hero stands now (the preview's danger mark goes there). */
+  x: number;
+  y: number;
+  /** Pushed into a chasm ("FALLS!"), else downed by damage or eaten ("DOWN!"). */
+  falls: boolean;
+}
+
+/**
+ * The heroes a previewed action downs, in event order, read only from the preview's own events
+ * (the rules' result, R-13.3): a `wrightDown`, and a `fall` before it for a chasm. `units` are
+ * the board's units as they stand, before the action (the rules' or the render model's).
+ */
+export function heroDowns(
+  units: readonly { id: UnitId; x: number; y: number; side: string }[],
+  ev: readonly GameEvent[],
+): HeroDown[] {
+  const out: HeroDown[] = [];
+  const fell = new Set<UnitId>();
+  for (const e of ev) {
+    if (e.type === 'fall') fell.add(e.unit);
+    else if (e.type === 'wrightDown' && !out.some((d) => d.id === e.unit)) {
+      const u = units.find((x) => x.id === e.unit);
+      if (!u || u.side !== 'wright') continue;
+      out.push({ id: e.unit, x: Math.round(u.x), y: Math.round(u.y), falls: fell.has(e.unit) });
+    }
+  }
+  return out;
+}
+
+/** The danger chip's word over a downed hero: "FALLS!" or "DOWN!". */
+export const downWord = (d: Pick<HeroDown, 'falls'>): string => (d.falls ? 'FALLS!' : 'DOWN!');
+
+/**
+ * The aim card's red warning line (ally8): "Hesper falls!", "Wren goes down!", or both names.
+ * Null when no hero goes down. `name` gives a hero's display name.
+ */
+export function heroDownLine(
+  downs: readonly HeroDown[],
+  name: (id: UnitId) => string,
+): string | null {
+  if (downs.length === 0) return null;
+  if (downs.length === 1) {
+    const d = downs[0]!;
+    return `${name(d.id)} ${d.falls ? 'falls' : 'goes down'}!`;
+  }
+  const names = downs.map((d) => name(d.id));
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} go down!`;
 }
