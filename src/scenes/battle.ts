@@ -400,7 +400,17 @@ export function createBattleScene(
     if (daily) return battleState(rules, daily.battle);
     if (situation) {
       const line = situation.lines.find((l) => l.rating === 'best') ?? situation.lines[0]!;
-      return { version: 1, run: null, battle: rules.newBattle(setupOf(situation, line)) };
+      const setup = setupOf(situation, line);
+      // Dev only (vfx7 shots): `?upgrades=glacier,splinter` swaps the line's upgrades, so each
+      // upgrade's look can be filmed on a fixed board.
+      if (import.meta.env.DEV) {
+        const up = new URLSearchParams(location.search).get('upgrades');
+        if (up !== null) setup.upgrades = up.split(',').filter(Boolean) as typeof setup.upgrades;
+        // `?frozen=B2` starts those units frozen (a shatter to film in one action).
+        const fz = new URLSearchParams(location.search).get('frozen')?.split(',') ?? [];
+        for (const u of setup.start?.units ?? []) if (fz.includes(u.id)) u.frozen = true;
+      }
+      return { version: 1, run: null, battle: rules.newBattle(setup) };
     }
     return firstRunBattle(rules, seedText);
   }

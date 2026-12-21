@@ -38,4 +38,10 @@ export const C = {
   wet: lin(SUPPORT.wet),
   drownedBody: lin(SUPPORT.drownedBody),
   roof: lin(SUPPORT.roof),
+  /** The heroes' own colours (vfx7): each one's ability reads as theirs. */
+  wren: lin(PALETTE.wren),
+  osric: lin(PALETTE.osric),
+  hesper: lin(PALETTE.hesper),
+  /** Scorch and crack decals: wet char, near black. */
+  char: lin('#0b0d10'),
 } as const;

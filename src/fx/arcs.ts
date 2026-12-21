@@ -160,12 +160,14 @@ export class Arcs {
       const bx = d[o + 3]!;
       const by = d[o + 4]!;
       const bz = d[o + 5]!;
-      const bow = flags & FLAG_JUMP ? 0.55 : 0.16;
+      // vfx7: the Arc upgrade's gap jump rises high (it reads as a leap, not a kink).
+      const bow = flags & FLAG_JUMP ? 0.9 : 0.16;
       let px = ax;
       let py = ay;
       let pz = az;
       v[10] = HOT * w;
-      v[11] = 0.028 + 0.018 * w;
+      // vfx7: ≥ 4 px on a phone while it is hot (was ~1.5 px).
+      v[11] = 0.05 + 0.07 * w;
       for (let s = 1; s <= SEGS; s++) {
         const t = s / SEGS;
         let x = ax + (bx - ax) * t;

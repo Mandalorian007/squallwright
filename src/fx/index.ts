@@ -21,16 +21,25 @@ import {
 import { motionScale, onReducedMotion } from '../game/a11y';
 import type { CreateFx, FxLayer, RenderLayer } from '../game/view';
 import { impact } from '../render/impact';
-import type { BattleState, Coord, Dir, GameEvent, GameState, Unit } from '../rules/types';
+import type {
+  AbilityId,
+  BattleState,
+  Coord,
+  Dir,
+  GameEvent,
+  GameState,
+  Unit,
+} from '../rules/types';
 import { Arcs } from './arcs';
 import { Bolts } from './bolts';
 import { effectScale, readView, scaled } from './budget';
 import { C, type Rgb } from './color';
 import { Batch } from './draw';
-import { groupDuration } from './durations';
+import { groupDuration, WINDUP } from './durations';
 import { FLASH_GAP, Flash } from './flash';
 import { Jitter } from './jitter';
 import { LightMix } from './lights';
+import { Marks, MK, PULL, Pulses, STILL } from './marks';
 import { Overlays } from './overlays';
 import { Particles } from './particles';
 import { type BoardHeights, BoardSpace, SEA_Y, WATER_Y } from './space';
@@ -54,7 +63,14 @@ export interface FxDebug {
   scale: number;
   forceScale(k: number | null): void;
   /** Live counts, for the budget probe. */
-  stats(): { particles: number; arcs: number; glow: number; soft: number; sheen: number };
+  stats(): {
+    marks: number;
+    particles: number;
+    arcs: number;
+    glow: number;
+    soft: number;
+    sheen: number;
+  };
   /** The sky-flash governor's onsets so far (a11y). */
   flashes(): number;
 }
@@ -83,14 +99,20 @@ export function createFxLayer(
   const storm = new Storm(core, renderer, sky);
   const bolts = new Bolts(core, sky);
   // Reduced motion: the flash at half strength, sheet lightning at 0.3 (a11y R2).
+  const overlays = new Overlays(space);
+  const marks = new Marks();
+  const pulses = new Pulses();
+  /** Reduced motion (vfx7): no stars, swells, dims or racing streaks; paths and contacts stay. */
+  let still = false;
   const motion = () => {
     sky.scale = motionScale(0.5);
     storm.sheetScale = motionScale(0.6);
+    still = motionScale(0) === 0;
+    overlays.still = still;
   };
   motion();
   const offMotion = onReducedMotion(motion);
   const arcs = new Arcs();
-  const overlays = new Overlays(space);
   const mix = new LightMix();
   const particles = new Particles(1200);
   const spec = particles.spec;
@@ -154,6 +176,23 @@ export function createFxLayer(
   let chainFrom = new Map<number, Coord>();
   /** A "clearing" after Calm: the sun lifts for a moment. */
   let clearing = 0;
+  /** The hero's wind-up dims the sky a breath (feel7 B1): seconds left of it, and its length. */
+  let dimLeft = 0;
+  let dimLen = 1;
+  /** The cast whose wind-up just played: the next beat is what it does (vfx7). */
+  let lastCast: { unit: string; ability: AbilityId; target: Coord; dir: Dir; from: Coord } | null =
+    null;
+  /** Where the last shatter burst this beat (Splinter's shards fly from there). */
+  let shatterAt: { x: number; y: number; z: number } | null = null;
+  const addLight = (
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    g: number,
+    b: number,
+    rad: number,
+  ) => mix.add(x, y, z, r, g, b, rad);
   const bossL = { x: 0, y: 0, z: 0, strength: 0 };
   const crackleOpts = { life: 0.14 };
   const crackle = {
@@ -314,10 +353,14 @@ export function createFxLayer(
     return { x: big ? wx(c.x + 0.5) : wx(c.x), z: big ? wz(c.y + 0.5) : wz(c.y), big };
   }
 
-  function strike(c: Coord, source: string, from: Coord | null): void {
+  function strike(c: Coord, source: string, from: Coord | null, big: boolean): void {
     const top = space.topY(c.x, c.y);
     const x = wx(c.x);
     const z = wz(c.y);
+    if (source === 'bolt') {
+      heroBolt(c, top, x, z, big);
+      return;
+    }
     bolts.strike(x, top, z);
     at(0.07, () => {
       sparks(x, top + 0.05, z, 18, 2.6, 2.6);
@@ -333,14 +376,86 @@ export function createFxLayer(
     }
   }
 
+  /**
+   * Wren's Bolt (vfx7, feel7 B1): the stroke ends on the target (bolts.ts), and the contact
+   * reads: a star, a shock ring on the ground, sparks, a scorch left burnt in, a wisp of smoke.
+   * The sky washes only for a big blow (a boss, a 5+ kill); otherwise the light is local.
+   */
+  function heroBolt(c: Coord, top: number, x: number, z: number, big: boolean): void {
+    const fy = floor(c);
+    bolts.strike(x, top, z, big);
+    at(0.06, () => {
+      if (!still) marks.add(MK.star, x, top + 0.05, z, C.wren, 0.16, { size: 0.8 });
+      marks.add(MK.ring, x, fy + 0.03, z, C.wren, 0.32, { size: 0.25, size2: 1.1 });
+      marks.add(MK.scorch, x, fy, z, C.char, 1.6, { size: 0.85 });
+      heroSparks(x, top + 0.05, z, 24, 3.4, C.wren);
+    });
+    at(0.16, () => smoke(x, fy + 0.3, z, 4));
+  }
+
+  /** Bigger sparks than `sparks` (a phone reads 2–3 px, not 1): gold-white, hot. */
+  function heroSparks(x: number, y: number, z: number, count: number, speed: number, c: Rgb): void {
+    for (let i = 0; i < n(count, 4); i++) {
+      spec.reset().at(x, y, z);
+      spec.vel(jit.signed(speed), jit.range(0.4, 1) * speed * 0.8 + 0.5, jit.signed(speed));
+      spec.color(i % 3 === 0 ? C.charge : c);
+      spec.glow = true;
+      spec.e = jit.range(4, 7);
+      spec.life = jit.range(0.22, 0.45);
+      spec.size = 0.065;
+      spec.size1 = 0.015;
+      spec.grav = 7;
+      spec.drag = 1.8;
+      spec.stretch = 0.045;
+      particles.emit();
+    }
+  }
+
+  function smoke(x: number, y: number, z: number, count: number): void {
+    for (let i = 0; i < n(count, 2); i++) {
+      spec.reset().at(x + jit.signed(0.15), y, z + jit.signed(0.15));
+      spec.vel(jit.signed(0.15), jit.range(0.5, 0.9), jit.signed(0.15));
+      spec.color(C.slate, 0.55);
+      spec.life = jit.range(0.7, 1);
+      spec.size = 0.14;
+      spec.size1 = 0.34;
+      spec.drag = 1.2;
+      particles.emit();
+    }
+  }
+
   function chain(e: Extract<GameEvent, { type: 'chain' }>): void {
     const ay = space.topY(e.from.x, e.from.y) + 0.12;
     const by = space.topY(e.to.x, e.to.y) + 0.12;
+    const ax = wx(e.from.x);
+    const az = wz(e.from.y);
     const bx = wx(e.to.x);
     const bz = wz(e.to.y);
-    arcs.add(wx(e.from.x), ay, wz(e.from.y), bx, by, bz, { jump: e.jump });
+    arcs.add(ax, ay, az, bx, by, bz, { jump: e.jump });
     chainFrom.set(e.to.y * 64 + e.to.x, e.from);
-    at(0.04, () => sparks(bx, by - 0.08, bz, 6, 1.6, 1.4));
+    at(0.04, () => {
+      if (!still) marks.add(MK.star, bx, by - 0.05, bz, C.wren, 0.14, { size: 0.45 });
+      heroSparks(bx, by - 0.08, bz, 10, 2.2, C.wren);
+    });
+    // The Arc upgrade: the leap over the gap leaves sparks hanging in the air where it rose.
+    if (e.jump) {
+      const mx = (ax + bx) / 2;
+      const mz = (az + bz) / 2;
+      const my = (ay + by) / 2 + 0.8;
+      for (let i = 0; i < n(8, 3); i++) {
+        spec.reset().at(mx + jit.signed(0.35), my + jit.signed(0.15), mz + jit.signed(0.35));
+        spec.vel(jit.signed(0.3), jit.range(-0.2, 0.2), jit.signed(0.3));
+        spec.color(i % 2 ? C.charge : C.wren);
+        spec.glow = true;
+        spec.e = 5;
+        spec.life = jit.range(0.5, 0.8);
+        spec.size = 0.06;
+        spec.size1 = 0.02;
+        spec.grav = 0.6;
+        spec.drag = 2;
+        particles.emit();
+      }
+    }
   }
 
   function siphon(e: Extract<GameEvent, { type: 'siphonFed' }>): void {
@@ -409,14 +524,43 @@ export function createFxLayer(
     puff(fx0, fy, fz0, 3, C.bone, 0.3, 0.4, 0.12);
     const k = space.kind(e.to.x, e.to.y);
     if (k === 'water') at(0.15, () => splash(tx, WATER_Y, tz, true));
+    else if (e.cause !== 'drag' && k !== 'ice') {
+      // vfx7: the shove lands — a skid of dust kicked up where it stops (feel7 A5 follow-through).
+      const ty = floor(e.to);
+      at(0.13, () => {
+        puff(tx, ty + 0.02, tz, 7, C.bone, 0.5, 1.1, 0.17);
+        ring(tx, ty, tz, 0.45, C.bone, 0.4);
+      });
+    }
+    // Crosswind: Osric's side gusts, each its own lane of wind out from his flank.
+    if (e.cause === 'crosswind') {
+      const fyy = Math.max(fy, floor(e.to));
+      marks.add(MK.strip, fx0 - DX[e.dir] * 0.5, fyy, fz0 - DY[e.dir] * 0.5, C.osric, 0.45, {
+        size: 0.75,
+        dx: DX[e.dir],
+        dz: DY[e.dir],
+        len: 2.1,
+        alpha: 0.65,
+        flags: still ? STILL : 0,
+        delay: 0.04,
+      });
+    }
   }
 
   function bump(e: Extract<GameEvent, { type: 'bump' }>): void {
     const mx = wx(e.at.x + DX[e.dir] * 0.5);
     const mz = wz(e.at.y + DY[e.dir] * 0.5);
     const y = floor(e.at) + 0.25;
-    puff(mx, y - 0.2, mz, 7, C.bone, 0.45, 1.1, 0.14);
-    chips(mx, y, mz, 5, C.slate, 1.2);
+    // vfx7: a slam, not a nudge — at contact (the lurch's peak): a burst of dust and chips, a
+    // white star where they meet, and a crack left in the ground at the wall's foot.
+    at(0.09, () => {
+      puff(mx, y - 0.2, mz, 10, C.bone, 0.55, 1.4, 0.17);
+      chips(mx, y, mz, 8, C.slate, 1.6);
+      if (!still)
+        marks.add(MK.star, mx, y + 0.15, mz, C.whitewash, 0.14, { size: 0.5, alpha: 0.6 });
+      const into = e.into.kind === 'tile' ? floor(e.into.at) : floor(e.at);
+      marks.add(MK.crack, mx, Math.max(into, floor(e.at)), mz, C.char, 1.5, { size: 1.1 });
+    });
     // A bump at the end of the Anchor's chain (bump has no cause: the push before it had 'drag').
     if (dragged.has(e.unit)) {
       dragged.delete(e.unit);
@@ -537,20 +681,74 @@ export function createFxLayer(
     if (e.cause === 'flood') splash(x, y, z, true);
   }
 
-  function freeze(e: Extract<GameEvent, { type: 'freeze' }>): void {
+  function freeze(e: Extract<GameEvent, { type: 'freeze' }>, order: number): void {
     const u = units.get(e.unit);
     const size = u?.size ?? 1;
-    overlays.freeze(e.unit, e.at.x, e.at.y, size);
-    const { x, z } = unitCentre(e.unit, e.at);
-    shards(x, floor(e.at), z, 10, 0.6);
+    // Glacier's second tile freezes 70 ms after the first, with its own grow (vfx7).
+    const delay = order * 0.07;
+    overlays.freeze(e.unit, e.at.x, e.at.y, size, delay);
+    const { x, z, big } = unitCentre(e.unit, e.at);
+    const fy = floor(e.at);
+    if (e.cause === 'rime') {
+      // audio7 call point: `ice.grow` at `delay` (Glacier's second block +70 ms).
+      at(delay, () => {
+        shards(x, fy, z, 14, 1);
+        if (!still) marks.add(MK.star, x, fy + 0.5, z, C.ice, 0.14, { size: 0.55 });
+        marks.add(MK.frost, x, fy, z, C.ice, 1.1, { size: big ? 1 : 0.55 });
+        frostMotes(x, fy, z);
+      });
+      return;
+    }
+    shards(x, fy, z, 10, 0.6);
     // The Choir's frost: the cold breathes off the one it caught.
     if (e.cause === 'frost') puff(x, floor(e.at), z, 6, C.rime, 0.3, 0.5, 0.18);
   }
 
   function thaw(e: Extract<GameEvent, { type: 'thaw' }>): void {
     overlays.thaw(e.unit);
-    const { x, z } = unitCentre(e.unit, e.at);
-    shards(x, floor(e.at), z, e.cause === 'shatter' ? 26 : 14, e.cause === 'shatter' ? 2.4 : 1.2);
+    const { x, z, big } = unitCentre(e.unit, e.at);
+    const fy = floor(e.at);
+    if (e.cause !== 'shatter') {
+      shards(x, fy, z, 14, 1.2);
+      return;
+    }
+    // vfx7 (feel7 B3): the shatter is a burst — big chunks thrown and falling, glints, a white
+    // star, and the ice it leaves on the tile for a breath.
+    shatterAt = { x, y: fy + 0.4, z };
+    shards(x, fy, z, 16, 2.4);
+    for (let i = 0; i < n(big ? 12 : 7, 4); i++) {
+      const a = (i / 7) * Math.PI * 2 + jit.signed(0.4);
+      spec.reset().at(x + Math.cos(a) * 0.15, fy + jit.range(0.25, 0.6), z + Math.sin(a) * 0.15);
+      const sp = jit.range(1.6, 2.8);
+      spec.vel(Math.cos(a) * sp, jit.range(1.8, 3.2), Math.sin(a) * sp);
+      spec.color(i % 2 ? C.ice : C.rime, 0.95);
+      spec.e = 0.5;
+      spec.life = jit.range(0.55, 0.8);
+      spec.size = jit.range(0.13, 0.19);
+      spec.size1 = 0.08;
+      spec.flat = 0.7;
+      spec.grav = 10;
+      spec.drag = 0.6;
+      spec.floor = fy - 0.05;
+      particles.emit();
+    }
+    for (let i = 0; i < n(20, 6); i++) {
+      spec.reset().at(x + jit.signed(0.2), fy + jit.range(0.2, 0.7), z + jit.signed(0.2));
+      spec.vel(jit.signed(3), jit.range(0.5, 3), jit.signed(3));
+      spec.color(i % 2 ? C.ice : C.whitewash);
+      spec.glow = true;
+      spec.e = 6;
+      spec.life = jit.range(0.2, 0.45);
+      spec.size = 0.05;
+      spec.size1 = 0.01;
+      spec.drag = 2;
+      spec.grav = 4;
+      spec.stretch = 0.03;
+      particles.emit();
+    }
+    if (!still) marks.add(MK.star, x, fy + 0.45, z, C.ice, 0.18, { size: 0.9 });
+    marks.add(MK.ring, x, fy + 0.03, z, C.rime, 0.3, { size: 0.3, size2: 1 });
+    marks.add(MK.ice, x, fy, z, C.ice, 1.5, { size: big ? 1.1 : 0.6 });
   }
 
   function tile(e: Extract<GameEvent, { type: 'tile' }>): void {
@@ -746,6 +944,26 @@ export function createFxLayer(
   }
 
   function damage(e: Extract<GameEvent, { type: 'damage' }>): void {
+    // Splinter: shards fly from the shatter to each neighbour it hits (vfx7).
+    if (e.source === 'shards' && shatterAt) {
+      const { x, z } = unitCentre(e.unit, e.at);
+      const y = floor(e.at) + 0.4;
+      const T = 0.1;
+      for (let i = 0; i < 3; i++) {
+        spec.reset().at(shatterAt.x + jit.signed(0.1), shatterAt.y + jit.signed(0.1), shatterAt.z);
+        spec.vel((x - shatterAt.x) / T, (y - shatterAt.y) / T, (z - shatterAt.z) / T);
+        spec.color(i ? C.ice : C.whitewash);
+        spec.glow = true;
+        spec.e = 6;
+        spec.life = T;
+        spec.size = 0.07;
+        spec.size1 = 0.05;
+        spec.stretch = 0.05;
+        particles.emit();
+      }
+      at(T, () => shards(x, floor(e.at), z, 8, 1.2));
+      return;
+    }
     if (e.source === 'bolt' || e.source === 'squall' || e.source === 'engine') {
       const { x, z } = unitCentre(e.unit, e.at);
       sparks(x, floor(e.at) + 0.35, z, 8, 1.4, 1.2);
@@ -771,10 +989,218 @@ export function createFxLayer(
     splash(x, y, z, false);
   }
 
-  function playOne(e: GameEvent, b: BattleState | null): void {
+  // ── hero actions: wind-up, then the ability's own shape (vfx7, feel7 §2b) ─────────────────
+
+  /** The chest of a unit standing on `c`, world. */
+  function chest(c: Coord): { x: number; y: number; z: number } {
+    return { x: wx(c.x), y: floor(c) + 0.6, z: wz(c.y) };
+  }
+
+  /** Motes drawn in to (x, y, z) from a ring around it, arriving in `t` s. */
+  function gather(x: number, y: number, z: number, count: number, c: Rgb, t: number, r = 0.8) {
+    for (let i = 0; i < n(count, 3); i++) {
+      const a = (i / count) * Math.PI * 2 + jit.signed(0.3);
+      const rr = r * jit.range(0.8, 1.1);
+      const sx = x + Math.cos(a) * rr;
+      const sy = y + jit.range(-0.25, 0.35);
+      const sz = z + Math.sin(a) * rr;
+      spec.reset().at(sx, sy, sz);
+      // A swirl: in towards the hero and a little round.
+      spec.vel((x - sx) / t - Math.sin(a) * 1.2, (y - sy) / t, (z - sz) / t + Math.cos(a) * 1.2);
+      spec.color(c);
+      spec.glow = true;
+      spec.e = 3.5;
+      spec.life = t;
+      spec.size = 0.06;
+      spec.size1 = 0.03;
+      spec.stretch = 0.03;
+      particles.emit();
+    }
+  }
+
+  /**
+   * The wind-up (0–~170 ms, in the cast's own beat): the hero gathers their power in their own
+   * colour and the target is marked. Bolt: charge crawls over Wren, a gold reticle closes on the
+   * target, the sky draws a breath. Gust: wind drawn into Osric, his lane pulled pale toward him.
+   * Rime: frost breath from Hesper drifting at the target, a small ice reticle.
+   */
+  function windup(e: Extract<GameEvent, { type: 'cast' }>): void {
+    const u = units.get(e.unit);
+    const from = u ? { x: u.x, y: u.y } : e.target;
+    lastCast = { unit: e.unit, ability: e.ability, target: e.target, dir: e.dir, from };
+    const T = WINDUP[e.ability] ?? 0.15;
+    const h = chest(from);
+    const tTop = space.topY(e.target.x, e.target.y);
+    const tx = wx(e.target.x);
+    const tz = wz(e.target.y);
+    switch (e.ability) {
+      case 'bolt': {
+        pulses.add(h.x, h.y + 0.3, h.z, C.wren, 5, 2.6, T, 0.25);
+        for (let i = 0; i < 4; i++) {
+          const a = jit.next() * Math.PI * 2;
+          arcs.add(
+            h.x + Math.cos(a) * 0.3,
+            h.y - 0.45,
+            h.z + Math.sin(a) * 0.3,
+            h.x - Math.cos(a) * 0.2,
+            h.y + 0.55,
+            h.z - Math.sin(a) * 0.2,
+            { life: 0.09, delay: i * 0.035 },
+          );
+        }
+        gather(h.x, h.y, h.z, 10, C.wren, T);
+        marks.add(MK.ring, tx, tTop + 0.04, tz, C.wren, T + 0.05, { size: 0.85, size2: 0.4 });
+        if (!still) {
+          dimLeft = T + 0.1;
+          dimLen = T + 0.1;
+        }
+        return;
+      }
+      case 'gust':
+      case 'draft': {
+        // audio7 call point: `gust.inhale` belongs here (the cast cue; audio/cues.ts 'cast').
+        pulses.add(h.x, h.y + 0.3, h.z, C.osric, 4, 2.4, T, 0.3);
+        gather(h.x, h.y, h.z, 10, C.osric, T, 0.9);
+        const dx = DX[e.dir];
+        const dz = DY[e.dir];
+        marks.add(MK.strip, h.x + dx * 0.45, floor(from), h.z + dz * 0.45, C.osric, T + 0.06, {
+          size: 0.8,
+          dx,
+          dz,
+          len: 2.4,
+          alpha: 0.35,
+          flags: PULL | (still ? STILL : 0),
+        });
+        return;
+      }
+      case 'rime': {
+        // audio7 call point: `rime.cast` (the cast cue; audio/cues.ts 'cast').
+        pulses.add(h.x, h.y + 0.3, h.z, C.hesper, 4, 2.4, T, 0.3);
+        gather(h.x, h.y, h.z, 8, C.hesper, T, 0.6);
+        // Frost breath: pale motes drifting from her toward the target.
+        for (let i = 0; i < n(10, 3); i++) {
+          spec.reset().at(h.x + jit.signed(0.15), h.y + jit.signed(0.15), h.z + jit.signed(0.15));
+          const k = jit.range(0.35, 0.7);
+          spec.vel(((tx - h.x) / T) * k, jit.range(-0.1, 0.3), ((tz - h.z) / T) * k);
+          spec.color(i % 2 ? C.ice : C.rime, 0.8);
+          spec.e = 0.6;
+          spec.life = T + 0.08;
+          spec.size = 0.07;
+          spec.size1 = 0.12;
+          spec.drag = 1;
+          particles.emit();
+        }
+        marks.add(MK.ring, tx, tTop + 0.04, tz, C.hesper, T + 0.05, { size: 0.7, size2: 0.35 });
+        return;
+      }
+    }
+  }
+
+  /**
+   * The beat after a cast: the ability's own shape, before the events' shared effects. Gust: a
+   * lane of wind races out from Osric past everything it shoves (Headwind: a second, longer
+   * blast; Crosswind's side lanes come with their pushes). Rime: a straight frost lance.
+   */
+  function castImpact(
+    c: NonNullable<typeof lastCast>,
+    events: readonly GameEvent[],
+    b: BattleState | null,
+  ): void {
+    const h = chest(c.from);
+    if (c.ability === 'gust' || c.ability === 'draft') {
+      const dx = DX[c.dir];
+      const dz = DY[c.dir];
+      // The lane's reach: past the farthest unit it shoved, and at least a tile past the target.
+      let reach = Math.abs(c.target.x - c.from.x) + Math.abs(c.target.y - c.from.y) + 0.6;
+      let fy = Math.max(floor(c.from), floor(c.target));
+      for (const e of events) {
+        if (e.type !== 'push' || e.cause !== 'gust') continue;
+        reach = Math.max(reach, Math.abs(e.to.x - c.from.x) + Math.abs(e.to.y - c.from.y) + 0.6);
+        fy = Math.max(fy, floor(e.to));
+      }
+      const headwind = b?.upgrades.includes('headwind') ?? false;
+      const opts = {
+        size: 0.95,
+        dx: c.ability === 'draft' ? -dx : dx,
+        dz: c.ability === 'draft' ? -dz : dz,
+        len: reach - 0.3,
+        alpha: 0.75,
+        flags: still ? STILL : 0,
+      };
+      const sx = c.ability === 'draft' ? h.x + dx * reach : h.x + dx * 0.4;
+      const sz = c.ability === 'draft' ? h.z + dz * reach : h.z + dz * 0.4;
+      // audio7 call point: `gust.blast` lands with this strip (the first push/damage beat).
+      marks.add(MK.strip, sx, fy, sz, C.osric, 0.42, opts);
+      galeStreak(h.x + dx * 0.8, fy, h.z + dz * 0.8, opts.dx, opts.dz, 8);
+      if (headwind) {
+        // Headwind: the second blast, a beat later and a tile longer.
+        marks.add(MK.strip, sx, fy, sz, C.osric, 0.42, {
+          ...opts,
+          len: reach + 0.7,
+          alpha: 0.6,
+          delay: 0.16,
+        });
+      }
+      // Osric's own cloak of wind: a puff flung off him the way he blew.
+      puff(h.x + dx * 0.4, h.y - 0.2, h.z + dz * 0.4, 5, C.gale, 0.45, 0.6, 0.16);
+      return;
+    }
+    if (c.ability === 'rime') {
+      const glacier = b?.upgrades.includes('glacier') ?? false;
+      const lance = (t: Coord, delay: number) => {
+        const ty = space.topY(t.x, t.y) + 0.1;
+        marks.add(MK.lance, h.x, h.y + 0.1, h.z, C.hesper, 0.16, {
+          size: 0.16,
+          dx: wx(t.x),
+          ty,
+          dz: wz(t.y),
+          delay,
+        });
+      };
+      lance(c.target, 0);
+      if (glacier) {
+        const t2 = { x: c.target.x + DX[c.dir], y: c.target.y + DY[c.dir] };
+        if (
+          events.some(
+            (e) => (e.type === 'freeze' || e.type === 'tile') && e.at.x === t2.x && e.at.y === t2.y,
+          )
+        )
+          lance(t2, 0.07);
+      }
+      // Rime onto open water: the frost ring forms on the new ice.
+      for (const e of events) {
+        if (e.type === 'tile' && e.to === 'ice' && e.cause === 'rime') {
+          marks.add(MK.frost, wx(e.at.x), WATER_Y, wz(e.at.y), C.ice, 1.1, { size: 0.55 });
+        }
+      }
+    }
+  }
+
+  /** Is this strike's blow big enough to wash the whole sky (a boss, a 5+ kill: feel7 B1)? */
+  function bigBlow(events: readonly GameEvent[], c: Coord): boolean {
+    for (const e of events) {
+      if (e.type === 'damage' && e.at.x === c.x && e.at.y === c.y) {
+        if ((units.get(e.unit)?.size ?? 1) > 1) return true;
+        // Bolt hits for 3, so "3+" can't mean the base blow (every kill would wash). A big kill
+        // is one past it: a shatter or Grounded-boosted kill (5+).
+        if (e.amount >= 5 && e.hpAfter <= 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function playOne(
+    e: GameEvent,
+    b: BattleState | null,
+    events: readonly GameEvent[],
+    freezes: number,
+  ): void {
     switch (e.type) {
+      case 'cast':
+        windup(e);
+        return;
       case 'strike':
-        strike(e.at, e.source, e.from);
+        strike(e.at, e.source, e.from, e.source === 'bolt' && bigBlow(events, e.at));
         return;
       case 'chain':
         chain(e);
@@ -807,7 +1233,7 @@ export function createFxLayer(
         houseHit(e);
         return;
       case 'freeze':
-        freeze(e);
+        freeze(e, freezes);
         return;
       case 'thaw':
         thaw(e);
@@ -869,6 +1295,10 @@ export function createFxLayer(
     sync(state: GameState) {
       const b = state.battle;
       cues.length = 0;
+      marks.clear();
+      pulses.clear();
+      lastCast = null;
+      dimLeft = 0;
       chainFrom = new Map();
       dragged.clear();
       units = new Map();
@@ -890,7 +1320,15 @@ export function createFxLayer(
     play(events: readonly GameEvent[], state: GameState): number {
       const b = state.battle;
       indexUnits(b);
-      for (const e of events) playOne(e, b);
+      shatterAt = null;
+      const cast = lastCast;
+      lastCast = null;
+      if (cast && !events.some((e) => e.type === 'cast')) castImpact(cast, events, b);
+      let freezes = 0;
+      for (const e of events) {
+        playOne(e, b, events, freezes);
+        if (e.type === 'freeze') freezes++;
+      }
       if (events.some((e) => e.type === 'bossPhase')) storm.engine = 2;
       return groupDuration(events);
     },
@@ -917,6 +1355,9 @@ export function createFxLayer(
       arcs.update(dt);
       overlays.update(dt, crackle);
       particles.update(dt);
+      marks.update(dt);
+      pulses.update(dt);
+      dimLeft = Math.max(0, dimLeft - dt);
       mix.update(dt);
       clearing = Math.max(0, clearing - dt / 3.5);
     },
@@ -924,7 +1365,10 @@ export function createFxLayer(
     render(frame: Frame) {
       // Lights: the board's, flashed by the sky, plus fx's charge lights.
       mix.flash = sky.value;
-      mix.gloom = -0.6 * Math.sin(Math.min(1, clearing) * Math.PI);
+      mix.gloom =
+        -0.6 * Math.sin(Math.min(1, clearing) * Math.PI) +
+        // The wind-up's breath in: the sky dims ~15% and comes back with the strike.
+        (dimLeft > 0 ? 0.45 * Math.sin((1 - dimLeft / dimLen) * Math.PI * 0.5) : 0);
       mix.begin(frame.lights);
       const cr = C.charge[0];
       const cg = C.charge[1];
@@ -951,6 +1395,7 @@ export function createFxLayer(
         const fz = -space.height / 2 - 2.5;
         mix.add(fx, SEA_Y + 0.4, fz, cr * eg, cg * eg, cb * eg, 7);
       }
+      pulses.each(addLight);
       frame.lights = mix.lights;
 
       glow.begin();
@@ -959,6 +1404,7 @@ export function createFxLayer(
       overlays.render(glow, soft, sheen);
       arcs.render(glow);
       particles.render(glow, soft);
+      marks.render(glow, soft, sheen);
       if (warmFrames > 0) {
         warmFrames--;
         warmBatch(glow);
@@ -991,6 +1437,7 @@ export function createFxLayer(
         rescale();
       },
       stats: () => ({
+        marks: marks.count,
         particles: particles.count,
         arcs: arcs.count,
         glow: glow.count,

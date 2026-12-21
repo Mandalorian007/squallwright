@@ -134,6 +134,8 @@ export class Playback {
   private srcX = 0;
   private srcY = 0;
   private hasSrc = false;
+  /** The last group was a lone cast (its wind-up beat, vfx7): its caster is the next blows' source. */
+  private carrySrc = false;
   private _reduced = false;
   /** Kills since the last player or Drowned action began (COMBO!). */
   private actionKills = 0;
@@ -304,6 +306,7 @@ export class Playback {
   }
 
   cancel(): void {
+    this.carrySrc = false;
     this.anims.length = 0;
     this.busyUntil.clear();
     this.npending = 0;
@@ -350,7 +353,8 @@ export class Playback {
     const m = this.model;
     const j = this.juice;
     let hold = 0;
-    this.hasSrc = false;
+    this.hasSrc = this.carrySrc;
+    this.carrySrc = false;
     // A beat with a chain in it is a later depth: its bolts get the short stop.
     let chained = false;
     for (const e of events) {
@@ -695,6 +699,7 @@ export class Playback {
           break;
       }
     }
+    this.carrySrc = this.hasSrc && events.length === 1 && events[0]!.type === 'cast';
     return Math.max(0, end - this.clock) + Math.min(MAX_HOLD, hold);
   }
 

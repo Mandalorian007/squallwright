@@ -195,7 +195,8 @@ export function planCues(
         const at = e.target;
         if (e.ability === 'bolt') {
           add('bolt.charge', { at });
-          hold(0.3);
+          // vfx7: the wind-up is on screen now (fx WINDUP.bolt); sound and sight land together.
+          hold(0.14);
         } else if (e.ability === 'gust') add('gust.whoosh', { at });
         else if (e.ability === 'draft') add('draft.pull', { at });
         else add('undo.whoosh', { at, rate: 0.75, gain: 0.6 });

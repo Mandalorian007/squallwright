@@ -18,9 +18,22 @@ const CHARGE = C.charge;
  * full: still plainly a bolt, but it adds no fresh flash to its corner of the screen (WCAG 2.3.1).
  */
 const HELD = 0.15;
+/**
+ * vfx7 (feel7 B1): the stroke is 0.30 wide (was 0.16) with a halo twice as wide at 35%, one
+ * strand only — the engine's branches walk down past the strike point, and on the phone the bolt
+ * read as running ~110 px on past its target to the board's edge (a miss). It ends on the target.
+ */
+const WIDTH = 0.3;
+const HALO = 0.35;
+/** A bolt with no sky wash still lights its own ground: 40 ms full, out by 160 ms. */
+const LOCAL_HOLD = 0.04;
+const LOCAL_FADE = 0.12;
 
 export class Bolts {
   private readonly pool: Lightning[] = [];
+  private readonly halo: Lightning[] = [];
+  /** 1: the strike washed the sky (governed); 0: a local bloom only. */
+  private readonly washed = new Uint8Array(POOL);
   private readonly at = new Float32Array(POOL * 3);
   private readonly age = new Float32Array(POOL).fill(99);
   private readonly gain = new Float32Array(POOL).fill(1);
@@ -35,32 +48,50 @@ export class Bolts {
       this.pool.push(
         new Lightning(core, {
           color: [c[0] * HOT, c[1] * HOT, c[2] * HOT],
-          width: 0.16,
+          width: WIDTH,
           // The spike's gotcha: the default 140 is far off screen under the ortho camera.
           height: 16,
           growTime: 0.08,
           fadeTime: 0.3,
+          strands: 1,
+        }),
+      );
+      this.halo.push(
+        new Lightning(core, {
+          color: [c[0] * HOT * HALO, c[1] * HOT * HALO, c[2] * HOT * HALO],
+          width: WIDTH * 2,
+          height: 16,
+          growTime: 0.08,
+          fadeTime: 0.22,
+          strands: 1,
         }),
       );
     }
   }
 
-  strike(x: number, y: number, z: number): void {
+  /**
+   * A bolt down onto (x, y, z). `wash`: the whole sky flashes (weather, the Engine, a big kill;
+   * governed); false lights only the ground where it lands (a hero's ordinary Bolt, vfx7).
+   */
+  strike(x: number, y: number, z: number, wash = true): void {
     const i = this.next;
     this.next = (this.next + 1) % POOL;
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
     this.pool[i]!.strike(x, y, z, this.seed & 0xffff);
+    this.halo[i]!.strike(x, y, z, this.seed & 0xffff);
+    this.washed[i] = wash ? 1 : 0;
     this.at[i * 3] = x;
     this.at[i * 3 + 1] = y;
     this.at[i * 3 + 2] = z;
     this.age[i] = 0;
-    this.gain[i] = this.sky.trigger(1) ? 1 : HELD;
+    this.gain[i] = !wash || this.sky.trigger(1) ? 1 : HELD;
   }
 
   clear(): void {
     for (let i = 0; i < POOL; i++) {
       this.age[i] = 99;
       this.pool[i]!.active = false;
+      this.halo[i]!.active = false;
     }
   }
 
@@ -68,6 +99,14 @@ export class Bolts {
     for (let i = 0; i < POOL; i++) {
       const b = this.pool[i]!;
       b.update(dt);
+      const hb = this.halo[i]!;
+      hb.update(dt);
+      if (hb.active) {
+        const kh = (HOT * HALO * this.gain[i]!) / (0.7 + 0.3 * Math.cos(hb.age * 40));
+        hb.color[0] = CHARGE[0] * kh;
+        hb.color[1] = CHARGE[1] * kh;
+        hb.color[2] = CHARGE[2] * kh;
+      }
       this.age[i] = this.age[i]! + dt;
       if (!b.active) continue;
       // The engine flickers each bolt as it fades (brightness × (0.7 + 0.3·cos 40t), not
@@ -87,7 +126,10 @@ export class Bolts {
    * (no local re-flash).
    */
   glow(i: number): number {
-    return this.age[i]! < 0.6 ? this.sky.value : 0;
+    const a = this.age[i]!;
+    if (this.washed[i]) return a < 0.6 ? this.sky.value : 0;
+    if (a < LOCAL_HOLD) return 1.4;
+    return a < LOCAL_HOLD + LOCAL_FADE ? 1.4 * (1 - (a - LOCAL_HOLD) / LOCAL_FADE) : 0;
   }
 
   x(i: number): number {
@@ -106,6 +148,8 @@ export class Bolts {
 
   destroy(): void {
     for (const b of this.pool) b.destroy();
+    for (const b of this.halo) b.destroy();
     this.pool.length = 0;
+    this.halo.length = 0;
   }
 }

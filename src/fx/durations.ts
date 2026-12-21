@@ -3,10 +3,24 @@
  * in its group). These are the beats the eye needs, not the full life of every mote: sparks and
  * dust keep fading under the next group. Pure, so the scene's pacing is testable.
  */
-import type { GameEvent } from '../rules/types';
+import type { AbilityId, GameEvent } from '../rules/types';
+
+/**
+ * The hero's wind-up (vfx7, feel7 §2b "anticipation"): the cast is a beat of its own (beats.ts)
+ * and its effect lands this long after the tap. Bolt's stroke grows 60 ms more, so its contact
+ * lands at ~200 ms; Gust and Rime hit as their beat opens.
+ */
+export const WINDUP: Record<AbilityId, number> = {
+  bolt: 0.14,
+  gust: 0.17,
+  draft: 0.17,
+  rime: 0.17,
+};
 
 export function fxDuration(e: GameEvent): number {
   switch (e.type) {
+    case 'cast':
+      return WINDUP[e.ability] ?? 0;
     case 'strike':
       return 0.3;
     case 'chain':
