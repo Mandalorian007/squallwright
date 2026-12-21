@@ -154,8 +154,8 @@ describe('juice playback', () => {
     pb.play([{ type: 'step', step: 'player', turn: 1 }], STATE);
     expect(juice.count()).toBe(0);
     pb.play([{ type: 'step', step: 'surface', turn: 1 }], STATE);
-    // beat9: one SAVED! callout, and the small "safe" mark on the house.
-    expect(juice.count()).toBe(2);
+    // label10 (critic9 P2): one house: SAVED! alone (its small "safe" mark sat under it).
+    expect(juice.count()).toBe(1);
   });
 
   it('reduced motion keeps the numbers and drops the hit-stop', () => {
@@ -320,7 +320,7 @@ describe('fx8 callouts', () => {
     expect(words(parent)).toEqual([]); // all gone in the end
   });
 
-  it('a callout never climbs over a kill number into the sky (polish9)', () => {
+  it('a callout lifts over a kill number, but never into the sky (polish9, label10)', () => {
     const parent = document.createElement('div');
     Object.defineProperty(parent, 'clientWidth', { value: 390 });
     Object.defineProperty(parent, 'clientHeight', { value: 844 });
@@ -346,9 +346,10 @@ describe('fx8 callouts', () => {
       }
     }
     expect(Number.isNaN(sunkY)).toBe(false);
-    // It stands at or under its anchor (stamped on the body, or beside the number), never a line
-    // or two over the number.
-    expect(sunkY).toBeGreaterThanOrEqual(anchor - 1);
+    // label10 (critic9 P1): it lifts over the number (above the action, never stamped down over
+    // the board), but at most two lines up: never a stray word in the sky.
+    expect(sunkY).toBeLessThan(anchor - 1);
+    expect(sunkY).toBeGreaterThanOrEqual(anchor - 2 * 66 - 1);
   });
 
   it('isCallout covers the slam words only', () => {

@@ -147,9 +147,22 @@ describe('beat9: a death says how it died', () => {
     expect(deathCause({ fell: false, shattered: false, source: 'engine' })).toBe('zapped');
     expect(deathCause({ fell: false, shattered: true, source: 'bolt' })).toBe('shattered');
     expect(deathCause({ fell: true, shattered: false, source: 'gust' })).toBe('fell');
-    expect(deathCause({ fell: false, shattered: false, source: 'bump' })).toBe('sunk');
-    expect(deathCause({ fell: false, shattered: false, source: 'attack' })).toBe('sunk');
-    expect(deathCause({ fell: false, shattered: false, source: undefined })).toBe('sunk');
+    // label10 (critic9 P0): every cause has its own word; only the water sinks.
+    expect(deathCause({ fell: false, shattered: false, source: 'bump' })).toBe('smashed');
+    expect(deathCause({ fell: false, shattered: false, source: 'rime' })).toBe('frozen');
+    expect(deathCause({ fell: false, shattered: false, source: 'gust' })).toBe('blown');
+    expect(deathCause({ fell: false, shattered: false, source: 'draft' })).toBe('blown');
+    expect(deathCause({ fell: false, shattered: false, source: 'attack' })).toBe('smashed');
+    expect(deathCause({ fell: false, shattered: false, source: 'attack', water: true })).toBe(
+      'sunk',
+    );
+    expect(deathCause({ fell: false, shattered: false, source: 'gust', eaten: true })).toBe(
+      'swallowed',
+    );
+    expect(deathCause({ fell: false, shattered: false, source: undefined })).toBe('smashed');
+    expect(deathCallout('frozen').word).toBe('FROZEN!');
+    expect(deathCallout('blown').word).toBe('BLOWN AWAY!');
+    expect(deathCallout('smashed').word).toBe('SMASHED!');
     expect(deathCallout('zapped').word).toBe('ZAPPED!');
     expect(deathCallout('shattered')).toEqual({ kind: 'shatter', word: 'SHATTERED!' });
     expect(deathCallout('fell').word).toBe('FELL!');
@@ -202,11 +215,12 @@ describe('beat9: a death says how it died', () => {
     expect(words(parent)).not.toContain('SUNK!');
   });
 
-  it('a gust or bump kill still sinks it: SUNK!', () => {
+  it('a gust kill on land is BLOWN AWAY!, never SUNK! (label10)', () => {
     const { pb, juice, parent } = board();
     pb.play(kill('gust'), STATE);
     run(juice, parent, 1.5, pb);
-    expect(words(parent)).toContain('SUNK!');
+    expect(words(parent)).toContain('BLOWN AWAY!');
+    expect(words(parent)).not.toContain('SUNK!');
   });
 
   it('a house hit pops its loss big and red over the house', () => {

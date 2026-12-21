@@ -128,6 +128,14 @@ export const JUICE_WORDS = {
   zapped: 'ZAPPED!',
   /** beat9: a frozen Drowned broken by the blow that killed it. */
   shattered: 'SHATTERED!',
+  /** label10 (critic9 P0): killed by Rime's frost bite. */
+  frozen: 'FROZEN!',
+  /** label10: killed by Gust's or Draft's blow. */
+  blown: 'BLOWN AWAY!',
+  /** label10: killed by a bump (or a Drowned's claws, on land). */
+  smashed: 'SMASHED!',
+  /** label10: eaten by the Maelstrom. */
+  swallowed: 'SWALLOWED!',
   /** beat9: aimed-at houses that all came through (one callout for the lot). */
   savedMany: (n: number) => `${n} SAVED!`,
   /** beat9: the small mark on each of them. */
@@ -144,22 +152,45 @@ export const JUICE_WORDS = {
 } as const;
 
 /**
- * beat9 (critic8 P1): how a Drowned died, for its callout. Bolt kills read "SUNK!" before, though
- * nothing sank: the word says the cause now. Lightning zaps, a shattering blow shatters, a shove
- * off the board or into a chasm is a fall, and every other blow sinks it (it slumps into the sea).
+ * beat9 (critic8 P1), label10 (critic9 P0): how a Drowned died, for its callout. The word names
+ * the actual cause (every Rime and Gust kill on dry grass read "SUNK!" before): lightning zaps, a
+ * shattering blow shatters, Rime's bite freezes, Gust and Draft blow it away, a bump smashes it, a
+ * shove off the board or into a chasm is a fall, the Maelstrom swallows. Only a death in the water
+ * with no other cause (a Drowned's claws, a blocked spawn) sinks; on land those smash.
  */
-export type DeathCause = 'zapped' | 'shattered' | 'fell' | 'sunk';
+export type DeathCause =
+  'zapped' | 'shattered' | 'fell' | 'frozen' | 'blown' | 'smashed' | 'swallowed' | 'sunk';
 
 /** The cause of a Drowned's death from what killed it this action. */
 export function deathCause(o: {
   fell: boolean;
   shattered: boolean;
   source: string | null | undefined;
+  /** Eaten by the Maelstrom's mouth. */
+  eaten?: boolean;
+  /** It died on a water tile. */
+  water?: boolean;
 }): DeathCause {
   if (o.fell) return 'fell';
+  if (o.eaten) return 'swallowed';
   if (o.shattered) return 'shattered';
-  if (o.source === 'bolt' || o.source === 'squall' || o.source === 'engine') return 'zapped';
-  return 'sunk';
+  switch (o.source) {
+    case 'bolt':
+    case 'squall':
+    case 'engine':
+      return 'zapped';
+    case 'rime':
+      return 'frozen';
+    case 'gust':
+    case 'draft':
+      return 'blown';
+    case 'bump':
+      return 'smashed';
+    case 'shards':
+      return 'shattered';
+    default:
+      return o.water ? 'sunk' : 'smashed';
+  }
 }
 
 /** The callout a death gets by its cause: the pop kind (its colour) and the word. */
@@ -169,8 +200,16 @@ export function deathCallout(c: DeathCause): { kind: 'sunk' | 'shatter' | 'fell'
       return { kind: 'sunk', word: JUICE_WORDS.zapped };
     case 'shattered':
       return { kind: 'shatter', word: JUICE_WORDS.shattered };
+    case 'frozen':
+      return { kind: 'shatter', word: JUICE_WORDS.frozen };
     case 'fell':
       return { kind: 'fell', word: JUICE_WORDS.fell };
+    case 'blown':
+      return { kind: 'sunk', word: JUICE_WORDS.blown };
+    case 'smashed':
+      return { kind: 'sunk', word: JUICE_WORDS.smashed };
+    case 'swallowed':
+      return { kind: 'sunk', word: JUICE_WORDS.swallowed };
     default:
       return { kind: 'sunk', word: JUICE_WORDS.sunk };
   }
@@ -259,6 +298,15 @@ export class Playback {
   private _reduced = false;
   /** Kills since the last player or Drowned action began (COMBO!). */
   private actionKills = 0;
+  /**
+   * label10 (critic9 P1): the action playing is the player's own (a hero's move or cast), not the
+   * Drowned's or the storm's. COMBO! is the player's reward: it never fires on the Drowned turn.
+   */
+  private mine = true;
+  /** label10: this group's units the Maelstrom ate (their death's word). */
+  private readonly eatenNow = new Set<UnitId>();
+  /** label10: this group's bumps that killed a Drowned (its death word says so: no BUMP!). */
+  private readonly killingBumps = new Set<GameEvent>();
   /** Houses a Drowned aimed at when the player's turn began, as x + y * 64. */
   private readonly aimed = new Set<number>();
   /** Of those, the ones hit since. */
@@ -336,6 +384,7 @@ export class Playback {
   synced(phase: string, turnStart: boolean): void {
     this.pushes.clear();
     this.lastSrc.clear();
+    this.mine = phase === 'player';
     if (phase !== 'player') {
       this.aimed.clear();
       this.struck.clear();
@@ -347,25 +396,33 @@ export class Playback {
   /** SAVED! over every aimed-at house that came through unhurt. */
   private resolveSaved(at: number): void {
     const j = this.juice;
-    let i = 0;
-    let sx = 0;
-    let sy = 0;
     if (j) {
-      // beat9: one SAVED! for the lot (one big word at a time), over the middle of them; each
-      // house gets its own small "safe" mark, so the eye still finds which.
+      // beat9: one SAVED! for the lot (one big word at a time), over the middle of them.
+      // label10 (critic9 P2): one house gets SAVED! over it and nothing else (its small "safe"
+      // mark sat under the big word); several get "N SAVED!" plus a small "safe" mark each, so
+      // the eye still finds which.
+      let n = 0;
+      let sx = 0;
+      let sy = 0;
+      for (const k of this.aimed) {
+        if (this.struck.has(k)) continue;
+        const x = k % 64;
+        sx += x;
+        sy += (k - x) / 64;
+        n++;
+      }
+      let i = 0;
       for (const k of this.aimed) {
         if (this.struck.has(k)) continue;
         const x = k % 64;
         const y = (k - x) / 64;
-        sx += x;
-        sy += y;
-        j.pop('heal', JUICE_WORDS.safe, x, y, 0.9, at + 0.12 + i * 0.1);
+        if (n > 1) j.pop('heal', JUICE_WORDS.safe, x, y, 0.9, at + 0.12 + i * 0.1);
         sting('sting.saved', at + i * 0.15, 2 ** (((i % 4) * 2) / 12));
         i++;
       }
-      if (i > 0) {
-        const word = i === 1 ? JUICE_WORDS.saved : JUICE_WORDS.savedMany(i);
-        j.pop('saved', word, sx / i, sy / i, 1.4, at);
+      if (n > 0) {
+        const word = n === 1 ? JUICE_WORDS.saved : JUICE_WORDS.savedMany(n);
+        j.pop('saved', word, sx / n, sy / n, 1.4, at);
       }
     }
     this.aimed.clear();
@@ -524,6 +581,9 @@ export class Playback {
     let chained = false;
     this.lead = 0;
     this.shattered.clear();
+    this.eatenNow.clear();
+    this.killingBumps.clear();
+    let bump: GameEvent | null = null;
     this.fell.clear();
     this.fellAt.clear();
     this.stepped.clear();
@@ -533,6 +593,16 @@ export class Playback {
       else if (e.type === 'thaw' && e.cause === 'shatter') this.shattered.add(e.unit);
       else if (e.type === 'damage' && e.mods.includes('shatter')) this.shattered.add(e.unit);
       else if (e.type === 'push') this.pushes.set(e.unit, e);
+      else if (e.type === 'eaten') this.eatenNow.add(e.unit);
+      if (e.type === 'bump') bump = e;
+      else if (
+        bump &&
+        e.type === 'damage' &&
+        e.source === 'bump' &&
+        e.hpAfter <= 0 &&
+        m.byId.get(e.unit)?.side === 'drowned'
+      )
+        this.killingBumps.add(bump);
       else if (e.type === 'fall') {
         this.fell.add(e.unit);
         this.fellAt.set(e.unit, e.at);
@@ -547,6 +617,7 @@ export class Playback {
         case 'move':
         case 'enemyMove': {
           this.actionKills = 0;
+          this.mine = e.type === 'move';
           const u = m.byId.get(e.unit);
           if (!u || e.path.length < 2) break;
           const a = this.add('path', this.slot(u.id), TIMING.movePerTile * (e.path.length - 1), u);
@@ -638,14 +709,17 @@ export class Playback {
               a.ay,
             );
           }
-          j?.pop(
-            'bump',
-            JUICE_WORDS.bump,
-            (a.ax + a.bx) / 2,
-            (a.ay + a.by) / 2,
-            0.9,
-            a.start - this.clock,
-          );
+          // label10 (critic9 P1): BUMP! is a stage word (one big word at a time); a bump that
+          // killed says SMASHED! as its death's word instead, never both.
+          if (!this.killingBumps.has(e))
+            j?.pop(
+              'bump',
+              JUICE_WORDS.bump,
+              (a.ax + a.bx) / 2,
+              (a.ay + a.by) / 2,
+              0.9,
+              a.start - this.clock,
+            );
           if (e.into.kind === 'tile') {
             const t = m.tile(e.into.at.x, e.into.at.y);
             if (t) this.flash(t, SIGNAL, a.start, TIMING.bump, 0.4);
@@ -701,9 +775,6 @@ export class Playback {
             // beat9: a kill says SHATTERED! as its death's word instead (one big word per blow).
             if (e.mods.includes('shatter') && !kill)
               j.pop('shatter', JUICE_WORDS.shatter, cx, cy, headOf(u) * 0.4, dt0 + 0.05);
-            // A Drowned hitting a Drowned: the player turned their claws on each other.
-            if (u.side === 'drowned' && e.source === 'attack')
-              j.pop('combo', JUICE_WORDS.combo, cx, cy, headOf(u) + 0.5, dt0 + 0.1);
           }
           break;
         }
@@ -769,21 +840,25 @@ export class Playback {
                 // fx8: blown off: FELL! where it meets the sea, as it splashes.
                 dt0 = fall.t - this.clock;
                 j.pop('fell', JUICE_WORDS.fell, fall.x, fall.y, 0.3, dt0);
-              } else if (this.actionKills < 2) {
-                // beat9: the word says how it died (ZAPPED!, SHATTERED!, SUNK!).
+              } else if (this.actionKills < 2 || !this.mine) {
+                // beat9, label10: the word says how it died (ZAPPED!, FROZEN!, BLOWN AWAY!, ...).
                 const c = deathCallout(
                   deathCause({
-                    fell: false,
+                    fell: this.fell.has(u.id),
                     shattered: this.shattered.has(u.id),
                     source: this.lastSrc.get(u.id),
+                    eaten: this.eatenNow.has(u.id),
+                    water: m.tile(e.at.x, e.at.y)?.kind === 'water',
                   }),
                 );
                 j.pop(c.kind, c.word, cx, cy, headOf(u) + 0.15, dt0);
               }
-              // polish9: one SUNK! per action. A second kill in the same action (a Bolt chain)
-              // escalates to COMBO! in the stamp's place, never a second SUNK! (that one queued
-              // behind the first two callouts and slammed late, stacked high over the board).
-              if (this.actionKills >= 2) {
+              // polish9: one death word per action. A second kill in the same action (a Bolt
+              // chain) escalates to COMBO! in the stamp's place, never a second word (that one
+              // queued behind the first two callouts and slammed late, stacked high over the
+              // board). label10 (critic9 P1): only on the player's own actions; on the Drowned's
+              // turn each death keeps its own word (the stage queues them).
+              if (this.actionKills >= 2 && this.mine) {
                 const word =
                   this.actionKills === 2 ? JUICE_WORDS.combo : `COMBO ×${this.actionKills}`;
                 j.pop('combo', word, cx, cy, headOf(u) + 0.15, dt0);
@@ -941,6 +1016,7 @@ export class Playback {
           // The deploy marks go out as soon as the battle moves past deploy.
           if (e.step !== 'deploy') m.deploy = [];
           this.actionKills = 0;
+          this.mine = e.step === 'player';
           if (e.step === 'player') {
             this.snapAimed();
             j?.ribbon(JUICE_WORDS.yourTurn, 'you', RIBBON_MS.you);
@@ -964,6 +1040,7 @@ export class Playback {
         case 'cast':
         case 'attack': {
           this.actionKills = 0;
+          this.mine = e.type === 'cast';
           const u = m.byId.get(e.unit);
           if (u) {
             this.srcX = Math.round(u.x);
