@@ -7,6 +7,11 @@
  * Each arc asks the flash governor (flash.ts) for its strength when it is added: a chain beat
  * inside the gap after another flash burns held (WCAG 2.3.1), and a squall mark's crackle is
  * ambient (always held: it never takes a flash of its own).
+ *
+ * sync10: a `core` arc (a hero's Bolt from Wren's staff, a chain link) always draws its line:
+ * the governor holds only its bloom and light. Held, it burns at `CORE_E`, about the bloom's
+ * threshold, as a solid line a few px wide: plainly a bolt, no fresh flash (a thin line in a
+ * WCAG flash-sized area lifts its mean luminance by well under the 0.1 that counts).
  */
 import { C } from './color';
 import type { Batch } from './draw';
@@ -23,6 +28,10 @@ const REJAG = 0.05;
 const HOT = 7;
 const FLAG_JUMP = 1;
 const FLAG_PULL = 2;
+const FLAG_CORE = 4;
+/** sync10: a core arc's least emissive and width (world units) while it is hot. */
+const CORE_E = 1;
+const CORE_W = 0.06;
 const CHARGE = C.charge;
 
 export class Arcs {
@@ -49,7 +58,15 @@ export class Arcs {
     bx: number,
     by: number,
     bz: number,
-    opts: { life?: number; delay?: number; jump?: boolean; pull?: boolean; ambient?: boolean } = {},
+    opts: {
+      life?: number;
+      delay?: number;
+      jump?: boolean;
+      pull?: boolean;
+      ambient?: boolean;
+      /** sync10: the line always draws; the governor holds only its bloom and light. */
+      core?: boolean;
+    } = {},
   ): void {
     if (this.n >= MAX) this.remove(0);
     const o = this.n * STRIDE;
@@ -63,7 +80,8 @@ export class Arcs {
     d[o + 6] = 0;
     d[o + 7] = opts.life ?? 0.42;
     d[o + 8] = opts.delay ?? 0;
-    d[o + 9] = (opts.jump ? FLAG_JUMP : 0) | (opts.pull ? FLAG_PULL : 0);
+    d[o + 9] =
+      (opts.jump ? FLAG_JUMP : 0) | (opts.pull ? FLAG_PULL : 0) | (opts.core ? FLAG_CORE : 0);
     d[o + 10] = 0;
     d[o + 11] = this.gov ? this.gov.claim(opts.ambient) : 1;
     this.rejag(o);
@@ -182,9 +200,12 @@ export class Arcs {
       let pz = az;
       // The governor's gain (flash.ts): a held arc is a thin line with no bloom.
       const g = d[o + 11]!;
-      v[10] = HOT * w * g;
+      const core = (flags & FLAG_CORE) !== 0;
+      v[10] = core ? Math.max(HOT * w * g, CORE_E * w) : HOT * w * g;
       // vfx7: ≥ 4 px on a phone while it is hot (was ~1.5 px).
-      v[11] = 0.05 + 0.07 * w * g;
+      v[11] = core
+        ? Math.max(0.05 + 0.07 * w * g, CORE_W * Math.min(1, w * 2))
+        : 0.05 + 0.07 * w * g;
       for (let s = 1; s <= SEGS; s++) {
         const t = s / SEGS;
         let x = ax + (bx - ax) * t;

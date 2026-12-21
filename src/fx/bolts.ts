@@ -7,6 +7,7 @@
 import { Lightning } from '@thunderclap-engine/engine/fx/weather';
 import type { RenderCore } from '@thunderclap-engine/engine/render';
 import { C } from './color';
+import { BOLT_GROW } from './contact';
 import { FLASH_HELD, Flash } from './flash';
 
 const POOL = 4;
@@ -46,7 +47,7 @@ export class Bolts {
           width: WIDTH,
           // The spike's gotcha: the default 140 is far off screen under the ortho camera.
           height: 16,
-          growTime: 0.08,
+          growTime: BOLT_GROW,
           fadeTime: 0.3,
           strands: 1,
         }),
@@ -56,7 +57,7 @@ export class Bolts {
           color: [c[0] * HOT * HALO, c[1] * HOT * HALO, c[2] * HOT * HALO],
           width: WIDTH * 2,
           height: 16,
-          growTime: 0.08,
+          growTime: BOLT_GROW,
           fadeTime: 0.22,
           strands: 1,
         }),
