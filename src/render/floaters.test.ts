@@ -57,8 +57,14 @@ describe('juice playback', () => {
       { type: 'death', unit: 'd1', at, side: 'drowned', def: 'beetle' },
     ];
     const secs = pb.play(ev, STATE);
-    expect(juice.count()).toBe(2);
     expect(secs).toBeGreaterThanOrEqual(HIT_STOP);
+    // sync10: the pops wait on the playback clock for the stroke to land (fx/contact).
+    let most = 0;
+    for (let i = 0; i < 20; i++) {
+      pb.update(0.05);
+      most = Math.max(most, juice.count());
+    }
+    expect(most).toBe(2);
     // Run the whole group; the pops start, get their words and are placed.
     for (let i = 0; i < 10; i++) {
       pb.update(0.05);

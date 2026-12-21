@@ -15,6 +15,7 @@
  * `Pulses` are short point lights (a hero's wind-up glow, a bolt's local bloom) for the light mix.
  */
 import type { Rgb } from './color';
+import { LANCE_HEAD } from './contact';
 import type { Batch } from './draw';
 
 export const MK = {
@@ -533,7 +534,8 @@ export class Marks {
     const bx = d[b + DX]!;
     const by = d[b + TY]!;
     const bz = d[b + DZ]!;
-    const g = Math.min(1, t / 0.35);
+    // The head reaches the target LANCE_HEAD into its life: Rime's contact (fx/contact).
+    const g = Math.min(1, t / LANCE_HEAD);
     const k = t < 0.5 ? 1 : 1 - (t - 0.5) / 0.5;
     // The tail leaves after the head lands: it reads as a shot, not a bar.
     const tail = t < 0.5 ? 0 : (t - 0.5) / 0.5;

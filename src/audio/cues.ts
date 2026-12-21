@@ -8,6 +8,14 @@
  * follows its lightning after a delay that grows with distance from the board's centre (the
  * listener), and Bolt's own thunder (Hesper is on the board) comes sooner than the sky's.
  */
+import {
+  ATTACK_LEAD,
+  attackLead,
+  BUMP_CONTACT,
+  blowContact,
+  houseContact,
+  STRIKE_LAND,
+} from '../fx/contact';
 import type { Coord, GameEvent, GameState, WeatherKind } from '../rules/types';
 
 export interface Play {
@@ -49,15 +57,13 @@ export const VOICE_CAP = 6;
  * The audio hold for Bolt follows it (0.3 → 0.18), so sound and sight agree.
  */
 export const CAST_LEAD = { bolt: 0.18, gust: 0.15, draft: 0.15, rime: 0.16 } as const;
-/** Lightning lands this long after its beat opens (render STRIKE_LAND): the hit layer waits. */
-export const STRIKE_LAND = 0.06;
-/** A bump's lurch meets its wall half-way through the bump (render BUMP_CONTACT). */
-export const BUMP_CONTACT = 0.1;
 /**
- * D6: the Drowned's growl leads its blow by this much: a melee attacker's rear-and-lunge
- * (death7, feel7 C2) lands at render/playback `ATTACK_LEAD`, so the blow waits for it.
+ * sync10: when blows land comes from fx/contact, shared with the board and the fx (it was
+ * mirrored here, and had drifted: the melee lead was 0.12 to the board's 0.18). Lightning lands
+ * as its stroke reaches the ground, a bump at its wall; D6: the Drowned's growl leads its blow
+ * by the melee attacker's rear-and-lunge (`ATTACK_LEAD`).
  */
-export const ATTACK_LEAD = 0.12;
+export { ATTACK_LEAD, BUMP_CONTACT, STRIKE_LAND };
 /** D4: the music sinks −6 dB (gain 0.5 at `DUCK_DEPTH` 0.7) over the wind-up, back in 0.4 s. */
 export const WINDUP_DUCK = 0.72;
 
@@ -207,8 +213,6 @@ export function planCues(
   /** C1 death causes seen so far in the group, by unit. */
   const shattered = new Set<string>();
   const fell = new Set<string>();
-  /** A lightning chain is under way: later hits land at once (no stroke to wait for). */
-  let chained = false;
   /** Where a bump landed (D3: a killing bump adds a thud an octave lower). */
   let bumped: Coord | null = null;
   const wobble = (cents: number) => 2 ** (((rand() * 2 - 1) * cents) / 1200);
@@ -317,7 +321,6 @@ export function planCues(
         break;
       }
       case 'chain':
-        chained = true;
         add(e.jump ? 'chain.arc' : 'chain.zap', {
           at: e.to,
           gain: Math.max(0.5, 0.9 - e.depth * 0.06),
@@ -361,10 +364,10 @@ export function planCues(
         break;
       case 'damage': {
         const gain = e.amount > 0 ? Math.min(1, 0.65 + e.amount * 0.15) : 0.45;
-        // The hit layer meets the board's blow: lightning lands once its stroke is down, a bump
-        // at contact (render STRIKE_LAND, BUMP_CONTACT); the thump comes from blows.ts.
-        const lightning = e.source === 'bolt' || e.source === 'squall' || e.source === 'engine';
-        const delay = lightning && !chained ? STRIKE_LAND : e.source === 'bump' ? BUMP_CONTACT : 0;
+        // The hit layer meets the board's blow at its contact (fx/contact): lightning once its
+        // stroke is down, a link with its arc, Rime's bite as the lance arrives, the wind's as the
+        // brace gives, a bump at its wall; an attacker's waits on `lead`. The thump: blows.ts.
+        const delay = e.source === 'attack' ? 0 : blowContact(e, events);
         if (e.mods.includes('shatter')) {
           add('ice.shatter', { at: e.at, delay });
           // fx8: a shatter that leaves the unit standing still breaks its ice audibly: the
@@ -406,7 +409,9 @@ export function planCues(
         ducks(0.8);
         break;
       case 'houseHit': {
-        add('house.hit', { at: e.at });
+        // sync10: at contact (an attacker's lead is `lead`; a bump's wall, a stroke's landing).
+        const hd = e.cause === 'attack' ? 0 : houseContact(e, events);
+        add('house.hit', { at: e.at, delay: hd });
         if (e.glassAfter <= 0) add('glass.shatter', { delay: 0.12 });
         else
           add('glass.clink', {
@@ -481,7 +486,8 @@ export function planCues(
           add(ATTACK_SOUND[i.kind], { at, delay: i.kind === 'melee' ? ATTACK_LEAD : 0 });
         }
         if (i.kind === 'pull') ducks(0.8);
-        if (i.kind === 'melee') lead = MELEE_LEAD;
+        // sync10: a spitter's blow waits for its glob to land, as a melee one for its lunge.
+        lead = attackLead(i);
         break;
       }
       case 'attackSkipped':

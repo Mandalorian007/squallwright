@@ -8,6 +8,16 @@
  */
 import { blow } from '../audio/blows';
 import { sting } from '../audio/stings';
+import {
+  ATTACK_LEAD,
+  attackLead,
+  BUMP_CONTACT,
+  blowContact,
+  houseContact,
+  isLightning,
+  RIME_LAND,
+  STRIKE_LAND,
+} from '../fx/contact';
 import { HOUSE_BEAT, PUSH_TILE, pushStep, shoveLean } from '../fx/durations';
 import { WRIGHT_PALETTE } from '../game/palette';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
@@ -31,10 +41,14 @@ const TIMING_BUMP = 0.2;
 export const HIT_STOP = 0.05;
 /** The most impacts one group schedules (a chain that hits eight doesn't stall). */
 const MAX_PENDING = 12;
-/** Lightning lands this long after its beat opens (the stroke grows ~80 ms): the stop waits. */
-export const STRIKE_LAND = 0.06;
-/** A bump's lurch meets its wall this far into the bump (its sine peak). */
-export const BUMP_CONTACT = TIMING_BUMP / 2;
+
+/**
+ * sync10: when each blow lands lives in fx/contact (one contact time per blow, shared with the
+ * fx and audio). Lightning lands as its stroke reaches the ground; a bump's lurch meets its wall
+ * at its sine peak (`TIMING_BUMP / 2`).
+ */
+export { ATTACK_LEAD, BUMP_CONTACT, STRIKE_LAND };
+
 /** Knockback (feel7 A5): ease-out-back overshoot and the landing's micro-stop, ms. */
 const BACK = 1.25;
 const LAND_STOP = 40;
@@ -86,12 +100,11 @@ export const DEATH = { sunk: 0.5, shatter: 0.05, blown: 0.7, boss: 1.4 } as cons
 const SUNK = 0;
 const SHATTERED = 1;
 const BOSS_DOWN = 2;
-/**
- * feel7 C2: a melee attacker's wind-up. It rears, then lunges; the blow (the house's jolt, the
- * hero's hurt flash) lands this far into its beat. Inside the beat, not added to it: the house
- * shake is shortened by the same, so pace7's enemy-turn budget holds.
+/*
+ * feel7 C2: a melee attacker's wind-up (fx/contact `ATTACK_LEAD`). It rears, then lunges; the
+ * blow lands that far into its beat. Inside the beat, not added to it: the house shake is
+ * shortened by the same, so pace7's enemy-turn budget holds.
  */
-export const ATTACK_LEAD = 0.18;
 /** The lunge's reach and its rear-back, tiles; the return after the blow, s. */
 const LUNGE = 0.28;
 const REAR = 0.07;
@@ -336,6 +349,35 @@ export class Playback {
   private readonly lastSrc = new Map<UnitId, string>();
   /** This group's blows wait this long for an attacker's wind-up (feel7 C2), s. */
   private lead = 0;
+  /** sync10: when each bump of this group meets its wall, by the tiles it joins (x + y·64). */
+  private readonly bumpAt = new Map<number, number>();
+  /**
+   * sync10: pops waiting for their time on this board's clock. A pop's delay used to run on the
+   * floaters' wall clock while the blow it marks waits on this one, which a hit-stop holds: a
+   * number asked for "at contact" came up a stop or two before it. Now it goes up exactly when
+   * the blow lands (the frame its impact fires), held with the board.
+   */
+  private readonly later: Array<{
+    t: number;
+    kind: Parameters<Floaters['pop']>[0];
+    word: string;
+    x: number;
+    y: number;
+    h: number;
+    opt: Parameters<Floaters['pop']>[6];
+  }> = [];
+  /** The juice as `play` sees it: `pop`'s delay is in this board's clock (see `later`). */
+  private readonly clocked: Pick<Floaters, 'pop' | 'ribbon'> = {
+    pop: (kind, word, x, y, h = 1, delay = 0, opt) => {
+      const j = this.juice;
+      if (!j) return;
+      if (delay <= 1e-6) {
+        this.popTime = this.clock;
+        j.pop(kind, word, x, y, h, 0, opt);
+      } else this.later.push({ t: this.clock + delay, kind, word, x, y, h, opt });
+    },
+    ribbon: (...args) => this.juice?.ribbon(...args),
+  };
   private readonly onAimed = (x: number, y: number): void => {
     if (this.model.tile(x, y)?.kind === 'house') this.aimed.add(x + y * 64);
   };
@@ -527,6 +569,7 @@ export class Playback {
 
   cancel(): void {
     this.carrySrc = false;
+    this.later.length = 0;
     this.anims.length = 0;
     this.busyUntil.clear();
     this.npending = 0;
@@ -573,7 +616,7 @@ export class Playback {
     this.busyUntil.clear();
     let end = this.clock;
     const m = this.model;
-    const j = this.juice;
+    const j = this.juice ? this.clocked : null;
     let hold = 0;
     this.hasSrc = this.carrySrc;
     this.carrySrc = false;
@@ -588,6 +631,7 @@ export class Playback {
     this.fellAt.clear();
     this.stepped.clear();
     this.landAt.clear();
+    this.bumpAt.clear();
     for (const e of events) {
       if (e.type === 'chain' && e.depth > 0) chained = true;
       else if (e.type === 'thaw' && e.cause === 'shatter') this.shattered.add(e.unit);
@@ -696,6 +740,9 @@ export class Playback {
             this.srcX = a.ax - dx;
             this.srcY = a.ay - dy;
             this.hasSrc = true;
+            // sync10: both sides of the bump take their blow (and a house its hit) at contact.
+            this.bumpAt.set(e.at.x + e.at.y * 64, a.start + BUMP_CONTACT);
+            this.bumpAt.set(e.into.at.x + e.into.at.y * 64, a.start + BUMP_CONTACT);
             hold += this.impactAt(
               a.start + BUMP_CONTACT,
               0,
@@ -729,23 +776,30 @@ export class Playback {
         case 'damage': {
           const u = m.byId.get(e.unit);
           if (!u) break;
-          // Overlaps the next event: it starts with this group and lasts 0.3 s.
-          const a = this.add('hit', this.slot(u.id), TIMING.damage, u);
+          // sync10: the blow lands at its contact (fx/contact): lightning once its stroke is
+          // down, a chain link with its arc, Rime as the lance arrives, Gust as the brace gives,
+          // a bump at its wall, an attacker's after its wind-up. The recoil, the hp bar's drop,
+          // the stop/kick/flash, the sound and the number all start there, not at the beat.
+          const free = Math.max(this.clock, this.busyUntil.get(u.id) ?? this.clock);
+          const land =
+            e.source === 'bump'
+              ? (this.bumpAt.get(e.at.x + e.at.y * 64) ?? free + BUMP_CONTACT)
+              : free + blowContact(e, events);
+          // The hit recoil (0.3 s), from contact.
+          const a = this.add('hit', land, TIMING.damage, u);
           a.ax = e.hpAfter;
-          at(a);
+          // The wind's blow rides the shove: it must not hold the push (or bump) back behind
+          // its recoil, as it did when the -2 rose ~0.7 s before the push.
+          if (e.source === 'gust' || e.source === 'draft') end = Math.max(end, a.start + a.dur);
+          else at(a);
           const kill = e.hpAfter <= 0;
           this.lastSrc.set(u.id, e.source);
-          // When the blow lands: lightning once its stroke reaches the ground, a bump at contact.
-          let land = a.start;
-          if (e.source === 'bolt' || e.source === 'squall' || e.source === 'engine') {
-            land += chained ? 0 : STRIKE_LAND;
-          } else if (e.source === 'bump') land += BUMP_CONTACT;
           this.landAt.set(u.id, land);
           if (e.amount > 0) {
             const shatter = e.mods.includes('shatter');
             const colour: ImpactColour | null =
               u.side === 'wright' ? 'hurt' : e.source === 'rime' || shatter ? 'rime' : null;
-            const lightning = e.source === 'bolt' || e.source === 'squall' || e.source === 'engine';
+            const lightning = isLightning(e.source);
             if (lightning && !chained) this.hasSrc = false;
             hold += this.impactAt(
               land,
@@ -957,12 +1011,14 @@ export class Playback {
           if (!u) break;
           u.frozen = e.type === 'freeze';
           // Ice forming: a rime flash on the unit (the bite's own damage brings the stop).
+          // sync10: Rime's ice forms as its lance arrives (fx/contact `RIME_LAND`).
+          const t0 = this.slot(u.id) + (e.type === 'freeze' && e.cause === 'rime' ? RIME_LAND : 0);
           if (e.type === 'freeze') {
-            hold += this.impactAt(this.slot(u.id), 1, u, 0, false, 'hit', 'rime', false, 0, 0);
+            hold += this.impactAt(t0, 1, u, 0, false, 'hit', 'rime', false, 0, 0);
           }
           const t = m.tile(e.at.x, e.at.y);
           const a = t
-            ? this.flash(t, RIME, this.slot(u.id), TIMING.freeze, 0.8)
+            ? this.flash(t, RIME, t0, TIMING.freeze, 0.8)
             : this.add('flash', this.clock, TIMING.freeze, null);
           end = Math.max(end, a.start + a.dur);
           break;
@@ -983,9 +1039,16 @@ export class Playback {
           if (!t) break;
           t.hits++;
           this.struck.add(e.at.x + e.at.y * 64);
-          // After an attacker's wind-up the house jolts at the lunge's contact (feel7 C2); pace7:
+          // After an attacker's wind-up the house jolts at the lunge's contact (feel7 C2), a glob
+          // as it splats, a bump at its wall, lightning as it lands (sync10, fx/contact); pace7:
           // the beat still moves on at HOUSE_BEAT.
-          const a = this.add('shake', this.clock + this.lead, TIMING.houseHit - this.lead, null, t);
+          const hitAt =
+            (e.cause === 'bump' ? this.bumpAt.get(e.at.x + e.at.y * 64) : undefined) ??
+            this.clock + Math.max(this.lead, houseContact(e, events));
+          // An attacker's shake is shortened by its lead (pace7); a bump's runs its full length.
+          const late = hitAt - this.clock;
+          const dur = late <= this.lead + 1e-6 ? TIMING.houseHit - late : TIMING.houseHit;
+          const a = this.add('shake', hitAt, dur, null, t);
           end = Math.max(end, this.clock + HOUSE_BEAT);
           hold += this.impactAt(a.start, 0, null, 1, false, 'house', null, false, e.at.x, e.at.y);
           // beat9 (critic8 P1): the house hit is a beat of its own: the board jolts with it
@@ -1108,7 +1171,8 @@ export class Playback {
     this.impact.flash(u.id, TELL, TELL_MS);
     u.pose = 'act';
     const melee = it.kind === 'melee';
-    if (melee) this.lead = ATTACK_LEAD;
+    // sync10: a lob's blow waits for its glob to land, as a melee one for its lunge.
+    this.lead = Math.max(this.lead, attackLead(it));
     const a = this.add('lunge', this.clock, melee ? ATTACK_LEAD + LUNGE_BACK : 0.2, u);
     a.ax = u.x;
     a.ay = u.y;
@@ -1139,6 +1203,30 @@ export class Playback {
     return this.add('flash', start, dur, null, t);
   }
 
+  /** sync10: the board time the latest pop went up at (tests time pops against contact). */
+  popTime = 0;
+
+  /** This board's clock, seconds (hit-stops hold it; the fx layer's clock keeps step). */
+  get time(): number {
+    return this.clock;
+  }
+
+  /** Put up every waiting pop whose time has come by board time `now`. */
+  private flushPops(now: number): void {
+    const l = this.later;
+    if (l.length === 0) return;
+    const j = this.juice;
+    let w = 0;
+    for (let i = 0; i < l.length; i++) {
+      const p = l[i]!;
+      if (p.t <= now + 1e-6) {
+        this.popTime = now;
+        j?.pop(p.kind, p.word, p.x, p.y, p.h, 0, p.opt);
+      } else l[w++] = p;
+    }
+    l.length = w;
+  }
+
   update(dt: number): void {
     this.idle(dt);
     // Hit-stop (impact.ts): a held clock first; then each impact whose time comes in this frame
@@ -1154,6 +1242,8 @@ export class Playback {
       // Shift the pool down (the fired entry goes to the end, for reuse).
       for (let i = 1; i < this.npending; i++) this.pending[i - 1] = this.pending[i]!;
       this.pending[--this.npending] = p;
+      // The blow's number goes up on its stop's first frame, with the flash and the sound.
+      this.flushPops(this.clock + moved);
       this.fire(p);
       adv = im.consume(adv);
     }
@@ -1161,6 +1251,7 @@ export class Playback {
     if (dt <= 0) return;
     this.clock += dt;
     const now = this.clock;
+    this.flushPops(now);
     let w = 0;
     for (let i = 0; i < this.anims.length; i++) {
       const a = this.anims[i]!;

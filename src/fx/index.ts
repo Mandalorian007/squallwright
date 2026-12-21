@@ -21,16 +21,7 @@ import {
 import { motionScale, onReducedMotion } from '../game/a11y';
 import type { CreateFx, FxLayer, RenderLayer } from '../game/view';
 import { impact } from '../render/impact';
-import {
-  ATTACK_LEAD,
-  BLOWN_OUT,
-  BUMP_CONTACT,
-  DEATH,
-  FALL_TIP,
-  isBossUnit,
-  STRIKE_LAND,
-  TIMING,
-} from '../render/playback';
+import { BLOWN_OUT, DEATH, FALL_TIP, isBossUnit, TIMING } from '../render/playback';
 import type {
   AbilityId,
   BattleState,
@@ -44,6 +35,17 @@ import { Arcs } from './arcs';
 import { Bolts } from './bolts';
 import { effectScale, readView, scaled } from './budget';
 import { C, type Rgb } from './color';
+import {
+  attackLead,
+  BOLT_GROW,
+  BUMP_CONTACT,
+  blowContact,
+  houseContact,
+  isLightning,
+  LANCE_LIFE,
+  LOB_FLIGHT,
+  RIME_LAND,
+} from './contact';
 import { Batch } from './draw';
 import { groupDuration, pushStep, shoveLean, WINDUP } from './durations';
 import { FLASH_GAP, Flash } from './flash';
@@ -87,6 +89,8 @@ export interface FxDebug {
 
 /** fx8: how long the Gust's wedge of wind stays on the board, seconds (full for ~60% of it). */
 const GUST_LANE_LIFE = 0.6;
+/** sync10: the Bolt's line from Wren's staff to its target stays hot this long, s. */
+const BOLT_STAFF_LIFE = 0.12;
 
 /** Frames the layer draws its warm-up instances for after it is made or `warm()` is called. */
 const WARM_FRAMES = 3;
@@ -220,6 +224,8 @@ export function createFxLayer(
   const pushFx = new Map<string, number>();
   /** fx8: when each shattered unit's blow lands this group, seconds (its ice breaks then). */
   const shatterLand = new Map<string, number>();
+  /** sync10: when each bump of this group meets its wall, by the tiles it joins (x + y·64). */
+  const bumpFx = new Map<number, number>();
   // A squall mark's crackle is ambient: always held by the governor, never a flash of its own.
   const crackleOpts = { life: 0.14, ambient: true };
   const crackle = {
@@ -417,7 +423,8 @@ export function createFxLayer(
     // The contact burns as bright as the governor let the bolt (WCAG 2.3.1): full on a fresh
     // flash; held when it lands inside the gap after another (no star: the star is the flash).
     const k = bolts.strike(x, top, z, big);
-    at(0.06, () => {
+    // sync10: the contact burns as the stroke reaches the ground (fx/contact `BOLT_GROW`).
+    at(BOLT_GROW, () => {
       if (!still && k === 1) marks.add(MK.star, x, top + 0.05, z, C.wren, 0.16, { size: 0.8 });
       marks.add(MK.ring, x, fy + 0.03, z, C.wren, 0.32, { size: 0.25, size2: 1.1, alpha: k });
       marks.add(MK.scorch, x, fy, z, C.char, 1.6, { size: 0.85 });
@@ -472,7 +479,8 @@ export function createFxLayer(
     const az = wz(e.from.y);
     const bx = wx(e.to.x);
     const bz = wz(e.to.y);
-    arcs.add(ax, ay, az, bx, by, bz, { jump: e.jump });
+    // sync10: a core arc: the link's line always draws, only its bloom is governed.
+    arcs.add(ax, ay, az, bx, by, bz, { jump: e.jump, core: true });
     // The link's contact burns with its arc: full in a fresh beat, held inside the gap.
     const k = sky.claim();
     chainFrom.set(e.to.y * 64 + e.to.x, e.from);
@@ -668,9 +676,14 @@ export function createFxLayer(
     const mx = wx(e.at.x + DX[e.dir] * 0.5);
     const mz = wz(e.at.y + DY[e.dir] * 0.5);
     const y = floor(e.at) + 0.25;
+    // sync10: the bump starts after the unit's slide this group (as on the board), and meets
+    // its wall at BUMP_CONTACT into it (fx/contact).
+    const t = (pushFx.get(e.unit) ?? 0) + BUMP_CONTACT;
+    bumpFx.set(e.at.x + e.at.y * 64, t);
+    bumpFx.set(e.into.at.x + e.into.at.y * 64, t);
     // vfx7: a slam, not a nudge — at contact (the lurch's peak): a burst of dust and chips, a
     // white star where they meet, and a crack left in the ground at the wall's foot.
-    at(0.09, () => {
+    at(t, () => {
       puff(mx, y - 0.2, mz, 10, C.bone, 0.55, 1.4, 0.17);
       chips(mx, y, mz, 8, C.slate, 1.6);
       if (!still)
@@ -1015,8 +1028,9 @@ export function createFxLayer(
   function freeze(e: Extract<GameEvent, { type: 'freeze' }>, order: number): void {
     const u = units.get(e.unit);
     const size = u?.size ?? 1;
-    // Glacier's second tile freezes 70 ms after the first, with its own grow (vfx7).
-    const delay = order * 0.07;
+    // Glacier's second tile freezes 70 ms after the first, with its own grow (vfx7). sync10:
+    // Rime's ice forms as the lance arrives (fx/contact `RIME_LAND`), not as it leaves Hesper.
+    const delay = (e.cause === 'rime' ? RIME_LAND : 0) + order * 0.07;
     overlays.freeze(e.unit, e.at.x, e.at.y, size, delay);
     const { x, z, big } = unitCentre(e.unit, e.at);
     const fy = floor(e.at);
@@ -1274,7 +1288,7 @@ export function createFxLayer(
       const tx = wx(e.intent.x);
       const tz = wz(e.intent.y);
       const ty = space.floorY(e.intent.x, e.intent.y);
-      const T = 0.32;
+      const T = LOB_FLIGHT;
       const g = 14;
       spec.reset().at(sx, sy, sz);
       spec.vel((tx - sx) / T, (ty - sy) / T + (g * T) / 2, (tz - sz) / T);
@@ -1395,7 +1409,10 @@ export function createFxLayer(
             h.x - Math.cos(a) * 0.2,
             h.y + 0.55,
             h.z - Math.sin(a) * 0.2,
-            { life: 0.09, delay: i * 0.035 },
+            // sync10: ambient (the wind-up never takes the governor's onset: the bolt that
+            // follows 0.18 s later must, or it burned at FLASH_HELD, a trace, and read as "a
+            // bloom at Wren, then the hit"); core keeps the crackle a visible line all the same.
+            { life: 0.09, delay: i * 0.035, ambient: true, core: true },
           );
         }
         gather(h.x, h.y, h.z, 10, C.wren, T);
@@ -1457,6 +1474,19 @@ export function createFxLayer(
     b: BattleState | null,
   ): void {
     const h = chest(c.from);
+    if (c.ability === 'bolt') {
+      // sync10 (critic9 P1: "no visible lightning line from Wren to the target"): the bolt
+      // leaves her staff — a jagged line from the staff's tip to the target, hot for
+      // ~BOLT_STAFF_LIFE. A `core` arc: the governor (flash.ts) may hold its bloom inside the
+      // flash gap, but the line itself always draws (the sky stroke and its bloom still fall
+      // on the target, landing at BOLT_GROW: the blow's contact).
+      const tTop = space.topY(c.target.x, c.target.y);
+      arcs.add(h.x, h.y + 0.55, h.z, wx(c.target.x), tTop + 0.35, wz(c.target.y), {
+        life: BOLT_STAFF_LIFE,
+        core: true,
+      });
+      return;
+    }
     if (c.ability === 'gust' || c.ability === 'draft') {
       const dx = DX[c.dir];
       const dz = DY[c.dir];
@@ -1500,7 +1530,7 @@ export function createFxLayer(
       const glacier = b?.upgrades.includes('glacier') ?? false;
       const lance = (t: Coord, delay: number) => {
         const ty = space.topY(t.x, t.y) + 0.1;
-        marks.add(MK.lance, h.x, h.y + 0.1, h.z, C.hesper, 0.16, {
+        marks.add(MK.lance, h.x, h.y + 0.1, h.z, C.hesper, LANCE_LIFE, {
           size: 0.16,
           dx: wx(t.x),
           ty,
@@ -1580,9 +1610,18 @@ export function createFxLayer(
       case 'death':
         death(e);
         return;
-      case 'houseHit':
-        houseHit(e);
+      case 'houseHit': {
+        // sync10: at contact (fx/contact). An attacker's lead is already the group's `lead`.
+        const d =
+          e.cause === 'bump'
+            ? (bumpFx.get(e.at.x + e.at.y * 64) ?? BUMP_CONTACT)
+            : isLightning(e.cause)
+              ? houseContact(e, events)
+              : 0;
+        if (d > 0) at(d, () => houseHit(e));
+        else houseHit(e);
         return;
+      }
       case 'freeze':
         freeze(e, freezes);
         return;
@@ -1679,30 +1718,27 @@ export function createFxLayer(
       shatteredNow.clear();
       fellNow.clear();
       shatterLand.clear();
-      let chainedNow = false;
-      for (const e of events) if (e.type === 'chain' && e.depth > 0) chainedNow = true;
       // pushDir lives across this dispatch's groups (a push and its fall are often two beats);
       // sync clears it. pushSteps is this group's: a fall in a later group waits for none.
       pushSteps.clear();
       pushFx.clear();
-      let melee = false;
+      bumpFx.clear();
       for (const e of events) {
         if (e.type === 'thaw' && e.cause === 'shatter') shatteredNow.add(e.unit);
         else if (e.type === 'damage' && e.mods.includes('shatter')) {
           shatteredNow.add(e.unit);
-          const lightning = e.source === 'bolt' || e.source === 'squall' || e.source === 'engine';
-          shatterLand.set(
-            e.unit,
-            lightning && !chainedNow ? STRIKE_LAND + 0.02 : e.source === 'bump' ? BUMP_CONTACT : 0,
-          );
+          // sync10: the ice breaks at the blow's contact (fx/contact), a frame after a stroke.
+          const c = e.source === 'attack' ? 0 : blowContact(e, events);
+          shatterLand.set(e.unit, c > 0 && isLightning(e.source) ? c + 0.02 : c);
         } else if (e.type === 'fall') fellNow.add(e.unit);
         else if (e.type === 'push') {
           pushDir.set(e.unit, e.dir);
           const t = pushSteps.get(e.unit);
           pushSteps.set(e.unit, (t ?? 0) + pushStep(e.cause, t === undefined));
-        } else if (e.type === 'attack' && e.intent.kind === 'melee') melee = true;
+        }
       }
-      // A melee attacker winds up first (render/playback `ATTACK_LEAD`): its blow's fx wait.
+      // A melee attacker winds up first, a spitter's glob flies (fx/contact `attackLead`): the
+      // blow's fx wait for it.
       let lead = 0;
       let freezes = 0;
       for (const e of events) {
@@ -1710,7 +1746,7 @@ export function createFxLayer(
         if (lead > 0) at(lead, () => playOne(e, b, events, order));
         else playOne(e, b, events, order);
         if (e.type === 'freeze') freezes++;
-        if (melee && e.type === 'attack') lead = ATTACK_LEAD;
+        if (e.type === 'attack') lead = attackLead(e.intent);
       }
       if (events.some((e) => e.type === 'bossPhase')) storm.engine = 2;
       return groupDuration(events);

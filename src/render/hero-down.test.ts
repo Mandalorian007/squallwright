@@ -74,9 +74,10 @@ describe('ally8: the hero-down beat', () => {
     const stop = vi.spyOn(pb.impact, 'stop');
     const len = pb.play(lethal, STATE);
     expect(len).toBeGreaterThanOrEqual(HERO_DOWN_BEAT);
+    // sync10: pops land on the playback clock (at the blow's contact), so play the beat out.
+    run(pb);
     const down = pops.filter((p) => p.kind === 'down');
     expect(down).toEqual([{ kind: 'down', word: 'HESPER DOWN', colour: WRIGHT_PALETTE.hesper }]);
-    run(pb);
     expect(stop).toHaveBeenCalled();
     expect(Math.max(...stop.mock.calls.map((c) => c[0]))).toBeGreaterThanOrEqual(150);
   });
@@ -96,6 +97,7 @@ describe('ally8: the hero-down beat', () => {
       { type: 'wrightDown', unit: 'hesper' },
     ];
     const len = pb.play(fell, STATE);
+    run(pb);
     expect(pops.some((p) => p.kind === 'down' && p.word === 'HESPER DOWN')).toBe(true);
     expect(len).toBeGreaterThanOrEqual(HERO_DOWN_BEAT);
   });
@@ -106,6 +108,7 @@ describe('ally8: the hero-down beat', () => {
     calm.pb.reduced = true;
     const lenFull = full.pb.play(lethal, STATE);
     const lenCalm = calm.pb.play(lethal, STATE);
+    run(calm.pb);
     expect(calm.pops.some((p) => p.kind === 'down' && p.word === 'HESPER DOWN')).toBe(true);
     expect(lenCalm).toBeGreaterThanOrEqual(HERO_DOWN_BEAT);
     // The full beat carries the hero-down hold on top; the calm one does not.
