@@ -235,6 +235,18 @@ const AIM_HERO: Record<string, readonly [Rgba, Rgba, Rgba]> = {
   osric: [matte('#38d39f', 0.78, 0.95), matte('#38d39f', 1, 1.1), matte('#38d39f', 0.55, 0.6)],
   hesper: [matte('#5ab8ff', 0.78, 0.95), matte('#5ab8ff', 1, 1.1), matte('#5ab8ff', 0.55, 0.6)],
 };
+/**
+ * hero10 (critic9 P1: a beetle on a lit target or threat tile nearly vanished): a tile fill
+ * under a standing unit draws at this share of its alpha. Its frame, brackets and ring keep full
+ * strength, so the tile still reads as lit, and the unit on top reads first.
+ */
+export const UNDER_UNIT = 0.3;
+/**
+ * hero10: a wright's base plate, a dark disc a little wider than her model's own round base, so
+ * her feet stand on dark whatever the tile's tint (her colour is on her model's halo).
+ */
+const HERO_PLATE = lin(HEX.outline, 0.7);
+const HERO_PLATE_W = 0.96;
 const READY_DEFAULT: Rgba = matte(HEX.bone, 1, 0.9);
 
 /** Badge glyphs run ×2..×6 (assets.badges). */
@@ -527,6 +539,12 @@ export class Overlays {
     return false;
   }
 
+  /** hero10: a unit stands on (x, y), in view (not sinking or gone). */
+  private standing(x: number, y: number): boolean {
+    const u = this.model.unitAt(x, y);
+    return u !== null && u.lift >= -0.1 && u.alpha >= 0.05;
+  }
+
   private isCrowded(x: number, y: number): boolean {
     const t = this.sel?.crowded;
     if (!t) return false;
@@ -551,10 +569,10 @@ export class Overlays {
     d.dim = this.previewWins ? Overlays.VANISH_DIM : 1;
     this.spawns(d, time);
     d.dim = 1;
-    this.plates(d);
     this.intents(d, time, pulse);
     this.readyRings(d, time);
     this.selection(d, time);
+    this.plates(d);
     this.preview(d, time);
     this.hintMarks(d, time);
     const h = this.hoverTile;
@@ -1071,23 +1089,35 @@ export class Overlays {
     }
   }
 
-  /** board8: a dark plate and a cool ring under each standing Drowned (not a boss). */
+  /**
+   * board8: a dark plate and a cool ring under each standing Drowned (not a boss). hero10: a
+   * wright gets a wider dark plate (`HERO_PLATE`). Drawn after the tile fills, so
+   * no threat or target wash tints a plate and the unit on it keeps its footing.
+   */
   private plates(d: Drawer): void {
     const units = this.model.units;
     const a = this.a;
     for (let i = 0; i < units.length; i++) {
       const u = units[i]!;
-      if (u.gone || u.side !== 'drowned' || u.size > 1) continue;
+      if (u.gone || u.size > 1) continue;
+      const wright = u.side === 'wright';
+      if (!wright && u.side !== 'drowned') continue;
       if ((BOSS_KINDS as readonly string[]).includes(u.def)) continue;
       if (u.lift < -0.1 || u.alpha < 0.05) continue;
       const x = Math.round(u.x);
       const y = Math.round(u.y);
-      if (!this.model.tile(x, y)) continue;
+      const t = this.model.tile(x, y);
+      if (!t || (wright && t.kind === 'chasm')) continue;
       const k = u.alpha;
       const wx = this.space.wx(u.x);
       const wz = this.space.wz(u.y);
-      const top = this.markTop(x, y) + ABOVE + 0.004;
-      // A cool rim disc with the dark plate over it: one batch, no ring (rings are picks).
+      const top = this.markTop(x, y) + ABOVE + 0.007;
+      if (wright) {
+        const w = HERO_PLATE_W;
+        d.mesh(a.ball, a.mark, wx, top, wz, w, 0.012, w, 0, HERO_PLATE, k, 0, false);
+        continue;
+      }
+      // A rim disc with the dark plate over it: one batch, no ring (rings are picks).
       d.mesh(a.ball, a.mark, wx, top, wz, 0.84, 0.012, 0.84, 0, PLATE_RING, k, 0, false);
       d.mesh(a.ball, a.mark, wx, top + 0.003, wz, 0.74, 0.012, 0.74, 0, PLATE, k, 0, false);
     }
@@ -1095,8 +1125,10 @@ export class Overlays {
 
   /**
    * D-032 ready glow, made loud (critic-casual: "a ready glow I could clearly notice" was not
-   * seen): a hero-coloured wash and a thick ring under each wright that can act, and a ring that
-   * ripples out from it every second and a half. Still holds when motion is reduced.
+   * seen): a ring that ripples out from each wright that can act every second and a half. Still
+   * holds when motion is reduced. hero10 (critic9 P1: Wren vanished on her own gold wash): the
+   * glow lies on the tile's edge, a dark keyline and a breathing frame in her colour, with no
+   * fill; her dark plate (`plates`) sits inside it.
    */
   private readyRings(d: Drawer, time: number): void {
     const r = this.ready;
@@ -1119,17 +1151,15 @@ export class Overlays {
       if (t.kind === 'chasm' || u.lift < -0.1) continue;
       const base = READY[id] ?? READY_DEFAULT;
       const c = this.readyC;
-      for (let j = 0; j < 3; j++) c[j] = base[j]!;
-      c[3] = 0.22 + 0.14 * breathe;
-      this.flat(d, 'quad', x, y, c, 0, 0.9, 0.006);
       const k = 0.85 + 0.25 * breathe;
       for (let j = 0; j < 3; j++) c[j] = base[j]! * k;
       c[3] = 0.95;
-      this.flat(d, 'ring', x, y, c, 0, 0.84, 0.01);
-      this.flat(d, 'ring', x, y, c, 0, 0.76, 0.011);
+      this.flat(d, 'frame', x, y, C.reachKey, 0, 1.02, 0.005);
+      this.flat(d, 'frame', x, y, c, 0, 0.97, 0.006);
+      this.flat(d, 'frame', x, y, c, 0, 0.93, 0.0065);
       if (moving) {
         c[3] = 0.9 * (1 - ph);
-        this.flat(d, 'ring', x, y, c, 0, 0.84 + ph * 0.5, 0.012);
+        this.flat(d, 'ring', x, y, c, 0, 0.96 + ph * 0.45, 0.012);
       }
     }
   }
@@ -1347,12 +1377,17 @@ export class Overlays {
     }
     // A flood only soaks: ground turns to water (drawn by waterTile), a unit takes nothing.
     const soak = (flags & SOAK) !== 0 && !house;
+    // hero10: under a standing unit the wash and hatch step back; the dashed frame and the ring
+    // (drawn round the unit's plate) still say "hit here", and the unit reads on top.
+    const dim = d.dim;
+    if (!house && this.standing(x, y)) d.dim = dim * UNDER_UNIT;
     if (!house && !(flags & DIG)) {
       this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
     }
     // D-032: hatching, so an attack tile reads by pattern as well as by colour (colour-blind safe).
     if (!house && !soak)
       this.flat(d, 'hatch', x, y, C.sigFlat, SIG * GLOW.signal * 0.5, 0.9, 0.005);
+    d.dim = dim;
     if (house) {
       // Self-lit at about 0.6 of a plain signal frame's light: orange, under the lamp, never white.
       const glow = (GLOW.signal * 0.6 * (0.6 + 0.4 * pulse)) / SELF_K;
@@ -1611,15 +1646,22 @@ export class Overlays {
       this.hintDim(d, p.x, p.y);
       // The armed tile stands out; the other targets step back (still tappable).
       if (armed && (armed.x !== p.x || armed.y !== p.y)) d.dim = Math.min(d.dim, ARMED_DIM);
+      // hero10: a unit on the tile keeps the frame, brackets and ring, and only a faint wash.
+      const under = this.standing(p.x, p.y);
+      const dim = d.dim;
       if (hero) {
         // Refine2: a solid wash and corner brackets in the hero's colour, readable at a glance.
+        if (under) d.dim = dim * UNDER_UNIT;
         this.flat(d, 'quad', p.x, p.y, hero[0], 0, 0.92);
+        d.dim = dim;
         this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.92, 0.002);
         this.flat(d, 'frame', p.x, p.y, hero[1], 0, 0.84, 0.003);
         this.flat(d, 'brackets', p.x, p.y, hero[1], 0, 0.86, 0.004);
         continue;
       }
+      if (under) d.dim = dim * UNDER_UNIT;
       this.flat(d, 'quad', p.x, p.y, C.aimFill, 0, 0.94);
+      d.dim = dim;
       // Charge-hue brackets, matte (glow5): the move range's bone frame is a whole square, these
       // are corners, so the two differ by hue and by shape. Nothing here blooms.
       this.flat(d, 'brackets', p.x, p.y, C.aimMark, 0, 0.86, 0.003);
@@ -1629,7 +1671,9 @@ export class Overlays {
     if (armed && this.model.tile(armed.x, armed.y)) {
       // The chosen tile: a bone keyline frame, the hero's thick frame and a ring over it all.
       const ring = hero ? hero[1] : C.aimRing;
+      if (this.standing(armed.x, armed.y)) d.dim = UNDER_UNIT;
       this.flat(d, 'quad', armed.x, armed.y, hero ? hero[0] : C.aimFill, 0, 0.96, 0.006);
+      d.dim = 1;
       this.flat(d, 'frame', armed.x, armed.y, C.reachKey, 0, 1.04, 0.008);
       this.flat(d, 'frame', armed.x, armed.y, C.armed, 0, 0.98, 0.009);
       this.flat(d, 'frame', armed.x, armed.y, ring, 0, 0.88, 0.01);

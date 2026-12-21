@@ -56,6 +56,16 @@ const RIM_PX = 2;
 const KEYLINE_PX = 2;
 /** How far a boss's keyline grows past the model, in CSS px (boss5): bold enough to name it. */
 export const BOSSLINE_PX = 3;
+/**
+ * hero10 (critic9 P1: Wren vanished on a gold tile, Osric among the beetles): a wright is inked,
+ * a dark outline-colour keyline hugging her model out to `HERO_EDGE_PX`, then a halo in her
+ * identity colour out to `HERO_RIM_PX`. The ink separates her from any tile tint (her own gold
+ * included); the halo names her on the dark board.
+ */
+export const HERO_EDGE_PX = 2.5;
+export const HERO_RIM_PX = 4.5;
+/** The ink line inside a wright's colour halo: the outline colour (hero10). */
+export const HERO_EDGE_HEX = UNIT_HEX.outline;
 
 /**
  * Which pass this is. `xray`: units hidden behind something, as above. `keyline` (readable1):
@@ -64,8 +74,11 @@ export const BOSSLINE_PX = 3;
  * colour (it only cuts the mask), and its tone is a dim bone: a matte line, never a light.
  * `boss` (boss5, critic4 #17): the keyline for a boss, twice as wide and in the boss violet
  * (`BOSSLINE_HEX`), so the one unit that matters most reads at a glance. Still matte.
+ * `hero` then `heroEdge` (hero10): a wright in the open, her colour halo (`HERO_RIM_PX`) and a
+ * dark ink line inside it (`HERO_EDGE_PX`); drawn in that order, the ink lies over the halo's
+ * inner part. Same depth test and blends as `keyline`.
  */
-export type XrayMode = 'xray' | 'keyline' | 'boss';
+export type XrayMode = 'xray' | 'keyline' | 'boss' | 'hero' | 'heroEdge';
 
 /**
  * The keyline's tone: a cool storm-light rim (board8: the dim bone edge vanished on the wet
@@ -297,10 +310,28 @@ export function xrayTone(kind: ModelKind): readonly [number, number, number] {
 
 /** The keyline's tone, linear RGB (the boss violet for a boss keyline). */
 export function keylineTone(
-  mode: 'keyline' | 'boss' = 'keyline',
+  mode: 'keyline' | 'boss' | 'heroEdge' = 'keyline',
 ): readonly [number, number, number] {
-  const c = lin4(mode === 'boss' ? BOSSLINE_HEX : KEYLINE_HEX);
+  const c = lin4(
+    mode === 'boss' ? BOSSLINE_HEX : mode === 'heroEdge' ? HERO_EDGE_HEX : KEYLINE_HEX,
+  );
   return [c[0], c[1], c[2]];
+}
+
+/** How far each mode's line grows past the model, CSS px. */
+export function linePx(mode: XrayMode): number {
+  switch (mode) {
+    case 'keyline':
+      return KEYLINE_PX;
+    case 'boss':
+      return BOSSLINE_PX;
+    case 'hero':
+      return HERO_RIM_PX;
+    case 'heroEdge':
+      return HERO_EDGE_PX;
+    default:
+      return RIM_PX;
+  }
 }
 
 export interface Xray extends Drawable {
@@ -309,9 +340,10 @@ export interface Xray extends Drawable {
   /**
    * A unit to x-ray this frame: its posed joint matrices (`joints`, 3×4 each) and its box as
    * five floats: the centre on the ground (x, z), the bottom and the top (y), then half the
-   * width. The box comes in an array so that no number is boxed on the way in.
+   * width. The box comes in an array so that no number is boxed on the way in. `k` scales the
+   * tone (hero10: a wright done for the turn wears a dimmer rim).
    */
-  add(kind: ModelKind, joints: Float32Array, box: Float32Array): void;
+  add(kind: ModelKind, joints: Float32Array, box: Float32Array, k?: number): void;
   /** Units added since `begin`. */
   readonly count: number;
   /** Draws issued by the last `draw`. */
@@ -361,7 +393,7 @@ export function createXray(
   });
   const module = createShaderModule(
     device,
-    mode === 'keyline' ? xrayWgsl(KEYLINE_PX) : mode === 'boss' ? xrayWgsl(BOSSLINE_PX) : XRAY_WGSL,
+    mode === 'xray' ? XRAY_WGSL : xrayWgsl(linePx(mode)),
     `units-${mode}`,
   );
   const pipelineLayout = device.createPipelineLayout({
@@ -375,7 +407,7 @@ export function createXray(
   const ranges: XrayRange[] = [];
   MODEL_KINDS.forEach((k, i) => {
     kindIndex[k] = i;
-    tones.push(mode === 'xray' ? xrayTone(k) : keylineTone(mode));
+    tones.push(mode === 'xray' || mode === 'hero' ? xrayTone(k) : keylineTone(mode));
     ranges.push(geo.ranges[k]);
   });
 
@@ -441,7 +473,7 @@ export function createXray(
       dirty = false;
     },
 
-    add(kind, joints, box) {
+    add(kind, joints, box, k = 1) {
       const ki = kindIndex[kind];
       const n = counts[ki]!;
       if (n >= capacity) return;
@@ -454,9 +486,9 @@ export function createXray(
       data[o + 1] = (box[2]! + box[3]!) * 0.5;
       data[o + 2] = box[1]!;
       data[o + 3] = box[4]!;
-      data[o + 4] = tone[0];
-      data[o + 5] = tone[1];
-      data[o + 6] = tone[2];
+      data[o + 4] = tone[0] * k;
+      data[o + 5] = tone[1] * k;
+      data[o + 6] = tone[2] * k;
       data[o + 7] = (box[3]! - box[2]!) * 0.5;
       const len = Math.min(joints.length, XRAY_MAX_JOINTS * AFFINE_FLOATS);
       const at = o + HEAD * 4;
