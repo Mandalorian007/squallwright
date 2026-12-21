@@ -47,7 +47,30 @@ export interface HintPlan {
   approach?: boolean;
   /** critic5 #10: on safe/helpless, the heroes who could still act but have nothing useful. */
   idle?: readonly string[];
+  /** hint9: on safe/helpless, the heroes ending the turn now would lose (weather or Drowned). */
+  doomed?: readonly { unit: string; falls: boolean }[];
 }
+
+/**
+ * hint9: "Wren will fall!", "Osric will go down!", "Wren and Osric will go down!": the warning
+ * for heroes the coming turn takes off the board. Shared by the Hint, the readout and End turn.
+ */
+export function doomWords(doomed: readonly { unit: string; falls: boolean }[]): string | null {
+  if (doomed.length === 0) return null;
+  if (doomed.length === 1) {
+    const d = doomed[0]!;
+    return `${wrightName(d.unit)} will ${d.falls ? 'fall' : 'go down'}!`;
+  }
+  const names = doomed.map((d) => wrightName(d.unit));
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} will go down!`;
+}
+
+/** hint9: where a doomed hero's warning points instead of End turn. */
+export const DOOM_UNDO = 'Tap Undo or Restart turn to try another way.';
+
+/** A help line that warns of a hero lost (hint9): the readout shows it in threat red. */
+export const isDoomLine = (text: string | null | undefined): boolean =>
+  !!text && /\bwill (fall|go down)!/.test(text);
 
 /** What the board shows for a hint: the wright to ring, the tiles to pulse, the selection. */
 export interface HintFocus {
@@ -68,6 +91,8 @@ export interface HintFocus {
   select: { unit: string; ability: string | null; armed: Action | null } | null;
   /** The plan's kind: a step to take, nothing threatened, or nothing that helps. */
   kind: HintPlan['kind'];
+  /** hint9: ending the turn now loses a hero: the scene must not point at End turn. */
+  doomed?: boolean;
 }
 
 /** The verb each ability takes in a hint ("Wren zaps the beetle"): one name, one verb. */
@@ -215,6 +240,13 @@ export function describeHint(
   const go = confirm ? ' Tap Confirm.' : ' Click the marked tile.';
   const a = plan.action;
   if (plan.kind !== 'step' || !a || (a.type !== 'move' && a.type !== 'ability')) {
+    // hint9 (critic8 P0): never "Every house is safe. Tap End turn." over a hero the weather or
+    // the Drowned will take: say who, and point back at Undo / Restart turn, not End turn.
+    const doom = doomWords(plan.doomed ?? []);
+    if (doom) {
+      const text = `${doom} ${DOOM_UNDO}`;
+      return { text, unit: null, tiles: [], select: null, kind: plan.kind, doomed: true };
+    }
     // The Hint offers any hit that costs at most 1 health first, so say why no hero acts (critic4 #21).
     // critic5 #10: name the heroes still standing by, so ending with them unused reads as a choice.
     const idle = (plan.idle ?? []).map(wrightName);

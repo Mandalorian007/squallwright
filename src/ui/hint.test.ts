@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SwCtx } from '../game/engine';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameState } from '../rules/types';
-import { bindHintButton, describeHint } from './hint';
+import { bindHintButton, describeHint, doomWords, isDoomLine } from './hint';
 import { createHud } from './hud';
 import { battleOf } from './testing';
 
@@ -112,5 +112,41 @@ describe('the Hint words (critic5)', () => {
     });
     expect(f?.text).toMatch(/Tap Confirm\./);
     expect(f?.text).not.toMatch(/glow/);
+  });
+});
+
+describe('hint9: the Hint never calls a turn safe over a hero the forecast takes', () => {
+  const state: GameState = {
+    version: 1,
+    run: null,
+    battle: battleOf(SITUATIONS[4] as (typeof SITUATIONS)[number]),
+  };
+  const none = { action: null, follow: null, after: 0, kills: 0 } as const;
+
+  it('a safe plan with Wren falling warns and points at Undo, not End turn', () => {
+    const f = describeHint(state, {
+      ...none,
+      kind: 'safe',
+      risk: 0,
+      idle: [],
+      doomed: [{ unit: 'wren', falls: true }],
+    });
+    expect(f?.text).toBe('Wren will fall! Tap Undo or Restart turn to try another way.');
+    expect(f?.text).not.toContain('safe');
+    expect(f?.text).not.toContain('End turn');
+    expect(f?.doomed).toBe(true);
+    expect(isDoomLine(f?.text)).toBe(true);
+  });
+
+  it('words for one or more heroes lost', () => {
+    expect(doomWords([])).toBeNull();
+    expect(doomWords([{ unit: 'osric', falls: false }])).toBe('Osric will go down!');
+    expect(
+      doomWords([
+        { unit: 'wren', falls: true },
+        { unit: 'hesper', falls: false },
+      ]),
+    ).toBe('Wren and Hesper will go down!');
+    expect(isDoomLine('Every house is safe. Tap End turn.')).toBe(false);
   });
 });

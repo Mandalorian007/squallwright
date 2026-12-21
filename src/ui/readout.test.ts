@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { dailySetup } from '../game/daily/setup';
 import { createRules } from '../rules';
 import type { Action, AlmanacCard, GameEvent, GameState, Preview } from '../rules/types';
 import { firstRunBattle } from '../scenes/flow';
-import { endTurnDelta, glassCost, readPreview } from './readout';
+import { endSubtitle, endTurnDelta, glassCost, readPreview } from './readout';
 
 const state = { version: 1, run: null, battle: null } as unknown as GameState;
 const prev = (events: GameEvent[], housesHit = 0, kills = 0): Preview => ({
@@ -413,5 +414,62 @@ describe("the action's own harm to a wright (ux10)", () => {
       { what: 'bolt' },
     );
     expect(won.text).toBe('Clears the shore: battle won · Osric takes 1');
+  });
+});
+
+describe('hint9: the forecast warns of a hero the wind drops into a chasm', () => {
+  const fall = (unit: string): GameEvent[] => [
+    {
+      type: 'push',
+      unit,
+      from: { x: 2, y: 4 },
+      to: { x: 1, y: 4 },
+      dir: 'W',
+      cause: 'weather',
+    } as GameEvent,
+    { type: 'fall', unit, at: { x: 1, y: 4 } } as GameEvent,
+    { type: 'wrightDown', unit } as GameEvent,
+  ];
+
+  it('leads with "Wren will fall!", warns, and End turn says so', () => {
+    const r = readPreview(prev(fall('wren')), true);
+    expect(r.alert).toBe('Wren will fall!');
+    expect(r.warn).toBe(true);
+    expect(r.parts[0]).toEqual({ text: 'Wren will fall!', tone: 'bad' });
+    expect(r.text).toBe('If you end turn now: Wren will fall! · houses safe');
+    expect(endSubtitle(r)).toBe('Wren will fall!');
+  });
+
+  it('a hero hurt warns too; a clean turn reads Houses safe', () => {
+    const hurt = readPreview(prev([dmg('osric', 1)]), true);
+    expect(hurt.alert).toBeNull();
+    expect(hurt.warn).toBe(true);
+    expect(endSubtitle(hurt)).toBe('Osric takes 1');
+    const clean = readPreview(prev([]), true);
+    expect(clean.warn).toBe(false);
+    expect(endSubtitle(clean)).toBe('Houses safe');
+  });
+
+  it('the real Daily #7 forecast after the old hinted turn says Wren will fall', () => {
+    const content = loadContent();
+    const rules = createRules(content);
+    const setup = dailySetup(content, '2026-12-21');
+    let s: GameState = rules.autoDeploy({
+      version: 1,
+      run: null,
+      battle: rules.newBattle(setup.battle),
+    });
+    for (const a of [
+      { type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 3 },
+      { type: 'ability', unit: 'hesper', ability: 'rime', x: 5, y: 5 },
+      { type: 'move', unit: 'wren', x: 2, y: 4 },
+      { type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 2 },
+    ] as Action[])
+      s = rules.applyAction(s, a).state;
+    const r = readPreview(rules.forecastTurn(s), true);
+    expect(r.alert).toBe('Wren will fall!');
+    // Forecast equals result.
+    const ev = rules.applyAction(s, { type: 'endTurn' }).events;
+    expect(ev.some((e) => e.type === 'wrightDown' && e.unit === 'wren')).toBe(true);
   });
 });

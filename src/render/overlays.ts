@@ -1034,6 +1034,28 @@ export class Overlays {
       }
     }
     for (const b of this.outcomes) out.push(b);
+    // hint9 (critic8 P0): with nothing previewed, a hero the end-turn forecast takes (wind into
+    // a chasm, a Drowned's blow) wears the same red skull chip at their feet, so the board
+    // warns before End turn, never only after it.
+    // Only while the player can act (`ready` set): not over the Drowned's turn as it plays.
+    // Not twice: an armed End turn's forecast preview already chips the fall (ally8).
+    // (A plain loop: this runs every frame, no closures.)
+    let chipped = false;
+    for (const b of this.outcomes) if (b.kind === 'down') chipped = true;
+    if (!this.lastPreview && !chipped && this.ready !== null) {
+      for (const d of this.diff.doomed()) {
+        out.push({
+          kind: 'down',
+          x: d.x,
+          y: d.y,
+          text: downWord(d),
+          lift: 0,
+          ox: 0.46,
+          oz: 0.46,
+          below: true,
+        });
+      }
+    }
   }
 
   /** board8: a dark plate and a cool ring under each standing Drowned (not a boss). */
@@ -1838,6 +1860,9 @@ export class Overlays {
     // "DOWN!", read from the preview's own events (an ally can never die unwarned). First, so
     // the layout places it before any house chip.
     const downs = heroDowns(m.units, p.events);
+    // hint9 (critic8 P0): and a hero the end of the turn after this action would lose (a move
+    // onto a wind stripe by a chasm), on the tile the action leaves them on: the danger tile.
+    for (const d of this.diff.doomedAfter) if (!downs.some((x) => x.id === d.id)) downs.push(d);
     // fall9: a Drowned the push kills where it lands wears the skull there (a hero, the danger
     // chip below): the push arrow ends on it, so "it goes there and dies" reads in one look.
     for (const l of this.landings) {

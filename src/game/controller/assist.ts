@@ -165,6 +165,12 @@ export interface HintPlan {
    * helps, so the Hint can name them rather than leave "End turn" looking like a mistake.
    */
   idle?: string[];
+  /**
+   * hint9: on `safe` and `helpless`, the heroes ending the turn now would lose (weather or the
+   * Drowned). Non-empty means the Hint must never say "safe": it says who falls and points at
+   * Undo / Restart turn instead of End turn.
+   */
+  doomed?: HintDoom[];
 }
 
 /** Houses the coming Drowned turn hits if the turn ended in `state` (0 once the battle is over). */
@@ -176,9 +182,13 @@ export function housesAtRisk(rules: RulesApi, state: GameState): number {
 /**
  * How much one point of wright health weighs against one house hit when the Hint ranks its
  * steps (refine3 #4: "about as much"). A wright knocked out costs WRIGHT_DOWN on top.
+ *
+ * hint9 (critic8 P0): losing a hero outweighs every house on the glass (7) and any kills a step
+ * can make, so a line that downs a hero is never suggested while one that keeps everyone up
+ * exists (ending the turn included). Only a win (WIN_WORTH) is worth more.
  */
 export const HURT_WEIGHT = 1;
-export const WRIGHT_DOWN = 2;
+export const WRIGHT_DOWN = 20;
 /**
  * What a step's progress is worth in the same units, so a hint still pays a little health for a
  * real gain: a Drowned sunk about a house, each point of damage dealt a little under half.
@@ -209,7 +219,12 @@ const clock = (): number =>
 type Hurt = Map<string, number>;
 type Events = Preview['events'];
 
-/** Health each wright loses in `events`: damage, and all of it when it is eaten. */
+/**
+ * Health each wright loses in `events`: damage, and all of it when it is eaten or goes down any
+ * other way. hint9 (critic8 P0): a fall into a chasm (wind sliding a hero off a stripe) emits
+ * `fall`, `death`, `wrightDown` with no `damage`, so it used to cost nothing and the Hint walked
+ * Wren onto a wind stripe by a chasm. Any `wrightDown` now costs the hero's whole health.
+ */
 function hurtIn(
   events: Events,
   wrights: ReadonlySet<string>,
@@ -221,9 +236,31 @@ function hurtIn(
       into.set(e.unit, (into.get(e.unit) ?? 0) + (e.hpBefore - e.hpAfter));
     } else if (e.type === 'eaten' && wrights.has(e.unit)) {
       into.set(e.unit, (into.get(e.unit) ?? 0) + (hp.get(e.unit) ?? 0));
+    } else if (e.type === 'wrightDown' && wrights.has(e.unit)) {
+      into.set(e.unit, Math.max(into.get(e.unit) ?? 0, hp.get(e.unit) ?? 0));
     }
   }
   return into;
+}
+
+/** A hero the coming turn takes off the board if the turn ended now (hint9). */
+export interface HintDoom {
+  unit: string;
+  /** Into a chasm ("falls"), else downed by a blow or eaten ("goes down"). */
+  falls: boolean;
+}
+
+/** The heroes the coming Drowned + weather turn downs if the turn ended in `state`. */
+export function doomedHeroes(rules: RulesApi, state: GameState): HintDoom[] {
+  if (state.battle?.phase !== 'player') return [];
+  const out: HintDoom[] = [];
+  const fell = new Set<string>();
+  for (const e of rules.forecastTurn(state).events) {
+    if (e.type === 'fall') fell.add(e.unit);
+    else if (e.type === 'wrightDown' && !out.some((d) => d.unit === e.unit))
+      out.push({ unit: e.unit, falls: fell.has(e.unit) });
+  }
+  return out;
 }
 
 /** What the coming Drowned turn does if the turn ended in a state. */
@@ -762,5 +799,6 @@ export function hintPlan(
     after: risk,
     kills: 0,
     idle: [...base.free],
+    doomed: doomedHeroes(rules, state),
   };
 }

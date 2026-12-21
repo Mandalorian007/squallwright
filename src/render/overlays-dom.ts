@@ -416,6 +416,9 @@ export class BoardBadges {
       el.setAttribute('aria-label', 'Drowned rise here next turn');
       return;
     }
+    // A pooled chip may have been a floor label or a diamond: drop its old name (hint9 saw a
+    // FALLS! chip announced as "Drowned rise here next turn"); its words name it now.
+    el.removeAttribute('aria-label');
     el.className = `sw-bdg sw-bdg--out sw-bdg--${b.kind}`;
     el.dataset.badge = b.kind;
     const i = el.ownerDocument.createElement('i');

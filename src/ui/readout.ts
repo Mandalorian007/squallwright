@@ -8,6 +8,7 @@
 import { settleBattle } from '../rules/run';
 import { cloneGame } from '../rules/state';
 import type { GameEvent, Preview, UnitId } from '../rules/types';
+import { doomWords } from './hint';
 import { isBossDef, isWright, phaseWords, unitShort, WRIGHT_IDS, WRIGHT_NAME } from './words';
 
 export type Tone = 'good' | 'bad' | 'plain';
@@ -27,6 +28,11 @@ export interface Readout {
   warn: boolean;
   /** Storm-glass the previewed action cracks on Confirm (0 for a forecast). */
   glassCost: number;
+  /**
+   * hint9 (critic8 P0): on a forecast, the heroes ending the turn now would lose, in words
+   * ("Wren will fall!"), for End turn's subtitle and the help panel; null when every hero stands.
+   */
+  alert?: string | null;
 }
 
 function plural(n: number, one: string, many = `${one}s`): string {
@@ -37,6 +43,8 @@ export interface Harm {
   id: UnitId;
   lost: number;
   down: boolean;
+  /** hint9: down by a fall into a chasm (wind, a push), not a blow. */
+  falls?: boolean;
 }
 
 /** Per-wright HP lost and who goes down, from the events. */
@@ -45,13 +53,22 @@ function wrightHarm(events: readonly GameEvent[]): Harm[] {
   for (const id of WRIGHT_IDS) {
     let lost = 0;
     let down = false;
+    let fell = false;
     for (const e of events) {
       if (e.type === 'damage' && e.unit === id) lost += e.amount;
+      else if (e.type === 'fall' && e.unit === id) fell = true;
       else if (e.type === 'wrightDown' && e.unit === id) down = true;
     }
-    if (lost > 0 || down) out.push({ id, lost, down });
+    if (lost > 0 || down) out.push({ id, lost, down, falls: down && fell });
   }
   return out;
+}
+
+/** hint9: the heroes a forecast's events take off the board, for `doomWords`. */
+export function forecastDooms(events: readonly GameEvent[]): { unit: string; falls: boolean }[] {
+  return wrightHarm(events)
+    .filter((w) => w.down)
+    .map((w) => ({ unit: w.id, falls: !!w.falls }));
 }
 
 /**
@@ -155,9 +172,14 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
       text: houses > 0 ? `${plural(houses, 'house')} hit` : 'houses safe',
       tone: houses > 0 ? 'bad' : 'good',
     });
+    // hint9 (critic8 P0): a hero the turn takes leads the line, in the Hint's own words
+    // ("Wren will fall!"), before the houses: it is the worst thing on it.
+    const doom = doomWords(forecastDooms(ev));
+    if (doom) parts.unshift({ text: doom, tone: 'bad' });
     for (const w of wrightHarm(ev)) {
+      if (w.down) continue;
       const name = WRIGHT_NAME[w.id as keyof typeof WRIGHT_NAME];
-      parts.push({ text: w.down ? `${name} down` : `${name} takes ${w.lost}`, tone: 'bad' });
+      parts.push({ text: `${name} takes ${w.lost}`, tone: 'bad' });
     }
     if (p.summary.kills > 0) {
       parts.push({ text: `${plural(p.summary.kills, 'Drowned', 'Drowned')} sink`, tone: 'good' });
@@ -217,12 +239,16 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   if (first && !lead) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
 
   const body = parts.map((x) => x.text).join(' · ');
+  // hint9: a forecast that hurts or downs a hero warns too: End turn never reads "Houses safe"
+  // over a hero about to fall.
+  const harm = forecast && !lost ? wrightHarm(ev) : [];
   return {
     lead: parts.length > 0 ? lead : null,
     glassCost: cost,
     parts,
     text: lead && parts.length > 0 ? `${lead} ${body}` : body,
-    warn: houses > 0 || lost || warnLoss,
+    warn: houses > 0 || lost || warnLoss || harm.length > 0,
+    alert: forecast && !lost ? doomWords(forecastDooms(ev)) : null,
   };
 }
 
@@ -249,6 +275,16 @@ function bossWin(ev: readonly GameEvent[]): string {
 }
 
 const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
+
+/**
+ * The words under End turn for a forecast (hint9): a hero lost first ("Wren will fall!"), else the
+ * first bad part (houses hit, a hero hurt, the battle lost), else "Houses safe".
+ */
+export function endSubtitle(r: Readout): string {
+  if (r.alert) return r.alert;
+  if (!r.warn) return 'Houses safe';
+  return (r.parts.find((p) => p.tone === 'bad') ?? r.parts[0])?.text ?? '';
+}
 
 /** The end-turn forecast's lead (refine3 #8). */
 export const FORECAST_LEAD = 'If you end turn now:';
