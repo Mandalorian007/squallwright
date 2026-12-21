@@ -43,6 +43,8 @@ import { KEYLINE_HEX } from './units/xray';
  * the moon's). The colour comes from self-light instead, divided by this to match (board4b).
  */
 const SELF_K = 0.025;
+/** Frame9: the done check's offset toward the camera from a wright's feet (world units, x and z). */
+const DONE_NEAR = 0.3;
 /**
  * The overlay marks' light layer. The house lamps light layer 1 only, so they skip the marks:
  * a lamp sits at its tile's corner, and its falloff there lit pale marks past white (board4b).
@@ -961,19 +963,21 @@ export class Overlays {
         }
       }
     }
-    // Polish5 (critic4 #16): a wright done for the turn wears a small check at her tile's left
-    // corner (her model stays, dimmed), placed before the chips so they keep off it.
+    // Polish5 (critic4 #16): a wright done for the turn wears a small check (her model stays,
+    // dimmed), placed before the chips so they keep off it. Frame9 (critic8 P2): at her own
+    // feet, on the near side of her tile (the camera sits off +x +z), riding her live position:
+    // the tile's left corner it had sat under the next wright's model, and read as hers.
     const rd = this.ready;
     if (rd) {
       for (const u of m.units) {
         if (u.gone || u.side !== 'wright' || rd.includes(u.id)) continue;
         out.push({
           kind: 'done',
-          x: Math.round(u.x),
-          y: Math.round(u.y),
+          x: u.x,
+          y: u.y,
           lift: 0.05,
-          ox: -0.36,
-          oz: 0.36,
+          ox: DONE_NEAR,
+          oz: DONE_NEAR,
         });
       }
     }

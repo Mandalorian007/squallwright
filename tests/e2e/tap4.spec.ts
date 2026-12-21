@@ -117,7 +117,8 @@ const VIEWPORTS = [
   // 79.7 at 932×430 (and about 0.3 px of height). The floors follow, under a px down; board5
   // keeps its own 71 floor.
   // Frame8: landscape shows the island's whole cliff (64.1 at 844×390); portrait crops the side
-  // tips to their centres at a 58° pitch (board5's floors).
+  // tips to their centres at a 58° pitch (board5's floors). Frame9: unchanged here (seed 7 has
+  // nothing on a tip); a map with a house on a tip trades ~2 px of tile to show it whole.
   { name: '844x390', width: 844, height: 390, minW: 63.5, minH: 32 },
   { name: '667x375', width: 667, height: 375, minW: 55.5, minH: 32.5 },
   { name: '932x430', width: 932, height: 430, minW: 70.5, minH: 35.5 },
