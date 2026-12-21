@@ -45,6 +45,7 @@ import {
   weatherGlyph,
   wrightFace,
 } from './glyphs';
+import { isDoomLine } from './hint';
 import { openHowTo } from './howto';
 import { createIdleNudge, type IdleLine, idleLine } from './idle';
 import {
@@ -55,7 +56,7 @@ import {
   type WidgetName,
 } from './layout';
 import { heroDownLine, heroDowns, outcomeChips, outcomeWords } from './outcome';
-import { type Readout, readPreview } from './readout';
+import { endSubtitle, type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
 import {
   ABILITY_NAME,
@@ -1599,28 +1600,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
       return;
     }
-    // No Drowned on the board and no shown mark: nothing a wright does now can be wasted, so End
-    // turn needs no "can still act" confirm (squad8).
-    if (noDrowned()) {
-      raiseEndHover(false);
-      commitEnd();
-      return;
-    }
-    // Every wright is done (rime1): there is nothing left to waste, and the forecast already
-    // sits on or under the button, so a Confirm would only be an extra tap every turn.
-    if (idleWrights() === 0) {
-      raiseEndHover(false);
-      commitEnd();
-      return;
-    }
-    // teach5 (critic4 #20): the Hint (or the tutorial's line) has just pointed at End turn. A
-    // "can still act" confirm would contradict the advice the player is following.
-    if (hlPart === 'endTurn') {
-      raiseEndHover(false);
-      commitEnd();
-      return;
-    }
-    if (lastPointer === 'mouse' && forecast && !forecast.warn) {
+    // hint9 (critic8 P0): ending now loses a hero. Never one tap: the first arms End turn, which
+    // shows the forecast (the hero's red FALLS!/DOWN! chip, "Wren will fall!"), the second ends.
+    if (!forecast?.alert && oneTapEnd()) {
       raiseEndHover(false);
       commitEnd();
       return;
@@ -1628,6 +1610,20 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     armed = true;
     raiseEndHover(true);
     render();
+  }
+
+  /** End turn may end at once, with no Confirm (only asked when no hero would be lost). */
+  function oneTapEnd(): boolean {
+    // No Drowned on the board and no shown mark: nothing a wright does now can be wasted, so End
+    // turn needs no "can still act" confirm (squad8).
+    if (noDrowned()) return true;
+    // Every wright is done (rime1): there is nothing left to waste, and the forecast already
+    // sits on or under the button, so a Confirm would only be an extra tap every turn.
+    if (idleWrights() === 0) return true;
+    // teach5 (critic4 #20): the Hint (or the tutorial's line) has just pointed at End turn. A
+    // "can still act" confirm would contradict the advice the player is following.
+    if (hlPart === 'endTurn') return true;
+    return lastPointer === 'mouse' && !!forecast && !forecast.warn;
   }
 
   // ---- Rendering ----
@@ -2033,6 +2029,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const showFc = fcNow !== null;
     const ended = over(battle());
     flag(endBtn, 'over', ended && !busy);
+    // hint9: the e2e hook for "End turn warns that a hero will be lost".
+    flag(endBtn, 'doom', !ended && !busy && !!forecast?.alert);
     if (ended && !busy) {
       // Won or lost: End turn is off and plain, never the loud bone button (critic10).
       text(endWord, 'End turn');
@@ -2058,13 +2056,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       attr(endBtn, 'aria-label', END_ARIA.confirm);
       text(
         endSub,
-        idle > 0
-          ? `${idle} can still act`
-          : forecast
-            ? forecast.warn
-              ? (forecast.parts[0]?.text ?? '')
-              : 'Houses safe'
-            : 'Tap again',
+        forecast?.alert
+          ? forecast.alert
+          : idle > 0
+            ? `${idle} can still act`
+            : forecast
+              ? endSubtitle(forecast)
+              : 'Tap again',
       );
       flag(endBtn, 'idle', idle > 0);
       attr(
@@ -2080,16 +2078,24 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       // the readout line is busy with something else, the forecast rides in the button itself.
       text(
         endSub,
-        fcInLine() && fcNow && playing() && readMode() !== 'forecast'
-          ? fcNow.warn
-            ? (fcNow.parts[0]?.text ?? '')
-            : 'Houses safe'
-          : '',
+        fcInLine() && fcNow && playing() && readMode() !== 'forecast' ? endSubtitle(fcNow) : '',
       );
       // End turn is the loud button only once every wright has acted (or in deploy, as Begin):
       // until then the wrights' cards are where the eye should go.
       const idle = idleWrights();
-      attr(endBtn, 'class', idle > 0 ? 'sw-hb sw-end__btn' : 'sw-hb sw-hb--primary sw-end__btn');
+      // hint9 (critic8 P0): a hero the turn would take turns End turn threat red, so the warning
+      // is never only words in a corner.
+      const doom = !!fcNow?.alert && playing();
+      attr(
+        endBtn,
+        'class',
+        doom
+          ? 'sw-hb sw-hb--warn sw-end__btn'
+          : idle > 0
+            ? 'sw-hb sw-end__btn'
+            : 'sw-hb sw-hb--primary sw-end__btn',
+      );
+
       flag(endBtn, 'idle', idle > 0);
       disable(endBtn, !canEnd());
     }
@@ -2143,7 +2149,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     } else if (mode === 'help') {
       const line = ctlNote ?? help ?? idleNudge?.text;
       if (line) {
-        parts = [{ text: line, tone: 'plain' }];
+        // hint9: a help line warning of a hero lost reads threat red.
+        parts = [{ text: line, tone: isDoomLine(line) ? 'bad' : 'plain' }];
         isHelp = true;
       }
     }

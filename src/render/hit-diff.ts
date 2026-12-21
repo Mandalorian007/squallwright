@@ -10,12 +10,33 @@
  */
 import { loadContent } from '../content';
 import { createRules } from '../rules';
-import type { GameState, Preview, RulesApi } from '../rules/types';
+import type { GameEvent, GameState, Preview, RulesApi } from '../rules/types';
+import { type HeroDown, heroDowns } from '../ui/outcome';
 
 let rules: RulesApi | null = null;
 
-/** Attacks per tile (row-major, `w` wide) in a forecast of `state`; false if it can't run. */
-function countAttacks(state: GameState, w: number, h: number, out: Uint8Array): boolean {
+/**
+ * hint9 (critic8 P0): the heroes the end-turn forecast of `state` takes off the board (the wind
+ * sliding one into a chasm, a Drowned's blow), where they stand in `state`. [] when it can't run.
+ */
+export function doomedHeroes(state: GameState | null): HeroDown[] {
+  const b = state?.battle;
+  if (!state || !b || b.phase !== 'player') return [];
+  try {
+    rules ??= createRules(loadContent());
+    return heroDowns(b.units, rules.forecastTurn(state).events);
+  } catch {
+    return [];
+  }
+}
+
+/** Attacks per tile (row-major, `w` wide) in a forecast of `state`; null if it can't run. */
+function countAttacks(
+  state: GameState,
+  w: number,
+  h: number,
+  out: Uint8Array,
+): readonly GameEvent[] | null {
   out.fill(0);
   try {
     rules ??= createRules(loadContent());
@@ -28,10 +49,10 @@ function countAttacks(state: GameState, w: number, h: number, out: Uint8Array): 
         out[i] = Math.min(255, out[i]! + 1);
       }
     }
-    return true;
+    return f.events;
   } catch {
     // A stand-in state the real rules can't read (dev scenes, fakes): no diff, rings stay as is.
-    return false;
+    return null;
   }
 }
 
@@ -73,6 +94,12 @@ export class HitDiff {
   private base: GameState | null = null;
   private baseDone = false;
   private stops: Map<string, StopCause> | null = null;
+  private dooms: HeroDown[] | null = null;
+  /**
+   * hint9: the heroes the end-turn forecast after the previewed action takes, where they stand
+   * after it (a hinted move onto a wind stripe by a chasm). [] with no live diff.
+   */
+  doomedAfter: HeroDown[] = [];
 
   /** The board's current state (on every sync and play); the next preview recounts it. */
   setState(state: GameState): void {
@@ -80,6 +107,14 @@ export class HitDiff {
     this.baseDone = false;
     this.active = false;
     this.stops = null;
+    this.dooms = null;
+    this.doomedAfter = [];
+  }
+
+  /** hint9: heroes ending the turn now would lose (the board's danger chips). Once per state. */
+  doomed(): readonly HeroDown[] {
+    this.dooms ??= doomedHeroes(this.base);
+    return this.dooms;
   }
 
   /**
@@ -100,6 +135,7 @@ export class HitDiff {
    */
   setPreview(p: Preview | null): void {
     this.active = false;
+    this.doomedAfter = [];
     const b = this.base?.battle;
     if (!p || !b || b.phase !== 'player' || p.state.battle?.phase !== 'player') return;
     const w = b.width;
@@ -115,8 +151,14 @@ export class HitDiff {
       if (!countAttacks(this.base!, w, h, this.before)) return;
       this.baseDone = true;
     }
-    if (!countAttacks(p.state, w, h, this.after)) return;
+    const ev = countAttacks(p.state, w, h, this.after);
+    if (!ev) return;
     this.active = true;
+    // Only an action's preview: the end-turn forecast (its events step through the phases) ends
+    // in next turn's state, whose forecast names the turn after (a second FALLS!, on Osric).
+    if (p.events.some((e) => e.type === 'step')) return;
+    const units = p.state.battle?.units ?? [];
+    this.doomedAfter = heroDowns(units, ev);
   }
 
   /** How many fewer attacks land on (x, y) after the action (0 when none, or no diff). */

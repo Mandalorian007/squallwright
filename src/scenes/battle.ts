@@ -84,9 +84,10 @@ import {
   unitShort,
   WRIGHT_NAME,
 } from '../ui';
-import { bindHintButton, describeHint } from '../ui/hint';
+import { bindHintButton, DOOM_UNDO, describeHint, doomWords } from '../ui/hint';
 import { createIntros, type Intros } from '../ui/intro-card';
 import { outcomeChips } from '../ui/outcome';
+import { forecastDooms } from '../ui/readout';
 import { flashWeatherChip, weatherChanged, weatherRibbonText } from '../ui/weather-flash';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
 import {
@@ -636,7 +637,20 @@ export function createBattleScene(
     // (an emulated hover, a synthetic click) does not turn the copy.
     const device = lastDevice === 'mouse' && !COARSE ? 'mouse' : 'touch';
     const L = legal();
-    const hint = opts.bot ? null : flowHint(s, L, sel, device, abilityName, wrightName, rangeOf);
+    // hint9 (critic8 P0): with nothing picked, a hero the end of the turn would lose (the weather
+    // sliding them into a chasm, a Drowned's blow) is the line, never "End the turn".
+    const doom =
+      !opts.bot && sel.unit === null && s.battle?.phase === 'player' && !ended
+        ? doomWords(forecastDooms(controller.forecast().events))
+        : null;
+    const free = doom ? canStillAct(L, s) : [];
+    const hint = opts.bot
+      ? null
+      : doom
+        ? free.length > 0
+          ? `${doom} Tap Hint for a way out, or Undo.`
+          : `${doom} ${DOOM_UNDO}`
+        : flowHint(s, L, sel, device, abilityName, wrightName, rangeOf);
     // Why the last tap did nothing, until the next thing happens.
     const note = missNote;
     missNote = null;
@@ -756,7 +770,8 @@ export function createBattleScene(
     hintOn = true;
     render.highlight?.(focus.tiles, focus.unit);
     showHintMarks(plan);
-    if (!focus.unit) ui.highlight?.('endTurn');
+    // hint9: a hero would be lost on End turn: never point at it.
+    if (!focus.unit && !focus.doomed) ui.highlight?.('endTurn');
     missNote = focus.text;
     showHelp();
     // An armed step holds the readout with its preview: the hint's line goes over it (as a
