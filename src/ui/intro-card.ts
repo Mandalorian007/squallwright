@@ -372,6 +372,12 @@ export interface Intros {
   wouldShow(state: GameState | null | undefined): boolean;
   /** The kind of the card that is up (`weather:<kind>` for a weather card), or null. */
   current(): string | null;
+  /**
+   * polish9: kinds that must wait for now (still queued, shown on a later check once released);
+   * null releases them all. The taught battle holds its Drowned cards through the hands-on cues
+   * while the weather's card still opens at the turn's start, before the first tap.
+   */
+  hold(wait: ((kind: string) => boolean) | null): void;
   /** Kinds waiting for a settle (tests and probes). */
   pending(): readonly string[];
   /**
@@ -414,6 +420,9 @@ export function createIntros(opts: {
   /** The battle's turn number; a state with no turn (tests) counts as its own turn. */
   const turnOf = (state: GameState | null | undefined): unknown => state?.battle?.turn ?? state;
   let disposed = false;
+  /** polish9: kinds held back for now (see `Intros.hold`). */
+  let wait: ((kind: string) => boolean) | null = null;
+  const free = (kind: string) => !wait?.(kind);
   /** Drop queued cards the board has moved past; they are due again when their kind returns. */
   const prune = (state: GameState | null | undefined) => {
     for (let i = queue.length - 1; i >= 0; i--) {
@@ -467,9 +476,13 @@ export function createIntros(opts: {
   const showNext = (state: GameState | null | undefined) => {
     prune(state);
     const rank = (k: string) => (introCopy(k)?.boss ? 0 : k === weatherKey(state) ? 1 : 2);
-    while (!disposed && !current && queue.length) {
-      let i = 0;
-      for (let j = 1; j < queue.length; j++) if (rank(queue[j]!) < rank(queue[i]!)) i = j;
+    while (!disposed && !current) {
+      let i = -1;
+      for (let j = 0; j < queue.length; j++) {
+        if (!free(queue[j]!)) continue;
+        if (i < 0 || rank(queue[j]!) < rank(queue[i]!)) i = j;
+      }
+      if (i < 0) break;
       show(queue.splice(i, 1)[0]!, state);
     }
   };
@@ -488,7 +501,10 @@ export function createIntros(opts: {
     open: () => current !== null,
     wouldShow(state) {
       if (disposed || current || over(state) || turnOf(state) === shownFor) return false;
-      return queue.some((k) => stillDue(k, state)) || introsDue(state, known).length > 0;
+      return queue.some((k) => free(k) && stillDue(k, state)) || introsDue(state, known).some(free);
+    },
+    hold(w) {
+      wait = w;
     },
     current: () => (current ? (current.el.dataset.kind ?? null) : null),
     pending: () => [...queue],

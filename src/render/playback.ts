@@ -695,11 +695,16 @@ export class Playback {
                 // fx8: blown off: FELL! where it meets the sea, as it splashes.
                 dt0 = fall.t - this.clock;
                 j.pop('fell', JUICE_WORDS.fell, fall.x, fall.y, 0.3, dt0);
-              } else j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.15, dt0);
+              } else if (this.actionKills < 2) {
+                j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.15, dt0);
+              }
+              // polish9: one SUNK! per action. A second kill in the same action (a Bolt chain)
+              // escalates to COMBO! in the stamp's place, never a second SUNK! (that one queued
+              // behind the first two callouts and slammed late, stacked high over the board).
               if (this.actionKills >= 2) {
                 const word =
                   this.actionKills === 2 ? JUICE_WORDS.combo : `COMBO ×${this.actionKills}`;
-                j.pop('combo', word, cx, cy, headOf(u) + 0.9, dt0 + 0.12);
+                j.pop('combo', word, cx, cy, headOf(u) + 0.15, dt0);
               }
             }
           }

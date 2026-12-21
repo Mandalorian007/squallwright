@@ -514,6 +514,23 @@ export class Floaters {
   })();
 
   /**
+   * polish9: a callout's spots, best first. A slammed word belongs on its unit: when a number
+   * already stands over the head, it stamps over the body (a line under) or half a word aside
+   * before it climbs a line over the number. Climbing put SUNK! far up in the sky over a unit at
+   * the top of the board, where its fade read as a stray, murky second word. At most one line up.
+   */
+  private static readonly SLAM_SPOTS: readonly (readonly [number, number])[] = (() => {
+    // A line under steps a tenth further: the number over the head stands a few px under the
+    // callout's own anchor, so an exact line under would touch it.
+    const out = Floaters.SPOTS.filter(([, j]) => j >= -1).map(
+      ([i, j]) => [i, j > 0 ? j * 1.1 : j] as [number, number],
+    );
+    const cost = ([i, j]: [number, number]) =>
+      Math.abs(i) * 1.6 + (j < 0 ? -j * 2.2 : j * j * 0.75);
+    return out.sort((a, b) => cost(a) - cost(b));
+  })();
+
+  /**
    * Choose a fresh pop's offset off its anchor (ax, ay): the nearest spot clear of every pop on
    * screen (over the anchor, stacked over it, half a word beside it), inside the layer and under
    * the HUD. False when none is clear: it waits a frame (update), up to MAX_WAIT, then takes the
@@ -536,17 +553,18 @@ export class Floaters {
     let bx = ax;
     let by = ay;
     let least = Number.POSITIVE_INFINITY;
-    for (const [i, j] of Floaters.SPOTS) {
+    const slam = SLAMS.has(p.kind);
+    for (const [i, j] of slam ? Floaters.SLAM_SPOTS : Floaters.SPOTS) {
       // On time, only the spots near its anchor (over it, or half a word aside, up to two high):
       // a pop would rather wait a beat for its own spot than land far from its unit.
       // fx8: a callout may also go a full word aside or a line under its anchor on time (by the
       // unit's feet) rather than wait out a crowd of numbers over the head: a word that waits
       // half a second reads as a different event.
-      const slam = SLAMS.has(p.kind);
       if (!slam && j > 1) continue; // (two lines down: callouts only)
       if (!late && (Math.abs(i) > (slam ? 1.2 : 0.6) || j < -2 || j > (slam ? 2 : 0))) continue;
-      // fx8: a callout stays by its event even late (never flung far up the stack).
-      if (late && SLAMS.has(p.kind) && (Math.abs(i) > 1.2 || j < -2)) continue;
+      // fx8: a callout stays by its event even late (never flung far up the stack: SLAM_SPOTS
+      // climbs at most one line).
+      if (late && slam && Math.abs(i) > 1.2) continue;
       const x = this.clampX(ax + i * w, w);
       const y = this.clampY(ay + j * (h + POP_GAP), h);
       if (ay - y > MAX_CLIMB) continue;
