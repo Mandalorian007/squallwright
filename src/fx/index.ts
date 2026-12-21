@@ -897,9 +897,10 @@ export function createFxLayer(
 
     update(dt: number) {
       // impact7: a hit-stop on the board freezes the effects with it (sparks, bolts, cues).
+      // The sky's flash (and its WCAG governor) keeps wall time: a frozen full-screen wash is noise.
+      sky.update(dt);
       dt = impact.held(dt);
       clock += dt;
-      sky.update(dt);
       let i = 0;
       while (i < cues.length) {
         const c = cues[i]!;
