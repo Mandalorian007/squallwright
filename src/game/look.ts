@@ -161,7 +161,6 @@ const STORMLIT: Look = {
   css: HUD_VARS,
 };
 
-/** Panel restyles that go beyond tokens, per look (appended after the tokens rule). */
 /** Panel restyles beyond tokens: none. Storm glass is the HUD skin (hud7, game/hud-tokens.ts). */
 const RESTYLE = '';
 

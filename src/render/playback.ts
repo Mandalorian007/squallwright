@@ -749,7 +749,6 @@ export class Playback {
           // After an attacker's wind-up the house jolts at the lunge's contact (feel7 C2); pace7:
           // the beat still moves on at HOUSE_BEAT.
           const a = this.add('shake', this.clock + this.lead, TIMING.houseHit - this.lead, null, t);
-          at(a);
           end = Math.max(end, this.clock + HOUSE_BEAT);
           hold += this.impactAt(a.start, 0, null, 1, false, 'house', null, false, e.at.x, e.at.y);
           break;
@@ -800,7 +799,12 @@ export class Playback {
             this.srcX = Math.round(u.x);
             this.srcY = Math.round(u.y);
             this.hasSrc = true;
-            if (e.type === 'attack') at(this.windUp(u, e.intent));
+            if (e.type === 'attack') {
+              // The wind-up rides inside the beat (feel7 C2, pace7 budget): it keeps the unit
+              // busy but does not lengthen the group.
+              const w = this.windUp(u, e.intent);
+              this.busyUntil.set(u.id, w.start + w.dur);
+            }
           }
           break;
         }
