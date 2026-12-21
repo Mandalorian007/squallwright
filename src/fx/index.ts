@@ -21,7 +21,15 @@ import {
 import { motionScale, onReducedMotion } from '../game/a11y';
 import type { CreateFx, FxLayer, RenderLayer } from '../game/view';
 import { impact } from '../render/impact';
-import { ATTACK_LEAD, BLOWN_OUT, DEATH, isBossUnit, TIMING } from '../render/playback';
+import {
+  ATTACK_LEAD,
+  BLOWN_OUT,
+  BUMP_CONTACT,
+  DEATH,
+  isBossUnit,
+  STRIKE_LAND,
+  TIMING,
+} from '../render/playback';
 import type {
   AbilityId,
   BattleState,
@@ -36,11 +44,11 @@ import { Bolts } from './bolts';
 import { effectScale, readView, scaled } from './budget';
 import { C, type Rgb } from './color';
 import { Batch } from './draw';
-import { groupDuration, WINDUP } from './durations';
+import { groupDuration, pushStep, WINDUP } from './durations';
 import { FLASH_GAP, Flash } from './flash';
 import { Jitter } from './jitter';
 import { LightMix } from './lights';
-import { Marks, MK, PULL, Pulses, STILL } from './marks';
+import { Marks, MK, PULL, Pulses, STILL, WEDGE } from './marks';
 import { Overlays } from './overlays';
 import { Particles } from './particles';
 import { type BoardHeights, BoardSpace, SEA_Y, WATER_Y } from './space';
@@ -75,6 +83,9 @@ export interface FxDebug {
   /** The sky-flash governor's onsets so far (a11y). */
   flashes(): number;
 }
+
+/** fx8: how long the Gust's wedge of wind stays on the board, seconds (full for ~60% of it). */
+const GUST_LANE_LIFE = 0.6;
 
 /** Frames the layer draws its warm-up instances for after it is made or `warm()` is called. */
 const WARM_FRAMES = 3;
@@ -200,7 +211,12 @@ export function createFxLayer(
   /** death7: units that fell this group; their death is the fall's far splash (`fall`). */
   const fellNow = new Set<string>();
   const pushDir = new Map<string, Dir>();
+  /** This group's shoves: seconds of push slide per unit (the board's, for a fall's start). */
   const pushSteps = new Map<string, number>();
+  /** fx8: seconds of push slide played so far this group, per unit (each step waits its turn). */
+  const pushFx = new Map<string, number>();
+  /** fx8: when each shattered unit's blow lands this group, seconds (its ice breaks then). */
+  const shatterLand = new Map<string, number>();
   const crackleOpts = { life: 0.14 };
   const crackle = {
     arc(ax: number, ay: number, az: number, bx: number, by: number, bz: number, life: number) {
@@ -502,11 +518,41 @@ export function createFxLayer(
   }
 
   function push(e: Extract<GameEvent, { type: 'push' }>): void {
+    // fx8: each step waits for the unit's earlier steps this group (the board slides them one
+    // after another), and a hero's first shove slides longer (durations `pushStep`).
+    const t0 = pushFx.get(e.unit);
+    const dur = pushStep(e.cause, t0 === undefined);
+    pushFx.set(e.unit, (t0 ?? 0) + dur);
+    if (t0) at(t0, () => pushStep0(e, dur));
+    else pushStep0(e, dur);
+  }
+
+  function pushStep0(e: Extract<GameEvent, { type: 'push' }>, dur: number): void {
     const fx0 = wx(e.from.x);
     const fz0 = wz(e.from.y);
     const tx = wx(e.to.x);
     const tz = wz(e.to.y);
     const fy = floor(e.from);
+    const hero = dur > TIMING.pushPerTile;
+    if (hero) {
+      // fx8: the shove's dust trail: puffs kicked up under the unit as it slides, tile to tile.
+      const ty = floor(e.to);
+      for (let i = 1; i <= 3; i++) {
+        const k = i / 4;
+        at(dur * k, () =>
+          puff(
+            fx0 + (tx - fx0) * k,
+            fy + (ty - fy) * k + 0.02,
+            fz0 + (tz - fz0) * k,
+            3,
+            C.bone,
+            0.42,
+            0.5,
+            0.12,
+          ),
+        );
+      }
+    }
     // The push trail: low streaks behind the unit, gale-pale when the wind did it.
     const windy = e.cause === 'gust' || e.cause === 'crosswind' || e.cause === 'weather';
     const c = windy ? C.gale : C.bone;
@@ -530,11 +576,11 @@ export function createFxLayer(
     } else dragged.delete(e.unit);
     puff(fx0, fy, fz0, 3, C.bone, 0.3, 0.4, 0.12);
     const k = space.kind(e.to.x, e.to.y);
-    if (k === 'water') at(0.15, () => splash(tx, WATER_Y, tz, true));
+    if (k === 'water') at(dur * 0.88, () => splash(tx, WATER_Y, tz, true));
     else if (e.cause !== 'drag' && k !== 'ice') {
       // vfx7: the shove lands — a skid of dust kicked up where it stops (feel7 A5 follow-through).
       const ty = floor(e.to);
-      at(0.13, () => {
+      at(dur * 0.76, () => {
         puff(tx, ty + 0.02, tz, 7, C.bone, 0.5, 1.1, 0.17);
         ring(tx, ty, tz, 0.45, C.bone, 0.4);
       });
@@ -548,7 +594,7 @@ export function createFxLayer(
         dz: DY[e.dir],
         len: 2.1,
         alpha: 0.65,
-        flags: still ? STILL : 0,
+        flags: WEDGE | (still ? STILL : 0),
         delay: 0.04,
       });
     }
@@ -618,8 +664,8 @@ export function createFxLayer(
     const lx = wx(e.at.x + ox * BLOWN_OUT);
     const lz = wz(e.at.y + oy * BLOWN_OUT);
     if (ox !== 0 || oy !== 0) galeStreak(wx(e.at.x), floor(e.at), wz(e.at.y), ox, oy, 8);
-    // The board's tumble starts once its shove steps are done (pushPerTile each).
-    const after = (pushSteps.get(e.unit) ?? 0) * TIMING.pushPerTile;
+    // The board's tumble starts once its shove steps are done (durations `pushStep` each).
+    const after = pushSteps.get(e.unit) ?? 0;
     at(after + DEATH.blown - 0.02, () => {
       splash(lx, SEA_Y, lz, true);
       droplets(lx, SEA_Y, lz, 18, 4.4);
@@ -780,8 +826,14 @@ export function createFxLayer(
     }
     if (fellNow.has(e.unit)) return;
     if (e.side === 'drowned' && shatteredNow.has(e.unit)) {
-      coinBurst(x, y + 0.45, z, 1);
-      shatterDeath(x, y, z);
+      // fx8: with the board's shattered death (render/playback: its land + 0.03 s).
+      const land = shatterLand.get(e.unit) ?? 0;
+      const go = () => {
+        coinBurst(x, y + 0.45, z, 1);
+        shatterDeath(x, y, z);
+      };
+      if (land > 0) at(land + 0.01, go);
+      else go();
       return;
     }
     if (e.side === 'drowned') {
@@ -892,27 +944,43 @@ export function createFxLayer(
   }
 
   function thaw(e: Extract<GameEvent, { type: 'thaw' }>): void {
-    overlays.thaw(e.unit);
     const { x, z, big } = unitCentre(e.unit, e.at);
     const fy = floor(e.at);
     if (e.cause !== 'shatter') {
+      overlays.thaw(e.unit);
       shards(x, fy, z, 14, 1.2);
       return;
     }
-    // vfx7 (feel7 B3): the shatter is a burst — big chunks thrown and falling, glints, a white
-    // star, and the ice it leaves on the tile for a breath.
     shatterAt = { x, y: fy + 0.4, z };
-    shards(x, fy, z, 16, 2.4);
-    for (let i = 0; i < n(big ? 12 : 7, 4); i++) {
-      const a = (i / 7) * Math.PI * 2 + jit.signed(0.4);
-      spec.reset().at(x + Math.cos(a) * 0.15, fy + jit.range(0.25, 0.6), z + Math.sin(a) * 0.15);
-      const sp = jit.range(1.6, 2.8);
-      spec.vel(Math.cos(a) * sp, jit.range(1.8, 3.2), Math.sin(a) * sp);
-      spec.color(i % 2 ? C.ice : C.rime, 0.95);
-      spec.e = 0.5;
-      spec.life = jit.range(0.55, 0.8);
-      spec.size = jit.range(0.13, 0.19);
-      spec.size1 = 0.08;
+    // fx8: the ice breaks when the blow lands (the bolt's stroke down, a bump's contact), not as
+    // the beat opens: the first shots had the block gone before the bolt even struck.
+    const land = shatterLand.get(e.unit) ?? 0;
+    if (land > 0) at(land, () => shatterBurst(e.unit, x, fy, z, big));
+    else shatterBurst(e.unit, x, fy, z, big);
+  }
+
+  /**
+   * vfx7 (feel7 B3): the shatter is a burst — big chunks thrown and falling, glints, a white
+   * star, and the ice it leaves on the tile for a breath. fx8: sized to the body (a boss's block
+   * is thrown off its whole footprint, chunks from its flanks and crown, not hidden inside it),
+   * and a third of the chunks deep tide blue so they read against the bolt's glare.
+   */
+  function shatterBurst(id: string, x: number, fy: number, z: number, big: boolean): void {
+    overlays.thaw(id);
+    const r = big ? 0.75 : 0.15;
+    const top = big ? 1.3 : 0.6;
+    shards(x, fy, z, big ? 24 : 16, big ? 3.2 : 2.4);
+    const N = n(big ? 18 : 9, 5);
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + jit.signed(0.3);
+      spec.reset().at(x + Math.cos(a) * r, fy + jit.range(0.25, top), z + Math.sin(a) * r);
+      const sp = jit.range(1.6, 2.8) * (big ? 1.3 : 1);
+      spec.vel(Math.cos(a) * sp, jit.range(2, 3.4), Math.sin(a) * sp);
+      spec.color(i % 3 === 0 ? C.tide : i % 2 ? C.ice : C.rime, 1);
+      spec.e = i % 3 === 0 ? 0.1 : 0.4;
+      spec.life = jit.range(0.75, 1.05);
+      spec.size = jit.range(0.17, 0.25) * (big ? 1.25 : 1);
+      spec.size1 = 0.1;
       spec.flat = 0.7;
       spec.grav = 10;
       spec.drag = 0.6;
@@ -1311,17 +1379,18 @@ export function createFxLayer(
         dx: c.ability === 'draft' ? -dx : dx,
         dz: c.ability === 'draft' ? -dz : dz,
         len: reach - 0.3,
-        alpha: 0.75,
-        flags: still ? STILL : 0,
+        alpha: 0.8,
+        // fx8: a wedge of wind that holds ~0.35 s, low-lit, under the units (not a glare on them).
+        flags: WEDGE | (still ? STILL : 0),
       };
       const sx = c.ability === 'draft' ? h.x + dx * reach : h.x + dx * 0.4;
       const sz = c.ability === 'draft' ? h.z + dz * reach : h.z + dz * 0.4;
       // audio7 call point: `gust.blast` lands with this strip (the first push/damage beat).
-      marks.add(MK.strip, sx, fy, sz, C.osric, 0.42, opts);
+      marks.add(MK.strip, sx, fy, sz, C.osric, GUST_LANE_LIFE, opts);
       galeStreak(h.x + dx * 0.8, fy, h.z + dz * 0.8, opts.dx, opts.dz, 8);
       if (headwind) {
         // Headwind: the second blast, a beat later and a tile longer.
-        marks.add(MK.strip, sx, fy, sz, C.osric, 0.42, {
+        marks.add(MK.strip, sx, fy, sz, C.osric, GUST_LANE_LIFE, {
           ...opts,
           len: reach + 0.7,
           alpha: 0.6,
@@ -1514,17 +1583,28 @@ export function createFxLayer(
       if (cast && !events.some((e) => e.type === 'cast')) castImpact(cast, events, b);
       shatteredNow.clear();
       fellNow.clear();
+      shatterLand.clear();
+      let chainedNow = false;
+      for (const e of events) if (e.type === 'chain' && e.depth > 0) chainedNow = true;
       // pushDir lives across this dispatch's groups (a push and its fall are often two beats);
       // sync clears it. pushSteps is this group's: a fall in a later group waits for none.
       pushSteps.clear();
+      pushFx.clear();
       let melee = false;
       for (const e of events) {
         if (e.type === 'thaw' && e.cause === 'shatter') shatteredNow.add(e.unit);
-        else if (e.type === 'damage' && e.mods.includes('shatter')) shatteredNow.add(e.unit);
-        else if (e.type === 'fall') fellNow.add(e.unit);
+        else if (e.type === 'damage' && e.mods.includes('shatter')) {
+          shatteredNow.add(e.unit);
+          const lightning = e.source === 'bolt' || e.source === 'squall' || e.source === 'engine';
+          shatterLand.set(
+            e.unit,
+            lightning && !chainedNow ? STRIKE_LAND + 0.02 : e.source === 'bump' ? BUMP_CONTACT : 0,
+          );
+        } else if (e.type === 'fall') fellNow.add(e.unit);
         else if (e.type === 'push') {
           pushDir.set(e.unit, e.dir);
-          pushSteps.set(e.unit, (pushSteps.get(e.unit) ?? 0) + 1);
+          const t = pushSteps.get(e.unit);
+          pushSteps.set(e.unit, (t ?? 0) + pushStep(e.cause, t === undefined));
         } else if (e.type === 'attack' && e.intent.kind === 'melee') melee = true;
       }
       // A melee attacker winds up first (render/playback `ATTACK_LEAD`): its blow's fx wait.

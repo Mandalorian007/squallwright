@@ -367,6 +367,9 @@ export function planCues(
         const delay = lightning && !chained ? STRIKE_LAND : e.source === 'bump' ? BUMP_CONTACT : 0;
         if (e.mods.includes('shatter')) {
           add('ice.shatter', { at: e.at, delay });
+          // fx8: a shatter that leaves the unit standing still breaks its ice audibly: the
+          // shattering death's glass crack, a touch softer (the kill keeps the full one).
+          if (e.hpAfter > 0) add('death.shatter', { at: e.at, delay: delay + 0.02, gain: 0.7 });
           shattered.add(e.unit);
         }
         if (e.source === 'attack' && !WRIGHTS.has(e.unit) && e.amount > 0) friendlyFire = true;

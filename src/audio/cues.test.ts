@@ -187,6 +187,8 @@ describe('event cues', () => {
     });
     const names = (e: GameEvent) => planCues([e], state, still).plays.map((p) => p.sound);
     expect(names(dmg('d1', ['shatter']))).toContain('ice.shatter');
+    // fx8: a shatter the unit survives still cracks like glass.
+    expect(names(dmg('d1', ['shatter']))).toContain('death.shatter');
     expect(names(dmg('wren', []))).toEqual(['hit.wright']);
     expect(names(dmg('d1', ['armor']))).toEqual(['hit.armor']);
   });

@@ -8,7 +8,7 @@
  */
 import { blow } from '../audio/blows';
 import { sting } from '../audio/stings';
-import { HOUSE_BEAT } from '../fx/durations';
+import { HOUSE_BEAT, PUSH_TILE, pushStep } from '../fx/durations';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
 import { HEX, lin3 } from './colors';
 import type { Floaters } from './floaters';
@@ -30,9 +30,9 @@ export const HIT_STOP = 0.05;
 /** The most impacts one group schedules (a chain that hits eight doesn't stall). */
 const MAX_PENDING = 12;
 /** Lightning lands this long after its beat opens (the stroke grows ~80 ms): the stop waits. */
-const STRIKE_LAND = 0.06;
+export const STRIKE_LAND = 0.06;
 /** A bump's lurch meets its wall this far into the bump (its sine peak). */
-const BUMP_CONTACT = TIMING_BUMP / 2;
+export const BUMP_CONTACT = TIMING_BUMP / 2;
 /** Knockback (feel7 A5): ease-out-back overshoot and the landing's micro-stop, ms. */
 const BACK = 1.25;
 const LAND_STOP = 40;
@@ -109,6 +109,10 @@ export const JUICE_WORDS = {
   combo: 'COMBO!',
   saved: 'SAVED!',
   bump: 'BUMP!',
+  /** fx8: a frozen Drowned's ice broken by a blow (rules: +2 damage). */
+  shatter: 'SHATTER! +2',
+  /** fx8: blown off the board or into a chasm (never SUNK!: it fell). */
+  fell: 'FELL!',
   yourTurn: 'Your turn',
   theirTurn: 'The Drowned move',
 } as const;
@@ -116,7 +120,7 @@ export const JUICE_WORDS = {
 /** Default timings (architecture §4), seconds. */
 export const TIMING = {
   movePerTile: 0.12,
-  pushPerTile: 0.17,
+  pushPerTile: PUSH_TILE,
   bump: TIMING_BUMP,
   damage: 0.3,
   death: 0.4,
@@ -207,6 +211,10 @@ export class Playback {
   private readonly shattered = new Set<UnitId>();
   /** This group's units that fell (off the board or into a chasm): their fall is their death. */
   private readonly fell = new Set<UnitId>();
+  /** fx8: where and when each unit that fell this group meets the sea (its FELL!). */
+  private readonly fallPop = new Map<UnitId, { t: number; x: number; y: number }>();
+  /** fx8: this group's units that have taken a push step already. */
+  private readonly stepped = new Set<UnitId>();
   /**
    * Each unit's last push this dispatch, for the way a fall goes. Kept across groups (the push
    * and its fall are often separate beats) and cleared when the queue settles (`synced`).
@@ -440,6 +448,7 @@ export class Playback {
     this.lead = 0;
     this.shattered.clear();
     this.fell.clear();
+    this.stepped.clear();
     this.landAt.clear();
     for (const e of events) {
       if (e.type === 'chain' && e.depth > 0) chained = true;
@@ -484,7 +493,10 @@ export class Playback {
         case 'push': {
           const u = m.byId.get(e.unit);
           if (!u) break;
-          const a = this.add('step', this.slot(u.id), TIMING.pushPerTile, u);
+          // fx8: a hero's shove slides its first tile longer (fx/durations `pushStep`).
+          const first = !this.stepped.has(u.id);
+          this.stepped.add(u.id);
+          const a = this.add('step', this.slot(u.id), pushStep(e.cause, first), u);
           a.ax = e.from.x;
           a.ay = e.from.y;
           a.bx = e.to.x;
@@ -592,6 +604,11 @@ export class Playback {
               kill: kill && u.side !== 'wright',
               hit: !this.reduced,
             });
+            // fx8: the ice broke — its own word, in ice cyan, with the bonus it paid. Anchored at
+            // the waist, under the number, so it has its own clear spot on time (a boss near the
+            // top of the view clamps its number under the HUD, where a word over it would wait).
+            if (e.mods.includes('shatter'))
+              j.pop('shatter', JUICE_WORDS.shatter, cx, cy, headOf(u) * 0.4, dt0 + 0.05);
             // A Drowned hitting a Drowned: the player turned their claws on each other.
             if (u.side === 'drowned' && e.source === 'attack')
               j.pop('combo', JUICE_WORDS.combo, cx, cy, headOf(u) + 0.5, dt0 + 0.1);
@@ -654,8 +671,13 @@ export class Playback {
                 cx += NUDGE;
                 cy -= NUDGE;
               }
-              const dt0 = a.start - this.clock;
-              j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.15, dt0);
+              let dt0 = a.start - this.clock;
+              const fall = this.fell.has(u.id) && !boss ? this.fallPop.get(u.id) : undefined;
+              if (fall) {
+                // fx8: blown off: FELL! where it meets the sea, as it splashes.
+                dt0 = fall.t - this.clock;
+                j.pop('fell', JUICE_WORDS.fell, fall.x, fall.y, 0.3, dt0);
+              } else j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.15, dt0);
               if (this.actionKills >= 2) {
                 const word =
                   this.actionKills === 2 ? JUICE_WORDS.combo : `COMBO ×${this.actionKills}`;
@@ -681,6 +703,15 @@ export class Playback {
             a.by = 0;
           }
           at(a);
+          {
+            const fp = this.fallPop.get(u.id) ?? { t: 0, x: 0, y: 0 };
+            // FELL! calls it mid-drop (over the lip, falling), not at the splash: a won battle's
+            // panel follows the last death closely, and the word must land before it.
+            fp.t = a.start + a.dur * 0.5;
+            fp.x = a.ax + a.bx * BLOWN_OUT * 0.6;
+            fp.y = a.ay + a.by * BLOWN_OUT * 0.6;
+            this.fallPop.set(u.id, fp);
+          }
           break;
         }
         case 'eaten': {
