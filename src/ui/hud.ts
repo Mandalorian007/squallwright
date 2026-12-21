@@ -16,6 +16,7 @@ import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent, type UiTagId } from '../content';
+import { HOUSE_BEAT } from '../fx/durations';
 import { starsFor } from '../game/casual';
 import type { SwCtx } from '../game/engine';
 import type { RetryOffer } from '../game/retry';
@@ -313,12 +314,28 @@ export function bannerSeconds(step: string, speed: 1 | 2): number {
   return Math.max(BANNER_MIN_S, base / speed);
 }
 const STEP_S = 0.4;
+/**
+ * pace7 (feel7 E1): the Drowned's turn has one banner, a strip that stays up from End turn to
+ * "Your turn" and changes its words in place ("Weather" → "The Drowned move" → "More Drowned" →
+ * "Heads up"), with a short crossfade, instead of six banners that each faded in, held and went.
+ * A step's words cost no time of their own when the beat after them shows the step (the storm,
+ * the ribbon, the attacks); the two that only set up what follows wait one crossfade, so the
+ * words are in before the board moves. Steps with nothing to show this turn (Calm weather, no
+ * surfacing, the Almanac's quiet draw) keep the strip's last words and cost nothing.
+ */
+export const STRIP_STEP_S: Readonly<Record<string, number>> = {
+  weather: 0,
+  drowned: 0,
+  surface: 0.1,
+  telegraph: 0.1,
+};
 /** Steps the turn ribbon (render/playback, juice) announces; the HUD banner skips them (D-032). */
 const RIBBON_STEPS: ReadonlySet<string> = new Set(['player', 'drowned']);
 
 /** The Engine's waking holds longer than a step banner: it is the fight's turning point. */
 const PHASE_BANNER_S = 2.6;
-const HOUSE_S = 0.5;
+/** A house hit's beat: the board's and fx's (pace7, fx/durations HOUSE_BEAT). */
+const HOUSE_S = HOUSE_BEAT;
 
 // Cached DOM writes.
 /**
@@ -976,6 +993,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let endPending = false;
   /** The playback now running is the enemy's turn (it has a step in it), not a wright's move. */
   let enemyPlay = false;
+  /** pace7: the Drowned turn's strip is up (the banner, held until "Your turn" or the settle). */
+  let strip = false;
+  /** What the dispatch being played will show (from `heard`): the strip skips empty steps. */
+  let turnHas = { weather: true, surface: true };
   const endWord = h('span', {}, 'End turn');
   const endSub = h('span', { class: 'sw-end__sub' });
   // Read aloud, the word and the line under it are two phrases ("End turn, 1 house hit"), never
@@ -2508,6 +2529,48 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   // ---- Banner ----
+  /**
+   * pace7: the Drowned turn's strip. Returns the step's own wait, or null when the step is not
+   * part of a Drowned turn (the old timed banner then shows it).
+   */
+  function stripStep(step: GameEvent & { type: 'step' }): number | null {
+    if (!enemyPlay) return null;
+    // The Engine's waking (or the win's words) outranks the strip while it holds.
+    const own = banner.getAttribute('data-step');
+    if (!strip && bannerLeft > 0 && (own === 'phase' || own === 'won')) return 0;
+    if (step.step === 'player' || step.step === 'roundEnd' || step.step === 'deploy') {
+      if (strip) hideBanner();
+      return 0;
+    }
+    const words = stepBanner(step.step);
+    const wait = STRIP_STEP_S[step.step];
+    // Nothing to show for this step this turn: the strip keeps its words, no time spent.
+    if (
+      !words ||
+      wait === undefined ||
+      (step.step === 'weather' && !turnHas.weather) ||
+      (step.step === 'surface' && !turnHas.surface)
+    ) {
+      return 0;
+    }
+    const swap = strip && bannerTitle.textContent !== words.title;
+    text(bannerTitle, words.title);
+    text(bannerNote, words.note);
+    attr(banner, 'data-step', step.step);
+    if (swap) {
+      // An in-place crossfade of the words (CSS `sw-banner-swap`), restarted for each change.
+      banner.removeAttribute('data-swap');
+      void banner.offsetWidth;
+      banner.setAttribute('data-swap', '');
+    }
+    attr(banner, 'data-strip', '');
+    flag(banner, 'on', true);
+    strip = true;
+    bannerLeft = Number.POSITIVE_INFINITY;
+    render();
+    return wait;
+  }
+
   function showBanner(step: GameEvent & { type: 'step' }, b: BattleState | null): void {
     const words = stepBanner(step.step);
     if (!words) return;
@@ -2536,6 +2599,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const words = phaseWords(def);
     text(bannerTitle, words.title);
     text(bannerNote, words.note);
+    strip = false;
+    banner.removeAttribute('data-strip');
     attr(banner, 'data-step', 'phase');
     flag(banner, 'on', true);
     bannerLeft = PHASE_BANNER_S;
@@ -2558,6 +2623,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const words = resultWords('won', reason, b.kind === 'boss' ? b.regionId : null);
     text(bannerTitle, words.title);
     text(bannerNote, words.note);
+    strip = false;
+    banner.removeAttribute('data-strip');
     attr(banner, 'data-step', 'won');
     flag(banner, 'on', true);
     bannerLeft = Number.POSITIVE_INFINITY;
@@ -2566,6 +2633,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
 
   function hideBanner(): void {
     bannerLeft = 0;
+    strip = false;
+    banner.removeAttribute('data-strip');
+    banner.removeAttribute('data-swap');
     flag(banner, 'on', false);
     render(); // the help line may come back
   }
@@ -2629,14 +2699,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       let woke: string | null = null;
       for (const e of events) {
         switch (e.type) {
-          case 'step':
-            showBanner(e, b);
+          case 'step': {
+            const own = stripStep(e);
+            if (own === null) showBanner(e, b);
             text(
               turnCount,
               b ? turnNumber(turnLabel({ turn: e.turn, turnLimit: b.turnLimit })) : String(e.turn),
             );
-            if (stepBanner(e.step)) t = Math.max(t, STEP_S);
+            if (own !== null) t = Math.max(t, own);
+            else if (stepBanner(e.step)) t = Math.max(t, STEP_S);
             break;
+          }
           case 'houseHit': {
             glassShown = e.glassAfter;
             const m = marks[e.glassAfter];
@@ -2769,7 +2842,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         enemyPlay = endPending;
         endPending = false;
       }
-      if (!on) enemyPlay = false;
+      if (!on) {
+        enemyPlay = false;
+        // The strip goes with the turn it named (a skip lands here without a "Your turn" step).
+        if (strip) hideBanner();
+      }
       busy = on;
       if (on) {
         ctlNote = null;
@@ -2813,6 +2890,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       hitsTurn = -1;
     },
     heard(events) {
+      turnHas = {
+        weather: events.some((e) => e.type === 'weather' && e.card.kind !== 'calm'),
+        surface: events.some((e) => e.type === 'surface'),
+      };
       for (const e of events) {
         if (e.type === 'step' && e.turn !== hitsTurn) {
           hitsTurn = e.turn;

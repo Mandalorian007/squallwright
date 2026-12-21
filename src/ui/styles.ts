@@ -359,6 +359,9 @@ ${PP} .sw-read[data-help] { font-size: 15px; }
 .sw-banner { text-align: center; padding: 6px 18px 8px; transform: translateX(-50%); white-space: nowrap;
   opacity: 0; transition: opacity 0.18s ease-out; }
 .sw-banner[data-on] { opacity: 1; }
+/* pace7: the Drowned turn's strip changes its words in place, a 120 ms crossfade (no fade out). */
+.sw-banner[data-swap] .sw-banner__title, .sw-banner[data-swap] .sw-banner__note { animation: sw-banner-swap 0.12s ease-out; }
+@keyframes sw-banner-swap { from { opacity: 0.15; } to { opacity: 1; } }
 .sw-banner__title { font-family: var(--sw-font-display); font-weight: 900; font-size: 30px; line-height: 1;
   text-transform: uppercase; letter-spacing: 0.02em; }
 .sw-banner__note { font-size: 13px; color: ${MUTED}; }

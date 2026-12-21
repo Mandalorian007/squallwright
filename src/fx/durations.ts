@@ -5,6 +5,14 @@
  */
 import type { GameEvent } from '../rules/types';
 
+/**
+ * pace7 (feel7 E1): one house hit's beat, seconds of queue time. The Drowned turn's attacks are
+ * one beat each (telegraph + impact + a short gap, about 0.3 s at 1× after the Drowned pace);
+ * the shake and the glass mark run on under the next beat. The board (render/playback) and the
+ * HUD (ui/hud `HOUSE_S`) wait the same; durations.test.ts keeps them equal.
+ */
+export const HOUSE_BEAT = 0.42;
+
 export function fxDuration(e: GameEvent): number {
   switch (e.type) {
     case 'strike':
@@ -26,7 +34,7 @@ export function fxDuration(e: GameEvent): number {
     case 'death':
       return 0.45;
     case 'houseHit':
-      return 0.5;
+      return HOUSE_BEAT;
     case 'freeze':
       return 0.3;
     case 'thaw':
@@ -39,13 +47,16 @@ export function fxDuration(e: GameEvent): number {
       return 0.2;
     case 'weather':
       switch (e.card.kind) {
+        // pace7 (feel7 E1): the storm's beat is its onset; the rain or snow keeps falling under
+        // the Drowned's turn. Calm does nothing on the board, so it costs no time at all.
         case 'rain':
         case 'gust':
         case 'frost':
-          return 0.55;
+          return 0.4;
         case 'fog':
+          return 0.45;
         case 'calm':
-          return 0.6;
+          return 0;
         case 'squall':
           return 0.25;
       }
