@@ -9,7 +9,9 @@
 import { blow } from '../audio/blows';
 import { sting } from '../audio/stings';
 import { HOUSE_BEAT, PUSH_TILE, pushStep } from '../fx/durations';
+import { WRIGHT_PALETTE } from '../game/palette';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
+import { WRIGHT_NAME } from '../ui/words';
 import { HEX, lin3 } from './colors';
 import type { Floaters } from './floaters';
 import { type HitSpec, hitStopMs, Impact, type ImpactColour, MAX_HOLD } from './impact';
@@ -102,6 +104,22 @@ const BOSS_KICKS = [0.18, 0.36] as const;
 const BOSS_KICK_PX = 6;
 /** How far the boss sinks, tiles. */
 const BOSS_SINK = 1.2;
+
+/**
+ * ally8: a hero going down is a beat of its own, never a quiet vanish. The world holds
+ * (`HERO_DOWN_STOP_MS`, a hit-stop; none under reduced motion), the screen kicks, and the hero's
+ * name drops over where they went, in their colour ("HESPER DOWN"); the group lasts at least
+ * `HERO_DOWN_BEAT` from that moment so the HUD card's shake-and-grey plays out.
+ */
+export const HERO_DOWN_BEAT = 0.6;
+const HERO_DOWN_STOP_MS = 180;
+const HERO_DOWN_KICK_PX = 7;
+
+/** "HESPER DOWN": the hero-down callout's word. */
+export function heroDownWord(id: UnitId): string {
+  const name = (WRIGHT_NAME as Readonly<Record<string, string>>)[id] ?? id;
+  return `${name.toUpperCase()} DOWN`;
+}
 
 /** Words the board shouts (the words lane may replace these). */
 export const JUICE_WORDS = {
@@ -712,6 +730,33 @@ export class Playback {
             fp.y = a.ay + a.by * BLOWN_OUT * 0.6;
             this.fallPop.set(u.id, fp);
           }
+          break;
+        }
+        case 'wrightDown': {
+          const u = m.byId.get(e.unit);
+          // As the fall, splash, shatter or swallow ends: that is when the hero is gone.
+          const t = u ? this.slot(u.id) : this.clock + this.lead;
+          hold += this.impactAt(
+            t,
+            2,
+            u ?? null,
+            0,
+            true,
+            'death',
+            null,
+            false,
+            0,
+            0,
+            HERO_DOWN_STOP_MS,
+          );
+          this.impactAt(t, 3, null, 0, true, 'death', null, false, 0, 0, HERO_DOWN_KICK_PX);
+          if (j && u) {
+            const colour = (WRIGHT_PALETTE as Readonly<Record<string, string>>)[e.unit];
+            j.pop('down', heroDownWord(e.unit), u.x, u.y, headOf(u) + 0.4, t - this.clock, {
+              colour,
+            });
+          }
+          end = Math.max(end, t + HERO_DOWN_BEAT);
           break;
         }
         case 'eaten': {

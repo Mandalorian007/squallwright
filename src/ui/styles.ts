@@ -153,7 +153,26 @@ ${PP} .sw-turn__text { font-size: 14px; line-height: 20px; }
   min-height: 44px; padding: 6px 8px 6px 10px; border-left: 4px solid var(--sw-wright); width: 100%; }
 .sw-wcard[aria-pressed="true"] { border-color: var(--sw-lamp); border-left-color: var(--sw-wright);
   box-shadow: 0 0 0 1px var(--sw-lamp); }
-.sw-wcard[data-state="down"] { opacity: 0.5; }
+.sw-wcard[data-state="down"] { opacity: 0.5; filter: grayscale(1); }
+/* ally8: a hero going down. The card flashes red and shakes as they go, then greys out: a
+   moment, not a quiet fade at the turn's end. Reduced motion: no shake, the grey still comes. */
+.sw-wcard[data-downing] { animation: sw-downing 0.9s ease-out var(--sw-down-at, 0.5s) both; }
+@keyframes sw-downing {
+  0% { transform: translateX(-7px); box-shadow: inset 0 0 0 3px #ff4d3a; background-color: #5a1410; }
+  8% { transform: translateX(7px); }
+  16% { transform: translateX(-6px); }
+  24% { transform: translateX(5px); }
+  32% { transform: translateX(-3px); box-shadow: inset 0 0 0 3px #ff4d3a; background-color: #5a1410; }
+  40% { transform: none; filter: none; opacity: 1; }
+  100% { transform: none; filter: grayscale(1); opacity: 0.5; box-shadow: none; }
+}
+@keyframes sw-downing-calm {
+  0%, 30% { filter: none; opacity: 1; box-shadow: inset 0 0 0 3px #ff4d3a; }
+  100% { filter: grayscale(1); opacity: 0.5; box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-wcard[data-downing] { animation: sw-downing-calm 0.9s linear var(--sw-down-at, 0.5s) both; }
+}
 /* The next wright that can act (input3): the card's edge breathes in bone. Not a light: no glow,
    no new colour. */
 .sw-wcard[data-next] { animation: sw-next 1.8s ease-in-out infinite; }
@@ -231,6 +250,13 @@ ${PP} .sw-pip { width: 8px; height: 8px; }
 .sw-abtn[data-pending] { background: var(--sw-deep-sea); color: var(--sw-bone); }
 .sw-abtn[data-pending] .sw-abtn__text { color: var(--sw-whitewash); font-weight: 600; }
 .sw-abtn[data-pending] .sw-abtn__tip { color: ${MUTED}; font-weight: 400; }
+/* ally8: the aimed ability would drop one of your own heroes. The panel turns blood-red and its
+   line says who, in bold; Confirm turns red and says it under the word. */
+.sw-abtn[data-pending][data-danger] { background: #7a1410; box-shadow: inset 0 0 0 2px #ff6a5a; }
+.sw-abil .sw-abtn[data-pending][data-danger] .sw-abtn__text { color: #fff; font-weight: 900;
+  text-shadow: 0 1px 0 #2a0504, 0 0 3px #2a0504; }
+.sw-abil__confirm[data-danger] { background: #c62828; color: #fff; border-color: #2a0504; }
+.sw-abil__confirm[data-danger] .sw-abil__confirm-sub { font-weight: 800; color: #fff; }
 /* The other ability while one is armed: its name and one line (hud5: a bare "DRAFT" said
    nothing), what it does or what it needs. */
 .sw-abtn[data-aside] .sw-abtn__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

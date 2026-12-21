@@ -25,6 +25,8 @@ export interface PopOptions {
   size?: number;
   kill?: boolean;
   hit?: boolean;
+  /** ally8: the word's colour (a hero's own, for "HESPER DOWN"); the kind's colour if unset. */
+  colour?: string;
 }
 
 /** A damage number's font size by amount, CSS px (feel7 A4). */
@@ -32,7 +34,17 @@ export const DMG_PX = [30, 36, 44] as const;
 
 /** What a pop says. Each has its own size and colour. */
 export type PopKind =
-  'dmg' | 'hurt' | 'heal' | 'sunk' | 'combo' | 'saved' | 'bump' | 'shatter' | 'fell' | 'alarm';
+  | 'dmg'
+  | 'hurt'
+  | 'heal'
+  | 'sunk'
+  | 'combo'
+  | 'saved'
+  | 'bump'
+  | 'down'
+  | 'shatter'
+  | 'fell'
+  | 'alarm';
 
 /** Where a pop's anchor is on the screen: board tile coords plus a height in world units. */
 export type Project = (x: number, y: number, h: number, out: { px: number; py: number }) => boolean;
@@ -67,6 +79,7 @@ export const POP_LIFE: Readonly<Record<PopKind, number>> = {
   shatter: 1.2,
   fell: 1.1,
   alarm: 1.4,
+  down: 1.5,
 };
 
 /** Pops alive at once; past this the oldest is recycled. */
@@ -83,6 +96,7 @@ const FONT_PX: Readonly<Record<PopKind, number>> = {
   shatter: 46,
   fell: 46,
   alarm: 44,
+  down: 40,
 };
 /**
  * fx8: callouts (the slammed words) on screen at once. A third waits, in order, until one of
@@ -137,6 +151,20 @@ const CSS = `
 .sw-pop[data-k="saved"] > span { font-size: 40px; color: ${C.cream}; ${stroke(4)} }
 .sw-pop[data-k="shatter"] > span { font-size: 46px; color: ${C.ice}; ${stroke(4)} }
 .sw-pop[data-k="alarm"] > span { font-size: 44px; color: var(--sw-threat, ${C.threat}); ${stroke(4)} }
+.sw-pop[data-k="down"] > span { font-size: 40px; color: var(--sw-down, ${C.white}); text-transform: uppercase;
+  letter-spacing: 0.03em; ${stroke(5)} }
+/* fx8: callouts stand on a soft dark plate (darker, never brighter, so it adds no flash), so a
+   hero-coloured word (HESPER DOWN in blue) or ice cyan reads over sea, grass and glare alike. The
+   plate is a pseudo-element: the word's box (the layout's popBox) does not change. */
+.sw-pop[data-k="sunk"] > span, .sw-pop[data-k="fell"] > span, .sw-pop[data-k="combo"] > span,
+.sw-pop[data-k="saved"] > span, .sw-pop[data-k="shatter"] > span, .sw-pop[data-k="alarm"] > span,
+.sw-pop[data-k="down"] > span { position: relative; isolation: isolate; }
+.sw-pop[data-k="sunk"] > span::before, .sw-pop[data-k="fell"] > span::before,
+.sw-pop[data-k="combo"] > span::before, .sw-pop[data-k="saved"] > span::before,
+.sw-pop[data-k="shatter"] > span::before, .sw-pop[data-k="alarm"] > span::before,
+.sw-pop[data-k="down"] > span::before { content: ''; position: absolute; inset: -2px -12px -4px;
+  z-index: -1; border-radius: 16px; background: rgba(7, 16, 26, 0.62);
+  box-shadow: 0 0 14px 6px rgba(7, 16, 26, 0.42); -webkit-text-stroke: 0; }
 .sw-pop[data-s="1"] > span { font-size: ${DMG_PX[0]}px; }
 .sw-pop[data-s="2"] > span { font-size: ${DMG_PX[1]}px; }
 .sw-pop[data-s="3"] > span { font-size: ${DMG_PX[2]}px; ${stroke(4)} }
@@ -234,7 +262,7 @@ const RIBBON_CALM: Keyframe[] = [
   { opacity: 1, offset: 0.8 },
   { opacity: 0, offset: 1 },
 ];
-const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved', 'shatter', 'fell', 'alarm']);
+const SLAMS = new Set<PopKind>(['sunk', 'combo', 'saved', 'down', 'shatter', 'fell', 'alarm']);
 
 /** fx8: is this kind a callout (a slammed word, capped at MAX_CALLOUTS on screen)? */
 export function isCallout(kind: PopKind): boolean {
@@ -286,6 +314,7 @@ interface Pop {
   size: number;
   kill: boolean;
   hit: boolean;
+  colour: string;
   active: boolean;
   started: boolean;
   delay: number;
@@ -385,6 +414,7 @@ export class Floaters {
     p.size = opt?.size ? Math.min(3, Math.max(1, Math.round(opt.size))) : 0;
     p.kill = opt?.kill === true;
     p.hit = opt?.hit === true;
+    p.colour = opt?.colour ?? '';
     p.active = true;
     p.started = false;
     p.delay = delay;
@@ -638,6 +668,8 @@ export class Floaters {
     else delete p.el.dataset.s;
     if (p.kill) p.el.dataset.kill = '';
     else delete p.el.dataset.kill;
+    if (p.colour) p.el.style.setProperty('--sw-down', p.colour);
+    else p.el.style.removeProperty('--sw-down');
     p.text.textContent = p.word;
     const box = popBox(p.kind, p.word, p.size);
     p.bw = box.w;
@@ -687,6 +719,7 @@ export class Floaters {
       size: 0,
       kill: false,
       hit: false,
+      colour: '',
       active: false,
       started: false,
       delay: 0,

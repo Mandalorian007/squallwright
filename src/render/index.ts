@@ -28,7 +28,7 @@ import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
 import { Floaters } from './floaters';
-import { fitFrame, PITCH_MAX } from './frame';
+import { fitFrame, PITCH_MAX, SKIRT } from './frame';
 import { HealthPips } from './health';
 import { type ImpactTarget, impact } from './impact';
 import { DIR_X, DIR_Y } from './intents';
@@ -118,19 +118,30 @@ const DROWNED_BOX = { r: 0.42, h: 0.6 };
 /** Off the board, a tap this close (CSS px) to a tile centre still picks it. */
 const NEAREST_PX = 44;
 /**
- * Phone portrait's steepest pitch (tap4): the screen is tall and the width binds, so a steeper
- * view turns the spare height into taller tiles (47 × 33 px at 45°, 47 × 39 at 56°, 47 × 41.5
- * at 62°; D-030c; 56 × 49 with the crop below). Steeper than ~62° the wrights read as discs
- * from above.
+ * Phone portrait's steepest pitch. Tap4 had 68° to turn the tall screen's spare height into
+ * taller tiles, but from that high the wrights and the Drowned read as discs: a Drowned stood
+ * ~12 px tall at 390×844 (cold critic, frame8). 58° keeps a tile ~44 px tall at 390 with the
+ * crop below and stands every unit about 1.4× as tall per tile on screen (cos 58° / cos 68°).
  */
-const PORTRAIT_PITCH_MAX = (68 * Math.PI) / 180;
+const PORTRAIT_PITCH_MAX = (58 * Math.PI) / 180;
 /**
- * Rough5 (polish wave 5): phone portrait no longer crops. The board3 / frame4 crop let the 8×8
- * diamond's side tips run past the screen for 50-56 px tiles, which a cold player read as a
- * clipped board (critic4: tiles cut at x = 0 with 150 px of sky above). Every tile is on screen
- * now, in every orientation: the width binds the tile (about 47 px at 390, 43.5 at 360, 52 at
- * 430) and the pitch rises to turn the spare height into taller tiles. A pick never has to pan.
+ * Frame8: phone portrait crops again, a little. Rough5 fitted the whole 8×8 diamond into the
+ * width (47 px tiles at 390, 43.5 at 360) and the steep pitch filled the height; the units came
+ * out tiny and ~100 px of sky sat between the board and the bars. Now the side tips may run past
+ * the screen until a tile is PORTRAIT_TILE across, but each side corner tile keeps its centre
+ * PORTRAIT_CROP_KEEP px inside the screen (three quarters of it shows), so only those two tiles
+ * are ever cut. A one-finger drag pans as far as the overhang (taps stay taps, gestures.ts
+ * SLOP), and `frameUnits` / `follow` pan the action on screen. Board3 cut more (tips' centres
+ * on the edge, 56 px tiles), which critic4 read as a clipped board.
  */
+const PORTRAIT_TILE = 56;
+const PORTRAIT_CROP_KEEP = 12;
+/**
+ * Frame8: phone landscape keeps the island's whole cliff on screen (world units under the land,
+ * down to the column bottoms in the sea, terrain.ts BASE_Y): with a sliver of it the island ran
+ * off the screen's bottom.
+ */
+const LANDSCAPE_SKIRT = 1.3;
 /**
  * How much of a followed tile's half-width (and height) a pick keeps on screen: past 0.75, so
  * a followed corner tile is never "partly off" for the edge chevron (edge-hint.ts).
@@ -308,7 +319,7 @@ export function createRender(ctx: SwCtx): BoardView {
         fitBounds.y = safeRect.y;
         fitBounds.width = safeRect.width;
         fitBounds.height = Math.max(0, safeRect.height - (inset.bottom > 0 ? 0 : LAND_BOTTOM));
-        const fr = fitFrame(fitBounds, keep, space.w, space.h).rect;
+        const fr = fitFrame(fitBounds, keep, space.w, space.h, 4, LANDSCAPE_SKIRT).rect;
         snug.x = fr.x;
         snug.y = fr.y;
         snug.width = fr.width;
@@ -322,6 +333,8 @@ export function createRender(ctx: SwCtx): BoardView {
       cam.topBand = 0;
       cam.pitchMax = PITCH_MAX;
       cam.cropKeep = Number.NaN;
+      cam.skirt = LANDSCAPE_SKIRT;
+      cam.alignBottom = false;
       cam.fit(cw, ch, fitRect);
       budget(ff);
       return;
@@ -344,9 +357,13 @@ export function createRender(ctx: SwCtx): BoardView {
     // Only portrait floats them there: with rails they fill the HUD's own top band, off the board.
     const band = ff === 'phone-portrait' ? 6 + BANNER_H + 4 : 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
-    cam.pitchMax = ff === 'phone-portrait' ? PORTRAIT_PITCH_MAX : PITCH_MAX;
-    // Rough5: no crop; the whole board fits the free rect's width.
-    cam.cropKeep = Number.NaN;
+    const portrait = ff === 'phone-portrait';
+    cam.pitchMax = portrait ? PORTRAIT_PITCH_MAX : PITCH_MAX;
+    cam.cropKeep = portrait ? PORTRAIT_CROP_KEEP : Number.NaN;
+    cam.cropTile = PORTRAIT_TILE;
+    cam.skirt = SKIRT;
+    // The spare height goes over the board (storm sky), not between it and the bars below.
+    cam.alignBottom = portrait;
     cam.fit(cw, ch, fitRect);
     budget(ff);
   };

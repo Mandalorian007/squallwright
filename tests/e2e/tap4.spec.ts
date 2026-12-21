@@ -3,7 +3,7 @@
  *
  *   - tile size on the real 8×8 battle at the phone viewports, unselected and with a wright
  *     picked (printed for the log), with a floor per viewport across and down. Portrait's floor
- *     is the whole-board width's tap size in portrait (rough5: 43.5-52 px across);
+ *     is the portrait tap size (frame8: 48-56 px across, side tips cropped to their centres);
  *   - picked or not (D-030c: a pick never zooms; in portrait it may pan sideways to show her
  *     moves, board3), no unit, house or lit tile sits under a HUD element, and every lit tile is
  *     on screen;
@@ -116,13 +116,14 @@ const VIEWPORTS = [
   // off the bottom (critic5 #4), which cost under a pixel of tile width: 71.4 at 844×390 and
   // 79.7 at 932×430 (and about 0.3 px of height). The floors follow, under a px down; board5
   // keeps its own 71 floor.
-  { name: '844x390', width: 844, height: 390, minW: 71, minH: 36 },
-  { name: '667x375', width: 667, height: 375, minW: 56, minH: 38.5 },
-  { name: '932x430', width: 932, height: 430, minW: 79, minH: 39 },
-  // Portrait, rough5 (polish wave 5): the whole board fits the width, no crop (board5's floors).
-  { name: '390x844', width: 390, height: 844, minW: 47, minH: 43.5 },
-  { name: '360x780', width: 360, height: 780, minW: 43, minH: 40 },
-  { name: '430x932', width: 430, height: 932, minW: 52, minH: 48 },
+  // Frame8: landscape shows the island's whole cliff (64.1 at 844×390); portrait crops the side
+  // tips to their centres at a 58° pitch (board5's floors).
+  { name: '844x390', width: 844, height: 390, minW: 63.5, minH: 32 },
+  { name: '667x375', width: 667, height: 375, minW: 55.5, minH: 32.5 },
+  { name: '932x430', width: 932, height: 430, minW: 70.5, minH: 35.5 },
+  { name: '390x844', width: 390, height: 844, minW: 52, minH: 44 },
+  { name: '360x780', width: 360, height: 780, minW: 47.5, minH: 40.5 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 47 },
 ] as const;
 
 const wrenMoves = (page: Page): Promise<C[]> =>

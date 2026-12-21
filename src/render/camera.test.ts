@@ -151,6 +151,29 @@ describe('BoardCamera fit', () => {
     expect(cam.keepInView(p.px, 300, p.px + 10, 310, p.px, 300, 2)).toBe(false);
   });
 
+  it('frame8: a drag over the portrait crop stops with both side corner centres on screen', () => {
+    const free = { x: 0, y: 60, width: 390, height: 532 };
+    const cam = new BoardCamera(new BoardSpace());
+    cam.topBand = 76;
+    cam.pitchMax = (58 * Math.PI) / 180;
+    cam.cropKeep = 12;
+    cam.cropTile = 56;
+    cam.alignBottom = true;
+    cam.fit(390, 844, free);
+    expect(cam.tileSizePx().w).toBeGreaterThan(52);
+    const p = { px: 0, py: 0 };
+    for (const dx of [400, -800]) {
+      cam.panBy(dx, 0);
+      cam.settle();
+      cam.fit(390, 844, free);
+      cam.toScreen(-3.5, 0, 3.5, p);
+      const left = p.px;
+      cam.toScreen(3.5, 0, -3.5, p);
+      expect(Math.min(left, p.px)).toBeGreaterThanOrEqual(1.9);
+      expect(Math.max(left, p.px)).toBeLessThanOrEqual(388.1);
+    }
+  });
+
   it('shift moves a span inside a range, or keeps its anchor inside when too wide', () => {
     expect(shift(10, 20, 15, 0, 100)).toBe(0);
     expect(shift(-5, 20, 0, 0, 100)).toBe(5);
