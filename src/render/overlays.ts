@@ -8,6 +8,7 @@
  */
 import type { Mesh } from '@thunderclap-engine/engine/render';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
+import { downWord, heroDowns } from '../ui/outcome';
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
 import { GLOW, HEX, lin, lin3 } from './colors';
@@ -1644,6 +1645,23 @@ export class Overlays {
       b.ox = 0.46;
       b.oz = 0.46;
       b.below = true;
+    }
+    // ally8: a hero this action downs wears a red danger chip at its feet, skull and "FALLS!" or
+    // "DOWN!", read from the preview's own events (an ally can never die unwarned). First, so
+    // the layout places it before any house chip.
+    const downs = heroDowns(m.units, p.events);
+    for (let i = downs.length - 1; i >= 0; i--) {
+      const d = downs[i]!;
+      out.unshift({
+        kind: 'down',
+        x: d.x,
+        y: d.y,
+        text: downWord(d),
+        lift: 0,
+        ox: 0.46,
+        oz: 0.46,
+        below: true,
+      });
     }
     this.outcomes = out;
   }
