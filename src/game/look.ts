@@ -14,6 +14,7 @@
  * default is pixel-identical. To make a look the default, fold its values into those constants
  * (or set DEFAULT_LOOK below and drop the null paths).
  */
+import { HUD_VARS } from './hud-tokens';
 
 export type LookId = 'a' | 'b' | 'c';
 
@@ -167,13 +168,8 @@ const STORMLIT: Look = {
     linear-gradient(to bottom, rgba(10, 20, 29, 0.88) 0%, rgba(29, 52, 64, 0.5) 45%, rgba(29, 52, 64, 0) 72%),
     linear-gradient(to top, rgba(8, 19, 22, 0.5), rgba(8, 19, 22, 0) 14%)`,
   ],
-  css: `
-  --sc-panel: #16262b; --sc-panel-hi: #24393f; --sc-panel-lo: #101c20; --sc-line: #060f12;
-  --sc-gold: #f7b538; --sc-gold-hi: #ffd47a; --sc-gold-lo: #a86d12;
-  --sc-threat: #ff5233; --sc-threat-lo: #a8301c; --sc-heal: #45d68e; --sc-friend: #4bb3ff;
-  --sc-text: #f6f1e4; --sc-soft: #b7cccb; --sc-cream: #f3ead2;
-  --sc-wren: #ffd23f; --sc-osric: #3ee6a8; --sc-hesper: #62c2ff;
-`,
+  // hud7: Stormlit's HUD is the default skin now (game/hud-tokens.ts, the one token file).
+  css: HUD_VARS,
 };
 
 /* ── b) Painted squall ───────────────────────────────────────────────────────────────────────── */
@@ -363,21 +359,8 @@ const SUNBREAK: Look = {
 
 /** Panel restyles that go beyond tokens, per look (appended after the tokens rule). */
 const RESTYLE: Record<LookId, string> = {
-  // Storm glass: translucent slate with a cool hairline and one warm accent (the gold).
-  a: `
-body .sw-run { background: linear-gradient(180deg, #152731 0%, #22404a 50%, #2f5560 100%); }
-body .sw-run__detail, body .sw-run__pick, body .sw-run__card, body .sw-run__chip {
-  background: linear-gradient(180deg, rgba(40, 62, 68, 0.95) 0%, rgba(20, 36, 41, 0.95) 60%); border-color: #060f12; }
-.sw-card { background: linear-gradient(180deg, rgba(40, 62, 68, 0.94) 0%, rgba(20, 36, 41, 0.94) 60%, rgba(16, 28, 32, 0.95) 100%);
-  border-color: var(--sc-line); box-shadow: inset 0 0 0 1px rgba(150, 200, 200, 0.16), inset 0 2px 0 rgba(200, 235, 230, 0.12), 0 3px 0 rgba(0, 0, 0, 0.5); }
-.sw-hb { background: linear-gradient(180deg, #2a4248 0%, #1b2d32 100%);
-  box-shadow: inset 0 0 0 1px rgba(150, 200, 200, 0.16), inset 0 2px 0 rgba(200, 235, 230, 0.14), 0 4px 0 var(--sc-line); }
-.sw-hud .sw-hb:disabled { color: rgba(183, 204, 203, 0.5); }
-.sw-hb.sw-hb--primary, .sw-btn { background: linear-gradient(180deg, #ffd47a 0%, #f7b538 55%, #e89a22 100%); }
-.sw-title__rule { background: #f7b538 !important; }
-.sw-title__name { -webkit-text-stroke-color: #060f12 !important; text-shadow: 0 6px 0 #060f12, 0 0 28px rgba(255, 179, 71, 0.35) !important; }
-.sw-title__ask, .sw-title .sw-disc-entry { background: #16262b !important; }
-`,
+  // Storm glass is the default HUD skin now (hud7, game/hud-tokens.ts): nothing to restyle.
+  a: ``,
   // Parchment and ink: cream panels, ink outlines and words, an amber primary.
   b: `
 body .sw-run { background: linear-gradient(180deg, #2d2554 0%, #6d4f86 50%, #d99a72 100%); }

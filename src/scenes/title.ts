@@ -105,25 +105,28 @@ function ensureStyle(doc: Document) {
 }
 
 /**
- * Storm Carnival (D-032): a bright twilight over the art, a chunky outlined name, one big gold
- * Play. Kept after the title's own rules so it wins.
+ * The title in the casual skin (D-032 layout, wave 7 "Stormlit" colour): a chunky bone name lit
+ * by the lantern, one big lantern-gold Start, glass for the rest. Kept after the title's own
+ * rules so it wins.
  */
 const CARNIVAL_TITLE = `
-.sw-title__name { color: #fff; font-size: clamp(48px, min(17vmin, 12.5vw), 184px); letter-spacing: 0.01em;
-  -webkit-text-stroke: 8px #141a2e; paint-order: stroke fill;
-  text-shadow: 0 6px 0 #141a2e, 0 10px 24px rgba(20, 26, 46, 0.55); }
-.sw-title__rule { height: 6px; border-radius: 3px; background: #ffc83d; box-shadow: 0 3px 0 #141a2e; }
-.sw-title__tag { color: #fff; font-weight: 600; text-shadow: 0 2px 0 #141a2e, 0 0 12px rgba(20, 26, 46, 0.8);
+.sw-title__name { color: var(--sc-text); font-size: clamp(48px, min(17vmin, 12.5vw), 184px); letter-spacing: 0.01em;
+  -webkit-text-stroke: 8px var(--sc-line); paint-order: stroke fill;
+  text-shadow: 0 6px 0 var(--sc-line), 0 0 28px rgba(255, 179, 71, 0.35), 0 10px 24px rgba(6, 15, 18, 0.55); }
+.sw-title__rule { height: 6px; border-radius: 3px; background: var(--sc-gold);
+  box-shadow: 0 3px 0 var(--sc-line), 0 0 14px rgba(255, 170, 60, 0.45); }
+.sw-title__tag { color: var(--sc-text); font-weight: 600; text-shadow: 0 2px 0 var(--sc-line), 0 0 12px rgba(6, 15, 18, 0.8);
   font-size: clamp(16px, 2.6vmin, 22px); }
 .sw-title__actions { gap: 14px; }
 .sw-title__actions > .sw-btn:first-child { min-height: 72px; font-size: clamp(30px, 5vmin, 40px); }
-.sw-btn.sw-title__daily--done { color: #c9d4f2; border-style: solid; }
-.sw-title__tick { color: #4fd18b; }
-.sw-title__ask { background: #1f2a44; border: 3px solid #141a2e; border-radius: 14px; }
-.sw-title__ask p { color: #fff; }
-.sw-title .sw-disc-entry { background: #1f2a44; border-radius: 14px; }
-.sw-title__link { color: #fff; font-size: 15px; text-shadow: 0 1px 0 #141a2e, 0 0 6px #141a2e; }
-.sw-title__version { color: #c9d4f2; text-shadow: 0 1px 0 #141a2e; }
+.sw-btn.sw-title__daily--done { color: var(--sc-soft); border-style: solid; }
+.sw-title__tick { color: var(--sc-heal); }
+.sw-title__ask { background: var(--sc-glass-solid); border: 3px solid var(--sc-line); border-radius: 14px;
+  box-shadow: var(--sc-glass-shadow); }
+.sw-title__ask p { color: var(--sc-text); }
+.sw-title .sw-disc-entry { background: var(--sc-glass); border-radius: 14px; }
+.sw-title__link { color: var(--sc-text); font-size: 15px; text-shadow: 0 1px 0 var(--sc-line), 0 0 6px var(--sc-line); }
+.sw-title__version { color: var(--sc-soft); text-shadow: 0 1px 0 var(--sc-line); }
 @media (orientation: landscape) and (max-height: 500px) {
   .sw-title__actions > .sw-btn:first-child { min-height: 56px; font-size: 28px; }
   .sw-title__name { -webkit-text-stroke-width: 6px; }
@@ -146,14 +149,15 @@ const CARNIVAL_TITLE = `
   .sw-title__actions { width: min(100%, 380px, calc(100% - 208px)); }
   .sw-title .sw-disc-entry__why { white-space: normal; font-size: 12px; }
 }
-/* uxa11y #24: "Link Discord" is a real choice, so it looks like one: white words on a solid,
-   friendly button, quieter than Start but never greyed out. */
-.sw-title .sw-disc-entry:not([data-linked]) { color: #fff; border: 3px solid #141a2e;
-  background: linear-gradient(180deg, #5865f2, #4752c4); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), 0 4px 0 #141a2e; }
-.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__name { color: #fff; text-shadow: 0 2px 0 #141a2e;
+/* uxa11y #24: "Link Discord" is a real choice, so it looks like one: bone words on solid glass with
+   Discord's violet as its rim, quieter than Start but never greyed out. */
+.sw-title .sw-disc-entry:not([data-linked]) { color: var(--sc-text); border: 3px solid var(--sc-line);
+  background: linear-gradient(180deg, rgba(56, 62, 104, 0.96), rgba(30, 36, 60, 0.96));
+  box-shadow: inset 0 0 0 2px rgba(124, 136, 255, 0.55), inset 0 1px 0 rgba(225, 230, 255, 0.25), 0 4px 0 rgba(2, 8, 10, 0.75); }
+.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__name { color: var(--sc-text); text-shadow: 0 2px 0 var(--sc-line);
   white-space: nowrap; flex: none; }
-.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__why { color: #eef0ff; }
-.sw-title .sw-disc-entry[data-linked] .sw-disc-entry__name { color: #dfe6fb; }
+.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__why { color: #d9dcf6; }
+.sw-title .sw-disc-entry[data-linked] .sw-disc-entry__name { color: var(--sc-soft); }
 `;
 
 export interface TitleOptions {
