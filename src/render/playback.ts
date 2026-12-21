@@ -10,18 +10,40 @@ import { sting } from '../audio/stings';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
 import { HEX, lin3 } from './colors';
 import type { Floaters } from './floaters';
+import { type HitSpec, hitStopMs, Impact, type ImpactColour, MAX_HOLD } from './impact';
 import type { BoardQuery } from './intents';
 import { intentTiles } from './intents';
 import { SEA_Y } from './layout';
 import { type BoardModel, copyUnit, newUnitView, type TileView, type UnitView } from './model';
 
+const TIMING_BUMP = 0.2;
+
 /**
- * Juice (D-032): the hit-stop on a kill, seconds. The playback clock holds this long when a
- * Drowned starts to die, so the blow lands; the group's length grows by the same.
+ * The shortest hit-stop, seconds (impact7: every damaging hit, bump and shatter stops the clock,
+ * scaled by `hitStopMs`; a group's stops sum to at most `MAX_HOLD`). The board and fx clocks
+ * hold together (impact.ts); the group's length grows by the same.
  */
-export const HIT_STOP = 0.06;
-/** The most hit-stops one group adds (a chain that kills five doesn't stall). */
-const MAX_STOPS = 3;
+export const HIT_STOP = 0.05;
+/** The most impacts one group schedules (a chain that hits eight doesn't stall). */
+const MAX_PENDING = 12;
+/** Lightning lands this long after its beat opens (the stroke grows ~80 ms): the stop waits. */
+const STRIKE_LAND = 0.06;
+/** A bump's lurch meets its wall this far into the bump (its sine peak). */
+const BUMP_CONTACT = TIMING_BUMP / 2;
+/** Knockback (feel7 A5): ease-out-back overshoot and the landing's micro-stop, ms. */
+const BACK = 1.25;
+const LAND_STOP = 40;
+
+/** A scheduled impact: when (playback clock), the blow, and how loud. */
+interface Pending {
+  t: number;
+  spec: HitSpec;
+  colour: ImpactColour | null;
+  /** 0 full hit; 1 flash + squash only (+ the kill's 30 ms); 2 a bare stop of `ms`. */
+  mode: 0 | 1 | 2;
+  ms: number;
+  dir: { x: number; y: number };
+}
 /** The selection hop: height (tiles) and length (s). */
 const HOP_H = 0.28;
 const HOP_T = 0.26;
@@ -49,8 +71,8 @@ export const JUICE_WORDS = {
 /** Default timings (architecture §4), seconds. */
 export const TIMING = {
   movePerTile: 0.12,
-  pushPerTile: 0.15,
-  bump: 0.2,
+  pushPerTile: 0.17,
+  bump: TIMING_BUMP,
   damage: 0.3,
   death: 0.4,
   houseHit: 0.5,
@@ -82,6 +104,11 @@ const TIDE = lin3(HEX.tide, 2.5);
 const SIGNAL = lin3(HEX.signal);
 
 const ease = (t: number) => t * t * (3 - 2 * t);
+/** Ease-out-back: slides a little past and settles (knockback weight). */
+const easeBack = (t: number) => {
+  const u = t - 1;
+  return 1 + (BACK + 1) * u * u * u + BACK * u * u;
+};
 
 export class Playback {
   private anims: Anim[] = [];
@@ -90,14 +117,24 @@ export class Playback {
   private readonly busyUntil = new Map<UnitId, number>();
   /** Juice: where floating numbers and callouts go (null: none). */
   juice: Floaters | null = null;
-  /** Reduced motion: no hop, bob, hit-stop or shake (numbers and words stay). */
-  reduced = false;
+  /** Reduced motion: no hop, bob, hit-stop or kick (numbers, words and tints stay). */
+  get reduced(): boolean {
+    return this._reduced;
+  }
+  set reduced(on: boolean) {
+    this._reduced = on;
+    this.impact.reduced = on;
+  }
   /** The tiles under the intents (for SAVED!); set by the view. */
   board: BoardQuery | null = null;
-  /** Clock times at which a hit-stop starts (sorted, few). */
-  private readonly stops: number[] = [];
-  /** Hit-stop time left to hold, seconds. */
-  private hold = 0;
+  /** Impacts scheduled in this group, sorted by time (a fixed pool). */
+  private readonly pending: Pending[] = [];
+  private npending = 0;
+  /** Where the blows of this beat come from (a caster, an attacker, a chain's source). */
+  private srcX = 0;
+  private srcY = 0;
+  private hasSrc = false;
+  private _reduced = false;
   /** Kills since the last player or Drowned action began (COMBO!). */
   private actionKills = 0;
   /** Houses a Drowned aimed at when the player's turn began, as x + y * 64. */
@@ -113,7 +150,15 @@ export class Playback {
     if (this.model.tile(x, y)?.kind === 'house') this.aimed.add(x + y * 64);
   };
 
-  constructor(private readonly model: BoardModel) {}
+  constructor(
+    private readonly model: BoardModel,
+    /** The impact core this board's blows go through (render passes the live singleton). */
+    readonly impact: Impact = new Impact(),
+  ) {
+    for (let i = 0; i < MAX_PENDING; i++) {
+      this.pending.push({ t: 0, spec: {}, colour: null, mode: 0, ms: 0, dir: { x: 0, y: 0 } });
+    }
+  }
 
   /** The picked wright hops (squash-free, a small jump). */
   hop(id: UnitId | null): void {
@@ -173,12 +218,85 @@ export class Playback {
     this.struck.clear();
   }
 
-  /** Schedule a hit-stop at clock time `t` (a kill landing). */
-  private stopAt(t: number): void {
-    if (this.reduced || this.stops.length >= MAX_STOPS) return;
-    let i = this.stops.length;
-    while (i > 0 && this.stops[i - 1]! > t) i--;
-    this.stops.splice(i, 0, t);
+  /**
+   * Schedule an impact at clock time `t`. Returns the stop it will hold, seconds (0 under
+   * reduced motion), for the group's length.
+   */
+  private impactAt(
+    t: number,
+    mode: 0 | 1 | 2,
+    unit: UnitView | null,
+    dmg: number,
+    kill: boolean,
+    kind: HitSpec['kind'],
+    colour: ImpactColour | null,
+    chained: boolean,
+    tx: number,
+    ty: number,
+    ms = 0,
+  ): number {
+    if (this.npending >= MAX_PENDING) return 0;
+    let i = this.npending++;
+    // Insert sorted (the pool's entries are moved, never made).
+    const slot = this.pending[i]!;
+    while (i > 0 && this.pending[i - 1]!.t > t) {
+      this.pending[i] = this.pending[i - 1]!;
+      i--;
+    }
+    this.pending[i] = slot;
+    slot.t = t;
+    slot.mode = mode;
+    slot.ms = ms;
+    slot.colour = colour;
+    const s = slot.spec;
+    s.unit = unit ? unit.id : null;
+    s.dmg = dmg;
+    s.kill = kill;
+    s.boss = unit ? unit.size > 1 : false;
+    s.hero = unit ? unit.side === 'wright' : false;
+    s.kind = kind;
+    s.chained = chained;
+    s.colour = colour ?? undefined;
+    if (this.hasSrc && (tx !== this.srcX || ty !== this.srcY)) {
+      slot.dir.x = tx - this.srcX;
+      slot.dir.y = ty - this.srcY;
+      s.dir = slot.dir;
+    } else s.dir = null;
+    if (this.reduced) return 0;
+    if (mode === 2) return ms / 1000;
+    if (mode === 1) return kill ? 0.03 : 0;
+    return hitStopMs(s) / 1000;
+  }
+
+  /** Drop a unit's scheduled landing stop (a slide's earlier step): the stop it held, s. */
+  private dropLanding(id: UnitId): number {
+    for (let i = 0; i < this.npending; i++) {
+      const p = this.pending[i]!;
+      if (p.mode !== 2 || p.spec.unit !== id) continue;
+      for (let k = i + 1; k < this.npending; k++) this.pending[k - 1] = this.pending[k]!;
+      this.pending[--this.npending] = p;
+      return this.reduced ? 0 : p.ms / 1000;
+    }
+    return 0;
+  }
+
+  /** Fire an impact whose time came. */
+  private fire(p: Pending): void {
+    const im = this.impact;
+    const s = p.spec;
+    if (p.mode === 2) {
+      im.stop(p.ms);
+      return;
+    }
+    if (p.mode === 1) {
+      if (s.unit) {
+        im.flash(s.unit, p.colour ?? (s.hero ? 'hurt' : 'white'));
+        im.squash(s.unit);
+      }
+      if (s.kill) im.stop(30);
+      return;
+    }
+    im.hit(s);
   }
 
   get busy(): boolean {
@@ -188,8 +306,8 @@ export class Playback {
   cancel(): void {
     this.anims.length = 0;
     this.busyUntil.clear();
-    this.stops.length = 0;
-    this.hold = 0;
+    this.npending = 0;
+    this.impact.reset();
   }
 
   private add(
@@ -232,6 +350,12 @@ export class Playback {
     const m = this.model;
     const j = this.juice;
     let hold = 0;
+    this.hasSrc = false;
+    // A beat with a chain in it is a later depth: its bolts get the short stop.
+    let chained = false;
+    for (const e of events) {
+      if (e.type === 'chain' && e.depth > 0) chained = true;
+    }
     const at = (e: Anim) => {
       end = Math.max(end, e.start + e.dur);
       if (e.unit) this.busyUntil.set(e.unit.id, e.start + e.dur);
@@ -274,6 +398,21 @@ export class Playback {
           a.bx = e.to.x;
           a.by = e.to.y;
           at(a);
+          // The landing: a 40 ms micro-stop as the shove settles (feel7 A5); a slide lands once.
+          hold -= this.dropLanding(u.id);
+          hold += this.impactAt(
+            a.start + a.dur * 0.55,
+            2,
+            u,
+            0,
+            false,
+            'hit',
+            null,
+            false,
+            0,
+            0,
+            LAND_STOP,
+          );
           break;
         }
         case 'bump': {
@@ -285,6 +424,26 @@ export class Playback {
           a.bx = e.into.at.x;
           a.by = e.into.at.y;
           at(a);
+          {
+            const dx = a.bx - a.ax;
+            const dy = a.by - a.ay;
+            // The kick runs along the shove: the source sits one step behind the bumper.
+            this.srcX = a.ax - dx;
+            this.srcY = a.ay - dy;
+            this.hasSrc = true;
+            hold += this.impactAt(
+              a.start + BUMP_CONTACT,
+              0,
+              null,
+              0,
+              false,
+              'bump',
+              null,
+              false,
+              a.ax,
+              a.ay,
+            );
+          }
           j?.pop(
             'bump',
             JUICE_WORDS.bump,
@@ -306,11 +465,40 @@ export class Playback {
           const a = this.add('hit', this.slot(u.id), TIMING.damage, u);
           a.ax = e.hpAfter;
           at(a);
+          const kill = e.hpAfter <= 0;
+          // When the blow lands: lightning once its stroke reaches the ground, a bump at contact.
+          let land = a.start;
+          if (e.source === 'bolt' || e.source === 'squall' || e.source === 'engine') {
+            land += chained ? 0 : STRIKE_LAND;
+          } else if (e.source === 'bump') land += BUMP_CONTACT;
+          if (e.amount > 0) {
+            const shatter = e.mods.includes('shatter');
+            const colour: ImpactColour | null =
+              u.side === 'wright' ? 'hurt' : e.source === 'rime' || shatter ? 'rime' : null;
+            const lightning = e.source === 'bolt' || e.source === 'squall' || e.source === 'engine';
+            if (lightning && !chained) this.hasSrc = false;
+            hold += this.impactAt(
+              land,
+              e.source === 'bump' ? 1 : 0,
+              u,
+              e.amount,
+              kill,
+              shatter ? 'shatter' : 'hit',
+              colour,
+              chained && lightning,
+              e.at.x,
+              e.at.y,
+            );
+          }
           if (j && e.amount > 0) {
             const cx = u.x + (u.size - 1) / 2;
             const cy = u.y + (u.size - 1) / 2;
-            const dt0 = a.start - this.clock;
-            j.pop(u.side === 'wright' ? 'hurt' : 'dmg', `-${e.amount}`, cx, cy, headOf(u), dt0);
+            const dt0 = land - this.clock;
+            j.pop(u.side === 'wright' ? 'hurt' : 'dmg', `-${e.amount}`, cx, cy, headOf(u), dt0, {
+              size: e.amount >= 3 ? 3 : e.amount === 2 ? 2 : 1,
+              kill: kill && u.side !== 'wright',
+              hit: !this.reduced,
+            });
             // A Drowned hitting a Drowned: the player turned their claws on each other.
             if (u.side === 'drowned' && e.source === 'attack')
               j.pop('combo', JUICE_WORDS.combo, cx, cy, headOf(u) + 0.5, dt0 + 0.1);
@@ -324,13 +512,15 @@ export class Playback {
           at(a);
           if (e.side === 'drowned') {
             this.actionKills++;
-            this.stopAt(a.start);
-            if (!this.reduced && hold < HIT_STOP * MAX_STOPS) hold += HIT_STOP;
+            // A boss going down: its own big kick and stop (feel7 A1/A3).
+            if (u.size > 1) {
+              hold += this.impactAt(a.start, 0, u, 0, true, 'death', null, false, e.at.x, e.at.y);
+            }
             if (j) {
               const cx = e.at.x + (u.size - 1) / 2;
               const cy = e.at.y + (u.size - 1) / 2;
               const dt0 = a.start - this.clock;
-              j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.3, dt0);
+              j.pop('sunk', JUICE_WORDS.sunk, cx, cy, headOf(u) + 0.15, dt0);
               if (this.actionKills >= 2) {
                 const word =
                   this.actionKills === 2 ? JUICE_WORDS.combo : `COMBO ×${this.actionKills}`;
@@ -383,6 +573,10 @@ export class Playback {
           const u = m.byId.get(e.unit);
           if (!u) break;
           u.frozen = e.type === 'freeze';
+          // Ice forming: a rime flash on the unit (the bite's own damage brings the stop).
+          if (e.type === 'freeze') {
+            hold += this.impactAt(this.slot(u.id), 1, u, 0, false, 'hit', 'rime', false, 0, 0);
+          }
           const t = m.tile(e.at.x, e.at.y);
           const a = t
             ? this.flash(t, RIME, this.slot(u.id), TIMING.freeze, 0.8)
@@ -408,6 +602,7 @@ export class Playback {
           this.struck.add(e.at.x + e.at.y * 64);
           const a = this.add('shake', this.clock, TIMING.houseHit, null, t);
           at(a);
+          hold += this.impactAt(a.start, 0, null, 1, false, 'house', null, false, e.at.x, e.at.y);
           break;
         }
         case 'intent': {
@@ -449,8 +644,20 @@ export class Playback {
           m.spawns = [];
           break;
         case 'cast':
-        case 'attack':
+        case 'attack': {
           this.actionKills = 0;
+          const u = m.byId.get(e.unit);
+          if (u) {
+            this.srcX = Math.round(u.x);
+            this.srcY = Math.round(u.y);
+            this.hasSrc = true;
+          }
+          break;
+        }
+        case 'chain':
+          this.srcX = e.from.x;
+          this.srcY = e.from.y;
+          this.hasSrc = true;
           break;
         case 'surface': {
           const s = findUnit(state, e.unit);
@@ -488,7 +695,7 @@ export class Playback {
           break;
       }
     }
-    return Math.max(0, end - this.clock) + hold;
+    return Math.max(0, end - this.clock) + Math.min(MAX_HOLD, hold);
   }
 
   private flash(t: TileView, c: ArrayLike<number>, start: number, dur: number, k: number): Anim {
@@ -500,25 +707,24 @@ export class Playback {
 
   update(dt: number): void {
     this.idle(dt);
-    // Hit-stop: when the clock reaches a kill, it holds a beat before the death plays on.
-    if (this.hold > 0) {
-      const h = Math.min(this.hold, dt);
-      this.hold -= h;
-      dt -= h;
-      if (dt <= 0) return;
+    // Hit-stop (impact.ts): a held clock first; then each impact whose time comes in this frame
+    // fires, and the rest of the frame goes into the stop it starts.
+    const im = this.impact;
+    let adv = im.consume(dt);
+    let moved = 0;
+    while (this.npending > 0 && this.pending[0]!.t <= this.clock + moved + adv) {
+      const p = this.pending[0]!;
+      const pre = Math.max(0, Math.min(adv, p.t - (this.clock + moved)));
+      moved += pre;
+      adv -= pre;
+      // Shift the pool down (the fired entry goes to the end, for reuse).
+      for (let i = 1; i < this.npending; i++) this.pending[i - 1] = this.pending[i]!;
+      this.pending[--this.npending] = p;
+      this.fire(p);
+      adv = im.consume(adv);
     }
-    if (this.stops.length > 0 && this.stops[0]! <= this.clock + dt) {
-      const t = Math.max(this.clock, this.stops.shift()!);
-      const pre = t - this.clock;
-      this.hold = HIT_STOP;
-      this.juice?.shake(true);
-      const rest = dt - pre;
-      dt = pre;
-      // The part of this frame past the stop goes into the hold.
-      const h = Math.min(this.hold, rest);
-      this.hold -= h;
-      dt += rest - h;
-    }
+    dt = moved + adv;
+    if (dt <= 0) return;
     this.clock += dt;
     const now = this.clock;
     let w = 0;
@@ -585,7 +791,7 @@ export class Playback {
       }
       case 'step': {
         if (!u) break;
-        const k = ease(f);
+        const k = this.reduced ? f : easeBack(f);
         u.x = a.ax + (a.bx - a.ax) * k;
         u.y = a.ay + (a.by - a.ay) * k;
         break;
