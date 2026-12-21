@@ -53,7 +53,7 @@ export const XRAY_VERTEX_FLOATS = 4;
 /** How far the rim grows past the model, in CSS px. */
 const RIM_PX = 2;
 /** How far the Drowned's keyline grows past the model, in CSS px (readable1). */
-const KEYLINE_PX = 1.5;
+const KEYLINE_PX = 2;
 /** How far a boss's keyline grows past the model, in CSS px (boss5): bold enough to name it. */
 export const BOSSLINE_PX = 3;
 
@@ -67,8 +67,12 @@ export const BOSSLINE_PX = 3;
  */
 export type XrayMode = 'xray' | 'keyline' | 'boss';
 
-/** The keyline's tone: bone pulled toward the outline, so it reads as an edge, not a glow. */
-export const KEYLINE_HEX = '#8f8a76';
+/**
+ * The keyline's tone: a cool storm-light rim (board8: the dim bone edge vanished on the wet
+ * green, the Drowned read as dark brown blobs). Pale and grey enough to read as an edge, not a
+ * glow, and clear of the threat orange, the hero colours and the target gold.
+ */
+export const KEYLINE_HEX = '#93c4c6';
 /** The boss keyline's tone: the boss violet (`UNIT_HEX.boss`), shared with its ground ring. */
 export const BOSSLINE_HEX = UNIT_HEX.boss;
 
