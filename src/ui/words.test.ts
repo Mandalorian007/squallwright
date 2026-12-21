@@ -81,8 +81,12 @@ describe('words from content', () => {
 
 describe('the Almanac in words', () => {
   it('labels bands 1-based', () => {
-    expect(bandLabel(card({ bands: [3] }))).toBe('On stripes');
-    expect(bandLabel(card({ axis: 'col', bands: [1, 4] }))).toBe('On stripes');
+    // intro9: the words name the mark the board draws (ripples, arrows, snowflakes), no stripes.
+    expect(bandLabel(card({ kind: 'rain', bands: [3] }))).toBe('On tiles with puddles');
+    expect(bandLabel(card({ kind: 'gust', axis: 'col', bands: [1, 4] }))).toBe(
+      'On tiles with arrows',
+    );
+    expect(bandLabel(card({ kind: 'frost', bands: [2] }))).toBe('On tiles with snowflakes');
     expect(
       bandLabel(card({ kind: 'squall', axis: null, bands: [], marks: [{ x: 1, y: 1 }] })),
     ).toBe('1 marked tile');
@@ -124,12 +128,14 @@ describe('the Almanac in words', () => {
     expect(almanacBand(card({ kind: 'fog', axis: null, bands: [], hide: 0, wide: true }))).toBe(
       'Nothing to hide',
     );
-    expect(almanacBand(card({ wide: true, bands: [3, 4] }))).toBe('On wide stripes');
+    expect(almanacBand(card({ wide: true, bands: [3, 4] }))).toMatch(
+      /^On tiles with \w+ \(wide\)$/,
+    );
   });
 
   it('says what a gust does and which way', () => {
     expect(weatherEffect(card({ kind: 'gust', dir: 'E' }))).toBe(
-      'Everything on the stripes slides 1 tile down-right. Heavy ones hold.',
+      'Everything on the arrows slides 1 tile down-right. Heavy ones hold.',
     );
   });
 });
@@ -349,7 +355,7 @@ describe('a gust on ice says the real distance (qa 7)', () => {
     expect(gustNow(b, fc.events)).toBe('Wren slides 3 on ice.');
     expect(weatherShort(b.almanac.current!, b, fc.events)).toBe('Wren slides 3 on ice.');
     expect(weatherEffect(b.almanac.current!, b, fc.events)).toBe(
-      'Everything on the stripes slides 1 tile down-right, further on ice. Heavy ones hold. This turn: Wren slides 3 on ice.',
+      'Everything on the arrows slides 1 tile down-right, further on ice. Heavy ones hold. This turn: Wren slides 3 on ice.',
     );
     // And that is where the rules put her.
     const done = rules.applyAction(s, { type: 'endTurn' }).state.battle!;

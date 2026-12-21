@@ -182,11 +182,22 @@ const C = {
    * one level, so it reads as "the weather falls here" and never as geometry, a threat or a
    * target. The wash: one alpha for every weather; the hue says which.
    */
-  rainWash: matte('#6fb6cf', 0.13, 0.5),
+  /**
+   * intro9 (critic8 P2: rain's marks were hard to find on the Gale Cliffs, among the sky's own
+   * splash rings): a deeper puddle blue and a rim, so the wet tiles read as a set at a glance.
+   */
+  rainWash: matte('#3f8fd8', 0.34, 0.58),
+  rainRim: matte('#bfe6ff', 0.5, 0.68),
   galeWash: matte(HEX.gale, 0.13, 0.42),
-  frostWash: matte(HEX.rime, 0.13, 0.5),
+  /**
+   * intro9 (critic8 P2: frost "looks like a flat white road"): rime at 0.13 over grass went a
+   * dull grey-tan. A deeper, more saturated ice cyan reads as frozen on grass and on water.
+   */
+  frostWash: matte('#38b6ec', 0.42, 0.62),
+  /** intro9: the frost tile's pale rim, a pane of ice. */
+  frostRim: matte('#d8f6ff', 0.55, 0.7),
   /** The signs over the wash: ripples, wind streaks and arrows, flakes. One alpha, matte. */
-  rainSign: matte('#a9dcec', 0.75, 0.62),
+  rainSign: matte('#bfe9f7', 0.9, 0.72),
   galeSign: matte(HEX.gale, 0.75, 0.62),
   frostSign: matte(HEX.rime, 0.75, 0.66),
   drops: lin(HEX.whitewash, 0.5),
@@ -696,6 +707,7 @@ export class Overlays {
         const wz = this.space.wz(y);
         const top = this.markTop(x, y) + ABOVE;
         if (kind === 'rain') {
+          this.flat(d, 'frame', x, y, C.rainRim, 0, 0.8, 0.003);
           // Two small ripples spread and fade at different spots on the wet tile, never
           // concentric (concentric rings are the threat's target glyph); drops fall over it.
           const k = (fall + i * 0.37) % 1;
@@ -752,6 +764,8 @@ export class Overlays {
             );
           }
         } else if (kind === 'frost') {
+          // intro9: a pale rim makes each tile a pane of ice, and the flake says frost.
+          this.flat(d, 'frame', x, y, C.frostRim, 0, 0.8, 0.003);
           if (!occupied) this.flat(d, 'flake', x, y, sign, 0, 0.62, 0.008, YAW);
         } else if (dir) {
           // Two soft streaks either side of the tile's middle and an arrow down it, sliding with

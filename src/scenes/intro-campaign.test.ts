@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 
 // Intro cards over the real campaign (teach5, harden5 #2): every Drowned, boss and weather gets
-// its card the first time it is on the board or active, at most PER_TURN cards a player turn (back
-// to back), the most urgent first, never a turn with no card while one is due, and the weather on
+// its card the first time it is on the board or active, at most PER_TURN kinds a player turn (on one
+// card since intro9), the most urgent first, never a turn with no card while one is due, and the weather on
 // the chip at the start of a turn is taught that turn (final5, critic5 #1: the Squall card never
 // showed, the Rain card came a turn after the rain).
 
@@ -61,18 +61,24 @@ function campaign(maps: string[], seed: string) {
     let turn = -1;
     const look = () => {
       intros.check(s);
-      // A card, and the one its "Got it" opens right behind it on the same turn.
+      // A card (intro9: kinds due together share it, a section each), never a second one behind.
       for (let el = card(); el; el = card()) {
-        const kind = el.dataset.kind!;
         const t = s.battle!.turn;
-        expect(present(kind, s), `${map} T${t}: ${kind} is not on the board`).toBe(true);
         expect(
-          shown.filter((x) => x.map === map && x.turn === t).length,
-          `${map} T${t}: card ${PER_TURN + 1} (${kind})`,
-        ).toBeLessThan(PER_TURN);
-        shown.push({ map, turn: t, kind });
-        seen.add(kind);
+          shown.some((x) => x.map === map && x.turn === t),
+          `${map} T${t}: a second card in one turn`,
+        ).toBe(false);
+        for (const kind of el.dataset.kinds!.split(' ')) {
+          expect(present(kind, s), `${map} T${t}: ${kind} is not on the board`).toBe(true);
+          expect(
+            shown.filter((x) => x.map === map && x.turn === t).length,
+            `${map} T${t}: kind ${PER_TURN + 1} (${kind})`,
+          ).toBeLessThan(PER_TURN);
+          shown.push({ map, turn: t, kind });
+          seen.add(kind);
+        }
         el.click();
+        if (card() === el) break;
       }
     };
     for (let step = 0; step < 300 && s.battle?.phase === 'player'; step++) {
