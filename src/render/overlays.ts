@@ -1148,7 +1148,8 @@ export class Overlays {
   }
 
   /**
-   * "×N" where N Drowned hits land on one tile, house or unit (critic2 C7): one ring can hide
+   * "×N" where N Drowned hits land on one tile with a unit or none (critic2 C7; a house's diamond
+   * counts its own hits, integrate9): one ring can hide
    * two hits. While an action is previewed, N is what lands after it (the hit diff). The badge
    * stands beside the house's target or over the unit, turned to the camera, with a dark edge.
    */
@@ -1163,14 +1164,15 @@ export class Overlays {
         const n = Math.min(BADGE_MAX, base - this.diff.averted(x, y) + this.diff.added(x, y));
         if (n < 2) continue;
         const t = m.tile(x, y);
-        if (!t) continue;
+        // integrate9: a house's diamond already counts its hits (one heart each, live ones
+        // only), so a ×N beside it is a second, sometimes different, number: none on a house.
+        if (!t || t.kind === 'house') continue;
         const v = m.unitAt(x, y);
         let wx = this.space.wx(x);
         let wz = this.space.wz(y);
         let wy: number;
         let side = 0.34;
-        if (t.kind === 'house') wy = LAND_Y + HOUSE_H + ROOF_H + 0.24;
-        else if (v) {
+        if (v) {
           wx += (v.size - 1) / 2;
           wz += (v.size - 1) / 2;
           wy = topOf(t.kind) + (v.side === 'wright' ? 1.05 : 0.7) * (v.size === 2 ? 1.5 : 1);

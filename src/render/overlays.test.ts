@@ -442,12 +442,22 @@ describe('Overlays: a house threat shows one clean mark (critic P2: stray orange
   it('never draws the target glyph under a house diamond; a preview-killed hit keeps a dim one', () => {
     let diamonds = 0;
     let targets = 0;
+    let badgesSeen = 0;
     const check = (o: Overlays, space: BoardSpace, model: BoardModel, seen: Seen[]) => {
       const houses = o.badgesOut.filter(
         (b) => b.kind === 'threat' && model.tile(b.x, b.y)?.kind === 'house',
       );
       diamonds += houses.length;
       for (const m of seen) {
+        // No ×N beside a house: the diamond is its one number.
+        if (m.mesh.startsWith('badges.') || m.mesh.startsWith('badgeEdges.')) {
+          const t = model.tile(
+            Math.round((m.x - space.wx(0)) / (space.wx(1) - space.wx(0))),
+            Math.round((m.z - space.wz(0)) / (space.wz(1) - space.wz(0))),
+          );
+          badgesSeen++;
+          expect(t?.kind, `×N badge at ${m.x},${m.z}`).not.toBe('house');
+        }
         if (m.mesh !== 'target' && m.mesh !== 'targetEdge') continue;
         if (m.mesh === 'target') targets++;
         const under = houses.find(
@@ -469,6 +479,7 @@ describe('Overlays: a house threat shows one clean mark (critic P2: stray orange
     }
     expect(diamonds).toBeGreaterThan(20);
     expect(targets).toBeGreaterThan(0);
+    expect(badgesSeen).toBeGreaterThan(0);
   });
 });
 
