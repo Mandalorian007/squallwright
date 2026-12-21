@@ -251,8 +251,8 @@ test.describe('a11y semantics', () => {
     expect(s.flip).toBe('none');
     expect(s.crack).toBe('none');
     expect(s.banner).toBe('0s');
-    // Muted (Storm Carnival's soft blue-white) becomes full white text.
-    expect(s.state).toBe('rgb(255, 255, 255)');
+    // Muted (Stormlit's soft sea-grey) becomes the full text colour (--sc-text, #f6f1e4).
+    expect(s.state).toBe('rgb(246, 241, 228)');
   });
 });
 

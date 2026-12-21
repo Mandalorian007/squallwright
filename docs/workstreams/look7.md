@@ -43,3 +43,9 @@ measurable; no new draws or passes.
 ## Shots
 `docs/research/shots-vibe7/look7/`: `{title,rain,gust,frost,squall,fog,boss}-{390x844,360x780,844x390}.jpg`,
 `before-*-390x844.jpg` for comparison. Scripts: `scripts/repro/look7-{shots,scan,perf}.mjs`.
+
+## Gate (after `git merge main` at 9eeba19)
+`pnpm check` and `pnpm build` were green. Full `GATE_SERIAL=1 pnpm gate`: e2e 240 passed, 10 failed. One was mine: a11y
+contrast expected white `--sc-text`, but Stormlit's is `#f6f1e4`. The spec is fixed. The other 9 (hud5, input2, runwire,
+music boss theme) failed with `ERR_CONNECTION_REFUSED`, "execution context destroyed", or `__sw` undefined, all
+dev-server load flakes. On a serial rerun of a11y + hud5 + input2 + runwire + music: 40/40 passed.
