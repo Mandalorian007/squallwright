@@ -165,8 +165,11 @@ export interface UiLayer extends ViewLayer {
   showPreview(preview: Preview | null): void;
   /** True while events play: disable game input, show Skip. */
   setBusy(busy: boolean): void;
-  /** Tile under the cursor or finger, for the tooltip/inspect card (null to hide). */
-  inspect(target: Pick | null, state: GameState): void;
+  /**
+   * Tile under the cursor or finger, for the tooltip/inspect card (null to hide). `at` (hud8,
+   * additive): the tile's centre in client px, where a tile's small tip points.
+   */
+  inspect(target: Pick | null, state: GameState, at?: { x: number; y: number } | null): void;
   /**
    * D-023 (additive): a charge outline on one HUD part for a tutorial cue, or none with null.
    * The HUD (src/ui `HudLayer`) implements it; other layers may not.

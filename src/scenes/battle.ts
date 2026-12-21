@@ -492,7 +492,14 @@ export function createBattleScene(
   let inspected: Pick | null = null;
   function inspect(pick: Pick | null) {
     inspected = pick;
-    ui.inspect(pick, state());
+    // hud8: a tile's tip points at the tile, so the HUD gets its centre on the page.
+    let at: { x: number; y: number } | null = null;
+    if (pick?.kind === 'tile') {
+      const r = canvas.getBoundingClientRect();
+      const p = render.toScreen(pick.x, pick.y);
+      at = { x: r.left + p.px, y: r.top + p.py };
+    }
+    ui.inspect(pick, state(), at);
   }
   let fastPlayback = false;
   /** Pointers pressed down during the Drowned turn and not yet lifted (hold to fast-forward). */
@@ -935,6 +942,10 @@ export function createBattleScene(
       introsIn = INTRO_AFTER_SWEEP_S;
     }
     if (introsIn > 0) return;
+    // hud8 (critic8): never between a player's picks. A card opens at the turn's start (input
+    // waits for it) or after an action settles with nobody picked; with a wright picked or an
+    // ability aimed it waits for the next settle, or the next turn.
+    if (sel.unit !== null && !intros.open()) return;
     intros.check(s);
     // The weather's own card names it: the "Now: <weather>" ribbon would only cover the card.
     const k = intros.current();
@@ -1030,6 +1041,11 @@ export function createBattleScene(
         }
         ui.nudgeHelp();
         audio.cue('invalid');
+        // hud8 (critic8): an empty tile the wright can't walk to also says what it is (river,
+        // wet ground), in the small tip over the tile; the commands below stay as they are.
+        if (r.ability === null && pick?.kind === 'tile' && state().battle?.phase === 'player') {
+          inspect(pick);
+        }
         break;
       case 'arm':
         applySelection(r.sel);

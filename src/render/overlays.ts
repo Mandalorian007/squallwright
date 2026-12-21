@@ -120,9 +120,13 @@ const C = {
   strikeMark: matte(CHARGE_HUE, 1, 0.62),
   /** The ring over a unit standing on a skill target, drawn over its model (glow5). */
   aimRing: matte(CHARGE_HUE, 0.95, 0.5),
-  /** The selected wright: a bone ring under its feet and a frame on its tile. */
-  selRing: matte(HEX.bone, 0.75, 0.26),
-  selFrame: matte(HEX.bone, 0.35, 0.2),
+  /**
+   * The selected wright (hud8): a bright bone double ring under its feet, a ripple, and a frame
+   * on its tile. Bone, never a hero hue or gold: Wren's own colour is gold, so a gold or hero
+   * ring read as "selected" when nothing was (critic8 P1). Hue-free, so it reads on all three.
+   */
+  selRing: matte(HEX.bone, 1, 0.66),
+  selFrame: matte(HEX.bone, 0.7, 0.5),
   /** Polish5: the armed ability's tile, a solid bright bone frame (the brightest matte mark). */
   armed: matte(HEX.bone, 1, 0.6),
   /** A planned move's path and end: bone (moving shows no charge). */
@@ -318,6 +322,7 @@ export class Overlays {
   /** D-032: wrights with a move or an ability left (a breathing ring); null: none shown. */
   ready: readonly string[] | null = null;
   private readonly readyC: [number, number, number, number] = [0, 0, 0, 1];
+  private readonly selC: [number, number, number, number] = [0, 0, 0, 1];
   /** D-032: damage the Drowned will deal per tile this frame (the threat diamonds). */
   private threat = new Uint16Array(0);
   /** 1 when the tile's threat is a hit with no number (a flood on a house). */
@@ -487,7 +492,7 @@ export class Overlays {
     d.dim = 1;
     this.intents(d, time, pulse);
     this.readyRings(d, time);
-    this.selection(d);
+    this.selection(d, time);
     this.preview(d, time);
     this.hintMarks(d, time);
     const h = this.hoverTile;
@@ -928,6 +933,9 @@ export class Overlays {
     const breathe = moving ? 0.5 + 0.5 * Math.sin(time * 3) : 0.7;
     const ph = moving ? (time / 1.5) % 1 : 0;
     for (const id of r) {
+      // hud8: the picked wright wears the bone selection ring alone; her hero ring under it made
+      // the two read as one mark.
+      if (this.sel?.unit === id) continue;
       const u = this.model.unitById(id);
       if (!u || u.gone) continue;
       const x = Math.round(u.x);
@@ -1373,7 +1381,7 @@ export class Overlays {
     d.dim = on ? 1 : HINT_DIM;
   }
 
-  private selection(d: Drawer): void {
+  private selection(d: Drawer, time: number): void {
     const s = this.sel;
     if (!s) return;
     const aiming = s.targets.length > 0;
@@ -1460,6 +1468,17 @@ export class Overlays {
         false,
       );
       d.mesh(a.ring, a.mark, wx, y + 0.01, wz, sz * 1.15, 1, sz * 1.15, 0, C.selRing, 1, 0, false);
+      d.mesh(a.ring, a.mark, wx, y + 0.011, wz, sz * 1.03, 1, sz * 1.03, 0, C.selRing, 1, 0, false);
+      // hud8: a bone ripple every second, so "this one is picked" moves where nothing else does
+      // in bone (held still under reduced motion: the double ring alone says it).
+      if (this.motion > 0) {
+        const ph = (time / 1.1) % 1;
+        const c = this.selC;
+        for (let j = 0; j < 3; j++) c[j] = C.selRing[j]!;
+        c[3] = 0.85 * (1 - ph);
+        const r = sz * (1.15 + ph * 0.45);
+        d.mesh(a.ring, a.mark, wx, y + 0.012, wz, r, 1, r, 0, c, 1, 0, false);
+      }
     }
   }
 

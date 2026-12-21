@@ -11,7 +11,8 @@
  *                                             second right after the first's "Got it"
  *
  * Pure DOM, no canvas. While a card is up a see-through backdrop takes every tap, so the tap that
- * closes it never reaches the board.
+ * closes it never reaches the board. hud8 (critic8): the backdrop only shades the foot of the
+ * screen behind the card; the board stays undimmed.
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { GameState } from '../rules/types';
@@ -238,7 +239,8 @@ function markSeen(store: IntroStore | null, kind: string): void {
 const CSS = `
 .sw-intro { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end;
   justify-content: center; padding: 16px 16px max(28px, calc(env(safe-area-inset-bottom) + 20px));
-  background: rgba(2, 8, 10, 0.35); pointer-events: auto; touch-action: manipulation;
+  background: linear-gradient(0deg, rgba(2, 8, 10, 0.5) 0%, rgba(2, 8, 10, 0.18) 34%, rgba(2, 8, 10, 0) 58%);
+  pointer-events: auto; touch-action: manipulation;
   cursor: pointer; -webkit-tap-highlight-color: transparent; animation: sw-intro-fade 160ms ease-out; }
 .sw-intro__card { width: min(100%, 360px); box-sizing: border-box; background: var(--sc-glass-solid);
   border: 3px solid var(--sc-line); border-radius: 14px; box-shadow: var(--sc-glass-shadow), 0 10px 24px rgba(0,0,0,0.35);
