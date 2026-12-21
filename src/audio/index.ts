@@ -20,7 +20,8 @@ import type { SwCtx } from '../game/engine';
 import type { AudioLayer, CreateAudio } from '../game/view';
 import type { AlmanacCard, GameEvent, GameState, RegionId, WeatherKind } from '../rules/types';
 import { BANK, renderGroups } from './bank';
-import { planCues } from './cues';
+import { type BlowKind, bindBlows, blowPlays, STEP_WINDOW } from './blows';
+import { type CuePlan, planCues } from './cues';
 import { MASTER_LIMITER, UI_OF_SFX } from './master';
 import { AMB_LAYERS, type AmbLayer, ambienceMix, nextThunderIn, OPEN_CUTOFF } from './mix';
 import { acquireDirector, type DirectorStats, releaseDirector, safeStarts } from './music';
@@ -36,6 +37,7 @@ import {
 import { bindStings } from './stings';
 
 export { BANK } from './bank';
+export { type Blow, type BlowKind, blow, blowPlays } from './blows';
 export { planCues } from './cues';
 export { MASTER_LIMITER, UI_OF_SFX } from './master';
 export { ambienceMix } from './mix';
@@ -186,12 +188,33 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
     if (!engine.has(name)) return;
     engine.play(name, { bus: 'sfx', delay: delay > 0 ? delay : undefined, rate });
   });
+  // The board's blows (blows.ts), on the hit-stop's first frame. Equal blows close together
+  // step up (D5): a chain climbs.
+  let blowAt = Number.NEGATIVE_INFINITY;
+  let blowKind: BlowKind | null = null;
+  let blowStep = 0;
+  const onBlow = (b: Parameters<Parameters<typeof bindBlows>[0]>[0]) => {
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    blowStep = b.kind === blowKind && now - blowAt < STEP_WINDOW ? blowStep + 1 : 0;
+    blowAt = now;
+    blowKind = b.kind;
+    for (const p of blowPlays(b, blowStep)) {
+      if (!engine.has(p.sound)) continue;
+      engine.play(p.sound, {
+        bus: 'sfx',
+        gain: p.gain,
+        rate: p.rate * 2 ** (((rand() * 2 - 1) * 15) / 1200),
+      });
+    }
+  };
+  let unbindBlows = bindBlows(onBlow);
   let released = false;
   /** A layer used again after `dispose` holds the director again. */
   const hold = () => {
     if (!released) return;
     released = false;
     acquireDirector(engine);
+    unbindBlows = bindBlows(onBlow);
   };
 
   const amb: Record<AmbLayer, Voice | null> = {
@@ -213,7 +236,10 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
   let boss = false;
   let lastRegion: RegionId | null | undefined;
 
-  // Duck envelope: rises fast to the target, holds, then releases.
+  // Duck envelope: rises to the target, holds, then releases. Rates are duck units a second:
+  // big events sink fast and come back slow; a wind-up (D4) sinks over its anticipation.
+  let duckIn = 1 / DUCK_ATTACK;
+  let duckOut = 1 / DUCK_RELEASE;
   let duckLevel = 0;
   let duckTarget = 0;
   let duckHold = 0;
@@ -266,10 +292,21 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
     if (ahead) void director.prepare(ahead);
   };
 
-  const duck = (amount: number) => {
+  const duck = (amount: number, shape?: CuePlan['duckShape']) => {
     if (amount <= 0) return;
+    if (shape) {
+      // A bigger duck already under way keeps its own shape.
+      if (amount >= duckTarget) {
+        duckIn = amount / Math.max(0.01, shape.attack);
+        duckOut = amount / Math.max(0.01, shape.release);
+        duckHold = shape.hold;
+      }
+    } else {
+      duckIn = 1 / DUCK_ATTACK;
+      duckOut = 1 / DUCK_RELEASE;
+      duckHold = DUCK_HOLD;
+    }
     duckTarget = Math.max(duckTarget, amount);
-    duckHold = DUCK_HOLD;
   };
 
   const layer: SwAudio = {
@@ -310,7 +347,7 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
           pan: p.pan,
         });
       }
-      duck(plan.duck);
+      duck(plan.duck, plan.duckShape);
       const stingers = stingersFor(events, state);
       for (const s of stingers) director.stinger(s.name, s.delay);
       // A stinger follows the big sfx; let the music bus come back up for it.
@@ -351,11 +388,11 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
       }
       // Music duck envelope.
       if (duckTarget > 0 || duckLevel > 0) {
-        if (duckLevel < duckTarget) duckLevel = Math.min(duckTarget, duckLevel + dt / DUCK_ATTACK);
+        if (duckLevel < duckTarget) duckLevel = Math.min(duckTarget, duckLevel + dt * duckIn);
         else if (duckHold > 0) duckHold -= dt;
         else {
           duckTarget = 0;
-          duckLevel = Math.max(0, duckLevel - dt / DUCK_RELEASE);
+          duckLevel = Math.max(0, duckLevel - dt * duckOut);
         }
         const g = 1 - DUCK_DEPTH * duckLevel;
         if (Math.abs(g - duckWritten) > 0.01 || (duckLevel === 0 && duckWritten !== 1)) {
@@ -370,6 +407,7 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
     },
 
     dispose() {
+      unbindBlows();
       stopAmbience(0.8);
       if (!released) {
         released = true;

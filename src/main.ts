@@ -30,6 +30,7 @@ import './game/fonts';
 import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { prewarmAudio } from './audio/prewarm';
 import { loadContent, SANDBOX_MAP } from './content';
 import { clampPassRects, guardDevice, quietWarmDraws, showUnsupported } from './game/boot';
 import { createController, discard, resume, writeSave } from './game/controller';
@@ -101,6 +102,9 @@ async function main(root: HTMLElement): Promise<void> {
     root.dataset.scene = 'unsupported';
     return;
   }
+  // audio7: the AudioContext is built now, behind the loading shell, so the first tap only
+  // resumes it (no ~300 ms stall on the first gesture).
+  prewarmAudio(ctx.audio);
 
   const show = async (scene: Scene<unknown, Frame, Camera>, name: string) => {
     ctx.stack.clear();

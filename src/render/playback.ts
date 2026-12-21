@@ -6,7 +6,9 @@
  *
  * Lightning (`strike`, `chain`) and weather belong to fx; the board returns 0 for them.
  */
+import { blow } from '../audio/blows';
 import { sting } from '../audio/stings';
+import { HOUSE_BEAT } from '../fx/durations';
 import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
 import { HEX, lin3 } from './colors';
 import type { Floaters } from './floaters';
@@ -51,8 +53,13 @@ const HOP_T = 0.26;
 /** The idle bob on wrights: height (tiles) and rate (rad/s). */
 const BOB_H = 0.035;
 const BOB_W = 3.2;
-/** Every enemy turn waits at least this long for its ribbon to read. */
-export const RIBBON_HOLD = 0.7;
+/**
+ * Every enemy turn waits at least this long for its ribbon to read (queue seconds; pace7 / feel7
+ * E1: 0.7 → 0.45, the HUD strip keeps the words up for the rest of the turn).
+ */
+export const RIBBON_HOLD = 0.45;
+/** pace7 (feel7 E1, E4): the turn ribbons' sweeps, ms. "Your turn" is quick; input never waits on it. */
+export const RIBBON_MS = { you: 600, foe: 800 } as const;
 
 /** Pop height over a unit's tile, world units: wrights stand taller than a 1-tile Drowned. */
 function headOf(u: UnitView): number {
@@ -352,6 +359,13 @@ export class Playback {
     if (p.mode === 3) {
       im.kick(0, 1, p.ms, 140);
       return;
+    }
+    // The blow's sound on the stop's first frame (audio7, feel7 D1); audio keeps wall time. A
+    // bump's victim (mode 1, damage) is heard in the bump's contact; a freeze is ice forming.
+    const dmg = s.dmg ?? 0;
+    if (p.mode === 0 || (dmg <= 0 && p.colour === 'rime')) {
+      const kind = p.mode === 1 ? 'freeze' : (s.kind ?? 'hit');
+      blow(kind, dmg, s.kill === true, s.boss === true, s.hero === true, s.chained === true);
     }
     if (p.mode === 1) {
       if (s.unit) {
@@ -728,9 +742,11 @@ export class Playback {
           if (!t) break;
           t.hits++;
           this.struck.add(e.at.x + e.at.y * 64);
-          // After an attacker's wind-up the house jolts at the lunge's contact (feel7 C2).
+          // After an attacker's wind-up the house jolts at the lunge's contact (feel7 C2); pace7:
+          // the beat still moves on at HOUSE_BEAT.
           const a = this.add('shake', this.clock + this.lead, TIMING.houseHit - this.lead, null, t);
           at(a);
+          end = Math.max(end, this.clock + HOUSE_BEAT);
           hold += this.impactAt(a.start, 0, null, 1, false, 'house', null, false, e.at.x, e.at.y);
           break;
         }
@@ -754,9 +770,9 @@ export class Playback {
           this.actionKills = 0;
           if (e.step === 'player') {
             this.snapAimed();
-            j?.ribbon(JUICE_WORDS.yourTurn, 'you');
+            j?.ribbon(JUICE_WORDS.yourTurn, 'you', RIBBON_MS.you);
           } else if (e.step === 'drowned') {
-            j?.ribbon(JUICE_WORDS.theirTurn, 'foe');
+            j?.ribbon(JUICE_WORDS.theirTurn, 'foe', RIBBON_MS.foe);
             end = Math.max(end, this.clock + RIBBON_HOLD);
           } else if (e.step === 'surface' || e.step === 'roundEnd') {
             if (this.aimed.size > 0) this.resolveSaved(0.1);

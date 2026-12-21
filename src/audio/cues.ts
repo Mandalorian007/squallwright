@@ -25,6 +25,11 @@ export interface CuePlan {
   length: number;
   /** Music duck amount, 0..1. */
   duck: number;
+  /**
+   * The duck's shape when it is a hero's wind-up (D4): seconds to sink, to hold, and to come
+   * back. Absent: the layer's default (fast in, long out) for big events.
+   */
+  duckShape?: { attack: number; hold: number; release: number };
 }
 
 const WRIGHTS = new Set(['wren', 'osric', 'hesper']);
@@ -34,6 +39,79 @@ const SINGER = 'singer';
 
 /** At most this many of one sound in a group; the rest only thicken the first few. */
 const MAX_SAME = 3;
+/** Hits may run longer: equal hits step up a semitone and down 1.5 dB each (D5). */
+const MAX_SAME_HIT = 5;
+/** D5: the most sfx one group sends (a walk counts once), by priority. */
+export const VOICE_CAP = 6;
+
+/**
+ * Hero wind-ups (feel7 §2(b), shared timeline): seconds from the confirm tap to the impact.
+ * The audio hold for Bolt follows it (0.3 → 0.18), so sound and sight agree.
+ */
+export const CAST_LEAD = { bolt: 0.18, gust: 0.15, draft: 0.15, rime: 0.16 } as const;
+/** Lightning lands this long after its beat opens (render STRIKE_LAND): the hit layer waits. */
+export const STRIKE_LAND = 0.06;
+/** A bump's lurch meets its wall half-way through the bump (render BUMP_CONTACT). */
+export const BUMP_CONTACT = 0.1;
+/**
+ * D6: the Drowned's growl leads its blow by this much: a melee attacker's rear-and-lunge
+ * (death7, feel7 C2) lands at render/playback `ATTACK_LEAD`, so the blow waits for it.
+ */
+export const ATTACK_LEAD = 0.12;
+/** D4: the music sinks −6 dB (gain 0.5 at `DUCK_DEPTH` 0.7) over the wind-up, back in 0.4 s. */
+export const WINDUP_DUCK = 0.72;
+
+/** Drowned voices by size: the small ones sit higher, the shellback lower (death, growl). */
+const VOICE_RATE: Record<string, number> = {
+  beetle: 1.15,
+  spitter: 1.08,
+  siphon: 1,
+  tidecaller: 0.94,
+  shellback: 0.84,
+  singer: 1.2,
+};
+export function voiceRate(def: string | null | undefined): number {
+  return (def && VOICE_RATE[def]) || 1;
+}
+
+/** D5 priority, low first: kill > damage > crack > thunder > the rest. */
+export function priority(sound: string): number {
+  if (
+    sound.startsWith('death.') ||
+    sound === 'sting.kill' ||
+    sound === 'sting.combo' ||
+    sound === 'choir.fall' ||
+    sound === 'maelstrom.groan'
+  )
+    return 0;
+  if (
+    sound.startsWith('hit.') ||
+    sound === 'ice.shatter' ||
+    sound === 'bump.thud' ||
+    sound === 'house.hit' ||
+    sound.startsWith('glass.')
+  )
+    return 1;
+  if (sound === 'bolt.crack' || sound.startsWith('chain.') || sound === 'gust.blast') return 2;
+  if (sound.startsWith('thunder.')) return 3;
+  return 4;
+}
+
+/** Keep the `cap` most important plays (D5); a walk's steps count as one. Order is kept. */
+export function capVoices(plays: Play[], cap = VOICE_CAP): Play[] {
+  const isStep = (p: Play) => p.sound.endsWith('.step');
+  const voices = plays.filter((p) => !isStep(p));
+  const stepped = voices.length < plays.length ? 1 : 0;
+  if (voices.length + stepped <= cap) return plays;
+  const keep = new Set(
+    voices
+      .map((p, i) => ({ p, i, k: priority(p.sound) }))
+      .sort((a, b) => a.k - b.k || a.i - b.i)
+      .slice(0, cap - stepped)
+      .map((v) => v.p),
+  );
+  return plays.filter((p) => isStep(p) || keep.has(p));
+}
 const STEP_STRIDE = 0.15;
 const MAX_STEPS = 5;
 
@@ -77,7 +155,7 @@ const WEATHER_STINGER: Record<WeatherKind, string> = {
 };
 
 /** A melee attacker's wind-up before its blow lands, s (= render/playback `ATTACK_LEAD`). */
-export const MELEE_LEAD = 0.12;
+export const MELEE_LEAD = ATTACK_LEAD;
 
 const ATTACK_SOUND = {
   melee: 'attack.claw',
@@ -126,19 +204,28 @@ export function planCues(
    * wait for the lunge to land (render/playback `ATTACK_LEAD`, mirrored here to keep audio pure).
    */
   let lead = 0;
+  /** C1 death causes seen so far in the group, by unit. */
+  const shattered = new Set<string>();
+  const fell = new Set<string>();
+  /** A lightning chain is under way: later hits land at once (no stroke to wait for). */
+  let chained = false;
+  /** Where a bump landed (D3: a killing bump adds a thud an octave lower). */
+  let bumped: Coord | null = null;
   const wobble = (cents: number) => 2 ** (((rand() * 2 - 1) * cents) / 1200);
   const add = (
     sound: string,
     o: { at?: Coord | null; delay?: number; gain?: number; rate?: number; pan?: number } = {},
   ) => {
     const n = counts.get(sound) ?? 0;
-    if (n >= MAX_SAME) return;
+    const hitLayer = sound.startsWith('hit.');
+    if (n >= (hitLayer ? MAX_SAME_HIT : MAX_SAME)) return;
     counts.set(sound, n + 1);
     plays.push({
       sound,
       delay: (o.delay ?? 0) + lead + n * 0.04,
-      gain: (o.gain ?? 1) / (1 + n * 0.5),
-      rate: (o.rate ?? 1) * wobble(25),
+      // D5: equal hits rise a semitone and fall 1.5 dB each, so a chain climbs, not smears.
+      gain: hitLayer ? (o.gain ?? 1) * 10 ** ((-1.5 * n) / 20) : (o.gain ?? 1) / (1 + n * 0.5),
+      rate: (o.rate ?? 1) * (hitLayer ? 2 ** (n / 12) : 1) * wobble(25),
       pan: o.pan ?? panFor(o.at, size),
     });
   };
@@ -148,6 +235,7 @@ export function planCues(
   const ducks = (d: number) => {
     duck = Math.max(duck, d);
   };
+  let windup = false;
   const steps = (sound: string, path: readonly Coord[], gain: number) => {
     const n = Math.min(MAX_STEPS, Math.max(0, path.length - 1));
     for (let i = 0; i < n; i++) {
@@ -203,10 +291,16 @@ export function planCues(
         const at = e.target;
         if (e.ability === 'bolt') {
           add('bolt.charge', { at });
-          hold(0.3);
-        } else if (e.ability === 'gust') add('gust.whoosh', { at });
-        else if (e.ability === 'draft') add('draft.pull', { at });
-        else add('undo.whoosh', { at, rate: 0.75, gain: 0.6 });
+          hold(CAST_LEAD.bolt);
+        } else if (e.ability === 'gust') {
+          // D3: the breath in over the wind-up, the blast at the impact.
+          add('gust.inhale', { at: unitPos(state, e.unit) ?? at });
+          add('gust.blast', { at, delay: CAST_LEAD.gust });
+        } else if (e.ability === 'draft') add('draft.pull', { at });
+        else add('rime.cast', { at });
+        // D4: the music draws back over the wind-up, so the impact lands in a gap.
+        ducks(WINDUP_DUCK);
+        windup = true;
         break;
       }
       case 'strike': {
@@ -223,6 +317,7 @@ export function planCues(
         break;
       }
       case 'chain':
+        chained = true;
         add(e.jump ? 'chain.arc' : 'chain.zap', {
           at: e.to,
           gain: Math.max(0.5, 0.9 - e.depth * 0.06),
@@ -245,12 +340,14 @@ export function planCues(
         // Nothing happens at the edge: no sound either.
         break;
       case 'bump':
-        add('bump.thud', { at: e.at });
-        if (dragging) add('chain.clank', { at: e.at, delay: 0.02, gain: 0.8 });
+        // The thud itself lands on the contact frame, from the board's blow (blows.ts).
+        bumped = bumped ?? e.at;
+        if (dragging) add('chain.clank', { at: e.at, delay: BUMP_CONTACT + 0.02, gain: 0.8 });
         ducks(0.3);
         break;
       case 'fall':
         add('fall.chasm', { at: e.at });
+        fell.add(e.unit);
         break;
       case 'eaten':
         add('eaten.gulp', { at: e.from });
@@ -264,11 +361,18 @@ export function planCues(
         break;
       case 'damage': {
         const gain = e.amount > 0 ? Math.min(1, 0.65 + e.amount * 0.15) : 0.45;
-        if (e.mods.includes('shatter')) add('ice.shatter', { at: e.at });
+        // The hit layer meets the board's blow: lightning lands once its stroke is down, a bump
+        // at contact (render STRIKE_LAND, BUMP_CONTACT); the thump comes from blows.ts.
+        const lightning = e.source === 'bolt' || e.source === 'squall' || e.source === 'engine';
+        const delay = lightning && !chained ? STRIKE_LAND : e.source === 'bump' ? BUMP_CONTACT : 0;
+        if (e.mods.includes('shatter')) {
+          add('ice.shatter', { at: e.at, delay });
+          shattered.add(e.unit);
+        }
         if (e.source === 'attack' && !WRIGHTS.has(e.unit) && e.amount > 0) friendlyFire = true;
-        if (WRIGHTS.has(e.unit)) add('hit.wright', { at: e.at, gain });
-        else if (e.mods.includes('armor')) add('hit.armor', { at: e.at, gain });
-        else add('hit.drowned', { at: e.at, gain });
+        if (WRIGHTS.has(e.unit)) add('hit.wright', { at: e.at, gain, delay });
+        else if (e.mods.includes('armor')) add('hit.armor', { at: e.at, gain, delay });
+        else add('hit.drowned', { at: e.at, gain, delay });
         break;
       }
       case 'death':
@@ -276,7 +380,12 @@ export function planCues(
           add('death.wright', { at: e.at });
           ducks(0.8);
         } else {
-          add('death.drowned', { at: e.at });
+          // C1: a death says how. Ice breaks into shards, a body over the edge is flung away
+          // (the fall's whistle and splash follow), anything else sinks gurgling.
+          const rate = voiceRate(e.def);
+          if (shattered.has(e.unit)) add('death.shatter', { at: e.at, delay: 0.05 });
+          else if (fell.has(e.unit)) add('death.blown', { at: e.at, rate });
+          else add('death.drowned', { at: e.at, rate });
           // The juice sting lands just after the hit-stop (render HIT_STOP), rising per kill.
           add('sting.kill', { at: e.at, delay: 0.07, gain: 0.85, rate: 2 ** ((kills * 2) / 12) });
           kills++;
@@ -313,6 +422,7 @@ export function planCues(
         break;
       case 'thaw':
         if (e.cause === 'roundEnd') add('thaw.drip', { at: e.at, gain: 0.7 });
+        else shattered.add(e.unit);
         break;
       case 'tile':
         if (e.cause === 'flood') add('tile.flood', { at: e.at });
@@ -362,7 +472,11 @@ export function planCues(
           add('attack.flood', { at, delay: 0.25, gain: 0.7 });
           ducks(0.6);
           hold(0.3);
-        } else add(ATTACK_SOUND[i.kind], { at });
+        } else {
+          // D6: the rear's growl, then the blow (the anticipation carries the threat).
+          add('drowned.growl', { at, rate: voiceRate(unitDef(state, e.unit)), gain: 0.8 });
+          add(ATTACK_SOUND[i.kind], { at, delay: i.kind === 'melee' ? ATTACK_LEAD : 0 });
+        }
         if (i.kind === 'pull') ducks(0.8);
         if (i.kind === 'melee') lead = MELEE_LEAD;
         break;
@@ -401,5 +515,12 @@ export function planCues(
     }
   }
   if (kills >= 2 || friendlyFire) add('sting.combo', { delay: 0.2, gain: 0.9, pan: 0 });
-  return { plays, length, duck };
+  // D3: a bump that kills slams: the thud again, an octave down, on the contact.
+  if (bumped && kills > 0)
+    add('bump.thud', { at: bumped, delay: BUMP_CONTACT, rate: 0.5, gain: 0.9 });
+  const plan: CuePlan = { plays: capVoices(plays), length, duck };
+  // D4: a wind-up with nothing bigger in it sinks over the anticipation and comes back fast.
+  if (windup && duck <= WINDUP_DUCK)
+    plan.duckShape = { attack: CAST_LEAD.bolt, hold: 0.25, release: 0.4 };
+  return plan;
 }
