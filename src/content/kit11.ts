@@ -1,6 +1,6 @@
-// kit11 (docs/design/kit11.md): the reworked Osric and Hesper, as a patch over the content pack.
-// The shipped JSON still holds the classic kit; the build lane folds this into
-// data/abilities.json and data/upgrades.json when it switches over (and fixes the copy tests).
+// kit11 (docs/design/kit11.md): the reworked Osric and Hesper. Switched on: data/abilities.json and
+// data/upgrades.json now hold these values, so `withKit11` is a no-op on the shipped pack. It stays
+// as the record of what kit11 changed and for `scripts/kit-stats.ts --kit11` on other packs.
 
 import type { ContentPack } from './types';
 
