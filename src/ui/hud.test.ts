@@ -68,8 +68,9 @@ afterEach(() => {
 const q = <T extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as T | null;
 // clarity12: the kit strip (a button that names the ability too) is not one of the commands.
 const byText = (text: string) =>
-  [...root.querySelectorAll('button:not(.sw-kit)')].find((b) => b.textContent?.includes(text)) ??
-  null;
+  [...root.querySelectorAll<HTMLButtonElement>('button:not(.sw-kit)')].find((b) =>
+    b.textContent?.includes(text),
+  ) ?? null;
 
 describe('HUD', () => {
   it('shows the Almanac card and the glass from state', () => {
