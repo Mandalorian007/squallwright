@@ -54,9 +54,9 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
     // Storm Carnival (D-032): a 60 px top bar (hearts, weather, pause), the board, one help
     // bubble, three round hero buttons, then the picked wright's ability chips over Undo, Restart,
     // Hint and the gold End turn.
-    // clarity12: the bottom strip gains a 64 px row on top for the picked hero's kit strip (what
+    // clarity12: the bottom strip gains a 50 px row on top for the picked hero's kit strip (what
     // their ability does, a tiny card of it, and where it works now), right over their buttons.
-    rows: [60, 'fill', 52, 72, 192],
+    rows: [60, 'fill', 52, 72, 178],
     areas: ['top', 'fill', 'captionLane', 'cardLane', 'bottom'],
     tapMin: 44,
     pad: 4,

@@ -2081,6 +2081,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     waiting: string | null,
   ): void {
     const a = list[0] ?? null;
+    // Phone landscape has no room for it (layout gives it none): gone, not just hidden.
+    flag(kitStrip.el, 'gone', layout.formFactor === 'phone-landscape');
     const on =
       !!u && !!id && !!a && playing() && !deploying() && layout.formFactor !== 'phone-landscape';
     if (!on || !a || !id || !u) {

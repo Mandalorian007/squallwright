@@ -223,11 +223,18 @@ export function kitDiagram(doc: Document, a: AbilityId, hero: string, hit: numbe
 
 const STYLE_ID = 'sw-kit-style';
 const STYLE = `
-.tc-region[data-region="bottom"] > .sw-kit { flex: 0 0 100%; height: 60px; }
-.tc-region[data-region="left"] > .sw-kit { height: auto; min-height: 64px; }
+.tc-region[data-region="bottom"] > .sw-kit { flex: 0 0 100%; height: 46px; min-height: 44px; }
+/* Upright phones: the help line right above says where and how (tap, Confirm), so the strip is
+   the ability's card only, and the board keeps its height (tap4: tiles at least 40 px tall). */
+.tc-region[data-region="bottom"] > .sw-kit .sw-kit__where { display: none; }
+.tc-region[data-region="bottom"] > .sw-kit .sw-kit__title { font-size: 14px; }
+.tc-region[data-region="bottom"] > .sw-kit .sw-kit__line { font-size: 11.5px; line-height: 1.14; }
+.tc-region[data-region="left"] > .sw-kit { height: auto; min-height: 64px; align-items: flex-start;
+  padding-top: 6px; padding-bottom: 6px; }
 .tc-region[data-region="left"] > .sw-kit .sw-kit__where { white-space: normal; }
+.tc-region[data-region="left"] > .sw-kit .sw-kit__line { display: block; overflow: visible; }
 .sw-kit { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; min-height: 52px;
-  padding: 3px 10px 3px 6px; text-align: left; border-radius: 12px;
+  padding: 2px 10px 2px 6px; text-align: left; border-radius: 12px;
   background: rgba(14, 22, 27, 0.88); border: 1.5px solid rgba(255, 255, 255, 0.12);
   border-left: 4px solid var(--sw-wright, #ffcf33); color: var(--sw-bone, #f4ead2); }
 .sw-kit[data-off] { visibility: hidden; pointer-events: none; }
