@@ -28,11 +28,16 @@ export const KIT11_ABILITIES = {
   },
 } as const;
 
-/** The upgrade copy kit11 changes (Crosswind, Splinter, Arc and Long reach keep theirs). */
+/** The upgrade copy kit11 changes (Crosswind, Arc and Long reach keep theirs). */
 export const KIT11_UPGRADES = {
   headwind: {
     text: "Gust's slam hits 4 instead of 3.",
     effect: "Osric's Gust slams for 4 instead of 3.",
+  },
+  // skip12: Splinter fires on every lance (R-4.4k step 2), so its words say so.
+  splinter: {
+    text: "Every shatter, Rime's lance too, hits each Drowned next to it for 1.",
+    effect: 'Each shatter, every lance too, hits the Drowned next to it for 1.',
   },
   glacier: {
     text: "Drowned behind Rime's target take 1 before they freeze.",

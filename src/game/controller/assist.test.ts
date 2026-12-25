@@ -176,7 +176,18 @@ describe('hintPlan', () => {
               return { unit: id, damage: d };
             })
             .filter((c) => c.damage > 0);
-          expect(plan.cost, `${map}/${seed} ${J(plan.action)}`).toEqual(truth);
+          // skip12: `next`/`by` say when and from whom; the health itself must equal the truth.
+          const cost = (plan.cost ?? []).map((c) => ({ unit: c.unit, damage: c.damage }));
+          expect(cost, `${map}/${seed} ${J(plan.action)}`).toEqual(truth);
+          // A cost marked `next` is paid in the Drowned turn alone, never by the step itself.
+          for (const c of plan.cost ?? []) {
+            if (!c.next) continue;
+            const step = rules.previewAction(s, plan.action).events;
+            expect(
+              step.some((e) => e.type === 'damage' && e.unit === c.unit && e.amount > 0),
+              `${map}/${seed} next`,
+            ).toBe(false);
+          }
           checked++;
           if (truth.length) costed++;
           s = rules.applyAction(s, plan.action).state;

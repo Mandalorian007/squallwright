@@ -1887,7 +1887,17 @@ export class Overlays {
       else if (e.type === 'fall') fell.add(e.unit);
     }
     for (const e of p.events) this.previewEvent(e, pos, hp);
-    for (const id of this.dead.keys()) this.pvFrozen.delete(id);
+    // skip12 (critic11 P0): "skips" only on a Drowned the forecast after the action has skip its
+    // attack (hit-diff `actionSkips`), never on every `freeze` event: the lance's target, a boss
+    // too, is frozen and shattered at once and thaws, so it still attacks.
+    // (previewEvent sets pvCast; TS still narrows it to the null assigned above.)
+    const lance = (this.pvCast as Overlays['pvCast'])?.ability === 'rime';
+    for (const id of this.diff.skips) {
+      const c = pos.get(id);
+      if (!c || this.dead.has(id)) continue;
+      this.pvFrozen.add(id);
+      if (lance) this.mark('flake', c.x, c.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
+    }
     this.lanceReach();
     for (const id of pushed) {
       const a = from.get(id);
@@ -2216,12 +2226,8 @@ export class Overlays {
         break;
       case 'freeze':
         this.mark('frame', e.at.x, e.at.y, C.rime, GLOW.rime, 0.9, 0.004);
-        // fx11 (kit11 lance): a snowflake over each one the lance freezes (the target shatters:
-        // its skull says so; the wake's flakes say "frozen, skips its attack").
-        if (this.pvCast?.ability === 'rime') {
-          this.pvFrozen.add(e.unit);
-          this.mark('flake', e.at.x, e.at.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
-        }
+        // fx11 (kit11 lance): the wake's flakes ("frozen, skips its attack") are drawn after the
+        // events, from the diff's `skips` (skip12: the lance's target thaws as it shatters).
         break;
       case 'tile':
         if (e.to === 'ice')
