@@ -91,7 +91,8 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
     test.setTimeout(120_000);
     await openDaily7(page);
     // The old Hint's turn, by hand.
-    await act(page, { type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 3 });
+    // kit11: Osric's Gust nudges Hesper a tile east, then her Rime shatters the beetle by her.
+    await act(page, { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 4 });
     await act(page, { type: 'ability', unit: 'hesper', ability: 'rime', x: 5, y: 5 });
     await closeIntro(page);
     // Wren walks onto the stripe by the chasm (a touch move lands at once; Undo takes it back).
@@ -143,7 +144,10 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
     test.setTimeout(120_000);
     await openDaily7(page);
     for (let i = 0; i < 8; i++) {
-      await page.locator('.sw-ctl__hint').tap();
+      // kit11: the Hint can spend all three heroes; with nothing left to do its button stands down.
+      const hint = page.locator('.sw-ctl__hint');
+      if (!(await hint.isVisible()) || !(await hint.isEnabled())) break;
+      await hint.tap();
       await frames(page);
       const armed = await page.evaluate(
         () => (window as unknown as Win).__sw.battle!.selection().armed,
