@@ -45,8 +45,8 @@ describe('numbers match docs/rules.md', () => {
     expect(u.shellback!.attack).toMatchObject({ kind: 'melee', damage: 2 });
     expect(u.siphon).toMatchObject({ hp: 2, move: 3, flier: true, drinksLightning: true });
     expect(u.tidecaller).toMatchObject({ hp: 2, move: 2, attack: { kind: 'flood', size: 2 } });
-    expect(u.maelstrom).toMatchObject({ hp: 8, size: 2, boss: true, nextPhase: 'engine' });
-    expect(u.engine).toMatchObject({ hp: 8, size: 2, boss: true, braced: true });
+    expect(u.maelstrom).toMatchObject({ hp: 10, size: 2, boss: true, nextPhase: 'engine' });
+    expect(u.engine).toMatchObject({ hp: 10, size: 2, boss: true, braced: true });
   });
 
   test('abilities (D-032, kit11): Bolt 3, Gust hurls 1-3 and slams for 3, Rime lances 1-4 (3 + shatter); Draft is retired', () => {

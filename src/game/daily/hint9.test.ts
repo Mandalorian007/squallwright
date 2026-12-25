@@ -21,6 +21,24 @@ const daily = (date: string): GameState =>
     battle: rules.newBattle(dailySetup(content, date).battle),
   });
 
+/** length12: Needles' deploy tiles moved off the wind stripes, so pin the Daily #7 squad where it stood. */
+const OLD_DAILY7 = { wren: [3, 6], osric: [3, 4], hesper: [4, 4] } as Record<
+  string,
+  [number, number]
+>;
+function pinDaily7(s: GameState): GameState {
+  const b = s.battle!;
+  return {
+    ...s,
+    battle: {
+      ...b,
+      units: b.units.map((u) =>
+        OLD_DAILY7[u.id] ? { ...u, x: OLD_DAILY7[u.id]![0], y: OLD_DAILY7[u.id]![1] } : u,
+      ),
+    },
+  };
+}
+
 /** Follow every hint of the turn; returns the state where the Hint stops giving steps. */
 function hintTurn(s: GameState, check: (before: GameState, plan: HintPlan) => void): GameState {
   let prev: HintPlan | null = null;
@@ -83,7 +101,7 @@ describe('hint9: the Hint never loses a hero to the weather', () => {
 
   it('a safe/helpless plan names the hero the wind will drop (forecast equals result)', () => {
     // Walk Wren onto the stripe by hand, as the old hint did, and spend every hero.
-    let s = daily('2026-12-21');
+    let s = pinDaily7(daily('2026-12-21'));
     const play = (a: Action) => {
       s = rules.applyAction(s, a).state;
     };

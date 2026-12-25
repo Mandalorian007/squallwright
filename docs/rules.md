@@ -109,6 +109,12 @@ kit11 (D-033) shortened fights, so boss health went up again: the Dredger **17**
 **20**, each singer **9**, the Maelstrom **8** and the Engine **8** (`units.json`). Regular
 battles surface more Drowned: `spawnSchedule` **[1, 1, 1, 0]** on every regular map (the Millrace
 tutorial keeps [0, 1, 0, 0]). Where a later section gives an older HP, this line wins.
+length12 (D-034) raised boss health again: the Dredger **21**, the Anchor **24**, each singer **9**,
+the Maelstrom **10** and the Engine **10**. Reedbeds and Lantern Mere each start a Siphon at (7,0) so
+one Bolt chain can't clear them on turn 1. The Millrace tutorial has six beetles and lasts two turns.
+**Deploy safety:** every deploy tile is ground or wet ground. None is a chasm, water or ice, and none
+is one weather push away from a chasm or water. No 2×2 block of deploy tiles, they span at least 3
+rows or columns, and the first three never stack on screen (`starts.test.ts`, `stack.test.ts`).
 
 **The contract, exactly** (`src/rules/index.ts`, `src/rules/types.ts`):
 
