@@ -479,7 +479,8 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     // Pick a hero: the move cue (content text.tutorial.move) follows.
     const wren = (await state(page)).battle!.units.find((u) => u.id === 'wren')!;
     await tapTile(page, wren.x, wren.y);
-    await expect(help(page)).toHaveText(/Tap a lit tile to move/);
+    // integrate12: the cue may name the marked Drowned too ("Wren: tap a lit tile to move, or …").
+    await expect(help(page)).toHaveText(/tap a lit tile to move/i);
     // taps2: one tap on a lit tile moves her, and the ability cue follows the move.
     const step = (await probe(page, (p) => p.legal())).find(
       (a) => a.type === 'move' && a.unit === 'wren',

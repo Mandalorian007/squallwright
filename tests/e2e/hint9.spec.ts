@@ -91,9 +91,10 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
     test.setTimeout(120_000);
     await openDaily7(page);
     // The old Hint's turn, by hand.
-    // kit11: Osric's Gust nudges Hesper a tile east, then her Rime shatters the beetle by her.
-    await act(page, { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 4 });
-    await act(page, { type: 'ability', unit: 'hesper', ability: 'rime', x: 5, y: 5 });
+    // length12 spread the starts: Hesper's Rime shatters the Drowned at (2,2), then Osric's Gust
+    // nudges her a tile east. Wren alone is left to act, as in the old Hint's turn.
+    await act(page, { type: 'ability', unit: 'hesper', ability: 'rime', x: 2, y: 2 });
+    await act(page, { type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 6 });
     await closeIntro(page);
     // Wren walks onto the stripe by the chasm (a touch move lands at once; Undo takes it back).
     await page.getByRole('button', { name: /^Wren,/ }).tap();

@@ -16,6 +16,7 @@ type Win = {
       busy(): boolean;
       screenOf(x: number, y: number): { x: number; y: number };
       state(): { battle: { units: { id: string; x: number; y: number }[] } | null };
+      legal(): { type: string; unit?: string; x?: number; y?: number }[];
     } | null;
   };
 };
@@ -30,12 +31,24 @@ async function ready(page: Page): Promise<void> {
 const at = (page: Page, x: number, y: number) =>
   page.evaluate(([x, y]) => (window as unknown as Win).__sw.battle!.screenOf(x!, y!), [x, y]);
 
-/** Where Hesper stands on screen (seed 1 auto-deploys her beside the left corner, D-032). */
+/** Where Hesper stands on screen (seed 1 auto-deploys her, D-032). */
 const hesper = (page: Page) =>
   page.evaluate(() => {
     const p = (window as unknown as Win).__sw.battle!;
     const u = p.state().battle!.units.find((v) => v.id === 'hesper')!;
     return p.screenOf(u.x, u.y);
+  });
+
+/**
+ * Where the hero who can step onto the left corner (0,7) stands on screen. length12 spread the
+ * starts, so it is no longer Hesper on seed 1 (Osric, today): pick whoever it is.
+ */
+const cornerHero = (page: Page) =>
+  page.evaluate(() => {
+    const p = (window as unknown as Win).__sw.battle!;
+    const step = p.legal().find((a) => a.type === 'move' && a.x === 0 && a.y === 7);
+    const u = p.state().battle!.units.find((v) => v.id === step?.unit);
+    return u ? p.screenOf(u.x, u.y) : null;
   });
 
 /** Past the hint's few-times-a-second check. */
@@ -49,9 +62,10 @@ test.describe('edge chevron, phone portrait', () => {
     page,
   }) => {
     await ready(page);
-    // Pick Hesper: the corner (0,7) is one of her lit move tiles.
-    const h = await hesper(page);
-    await page.touchscreen.tap(h.x, h.y);
+    // Pick the hero the corner (0,7) is a lit move tile for.
+    const h = await cornerHero(page);
+    expect(h).not.toBeNull();
+    await page.touchscreen.tap(h!.x, h!.y);
     await tick(page);
     await tick(page);
     const corner = await at(page, 0, 7);

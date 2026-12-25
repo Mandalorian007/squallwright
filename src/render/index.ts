@@ -134,13 +134,12 @@ const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
  * are ever cut. A one-finger drag pans as far as the overhang (taps stay taps, gestures.ts
  * SLOP), and `frameUnits` / `follow` pan the action on screen. Board3 cut more (tips' centres
  * on the edge, 56 px tiles), which critic4 read as a clipped board.
- * integrate12 (owner: "map needs to take up more screen, too hard to tap"): up to 60 px tiles, and
- * the corner tiles' centres may sit 12 px past the edge. Frame9's keep span still holds every
- * house, unit, spawn and chasm whole, so only an empty side tip runs off: 52 → 55 px tiles at 390
- * on Weir (the keep span binds there), up to 58 on a board with empty tips.
+ * integrate12: the cap rises to 60 px. The corner keep stays at 12 px, because a lit move tile on
+ * a tip must stay tappable (edge-hint.spec). The steeper pitch and the banner band leaving the
+ * board are what let the board grow.
  */
 const PORTRAIT_TILE = 60;
-const PORTRAIT_CROP_KEEP = -12;
+const PORTRAIT_CROP_KEEP = 12;
 /**
  * Frame8: phone landscape keeps the island's whole cliff on screen (world units under the land,
  * down to the column bottoms in the sea, terrain.ts BASE_Y): with a sliver of it the island ran
