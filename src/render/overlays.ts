@@ -34,7 +34,9 @@ import {
 } from './intents';
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
+import { UNIT_FADE_ALPHA } from './occlusion';
 import type { BoardBadge } from './overlays-dom';
+import { solidShare } from './units/fade';
 import { BOSS_KINDS } from './units/kinds';
 import { KEYLINE_HEX } from './units/xray';
 
@@ -425,6 +427,8 @@ export class Overlays {
    * `chainPointToward`); null or false: the chain starts at the footprint's edge.
    */
   chainFrom: ((id: string, dx: number, dz: number, out: number[]) => boolean) | null = null;
+  /** input12: a unit's ghost alpha now (units' `fadeOf`); its hero plate fades with it. */
+  fadeOf: ((id: string) => number) | null = null;
   /** Drowned hits per tile this frame (a unit's hits count on its footprint's top-left). */
   private hits = new Uint8Array(0);
   /** The intent that last counted a tile: one intent counts a unit once (C7). */
@@ -1134,8 +1138,12 @@ export class Overlays {
       const wz = this.space.wz(u.y);
       const top = this.markTop(x, y) + ABOVE + 0.007;
       if (wright) {
+        // input12 (critic11 P1): a ghosted wright is see-through, so her dark plate went with her
+        // body or it read through her as a black disc (units/fade.ts).
+        const kp = k * solidShare(this.fadeOf?.(u.id) ?? 1, UNIT_FADE_ALPHA);
+        if (kp < 0.02) continue;
         const w = HERO_PLATE_W;
-        d.mesh(a.ball, a.mark, wx, top, wz, w, 0.012, w, 0, HERO_PLATE, k, 0, false);
+        d.mesh(a.ball, a.mark, wx, top, wz, w, 0.012, w, 0, HERO_PLATE, kp, 0, false);
         continue;
       }
       // A rim disc with the dark plate over it: one batch, no ring (rings are picks).

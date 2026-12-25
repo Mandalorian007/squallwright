@@ -190,6 +190,8 @@ export interface UnitModels {
    * depth, so what it hides is seen through it and is not x-rayed.
    */
   setFade(id: string, alpha: number): void;
+  /** A unit's ghost alpha now, as `setFade` eases it (1 solid; 1 for a unit with no model). */
+  fadeOf(id: string): number;
   /**
    * Dim a unit that is done for the turn (polish5 critic4 #16): it stays a solid model, only
    * darker, cooler and greyer, with its glows turned down. `k` 0 is normal, 1 fully dimmed; it
@@ -784,6 +786,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     setFade(id, alpha) {
       const r = recs.get(id);
       if (r) r.fadeTo = Math.max(0, Math.min(1, alpha));
+    },
+
+    fadeOf(id) {
+      return recs.get(id)?.fade ?? 1;
     },
 
     setDim(id, k) {
