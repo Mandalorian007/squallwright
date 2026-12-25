@@ -15,13 +15,14 @@
     "id": "gust",
     "wright": "osric",
     "name": "Gust",
-    "text": "Hits the first unit ahead for 2, then pushes every unit in the 3 tiles ahead 1 tile away. A pushed unit that hits something takes a bump.",
+    "style": "hurl",
+    "text": "Blow the first unit 1 to 3 tiles ahead away until it slams into something. The slam hits both for 3. A hero is only nudged 1 tile.",
     "minRange": 1,
-    "maxRange": 1,
-    "damage": 2,
-    "size": 3,
-    "action": "Hits 2, pushes 1 tile",
-    "effect": "Hits the first unit for 2, then pushes the line of 3 tiles ahead 1 tile away."
+    "maxRange": 3,
+    "damage": 3,
+    "size": 1,
+    "action": "Hurl until it slams",
+    "effect": "Hurls the first unit ahead until it slams into something; the slam hits both for 3."
   },
   "draft": {
     "id": "draft",
@@ -39,12 +40,13 @@
     "id": "rime",
     "wright": "hesper",
     "name": "Rime",
-    "text": "Freeze the first unit or water in a straight line, up to 4 away. A Drowned takes 3 and freezes, then takes 2 more from any hit.",
+    "style": "lance",
+    "text": "A frost lance at the first Drowned up to 4 tiles ahead: it freezes and shatters for 5. Drowned behind it on the line freeze.",
     "minRange": 1,
     "maxRange": 4,
     "damage": 3,
-    "size": 1,
-    "action": "Freeze in a straight line",
-    "effect": "The first unit or water in a straight line, up to 4: a Drowned takes 3 and skips its attack."
+    "size": 4,
+    "action": "Shatter in a straight line",
+    "effect": "Shatters the first Drowned up to 4 ahead for 5 and freezes the Drowned behind it."
   }
 }

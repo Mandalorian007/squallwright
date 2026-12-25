@@ -460,7 +460,7 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
       battle: rules.newBattle(setup.battle),
     });
     for (const a of [
-      { type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 3 },
+      { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 4 }, // kit11: nudges Hesper east
       { type: 'ability', unit: 'hesper', ability: 'rime', x: 5, y: 5 },
       { type: 'move', unit: 'wren', x: 2, y: 4 },
       { type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 2 },

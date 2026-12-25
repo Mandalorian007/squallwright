@@ -16,8 +16,9 @@ const rangeOf = (a: string) => {
 };
 
 /**
- * Hesper at a corner, Wren two tiles east of her, every Drowned far off in the other corner,
- * dry ground all round: Rime's only target is Wren, and its south line is empty.
+ * Osric at a corner, Wren two tiles east of him, every Drowned far off in the other corner, dry
+ * ground all round: Gust's only target is Wren (kit11: the hurl takes the first unit, a hero is
+ * only nudged), and its south line is empty.
  */
 function friendsOnly(): GameState {
   const g = structuredClone({
@@ -30,7 +31,7 @@ function friendsOnly(): GameState {
   b.spawns = [];
   let n = 0;
   for (const u of b.units) {
-    if (u.id === 'hesper') Object.assign(u, { x: 0, y: 0, acted: false, moved: false });
+    if (u.id === 'osric') Object.assign(u, { x: 0, y: 0, acted: false, moved: false });
     else if (u.id === 'wren') Object.assign(u, { x: 2, y: 0 });
     else if (u.side === 'wright') Object.assign(u, { x: 0, y: b.height - 1 });
     else {
@@ -46,32 +47,32 @@ describe('rime1: the dim lane and "nothing useful in reach"', () => {
   it('laneOf marks every in-reach tile in the 4 lines, empty ones too, less the targets', () => {
     const g = friendsOnly();
     const b = g.battle!;
-    expect(b.units.some((u) => u.id === 'hesper')).toBe(true);
+    expect(b.units.some((u) => u.id === 'osric')).toBe(true);
     const L = rules.legalActions(g);
-    const r = rangeOf('rime')!;
-    const targets = targetsOf(L, 'hesper', 'rime');
+    const r = rangeOf('gust')!;
+    const targets = targetsOf(L, 'osric', 'gust');
     expect(targets).toEqual([{ x: 2, y: 0 }]);
-    const lane = laneOf(g, 'hesper', r, targets);
+    const lane = laneOf(g, 'osric', r, targets);
     // South: nothing there, but every tile in reach is marked.
     for (let k = Math.max(1, r.min); k <= r.max; k++) expect(lane).toContainEqual({ x: 0, y: k });
     expect(lane).not.toContainEqual({ x: 2, y: 0 });
-    // Never off the board (Hesper is in the corner: no north or west line).
+    // Never off the board (Osric is in the corner: no north or west line).
     for (const p of lane) {
       expect(p.x).toBeGreaterThanOrEqual(0);
       expect(p.y).toBeGreaterThanOrEqual(0);
     }
-    const h = highlightOf(L, { unit: 'hesper', ability: 'rime', armed: null }, g, rangeOf);
-    expect(h).toMatchObject({ unit: 'hesper', reach: [], targets });
+    const h = highlightOf(L, { unit: 'osric', ability: 'gust', armed: null }, g, rangeOf);
+    expect(h).toMatchObject({ unit: 'osric', reach: [], targets });
     expect((h as { lane: unknown[] }).lane.length).toBe(lane.length);
     // Without state, no lane (old callers unchanged).
-    expect(aimHighlight(L, 'hesper', 'rime').lane).toEqual([]);
+    expect(aimHighlight(L, 'osric', 'gust').lane).toEqual([]);
   });
 
   it('foesOf leaves out an ability whose only target is a friend', () => {
     const g = friendsOnly();
     const L = rules.legalActions(g);
     const preview = (a: Action) => rules.previewAction(g, a);
-    expect(foesOf(g, L, 'hesper', preview)).not.toContain('rime');
+    expect(foesOf(g, L, 'osric', preview)).not.toContain('gust');
   });
 
   it('foesOf keeps an ability that hits a Drowned', () => {

@@ -195,7 +195,9 @@ describe('HUD', () => {
     expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(
       /^Chain up-right: .* Chain down-left: /,
     );
-    expect(document.body.textContent).toContain('It can’t be frozen.');
+    expect(document.body.textContent).toContain(
+      'It can’t be frozen, but Rime’s lance still shatters it.',
+    );
     hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
     expect(q('.sw-insp__hp')?.hidden).toBe(true);
     expect(q('.sw-insp__tags')?.hidden).toBe(true);
@@ -896,8 +898,8 @@ describe('HUD', () => {
 describe('an armed ability says its numbers once (ux10, critic9)', () => {
   it('drops the hit the stat line already gives', () => {
     expect(aimedShort('draft')).toBe('Pulls the first unit 2 tiles');
-    expect(aimedShort('gust')).toBe('Pushes 1 tile');
-    expect(aimedShort('rime')).toBe('Freezes the first unit or water');
+    expect(aimedShort('gust')).toBe('Hurls the first unit until it slams');
+    expect(aimedShort('rime')).toBe('Shatters the first Drowned');
     expect(aimedShort('bolt')).toBe('Zap in a straight line');
   });
 });

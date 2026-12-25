@@ -17,8 +17,8 @@
     "id": "headwind",
     "wright": "osric",
     "name": "Headwind",
-    "text": "Gust pushes two tiles instead of one.",
-    "effect": "Osric's Gust pushes two tiles instead of one."
+    "text": "Gust's slam hits 4 instead of 3.",
+    "effect": "Osric's Gust slams for 4 instead of 3."
   },
   "crosswind": {
     "id": "crosswind",
@@ -38,7 +38,7 @@
     "id": "glacier",
     "wright": "hesper",
     "name": "Glacier",
-    "text": "Rime also reaches the tile behind the first.",
-    "effect": "Hesper's Rime also reaches the next tile in line."
+    "text": "Drowned behind Rime's target take 1 before they freeze.",
+    "effect": "Hesper's Rime hits the Drowned behind its target for 1."
   }
 }

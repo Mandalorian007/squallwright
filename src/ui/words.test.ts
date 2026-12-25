@@ -74,7 +74,7 @@ describe('words from content', () => {
     expect(unitName('beetle')).toBe('Brine beetle');
     expect(unitShort('beetle')).toBe('beetle');
     expect(unitShort('maelstrom')).toBe('the maelstrom');
-    expect(drownedNote('shellback')).toMatch(/Freeze it/);
+    expect(drownedNote('shellback')).toMatch(/Rime's shatter/);
     expect(weatherTip('rain')).toBe('Bolt a soggy crowd.');
   });
 });
@@ -230,7 +230,7 @@ describe('boss words', () => {
     expect(words).toMatch(
       /^Chain down-right: drags Wren 2 tiles.*Wren takes 1\. Chain up-left: catches nothing\.$/,
     );
-    expect(coldNote('anchor')).toBe('It can’t be frozen.');
+    expect(coldNote('anchor')).toBe('It can’t be frozen, but Rime’s lance still shatters it.');
     expect(coldNote('dredger')).toBeNull();
   });
 
@@ -558,18 +558,16 @@ describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () 
     expect(refusalLine('Gust', 'the beetle', 'too close (2 to 3)', { min: 2, max: 3 })).toBe(
       'Too close: Gust reaches 2-3 tiles.',
     );
-    expect(refusalLine('Rime', 'the Engine', "can't be frozen", r)).toBe(
-      "The Engine can't be frozen.",
+    // kit11: the lance wants a Drowned, the hurl any unit, and the first one in line takes it.
+    expect(refusalLine('Rime', null, 'no Drowned there', r)).toBe(
+      'Nothing to hit there: Rime needs a Drowned.',
     );
-    expect(refusalLine('Rime', 'the beetle', 'already frozen', r)).toBe(
-      'The beetle is already frozen.',
+    expect(refusalLine('Gust', null, 'nothing to hurl there', { min: 1, max: 3 })).toBe(
+      'Nothing to hurl there: Gust needs a unit.',
     );
-    expect(refusalLine('Rime', null, 'nothing to freeze there', r)).toBe(
-      'Nothing to freeze there: Rime needs a unit or water.',
-    );
-    expect(refusalLine('Rime', 'the beetle', 'water in the way stops the frost first', r)).toBe(
-      "Rime can't reach the beetle: water in the way stops the frost first.",
-    );
+    expect(
+      refusalLine('Rime', 'the Engine', 'the beetle in the way takes the lance first', r),
+    ).toBe("Rime can't reach the Engine: the beetle in the way takes the lance first.");
     expect(refusalLine('Bolt', null, 'blocked', r)).toBe("Bolt can't reach there.");
   });
 });

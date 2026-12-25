@@ -307,7 +307,7 @@ describe('R-12.2x the Anchor', () => {
     expect(unitIn(state.battle!, 'A').intent).toMatchObject({ dir: 'E', both: true });
   });
 
-  it("can't be frozen: Rime on it is not legal, and its chain always lands", () => {
+  it("can't be frozen, but the lance still shatters it (kit11): 5, and it is never left frozen", () => {
     const b = battleOf(
       board(BLANK, [{ id: 'A', def: 'anchor', x: 3, y: 2 }], 1, [
         { id: 'wren', def: 'wren', x: 0, y: 5 },
@@ -315,10 +315,15 @@ describe('R-12.2x the Anchor', () => {
         { id: 'hesper', def: 'hesper', x: 2, y: 2 },
       ]),
     );
-    const legal = rules.legalActions({ version: 1, run: null, battle: b });
-    expect(
-      legal.some((a) => a.type === 'ability' && a.ability === 'rime' && a.x === 3 && a.y === 2),
-    ).toBe(false);
+    const g: GameState = { version: 1, run: null, battle: b };
+    const rime = rules
+      .legalActions(g)
+      .find((a) => a.type === 'ability' && a.ability === 'rime' && a.x === 3 && a.y === 2);
+    expect(rime).toBeDefined();
+    const { state } = rules.applyAction(g, rime!);
+    const a = unitIn(state.battle!, 'A');
+    expect(a.hp).toBe(ANCHOR_HP - 5);
+    expect(a.frozen).toBeFalsy();
   });
 
   it('catches only the first thing on the line: a unit in front shields the house', () => {

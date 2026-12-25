@@ -91,7 +91,7 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [1, 1, 0, 0],
+  "spawnSchedule": [1, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "The pond froze around its spring. Anything that slides toward the middle goes through.",
   "teaches": "An ice sheet around a hole. A push toward the middle skates a Drowned into the hole from three tiles away; the wind does the same to wrights standing on the ice."

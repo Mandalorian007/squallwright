@@ -45,15 +45,25 @@ describe('numbers match docs/rules.md', () => {
     expect(u.shellback!.attack).toMatchObject({ kind: 'melee', damage: 2 });
     expect(u.siphon).toMatchObject({ hp: 2, move: 3, flier: true, drinksLightning: true });
     expect(u.tidecaller).toMatchObject({ hp: 2, move: 2, attack: { kind: 'flood', size: 2 } });
-    expect(u.maelstrom).toMatchObject({ hp: 6, size: 2, boss: true, nextPhase: 'engine' });
-    expect(u.engine).toMatchObject({ hp: 6, size: 2, boss: true, braced: true });
+    expect(u.maelstrom).toMatchObject({ hp: 8, size: 2, boss: true, nextPhase: 'engine' });
+    expect(u.engine).toMatchObject({ hp: 8, size: 2, boss: true, braced: true });
   });
 
-  test('abilities (D-032, +1 each): Bolt 3, Gust hits 2 then pushes, Rime bites 3 and freezes; Draft is retired', () => {
+  test('abilities (D-032, kit11): Bolt 3, Gust hurls 1-3 and slams for 3, Rime lances 1-4 (3 + shatter); Draft is retired', () => {
     expect(content.abilities.bolt).toMatchObject({ minRange: 1, maxRange: 4, damage: 3 });
-    expect(content.abilities.gust).toMatchObject({ damage: 2, size: 3 });
+    expect(content.abilities.gust).toMatchObject({
+      style: 'hurl',
+      damage: 3,
+      minRange: 1,
+      maxRange: 3,
+    });
     expect(content.abilities.draft).toMatchObject({ damage: 1, size: 2, minRange: 2, maxRange: 4 });
-    expect(content.abilities.rime).toMatchObject({ damage: 3, minRange: 1, maxRange: 4 });
+    expect(content.abilities.rime).toMatchObject({
+      style: 'lance',
+      damage: 3,
+      minRange: 1,
+      maxRange: 4,
+    });
   });
 
   test('upgrades: two per wright; Osric’s first is called Headwind (D-013)', () => {

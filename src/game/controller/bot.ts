@@ -89,6 +89,7 @@ export const MEND_MISSING = 2;
  * which costs it about 3 (a two-tile push throws Drowned past the bumps the bot planned).
  * So: the reach upgrades first (Arc and Crosswind hit more Drowned per action, and Glacier freezes
  * two), then Shatter, then Grounded (the bot already avoids bolting its own wrights), Headwind last.
+ * (Measured on the classic kit; kit11's Headwind is a +1 slam, not re-swept.)
  */
 export const UPGRADE_PRIORITY: readonly UpgradeId[] = [
   'arc',
@@ -233,22 +234,21 @@ export function scoreAction(
 }
 
 /**
- * Would this Rime freeze a boss before the bolts land? A frozen boss takes no bolt damage (R-8.1)
- * and stays frozen until round end (R-8.2), so freezing it first wastes the turn's lightning
- * (D-020). Freezing it after Wren has acted (or when she can't) is still fine.
- * This holds with Shatter too: freezing first lets the first hit thaw it for +2, but the bot then
- * won the-eye 60% of the time with Shatter against 71% without; with this rule it is 72%
- * (300 seeds, docs/workstreams/bot.md).
+ * Would this Rime leave a boss frozen before the bolts land? A frozen boss takes no bolt damage
+ * (R-8.1) and stays frozen until round end (R-8.2), so freezing it first wastes the turn's
+ * lightning (D-020). Freezing it after Wren has acted (or when she can't) is still fine.
+ * kit11: the lance thaws its own target at once, so lancing a boss is always fine; only a boss
+ * frozen in the lance's wake counts. `after` is the action's preview state: any size-2 Drowned
+ * frozen there that wasn't before is a boss frozen early.
  */
-export function freezesBossEarly(b: BattleState, a: Action): boolean {
+export function freezesBossEarly(b: BattleState, a: Action, after: BattleState | null): boolean {
   if (a.type !== 'ability' || a.ability !== 'rime') return false;
-  const target = b.units.find(
-    (u) =>
-      u.side === 'drowned' && u.x <= a.x && a.x < u.x + u.size && u.y <= a.y && a.y < u.y + u.size,
-  );
-  if (target?.size !== 2) return false;
   const wren = b.units.find((u) => u.id === 'wren');
-  return !!wren && !wren.acted && !wren.frozen;
+  if (!wren || wren.acted || wren.frozen) return false;
+  const was = new Set(b.units.filter((u) => u.frozen).map((u) => u.id));
+  return (after?.units ?? []).some(
+    (u) => u.side === 'drowned' && u.size === 2 && u.frozen && !was.has(u.id),
+  );
 }
 
 /** Best positive ability among `actions` for the state, with its score; ties broken by rng. */
@@ -263,8 +263,8 @@ function bestAbility(
   let best: { action: Action; score: number } | null = null;
   for (const a of actions) {
     if (a.type !== 'ability') continue;
-    if (freezesBossEarly(b, a)) continue;
-    const raw = scoreAction(rules, state, a, base).score;
+    const { score: raw, preview } = scoreAction(rules, state, a, base);
+    if (freezesBossEarly(b, a, preview.state.battle)) continue;
     if (raw <= 0) continue;
     const score = raw + nextFloat(rng) * 0.01;
     if (!best || score > best.score) best = { action: a, score };

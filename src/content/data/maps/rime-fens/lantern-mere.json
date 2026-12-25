@@ -91,7 +91,7 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [1, 1, 0, 0],
+  "spawnSchedule": [1, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "The lantern isles stand in open water. A bolt in the mere hits everything wading, and frost locks whoever stays.",
   "teaches": "Houses on isles in a mere. Waders are easy chain targets and frost freezes them in place."
