@@ -5,7 +5,7 @@ import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
 import { beats } from './beats';
 
-function lineEvents(sit: number, line: number): GameEvent[][] {
+function lineEvents(sit: number, line: number): GameEvent[][] | null {
   const rules = createRules(loadContent());
   const s = SITUATIONS[sit - 1]!;
   const l = s.lines[line]!;
@@ -15,6 +15,9 @@ function lineEvents(sit: number, line: number): GameEvent[][] {
     // D-032: +1 damage ends some lines early (their STALE_D032 outcomes); stop at the battle's end.
     const ph = state.battle?.phase;
     if (ph === 'won' || ph === 'lost') break;
+    // D-033: the fixtures are classic-kit (checked on TEST_CONTENT); a line kit11 can't play is skipped.
+    const legal = rules.legalActions(state).map((x) => JSON.stringify(x));
+    if (!legal.includes(JSON.stringify(a))) return null;
     const r = rules.applyAction(state, a);
     state = r.state;
     all.push(r.events);
@@ -24,7 +27,7 @@ function lineEvents(sit: number, line: number): GameEvent[][] {
 
 describe('beats', () => {
   it('plays situation 6 as strike, one beat per chain depth, deaths where the arc lands', () => {
-    const bolt = lineEvents(6, 2)[2]!;
+    const bolt = lineEvents(6, 2)![2]!;
     const bs = beats(bolt);
     const strikeBeat = bs.findIndex((b) => b.some((e) => e.type === 'strike'));
     expect(strikeBeat).toBeGreaterThanOrEqual(0);
@@ -59,7 +62,7 @@ describe('beats', () => {
         // D-032: lines that use the retired Draft can no longer be played.
         if (l.actions.some((a) => a.type === 'ability' && (a.ability as string) === 'draft'))
           return;
-        for (const evs of lineEvents(s.id, i)) {
+        for (const evs of lineEvents(s.id, i) ?? []) {
           const bs = beats(evs);
           expect(bs.flat()).toHaveLength(evs.length);
           for (const b of bs) expect(b.length).toBeGreaterThan(0);
