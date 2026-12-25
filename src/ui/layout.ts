@@ -54,7 +54,9 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
     // Storm Carnival (D-032): a 60 px top bar (hearts, weather, pause), the board, one help
     // bubble, three round hero buttons, then the picked wright's ability chips over Undo, Restart,
     // Hint and the gold End turn.
-    rows: [60, 'fill', 52, 72, 128],
+    // clarity12: the bottom strip gains a 50 px row on top for the picked hero's kit strip (what
+    // their ability does, a tiny card of it, and where it works now), right over their buttons.
+    rows: [60, 'fill', 52, 72, 178],
     areas: ['top', 'fill', 'captionLane', 'cardLane', 'bottom'],
     tapMin: 44,
     pad: 4,
@@ -63,7 +65,7 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
 };
 
 export type WidgetName =
-  'almanac' | 'glass' | 'turn' | 'units' | 'abilities' | 'controls' | 'end' | 'readout';
+  'almanac' | 'glass' | 'turn' | 'units' | 'abilities' | 'kit' | 'controls' | 'end' | 'readout';
 
 export interface HudRect {
   x: number;
@@ -159,6 +161,9 @@ export function landscapeRects(
     almanac: { x: x0, y: top, width: side, height: almanacH },
     glass: { x: x0, y: glassY, width: side, height: GLASS_H },
     abilities: { x: x0, y: abilY, width: side, height: Math.max(0, y1 - abilY) },
+    // clarity12: no room for the kit strip beside a short board; the ability buttons there carry
+    // their sentence, and the board's marks and chips still show. Hidden (see hud.ts).
+    kit: { x: x0, y: abilY, width: 0, height: 0 },
     turn: { x: x1 - TURN_W, y: y0, width: TURN_W, height: TOP_H },
     units: { x: rx, y: top, width: side, height: unitsH },
     controls: { x: rx, y: y1 - endH - GAP - CTL_H, width: side, height: CTL_H },
@@ -209,6 +214,7 @@ export const HUD_PLACES: Readonly<Record<WidgetName, { place: Place; order: numb
   glass: { place: place('glass', 'left', 'top'), order: 0 },
   almanac: { place: place('almanac', 'left', 'top'), order: 1 },
   abilities: { place: place('abilities', 'left', 'bottom'), order: 2 },
+  kit: { place: place('kit', 'left', 'bottom'), order: 1.5 },
   turn: { place: place('turn', 'right', 'top'), order: 3 },
   units: { place: place('units', 'right', 'cardLane'), order: 4 },
   controls: { place: place('controls', 'right', 'bottom'), order: 5 },

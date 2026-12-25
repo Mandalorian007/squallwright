@@ -350,6 +350,11 @@ export interface Selection {
    * It is marked strongly and the other targets draw dim, so the choice reads at a glance.
    */
   armed?: Coord | null;
+  /**
+   * clarity12: with no ability chosen, the Drowned the picked hero's ability can hit from here,
+   * marked in the hero's colour beside the move tiles, so "what can she do" shows on select.
+   */
+  peek?: readonly Coord[];
 }
 
 /**
@@ -1669,6 +1674,21 @@ export class Overlays {
         this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.84, 0.003);
       }
       d.dim = 1;
+    }
+    // clarity12: the ability's live targets on select, in the hero's colour (corners, a ring).
+    const peekHero = AIM_HERO[s.unit];
+    if (!aiming && s.peek && s.peek.length > 0 && peekHero) {
+      for (let i = 0; i < s.peek.length; i++) {
+        const p = s.peek[i]!;
+        this.hintDim(d, p.x, p.y);
+        const dim = d.dim;
+        d.dim = dim * UNDER_UNIT;
+        this.flat(d, 'quad', p.x, p.y, peekHero[0], 0, 0.92);
+        d.dim = dim;
+        this.flat(d, 'brackets', p.x, p.y, peekHero[1], 0, 0.86, 0.004);
+      }
+      d.dim = 1;
+      this.targetRings(d, s.peek, peekHero[1]);
     }
     // The rest of the ability's lines, dim (rime1): a line with nothing in it still shows its
     // reach, so a new player sees the ability works and the line is simply empty.

@@ -1,0 +1,390 @@
+/**
+ * clarity12 (owner playtest: "these abilities need to be way more intuitive … it should be
+ * obvious when a character is selected what they can do"): the kit strip. The moment a hero is
+ * picked it says, in the strip right over their ability button:
+ *
+ * - what the ability does, as a verb and one plain line with its live numbers;
+ * - a tiny Into-the-Breach style card: the caster, the target and what happens to it;
+ * - where it works right now ("2 Drowned marked on the board: tap one"), or why it can't.
+ *
+ * The first time each hero is picked in a session it glows once and reads "New" (the coach mark):
+ * no card over the board, and a tap on the strip dismisses it (and aims the ability).
+ */
+import type { AbilityId, BattleState } from '../rules/types';
+import { WRIGHT_COLOR, WRIGHT_NAME } from './words';
+
+/** What one ability is, in a verb and one line (the strip's words). Live numbers come in. */
+export interface KitWords {
+  verb: string;
+  line: string;
+}
+
+type Live = { hit: number; min: number; max: number };
+
+const span = (l: Live) => (l.min === l.max ? `${l.max}` : `${l.min}\u2013${l.max}`);
+
+/** One plain line per ability (kit11). Short enough for two lines of the 360 px strip. */
+export function kitWords(a: AbilityId, l: Live, b: Pick<BattleState, 'upgrades'> | null): KitWords {
+  const ups = b?.upgrades ?? [];
+  switch (a) {
+    case 'bolt':
+      return {
+        verb: 'Zap',
+        line: `Zaps a tile ${span(l)} away in a line for ${l.hit}. Chains through water to every Drowned in it.`,
+      };
+    case 'gust':
+      return {
+        verb: 'Throw',
+        line: `Throws the first unit ${span(l)} away until it slams into something. ${l.hit} damage to both.${ups.includes('crosswind') ? ' Pushes his neighbours out.' : ''}`,
+      };
+    case 'rime':
+      return {
+        verb: 'Lance',
+        line: `Shatters the first Drowned ${span(l)} away for ${l.hit}. Drowned behind it on the line freeze.`,
+      };
+    case 'draft':
+      return {
+        verb: 'Pull',
+        line: `Pulls the first unit ${span(l)} away 2 tiles toward him. A Drowned takes ${l.hit}.`,
+      };
+  }
+}
+
+/** What the strip's last line says about where the ability works right now. */
+export type KitState =
+  /** `n` Drowned marked on the board: tap one. */
+  | { kind: 'targets'; n: number }
+  /** Targets, but none of them a Drowned (Bolt on empty sand). */
+  | { kind: 'noFoe'; canMove: boolean }
+  /** Nothing in its lines from here. */
+  | { kind: 'empty'; canMove: boolean }
+  /** The ability is chosen: lit tiles wait for a tap. */
+  | { kind: 'aiming' }
+  /** A target waits for Confirm. */
+  | { kind: 'waiting' }
+  /** The hero has acted (or is frozen, or done). */
+  | { kind: 'done'; why: string }
+  /** Unknown (no command from the scene): say nothing. */
+  | { kind: 'none' };
+
+/** The strip's "where" line, in the player's words. */
+export function kitWhere(s: KitState, tap: 'Tap' | 'Click'): string {
+  switch (s.kind) {
+    case 'targets':
+      return s.n === 1
+        ? `1 Drowned marked on the board \u2014 ${tap.toLowerCase()} it to aim`
+        : `${s.n} Drowned marked on the board \u2014 ${tap.toLowerCase()} one to aim`;
+    case 'noFoe':
+      return s.canMove
+        ? 'No Drowned in line from here \u2014 move first'
+        : 'No Drowned in line from here';
+    case 'empty':
+      return s.canMove
+        ? 'Nothing in line from here \u2014 move, then use it'
+        : 'Nothing in line from here';
+    case 'aiming':
+      return `${tap} a lit tile to see exactly what happens`;
+    case 'waiting':
+      return `${tap} Confirm or the tile again \u00b7 Undo takes it back`;
+    case 'done':
+      return s.why;
+    case 'none':
+      return '';
+  }
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const T = 18;
+const G = 2;
+const Y = 16;
+const tx = (i: number) => 1 + i * (T + G);
+const cx = (i: number) => tx(i) + T / 2;
+const CY = Y + T / 2;
+
+const GROUND = '#46664a';
+const WATER = '#2f86b5';
+const ICE = '#bfe6ff';
+const ROCK = '#8c7a62';
+const FOE = '#1d242b';
+const FOE_RIM = '#ff6b5a';
+const INK = '#10181c';
+
+function tile(i: number, fill: string): string {
+  return `<rect x="${tx(i)}" y="${Y}" width="${T}" height="${T}" rx="3" fill="${fill}"/>`;
+}
+function hero(i: number, color: string): string {
+  return `<circle cx="${cx(i)}" cy="${CY}" r="6" fill="${color}" stroke="${INK}" stroke-width="1.6"/>`;
+}
+function foe(i: number, ghost = false): string {
+  const o = ghost ? ' opacity="0.35" stroke-dasharray="2 1.5"' : '';
+  return `<circle cx="${cx(i)}" cy="${CY}" r="5.5" fill="${FOE}" stroke="${FOE_RIM}" stroke-width="1.6"${o}/>`;
+}
+function num(i: number, text: string, color = '#fff', dx = 0): string {
+  return `<text x="${cx(i) + dx}" y="11" text-anchor="middle" font-size="10" font-weight="900" fill="${color}" stroke="${INK}" stroke-width="2.6" paint-order="stroke" font-family="system-ui, sans-serif">${text}</text>`;
+}
+function burst(x: number, y: number, color: string): string {
+  const pts: string[] = [];
+  for (let k = 0; k < 16; k++) {
+    const r = k % 2 === 0 ? 7 : 3;
+    const a = (k / 16) * Math.PI * 2;
+    pts.push(`${(x + Math.cos(a) * r).toFixed(1)},${(y + Math.sin(a) * r).toFixed(1)}`);
+  }
+  return `<polygon points="${pts.join(' ')}" fill="${color}" stroke="${INK}" stroke-width="1"/>`;
+}
+const flake = (i: number) =>
+  `<path d="M${cx(i)} ${CY - 6}v12M${cx(i) - 5.2} ${CY - 3}l10.4 6M${cx(i) - 5.2} ${CY + 3}l10.4 -6" stroke="${ICE}" stroke-width="1.5" stroke-linecap="round"/>`;
+
+/**
+ * The ability's card: a row of five tiles, the caster on the left, the target and what happens to
+ * it, the hit's numbers over the tiles they land on. Static: it explains the rule, the board shows
+ * the real case.
+ */
+export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): string {
+  const n = String(hit);
+  switch (a) {
+    case 'bolt':
+      return [
+        tile(0, GROUND),
+        tile(1, GROUND),
+        tile(2, GROUND),
+        tile(3, WATER),
+        tile(4, WATER),
+        hero(0, color),
+        foe(3),
+        foe(4),
+        `<path d="M${cx(0) + 6} ${CY - 2}l10 -4l4 5l12 -5l4 5l10 -4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`,
+        `<path d="M${cx(3) + 4} ${CY + 5}l4 -3l4 3l4 -3" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>`,
+        num(3, n, color),
+        num(4, n, color),
+      ].join('');
+    case 'gust':
+      return [
+        tile(0, GROUND),
+        tile(1, GROUND),
+        tile(2, GROUND),
+        tile(3, GROUND),
+        tile(4, ROCK),
+        `<rect x="${tx(4) + 2}" y="${Y - 3}" width="${T - 4}" height="${T}" rx="2" fill="${ROCK}" stroke="${INK}" stroke-width="1.4"/>`,
+        hero(0, color),
+        foe(1, true),
+        `<path d="M${cx(1) + 4} ${CY}H${cx(3) - 7}" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/>`,
+        `<path d="M${cx(3) - 10} ${CY - 4}l4 4l-4 4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+        foe(3),
+        burst(tx(4) - 1, CY, '#ffd34d'),
+        num(3, n, '#ffd34d', -2),
+        num(4, n, '#ffd34d', 2),
+      ].join('');
+    case 'rime':
+      return [
+        tile(0, GROUND),
+        tile(1, GROUND),
+        tile(2, GROUND),
+        tile(3, '#5d8fae'),
+        tile(4, '#5d8fae'),
+        hero(0, color),
+        `<path d="M${cx(0) + 6} ${CY}H${cx(2) - 6}" stroke="${ICE}" stroke-width="2.6" stroke-linecap="round"/>`,
+        `<path d="M${cx(2) - 9} ${CY - 4}l4 4l-4 4" fill="none" stroke="${ICE}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+        burst(cx(2), CY, ICE),
+        foe(3),
+        foe(4),
+        flake(3),
+        flake(4),
+        num(2, n, ICE),
+        num(3, '\u2744\ufe0e', ICE),
+        num(4, '\u2744\ufe0e', ICE),
+      ].join('');
+    case 'draft':
+      return [
+        tile(0, GROUND),
+        tile(1, GROUND),
+        tile(2, GROUND),
+        tile(3, GROUND),
+        tile(4, GROUND),
+        hero(0, color),
+        foe(4, true),
+        foe(2),
+        `<path d="M${cx(4) - 5} ${CY}H${cx(2) + 7}" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/>`,
+        `<path d="M${cx(2) + 10} ${CY - 4}l-4 4l4 4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+        num(2, n, color),
+      ].join('');
+  }
+}
+
+/** A fresh diagram element (an SVG, 100×36), for `a` in `hero`'s colour. */
+export function kitDiagram(doc: Document, a: AbilityId, hero: string, hit: number): SVGSVGElement {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 36');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'sw-kit__pic');
+  const color = (WRIGHT_COLOR as Record<string, string>)[hero] ?? '#ffcf33';
+  svg.innerHTML = kitDiagramMarkup(a, color, hit);
+  return svg;
+}
+
+const STYLE_ID = 'sw-kit-style';
+const STYLE = `
+.tc-region[data-region="bottom"] > .sw-kit { flex: 0 0 100%; height: 46px; min-height: 44px; }
+/* Upright phones: the help line right above says where and how (tap, Confirm), so the strip is
+   the ability's card only, and the board keeps its height (tap4: tiles at least 40 px tall). */
+.tc-region[data-region="bottom"] > .sw-kit .sw-kit__where { display: none; }
+.tc-region[data-region="bottom"] > .sw-kit .sw-kit__title { font-size: 14px; }
+.tc-region[data-region="bottom"] > .sw-kit .sw-kit__line { font-size: 11.5px; line-height: 1.14; }
+.tc-region[data-region="left"] > .sw-kit { height: auto; min-height: 64px; align-items: flex-start;
+  padding-top: 6px; padding-bottom: 6px; }
+.tc-region[data-region="left"] > .sw-kit .sw-kit__where { white-space: normal; }
+.tc-region[data-region="left"] > .sw-kit .sw-kit__line { display: block; overflow: visible; }
+.sw-kit { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; min-height: 52px;
+  padding: 2px 10px 2px 6px; text-align: left; border-radius: 12px;
+  background: rgba(14, 22, 27, 0.88); border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-left: 4px solid var(--sw-wright, #ffcf33); color: var(--sw-bone, #f4ead2); }
+.sw-kit[data-off] { visibility: hidden; pointer-events: none; }
+.tc-region[data-region="free"] > .sw-kit, .sw-kit[data-gone] { display: none; }
+.sw-kit__picbox { flex: none; display: flex; width: 92px; height: 34px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35); padding: 1px 2px; }
+.sw-kit__pic { width: 100%; height: 100%; }
+.sw-kit__body { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; gap: 1px; }
+.sw-kit__head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sw-kit__title { font-family: var(--sw-font-display); font-weight: 900; font-size: 15px; line-height: 1;
+  letter-spacing: 0.03em; text-transform: uppercase; color: var(--sw-wright, #ffcf33); white-space: nowrap; }
+.sw-kit__new { display: none; font: 800 10px/14px var(--sw-font-body); padding: 0 6px; border-radius: 7px;
+  background: var(--sw-wright, #ffcf33); color: #10181c; text-transform: uppercase; letter-spacing: 0.06em; }
+.sw-kit[data-coach] .sw-kit__new { display: inline-block; }
+.sw-kit__line { font-size: 12px; line-height: 1.18; font-weight: 600; color: var(--sw-whitewash, #fff);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.sw-kit__where { font-size: 11px; line-height: 1.15; font-weight: 700; color: var(--sw-wright, #ffcf33);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-kit[data-state="empty"] .sw-kit__where, .sw-kit[data-state="noFoe"] .sw-kit__where,
+.sw-kit[data-state="done"] .sw-kit__where { color: rgba(244, 234, 210, 0.7); }
+.sw-kit[data-coach] { animation: sw-kit-coach 1.6s ease-in-out 3; }
+@keyframes sw-kit-coach { 50% { box-shadow: 0 0 0 2px var(--sw-wright, #ffcf33), 0 0 14px var(--sw-wright, #ffcf33); } }
+@media (prefers-reduced-motion: reduce) {
+  .sw-kit[data-coach] { animation: none; box-shadow: 0 0 0 2px var(--sw-wright, #ffcf33); }
+}
+.sw-kit:focus-visible { outline: 2px solid var(--sw-whitewash, #fff); outline-offset: -2px; }
+`;
+
+function ensureStyle(doc: Document): void {
+  if (doc.getElementById(STYLE_ID)) return;
+  const st = doc.createElement('style');
+  st.id = STYLE_ID;
+  st.textContent = STYLE;
+  doc.head.append(st);
+}
+
+/** Heroes whose strip has shown its coach mark this session (memory only: no storage). */
+const coached = new Set<string>();
+
+/** What the HUD hands the strip each render. */
+export interface KitView {
+  hero: string | null;
+  ability: AbilityId | null;
+  /** The ability's live numbers (upgrades included). */
+  live: Live;
+  state: KitState;
+  battle: Pick<BattleState, 'upgrades'> | null;
+  tap: 'Tap' | 'Click';
+}
+
+export interface KitStrip {
+  el: HTMLButtonElement;
+  update(v: KitView): void;
+  /** Tests: forget which heroes were coached. */
+  resetCoach(): void;
+}
+
+/**
+ * The strip. `onTap`: the player tapped it (aim the ability, as its button does). Its accessible
+ * name is the whole of what it says.
+ */
+export function createKitStrip(doc: Document, onTap: () => void): KitStrip {
+  ensureStyle(doc);
+  const el = doc.createElement('button');
+  el.type = 'button';
+  el.className = 'sw-hud sw-kit';
+  el.setAttribute('data-off', '');
+  el.tabIndex = -1;
+  const pic = doc.createElement('span');
+  pic.className = 'sw-kit__picbox';
+  const body = doc.createElement('span');
+  body.className = 'sw-kit__body';
+  const head = doc.createElement('span');
+  head.className = 'sw-kit__head';
+  const badge = doc.createElement('span');
+  badge.className = 'sw-kit__new';
+  badge.textContent = 'New';
+  const title = doc.createElement('span');
+  title.className = 'sw-kit__title';
+  head.append(badge, title);
+  const line = doc.createElement('span');
+  line.className = 'sw-kit__line';
+  const where = doc.createElement('span');
+  where.className = 'sw-kit__where';
+  body.append(head, line, where);
+  el.append(pic, body);
+  let picKey = '';
+  let coachHero: string | null = null;
+  el.addEventListener('click', () => {
+    if (coachHero) {
+      coachHero = null;
+      el.removeAttribute('data-coach');
+    }
+    onTap();
+  });
+  const set = (n: HTMLElement, t: string) => {
+    if (n.textContent !== t) n.textContent = t;
+  };
+  return {
+    el,
+    update(v) {
+      const on = v.hero !== null && v.ability !== null;
+      // Off, it keeps its room (the buttons under it never jump) and is out of reach.
+      if (on === el.hasAttribute('data-off')) {
+        if (on) el.removeAttribute('data-off');
+        else el.setAttribute('data-off', '');
+        el.tabIndex = on ? 0 : -1;
+        if (on) el.removeAttribute('aria-hidden');
+        else el.setAttribute('aria-hidden', 'true');
+      }
+      if (!on || !v.hero || !v.ability) {
+        coachHero = null;
+        el.removeAttribute('data-coach');
+        return;
+      }
+      const a = v.ability;
+      const w = kitWords(a, v.live, v.battle);
+      const key = `${v.hero}:${a}:${v.live.hit}`;
+      if (key !== picKey) {
+        picKey = key;
+        pic.replaceChildren(kitDiagram(doc, a, v.hero, v.live.hit));
+      }
+      el.style.setProperty('--sw-wright', (WRIGHT_COLOR as Record<string, string>)[v.hero] ?? '');
+      el.dataset.wright = v.hero;
+      el.dataset.state = v.state.kind;
+      const name = (WRIGHT_NAME as Record<string, string>)[v.hero] ?? v.hero;
+      const abilityName = a.charAt(0).toUpperCase() + a.slice(1);
+      set(title, `${abilityName} \u00b7 ${w.verb}`);
+      set(line, w.line);
+      const whereText = kitWhere(v.state, v.tap);
+      set(where, whereText);
+      where.hidden = whereText === '';
+      // The coach mark: the first pick of each hero this session, until it is tapped or the
+      // hero is let go (then it never shows for them again).
+      if (!coached.has(v.hero)) {
+        coached.add(v.hero);
+        coachHero = v.hero;
+      }
+      if (coachHero !== null && coachHero !== v.hero) coachHero = null;
+      const coach = coachHero === v.hero && v.state.kind !== 'waiting';
+      if (coach) el.setAttribute('data-coach', '');
+      else el.removeAttribute('data-coach');
+      el.setAttribute(
+        'aria-label',
+        `Ability card. ${name}'s ${abilityName}, ${w.verb.toLowerCase()}: ${w.line} ${whereText}`.trim(),
+      );
+    },
+    resetCoach() {
+      coached.clear();
+      coachHero = null;
+    },
+  };
+}

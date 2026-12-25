@@ -1,0 +1,115 @@
+/**
+ * clarity12 (owner playtest: "it should be obvious when a character is selected what they can
+ * do"): the moment a hero is picked, before any ability is tapped, the board marks every Drowned
+ * their ability can hit from where they stand, with a chip that says what that hit does ("Kills",
+ * "Kills 2", "−3"). A tap on a marked Drowned aims at it (`directAbility`), so the marks are both
+ * the answer to "what can she do?" and the way to do it.
+ *
+ * Pure: it reads the legal list and each target's own preview, so the chip equals the result.
+ */
+import type { AbilityId, Action, Coord, GameEvent, GameState, UnitId } from '../rules/types';
+import { touchesFoe } from './battle-model';
+
+/** One marked target of the picked hero's ability. */
+export interface PeekTarget {
+  x: number;
+  y: number;
+  ability: AbilityId;
+  /** Drowned the hit kills (falls, drowns and slams included). */
+  kills: number;
+  /** Damage to the Drowned it leaves alive. */
+  dmg: number;
+  /** Drowned it freezes and leaves alive. */
+  frozen: number;
+}
+
+/** The chip's words: "Kills 2", "Kills", "−3", "Freezes". */
+export function peekLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen'>): string {
+  if (t.kills > 1) return `Kills ${t.kills}`;
+  if (t.kills === 1) return t.dmg > 0 ? `Kills +${t.dmg}` : 'Kills';
+  if (t.dmg > 0) return `\u2212${t.dmg}`;
+  if (t.frozen > 0) return 'Freezes';
+  return 'Hits';
+}
+
+/** What one previewed hit does to the Drowned, from its own events. */
+function tally(
+  state: GameState,
+  events: readonly GameEvent[],
+): Omit<PeekTarget, 'x' | 'y' | 'ability'> & { foes: string } {
+  const units = state.battle?.units ?? [];
+  const drowned = (id: UnitId) => units.find((u) => u.id === id)?.side === 'drowned';
+  const dead = new Set<UnitId>();
+  const hurt = new Map<UnitId, number>();
+  const iced = new Set<UnitId>();
+  for (const e of events) {
+    if (!('unit' in e) || !drowned(e.unit)) continue;
+    if (e.type === 'death' || e.type === 'eaten') dead.add(e.unit);
+    else if (e.type === 'damage' && e.amount > 0)
+      hurt.set(e.unit, (hurt.get(e.unit) ?? 0) + e.amount);
+    else if (e.type === 'freeze') iced.add(e.unit);
+  }
+  let dmg = 0;
+  for (const [id, n] of hurt) if (!dead.has(id)) dmg += n;
+  let frozen = 0;
+  for (const id of iced) if (!dead.has(id)) frozen++;
+  const foes = [...new Set([...dead, ...hurt.keys(), ...iced])].sort().join(',');
+  return { kills: dead.size, dmg, frozen, foes };
+}
+
+/**
+ * Every target of `unit`'s abilities that does something to the Drowned, one per tile. A tile
+ * with a Drowned on it always counts; an empty tile (Bolt into a puddle that chains) counts only
+ * when no Drowned-held target already hits the same Drowned, so one pool is one mark, not six.
+ */
+export function peekTargets(
+  state: GameState,
+  legal: readonly Action[],
+  unit: UnitId,
+  preview: (a: Action) => { events: readonly GameEvent[] },
+): PeekTarget[] {
+  const b = state.battle;
+  if (!b || b.phase !== 'player') return [];
+  const on = (x: number, y: number) =>
+    b.units.some((u) => {
+      if (u.side !== 'drowned' || u.hp <= 0) return false;
+      const s = u.size ?? 1;
+      return x >= u.x && x < u.x + s && y >= u.y && y < u.y + s;
+    });
+  const held: PeekTarget[] = [];
+  const loose: (PeekTarget & { foes: string })[] = [];
+  const seen = new Set<string>();
+  const heldFoes = new Set<string>();
+  for (const a of legal) {
+    if (a.type !== 'ability' || a.unit !== unit) continue;
+    const k = `${a.x},${a.y}`;
+    if (seen.has(k)) continue;
+    const ev = preview(a).events;
+    if (!touchesFoe(state, ev)) continue;
+    seen.add(k);
+    const t = tally(state, ev);
+    const out = {
+      x: a.x,
+      y: a.y,
+      ability: a.ability,
+      kills: t.kills,
+      dmg: t.dmg,
+      frozen: t.frozen,
+    };
+    if (on(a.x, a.y)) {
+      held.push(out);
+      heldFoes.add(t.foes);
+    } else loose.push({ ...out, foes: t.foes });
+  }
+  const looseFoes = new Set<string>();
+  for (const t of loose) {
+    if (heldFoes.has(t.foes) || looseFoes.has(t.foes)) continue;
+    looseFoes.add(t.foes);
+    held.push({ x: t.x, y: t.y, ability: t.ability, kills: t.kills, dmg: t.dmg, frozen: t.frozen });
+  }
+  return held;
+}
+
+/** The tiles alone, for the board's marks. */
+export const peekTiles = (ts: readonly PeekTarget[]): Coord[] =>
+  ts.map((t) => ({ x: t.x, y: t.y }));
