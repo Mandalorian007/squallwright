@@ -195,7 +195,9 @@ describe('HUD', () => {
     expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(
       /^Chain up-right: .* Chain down-left: /,
     );
-    expect(document.body.textContent).toContain('It can’t be frozen.');
+    expect(document.body.textContent).toContain(
+      'It can’t be frozen, but Rime’s lance still shatters it.',
+    );
     hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
     expect(q('.sw-insp__hp')?.hidden).toBe(true);
     expect(q('.sw-insp__tags')?.hidden).toBe(true);

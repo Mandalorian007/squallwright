@@ -130,7 +130,9 @@ export function unitShort(def: string): string {
 /** A boss that ice can't hold says so (the Anchor, the Engine); null for the rest. */
 export function coldNote(def: string): string | null {
   const d = CONTENT.units[def];
-  return d?.boss && d.freezable === false ? 'It can’t be frozen.' : null;
+  return d?.boss && d.freezable === false
+    ? 'It can’t be frozen, but Rime’s lance still shatters it.'
+    : null;
 }
 
 /**

@@ -91,7 +91,7 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [1, 0, 0, 0],
+  "spawnSchedule": [1, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "Tidecallers are singing the meadow under. Their water carries your bolts until the frost turns it to ice.",
   "teaches": "Dry ground and two Tidecallers. Each flood makes new water, so chains grow every turn; frost then turns the floods to ice that slides and breaks chains."

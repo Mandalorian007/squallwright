@@ -433,3 +433,13 @@ The rollout has three gates:
 - **Look:** "Storm Carnival", a bright toy diorama with chunky UI and loud hero colours. **Portrait phone is now the primary layout** (this reverses D-012's landscape-first). The "three lights only" law is retired. The new law: glow and saturation are only for what you act on or react to; scenery stays calmer than the actors.
 - **Kept:** every enemy action is shown before you commit, previews always match the result, position beats damage, houses come first, three distinct wrights, short battles on a clock, determinism, and the Daily.
 - **Backlog:** a "Squall rules" hard mode with the pre-casual numbers.
+
+## D-033 · kit11: Gust hurls, Rime lances (2026-12-25, refines D-032's wright kits)
+- **Why:** playtest said only Bolt felt good. The sim agreed: Gust and Rime rarely killed, and their payoff was hard to see. Full design and sweeps: `docs/design/kit11.md`.
+- **Gust (`style: 'hurl'`):** the first unit 1–3 away. A wright is pushed 1 tile (Gust still rescues). Anything else flies until it slams: 3 to it and 3 to what it hits; edges, rocks, houses (one heart) and bosses all count; a phase-1 Maelstrom eats it; a chasm drops it (R-6.7).
+- **Rime (`style: 'lance'`):** the first Drowned 1–4 away (wrights, water and terrain don't block). It freezes and shatters at once for 5, then thaws, even the Anchor and the Engine. The Drowned behind it on the line freeze. Rime no longer ices water or freezes wrights (no more ice shield).
+- **Upgrades:** Headwind = slam 4. Glacier = the wake takes 1 before it freezes. Splinter fires on every lance.
+- **Length retune:** fights got shorter, so every regular map's `spawnSchedule` is [1, 1, 1, 0] (Millrace tutorial unchanged) and boss HP rose: Dredger 17, Anchor 20, singer 9, Maelstrom 8, Engine 8 (R-0.14). [2, 1, 0, 0] (the spec's pick) was measured too: right length, but the casual bot lost 5 of 30 runs to the glass drain, so the lighter schedule won.
+- **Kill shares after (kit-stats, 30 seeds; Bolt / Gust / Rime):** strong 40/28/32, novice 40/29/31, casual 39/30/31. Novice turns: regular 3.16, boss 2.95.
+- **Hint and bot:** the Hint says "hurl" and "shatter" and scores slams and lances by their preview like any line. The bot's freezes-a-boss-early check now reads the preview: lancing a boss is always fine, only a boss frozen in the wake before Wren acts is skipped.
+- **Known stale:** the situation fixtures and appendix walks are classic-kit (they run on `TEST_CONTENT`); lines 2/"Ice the river" and 9/"Take …" are not legal on the shipped pack.

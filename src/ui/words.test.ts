@@ -230,7 +230,7 @@ describe('boss words', () => {
     expect(words).toMatch(
       /^Chain down-right: drags Wren 2 tiles.*Wren takes 1\. Chain up-left: catches nothing\.$/,
     );
-    expect(coldNote('anchor')).toBe('It can’t be frozen.');
+    expect(coldNote('anchor')).toBe('It can’t be frozen, but Rime’s lance still shatters it.');
     expect(coldNote('dredger')).toBeNull();
   });
 

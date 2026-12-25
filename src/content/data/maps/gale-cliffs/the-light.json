@@ -91,7 +91,7 @@
       "y": 5
     }
   ],
-  "spawnSchedule": [1, 0, 0, 0],
+  "spawnSchedule": [1, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "The lighthouse stands on a neck of rock. Anything that reaches it is one push from the sea.",
   "teaches": "The light is reached only along a one-tile neck with cliff on both sides. Hold the neck, or let a Drowned step onto it and push or Draft it off."
