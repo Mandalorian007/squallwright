@@ -35,7 +35,7 @@
 /** A flash colour: named, or linear RGB. */
 export type ImpactColour = 'white' | 'hurt' | 'rime' | readonly [number, number, number];
 
-export type HitKind = 'hit' | 'bump' | 'shatter' | 'house' | 'death';
+export type HitKind = 'hit' | 'bump' | 'slam' | 'shatter' | 'house' | 'death';
 
 export interface HitSpec {
   /** The unit struck (flash + squash), or null for a tile (a house). */
@@ -78,6 +78,8 @@ export function hitStopMs(h: HitSpec): number {
   let ms: number;
   // fx8: a bump is a collision, not a tap: a longer stop and a harder kick than a 1-damage hit.
   if (kind === 'bump') ms = 100;
+  // fx11 (kit11 hurl): a thrown unit meeting a wall or another unit: the hardest collision.
+  else if (kind === 'slam') ms = 120;
   else if (kind === 'shatter') ms = 110;
   // beat9 (critic8 P1): a house hit is the Drowned turn's main event: it lands like a bump.
   else if (kind === 'house') ms = 90;
@@ -98,8 +100,11 @@ export function kickPx(h: HitSpec): number {
   if (kind === 'death') return h.boss ? 14 : 4;
   if (h.boss) return 10;
   if (kind === 'bump') return 8;
+  // fx11: a hurl's slam kicks the camera harder than any single blow but a boss's fall.
+  if (kind === 'slam') return 12;
   if (kind === 'house') return 9; // beat9: the board jolts with the house
-  if (kind === 'shatter') return 6;
+  // fx11 (kit11 lance): a shattering kill (the lance's 5) kicks like Bolt's kill, not softer.
+  if (kind === 'shatter') return h.kill ? 10 : (h.dmg ?? 0) >= 5 ? 8 : 6;
   if (h.hero) return 6;
   const d = h.dmg ?? 1;
   let px = d <= 1 ? 3 : d === 2 ? 5 : 7;

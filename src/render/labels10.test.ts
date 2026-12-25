@@ -162,7 +162,9 @@ describe('label10: a death word names its cause (rules events)', () => {
     expect(words).not.toContain('BUMP!');
   });
 
-  it('a bump that does not kill still says BUMP!', () => {
+  // fx11: kit11's Gust is a hurl: a slam that kills nobody says SLAMMED! (BUMP! is the plain
+  // shove's word).
+  it('a hurl that slams into a rock and kills nobody says SLAMMED!', () => {
     const s = start(
       ['ggrgg', 'ggggg', 'ggggg', 'ggggg', 'ggggg'],
       [
@@ -174,7 +176,7 @@ describe('label10: a death word names its cause (rules events)', () => {
     const { words, events } = play(s, [ab('osric', 'gust', 1, 0)]);
     expect(events.some((e) => e.type === 'bump')).toBe(true);
     expect(events.some((e) => e.type === 'death')).toBe(false);
-    expect(words).toContain('BUMP!');
+    expect(words).toContain('SLAMMED!');
   });
 
   it('Bolt: ZAPPED!; Rime then Bolt: SHATTERED!', () => {

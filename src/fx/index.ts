@@ -40,14 +40,16 @@ import {
   BOLT_GROW,
   BUMP_CONTACT,
   blowContact,
+  HURL_CONTACT,
   houseContact,
   isLightning,
   LANCE_LIFE,
   LOB_FLIGHT,
   RIME_LAND,
+  WIND_LAND,
 } from './contact';
 import { Batch } from './draw';
-import { groupDuration, pushStep, shoveLean, WINDUP } from './durations';
+import { groupDuration, isHurl, pushStep, shoveLean, WINDUP } from './durations';
 import { FLASH_GAP, Flash } from './flash';
 import { Jitter } from './jitter';
 import { LightMix } from './lights';
@@ -226,6 +228,9 @@ export function createFxLayer(
   const shatterLand = new Map<string, number>();
   /** sync10: when each bump of this group meets its wall, by the tiles it joins (x + y·64). */
   const bumpFx = new Map<number, number>();
+  /** fx11: this group is the effect of Gust's cast (a hurl) / Rime's (a lance). */
+  let hurlNow = false;
+  let lanceNow = false;
   // A squall mark's crackle is ambient: always held by the governor, never a flash of its own.
   const crackleOpts = { life: 0.14, ambient: true };
   const crackle = {
@@ -555,9 +560,125 @@ export function createFxLayer(
     const lean = shoveLean(e.cause, t0 === undefined);
     pushFx.set(e.unit, (t0 ?? 0) + dur);
     const start = (t0 ?? 0) + lean;
+    if (isHurl(e.cause)) {
+      // fx11 (kit11 hurl): the brace, then a fast flight with a teal wind trail.
+      if (lean > 0) braceGust(e);
+      at(start, () => hurlStep(e, dur - lean));
+      return;
+    }
     if (lean > 0) braceGust(e);
     if (start > 0) at(start, () => pushStep0(e, dur - lean));
     else pushStep0(e, dur);
+  }
+
+  /**
+   * fx11 (kit11 hurl): one tile of a hurl's flight. A ribbon of Osric's teal wind streams off the
+   * unit along its path (matte motes, not light: the slam is the flash), pale gale streaks race
+   * past it, and water or ice it crosses throws spray. No landing dust: it doesn't land.
+   */
+  function hurlStep(e: Extract<GameEvent, { type: 'push' }>, dur: number): void {
+    const fx0 = wx(e.from.x);
+    const fz0 = wz(e.from.y);
+    const tx = wx(e.to.x);
+    const tz = wz(e.to.y);
+    const fy = floor(e.from);
+    const ty = floor(e.to);
+    const dx = DX[e.dir];
+    const dz = DY[e.dir];
+    const N = n(10, 4);
+    for (let i = 0; i < N; i++) {
+      const k = i / N;
+      at(dur * k, () => {
+        spec
+          .reset()
+          .at(
+            fx0 + (tx - fx0) * k + jit.signed(0.08),
+            fy + (ty - fy) * k + jit.range(0.25, 0.6),
+            fz0 + (tz - fz0) * k + jit.signed(0.08),
+          );
+        spec.vel(-dx * 0.6 + jit.signed(0.2), jit.range(0, 0.25), -dz * 0.6 + jit.signed(0.2));
+        spec.color(i % 3 === 0 ? C.gale : C.osric, 0.85);
+        spec.e = 0.5;
+        spec.life = jit.range(0.3, 0.45);
+        spec.size = 0.09;
+        spec.size1 = 0.02;
+        spec.stretch = 0.1;
+        spec.drag = 2;
+        particles.emit();
+      });
+    }
+    galeStreak(fx0, fy, fz0, dx, dz, 4);
+    const k = space.kind(e.to.x, e.to.y);
+    if (k === 'water') at(dur * 0.5, () => droplets(tx, WATER_Y, tz, 10, 2.4));
+    else if (k === 'ice') at(dur * 0.5, () => shards(tx, ty, tz, 6, 1.2));
+    else if (k === 'chasm') {
+      const lx = fx0 + (tx - fx0) * 0.5;
+      const lz = fz0 + (tz - fz0) * 0.5;
+      at(dur * 0.7, () => {
+        puff(lx, fy + 0.02, lz, 8, C.bone, 0.5, 1.2, 0.17);
+        chips(lx, fy + 0.05, lz, 5, C.slate, 1.2);
+      });
+    }
+  }
+
+  /**
+   * fx11 (kit11 hurl): the slam where a thrown unit stops, at (x, y, z) between it and what
+   * stopped it, along (dx, dz): a burst of dust and chips thrown back along the throw, a ring of
+   * dust spreading on the ground, and a white contact star (claimed from the flash governor).
+   */
+  function slamFx(x: number, y: number, z: number, dx: number, dz: number): void {
+    puff(x, y - 0.2, z, 14, C.bone, 0.6, 1.6, 0.2);
+    chips(x, y, z, 10, C.slate, 2);
+    ring(x, y - 0.24, z, 0.85, C.bone, 0.6);
+    for (let i = 0; i < n(8, 3); i++) {
+      spec.reset().at(x, y + jit.range(-0.1, 0.25), z);
+      spec.vel(
+        -dx * jit.range(1.5, 3) + jit.signed(1.2),
+        jit.range(0.4, 1.6),
+        -dz * jit.range(1.5, 3) + jit.signed(1.2),
+      );
+      spec.color(C.osric, 0.9);
+      spec.life = jit.range(0.25, 0.4);
+      spec.size = 0.05;
+      spec.size1 = 0.01;
+      spec.stretch = 0.08;
+      spec.grav = 4;
+      particles.emit();
+    }
+    const k = sky.claim();
+    if (!still)
+      marks.add(MK.star, x, y + 0.15, z, C.whitewash, 0.16, { size: 0.75, alpha: 0.8 * k });
+  }
+
+  /**
+   * fx11 (kit11 hurl, R-6.7 "the storm wall"): a unit thrown into the board's edge. The rim lights
+   * along that side in Osric's teal (a wind wall rising where it hit) and the slam bursts there.
+   */
+  function edgeSlam(e: Extract<GameEvent, { type: 'pushEdge' }>): void {
+    const t = (pushFx.get(e.unit) ?? 0) + HURL_CONTACT;
+    const dx = DX[e.dir];
+    const dz = DY[e.dir];
+    const x = wx(e.at.x + dx * 0.5);
+    const z = wz(e.at.y + dz * 0.5);
+    const y = floor(e.at) + 0.25;
+    bumpFx.set(e.at.x + e.at.y * 64, t);
+    at(t, () => {
+      slamFx(x, y, z, dx, dz);
+      // The wall: a band of teal wind standing up along this edge of the board, then a sheet of
+      // gale streaks running up it.
+      overlays.stormWall(e.at.x, e.at.y, dx, dz);
+      for (let i = 0; i < n(10, 4); i++) {
+        const along = jit.signed(1.2);
+        spec.reset().at(x + (dz !== 0 ? along : 0), y - 0.2, z + (dx !== 0 ? along : 0));
+        spec.vel(jit.signed(0.2), jit.range(2.5, 4), jit.signed(0.2));
+        spec.color(i % 2 ? C.osric : C.gale, 0.7);
+        spec.life = jit.range(0.3, 0.5);
+        spec.size = 0.03;
+        spec.size1 = 0.01;
+        spec.stretch = 0.16;
+        particles.emit();
+      }
+    });
   }
 
   /**
@@ -678,9 +799,18 @@ export function createFxLayer(
     const y = floor(e.at) + 0.25;
     // sync10: the bump starts after the unit's slide this group (as on the board), and meets
     // its wall at BUMP_CONTACT into it (fx/contact).
-    const t = (pushFx.get(e.unit) ?? 0) + BUMP_CONTACT;
+    const t = (pushFx.get(e.unit) ?? 0) + (hurlNow ? HURL_CONTACT : BUMP_CONTACT);
     bumpFx.set(e.at.x + e.at.y * 64, t);
     bumpFx.set(e.into.at.x + e.into.at.y * 64, t);
+    if (hurlNow) {
+      // fx11: a hurl's slam (into a unit, a rock, a house): the big burst, and the crack.
+      at(t, () => {
+        slamFx(mx, y, mz, DX[e.dir], DY[e.dir]);
+        const into = e.into.kind === 'tile' ? floor(e.into.at) : floor(e.at);
+        marks.add(MK.crack, mx, Math.max(into, floor(e.at)), mz, C.char, 1.5, { size: 1.2 });
+      });
+      return;
+    }
     // vfx7: a slam, not a nudge — at contact (the lurch's peak): a burst of dust and chips, a
     // white star where they meet, and a crack left in the ground at the wall's foot.
     at(t, () => {
@@ -1539,7 +1669,27 @@ export function createFxLayer(
         });
       };
       lance(c.target, 0);
-      if (glacier) {
+      // fx11 (kit11 lance): the beam runs on through the target to its full reach (4 tiles from
+      // Hesper, or the board's edge), freezing the Drowned it passes.
+      {
+        let k = 4;
+        while (k > 0 && !space.inside(c.from.x + DX[c.dir] * k, c.from.y + DY[c.dir] * k)) k--;
+        const end = { x: c.from.x + DX[c.dir] * k, y: c.from.y + DY[c.dir] * k };
+        const near = Math.abs(c.target.x - c.from.x) + Math.abs(c.target.y - c.from.y);
+        if (k > near) {
+          const tx0 = wx(c.target.x);
+          const tz0 = wz(c.target.y);
+          const ty0 = space.topY(c.target.x, c.target.y) + 0.35;
+          marks.add(MK.lance, tx0, ty0, tz0, C.ice, LANCE_LIFE * 1.6, {
+            size: 0.1,
+            dx: wx(end.x),
+            ty: space.topY(end.x, end.y) + 0.3,
+            dz: wz(end.y),
+            delay: RIME_LAND,
+          });
+        }
+      }
+      if (glacier && !lanceNow) {
         const t2 = { x: c.target.x + DX[c.dir], y: c.target.y + DY[c.dir] };
         if (
           events.some(
@@ -1594,6 +1744,16 @@ export function createFxLayer(
         return;
       case 'bump':
         bump(e);
+        return;
+      case 'pushEdge':
+        if (hurlNow) edgeSlam(e);
+        return;
+      case 'pushResisted':
+        // fx11: braced or a boss, the hurl slams it where it stands as the wind's blow lands.
+        if (hurlNow) {
+          const { x, z } = unitCentre(e.unit, e.at);
+          at(WIND_LAND, () => slamFx(x, floor(e.at) + 0.25, z, DX[e.dir], DY[e.dir]));
+        }
         return;
       case 'fall':
         fall(e);
@@ -1714,6 +1874,8 @@ export function createFxLayer(
       shatterAt = null;
       const cast = lastCast;
       lastCast = null;
+      hurlNow = cast?.ability === 'gust';
+      lanceNow = cast?.ability === 'rime';
       if (cast && !events.some((e) => e.type === 'cast')) castImpact(cast, events, b);
       shatteredNow.clear();
       fellNow.clear();

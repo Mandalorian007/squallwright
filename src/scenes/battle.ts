@@ -421,6 +421,23 @@ export function createBattleScene(
         // `?frozen=B2` starts those units frozen (a shatter to film in one action).
         const fz = new URLSearchParams(location.search).get('frozen')?.split(',') ?? [];
         for (const u of setup.start?.units ?? []) if (fz.includes(u.id)) u.frozen = true;
+        // fx11 (kit shots): `?rows=ggcgg.ggggg...` swaps the map's rows, `?units=id:def:x:y[:hp],..`
+        // its units, so each kit11 moment (a hurl into the wall, a lance's wake) films on a set board.
+        const q = new URLSearchParams(location.search);
+        const rows = q.get('rows');
+        if (rows) setup.map = { ...setup.map, rows: rows.split('.') };
+        const us = q.get('units');
+        if (us && setup.start)
+          setup.start.units = us.split(',').map((t) => {
+            const [id, def, x, y, hp] = t.split(':');
+            return {
+              id: id!,
+              def: def!,
+              x: Number(x),
+              y: Number(y),
+              ...(hp ? { hp: Number(hp) } : {}),
+            };
+          });
       }
       return { version: 1, run: null, battle: rules.newBattle(setup) };
     }

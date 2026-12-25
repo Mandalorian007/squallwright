@@ -48,6 +48,17 @@ export const HERO_SHOVE = 0.25;
  */
 export const SHOVE_LEAN = 0.12;
 
+/**
+ * fx11 (kit11, R-6.7): Gust hurls. A hurled unit braces (SHOVE_LEAN), then flies this long per
+ * tile, at a constant speed, tumbling, until it slams into what stops it. Bolt's stroke lands in
+ * 80 ms; a hurl across the board (5 tiles) is ~0.42 s brace to slam, so it reads as a throw,
+ * not a slide. Every push with cause 'gust' is a hurl step (the classic Gust is retired).
+ */
+export const HURL_TILE = 0.06;
+
+/** Is this push a step of Gust's hurl (fx11)? */
+export const isHurl = (cause: Cause): boolean => cause === 'gust';
+
 const heroCause = (cause: Cause): boolean =>
   cause === 'gust' || cause === 'draft' || cause === 'crosswind';
 
@@ -60,6 +71,7 @@ export function shoveLean(cause: Cause, first: boolean): number {
  * How long one push step takes, brace included: `first` is the unit's first step this group.
  */
 export function pushStep(cause: Cause, first: boolean): number {
+  if (isHurl(cause)) return first ? SHOVE_LEAN + HURL_TILE : HURL_TILE;
   return first && heroCause(cause) ? SHOVE_LEAN + HERO_SHOVE : PUSH_TILE;
 }
 

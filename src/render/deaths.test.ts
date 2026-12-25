@@ -202,9 +202,11 @@ describe('fall9: shoves and falls that read (critic8 P1)', () => {
       cause,
     }) as GameEvent;
 
+  // fx11: kit11's Gust hurls (a flight, no settle); a classic shove (Draft) still braces,
+  // slides, overshoots and settles.
   it("a hero's shove braces into the wind before it slides, then overshoots and settles", () => {
     const { pb, beetle } = board();
-    pb.play([shove(1, 2)], STATE);
+    pb.play([shove(1, 2, 'draft')], STATE);
     let t = 0;
     let movedAt = -1;
     let minSquat = 1;

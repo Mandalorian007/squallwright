@@ -325,7 +325,7 @@ describe('event cues', () => {
       }) as unknown as GameEvent;
 
     it('D2: Rime casts with its own glass voice, not the undo whoosh', () => {
-      expect(names(planCues([cast('rime')], state, still))).toEqual(['rime.cast']);
+      expect(names(planCues([cast('rime')], state, still))).toEqual(['rime.cast', 'frost.crystal']);
     });
 
     it('D3: Gust breathes in at the cast and blasts at the impact', () => {

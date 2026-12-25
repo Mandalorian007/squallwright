@@ -7,6 +7,7 @@
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
 import type { Mesh } from '@thunderclap-engine/engine/render';
+import { DX, DY } from '../rules/geom';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import { downWord, heroDowns } from '../ui/outcome';
 import type { Assets } from './assets';
@@ -440,6 +441,12 @@ export class Overlays {
    * events, so the preview equals the result.
    */
   readonly landings: PushLanding[] = [];
+  /** fx11: the preview's cast (Gust's hurl, Rime's lance draw their own marks), or null. */
+  private pvCast: Extract<GameEvent, { type: 'cast' }> | null = null;
+  /** fx11: where the caster stands as it casts. */
+  private pvFrom: Coord = { x: 0, y: 0 };
+  /** fx11: Drowned the previewed action freezes and leaves alive: their attacks skip. */
+  readonly pvFrozen = new Set<string>();
   /** The preview wins the battle: every spawn mark it cancels draws dim (polish11). */
   private previewWins = false;
   /** How dim a mark the preview shows will vanish draws (the dying's intent, cancelled marks). */
@@ -949,7 +956,8 @@ export class Overlays {
       // One the preview kills draws its intent dim: the board shows it will not happen. So does
       // one the end-turn forecast stops (critic5 #2: the weather freezes it first): End turn says
       // "Houses safe", so its house wears a muted frost diamond, never the red one.
-      const stop = stopped.get(u.id);
+      const stop =
+        stopped.get(u.id) ?? (this.lastPreview && this.pvFrozen.has(u.id) ? 'frozen' : undefined);
       d.dim = (this.lastPreview && this.dead.has(u.id)) || stop ? Overlays.VANISH_DIM : 1;
       this.sinkGone = d.dim < 1;
       this.sinkStop = stop === 'frozen' ? 1 : stop ? 2 : 0;
@@ -1838,6 +1846,8 @@ export class Overlays {
     this.diff.setPreview(p);
     this.dead.clear();
     this.landings.length = 0;
+    this.pvCast = null;
+    this.pvFrozen.clear();
     this.previewWins = false;
     this.outcomes = [];
     if (!p) return;
@@ -1856,6 +1866,8 @@ export class Overlays {
       else if (e.type === 'fall') fell.add(e.unit);
     }
     for (const e of p.events) this.previewEvent(e, pos, hp);
+    for (const id of this.dead.keys()) this.pvFrozen.delete(id);
+    this.lanceReach();
     for (const id of pushed) {
       const a = from.get(id);
       const b = pos.get(id);
@@ -1946,6 +1958,24 @@ export class Overlays {
         x: l.bx,
         y: l.by,
         text: l.fell ? 'FALLS!' : '',
+        lift: 0,
+        ox: 0.46,
+        oz: 0.46,
+        below: true,
+      });
+    }
+    // fx11 (kit11 lance): each Drowned the lance freezes in its wake wears "❄ skips" at its feet:
+    // its attack (dimmed on the board) won't happen next turn.
+    for (const id of this.pvFrozen) {
+      const u = m.byId.get(id);
+      if (!u || u.gone || u.side !== 'drowned') continue;
+      out.unshift({
+        kind: 'threat',
+        stopped: 'frozen',
+        text: 'skips',
+        n: 0,
+        x: Math.round(u.x),
+        y: Math.round(u.y),
         lift: 0,
         ox: 0.46,
         oz: 0.46,
@@ -2100,9 +2130,31 @@ export class Overlays {
         // fall9: drawn per unit, start to landing, once the walk is done (`landings`).
         pos.set(e.unit, { x: e.to.x, y: e.to.y });
         break;
+      case 'cast': {
+        this.pvCast = e;
+        const at = pos.get(e.unit);
+        if (at) this.pvFrom = at;
+        break;
+      }
       case 'pushResisted':
       case 'pushEdge':
         this.mark('frame', e.at.x, e.at.y, C.stuck, 0, 0.7, 0.004);
+        // fx11 (kit11 hurl): it slams into the storm wall: the impact burst on the board's rim.
+        if (e.type === 'pushEdge' && this.pvCast?.ability === 'gust') {
+          this.marks.push({
+            mesh: 'burst',
+            x: this.space.wx(e.at.x + DX[e.dir] * 0.5),
+            y: this.topAt(e.at.x, e.at.y) + 0.3,
+            z: this.space.wz(e.at.y + DY[e.dir] * 0.5),
+            sx: 0.6,
+            sy: 1,
+            sz: 0.6,
+            rot: 0,
+            c: C.push,
+            emissive: 0,
+            blink: 0,
+          });
+        }
         break;
       case 'bump': {
         const ix = e.into.at.x;
@@ -2143,6 +2195,12 @@ export class Overlays {
         break;
       case 'freeze':
         this.mark('frame', e.at.x, e.at.y, C.rime, GLOW.rime, 0.9, 0.004);
+        // fx11 (kit11 lance): a snowflake over each one the lance freezes (the target shatters:
+        // its skull says so; the wake's flakes say "frozen, skips its attack").
+        if (this.pvCast?.ability === 'rime') {
+          this.pvFrozen.add(e.unit);
+          this.mark('flake', e.at.x, e.at.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
+        }
         break;
       case 'tile':
         if (e.to === 'ice')
@@ -2151,6 +2209,38 @@ export class Overlays {
         break;
       default:
         break;
+    }
+  }
+
+  /**
+   * fx11 (kit11 lance): Rime's line runs from Hesper to its full reach (4 tiles, or the board's
+   * edge): a row of rime beads down the lane, so the wake it will freeze reads before she casts.
+   */
+  private lanceReach(): void {
+    const c = this.pvCast;
+    if (!c || c.ability !== 'rime') return;
+    const dx = DX[c.dir];
+    const dy = DY[c.dir];
+    for (let k = 1; k <= 4; k++) {
+      const x = this.pvFrom.x + dx * k;
+      const y = this.pvFrom.y + dy * k;
+      if (x < 0 || y < 0 || x >= this.model.w || y >= this.model.h) break;
+      for (let q = 0; q < 3; q++) {
+        const f = (q - 1) / 3;
+        this.marks.push({
+          mesh: 'ball',
+          x: this.space.wx(x + dx * f),
+          y: this.markTop(x, y) + ABOVE + 0.05,
+          z: this.space.wz(y + dy * f),
+          sx: 0.09,
+          sy: 1,
+          sz: 0.09,
+          rot: 0,
+          c: C.rime,
+          emissive: GLOW.rime,
+          blink: 0,
+        });
+      }
     }
   }
 

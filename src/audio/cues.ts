@@ -16,6 +16,7 @@ import {
   houseContact,
   STRIKE_LAND,
 } from '../fx/contact';
+import { SHOVE_LEAN } from '../fx/durations';
 import type { Coord, GameEvent, GameState, WeatherKind } from '../rules/types';
 
 export interface Play {
@@ -213,6 +214,8 @@ export function planCues(
   /** C1 death causes seen so far in the group, by unit. */
   const shattered = new Set<string>();
   const fell = new Set<string>();
+  /** fx11: hurled units whose whoosh has sounded this group. */
+  const hurled = new Set<string>();
   /** Where a bump landed (D3: a killing bump adds a thud an octave lower). */
   let bumped: Coord | null = null;
   const wobble = (cents: number) => 2 ** (((rand() * 2 - 1) * cents) / 1200);
@@ -301,7 +304,11 @@ export function planCues(
           add('gust.inhale', { at: unitPos(state, e.unit) ?? at });
           add('gust.blast', { at, delay: CAST_LEAD.gust });
         } else if (e.ability === 'draft') add('draft.pull', { at });
-        else add('rime.cast', { at });
+        else {
+          add('rime.cast', { at });
+          // fx11 (kit11 lance): the crystal charge, rising into the lance as it leaves her.
+          add('frost.crystal', { at, delay: 0.06, gain: 0.7, rate: 1.35 });
+        }
         // D4: the music draws back over the wind-up, so the impact lands in a gap.
         ducks(WINDUP_DUCK);
         windup = true;
@@ -331,6 +338,21 @@ export function planCues(
         add('siphon.feed', { at: e.at });
         break;
       case 'push':
+        if (e.cause === 'gust') {
+          // fx11 (kit11 hurl): one whoosh for the throw (never a slide per tile), pitched up by
+          // how far it flies; the slam's thud is the board's blow (blows.ts 'slam').
+          if (hurled.has(e.unit)) break;
+          let tiles = 0;
+          for (const x of events) if (x.type === 'push' && x.unit === e.unit) tiles++;
+          hurled.add(e.unit);
+          add('gust.whoosh', {
+            at: e.from,
+            delay: SHOVE_LEAN,
+            gain: 0.9,
+            rate: 0.9 + Math.min(5, tiles) * 0.07,
+          });
+          break;
+        }
         if (e.cause === 'drag') {
           dragging = true;
           add('chain.drag', { at: e.to, gain: 0.9 });
@@ -370,6 +392,8 @@ export function planCues(
         const delay = e.source === 'attack' ? 0 : blowContact(e, events);
         if (e.mods.includes('shatter')) {
           add('ice.shatter', { at: e.at, delay });
+          // fx11 (kit11 lance): the encased target bursts like a pane: glass breaking with it.
+          if (e.source === 'rime') add('glass.shatter', { at: e.at, delay, gain: 0.55, rate: 1.4 });
           // fx8: a shatter that leaves the unit standing still breaks its ice audibly: the
           // shattering death's glass crack, a touch softer (the kill keeps the full one).
           if (e.hpAfter > 0) add('death.shatter', { at: e.at, delay: delay + 0.02, gain: 0.7 });

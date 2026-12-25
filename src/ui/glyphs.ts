@@ -61,6 +61,8 @@ export type IconName =
   | 'bolt'
   | 'gust'
   | 'rime'
+  | 'hurl'
+  | 'lance'
   | 'house'
   | 'skull'
   | 'undo'
@@ -105,6 +107,19 @@ const ICONS: Readonly<Record<IconName, readonly Part[]>> = {
     ['M3.8 16.8l16.4-9.6', 1],
     ['M9.3 3.8L12 6.5l2.7-2.7', 1],
     ['M9.3 20.2L12 17.5l2.7 2.7', 1],
+  ],
+  /** fx11 (kit11 Gust, the hurl): a body flung on wind lines into a wall, the slam starring it. */
+  hurl: [
+    ['M13 12a3.6 3.6 0 1 0 0.01 0z'],
+    ['M2 9h6.5M1.5 12.5h5.5M2.5 16h5', 1],
+    ['M21.5 4v16', 1],
+    ['M18.6 7.5l1.6 1.6M18.6 16.5l1.6-1.6', 1],
+  ],
+  /** fx11 (kit11 Rime, the lance): an ice spear driven through, the target bursting at its tip. */
+  lance: [
+    ['M3 21l9.2-12.4 3.2 3.2z'],
+    ['M12.2 8.6L14 3l1.4 8.8z'],
+    ['M17.5 3.5l1.2 2.3M21 6.5l-2.4.9M20.5 2.5l-.9 1.6', 1],
   ],
   house: [['M3 11.5L12 4l9 7.5V21H3z'], ['M10 21v-5.5h4V21']],
   skull: [
@@ -191,9 +206,13 @@ export function abilityIcon(ability: string | null): IconName {
     case 'chain':
       return 'bolt';
     case 'gust':
+      // fx11: kit11's Gust hurls one unit across the board.
+      return 'hurl';
     case 'draft':
       return 'gust';
     case 'rime':
+      // fx11: kit11's Rime is a lance that shatters its target.
+      return 'lance';
     case 'freeze':
       return 'rime';
     default:
