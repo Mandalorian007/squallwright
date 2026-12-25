@@ -49,7 +49,7 @@ import {
   WIND_LAND,
 } from './contact';
 import { Batch } from './draw';
-import { groupDuration, isHurl, pushStep, shoveLean, WINDUP } from './durations';
+import { groupDuration, hurlSteps, isHurl, pushStep, shoveLean, WINDUP } from './durations';
 import { FLASH_GAP, Flash } from './flash';
 import { Jitter } from './jitter';
 import { LightMix } from './lights';
@@ -551,11 +551,11 @@ export function createFxLayer(
     }
   }
 
-  function push(e: Extract<GameEvent, { type: 'push' }>): void {
+  function push(e: Extract<GameEvent, { type: 'push' }>, steps: number): void {
     // fx8: each step waits for the unit's earlier steps this group (the board slides them one
     // after another), and a hero's first shove slides longer (durations `pushStep`).
     const t0 = pushFx.get(e.unit);
-    const dur = pushStep(e.cause, t0 === undefined);
+    const dur = pushStep(e.cause, t0 === undefined, steps);
     // fall9: a hero's shove braces first (durations `shoveLean`); the slide's fx wait for it.
     const lean = shoveLean(e.cause, t0 === undefined);
     pushFx.set(e.unit, (t0 ?? 0) + dur);
@@ -563,12 +563,61 @@ export function createFxLayer(
     if (isHurl(e.cause)) {
       // fx11 (kit11 hurl): the brace, then a fast flight with a teal wind trail.
       if (lean > 0) braceGust(e);
+      if (t0 === undefined) hurlLaunch(e, start, steps, dur - lean);
       at(start, () => hurlStep(e, dur - lean));
       return;
     }
     if (lean > 0) braceGust(e);
     if (start > 0) at(start, () => pushStep0(e, dur - lean));
     else pushStep0(e, dur);
+  }
+
+  /**
+   * hurl12 (critic11 P1 "the throw doesn't read"): as the brace gives, a launch puff (a burst of
+   * dust and teal wind thrown back off the unit's heels, a ground ring) and a bright teal band laid
+   * down the whole flight path, its spine racing ahead with the unit (`steps` tiles of `tile` s).
+   */
+  function hurlLaunch(
+    e: Extract<GameEvent, { type: 'push' }>,
+    start: number,
+    steps: number,
+    tile: number,
+  ): void {
+    const x = wx(e.from.x);
+    const z = wz(e.from.y);
+    const y = floor(e.from);
+    const dx = DX[e.dir];
+    const dz = DY[e.dir];
+    at(start, () => {
+      puff(x - dx * 0.2, y + 0.02, z - dz * 0.2, 10, C.bone, 0.6, 1.3, 0.18);
+      ring(x, y, z, 0.6, C.osric, 0.7);
+      for (let i = 0; i < n(10, 4); i++) {
+        spec.reset().at(x + jit.signed(0.15), y + jit.range(0.1, 0.5), z + jit.signed(0.15));
+        spec.vel(
+          -dx * jit.range(1.4, 2.6) + jit.signed(0.6),
+          jit.range(0.2, 0.9),
+          -dz * jit.range(1.4, 2.6) + jit.signed(0.6),
+        );
+        spec.color(i % 3 === 0 ? C.gale : C.osric, 0.95);
+        spec.life = jit.range(0.25, 0.4);
+        spec.size = 0.08;
+        spec.size1 = 0.02;
+        spec.stretch = 0.1;
+        spec.drag = 3;
+        particles.emit();
+      }
+    });
+    // The band's spine reaches its end at 30% of its life (marks `strip`): with the unit.
+    const flight = tile * steps;
+    marks.add(MK.strip, x, Math.max(y, floor(e.to)), z, C.osric, Math.max(0.55, flight / 0.3), {
+      size: 0.42,
+      dx,
+      dz,
+      len: steps + 0.3,
+      alpha: 0.9,
+      flags: still ? STILL : 0,
+      delay: start,
+    });
   }
 
   /**
@@ -585,7 +634,8 @@ export function createFxLayer(
     const ty = floor(e.to);
     const dx = DX[e.dir];
     const dz = DY[e.dir];
-    const N = n(10, 4);
+    // hurl12: denser, bigger and more opaque (critic11: the trail barely read).
+    const N = n(16, 6);
     for (let i = 0; i < N; i++) {
       const k = i / N;
       at(dur * k, () => {
@@ -593,16 +643,16 @@ export function createFxLayer(
           .reset()
           .at(
             fx0 + (tx - fx0) * k + jit.signed(0.08),
-            fy + (ty - fy) * k + jit.range(0.25, 0.6),
+            fy + (ty - fy) * k + jit.range(0.25, 0.65),
             fz0 + (tz - fz0) * k + jit.signed(0.08),
           );
         spec.vel(-dx * 0.6 + jit.signed(0.2), jit.range(0, 0.25), -dz * 0.6 + jit.signed(0.2));
-        spec.color(i % 3 === 0 ? C.gale : C.osric, 0.85);
-        spec.e = 0.5;
-        spec.life = jit.range(0.3, 0.45);
-        spec.size = 0.09;
-        spec.size1 = 0.02;
-        spec.stretch = 0.1;
+        spec.color(i % 4 === 0 ? C.gale : C.osric, 0.95);
+        spec.e = 0.6;
+        spec.life = jit.range(0.35, 0.5);
+        spec.size = 0.12;
+        spec.size1 = 0.03;
+        spec.stretch = 0.14;
         spec.drag = 2;
         particles.emit();
       });
@@ -1740,7 +1790,7 @@ export function createFxLayer(
         siphon(e);
         return;
       case 'push':
-        push(e);
+        push(e, hurlSteps(events, e.unit));
         return;
       case 'bump':
         bump(e);
@@ -1896,7 +1946,10 @@ export function createFxLayer(
         else if (e.type === 'push') {
           pushDir.set(e.unit, e.dir);
           const t = pushSteps.get(e.unit);
-          pushSteps.set(e.unit, (t ?? 0) + pushStep(e.cause, t === undefined));
+          pushSteps.set(
+            e.unit,
+            (t ?? 0) + pushStep(e.cause, t === undefined, hurlSteps(events, e.unit)),
+          );
         }
       }
       // A melee attacker winds up first, a spitter's glob flies (fx/contact `attackLead`): the
