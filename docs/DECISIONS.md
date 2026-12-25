@@ -443,3 +443,12 @@ The rollout has three gates:
 - **Kill shares after (kit-stats, 30 seeds; Bolt / Gust / Rime):** strong 40/28/32, novice 40/29/31, casual 39/30/31. Novice turns: regular 3.16, boss 2.95.
 - **Hint and bot:** the Hint says "hurl" and "shatter" and scores slams and lances by their preview like any line. The bot's freezes-a-boss-early check now reads the preview: lancing a boss is always fine, only a boss frozen in the wake before Wren acts is skipped.
 - **Known stale:** the situation fixtures and appendix walks are classic-kit (they run on `TEST_CONTENT`); lines 2/"Ice the river" and 9/"Take …" are not legal on the shipped pack.
+
+## D-034 · Wave 12: fight length, deploy safety, select-time clarity (2026-12-25, refines D-033)
+- **Strong measure:** a Hint-following bot (`kit-stats --bot=hint`). It is much stronger than the novice and casual bots and matches a cold player who taps Hint.
+- **Bosses:** HP Dredger 21, Anchor 24, Maelstrom 10, Engine 10; the singers stay at 9. A Hint player now takes about 3.0 turns per boss. No adds at half HP for now, because that needs new state.
+- **Tutorial:** Millrace has six beetles and lasts exactly 2 turns for the Hint, so every hero gets used.
+- **Wet maps:** a Siphon on Reedbeds and Lantern Mere stops the turn-1 Bolt wipe.
+- **Deploy safety:** `starts.test.ts`, covering hazard tiles, pushes into a chasm or water, cramming and turn-1 deaths. Starts were placed by hand on 13 maps.
+- **Regular length (PM call):** accept about 2 turns for an expert and 3+ for a casual player for now (option c). A 3-turn expert floor costs the casual bot heavily: +2 units drops casual wins to 49–52/60; beetle HP 4 drops them to 13/30. Revisit with more glass or mending if playtests say regular fights are too short.
+- **Kill shares after (60 seeds, Bolt/Gust/Rime):** hint 36/24/39, strong 34/30/36, novice 41/27/32, casual 41/28/31 (casual wins 92% of runs).
