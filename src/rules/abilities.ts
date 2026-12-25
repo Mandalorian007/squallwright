@@ -1,7 +1,7 @@
 // The wrights' abilities (R-4.4) and upgrades (R-4.5): targets and resolution.
 
 import { damage } from './damage';
-import { forcedMove } from './force';
+import { forcedMove, hurl } from './force';
 import { DIRS, DX, DY, dirTo, leftOf, opposite, rightOf } from './geom';
 import { strike } from './lightning';
 import { type Ctx, canFreeze, defOf, hasUpgrade, inBounds, tileAt, unitAt } from './state';
@@ -9,6 +9,10 @@ import type { AbilityDef, AbilityId, Content, Coord, Dir, Unit } from './types';
 
 /** Extra Bolt range with the Grounded upgrade (shown to players as "Long reach"). */
 export const GROUNDED_REACH = 2;
+/** Headwind with the hurl (kit11): Gust's slam deals this much more. */
+export const HEADWIND_IMPACT = 1;
+/** Glacier with the lance (kit11): each Drowned in Rime's wake takes this before it freezes. */
+export const GLACIER_BITE = 1;
 
 /** A legal target of one ability use, with the direction it is aimed in. */
 export interface Target {
@@ -45,11 +49,34 @@ function boltTargets(ctx: Ctx, w: Unit): Target[] {
 
 /** Gust: the adjacent tile in each direction that is on the board. N, E, S, W. */
 function gustTargets(ctx: Ctx, w: Unit): Target[] {
+  if (abilityDef(ctx.c, 'gust').style === 'hurl')
+    return firstUnitTargets(ctx, w, 'gust', () => true);
   const out: Target[] = [];
   for (const d of DIRS) {
     const x = w.x + DX[d];
     const y = w.y + DY[d];
     if (inBounds(ctx.s, x, y)) out.push({ x, y, dir: d });
+  }
+  return out;
+}
+
+/**
+ * The first unit `ok` accepts in each direction, minRange–maxRange away; units it rejects, terrain
+ * and water don't stop the search (kit11: the hurl takes any unit, the lance only a Drowned).
+ */
+function firstUnitTargets(ctx: Ctx, w: Unit, id: AbilityId, ok: (u: Unit) => boolean): Target[] {
+  const a = abilityDef(ctx.c, id);
+  const out: Target[] = [];
+  for (const d of DIRS) {
+    for (let k = 1; k <= a.maxRange; k++) {
+      const x = w.x + DX[d] * k;
+      const y = w.y + DY[d] * k;
+      if (!inBounds(ctx.s, x, y)) break;
+      const u = unitAt(ctx.s, x, y);
+      if (!u || !ok(u)) continue;
+      if (k >= a.minRange) out.push({ x, y, dir: d });
+      break;
+    }
   }
   return out;
 }
@@ -87,6 +114,7 @@ function rimeable(ctx: Ctx, x: number, y: number): boolean {
  */
 function rimeTargets(ctx: Ctx, w: Unit): Target[] {
   const a = abilityDef(ctx.c, 'rime');
+  if (a.style === 'lance') return firstUnitTargets(ctx, w, 'rime', (u) => u.side === 'drowned');
   const out: Target[] = [];
   for (const d of DIRS) {
     for (let k = 1; k <= a.maxRange; k++) {
@@ -163,6 +191,57 @@ function unitsOn(ctx: Ctx, tiles: Coord[]): Unit[] {
   return out;
 }
 
+/**
+ * Gust as a hurl (kit11, R-4.4k): the first unit ahead flies until it slams into something
+ * (`force.ts:hurl`, R-6.7). A wright is only nudged one tile, so Gust still rescues. Crosswind
+ * then pushes the unit on each side of Osric one tile outward.
+ */
+function gustHurl(ctx: Ctx, w: Unit, t: Target): void {
+  const s = ctx.s;
+  const a = abilityDef(ctx.c, 'gust');
+  const u = unitAt(s, t.x, t.y);
+  if (u?.side === 'wright') forcedMove(ctx, u, t.dir, 1, 'gust');
+  else if (u) hurl(ctx, u, t.dir, a.damage + (hasUpgrade(s, 'headwind') ? HEADWIND_IMPACT : 0));
+  if (!hasUpgrade(s, 'crosswind')) return;
+  for (const side of [leftOf(t.dir), rightOf(t.dir)]) {
+    const x = w.x + DX[side];
+    const y = w.y + DY[side];
+    if (!inBounds(s, x, y) || !s.units.includes(w)) continue;
+    const v = unitAt(s, x, y);
+    if (v) forcedMove(ctx, v, side, 1, 'crosswind');
+  }
+}
+
+/**
+ * Rime as a lance (kit11, R-4.4k): the target is frozen and shattered in the same breath (R-5:
+ * damage + 2, then it thaws), whether or not it could stay frozen, so the shatter never blocks a
+ * bolt. The lance runs on to the end of its reach and freezes every other freezable Drowned there
+ * (with Glacier, each takes 1 first). Wrights, water and terrain are passed through untouched.
+ */
+function rimeLance(ctx: Ctx, w: Unit, t: Target): void {
+  const s = ctx.s;
+  const a = abilityDef(ctx.c, 'rime');
+  const u = unitAt(s, t.x, t.y);
+  if (!u) return;
+  if (!u.frozen) {
+    u.frozen = true;
+    ctx.ev.push({ type: 'freeze', unit: u.id, at: { x: u.x, y: u.y }, cause: 'rime' });
+  }
+  damage(ctx, u, a.damage, 'rime');
+  const dist = Math.abs(t.x - w.x) + Math.abs(t.y - w.y);
+  const wake: Coord[] = [];
+  for (let k = dist + 1; k <= a.maxRange; k++) {
+    wake.push({ x: w.x + DX[t.dir] * k, y: w.y + DY[t.dir] * k });
+  }
+  for (const v of unitsOn(ctx, wake)) {
+    if (v === u || v.side !== 'drowned') continue;
+    if (hasUpgrade(s, 'glacier')) damage(ctx, v, GLACIER_BITE, 'rime');
+    if (!s.units.includes(v) || v.frozen || !canFreeze(ctx.c, v)) continue;
+    v.frozen = true;
+    ctx.ev.push({ type: 'freeze', unit: v.id, at: { x: v.x, y: v.y }, cause: 'rime' });
+  }
+}
+
 /** Resolve one ability use (the target has been validated). */
 export function resolveAbility(ctx: Ctx, w: Unit, ability: AbilityId, t: Target): void {
   const s = ctx.s;
@@ -182,6 +261,10 @@ export function resolveAbility(ctx: Ctx, w: Unit, ability: AbilityId, t: Target)
     }
     case 'gust': {
       const a = abilityDef(ctx.c, 'gust');
+      if (a.style === 'hurl') {
+        gustHurl(ctx, w, t);
+        return;
+      }
       const steps = hasUpgrade(s, 'headwind') ? 2 : 1;
       // The line: farthest first (R-6.3). Terrain doesn't stop the wind.
       const line: Coord[] = [];
@@ -220,6 +303,10 @@ export function resolveAbility(ctx: Ctx, w: Unit, ability: AbilityId, t: Target)
       return;
     }
     case 'rime': {
+      if (abilityDef(ctx.c, 'rime').style === 'lance') {
+        rimeLance(ctx, w, t);
+        return;
+      }
       rimeTile(ctx, t.x, t.y);
       // Glacier: the tile behind the target too, if it is a legal Rime tile on its own.
       if (hasUpgrade(s, 'glacier')) {
