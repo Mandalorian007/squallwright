@@ -192,11 +192,12 @@ test.describe('the command flow, by touch (844×390)', () => {
   }) => {
     await openBattle(page, 'situation=1');
     await tapTile(page, 3, 2);
-    await tapTile(page, 4, 1);
+    // kit11 (D-033): from (5,1) Gust has a target (K at (5,0)); from (4,1) it has none.
+    await tapTile(page, 5, 1);
     await idle(page);
     // One tap: the move is made at once (Undo takes it back), and nothing waits for Confirm.
-    expect(await history(page)).toEqual([{ type: 'move', unit: 'osric', x: 4, y: 1 }]);
-    expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1, moved: true });
+    expect(await history(page)).toEqual([{ type: 'move', unit: 'osric', x: 5, y: 1 }]);
+    expect(await unit(page, 'osric')).toMatchObject({ x: 5, y: 1, moved: true });
     expect(await selection(page)).toMatchObject({ unit: 'osric', armed: null });
     await expect(confirm(page)).toBeHidden();
     const ready = page.locator('button.sw-abtn:not([disabled])').first();
@@ -460,10 +461,11 @@ for (const [w, h] of [
       await expect(helpLine(page)).toContainText("Osric can't walk there");
       await shot(page, `input3/${w}x${h}-03-cannot-walk`);
 
-      // Move: one tap commits it (taps2); no Confirm comes up.
-      await tapTile(page, 4, 1);
+      // Move: one tap commits it (taps2); no Confirm comes up. kit11: (5,1) keeps a Gust target,
+      // so Osric is still free to act after Wren's Bolt.
+      await tapTile(page, 5, 1);
       await idle(page);
-      expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1 });
+      expect(await unit(page, 'osric')).toMatchObject({ x: 5, y: 1 });
       await expect(confirm(page)).toBeHidden();
       await expectCommandRow(page);
       await shot(page, `input3/${w}x${h}-04-moved`);

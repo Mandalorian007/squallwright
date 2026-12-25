@@ -48,18 +48,12 @@ test.describe('rime1: why nothing, Tap not Click, one-tap End turn (844×390)', 
     await expect
       .poll(() => page.evaluate(() => (window as unknown as Win).__sw.battle!.selection().unit))
       .toBe('hesper');
-    await expect(rime(page)).toContainText('No Drowned in reach — move, or use it here');
-    await expect(rime(page)).toBeEnabled();
+    // kit11 (D-033): the lance only targets Drowned, so friends in line leave it empty: it says so.
+    await expect(rime(page)).toContainText('Nothing in line — use it after a move');
+    // Nothing to aim at, so it waits (disabled) rather than arming an empty lane.
+    await expect(rime(page)).toBeDisabled();
     expect(await hudText(page)).not.toMatch(/\bClick\b/);
     await shot(page, 'rime1/01-hesper-no-drowned');
-
-    // Aimed anyway: still says why, every line of its reach is marked (screenshot), no Click.
-    await rime(page).tap();
-    await frames(page);
-    await expect(rime(page)).toContainText('No Drowned in reach — move, or use it here');
-    await expect(rime(page)).toContainText('Tap a marked tile');
-    expect(await hudText(page)).not.toMatch(/\bClick\b/);
-    await shot(page, 'rime1/02-rime-aimed-lane');
   });
 
   test('once no wright can act, End turn ends the turn in one tap', async ({ page }) => {

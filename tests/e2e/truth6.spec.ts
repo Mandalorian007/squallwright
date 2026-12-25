@@ -23,7 +23,8 @@ type Win = { __sw: { battle: Probe | null } };
  * then throws a Drowned into a house.
  */
 const STEP = { x: 5, y: 1 };
-const GUST: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 1 };
+// kit11 (D-033): Gust aims at the first unit in line; d1 at (2,1) is hurled west into the house at (1,1).
+const GUST: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 1 };
 
 async function idle(page: Page): Promise<void> {
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());

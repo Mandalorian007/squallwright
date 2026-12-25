@@ -66,10 +66,11 @@ test.describe('ally8: a hero going down (390×844)', () => {
     await page.getByRole('button', { name: /^Osric,/ }).tap();
     await page.locator('button.sw-abtn', { hasText: 'Gust' }).tap();
     await frames(page);
-    await tapTile(page, 3, 2);
+    // kit11 (D-033): Gust aims at the first unit in line (Hesper's own tile), not the next tile.
+    await tapTile(page, 4, 2);
     await expect
       .poll(() => page.evaluate(() => (window as unknown as Win).__sw.battle!.selection().armed))
-      .toMatchObject({ type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 2 });
+      .toMatchObject({ type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 2 });
 
     // The board: one red skull chip, on Hesper, that says how.
     const chip = page.locator('.sw-bdg--down');
