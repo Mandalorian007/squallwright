@@ -19,6 +19,8 @@ import {
   type Selection,
   settle,
   stepBack,
+  targetsOf,
+  unitOn,
 } from './battle-model';
 import { EventQueue, groupEvents, type Player } from './event-queue';
 import { eventMismatches } from './event-shadow';
@@ -89,26 +91,60 @@ describe('battle-model: taps', () => {
     expect(r.kind).toBe('arm');
     if (r.kind === 'arm') expect(key(r.action)).toContain('"ability":"bolt"');
     const off = resolveTap(s, legal, sel, { kind: 'tile', x: 5, y: 5 }, 'touch');
-    expect(off).toEqual({ kind: 'miss', ability: 'bolt' });
+    expect(off).toEqual({ kind: 'miss', ability: 'bolt', why: 'unlit' });
     // The aiming wright itself is the one board tap that steps back.
     const self = resolveTap(s, legal, sel, { kind: 'unit', unit: 'wren', x: 0, y: 0 }, 'touch');
     expect(self).toMatchObject({ kind: 'select', sel: { unit: 'wren', ability: null } });
   });
 
-  it('aiming, a tap on another wright is refused with a word, never a switch (hud5)', () => {
+  it('aiming, a tap on another wright switches to her, the aim dropped (input12)', () => {
     const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
     const osric = s.battle!.units.find((u) => u.id === 'osric')!;
     const at = { kind: 'unit' as const, unit: 'osric', x: osric.x, y: osric.y };
     expect(resolveTap(s, legal, sel, at, 'touch')).toEqual({
-      kind: 'miss',
-      ability: 'bolt',
-      on: 'osric',
-      why: 'wright',
+      kind: 'select',
+      sel: { unit: 'osric', ability: null, armed: null },
+      cue: 'select',
     });
-    // With a target waiting, too: the waiting target stays.
+    // With a target waiting, too: the waiting target goes with the aim.
     const first = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
     if (first.kind !== 'arm') throw new Error('expected arm');
-    expect(resolveTap(s, legal, first.sel, at, 'touch')).toMatchObject({ kind: 'miss' });
+    expect(resolveTap(s, legal, first.sel, at, 'touch')).toMatchObject({
+      kind: 'select',
+      sel: { unit: 'osric', ability: null, armed: null },
+    });
+  });
+
+  it('aiming, an unlit tile or the sea keeps the aim and a waiting target (input12)', () => {
+    const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    const first = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
+    if (first.kind !== 'arm') throw new Error('expected arm');
+    const lit = new Set(targetsOf(legal, 'wren', 'bolt').map((t) => `${t.x},${t.y}`));
+    let unlit: { x: number; y: number } | null = null;
+    for (let y = 0; y < 8 && !unlit; y++)
+      for (let x = 0; x < 8 && !unlit; x++)
+        if (!lit.has(`${x},${y}`) && !unitOn(s, x, y)) unlit = { x, y };
+    const tile = { kind: 'tile' as const, ...unlit! };
+    for (const at of [first.sel, sel]) {
+      expect(resolveTap(s, legal, at, tile, 'touch')).toEqual({
+        kind: 'miss',
+        ability: 'bolt',
+        why: 'unlit',
+      });
+      expect(resolveTap(s, legal, at, null, 'touch')).toEqual({
+        kind: 'miss',
+        ability: 'bolt',
+        why: 'unlit',
+      });
+    }
+    // Only the aiming wright herself (or Cancel, or the chip) lets go of it.
+    const wren = s.battle!.units.find((u) => u.id === 'wren')!;
+    const self = { kind: 'unit' as const, unit: 'wren', x: wren.x, y: wren.y };
+    expect(resolveTap(s, legal, first.sel, self, 'touch')).toMatchObject({
+      kind: 'select',
+      sel: { unit: 'wren', ability: null, armed: null },
+      cue: 'cancel',
+    });
   });
 
   it('reachWhy says why a target is out of reach (hud5)', () => {
@@ -222,11 +258,15 @@ describe('battle-model: the command flow (input2)', () => {
     expect(settle(legal, mine)).toBe(mine);
   });
 
-  it("a miss while the Hint's move is set up drops the move and keeps the wright", () => {
+  it("a miss while the Hint's move is set up keeps the move and says so (input12)", () => {
     const osric: Selection = { unit: 'osric', ability: null, armed: null };
     const armed = legal.find((a) => a.type === 'move' && a.unit === 'osric')!;
     const miss = resolveTap(s, legal, { ...osric, armed }, { kind: 'tile', x: 7, y: 7 }, 'touch');
-    expect(miss).toMatchObject({ kind: 'select', sel: { unit: 'osric', armed: null } });
+    expect(miss).toEqual({ kind: 'miss', ability: null });
+    expect(resolveTap(s, legal, { ...osric, armed }, null, 'touch')).toEqual({
+      kind: 'miss',
+      ability: null,
+    });
     // Unarmed, the same miss keeps the wright and says why (input3): it still has things to do.
     expect(resolveTap(s, legal, osric, { kind: 'tile', x: 7, y: 7 }, 'touch')).toEqual({
       kind: 'miss',
@@ -240,15 +280,12 @@ describe('battle-model: the command flow (input2)', () => {
     });
   });
 
-  it('a miss while a target waits drops the target and keeps aiming', () => {
+  it('a miss while a target waits keeps the target and the aim (input12)', () => {
     const sel: Selection = { unit: 'wren', ability: 'bolt', armed: null };
     const first = resolveTap(s, legal, sel, { kind: 'unit', unit: 'B', x: 2, y: 3 }, 'touch');
     if (first.kind !== 'arm') throw new Error('expected arm');
     const miss = resolveTap(s, legal, first.sel, { kind: 'tile', x: 7, y: 7 }, 'touch');
-    expect(miss).toMatchObject({
-      kind: 'select',
-      sel: { unit: 'wren', ability: 'bolt', armed: null },
-    });
+    expect(miss).toEqual({ kind: 'miss', ability: 'bolt', why: 'unlit' });
   });
 
   it('stepBack goes one level at a time: the waiting tap, the ability, the wright', () => {

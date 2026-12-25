@@ -52,9 +52,10 @@ export type TapResult =
   /**
    * A tap the aimed ability cannot reach, or (`ability: null`, input3) an empty tile the picked
    * wright cannot walk to: nothing changes, and the scene says why. `on`: the unit tapped, if
-   * any. `why` (hud5): `wright`, another wright tapped while an ability is aimed (Cancel first).
+   * any. `why` (input12): `unlit`, an empty tile or the sea the aimed ability can't take: the
+   * aim holds (a waiting target too) and the scene says "Pick a lit tile".
    */
-  | { kind: 'miss'; ability: AbilityId | null; on?: UnitId; why?: 'wright' }
+  | { kind: 'miss'; ability: AbilityId | null; on?: UnitId; why?: 'unlit' }
   /** Touch first tap on an ability target: show its preview and wait for a second tap. */
   | { kind: 'arm'; sel: Selection; action: Action }
   /** Do it. `sel` is the selection after the action resolves. */
@@ -222,9 +223,12 @@ export function resolveTap(
   const b = state.battle;
   if (!b || (b.phase !== 'player' && b.phase !== 'deploy')) return { kind: 'none' };
   if (pick === null) {
-    return sel.unit === null
-      ? { kind: 'none' }
-      : { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
+    if (sel.unit === null) return { kind: 'none' };
+    // input12 (critic11 P1): an aim (an ability, or a waiting move) is only dropped by Cancel,
+    // the ability again, or the aiming wright; a stray tap on the sea keeps it and says so.
+    if (sel.ability !== null) return { kind: 'miss', ability: sel.ability, why: 'unlit' };
+    if (sel.armed) return { kind: 'miss', ability: null };
+    return { kind: 'select', sel: NO_SELECTION, cue: 'cancel' };
   }
   const there = pick.kind === 'unit' ? unitById(state, pick.unit) : unitOn(state, pick.x, pick.y);
   const tile =
@@ -247,19 +251,17 @@ export function resolveTap(
       abilityAt(legal, sel.unit, sel.ability, tile.x, tile.y) ??
       (there && pick.kind === 'unit' ? abilityOn(legal, sel.unit, sel.ability, there) : undefined);
     if (a) return act(a, selectionAfter(a));
-    // hud5: an aimed ability holds the selection. Another wright that isn't a target is refused
-    // with a word (Cancel first), never a silent switch.
-    if (own && own.id !== sel.unit) {
-      return { kind: 'miss', ability: sel.ability, on: own.id, why: 'wright' };
-    }
+    // input12 (critic11 P1, replaces hud5's "Cancel first"): another wright that isn't a target
+    // of the aim switches to her, the aim dropped cleanly. (One that is a target, a friendly
+    // hurl, was taken just above.)
+    if (own && own.id !== sel.unit) return { kind: 'select', sel: select(own.id), cue: 'select' };
     // A unit out of reach (a Drowned, a house-bound boss): say why, and keep any waiting target.
     if (there && !own) return { kind: 'miss', ability: sel.ability, on: there.id };
-    // A miss while a target waits for its second tap only drops the target: still aiming.
-    if (sel.armed) return { kind: 'select', sel: { ...sel, armed: null }, cue: 'cancel' };
     // The aiming wright itself steps back to the bare wright (one level of cancel).
     if (own) return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
-    // Any other tile is out of reach: keep aiming and say so, never cancel without a word.
-    return { kind: 'miss', ability: sel.ability };
+    // Any other tile is unlit: the aim holds, a waiting target too, and the scene says so
+    // (input12: an unlit tap used to drop the target without a word).
+    return { kind: 'miss', ability: sel.ability, why: 'unlit' };
   }
 
   if (sel.unit !== null) {
@@ -283,8 +285,8 @@ export function resolveTap(
       }
     }
     if (there) return { kind: 'inspect', pick };
-    // A miss while the Hint's move is set up only drops the move: the wright stays chosen.
-    if (sel.armed) return { kind: 'select', sel: select(sel.unit), cue: 'cancel' };
+    // A miss while the Hint's move is set up keeps it set up and says so (input12).
+    if (sel.armed) return { kind: 'miss', ability: null };
     // An unlit tile, and the wright still has something to do: keep them and say why (input3:
     // the wright used to drop without a word). A spent wright lets go, as before.
     if (reachOf(legal, sel.unit).length > 0 || abilitiesOf(legal, sel.unit).length > 0) {

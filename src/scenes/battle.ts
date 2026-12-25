@@ -1050,9 +1050,11 @@ export function createBattleScene(
         audio.cue(r.cue);
         break;
       case 'miss':
+        // input12 (critic11 P1): an unlit tile or the sea keeps the aim; the line says what to do
+        // (a tile also says why it is unlit, from reachNote).
         missNote =
-          r.why === 'wright'
-            ? `${wrightName(sel.unit!)} is aiming ${abilityName(r.ability!)}. Cancel first to pick another hero.`
+          r.why === 'unlit' && r.ability !== null && pick === null
+            ? `Pick a lit tile for ${abilityName(r.ability)}, or Cancel.`
             : r.ability !== null
               ? reachNote(r.ability, r.on ?? null, pick)
               : state().battle?.phase === 'deploy'
@@ -1068,6 +1070,8 @@ export function createBattleScene(
         }
         ui.nudgeHelp();
         audio.cue('invalid');
+        // input12: a short buzz on a touch refusal, where the phone has one (the tile shakes too).
+        if (kind !== 'mouse') navigator.vibrate?.(18);
         // hud8 (critic8): an empty tile the wright can't walk to also says what it is (river,
         // wet ground), in the small tip over the tile; the commands below stay as they are.
         if (r.ability === null && pick?.kind === 'tile' && state().battle?.phase === 'player') {
@@ -1211,10 +1215,14 @@ export function createBattleScene(
           }
           break;
         }
-        if (sel.unit === i.unit && sel.ability === ability) {
-          // Already aiming it (the player chose it, or `settle` did after a move): it stays
-          // chosen (critic2 C2). Cancel and a tap off the targets are the ways out. `auto` goes:
-          // the player has now asked for it by name.
+        if (sel.unit === i.unit && sel.ability === ability && !sel.auto) {
+          // input12 (critic11 P1): the aimed ability tapped again puts it away, back to the bare
+          // wright (her lit move tiles). With Cancel and the wright herself, the only ways out.
+          applySelection(settle(L, { unit: i.unit, ability: null, armed: null }));
+          audio.cue('cancel');
+        } else if (sel.unit === i.unit && sel.ability === ability) {
+          // One `settle` picked after a move (she can't move, it's all she has): it stays chosen
+          // (critic2 C2), and `auto` goes, since the player has now asked for it by name.
           applySelection({ unit: i.unit, ability: ability as never, armed: sel.armed });
           audio.cue('select');
         } else if (targetsOf(L, i.unit, ability as never).length > 0) {
