@@ -265,13 +265,15 @@ test.describe('the command flow, by touch (844×390)', () => {
     await shot(page, 'input2/ux10-tap-behind-selected');
   });
 
-  test('C2: tapping the aimed ability keeps it aimed, chosen by hand or by the game', async ({
+  test('C2: the aimed ability tapped again: put away by hand, kept when the game chose it', async ({
     page,
   }) => {
     await openBattle(page, 'situation=1');
-    // By hand: a second tap on Bolt changes nothing.
+    // By hand (input12, critic11): a second tap on Bolt puts it away, back to the bare wright.
     await tapTile(page, 2, 0);
     await tap(page, ability(page, 'Bolt'));
+    await tap(page, ability(page, 'Bolt'));
+    expect(await selection(page)).toMatchObject({ unit: 'wren', ability: null });
     await tap(page, ability(page, 'Bolt'));
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: 'bolt' });
     await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');

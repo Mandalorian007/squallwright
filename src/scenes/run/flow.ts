@@ -55,10 +55,11 @@ const WRIGHT_ICON: Record<string, IconName> = { wren: 'bolt', osric: 'gust', hes
 const UPGRADE_SHORT: Record<string, string> = {
   arc: "Bolt's chain can skip one dry tile.",
   grounded: 'Bolt reaches 6 tiles, not 4.',
-  headwind: 'Gust pushes 2 tiles, not 1.',
+  // skip12 (critic11 P1): kit11 words (Gust hurls and slams, Rime is a lance).
+  headwind: "Gust's slam hits 4, not 3.",
   crosswind: 'Gust also shoves units beside Osric.',
-  splinter: 'Hits on frozen Drowned splash 1 nearby.',
-  glacier: 'Rime freezes one more tile.',
+  splinter: 'Every shatter splashes 1 nearby.',
+  glacier: "Rime's wake takes 1 before it freezes.",
 };
 
 /** What the flow needs from the game. */
