@@ -37,7 +37,9 @@ export function groupEvents(events: readonly GameEvent[]): GameEvent[][] {
  * blow can still be watched.
  */
 const TOGETHER: Partial<Record<GameEvent['type'], ReadonlySet<GameEvent['type']>>> = {
-  enemyMove: new Set<GameEvent['type']>(['enemyMove', 'intent']),
+  // kit11 (D-033): spawns are marked every round, and the marks land in the last walk's beat;
+  // they ride along so that walk still goes with the others.
+  enemyMove: new Set<GameEvent['type']>(['enemyMove', 'intent', 'spawnMarked']),
   surface: new Set<GameEvent['type']>(['surface', 'spawnBlocked', 'intent']),
 };
 

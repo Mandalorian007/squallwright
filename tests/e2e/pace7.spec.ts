@@ -26,6 +26,11 @@ type Win = {
  * playback pulls in vite-only `?url` assets that neither tsc's test project nor Playwright load.
  */
 const HERO_DOWN_BEAT = 0.6;
+/**
+ * Mirrors `TIMING.surface` in src/render/playback.ts (a marked spawn rising, s). kit11 (D-033)
+ * spawns every round up to the last, so a turn-1 Drowned turn can now include a surfacing.
+ */
+const SURFACE_BEAT = 0.4;
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -92,7 +97,9 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
   // beat9 (owner feedback, readability over speed): each house hit is now a full HOUSE_BEAT
   // (0.55 s + hit-stop, ~0.43 s at the Drowned pace), so the 1.8 s target is now ~2.15 s, with a frame or two
   // of headless jitter on top. Still well under the ~3.5 s ceiling for a typical turn.
-  expect(s).toBeLessThanOrEqual(2.25);
+  // kit11: each Drowned surfacing in the turn is its own SURFACE_BEAT on top (seed 11 has one).
+  const surfaces = beats.filter((b) => b.seconds > 0 && b.types.includes('surface')).length;
+  expect(s).toBeLessThanOrEqual(2.25 + surfaces * SURFACE_BEAT);
   const log = await page.evaluate(() => (window as unknown as Win).__strip!);
   const shown = log.filter((l) => l.on).map((l) => l.title);
   expect(shown).toContain('The Drowned move');
