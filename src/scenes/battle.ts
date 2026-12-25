@@ -116,11 +116,11 @@ import {
   unitById,
 } from './battle-model';
 import { cornerHolds, createEdgeHints, type EdgeHints, overhang, sideCorners } from './edge-hint';
-import { type PeekTarget, peekLabel, peekTargets, peekTiles } from './peek';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
 import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
+import { type PeekTarget, peekLabel, peekTargets, peekTiles } from './peek';
 
 export interface BattleOptions {
   /** `?seed=`: the battle seed. */
@@ -594,7 +594,9 @@ export function createBattleScene(
     // clarity12: picked with no ability chosen, the Drowned the ability can hit are marked too.
     const peek = peekNow();
     const lit = hl && aimed ? { ...hl, armed: aimed } : hl;
-    render.select(lit && peek.length > 0 ? { ...lit, peek: peekTiles(peek) } : lit);
+    render.select(
+      lit && peek.length > 0 && sel.ability === null ? { ...lit, peek: peekTiles(peek) } : lit,
+    );
     peekChips?.set(
       sel.unit,
       peek.map((t) => ({ x: t.x, y: t.y, ability: t.ability, label: peekLabel(t) })),
@@ -621,10 +623,27 @@ export function createBattleScene(
    * The picked hero's live targets while nothing else is chosen: a bare pick in the player's
    * turn, not the bot, no ability aimed and nothing waiting for Confirm.
    */
+  /**
+   * clarity12: a picked hero whose ability has Drowned marked on the board says so: "tap a lit
+   * tile to move, or a marked Drowned to Gust it", not "Gust to act here" (which never said where).
+   */
+  function peekHint(line: string | null): string | null {
+    if (!line || sel.unit === null || sel.ability !== null || sel.armed) return line;
+    const peek = peekNow();
+    if (peek.length === 0) return line;
+    const names = new Set(peek.map((t) => abilityName(t.ability)));
+    const what = names.size === 1 ? [...names][0]! : 'act on';
+    const one = peek.length === 1 ? 'the marked Drowned' : 'a marked Drowned';
+    return line.replace(/(an ability|[A-Z][a-z]+) to act here\.$/, `${one} to ${what} it.`);
+  }
+
   function peekNow(): PeekTarget[] {
-    if (opts.bot || sel.unit === null || sel.ability !== null || sel.armed) return [];
+    if (opts.bot || sel.unit === null || sel.armed) return [];
     if (state().battle?.phase !== 'player' || queue.busy) return [];
-    return peekTargets(state(), legal(), sel.unit, (a) => controller.preview(a));
+    const all = peekTargets(state(), legal(), sel.unit, (a) => controller.preview(a));
+    // Aiming: the chips stay on the Drowned this ability can hit, so the lit tiles that matter
+    // stand out from the rest of its lines (input12: Gust's target was hard to find).
+    return sel.ability === null ? all : all.filter((t) => t.ability === sel.ability);
   }
 
   /**
@@ -681,7 +700,7 @@ export function createBattleScene(
         ? free.length > 0
           ? `${doom} Tap Hint for a way out, or Undo.`
           : `${doom} ${DOOM_UNDO}`
-        : flowHint(s, L, sel, device, abilityName, wrightName, rangeOf);
+        : peekHint(flowHint(s, L, sel, device, abilityName, wrightName, rangeOf));
     // Why the last tap did nothing, until the next thing happens.
     const note = missNote;
     missNote = null;

@@ -1,0 +1,64 @@
+// clarity12: on hero select the board marks the Drowned the ability can hit, with the outcome.
+import { describe, expect, it } from 'vitest';
+import { loadContent } from '../content';
+import { createRules } from '../rules';
+import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
+import type { Action, GameState } from '../rules/types';
+import { touchesFoe } from './battle-model';
+import { peekLabel, peekTargets, peekTiles } from './peek';
+
+const content = loadContent();
+const rules = createRules(content);
+const sit1 = SITUATIONS.find((s) => s.id === 1)!;
+const best = sit1.lines.find((l) => l.rating === 'best')!;
+
+function start(): GameState {
+  return structuredClone({
+    version: 1,
+    run: null,
+    battle: rules.newBattle(setupOf(sit1, best)),
+  }) as GameState;
+}
+
+describe('peekTargets', () => {
+  it("marks the best line's first ability target, and every mark touches a Drowned", () => {
+    const g = start();
+    const L = rules.legalActions(g);
+    const preview = (a: Action) => rules.previewAction(g, a);
+    const first = best.actions.find((a) => a.type === 'ability');
+    if (first?.type !== 'ability') throw new Error('situation 1 opens with an ability');
+    const peek = peekTargets(g, L, first.unit, preview);
+    expect(peek.length).toBeGreaterThan(0);
+    for (const t of peek) {
+      const a = L.find(
+        (x) => x.type === 'ability' && x.unit === first.unit && x.x === t.x && x.y === t.y,
+      );
+      expect(a).toBeDefined();
+      // Previews equal results: the mark is the rules' own preview.
+      expect(touchesFoe(g, preview(a!).events)).toBe(true);
+      expect(peekLabel(t)).toMatch(/^(Kills( \d+)?|Kills \+\d|\u2212\d|Freezes|Hits)$/);
+    }
+    expect(peek.some((t) => t.x === first.x && t.y === first.y)).toBe(true);
+    expect(peekTiles(peek)).toHaveLength(peek.length);
+  });
+
+  it('marks nothing outside the player phase or for a hero with no ability left', () => {
+    const g = start();
+    const preview = (a: Action) => rules.previewAction(g, a);
+    expect(peekTargets(g, [], 'wren', preview)).toEqual([]);
+    const off = structuredClone(g);
+    (off.battle as { phase: string }).phase = 'drowned';
+    expect(peekTargets(off, rules.legalActions(g), 'wren', preview)).toEqual([]);
+  });
+});
+
+describe('peekLabel', () => {
+  const base = { x: 0, y: 0, ability: 'bolt' as const, kills: 0, dmg: 0, frozen: 0 };
+  it('says what happens in a word or two', () => {
+    expect(peekLabel({ ...base, kills: 1 })).toBe('Kills');
+    expect(peekLabel({ ...base, kills: 2 })).toBe('Kills 2');
+    expect(peekLabel({ ...base, dmg: 3 })).toBe('\u22123');
+    expect(peekLabel({ ...base, frozen: 1 })).toBe('Freezes');
+    expect(peekLabel(base)).toBe('Hits');
+  });
+});

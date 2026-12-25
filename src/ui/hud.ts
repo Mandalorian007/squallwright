@@ -46,9 +46,9 @@ import {
   wrightFace,
 } from './glyphs';
 import { isDoomLine } from './hint';
-import { createKitStrip, type KitState } from './kit-card';
 import { openHowTo } from './howto';
 import { createIdleNudge, type IdleLine, idleLine } from './idle';
+import { createKitStrip, type KitState } from './kit-card';
 import {
   HUD_FORMS,
   HUD_PLACES,

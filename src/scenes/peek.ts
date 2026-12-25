@@ -33,7 +33,10 @@ export function peekLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen'>): stri
 }
 
 /** What one previewed hit does to the Drowned, from its own events. */
-function tally(state: GameState, events: readonly GameEvent[]): Omit<PeekTarget, 'x' | 'y' | 'ability'> & { foes: string } {
+function tally(
+  state: GameState,
+  events: readonly GameEvent[],
+): Omit<PeekTarget, 'x' | 'y' | 'ability'> & { foes: string } {
   const units = state.battle?.units ?? [];
   const drowned = (id: UnitId) => units.find((u) => u.id === id)?.side === 'drowned';
   const dead = new Set<UnitId>();
@@ -42,7 +45,8 @@ function tally(state: GameState, events: readonly GameEvent[]): Omit<PeekTarget,
   for (const e of events) {
     if (!('unit' in e) || !drowned(e.unit)) continue;
     if (e.type === 'death' || e.type === 'eaten') dead.add(e.unit);
-    else if (e.type === 'damage' && e.amount > 0) hurt.set(e.unit, (hurt.get(e.unit) ?? 0) + e.amount);
+    else if (e.type === 'damage' && e.amount > 0)
+      hurt.set(e.unit, (hurt.get(e.unit) ?? 0) + e.amount);
     else if (e.type === 'freeze') iced.add(e.unit);
   }
   let dmg = 0;
@@ -84,7 +88,14 @@ export function peekTargets(
     if (!touchesFoe(state, ev)) continue;
     seen.add(k);
     const t = tally(state, ev);
-    const out = { x: a.x, y: a.y, ability: a.ability, kills: t.kills, dmg: t.dmg, frozen: t.frozen };
+    const out = {
+      x: a.x,
+      y: a.y,
+      ability: a.ability,
+      kills: t.kills,
+      dmg: t.dmg,
+      frozen: t.frozen,
+    };
     if (on(a.x, a.y)) {
       held.push(out);
       heldFoes.add(t.foes);
@@ -100,4 +111,5 @@ export function peekTargets(
 }
 
 /** The tiles alone, for the board's marks. */
-export const peekTiles = (ts: readonly PeekTarget[]): Coord[] => ts.map((t) => ({ x: t.x, y: t.y }));
+export const peekTiles = (ts: readonly PeekTarget[]): Coord[] =>
+  ts.map((t) => ({ x: t.x, y: t.y }));

@@ -75,13 +75,17 @@ export function kitWhere(s: KitState, tap: 'Tap' | 'Click'): string {
         ? `1 Drowned marked on the board \u2014 ${tap.toLowerCase()} it to aim`
         : `${s.n} Drowned marked on the board \u2014 ${tap.toLowerCase()} one to aim`;
     case 'noFoe':
-      return s.canMove ? 'No Drowned in line from here \u2014 move first' : 'No Drowned in line from here';
+      return s.canMove
+        ? 'No Drowned in line from here \u2014 move first'
+        : 'No Drowned in line from here';
     case 'empty':
-      return s.canMove ? 'Nothing in line from here \u2014 move, then use it' : 'Nothing in line from here';
+      return s.canMove
+        ? 'Nothing in line from here \u2014 move, then use it'
+        : 'Nothing in line from here';
     case 'aiming':
       return `${tap} a lit tile to see exactly what happens`;
     case 'waiting':
-      return `${tap} Confirm or the tile again to do it \u00b7 Undo takes it back`;
+      return `${tap} Confirm or the tile again \u00b7 Undo takes it back`;
     case 'done':
       return s.why;
     case 'none':
@@ -219,11 +223,11 @@ export function kitDiagram(doc: Document, a: AbilityId, hero: string, hit: numbe
 
 const STYLE_ID = 'sw-kit-style';
 const STYLE = `
-.tc-region[data-region="bottom"] > .sw-kit { flex: 0 0 100%; height: 56px; }
+.tc-region[data-region="bottom"] > .sw-kit { flex: 0 0 100%; height: 60px; }
 .tc-region[data-region="left"] > .sw-kit { height: auto; min-height: 64px; }
 .tc-region[data-region="left"] > .sw-kit .sw-kit__where { white-space: normal; }
 .sw-kit { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; min-height: 52px;
-  padding: 4px 10px 4px 6px; text-align: left; border-radius: 12px;
+  padding: 3px 10px 3px 6px; text-align: left; border-radius: 12px;
   background: rgba(14, 22, 27, 0.88); border: 1.5px solid rgba(255, 255, 255, 0.12);
   border-left: 4px solid var(--sw-wright, #ffcf33); color: var(--sw-bone, #f4ead2); }
 .sw-kit[data-off] { visibility: hidden; pointer-events: none; }
