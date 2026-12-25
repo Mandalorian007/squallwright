@@ -9,7 +9,7 @@
  */
 
 import type { Action, Coord, GameState, Unit } from '../rules/types';
-import { HINT_WORDS, unitShort, WRIGHT_NAME } from './words';
+import { HINT_WORDS, unitName, unitShort, WRIGHT_NAME } from './words';
 
 /**
  * The Hint's plan as this module reads it: the shape `hintPlan` (controller/assist.ts) returns.
@@ -26,7 +26,7 @@ export interface HintPlan {
    * refine3 #4 (rules3): the health each wright pays for the step, `{ unit, damage }` per wright
    * that pays. Optional: a plan without it (or empty) reads as free.
    */
-  cost?: readonly { unit: string; damage: number }[] | null;
+  cost?: readonly { unit: string; damage: number; next?: boolean; by?: string }[] | null;
   /**
    * refine4 #5: what the plan does, counted the way the ability card's chips and the board's
    * "Saves house" badges count it. Optional: without it the words fall back to risk/after/kills.
@@ -210,6 +210,12 @@ export function gains(plan: HintPlan): string {
   return out.length ? ` ${out.slice(0, 2).join(' ')}` : '';
 }
 
+/** A Drowned in a sentence: "the Anchor" (a boss keeps its capital), "the beetle". */
+const foe = (def: string): string => {
+  const n = unitName(def);
+  return n.startsWith('The ') ? `the ${n.slice(4)}` : unitShort(def).replace(/^(?!the )/, 'the ');
+};
+
 /**
  * What the step costs the heroes, after its gains so it reads as the price: " Osric takes 2."
  * Empty when the plan pays nothing or says nothing (refine3 #8, hud3).
@@ -217,7 +223,12 @@ export function gains(plan: HintPlan): string {
 export function costWords(plan: Pick<HintPlan, 'cost'>): string {
   const paid = (plan.cost ?? []).filter((c) => c && c.damage > 0);
   if (paid.length === 0) return '';
-  const parts = paid.map((c) => `${wrightName(c.unit)} takes ${c.damage}`);
+  // skip12 (critic11 P1): health lost on the Drowned's turn says so, and whose attack takes it
+  // ("Hesper takes 2 from the Anchor next turn"), so it never reads as the step's own price.
+  const parts = paid.map((c) => {
+    const from = c.next && c.by ? ` from ${foe(c.by)}` : '';
+    return `${wrightName(c.unit)} takes ${c.damage}${from}${c.next ? ' next turn' : ''}`;
+  });
   const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
   return ` ${line}.`;
 }

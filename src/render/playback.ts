@@ -160,7 +160,7 @@ export const JUICE_WORDS = {
   saved: 'SAVED!',
   bump: 'BUMP!',
   /** fx8: a frozen Drowned's ice broken by a blow (rules: +2 damage). */
-  shatter: 'SHATTER! +2',
+  shatter: 'ICE SHATTERS! +2',
   /** fx8: blown off the board or into a chasm (never SUNK!: it fell). */
   fell: 'FELL!',
   /** fx11 (kit11 hurl): a hurled Drowned slams into the storm wall, a rock, a house, a boss. */

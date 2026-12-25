@@ -101,4 +101,16 @@ describe('costWords (refine3 #8: the hint says what a step costs)', () => {
       }),
     ).toBe(' Wren takes 1 and Osric takes 3.');
   });
+
+  it("skip12 (critic11 P1): a cost paid on the Drowned's turn says when and from whom", () => {
+    expect(costWords({ cost: [{ unit: 'hesper', damage: 2, next: true, by: 'anchor' }] })).toBe(
+      ' Hesper takes 2 from the Anchor next turn.',
+    );
+    expect(costWords({ cost: [{ unit: 'wren', damage: 1, next: true, by: 'beetle' }] })).toBe(
+      ' Wren takes 1 from the beetle next turn.',
+    );
+    expect(costWords({ cost: [{ unit: 'osric', damage: 1, next: true }] })).toBe(
+      ' Osric takes 1 next turn.',
+    );
+  });
 });

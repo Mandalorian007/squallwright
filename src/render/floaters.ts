@@ -100,7 +100,7 @@ const FONT_PX: Readonly<Record<PopKind, number>> = {
   sunk: 46,
   combo: 46,
   saved: 40,
-  shatter: 46,
+  shatter: 36, // hurl12: "ICE SHATTERS! +2" is longer: it fits a 390 px phone
   fell: 46,
   alarm: 44,
   down: 40,
@@ -171,7 +171,7 @@ const CSS = `
 .sw-pop[data-k="fell"] > span { font-size: 46px; color: var(--sw-gold, ${C.gold}); ${stroke(4)} }
 .sw-pop[data-k="combo"] > span { font-size: 46px; color: ${C.cream}; ${stroke(4)} }
 .sw-pop[data-k="saved"] > span { font-size: 40px; color: ${C.cream}; ${stroke(4)} }
-.sw-pop[data-k="shatter"] > span { font-size: 46px; color: ${C.ice}; ${stroke(4)} }
+.sw-pop[data-k="shatter"] > span { font-size: 36px; color: ${C.ice}; ${stroke(4)} }
 .sw-pop[data-k="alarm"] > span { font-size: 44px; color: var(--sw-threat, ${C.threat}); ${stroke(4)} }
 .sw-pop[data-k="house"] > span { font-size: 56px; color: var(--sw-threat, ${C.threat}); ${stroke(5)} }
 .sw-pop[data-k="down"] > span { font-size: 40px; color: var(--sw-down, ${C.white}); text-transform: uppercase;
