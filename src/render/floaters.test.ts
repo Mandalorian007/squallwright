@@ -364,7 +364,7 @@ describe('fx8 callouts', () => {
     expect(isCallout('dmg')).toBe(false);
   });
 
-  it('a non-lethal shatter calls SHATTER! +2 next to its number', () => {
+  it('a non-lethal shatter calls ICE SHATTERS! +2 next to its number', () => {
     const { pb, juice, parent } = board();
     pb.play(
       [
@@ -389,7 +389,7 @@ describe('fx8 callouts', () => {
     }
     const seen = [...parent.querySelectorAll('.sw-pop > span')].map((e) => e.textContent);
     expect(seen).toContain('-1');
-    expect(seen).toContain('SHATTER! +2');
+    expect(seen).toContain('ICE SHATTERS! +2');
   });
 
   it('a unit blown off the edge calls FELL!, never SUNK!', () => {

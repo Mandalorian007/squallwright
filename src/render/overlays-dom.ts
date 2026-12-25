@@ -46,6 +46,11 @@ export interface BoardBadge {
    * diamond, never the red one, so the board agrees with End turn's "Houses safe".
    */
   stopped?: 'frozen' | 'gone';
+  /**
+   * hurl12 (critic11 P1: chips floated a tile off the unit they describe): stays at its anchor,
+   * only kept on screen; it never steps aside for another chip or a unit.
+   */
+  pin?: boolean;
 }
 
 export type Project = (
@@ -80,6 +85,9 @@ const CSS = `
 .sw-bdg--mini span { font-size: 11px; }
 .sw-bdg--threat.sw-bdg--stopped::before { background: #cfe8f2; border-color: #22404f; box-shadow: 0 2px 0 #22404f; }
 .sw-bdg--stopped span { color: #1d4d66; font-size: 13px; text-shadow: none; }
+.sw-bdg--threat.sw-bdg--pill { width: auto; height: 22px; padding: 0 8px 0 6px; }
+.sw-bdg--pill::before { inset: 0; transform: none; border-radius: 11px; }
+.sw-bdg--pill span { font-size: 12px; font-weight: 900; letter-spacing: 0.02em; }
 .sw-bdg--out { gap: 3px; padding: 3px 7px 3px 4px; border-radius: 12px; border: 2.5px solid #0f1830;
   box-shadow: 0 2px 0 #0f1830; font-size: 13px; letter-spacing: 0.01em; animation: sw-bdg-pop 0.22s ease-out; }
 .sw-bdg--out i { font-style: normal; display: inline-flex; width: 17px; height: 17px; border-radius: 50%;
@@ -190,7 +198,7 @@ export class BoardBadges {
         );
         let x = p.px - w / 2;
         let y = b.below ? p.py : p.py - h / 2;
-        if (b.kind !== 'threat' && b.kind !== 'done' && lw > 0 && lh > 0) {
+        if (b.kind !== 'threat' && b.kind !== 'done' && !b.pin && lw > 0 && lh > 0) {
           // Polish5 (critic4 #4): a chip never covers a unit or another badge. Try spots
           // round its anchor, nearest first (down, up, then aside), and take the first clear
           // one; if none is, the old rule: step clear of the badges, down first, then up.
@@ -374,11 +382,15 @@ export class BoardBadges {
   private fill(el: HTMLDivElement, b: BoardBadge): void {
     el.replaceChildren();
     if (b.kind === 'threat' && b.stopped) {
-      el.className = 'sw-bdg sw-bdg--threat sw-bdg--stopped';
+      // hurl12 (critic11 P2: the flake sat on "skips"): with words it is a pill, not a diamond.
+      el.className = b.text
+        ? 'sw-bdg sw-bdg--threat sw-bdg--stopped sw-bdg--pill'
+        : 'sw-bdg sw-bdg--threat sw-bdg--stopped';
       el.dataset.badge = 'stopped';
       const s = el.ownerDocument.createElement('span');
       // fx11: Rime's wake wears "❄ skips" (its attack won't happen); the forecast's, the flake.
-      s.textContent = (b.stopped === 'frozen' ? '\u2744' : '\u2715') + (b.text ? ` ${b.text}` : '');
+      s.textContent =
+        (b.stopped === 'frozen' ? '\u2744' : '\u2715') + (b.text ? `\u2009${b.text}` : '');
       el.append(s);
       el.setAttribute(
         'aria-label',
