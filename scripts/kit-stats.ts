@@ -14,6 +14,18 @@
 //   node scripts/kit-stats.ts          seeds 1-30, strong, novice and casual bots
 //   node scripts/kit-stats.ts 50       seeds 1-50
 //   node scripts/kit-stats.ts --kit11  the kit11 rework (src/content/kit11.ts)
+//   node scripts/kit-stats.ts --bot=hint,casual   some bots only (hint, strong, novice, casual)
+//   node scripts/kit-stats.ts --maps   also a per-map table (battles, turns, turn-1 wins)
+//   node scripts/kit-stats.ts 40 --battles [map ids]   every map as a lone battle from a full
+//     glass, 40 seeds per map and bot: turns, turn-1 wins, glass lost, heroes who never acted
+//
+// length12: four players. `hint` is the player who taps Hint and Confirm until the Hint says End
+// turn (src/game/controller/assist.ts `hintPlan`, the same plan-follow the scene uses): the
+// strongest measure we have of a human who reads the board, and the one battle length is tuned on
+// (a cold critic using the Hint beat bosses in 2 turns while the novice bot needed 3). `strong` is
+// the controller bot's full search, `novice` and `casual` the human proxies of pnpm balance.
+// Each report also gives the kill share (killing blows inside each hero's abilities; weather and
+// Drowned-on-Drowned kills are left out of the share), the turn-1 wins and the tutorial's turns.
 
 import { runnerImport } from 'vite';
 
@@ -30,6 +42,7 @@ const content = await load('./src/content/index.ts');
 const { createRules } = await load('./src/rules/index.ts');
 const { createRng } = await load('./src/rules/rng.ts');
 const { chooseBotAction } = await load('./src/game/controller/bot.ts');
+const { hintPlan } = await load('./src/game/controller/assist.ts');
 const kit11 = args.includes('--kit11');
 const { withKit11 } = await load('./src/content/kit11.ts');
 const pack = kit11 ? withKit11(content.loadContent()) : content.loadContent();
@@ -46,6 +59,29 @@ if (process.env.KIT_SPAWN) {
   const sched = JSON.parse(process.env.KIT_SPAWN);
   for (const m of Object.values(pack.maps) as Any[])
     if (m.kind === 'battle') m.spawnSchedule = sched;
+}
+// KIT_EXTRA=1 adds that many beetles to every regular battle but the tutorial, on the free
+// spawn-zone tiles farthest from any house (a sweep for battle length: more to do, little threat).
+const extra = Number(process.env.KIT_EXTRA ?? 0);
+if (extra > 0) {
+  for (const m of Object.values(pack.maps) as Any[]) {
+    if (m.kind !== 'battle' || m.id === 'millrace') continue;
+    const houses: { x: number; y: number }[] = [];
+    m.rows.forEach((r: string, y: number) => {
+      [...r].forEach((c, x) => {
+        if (c === 'h') houses.push({ x, y });
+      });
+    });
+    const far = (p: Any) =>
+      Math.min(...houses.map((h) => Math.abs(h.x - p.x) + Math.abs(h.y - p.y)));
+    const free = m.spawnZone
+      .filter((p: Any) => !m.units.some((u: Any) => u.x === p.x && u.y === p.y))
+      .sort((a: Any, b: Any) => far(b) - far(a));
+    m.units = [
+      ...m.units,
+      ...free.slice(0, extra).map((p: Any) => ({ def: 'beetle', x: p.x, y: p.y })),
+    ];
+  }
 }
 const rules = createRules(pack);
 
@@ -83,6 +119,18 @@ interface Acc {
   bossTurns: number;
   runsWon: number;
   by: Record<string, Use>;
+  /** Killing blows inside each hero's abilities (wren, osric, hesper). */
+  kills: Record<string, number>;
+  /** Regular battles won on turn 1. */
+  turn1: number;
+  /** Per map: battles, turns, wins, turn-1 wins. */
+  maps: Record<string, { n: number; turns: number; won: number; t1: number; glass: number }>;
+  /** Hint bot: player turns where a hero ended the turn without acting. */
+  idle: number;
+  turnsSeen: number;
+  /** Glass lost in regular battles, in boss and final battles. */
+  glassReg: number;
+  glassBoss: number;
 }
 
 function record(a: Acc, b: Any, act: Any, events: Any[]): void {
@@ -111,6 +159,7 @@ function record(a: Acc, b: Any, act: Any, events: Any[]): void {
     }
     if (s === 'wright' && e.unit === act.unit && e.type === 'damage' && e.amount > 0) self = true;
   }
+  a.kills[act.unit] = (a.kills[act.unit] ?? 0) + kills;
   u.n++;
   u.kills += kills;
   if (kills > 0) u.killUses++;
@@ -130,8 +179,36 @@ function play(bot: Any): Acc {
     bossTurns: 0,
     runsWon: 0,
     by: {},
+    kills: {},
+    turn1: 0,
+    maps: {},
+    idle: 0,
+    turnsSeen: 0,
+    glassReg: 0,
+    glassBoss: 0,
   };
   const opts = { ...bot, undoChance: 0, rewindChance: 0 };
+  // The Hint player: follow the hint's plan (a move, then its planned follow-up), End turn when
+  // the Hint says so. Everything outside the player phase is the strong bot.
+  let planned: { plan: Any; seq: number } | null = null;
+  const choose = (state: Any, rng: Any): Any => {
+    const b = state.battle;
+    if (!bot.hint || b?.phase !== 'player' || state.run.stage !== 'battle') {
+      planned = null;
+      return chooseBotAction(rules, state, rng, opts);
+    }
+    const prev = planned && planned.seq === b.seq ? planned.plan : null;
+    planned = null;
+    const plan = hintPlan(rules, state, prev);
+    if (plan?.kind === 'step' && plan.action) {
+      if (plan.action.type === 'move' && plan.follow) {
+        const p = rules.previewAction(state, plan.action);
+        planned = { plan, seq: p.state.battle?.seq ?? -1 };
+      }
+      return plan.action;
+    }
+    return rules.legalActions(state).find((x: Any) => x.type === 'endTurn') ?? null;
+  };
   for (let i = 1; i <= seeds; i++) {
     let state = rules.newRun({ seed: `kills-run/${i}`, mode: 'standard', date: null });
     const rng = createRng(`kills-bot/${i}`);
@@ -139,20 +216,39 @@ function play(bot: Any): Acc {
       const stage = state.run.stage;
       if (stage === 'lost' || stage === 'won') break;
       const b = state.battle;
-      const act = chooseBotAction(rules, state, rng, opts);
+      const act = choose(state, rng);
       if (!act) break;
+      if (act.type === 'endTurn' && b) {
+        a.turnsSeen++;
+        if (b.units.some((u: Any) => u.side === 'wright' && !u.acted && !u.frozen && u.hp > 0))
+          a.idle++;
+      }
       const res = rules.applyAction(state, act);
       if (b && stage === 'battle') record(a, b, act, res.events);
       const after = res.state;
+      if (b && after.battle && after.battle.glass < b.glass) {
+        a.maps[b.mapId] ??= { n: 0, turns: 0, won: 0, t1: 0, glass: 0 };
+        const mg = a.maps[b.mapId];
+        mg.glass += b.glass - after.battle.glass;
+        if (b.kind === 'battle') a.glassReg += b.glass - after.battle.glass;
+        else a.glassBoss += b.glass - after.battle.glass;
+      }
       // A battle just ended: count it.
       if (b && b.phase !== 'won' && b.phase !== 'lost' && after.battle) {
         const p = after.battle.phase;
         if (p === 'won' || p === 'lost') {
           a.battles++;
           if (p === 'won') a.won++;
+          a.maps[after.battle.mapId] ??= { n: 0, turns: 0, won: 0, t1: 0, glass: 0 };
+          const m = a.maps[after.battle.mapId];
+          m.n++;
+          m.turns += after.battle.turn;
+          if (p === 'won') m.won++;
+          if (p === 'won' && after.battle.turn === 1) m.t1++;
           if (after.battle.kind === 'battle') {
             a.regular++;
             a.regularTurns += after.battle.turn;
+            if (p === 'won' && after.battle.turn === 1) a.turn1++;
           } else {
             a.boss++;
             a.bossTurns += after.battle.turn;
@@ -168,13 +264,111 @@ function play(bot: Any): Acc {
   return a;
 }
 
+/** One battle on `mapId` from a full glass, played by `bot` (the same chooser as the runs). */
+function lone(
+  bot: Any,
+  mapId: string,
+  i: number,
+): { turns: number; won: boolean; glass: number; idle: number } {
+  const setup = content.setupForMap(pack, mapId, { seed: `kit-lone/${mapId}/${i}` });
+  let state: Any = rules.autoDeploy({ version: 1, run: null, battle: rules.newBattle(setup) });
+  const rng = createRng(`kit-lone-bot/${mapId}/${i}`);
+  const opts = { ...bot, undoChance: 0, rewindChance: 0 };
+  const acted = new Set<string>();
+  let planned: { plan: Any; seq: number } | null = null;
+  for (let n = 0; n < 400 && state.battle.phase === 'player'; n++) {
+    const b = state.battle;
+    let act: Any;
+    if (bot.hint) {
+      const prev: Any = planned && planned.seq === b.seq ? planned.plan : null;
+      planned = null;
+      const plan: Any = hintPlan(rules, state, prev);
+      if (plan?.kind === 'step' && plan.action) {
+        act = plan.action;
+        if (act.type === 'move' && plan.follow)
+          planned = { plan, seq: rules.previewAction(state, act).state.battle?.seq ?? -1 };
+      } else act = { type: 'endTurn' };
+    } else act = chooseBotAction(rules, state, rng, opts);
+    if (!act) break;
+    if (act.type === 'ability') acted.add(act.unit);
+    state = rules.applyAction(state, act).state;
+  }
+  const b = state.battle;
+  return {
+    turns: b.turn,
+    won: b.phase === 'won',
+    glass: setup.glass - b.glass,
+    idle: 3 - acted.size,
+  };
+}
+
 const pc = (x: number, n: number) => (n ? `${Math.round((100 * x) / n)}%` : '-');
 const f2 = (x: number, n: number) => (n ? (x / n).toFixed(2) : '-');
-const BOTS: Record<string, Any> = {
+const ALL_BOTS: Record<string, Any> = {
+  hint: { skill: 'strong', hint: true },
   strong: { skill: 'strong' },
   novice: { skill: 'novice' },
   casual: { skill: 'novice', blindChance: 0.65, noise: 8 },
 };
+const botArg = args.find((x) => x.startsWith('--bot='))?.slice(6);
+const BOTS = Object.fromEntries(
+  Object.entries(ALL_BOTS).filter(([k]) => !botArg || botArg.split(',').includes(k)),
+);
+const showMaps = args.includes('--maps');
+if (args.includes('--battles')) {
+  const ids = args.filter((x) => !x.startsWith('--') && !/^\d+$/.test(x));
+  const maps = (Object.values(pack.maps) as Any[]).filter(
+    (m) => !m.dev && (ids.length ? ids.includes(m.id) : true),
+  );
+  const head = Object.keys(BOTS)
+    .map((k) => `${k} turns/t1/glass/idle`.padEnd(28))
+    .join('');
+  console.log(`Lone battles, ${seeds} seeds each, from a full glass\n  ${'map'.padEnd(14)}${head}`);
+  const tot: Record<string, { n: number; turns: number; t1: number; glass: number; won: number }> =
+    {};
+  for (const m of maps) {
+    let line = `  ${m.id.padEnd(14)}`;
+    for (const [k, bot] of Object.entries(BOTS)) {
+      let turns = 0,
+        t1 = 0,
+        glass = 0,
+        idle = 0,
+        won = 0;
+      for (let i = 1; i <= seeds; i++) {
+        const r = lone(bot, m.id, i);
+        turns += r.turns;
+        glass += r.glass;
+        idle += r.idle;
+        if (r.won) won++;
+        if (r.won && r.turns === 1) t1++;
+      }
+      const key = `${k}/${m.kind === 'battle' ? 'regular' : 'boss'}`;
+      tot[key] ??= {
+        n: 0,
+        turns: 0,
+        t1: 0,
+        glass: 0,
+        won: 0,
+      };
+      const t = tot[key];
+      t.n += seeds;
+      t.turns += turns;
+      t.t1 += t1;
+      t.glass += glass;
+      t.won += won;
+      line +=
+        `${f2(turns, seeds)} / ${pc(t1, seeds)} / ${f2(glass, seeds)} / ${f2(idle, seeds)}`.padEnd(
+          28,
+        );
+    }
+    console.log(line);
+  }
+  for (const [k, t] of Object.entries(tot))
+    console.log(
+      `  ${k.padEnd(16)} turns ${f2(t.turns, t.n)}  turn-1 wins ${pc(t.t1, t.n)}  glass lost ${f2(t.glass, t.n)}  won ${pc(t.won, t.n)}`,
+    );
+  process.exit(0);
+}
 for (const [skill, bot] of Object.entries(BOTS)) {
   const a = play(bot);
   console.log(
@@ -183,6 +377,18 @@ for (const [skill, bot] of Object.entries(BOTS)) {
   console.log(
     `  runs won ${a.runsWon}/${seeds}, battles ${a.battles} won ${pc(a.won, a.battles)}, regular turns/battle ${f2(a.regularTurns, a.regular)}, boss turns/battle ${f2(a.bossTurns, a.boss)}`,
   );
+  const kt = (a.kills.wren ?? 0) + (a.kills.osric ?? 0) + (a.kills.hesper ?? 0);
+  const tut = a.maps.millrace;
+  console.log(
+    `  kill share Bolt/Gust/Rime ${pc(a.kills.wren ?? 0, kt)} / ${pc(a.kills.osric ?? 0, kt)} / ${pc(a.kills.hesper ?? 0, kt)}, regular turn-1 wins ${pc(a.turn1, a.regular)}, tutorial turns ${tut ? f2(tut.turns, tut.n) : '-'} (turn-1 wins ${tut ? pc(tut.t1, tut.n) : '-'}), turns ended with a hero idle ${pc(a.idle, a.turnsSeen)}, glass lost/battle regular ${f2(a.glassReg, a.regular)} boss ${f2(a.glassBoss, a.boss)}`,
+  );
+  if (showMaps) {
+    for (const [id, m] of Object.entries(a.maps).sort()) {
+      console.log(
+        `    ${id.padEnd(14)} ${String(m.n).padStart(4)}  turns ${f2(m.turns, m.n)}  won ${pc(m.won, m.n).padStart(4)}  t1 ${pc(m.t1, m.n).padStart(4)}  glass lost ${f2(m.glass, m.n)}`,
+      );
+    }
+  }
   console.log(
     '  ability       uses  dmg/use  kill%  kills/use  hit≥2%  dud%  moved/use  self%  bumps/use  falls',
   );

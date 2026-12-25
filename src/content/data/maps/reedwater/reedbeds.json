@@ -102,6 +102,11 @@
       "def": "beetle",
       "x": 0,
       "y": 0
+    },
+    {
+      "def": "siphon",
+      "x": 7,
+      "y": 0
     }
   ],
   "spawnSchedule": [1, 1, 1, 0],

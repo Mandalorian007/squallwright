@@ -34,6 +34,24 @@ const hit = (): GameEvent =>
     glassAfter: 3,
   }) as GameEvent;
 
+/** length12: Needles' deploy tiles moved off the wind stripes, so pin the Daily #7 squad where it stood. */
+const OLD_DAILY7 = { wren: [3, 6], osric: [3, 4], hesper: [4, 4] } as Record<
+  string,
+  [number, number]
+>;
+function pinDaily7(s: GameState): GameState {
+  const b = s.battle!;
+  return {
+    ...s,
+    battle: {
+      ...b,
+      units: b.units.map((u) =>
+        OLD_DAILY7[u.id] ? { ...u, x: OLD_DAILY7[u.id]![0], y: OLD_DAILY7[u.id]![1] } : u,
+      ),
+    },
+  };
+}
+
 describe('readPreview', () => {
   it("leaves the action's own outcome to the ability panel (PM ruling: say it once)", () => {
     const r = readPreview(
@@ -341,7 +359,8 @@ describe('the glass an action costs now (truth6)', () => {
       }
     }
     expect(checked).toBeGreaterThan(1000);
-    expect(costly).toBeGreaterThan(10);
+    // length12: the six-beetle Millrace puts fewer houses in reach on turn 1.
+    expect(costly).toBeGreaterThan(5);
   });
 });
 
@@ -454,11 +473,13 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
     const content = loadContent();
     const rules = createRules(content);
     const setup = dailySetup(content, '2026-12-21');
-    let s: GameState = rules.autoDeploy({
-      version: 1,
-      run: null,
-      battle: rules.newBattle(setup.battle),
-    });
+    let s: GameState = pinDaily7(
+      rules.autoDeploy({
+        version: 1,
+        run: null,
+        battle: rules.newBattle(setup.battle),
+      }),
+    );
     for (const a of [
       { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 4 }, // kit11: nudges Hesper east
       { type: 'ability', unit: 'hesper', ability: 'rime', x: 5, y: 5 },

@@ -347,8 +347,8 @@ describe('maps', () => {
       c.m('millrace').units[1] = { def: 'beetle', x: 1, y: 0 };
     }, /units\[1\]: overlaps units\[0\] at \(1,0\)/);
     expectIssue((c) => {
-      c.m('millrace').units[0] = { def: 'beetle', x: 3, y: 5 };
-    }, /stands on deploy tile \(3,5\)/);
+      c.m('millrace').units[0] = { def: 'beetle', x: 2, y: 5 };
+    }, /stands on deploy tile \(2,5\)/);
   });
   test('fliers may start over a chasm (the sandbox Siphon)', () => {
     const sandbox = loadContent().maps.sandbox!;
