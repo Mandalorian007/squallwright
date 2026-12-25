@@ -17,16 +17,20 @@ describe('real rules soak', () => {
 
   for (const map of maps) {
     it(`soaks and replays ${map.id}`, () => {
+      // kit11: a battle can end in a handful of dispatches, so one game may sample none; the
+      // truth checks are counted over the map's six games.
+      let truths = 0;
       for (let i = 0; i < 6; i++) {
         const setup = setupForMap(content, map.id, { seed: `soak/${map.id}/${i}` });
         const r = soak(rules, battleState(rules, setup), createRng(`soak-bot/${map.id}/${i}`), {
           sample: 0.5,
         });
         expect(r.outcome).not.toBeNull();
-        expect(r.truthsChecked).toBeGreaterThan(0);
+        truths += r.truthsChecked;
         const again = replay(rules, setup, r.actions);
         expect(JSON.stringify(again.state)).toBe(JSON.stringify(r.final));
       }
+      expect(truths).toBeGreaterThan(0);
     });
   }
 });

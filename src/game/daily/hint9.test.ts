@@ -87,7 +87,8 @@ describe('hint9: the Hint never loses a hero to the weather', () => {
     const play = (a: Action) => {
       s = rules.applyAction(s, a).state;
     };
-    play({ type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 3 });
+    // kit11: Osric's Gust nudges Hesper a tile east, then her Rime shatters the beetle by her.
+    play({ type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 4 });
     play({ type: 'ability', unit: 'hesper', ability: 'rime', x: 5, y: 5 });
     play({ type: 'move', unit: 'wren', x: 2, y: 4 });
     play({ type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 2 });

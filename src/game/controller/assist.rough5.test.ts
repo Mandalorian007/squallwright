@@ -1,5 +1,6 @@
-// rough5 (polish wave 5): the Hint names the Maelstrom's own move, a Drowned pushed into its ring,
-// when the board offers one, over chipping the eye with Bolt or Rime.
+// rough5 (polish wave 5): the Hint names the Maelstrom's own move, a Drowned thrown into its eye,
+// when the board offers one, over chipping the eye with Bolt. kit11: Gust hurls, so the Drowned
+// is eaten on the spot when its flight ends against the eye (R-6.7 step 3).
 
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../../content';
@@ -11,10 +12,12 @@ const content = loadContent();
 const rules = createRules(content);
 
 /**
- * The final at deploy, with a fresh brine beetle (3 HP) on (2,1): one tile north of the eye's
- * ring (the eye sits on 3..4 × 3..4, its ring on 2..5). Osric on (0,1) can walk to (2,0) and
- * Gust it south onto (2,2), where the eye eats it in the coming turn. Wren and Hesper stand where
- * they can hit the eye instead (Bolt or Rime for 3).
+ * The final at deploy, with a fresh brine beetle (3 HP) on (1,4): one tile west of the eye's ring
+ * (the eye sits on 3..4 × 3..4, its ring on 2..5). Osric on (0,6) can walk to (0,4) and Gust it
+ * east: it flies across the ring and is eaten when it reaches the eye. Wren on (6,4) has walked
+ * already (a small search, so the Hint's time box never cuts it) and can Bolt the eye instead.
+ * Hesper has already acted: a lance on the eye for 5 is worth more than feeding it, and should
+ * be, since eating doesn't hurt the Maelstrom.
  */
 function board(): GameState {
   const s0 = rules.autoDeploy({
@@ -29,8 +32,8 @@ function board(): GameState {
     id: 'b9',
     def: 'beetle',
     size: 1,
-    x: 2,
-    y: 1,
+    x: 1,
+    y: 4,
     hp: 3,
     maxHp: 3,
     order: 9,
@@ -41,7 +44,13 @@ function board(): GameState {
   const units = b.units
     .filter((u) => u.side === 'wright' || u === eye)
     .map((u) =>
-      u.id === 'osric' ? { ...u, x: 0, y: 1 } : u.id === 'hesper' ? { ...u, x: 0, y: 4 } : u,
+      u.id === 'wren'
+        ? { ...u, x: 6, y: 4, moved: true }
+        : u.id === 'osric'
+          ? { ...u, x: 0, y: 6 }
+          : u.id === 'hesper'
+            ? { ...u, x: 7, y: 0, moved: true, acted: true }
+            : u,
     );
   return { ...s0, battle: { ...b, units: [...units, beetle] } };
 }
@@ -51,24 +60,21 @@ describe('rough5: the Hint feeds the Maelstrom', () => {
     expect(MAELSTROM_WORTH).toBeGreaterThan(RULE_WORTH);
   });
 
-  it('names Osric walking up and pushing the Drowned into the ring, over hitting the eye', () => {
+  it('names Osric walking up and throwing the Drowned into the eye, over bolting the eye', () => {
     const s = board();
-    // The eye can be hit this turn: the push has to beat that, not an empty board.
-    expect(
-      rules
-        .legalActions(s)
-        .some((a) => a.type === 'ability' && (a.ability === 'bolt' || a.ability === 'rime')),
-    ).toBe(true);
+    // The eye can be hit this turn: the throw has to beat that, not an empty board.
+    expect(rules.legalActions(s).some((a) => a.type === 'ability' && a.ability === 'bolt')).toBe(
+      true,
+    );
     const plan = hintPlan(rules, s)!;
     expect(plan.kind).toBe('step');
-    expect(plan.action).toEqual({ type: 'move', unit: 'osric', x: 2, y: 0 });
-    expect(plan.follow).toEqual({ type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 1 });
+    expect(plan.action).toEqual({ type: 'move', unit: 'osric', x: 0, y: 4 });
+    expect(plan.follow).toEqual({ type: 'ability', unit: 'osric', ability: 'gust', x: 1, y: 4 });
     expect(plan.gain?.rule).toBe('maelstrom');
-    // And the push really feeds it: after the Gust, the coming turn eats the beetle.
+    // And the throw really feeds it: the Gust's own events have the eye eat the beetle.
     const moved = rules.previewAction(s, plan.action!).state;
-    const pushed = rules.previewAction(moved, plan.follow!).state;
     const eaten = rules
-      .forecastTurn(pushed)
+      .previewAction(moved, plan.follow!)
       .events.filter((e) => e.type === 'eaten' && e.unit === 'b9');
     expect(eaten).toHaveLength(1);
   });

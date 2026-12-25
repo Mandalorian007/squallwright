@@ -10,13 +10,13 @@
       "fullName": "Osric Vane",
       "title": "Galewright",
       "lore": "A sailmaker before the guild took him. He doesn't apologize for anything he pushes off a cliff.",
-      "tip": "Gust pushes the line ahead. Shove a Drowned into rock, water or another Drowned."
+      "tip": "Gust hurls the first unit ahead until it slams into something. Aim it at a rock, the edge or another Drowned."
     },
     "hesper": {
       "fullName": "Hesper Rime",
       "title": "Frostwarden",
       "lore": "Kept the fen lanterns until the fens froze over. The tide has noticed.",
-      "tip": "Rime freezes in a straight line. A frozen Drowned skips its attack."
+      "tip": "Rime shatters the first Drowned in line for 5. The Drowned behind it freeze and skip their attack."
     },
     "beetle": {
       "fullName": "Brine beetle",
@@ -34,7 +34,7 @@
       "fullName": "Shellback",
       "title": "Drowned",
       "lore": "An old one, grown into a hull. Braces like an anchor.",
-      "tip": "Tough and too heavy to push. Freeze it with Rime to stop its attack."
+      "tip": "Tough and too heavy to push. Rime's shatter breaks it in one go."
     },
     "siphon": {
       "fullName": "Siphon",
@@ -247,7 +247,7 @@
       },
       {
         "title": "Bolt, Gust, Rime",
-        "text": "Wren's Bolt zaps in a straight line. Osric's Gust pushes. Hesper's Rime freezes."
+        "text": "Wren's Bolt zaps in a line. Osric's Gust hurls a Drowned into things. Hesper's Rime shatters one."
       },
       {
         "title": "Use the weather",

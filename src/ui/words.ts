@@ -87,8 +87,8 @@ export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEnt
  */
 const ABILITY_NEEDS: Readonly<Record<string, string>> = {
   bolt: 'Needs a target in a line within 4',
-  gust: 'Needs a tile ahead to push into',
-  rime: 'Needs a unit or water within 4 in a line',
+  gust: 'Needs a unit within 3 in a line',
+  rime: 'Needs a Drowned within 4 in a line',
 };
 export function abilityNeed(a: AbilityId): string {
   return ABILITY_NEEDS[a] ?? 'No target from here';
@@ -135,11 +135,10 @@ export function coldNote(def: string): string | null {
 
 /**
  * Why an aimed ability can't take a tap, as one line (critic3 #9). `why` is the input model's
- * reason (reachWhy: "not in a line", "out of range (4)", "too close (2 to 3)", "water in the way
- * stops the frost first", "already frozen", "can't be frozen", "nothing to freeze there",
- * "blocked"); `what` names the tapped thing ("the beetle", "the Engine", "Osric"), or null for a
- * bare tile. The rule comes first, in the ability's own words: "Out of line: Rime goes in straight
- * lines." never "Rime can't reach the Engine: nothing to freeze there."
+ * reason (reachWhy: "not in a line", "out of range (4)", "too close (2 to 3)", "the beetle in the
+ * way takes the lance first", "no Drowned there", "nothing to hurl there", "blocked"); `what`
+ * names the tapped thing ("the beetle", "the Engine", "Osric"), or null for a bare tile. The rule
+ * comes first, in the ability's own words: "Out of line: Rime goes in straight lines."
  */
 export function refusalLine(
   ability: string,
@@ -149,14 +148,11 @@ export function refusalLine(
 ): string {
   const reach = range.min === range.max ? `${range.max}` : `${range.min}-${range.max}`;
   const tiles = `${reach} ${range.max === 1 ? 'tile' : 'tiles'}`;
-  const It = what ? what.charAt(0).toUpperCase() + what.slice(1) : 'That';
   if (why === 'not in a line') return `Out of line: ${ability} goes in straight lines.`;
   if (why.startsWith('out of range')) return `Too far: ${ability} reaches ${tiles}.`;
   if (why.startsWith('too close')) return `Too close: ${ability} reaches ${tiles}.`;
-  if (why === "can't be frozen") return `${It} can't be frozen.`;
-  if (why === 'already frozen') return `${It} is already frozen.`;
-  if (why === 'nothing to freeze there')
-    return `Nothing to freeze there: ${ability} needs a unit or water.`;
+  if (why === 'no Drowned there') return `Nothing to hit there: ${ability} needs a Drowned.`;
+  if (why === 'nothing to hurl there') return `Nothing to hurl there: ${ability} needs a unit.`;
   if (why === 'blocked') return `${ability} can't reach ${what ?? 'there'}.`;
   return `${ability} can't reach ${what ?? 'there'}: ${why}.`;
 }

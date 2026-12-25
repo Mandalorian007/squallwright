@@ -16,7 +16,7 @@ import type {
   Unit,
   UnitId,
 } from '../rules/types';
-import { coldNote, unitShort } from '../ui/words';
+import { unitShort } from '../ui/words';
 
 /** C10 (docs/architecture.md §5), exactly. The scene talks to the controller through this. */
 export interface Controller {
@@ -306,9 +306,9 @@ export interface AbilityRange {
 /**
  * Why `unit`'s `ability` can't be aimed at any of `tiles` (a unit's footprint, or one tile), in
  * a few words for the help line (hud5): "not in a line", "out of range (4)", "too close (2 to
- * 3)", or, in reach but refused by the rules, why: Rime and Draft take the first thing in their
- * line, so a nearer one blocks the line (polish11, critic10: "water in the way stops the frost
- * first"); Rime finds nothing to freeze on a frozen unit; anything else is "blocked".
+ * 3)", or, in reach but refused by the rules, why: Gust, Rime and Draft take the first thing in
+ * their line, so a nearer one blocks the line (polish11, critic10; kit11: "the beetle in the way
+ * takes the lance first"); an empty tile is "no Drowned there" or "nothing to hurl there".
  */
 export function reachWhy(
   state: GameState,
@@ -337,26 +337,31 @@ export function reachWhy(
   if (best < range.min) {
     return `too close (${range.min === range.max ? range.min : `${range.min} to ${range.max}`})`;
   }
-  if (ability === 'rime' || ability === 'draft') {
+  // kit11: the lance takes the first Drowned (heroes, water and terrain let it through); the hurl
+  // and Draft take the first unit of any side.
+  if (ability === 'rime' || ability === 'draft' || ability === 'gust') {
     const block = blockerOf(state, u, to, ability === 'rime');
-    if (block)
-      return `${block} in the way ${ability === 'rime' ? 'stops the frost' : 'takes the pull'} first`;
+    if (block) {
+      const verb =
+        ability === 'rime'
+          ? 'takes the lance'
+          : ability === 'gust'
+            ? 'takes the gust'
+            : 'takes the pull';
+      return `${block} in the way ${verb} first`;
+    }
   }
-  if (ability === 'rime') {
-    const there = unitOn(state, to.x, to.y);
-    // critic3 #9: the Engine "had nothing to freeze there", as if the tap missed it.
-    if (there && coldNote(there.def)) return "can't be frozen";
-    return there?.frozen ? 'already frozen' : 'nothing to freeze there';
-  }
+  if (ability === 'rime') return 'no Drowned there';
+  if (ability === 'gust') return 'nothing to hurl there';
   return 'blocked';
 }
 
 /**
  * The first thing on the straight line from `u` to `to` (both ends left out) that takes a
- * first-in-line ability: any unit, or water for Rime (R-4.4). In plain words ("water", "the
- * shellback", "Osric"), or null when the line is clear.
+ * first-in-line ability: any unit, or only a Drowned for Rime's lance (kit11, R-4.4k). In plain
+ * words ("the shellback", "Osric"), or null when the line is clear.
  */
-function blockerOf(state: GameState, u: Unit, to: Coord, water: boolean): string | null {
+function blockerOf(state: GameState, u: Unit, to: Coord, drownedOnly: boolean): string | null {
   const b = state.battle;
   if (!b) return null;
   const dx = Math.sign(to.x - u.x);
@@ -366,11 +371,10 @@ function blockerOf(state: GameState, u: Unit, to: Coord, water: boolean): string
     const x = u.x + dx * k;
     const y = u.y + dy * k;
     const v = unitOn(state, x, y);
-    if (v && v.id !== u.id) {
+    if (v && v.id !== u.id && (!drownedOnly || v.side === 'drowned')) {
       const name = unitShort(v.def);
       return v.side === 'wright' || name.startsWith('the ') ? name : `the ${name}`;
     }
-    if (water && b.tiles[y * b.width + x]?.kind === 'water') return 'water';
   }
   return null;
 }
@@ -407,8 +411,8 @@ export function nearestTarget(
 /** The words for an ability's straight-line rule, for the aim line (refine2 #2). */
 const AIM_VERB: Record<string, string> = {
   bolt: 'zaps',
-  gust: 'pushes',
-  rime: 'freezes',
+  gust: 'hurls',
+  rime: 'shatters',
   draft: 'pulls',
 };
 

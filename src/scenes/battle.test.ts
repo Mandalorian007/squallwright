@@ -119,9 +119,8 @@ describe('battle-model: taps', () => {
     expect(reachWhy(s, 'wren', 'bolt', at(6, 0), r)).toBe('out of range (4)');
     expect(reachWhy(s, 'wren', 'draft', at(1, 0), { min: 2, max: 3 })).toBe('too close (2 to 3)');
     expect(reachWhy(s, 'wren', 'bolt', at(2, 0), r)).toBe('blocked');
-    expect(reachWhy(s, 'wren', 'rime', at(1, 0), { min: 1, max: 1 })).toBe(
-      'nothing to freeze there',
-    );
+    expect(reachWhy(s, 'wren', 'rime', at(1, 0), { min: 1, max: 1 })).toBe('no Drowned there');
+    expect(reachWhy(s, 'wren', 'gust', at(1, 0), { min: 1, max: 1 })).toBe('nothing to hurl there');
   });
 
   it('reachWhy names what blocks a first-in-line ability (polish11, critic10)', () => {
@@ -141,18 +140,26 @@ describe('battle-model: taps', () => {
     b.tiles[(y0 - 1) * b.width + x]!.kind = 'water';
     const r = { min: 1, max: 4 };
     const at = [{ x, y: y0 - 2 }];
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('water in the way stops the frost first');
+    // kit11: water and heroes don't stop the lance (it only takes a Drowned) ...
+    expect(reachWhy(g, 'wren', 'rime', at, r)).not.toMatch(/in the way/);
     b.tiles[(y0 - 1) * b.width + x]!.kind = 'ground';
     const osric = b.units.find((u) => u.id === 'osric')!;
     osric.x = x;
     osric.y = y0 - 1;
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('Osric in the way stops the frost first');
+    expect(reachWhy(g, 'wren', 'rime', at, r)).not.toMatch(/in the way/);
+    // ... but a hero does stop the hurl and the pull, which take the first unit.
     expect(reachWhy(g, 'wren', 'draft', at, { min: 2, max: 4 })).toBe(
       'Osric in the way takes the pull first',
     );
+    expect(reachWhy(g, 'wren', 'gust', at, { min: 1, max: 3 })).toBe(
+      'Osric in the way takes the gust first',
+    );
+    // A nearer Drowned takes the lance.
+    const other = b.units.find((u) => u.side === 'drowned' && u.size === 1 && u !== foe)!;
     osric.x = -9;
-    foe.frozen = true;
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('already frozen');
+    other.x = x;
+    other.y = y0 - 1;
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toMatch(/in the way takes the lance first$/);
   });
 
   it('every action a tap yields is in legal()', () => {
