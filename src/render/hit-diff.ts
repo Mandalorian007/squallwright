@@ -84,6 +84,33 @@ export function stoppedUnits(state: GameState | null): Map<string, StopCause> {
   return out;
 }
 
+/**
+ * skip12 (critic11 P0): the Drowned whose attack the previewed action cancels, the "❄ skips" the
+ * board shows. Read from the forecast of the action's own state, never from its `freeze` events:
+ * the lance freezes its target and shatters it at once (it thaws, R-4.4k), so a boss hit by the
+ * lance still attacks, and so does a wake unit a Splinter shard or the weather shatters before
+ * the Drowned act. A unit counts when the forecast after the action has it skip its attack, the
+ * action left it frozen, and it was not frozen before (a frost card's freeze during the turn is
+ * the forecast's own `stoppedUnits` 'frozen', drawn the same way, not this action's doing).
+ */
+export function actionSkips(
+  before: GameState,
+  after: GameState,
+  forecast: readonly GameEvent[],
+): string[] {
+  const was = new Set<string>();
+  for (const u of before.battle?.units ?? []) if (u.frozen) was.add(u.id);
+  const frozen = new Set<string>();
+  for (const u of after.battle?.units ?? []) {
+    if (u.side === 'drowned' && u.frozen && u.intent && !was.has(u.id)) frozen.add(u.id);
+  }
+  const out: string[] = [];
+  for (const e of forecast) {
+    if (e.type === 'attackSkipped' && frozen.has(e.unit) && !out.includes(e.unit)) out.push(e.unit);
+  }
+  return out;
+}
+
 export class HitDiff {
   /** True while a preview's diff is live. */
   active = false;
@@ -100,6 +127,8 @@ export class HitDiff {
    * after it (a hinted move onto a wind stripe by a chasm). [] with no live diff.
    */
   doomedAfter: HeroDown[] = [];
+  /** skip12: the Drowned the previewed action stops from attacking (`actionSkips`). */
+  skips: string[] = [];
 
   /** The board's current state (on every sync and play); the next preview recounts it. */
   setState(state: GameState): void {
@@ -109,6 +138,7 @@ export class HitDiff {
     this.stops = null;
     this.dooms = null;
     this.doomedAfter = [];
+    this.skips = [];
   }
 
   /** hint9: heroes ending the turn now would lose (the board's danger chips). Once per state. */
@@ -136,6 +166,7 @@ export class HitDiff {
   setPreview(p: Preview | null): void {
     this.active = false;
     this.doomedAfter = [];
+    this.skips = [];
     const b = this.base?.battle;
     if (!p || !b || b.phase !== 'player' || p.state.battle?.phase !== 'player') return;
     const w = b.width;
@@ -159,6 +190,7 @@ export class HitDiff {
     if (p.events.some((e) => e.type === 'step')) return;
     const units = p.state.battle?.units ?? [];
     this.doomedAfter = heroDowns(units, ev);
+    this.skips = actionSkips(this.base!, p.state, ev);
   }
 
   /** How many fewer attacks land on (x, y) after the action (0 when none, or no diff). */

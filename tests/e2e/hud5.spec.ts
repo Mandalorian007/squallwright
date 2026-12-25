@@ -1,8 +1,8 @@
 /**
  * hud5 (critic4): the inspect card never covers Move, the abilities, Confirm, Cancel, Undo or
  * Rewind turn; while a move or a target waits for Confirm, a tap on a Drowned opens no card and
- * the help line says why; with an ability aimed, a tap on another wright keeps the selection and
- * says "Cancel first". Screenshots (git-ignored) go to docs/design/screens/local/hud5/.
+ * the help line says why; with an ability aimed, a tap on another wright switches to her (input12;
+ * it used to say "Cancel first"). Screenshots (git-ignored) go to docs/design/screens/local/hud5/.
  */
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
@@ -125,7 +125,7 @@ for (const [width, height] of VIEWPORTS) {
       await shot(page, `hud5/e2e-${width}x${height}-moved`);
     });
 
-    test('aiming, a tap on another wright keeps the selection and says Cancel first', async ({
+    test('aiming, a tap on another wright switches to her, the aim dropped (input12)', async ({
       page,
     }) => {
       await begin(page);
@@ -161,8 +161,9 @@ for (const [width, height] of VIEWPORTS) {
       await frames(page);
       expect(await selection(page)).toMatchObject({ unit: pick!.unit, ability: pick!.ability });
       await tapTile(page, pick!.x, pick!.y);
-      expect(await selection(page)).toMatchObject({ unit: pick!.unit, ability: pick!.ability });
-      await expect(help(page)).toContainText(/Cancel first to pick another hero/);
+      await frames(page);
+      expect(await selection(page)).toMatchObject({ unit: pick!.other, armed: null });
+      expect((await selection(page)).ability).not.toBe(pick!.ability);
       await shot(page, `hud5/e2e-${width}x${height}-aiming-other-wright`);
     });
   });

@@ -226,6 +226,7 @@ export function createRender(ctx: SwCtx): BoardView {
   overlaysRef = overlays;
   // The Anchor's chain leaves its model's anchor ring on the lane's side (units2 ask 2).
   overlays.chainFrom = (id, dx, dz, out) => units.chainPointToward(id, dx, dz, out);
+  overlays.fadeOf = (id) => units.fadeOf(id);
   const playback = new Playback(model, impact);
   const occl = new Occlusion(model, board);
   terrain.fade = occl.tileFade;

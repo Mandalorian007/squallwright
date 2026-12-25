@@ -88,6 +88,13 @@ export interface HintCost {
   unit: string;
   /** Health it loses because of this step that it would not lose if the turn ended now. */
   damage: number;
+  /**
+   * skip12 (critic11 P1): all of it lands in the coming Drowned turn, not from the step itself
+   * (the lance never costs health: a boss it hits still attacks, the Anchor's chain drags).
+   */
+  next?: boolean;
+  /** With `next`: the def of the Drowned whose attack takes it (anchor, beetle), if one does. */
+  by?: string;
 }
 
 /**
@@ -274,6 +281,8 @@ interface Coming {
   eaten: number;
   /** Drowned the Anchor's chain catches in it. */
   caught: number;
+  /** skip12: each wright's first attacker in it (the Drowned def), when an attack hurts it. */
+  by: Map<string, string>;
 }
 
 const NOTHING: Coming = {
@@ -283,6 +292,7 @@ const NOTHING: Coming = {
   deaths: 0,
   eaten: 0,
   caught: 0,
+  by: new Map(),
 };
 
 function comingOf(
@@ -302,6 +312,7 @@ function comingOf(
   /** The unit whose attack is resolving (events after its `attack`, until the next one). */
   let attacker: string | null = null;
   const caughtIds = new Set<string>();
+  const by = new Map<string, string>();
   for (const e of f.events) {
     if (e.type === 'attack') {
       attacker = defs.get(e.unit) ?? null;
@@ -313,6 +324,8 @@ function comingOf(
       continue;
     }
     if (e.type === 'step') attacker = null;
+    if (attacker && e.type === 'damage' && e.amount > 0 && wrights.has(e.unit) && !by.has(e.unit))
+      by.set(e.unit, attacker);
     if (e.type === 'death' && e.side === 'drowned') deaths++;
     if (e.type === 'eaten' && defs.get(e.by) === 'maelstrom' && !wrights.has(e.unit)) eaten++;
     if (
@@ -332,6 +345,7 @@ function comingOf(
     deaths,
     eaten,
     caught,
+    by,
   };
 }
 
@@ -470,6 +484,7 @@ function judge(
     houses += p.summary.housesHit;
     kills += p.summary.kills;
   }
+  const stepPaid: Hurt = new Map(paid);
   for (const [id, n] of coming.hurt) paid.set(id, (paid.get(id) ?? 0) + n);
   const cost: HintCost[] = [];
   const spared: HintCost[] = [];
@@ -480,8 +495,17 @@ function judge(
     const now = Math.min(hp, paid.get(id) ?? 0);
     const damage = now - was;
     if (damage === 0) continue;
-    if (damage > 0) cost.push({ unit: id, damage });
-    else spared.push({ unit: id, damage: -damage });
+    if (damage > 0) {
+      const next = (stepPaid.get(id) ?? 0) === 0;
+      const by = next ? coming.by.get(id) : undefined;
+      cost.push(
+        by
+          ? { unit: id, damage, next, by }
+          : next
+            ? { unit: id, damage, next }
+            : { unit: id, damage },
+      );
+    } else spared.push({ unit: id, damage: -damage });
     const downNow = hp > 0 && now >= hp ? 1 : 0;
     const downWas = hp > 0 && was >= hp ? 1 : 0;
     load += HURT_WEIGHT * damage + WRIGHT_DOWN * (downNow - downWas);

@@ -34,7 +34,9 @@ import {
 } from './intents';
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
+import { UNIT_FADE_ALPHA } from './occlusion';
 import type { BoardBadge } from './overlays-dom';
+import { solidShare } from './units/fade';
 import { BOSS_KINDS } from './units/kinds';
 import { KEYLINE_HEX } from './units/xray';
 
@@ -262,6 +264,13 @@ const YAW = Math.PI / 4;
 /** Lift above a tile's top so marks never z-fight it. */
 const ABOVE = 0.012;
 
+/**
+ * hurl12: where a unit's outcome chip (DOWN!, the push's skull, "❄ skips") hangs from, tiles
+ * toward the tile's near corner: it sits on the unit's own tile, just under its feet (0.46 put
+ * the chip's top on the corner, so the whole chip read as the next tile's).
+ */
+const CHIP_AT = 0.2;
+
 /** fall9: a unit a preview pushes: from (ax, ay) to (bx, by); `dies` there. */
 export interface PushLanding {
   unit: string;
@@ -425,6 +434,8 @@ export class Overlays {
    * `chainPointToward`); null or false: the chain starts at the footprint's edge.
    */
   chainFrom: ((id: string, dx: number, dz: number, out: number[]) => boolean) | null = null;
+  /** input12: a unit's ghost alpha now (units' `fadeOf`); its hero plate fades with it. */
+  fadeOf: ((id: string) => number) | null = null;
   /** Drowned hits per tile this frame (a unit's hits count on its footprint's top-left). */
   private hits = new Uint8Array(0);
   /** The intent that last counted a tile: one intent counts a unit once (C7). */
@@ -441,6 +452,12 @@ export class Overlays {
    * events, so the preview equals the result.
    */
   readonly landings: PushLanding[] = [];
+  /**
+   * hurl12 (critic11 P1: a hurl into a wall right behind the unit drew no arrow): each unit the
+   * hurl slams where it stands (the storm wall, a unit, a rock or a house on the next tile): a
+   * short arrow from it into what it hits, so the throw's direction always reads. x, y, dx, dy.
+   */
+  readonly slamStubs: number[] = [];
   /** fx11: the preview's cast (Gust's hurl, Rime's lance draw their own marks), or null. */
   private pvCast: Extract<GameEvent, { type: 'cast' }> | null = null;
   /** fx11: where the caster stands as it casts. */
@@ -629,6 +646,19 @@ export class Overlays {
     f[3] = (k === 'refused' ? 0.1 : 0.16) * fade;
     // The outline grows a touch as it fades, so the eye catches the spot.
     const s = 0.9 + 0.1 * t;
+    if (k === 'refused' && this.motion > 0) {
+      // input12 (critic11 P1): a refused tap shakes its tile's marks side to side, a "no".
+      const u = Math.sin(t * Math.PI * 6) * (1 - t) * 0.07;
+      const x = this.flashX;
+      const y = this.flashY;
+      const wx = this.space.wx(x) + u * RIGHT_X;
+      const wz = this.space.wz(y) + u * RIGHT_Z;
+      const top = this.markTop(x, y) + ABOVE;
+      const a = this.a;
+      d.mesh(a.quad, a.mark, wx, top, wz, 0.94, 1, 0.94, 0, f, 1, 0, false);
+      d.mesh(a.thinFrame, a.mark, wx, top + 0.007, wz, s, 1, s, 0, c, 1, 0, false);
+      return;
+    }
     this.flat(d, 'quad', this.flashX, this.flashY, f, 0, 0.94);
     this.flat(d, 'thinFrame', this.flashX, this.flashY, c, 0, s, 0.007);
   }
@@ -1121,8 +1151,12 @@ export class Overlays {
       const wz = this.space.wz(u.y);
       const top = this.markTop(x, y) + ABOVE + 0.007;
       if (wright) {
+        // input12 (critic11 P1): a ghosted wright is see-through, so her dark plate went with her
+        // body or it read through her as a black disc (units/fade.ts).
+        const kp = k * solidShare(this.fadeOf?.(u.id) ?? 1, UNIT_FADE_ALPHA);
+        if (kp < 0.02) continue;
         const w = HERO_PLATE_W;
-        d.mesh(a.ball, a.mark, wx, top, wz, w, 0.012, w, 0, HERO_PLATE, k, 0, false);
+        d.mesh(a.ball, a.mark, wx, top, wz, w, 0.012, w, 0, HERO_PLATE, kp, 0, false);
         continue;
       }
       // A rim disc with the dark plate over it: one batch, no ring (rings are picks).
@@ -1846,6 +1880,7 @@ export class Overlays {
     this.diff.setPreview(p);
     this.dead.clear();
     this.landings.length = 0;
+    this.slamStubs.length = 0;
     this.pvCast = null;
     this.pvFrozen.clear();
     this.previewWins = false;
@@ -1866,7 +1901,25 @@ export class Overlays {
       else if (e.type === 'fall') fell.add(e.unit);
     }
     for (const e of p.events) this.previewEvent(e, pos, hp);
-    for (const id of this.dead.keys()) this.pvFrozen.delete(id);
+    // (previewEvent set pvCast: TS still holds the null from the reset above.)
+    const cast = this.pvCast as Extract<GameEvent, { type: 'cast' }> | null;
+    if (cast?.ability === 'gust') {
+      for (const e of p.events) {
+        if ((e.type !== 'pushEdge' && e.type !== 'bump') || pushed.includes(e.unit)) continue;
+        this.slamStubs.push(e.at.x, e.at.y, DX[e.dir], DY[e.dir]);
+      }
+    }
+    // skip12 (critic11 P0): "skips" only on a Drowned the forecast after the action has skip its
+    // attack (hit-diff `actionSkips`), never on every `freeze` event: the lance's target, a boss
+    // too, is frozen and shattered at once and thaws, so it still attacks.
+    // (previewEvent sets pvCast; TS still narrows it to the null assigned above.)
+    const lance = (this.pvCast as Overlays['pvCast'])?.ability === 'rime';
+    for (const id of this.diff.skips) {
+      const c = pos.get(id);
+      if (!c || this.dead.has(id)) continue;
+      this.pvFrozen.add(id);
+      if (lance) this.mark('flake', c.x, c.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
+    }
     this.lanceReach();
     for (const id of pushed) {
       const a = from.get(id);
@@ -1950,6 +2003,10 @@ export class Overlays {
     for (const d of this.diff.doomedAfter) if (!downs.some((x) => x.id === d.id)) downs.push(d);
     // fall9: a Drowned the push kills where it lands wears the skull there (a hero, the danger
     // chip below): the push arrow ends on it, so "it goes there and dies" reads in one look.
+    // hurl12 (critic11 P1: a stray skull sat on an empty tile a tile from the doomed Drowned):
+    // the chip hung off the landing tile's near corner and then stepped aside for the units,
+    // so it read as its own thing on the next tile. Now it is pinned just under the landing
+    // tile's centre, where the push arrow ends, and never moves off it.
     for (const l of this.landings) {
       const u = m.byId.get(l.unit);
       if (!l.dies || !u || u.side === 'wright') continue;
@@ -1959,9 +2016,10 @@ export class Overlays {
         y: l.by,
         text: l.fell ? 'FALLS!' : '',
         lift: 0,
-        ox: 0.46,
-        oz: 0.46,
+        ox: CHIP_AT,
+        oz: CHIP_AT,
         below: true,
+        pin: true,
       });
     }
     // fx11 (kit11 lance): each Drowned the lance freezes in its wake wears "❄ skips" at its feet:
@@ -1977,11 +2035,13 @@ export class Overlays {
         x: Math.round(u.x),
         y: Math.round(u.y),
         lift: 0,
-        ox: 0.46,
-        oz: 0.46,
+        ox: CHIP_AT,
+        oz: CHIP_AT,
         below: true,
       });
     }
+    // hurl12 (critic11 P1: DOWN!/FALLS! floated off their wrights): pinned at the hero's feet
+    // (or where the push lands her), never nudged a tile away.
     for (let i = downs.length - 1; i >= 0; i--) {
       const d = downs[i]!;
       const l = this.landings.find((x) => x.unit === d.id);
@@ -1991,9 +2051,10 @@ export class Overlays {
         y: l ? l.by : d.y,
         text: downWord(d),
         lift: 0,
-        ox: 0.46,
-        oz: 0.46,
+        ox: CHIP_AT,
+        oz: CHIP_AT,
         below: true,
+        pin: true,
       });
     }
     this.outcomes = out;
@@ -2195,12 +2256,8 @@ export class Overlays {
         break;
       case 'freeze':
         this.mark('frame', e.at.x, e.at.y, C.rime, GLOW.rime, 0.9, 0.004);
-        // fx11 (kit11 lance): a snowflake over each one the lance freezes (the target shatters:
-        // its skull says so; the wake's flakes say "frozen, skips its attack").
-        if (this.pvCast?.ability === 'rime') {
-          this.pvFrozen.add(e.unit);
-          this.mark('flake', e.at.x, e.at.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
-        }
+        // fx11 (kit11 lance): the wake's flakes ("frozen, skips its attack") are drawn after the
+        // events, from the diff's `skips` (skip12: the lance's target thaws as it shatters).
         break;
       case 'tile':
         if (e.to === 'ice')
@@ -2251,6 +2308,12 @@ export class Overlays {
       // From under the unit (drawn over it) to the landing tile's centre, where its ghost
       // stands: a one-tile shove is a whole arrow, not a head behind the model (fall9 shots).
       this.thickArrow(d, l.ax, l.ay, l.bx, l.by, PUSH_ARROW, 0.7, 0.02, -0.02);
+    }
+    const st = this.slamStubs;
+    for (let i = 0; i + 3 < st.length; i += 4) {
+      const x = st[i]!;
+      const y = st[i + 1]!;
+      this.thickArrow(d, x, y, x + st[i + 2]! * 0.9, y + st[i + 3]! * 0.9, PUSH_ARROW, 0.6, 0.1, 0);
     }
     for (let i = 0; i < this.marks.length; i++) {
       const m = this.marks[i]!;

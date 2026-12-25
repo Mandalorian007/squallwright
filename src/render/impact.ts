@@ -55,6 +55,11 @@ export interface HitSpec {
   chained?: boolean;
   /** Override the flash colour (default: white, 'hurt' on a hero, 'rime' on a shatter). */
   colour?: ImpactColour;
+  /**
+   * hurl12: a slam into the storm wall at the board's edge (the hurl's most common kill): the
+   * strongest tier there is, a longer stop and the hardest kick, so the wall lands like a wall.
+   */
+  wall?: boolean;
 }
 
 /** What the board layer does for impact (bound by render/index.ts). */
@@ -68,6 +73,9 @@ export interface ImpactTarget {
 
 /** The most hit-stop held at once, seconds (a five-kill chain doesn't stall). */
 export const MAX_HOLD = 0.25;
+/** hurl12: a storm-wall slam's stop, ms, and its kick, CSS px (above a boss's fall, 14). */
+export const WALL_STOP = 140;
+export const WALL_KICK = 16;
 /** A later chain depth's stop, ms. */
 const CHAIN_STOP = 40;
 
@@ -79,7 +87,7 @@ export function hitStopMs(h: HitSpec): number {
   // fx8: a bump is a collision, not a tap: a longer stop and a harder kick than a 1-damage hit.
   if (kind === 'bump') ms = 100;
   // fx11 (kit11 hurl): a thrown unit meeting a wall or another unit: the hardest collision.
-  else if (kind === 'slam') ms = 120;
+  else if (kind === 'slam') ms = h.wall ? WALL_STOP : 120;
   else if (kind === 'shatter') ms = 110;
   // beat9 (critic8 P1): a house hit is the Drowned turn's main event: it lands like a bump.
   else if (kind === 'house') ms = 90;
@@ -101,7 +109,7 @@ export function kickPx(h: HitSpec): number {
   if (h.boss) return 10;
   if (kind === 'bump') return 8;
   // fx11: a hurl's slam kicks the camera harder than any single blow but a boss's fall.
-  if (kind === 'slam') return 12;
+  if (kind === 'slam') return h.wall ? WALL_KICK : 12;
   if (kind === 'house') return 9; // beat9: the board jolts with the house
   // fx11 (kit11 lance): a shattering kill (the lance's 5) kicks like Bolt's kill, not softer.
   if (kind === 'shatter') return h.kill ? 10 : (h.dmg ?? 0) >= 5 ? 8 : 6;
