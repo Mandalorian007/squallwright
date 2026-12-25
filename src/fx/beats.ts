@@ -4,7 +4,8 @@
  *
  * - A new beat opens at a step, a cast, a move, a strike, an attack, a weather card, a surfacing,
  *   a boss phase, a fall, the battle's end, and at each new chain depth.
- * - A second push of the same unit (a slide, a gust then a draft) opens a beat.
+ * - A second push of the same unit (a slide, a gust then a draft) opens a beat, except a hurl's
+ *   steps (cause 'gust', fx11): one throw, one beat.
  * - A cast is a beat of its own (vfx7): the hero's wind-up plays in it (`fxDuration('cast')`),
  *   and what the ability does lands in the next beat, once the wind-up is through.
  * - Results that the rules list after the whole chain (damage, death, siphon, house hits) join
@@ -75,7 +76,14 @@ export function beats(events: readonly GameEvent[]): GameEvent[][] {
       open = e.depth !== depth;
       depth = e.depth;
     } else if (open) depth = -1;
-    if (e.type === 'push' && cur.some((x) => x.type === 'push' && x.unit === e.unit)) open = true;
+    // fx11: a hurl (Gust, kit11) is one flight: its steps stay in one beat, played one after
+    // another on the board, so the throw doesn't stall a beat per tile.
+    if (
+      e.type === 'push' &&
+      e.cause !== 'gust' &&
+      cur.some((x) => x.type === 'push' && x.unit === e.unit)
+    )
+      open = true;
     if (open) close();
     cur.push(e);
     if (e.type === 'cast') close();

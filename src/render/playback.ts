@@ -13,14 +13,17 @@ import {
   attackLead,
   BUMP_CONTACT,
   blowContact,
+  HURL_CONTACT,
+  HURL_SLAM_DUR,
   houseContact,
   isLightning,
   RIME_LAND,
   STRIKE_LAND,
 } from '../fx/contact';
-import { HOUSE_BEAT, PUSH_TILE, pushStep, shoveLean } from '../fx/durations';
+import { HOUSE_BEAT, isHurl, PUSH_TILE, pushStep, shoveLean } from '../fx/durations';
 import { WRIGHT_PALETTE } from '../game/palette';
-import type { Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
+import { DX, DY } from '../rules/geom';
+import type { AbilityId, Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
 import { WRIGHT_NAME } from '../ui/words';
 import { HEX, lin3 } from './colors';
 import type { Floaters } from './floaters';
@@ -160,6 +163,12 @@ export const JUICE_WORDS = {
   shatter: 'SHATTER! +2',
   /** fx8: blown off the board or into a chasm (never SUNK!: it fell). */
   fell: 'FELL!',
+  /** fx11 (kit11 hurl): a hurled Drowned slams into the storm wall, a rock, a house, a boss. */
+  slammed: 'SLAMMED!',
+  /** fx11: a hurled Drowned hits another unit: both take the slam ("billiards"). */
+  carom: 'CAROM!',
+  /** fx11 (kit11 lance): each Drowned in the lance's wake freezes (it skips its attack). */
+  frozenWake: 'FROZEN',
   yourTurn: 'Your turn',
   theirTurn: 'The Drowned move',
 } as const;
@@ -268,6 +277,8 @@ interface Anim {
   by: number;
   /** fall9, a push step: the brace's share of the step (0..1) before it slides. */
   lean: number;
+  /** fx11: a hurl's flight step (fast, linear, tumbling). */
+  hurl: boolean;
   done: boolean;
 }
 
@@ -349,6 +360,14 @@ export class Playback {
   private readonly lastSrc = new Map<UnitId, string>();
   /** This group's blows wait this long for an attacker's wind-up (feel7 C2), s. */
   private lead = 0;
+  /** fx11: the ability of the lone cast the last group was (its effect plays in this one). */
+  private castWas: AbilityId | null = null;
+  /** fx11: units whose death word this group's slam word (SLAMMED!, CAROM!) already says. */
+  private readonly slamQuiet = new Set<UnitId>();
+  /** fx11: this hurl kills something (its death word is the slam's word, unless a carom). */
+  private slamKill = false;
+  /** fx11: units this group's lance shatters (the target), so a wake freeze is the rest. */
+  private readonly lanced = new Set<UnitId>();
   /** sync10: when each bump of this group meets its wall, by the tiles it joins (x + y·64). */
   private readonly bumpAt = new Map<number, number>();
   /**
@@ -595,6 +614,7 @@ export class Playback {
       bx: 0,
       by: 0,
       lean: 0,
+      hurl: false,
       done: false,
     };
     this.anims.push(a);
@@ -620,6 +640,13 @@ export class Playback {
     let hold = 0;
     this.hasSrc = this.carrySrc;
     this.carrySrc = false;
+    // fx11: the group after Gust's cast is its hurl; after Rime's, its lance.
+    const hurling = this.castWas === 'gust';
+    const lancing = this.castWas === 'rime';
+    this.castWas = null;
+    this.slamQuiet.clear();
+    this.slamKill = false;
+    this.lanced.clear();
     // A beat with a chain in it is a later depth: its bolts get the short stop.
     let chained = false;
     this.lead = 0;
@@ -638,6 +665,16 @@ export class Playback {
       else if (e.type === 'damage' && e.mods.includes('shatter')) this.shattered.add(e.unit);
       else if (e.type === 'push') this.pushes.set(e.unit, e);
       else if (e.type === 'eaten') this.eatenNow.add(e.unit);
+      if (lancing && e.type === 'damage' && e.source === 'rime' && e.mods.includes('shatter'))
+        this.lanced.add(e.unit);
+      // fx11: a hurl's carom (one body into another): CAROM! is the one big word, the death
+      // word of either it kills too. A slam that kills into a wall or rock says how (SMASHED!,
+      // BLOWN AWAY!); one that kills nobody says SLAMMED!.
+      if (hurling && e.type === 'bump' && e.into.kind === 'unit') {
+        this.slamQuiet.add(e.unit);
+        this.slamQuiet.add(e.into.unit);
+      }
+      if (hurling && e.type === 'damage' && e.hpAfter <= 0) this.slamKill = true;
       if (e.type === 'bump') bump = e;
       else if (
         bump &&
@@ -698,6 +735,7 @@ export class Playback {
           a.ay = e.from.y;
           a.bx = e.to.x;
           a.by = e.to.y;
+          a.hurl = isHurl(e.cause);
           // fall9: a hero's shove braces first (the target leans into the wind, squats).
           a.lean = shoveLean(e.cause, first) / dur;
           // fall9: into a chasm it stops at the lip (the tile's near edge); the fall tips it over.
@@ -707,6 +745,8 @@ export class Playback {
             a.by = e.to.y - (e.to.y - e.from.y) * LIP;
           }
           at(a);
+          // fx11: a hurl never lands: it flies on until it slams (the slam is its stop).
+          if (a.hurl) break;
           // The landing: a 40 ms micro-stop as the shove settles (feel7 A5); a slide lands once.
           hold -= this.dropLanding(u.id);
           hold += this.impactAt(
@@ -727,12 +767,22 @@ export class Playback {
         case 'bump': {
           const u = m.byId.get(e.unit);
           if (!u) break;
-          const a = this.add('bump', this.slot(u.id), TIMING.bump, u);
+          // fx11: a hurl's slam is a short, hard lurch at the end of its flight.
+          const slamDur = hurling ? HURL_SLAM_DUR : TIMING.bump;
+          const a = this.add('bump', this.slot(u.id), slamDur, u);
           a.ax = e.at.x;
           a.ay = e.at.y;
           a.bx = e.into.at.x;
           a.by = e.into.at.y;
           at(a);
+          if (hurling) {
+            hold += this.slam(a, e.into.kind === 'unit', j);
+            if (e.into.kind === 'tile') {
+              const t = m.tile(e.into.at.x, e.into.at.y);
+              if (t) this.flash(t, SIGNAL, a.start, slamDur * 2, 0.6);
+            }
+            break;
+          }
           {
             const dx = a.bx - a.ax;
             const dy = a.by - a.ay;
@@ -773,6 +823,21 @@ export class Playback {
           }
           break;
         }
+        case 'pushEdge': {
+          // fx11 (kit11 hurl): the storm wall at the board's edge stops it: a slam, a lurch out
+          // toward the rim and back. Its blow (source 'bump') lands at contact, as a bump's.
+          if (!hurling) break;
+          const u = m.byId.get(e.unit);
+          if (!u) break;
+          const a = this.add('bump', this.slot(u.id), HURL_SLAM_DUR, u);
+          a.ax = e.at.x;
+          a.ay = e.at.y;
+          a.bx = e.at.x + DX[e.dir];
+          a.by = e.at.y + DY[e.dir];
+          at(a);
+          hold += this.slam(a, false, j);
+          break;
+        }
         case 'damage': {
           const u = m.byId.get(e.unit);
           if (!u) break;
@@ -792,6 +857,16 @@ export class Playback {
           // its recoil, as it did when the -2 rose ~0.7 s before the push.
           if (e.source === 'gust' || e.source === 'draft') end = Math.max(end, a.start + a.dur);
           else at(a);
+          if (hurling && e.source === 'gust' && !this.bumpAt.has(e.at.x + e.at.y * 64)) {
+            // fx11: braced or a boss, it can't fly: it takes its slam where it stands, as the
+            // wind's blow lands (a hard stop and kick, the word).
+            const s = this.add('bump', land - HURL_CONTACT, HURL_SLAM_DUR, null);
+            s.ax = e.at.x;
+            s.ay = e.at.y;
+            s.bx = e.at.x;
+            s.by = e.at.y;
+            hold += this.slam(s, false, j);
+          }
           const kill = e.hpAfter <= 0;
           this.lastSrc.set(u.id, e.source);
           this.landAt.set(u.id, land);
@@ -815,8 +890,10 @@ export class Playback {
             );
           }
           if (j && e.amount > 0) {
-            const cx = u.x + (u.size - 1) / 2;
-            const cy = u.y + (u.size - 1) / 2;
+            // fx11: where the blow finds it (a hurled unit's number pops at the wall, not where it
+            // stood as the beat opened).
+            const cx = e.at.x + (u.size - 1) / 2;
+            const cy = e.at.y + (u.size - 1) / 2;
             const dt0 = land - this.clock;
             j.pop(u.side === 'wright' ? 'hurt' : 'dmg', `-${e.amount}`, cx, cy, headOf(u), dt0, {
               size: e.amount >= 3 ? 3 : e.amount === 2 ? 2 : 1,
@@ -894,6 +971,8 @@ export class Playback {
                 // fx8: blown off: FELL! where it meets the sea, as it splashes.
                 dt0 = fall.t - this.clock;
                 j.pop('fell', JUICE_WORDS.fell, fall.x, fall.y, 0.3, dt0);
+              } else if (this.slamQuiet.has(u.id)) {
+                // fx11: SLAMMED! / CAROM! already said how it died (one big word per blow).
               } else if (this.actionKills < 2 || !this.mine) {
                 // beat9, label10: the word says how it died (ZAPPED!, FROZEN!, BLOWN AWAY!, ...).
                 const c = deathCallout(
@@ -912,7 +991,7 @@ export class Playback {
               // queued behind the first two callouts and slammed late, stacked high over the
               // board). label10 (critic9 P1): only on the player's own actions; on the Drowned's
               // turn each death keeps its own word (the stage queues them).
-              if (this.actionKills >= 2 && this.mine) {
+              if (this.actionKills >= 2 && this.mine && !this.slamQuiet.has(u.id)) {
                 const word =
                   this.actionKills === 2 ? JUICE_WORDS.combo : `COMBO ×${this.actionKills}`;
                 j.pop('combo', word, cx, cy, headOf(u) + 0.15, dt0);
@@ -1015,6 +1094,9 @@ export class Playback {
           const t0 = this.slot(u.id) + (e.type === 'freeze' && e.cause === 'rime' ? RIME_LAND : 0);
           if (e.type === 'freeze') {
             hold += this.impactAt(t0, 1, u, 0, false, 'hit', 'rime', false, 0, 0);
+            // fx11: each Drowned in the lance's wake: a small FROZEN over it (it skips its blow).
+            if (lancing && e.cause === 'rime' && !this.lanced.has(u.id) && j)
+              j.pop('frost', JUICE_WORDS.frozenWake, u.x, u.y, headOf(u) + 0.1, t0 - this.clock);
           }
           const t = m.tile(e.at.x, e.at.y);
           const a = t
@@ -1160,7 +1242,36 @@ export class Playback {
       }
     }
     this.carrySrc = this.hasSrc && events.length === 1 && events[0]!.type === 'cast';
+    const only = events.length === 1 ? events[0]! : null;
+    this.castWas = only && only.type === 'cast' ? only.ability : null;
     return Math.max(0, end - this.clock) + Math.min(MAX_HOLD, hold);
+  }
+
+  /**
+   * fx11 (kit11 hurl): a slam at the end of a flight. Both sides take their blow at contact (the
+   * damage events read `bumpAt`); the board stops hard and kicks along the throw; the one big
+   * word says what happened: CAROM! when it hit a unit, SLAMMED! otherwise. Returns the stop.
+   */
+  private slam(a: Anim, carom: boolean, j: Pick<Floaters, 'pop'> | null): number {
+    const dx = a.bx - a.ax;
+    const dy = a.by - a.ay;
+    const t = a.start + HURL_CONTACT;
+    this.srcX = a.ax - dx;
+    this.srcY = a.ay - dy;
+    this.hasSrc = dx !== 0 || dy !== 0;
+    this.bumpAt.set(a.ax + a.ay * 64, t);
+    this.bumpAt.set(a.bx + a.by * 64, t);
+    const hold = this.impactAt(t, 0, null, 0, false, 'slam', null, false, a.ax, a.ay);
+    if (carom || !this.slamKill)
+      j?.pop(
+        carom ? 'combo' : 'sunk',
+        carom ? JUICE_WORDS.carom : JUICE_WORDS.slammed,
+        (a.ax + a.bx) / 2,
+        (a.ay + a.by) / 2,
+        1.25,
+        t - this.clock,
+      );
+    return hold;
   }
 
   /**
@@ -1316,7 +1427,8 @@ export class Playback {
       }
       case 'step': {
         if (!u) break;
-        stepAt(u, a, f, this.reduced);
+        if (a.hurl) hurlAt(u, a, f, this.reduced);
+        else stepAt(u, a, f, this.reduced);
         break;
       }
       case 'bump': {
@@ -1456,6 +1568,55 @@ export function tiltToward(u: UnitView, dx: number, dy: number, angle: number): 
   const cy = Math.cos(yaw);
   u.pitch = angle * (dx * sy + dy * cy);
   u.tumble = angle * (-dx * cy + dy * sy);
+}
+
+/** fx11: how far a hurled unit pitches into its flight, rad, and its spin per tile, rad. */
+const HURL_PITCH = 0.42;
+const HURL_SPIN = Math.PI;
+
+/**
+ * fx11 (kit11 hurl): one tile of a hurl's flight `f` (0..1) of the way through. The first step
+ * braces like a shove (`lean`); then it flies at a constant speed, pitched into the throw and
+ * spinning half a turn a tile, a little off the ground. The spin is folded into its facing at each
+ * tile's end, so the next tile spins on without a jump.
+ */
+export function hurlAt(
+  u: UnitView,
+  a: { ax: number; ay: number; bx: number; by: number; lean: number },
+  f: number,
+  reduced: boolean,
+): void {
+  const L = a.lean;
+  const dx = a.bx - a.ax;
+  const dy = a.by - a.ay;
+  if (L > 0 && f < L) {
+    const k = f / L;
+    u.x = a.ax;
+    u.y = a.ay;
+    if (!reduced) {
+      tiltToward(u, -dx, -dy, BRACE_TILT * ease(k));
+      u.squat = 1 - 0.18 * ease(k);
+    }
+    return;
+  }
+  const g = L > 0 ? (f - L) / (1 - L) : f;
+  u.x = a.ax + dx * g;
+  u.y = a.ay + dy * g;
+  if (!reduced) {
+    u.squat = 1;
+    u.lift = 0.12;
+    u.spin = HURL_SPIN * g;
+    tiltToward(u, dx, dy, HURL_PITCH);
+  }
+  if (f >= 1) {
+    u.x = a.bx;
+    u.y = a.by;
+    u.facing += u.spin;
+    u.spin = 0;
+    u.pitch = 0;
+    u.tumble = 0;
+    u.lift = 0;
+  }
 }
 
 /**

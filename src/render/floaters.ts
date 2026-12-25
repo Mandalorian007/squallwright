@@ -37,6 +37,8 @@ export type PopKind =
   | 'dmg'
   | 'hurt'
   | 'heal'
+  /** fx11: a small ice word under the stage (FROZEN over each Drowned in Rime's wake). */
+  | 'frost'
   | 'sunk'
   | 'combo'
   | 'saved'
@@ -74,6 +76,7 @@ export const POP_LIFE: Readonly<Record<PopKind, number>> = {
   dmg: 0.9,
   hurt: 1.0,
   heal: 0.9,
+  frost: 1.0,
   sunk: 1.1,
   combo: 1.2,
   saved: 1.3,
@@ -92,6 +95,7 @@ const FONT_PX: Readonly<Record<PopKind, number>> = {
   dmg: 34,
   hurt: 34,
   heal: 30,
+  frost: 24,
   bump: 26,
   sunk: 46,
   combo: 46,
@@ -161,6 +165,7 @@ const CSS = `
 .sw-pop[data-k="dmg"] > span { font-size: 34px; color: ${C.white}; }
 .sw-pop[data-k="hurt"] > span { font-size: 34px; color: var(--sw-threat, ${C.threat}); }
 .sw-pop[data-k="heal"] > span { font-size: 30px; color: var(--sw-heal, ${C.heal}); }
+.sw-pop[data-k="frost"] > span { font-size: 24px; color: ${C.ice}; letter-spacing: 0.06em; }
 .sw-pop[data-k="bump"] > span { font-size: 26px; color: ${C.white}; ${stroke(3)} }
 .sw-pop[data-k="sunk"] > span { font-size: 46px; color: var(--sw-gold, ${C.gold}); ${stroke(4)} }
 .sw-pop[data-k="fell"] > span { font-size: 46px; color: var(--sw-gold, ${C.gold}); ${stroke(4)} }

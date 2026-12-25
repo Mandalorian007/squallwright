@@ -12,7 +12,7 @@
  */
 
 /** What landed. `freeze` is ice forming on a unit (the rime flash, no damage). */
-export type BlowKind = 'hit' | 'bump' | 'shatter' | 'house' | 'death' | 'freeze';
+export type BlowKind = 'hit' | 'bump' | 'slam' | 'shatter' | 'house' | 'death' | 'freeze';
 
 export interface Blow {
   kind: BlowKind;
@@ -80,6 +80,14 @@ export function blowPlays(b: Blow, step = 0): BlowPlay[] {
       return [
         { sound: 'bump.thud', gain: 0.8, rate: 1 },
         { sound: 'impact.thump', gain: 0.25, rate: 0.9 },
+      ];
+    case 'slam':
+      // fx11 (kit11 hurl): a thrown body meeting a wall or another body: the thud an octave-ish
+      // down and full, a heavy thump under it, and the hull's boom very low for weight.
+      return [
+        { sound: 'bump.thud', gain: 1, rate: 0.78 },
+        { sound: 'impact.thump', gain: 0.6, rate: 0.72 },
+        { sound: 'boss.hit', gain: 0.3, rate: 1.3 },
       ];
     case 'house':
       return [{ sound: 'impact.thump', gain: 0.7, rate: 0.9 }];

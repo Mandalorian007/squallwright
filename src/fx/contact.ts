@@ -28,6 +28,20 @@ export const LANCE_HEAD = 0.35;
 /** Rime's bite (and its ice) lands as the lance reaches the target. */
 export const RIME_LAND = LANCE_LIFE * LANCE_HEAD;
 /**
+ * fx11 (kit11 lance): the target is encased as the lance arrives (RIME_LAND), holds in its ice
+ * this long, then bursts: the shatter's blow (its "5", the burst, the glass) lands then.
+ */
+export const ENCASE_HOLD = 0.12;
+/** fx11: a lance's shattering blow lands once the encased target bursts. */
+export const LANCE_SHATTER = RIME_LAND + ENCASE_HOLD;
+/**
+ * fx11 (kit11 hurl, R-6.7): the hurled unit's final lurch into what stops it (a unit, a wall,
+ * the storm wall at the board's edge) lasts this long, and the slam lands half-way: the flight
+ * is fast (durations `HURL_TILE`), so a 0.2 s bump read as braking before the hit.
+ */
+export const HURL_SLAM_DUR = 0.1;
+export const HURL_CONTACT = HURL_SLAM_DUR / 2;
+/**
  * Gust and Draft: the wind's wedge sweeps the lane (its head crosses it in ~0.13 s) while the
  * target braces (`SHOVE_LEAN`); the blow lands as the brace gives and the shove carries it.
  */
@@ -85,7 +99,8 @@ export function blowContact(e: Damage, events: readonly GameEvent[]): number {
   }
   switch (s) {
     case 'rime':
-      return RIME_LAND;
+      // fx11: the lance's shatter waits for the encased target to burst.
+      return e.mods.includes('shatter') ? LANCE_SHATTER : RIME_LAND;
     case 'gust':
     case 'draft': {
       // Shoved: as the brace gives. Bumped where it stands (nowhere to go): at the bump.

@@ -17,6 +17,7 @@ const ICE = C.ice;
 const RIME = C.rime;
 const TIDE = C.tide;
 const CHARGE = C.charge;
+const OSRIC = C.osric;
 
 interface Shell {
   id: string;
@@ -77,6 +78,13 @@ export class Overlays {
   scale = 1;
   /** Reduced motion: no overshoot on the ice (vfx7). */
   still = false;
+  /**
+   * fx11 (kit11 R-6.7, the storm wall): a unit hurled into the board's edge slams into a wall of
+   * wind. Per side (N E S W): how bright that side's wall stands (1 just struck, easing to 0), and
+   * where along the side it was struck (tile index), so the slam stands tallest there.
+   */
+  private readonly wallK = new Float32Array(4);
+  private readonly wallAt = new Float32Array(4);
 
   constructor(space: BoardSpace) {
     this.space = space;
@@ -186,6 +194,15 @@ export class Overlays {
     for (const s of this.shells) if (s.id === id) s.target = 0;
   }
 
+  /**
+   * fx11: a hurled unit at (x, y) slammed into the storm wall, thrown along (dx, dy) off the board.
+   */
+  stormWall(x: number, y: number, dx: number, dy: number): void {
+    const side = dy < 0 ? 0 : dx > 0 ? 1 : dy > 0 ? 2 : 3;
+    this.wallK[side] = 1;
+    this.wallAt[side] = side === 0 || side === 2 ? x : y;
+  }
+
   /** A squall strike landed on (x, y): that mark stops crackling. */
   markStruck(x: number, y: number): void {
     for (let i = 0; i < this.marks.length; i += 2)
@@ -256,6 +273,7 @@ export class Overlays {
     this.squall += (this.squallTarget - this.squall) * Math.min(1, dt * 3);
     this.bossK += ((this.bossPhase > 0 ? 1 : 0) - this.bossK) * Math.min(1, dt * 2);
     this.wake = Math.min(1, this.wake + dt / 1.2);
+    for (let i = 0; i < 4; i++) this.wallK[i] = Math.max(0, this.wallK[i]! - dt / 0.9);
 
     // Squall marks: small arcs snap across the tile now and then, a warning before the strike.
     if (this.squall > 0.2) {
@@ -374,6 +392,52 @@ export class Overlays {
           v[2] = ns ? cz + sign * half : cz;
           v[3] = ns ? s : th;
           v[5] = ns ? th : s;
+          sheen.box();
+        }
+      }
+    }
+
+    // fx11: the storm wall. A low, calm curtain of Osric's wind stands on every edge of the board
+    // (matte, a colour and a slow shimmer, never a glow), so the player can see there is a wall to
+    // hurl into. Struck, that side's curtain stands up tall and bright where the unit hit it.
+    {
+      const h = sp.height;
+      const half = 0.5;
+      for (let side = 0; side < 4; side++) {
+        const ns = side === 0 || side === 2;
+        const len = ns ? w : h;
+        const hit = this.wallK[side]!;
+        const at = this.wallAt[side]!;
+        for (let i = 0; i < len; i++) {
+          const tx = ns ? i : side === 1 ? w - 1 : 0;
+          const ty = ns ? (side === 0 ? 0 : h - 1) : i;
+          const cx = sp.wx(tx) + (ns ? 0 : side === 1 ? half : -half);
+          const cz = sp.wz(ty) + (ns ? (side === 2 ? half : -half) : 0);
+          const fy = Math.min(sp.floorY(tx, ty), LAND_Y);
+          const near = hit > 0 ? Math.max(0, 1 - Math.abs(i - at) / 2.2) : 0;
+          const k = hit * hit * near;
+          const shim = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.9 + side * 2.1);
+          const tall = 0.16 + 0.05 * shim + 0.75 * k;
+          v[0] = cx;
+          v[1] = fy + tall / 2;
+          v[2] = cz;
+          v[3] = ns ? 0.96 : 0.035;
+          v[4] = tall;
+          v[5] = ns ? 0.035 : 0.96;
+          v[6] = OSRIC[0];
+          v[7] = OSRIC[1];
+          v[8] = OSRIC[2];
+          v[9] = (0.28 + 0.1 * shim) * (1 - k) + 0.75 * k;
+          v[10] = 0.12 * k;
+          v[11] = 0;
+          sheen.box();
+          // A pale crest on the curtain: the wind's edge, drifting along the rim.
+          v[1] = fy + tall + 0.006;
+          v[4] = 0.012;
+          v[6] = GALE[0];
+          v[7] = GALE[1];
+          v[8] = GALE[2];
+          v[9] = 0.35 + 0.25 * shim + 0.4 * k;
           sheen.box();
         }
       }

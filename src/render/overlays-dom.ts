@@ -377,7 +377,8 @@ export class BoardBadges {
       el.className = 'sw-bdg sw-bdg--threat sw-bdg--stopped';
       el.dataset.badge = 'stopped';
       const s = el.ownerDocument.createElement('span');
-      s.textContent = b.stopped === 'frozen' ? '\u2744' : '\u2715';
+      // fx11: Rime's wake wears "❄ skips" (its attack won't happen); the forecast's, the flake.
+      s.textContent = (b.stopped === 'frozen' ? '\u2744' : '\u2715') + (b.text ? ` ${b.text}` : '');
       el.append(s);
       el.setAttribute(
         'aria-label',

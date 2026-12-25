@@ -7,8 +7,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { beats } from '../fx/beats';
-import { BOLT_GROW, BUMP_CONTACT, LANCE_HEAD, LANCE_LIFE, LOB_FLIGHT } from '../fx/contact';
-import { pushStep, shoveLean } from '../fx/durations';
+import {
+  BOLT_GROW,
+  BUMP_CONTACT,
+  HURL_CONTACT,
+  LANCE_HEAD,
+  LANCE_LIFE,
+  LOB_FLIGHT,
+} from '../fx/contact';
+import { isHurl, pushStep, shoveLean } from '../fx/durations';
 import { runLine } from '../rules/test/scenario';
 import type { GameEvent, GameState } from '../rules/types';
 import type { Floaters } from './floaters';
@@ -38,6 +45,10 @@ function fxContact(e: Hit, beat: readonly GameEvent[]): number {
       }
     return t;
   };
+  // fx11: a beat of kit11's Gust (a hurl): its slam lurch is `HURL_SLAM_DUR`, half to contact.
+  const hurlBeat = beat.some(
+    (x) => (x.type === 'push' && isHurl(x.cause)) || (x.type === 'damage' && x.source === 'gust'),
+  );
   switch (cause) {
     case 'bolt':
     case 'squall':
@@ -51,7 +62,7 @@ function fxContact(e: Hit, beat: readonly GameEvent[]): number {
       if (e.type !== 'damage') return 0;
       const push = beat.find((x) => x.type === 'push' && x.unit === e.unit);
       if (push && push.type === 'push') return shoveLean(push.cause, true);
-      return BUMP_CONTACT; // nowhere to go: it slams where it stands
+      return hurlBeat ? HURL_CONTACT : BUMP_CONTACT; // nowhere to go: it slams where it stands
     }
     case 'bump': {
       const bump = beat.find(
@@ -60,7 +71,9 @@ function fxContact(e: Hit, beat: readonly GameEvent[]): number {
           ((x.at.x === e.at.x && x.at.y === e.at.y) ||
             (x.into.at.x === e.at.x && x.into.at.y === e.at.y)),
       );
-      return (bump && bump.type === 'bump' ? slides(bump.unit) : 0) + BUMP_CONTACT;
+      if (!bump || bump.type !== 'bump') return BUMP_CONTACT;
+      // fx11: a hurl's slam lands faster (its lurch is `HURL_SLAM_DUR`, half of it to contact).
+      return slides(bump.unit) + (hurlBeat ? HURL_CONTACT : BUMP_CONTACT);
     }
     case 'attack': {
       const a = beat.find((x) => x.type === 'attack');
