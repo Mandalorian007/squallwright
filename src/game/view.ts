@@ -80,6 +80,8 @@ export interface RenderLayer extends ViewLayer {
       crowded?: readonly { x: number; y: number }[];
       /** Polish5: the armed ability's tile, marked strongly (others dim). Absent: none. */
       armed?: { x: number; y: number } | null;
+      /** Clarity12: with no ability chosen, the Drowned the hero's ability can hit now. */
+      peek?: readonly { x: number; y: number }[];
     } | null,
   ): void;
   /** Hover feedback for one tile, or null. */

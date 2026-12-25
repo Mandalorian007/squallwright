@@ -46,6 +46,7 @@ import {
   wrightFace,
 } from './glyphs';
 import { isDoomLine } from './hint';
+import { createKitStrip, type KitState } from './kit-card';
 import { openHowTo } from './howto';
 import { createIdleNudge, type IdleLine, idleLine } from './idle';
 import {
@@ -145,6 +146,11 @@ export interface HudCommand {
    * tiles from here, and says so ("No Drowned in reach"). Absent or null: unknown, say nothing.
    */
   foes?: readonly string[] | null;
+  /**
+   * clarity12: with no ability chosen, how many Drowned the board marks as the ability's live
+   * targets (the kit strip counts them). Absent or null: not counted.
+   */
+  peek?: number | null;
 }
 
 /**
@@ -920,6 +926,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (on(moveBtn) || abilButtons.some((b) => on(b.el))) nudge();
   });
 
+  // clarity12: the kit strip over the ability button: what it does, a tiny card of it, and where
+  // it works now. A tap on it aims the ability, as the button does.
+  const kitStrip = createKitStrip(document, () => {
+    const a = abilButtons[0]?.ability;
+    if (!sel.unit || !a) return;
+    disarm();
+    emit({ kind: 'chooseAbility', unit: sel.unit, ability: a });
+  });
+
   function nudge(): void {
     readout.removeAttribute('data-nudge');
     // Reading the box restarts the animation when the attribute comes back.
@@ -1120,6 +1135,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     turn,
     units,
     abilities,
+    kit: kitStrip.el,
     controls,
     end,
     readout,
@@ -2050,7 +2066,67 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       disable(btn.el, !canAct || empty);
     }
     show(cancelBtn, !!id && !busy);
+    renderKit(b, u, id, list, canAct, canMove, waiting);
     void b;
+  }
+
+  /** clarity12: the kit strip for the picked hero (hidden with no hero, deploy and landscape). */
+  function renderKit(
+    b: BattleState,
+    u: Unit | null,
+    id: WrightId | null,
+    list: readonly AbilityId[],
+    canAct: boolean,
+    canMove: boolean,
+    waiting: string | null,
+  ): void {
+    const a = list[0] ?? null;
+    const on =
+      !!u && !!id && !!a && playing() && !deploying() && layout.formFactor !== 'phone-landscape';
+    if (!on || !a || !id || !u) {
+      kitStrip.update({
+        hero: null,
+        ability: null,
+        live: { hit: 0, min: 0, max: 0 },
+        state: { kind: 'none' },
+        battle: b,
+        tap: 'Tap',
+      });
+      return;
+    }
+    const r = liveRange(a, b) ?? { min: 0, max: 0 };
+    const usable = command ? command.usable.includes(a) : true;
+    const foe = command?.foes ? command.foes.includes(a) : true;
+    const state: KitState = !canAct
+      ? {
+          kind: 'done',
+          why: u.acted
+            ? `${WRIGHT_NAME[id]} has acted this turn`
+            : u.frozen
+              ? `${WRIGHT_NAME[id]} is frozen this turn`
+              : '',
+        }
+      : waiting !== null && waiting !== 'move'
+        ? { kind: 'waiting' }
+        : sel.ability === a
+          ? { kind: 'aiming' }
+          : !command
+            ? { kind: 'none' }
+            : !usable
+              ? { kind: 'empty', canMove }
+              : !foe
+                ? { kind: 'noFoe', canMove }
+                : command.peek != null && command.peek > 0
+                  ? { kind: 'targets', n: command.peek }
+                  : { kind: 'none' };
+    kitStrip.update({
+      hero: id,
+      ability: a,
+      live: { hit: liveHit(a, b), min: r.min, max: r.max },
+      state,
+      battle: b,
+      tap: clickWord(lastPointer),
+    });
   }
 
   /** The battle is won or lost: every battle control is off and looks it (polish11). */

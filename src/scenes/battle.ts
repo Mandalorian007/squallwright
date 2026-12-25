@@ -87,6 +87,7 @@ import {
 import { bindHintButton, DOOM_UNDO, describeHint, doomWords } from '../ui/hint';
 import { createIntros, type Intros } from '../ui/intro-card';
 import { outcomeChips } from '../ui/outcome';
+import { createPeekChips, type PeekChips } from '../ui/peek-chips';
 import { forecastDooms } from '../ui/readout';
 import { flashWeatherChip, weatherChanged, weatherRibbonText } from '../ui/weather-flash';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
@@ -115,6 +116,7 @@ import {
   unitById,
 } from './battle-model';
 import { cornerHolds, createEdgeHints, type EdgeHints, overhang, sideCorners } from './edge-hint';
+import { type PeekTarget, peekLabel, peekTargets, peekTiles } from './peek';
 import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
 import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
@@ -589,7 +591,14 @@ export function createBattleScene(
     const hl = highlightOf(legal(), sel, state(), rangeOf, render.camera.pitch);
     // Polish5 (critic4 #18): the armed ability's tile is marked on the board, strongly.
     const aimed = sel.armed?.type === 'ability' ? { x: sel.armed.x, y: sel.armed.y } : null;
-    render.select(hl && aimed ? { ...hl, armed: aimed } : hl);
+    // clarity12: picked with no ability chosen, the Drowned the ability can hit are marked too.
+    const peek = peekNow();
+    const lit = hl && aimed ? { ...hl, armed: aimed } : hl;
+    render.select(lit && peek.length > 0 ? { ...lit, peek: peekTiles(peek) } : lit);
+    peekChips?.set(
+      sel.unit,
+      peek.map((t) => ({ x: t.x, y: t.y, ability: t.ability, label: peekLabel(t) })),
+    );
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
     showCommand();
     const preview = sel.armed ? controller.preview(sel.armed) : null;
@@ -603,6 +612,19 @@ export function createBattleScene(
 
   function disarm() {
     rewindArmed = false;
+  }
+
+  /** clarity12: the chips over the picked hero's live targets (null in tests without a DOM). */
+  let peekChips: PeekChips | null = null;
+  const peekAt = (x: number, y: number) => render.toScreen(x, y);
+  /**
+   * The picked hero's live targets while nothing else is chosen: a bare pick in the player's
+   * turn, not the bot, no ability aimed and nothing waiting for Confirm.
+   */
+  function peekNow(): PeekTarget[] {
+    if (opts.bot || sel.unit === null || sel.ability !== null || sel.armed) return [];
+    if (state().battle?.phase !== 'player' || queue.busy) return [];
+    return peekTargets(state(), legal(), sel.unit, (a) => controller.preview(a));
   }
 
   /**
@@ -722,6 +744,8 @@ export function createBattleScene(
     ui.setCommand({
       canMove: reachOf(L, sel.unit).length > 0,
       usable: abilitiesOf(L, sel.unit),
+      // clarity12: how many Drowned the board marks for the bare pick (the kit strip counts them).
+      peek: sel.ability === null && !sel.armed ? peekNow().length : null,
       // rime1: which of those touch a Drowned; the rest say "No Drowned in reach".
       foes: foesOf(state(), L, sel.unit, (a) => controller.preview(a)),
       afterMove: moving
@@ -1635,6 +1659,12 @@ export function createBattleScene(
         hints.dispose();
         if (edges === hints) edges = null;
       });
+      const chips = createPeekChips(doc, ctx.ui.layers.layout);
+      peekChips = chips;
+      offs.push(() => {
+        chips.dispose();
+        if (peekChips === chips) peekChips = null;
+      });
       if (daily) tagDaily(daily);
       drownedSpeed = ui.speed;
       ui.offerRetry?.(retry);
@@ -1734,6 +1764,7 @@ export function createBattleScene(
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
         edgeTick();
+        peekChips?.tick(peekAt);
         if (hintStepTwo) stepTwo();
         if (weatherRibbonIn > 0) {
           weatherRibbonIn -= dt;
