@@ -629,6 +629,19 @@ export class Overlays {
     f[3] = (k === 'refused' ? 0.1 : 0.16) * fade;
     // The outline grows a touch as it fades, so the eye catches the spot.
     const s = 0.9 + 0.1 * t;
+    if (k === 'refused' && this.motion > 0) {
+      // input12 (critic11 P1): a refused tap shakes its tile's marks side to side, a "no".
+      const u = Math.sin(t * Math.PI * 6) * (1 - t) * 0.07;
+      const x = this.flashX;
+      const y = this.flashY;
+      const wx = this.space.wx(x) + u * RIGHT_X;
+      const wz = this.space.wz(y) + u * RIGHT_Z;
+      const top = this.markTop(x, y) + ABOVE;
+      const a = this.a;
+      d.mesh(a.quad, a.mark, wx, top, wz, 0.94, 1, 0.94, 0, f, 1, 0, false);
+      d.mesh(a.thinFrame, a.mark, wx, top + 0.007, wz, s, 1, s, 0, c, 1, 0, false);
+      return;
+    }
     this.flat(d, 'quad', this.flashX, this.flashY, f, 0, 0.94);
     this.flat(d, 'thinFrame', this.flashX, this.flashY, c, 0, s, 0.007);
   }
