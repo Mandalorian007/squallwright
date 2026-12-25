@@ -538,6 +538,12 @@ export interface AbilityDef {
   damage: number;
   /** Gust: line length. Draft: pull distance (at most). Rime: tiles affected. */
   size: number;
+  /**
+   * kit11 (docs/design/kit11.md): `hurl` makes Gust hurl the first unit 1–maxRange ahead until it
+   * slams (damage = the slam); `lance` makes Rime shatter the first Drowned for damage + 2 and
+   * freeze the Drowned behind it. Absent: the classic kit.
+   */
+  style?: 'hurl' | 'lance';
 }
 
 export interface UpgradeDef {

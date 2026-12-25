@@ -131,3 +131,77 @@ export function forcedMove(ctx: Ctx, u: Unit, d: Dir, steps: number, cause: Caus
     left--;
   }
 }
+
+/**
+ * Gust's hurl (kit11, R-6.7): `u` flies in d, tile by tile with no step limit, until something
+ * stops it, and every stop is a **slam**. The slam deals `impact` to a Drowned (a boss included)
+ * and 1 to a wright, to the hurled unit and to the unit it hits:
+ * - the board edge: the hurled unit slams into the storm wall (`pushEdge`, then its slam);
+ * - a unit: `bump`, the hurled unit's slam, then the other unit's (an eye eats it instead);
+ * - rock or mountain: `bump`, the hurled unit's slam;
+ * - a house: `bump`, the hurled unit's slam, then the house is hit;
+ * - a chasm: a non-flier falls (a kill).
+ * A unit that can't be moved (braced, or a boss) takes the slam where it stands. Frozen Drowned
+ * shatter (+2) as with any hit (R-5).
+ */
+export function hurl(ctx: Ctx, u: Unit, d: Dir, impact: number): void {
+  const s = ctx.s;
+  const def = defOf(ctx.c, u);
+  const here = () => ({ x: u.x, y: u.y });
+  const slam = (x: Unit) => (x.side === 'wright' ? 1 : impact);
+  if (def.braced || def.boss) {
+    const reason = def.braced ? 'braced' : 'boss';
+    ctx.ev.push({ type: 'pushResisted', unit: u.id, at: here(), dir: d, reason });
+    damage(ctx, u, slam(u), 'gust');
+    return;
+  }
+  // The board is at most 8 wide: the guard only stops a malformed state from looping.
+  for (let guard = 0; guard < 64 && alive(ctx, u); guard++) {
+    const tx = u.x + DX[d];
+    const ty = u.y + DY[d];
+    if (!inBounds(s, tx, ty)) {
+      ctx.ev.push({ type: 'pushEdge', unit: u.id, at: here(), dir: d });
+      damage(ctx, u, slam(u), 'bump');
+      return;
+    }
+    const v = unitAt(s, tx, ty);
+    if (v) {
+      if (isEater(ctx.c, v)) {
+        eat(ctx, u, v);
+        return;
+      }
+      ctx.ev.push({
+        type: 'bump',
+        unit: u.id,
+        at: here(),
+        dir: d,
+        into: { kind: 'unit', unit: v.id, at: { x: tx, y: ty } },
+      });
+      damage(ctx, u, slam(u), 'bump');
+      if (alive(ctx, v)) damage(ctx, v, slam(v), 'bump');
+      return;
+    }
+    const t = tileAt(s, tx, ty);
+    if (t.kind === 'rock' || t.kind === 'mountain' || t.kind === 'house') {
+      ctx.ev.push({
+        type: 'bump',
+        unit: u.id,
+        at: here(),
+        dir: d,
+        into: { kind: 'tile', tile: t.kind, at: { x: tx, y: ty } },
+      });
+      damage(ctx, u, slam(u), 'bump');
+      if (t.kind === 'house') houseHit(ctx, tx, ty, 'bump');
+      return;
+    }
+    const from = here();
+    u.x = tx;
+    u.y = ty;
+    ctx.ev.push({ type: 'push', unit: u.id, from, to: { x: tx, y: ty }, dir: d, cause: 'gust' });
+    if (t.kind === 'chasm' && !def.flier) {
+      ctx.ev.push({ type: 'fall', unit: u.id, at: { x: tx, y: ty } });
+      removeUnit(ctx, u);
+      return;
+    }
+  }
+}

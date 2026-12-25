@@ -213,19 +213,27 @@ export function validateContent(raw: RawContent): ContentPack {
     if (!c.oneOf(id, p, ABILITY_IDS)) continue;
     const a = c.obj(v, p);
     if (!a) continue;
-    c.keys(a, p, [
-      'id',
-      'wright',
-      'name',
-      'text',
-      'minRange',
-      'maxRange',
-      'damage',
-      'size',
-      'action',
-      'effect',
-    ]);
+    c.keys(
+      a,
+      p,
+      [
+        'id',
+        'wright',
+        'name',
+        'text',
+        'minRange',
+        'maxRange',
+        'damage',
+        'size',
+        'action',
+        'effect',
+      ],
+      ['style'],
+    );
     if (a.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
+    // kit11: the hurl is Gust's, the lance is Rime's.
+    if (a.style !== undefined && a.style !== { gust: 'hurl', rime: 'lance' }[id as string])
+      c.fail(`${p}.style`, `is not a style ${id} can take`);
     if (c.oneOf(a.wright, `${p}.wright`, WRIGHT_IDS)) {
       const owner = units[a.wright] as Obj | undefined;
       const list = Array.isArray(owner?.abilities) ? (owner.abilities as unknown[]) : [];
