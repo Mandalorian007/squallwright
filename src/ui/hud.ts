@@ -22,7 +22,7 @@ import type { SwCtx } from '../game/engine';
 import type { RetryOffer } from '../game/retry';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
 import { createRules } from '../rules';
-import { GROUNDED_REACH } from '../rules/abilities';
+import { GROUNDED_REACH, HEADWIND_IMPACT } from '../rules/abilities';
 import type {
   AbilityId,
   AlmanacCard,
@@ -445,7 +445,8 @@ const ABILITY_DEFS = loadContent().abilities;
  * critic10: "range 1–4" promised a beetle past the water). The stat line keeps its numbers.
  */
 const FIRST_IN_LINE: Readonly<Partial<Record<AbilityId, string>>> = {
-  rime: 'Freezes the first unit or water',
+  gust: 'Hurls the first unit until it slams',
+  rime: 'Shatters the first Drowned',
   draft: 'Pulls the first unit 2 tiles',
 };
 
@@ -463,6 +464,21 @@ export function liveRange(a: AbilityId, b: Ups | null): { min: number; max: numb
   return { min: d.minRange, max: d.maxRange + reach };
 }
 
+/** A frozen Drowned's shatter (R-5): the lance always cashes it in (kit11). */
+const SHATTER_BONUS = 2;
+
+/**
+ * The hit an ability deals as the rules play it now (kit11): the lance shatters, so Rime's 3 lands
+ * as 5; Headwind makes Gust's slam 4. The number on the button and in the stat line.
+ */
+export function liveHit(a: AbilityId, b: Ups | null): number {
+  const d = ABILITY_DEFS[a];
+  if (!d) return 0;
+  if (d.style === 'lance') return d.damage + SHATTER_BONUS;
+  if (d.style === 'hurl' && b?.upgrades.includes('headwind')) return d.damage + HEADWIND_IMPACT;
+  return d.damage;
+}
+
 /** "1–6", "1": a reach in numbers. */
 const rangeText = (r: { min: number; max: number }): string =>
   r.min === r.max ? String(r.max) : `${r.min}–${r.max}`;
@@ -477,7 +493,8 @@ export function abilityStat(a: AbilityId, b: Ups | null = null): string {
   if (!d || !r) return '';
   // Both ends, always (ux10, critic9: Rime's "range 4" read as exactly 4).
   const range = `range ${rangeText(r)}`;
-  const out = d.damage > 0 ? `hits ${d.damage} · ${range}` : range;
+  const hit = liveHit(a, b);
+  const out = hit > 0 ? `hits ${hit} · ${range}` : range;
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
@@ -506,7 +523,8 @@ function statChips(a: AbilityId, b: Ups | null): LineChip[] {
   const d = ABILITY_DEFS[a];
   const r = liveRange(a, b);
   const out: LineChip[] = [];
-  if (d && d.damage > 0) out.push({ icon: 'sword', text: String(d.damage), tone: 'plain' });
+  const hit = d ? liveHit(a, b) : 0;
+  if (hit > 0) out.push({ icon: 'sword', text: String(hit), tone: 'plain' });
   if (r) out.push({ icon: 'target', text: rangeText(r), tone: 'plain' });
   return out;
 }
@@ -1946,7 +1964,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       text(btn.name, ABILITY_NAME[a]);
       setIcon(btn.ico, abilityIcon(a));
       btn.el.dataset.ability = a;
-      const dmg = ABILITY_DEFS[a]?.damage ?? 0;
+      const dmg = liveHit(a, b);
       text(btn.num, dmg > 0 ? String(dmg) : '');
       show(btn.num, dmg > 0);
       text(btn.stat, abilityStat(a, b));

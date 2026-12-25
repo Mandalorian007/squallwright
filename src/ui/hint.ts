@@ -98,8 +98,8 @@ export interface HintFocus {
 /** The verb each ability takes in a hint ("Wren zaps the beetle"): one name, one verb. */
 const VERB: Record<string, string> = {
   bolt: 'zap',
-  gust: 'push',
-  rime: 'freeze',
+  gust: 'hurl',
+  rime: 'shatter',
   draft: 'pull',
 };
 

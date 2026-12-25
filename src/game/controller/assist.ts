@@ -200,11 +200,10 @@ export const BOSS_HIT_WORTH = 0.8;
 /** refine4 #4: playing a boss's own rule is worth about a kill, so the hint teaches it. */
 export const RULE_WORTH = 1;
 /**
- * Rough5: feeding the Maelstrom is worth two (per Drowned eaten), on top of the kill the coming
- * turn already books. A Gust that pushes a Drowned into the ring (about 3.8 with its 2 damage)
- * then clearly outranks chipping the eye with Bolt or Rime (2.4) and a plain kill (2.2), so the
- * Hint names the boss's own move whenever the board offers one, as its banner asks ("Push the
- * Drowned in").
+ * Rough5: feeding the Maelstrom is worth two (per Drowned eaten), on top of the kill. kit11: a
+ * Gust that hurls a Drowned into the eye (3) outranks bolting the eye (2.4) and a plain kill
+ * (2.2), so the Hint names the boss's own move, as its banner asks ("Push the Drowned in"). A
+ * lance on the eye for 5 (4) still beats it: eating doesn't hurt the Maelstrom, the lance does.
  */
 export const MAELSTROM_WORTH = 2;
 /** Winning the battle outweighs everything else a step can do. */

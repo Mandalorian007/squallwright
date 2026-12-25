@@ -250,7 +250,8 @@ describe('ally8: the preview warns before a hero goes down', () => {
   it("Osric's Gust east blows Hesper into the chasm: FALLS!, a red line, a skull chip", () => {
     const g = lipOfTheChasm();
     const b = g.battle!;
-    const gust: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 2 };
+    // kit11: Gust takes the first unit ahead (Hesper, 2 east) and nudges a hero 1 tile.
+    const gust: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 2 };
     const p = rules.previewAction(g, gust);
     const downs = heroDowns(b.units, p.events);
     expect(downs).toEqual([{ id: 'hesper', x: 4, y: 2, falls: true }]);
@@ -270,7 +271,7 @@ describe('ally8: the preview warns before a hero goes down', () => {
       unit: 'osric',
       ability: 'gust',
       x: 2,
-      y: 1,
+      y: 0,
     });
     expect(heroDowns(g.battle!.units, p.events)).toEqual([]);
     expect(heroDownLine([], NAME)).toBeNull();
