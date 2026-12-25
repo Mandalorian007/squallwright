@@ -772,6 +772,11 @@ export interface HelpInput {
   /** The deploy line, while deploying. */
   deploy: string | null;
   device: Device;
+  /**
+   * integrate12: the picked hero has Drowned marked on the board (clarity12's peek), and `hint`
+   * names both the move and the marked target. Optional: absent means none.
+   */
+  marked?: boolean;
 }
 
 /**
@@ -806,9 +811,13 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
   // refine2 #2: once an ability is aimed, its straight-line rule (the aim line) beats the
   // tutorial's general "tap an ability" line: the first pick is where the rule is learned.
   const aiming = c.id === 'ability' && i.sel.ability !== null;
+  // integrate12: the move cue on a pick whose hero has a marked Drowned yields to the line that
+  // names both ("tap a lit tile to move, or the marked Drowned to Bolt it"): the tutorial's
+  // "Tap a lit tile to move" hid the target the board was marking.
+  const marked = c.id === 'move' && i.marked === true && i.sel.unit !== null;
   if (
     i.hint !== null &&
-    (waiting || aiming || (c.id === 'endTurn' && i.sel.unit !== null && i.live))
+    (waiting || aiming || marked || (c.id === 'endTurn' && i.sel.unit !== null && i.live))
   ) {
     return { text: i.hint, more: false };
   }

@@ -46,8 +46,6 @@ import { createUnitModels, type ModelKind, type UnitModels, unitKindOf } from '.
 export { groupEvents, TIMING } from './playback';
 
 /** What the battle lane can drive beyond C11 (D-012). */
-/** The HUD step banner's height, CSS px (title and note), for the board's top band. */
-const BANNER_H = 66;
 
 export interface BoardView extends RenderLayer {
   /** The same object as `core` (kept for the dev scenes). */
@@ -122,8 +120,11 @@ const NEAREST_PX = 44;
  * taller tiles, but from that high the wrights and the Drowned read as discs: a Drowned stood
  * ~12 px tall at 390×844 (cold critic, frame8). 58° keeps a tile ~44 px tall at 390 with the
  * crop below and stands every unit about 1.4× as tall per tile on screen (cos 58° / cos 68°).
+ * integrate12: 62°. The banner no longer keeps ~76 px of sky over the board (it sits on the help
+ * line), and the owner asked for a board that fills more of the screen: tiles ~48 px tall at 390
+ * (44 before), units still ~1.25× their tap4 height.
  */
-const PORTRAIT_PITCH_MAX = (58 * Math.PI) / 180;
+const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
 /**
  * Frame8: phone portrait crops again, a little. Rough5 fitted the whole 8×8 diamond into the
  * width (47 px tiles at 390, 43.5 at 360) and the steep pitch filled the height; the units came
@@ -133,9 +134,13 @@ const PORTRAIT_PITCH_MAX = (58 * Math.PI) / 180;
  * are ever cut. A one-finger drag pans as far as the overhang (taps stay taps, gestures.ts
  * SLOP), and `frameUnits` / `follow` pan the action on screen. Board3 cut more (tips' centres
  * on the edge, 56 px tiles), which critic4 read as a clipped board.
+ * integrate12 (owner: "map needs to take up more screen, too hard to tap"): up to 60 px tiles, and
+ * the corner tiles' centres may sit 12 px past the edge. Frame9's keep span still holds every
+ * house, unit, spawn and chasm whole, so only an empty side tip runs off: 52 → 55 px tiles at 390
+ * on Weir (the keep span binds there), up to 58 on a board with empty tips.
  */
-const PORTRAIT_TILE = 56;
-const PORTRAIT_CROP_KEEP = 12;
+const PORTRAIT_TILE = 60;
+const PORTRAIT_CROP_KEEP = -12;
 /**
  * Frame8: phone landscape keeps the island's whole cliff on screen (world units under the land,
  * down to the column bottoms in the sea, terrain.ts BASE_Y): with a sliver of it the island ran
@@ -416,10 +421,11 @@ export function createRender(ctx: SwCtx): BoardView {
     fitRect.y = y0;
     fitRect.width = Math.max(0, x1 - x0);
     fitRect.height = Math.max(0, y1 - y0);
-    // The HUD's step banners (TELEGRAPH, the Drowned act) hang from the free rect's top; keep
-    // the board's land below them. Banner: margin 6 (phone) or 12, ~66 px tall, plus a gap.
-    // Only portrait floats them there: with rails they fill the HUD's own top band, off the board.
-    const band = ff === 'phone-portrait' ? 6 + BANNER_H + 4 : 0;
+    // The HUD's step banners (TELEGRAPH, the Drowned act) used to hang from the portrait free
+    // rect's top, and the board's land kept a banner's height (~76 px) of sky under them.
+    // integrate12: portrait lays the banner over the help line under the board instead (hud.ts
+    // placeFloats), as the rails' top band does, so the land may rise into that sky.
+    const band = 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     const portrait = ff === 'phone-portrait';
     cam.pitchMax = portrait ? PORTRAIT_PITCH_MAX : PITCH_MAX;

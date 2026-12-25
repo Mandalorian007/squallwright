@@ -715,6 +715,7 @@ export function createBattleScene(
       // D-032: no deploy phase (auto-deploy), so no deploy line.
       deploy: null,
       device,
+      marked: !!hint && sel.ability === null && !sel.armed && peekNow().length > 0,
     });
     ui.setHelp(
       // A mouse player clicks (critic C16): the lines are written for a finger.

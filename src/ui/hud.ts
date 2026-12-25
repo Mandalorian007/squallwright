@@ -2396,9 +2396,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const r = layout.freeRect;
     const ff: FormFactor = layout.formFactor;
     // Phone landscape has no band: the banner takes the readout's place, top left over the sea.
+    // integrate12: phone portrait lays it over the help line under the board (the caption lane),
+    // one line high like the rails' band, so the board no longer keeps a banner's height of sky
+    // over its far corner and can grow up into it.
     const top =
       ff === 'phone-portrait'
-        ? null
+        ? (layout.state.regions.captionLane ?? null)
         : ff === 'phone-landscape'
           ? rects().readout
           : layout.state.regions.top;

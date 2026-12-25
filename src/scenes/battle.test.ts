@@ -405,6 +405,11 @@ describe('battle-model: the command flow (input2)', () => {
     const armed = { ...wren, armed: reachMove('wren') };
     expect(helpLine({ ...base, cue: task, sel: armed }).text).toBe(base.hint);
     expect(helpLine({ ...base, cue: task, sel: armed, device: 'mouse' }).text).toBe(task.text);
+    // integrate12: with a Drowned marked for the picked hero, the move cue yields to the line
+    // that names both the move and the marked target.
+    const both = 'Wren: tap a lit tile to move, or the marked Drowned to Bolt it.';
+    expect(helpLine({ ...base, hint: both, cue: task, marked: true }).text).toBe(both);
+    expect(helpLine({ ...base, hint: both, cue: note, marked: true }).text).toBe(note.text);
     // "End the turn" yields while a wright with something left is in hand.
     const end = { id: 'endTurn', text: 'End the turn.', dismiss: 'onAction' as const };
     expect(helpLine({ ...base, cue: end }).text).toBe(base.hint);

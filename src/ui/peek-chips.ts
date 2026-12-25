@@ -1,7 +1,7 @@
 /**
  * clarity12: the chips over the Drowned a picked hero's ability can hit from where they stand
  * (src/scenes/peek.ts finds them). Each is the ability's icon and what the hit does ("Kills 2",
- * "−3") in the hero's colour, at the target tile's front corner so it never sits on a health plate
+ * "−3") in the hero's colour, at the target's feet (toward the tile's front corner) so it never sits on a health plate
  * or a threat diamond. They take no input: a tap goes through to the board, where a tap on a
  * marked Drowned aims at it.
  */
@@ -38,8 +38,13 @@ export interface PeekChips {
   dispose(): void;
 }
 
-/** How far toward the tile's front corner the chip sits, in tiles. */
-const FRONT = 0.36;
+/**
+ * How far toward the tile's front corner the chip sits, in tiles. integrate12: 0.2, as hurl12's
+ * pinned outcome chips (overlays.ts CHIP_AT): on the target's own tile, just under its feet. At
+ * 0.36 the chip's top sat on the corner, so beside an adjacent hero ("Kills" between Osric and
+ * the Drowned) it read as describing whichever unit stood nearer.
+ */
+const FRONT = 0.2;
 
 export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
   if (!doc.getElementById(STYLE_ID)) {

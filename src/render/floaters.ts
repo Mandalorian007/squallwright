@@ -802,7 +802,10 @@ export class Floaters {
     if (!b || typeof b.getBoundingClientRect !== 'function') return TOP_PAD;
     const r = b.getBoundingClientRect();
     if (r.height <= 0) return TOP_PAD;
-    const top = this.host.getBoundingClientRect().top;
+    const host = this.host.getBoundingClientRect();
+    const top = host.top;
+    // integrate12: in phone portrait the banner sits under the board, over the help line: no pad.
+    if (r.top > top + host.height / 2) return TOP_PAD;
     return Math.max(TOP_PAD, r.bottom - top + 40);
   }
 
