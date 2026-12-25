@@ -49,12 +49,27 @@ export const HERO_SHOVE = 0.25;
 export const SHOVE_LEAN = 0.12;
 
 /**
- * fx11 (kit11, R-6.7): Gust hurls. A hurled unit braces (SHOVE_LEAN), then flies this long per
- * tile, at a constant speed, tumbling, until it slams into what stops it. Bolt's stroke lands in
- * 80 ms; a hurl across the board (5 tiles) is ~0.42 s brace to slam, so it reads as a throw,
- * not a slide. Every push with cause 'gust' is a hurl step (the classic Gust is retired).
+ * fx11 (kit11, R-6.7): Gust hurls. A hurled unit braces (SHOVE_LEAN), then flies at a constant
+ * speed, tumbling, until it slams into what stops it. hurl12 (critic11 P1 "the throw doesn't
+ * read"): at 60 ms a tile a one-tile hurl was over in a single frame, so the flight now always
+ * lasts at least HURL_MIN_FLIGHT and never goes faster than HURL_TILE a tile: max(0.2, 0.07·n).
+ * A 1-tile hurl flies 0.2 s, a 3-tile one 0.21 s, a 5-tile one 0.35 s (brace to slam: + 0.12).
  */
-export const HURL_TILE = 0.06;
+export const HURL_TILE = 0.07;
+/** hurl12: the shortest a hurl's flight (every tile together) lasts, s. */
+export const HURL_MIN_FLIGHT = 0.2;
+
+/** hurl12: how long one tile of an `n`-tile hurl flies, s (the brace not counted). */
+export function hurlTile(n: number): number {
+  return Math.max(HURL_TILE, HURL_MIN_FLIGHT / Math.max(1, n));
+}
+
+/** hurl12: how many tiles `unit` is hurled in this group (its Gust push steps). */
+export function hurlSteps(events: readonly GameEvent[], unit: string): number {
+  let n = 0;
+  for (const e of events) if (e.type === 'push' && e.unit === unit && isHurl(e.cause)) n++;
+  return n;
+}
 
 /** Is this push a step of Gust's hurl (fx11)? */
 export const isHurl = (cause: Cause): boolean => cause === 'gust';
@@ -68,10 +83,11 @@ export function shoveLean(cause: Cause, first: boolean): number {
 }
 
 /**
- * How long one push step takes, brace included: `first` is the unit's first step this group.
+ * How long one push step takes, brace included: `first` is the unit's first step this group;
+ * `steps`, for a hurl, how many tiles the unit flies in all (`hurlSteps`).
  */
-export function pushStep(cause: Cause, first: boolean): number {
-  if (isHurl(cause)) return first ? SHOVE_LEAN + HURL_TILE : HURL_TILE;
+export function pushStep(cause: Cause, first: boolean, steps = 1): number {
+  if (isHurl(cause)) return (first ? SHOVE_LEAN : 0) + hurlTile(steps);
   return first && heroCause(cause) ? SHOVE_LEAN + HERO_SHOVE : PUSH_TILE;
 }
 

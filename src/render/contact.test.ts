@@ -15,7 +15,7 @@ import {
   LANCE_LIFE,
   LOB_FLIGHT,
 } from '../fx/contact';
-import { isHurl, pushStep, shoveLean } from '../fx/durations';
+import { hurlSteps, isHurl, pushStep, shoveLean } from '../fx/durations';
 import { runLine } from '../rules/test/scenario';
 import type { GameEvent, GameState } from '../rules/types';
 import type { Floaters } from './floaters';
@@ -40,7 +40,7 @@ function fxContact(e: Hit, beat: readonly GameEvent[]): number {
     let first = true;
     for (const x of beat)
       if (x.type === 'push' && x.unit === unit) {
-        t += pushStep(x.cause, first);
+        t += pushStep(x.cause, first, hurlSteps(beat, unit));
         first = false;
       }
     return t;

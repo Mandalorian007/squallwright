@@ -264,6 +264,13 @@ const YAW = Math.PI / 4;
 /** Lift above a tile's top so marks never z-fight it. */
 const ABOVE = 0.012;
 
+/**
+ * hurl12: where a unit's outcome chip (DOWN!, the push's skull, "❄ skips") hangs from, tiles
+ * toward the tile's near corner: it sits on the unit's own tile, just under its feet (0.46 put
+ * the chip's top on the corner, so the whole chip read as the next tile's).
+ */
+const CHIP_AT = 0.2;
+
 /** fall9: a unit a preview pushes: from (ax, ay) to (bx, by); `dies` there. */
 export interface PushLanding {
   unit: string;
@@ -450,6 +457,12 @@ export class Overlays {
    * events, so the preview equals the result.
    */
   readonly landings: PushLanding[] = [];
+  /**
+   * hurl12 (critic11 P1: a hurl into a wall right behind the unit drew no arrow): each unit the
+   * hurl slams where it stands (the storm wall, a unit, a rock or a house on the next tile): a
+   * short arrow from it into what it hits, so the throw's direction always reads. x, y, dx, dy.
+   */
+  readonly slamStubs: number[] = [];
   /** fx11: the preview's cast (Gust's hurl, Rime's lance draw their own marks), or null. */
   private pvCast: Extract<GameEvent, { type: 'cast' }> | null = null;
   /** fx11: where the caster stands as it casts. */
@@ -1887,6 +1900,7 @@ export class Overlays {
     this.diff.setPreview(p);
     this.dead.clear();
     this.landings.length = 0;
+    this.slamStubs.length = 0;
     this.pvCast = null;
     this.pvFrozen.clear();
     this.previewWins = false;
@@ -1907,6 +1921,14 @@ export class Overlays {
       else if (e.type === 'fall') fell.add(e.unit);
     }
     for (const e of p.events) this.previewEvent(e, pos, hp);
+    // (previewEvent set pvCast: TS still holds the null from the reset above.)
+    const cast = this.pvCast as Extract<GameEvent, { type: 'cast' }> | null;
+    if (cast?.ability === 'gust') {
+      for (const e of p.events) {
+        if ((e.type !== 'pushEdge' && e.type !== 'bump') || pushed.includes(e.unit)) continue;
+        this.slamStubs.push(e.at.x, e.at.y, DX[e.dir], DY[e.dir]);
+      }
+    }
     // skip12 (critic11 P0): "skips" only on a Drowned the forecast after the action has skip its
     // attack (hit-diff `actionSkips`), never on every `freeze` event: the lance's target, a boss
     // too, is frozen and shattered at once and thaws, so it still attacks.
@@ -2001,6 +2023,10 @@ export class Overlays {
     for (const d of this.diff.doomedAfter) if (!downs.some((x) => x.id === d.id)) downs.push(d);
     // fall9: a Drowned the push kills where it lands wears the skull there (a hero, the danger
     // chip below): the push arrow ends on it, so "it goes there and dies" reads in one look.
+    // hurl12 (critic11 P1: a stray skull sat on an empty tile a tile from the doomed Drowned):
+    // the chip hung off the landing tile's near corner and then stepped aside for the units,
+    // so it read as its own thing on the next tile. Now it is pinned just under the landing
+    // tile's centre, where the push arrow ends, and never moves off it.
     for (const l of this.landings) {
       const u = m.byId.get(l.unit);
       if (!l.dies || !u || u.side === 'wright') continue;
@@ -2010,9 +2036,10 @@ export class Overlays {
         y: l.by,
         text: l.fell ? 'FALLS!' : '',
         lift: 0,
-        ox: 0.46,
-        oz: 0.46,
+        ox: CHIP_AT,
+        oz: CHIP_AT,
         below: true,
+        pin: true,
       });
     }
     // fx11 (kit11 lance): each Drowned the lance freezes in its wake wears "❄ skips" at its feet:
@@ -2028,11 +2055,13 @@ export class Overlays {
         x: Math.round(u.x),
         y: Math.round(u.y),
         lift: 0,
-        ox: 0.46,
-        oz: 0.46,
+        ox: CHIP_AT,
+        oz: CHIP_AT,
         below: true,
       });
     }
+    // hurl12 (critic11 P1: DOWN!/FALLS! floated off their wrights): pinned at the hero's feet
+    // (or where the push lands her), never nudged a tile away.
     for (let i = downs.length - 1; i >= 0; i--) {
       const d = downs[i]!;
       const l = this.landings.find((x) => x.unit === d.id);
@@ -2042,9 +2071,10 @@ export class Overlays {
         y: l ? l.by : d.y,
         text: downWord(d),
         lift: 0,
-        ox: 0.46,
-        oz: 0.46,
+        ox: CHIP_AT,
+        oz: CHIP_AT,
         below: true,
+        pin: true,
       });
     }
     this.outcomes = out;
@@ -2298,6 +2328,12 @@ export class Overlays {
       // From under the unit (drawn over it) to the landing tile's centre, where its ghost
       // stands: a one-tile shove is a whole arrow, not a head behind the model (fall9 shots).
       this.thickArrow(d, l.ax, l.ay, l.bx, l.by, PUSH_ARROW, 0.7, 0.02, -0.02);
+    }
+    const st = this.slamStubs;
+    for (let i = 0; i + 3 < st.length; i += 4) {
+      const x = st[i]!;
+      const y = st[i + 1]!;
+      this.thickArrow(d, x, y, x + st[i + 2]! * 0.9, y + st[i + 3]! * 0.9, PUSH_ARROW, 0.6, 0.1, 0);
     }
     for (let i = 0; i < this.marks.length; i++) {
       const m = this.marks[i]!;

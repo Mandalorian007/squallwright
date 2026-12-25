@@ -18,6 +18,10 @@ const RIME = C.rime;
 const TIDE = C.tide;
 const CHARGE = C.charge;
 const OSRIC = C.osric;
+/** hurl12: a storm-wall slam's flash and ripple last this long, s. */
+const WALL_LIFE = 0.9;
+/** hurl12: the ripple's crest runs along the edge this fast, tiles/s. */
+const WALL_RIPPLE = 9;
 
 interface Shell {
   id: string;
@@ -273,7 +277,7 @@ export class Overlays {
     this.squall += (this.squallTarget - this.squall) * Math.min(1, dt * 3);
     this.bossK += ((this.bossPhase > 0 ? 1 : 0) - this.bossK) * Math.min(1, dt * 2);
     this.wake = Math.min(1, this.wake + dt / 1.2);
-    for (let i = 0; i < 4; i++) this.wallK[i] = Math.max(0, this.wallK[i]! - dt / 0.9);
+    for (let i = 0; i < 4; i++) this.wallK[i] = Math.max(0, this.wallK[i]! - dt / WALL_LIFE);
 
     // Squall marks: small arcs snap across the tile now and then, a warning before the strike.
     if (this.squall > 0.2) {
@@ -399,7 +403,10 @@ export class Overlays {
 
     // fx11: the storm wall. A low, calm curtain of Osric's wind stands on every edge of the board
     // (matte, a colour and a slow shimmer, never a glow), so the player can see there is a wall to
-    // hurl into. Struck, that side's curtain stands up tall and bright where the unit hit it.
+    // hurl into. hurl12 (critic11 P1 "slams hit an invisible wall"): at rest it is a little taller
+    // and its pale crest steadier, so a cold player sees "there's a wall here" before Gust; struck,
+    // that side's curtain shoots up tall and bright where the unit hit it, and a ripple runs out
+    // along the edge both ways from the impact.
     {
       const h = sp.height;
       const half = 0.5;
@@ -408,36 +415,44 @@ export class Overlays {
         const len = ns ? w : h;
         const hit = this.wallK[side]!;
         const at = this.wallAt[side]!;
+        // Seconds since the slam (wallK falls 1 → 0 over WALL_LIFE).
+        const age = (1 - hit) * WALL_LIFE;
+        const front = age * WALL_RIPPLE;
         for (let i = 0; i < len; i++) {
           const tx = ns ? i : side === 1 ? w - 1 : 0;
           const ty = ns ? (side === 0 ? 0 : h - 1) : i;
           const cx = sp.wx(tx) + (ns ? 0 : side === 1 ? half : -half);
           const cz = sp.wz(ty) + (ns ? (side === 2 ? half : -half) : 0);
           const fy = Math.min(sp.floorY(tx, ty), LAND_Y);
-          const near = hit > 0 ? Math.max(0, 1 - Math.abs(i - at) / 2.2) : 0;
+          const d = Math.abs(i - at);
+          // The impact column: tall at once, easing down; the ripple: a crest travelling out.
+          const near = hit > 0 ? Math.max(0, 1 - d / 1.6) : 0;
           const k = hit * hit * near;
+          const r = d - front;
+          const rip = hit > 0 && d > 0.5 ? Math.exp(-r * r * 2.2) * hit : 0;
           const shim = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.9 + side * 2.1);
-          const tall = 0.16 + 0.05 * shim + 0.75 * k;
+          const tall = 0.22 + 0.05 * shim + 1.45 * k + 0.45 * rip;
           v[0] = cx;
           v[1] = fy + tall / 2;
           v[2] = cz;
-          v[3] = ns ? 0.96 : 0.035;
+          v[3] = ns ? 0.96 : 0.04;
           v[4] = tall;
-          v[5] = ns ? 0.035 : 0.96;
+          v[5] = ns ? 0.04 : 0.96;
           v[6] = OSRIC[0];
           v[7] = OSRIC[1];
           v[8] = OSRIC[2];
-          v[9] = (0.28 + 0.1 * shim) * (1 - k) + 0.75 * k;
-          v[10] = 0.12 * k;
+          const lit = Math.max(k, rip * 0.7);
+          v[9] = (0.34 + 0.1 * shim) * (1 - lit) + 0.85 * lit;
+          v[10] = 0.2 * k + 0.08 * rip;
           v[11] = 0;
           sheen.box();
           // A pale crest on the curtain: the wind's edge, drifting along the rim.
           v[1] = fy + tall + 0.006;
-          v[4] = 0.012;
+          v[4] = 0.016;
           v[6] = GALE[0];
           v[7] = GALE[1];
           v[8] = GALE[2];
-          v[9] = 0.35 + 0.25 * shim + 0.4 * k;
+          v[9] = 0.5 + 0.2 * shim + 0.4 * lit;
           sheen.box();
         }
       }

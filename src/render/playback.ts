@@ -20,13 +20,13 @@ import {
   RIME_LAND,
   STRIKE_LAND,
 } from '../fx/contact';
-import { HOUSE_BEAT, isHurl, PUSH_TILE, pushStep, shoveLean } from '../fx/durations';
+import { HOUSE_BEAT, hurlSteps, isHurl, PUSH_TILE, pushStep, shoveLean } from '../fx/durations';
 import { WRIGHT_PALETTE } from '../game/palette';
 import { DX, DY } from '../rules/geom';
 import type { AbilityId, Coord, GameEvent, GameState, Unit, UnitId } from '../rules/types';
 import { WRIGHT_NAME } from '../ui/words';
 import { HEX, lin3 } from './colors';
-import type { Floaters } from './floaters';
+import { type Floaters, POP_STAGGER } from './floaters';
 import { type HitSpec, hitStopMs, Impact, type ImpactColour, MAX_HOLD } from './impact';
 import type { BoardQuery } from './intents';
 import { intentTiles } from './intents';
@@ -160,7 +160,7 @@ export const JUICE_WORDS = {
   saved: 'SAVED!',
   bump: 'BUMP!',
   /** fx8: a frozen Drowned's ice broken by a blow (rules: +2 damage). */
-  shatter: 'SHATTER! +2',
+  shatter: 'ICE SHATTERS! +2',
   /** fx8: blown off the board or into a chasm (never SUNK!: it fell). */
   fell: 'FELL!',
   /** fx11 (kit11 hurl): a hurled Drowned slams into the storm wall, a rock, a house, a boss. */
@@ -279,6 +279,9 @@ interface Anim {
   lean: number;
   /** fx11: a hurl's flight step (fast, linear, tumbling). */
   hurl: boolean;
+  /** hurl12: which tile of its hurl this step is (0-based), and how many it flies in all. */
+  seg: number;
+  segs: number;
   done: boolean;
 }
 
@@ -506,6 +509,7 @@ export class Playback {
     tx: number,
     ty: number,
     ms = 0,
+    wall = false,
   ): number {
     if (this.npending >= MAX_PENDING) return 0;
     let i = this.npending++;
@@ -529,6 +533,7 @@ export class Playback {
     s.kind = kind;
     s.chained = chained;
     s.colour = colour ?? undefined;
+    s.wall = wall;
     if (this.hasSrc && (tx !== this.srcX || ty !== this.srcY)) {
       slot.dir.x = tx - this.srcX;
       slot.dir.y = ty - this.srcY;
@@ -615,6 +620,8 @@ export class Playback {
       by: 0,
       lean: 0,
       hurl: false,
+      seg: 0,
+      segs: 1,
       done: false,
     };
     this.anims.push(a);
@@ -729,13 +736,23 @@ export class Playback {
           // fx8: a hero's shove slides its first tile longer (fx/durations `pushStep`).
           const first = !this.stepped.has(u.id);
           this.stepped.add(u.id);
-          const dur = pushStep(e.cause, first);
+          const steps = hurlSteps(events, u.id);
+          const dur = pushStep(e.cause, first, steps);
           const a = this.add('step', this.slot(u.id), dur, u);
           a.ax = e.from.x;
           a.ay = e.from.y;
           a.bx = e.to.x;
           a.by = e.to.y;
           a.hurl = isHurl(e.cause);
+          if (a.hurl) {
+            let seg = 0;
+            for (const x of events) {
+              if (x === e) break;
+              if (x.type === 'push' && x.unit === u.id) seg++;
+            }
+            a.seg = seg;
+            a.segs = Math.max(1, steps);
+          }
           // fall9: a hero's shove braces first (the target leans into the wind, squats).
           a.lean = shoveLean(e.cause, first) / dur;
           // fall9: into a chasm it stops at the lip (the tile's near edge); the fall tips it over.
@@ -835,7 +852,7 @@ export class Playback {
           a.bx = e.at.x + DX[e.dir];
           a.by = e.at.y + DY[e.dir];
           at(a);
-          hold += this.slam(a, false, j);
+          hold += this.slam(a, false, j, true);
           break;
         }
         case 'damage': {
@@ -904,8 +921,10 @@ export class Playback {
             // the waist, under the number, so it has its own clear spot on time (a boss near the
             // top of the view clamps its number under the HUD, where a word over it would wait).
             // beat9: a kill says SHATTERED! as its death's word instead (one big word per blow).
+            // hurl12 (critic11 P2: SHATTER! +2 at the waist covered the heroes beside it): over
+            // the head, where the layer stacks it on the number (and clamps it under the HUD).
             if (e.mods.includes('shatter') && !kill)
-              j.pop('shatter', JUICE_WORDS.shatter, cx, cy, headOf(u) * 0.4, dt0 + 0.05);
+              j.pop('shatter', JUICE_WORDS.shatter, cx, cy, headOf(u) * 1.3, dt0 + 0.05);
           }
           break;
         }
@@ -1252,7 +1271,7 @@ export class Playback {
    * damage events read `bumpAt`); the board stops hard and kicks along the throw; the one big
    * word says what happened: CAROM! when it hit a unit, SLAMMED! otherwise. Returns the stop.
    */
-  private slam(a: Anim, carom: boolean, j: Pick<Floaters, 'pop'> | null): number {
+  private slam(a: Anim, carom: boolean, j: Pick<Floaters, 'pop'> | null, wall = false): number {
     const dx = a.bx - a.ax;
     const dy = a.by - a.ay;
     const t = a.start + HURL_CONTACT;
@@ -1261,7 +1280,13 @@ export class Playback {
     this.hasSrc = dx !== 0 || dy !== 0;
     this.bumpAt.set(a.ax + a.ay * 64, t);
     this.bumpAt.set(a.bx + a.by * 64, t);
-    const hold = this.impactAt(t, 0, null, 0, false, 'slam', null, false, a.ax, a.ay);
+    // hurl12: the storm wall is the strongest tier (impact `wall`): the stop and the kick.
+    const hold = this.impactAt(t, 0, null, 0, false, 'slam', null, false, a.ax, a.ay, 0, wall);
+    // hurl12 (critic11 P2: CAROM!'s -3s rose ~1 s after the hit): the big word took the stage
+    // at contact over both units' heads, so each number found no clear spot by its unit and waited
+    // out MAX_WAIT behind it. The numbers are the hit: they pop at contact (one stagger apart) and
+    // the word follows them, placed clear of them.
+    const after = POP_STAGGER + 0.02;
     if (carom || !this.slamKill)
       j?.pop(
         carom ? 'combo' : 'sunk',
@@ -1269,7 +1294,7 @@ export class Playback {
         (a.ax + a.bx) / 2,
         (a.ay + a.by) / 2,
         1.25,
-        t - this.clock,
+        t - this.clock + after,
       );
     return hold;
   }
@@ -1573,16 +1598,32 @@ export function tiltToward(u: UnitView, dx: number, dy: number, angle: number): 
 /** fx11: how far a hurled unit pitches into its flight, rad, and its spin per tile, rad. */
 const HURL_PITCH = 0.42;
 const HURL_SPIN = Math.PI;
+/** hurl12: a hurl spins at least this far over its whole flight, rad (a 1-tile throw spins). */
+const HURL_SPIN_MIN = Math.PI * 2;
+/** hurl12: the flight's arc, tiles high at its peak: a lob for a short hurl, flatter for long. */
+const HURL_ARC = 0.32;
+/** hurl12: the stretch it leaves the brace with (height scale), easing back as it flies. */
+const HURL_STRETCH = 0.2;
 
 /**
  * fx11 (kit11 hurl): one tile of a hurl's flight `f` (0..1) of the way through. The first step
  * braces like a shove (`lean`); then it flies at a constant speed, pitched into the throw and
- * spinning half a turn a tile, a little off the ground. The spin is folded into its facing at each
- * tile's end, so the next tile spins on without a jump.
+ * spinning, a little off the ground. The spin is folded into its facing at each tile's end, so
+ * the next tile spins on without a jump. hurl12: `seg` of `segs` places the tile in the whole
+ * flight: the unit rides one arc over all of it (higher for a short throw), leaves the brace
+ * stretched tall and spins at least a full turn, so even a 1-tile hurl reads as a throw.
  */
 export function hurlAt(
   u: UnitView,
-  a: { ax: number; ay: number; bx: number; by: number; lean: number },
+  a: {
+    ax: number;
+    ay: number;
+    bx: number;
+    by: number;
+    lean: number;
+    seg?: number;
+    segs?: number;
+  },
   f: number,
   reduced: boolean,
 ): void {
@@ -1603,9 +1644,12 @@ export function hurlAt(
   u.x = a.ax + dx * g;
   u.y = a.ay + dy * g;
   if (!reduced) {
-    u.squat = 1;
-    u.lift = 0.12;
-    u.spin = HURL_SPIN * g;
+    const segs = Math.max(1, a.segs ?? 1);
+    const G = Math.min(1, ((a.seg ?? 0) + g) / segs);
+    const arc = HURL_ARC / Math.sqrt(segs);
+    u.squat = 1 + HURL_STRETCH * (1 - G) * (1 - G);
+    u.lift = 0.12 + arc * Math.sin(G * Math.PI);
+    u.spin = Math.max(HURL_SPIN, HURL_SPIN_MIN / segs) * g;
     tiltToward(u, dx, dy, HURL_PITCH);
   }
   if (f >= 1) {
@@ -1616,6 +1660,7 @@ export function hurlAt(
     u.pitch = 0;
     u.tumble = 0;
     u.lift = 0;
+    u.squat = 1;
   }
 }
 
