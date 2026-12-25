@@ -110,6 +110,16 @@ for (const [width, height] of VIEWPORTS) {
       expect(cards, 'at least one card opened').toBeGreaterThan(0);
       await shot(page, `hud5/e2e-${width}x${height}-inspect-with-commands`);
 
+      // length12's spread start puts a Drowned in Bolt's reach, and a tap on a marked target aims
+      // Bolt at it (clarity12). Step back to Wren alone (Cancel: target, then ability) first.
+      for (let i = 0; i < 3; i++) {
+        const s = await selection(page);
+        if (!s.armed && !s.ability) break;
+        await page.locator('.sw-abil__cancel').tap();
+        await idle(page);
+      }
+      expect(await selection(page)).toMatchObject({ unit: 'wren', ability: null, armed: null });
+
       // taps2: a move commits on one tap, so nothing waits for Confirm and the controls stay clear.
       const move = (await page.evaluate(() =>
         (window as unknown as Win).__sw
