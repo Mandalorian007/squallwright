@@ -9,10 +9,16 @@ import { createRules } from '../../rules';
 import { risenOpening } from '../../rules/testing';
 import type { Action, GameState } from '../../rules/types';
 import { doomedHeroes, type HintPlan, hintPlan } from '../controller/assist';
+import oldNeedles from './daily7-needles.json';
 import { addDays } from './date';
 import { dailySetup } from './setup';
 
-const content = loadContent();
+// stars18: Needles' houses and openings moved off the spawn edge; Daily #7 keeps the old board.
+const live = loadContent();
+const content = {
+  ...live,
+  maps: { ...live.maps, needles: { ...live.maps.needles, ...oldNeedles } },
+} as typeof live;
 const rules = createRules(content);
 
 const daily = (date: string): GameState =>

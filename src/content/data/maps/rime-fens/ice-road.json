@@ -5,12 +5,12 @@
   "kind": "battle",
   "rows": [
     "gggggggg",
-    "ghggggrg",
+    "ggggggrg",
     "riiiiiic",
     "gggggggg",
-    "gggrgghg",
+    "gggrgggg",
     "ciiiiiir",
-    "ggghgggg",
+    "ghghghgg",
     "gggggggg"
   ],
   "deploy": [
@@ -45,6 +45,14 @@
       "y": 0
     },
     {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
       "x": 6,
       "y": 0
     },
@@ -54,19 +62,11 @@
     },
     {
       "x": 7,
-      "y": 3
+      "y": 1
     },
     {
-      "x": 7,
-      "y": 6
-    },
-    {
-      "x": 3,
-      "y": 7
-    },
-    {
-      "x": 7,
-      "y": 7
+      "x": 0,
+      "y": 1
     }
   ],
   "units": [
@@ -77,21 +77,21 @@
     },
     {
       "def": "beetle",
-      "x": 5,
-      "y": 7
+      "x": 0,
+      "y": 0
     },
     {
       "def": "beetle",
       "x": 7,
-      "y": 7
+      "y": 1
     },
     {
       "def": "beetle",
-      "x": 0,
-      "y": 0
+      "x": 2,
+      "y": 1
     }
   ],
-  "spawnSchedule": [0, 1, 2, 0],
+  "spawnSchedule": [0, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "The fen roads froze into lanes of black ice. Push a Drowned along one and it skates to the end.",
   "teaches": "Two ice lanes, each with a rock at one end and the cliff at the other. A push along a lane carries a Drowned the whole way: a bump or a fall from one tile of push."

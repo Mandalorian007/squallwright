@@ -137,6 +137,10 @@ Boss maps are unchanged. This replaces R-0.14's `[1, 1, 1, 0]` schedule and R-12
 two waves on turns 2 and 3 and the same four fighting turns. The Millrace tutorial stays at 4 turns
 (`[0, 0, 0]`: Wren alone against two beetles, no waves, three fighting turns; its roster is the
 tutorial lane's). `validate.ts` takes 4 or 5 (`BATTLE_TURNS`).
+**Amended by stars18:** four Gale Cliffs maps (Windbreak, Needles, The Light, The Stair) run a
+single wave on turn 2 (`[0, 1, 0, 0]`), and the other Gale Cliffs and Rime Fens regulars run
+`[0, 1, 1, 0]`. Their houses moved away from the spawn edge and opening marks, so turn 2 is no
+longer a guaranteed house hit. No goal or star rule changed.
 
 **R-0.16 Stars and Easy** (battles13, D-035; `src/rules/goals.ts`). A won battle earns 1 star plus
 1 per goal met. Regular: no house hit; win by turn N (the map's `starTurn`, else `turnLimit − 1`,
