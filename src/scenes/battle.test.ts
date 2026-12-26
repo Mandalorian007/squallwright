@@ -155,7 +155,9 @@ describe('battle-model: taps', () => {
     expect(reachWhy(s, 'wren', 'bolt', at(6, 0), r)).toBe('out of range (4)');
     expect(reachWhy(s, 'wren', 'draft', at(1, 0), { min: 2, max: 3 })).toBe('too close (2 to 3)');
     expect(reachWhy(s, 'wren', 'bolt', at(2, 0), r)).toBe('blocked');
-    expect(reachWhy(s, 'wren', 'rime', at(1, 0), { min: 1, max: 1 })).toBe('no Drowned there');
+    expect(reachWhy(s, 'wren', 'rime', at(1, 0), { min: 1, max: 1 })).toBe(
+      'nothing to freeze there',
+    );
     expect(reachWhy(s, 'wren', 'gust', at(1, 0), { min: 1, max: 1 })).toBe('nothing to hurl there');
   });
 
@@ -176,26 +178,26 @@ describe('battle-model: taps', () => {
     b.tiles[(y0 - 1) * b.width + x]!.kind = 'water';
     const r = { min: 1, max: 4 };
     const at = [{ x, y: y0 - 2 }];
-    // kit11: water and heroes don't stop the lance (it only takes a Drowned) ...
+    // Water doesn't stop Rime ...
     expect(reachWhy(g, 'wren', 'rime', at, r)).not.toMatch(/in the way/);
     b.tiles[(y0 - 1) * b.width + x]!.kind = 'ground';
     const osric = b.units.find((u) => u.id === 'osric')!;
     osric.x = x;
     osric.y = y0 - 1;
-    expect(reachWhy(g, 'wren', 'rime', at, r)).not.toMatch(/in the way/);
-    // ... but a hero does stop the hurl and the pull, which take the first unit.
+    // ... but a hero does (kit17, rime17: Rime, the hurl and the pull take the first unit).
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('Osric is first in line');
     expect(reachWhy(g, 'wren', 'draft', at, { min: 2, max: 4 })).toBe(
       'Osric in the way takes the pull first',
     );
     expect(reachWhy(g, 'wren', 'gust', at, { min: 1, max: 3 })).toBe(
       'Osric in the way takes the gust first',
     );
-    // A nearer Drowned takes the lance.
+    // A nearer Drowned is frozen first.
     const other = b.units.find((u) => u.side === 'drowned' && u.size === 1 && u !== foe)!;
     osric.x = -9;
     other.x = x;
     other.y = y0 - 1;
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toMatch(/in the way takes the lance first$/);
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toMatch(/is first in line$/);
   });
 
   it('every action a tap yields is in legal()', () => {
@@ -406,6 +408,11 @@ describe('battle-model: the command flow (input2)', () => {
     const both = 'Wren: tap a lit tile to move, or the marked Drowned to Bolt it.';
     expect(helpLine({ ...base, hint: both, cue: task, marked: true }).text).toBe(both);
     expect(helpLine({ ...base, hint: both, cue: note, marked: true }).text).toBe(note.text);
+    // rime17: Bolt picked (before a target is tapped), the move cue yields to the aim line.
+    const aim = 'Wren’s Bolt: tap a lit target in a straight line.';
+    const bolt: Selection = { unit: 'wren', ability: 'bolt', armed: null };
+    expect(helpLine({ ...base, hint: aim, cue: task, sel: bolt }).text).toBe(aim);
+    expect(helpLine({ ...base, hint: aim, cue: task, sel: bolt }).text).not.toMatch(/to move/);
     // "End the turn" yields while a wright with something left is in hand.
     const end = { id: 'endTurn', text: 'End the turn.', dismiss: 'onAction' as const };
     expect(helpLine({ ...base, cue: end }).text).toBe(base.hint);

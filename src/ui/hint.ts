@@ -99,7 +99,7 @@ export interface HintFocus {
 const VERB: Record<string, string> = {
   bolt: 'zap',
   gust: 'hurl',
-  rime: 'shatter',
+  rime: 'freeze',
   draft: 'pull',
 };
 
