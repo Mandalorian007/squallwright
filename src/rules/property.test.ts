@@ -1,9 +1,11 @@
-// Property tests: 500 seeded random-walk battles over legalActions. No action throws, HP is never
-// negative, units never overlap, the glass stays in 0..7, and every battle ends.
+// Property tests: seeded random-walk battles over legalActions (120, or 500 under DEEP=1). No
+// action throws, HP is never negative, units never overlap, the glass stays in 0..7, and every
+// battle ends.
 
 import { describe, expect, it } from 'vitest';
 import { footprint } from './state';
 import { TEST_CONTENT } from './test/content';
+import { depth } from './test/depth';
 import { ALL_UPGRADES, walkBattle } from './test/walk';
 import type { BattleState } from './types';
 
@@ -25,10 +27,11 @@ function invariants(b: BattleState) {
 }
 
 describe('random walks', () => {
-  it('500 battles: no throw, invariants hold after every action, every battle ends', () => {
+  const battles = depth(120, 500);
+  it(`${battles} battles: no throw, invariants hold after every action, all end`, () => {
     const maps = Object.values(TEST_CONTENT.maps);
     const outcomes: Record<string, number> = {};
-    for (let i = 0; i < 500; i++) {
+    for (let i = 0; i < battles; i++) {
       const map = maps[i % maps.length]!;
       const end = walkBattle(`prop/${i}`, map, {
         upgrades: i % 3 === 0 ? ALL_UPGRADES : [],
@@ -45,5 +48,5 @@ describe('random walks', () => {
     // almost always; the win paths are covered in rules.test.ts.)
     const kinds = new Set(Object.keys(outcomes).map((k) => k.split(':')[0]));
     expect([...kinds].sort()).toEqual(['battle', 'boss', 'final']);
-  });
+  }, 300_000);
 });

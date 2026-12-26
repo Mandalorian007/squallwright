@@ -13,7 +13,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, cameraStill, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -46,21 +46,7 @@ async function openBattle(page: Page, query: string): Promise<void> {
 
 /** Where a tile is on screen once the camera has stopped moving. */
 async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
-  let last = { x: Number.NaN, y: Number.NaN };
-  let still = 0;
-  for (let i = 0; i < 60; i++) {
-    const p = await page.evaluate(
-      ([tx, ty]) => (window as unknown as Win).__sw.battle!.screenOf(tx!, ty!),
-      [x, y],
-    );
-    still = Math.abs(p.x - last.x) < 0.25 && Math.abs(p.y - last.y) < 0.25 ? still + 1 : 0;
-    if (still >= 2) return p;
-    last = p;
-    // Real frames between samples, so a render loop stalled under load is not "still".
-    await frames(page);
-    await page.waitForTimeout(40);
-  }
-  return last;
+  return cameraStill(page, { tile: [x, y] });
 }
 
 async function tapTile(page: Page, x: number, y: number): Promise<void> {

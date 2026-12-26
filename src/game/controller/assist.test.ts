@@ -5,6 +5,10 @@ import { loadContent, setupForMap } from '../../content';
 import { createRules, GLASS_MAX } from '../../rules';
 import type { Action, GameEvent, GameState } from '../../rules/types';
 import { hintPlan, housesAtRisk } from './assist';
+import { steadyClock } from './test/steady-clock';
+
+// The Hint's time box would close early on a loaded machine: the full search, every time.
+steadyClock();
 
 const content = loadContent();
 const rules = createRules(content);

@@ -13,6 +13,7 @@ import { createRules } from './index';
 import { createRng, nextInt } from './rng';
 import { footprint } from './state';
 import { replay, visible } from './test/applier';
+import { depth } from './test/depth';
 import type { Action, BattleState, GameEvent, GameState, UpgradeId } from './types';
 
 const content = loadContent();
@@ -256,11 +257,13 @@ function walk(
 
 describe('review: the boss maps keep their promises under random play', () => {
   const BOSS_MAPS = ['mill-dam', 'blowhole', 'still-pool', 'the-eye'];
+  // 20 seeds cover every upgrade set (i % 3) and end bias (i % 5); DEEP=1 plays 60.
+  const seeds = depth(20, 60);
   for (const id of BOSS_MAPS) {
-    it(`${id}: 60 seeds`, () => {
+    it(`${id}: ${seeds} seeds`, () => {
       let ended = 0;
       let turns = 0;
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < seeds; i++) {
         const res = walk(id, `r${i}`, {
           upgrades: i % 3 === 0 ? ALL : i % 3 === 1 ? [] : [ALL[i % 6]!, ALL[(i + 3) % 6]!],
           cap: 500,
@@ -269,9 +272,10 @@ describe('review: the boss maps keep their promises under random play', () => {
         if (res.phase === 'won' || res.phase === 'lost') ended++;
         turns += res.turns;
       }
-      expect(ended).toBeGreaterThan(40);
-      expect(turns).toBeGreaterThan(200);
-    });
+      // Two seeds in three end, averaging over 3 turns a seed (40 and 200 of 60).
+      expect(ended).toBeGreaterThan((seeds * 2) / 3);
+      expect(turns).toBeGreaterThan((seeds * 10) / 3);
+    }, 300_000);
   }
 
   it('every other map: 6 seeds each', () => {
@@ -281,5 +285,5 @@ describe('review: the boss maps keep their promises under random play', () => {
         walk(id, `m${i}`, { upgrades: i % 2 ? ALL : [], cap: 300, endBias: 3 });
       }
     }
-  });
+  }, 300_000);
 });

@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.rules.json",
     "test": "vitest run --passWithNoTests",
+    "test:deep": "DEEP=1 vitest run --passWithNoTests",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "lint": "biome check .",
@@ -23,6 +24,7 @@
     "smoke:live": "node scripts/smoke-live.mjs",
     "e2e:lock": "node scripts/e2e-lock.mjs status",
     "gate": "node scripts/gate.mjs",
+    "gate:quick": "node scripts/gate-quick.mjs",
     "balance": "node scripts/balance.ts",
     "perf": "playwright test -c tests/perf/playwright.config.ts",
     "soak:run": "node scripts/soak-run.ts"
