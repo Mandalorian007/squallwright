@@ -670,6 +670,22 @@ export class Overlays {
     return u !== null && u.lift >= -0.1 && u.alpha >= 0.05;
   }
 
+  /**
+   * integrate17: the dig-water check counts a stuck or sunk unit (lifted below the floor) as
+   * standing, so its tile gets the unit's marks, not a pool as well (mill-dam).
+   */
+  private occupied(x: number, y: number): boolean {
+    const u = this.model.unitAt(x, y);
+    return u !== null && u.alpha >= 0.05;
+  }
+
+  private spawnOn(x: number, y: number): boolean {
+    const s = this.model.spawns;
+    for (let i = 0; i < s.length; i++)
+      if (!s[i]!.hidden && s[i]!.x === x && s[i]!.y === y) return true;
+    return false;
+  }
+
   private isCrowded(x: number, y: number): boolean {
     const t = this.sel?.crowded;
     if (!t) return false;
@@ -1464,13 +1480,13 @@ export class Overlays {
     }
     // marks17b (two marks a tile): an empty tile a dig floods shows its water and the
     // attacker's line; no one stands there to hurt, so the hit marks under them say nothing more.
-    if (flags & DIG && !house && !this.standing(x, y)) return;
+    if (flags & DIG && !house && !this.occupied(x, y)) return;
     // A flood only soaks: ground turns to water (drawn by waterTile), a unit takes nothing.
     const soak = (flags & SOAK) !== 0 && !house;
     // hero10: under a standing unit the wash and hatch step back; the dashed frame and the ring
     // (drawn round the unit's plate) still say "hit here", and the unit reads on top.
     const dim = d.dim;
-    if (!house && this.standing(x, y)) d.dim = dim * UNDER_UNIT;
+    if (!house && this.occupied(x, y)) d.dim = dim * UNDER_UNIT;
     if (!house && !(flags & DIG)) {
       this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
     }
@@ -1493,7 +1509,7 @@ export class Overlays {
     }
     // marks17 (two marks a tile): a unit under the hit already wears the attacker's line and its
     // plate's red-rimmed pips; its tile's frame steps back to a hairline and loses its ring.
-    const under = this.standing(x, y);
+    const under = this.occupied(x, y);
     if (under) d.dim = dim * UNDER_FRAME;
     this.flat(
       d,
@@ -1651,7 +1667,7 @@ export class Overlays {
     }
     // marks17b (two marks a tile): a dig's water under a standing unit gives way; the unit's
     // plate and the threat say what happens to it, the pool is drawn on open ground.
-    const pool = !this.standing(x, y);
+    const pool = !this.occupied(x, y);
     if (flags & DIG && pool && !this.diff.cleared(x, y)) this.waterTile(d, x, y, this.sinkTime);
     this.hitTile(d, x, y, this.sinkPulse, flags);
     // D-032: threat by shape and number. Hatched (in hitTile) and a diamond with the damage.
@@ -1755,6 +1771,9 @@ export class Overlays {
         // often its line); the move wash there steps back to a whisper, still tappable, so the
         // red reads as "you can go here, but it gets hit".
         if (this.threatened(p.x, p.y)) d.dim = Math.min(d.dim, AIM_HIDE);
+        // integrate17 (two marks a tile): a spawn tile wears its ripple and its words; the move
+        // wash there is a whisper too (sluice 7,6).
+        else if (this.spawnOn(p.x, p.y)) d.dim = Math.min(d.dim, AIM_HIDE);
         // A tile that would hide one wright behind another (polish1): a hairline, no wash, so it
         // reads as "possible, not advised" beside the lit tiles.
         if (this.isCrowded(p.x, p.y)) {

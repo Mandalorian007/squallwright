@@ -971,7 +971,7 @@ Millrace stays 4 turns, `[0, 0, 0]`.
 Both play **Rain only** (map `deck`, rain ×6: Millrace's weather, so not new) and **beetles only**
 (map `enemyPool`). **Sluice** has one practice beetle (R-10.1c) on the ice at (4,4) and two opening
 beetles, waves `[0, 0, 1, 0]`. **Reedbeds** has two practice beetles in a line at (2,4) and (2,3)
-(a Rime lance north from (2,5) or (2,6) shatters the first and freezes the second) and one opening
+(a Rime lance north from (2,5) or (2,6) hits the first for 2 and freezes it, R-0.5 kit17; with Glacier the second freezes too) and one opening
 beetle, waves `[0, 1, 1, 0]`; its spitter is gone. The Dredger's map deck (**mill-dam**) is Rain 4
 and Gust 2, so Wind is the only new thing beside the boss; Frost and the spitter first come in the
 second region (or later Reedwater battles outside the tutorial order). One weather intro card a

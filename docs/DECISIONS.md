@@ -527,3 +527,42 @@ The rollout has three gates:
 - **Whole edge tiles:** `KEEP_HALF` is back to **1**: every occupied tile (unit, house, mark, strike) on a cropped side tip is kept whole on screen, `KEEP_PX` in. An empty tip still runs off (D-031's crop).
 - **D-030c relaxed:** a pick's lit tiles (moves and targets) join the kept span, so each one is whole on screen. When that needs it, the board **eases out** a little and holds there until the turn ends; the next turn starts from the battle's own span. In practice that is once per turn: the span only grows within a turn (`src/render/index.ts` `follow`, `selLo`/`selHi`), so a later pick eases out again only if it reaches further still. It **never eases in** on a pick, and **nothing moves between arming an ability and confirming it**, so a target never slides under the finger. A pick that reaches no further moves nothing.
 - **Labels and chevrons:** a spawn label shrinks rather than sliding off its ripple near the screen's sides (10 px margin); an attack chevron aimed up-screen starts a little further from its attacker so it doesn't sit on the attacker's model.
+
+## D-046 · Every prompt is true (2026-12-26; guide17, refines D-041)
+- **Why:** panel 16 caught guide lines that pointed at moves that hit our own house or did nothing.
+- **Rule:** every guide line (Hint, tutorial cue, help line) points at a good action: it never hits one of our houses, and it hurts a Drowned or saves a house. A tutorial cue waits until its hero has such an action and is dropped unseen once that chance is gone.
+- **Words:** the hero comes first in a line, the threat is "red marks", and a prompt is 10 words or fewer.
+
+## D-047 · One new idea per tutorial battle (2026-12-26; pace17, R-10.1c; refines D-041, D-043)
+- **Rule:** each tutorial battle adds one idea. Sluice and Reedbeds play Rain and beetles only (nothing new beside the new hero), and each has a still **practice Drowned** on the calm turn for the new hero's trick (R-10.1c: placed at the start, no intent on the calm turn, an ordinary Drowned after). Wind comes first at the Dredger; Frost and the spitter come in region 2.
+- **One weather intro card a battle:** a weather card arriving mid-fight gets its line the turn it comes.
+
+## D-048 · Distinct kits: Rime freezes, Bolt shocks (2026-12-26; kit17, R-0.4, R-0.5, R-12.w; amends D-033, D-038)
+- **Why:** the ITB critic found Hesper a weaker Bolt (3/10) and Wren free of trade-offs.
+- **Rime** freezes the first unit 1–4 ahead. A Drowned takes 2 and stays frozen (it skips its attack; the next hit shatters it for +2). A hero is frozen and shielded (takes 0 this turn) but their turn ends. The Anchor is the only boss Rime can target. Glacier freezes the next unit behind for 1.
+- **Bolt** shocks every other hero it reaches, direct or by chain, for 1; Wren is exempt. Rime on an ally or Gust out of the water is the counter.
+- **Dredger:** any Bolt that reaches it, direct or through water, jams it.
+- **Boss HP:** Dredger 16, Anchor 22, each singer 7 (`units.json`).
+
+## D-049 · A fixed battle frame (2026-12-26; camera17, D-030d; amends D-031, D-045)
+- **Why:** panel 16 found the board sliding under the finger on picks and playback.
+- **D-030d:** the battle camera never pans or zooms on a pick, a move, playback or a new turn. Portrait fits the whole board to the screen width; D-031's crop and D-045's ease-out are retired.
+- **Taps:** a tap during your own action's playback is held and applied when it ends, never eaten. A target tile with no unit never fades the units around it.
+
+## D-050 · A 2-row top bar and one weather widget (2026-12-26; hud17; refines D-037)
+- **Top bar:** two upright rows; sound moves into the pause menu. One weather widget shows now and next.
+- **Chips:** a peek chip sits beside its target, one per target, never on the acting hero.
+- **Boss card:** 3 lines and a More link. A big-HP plate (a boss) shows a number and a bar, not pips.
+
+## D-051 · Two marks a tile, one threat colour (2026-12-26; marks17, marks17b; refines D-040)
+- **Budget:** at most 2 marks per tile (`scripts/mark-count.mjs` counts them). A tile already wearing a threat or a spawn ripple steps other marks back to a whisper.
+- **Threat:** one crimson family: fill `#e8323c`, edge `#a3151f`, and `#ff4a57` for signal text. No orange threats.
+- **Marks:** a Bolt chain is drawn as one path in the hero's colour; spawn tags never sit over houses; Rime's beads are Hesper blue.
+
+## D-052 · Boss meet scenes and short story lines (2026-12-26; story17; refines D-036, D-042)
+- **Story stage:** busts in the model colours on code-drawn backdrops (no image assets). Each region boss has a meet scene before its fight.
+- **Words:** a story line is 14 words or fewer. Barks fire on kill, triple, saved and allyHurt.
+
+## D-053 · Fairer later regions (2026-12-26; stars18; amends R-0.15)
+- **Why:** strong players got 3 stars in region 2 only ~7% of the time; turn 2 always hit a house.
+- **Rule:** regions 2–3 houses move off the spawn edges and away from opening marks; four Gale Cliffs maps run one wave (`[0, 1, 0, 0]`), the other region 2–3 regulars `[0, 1, 1, 0]`. The star rule and the bot are unchanged (strong 3-star: region 2 ~60%, region 3 ~72%).

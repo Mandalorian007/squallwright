@@ -515,7 +515,8 @@ for (const [w, h] of [
       // Wren has acted. The line comes from the same state as the checkmarks (hint2, critic #9):
       // it names only the two still free; one card is pointed at.
       await expect(card(page, 'Wren')).toHaveAttribute('data-state', 'done');
-      await expect(helpLine(page)).toContainText('both can still act');
+      // guide17: the line names only the heroes with a move that helps (one or both).
+      await expect(helpLine(page)).toContainText(/both can still act|still free to act/);
       await expect(page.locator('.sw-wcard[data-next]')).toHaveCount(1);
       await shot(page, `input3/${w}x${h}-06-next-wright`);
 

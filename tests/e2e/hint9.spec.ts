@@ -102,7 +102,8 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
     // Osric and Hesper step aside, out of reach of a rescue (else the Hint points at Osric's
     // Gust, which would save her), as the old turn spent them.
     await act(page, { type: 'move', unit: 'osric', x: 0, y: 3 });
-    await act(page, { type: 'move', unit: 'hesper', x: 2, y: 5 });
+    // integrate17: stars18 moved Needles' deploy tiles; Hesper starts far east now.
+    await act(page, { type: 'move', unit: 'hesper', x: 7, y: 7 });
     await closeIntro(page);
     expect(await phase(page)).toBe('player');
 
