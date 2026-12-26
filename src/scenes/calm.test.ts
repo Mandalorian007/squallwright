@@ -4,13 +4,13 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import { chooseBotAction, suggestAction } from '../game/controller/bot';
-import { flowHint, type Selection } from '../scenes/battle-model';
+import { easyStart } from '../rules/goals';
+import { createRules, isCalmTurn } from '../rules/index';
+import { createRng } from '../rules/rng';
+import { defOf } from '../rules/state';
+import type { GameEvent, GameState, MapId } from '../rules/types';
 import { wordCount } from '../ui/hint';
-import { easyStart } from './goals';
-import { createRules, isCalmTurn } from './index';
-import { createRng } from './rng';
-import { defOf } from './state';
-import type { GameEvent, GameState, MapId } from './types';
+import { flowHint, type Selection } from './battle-model';
 
 const content = loadContent();
 const rules = createRules(content);

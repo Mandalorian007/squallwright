@@ -935,7 +935,7 @@ Only the order changes; the list keeps its length and its boss (`scenes/flow.ts:
 `tutorialRunBattle`). An old save whose Reedwater list is shorter gets unused pool maps before its
 boss; a run already on the boss stays on it (`game/save-migration-casual.ts`).
 
-**R-14.1a The tutorial party** (roster16). The first-timer's tutorial run (`flow.ts:tutorialRunBattle`,
+**R-14.1a (continued) The tutorial party** (roster16, D-043). The first-timer's tutorial run (`flow.ts:tutorialRunBattle`,
 always Reedwater: Millrace, Sluice, Reedbeds) opens with **Wren alone** (`RunState.party =
 ['wren']`). Each `continue` to the region's next battle adds the next missing hero (`run.ts:growParty`):
 **Osric joins for battle 2** (Sluice, teaches the Gust throw) and **Hesper for battle 3** (Reedbeds,
