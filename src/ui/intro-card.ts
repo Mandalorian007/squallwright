@@ -93,7 +93,7 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
   },
   shellback: {
     name: 'Shellback',
-    line: 'Tough, and too heavy to push. Rime shatters it in one go.',
+    line: "Tough, and too heavy to push. Hesper's Rime shatters it.",
     boss: false,
   },
   siphon: {
@@ -103,27 +103,27 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
   },
   tidecaller: {
     name: 'Tidecaller',
-    line: 'It floods tiles. The new water helps your Bolt.',
+    line: "It floods tiles. The new water helps Wren's Bolt.",
     boss: false,
   },
   dredger: {
     name: 'The Dredger',
-    line: 'Bolt the water beside it. The shock jams it: no dig.',
+    line: 'Wren: zap the water beside it. The shock stops its dig.',
     boss: true,
   },
   anchor: {
     name: 'The Anchor',
-    line: 'Rime it to freeze its chain. It skips its yank.',
+    line: "Hesper's Rime freezes its chain. It skips its yank.",
     boss: true,
   },
   singer: {
     name: 'The Choir',
-    line: 'They share one pool. Bolt the pool to zap all three.',
+    line: 'They share one pool. Wren can zap the pool to hit all three.',
     boss: true,
   },
   maelstrom: {
     name: 'The Maelstrom',
-    line: 'It sits in the river. Bolt the water to zap it.',
+    line: 'It sits in the river. Wren can zap the water to reach it.',
     boss: true,
   },
   engine: {

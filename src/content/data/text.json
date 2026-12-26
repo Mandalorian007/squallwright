@@ -4,7 +4,7 @@
       "fullName": "Wren Tallow",
       "title": "Stormcaller",
       "lore": "The guild's last lightning-hand. Her copper rod was pulled from the Engine itself.",
-      "tip": "Bolt zaps in a straight line. Hit water to zap everyone in it. Other heroes in the water take 1."
+      "tip": "Wren's Bolt zaps in a straight line. Hit water to zap everyone in it. Other heroes in the water take 1."
     },
     "osric": {
       "fullName": "Osric Vane",
@@ -46,13 +46,13 @@
       "fullName": "Tidecaller",
       "title": "Drowned",
       "lore": "Sings water up out of dry ground.",
-      "tip": "Its floods hit houses, but the new water helps your Bolt."
+      "tip": "Its floods hit houses, but the new water helps Wren's Bolt."
     },
     "maelstrom": {
       "fullName": "The Maelstrom",
       "title": "The Engine's eye",
       "lore": "It turns on the bay floor and pulls in whatever comes close.",
-      "tip": "It sits in the river. Bolt the water to zap it."
+      "tip": "It sits in the river. Wren can zap the water to reach it."
     },
     "engine": {
       "fullName": "The Engine",
@@ -64,7 +64,7 @@
       "fullName": "The Dredger",
       "title": "Reedwater's boss",
       "lore": "A mill wheel the Drowned taught to dig.",
-      "tip": "Any Bolt that reaches it jams it: it skips its dig this turn."
+      "tip": "Any Bolt from Wren that reaches it jams it: it skips its dig this turn."
     },
     "anchor": {
       "fullName": "The Anchor",
@@ -76,14 +76,14 @@
       "fullName": "Choir singer",
       "title": "Rime Fens' boss",
       "lore": "Three voices in the still pool, flood and frost by turns.",
-      "tip": "They share one pool. Bolt the pool to zap all three."
+      "tip": "They share one pool. Wren can zap the pool to hit all three."
     }
   },
   "weather": {
     "rain": {
       "name": "Rain",
       "text": "Rain soaks the blue puddle tiles. Wet ground carries lightning.",
-      "tip": "Bolt a soggy crowd."
+      "tip": "Wren: zap a soggy crowd."
     },
     "gust": {
       "name": "Wind",
@@ -103,7 +103,7 @@
   },
   "regions": {
     "reedwater": {
-      "intro": "Rivers, reeds and sleepy mill towns. It rains a lot here, and wet ground carries your Bolt.",
+      "intro": "Rivers, reeds and sleepy mill towns. It rains a lot here, and wet ground carries Wren's Bolt.",
       "boss": "The Dredger at the mill dam",
       "at": {
         "x": 22,
@@ -224,15 +224,15 @@
     ]
   },
   "tutorial": {
-    "intents": "Red arrows show where the Drowned bite next.",
+    "intents": "Red marks show where the Drowned hit next.",
     "selectWright": "Tap Wren, your lightning hero.",
     "move": "Tap a lit tile to move {hero}; Undo reverses it.",
     "ability": "Tap a lit target, then Confirm.",
     "endTurn": "Tap End turn when done, or Hint if stuck.",
     "throwPick": "Tap Osric to throw a Drowned with Gust.",
-    "throwAim": "Gust: tap a marked Drowned to hurl, then Confirm.",
-    "lancePick": "Tap Hesper to freeze a line with Rime.",
-    "lanceAim": "Rime: tap a marked Drowned to shatter, then Confirm."
+    "throwAim": "Osric's Gust: tap a marked Drowned, then Confirm.",
+    "lancePick": "Tap Hesper to shatter a Drowned with Rime.",
+    "lanceAim": "Hesper's Rime: tap a marked Drowned, then Confirm."
   },
   "howto": {
     "title": "How to play",
@@ -243,7 +243,7 @@
       },
       {
         "title": "See every attack",
-        "text": "Red arrows show where each Drowned strikes next."
+        "text": "Red marks show where each Drowned strikes next."
       },
       {
         "title": "Move and act",
@@ -303,7 +303,7 @@
     "tags": {
       "conducts": {
         "label": "Carries lightning",
-        "tip": "In water, your Bolt runs through it. Zap the water to reach it."
+        "tip": "In water, Wren's Bolt runs through it. Zap the water to reach it."
       },
       "chain": {
         "label": "Chain",

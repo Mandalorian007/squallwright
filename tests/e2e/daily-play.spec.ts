@@ -126,7 +126,7 @@ test.describe('the title (844×390)', () => {
       () => (window as unknown as { __sw: { battle?: unknown } }).__sw.battle != null,
     );
     await pastCalm(page);
-    await expect(page.locator('.sw-read[data-help] .sw-read__body')).toHaveText(/^Red arrows/);
+    await expect(page.locator('.sw-read[data-help] .sw-read__body')).toHaveText(/^Red marks/);
     await page.evaluate(() =>
       (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),
     );

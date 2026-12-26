@@ -420,14 +420,6 @@ export function nearestTarget(
   return best;
 }
 
-/** The words for an ability's straight-line rule, for the aim line (refine2 #2). */
-const AIM_VERB: Record<string, string> = {
-  bolt: 'zaps',
-  gust: 'hurls',
-  rime: 'shatters',
-  draft: 'pulls',
-};
-
 /**
  * The aim line: the ability's one name, its verb and its straight-line reach, then what to tap
  * ("Bolt zaps in a straight line, 1-4 tiles. Tap a lit tile."). Taught every time an ability is
@@ -435,20 +427,20 @@ const AIM_VERB: Record<string, string> = {
  */
 export function aimLine(
   name: string,
-  ability: AbilityId,
+  _ability: AbilityId,
   range: AbilityRange | null,
   who: string,
   tap: string,
   foesOnly = false,
 ): string {
-  const verb = AIM_VERB[ability] ?? 'reaches';
-  // flow15: at most 10 words, present tense, naming only what is on screen.
+  // flow15: at most 10 words, present tense, naming only what is on screen. guide17: the hero's
+  // name leads and the ability's second ("Bolt" alone read as a fourth hero).
   const reach = !range
-    ? 'in a line'
+    ? 'in a straight line'
     : range.max <= 1
-      ? `a tile next to ${who}`
-      : `${range.min === range.max ? range.min : `${range.min}-${range.max}`} tiles in a line`;
-  return `${name} ${verb} ${reach}. ${tap} ${foesOnly ? 'a marked Drowned' : 'a lit tile'}.`;
+      ? 'next tile only'
+      : `${range.min === range.max ? range.min : `${range.min}-${range.max}`} tiles straight`;
+  return `${who}'s ${name}: ${reach}. ${tap} ${foesOnly ? 'a marked Drowned' : 'a lit tile'}.`;
 }
 
 /**
@@ -701,6 +693,30 @@ export function canStillAct(legal: readonly Action[], state?: GameState): UnitId
 }
 
 /**
+ * guide17: what the scene knows about each hero that the legal list alone can't say, so the
+ * command line only ever points at a move that helps (scenes/guide-truth).
+ */
+export interface FlowTruth {
+  /** The hero can do some good this turn, from here or after a move (`canHelp`). */
+  helps?: (unit: UnitId) => boolean;
+  /** The hero can do some good from where it stands (`helpsFromHere`). */
+  helpsHere?: (unit: UnitId) => boolean;
+  /** Heroes the end of the turn would hurt now (the end-turn forecast), with the damage. */
+  hurt?: readonly { unit: UnitId; damage: number }[];
+}
+
+/** "Wren takes 1 if you tap Ready.": the forecast's price, in place of "All set". */
+function hurtLine(
+  hurt: FlowTruth['hurt'],
+  wrightOf: (unit: UnitId) => string,
+  button: string,
+): string | null {
+  const h = hurt?.find((x) => x.damage > 0);
+  if (!h) return null;
+  return `${wrightOf(h.unit)} takes ${h.damage} if you tap ${button}.`;
+}
+
+/**
  * The command line: what the next tap does, in plain words, for the selection as it stands
  * (input2; critic2 C3: nothing said a wright can act without moving). null: not the player's go.
  * The scene shows it when no tutorial cue is up; the wording is the words lane's to change.
@@ -713,35 +729,57 @@ export function flowHint(
   nameOf: (ability: AbilityId) => string,
   wrightOf: (unit: UnitId) => string = titleCase,
   rangeOf?: (ability: AbilityId) => AbilityRange | null,
+  truth: FlowTruth = {},
 ): string | null {
   if (state.battle?.phase !== 'player') return null;
   const tap = device === 'mouse' ? 'Click' : 'Tap';
   const ready = canStillAct(legal, state);
+  const foes = state.battle.units.some((u) => u.side === 'drowned' && u.hp > 0);
+  // guide17: with Drowned on the board, the line names only heroes with a move that helps.
+  const helps = (id: UnitId) => !foes || (truth.helps?.(id) ?? true);
   // calm16 (R-10.1b): the calm opening turn. No one to hit yet: the line says what the rings
   // mean and that the turn is for getting ready (End turn reads Ready on it). pace17 (R-10.1c):
   // an ability picked on it (a practice target) gets its usual aim line below.
   if (state.battle.calm && sel.ability === null) {
     const free = state.battle.units.filter((u) => u.side === 'wright' && !u.moved && !u.frozen);
-    if (sel.unit === null) {
-      return free.length > 0 ? 'They rise next turn. Get ready.' : `All set. ${tap} Ready.`;
+    // pace17's practice Drowned (R-10.1c) are not a boss standing: the tutorial cue speaks for them.
+    const boss = state.battle.units.some((u) => u.side === 'drowned' && u.hp > 0 && !u.practice);
+    // guide17 (casual 084: "They rise next turn" with the boss already standing): a boss map's
+    // calm turn says the boss waits, and that it can be hit now if a hero can reach it.
+    if (boss && sel.unit === null) {
+      if (ready.some(helps)) return 'The boss waits this turn. Hit it, or get ready.';
+      return free.length > 0
+        ? 'The boss waits this turn. Get ready.'
+        : (hurtLine(truth.hurt, wrightOf, 'Ready') ?? `All set. ${tap} Ready.`);
     }
-    if (reachOf(legal, sel.unit).length > 0)
-      return `${tap} a lit tile to move ${wrightOf(sel.unit)}.`;
-    const next = free.filter((u) => u.id !== sel.unit).map((u) => u.id);
-    return next.length > 0
-      ? `${wrightOf(sel.unit)} is set. ${tap} ${nameList(next, wrightOf)} next.`
-      : `All set. ${tap} Ready.`;
+    if (!boss) {
+      if (sel.unit === null) {
+        return free.length > 0
+          ? 'They rise next turn. Get ready.'
+          : (hurtLine(truth.hurt, wrightOf, 'Ready') ?? `All set. ${tap} Ready.`);
+      }
+      if (reachOf(legal, sel.unit).length > 0)
+        return `${tap} a lit tile to move ${wrightOf(sel.unit)}.`;
+      const next = free.filter((u) => u.id !== sel.unit).map((u) => u.id);
+      return next.length > 0
+        ? `${wrightOf(sel.unit)} is set. ${tap} ${nameList(next, wrightOf)} next.`
+        : (hurtLine(truth.hurt, wrightOf, 'Ready') ?? `All set. ${tap} Ready.`);
+    }
+    // A boss to hit and a hero picked: the usual lines below (aim, "no target there").
   }
   if (sel.unit === null) {
     if (ready.length === 0) return 'No hero can act. Tap End turn.';
     // An empty shore with only Fog-hidden marks: no one to hit and nowhere known to block, so
     // naming who can still act says nothing useful (osric9, critic P3).
     if (onlyHiddenSpawns(state)) return 'A hidden Drowned is coming. Tap End turn.';
+    // guide17: never "Tap Osric" when Osric has nothing that helps this turn.
+    const useful = ready.filter(helps);
+    if (useful.length === 0) return 'No hero can hit a Drowned now. Tap End turn.';
     // Once a wright is spent, the line names who is left (input3).
-    return ready.length < wrightsAlive(state)
-      ? ready.length === 1
-        ? `${tap} ${nameList(ready, wrightOf)}: still free to act.`
-        : `${tap} ${nameList(ready, wrightOf)}: both can still act.`
+    return useful.length < wrightsAlive(state)
+      ? useful.length === 1
+        ? `${tap} ${nameList(useful, wrightOf)}: still free to act.`
+        : `${tap} ${nameList(useful, wrightOf)}: both can still act.`
       : `${tap} a hero to pick them.`;
   }
   if (sel.armed) {
@@ -749,6 +787,24 @@ export function flowHint(
     return sel.armed.type === 'ability'
       ? `Tap Confirm, or the tile again, to ${nameOf(sel.armed.ability)}.`
       : `${tap} the glowing tile to move there.`;
+  }
+  const abilities = abilitiesOf(legal, sel.unit);
+  const me = state.battle.units.find((u) => u.id === sel.unit);
+  // guide17 (casual 090: "Hesper is set" with nothing in reach; ITB 10z): moved, not acted, and
+  // nothing it can do from here hits a Drowned (Wren can always zap empty grass, which helps
+  // no one). Checked before the aim line: after a move the ability is auto-picked, and
+  // "Tap a lit tile" would point at a zap that helps no one. Moving never spends the action (R-0.2): say so, and the way back.
+  const idleHere =
+    abilities.length === 0 || (foes && truth.helpsHere ? !truth.helpsHere(sel.unit) : false);
+  if (idleHere && me?.moved && !me.acted && !me.frozen) {
+    const next = ready.filter((id) => id !== sel.unit && helps(id));
+    return `${wrightOf(sel.unit)} has no target there. Undo${
+      next.length === 1
+        ? `, or ${tap.toLowerCase()} ${wrightOf(next[0]!)}`
+        : next.length > 1
+          ? ', or pick another hero'
+          : ' to move back'
+    }.`;
   }
   if (sel.ability !== null) {
     return aimLine(
@@ -761,27 +817,19 @@ export function flowHint(
     );
   }
   const moves = reachOf(legal, sel.unit).length > 0;
-  const abilities = abilitiesOf(legal, sel.unit);
   // flow15: the portrait flow is tap hero, tap target, Confirm. The line never names a control
   // the phone does not show ("Bolt to act here" pointed at no button); the scene's peekHint adds
   // the marked Drowned when the board marks some.
   if (moves) return `${tap} a lit tile to move ${wrightOf(sel.unit)}.`;
   if (abilities.length > 1) return `${wrightOf(sel.unit)}: ${tap.toLowerCase()} a lit target.`;
   if (abilities.length === 1) return `${tap} a lit target, then Confirm.`;
-  // truth15 (ITB critic 10z: "the move silently used up Osric's action"): moved, not acted,
-  // and no ability reaches anything from here. Moving never spends the action (R-0.2); say why
-  // there is none, and the way back (flow15: in 10 words or fewer).
-  const me = state.battle.units.find((u) => u.id === sel.unit);
-  if (me?.moved && !me.acted && !me.frozen) {
-    const next = ready.filter((id) => id !== sel.unit);
-    return `${wrightOf(sel.unit)} can’t act there. Undo${
-      next.length > 0 ? `, or ${tap.toLowerCase()} ${nameList(next, wrightOf)}` : ' to move back'
-    }.`;
-  }
   // Nothing left for this one (it acted, it froze, nothing in reach): name who is next.
-  return ready.length > 0
-    ? `${tap} ${nameList(ready, wrightOf)} next.`
-    : 'No hero can act. Tap End turn.';
+  const next = ready.filter(helps);
+  return next.length > 0
+    ? `${tap} ${nameList(next, wrightOf)} next.`
+    : ready.length > 0
+      ? 'No hero can hit a Drowned now. Tap End turn.'
+      : 'No hero can act. Tap End turn.';
 }
 
 const titleCase = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);

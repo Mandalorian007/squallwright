@@ -149,9 +149,9 @@ describe('truth15: a move never silently spends the action (critic 10z)', () => 
           const sel: Selection = { unit: m.unit, ability: null, armed: null };
           const line = flowHint(after, legal, sel, 'touch', (a) => a) ?? '';
           if (acts) {
-            expect(line).not.toMatch(/can’t act there/);
+            expect(line).not.toMatch(/has no target there/);
           } else {
-            expect(line).toMatch(/^[A-Z]\w+ can’t act there\. Undo/);
+            expect(line).toMatch(/^[A-Z]\w+ has no target there\. Undo/);
             // And the rules still let them act after moving, had they a target (R-0.2).
             expect(after.battle!.units.find((u) => u.id === m.unit)?.acted).toBe(false);
             found++;

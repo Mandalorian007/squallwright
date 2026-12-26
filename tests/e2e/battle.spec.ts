@@ -478,7 +478,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     // calm16 (R-10.1b): turn 1 is the calm set-up turn: one short line, no tutorial cue yet.
     await expect(help(page)).toHaveText('They rise next turn. Get ready.');
     await pastCalm(page);
-    await expect(help(page)).toHaveText(/^Red arrows show where the Drowned bite next/);
+    await expect(help(page)).toHaveText(/^Red marks show where the Drowned hit next/);
     await expect(page.getByTestId('intro-card')).toHaveCount(0);
     await shot(page, 'integrate/tutorial-844x390-start');
     // Pick a hero (a tap on a hero also closes the note): the move cue follows.
@@ -499,7 +499,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     });
     // refine2 #2 (hint2): Wren can't move again, so her Bolt is picked for her, and its
     // straight-line aim line beats the tutorial's general ability cue.
-    await expect(help(page)).toHaveText(/Bolt zaps 1-4 tiles in a line/);
+    await expect(help(page)).toHaveText(/Wren's Bolt: 1-4 tiles straight/);
     await shot(page, 'integrate/tutorial-844x390-after-move');
     // Aim, preview on the first tap of a target, cast on the second: the ability cue goes.
     const casts = (await probe(page, (p) => p.legal())).filter(
@@ -535,7 +535,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     await openBattle(page, 'seed=7&bot=1');
     await frames(page);
     await expect(page.locator('.sw-read__body')).not.toHaveText(
-      /Red arrows show|Undo reverses it|or Hint if stuck/,
+      /Red marks show|Undo reverses it|or Hint if stuck/,
     );
   });
 });

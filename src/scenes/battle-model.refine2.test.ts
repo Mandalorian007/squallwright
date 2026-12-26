@@ -19,15 +19,15 @@ const start = (map: string): GameState =>
   });
 
 describe('aimLine', () => {
-  it('names the ability, its verb and its straight-line reach', () => {
+  it('names the hero, then the ability and its straight-line reach', () => {
     expect(aimLine('Bolt', 'bolt', { min: 1, max: 4 }, 'Wren', 'Tap')).toBe(
-      'Bolt zaps 1-4 tiles in a line. Tap a lit tile.',
+      "Wren's Bolt: 1-4 tiles straight. Tap a lit tile.",
     );
     expect(aimLine('Gust', 'gust', { min: 1, max: 3 }, 'Osric', 'Tap')).toBe(
-      'Gust hurls 1-3 tiles in a line. Tap a lit tile.',
+      "Osric's Gust: 1-3 tiles straight. Tap a lit tile.",
     );
     expect(aimLine('Draft', 'draft', { min: 1, max: 1 }, 'Osric', 'Tap')).toBe(
-      'Draft pulls a tile next to Osric. Tap a lit tile.',
+      "Osric's Draft: next tile only. Tap a lit tile.",
     );
   });
 });

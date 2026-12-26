@@ -38,6 +38,7 @@ import type {
   WrightId,
 } from '../rules/types';
 import { aimsFoesOnly } from '../scenes/battle-model';
+import { helpsFromHere } from '../scenes/guide-truth';
 import {
   abilityIcon,
   type IconName,
@@ -440,12 +441,19 @@ export function noActAfter(p: Preview, unit: string | null): string | null {
   }
   try {
     forecastRules ??= createRules(loadContent());
+    const name = WRIGHT_NAME[w.def as keyof typeof WRIGHT_NAME] ?? w.def;
     const acts = forecastRules
       .legalActions(p.state)
       .some((a) => a.type === 'ability' && a.unit === unit);
-    return acts
-      ? null
-      : `${WRIGHT_NAME[w.def as keyof typeof WRIGHT_NAME] ?? w.def} can’t act from there`;
+    if (!acts) return `${name} can’t act from there`;
+    // guide17 (casual 090: a move left Hesper nothing to hit, silently): Wren can always zap
+    // empty grass, so "can act" alone never warned. With Drowned on the board, the line also
+    // shows when nothing the hero can do from the new tile hits one (or saves a house).
+    const foes = p.state.battle?.units.some((u) => u.side === 'drowned' && u.hp > 0);
+    if (foes && !helpsFromHere(forecastRules, p.state, unit)) {
+      return `${name} can’t hit a Drowned from there`;
+    }
+    return null;
   } catch {
     return null;
   }

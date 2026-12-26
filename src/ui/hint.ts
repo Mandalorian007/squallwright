@@ -309,7 +309,11 @@ export function describeHint(
     };
   }
   return {
-    text: short(`${ABILITY[a.ability] ?? a.ability} ${targetWords(state, a)}.`, gains(plan)),
+    // guide17: the hero's name leads ("Bolt the water" alone read as a fourth hero).
+    text: short(
+      `${who}: ${ABILITY[a.ability] ?? a.ability} ${targetWords(state, a)}.`,
+      gains(plan),
+    ),
     unit: a.unit,
     tiles: [{ x: a.x, y: a.y }],
     select: { unit: a.unit, ability: a.ability, armed: null },
