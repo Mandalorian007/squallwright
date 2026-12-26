@@ -16,7 +16,8 @@ import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent, type UiTagId } from '../content';
-import { HOUSE_BEAT } from '../fx/durations';
+import { beats } from '../fx/beats';
+import { groupDuration, HOUSE_BEAT } from '../fx/durations';
 import type { SwCtx } from '../game/engine';
 import type { RetryOffer } from '../game/retry';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
@@ -69,6 +70,7 @@ import {
   BOSS_TURN_WORDS,
   bandLabel,
   coldNote,
+  diveWords,
   drownedNote,
   END_ARIA,
   healthWords,
@@ -80,6 +82,7 @@ import {
   phaseWords,
   resultPanel,
   resultWords,
+  riseWords,
   stepBanner,
   tagWords,
   tileAt,
@@ -627,6 +630,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let hitsTurn = -1;
   let cardKey = '';
   let bannerLeft = 0;
+  /** bosses14: a dive or rise banner waiting for its blow to land (s left), or null. */
+  let turnedIn: { words: { title: string; note: string }; left: number } | null = null;
   let disposed = false;
 
   const pointer = (e: PointerEvent) => {
@@ -2664,7 +2669,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             }`,
           });
       } else {
-        const order = u.order > 0 ? ` · acts ${actRank(b, u)}` : '';
+        const order = u.order > 0 && !u.submerged ? ` · acts ${actRank(b, u)}` : '';
         const boss = isBossDef(u.def);
         const hp = healthWords(u);
         text(inspMeta, `${boss ? 'Boss' : 'Drowned'} · ${hp.text}${order}`);
@@ -2672,6 +2677,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         tags = unitTags(u);
         lines.push({ text: intentWords(b, u, u.intent), intent: true });
         if (u.mired) lines.push({ text: 'Mired: stuck in the water for a turn.' });
+        // bosses14: the dive, said once on the card (no new chip or layer).
+        if (u.submerged)
+          lines.push({ text: 'Under water: can’t be hurt. Sink the Drowned it called.' });
+        else if (boss && b.dive?.state === 'ready')
+          lines.push({
+            text: `At half health: dives and calls ${b.dive.calls} Drowned.`,
+            tag: true,
+          });
         if (u.frozen)
           lines.push({
             text: 'Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more.',
@@ -2848,9 +2861,21 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     render(); // the banner is the one message now: the help line steps aside
   }
 
+  /** bosses14: queue seconds until the beat holding a dive or rise begins. */
+  function landsAt(events: readonly GameEvent[]): number {
+    let t = 0;
+    for (const g of beats(events)) {
+      if (g.some((e) => e.type === 'bossDive' || e.type === 'bossRise')) return t;
+      t += groupDuration(g);
+    }
+    return 0;
+  }
+
   /** "The Engine wakes": the banner for a boss breaking into its next shape. Returns its hold. */
-  function showPhaseBanner(def: string): number {
-    const words = phaseWords(def);
+  function showPhaseBanner(
+    def: string,
+    words: { title: string; note: string } = phaseWords(def),
+  ): number {
     text(bannerTitle, words.title);
     text(bannerNote, words.note);
     strip = false;
@@ -2953,6 +2978,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       let result: { outcome: 'won' | 'lost'; reason: string } | null = null;
       let mended = 0;
       let woke: string | null = null;
+      let turned: { title: string; note: string } | null = null;
       for (const e of events) {
         switch (e.type) {
           case 'step': {
@@ -3014,6 +3040,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           case 'bossPhase':
             woke = e.def;
             break;
+          case 'bossDive':
+            turned = diveWords(e.def);
+            break;
+          case 'bossRise':
+            turned = riseWords(e.def);
+            break;
           case 'rewind':
             // D-032: a rewind with `undone` is one Undo step: no toast, the board just resyncs.
             if (!e.undone) ui.toasts.show('Turn restarted.', { duration: 1800 });
@@ -3025,6 +3057,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       // The Engine wakes (qa 4): its banner goes up last, so no step banner in the same batch
       // covers the turning point.
       if (woke && !result) t = Math.max(t, showPhaseBanner(woke));
+      // bosses14: the dive and the rise take the same calm banner, last in the batch.
+      // On the player's own action it waits for the hit to land (the cast's wind-up first), so the
+      // words don't spoil the blow.
+      else if (turned && !result) {
+        const wait = enemyPlay ? 0 : landsAt(events);
+        if (wait > 0) turnedIn = { words: turned, left: wait };
+        else t = Math.max(t, showPhaseBanner('', turned));
+      }
       // After the loop: the run's mending (glassRestored) follows the battle's end event.
       if (result && b) {
         // One win screen (osric9, critic P3): a run's won battle goes straight on to the run's
@@ -3036,6 +3076,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return t;
     },
     update(dt) {
+      if (turnedIn) {
+        turnedIn.left -= dt;
+        if (turnedIn.left <= 0) {
+          const w = turnedIn.words;
+          turnedIn = null;
+          showPhaseBanner('', w);
+        }
+      }
       if (bannerLeft > 0) {
         bannerLeft -= dt;
         if (bannerLeft <= 0) hideBanner();
