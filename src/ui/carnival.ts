@@ -343,6 +343,8 @@ ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
 /* A boss battle's "14 · Boss" widens the turn box: the weather chip gives up its icon so the band's
    two lines still fit (boss-turn e2e at 390 and 360 px). */
 ${PP} .tc-region[data-region="top"]:has(.sw-turn__boss:not([hidden])) .sw-alm .sw-glyph { display: none; }
+/* battles13: so does a regular battle's goal line ("Turn 2/4 ★★☆ / Hold the shore"). */
+${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm .sw-glyph { display: none; }
 ${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
 ${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
   text-shadow: 0 2px 0 var(--sc-line); }
@@ -363,6 +365,17 @@ ${PL} .sw-turn__num { font-size: 15px; }
 ${PL} .sw-turn__boss:not([hidden]) { display: block; font-size: 10px; line-height: 1; color: var(--sc-gold); }
 ${PL} .sw-turn__dot { display: none; }
 ${PL} .sw-turn__word { text-transform: none; letter-spacing: 0; }
+/* battles13: the one goal line, "Turn 2/4 ★★☆" over "Hold the shore". Calm: body type, soft
+   colour, the stars small and gold (an unlit one is a faint outline). Landscape keeps the count. */
+.sw-turn__head { display: inline-flex; align-items: baseline; white-space: pre; gap: 0; }
+${PP} .sw-turn__head .sw-turn__word { font-size: 16px; line-height: 1.1; color: var(--sc-text); font-weight: 800; }
+.sw-turn__stars { display: inline-flex; gap: 0; margin-left: 4px; }
+.sw-turn__star::before { content: '★'; font-size: 11px; color: rgba(221, 210, 179, 0.28); }
+.sw-turn__star[data-lit]::before { color: var(--sc-gold); }
+.sw-turn__aim { font-family: var(--sw-font-body); font-weight: 700; font-size: 13px; line-height: 1.15;
+  color: var(--sc-soft); white-space: nowrap; text-transform: none; letter-spacing: 0; }
+.sw-turn__aim[hidden] { display: none; }
+${PL} .sw-turn__aim, ${PL} .sw-turn__stars { display: none; }
 ${PP} .sw-turn__btns { gap: 4px; }
 ${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }
 

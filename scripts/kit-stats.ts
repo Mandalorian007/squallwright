@@ -58,7 +58,14 @@ for (const section of Object.keys(patch)) {
 if (process.env.KIT_SPAWN) {
   const sched = JSON.parse(process.env.KIT_SPAWN);
   for (const m of Object.values(pack.maps) as Any[])
-    if (m.kind === 'battle') m.spawnSchedule = sched;
+    if (m.kind === 'battle' && (m.id !== 'millrace' || process.env.KIT_TUT))
+      m.spawnSchedule = sched;
+}
+// KIT_TURNS=4 sets every regular battle's turn limit (battles13 sweep; pair with KIT_SPAWN).
+if (process.env.KIT_TURNS) {
+  for (const m of Object.values(pack.maps) as Any[])
+    if (m.kind === 'battle' && (m.id !== 'millrace' || process.env.KIT_TUT))
+      m.turnLimit = Number(process.env.KIT_TURNS);
 }
 // KIT_EXTRA=1 adds that many beetles to every regular battle but the tutorial, on the free
 // spawn-zone tiles farthest from any house (a sweep for battle length: more to do, little threat).

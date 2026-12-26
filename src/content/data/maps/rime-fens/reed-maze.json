@@ -95,8 +95,8 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [1, 1, 1, 0],
-  "turnLimit": 5,
+  "spawnSchedule": [1, 2, 0],
+  "turnLimit": 4,
   "blurb": "Ice plugs cut the old channels. A bolt runs only as far as the next plug.",
   "teaches": "Three channels split by ice plugs. Pick the stretch of channel your bolt will run along, and Rime a new plug to keep a chain off your own wright."
 }

@@ -373,21 +373,30 @@ describe('bosses and win paths', () => {
     expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'survived' });
   });
 
-  it('killing the last Drowned wins at once and washes out the pending marks (tune10)', () => {
+  it('killing the last Drowned with no wave left wins at once (tune10, battles13)', () => {
     const B = { id: 'B', def: 'beetle', x: 2, y: 3, hp: 2, intent: still };
-    const spawns: SpawnMark[] = [
-      { x: 4, y: 1, def: 'beetle', hidden: false },
-      { x: 1, y: 1, def: 'beetle', hidden: true },
-    ];
-    const s = setup([wren(2, 0), osric(5, 5), hesper(0, 5), B], { spawns });
+    const s = setup([wren(2, 0), osric(5, 5), hesper(0, 5), B]);
     const shot = bolt(2, 3);
     const preview = rules.previewAction(s, shot);
     const end = play(s, [shot]);
     expect(end.state.battle!.result).toMatchObject({ outcome: 'won', reason: 'shoreCleared' });
-    expect(end.state.battle!.spawns).toEqual([]);
     expect(end.events.at(-1)).toEqual({ type: 'battleWon', reason: 'shoreCleared' });
     expect(preview.events).toEqual(end.events);
     expect(rules.legalActions(end.state)).toEqual([]);
+  });
+
+  it('a clear shore with a wave still marked does not win: the wave must come first (battles13)', () => {
+    const B = { id: 'B', def: 'beetle', x: 2, y: 3, hp: 2, intent: still };
+    const spawns: SpawnMark[] = [{ x: 4, y: 1, def: 'beetle', hidden: false }];
+    const s = setup([wren(2, 0), osric(5, 5), hesper(0, 5), B], { spawns });
+    const end = play(s, [bolt(2, 3)]);
+    expect(end.state.battle!.result).toBeNull();
+    expect(end.state.battle!.spawns).toHaveLength(1);
+    // The wave surfaces at the end of the turn; sinking it then wins.
+    const next = play(end.state, [{ type: 'endTurn' }]);
+    expect(next.events.some((e) => e.type === 'surface')).toBe(true);
+    expect(next.state.battle!.result).toBeNull();
+    expect(next.state.battle!.units.some((u) => u.side === 'drowned')).toBe(true);
   });
 
   it('while a Drowned is on the board, a pending mark still surfaces (tune10)', () => {

@@ -19,7 +19,7 @@ import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import { celebrate } from '../../render/floaters';
-import { starsFor } from '../../rules';
+import { battleGoals, battleStars, starsFor } from '../../rules';
 import type {
   Action,
   GameEvent,
@@ -425,11 +425,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const win = el('div', 'sw-run__win');
     win.append(el('p', 'sw-run__eyebrow', r.why));
     win.append(el('h2', 'sw-run__h', `${r.mapName} holds`));
-    // D-032: the battle's stars, big: ★ won, ★★ at most one house hit, ★★★ none.
-    // The run's mark for it, else the same count from the houses hit (a dev win marks none).
-    const got = rewardStars(g) ?? starsFor(r.housesHit);
+    // battles13: the battle's stars, big: ★ the win, +★ per goal met (`battleGoals`).
+    // The run's mark for it, else the same count from the battle (a dev win marks none).
+    const got = rewardStars(g) ?? (g.battle ? battleStars(g.battle) : starsFor(r.housesHit));
     const said = got
-      ? starWords(got as 1 | 2 | 3, r.housesHit)
+      ? starWords(got as 1 | 2 | 3, r.housesHit, g.battle ? battleGoals(g.battle) : undefined)
       : resultLine(
           content.text,
           r.clean ? 'clean' : 'won',

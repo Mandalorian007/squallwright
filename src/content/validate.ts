@@ -22,7 +22,7 @@ export const BOARD = 8;
 export const MIN_HOUSES = 2;
 export const MAX_HOUSES = 5;
 /** Regular battles last this many turns (P-40). */
-export const BATTLE_TURNS = 5;
+export const BATTLE_TURNS = 4;
 /** The legal tile codes of a map row (MapDef.rows). */
 export const TILE_CODES = 'gdwicrMh';
 /** Longest player-facing ability, upgrade or card line, in characters. */
@@ -779,7 +779,7 @@ const MAP_KEYS = [
 
 function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
   // `spawnCycle` and `spawnCap` (bosstune): finer spawn knobs for boss and final maps.
-  c.keys(m, p, MAP_KEYS, ['enemyPool', 'deck', 'dev', 'spawnCycle', 'spawnCap']);
+  c.keys(m, p, MAP_KEYS, ['enemyPool', 'deck', 'dev', 'spawnCycle', 'spawnCap', 'starTurn']);
   c.label(m.name, `${p}.name`);
   c.str(m.region, `${p}.region`);
   c.oneOf(m.kind, `${p}.kind`, ['battle', 'boss', 'final'] as const);
@@ -899,6 +899,7 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
     if (m.kind === 'battle') c.fail(`${p}.spawnCycle`, 'only boss and final maps repeat a cycle');
   }
   if (m.spawnCap !== undefined) c.int(m.spawnCap, `${p}.spawnCap`, 0, BOARD * BOARD);
+  if (m.starTurn !== undefined) c.int(m.starTurn, `${p}.starTurn`, 1, 9);
   const most = Math.max(
     0,
     ...[...(sched ?? []), ...(cycle ?? [])].filter((n): n is number => typeof n === 'number'),

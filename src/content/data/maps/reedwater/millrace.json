@@ -97,8 +97,8 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [0, 1, 0, 0],
-  "turnLimit": 5,
+  "spawnSchedule": [0, 0, 0],
+  "turnLimit": 4,
   "blurb": "The mill sits in its own race. Anything that wants it has to wade.",
   "teaches": "The tutorial, shaped after situation 1. Six beetles start along the north edge. On turn 1 one wades the race toward the mill (bolt the wet ones, or push one), and the rest spread across the top, so every hero has a target close by. The ones bunched in the far north-east corner are out of every hero's reach on turn 1, and none of them can reach a house yet. That means the tutorial always shows a Drowned turn and lasts at least two turns (length12: critic11 cleared the old four-beetle layout on turn 1 every time with the Hint). One beetle surfaces after turn 1, so there are 7 Drowned in all. The deploy tiles sit in the south, away from the water, in a spread-out row.",
   "enemyPool": [

@@ -84,8 +84,8 @@
       "y": 1
     }
   ],
-  "spawnSchedule": [1, 1, 1, 1],
-  "turnLimit": 5,
+  "spawnSchedule": [1, 1, 1],
+  "turnLimit": 4,
   "blurb": "Every tile and every Drowned in one place, for testing.",
   "teaches": "Not a battle: a dev board with every tile kind and every regular Drowned, for the board, units and fx lanes.",
   "enemyPool": [

@@ -34,11 +34,12 @@ export function starsOf(run: RunState | null | undefined): StarMark[] {
 }
 
 /**
- * Record a won battle's stars on the run (a new array; a replay of the same battle keeps the
+ * Record a won battle's stars (1-3) on the run (a new array; a replay of the same battle keeps the
  * better mark). Returns the stars just earned.
  */
-export function recordStars(run: RunState, housesHit: number): Stars {
-  const stars = starsFor(housesHit);
+export function recordStars(run: RunState, earned: number): Stars {
+  // battles13: the battle's stars (`battleStars`: 1 for the win, +1 per goal met).
+  const stars: Stars = earned >= 3 ? 3 : earned === 2 ? 2 : 1;
   if (!run.region) return stars;
   const region = run.region;
   const battle = run.battleIndex;

@@ -6,8 +6,18 @@ import { eat } from './force';
 import { chebyshev, DIRS, DX, DY, manhattan, opposite } from './geom';
 import { strike, unitsReached } from './lightning';
 import { nextInt, pickWeighted, shuffle } from './rng';
-import { type Ctx, conducts, defOf, footprint, inBounds, tileAt, unitAt, unitById } from './state';
-import type { BattleState, Coord, Dir, Intent, Unit, UnitDef } from './types';
+import {
+  type Ctx,
+  conducts,
+  defOf,
+  footprint,
+  inBounds,
+  marksThisTurn,
+  tileAt,
+  unitAt,
+  unitById,
+} from './state';
+import type { Coord, Dir, Intent, Unit, UnitDef } from './types';
 
 // ---------------------------------------------------------------------------------------------
 // Act order (R-10.6): bosses first by order, then the others by order.
@@ -463,20 +473,8 @@ export function attackUnit(ctx: Ctx, u: Unit): void {
 // Spawns (R-11.3) and surfacing (R-10.4 step 6)
 // ---------------------------------------------------------------------------------------------
 
-/**
- * How many marks the schedule asks for this turn (before the cap): the schedule's entry; past its
- * end, the `spawnCycle` if the map has one, else the last entry in a boss or final battle, else 0.
- */
-export function marksThisTurn(
-  s: Pick<BattleState, 'turn' | 'kind' | 'spawnSchedule' | 'spawnCycle'>,
-): number {
-  const sched = s.spawnSchedule;
-  const k = sched[s.turn - 1];
-  if (k !== undefined) return k;
-  const cyc = s.spawnCycle;
-  if (cyc && cyc.length > 0) return cyc[(s.turn - 1 - sched.length) % cyc.length]!;
-  return s.kind !== 'battle' && sched.length > 0 ? sched[sched.length - 1]! : 0;
-}
+// `marksThisTurn` lives in state.ts (the shore-clear win reads it, battles13); re-exported here.
+export { marksThisTurn } from './state';
 
 /** Place this turn's spawn marks (R-11.3), at most `spawnCap` minus the non-boss Drowned. */
 export function placeSpawnMarks(ctx: Ctx): void {

@@ -122,6 +122,17 @@ export const createRules: CreateRules = (content: Content): CasualRulesApi => ({
 });
 
 export {
+  type BattleGoal,
+  battleAim,
+  battleGoals,
+  battleStars,
+  easyStart,
+  type GoalId,
+  type GoalState,
+  starsInReach,
+  starTurnOf,
+} from './goals';
+export {
   GLASS_MAX,
   MEND_CLEAN,
   MEND_CORE,
@@ -130,3 +141,4 @@ export {
   starsFor,
   UPGRADE_OFFER,
 } from './run';
+export { lastWaveTurn, marksThisTurn, wavesLeft } from './state';
