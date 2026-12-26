@@ -3,7 +3,7 @@
     "id": "reedwater",
     "name": "The Reedwater",
     "order": "free",
-    "battles": 1,
+    "battles": 3,
     "blurb": "Rivers and reed beds, and rain most days. Wet ground carries a bolt, so the water is on your side.",
     "mapPool": ["millrace", "reedbeds", "sluice", "the-cut", "weir"],
     "bossMap": "mill-dam",

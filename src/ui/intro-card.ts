@@ -134,10 +134,11 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
 };
 
 /** The card's words for a unit def, or null for a hero or a kind with no card. */
-export function introCopy(kind: string): IntroCopy | null {
+export function introCopy(kind: string, met = false): IntroCopy | null {
   const c = COPY[kind];
   if (!c) return null;
-  const kicker = c.boss ? 'Boss' : c.weather ? 'New weather' : 'New Drowned';
+  // flow15: a weather already played under (its card held back then) is not "new" any more.
+  const kicker = c.boss ? 'Boss' : c.weather ? (met ? 'Weather' : 'New weather') : 'New Drowned';
   return { ...c, kicker, foot: c.boss ? BOSS_FOOT : null };
 }
 
@@ -297,6 +298,8 @@ export interface ShowIntroOptions {
   host?: HTMLElement;
   /** Fires once, when the card closes. */
   onDone?: () => void;
+  /** flow15: weather kinds already played under; their kicker says "Weather", not "New weather". */
+  met?: ReadonlySet<string>;
 }
 
 /**
@@ -317,7 +320,7 @@ export function showIntroCard(
   opts: ShowIntroOptions = {},
 ): IntroCardHandle | null {
   const list = (typeof kinds === 'string' ? [kinds] : kinds).filter((k) => introCopy(k));
-  const copies = list.map((k) => introCopy(k)!);
+  const copies = list.map((k) => introCopy(k, !!opts.met?.has(k))!);
   const first = copies[0];
   if (!first) return null;
   const doc = opts.doc ?? document;
@@ -478,13 +481,25 @@ export function createIntros(opts: {
    */
   let shownAny = false;
   const free = (kind: string) => !wait?.(kind) && !(shownAny && kind.startsWith('weather:'));
-  /** Drop queued cards the board has moved past; they are due again when their kind returns. */
+  /**
+   * flow15 (panel: "NEW WEATHER: Rain" after a whole battle of rain): a weather the player has
+   * already played under is never news again. Its card, if the board moved past it unshown, is
+   * dropped for good: remembered as seen, unless only the tutorial held it back (it may show on
+   * the next battle's first card). Rain stays known for this battle either way.
+   */
+  const played = (kind: string) => {
+    if (!kind.startsWith('weather:')) return false;
+    markSeen(store, `played:${kind}`);
+    if (!wait?.(kind)) markSeen(store, kind);
+    return true;
+  };
+  /** Drop queued cards the board has moved past; a Drowned's is due again when one returns. */
   const prune = (state: GameState | null | undefined) => {
     for (let i = queue.length - 1; i >= 0; i--) {
       const kind = queue[i]!;
       if (stillDue(kind, state)) continue;
       queue.splice(i, 1);
-      known.delete(kind);
+      if (!played(kind)) known.delete(kind);
     }
   };
   const show = (kinds: readonly string[], state: GameState | null | undefined): boolean => {
@@ -492,6 +507,9 @@ export function createIntros(opts: {
     const h = showIntroCard(kinds, {
       doc: opts.doc,
       host: opts.host,
+      met: new Set(
+        [...readSeen(store)].filter((k) => k.startsWith('played:')).map((k) => k.slice(7)),
+      ),
       onDone: () => {
         if (current !== h) return;
         current = null;
@@ -508,7 +526,7 @@ export function createIntros(opts: {
     return true;
   };
   const flush = () => {
-    for (const kind of queue) known.delete(kind);
+    for (const kind of queue) if (!played(kind)) known.delete(kind);
     queue.length = 0;
     const c = current;
     current = null;

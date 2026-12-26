@@ -24,8 +24,8 @@ import { ensureCarnivalShell } from '../ui/carnival';
 import { openHowTo } from '../ui/howto';
 import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
-export const TAGLINE =
-  "Three heroes hold back the Drowned by aiming the storm. Keep the houses dry: every house that's hit costs a heart.";
+// flow15: two short lines a first-time player reads at a glance (was 20 words).
+export const TAGLINE = 'Aim the storm at the Drowned. Keep every house dry.';
 
 const SEA = linearRgb(P.deepSea);
 const MUTED = 'rgba(221, 210, 179, 0.72)';
@@ -149,14 +149,18 @@ const CARNIVAL_TITLE = `
   .sw-title__actions { width: min(100%, 380px, calc(100% - 208px)); }
   .sw-title .sw-disc-entry__why { white-space: normal; font-size: 12px; }
 }
-/* uxa11y #24: "Link Discord" is a real choice, so it looks like one: bone words on solid glass with
-   Discord's violet as its rim, quieter than Start but never greyed out. */
-.sw-title .sw-disc-entry:not([data-linked]) { color: var(--sc-text); border: 3px solid var(--sc-line);
-  background: linear-gradient(180deg, rgba(56, 62, 104, 0.96), rgba(30, 36, 60, 0.96));
-  box-shadow: inset 0 0 0 2px rgba(124, 136, 255, 0.55), inset 0 1px 0 rgba(225, 230, 255, 0.25), 0 4px 0 rgba(2, 8, 10, 0.75); }
-.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__name { color: var(--sc-text); text-shadow: 0 2px 0 var(--sc-line);
-  white-space: nowrap; flex: none; }
-.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__why { color: #d9dcf6; }
+/* flow15 (panel: Discord outweighed Start and Daily): one primary CTA. Link Discord is a quiet
+   line under the buttons, no rim and no fill: still a real 44 px target, never greyed out. */
+.sw-title .sw-disc-entry:not([data-linked]) { flex-direction: row; flex-wrap: wrap; gap: 2px 8px;
+  min-height: 44px; padding: 2px 8px; color: var(--sc-text); background: none; border: 0; box-shadow: none; }
+.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__name { font-family: inherit; font-size: 15px;
+  font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--sc-text); white-space: nowrap; flex: none;
+  text-decoration: underline; text-underline-offset: 3px; text-shadow: 0 1px 0 var(--sc-line), 0 0 6px var(--sc-line); }
+.sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__why { font-size: 13px; color: var(--sc-soft);
+  text-shadow: 0 1px 0 var(--sc-line); }
+/* How to play: a small glass chip, so the way to learn reads as a button, below Daily in weight. */
+.sw-title__corner > [data-testid='how-to-play'] { min-height: 44px; padding: 0 16px; border-radius: 22px;
+  background: var(--sc-glass); border: 2px solid var(--sc-line); text-decoration: none; font-weight: 700; }
 .sw-title .sw-disc-entry[data-linked] .sw-disc-entry__name { color: var(--sc-soft); }
 `;
 

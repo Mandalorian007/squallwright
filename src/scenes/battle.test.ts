@@ -311,15 +311,13 @@ describe('battle-model: the command flow (input2)', () => {
 
   it('the command line says a wright can act without moving', () => {
     const wren: Selection = { unit: 'wren', ability: null, armed: null };
-    expect(flowHint(s, legal, wren, 'touch', name)).toBe(
-      'Wren: tap a lit tile to move, or Bolt to act here.',
-    );
+    // flow15: the portrait flow is tap hero, tap target, Confirm: no line names an ability
+    // button ("Bolt to act here" pointed at nothing on a phone).
+    expect(flowHint(s, legal, wren, 'touch', name)).toBe('Tap a lit tile to move Wren.');
     const osric: Selection = { unit: 'osric', ability: null, armed: null };
-    expect(flowHint(s, legal, osric, 'mouse', name)).toMatch(
-      /^Osric: click a lit tile to move, or (an ability|Gust|Draft) to act here\.$/,
-    );
+    expect(flowHint(s, legal, osric, 'mouse', name)).toBe('Click a lit tile to move Osric.');
     expect(flowHint(s, legal, { ...wren, ability: 'bolt' }, 'touch', name)).toBe(
-      'Bolt zaps in a straight line. Tap a lit tile.',
+      'Bolt zaps in a line. Tap a lit tile.',
     );
     const armed = legal.find((a) => a.type === 'move' && a.unit === 'wren')!;
     expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(
@@ -335,7 +333,7 @@ describe('battle-model: the command flow (input2)', () => {
     b.spawns = [{ x: 7, y: 7, def: b.spawns[0]?.def ?? 'beetle', hidden: true }];
     const L = rules.legalActions(fog);
     expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe(
-      'A Drowned will surface somewhere hidden. End the turn or stand guard.',
+      'A hidden Drowned is coming. Tap End turn.',
     );
     // A shown mark is somewhere to stand: the usual line comes back.
     b.spawns[0]!.hidden = false;
@@ -346,9 +344,7 @@ describe('battle-model: the command flow (input2)', () => {
     expect(canStillAct(legal).sort()).toEqual(['hesper', 'osric', 'wren']);
     const none = legal.filter((a) => a.type !== 'move' && a.type !== 'ability');
     expect(canStillAct(none)).toEqual([]);
-    expect(flowHint(s, none, NO_SELECTION, 'touch', name)).toBe(
-      'No hero can do more. End the turn.',
-    );
+    expect(flowHint(s, none, NO_SELECTION, 'touch', name)).toBe('No hero can act. Tap End turn.');
   });
 
   it('once a wright is spent, the command line names who is left', () => {
@@ -710,7 +706,7 @@ describe('flow', () => {
     expect(s.run!.region).toBe('reedwater');
     expect(sceneFor(s)).toBe('battle');
     expect(content.regions.reedwater!.mapPool).toContain(s.battle!.mapId);
-    expect(runLabel(content, s)).toBe('The Reedwater, battle 1 of 2');
+    expect(runLabel(content, s)).toBe('The Reedwater, battle 1 of 4');
   });
 
   it("the tutorial teaches the run's first battle, whatever map it drew", () => {

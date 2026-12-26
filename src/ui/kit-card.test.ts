@@ -18,7 +18,7 @@ describe('kitWords', () => {
 describe('kitWhere', () => {
   it('counts the marks, explains aim and confirm, and says why there is nothing', () => {
     expect(kitWhere({ kind: 'targets', n: 2 }, 'Tap')).toMatch(/^2 Drowned marked.*tap one/);
-    expect(kitWhere({ kind: 'targets', n: 1 }, 'Click')).toMatch(/click it to aim/);
+    expect(kitWhere({ kind: 'targets', n: 1 }, 'Click')).toBe('Click the marked Drowned to aim');
     expect(kitWhere({ kind: 'aiming' }, 'Tap')).toMatch(/lit tile/);
     expect(kitWhere({ kind: 'aiming', foesOnly: true }, 'Tap')).toMatch(/^Tap a marked Drowned/);
     expect(kitWhere({ kind: 'waiting' }, 'Tap')).toMatch(/Confirm.*Undo/);
@@ -80,7 +80,7 @@ describe('createKitStrip', () => {
     expect(s.el.hasAttribute('data-off')).toBe(false);
     expect(s.el.textContent).toMatch(/Gust/);
     expect(s.el.textContent).toMatch(/Throw/);
-    expect(s.el.getAttribute('aria-label')).toMatch(/Osric's Gust.*1 Drowned marked/);
+    expect(s.el.getAttribute('aria-label')).toMatch(/Osric's Gust.*marked Drowned/);
     s.update(view(null));
     expect(s.el.hasAttribute('data-off')).toBe(true);
     expect(s.el.getAttribute('aria-hidden')).toBe('true');

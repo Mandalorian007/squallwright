@@ -532,7 +532,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     await openBattle(page, 'seed=7&bot=1');
     await frames(page);
     await expect(page.locator('.sw-read__body')).not.toHaveText(
-      /Red badges show|Undo takes it back|or Hint if you're stuck/,
+      /Red badges show|Undo reverses it|or Hint if stuck/,
     );
   });
 });

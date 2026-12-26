@@ -432,11 +432,12 @@ export function aimLine(
   foesOnly = false,
 ): string {
   const verb = AIM_VERB[ability] ?? 'reaches';
+  // flow15: at most 10 words, present tense, naming only what is on screen.
   const reach = !range
-    ? 'in a straight line'
+    ? 'in a line'
     : range.max <= 1
       ? `a tile next to ${who}`
-      : `in a straight line, ${range.min === range.max ? range.min : `${range.min}-${range.max}`} tiles`;
+      : `${range.min === range.max ? range.min : `${range.min}-${range.max}`} tiles in a line`;
   return `${name} ${verb} ${reach}. ${tap} ${foesOnly ? 'a marked Drowned' : 'a lit tile'}.`;
 }
 
@@ -700,11 +701,10 @@ export function flowHint(
   const tap = device === 'mouse' ? 'Click' : 'Tap';
   const ready = canStillAct(legal, state);
   if (sel.unit === null) {
-    if (ready.length === 0) return 'No hero can do more. End the turn.';
+    if (ready.length === 0) return 'No hero can act. Tap End turn.';
     // An empty shore with only Fog-hidden marks: no one to hit and nowhere known to block, so
     // naming who can still act says nothing useful (osric9, critic P3).
-    if (onlyHiddenSpawns(state))
-      return 'A Drowned will surface somewhere hidden. End the turn or stand guard.';
+    if (onlyHiddenSpawns(state)) return 'A hidden Drowned is coming. Tap End turn.';
     // Once a wright is spent, the line names who is left (input3).
     return ready.length < wrightsAlive(state)
       ? ready.length === 1
@@ -715,7 +715,7 @@ export function flowHint(
   if (sel.armed) {
     if (device === 'mouse') return null;
     return sel.armed.type === 'ability'
-      ? `Tap the tile again, or Confirm, to use ${nameOf(sel.armed.ability)}.`
+      ? `Tap Confirm, or the tile again, to ${nameOf(sel.armed.ability)}.`
       : `${tap} the glowing tile to move there.`;
   }
   if (sel.ability !== null) {
@@ -730,19 +730,16 @@ export function flowHint(
   }
   const moves = reachOf(legal, sel.unit).length > 0;
   const abilities = abilitiesOf(legal, sel.unit);
-  const one = abilities.length === 1 ? nameOf(abilities[0]!) : null;
-  // The line names who it is about, so it ties to the lit figure and its card (hud4).
-  const who = `${wrightOf(sel.unit)}: ${tap.toLowerCase()}`;
-  if (moves) {
-    if (abilities.length === 0) return `${who} a lit tile to move.`;
-    return `${who} a lit tile to move, or ${one ?? 'an ability'} to act here.`;
-  }
-  if (abilities.length > 1) return `${wrightOf(sel.unit)}: pick an ability to act.`;
-  if (abilities.length === 1) return `${who} ${one} to aim it.`;
+  // flow15: the portrait flow is tap hero, tap target, Confirm. The line never names a control
+  // the phone does not show ("Bolt to act here" pointed at no button); the scene's peekHint adds
+  // the marked Drowned when the board marks some.
+  if (moves) return `${tap} a lit tile to move ${wrightOf(sel.unit)}.`;
+  if (abilities.length > 1) return `${wrightOf(sel.unit)}: ${tap.toLowerCase()} a lit target.`;
+  if (abilities.length === 1) return `${tap} a lit target, then Confirm.`;
   // Nothing left for this one (it acted, it froze, nothing in reach): name who is next.
   return ready.length > 0
     ? `${tap} ${nameList(ready, wrightOf)} next.`
-    : 'No hero can do more. End the turn.';
+    : 'No hero can act. Tap End turn.';
 }
 
 const titleCase = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);

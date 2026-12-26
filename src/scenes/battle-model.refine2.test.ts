@@ -21,10 +21,10 @@ const start = (map: string): GameState =>
 describe('aimLine', () => {
   it('names the ability, its verb and its straight-line reach', () => {
     expect(aimLine('Bolt', 'bolt', { min: 1, max: 4 }, 'Wren', 'Tap')).toBe(
-      'Bolt zaps in a straight line, 1-4 tiles. Tap a lit tile.',
+      'Bolt zaps 1-4 tiles in a line. Tap a lit tile.',
     );
     expect(aimLine('Gust', 'gust', { min: 1, max: 3 }, 'Osric', 'Tap')).toBe(
-      'Gust hurls in a straight line, 1-3 tiles. Tap a lit tile.',
+      'Gust hurls 1-3 tiles in a line. Tap a lit tile.',
     );
     expect(aimLine('Draft', 'draft', { min: 1, max: 1 }, 'Osric', 'Tap')).toBe(
       'Draft pulls a tile next to Osric. Tap a lit tile.',
@@ -77,7 +77,10 @@ describe('describeHint', () => {
         const f = describeHint(s, hintPlan(rules, s))!;
         expect(f.text.length, map).toBeGreaterThan(10);
         expect(f.text).not.toMatch(/No hint/);
-        if (f.kind === 'step') expect(f.select?.armed).toBeTruthy();
+        // flow15: the Hint shows the hero and the step but never arms it.
+        if (f.kind === 'step') expect(f.select?.unit).toBeTruthy();
+        if (f.kind === 'step') expect(f.select?.armed).toBeNull();
+        expect(f.text.split(/\s+/).length, f.text).toBeLessThanOrEqual(10);
         const end = rules.legalActions(s).find((a) => a.type === 'endTurn')!;
         s = rules.applyAction(s, end).state;
       }

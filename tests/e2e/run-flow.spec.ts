@@ -86,11 +86,19 @@ test.describe('run flow', () => {
     // Battle 1: two houses hit; the win heals 2 hearts (D-032), back to full.
     await tid(page, 'dev-win-hit').click();
     await expect(tid(page, 'run-reward')).toBeVisible();
-    await expect(tid(page, 'run-strip')).toContainText('battle 1 of 2');
+    await expect(tid(page, 'run-strip')).toContainText('battle 1 of 4');
     await expect(tid(page, 'run-mended')).toContainText('+2 hearts');
     // refine1 (critic #10): the gold button names the next screen.
-    await expect(tid(page, 'run-continue')).toHaveText('Continue: the boss');
+    await expect(tid(page, 'run-continue')).toHaveText('Continue: battle 2');
     await tid(page, 'run-continue').click();
+    // flow15: the Reedwater teaches over three battles before its boss.
+    for (let i = 2; i <= 3; i++) {
+      await tid(page, 'dev-win').click();
+      await expect(tid(page, 'run-continue')).toHaveText(
+        i === 3 ? 'Continue: the boss' : `Continue: battle ${i + 1}`,
+      );
+      await tid(page, 'run-continue').click();
+    }
 
     // The boss: a page, then the core.
     await tid(page, 'dev-win').click();
@@ -117,7 +125,7 @@ test.describe('run flow', () => {
     await expect(tid(page, 'run-strip')).toContainText('1 of 4 regions held');
     await expect(tid(page, 'run-region-reedwater')).toBeDisabled();
 
-    // Each region is one battle and its boss (D-032: a run is 7 fights).
+    // Each region is one battle and its boss (D-032; flow15: the Reedwater's three make 9 fights).
     for (const region of ['gale-cliffs', 'rime-fens']) {
       await tid(page, `run-region-${region}`).click();
       await tid(page, 'run-set-out').click();
@@ -166,7 +174,7 @@ test.describe('run flow', () => {
     // critic3 #10: a beat first (the heroes cheer), then the stats; no core count at the end.
     await expect(tid(page, 'run-won-heroes')).toBeVisible();
     await expect(tid(page, 'run-strip')).not.toContainText(/\bcores?\b/);
-    await expect(tid(page, 'run-totals').locator('[data-key="battlesWon"] dd')).toHaveText('7');
+    await expect(tid(page, 'run-totals').locator('[data-key="battlesWon"] dd')).toHaveText('9');
     expect(await tapTargets(page)).toEqual([]);
 
     await tid(page, 'run-new').click();

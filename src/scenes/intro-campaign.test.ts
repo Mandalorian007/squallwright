@@ -52,6 +52,7 @@ function campaign(maps: string[], seed: string) {
   const rng = createRng(`intro-campaign/${seed}`);
   for (const map of maps) {
     const intros = createIntros({ doc: document, store: st });
+    const played = new Set<string>();
     let s: GameState = rules.autoDeploy({
       version: 1,
       run: null,
@@ -113,7 +114,12 @@ function campaign(maps: string[], seed: string) {
       if (!a) break;
       s = rules.applyAction(s, a).state;
       if (s.battle?.phase === 'player') look();
+      // flow15: a weather the player has played under is never "new" again (its card is dropped
+      // for good, not saved for a later battle).
+      const w = s.battle?.almanac.current?.kind;
+      if (w) played.add(`weather:${w}`);
     }
+    for (const k of played) seen.add(k);
     // Won or lost: nothing shows over the result.
     intros.check(s);
     expect(document.querySelector('[data-testid="intro-card"]')).toBeNull();

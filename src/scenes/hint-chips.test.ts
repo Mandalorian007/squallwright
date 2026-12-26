@@ -72,6 +72,7 @@ describe('hint words match the chips', () => {
     const plan = hintPlan(rules, s)!;
     const text = describeHint(s, plan)!.text;
     if (plan.gain?.rule === 'choir') expect(text).toMatch(/The pool (zaps \d singers|carries it)/);
-    expect(text).toMatch(/^Hint: /);
+    // flow15: the words start with the step itself ("Bolt the singer."), ten at most.
+    expect(text.split(/\s+/).length).toBeLessThanOrEqual(10);
   });
 });

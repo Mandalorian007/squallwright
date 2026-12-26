@@ -249,6 +249,30 @@ describe('intro cards (refine2 #5, #6)', () => {
     a.dispose();
   });
 
+  it('a weather already played under is never "new" again, this battle or the next (flow15)', () => {
+    const st = store();
+    const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const at = (turn: number, weather: string, ...defs: string[]) => {
+      const s = weathered(weather, ...defs);
+      (s.battle as unknown as { turn: number }).turn = turn;
+      return s;
+    };
+    // A boss card opens the battle, so the rain under it is told by the chip, not a card.
+    const a = createIntros({ doc: document, store: st });
+    a.check(at(1, 'frost', 'wren', 'dredger'));
+    card()!.click();
+    a.check(at(2, 'rain', 'wren', 'dredger'));
+    a.check(at(3, 'rain', 'wren', 'dredger'));
+    a.check(at(4, 'frost', 'wren', 'dredger'));
+    expect(card()).toBeNull();
+    a.dispose();
+    // The next battle opens under rain: the player has had a whole battle of it. No card.
+    const b = createIntros({ doc: document, store: st });
+    b.check(at(1, 'rain', 'wren', 'beetle'));
+    expect(b.kinds()).not.toContain('weather:rain');
+    b.dispose();
+  });
+
   it('never shows a card over the result: a won or lost battle closes and drops them (uxa11y #1)', () => {
     const st = store();
     const a = createIntros({ doc: document, store: st });

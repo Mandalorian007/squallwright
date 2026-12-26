@@ -71,9 +71,10 @@ describe('numbers match docs/rules.md', () => {
     expect(content.upgrades.headwind!.name).toBe('Headwind');
   });
 
-  test('Reedwater: 1 battle and a boss (D-032), a three-card deck', () => {
+  // flow15: three short battles (one lesson each: Wren, Osric, Hesper), then the boss.
+  test('Reedwater: 3 battles and a boss (flow15), a three-card deck', () => {
     const r = content.regions.reedwater!;
-    expect(r).toMatchObject({ order: 'free', battles: 1, bossMap: 'mill-dam' });
+    expect(r).toMatchObject({ order: 'free', battles: 3, bossMap: 'mill-dam' });
     expect(r.mapPool.length).toBeGreaterThanOrEqual(r.battles);
     expect(r.mapPool[0]).toBe(FIRST_MAP);
     const deck = Object.fromEntries(r.deck.map((d) => [d.kind, d.count]));

@@ -430,7 +430,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       el(
         'h2',
         'sw-run__h',
-        r.kind !== 'battle' && r.regionName ? `${r.regionName} is safe` : 'The shore holds',
+        // flow15: the title never contradicts the board: "The shore holds" only when no house
+        // fell, and a plural place reads "are safe" ("The Gale Cliffs are safe").
+        r.kind !== 'battle' && r.regionName
+          ? `${r.regionName} ${/[^s]s$/.test(r.regionName) ? 'are' : 'is'} safe`
+          : r.housesHit > 0
+            ? 'You held on'
+            : 'Not a house lost',
       ),
     );
     // battles13: the battle's stars, big: ★ the win, +★ per goal met (`battleGoals`).
@@ -458,7 +464,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       heal.append(
         el('b', '', `+${r.mended}`),
         doc.createTextNode(
-          ` ${r.mended === 1 ? 'heart' : 'hearts'} healed${r.glassAfter >= r.glassMax ? ': full again!' : ''}`,
+          // flow15: "+2 hearts back · full" reads true beside the 10/10 the bar shows now.
+          ` ${r.mended === 1 ? 'heart' : 'hearts'} back${r.glassAfter >= r.glassMax ? ' · full' : ''}`,
         ),
       );
       heal.setAttribute('aria-label', `+${r.mended} hearts, now ${r.glassAfter} of ${r.glassMax}`);

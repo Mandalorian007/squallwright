@@ -192,6 +192,8 @@ export interface BattleProbe {
   busy(): boolean;
   paused(): boolean;
   selection(): Selection;
+  /** flow15: the action the last Hint pointed at (it never arms it), for tests and the bot. */
+  hinted(): Action | null;
   /** Client (page) coordinates of a tile's centre, for taps in the tests. */
   screenOf(x: number, y: number): { x: number; y: number };
   skip(): void;
@@ -507,6 +509,8 @@ export function createBattleScene(
   let hintAfter: ReturnType<typeof hintPlan> = null;
   /** refine4 #2: the hinted move was taken; show step 2 once it has played. */
   let hintStepTwo = false;
+  // flow15: the Hint teaches in two taps: 1 rings the hero, 2 shows where. The hero rung last.
+  let hintHero: string | null = null;
   /** refine2 (words5): a card the first time each kind of Drowned or boss is on the board. */
   let intros: Intros | null = null;
   /** refine3 #7: the weather kind on the chip at the last settle, to spot a mid-battle change. */
@@ -613,6 +617,7 @@ export function createBattleScene(
   function applySelection(next: Selection, _focus = true) {
     // A cancelled selection drops the Hint's outline; anything else keeps it until the action.
     if (hintOn && next.unit === null) clearHint();
+    if (next.unit !== hintHero) hintHero = null;
     // Refine3 #3: the hint's ghost and arrow belong to its wright; picking another drops them.
     if (hintUnit !== null && next.unit !== hintUnit) showHintMarks(null);
     sel = next;
@@ -660,9 +665,13 @@ export function createBattleScene(
     const peek = peekNow();
     if (peek.length === 0) return line;
     const names = new Set(peek.map((t) => abilityName(t.ability)));
-    const what = names.size === 1 ? [...names][0]! : 'act on';
+    const what = names.size === 1 ? [...names][0]! : 'Act';
     const one = peek.length === 1 ? 'the marked Drowned' : 'a marked Drowned';
-    return line.replace(/(an ability|[A-Z][a-z]+) to act here\.$/, `${one} to ${what} it.`);
+    const tap = lastDevice === 'mouse' && !COARSE ? 'click' : 'tap';
+    // flow15 (≤10 words): "Move: tap a lit tile. Bolt: tap a marked Drowned."
+    if (/ a lit tile to move /.test(line))
+      return `Move: ${tap} a lit tile. ${what}: ${tap} ${one}.`;
+    return line.replace(/a lit target(, then Confirm)?\.$/, `${one}$1.`);
   }
 
   function peekNow(): PeekTarget[] {
@@ -726,7 +735,7 @@ export function createBattleScene(
       ? null
       : doom
         ? free.length > 0
-          ? `${doom} Tap Hint for a way out, or Undo.`
+          ? `${doom} Tap Hint or Undo.`
           : `${doom} ${DOOM_UNDO}`
         : peekHint(flowHint(s, L, sel, device, abilityName, wrightName, rangeOf));
     // Why the last tap did nothing, until the next thing happens.
@@ -833,7 +842,13 @@ export function createBattleScene(
     const t0 = now();
     const plan = hintPlan(rules, state(), hintAfter);
     hintShown = plan;
-    const focus = describeHint(state(), plan, lastDevice !== 'mouse');
+    // flow15: the first tap rings the hero; the second (or a tap with that hero already picked,
+    // or step 2 of a hinted move) shows where. It never arms: the player taps and confirms.
+    const hero = plan?.kind === 'step' ? (plan.action as { unit?: string } | null)?.unit : null;
+    const stage: 1 | 2 =
+      hero && (hintHero === hero || sel.unit === hero || plan?.part === 2) ? 2 : 1;
+    hintHero = hero ?? null;
+    const focus = describeHint(state(), plan, lastDevice !== 'mouse', stage);
     if (!focus) return audio.cue('invalid');
     inspect(null);
     disarm();
@@ -849,8 +864,8 @@ export function createBattleScene(
       applySelection(next);
     } else applySelection(NO_SELECTION);
     hintOn = true;
-    render.highlight?.(focus.tiles, focus.unit);
-    showHintMarks(plan);
+    render.highlight?.(focus.tiles.length ? focus.tiles : null, focus.unit);
+    showHintMarks(stage === 2 ? plan : null);
     // hint9: a hero would be lost on End turn: never point at it.
     if (!focus.unit && !focus.doomed) ui.highlight?.('endTurn');
     missNote = focus.text;
@@ -923,6 +938,7 @@ export function createBattleScene(
         : null;
     hintStepTwo = hintAfter !== null;
     hintShown = null;
+    hintHero = null;
     disarm();
     clearHint();
     showPreview(null);
@@ -1660,6 +1676,7 @@ export function createBattleScene(
     busy: () => queue.busy,
     paused: () => paused,
     selection: () => sel,
+    hinted: () => hintShown?.action ?? null,
     screenOf(x, y) {
       const r = canvas.getBoundingClientRect();
       const p = render.toScreen(x, y);

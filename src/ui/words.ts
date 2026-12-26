@@ -416,7 +416,7 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
     case 'weather':
       return { title: 'Weather', note: 'The storm hits' };
     case 'drowned':
-      return { title: 'The Drowned move', note: 'Watch the red badges' };
+      return { title: 'The Drowned move', note: 'They strike what they marked' };
     case 'surface':
       return { title: 'More Drowned', note: 'New ones rise from the marks' };
     case 'deploy':

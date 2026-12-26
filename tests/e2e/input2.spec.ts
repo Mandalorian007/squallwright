@@ -115,8 +115,8 @@ test.describe('the command flow, by touch (844×390)', () => {
     // Select: one tap. The command line says both things the wright can do (critic2 C3).
     await tapTile(page, 3, 2);
     expect((await selection(page)).unit).toBe('osric');
-    await expect(helpLine(page)).toContainText('to move, or');
-    await expect(helpLine(page)).toContainText('to act here');
+    // flow15: one short line, true on every screen (no "Gust to act here").
+    await expect(helpLine(page)).toContainText(/to move Osric|Move: tap a lit tile/);
     await expect(page.locator('.sw-abil__who')).toHaveText('Osric: move or act');
     // The choices are labelled buttons: Move (chosen to start with) and the abilities. Cancel
     // is there from the first tap.
@@ -445,7 +445,7 @@ for (const [w, h] of [
       // a lit tile is the move, and the card is the ability).
       await tapTile(page, 3, 2);
       expect((await selection(page)).unit).toBe('osric');
-      await expect(helpLine(page)).toContainText('to move, or');
+      await expect(helpLine(page)).toContainText(/to move Osric|Move: tap a lit tile/);
       await expect(move(page)).toBeHidden();
       await expect(ability(page, 'Gust')).toBeVisible();
       await expect(cancel(page)).toBeVisible();

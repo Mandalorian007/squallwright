@@ -12,6 +12,7 @@
  *
  * DOM writes are cached (written only on change); `update(dt)` allocates nothing.
  */
+
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
@@ -61,6 +62,7 @@ import {
 import { heroDownLine, heroDowns, outcomeChips, outcomeWords } from './outcome';
 import { endSubtitle, type Readout, readPreview } from './readout';
 import { ensureHudStyles } from './styles';
+import { nextWeather } from './weather-next';
 import {
   ABILITY_NAME,
   ABILITY_SHORT,
@@ -787,7 +789,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     const state = h('span', { class: 'sw-wcard__state' });
     const kit = h('span', { class: 'sw-wcard__kit' });
-    const hpNum = h('span', { class: 'sw-wcard__hpnum', 'aria-hidden': 'true' });
+    // flow15 (panel: an unlabelled green "3"): a heart and the number, so it reads as health.
+    const hpVal = h('span', { class: 'sw-wcard__hpval' });
+    const hpNum = h(
+      'span',
+      { class: 'sw-wcard__hpnum', 'aria-hidden': 'true' },
+      h('span', { class: 'sw-wcard__heart' }, '\u2665'),
+      hpVal,
+    );
     // The round portrait (D-032): the hero's face, an HP badge, and a tick once it is done.
     const face = h(
       'span',
@@ -821,7 +830,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       h('span', {}),
       kit,
     );
-    cards.set(id, { el, role, hpNum, pips, state, kit });
+    cards.set(id, { el, role, hpNum: hpVal, pips, state, kit });
     units.append(el);
   }
 
@@ -1158,7 +1167,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     inspTags,
     inspLines,
   );
-  floatHost.append(banner, insp);
+  // flow15: next turn's weather, never a surprise ("Next turn: Frost"). Portrait's weather card
+  // has room for this turn only, so the chip floats at the top left of the board's space (the
+  // sky over the far corner); the other layouts say it on the card's own "Next" line.
+  const almSoonName = h('b', { class: 'sw-alm__soon-name' });
+  const almSoon = h(
+    'div',
+    { class: 'sw-float sw-alm__soon', 'data-testid': 'weather-next', hidden: true },
+    h('span', { class: 'sw-alm__soon-label' }, 'Next turn'),
+    almSoonName,
+  );
+  floatHost.append(banner, insp, almSoon);
 
   // ---- Place the widgets ----
   const els: Record<WidgetName, HTMLElement> = {
@@ -1234,7 +1253,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const b = game?.battle;
     const card = b?.almanac.current ?? null;
     closePanel();
-    const nextLine = nextCardLine(card, b?.almanac.wideNext ?? false, b);
+    const soon = b && card ? nextWeather(b) : null;
+    const wideLine = nextCardLine(card, b?.almanac.wideNext ?? false, b);
+    const nextLine = soon
+      ? `Next turn: ${WEATHER_NAME[soon]}${wideLine?.includes('wide') ? ', twice as wide' : ''}.`
+      : wideLine;
     const content = h(
       'div',
       { class: 'sw-panel' },
@@ -1252,9 +1275,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       h(
         'p',
         { class: 'sw-alm__fx' },
-        card
-          ? weatherEffect(card, b, forecastNow?.events)
-          : 'New weather comes at the start of each turn.',
+        card ? weatherEffect(card, b, forecastNow?.events) : 'New weather comes each turn.',
       ),
       h('p', { class: 'sw-panel__note' }, WEATHER_WHEN),
       card && weatherTip(card.kind)
@@ -1790,19 +1811,23 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     text(almBand, c ? chipBand(c) : 'Starts turn 1');
     // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
     const fc = forecastNow?.events;
-    text(almFx, c ? weatherEffect(c, b, fc) : 'New weather comes at the start of each turn.');
+    text(almFx, c ? weatherEffect(c, b, fc) : 'New weather comes each turn.');
     text(almShort, c ? weatherShort(c, b, fc) : '');
     show(almShort, !!c);
     // No "Next" on the last turn of a timed battle (qa 14): no card follows it.
     // Only a wide next card is news; "New weather next turn" is every turn (uxa11y #18).
-    const next = c && b.almanac.wideNext ? nextCardLine(c, true, b) : null;
+    const soon = c ? nextWeather(b) : null;
+    const wide = c && b.almanac.wideNext ? nextCardLine(c, true, b) : null;
+    const next = soon ? `Next: ${WEATHER_NAME[soon]}${wide ? ', twice as wide' : ''}.` : wide;
     text(almNext, next ?? '');
     show(almNext, !!next);
+    text(almSoonName, soon ? WEATHER_NAME[soon] : '');
+    show(almSoon, !!soon && layout.formFactor === 'phone-portrait');
     attr(
       almanac,
       'aria-label',
       c
-        ? `Weather: ${WEATHER_NAME[c.kind]}, ${almanacBand(c).toLowerCase()}. Tap for more.`
+        ? `Weather: ${WEATHER_NAME[c.kind]}, ${almanacBand(c).toLowerCase()}.${soon ? ` Next: ${WEATHER_NAME[soon]}.` : ''} Tap for more.`
         : 'Weather',
     );
   }
@@ -2398,7 +2423,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (disposed) return;
     const b = battle();
     if (!b) return;
-    text(turnCount, b.turnLimit > 0 ? `${b.turn}/${b.turnLimit}` : String(b.turn));
+    // flow15: one format everywhere, "1 of 4" (the banner and log say "Turn 1 of 4").
+    text(turnCount, b.turnLimit > 0 ? `${b.turn} of ${b.turnLimit}` : String(b.turn));
     // A boss fight's slot already names the fight ("Turn 3 · Boss"): no aim line under it.
     const boss = b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final');
     const aim = boss ? '' : battleAim(b);
@@ -2501,6 +2527,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function placeFloats(): void {
     const r = layout.freeRect;
     const ff: FormFactor = layout.formFactor;
+    almSoon.style.transform = `translate(${Math.round(r.x + 8)}px, ${Math.round(r.y + 8)}px)`;
     // Phone landscape has no band: the banner takes the readout's place, top left over the sea.
     // integrate12: phone portrait lays it over the help line under the board (the caption lane),
     // one line high like the rails' band, so the board no longer keeps a banner's height of sky
