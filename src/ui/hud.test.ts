@@ -745,7 +745,7 @@ describe('HUD', () => {
   it('a battle with no run does not claim to be saved (qa 16)', () => {
     hud.play([{ type: 'battleWon', reason: 'survived' } as GameEvent], state);
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Hearts lost');
+    expect(text).toContain('Town hits');
     expect(text).not.toMatch(/Saved/);
   });
 
@@ -761,8 +761,8 @@ describe('HUD', () => {
       state,
     );
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Hearts lost');
-    expect(text).toContain('+1 heart');
+    expect(text).toContain('Town hits');
+    expect(text).toContain('Town +1');
     byText('Continue')?.click();
     expect(extras.map((e) => e.kind)).toContain('continue');
   });
@@ -805,7 +805,7 @@ describe('HUD', () => {
     const after = rules.applyAction(state, a).state.battle!.glass;
     expect(glass - after).toBe(1);
     expect((q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ')).toMatch(
-      /^Costs 1 heart now · then /,
+      /^Costs the town 1 now · then /,
     );
     const pending = root.querySelectorAll('.sw-glass__mark[data-pending]');
     expect(pending).toHaveLength(1);
@@ -844,7 +844,9 @@ describe('HUD', () => {
     ] as unknown as GameEvent[];
     hud.heard?.(lost);
     hud.play(lost, state);
-    expect(document.body.textContent).toContain('2 house hits on turn 2 took your last hearts');
+    expect(document.body.textContent).toContain(
+      '2 house hits on turn 2 were too much for the town',
+    );
     expect(q('[data-testid="result-continue"]')).toBeNull();
     expect(q('[data-testid="result-quit"]')).toBeTruthy();
     expect(q('[data-testid="result-end-run"]')).toBeTruthy();
@@ -880,7 +882,9 @@ describe('HUD', () => {
       { type: 'battleLost', reason: 'glassEmpty' },
     ] as unknown as GameEvent[]);
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' }] as GameEvent[], state);
-    expect(document.body.textContent).toContain('3 house hits on turn 3 took your last hearts');
+    expect(document.body.textContent).toContain(
+      '3 house hits on turn 3 were too much for the town',
+    );
   });
 
   it('the tutorial loss has no way to end the run (D-030a)', () => {

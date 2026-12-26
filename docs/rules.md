@@ -29,9 +29,11 @@ The casual redesign changed the rules below. **Where this section and a later on
 section is the truth**, and so is `src/rules/`. The later sections still describe everything the
 casual rules left alone. Sections marked "(retired by §0)" keep their text for a later hard mode.
 
-**R-0.1 Hearts.** The storm-glass holds 10 (`GLASS_MAX`, `run.ts`). A won battle heals 2
-(`MEND_WIN`), a clean one (no house hit) heals 3 (`MEND_CLEAN`). A core spent on mending still
-heals 2 (`MEND_CORE`). Healing never goes above the max. `starsFor(housesHit)` rates a won battle:
+**R-0.1 The town.** The storm-glass, shown to players as the **Town** with a house icon
+(hearts18), holds 10 (`GLASS_MAX`, `run.ts`). Each house hit costs the town 1. A won battle repairs 2
+(`MEND_WIN`), a clean one (no house hit) repairs 3 (`MEND_CLEAN`). A core spent on mending still
+repairs 2 (`MEND_CORE`). Repair never goes above the max. Hearts (♥) are a hero's own HP only
+(P-29: back to full next battle); the results name each hurt or downed hero. `starsFor(housesHit)` rates a won battle:
 3 stars for no house hit, 2 for one, 1 for more.
 
 **R-0.2 Move and act in any order.** Each wright has one move and one ability a turn, in either
@@ -109,7 +111,7 @@ coming turn takes if the turn ended now. Empty means free.
 **R-0.13 The upgrade offer** (`run.ts:offeredUpgrades`, refine3). The core screen offers three
 upgrades (`UPGRADE_OFFER`): every upgrade shuffled by `${seed}/offer/${regionsDone.length}`, the
 owned ones dropped, the first three kept, in id order. Only those are legal `pickUpgrade`s. Below
-full hearts, `mendGlass` (+2, `MEND_CORE`) is the fourth choice; `skipUpgrade` keeps the core. With
+a full town, `mendGlass` (+2, `MEND_CORE`) is the fourth choice; `skipUpgrade` keeps the core. With
 a second core, taking one moves the next upgrade in line onto the offer.
 
 **R-0.14 Boss length** (refine3). Boss health is tuned so the novice bot finishes each boss in 3

@@ -91,9 +91,11 @@ import {
   resultWords,
   riseWords,
   stepBanner,
+  TOWN_WORD,
   tagWords,
   tileAt,
   tileWords,
+  townWords,
   turnLabel,
   UNDO_WORDS,
   UPGRADE_NAME,
@@ -755,14 +757,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const marks: HTMLElement[] = [];
   const glass = h(
     'div',
-    { class: 'sw-hud sw-card sw-glass', role: 'meter', 'aria-label': 'Hearts' },
-    h(
-      'div',
-      { class: 'sw-glass__row' },
-      iconSvg('heart', 'sw-glass__heart'),
-      h('span', { class: 'sw-label' }, 'Hearts'),
-      glassNum,
-    ),
+    { class: 'sw-hud sw-card sw-glass', role: 'meter', 'aria-label': TOWN_WORD },
+    // hearts18: the run's health is the town's (each house hit costs it 1), so it wears the
+    // house icon and says "Town"; hearts are the heroes' alone (their portraits and plates).
+    h('div', { class: 'sw-glass__row' }, iconSvg('house', 'sw-glass__house'), glassNum),
+    h('span', { class: 'sw-label sw-glass__label' }, TOWN_WORD),
     glassMarks,
   );
 
@@ -1663,10 +1662,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             {
               class: 'sw-result__crest',
               'aria-hidden': 'true',
-              // No hearts left: an empty heart, never a full one over "0 / 10" (uxa11y #7).
+              // The town spent: an empty house, never a full one over "0 / 10" (uxa11y #7).
               ...(b.glass <= 0 ? { 'data-empty': '' } : {}),
             },
-            iconSvg('heart'),
+            iconSvg('house'),
           );
     const content = h(
       'div',
@@ -1683,6 +1682,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         ]),
       ),
       words.good ? h('p', { class: 'sw-panel__good' }, words.good) : null,
+      h(
+        'p',
+        {
+          class: 'sw-panel__heroes',
+          'data-testid': 'result-heroes',
+          ...(words.heroes.hurt ? { 'data-hurt': '' } : {}),
+        },
+        h('span', { class: 'sw-panel__heart', 'aria-hidden': 'true' }, '\u2665'),
+        words.heroes.text,
+      ),
       words.foot ? h('p', { class: 'sw-panel__note' }, words.foot) : null,
       h('div', { class: 'sw-panel__row' }, ...row),
     );
@@ -1995,7 +2004,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     attr(
       glass,
       'aria-label',
-      cost > 0 ? `Hearts: this costs ${cost} now, ${n - cost} left` : 'Hearts',
+      cost > 0
+        ? `${TOWN_WORD}: this costs ${cost} now, ${n - cost} left`
+        : townWords(n, b.glassMax),
     );
   }
 

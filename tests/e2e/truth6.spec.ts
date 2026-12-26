@@ -133,7 +133,7 @@ for (const [width, height] of VIEWPORTS) {
       await expect(page.locator('.sw-abil__confirm')).toBeVisible();
 
       // The forecast: the line names the cost now, the meter hollows that many marks.
-      await expect(page.locator('.sw-read')).toContainText(/^Costs 1 heart now · then /);
+      await expect(page.locator('.sw-read')).toContainText(/^Costs the town 1 now · then /);
       const pending = await page.locator('.sw-glass__mark[data-pending]').count();
       expect(pending).toBe(1);
       const forecast = before - pending;

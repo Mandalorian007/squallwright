@@ -168,7 +168,9 @@ const CSS = `
   background: linear-gradient(to top right, transparent 38%, ${BONE} 38% 62%, transparent 62%); }
 @keyframes sw-hp-lose { 0% { background-color: ${BONE}; } 50% { background-color: transparent; } }
 .sw-hp[data-lose] { border-color: ${BONE}; }
-.sw-hp i[data-s="risk"] { background: none; border-color: ${PALETTE.signal}; border-width: 2px; }
+/* hearts18: a pip at risk is still health the unit has: it stays filled, ringed in threat red, so
+   the plate counts the same as the hero's portrait (a hollow pip read as already lost). */
+.sw-hp i[data-s="risk"] { border-color: ${PALETTE.signal}; border-width: 2px; }
 .sw-hp[data-risk] { border-color: ${PALETTE.signal}; box-shadow: 0 0 0 1px ${PALETTE.outline}; }
 .sw-hp[data-skull] { grid-template-columns: auto; padding: 1px 3px; }
 .sw-hp[data-skull] i { display: none; }
@@ -190,7 +192,20 @@ const CSS = `
 .sw-hp[data-bar]::after { content: ''; display: block; height: 7px; box-sizing: border-box; border: 1px solid ${BONE};
   border-radius: 2px; background: linear-gradient(to right, ${BONE} 0 var(--a, 100%),
   ${PALETTE.signal} var(--a, 100%) var(--k, 100%), ${BONE}66 var(--k, 100%) var(--f, 100%), transparent var(--f, 100%)); }
-.sw-hp[data-side="wright"] { box-shadow: inset 0 -2px 0 var(--sw-w, ${BONE}); }
+/* hearts18 (casual panel 17: "whose 1/3 bar is whose?"): a hero's plate is the hero's own colour,
+   rim, caret and pips, so it matches the figure under it and its portrait; a Drowned's plate stays
+   plain bone on dark, square-cornered. */
+.sw-hp[data-side="wright"] { border-color: var(--sw-w, ${BONE}); border-radius: 5px; }
+.sw-hp[data-side="wright"]::before { border-top-color: var(--sw-w, ${BONE}); }
+.sw-hp[data-side="wright"] i { background: var(--sw-w, ${BONE}); border-color: var(--sw-w, ${BONE}); border-radius: 50%; }
+.sw-hp[data-side="wright"] i[data-s="off"] { background: none; border-color: ${BONE}66; }
+.sw-hp[data-side="wright"] i[data-s="lose"] { background-color: transparent;
+  background-image: linear-gradient(to top right, transparent 38%, var(--sw-w, ${BONE}) 38% 62%, transparent 62%);
+  animation-name: sw-hp-lose-w; }
+@keyframes sw-hp-lose-w { 0% { background-color: var(--sw-w, ${BONE}); } 50% { background-color: transparent; } }
+.sw-hp[data-side="wright"] i[data-s="risk"] { border-color: ${PALETTE.signal}; }
+.sw-hp[data-side="wright"][data-risk] { border-color: ${PALETTE.signal}; }
+.sw-hp[data-side="drowned"] { border-radius: 1px; }
 .sw-hp__top { position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%);
   display: flex; gap: 3px; align-items: stretch; white-space: nowrap; }
 .sw-hp__top[hidden], .sw-hp__top > [hidden] { display: none; }

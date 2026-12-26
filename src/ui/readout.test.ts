@@ -325,7 +325,7 @@ describe('the glass an action costs now (truth6)', () => {
     expect(glass - r.glassCost).toBe(done);
     const n = ctx.after.summary.housesHit;
     expect(r.text).toBe(
-      `Costs 1 heart now · then ${n > 0 ? `${n} house ${n === 1 ? 'hit' : 'hits'}` : 'houses safe'}`,
+      `Costs the town 1 now · then ${n > 0 ? `${n} house ${n === 1 ? 'hit' : 'hits'}` : 'houses safe'}`,
     );
     expect(r.parts[0]?.tone).toBe('bad');
   });
@@ -335,7 +335,7 @@ describe('the glass an action costs now (truth6)', () => {
     expect(glassCost(p)).toBe(1);
     expect(
       readPreview(p, false, { what: 'gust', before: prev([], 0), after: prev([], 0) }).text,
-    ).toBe('Costs 1 heart now · then houses safe');
+    ).toBe('Costs the town 1 now · then houses safe');
   });
 
   it('a forecast never carries a cost now', () => {
@@ -357,7 +357,7 @@ describe('the glass an action costs now (truth6)', () => {
           const { r } = read(s, a);
           const done = rules.applyAction(s, a).state.battle!.glass;
           expect(s.battle!.glass - r.glassCost, JSON.stringify(a)).toBe(done);
-          expect(/hearts? now/.test(r.text), JSON.stringify(a)).toBe(r.glassCost > 0);
+          expect(/costs the town \d+ now/i.test(r.text), JSON.stringify(a)).toBe(r.glassCost > 0);
           checked++;
           if (r.glassCost > 0) costly++;
         }

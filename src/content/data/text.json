@@ -177,7 +177,7 @@
     "won": "You broke the Engine!",
     "lostTitle": "The storm wins this time",
     "lost": {
-      "glassEmpty": "You ran out of hearts. The valley will be waiting when you come back.",
+      "glassEmpty": "The town took too many hits. The valley will be waiting when you come back.",
       "wrightsDown": "All three heroes are down. Rest up and try again."
     },
     "again": "Ready for another go? Start a new run."
@@ -191,7 +191,7 @@
       "note": "Choose one. It lasts for the rest of the run."
     },
     "mend": {
-      "title": "Heal hearts"
+      "title": "Repair the town"
     }
   },
   "results": {
@@ -239,7 +239,7 @@
     "cards": [
       {
         "title": "Guard the houses",
-        "text": "The Drowned attack the houses. Every hit on a house costs one heart."
+        "text": "The Drowned attack the houses. Every hit on a house costs the town 1."
       },
       {
         "title": "See every attack",
@@ -268,7 +268,7 @@
     "note": "One storm a day, the same for everyone.",
     "labels": {
       "turns": "Turns",
-      "glass": "Hearts",
+      "glass": "Town",
       "houses": "Houses safe",
       "kills": "Drowned beaten",
       "streak": "Streak",
@@ -280,7 +280,7 @@
       "shoreCleared": "Shore cleared",
       "bossDefeated": "Storm broken",
       "engineBroken": "Storm broken",
-      "glassEmpty": "Out of hearts",
+      "glassEmpty": "Town fell",
       "wrightsDown": "Heroes down"
     },
     "streak": {
