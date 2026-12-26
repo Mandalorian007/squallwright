@@ -504,7 +504,8 @@ export type GameEvent =
   | { type: 'attackSkipped'; unit: UnitId; reason: 'frozen' | 'mired' }
   | { type: 'spawnMarked'; marks: SpawnMark[] }
   | { type: 'spawnBlocked'; at: Coord; by: UnitId }
-  | { type: 'surface'; unit: UnitId; def: UnitDefId; at: Coord }
+  /** depth18: `hp` only when it differs from the def's (a hardy Drowned, R-11.1a). */
+  | { type: 'surface'; unit: UnitId; def: UnitDefId; at: Coord; hp?: number }
   | { type: 'bossPhase'; unit: UnitId; phase: 2; def: UnitDefId; hp: number }
   /** bosses14: the bosses dive at half strength and call `marks` (already in `spawns`). */
   | { type: 'bossDive'; units: UnitId[]; def: UnitDefId; marks: SpawnMark[] }
@@ -676,6 +677,11 @@ export interface RegionDef {
   bossMap: MapId;
   enemyPool: { def: UnitDefId; weight: number }[];
   deck: { kind: WeatherKind; count: number }[];
+  /**
+   * depth18 (R-11.1a): Drowned kinds that are hardy here: +1 max HP in this region's regular
+   * battles (never bosses, never a boss's called Drowned). Absent = none.
+   */
+  hardy?: UnitDefId[];
 }
 
 export interface Content {

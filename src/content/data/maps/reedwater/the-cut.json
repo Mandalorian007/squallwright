@@ -94,11 +94,11 @@
   "spawnSchedule": [0, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "A landslip split the village in two. The wind comes straight up the cut.",
-  "teaches": "Two chasms down the middle and a gust-heavy deck: push the Drowned in, and keep your own wrights off the edge when the Almanac shows wind. Shellbacks are braced, so the wind and Osric never move them.",
+  "teaches": "Two chasms down the middle and a gust-heavy deck: push the Drowned in, and keep your own wrights off the edge when the Almanac shows wind. Shellbacks are braced, so the wind and Osric never move them, and the shell blocks 2 of every hit until Rime freezes it.",
   "enemyPool": [
     {
       "def": "beetle",
-      "weight": 1
+      "weight": 3
     },
     {
       "def": "shellback",

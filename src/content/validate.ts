@@ -334,8 +334,16 @@ export function validateContent(raw: RawContent): ContentPack {
       r,
       p,
       ['id', 'name', 'order', 'battles', 'mapPool', 'bossMap', 'enemyPool', 'deck'],
-      ['blurb'],
+      ['blurb', 'hardy'],
     );
+    if ('hardy' in r) {
+      const hardy = c.arr(r.hardy, `${p}.hardy`);
+      hardy?.forEach((d, i) => {
+        const u = units[d as string] as { side?: unknown; boss?: unknown } | undefined;
+        if (!u || u.side !== 'drowned' || u.boss)
+          c.fail(`${p}.hardy[${i}]`, `"${String(d)}" is not a non-boss Drowned`);
+      });
+    }
     if (r.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
     c.label(r.name, `${p}.name`);
     if ('blurb' in r) c.copy(r.blurb, `${p}.blurb`);

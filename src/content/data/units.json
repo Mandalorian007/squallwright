@@ -91,7 +91,7 @@
     "hp": 3,
     "move": 2,
     "size": 1,
-    "armor": 1,
+    "armor": 2,
     "braced": true,
     "flier": false,
     "boss": false,

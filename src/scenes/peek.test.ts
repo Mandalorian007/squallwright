@@ -5,7 +5,7 @@ import { createRules } from '../rules';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameState } from '../rules/types';
 import { touchesFoe } from './battle-model';
-import { peekLabel, peekTargets, peekTiles } from './peek';
+import { chipsNameKills, peekLabel, peekTargets, peekTiles } from './peek';
 
 const content = loadContent();
 const rules = createRules(content);
@@ -64,5 +64,43 @@ describe('peekLabel', () => {
     expect(peekLabel({ ...base, dmg: 3 })).toBe('\u22123');
     expect(peekLabel({ ...base, frozen: 1 })).toBe('Freezes');
     expect(peekLabel(base)).toBe('Hits');
+  });
+});
+
+describe('depth18: after Act I the chips show damage, not kills', () => {
+  const base = { x: 0, y: 0, ability: 'bolt' as const, kills: 0, dmg: 0, frozen: 0 };
+  it('Act I and Easy name kills; the cliffs and on do not', () => {
+    expect(chipsNameKills({ regionId: 'reedwater', easy: false })).toBe(true);
+    expect(chipsNameKills({ regionId: 'gale-cliffs', easy: true })).toBe(true);
+    expect(chipsNameKills({ regionId: 'gale-cliffs', easy: false })).toBe(false);
+    expect(chipsNameKills({ regionId: 'rime-fens' })).toBe(false);
+  });
+
+  it('a sinking hit shows its damage; a drop with none says Falls', () => {
+    expect(peekLabel({ ...base, kills: 1, hit: 3 }, false)).toBe('\u22123');
+    expect(peekLabel({ ...base, kills: 2, hit: 6 }, false)).toBe('\u22126');
+    expect(peekLabel({ ...base, kills: 1, hit: 3, houses: 1 }, false)).toBe('\u22123, hits house');
+    expect(peekLabel({ ...base, dmg: 2, hit: 2 }, false)).toBe('\u22122');
+    expect(peekLabel({ ...base, kills: 1 }, false)).toBe('Falls');
+    expect(peekLabel({ ...base, frozen: 1 }, false)).toBe('Freezes');
+    expect(peekLabel(base, false)).toBe('Hits');
+  });
+
+  it("situation 1's real chips, read as after Act I, never say Kills", () => {
+    const g = start();
+    const L = rules.legalActions(g);
+    const preview = (a: Action) => rules.previewAction(g, a);
+    let sinks = 0;
+    for (const unit of ['wren', 'osric', 'hesper']) {
+      for (const t of peekTargets(g, L, unit, preview)) {
+        const label = peekLabel(t, false);
+        expect(label).not.toMatch(/Kills/);
+        if (t.kills > 0) {
+          sinks++;
+          expect(label).toMatch(/^(\u2212\d+|Falls)(, hits house)?$/);
+        }
+      }
+    }
+    expect(sinks).toBeGreaterThan(0);
   });
 });
