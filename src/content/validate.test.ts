@@ -363,13 +363,13 @@ describe('maps', () => {
       c.m('the-eye').units[0] = { def: 'maelstrom', x: 0, y: 2 };
     }, /stands on \(0,3\), which is "c"/);
   });
-  test('regular battles: 5 turns, 4 spawn entries, no bosses', () => {
+  test('regular battles: 4 turns, 3 spawn entries, no bosses (battles13)', () => {
     expectIssue((c) => {
-      c.m('millrace').turnLimit = 4;
-    }, /millrace\.json\.turnLimit: must be one of 5/);
+      c.m('millrace').turnLimit = 5;
+    }, /millrace\.json\.turnLimit: must be one of 4/);
     expectIssue((c) => {
-      c.m('millrace').spawnSchedule = [1, 1, 1, 1, 1];
-    }, /spawnSchedule: needs 4 entries/);
+      c.m('millrace').spawnSchedule = [1, 1, 1, 1];
+    }, /spawnSchedule: needs 3 entries/);
     expectIssue((c) => {
       c.m('millrace').units.push({ def: 'maelstrom', x: 0, y: 5 });
     }, /a regular battle has no bosses/);

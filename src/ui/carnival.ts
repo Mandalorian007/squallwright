@@ -343,6 +343,13 @@ ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
 /* A boss battle's "14 · Boss" widens the turn box: the weather chip gives up its icon so the band's
    two lines still fit (boss-turn e2e at 390 and 360 px). */
 ${PP} .tc-region[data-region="top"]:has(.sw-turn__boss:not([hidden])) .sw-alm .sw-glyph { display: none; }
+/* battles13: so does a regular battle's goal line ("Turn 2/4 ★★☆ / Hold the shore"). */
+${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm .sw-glyph { display: none; }
+/* On the narrowest phones (360 px) the chip keeps its name and the sheet a tap opens; the band
+   ("On puddles") gives way to the goal line. */
+@media (max-width: 379px) {
+  ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { display: none; }
+}
 ${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
 ${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
   text-shadow: 0 2px 0 var(--sc-line); }
@@ -363,6 +370,25 @@ ${PL} .sw-turn__num { font-size: 15px; }
 ${PL} .sw-turn__boss:not([hidden]) { display: block; font-size: 10px; line-height: 1; color: var(--sc-gold); }
 ${PL} .sw-turn__dot { display: none; }
 ${PL} .sw-turn__word { text-transform: none; letter-spacing: 0; }
+/* battles13: the one goal badge, portrait only: three small lines in the 60 px bar, "★★☆" over
+   "Turn 2/4" over "Hold the shore". Calm: body type, soft colour, the stars small and gold (an
+   unlit one is faint). Kept narrow so the weather chip's two lines still fit beside it. Elsewhere
+   the head unwraps and the slot reads as before ("Turn" over "2/4"). */
+.sw-turn__head { display: contents; }
+.sw-turn__stars, .sw-turn__aim { display: none; }
+${PP} .sw-turn__text { gap: 1px; }
+${PP} .sw-turn__head { display: inline-flex; align-items: baseline; white-space: pre; }
+${PP} .sw-turn__head .sw-turn__word { font-size: 15px; line-height: 1.05; color: var(--sc-text); font-weight: 800; }
+${PP} .sw-turn__head .sw-turn__num { font-size: 15px; line-height: 1.05; }
+${PP} .sw-turn__stars { display: inline-flex; gap: 1px; line-height: 1; }
+/* A boss fight keeps its slot as it was ("Turn" over "14 · Boss", boss-turn e2e): no stars row. */
+${PP} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__head { display: contents; }
+${PP} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__stars { display: none; }
+.sw-turn__star::before { content: '★'; font-size: 11px; color: rgba(221, 210, 179, 0.28); }
+.sw-turn__star[data-lit]::before { color: var(--sc-gold); }
+${PP} .sw-turn__aim { display: block; font-family: var(--sw-font-body); font-weight: 700; font-size: 12px;
+  line-height: 1.1; color: var(--sc-soft); white-space: nowrap; text-transform: none; letter-spacing: 0; }
+${PP} .sw-turn__aim[hidden] { display: none; }
 ${PP} .sw-turn__btns { gap: 4px; }
 ${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }
 

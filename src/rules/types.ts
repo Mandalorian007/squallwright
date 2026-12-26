@@ -228,6 +228,16 @@ export interface BattleState {
   spawnCycle?: number[];
   /** No more marks while this many non-boss Drowned and marks are on the board (R-11.3b). */
   spawnCap?: number;
+  /**
+   * Easy (battles13): offered after a loss; every wave is halved, rounded down (`marksThisTurn`).
+   * Absent = false.
+   */
+  easy?: boolean;
+  /**
+   * The quick star's turn (battles13): win by clearing the shore on or before it. Absent = the
+   * turn before `turnLimit`. Boss and final battles ignore it (their star is "no hero down").
+   */
+  starTurn?: number;
   /** Region enemy pool for surfacing. */
   enemyPool: { def: UnitDefId; weight: number }[];
   /** 1-based. */
@@ -581,7 +591,9 @@ export interface MapDef {
    * only as many marks as fit under the cap (R-11.3b).
    */
   spawnCap?: number;
-  /** 5 for regular battles, 0 for boss/final. */
+  /** The quick star's turn (battles13); absent = the turn before `turnLimit`. Regular maps only. */
+  starTurn?: number;
+  /** 4 for regular battles (battles13), 0 for boss/final. */
   turnLimit: number;
   /** Overrides the region's spawn table for this map (D-015). */
   enemyPool?: { def: UnitDefId; weight: number }[];

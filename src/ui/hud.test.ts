@@ -691,8 +691,15 @@ describe('HUD', () => {
     expect(q('[data-testid="result-continue"]')).toBeNull();
     expect(q('[data-testid="result-quit"]')).toBeTruthy();
     expect(q('[data-testid="result-end-run"]')).toBeTruthy();
+    // battles13: Try again on Easy, the same battle with every wave halved.
+    expect(q('[data-testid="result-easy"]')?.textContent).toBe('Try again on Easy');
     q<HTMLButtonElement>('[data-testid="result-retry"]')?.click();
     expect(extras.map((e) => e.kind)).toEqual(['retry']);
+    make();
+    hud.offerRetry?.('always');
+    hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
+    q<HTMLButtonElement>('[data-testid="result-easy"]')?.click();
+    expect(extras.at(-1)).toEqual({ kind: 'retry', easy: true });
     // Or end the run instead: that is the panel's continue.
     make();
     hud.offerRetry?.('always');
@@ -724,6 +731,7 @@ describe('HUD', () => {
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
     expect(q('[data-testid="result-retry"]')?.textContent).toContain('Try again');
     expect(q('[data-testid="result-end-run"]')).toBeNull();
+    expect(q('[data-testid="result-easy"]')).toBeNull();
     expect(document.body.textContent).not.toContain('The run ends here');
   });
 

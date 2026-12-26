@@ -99,7 +99,9 @@ describe('chooseBotAction', () => {
     expect(killsOffered).toBeGreaterThan(5);
     expect(killsTaken / killsOffered).toBeGreaterThan(0.5);
     expect(costlyButWorth).toBeLessThan(abilities / 4);
-  });
+    // battles13: a clear shore waits for the last wave, so these 25 battles run longer (~20 s
+    // alone, past 30 s under a loaded machine): an explicit budget.
+  }, 90_000);
 
   it('scores a house hit and a wright hurt below nothing', () => {
     const ctl = createController(rules, { initial: fakeBattleState(rules, 'score') });

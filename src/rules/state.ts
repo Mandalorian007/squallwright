@@ -257,11 +257,74 @@ export function checkWin(ctx: Ctx): boolean {
   if (s.kind === 'battle') {
     if (s.phase !== 'player') return false;
     for (const u of s.units) if (u.side === 'drowned') return false;
-    s.spawns = [];
+    // battles13: the shore is clear only once no wave is still coming (R-12.3).
+    if (wavesLeft(s) > 0) return false;
     win(ctx, 'shoreCleared');
     return true;
   }
   for (const u of s.units) if (u.side === 'drowned' && defOf(ctx.c, u).boss) return false;
   win(ctx, s.kind === 'final' ? 'engineBroken' : 'bossDefeated');
   return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Waves (R-11.3, battles13)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * How many marks the schedule asks for this turn (before the cap): the schedule's entry; past its
+ * end, the `spawnCycle` if the map has one, else the last entry in a boss or final battle, else 0.
+ * On Easy (battles13, offered after a loss) every wave is halved, rounded down.
+ */
+export function marksThisTurn(
+  s: Pick<BattleState, 'turn' | 'kind' | 'spawnSchedule' | 'spawnCycle'> &
+    Partial<Pick<BattleState, 'easy'>>,
+): number {
+  const k = scheduledMarks(s);
+  return s.easy ? Math.floor(k / 2) : k;
+}
+
+function scheduledMarks(
+  s: Pick<BattleState, 'turn' | 'kind' | 'spawnSchedule' | 'spawnCycle'>,
+): number {
+  const sched = s.spawnSchedule;
+  const k = sched[s.turn - 1];
+  if (k !== undefined) return k;
+  const cyc = s.spawnCycle;
+  if (cyc && cyc.length > 0) return cyc[(s.turn - 1 - sched.length) % cyc.length]!;
+  return s.kind !== 'battle' && sched.length > 0 ? sched[sched.length - 1]! : 0;
+}
+
+/**
+ * Waves still to come in a regular battle (battles13): the marks on the board now plus the turns
+ * after this one (before the final turn, which places none) whose schedule asks for marks. 0 for
+ * boss and final battles, which are won by the boss, not the shore. Deterministic: it reads only
+ * the schedule, never the spawn stream, so a preview and the result agree.
+ */
+export function wavesLeft(
+  s: Pick<
+    BattleState,
+    'turn' | 'kind' | 'spawnSchedule' | 'spawnCycle' | 'turnLimit' | 'spawns' | 'phase'
+  > &
+    Partial<Pick<BattleState, 'easy'>>,
+): number {
+  if (s.kind !== 'battle' || s.turnLimit <= 0) return 0;
+  let n = s.spawns.length > 0 ? 1 : 0;
+  // In the deploy phase turn 1's marks are not placed yet.
+  const from = s.phase === 'deploy' ? s.turn : s.turn + 1;
+  for (let t = Math.max(1, from); t < s.turnLimit; t++) {
+    if (marksThisTurn({ ...s, turn: t }) > 0) n++;
+  }
+  return n;
+}
+
+/** The last turn on which a wave surfaces (0 if none): after it, clearing the shore wins. */
+export function lastWaveTurn(
+  s: Pick<BattleState, 'kind' | 'spawnSchedule' | 'spawnCycle' | 'turnLimit'> &
+    Partial<Pick<BattleState, 'easy'>>,
+): number {
+  if (s.kind !== 'battle' || s.turnLimit <= 0) return 0;
+  let last = 0;
+  for (let t = 1; t < s.turnLimit; t++) if (marksThisTurn({ ...s, turn: t }) > 0) last = t;
+  return last;
 }

@@ -17,8 +17,8 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createSaveStore } from '@thunderclap-engine/engine/save';
-import { type ContentPack, FIRST_MAP } from '../content';
-import { deployed, starsFor } from '../game/casual';
+import { type ContentPack, FIRST_MAP, setupForMap } from '../content';
+import { deployed } from '../game/casual';
 import {
   discard,
   hintPlan,
@@ -71,6 +71,7 @@ import {
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { celebrate, rainOut, ribbon } from '../render/floaters';
 import { GROUNDED_REACH } from '../rules/abilities';
+import { battleStars, easyStart } from '../rules/goals';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type {
@@ -457,6 +458,15 @@ export function createBattleScene(
           });
       }
       return { version: 1, run: null, battle: rules.newBattle(setup) };
+    }
+    // Dev only (battles13 shots): `?map=sea-wall` opens that map as a lone battle, auto-deployed.
+    if (import.meta.env.DEV) {
+      const id = new URLSearchParams(location.search).get('map');
+      const pack = content as ContentPack;
+      if (id && pack.maps?.[id]) {
+        const setup = setupForMap(pack, id, { seed: seedText });
+        return { version: 1, run: null, battle: rules.newBattle(setup) };
+      }
     }
     return firstRunBattle(rules, seedText);
   }
@@ -1457,7 +1467,10 @@ export function createBattleScene(
       case 'retry':
         if (retryState) {
           addRetrySeconds(openRetryStore(), state(), liveSeconds);
-          exit({ kind: 'restart', state: retryState });
+          // battles13: "Try again on Easy" is the same start with every wave halved.
+          const b = retryState.battle;
+          const start = e.easy && b ? { ...retryState, battle: easyStart(b) } : retryState;
+          exit({ kind: 'restart', state: start });
         }
         break;
       case 'helpTap':
@@ -1491,7 +1504,7 @@ export function createBattleScene(
     // last battle leaves its win to the run-won screen next, which has its own confetti and
     // sting (run/flow.ts), so the climax plays once.
     if (s.battle?.phase === 'won') {
-      if (s.run?.stage !== 'won') celebrate(starsFor(s.battle.stats.housesHit));
+      if (s.run?.stage !== 'won') celebrate(battleStars(s.battle) || 1);
     } else rainOut();
     if (daily) return dailyOver(s);
     const won = s.battle!.phase === 'won';
@@ -1507,7 +1520,7 @@ export function createBattleScene(
     // D-032: stars for a won run battle (★ win, ★★ at most one house hit, ★★★ none), kept on
     // the run so the reward screen, the run map and the run's end all read them.
     if (won && s.run && s.battle) {
-      recordStars(s.run, s.battle.stats.housesHit);
+      recordStars(s.run, battleStars(s.battle));
       const live = controller.state.run;
       if (live && live !== s.run) (live as StarredRun).stars = (s.run as StarredRun).stars;
       if (save) writeSave(save, s);

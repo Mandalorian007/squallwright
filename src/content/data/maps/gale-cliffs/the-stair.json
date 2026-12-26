@@ -91,8 +91,8 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [1, 1, 1, 0],
-  "turnLimit": 5,
+  "spawnSchedule": [1, 2, 0],
+  "turnLimit": 4,
   "blurb": "Two narrow stairs cross the gorge. Whatever is pushed sideways on a stair falls.",
   "teaches": "A gorge with two one-tile crossings. The Drowned queue on the stairs, so a sideways Gust, Draft or wind drops them; spitters lob across the gap instead."
 }

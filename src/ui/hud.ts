@@ -17,12 +17,12 @@ import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent, type UiTagId } from '../content';
 import { HOUSE_BEAT } from '../fx/durations';
-import { starsFor } from '../game/casual';
 import type { SwCtx } from '../game/engine';
 import type { RetryOffer } from '../game/retry';
 import type { HudPart, Pick, ScreenInsets, UiIntent, UiLayer } from '../game/view';
 import { createRules } from '../rules';
 import { GROUNDED_REACH, HEADWIND_IMPACT } from '../rules/abilities';
+import { battleAim, battleGoals, battleStars, starsInReach } from '../rules/goals';
 import type {
   AbilityId,
   AlmanacCard,
@@ -117,7 +117,7 @@ export type HudExtra =
   /** The Move button: back to choosing a tile to move to (input2). */
   | { kind: 'move' }
   /** D-032: the loss panel's "Try again" (only when `offerRetry` offered one). */
-  | { kind: 'retry' }
+  | { kind: 'retry'; easy?: boolean }
   /** D-032: the Hint button (`data-action="hint"`). The help lane wires what it shows. */
   | { kind: 'hint' };
 
@@ -390,6 +390,9 @@ function forecastAfter(p: Preview): Preview | null {
   }
 }
 
+/** The loss panel's second offer (battles13): the same battle with fewer Drowned coming. */
+const EASY_RETRY_WORDS = 'Try again on Easy';
+
 /** "Turn 3 of 5" → "3 of 5" (refine1: calmer than "3/5"; the word "Turn" sits above it). */
 const turnNumber = (label: string): string => label.slice(5);
 
@@ -547,9 +550,9 @@ export function aimedShort(a: AbilityId): string {
   return rest === s ? s : rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-/** Stars for a won battle (D-032): the flow lane's `starsFor`, so the panel and the run agree. */
-export function starsShown(housesHit: number): 1 | 2 | 3 {
-  return starsFor(housesHit);
+/** Stars for a won battle (battles13): the rules' `battleStars`, so the panel and the run agree. */
+export function starsShown(b: BattleState): 0 | 1 | 2 | 3 {
+  return battleStars(b);
 }
 
 /**
@@ -691,11 +694,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const turnNum = h('span', { class: 'sw-turn__num' }, turnCount, turnBoss);
   // A boss battle has no turn limit (rules: turnLimit 0), so its count is a bare number with the
   // fight's name beside it: "Turn 3 · Boss" (refine3 #10; "no rush" read as odd copy).
+  // battles13: the one goal badge, in portrait: the stars still in reach (drawn by CSS, so the
+  // slot's text stays "Turn 2/4"), over "Turn 2/4", over what to do now ("Hold the shore").
+  const turnStars = [0, 1, 2].map(() => h('span', { class: 'sw-turn__star' }));
+  const turnStarRow = h('span', { class: 'sw-turn__stars', 'aria-hidden': 'true' }, ...turnStars);
+  const turnAim = h('span', { class: 'sw-turn__aim' });
   const turnText = h(
     'span',
     { class: 'sw-turn__text' },
-    h('span', { class: 'sw-turn__word' }, 'Turn '),
-    turnNum,
+    turnStarRow,
+    h('span', { class: 'sw-turn__head' }, h('span', { class: 'sw-turn__word' }, 'Turn '), turnNum),
+    turnAim,
   );
   const pauseBtn = h(
     'button',
@@ -1427,6 +1436,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const row = words.retry
       ? [
           button(words.retry, { kind: 'retry' }, true, 'result-retry'),
+          // battles13: after a loss, the same battle with every wave halved (once is enough; the
+          // tutorial's battle has no waves to halve).
+          b.easy || retryOffer !== 'always'
+            ? null
+            : button(EASY_RETRY_WORDS, { kind: 'retry', easy: true }, false, 'result-easy'),
           words.end ? button(words.end, { kind: 'continue' }, false, 'result-end-run') : null,
           button('Back to title', { kind: 'quit' }, false, 'result-quit'),
         ]
@@ -1434,9 +1448,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           button(words.go, { kind: 'continue' }, true, 'result-continue'),
           button('Back to title', { kind: 'quit' }, false, 'result-quit'),
         ];
-    // D-032: a win shows its stars (1–3, by houses hit: core's `starsFor`, mirrored here), a
+    // D-032: a win shows its stars (1–3: battles13's `battleStars`, the run's own count), a
     // loss a warm "so close" face. Both lead the panel, big, over the words.
-    const stars = outcome === 'won' ? starsShown(b.stats.housesHit) : 0;
+    const stars = outcome === 'won' ? starsShown(b) : 0;
     const crest =
       outcome === 'won'
         ? h(
@@ -2303,7 +2317,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (disposed) return;
     const b = battle();
     if (!b) return;
-    text(turnCount, turnNumber(turnLabel({ turn: b.turn, turnLimit: b.turnLimit })));
+    text(turnCount, b.turnLimit > 0 ? `${b.turn}/${b.turnLimit}` : String(b.turn));
+    // A boss fight's slot already names the fight ("Turn 3 · Boss"): no aim line under it.
+    const boss = b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final');
+    const aim = boss ? '' : battleAim(b);
+    text(turnAim, aim);
+    show(turnAim, aim !== '');
+    const reach = starsInReach(b);
+    turnStars.forEach((el, i) => {
+      flag(el, 'lit', i < reach);
+    });
+    const goals = battleGoals(b).map((g) => g.text.toLowerCase());
     // critic5 #13: the final reads "Turn 1 · Final", as a boss fight reads "Turn 1 · Boss".
     show(turnBoss, b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final'));
     text(turnKind, b.kind === 'final' ? 'Final' : BOSS_TURN_WORDS);
@@ -2312,7 +2336,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       'title',
       b.turnLimit === 0
         ? 'No turn limit: take your time, the battle lasts until the boss falls.'
-        : `Hold out until turn ${b.turnLimit} ends.`,
+        : `${aim}: hold out until turn ${b.turnLimit} ends. Stars for a win, ${goals.join(' and ')}.`,
     );
     renderAlmanac(b);
     renderGlass(b);

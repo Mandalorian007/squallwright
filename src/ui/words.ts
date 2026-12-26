@@ -859,10 +859,20 @@ export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits
 }
 
 /**
- * Stars for a won battle (D-032): ★ a win, ★★ at most 1 house hit, ★★★ no house hit. The count
- * is the rules' `starsFor`; these are its words.
+ * Stars for a won battle (battles13): ★ the win, +★ per goal met (`battleGoals`). With the goals,
+ * the words name what to do next time; without them (an old save), the D-032 house words.
  */
-export function starWords(stars: 1 | 2 | 3, housesHit?: number): string {
+export function starWords(
+  stars: 1 | 2 | 3,
+  housesHit?: number,
+  goals?: readonly { text: string; state: string }[],
+): string {
+  if (goals && goals.length > 0) {
+    if (stars === 3) return 'Three stars! Every goal met.';
+    const missed = goals.filter((g) => g.state !== 'met').map((g) => g.text.toLowerCase());
+    const n = stars === 2 ? 'Two stars' : 'One star';
+    return missed.length > 0 ? `${n}. Next time: ${missed.join(' and ')}.` : `${n}.`;
+  }
   if (stars === 3) return 'Three stars! Not a house touched.';
   // critic5 #11: a lost star comes with one plain tip for how to keep it next time.
   const tip = 'Tip: before End turn, sink or push any Drowned with a red badge on a house.';
