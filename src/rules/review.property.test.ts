@@ -54,10 +54,12 @@ function invariants(b: BattleState, where: string): void {
       if (kind === 'chasm') expect(def.flier, `${where}: ${u.id} over a chasm`).toBe(true);
     }
   }
-  // The cap: non-boss Drowned plus marks never exceed it once marks are placed.
-  if (b.spawnCap !== undefined && b.spawns.length > 0) {
-    const n = b.units.filter((u) => u.side === 'drowned' && !isBoss(u.def)).length;
-    expect(n + b.spawns.length, `${where}: over the spawn cap`).toBeLessThanOrEqual(b.spawnCap);
+  // The cap: non-boss Drowned plus marks never exceed it once marks are placed. The Drowned a
+  // diving boss calls (bosses14) come on top of the cap, and no scheduled mark goes down meanwhile.
+  const sched = b.spawns.filter((m) => !m.called);
+  if (b.spawnCap !== undefined && sched.length > 0) {
+    const n = b.units.filter((u) => u.side === 'drowned' && !isBoss(u.def) && !u.called).length;
+    expect(n + sched.length, `${where}: over the spawn cap`).toBeLessThanOrEqual(b.spawnCap);
   }
   // Marks sit on distinct tiles.
   const marks = new Set(b.spawns.map((m) => `${m.x},${m.y}`));

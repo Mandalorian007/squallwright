@@ -2,6 +2,7 @@
 
 import { findTarget, resolveAbility, targetsOf } from './abilities';
 import { blankCard, buildDeck, drawCard, weatherStep } from './almanac';
+import { armDive } from './dive';
 import {
   actOrder,
   attackUnit,
@@ -158,6 +159,7 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
       if (!p) throw new RangeError(`map ${map.id}: fewer than 3 deploy tiles`);
       s.units.push(wrightUnit(c, id, p.x, p.y));
     });
+    armDive(ctx);
     return s;
   }
 
@@ -194,6 +196,7 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     const t = tileAt(s, w.x, w.y);
     if (t.kind === 'ground') t.wet = w.turns;
   }
+  armDive(ctx);
   s.phase = 'player';
   s.turnStart = snapshotOf(s);
   return s;

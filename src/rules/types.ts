@@ -99,6 +99,13 @@ export interface Unit {
   intent: Intent | null;
   /** Boss phase: 1 for most; the Maelstrom is 1 (eye) then 2 (Engine). */
   phase: 1 | 2;
+  /**
+   * bosses14: a boss that has dived (`BattleState.dive` is `under`): it takes no damage, can't be
+   * frozen, sets no intent and doesn't act until the Drowned it called are sunk. Absent = false.
+   */
+  submerged?: true;
+  /** bosses14: a Drowned a diving boss called up. Sinking every one brings the boss back. */
+  called?: true;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -181,6 +188,8 @@ export interface SpawnMark {
   def: UnitDefId;
   /** Hidden by Fog: not shown, not previewed. Still surfaces. */
   hidden: boolean;
+  /** bosses14: placed by a diving boss; the Drowned it surfaces is `called`. */
+  called?: true;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -238,6 +247,13 @@ export interface BattleState {
    * turn before `turnLimit`. Boss and final battles ignore it (their star is "no hero down").
    */
   starTurn?: number;
+  /**
+   * bosses14, the boss's dive (its one mid-fight phase): when the bosses' summed HP first falls to
+   * `at` (half), the hit that crosses stops there, every boss dives (`Unit.submerged`) and `calls`
+   * Drowned are marked at once (they surface at the end of this turn). When those are sunk the
+   * bosses rise (`done`). Absent when no boss on the board dives.
+   */
+  dive?: { at: number; calls: number; def?: UnitDefId; state: 'ready' | 'under' | 'done' };
   /** Region enemy pool for surfacing. */
   enemyPool: { def: UnitDefId; weight: number }[];
   /** 1-based. */
@@ -430,7 +446,7 @@ export type GameEvent =
       hpBefore: number;
       hpAfter: number;
       /** Why it was reduced or boosted, if it was. */
-      mods: ('frozen' | 'armor' | 'grounded' | 'shatter')[];
+      mods: ('frozen' | 'armor' | 'grounded' | 'shatter' | 'submerged')[];
     }
   | { type: 'death'; unit: UnitId; at: Coord; side: Side; def: UnitDefId }
   | { type: 'wrightDown'; unit: UnitId }
@@ -467,6 +483,10 @@ export type GameEvent =
   | { type: 'spawnBlocked'; at: Coord; by: UnitId }
   | { type: 'surface'; unit: UnitId; def: UnitDefId; at: Coord }
   | { type: 'bossPhase'; unit: UnitId; phase: 2; def: UnitDefId; hp: number }
+  /** bosses14: the bosses dive at half strength and call `marks` (already in `spawns`). */
+  | { type: 'bossDive'; units: UnitId[]; def: UnitDefId; marks: SpawnMark[] }
+  /** bosses14: the Drowned the bosses called are sunk; the bosses rise (no attack this turn). */
+  | { type: 'bossRise'; units: UnitId[]; def: UnitDefId }
   // run
   | { type: 'glassRestored'; glassBefore: number; glassAfter: number }
   | { type: 'coreGained'; cores: number }
@@ -534,6 +554,12 @@ export interface UnitDef {
   abilities: AbilityId[];
   /** Maelstrom: what it becomes at 0 HP in phase 1. */
   nextPhase: UnitDefId | null;
+  /**
+   * bosses14: at half strength this boss dives and calls `calls` Drowned; it rises when they are
+   * sunk (`BattleState.dive`). `def`: what it calls (absent = the battle's enemy pool). Absent =
+   * it never dives.
+   */
+  dive?: { calls: number; def?: UnitDefId };
 }
 
 export interface AbilityDef {

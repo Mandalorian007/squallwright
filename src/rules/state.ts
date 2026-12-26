@@ -76,6 +76,10 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
     spawnSchedule: s.spawnSchedule,
     ...(s.spawnCycle ? { spawnCycle: s.spawnCycle } : {}),
     ...(s.spawnCap !== undefined ? { spawnCap: s.spawnCap } : {}),
+    // battles13's Easy and quick-star turn survive every action and snapshot (bosses14 fix).
+    ...(s.easy ? { easy: true } : {}),
+    ...(s.starTurn !== undefined ? { starTurn: s.starTurn } : {}),
+    ...(s.dive ? { dive: { ...s.dive } } : {}),
     enemyPool: s.enemyPool,
     turn: s.turn,
     turnLimit: s.turnLimit,
@@ -195,7 +199,8 @@ export const isEater = (c: Content, u: Unit): boolean =>
   u.phase === 1 && defOf(c, u).attack.kind === 'pull';
 
 /** Can Rime or Frost freeze it? The Engine can't (R-11.8): content says so with `freezable: false`. */
-export const canFreeze = (c: Content, u: Unit): boolean => defOf(c, u).freezable !== false;
+export const canFreeze = (c: Content, u: Unit): boolean =>
+  defOf(c, u).freezable !== false && !u.submerged;
 
 /** Does a wright own this ability (by content)? */
 export const hasAbility = (c: Content, u: Unit, a: AbilityId): boolean =>

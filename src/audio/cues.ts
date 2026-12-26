@@ -532,6 +532,14 @@ export function planCues(
         ducks(1);
         hold(0.8);
         break;
+      case 'bossDive':
+        // bosses14: the boss goes under: one low groan, the called marks bubble on their own.
+        add('maelstrom.groan', { at: unitPos(state, e.units[0] ?? ''), gain: 0.7, rate: 1.2 });
+        ducks(1);
+        break;
+      case 'bossRise':
+        add('drowned.surface', { at: unitPos(state, e.units[0] ?? ''), rate: 0.7 });
+        break;
       case 'glassRestored':
         add('glass.restored');
         break;
