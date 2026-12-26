@@ -32,8 +32,8 @@ export const HUD = {
   goldLo: '#7d6f55',
   /** Words on gold. */
   ink: '#1d1407',
-  threat: '#ff5233',
-  threatLo: '#a8301c',
+  threat: '#e8323c',
+  threatLo: '#a3151f',
   heal: '#45d68e',
   friend: '#4bb3ff',
   /** Bone: the words. */

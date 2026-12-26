@@ -157,8 +157,11 @@ const C = {
   /** A planned move's path and end: bone (moving shows no charge). */
   path: matte(HEX.bone, 0.85, 0.28),
   rime: lin(HEX.rime, 0.9),
-  /** preview13: the lance's shatter segment (Hesper to the Drowned it breaks): warm, matte. */
-  lanceHot: matte('#ffd34d', 1, 0.6),
+  /**
+   * preview13: the lance's beads (Hesper to the unit it strikes), matte. marks17b: in Hesper's
+   * blue, like a chain in its caster's colour; gold is Wren's alone.
+   */
+  lanceHot: matte('#5ab8ff', 1, 0.75),
   /** preview13: the storm wall a hurl slams into on the board's rim: bright white, matte (glyph9). */
   stormWall: lin(HEX.whitewash, 1, 1.4),
   rimeFill: lin(HEX.rime, 0.22),
@@ -294,6 +297,8 @@ const ABOVE = 0.012;
 const CHIP_AT = 0.2;
 /** board13: the most outcome chips a preview shows at once (urgent first). */
 const MAX_CHIPS = 3;
+/** marks17b: the most peek chips shown at once (ui/peek-chips.ts MAX_CHIPS). */
+const PEEK_CHIPS = 2;
 /**
  * marks15 (ITB panel #2: houses hid under their badges): a house's threat badge rides clear of
  * the roof's peak (HOUSE_H + ROOF_H = 0.84), so the house itself stays in view under it.
@@ -362,6 +367,11 @@ interface Mark {
   glyph?: boolean;
   /** Drawn over every model (no depth test): a preview's target ring (readable1). */
   top?: boolean;
+  /**
+   * marks17b: the board tile (x, y) the mark gives way on when a Drowned will hit it this frame
+   * (Rime's beads): the threat and its line are the marks that stay there.
+   */
+  yield?: Coord;
   /** A glyph's clearance over its unit's health plate, CSS px (0: none). */
   over?: number;
   ax?: number;
@@ -674,6 +684,56 @@ export class Overlays {
     return false;
   }
 
+  /** marks17b: the guide's cue marks (x, y): a cued tile, or the cued unit standing there. */
+  private cued(x: number, y: number): boolean {
+    if (this.cueUnit !== null && this.sel?.unit !== this.cueUnit) {
+      const u = this.model.unitById(this.cueUnit);
+      if (u && !u.gone && Math.round(u.x) === x && Math.round(u.y) === y) return true;
+    }
+    const t = this.cueTiles;
+    if (!t) return false;
+    for (let i = 0; i < t.length; i++) if (t[i]!.x === x && t[i]!.y === y) return true;
+    return false;
+  }
+
+  /** marks17b: a live (not cancelled) Drowned hit lands on (x, y) this frame (intents ran). */
+  private threatened(x: number, y: number): boolean {
+    const i = y * this.model.w + x;
+    return (this.threat[i] ?? 0) > 0 || (this.threatBare[i] ?? 0) > 0;
+  }
+
+  private aimHit = false;
+  private readonly aimSink: HitSink = (x, y) => {
+    if (this.aimHit) return;
+    const s = this.sel;
+    if (!s) return;
+    const a = s.armed;
+    if (a && this.lastPreview) {
+      // Armed with a preview up: the armed tile and the tiles a push moves units to or from.
+      if (a.x === x && a.y === y) this.aimHit = true;
+      for (let i = 0; i < this.landings.length && !this.aimHit; i++) {
+        const l = this.landings[i]!;
+        if ((l.ax === x && l.ay === y) || (l.bx === x && l.by === y)) this.aimHit = true;
+      }
+      return;
+    }
+    if (this.isTarget(x, y)) this.aimHit = true;
+  };
+
+  /** marks17b: Drowned `u`'s intent hits a tile the current aim is about (aimSink). */
+  private onAim(u: UnitView): boolean {
+    if (!u.intent) return false;
+    const at = this.attacker;
+    at.x = Math.round(u.x);
+    at.y = Math.round(u.y);
+    at.size = u.size;
+    at.fx = u.x;
+    at.fy = u.y;
+    this.aimHit = false;
+    intentTiles(at, u.intent, this.aimSink, this.board);
+    return this.aimHit;
+  }
+
   /** marks17: an ability is being aimed (its targets show): the board quiets round it. */
   private aiming(): boolean {
     return (this.sel?.targets.length ?? 0) > 0;
@@ -816,10 +876,17 @@ export class Overlays {
         if (this.isTarget(p.x, p.y)) {
           if (!this.standing(p.x, p.y)) continue;
           this.flat(d, 'brackets', p.x, p.y, cc, 0, 1.06 + 0.05 * pulse, 0.008);
-        } else this.flat(d, 'thinFrame', p.x, p.y, cc, 0, 0.9 + 0.04 * pulse, 0.008);
+        } else if (!this.threatened(p.x, p.y)) {
+          // marks17b (two marks a tile): a cued tile the Drowned will hit already wears the
+          // threat and its line, the brightest marks there: the cue's hairline gives way.
+          this.flat(d, 'thinFrame', p.x, p.y, cc, 0, 0.9 + 0.04 * pulse, 0.008);
+        }
       }
     }
     if (this.cueUnit === null) return;
+    // marks17b (two marks a tile): the picked wright already wears the selection ring; the cue's
+    // brackets round her would be a third mark beside her plate.
+    if (this.sel && this.sel.unit === this.cueUnit) return;
     const u = this.model.unitById(this.cueUnit);
     if (!u || u.gone) return;
     const ux = Math.round(u.x);
@@ -1015,6 +1082,10 @@ export class Overlays {
       // marks17: while aiming, a threat the aimed action leaves alone steps back, so the line
       // the action changes is the one that reads; it comes back when the aim is dropped.
       else if (d.dim === 1 && this.aiming() && !this.hurt.has(u.id)) d.dim = AIM_QUIET;
+      // marks17b (two marks a tile): while aiming, a threat that lands on a tile the aim is
+      // about (a target, the armed tile, where a push lands) steps back to a whisper there: the
+      // aim and the tile's plate or badge already fill its two marks.
+      if (d.dim > AIM_HIDE && this.aiming() && this.onAim(u)) d.dim = AIM_HIDE;
       this.sinkStop = stop === 'frozen' ? 1 : stop ? 2 : 0;
       this.sinkPv = !weather && pvStop !== undefined;
       const it = u.intent as { damage?: number };
@@ -1086,6 +1157,9 @@ export class Overlays {
     if (rd) {
       for (const u of m.units) {
         if (u.gone || u.side !== 'wright' || rd.includes(u.id)) continue;
+        // marks17b (two marks a tile): a done wright picked to look at wears the selection
+        // ring and her plate; the check comes back when she is let go.
+        if (this.sel?.unit === u.id) continue;
         out.push({
           kind: 'done',
           x: u.x,
@@ -1388,6 +1462,9 @@ export class Overlays {
       if (!house) this.flat(d, 'hitRing', x, y, C.averted, 0, 1, 0.006, YAW);
       return;
     }
+    // marks17b (two marks a tile): an empty tile a dig floods shows its water and the
+    // attacker's line; no one stands there to hurt, so the hit marks under them say nothing more.
+    if (flags & DIG && !house && !this.standing(x, y)) return;
     // A flood only soaks: ground turns to water (drawn by waterTile), a unit takes nothing.
     const soak = (flags & SOAK) !== 0 && !house;
     // hero10: under a standing unit the wash and hatch step back; the dashed frame and the ring
@@ -1572,7 +1649,10 @@ export class Overlays {
       this.chainTile(d, x, y, this.sinkRot);
       return;
     }
-    if (flags & DIG && !this.diff.cleared(x, y)) this.waterTile(d, x, y, this.sinkTime);
+    // marks17b (two marks a tile): a dig's water under a standing unit gives way; the unit's
+    // plate and the threat say what happens to it, the pool is drawn on open ground.
+    const pool = !this.standing(x, y);
+    if (flags & DIG && pool && !this.diff.cleared(x, y)) this.waterTile(d, x, y, this.sinkTime);
     this.hitTile(d, x, y, this.sinkPulse, flags);
     // D-032: threat by shape and number. Hatched (in hitTile) and a diamond with the damage.
     const m = this.model;
@@ -1669,7 +1749,12 @@ export class Overlays {
     if (!aiming) {
       for (let i = 0; i < s.reach.length; i++) {
         const p = s.reach[i]!;
+        d.dim = 1;
         this.hintDim(d, p.x, p.y);
+        // marks17b (two marks a tile): a tile the Drowned will hit already wears the threat (and
+        // often its line); the move wash there steps back to a whisper, still tappable, so the
+        // red reads as "you can go here, but it gets hit".
+        if (this.threatened(p.x, p.y)) d.dim = Math.min(d.dim, AIM_HIDE);
         // A tile that would hide one wright behind another (polish1): a hairline, no wash, so it
         // reads as "possible, not advised" beside the lit tiles.
         if (this.isCrowded(p.x, p.y)) {
@@ -1684,7 +1769,11 @@ export class Overlays {
     }
     // clarity12: the ability's live targets on select, in the hero's colour (corners, a ring).
     const peekHero = AIM_HERO[s.unit];
-    if (!aiming && s.peek && s.peek.length > 0 && peekHero) {
+    // marks17b (two marks a tile): each peek target also wears its DOM chip (ui/peek-chips.ts,
+    // at most PEEK_CHIPS of them) in the hero's colour, beside its plate. With every target
+    // chipped, the chip is the mark and the frame and ring would repeat it; with more targets
+    // than chips the frames and rings stay, so no target goes unmarked.
+    if (!aiming && s.peek && s.peek.length > PEEK_CHIPS && peekHero) {
       for (let i = 0; i < s.peek.length; i++) {
         const p = s.peek[i]!;
         this.hintDim(d, p.x, p.y);
@@ -1706,6 +1795,9 @@ export class Overlays {
       d.dim *= s.armed && this.lastPreview ? ARMED_FAINT : LANE_DIM;
       for (let i = 0; i < lane.length; i++) {
         const p = lane[i]!;
+        // marks17b (two marks a tile): an empty lane tile the Drowned will hit keeps its threat;
+        // the lane's hairline is the mark that gives way.
+        if (this.threatened(p.x, p.y)) continue;
         this.flat(d, 'thinFrame', p.x, p.y, hero ? hero[2] : C.aimLane, 0, 0.86, 0.002);
       }
       d.dim = 1;
@@ -1715,11 +1807,25 @@ export class Overlays {
     // fall to a faint hairline (still tappable), and one the preview already marks (a Drowned it
     // hurts, a tile its chain runs through) draws nothing more.
     const shown = armed !== null && this.lastPreview !== null;
+    // marks17b (two marks a tile): a push that moves the unit on the armed tile starts its arrow
+    // there; the arrow and the unit's plate say "this one, going there", so no frame as well.
+    const u0 = this.model.unitById(s.unit);
+    let pushedFrom = false;
+    for (let i = 0; armed && shown && i < this.landings.length; i++) {
+      const l = this.landings[i]!;
+      if (l.ax === armed.x && l.ay === armed.y) pushedFrom = true;
+    }
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
       this.hintDim(d, p.x, p.y);
       const other = armed !== null && (armed.x !== p.x || armed.y !== p.y);
       if (other && shown && this.previewTouches(p.x, p.y)) continue;
+      if (!other && pushedFrom) continue;
+      // marks17b: her own tile, when she can aim at it, already wears the selection ring.
+      if (u0 && Math.round(u0.x) === p.x && Math.round(u0.y) === p.y) continue;
+      // marks17b (two marks a tile): a cued target with a unit on it wears the cue's pulsing
+      // brackets (cue()), which say "your ability can hit this"; no frame under them as well.
+      if (this.cued(p.x, p.y) && this.standing(p.x, p.y)) continue;
       // The armed tile stands out; the other targets step back (still tappable).
       if (other) d.dim = Math.min(d.dim, shown ? ARMED_FAINT : ARMED_DIM);
       // hero10: a unit on the tile keeps the frame, brackets and ring, and only a faint wash.
@@ -1748,7 +1854,7 @@ export class Overlays {
     }
     d.dim = 1;
     if (!shown) this.targetRings(d, s.targets, hero ? hero[1] : C.aimRing);
-    if (armed && this.model.tile(armed.x, armed.y)) {
+    if (armed && !pushedFrom && this.model.tile(armed.x, armed.y)) {
       // The chosen tile: a bone keyline frame, the hero's thick frame and a ring over it all.
       const ring = hero ? hero[1] : C.aimRing;
       if (this.standing(armed.x, armed.y)) d.dim = UNDER_UNIT;
@@ -1904,6 +2010,8 @@ export class Overlays {
         hit = p.x >= ux && p.x < ux + n && p.y >= uy && p.y < uy + n;
       }
       if (!hit) continue;
+      // marks17b: a cued target's unit wears the cue's brackets instead (cue()).
+      if (this.isTarget(ux, uy) && this.cued(ux, uy)) continue;
       const wx = this.space.wx(ux) + (n - 1) / 2;
       const wz = this.space.wz(uy) + (n - 1) / 2;
       const y = this.topAt(ux, uy) + ABOVE + 0.02;
@@ -1964,19 +2072,14 @@ export class Overlays {
       if (!c || this.dead.has(id)) continue;
       this.pvFrozen.add(id);
     }
-    // preview13: the lance's wake wears a snowflake on every Drowned it leaves frozen (it shatters
-    // for +2 on the next hit), whether or not it had an attack to skip; "skips" (the chip) stays
-    // with the forecast's own skips (skip12).
+    // preview13: every Drowned the lance leaves frozen (it shatters for +2 on the next hit) is
+    // listed, whether or not it had an attack to skip, for its "❄" chip (buildOutcomes); "skips"
+    // stays with the forecast's own skips (skip12). marks17b (kit17: no wake; a Glacier freeze
+    // behind the target): the chip and the plate are its two marks, so no flake on the floor.
     if (lance) {
       for (const u of p.state.battle?.units ?? []) {
         if (u.side !== 'drowned' || !u.frozen || u.hp <= 0 || this.dead.has(u.id)) continue;
         if (this.model.byId.get(u.id)?.frozen) continue;
-        const c = pos.get(u.id);
-        // marks17 (two marks a tile): the Drowned the lance strikes already wears the lance's
-        // end, the armed frame and its plate's loss; its ❄ chip says it stays frozen.
-        const h = hp.get(u.id);
-        const struck = h !== undefined && h.hp < h.before;
-        if (c && !struck) this.mark('flake', c.x, c.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
         this.pvWake.add(u.id);
       }
     }
@@ -2089,9 +2192,13 @@ export class Overlays {
     // its attack (dimmed on the board) won't happen next turn.
     // preview13: and a wake Drowned with no attack to skip wears a bare "❄" (frozen: the next hit
     // shatters it), so every unit the lance touches says what happens to it.
+    // marks17b (two marks a tile): not on the armed tile, though: its armed frame and its plate
+    // (the loss and the ❄) already say it.
+    const armed = this.sel?.armed ?? null;
     for (const id of new Set([...this.pvFrozen, ...this.pvWake])) {
       const u = m.byId.get(id);
       if (!u || u.gone || u.side !== 'drowned') continue;
+      if (armed && Math.round(u.x) === armed.x && Math.round(u.y) === armed.y) continue;
       out.unshift({
         kind: 'threat',
         stopped: 'frozen',
@@ -2394,8 +2501,13 @@ export class Overlays {
       case 'freeze': {
         // marks17 (two marks a tile): the lance's own target already wears the armed frame and
         // the warm bead; its plate's ❄ says frozen. Frame only the tiles the wake freezes.
+        // marks17b (kit17 lance, no wake): a Drowned Glacier freezes behind the target wears its
+        // "❄ skips" chip and its plate's loss (two marks); only a hero it freezes (shielded, its
+        // turn spent) gets the rime frame beside its plate.
         const t = this.pvCast?.ability === 'rime' ? this.pvCast.target : null;
-        if (!t || t.x !== e.at.x || t.y !== e.at.y)
+        const v = this.model.byId.get(e.unit);
+        const chipped = this.pvCast?.ability === 'rime' && v?.side === 'drowned';
+        if ((!t || t.x !== e.at.x || t.y !== e.at.y) && !chipped)
           this.mark('frame', e.at.x, e.at.y, C.rime, GLOW.rime, 0.9, 0.004);
         // fx11 (kit11 lance): the wake's flakes ("frozen, skips its attack") are drawn after the
         // events, from the diff's `skips` (skip12: the lance's target thaws as it shatters).
@@ -2412,40 +2524,39 @@ export class Overlays {
   }
 
   /**
-   * fx11 (kit11 lance): Rime's line runs from Hesper to its full reach (4 tiles, or the board's
-   * edge): a row of rime beads down the lane, so the wake it will freeze reads before she casts.
+   * fx11 (kit11 lance): Rime's line, a row of beads from Hesper down the lane to the unit it
+   * strikes, so where the lance goes reads before she casts.
    */
   private lanceReach(): void {
     const c = this.pvCast;
     if (c?.ability !== 'rime') return;
     const dx = DX[c.dir];
     const dy = DY[c.dir];
-    // preview13 (research: "a two-segment lance line"): warm beads up to the Drowned it shatters,
-    // then ice-blue beads beyond, where the wake freezes. Two effects, split by position.
+    // preview13: warm beads up to the unit it strikes (each gives way on a tile a Drowned will
+    // still hit, checked as it draws: `yield`). marks17b (kit17, R-4.4k): the lance stops
+    // at the first unit, so nothing past it is drawn (the old wake is gone; a Glacier freeze
+    // behind wears its own chip or frame), and the target's tile keeps the armed frame and its
+    // plate: the beads end on the tile before it.
     const hit = Math.abs(c.target.x - this.pvFrom.x) + Math.abs(c.target.y - this.pvFrom.y);
-    for (let k = 1; k <= 4; k++) {
+    for (let k = 1; k < hit; k++) {
       const x = this.pvFrom.x + dx * k;
       const y = this.pvFrom.y + dy * k;
       if (x < 0 || y < 0 || x >= this.model.w || y >= this.model.h) break;
-      const warm = k <= hit;
       for (let q = 0; q < 3; q++) {
         const f = (q - 1) / 3;
-        // marks17 (two marks a tile): the target's tile carries the warm beads only (one lance
-        // mark there); the cold wake starts on the next tile.
-        if (warm && k === hit && f > 0) continue;
-        const hot = warm;
         this.marks.push({
           mesh: 'ball',
           x: this.space.wx(x + dx * f),
           y: this.markTop(x, y) + ABOVE + 0.05,
           z: this.space.wz(y + dy * f),
-          sx: hot ? 0.13 : 0.11,
-          sy: hot ? 0.13 : 0.11,
-          sz: hot ? 0.13 : 0.11,
+          sx: 0.13,
+          sy: 0.13,
+          sz: 0.13,
           rot: 0,
-          c: hot ? C.lanceHot : C.rime,
-          emissive: hot ? 0 : GLOW.rime,
+          c: C.lanceHot,
+          emissive: 0,
           blink: 0,
+          yield: { x, y },
         });
       }
     }
@@ -2497,6 +2608,7 @@ export class Overlays {
     }
     for (let i = 0; i < this.marks.length; i++) {
       const m = this.marks[i]!;
+      if (m.yield && this.threatened(m.yield.x, m.yield.y)) continue;
       const k = m.blink ? blink : 1;
       const x = m.x;
       const y = m.y;

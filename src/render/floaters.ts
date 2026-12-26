@@ -60,7 +60,7 @@ export type Project = (x: number, y: number, h: number, out: { px: number; py: n
  */
 export const JUICE_COLORS = {
   gold: '#ffc83d',
-  threat: '#ff4d3a',
+  threat: '#e8323c',
   heal: '#4fd18b',
   friendly: '#3aa0ff',
   cream: '#fff1cf',
@@ -197,7 +197,7 @@ const CSS = `
   align-items: center; justify-content: center; opacity: 0; will-change: transform, opacity;
   border-top: 4px solid ${OUT}; border-bottom: 4px solid ${OUT}; box-shadow: 0 6px 0 rgba(0,0,0,0.25); }
 .sw-ribbon[data-tone="you"] { background: linear-gradient(180deg, #5ab8ff, var(--sw-friendly, ${C.friendly}) 55%, #1f6fd1); }
-.sw-ribbon[data-tone="foe"] { background: linear-gradient(180deg, #ff7a5c, var(--sw-threat, ${C.threat}) 55%, #c22a1c); }
+.sw-ribbon[data-tone="foe"] { background: linear-gradient(180deg, #ff5a64, var(--sw-threat, ${C.threat}) 55%, #a3151f); }
 .sw-ribbon[data-tone="gold"] { background: linear-gradient(180deg, #ffe07a, var(--sw-gold, ${C.gold}) 55%, #e08a00); }
 .sw-ribbon > span { font-family: ${FONT_DISPLAY}; font-weight: 900; font-size: 44px; color: #fff;
   text-transform: uppercase; letter-spacing: 0.04em; ${stroke(4)} }

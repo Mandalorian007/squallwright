@@ -35,6 +35,6 @@ describe('hud tokens: storm-glass contrast', () => {
 
   it('bone reads on the threat chips and the hurry End turn', () => {
     expect(contrast(HUD.text, HUD.threatLo)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(HUD.text, '#c23c22')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(HUD.text, '#c01f2a')).toBeGreaterThanOrEqual(4.5);
   });
 });

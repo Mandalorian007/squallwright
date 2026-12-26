@@ -148,7 +148,7 @@ for (const [width, height] of VIEWPORTS) {
         const s = m ? getComputedStyle(m) : null;
         return s ? { bg: s.backgroundColor, shadow: s.boxShadow } : null;
       });
-      expect(mark?.bg).toBe('rgb(255, 82, 51)');
+      expect(mark?.bg).toBe('rgb(232, 50, 60)'); // marks17b: the one threat crimson
       expect(mark?.shadow).toBe('none');
     });
 

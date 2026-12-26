@@ -20,7 +20,7 @@ const BASE_PALETTE = {
   whitewash: '#e6e0cf',
   lamp: '#ffc56b',
   charge: '#fff1c2',
-  signal: '#ff6a2b',
+  signal: '#ff4a57',
   rime: '#a8e1ff',
   outline: '#091213',
   // The heroes' colours (D-032): the loudest things on screen, on the meshes, their base rings
@@ -54,7 +54,7 @@ const BASE_PALETTE = {
   drownedViolet: '#6a4c93',
   /** Friendly marks, threat, reward and safe (UI and overlays). */
   friendly: '#3aa0ff',
-  threat: '#ff4d3a',
+  threat: '#e8323c',
   gold: '#ffc83d',
   heal: '#4fd18b',
   /** The navy UI panel and the dark outline on UI and units. */
