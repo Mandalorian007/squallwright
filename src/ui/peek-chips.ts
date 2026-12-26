@@ -22,6 +22,10 @@ const STYLE = `
   transform:translate(-9999px, 0); will-change:transform; }
 .sw-peek[data-on="true"] { display:inline-flex; }
 .sw-peek .sw-ico { width:14px; height:14px; }
+.sw-peek .sw-peek-warn { display:none; margin-left:4px; padding:0 5px 0 3px; border-radius:7px;
+  background:#ff9d2e; color:#1f1000; border:1.5px solid #1f1000; font-weight:900; }
+.sw-peek .sw-peek-warn[data-on="true"] { display:inline-block; }
+.sw-peek .sw-peek-warn::before { content:"\\26A0\\FE0E\\00A0"; }
 .sw-peek .sw-ico path { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round;
   stroke-linejoin:round; }
 `;
@@ -31,6 +35,11 @@ export interface PeekChip {
   y: number;
   ability: string;
   label: string;
+  /**
+   * chain18: the heroes this hit hurts ("Hesper −1"), shown on the chip in amber, so a "Kills 2"
+   * never reads as pure good when it shocks a friend in the water.
+   */
+  warn?: string;
 }
 
 /** A screen box, CSS px in the host. */
@@ -151,6 +160,7 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
     el: HTMLElement;
     ico: SVGSVGElement;
     txt: HTMLElement;
+    warn: HTMLElement;
     at: string;
     box: { x: number; y: number; w: number; h: number } | null;
   }[] = [];
@@ -163,9 +173,11 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
     el.setAttribute('aria-hidden', 'true');
     const ico = iconSvg('target');
     const txt = doc.createElement('span');
-    el.append(ico, txt);
+    const warn = doc.createElement('span');
+    warn.className = 'sw-peek-warn';
+    el.append(ico, txt, warn);
     layer.append(el);
-    const c = { el, ico, txt, at: '', box: null };
+    const c = { el, ico, txt, warn, at: '', box: null };
     pool.push(c);
     return c;
   };
@@ -195,6 +207,9 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
         if (color) c.el.style.setProperty('--sw-wright', color);
         setIcon(c.ico, abilityIcon(p.ability));
         if (c.txt.textContent !== p.label) c.txt.textContent = p.label;
+        const w = p.warn ?? '';
+        if (c.warn.textContent !== w) c.warn.textContent = w;
+        c.warn.dataset.on = w ? 'true' : 'false';
         c.el.dataset.on = 'true';
       }
     },
