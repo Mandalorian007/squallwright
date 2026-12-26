@@ -3,14 +3,14 @@
 A turn-based weather tactics game in the Into the Breach mold. Three squall-wrights defend a drowned coast on 8×8 isometric boards by reading the Almanac and aiming the weather. It runs in the browser on WebGPU, built on the Thunderclap engine (`@thunderclap-engine/engine` from npm), and ships on GitHub Pages (https://mandalorian007.github.io/squallwright/).
 
 **Read first, in order:**
-1. `docs/README.md` (the hub)
-2. `docs/vision-casual.md` (the casual redesign, which overrides design.md wherever they conflict), then `docs/design.md`
+1. `docs/README.md` (the hub) and `docs/cookbook.md` (how to make each kind of change)
+2. `docs/design.md` (the one current design; the old design and casual vision are in `docs/archive/`)
 3. `docs/situations.md` (the nine situations, which are also the rules' first test cases)
 4. `docs/rules.md` (exact rules) and `docs/architecture.md` (contracts)
 5. `docs/engineering.md`
 6. `docs/research/engine.md` (how to use the engine)
 7. `docs/DECISIONS.md`
-8. your brief in `docs/workstreams/`
+8. your brief (from the PM; lane notes of waves 0–9 are in `docs/archive/workstreams/`)
 
 ## Non-negotiables
 1. **The rules are a pure, deterministic engine.**
@@ -19,7 +19,7 @@ A turn-based weather tactics game in the Into the Breach mold. Three squall-wrig
    - Previews and undo run the same code on a copy of the state.
    - Everything else may import rules; rules import nothing from the game. This is enforced by `pnpm check:boundaries`.
 2. **The board tells the truth.** Every intent, push, chain, weather card and hazard the rules will resolve is shown before the player commits. If a preview and the result ever differ, that is a P0 bug.
-3. **Casual first (D-032, `docs/vision-casual.md`).** The game is a bright "Storm Carnival" toy diorama. Glow and saturation are only for what you act on or react to (heroes, threats, houses, the primary button); scenery stays calmer than the actors. Accessibility and a cold casual player's comfort come first.
+3. **Casual first (D-032, `docs/design.md`).** The game is a bright "Storm Carnival" toy diorama. Glow and saturation are only for what you act on or react to (heroes, threats, houses, the primary button); scenery stays calmer than the actors. Accessibility and a cold casual player's comfort come first.
 4. **Phone-first input.** Portrait phone is the primary layout, with 44 px minimum tap targets; landscape must still work.
 5. **`pnpm check` and `pnpm build` pass** before you report done. No skipped or flaky tests; fix the cause.
 6. **All art and audio are procedural** (code). No image, model or audio files. Fonts come from `@fontsource` packages (bundled, never fetched at runtime).
@@ -47,7 +47,7 @@ Use pnpm only, with Node ≥ 22. Start your own dev server on a port your brief 
 - TypeScript strict. Biome: 2-space indent, single quotes, line width 100.
 - Unit tests are colocated `*.test.ts` files (Vitest). Scenario tests for the nine situations live in `src/rules/situations/`.
 - `@game/*` maps to `src/*`.
-- Player-facing copy is plain words, sentence case and short. The world's nouns come from `docs/design.md` (wrights, the Drowned, the Almanac, the storm-glass).
+- Player-facing copy is plain words, sentence case and short. The world's nouns come from `docs/design.md` ("Words": heroes, the Drowned, weather, hearts).
 - Decisions that change the design or a contract go in `docs/DECISIONS.md`, written by the PM.
 
 ## Engine

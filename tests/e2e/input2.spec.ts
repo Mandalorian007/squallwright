@@ -1,5 +1,5 @@
 /**
- * The command flow by touch on a phone, landscape and portrait (docs/workstreams/input2.md and
+ * The command flow by touch on a phone, landscape and portrait (docs/archive/workstreams/input2.md and
  * input3.md): select, move, undo, ability, commit and end the turn, each the way a first-time
  * player would try it.
  *

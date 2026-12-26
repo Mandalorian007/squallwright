@@ -1,5 +1,5 @@
 /**
- * The battle scene end to end (docs/workstreams/battle.md): situation 1's best line played by
+ * The battle scene end to end (docs/archive/workstreams/battle.md): situation 1's best line played by
  * taps on a landscape phone, undo, an exact resume after a reload, the title's Continue, a bot
  * battle to its end, the same line by mouse on a desktop, and screenshots at the four D-012
  * viewports. Every test also checks the dev event shadow found no mismatch.

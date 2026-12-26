@@ -9,7 +9,8 @@
  *   narrator the old bell under the bay (narration has no face)
  *   villager a Saltby fisherwife in a knotted headscarf
  *   drowned  a kelp-hung hood with two pale lamps for eyes
- *   dredger / anchor / choir / engine   the bosses, each its relic with eyes
+ *   dredger                             the hulk with its claw and Gran's mill wheel
+ *   anchor / choir / engine             the other bosses, each its relic with eyes
  *
  * Each picture is self-contained (fills are attributes, not CSS), so no stylesheet has to know it.
  * `mood` changes the eyes, brows and mouth; `small` drops the fine detail for the HUD dock;
@@ -626,30 +627,77 @@ function lamps(p: Pen, x1: number, x2: number, y: number, r = 2.6): void {
 
 function dredger(p: Pen): void {
   ground(p, '#6d7448', '#c6cc96');
-  // Gran's mill wheel, mud-dark, with eyes in the hub.
-  p.add('circle', { cx: 32, cy: 34, r: 24, fill: '#6b4a2f', stroke: INK, 'stroke-width': p.w });
-  p.add('circle', { cx: 32, cy: 34, r: 17, fill: '#3d2b1d', stroke: INK, 'stroke-width': p.w });
+  // boss18: the hulk the board shows. A spined bone carapace over violet shoulders, a low jawed
+  // head with two lamps, a bone claw on one arm and Gran's mill wheel on the other.
+  for (const [x, h] of [
+    [19, 9],
+    [27, 12],
+    [36, 12],
+    [44, 9],
+  ] as const) {
+    p.shape(`M${x - 4} 16L${x} ${16 - h}L${x + 4} 16z`, '#f1ecdc', p.w * 0.85);
+  }
+  p.add('ellipse', {
+    cx: 32,
+    cy: 22,
+    rx: 21,
+    ry: 12,
+    fill: '#ddd5bf',
+    stroke: INK,
+    'stroke-width': p.w,
+  });
+  if (!p.small) p.line('M22 18l5 3l4 -2l5 3', p.w * 0.6);
+  // Shoulders and arms.
+  p.shape('M6 64C5 50 8 36 18 31C24 28 40 28 46 31C56 36 59 50 58 64z', '#9c88c6');
+  // The claw (its right, our left): a bone pincer open over the mud.
+  p.shape('M4 48C3 40 9 35 15 37C18 38 18 42 15 43C11 42 8 44 9 49z', '#ece6d4', p.w * 0.9);
+  p.shape('M6 52C8 56 14 57 17 53C15 51 12 52 10 50z', '#f7f2e4', p.w * 0.9);
+  // The head: violet, a bone brow, two pale lamps, a jaw of teeth.
+  p.add('ellipse', {
+    cx: 32,
+    cy: 40,
+    rx: 12,
+    ry: 9,
+    fill: '#ab98cf',
+    stroke: INK,
+    'stroke-width': p.w,
+  });
+  p.shape('M20 36C24 31 40 31 44 36L42 38C38 35 26 35 22 38z', '#e6dfca', p.w * 0.85);
+  lamps(p, 27, 37, 40, p.mood === 'worried' ? 2.2 : 2.6);
+  p.shape('M24 45h16l-1.5 3.5h-13z', '#e6dfca', p.w * 0.8);
+  if (!p.small)
+    for (const x of [27, 30.5, 34, 37.5])
+      p.shape(`M${x - 1.2} 45L${x} 42.6L${x + 1.2} 45z`, '#ffffff', p.w * 0.5);
+  // Gran's mill wheel (its left, our right), dripping, its paddles for buckets.
+  const [wx, wy] = [51, 49];
   for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
+    const a = (i * Math.PI) / 4 + 0.2;
     const [c, s] = [Math.cos(a), Math.sin(a)];
     p.shape(
-      `M${32 + c * 17 - s * 3} ${34 + s * 17 + c * 3}L${32 + c * 26 - s * 3.6} ${34 + s * 26 + c * 3.6}L${32 + c * 26 + s * 3.6} ${34 + s * 26 - c * 3.6}L${32 + c * 17 + s * 3} ${34 + s * 17 - c * 3}z`,
+      `M${wx + c * 9 - s * 2.6} ${wy + s * 9 + c * 2.6}L${wx + c * 15 - s * 3} ${wy + s * 15 + c * 3}L${wx + c * 15 + s * 3} ${wy + s * 15 - c * 3}L${wx + c * 9 + s * 2.6} ${wy + s * 9 - c * 2.6}z`,
       '#8a6440',
-      p.w * 0.85,
+      p.w * 0.8,
     );
   }
-  p.add('circle', { cx: 32, cy: 34, r: 11, fill: '#55402b', stroke: INK, 'stroke-width': p.w });
-  lamps(p, 27.5, 36.5, 33.5);
-  // Reeds and weed hanging off it.
-  p.shape('M18 16C20 22 17 26 20 31L17 32C14 27 16 22 14.5 17z', '#5d8a4c', p.w * 0.8);
-  if (!p.small)
-    p.add('path', {
-      d: 'M28 40q4 3 8 0',
-      fill: 'none',
-      stroke: '#dffaf4',
-      'stroke-width': 1.6,
-      'stroke-linecap': 'round',
-    });
+  p.add('circle', { cx: wx, cy: wy, r: 11, fill: '#6b4a2f', stroke: INK, 'stroke-width': p.w });
+  p.add('circle', {
+    cx: wx,
+    cy: wy,
+    r: 7.5,
+    fill: '#3d2b1d',
+    stroke: INK,
+    'stroke-width': p.w * 0.8,
+  });
+  p.add('circle', {
+    cx: wx,
+    cy: wy,
+    r: 3,
+    fill: '#7f898e',
+    stroke: INK,
+    'stroke-width': p.w * 0.8,
+  });
+  // Reeds hanging off the wheel.
+  p.shape('M44 38C45 42 43 45 45 49L43 50C41 46 43 42 42 38.5z', '#5d8a4c', p.w * 0.7);
 }
 
 function anchor(p: Pen): void {

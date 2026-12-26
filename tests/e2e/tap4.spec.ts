@@ -1,5 +1,5 @@
 /**
- * The tap4 lane (docs/workstreams/tap4.md): bigger taps on phones.
+ * The tap4 lane (docs/archive/workstreams/tap4.md): bigger taps on phones.
  *
  *   - tile size on the real 8×8 battle at the phone viewports, unselected and with a wright
  *     picked (printed for the log), with a floor per viewport across and down. Portrait's floor

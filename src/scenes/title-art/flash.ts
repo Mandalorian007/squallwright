@@ -1,5 +1,5 @@
 /**
- * The title's sky flash and its timing, held to the flash limit (WCAG 2.3.1; docs/workstreams/
+ * The title's sky flash and its timing, held to the flash limit (WCAG 2.3.1; docs/archive/workstreams/
  * a11y.md R2): at most two onsets a second by construction (the battle's gap, D-026), and each a
  * smooth monotone decay with no flicker. Plain arithmetic, no engine: tested in Node.
  *

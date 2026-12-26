@@ -1,5 +1,5 @@
 /**
- * The board5 lane (docs/workstreams/board5.md): bigger tiles on phones.
+ * The board5 lane (docs/archive/workstreams/board5.md): bigger tiles on phones.
  *
  *   - tile size at the four phone viewports on the real 8×8 battle (printed for the log), with
  *     a floor per viewport;
@@ -8,9 +8,9 @@
  *     HUD;
  *   - D-030c/D-030d: the framing is fixed for the whole battle: picking a wright, Move, an
  *     ability or a new turn never re-zooms or pans the board (no tile slides under the finger).
- *   - D-030d (camera17): portrait shows the whole 8×8 board, every sample point of every tile,
- *     with no crop (frame8/frame9/polish14/edges16's tip crops are gone). Nothing is ever under
- *     the HUD.
+ *   - D-030d (camera17): portrait shows the whole 8×8 board at one fixed frame. frame18: only the
+ *     two side corner tiles' outer tips may run off the screen's sides (their centres stay a
+ *     quarter tile in, so what stands there is whole). Nothing is ever under the HUD.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/board5/.
  */
@@ -73,10 +73,12 @@ function measure(
           const x = c.x + dx!;
           const y = c.y + dy!;
           if (x < -0.5 || x > innerWidth + 0.5 || y < 0 || y > innerHeight) {
-            // A tip is allowed `tipOff` of a tile off screen (0 by default: D-030d shows all).
+            // frame18: a side corner tile's tip may run `tipOff` of a tile past the screen's side
+            // (its centre and anything standing on it stay on screen).
             const side = x < -0.5 ? -x : x - innerWidth;
             const sideOnly = y >= 0 && y <= innerHeight && side > 0;
-            if (dx === 0 && sideOnly && side <= off * tw) continue;
+            const tip = (t.x === 0 && t.y === b.height - 1) || (t.x === b.width - 1 && t.y === 0);
+            if (tip && dy === 0 && dx !== 0 && sideOnly && side <= off * tw) continue;
             bad.push(`${t.x},${t.y} off screen`);
             break;
           }
@@ -112,17 +114,23 @@ const VIEWPORTS = [
   // camera17 (D-030d): no crop and no keep span any more. The whole board fits the width with
   // 2 px at each tip and never moves, so the tile is the width's: 48.2 at 390, 44.5 at 360, 53.2
   // at 430 (itb #5/#9: tiles slid under the finger; the right tip was clipped).
-  { name: '390x844', width: 390, height: 844, minW: 47.5, minH: 41 },
-  { name: '360x780', width: 360, height: 780, minW: 44, minH: 38 },
-  { name: '430x932', width: 430, height: 932, minW: 52.5, minH: 45.5 },
+  // frame18: the two side corner tiles' tips may run off until their centres sit a quarter tile
+  // in (a unit or house on one stays whole), and the frame is centred in the height: 52.0 at
+  // 390, 48.0 at 360, 56.0 at 430 (the cap). Measures allow those tips TIP_OFF off screen.
+  { name: '390x844', width: 390, height: 844, minW: 51.5, minH: 45.5 },
+  { name: '360x780', width: 360, height: 780, minW: 47.5, minH: 42 },
+  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 49 },
 ] as const;
+/** frame18: how far (tiles) a side corner tile's sample may sit past the screen's side. */
+const TIP_OFF = 0.25;
 
 // Frame9 (critic8 P1): maps with a house on a side tip (the-light, weir: the left tip; sea-wall,
 // mill-dam: the right). Frame8's fixed crop cut those houses in half.
 for (const vp of [
-  // camera17 (D-030d): the same whole-board frame on every map: 48.2 at 390, 44.5 at 360.
-  { name: '390x844', width: 390, height: 844, minW: 47.5 },
-  { name: '360x780', width: 360, height: 780, minW: 44 },
+  // camera17 (D-030d): the same frame on every map. frame18: 52.0 at 390, 48.0 at 360, and a
+  // house on a side tip still shows whole (its tile's centre is a quarter tile in).
+  { name: '390x844', width: 390, height: 844, minW: 51.5 },
+  { name: '360x780', width: 360, height: 780, minW: 47.5 },
 ] as const) {
   test.describe(`frame9 tips @ ${vp.name}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height }, isMobile: true, hasTouch: true });
@@ -173,7 +181,7 @@ for (const vp of VIEWPORTS) {
       // the rise's marks up.
       await pastCalm(page);
       await page.waitForTimeout(800);
-      const m = await measure(page, null, 0.4);
+      const m = await measure(page, null, 0.4, TIP_OFF);
       console.log(
         `[board5] ${vp.name}: tile ${m.tw.toFixed(1)} x ${m.th.toFixed(1)} px (board ${m.w}x${m.h})`,
       );
@@ -292,7 +300,7 @@ for (const vp of VIEWPORTS) {
         for (let i = 1; i < f.length; i++)
           expect(Math.abs(f[i]! - f0[i]!)).toBeLessThanOrEqual(0.3);
       };
-      const whole = await measure(page, null, 0.3);
+      const whole = await measure(page, null, 0.3, TIP_OFF);
       console.log(
         `[board5] ${vp.name}: 8×8 turn frame tile ${whole.tw.toFixed(1)} x ${whole.th.toFixed(1)}`,
       );
@@ -318,14 +326,14 @@ for (const vp of VIEWPORTS) {
       // Not a px of movement through the pick, Move, the ability and putting her down.
       same(await frame());
       // With the bottom strip's commands up, the board is still whole and clear of the HUD.
-      expect((await measure(page, null, 0.3)).bad).toEqual([]);
+      expect((await measure(page, null, 0.3, TIP_OFF)).bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-8x8-selected`);
 
       await abilityButton(page, 'Bolt').tap();
       await settle();
       await still(page);
       same(await frame());
-      expect((await measure(page, null, 0.3)).bad).toEqual([]);
+      expect((await measure(page, null, 0.3, TIP_OFF)).bad).toEqual([]);
 
       const move = page.locator('.sw-abil__move');
       if (await move.isVisible()) {

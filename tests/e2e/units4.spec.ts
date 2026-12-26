@@ -1,5 +1,5 @@
 /**
- * The units4 lane (docs/workstreams/units4.md), from the critic3 playtest:
+ * The units4 lane (docs/archive/workstreams/units4.md), from the critic3 playtest:
  *
  *   - health plates never overlap, and each still points at its own unit;
  *   - a unit the armed ability can target is never faded for occlusion;
