@@ -1,6 +1,6 @@
 /**
  * The one place the battle scene gets its collaborators. Phase B swaps each STUB line for the
- * real lane's export as it lands on main, then deletes the stub file (docs/workstreams/battle.md).
+ * real lane's export as it lands on main, then deletes the stub file (docs/archive/workstreams/battle.md).
  *
  *   loadContent        content lane   src/content/index.ts      real (merged)
  *   createRules        rules-core     src/rules/index.ts        real (merged)

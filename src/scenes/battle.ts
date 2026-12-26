@@ -1,5 +1,5 @@
 /**
- * The battle scene (docs/workstreams/battle.md; C10, C11; D-012, D-014). It is the integrator:
+ * The battle scene (docs/archive/workstreams/battle.md; C10, C11; D-012, D-014). It is the integrator:
  * it builds content, rules and the controller, the four view layers, and drives them.
  *
  *   input ─> resolveTap (battle-model) ─> controller.dispatch ─> event queue ─> layers ─> sync
@@ -137,7 +137,14 @@ import { eventMismatches } from './event-shadow';
 import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 import { helpCache, helpsFromHere } from './guide-truth';
-import { chipsNameKills, type PeekTarget, peekLabel, peekTargets, peekTiles } from './peek';
+import {
+  chipsNameKills,
+  type PeekTarget,
+  peekLabel,
+  peekTargets,
+  peekTiles,
+  peekWarn,
+} from './peek';
 
 export interface BattleOptions {
   /** `?seed=`: the battle seed. */
@@ -231,7 +238,7 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
 /**
  * The Drowned turn plays a little brisker than the player's own actions. pace7 (feel7 E1): 1.4 →
  * 1.5, with the one-strip banner, the shorter ribbon and house beats, a typical turn is ≤ 1.8 s
- * at 1× (was 2.7-4.3 s on Reedwater battle 1; docs/workstreams/pace7.md has the timings).
+ * at 1× (was 2.7-4.3 s on Reedwater battle 1; docs/archive/workstreams/pace7.md has the timings).
  */
 export const DROWNED_PACE = 1.5;
 /** pace7 (feel7 E2): a finger held down anywhere during the Drowned turn plays it at this. */
@@ -374,8 +381,7 @@ export function openTutorialStore(): ProgressStore | null {
 
 /**
  * The words lane's tutorial ids (content `text.tutorial`) onto the tutorial's cue ids: the five
- * casual cues (D-032). Retired cues (deploy, preview, almanac, push, ...) never fire, so they have
- * no words here.
+ * casual cues (D-032) and the onboard13 lessons.
  */
 const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
   selectWright: 'select',
@@ -680,12 +686,17 @@ export function createBattleScene(
     );
     peekChips?.set(
       sel.unit,
-      peek.map((t) => ({
-        x: t.x,
-        y: t.y,
-        ability: t.ability,
-        label: peekLabel(t, chipsNameKills(state().battle)),
-      })),
+      peek.map((t) => {
+        // chain18: a hit that hurts another hero says so on its chip, in amber.
+        const warn = peekWarn(t);
+        return {
+          x: t.x,
+          y: t.y,
+          ability: t.ability,
+          label: peekLabel(t, chipsNameKills(state().battle)),
+          ...(warn ? { warn } : {}),
+        };
+      }),
     );
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
     showCommand();

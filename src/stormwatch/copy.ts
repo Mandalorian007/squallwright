@@ -1,5 +1,5 @@
 /**
- * The words for Discord linking and Stormwatch rewards (D-028, docs/workstreams/hub.md "Game-side
+ * The words for Discord linking and Stormwatch rewards (D-028, docs/hub.md "Game-side
  * UX"). UI text, never the world's: no wright, page or line of the story ever names Discord.
  * Plain, short and calm; the player can always ignore every line here.
  *

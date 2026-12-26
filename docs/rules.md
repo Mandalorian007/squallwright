@@ -5,8 +5,8 @@ listed in [§16 Proposed decisions](#16-proposed-decisions); P-01 to P-40 were a
 (D-011). The region bosses (R-11.7 to R-11.7f) are the bosses lane's R-12.x proposals, accepted in
 D-026, with the bosstune lane's amendments (the Anchor's two-way chain, R-11.7e; the spawn cycle and
 cap, R-11.3b; D-026, "Boss tuning") folded in by the rules3 pass. Where this document and `src/rules/` disagreed at a pass, the code was taken
-as the truth; the differences are listed in [`docs/workstreams/rulesdoc.md`](workstreams/rulesdoc.md)
-and [`docs/workstreams/rules3.md`](workstreams/rules3.md).
+as the truth; the differences are listed in [`docs/archive/workstreams/rulesdoc.md`](archive/workstreams/rulesdoc.md)
+and [`docs/archive/workstreams/rules3.md`](archive/workstreams/rules3.md).
 
 Sources: [design.md](design.md) (canonical) and [situations.md](situations.md) (the nine test cases and
 the boss scenarios). Types: [`src/rules/types.ts`](../src/rules/types.ts). Section ids (R-x.y)
@@ -598,8 +598,8 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 | Shellback | 3 | 2 | melee 2 | braced, armor 2 |
 | Siphon | 2 | 3 | melee 1 + charge | flier, drinks lightning |
 | Tidecaller | 2 | 2 | flood a 2×2 with a tile within 3 (Chebyshev) | |
-| **The Maelstrom** (boss) | 6 | 0 | pull (R-11.8) | size 2, braced, boss |
-| **The Engine** (boss, phase 2) | 6 | 0 | 3 lightning strikes for 2 | size 2, braced, boss, can't be frozen |
+| **The Maelstrom** (boss) | 10 | 0 | pull (R-11.8) | size 2, braced, boss |
+| **The Engine** (boss, phase 2) | 10 | 0 | 3 lightning strikes for 2 | size 2, braced, boss, can't be frozen |
 | **The Dredger** (Reedwater boss, R-11.7d) | 12 | 3 | `line` of 4 for 1, digs ground to water | boss, conductive |
 | **The Anchor** (Gale Cliffs boss, R-11.7e) | 14 | 0 | `line` of 4 for 1, drags 2, thrown both ways (a chain) | size 2, braced, boss, can't be frozen |
 | **Choir singer** (Rime Fens boss ×3, R-11.7f) | 7 | 0 | flood a 2×2 within 1; frost song on even turns | braced, boss, conductive |
@@ -753,7 +753,7 @@ becomes water. Wounded (R-11.7a), the line is 5 long. It conducts (R-11.7b), so 
 it has dug reaches it and everything linked to it; freezing it first breaks that wire. Counter: bolt
 the channel, then freeze it so it skips its dig. (`bosses.ts:lineIntent`, `drowned.ts:attackUnit`)
 
-**R-11.7e The Anchor** (Gale Cliffs; 16 HP, size 2, move 0, braced, can't be frozen, not
+**R-11.7e The Anchor** (Gale Cliffs; 22 HP, size 2, move 0, braced, can't be frozen, not
 conductive). It never moves, and Rime, the Frost card and the frost song never freeze it (R-8.1), so
 it attacks every turn.
 
@@ -826,7 +826,7 @@ can freeze a singer's pool and the singer on it.
 - Bolt or Squall on any footprint tile hits it once. It can be frozen (Rime, which also hits it for 2):
   then it skips its pull, and the next hit on it shatters (+2).
 - **Phase 2.** When the Maelstrom would drop to 0 HP, excess damage is discarded and it becomes **the
-  Engine** (`bossPhase`): same footprint, 6/6 HP, no intent until the next telegraph, can't be frozen.
+  Engine** (`bossPhase`): same footprint, 10/10 HP, no intent until the next telegraph, can't be frozen.
   Units pushed into the Engine **bump** it (it takes 1). Each telegraph it picks 3 strike tiles greedily:
   candidates are tiles that aren't house, rock, mountain, chasm or footprint; the value of a tile is the
   sum over the units its chain would reach now (wright +6, Drowned −3); pick the highest (ties:
@@ -1093,7 +1093,7 @@ Each is a choice where the design is silent. Accept by number.
 | P-23 | Telegraph AI scoring R-11.4 (house 10, wright 6, Drowned −10, closer to houses, avoid marks; Siphons like water; seeded ties). | Deterministic, readable, "goes for whatever is warm". |
 | P-24 | Drowned numbers in R-11.1 (beetle 1 dmg move 3; spitter lob 1 at Chebyshev 2–4; shellback dmg 2, armor 2 (depth18; was 1); siphon flier; tidecaller flood reach 3). | Design gives HP only; sit. 5 and 7 spitter aims fit Chebyshev 2–4. |
 | P-25 | Maelstrom ring = the 12 tiles around the mouth, diagonals included; pulled or pushed-in units are eaten (removed); no heal; frozen units resist. | Sit. 8 pulls the beetle at the diagonal (4,1). |
-| P-26 | Maelstrom phase 2 = the Engine (6 HP, 3 telegraphed chaining strikes a turn); breaking it wins the run. | "First the eye, then the Engine itself as a board-wide hazard." |
+| P-26 | Maelstrom phase 2 = the Engine (10 HP, 3 telegraphed chaining strikes a turn); breaking it wins the run. | "First the eye, then the Engine itself as a board-wide hazard." |
 | P-27 | Region bosses as R-11.7, marked provisional until M3. **Superseded by D-026:** the real bosses are R-11.7 to R-11.7f. | Unblocks content without locking design. |
 | P-28 | A unit on a spawn mark at surfacing takes 1 (any side, modifiers apply) and the spawn is cancelled for good. | Sit. 1. |
 | P-29 | A wright at 0 HP, fallen or eaten is out for the battle and returns at full HP next battle; all three down loses the run. | Sit. 8 "wright lost"; keeps glass as the run's only health. |

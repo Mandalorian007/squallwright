@@ -1,6 +1,6 @@
 /**
  * Health on the board: a small plate of pips over every unit, one pip per hit point, so the
- * hit count is countable at a glance (docs/workstreams/readout.md).
+ * hit count is countable at a glance (docs/archive/workstreams/readout.md).
  *
  * While a move, ability, weather card or the end-turn forecast is previewed, the pips the
  * preview will remove show slashed and blink, and a unit the preview removes from the board is
@@ -491,6 +491,11 @@ export class HealthPips {
     for (let i = 0; i < n; i++) {
       const p = this.plates[i]!;
       const show = p.want;
+      // frame18: a unit on a side corner tile stands a quarter tile in from the screen's side;
+      // its plate stays on screen (the caret still points at the head).
+      if (show && p.w > 0) {
+        p.x = Math.max(rect.x + p.w / 2 + 2, Math.min(rect.x + rect.width - p.w / 2 - 2, p.x));
+      }
       if (show && (p.x !== p.px || p.y !== p.py)) this.move(p, p.x, p.y);
       if (show) {
         // The caret points at the head even when the plate had to step aside.

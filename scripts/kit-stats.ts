@@ -13,7 +13,6 @@
 //
 //   node scripts/kit-stats.ts          seeds 1-30, strong, novice and casual bots
 //   node scripts/kit-stats.ts 50       seeds 1-50
-//   node scripts/kit-stats.ts --kit11  the kit11 rework (src/content/kit11.ts)
 //   node scripts/kit-stats.ts --bot=hint,casual   some bots only (hint, strong, novice, casual)
 //   node scripts/kit-stats.ts --houses per map: won, won clean, 3-star, house hits by cause, turn
 //   node scripts/kit-stats.ts --maps   also a per-map table (battles, turns, turn-1 wins)
@@ -45,9 +44,7 @@ const { createRng } = await load('./src/rules/rng.ts');
 const { chooseBotAction } = await load('./src/game/controller/bot.ts');
 const { hintPlan } = await load('./src/game/controller/assist.ts');
 const { battleStars } = await load('./src/rules/goals.ts');
-const kit11 = args.includes('--kit11');
-const { withKit11 } = await load('./src/content/kit11.ts');
-const pack = kit11 ? withKit11(content.loadContent()) : content.loadContent();
+const pack = content.loadContent();
 // BALANCE_PATCH='{"units":{"anchor":{"hp":18}}}' patches content, as in kills.ts.
 const patch = JSON.parse(process.env.BALANCE_PATCH ?? '{}');
 for (const section of Object.keys(patch)) {
@@ -525,9 +522,7 @@ if (args.includes('--battles')) {
 }
 for (const [skill, bot] of Object.entries(BOTS)) {
   const a = play(bot);
-  console.log(
-    `\n=== ${kit11 ? 'kit11' : 'classic'}, ${skill} bot, seeds 1-${seeds}: full runs ===`,
-  );
+  console.log(`\n=== ${skill} bot, seeds 1-${seeds}: full runs ===`);
   console.log(
     `  runs won ${a.runsWon}/${seeds}, battles ${a.battles} won ${pc(a.won, a.battles)}, regular turns/battle ${f2(a.regularTurns, a.regular)}, boss turns/battle ${f2(a.bossTurns, a.boss)}`,
   );

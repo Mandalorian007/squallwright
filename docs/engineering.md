@@ -48,15 +48,15 @@ The typecheck runs four configs:
 - Stop only the processes you started, by PID.
 - **Machine contention:** a lane runs `pnpm check`, one `pnpm build` and only its own e2e specs. Never run the full suite: the PM runs it on merged `main`.
 - **Commit early and often**, in small, descriptive commits. Committed work survives a lane running out of budget; uncommitted work is lost.
-- **Contracts** are PM-only: `src/rules/types.ts`, `docs/architecture.md`, `docs/rules.md` and `docs/DECISIONS.md`. To change one, write the exact diff under Requests in your log.
+- **Contracts** are PM-only: `src/rules/types.ts`, `docs/architecture.md`, `docs/rules.md` and `docs/DECISIONS.md`. To change one, propose the exact diff in your hand-back.
 
 ## Definition of done (every lane)
 1. The brief's deliverables exist and work in the running game, not only in tests.
 2. `pnpm check` and `pnpm build` pass in your worktree, and so do your own e2e specs under the lock. New logic has unit tests; rules have thorough ones.
 3. No console errors or warnings in a run, and no per-frame allocations in hot paths.
-4. You have looked at it: screenshots at 1280×720 and 667×375 in `docs/design/screens/local/<lane>/` (git-ignored), read cold as a first-time player, with the problems you saw fixed.
+4. You have looked at it: screenshots at 390×844 (portrait phone, the layout we judge) and one landscape size, saved outside the repo or in `docs/design/screens/local/<lane>/` (git-ignored), read cold as a first-time player, with the problems you saw fixed.
 5. `main` is merged into your branch and the gate passes again.
-6. Your brief has a `## Log` entry covering:
+6. Your hand-back report to the PM covers (before wave 10 this was a `## Log` in the brief, now in `docs/archive/workstreams/`):
    - what landed (files);
    - how to see it (route);
    - the contracts you expose, with exact signatures;

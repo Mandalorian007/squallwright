@@ -1,5 +1,5 @@
 /**
- * Event contract v1 (docs/workstreams/hub.md, D-028): the three facts Squallwright sends to
+ * Event contract v1 (docs/hub.md, D-028): the three facts Squallwright sends to
  * Stormwatch, built by pure functions. No engine, clock or storage here: the reporter
  * (./reporter.ts) hands in the times.
  *

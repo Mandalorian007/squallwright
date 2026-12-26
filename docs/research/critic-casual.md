@@ -13,7 +13,7 @@
   - Hint, Undo, Restart and the lose modal
 - **Screenshots:** all in `/private/tmp/claude-501/s/891306163803/scratchpad/critic-casual/`. Below I name them by file only, as `S/<file>`, where `S` is that folder.
 
-I read `docs/vision-casual.md` only after playing. The comparison is at the end.
+I read `docs/archive/vision-casual.md` only after playing. The comparison is at the end.
 
 ## Verdict in one paragraph
 
@@ -162,7 +162,7 @@ Would I play another battle? Yes. Would I understand why I lost a house? Often n
 2. **The Bolt-into-water chain kill with "SUNK!"** It is the most satisfying, most teachable moment in the game. Lead with it.
 3. **Forgiveness:** step-by-step Undo, unlimited Try again from the same hearts, and the warm "So close!" modal. I was never afraid to try things.
 
-## Vision vs. what I saw (docs/vision-casual.md, read after play)
+## Vision vs. what I saw (docs/archive/vision-casual.md, read after play)
 
 **Delivered:**
 - 10 hearts
