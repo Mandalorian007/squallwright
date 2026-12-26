@@ -69,6 +69,8 @@ export interface ImpactTarget {
   kick(dx: number, dy: number, px: number, ms: number): void;
   flash(unit: string, rgb: readonly [number, number, number], k: number, ms: number): void;
   squash(unit: string): void;
+  /** bossfeel15: a short camera push-in on board tile (x, y) for `ms` (a boss's fall). */
+  push?(x: number, y: number, ms: number): void;
 }
 
 /** The most hit-stop held at once, seconds (a five-kill chain doesn't stall). */
@@ -186,6 +188,12 @@ export class Impact {
     const l = Math.hypot(dx, dy);
     if (l < 1e-6) this.target.kick(0, 1, px, ms);
     else this.target.kick(dx / l, dy / l, px, ms);
+  }
+
+  /** bossfeel15: push the camera in on tile (x, y) for `ms`, then back. None under reduced motion. */
+  push(x: number, y: number, ms: number): void {
+    if (this.reduced || !this.target?.push) return;
+    this.target.push(x, y, ms);
   }
 
   flash(unit: string, colour: ImpactColour, ms = 120): void {

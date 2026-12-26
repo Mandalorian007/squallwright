@@ -108,22 +108,22 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
   },
   dredger: {
     name: 'The Dredger',
-    line: 'It digs ground into water. Bolt that water to zap it.',
+    line: 'Bolt the water beside it. The shock jams it: no dig.',
     boss: true,
   },
   anchor: {
     name: 'The Anchor',
-    line: 'Its chain yanks the first thing in line. Put a Drowned in the way.',
+    line: 'Rime it to freeze its chain. It skips its yank.',
     boss: true,
   },
   singer: {
     name: 'The Choir',
-    line: 'Three singers share one pool. Bolt the pool to zap them all.',
+    line: 'They share one pool. Bolt the pool to zap all three.',
     boss: true,
   },
   maelstrom: {
     name: 'The Maelstrom',
-    line: 'It swallows anything next to it. Push the Drowned in and keep your heroes clear.',
+    line: 'It sits in the river. Bolt the water to zap it.',
     boss: true,
   },
   engine: {

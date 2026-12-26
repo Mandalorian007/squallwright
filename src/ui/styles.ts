@@ -396,6 +396,21 @@ ${PP} .sw-read[data-help] { font-size: 15px; }
 ${PHONE} .sw-banner { padding: 4px 12px 5px; }
 ${PHONE} .sw-banner__title { font-size: 22px; }
 ${PHONE} .sw-banner__note { font-size: 11px; }
+/* bossfeel15: the boss set-piece banner: the title lands with a scale pop (transform only),
+   then the story beat, then one hero's line in their colour. */
+.sw-banner[data-boss] { white-space: normal; max-width: min(92vw, 420px); padding: 10px 20px 10px; }
+.sw-banner[data-boss] .sw-banner__title { color: var(--sw-lamp); animation: sw-fall-title 0.32s cubic-bezier(.2,1.5,.4,1) both; }
+.sw-banner[data-boss] .sw-banner__note { font-size: 14px; color: var(--sw-bone); margin-top: 4px; }
+@keyframes sw-fall-title { from { transform: scale(1.6); } to { transform: scale(1); } }
+.sw-banner__bark { margin-top: 6px; font-size: 14px; font-weight: 600; }
+.sw-banner__bark[hidden] { display: none; }
+.sw-banner__who { font-family: var(--sw-font-display); font-weight: 900; margin-right: 6px; color: var(--sc-hero, var(--sw-lamp)); }
+.sw-banner__bark[data-who="wren"] { --sc-hero: var(--sc-wren, #ffd23f); }
+.sw-banner__bark[data-who="osric"] { --sc-hero: var(--sc-osric, #3ee6a8); }
+.sw-banner__bark[data-who="hesper"] { --sc-hero: var(--sc-hesper, #62c2ff); }
+.sw-banner[data-band] .sw-banner__bark { display: none; }
+${PHONE} .sw-banner[data-boss] .sw-banner__title { font-size: 26px; }
+${PHONE} .sw-banner[data-boss] .sw-banner__note, ${PHONE} .sw-banner__bark { font-size: 13px; }
 /* In the top band (with rails): one line, as high as the band, so it covers no tile. */
 .sw-banner[data-band] { display: flex; align-items: center; justify-content: center; gap: 10px;
   padding: 0 14px; overflow: hidden; }
@@ -574,6 +589,7 @@ ${PL} .sw-glass .sw-label, ${PP} .sw-glass .sw-label, ${PL} .sw-turn__word, ${PL
   .sw-alm[data-flip], .sw-glass__mark[data-lost], .sw-glass__mark[data-gain],
   .sw-glass__mark[data-pending] { animation: none; }
   .sw-banner { transition: none; }
+  .sw-banner[data-boss] .sw-banner__title { animation: none; }
 }
 @media (prefers-contrast: more) {
   .sw-label, .sw-muted, .sw-alm__when, .sw-alm__next, .sw-alm__more, .sw-wcard__role,

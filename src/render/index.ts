@@ -45,6 +45,9 @@ import { createUnitModels, type ModelKind, type UnitModels, unitKindOf } from '.
 
 export { groupEvents, TIMING } from './playback';
 
+/** bossfeel15: how far a boss's fall pushes the camera in (times the zoom it left). */
+const PUSH_SCALE = 1.14;
+
 /** What the battle lane can drive beyond C11 (D-012). */
 
 export interface BoardView extends RenderLayer {
@@ -552,6 +555,10 @@ export function createRender(ctx: SwCtx): BoardView {
       out.y = y / l;
     },
     kick: (dx, dy, px, ms) => cam.kick(dx, dy, px, ms),
+    push(x, y, ms) {
+      const t = model.tile(Math.round(x), Math.round(y));
+      cam.push(PUSH_SCALE, space.wx(x), space.wz(y), t ? standOf(t.kind) + 0.4 : 0, ms / 1000);
+    },
     flash(id, rgb, k, ms) {
       if (units.has(id)) units.flash(id, rgb, k, ms);
     },

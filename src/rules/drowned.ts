@@ -391,6 +391,12 @@ export function attackUnit(ctx: Ctx, u: Unit): void {
     return;
   }
   const def = defOf(ctx.c, u);
+  // bossfeel15: a `mire` boss stuck in the water skips its attack.
+  if (u.mired && def.exploit === 'mire') {
+    ctx.ev.push({ type: 'attackSkipped', unit: u.id, reason: 'mired' });
+    u.intent = null;
+    return;
+  }
   const tiles = intentTiles(ctx, intent, u, u);
   ctx.ev.push({ type: 'attack', unit: u.id, intent, tiles });
   u.intent = null;

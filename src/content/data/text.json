@@ -52,7 +52,7 @@
       "fullName": "The Maelstrom",
       "title": "The Engine's eye",
       "lore": "It turns on the bay floor and pulls in whatever comes close.",
-      "tip": "It swallows everything next to it. Push the Drowned in and stay clear."
+      "tip": "It sits in the river. Bolt the water to zap it."
     },
     "engine": {
       "fullName": "The Engine",
@@ -64,19 +64,19 @@
       "fullName": "The Dredger",
       "title": "Reedwater's boss",
       "lore": "A mill wheel the Drowned taught to dig.",
-      "tip": "It digs ground into water and carries lightning. Bolt the water it dug."
+      "tip": "Bolt the water beside it. The shock jams it: no dig."
     },
     "anchor": {
       "fullName": "The Anchor",
       "title": "Gale Cliffs' boss",
       "lore": "A ship's anchor that never let go of the cliff.",
-      "tip": "Its chain yanks the first thing in line. Put a Drowned in the way."
+      "tip": "Rime it to freeze its chain. It skips its yank."
     },
     "singer": {
       "fullName": "Choir singer",
       "title": "Rime Fens' boss",
       "lore": "Three voices in the still pool, flood and frost by turns.",
-      "tip": "All three singers share one pool. Bolt the pool to zap them all."
+      "tip": "They share one pool. Bolt the pool to zap all three."
     }
   },
   "weather": {
