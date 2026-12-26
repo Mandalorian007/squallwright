@@ -41,9 +41,10 @@
     "name": "The Gale Cliffs",
     "order": "free",
     "battles": 1,
-    "blurb": "The wind never stops on the cliffs. Push the Drowned off the edge before it pushes you.",
+    "blurb": "The wind never stops on the cliffs. Push the Drowned off the edge before it pushes you. The beetles here are old and hardy: 4 HP.",
     "mapPool": ["sea-wall", "the-stair", "windbreak", "needles", "the-light"],
     "bossMap": "blowhole",
+    "hardy": ["beetle"],
     "enemyPool": [
       {
         "def": "beetle",
@@ -78,9 +79,10 @@
     "name": "The Rime Fens",
     "order": "free",
     "battles": 1,
-    "blurb": "The fens are freezing over. Ice carries whatever is pushed onto it, and frost holds whoever stays.",
+    "blurb": "The fens are freezing over. Ice carries whatever is pushed onto it, and frost holds whoever stays. Hardy beetles here too: 4 HP.",
     "mapPool": ["lantern-mere", "ice-road", "floodmeadow", "reed-maze", "black-ice"],
     "bossMap": "still-pool",
+    "hardy": ["beetle"],
     "enemyPool": [
       {
         "def": "beetle",
