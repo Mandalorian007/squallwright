@@ -411,8 +411,8 @@ ${PP} .sw-turn__head { display: inline-flex; align-items: baseline; white-space:
 ${PP} .sw-turn__head .sw-turn__word { font-size: 15px; line-height: 1.05; color: var(--sc-text); font-weight: 800; }
 ${PP} .sw-turn__head .sw-turn__num { font-size: 15px; line-height: 1.05; }
 ${PP} .sw-turn__stars { display: inline-flex; gap: 1px; line-height: 1; }
-/* A boss fight keeps its slot as it was ("Turn" over "14 · Boss", boss-turn e2e): no stars row. */
-${PP} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__head { display: contents; }
+/* A boss fight has no stars row and no goal line: one line, "Turn 2 · Boss", as a regular
+   battle's "Turn 1 of 5" (tidy18: it wrapped to "Turn" over "2 · Boss"; boss-turn e2e). */
 ${PP} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__stars { display: none; }
 .sw-turn__star::before { content: '★'; font-size: 11px; color: rgba(221, 210, 179, 0.28); }
 .sw-turn__star[data-lit]::before { color: var(--sc-gold); }

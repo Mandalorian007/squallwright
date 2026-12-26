@@ -59,7 +59,7 @@ export type KitState =
   /** Nothing in its lines from here. */
   | { kind: 'empty'; canMove: boolean }
   /** The ability is chosen: lit tiles wait for a tap. */
-  /** `foesOnly`: every target is a Drowned (Rime), marked with a chip, not a lit tile. */
+  /** `foesOnly`: every target is a Drowned (or a fellow hero: Gust, Rime), marked with a chip, not a lit tile. */
   | { kind: 'aiming'; foesOnly?: boolean }
   /** A target waits for Confirm. */
   | { kind: 'waiting' }

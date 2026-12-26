@@ -316,7 +316,6 @@ export function createRender(ctx: SwCtx): BoardView {
       plateRect = safeRect;
       cam.topBand = 0;
       cam.pitchMax = PITCH_MAX;
-      cam.cropKeep = Number.NaN;
       cam.edgeX = EDGE_X;
       cam.skirt = LANDSCAPE_SKIRT;
       cam.alignBottom = false;
@@ -347,7 +346,6 @@ export function createRender(ctx: SwCtx): BoardView {
     const portrait = ff === 'phone-portrait';
     cam.pitchMax = portrait ? PORTRAIT_PITCH_MAX : PITCH_MAX;
     // camera17 (D-030d): no crop; the whole board, one frame per battle.
-    cam.cropKeep = Number.NaN;
     cam.edgeX = portrait ? PORTRAIT_EDGE_X : EDGE_X;
     cam.skirt = SKIRT;
     // polish14: the spare height no longer goes over the board as dead sky (frame8): the land

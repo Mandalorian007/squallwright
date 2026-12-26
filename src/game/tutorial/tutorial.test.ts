@@ -58,9 +58,11 @@ function harness(
   let current: TutorialCue | null = null;
   const feed = (events: readonly GameEvent[]) => {
     const cue = tutorial.step(state, events, ui);
-    // `step` hands back one cue or none: never two. A new object means a new cue.
-    if (cue && cue !== current) shown.push(cue.id);
-    if (cue && current && cue !== current) expect(cue.id).not.toBe(current.id);
+    // `step` hands back one cue or none: never two. A new object means a new cue, or (tidy18)
+    // the same practice line moved on a step once its hero is picked.
+    const restep = !!cue && !!current && cue.id === current.id && cue.step !== current.step;
+    if (cue && cue !== current && !restep) shown.push(cue.id);
+    if (cue && current && cue !== current && !restep) expect(cue.id).not.toBe(current.id);
     current = cue;
     expect(tutorial.active).toBe(cue);
     return cue;
@@ -388,6 +390,16 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
       highlight: { unit: 'osric', tiles: [{ x: 4, y: 4 }] },
     });
     expect(cue?.text).toMatch(/Osric, then throw the beetle/);
+    // tidy18: picked, the line moves on to the aim step (no `helpsHere` here: in reach) ...
+    expect(h2.select('osric')).toMatchObject({
+      id: 'throwPractice',
+      step: 'aim',
+      text: "Osric's Gust: tap the beetle, then Confirm.",
+      highlight: { unit: 'osric', tiles: [{ x: 4, y: 4 }] },
+    });
+    // ... and back to the practice line when the pick is dropped.
+    expect(h2.select(null)).toMatchObject({ id: 'throwPractice', text: cue?.text });
+    expect(h2.select(null)?.step).toBeUndefined();
     expect(h2.select('osric')?.id).toBe('throwPractice');
     const line2 = practiceLine(h2, 'osric', 'gust');
     expect(line2).not.toBeNull();

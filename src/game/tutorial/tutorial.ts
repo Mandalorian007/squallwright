@@ -14,6 +14,7 @@ import {
   type Lesson,
   type Moment,
   NO_UI,
+  PRACTICE_AIM_TEXT,
   type TutorialCue,
   type TutorialUi,
 } from './cues';
@@ -118,6 +119,21 @@ export function createTutorial(
     };
   };
 
+  /**
+   * tidy18: the active cue's step on this moment (a practice line once its hero is picked). A
+   * new cue object only when its step changes, so the scene sees the change and nothing else.
+   */
+  const restep = (m: Moment) => {
+    if (!active?.def.step) return;
+    const step = active.def.step(m);
+    if (step === active.cue.step) return;
+    const base = build(active.def, m);
+    const aim = PRACTICE_AIM_TEXT[active.def.id];
+    const text = step === 'aim' && aim ? aim : base.text;
+    const { step: _old, ...rest } = active.cue;
+    active = { def: active.def, cue: { ...rest, text, ...(step ? { step } : {}) } };
+  };
+
   /** Bring the next still-relevant queued cue up, if nothing is showing. */
   const advance = (m: Moment) => {
     while (!active && queue.length) {
@@ -218,6 +234,7 @@ export function createTutorial(
 
       // 4. Show the next one if the line is free.
       advance(m);
+      restep(m);
       return active?.cue ?? null;
     },
     get active() {
