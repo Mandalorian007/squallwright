@@ -1,5 +1,7 @@
 # Stormwatch hub: Discord link, events and rewards (hub1)
 
+> **Live contract.** This is the Stormwatch contract the game still follows (moved here from `docs/workstreams/` by docs19, 2026-12-26). How to add an achievement: [cookbook.md](cookbook.md#achievement).
+
 PM spec, 2026-12-16. Research: `docs/research/stormwatch.md` and `docs/research/stormwatch-integrations.md`. Decision: D-028.
 
 **Goal.** Make Squallwright report to Stormwatch the way The Last Rune, Graveward and Hearthwild do:

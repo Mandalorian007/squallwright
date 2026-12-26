@@ -1,4 +1,4 @@
-// The region bosses (R-12.x proposals, docs/workstreams/bosses.md): the Dredger, the Anchor and
+// The region bosses (R-12.x proposals, docs/archive/workstreams/bosses.md): the Dredger, the Anchor and
 // the Choir. Their intents reuse `line` and `flood`; this file holds what is new about them.
 
 import { damage, houseHit } from './damage';

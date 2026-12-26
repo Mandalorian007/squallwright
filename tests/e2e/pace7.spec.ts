@@ -2,7 +2,7 @@
  * pace7 (feel7 E1, E2): the Drowned turn's pacing on a phone (390×844). A typical turn of
  * Reedwater battle 1 plays in ≤ 1.8 s at 1× (it was 3.7-4.3 s), under one banner strip that stays
  * up and changes its words in place; Calm weather costs nothing; a finger held down plays the turn
- * faster. Timings are printed for docs/workstreams/pace7.md.
+ * faster. Timings are printed for docs/archive/workstreams/pace7.md.
  */
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';

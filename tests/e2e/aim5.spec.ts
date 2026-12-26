@@ -1,5 +1,5 @@
 /**
- * The aim5 lane (docs/workstreams/aim5.md): while a wright is picked the player still sees every
+ * The aim5 lane (docs/archive/workstreams/aim5.md): while a wright is picked the player still sees every
  * threat.
  *
  * On the real 8×8 battle (seed 7) at four phone viewports, unselected, with Wren picked, and

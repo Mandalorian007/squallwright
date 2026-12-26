@@ -5,8 +5,8 @@ listed in [§16 Proposed decisions](#16-proposed-decisions); P-01 to P-40 were a
 (D-011). The region bosses (R-11.7 to R-11.7f) are the bosses lane's R-12.x proposals, accepted in
 D-026, with the bosstune lane's amendments (the Anchor's two-way chain, R-11.7e; the spawn cycle and
 cap, R-11.3b; D-026, "Boss tuning") folded in by the rules3 pass. Where this document and `src/rules/` disagreed at a pass, the code was taken
-as the truth; the differences are listed in [`docs/workstreams/rulesdoc.md`](workstreams/rulesdoc.md)
-and [`docs/workstreams/rules3.md`](workstreams/rules3.md).
+as the truth; the differences are listed in [`docs/archive/workstreams/rulesdoc.md`](archive/workstreams/rulesdoc.md)
+and [`docs/archive/workstreams/rules3.md`](archive/workstreams/rules3.md).
 
 Sources: [design.md](design.md) (canonical) and [situations.md](situations.md) (the nine test cases and
 the boss scenarios). Types: [`src/rules/types.ts`](../src/rules/types.ts). Section ids (R-x.y)

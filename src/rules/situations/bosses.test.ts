@@ -1,4 +1,4 @@
-// The region bosses (R-12.x proposals, docs/workstreams/bosses.md): their situations line by line,
+// The region bosses (R-12.x proposals, docs/archive/workstreams/bosses.md): their situations line by line,
 // and unit tests for each new rule, against the real content.
 
 import { describe, expect, it } from 'vitest';

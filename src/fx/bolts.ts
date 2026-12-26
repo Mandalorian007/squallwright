@@ -112,7 +112,7 @@ export class Bolts {
       this.age[i] = this.age[i]! + dt;
       if (!b.active) continue;
       // The engine flickers each bolt as it fades (brightness × (0.7 + 0.3·cos 40t), not
-      // configurable: upstream ask in docs/workstreams/fx2.md). Divide it back out through the
+      // configurable: upstream ask in docs/archive/workstreams/fx2.md). Divide it back out through the
       // public colour, so the bolt fades smoothly and adds no flashes of its own (WCAG 2.3.1).
       const k = (HOT * this.gain[i]!) / (0.7 + 0.3 * Math.cos(b.age * 40));
       const c = b.color;

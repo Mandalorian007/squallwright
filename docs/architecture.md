@@ -4,8 +4,8 @@ Status: **accepted by the PM (D-011, 2026-12-15),** with the additive amendments
 contract), D-023 (tutorial highlights), D-024 (the Bay region), D-025 (HUD insets, offline, title
 backdrop) and D-026 (boss fields, boss tuning, the flash governor, ship) folded in. Brought up to
 date with main by the rulesdoc lane and again by the rules3 lane: where this document and the code
-disagreed, the code was taken as the truth (see [`workstreams/rulesdoc.md`](workstreams/rulesdoc.md)
-and [`workstreams/rules3.md`](workstreams/rules3.md)). The contracts (C1–C12) are PM-owned: lanes
+disagreed, the code was taken as the truth (see [`archive/workstreams/rulesdoc.md`](archive/workstreams/rulesdoc.md)
+and [`archive/workstreams/rules3.md`](archive/workstreams/rules3.md)). The contracts (C1–C12) are PM-owned: lanes
 propose changes under Requests, they don't make them.
 
 Companions: [rules.md](rules.md) (what the rules do), [`src/rules/types.ts`](../src/rules/types.ts)
@@ -471,5 +471,5 @@ It is not part of `pnpm check` or `pnpm gate`: it needs the network and the live
 None open on the contracts. The two earlier requests have landed: boundary rule 7 holds the
 controller to rules, content and the engine `save` entry with no DOM, and `src/rules/index.ts`
 implements `createRules`. Doc/code differences found at each pass are listed in
-[`workstreams/rulesdoc.md`](workstreams/rulesdoc.md) and
-[`workstreams/rules3.md`](workstreams/rules3.md).
+[`archive/workstreams/rulesdoc.md`](archive/workstreams/rulesdoc.md) and
+[`archive/workstreams/rules3.md`](archive/workstreams/rules3.md).

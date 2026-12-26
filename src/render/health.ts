@@ -1,6 +1,6 @@
 /**
  * Health on the board: a small plate of pips over every unit, one pip per hit point, so the
- * hit count is countable at a glance (docs/workstreams/readout.md).
+ * hit count is countable at a glance (docs/archive/workstreams/readout.md).
  *
  * While a move, ability, weather card or the end-turn forecast is previewed, the pips the
  * preview will remove show slashed and blink, and a unit the preview removes from the board is
