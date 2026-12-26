@@ -27,7 +27,7 @@ const ctxOf = (s: BattleState): Ctx => ({ c: content, s, ev: [] });
 /** Big hits on the first boss left until the dive. */
 function sinkToHalf(ctx: Ctx): void {
   for (let i = 0; i < 5 && ctx.s.dive!.state === 'ready'; i++) {
-    damage(ctx, bosses(ctx.s)[0]!, 99, 'ability');
+    damage(ctx, bosses(ctx.s)[0]!, 99, 'bolt');
   }
 }
 
@@ -80,7 +80,7 @@ describe('the boss dive', () => {
         sinkToHalf(ctx);
         const hp = bosses(b).map((u) => u.hp);
         ctx.ev = [];
-        for (const u of bosses(b)) damage(ctx, u, 5, 'ability');
+        for (const u of bosses(b)) damage(ctx, u, 5, 'bolt');
         expect(bosses(b).map((u) => u.hp)).toEqual(hp);
         const ev = ctx.ev.find((e) => e.type === 'damage');
         expect(ev && ev.type === 'damage' && ev.mods).toContain('submerged');
@@ -101,7 +101,7 @@ describe('the boss dive', () => {
         const called = b.units.filter((u) => u.called);
         for (const [i, u] of called.entries()) {
           ctx.ev = [];
-          damage(ctx, u, 99, 'ability');
+          damage(ctx, u, 99, 'bolt');
           const rose = ctx.ev.some((e) => e.type === 'bossRise');
           expect(rose).toBe(i === called.length - 1);
         }
@@ -109,7 +109,7 @@ describe('the boss dive', () => {
         for (const u of bosses(b)) expect(u.submerged).toBeUndefined();
         ctx.ev = [];
         const s0 = strength(b);
-        damage(ctx, bosses(b)[0]!, 1, 'ability');
+        damage(ctx, bosses(b)[0]!, 1, 'bolt');
         expect(strength(b)).toBe(s0 - 1);
         expect(ctx.ev.some((e) => e.type === 'bossDive')).toBe(false);
       });
