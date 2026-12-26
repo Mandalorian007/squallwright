@@ -58,7 +58,8 @@ export function diveCap(ctx: Ctx, u: Unit, amount: number): { amount: number; cr
   const dv = ctx.s.dive;
   if (!dv || dv.state !== 'ready' || amount <= 0 || !diver(ctx, u)) return { amount, cross: false };
   const room = diveStrength(ctx) - dv.at;
-  if (amount < room) return { amount, cross: false };
+  // A hit that can only sink this boss (one of the Choir) without reaching half is no crossing.
+  if (amount < room || room > u.hp) return { amount, cross: false };
   return { amount: Math.max(0, room), cross: true };
 }
 
