@@ -1048,9 +1048,12 @@ export function diveWords(def: string): { title: string; note: string } {
   return { title: `${cap(bossWho(def))} dives`, note: 'Sink the Drowned it calls to bring it up.' };
 }
 
-/** "The Dredger rises" (bosses14): its called Drowned are gone; it telegraphs again next turn. */
+/**
+ * "The Dredger rises" (bosses14): its called Drowned are gone. polish14: it marks its next blow in
+ * the coming Drowned turn and lands it the turn after, so the note says that, not "next turn".
+ */
 export function riseWords(def: string): { title: string; note: string } {
-  return { title: `${cap(bossWho(def))} rises`, note: 'It strikes again next turn.' };
+  return { title: `${cap(bossWho(def))} rises`, note: 'It marks its next blow, then strikes.' };
 }
 
 export function phaseWords(next: string): {

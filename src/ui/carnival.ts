@@ -289,13 +289,17 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-result .sw-panel__stats { text-align: left; background: rgba(6, 15, 18, 0.45); border-radius: 12px;
   padding: 8px 12px; }
 .sw-result__stars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: -4px 0 0; }
-.sw-result__star { display: block; color: rgba(185, 205, 202, 0.22); animation: sc-star-in 0.42s cubic-bezier(.3,1.6,.5,1) both; }
+/* polish14: the pop never grows a star past its own box (no overshoot past scale 1, the turn
+   ends before full size), so the panel's scroll box never widens mid-animation: the layout
+   check (and buttons.spec) read it stable at any moment. */
+.sw-result__star { display: block; color: rgba(185, 205, 202, 0.22); animation: sc-star-in 0.42s cubic-bezier(.2,.9,.3,1) both; }
 .sw-result__star .sw-ico { width: 64px; height: 64px; stroke-width: 1.4; }
 .sw-result__star:nth-child(2) .sw-ico { width: 84px; height: 84px; }
 .sw-result__star:nth-child(2) { animation-delay: 0.18s; }
 .sw-result__star:nth-child(3) { animation-delay: 0.36s; }
 .sw-result__star[data-on] { color: var(--sc-gold); filter: drop-shadow(0 0 12px rgba(255, 170, 60, 0.6)); }
-@keyframes sc-star-in { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes sc-star-in { 0% { transform: scale(0.3) rotate(-20deg); opacity: 0; } 60% { transform: scale(0.9) rotate(0deg); opacity: 1; }
+  100% { transform: none; opacity: 1; } }
 .sw-result[data-outcome="lost"] .sw-panel__title { font-size: 38px; color: var(--sc-gold);
   text-shadow: 0 3px 0 var(--sc-line); text-transform: none; }
 /* One gold button, full width; the rest step back as quiet text buttons (D-032: "Give up"). */
@@ -405,8 +409,10 @@ ${PP} .sw-read[data-empty] { visibility: hidden; }
 ${PP} .sw-read[data-help] { font-size: 16px; }
 ${PP} .sw-read .sw-read__body, ${PP} .sw-read[data-help] .sw-read__body { color: var(--sc-text); font-weight: 700; }
 ${PP} .sw-read__line { line-height: 1.15; }
-${PP} .sw-read[data-more] .sw-read__body::after { border-color: var(--sc-line); color: var(--sc-ink);
-  background: var(--sc-gold); border-width: 2px; }
+/* polish14 (D-037): the cue's "Next ›" is a secondary step, not a second gold button beside End
+   turn: a neutral outlined chip in the bubble's own ink. */
+${PP} .sw-read[data-more] .sw-read__body::after { border-color: rgba(255, 255, 255, 0.55); color: var(--sc-text);
+  background: rgba(255, 255, 255, 0.1); border-width: 2px; }
 
 /* hud13 (wave 13): the dock. One row: three hero faces (HP on the badge), Undo, Hint and the one
    gold button. The names are in each face's label and on the ability card; the face is the

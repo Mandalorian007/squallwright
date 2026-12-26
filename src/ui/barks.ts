@@ -167,6 +167,9 @@ const CSS = `
   transform: translate(-50%, -4px); max-width: min(92vw, 360px); box-sizing: border-box;
   display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 20px;
   background: var(--sc-glass-solid, rgba(16, 28, 32, 0.92)); border: 2px solid var(--sc-line, #060f12);
+  /* polish14: the glass is 97 % opaque, and the help line under the pill read faintly through
+     it. A solid colour under the gradient makes the pill opaque. */
+  background-color: #0f1b1f;
   box-shadow: 0 3px 0 rgba(2, 8, 10, 0.5); color: var(--sc-text, #f3ecdc);
   font-family: var(--sw-font-body, system-ui, sans-serif); font-size: 15px; line-height: 1.2;
   font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden;
@@ -182,6 +185,9 @@ const CSS = `
 .sw-bark[data-who="osric"] { --sc-hero: var(--sc-osric, #3ee6a8); }
 .sw-bark[data-who="hesper"] { --sc-hero: var(--sc-hesper, #62c2ff); }
 @media (prefers-reduced-motion: reduce) { .sw-bark, .sw-bark[data-on] { transform: translate(-50%, 0); } }
+/* polish14: the pill sits on the help line; its words would peek out at both ends, so they step
+   aside (the line's box stays, nothing moves) until the bark is gone. */
+html[data-sw-bark] .sw-read .sw-read__body { visibility: hidden; }
 `;
 
 function ensureCss(doc: Document): void {
@@ -246,10 +252,12 @@ export function createBarks(opts: {
     el.replaceChildren(face, name, line);
     el.dataset.who = who;
     el.dataset.on = '';
+    doc.documentElement.dataset.swBark = '';
     showing = text;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       delete el.dataset.on;
+      delete doc.documentElement.dataset.swBark;
       showing = null;
       timer = null;
     }, BARK_MS);
@@ -268,6 +276,7 @@ export function createBarks(opts: {
     },
     dispose() {
       if (timer) clearTimeout(timer);
+      delete doc.documentElement.dataset.swBark;
       el.remove();
     },
   };

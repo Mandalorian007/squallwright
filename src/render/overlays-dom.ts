@@ -71,6 +71,10 @@ const FLOOR = 100;
 /** Kept clear around each chip, and from the layer's edges, CSS px. */
 const GAP = 3;
 const EDGE = 6;
+/** polish14: a floor label's words keep this many CSS px from the screen's sides. */
+const FLOOR_SAFE = 8;
+/** The share of a tile's width each side of the floor words (they fill about the middle). */
+const FLOOR_WORDS = 0.03;
 
 const CSS = `
 .sw-bdg-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; contain: strict; z-index: 1; }
@@ -281,11 +285,17 @@ export class BoardBadges {
     const sx = (x1 - x0) / FLOOR;
     const sy = (y1 - y0) / FLOOR;
     // A tile partly past a side edge (board3's cropped tips) keeps its words whole on screen: the
-    // label slides in by what is cut off. A tile wholly off screen keeps its label with it.
+    // label slides in until its words (the middle of the tile) sit FLOOR_SAFE px inside the edge
+    // (polish14: at 390 px "DROWNED" touched the screen's side). A tile wholly off screen keeps
+    // its label with it.
     const lw = this.layer.clientWidth;
     if (lw > 0 && x1 > 0 && x0 < lw) {
-      const dx = x0 < 0 ? -x0 : x1 > lw ? lw - x1 : 0;
+      const inset = (x1 - x0) * FLOOR_WORDS;
+      const l = x0 + inset;
+      const r = x1 - inset;
+      const dx = l < FLOOR_SAFE ? FLOOR_SAFE - l : r > lw - FLOOR_SAFE ? lw - FLOOR_SAFE - r : 0;
       x0 += dx;
+      x1 += dx;
     }
     const box = this.box;
     box[n * 4] = 0;
