@@ -162,8 +162,12 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     for (const m of map.units) {
       const def = c.units[m.def];
       if (!def) throw new RangeError(`map ${map.id}: unknown unit ${m.def}`);
-      if (def.boss) s.units.push(makeDrowned(ctx, def, `d${s.nextUnitNum++}`, m.x, m.y));
-      else s.spawns.push({ x: m.x, y: m.y, def: def.id, hidden: false, opening: true });
+      // pace17 (R-10.1c): a practice Drowned stands from the start too, a target for the calm turn.
+      if (def.boss || m.practice) {
+        const u = makeDrowned(ctx, def, `d${s.nextUnitNum++}`, m.x, m.y);
+        if (m.practice && !def.boss) u.practice = true;
+        s.units.push(u);
+      } else s.spawns.push({ x: m.x, y: m.y, def: def.id, hidden: false, opening: true });
     }
     // roster16 (R-10.1a): only the heroes in the roster, in WRIGHT_IDS order.
     const roster = rosterOf(setup.roster);
