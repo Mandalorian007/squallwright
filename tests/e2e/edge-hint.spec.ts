@@ -8,7 +8,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 type Win = {
   __sw: {
@@ -62,6 +62,10 @@ test.describe('edge chevron, phone portrait', () => {
     page,
   }) => {
     await ready(page);
+    // calm16 (R-10.1b): past the calm turn, whose opening mark on the far tip (7,1) the portrait
+    // crop keeps whole; from the first rise the crop pans to a pick as before.
+    await pastCalm(page);
+    await page.waitForTimeout(800);
     // Pick the hero the corner (0,7) is a lit move tile for.
     const h = await cornerHero(page);
     expect(h).not.toBeNull();

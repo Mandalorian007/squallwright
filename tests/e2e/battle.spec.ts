@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 /** The parts of scenes/battle.ts `BattleProbe` the specs use (that module pulls in Vite types). */
 interface Probe {
@@ -475,6 +475,9 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     // D-032: no deploy. onboard13 (audit #15): the battle opens on the red-badge line, read before
     // the first action, with no intro card over it.
     expect((await state(page)).battle?.phase).toBe('player');
+    // calm16 (R-10.1b): turn 1 is the calm set-up turn: one short line, no tutorial cue yet.
+    await expect(help(page)).toHaveText('They rise next turn. Get ready.');
+    await pastCalm(page);
     await expect(help(page)).toHaveText(/^Red arrows show where the Drowned bite next/);
     await expect(page.getByTestId('intro-card')).toHaveCount(0);
     await shot(page, 'integrate/tutorial-844x390-start');

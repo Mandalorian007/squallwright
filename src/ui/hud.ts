@@ -78,6 +78,7 @@ import {
   diveWords,
   drownedNote,
   END_ARIA,
+  FIRST_RISE_BANNER,
   healthWords,
   intentWords,
   isBossDef,
@@ -1641,6 +1642,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   /** Deploy (R-3): End turn reads Begin and confirms the deploy in one tap; it has no risk. */
   const deploying = (): boolean => !busy && battle()?.phase === 'deploy';
   const canEnd = (): boolean => playing() || deploying();
+  /** calm16 (R-10.1b): the calm opening turn: End turn reads Ready, one tap, and is the CTA. */
+  const calmTurn = (): boolean => playing() && battle()?.calm === true;
 
   /** UndoMove's legality (R-13.1) read from the state: selected wright first, then the latest. */
   function undoTarget(): UnitId | null {
@@ -1823,6 +1826,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // No Drowned on the board and no shown mark: nothing a wright does now can be wasted, so End
     // turn needs no "can still act" confirm (squad8).
     if (noDrowned()) return true;
+    // calm16: the calm opening turn has nothing to waste (no one can be hit yet). A hero the
+    // weather would take still asks again (the alert check above).
+    if (calmTurn()) return true;
     // Every wright is done (rime1): there is nothing left to waste, and the forecast already
     // sits on or under the button, so a Confirm would only be an extra tap every turn.
     if (idleWrights() === 0) return true;
@@ -2360,17 +2366,21 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       );
       disable(endBtn, false);
     } else {
-      text(endWord, deploying() ? 'Begin' : 'End turn');
-      attr(endBtn, 'aria-label', null);
+      const calm = calmTurn();
+      text(endWord, deploying() ? 'Begin' : calm ? 'Ready' : 'End turn');
+      attr(endBtn, 'aria-label', calm ? 'Ready: the Drowned rise' : null);
       // Portrait (and a short landscape, 844×390: critic5 #4) has no line under End turn: when
       // the readout line is busy with something else, the forecast rides in the button itself.
       text(
         endSub,
-        fcInLine() && fcNow && playing() && readMode() !== 'forecast' ? endSubtitle(fcNow) : '',
+        fcInLine() && fcNow && playing() && (!calm || !!fcNow.alert) && readMode() !== 'forecast'
+          ? endSubtitle(fcNow)
+          : '',
       );
       // End turn is the loud button only once every wright has acted (or in deploy, as Begin):
       // until then the wrights' cards are where the eye should go.
-      const idle = idleWrights();
+      // calm16: on the calm turn Ready is the call to action from the start.
+      const idle = calm ? 0 : idleWrights();
       // hint9 (critic8 P0): a hero the turn would take turns End turn threat red, so the warning
       // is never only words in a corner.
       const doom = !!fcNow?.alert && playing();
@@ -2989,7 +2999,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // hud13 (audit #5): fewer words. The board's red badges are the "Heads up": the strip keeps
     // what it says (the Drowned move, more Drowned) and its beat keeps its length (pace7).
     if (step.step === 'telegraph') return strip ? (STRIP_STEP_S.telegraph ?? 0) : 0;
-    const words = stepBanner(step.step);
+    // calm16 (R-10.1b): the first rise, at the end of the calm opening turn, is not "more".
+    const words =
+      step.step === 'surface' && step.turn === 1 ? FIRST_RISE_BANNER : stepBanner(step.step);
     const wait = STRIP_STEP_S[step.step];
     // Nothing to show for this step this turn: the strip keeps its words, no time spent.
     if (
@@ -3020,7 +3032,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function showBanner(step: GameEvent & { type: 'step' }, b: BattleState | null): void {
-    const words = stepBanner(step.step);
+    const words =
+      step.step === 'surface' && step.turn === 1 ? FIRST_RISE_BANNER : stepBanner(step.step);
     if (!words) return;
     // D-032 (integrator): juice's turn ribbon announces "Your turn" and "The Drowned move" over
     // the board, so the HUD banner keeps to the other steps (one announcement, not two).

@@ -6,7 +6,7 @@
  * The fixture marks every scene seen; this spec turns that off (`storySeen: false`).
  */
 import { expect, type Page, test } from './fixtures';
-import { boot, DEV_URL, shot } from './helpers';
+import { boot, DEV_URL, pastCalm, shot } from './helpers';
 
 type Win = {
   __sw: {
@@ -67,6 +67,8 @@ test('a bark is a slim line under the top bar that ignores taps and fades', asyn
   await boot(page, `${DEV_URL}?scene=battle&seed=1`);
   await page.waitForFunction(() => !!(window as unknown as Win).__sw.battle);
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+  // calm16 (R-10.1b): nothing to kill on the calm turn; the first kill comes on turn 2.
+  await pastCalm(page);
 
   let said: string | null = null;
   const acts = await page.evaluate(() =>

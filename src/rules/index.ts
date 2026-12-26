@@ -141,4 +141,4 @@ export {
   starsFor,
   UPGRADE_OFFER,
 } from './run';
-export { lastWaveTurn, marksThisTurn, wavesLeft } from './state';
+export { isCalmTurn, lastWaveTurn, marksThisTurn, wavesLeft } from './state';

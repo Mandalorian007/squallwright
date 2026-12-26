@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -27,7 +27,9 @@ async function begin(page: Page): Promise<void> {
   await boot(page, `${DEV_URL}?scene=battle&seed=7`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
-  // D-032: no deploy, no Begin: the battle opens on the player's turn.
+  // D-032: no deploy, no Begin: the battle opens on the player's turn. calm16 (R-10.1b): its
+  // first turn is the calm one, with no Drowned to inspect yet; play from turn 2.
+  await pastCalm(page);
 }
 
 const battle = (page: Page) =>

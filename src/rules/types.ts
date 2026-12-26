@@ -190,6 +190,11 @@ export interface SpawnMark {
   hidden: boolean;
   /** bosses14: placed by a diving boss; the Drowned it surfaces is `called`. */
   called?: true;
+  /**
+   * calm16 (R-10.1b): one of the map's starting Drowned, waiting to rise at the end of turn 1.
+   * Easy never trims these (they are the battle, not a wave).
+   */
+  opening?: true;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -244,6 +249,11 @@ export interface BattleState {
    * Absent = false.
    */
   easy?: boolean;
+  /**
+   * calm16 (R-10.1b): the battle's calm opening turn (turn 1 after deploy). No Drowned telegraph
+   * or attack; the opening marks rise when it ends. Cleared by `endTurn`. Absent = false.
+   */
+  calm?: true;
   /**
    * The quick star's turn (battles13): win by clearing the shore on or before it. Absent = the
    * turn before `turnLimit`. Boss and final battles ignore it (their star is "no hero down").

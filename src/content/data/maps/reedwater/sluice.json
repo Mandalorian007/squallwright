@@ -89,8 +89,8 @@
       "y": 3
     }
   ],
-  "spawnSchedule": [0, 1, 0],
-  "turnLimit": 4,
+  "spawnSchedule": [0, 0, 1, 0],
+  "turnLimit": 5,
   "blurb": "The millpond froze around the sluice gates. Whatever is pushed onto it keeps going.",
   "teaches": "roster16: battle 2, Osric joins (Wren and Osric). One beetle waits on the ice: Gust it east and it slides off into the chasm. Another stands in the north-east and one more surfaces after turn 2. Ice slides anything pushed onto it: east runs off into the chasm, west fetches up by a house.",
   "enemyPool": [

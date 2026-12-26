@@ -13,7 +13,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -197,6 +197,9 @@ for (const vp of VIEWPORTS) {
       page,
     }) => {
       await openTurn(page);
+      // calm16: turn 1 is the calm set-up turn (no Drowned yet); the threats come on turn 2.
+      await pastCalm(page);
+      await still(page);
       const base = await measure(page, []);
       console.log(`[aim5] ${vp.name}: unselected ${fmt(base)}`);
       expect(base.threats).toBeGreaterThan(0);
@@ -206,8 +209,9 @@ for (const vp of VIEWPORTS) {
       await pickAndBolt(page, vp.name);
     });
 
-    test('on turn 2 too, after the Drowned have moved', async ({ page }) => {
+    test('on the next turn too, after the Drowned have moved', async ({ page }) => {
       await openTurn(page);
+      await pastCalm(page);
       // End turn takes two taps; then the Drowned act and turn 2 begins.
       await page.locator('button.sw-end__btn').tap();
       await frames(page);
@@ -216,7 +220,7 @@ for (const vp of VIEWPORTS) {
         () => {
           const b = (window as unknown as Win).__sw.battle!;
           const s = b.state().battle!;
-          return s.turn === 2 && s.phase === 'player' && !b.busy();
+          return s.turn === 3 && s.phase === 'player' && !b.busy();
         },
         null,
         { timeout: 60_000 },

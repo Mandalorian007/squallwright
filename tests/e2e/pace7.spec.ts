@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -79,6 +79,8 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
   page,
 }) => {
   await open(page, 'seed=11');
+  // calm16: turn 1 is the calm set-up turn (the Drowned only surface); time a real Drowned turn.
+  await pastCalm(page);
   // Watch the banner every frame of the turn: what it says and whether it is up.
   await page.evaluate(() => {
     const w = window as unknown as Win;
@@ -103,7 +105,7 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
   });
   const beats = await page.evaluate(() => (window as unknown as Win).__sw.battle!.beats());
   console.log(
-    `[pace7] seed 11 turn 1: ${s.toFixed(2)} s; beats ${beats
+    `[pace7] seed 11 turn 2: ${s.toFixed(2)} s; beats ${beats
       .filter((b) => b.seconds > 0)
       .map((b) => `${b.types.join('+')} ${b.seconds.toFixed(2)}`)
       .join(', ')}; shot ${mid}`,

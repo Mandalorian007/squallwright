@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, shot, skipPlaybackUntil } from './helpers';
+import { boot, DEV_URL, pastCalm, shot, skipPlaybackUntil } from './helpers';
 
 type Win = { __sw: { battle: { state(): { battle: { phase: string } | null } } | null } };
 
@@ -120,6 +120,13 @@ test.describe('the title (844×390)', () => {
     // tutorial has been played once), and the run is saved.
     await page.getByTestId('start').tap();
     await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
+    // calm16 (R-10.1b): the tutorial's first cue (the Drowned's intents) waits for turn 2, so
+    // end the calm turn and let it show before leaving.
+    await page.waitForFunction(
+      () => (window as unknown as { __sw: { battle?: unknown } }).__sw.battle != null,
+    );
+    await pastCalm(page);
+    await expect(page.locator('.sw-read[data-help] .sw-read__body')).toHaveText(/^Red arrows/);
     await page.evaluate(() =>
       (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),
     );

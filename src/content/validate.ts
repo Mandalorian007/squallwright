@@ -21,8 +21,8 @@ export const BOARD = 8;
 /** Houses per map: enough to matter, few enough to guard. */
 export const MIN_HOUSES = 2;
 export const MAX_HOUSES = 5;
-/** Regular battles last this many turns (P-40). */
-export const BATTLE_TURNS = 4;
+/** Regular battles last this many turns (P-40): the calm set-up turn plus four (calm16). */
+export const BATTLE_TURNS = 5;
 /** The legal tile codes of a map row (MapDef.rows). */
 export const TILE_CODES = 'gdwicrMh';
 /** Longest player-facing ability, upgrade or card line, in characters. */
@@ -926,12 +926,13 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
   if (most > zone.length)
     c.fail(`${p}.spawnZone`, `has ${zone.length} tiles but a turn marks ${most}`);
   if (m.kind === 'battle') {
+    // calm16: a regular battle is the calm set-up turn plus four (5); the tutorial keeps 4.
     if (
-      c.oneOf(m.turnLimit, `${p}.turnLimit`, [BATTLE_TURNS]) &&
+      c.oneOf(m.turnLimit, `${p}.turnLimit`, [BATTLE_TURNS - 1, BATTLE_TURNS]) &&
       sched &&
-      sched.length !== BATTLE_TURNS - 1
+      sched.length !== m.turnLimit - 1
     )
-      c.fail(`${p}.spawnSchedule`, `needs ${BATTLE_TURNS - 1} entries (no marks on the last turn)`);
+      c.fail(`${p}.spawnSchedule`, `needs ${m.turnLimit - 1} entries (no marks on the last turn)`);
     if (bosses > 0) c.fail(`${p}.units`, 'a regular battle has no bosses');
   } else if (m.kind === 'boss' || m.kind === 'final') {
     c.oneOf(m.turnLimit, `${p}.turnLimit`, [0]);
