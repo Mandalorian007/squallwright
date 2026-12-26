@@ -39,6 +39,8 @@ export interface UnitView {
   maxHp: number;
   frozen: boolean;
   mired: boolean;
+  /** bosses14: a diving boss, under water until its called Drowned are sunk. */
+  submerged: boolean;
   charge: number;
   intent: Intent | null;
   /** Tile position (floats while moving); top-left of the footprint. */
@@ -86,6 +88,7 @@ export function newUnitView(id: UnitId): UnitView {
     maxHp: 1,
     frozen: false,
     mired: false,
+    submerged: false,
     charge: 0,
     intent: null,
     x: 0,
@@ -205,6 +208,7 @@ export function copyUnit(u: UnitView, s: Unit): void {
   u.maxHp = s.maxHp;
   u.frozen = s.frozen;
   u.mired = s.mired;
+  u.submerged = s.submerged === true;
   u.charge = s.charge;
   u.intent = s.intent;
   u.x = s.x;

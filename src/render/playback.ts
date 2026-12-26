@@ -1252,6 +1252,18 @@ export class Playback {
         case 'spawnBlocked':
           m.spawns = m.spawns.filter((p) => p.x !== e.at.x || p.y !== e.at.y);
           break;
+        case 'bossDive':
+        case 'bossRise': {
+          // bosses14: the boss sinks into its tile (or comes back up); the models ease it.
+          for (const id of e.units) {
+            const u = m.byId.get(id);
+            if (u) {
+              u.submerged = e.type === 'bossDive';
+              if (u.submerged) u.intent = null;
+            }
+          }
+          break;
+        }
         case 'bossPhase': {
           const u = m.byId.get(e.unit);
           if (u) {

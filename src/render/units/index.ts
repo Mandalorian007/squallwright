@@ -120,6 +120,8 @@ export interface MoveOptions {
 export interface UnitStatus {
   frozen?: boolean;
   mired?: boolean;
+  /** bosses14: a diving boss, sunk partway into its tile and dimmed. */
+  submerged?: boolean;
   /** Siphon charge 0..2 (shown as the fed glow). */
   charge?: number;
   /**
@@ -280,8 +282,10 @@ interface Rec {
   mired: boolean;
   charge: number;
   wounded: boolean;
+  submerged: boolean;
   freezeK: number;
   mireK: number;
+  subK: number;
   chargeK: number;
   woundK: number;
   /** The shared clock as this unit last saw it (it stops while the unit is frozen). */
@@ -582,6 +586,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
         wounded: false,
         freezeK: 0,
         mireK: 0,
+        submerged: false,
+        subK: 0,
         chargeK: 0,
         woundK: 0,
         world: tick[CLOCK]!,
@@ -723,6 +729,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       const r = get(id);
       if (s.frozen !== undefined) r.frozen = s.frozen;
       if (s.mired !== undefined) r.mired = s.mired;
+      if (s.submerged !== undefined) r.submerged = s.submerged;
       if (s.charge !== undefined) r.charge = Math.max(0, Math.min(2, s.charge));
       if (s.wounded !== undefined) r.wounded = s.wounded;
     },
@@ -915,6 +922,13 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           tint[2] = (1 + 0.1 * f) * (1 + flash * 0.8);
           // Done for the turn: darker and cooler, so the hue drains toward a slate grey
           // (vertex colours only multiply, so this is as close to grey as a tint gets).
+          // bosses14: under water, darker and bluer (the tile's water closes over it).
+          const w = r.subK;
+          if (w > 0) {
+            tint[0] *= 1 - 0.45 * w;
+            tint[1] *= 1 - 0.3 * w;
+            tint[2] *= 1 - 0.1 * w;
+          }
           const d = r.dim;
           if (d > 0) {
             tint[0] *= 1 - 0.6 * d;
@@ -1107,6 +1121,8 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     // Status easing.
     r.freezeK = Math.min(1, Math.max(0, r.freezeK + (r.frozen ? dt : -dt) * 5));
     r.mireK = Math.min(1, Math.max(0, r.mireK + (r.mired ? dt : -dt) * 4));
+    // bosses14: a slow, calm sink (about 0.8 s) and rise.
+    r.subK = Math.min(1, Math.max(0, r.subK + (r.submerged ? dt : -dt) * 1.25));
     r.chargeK += (r.charge - r.chargeK) * Math.min(1, dt * 6);
     if (r.fade !== r.fadeTo) {
       r.fade += (r.fadeTo - r.fade) * Math.min(1, dt * 12);
@@ -1191,7 +1207,9 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     // Root: position, facing, recoil, die, mire, fall.
     const hk = r.hit >= 0 ? (1 - r.hit) * (1 - r.hit) : 0;
     const dk = r.die >= 0 ? ease(r.die) : 0;
-    const sink = 0.09 * r.mireK + 0.45 * dk * dk + 2.2 * r.fall;
+    const ext = r.spec.extent;
+    const sub = r.subK > 0 ? ease(r.subK) * 0.45 * (ext.maxY - ext.minY) : 0;
+    const sink = 0.09 * r.mireK + 0.45 * dk * dk + 2.2 * r.fall + sub;
     const back = 0.07 * hk;
     const bx = -Math.sin(r.yaw) * back;
     const bz = -Math.cos(r.yaw) * back;

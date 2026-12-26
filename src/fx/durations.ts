@@ -153,6 +153,11 @@ export function fxDuration(e: GameEvent): number {
       return 0;
     case 'bossPhase':
       return 1.2;
+    // bosses14: the boss's slow sink at half health, and its rise once its callers are sunk.
+    case 'bossDive':
+      return 1.0;
+    case 'bossRise':
+      return 0.9;
     case 'surface':
       return 0.3;
     case 'attack':

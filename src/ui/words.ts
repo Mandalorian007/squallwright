@@ -1040,6 +1040,19 @@ export const GIVE_UP_LABEL = 'Give up the run';
  * The blow that breaks a boss into its next shape (the Maelstrom into the Engine, R-11.8): the
  * readout's two parts and the banner that marks the moment. `next` is the def it becomes.
  */
+/** The boss as one name: the Choir's three singers dive and rise together. */
+const bossWho = (def: string): string => (def === 'singer' ? 'the Choir' : who(def));
+
+/** "The Dredger dives" (bosses14): the boss sinks at half health and calls Drowned up. */
+export function diveWords(def: string): { title: string; note: string } {
+  return { title: `${cap(bossWho(def))} dives`, note: 'Sink the Drowned it calls to bring it up.' };
+}
+
+/** "The Dredger rises" (bosses14): its called Drowned are gone; it telegraphs again next turn. */
+export function riseWords(def: string): { title: string; note: string } {
+  return { title: `${cap(bossWho(def))} rises`, note: 'It strikes again next turn.' };
+}
+
 export function phaseWords(next: string): {
   breaks: string;
   wakes: string;

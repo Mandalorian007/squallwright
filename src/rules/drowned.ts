@@ -2,6 +2,7 @@
 
 import { anchorChain, chainValue, frostSong, frostValue, lineIntent, singsFrost } from './bosses';
 import { damage, houseHit } from './damage';
+import { riseCheck } from './dive';
 import { eat } from './force';
 import { chebyshev, DIRS, DX, DY, manhattan, opposite } from './geom';
 import { strike, unitsReached } from './lightning';
@@ -309,6 +310,11 @@ function engineStrikes(ctx: Ctx, count: number): Coord[] {
 export function telegraphUnit(ctx: Ctx, u: Unit): void {
   const s = ctx.s;
   const def = defOf(ctx.c, u);
+  // bosses14: a submerged boss shows nothing and does nothing until it rises.
+  if (u.submerged) {
+    u.intent = null;
+    return;
+  }
   const wasMired = u.mired;
   if (wasMired) {
     u.mired = false;
@@ -480,6 +486,8 @@ export { marksThisTurn } from './state';
 export function placeSpawnMarks(ctx: Ctx): void {
   const s = ctx.s;
   if (s.turnLimit > 0 && s.turn >= s.turnLimit) return;
+  // bosses14: while the bosses are under, their called Drowned are the only wave.
+  if (s.dive?.state === 'under') return;
   let k = marksThisTurn(s);
   if (s.spawnCap !== undefined) {
     let n = s.spawns.length;
@@ -506,7 +514,7 @@ export function placeSpawnMarks(ctx: Ctx): void {
   }
 }
 
-function freshId(ctx: Ctx): string {
+export function freshId(ctx: Ctx): string {
   const s = ctx.s;
   for (;;) {
     const id = `d${s.nextUnitNum++}`;
@@ -553,9 +561,12 @@ export function surfaceStep(ctx: Ctx): void {
     if (!def) throw new RangeError(`unknown spawn def ${m.def}`);
     const u = makeDrowned(ctx, def, freshId(ctx), m.x, m.y);
     s.units.push(u);
+    if (m.called) u.called = true;
     ctx.ev.push({ type: 'surface', unit: u.id, def: u.def, at: { x: m.x, y: m.y } });
   }
   s.spawns = [];
+  // bosses14: a called mark a unit blocked leaves nothing to sink; the bosses may rise now.
+  riseCheck(ctx);
 }
 
 /** Footprint tiles of all units, for tests and the Engine. */

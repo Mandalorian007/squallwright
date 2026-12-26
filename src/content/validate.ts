@@ -192,6 +192,12 @@ export function validateContent(raw: RawContent): ContentPack {
     const u = v as Obj;
     if (u.side === 'wright' && !(WRIGHT_IDS as readonly string[]).includes(id))
       c.fail(`units.${id}`, `is a wright but not one of ${WRIGHT_IDS.join(', ')}`);
+    const called = (u.dive as Obj | undefined)?.def;
+    if (called !== undefined) {
+      const cd = units[called as string] as Obj | undefined;
+      if (!cd || cd.side !== 'drowned' || cd.boss === true)
+        c.fail(`units.${id}.dive.def`, `"${String(called)}" is not a plain Drowned`);
+    }
     if (u.nextPhase != null) {
       const next = units[u.nextPhase as string] as Obj | undefined;
       const p = `units.${id}.nextPhase`;
@@ -635,8 +641,16 @@ function checkUnit(c: Check, id: string, v: unknown): void {
   const p = `units.${id}`;
   const u = c.obj(v, p);
   if (!u) return;
-  // `conductive` (bosses lane, R-12.x proposal): optional.
-  c.keys(u, p, UNIT_KEYS, ['conductive']);
+  // `conductive` (bosses lane, R-12.x proposal) and `dive` (bosses14): optional.
+  c.keys(u, p, UNIT_KEYS, ['conductive', 'dive']);
+  if (u.dive !== undefined) {
+    const d = c.obj(u.dive, `${p}.dive`);
+    if (d) {
+      c.keys(d, `${p}.dive`, ['calls'] as const, ['def']);
+      c.int(d.calls, `${p}.dive.calls`, 0, 4);
+      if (u.boss !== true) c.fail(`${p}.dive`, 'only a boss dives');
+    }
+  }
   if (u.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
   c.label(u.name, `${p}.name`);
   c.oneOf(u.side, `${p}.side`, ['wright', 'drowned'] as const);

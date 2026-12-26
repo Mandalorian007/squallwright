@@ -1,10 +1,11 @@
 // Damage, death, house hits and Siphon feeding (R-3.2, R-3.3, R-5, R-7.4, R-11.8, R-12.1).
 
+import { armDive, diveCap, riseCheck, startDive } from './dive';
 import { DIRS, DX, DY } from './geom';
 import { type Ctx, defOf, footprint, hasUpgrade, inBounds, lose, unitAt } from './state';
 import type { DamageSource, Unit } from './types';
 
-type Mod = 'frozen' | 'armor' | 'grounded' | 'shatter';
+type Mod = 'frozen' | 'armor' | 'grounded' | 'shatter' | 'submerged';
 
 /**
  * Remove a unit from the board (R-3.2): `death`, then `wrightDown` for a wright. A Drowned counts
@@ -18,6 +19,8 @@ export function removeUnit(ctx: Ctx, u: Unit): void {
   ctx.ev.push({ type: 'death', unit: u.id, at: { x: u.x, y: u.y }, side: u.side, def: u.def });
   if (u.side === 'drowned') {
     s.stats.kills++;
+    // bosses14: the last Drowned a diving boss called brings the boss back up.
+    if (u.called) riseCheck(ctx);
     return;
   }
   s.stats.wrightsDown++;
@@ -39,8 +42,13 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
     amount = 0;
     mods.push('grounded');
   }
+  // 0. bosses14: a submerged boss is out of reach; nothing lands, nothing shatters.
+  if (u.submerged) {
+    amount = 0;
+    mods.push('submerged');
+  }
   // 2. Frozen: a Drowned shatters (+2, then thaws); a wright is shielded.
-  if (u.frozen) {
+  if (u.frozen && !u.submerged) {
     if (u.side === 'drowned') {
       amount = base + 2;
       mods.push('shatter');
@@ -55,6 +63,10 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
     amount = Math.max(0, amount - def.armor);
     mods.push('armor');
   }
+
+  // bosses14: the hit that crosses the bosses' half strength stops there, and they dive.
+  const dive = diveCap(ctx, u, amount);
+  amount = dive.amount;
 
   const hpBefore = u.hp;
   // The Maelstrom never dies in phase 1: excess damage is discarded and it becomes the Engine.
@@ -88,9 +100,12 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
     u.intent = null;
     u.frozen = false;
     ctx.ev.push({ type: 'bossPhase', unit: u.id, phase: 2, def: next.id, hp: next.hp });
+    // bosses14: a next phase that dives (the Engine) arms its own dive.
+    if (next.dive && !s.dive) armDive(ctx);
     return;
   }
   if (u.hp <= 0) removeUnit(ctx, u);
+  if (dive.cross) startDive(ctx, u);
   // Splinter: the shards hit each Drowned next to the one that shattered (R-4.5). A neighbour
   // that is frozen shatters in turn; each shatter thaws, so this always ends.
   if (shattered && u.side === 'drowned' && hasUpgrade(s, 'splinter')) {

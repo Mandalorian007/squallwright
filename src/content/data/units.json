@@ -185,7 +185,8 @@
     "conductive": true,
     "attack": { "kind": "line", "length": 4, "damage": 1, "dig": true },
     "abilities": [],
-    "nextPhase": null
+    "nextPhase": null,
+    "dive": { "calls": 2, "def": "beetle" }
   },
   "anchor": {
     "id": "anchor",
@@ -202,7 +203,8 @@
     "freezable": false,
     "attack": { "kind": "line", "length": 4, "damage": 1, "dig": false, "drag": 2, "both": true },
     "abilities": [],
-    "nextPhase": null
+    "nextPhase": null,
+    "dive": { "calls": 2, "def": "beetle" }
   },
   "singer": {
     "id": "singer",
@@ -220,6 +222,7 @@
     "conductive": true,
     "attack": { "kind": "flood", "size": 2, "reach": 1, "frost": true },
     "abilities": [],
-    "nextPhase": null
+    "nextPhase": null,
+    "dive": { "calls": 1, "def": "beetle" }
   }
 }

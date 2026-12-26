@@ -931,6 +931,7 @@ export function createRender(ctx: SwCtx): BoardView {
       units.setStatus(u.id, {
         frozen: u.frozen,
         mired: u.mired,
+        submerged: u.submerged,
         charge: u.charge,
         wounded: u.hp * 2 <= u.maxHp,
       });
