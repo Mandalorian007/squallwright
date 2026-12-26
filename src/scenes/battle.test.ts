@@ -5,6 +5,7 @@ import { createRules } from '../rules';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState } from '../rules/types';
+import { unitShort } from '../ui/words';
 import {
   abilitiesOf,
   canStillAct,
@@ -198,6 +199,33 @@ describe('battle-model: taps', () => {
     other.x = x;
     other.y = y0 - 1;
     expect(reachWhy(g, 'wren', 'rime', at, r)).toMatch(/is first in line$/);
+  });
+
+  it('reachWhy says why Rime refuses the unit first in line (truth18: boss, frozen, under water)', () => {
+    const g = structuredClone(sit1State());
+    const b = g.battle!;
+    const w = b.units.find((u) => u.id === 'wren')!;
+    const foe = b.units.find((u) => u.side === 'drowned' && u.size === 1)!;
+    const x = b.width - 1;
+    const y0 = b.height - 1;
+    for (const u of b.units) if (u.x === x) u.x = 0;
+    w.x = x;
+    w.y = y0;
+    foe.x = x;
+    foe.y = y0 - 2;
+    const r = { min: 1, max: 4 };
+    const at = [{ x, y: y0 - 2 }];
+    const name = `the ${unitShort(foe.def)}`;
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('nothing to freeze there');
+    foe.frozen = true;
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(`${name} is already frozen`);
+    foe.frozen = false;
+    foe.submerged = true;
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(`${name} is under water`);
+    delete foe.submerged;
+    b.kind = 'boss';
+    b.enemyPool = [];
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(`${name} is too big to freeze`);
   });
 
   it('every action a tap yields is in legal()', () => {

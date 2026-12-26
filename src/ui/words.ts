@@ -196,7 +196,7 @@ const DIR_WORD: Readonly<Record<Dir, string>> = {
  * marks15: the words painted on a spawn tile's floor (two lines, split at `|`): what the violet
  * ripple means, on the ripple itself, the first time and every time it shows.
  */
-export const SPAWN_LABEL = 'Drowned|rise here|next turn';
+export const SPAWN_LABEL = 'Drowned rise|here, then|move';
 
 export function dirWord(d: Dir): string {
   return DIR_WORD[d];
@@ -342,7 +342,7 @@ export function weatherEffect(
   if (unbanded(card)) return 'It misses the board this turn.';
   switch (card.kind) {
     case 'rain':
-      return 'Rain soaks the blue puddle tiles. Wet ground carries lightning.';
+      return 'Rain soaks the puddle tiles. Wet ground carries lightning.';
     case 'gust': {
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
       const base = `Everything on the arrows slides 1 tile${dir}${hasIce(b) ? ', further on ice' : ''}. Heavy ones hold.`;
@@ -425,7 +425,7 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
     case 'drowned':
       return { title: 'The Drowned move', note: 'They strike what they marked' };
     case 'surface':
-      return { title: 'More Drowned', note: 'New ones rise from the marks' };
+      return { title: 'More Drowned', note: 'They rise on the marks, then move' };
     case 'deploy':
       return { title: 'Get ready', note: 'Your heroes take their places' };
     case 'roundEnd':
@@ -434,7 +434,10 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
 }
 
 /** calm16 (R-10.1b): the surface step's banner at the end of the calm opening turn. */
-export const FIRST_RISE_BANNER = { title: 'The Drowned rise', note: 'Up from the marks' } as const;
+export const FIRST_RISE_BANNER = {
+  title: 'The Drowned rise',
+  note: 'On the marks, then they move',
+} as const;
 
 export function turnLabel(
   b: Pick<BattleState, 'turn' | 'turnLimit'> & Partial<Pick<BattleState, 'kind'>>,

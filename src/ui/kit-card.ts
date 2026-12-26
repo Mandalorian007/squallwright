@@ -35,7 +35,10 @@ export function kitWords(a: AbilityId, l: Live, b: Pick<BattleState, 'upgrades'>
     case 'gust':
       return {
         verb: 'Throw',
-        line: `Throws the first unit ${span(l)} away until it slams into something. ${l.hit} damage to both.${ups.includes('crosswind') ? ' Pushes his neighbours out.' : ''}`,
+        // truth18 (panel 17: "1–3 away" read as how far it flies; "3 damage to both" while the
+        // preview said "Osric takes 1"): the reach is where it finds its unit, the flight has no
+        // limit (R-6.7), and a slam deals `impact` to a Drowned, 1 to a hero.
+        line: `Throws the first unit within ${l.max} tiles until it slams into something. Drowned take ${l.hit}, heroes 1.${ups.includes('crosswind') ? ' Pushes his neighbours out.' : ''}`,
       };
     case 'rime':
       return {

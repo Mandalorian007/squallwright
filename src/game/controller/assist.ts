@@ -785,13 +785,31 @@ function planOf(
  *
  * `prev` (refine4 #2) is the plan the last hint gave, when its move was the last thing done. Its
  * follow-up is step 2 while it is still legal and still does what it promised.
+ *
+ * `only` (truth18, casual panel 17: the banner said "Tap Osric…" while Hint said "Try Wren"): the
+ * hero a tutorial line is teaching right now. The plan is that hero's best step when it has one
+ * (a step that helps, a hit, or a step closer); only a hero with nothing at all falls back to the
+ * whole squad.
  */
 export function hintPlan(
   rules: RulesApi,
   state: GameState,
   prev: HintPlan | null = null,
+  only: string | null = null,
 ): HintPlan | null {
   if (state.battle?.phase !== 'player') return null;
+  if (only) {
+    const all = baseOf(rules, state);
+    if (all.free.has(only)) {
+      const base: Base = { ...all, free: new Set([only]) };
+      const line = search(rules, state, base);
+      if (line && helps(line, base)) return planOf(rules, state, base, line);
+      const hit = strike(rules, state, base);
+      if (hit) return planOf(rules, state, base, hit);
+      const near = approach(rules, state, base);
+      if (near) return { ...planOf(rules, state, base, near), approach: true };
+    }
+  }
   const base = baseOf(rules, state);
   const risk = base.coming.houses;
   const f = prev?.action?.type === 'move' ? prev.follow : null;

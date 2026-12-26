@@ -244,6 +244,13 @@ export function resolveTap(
       : { kind: 'dispatch', action, sel: after };
 
   if (sel.unit !== null && sel.ability !== null) {
+    // truth18 (casual 24-zapice, 91-bzap2: "Bolt: tap “Kills”" then "No effect"): the chip sits
+    // beside its target, so with the ability picked the tile under the finger was the target's
+    // neighbour (an empty tile Bolt can zap). A chip is its target, whatever lies under it.
+    if (chip && chip.ability === sel.ability) {
+      const c = abilityAt(legal, sel.unit, sel.ability, chip.x, chip.y);
+      if (c) return act(c, selectionAfter(c));
+    }
     // An ability the game picked never swallows a tap on another wright: that changes who acts.
     if (sel.auto && own && own.id !== sel.unit && !sel.armed) {
       return { kind: 'select', sel: select(own.id), cue: 'select' };
@@ -359,9 +366,53 @@ export function reachWhy(
       return `${block} in the way ${ability === 'gust' ? 'takes the gust' : 'takes the pull'} first`;
     }
   }
-  if (ability === 'rime') return 'nothing to freeze there';
+  if (ability === 'rime') return rimeRefusal(state, u, to) ?? 'nothing to freeze there';
   if (ability === 'gust') return 'nothing to hurl there';
   return 'blocked';
+}
+
+/**
+ * truth18: the first refused Drowned in Rime's four lines (1–4 ahead, R-4.4k), in words, or null.
+ */
+function lanceRefusal(state: GameState, u: Unit): string | null {
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const) {
+    for (let k = 1; k <= 4; k++) {
+      const v = unitOn(state, u.x + dx * k, u.y + dy * k);
+      if (!v || v.id === u.id) continue;
+      if (v.side !== 'drowned') break;
+      const why = rimeRefusal(state, u, { x: u.x + dx * k, y: u.y + dy * k });
+      // The help line holds 10 words: a boss says it in three.
+      if (why) return why.endsWith('too big to freeze') ? "bosses don't freeze" : why;
+      break;
+    }
+  }
+  return null;
+}
+
+/**
+ * truth18 (panel 17: Rime "just didn't work" on the boss): why the lance won't take the unit at
+ * `to`, first in line (lanceFreezable, R-4.4k): it is frozen already, under water, or a boss (the
+ * Anchor's chain is the one boss the ice takes, and then it is legal, so never asked here).
+ * null when no unit stands there.
+ */
+export function rimeRefusal(state: GameState, u: Unit, to: Coord): string | null {
+  const b = state.battle;
+  const v = unitOn(state, to.x, to.y);
+  if (!b || !v || v.id === u.id) return null;
+  const short = unitShort(v.def);
+  const name = v.side === 'wright' || short.startsWith('the ') ? short : `the ${short}`;
+  if (v.frozen) return `${name} is already frozen`;
+  if (v.submerged) return `${name} is under water`;
+  const boss =
+    v.side === 'drowned' &&
+    (v.size === 2 || (b.kind !== 'battle' && !b.enemyPool.some((p) => p.def === v.def)));
+  if (boss) return `${name} is too big to freeze`;
+  return null;
 }
 
 /**
@@ -800,7 +851,13 @@ export function flowHint(
     abilities.length === 0 || (foes && truth.helpsHere ? !truth.helpsHere(sel.unit) : false);
   if (idleHere && me?.moved && !me.acted && !me.frozen) {
     const next = ready.filter((id) => id !== sel.unit && helps(id));
-    return `${wrightOf(sel.unit)} has no target there. Undo${
+    // truth18 (visual 60, "Hesper has no target there" beside the boss): when Rime's line meets a
+    // Drowned it refuses (a boss, frozen, under water), the line says why instead.
+    const why = me.def === 'hesper' ? lanceRefusal(state, me) : null;
+    const lead = why
+      ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.`
+      : `${wrightOf(sel.unit)} has no target there.`;
+    return `${lead} Undo${
       next.length === 1
         ? `, or ${tap.toLowerCase()} ${wrightOf(next[0]!)}`
         : next.length > 1

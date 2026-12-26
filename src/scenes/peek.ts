@@ -26,6 +26,13 @@ export interface PeekTarget {
    * hit strikes itself. The chip says so; a chip never reads as pure good when it costs a heart.
    */
   houses?: number;
+  /**
+   * truth18 (panel 17: "Kills 2" over Wren, chips over empty edge tiles): where the chip stands,
+   * the Drowned the hit is about. The target tile itself when a Drowned holds it; for an empty
+   * tile (a puddle Bolt chains from) or a hero (a throw), the first Drowned it kills, else hurts.
+   * Absent: the target tile.
+   */
+  at?: Coord;
 }
 
 /** The chip's words: "Kills 2", "Kills", "−3", "Freezes"; "Kills, hits house" (guide17). */
@@ -46,7 +53,7 @@ function baseLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen'>): string {
 function tally(
   state: GameState,
   events: readonly GameEvent[],
-): Omit<PeekTarget, 'x' | 'y' | 'ability'> & { foes: string } {
+): Omit<PeekTarget, 'x' | 'y' | 'ability' | 'at'> & { foes: string; first: UnitId | null } {
   const units = state.battle?.units ?? [];
   const drowned = (id: UnitId) => units.find((u) => u.id === id)?.side === 'drowned';
   const dead = new Set<UnitId>();
@@ -65,7 +72,8 @@ function tally(
   for (const id of iced) if (!dead.has(id)) frozen++;
   const foes = [...new Set([...dead, ...hurt.keys(), ...iced])].sort().join(',');
   const houses = events.reduce((n, e) => n + (e.type === 'houseHit' ? 1 : 0), 0);
-  return { kills: dead.size, dmg, frozen, houses, foes };
+  const first = [...dead][0] ?? [...hurt.keys()][0] ?? [...iced][0] ?? null;
+  return { kills: dead.size, dmg, frozen, houses, foes, first };
 }
 
 /**
@@ -99,7 +107,7 @@ export function peekTargets(
     if (!touchesFoe(state, ev)) continue;
     seen.add(k);
     const t = tally(state, ev);
-    const out = {
+    const out: PeekTarget = {
       x: a.x,
       y: a.y,
       ability: a.ability,
@@ -108,6 +116,13 @@ export function peekTargets(
       frozen: t.frozen,
       houses: t.houses,
     };
+    if (!on(a.x, a.y)) {
+      const f = t.first ? b.units.find((u) => u.id === t.first) : undefined;
+      if (f) {
+        const n = f.size ?? 1;
+        out.at = { x: f.x + (n - 1) / 2, y: f.y + (n - 1) / 2 };
+      }
+    }
     if (on(a.x, a.y)) {
       held.push(out);
       heldFoes.add(t.foes);

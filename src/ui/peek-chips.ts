@@ -6,7 +6,7 @@
  * Wren read as a hit on her). It keeps off every unit's body, every plate and badge `avoid` gives,
  * and the other chip. They take no pointer input: the board's tap asks `hit` whether the finger
  * landed on one, and a tap on a chip aims at its Drowned (truth15: never a move to the tile under
- * it).
+ * it; truth18: with the ability already picked too, never the tile beside the target).
  */
 import { abilityIcon, iconSvg, setIcon } from './glyphs';
 import { WRIGHT_COLOR } from './words';
@@ -27,10 +27,18 @@ const STYLE = `
 `;
 
 export interface PeekChip {
+  /** The action's target tile: a tap on the chip aims here. */
   x: number;
   y: number;
   ability: string;
   label: string;
+  /**
+   * truth18: the tile the chip stands beside, the Drowned the hit is about (scenes/peek `at`).
+   * Absent: the target tile. A chip never sits by an empty tile or a hero while its words are
+   * about a Drowned elsewhere.
+   */
+  ax?: number;
+  ay?: number;
 }
 
 /** A screen box, CSS px in the host. */
@@ -195,6 +203,8 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
         if (color) c.el.style.setProperty('--sw-wright', color);
         setIcon(c.ico, abilityIcon(p.ability));
         if (c.txt.textContent !== p.label) c.txt.textContent = p.label;
+        // truth18: what a tap on the chip aims at (the action's tile), for tests and a11y tools.
+        c.el.dataset.aim = `${p.ability}@${p.x},${p.y}`;
         c.el.dataset.on = 'true';
       }
     },
@@ -204,9 +214,11 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
       // still between taps, and reading the plates' boxes costs a layout.
       let key = '';
       const anchors = live.map((p) => {
-        const c = toScreen(p.x, p.y);
-        const top = toScreen(p.x, p.y, BODY_H);
-        const e = toScreen(p.x + 1, p.y);
+        const x = p.ax ?? p.x;
+        const y = p.ay ?? p.y;
+        const c = toScreen(x, y);
+        const top = toScreen(x, y, BODY_H);
+        const e = toScreen(x + 1, y);
         key += `${Math.round(c.px)},${Math.round(c.py)};`;
         return { c, top, tw: 2 * Math.abs(e.px - c.px) };
       });

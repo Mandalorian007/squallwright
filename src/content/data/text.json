@@ -22,7 +22,7 @@
       "fullName": "Brine beetle",
       "title": "Drowned",
       "lore": "Scavengers wearing wreck-plate. They go for whatever is warm.",
-      "tip": "It bites the tile next to it. Push it away and it bites nothing."
+      "tip": "It bites the tile next to it. Knock it out first and it bites nothing."
     },
     "spitter": {
       "fullName": "Spitter",
@@ -82,7 +82,7 @@
   "weather": {
     "rain": {
       "name": "Rain",
-      "text": "Rain soaks the blue puddle tiles. Wet ground carries lightning.",
+      "text": "Rain soaks the puddle tiles. Wet ground carries lightning.",
       "tip": "Wren: zap a soggy crowd."
     },
     "gust": {
