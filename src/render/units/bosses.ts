@@ -79,7 +79,24 @@ const LDY = LADDER_DY / LADDER_LEN;
 const LDZ = LADDER_DZ / LADDER_LEN;
 const BUCKET_GAP = 0.1;
 
+/**
+ * calm15 (panel: in grey the Dredger was the darkest thing on the board, a near-black barge): its
+ * materials lifted into the units' bright band. The iron, rust plate and deck that the small
+ * Drowned use as dark trim are most of this boss's body, so here they are pale weathered tones:
+ * steel, a dusty mauve plate (never the threat's orange-red) and bleached planks. Its body and
+ * eyes stay the Drowned's violet and lilac.
+ */
+const DREDGER_HEX = {
+  ...C,
+  iron: '#aab4b9',
+  rust: '#b99c96',
+  wood: '#b3a184',
+  rope: '#cbbb94',
+} as const;
+
 export function buildDredger(): ModelDef {
+  // The lifted palette for this model only (the module's `crack` keeps the ink outline).
+  const C = DREDGER_HEX;
   const b = new ModelBuilder();
   const root = b.joint('root', -1, 0, 0, 0);
   const hull = b.joint('hull', root, 0, 0.22, 0);

@@ -3,7 +3,8 @@ import { loadContent } from '../content';
 import { createRules } from '../rules';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { GameState, Preview } from '../rules/types';
-import { HitDiff, stoppedUnits } from './hit-diff';
+import { readPreview } from '../ui/readout';
+import { frozenHeroes, HitDiff, stoppedUnits } from './hit-diff';
 
 const rules = createRules(loadContent());
 
@@ -123,5 +124,50 @@ describe('stopped intents (critic5 #2: a red badge while End turn says "Houses s
   it('a state the rules cannot read stops nothing', () => {
     expect(stoppedUnits(null).size).toBe(0);
     expect(stoppedUnits({ version: 1, run: null, battle: null } as GameState).size).toBe(0);
+  });
+});
+
+describe('truth15: weather that freezes a hero warns like a blow (ITB critic: Frost froze Wren)', () => {
+  /** The opening with a hero on water under a Frost on that row. */
+  function frostHero(): { state: GameState; id: string } {
+    const { state: s0 } = opening();
+    const state = structuredClone(s0);
+    const b = state.battle!;
+    const hero = b.units.find((u) => u.side === 'wright' && !u.frozen)!;
+    b.tiles[hero.y * b.width + hero.x]!.kind = 'water';
+    b.almanac.current = {
+      kind: 'frost',
+      wide: false,
+      axis: 'row',
+      bands: [hero.y],
+      dir: null,
+      marks: [],
+      hide: 0,
+    };
+    return { state, id: hero.id };
+  }
+
+  it('the board names the hero the forecast freezes, where it stands', () => {
+    const { state, id } = frostHero();
+    const f = rules.forecastTurn(state);
+    expect(f.events.some((e) => e.type === 'freeze' && e.unit === id)).toBe(true);
+    const hero = state.battle!.units.find((u) => u.id === id)!;
+    expect(frozenHeroes(state)).toContainEqual({ id, x: hero.x, y: hero.y });
+    const d = new HitDiff();
+    d.setState(state);
+    expect(d.chilled().map((c) => c.id)).toContain(id);
+  });
+
+  it('the End turn forecast line says so: "<Name> freezes"', () => {
+    const { state, id } = frostHero();
+    const r = readPreview(rules.forecastTurn(state), true);
+    const name = id.charAt(0).toUpperCase() + id.slice(1);
+    expect(r.text).toMatch(new RegExp(`${name} freezes`));
+    expect(r.warn).toBe(true);
+  });
+
+  it('no Frost, no warning', () => {
+    const { state } = opening();
+    expect(frozenHeroes(state)).toEqual([]);
   });
 });

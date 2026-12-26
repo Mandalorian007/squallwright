@@ -191,6 +191,12 @@ const DIR_WORD: Readonly<Record<Dir, string>> = {
   W: 'up-left',
 };
 
+/**
+ * marks15: the words painted on a spawn tile's floor (two lines, split at `|`): what the violet
+ * ripple means, on the ripple itself, the first time and every time it shows.
+ */
+export const SPAWN_LABEL = 'Drowned|rise here|next turn';
+
 export function dirWord(d: Dir): string {
   return DIR_WORD[d];
 }
@@ -528,9 +534,10 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
   if (!intent) return 'No attack this turn.';
   switch (intent.kind) {
     case 'melee': {
-      const d: Dir = intent.dy < 0 ? 'N' : intent.dy > 0 ? 'S' : intent.dx > 0 ? 'E' : 'W';
+      // marks15 (casual panel: "attacks down-right" is meaningless on a diamond board): the board
+      // lights this Drowned's line and tile while its card is open, so the words point there.
       const what = targetWords(b, u.x + intent.dx, u.y + intent.dy, u);
-      return `Attacks ${DIR_WORD[d]} for ${intent.damage}: ${what}.`;
+      return `Hits the tile it points at for ${intent.damage}: ${what}.`;
     }
     case 'lob': {
       const what = targetWords(b, intent.x, intent.y, u);
@@ -559,12 +566,12 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
           .join(' ');
       }
       if (intent.dig) {
-        const lead = `Digs the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it into water`;
+        const lead = `Digs the ${plural(intent.length, 'tile')} it points at into water`;
         const hit = hitParts(b, attackOutcome(b, u, intent), u);
         const each = intent.damage > 0 ? `, ${intent.damage} to each` : '';
         return hit.length ? `${lead}${each}: ${hit.join(', ')}.` : `${lead}. Nothing in its way.`;
       }
-      return `Hits the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it for ${intent.damage}.`;
+      return `Hits the ${plural(intent.length, 'tile')} it points at for ${intent.damage}.`;
     }
     case 'strikes':
       return `Lightning on ${plural(intent.tiles.length, 'tile')} for ${intent.damage}. It runs through water.`;
@@ -744,6 +751,15 @@ export const END_ARIA: Readonly<{ skip: string; confirm: string }> = CONTENT.tex
   confirm: 'Confirm end turn',
 };
 
+/**
+ * truth15 (ITB critic: armor was invisible, a 3 read as a kill and left it on 1): the inspect line
+ * for a unit with armor, "Armor 1: every hit on it does 1 less."; null with none.
+ */
+export function armorWords(def: string): string | null {
+  const n = CONTENT.units[def]?.armor ?? 0;
+  return n > 0 ? `Armor ${n}: every hit on it does ${n} less.` : null;
+}
+
 /** The tag chips a unit shows in the inspect panel, in a fixed order. */
 export function unitTags(u: Unit): UiTagId[] {
   const d = CONTENT.units[u.def];
@@ -851,7 +867,7 @@ export function nearMiss(b: Pick<BattleState, 'kind' | 'turn' | 'turnLimit' | 'u
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
   if (reason === 'wrightsDown')
-    return `Your last hero went down on turn ${b.turn}. Tip: red badges show who gets hit.`;
+    return `Your last hero went down on turn ${b.turn}. Tip: red arrows show who gets hit.`;
   if (lastHits <= 0) return `The hearts ran out on turn ${b.turn}. Tip: End turn warns you first.`;
   // One hit on a house is one heart (D-032, refine2 #4): the same count as the top bar and the
   // "Hearts lost" stat beside it, so the numbers always add up.
@@ -876,7 +892,7 @@ export function starWords(
   }
   if (stars === 3) return 'Three stars! Not a house touched.';
   // critic5 #11: a lost star comes with one plain tip for how to keep it next time.
-  const tip = 'Tip: before End turn, sink or push any Drowned with a red badge on a house.';
+  const tip = 'Tip: before End turn, sink or push any Drowned aiming red at a house.';
   if (stars === 2) return `Two stars! Only one house hit. ${tip}`;
   const hit = housesHit && housesHit > 1 ? `${housesHit} houses were hit` : 'Houses were hit';
   return `One star. ${hit}. ${tip}`;
@@ -1048,9 +1064,12 @@ export function diveWords(def: string): { title: string; note: string } {
   return { title: `${cap(bossWho(def))} dives`, note: 'Sink the Drowned it calls to bring it up.' };
 }
 
-/** "The Dredger rises" (bosses14): its called Drowned are gone; it telegraphs again next turn. */
+/**
+ * "The Dredger rises" (bosses14): its called Drowned are gone. polish14: it marks its next blow in
+ * the coming Drowned turn and lands it the turn after, so the note says that, not "next turn".
+ */
 export function riseWords(def: string): { title: string; note: string } {
-  return { title: `${cap(bossWho(def))} rises`, note: 'It strikes again next turn.' };
+  return { title: `${cap(bossWho(def))} rises`, note: 'It marks its next blow, then strikes.' };
 }
 
 export function phaseWords(next: string): {

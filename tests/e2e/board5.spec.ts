@@ -54,9 +54,14 @@ async function still(page: Page): Promise<void> {
 }
 
 /** Tile size, and every tile sample point that is off screen or under the HUD. */
-function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, spread: number) {
+function measure(
+  page: Page,
+  tiles: readonly { x: number; y: number }[] | null,
+  spread: number,
+  tipOff = 0.25,
+) {
   return page.evaluate(
-    ([list, k]) => {
+    ([list, k, off]) => {
       const p = (window as unknown as Win).__sw.battle!;
       const b = p.state().battle!;
       const a = p.screenOf(0, 0);
@@ -82,6 +87,12 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
           if (x < -0.5 || x > innerWidth + 0.5 || y < 0 || y > innerHeight) {
             // Frame8: the portrait crop may cut a side tip tile's sides, never its centre.
             if (dx !== 0 && dy === 0 && innerHeight > innerWidth) continue;
+            // polish14: an empty side tip's centre may sit up to 12 px off screen (crop keep -12),
+            // so at least ~3/4 of the tile still shows and takes a tap. Its centre column (and the
+            // points above and below it) may run off by a quarter tile (`tipOff`).
+            const side = x < -0.5 ? -x : x - innerWidth;
+            const sideOnly = y >= 0 && y <= innerHeight && side > 0;
+            if (dx === 0 && innerHeight > innerWidth && sideOnly && side <= off * tw) continue;
             bad.push(`${t.x},${t.y} off screen`);
             break;
           }
@@ -96,7 +107,7 @@ function measure(page: Page, tiles: readonly { x: number; y: number }[] | null, 
       return { tw, th, bad, w: b.width, h: b.height, zoom: p.zoom() };
     },
     // Frame8: only portrait's side tips may lose their sides off screen (see above).
-    [tiles, spread] as const,
+    [tiles, spread, tipOff] as const,
   );
 }
 
@@ -111,9 +122,11 @@ const VIEWPORTS = [
   // (the crop's cap). The board sits on the caption bar. Frame9 left these alone on purpose:
   // seed 7 has nothing at a tip, so its crop is frame8's. A map with a house, unit or spawn on a
   // tip gives up ~2 px of tile to show it whole (49.9 at 390, 45.9 at 360; tested below).
-  { name: '390x844', width: 390, height: 844, minW: 52, minH: 44 },
-  { name: '360x780', width: 360, height: 780, minW: 47.5, minH: 40.5 },
-  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 47 },
+  // polish14: the keep span keeps only the middle half of its end tiles and an empty tip's centre
+  // may sit 12 px off screen, so the tiles grow: 58.8 at 390 (was 54.6), 54.2 at 360, 60 at 430.
+  { name: '390x844', width: 390, height: 844, minW: 58.5, minH: 51.5 },
+  { name: '360x780', width: 360, height: 780, minW: 54, minH: 47.5 },
+  { name: '430x932', width: 430, height: 932, minW: 59.5, minH: 52.5 },
 ] as const;
 
 // Frame9 (critic8 P1): maps with a house on a side tip (the-light, weir: the left tip; sea-wall,
@@ -301,7 +314,7 @@ for (const vp of VIEWPORTS) {
       console.log(
         `[board5] ${vp.name}: 8×8 turn frame tile ${whole.tw.toFixed(1)} x ${whole.th.toFixed(1)}`,
       );
-      // The whole board is on screen (portrait: bar the side tips' outer halves) and clear of the HUD.
+      // The whole board is on screen (portrait: bar the side tips' outer parts) and clear of the HUD.
       expect(whole.bad).toEqual([]);
 
       const wren = await page.evaluate(() => {
@@ -320,13 +333,15 @@ for (const vp of VIEWPORTS) {
       await settle();
       same(await frame());
       // With the bottom strip's commands up, the board is still whole and clear of the HUD.
-      expect((await measure(page, null, 0.3)).bad).toEqual([]);
+      // polish14: the pick's follow slides the board ~12 px to put a lit tip's centre on screen, so
+      // the far (unlit) tip may run off by up to ~0.4 of a tile while she is picked.
+      expect((await measure(page, null, 0.3, 0.45)).bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-8x8-selected`);
 
       await abilityButton(page, 'Bolt').tap();
       await settle();
       same(await frame());
-      expect((await measure(page, null, 0.3)).bad).toEqual([]);
+      expect((await measure(page, null, 0.3, 0.45)).bad).toEqual([]);
 
       const move = page.locator('.sw-abil__move');
       if (await move.isVisible()) {

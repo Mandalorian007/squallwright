@@ -30,6 +30,28 @@ export function doomedHeroes(state: GameState | null): HeroDown[] {
   }
 }
 
+/**
+ * truth15 (ITB critic: "Frost froze Wren without warning"): the heroes the end-turn forecast of
+ * `state` freezes (a frost card icing the water they stand in), where they stand. The board warns
+ * on them the way it warns of a Drowned's blow. [] when it can't run.
+ */
+export function frozenHeroes(state: GameState | null): { id: string; x: number; y: number }[] {
+  const b = state?.battle;
+  if (!state || !b || b.phase !== 'player') return [];
+  try {
+    rules ??= createRules(loadContent());
+    const out: { id: string; x: number; y: number }[] = [];
+    for (const e of rules.forecastTurn(state).events) {
+      if (e.type !== 'freeze') continue;
+      const u = b.units.find((v) => v.id === e.unit);
+      if (u?.side === 'wright' && !u.frozen) out.push({ id: u.id, x: e.at.x, y: e.at.y });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 /** Attacks per tile (row-major, `w` wide) in a forecast of `state`; null if it can't run. */
 function countAttacks(
   state: GameState,
@@ -122,6 +144,7 @@ export class HitDiff {
   private baseDone = false;
   private stops: Map<string, StopCause> | null = null;
   private dooms: HeroDown[] | null = null;
+  private chills: { id: string; x: number; y: number }[] | null = null;
   /**
    * hint9: the heroes the end-turn forecast after the previewed action takes, where they stand
    * after it (a hinted move onto a wind stripe by a chasm). [] with no live diff.
@@ -137,8 +160,15 @@ export class HitDiff {
     this.active = false;
     this.stops = null;
     this.dooms = null;
+    this.chills = null;
     this.doomedAfter = [];
     this.skips = [];
+  }
+
+  /** truth15: heroes ending the turn now would see frozen by the weather. Once per state. */
+  chilled(): readonly { id: string; x: number; y: number }[] {
+    this.chills ??= frozenHeroes(this.base);
+    return this.chills;
   }
 
   /** hint9: heroes ending the turn now would lose (the board's danger chips). Once per state. */

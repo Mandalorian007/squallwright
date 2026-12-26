@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BoardCamera, shift } from './camera';
+import { BoardCamera, KEEP_HALF, shift } from './camera';
 import { BoardSpace } from './layout';
 
 /** The HUD's free rect per viewport (src/ui/layout.ts: rails and a 44 px top band, or strips). */
@@ -192,7 +192,8 @@ describe('BoardCamera fit', () => {
       const whole = (tx: number, tz: number) => {
         const t = cam.tileSizePx();
         cam.toScreen(tx, 0, tz, p);
-        return p.px - t.w / 2 >= -0.5 && p.px + t.w / 2 <= w + 0.5;
+        // polish14: an end tile of the keep span keeps the middle KEEP_HALF of its width on screen.
+        return p.px - (KEEP_HALF * t.w) / 2 >= -0.5 && p.px + (KEEP_HALF * t.w) / 2 <= w + 0.5;
       };
       // Every tile wanted: the whole land fits (no crop), both tips whole.
       cam.setKeep(full.x0, full.x1);
@@ -205,10 +206,11 @@ describe('BoardCamera fit', () => {
       cam.setKeep(a, b);
       cam.fit(w, h, free);
       const big = cam.tileSizePx().w;
-      expect(big).toBeGreaterThan(plain * 1.05);
+      // polish14: the half-kept tips already grow `plain`, so the gap is smaller than before.
+      expect(big).toBeGreaterThan(plain * 1.02);
       expect(big).toBeLessThanOrEqual(56.01);
       // The span's width plus a tile fits the screen (frameUnits pans it on).
-      expect(cam.keepSpanPx + big).toBeLessThanOrEqual(w - 2 * 4 + 0.5);
+      expect(cam.keepSpanPx + KEEP_HALF * big).toBeLessThanOrEqual(w - 2 * 4 + 0.5);
       // A grown span with ease: it starts at the old scale (zoom over 1) and eases out.
       cam.setKeep(full.x0, full.x1, true);
       cam.fit(w, h, free);
@@ -231,17 +233,19 @@ describe('BoardCamera fit', () => {
     cam.fit(360, 780, free);
     const p = { px: 0, py: 0 };
     const t = cam.tileSizePx().w;
+    // polish14: frameUnits keeps the middle KEEP_HALF of each end tile, not the whole tile.
+    const h = (KEEP_HALF * t) / 2;
     cam.toScreen(-2.5, 0, 2.5, p);
-    const x0 = p.px - t / 2;
+    const x0 = p.px - h;
     cam.toScreen(3.5, 0, -3.5, p);
-    const x1 = p.px + t / 2;
+    const x1 = p.px + h;
     cam.keepInView(x0, 300, x1, 310, 180, 305, 4);
     cam.settle();
     cam.fit(360, 780, free);
     cam.toScreen(3.5, 0, -3.5, p);
-    expect(p.px + t / 2).toBeLessThanOrEqual(360 - 3.5);
+    expect(p.px + h).toBeLessThanOrEqual(360 - 3.5);
     cam.toScreen(-2.5, 0, 2.5, p);
-    expect(p.px - t / 2).toBeGreaterThanOrEqual(3.5);
+    expect(p.px - h).toBeGreaterThanOrEqual(3.5);
     cam.toScreen(-3.5, 0, 3.5, p);
     expect(p.px).toBeGreaterThanOrEqual(11.5);
   });

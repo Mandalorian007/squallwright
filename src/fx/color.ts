@@ -18,7 +18,8 @@ export const SUPPORT = {
   gale: '#d3efe4',
   ice: '#c4e6f3',
   wet: '#46624f',
-  drownedBody: '#22302f',
+  // calm15: the units14 Drowned violet (units/colors.ts); the old #22302f sank into the ground.
+  drownedBody: '#ab98cf',
   roof: '#46525c',
 } as const;
 

@@ -544,6 +544,8 @@ export function createBattleScene(
       at = { x: r.left + p.px, y: r.top + p.py };
     }
     ui.inspect(pick, state(), at);
+    // marks15: the inspected Drowned's own telegraph stays lit, the rest dim (its target tiles).
+    render.focusIntent?.(pick?.kind === 'unit' ? pick.unit : null);
   }
   let fastPlayback = false;
   /** Pointers pressed down during the Drowned turn and not yet lifted (hold to fast-forward). */
@@ -944,6 +946,9 @@ export function createBattleScene(
     showPreview(null);
     render.hover(null);
     render.select(null);
+    // polish14: the peek chips ("Kills") go with the pick they described: a stale one stayed up
+    // through the Drowned's turn after End turn.
+    peekChips?.set(null, []);
     const events = controller.dispatch(ok);
     const after = controller.state;
     barkFrom = { action: ok, before };
@@ -1132,7 +1137,15 @@ export function createBattleScene(
       Math.hypot(px - armedAt.px, py - armedAt.py) <= 24;
     const r: TapResult = again
       ? { kind: 'dispatch', action: sel.armed!, sel: selectionAfter(sel.armed!) }
-      : resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
+      : resolveTap(
+          state(),
+          legal(),
+          sel,
+          pick,
+          kind === 'mouse' ? 'mouse' : 'touch',
+          // truth15 (38z): a tap on a target's chip aims at the target, never walks under it.
+          sel.unit !== null && sel.ability === null ? (peekChips?.hit(px, py) ?? null) : null,
+        );
     // Polish5 (critic4 #18): a second tap never fires an ability that would do nothing; it is
     // refused with a word, and the armed tile stays armed (its Confirm is greyed, "No effect").
     if (r.kind === 'dispatch' && r.action.type === 'ability' && wouldDoNothing(r.action)) {

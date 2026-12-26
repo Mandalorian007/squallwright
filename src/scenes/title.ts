@@ -114,7 +114,7 @@ const CARNIVAL_TITLE = `
   -webkit-text-stroke: 8px var(--sc-line); paint-order: stroke fill;
   text-shadow: 0 6px 0 var(--sc-line), 0 0 28px rgba(255, 179, 71, 0.35), 0 10px 24px rgba(6, 15, 18, 0.55); }
 .sw-title__rule { height: 6px; border-radius: 3px; background: var(--sc-gold);
-  box-shadow: 0 3px 0 var(--sc-line), 0 0 14px rgba(255, 170, 60, 0.45); }
+  box-shadow: 0 3px 0 var(--sc-line), 0 0 14px rgba(243, 227, 189, 0.45); }
 .sw-title__tag { color: var(--sc-text); font-weight: 600; text-shadow: 0 2px 0 var(--sc-line), 0 0 12px rgba(6, 15, 18, 0.8);
   font-size: clamp(16px, 2.6vmin, 22px); }
 .sw-title__actions { gap: 14px; }

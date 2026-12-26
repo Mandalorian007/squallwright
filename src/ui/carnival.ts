@@ -51,7 +51,7 @@ ${HUD_ROOTS} { ${TOKENS} }
    grey bars (uxa11y #15). Its words and icon dim instead. */
 .sw-hud .sw-hb:disabled { opacity: 1; background: rgba(16, 28, 32, 0.94); color: rgba(185, 205, 202, 0.5); }
 .sw-hud .sw-hb:disabled .sw-ico { opacity: 0.42; }
-.sw-hb[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--sc-gold), 0 0 12px rgba(247, 181, 56, 0.3), 0 4px 0 rgba(2, 8, 10, 0.75); }
+.sw-hb[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--sc-gold), 0 0 12px rgba(243, 227, 189, 0.3), 0 4px 0 rgba(2, 8, 10, 0.75); }
 .sw-hb--ghost { background: rgba(22, 38, 43, 0.9); }
 /* The one lantern-gold button on a screen. */
 .sw-hb.sw-hb--primary { background: var(--sc-gold-bg); color: var(--sc-ink); border-color: var(--sc-line);
@@ -66,8 +66,8 @@ ${HUD_ROOTS} { ${TOKENS} }
    square that read as a stray focus ring around the ability row (uxa11y #33). */
 .sw-hud [data-hl], .sw-hud[data-hl] { outline: 3px solid var(--sc-gold); outline-offset: 0; border-radius: 16px;
   animation: sc-hl 1.4s ease-in-out infinite; }
-@keyframes sc-hl { 0%, 100% { outline-color: var(--sc-gold); box-shadow: 0 0 16px rgba(247, 181, 56, 0.55); }
-  50% { outline-color: rgba(247, 181, 56, 0.4); box-shadow: 0 0 0 rgba(247, 181, 56, 0); } }
+@keyframes sc-hl { 0%, 100% { outline-color: var(--sc-gold); box-shadow: 0 0 16px rgba(243, 227, 189, 0.55); }
+  50% { outline-color: rgba(243, 227, 189, 0.4); box-shadow: 0 0 0 rgba(243, 227, 189, 0); } }
 /* A row is never a stop of its own (uxa11y #33): only its buttons show focus. */
 .sw-abil:focus, .sw-ctl:focus, .sw-units:focus, .sw-end:focus, .sw-abil__row:focus { outline: none; }
 .sw-ctl[data-over] .sw-hb, .sw-end__btn[data-over] { opacity: 0.3; }
@@ -166,11 +166,11 @@ ${HUD_ROOTS} { ${TOKENS} }
 
 /* ---- Ability chips: icon + number ---- */
 .sw-abtn__ico { color: var(--sc-gold); }
-.sw-abtn[data-ability="bolt"] .sw-abtn__ico { color: var(--sc-gold); }
+.sw-abtn[data-ability="bolt"] .sw-abtn__ico { color: var(--sc-wren); }
 .sw-abtn[data-ability="gust"] .sw-abtn__ico, .sw-abtn[data-ability="draft"] .sw-abtn__ico { color: var(--sc-osric); }
 .sw-abtn[data-ability="rime"] .sw-abtn__ico { color: var(--sc-hesper); }
 .sw-abtn__num { position: absolute; top: -8px; right: -6px; min-width: 24px; height: 24px; padding: 0 5px;
-  border-radius: 12px; background: var(--sc-threat-lo); color: var(--sc-text); border: 2px solid var(--sc-line);
+  border-radius: 12px; background: var(--sc-panel-hi); color: var(--sc-text); border: 2px solid var(--sc-line);
   font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 20px; text-align: center;
   box-shadow: 0 2px 0 var(--sc-line); pointer-events: none; }
 .sw-abtn { position: relative; }
@@ -179,7 +179,7 @@ ${HUD_ROOTS} { ${TOKENS} }
 /* Aiming: the card is lit by the lantern (a warm glass and a gold ring), bone words. */
 .sw-abtn[data-aiming], .sw-abil__move[data-aiming] { color: var(--sc-text);
   background: linear-gradient(180deg, rgba(96, 74, 36, 0.96) 0%, rgba(58, 45, 24, 0.96) 100%);
-  box-shadow: inset 0 0 0 3px var(--sc-gold), 0 0 14px rgba(247, 181, 56, 0.35), 0 4px 0 rgba(2, 8, 10, 0.75); }
+  box-shadow: inset 0 0 0 3px var(--sc-gold), 0 0 14px rgba(243, 227, 189, 0.35), 0 4px 0 rgba(2, 8, 10, 0.75); }
 .sw-abtn[data-aiming] .sw-abtn__text, .sw-abtn[data-aiming] .sw-abtn__tip, .sw-abtn[data-aiming] .sw-abtn__stat,
 .sw-abil__move[data-aiming] .sw-abtn__text { color: var(--sc-text); }
 .sw-abtn[data-aiming] .sw-abtn__ico { color: var(--sc-gold-hi); }
@@ -241,7 +241,8 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-banner { background: var(--sc-glass-solid); }
 .sw-banner__title { color: var(--sc-text); text-shadow: 0 3px 0 var(--sc-line); }
 .sw-banner__note { color: var(--sc-soft); }
-.sw-banner[data-step="drowned"] .sw-banner__title, .sw-banner[data-step="phase"] .sw-banner__title { color: var(--sc-threat); }
+/* calm15 (one meaning per colour): red is a threat on the board, not the enemy's turn banner. */
+.sw-banner[data-step="drowned"] .sw-banner__title, .sw-banner[data-step="phase"] .sw-banner__title { color: var(--sc-text); }
 .sw-banner[data-step="player"] .sw-banner__title { color: var(--sc-gold); }
 
 /* ---- Inspect card ---- */
@@ -292,13 +293,17 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-result .sw-panel__stats { text-align: left; background: rgba(6, 15, 18, 0.45); border-radius: 12px;
   padding: 8px 12px; }
 .sw-result__stars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: -4px 0 0; }
-.sw-result__star { display: block; color: rgba(185, 205, 202, 0.22); animation: sc-star-in 0.42s cubic-bezier(.3,1.6,.5,1) both; }
+/* polish14: the pop never grows a star past its own box (no overshoot past scale 1, the turn
+   ends before full size), so the panel's scroll box never widens mid-animation: the layout
+   check (and buttons.spec) read it stable at any moment. */
+.sw-result__star { display: block; color: rgba(185, 205, 202, 0.22); animation: sc-star-in 0.42s cubic-bezier(.2,.9,.3,1) both; }
 .sw-result__star .sw-ico { width: 64px; height: 64px; stroke-width: 1.4; }
 .sw-result__star:nth-child(2) .sw-ico { width: 84px; height: 84px; }
 .sw-result__star:nth-child(2) { animation-delay: 0.18s; }
 .sw-result__star:nth-child(3) { animation-delay: 0.36s; }
-.sw-result__star[data-on] { color: var(--sc-gold); filter: drop-shadow(0 0 12px rgba(255, 170, 60, 0.6)); }
-@keyframes sc-star-in { 0% { transform: scale(0) rotate(-30deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.sw-result__star[data-on] { color: var(--sc-gold); filter: drop-shadow(0 0 12px rgba(243, 227, 189, 0.6)); }
+@keyframes sc-star-in { 0% { transform: scale(0.3) rotate(-20deg); opacity: 0; } 60% { transform: scale(0.9) rotate(0deg); opacity: 1; }
+  100% { transform: none; opacity: 1; } }
 .sw-result[data-outcome="lost"] .sw-panel__title { font-size: 38px; color: var(--sc-gold);
   text-shadow: 0 3px 0 var(--sc-line); text-transform: none; }
 /* One gold button, full width; the rest step back as quiet text buttons (D-032: "Give up"). */
@@ -415,8 +420,10 @@ ${PP} .sw-read[data-empty] { visibility: hidden; }
 ${PP} .sw-read[data-help] { font-size: 16px; }
 ${PP} .sw-read .sw-read__body, ${PP} .sw-read[data-help] .sw-read__body { color: var(--sc-text); font-weight: 700; }
 ${PP} .sw-read__line { line-height: 1.15; }
-${PP} .sw-read[data-more] .sw-read__body::after { border-color: var(--sc-line); color: var(--sc-ink);
-  background: var(--sc-gold); border-width: 2px; }
+/* polish14 (D-037): the cue's "Next ›" is a secondary step, not a second gold button beside End
+   turn: a neutral outlined chip in the bubble's own ink. */
+${PP} .sw-read[data-more] .sw-read__body::after { border-color: rgba(255, 255, 255, 0.55); color: var(--sc-text);
+  background: rgba(255, 255, 255, 0.1); border-width: 2px; }
 
 /* hud13 (wave 13): the dock. One row: three hero faces (HP on the badge), Undo, Hint and the one
    gold button. The names are in each face's label and on the ability card; the face is the

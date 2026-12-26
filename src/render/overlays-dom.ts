@@ -2,9 +2,9 @@
  * Board badges as crisp DOM tags over the canvas (D-032, lane help): the shapes and numbers that
  * must read at a glance and without colour.
  *
- *  - **Threat diamonds**: a Drowned attack tile gets a diamond with the damage it will deal
- *    ("2"), or "!" for a hit with no number (a flood on a house). The tile itself is hatched in
- *    the 3D overlay (overlays.ts), so shape, pattern and number carry it, not the hue.
+ *  - **Threat badges**: only a house a Drowned will hit gets one (a house icon and the hearts it
+ *    costs), over its roof. marks15: a threatened unit wears none; its HP plate shows the pips
+ *    the hit will take (health.ts), and the attacker's line and the hatched tile show the aim.
  *  - **Outcome badges** on a preview: "Kills", "Saves house", "Hits house!", "Hurts Osric",
  *    each an icon and a word, hung under the target's tile (refine2: never over a plate).
  *  - **Spawn labels**: "Drowned / next turn" painted on the floor of each spawn tile (refine3 #5: never a
@@ -71,6 +71,10 @@ const FLOOR = 100;
 /** Kept clear around each chip, and from the layer's edges, CSS px. */
 const GAP = 3;
 const EDGE = 6;
+/** polish14: a floor label's words keep this many CSS px from the screen's sides. */
+const FLOOR_SAFE = 8;
+/** The share of a tile's width each side of the floor words (they fill about the middle). */
+const FLOOR_WORDS = 0.03;
 
 const CSS = `
 .sw-bdg-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; contain: strict; z-index: 1; }
@@ -110,9 +114,9 @@ const CSS = `
 .sw-bdg--hurt { background: #fff1d6; color: #5a1f00; border-style: dashed; }
 .sw-bdg--out b { font-weight: 900; margin-left: 2px; }
 .sw-bdg--spawn { width: ${FLOOR}px; height: ${FLOOR}px; transform-origin: 0 0; flex-direction: column;
-  color: #ffcf9e; font: 900 ${FLOOR * 0.25}px/0.92 system-ui, -apple-system, "Segoe UI", sans-serif;
-  text-transform: uppercase; letter-spacing: 0.02em; text-align: center; opacity: 0.92;
-  text-shadow: 0 0 3px #3a1020, 0 0 6px #3a1020, 0 2px 0 #3a1020; }
+  color: #e2d6ff; font: 900 ${FLOOR * 0.25}px/0.92 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-transform: uppercase; letter-spacing: 0.02em; text-align: center; opacity: 0.9;
+  text-shadow: 0 0 3px #22143a, 0 0 6px #22143a, 0 2px 0 #22143a; }
 .sw-bdg--spawn span:first-child { font-size: ${FLOOR * 0.17}px; letter-spacing: 0; }
 .sw-bdg--spawn span + span { font-size: ${FLOOR * 0.13}px; letter-spacing: 0; margin-top: ${FLOOR * 0.04}px; opacity: 0.9; }
 .sw-bdg--out.sw-bdg--down { background: #d42a1f; color: #fff; font-size: 15px; font-weight: 900;
@@ -281,11 +285,17 @@ export class BoardBadges {
     const sx = (x1 - x0) / FLOOR;
     const sy = (y1 - y0) / FLOOR;
     // A tile partly past a side edge (board3's cropped tips) keeps its words whole on screen: the
-    // label slides in by what is cut off. A tile wholly off screen keeps its label with it.
+    // label slides in until its words (the middle of the tile) sit FLOOR_SAFE px inside the edge
+    // (polish14: at 390 px "DROWNED" touched the screen's side). A tile wholly off screen keeps
+    // its label with it.
     const lw = this.layer.clientWidth;
     if (lw > 0 && x1 > 0 && x0 < lw) {
-      const dx = x0 < 0 ? -x0 : x1 > lw ? lw - x1 : 0;
+      const inset = (x1 - x0) * FLOOR_WORDS;
+      const l = x0 + inset;
+      const r = x1 - inset;
+      const dx = l < FLOOR_SAFE ? FLOOR_SAFE - l : r > lw - FLOOR_SAFE ? lw - FLOOR_SAFE - r : 0;
       x0 += dx;
+      x1 += dx;
     }
     const box = this.box;
     box[n * 4] = 0;
@@ -417,9 +427,11 @@ export class BoardBadges {
       el.append(s);
       el.setAttribute(
         'aria-label',
-        b.stopped === 'frozen'
-          ? 'Attack stopped: frozen before it strikes'
-          : 'Attack stopped: its Drowned is gone before it strikes',
+        b.text === 'freezes'
+          ? 'The weather freezes this hero at the end of the turn'
+          : b.stopped === 'frozen'
+            ? 'Attack stopped: frozen before it strikes'
+            : 'Attack stopped: its Drowned is gone before it strikes',
       );
       return;
     }

@@ -113,7 +113,9 @@ const STORMLIT: Look = {
     horizon: '#6f9696',
     sea: '#276c79',
     deep: '#235c6a',
-    shallow: '#2fa3ae',
+    // calm15: the lagoon hugging the island was a lit teal band round the board (its loudest
+    // edge); now a quiet step above the sea.
+    shallow: '#245f68',
     cloud: '#0f1f27',
     cloudLit: '#9fbcbc',
     cover: 0.55,

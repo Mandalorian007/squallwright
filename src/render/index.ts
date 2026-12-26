@@ -24,7 +24,7 @@ import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/type
 import { hudKeepouts } from '../ui/layout';
 import { createAssets } from './assets';
 import { boardQuery } from './board-query';
-import { BoardCamera, KEEP_PX } from './camera';
+import { BoardCamera, KEEP_HALF, KEEP_PX } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
 import { Floaters } from './floaters';
@@ -144,7 +144,15 @@ const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
  * unit and mark whole, so a board with things on its tips stays as it was.
  */
 const PORTRAIT_TILE = 60;
-const PORTRAIT_CROP_KEEP = -4;
+/** polish14: CSS px from the portrait free rect's top (under the help line) to the land's tip. */
+const PORTRAIT_TOP = 20;
+/**
+ * polish14: -12. Tiles were stuck at ~54.6 px at 390 because the keep span nearly always reached
+ * the tiles one in from both tips and kept them whole. Now the span keeps only the middle half
+ * of its end tiles (KEEP_HALF), and an empty tip's centre may sit up to 12 px off screen. A pick's
+ * follow still pans every lit tile's centre on, and the edge hint marks tips that hold something.
+ */
+const PORTRAIT_CROP_KEEP = -12;
 /**
  * Frame8: phone landscape keeps the island's whole cliff on screen (world units under the land,
  * down to the column bottoms in the sea, terrain.ts BASE_Y): with a sliver of it the island ran
@@ -408,6 +416,7 @@ export function createRender(ctx: SwCtx): BoardView {
       cam.cropKeep = Number.NaN;
       cam.skirt = LANDSCAPE_SKIRT;
       cam.alignBottom = false;
+      cam.alignTop = Number.NaN;
       cam.fit(cw, ch, fitRect);
       budget(ff);
       return;
@@ -436,8 +445,10 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.cropKeep = portrait ? PORTRAIT_CROP_KEEP : Number.NaN;
     cam.cropTile = PORTRAIT_TILE;
     cam.skirt = SKIRT;
-    // The spare height goes over the board (storm sky), not between it and the bars below.
-    cam.alignBottom = portrait;
+    // polish14: the spare height no longer goes over the board as dead sky (frame8): the land
+    // sits PORTRAIT_TOP px under the help line, and what is left lies below, by the card lane.
+    cam.alignBottom = false;
+    cam.alignTop = portrait ? PORTRAIT_TOP : Number.NaN;
     cam.fit(cw, ch, fitRect);
     budget(ff);
   };
@@ -1157,15 +1168,16 @@ export function createRender(ctx: SwCtx): BoardView {
     if (rehome && cam.targetZoom === 1) cam.homePan();
     rehome = false;
     const b = lastBattle;
-    // Frame9: first, every tile the crop keeps (houses, units, marks, chasms, strikes) whole,
-    // KEEP_PX in: the fit sized the board so that it always fits at zoom 1.
+    // Frame9: first, every tile the crop keeps (houses, units, marks, chasms, strikes), its middle
+    // (KEEP_HALF, polish14) KEEP_PX in: the fit sized the board so that it always fits at zoom 1.
     if (b) {
       span();
       eachKeep(b, add);
       // (+1: the fit sized it to fit exactly; rounding must not drop it to the levels below.)
-      if (Number.isFinite(fx.x0) && fx.x1 - fx.x0 <= cw + 1 - 2 * KEEP_PX - cam.tileSizePx().w) {
+      const tw = cam.tileSizePx().w * KEEP_HALF;
+      if (Number.isFinite(fx.x0) && fx.x1 - fx.x0 <= cw + 1 - 2 * KEEP_PX - tw) {
         cam.toScreen(0, 0, 0, scr);
-        show(scr.px, scr.py, 1, KEEP_PX);
+        show(scr.px, scr.py, KEEP_HALF, KEEP_PX);
         return;
       }
     }
@@ -1372,6 +1384,7 @@ export function createRender(ctx: SwCtx): BoardView {
         lightUnits();
         if (see < 0.5) units.render(frame);
         health.threatened = overlays.threatUnits;
+        health.threatDmg = overlays.threatDmg;
         health.diamonds = diamondBoxes();
         const bodies = bodyBoxes();
         health.bodies = bodies;
@@ -1401,6 +1414,10 @@ export function createRender(ctx: SwCtx): BoardView {
 
     hover(tile): void {
       overlays.hoverTile = tile;
+    },
+
+    focusIntent(unit): void {
+      overlays.focus = unit;
     },
 
     tapFlash(tile, kind): void {

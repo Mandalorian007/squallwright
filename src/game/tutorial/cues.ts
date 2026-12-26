@@ -102,7 +102,7 @@ export interface Moment {
  * (onboard13: the line names what the board is lighting, never "a hero" or "an ability").
  */
 export const CUE_TEXT: Record<LiveCueId, string> = {
-  intents: 'Red badges show where the Drowned bite next.',
+  intents: 'Red arrows show where the Drowned bite next.',
   select: 'Tap Wren, your lightning hero.',
   move: 'Tap a lit tile to move {hero}; Undo reverses it.',
   ability: 'Tap a lit target, then Confirm.',

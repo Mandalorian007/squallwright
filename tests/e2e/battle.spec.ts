@@ -475,7 +475,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     // D-032: no deploy. onboard13 (audit #15): the battle opens on the red-badge line, read before
     // the first action, with no intro card over it.
     expect((await state(page)).battle?.phase).toBe('player');
-    await expect(help(page)).toHaveText(/^Red badges show where the Drowned bite next/);
+    await expect(help(page)).toHaveText(/^Red arrows show where the Drowned bite next/);
     await expect(page.getByTestId('intro-card')).toHaveCount(0);
     await shot(page, 'integrate/tutorial-844x390-start');
     // Pick a hero (a tap on a hero also closes the note): the move cue follows.
@@ -532,7 +532,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     await openBattle(page, 'seed=7&bot=1');
     await frames(page);
     await expect(page.locator('.sw-read__body')).not.toHaveText(
-      /Red badges show|Undo reverses it|or Hint if stuck/,
+      /Red arrows show|Undo reverses it|or Hint if stuck/,
     );
   });
 });

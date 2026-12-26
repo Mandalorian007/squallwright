@@ -24,6 +24,11 @@ export interface Loss {
   lose: number;
   /** The preview removes this unit from the board (or replaces its form). */
   kill: boolean;
+  /**
+   * truth15 (ITB critic: armor was invisible): the loss is less than the blow because of the
+   * unit's armor; the number wears a small shield.
+   */
+  armor?: boolean;
 }
 
 /**
@@ -77,6 +82,8 @@ const NUM_W = 24;
  * aria-hidden like the plate, so the plate holds no text for the layout guard to call spilled.
  */
 const TOP_H = 20;
+/** marks15: a kill plate's outer size (the skull in place of the pips), CSS px. */
+const SKULL_PLATE: [number, number] = [20, 16];
 /** A compact boss plate's outer size (its number and one pip), CSS px. */
 const COMPACT: [number, number] = [34, 19];
 /** Clear space kept between two plates. */
@@ -95,6 +102,11 @@ export function plateSize(max: number): [number, number] {
 
 /** The kill skull (assets.ts's glyph9 pixels), as a CSS mask: bone where '#'. */
 const SKULL = ['.#####.', '#######', '#..#..#', '#..#..#', '###.###', '.#####.', '.#.#.#.'];
+/** truth15: a small shield, for a loss its armor cut ("−2" + shield). */
+export const SHIELD_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 9'><path d='M4 0 8 1.5V4.5C8 7 6 8.3 4 9 2 8.3 0 7 0 4.5V1.5Z'/></svg>",
+)}")`;
+
 export const SKULL_MASK = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'>${SKULL.map(
     (row, y) =>
@@ -116,9 +128,13 @@ export function plateTag(
   kill: boolean,
   picked: boolean,
   threatened = false,
-): { name: string | null; loss: 'kill' | `-${number}` | null } {
-  if (threatened) return { name: null, loss: null };
-  const loss = kill ? 'kill' : lose > 0 ? (`-${lose}` as const) : null;
+): { name: string | null; loss: 'kill' | null } {
+  // marks15 (casual panel #3: pips, "-3" and a skull stacked on one unit): the pips say the
+  // loss themselves (the lost ones hollow), so the only tag left is the kill, and a kill shows
+  // as a skull in place of the pips (`data-skull`), never a row over them.
+  void threatened;
+  void lose;
+  const loss = kill ? ('kill' as const) : null;
   // board13 (audit #14: a floating "OSRIC" tag over one hero): the hero bar and the selection
   // ring already say who is picked, so a plate never carries a name; its one tag is the loss.
   void side;
@@ -149,6 +165,12 @@ const CSS = `
   background: linear-gradient(to top right, transparent 38%, ${BONE} 38% 62%, transparent 62%); }
 @keyframes sw-hp-lose { 0% { background-color: ${BONE}; } 50% { background-color: transparent; } }
 .sw-hp[data-lose] { border-color: ${BONE}; }
+.sw-hp i[data-s="risk"] { background: none; border-color: ${PALETTE.signal}; border-width: 2px; }
+.sw-hp[data-risk] { border-color: ${PALETTE.signal}; box-shadow: 0 0 0 1px ${PALETTE.outline}; }
+.sw-hp[data-skull] { grid-template-columns: auto; padding: 1px 3px; }
+.sw-hp[data-skull] i { display: none; }
+.sw-hp[data-skull]::after { content: ''; display: block; width: 12px; height: 12px; background: ${BONE};
+  -webkit-mask: ${SKULL_MASK} center / contain no-repeat; mask: ${SKULL_MASK} center / contain no-repeat; }
 .sw-hp b { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 2px;
   padding: 0 3px; border-radius: 3px; background: ${PALETTE.outline}d9; color: ${BONE};
   font: 700 13px/15px var(--sw-font-display, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
@@ -170,6 +192,9 @@ const CSS = `
   font-size: 12px !important; }
 .sw-hp__loss { color: ${BONE}; }
 .sw-hp[data-side="wright"] .sw-hp__loss { color: ${PALETTE.signal}; }
+.sw-hp__loss[data-armor]::after { content: ''; width: 8px; height: 9px; margin-left: 2px;
+  background: currentColor; -webkit-mask: ${SHIELD_MASK} center / contain no-repeat;
+  mask: ${SHIELD_MASK} center / contain no-repeat; }
 .sw-hp__loss em { display: block; width: 11px; height: 11px; background: currentColor;
   -webkit-mask: ${SKULL_MASK} center / contain no-repeat; mask: ${SKULL_MASK} center / contain no-repeat; }
 @media (prefers-reduced-motion: reduce) { .sw-hp i[data-s="lose"] { animation: none; } }
@@ -201,6 +226,8 @@ interface Plate {
   /** Refine3 #5: a boss off the spotlight shows its number only; a threatened unit no tag. */
   compact: boolean;
   threat: boolean;
+  /** marks15: pips the Drowned's telegraphed hits will take (-1: not threatened). */
+  risk: number;
   pips: HTMLElement[];
   typed: Typed | null;
   /** What the plate last showed: written again only when one of these changes. */
@@ -209,6 +236,7 @@ interface Plate {
   max: number;
   lose: number;
   kill: boolean;
+  armor: boolean;
   shown: boolean;
   /** Where the plate sits now (its bottom centre), CSS px. */
   px: number;
@@ -271,6 +299,12 @@ export class HealthPips {
    * then carries no tag, and the tiles the selection targets, whose units show their pips.
    */
   threatened: ReadonlySet<UnitId> | null = null;
+  /**
+   * marks15: damage each unit will take from the Drowned's telegraphed hits (overlays.ts
+   * `threatDmg`; 0 a hit with no number). Such a unit shows its plate, red-rimmed, with the pips
+   * the hits will take hollow: the one mark that replaces the red damage diamond on its tile.
+   */
+  threatDmg: ReadonlyMap<UnitId, number> | null = null;
   targetTiles: readonly { x: number; y: number }[] | null = null;
   /** Screen centres (x, y pairs) of this frame's threat diamonds: a plate under one drops its tag. */
   diamonds: readonly number[] | null = null;
@@ -355,6 +389,11 @@ export class HealthPips {
     const after = preview?.state.battle?.units;
     if (after) previewLoss(now, after, this.loss);
     else this.loss.clear();
+    for (const e of preview?.events ?? []) {
+      if (e.type !== 'damage' || !e.mods.includes('armor')) continue;
+      const l = this.loss.get(e.unit);
+      if (l && !l.kill) l.armor = true;
+    }
   }
 
   /** What the current preview takes from a unit (for tests and probes). */
@@ -382,7 +421,10 @@ export class HealthPips {
       let show = !tuck && u.alpha > 0.5;
       // Refine3 #5 (critic2: five overlays on one unit): pips only on the picked unit, a unit
       // the selection targets, and one the preview hurts. A boss keeps a small number plate.
-      const lit = this.spotlit(u) || l.lose > 0 || l.kill;
+      // marks15: a unit the Drowned will hit shows the pips at risk (unless a preview says more).
+      const td = l.lose > 0 || l.kill ? undefined : this.threatDmg?.get(u.id);
+      const risk = td === undefined ? -1 : Math.min(td, Math.max(0, u.hp));
+      const lit = this.spotlit(u) || l.lose > 0 || l.kill || risk >= 0;
       const boss = u.size >= 2 || u.maxHp >= 5;
       if (show && this.quiet && !lit && !boss) show = false;
       const compact = this.quiet && !lit && boss;
@@ -410,11 +452,13 @@ export class HealthPips {
         p.max !== u.maxHp ||
         p.lose !== lose ||
         p.kill !== l.kill ||
+        p.armor !== !!l.armor ||
         p.picked !== (u.id === this.picked) ||
         p.compact !== compact ||
-        p.threat !== threat
+        p.threat !== threat ||
+        p.risk !== risk
       ) {
-        this.fill(p, u, lose, l.kill, compact, threat);
+        this.fill(p, u, lose, l.kill, compact, threat, risk, !!l.armor);
       }
     }
     this.place(n);
@@ -535,6 +579,7 @@ export class HealthPips {
       picked: false,
       compact: false,
       threat: false,
+      risk: -1,
       pips: [],
       typed: typedOf(el),
       id: '',
@@ -542,6 +587,7 @@ export class HealthPips {
       max: -1,
       lose: -1,
       kill: false,
+      armor: false,
       shown: false,
       px: Number.NaN,
       py: Number.NaN,
@@ -579,6 +625,8 @@ export class HealthPips {
     kill: boolean,
     compact = false,
     threat = false,
+    risk = -1,
+    armor = false,
   ): void {
     const max = u.maxHp;
     const hp = Math.max(0, Math.min(max, u.hp));
@@ -591,13 +639,16 @@ export class HealthPips {
       const pip = p.pips[i]!;
       pip.hidden = i >= max;
       if (i >= max) continue;
-      pip.dataset.s = i >= hp ? 'off' : i >= hp - lose ? 'lose' : 'on';
+      pip.dataset.s =
+        i >= hp ? 'off' : i >= hp - lose ? 'lose' : risk > 0 && i >= hp - risk ? 'risk' : 'on';
     }
     const d = p.el.dataset;
     p.el.style.setProperty('--n', String(Math.min(max, ROW)));
     flag(d, 'dense', max > 5);
     flag(d, 'lose', lose > 0 || kill);
     flag(d, 'kill', kill);
+    flag(d, 'skull', kill && !compact);
+    flag(d, 'risk', risk >= 0 && !kill);
     d.unit = u.id;
     d.side = u.side;
     d.hp = String(hp);
@@ -605,39 +656,46 @@ export class HealthPips {
     d.losing = String(lose);
     // More health than one row counts: say the number beside the pips.
     flag(d, 'compact', compact);
-    p.num.hidden = max <= ROW && !compact;
+    p.num.hidden = (max <= ROW && !compact) || kill;
     if (max > ROW || compact) p.num.textContent = String(hp);
-    const [w, h] = compact ? COMPACT : plateSize(max);
+    const [w, h] = compact ? COMPACT : kill ? SKULL_PLATE : plateSize(max);
     p.w = w;
     p.h = h;
-    p.left = max > ROW && !compact ? NUM_W : 0;
+    p.left = max > ROW && !compact && !kill ? NUM_W : 0;
     p.right = 0;
     // The tag row: the previewed loss over its own unit, and the picked wright's name.
     const picked = u.id === this.picked;
     const tag = plateTag(u.side, u.id, lose, kill, picked, threat);
-    p.top.hidden = !tag.name && !tag.loss;
+    // marks15: the kill is the skull in the plate itself; the tag row stays empty.
+    p.top.hidden = !tag.name;
     p.name.hidden = !tag.name;
     if (tag.name) p.name.dataset.t = tag.name;
-    p.lossEl.hidden = !tag.loss;
-    if (tag.loss === 'kill') {
-      if (!p.lossEl.firstElementChild) p.lossEl.append(this.doc.createElement('em'));
-      delete p.lossEl.dataset.t;
-    } else if (tag.loss) {
+    // truth15 + marks15: pips carry the loss; only a loss the armor cut keeps its number, with a
+    // shield, so the player sees why the blow came in under the card's figure.
+    const armorCut = armor && !kill && lose > 0;
+    p.lossEl.hidden = !armorCut;
+    if (armorCut) {
       p.lossEl.replaceChildren();
-      p.lossEl.dataset.t = tag.loss.replace('-', '\u2212');
-    }
-    d.loss = tag.loss ?? '';
-    if (!tag.loss) delete d.loss;
+      p.lossEl.dataset.t = `\u2212${lose}`;
+      p.lossEl.dataset.armor = '';
+      p.top.hidden = false;
+    } else delete p.lossEl.dataset.armor;
+    // The probe still reads the loss on the plate (tests): "kill" or "-N".
+    const lossData = kill ? 'kill' : lose > 0 ? `-${lose}` : '';
+    if (lossData) d.loss = lossData;
+    else delete d.loss;
     if (u.side === 'wright') p.el.style.setProperty('--sw-w', WRIGHT_COLOURS[u.id] ?? BONE);
     if (!p.top.hidden) p.h += TOP_H;
     p.picked = picked;
     p.compact = compact;
     p.threat = threat;
+    p.risk = risk;
     p.id = u.id;
     p.hp = u.hp;
     p.max = max;
     p.lose = lose;
     p.kill = kill;
+    p.armor = armor;
   }
 }
 

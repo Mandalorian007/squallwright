@@ -34,7 +34,7 @@
       "fullName": "Shellback",
       "title": "Drowned",
       "lore": "An old one, grown into a hull. Braces like an anchor.",
-      "tip": "Tough and too heavy to push. Rime's shatter breaks it in one go."
+      "tip": "Too heavy to push. Rime's shatter breaks it in one go."
     },
     "siphon": {
       "fullName": "Siphon",
@@ -224,7 +224,7 @@
     ]
   },
   "tutorial": {
-    "intents": "Red badges show where the Drowned bite next.",
+    "intents": "Red arrows show where the Drowned bite next.",
     "selectWright": "Tap Wren, your lightning hero.",
     "move": "Tap a lit tile to move {hero}; Undo reverses it.",
     "ability": "Tap a lit target, then Confirm.",
@@ -243,7 +243,7 @@
       },
       {
         "title": "See every attack",
-        "text": "Red badges show where each Drowned will strike next. Nothing is hidden."
+        "text": "Red arrows show where each Drowned strikes next."
       },
       {
         "title": "Move and act",

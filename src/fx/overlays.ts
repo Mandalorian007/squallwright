@@ -11,7 +11,8 @@ import type { Batch } from './draw';
 import { Jitter } from './jitter';
 import { type BoardSpace, LAND_Y, WATER_Y } from './space';
 
-const WET = C.wet;
+/** calm15: a wet tile's film: a cooler, darker slate-blue than the ground (linear). */
+const WET_FILM = [C.wet[0] * 0.3, C.wet[1] * 0.42, C.wet[2] * 0.62] as const;
 const GALE = C.gale;
 const ICE = C.ice;
 const RIME = C.rime;
@@ -20,6 +21,10 @@ const CHARGE = C.charge;
 const OSRIC = C.osric;
 /** hurl12: a storm-wall slam's flash and ripple last this long, s. */
 const WALL_LIFE = 0.9;
+/** calm15: the storm wall's alpha at rest (was 0.34-0.44, a lit teal rim round the board). */
+const WALL_REST = 0.07;
+/** calm15: its pale crest at rest (was 0.5-0.7, the brightest line on the board). */
+const WALL_CREST_REST = 0.1;
 /** hurl12: the ripple's crest runs along the edge this fast, tiles/s. */
 const WALL_RIPPLE = 9;
 
@@ -322,41 +327,22 @@ export class Overlays {
         const cx = sp.wx(x);
         const cz = sp.wz(y);
         const top = sp.floorY(x, y);
-        // The wet film: the moss goes dark and glossy.
+        // The wet film: the moss goes darker and cooler. calm15 (panel: "wet dashes" on every
+        // wet tile): one flat tint, no sliding sheen. It still marks a wet tile apart from hue
+        // alone (a11y R3): the film drops the tile's value a clear step, which reads in grey.
         v[0] = cx;
         v[1] = top + 0.004;
         v[2] = cz;
         v[3] = 0.985;
         v[4] = 0.01;
         v[5] = 0.985;
-        v[6] = WET[0] * 0.55;
-        v[7] = WET[1] * 0.55;
-        v[8] = WET[2] * 0.55;
-        v[9] = 0.62 * k;
+        v[6] = WET_FILM[0];
+        v[7] = WET_FILM[1];
+        v[8] = WET_FILM[2];
+        v[9] = 0.6 * k;
         v[10] = 0;
         v[11] = 0;
         sheen.box();
-        // The shimmer: a thin sheen sliding across, out of step from tile to tile. It is what
-        // marks a wet tile apart from colour (a11y R3), so it peaks at 55% alpha and stays at
-        // 35% or more over the middle half of its pass.
-        const p = (t * 0.32 + (x * 0.37 + y * 0.61)) % 1;
-        const along = (p - 0.5) * 1.1;
-        const a = Math.sin(p * Math.PI) * 0.55 * k;
-        if (a > 0.02) {
-          v[0] = cx + along * 0.5;
-          v[1] = top + 0.011;
-          v[2] = cz - along * 0.5;
-          v[3] = 0.7;
-          v[4] = 0.004;
-          v[5] = 0.045;
-          v[6] = GALE[0];
-          v[7] = GALE[1];
-          v[8] = GALE[2];
-          v[9] = a;
-          v[10] = 0;
-          v[11] = Math.PI / 4;
-          sheen.box();
-        }
       }
       const ra = this.rime[i]!;
       if (ra >= 0) {
@@ -430,8 +416,11 @@ export class Overlays {
           const k = hit * hit * near;
           const r = d - front;
           const rip = hit > 0 && d > 0.5 ? Math.exp(-r * r * 2.2) * hit : 0;
-          const shim = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.9 + side * 2.1);
-          const tall = 0.22 + 0.05 * shim + 1.45 * k + 0.45 * rip;
+          // calm15 (panel: "the glowing board rim sits at the weight of gameplay"; one thing
+          // pulses): at rest the curtain holds still and is near invisible, a faint low edge;
+          // only a slam lights it (the hurl's feedback is unchanged).
+          const shim = 0.5;
+          const tall = 0.14 + 0.05 * shim + 1.45 * k + 0.45 * rip;
           v[0] = cx;
           v[1] = fy + tall / 2;
           v[2] = cz;
@@ -442,7 +431,7 @@ export class Overlays {
           v[7] = OSRIC[1];
           v[8] = OSRIC[2];
           const lit = Math.max(k, rip * 0.7);
-          v[9] = (0.34 + 0.1 * shim) * (1 - lit) + 0.85 * lit;
+          v[9] = WALL_REST * (1 - lit) + 0.85 * lit;
           v[10] = 0.2 * k + 0.08 * rip;
           v[11] = 0;
           sheen.box();
@@ -452,7 +441,7 @@ export class Overlays {
           v[6] = GALE[0];
           v[7] = GALE[1];
           v[8] = GALE[2];
-          v[9] = 0.5 + 0.2 * shim + 0.4 * lit;
+          v[9] = WALL_CREST_REST * (1 - lit) + 0.9 * lit;
           sheen.box();
         }
       }

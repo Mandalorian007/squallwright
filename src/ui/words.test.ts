@@ -13,6 +13,7 @@ const singerHp = loadContent().units.singer?.hp as number;
 import {
   ABILITY_NAME,
   almanacBand,
+  armorWords,
   bandLabel,
   coldNote,
   drownedNote,
@@ -31,6 +32,7 @@ import {
   refusalLine,
   resultPanel,
   resultWords,
+  riseWords,
   stepBanner,
   tagWords,
   turnLabel,
@@ -241,7 +243,7 @@ describe('boss words', () => {
       { id: 'w', def: 'wren', x: 2, y: 4 },
     ]);
     expect(intentWords(b, b.units[0]!, intent)).toBe(
-      'Digs the 4 tiles down-left of it into water, 1 to each: Wren takes 1.',
+      'Digs the 4 tiles it points at into water, 1 to each: Wren takes 1.',
     );
     const lone = board([{ id: 'd', def: 'dredger', x: 2, y: 2, intent }]);
     expect(intentWords(lone, lone.units[0]!, intent)).toMatch(/Nothing in its way\.$/);
@@ -279,6 +281,11 @@ describe('boss words', () => {
     const before = JSON.stringify(b);
     intentWords(b, b.units[0]!, intent);
     expect(JSON.stringify(b)).toBe(before);
+  });
+
+  it('armor is said on the card: "Armor 1: every hit on it does 1 less." (truth15)', () => {
+    expect(armorWords('shellback')).toBe('Armor 1: every hit on it does 1 less.');
+    expect(armorWords('beetle')).toBeNull();
   });
 
   it('tags: conducts, chain, frost, never moves; no wounded tag (D-032)', () => {
@@ -569,5 +576,15 @@ describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () 
       refusalLine('Rime', 'the Engine', 'the beetle in the way takes the lance first', r),
     ).toBe("Rime can't reach the Engine: the beetle in the way takes the lance first.");
     expect(refusalLine('Bolt', null, 'blocked', r)).toBe("Bolt can't reach there.");
+  });
+});
+
+describe('riseWords (polish14)', () => {
+  it('says the boss marks its blow before it strikes, not that it strikes next turn', () => {
+    const w = riseWords('dredger');
+    expect(w.title).toMatch(/rises$/);
+    expect(w.note).not.toMatch(/next turn/i);
+    expect(w.note).toMatch(/marks/);
+    expect(w.note.length).toBeLessThanOrEqual(44);
   });
 });

@@ -10,6 +10,7 @@ import type { Mesh } from '@thunderclap-engine/engine/render';
 import { DX, DY } from '../rules/geom';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import { downWord, heroDowns } from '../ui/outcome';
+import { SPAWN_LABEL } from '../ui/words';
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
 import { GLOW, HEX, lin, lin3 } from './colors';
@@ -187,8 +188,18 @@ const C = {
   houseAverted: lin(HEX.signal, 0.28, SELF_K),
   /** The chain over a tile it only passes: links, no fill, no frame. */
   link: lin(HEX.signal, 0.7, 0.75),
-  /** A spawn mark's ground stain. */
-  spawnFill: lin(HEX.signal, 0.16),
+  /**
+   * marks15 (casual panel: the pulsing orange spawn squares were the loudest thing on screen):
+   * a spawn is a calm violet ripple with a few still bubbles, the Drowned's own family colour
+   * (units14), matte and unlit, so it reads as "something comes up here", never as danger now.
+   */
+  spawnRing: matte('#a98be0', 0.6, 0.34),
+  spawnBubble: matte('#d6c6ff', 0.85, 0.46),
+  /**
+   * marks15 (ITB telegraph): the line from an attacking Drowned to its target tile, drawn over
+   * the models with a dark edge so every attacker's aim reads at a glance. Matte threat red.
+   */
+  threatLine: matte(HEX.signal, 1, 0.62),
   /**
    * board8 (critic: the wind band's white bars read as picket fences, rain's were near
    * invisible): the weather band is a soft wash plus the weather's own moving sign, all matte at
@@ -199,32 +210,34 @@ const C = {
    * intro9 (critic8 P2: rain's marks were hard to find on the Gale Cliffs, among the sky's own
    * splash rings): a deeper puddle blue and a rim, so the wet tiles read as a set at a glance.
    */
-  rainWash: matte('#3f8fd8', 0.34, 0.58),
-  rainRim: matte('#bfe6ff', 0.5, 0.68),
+  // calm15: rain is one flat, darker, cooler tint: wet ground, not a lit puddle.
+  rainWash: matte('#2a5f8f', 0.42, 0.36),
   galeWash: matte(HEX.gale, 0.08, 0.4),
   /**
    * intro9 (critic8 P2: frost "looks like a flat white road"): rime at 0.13 over grass went a
    * dull grey-tan. A deeper, more saturated ice cyan reads as frozen on grass and on water.
    */
-  frostWash: matte('#38b6ec', 0.42, 0.62),
-  /** intro9: the frost tile's pale rim, a pane of ice. */
-  frostRim: matte('#d8f6ff', 0.55, 0.7),
+  // calm15: a cool, mid-value wash (no pane rim): it must sit under every unit in grey.
+  frostWash: matte('#5a98b8', 0.3, 0.46),
   /** The signs over the wash: ripples, wind streaks and arrows, flakes. One alpha, matte. */
-  rainSign: matte('#bfe9f7', 0.9, 0.72),
+  rainSign: matte('#bfe9f7', 0.6, 0.5),
   // board13: a wind stripe is weather, not an action: quieter than every target or threat.
   galeSign: matte(HEX.gale, 0.55, 0.5),
-  frostSign: matte(HEX.rime, 0.75, 0.66),
-  drops: lin(HEX.whitewash, 0.5),
+  frostSign: matte(HEX.rime, 0.45, 0.55),
 };
 /** board8: the band's marks on a tile a unit stands on: kept, but well under the unit. */
 const BAND_OCCUPIED = 0.3;
+/** marks15: the spawn ripple's ring colour (tests tell its rings from a selection's). */
+export const SPAWN_RING: Readonly<Rgba> = C.spawnRing;
 
 /**
  * D-032 ready glow: a soft ring in each wright's hero colour (vision "Loud hero colours"),
  * matte so it never blooms; it breathes while the wright still has a move or an ability.
  */
 const READY: Record<string, Rgba> = {
-  wren: matte('#ffcf33', 1, 1),
+  // calm15 (panel: Wren's ready frame was the loudest resting mark; yellow is the brightest hue
+  // at any level): her ready frame sits a step down so it matches the others in weight.
+  wren: matte('#ffcf33', 1, 0.6),
   osric: matte('#38d39f', 1, 1),
   hesper: matte('#5ab8ff', 1, 1),
 };
@@ -266,6 +279,15 @@ const ABOVE = 0.012;
 const CHIP_AT = 0.2;
 /** board13: the most outcome chips a preview shows at once (urgent first). */
 const MAX_CHIPS = 3;
+/**
+ * marks15 (ITB panel #2: houses hid under their badges): a house's threat badge rides clear of
+ * the roof's peak (HOUSE_H + ROOF_H = 0.84), so the house itself stays in view under it.
+ */
+const HOUSE_BADGE = 1.3;
+/** marks15: how dim the other Drowned's telegraphs draw while one is inspected. */
+const FOCUS_DIM = 0.3;
+/** marks15: a spawn's still bubbles, world offsets from the tile centre and size (x, z, r). */
+const SPAWN_BUBBLES = [0.14, -0.08, 0.09, -0.1, 0.12, 0.07, 0.02, 0.2, 0.05];
 
 /** fall9: a unit a preview pushes: from (ax, ay) to (bx, by); `dies` there. */
 export interface PushLanding {
@@ -396,6 +418,10 @@ export class Overlays {
   private readonly cueC: [number, number, number, number] = [0, 0, 0, 1];
   private readonly cueFillC: [number, number, number, number] = [0, 0, 0, 0];
   sel: Selection | null = null;
+  /** marks15: the Drowned the inspect card is open on; every other intent draws dim. */
+  focus: string | null = null;
+  /** The first spawn set this battle showed (0: none yet); only it is named in words. */
+  private spawnNamed = 0;
   /** D-032: wrights with a move or an ability left (a breathing ring); null: none shown. */
   ready: readonly string[] | null = null;
   private readonly readyC: [number, number, number, number] = [0, 0, 0, 1];
@@ -423,8 +449,10 @@ export class Overlays {
   private targetAt = new Uint8Array(0);
   /** The preview's outcome badges (Kills, Saves house, Hits house!, Hurts ...). */
   private outcomes: BoardBadge[] = [];
-  /** Units with a threat diamond on their tile this frame: their plates carry no tag (refine3 #5). */
+  /** Units a Drowned will hit this frame (refine3 #5). */
   readonly threatUnits = new Set<string>();
+  /** marks15: damage the Drowned will deal each unit this frame (0: a hit with no number). */
+  readonly threatDmg = new Map<string, number>();
   /** Every DOM badge for this frame: threat diamonds, then the preview's outcomes. */
   readonly badgesOut: BoardBadge[] = [];
   /** Names for the "Hurts <wright>" badge; the render layer may set real ones. */
@@ -754,8 +782,8 @@ export class Overlays {
 
   // ── The Almanac's weather band ("the stripes"): each kind a soft wash in its own hue and its
   //    own moving sign over it (critic2 C12; board8: the old hatch bars read as fences and
-  //    walls, and rain's were near invisible). Rain: ripples rings and falling drops; gust:
-  //    streaks and an arrow sliding along the push; frost: a rime flake. All matte at one level,
+  //    walls, and rain's were near invisible). calm15: rain is the flat wash alone; gust one
+  //    still arrow along the push; frost a dim rime flake. All matte at one level,
   //    under the threats (signal) and the targets (hero gold). A squall marks its tiles with a
   //    charge bolt, the lightning it will be.
   private band(d: Drawer, time: number): void {
@@ -785,7 +813,6 @@ export class Overlays {
     // board13 (research "one thing pulses at a time"): the band's sign holds still; the arrow
     // already says which way, and weather must stay in the quiet ground band.
     void time;
-    const fall = 0.5;
     // Gust: the push in world xz, its turn for a flat mark, and the across axis.
     const dir = kind === 'gust' ? card.dir : undefined;
     const dx = dir ? DIR_X[dir] : 0;
@@ -807,112 +834,30 @@ export class Overlays {
         const occupied = !!on && !on.gone;
         const keep = d.dim;
         if (occupied) d.dim = keep * BAND_OCCUPIED;
-        this.flat(d, 'quad', x, y, wash, 0, 0.86, 0.001);
+        // calm15: the wash fills the tile (an inset square read as one more outline).
+        this.flat(d, 'quad', x, y, wash, 0, 0.97, 0.001);
         const wx = this.space.wx(x);
         const wz = this.space.wz(y);
         const top = this.markTop(x, y) + ABOVE;
-        if (kind === 'rain') {
-          this.flat(d, 'frame', x, y, C.rainRim, 0, 0.8, 0.003);
-          // Two small ripples spread and fade at different spots on the wet tile, never
-          // concentric (concentric rings are the threat's target glyph); drops fall over it.
-          const k = (fall + i * 0.37) % 1;
-          const s = 0.22 + 0.32 * k;
-          const o = (i % 2 === 0 ? 1 : -1) * 0.17;
-          d.mesh(
-            a.ripple,
-            a.mark,
-            wx + o,
-            top + 0.004,
-            wz - o * 0.6,
-            s,
-            1,
-            s,
-            0,
-            sign,
-            1 - k,
-            0,
-            false,
-          );
-          const k2 = (k + 0.5) % 1;
-          const s2 = 0.22 + 0.32 * k2;
-          d.mesh(
-            a.ripple,
-            a.mark,
-            wx - o,
-            top + 0.005,
-            wz + o,
-            s2,
-            1,
-            s2,
-            0,
-            sign,
-            1 - k2,
-            0,
-            false,
-          );
-          if (!occupied) {
-            const kd = (fall + i * 0.37 + 0.2) % 1;
-            d.mesh(
-              a.drops,
-              a.mark,
-              wx,
-              this.topAt(x, y) + 0.75 - kd * 0.5,
-              wz,
-              0.8,
-              0.8,
-              0.8,
-              YAW,
-              C.drops,
-              1 - kd * 0.7,
-              0,
-              false,
-            );
-          }
-        } else if (kind === 'frost') {
-          // intro9: a pale rim makes each tile a pane of ice, and the flake says frost.
-          this.flat(d, 'frame', x, y, C.frostRim, 0, 0.8, 0.003);
-          if (!occupied) this.flat(d, 'flake', x, y, sign, 0, 0.62, 0.008, YAW);
-        } else if (dir) {
-          // Two soft streaks either side of the tile's middle and an arrow down it, sliding with
-          // the wind (board13: held still, centred).
-          for (let s = 0; s < 3; s++) {
-            const ph = 0.5;
-            const along = ph * 0.56 - 0.28;
-            const fade = Math.sin(ph * Math.PI);
-            const off = (s - 1) * 0.25;
-            const px = wx + dx * along - dy * off;
-            const pz = wz + dy * along + dx * off;
-            if (s === 1) {
-              if (occupied) continue;
-              d.mesh(
-                a.arrow,
-                a.mark,
-                px,
-                top + 0.006,
-                pz,
-                0.38,
-                1,
-                0.42,
-                rot,
-                sign,
-                fade,
-                0,
-                false,
-              );
-            } else {
-              d.mesh(a.quad, a.mark, px, top + 0.005, pz, 0.4, 1, 0.045, rot, sign, fade, 0, false);
-            }
-          }
+        // calm15 (panel: "puddle outlines, ring decals and wet dashes sit at the same weight as
+        // gameplay"): weather is a flat tint and, at most, one quiet sign. Rain is the wash
+        // alone (no rim, ripples or drops); frost a pale wash and a dim flake; a gust one arrow
+        // down the tile (the side streaks read as dashes).
+        if (kind === 'frost') {
+          if (!occupied) this.flat(d, 'flake', x, y, sign, 0, 0.5, 0.008, YAW);
+        } else if (dir && !occupied) {
+          d.mesh(a.arrow, a.mark, wx, top + 0.006, wz, 0.34, 1, 0.38, rot, sign, 1, 0, false);
         }
         d.dim = keep;
       }
     }
   }
 
-  // ── Spawn marks: where a Drowned will surface (hidden ones never shown). A ground stain and
-  //    chevrons rising out of it, standing up to face the camera: no ring, so it never reads as
-  //    an attack (critic2 C5; the tutorial calls attacks "orange rings" and spawns "orange
-  //    ground marks"). The shape carries it under red-green loss too (a11y R1).
+  // ── Spawn marks: where a Drowned will surface (hidden ones never shown).
+  //    marks15 (casual panel #1: "the glowing orange squares are the loudest thing on screen and
+  //    nothing explains them"): a calm violet ripple on the ground, two still rings and three
+  //    still bubbles, in the Drowned's own colour family (units14). No signal red (red is "you get
+  //    hit now"), no glow, no pulse. The floor label (collectBadges) names it.
   private spawns(d: Drawer, time: number): void {
     void time;
     const s = this.model.spawns;
@@ -920,46 +865,26 @@ export class Overlays {
     for (let i = 0; i < s.length; i++) {
       const m = s[i]!;
       if (m.hidden) continue;
-      this.flat(d, 'quad', m.x, m.y, C.spawnFill, GLOW.signalFill * 0.4, 0.62, 0, YAW);
-      this.flat(d, 'frame', m.x, m.y, C.sigFlat, SIG * GLOW.signalFill, 0.62, 0.004, YAW);
+      this.flat(d, 'ring', m.x, m.y, C.spawnRing, 0, 1.15, 0.004);
+      this.flat(d, 'ring', m.x, m.y, C.spawnRing, 0, 0.62, 0.006);
       const wx = this.space.wx(m.x);
       const wz = this.space.wz(m.y);
-      const top = this.topAt(m.x, m.y);
-      for (let k = 0; k < 3; k++) {
-        // board13 (research "one thing pulses at a time"): a still stack of three chevrons,
-        // rising in size order; the one thing that moves on the board is the selection.
-        const ph = k / 3;
-        const y = top + 0.14 + ph * 0.36;
-        const fade = Math.min(1, ph * 4) * (1 - ph * 0.75);
-        const sc = 0.9 - ph * 0.25;
+      const top = this.markTop(m.x, m.y) + ABOVE;
+      for (let k = 0; k < SPAWN_BUBBLES.length; k += 3) {
+        const r = SPAWN_BUBBLES[k + 2]!;
         d.mesh(
-          a.chevronEdge,
+          a.ball,
           a.mark,
-          wx - 0.02,
-          y,
-          wz - 0.02,
-          sc,
-          sc,
-          sc,
-          YAW,
-          C.edge,
-          fade,
+          wx + SPAWN_BUBBLES[k]!,
+          top + r * 0.5,
+          wz + SPAWN_BUBBLES[k + 1]!,
+          r,
+          r * 0.7,
+          r,
           0,
-          false,
-        );
-        d.mesh(
-          a.chevron,
-          a.mark,
-          wx,
-          y,
-          wz,
-          sc,
-          sc,
-          sc,
-          YAW,
-          C.signal,
-          fade,
-          GLOW.signal * fade,
+          C.spawnBubble,
+          1,
+          0,
           false,
         );
       }
@@ -1024,7 +949,13 @@ export class Overlays {
       const stop =
         weather ?? (this.lastPreview && this.pvFrozen.has(u.id) ? 'frozen' : undefined) ?? pvStop;
       d.dim = (this.lastPreview && this.dead.has(u.id)) || stop ? Overlays.VANISH_DIM : 1;
+      // marks15 (casual panel #2: "attacks down-right" means nothing on a diamond board): while
+      // one Drowned is inspected, only its telegraph keeps full strength, so the card's "the tile
+      // it points at" is the one lit tile. Counting (plates, badges) is unchanged.
       this.sinkGone = d.dim < 1;
+      const f = this.focus;
+      if (f !== null && f !== u.id && this.model.byId.get(f)?.side === 'drowned')
+        d.dim *= FOCUS_DIM;
       this.sinkStop = stop === 'frozen' ? 1 : stop ? 2 : 0;
       this.sinkPv = !weather && pvStop !== undefined;
       const it = u.intent as { damage?: number };
@@ -1046,6 +977,7 @@ export class Overlays {
     const out = this.badgesOut;
     out.length = 0;
     this.threatUnits.clear();
+    this.threatDmg.clear();
     const m = this.model;
     for (let y = 0; y < m.h; y++) {
       for (let x = 0; x < m.w; x++) {
@@ -1055,14 +987,11 @@ export class Overlays {
           const st = this.threatStop[i];
           if (st) {
             const stopped = st === 1 ? 'frozen' : 'gone';
-            const v = m.unitAt(x, y);
             if (m.tile(x, y)?.kind === 'house') {
-              out.push({ kind: 'threat', x, y, n: 0, lift: 1.0, house: true, stopped });
-            } else if (v && !v.gone) {
-              // preview13: a crossed-out hit on a unit sits where its live diamond would.
-              const k = 0.36 * v.size;
-              out.push({ kind: 'threat', x, y, n: 0, lift: 0.05, ox: k, oz: -k, stopped });
+              out.push({ kind: 'threat', x, y, n: 0, lift: HOUSE_BADGE, house: true, stopped });
             }
+            // marks15: a cancelled hit on a unit needs no badge either: its tile's dim ghost
+            // ring and the unit's plain plate (no threatened pips) say it won't land.
             // board13: an empty tile's cancelled hit needs no badge; its hatch goes with it.
           }
           continue;
@@ -1070,27 +999,16 @@ export class Overlays {
         if (m.tile(x, y)?.kind === 'house') {
           // board13 (audit #12): a house hit wears a house badge, its number the hearts it
           // costs, never a damage diamond that reads like a unit's.
-          out.push({ kind: 'threat', x, y, n, lift: 1.0, house: true });
+          out.push({ kind: 'threat', x, y, n, lift: HOUSE_BADGE, house: true });
           continue;
         }
-        // On a unit, the diamond steps off to the tile's right corner (critic-casual #3: a
-        // beetle was buried under its plate and a diamond), so the unit and the number both read.
+        // marks15 (casual panel #2: the red numbered diamonds on heroes read as nothing, or as
+        // turn order): a threatened unit wears no badge. Its own HP plate shows the pips the hit
+        // will take, hollow and red-rimmed, or a skull when it is lethal (health.ts). One mark.
         const v = m.unitAt(x, y);
         if (v && !v.gone) {
           this.threatUnits.add(v.id);
-          // Polish5: a boss's tiles carry no diamond each: its plate shows the loss, and a ring
-          // of numbers round it hid the boss itself.
-          if (v.size >= 2 && (Math.round(v.x) !== x || Math.round(v.y) !== y)) continue;
-          const k = 0.36 * v.size;
-          out.push({
-            kind: 'threat',
-            x,
-            y,
-            n,
-            lift: 0.05,
-            ox: k + (v.size - 1) / 2,
-            oz: -k + (v.size - 1) / 2,
-          });
+          this.threatDmg.set(v.id, (this.threatDmg.get(v.id) ?? 0) + n);
         }
         // board13 (audit #2/#12, Into the Breach): an empty tile's hit is read from its hatch
         // and the attacker's arrow alone; numbers go only where something takes the damage (a
@@ -1118,9 +1036,17 @@ export class Overlays {
     // Spawn marks say what they are (critic-casual #1): "Next turn" painted on the marked tile's
     // floor (refine3 #5), and only while it is empty: a unit standing there keeps the mark, but
     // no words over it (critic2: a NEXT TURN pill sat on a hero).
+    // marks15: named once per battle ("Drowned rise next turn" on the first set of spawn
+    // marks); after that the violet ripple alone says it, one mark per thing.
     if (!this.previewWins) {
       const sp = m.spawns;
+      let key = 0;
       for (let k = 0; k < sp.length; k++) {
+        const mk = sp[k]!;
+        if (!mk.hidden) key += (mk.x * 97 + mk.y + 1) * (k + 1);
+      }
+      if (key !== 0 && this.spawnNamed === 0) this.spawnNamed = key;
+      for (let k = 0; key === this.spawnNamed && k < sp.length; k++) {
         const mk = sp[k]!;
         if (mk.hidden) continue;
         const on = m.unitAt(mk.x, mk.y);
@@ -1129,7 +1055,7 @@ export class Overlays {
           kind: 'spawn',
           x: mk.x,
           y: mk.y,
-          text: 'Drowned|next turn',
+          text: SPAWN_LABEL,
           lift: 0.02,
         });
       }
@@ -1150,6 +1076,25 @@ export class Overlays {
           x: d.x,
           y: d.y,
           text: downWord(d),
+          lift: 0,
+          // marks15 (ITB panel #3: "DOWN!" sat beside Wren but meant Hesper): pinned at the
+          // doomed hero's own feet like the preview's chip, never stepped aside onto a neighbour.
+          ox: CHIP_AT,
+          oz: CHIP_AT,
+          below: true,
+          pin: true,
+        });
+      }
+      // truth15 (ITB critic: "Frost froze Wren without warning"): a hero the weather will freeze
+      // wears the snowflake chip the Drowned wear, "❄ freezes", like any blow the turn brings.
+      for (const c of this.diff.chilled()) {
+        out.push({
+          kind: 'threat',
+          stopped: 'frozen',
+          text: 'freezes',
+          n: 0,
+          x: c.x,
+          y: c.y,
           lift: 0,
           ox: 0.46,
           oz: 0.46,
@@ -1439,8 +1384,33 @@ export class Overlays {
         // The chain leaves the anchor on the model's side facing the lane (units2 ask 2).
         const c = this.chainAt;
         this.chainSpan(d, c[0]!, c[1]!, c[2]!, p.bx, p.by);
-      } else this.arrow(d, p.ax, p.ay, p.bx, p.by, C.sigFlat, SIG * GLOW.signal, 0.5);
+      } else this.attackLine(d, u, it, p);
     }
+  }
+
+  /**
+   * marks15 (ITB telegraph; visual panel #5 "you can't tell which Drowned is about to hit what"):
+   * one line per attacker, from its feet to the tile it hits, drawn over the models with a dark
+   * edge so a crab standing in front of its own arrow no longer hides it. A straight line runs
+   * the length of the lane. Same red as the target tile it points at.
+   */
+  private attackLine(d: Drawer, u: UnitView, it: Intent, p: Pointer): void {
+    let bx = p.bx;
+    let by = p.by;
+    if (it.kind === 'line') {
+      // To the lane's last tile on the board: the line covers every tile it hits.
+      const dx = p.bx - p.ax;
+      const dy = p.by - p.ay;
+      for (let k = 1; k < it.length; k++) {
+        if (!this.model.tile(bx + dx, by + dy)) break;
+        bx += dx;
+        by += dy;
+      }
+    }
+    // From the attacker's tile edge (a boss's footprint edge) so the mark never sits on its face:
+    // next door this is one bold chevron across the shared edge, ITB style; further, a shaft too.
+    const from = u.size >= 2 ? 0.55 : 0.48;
+    this.thickArrow(d, p.ax, p.ay, bx, by, C.threatLine, 0.9, from, 0.2);
   }
 
   /** The Anchor's chain point toward lane pointer `p`, into `chainAt`. */
@@ -2001,6 +1971,8 @@ export class Overlays {
         ox: CHIP_AT,
         oz: CHIP_AT,
         below: true,
+        // marks15 (ITB panel #3: "skips" hovered between units): pinned at its own feet.
+        pin: true,
       });
     }
     // hurl12 (critic11 P1: DOWN!/FALLS! floated off their wrights): pinned at the hero's feet
