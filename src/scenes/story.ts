@@ -12,6 +12,7 @@ import { kickerFor, loadStory, sceneAfterBattle, sceneBeforeBattle } from '../co
 import type { SwCtx } from '../game/engine';
 import { linearRgb, PALETTE } from '../game/palette';
 import type { GameState } from '../rules/types';
+import { backdropFor } from '../ui/backdrops';
 import {
   markStorySeen,
   openStoryStore,
@@ -56,6 +57,7 @@ export function createStoryScene(
         host: ctx.ui.layers.panels,
         scene,
         kicker: kickerFor(story, opts.id, opts.state),
+        backdrop: backdropFor(opts.id),
         onDone: end,
       });
     },

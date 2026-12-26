@@ -871,7 +871,9 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
     const q = `${p}.units[${i}]`;
     const o = c.obj(e, q);
     if (!o) return;
-    c.keys(o, q, ['def', 'x', 'y']);
+    c.keys(o, q, ['def', 'x', 'y'], ['practice']);
+    if (o.practice !== undefined && o.practice !== true)
+      c.fail(`${q}.practice`, 'is true or absent (R-10.1c)');
     const def = units[o.def as string] as Obj | undefined;
     if (!def) {
       c.fail(`${q}.def`, `"${String(o.def)}" is not a unit`);

@@ -2,6 +2,7 @@
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadStory } from '../content/story';
+import { BACKDROPS, backdropFor } from './backdrops';
 import {
   markStorySeen,
   OPEN_GUARD_MS,
@@ -121,5 +122,41 @@ describe('story card', () => {
     expect(a!.querySelector<SVGElement>('svg')!.dataset.face).toBe('narrator');
     expect(b!.querySelector('.sw-story__name')!.textContent).toBe('The Choir');
     expect(b!.querySelector<SVGElement>('svg')!.dataset.mood).toBe('worried');
+  });
+
+  it('story17: a stage up top shows the place and the speaker as a big bust, keeping their side', () => {
+    let done = 0;
+    const c = showStoryCard({
+      doc: document,
+      host: document.body,
+      scene: loadStory().scenes['join:osric']!,
+      kicker: 'K',
+      backdrop: 'cliffs',
+      onDone: () => done++,
+    });
+    const stage = document.querySelector<HTMLElement>('[data-testid="story-stage"]')!;
+    expect(stage.querySelector<SVGElement>('.sw-backdrop')!.dataset.backdrop).toBe('cliffs');
+    expect(stage.querySelector('.sw-story__title')).not.toBeNull();
+    const bust = () => stage.querySelector<HTMLElement>('[data-testid="story-bust"]')!;
+    const seen: [string, string][] = [];
+    const n = loadStory().scenes['join:osric']!.lines.length;
+    for (let i = 0; i < n; i++) {
+      const svg = bust().querySelector<SVGElement>('svg')!;
+      expect(svg.dataset.bust).toBe('');
+      seen.push([svg.dataset.face!, bust().dataset.side!]);
+      if (i < n - 1) c.next();
+    }
+    expect(seen[0]).toEqual(['osric', 'left']);
+    expect(seen[1]).toEqual(['wren', 'right']);
+    expect(seen[2]).toEqual(['osric', 'left']);
+    c.skip();
+    expect(done).toBe(1);
+  });
+
+  it('story17: every scene is set somewhere', () => {
+    for (const id of Object.keys(loadStory().scenes)) expect(BACKDROPS).toContain(backdropFor(id));
+    expect(backdropFor('boss:reedwater')).toBe('mill');
+    expect(backdropFor('meet:rime-fens')).toBe('fens');
+    expect(backdropFor('ending')).toBe('dawn');
   });
 });
