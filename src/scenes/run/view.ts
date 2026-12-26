@@ -199,7 +199,7 @@ export function winWhy(result: BattleResult | null, boss: boolean): string {
     case 'shoreCleared':
       return 'Shore cleared';
     case 'survived':
-      return 'Held to the last turn';
+      return 'Lasted every turn';
     case 'bossDefeated':
       return 'Boss beaten';
     case 'engineBroken':

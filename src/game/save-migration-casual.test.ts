@@ -8,12 +8,12 @@ const content = loadContent();
 const rules = createRules(content);
 
 /** A pre-D-032 run: 7-mark glass and two battles plus the boss in each of the first regions. */
-function oldRun(battleIndex: number, glass: number): GameState {
+function oldRun(battleIndex: number, glass: number, region = 'gale-cliffs'): GameState {
   const g = rules.newRun({ seed: 'old', mode: 'standard', date: null });
   const run = g.run!;
   run.glass = glass;
   run.glassMax = 7;
-  run.region = 'reedwater';
+  run.region = region as never;
   run.battleIndex = battleIndex;
   run.stage = 'reward';
   for (const id of Object.keys(run.regionMaps)) {
@@ -33,19 +33,43 @@ describe('casual save migration (D-032)', () => {
   });
 
   it('cuts each region to one battle and its boss, keeping the battle at hand', () => {
-    const boss = content.regions.reedwater!.bossMap;
+    const boss = content.regions['gale-cliffs']!.bossMap;
     // Won the first of three: the boss is next.
     let g = migrateCasualState(content, rules, oldRun(0, 7))!;
-    expect(g.run!.regionMaps.reedwater).toEqual(['m1', boss]);
+    expect(g.run!.regionMaps['gale-cliffs']).toEqual(['m1', boss]);
     expect(g.run!.battleIndex).toBe(0);
     // On the second: it becomes the region's one battle, and the boss still follows.
     g = migrateCasualState(content, rules, oldRun(1, 7))!;
-    expect(g.run!.regionMaps.reedwater).toEqual(['m2', boss]);
+    expect(g.run!.regionMaps['gale-cliffs']).toEqual(['m2', boss]);
     expect(g.run!.battleIndex).toBe(0);
     // At the boss: still the boss.
     g = migrateCasualState(content, rules, oldRun(2, 7))!;
-    expect(g.run!.regionMaps.reedwater).toEqual(['m1', boss]);
+    expect(g.run!.regionMaps['gale-cliffs']).toEqual(['m1', boss]);
     expect(g.run!.battleIndex).toBe(1);
+  });
+
+  it('grows the Reedwater to its three lesson battles before the boss (flow15)', () => {
+    const def = content.regions.reedwater!;
+    const boss = def.bossMap;
+    // A run saved with one Reedwater battle and the boss, that battle just won.
+    const one = (battleIndex: number) => {
+      const g = rules.newRun({ seed: 'short', mode: 'standard', date: null });
+      g.run!.region = 'reedwater';
+      g.run!.battleIndex = battleIndex;
+      g.run!.stage = 'reward';
+      g.run!.regionMaps.reedwater = ['millrace', boss];
+      return g;
+    };
+    let g = migrateCasualState(content, rules, one(0))!;
+    const list = g.run!.regionMaps.reedwater!;
+    expect(list).toHaveLength(def.battles + 1);
+    expect(list[0]).toBe('millrace');
+    expect(list.at(-1)).toBe(boss);
+    expect(new Set(list).size).toBe(list.length);
+    expect(g.run!.battleIndex).toBe(0);
+    // Standing on the boss: still the boss.
+    g = migrateCasualState(content, rules, one(1))!;
+    expect(g.run!.regionMaps.reedwater![g.run!.battleIndex]).toBe(boss);
   });
 
   it('leaves a new run alone', () => {

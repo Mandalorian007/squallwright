@@ -94,14 +94,14 @@ describe('the Hint words (critic5)', () => {
 
   it('names an unused hero when it says End turn (#10)', () => {
     const f = describeHint(state, { ...none, kind: 'helpless', risk: 1, idle: ['osric'] });
-    expect(f?.text).toBe(
-      'Nothing can stop that hit this turn. Osric has nothing useful to do this turn, so tap End turn.',
-    );
+    expect(f?.text).toBe('Nothing stops that hit. Osric is idle: tap End turn.');
     const g = describeHint(state, { ...none, kind: 'safe', risk: 0, idle: [] });
     expect(g?.text).toBe('Every house is safe. Tap End turn.');
   });
 
-  it('an armed step says Tap Confirm, not Tap the glow (#9)', () => {
+  // flow15: the Hint teaches, never plays: stage 1 names the hero, stage 2 the step, and
+  // neither arms it (the player taps the target and Confirm).
+  it('rings the hero first, then shows the step, and never arms it (flow15)', () => {
     const a = state.battle!;
     const w = a.units.find((u) => u.side === 'wright')!;
     const f = describeHint(state, {
@@ -110,8 +110,17 @@ describe('the Hint words (critic5)', () => {
       risk: 0,
       action: { type: 'move', unit: w.id, x: w.x, y: w.y },
     });
-    expect(f?.text).toMatch(/Tap Confirm\./);
-    expect(f?.text).not.toMatch(/glow/);
+    expect(f?.text).toBe(`Move ${w.id.charAt(0).toUpperCase()}${w.id.slice(1)} to the arrow.`);
+    expect(f?.select?.armed).toBeNull();
+    const one = describeHint(
+      state,
+      { ...none, kind: 'step', risk: 0, action: { type: 'move', unit: w.id, x: w.x, y: w.y } },
+      true,
+      1,
+    );
+    expect(one?.text).toMatch(/^Try \w+\. Tap Hint again to see where\.$/);
+    expect(one?.tiles).toEqual([]);
+    expect(one?.select).toMatchObject({ unit: w.id, ability: null, armed: null });
   });
 });
 
@@ -131,7 +140,7 @@ describe('hint9: the Hint never calls a turn safe over a hero the forecast takes
       idle: [],
       doomed: [{ unit: 'wren', falls: true }],
     });
-    expect(f?.text).toBe('Wren will fall! Tap Undo or Restart turn to try another way.');
+    expect(f?.text).toBe('Wren will fall! Tap Undo.');
     expect(f?.text).not.toContain('safe');
     expect(f?.text).not.toContain('End turn');
     expect(f?.doomed).toBe(true);

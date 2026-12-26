@@ -22,6 +22,7 @@ interface Probe {
   dispatch(a: Action): void;
   skip(): void;
   selection(): { armed: Action | null };
+  hinted(): Action | null;
   screenOf(x: number, y: number): { x: number; y: number };
 }
 type Win = { __sw: { battle: Probe | null } };
@@ -148,11 +149,12 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
       // kit11: the Hint can spend all three heroes; with nothing left to do its button stands down.
       const hint = page.locator('.sw-ctl__hint');
       if (!(await hint.isVisible()) || !(await hint.isEnabled())) break;
+      // flow15: the Hint teaches (hero, then where) and never arms: read what it points at.
       await hint.tap();
       await frames(page);
-      const armed = await page.evaluate(
-        () => (window as unknown as Win).__sw.battle!.selection().armed,
-      );
+      await hint.tap();
+      await frames(page);
+      const armed = await page.evaluate(() => (window as unknown as Win).__sw.battle!.hinted());
       if (!armed) break;
       await act(page, armed);
       await closeIntro(page);

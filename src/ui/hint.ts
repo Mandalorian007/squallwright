@@ -66,7 +66,7 @@ export function doomWords(doomed: readonly { unit: string; falls: boolean }[]): 
 }
 
 /** hint9: where a doomed hero's warning points instead of End turn. */
-export const DOOM_UNDO = 'Tap Undo or Restart turn to try another way.';
+export const DOOM_UNDO = 'Tap Undo.';
 
 /** A help line that warns of a hero lost (hint9): the readout shows it in threat red. */
 export const isDoomLine = (text: string | null | undefined): boolean =>
@@ -154,11 +154,6 @@ function targetWords(state: GameState, a: Extract<Action, { type: 'ability' }>):
   return foe ? `${place} by ${nameOf(foe)}` : place;
 }
 
-/** "Bolt on the beetle": the step in the words the ability chips use. */
-function abilityWords(state: GameState, a: Extract<Action, { type: 'ability' }>): string {
-  return `${ABILITY[a.ability] ?? a.ability} on ${targetWords(state, a)}`;
-}
-
 /** "Bolt zaps in a straight line": the ability's one name with its verb, for the aim line. */
 export function abilityVerb(ability: string): string {
   return VERB[ability] ?? 'use';
@@ -238,63 +233,66 @@ export function costWords(plan: Pick<HintPlan, 'cost'>): string {
  * nothing to show (not the player's turn). It never goes quiet while a house is threatened: a
  * step names the wright, the tile or target and what it saves; with no step it says why.
  */
-/** A touch screen (a coarse main pointer): the copy says "Tap". */
-function touchScreen(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-}
 
 export function describeHint(
   state: GameState,
   plan: HintPlan | null,
+  /** Kept for the call sites: the Hint never arms or confirms now (flow15). */
+  _confirm = true,
   /**
-   * critic5 #9: a touch player sees a Confirm button for the armed step; a mouse taps the tile.
-   * The tap goes before the gains, so a clipped readout still says what to do.
+   * flow15 (panel: hint-confirm-confirm won every battle): the Hint teaches, it never plays.
+   * Stage 1 rings the hero to use ("Try Wren."); stage 2 shows where and on what. Neither arms
+   * the action: the player still taps the target and Confirm.
    */
-  confirm = true,
+  stage: 1 | 2 = 2,
 ): HintFocus | null {
   if (state.battle?.phase !== 'player' || !plan) return null;
-  // hud13 (audit #13): a phone never reads "Click", even when its last pointer looked like a
-  // mouse (a touch's hover): a coarse pointer always taps.
-  const go = confirm ? ' Tap Confirm.' : ` ${touchScreen() ? 'Tap' : 'Click'} the marked tile.`;
   const a = plan.action;
   if (plan.kind !== 'step' || !a || (a.type !== 'move' && a.type !== 'ability')) {
     // hint9 (critic8 P0): never "Every house is safe. Tap End turn." over a hero the weather or
-    // the Drowned will take: say who, and point back at Undo / Restart turn, not End turn.
+    // the Drowned will take: say who, and point back at Undo, not End turn.
     const doom = doomWords(plan.doomed ?? []);
     if (doom) {
       const text = `${doom} ${DOOM_UNDO}`;
       return { text, unit: null, tiles: [], select: null, kind: plan.kind, doomed: true };
     }
-    // The Hint offers any hit that costs at most 1 health first, so say why no hero acts (critic4 #21).
-    // critic5 #10: name the heroes still standing by, so ending with them unused reads as a choice.
+    // critic5 #10: a hero still standing by has nothing useful, so ending with them is a choice.
     const idle = (plan.idle ?? []).map(wrightName);
     const names = idle.length > 1 ? `${idle.slice(0, -1).join(', ')} and ${idle.at(-1)}` : idle[0];
-    const why = names
-      ? ` ${names} ${idle.length > 1 ? 'have' : 'has'} nothing useful to do this turn, so tap End turn.`
-      : ' Tap End turn.';
-    const text =
+    const head =
       plan.kind === 'helpless'
-        ? `Nothing can stop ${plan.risk === 1 ? 'that hit' : 'those hits'} this turn.${why}`
-        : `Every house is safe.${why}`;
+        ? `Nothing stops ${plan.risk === 1 ? 'that hit' : 'those hits'}.`
+        : 'Every house is safe.';
+    const named = names
+      ? `${head} ${names} ${idle.length > 1 ? 'are' : 'is'} idle: tap End turn.`
+      : '';
+    const text = named && wordCount(named) <= 10 ? named : `${head} Tap End turn.`;
     return { text, unit: null, tiles: [], select: null, kind: plan.kind };
   }
   const who = wrightName(a.unit);
+  if (stage === 1) {
+    return {
+      text: `Try ${who}. Tap Hint again to see where.`,
+      unit: a.unit,
+      tiles: [],
+      select: { unit: a.unit, ability: null, armed: null },
+      kind: 'step',
+    };
+  }
   if (a.type === 'move' && plan.approach) {
     return {
-      text: `Hint: nothing is in reach yet. Move ${who} to the arrow to close in.${go}`,
+      text: `Move ${who} to the arrow to close in.`,
       unit: a.unit,
       tiles: [{ x: a.x, y: a.y }],
-      select: { unit: a.unit, ability: null, armed: a },
+      select: { unit: a.unit, ability: null, armed: null },
       kind: 'step',
     };
   }
   if (a.type === 'move') {
     const then = plan.follow?.type === 'ability' ? plan.follow : null;
-    const next = then
-      ? `, then use ${ABILITY[then.ability] ?? then.ability} on ${targetWords(movedState(state, a), then)}`
-      : '';
+    const next = then ? `, then ${ABILITY[then.ability] ?? then.ability}` : '';
     return {
-      text: `Hint: move ${who} to the arrow${next}.${go}${gains(plan)}${costWords(plan)}`,
+      text: short(`Move ${who} to the arrow${next}.`, gains(plan)),
       unit: a.unit,
       tiles: then
         ? [
@@ -302,30 +300,27 @@ export function describeHint(
             { x: then.x, y: then.y },
           ]
         : [{ x: a.x, y: a.y }],
-      select: { unit: a.unit, ability: null, armed: a },
+      select: { unit: a.unit, ability: null, armed: null },
       kind: 'step',
     };
   }
   return {
-    text: `${plan.part === 2 ? 'Step 2' : 'Hint'}: ${who}'s ${abilityWords(state, a)}.${go}${gains(plan)}${costWords(plan)}`,
+    text: short(`${ABILITY[a.ability] ?? a.ability} ${targetWords(state, a)}.`, gains(plan)),
     unit: a.unit,
     tiles: [{ x: a.x, y: a.y }],
-    select: { unit: a.unit, ability: a.ability, armed: a },
+    select: { unit: a.unit, ability: a.ability, armed: null },
     kind: 'step',
   };
 }
 
-/** The state with `move`'s wright stood on its end tile, for naming what it then aims at. */
-function movedState(state: GameState, move: Extract<Action, { type: 'move' }>): GameState {
-  const b = state.battle;
-  if (!b) return state;
-  return {
-    ...state,
-    battle: {
-      ...b,
-      units: b.units.map((u) => (u.id === move.unit ? { ...u, x: move.x, y: move.y } : u)),
-    },
-  };
+/** The words in a line. */
+export const wordCount = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length;
+
+/** flow15: the hint's line and its first gain, kept to 10 words (the gain goes first if not). */
+function short(line: string, gain: string): string {
+  const first = gain.trim().split(/(?<=[.!])\s+/)[0] ?? '';
+  const both = first ? `${line} ${first}` : line;
+  return wordCount(both) <= 10 ? both : line;
 }
 
 /** The selector the skin lane gives the Hint button. */

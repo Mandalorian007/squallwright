@@ -62,6 +62,18 @@ export function migrateCasualState(
     const def = c.regions[id];
     if (!def || !Array.isArray(list)) continue;
     const want = def.battles + 1;
+    if (list.length < want && list.length > 0) {
+      // flow15: a region that grew (the Reedwater: 1 battle → 3) gets unused pool maps before
+      // its boss. A run standing on the boss stays on the boss (it skips the new ones).
+      const boss = list[list.length - 1]!;
+      const pool = (def.mapPool ?? []).filter((m) => !list.includes(m) && m !== boss);
+      const add = pool.slice(0, want - list.length);
+      if (add.length === 0) continue;
+      maps[id] = [...list.slice(0, -1), ...add, boss];
+      if (run.region === id && run.battleIndex >= list.length - 1) run.battleIndex += add.length;
+      changed = true;
+      continue;
+    }
     if (list.length <= want) continue;
     const boss = list[list.length - 1]!;
     const bossAt = list.length - 1;

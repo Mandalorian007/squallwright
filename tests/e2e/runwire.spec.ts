@@ -95,16 +95,16 @@ test.describe('a real run (844×390)', () => {
     await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
     expect((await battleState(page))?.battle?.mapId).toBe('millrace');
 
-    // D-032: a region is one battle and its boss.
-    for (let i = 0; i < 2; i++) {
+    // D-032: a region is one battle and its boss; flow15: the Reedwater teaches over three.
+    for (let i = 0; i < 4; i++) {
       const end = await botBattle(page);
       expect(end.battle?.phase).toBe('won');
       expect(end.run?.battleIndex).toBe(i);
       const s = (await runState(page))!;
       expect(s.run?.stage).toBe('reward');
       await expect(tid(page, 'run-reward')).toBeVisible();
-      await expect(tid(page, 'run-strip')).toContainText(`battle ${i + 1} of 2`);
-      if (i < 1) {
+      await expect(tid(page, 'run-strip')).toContainText(`battle ${i + 1} of 4`);
+      if (i < 3) {
         if (i === 0) await shot(page, 'runwire/run-844x390-reward');
         await tid(page, 'run-continue').click();
         await expect(screen(page, 'battle')).toBeAttached();
@@ -174,7 +174,7 @@ for (const vp of VIEWPORTS) {
       // Reload: the title offers the run, and Continue opens the reward, not a battle.
       await boot(page, DEV_URL);
       const cont = page.getByTestId('continue');
-      await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of 2/);
+      await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of 4/);
       await cont.click();
       await expect(screen(page, 'run')).toBeAttached();
       await expect(tid(page, 'run-reward')).toBeVisible();
@@ -191,7 +191,7 @@ for (const vp of VIEWPORTS) {
       await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
       expect((await battleState(page))?.run?.battleIndex).toBe(1);
       await boot(page, DEV_URL);
-      await expect(page.getByTestId('continue')).toHaveText(/battle 2 of 2/);
+      await expect(page.getByTestId('continue')).toHaveText(/battle 2 of 4/);
 
       // A run that ended (saved on its last screen): Continue shows the end, then the slot is
       // empty.

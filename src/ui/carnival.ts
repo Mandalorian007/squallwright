@@ -152,14 +152,17 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-face__hat { fill: var(--sc-hat); stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
 .sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
 .sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
-.sw-wcard__hpnum { position: absolute; right: -6px; bottom: -4px; min-width: 22px; height: 22px; padding: 0 4px;
-  border-radius: 11px; background: var(--sc-heal); color: var(--sc-line); border: 2px solid var(--sc-line);
-  font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 18px; text-align: center; }
+.sw-wcard__hpnum { position: absolute; right: -4px; bottom: -4px; display: flex; align-items: center; gap: 0;
+  height: 22px; padding: 0 4px 0 3px; border-radius: 11px; background: var(--sc-panel); color: var(--sc-text);
+  border: 2px solid var(--sc-line); font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 18px; }
+/* flow15: the heart says what the number is (health). */
+.sw-wcard__heart { color: var(--sc-threat); font-size: 13px; line-height: 1; }
 .sw-wcard__tick { display: none; position: absolute; left: -4px; top: -4px; width: 22px; height: 22px;
   color: var(--sc-text); background: var(--sc-heal); border-radius: 50%; border: 2px solid var(--sc-line); padding: 2px; }
 .sw-wcard[data-state="done"] .sw-wcard__tick, .sw-wcard[data-state="moved"] .sw-wcard__tick { display: block; }
 .sw-wcard[data-state="moved"] .sw-wcard__tick { background: var(--sc-gold); }
 .sw-wcard[data-state="down"] .sw-wcard__hpnum { background: var(--sc-threat); color: var(--sc-text); }
+.sw-wcard[data-state="down"] .sw-wcard__heart { color: var(--sc-text); }
 
 /* ---- Ability chips: icon + number ---- */
 .sw-abtn__ico { color: var(--sc-gold); }
@@ -350,6 +353,13 @@ ${PP} .sw-alm__band { font-size: 15px; line-height: 1.1; white-space: nowrap; ov
   max-width: 100%; }
 ${PP} .sw-alm__name { line-height: 1; }
 ${PP} .sw-alm__short { display: none; }
+/* flow15: next turn's weather, a small glass chip over the board's top-left sky (portrait). */
+.sw-alm__soon { display: flex; gap: 5px; align-items: baseline; padding: 4px 10px; border-radius: 14px;
+  white-space: nowrap; pointer-events: none; line-height: 1.1; background: var(--sc-glass); border: 2px solid var(--sc-line); }
+.sw-alm__soon[hidden] { display: none; }
+.sw-alm__soon-label { font-size: 12px; font-weight: 700; color: var(--sc-soft); }
+.sw-alm__soon-label::after { content: ':'; }
+.sw-alm__soon-name { font-size: 14px; font-weight: 800; color: var(--sc-text); }
 ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
 /* A boss battle's "14 · Boss" widens the turn box: the weather chip gives up its icon so the band's
    two lines still fit (boss-turn e2e at 390 and 360 px). */

@@ -34,10 +34,11 @@ describe('title diorama', () => {
     expect(p.z).toBeCloseTo(STORM_LANDSCAPE.z);
   });
 
-  it('frames wider in portrait than landscape', () => {
+  it('keeps the whole coast in a portrait view (flow15: the houses were cut in half)', () => {
     const f = { span: 0, shift: 0, y: 0, maxH: 0 };
-    const portrait = framingFor(390 / 844, f).span;
-    const landscape = framingFor(844 / 390, f).span;
-    expect(portrait).toBeGreaterThan(landscape);
+    const p = framingFor(390 / 844, f);
+    // The island's ends overhang each side by under 4% of the screen, houses and heroes in view.
+    expect((p.span - 1) / 2 + Math.abs(p.shift) * p.span).toBeLessThan(0.1);
+    expect(framingFor(844 / 390, f).span).toBeLessThanOrEqual(1.15);
   });
 });

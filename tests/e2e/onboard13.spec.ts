@@ -39,7 +39,7 @@ test('first launch: one tap into battle 1, the red badges first, then Wren', asy
   await idle(page);
   // No card over battle 1: the line under the board teaches.
   await expect(page.getByTestId('intro-card')).toHaveCount(0);
-  await expect(help(page)).toHaveText(/^Red badges show where the Drowned bite next/);
+  await expect(help(page)).toHaveText(/^Red arrows show where the Drowned bite next/);
   await shot(page, 'onboard13/02-battle1-red-badges');
   // A tap on the line: the next cue names the hero to pick.
   await page.locator('.sw-read[data-help]').click();

@@ -475,14 +475,14 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     // D-032: no deploy. onboard13 (audit #15): the battle opens on the red-badge line, read before
     // the first action, with no intro card over it.
     expect((await state(page)).battle?.phase).toBe('player');
-    await expect(help(page)).toHaveText(/^Red badges show where the Drowned bite next/);
+    await expect(help(page)).toHaveText(/^Red arrows show where the Drowned bite next/);
     await expect(page.getByTestId('intro-card')).toHaveCount(0);
     await shot(page, 'integrate/tutorial-844x390-start');
     // Pick a hero (a tap on a hero also closes the note): the move cue follows.
     const wren = (await state(page)).battle!.units.find((u) => u.id === 'wren')!;
     await tapTile(page, wren.x, wren.y);
     // integrate12: the cue may name the marked Drowned too ("Wren: tap a lit tile to move, or …").
-    await expect(help(page)).toHaveText(/tap a lit tile to move/i);
+    await expect(help(page)).toHaveText(/tap a lit tile to move|Move: tap a lit tile/i);
     // taps2: one tap on a lit tile moves her, and the ability cue follows the move.
     const step = (await probe(page, (p) => p.legal())).find(
       (a) => a.type === 'move' && a.unit === 'wren',
@@ -496,7 +496,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     });
     // refine2 #2 (hint2): Wren can't move again, so her Bolt is picked for her, and its
     // straight-line aim line beats the tutorial's general ability cue.
-    await expect(help(page)).toHaveText(/Bolt zaps in a straight line/);
+    await expect(help(page)).toHaveText(/Bolt zaps 1-4 tiles in a line/);
     await shot(page, 'integrate/tutorial-844x390-after-move');
     // Aim, preview on the first tap of a target, cast on the second: the ability cue goes.
     const casts = (await probe(page, (p) => p.legal())).filter(
@@ -532,7 +532,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     await openBattle(page, 'seed=7&bot=1');
     await frames(page);
     await expect(page.locator('.sw-read__body')).not.toHaveText(
-      /Red badges show|Undo takes it back|or Hint if you're stuck/,
+      /Red arrows show|Undo reverses it|or Hint if stuck/,
     );
   });
 });

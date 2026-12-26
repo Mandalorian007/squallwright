@@ -47,9 +47,12 @@ test('the boss battle opens on one merged card, before any input', async ({ page
     const rules = createRules(loadContent());
     let s = rules.newRun({ seed: 'intro9', mode: 'standard', date: null });
     s = rules.applyAction(s, { type: 'chooseRegion', region: 'reedwater' }).state;
-    s.battle!.phase = 'won';
-    s.run!.stage = 'reward';
-    s = rules.applyAction(s, { type: 'continue' }).state;
+    // flow15: the Reedwater's three lesson battles come before its boss.
+    while (s.battle?.mapId !== 'mill-dam' && s.run?.stage !== 'chooseRegion') {
+      s.battle!.phase = 'won';
+      s.run!.stage = 'reward';
+      s = rules.applyAction(s, { type: 'continue' }).state;
+    }
     (window as unknown as Win).__sw.keep(s);
     return { map: s.battle?.mapId ?? null, stage: s.run?.stage };
   });

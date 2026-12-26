@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadStory } from '../content/story';
 import {
   markStorySeen,
+  OPEN_GUARD_MS,
   type StoryRecord,
   showStoryCard,
   storySeen,
@@ -35,6 +36,21 @@ describe('story card', () => {
     c.next();
     expect(done()).toBe(1);
     expect(document.querySelector('.sw-story')).toBeNull();
+  });
+
+  it('a tap landing as the card opens does not skip its first line (flow15)', () => {
+    let t = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    try {
+      const { c } = card('boss:reedwater');
+      c.el.click();
+      expect(c.shown).toBe(1);
+      t += OPEN_GUARD_MS + 1;
+      c.el.click();
+      expect(c.shown).toBe(2);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('Skip is always there and ends at once', () => {

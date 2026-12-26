@@ -37,10 +37,12 @@ export const aspectT = (a: number): number => smooth(0.65, 1.5, a);
 
 export function framingFor(a: number, out: Framing): Framing {
   const t = aspectT(a);
-  out.span = 1.7 + (1.15 - 1.7) * t;
-  out.shift = 0.18 + (0 - 0.18) * t;
-  out.y = 0.8 + (0.8 - 0.8) * t;
-  out.maxH = 0.42 + (0.58 - 0.42) * t;
+  // flow15 (panel: "art cropped"): portrait no longer crops the island's ends (was 1.7 wide,
+  // shifted right, which cut the houses in half); it fits the whole coast, low under the buttons.
+  out.span = 1.1 + (1.15 - 1.1) * t;
+  out.shift = 0.035 - 0.035 * t;
+  out.y = 0.78;
+  out.maxH = 0.46 + (0.58 - 0.46) * t;
   return out;
 }
 

@@ -422,7 +422,7 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
     case 'weather':
       return { title: 'Weather', note: 'The storm hits' };
     case 'drowned':
-      return { title: 'The Drowned move', note: 'Watch the red badges' };
+      return { title: 'The Drowned move', note: 'They strike what they marked' };
     case 'surface':
       return { title: 'More Drowned', note: 'New ones rise from the marks' };
     case 'deploy':
@@ -688,7 +688,7 @@ function chainWords(b: BattleState, u: Unit, dir: Dir, ev: readonly GameEvent[])
   }
   const fell = ev.some((e) => e.type === 'fall' && e.unit === caught.unit);
   const mired = ev.some((e) => e.type === 'mired' && e.unit === caught.unit);
-  const tail = fell ? `. ${cap(name)} falls` : mired ? `. ${cap(name)} is stuck in the water` : '';
+  const tail = fell ? `. ${cap(name)} falls` : mired ? `. ${cap(name)} jams` : '';
   const hit = hitParts(b, ev, null).filter((p) => !(fell && p.startsWith(name)));
   return `${what}${tail}${hit.length ? `. ${cap(hit.join(', '))}` : ''}.`;
 }
@@ -926,7 +926,7 @@ export function nearMiss(b: Pick<BattleState, 'kind' | 'turn' | 'turnLimit' | 'u
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
   if (reason === 'wrightsDown')
-    return `Your last hero went down on turn ${b.turn}. Tip: red badges show who gets hit.`;
+    return `Your last hero went down on turn ${b.turn}. Tip: red arrows show who gets hit.`;
   if (lastHits <= 0) return `The hearts ran out on turn ${b.turn}. Tip: End turn warns you first.`;
   // One hit on a house is one heart (D-032, refine2 #4): the same count as the top bar and the
   // "Hearts lost" stat beside it, so the numbers always add up.
@@ -951,7 +951,7 @@ export function starWords(
   }
   if (stars === 3) return 'Three stars! Not a house touched.';
   // critic5 #11: a lost star comes with one plain tip for how to keep it next time.
-  const tip = 'Tip: before End turn, sink or push any Drowned with a red badge on a house.';
+  const tip = 'Tip: before End turn, sink or push any Drowned aiming red at a house.';
   if (stars === 2) return `Two stars! Only one house hit. ${tip}`;
   const hit = housesHit && housesHit > 1 ? `${housesHit} houses were hit` : 'Houses were hit';
   return `One star. ${hit}. ${tip}`;

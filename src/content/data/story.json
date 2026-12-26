@@ -146,7 +146,7 @@
   "barks": {
     "firstKill": {
       "wren": ["Got one!", "Zap! Did everyone see that?", "One down! Who's next?"],
-      "osric": ["One. Don't get cocky.", "That's one less to fret about.", "Off the board. Good."],
+      "osric": ["One. Don't get cocky.", "That's one less to fret about.", "Gone. Good."],
       "hesper": ["One fewer. Lovely.", "Clean. Next.", "That's one home early."]
     },
     "combo": {

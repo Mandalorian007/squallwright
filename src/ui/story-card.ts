@@ -170,6 +170,12 @@ export interface StoryCard {
 
 /** A tap that lands within this long of the last one is ignored (no double-tap skipping a line). */
 const TAP_GAP_MS = 180;
+/**
+ * flow15: a tap within this long of the card opening is ignored too. The last tap of the battle
+ * (or the result screen's Continue) used to land on the fresh card and skip its first line, so
+ * a quick player never saw the act-end scene start.
+ */
+export const OPEN_GUARD_MS = 350;
 
 export function showStoryCard(opts: {
   doc: Document;
@@ -213,7 +219,7 @@ export function showStoryCard(opts: {
   let shown = 0;
   let ended = false;
   let atEnd = false;
-  let lastTap = 0;
+  let lastTap = performance.now() + OPEN_GUARD_MS - TAP_GAP_MS;
 
   const finish = () => {
     if (ended) return;

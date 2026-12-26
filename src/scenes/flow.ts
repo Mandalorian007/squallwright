@@ -84,9 +84,16 @@ export function tutorialMap(state: GameState, fallback: MapId): MapId {
 export const TUTORIAL_MAP: MapId = 'millrace';
 
 /**
+ * flow15 (panel: the throw lesson landed in the Dredger fight): the Reedwater runs three short
+ * battles before its boss, one lesson each, in this order. Millrace teaches Wren's Bolt; Sluice's
+ * ice and chasm suit Osric's throw; Reedbeds' wet lines suit Hesper's Rime. Then the Dredger.
+ */
+export const TUTORIAL_MAPS: readonly MapId[] = [TUTORIAL_MAP, 'sluice', 'reedbeds'];
+
+/**
  * A new run already in its first battle, on the tutorial map (D-030a): `firstRunBattle` with the
- * Reedwater's maps reordered so Millrace comes first. Only the order changes (Millrace takes the
- * first slot; if the shuffle had not drawn it, it takes the place of the first map drawn).
+ * Reedwater's maps reordered so the lesson maps come first, in `TUTORIAL_MAPS` order. Only the
+ * order changes: the list keeps its length and its boss.
  */
 export function tutorialRunBattle(
   rules: Pick<RulesApi, 'newRun' | 'applyAction'>,
@@ -95,12 +102,13 @@ export function tutorialRunBattle(
   const run = newRunState(rules, seed);
   const r = run.run!;
   const maps = r.regionMaps[FIRST_REGION];
-  if (maps && maps.length > 0 && maps[0] !== TUTORIAL_MAP) {
-    const at = maps.indexOf(TUTORIAL_MAP);
-    const next = maps.slice();
-    if (at >= 0) [next[0], next[at]] = [next[at]!, next[0]!];
-    else next[0] = TUTORIAL_MAP;
-    r.regionMaps = { ...r.regionMaps, [FIRST_REGION]: next };
+  if (maps && maps.length > 0) {
+    const boss = maps[maps.length - 1]!;
+    const fights = maps.slice(0, -1);
+    const lessons = TUTORIAL_MAPS.slice(0, Math.max(1, fights.length));
+    const rest = fights.filter((m) => !lessons.includes(m));
+    const next = [...lessons, ...rest].slice(0, Math.max(1, fights.length));
+    r.regionMaps = { ...r.regionMaps, [FIRST_REGION]: [...next, boss] };
   }
   return rules.applyAction(run, { type: 'chooseRegion', region: FIRST_REGION }).state;
 }

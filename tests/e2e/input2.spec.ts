@@ -115,8 +115,8 @@ test.describe('the command flow, by touch (844×390)', () => {
     // Select: one tap. The command line says both things the wright can do (critic2 C3).
     await tapTile(page, 3, 2);
     expect((await selection(page)).unit).toBe('osric');
-    await expect(helpLine(page)).toContainText('to move, or');
-    await expect(helpLine(page)).toContainText('to act here');
+    // flow15: one short line, true on every screen (no "Gust to act here").
+    await expect(helpLine(page)).toContainText(/to move Osric|Move: tap a lit tile/);
     await expect(page.locator('.sw-abil__who')).toHaveText('Osric: move or act');
     // The choices are labelled buttons: Move (chosen to start with) and the abilities. Cancel
     // is there from the first tap.
@@ -156,7 +156,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     expect((await selection(page)).ability).toBe('bolt');
     await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');
     await expect(ability(page, 'Bolt')).toContainText('Tap a marked tile');
-    await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');
+    await expect(helpLine(page)).toContainText('Bolt zaps 1-4 tiles in a line');
     await shot(page, 'input2/04-aiming');
     // Move takes her back to the lit tiles; Bolt aims again.
     await tap(page, move(page));
@@ -445,7 +445,7 @@ for (const [w, h] of [
       // a lit tile is the move, and the card is the ability).
       await tapTile(page, 3, 2);
       expect((await selection(page)).unit).toBe('osric');
-      await expect(helpLine(page)).toContainText('to move, or');
+      await expect(helpLine(page)).toContainText(/to move Osric|Move: tap a lit tile/);
       await expect(move(page)).toBeHidden();
       await expect(ability(page, 'Gust')).toBeVisible();
       await expect(cancel(page)).toBeVisible();
@@ -495,7 +495,7 @@ for (const [w, h] of [
       await tap(page, card(page, 'Wren'));
       await tap(page, ability(page, 'Bolt'));
       expect((await selection(page)).ability).toBe('bolt');
-      await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');
+      await expect(helpLine(page)).toContainText('Bolt zaps 1-4 tiles in a line');
       await expectCommandRow(page);
       const endAt = await endTurn(page).boundingBox();
       await tapTile(page, 2, 3);
@@ -568,7 +568,7 @@ for (const [w, h] of [
         await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
       }
       await expect(card(page, 'Wren')).toHaveAttribute('aria-pressed', 'true');
-      await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');
+      await expect(helpLine(page)).toContainText('Bolt zaps 1-4 tiles in a line');
       await shot(page, `${shots}-2-armed`);
 
       // A tile Bolt cannot reach: still armed, and the line says why (never silence).

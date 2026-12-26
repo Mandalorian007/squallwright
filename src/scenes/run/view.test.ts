@@ -41,16 +41,17 @@ describe('run screens on the real rules', () => {
     );
     const reed = regions.find((r) => r.id === 'reedwater')!;
     expect(reed.blurb).toMatch(/rain/i);
-    expect(reed.battles).toBe(2); // D-032: one battle, then the boss
+    expect(reed.battles).toBe(4); // flow15: three lesson battles, then the boss
     expect(reed.deck.reduce((n, d) => n + d.count, 0)).toBeGreaterThan(0);
     expect(regions.find((r) => r.last)?.open).toBe(false);
   });
 
+  // flow15: the Reedwater teaches over three battles; the Gale Cliffs keep one and a boss.
   it('the strip counts battle N of 2 and marks the boss', () => {
     const { content, ctl } = makeRun();
-    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    ctl.dispatch({ type: 'chooseRegion', region: 'gale-cliffs' });
     let p = progressOf(content, ctl.state.run!);
-    expect(p.regionName).toBe('The Reedwater');
+    expect(p.regionName).toBe('The Gale Cliffs');
     expect(p.battleLabel).toBe('battle 1 of 2');
     expect(p.pips.map((x) => x.state)).toEqual(['now', 'todo']);
     expect(p.pips[1]?.boss).toBe(true);
@@ -61,7 +62,7 @@ describe('run screens on the real rules', () => {
 
   it('reward shows the hearts the rules mended: +3 clean, +2 after houses were hit (D-032)', () => {
     const { content, ctl } = makeRun();
-    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    ctl.dispatch({ type: 'chooseRegion', region: 'gale-cliffs' });
     finishBattle(ctl, { outcome: 'won', housesHit: 3 });
     expect(screenOf(ctl.state)).toBe('reward');
     const r = rewardOf(content, ctl.state)!;
@@ -77,7 +78,7 @@ describe('run screens on the real rules', () => {
     expect(r.go).toBe('Continue: the boss');
 
     const again = makeRun();
-    again.ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    again.ctl.dispatch({ type: 'chooseRegion', region: 'gale-cliffs' });
     // Start this battle with hearts missing, so a clean win has room to mend (one battle a region now).
     const low = structuredClone(again.ctl.state);
     low.run!.glass -= 3;
@@ -92,7 +93,7 @@ describe('run screens on the real rules', () => {
 
   it('a region boss pays a core and a page, then the core screen offers three upgrades', () => {
     const { content, ctl } = makeRun();
-    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    ctl.dispatch({ type: 'chooseRegion', region: 'gale-cliffs' });
     for (let i = 0; i < 1; i++) {
       finishBattle(ctl, { outcome: 'won' });
       ctl.dispatch({ type: 'continue' });
@@ -129,13 +130,13 @@ describe('run screens on the real rules', () => {
     expect(screenOf(ctl.state)).toBe('chooseRegion');
     expect(ctl.state.run!.upgrades).toEqual([taken]);
     const after = regionsOf(content, ctl.state.run!, ctl.legal());
-    expect(after.find((x) => x.id === 'reedwater')?.done).toBe(true);
-    expect(after.find((x) => x.id === 'reedwater')?.open).toBe(false);
+    expect(after.find((x) => x.id === 'gale-cliffs')?.done).toBe(true);
+    expect(after.find((x) => x.id === 'gale-cliffs')?.open).toBe(false);
   });
 
   it('with the glass below the max, the core screen offers Mend the glass (D-020)', () => {
     const { content, ctl } = makeRun();
-    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    ctl.dispatch({ type: 'chooseRegion', region: 'gale-cliffs' });
     for (let i = 0; i < 1; i++) {
       finishBattle(ctl, { outcome: 'won', housesHit: 3 });
       ctl.dispatch({ type: 'continue' });
@@ -172,9 +173,9 @@ describe('run screens on the real rules', () => {
     const run = ctl.state.run!;
     expect(run.stage).toBe('won');
     expect(run.regionsDone).toHaveLength(4);
-    expect(run.totals.battlesWon).toBe(7);
+    expect(run.totals.battlesWon).toBe(9);
     const rows = totalsOf(run);
-    expect(rows.find((r) => r.key === 'battlesWon')?.value).toBe('7');
+    expect(rows.find((r) => r.key === 'battlesWon')?.value).toBe('9');
     expect(rows.find((r) => r.key === 'glass')?.value).toBe('10 / 10');
     expect(rows.find((r) => r.key === 'housesHit')?.label).toBe('Houses hit');
     // Hero damage shows only when there was some.
@@ -196,7 +197,7 @@ describe('run screens on the real rules', () => {
 describe('the reward says why the battle was won (ux10, critic9)', () => {
   it('names the win', () => {
     expect(winWhy({ outcome: 'won', reason: 'shoreCleared' }, false)).toBe('Shore cleared');
-    expect(winWhy({ outcome: 'won', reason: 'survived' }, false)).toBe('Held to the last turn');
+    expect(winWhy({ outcome: 'won', reason: 'survived' }, false)).toBe('Lasted every turn');
     expect(winWhy({ outcome: 'won', reason: 'bossDefeated' }, true)).toBe('Boss beaten');
     expect(winWhy(null, false)).toBe('Battle won');
   });

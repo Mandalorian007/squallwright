@@ -102,15 +102,15 @@ export interface Moment {
  * (onboard13: the line names what the board is lighting, never "a hero" or "an ability").
  */
 export const CUE_TEXT: Record<LiveCueId, string> = {
-  intents: 'Red badges show where the Drowned bite next, so guard the houses.',
+  intents: 'Red arrows show where the Drowned bite next.',
   select: 'Tap Wren, your lightning hero.',
-  move: 'Tap a lit tile to move {hero}; Undo takes it back.',
-  ability: 'Now tap {ability}, then a target, then tap it again.',
-  endTurn: "Tap End turn when you're done, or Hint if you're stuck.",
+  move: 'Tap a lit tile to move {hero}; Undo reverses it.',
+  ability: 'Tap a lit target, then Confirm.',
+  endTurn: 'Tap End turn when done, or Hint if stuck.',
   throwPick: 'Tap Osric to throw a Drowned with Gust.',
-  throwAim: 'Tap Gust, then a Drowned in line to hurl it into something.',
-  lancePick: 'Tap Hesper to freeze a whole line with Rime.',
-  lanceAim: 'Tap Rime, then a Drowned: it shatters and the ones behind freeze.',
+  throwAim: 'Gust: tap a marked Drowned to hurl, then Confirm.',
+  lancePick: 'Tap Hesper to freeze a line with Rime.',
+  lanceAim: 'Rime: tap a marked Drowned to shatter, then Confirm.',
 };
 
 /** Each wright's name and ability, for the `{hero}` / `{ability}` words. */

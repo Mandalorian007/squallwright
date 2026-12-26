@@ -154,7 +154,8 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     // Battle 1's five, then Osric's throw (battle 2) and Hesper's lance (battle 3), two each.
     expect(lines).toHaveLength(9);
     for (const l of lines) {
-      expect(l.split(/\s+/).length).toBeLessThanOrEqual(12);
+      // flow15: ten words at most, present tense, naming only what is on screen.
+      expect(l.split(/\s+/).length).toBeLessThanOrEqual(10);
       expect(l.length).toBeLessThanOrEqual(75);
       expect(l).not.toMatch(/glass|almanac|telegraph|deploy|begin/i);
     }

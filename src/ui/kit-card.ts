@@ -73,8 +73,8 @@ export function kitWhere(s: KitState, tap: 'Tap' | 'Click'): string {
   switch (s.kind) {
     case 'targets':
       return s.n === 1
-        ? `1 Drowned marked on the board \u2014 ${tap.toLowerCase()} it to aim`
-        : `${s.n} Drowned marked on the board \u2014 ${tap.toLowerCase()} one to aim`;
+        ? `${tap} the marked Drowned to aim`
+        : `${s.n} Drowned marked \u2014 ${tap.toLowerCase()} one to aim`;
     case 'noFoe':
       return s.canMove
         ? 'No Drowned in line from here \u2014 move first'
@@ -84,9 +84,9 @@ export function kitWhere(s: KitState, tap: 'Tap' | 'Click'): string {
         ? 'Nothing in line from here \u2014 move, then use it'
         : 'Nothing in line from here';
     case 'aiming':
-      return `${tap} ${s.foesOnly ? 'a marked Drowned' : 'a lit tile'} to see exactly what happens`;
+      return `${tap} ${s.foesOnly ? 'a marked Drowned' : 'a lit tile'} to aim`;
     case 'waiting':
-      return `${tap} Confirm or the tile again \u00b7 Undo takes it back`;
+      return `${tap} Confirm, or Undo to go back`;
     case 'done':
       return s.why;
     case 'none':

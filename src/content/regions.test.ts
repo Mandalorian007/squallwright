@@ -238,7 +238,8 @@ describe('the run route: three free regions, then the Bay', () => {
     expect(free.sort()).toEqual(['gale-cliffs', 'reedwater', 'rime-fens']);
     for (const id of free) {
       const r = content.regions[id]!;
-      expect(r.battles, id).toBe(1); // D-032: 7 fights in a run
+      // D-032: one fight and a boss; flow15: the Reedwater teaches over three (9 fights a run).
+      expect(r.battles, id).toBe(id === 'reedwater' ? 3 : 1);
       expect(map(r.bossMap), id).toMatchObject({ region: id, kind: 'boss' });
     }
     const finals = Object.values(content.maps).filter((m) => m.kind === 'final');
@@ -293,7 +294,7 @@ describe('the run route: three free regions, then the Bay', () => {
     const end = playRun(rules, WINNING_SEED);
     expect(end.run!.stage).toBe('won');
     expect(end.run!.regionsDone).toEqual(expect.arrayContaining([...free, 'drowned-bay']));
-    expect(end.run!.totals.battlesWon).toBe(7);
+    expect(end.run!.totals.battlesWon).toBe(9);
   }, 10_000);
 });
 
