@@ -34,6 +34,70 @@ export function frames(page: Page): Promise<unknown> {
   );
 }
 
+/**
+ * Wait until the battle camera is at rest: `samples` reads in a row of the screen point of tile
+ * `tile` (and the zoom, with `zoom`) that move less than `eps` px. The reads are taken in the
+ * page, each at least two real frames and 40 ms of frame time after the last, so a render loop
+ * stalled under load mid-ease is never taken for a camera at rest. Gives up after `tries`
+ * reads and returns the last point either way (the spec's own checks then decide).
+ */
+export function cameraStill(
+  page: Page,
+  opts: {
+    tile?: [number, number];
+    zoom?: boolean;
+    samples?: number;
+    eps?: number;
+    tries?: number;
+  } = {},
+): Promise<{ x: number; y: number }> {
+  const { tile = [0, 0], zoom = false, samples = 2, eps = 0.25, tries = 60 } = opts;
+  return page.evaluate(
+    async ([tx, ty, withZoom, need, eps, tries]) => {
+      type B = { screenOf(x: number, y: number): { x: number; y: number }; zoom(): number };
+      const b = () => (window as unknown as { __sw: { battle: B } }).__sw.battle;
+      const read = () => ({ ...b().screenOf(tx, ty), z: withZoom ? b().zoom() : 0 });
+      const later = (t0: number) =>
+        new Promise<void>((done) => {
+          let n = 0;
+          const step = (t: number) =>
+            ++n >= 2 && t - t0 >= 40 ? done() : requestAnimationFrame(step);
+          requestAnimationFrame(step);
+        });
+      let last = read();
+      let still = 0;
+      for (let i = 0; i < tries && still < need; i++) {
+        await later(performance.now());
+        const p = read();
+        const same =
+          Math.abs(p.x - last.x) < eps &&
+          Math.abs(p.y - last.y) < eps &&
+          Math.abs(p.z - last.z) < 1e-3;
+        still = same ? still + 1 : 0;
+        last = p;
+      }
+      return { x: last.x, y: last.y };
+    },
+    [tile[0], tile[1], zoom, samples, eps, tries] as const,
+  );
+}
+
+/**
+ * Wait until every finite CSS or Web animation on the page (a panel's rise, a toast's drop, a
+ * flip) has finished. Endless ones (pulses, spinners) are ignored.
+ */
+export function animationsDone(page: Page): Promise<unknown> {
+  return page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) =>
+          a.playState !== 'running' ||
+          a.effect?.getComputedTiming().endTime === Number.POSITIVE_INFINITY,
+      ),
+  );
+}
+
 /** The game root while a scene is up: title, battle, dev:<name>, unsupported. */
 export const screen = (page: Page, name: string): Locator =>
   page.locator(`#app[data-scene="${name}"]`);

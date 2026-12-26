@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../../content';
 import { createRules } from '../../rules/index';
 import { createRng, type RngState } from '../../rules/rng';
+import { depth } from '../../rules/test/depth';
 import type {
   Action,
   BattleState,
@@ -62,7 +63,8 @@ describe('chooseBotAction', () => {
     let killsTaken = 0;
     let abilities = 0;
     let costlyButWorth = 0;
-    for (let i = 0; i < 25; i++) {
+    const battles = depth(10, 25);
+    for (let i = 0; i < battles; i++) {
       const ctl = createController(rules, { initial: fakeBattleState(rules, `pref/${i}`) });
       const rng = createRng(`pref-bot/${i}`);
       for (let step = 0; step < 400; step++) {
@@ -95,13 +97,14 @@ describe('chooseBotAction', () => {
         ctl.dispatch(a);
       }
     }
-    expect(abilities).toBeGreaterThan(50);
-    expect(killsOffered).toBeGreaterThan(5);
+    // Over 2 abilities and 0.2 kills offered a battle (50 and 5 of 25).
+    expect(abilities).toBeGreaterThan(battles * 2);
+    expect(killsOffered).toBeGreaterThan(battles / 5);
     expect(killsTaken / killsOffered).toBeGreaterThan(0.5);
     expect(costlyButWorth).toBeLessThan(abilities / 4);
-    // battles13: a clear shore waits for the last wave, so these 25 battles run longer (~20 s
-    // alone, past 30 s under a loaded machine): an explicit budget.
-  }, 90_000);
+    // battles13: a clear shore waits for the last wave, so these battles run long (25 take ~20 s
+    // alone, past 30 s on a loaded machine): 10 by default, 25 under DEEP=1, and a budget.
+  }, 300_000);
 
   it('scores a house hit and a wright hurt below nothing', () => {
     const ctl = createController(rules, { initial: fakeBattleState(rules, 'score') });
@@ -353,7 +356,7 @@ describe('bot full runs', () => {
   it('ends every real run in won or lost within a sane number of actions', () => {
     const outcomes = { won: 0, lost: 0 };
     let most = 0;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < depth(12, 40); i++) {
       const start = real.newRun({ seed: `full/${i}`, mode: 'standard', date: null });
       const { state, actions } = playRun(real, start, createRng(`full-bot/${i}`), 3000);
       const stage = state.run?.stage as 'won' | 'lost';
@@ -365,12 +368,12 @@ describe('bot full runs', () => {
     // can run far longer (D-025: a bot gap, not a rule), so this cap only rules out endless runs.
     expect(most).toBeLessThan(3000);
     expect(outcomes.won).toBeGreaterThan(0);
-  }, 60_000);
+  }, 300_000);
 
   it('plays the real route (R-14.1, D-024) through every core screen to the end', () => {
     const spent = new Set<string>();
     let won = 0;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < depth(12, 30); i++) {
       const start = real.newRun({ seed: `route/${i}`, mode: 'standard', date: null });
       const { state, actions, stages } = playRun(real, start, createRng(`route-bot/${i}`), 3000);
       expect(['won', 'lost'], `route ${i}`).toContain(state.run?.stage);
@@ -385,7 +388,7 @@ describe('bot full runs', () => {
     }
     expect(won).toBeGreaterThan(0);
     expect(spent.has('pickUpgrade')).toBe(true);
-  }, 120_000);
+  }, 300_000);
 
   it('finishes every boss fight in under 150 actions (bot2: the stalls are gone)', () => {
     // Every boss and final map, from a full glass, as `pnpm balance` plays it. The bot used to
@@ -416,7 +419,7 @@ describe('bot full runs', () => {
       }
       expect(won, map.id).toBeGreaterThan(6);
     }
-  }, 60_000);
+  }, 300_000);
 
   it('plays fake runs through the core screen to the end, deterministically', () => {
     const r = createFakeRules();
@@ -429,5 +432,5 @@ describe('bot full runs', () => {
       if (one.stages.has('upgrade')) cores++;
     }
     expect(cores).toBeGreaterThan(0);
-  }, 60_000);
+  }, 300_000);
 });

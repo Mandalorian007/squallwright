@@ -47,9 +47,12 @@ describe('suggestAction', () => {
     for (const map of ['millrace', 'blowhole', 'still-pool', 'the-eye']) {
       let s = rules.autoDeploy(battle(map, 'hint'));
       for (let i = 0; i < 200 && s.battle!.phase === 'player'; i++) {
-        const t = performance.now();
+        // CPU time, not wall time (gatefast): on a loaded machine a call can wait for a core far
+        // longer than it computes, and that wait is the machine's, not the Hint's.
+        const t = process.cpuUsage();
         const a = suggestAction(s, rules);
-        slowest = Math.max(slowest, performance.now() - t);
+        const used = process.cpuUsage(t);
+        slowest = Math.max(slowest, (used.user + used.system) / 1000);
         expect(a, map).not.toBeNull();
         expect(J(suggestAction(s, rules)), map).toBe(J(a));
         expect(rules.legalActions(s).map(J), map).toContain(J(a));
