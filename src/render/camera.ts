@@ -42,12 +42,14 @@ const CROP_PAN_KEEP = 2;
 /** CSS px the kept span's end tiles keep from the free rect's sides (frame9). */
 export const KEEP_PX = 4;
 /**
- * polish14: how much of each kept end tile's half-width the portrait crop keeps on screen. Frame9
- * kept them whole (1), which held 390 px tiles to ~54.6 whenever anything stood a tile in from
- * both tips (most maps). Half the half-width is the middle of the diamond, where a house or a
- * unit stands: the body stays in sight and tappable, only the tile's outer point may run off.
+ * How much of each kept end tile's half-width the portrait crop keeps on screen. Frame9 kept them
+ * whole (1); polish14 kept only the middle half (0.5) for bigger tiles, but at 390 px that cut a
+ * wright on a side tip in half (Osric on mill-dam) and slid a tip spawn's words off its ripple.
+ * edges16: whole again. Only maps with something on a tip pay for it (~2-4 px of tile at 390);
+ * an empty tip still runs off (PORTRAIT_CROP_KEEP), and a pick's lit tiles join the span
+ * (src/render/index.ts `follow`).
  */
-export const KEEP_HALF = 0.5;
+export const KEEP_HALF = 1;
 const ORIGIN = [0, 0, 0] as const;
 const UP = [0, 1, 0] as const;
 
@@ -125,7 +127,7 @@ export class BoardCamera {
   /**
    * Frame9: the view-x span (view units, tile centres) of what must stay wholly on screen: the
    * houses, units, spawn marks and chasms (`setKeep`). With it set, the crop (on whenever
-   * `cropKeep` is a number) fits that span, each end tile's middle (`KEEP_HALF`) plus `KEEP_PX`, into the free
+   * `cropKeep` is a number) fits that span, each end tile (`KEEP_HALF` of it) plus `KEEP_PX`, into the free
    * rect's width instead of the frame8 corner rule: only empty side tips ever run off. NaN: unset.
    */
   private kx0 = Number.NaN;
@@ -350,6 +352,36 @@ export class BoardCamera {
     const py = st[PYT]!;
     this.panBy(dx, dy);
     return st[PXT] !== px || st[PYT] !== py;
+  }
+
+  /**
+   * edges16: ease the pan x by the least move that puts the tiles whose centres span view x
+   * [v0, v1] wholly on screen, `margin` CSS px inside the free rect's sides, at the target zoom.
+   * Measured in view units, so it holds while a grown keep span still eases the scale (a px box
+   * read off the screen mid-ease is at the wrong scale). A span wider than the rect (a pinch
+   * zoom) keeps the tile at view x `anchor` whole instead, or with no anchor leaves the pan be.
+   * Returns whether the span fits.
+   */
+  keepSpanInView(v0: number, v1: number, margin: number, anchor = Number.NaN): boolean {
+    if (this.u0 <= 0 || this.fw <= 0 || !(v1 >= v0)) return false;
+    const st = this.st;
+    const u = this.u0 / st[ZT]!;
+    const h = Math.SQRT2 / 2;
+    const room = (this.fw / 2 - margin) * u;
+    // Screen x of view x v (pan target p): fcx + (v - bcx - p) / u.
+    const hi = v0 - h - this.bcx + room;
+    const lo = v1 + h - this.bcx - room;
+    const p = st[PXT]!;
+    // (Half a px of slack: the fit sizes the span to fit exactly.)
+    const fits = lo <= hi + 0.5 * u;
+    if (fits) st[PXT] = Math.max(Math.min(lo, hi), Math.min(hi, p));
+    else if (Number.isNaN(anchor)) return false;
+    else {
+      const a = anchor - this.bcx;
+      st[PXT] = Math.max(a + h - room, Math.min(a - h + room, p));
+    }
+    this.clampPan();
+    return fits;
   }
 
   /** Ease the pan back to the base fit, keeping the zoom (integrate refine3: frameUnits). */

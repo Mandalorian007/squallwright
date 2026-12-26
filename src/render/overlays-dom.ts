@@ -71,8 +71,11 @@ const FLOOR = 100;
 /** Kept clear around each chip, and from the layer's edges, CSS px. */
 const GAP = 3;
 const EDGE = 6;
-/** polish14: a floor label's words keep this many CSS px from the screen's sides. */
-const FLOOR_SAFE = 8;
+/** polish14: a floor label's words keep this many CSS px from the screen's sides (edges16: 10). */
+const FLOOR_SAFE = 10;
+/** A floor label's word sizes, tried in turn (a share of the tile); the small one is the least. */
+const FLOOR_SIZES = [1, 0.62] as const;
+const FLOOR_SMALL = FLOOR_SIZES[1];
 /** The share of a tile's width each side of the floor words (they fill about the middle). */
 const FLOOR_WORDS = 0.03;
 
@@ -288,14 +291,24 @@ export class BoardBadges {
     // label slides in until its words (the middle of the tile) sit FLOOR_SAFE px inside the edge
     // (polish14: at 390 px "DROWNED" touched the screen's side). A tile wholly off screen keeps
     // its label with it.
+    // edges16: but sliding takes the words off their ripple (sluice: the ring ran through
+    // "HERE"). Where shrinking them about the tile's centre (no smaller than the small size
+    // below) keeps them FLOOR_SAFE px in, they shrink and stay centred on the ripple instead.
     const lw = this.layer.clientWidth;
+    let kMax = 1;
     if (lw > 0 && x1 > 0 && x0 < lw) {
-      const inset = (x1 - x0) * FLOOR_WORDS;
-      const l = x0 + inset;
-      const r = x1 - inset;
-      const dx = l < FLOOR_SAFE ? FLOOR_SAFE - l : r > lw - FLOOR_SAFE ? lw - FLOOR_SAFE - r : 0;
-      x0 += dx;
-      x1 += dx;
+      const half = (x1 - x0) * (0.5 - FLOOR_WORDS);
+      const cx = (x0 + x1) / 2;
+      const fit = half > 0 ? (Math.min(cx, lw - cx) - FLOOR_SAFE) / half : 1;
+      if (fit >= FLOOR_SMALL) kMax = Math.min(1, fit);
+      else {
+        const inset = (x1 - x0) * FLOOR_WORDS;
+        const l = x0 + inset;
+        const r = x1 - inset;
+        const dx = l < FLOOR_SAFE ? FLOOR_SAFE - l : r > lw - FLOOR_SAFE ? lw - FLOOR_SAFE - r : 0;
+        x0 += dx;
+        x1 += dx;
+      }
     }
     const box = this.box;
     box[n * 4] = 0;
@@ -307,7 +320,8 @@ export class BoardBadges {
     const tw = x1 - x0;
     const th = y1 - y0;
     let k = 1;
-    for (const kk of [1, 0.62]) {
+    for (const k0 of FLOOR_SIZES) {
+      const kk = Math.min(k0, kMax);
       // The words fill about the middle 70 % by 45 % of the diamond.
       const ww = tw * 0.7 * kk;
       const hh = th * 0.45 * kk;

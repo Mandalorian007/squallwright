@@ -83,17 +83,9 @@ function measure(page: Page, lit: readonly C[]) {
         const x = c.x + pts[i]! * tw;
         const y = c.y - pts[i + 1]! * th;
         if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
-          // integrate15 (as aim5): a pick's follow keeps the threats in view first, and polish14's
-          // portrait crop lets an empty side tip's centre sit up to 12 px past the side (a move
-          // tile is always empty), its inner half still on screen and tappable.
-          const tip =
-            what === 'lit' &&
-            innerHeight > innerWidth &&
-            y >= 0 &&
-            y <= innerHeight &&
-            x >= -12.5 &&
-            x <= innerWidth + 12.5;
-          if (mustShow && !tip) bad.push(`${what} ${t.x},${t.y} off screen`);
+          // edges16: no allowance for an empty lit tip any more (integrate15 gave 12 px): a
+          // pick's lit tiles join the keep span, and the follow pans them whole on screen.
+          if (mustShow) bad.push(`${what} ${t.x},${t.y} off screen`);
           continue;
         }
         const el = document.elementFromPoint(x, y);
