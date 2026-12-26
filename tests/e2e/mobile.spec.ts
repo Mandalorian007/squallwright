@@ -156,20 +156,25 @@ test.describe('safe areas, manifest and hooks', () => {
     expect(res.ok()).toBe(true);
     const m = (await res.json()) as {
       display: string;
+      display_override: string[];
       theme_color: string;
       start_url: string;
       icons: { src: string }[];
     };
-    expect(m.display).toBe('fullscreen');
+    // D-063: standalone, with fullscreen asked for first through display_override.
+    expect(m.display).toBe('standalone');
+    expect(m.display_override[0]).toBe('fullscreen');
     expect(m.theme_color).toBe('#0c1819');
     expect(m.start_url).toBe('./');
-    expect(m.icons[0]?.src.startsWith('data:image/svg+xml,')).toBe(true);
+    expect(m.icons.some((i) => i.src.startsWith('data:image/svg+xml,'))).toBe(true);
   });
 
   test('the dev server serves the manifest too', async ({ page }) => {
     const res = await page.request.get(`${DEV_URL}manifest.webmanifest`);
     expect(res.ok()).toBe(true);
-    expect(((await res.json()) as { display: string }).display).toBe('fullscreen');
+    const m = (await res.json()) as { display: string; display_override: string[] };
+    expect(m.display).toBe('standalone');
+    expect(m.display_override[0]).toBe('fullscreen');
   });
 
   test('game/mobile.ts reports the viewport, rotation and the page lifecycle', async ({ page }) => {
