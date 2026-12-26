@@ -182,16 +182,16 @@ describe('R-12.x the Dredger', () => {
     expect(chainReach(ctxOf(b), 2, 1, false).tiles).toEqual([{ x: 2, y: 1 }]);
   });
 
-  it('the Maelstrom still breaks a chain (only conductive bosses conduct)', () => {
-    const b = battleOf(
-      board(
-        ['gggggg', 'wwwwww', 'wwwwww', ...BLANK.slice(3)],
-        [{ id: 'M', def: 'maelstrom', x: 2, y: 1 }],
-      ),
-    );
-    const reach = chainReach(ctxOf(b), 0, 1, false).tiles;
-    expect(reach).not.toContainEqual({ x: 2, y: 1 });
-    expect(reach).not.toContainEqual({ x: 5, y: 1 }); // the mouth cuts the pool in two
+  it('the Maelstrom sits in the river and conducts (bossfeel15); the Engine breaks a chain', () => {
+    const rows = ['gggggg', 'wwwwww', 'wwwwww', ...BLANK.slice(3)];
+    const m = battleOf(board(rows, [{ id: 'M', def: 'maelstrom', x: 2, y: 1 }]));
+    const reach = chainReach(ctxOf(m), 0, 1, false).tiles;
+    expect(reach).toContainEqual({ x: 2, y: 1 });
+    expect(reach).toContainEqual({ x: 5, y: 1 });
+    const e = battleOf(board(rows, [{ id: 'E', def: 'engine', x: 2, y: 1 }]));
+    const cut = chainReach(ctxOf(e), 0, 1, false).tiles;
+    expect(cut).not.toContainEqual({ x: 2, y: 1 });
+    expect(cut).not.toContainEqual({ x: 5, y: 1 }); // the Engine cuts the pool in two
   });
 
   it('digs a line of 4 at any health: a wounded Dredger no longer grows (D-032)', () => {
@@ -307,7 +307,7 @@ describe('R-12.2x the Anchor', () => {
     expect(unitIn(state.battle!, 'A').intent).toMatchObject({ dir: 'E', both: true });
   });
 
-  it("can't be frozen, but the lance still shatters it (kit11): 5, and it is never left frozen", () => {
+  it("can't be frozen, but the lance shatters it for 5 and freezes its chain (bossfeel15)", () => {
     const b = battleOf(
       board(BLANK, [{ id: 'A', def: 'anchor', x: 3, y: 2 }], 1, [
         { id: 'wren', def: 'wren', x: 0, y: 5 },
@@ -323,7 +323,8 @@ describe('R-12.2x the Anchor', () => {
     const { state } = rules.applyAction(g, rime!);
     const a = unitIn(state.battle!, 'A');
     expect(a.hp).toBe(ANCHOR_HP - 5);
-    expect(a.frozen).toBeFalsy();
+    // bossfeel15: the chain stays frozen (it skips its yank) until the round ends.
+    expect(a.frozen).toBe(true);
   });
 
   it('catches only the first thing on the line: a unit in front shields the house', () => {

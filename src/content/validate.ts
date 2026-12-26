@@ -642,7 +642,12 @@ function checkUnit(c: Check, id: string, v: unknown): void {
   const u = c.obj(v, p);
   if (!u) return;
   // `conductive` (bosses lane, R-12.x proposal) and `dive` (bosses14): optional.
-  c.keys(u, p, UNIT_KEYS, ['conductive', 'dive']);
+  // `exploit` (bossfeel15): optional, a boss only.
+  c.keys(u, p, UNIT_KEYS, ['conductive', 'dive', 'exploit']);
+  if (u.exploit !== undefined) {
+    c.oneOf(u.exploit, `${p}.exploit`, ['mire', 'chainFreeze'] as const);
+    if (u.boss !== true) c.fail(`${p}.exploit`, 'only a boss has an exploit');
+  }
   if (u.dive !== undefined) {
     const d = c.obj(u.dive, `${p}.dive`);
     if (d) {

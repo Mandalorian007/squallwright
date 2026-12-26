@@ -478,7 +478,7 @@ export type GameEvent =
   | { type: 'enemyMove'; unit: UnitId; path: Coord[] }
   | { type: 'intent'; unit: UnitId; intent: Intent | null }
   | { type: 'attack'; unit: UnitId; intent: Intent; tiles: Coord[] }
-  | { type: 'attackSkipped'; unit: UnitId; reason: 'frozen' }
+  | { type: 'attackSkipped'; unit: UnitId; reason: 'frozen' | 'mired' }
   | { type: 'spawnMarked'; marks: SpawnMark[] }
   | { type: 'spawnBlocked'; at: Coord; by: UnitId }
   | { type: 'surface'; unit: UnitId; def: UnitDefId; at: Coord }
@@ -560,6 +560,13 @@ export interface UnitDef {
    * it never dives.
    */
   dive?: { calls: number; def?: UnitDefId };
+  /**
+   * bossfeel15: the boss's one weak spot, named on its inspect card. Absent = none.
+   * - `mire`: its tile always conducts; lightning that reaches it through water jams it: it is
+   *   stuck (`mired`), skips its attack this turn and doesn't move at the next telegraph.
+   * - `chainFreeze`: Rime's lance leaves it frozen after the shatter, so it skips its attack.
+   */
+  exploit?: 'mire' | 'chainFreeze';
 }
 
 export interface AbilityDef {

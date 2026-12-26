@@ -228,6 +228,17 @@ function rimeLance(ctx: Ctx, w: Unit, t: Target): void {
     ctx.ev.push({ type: 'freeze', unit: u.id, at: { x: u.x, y: u.y }, cause: 'rime' });
   }
   damage(ctx, u, a.damage, 'rime');
+  // bossfeel15: a `chainFreeze` boss (the Anchor) stays frozen after the shatter: it skips its
+  // attack this turn, unless another hit shatters it first.
+  if (
+    s.units.includes(u) &&
+    !u.submerged &&
+    !u.frozen &&
+    defOf(ctx.c, u).exploit === 'chainFreeze'
+  ) {
+    u.frozen = true;
+    ctx.ev.push({ type: 'freeze', unit: u.id, at: { x: u.x, y: u.y }, cause: 'rime' });
+  }
   const dist = Math.abs(t.x - w.x) + Math.abs(t.y - w.y);
   const wake: Coord[] = [];
   for (let k = dist + 1; k <= a.maxRange; k++) {

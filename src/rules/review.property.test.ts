@@ -42,7 +42,9 @@ function invariants(b: BattleState, where: string): void {
     expect(u.hp, `${where}: ${u.id} hp`).toBeGreaterThan(0);
     expect(u.hp, `${where}: ${u.id} hp`).toBeLessThanOrEqual(u.maxHp);
     const def = content.units[u.def]!;
-    if (def.freezable === false) expect(u.frozen, `${where}: ${u.id} frozen`).toBe(false);
+    // bossfeel15: the Anchor's chain freezes (`exploit: 'chainFreeze'`) though its body can't.
+    if (def.freezable === false && def.exploit !== 'chainFreeze')
+      expect(u.frozen, `${where}: ${u.id} frozen`).toBe(false);
     for (const p of footprint(u)) {
       const inside = p.x >= 0 && p.y >= 0 && p.x < b.width && p.y < b.height;
       expect(inside, `${where}: ${u.id} off the board`).toBe(true);

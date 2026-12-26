@@ -209,14 +209,16 @@ export const hasAbility = (c: Content, u: Unit, a: AbilityId): boolean =>
 /**
  * R-2.2: a tile conducts iff it is water, or ground with wet > 0, and it holds no frozen unit
  * and is not part of a boss footprint (unless the boss is `conductive`, R-12.x proposal). Ice never
- * conducts.
+ * conducts. bossfeel15: a `mire` boss's tile always conducts.
  */
 export function conducts(ctx: Ctx, x: number, y: number): boolean {
   const s = ctx.s;
   if (!inBounds(s, x, y)) return false;
   const t = tileAt(s, x, y);
-  if (!(t.kind === 'water' || (t.kind === 'ground' && t.wet > 0))) return false;
   const u = unitAt(s, x, y);
+  // bossfeel15: a `mire` boss (the Dredger's wheel) is always wet: it conducts wherever it stands.
+  if (u && !u.frozen && !u.submerged && defOf(ctx.c, u).exploit === 'mire') return true;
+  if (!(t.kind === 'water' || (t.kind === 'ground' && t.wet > 0))) return false;
   if (!u) return true;
   if (u.frozen) return false;
   const def = defOf(ctx.c, u);

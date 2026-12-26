@@ -119,5 +119,17 @@ export function strike(
     hit.push(u);
     if (isDrinker(ctx.c, u)) feed(ctx, u);
     else damage(ctx, u, dmg, source);
+    // bossfeel15: lightning that reaches a `mire` boss through the water jams it: it is stuck
+    // (`mired`), skips its attack this turn and doesn't move at the next telegraph.
+    if (
+      t !== reach.tiles[0] &&
+      s.units.includes(u) &&
+      !u.submerged &&
+      !u.mired &&
+      defOf(ctx.c, u).exploit === 'mire'
+    ) {
+      u.mired = true;
+      ctx.ev.push({ type: 'mired', unit: u.id, at: { x: u.x, y: u.y } });
+    }
   }
 }
