@@ -9,7 +9,10 @@ describe('kitWords', () => {
   it('gives each ability a verb and a plain sentence with the live numbers', () => {
     expect(kitWords('bolt', live(3, 1, 4), null)).toMatchObject({ verb: 'Zap' });
     expect(kitWords('bolt', live(3, 1, 6), null).line).toContain('1\u20136');
-    expect(kitWords('gust', live(4, 1, 3), null).line).toMatch(/4 damage to both/);
+    expect(kitWords('gust', live(4, 1, 3), null).line).toMatch(/Drowned take 4, heroes 1/);
+    // truth18: the reach is where the unit is found, never how far it flies (R-6.7).
+    expect(kitWords('gust', live(3, 1, 3), null).line).toMatch(/first unit within 3 tiles/);
+    expect(kitWords('gust', live(3, 1, 3), null).line).not.toMatch(/damage to both|1\u20133 away/);
     expect(kitWords('rime', live(2, 1, 4), null)).toMatchObject({ verb: 'Freeze' });
     expect(kitWords('rime', live(2, 1, 4), null).line).toMatch(/takes 2 and skips its attack/);
     expect(kitWords('gust', live(3, 1, 3), { upgrades: ['crosswind'] }).line).toMatch(/neighbours/);

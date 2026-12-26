@@ -194,7 +194,7 @@ describe('HUD', () => {
     }
   });
 
-  it('a quick second tap after a Hint-pointed End turn never skips (teach5 + P1)', () => {
+  it('a Hint-pointed End turn still asks, and a quick tap after it never skips (teach5 + P1, truth18)', () => {
     let t = 1000;
     const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
     try {
@@ -206,7 +206,12 @@ describe('HUD', () => {
         end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       };
       hud.highlight('endTurn');
-      // One tap commits (no Confirm while the Hint points here) and playback starts.
+      // truth18: a hero can still act, so even a Hint-pointed End turn asks first ...
+      tap();
+      expect(intents.map((i) => i.kind)).not.toContain('endTurn');
+      expect(end?.textContent).toContain('End turn?');
+      // ... the second tap commits and playback starts.
+      t += 400;
       tap();
       expect(intents.map((i) => i.kind)).toContain('endTurn');
       hud.setBusy(true);

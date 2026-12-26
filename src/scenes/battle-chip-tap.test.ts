@@ -98,6 +98,88 @@ describe('truth15: a tap on a peek chip is the attack, not a move (38z)', () => 
   });
 });
 
+describe('truth18: a chip tap aims at its target with the ability already picked (casual 24, 91)', () => {
+  it("the tile under the finger (the target's neighbour) never wins over the chip", () => {
+    const { s, unit, hit } = scene();
+    const legal = rules.legalActions(s);
+    const sel: Selection = { unit, ability: hit.ability, armed: null };
+    // Any other tile the finger could land on: a neighbour of the target.
+    const near = [
+      { x: hit.x + 1, y: hit.y },
+      { x: hit.x - 1, y: hit.y },
+      { x: hit.x, y: hit.y + 1 },
+      { x: hit.x, y: hit.y - 1 },
+    ];
+    const chip = { x: hit.x, y: hit.y, ability: hit.ability };
+    for (const t of near) {
+      const pick = { kind: 'tile', x: t.x, y: t.y } as const;
+      const r = resolveTap(s, legal, sel, pick, 'touch', chip);
+      expect(r).toMatchObject({ kind: 'arm', action: hit });
+      // The mouse fires a picked ability at once, as a click on the target does.
+      expect(resolveTap(s, legal, sel, pick, 'mouse', chip)).toMatchObject({
+        kind: 'dispatch',
+        action: hit,
+      });
+    }
+    // A chip of another ability than the one picked is not this aim's.
+    const other = { ...chip, ability: hit.ability === 'bolt' ? 'gust' : 'bolt' };
+    const r = resolveTap(s, legal, sel, { kind: 'tile', x: -1, y: -1 }, 'touch', other);
+    expect(r.kind).not.toBe('arm');
+  });
+
+  it('a chip stands by the Drowned its words are about (never a hero or an empty tile)', async () => {
+    const { peekTargets } = await import('./peek');
+    let checked = 0;
+    for (const map of ['the-cut', 'millrace', 'mill-dam', 'blowhole', 'sea-wall']) {
+      for (let i = 0; i < 6; i++) {
+        let s: GameState;
+        try {
+          s = risenOpening(
+            content,
+            rules.autoDeploy({
+              version: 1,
+              run: null,
+              battle: rules.newBattle(setupForMap(content, map as never, { seed: `at${i}` })),
+            }),
+          );
+        } catch {
+          continue;
+        }
+        const legal = rules.legalActions(s);
+        for (const w of s.battle!.units.filter((u) => u.side === 'wright')) {
+          for (const t of peekTargets(s, legal, w.id, (a) => rules.previewAction(s, a))) {
+            const at = t.at ?? { x: t.x, y: t.y };
+            const foe = s.battle!.units.find(
+              (u) =>
+                u.side === 'drowned' &&
+                at.x >= u.x &&
+                at.x <= u.x + (u.size ?? 1) - 1 &&
+                at.y >= u.y &&
+                at.y <= u.y + (u.size ?? 1) - 1,
+            );
+            expect(foe, `${map}#${i} ${w.id} ${t.ability} → ${t.x},${t.y}`).toBeDefined();
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
+  });
+
+  it('PeekChips places a chip by its anchor, and a tap on it still gives the target tile', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const chips = createPeekChips(document, host);
+    chips.set('wren', [{ x: 2, y: 3, ability: 'bolt', label: 'Kills', ax: 4, ay: 3 }]);
+    chips.tick((x, y, h = 0) => ({ px: x * 100, py: y * 100 - h * 100 }));
+    // Beside (4, 3): ground (400, 300), so right of it at (463, 255).
+    expect(chips.hit(463, 255)).toMatchObject({ x: 2, y: 3, ability: 'bolt' });
+    expect(chips.hit(263, 255)).toBeNull();
+    chips.dispose();
+    host.remove();
+  });
+});
+
 describe('hud17: a peek chip sits beside its target, off the bodies and plates', () => {
   const c = { px: 200, py: 300 };
   const top = { px: 200, py: 210 };

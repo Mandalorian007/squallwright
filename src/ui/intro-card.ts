@@ -47,7 +47,7 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
   // The weather (refine3 #7): one line on first sight. It all lands when you end the turn.
   'weather:rain': {
     name: 'Rain',
-    line: 'When you end the turn, rain soaks the blue puddle tiles. Wet ground carries Bolt.',
+    line: 'When you end the turn, rain soaks the puddle tiles. Wet ground carries Bolt.',
     boss: false,
     weather: true,
   },
@@ -83,7 +83,7 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
   },
   beetle: {
     name: 'Brine beetle',
-    line: 'It bites the tile next to it. Push it away and it bites nothing.',
+    line: 'It bites the tile next to it. Knock it out first and it bites nothing.',
     boss: false,
   },
   spitter: {

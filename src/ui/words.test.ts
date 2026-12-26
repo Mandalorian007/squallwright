@@ -599,6 +599,13 @@ describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () 
       "Rime can't reach the Engine: the beetle is first in line.",
     );
     expect(refusalLine('Bolt', null, 'blocked', r)).toBe("Bolt can't reach there.");
+    // truth18: reached and refused, Rime says why (a boss, frozen, under water).
+    expect(refusalLine('Rime', 'the Dredger', "ice can't hold a boss", r)).toBe(
+      "Rime can't freeze the Dredger: ice can't hold a boss.",
+    );
+    expect(refusalLine('Rime', 'the beetle', 'the beetle is already frozen', r)).toBe(
+      "Rime can't freeze the beetle: the beetle is already frozen.",
+    );
   });
 });
 

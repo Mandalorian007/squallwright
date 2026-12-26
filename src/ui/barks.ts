@@ -19,6 +19,8 @@ import { wrightFace } from './glyphs';
 
 /** How long a bark stays up. */
 export const BARK_MS = 2200;
+/** truth18: the pill's fade-out (its CSS transition); the help line waits it out. */
+const BARK_FADE_MS = 240;
 
 /** Per-battle caps: how often each trigger may speak. */
 export const BARK_CAPS: Readonly<Record<BarkTrigger, number>> = {
@@ -275,6 +277,7 @@ export function createBarks(opts: {
   host.append(el);
   const mem = freshMemory();
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let back: ReturnType<typeof setTimeout> | null = null;
   let showing: string | null = null;
 
   /** Under the top bar, whatever the layout: the lowest HUD card that starts at the top. */
@@ -310,11 +313,18 @@ export function createBarks(opts: {
     doc.documentElement.dataset.swBark = '';
     showing = text;
     if (timer) clearTimeout(timer);
+    if (back) clearTimeout(back);
+    back = null;
     timer = setTimeout(() => {
       delete el.dataset.on;
-      delete doc.documentElement.dataset.swBark;
       showing = null;
       timer = null;
+      // truth18 (visual 14-confirm: the help line came back under the fading pill, two lines of
+      // words on one): the help line's words return once the pill's 220 ms fade has finished.
+      back = setTimeout(() => {
+        delete doc.documentElement.dataset.swBark;
+        back = null;
+      }, BARK_FADE_MS);
     }, BARK_MS);
   };
 
@@ -331,6 +341,7 @@ export function createBarks(opts: {
     },
     dispose() {
       if (timer) clearTimeout(timer);
+      if (back) clearTimeout(back);
       delete doc.documentElement.dataset.swBark;
       el.remove();
     },

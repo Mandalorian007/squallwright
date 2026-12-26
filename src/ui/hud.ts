@@ -1907,21 +1907,25 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     render();
   }
 
-  /** End turn may end at once, with no Confirm (only asked when no hero would be lost). */
+  /**
+   * End turn may end at once, with no Confirm (only asked when no hero would be lost).
+   *
+   * truth18 (panel 17: Ready on the boss's calm turn ended at once with three heroes free, while
+   * End turn asked elsewhere): one rule everywhere. While a hero can still act and a Drowned
+   * stands, the first tap asks ("Osric can still act"); the Hint pointing at End turn, a mouse
+   * hover's forecast and the calm turn no longer skip it.
+   */
   function oneTapEnd(): boolean {
     // No Drowned on the board and no shown mark: nothing a wright does now can be wasted, so End
     // turn needs no "can still act" confirm (squad8).
     if (noDrowned()) return true;
-    // calm16: the calm opening turn has nothing to waste (no one can be hit yet). A hero the
-    // weather would take still asks again (the alert check above).
-    if (calmTurn()) return true;
     // Every wright is done (rime1): there is nothing left to waste, and the forecast already
     // sits on or under the button, so a Confirm would only be an extra tap every turn.
     if (idleWrights() === 0) return true;
-    // teach5 (critic4 #20): the Hint (or the tutorial's line) has just pointed at End turn. A
-    // "can still act" confirm would contradict the advice the player is following.
-    if (hlPart === 'endTurn') return true;
-    return lastPointer === 'mouse' && !!forecast && !forecast.warn;
+    // calm16: the calm opening turn with only marks on the board: no one can be hit yet. A boss
+    // or a practice target standing on it can be (truth18), so that turn asks like any other.
+    if (calmTurn() && !battle()?.units.some((u) => u.side === 'drowned' && u.hp > 0)) return true;
+    return false;
   }
 
   // ---- Rendering ----

@@ -100,7 +100,7 @@ test('Sluice: the calm turn asks for one practice throw, then names the ice and 
 }) => {
   await asLesson(page, 'sluice', []);
   // First the board's two odd tiles, one of each pointed at; a tap on the line moves on.
-  await expect(help(page)).toHaveText('White is ice: no lightning. Brown rocks stop a throw.');
+  await expect(help(page)).toHaveText('Outlined: white ice stops chains, brown rock stops throws.');
   await shot(page, 'pace17/01-sluice-board-note');
   await page.locator('.sw-read[data-help]').click();
   await expect(help(page)).toHaveText('Calm turn: practice. Tap Osric, then throw the beetle.');
