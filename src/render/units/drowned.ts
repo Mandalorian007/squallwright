@@ -55,22 +55,22 @@ export function buildBeetle(): ModelDef {
   const stalks = b.joint('stalks', body, 0, 0.2, 0.17);
   const legs = b.joint('legs', root, 0, 0.1, 0);
 
-  b.ball(body, C.drownedBody, { at: [0, 0.13, 0], size: [0.5, 0.2, 0.6] });
+  b.ball(body, C.foeBody, { at: [0, 0.13, 0], size: [0.5, 0.2, 0.6] });
   // Wreck-plate: two overlapping plates with an iron seam and rivets. The body stays dark
   // (docs/design.md: Drowned body #22302f; critic3 found the old bone shell read as a white,
   // lit body). Bone shows only in a thin rim, the barnacles and the pincers; the eyes glow.
-  b.ball(body, C.drownedBody, { at: [0, 0.2, -0.05], size: [0.56, 0.2, 0.5] });
+  b.ball(body, C.foeBody, { at: [0, 0.2, -0.05], size: [0.56, 0.2, 0.5] });
   b.ring(body, C.bone, { at: [0, 0.17, -0.05], size: [1, 0.6, 0.9] }, 0.27, 0.014, 14);
   b.ball(body, C.silt, { at: [0, 0.18, 0.13], size: [0.46, 0.16, 0.28], rot: [0.25, 0, 0] });
   b.box(body, C.iron, { at: [0, 0.27, -0.02], size: [0.04, 0.05, 0.46] });
   b.box(body, C.rust, { at: [0, 0.235, 0.1], size: [0.4, 0.03, 0.04], rot: [0.25, 0, 0] });
   barnacles(b, body, 5, 0, 0.18, -0.08, 0.24, 0.1, 0.22, 1);
   // Head and eye stalks.
-  b.ball(body, C.drownedBody, { at: [0, 0.15, 0.25], size: [0.22, 0.12, 0.14] });
+  b.ball(body, C.foeBody, { at: [0, 0.15, 0.25], size: [0.22, 0.12, 0.14] });
   for (const x of [-0.06, 0.06]) {
     b.cyl(
       stalks,
-      C.drownedBody,
+      C.foeBody,
       { at: [x, 0.27, 0.21], size: [0.025, 0.15, 0.025], rot: [0.3, 0, x * 3] },
       0.5,
       0.5,
@@ -90,7 +90,7 @@ export function buildBeetle(): ModelDef {
   ] as const) {
     b.cyl(
       j,
-      C.drownedBody,
+      C.foeBody,
       { at: [sx * 0.2, 0.12, 0.28], size: [0.05, 0.18, 0.05], rot: [1.25, 0, -sx * 0.4] },
       0.5,
       0.5,
@@ -114,7 +114,7 @@ export function buildBeetle(): ModelDef {
       const z = -0.12 + i * 0.12;
       b.cyl(
         legs,
-        C.drownedBody,
+        C.foeBody,
         { at: [sx * 0.27, 0.06, z], size: [0.03, 0.2, 0.03], rot: [0, 0, sx * 1.0] },
         0.5,
         0.5,
@@ -162,7 +162,7 @@ export function buildSpitter(): ModelDef {
   const nozzle = b.joint('nozzle', body, 0, 0.25, 0.14);
   const legs = b.joint('legs', root, 0, 0.08, 0);
 
-  b.ball(body, C.drownedBody, { at: [0, 0.14, 0.04], size: [0.46, 0.22, 0.46] });
+  b.ball(body, C.foeBody, { at: [0, 0.14, 0.04], size: [0.46, 0.22, 0.46] });
   b.ball(body, C.bone, { at: [0, 0.17, 0.17], size: [0.38, 0.16, 0.22], rot: [0.4, 0, 0] });
   b.box(body, C.iron, { at: [0, 0.2, 0.25], size: [0.3, 0.025, 0.04], rot: [0.4, 0, 0] });
   for (const x of [-0.08, 0.08]) {
@@ -170,8 +170,8 @@ export function buildSpitter(): ModelDef {
   }
   // The bile sac: bulging, banded, wider than it is tall.
   b.ball(sac, C.bile, { at: [0, 0.32, -0.08], size: [0.48, 0.34, 0.44] });
-  b.ring(sac, C.drownedBody, { at: [0, 0.3, -0.08], size: [1, 1, 0.92] }, 0.235, 0.015, 14);
-  b.ring(sac, C.drownedBody, { at: [0, 0.39, -0.08], size: [1, 1, 0.92] }, 0.185, 0.013, 14);
+  b.ring(sac, C.foeBody, { at: [0, 0.3, -0.08], size: [1, 1, 0.92] }, 0.235, 0.015, 14);
+  b.ring(sac, C.foeBody, { at: [0, 0.39, -0.08], size: [1, 1, 0.92] }, 0.185, 0.013, 14);
   barnacles(b, sac, 3, 0, 0.34, -0.12, 0.2, 0.14, 0.18, 4);
   // The nozzle: an iron-ringed bone spout aimed up and forward.
   b.cyl(
@@ -187,7 +187,7 @@ export function buildSpitter(): ModelDef {
     for (const z of [-0.08, 0.12]) {
       b.cyl(
         legs,
-        C.drownedBody,
+        C.foeBody,
         { at: [sx * 0.22, 0.05, z], size: [0.045, 0.16, 0.045], rot: [0, 0, sx * 0.9] },
         0.5,
         0.5,
@@ -232,7 +232,7 @@ export function buildShellback(): ModelDef {
   const head = b.joint('head', hull, 0, 0.12, 0.3);
   const legs = b.joint('legs', root, 0, 0.1, 0);
 
-  b.ball(hull, C.drownedBody, { at: [0, 0.12, 0], size: [0.72, 0.16, 0.8] });
+  b.ball(hull, C.foeBody, { at: [0, 0.12, 0], size: [0.72, 0.16, 0.8] });
   // The hull: keel up, strakes along its sides, crusted with barnacles.
   b.ball(hull, C.bone, { at: [0, 0.24, 0], size: [0.84, 0.46, 0.88] }, 1);
   for (const [y, w] of [
@@ -245,7 +245,7 @@ export function buildShellback(): ModelDef {
   b.box(hull, C.iron, { at: [0, 0.47, 0.32], size: [0.05, 0.08, 0.06], rot: [0.5, 0, 0] });
   barnacles(b, hull, 9, 0, 0.22, -0.02, 0.36, 0.22, 0.4, 2);
   // A low head under the bow rim.
-  b.ball(head, C.drownedBody, { at: [0, 0.12, 0.37], size: [0.3, 0.14, 0.16] });
+  b.ball(head, C.foeBody, { at: [0, 0.12, 0.37], size: [0.3, 0.14, 0.16] });
   for (const x of [-0.08, 0.08]) {
     b.ball(head, C.drownedEye, { at: [x, 0.14, 0.44], size: 0.068, glow: 'eye', power: EYE }, 0);
   }
@@ -254,7 +254,7 @@ export function buildShellback(): ModelDef {
     for (const z of [-0.22, 0.2]) {
       b.cyl(
         legs,
-        C.drownedBody,
+        C.foeBody,
         { at: [sx * 0.36, 0.085, z], size: [0.1, 0.16, 0.1], rot: [0, 0, sx * 0.6] },
         0.45,
         0.6,
@@ -302,7 +302,7 @@ export function buildSiphon(): ModelDef {
   // The bell: a dark dome under bone plates, a skirt of plates round the rim.
   b.lathe(
     bell,
-    C.drownedBody,
+    C.foeBody,
     [0.31, 0.28, 0.3, 0.36, 0.25, 0.46, 0.15, 0.54, 0.0, 0.57],
     { at: [0, 0, 0] },
     10,
@@ -345,7 +345,7 @@ export function buildSiphon(): ModelDef {
     const z = Math.cos(a) * 0.2;
     b.tube(
       tendrils,
-      C.drownedBody,
+      C.foeBody,
       [x, 0.3, z, x * 1.1, 0.2, z * 1.1, x * 0.9, 0.11, z * 0.9],
       0.022,
       { at: [0, 0, 0] },
@@ -403,7 +403,7 @@ export function buildTidecaller(): ModelDef {
   // A body that rises out of the water: no legs, a hunched carapace, a conch hood.
   b.lathe(
     body,
-    C.drownedBody,
+    C.foeBody,
     [0.22, 0.0, 0.2, 0.12, 0.15, 0.28, 0.13, 0.38, 0.08, 0.44],
     { at: [0, 0, 0] },
     10,
@@ -421,7 +421,7 @@ export function buildTidecaller(): ModelDef {
     },
     8,
   );
-  b.ball(head, C.drownedBody, { at: [0, 0.46, 0.1], size: [0.13, 0.1, 0.08] });
+  b.ball(head, C.foeBody, { at: [0, 0.46, 0.1], size: [0.13, 0.1, 0.08] });
   for (const x of [-0.045, 0.045]) {
     b.ball(head, C.drownedEye, { at: [x, 0.47, 0.135], size: 0.05, glow: 'eye', power: EYE }, 0);
   }
@@ -432,7 +432,7 @@ export function buildTidecaller(): ModelDef {
   ] as const) {
     b.tube(
       j,
-      C.drownedBody,
+      C.foeBody,
       [sx * 0.13, 0.36, 0.02, sx * 0.22, 0.4, 0.06, sx * 0.27, 0.5, 0.08],
       0.026,
       { at: [0, 0, 0] },
@@ -504,7 +504,7 @@ export function buildMaelstrom(): ModelDef {
     });
   }
   // The ring: a wreck-plate collar round the mouth.
-  b.ring(ring, C.drownedBody, { at: [0, 0.12, 0] }, 0.74, 0.16, 20);
+  b.ring(ring, C.foeBody, { at: [0, 0.12, 0] }, 0.74, 0.16, 20);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU;
     b.box(ring, i % 3 === 0 ? C.rust : C.iron, {
@@ -553,7 +553,7 @@ export function buildMaelstrom(): ModelDef {
     );
   }
   // The eye fills the ring: a dark globe, a glowing iris, a black slit.
-  b.ball(eye, C.drownedBody, { at: [0, 0.3, 0], size: [1.02, 0.6, 1.02] }, 2);
+  b.ball(eye, C.foeBody, { at: [0, 0.3, 0], size: [1.02, 0.6, 1.02] }, 2);
   b.ring(iris, C.drownedEye, { at: [0, 0.6, 0.02], size: [1, 1, 1] }, 0.2, 0.05, 18);
   b.cyl(
     iris,
@@ -640,7 +640,7 @@ export function buildEngine(): ModelDef {
   b.ring(drum, C.rust, { at: [0, 0.26, 0] }, 0.72, 0.03, 18);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * TAU + Math.PI / 4;
-    b.box(drum, C.drownedBody, {
+    b.box(drum, C.foeBody, {
       at: [Math.sin(a) * 0.96, 0.13, Math.cos(a) * 0.96],
       size: [0.12, 0.2, 0.4],
       rot: [0.3, a, 0],

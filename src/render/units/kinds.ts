@@ -142,17 +142,17 @@ function lightAt(
 /**
  * Draw scale per kind. Models are authored at roughly 1 tile = 1 unit; at phone scale (a tile
  * is 45-60 px) the Drowned need to fill their tile to read, and the wrights need to stand
- * well above them. A model may overhang its tile edge slightly (|x|,|z| <= 0.55).
+ * well above them (legible18: every hero and small Drowned a step larger, still inside). A model may overhang its tile edge slightly (|x|,|z| <= 0.55).
  */
 export const UNIT_SCALE: Record<ModelKind, number> = {
-  wren: 1.32,
+  wren: 1.4,
   osric: 1.18,
-  hesper: 1.32,
-  beetle: 1.12,
-  spitter: 1.35,
-  shellback: 1.15,
+  hesper: 1.42,
+  beetle: 1.14,
+  spitter: 1.45,
+  shellback: 1.17,
   siphon: 1.4,
-  tidecaller: 1.25,
+  tidecaller: 1.3,
   maelstrom: 1.05,
   engine: 1.05,
   // Size-1 bosses: a third larger than the small Drowned (boss5), inside `BOSS_HALF`.

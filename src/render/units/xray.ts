@@ -57,7 +57,8 @@ const RIM_PX = 2;
  * unit in the open is inked (`HERO_EDGE_PX`) and its side's colour shows outside the ink, so the
  * Drowned's lilac shows 1.5 px past their ink the way a wright's colour shows past hers.
  */
-const KEYLINE_PX = 4;
+// legible18: 4.5 px (was 4): a dark Drowned's light rim must carry its whole silhouette.
+const KEYLINE_PX = 4.5;
 /** How far a boss's keyline grows past the model, in CSS px (boss5): bold enough to name it. */
 export const BOSSLINE_PX = 5;
 /**
@@ -66,8 +67,9 @@ export const BOSSLINE_PX = 5;
  * identity colour out to `HERO_RIM_PX`. The ink separates her from any tile tint (her own gold
  * included); the halo names her on the dark board.
  */
-export const HERO_EDGE_PX = 2.5;
-export const HERO_RIM_PX = 4.5;
+// legible18 (panel 17: units sank into the board): a bolder ink line on every unit.
+export const HERO_EDGE_PX = 3;
+export const HERO_RIM_PX = 5;
 /** The ink line inside a wright's colour halo: the outline colour (hero10). */
 export const HERO_EDGE_HEX = UNIT_HEX.outline;
 
