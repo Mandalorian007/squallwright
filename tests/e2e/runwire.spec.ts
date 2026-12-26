@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, screen, shot } from './helpers';
+import { boot, DEV_URL, frames, pastCalm, screen, shot } from './helpers';
 
 interface Win {
   __sw: {
@@ -267,6 +267,8 @@ async function stageLastStand(page: Page): Promise<GameState> {
     undefined,
     { timeout: 30_000, polling: 100 },
   );
+  // calm16: turn 1 has no Drowned on the board (R-10.1b); stage the last stand on turn 2.
+  await pastCalm(page);
   const s = structuredClone((await battleState(page))!);
   const b = s.battle!;
   expect(b.phase).toBe('player');

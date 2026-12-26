@@ -36,7 +36,8 @@ afterEach(() => {
 const banner = () => root.querySelector('.sw-banner') as HTMLElement;
 const on = () => banner().hasAttribute('data-on');
 const title = () => banner().querySelector('.sw-banner__title')?.textContent ?? '';
-const step = (s: string, turn = 1) => ({ type: 'step', step: s, turn }) as GameEvent;
+// calm16: turn 2 by default; the end of turn 1 is the calm opening's first rise (R-10.1b).
+const step = (s: string, turn = 2) => ({ type: 'step', step: s, turn }) as GameEvent;
 const weather = (kind: string) =>
   ({
     type: 'weather',
@@ -66,7 +67,7 @@ describe('the Drowned turn strip', () => {
       step('surface'),
       surfaced as GameEvent,
       step('telegraph'),
-      step('player', 2),
+      step('player', 3),
     ];
     endTurn(events);
     const seen: string[] = [];
@@ -105,6 +106,15 @@ describe('the Drowned turn strip', () => {
     // No one surfaced: the strip keeps its words, no time spent.
     expect(hud.play([events[3]!], state)).toBe(0);
     expect(title()).toBe('The Drowned move');
+  });
+
+  it('the calm opening turn ends with the first rise, under its own words (calm16)', () => {
+    const surfaced = { type: 'surface', unit: 'd1', def: 'beetle', at: { x: 0, y: 0 } };
+    const events = [step('weather', 1), step('surface', 1), surfaced as GameEvent];
+    endTurn(events);
+    for (const e of events) hud.play([e], state);
+    expect(on()).toBe(true);
+    expect(title()).toBe('The Drowned rise');
   });
 
   it('a skipped turn takes the strip with it', () => {

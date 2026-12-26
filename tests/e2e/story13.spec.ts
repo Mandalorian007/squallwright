@@ -6,7 +6,7 @@
  * The fixture marks every scene seen; this spec turns that off (`storySeen: false`).
  */
 import { expect, type Page, test } from './fixtures';
-import { boot, DEV_URL, shot } from './helpers';
+import { boot, DEV_URL, pastCalm, shot } from './helpers';
 
 type Win = {
   __sw: {
@@ -52,6 +52,13 @@ test('the prologue plays once before the first battle, and Skip is always there'
   await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
   const seen = await page.evaluate(() => localStorage.getItem('thunderclap:squallwright:story'));
   expect(seen).toContain('prologue');
+  // roster16: let the battle's top bar settle before the layout guard reads it (Wren's Millrace
+  // has no waves, so its goal line, "Clear the shore", is a little wider than "Hold the shore").
+  await page.waitForFunction(() => {
+    const b = (window as unknown as Win).__sw.battle;
+    return !!b && !b.busy();
+  });
+  await expect(page.locator('.sw-turn__aim')).toBeVisible();
 });
 
 test('a bark is a slim line under the top bar that ignores taps and fades', async ({ page }) => {
@@ -60,6 +67,8 @@ test('a bark is a slim line under the top bar that ignores taps and fades', asyn
   await boot(page, `${DEV_URL}?scene=battle&seed=1`);
   await page.waitForFunction(() => !!(window as unknown as Win).__sw.battle);
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
+  // calm16 (R-10.1b): nothing to kill on the calm turn; the first kill comes on turn 2.
+  await pastCalm(page);
 
   let said: string | null = null;
   const acts = await page.evaluate(() =>

@@ -2,6 +2,26 @@
   "version": 1,
   "title": "The Drowning Coast",
   "scenes": {
+    "prologue:wren": {
+      "kicker": "Prologue",
+      "title": "The Drowning Coast",
+      "lines": [
+        {
+          "who": "wren",
+          "text": "Nine days, and the tide won't go out. Something's ringing under the bay."
+        },
+        {
+          "who": "wren",
+          "text": "Drowned on the mill road! And the others are still a day out.",
+          "mood": "worried"
+        },
+        {
+          "who": "wren",
+          "text": "Just me and my rod, then. Nobody touches those houses.",
+          "mood": "happy"
+        }
+      ]
+    },
     "prologue": {
       "kicker": "Prologue",
       "title": "The Drowning Coast",
@@ -21,6 +41,46 @@
         {
           "who": "osric",
           "text": "I push, Hesper pins, you zap. Mind the houses."
+        }
+      ]
+    },
+    "join:osric": {
+      "kicker": "A hero joins",
+      "title": "Osric",
+      "lines": [
+        {
+          "who": "osric",
+          "text": "Osric Vane, galewright. Sorry I'm late. The wind was against me.",
+          "mood": "happy"
+        },
+        {
+          "who": "wren",
+          "text": "Osric! You came! There are loads of them.",
+          "mood": "happy"
+        },
+        {
+          "who": "osric",
+          "text": "My Gust throws one hard. Into a rock, the edge, or its friends."
+        }
+      ]
+    },
+    "join:hesper": {
+      "kicker": "A hero joins",
+      "title": "Hesper",
+      "lines": [
+        {
+          "who": "hesper",
+          "text": "Hesper Rime. I kept the fen lanterns. Now I keep you two alive.",
+          "mood": "happy"
+        },
+        {
+          "who": "osric",
+          "text": "About time. The reeds are crawling with them.",
+          "mood": "worried"
+        },
+        {
+          "who": "hesper",
+          "text": "My Rime hits the first in line hard. The ones behind it freeze."
         }
       ]
     },

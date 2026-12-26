@@ -7,7 +7,15 @@ import { loadContent, setupForMap } from '../../content';
 import { intentTiles as rulesIntentTiles } from '../../rules/drowned';
 import { createRules } from '../../rules/index';
 import { createRng } from '../../rules/rng';
-import type { AbilityId, Action, GameEvent, GameState, Unit, UnitId } from '../../rules/types';
+import type {
+  AbilityId,
+  Action,
+  GameEvent,
+  GameState,
+  Unit,
+  UnitId,
+  WrightId,
+} from '../../rules/types';
 import { chooseBotAction } from '../controller/bot';
 import {
   CUE_TEXT,
@@ -28,11 +36,20 @@ const content = loadContent();
 const rules = createRules(content);
 
 /** A stand-in for the battle scene: dispatches through the rules and mirrors its UI into `step`. */
-function harness(tutorial: Tutorial, map = 'millrace', seed = 'tut') {
+function harness(
+  tutorial: Tutorial,
+  map = 'millrace',
+  seed = 'tut',
+  // roster16: Millrace is the tutorial run's first battle, which Wren fights alone.
+  roster: readonly WrightId[] | undefined = map === 'millrace' ? ['wren'] : undefined,
+) {
   let state: GameState = {
     version: 1,
     run: null,
-    battle: rules.newBattle(setupForMap(content, map, { seed })),
+    battle: rules.newBattle({
+      ...setupForMap(content, map, { seed }),
+      ...(roster ? { roster } : {}),
+    }),
   };
   let ui: TutorialUi = { selection: { unit: null, ability: null }, preview: null };
   /** Every distinct cue that came up, in order (a cue staying up is listed once). */
@@ -93,32 +110,30 @@ type H = ReturnType<typeof harness>;
 
 /** Into the player's turn: a deploy phase (pre-D-032 rules) is confirmed; auto-deploy skips it. */
 function begin(h: H) {
-  const first = h.start();
-  if (h.state.battle?.phase === 'deploy') return h.dispatch({ type: 'confirmDeploy' });
-  return first;
+  let cue = h.start();
+  if (h.state.battle?.phase === 'deploy') cue = h.dispatch({ type: 'confirmDeploy' });
+  // calm16 (R-10.1b): the calm opening turn teaches nothing; the Drowned rise as it ends.
+  if (h.state.battle?.calm) {
+    expect(cue).toBeNull();
+    cue = h.dispatch({ type: 'endTurn' });
+  }
+  return cue;
 }
 
 /**
- * Turn 1 of Millrace (seed 'tut'), as a first player might: Hesper steps aside, Osric wades to the
- * race and blows the beetle in it back onto the one at the mill, Wren bolts the race, which
- * chains through both, and the turn ends.
+ * Turn 1 of Millrace (seed 'tut'), as a first player might (roster16: Wren alone). A beetle wades
+ * into the race toward the mill; Wren steps up and bolts the race, which zaps it through the
+ * water, and the turn ends.
  */
 function playTurnOne(h: H, opts: { readNotes: boolean }) {
   const ids: (string | undefined)[] = [];
   ids.push(begin(h)?.id);
-  ids.push(h.select('hesper')?.id);
-  ids.push(h.dispatch({ type: 'move', unit: 'hesper', x: 4, y: 6 })?.id);
-  ids.push(h.select('osric')?.id);
-  ids.push(h.dispatch({ type: 'move', unit: 'osric', x: 2, y: 4 })?.id);
-  ids.push(h.choose('gust')?.id);
-  ids.push(h.aim(2, 3)?.id);
-  ids.push(h.dispatch({ type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 3 })?.id);
   if (opts.readNotes) ids.push(h.tap()?.id);
   ids.push(h.select('wren')?.id);
-  ids.push(h.dispatch({ type: 'move', unit: 'wren', x: 1, y: 4 })?.id);
+  ids.push(h.dispatch({ type: 'move', unit: 'wren', x: 2, y: 4 })?.id);
   ids.push(h.choose('bolt')?.id);
-  ids.push(h.aim(1, 2)?.id);
-  ids.push(h.dispatch({ type: 'ability', unit: 'wren', ability: 'bolt', x: 1, y: 2 })?.id);
+  ids.push(h.aim(2, 2)?.id);
+  ids.push(h.dispatch({ type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 2 })?.id);
   ids.push(h.select(null)?.id);
   ids.push(h.dispatch({ type: 'endTurn' })?.id);
   return ids;
@@ -143,10 +158,11 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
   it('teaches the cues in order, one line at a time', () => {
     const h = harness(createTutorial());
     playTurnOne(h, { readNotes: true });
-    // onboard13 (audit #15): the red badges are read before the first action. Picking Hesper
-    // first counts as having learned to pick a hero, so "Tap Wren" never needs to show.
-    expect(h.shown).toEqual(['intents', 'move', 'ability', 'endTurn']);
-    expect(h.state.battle?.turn).toBe(2);
+    // onboard13 (audit #15): the red badges are read before the first action. roster16: Wren is
+    // alone, so tapping the note brings up "Tap Wren", then her move, Bolt and End turn.
+    expect(h.shown).toEqual(['intents', 'select', 'move', 'ability', 'endTurn']);
+    // calm16: turn 1 is the calm opening (R-10.1b), so the lesson's turn is turn 2.
+    expect(h.state.battle?.turn).toBe(3);
   });
 
   it('says each line in a few warm words, naming Hint and Undo once', () => {
@@ -208,9 +224,14 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     expect(last.finished).toBe(true);
     expect(isProgress(last)).toBe(true);
 
-    // The next battle with that progress: none of battle 1's lines, only Osric's throw (onboard13).
-    const again = harness(createTutorial(undefined, { progress: last }), 'millrace', 'second');
-    playTurnOne(again, { readNotes: false });
+    // The next battle with that progress (roster16: Sluice, where Osric joins): none of battle
+    // 1's lines, only Osric's throw (onboard13).
+    const again = harness(createTutorial(undefined, { progress: last }), 'sluice', 'second', [
+      'wren',
+      'osric',
+    ]);
+    begin(again);
+    again.select('osric');
     expect(again.shown.length).toBeGreaterThan(0);
     expect(again.shown.every((id) => id === 'throwPick' || id === 'throwAim')).toBe(true);
   });
@@ -222,8 +243,9 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     begin(h);
     expect(t.taught).toBe(false);
     playTurnOne(h, { readNotes: true });
-    // Turn 2: every cue has had its line and none is up, so the battle's own cards may show.
-    expect(h.state.battle?.turn).toBe(2);
+    // Turn 3 (after the calm opening and the lesson's turn): every cue has had its line and none
+    // is up, so the battle's own cards may show.
+    expect(h.state.battle?.turn).toBe(3);
     expect(t.active).toBeNull();
     expect(t.finished).toBe(false);
     expect(t.taught).toBe(true);
@@ -267,8 +289,8 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
 
   it('reset plays the cues again', () => {
     const t = createTutorial(undefined, { progress: { version: 1, seen: [], finished: true } });
-    const h = harness(t);
-    // Battle 1 is done: this battle teaches Osric's throw, not battle 1's lines.
+    const h = harness(t, 'millrace', 'tut', ['wren', 'osric']);
+    // Battle 1 is done: a battle with Osric in it teaches his throw, not battle 1's lines.
     expect(begin(h)?.id).toBe('throwPick');
     t.reset();
     expect(t.finished).toBe(false);
@@ -346,7 +368,7 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
 });
 
 describe('intent tiles come from the rules', () => {
-  /** Millrace once the wrights are placed: the Drowned have telegraphed. */
+  /** Millrace on turn 2: the Drowned have risen and telegraphed. */
   const battle = () => {
     const start = rules.newBattle(setupForMap(content, 'millrace', { seed: 'tut' }));
     if (start.phase !== 'deploy') return start;
@@ -354,7 +376,8 @@ describe('intent tiles come from the rules', () => {
       { version: 1, run: null, battle: start },
       { type: 'confirmDeploy' },
     );
-    return s.state.battle!;
+    // calm16: past the calm opening turn (R-10.1b); the risen Drowned telegraph on turn 2.
+    return rules.applyAction(s.state, { type: 'endTurn' }).state.battle!;
   };
 
   it('a two-tile boss throws its line from the edge it faces, both ways when it says so', () => {

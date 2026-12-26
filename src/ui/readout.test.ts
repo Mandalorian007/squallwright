@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import { dailySetup } from '../game/daily/setup';
 import { createRules } from '../rules';
+import { risenOpening } from '../rules/testing';
 import type { Action, AlmanacCard, GameEvent, GameState, Preview } from '../rules/types';
 import { firstRunBattle } from '../scenes/flow';
 import { endSubtitle, endTurnDelta, glassCost, readPreview } from './readout';
@@ -243,7 +244,10 @@ describe('the real rules on the-eye', () => {
   /** The final at the player's first turn, with a calm card and Wren beside the ring. */
   const eye = (hp?: number): GameState => {
     const battle = rules.newBattle(setupForMap(content, 'the-eye', { seed: 'words3' }));
-    const s = rules.applyAction({ version: 1, run: null, battle }, { type: 'confirmDeploy' }).state;
+    const s = risenOpening(
+      content,
+      rules.applyAction({ version: 1, run: null, battle }, { type: 'confirmDeploy' }).state,
+    );
     const b = s.battle!;
     b.almanac.current = calm;
     const wren = b.units.find((u) => u.id === 'wren')!;
@@ -290,7 +294,7 @@ describe('the glass an action costs now (truth6)', () => {
   /** A run's first battle at `seed`, deployed where the game puts the wrights. */
   const start = (seed: string): GameState => {
     let s = firstRunBattle(rules, seed);
-    s = rules.applyAction(s, { type: 'confirmDeploy' }).state;
+    s = risenOpening(loadContent(), rules.applyAction(s, { type: 'confirmDeploy' }).state);
     expect(s.battle?.phase).toBe('player');
     return s;
   };
@@ -309,7 +313,7 @@ describe('the glass an action costs now (truth6)', () => {
   it('Gust into a house: "Costs 1 heart now", and Confirm costs exactly that', () => {
     // D-032: Sea-wall's opening, where Gust throws a Drowned into a house.
     const battle = rules.newBattle(setupForMap(loadContent(), 'sea-wall', { seed: 'p' }));
-    const s = rules.autoDeploy({ run: null, battle } as GameState);
+    const s = risenOpening(loadContent(), rules.autoDeploy({ run: null, battle } as GameState));
     const a: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 5 };
     expect(rules.legalActions(s)).toContainEqual(a);
     const { p, r, ctx } = read(s, a);
@@ -374,7 +378,7 @@ describe("the action's own harm to a wright (ux10)", () => {
 
   it('a chain through the water Osric stands in never downs him (lightning spares wrights, D-032)', () => {
     let s = firstRunBattle(rules, 'seed-3');
-    s = rules.applyAction(s, { type: 'confirmDeploy' }).state;
+    s = risenOpening(loadContent(), rules.applyAction(s, { type: 'confirmDeploy' }).state);
     const b = s.battle!;
     const at = (x: number, y: number) => b.tiles[y * b.width + x]!;
     const foe = b.units.find((u) => u.side === 'drowned')!;
@@ -474,11 +478,14 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
     const rules = createRules(content);
     const setup = dailySetup(content, '2026-12-21');
     let s: GameState = pinDaily7(
-      rules.autoDeploy({
-        version: 1,
-        run: null,
-        battle: rules.newBattle(setup.battle),
-      }),
+      risenOpening(
+        content,
+        rules.autoDeploy({
+          version: 1,
+          run: null,
+          battle: rules.newBattle(setup.battle),
+        }),
+      ),
     );
     for (const a of [
       { type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 4 }, // kit11: nudges Hesper east

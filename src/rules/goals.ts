@@ -31,7 +31,8 @@ export function starTurnOf(b: GoalBattle): number {
   if (b.kind !== 'battle' || b.turnLimit <= 0) return 0;
   const n = b.starTurn ?? b.turnLimit - 1;
   // A quick goal no one can meet (before the last wave lands) is no goal: use the turn after it.
-  return Math.max(n, lastWaveTurn(b) + 1, 1);
+  // calm16: turn 1 is the calm set-up turn (R-10.1b), so the earliest quick goal is turn 2.
+  return Math.max(n, lastWaveTurn(b) + 1, 2);
 }
 
 /** The battle's optional goals (always two), with where each stands now. */
@@ -99,7 +100,10 @@ export function battleAim(
 export function easyStart(b: BattleState): BattleState {
   if (b.easy) return b;
   const next: BattleState = { ...b, easy: true };
-  const keep = b.phase === 'deploy' ? b.spawns.length : marksThisTurn(next);
-  next.spawns = b.spawns.slice(0, Math.min(b.spawns.length, keep));
+  // calm16: the opening marks (the map's starting Drowned, R-10.1b) are never trimmed.
+  const opening = b.spawns.filter((m) => m.opening);
+  const wave = b.spawns.filter((m) => !m.opening);
+  const keep = b.phase === 'deploy' ? wave.length : marksThisTurn(next);
+  next.spawns = [...opening, ...wave.slice(0, Math.min(wave.length, keep))];
   return next;
 }

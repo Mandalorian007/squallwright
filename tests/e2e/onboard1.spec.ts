@@ -90,6 +90,24 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
     () => (window as unknown as Win).__sw.battle!.state().battle!.glassMax,
   );
   expect(full).toBe(10);
+  // roster16: two beetles can't empty ten hearts, so the saved battle is left on one heart and
+  // the page reloaded (once: the init script writes it on the first load only). The retry slot
+  // still holds the battle's start, full hearts and all.
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('thunderclap:squallwright:run')))
+    .toContain('millrace');
+  const raw = await page.evaluate(() => localStorage.getItem('thunderclap:squallwright:run')!);
+  const env = JSON.parse(raw);
+  env.d.state.battle.glass = 1;
+  env.d.state.run.glass = 1;
+  await page.context().addInitScript((saved: string) => {
+    if (sessionStorage.getItem('onboard1-one-heart')) return;
+    sessionStorage.setItem('onboard1-one-heart', '1');
+    localStorage.setItem('thunderclap:squallwright:run', saved);
+  }, JSON.stringify(env));
+  await boot(page, `${DEV_URL}?sw=fake&seed=3`);
+  await page.getByTestId('continue').click();
+  await page.waitForFunction(() => !!(window as unknown as Win).__sw.battle);
   await loseByWaiting(page);
   const retry = page.getByTestId('result-retry');
   await expect(retry).toBeVisible();

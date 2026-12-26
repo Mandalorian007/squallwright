@@ -80,6 +80,7 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
     ...(s.easy ? { easy: true } : {}),
     ...(s.starTurn !== undefined ? { starTurn: s.starTurn } : {}),
     ...(s.dive ? { dive: { ...s.dive } } : {}),
+    ...(s.roster ? { roster: s.roster.slice() } : {}),
     enemyPool: s.enemyPool,
     turn: s.turn,
     turnLimit: s.turnLimit,
@@ -116,17 +117,24 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
  * mutated (rewind clones it again before use).
  */
 export function cloneBattle(s: BattleState): BattleState {
-  return { ...cloneCore(s), turnStart: s.turnStart };
+  return { ...cloneCore(s), turnStart: s.turnStart, ...calmOf(s) };
 }
+
+/**
+ * calm16 (R-10.1b): the calm flag goes last, after `turnStart`, as on a live state (`beginTurn`
+ * sets it on a state that already has `turnStart`), so a state and its undo or rewind copy
+ * serialise to the same JSON.
+ */
+const calmOf = (s: BattleSnapshot): { calm?: true } => (s.calm ? { calm: true } : {});
 
 /** The Stillwater snapshot of a state (R-13.2): a deep copy without its own snapshot. */
 export function snapshotOf(s: BattleState): BattleSnapshot {
-  return cloneCore(s);
+  return { ...cloneCore(s), ...calmOf(s) };
 }
 
 /** Restore a snapshot as a live state. */
 export function fromSnapshot(snap: BattleSnapshot, turnStart: BattleSnapshot | null): BattleState {
-  return { ...cloneCore(snap), turnStart };
+  return { ...cloneCore(snap), turnStart, ...calmOf(snap) };
 }
 
 export function cloneGame(g: GameState): GameState {
@@ -140,6 +148,7 @@ export function cloneGame(g: GameState): GameState {
           upgrades: g.run.upgrades.slice(),
           pages: g.run.pages.slice(),
           totals: { ...g.run.totals },
+          ...(g.run.party ? { party: g.run.party.slice() } : {}),
         }
       : null,
     battle: g.battle ? cloneBattle(g.battle) : null,
@@ -317,13 +326,21 @@ export function wavesLeft(
 ): number {
   if (s.kind !== 'battle' || s.turnLimit <= 0) return 0;
   let n = s.spawns.length > 0 ? 1 : 0;
-  // In the deploy phase turn 1's marks are not placed yet.
-  const from = s.phase === 'deploy' ? s.turn : s.turn + 1;
+  // In the deploy phase turn 1's marks are not placed yet; the opening marks (R-10.1b) already
+  // on the board rise with them, as one wave.
+  const from = s.phase === 'deploy' && n === 0 ? s.turn : s.turn + 1;
   for (let t = Math.max(1, from); t < s.turnLimit; t++) {
     if (marksThisTurn({ ...s, turn: t }) > 0) n++;
   }
   return n;
 }
+
+/**
+ * calm16 (R-10.1b): is this the calm opening turn's player phase? No Drowned telegraph on it, so
+ * the screen shows only the rings and their "they rise next turn" line.
+ */
+export const isCalmTurn = (s: Pick<BattleState, 'phase'> & Partial<Pick<BattleState, 'calm'>>) =>
+  s.phase === 'player' && s.calm === true;
 
 /** The last turn on which a wave surfaces (0 if none): after it, clearing the shore wins. */
 export function lastWaveTurn(

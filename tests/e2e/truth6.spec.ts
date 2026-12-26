@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -38,6 +38,9 @@ async function begin(page: Page): Promise<void> {
     () => (window as unknown as Win).__sw?.battle?.state().battle?.phase === 'player',
   );
   await idle(page);
+  // calm16 (R-10.1b): past the calm opening turn; on turn 2 the Drowned stand where the gust
+  // below expects them.
+  await pastCalm(page);
 }
 
 const glassNow = (page: Page) =>

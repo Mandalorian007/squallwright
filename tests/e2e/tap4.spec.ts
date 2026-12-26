@@ -176,10 +176,12 @@ for (const vp of VIEWPORTS) {
         `[tap4] ${vp.name}: selected tile ${sel.tw.toFixed(1)} x ${sel.th.toFixed(1)} zoom ${sel.zoom.toFixed(2)}`,
       );
       expect(sel.bad).toEqual([]);
-      // D-030c: a pick never zooms (in portrait it may slide the board sideways to show her
-      // moves; every one of them is on screen, checked above).
+      // D-030c: a pick never zooms in (in portrait it may slide the board sideways to show her
+      // moves; every one of them is on screen, checked above). edges16: with an empty side tip in
+      // her reach, the kept span takes her lit tiles and the board eases out a little instead.
       expect(sel.zoom).toBe(1);
-      expect(sel.th).toBeCloseTo(base.th, 1);
+      expect(sel.th).toBeLessThanOrEqual(base.th + 0.05);
+      expect(sel.th).toBeGreaterThanOrEqual(base.th * 0.85);
       await shot(page, `tap4/${vp.name}-selected`);
 
       // Putting her down leaves the whole board where it was.

@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import { createRules } from '../rules';
+import { risenOpening } from '../rules/testing';
 import type { Action, GameState } from '../rules/types';
 import { createPeekChips } from '../ui/peek-chips';
 import { flowHint, resolveTap, type Selection } from './battle-model';
@@ -18,11 +19,15 @@ type Hit = Extract<Action, { type: 'ability' }>;
 function scene(): { s: GameState; unit: string; move: { x: number; y: number }; hit: Hit } {
   for (const map of ['the-cut', 'millrace', 'mill-dam', 'blowhole']) {
     for (let i = 0; i < 6; i++) {
-      const s = rules.autoDeploy({
-        version: 1,
-        run: null,
-        battle: rules.newBattle(setupForMap(content, map as never, { seed: `chip${i}` })),
-      });
+      // calm16: on a risen turn-1 board (the calm opening has no Drowned to hit).
+      const s = risenOpening(
+        content,
+        rules.autoDeploy({
+          version: 1,
+          run: null,
+          battle: rules.newBattle(setupForMap(content, map as never, { seed: `chip${i}` })),
+        }),
+      );
       const legal = rules.legalActions(s);
       for (const hit of legal) {
         if (hit.type !== 'ability') continue;
@@ -98,11 +103,14 @@ describe('truth15: a move never silently spends the action (critic 10z)', () => 
       for (let i = 0; i < 4 && found < 3; i++) {
         let s: GameState;
         try {
-          s = rules.autoDeploy({
-            version: 1,
-            run: null,
-            battle: rules.newBattle(setupForMap(content, map as never, { seed: `mv${i}` })),
-          });
+          s = risenOpening(
+            content,
+            rules.autoDeploy({
+              version: 1,
+              run: null,
+              battle: rules.newBattle(setupForMap(content, map as never, { seed: `mv${i}` })),
+            }),
+          );
         } catch {
           continue;
         }

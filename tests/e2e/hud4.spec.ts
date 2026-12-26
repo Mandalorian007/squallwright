@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -27,6 +27,10 @@ test('End turn reads Confirm with a spoken name', async ({ page }) => {
   await boot(page, `${DEV_URL}?scene=hud`);
   const end = page.locator('button.sw-end__btn');
   await expect(end).toBeVisible();
+  // calm16: turn 1 is the calm set-up turn; its button reads Ready and one tap ends it.
+  await expect(end).toHaveAttribute('aria-label', 'Ready: the Drowned rise');
+  await end.tap();
+  await expect(end).toContainText(/End turn/i);
   await expect(end).not.toHaveAttribute('aria-label', /.+/);
   await end.tap();
   await expect(end).toContainText('End turn?');
@@ -88,6 +92,7 @@ for (const [width, height] of VIEWPORTS) {
     }) => {
       // D-032: no deploy, no Begin: the battle opens on the player's turn.
       await openBattle(page, 'seed=7');
+      await pastCalm(page);
       const drowned = (await battle(page)).units.find((u) => u.side === 'drowned' && u.hp > 0)!;
       await tapTile(page, drowned.x, drowned.y);
       const card = page.locator('.sw-insp');

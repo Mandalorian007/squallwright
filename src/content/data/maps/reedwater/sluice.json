@@ -79,30 +79,20 @@
   ],
   "units": [
     {
-      "def": "spitter",
-      "x": 0,
-      "y": 0
-    },
-    {
-      "def": "beetle",
-      "x": 6,
-      "y": 5
-    },
-    {
       "def": "beetle",
       "x": 7,
-      "y": 7
+      "y": 1
     },
     {
       "def": "beetle",
-      "x": 4,
-      "y": 0
+      "x": 5,
+      "y": 3
     }
   ],
-  "spawnSchedule": [1, 2, 0],
-  "turnLimit": 4,
+  "spawnSchedule": [0, 0, 1, 0],
+  "turnLimit": 5,
   "blurb": "The millpond froze around the sluice gates. Whatever is pushed onto it keeps going.",
-  "teaches": "Ice slides anything pushed onto it: east runs off into the chasm, west fetches up by a house. The ice also cuts the two races apart, so one bolt never reaches both.",
+  "teaches": "roster16: battle 2, Osric joins (Wren and Osric). One beetle waits on the ice: Gust it east and it slides off into the chasm. Another stands in the north-east and one more surfaces after turn 2. Ice slides anything pushed onto it: east runs off into the chasm, west fetches up by a house.",
   "enemyPool": [
     {
       "def": "beetle",

@@ -280,6 +280,7 @@ export function createRender(ctx: SwCtx): BoardView {
     keepLo = Infinity;
     keepHi = -Infinity;
     keepEase = false;
+    keepCalm = false;
     selLo = Infinity;
     selHi = -Infinity;
     selTurn = -1;
@@ -295,6 +296,8 @@ export function createRender(ctx: SwCtx): BoardView {
   let keepHi = -Infinity;
   let keepSeq = 0;
   let keepEase = false;
+  /** The span was last grown on the calm opening turn (R-10.1b). */
+  let keepCalm = false;
   /** A keep span grew mid-battle: `frameUnits` again once the eased zoom lands. */
   let reframe = false;
   const keepTile = (x: number, y: number): void => {
@@ -360,6 +363,14 @@ export function createRender(ctx: SwCtx): BoardView {
   const growKeep = (b: NonNullable<GameState['battle']>): void => {
     keepSeq = b.seq;
     const was = keepLo;
+    // calm16 (R-10.1b): the opening marks (often on the board's far tips) widen the span for the
+    // calm turn only. At the first rise it starts again from the board as it now stands, easing,
+    // so the rest of the battle keeps the board as large as before the calm opening.
+    if (keepCalm && !b.calm) {
+      keepLo = Infinity;
+      keepHi = -Infinity;
+    }
+    keepCalm = b.calm === true;
     keepEase = false;
     eachKeep(b, keepTile);
     const dropped = turnKeep(b);

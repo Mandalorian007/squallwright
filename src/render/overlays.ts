@@ -11,6 +11,7 @@ import { DX, DY } from '../rules/geom';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import { downWord, heroDowns } from '../ui/outcome';
 import { SPAWN_LABEL } from '../ui/words';
+
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
 import { GLOW, HEX, lin, lin3 } from './colors';
@@ -36,6 +37,9 @@ import {
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
 import type { BoardBadge } from './overlays-dom';
+
+/** calm16: how many spawn marks carry the "Drowned rise here next turn" words at once. */
+const SPAWN_NAMED_MAX = 2;
 
 /**
  * Albedo kept by a self-lit mark: almost none, so a lamp beside it can't light it past white (a
@@ -1049,11 +1053,21 @@ export class Overlays {
         if (!mk.hidden) key += (mk.x * 97 + mk.y + 1) * (k + 1);
       }
       if (key !== 0 && this.spawnNamed === 0) this.spawnNamed = key;
-      for (let k = 0; key === this.spawnNamed && k < sp.length; k++) {
+      // calm16: the battle now opens on its whole set of marks (R-10.1b), up to six. Two named
+      // marks say it; more stacked their words into one another, so a mark next to a named one
+      // keeps only its ripple.
+      let named = 0;
+      let ax = -9;
+      let ay = -9;
+      for (let k = 0; key === this.spawnNamed && named < SPAWN_NAMED_MAX && k < sp.length; k++) {
         const mk = sp[k]!;
         if (mk.hidden) continue;
         const on = m.unitAt(mk.x, mk.y);
         if (on && !on.gone) continue;
+        if (Math.max(Math.abs(mk.x - ax), Math.abs(mk.y - ay)) <= 1) continue;
+        named++;
+        ax = mk.x;
+        ay = mk.y;
         out.push({
           kind: 'spawn',
           x: mk.x,

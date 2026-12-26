@@ -101,6 +101,9 @@ export function pushStep(cause: Cause, first: boolean, steps = 1): number {
   return first && heroCause(cause) ? SHOVE_LEAN + HERO_SHOVE : PUSH_TILE;
 }
 
+/** calm16: seconds the first rise's step holds (the "The Drowned rise" banner over the board). */
+export const FIRST_RISE_HOLD = 0.8;
+
 export function fxDuration(e: GameEvent): number {
   switch (e.type) {
     case 'cast':
@@ -160,6 +163,10 @@ export function fxDuration(e: GameEvent): number {
       return 0.9;
     case 'surface':
       return 0.3;
+    // calm16 (R-10.1b): the first rise ends the calm opening turn with no Drowned turn before it
+    // (no ribbon, no attacks), so its step holds a beat: the board is seen filling.
+    case 'step':
+      return e.step === 'surface' && e.turn === 1 ? FIRST_RISE_HOLD : 0;
     case 'attack':
       return ATTACK_BEAT;
     default:

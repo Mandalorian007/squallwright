@@ -67,6 +67,16 @@ if (process.env.KIT_TURNS) {
     if (m.kind === 'battle' && (m.id !== 'millrace' || process.env.KIT_TUT))
       m.turnLimit = Number(process.env.KIT_TURNS);
 }
+// KIT_SHIFT=1 (calm16 sweep): every regular battle but the tutorial gets one more turn at the
+// front, the calm one: turn limit +1, a 0 before its schedule, its star turn +1.
+if (process.env.KIT_SHIFT) {
+  for (const m of Object.values(pack.maps) as Any[]) {
+    if (m.kind !== 'battle' || m.id === 'millrace') continue;
+    m.turnLimit += 1;
+    m.spawnSchedule = [0, ...m.spawnSchedule];
+    if (m.starTurn !== undefined) m.starTurn += 1;
+  }
+}
 // KIT_EXTRA=1 adds that many beetles to every regular battle but the tutorial, on the free
 // spawn-zone tiles farthest from any house (a sweep for battle length: more to do, little threat).
 const extra = Number(process.env.KIT_EXTRA ?? 0);

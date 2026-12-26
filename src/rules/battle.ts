@@ -86,6 +86,15 @@ function wrightUnit(c: Content, id: WrightId, x: number, y: number): Unit {
   };
 }
 
+/**
+ * roster16 (R-10.1a): a setup's roster as heroes in WRIGHT_IDS order, duplicates and unknown ids
+ * dropped. Absent or empty: all three.
+ */
+export function rosterOf(roster: readonly string[] | undefined): WrightId[] {
+  const out = WRIGHT_IDS.filter((id) => roster?.includes(id));
+  return out.length > 0 ? out : [...WRIGHT_IDS];
+}
+
 /** `newBattle(setup)` (C2, R-10.1). */
 export function newBattle(c: Content, setup: BattleSetup): BattleState {
   const map = setup.map;
@@ -147,16 +156,21 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
 
   const start = setup.start;
   if (!start) {
-    // Deploy phase: the map's Drowned (order 1, 2, … in map order), wrights on the first three
-    // deploy tiles.
+    // Deploy phase. calm16 (R-10.1b, the calm opening): the map's bosses stand from the start
+    // (order 1, 2, … in map order); every other starting Drowned is an opening spawn mark on its
+    // tile, which rises at the end of turn 1. Wrights on the first deploy tiles.
     for (const m of map.units) {
       const def = c.units[m.def];
       if (!def) throw new RangeError(`map ${map.id}: unknown unit ${m.def}`);
-      s.units.push(makeDrowned(ctx, def, `d${s.nextUnitNum++}`, m.x, m.y));
+      if (def.boss) s.units.push(makeDrowned(ctx, def, `d${s.nextUnitNum++}`, m.x, m.y));
+      else s.spawns.push({ x: m.x, y: m.y, def: def.id, hidden: false, opening: true });
     }
-    WRIGHT_IDS.forEach((id, i) => {
+    // roster16 (R-10.1a): only the heroes in the roster, in WRIGHT_IDS order.
+    const roster = rosterOf(setup.roster);
+    if (roster.length < WRIGHT_IDS.length) s.roster = roster.slice();
+    roster.forEach((id, i) => {
       const p = s.deploy[i];
-      if (!p) throw new RangeError(`map ${map.id}: fewer than 3 deploy tiles`);
+      if (!p) throw new RangeError(`map ${map.id}: fewer than ${roster.length} deploy tiles`);
       s.units.push(wrightUnit(c, id, p.x, p.y));
     });
     armDive(ctx);
@@ -210,11 +224,15 @@ const stepEv = (ctx: Ctx, step: Extract<GameEvent, { type: 'step' }>['step']): v
   ctx.ev.push({ type: 'step', step, turn: ctx.s.turn });
 };
 
-/** R-10.2: telegraph, almanac, then the player phase of `s.turn`. */
-function beginTurn(ctx: Ctx): void {
+/**
+ * R-10.2: telegraph, almanac, then the player phase of `s.turn`. `calm` (R-10.1b, the battle's
+ * first turn after deploy): nobody telegraphs, so a boss on the board stands still this turn.
+ */
+function beginTurn(ctx: Ctx, calm = false): void {
   const s = ctx.s;
   stepEv(ctx, 'telegraph');
-  for (const u of actOrder(ctx)) if (s.units.includes(u)) telegraphUnit(ctx, u);
+  if (calm) s.calm = true;
+  else for (const u of actOrder(ctx)) if (s.units.includes(u)) telegraphUnit(ctx, u);
   placeSpawnMarks(ctx);
   // The card is rolled now (its own stream) so Fog's hiding is known before the marks are shown:
   // `spawnMarked` lists only the marks the player may see.
@@ -245,12 +263,18 @@ function endTurn(ctx: Ctx, forecast: boolean): void {
   const s = ctx.s;
   s.seq++;
   s.turnStart = null;
+  const calm = s.calm === true;
+  if (calm) delete s.calm;
   stepEv(ctx, 'weather');
   weatherStep(ctx);
   if (checkWin(ctx)) return;
 
-  stepEv(ctx, 'drowned');
-  for (const u of actOrder(ctx)) if (s.units.includes(u)) attackUnit(ctx, u);
+  // R-10.1b: the calm opening turn has no Drowned step (nothing was telegraphed); the opening
+  // marks rise in the surface step below.
+  if (!calm) {
+    stepEv(ctx, 'drowned');
+    for (const u of actOrder(ctx)) if (s.units.includes(u)) attackUnit(ctx, u);
+  }
   if (s.turnLimit > 0 && s.turn >= s.turnLimit) {
     win(ctx, 'survived');
     return;
@@ -405,7 +429,7 @@ export function applyBattleAction(
         if (s.phase !== 'deploy') throw illegal(action, 'not in the deploy phase');
         ctx.ev.push({ type: 'battleStart', mapId: s.mapId, turnLimit: s.turnLimit });
         s.turn = 1;
-        beginTurn(ctx);
+        beginTurn(ctx, true);
         break;
       }
       case 'move': {
@@ -568,7 +592,7 @@ const manhattan = (ax: number, ay: number, bx: number, by: number): number =>
   Math.abs(ax - bx) + Math.abs(ay - by);
 
 /** Distance from a tile to the nearest footprint tile of `u`. */
-function distToUnit(u: Unit, x: number, y: number): number {
+function distToUnit(u: Pick<Unit, 'x' | 'y' | 'size'>, x: number, y: number): number {
   const dx = Math.max(u.x - x, 0, x - (u.x + u.size - 1));
   const dy = Math.max(u.y - y, 0, y - (u.y + u.size - 1));
   return dx + dy;
@@ -581,7 +605,11 @@ function distToUnit(u: Unit, x: number, y: number): number {
  * crowding a wright already placed and not covering the same Drowned. Ties go to reading order.
  */
 export function autoDeployTiles(s: BattleState): Coord[] {
-  const drowned = s.units.filter((u) => u.side === 'drowned');
+  // calm16 (R-10.1b): the opening marks stand in for the Drowned that will rise on them.
+  const drowned: Pick<Unit, 'id' | 'x' | 'y' | 'size'>[] = [
+    ...s.units.filter((u) => u.side === 'drowned'),
+    ...s.spawns.map((m, i) => ({ id: `mark${i}`, x: m.x, y: m.y, size: 1 as const })),
+  ];
   const houses: Coord[] = [];
   for (let y = 0; y < s.height; y++)
     for (let x = 0; x < s.width; x++) if (tileAt(s, x, y).kind === 'house') houses.push({ x, y });
@@ -604,7 +632,9 @@ export function autoDeployTiles(s: BattleState): Coord[] {
     return { d, id };
   };
   const placed: { at: Coord; covers: string | null }[] = [];
-  for (let n = 0; n < WRIGHT_IDS.length; n++) {
+  // roster16: one tile per hero on the board (fewer in the tutorial's first battles).
+  const heroes = s.units.filter((u) => u.side === 'wright').length || WRIGHT_IDS.length;
+  for (let n = 0; n < heroes; n++) {
     let best: Coord | null = null;
     let bestScore = Number.NEGATIVE_INFINITY;
     let bestCovers: string | null = null;
@@ -646,7 +676,7 @@ export function autoDeployActions(s: BattleState): Action[] {
     if (w) pos.set(id, { x: w.x, y: w.y });
   }
   const out: Action[] = [];
-  WRIGHT_IDS.forEach((id, i) => {
+  WRIGHT_IDS.filter((id) => pos.has(id)).forEach((id, i) => {
     const t = targets[i];
     const at = pos.get(id);
     if (!t || !at || (at.x === t.x && at.y === t.y)) return;

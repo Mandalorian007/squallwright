@@ -710,6 +710,20 @@ export function flowHint(
   if (state.battle?.phase !== 'player') return null;
   const tap = device === 'mouse' ? 'Click' : 'Tap';
   const ready = canStillAct(legal, state);
+  // calm16 (R-10.1b): the calm opening turn. No one to hit yet: the line says what the rings
+  // mean and that the turn is for getting ready (End turn reads Ready on it).
+  if (state.battle.calm) {
+    const free = state.battle.units.filter((u) => u.side === 'wright' && !u.moved && !u.frozen);
+    if (sel.unit === null) {
+      return free.length > 0 ? 'They rise next turn. Get ready.' : `All set. ${tap} Ready.`;
+    }
+    if (reachOf(legal, sel.unit).length > 0)
+      return `${tap} a lit tile to move ${wrightOf(sel.unit)}.`;
+    const next = free.filter((u) => u.id !== sel.unit).map((u) => u.id);
+    return next.length > 0
+      ? `${wrightOf(sel.unit)} is set. ${tap} ${nameList(next, wrightOf)} next.`
+      : `All set. ${tap} Ready.`;
+  }
   if (sel.unit === null) {
     if (ready.length === 0) return 'No hero can act. Tap End turn.';
     // An empty shore with only Fog-hidden marks: no one to hit and nowhere known to block, so

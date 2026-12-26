@@ -452,9 +452,12 @@ describe('the Almanac', () => {
     const { state, events } = play(s0, [{ type: 'confirmDeploy' }]);
     const b = state.battle!;
     expect(b.almanac.current).toMatchObject({ kind: 'fog', wide: false, hide: 1 });
-    expect(b.spawns).toHaveLength(3);
+    // calm16 (R-10.1b): the map's beetle waits as an opening mark beside the three wave marks.
+    expect(b.spawns.filter((m) => m.opening)).toHaveLength(1);
+    expect(b.spawns.filter((m) => !m.opening)).toHaveLength(3);
     const hidden = b.spawns.filter((m) => m.hidden);
     expect(hidden).toHaveLength(1);
+    expect(hidden[0]!.opening).toBeUndefined();
     const marked = events.find((e) => e.type === 'spawnMarked');
     expect(marked?.type === 'spawnMarked' && marked.marks).toEqual(
       b.spawns.filter((m) => !m.hidden),

@@ -27,6 +27,9 @@ export function allowErrors(page: Page, ...substrings: string[]): void {
 /** Every story scene (src/content/story.ts SCENE_IDS; story.test.ts keeps the two lists equal). */
 export const STORY_SCENES = [
   'prologue',
+  'prologue:wren',
+  'join:osric',
+  'join:hesper',
   'boss:reedwater',
   'boss:gale-cliffs',
   'boss:rime-fens',
