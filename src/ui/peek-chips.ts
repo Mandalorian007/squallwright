@@ -1,8 +1,10 @@
 /**
  * clarity12: the chips over the Drowned a picked hero's ability can hit from where they stand
  * (src/scenes/peek.ts finds them). Each is the ability's icon and what the hit does ("Kills 2",
- * "−3") in the hero's colour, at the target's feet (toward the tile's front corner) so it never sits on a health plate
- * or a threat diamond. They take no pointer input: the board's tap asks `hit` whether the finger
+ * "−3") in the hero's colour, beside its target: right of the body, else left, else over its
+ * plate, else at its feet (hud17: at the feet the chip sat on whoever stood in front, "−5" over
+ * Wren read as a hit on her). It keeps off every unit's body, every plate and badge `avoid` gives,
+ * and the other chip. They take no pointer input: the board's tap asks `hit` whether the finger
  * landed on one, and a tap on a chip aims at its Drowned (truth15: never a move to the tile under
  * it).
  */
@@ -31,11 +33,26 @@ export interface PeekChip {
   label: string;
 }
 
+/** A screen box, CSS px in the host. */
+export interface PeekRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Tile → CSS px in the host, `height` world units above the tile's top. */
+export type PeekProject = (x: number, y: number, height?: number) => { px: number; py: number };
+
 export interface PeekChips {
   /** The chips to show for `hero`; an empty list hides them all. */
   set(hero: string | null, chips: readonly PeekChip[]): void;
-  /** Place the chips (each frame while any shows). `toScreen`: tile → CSS px in the host. */
-  tick(toScreen: (x: number, y: number) => { px: number; py: number }): void;
+  /**
+   * Place the chips (each frame while any shows). `toScreen`: tile → CSS px in the host.
+   * `avoid`: the boxes to keep off (unit bodies, plates, badges), asked only when a chip moves
+   * or every REPLACE frames, since reading DOM boxes costs a layout.
+   */
+  tick(toScreen: PeekProject, avoid?: () => readonly PeekRect[]): void;
   /**
    * truth15: the chip under a tap at (px, py), CSS px in the host (the board's tap space), its
    * box grown to a 44 px tap target; null when none.
@@ -44,15 +61,81 @@ export interface PeekChips {
   dispose(): void;
 }
 
+/** How high a unit's body stands, in world units (the plate rides over it). */
+const BODY_H = 0.9;
+/** Gap between a chip and what it sits beside, CSS px. */
+const GAP = 3;
+/** Re-place a still chip set this often (frames), for plates and badges that came late. */
+const REPLACE = 12;
+
+const overlap = (a: PeekRect, b: PeekRect): number => {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+};
+
 /**
- * How far toward the tile's front corner the chip sits, in tiles. integrate12: 0.2, as hurl12's
- * pinned outcome chips (overlays.ts CHIP_AT): on the target's own tile, just under its feet. At
- * 0.36 the chip's top sat on the corner, so beside an adjacent hero ("Kills" between Osric and
- * the Drowned) it read as describing whichever unit stood nearer.
+ * hud17: where a chip of size w×h goes for a target whose ground centre is `c` and head `top`,
+ * `tw` px a tile wide: the first spot beside it that covers nothing in `avoid` and stays in
+ * `bound`; failing all, the spot that covers least.
  */
-const FRONT = 0.2;
+export function placeChip(
+  c: { px: number; py: number },
+  top: { px: number; py: number },
+  tw: number,
+  w: number,
+  h: number,
+  avoid: readonly PeekRect[],
+  bound: PeekRect | null,
+): PeekRect {
+  const mid = (c.py + top.py) / 2 - h / 2;
+  const side = Math.max(10, tw * 0.3);
+  const spots: [number, number][] = [
+    [c.px + side + GAP, mid],
+    [c.px - side - GAP - w, mid],
+    [c.px - w / 2, top.py - h - GAP],
+    [c.px - w / 2, c.py + GAP],
+    [c.px + side + GAP, top.py - h / 2],
+    [c.px - side - GAP - w, top.py - h / 2],
+    [c.px + side + GAP, c.py],
+    [c.px - side - GAP - w, c.py],
+  ];
+  let best: PeekRect | null = null;
+  let bestCost = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < spots.length; i++) {
+    const [sx, sy] = spots[i]!;
+    const r = { x: Math.round(sx), y: Math.round(sy), w, h };
+    let cost = 0;
+    for (const o of avoid) cost += overlap(r, o);
+    if (bound) {
+      const inside = overlap(r, bound);
+      cost += (w * h - inside) * 4;
+    }
+    // Earlier spots win a tie: a hair of order cost keeps the choice stable frame to frame.
+    cost += i * 0.01;
+    if (cost < bestCost) {
+      bestCost = cost;
+      best = r;
+      if (cost < 1) break;
+    }
+  }
+  return best!;
+}
+
 /** board13: the most chips shown at once. */
 export const MAX_CHIPS = 2;
+
+/** hud17: the boxes of `host`'s shown elements matching `sel`, in the host's CSS px. */
+export function peekBoxes(host: HTMLElement, sel: string): PeekRect[] {
+  const o = host.getBoundingClientRect();
+  const out: PeekRect[] = [];
+  for (const el of host.querySelectorAll(sel)) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0)
+      out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
+  }
+  return out;
+}
 
 export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
   if (!doc.getElementById(STYLE_ID)) {
@@ -72,6 +155,8 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
     box: { x: number; y: number; w: number; h: number } | null;
   }[] = [];
   let live: readonly PeekChip[] = [];
+  let lastKey = '';
+  let still = 0;
   const make = () => {
     const el = doc.createElement('div');
     el.className = 'sw-peek';
@@ -97,6 +182,7 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
               )
               .slice(0, MAX_CHIPS);
       live = chips;
+      lastKey = '';
       const color = hero ? (WRIGHT_COLOR as Record<string, string>)[hero] : undefined;
       for (let i = 0; i < Math.max(pool.length, chips.length); i++) {
         const c = pool[i] ?? make();
@@ -112,19 +198,35 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
         c.el.dataset.on = 'true';
       }
     },
-    tick(toScreen) {
+    tick(toScreen, avoid) {
       if (live.length === 0) return;
+      // Only a moved anchor (or a new set, or a while) re-places the chips: the board holds
+      // still between taps, and reading the plates' boxes costs a layout.
+      let key = '';
+      const anchors = live.map((p) => {
+        const c = toScreen(p.x, p.y);
+        const top = toScreen(p.x, p.y, BODY_H);
+        const e = toScreen(p.x + 1, p.y);
+        key += `${Math.round(c.px)},${Math.round(c.py)};`;
+        return { c, top, tw: 2 * Math.abs(e.px - c.px) };
+      });
+      if (key === lastKey && ++still < REPLACE) return;
+      lastKey = key;
+      still = 0;
+      const boxes: PeekRect[] = avoid ? [...avoid()] : [];
+      const bound =
+        host.clientWidth > 0 ? { x: 0, y: 0, w: host.clientWidth, h: host.clientHeight } : null;
       for (let i = 0; i < live.length; i++) {
-        const p = live[i]!;
         const c = pool[i];
         if (!c) continue;
-        const s = toScreen(p.x + FRONT, p.y + FRONT);
+        const a = anchors[i]!;
         const w = c.el.offsetWidth;
-        const x = Math.round(s.px - w / 2);
-        const y = Math.round(s.py - 4);
-        c.box = { x, y, w, h: c.el.offsetHeight };
-        // Only a moved chip is written (the board holds still between taps).
-        const at = `translate(${x}px, ${y}px)`;
+        const hh = c.el.offsetHeight;
+        const r = placeChip(a.c, a.top, a.tw, w, hh, boxes, bound);
+        c.box = r;
+        boxes.push(r);
+        // Only a moved chip is written.
+        const at = `translate(${r.x}px, ${r.y}px)`;
         if (at !== c.at) {
           c.at = at;
           c.el.style.transform = at;
