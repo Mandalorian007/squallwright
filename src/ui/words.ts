@@ -131,10 +131,9 @@ export function unitShort(def: string): string {
 export function coldNote(def: string): string | null {
   const d = CONTENT.units[def];
   if (!d?.boss || d.freezable !== false) return null;
-  // kit17: Rime targets no boss but the Anchor, and freezes only its chain.
-  return d.exploit === 'chainFreeze'
-    ? 'Rime freezes its chain, not its body.'
-    : 'Ice can’t hold it.';
+  // kit17: Rime targets no boss but the Anchor, and its weak-spot line already says what the ice
+  // does to its chain, so the Anchor needs no cold note.
+  return d.exploit === 'chainFreeze' ? null : 'Ice can’t hold it.';
 }
 
 /**

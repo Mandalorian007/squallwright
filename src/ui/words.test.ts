@@ -232,7 +232,7 @@ describe('boss words', () => {
     expect(words).toMatch(
       /^Chain down-right: drags Wren 2 tiles.*Wren takes 1\. Chain up-left: catches nothing\.$/,
     );
-    expect(coldNote('anchor')).toBe('Rime freezes its chain, not its body.');
+    expect(coldNote('anchor')).toBeNull();
     expect(coldNote('engine')).toBe('Ice can’t hold it.');
     expect(coldNote('dredger')).toBeNull();
   });
