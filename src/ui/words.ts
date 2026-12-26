@@ -200,7 +200,7 @@ const DIR_WORD: Readonly<Record<Dir, string>> = {
  * marks15: the words painted on a spawn tile's floor (two lines, split at `|`): what the violet
  * ripple means, on the ripple itself, the first time and every time it shows.
  */
-export const SPAWN_LABEL = 'Drowned rise|here, then|move';
+export const SPAWN_LABEL = 'Drowned|rise here,|then move';
 
 export function dirWord(d: Dir): string {
   return DIR_WORD[d];
