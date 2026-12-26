@@ -2391,11 +2391,16 @@ export class Overlays {
         this.mark('frame', e.at.x, e.at.y, C.houseSignal, HOUSE_GLOW, 1, 0.004, 0, 1);
         this.previewHouses.push(e.at);
         break;
-      case 'freeze':
-        this.mark('frame', e.at.x, e.at.y, C.rime, GLOW.rime, 0.9, 0.004);
+      case 'freeze': {
+        // marks17 (two marks a tile): the lance's own target already wears the armed frame and
+        // the warm bead; its plate's ❄ says frozen. Frame only the tiles the wake freezes.
+        const t = this.pvCast?.ability === 'rime' ? this.pvCast.target : null;
+        if (!t || t.x !== e.at.x || t.y !== e.at.y)
+          this.mark('frame', e.at.x, e.at.y, C.rime, GLOW.rime, 0.9, 0.004);
         // fx11 (kit11 lance): the wake's flakes ("frozen, skips its attack") are drawn after the
         // events, from the diff's `skips` (skip12: the lance's target thaws as it shatters).
         break;
+      }
       case 'tile':
         if (e.to === 'ice')
           this.mark('quad', e.at.x, e.at.y, C.rimeFill, GLOW.rime * 0.5, 0.9, 0.06);
@@ -2425,8 +2430,10 @@ export class Overlays {
       const warm = k <= hit;
       for (let q = 0; q < 3; q++) {
         const f = (q - 1) / 3;
-        // The target's own tile: warm up to its centre, ice from there on.
-        const hot = warm && (k < hit || f <= 0);
+        // marks17 (two marks a tile): the target's tile carries the warm beads only (one lance
+        // mark there); the cold wake starts on the next tile.
+        if (warm && k === hit && f > 0) continue;
+        const hot = warm;
         this.marks.push({
           mesh: 'ball',
           x: this.space.wx(x + dx * f),
