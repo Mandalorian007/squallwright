@@ -22,7 +22,7 @@ import type {
  * "Onboarding works by playing, one idea at a time"):
  *   lesson 1 (the run's first battle): read the red badges, then Wren moves and Bolts, end turn;
  *   lesson 2 (the next battle): Osric's Gust throws a Drowned;
- *   lesson 3 (the one after): Hesper's Rime lance shatters and freezes.
+ *   lesson 3 (the one after): Hesper's Rime freezes the first in line (kit17).
  * Battle 4 on is unguided.
  */
 export type LiveCueId =
@@ -123,12 +123,12 @@ export const CUE_TEXT: Record<LiveCueId, string> = {
   throwPick: 'Tap Osric to throw a Drowned with Gust.',
   // guide17: the hero's name leads, the ability's name second ("Bolt" read as a fourth hero).
   throwAim: "Osric's Gust: tap a marked Drowned, then Confirm.",
-  lancePick: 'Tap Hesper to shatter a Drowned with Rime.',
+  lancePick: 'Tap Hesper to freeze a Drowned with Rime.',
   lanceAim: "Hesper's Rime: tap a marked Drowned, then Confirm.",
   // pace17: the calm turn's practice target (R-10.1c), one per new hero.
   throwPractice: 'Calm turn: practice. Tap Osric, then throw the beetle.',
   boardNote: 'White is ice: no lightning. Brown rocks stop a throw.',
-  lancePractice: 'Calm turn: practice. Tap Hesper, then Rime the beetles.',
+  lancePractice: 'Calm turn: practice. Tap Hesper, then freeze a beetle.',
 };
 
 /** Each wright's name and ability, for the `{hero}` / `{ability}` words. */

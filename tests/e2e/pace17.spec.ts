@@ -114,7 +114,7 @@ test('Reedbeds: the calm turn asks for one practice lance on two beetles in a li
   page,
 }) => {
   await asLesson(page, 'reedbeds', ['throwPick', 'throwAim']);
-  await expect(help(page)).toHaveText('Calm turn: practice. Tap Hesper, then Rime the beetles.');
+  await expect(help(page)).toHaveText('Calm turn: practice. Tap Hesper, then freeze a beetle.');
   await shot(page, 'pace17/05-reedbeds-calm-practice');
   const cast = await stepToLine(page, 'hesper', 'rime');
   await page.evaluate((a) => (window as unknown as Win).__sw.battle!.dispatch(a), cast);

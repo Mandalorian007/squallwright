@@ -319,8 +319,9 @@ export interface AbilityRange {
  * Why `unit`'s `ability` can't be aimed at any of `tiles` (a unit's footprint, or one tile), in
  * a few words for the help line (hud5): "not in a line", "out of range (4)", "too close (2 to
  * 3)", or, in reach but refused by the rules, why: Gust, Rime and Draft take the first thing in
- * their line, so a nearer one blocks the line (polish11, critic10; kit11: "the beetle in the way
- * takes the lance first"); an empty tile is "no Drowned there" or "nothing to hurl there".
+ * their line, so a nearer one blocks the line (polish11, critic10; "the beetle in the way takes
+ * the gust first"; rime17: "the beetle is first in line"); an empty tile is "nothing to freeze
+ * there" or "nothing to hurl there".
  */
 export function reachWhy(
   state: GameState,
@@ -349,28 +350,23 @@ export function reachWhy(
   if (best < range.min) {
     return `too close (${range.min === range.max ? range.min : `${range.min} to ${range.max}`})`;
   }
-  // kit11: the lance takes the first Drowned (heroes, water and terrain let it through); the hurl
-  // and Draft take the first unit of any side.
+  // kit17: Rime, the hurl and Draft all take the first unit of any side (rime17: a hero in the
+  // way is frozen, or, if it can't be, blocks the line). Water and terrain let them through.
   if (ability === 'rime' || ability === 'draft' || ability === 'gust') {
-    const block = blockerOf(state, u, to, ability === 'rime');
+    const block = blockerOf(state, u, to, false);
     if (block) {
-      const verb =
-        ability === 'rime'
-          ? 'takes the lance'
-          : ability === 'gust'
-            ? 'takes the gust'
-            : 'takes the pull';
-      return `${block} in the way ${verb} first`;
+      if (ability === 'rime') return `${block} is first in line`;
+      return `${block} in the way ${ability === 'gust' ? 'takes the gust' : 'takes the pull'} first`;
     }
   }
-  if (ability === 'rime') return 'no Drowned there';
+  if (ability === 'rime') return 'nothing to freeze there';
   if (ability === 'gust') return 'nothing to hurl there';
   return 'blocked';
 }
 
 /**
  * The first thing on the straight line from `u` to `to` (both ends left out) that takes a
- * first-in-line ability: any unit, or only a Drowned for Rime's lance (kit11, R-4.4k). In plain
+ * first-in-line ability: any unit, or only a Drowned when `drownedOnly` (kit17: no caller now). In plain
  * words ("the shellback", "Osric"), or null when the line is clear.
  */
 function blockerOf(state: GameState, u: Unit, to: Coord, drownedOnly: boolean): string | null {
@@ -932,8 +928,11 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
   // tutorial's general "tap an ability" line: the first pick is where the rule is learned.
   // onboard13: the later lessons' aim lines (Gust, Rime) yield the same way, and so do pace17's
   // calm-turn practice lines (R-10.1c): aimed, the ability's own rule says where to tap.
+  // rime17: the move cue ("Tap a lit tile to move Wren") yields too: with Bolt picked, a lit
+  // tile is a target, and the move line sent the player the wrong way.
   const aiming =
     (c.id === 'ability' ||
+      c.id === 'move' ||
       c.id === 'throwAim' ||
       c.id === 'lanceAim' ||
       c.id === 'throwPractice' ||

@@ -564,16 +564,16 @@ describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () 
     expect(refusalLine('Gust', 'the beetle', 'too close (2 to 3)', { min: 2, max: 3 })).toBe(
       'Too close: Gust reaches 2-3 tiles.',
     );
-    // kit11: the lance wants a Drowned, the hurl any unit, and the first one in line takes it.
-    expect(refusalLine('Rime', null, 'no Drowned there', r)).toBe(
-      'Nothing to hit there: Rime needs a Drowned.',
+    // kit17: Rime and the hurl want a unit, and the first one in line takes it.
+    expect(refusalLine('Rime', null, 'nothing to freeze there', r)).toBe(
+      'Nothing to freeze there: Rime needs a unit.',
     );
     expect(refusalLine('Gust', null, 'nothing to hurl there', { min: 1, max: 3 })).toBe(
       'Nothing to hurl there: Gust needs a unit.',
     );
-    expect(
-      refusalLine('Rime', 'the Engine', 'the beetle in the way takes the lance first', r),
-    ).toBe("Rime can't reach the Engine: the beetle in the way takes the lance first.");
+    expect(refusalLine('Rime', 'the Engine', 'the beetle is first in line', r)).toBe(
+      "Rime can't reach the Engine: the beetle is first in line.",
+    );
     expect(refusalLine('Bolt', null, 'blocked', r)).toBe("Bolt can't reach there.");
   });
 });

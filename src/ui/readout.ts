@@ -208,7 +208,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     if (won && !lost) {
       parts.push({ text: winWords(), tone: 'good' });
       // The action's own harm to a wright still reads, even on a win (ux10).
-      for (const w of wrightHarm(ev)) parts.push(harmPart(w));
+      for (const w of wrightHarm(ev)) parts.push(harmPart(w, true));
     }
     if (!won && !lost) {
       // The action's own harm to a wright counts with the turn's end (ux10, critic9 P1: a bolt
@@ -350,16 +350,26 @@ export function endTurnDelta(
       const lost = (w?.lost ?? 0) + (n?.lost ?? 0);
       const freezes = !!(w?.freezes || n?.freezes);
       out.push(
-        harmPart({ id, lost, down: !!(w?.down || n?.down), ...(freezes ? { freezes } : {}) }),
+        harmPart(
+          { id, lost, down: !!(w?.down || n?.down), ...(freezes ? { freezes } : {}) },
+          !!n?.freezes,
+        ),
       );
     } else if (was.some((x) => x.id === id)) out.push({ text: `${name} safe`, tone: 'good' });
   }
   return out;
 }
 
-function harmPart(w: Harm): ReadoutPart {
+/**
+ * rime17 (kit17, R-4.4): `byAction` says the action itself froze the hero (Hesper's Rime on a
+ * friend). That ice shields it (it takes 0 this turn, R-5), so the line reads as protection,
+ * "Wren shielded", in plain ink, not a coral threat. Weather that freezes a hero still warns
+ * (truth15).
+ */
+function harmPart(w: Harm, byAction = false): ReadoutPart {
   const name = WRIGHT_NAME[w.id as keyof typeof WRIGHT_NAME];
   if (w.down) return { text: `${name} down`, tone: 'bad' };
+  if (byAction && w.freezes && w.lost === 0) return { text: `${name} shielded`, tone: 'plain' };
   if (w.freezes) {
     return {
       text: w.lost > 0 ? `${name} freezes, takes ${w.lost}` : `${name} freezes`,
