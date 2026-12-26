@@ -386,8 +386,7 @@ function lanceRefusal(state: GameState, u: Unit): string | null {
       if (!v || v.id === u.id) continue;
       if (v.side !== 'drowned') break;
       const why = rimeRefusal(state, u, { x: u.x + dx * k, y: u.y + dy * k });
-      // The help line holds 10 words: a boss says it in three.
-      if (why) return why.endsWith('too big to freeze') ? "bosses don't freeze" : why;
+      if (why) return why;
       break;
     }
   }
@@ -411,7 +410,7 @@ export function rimeRefusal(state: GameState, u: Unit, to: Coord): string | null
   const boss =
     v.side === 'drowned' &&
     (v.size === 2 || (b.kind !== 'battle' && !b.enemyPool.some((p) => p.def === v.def)));
-  if (boss) return `${name} is too big to freeze`;
+  if (boss) return "ice can't hold a boss";
   return null;
 }
 

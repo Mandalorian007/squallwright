@@ -157,6 +157,10 @@ export function refusalLine(
   if (why === 'nothing to freeze there') return `Nothing to freeze there: ${ability} needs a unit.`;
   if (why === 'nothing to hurl there') return `Nothing to hurl there: ${ability} needs a unit.`;
   if (why === 'blocked') return `${ability} can't reach ${what ?? 'there'}.`;
+  // truth18: Rime reached it and refused it (R-4.4k): it says so, not "can't reach".
+  if (/is already frozen$|is under water$|can't hold a boss$/.test(why)) {
+    return `${ability} can't freeze ${what ?? 'that'}: ${why}.`;
+  }
   return `${ability} can't reach ${what ?? 'there'}: ${why}.`;
 }
 

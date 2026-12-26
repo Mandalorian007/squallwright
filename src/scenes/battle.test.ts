@@ -225,7 +225,7 @@ describe('battle-model: taps', () => {
     delete foe.submerged;
     b.kind = 'boss';
     b.enemyPool = [];
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(`${name} is too big to freeze`);
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe("ice can't hold a boss");
   });
 
   it('every action a tap yields is in legal()', () => {
