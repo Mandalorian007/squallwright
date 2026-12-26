@@ -374,8 +374,7 @@ export function openTutorialStore(): ProgressStore | null {
 
 /**
  * The words lane's tutorial ids (content `text.tutorial`) onto the tutorial's cue ids: the five
- * casual cues (D-032). Retired cues (deploy, preview, almanac, push, ...) never fire, so they have
- * no words here.
+ * casual cues (D-032) and the onboard13 lessons.
  */
 const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
   selectWright: 'select',
