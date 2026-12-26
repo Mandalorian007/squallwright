@@ -235,6 +235,12 @@ export function createBarks(opts: {
       const r = h.getBoundingClientRect();
       if (r.height > 0 && r.top < 24 && r.bottom < 140) bottom = Math.max(bottom, r.bottom);
     }
+    // integrate16: a banner on the help line (the win's "Shore clear") would sit under the pill,
+    // its title cut in half; the pill steps down under it instead.
+    for (const b of doc.querySelectorAll<HTMLElement>('.sw-banner[data-on]')) {
+      const r = b.getBoundingClientRect();
+      if (r.height > 0 && r.top < 160) bottom = Math.max(bottom, r.bottom);
+    }
     el.style.setProperty('--sw-bark-top', `${Math.round(bottom + 8)}px`);
   };
 
