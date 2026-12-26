@@ -6,12 +6,12 @@
   "rows": [
     "ggggggrg",
     "wwiwwiww",
-    "gghggggg",
-    "gwwwiwwg",
-    "gggghggg",
-    "wiwwwwiw",
     "gggggggg",
-    "ghggrggg"
+    "gwwwiwwg",
+    "gggggggg",
+    "wiwwwwiw",
+    "gghggggg",
+    "ghggrghg"
   ],
   "deploy": [
     {
@@ -45,7 +45,15 @@
       "y": 0
     },
     {
+      "x": 2,
+      "y": 0
+    },
+    {
       "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
       "y": 0
     },
     {
@@ -55,22 +63,6 @@
     {
       "x": 7,
       "y": 0
-    },
-    {
-      "x": 0,
-      "y": 2
-    },
-    {
-      "x": 7,
-      "y": 2
-    },
-    {
-      "x": 0,
-      "y": 4
-    },
-    {
-      "x": 7,
-      "y": 4
     }
   ],
   "units": [
@@ -86,8 +78,8 @@
     },
     {
       "def": "beetle",
-      "x": 7,
-      "y": 4
+      "x": 4,
+      "y": 0
     },
     {
       "def": "beetle",
@@ -95,7 +87,7 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [0, 1, 2, 0],
+  "spawnSchedule": [0, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "Ice plugs cut the old channels. A bolt runs only as far as the next plug.",
   "teaches": "Three channels split by ice plugs. Pick the stretch of channel your bolt will run along, and Rime a new plug to keep a chain off your own wright."

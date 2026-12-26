@@ -524,7 +524,7 @@ const ABILITY_DEFS = loadContent().abilities;
  */
 const FIRST_IN_LINE: Readonly<Partial<Record<AbilityId, string>>> = {
   gust: 'Hurls the first unit until it slams',
-  rime: 'Shatters the first Drowned',
+  rime: 'Freezes the first unit in line',
   draft: 'Pulls the first unit 2 tiles',
 };
 

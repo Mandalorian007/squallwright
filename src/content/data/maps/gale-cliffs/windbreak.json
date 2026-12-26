@@ -8,9 +8,9 @@
     "gggggggg",
     "MrgrrgrM",
     "gggggggg",
-    "ghgggghg",
-    "gggrrggg",
     "gggggggg",
+    "gggrrggg",
+    "ghgggghg",
     "gghggggg"
   ],
   "deploy": [
@@ -77,8 +77,8 @@
     },
     {
       "def": "shellback",
-      "x": 6,
-      "y": 0
+      "x": 5,
+      "y": 1
     },
     {
       "def": "beetle",
@@ -91,7 +91,7 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [0, 1, 2, 0],
+  "spawnSchedule": [0, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "A dry stone wall breaks the wind. Throw the Drowned against it and the stones do the rest.",
   "teaches": "A wall with two gaps. Every push into the stones is 1 damage, so two bumps kill a beetle; shellbacks shrug off bumps (armor), so freeze them in the gap."

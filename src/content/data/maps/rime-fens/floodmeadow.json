@@ -6,12 +6,12 @@
   "rows": [
     "gggggggg",
     "gggrgggg",
-    "ghgggghg",
+    "gggggggg",
     "gggwgggg",
     "gggggwgg",
     "grgggggg",
-    "ggghgggr",
-    "gggggggg"
+    "gggggggr",
+    "ghghgghg"
   ],
   "deploy": [
     {
@@ -57,33 +57,33 @@
       "y": 0
     },
     {
-      "x": 7,
-      "y": 4
-    },
-    {
       "x": 0,
-      "y": 7
+      "y": 1
     },
     {
       "x": 7,
-      "y": 7
+      "y": 1
+    },
+    {
+      "x": 1,
+      "y": 0
     }
   ],
   "units": [
     {
       "def": "tidecaller",
-      "x": 4,
-      "y": 1
+      "x": 2,
+      "y": 0
     },
     {
       "def": "tidecaller",
       "x": 6,
-      "y": 6
+      "y": 0
     },
     {
       "def": "beetle",
-      "x": 7,
-      "y": 7
+      "x": 4,
+      "y": 0
     },
     {
       "def": "beetle",

@@ -113,7 +113,14 @@ export function outcomeParts(
       const verb = shattered.has(id) && !friend(id) ? 'shatters' : 'hits';
       out.push({ text: `${verb} ${who} for ${n}`, tone: tone(id) });
     }
-    if (frozen.has(id)) out.push({ text: `freezes ${who}`, tone: tone(id) });
+    // rime17 (kit17): Rime on a hero is a shield (it takes 0 this turn), not a threat.
+    if (frozen.has(id)) {
+      out.push(
+        friend(id)
+          ? { text: `shields ${who}`, tone: 'plain' }
+          : { text: `freezes ${who}`, tone: 'good' },
+      );
+    }
     const dir = moved.get(id);
     if (dir) {
       // One tile needs no number; a longer trip says how far, and that the ice did it.

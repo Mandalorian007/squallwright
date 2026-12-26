@@ -231,7 +231,7 @@
     "endTurn": "Tap End turn when done, or Hint if stuck.",
     "throwPick": "Tap Osric to throw a Drowned with Gust.",
     "throwAim": "Osric's Gust: tap a marked Drowned, then Confirm.",
-    "lancePick": "Tap Hesper to shatter a Drowned with Rime.",
+    "lancePick": "Tap Hesper to freeze a Drowned with Rime.",
     "lanceAim": "Hesper's Rime: tap a marked Drowned, then Confirm."
   },
   "howto": {
@@ -251,7 +251,7 @@
       },
       {
         "title": "Bolt, Gust, Rime",
-        "text": "Wren's Bolt zaps in a line. Osric's Gust hurls a Drowned into things. Hesper's Rime shatters one."
+        "text": "Wren's Bolt zaps in a line. Osric's Gust hurls a Drowned into things. Hesper's Rime freezes one."
       },
       {
         "title": "Use the weather",

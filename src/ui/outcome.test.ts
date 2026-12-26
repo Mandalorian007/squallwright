@@ -3,7 +3,14 @@ import { loadContent, setupForMap } from '../content';
 import { createRules } from '../rules';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState } from '../rules/types';
-import { downWord, heroDownLine, heroDowns, outcomeChips, outcomeWords } from './outcome';
+import {
+  downWord,
+  heroDownLine,
+  heroDowns,
+  outcomeChips,
+  outcomeParts,
+  outcomeWords,
+} from './outcome';
 import { battleOf } from './testing';
 
 const rules = createRules(loadContent());
@@ -228,6 +235,9 @@ describe('outcomeChips (refine3 #8)', () => {
     expect(outcomeChips(b, ev)).toEqual([
       { icon: 'rime', text: 'Shields', tone: 'good', kind: 'shields' },
     ]);
+    // rime17 (kit17): the words say it too, in plain ink, never a coral "freezes Wren".
+    const words = outcomeParts(b, ev);
+    expect(words).toEqual([{ text: expect.stringMatching(/^Shields /), tone: 'plain' }]);
   });
 });
 

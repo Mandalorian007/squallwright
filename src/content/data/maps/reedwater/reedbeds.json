@@ -99,7 +99,7 @@
   "spawnSchedule": [0, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "The fields are still soaked from last night's rain.",
-  "teaches": "pace17: battle 3, Hesper joins (the full party), one new idea: the Rime lance. Two practice beetles stand one behind the other in the west column from the start, so the calm turn has a target: Hesper lances north up the column from two tiles: it shatters the first and freezes the one behind. One more beetle rises after the calm turn, then one after each of the next two turns. Wet ground carries a chain but dries in 2 turns; the rain deck soaks it again. Beetles only.",
+  "teaches": "pace17: battle 3, Hesper joins (the full party), one new idea: Hesper's Rime freeze. Two practice beetles stand one behind the other in the west column from the start, so the calm turn has a target: Hesper's Rime north up the column freezes the first (it takes 2 and skips its attack; rime17, kit17). Any cast ends the practice. One more beetle rises after the calm turn, then one after each of the next two turns. Wet ground carries a chain but dries in 2 turns; the rain deck soaks it again. Beetles only.",
   "enemyPool": [
     {
       "def": "beetle",

@@ -8,7 +8,7 @@
     "chcggrgg",
     "cgcggggg",
     "cggggggg",
-    "cgggghgg",
+    "chgggggg",
     "ccgggggg",
     "cggggrgg",
     "cchggggg"
@@ -65,7 +65,7 @@
       "y": 7
     },
     {
-      "x": 5,
+      "x": 6,
       "y": 7
     }
   ],
@@ -76,13 +76,13 @@
       "y": 2
     },
     {
-      "def": "spitter",
+      "def": "beetle",
       "x": 6,
       "y": 0
     },
     {
       "def": "beetle",
-      "x": 5,
+      "x": 7,
       "y": 7
     },
     {
@@ -91,7 +91,7 @@
       "y": 5
     }
   ],
-  "spawnSchedule": [0, 1, 2, 0],
+  "spawnSchedule": [0, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "The lighthouse stands on a neck of rock. Anything that reaches it is one push from the sea.",
   "teaches": "The light is reached only along a one-tile neck with cliff on both sides. Hold the neck, or let a Drowned step onto it and push or Draft it off."

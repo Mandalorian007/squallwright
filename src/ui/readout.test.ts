@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import oldNeedles from '../game/daily/daily7-needles.json';
 import { dailySetup } from '../game/daily/setup';
 import { createRules } from '../rules';
 import { risenOpening } from '../rules/testing';
@@ -311,10 +312,10 @@ describe('the glass an action costs now (truth6)', () => {
   };
 
   it('Gust into a house: "Costs 1 heart now", and Confirm costs exactly that', () => {
-    // D-032: Sea-wall's opening, where Gust throws a Drowned into a house.
-    const battle = rules.newBattle(setupForMap(loadContent(), 'sea-wall', { seed: 'p' }));
+    // D-032: The Cut's opening, where Gust throws a Drowned into a house (stars18: Sea-wall's houses moved off the spawn edge).
+    const battle = rules.newBattle(setupForMap(loadContent(), 'the-cut', { seed: 'p' }));
     const s = risenOpening(loadContent(), rules.autoDeploy({ run: null, battle } as GameState));
-    const a: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 5 };
+    const a: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 1 };
     expect(rules.legalActions(s)).toContainEqual(a);
     const { p, r, ctx } = read(s, a);
     const glass = s.battle!.glass;
@@ -474,7 +475,12 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
   });
 
   it('the real Daily #7 forecast after the old hinted turn says Wren will fall', () => {
-    const content = loadContent();
+    // stars18: Needles' houses and openings moved off the spawn edge; Daily #7 keeps the old board.
+    const live = loadContent();
+    const content = {
+      ...live,
+      maps: { ...live.maps, needles: { ...live.maps.needles, ...oldNeedles } },
+    } as typeof live;
     const rules = createRules(content);
     const setup = dailySetup(content, '2026-12-21');
     let s: GameState = pinDaily7(

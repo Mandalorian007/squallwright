@@ -792,10 +792,10 @@ describe('HUD', () => {
 
   it('an action that cracks the glass now hollows those marks and says so first (truth6)', () => {
     const rules = createRules(loadContent());
-    // D-032: Sea-wall's opening, where Gust throws a Drowned into a house (one heart).
-    const battle = rules.newBattle(setupForMap(loadContent(), 'sea-wall', { seed: 'p' }));
+    // D-032: The Cut's opening, where Gust throws a Drowned into a house (stars18: Sea-wall's houses moved off the spawn edge) (one heart).
+    const battle = rules.newBattle(setupForMap(loadContent(), 'the-cut', { seed: 'p' }));
     state = risenOpening(loadContent(), rules.autoDeploy({ run: null, battle } as GameState));
-    const a = { type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 5 } as const;
+    const a = { type: 'ability', unit: 'osric', ability: 'gust', x: 3, y: 1 } as const;
     make();
     hud.setForecast(rules.forecastTurn(state));
     const glass = state.battle!.glass;
@@ -1067,7 +1067,7 @@ describe('an armed ability says its numbers once (ux10, critic9)', () => {
   it('drops the hit the stat line already gives', () => {
     expect(aimedShort('draft')).toBe('Pulls the first unit 2 tiles');
     expect(aimedShort('gust')).toBe('Hurls the first unit until it slams');
-    expect(aimedShort('rime')).toBe('Shatters the first Drowned');
+    expect(aimedShort('rime')).toBe('Freezes the first unit in line');
     expect(aimedShort('bolt')).toBe('Zap in a straight line');
   });
 });

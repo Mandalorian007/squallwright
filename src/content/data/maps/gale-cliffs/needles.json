@@ -6,12 +6,12 @@
   "rows": [
     "gggggggg",
     "gcgggcgg",
-    "ggghgggg",
+    "gggggggg",
     "gggcggcg",
     "gcgggggg",
-    "ggggcghg",
-    "ghgggggg",
-    "gggcgggg"
+    "ggggcggg",
+    "ghgghggg",
+    "gghcgggg"
   ],
   "deploy": [
     {
@@ -45,28 +45,28 @@
       "y": 0
     },
     {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
       "x": 7,
       "y": 0
     },
     {
       "x": 7,
+      "y": 1
+    },
+    {
+      "x": 7,
       "y": 2
-    },
-    {
-      "x": 0,
-      "y": 3
-    },
-    {
-      "x": 7,
-      "y": 4
-    },
-    {
-      "x": 7,
-      "y": 7
-    },
-    {
-      "x": 5,
-      "y": 7
     }
   ],
   "units": [
@@ -78,12 +78,12 @@
     {
       "def": "beetle",
       "x": 0,
-      "y": 2
+      "y": 1
     },
     {
       "def": "beetle",
-      "x": 5,
-      "y": 7
+      "x": 7,
+      "y": 2
     },
     {
       "def": "beetle",
@@ -91,7 +91,7 @@
       "y": 0
     }
   ],
-  "spawnSchedule": [0, 1, 1, 0],
+  "spawnSchedule": [0, 1, 0, 0],
   "turnLimit": 5,
   "blurb": "Blowholes pock the headland. Every push near a hole is a kill, and that includes yours.",
   "teaches": "Single chasm holes scattered over the board. Almost any push can drop a Drowned, but the wind drops wrights the same way: read the gust before you stand by a hole.",

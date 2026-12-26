@@ -88,7 +88,7 @@ export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEnt
 const ABILITY_NEEDS: Readonly<Record<string, string>> = {
   bolt: 'Needs a target in a line within 4',
   gust: 'Needs a unit within 3 in a line',
-  rime: 'Needs a Drowned within 4 in a line',
+  rime: 'Needs a unit within 4 in a line',
 };
 export function abilityNeed(a: AbilityId): string {
   return ABILITY_NEEDS[a] ?? 'No target from here';
@@ -139,7 +139,7 @@ export function coldNote(def: string): string | null {
 /**
  * Why an aimed ability can't take a tap, as one line (critic3 #9). `why` is the input model's
  * reason (reachWhy: "not in a line", "out of range (4)", "too close (2 to 3)", "the beetle in the
- * way takes the lance first", "no Drowned there", "nothing to hurl there", "blocked"); `what`
+ * way takes the gust first", "the beetle is first in line", "nothing to freeze there", "nothing to hurl there", "blocked"); `what`
  * names the tapped thing ("the beetle", "the Engine", "Osric"), or null for a bare tile. The rule
  * comes first, in the ability's own words: "Rime only goes straight."
  */
@@ -154,7 +154,7 @@ export function refusalLine(
   if (why === 'not in a line') return `${ability} only goes straight.`;
   if (why.startsWith('out of range')) return `Too far: ${ability} reaches ${tiles}.`;
   if (why.startsWith('too close')) return `Too close: ${ability} reaches ${tiles}.`;
-  if (why === 'no Drowned there') return `Nothing to hit there: ${ability} needs a Drowned.`;
+  if (why === 'nothing to freeze there') return `Nothing to freeze there: ${ability} needs a unit.`;
   if (why === 'nothing to hurl there') return `Nothing to hurl there: ${ability} needs a unit.`;
   if (why === 'blocked') return `${ability} can't reach ${what ?? 'there'}.`;
   return `${ability} can't reach ${what ?? 'there'}: ${why}.`;
