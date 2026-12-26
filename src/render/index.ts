@@ -21,7 +21,7 @@ import { LOOK } from '../game/look';
 import { onResize, safeInsets } from '../game/mobile';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
-import { hudKeepouts } from '../ui/layout';
+import { boardRoom, HERO_PANEL_ROOM, hudKeepouts } from '../ui/layout';
 import { createAssets } from './assets';
 import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
@@ -324,7 +324,9 @@ export function createRender(ctx: SwCtx): BoardView {
       cam.skirt = LANDSCAPE_SKIRT;
       cam.alignBottom = false;
       cam.alignTop = Number.NaN;
+      cam.reserveBottom = 0;
       cam.fit(cw, ch, fitRect);
+      boardRoom.below = 0;
       budget(ff);
       return;
     }
@@ -358,7 +360,10 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.skirt = SKIRT;
     cam.alignBottom = false;
     cam.alignTop = Number.NaN;
+    // boardspace: the hero panel's room under the board, from the spare height only.
+    cam.reserveBottom = portrait ? HERO_PANEL_ROOM : 0;
     cam.fit(cw, ch, fitRect);
+    boardRoom.below = cam.reserved;
     budget(ff);
   };
 

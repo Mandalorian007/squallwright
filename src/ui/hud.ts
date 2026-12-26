@@ -49,11 +49,14 @@ import {
   weatherGlyph,
   wrightFace,
 } from './glyphs';
+import { createHeroPanel } from './hero-panel';
 import { isDoomLine } from './hint';
 import { openHowTo } from './howto';
 import { createIdleNudge, type IdleLine, idleLine } from './idle';
 import { createKitStrip, type KitState } from './kit-card';
 import {
+  boardRoom,
+  HERO_PANEL_MIN,
   HUD_FORMS,
   HUD_PLACES,
   landscapeForecastFits,
@@ -1044,6 +1047,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     emit({ kind: 'chooseAbility', unit: sel.unit, ability: a });
   });
 
+  // boardspace: the hero panel under the board (portrait): a chip tap picks, as the face does.
+  const heroPanel = createHeroPanel(document, (id) => cards.get(id)?.el.click(), HERO_PANEL_MIN);
+  let heroRoom = -1;
+
   function nudge(): void {
     readout.removeAttribute('data-nudge');
     // Reading the box restarts the animation when the attribute comes back.
@@ -1296,7 +1303,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     inspMore,
     inspMoreBtn,
   );
-  floatHost.append(banner, insp);
+  floatHost.append(banner, insp, heroPanel.el);
 
   // ---- Place the widgets ----
   const els: Record<WidgetName, HTMLElement> = {
@@ -2183,6 +2190,21 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
 
     show(confirmSub, waiting !== null && waiting !== 'move');
+    heroPanel.update({
+      on: tall && playing() && panel === null,
+      battle: b,
+      hero: placing ? null : id,
+      unit: placing ? null : u,
+      aiming: (sel.ability as AbilityId | null) ?? null,
+      waiting,
+      events: waiting !== null && !busy ? (actionPreview?.events ?? null) : null,
+      danger,
+      canAct,
+      canMove,
+      ready: WRIGHT_IDS.filter((w) =>
+        b.units.some((x) => x.id === w && !x.acted && !x.frozen && x.hp > 0),
+      ),
+    });
     if (id)
       text(
         abilWho,
@@ -2715,6 +2737,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       bs.maxWidth = `${Math.max(120, r.width - 2 * m)}px`;
     }
     placeInspect();
+    placeHero();
+  }
+
+  /** boardspace: the hero panel at the board space's foot, in the room the camera kept. */
+  function placeHero(): void {
+    heroRoom = boardRoom.below;
+    heroPanel.place(layout.freeRect, portrait() ? heroRoom : 0);
   }
 
   function safeInsets(): ScreenInsets {
@@ -3416,6 +3445,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return t;
     },
     update(dt) {
+      // boardspace: the camera's room for the hero panel lands a frame after a layout change.
+      if (boardRoom.below !== heroRoom) placeHero();
       if (fallIn) {
         fallIn.left -= dt;
         if (fallIn.left <= 0) {
