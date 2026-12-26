@@ -1,6 +1,6 @@
 # feel7: combat feel audit and implementation spec (wave 7, "Stormlit")
 
-Lane feel7, 2026-12-20. Brief: docs/workstreams/_vibe7.md (owner: "combat feel seem off").
+Lane feel7, 2026-12-20. Brief: docs/archive/workstreams/_vibe7.md (owner: "combat feel seem off").
 Method: dev server, headless Chromium with WebGPU, 390×844 touch, DPR 2, hub stubbed. The real battle scene ran on the nine rules situations (`?scene=battle&situation=N`), with actions dispatched through `__sw.battle`. Each run was recorded as Playwright video at 25 fps and cut into frame sheets with ffmpeg. Timings come from `history()` (playback seconds per action) and from the code: `src/render/playback.ts`, `src/fx/*`, `src/render/floaters.ts`, `src/audio/cues.ts`, `src/scenes/event-queue.ts`.
 
 Key frames are in `docs/research/shots-vibe7/feel7/`:

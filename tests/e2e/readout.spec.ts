@@ -1,5 +1,5 @@
 /**
- * The readout lane (docs/workstreams/readout.md): the board fills the screen and every unit
+ * The readout lane (docs/archive/workstreams/readout.md): the board fills the screen and every unit
  * wears its health.
  *
  *   - tile size at the phone viewports (printed for the log; landscape tiles are at least 44 px

@@ -1,5 +1,5 @@
 /**
- * The battle scene (docs/workstreams/battle.md; C10, C11; D-012, D-014). It is the integrator:
+ * The battle scene (docs/archive/workstreams/battle.md; C10, C11; D-012, D-014). It is the integrator:
  * it builds content, rules and the controller, the four view layers, and drives them.
  *
  *   input ─> resolveTap (battle-model) ─> controller.dispatch ─> event queue ─> layers ─> sync
@@ -231,7 +231,7 @@ export interface BattleScene extends Scene<unknown, Frame, Camera> {
 /**
  * The Drowned turn plays a little brisker than the player's own actions. pace7 (feel7 E1): 1.4 →
  * 1.5, with the one-strip banner, the shorter ribbon and house beats, a typical turn is ≤ 1.8 s
- * at 1× (was 2.7-4.3 s on Reedwater battle 1; docs/workstreams/pace7.md has the timings).
+ * at 1× (was 2.7-4.3 s on Reedwater battle 1; docs/archive/workstreams/pace7.md has the timings).
  */
 export const DROWNED_PACE = 1.5;
 /** pace7 (feel7 E2): a finger held down anywhere during the Drowned turn plays it at this. */

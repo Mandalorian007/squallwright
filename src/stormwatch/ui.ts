@@ -1,5 +1,5 @@
 /**
- * Discord linking and Stormwatch rewards, as the player sees them (D-028, docs/workstreams/hub.md
+ * Discord linking and Stormwatch rewards, as the player sees them (D-028, docs/hub.md
  * "Game-side UX"). Built on the seam (`StormwatchClient`, client.ts) and nothing else, so it works
  * the same over the no-op, fake and real clients.
  *

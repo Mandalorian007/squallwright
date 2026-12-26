@@ -1,7 +1,7 @@
 /**
  * The words on the fallback screens (the fallback lane). Plain words, sentence case, short.
  *
- * Where WebGPU runs, as of December 2026 (sources in docs/workstreams/fallback.md):
+ * Where WebGPU runs, as of December 2026 (sources in docs/archive/workstreams/fallback.md):
  *   - iPhone and iPad: Safari on iOS / iPadOS 26 and newer.
  *   - Android: Chrome 121+ on Android 12+ with a Qualcomm, ARM (Mali) or Intel GPU; Samsung
  *     Internet 24+ on the same phones. Samsung's own Xclipse GPUs (Exynos Galaxy phones) and some

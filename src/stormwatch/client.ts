@@ -1,5 +1,5 @@
 /**
- * The seam between the game and the Stormwatch hub (D-028, docs/workstreams/hub.md). The rest of
+ * The seam between the game and the Stormwatch hub (D-028, docs/hub.md). The rest of
  * the game talks only to this interface. noop.ts, fake.ts and real.ts implement it, and index.ts
  * picks one. No method may throw into the game, and none may block play.
  */

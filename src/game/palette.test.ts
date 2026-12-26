@@ -76,7 +76,7 @@ describe('palette', () => {
 });
 
 /**
- * The palette law (D-032, docs/vision-casual.md "Look"): glow and saturation are for the
+ * The palette law (D-032, docs/design.md "Look"): glow and saturation are for the
  * actors; scenery stays calmer. Heroes and the Drowned never share a hue.
  */
 describe('palette law: actors outshine scenery', () => {
@@ -147,7 +147,7 @@ describe('palette law: actors outshine scenery', () => {
 });
 
 /**
- * Colour-vision deficiency (docs/workstreams/a11y.md): the three lights must stay apart from each
+ * Colour-vision deficiency (docs/archive/workstreams/a11y.md): the three lights must stay apart from each
  * other and from the ground under protanopia, deuteranopia and tritanopia (Machado 2009). Under
  * red–green deficiency signal and lamp share a hue (both read as yellows), so they lean on
  * lightness: these floors pin today's separation so a palette tweak can't quietly erase it.

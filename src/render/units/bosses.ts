@@ -1,5 +1,5 @@
 /**
- * The three region bosses (docs/workstreams/bosses.md, D-026). Each keeps the Drowned law: low,
+ * The three region bosses (docs/archive/workstreams/bosses.md, D-026). Each keeps the Drowned law: low,
  * wide and shelled over a dark body, lit only by Signal eye-glow (D-010).
  *
  * - The Dredger (size 1): a barge-hulled creature with a bucket ladder at its bow and a gantry

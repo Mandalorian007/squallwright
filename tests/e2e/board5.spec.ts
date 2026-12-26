@@ -1,5 +1,5 @@
 /**
- * The board5 lane (docs/workstreams/board5.md): bigger tiles on phones.
+ * The board5 lane (docs/archive/workstreams/board5.md): bigger tiles on phones.
  *
  *   - tile size at the four phone viewports on the real 8×8 battle (printed for the log), with
  *     a floor per viewport;

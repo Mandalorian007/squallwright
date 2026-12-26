@@ -4,7 +4,7 @@
  *
  * C11 as amended by D-021: `core` is the RenderCore, `camera` is the BoardCameraControl battle
  * drives (focus, panBy, zoomAt), and `tileTop` gives fx the height of a tile's top. Dev and
- * measure extras: `setZoom`, `panBy`, `resetView`, `tileSizePx`. See docs/workstreams/board.md.
+ * measure extras: `setZoom`, `panBy`, `resetView`, `tileSizePx`. See docs/archive/workstreams/board.md.
  */
 import { clonePostSettings, type PostSettings } from '@thunderclap-engine/engine/post';
 import {

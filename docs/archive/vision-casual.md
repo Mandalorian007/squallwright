@@ -1,3 +1,5 @@
+> **Archived (docs19, 2026-12-26).** Superseded by [docs/design.md](../design.md), which merges this file with the decisions through D-053. Kept for history.
+
 # Squallwright, casual: the vision (D-032)
 
 > Into the Breach's soul, with Heroes of the Storm's welcome.
@@ -110,6 +112,6 @@ A hard mode ("Squall rules" = the pre-casual numbers) is backlog, not this push.
 
 ## Delivery
 
-Brief: `docs/workstreams/_casual.md`. Seven lanes run in parallel, then one integration and live deploy, then a critic pass and a refine wave. Testing stays light during the migration:
+Brief: `docs/archive/workstreams/_casual.md`. Seven lanes run in parallel, then one integration and live deploy, then a critic pass and a refine wave. Testing stays light during the migration:
 - Lanes run `pnpm check` and `pnpm build` only, never e2e.
 - The integrator runs one gate and rewrites the e2e specs to the new UI.
