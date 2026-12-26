@@ -34,7 +34,10 @@ export type LiveCueId =
   | 'throwPick'
   | 'throwAim'
   | 'lancePick'
-  | 'lanceAim';
+  | 'lanceAim'
+  | 'throwPractice'
+  | 'boardNote'
+  | 'lancePractice';
 
 /** Which lesson a battle teaches: 0 none (unguided), 1-3 as above. */
 export type Lesson = 0 | 1 | 2 | 3;
@@ -111,6 +114,10 @@ export const CUE_TEXT: Record<LiveCueId, string> = {
   throwAim: 'Gust: tap a marked Drowned to hurl, then Confirm.',
   lancePick: 'Tap Hesper to freeze a line with Rime.',
   lanceAim: 'Rime: tap a marked Drowned to shatter, then Confirm.',
+  // pace17: the calm turn's practice target (R-10.1c), one per new hero.
+  throwPractice: 'Calm turn: practice. Tap Osric, then throw the beetle.',
+  boardNote: 'White is ice: no lightning. Brown rocks stop a throw.',
+  lancePractice: 'Calm turn: practice. Tap Hesper, then Rime the beetles.',
 };
 
 /** Each wright's name and ability, for the `{hero}` / `{ability}` words. */
@@ -132,6 +139,11 @@ export interface CueDef {
   id: LiveCueId;
   /** The lesson it belongs to: it only ever fires in a battle teaching that lesson. */
   lesson: 1 | 2 | 3;
+  /**
+   * pace17: fires only on the calm opening turn (R-10.1b), the practice turn. Every other cue
+   * fires only after it.
+   */
+  calm?: true;
   dismiss: TutorialCue['dismiss'];
   /**
    * `state`: about how the board is now. Re-checked when it reaches the front of the queue and
@@ -302,9 +314,79 @@ export const CUES: readonly CueDef[] = [
     learned: (m) => stepped(m.events, 'weather'),
     highlight: () => ({ hudPart: 'endTurn' }),
   },
+  {
+    // pace17 (casual #9: "I never learned what the white blocks are"): the board's two odd tiles,
+    // named once as battle 2 opens, before its practice throw, while nothing can hurt anyone yet.
+    // A tap or a pick sends it on, as every note.
+    id: 'boardNote',
+    lesson: 2,
+    calm: true,
+    dismiss: 'onTap',
+    kind: 'state',
+    when: (m) =>
+      isPlayer(m) &&
+      m.ui.selection.unit === null &&
+      practiceTargets(m.battle).length > 0 &&
+      m.battle.tiles.some((t) => t.kind === 'ice' || t.kind === 'rock'),
+    // One of each, not every ice tile: a few marks, not a dozen (visual discipline).
+    highlight: (m) => {
+      const tiles: Coord[] = [];
+      for (const kind of ['ice', 'rock'] as const) {
+        let found: Coord | null = null;
+        for (let y = 0; y < m.battle.height && !found; y++)
+          for (let x = 0; x < m.battle.width && !found; x++)
+            if (
+              tileKind(m.battle, x, y) === kind &&
+              !m.battle.units.some((u) => u.x === x && u.y === y)
+            )
+              found = { x, y };
+        if (found) tiles.push(found);
+      }
+      return { tiles };
+    },
+  },
+  ...practice(2, 'osric', 'gust', 'throwPractice'),
+  ...practice(3, 'hesper', 'rime', 'lancePractice'),
   ...heroLesson(2, 'osric', 'gust', 'throwPick', 'throwAim'),
   ...heroLesson(3, 'hesper', 'rime', 'lancePick', 'lanceAim'),
 ];
+
+/**
+ * pace17 (casual +2: "a calm practice turn for each hero trick"): the map's practice Drowned
+ * still standing on the calm opening turn (R-10.1c). None on any other turn.
+ */
+export const practiceTargets = (b: BattleState): Unit[] =>
+  b.calm === true ? b.units.filter((u) => u.practice === true && u.hp > 0) : [];
+
+/**
+ * pace17: one line for the whole practice, the hero and the target outlined. It stays up through
+ * the pick and the aim and goes when the trick lands (or another hero acts first and the target
+ * is gone: then it no longer holds and is dropped unseen).
+ */
+function practice(lesson: 2 | 3, def: string, ability: string, id: LiveCueId): CueDef[] {
+  return [
+    {
+      id,
+      lesson,
+      calm: true,
+      dismiss: 'onAction',
+      kind: 'state',
+      when: (m) => {
+        const u = wrightOf(m, def);
+        return isPlayer(m) && !!u && live(u) && practiceTargets(m.battle).length > 0;
+      },
+      done: (m) => cast(m.events, ability) || practiceTargets(m.battle).length === 0,
+      learned: (m) => cast(m.events, ability),
+      highlight: (m) => {
+        const u = wrightOf(m, def);
+        return {
+          ...(u ? { unit: u.id } : {}),
+          tiles: practiceTargets(m.battle).map((t) => ({ x: t.x, y: t.y })),
+        };
+      },
+    },
+  ];
+}
 
 /**
  * onboard13: a later lesson is one hero's ability, in two lines. "Pick" names the hero and

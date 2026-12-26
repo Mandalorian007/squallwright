@@ -509,7 +509,10 @@ export function createBattleScene(
   let sel: Selection = NO_SELECTION;
   /** story13: the heroes' one-liners, and what the last dispatch was played from. */
   let barks: Barks | null = null;
-  let barkFrom: { action: Action; before: GameState } | null = null;
+  let barkFrom: { action: Action; before: GameState; doom: number } | null = null;
+  /** story17: house hits in an end-turn forecast (a bark knows when a move saved a house). */
+  const houseDoom = (p: { events: readonly GameEvent[] }) =>
+    p.events.reduce((n, e) => n + (e.type === 'houseHit' ? 1 : 0), 0);
   let rewindArmed = false;
   /** D-032 help: the Hint's outline is up (cleared by the next action or selection change). */
   let hintOn = false;
@@ -991,9 +994,14 @@ export function createBattleScene(
     // polish14: the peek chips ("Kills") go with the pick they described: a stale one stayed up
     // through the Drowned's turn after End turn.
     peekChips?.set(null, []);
+    // story17: the forecast is cached for this state already (End turn shows it), so this is free.
+    const doom =
+      ok.type === 'ability' && before.battle?.phase === 'player'
+        ? houseDoom(controller.forecast())
+        : 0;
     const events = controller.dispatch(ok);
     const after = controller.state;
-    barkFrom = { action: ok, before };
+    barkFrom = { action: ok, before, doom };
     if (import.meta.env.DEV) {
       const bad = eventMismatches(before, events, after);
       if (bad.length) {
@@ -1033,6 +1041,10 @@ export function createBattleScene(
       unitOf: (id) => units.find((u) => u.id === id),
       alive,
       hpOf: (w) => now.find((u) => u.def === w)?.hp ?? 0,
+      housesSaved:
+        from.doom > 0 && s.battle?.phase === 'player'
+          ? Math.max(0, from.doom - houseDoom(controller.forecast()))
+          : 0,
     });
   }
 

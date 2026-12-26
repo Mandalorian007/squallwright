@@ -81,6 +81,11 @@ export interface Unit {
    * Absent otherwise.
    */
   iceHolds?: true;
+  /**
+   * pace17 (R-10.1c): a map's practice Drowned, standing from the start so the calm turn has a
+   * target. After the calm turn it is an ordinary Drowned; the flag only names it.
+   */
+  practice?: true;
   /** Drowned only: skips its next telegraph move (R-6.4). */
   mired: boolean;
   /** Siphon only: stored lightning, 0..2 (R-11.5). */
@@ -627,8 +632,12 @@ export interface MapDef {
   /** At least 3 tiles; wrights deploy here. */
   deploy: Coord[];
   spawnZone: Coord[];
-  /** Drowned present at turn 1 (they telegraph after deploy). */
-  units: { def: UnitDefId; x: number; y: number }[];
+  /**
+   * Drowned present at turn 1 (they telegraph after deploy). calm16: a non-boss one is an opening
+   * mark that rises after the calm turn, unless `practice` (pace17, R-10.1c): it stands from the
+   * start, so the calm turn has one target to try a new hero's trick on.
+   */
+  units: { def: UnitDefId; x: number; y: number; practice?: boolean }[];
   /** Spawn marks per turn, index turn-1. */
   spawnSchedule: number[];
   /**

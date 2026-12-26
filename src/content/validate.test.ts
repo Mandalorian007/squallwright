@@ -349,6 +349,10 @@ describe('maps', () => {
     expectIssue((c) => {
       c.m('millrace').units[0] = { def: 'beetle', x: 2, y: 5 };
     }, /stands on deploy tile \(2,5\)/);
+    // pace17 (R-10.1c): `practice` is true or absent.
+    expectIssue((c) => {
+      c.m('millrace').units[0].practice = false;
+    }, /units\[0\]\.practice: is true or absent/);
   });
   test('fliers may start over a chasm (the sandbox Siphon)', () => {
     const sandbox = loadContent().maps.sandbox!;

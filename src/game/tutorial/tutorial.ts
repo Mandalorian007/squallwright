@@ -93,7 +93,9 @@ export function createTutorial(
     if (!seen.has('lancePick') && !seen.has('lanceAim')) return 3;
     return 0;
   };
-  const mine = (def: CueDef) => def.lesson === lesson;
+  /** pace17: the calm opening turn runs only its practice cues; every other turn, the rest. */
+  let calmNow = false;
+  const mine = (def: CueDef) => def.lesson === lesson && !!def.calm === calmNow;
 
   const changed = () => {
     progress = { version: 1, seen: [...seen], finished: progress.finished };
@@ -172,11 +174,12 @@ export function createTutorial(
       }
       // calm16 (R-10.1b): the calm opening turn has no Drowned to teach with. The lesson waits
       // for turn 2 (nothing is marked learned meanwhile); the battle's own line says "They rise
-      // next turn".
-      if (battle.calm) {
+      // next turn". pace17 (R-10.1c): except a practice target's cues (`CueDef.calm`), the only
+      // ones that run on the calm turn. Leaving it drops whatever practice line was up.
+      calmNow = battle.calm === true;
+      if (fromCalm) {
         active = null;
         queue = [];
-        return null;
       }
 
       // 1. Is the cue on screen done? Notes go on any dispatched action; instructions when done.
