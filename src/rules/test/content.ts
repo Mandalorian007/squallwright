@@ -49,7 +49,7 @@ const UNITS: UnitDef[] = [
     side: 'drowned',
     hp: 3,
     move: 2,
-    armor: 1,
+    armor: 2,
     braced: true,
     attack: { kind: 'melee', damage: 2 },
   }),

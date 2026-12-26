@@ -93,7 +93,7 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
   },
   shellback: {
     name: 'Shellback',
-    line: 'Tough and too heavy to push. Freeze it with Rime, then hit it.',
+    line: 'Its shell blocks 2 of every hit. Freeze it with Rime, then hit it: ice cracks the shell.',
     boss: false,
   },
   siphon: {
