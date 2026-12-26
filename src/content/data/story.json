@@ -12,11 +12,13 @@
         },
         {
           "who": "wren",
-          "text": "Drowned on the mill road! And the others are still a day out."
+          "text": "Drowned on the mill road! And the others are still a day out.",
+          "mood": "worried"
         },
         {
           "who": "wren",
-          "text": "Just me and my rod, then. Nobody touches those houses."
+          "text": "Just me and my rod, then. Nobody touches those houses.",
+          "mood": "happy"
         }
       ]
     },
@@ -48,11 +50,13 @@
       "lines": [
         {
           "who": "osric",
-          "text": "Osric Vane, galewright. Sorry I'm late. The wind was against me."
+          "text": "Osric Vane, galewright. Sorry I'm late. The wind was against me.",
+          "mood": "happy"
         },
         {
           "who": "wren",
-          "text": "Osric! You came! There are loads of them."
+          "text": "Osric! You came! There are loads of them.",
+          "mood": "happy"
         },
         {
           "who": "osric",
@@ -66,11 +70,13 @@
       "lines": [
         {
           "who": "hesper",
-          "text": "Hesper Rime. I kept the fen lanterns. Now I keep you two alive."
+          "text": "Hesper Rime. I kept the fen lanterns. Now I keep you two alive.",
+          "mood": "happy"
         },
         {
           "who": "osric",
-          "text": "About time. The reeds are crawling with them."
+          "text": "About time. The reeds are crawling with them.",
+          "mood": "worried"
         },
         {
           "who": "hesper",

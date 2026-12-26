@@ -519,17 +519,8 @@ const CSS = `
 @keyframes sw-run-cheer { 0% { transform: translateY(40px) scale(0.4); opacity: 0; }
   60% { transform: translateY(-14px) scale(1.08); opacity: 1; } 80% { transform: translateY(0) scale(0.97); }
   100% { transform: none; opacity: 1; } }
-/* The faces' own paint, here too: the run screens can open before any battle HUD (a resumed end). */
+/* The faces carry their own paint (portraits16); this only sizes them. */
 .sw-run__hero .sw-face { width: 100%; height: 100%; border-radius: 50%; display: block; }
-.sw-run__hero .sw-face__bg { fill: var(--sc-hero); }
-.sw-run__hero .sw-face__glow { fill: rgba(255, 255, 255, 0.35); }
-.sw-run__hero .sw-face__cloak { fill: var(--sc-cloak); stroke: var(--sc-line); stroke-width: 1.5; }
-.sw-run__hero .sw-face__skin { fill: #ffd7b0; stroke: var(--sc-line); stroke-width: 1.5; }
-.sw-run__hero .sw-face__eye { fill: var(--sc-line); }
-.sw-run__hero .sw-face__mouth { fill: none; stroke: var(--sc-line); stroke-width: 1.5; stroke-linecap: round; }
-.sw-run__hero .sw-face__hat { fill: var(--sc-hat); stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
-.sw-run__hero .sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
-.sw-run__hero .sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
 /* The Stormwatch end line sits under the stats now (polish4), not in the foot's row: there it was
    flex 1 1 auto, which in this column grew it down past a landscape phone's height. */
 .sw-run__center > .sw-disc-end { flex: 0 0 auto; justify-content: center; max-width: min(100%, 560px); }

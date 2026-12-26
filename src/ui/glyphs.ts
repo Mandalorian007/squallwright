@@ -3,7 +3,9 @@
  * use the palette through CSS vars, so a glyph is the same ink as the text around it. Frost is
  * the one glyph in rime, the cold accent the design gives Hesper and ice.
  */
+import type { Mood } from '../content/story';
 import type { WeatherKind } from '../rules/types';
+import { portrait } from './portraits';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -229,51 +231,13 @@ export function weatherIcon(kind: WeatherKind | null): IconName {
 export type WrightFace = 'wren' | 'osric' | 'hesper';
 
 /**
- * A wright's portrait: a round bust drawn in code, in the hero colour (set by CSS as
- * `--sw-wright`). Wren wears a peaked storm hood with a spark, Osric a wide-brimmed hat, Hesper a
- * tall ice crown. Readable at 40 px.
+ * A wright's portrait (portraits16: drawn in ./portraits.ts). Small by default: the HUD dock,
+ * barks and turn portraits show it at 28–46 px, where the fine detail would only blur; the story
+ * card asks for the full picture.
  */
-export function wrightFace(id: WrightFace): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 48 48');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', 'sw-face');
-  svg.dataset.face = id;
-  const add = (tag: string, attrs: Record<string, string>) => {
-    const e = document.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    svg.append(e);
-    return e;
-  };
-  // Ground: the hero colour, with a lighter sky behind the head.
-  add('circle', { cx: '24', cy: '24', r: '23', class: 'sw-face__bg' });
-  add('circle', { cx: '24', cy: '20', r: '16', class: 'sw-face__glow' });
-  // Shoulders (cloak).
-  add('path', { d: 'M7 48c1.5-9 8.5-13 17-13s15.5 4 17 13z', class: 'sw-face__cloak' });
-  // Face.
-  add('circle', { cx: '24', cy: '26', r: '9', class: 'sw-face__skin' });
-  add('circle', { cx: '20.8', cy: '26.5', r: '1.6', class: 'sw-face__eye' });
-  add('circle', { cx: '27.2', cy: '26.5', r: '1.6', class: 'sw-face__eye' });
-  add('path', { d: 'M21.5 30.5q2.5 2 5 0', class: 'sw-face__mouth' });
-  if (id === 'wren') {
-    add('path', {
-      d: 'M12 26c0-9 5-16 12-20 7 4 12 11 12 20l-4-4c-2-3-5-4-8-4s-6 1-8 4z',
-      class: 'sw-face__hat',
-    });
-    add('path', { d: 'M26 3l-5 7h3.5l-2 5.5 5.5-7.5h-3.5z', class: 'sw-face__mark' });
-  } else if (id === 'osric') {
-    add('path', {
-      d: 'M5 21c3-2 9-3 19-3s16 1 19 3c-2 2-8 3-19 3S7 23 5 21z',
-      class: 'sw-face__hat',
-    });
-    add('path', { d: 'M15 19c0-6 4-10 9-10s9 4 9 10z', class: 'sw-face__hat' });
-    add('path', { d: 'M15 17.5h18', class: 'sw-face__band' });
-  } else {
-    add('path', {
-      d: 'M13 24c0-5 3-9 11-9s11 4 11 9l-3-1c-2-2-5-3-8-3s-6 1-8 3z',
-      class: 'sw-face__hat',
-    });
-    add('path', { d: 'M15 16l2.5-9 3.5 6 3-9 3 9 3.5-6 2.5 9z', class: 'sw-face__mark' });
-  }
-  return svg;
+export function wrightFace(
+  id: WrightFace,
+  opts: { mood?: Mood; small?: boolean } = {},
+): SVGSVGElement {
+  return portrait(id, { small: true, ...opts });
 }

@@ -477,3 +477,29 @@ The rollout has three gates:
 - **One gold button:** the HUD has one dock and exactly one gold primary button at a time (the next thing to press). Banners never overlap each other or the goal line.
 - **Abilities explain themselves:** every ability shows its result before commit (Gust's flight path and ghost, Rime's two-colour lance, the threat it cancels), and undo is free.
 - **Onboarding is shown, not told:** the first battles teach one hero each, and prompts point at what the board shows.
+
+## D-038 · Boss dive and weak spots (2026-12-26; bosses14, bossfeel15)
+- **Why:** a Hint player beat a region boss in about 2.8 turns and the fights had no middle. The research report asks for boss fights that feel like an event with a turn in the middle, and for each boss to have a counter the board can show.
+- **The dive** (R-12.d): at half health (the summed starting HP for the Choir) a region boss dives: the crossing hit stops at half, the boss goes under (0 damage, no intent, no waves marked) and calls Drowned at once on the spawn tiles farthest from the houses (Dredger 2, Anchor 2, Choir 1). Sink them and it rises, telegraphing in the next enemy phase. Once per fight. **The Eye doesn't dive**: it keeps Maelstrom → Engine (every Engine dive swept cut the casual Eye win rate to 73–85%).
+- **Mend:** a boss win always mends 3 glass (`MEND_CLEAN`), because longer fights meant fewer clean wins.
+- **Numbers (kit-stats, 200 seeds):** Hint boss turns 2.78 → 3.54 (Dredger, Anchor, Choir 3.7–3.9); casual runs 91.5% → 89.5% (within one SE of the 90% floor), battles 98%. Design: `docs/design/bosses14.md`.
+- **Weak spots** (R-12.w, content `exploit`): one reachable weak spot per boss, named in its inspect card and intro tip. The Dredger is always conductive and a Bolt that reaches it **through water** jams it (`mired`: no dig, no move next telegraph); the Mill Dam has a mill pond so a chain can reach it. Rime's lance leaves the Anchor's **chain frozen** after the shatter (it skips its yank; other hits land normally). The Maelstrom is conductive, so a Bolt on the river reaches it. The Choir keeps its shared pool.
+- **Boss fall:** a set-piece card (title, story line, a hero line) replaces the "0" plate, the death word, SAVED! and the second bark; tap to skip. The reward screen shows "X of N houses saved" and stars in time with the sting.
+
+## D-039 · The preview-truth fuzz test is a contract (2026-12-26; truth15)
+- **Why:** the ITB critic's P0 was a Dredger fight where the HUD read "If you end turn now: houses safe" and a house was then hit. The rules were truthful; the HUD read an action preview as the end-turn forecast.
+- **Rule:** `src/rules/preview-truth.test.ts` is a contract, not a regression test. For every legal hero action in sampled states on every map (bosses and the dive, armor, every weather card, water and chains), `previewAction` equals `applyAction`, and the forecast after it equals the real end turn: kills, damage and its mods, house hits, freezes, skips, attacks, positions, glass. A failure is a P0 rules or preview bug; it is never weakened or skipped to land a lane. New mechanics add their states to its sampler.
+- **HUD:** only a preview that steps through the turn is a forecast. An action preview reads as that action. Armor shows on the plate and in the inspect line; a move that leaves a hero unable to act says so; a hero the forecast freezes wears "❄ freezes".
+
+## D-040 · Colour discipline (2026-12-26; calm15, marks15; refines D-037)
+- **Red/orange = threat**, and only threat: the enemy's attack chevrons (R-13.5), threatened tiles, risk pips on a plate, a hit house. The house roofs stay red on purpose (they are what the enemy wants).
+- **Cream = the one call to action:** the primary button (END TURN, START, Continue) is a cream pill with dark ink, and there is one at a time.
+- **Gold = Wren**, and only Wren: her model, portrait, reach and target. Osric is teal, Hesper blue; a hero's colour means that hero's ability.
+- **Violet = the enemy family:** the Drowned's pale violet bodies, the boss mark, and the calm violet ripple on spawn tiles (no pulse, no orange).
+- **One mark per intent:** a bold chevron from the attacker's tile edge to its target; hollow red-rimmed risk pips (a skull for a kill) replace the numbered damage diamonds. Source of truth: the colour table in `src/render/README.md`; the grayscale check stays green.
+
+## D-041 · A 9-battle run with a teaching Hint (2026-12-26; flow15)
+- **Why:** the panel's throw lesson was landing inside the Dredger fight, and a Hint that armed and confirmed played every battle for the player (hint-confirm-confirm won every battle).
+- **Run:** the Reedwater has 3 battles before the Dredger; Gale Cliffs and Rime Fens keep 1 each; then the Eye. A run is **9 battles** (R-14.1). A first run plays the lessons in order: Millrace (Wren's Bolt), Sluice (Osric's throw, no boss), Reedbeds (Hesper's Rime), then the Dredger (R-14.1a). Old saves gain the missing maps before their boss.
+- **Hint:** it teaches and never arms (R-0.11a). Tap 1 rings the hero ("Try Wren."); tap 2 shows where and on what. The player still taps the target and Confirm.
+- **Words:** prompts are short and present tense (10 words or fewer on a phone); a next-weather chip forecasts the coming card; the title has one clear START.

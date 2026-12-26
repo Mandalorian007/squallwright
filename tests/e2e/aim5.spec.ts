@@ -86,6 +86,15 @@ function measure(page: Page, lit: readonly C[]) {
           // so long as the tile's centre (checked first) is on screen.
           const side = i > 0 && pts[i]! !== 0 && y >= 0 && y <= innerHeight;
           if (innerHeight > innerWidth && side) continue;
+          // integrate15: polish14's portrait crop lets an *empty* side tip's centre sit up to 12 px
+          // off screen (PORTRAIT_CROP_KEEP in src/render/index.ts), and a pick's follow now keeps
+          // the threats in view first (it used to pan a far Drowned off to show the reach). So a
+          // lit tile with nothing on it may sit that far past the side, its inner half still on
+          // screen and tappable. Units, intents, spawns and houses keep the strict check.
+          const emptyLit =
+            what === 'lit' && !b.units.some((u) => u.hp > 0 && u.x === t.x && u.y === t.y);
+          if (innerHeight > innerWidth && emptyLit && x >= -12.5 && x <= innerWidth + 12.5)
+            continue;
           bad.push(`${what} ${t.x},${t.y} off screen`);
           return;
         }

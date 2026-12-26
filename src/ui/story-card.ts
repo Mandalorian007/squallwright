@@ -1,6 +1,6 @@
 /**
  * The story between battles (story13): a short scene of 2–4 lines, one at a time. Each line is a
- * hero's face, their name in their colour and what they say; earlier lines stay above, so the
+ * speaker's portrait (portraits16), their name in their colour and what they say; earlier lines stay above, so the
  * whole scene is on screen by its last tap. A tap anywhere shows the next line; "Skip" (top right,
  * always there) ends the scene at once. The ending adds a "The End" card after its last line.
  *
@@ -12,9 +12,8 @@
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { StoryScene } from '../content/story';
-import { HERO_NAME } from './barks';
 import { ensureCarnivalShell } from './carnival';
-import { wrightFace } from './glyphs';
+import { portrait, SPEAKER_COLOR, SPEAKER_NAME } from './portraits';
 
 // ---- the store -------------------------------------------------------------------------------
 
@@ -101,31 +100,31 @@ const CSS = `
   font-size: 32px; line-height: 1.05; color: var(--sc-gold, #f7b538); text-shadow: 0 2px 0 var(--sc-line, #060f12); }
 .sw-story__lines { list-style: none; margin: 0 auto; padding: 0; width: min(100%, 380px);
   display: flex; flex-direction: column; gap: 10px; }
-.sw-story__line { display: flex; gap: 10px; align-items: flex-start; animation: sw-story-line 260ms ease-out; }
+.sw-story__line { display: flex; gap: 12px; align-items: flex-start; animation: sw-story-line 260ms ease-out; }
 .sw-story__line[data-old] { opacity: 0.55; }
 @keyframes sw-story-line { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.sw-story__face { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--sc-hero);
-  border: 3px solid var(--sc-line, #060f12); overflow: hidden; }
-/* The face's own rules live in CARNIVAL_CSS (the battle HUD); the story card can show before
-   any HUD has mounted, so it carries them for its faces. */
+/* portraits16: the speaker's portrait is the line's anchor: 64 px for the line being said, 44 px
+   once it is old, so the eye goes to who is talking now. The picture carries its own paint. */
+.sw-story__face { flex: none; width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box;
+  border: 3px solid var(--sc-line, #060f12); overflow: hidden; background: var(--sc-hero);
+  box-shadow: 0 3px 0 rgba(2, 8, 10, 0.6), 0 0 14px -4px var(--sc-hero);
+  transition: width 200ms ease, height 200ms ease, margin 200ms ease; }
+.sw-story__line[data-old] .sw-story__face { width: 44px; height: 44px; margin: 0 10px; box-shadow: none; }
 .sw-story__face svg { display: block; width: 100%; height: 100%; }
-.sw-story__face .sw-face__bg { fill: var(--sc-hero); }
-.sw-story__face .sw-face__glow { fill: rgba(255, 248, 230, 0.32); }
-.sw-story__face .sw-face__cloak { fill: var(--sc-cloak); stroke: var(--sc-line); stroke-width: 1.5; }
-.sw-story__face .sw-face__skin { fill: #f6d2ac; stroke: var(--sc-line); stroke-width: 1.5; }
-.sw-story__face .sw-face__eye { fill: var(--sc-line); }
-.sw-story__face .sw-face__mouth { fill: none; stroke: var(--sc-line); stroke-width: 1.5; stroke-linecap: round; }
-.sw-story__face .sw-face__hat { fill: var(--sc-hat); stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
-.sw-story__face .sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
-.sw-story__face .sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
-.sw-story__bubble { flex: 1; padding: 8px 12px 10px; border-radius: 14px;
-  background: var(--sc-glass-solid, rgba(22, 38, 43, 0.95)); border: 2px solid var(--sc-line, #060f12); }
+.sw-story__bubble { position: relative; flex: 1; min-width: 0; padding: 9px 14px 11px; border-radius: 16px;
+  background: var(--sc-glass-solid, rgba(22, 38, 43, 0.95)); border: 2px solid var(--sc-line, #060f12);
+  box-shadow: inset 0 0 0 1px rgba(156, 214, 214, 0.14); }
+/* A small tail toward the face, at its eye line. */
+.sw-story__bubble::before { content: ""; position: absolute; left: -9px; top: 18px; width: 14px; height: 14px;
+  background: #1f3439; border-left: 2px solid var(--sc-line, #060f12); border-bottom: 2px solid var(--sc-line, #060f12);
+  transform: rotate(45deg); border-radius: 0 0 0 3px; }
+.sw-story__line[data-old] .sw-story__bubble::before { top: 12px; }
 .sw-story__name { display: block; font-family: var(--sw-font-display, inherit); font-weight: 900;
-  font-size: 16px; color: var(--sc-hero); }
-.sw-story__text { display: block; margin-top: 2px; font-size: 17px; line-height: 1.3; font-weight: 600; }
-.sw-story [data-who="wren"] { --sc-hero: var(--sc-wren, #ffd23f); }
-.sw-story [data-who="osric"] { --sc-hero: var(--sc-osric, #3ee6a8); }
-.sw-story [data-who="hesper"] { --sc-hero: var(--sc-hesper, #62c2ff); }
+  font-size: 18px; line-height: 1.1; letter-spacing: 0.01em; color: var(--sc-hero);
+  text-shadow: 0 2px 0 var(--sc-line, #060f12); }
+.sw-story__text { display: block; margin-top: 3px; font-size: 17px; line-height: 1.32; font-weight: 600; }
+/* Narration: the bell speaks without a name, in italics. */
+.sw-story__line[data-who="narrator"] .sw-story__text { margin-top: 0; font-style: italic; color: var(--sc-soft, #b9cdca); }
 .sw-story__tap { margin: 14px auto 0; font-size: 14px; font-weight: 700; color: var(--sc-soft, #b9cdca);
   opacity: 0.8; text-align: center; }
 .sw-story__end { margin: auto; text-align: center; max-width: 340px; animation: sw-story-in 600ms ease-out; }
@@ -139,7 +138,9 @@ const CSS = `
   .sw-story__title { margin: 0; font-size: 24px; }
   .sw-story__lines { gap: 6px; width: min(100%, 600px); }
   .sw-story__line { align-items: center; }
-  .sw-story__face { width: 36px; height: 36px; border-width: 2px; }
+  .sw-story__face, .sw-story__line[data-old] .sw-story__face { width: 40px; height: 40px; margin: 0;
+    border-width: 2px; }
+  .sw-story__bubble::before { display: none; }
   .sw-story__bubble { padding: 6px 12px; }
   .sw-story__name { display: inline; font-size: 15px; margin-right: 8px; }
   .sw-story__text { display: inline; font-size: 15px; }
@@ -233,14 +234,17 @@ export function showStoryCard(opts: {
     const li = doc.createElement('li');
     li.className = 'sw-story__line';
     li.dataset.who = l.who;
+    li.style.setProperty('--sc-hero', SPEAKER_COLOR[l.who]);
     const face = doc.createElement('span');
     face.className = 'sw-story__face';
-    face.append(wrightFace(l.who));
+    face.dataset.testid = 'story-face';
+    face.append(portrait(l.who, { mood: l.mood }));
     const bubble = doc.createElement('span');
     bubble.className = 'sw-story__bubble';
     const name = doc.createElement('span');
     name.className = 'sw-story__name';
-    name.textContent = HERO_NAME[l.who];
+    name.textContent = SPEAKER_NAME[l.who];
+    name.hidden = !SPEAKER_NAME[l.who];
     const text = doc.createElement('span');
     text.className = 'sw-story__text';
     text.textContent = l.text;
