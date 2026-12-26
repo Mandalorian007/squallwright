@@ -352,7 +352,8 @@ ${PP} .sw-alm__short { display: none; }
 /* hud17 (casual 025, itb #10): one weather widget, now and next. Line 1 is this turn ("RAIN on
    puddles"), line 2 next turn ("Next: Wind"); the floating "Next turn" chip that disagreed with
    the badge is gone. Other layouts keep the card's own "Next" line. */
-.sw-alm__now { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.sw-alm__now { display: contents; }
+${PP} .sw-alm__now { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
 .sw-alm__then { display: none; }
 ${PP} .sw-alm__then { display: block; font-size: 12px; font-weight: 700; line-height: 1.15; color: var(--sc-soft);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
