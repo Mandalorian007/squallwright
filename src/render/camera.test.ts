@@ -86,3 +86,58 @@ describe('BoardCamera fit', () => {
     expect(fitted(CASES[3]).cam.focusCap()).toBe(1);
   });
 });
+
+describe('BoardCamera corner crop (frame18, phone portrait)', () => {
+  const portrait = (cw: number, ch: number, w = 8, h = 8) => {
+    const space = new BoardSpace();
+    space.resize(w, h);
+    const cam = new BoardCamera(space);
+    cam.measureBoard();
+    cam.pitchMax = (62 * Math.PI) / 180;
+    cam.edgeX = 2;
+    cam.cornerIn = 0.25;
+    const free = { x: 0, y: 108, width: cw, height: ch - 108 - 146 };
+    cam.fit(cw, ch, free);
+    const p = { px: 0, py: 0 };
+    const at = (wx: number, wz: number) => {
+      cam.toScreen(wx, 0, wz, p);
+      return { x: p.px, y: p.py };
+    };
+    return { cam, at, free, space };
+  };
+
+  for (const [cw, ch, want] of [
+    [390, 844, 52],
+    [360, 780, 48],
+    [430, 932, 56],
+  ] as const) {
+    it(`${cw}x${ch}: tiles grow to ~${want} px and the side corner tiles' units stay whole`, () => {
+      const { cam, at, space, free } = portrait(cw, ch);
+      const t = cam.tileSizePx().w;
+      expect(t).toBeGreaterThan(want - 0.6);
+      expect(t).toBeLessThan(want + 0.6);
+      // The side corner tiles' centres sit a quarter tile in from the screen's sides.
+      const l = at(space.wx(0), space.wz(7));
+      const r = at(space.wx(7), space.wz(0));
+      expect(l.x).toBeGreaterThanOrEqual(t * 0.25 - 0.5);
+      expect(r.x).toBeLessThanOrEqual(cw - t * 0.25 + 0.5);
+      // A body (0.3 world units across each side of the centre) stays on screen.
+      const body = (0.3 * t) / Math.SQRT2;
+      expect(l.x - body).toBeGreaterThanOrEqual(0);
+      expect(r.x + body).toBeLessThanOrEqual(cw);
+      // Every other tile is whole: the next tiles in keep their outer points on screen.
+      expect(at(space.wx(0), space.wz(6)).x - t / 2).toBeGreaterThanOrEqual(-0.5);
+      // The frame is centred in the free rect's height: the land stays inside it.
+      const far = at(space.wx(0), space.wz(0));
+      const near = at(space.wx(7), space.wz(7));
+      expect(far.y).toBeGreaterThan(free.y);
+      expect(near.y).toBeLessThan(free.y + free.height);
+    });
+  }
+
+  it('a small board whose tiles already reach the cap is not cropped', () => {
+    const { cam, at, space } = portrait(390, 844, 6, 6);
+    const t = cam.tileSizePx().w;
+    expect(at(space.wx(0), space.wz(5)).x - t / 2).toBeGreaterThanOrEqual(0);
+  });
+});
