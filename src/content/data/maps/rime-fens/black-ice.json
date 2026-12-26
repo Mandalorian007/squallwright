@@ -84,11 +84,6 @@
       "def": "beetle",
       "x": 7,
       "y": 2
-    },
-    {
-      "def": "beetle",
-      "x": 0,
-      "y": 0
     }
   ],
   "spawnSchedule": [0, 1, 1, 0],

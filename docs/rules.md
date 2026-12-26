@@ -305,7 +305,8 @@ The squad owns upgrades, not individual battles: every upgrade bought stays for 
    R-0.4) → amount 0. Other wrights take `BOLT_SHOCK` (1) from a Bolt.
 2. **Frozen:** if U is frozen: if U is a Drowned it **shatters**: amount = base + 2 and U thaws after
    this hit (baseline, no upgrade needed). A frozen wright takes 0 (the ice shields it).
-3. **Armor:** amount = max(0, amount − armor).
+3. **Armor:** amount = max(0, amount − armor). **Skipped on a shatter** (depth18): the ice cracks the
+   shell, so a frozen Shellback takes the full base + 2.
 4. HP −= amount. Emit `damage` (with `mods`), then `thaw` (shatter), then `death`/`wrightDown` if HP ≤ 0.
 5. **Splinter** (upgrade, R-4.5): if U shattered, each Drowned next to it takes `damage(1, shards)`.
 
@@ -592,7 +593,7 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 |---|---|---|---|---|
 | Brine beetle | 3 | 3 | melee 1 (one adjacent tile) | |
 | Spitter | 3 | 2 | lob 1 at any tile 2–4 away (Chebyshev), over units | |
-| Shellback | 3 | 2 | melee 2 | braced, armor 1 |
+| Shellback | 3 | 2 | melee 2 | braced, armor 2 |
 | Siphon | 2 | 3 | melee 1 + charge | flier, drinks lightning |
 | Tidecaller | 2 | 2 | flood a 2×2 with a tile within 3 (Chebyshev) | |
 | **The Maelstrom** (boss) | 6 | 0 | pull (R-11.8) | size 2, braced, boss |
@@ -682,12 +683,22 @@ cleared; a Siphon's charge resets to 0 after its attack.
 
 **R-11.5 Each Drowned.**
 
+**R-11.1a Hardy Drowned** (depth18). A region may list Drowned kinds as `hardy` (`RegionDef.hardy`,
+`regions.json`). In that region's **regular battles** (`kind: 'battle'`) a hardy kind has **+1 max HP**,
+on the opening Drowned and on every one that surfaces (`drowned.ts:drownedHp`); the `surface` event
+then carries `hp`. Bosses and boss fights (with the Drowned a boss calls) keep the def's HP. The daily
+is a regular battle in its map's region, so a daily on a cliffs or fens map has hardy beetles too. Today: beetles are hardy on the Gale Cliffs and in the Rime Fens
+(4 HP), so after Act I one Bolt or one slam no longer sinks a fresh beetle: it takes a combo, a bump, or
+a fall.
+
 - **Brine beetle** — "goes for whatever is warm": houses first, then wrights. Counter: push it so the
   hit lands on nothing.
 - **Spitter** — lob at a fixed tile; kill it, moving it doesn't help.
-- **Shellback** — braced (Gust, Draft and weather never move it) and armor 1 (a bump does 2 − 1 = 1 to
-  it, Bolt does 1). Counter: freeze it (Rime does 2 − 1 = 1 and it skips its hit), then hit it while it is
-  frozen: Bolt 2 + 2 − 1 = 3 finishes it.
+- **Shellback** — braced (Gust, Draft and weather never move it) and armor 2 (depth18): a bump does
+  2 − 2 = 0 to it, Bolt and the Gust slam 3 − 2 = 1, Rime 2 − 2 = 0. Counter, and the only two-action
+  kill: freeze it with Rime (it takes nothing but skips its hit), then hit it while it is frozen: a
+  shatter ignores armor (R-5), so Bolt or Gust does 3 + 2 = 5 and sinks it. Without the ice it takes
+  three hits.
 - **Siphon** — floats; **all lightning feeds it** (Bolt, Squall, Engine): no damage, +1 charge, chains
   dead-end on it. Killed by Gust, Rime, bumps, other Drowned, the Maelstrom, or a shatter. Its AI
   likes conducting tiles. Counter: gust it out of the water first.
@@ -1078,7 +1089,7 @@ Each is a choice where the design is silent. Accept by number.
 | P-21 | Turn order R-10 exactly: telegraph after deploy; spawns marked and surfacing in the same turn; no marks on the final turn; the battle is won after the final turn's Drowned step. | Design turn order; sit. 1 and 7. |
 | P-22 | Melee and line intents are relative and move with the unit; lob, flood and strikes are fixed tiles. | Sit. 3, 7, 9 ("swings at grass"); spitter "moving it won't change its aim". |
 | P-23 | Telegraph AI scoring R-11.4 (house 10, wright 6, Drowned −10, closer to houses, avoid marks; Siphons like water; seeded ties). | Deterministic, readable, "goes for whatever is warm". |
-| P-24 | Drowned numbers in R-11.1 (beetle 1 dmg move 3; spitter lob 1 at Chebyshev 2–4; shellback dmg 2, armor 1; siphon flier; tidecaller flood reach 3). | Design gives HP only; sit. 5 and 7 spitter aims fit Chebyshev 2–4. |
+| P-24 | Drowned numbers in R-11.1 (beetle 1 dmg move 3; spitter lob 1 at Chebyshev 2–4; shellback dmg 2, armor 2 (depth18; was 1); siphon flier; tidecaller flood reach 3). | Design gives HP only; sit. 5 and 7 spitter aims fit Chebyshev 2–4. |
 | P-25 | Maelstrom ring = the 12 tiles around the mouth, diagonals included; pulled or pushed-in units are eaten (removed); no heal; frozen units resist. | Sit. 8 pulls the beetle at the diagonal (4,1). |
 | P-26 | Maelstrom phase 2 = the Engine (6 HP, 3 telegraphed chaining strikes a turn); breaking it wins the run. | "First the eye, then the Engine itself as a board-wide hazard." |
 | P-27 | Region bosses as R-11.7, marked provisional until M3. **Superseded by D-026:** the real bosses are R-11.7 to R-11.7f. | Unblocks content without locking design. |
@@ -1158,7 +1169,7 @@ A line that kills the last Drowned wins on the spot (`shoreCleared`, R-12.3) and
 
 ### A. Situation 1 — Block the surface (turn 1/5, glass 7, Calm, marks (4,1) and (1,1))
 
-Board: house (2,4), rock (4,0). B beetle (2,3) 2 HP, melee (0,+1) → (2,4) house. K shellback (5,0) 3 HP, armor 1,
+Board: house (2,4), rock (4,0). B beetle (2,3) 2 HP, melee (0,+1) → (2,4) house. K shellback (5,0) 3 HP, armor 2 (1 before depth18),
 no intent (it can't be killed this turn by any line, so the shore stays held and the marks matter).
 
 - **Kill the beetle (ok).** S at (2,0) bolts (2,3): 3 S, ground → hits B for 2 → B dies (kill 1).
@@ -1256,7 +1267,7 @@ Houses (1,4), (3,4), (4,4). H shellback (1,3) 3 HP melee 2 (0,+1) → (1,4). B (
 
 - **Take the kills (bad).** S (3,0) bolts B (3,3) → dies. F (0,3) freezes H (E of her). Drowned: H
   skips; P → (4,4) → glass 1. Final turn → won on glass 1. → 1 kill, glass −1. **bad ✓**
-- **Shove the beetle down (bad).** S bolts P (5,0), 2 E → dies. F rimes H (2 − 1 armor = 1, frozen).
+- **Shove the beetle down (bad).** S bolts P (5,0), 2 E → dies. F rimes H (2 − 2 armor = 0 since depth18, frozen).
   G (4,2) → (3,2), gusts S: B takes 1 (2→1); line (3,3), (3,4), (3,5): B (3,3) → (3,4) is a house →
   bump: B dies, house hit → glass 1. Drowned: H skips. Final turn → won on glass 1. → 2 kills,
   glass −1. **bad ✓** (a house is broken that didn't need to be)
