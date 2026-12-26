@@ -243,8 +243,16 @@ for (const map of MAPS) {
       worstSel = { c: sel, state: `select ${id}` };
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${map}-select.png` });
     }
-    const btn = page.locator('button.sw-abtn').first();
-    if ((await btn.count()) && (await btn.isVisible()) && (await btn.isEnabled())) {
+    // chain18: the ability button is the kit card now (no `button.sw-abtn`): without it, a tap
+    // on an empty target armed a move, so most "previews" were moves, never the ability's.
+    const armed = await page.evaluate(() => window.__sw.battle.selection?.().ability ?? null);
+    const btn = page.locator('button.sw-abtn, .sw-kit').first();
+    if (
+      armed === null &&
+      (await btn.count()) &&
+      (await btn.isVisible()) &&
+      (await btn.isEnabled())
+    ) {
       await btn.tap().catch(() => {});
       await page.waitForTimeout(250);
     }
