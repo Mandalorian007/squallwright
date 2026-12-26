@@ -7,7 +7,7 @@
  */
 
 import type { ContentPack } from '../content';
-import type { Action, GameState, MapId, RegionId, RulesApi } from '../rules/types';
+import type { Action, GameState, MapId, RegionId, RulesApi, WrightId } from '../rules/types';
 import { progressOf } from './run/view';
 
 /** The region a dev battle (`?scene=battle`) opens in: the gentlest, where Millrace lives. */
@@ -90,6 +90,9 @@ export const TUTORIAL_MAP: MapId = 'millrace';
  */
 export const TUTORIAL_MAPS: readonly MapId[] = [TUTORIAL_MAP, 'sluice', 'reedbeds'];
 
+/** roster16: the heroes a tutorial run starts with. Wren alone: move and Bolt, nothing else. */
+export const TUTORIAL_PARTY: readonly WrightId[] = ['wren'];
+
 /**
  * A new run already in its first battle, on the tutorial map (D-030a): `firstRunBattle` with the
  * Reedwater's maps reordered so the lesson maps come first, in `TUTORIAL_MAPS` order. Only the
@@ -110,6 +113,9 @@ export function tutorialRunBattle(
     const next = [...lessons, ...rest].slice(0, Math.max(1, fights.length));
     r.regionMaps = { ...r.regionMaps, [FIRST_REGION]: [...next, boss] };
   }
+  // roster16 (R-14.1a): the tutorial run opens with Wren alone; Osric joins for battle 2,
+  // Hesper for battle 3 (`growParty`).
+  r.party = [...TUTORIAL_PARTY];
   return rules.applyAction(run, { type: 'chooseRegion', region: FIRST_REGION }).state;
 }
 
@@ -140,7 +146,12 @@ export function battleOneStart(
   const fresh = rules.newRun({ seed: run.seed, mode: 'standard', date: null });
   const start: GameState = {
     ...fresh,
-    run: { ...fresh.run!, regionMaps: structuredClone(run.regionMaps) },
+    run: {
+      ...fresh.run!,
+      regionMaps: structuredClone(run.regionMaps),
+      // roster16: a retry keeps the party the battle began with (Wren alone in the tutorial).
+      ...(run.party ? { party: run.party.slice() } : {}),
+    },
   };
   return rules.applyAction(start, { type: 'chooseRegion', region: run.region! }).state;
 }

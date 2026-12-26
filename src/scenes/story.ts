@@ -26,7 +26,11 @@ const SEA = linearRgb(PALETTE.deepSea);
 export function storyDue(state: GameState | null, when: 'before' | 'after'): string | null {
   const id = when === 'before' ? sceneBeforeBattle(state) : sceneAfterBattle(state);
   if (!id || !loadStory().scenes[id]) return null;
-  return storySeen(openStoryStore(), id) ? null : id;
+  const store = openStoryStore();
+  // roster16: either prologue tells the opening; a player who has seen one never gets the other.
+  if (id === 'prologue' && storySeen(store, 'prologue:wren')) return null;
+  if (id === 'prologue:wren' && storySeen(store, 'prologue')) return null;
+  return storySeen(store, id) ? null : id;
 }
 
 export function createStoryScene(

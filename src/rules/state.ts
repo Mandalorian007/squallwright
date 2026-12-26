@@ -80,6 +80,7 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
     ...(s.easy ? { easy: true } : {}),
     ...(s.starTurn !== undefined ? { starTurn: s.starTurn } : {}),
     ...(s.dive ? { dive: { ...s.dive } } : {}),
+    ...(s.roster ? { roster: s.roster.slice() } : {}),
     enemyPool: s.enemyPool,
     turn: s.turn,
     turnLimit: s.turnLimit,
@@ -140,6 +141,7 @@ export function cloneGame(g: GameState): GameState {
           upgrades: g.run.upgrades.slice(),
           pages: g.run.pages.slice(),
           totals: { ...g.run.totals },
+          ...(g.run.party ? { party: g.run.party.slice() } : {}),
         }
       : null,
     battle: g.battle ? cloneBattle(g.battle) : null,

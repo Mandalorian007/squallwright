@@ -95,24 +95,14 @@
     },
     {
       "def": "beetle",
-      "x": 7,
-      "y": 7
-    },
-    {
-      "def": "beetle",
       "x": 0,
-      "y": 0
-    },
-    {
-      "def": "siphon",
-      "x": 7,
       "y": 0
     }
   ],
   "spawnSchedule": [1, 1, 0],
   "turnLimit": 4,
   "blurb": "The fields are still soaked from last night's rain.",
-  "teaches": "Wet ground carries a chain but dries in 2 turns; the rain-heavy deck soaks it again. The south house stands on dry ground, so not every house can be won with lightning.",
+  "teaches": "roster16: battle 3, Hesper joins (the full party). Three beetles and a spitter, then one more Drowned after each of the first two turns. Wet ground carries a chain but dries in 2 turns; the rain-heavy deck soaks it again. Rime's lance shatters the first in line and freezes the rest.",
   "enemyPool": [
     {
       "def": "beetle",

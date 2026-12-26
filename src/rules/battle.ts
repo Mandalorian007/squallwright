@@ -86,6 +86,15 @@ function wrightUnit(c: Content, id: WrightId, x: number, y: number): Unit {
   };
 }
 
+/**
+ * roster16 (R-10.1a): a setup's roster as heroes in WRIGHT_IDS order, duplicates and unknown ids
+ * dropped. Absent or empty: all three.
+ */
+export function rosterOf(roster: readonly string[] | undefined): WrightId[] {
+  const out = WRIGHT_IDS.filter((id) => roster?.includes(id));
+  return out.length > 0 ? out : [...WRIGHT_IDS];
+}
+
 /** `newBattle(setup)` (C2, R-10.1). */
 export function newBattle(c: Content, setup: BattleSetup): BattleState {
   const map = setup.map;
@@ -154,9 +163,12 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
       if (!def) throw new RangeError(`map ${map.id}: unknown unit ${m.def}`);
       s.units.push(makeDrowned(ctx, def, `d${s.nextUnitNum++}`, m.x, m.y));
     }
-    WRIGHT_IDS.forEach((id, i) => {
+    // roster16 (R-10.1a): only the heroes in the roster, in WRIGHT_IDS order.
+    const roster = rosterOf(setup.roster);
+    if (roster.length < WRIGHT_IDS.length) s.roster = roster.slice();
+    roster.forEach((id, i) => {
       const p = s.deploy[i];
-      if (!p) throw new RangeError(`map ${map.id}: fewer than 3 deploy tiles`);
+      if (!p) throw new RangeError(`map ${map.id}: fewer than ${roster.length} deploy tiles`);
       s.units.push(wrightUnit(c, id, p.x, p.y));
     });
     armDive(ctx);
@@ -604,7 +616,9 @@ export function autoDeployTiles(s: BattleState): Coord[] {
     return { d, id };
   };
   const placed: { at: Coord; covers: string | null }[] = [];
-  for (let n = 0; n < WRIGHT_IDS.length; n++) {
+  // roster16: one tile per hero on the board (fewer in the tutorial's first battles).
+  const heroes = s.units.filter((u) => u.side === 'wright').length || WRIGHT_IDS.length;
+  for (let n = 0; n < heroes; n++) {
     let best: Coord | null = null;
     let bestScore = Number.NEGATIVE_INFINITY;
     let bestCovers: string | null = null;
@@ -646,7 +660,7 @@ export function autoDeployActions(s: BattleState): Action[] {
     if (w) pos.set(id, { x: w.x, y: w.y });
   }
   const out: Action[] = [];
-  WRIGHT_IDS.forEach((id, i) => {
+  WRIGHT_IDS.filter((id) => pos.has(id)).forEach((id, i) => {
     const t = targets[i];
     const at = pos.get(id);
     if (!t || !at || (at.x === t.x && at.y === t.y)) return;

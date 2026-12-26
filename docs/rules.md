@@ -501,6 +501,12 @@ turn 1. (P-36) Placing a wright on a tile another wright holds swaps the two (tw
 (D-019, PD-8). A mid-battle `start` (situations) gives the Drowned order numbers in listed order
 (PD-14).
 
+**R-10.1a Battle roster** (roster16). `BattleSetup.roster` names the heroes in a battle (kept in
+WRIGHT_IDS order; absent or empty means all three). Only those heroes are placed, on the first deploy
+tiles in that order; `BattleState.roster` records the list when it is short of three, and absent
+heroes are simply not on the board: no actions, no HUD card, not counted in "Heroes down". Every
+battle but the tutorial run's first two has all three.
+
 **R-10.2 Beginning turn t:**
 
 1. **Telegraph** (`step telegraph`). Bosses first (by order), then the other Drowned by order. Each one,
@@ -908,6 +914,19 @@ Sluice (Osric's throw; ice and a chasm, no boss), then Reedbeds (Hesper's Rime),
 Only the order changes; the list keeps its length and its boss (`scenes/flow.ts:TUTORIAL_MAPS`,
 `tutorialRunBattle`). An old save whose Reedwater list is shorter gets unused pool maps before its
 boss; a run already on the boss stays on it (`game/save-migration-casual.ts`).
+
+**R-14.1a The tutorial party** (roster16). The first-timer's tutorial run (`flow.ts:tutorialRunBattle`,
+always Reedwater: Millrace, Sluice, Reedbeds) opens with **Wren alone** (`RunState.party =
+['wren']`). Each `continue` to the region's next battle adds the next missing hero (`run.ts:growParty`):
+**Osric joins for battle 2** (Sluice, teaches the Gust throw) and **Hesper for battle 3** (Reedbeds,
+teaches the Rime lance). Leaving the region drops `party`, so every later battle has all three.
+Absent `party` (every other run, and saves from before roster16) means all three. The story shows
+`prologue:wren` before battle 1 (the three-hero `prologue` otherwise; one counts as the other seen),
+then `join:osric` and `join:hesper` before each hero's first battle (`content/story.ts:sceneBeforeBattle`).
+Tutorial maps, tuned so the casual bot wins each in 3–5 turns at least 90% of the time
+(`node scripts/tutorial-stats.ts`): **Millrace** 2 beetles, no waves, 4 turns; **Sluice** 2 beetles
+(one on ice), waves `[0, 1, 0]`; **Reedbeds** 3 beetles and a spitter, waves `[1, 1, 0]` (no Siphon:
+this replaces R-0.14's Reedbeds Siphon and Millrace's six beetles).
 
 **R-14.2 Between battles.** Wrights return at full HP. A won battle mends the glass: **+1 mark**, or
 **+2** if no house was hit (a clean win), never above the max (`glassRestored`, sent only when the

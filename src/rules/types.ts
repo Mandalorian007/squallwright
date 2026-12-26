@@ -222,6 +222,8 @@ export interface BattleState {
   tiles: Tile[];
   /** Live units only (dead units are removed). Order is insertion order, not act order. */
   units: Unit[];
+  /** roster16 (R-10.1a): the heroes this battle began with, when fewer than three. Absent: all. */
+  roster?: WrightId[];
   /** Deploy tiles from the map (used in the deploy phase only). */
   deploy: Coord[];
   /** Tiles where Drowned may surface. */
@@ -329,6 +331,12 @@ export interface RunState {
   /** Guild record pages found (one per boss battle won, the final included), for the story screens. */
   pages: RegionId[];
   totals: BattleStats & { battlesWon: number };
+  /**
+   * roster16 (R-14.1a): the heroes who have joined, while fewer than three (the tutorial run:
+   * Wren, then Osric, then Hesper, one more per battle). Absent: all three (every other run, and
+   * any save from before roster16).
+   */
+  party?: WrightId[];
 }
 
 export interface GameState {
@@ -674,6 +682,11 @@ export interface BattleSetup {
   deck?: { kind: WeatherKind; count: number }[];
   /** Overrides content.regions[map.region].enemyPool. */
   enemyPool?: { def: UnitDefId; weight: number }[];
+  /**
+   * roster16 (R-10.1a): the heroes in this battle, in WRIGHT_IDS order. Absent: all three. The
+   * tutorial run starts with Wren alone and adds a hero each battle (`RunState.party`).
+   */
+  roster?: readonly WrightId[];
   /**
    * Optional mid-battle start (situations): skips deploy and the first telegraph and starts in
    * the player phase of `turn` with exactly these units, intents, spawns and card.

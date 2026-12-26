@@ -1052,7 +1052,11 @@ export function resultPanel(
   ];
   const down = b.stats.wrightsDown;
   if (down > 0) {
-    stats.push({ label: 'Heroes down', value: `${down} / ${WRIGHT_IDS.length}`, tone: 'bad' });
+    stats.push({
+      label: 'Heroes down',
+      value: `${down} / ${b.roster?.length ?? WRIGHT_IDS.length}`,
+      tone: 'bad',
+    });
   }
   // Harm to the heroes is not hearts: it shows only when there was some, under its own name
   // (critic-casual: "Damage taken 0" beside "Houses hit 10" read as a contradiction).
