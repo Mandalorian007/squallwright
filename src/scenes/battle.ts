@@ -97,7 +97,13 @@ import { type Barks, createBarks } from '../ui/barks';
 import { bindHintButton, DOOM_UNDO, describeHint, doomWords } from '../ui/hint';
 import { createIntros, type Intros } from '../ui/intro-card';
 import { outcomeChips } from '../ui/outcome';
-import { createPeekChips, type PeekChips } from '../ui/peek-chips';
+import {
+  createPeekChips,
+  type PeekChips,
+  type PeekProject,
+  type PeekRect,
+  peekBoxes,
+} from '../ui/peek-chips';
 import { forecastDooms } from '../ui/readout';
 import { flashWeatherChip, weatherChanged, weatherRibbonText } from '../ui/weather-flash';
 import { type BattleDeps, contentAndRules, DEPS, type RunSave } from './battle-deps';
@@ -674,7 +680,25 @@ export function createBattleScene(
 
   /** clarity12: the chips over the picked hero's live targets (null in tests without a DOM). */
   let peekChips: PeekChips | null = null;
-  const peekAt = (x: number, y: number) => render.toScreen(x, y);
+  const peekAt: PeekProject = (x, y, height) => render.toScreen(x, y, height);
+  /**
+   * hud17: what a peek chip keeps off: every standing unit's body (the acting hero's first of
+   * all), and the plates and badges in the same layer.
+   */
+  const peekAvoid = (): PeekRect[] => {
+    const out = peekBoxes(ctx.ui.layers.layout, '.sw-hp, .sw-bdg');
+    for (const u of state().battle?.units ?? []) {
+      if (u.hp <= 0) continue;
+      const n = u.size ?? 1;
+      const cx = u.x + (n - 1) / 2;
+      const cy = u.y + (n - 1) / 2;
+      const c = render.toScreen(cx, cy);
+      const top = render.toScreen(cx, cy, 0.9);
+      const half = Math.abs(render.toScreen(cx + 1, cy).px - c.px) * 0.64 * n;
+      out.push({ x: c.px - half, y: top.py, w: 2 * half, h: c.py - top.py + half * 0.3 });
+    }
+    return out;
+  };
   /**
    * The picked hero's live targets while nothing else is chosen: a bare pick in the player's
    * turn, not the bot, no ability aimed and nothing waiting for Confirm.
@@ -1854,8 +1878,10 @@ export function createBattleScene(
         lastDevice =
           e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse';
         // The inspect card goes at the next press anywhere (hud4): it never outstays the tap that
-        // opened it. A tap that inspects again reopens it when the finger lifts.
-        if (inspected) inspect(null);
+        // opened it. A tap that inspects again reopens it when the finger lifts. hud17: its own
+        // "More" (a boss card's other rules) is the one press that keeps it.
+        const more = e.target instanceof Element && e.target.closest('.sw-insp__morebtn');
+        if (inspected && !more) inspect(null);
         // pace7 (feel7 E2): a press that starts during the Drowned turn fast-forwards it while held.
         if (fastPlayback && queue.busy) held.add(e.pointerId);
       };
@@ -1937,7 +1963,7 @@ export function createBattleScene(
         queue.update(step);
         for (const l of [render, fx, ui, audio]) l.update(dt);
         edgeTick();
-        peekChips?.tick(peekAt);
+        peekChips?.tick(peekAt, peekAvoid);
         if (hintStepTwo) stepTwo();
         if (weatherRibbonIn > 0) {
           weatherRibbonIn -= dt;

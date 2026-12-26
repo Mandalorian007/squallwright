@@ -72,8 +72,6 @@ const PAD = 2;
 const BORDER = 1;
 /** The caret under a plate that points at its unit's head. */
 const CARET = 4;
-/** The number box beside a boss's plate, CSS px wide (with its gap). */
-const NUM_W = 24;
 /**
  * The tag row over a plate (readable1): the previewed loss ("−2", the kill skull) and the picked
  * wright's name. It rides on the plate, so it is always over the unit the plate's caret points
@@ -86,6 +84,11 @@ const TOP_H = 20;
 const SKULL_PLATE: [number, number] = [20, 16];
 /** A compact boss plate's outer size (its number and one pip), CSS px. */
 const COMPACT: [number, number] = [34, 19];
+/**
+ * hud17 (casual 145, 149: a boss's 21 pips in three rows hid Osric and floated off its head): a
+ * unit with more health than one row shows its number and one slim bar, this wide outside.
+ */
+const BAR_PLATE: [number, number] = [70, 19];
 /** Clear space kept between two plates. */
 const CLEAR = 2;
 
@@ -180,6 +183,13 @@ const CSS = `
 .sw-hp[data-compact] b { position: static; transform: none; margin: 0; padding: 0 2px; background: none;
   display: flex; align-items: center; gap: 3px; }
 .sw-hp[data-compact] b::after { content: ''; width: 6px; height: 9px; border-radius: 1px; background: ${BONE}; }
+.sw-hp[data-bar] { grid-template-columns: auto 1fr; align-items: center; gap: 3px; padding: 1px 3px;
+  box-sizing: border-box; width: ${BAR_PLATE[0]}px; }
+.sw-hp[data-bar] i { display: none; }
+.sw-hp[data-bar] b { position: static; transform: none; margin: 0; padding: 0; background: none; }
+.sw-hp[data-bar]::after { content: ''; display: block; height: 7px; box-sizing: border-box; border: 1px solid ${BONE};
+  border-radius: 2px; background: linear-gradient(to right, ${BONE} 0 var(--a, 100%),
+  ${PALETTE.signal} var(--a, 100%) var(--k, 100%), ${BONE}66 var(--k, 100%) var(--f, 100%), transparent var(--f, 100%)); }
 .sw-hp[data-side="wright"] { box-shadow: inset 0 -2px 0 var(--sw-w, ${BONE}); }
 .sw-hp__top { position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%);
   display: flex; gap: 3px; align-items: stretch; white-space: nowrap; }
@@ -276,7 +286,7 @@ export function plateReach(max: number): number {
 /** Most tries to clear one plate of the others before it settles where it is. */
 const TRIES = 8;
 /** How far past its own width a plate may step aside from its head before it goes up, px. */
-const SIDE_SLACK = 24;
+const SIDE_SLACK = 12;
 
 export class HealthPips {
   readonly host: HTMLElement;
@@ -657,12 +667,23 @@ export class HealthPips {
     d.losing = String(lose);
     // More health than one row counts: say the number beside the pips.
     flag(d, 'compact', compact);
+    const bar = max > ROW && !compact && !kill;
+    flag(d, 'bar', bar);
+    if (bar) {
+      // The bar's segments, as fractions of max: kept, at risk (red), the preview's loss, gone.
+      const lo = hp - Math.min(hp, lose);
+      const a = risk > 0 ? Math.max(0, Math.min(lo, hp - risk)) : lo;
+      const pc = (n: number) => `${Math.round((n / max) * 1000) / 10}%`;
+      p.el.style.setProperty('--a', pc(a));
+      p.el.style.setProperty('--k', pc(lo));
+      p.el.style.setProperty('--f', pc(hp));
+    }
     p.num.hidden = (max <= ROW && !compact) || kill;
     if (max > ROW || compact) p.num.textContent = String(hp);
-    const [w, h] = compact ? COMPACT : kill ? SKULL_PLATE : plateSize(max);
+    const [w, h] = compact ? COMPACT : kill ? SKULL_PLATE : bar ? BAR_PLATE : plateSize(max);
     p.w = w;
     p.h = h;
-    p.left = max > ROW && !compact && !kill ? NUM_W : 0;
+    p.left = 0;
     p.right = 0;
     // The tag row: the previewed loss over its own unit, and the picked wright's name.
     const picked = u.id === this.picked;
