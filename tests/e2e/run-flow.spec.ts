@@ -83,11 +83,13 @@ test.describe('run flow', () => {
     expect(await stage(page)).toBe('battle');
     await expect(tid(page, 'dev-battle')).toBeVisible();
 
-    // Battle 1: two houses hit; the win heals 2 hearts (D-032), back to full.
+    // Battle 1: two houses hit; the win repairs the town 2 (D-032), back to full. The heroes'
+    // own health is a separate, named line (hearts18).
     await tid(page, 'dev-win-hit').click();
     await expect(tid(page, 'run-reward')).toBeVisible();
     await expect(tid(page, 'run-strip')).toContainText('battle 1 of 4');
-    await expect(tid(page, 'run-mended')).toContainText('+2 hearts');
+    await expect(tid(page, 'run-mended')).toContainText('Town +2 · full');
+    await expect(tid(page, 'run-heroes')).toHaveText(/All heroes unhurt/);
     // refine1 (critic #10): the gold button names the next screen.
     await expect(tid(page, 'run-continue')).toHaveText('Continue: battle 2');
     await tid(page, 'run-continue').click();
@@ -186,13 +188,13 @@ test.describe('run flow', () => {
     await tid(page, 'run-set-out').click();
     await tid(page, 'dev-lose').click();
     expect(await stage(page)).toBe('lost');
-    await expect(tid(page, 'run-lost')).toContainText('ran out of hearts');
+    await expect(tid(page, 'run-lost')).toContainText('The town took too many hits');
     await expect(tid(page, 'run-totals')).toBeVisible();
   });
 
-  test('a core can mend hearts instead of an upgrade', async ({ page }) => {
+  test('a core can repair the town instead of an upgrade', async ({ page }) => {
     await open(page);
-    // Wins heal, so a run reaches its core with full hearts unless it was hurt: take 3 off.
+    // Wins repair, so a run reaches its core with a full town unless it was hurt: take 3 off.
     await page.evaluate(() => {
       const r = (window as unknown as { __swRun: { jump(j: string): void; hurt(n: number): void } })
         .__swRun;
@@ -201,7 +203,7 @@ test.describe('run flow', () => {
     });
     await expect(tid(page, 'run-pick-mend')).toBeVisible();
     await tid(page, 'run-pick-mend').click();
-    await expect(tid(page, 'run-take')).toHaveText(/Heal/i);
+    await expect(tid(page, 'run-take')).toHaveText(/Repair/i);
     await tid(page, 'run-take').click();
     expect(await stage(page)).toBe('chooseRegion');
     await expect(tid(page, 'run-strip')).toContainText('9/10');

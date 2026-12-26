@@ -14,7 +14,8 @@
     <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
     <meta name="color-scheme" content="dark" />
     <title>Squallwright</title>
-    <!-- Share cards: og:url must be absolute. No og:image yet (a captured title card comes later). -->
+    <!-- Share cards: og:url and og:image must be absolute (the GitHub Pages sub-path, D-001).
+         og-image.png is a staged title render (public/, pwa20; src/game/manifest.ts GAME_URL). -->
     <meta name="description" content="Three wrights hold back the Drowned by aiming the storm, while the valley's storm-glass falls with every house that's hit. A free turn-based weather tactics game that plays in your browser." />
     <meta name="theme-color" content="#0c1819" />
     <meta property="og:type" content="website" />
@@ -22,7 +23,15 @@
     <meta property="og:title" content="Squallwright" />
     <meta property="og:description" content="Three wrights hold back the Drowned by aiming the storm. A free turn-based weather tactics game in your browser." />
     <meta property="og:url" content="https://mandalorian007.github.io/squallwright/" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://mandalorian007.github.io/squallwright/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Squallwright: three young wrights on a stormy island, under the game's name." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Squallwright" />
+    <meta name="twitter:description" content="Three wrights hold back the Drowned by aiming the storm. A free turn-based weather tactics game in your browser." />
+    <meta name="twitter:image" content="https://mandalorian007.github.io/squallwright/og-image.png" />
     <!-- A lamp-gold bolt on deep sea, drawn inline: no image file, no /favicon.ico request. -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1819'/%3E%3Cpath d='M18 4 8 18h7l-2 10 11-15h-7z' fill='%23ffc56b' stroke='%23091213' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <style>
@@ -97,6 +106,31 @@
         font-size: 14px;
         color: #ddd2b3;
       }
+      /* A stale deploy's reload prompt (the inline script below). */
+      #sw-boot.sw-boot--stale {
+        pointer-events: auto;
+      }
+      /* Without the game's fonts (its module never loaded) the fallback face is wider. */
+      #sw-boot.sw-boot--stale h1 {
+        font-size: clamp(40px, 12vw, 120px);
+      }
+      #sw-boot.sw-boot--stale p {
+        font-size: 17px;
+      }
+      #sw-boot button {
+        min-width: 180px;
+        min-height: 48px;
+        padding: 0 20px;
+        font: 800 18px/1 'Instrument Sans', system-ui, sans-serif;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #1d1407;
+        background: linear-gradient(180deg, #fffaf0 0%, #f3e3bd 100%);
+        border: 3px solid #060f12;
+        border-radius: 12px;
+        box-shadow: 0 4px 0 #7d6f55, 0 6px 0 #060f12;
+        touch-action: manipulation;
+      }
       /* The "still loading" hint (the inline script below shows it after a while). */
       #sw-boot .sw-boot__slow {
         max-width: 30em;
@@ -120,6 +154,25 @@
         var hint = document.querySelector('#sw-boot .sw-boot__slow');
         if (hint) hint.hidden = false;
       }, 8000);
+      // crash20: a stale deploy. The page came from an older build whose scripts or styles are
+      // gone from the server, so the game's module 404s and nothing would ever draw. Offer a
+      // reload instead of a page that loads forever (src/game/crash/ does the same once booted).
+      window.addEventListener(
+        'error',
+        (ev) => {
+          var el = ev.target;
+          var boot = document.getElementById('sw-boot');
+          if (!boot || !el || (el.tagName !== 'SCRIPT' && el.tagName !== 'LINK')) return;
+          var url = el.src || el.href || '';
+          if (!/\.(js|css)(\?|$)/.test(url)) return;
+          boot.classList.add('sw-boot--stale');
+          boot.innerHTML =
+            '<h1>Squallwright</h1><p>New version available</p><button type="button">Tap to reload</button>';
+          boot.querySelector('button').onclick = () => location.reload();
+          document.getElementById('app').dataset.scene = 'update';
+        },
+        true,
+      );
     </script>
     <noscript>Squallwright needs JavaScript and a browser with WebGPU.</noscript>
     <!-- The page guards CSS cannot do (no long-press menu, selection or two-finger page moves),

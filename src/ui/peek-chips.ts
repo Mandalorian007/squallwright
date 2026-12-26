@@ -6,7 +6,7 @@
  * Wren read as a hit on her). It keeps off every unit's body, every plate and badge `avoid` gives,
  * and the other chip. They take no pointer input: the board's tap asks `hit` whether the finger
  * landed on one, and a tap on a chip aims at its Drowned (truth15: never a move to the tile under
- * it).
+ * it; truth18: with the ability already picked too, never the tile beside the target).
  */
 import { abilityIcon, iconSvg, setIcon } from './glyphs';
 import { WRIGHT_COLOR } from './words';
@@ -22,15 +22,32 @@ const STYLE = `
   transform:translate(-9999px, 0); will-change:transform; }
 .sw-peek[data-on="true"] { display:inline-flex; }
 .sw-peek .sw-ico { width:14px; height:14px; }
+.sw-peek .sw-peek-warn { display:none; margin-left:4px; padding:0 5px 0 3px; border-radius:7px;
+  background:#ff9d2e; color:#1f1000; border:1.5px solid #1f1000; font-weight:900; }
+.sw-peek .sw-peek-warn[data-on="true"] { display:inline-block; }
+.sw-peek .sw-peek-warn::before { content:"\\26A0\\FE0E\\00A0"; }
 .sw-peek .sw-ico path { fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round;
   stroke-linejoin:round; }
 `;
 
 export interface PeekChip {
+  /** The action's target tile: a tap on the chip aims here. */
   x: number;
   y: number;
   ability: string;
   label: string;
+  /**
+   * truth18: the tile the chip stands beside, the Drowned the hit is about (scenes/peek `at`).
+   * Absent: the target tile. A chip never sits by an empty tile or a hero while its words are
+   * about a Drowned elsewhere.
+   */
+  ax?: number;
+  ay?: number;
+  /**
+   * chain18: the heroes this hit hurts ("Hesper −1"), shown on the chip in amber, so a "Kills 2"
+   * never reads as pure good when it shocks a friend in the water.
+   */
+  warn?: string;
 }
 
 /** A screen box, CSS px in the host. */
@@ -151,6 +168,7 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
     el: HTMLElement;
     ico: SVGSVGElement;
     txt: HTMLElement;
+    warn: HTMLElement;
     at: string;
     box: { x: number; y: number; w: number; h: number } | null;
   }[] = [];
@@ -163,9 +181,11 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
     el.setAttribute('aria-hidden', 'true');
     const ico = iconSvg('target');
     const txt = doc.createElement('span');
-    el.append(ico, txt);
+    const warn = doc.createElement('span');
+    warn.className = 'sw-peek-warn';
+    el.append(ico, txt, warn);
     layer.append(el);
-    const c = { el, ico, txt, at: '', box: null };
+    const c = { el, ico, txt, warn, at: '', box: null };
     pool.push(c);
     return c;
   };
@@ -195,6 +215,11 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
         if (color) c.el.style.setProperty('--sw-wright', color);
         setIcon(c.ico, abilityIcon(p.ability));
         if (c.txt.textContent !== p.label) c.txt.textContent = p.label;
+        // truth18: what a tap on the chip aims at (the action's tile), for tests and a11y tools.
+        c.el.dataset.aim = `${p.ability}@${p.x},${p.y}`;
+        const w = p.warn ?? '';
+        if (c.warn.textContent !== w) c.warn.textContent = w;
+        c.warn.dataset.on = w ? 'true' : 'false';
         c.el.dataset.on = 'true';
       }
     },
@@ -204,9 +229,11 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
       // still between taps, and reading the plates' boxes costs a layout.
       let key = '';
       const anchors = live.map((p) => {
-        const c = toScreen(p.x, p.y);
-        const top = toScreen(p.x, p.y, BODY_H);
-        const e = toScreen(p.x + 1, p.y);
+        const x = p.ax ?? p.x;
+        const y = p.ay ?? p.y;
+        const c = toScreen(x, y);
+        const top = toScreen(x, y, BODY_H);
+        const e = toScreen(x + 1, y);
         key += `${Math.round(c.px)},${Math.round(c.py)};`;
         return { c, top, tw: 2 * Math.abs(e.px - c.px) };
       });

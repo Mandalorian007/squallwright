@@ -194,7 +194,7 @@ describe('HUD', () => {
     }
   });
 
-  it('a quick second tap after a Hint-pointed End turn never skips (teach5 + P1)', () => {
+  it('a Hint-pointed End turn still asks, and a quick tap after it never skips (teach5 + P1, truth18)', () => {
     let t = 1000;
     const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
     try {
@@ -206,7 +206,12 @@ describe('HUD', () => {
         end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       };
       hud.highlight('endTurn');
-      // One tap commits (no Confirm while the Hint points here) and playback starts.
+      // truth18: a hero can still act, so even a Hint-pointed End turn asks first ...
+      tap();
+      expect(intents.map((i) => i.kind)).not.toContain('endTurn');
+      expect(end?.textContent).toContain('End turn?');
+      // ... the second tap commits and playback starts.
+      t += 400;
       tap();
       expect(intents.map((i) => i.kind)).toContain('endTurn');
       hud.setBusy(true);
@@ -745,7 +750,7 @@ describe('HUD', () => {
   it('a battle with no run does not claim to be saved (qa 16)', () => {
     hud.play([{ type: 'battleWon', reason: 'survived' } as GameEvent], state);
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Hearts lost');
+    expect(text).toContain('Town hits');
     expect(text).not.toMatch(/Saved/);
   });
 
@@ -761,8 +766,8 @@ describe('HUD', () => {
       state,
     );
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Hearts lost');
-    expect(text).toContain('+1 heart');
+    expect(text).toContain('Town hits');
+    expect(text).toContain('Town +1');
     byText('Continue')?.click();
     expect(extras.map((e) => e.kind)).toContain('continue');
   });
@@ -805,7 +810,7 @@ describe('HUD', () => {
     const after = rules.applyAction(state, a).state.battle!.glass;
     expect(glass - after).toBe(1);
     expect((q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ')).toMatch(
-      /^Costs 1 heart now · then /,
+      /^Costs the town 1 now · then /,
     );
     const pending = root.querySelectorAll('.sw-glass__mark[data-pending]');
     expect(pending).toHaveLength(1);
@@ -844,7 +849,9 @@ describe('HUD', () => {
     ] as unknown as GameEvent[];
     hud.heard?.(lost);
     hud.play(lost, state);
-    expect(document.body.textContent).toContain('2 house hits on turn 2 took your last hearts');
+    expect(document.body.textContent).toContain(
+      '2 house hits on turn 2 were too much for the town',
+    );
     expect(q('[data-testid="result-continue"]')).toBeNull();
     expect(q('[data-testid="result-quit"]')).toBeTruthy();
     expect(q('[data-testid="result-end-run"]')).toBeTruthy();
@@ -880,7 +887,9 @@ describe('HUD', () => {
       { type: 'battleLost', reason: 'glassEmpty' },
     ] as unknown as GameEvent[]);
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' }] as GameEvent[], state);
-    expect(document.body.textContent).toContain('3 house hits on turn 3 took your last hearts');
+    expect(document.body.textContent).toContain(
+      '3 house hits on turn 3 were too much for the town',
+    );
   });
 
   it('the tutorial loss has no way to end the run (D-030a)', () => {

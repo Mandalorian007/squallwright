@@ -117,7 +117,7 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
   // refine3 #10: "So close!" only for a real near miss; a lost-by-waiting battle usually isn't.
   await expect(page.locator('.sw-panel')).toContainText(/So close!|The Drowned held the shore/);
   await expect(panel).toContainText(
-    /(\d+ house hits? on turn \d+ took your last hearts|The hearts ran out on turn \d+)\. Tip: End turn warns you first/,
+    /(\d+ house hits? on turn \d+ (?:was|were) too much for the town|The town fell on turn \d+)\. Tip: End turn warns you first/,
   );
   await expect(panel).toContainText('This one is practice.');
   await expect(panel).not.toContainText('The run ends here');
@@ -154,7 +154,7 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
     await loseByWaiting(page);
     await expect(page.getByTestId('result-retry')).toHaveText('Try again');
     await expect(page.getByTestId('result-end-run')).toHaveText('Give up the run');
-    await expect(panel).toContainText('Start this battle over with the hearts you had. No limit.');
+    await expect(panel).toContainText('Start this battle over with the town as it was. No limit.');
     if (attempt === 0) await shot(page, 'onboard1/run-loss-390');
     await page.getByTestId('result-retry').click();
     await atStart(page, full);

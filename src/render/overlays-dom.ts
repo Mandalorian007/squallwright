@@ -114,7 +114,12 @@ const CSS = `
 .sw-bdg--save { background: #38d39f; color: #04281b; }
 .sw-bdg--hit { background: #c62828; color: #fff; }
 .sw-bdg--hit i { background: #fff; color: #c62828; }
-.sw-bdg--hurt { background: #fff1d6; color: #5a1f00; border-style: dashed; }
+/* chain18: a hero your own Bolt shocks: amber with a dark keyline and a warning triangle, never
+   the Drowned's red (threat) or Wren's gold (the kill chip). Small: "−1" at the hero's feet. */
+.sw-bdg--out.sw-bdg--hurt { background: #ff9d2e; color: #1f1000; font-size: 13px; font-weight: 900;
+  padding: 1px 6px 1px 3px; gap: 2px; border-color: #1f1000; border-width: 2px; box-shadow: 0 2px 0 #1f1000; }
+.sw-bdg--hurt i { width: 15px; height: 14px; border-radius: 0; background: #1f1000; color: #ff9d2e;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%); font-size: 10px; font-weight: 900; padding-top: 3px; box-sizing: border-box; }
 .sw-bdg--out b { font-weight: 900; margin-left: 2px; }
 .sw-bdg--spawn { width: ${FLOOR}px; height: ${FLOOR}px; transform-origin: 0 0; flex-direction: column;
   color: #e2d6ff; font: 900 ${FLOOR * 0.25}px/0.92 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -144,7 +149,8 @@ const ICON: Record<Exclude<BadgeKind, 'threat' | 'spawn' | 'done'>, string> = {
   kill: '✕',
   save: '✓',
   hit: '!',
-  hurt: '−',
+  // chain18: a warning triangle (the "!" in it); the words say the loss ("−1").
+  hurt: '!',
   // ally8: the skull is a CSS mask on the icon (health.ts's pixels), not a glyph.
   down: '',
   // fall9: a Drowned a push sends to its death: the same skull, red on a dark chip.
@@ -491,7 +497,7 @@ export class BoardBadges {
         s.textContent = w;
         el.append(s);
       }
-      el.setAttribute('aria-label', 'Drowned rise here next turn');
+      el.setAttribute('aria-label', 'Drowned rise here, then move');
       return;
     }
     // A pooled chip may have been a floor label or a diamond: drop its old name (hint9 saw a

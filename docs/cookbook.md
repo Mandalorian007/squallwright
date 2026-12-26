@@ -31,6 +31,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | A region | large: about 15 files | [Region](#region) |
 | A weather card | large: about 25 files, many silent | [Weather](#weather) |
 | A fourth hero | very large: about 60 files | [Hero](#hero) |
+| A change to the save's shape | small: 1 constant, 1 step, 1 test | [Save shape](#save-shape) |
 
 ---
 
@@ -409,3 +410,24 @@ would replace `meet:reedwater`.
 10. **Stormwatch:** `LIMITS.wrightsDown` in `stormwatch/payload.ts`, and the hub's bound
     (👤 hub deploy).
 11. About 70 files mention `hesper`: `grep -rln hesper src tests` and update each test list.
+
+<a id="save-shape"></a>
+## A change to the save's shape
+
+The run slot holds `{ version, state }` (`src/game/controller/save.ts`). A save the build can't
+use is never a crash: it is copied to the `run-backup` slot, the slot starts fresh and the title
+shows a one-line note (crash20). So a shape change without a migration loses players' runs
+quietly. To keep them:
+
+1. **[code] Bump `SAVE_VERSION`** in `src/game/controller/save.ts`.
+2. **[code] Add the step** `SAVE_MIGRATIONS[<old>] = (d) => ({ version: <old> + 1, state: … })`.
+   `migrate()` runs the steps in order on a copy; a step that throws or skips a version drops the
+   save as above.
+3. **[code] A test** in `src/game/controller/save-guard.test.ts` with a real old save (copy one
+   from `localStorage['thunderclap:squallwright:run']` before you change the shape).
+   - Catches: T (`save-guard.test.ts` pins `SAVE_MIGRATIONS` to the versions it knows).
+
+**Error screens** (`src/game/crash/`): a scene that throws shows "Something went wrong" with
+Reload and Back to title; a stale deploy shows "New version available". To try them on the dev
+server: `__swCrash.throwError()`, `__swCrash.reject()`, or
+`window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))`.

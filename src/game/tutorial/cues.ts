@@ -122,7 +122,9 @@ export const CUE_TEXT: Record<LiveCueId, string> = {
   lanceAim: "Hesper's Rime: tap a marked Drowned, then Confirm.",
   // pace17: the calm turn's practice target (R-10.1c), one per new hero.
   throwPractice: 'Calm turn: practice. Tap Osric, then throw the beetle.',
-  boardNote: 'White is ice: no lightning. Brown rocks stop a throw.',
+  // truth18 (casual 22/25: a bolt from ice worked): ice never conducts (R-2.2), so it stops a
+  // Bolt chain; a Bolt still strikes a unit on it. "Outlined" names the two orange outlines.
+  boardNote: 'Outlined: white ice stops chains, brown rock stops throws.',
   lancePractice: 'Calm turn: practice. Tap Hesper, then freeze a beetle.',
 };
 

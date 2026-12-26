@@ -1,7 +1,9 @@
 /**
  * The web app manifest and the game's icon, made in code (D-012: add to home screen, run
- * fullscreen). No image file: the icon is an SVG, drawn here and shipped as a data URL, the same
- * mark as the favicon in index.html (a lamp-gold bolt on deep sea).
+ * fullscreen). No image file is committed: the icon is an SVG, drawn here and shipped as a data
+ * URL, the same mark as the favicon in index.html (a lamp-gold bolt on deep sea). pwa20: the
+ * build (and the dev server) also rasterizes it into the PNG sizes launchers and installers want
+ * (`PNG_ICONS`, src/game/offline/icon-png.ts).
  *
  * vite.config.ts serves the manifest at `./manifest.webmanifest` (dev) and writes it into
  * dist/ (build), and links it from index.html. Everything in it is relative, so it works from
@@ -13,6 +15,22 @@ import { PALETTE } from './palette';
 
 export const APP_NAME = 'Squallwright';
 export const MANIFEST_FILE = 'manifest.webmanifest';
+/**
+ * The game's public address (GitHub Pages, D-001): og:url, the share card's image and the link a
+ * shared result carries. Nothing fetches it at run time.
+ */
+export const GAME_URL = 'https://mandalorian007.github.io/squallwright/';
+/** The share card (og:image), committed under public/ and served beside index.html. */
+export const OG_IMAGE_FILE = 'og-image.png';
+export const OG_IMAGE_SIZE = { width: 1200, height: 630 } as const;
+
+/** The PNG icons, rasterized from `iconSvg()` by the build and the dev server. */
+export const PNG_ICONS = [
+  { file: 'icon-192.png', px: 192, purpose: 'any' },
+  { file: 'icon-512.png', px: 512, purpose: 'any' },
+  // The art already sits inside the middle 80% (the maskable safe zone): same drawing.
+  { file: 'icon-maskable-512.png', px: 512, purpose: 'maskable' },
+] as const;
 
 /**
  * The bolt on a full-bleed deep-sea square, in a 512 box. The bolt sits inside the middle 80%
@@ -59,9 +77,9 @@ export interface WebAppManifest {
   dir: 'ltr';
   start_url: string;
   scope: string;
-  display: 'fullscreen';
+  display: 'standalone' | 'fullscreen';
   display_override: string[];
-  orientation: 'any' | 'landscape';
+  orientation: 'any' | 'portrait' | 'landscape';
   background_color: string;
   theme_color: string;
   categories: string[];
@@ -69,12 +87,12 @@ export interface WebAppManifest {
 }
 
 /**
- * The manifest. `display: fullscreen` (standalone where a browser has no fullscreen), deep sea
+ * The manifest. `display: standalone` with `display_override` asking for fullscreen first, so a
+ * browser that can goes fullscreen and every installer sees a standard standalone app; deep sea
  * for the splash and the status bar.
  *
- * Orientation is `any`: D-012 says "lock nothing to an orientation" and portrait must stay
- * playable, while a manifest `orientation` is a lock in an installed app, not a preference. The
- * landscape preference is carried by the layout (landscape-first) instead. See the lane log.
+ * Orientation is `portrait` (pwa20, amends D-018's `any`): portrait has been the primary layout
+ * since D-032, and an installed phone app opens upright. Landscape still plays in the browser.
  */
 export function webAppManifest(): WebAppManifest {
   return {
@@ -87,15 +105,20 @@ export function webAppManifest(): WebAppManifest {
     dir: 'ltr',
     start_url: './',
     scope: './',
-    display: 'fullscreen',
+    display: 'standalone',
     display_override: ['fullscreen', 'standalone'],
-    orientation: 'any',
+    orientation: 'portrait',
     background_color: PALETTE.deepSea,
     theme_color: PALETTE.deepSea,
     categories: ['games'],
     icons: [
+      ...PNG_ICONS.map((i) => ({
+        src: `./${i.file}`,
+        sizes: `${i.px}x${i.px}`,
+        type: 'image/png',
+        purpose: i.purpose,
+      })),
       { src: svgDataUrl(iconSvg()), sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-      { src: svgDataUrl(iconSvg()), sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
     ],
   };
 }

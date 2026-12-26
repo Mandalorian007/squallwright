@@ -11,6 +11,14 @@ import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { kickerFor, loadStory, sceneAfterBattle, sceneBeforeBattle } from '../content/story';
 import type { SwCtx } from '../game/engine';
 import { linearRgb, PALETTE } from '../game/palette';
+import {
+  SHARE_WORDS,
+  type ShareOutcome,
+  shareCopyText,
+  shareResult,
+  shareSheetAvailable,
+} from '../game/share';
+import { starsOf } from '../game/stars';
 import type { GameState } from '../rules/types';
 import { backdropFor } from '../ui/backdrops';
 import {
@@ -32,6 +40,31 @@ export function storyDue(state: GameState | null, when: 'before' | 'after'): str
   if (id === 'prologue' && storySeen(store, 'prologue:wren')) return null;
   if (id === 'prologue:wren' && storySeen(store, 'prologue')) return null;
   return storySeen(store, id) ? null : id;
+}
+
+/**
+ * pwa20: the run's result for "The End"'s share button: no spoilers, the stars earned when any.
+ *   Squallwright · The End
+ *   I broke the storm and every window on the coast is lit. ★ 22 stars in 9 battles.
+ */
+export function endShareText(state: GameState | null): string {
+  const marks = starsOf(state?.run);
+  const stars = marks.reduce((n, m) => n + m.stars, 0);
+  const tally =
+    stars > 0
+      ? ` ★ ${stars} ${stars === 1 ? 'star' : 'stars'} in ${marks.length} ${marks.length === 1 ? 'battle' : 'battles'}.`
+      : '';
+  return `Squallwright · The End\nI broke the storm and saved the coast.${tally}`;
+}
+
+/**
+ * The line under the share button after a share. Nothing could copy ('manual'): the text itself,
+ * for the player to select.
+ */
+export function shareNote(how: ShareOutcome, text: string): string | null {
+  if (how === 'cancelled') return null;
+  if (how === 'shared') return SHARE_WORDS.shared;
+  return how === 'manual' ? shareCopyText({ title: '', text }) : SHARE_WORDS.copied;
 }
 
 export function createStoryScene(
@@ -58,6 +91,18 @@ export function createStoryScene(
         scene,
         kicker: kickerFor(story, opts.id, opts.state),
         backdrop: backdropFor(opts.id),
+        // pwa20: the campaign's end card ("The End") offers to share the run.
+        share: scene.end
+          ? {
+              label: shareSheetAvailable() ? SHARE_WORDS.share : 'Copy result',
+              run: () => {
+                const text = endShareText(opts.state);
+                return shareResult({ title: 'Squallwright', text }).then((how) =>
+                  shareNote(how, text),
+                );
+              },
+            }
+          : null,
         onDone: end,
       });
     },

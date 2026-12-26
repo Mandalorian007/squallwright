@@ -18,7 +18,7 @@ export const SHARE_MAX = 200;
 
 /** What the squares mean, for the card under the share text (never part of the copied text). */
 export const SHARE_LEGEND =
-  'One square a turn: 🟩 no heart lost · 🟧 1 lost · 🟥 2+ lost · ⬛ not reached';
+  'One square a turn: 🟩 no house hit · 🟧 1 hit · 🟥 2+ hits · ⬛ not reached';
 
 /** The outcome in two or three words. */
 export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
@@ -26,7 +26,7 @@ export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
     if (r.reason === 'shoreCleared') return 'Shore cleared';
     return r.reason === 'survived' ? 'Coast held' : 'Storm broken';
   }
-  return r.reason === 'glassEmpty' ? 'Out of hearts' : 'Wrights fell';
+  return r.reason === 'glassEmpty' ? 'Town fell' : 'Wrights fell';
 }
 
 export function turnRow(r: Pick<DailyResult, 'turnLoss' | 'turnLimit' | 'turns'>): string {
@@ -55,7 +55,7 @@ export function shareText(r: DailyResult, number: number): string {
   const text = [
     title,
     `${r.date} · ${outcomeWords(r)}${stars > 0 ? ` ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : ''}`,
-    `Turns ${turns} · Hearts ${r.glass}/${r.glassMax} · Houses ${r.housesSaved}/${r.houses}`,
+    `Turns ${turns} · Town ${r.glass}/${r.glassMax} · Houses ${r.housesSaved}/${r.houses}`,
     turnRow(r),
   ].join('\n');
   return text.length <= SHARE_MAX ? text : text.slice(0, SHARE_MAX);

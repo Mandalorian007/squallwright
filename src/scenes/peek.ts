@@ -16,6 +16,7 @@ import type {
   GameState,
   UnitId,
 } from '../rules/types';
+import { WRIGHT_NAME } from '../ui/words';
 import { touchesFoe } from './battle-model';
 
 /** One marked target of the picked hero's ability. */
@@ -36,6 +37,25 @@ export interface PeekTarget {
    * hit strikes itself. The chip says so; a chip never reads as pure good when it costs a heart.
    */
   houses?: number;
+  /**
+   * truth18 (panel 17: "Kills 2" over Wren, chips over empty edge tiles): where the chip stands,
+   * the Drowned the hit is about. The target tile itself when a Drowned holds it; for an empty
+   * tile (a puddle Bolt chains from) or a hero (a throw), the first Drowned it kills, else hurts.
+   * Absent: the target tile.
+   */
+  at?: Coord;
+  /**
+   * chain18 (ITB panel 17 #2: "Kills 2" said nothing of the Bolt shocking Hesper in the water):
+   * the other heroes this hit hurts, and by how much. The chip carries an amber warning for them.
+   */
+  allies?: { id: UnitId; n: number }[];
+}
+
+/** chain18: the chip's friendly-fire warning, "Hesper −1" ("Osric −1, Hesper −1"); "" if none. */
+export function peekWarn(t: Pick<PeekTarget, 'allies'>): string {
+  return (t.allies ?? [])
+    .map((a) => `${(WRIGHT_NAME as Record<string, string>)[a.id] ?? a.id} \u2212${a.n}`)
+    .join(', ');
 }
 
 /**
@@ -84,9 +104,19 @@ function baseLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen'>): string {
 function tally(
   state: GameState,
   events: readonly GameEvent[],
-): Omit<PeekTarget, 'x' | 'y' | 'ability'> & { foes: string } {
+): Omit<PeekTarget, 'x' | 'y' | 'ability' | 'at'> & { foes: string; first: UnitId | null } {
   const units = state.battle?.units ?? [];
   const drowned = (id: UnitId) => units.find((u) => u.id === id)?.side === 'drowned';
+  // chain18: what the hit costs the other heroes (the caster's own Bolt never hurts her).
+  let caster: UnitId | null = null;
+  const allies = new Map<UnitId, number>();
+  for (const e of events) {
+    if (e.type === 'cast') caster = e.unit;
+    else if (e.type === 'damage' && e.amount > 0 && e.unit !== caster) {
+      if (units.find((u) => u.id === e.unit)?.side === 'wright')
+        allies.set(e.unit, (allies.get(e.unit) ?? 0) + e.amount);
+    }
+  }
   const dead = new Set<UnitId>();
   const hurt = new Map<UnitId, number>();
   const iced = new Set<UnitId>();
@@ -107,7 +137,10 @@ function tally(
   for (const id of iced) if (!dead.has(id)) frozen++;
   const foes = [...new Set([...dead, ...hurt.keys(), ...iced])].sort().join(',');
   const houses = events.reduce((n, e) => n + (e.type === 'houseHit' ? 1 : 0), 0);
-  return { kills: dead.size, dmg, hit, frozen, houses, foes };
+  const first = [...dead][0] ?? [...hurt.keys()][0] ?? [...iced][0] ?? null;
+  const out = { kills: dead.size, dmg, hit, frozen, houses, foes, first };
+  if (allies.size === 0) return out;
+  return { ...out, allies: [...allies].map(([id, n]) => ({ id, n })) };
 }
 
 /**
@@ -141,7 +174,7 @@ export function peekTargets(
     if (!touchesFoe(state, ev)) continue;
     seen.add(k);
     const t = tally(state, ev);
-    const out = {
+    const out: PeekTarget = {
       x: a.x,
       y: a.y,
       ability: a.ability,
@@ -150,7 +183,15 @@ export function peekTargets(
       hit: t.hit,
       frozen: t.frozen,
       houses: t.houses,
+      ...(t.allies ? { allies: t.allies } : {}),
     };
+    if (!on(a.x, a.y)) {
+      const f = t.first ? b.units.find((u) => u.id === t.first) : undefined;
+      if (f) {
+        const n = f.size ?? 1;
+        out.at = { x: f.x + (n - 1) / 2, y: f.y + (n - 1) / 2 };
+      }
+    }
     if (on(a.x, a.y)) {
       held.push(out);
       heldFoes.add(t.foes);
