@@ -521,6 +521,12 @@ ${PP} .sw-read[data-long="2"] { font-size: 12px; }
   ${PL} .sw-alm__short, ${PL} .sw-alm__more { display: none !important; }
   ${PL} .sw-alm { justify-content: center; }
   ${PL} .sw-alm > .sw-label { display: none; }
+  /* hearts18 added the heroes line: smaller stars and title keep the result's buttons on a
+     375 px high screen. */
+  ${PL} .sw-result__star .sw-ico { width: 40px; height: 40px; }
+  ${PL} .sw-result__star:nth-child(2) .sw-ico { width: 52px; height: 52px; }
+  ${PL} .sw-result .sw-panel__title { font-size: 30px; }
+  ${PL} .sw-panel.sw-result { gap: 4px; }
 }
 ${PL} .sw-glass .sw-label { display: none; }
 /* Landscape's town box is 34 px high (layout.ts GLASS_H). hearts18: as in portrait, one line,

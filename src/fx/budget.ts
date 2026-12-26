@@ -5,6 +5,8 @@
  * same) and with a dense one (each mote costs more fill at a high pixel ratio, capped at 2 like
  * the shell's surface). Reduced motion halves it again. A 1280×720 window at 1 px per px is 1.
  */
+import { prefersReducedMotion } from '../game/a11y/motion';
+
 export const DPR_CAP = 2;
 const REF_AREA = 1280 * 720;
 
@@ -31,12 +33,10 @@ export function scaled(n: number, scale: number, min = 1): number {
 
 /** The live view, read from the window (browsers only). */
 export function readView(): View {
-  const mq =
-    typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   return {
     width: innerWidth,
     height: innerHeight,
     dpr: devicePixelRatio,
-    reducedMotion: mq?.matches ?? false,
+    reducedMotion: prefersReducedMotion(),
   };
 }

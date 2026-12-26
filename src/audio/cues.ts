@@ -51,6 +51,12 @@ const SINGER = 'singer';
 const MAX_SAME = 3;
 /** Hits may run longer: equal hits step up a semitone and down 1.5 dB each (D5). */
 const MAX_SAME_HIT = 5;
+/**
+ * audiopass critic: the Drowned's every-turn chatter (marks bubbling, a Drowned surfacing, a
+ * siphon drinking) measured 5 to 13 dB over the player's own kill and bolt (spawn.bubbles −16.6
+ * dBFS short-term, sting.kill −29.6). It sits 6 dB down now, so the payoff is the loud part.
+ */
+export const ROUTINE = 0.5;
 /** D5: the most sfx one group sends (a walk counts once), by priority. */
 export const VOICE_CAP = 6;
 
@@ -278,7 +284,7 @@ export function planCues(
           add('undo.whoosh');
           break;
         }
-        add('rewind');
+        add('rewind', { gain: 0.6 });
         hold(0.5);
         break;
       case 'deploy':
@@ -331,7 +337,7 @@ export function planCues(
         });
         break;
       case 'siphonFed':
-        add('siphon.feed', { at: e.at });
+        add('siphon.feed', { at: e.at, gain: ROUTINE });
         break;
       case 'push':
         if (e.cause === 'gust') {
@@ -376,6 +382,8 @@ export function planCues(
         break;
       case 'mired':
         add('mired.squelch', { at: e.at });
+        // audiopass: DIG STOPPED! Lightning jams a digging boss: its works grind to a halt.
+        if (BOSSES.has(unitDef(state, e.unit) ?? '')) add('jam.stop', { at: e.at, delay: 0.05 });
         break;
       case 'unmired':
         add('mired.squelch', { at: unitPos(state, e.unit), gain: 0.4, rate: 1.25 });
@@ -425,7 +433,10 @@ export function planCues(
         }
         break;
       case 'wrightDown':
-        add('death.wright', { at: unitPos(state, e.unit) });
+        // audiopass critic: the rules send `death` (side wright) and then `wrightDown` for the same
+        // hero; both played the fall, 40 ms apart at two pans: a smeared double. One fall only.
+        if (!events.some((x) => x.type === 'death' && x.unit === e.unit))
+          add('death.wright', { at: unitPos(state, e.unit) });
         ducks(0.8);
         break;
       case 'houseHit': {
@@ -511,16 +522,21 @@ export function planCues(
         break;
       }
       case 'attackSkipped':
-        add('hit.armor', { at: unitPos(state, e.unit), gain: 0.4, rate: 1.5 });
+        // audiopass: the skip says why. Frozen: a thin crack of its ice. Jammed (STUCK! NO DIG):
+        // the mud and the stalled works, softer than the jam itself.
+        if (e.reason === 'mired') {
+          add('mired.squelch', { at: unitPos(state, e.unit), gain: 0.6, rate: 0.85 });
+          add('jam.stop', { at: unitPos(state, e.unit), gain: 0.6, delay: 0.08 });
+        } else add('frost.crystal', { at: unitPos(state, e.unit), gain: 0.45, rate: 1.2 });
         break;
       case 'spawnMarked':
-        if (e.marks.some((m) => !m.hidden)) add('spawn.bubbles', { gain: 0.8 });
+        if (e.marks.some((m) => !m.hidden)) add('spawn.bubbles', { gain: ROUTINE });
         break;
       case 'spawnBlocked':
         add('bump.thud', { at: e.at });
         break;
       case 'surface':
-        add('drowned.surface', { at: e.at });
+        add('drowned.surface', { at: e.at, gain: ROUTINE });
         break;
       case 'bossPhase':
         add('maelstrom.groan', { at: unitPos(state, e.unit) });
@@ -560,4 +576,41 @@ export function planCues(
   if (windup && duck <= WINDUP_DUCK)
     plan.duckShape = { attack: CAST_LEAD.bolt, hold: 0.25, release: 0.4 };
   return plan;
+}
+
+/**
+ * audiopass (mix): loud onsets across groups. VOICE_CAP holds one group to 6 sounds, but a fast
+ * enemy turn (Skip, or groups 0.2 s apart) landed 8 kills, hits and house hits inside 120 ms
+ * (the critic render: peak 1.26 before the limiter). At most `LOUD_MAX` loud onsets (priority
+ * 0 or 1) start in any `LOUD_WINDOW`; the rest step later by `LOUD_STAGGER` (twice at most, so
+ * a sound never drifts far from its picture) and then only get quieter, −2 dB a step.
+ */
+export const LOUD_WINDOW = 0.12;
+export const LOUD_MAX = 3;
+export const LOUD_STAGGER = 0.045;
+
+/**
+ * Spread `plays` (a group starting at `now`, seconds) against `recent`, the start times of the
+ * loud onsets already scheduled. `recent` is pruned and appended to. Returns new plays.
+ */
+export function spreadLoud(plays: readonly Play[], recent: number[], now: number): Play[] {
+  for (let i = recent.length - 1; i >= 0; i--) if (recent[i]! < now - 1) recent.splice(i, 1);
+  const order = plays.map((p, i) => ({ p, i })).sort((a, b) => a.p.delay - b.p.delay);
+  const out = plays.slice();
+  for (const { p, i } of order) {
+    if (priority(p.sound) > 1) continue;
+    let t = now + p.delay;
+    let gain = p.gain;
+    const busy = (at: number) =>
+      recent.reduce((n, r) => n + (r > at - LOUD_WINDOW && r <= at + 1e-6 ? 1 : 0), 0);
+    let steps = 0;
+    while (busy(t) >= LOUD_MAX && steps < 4) {
+      if (steps < 2) t += LOUD_STAGGER;
+      gain *= 10 ** (-2 / 20);
+      steps++;
+    }
+    recent.push(t);
+    if (steps > 0) out[i] = { ...p, delay: t - now, gain };
+  }
+  return out;
 }

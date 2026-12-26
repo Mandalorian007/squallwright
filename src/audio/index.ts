@@ -21,7 +21,7 @@ import type { AudioLayer, CreateAudio } from '../game/view';
 import type { AlmanacCard, GameEvent, GameState, RegionId, WeatherKind } from '../rules/types';
 import { BANK, renderGroups } from './bank';
 import { type BlowKind, bindBlows, blowPlays, STEP_WINDOW } from './blows';
-import { type CuePlan, planCues } from './cues';
+import { type CuePlan, planCues, spreadLoud } from './cues';
 import { MASTER_LIMITER, UI_OF_SFX } from './master';
 import { AMB_LAYERS, type AmbLayer, ambienceMix, nextThunderIn, OPEN_CUTOFF } from './mix';
 import { acquireDirector, type DirectorStats, releaseDirector, safeStarts } from './music';
@@ -35,6 +35,7 @@ import {
   themeFor,
 } from './score';
 import { bindStings } from './stings';
+import * as vol from './volume';
 
 export { BANK } from './bank';
 export { type Blow, type BlowKind, blow, blowPlays } from './blows';
@@ -43,6 +44,15 @@ export { MASTER_LIMITER, UI_OF_SFX } from './master';
 export { ambienceMix } from './mix';
 export { STINGERS, type StingerName, THEME_IDS, type ThemeId } from './score';
 export { bindStings, type StingName, sting } from './stings';
+export {
+  getVolumes,
+  setMasterVolume,
+  setMusicVolume,
+  setMuted,
+  setSfxVolume,
+  toggleMuted,
+  type Volumes,
+} from './volume';
 
 export type UiCue = Parameters<AudioLayer['cue']>[0];
 export type MixBus = 'master' | 'music' | 'sfx';
@@ -186,7 +196,11 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
   // Juice stings from outside the event players (SAVED!, celebrate, rainOut).
   bindStings((name, delay, rate) => {
     if (!engine.has(name)) return;
-    engine.play(name, { bus: 'sfx', delay: delay > 0 ? delay : undefined, rate });
+    engine.play(name, {
+      bus: BANK[name]?.bus ?? 'sfx',
+      delay: delay > 0 ? delay : undefined,
+      rate,
+    });
   });
   // The board's blows (blows.ts), on the hit-stop's first frame. Equal blows close together
   // step up (D5): a chain climbs.
@@ -235,6 +249,8 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
   let glass = Number.POSITIVE_INFINITY;
   let boss = false;
   let lastRegion: RegionId | null | undefined;
+  /** Start times (s) of the loud onsets scheduled lately (cues.ts spreadLoud). */
+  const loudAt: number[] = [];
 
   // Duck envelope: rises to the target, holds, then releases. Rates are duck units a second:
   // big events sink fast and come back slow; a wind-up (D4) sinks over its anticipation.
@@ -337,7 +353,8 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
       if (events.length === 0) return 0;
       start();
       const plan = planCues(events, state, rand);
-      for (const p of plan.plays) {
+      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+      for (const p of spreadLoud(plan.plays, loudAt, now)) {
         const d = BANK[p.sound];
         engine.play(p.sound, {
           bus: d?.bus ?? 'sfx',
@@ -422,18 +439,18 @@ export function createAudioLayer(engine: AudioEngine, seed = 1): SwAudio {
       return engine.settings[bus].volume;
     },
     setVolume(bus: MixBus, volume: number) {
-      const v = Math.max(0, Math.min(1, volume));
-      engine.setVolume(bus, v);
-      if (bus === 'sfx') engine.setVolume('ui', v * UI_OF_SFX);
+      if (bus === 'sfx') vol.setSfxVolume(engine, volume);
+      else if (bus === 'music') vol.setMusicVolume(engine, volume);
+      else vol.setMasterVolume(engine, volume);
     },
     get muted() {
       return engine.settings.master.muted;
     },
     setMuted(muted: boolean) {
-      engine.setMuted('master', muted);
+      vol.setMuted(engine, muted);
     },
     toggleMute() {
-      return engine.toggleMuted('master');
+      return vol.toggleMuted(engine);
     },
 
     get ambienceOn() {

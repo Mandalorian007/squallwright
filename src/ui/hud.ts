@@ -16,6 +16,7 @@
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
+import { sting } from '../audio/stings';
 import { loadContent, type UiTagId } from '../content';
 import { FIRST_HERO } from '../content/registry';
 import { beats } from '../fx/beats';
@@ -63,6 +64,7 @@ import {
 } from './layout';
 import { heroDownLine, heroDowns, outcomeChips, outcomeWords } from './outcome';
 import { endSubtitle, type Readout, readPreview } from './readout';
+import { openSettings as openSettingsSheet } from './settings';
 import { ensureHudStyles } from './styles';
 import { nextWeather } from './weather-next';
 import {
@@ -1570,6 +1572,20 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           },
           'How to play',
         ),
+        // settings20: the Settings sheet opens over the pause sheet and closes back to it.
+        h(
+          'button',
+          {
+            class: 'sw-hb',
+            type: 'button',
+            'data-testid': 'pause-settings',
+            on: {
+              click: () =>
+                openSettingsSheet({ stack: ui.stack, doc: floatHost.ownerDocument, from: 'pause' }),
+            },
+          },
+          'Settings',
+        ),
       ),
       h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),
     );
@@ -1905,6 +1921,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     armed = true;
     raiseEndHover(true);
+    // audiopass: the first tap asks out loud; a hero about to fall warns instead.
+    sting(forecast?.alert ? 'ui.warn' : 'ui.ask');
     render();
   }
 
