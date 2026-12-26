@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-26 (wave 18–20 merges, D-054–D-064). The PM keeps this current at each merge.
+Updated 2026-12-26 (wave 18–20 merges, D-054–D-066). The PM keeps this current at each merge.
 
 ## Now
 The game is complete as a game. It is live on GitHub Pages and on the Stormwatch hub (staging
@@ -13,7 +13,8 @@ hub, game listed publicly since 12-16).
   that teaches, unlimited undo and restart turn, boss dive and weak spots.
 - **The Daily Squall:** one seeded battle per UTC day, offline, with a share grid.
 - **Shell:** offline service worker, installable portrait app with install chip and share sheet,
-  crash screen with save backup, new-version reload prompt, no-WebGPU fallback screen, How to play,
+  crash screen with save backup, new-version reload prompt, Settings (reduce motion, large text,
+  vibration, reset progress, About), no-WebGPU fallback screen, How to play,
   Stormwatch link (Discord) with achievements and anonymous events.
 - **Owner goal (12-26):** a production-level feature set, where any request is a trivial change.
   The production audit put the features at about 65% and changeability at about 60%; the plan to

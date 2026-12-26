@@ -607,3 +607,12 @@ The rollout has three gates:
 ## D-064 · Quick and deep test depths (2026-12-26; gatefast)
 - **Rule:** the unit suite has a default and a deep depth (`depth()` in `src/rules/test/depth.ts`); `DEEP=1` via `pnpm test:deep` runs in `pnpm gate`. Lanes may use `pnpm gate:quick` for small changes.
 - **Timing:** timing-sensitive unit tests mock the clock (`steadyClock`) or measure CPU time.
+
+## D-065 · A Settings sheet and reset progress (2026-12-26; settings20)
+- **Sheet:** opens from the title and from pause. Reduce motion (Auto/On/Off, overriding the OS for both JS and CSS), text size (Normal/Large 1.2× via the engine text scale) and a vibration toggle; saved in the engine settings slot `settings` v1 and applied at boot.
+- **Reset progress:** title only, behind an in-game ask; clears run/daily/tutorial/intros/story/retry and keeps settings, audio, speed and hub identity. About shows the build, the credits (Thunderclap engine, AI-assisted) and generated licences.
+- **Deferred:** the privacy text stays a placeholder until the owner signs off `docs/privacy-draft.md`; no colour-blind palette, because threats are shape-coded and grayscale-safe.
+
+## D-066 · Every event sounds, or says why not (2026-12-26; audiopass)
+- **Rule:** every `GameEvent` kind needs a sound or an explicit silent reason in `src/audio/coverage.ts`, and a test enforces it. New UI cues go through `stings.ts`.
+- **Mix:** at most 3 loud onsets start within any 120 ms; Drowned routine chatter is −6 dB; the story stage plays the region theme at −4 dB.
