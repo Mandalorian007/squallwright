@@ -84,15 +84,10 @@
       "def": "beetle",
       "x": 7,
       "y": 1
-    },
-    {
-      "def": "beetle",
-      "x": 0,
-      "y": 0
     }
   ],
-  "spawnSchedule": [0, 1, 0, 0],
+  "spawnSchedule": [0, 0, 0, 0],
   "turnLimit": 5,
   "blurb": "A dry stone wall breaks the wind. Throw the Drowned against it and the stones do the rest.",
-  "teaches": "A wall with two gaps. Every push into the stones is 1 damage, so two bumps kill a beetle; shellbacks shrug off bumps (armor), so freeze them in the gap."
+  "teaches": "A wall with two gaps. Every push into the stones is 1 damage. Cliff beetles are hardy (4 HP), so bump them and finish them; a shellback's shell blocks bumps, so freeze it in the gap and then hit it."
 }

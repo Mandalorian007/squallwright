@@ -167,14 +167,27 @@ describe('kit11 Gust: the hurl (R-4.4k, R-6.7)', () => {
     const s = setup([osric(0, 3), hesper(5, 5), wren(5, 0), foe('S', 'shellback', 2, 3)]);
     const { state, events } = play(s, [gust(2, 3)]);
     expect(events.some((e) => e.type === 'pushResisted')).toBe(true);
-    expect(unit(state, 'S')).toMatchObject({ x: 2, y: 3, hp: 1 });
+    // depth18: armor 2, so the slam's 3 does 1.
+    expect(unit(state, 'S')).toMatchObject({ x: 2, y: 3, hp: 2 });
   });
 
-  it('Headwind: the slam hits 4, so a Shellback slammed in place sinks', () => {
+  it('Headwind: the slam hits 4, and a Shellback slammed in place still stands (depth18)', () => {
     const s = setup([osric(0, 3), hesper(5, 5), wren(5, 0), foe('S', 'shellback', 2, 3)], {
       upgrades: ['headwind'],
     });
-    expect(unit(play(s, [gust(2, 3)]).state, 'S')).toBeUndefined();
+    expect(unit(play(s, [gust(2, 3)]).state, 'S')).toMatchObject({ hp: 1 });
+  });
+
+  it('depth18: frozen first, one Gust shatters a Shellback (ice cracks the shell)', () => {
+    const s = setup([osric(0, 3), hesper(2, 0), wren(5, 0), foe('S', 'shellback', 2, 3)]);
+    const { state, events } = play(s, [
+      { type: 'ability', unit: 'hesper', ability: 'rime', x: 2, y: 3 },
+      gust(2, 3),
+    ]);
+    expect(unit(state, 'S')).toBeUndefined();
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'S', mods: ['shatter'] }),
+    );
   });
 
   it('a wright is only nudged one tile, unhurt', () => {
