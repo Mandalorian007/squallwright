@@ -617,6 +617,10 @@ const CARNIVAL_RUN = `
 .sw-run__win .sw-stars--big { margin: -4px 0; padding: 4px 14px; } /* room for the stars' pop overshoot */
 .sw-run__win .sw-stars--big .sw-star { font-size: clamp(52px, 14vmin, 76px); }
 .sw-run__win .sw-star[data-on] { text-shadow: 0 3px 0 var(--sc-line), 0 0 18px rgba(247, 181, 56, 0.6); }
+/* bossfeel15: what the fight saved, in the display face (gold when every house came through). */
+.sw-run__saved { margin: 0; font-family: var(--sw-font-display); font-weight: 900;
+  font-size: clamp(20px, 3.4vmin, 28px); line-height: 1.1; color: var(--sc-text); text-shadow: 0 2px 0 var(--sc-line); }
+.sw-run__saved[data-all] { color: var(--sc-gold); }
 .sw-run__win .sw-run__chips { margin-top: 2px; }
 .sw-run__win .sw-run__chip { font-size: clamp(15px, 2.4vmin, 18px); }
 @media (max-height: 460px) {
@@ -631,6 +635,7 @@ const CARNIVAL_RUN = `
   .sw-run__win .sw-run__h { font-size: 24px; }
   .sw-run__win .sw-stars--big .sw-star { font-size: 36px; }
   .sw-run__win .sw-stars__words, .sw-run__heal { font-size: 16px; }
+  .sw-run__saved { font-size: 18px; }
   .sw-run__heal { padding: 2px 14px 2px 10px; }
   .sw-run__win .sw-run__chips { gap: 6px; }
   .sw-run__win .sw-run__chip { min-height: 28px; }

@@ -234,6 +234,12 @@ export function drownedPace(speed: 1 | 2, holding: boolean): number {
 }
 /** How long a won run battle holds its "Shore cleared" banner before the reward screen. */
 const WIN_HOLD_S = 1.8;
+/**
+ * bossfeel15: a boss's fall holds less: its set-piece banner went up as the boss began to go
+ * down (hud `FALL_BANNER_AT`), so it has already been read through the collapse. Blow to reward
+ * is about two seconds; a tap during it skips straight on.
+ */
+const BOSS_WIN_HOLD_S = 0.2;
 /** refine3 #7: the weather-change ribbon waits this long after the settle (the turn ribbon's sweep). */
 const WEATHER_RIBBON_DELAY_S = 0.6;
 /** The tutorial's hands-on cues: an intro card waits while one of them is up (refine2). */
@@ -518,6 +524,18 @@ export function createBattleScene(
   let ended = false;
   /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
   let winHold = 0;
+  /** bossfeel15: a tap skipped the boss set-piece: go on as soon as the battle settles. */
+  let skipFall = false;
+  const bossWin = (s: GameState) => {
+    const r = s.battle?.result;
+    return r?.outcome === 'won' && (r.reason === 'bossDefeated' || r.reason === 'engineBroken');
+  };
+  /** A boss battle won by the playback now running, on its way to the run's own screen. */
+  const bossFallNow = () => {
+    const s = state();
+    const stage = s.run?.stage;
+    return bossWin(s) && (stage === 'reward' || (stage === 'won' && s.run?.mode === 'standard'));
+  };
   /** Where the result panel's Continue goes, once the battle has ended. */
   let onward: Exit | null = null;
   /** Houses hit in the turn now playing (the HUD keeps the same count for its loss panel). */
@@ -959,7 +977,8 @@ export function createBattleScene(
   function hearBark(s: GameState) {
     const from = barkFrom;
     barkFrom = null;
-    if (!barks || !from) return;
+    // bossfeel15: a boss's fall has its hero line in the set-piece banner; no second pill.
+    if (!barks || !from || bossWin(s)) return;
     const units = [...(from.before.battle?.units ?? []), ...(s.battle?.units ?? [])];
     const now = s.battle?.units ?? [];
     const alive = now.filter((u) => u.side === 'wright' && u.hp > 0).map((u) => u.def as WrightId);
@@ -1090,6 +1109,12 @@ export function createBattleScene(
     if (winHold > 0 && onward && !queue.busy) {
       winHold = 0;
       exit(onward);
+      return;
+    }
+    // bossfeel15: a tap during a boss's fall (its set-piece) skips the rest and goes on.
+    if (queue.busy && bossFallNow()) {
+      skipFall = true;
+      queue.skip();
       return;
     }
     const t0 = now();
@@ -1504,7 +1529,9 @@ export function createBattleScene(
     // last battle leaves its win to the run-won screen next, which has its own confetti and
     // sting (run/flow.ts), so the climax plays once.
     if (s.battle?.phase === 'won') {
-      if (s.run?.stage !== 'won') celebrate(battleStars(s.battle) || 1);
+      // bossfeel15: a run battle's reward screen rings its stars as they pop (run/flow.ts).
+      if (s.run?.stage !== 'won' && s.run?.stage !== 'reward')
+        celebrate(battleStars(s.battle) || 1);
     } else rainOut();
     if (daily) return dailyOver(s);
     const won = s.battle!.phase === 'won';
@@ -1555,7 +1582,8 @@ export function createBattleScene(
       // screens5 (critic4 #7): the run's last win goes the same way, straight to the run-won
       // celebration (which has the confetti, the hearts and the stars), after the banner's beat.
       if (won && (s.run.stage === 'reward' || (s.run.stage === 'won' && s.run.mode === 'standard')))
-        winHold = WIN_HOLD_S;
+        winHold = skipFall ? 0.01 : bossWin(s) ? BOSS_WIN_HOLD_S : WIN_HOLD_S;
+      skipFall = false;
       return;
     }
     // A battle with no run (an old single-battle save): nothing follows it.

@@ -792,6 +792,65 @@ const BOSS_END: Readonly<Record<string, { verb: string; note: string }>> = {
   'The Choir': { verb: 'falls silent!', note: 'The song stops. The tide turns.' },
 };
 
+/**
+ * bossfeel15: the boss set-piece's words. The banner names the fall, then one story beat that
+ * leads into the region's boss scene (story.json) without telling it, then one hero's line.
+ */
+const BOSS_FALL: Readonly<
+  Record<string, { title: string; story: string; who: WrightId; line: string }>
+> = {
+  'The Dredger': {
+    title: 'The Dredger sinks!',
+    story: 'Its old wheel splinters. The Reedwater runs clear.',
+    who: 'wren',
+    line: 'Hang on. That wheel...',
+  },
+  'The Anchor': {
+    title: 'The Anchor lets go!',
+    story: 'Its chain goes slack. The cliffs can breathe.',
+    who: 'osric',
+    line: 'Hm. I know that anchor.',
+  },
+  'The Choir': {
+    title: 'The Choir falls silent!',
+    story: 'The song stops mid-note. The fens go still.',
+    who: 'hesper',
+    line: 'Wait. I know that song.',
+  },
+};
+const ENGINE_FALL = {
+  title: 'You broke the Engine!',
+  story: 'It stops turning. The bay goes still.',
+  who: 'osric' as WrightId,
+  line: 'About time, you rusty old thing.',
+};
+
+/**
+ * The set-piece banner for a boss battle won (`bossDefeated` or `engineBroken`), or null for any
+ * other win. `alive` are the heroes still standing: a downed hero says nothing, and another
+ * standing hero is not handed their line.
+ */
+export function bossFallWords(
+  reason: string,
+  region: string | null | undefined,
+  alive: readonly WrightId[],
+): { title: string; note: string; who: WrightId | null; line: string | null } | null {
+  const f =
+    reason === 'engineBroken'
+      ? ENGINE_FALL
+      : reason === 'bossDefeated'
+        ? BOSS_FALL[bossName(region) ?? '']
+        : undefined;
+  if (!f) return null;
+  const speaks = alive.includes(f.who);
+  return {
+    title: f.title,
+    note: f.story,
+    who: speaks ? f.who : null,
+    line: speaks ? f.line : null,
+  };
+}
+
 /** The battle's end words for the result panel. `region` names the boss that fell. */
 export function resultWords(
   outcome: 'won' | 'lost',

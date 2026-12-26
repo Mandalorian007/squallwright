@@ -163,6 +163,12 @@ export class BoardCamera {
   private koy = 0;
   private fkx = 0;
   private fky = 0;
+  /**
+   * bossfeel15: a short push-in (a boss's fall). The view it left (zoom, pan targets) and the
+   * seconds left before it eases back there. Only playback starts one, never an aim.
+   */
+  private pushLeft = 0;
+  private readonly pushFrom = new Float64Array(3);
 
   constructor(private readonly space: BoardSpace) {
     const cam = Camera.perspective(1, 1, 1, 100);
@@ -337,7 +343,28 @@ export class BoardCamera {
     this.clampPan();
   }
 
+  /**
+   * bossfeel15: ease in to `scale` times the current zoom on world point (wx, wy, wz), hold for
+   * `s` seconds, then ease back to the view it left. A pinch or reset ends it where it is.
+   */
+  push(scale: number, wx: number, wz: number, wy: number, s: number): void {
+    const st = this.st;
+    if (this.pushLeft <= 0) {
+      this.pushFrom[0] = st[ZT]!;
+      this.pushFrom[1] = st[PXT]!;
+      this.pushFrom[2] = st[PYT]!;
+    }
+    this.pushLeft = s;
+    this.setZoom(this.pushFrom[0]! * scale, wx, wz, wy);
+  }
+
+  /** Whether a push-in is holding (tests, probes). */
+  get pushing(): boolean {
+    return this.pushLeft > 0;
+  }
+
   resetView(): void {
+    this.pushLeft = 0;
     this.st[ZT] = 1;
     this.st[PXT] = 0;
     this.st[PYT] = 0;
@@ -416,6 +443,7 @@ export class BoardCamera {
   zoomAt(px: number, py: number, factor: number): void {
     if (this.u0 <= 0) return;
     const st = this.st;
+    this.pushLeft = 0;
     const z0 = st[Z]!;
     const z1 = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z0 * factor));
     const u = this.u0 / z0;
@@ -453,6 +481,14 @@ export class BoardCamera {
 
   /** Ease the view towards its target. Allocation-free. */
   update(dt: number): void {
+    if (this.pushLeft > 0) {
+      this.pushLeft -= dt;
+      if (this.pushLeft <= 0) {
+        this.st[ZT] = this.pushFrom[0]!;
+        this.st[PXT] = this.pushFrom[1]!;
+        this.st[PYT] = this.pushFrom[2]!;
+      }
+    }
     if (this.kpx > 0) {
       this.kt += dt;
       const k = kickAt(this.kt, this.kms);

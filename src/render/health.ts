@@ -371,7 +371,8 @@ export class HealthPips {
     let n = 0;
     for (let i = 0; i < units.length; i++) {
       const u = units[i]!;
-      if (u.gone || u.maxHp <= 0) continue;
+      // bossfeel15: a Drowned at 0 is dying: no "0" plate left over its sinking body.
+      if (u.gone || u.maxHp <= 0 || (u.hp <= 0 && u.side !== 'wright')) continue;
       let p = this.plates[n];
       if (!p) {
         p = this.newPlate();
