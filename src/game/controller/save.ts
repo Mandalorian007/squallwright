@@ -32,13 +32,54 @@ const isSaveData = (v: unknown): v is SaveData =>
 const empty = (): SaveData => ({ version: SAVE_VERSION, state: null });
 
 /**
+ * Payload migrations (crash20): `SAVE_MIGRATIONS[n]` upgrades a v`n` payload to v`n+1`. Empty
+ * while v1 is the only version there has been. When `GameState` changes shape: bump
+ * `SAVE_VERSION`, add the step here, and a test in save.test.ts with a real old save.
+ */
+export type SaveMigration = (data: SaveData) => SaveData;
+export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {};
+
+/**
+ * Bring a stored payload up to `target` (default `SAVE_VERSION`). Null when it can't be: a
+ * payload from a newer build, an older one with no migration step, or a step that throws or
+ * gives back the wrong version. Never throws.
+ */
+export function migrate(
+  data: SaveData,
+  migrations: Readonly<Record<number, SaveMigration>> = SAVE_MIGRATIONS,
+  target: number = SAVE_VERSION,
+): SaveData | null {
+  if (!Number.isInteger(data.version) || data.version < 1 || data.version > target) return null;
+  let d = data;
+  try {
+    while (d.version < target) {
+      const step = migrations[d.version];
+      if (!step) return null;
+      const next = step(structuredClone(d));
+      if (next?.version !== d.version + 1) return null;
+      d = next;
+    }
+  } catch {
+    return null;
+  }
+  return d;
+}
+
+/** A test's fixed storage for each run save, so its backup goes to the same place. */
+const storageOf = new WeakMap<RunSave, StorageLike | null>();
+/** Why the last load of each run save was dropped ('version' or 'invalid'), until read. */
+const dropped = new WeakMap<RunSave, Exclude<ResumeMiss, 'none'>>();
+/** Run saves whose engine-level recovery has been reported by `takeLostSave`. */
+const noted = new WeakSet<RunSave>();
+
+/**
  * Open the run slot (`thunderclap:squallwright:run`). Tests pass `storage: new MemoryStorage()`,
  * `debounceMs: 0` and `autoFlush: false`.
  */
 export function createRunSave(
   opts: { storage?: StorageLike | null; debounceMs?: number; autoFlush?: boolean } = {},
 ): RunSave {
-  return createSaveStore<SaveData>({
+  const save = createSaveStore<SaveData>({
     game: 'squallwright',
     slot: 'run',
     version: 1,
@@ -46,6 +87,57 @@ export function createRunSave(
     schema: isSaveData,
     ...opts,
   });
+  if (opts.storage !== undefined) storageOf.set(save, opts.storage);
+  return save;
+}
+
+/** The slot a discarded run save is copied to: `thunderclap:squallwright:run-backup`. */
+export const BACKUP_SLOT = 'run-backup';
+
+/** What the backup slot holds: the payload that was dropped, and when it was saved. */
+interface RunBackup {
+  savedAt: number;
+  data: unknown;
+}
+
+/**
+ * A save the game can't use is copied to the `run-backup` slot before the run slot is cleared,
+ * so a bad build never destroys a run for good. (One the engine can't parse at all, corrupt JSON
+ * or a newer envelope, the engine itself keeps at `thunderclap:squallwright:run:backup`.) Best
+ * effort: no storage, or a full one, only skips the copy.
+ */
+function keepBackup(save: RunSave, data: unknown): void {
+  try {
+    const fixed = storageOf.get(save);
+    const backup = createSaveStore<RunBackup>({
+      game: 'squallwright',
+      slot: BACKUP_SLOT,
+      version: 1,
+      defaults: () => ({ savedAt: 0, data: null }),
+      schema: (v): v is RunBackup => typeof v === 'object' && v !== null && 'data' in v,
+      debounceMs: 0,
+      autoFlush: false,
+      ...(fixed !== undefined ? { storage: fixed } : {}),
+    });
+    backup.set({ savedAt: save.savedAt, data });
+    backup.dispose();
+  } catch {
+    // Best effort.
+  }
+}
+
+/**
+ * Was this save's stored run unreadable (crash20)? True when the engine couldn't parse it
+ * (corrupt JSON, a newer envelope) or `resume` dropped it (another version, not a game state, or
+ * content this build lacks). Either way a backup was kept. Reading it clears the flag, so the
+ * title's notice shows once.
+ */
+export function takeLostSave(save: RunSave): boolean {
+  const recovered = save.status.loadResult === 'recovered' && !noted.has(save);
+  noted.add(save);
+  const lost = recovered || dropped.has(save);
+  dropped.delete(save);
+  return lost;
 }
 
 /** Why `resume` found nothing, for the scene's note to the player. */
@@ -132,29 +224,44 @@ export function resume(
     opts.onMiss?.('none');
     return null;
   }
-  if (data.version !== SAVE_VERSION || (data.state as { version?: unknown }).version !== 1) {
-    devWarn(
-      `squallwright save: discarded a v${data.version} save (state v${String((data.state as { version?: unknown }).version)}); this build reads v${SAVE_VERSION}`,
-      opts.warn,
-    );
+  const drop = (why: Exclude<ResumeMiss, 'none'>, msg: string): null => {
+    devWarn(msg, opts.warn);
+    keepBackup(save, data);
+    dropped.set(save, why);
     discard(save);
-    opts.onMiss?.('version');
+    opts.onMiss?.(why);
     return null;
+  };
+  if (data.version !== SAVE_VERSION) {
+    const up = migrate(data);
+    if (!up) {
+      return drop(
+        'version',
+        `squallwright save: discarded a v${data.version} save; this build reads v${SAVE_VERSION}`,
+      );
+    }
+    data = up;
+    if (data.state === null) {
+      discard(save);
+      opts.onMiss?.('none');
+      return null;
+    }
+    writeSave(save, data.state);
+  }
+  if ((data.state as { version?: unknown }).version !== 1) {
+    return drop(
+      'version',
+      `squallwright save: discarded a save with state v${String((data.state as { version?: unknown }).version)}; this build reads v1`,
+    );
   }
   if (!looksLikeState(data.state)) {
-    devWarn('squallwright save: discarded a save that is not a game state', opts.warn);
-    discard(save);
-    opts.onMiss?.('invalid');
-    return null;
+    return drop('invalid', 'squallwright save: discarded a save that is not a game state');
   }
   if (opts.known && !fitsContent(data.state, opts.known)) {
-    devWarn(
+    return drop(
+      'invalid',
       'squallwright save: discarded a save naming content this build does not have',
-      opts.warn,
     );
-    discard(save);
-    opts.onMiss?.('invalid');
-    return null;
   }
   return structuredClone(data.state);
 }
