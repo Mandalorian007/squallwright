@@ -1,0 +1,156 @@
+/**
+ * The story (story13, docs/design/story13.md): "The Drowning Coast", as data in
+ * ./data/story.json, validated here, plus the pure rules for which scene a state is due.
+ *
+ *   scenes   2–4 lines between battles: the prologue before a run's first battle, one after each
+ *            region boss, "The Eye" before the final battle, the ending (and its "The End" card)
+ *            after the Engine breaks
+ *   barks    in-battle one-liners (≤10 words) per trigger and hero (src/ui/barks.ts picks them)
+ *
+ * Kept apart from the content pack (index.ts) so the rules never see it. No DOM.
+ */
+import type { GameState, WrightId } from '../rules/types';
+import raw from './data/story.json';
+
+export const WRIGHTS: readonly WrightId[] = ['wren', 'osric', 'hesper'];
+
+export const BARK_TRIGGERS = [
+  'firstKill',
+  'combo',
+  'hurt',
+  'frozen',
+  'slam',
+  'won',
+  'lowHp',
+] as const;
+export type BarkTrigger = (typeof BARK_TRIGGERS)[number];
+
+/** Most lines a scene may hold: four fit a 390 × 844 phone with room to spare. */
+export const MAX_SCENE_LINES = 4;
+/** Longest bark, in words. */
+export const MAX_BARK_WORDS = 10;
+/** Longest scene line, in characters (two lines of text on a phone). */
+export const MAX_LINE_CHARS = 80;
+
+export interface StoryLine {
+  who: WrightId;
+  text: string;
+}
+export interface StoryScene {
+  kicker: string;
+  title: string;
+  lines: StoryLine[];
+  /** The ending's last card. */
+  end?: { title: string; line: string };
+}
+export interface Story {
+  version: 1;
+  title: string;
+  scenes: Record<string, StoryScene>;
+  /** A kicker that replaces a boss scene's own, by regions held after it ("1": Act I ends). */
+  acts: Record<string, string>;
+  barks: Record<BarkTrigger, Partial<Record<WrightId, string[]>>>;
+}
+
+/** Scene ids the game asks for. A region boss scene is `boss:<region>`. */
+export const SCENE_IDS = [
+  'prologue',
+  'boss:reedwater',
+  'boss:gale-cliffs',
+  'boss:rime-fens',
+  'eye',
+  'ending',
+] as const;
+
+const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+
+/** Every problem with a story, as readable strings; empty when it is sound. */
+export function validateStory(s: unknown): string[] {
+  const out: string[] = [];
+  const st = s as Partial<Story> | null;
+  if (!st || typeof st !== 'object') return ['story is not an object'];
+  if (st.version !== 1) out.push('version must be 1');
+  const scenes = st.scenes ?? {};
+  for (const id of SCENE_IDS) if (!scenes[id]) out.push(`scene "${id}" is missing`);
+  for (const [id, sc] of Object.entries(scenes)) {
+    if (!sc.kicker || !sc.title) out.push(`${id}: needs a kicker and a title`);
+    if (!Array.isArray(sc.lines) || sc.lines.length < 2 || sc.lines.length > MAX_SCENE_LINES)
+      out.push(`${id}: needs 2–${MAX_SCENE_LINES} lines`);
+    for (const [i, l] of (sc.lines ?? []).entries()) {
+      if (!WRIGHTS.includes(l.who)) out.push(`${id}[${i}]: unknown speaker "${l.who}"`);
+      if (!l.text?.trim()) out.push(`${id}[${i}]: empty line`);
+      else if (l.text.length > MAX_LINE_CHARS)
+        out.push(`${id}[${i}]: ${l.text.length} chars (max ${MAX_LINE_CHARS})`);
+    }
+    if (sc.end && (!sc.end.title || !sc.end.line)) out.push(`${id}: its end card needs words`);
+  }
+  if (!scenes.ending?.end) out.push('the ending needs a "The End" card');
+  const barks = st.barks ?? ({} as Story['barks']);
+  for (const t of BARK_TRIGGERS) {
+    const per = barks[t];
+    if (!per || Object.keys(per).length === 0) {
+      out.push(`barks.${t} is missing`);
+      continue;
+    }
+    for (const [who, lines] of Object.entries(per)) {
+      if (!WRIGHTS.includes(who as WrightId)) out.push(`barks.${t}: unknown hero "${who}"`);
+      if (!Array.isArray(lines) || lines.length < 2)
+        out.push(`barks.${t}.${who}: needs 2+ variants`);
+      for (const l of lines ?? []) {
+        if (words(l) > MAX_BARK_WORDS) out.push(`barks.${t}.${who}: "${l}" is over 10 words`);
+        if (!l.trim()) out.push(`barks.${t}.${who}: empty bark`);
+      }
+      if (new Set(lines).size !== lines.length) out.push(`barks.${t}.${who}: a repeated line`);
+    }
+  }
+  return out;
+}
+
+let cached: Story | null = null;
+/** The story, validated once. Throws naming every problem. */
+export function loadStory(): Story {
+  if (cached) return cached;
+  const errs = validateStory(raw);
+  if (errs.length) throw new Error(`story.json: ${errs.join('; ')}`);
+  cached = raw as Story;
+  return cached;
+}
+
+const standard = (g: GameState | null | undefined) => g?.run?.mode === 'standard';
+
+/**
+ * The scene due before the battle `g` opens on: the prologue for a run's very first battle (at
+ * its first turn), "The Eye" before the final. Null for anything else.
+ */
+export function sceneBeforeBattle(g: GameState | null | undefined): string | null {
+  const run = g?.run;
+  const b = g?.battle;
+  if (!standard(g) || !run || !b || run.stage !== 'battle') return null;
+  if (b.phase === 'won' || b.phase === 'lost') return null;
+  if (b.turn > 1) return null;
+  if (run.regionsDone.length === 0 && run.battleIndex === 0) return 'prologue';
+  if (b.kind === 'final') return 'eye';
+  return null;
+}
+
+/** The scene due after the battle that left the run at `g`: a region boss's, or the ending. */
+export function sceneAfterBattle(g: GameState | null | undefined): string | null {
+  const run = g?.run;
+  if (!standard(g) || !run) return null;
+  if (run.stage === 'won') return 'ending';
+  const b = g?.battle;
+  if (run.stage === 'reward' && b && b.kind === 'boss' && b.phase === 'won' && run.region)
+    return `boss:${run.region}`;
+  return null;
+}
+
+/** The kicker a scene shows: a boss scene names the act it closes, when it closes one. */
+export function kickerFor(story: Story, id: string, g: GameState | null | undefined): string {
+  const sc = story.scenes[id];
+  if (!sc) return '';
+  if (id.startsWith('boss:')) {
+    const act = story.acts[String(g?.run?.regionsDone.length ?? 0)];
+    if (act) return act;
+  }
+  return sc.kicker;
+}
