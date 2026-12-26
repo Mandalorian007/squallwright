@@ -139,6 +139,10 @@ const C = {
   /** A planned move's path and end: bone (moving shows no charge). */
   path: matte(HEX.bone, 0.85, 0.28),
   rime: lin(HEX.rime, 0.9),
+  /** preview13: the lance's shatter segment (Hesper to the Drowned it breaks): warm, matte. */
+  lanceHot: matte('#ffd34d', 1, 0.6),
+  /** preview13: the storm wall a hurl slams into on the board's rim: bright white, matte (glyph9). */
+  stormWall: lin(HEX.whitewash, 1, 1.4),
   rimeFill: lin(HEX.rime, 0.22),
   gale: lin(HEX.gale, 0.3),
   push: matte(HEX.bone, 0.95, 0.3),
@@ -281,6 +285,11 @@ export interface PushLanding {
   dies: boolean;
   /** It went over into a chasm (or off the board). */
   fell: boolean;
+  /**
+   * preview13: Gust hurled it (a Drowned flies until it slams): the path is a dotted flight
+   * trail with the arrow's head at the stop, not a solid shove arrow.
+   */
+  hurl?: boolean;
 }
 
 /** fall9: the push preview's arrow, Osric's teal (the hero who pushes), matte. */
@@ -408,6 +417,8 @@ export class Overlays {
   private sinkGone = false;
   /** While drawing an intent the end-turn forecast stops (critic5 #2): 1 frozen, 2 gone. */
   private sinkStop = 0;
+  /** preview13: the stop comes from the previewed action (crossed out on any tile, not houses only). */
+  private sinkPv = false;
   /** On a house only a stopped intent aims at (1 frozen, 2 gone): a muted diamond, not red. */
   private threatStop = new Uint8Array(0);
   /**
@@ -469,6 +480,8 @@ export class Overlays {
   private pvFrom: Coord = { x: 0, y: 0 };
   /** fx11: Drowned the previewed action freezes and leaves alive: their attacks skip. */
   readonly pvFrozen = new Set<string>();
+  /** preview13: Drowned the lance leaves frozen (a "❄" at their feet; "❄ skips" if in pvFrozen). */
+  readonly pvWake = new Set<string>();
   /** The preview wins the battle: every spawn mark it cancels draws dim (polish11). */
   private previewWins = false;
   /** How dim a mark the preview shows will vanish draws (the dying's intent, cancelled marks). */
@@ -991,16 +1004,30 @@ export class Overlays {
       // One the preview kills draws its intent dim: the board shows it will not happen. So does
       // one the end-turn forecast stops (critic5 #2: the weather freezes it first): End turn says
       // "Houses safe", so its house wears a muted frost diamond, never the red one.
+      // preview13 (threat cancel): an attack the previewed action stops (it kills or freezes the
+      // Drowned) is crossed out where it would land, on any tile, so the player watches the
+      // danger go before committing. A win's preview only dims them (the shore is cleared).
+      const pvStop =
+        this.lastPreview && !this.previewWins
+          ? this.pvFrozen.has(u.id)
+            ? 'frozen'
+            : this.dead.has(u.id)
+              ? 'gone'
+              : undefined
+          : undefined;
+      const weather = stopped.get(u.id);
       const stop =
-        stopped.get(u.id) ?? (this.lastPreview && this.pvFrozen.has(u.id) ? 'frozen' : undefined);
+        weather ?? (this.lastPreview && this.pvFrozen.has(u.id) ? 'frozen' : undefined) ?? pvStop;
       d.dim = (this.lastPreview && this.dead.has(u.id)) || stop ? Overlays.VANISH_DIM : 1;
       this.sinkGone = d.dim < 1;
       this.sinkStop = stop === 'frozen' ? 1 : stop ? 2 : 0;
+      this.sinkPv = !weather && pvStop !== undefined;
       const it = u.intent as { damage?: number };
       this.sinkDmg = typeof it.damage === 'number' ? it.damage : 0;
       this.intent(d, u, u.intent, time, pulse);
       this.sinkGone = false;
       this.sinkStop = 0;
+      this.sinkPv = false;
       d.dim = 1;
     }
     this.houseTargets(d, pulse);
@@ -1021,14 +1048,17 @@ export class Overlays {
         if (n === 0 && this.threatBare[i] === 0) {
           const st = this.threatStop[i];
           if (st) {
-            out.push({
-              kind: 'threat',
-              x,
-              y,
-              n: 0,
-              lift: 1.0,
-              stopped: st === 1 ? 'frozen' : 'gone',
-            });
+            const stopped = st === 1 ? 'frozen' : 'gone';
+            const v = m.unitAt(x, y);
+            if (m.tile(x, y)?.kind === 'house') {
+              out.push({ kind: 'threat', x, y, n: 0, lift: 1.0, stopped });
+            } else if (v && !v.gone) {
+              // preview13: a crossed-out hit on a unit sits where its live diamond would.
+              const k = 0.36 * v.size;
+              out.push({ kind: 'threat', x, y, n: 0, lift: 0.05, ox: k, oz: -k, stopped });
+            } else {
+              out.push({ kind: 'threat', x, y, n: 0, lift: 0.05, mini: true, stopped });
+            }
           }
           continue;
         }
@@ -1573,7 +1603,8 @@ export class Overlays {
     // D-032: threat by shape and number. Hatched (in hitTile) and a diamond with the damage.
     const m = this.model;
     const soakOnly = (flags & SOAK) !== 0 && m.tile(x, y)?.kind !== 'house';
-    if (this.sinkStop && !soakOnly && m.tile(x, y)?.kind === 'house' && !m.unitAt(x, y)) {
+    const onHouse = m.tile(x, y)?.kind === 'house' && !m.unitAt(x, y);
+    if (this.sinkStop && !soakOnly && (onHouse || this.sinkPv)) {
       this.threatStop[y * m.w + x] = this.sinkStop;
     }
     if (!this.sinkGone && !soakOnly && !this.diff.cleared(x, y)) {
@@ -1830,6 +1861,7 @@ export class Overlays {
     k = 1,
     from = 0.32,
     short = 0.12,
+    headOnly = false,
   ): void {
     const a = this.a;
     const x0 = this.space.wx(ax);
@@ -1851,7 +1883,7 @@ export class Overlays {
     const shaft = s1 - head * 0.55 - s0;
     const edge = C.edge;
     const w = 0.24 * k;
-    if (shaft > 0.02) {
+    if (shaft > 0.02 && !headOnly) {
       const m = s0 + shaft / 2;
       const cx = x0 + ux * m;
       const cz = z0 + uz * m;
@@ -1903,6 +1935,7 @@ export class Overlays {
     this.slamStubs.length = 0;
     this.pvCast = null;
     this.pvFrozen.clear();
+    this.pvWake.clear();
     this.previewWins = false;
     this.outcomes = [];
     if (!p) return;
@@ -1938,7 +1971,18 @@ export class Overlays {
       const c = pos.get(id);
       if (!c || this.dead.has(id)) continue;
       this.pvFrozen.add(id);
-      if (lance) this.mark('flake', c.x, c.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
+    }
+    // preview13: the lance's wake wears a snowflake on every Drowned it leaves frozen (it shatters
+    // for +2 on the next hit), whether or not it had an attack to skip; "skips" (the chip) stays
+    // with the forecast's own skips (skip12).
+    if (lance) {
+      for (const u of p.state.battle?.units ?? []) {
+        if (u.side !== 'drowned' || !u.frozen || u.hp <= 0 || this.dead.has(u.id)) continue;
+        if (this.model.byId.get(u.id)?.frozen) continue;
+        const c = pos.get(u.id);
+        if (c) this.mark('flake', c.x, c.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
+        this.pvWake.add(u.id);
+      }
     }
     this.lanceReach();
     for (const id of pushed) {
@@ -1946,6 +1990,7 @@ export class Overlays {
       const b = pos.get(id);
       if (!a || !b || (a.x === b.x && a.y === b.y)) continue;
       const dies = this.dead.has(id);
+      const hurl = cast?.ability === 'gust' && this.model.byId.get(id)?.side !== 'wright';
       this.landings.push({
         unit: id,
         ax: a.x,
@@ -1954,7 +1999,9 @@ export class Overlays {
         by: b.y,
         dies,
         fell: fell.has(id),
+        hurl,
       });
+      if (hurl) this.flightDots(a, b);
       // Where it ends up, a crisp ghost frame (the board stands a ghost of it there).
       if (!dies) this.mark('thinFrame', b.x, b.y, C.ghost, 0, 0.86, 0.004);
     }
@@ -2044,13 +2091,15 @@ export class Overlays {
     }
     // fx11 (kit11 lance): each Drowned the lance freezes in its wake wears "❄ skips" at its feet:
     // its attack (dimmed on the board) won't happen next turn.
-    for (const id of this.pvFrozen) {
+    // preview13: and a wake Drowned with no attack to skip wears a bare "❄" (frozen: the next hit
+    // shatters it), so every unit the lance touches says what happens to it.
+    for (const id of new Set([...this.pvFrozen, ...this.pvWake])) {
       const u = m.byId.get(id);
       if (!u || u.gone || u.side !== 'drowned') continue;
       out.unshift({
         kind: 'threat',
         stopped: 'frozen',
-        text: 'skips',
+        text: this.pvFrozen.has(id) ? 'skips' : '',
         n: 0,
         x: Math.round(u.x),
         y: Math.round(u.y),
@@ -2219,7 +2268,9 @@ export class Overlays {
       }
       case 'pushResisted':
       case 'pushEdge':
-        this.mark('frame', e.at.x, e.at.y, C.stuck, 0, 0.7, 0.004);
+        // preview13: a hurl into the edge draws the storm wall instead (one mark, not a frame too).
+        if (e.type === 'pushResisted' || this.pvCast?.ability !== 'gust')
+          this.mark('frame', e.at.x, e.at.y, C.stuck, 0, 0.7, 0.004);
         // fx11 (kit11 hurl): it slams into the storm wall: the impact burst on the board's rim.
         if (e.type === 'pushEdge' && this.pvCast?.ability === 'gust') {
           this.marks.push({
@@ -2227,13 +2278,31 @@ export class Overlays {
             x: this.space.wx(e.at.x + DX[e.dir] * 0.5),
             y: this.topAt(e.at.x, e.at.y) + 0.3,
             z: this.space.wz(e.at.y + DY[e.dir] * 0.5),
-            sx: 0.6,
+            sx: 0.75,
             sy: 1,
-            sz: 0.6,
+            sz: 0.75,
             rot: 0,
             c: C.push,
             emissive: 0,
             blink: 0,
+          });
+          // preview13: the storm wall it slams into, a bright bar along that tile's rim (kit11's
+          // open risk: an edge slam with no wall read as an arbitrary kill).
+          const wdx = DX[e.dir];
+          const wdy = DY[e.dir];
+          this.marks.push({
+            mesh: 'quad',
+            x: this.space.wx(e.at.x + wdx * 0.42),
+            y: this.markTop(e.at.x, e.at.y) + ABOVE + 0.03,
+            z: this.space.wz(e.at.y + wdy * 0.42),
+            sx: 0.16,
+            sy: 1,
+            sz: 0.96,
+            rot: Math.atan2(-wdy, wdx),
+            c: C.stormWall,
+            emissive: 0,
+            blink: 0,
+            top: true,
           });
         }
         break;
@@ -2295,29 +2364,65 @@ export class Overlays {
    */
   private lanceReach(): void {
     const c = this.pvCast;
-    if (!c || c.ability !== 'rime') return;
+    if (c?.ability !== 'rime') return;
     const dx = DX[c.dir];
     const dy = DY[c.dir];
+    // preview13 (research: "a two-segment lance line"): warm beads up to the Drowned it shatters,
+    // then ice-blue beads beyond, where the wake freezes. Two effects, split by position.
+    const hit = Math.abs(c.target.x - this.pvFrom.x) + Math.abs(c.target.y - this.pvFrom.y);
     for (let k = 1; k <= 4; k++) {
       const x = this.pvFrom.x + dx * k;
       const y = this.pvFrom.y + dy * k;
       if (x < 0 || y < 0 || x >= this.model.w || y >= this.model.h) break;
+      const warm = k <= hit;
       for (let q = 0; q < 3; q++) {
         const f = (q - 1) / 3;
+        // The target's own tile: warm up to its centre, ice from there on.
+        const hot = warm && (k < hit || f <= 0);
         this.marks.push({
           mesh: 'ball',
           x: this.space.wx(x + dx * f),
           y: this.markTop(x, y) + ABOVE + 0.05,
           z: this.space.wz(y + dy * f),
-          sx: 0.09,
-          sy: 1,
-          sz: 0.09,
+          sx: hot ? 0.13 : 0.11,
+          sy: hot ? 0.13 : 0.11,
+          sz: hot ? 0.13 : 0.11,
           rot: 0,
-          c: C.rime,
-          emissive: GLOW.rime,
+          c: hot ? C.lanceHot : C.rime,
+          emissive: hot ? 0 : GLOW.rime,
           blink: 0,
         });
       }
+    }
+  }
+
+  /**
+   * preview13: Gust's flight, a dotted trail in Osric's teal from the thrown unit to just short
+   * of where it stops (the arrow's head is drawn there each frame, `preview`).
+   */
+  private flightDots(a: Coord, b: Coord): void {
+    const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    const ux = Math.sign(b.x - a.x);
+    const uy = Math.sign(b.y - a.y);
+    for (let s = 0.45; s <= len - 0.45; s += 0.3) {
+      const x = a.x + ux * s;
+      const y = a.y + uy * s;
+      const tx = Math.round(x);
+      const ty = Math.round(y);
+      this.marks.push({
+        mesh: 'ball',
+        x: this.space.wx(x),
+        y: Math.max(this.markTop(tx, ty), LAND_Y) + ABOVE + 0.06,
+        z: this.space.wz(y),
+        sx: 0.13,
+        sy: 0.13,
+        sz: 0.13,
+        rot: 0,
+        c: PUSH_ARROW,
+        emissive: 0,
+        blink: 0,
+        top: true,
+      });
     }
   }
 
@@ -2327,7 +2432,7 @@ export class Overlays {
       const l = this.landings[i]!;
       // From under the unit (drawn over it) to the landing tile's centre, where its ghost
       // stands: a one-tile shove is a whole arrow, not a head behind the model (fall9 shots).
-      this.thickArrow(d, l.ax, l.ay, l.bx, l.by, PUSH_ARROW, 0.7, 0.02, -0.02);
+      this.thickArrow(d, l.ax, l.ay, l.bx, l.by, PUSH_ARROW, 0.7, 0.02, -0.02, l.hurl);
     }
     const st = this.slamStubs;
     for (let i = 0; i + 3 < st.length; i += 4) {
