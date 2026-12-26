@@ -22,6 +22,7 @@ import { linearRgb, PALETTE as P } from '../game/palette';
 import { discordUi, watchDiscordUi } from '../stormwatch/ui';
 import { ensureCarnivalShell } from '../ui/carnival';
 import { openHowTo } from '../ui/howto';
+import { openSettings } from '../ui/settings';
 import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
 // flow15: two short lines a first-time player reads at a glance (was 20 words).
@@ -159,7 +160,7 @@ const CARNIVAL_TITLE = `
 .sw-title .sw-disc-entry:not([data-linked]) .sw-disc-entry__why { font-size: 13px; color: var(--sc-soft);
   text-shadow: 0 1px 0 var(--sc-line); }
 /* How to play: a small glass chip, so the way to learn reads as a button, below Daily in weight. */
-.sw-title__corner > [data-testid='how-to-play'] { min-height: 44px; padding: 0 16px; border-radius: 22px;
+.sw-title__corner > [data-testid='how-to-play'], .sw-title__corner > [data-testid='title-settings'] { min-height: 44px; padding: 0 16px; border-radius: 22px;
   background: var(--sc-glass); border: 2px solid var(--sc-line); text-decoration: none; font-weight: 700; }
 .sw-title .sw-disc-entry[data-linked] .sw-disc-entry__name { color: var(--sc-soft); }
 `;
@@ -345,7 +346,16 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       how.addEventListener('click', () => {
         if (!started) openHowTo(ctx.ui.stack, doc, loadContent().text.howto);
       });
-      corner.append(how);
+      // settings20: Settings (sound, motion, text size, About, Reset progress), beside How to play.
+      const gear = doc.createElement('button');
+      gear.type = 'button';
+      gear.className = 'sw-title__link';
+      gear.dataset.testid = 'title-settings';
+      gear.textContent = 'Settings';
+      gear.addEventListener('click', () => {
+        if (!started) openSettings({ stack: ctx.ui.stack, doc, from: 'title', audio });
+      });
+      corner.append(how, gear);
       el.append(corner);
       if (opts.onReplayTutorial) {
         const replay = opts.onReplayTutorial;

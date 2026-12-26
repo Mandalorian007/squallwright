@@ -62,6 +62,7 @@ import {
 } from './layout';
 import { heroDownLine, heroDowns, outcomeChips, outcomeWords } from './outcome';
 import { endSubtitle, type Readout, readPreview } from './readout';
+import { openSettings as openSettingsSheet } from './settings';
 import { ensureHudStyles } from './styles';
 import { nextWeather } from './weather-next';
 import {
@@ -1569,6 +1570,20 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             },
           },
           'How to play',
+        ),
+        // settings20: the Settings sheet opens over the pause sheet and closes back to it.
+        h(
+          'button',
+          {
+            class: 'sw-hb',
+            type: 'button',
+            'data-testid': 'pause-settings',
+            on: {
+              click: () =>
+                openSettingsSheet({ stack: ui.stack, doc: floatHost.ownerDocument, from: 'pause' }),
+            },
+          },
+          'Settings',
         ),
       ),
       h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),

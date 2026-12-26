@@ -56,6 +56,7 @@ import {
   retryStoreOptions,
   startOf,
 } from '../game/retry';
+import { haptic } from '../game/settings';
 import { recordStars, type StarredRun } from '../game/stars';
 import {
   type CueId,
@@ -1354,7 +1355,7 @@ export function createBattleScene(
         ui.nudgeHelp();
         audio.cue('invalid');
         // input12: a short buzz on a touch refusal, where the phone has one (the tile shakes too).
-        if (kind !== 'mouse') navigator.vibrate?.(18);
+        if (kind !== 'mouse') haptic(18);
         // hud8 (critic8): an empty tile the wright can't walk to also says what it is (river,
         // wet ground), in the small tip over the tile; the commands below stay as they are.
         if (r.ability === null && pick?.kind === 'tile' && state().battle?.phase === 'player') {

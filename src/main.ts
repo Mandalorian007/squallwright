@@ -42,6 +42,7 @@ import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { migrateSaveKeys } from './game/save-migration';
 import { migrateCasualSave } from './game/save-migration-casual';
+import { bootSettings } from './game/settings';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
 import type { GameState } from './rules/types';
@@ -71,6 +72,8 @@ import { installDiscordUi } from './stormwatch/ui';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
 migrateSaveKeys();
+// settings20: the player's text size and motion choice, on every stylesheet from the first.
+bootSettings();
 
 // Stormwatch (D-028): built before anything reads the URL, so a sign-in's `#sw_session` /
 // `#sw_error` leaves the address bar first (awaited before createGame). The real client since D-029;

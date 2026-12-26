@@ -24,14 +24,51 @@ function watch(q: string, fn: (on: boolean) => void, win: MediaHost | null): () 
   return () => mq.removeEventListener('change', on);
 }
 
-/** True when the player asked the OS for less motion. */
+/**
+ * The in-game choice (settings20, the Settings screen's "Reduce motion"): `auto` follows the OS,
+ * `reduce` and `full` override it either way. Module state, set once at boot and on each change
+ * by game/settings.ts; every reader below goes through it.
+ */
+export type MotionChoice = 'auto' | 'reduce' | 'full';
+let choice: MotionChoice = 'auto';
+const choiceSubs = new Set<() => void>();
+
+/** Set the in-game motion choice and tell every `onReducedMotion` listener whose answer moved. */
+export function setMotionChoice(next: MotionChoice): void {
+  if (next === choice) return;
+  choice = next;
+  for (const fn of [...choiceSubs]) fn();
+}
+
+/** The in-game motion choice (`auto` until settings load). */
+export function motionChoice(): MotionChoice {
+  return choice;
+}
+
+/** True when the player asked for less motion: the in-game choice, else the OS. */
 export function prefersReducedMotion(win: MediaHost | null = host()): boolean {
+  if (choice !== 'auto') return choice === 'reduce';
   return query(REDUCE, win);
 }
 
-/** Call `fn` whenever the reduced-motion setting changes. Returns the unsubscribe. */
+/**
+ * Call `fn` whenever the answer of `prefersReducedMotion` changes: the OS setting (while the
+ * choice is `auto`) or the in-game choice. Returns the unsubscribe.
+ */
 export function onReducedMotion(fn: (on: boolean) => void, win = host()): () => void {
-  return watch(REDUCE, fn, win);
+  let last = prefersReducedMotion(win);
+  const tell = (now: boolean) => {
+    if (now === last) return;
+    last = now;
+    fn(now);
+  };
+  const check = () => tell(prefersReducedMotion(win));
+  const offOs = watch(REDUCE, (osOn) => tell(choice === 'auto' ? osOn : choice === 'reduce'), win);
+  choiceSubs.add(check);
+  return () => {
+    offOs();
+    choiceSubs.delete(check);
+  };
 }
 
 /** True when the player asked the OS for more contrast. */
