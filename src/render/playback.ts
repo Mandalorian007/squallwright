@@ -139,6 +139,8 @@ const BOSS_SINK = 1.2;
  */
 export const HERO_DOWN_BEAT = 0.6;
 const HERO_DOWN_STOP_MS = 180;
+/** boss18: a jam's word (DIG STOPPED!, STUCK! NO DIG) holds its group this long to be read. */
+const JAM_BEAT = 0.55;
 const HERO_DOWN_KICK_PX = 7;
 
 /** "HESPER DOWN": the hero-down callout's word. */
@@ -179,6 +181,10 @@ export const JUICE_WORDS = {
   carom: 'CAROM!',
   /** fx11 (kit11 lance): each Drowned in the lance's wake freezes (it skips its attack). */
   frozenWake: 'FROZEN',
+  /** boss18: Bolt jams the Dredger in the mud: its dig this turn is stopped. */
+  digStopped: 'DIG STOPPED!',
+  /** boss18: the jammed Dredger's enemy turn: it skips its dig. */
+  stuck: 'STUCK! NO DIG',
   yourTurn: 'Your turn',
   theirTurn: 'The Drowned move',
 } as const;
@@ -1194,7 +1200,25 @@ export class Playback {
         case 'mired':
         case 'unmired': {
           const u = m.byId.get(e.unit);
-          if (u) u.mired = e.type === 'mired';
+          if (!u) break;
+          u.mired = e.type === 'mired';
+          // boss18: the jam says what it did, on the boss, as the bolt lands (its telegraph is
+          // gone the same moment: overlays skip a mired unit's intent).
+          if (e.type === 'mired' && j) {
+            const t0 = this.slot(u.id);
+            j.pop('saved', JUICE_WORDS.digStopped, u.x, u.y, headOf(u) + 0.25, t0 - this.clock);
+            end = Math.max(end, t0 + JAM_BEAT);
+          }
+          break;
+        }
+        case 'attackSkipped': {
+          // boss18: at the enemy phase the jammed boss's skipped turn shows: the board says so
+          // over it, instead of nothing happening.
+          const u = m.byId.get(e.unit);
+          if (!u || e.reason !== 'mired') break;
+          const t0 = this.slot(u.id);
+          if (j) j.pop('saved', JUICE_WORDS.stuck, u.x, u.y, headOf(u) + 0.25, t0 - this.clock);
+          end = Math.max(end, t0 + JAM_BEAT);
           break;
         }
         case 'siphonFed': {

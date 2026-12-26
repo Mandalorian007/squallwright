@@ -305,6 +305,11 @@ const ABOVE = 0.012;
  * the chip's top on the corner, so the whole chip read as the next tile's).
  */
 const CHIP_AT = 0.2;
+/**
+ * boss18: the tiles (dx, dy pairs) a hero's hanging DOWN! chip covers: below on screen (+x, +y,
+ * both) and either side on the same screen row.
+ */
+const DOWN_COVERS = [1, 0, 0, 1, 1, 1, 1, -1, -1, 1] as const;
 /** board13: the most outcome chips a preview shows at once (urgent first). */
 const MAX_CHIPS = 3;
 /** marks17b: the most peek chips shown at once (ui/peek-chips.ts MAX_CHIPS). */
@@ -1076,7 +1081,9 @@ export class Overlays {
         this.flat(d, 'ring', x, y, C.tide, 0, 0.92, sink);
         this.flat(d, 'ring', x, y, C.tide, 0, 0.66, sink);
       }
-      if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen) continue;
+      // boss18: a jammed boss (mired: Bolt reached it in the mud) skips its dig, so its telegraph
+      // goes the moment the jam lands, not at the enemy phase (it read as a stale threat).
+      if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen || u.mired) continue;
       // A Drowned already dying (hit to 0, the death pose, sinking or eaten) threatens no one:
       // its square goes with it, not after its death plays out (ux10, critic9).
       if (u.hp <= 0 || u.pose === 'die' || u.lift < -0.1) continue;
@@ -1249,19 +1256,9 @@ export class Overlays {
     for (const b of this.outcomes) if (b.kind === 'down') chipped = true;
     if (!this.lastPreview && !chipped && this.ready !== null) {
       for (const d of this.diff.doomed()) {
-        out.push({
-          kind: 'down',
-          x: d.x,
-          y: d.y,
-          text: downWord(d),
-          lift: 0,
-          // marks15 (ITB panel #3: "DOWN!" sat beside Wren but meant Hesper): pinned at the
-          // doomed hero's own feet like the preview's chip, never stepped aside onto a neighbour.
-          ox: CHIP_AT,
-          oz: CHIP_AT,
-          below: true,
-          pin: true,
-        });
+        // marks15 (ITB panel #3: "DOWN!" sat beside Wren but meant Hesper): pinned at the
+        // doomed hero's own feet like the preview's chip, never stepped aside onto a neighbour.
+        out.push(this.downChip(d.x, d.y, downWord(d)));
       }
       // truth15 (ITB critic: "Frost froze Wren without warning"): a hero the weather will freeze
       // wears the snowflake chip the Drowned wear, "❄ freezes", like any blow the turn brings.
@@ -1647,9 +1644,13 @@ export class Overlays {
     c[3] = base[3]!;
     // legible18 (stacking): onto a unit, the head stops at the tile's edge, pointing in. The
     // unit's own red-rimmed plate is its target mark, and the head no longer hides under it.
-    const onto = this.occupied(bx, by);
+    // boss18 (casual, ITB panels: the Dredger's red line ran over the player's own hero): a dig
+    // hits every tile of its lane, so its line spans the lane but runs on the ground, under
+    // whoever stands in it; the red hit tiles say who is struck.
+    const under = it.kind === 'line' && !!it.dig;
+    const onto = !under && this.occupied(bx, by);
     const short = onto ? ONTO_SHORT : up ? UP_SHORT : 0.2;
-    this.thickArrow(d, p.ax, p.ay, bx, by, c, 0.9, from, short, false, 0.2, C.threatCore);
+    this.thickArrow(d, p.ax, p.ay, bx, by, c, 0.9, from, short, false, 0.2, C.threatCore, under);
   }
 
   /** The Anchor's chain point toward lane pointer `p`, into `chainAt`. */
@@ -2012,8 +2013,11 @@ export class Overlays {
     headOnly = false,
     pad = 0.08,
     core: Rgba | null = null,
+    under = false,
   ): void {
     const a = this.a;
+    // boss18: `under` draws depth-tested, beneath the models, where every other arrow is on top.
+    const mat = under ? a.mark : a.markTop;
     const x0 = this.space.wx(ax);
     const z0 = this.space.wz(ay);
     const x1 = this.space.wx(bx);
@@ -2037,23 +2041,22 @@ export class Overlays {
       const m = s0 + shaft / 2;
       const cx = x0 + ux * m;
       const cz = z0 + uz * m;
-      d.mesh(a.quad, a.markTop, cx, y, cz, shaft + pad, 1, w + pad, rot, edge, 1, 0, false);
-      d.mesh(a.quad, a.markTop, cx, y + 0.002, cz, shaft, 1, w, rot, c, 1, 0, false);
-      if (core)
-        d.mesh(a.quad, a.markTop, cx, y + 0.003, cz, shaft, 1, w * 0.3, rot, core, 1, 0, false);
+      d.mesh(a.quad, mat, cx, y, cz, shaft + pad, 1, w + pad, rot, edge, 1, 0, false);
+      d.mesh(a.quad, mat, cx, y + 0.002, cz, shaft, 1, w, rot, c, 1, 0, false);
+      if (core) d.mesh(a.quad, mat, cx, y + 0.003, cz, shaft, 1, w * 0.3, rot, core, 1, 0, false);
     }
     const hm = s1 - head / 2;
     const hx = x0 + ux * hm;
     const hz = z0 + uz * hm;
     const hp = pad * 1.5;
-    d.mesh(a.arrow, a.markTop, hx, y, hz, head + hp, 1, k * 1.5 + hp * 1.8, rot, edge, 1, 0, false);
-    d.mesh(a.arrow, a.markTop, hx, y + 0.002, hz, head, 1, k * 1.5, rot, c, 1, 0, false);
+    d.mesh(a.arrow, mat, hx, y, hz, head + hp, 1, k * 1.5 + hp * 1.8, rot, edge, 1, 0, false);
+    d.mesh(a.arrow, mat, hx, y + 0.002, hz, head, 1, k * 1.5, rot, c, 1, 0, false);
     if (core) {
       // A small pale chevron inside the head, set back from the tip.
       const cm = hm - head * 0.12;
       d.mesh(
         a.arrow,
-        a.markTop,
+        mat,
         x0 + ux * cm,
         y + 0.003,
         z0 + uz * cm,
@@ -2296,22 +2299,28 @@ export class Overlays {
     for (let i = downs.length - 1; i >= 0; i--) {
       const d = downs[i]!;
       const l = this.landings.find((x) => x.unit === d.id);
-      out.unshift({
-        kind: 'down',
-        x: l ? l.bx : d.x,
-        y: l ? l.by : d.y,
-        text: downWord(d),
-        lift: 0,
-        ox: CHIP_AT,
-        oz: CHIP_AT,
-        below: true,
-        pin: true,
-      });
+      out.unshift(this.downChip(l ? l.bx : d.x, l ? l.by : d.y, downWord(d)));
     }
     // board13 (audit #2, research "cap simultaneous chips"): at most MAX_CHIPS outcome chips;
     // the most urgent come first (a hero down, a skip, a fall), house chips after.
     if (out.length > MAX_CHIPS) out.length = MAX_CHIPS;
     this.outcomes = out;
+  }
+
+  /**
+   * A hero's DOWN! chip, pinned to their own tile. It hangs under their feet, unless a house
+   * stands where it would hang (the tiles below on screen and beside on the same row): then
+   * boss18 (ITB panel 78: "DOWN!" covered a house) centres it on the hero's own body instead,
+   * which it names, and the house stays in view.
+   */
+  private downChip(x: number, y: number, text: string): BoardBadge {
+    const m = this.model;
+    let house = false;
+    for (let i = 0; i < DOWN_COVERS.length && !house; i += 2) {
+      house = m.tile(x + DOWN_COVERS[i]!, y + DOWN_COVERS[i + 1]!)?.kind === 'house';
+    }
+    if (house) return { kind: 'down', x, y, text, lift: 0.45, ox: 0, oz: 0, pin: true };
+    return { kind: 'down', x, y, text, lift: 0, ox: CHIP_AT, oz: CHIP_AT, below: true, pin: true };
   }
 
   /** The chain links of the preview being built (chainPath draws them). */
