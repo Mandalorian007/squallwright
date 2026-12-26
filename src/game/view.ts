@@ -91,6 +91,12 @@ export interface RenderLayer extends ViewLayer {
    * unlit bone flash, 'move' a muted one, 'ability' charge. Optional: views without it skip it.
    */
   tapFlash?(tile: { x: number; y: number }, kind: 'refused' | 'move' | 'ability'): void;
+  /**
+   * marks15: the inspect card is open on this Drowned (or null): its attack line and target
+   * tiles stay full strength while every other Drowned's telegraph dims, so "what does this one
+   * hit" is answered on the board, not in compass words. Optional.
+   */
+  focusIntent?(unit: string | null): void;
   /** Draw a preview statically (chains, pushes, damage numbers, house hits), or clear with null. */
   showPreview(preview: Preview | null): void;
   /** Hold-to-see-through: fade houses, units and hills that hide tiles. */

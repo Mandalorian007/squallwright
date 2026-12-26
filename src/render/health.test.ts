@@ -200,21 +200,14 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     return u;
   };
 
-  it('says the loss and a kill; never a name (board13)', () => {
-    expect(plateTag('drowned', 'd1', 2, false, false)).toEqual({ name: null, loss: '-2' });
+  it('says only a kill; the pips say the loss (marks15: one mark per unit)', () => {
+    expect(plateTag('drowned', 'd1', 2, false, false)).toEqual({ name: null, loss: null });
     expect(plateTag('drowned', 'd1', 2, true, false)).toEqual({ name: null, loss: 'kill' });
     expect(plateTag('wright', 'osric', 0, false, true)).toEqual({ name: null, loss: null });
-    // A Drowned is never "picked" by name; nothing lost, nothing said.
     expect(plateTag('drowned', 'd1', 0, false, true)).toEqual({ name: null, loss: null });
   });
 
-  it('says one thing at most: a threat diamond wins, then the loss, then the name', () => {
-    expect(plateTag('wright', 'osric', 1, false, true, true)).toEqual({ name: null, loss: null });
-    expect(plateTag('wright', 'osric', 1, false, true)).toEqual({ name: null, loss: '-1' });
-    expect(plateTag('wright', 'osric', 0, false, true)).toEqual({ name: null, loss: null });
-  });
-
-  it('puts "-N" and the skull inside the plate of the unit that loses them, never another', () => {
+  it('shows a loss in the pips and a kill as a skull in place of them, on the right plate', () => {
     // Each unit's head at its own point: the beetle stands just under Osric on screen, as when
     // the critic saw Bolt's "-2" over Osric.
     const heads: Record<string, { px: number; py: number }> = {
@@ -239,20 +232,44 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     h.frame(units, RECT, false);
     const plate = (id: string) => h.host.querySelector<HTMLElement>(`.sw-hp[data-unit="${id}"]`)!;
     const tag = (id: string) => plate(id).querySelector<HTMLElement>('.sw-hp__top')!;
-    const loss = (id: string) => plate(id).querySelector<HTMLElement>('.sw-hp__loss')!;
-    expect(tag('osric').hidden).toBe(true);
-    expect(tag('d1').hidden).toBe(false);
-    expect(loss('d1').dataset.t).toBe('\u22122');
+    const pips = (id: string, s: string) =>
+      plate(id).querySelectorAll(`i[data-s="${s}"]:not([hidden])`).length;
+    // No tag row anywhere: the pips and the skull are inside the plates.
+    for (const id of ['osric', 'd1', 'd2']) expect(tag(id).hidden).toBe(true);
     expect(plate('d1').dataset.loss).toBe('-2');
-    expect(tag('d2').hidden).toBe(false);
-    expect(loss('d2').querySelector('em')).not.toBeNull();
+    expect(pips('d1', 'lose')).toBe(2);
+    expect(pips('d1', 'on')).toBe(1);
+    expect(plate('d1').dataset.skull).toBeUndefined();
     expect(plate('d2').dataset.loss).toBe('kill');
-    expect(h.host.querySelectorAll('.sw-hp__loss:not([hidden])')).toHaveLength(2);
+    expect(plate('d2').dataset.skull).toBe('');
 
     h.setPreview(null, units);
     h.frame(units, RECT, false);
-    expect(tag('d1').hidden).toBe(true);
-    expect(tag('d2').hidden).toBe(true);
+    expect(plate('d1').dataset.skull).toBeUndefined();
+    expect(plate('d2').dataset.skull).toBeUndefined();
+  });
+
+  it('shows a telegraphed hit as hollow red-rimmed pips on the unit, not a badge (marks15)', () => {
+    const { h } = layer();
+    const units = [wright('wren', 3), wright('osric', 2)];
+    h.quiet = true;
+    h.frame(units, RECT, false);
+    const plate = (id: string) => h.host.querySelector<HTMLElement>(`.sw-hp[data-unit="${id}"]`)!;
+    // Full health and quiet: no plate.
+    expect(plate('wren').hidden).toBe(true);
+    h.threatDmg = new Map([
+      ['wren', 1],
+      ['osric', 3],
+    ]);
+    h.frame(units, RECT, false);
+    expect(plate('wren').hidden).toBe(false);
+    expect(plate('wren').dataset.risk).toBe('');
+    expect(plate('wren').querySelectorAll('i[data-s="risk"]:not([hidden])')).toHaveLength(1);
+    // A lethal hit: every pip hollow (the DOWN! chip at her feet says the rest).
+    expect(plate('osric').querySelectorAll('i[data-s="risk"]:not([hidden])')).toHaveLength(2);
+    h.threatDmg = null;
+    h.frame(units, RECT, false);
+    expect(plate('wren').hidden).toBe(true);
   });
 
   it("never names the picked wright on her plate (board13: the hero bar names her); keeps her card's colour", () => {
