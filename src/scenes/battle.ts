@@ -928,6 +928,9 @@ export function createBattleScene(
     showPreview(null);
     render.hover(null);
     render.select(null);
+    // polish14: the peek chips ("Kills") go with the pick they described: a stale one stayed up
+    // through the Drowned's turn after End turn.
+    peekChips?.set(null, []);
     const events = controller.dispatch(ok);
     const after = controller.state;
     barkFrom = { action: ok, before };

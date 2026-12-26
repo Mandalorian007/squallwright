@@ -41,6 +41,13 @@ const EASE = 10;
 const CROP_PAN_KEEP = 2;
 /** CSS px the kept span's end tiles keep from the free rect's sides (frame9). */
 export const KEEP_PX = 4;
+/**
+ * polish14: how much of each kept end tile's half-width the portrait crop keeps on screen. Frame9
+ * kept them whole (1), which held 390 px tiles to ~54.6 whenever anything stood a tile in from
+ * both tips (most maps). Half the half-width is the middle of the diamond, where a house or a
+ * unit stands: the body stays in sight and tappable, only the tile's outer point may run off.
+ */
+export const KEEP_HALF = 0.5;
 const ORIGIN = [0, 0, 0] as const;
 const UP = [0, 1, 0] as const;
 
@@ -118,7 +125,7 @@ export class BoardCamera {
   /**
    * Frame9: the view-x span (view units, tile centres) of what must stay wholly on screen: the
    * houses, units, spawn marks and chasms (`setKeep`). With it set, the crop (on whenever
-   * `cropKeep` is a number) fits that span, each end tile whole plus `KEEP_PX`, into the free
+   * `cropKeep` is a number) fits that span, each end tile's middle (`KEEP_HALF`) plus `KEEP_PX`, into the free
    * rect's width instead of the frame8 corner rule: only empty side tips ever run off. NaN: unset.
    */
   private kx0 = Number.NaN;
@@ -145,6 +152,15 @@ export class BoardCamera {
    */
   alignBottom = false;
   private fab = false;
+  /**
+   * polish14 (phone portrait): CSS px from the free rect's top to the land's top tip, NaN off. The
+   * 8×8 diamond is width-bound on a tall phone, so ~150 px of the free rect's height is always
+   * spare; frame8 put it all over the board as sky, centring split it. With this set the land
+   * sits just under the help line (the tallest unit on the far tile still clear of it, EDGE_Y)
+   * and the spare goes below, beside the card lane that a pick fills.
+   */
+  alignTop = Number.NaN;
+  private fat = Number.NaN;
   /** Counts layout solves (a resize, a new board, the HUD's free rect moving). */
   layouts = 0;
   /** Reduced motion: jump to each zoom and pan goal instead of easing. */
@@ -496,6 +512,7 @@ export class BoardCamera {
       !Object.is(this.cropKeep, this.fck) ||
       this.cropTile !== this.fct ||
       this.alignBottom !== this.fab ||
+      !Object.is(this.alignTop, this.fat) ||
       cw !== this.cw ||
       ch !== this.ch ||
       fx !== this.fx ||
@@ -514,6 +531,7 @@ export class BoardCamera {
       this.fck = this.cropKeep;
       this.fct = this.cropTile;
       this.fab = this.alignBottom;
+      this.fat = this.alignTop;
       this.solveLayout();
       this.layoutDirty = false;
       this.layouts++;
@@ -571,12 +589,12 @@ export class BoardCamera {
       const reach = this.bw / 2 - Math.SQRT2 / 2;
       let need = reach / Math.max(1, fw / 2 - keep);
       if (!Number.isNaN(this.kx0) && !Number.isNaN(this.kx1)) {
-        // Frame9: and the kept span's end tiles whole (half a tile past each centre), KEEP_PX in,
+        // Frame9: and the kept span's end tiles (KEEP_HALF of a half tile past each centre), KEEP_PX in,
         // with one pan that also keeps both corner centres `keep` in: the span fits, and each
         // end of it fits beside the opposite corner. A pan that brings the span on screen by the
         // least move (`keepInView`) then never pushes a corner's centre off.
-        const a = this.kx0 - this.bcx - Math.SQRT2 / 2;
-        const b = this.kx1 - this.bcx + Math.SQRT2 / 2;
+        const a = this.kx0 - this.bcx - (KEEP_HALF * Math.SQRT2) / 2;
+        const b = this.kx1 - this.bcx + (KEEP_HALF * Math.SQRT2) / 2;
         const side = Math.max(1, fw - KEEP_PX - keep);
         need = Math.max(
           need,
@@ -621,6 +639,12 @@ export class BoardCamera {
     const boxPx = this.bh / u0;
     this.offY = Math.max(0, edge + boxPx / 2 - fh / 2);
     if (this.alignBottom) this.offY = Math.max(this.offY, fh / 2 - boxPx / 2 - EDGE_Y);
+    else if (!Number.isNaN(this.alignTop)) {
+      // The land's tip `alignTop` px down, the box's top (the far unit's head) no higher than
+      // `edge`, and never lower than the bottom-aligned frame.
+      const top = Math.max(edge, this.alignTop - slack / u0);
+      this.offY = Math.min(top + boxPx / 2 - fh / 2, fh / 2 - boxPx / 2 - EDGE_Y);
+    }
     this.clampPan();
   }
 

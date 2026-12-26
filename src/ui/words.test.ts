@@ -31,6 +31,7 @@ import {
   refusalLine,
   resultPanel,
   resultWords,
+  riseWords,
   stepBanner,
   tagWords,
   turnLabel,
@@ -569,5 +570,15 @@ describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () 
       refusalLine('Rime', 'the Engine', 'the beetle in the way takes the lance first', r),
     ).toBe("Rime can't reach the Engine: the beetle in the way takes the lance first.");
     expect(refusalLine('Bolt', null, 'blocked', r)).toBe("Bolt can't reach there.");
+  });
+});
+
+describe('riseWords (polish14)', () => {
+  it('says the boss marks its blow before it strikes, not that it strikes next turn', () => {
+    const w = riseWords('dredger');
+    expect(w.title).toMatch(/rises$/);
+    expect(w.note).not.toMatch(/next turn/i);
+    expect(w.note).toMatch(/marks/);
+    expect(w.note.length).toBeLessThanOrEqual(44);
   });
 });
