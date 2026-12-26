@@ -688,7 +688,7 @@ function chainWords(b: BattleState, u: Unit, dir: Dir, ev: readonly GameEvent[])
   }
   const fell = ev.some((e) => e.type === 'fall' && e.unit === caught.unit);
   const mired = ev.some((e) => e.type === 'mired' && e.unit === caught.unit);
-  const tail = fell ? `. ${cap(name)} falls` : mired ? `. ${cap(name)} is stuck in the water` : '';
+  const tail = fell ? `. ${cap(name)} falls` : mired ? `. ${cap(name)} jams` : '';
   const hit = hitParts(b, ev, null).filter((p) => !(fell && p.startsWith(name)));
   return `${what}${tail}${hit.length ? `. ${cap(hit.join(', '))}` : ''}.`;
 }

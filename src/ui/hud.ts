@@ -2834,7 +2834,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         if (boss) showHp(hp);
         tags = unitTags(u);
         lines.push({ text: intentWords(b, u, u.intent), intent: true });
-        if (u.mired) lines.push({ text: 'Mired: stuck in the water for a turn.' });
+        if (u.mired)
+          lines.push({
+            text: u.def === 'dredger' ? 'Jammed: skips its dig.' : 'Jammed: skips its next attack.',
+          });
         // bosses14: the dive, said once on the card (no new chip or layer).
         if (u.submerged)
           lines.push({ text: 'Under water: can’t be hurt. Sink the Drowned it called.' });
