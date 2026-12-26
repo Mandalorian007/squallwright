@@ -16,6 +16,7 @@
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
+import { sting } from '../audio/stings';
 import { loadContent, type UiTagId } from '../content';
 import { beats } from '../fx/beats';
 import { groupDuration, HOUSE_BEAT } from '../fx/durations';
@@ -1919,6 +1920,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     armed = true;
     raiseEndHover(true);
+    // audiopass: the first tap asks out loud; a hero about to fall warns instead.
+    sting(forecast?.alert ? 'ui.warn' : 'ui.ask');
     render();
   }
 

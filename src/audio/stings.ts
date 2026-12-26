@@ -5,11 +5,21 @@
  * (tests, the dev scenes) a sting does nothing.
  *
  * Names: `sting.kill`, `sting.combo`, `sting.saved`, `sting.star`, `sting.win`, `sting.rain`
- * (bank.ts).
+ * (bank.ts), on the sfx bus. audiopass: the HUD's own moments ride the same bus to the ui bus:
+ * `ui.ask` (End turn's first tap asks), `ui.warn` (an aimed hit would hurt a hero: the amber chip),
+ * `ui.page` (a story line). Each plays on its bank sound's bus.
  */
 
 export type StingName =
-  'sting.kill' | 'sting.combo' | 'sting.saved' | 'sting.star' | 'sting.win' | 'sting.rain';
+  | 'sting.kill'
+  | 'sting.combo'
+  | 'sting.saved'
+  | 'sting.star'
+  | 'sting.win'
+  | 'sting.rain'
+  | 'ui.ask'
+  | 'ui.warn'
+  | 'ui.page';
 
 type Player = (name: StingName, delay: number, rate: number) => void;
 
