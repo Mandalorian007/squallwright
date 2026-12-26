@@ -540,6 +540,8 @@ export function createBattleScene(
       at = { x: r.left + p.px, y: r.top + p.py };
     }
     ui.inspect(pick, state(), at);
+    // marks15: the inspected Drowned's own telegraph stays lit, the rest dim (its target tiles).
+    render.focusIntent?.(pick?.kind === 'unit' ? pick.unit : null);
   }
   let fastPlayback = false;
   /** Pointers pressed down during the Drowned turn and not yet lifted (hold to fast-forward). */

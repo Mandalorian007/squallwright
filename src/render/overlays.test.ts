@@ -15,7 +15,7 @@ import { HEX, lin } from './colors';
 import { Drawer } from './draw';
 import { BoardSpace, LAND_Y, topOf, WATER_Y } from './layout';
 import { BoardModel } from './model';
-import { Overlays, PUSH_ARROW } from './overlays';
+import { Overlays, PUSH_ARROW, SPAWN_RING } from './overlays';
 
 /**
  * Fake assets: one distinct object per key, so a recorded mesh says which mark it is. Each
@@ -298,7 +298,11 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
         if (w.side !== 'wright' || w.hp <= 0) continue;
         const { o, model, space, draw } = rig(st);
         o.sel = { unit: w.id, reach: [], targets: [] };
-        const rings = draw().filter((m) => m.mesh === 'ring' && m.mat === 'mark');
+        // marks15: a spawn's violet ripple is rings too; told apart by its colour.
+        const spawnRing = (c: number[]) => c.every((v, i) => Math.abs(v - SPAWN_RING[i]!) < 1e-6);
+        const rings = draw().filter(
+          (m) => m.mesh === 'ring' && m.mat === 'mark' && !spawnRing(m.c),
+        );
         const u = model.byId.get(w.id)!;
         expect(u.x, w.id).toBe(w.x);
         // hud8: the pick is a double bone ring (plus its ripple), all on the one tile.

@@ -1372,6 +1372,7 @@ export function createRender(ctx: SwCtx): BoardView {
         lightUnits();
         if (see < 0.5) units.render(frame);
         health.threatened = overlays.threatUnits;
+        health.threatDmg = overlays.threatDmg;
         health.diamonds = diamondBoxes();
         const bodies = bodyBoxes();
         health.bodies = bodies;
@@ -1401,6 +1402,10 @@ export function createRender(ctx: SwCtx): BoardView {
 
     hover(tile): void {
       overlays.hoverTile = tile;
+    },
+
+    focusIntent(unit): void {
+      overlays.focus = unit;
     },
 
     tapFlash(tile, kind): void {

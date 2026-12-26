@@ -241,7 +241,7 @@ describe('boss words', () => {
       { id: 'w', def: 'wren', x: 2, y: 4 },
     ]);
     expect(intentWords(b, b.units[0]!, intent)).toBe(
-      'Digs the 4 tiles down-left of it into water, 1 to each: Wren takes 1.',
+      'Digs the 4 tiles it points at into water, 1 to each: Wren takes 1.',
     );
     const lone = board([{ id: 'd', def: 'dredger', x: 2, y: 2, intent }]);
     expect(intentWords(lone, lone.units[0]!, intent)).toMatch(/Nothing in its way\.$/);

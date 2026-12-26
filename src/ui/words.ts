@@ -191,6 +191,12 @@ const DIR_WORD: Readonly<Record<Dir, string>> = {
   W: 'up-left',
 };
 
+/**
+ * marks15: the words painted on a spawn tile's floor (two lines, split at `|`): what the violet
+ * ripple means, on the ripple itself, the first time and every time it shows.
+ */
+export const SPAWN_LABEL = 'Drowned|rise here|next turn';
+
 export function dirWord(d: Dir): string {
   return DIR_WORD[d];
 }
@@ -528,9 +534,10 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
   if (!intent) return 'No attack this turn.';
   switch (intent.kind) {
     case 'melee': {
-      const d: Dir = intent.dy < 0 ? 'N' : intent.dy > 0 ? 'S' : intent.dx > 0 ? 'E' : 'W';
+      // marks15 (casual panel: "attacks down-right" is meaningless on a diamond board): the board
+      // lights this Drowned's line and tile while its card is open, so the words point there.
       const what = targetWords(b, u.x + intent.dx, u.y + intent.dy, u);
-      return `Attacks ${DIR_WORD[d]} for ${intent.damage}: ${what}.`;
+      return `Hits the tile it points at for ${intent.damage}: ${what}.`;
     }
     case 'lob': {
       const what = targetWords(b, intent.x, intent.y, u);
@@ -559,12 +566,12 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
           .join(' ');
       }
       if (intent.dig) {
-        const lead = `Digs the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it into water`;
+        const lead = `Digs the ${plural(intent.length, 'tile')} it points at into water`;
         const hit = hitParts(b, attackOutcome(b, u, intent), u);
         const each = intent.damage > 0 ? `, ${intent.damage} to each` : '';
         return hit.length ? `${lead}${each}: ${hit.join(', ')}.` : `${lead}. Nothing in its way.`;
       }
-      return `Hits the ${plural(intent.length, 'tile')} ${DIR_WORD[intent.dir]} of it for ${intent.damage}.`;
+      return `Hits the ${plural(intent.length, 'tile')} it points at for ${intent.damage}.`;
     }
     case 'strikes':
       return `Lightning on ${plural(intent.tiles.length, 'tile')} for ${intent.damage}. It runs through water.`;

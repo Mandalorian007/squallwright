@@ -2,9 +2,9 @@
  * Board badges as crisp DOM tags over the canvas (D-032, lane help): the shapes and numbers that
  * must read at a glance and without colour.
  *
- *  - **Threat diamonds**: a Drowned attack tile gets a diamond with the damage it will deal
- *    ("2"), or "!" for a hit with no number (a flood on a house). The tile itself is hatched in
- *    the 3D overlay (overlays.ts), so shape, pattern and number carry it, not the hue.
+ *  - **Threat badges**: only a house a Drowned will hit gets one (a house icon and the hearts it
+ *    costs), over its roof. marks15: a threatened unit wears none; its HP plate shows the pips
+ *    the hit will take (health.ts), and the attacker's line and the hatched tile show the aim.
  *  - **Outcome badges** on a preview: "Kills", "Saves house", "Hits house!", "Hurts Osric",
  *    each an icon and a word, hung under the target's tile (refine2: never over a plate).
  *  - **Spawn labels**: "Drowned / next turn" painted on the floor of each spawn tile (refine3 #5: never a
@@ -110,9 +110,9 @@ const CSS = `
 .sw-bdg--hurt { background: #fff1d6; color: #5a1f00; border-style: dashed; }
 .sw-bdg--out b { font-weight: 900; margin-left: 2px; }
 .sw-bdg--spawn { width: ${FLOOR}px; height: ${FLOOR}px; transform-origin: 0 0; flex-direction: column;
-  color: #ffcf9e; font: 900 ${FLOOR * 0.25}px/0.92 system-ui, -apple-system, "Segoe UI", sans-serif;
-  text-transform: uppercase; letter-spacing: 0.02em; text-align: center; opacity: 0.92;
-  text-shadow: 0 0 3px #3a1020, 0 0 6px #3a1020, 0 2px 0 #3a1020; }
+  color: #e2d6ff; font: 900 ${FLOOR * 0.25}px/0.92 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-transform: uppercase; letter-spacing: 0.02em; text-align: center; opacity: 0.9;
+  text-shadow: 0 0 3px #22143a, 0 0 6px #22143a, 0 2px 0 #22143a; }
 .sw-bdg--spawn span:first-child { font-size: ${FLOOR * 0.17}px; letter-spacing: 0; }
 .sw-bdg--spawn span + span { font-size: ${FLOOR * 0.13}px; letter-spacing: 0; margin-top: ${FLOOR * 0.04}px; opacity: 0.9; }
 .sw-bdg--out.sw-bdg--down { background: #d42a1f; color: #fff; font-size: 15px; font-weight: 900;
