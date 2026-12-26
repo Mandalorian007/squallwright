@@ -134,13 +134,28 @@ function burst(x: number, y: number, color: string): string {
 const flake = (i: number) =>
   `<path d="M${cx(i)} ${CY - 6}v12M${cx(i) - 5.2} ${CY - 3}l10.4 6M${cx(i) - 5.2} ${CY + 3}l10.4 -6" stroke="${ICE}" stroke-width="1.5" stroke-linecap="round"/>`;
 
+/** preview13: wrap SVG markup in a group the loop animates (`fly`, `draw`, `pop`, `late`). */
+const g = (cls: string, inner: string, style = '') =>
+  `<g class="sw-kd-${cls}"${style ? ` style="${style}"` : ''}>${inner}</g>`;
+/** A dotted flight trail from tile `a` to tile `b` (centre to centre, trimmed at both ends). */
+const trail = (a: number, b: number, color: string) => {
+  const dir = Math.sign(b - a);
+  return `<path d="M${cx(a) + dir * 6} ${CY}H${cx(b) - dir * 7}" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 4.2" fill="none"/>`;
+};
+
 /**
  * The ability's card: a row of five tiles, the caster on the left, the target and what happens to
- * it, the hit's numbers over the tiles they land on. Static: it explains the rule, the board shows
- * the real case.
+ * it, the hit's numbers over the tiles they land on.
+ *
+ * preview13 (ITB's animated weapon demos, the research's "a thousand times more effective" than
+ * text): the card plays as a 2.6 s loop. The thrown Drowned flies and slams, the lance pierces
+ * then the line freezes, the bolt strikes then chains. Each moving part sits in a group the
+ * stylesheet animates (`sw-kd-*`); with no animation (reduced motion, or a test) every group
+ * rests at its last frame, so the static card is the outcome.
  */
 export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): string {
   const n = String(hit);
+  const step = T + G;
   switch (a) {
     case 'bolt':
       return [
@@ -152,10 +167,16 @@ export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): stri
         hero(0, color),
         foe(3),
         foe(4),
-        `<path d="M${cx(0) + 6} ${CY - 2}l10 -4l4 5l12 -5l4 5l10 -4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`,
-        `<path d="M${cx(3) + 4} ${CY + 5}l4 -3l4 3l4 -3" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>`,
-        num(3, n, color),
-        num(4, n, color),
+        g(
+          'draw',
+          `<path d="M${cx(0) + 6} ${CY - 2}l10 -4l4 5l12 -5l4 5l10 -4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`,
+        ),
+        g(
+          'late',
+          `<path d="M${cx(3) + 4} ${CY + 5}l4 -3l4 3l4 -3" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>`,
+        ),
+        g('pop', num(3, n, color)),
+        g('late', num(4, n, color)),
       ].join('');
     case 'gust':
       return [
@@ -167,12 +188,13 @@ export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): stri
         `<rect x="${tx(4) + 2}" y="${Y - 3}" width="${T - 4}" height="${T}" rx="2" fill="${ROCK}" stroke="${INK}" stroke-width="1.4"/>`,
         hero(0, color),
         foe(1, true),
-        `<path d="M${cx(1) + 4} ${CY}H${cx(3) - 7}" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/>`,
-        `<path d="M${cx(3) - 10} ${CY - 4}l4 4l-4 4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
-        foe(3),
-        burst(tx(4) - 1, CY, '#ffd34d'),
-        num(3, n, '#ffd34d', -2),
-        num(4, n, '#ffd34d', 2),
+        g('draw', trail(1, 3, color)),
+        // The thrown Drowned starts on tile 1 and flies 2 tiles; at rest it stands on tile 3.
+        g('fly', foe(3), `--sw-kd-from:${-2 * step}px`),
+        g(
+          'pop',
+          burst(tx(4) - 1, CY, '#ffd34d') + num(3, n, '#ffd34d', -2) + num(4, n, '#ffd34d', 2),
+        ),
       ].join('');
     case 'rime':
       return [
@@ -182,16 +204,24 @@ export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): stri
         tile(3, '#5d8fae'),
         tile(4, '#5d8fae'),
         hero(0, color),
-        `<path d="M${cx(0) + 6} ${CY}H${cx(2) - 6}" stroke="${ICE}" stroke-width="2.6" stroke-linecap="round"/>`,
-        `<path d="M${cx(2) - 9} ${CY - 4}l4 4l-4 4" fill="none" stroke="${ICE}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
-        burst(cx(2), CY, ICE),
+        // The first Drowned stands on tile 2 until the lance shatters it (gone at rest).
+        g('gone', foe(2)),
         foe(3),
         foe(4),
-        flake(3),
-        flake(4),
-        num(2, n, ICE),
-        num(3, '\u2744\ufe0e', ICE),
-        num(4, '\u2744\ufe0e', ICE),
+        g(
+          'draw',
+          `<path d="M${cx(0) + 6} ${CY}H${cx(2) - 6}" stroke="#ffd34d" stroke-width="2.6" stroke-linecap="round"/>` +
+            `<path d="M${cx(2) - 9} ${CY - 4}l4 4l-4 4" fill="none" stroke="#ffd34d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+        ),
+        g('pop', burst(cx(2), CY, ICE) + num(2, n, ICE)),
+        g(
+          'late',
+          `<path d="M${cx(2) + 7} ${CY}H${cx(4) + 6}" stroke="${ICE}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 3.6"/>` +
+            flake(3) +
+            flake(4) +
+            num(3, '\u2744\ufe0e', ICE) +
+            num(4, '\u2744\ufe0e', ICE),
+        ),
       ].join('');
     case 'draft':
       return [
@@ -202,10 +232,9 @@ export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): stri
         tile(4, GROUND),
         hero(0, color),
         foe(4, true),
-        foe(2),
-        `<path d="M${cx(4) - 5} ${CY}H${cx(2) + 7}" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/>`,
-        `<path d="M${cx(2) + 10} ${CY - 4}l-4 4l4 4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
-        num(2, n, color),
+        g('draw', trail(4, 2, color)),
+        g('fly', foe(2), `--sw-kd-from:${2 * step}px`),
+        g('pop', num(2, n, color)),
       ].join('');
   }
 }
@@ -259,6 +288,21 @@ const STYLE = `
 @keyframes sw-kit-coach { 50% { box-shadow: 0 0 0 2px var(--sw-wright, #ffcf33), 0 0 14px var(--sw-wright, #ffcf33); } }
 @media (prefers-reduced-motion: reduce) {
   .sw-kit[data-coach] { animation: none; box-shadow: 0 0 0 2px var(--sw-wright, #ffcf33); }
+}
+.sw-kd-fly { animation: sw-kd-fly 2.6s ease-in infinite; }
+.sw-kd-draw { animation: sw-kd-draw 2.6s linear infinite; }
+.sw-kd-pop { animation: sw-kd-pop 2.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.sw-kd-late { animation: sw-kd-late 2.6s ease-out infinite; }
+.sw-kd-gone { opacity: 0; animation: sw-kd-gone 2.6s linear infinite; }
+@keyframes sw-kd-fly { 0%, 18% { transform: translateX(var(--sw-kd-from, 0)); opacity: 1; }
+  40%, 86% { transform: translateX(0); opacity: 1; } 96%, 100% { transform: translateX(0); opacity: 0; } }
+@keyframes sw-kd-draw { 0%, 14% { opacity: 0; } 20%, 86% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes sw-kd-pop { 0%, 38% { opacity: 0; transform: scale(0.4); } 44% { opacity: 1; transform: scale(1.25); }
+  50%, 86% { opacity: 1; transform: scale(1); } 96%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes sw-kd-gone { 0%, 38% { opacity: 1; } 46%, 100% { opacity: 0; } }
+@keyframes sw-kd-late { 0%, 52% { opacity: 0; } 60%, 86% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sw-kd-fly, .sw-kd-draw, .sw-kd-pop, .sw-kd-late, .sw-kd-gone { animation: none; }
 }
 .sw-kit:focus-visible { outline: 2px solid var(--sw-whitewash, #fff); outline-offset: -2px; }
 `;

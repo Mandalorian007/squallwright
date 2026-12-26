@@ -396,7 +396,7 @@ export class BoardBadges {
         'aria-label',
         b.stopped === 'frozen'
           ? 'Attack stopped: frozen before it strikes'
-          : 'Attack stopped: the weather gets it first',
+          : 'Attack stopped: its Drowned is gone before it strikes',
       );
       return;
     }

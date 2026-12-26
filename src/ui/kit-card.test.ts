@@ -36,6 +36,31 @@ describe('kitDiagramMarkup', () => {
   });
 });
 
+describe('kitDiagramMarkup: the looping demo (preview13)', () => {
+  it('animates each ability: Gust flies and slams, Rime pierces then freezes, Bolt chains', () => {
+    const gust = kitDiagramMarkup('gust', '#2fd6a3', 3);
+    expect(gust).toContain('sw-kd-fly');
+    expect(gust).toContain('sw-kd-pop');
+    expect(gust).toMatch(/stroke-dasharray/);
+    const rime = kitDiagramMarkup('rime', '#7fc8ff', 5);
+    for (const k of ['sw-kd-gone', 'sw-kd-draw', 'sw-kd-pop', 'sw-kd-late'])
+      expect(rime).toContain(k);
+    expect(rime).toContain('#ffd34d');
+    expect(kitDiagramMarkup('bolt', '#ffcf33', 3)).toContain('sw-kd-late');
+  });
+
+  it('holds still under reduced motion, resting on the outcome', () => {
+    createKitStrip(document, () => {});
+    const css = document.getElementById('sw-kit-style')?.textContent ?? '';
+    const rm = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(rm).toMatch(/\.sw-kd-fly[^{]*\.sw-kd-gone \{ animation: none; \}/);
+    // The loop lasts 2-3 s.
+    const secs = Number(/sw-kd-fly ([\d.]+)s/.exec(css)?.[1]);
+    expect(secs).toBeGreaterThanOrEqual(2);
+    expect(secs).toBeLessThanOrEqual(3);
+  });
+});
+
 describe('createKitStrip', () => {
   const view = (hero: 'wren' | 'osric' | null, kind: 'targets' | 'aiming' = 'targets') => ({
     hero,
