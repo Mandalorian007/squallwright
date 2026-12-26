@@ -259,6 +259,7 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
   it('rings each wright a preview hurts at her own feet, over every model (readable1)', () => {
     let checked = 0;
     let wrights = 0;
+    let shockedSeen = 0;
     for (const st of states()) {
       if (!st.battle) continue;
       for (const a of rules.legalActions(st)) {
@@ -274,7 +275,23 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
           return !u.gone && (!v || v.hp < u.hp || v.def !== u.def);
         });
         expect(new Set(o.hurt)).toEqual(new Set(expected.map((u) => u.id)));
-        const ringed = expected.filter((u) => u.side === 'wright');
+        // chain18: a hero the caster's own Bolt shocks wears the amber "−1" chip on her tile
+        // (or DOWN! when it downs her), never the red ring: red is the Drowned's threat.
+        const bolt = o.boltPreview();
+        const shocked = (id: string) => !!bolt?.hits.some((h) => h.id === id && h.ally);
+        const outcomes = (o as unknown as { outcomes: { kind: string; x: number; y: number }[] })
+          .outcomes;
+        for (const u of expected.filter((v) => v.side === 'wright' && shocked(v.id))) {
+          const ux = Math.round(u.x);
+          const uy = Math.round(u.y);
+          const chip = outcomes.find(
+            (b) => (b.kind === 'hurt' || b.kind === 'down') && b.x === ux && b.y === uy,
+          );
+          // Outcome chips are capped (MAX_CHIPS); a capped list may drop it, never mislabel it.
+          if (outcomes.length < 3) expect(chip, `bolt → ${u.id}`).toBeDefined();
+          shockedSeen++;
+        }
+        const ringed = expected.filter((u) => u.side === 'wright' && !shocked(u.id));
         expect(rings).toHaveLength(ringed.length);
         // Each ring sits on its target's own tile: the unit the plate tag names.
         const space = new BoardSpace();
@@ -292,7 +309,40 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
       }
     }
     expect(checked).toBeGreaterThan(20);
-    expect(wrights).toBeGreaterThan(0);
+    expect(wrights + shockedSeen).toBeGreaterThan(0);
+  });
+
+  it('draws the whole Bolt on the board: gold path, calm puddle, amber "−1" on Hesper (chain18)', () => {
+    // sit2 "Get her out of the chain": Wren's bolt into the river chains to Hesper at (3,3).
+    const sit = SITUATIONS.find((v) => v.id === 2)!;
+    const line = sit.lines.find((l) => l.rating === 'bad')!;
+    const st: GameState = { version: 1, run: null, battle: rules.newBattle(setupOf(sit, line)) };
+    const bolt = { type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 1 } as Action;
+    const { o, space, draw } = rig(st);
+    o.setPreview(rules.previewAction(st, bolt));
+    const b = o.boltPreview()!;
+    expect(b.hits.find((h) => h.ally)?.id).toBe('hesper');
+    const seen = draw();
+    // The path: flat keyed strokes over every model, gold (Wren's colour, never red).
+    const strokes = seen.filter((m) => m.mesh === 'quad' && m.mat === 'markTop');
+    expect(strokes.length).toBeGreaterThan(8);
+    const red = lin(THREAT_HEX, 1);
+    for (const m of strokes)
+      expect(Math.abs(m.c[0]! - red[0]!) + Math.abs(m.c[1]! - red[1]!)).toBeGreaterThan(0.05);
+    // No red ring on Hesper: her warning is the amber chip on her own tile.
+    const hx = space.wx(3);
+    const hz = space.wz(3);
+    const rings = seen.filter((m) => m.mesh === 'ring' && m.mat === 'markTop');
+    expect(rings.some((r) => Math.abs(r.x - hx) < 1e-6 && Math.abs(r.z - hz) < 1e-6)).toBe(false);
+    const chips = (
+      o as unknown as { outcomes: { kind: string; x: number; y: number; text?: string }[] }
+    ).outcomes;
+    expect(chips.find((c) => c.kind === 'hurt')).toMatchObject({ x: 3, y: 3, text: '\u22121' });
+    // Nothing of the path or puddle lies on Hesper's tile (her chip and plate mark it).
+    const onHer = (m: { x: number; z: number }) =>
+      Math.abs(m.x - hx) < 0.5 && Math.abs(m.z - hz) < 0.5;
+    expect(strokes.filter(onHer)).toEqual([]);
+    expect(o.census(0).tiles['3,3'] ?? []).not.toContain('aim');
   });
 
   it('puts the selection ring under the wright the card picked, and only there (readable1)', () => {

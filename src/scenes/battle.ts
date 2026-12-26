@@ -137,7 +137,7 @@ import { eventMismatches } from './event-shadow';
 import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 import { helpCache, helpsFromHere } from './guide-truth';
-import { type PeekTarget, peekLabel, peekTargets, peekTiles } from './peek';
+import { type PeekTarget, peekLabel, peekTargets, peekTiles, peekWarn } from './peek';
 
 export interface BattleOptions {
   /** `?seed=`: the battle seed. */
@@ -680,7 +680,17 @@ export function createBattleScene(
     );
     peekChips?.set(
       sel.unit,
-      peek.map((t) => ({ x: t.x, y: t.y, ability: t.ability, label: peekLabel(t) })),
+      peek.map((t) => {
+        // chain18: a hit that hurts another hero says so on its chip, in amber.
+        const warn = peekWarn(t);
+        return {
+          x: t.x,
+          y: t.y,
+          ability: t.ability,
+          label: peekLabel(t),
+          ...(warn ? { warn } : {}),
+        };
+      }),
     );
     ui.setSelection({ unit: sel.unit, ability: sel.ability });
     showCommand();
