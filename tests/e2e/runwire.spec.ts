@@ -361,6 +361,10 @@ test.describe('a run that ends in battle (844×390)', () => {
     await loseFromSave(page);
     await expect(page.getByTestId('result-retry')).toHaveText('Try again');
     await expect(page.getByTestId('result-end-run')).toHaveCount(0);
+    // Reload first: the battle page may still write the tutorial's progress after the loss (the
+    // save store's write is deferred, onboard13's second cue lands then), which would undo the
+    // edit below.
+    await boot(page, DEV_URL);
     const tut = await page.evaluate(() => {
       const key = 'thunderclap:squallwright:tutorial';
       const raw = localStorage.getItem(key) ?? '';

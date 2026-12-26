@@ -452,3 +452,28 @@ The rollout has three gates:
 - **Deploy safety:** `starts.test.ts`, covering hazard tiles, pushes into a chasm or water, cramming and turn-1 deaths. Starts were placed by hand on 13 maps.
 - **Regular length (PM call):** accept about 2 turns for an expert and 3+ for a casual player for now (option c). A 3-turn expert floor costs the casual bot heavily: +2 units drops casual wins to 49–52/60; beetle HP 4 drops them to 13/30. Revisit with more glass or mending if playtests say regular fights are too short.
 - **Kill shares after (60 seeds, Bolt/Gust/Rime):** hint 36/24/39, strong 34/30/36, novice 41/27/32, casual 41/28/31 (casual wins 92% of runs).
+
+## D-035 · battles13: battle length comes from waves, not HP (2026-12-26, supersedes D-034's HP route for regular fights)
+- **Why:** a Hint player won a regular battle in about 2.1 turns (15% on turn 1), because killing the few Drowned on the board also washed out the marked wave. Raising Drowned HP made fights longer but hurt casual win rates. The research report asks for 3–5 turn battles with survive/protect goals, telegraphed reinforcements, stars for optional goals and an Easy option after a loss. Full design and sweeps: `docs/design/battles13.md`.
+- **Rules:**
+  - Regular battles last 4 turns with two telegraphed waves (schedule `[1, 2, 0]`, or `[1, 1, 0]` on the four gentlest maps); the final turn places none. The Millrace tutorial has no waves.
+  - The shore is clear only when no Drowned stands **and** no wave is still coming (`wavesLeft`). Killing the last Drowned no longer washes out marked tiles.
+  - Stars: 1 for the win plus 1 per goal met. Regular: no house hit; win by turn N (map `starTurn`, else turnLimit − 1). Boss and final: no house hit; no hero down. One source: `src/rules/goals.ts`.
+  - Easy (offered after a loss as **Try again on Easy**, never in the tutorial) halves every wave, rounded down, for that battle only.
+- **HUD:** the top bar's turn slot is the one goal line: stars over "Turn 2/4" over "Hold the shore" / "Clear the shore". Bosses keep their slot.
+- **Numbers (kit-stats, 60 seeds):** Hint 2.09 → 3.11 regular turns, 0% turn-1 wins; casual 3.25 → 3.56, runs won unchanged at 92%.
+- **Open:** idle-hero turns rose (23% → 35%) between waves; bosses unchanged (boss phases are wave 14).
+
+## D-036 · story13: The Drowning Coast (2026-12-26)
+- **Why:** the audit found no story. The research report asks for a short three-act story with a real ending, told through one-line barks and skippable portrait dialogue. Full text: `docs/design/story13.md`.
+- **Scenes:** full-screen cards between battles: a prologue, one after each region boss (each stands alone, the act label is counted), one before the Eye, and an ending with a **The End** card. 2–4 lines, one per tap, **Skip** always top right. Each scene shows once per save (save slot `story`, marked seen as it starts) and never in the Daily, situations or bot runs.
+- **Barks:** one slim pill under the top HUD (face, name, at most 10 words), ignores input, fades after 2.2 s, one at a time, capped per battle. Priority: won > combo > first kill > low HP > slam > freeze > hurt. Only a living hero speaks.
+- **Words:** all in `src/content/data/story.json`; the records and epilogue in `text.json` stand as written. Voice follows verb: Osric grumpy-warm, Hesper calm and wry, Wren eager.
+
+## D-037 · Wave 13 clarity veto (2026-12-26, refines D-032's look)
+- **Why:** the owner found the game "still visually noisy and difficult". The research report (*Casual tactics game design*) is the design bible for waves 13+. Its core rule, from Into the Breach: **clarity is a veto; cut rather than add.** A new mark, chip, banner or animation must replace something, not add a layer.
+- **Calm board:** the board reads as a calm diagram in three value bands: ground quiet and mid-dark, units bright with outlines, telegraphs and selection the only fully saturated marks. It must pass the grayscale check (`scripts/grayscale-check.mjs`). Only one thing pulses (the selected hero's ripple). A unit carries HP pips and at most one icon; anything more goes to the long-press inspect card. Rules: `src/render/README.md`.
+- **One meaning per colour:** red/orange is enemy danger only; cyan is where your hero can walk; the hero colour (Wren gold, Osric teal, Hesper blue) is your ability's reach and target; gold/cream is houses and the objective.
+- **One gold button:** the HUD has one dock and exactly one gold primary button at a time (the next thing to press). Banners never overlap each other or the goal line.
+- **Abilities explain themselves:** every ability shows its result before commit (Gust's flight path and ghost, Rime's two-colour lance, the threat it cancels), and undo is free.
+- **Onboarding is shown, not told:** the first battles teach one hero each, and prompts point at what the board shows.

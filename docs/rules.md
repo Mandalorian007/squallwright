@@ -116,6 +116,21 @@ one Bolt chain can't clear them on turn 1. The Millrace tutorial has six beetles
 is one weather push away from a chasm or water. No 2×2 block of deploy tiles, they span at least 3
 rows or columns, and the first three never stack on screen (`starts.test.ts`, `stack.test.ts`).
 
+**R-0.15 Battle length** (battles13, D-035). Regular battles last **4 turns** (`turnLimit = 4`)
+with two telegraphed waves, on turns 1 and 2 (`spawnSchedule` `[1, 2, 0]`, or `[1, 1, 0]` on the
+four gentlest maps); the final turn places none. The Millrace tutorial has no waves (`[0, 0, 0]`).
+Boss maps are unchanged. This replaces R-0.14's `[1, 1, 1, 0]` schedule and R-12.3's turn 5.
+
+**R-0.16 Stars and Easy** (battles13, D-035; `src/rules/goals.ts`). A won battle earns 1 star plus
+1 per goal met. Regular: no house hit; win by turn N (the map's `starTurn`, else `turnLimit − 1`,
+never before the turn after the last wave). Boss and final: no house hit; no hero down
+(`battleGoals`, `battleStars`, `starsInReach`, `battleAim`). The HUD, the result panel, the reward
+screen and the run's star record all read these, which replace `starsFor` for the battle's
+rating. **Easy** (`easyStart`, offered after a loss, not in the tutorial) is the same battle start
+with `easy: true`: every wave's mark count is halved, rounded down (`marksThisTurn`), and marks
+already on the board for that turn are trimmed to match. Turn limit, houses and goals are
+unchanged; the next battle starts normal.
+
 **The contract, exactly** (`src/rules/index.ts`, `src/rules/types.ts`):
 
 ```ts
@@ -770,12 +785,13 @@ targetable and never conduct).
 
 **R-12.2 The glass** is 7 marks for the whole run, carried between battles. Glass 0 ends the run.
 
-**R-12.3 Winning a battle.** Regular battles: survive the Drowned step of turn 5 (`turnLimit = 5`)
-with glass above 0 (`battleWon survived`), **or clear the shore**: in the player phase, as soon as no
-Drowned is on the board, the battle is won at once (`battleWon shoreCleared`) and the rest of the
-turn is skipped. Every pending spawn mark, Fog-hidden ones included, is cancelled: the marks wash
-out with the win (the battle's `spawns` are emptied; `battleWon shoreCleared` says so, no other
-event is sent) (tune10). Region boss and final battles (`map.kind` is `boss` or `final`; `turnLimit = 0`): won as soon
+**R-12.3 Winning a battle.** Regular battles: survive the Drowned step of the last turn
+(`turnLimit = 4`, R-0.15) with glass above 0 (`battleWon survived`), **or clear the shore**: as
+soon as no Drowned stands **and no wave is still coming** (`wavesLeft(s) === 0`: no spawn mark on
+the board and no later turn before the final one whose schedule places marks), the battle is won
+at once (`battleWon shoreCleared`) and the rest of the turn is skipped. Killing the last Drowned no
+longer washes out marked tiles (battles13, D-035; this replaces tune10's wash-out). `wavesLeft`
+reads only the schedule, never the spawn stream, so the forecast and the result agree. Region boss and final battles (`map.kind` is `boss` or `final`; `turnLimit = 0`): won as soon
 as no boss Drowned is left (`battleWon bossDefeated`, or `engineBroken` for the final). The final:
 break the Engine. Both early wins are checked after each ability and after the weather, Drowned and
 surface steps. (`state.ts:checkWin`)
@@ -999,8 +1015,8 @@ A–I are the nine situations (`src/rules/situations/fixtures.ts`); J–M are th
 order 101, 102, 104, 103.
 
 Every beetle and spitter in A–M starts **wounded at 2 HP** (of 3, R-11.1), so one bolt still kills it.
-A line that kills the last Drowned wins on the spot (`shoreCleared`, R-12.3), washes out any pending
-mark and needs no End turn.
+A line that kills the last Drowned wins on the spot (`shoreCleared`, R-12.3) and needs no End turn.
+(Since D-035 that holds only when no wave is still coming; the walks below predate it.)
 
 ### A. Situation 1 — Block the surface (turn 1/5, glass 7, Calm, marks (4,1) and (1,1))
 

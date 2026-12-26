@@ -145,17 +145,17 @@ test.describe('the title (844×390)', () => {
     await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
     await expect(buttons).toHaveText([/^Continue · /, 'New run', /^Daily Squall #\d+$/]);
 
-    // Replay the tutorial forgets what was seen (the select cue was seen on the battle above;
-    // there is no deploy cue since D-032).
+    // Replay the tutorial forgets what was seen (the first cue, the Drowned's intents since
+    // onboard13, was seen on the battle above; there is no deploy cue since D-032).
     const seen = () =>
       page.evaluate(() => localStorage.getItem('thunderclap:squallwright:tutorial') ?? '');
-    await expect.poll(seen).toContain('select');
+    await expect.poll(seen).toContain('intents');
     const replay = page.getByTestId('replay-tutorial');
     const box = await replay.boundingBox();
     expect(box && box.height >= 44).toBe(true);
     await replay.tap();
     await expect(replay).toHaveText('The tutorial will play again.');
-    expect(await seen()).not.toContain('select');
+    expect(await seen()).not.toContain('intents');
   });
 });
 
