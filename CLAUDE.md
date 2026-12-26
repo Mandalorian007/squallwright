@@ -37,7 +37,8 @@ A turn-based weather tactics game in the Into the Breach mold. Three squall-wrig
 - `pnpm check` (typecheck, lint, boundaries, public, unit tests)
 - `pnpm build`
 - `pnpm test:e2e` (Playwright, headed-capable WebGPU, under the machine-wide e2e lock)
-- `pnpm gate` (build, check, e2e; the PM runs it on merged main)
+- `pnpm gate:quick` (build, lint changed files, unit tests, smoke e2e: about a minute; for small changes)
+- `pnpm gate` (build, check with `pnpm test:deep`, e2e; the PM runs it on merged main)
 - `pnpm fix` (Biome autofix)
 
 Use pnpm only, with Node ≥ 22. Start your own dev server on a port your brief gives you (`NODE_ENV=development pnpm exec vite --port <port> --strictPort`), and stop it by its PID when you are done.

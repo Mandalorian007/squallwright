@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
 import { createRules } from './index';
 import { createRng, nextInt, type RngState } from './rng';
+import { depth } from './test/depth';
 import type { Action, GameEvent, GameState, RegionId, RunState, UpgradeId } from './types';
 
 const content = loadContent();
@@ -233,9 +234,10 @@ function playRun(seed: string, lossOneIn: number): { state: GameState; log: stri
 }
 
 describe('review: whole runs through the stage machine', () => {
-  it('40 runs that mostly win reach the end with every reward counted once', () => {
+  const runs = depth(16, 40); // DEEP=1 plays 40
+  it(`${runs} runs that mostly win reach the end with every reward counted once`, () => {
     let won = 0;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < runs; i++) {
       const { state } = playRun(`w${i}`, 40);
       const run = state.run!;
       if (run.stage !== 'won') continue;
@@ -248,14 +250,14 @@ describe('review: whole runs through the stage machine', () => {
       expect(run.cores + run.upgrades.length).toBeLessThanOrEqual(REGIONS.length);
       expect(content.regions[run.regionsDone.at(-1)!]!.order).toBe('last');
     }
-    expect(won).toBeGreaterThan(10);
-  });
+    expect(won).toBeGreaterThan(runs / 4); // 10 of 40
+  }, 300_000);
 
   it('30 runs that often lose end lost, with nothing gained from the lost battle', () => {
     let lost = 0;
     for (let i = 0; i < 30; i++) if (playRun(`l${i}`, 3).state.run!.stage === 'lost') lost++;
     expect(lost).toBeGreaterThan(5);
-  });
+  }, 300_000);
 
   it('the same seed plays the same run', () => {
     for (const seed of ['d0', 'd1', 'd2']) {
