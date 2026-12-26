@@ -61,34 +61,6 @@ function streaks(count: number, alpha: number, speed = 13, wind = 0.3, length = 
     alpha,
   };
 }
-function splashes(count: number, alpha: number): PrecipLayer {
-  return {
-    shape: 'splash',
-    count,
-    radius: BOARD_R,
-    height: 1,
-    speed: 2.5,
-    length: 0.17,
-    color: rgb(C.gale),
-    alpha,
-  };
-}
-/** Torn leaves and twigs tumbling on the wind. */
-function leaves(count: number, alpha: number, wind: number): PrecipLayer {
-  return {
-    shape: 'leaf',
-    count,
-    radius: BOARD_R,
-    height: 3.5,
-    speed: 1.1,
-    windFactor: wind,
-    length: 0.2,
-    width: 0.1,
-    color: rgb(C.moss, 2.4),
-    alpha,
-    flutter: 0.9,
-  };
-}
 /** A low drifting mist: a few big, faint dust puffs hugging the board. */
 function mist(count: number, alpha: number): PrecipLayer {
   return {
@@ -104,47 +76,45 @@ function mist(count: number, alpha: number): PrecipLayer {
   };
 }
 
+/**
+ * calm15 (panel: "full-screen rain streaks and ring decals on nearly every tile sit at the same
+ * weight as gameplay"): the air is a faint veil, never a mark on the board. No splash rings on
+ * the tiles, no leaves tumbling across units, and every streak, flake and puff at a low alpha in
+ * a dimmed colour, so nothing falling is ever brighter than mid-value over a tile. The density
+ * still tells the kinds apart (a downpour, slow snow, a fast flat gust).
+ */
+const VEIL = 0.62;
 export function layersFor(kind: Kind): PrecipLayer[] {
   switch (kind) {
     case 'rain':
-      return [streaks(1300, 0.42, 14, 0.35, 0.7), splashes(320, 0.65)];
+      return [streaks(700, 0.14 * VEIL, 14, 0.35, 0.6)];
     case 'gust':
       // Wind lines: long fast streaks that fly almost flat along the push, thin rain behind.
-      return [
-        streaks(320, 0.34, 2.2, 1.6, 1.0),
-        streaks(420, 0.26, 11, 0.55, 0.5),
-        leaves(110, 0.95, 1.4),
-      ];
+      return [streaks(200, 0.16 * VEIL, 2.2, 1.6, 1.0), streaks(220, 0.1 * VEIL, 11, 0.55, 0.5)];
     case 'frost':
       return [
         {
           shape: 'flake',
-          count: 850,
+          count: 360,
           radius: BOARD_R,
           height: RAIN_H,
           speed: 1.1,
           windFactor: 0.4,
-          length: 0.1,
-          width: 0.1,
-          color: rgb(C.ice, 1.1),
-          alpha: 0.9,
+          length: 0.07,
+          width: 0.07,
+          color: rgb(C.ice, VEIL),
+          alpha: 0.34,
           flutter: 0.7,
         },
-        streaks(160, 0.16, 7, 0.3, 0.3),
       ];
     case 'squall':
-      return [
-        streaks(1600, 0.46, 17, 0.5, 0.85),
-        splashes(400, 0.7),
-        leaves(60, 0.9, 1.2),
-        mist(28, 0.05),
-      ];
+      return [streaks(900, 0.17 * VEIL, 17, 0.5, 0.7), mist(20, 0.035)];
     case 'fog':
-      return [mist(60, 0.07), streaks(220, 0.14, 6, 0.2, 0.25)];
+      return [mist(40, 0.045)];
     case 'calm':
-      return [mist(40, 0.055)];
+      return [mist(24, 0.035)];
     default:
-      return [streaks(1100, 0.36), splashes(220, 0.55)];
+      return [streaks(600, 0.13 * VEIL)];
   }
 }
 

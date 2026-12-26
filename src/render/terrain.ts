@@ -55,8 +55,14 @@ export const WATER_LAYER = 4;
  * Tints (linear). The scene is lit by a warm key and a cool fill (index.ts) and graded with
  * ACES, so tints sit a little under their palette hex to land near it on screen.
  */
-/** board13: the neutral the grass is calmed toward (a slate green, no strong hue). */
-const GROUND_CALM = '#5c7468';
+/**
+ * board13: the neutral the grass is calmed toward (a slate green, no strong hue). calm15 (panel:
+ * "the board is too textured to be a game surface", grayscale: units must be the lightest band):
+ * a step darker and greyer, so the ground is the board's darkest, quietest band.
+ */
+const GROUND_CALM = '#434c4a';
+/** calm15: how far the grass is pulled to GROUND_CALM (was 0.42). */
+const CALM_T = 0.72;
 /** Mix two hex colours in sRGB, as a hex (for a mix of a mix at module load). */
 function mixHex(a: string, b: string, t: number): string {
   const p = (h: string, i: number) => Number.parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
@@ -74,14 +80,19 @@ const T = {
   // board13 (research "three value bands": quiet, mid-dark, flat ground): the grass is pulled
   // toward a calm grey-green and a little down, and the checker's two tones sit close (it was
   // the board's loudest pattern in grey), so units, telegraphs and targets read over it.
-  dry: mixLin(PALETTE.grass, GROUND_CALM, 0.42, K.dry * 0.9),
-  dryAlt: mixLin(PALETTE.grassAlt, GROUND_CALM, 0.42, K.dry * 0.86),
-  wet: mixLin(mixHex(PALETTE.grass, GROUND_CALM, 0.42), PALETTE.water, 0.45, K.wet * 0.92),
-  water: lin(PALETTE.water, 1, K.water),
+  dry: mixLin(PALETTE.grass, GROUND_CALM, CALM_T, K.dry * 0.8),
+  dryAlt: mixLin(PALETTE.grassAlt, GROUND_CALM, CALM_T, K.dry * 0.77),
+  // calm15: wet ground is one flat, darker, cooler tint of the ground (matte, no gloss), never an
+  // outline or a ripple.
+  wet: mixLin(mixHex(PALETTE.grass, GROUND_CALM, CALM_T), '#2c5a72', 0.5, K.wet * 0.7),
+  // calm15: a water tile reads by its shape (a sunken slab) and a cool tint, not a bright glossy
+  // teal: desaturated toward the deep slate so it stays inside the ground band.
+  water: mixLin(PALETTE.water, '#1c3a48', 0.5, K.water * 0.85),
   ice: lin(PALETTE.ice, 1, 0.7),
-  rock: lin(PALETTE.stone, 1, K.rock),
+  // calm15: rocks a step down so in grey they sit under the units, not beside them.
+  rock: lin(PALETTE.stone, 1, K.rock * 0.82),
   rockDark: mixLin(PALETTE.stone, PALETTE.earthDark, 0.5, K.rock - 0.07),
-  mountain: mixLin(PALETTE.stone, PALETTE.wall, 0.2, K.rock),
+  mountain: mixLin(PALETTE.stone, PALETTE.wall, 0.2, K.rock * 0.85),
   wall: lin(PALETTE.wall, 1, K.wall),
   roof: lin(PALETTE.roof, 1, K.roof),
   lamp: lin(HEX.lamp),
@@ -270,7 +281,7 @@ export class Terrain {
     const cap = 16 * 16;
     this.bodies = renderer.createInstanceList(a.cube, a.solid, cap);
     this.dryTops = renderer.createInstanceList(a.cube, a.solid, cap);
-    this.wetTops = renderer.createInstanceList(a.cube, a.glossy, cap);
+    this.wetTops = renderer.createInstanceList(a.cube, a.solid, cap);
     this.iceTops = renderer.createInstanceList(a.cube, a.glossy, cap);
     for (let i = 0; i < MAX_LAMPS; i++) {
       // Layer 1 only: the lamps light the board, never the overlay marks on MARK_LAYER (a lamp
@@ -447,11 +458,12 @@ export class Terrain {
             // Water is off the lamps' layer: a lamp's specular on the glossy top read as a
             // floating light spot beside the house (board4c). The moon and fx lights still reach it.
             d.layers = WATER_LAYER;
-            const bob = Math.sin(time * 1.1 + x * 0.9 + y * 0.7) * 0.018;
+            // calm15 (one thing moves at a time): the slab holds still and matte.
+            const bob = 0;
             const th = 0.08;
             d.mesh(
               a.cube,
-              a.glossy,
+              a.solid,
               wx,
               WATER_Y - th / 2 + bob,
               wz,

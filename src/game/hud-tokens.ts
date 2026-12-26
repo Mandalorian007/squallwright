@@ -4,8 +4,8 @@
  * or, where a sheet is built before any variable is in scope, as the `HUD` constants.
  *
  * The values are look a's (game/look.ts, docs/research/artdir7-looks.md): dark translucent slate
- * with a cool rim and a soft inner glow, bone words, and ONE warm lantern gold for the primary
- * action and the selection. Hero colours stay on the hero chips; threat red stays red.
+ * with a cool rim and a soft inner glow, bone words, and ONE bright cream pill for the primary
+ * action and the selection (calm15; gold was the CTA, now it is Wren's alone). Hero colours stay on the hero chips; threat red stays red.
  *
  * Contrast (WCAG, over the panel's lightest stop #24393f): text 10.3:1, soft 7.3:1, gold 6.7:1;
  * ink on gold 10.1:1. hud-tokens.test.ts pins all of them at 4.5:1 or better.
@@ -17,10 +17,19 @@ export const HUD = {
   panelLo: '#101c20',
   /** The outline under icons and the dark edge of every panel. */
   line: '#060f12',
-  /** The lantern: the one warm accent (primary button, selection, "good" news). */
-  gold: '#f7b538',
-  goldHi: '#ffd889',
-  goldLo: '#8a5612',
+  /**
+   * The primary action (the one CTA) and the selection. calm15 (panel: "yellow/gold means six
+   * things", and Wren's hero yellow sat beside a gold END TURN): the CTA is a bright cream pill
+   * with dark ink, no hue at all. Gold is now Wren's alone (her model, portrait, aim and preview).
+   * Why not move Wren to amber-orange instead: orange is the enemy's threat colour, so an orange
+   * hero would break the red/orange = danger rule. A cream pill keeps the CTA the brightest,
+   * highest-contrast control on screen without spending a hue. Stars, NEW tags and headings that
+   * read `--sc-gold` turn cream with it (neutral, as the colour rules ask).
+   * (Token names kept: `gold` is the CTA token, whatever its value.)
+   */
+  gold: '#f3e3bd',
+  goldHi: '#fffaf0',
+  goldLo: '#7d6f55',
   /** Words on gold. */
   ink: '#1d1407',
   threat: '#ff5233',
@@ -51,10 +60,11 @@ export const GLASS_BG_SOLID =
   'linear-gradient(180deg, rgba(42, 66, 72, 0.97) 0%, rgba(22, 38, 43, 0.97) 30%, rgba(15, 27, 31, 0.98) 100%)';
 /** The glass edge: cool rim, top sheen, soft inner glow, then a short dark lip and a soft drop. */
 export const GLASS_SHADOW = `inset 0 0 0 1px ${HUD.rim}, inset 0 1px 0 rgba(225, 245, 240, 0.2), inset 0 0 16px rgba(120, 190, 195, 0.1), 0 3px 0 rgba(2, 8, 10, 0.6), 0 8px 18px rgba(0, 0, 0, 0.28)`;
-/** The lantern button: warm gold with a lit top and a low amber glow. */
-export const GOLD_BG = `linear-gradient(180deg, ${HUD.goldHi} 0%, ${HUD.gold} 52%, #e39a2c 100%)`;
-export const GOLD_SHADOW = `inset 0 2px 0 rgba(255, 246, 220, 0.6), inset 0 -3px 6px rgba(150, 80, 10, 0.25), 0 4px 0 ${HUD.goldLo}, 0 4px 0 3px ${HUD.line}, 0 0 20px rgba(255, 170, 60, 0.3)`;
-export const GOLD_SHADOW_DOWN = `inset 0 2px 0 rgba(255, 246, 220, 0.5), 0 1px 0 ${HUD.goldLo}, 0 0 14px rgba(255, 170, 60, 0.25)`;
+/** The CTA pill (calm15): cream with a lit top, a soft warm lip and a faint neutral glow. */
+export const CTA_FOOT = '#dccaa0';
+export const GOLD_BG = `linear-gradient(180deg, ${HUD.goldHi} 0%, ${HUD.gold} 52%, ${CTA_FOOT} 100%)`;
+export const GOLD_SHADOW = `inset 0 2px 0 rgba(255, 255, 250, 0.7), inset 0 -3px 6px rgba(110, 90, 50, 0.2), 0 4px 0 ${HUD.goldLo}, 0 4px 0 3px ${HUD.line}, 0 0 18px rgba(243, 227, 189, 0.22)`;
+export const GOLD_SHADOW_DOWN = `inset 0 2px 0 rgba(255, 255, 250, 0.6), 0 1px 0 ${HUD.goldLo}, 0 0 12px rgba(243, 227, 189, 0.18)`;
 
 /** The token set as CSS custom properties, for any rule's root. */
 export const HUD_VARS = `

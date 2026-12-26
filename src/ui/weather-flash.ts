@@ -39,9 +39,9 @@ const CSS = `
 .sw-alm[data-swap] { animation: sw-alm-swap 0.53s ease-in-out 3; position: relative; z-index: 2;
   outline: 3px solid var(--sc-gold); outline-offset: 2px; }
 @keyframes sw-alm-swap {
-  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(247, 181, 56, 0.9); }
-  45% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(247, 181, 56, 0); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(247, 181, 56, 0); } }
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(243, 227, 189, 0.9); }
+  45% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(243, 227, 189, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(243, 227, 189, 0); } }
 @media (prefers-reduced-motion: reduce) { .sw-alm[data-swap] { animation: none; } }
 `;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrast, over } from './a11y/colour';
-import { HUD } from './hud-tokens';
+import { CTA_FOOT, HUD } from './hud-tokens';
 
 /**
  * hud7 (wave 7, "Stormlit"): every word the HUD draws keeps 4.5:1 or better on the storm glass it
@@ -27,8 +27,8 @@ describe('hud tokens: storm-glass contrast', () => {
     });
   }
 
-  it('ink reads on every stop of the lantern-gold button', () => {
-    for (const stop of [HUD.goldHi, HUD.gold, '#e39a2c']) {
+  it('ink reads on every stop of the cream CTA pill', () => {
+    for (const stop of [HUD.goldHi, HUD.gold, CTA_FOOT]) {
       expect(contrast(HUD.ink, stop)).toBeGreaterThanOrEqual(4.5);
     }
   });
