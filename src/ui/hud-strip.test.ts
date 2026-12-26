@@ -75,6 +75,11 @@ describe('the Drowned turn strip', () => {
       t += hud.play([e], state);
       if (e.type === 'step' && e.step !== 'player') {
         expect(on()).toBe(true);
+        // hud13: "Heads up" is the board's red badges; the strip keeps its words for it.
+        if (e.step === 'telegraph') {
+          expect(title()).toBe('More Drowned');
+          continue;
+        }
         seen.push(title());
         // Every change after the first is an in-place crossfade.
         expect(banner().hasAttribute('data-swap')).toBe(seen.length > 1);
@@ -83,7 +88,7 @@ describe('the Drowned turn strip', () => {
         expect(on()).toBe(true);
       }
     }
-    expect(seen).toEqual(['Weather', 'The Drowned move', 'More Drowned', 'Heads up']);
+    expect(seen).toEqual(['Weather', 'The Drowned move', 'More Drowned']);
     // "Your turn" is the ribbon's: the strip goes.
     expect(on()).toBe(false);
     // The strip's words cost at most two crossfades of the whole turn.

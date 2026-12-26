@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -29,7 +29,7 @@ async function idle(page: Page): Promise<void> {
   await frames(page);
 }
 
-const rime = (page: Page) => page.locator('button.sw-abtn', { hasText: 'Rime' });
+const rime = (page: Page) => abilityButton(page, 'Rime');
 const endTurn = (page: Page) => page.locator('button.sw-end__btn');
 const card = (page: Page, name: string) => page.locator('.sw-wcard', { hasText: name });
 
@@ -94,7 +94,7 @@ test.describe('rime1: why nothing, Tap not Click, one-tap End turn (844×390)', 
     await shot(page, 'rime1/03-all-done');
     await endTurn(page).tap();
     await frames(page);
-    await expect(endTurn(page)).not.toContainText('Confirm');
+    await expect(endTurn(page)).not.toContainText('End turn?');
     await expect
       .poll(() =>
         page.evaluate(() =>

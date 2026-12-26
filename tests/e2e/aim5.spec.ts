@@ -13,7 +13,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -158,7 +158,7 @@ async function pickAndBolt(page: Page, tag: string): Promise<void> {
   expect(sel.bad).toEqual([]);
   await shot(page, `aim5/${tag}-selected`);
 
-  await page.locator('button.sw-abtn', { hasText: 'Bolt' }).tap();
+  await abilityButton(page, 'Bolt').tap();
   await frames(page);
   await still(page);
   const targets = await page.evaluate(() =>

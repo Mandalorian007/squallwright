@@ -38,6 +38,17 @@ export function frames(page: Page): Promise<unknown> {
 export const screen = (page: Page, name: string): Locator =>
   page.locator(`#app[data-scene="${name}"]`);
 
+/**
+ * An ability's button by its name. Landscape and desktop list the abilities as buttons; the
+ * portrait dock (hud13) has none: the ability card above the dock is the button (every wright
+ * has exactly one ability, so the card stands for it).
+ */
+export const abilityButton = (page: Page, name: string): Locator =>
+  page.locator(
+    'button.sw-abtn:visible, .tc-region[data-region="cardLane"] > button.sw-kit:visible',
+    { hasText: name },
+  );
+
 /** A button by the words on it. */
 export const button = (page: Page, name: string | RegExp): Locator =>
   page.getByRole('button', { name });

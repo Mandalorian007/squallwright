@@ -127,6 +127,12 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-wcard[data-state="down"] { opacity: 0.45; filter: grayscale(1); }
 /* Who's next: the hero's face and name breathe in their own colour. No ring round the card, so
    it never looks like the picked one (hud8). */
+/* hud13 (audit #8): never two lit heroes. A held hero with nothing left (the scene keeps her
+   picked after her action) steps down while the next one breathes: one "this one" at a time. */
+.sw-units:has(.sw-wcard[data-next]) .sw-wcard[aria-pressed="true"]:not([data-next]) {
+  border-color: rgba(6, 15, 18, 0.85); border-left-color: var(--sc-line);
+  background: linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%);
+  transform: none; box-shadow: 0 4px 0 rgba(2, 8, 10, 0.75); animation: none; }
 .sw-wcard[data-next] .sw-wcard__face { animation: sc-ready 1.6s ease-in-out infinite; }
 .sw-wcard[data-next] .sw-wcard__name { animation: sc-ready-name 1.6s ease-in-out infinite; }
 @keyframes sc-ready { 0%, 100% { transform: none; } 50% { transform: scale(1.08); } }
@@ -208,9 +214,9 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-ctl__hint .sw-ico { color: var(--sc-gold); }
 .sw-end__btn { font-family: var(--sc-font); font-weight: 900; letter-spacing: 0.03em; }
 /* End turn is the HUD's one lantern-gold button whenever it can be pressed (D-032). */
-.sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled) {
+.sw-end__btn.sw-hb:not(.sw-hb--warn):not(.sw-hb--ghost):not([data-over]):not(:disabled) {
   background: var(--sc-gold-bg); color: var(--sc-ink); border-color: var(--sc-line); box-shadow: var(--sc-gold-shadow); }
-.sw-end__btn.sw-hb:not(.sw-hb--warn):not([data-over]):not(:disabled):active { box-shadow: var(--sc-gold-shadow-down); }
+.sw-end__btn.sw-hb:not(.sw-hb--warn):not(.sw-hb--ghost):not([data-over]):not(:disabled):active { box-shadow: var(--sc-gold-shadow-down); }
 .sw-end__sub { color: inherit; opacity: 0.85; }
 /* Spoken only (a separator in an accessible name). Opacity 0 also tells the clipped-text check
    (ui/clip.ts) it is not a cut line; screen readers still read it. */
@@ -376,52 +382,46 @@ ${PP} .sw-read__line { line-height: 1.15; }
 ${PP} .sw-read[data-more] .sw-read__body::after { border-color: var(--sc-line); color: var(--sc-ink);
   background: var(--sc-gold); border-width: 2px; }
 
-/* Three round hero buttons. */
-${PP} .sw-units { gap: 6px; }
-${PP} .sw-wcard { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 5px; border-radius: 40px;
-  min-height: 60px; flex-wrap: nowrap; }
+/* hud13 (wave 13): the dock. One row: three hero faces (HP on the badge), Undo, Hint and the one
+   gold button. The names are in each face's label and on the ability card; the face is the
+   button. Above it, the picked hero's ability card and its ✕ (the card lane). */
+${PP} .tc-region[data-region="bottom"] { column-gap: 6px; align-items: center; flex-wrap: nowrap; }
+${PP} .sw-units { gap: 6px; flex: none; }
+${PP} .sw-wcard { display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%;
+  width: 52px; height: 52px; min-height: 52px; flex-wrap: nowrap; border-left-width: 3px; }
 ${PP} .sw-wcard__face { display: block; width: 46px; height: 46px; }
-${PP} .sw-wcard { padding-right: 4px; gap: 4px; }
-${PP} .sw-wcard__name { font-size: 18px; letter-spacing: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-${PP} .sw-wcard__hp { display: none; }
-${PP} .sw-wcard__state { display: none; }
+${PP} .sw-wcard__name, ${PP} .sw-wcard__hp, ${PP} .sw-wcard__state { display: none; }
+${PP} .sw-wcard[aria-pressed="true"] { transform: translateY(-4px); }
+${PP} .sw-units:has(.sw-wcard[data-next]) .sw-wcard[aria-pressed="true"]:not([data-next]) { transform: none; }
 
-/* Bottom: the picked hero's chips, then Undo, Restart, Hint and the gold End turn. */
-${PP} .tc-region[data-region="bottom"] { row-gap: 4px; column-gap: 6px; padding-top: 6px; }
-${PP} .sw-abil { height: 58px; gap: 6px; }
-/* refine3 #2, #8: every ability card is two lines in portrait, whatever its state. Line 1 is the
-   icon and the name; line 2 one short status, or icon-and-number chips. The long words (what it
-   does, what it will do, what to tap) live in its label and on the coach bar, never stacked here.
-   [class] lifts these over styles.ts's aiming and pending card rules. */
-${PP} .sw-abil .sw-abtn[class] { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto;
-  align-content: center; align-items: center; justify-items: start; column-gap: 5px; row-gap: 3px;
-  padding: 2px 8px; min-height: 50px; text-align: left; }
-${PP} .sw-abil .sw-abtn[class] > .sw-abtn__ico { display: block; grid-row: 1; grid-column: 1; width: 22px; height: 22px; }
-${PP} .sw-abil .sw-abtn[class] > .sw-abtn__head { display: flex; grid-row: 1; grid-column: 2; flex-wrap: nowrap; min-width: 0; }
-${PP} .sw-abtn__name { font-size: 18px; line-height: 1; flex: none; }
-${PP} .sw-abil .sw-abtn[class] .sw-abtn__stat, ${PP} .sw-abil .sw-abtn[class] > .sw-abtn__text,
-${PP} .sw-abil .sw-abtn[class] > .sw-abtn__tip, ${PP} .sw-abil .sw-abtn[class] > .sw-abtn__num { display: none; }
-${PP} .sw-abil .sw-abtn[class] > .sw-abtn__line { display: flex; grid-row: 2; grid-column: 1 / -1; flex-wrap: nowrap;
-  gap: 4px; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; }
-${PP} .sw-abil__move .sw-abtn__text { display: none; }
-${PP} .sw-abil__move { flex-direction: row; align-items: center; gap: 6px; }
-${PP} .sw-abil__confirm { font-size: 20px; }
-${PP} .sw-abil__cancel { width: 50px; }
-${PP} .sw-ctl { height: 58px; gap: 6px; }
-${PP} .sw-ctl .sw-hb { flex-direction: column; gap: 0; padding: 2px 4px; font-size: 15px; min-width: 52px; }
+/* The card lane: the ability card fills it, the ✕ sits at its end. Move and the ability buttons
+   are the card's own taps here (tap the card to aim, tap it again to put it away). */
+${PP} .tc-region[data-region="cardLane"] { flex-direction: row; gap: 6px; align-items: stretch; flex-wrap: nowrap; padding-top: 4px; }
+${PP} .tc-region[data-region="cardLane"] > .sw-kit { flex: 1 1 auto; min-width: 0; height: auto; }
+${PP} .sw-abil { flex: none; height: auto; gap: 0; padding: 0; background: none; border: 0; box-shadow: none;
+  min-width: 0; }
+${PP} .sw-abil__who, ${PP} .sw-abil__hint, ${PP} .sw-abil__row, ${PP} .sw-abil__move { display: none !important; }
+${PP} .sw-abil__act { display: flex; height: 100%; }
+${PP} .sw-abil__cancel { width: 48px; min-height: 48px; height: 100%; }
+${PP} .sw-abil:not(:has(.sw-abil__cancel:not([hidden]))) { display: none; }
+
+${PP} .sw-ctl { height: 54px; gap: 6px; flex: none; }
+${PP} .sw-ctl .sw-hb { flex-direction: column; gap: 0; padding: 2px 4px; font-size: 14px; min-width: 46px; width: 46px; }
 ${PP} .sw-ctl .sw-ico { width: 24px; height: 24px; }
-${PP} .sw-ctl__sub, ${PP} .sw-ctl__long { display: none; }
-/* refine2 #8: the button says what it does, "Restart turn", on two short lines under its icon. */
-${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__long { display: inline; }
-${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { white-space: normal; text-align: center; }
-/* refine2 integrator: icon plus two 15 px lines was 52 px in the 48 px button; a smaller icon and
-   14 px lines fit. */
-${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] { padding-top: 0; padding-bottom: 0; font-size: 14px; }
-${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ico { width: 20px; height: 20px; }
-${PP} .sw-ctl__lines { align-items: center; line-height: 1; }
-${PP} .sw-end { height: 58px; width: 150px; }
-${PP} .sw-end__btn { font-size: 24px; }
-${PP} .sw-end__sub { font-size: 15px; }
+${PP} .sw-ctl__sub, ${PP} .sw-ctl__long, ${PP} .sw-ctl__lines { display: none; }
+/* Restart turn lives in the pause sheet in portrait: two icons and one gold button, no more. */
+${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] { display: none; }
+${PP} .sw-end { height: 54px; flex: 1 1 auto; min-width: 96px; width: auto; }
+${PP} .sw-end > .sw-end__btn, ${PP} .sw-end > .sw-abil__confirm { font-size: 20px; width: 100%; height: 100%;
+  min-height: 44px; flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 0; padding: 2px 4px;
+  overflow: hidden; }
+${PP} .sw-end__sub, ${PP} .sw-abil__confirm-sub { font-size: 13px; line-height: 1.1; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${PP} .sw-end__fc { display: none !important; }
+
+/* The help line, one slim bubble under the top bar: two short lines at most. */
+${PP} .sw-read, ${PP} .sw-read[data-help] { font-size: 14.5px; }
+${PP} .sw-read__line { line-height: 1.1; }
 
 /* Desktop and tablet: Undo and Restart side by side, Hint on its own row under them (as landscape). */
 .tc-overlay:not([data-form-factor^="phone"]) .sw-ctl { flex-wrap: wrap; row-gap: 6px; }
@@ -441,10 +441,14 @@ ${PP} .sw-end__sub { font-size: 15px; }
   ${PP} .sw-glass__heart { width: 18px; height: 18px; }
   ${PP} .sw-glass__row { gap: 4px; }
   ${PP} .sw-units { gap: 4px; }
-  ${PP} .sw-wcard { padding-left: 3px; }
-  ${PP} .sw-wcard__face { width: 36px; height: 36px; }
-  ${PP} .sw-wcard__name { font-size: 15px; }
-  ${PP} .sw-read, ${PP} .sw-read[data-help] { font-size: 15px; padding: 0 8px; }
+  ${PP} .sw-wcard { width: 50px; height: 50px; min-height: 50px; }
+  ${PP} .sw-wcard__face { width: 42px; height: 42px; }
+  ${PP} .tc-region[data-region="bottom"] { column-gap: 4px; }
+  ${PP} .sw-ctl { gap: 4px; }
+  ${PP} .sw-ctl .sw-hb { min-width: 44px; width: 44px; }
+  ${PP} .sw-read, ${PP} .sw-read[data-help] { font-size: 14px; padding: 0 8px; }
+  ${PP} .sw-end { min-width: 88px; }
+  ${PP} .sw-abil__cancel { width: 46px; }
 }
 
 /* ================= Phone landscape: same skin, the corners stay tight ================= */

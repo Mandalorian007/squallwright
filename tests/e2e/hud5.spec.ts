@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -103,7 +103,8 @@ for (const [width, height] of VIEWPORTS) {
       let cards = 0;
       for (const d of drowned) {
         await tapTile(page, d.x, d.y);
-        await expect(page.locator('.sw-abil__move')).toBeVisible();
+        // Her commands are up: Move in landscape, her ability card in the portrait dock (hud13).
+        await expect(page.locator('.sw-abil__move:visible, .sw-kit:visible').first()).toBeVisible();
         if (await page.locator('.sw-insp').isVisible()) cards++;
         expect(await coveredControls(page), `card over controls (${d.id})`).toEqual([]);
       }
@@ -167,7 +168,7 @@ for (const [width, height] of VIEWPORTS) {
       const name = (id: string) => id[0]!.toUpperCase() + id.slice(1);
       await page.getByRole('button', { name: new RegExp(`^${name(pick!.unit)},`) }).tap();
       await idle(page);
-      await page.getByRole('button', { name: new RegExp(`^${name(pick!.ability)}:`) }).tap();
+      await abilityButton(page, name(pick!.ability)).tap();
       await frames(page);
       expect(await selection(page)).toMatchObject({ unit: pick!.unit, ability: pick!.ability });
       await tapTile(page, pick!.x, pick!.y);

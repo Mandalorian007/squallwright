@@ -137,9 +137,14 @@ const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
  * integrate12: the cap rises to 60 px. The corner keep stays at 12 px, because a lit move tile on
  * a tip must stay tappable (edge-hint.spec). The steeper pitch and the banner band leaving the
  * board are what let the board grow.
+ *
+ * hud13 (wave 13): the dock gave the board ~130 px of height, but the width binds. The keep goes
+ * to -4: an empty side tip tile's centre may sit on the screen edge (half of it shows; the edge
+ * hint marks it when it holds something, D-031). Frame9's keep span still keeps every house,
+ * unit and mark whole, so a board with things on its tips stays as it was.
  */
 const PORTRAIT_TILE = 60;
-const PORTRAIT_CROP_KEEP = 12;
+const PORTRAIT_CROP_KEEP = -4;
 /**
  * Frame8: phone landscape keeps the island's whole cliff on screen (world units under the land,
  * down to the column bottoms in the sea, terrain.ts BASE_Y): with a sliver of it the island ran

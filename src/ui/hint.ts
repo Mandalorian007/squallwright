@@ -238,6 +238,11 @@ export function costWords(plan: Pick<HintPlan, 'cost'>): string {
  * nothing to show (not the player's turn). It never goes quiet while a house is threatened: a
  * step names the wright, the tile or target and what it saves; with no step it says why.
  */
+/** A touch screen (a coarse main pointer): the copy says "Tap". */
+function touchScreen(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+}
+
 export function describeHint(
   state: GameState,
   plan: HintPlan | null,
@@ -248,7 +253,9 @@ export function describeHint(
   confirm = true,
 ): HintFocus | null {
   if (state.battle?.phase !== 'player' || !plan) return null;
-  const go = confirm ? ' Tap Confirm.' : ' Click the marked tile.';
+  // hud13 (audit #13): a phone never reads "Click", even when its last pointer looked like a
+  // mouse (a touch's hover): a coarse pointer always taps.
+  const go = confirm ? ' Tap Confirm.' : ` ${touchScreen() ? 'Tap' : 'Click'} the marked tile.`;
   const a = plan.action;
   if (plan.kind !== 'step' || !a || (a.type !== 'move' && a.type !== 'ability')) {
     // hint9 (critic8 P0): never "Every house is safe. Tap End turn." over a hero the weather or

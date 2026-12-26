@@ -475,16 +475,19 @@ export class Playback {
         sy += (k - x) / 64;
         n++;
       }
+      // hud13 (audit #11): a turn that cost a heart never shouts SAVED! over it. Houses that
+      // did come through still get their small "safe" mark, quietly, with no sting.
+      const lost = this.struck.size > 0;
       let i = 0;
       for (const k of this.aimed) {
         if (this.struck.has(k)) continue;
         const x = k % 64;
         const y = (k - x) / 64;
-        if (n > 1) j.pop('heal', JUICE_WORDS.safe, x, y, 0.9, at + 0.12 + i * 0.1);
-        sting('sting.saved', at + i * 0.15, 2 ** (((i % 4) * 2) / 12));
+        if (n > 1 || lost) j.pop('heal', JUICE_WORDS.safe, x, y, 0.9, at + 0.12 + i * 0.1);
+        if (!lost) sting('sting.saved', at + i * 0.15, 2 ** (((i % 4) * 2) / 12));
         i++;
       }
-      if (n > 0) {
+      if (n > 0 && !lost) {
         const word = n === 1 ? JUICE_WORDS.saved : JUICE_WORDS.savedMany(n);
         j.pop('saved', word, sx / n, sy / n, 1.4, at);
       }

@@ -116,7 +116,10 @@ for (const [width, height] of VIEWPORTS) {
       for (const name of ['Wren', 'Osric', 'Hesper']) {
         await page.locator('.sw-wcard', { hasText: new RegExp(name, 'i') }).click();
         await inBounds(page, width, height, `${name} selected`);
-        const abilities = page.locator('.sw-abtn:visible');
+        // Landscape lists the abilities; the portrait dock's ability card is the button (hud13).
+        const abilities = page.locator(
+          '.sw-abtn:visible, .tc-region[data-region="cardLane"] > .sw-kit:visible',
+        );
         const n = await abilities.count();
         expect(n, name).toBeGreaterThan(0);
         for (let i = 0; i < n; i++) {

@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -120,7 +120,7 @@ for (const [width, height] of VIEWPORTS) {
         await page.getByRole('button', { name: /^Osric,/ }).tap();
         await idle(page);
       }
-      await page.getByRole('button', { name: /^Gust:/ }).tap();
+      await abilityButton(page, 'Gust').tap();
       await frames(page);
       const aiming = await commitRow(page);
       const g = GUST as { x: number; y: number };
@@ -144,8 +144,13 @@ for (const [width, height] of VIEWPORTS) {
         expect(waiting.cancel?.y, 'Cancel while a target waits').toBe(aiming.cancel?.y);
       }
       // taps2 (critic-casual #7): Confirm never takes Move's slot; Move stays put under the thumb.
-      expect(waiting.move, 'Move still shown while a target waits').toBeDefined();
-      expect(waiting.move?.y, 'Move holds its row').toBe(aiming.move?.y);
+      // The portrait dock has no Move button (hud13): Confirm takes End turn's place there.
+      if (width > height) {
+        expect(waiting.move, 'Move still shown while a target waits').toBeDefined();
+        expect(waiting.move?.y, 'Move holds its row').toBe(aiming.move?.y);
+      } else {
+        await expect(page.locator('.sw-end__btn')).toBeHidden();
+      }
       for (const row of [picked, aiming, waiting]) {
         for (const [k, b] of Object.entries(row)) {
           expect(b.h, `${k} height`).toBeGreaterThanOrEqual(44);

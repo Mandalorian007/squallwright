@@ -880,7 +880,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     confirmSub,
   );
   confirmBtn.hidden = true;
-  abilRow.append(confirmBtn);
+  // hud13: Confirm lives in End turn's slot (see `end`), so the screen has ONE gold button: End
+  // turn, or Confirm while a target waits. Never two side by side.
   // Move is a choice like the abilities, so "what can I do" is one list of labelled buttons.
   const moveText = h('span', { class: 'sw-abtn__text' });
   const moveBtn = h(
@@ -1054,7 +1055,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     endSub,
   );
   const endFc = h('div', { class: 'sw-end__fc', id: 'sw-end-fc' });
-  const end = h('div', { class: 'sw-hud sw-end' }, endFc, endBtn);
+  const end = h('div', { class: 'sw-hud sw-end' }, endFc, endBtn, confirmBtn);
   endBtn.addEventListener('pointerdown', pointer);
   endBtn.addEventListener('pointerenter', (e) => {
     if (e.pointerType === 'mouse' && playing()) raiseEndHover(true);
@@ -1316,6 +1317,30 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         );
       }
     }
+    // hud13: upright phones keep the dock to Undo, Hint and End turn; Restart turn waits here,
+    // one tap behind pause, where a rare big step back belongs.
+    let restart: HTMLElement | string = '';
+    if (portrait() && playing()) {
+      const btn = h(
+        'button',
+        {
+          class: 'sw-hb',
+          type: 'button',
+          'data-testid': 'pause-restart',
+          'aria-label': `${UNDO_WORDS.restart}: ${UNDO_WORDS.restartTip}`,
+          on: {
+            click: () => {
+              closePanel();
+              disarm();
+              emit({ kind: 'rewind' });
+            },
+          },
+        },
+        UNDO_WORDS.restart,
+      ) as HTMLButtonElement;
+      btn.disabled = rewindBtn.disabled;
+      restart = btn;
+    }
     const content = h(
       'div',
       { class: 'sw-panel' },
@@ -1359,6 +1384,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           },
           'Back to title',
         ),
+        restart,
         // clarity: the how-to cards open over the pause panel and close back to it.
         h(
           'button',
@@ -1605,6 +1631,17 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     if (names.length === 1) return `${names[0]} can still act`;
     if (names.length === 2) return `${names[0]}, ${names[1]} to act`;
     return names.length > 2 ? `All ${names.length} can still act` : '';
+  }
+  /** hud13: the dock's End turn is narrow upright: "Osric can act", "2 can act". */
+  function idleShort(): string {
+    const b = battle();
+    if (!b || !playing()) return '';
+    const left = b.units.filter((u) => u.side === 'wright' && canStill(u));
+    if (left.length === 1) {
+      const d = left[0]!.def;
+      return `${isWright(d) ? WRIGHT_NAME[d] : d} can act`;
+    }
+    return left.length > 1 ? `${left.length} can act` : '';
   }
 
   /**
@@ -2168,24 +2205,30 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     } else if (busy) {
       // Skip says what it skips (uxa11y #12): the enemy's turn, or the playback of your own move.
       const enemy = enemyPlay || (battle()?.phase !== undefined && battle()?.phase !== 'player');
+      // hud13: Skip is a quiet ghost button, never the gold one: the slot does not turn into
+      // a second loud call to action while the board plays.
       text(endWord, 'Skip');
       text(endSub, enemy ? 'Enemy turn' : '');
       attr(endBtn, 'aria-label', enemy ? 'Skip the enemy turn' : END_ARIA.skip);
-      attr(endBtn, 'class', 'sw-hb sw-end__btn');
+      attr(endBtn, 'class', 'sw-hb sw-hb--ghost sw-end__btn');
       flag(endBtn, 'idle', false);
       disable(endBtn, false);
     } else if (armed) {
       // One confirm, and it says what ending now would waste: wrights that can still act first
       // (the forecast line above the button already carries the houses).
+      // hud13: it stays End turn (gold, same place), asked as a question: "End turn?" with who
+      // would be wasted under it. Only a hero the turn would take turns it red (hint9).
       const idle = idleWrights();
-      text(endWord, 'Confirm');
+      text(endWord, 'End turn?');
       attr(endBtn, 'aria-label', END_ARIA.confirm);
       text(
         endSub,
         forecast?.alert
           ? forecast.alert
           : idle > 0
-            ? idleWho()
+            ? portrait()
+              ? idleShort()
+              : idleWho()
             : forecast
               ? endSubtitle(forecast)
               : 'Tap again',
@@ -2194,7 +2237,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       attr(
         endBtn,
         'class',
-        `sw-hb sw-end__btn ${forecast?.warn ? 'sw-hb--warn' : 'sw-hb--primary'}`,
+        `sw-hb sw-end__btn ${forecast?.alert ? 'sw-hb--warn' : 'sw-hb--primary'}`,
       );
       disable(endBtn, false);
     } else {
@@ -2226,6 +2269,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       disable(endBtn, !canEnd());
     }
     show(endSep, (endSub.textContent ?? '') !== '');
+    flag(endBtn, 'armed', armed && !busy && !ended);
+    // hud13: one gold button. While a target waits, Confirm takes End turn's place.
+    show(endBtn, confirmBtn.hidden === true);
     text(endFc, fcNow ? keepNumbers(fcNow.text) : '');
     flag(endFc, 'warn', !!fcNow?.warn);
     show(endFc, showFc && !ended && !(landscape() && fcInLine()));
@@ -2262,6 +2308,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function renderReadout(): void {
+    // hud13 (audit #5): one message at a time. While the banner is up the help line under it
+    // goes blank, so no two sets of words ever stack.
+    flag(readout, 'under', banner.hasAttribute('data-on'));
     let lead = '';
     let parts: Readout['parts'] = [];
     let isHelp = false;
@@ -2411,7 +2460,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       bs.transform = `translate(${Math.round(top.x + top.width / 2)}px, ${Math.round(top.y)}px) translateX(-50%)`;
       bs.height = `${Math.round(top.height)}px`;
       bs.maxWidth = `${Math.max(120, Math.round(top.width))}px`;
+      // hud13 (audit #5): upright, the banner covers the whole help line, never half of it
+      // with the words under it showing at the sides.
+      bs.width = ff === 'phone-portrait' ? `${Math.round(top.width)}px` : '';
     } else {
+      bs.width = '';
       const m = 6;
       flag(banner, 'band', false);
       bs.transform = `translate(${Math.round(r.x + r.width / 2)}px, ${Math.round(r.y + m)}px) translateX(-50%)`;
@@ -2772,6 +2825,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       if (strip) hideBanner();
       return 0;
     }
+    // hud13 (audit #5): fewer words. The board's red badges are the "Heads up": the strip keeps
+    // what it says (the Drowned move, more Drowned) and its beat keeps its length (pace7).
+    if (step.step === 'telegraph') return strip ? (STRIP_STEP_S.telegraph ?? 0) : 0;
     const words = stepBanner(step.step);
     const wait = STRIP_STEP_S[step.step];
     // Nothing to show for this step this turn: the strip keeps its words, no time spent.

@@ -12,7 +12,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -79,7 +79,7 @@ const unit = async (page: Page, id: string) => {
   return s.battle!.units.find((u) => u.id === id)!;
 };
 
-const ability = (page: Page, name: string) => page.locator('button.sw-abtn', { hasText: name });
+const ability = (page: Page, name: string) => abilityButton(page, name);
 const card = (page: Page, name: string) => page.locator('.sw-wcard', { hasText: name });
 const move = (page: Page) => page.locator('button.sw-abil__move');
 const confirm = (page: Page) => page.locator('button.sw-abil__confirm');
@@ -177,7 +177,7 @@ test.describe('the command flow, by touch (844×390)', () => {
 
     // End turn warns once that a wright can still act, then ends on the second tap.
     await tap(page, endTurn(page));
-    await expect(endTurn(page)).toContainText('Confirm');
+    await expect(endTurn(page)).toContainText('End turn?');
     await expect(endTurn(page)).toContainText(/can still act| to act/);
     expect((await history(page)).some((a) => a.type === 'endTurn')).toBe(false);
     await shot(page, 'input2/06-end-turn-warns');
@@ -391,27 +391,39 @@ for (const [w, h] of [
   test.describe(`the command flow, by touch, in portrait (${w}×${h})`, () => {
     test.use({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
 
-    /** The command row's buttons: on screen, thumb-sized, side by side without overlap. */
+    /**
+     * The dock (hud13): every shown button in the card lane and the bottom row is on screen,
+     * thumb-sized and clear of its neighbours, and exactly one gold button shows (End turn, or
+     * Confirm while a target waits).
+     */
     async function expectCommandRow(page: Page): Promise<void> {
       const boxes = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('.sw-abil button')]
-          .filter((b) => b.getClientRects().length > 0)
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            '.tc-region[data-region="cardLane"] button, .tc-region[data-region="bottom"] button',
+          ),
+        ]
+          .filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden')
           .map((b) => {
             const r = b.getBoundingClientRect();
             return { name: b.className, x: r.x, y: r.y, w: r.width, h: r.height };
-          })
-          .sort((a, b) => a.x - b.x),
+          }),
       );
-      expect(boxes.length).toBeGreaterThanOrEqual(3);
+      expect(boxes.length).toBeGreaterThanOrEqual(5);
       for (const [i, b] of boxes.entries()) {
         expect(Math.round(b.w), b.name).toBeGreaterThanOrEqual(44);
         expect(Math.round(b.h), b.name).toBeGreaterThanOrEqual(44);
         expect(b.x, b.name).toBeGreaterThanOrEqual(0);
-        expect(b.x + b.w, b.name).toBeLessThanOrEqual(w);
-        expect(b.y + b.h, b.name).toBeLessThanOrEqual(h);
-        const next = boxes[i + 1];
-        if (next) expect(b.x + b.w, `${b.name} overlaps ${next.name}`).toBeLessThanOrEqual(next.x);
+        expect(b.x + b.w, b.name).toBeLessThanOrEqual(w + 0.5);
+        expect(b.y + b.h, b.name).toBeLessThanOrEqual(h + 0.5);
+        for (const o of boxes.slice(i + 1)) {
+          const apart =
+            b.x + b.w <= o.x + 0.5 || o.x + o.w <= b.x + 0.5 || b.y + b.h <= o.y + 0.5 || o.y + o.h <= b.y + 0.5;
+          expect(apart, `${b.name} overlaps ${o.name}`).toBe(true);
+        }
       }
+      const gold = boxes.filter((b) => /sw-end__btn|sw-abil__confirm/.test(b.name));
+      expect(gold.length, 'one gold button: End turn or Confirm').toBe(1);
     }
 
     test('select, move, aim, commit and end the turn', async ({ page }) => {
@@ -424,12 +436,12 @@ for (const [w, h] of [
       await expectThumbSized(endTurn(page));
       await shot(page, `input3/${w}x${h}-01-idle`);
 
-      // Select: Move, both abilities and Cancel are one row of labelled buttons.
+      // Select: his ability card comes up over the dock with its cancel (hud13: no Move button;
+      // a lit tile is the move, and the card is the ability).
       await tapTile(page, 3, 2);
       expect((await selection(page)).unit).toBe('osric');
       await expect(helpLine(page)).toContainText('to move, or');
-      await expect(move(page)).toBeVisible();
-      await expect(move(page)).toHaveAttribute('aria-pressed', 'true');
+      await expect(move(page)).toBeHidden();
       await expect(ability(page, 'Gust')).toBeVisible();
       await expect(cancel(page)).toBeVisible();
       await expect(card(page, 'Wren')).not.toHaveAttribute('data-next', '');
@@ -477,20 +489,18 @@ for (const [w, h] of [
       // Ability: pick Wren from her card, aim, preview, commit.
       await tap(page, card(page, 'Wren'));
       await tap(page, ability(page, 'Bolt'));
-      await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');
+      expect((await selection(page)).ability).toBe('bolt');
       await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');
       await expectCommandRow(page);
-      const moveAt = await move(page).boundingBox();
+      const endAt = await endTurn(page).boundingBox();
       await tapTile(page, 2, 3);
       expect((await selection(page)).armed).toMatchObject({ type: 'ability', ability: 'bolt' });
       await expect(confirm(page)).toHaveAttribute('aria-label', /^Confirm Bolt\. You can undo it/);
-      // Confirm never takes Move's slot (critic-casual #7): Move holds its place.
-      await expect(move(page)).toBeVisible();
-      expect(await move(page).boundingBox()).toEqual(moveAt);
+      // hud13: one gold button. Confirm stands in End turn's place while the target waits, and
+      // End turn is gone till it is fired or put away (never two gold buttons side by side).
+      await expect(endTurn(page)).toBeHidden();
       const confirmAt = await confirm(page).boundingBox();
-      expect(confirmAt!.x, 'Confirm is not where Move is').toBeGreaterThanOrEqual(
-        moveAt!.x + moveAt!.width,
-      );
+      expect(Math.abs(confirmAt!.x + confirmAt!.width - (endAt!.x + endAt!.width))).toBeLessThan(2);
       await expectCommandRow(page);
       await shot(page, `input3/${w}x${h}-05-target-waiting`);
       await tap(page, confirm(page));
@@ -505,7 +515,7 @@ for (const [w, h] of [
       await shot(page, `input3/${w}x${h}-06-next-wright`);
 
       await tap(page, endTurn(page));
-      await expect(endTurn(page)).toContainText('Confirm');
+      await expect(endTurn(page)).toContainText('End turn?');
       await tap(page, endTurn(page));
       await idle(page);
       expect((await history(page)).at(-1)).toMatchObject({ type: 'endTurn' });
@@ -537,13 +547,21 @@ for (const [w, h] of [
       await expect(bolt).toBeVisible();
       await shot(page, `${shots}-1-picked`);
 
-      // 2. Arm: the button stays pressed and becomes the panel.
+      // 2. Arm: the button stays pressed and becomes the panel. Upright, the dock has no
+      // ability buttons (hud13): the ability card is the button, and it stays up while she aims.
+      const upright = h > w;
       await tap(page, bolt);
-      await expect(bolt).toHaveAttribute('aria-pressed', 'true');
-      await expect(bolt).toHaveAttribute('data-aiming', '');
-      await expect(bolt).toContainText('Hits 3 · range 1–4');
-      await expect(bolt).toContainText('Zap in a straight line');
-      await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
+      if (upright) {
+        expect(await selection(page)).toMatchObject({ unit: 'wren', ability: 'bolt' });
+        await expect(bolt).toContainText('Zaps a tile 1–4 away');
+        await expect(cancel(page)).toBeVisible();
+      } else {
+        await expect(bolt).toHaveAttribute('aria-pressed', 'true');
+        await expect(bolt).toHaveAttribute('data-aiming', '');
+        await expect(bolt).toContainText('Hits 3 · range 1–4');
+        await expect(bolt).toContainText('Zap in a straight line');
+        await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
+      }
       await expect(card(page, 'Wren')).toHaveAttribute('aria-pressed', 'true');
       await expect(helpLine(page)).toContainText('Bolt zaps in a straight line');
       await shot(page, `${shots}-2-armed`);
@@ -552,13 +570,20 @@ for (const [w, h] of [
       await tapTile(page, 5, 5);
       await expect(helpLine(page)).toContainText('Out of line: Bolt goes in straight lines');
       await expect(helpLine(page)).toHaveAttribute('data-nudge', '');
-      await expect(bolt).toHaveAttribute('data-aiming', '');
+      if (upright) expect((await selection(page)).ability).toBe('bolt');
+      else await expect(bolt).toHaveAttribute('data-aiming', '');
 
-      // 3. Target: the panel names who is hit, Confirm is the one filled button.
+      // 3. Target: the panel names who is hit, Confirm is the one filled button (upright, the
+      // board's preview names it, and Confirm takes End turn's place: one gold button, hud13).
       await tapTile(page, 2, 3);
-      await expect(bolt).toHaveAttribute('data-pending', '');
-      await expect(bolt).toHaveAttribute('aria-pressed', 'true');
-      await expect(bolt.locator('.sw-abtn__text')).toContainText(/Kills the \w+/);
+      if (upright) {
+        expect((await selection(page)).armed).not.toBeNull();
+        await expect(endTurn(page)).toBeHidden();
+      } else {
+        await expect(bolt).toHaveAttribute('data-pending', '');
+        await expect(bolt).toHaveAttribute('aria-pressed', 'true');
+        await expect(bolt.locator('.sw-abtn__text')).toContainText(/Kills the \w+/);
+      }
       await expect(confirm(page)).toBeVisible();
       await expect(confirm(page)).toHaveClass(/sw-hb--primary/);
       await expectThumbSized(confirm(page));
@@ -586,12 +611,15 @@ for (const [w, h] of [
       await tapTile(page, 4, 1);
       await idle(page);
       expect(await unit(page, 'osric')).toMatchObject({ x: 4, y: 1, moved: true });
-      await expect(move(page)).toBeDisabled();
-      const box = await move(page).boundingBox();
-      await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
-      await frames(page);
-      await expect(helpLine(page)).toContainText('Osric has moved');
-      await expect(helpLine(page)).toHaveAttribute('data-nudge', '');
+      // Upright, the dock has no Move button (hud13: a move is the board's own tap).
+      if (w > h) {
+        await expect(move(page)).toBeDisabled();
+        const box = await move(page).boundingBox();
+        await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+        await frames(page);
+        await expect(helpLine(page)).toContainText('Osric has moved');
+        await expect(helpLine(page)).toHaveAttribute('data-nudge', '');
+      }
       const gust = ability(page, 'Gust');
       await expect(gust).toBeVisible();
       if (await gust.isDisabled()) {

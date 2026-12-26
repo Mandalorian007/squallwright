@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 /** The parts of scenes/battle.ts `BattleProbe` the specs use (that module pulls in Vite types). */
 interface Probe {
@@ -79,7 +79,7 @@ async function tapTile(page: Page, x: number, y: number): Promise<void> {
 
 /** The HUD's buttons (src/ui) by what they say. */
 const HUD = {
-  'ability-bolt': (page: Page) => page.locator('button.sw-abtn', { hasText: 'Bolt' }),
+  'ability-bolt': (page: Page) => abilityButton(page, 'Bolt'),
   'end-turn': (page: Page) => page.locator('button.sw-end__btn'),
   undo: (page: Page) => page.getByRole('button', { name: 'Undo move' }),
   pause: (page: Page) => page.getByRole('button', { name: 'Pause' }),

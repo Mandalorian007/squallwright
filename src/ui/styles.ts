@@ -400,6 +400,11 @@ ${PHONE} .sw-banner__note { font-size: 11px; }
 .sw-banner[data-band] { display: flex; align-items: center; justify-content: center; gap: 10px;
   padding: 0 14px; overflow: hidden; }
 .sw-banner[data-band] .sw-banner__title { font-size: 26px; flex: none; }
+/* hud13: the help line under a banner is hidden (one message at a time); the banner leaves at
+   once, so its fading words never sit over the line coming back. */
+.sw-read[data-under] { visibility: hidden; }
+.sw-banner[data-band]:not([data-on]) { transition: none; }
+${PP} .sw-banner[data-band] { border-radius: 16px; }
 .sw-banner[data-band] .sw-banner__note { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 ${PL} .sw-banner[data-band] { gap: 8px; padding: 0 10px; }
 ${PL} .sw-banner[data-band] .sw-banner__title { font-size: 20px; }
@@ -535,6 +540,10 @@ ${PL} .sw-alm[data-none] .sw-glyph { display: none; }
 ${PL} .sw-abtn__stat { white-space: normal; }
 ${PL} .sw-end { height: 100%; justify-content: flex-end; }
 ${PL} .sw-end__btn { min-height: 50px; flex: none; }
+/* hud13: Confirm stands in End turn's place (one gold button), the same size. */
+${PL} .sw-end > .sw-abil__confirm { min-height: 50px; flex: none; width: 100%; flex-direction: column; gap: 0; }
+.tc-overlay:not([data-form-factor^="phone"]) .sw-end > .sw-abil__confirm { width: 100%; min-height: 56px;
+  flex: none; flex-direction: column; gap: 0; font-size: 22px; }
 /* The narrowest landscape phones (667 px: 100 px columns): End turn and Confirm on one line. */
 @media (max-width: 720px) {
   ${PL} .sw-end__btn { font-size: 17px; letter-spacing: 0; }

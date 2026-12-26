@@ -20,7 +20,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -221,7 +221,7 @@ for (const vp of VIEWPORTS) {
       expect(sel.bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-selected`);
 
-      await page.locator('button.sw-abtn', { hasText: 'Bolt' }).tap();
+      await abilityButton(page, 'Bolt').tap();
       await frames(page);
       await still(page);
       const targets = await page.evaluate(() =>
@@ -323,7 +323,7 @@ for (const vp of VIEWPORTS) {
       expect((await measure(page, null, 0.3)).bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-8x8-selected`);
 
-      await page.locator('button.sw-abtn', { hasText: 'Bolt' }).tap();
+      await abilityButton(page, 'Bolt').tap();
       await settle();
       same(await frame());
       expect((await measure(page, null, 0.3)).bad).toEqual([]);

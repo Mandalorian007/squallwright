@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -111,7 +111,7 @@ for (const vp of VIEWPORTS) {
       const s = await page.evaluate(() => (window as unknown as Win).__sw.battle!.state());
       const wren = s.battle!.units.find((u) => u.def === 'wren')!;
       await tapTile(page, wren.x, wren.y);
-      await page.locator('button.sw-abtn', { hasText: 'Bolt' }).tap();
+      await abilityButton(page, 'Bolt').tap();
       await frames(page);
       await shot(page, `units4/${vp.name}-bolt-armed`);
       const targets = await page.evaluate(() => {

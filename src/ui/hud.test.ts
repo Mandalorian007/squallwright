@@ -156,7 +156,7 @@ describe('HUD', () => {
     expect(end?.getAttribute('aria-label')).toBeNull();
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
-    expect(end?.textContent).toContain('Confirm');
+    expect(end?.textContent).toContain('End turn?');
     expect(end?.getAttribute('aria-label')).toBe('Confirm end turn');
     hud.setBusy(true);
     expect(end?.getAttribute('aria-label')).toBe('Skip the playback');
@@ -228,7 +228,7 @@ describe('HUD', () => {
     expect(end?.className).not.toContain('sw-hb--primary');
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
-    expect(end?.textContent).toMatch(/Confirm/);
+    expect(end?.textContent).toMatch(/End turn\?/);
     expect(end?.textContent).toMatch(/All 3 can still act/);
     const b = state.battle;
     if (!b) throw new Error('no battle');
@@ -941,13 +941,13 @@ describe('nothing to do says why (rime1)', () => {
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
     expect(intents.map((i) => i.kind)).toContain('endTurn');
-    expect(end?.textContent).not.toMatch(/Confirm/);
+    expect(end?.textContent).not.toMatch(/End turn\?/);
     intents.length = 0;
     hud.setActive?.(['osric']);
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
     expect(intents.map((i) => i.kind)).not.toContain('endTurn');
-    expect(end?.textContent).toMatch(/Confirm/);
+    expect(end?.textContent).toMatch(/End turn\?/);
   });
 
   it('clickWord: the last press decides, and a device with no mouse always reads Tap', () => {
