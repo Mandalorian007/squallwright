@@ -224,11 +224,15 @@
     ]
   },
   "tutorial": {
-    "selectWright": "Tap a hero to pick them.",
-    "move": "Tap a lit tile to move; Undo takes back anything.",
-    "ability": "Tap an ability, then a target, then tap again to do it.",
-    "intents": "Red badges show where the Drowned will strike, so guard the houses.",
-    "endTurn": "Tap End turn when you're done, or Hint if you're stuck."
+    "intents": "Red badges show where the Drowned bite next, so guard the houses.",
+    "selectWright": "Tap Wren, your lightning hero.",
+    "move": "Tap a lit tile to move {hero}; Undo takes it back.",
+    "ability": "Now tap {ability}, then a target, then tap it again.",
+    "endTurn": "Tap End turn when you're done, or Hint if you're stuck.",
+    "throwPick": "Tap Osric to throw a Drowned with Gust.",
+    "throwAim": "Tap Gust, then a Drowned in line to hurl it into something.",
+    "lancePick": "Tap Hesper to freeze a whole line with Rime.",
+    "lanceAim": "Tap Rime, then a Drowned: it shatters and the ones behind freeze."
   },
   "howto": {
     "title": "How to play",

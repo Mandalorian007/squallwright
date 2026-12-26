@@ -73,7 +73,15 @@ import { celebrate, rainOut, ribbon } from '../render/floaters';
 import { GROUNDED_REACH } from '../rules/abilities';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
-import type { AbilityId, Action, GameEvent, GameState, Preview, WeatherKind } from '../rules/types';
+import type {
+  AbilityId,
+  Action,
+  GameEvent,
+  GameState,
+  Preview,
+  WeatherKind,
+  WrightId,
+} from '../rules/types';
 import {
   ABILITY_NAME,
   abilityNeed,
@@ -84,6 +92,7 @@ import {
   unitShort,
   WRIGHT_NAME,
 } from '../ui';
+import { type Barks, createBarks } from '../ui/barks';
 import { bindHintButton, DOOM_UNDO, describeHint, doomWords } from '../ui/hint';
 import { createIntros, type Intros } from '../ui/intro-card';
 import { outcomeChips } from '../ui/outcome';
@@ -201,6 +210,8 @@ export interface BattleProbe {
   mismatches(): string[];
   zoom(): number;
   speed(): number;
+  /** story13: the bark showing now, or null. */
+  bark(): string | null;
 }
 
 export interface BattleScene extends Scene<unknown, Frame, Camera> {
@@ -356,6 +367,10 @@ const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
   ability: 'ability',
   intents: 'intents',
   endTurn: 'endTurn',
+  throwPick: 'throwPick',
+  throwAim: 'throwAim',
+  lancePick: 'lancePick',
+  lanceAim: 'lanceAim',
 };
 
 /** A touch screen is present: the help lines say "tap" even before the first touch. */
@@ -468,6 +483,9 @@ export function createBattleScene(
   const offs: (() => void)[] = [];
 
   let sel: Selection = NO_SELECTION;
+  /** story13: the heroes' one-liners, and what the last dispatch was played from. */
+  let barks: Barks | null = null;
+  let barkFrom: { action: Action; before: GameState } | null = null;
   let rewindArmed = false;
   /** D-032 help: the Hint's outline is up (cleared by the next action or selection change). */
   let hintOn = false;
@@ -902,6 +920,7 @@ export function createBattleScene(
     render.select(null);
     const events = controller.dispatch(ok);
     const after = controller.state;
+    barkFrom = { action: ok, before };
     if (import.meta.env.DEV) {
       const bad = eventMismatches(before, events, after);
       if (bad.length) {
@@ -926,6 +945,23 @@ export function createBattleScene(
     return events;
   }
 
+  /** story13: a hero may say one short line about what just played (src/ui/barks.ts). */
+  function hearBark(s: GameState) {
+    const from = barkFrom;
+    barkFrom = null;
+    if (!barks || !from) return;
+    const units = [...(from.before.battle?.units ?? []), ...(s.battle?.units ?? [])];
+    const now = s.battle?.units ?? [];
+    const alive = now.filter((u) => u.side === 'wright' && u.hp > 0).map((u) => u.def as WrightId);
+    barks.hear({
+      action: from.action,
+      events: settledEvents,
+      unitOf: (id) => units.find((u) => u.id === id),
+      alive,
+      hpOf: (w) => now.find((u) => u.def === w)?.hp ?? 0,
+    });
+  }
+
   function onSettled(s: GameState) {
     fastPlayback = false;
     held.clear();
@@ -934,6 +970,7 @@ export function createBattleScene(
     // The tutorial hears the dispatch's events now they have played (applySelection steps it).
     settledEvents = lastEvents;
     lastEvents = [];
+    hearBark(s);
     sel = settle(
       legal(),
       sel.unit && unitById(s, sel.unit) ? { ...sel, armed: null } : NO_SELECTION,
@@ -1009,7 +1046,17 @@ export function createBattleScene(
       cue &&
       HANDS_ON.has(cue.id) &&
       (s.battle?.turn ?? 0) < 3;
-    intros.hold(handsOn ? (kind) => !kind.startsWith('weather:') : null);
+    // onboard13 (audit #9, research "start gameplay at launch"): the first battle opens with no
+    // card at all. Its Drowned are taught by the red-badge line (taughtHere at the start) and its
+    // weather by the board's own "Now: Rain" ribbon; the weather's card waits for a later battle,
+    // when the heroes it names have been met.
+    intros.hold(
+      taught
+        ? (kind) => kind.startsWith('weather:') || !!handsOn
+        : handsOn
+          ? (kind) => !kind.startsWith('weather:')
+          : null,
+    );
     // intro10 (critic9 P1): a new turn's card opens the moment the Drowned turn settles, before
     // the hero bar takes a tap. It used to wait 0.6 s for the "Your turn" sweep, which the beat9
     // stage can queue behind a callout, so the card came ~1.9 s after the ribbon with the bar
@@ -1590,6 +1637,7 @@ export function createBattleScene(
   // ---- the probe -------------------------------------------------------------------------------
 
   const probe: BattleProbe = {
+    bark: () => barks?.showing ?? null,
     state: () => controller.state,
     legal: () => controller.legal(),
     dispatch(action) {
@@ -1750,12 +1798,26 @@ export function createBattleScene(
       weatherRibbonIn = 0;
       weatherRibbonKind = null;
       if (!opts.bot && !situation) {
+        const bk = createBarks({ doc, host: ctx.ui.layers.panels });
+        barks = bk;
+        offs.push(() => {
+          bk.dispose();
+          if (barks === bk) barks = null;
+        });
         const it = createIntros({ doc, host: ctx.ui.layers.panels });
         intros = it;
         offs.push(() => {
           it.dispose();
           if (intros === it) intros = null;
         });
+        // onboard13: the first battle's Drowned are taught on the board (the red-badge line points
+        // at one), so their cards are spent here, never shown a battle late.
+        if (taught) {
+          const defs = (startState.battle?.units ?? [])
+            .filter((u) => u.side === 'drowned' && u.hp > 0)
+            .map((u) => u.def);
+          it.taughtHere([...new Set(defs)]);
+        }
         // intro9 (critic8 P1: on Continue the card came 1-4 s after the board, as the player
         // tapped): a battle's cards open now, before the board's first frame takes a tap.
         // intro10: later turns' cards open on the Drowned turn's settle the same way.

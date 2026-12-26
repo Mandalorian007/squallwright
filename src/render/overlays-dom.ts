@@ -41,6 +41,11 @@ export interface BoardBadge {
   /** Threat: the small diamond (polish5: a hit on an empty tile, read but not shouted). */
   mini?: boolean;
   /**
+   * Threat on a house (board13, audit #12): a house badge with the hearts the hits cost, never
+   * the damage diamond a unit wears, so "2" can't be read as damage or as hearts by mistake.
+   */
+  house?: boolean;
+  /**
    * Threat: the attack aimed here won't land if the turn ends now (critic5 #2): the weather
    * freezes its Drowned first (a snowflake), or sinks or kills it first (a cross). A muted ice
    * diamond, never the red one, so the board agrees with End turn's "Houses safe".
@@ -85,6 +90,12 @@ const CSS = `
 .sw-bdg--mini span { font-size: 11px; }
 .sw-bdg--threat.sw-bdg--stopped::before { background: #cfe8f2; border-color: #22404f; box-shadow: 0 2px 0 #22404f; }
 .sw-bdg--stopped span { color: #1d4d66; font-size: 13px; text-shadow: none; }
+.sw-bdg--threat.sw-bdg--house { width: auto; min-width: 26px; height: 24px; padding: 0 5px; gap: 2px;
+  background: #e0442a; border: 2.5px solid #1a0d14; border-radius: 7px; box-shadow: 0 2px 0 #1a0d14; box-sizing: border-box; }
+.sw-bdg--house::before { display: none; }
+.sw-bdg--house i { width: 15px; height: 14px; background: #fff;
+  clip-path: polygon(50% 0, 100% 45%, 86% 45%, 86% 100%, 14% 100%, 14% 45%, 0 45%); }
+.sw-bdg--house span { font-size: 12px; }
 .sw-bdg--threat.sw-bdg--pill { width: auto; height: 22px; padding: 0 8px 0 6px; }
 .sw-bdg--pill::before { inset: 0; transform: none; border-radius: 11px; }
 .sw-bdg--pill span { font-size: 12px; font-weight: 900; letter-spacing: 0.02em; }
@@ -172,7 +183,7 @@ export class BoardBadges {
       const box = this.box;
       for (const b of items) {
         const el = this.el(n);
-        const key = `${b.kind}|${b.n ?? ''}|${b.text ?? ''}|${b.mini ? 1 : 0}|${b.stopped ?? ''}`;
+        const key = `${b.kind}|${b.n ?? ''}|${b.text ?? ''}|${b.mini ? 1 : 0}|${b.stopped ?? ''}|${b.house ? 1 : 0}`;
         // A floor label shows or hides itself (it may step aside for a unit), never both a frame.
         if (el.hidden && b.kind !== 'spawn') el.hidden = false;
         if (this.shown[n] !== key) {
@@ -198,7 +209,18 @@ export class BoardBadges {
         );
         let x = p.px - w / 2;
         let y = b.below ? p.py : p.py - h / 2;
-        if (b.kind !== 'threat' && b.kind !== 'done' && !b.pin && lw > 0 && lh > 0) {
+        const chip = (b.kind !== 'threat' || !!b.text) && b.kind !== 'done';
+        if (chip && b.pin && lw > 0 && lh > 0) {
+          // board13 (audit #2): a pinned chip keeps its anchor, but never covers a threat badge
+          // placed before it: it drops just under the one it meets.
+          for (let tries = 0; tries < 4; tries++) {
+            const hit = this.overlap(box, n, x, y, w, h);
+            if (hit < 0) break;
+            y = box[hit * 4 + 1]! + box[hit * 4 + 3]! + GAP;
+          }
+          x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
+          y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
+        } else if (chip && lw > 0 && lh > 0) {
           // Polish5 (critic4 #4): a chip never covers a unit or another badge. Try spots
           // round its anchor, nearest first (down, up, then aside), and take the first clear
           // one; if none is, the old rule: step clear of the badges, down first, then up.
@@ -381,6 +403,7 @@ export class BoardBadges {
 
   private fill(el: HTMLDivElement, b: BoardBadge): void {
     el.replaceChildren();
+    delete el.dataset.house;
     if (b.kind === 'threat' && b.stopped) {
       // hurl12 (critic11 P2: the flake sat on "skips"): with words it is a pill, not a diamond.
       el.className = b.text
@@ -396,8 +419,24 @@ export class BoardBadges {
         'aria-label',
         b.stopped === 'frozen'
           ? 'Attack stopped: frozen before it strikes'
-          : 'Attack stopped: the weather gets it first',
+          : 'Attack stopped: its Drowned is gone before it strikes',
       );
+      return;
+    }
+    if (b.kind === 'threat' && b.house) {
+      // board13: a red house shape; one hit shows the house alone, more add "×N" (hearts).
+      el.className = 'sw-bdg sw-bdg--threat sw-bdg--house';
+      el.dataset.badge = 'threat';
+      el.dataset.house = '1';
+      const i = el.ownerDocument.createElement('i');
+      el.append(i);
+      const n = b.n ?? 0;
+      if (n > 1) {
+        const s = el.ownerDocument.createElement('span');
+        s.textContent = `\u00d7${n}`;
+        el.append(s);
+      }
+      el.setAttribute('aria-label', n > 1 ? `House hit ${n} times` : 'House will be hit');
       return;
     }
     if (b.kind === 'threat') {

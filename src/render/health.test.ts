@@ -169,10 +169,10 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     return u;
   };
 
-  it("says the loss, a kill, and a picked wright's name", () => {
+  it('says the loss and a kill; never a name (board13)', () => {
     expect(plateTag('drowned', 'd1', 2, false, false)).toEqual({ name: null, loss: '-2' });
     expect(plateTag('drowned', 'd1', 2, true, false)).toEqual({ name: null, loss: 'kill' });
-    expect(plateTag('wright', 'osric', 0, false, true)).toEqual({ name: 'Osric', loss: null });
+    expect(plateTag('wright', 'osric', 0, false, true)).toEqual({ name: null, loss: null });
     // A Drowned is never "picked" by name; nothing lost, nothing said.
     expect(plateTag('drowned', 'd1', 0, false, true)).toEqual({ name: null, loss: null });
   });
@@ -180,7 +180,7 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
   it('says one thing at most: a threat diamond wins, then the loss, then the name', () => {
     expect(plateTag('wright', 'osric', 1, false, true, true)).toEqual({ name: null, loss: null });
     expect(plateTag('wright', 'osric', 1, false, true)).toEqual({ name: null, loss: '-1' });
-    expect(plateTag('wright', 'osric', 0, false, true)).toEqual({ name: 'Osric', loss: null });
+    expect(plateTag('wright', 'osric', 0, false, true)).toEqual({ name: null, loss: null });
   });
 
   it('puts "-N" and the skull inside the plate of the unit that loses them, never another', () => {
@@ -224,39 +224,16 @@ describe("plate tags (readable1: the loss and the name ride on the target's own 
     expect(tag('d2').hidden).toBe(true);
   });
 
-  it("names the picked wright on her own plate, in her card's colour", () => {
+  it("never names the picked wright on her plate (board13: the hero bar names her); keeps her card's colour", () => {
     const { h } = layer();
     const units = [wright('wren'), wright('osric'), wright('hesper')];
     h.picked = 'osric';
     h.frame(units, RECT, false);
     const plate = (id: string) => h.host.querySelector<HTMLElement>(`.sw-hp[data-unit="${id}"]`)!;
     const name = (id: string) => plate(id).querySelector<HTMLElement>('.sw-hp__name')!;
-    expect(name('osric').hidden).toBe(false);
-    expect(name('osric').dataset.t).toBe('Osric');
-    expect(name('wren').hidden).toBe(true);
-    expect(name('hesper').hidden).toBe(true);
-    for (const id of ['wren', 'osric', 'hesper'] as const)
+    for (const id of ['wren', 'osric', 'hesper'] as const) {
+      expect(name(id).hidden).toBe(true);
       expect(plate(id).style.getPropertyValue('--sw-w')).toBe(PALETTE[id]);
-    h.picked = 'hesper';
-    h.frame(units, RECT, false);
-    expect(name('osric').hidden).toBe(true);
-    expect(name('hesper').dataset.t).toBe('Hesper');
-  });
-
-  it("drops a picked wright's name when a neighbour's threat diamond sits over it", () => {
-    const { h } = layer({ px: 100, py: 80 });
-    const units = [wright('osric')];
-    h.picked = 'osric';
-    const name = () => h.host.querySelector<HTMLElement>('.sw-hp[data-unit="osric"] .sw-hp__name')!;
-    h.frame(units, RECT, false);
-    expect(name().hidden).toBe(false);
-    // A diamond centred just over the tag (the tag sits on the anchor, a few px above the head).
-    h.diamonds = [110, 66];
-    h.frame(units, RECT, false);
-    expect(name().hidden).toBe(true);
-    // One well clear leaves the name.
-    h.diamonds = [300, 66];
-    h.frame(units, RECT, false);
-    expect(name().hidden).toBe(false);
+    }
   });
 });

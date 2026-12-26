@@ -102,7 +102,18 @@ export type LostReason = Extract<BattleResult, { outcome: 'lost' }>['reason'];
  * The tutorial's cue ids, one line of help each (D-014: one line on screen at a time). D-032: five
  * cues teach the casual rules. Each maps onto the tutorial's own cue id (`selectWright` is `select`).
  */
-export const TUTORIAL_IDS = ['selectWright', 'move', 'ability', 'intents', 'endTurn'] as const;
+export const TUTORIAL_IDS = [
+  'selectWright',
+  'move',
+  'ability',
+  'intents',
+  'endTurn',
+  // onboard13: lessons 2 and 3 (Osric's throw, Hesper's lance).
+  'throwPick',
+  'throwAim',
+  'lancePick',
+  'lanceAim',
+] as const;
 export type TutorialId = (typeof TUTORIAL_IDS)[number];
 
 /** The "How to play" cards (clarity): reachable from the title and the pause panel. */

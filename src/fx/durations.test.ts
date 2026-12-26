@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAST_LEAD } from '../audio/cues';
 import type { AlmanacCard, GameEvent } from '../rules/types';
-import { fxDuration, groupDuration, HOUSE_BEAT, WINDUP } from './durations';
+import { ATTACK_BEAT, fxDuration, groupDuration, HOUSE_BEAT, WINDUP } from './durations';
 
 const card = (kind: AlmanacCard['kind']): AlmanacCard => ({
   kind,
@@ -25,7 +25,7 @@ describe('fxDuration', () => {
     expect(fxDuration({ type: 'weather', card: card('squall') })).toBe(0.25);
   });
 
-  it('only waits for attacks fx draws', () => {
+  it('gives every Drowned attack a readable beat (onboard13)', () => {
     const lob: GameEvent = {
       type: 'attack',
       unit: 'd1',
@@ -38,8 +38,9 @@ describe('fxDuration', () => {
       intent: { kind: 'melee', dx: 1, dy: 0, damage: 1 },
       tiles: [],
     };
-    expect(fxDuration(lob)).toBe(0.35);
-    expect(fxDuration(melee)).toBe(0);
+    expect(fxDuration(lob)).toBe(ATTACK_BEAT);
+    expect(fxDuration(melee)).toBe(ATTACK_BEAT);
+    expect(ATTACK_BEAT).toBeGreaterThan(HOUSE_BEAT);
   });
 
   it('takes the longest event of a group', () => {

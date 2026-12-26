@@ -139,17 +139,20 @@ function playOut(h: H, seed = 'tut-bot') {
   }
 }
 
-describe('tutorial on Millrace (D-032: five cues)', () => {
-  it('teaches the five cues in order, one line at a time', () => {
+describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)', () => {
+  it('teaches the cues in order, one line at a time', () => {
     const h = harness(createTutorial());
     playTurnOne(h, { readNotes: true });
-    expect(h.shown).toEqual(['select', 'move', 'ability', 'intents', 'endTurn']);
+    // onboard13 (audit #15): the red badges are read before the first action. Picking Hesper
+    // first counts as having learned to pick a hero, so "Tap Wren" never needs to show.
+    expect(h.shown).toEqual(['intents', 'move', 'ability', 'endTurn']);
     expect(h.state.battle?.turn).toBe(2);
   });
 
   it('says each line in a few warm words, naming Hint and Undo once', () => {
     const lines = Object.values(CUE_TEXT);
-    expect(lines).toHaveLength(5);
+    // Battle 1's five, then Osric's throw (battle 2) and Hesper's lance (battle 3), two each.
+    expect(lines).toHaveLength(9);
     for (const l of lines) {
       expect(l.split(/\s+/).length).toBeLessThanOrEqual(12);
       expect(l.length).toBeLessThanOrEqual(75);
@@ -161,7 +164,16 @@ describe('tutorial on Millrace (D-032: five cues)', () => {
 
   it('points at the right things', () => {
     const h = harness(createTutorial());
-    expect(begin(h)).toMatchObject({ id: 'select', dismiss: 'onAction' });
+    // The red-badge line comes first and points at one real threat, its tiles only.
+    const first = begin(h);
+    expect(first).toMatchObject({ id: 'intents', dismiss: 'onTap' });
+    expect(first?.highlight?.tiles?.length).toBeGreaterThan(0);
+    expect(h.tap()).toMatchObject({
+      id: 'select',
+      dismiss: 'onAction',
+      highlight: { unit: 'wren' },
+    });
+    expect(h.tap()?.id).toBe('select');
     expect(h.select('wren')).toMatchObject({ id: 'move', highlight: { unit: 'wren' } });
     h.dispatch({ type: 'move', unit: 'wren', x: 1, y: 4 });
     // The battle scene's settle() selects Bolt for a moved Wren: the line asks for a target and
@@ -172,8 +184,13 @@ describe('tutorial on Millrace (D-032: five cues)', () => {
     });
     expect(h.aim(1, 2)?.id).toBe('ability');
     const intents = h.dispatch({ type: 'ability', unit: 'wren', ability: 'bolt', x: 1, y: 2 });
-    expect(intents?.id).toBe('intents');
-    expect(intents?.highlight?.tiles?.length).toBeGreaterThan(0);
+    expect(intents?.id).not.toBe('intents');
+  });
+
+  it('a selection closes the red-badge note: a tap on a hero is never swallowed (onboard13)', () => {
+    const h = harness(createTutorial());
+    expect(begin(h)?.id).toBe('intents');
+    expect(h.select('wren')?.id).toBe('move');
   });
 
   it('never repeats a cue, holds at most one, and goes quiet once Millrace is finished', () => {
@@ -190,10 +207,11 @@ describe('tutorial on Millrace (D-032: five cues)', () => {
     expect(last.finished).toBe(true);
     expect(isProgress(last)).toBe(true);
 
-    // A second Millrace with that progress: not a word.
+    // The next battle with that progress: none of battle 1's lines, only Osric's throw (onboard13).
     const again = harness(createTutorial(undefined, { progress: last }), 'millrace', 'second');
-    expect(playTurnOne(again, { readNotes: false }).every((id) => id === undefined)).toBe(true);
-    expect(again.shown).toEqual([]);
+    playTurnOne(again, { readNotes: false });
+    expect(again.shown.length).toBeGreaterThan(0);
+    expect(again.shown.every((id) => id === 'throwPick' || id === 'throwAim')).toBe(true);
   });
 
   it('says it has taught once the last cue is gone, before the battle ends (refine3 #7)', () => {
@@ -238,7 +256,7 @@ describe('tutorial on Millrace (D-032: five cues)', () => {
 
     // The page reloads: the move line was on screen, so it counts as seen.
     const reopened = open();
-    expect(loadProgress(reopened).seen).toEqual(['select', 'move']);
+    expect(loadProgress(reopened).seen).toEqual(['intents', 'select', 'move']);
     const t2 = createTutorial(undefined, { progress: loadProgress(reopened) });
     expect(t2.step(h.state, [])).toBeNull();
 
@@ -249,10 +267,35 @@ describe('tutorial on Millrace (D-032: five cues)', () => {
   it('reset plays the cues again', () => {
     const t = createTutorial(undefined, { progress: { version: 1, seen: [], finished: true } });
     const h = harness(t);
-    expect(begin(h)).toBeNull();
+    // Battle 1 is done: this battle teaches Osric's throw, not battle 1's lines.
+    expect(begin(h)?.id).toBe('throwPick');
     t.reset();
     expect(t.finished).toBe(false);
-    expect(h.select(null)?.id).toBe('select');
+    expect(h.select(null)?.id).toBe('intents');
+  });
+
+  it('teaches one new hero a battle: throw in battle 2, lance in battle 3, then quiet (onboard13)', () => {
+    const done = ['intents', 'select', 'move', 'ability', 'endTurn'];
+    // Battle 2 (any map): Osric.
+    const t2 = createTutorial(undefined, { progress: { version: 1, seen: done, finished: true } });
+    const h2 = harness(t2, 'reedbeds', 'b2');
+    expect(begin(h2)).toMatchObject({ id: 'throwPick', highlight: { unit: 'osric' } });
+    expect(t2.lesson).toBe(2);
+    expect(h2.select('osric')).toMatchObject({ id: 'throwAim', highlight: { unit: 'osric' } });
+    expect(t2.active?.text).toMatch(/Gust/);
+    // Battle 3: Hesper.
+    const seen3 = [...done, 'throwPick', 'throwAim'];
+    const t3 = createTutorial(undefined, { progress: { version: 1, seen: seen3, finished: true } });
+    const h3 = harness(t3, 'reedbeds', 'b3');
+    expect(begin(h3)).toMatchObject({ id: 'lancePick', highlight: { unit: 'hesper' } });
+    expect(h3.select('hesper')?.id).toBe('lanceAim');
+    expect(t3.active?.text).toMatch(/Rime/);
+    // Battle 4: unguided.
+    const seen4 = [...seen3, 'lancePick', 'lanceAim'];
+    const t4 = createTutorial(undefined, { progress: { version: 1, seen: seen4, finished: true } });
+    const h4 = harness(t4, 'reedbeds', 'b4');
+    expect(begin(h4)).toBeNull();
+    expect(t4.lesson).toBe(0);
   });
 
   it('stays silent on every other map, and on unreadable saves starts fresh', () => {
@@ -280,7 +323,7 @@ describe('tutorial on Millrace (D-032: five cues)', () => {
       begin(h);
       playOut(h, `bot-${seed}`);
       expect(new Set(h.shown).size).toBe(h.shown.length);
-      expect(h.shown[0]).toBe('select');
+      expect(h.shown[0]).toBe('intents');
       // Only a win finishes it (D-030a): a lost teaching battle is played again, still taught.
       expect(t.finished).toBe(h.state.battle?.phase === 'won');
     }

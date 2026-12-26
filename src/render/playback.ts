@@ -1159,7 +1159,9 @@ export class Playback {
           // (impact.ts: 9 px, 90 ms stop) and the loss rises in big red over the house.
           if (j) {
             const lost = Math.max(1, e.glassBefore - e.glassAfter);
-            j.pop('house', `-${lost}`, e.at.x, e.at.y, 0.85, a.start - this.clock, {
+            // onboard13 (audit #15: an unexplained "-1"): the number names what was lost, a
+            // heart from the row at the top.
+            j.pop('house', `-${lost} \u2665`, e.at.x, e.at.y, 0.85, a.start - this.clock, {
               hit: !this.reduced,
             });
           }

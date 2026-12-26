@@ -1,0 +1,274 @@
+/**
+ * In-battle barks (story13): a hero says one short line (≤10 words) when something worth a word
+ * happens: the first kill, a kill of two or more, a hero hurt or low, a Drowned frozen, a slam
+ * into a wall or off the edge, the battle won.
+ *
+ * The clarity veto (wave 13): a bark is one slim line under the top bar, never over the board's
+ * middle, never takes a tap (pointer-events: none), one at a time, gone after BARK_MS. Each
+ * trigger is capped per battle, so barks stay rare enough to be a treat.
+ *
+ *   barkMoment(input, memory)  pure: which trigger and hero this dispatch earns, or null
+ *   pickLine(lines, last, rng) pure: a variant, never the line said last
+ *   createBarks({ doc, host }) the DOM line; `hear(...)` after each dispatch has played
+ */
+import { type BarkTrigger, loadStory, type Story, WRIGHTS } from '../content/story';
+import type { Action, GameEvent, Unit, WrightId } from '../rules/types';
+import { wrightFace } from './glyphs';
+
+/** How long a bark stays up. */
+export const BARK_MS = 2200;
+
+/** Per-battle caps: how often each trigger may speak. */
+export const BARK_CAPS: Readonly<Record<BarkTrigger, number>> = {
+  won: 1,
+  combo: 3,
+  firstKill: 1,
+  lowHp: 3,
+  slam: 2,
+  frozen: 2,
+  hurt: 2,
+};
+
+/** What one battle remembers between dispatches. */
+export interface BarkMemory {
+  fired: Partial<Record<BarkTrigger, number>>;
+  /** Heroes who already said their low-health line. */
+  low: WrightId[];
+  /** Drowned beaten so far (any cause). */
+  kills: number;
+  /** The last line said (no line twice in a row). */
+  last: string | null;
+}
+
+export const freshMemory = (): BarkMemory => ({ fired: {}, low: [], kills: 0, last: null });
+
+export interface BarkInput {
+  /** The action that was dispatched. */
+  action: Action | null;
+  events: readonly GameEvent[];
+  /** Any unit by id, as before or after the action (dead ones included). */
+  unitOf(id: string): Pick<Unit, 'def' | 'side'> | undefined;
+  /** Heroes still standing after the action. */
+  alive: readonly WrightId[];
+  /** A standing hero's health after the action. */
+  hpOf(who: WrightId): number;
+}
+
+const isWright = (d: string | undefined): d is WrightId =>
+  d !== undefined && (WRIGHTS as readonly string[]).includes(d);
+
+/**
+ * The trigger and speaker this dispatch earns, or null. Priority: won, combo, first kill, low
+ * health, slam, frozen, hurt. Counts the trigger in `mem` when it returns one; `mem.kills` always.
+ */
+export function barkMoment(
+  input: BarkInput,
+  mem: BarkMemory,
+  rng: () => number = Math.random,
+): { trigger: BarkTrigger; who: WrightId } | null {
+  const { action, events, alive } = input;
+  let kills = 0;
+  let won = false;
+  let slam = false;
+  let frozen = false;
+  let hurt: WrightId | null = null;
+  for (const e of events) {
+    if (e.type === 'death' && e.side === 'drowned') kills++;
+    else if (e.type === 'battleWon') won = true;
+    else if (e.type === 'bump' || e.type === 'fall' || e.type === 'pushEdge') {
+      if (input.unitOf(e.unit)?.side === 'drowned') slam = true;
+    } else if (e.type === 'freeze') {
+      if (input.unitOf(e.unit)?.side === 'drowned') frozen = true;
+    } else if (e.type === 'damage' && e.amount > 0) {
+      const d = input.unitOf(e.unit)?.def;
+      if (isWright(d) && e.hpAfter > 0) hurt = d;
+    }
+  }
+  const before = mem.kills;
+  mem.kills += kills;
+  if (alive.length === 0) return null;
+
+  const any = () => alive[Math.floor(rng() * alive.length) % alive.length]!;
+  const speaker = (d: string | undefined) => (isWright(d) && alive.includes(d) ? d : null);
+  const caster = action?.type === 'ability' ? input.unitOf(action.unit)?.def : undefined;
+  const castBy = speaker(caster);
+  const can = (t: BarkTrigger) => (mem.fired[t] ?? 0) < BARK_CAPS[t];
+  const pick = (t: BarkTrigger, who: WrightId | null) => {
+    if (!who || !can(t)) return null;
+    mem.fired[t] = (mem.fired[t] ?? 0) + 1;
+    return { trigger: t, who };
+  };
+
+  if (won) return pick('won', any());
+  if (kills >= 2) {
+    const r = pick('combo', castBy ?? any());
+    if (r) return r;
+  }
+  if (kills >= 1 && before === 0) {
+    const r = pick('firstKill', castBy ?? any());
+    if (r) return r;
+  }
+  if (can('lowHp')) {
+    for (const w of alive) {
+      const hp = input.hpOf(w);
+      if (hp > 0 && hp <= 1 && !mem.low.includes(w)) {
+        mem.low.push(w);
+        return pick('lowHp', w);
+      }
+    }
+  }
+  if (slam && caster === 'osric') {
+    const r = pick('slam', speaker('osric'));
+    if (r) return r;
+  }
+  if (frozen) {
+    const r = pick('frozen', speaker('hesper'));
+    if (r) return r;
+  }
+  if (hurt) return pick('hurt', speaker(hurt));
+  return null;
+}
+
+/** One of `lines`, never `last` when there is another to say. */
+export function pickLine(
+  lines: readonly string[],
+  last: string | null,
+  rng: () => number = Math.random,
+): string {
+  const pool = lines.length > 1 ? lines.filter((l) => l !== last) : lines;
+  return pool[Math.floor(rng() * pool.length) % pool.length]!;
+}
+
+/** The line for a moment (remembered as the last said), or null when the hero has none. */
+export function barkLine(
+  story: Story,
+  trigger: BarkTrigger,
+  who: WrightId,
+  mem: BarkMemory,
+  rng: () => number = Math.random,
+): string | null {
+  const lines = story.barks[trigger]?.[who];
+  if (!lines?.length) return null;
+  const line = pickLine(lines, mem.last, rng);
+  mem.last = line;
+  return line;
+}
+
+// ---- the line on screen ------------------------------------------------------------------
+
+export const HERO_NAME: Readonly<Record<WrightId, string>> = {
+  wren: 'Wren',
+  osric: 'Osric',
+  hesper: 'Hesper',
+};
+
+const CSS = `
+.sw-bark { position: fixed; left: 50%; top: var(--sw-bark-top, 66px); z-index: 30;
+  transform: translate(-50%, -4px); max-width: min(92vw, 360px); box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 20px;
+  background: var(--sc-glass-solid, rgba(16, 28, 32, 0.92)); border: 2px solid var(--sc-line, #060f12);
+  box-shadow: 0 3px 0 rgba(2, 8, 10, 0.5); color: var(--sc-text, #f3ecdc);
+  font-family: var(--sw-font-body, system-ui, sans-serif); font-size: 15px; line-height: 1.2;
+  font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity 220ms ease, transform 220ms ease, visibility 0s linear 220ms; }
+.sw-bark[data-on] { opacity: 1; visibility: visible; transform: translate(-50%, 0);
+  transition: opacity 220ms ease, transform 220ms ease; }
+.sw-bark__face { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--sc-hero);
+  border: 2px solid var(--sc-line, #060f12); overflow: hidden; }
+.sw-bark__face .sw-face__bg { fill: var(--sc-hero); }
+.sw-bark__name { font-family: var(--sw-font-display, inherit); font-weight: 900; color: var(--sc-hero); }
+.sw-bark__line { overflow: hidden; text-overflow: ellipsis; }
+.sw-bark[data-who="wren"] { --sc-hero: var(--sc-wren, #ffd23f); }
+.sw-bark[data-who="osric"] { --sc-hero: var(--sc-osric, #3ee6a8); }
+.sw-bark[data-who="hesper"] { --sc-hero: var(--sc-hesper, #62c2ff); }
+@media (prefers-reduced-motion: reduce) { .sw-bark, .sw-bark[data-on] { transform: translate(-50%, 0); } }
+`;
+
+function ensureCss(doc: Document): void {
+  if (doc.getElementById('sw-bark-css')) return;
+  const s = doc.createElement('style');
+  s.id = 'sw-bark-css';
+  s.textContent = CSS;
+  doc.head.append(s);
+}
+
+export interface Barks {
+  /** After a dispatch has played: maybe say a line. */
+  hear(input: BarkInput): void;
+  /** Say this now (tests, shots). */
+  say(who: WrightId, text: string): void;
+  /** The line showing now, or null. */
+  readonly showing: string | null;
+  dispose(): void;
+}
+
+export function createBarks(opts: {
+  doc: Document;
+  host: HTMLElement;
+  story?: Story;
+  rng?: () => number;
+}): Barks {
+  const { doc, host } = opts;
+  const story = opts.story ?? loadStory();
+  const rng = opts.rng ?? Math.random;
+  ensureCss(doc);
+  const el = doc.createElement('div');
+  el.className = 'sw-bark';
+  el.dataset.testid = 'bark';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  host.append(el);
+  const mem = freshMemory();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let showing: string | null = null;
+
+  /** Under the top bar, whatever the layout: the lowest HUD card that starts at the top. */
+  const place = () => {
+    let bottom = 56;
+    for (const h of doc.querySelectorAll<HTMLElement>('.sw-hud')) {
+      const r = h.getBoundingClientRect();
+      if (r.height > 0 && r.top < 24 && r.bottom < 140) bottom = Math.max(bottom, r.bottom);
+    }
+    el.style.setProperty('--sw-bark-top', `${Math.round(bottom + 8)}px`);
+  };
+
+  const say = (who: WrightId, text: string) => {
+    place();
+    const face = doc.createElement('span');
+    face.className = 'sw-bark__face';
+    face.append(wrightFace(who));
+    const name = doc.createElement('span');
+    name.className = 'sw-bark__name';
+    name.textContent = HERO_NAME[who];
+    const line = doc.createElement('span');
+    line.className = 'sw-bark__line';
+    line.textContent = text;
+    el.replaceChildren(face, name, line);
+    el.dataset.who = who;
+    el.dataset.on = '';
+    showing = text;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      delete el.dataset.on;
+      showing = null;
+      timer = null;
+    }, BARK_MS);
+  };
+
+  return {
+    hear(input) {
+      const m = barkMoment(input, mem, rng);
+      if (!m) return;
+      const text = barkLine(story, m.trigger, m.who, mem, rng);
+      if (text) say(m.who, text);
+    },
+    say,
+    get showing() {
+      return showing;
+    },
+    dispose() {
+      if (timer) clearTimeout(timer);
+      el.remove();
+    },
+  };
+}

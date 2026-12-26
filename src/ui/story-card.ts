@@ -1,0 +1,295 @@
+/**
+ * The story between battles (story13): a short scene of 2–4 lines, one at a time. Each line is a
+ * hero's face, their name in their colour and what they say; earlier lines stay above, so the
+ * whole scene is on screen by its last tap. A tap anywhere shows the next line; "Skip" (top right,
+ * always there) ends the scene at once. The ending adds a "The End" card after its last line.
+ *
+ * Each scene shows once per profile, remembered in the engine save store (slot
+ * `thunderclap:squallwright:story`); replays skip it.
+ *
+ *   showStoryCard({ doc, host, scene, kicker, onDone })   the DOM card
+ *   openStoryStore() / storySeen(store, id) / markStorySeen(store, id)
+ */
+import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
+import type { StoryScene } from '../content/story';
+import { HERO_NAME } from './barks';
+import { ensureCarnivalShell } from './carnival';
+import { wrightFace } from './glyphs';
+
+// ---- the store -------------------------------------------------------------------------------
+
+export interface StoryRecord {
+  version: 1;
+  /** Scene ids already shown, oldest first. */
+  seen: string[];
+}
+
+const isRecord = (v: unknown): v is StoryRecord =>
+  typeof v === 'object' &&
+  v !== null &&
+  (v as { version?: unknown }).version === 1 &&
+  Array.isArray((v as { seen?: unknown }).seen);
+
+export type StoryStore = SaveStore<StoryRecord>;
+
+/** The save slot's options (`thunderclap:squallwright:story`). */
+export function storyStoreOptions(
+  opts: { storage?: StorageLike | null; debounceMs?: number; autoFlush?: boolean } = {},
+) {
+  return {
+    game: 'squallwright',
+    slot: 'story',
+    version: 1,
+    defaults: (): StoryRecord => ({ version: 1, seen: [] }),
+    schema: isRecord,
+    ...opts,
+  };
+}
+
+let shared: StoryStore | null | undefined;
+/** The page's story store, opened once; null where storage is unavailable. */
+export function openStoryStore(): StoryStore | null {
+  if (shared !== undefined) return shared;
+  try {
+    shared = createSaveStore<StoryRecord>(storyStoreOptions());
+  } catch {
+    shared = null;
+  }
+  return shared;
+}
+
+export function storySeen(store: StoryStore | null, id: string): boolean {
+  if (!store) return false;
+  try {
+    return store.get().seen.includes(id);
+  } catch {
+    return false;
+  }
+}
+
+export function markStorySeen(store: StoryStore | null, id: string): void {
+  if (!store) return;
+  try {
+    const r = store.get();
+    if (r.seen.includes(id)) return;
+    store.set({ version: 1, seen: [...r.seen, id] });
+    store.flush();
+  } catch {
+    // Storage can fail in any way; the scene was still shown.
+  }
+}
+
+// ---- the card --------------------------------------------------------------------------------
+
+const CSS = `
+.sw-story { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column;
+  justify-content: flex-end; box-sizing: border-box;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(28px, calc(env(safe-area-inset-bottom) + 20px));
+  background: radial-gradient(120% 70% at 50% 18%, #1d3a42 0%, #0d1d22 55%, #060f12 100%);
+  color: var(--sc-text, #f3ecdc); font-family: var(--sw-font-body, system-ui, sans-serif);
+  pointer-events: auto; touch-action: manipulation; cursor: pointer; user-select: none;
+  -webkit-tap-highlight-color: transparent; animation: sw-story-in 240ms ease-out; }
+@keyframes sw-story-in { from { opacity: 0; } to { opacity: 1; } }
+.sw-story__skip { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px;
+  min-width: 72px; min-height: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer;
+  background: rgba(16, 28, 32, 0.8); border: 2px solid var(--sc-line, #060f12);
+  color: var(--sc-soft, #b9cdca); font: inherit; font-weight: 800; font-size: 16px; }
+.sw-story__head { margin: 0 auto auto; padding-top: 18vh; text-align: center; max-width: 360px; }
+.sw-story__kicker { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--sc-soft, #b9cdca); }
+.sw-story__title { margin: 6px 0 0; font-family: var(--sw-font-display, inherit); font-weight: 900;
+  font-size: 32px; line-height: 1.05; color: var(--sc-gold, #f7b538); text-shadow: 0 2px 0 var(--sc-line, #060f12); }
+.sw-story__lines { list-style: none; margin: 0 auto; padding: 0; width: min(100%, 380px);
+  display: flex; flex-direction: column; gap: 10px; }
+.sw-story__line { display: flex; gap: 10px; align-items: flex-start; animation: sw-story-line 260ms ease-out; }
+.sw-story__line[data-old] { opacity: 0.55; }
+@keyframes sw-story-line { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.sw-story__face { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--sc-hero);
+  border: 3px solid var(--sc-line, #060f12); overflow: hidden; }
+/* The face's own rules live in CARNIVAL_CSS (the battle HUD); the story card can show before
+   any HUD has mounted, so it carries them for its faces. */
+.sw-story__face svg { display: block; width: 100%; height: 100%; }
+.sw-story__face .sw-face__bg { fill: var(--sc-hero); }
+.sw-story__face .sw-face__glow { fill: rgba(255, 248, 230, 0.32); }
+.sw-story__face .sw-face__cloak { fill: var(--sc-cloak); stroke: var(--sc-line); stroke-width: 1.5; }
+.sw-story__face .sw-face__skin { fill: #f6d2ac; stroke: var(--sc-line); stroke-width: 1.5; }
+.sw-story__face .sw-face__eye { fill: var(--sc-line); }
+.sw-story__face .sw-face__mouth { fill: none; stroke: var(--sc-line); stroke-width: 1.5; stroke-linecap: round; }
+.sw-story__face .sw-face__hat { fill: var(--sc-hat); stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
+.sw-story__face .sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
+.sw-story__face .sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
+.sw-story__bubble { flex: 1; padding: 8px 12px 10px; border-radius: 14px;
+  background: var(--sc-glass-solid, rgba(22, 38, 43, 0.95)); border: 2px solid var(--sc-line, #060f12); }
+.sw-story__name { display: block; font-family: var(--sw-font-display, inherit); font-weight: 900;
+  font-size: 16px; color: var(--sc-hero); }
+.sw-story__text { display: block; margin-top: 2px; font-size: 17px; line-height: 1.3; font-weight: 600; }
+.sw-story [data-who="wren"] { --sc-hero: var(--sc-wren, #ffd23f); }
+.sw-story [data-who="osric"] { --sc-hero: var(--sc-osric, #3ee6a8); }
+.sw-story [data-who="hesper"] { --sc-hero: var(--sc-hesper, #62c2ff); }
+.sw-story__tap { margin: 14px auto 0; font-size: 14px; font-weight: 700; color: var(--sc-soft, #b9cdca);
+  opacity: 0.8; text-align: center; }
+.sw-story__end { margin: auto; text-align: center; max-width: 340px; animation: sw-story-in 600ms ease-out; }
+.sw-story__end h2 { margin: 0; font-family: var(--sw-font-display, inherit); font-weight: 900; font-size: 52px;
+  color: var(--sc-gold, #f7b538); text-shadow: 0 3px 0 var(--sc-line, #060f12); }
+.sw-story__end p { margin: 12px 0 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sw-story { padding-top: 10px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .sw-story__head { padding-top: 0; margin-bottom: auto; display: flex; align-items: baseline;
+    justify-content: center; gap: 12px; max-width: none; }
+  .sw-story__title { margin: 0; font-size: 24px; }
+  .sw-story__lines { gap: 6px; width: min(100%, 600px); }
+  .sw-story__line { align-items: center; }
+  .sw-story__face { width: 36px; height: 36px; border-width: 2px; }
+  .sw-story__bubble { padding: 6px 12px; }
+  .sw-story__name { display: inline; font-size: 15px; margin-right: 8px; }
+  .sw-story__text { display: inline; font-size: 15px; }
+  .sw-story__tap { margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .sw-story, .sw-story__line, .sw-story__end { animation: none; } }
+`;
+
+function ensureCss(doc: Document): void {
+  ensureCarnivalShell(doc);
+  if (doc.getElementById('sw-story-css')) return;
+  const s = doc.createElement('style');
+  s.id = 'sw-story-css';
+  s.textContent = CSS;
+  doc.head.append(s);
+}
+
+export interface StoryCard {
+  /** Show the next line (or the end card, or finish). */
+  next(): void;
+  /** End the scene now. */
+  skip(): void;
+  readonly el: HTMLElement;
+  /** Lines shown so far. */
+  readonly shown: number;
+  dispose(): void;
+}
+
+/** A tap that lands within this long of the last one is ignored (no double-tap skipping a line). */
+const TAP_GAP_MS = 180;
+
+export function showStoryCard(opts: {
+  doc: Document;
+  host: HTMLElement;
+  scene: StoryScene;
+  kicker: string;
+  onDone(): void;
+}): StoryCard {
+  const { doc, host, scene } = opts;
+  ensureCss(doc);
+  const root = doc.createElement('section');
+  root.className = 'sw-story';
+  root.dataset.testid = 'story';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-label', scene.title);
+
+  const skipBtn = doc.createElement('button');
+  skipBtn.type = 'button';
+  skipBtn.className = 'sw-story__skip';
+  skipBtn.dataset.testid = 'story-skip';
+  skipBtn.textContent = 'Skip';
+
+  const head = doc.createElement('header');
+  head.className = 'sw-story__head';
+  const k = doc.createElement('p');
+  k.className = 'sw-story__kicker';
+  k.textContent = opts.kicker;
+  const t = doc.createElement('h2');
+  t.className = 'sw-story__title';
+  t.textContent = scene.title;
+  head.append(k, t);
+
+  const list = doc.createElement('ol');
+  list.className = 'sw-story__lines';
+  const tap = doc.createElement('p');
+  tap.className = 'sw-story__tap';
+  tap.textContent = 'Tap to continue';
+  root.append(skipBtn, head, list, tap);
+  host.append(root);
+
+  let shown = 0;
+  let ended = false;
+  let atEnd = false;
+  let lastTap = 0;
+
+  const finish = () => {
+    if (ended) return;
+    ended = true;
+    root.remove();
+    opts.onDone();
+  };
+  const addLine = () => {
+    const l = scene.lines[shown]!;
+    for (const old of list.children) (old as HTMLElement).dataset.old = '';
+    const li = doc.createElement('li');
+    li.className = 'sw-story__line';
+    li.dataset.who = l.who;
+    const face = doc.createElement('span');
+    face.className = 'sw-story__face';
+    face.append(wrightFace(l.who));
+    const bubble = doc.createElement('span');
+    bubble.className = 'sw-story__bubble';
+    const name = doc.createElement('span');
+    name.className = 'sw-story__name';
+    name.textContent = HERO_NAME[l.who];
+    const text = doc.createElement('span');
+    text.className = 'sw-story__text';
+    text.textContent = l.text;
+    bubble.append(name, text);
+    li.append(face, bubble);
+    list.append(li);
+    shown++;
+    if (shown === scene.lines.length && !scene.end) tap.textContent = 'Tap to play';
+  };
+  const next = () => {
+    if (ended) return;
+    if (shown < scene.lines.length) return addLine();
+    if (scene.end && !atEnd) {
+      atEnd = true;
+      head.remove();
+      list.remove();
+      skipBtn.textContent = 'Continue';
+      const end = doc.createElement('div');
+      end.className = 'sw-story__end';
+      end.dataset.testid = 'story-end';
+      const h = doc.createElement('h2');
+      h.textContent = scene.end.title;
+      const p = doc.createElement('p');
+      p.textContent = scene.end.line;
+      end.append(h, p);
+      root.insertBefore(end, tap);
+      tap.textContent = 'Tap to continue';
+      return;
+    }
+    finish();
+  };
+
+  root.addEventListener('click', (e) => {
+    if (e.target === skipBtn) return;
+    const now = performance.now();
+    if (now - lastTap < TAP_GAP_MS) return;
+    lastTap = now;
+    next();
+  });
+  skipBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    finish();
+  });
+  addLine();
+
+  return {
+    next,
+    skip: finish,
+    el: root,
+    get shown() {
+      return shown;
+    },
+    dispose() {
+      ended = true;
+      root.remove();
+    },
+  };
+}

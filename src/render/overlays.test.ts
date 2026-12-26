@@ -116,8 +116,8 @@ function states(): GameState[] {
   return out;
 }
 
-describe('Overlays: every legal target shows brackets (critic5: Rime showed none on water)', () => {
-  it('draws a bracket set over each target of each ability, on every tile kind, above the water', () => {
+describe('Overlays: every legal target shows a mark (critic5: Rime showed none on water)', () => {
+  it('draws a hairline (empty) or a frame (a unit on it) over each target, on every tile kind, above the water', () => {
     const kinds = new Set<TileKind>();
     let checked = 0;
     for (const st of states()) {
@@ -139,7 +139,8 @@ describe('Overlays: every legal target shows brackets (critic5: Rime showed none
       const { o, space, model, draw } = rig(st);
       for (const [k, targets] of groups) {
         o.sel = { unit: k.split('|')[0]!, reach: [], targets };
-        const seen = draw().filter((m) => m.mesh === 'brackets');
+        // board13: an empty target is a hero-coloured hairline, a unit's tile a full frame.
+        const seen = draw().filter((m) => m.mesh === 'thinFrame' || m.mesh === 'frame');
         for (const t of targets) {
           const kind = model.tile(t.x, t.y)!.kind;
           kinds.add(kind);
@@ -448,16 +449,10 @@ describe('Overlays: a house threat shows one clean mark (critic P2: stray orange
         (b) => b.kind === 'threat' && model.tile(b.x, b.y)?.kind === 'house',
       );
       diamonds += houses.length;
+      for (const b of houses) expect(b.house, `house badge at ${b.x},${b.y}`).toBe(true);
       for (const m of seen) {
-        // No ×N beside a house: the diamond is its one number.
-        if (m.mesh.startsWith('badges.') || m.mesh.startsWith('badgeEdges.')) {
-          const t = model.tile(
-            Math.round((m.x - space.wx(0)) / (space.wx(1) - space.wx(0))),
-            Math.round((m.z - space.wz(0)) / (space.wz(1) - space.wz(0))),
-          );
-          badgesSeen++;
-          expect(t?.kind, `×N badge at ${m.x},${m.z}`).not.toBe('house');
-        }
+        // board13: no 3D ×N badges anywhere; a house hit is the DOM house badge.
+        if (m.mesh.startsWith('badges.') || m.mesh.startsWith('badgeEdges.')) badgesSeen++;
         if (m.mesh !== 'target' && m.mesh !== 'targetEdge') continue;
         if (m.mesh === 'target') targets++;
         const under = houses.find(
@@ -479,7 +474,7 @@ describe('Overlays: a house threat shows one clean mark (critic P2: stray orange
     }
     expect(diamonds).toBeGreaterThan(20);
     expect(targets).toBeGreaterThan(0);
-    expect(badgesSeen).toBeGreaterThan(0);
+    expect(badgesSeen).toBe(0);
   });
 });
 
