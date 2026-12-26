@@ -4,7 +4,7 @@
       "fullName": "Wren Tallow",
       "title": "Stormcaller",
       "lore": "The guild's last lightning-hand. Her copper rod was pulled from the Engine itself.",
-      "tip": "Bolt zaps in a straight line. Hit water to zap every Drowned in it. It never hurts your heroes."
+      "tip": "Bolt zaps in a straight line. Hit water to zap everyone in it. Other heroes in the water take 1."
     },
     "osric": {
       "fullName": "Osric Vane",
@@ -16,7 +16,7 @@
       "fullName": "Hesper Rime",
       "title": "Frostwarden",
       "lore": "Kept the fen lanterns until the fens froze over. The tide has noticed.",
-      "tip": "Rime shatters the first Drowned in line for 5. The Drowned behind it freeze and skip their attack."
+      "tip": "Rime freezes the first unit in line. A frozen Drowned skips its attack. A frozen hero can't be hurt."
     },
     "beetle": {
       "fullName": "Brine beetle",
@@ -34,7 +34,7 @@
       "fullName": "Shellback",
       "title": "Drowned",
       "lore": "An old one, grown into a hull. Braces like an anchor.",
-      "tip": "Too heavy to push. Rime's shatter breaks it in one go."
+      "tip": "Too heavy to push. Freeze it, then hit it to shatter it."
     },
     "siphon": {
       "fullName": "Siphon",
@@ -64,7 +64,7 @@
       "fullName": "The Dredger",
       "title": "Reedwater's boss",
       "lore": "A mill wheel the Drowned taught to dig.",
-      "tip": "Bolt the water beside it. The shock jams it: no dig."
+      "tip": "Any Bolt that reaches it jams it: it skips its dig this turn."
     },
     "anchor": {
       "fullName": "The Anchor",

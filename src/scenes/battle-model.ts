@@ -578,7 +578,14 @@ export function foesOf(
   const out: AbilityId[] = [];
   for (const a of legal) {
     if (a.type !== 'ability' || a.unit !== unit || out.includes(a.ability)) continue;
-    if (touchesFoe(state, preview(a).events)) out.push(a.ability);
+    const ev = preview(a).events;
+    // kit17: Rime's ice on a hero (a shield) is a use too, so the strip doesn't say "no Drowned".
+    const shields = ev.some(
+      (e) =>
+        e.type === 'freeze' &&
+        state.battle?.units.some((u) => u.id === e.unit && u.side === 'wright'),
+    );
+    if (touchesFoe(state, ev) || shields) out.push(a.ability);
   }
   return out;
 }

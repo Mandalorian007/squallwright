@@ -255,8 +255,8 @@ export function scoreAction(
  * Would this Rime leave a boss frozen before the bolts land? A frozen boss takes no bolt damage
  * (R-8.1) and stays frozen until round end (R-8.2), so freezing it first wastes the turn's
  * lightning (D-020). Freezing it after Wren has acted (or when she can't) is still fine.
- * kit11: the lance thaws its own target at once, so lancing a boss is always fine; only a boss
- * frozen in the lance's wake counts. `after` is the action's preview state: any size-2 Drowned
+ * kit17: Rime targets no boss but the Anchor (whose ice is on its chain, so bolts still land);
+ * this stays as a cheap guard for any size-2 Drowned frozen by the lance or Glacier. `after` is the action's preview state: any size-2 Drowned
  * frozen there that wasn't before is a boss frozen early.
  */
 export function freezesBossEarly(b: BattleState, a: Action, after: BattleState | null): boolean {
@@ -267,6 +267,16 @@ export function freezesBossEarly(b: BattleState, a: Action, after: BattleState |
   return (after?.units ?? []).some(
     (u) => u.side === 'drowned' && u.size === 2 && u.frozen && !was.has(u.id),
   );
+}
+
+/**
+ * kit17: would this Rime freeze a hero who can still act? The lance's ice shields a hero but ends
+ * its turn (R-8.3), so the bot and the Hint only shield a hero that has already acted.
+ */
+export function freezesReadyAlly(b: BattleState, a: Action): boolean {
+  if (a.type !== 'ability' || a.ability !== 'rime') return false;
+  const v = b.units.find((u) => u.x === a.x && u.y === a.y);
+  return v?.side === 'wright' && !v.acted && !v.frozen;
 }
 
 /** Best positive ability among `actions` for the state, with its score; ties broken by rng. */
@@ -280,7 +290,7 @@ function bestAbility(
   const b = state.battle as BattleState;
   let best: { action: Action; score: number } | null = null;
   for (const a of actions) {
-    if (a.type !== 'ability') continue;
+    if (a.type !== 'ability' || freezesReadyAlly(b, a)) continue;
     const { score: raw, preview } = scoreAction(rules, state, a, base);
     if (freezesBossEarly(b, a, preview.state.battle)) continue;
     if (raw <= 0) continue;

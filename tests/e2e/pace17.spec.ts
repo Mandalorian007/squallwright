@@ -72,7 +72,10 @@ async function stepToLine(page: Page, hero: string, ability: string): Promise<Ac
           if (a.type !== 'ability' || a.unit !== hero || a.ability !== ability) continue;
           const ev = rules.applyAction(s1, a).events;
           if (ev.some((e) => e.type === 'houseHit')) continue;
-          if (ev.some((e) => e.type === 'death' || e.type === 'fall')) return { mv, a };
+          // kit17: Rime hits a beetle for 2 and freezes it rather than killing it.
+          const hit = (e: { type: string }) =>
+            e.type === 'death' || e.type === 'fall' || (ability === 'rime' && e.type === 'freeze');
+          if (ev.some(hit)) return { mv, a };
         }
       }
       return null;

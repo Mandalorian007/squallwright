@@ -31,14 +31,14 @@
     "id": "splinter",
     "wright": "hesper",
     "name": "Splinter",
-    "text": "Every shatter, Rime's lance too, hits each Drowned next to it for 1.",
-    "effect": "Each shatter, every lance too, hits the Drowned next to it for 1."
+    "text": "Every shatter hits each Drowned next to it for 1.",
+    "effect": "Each shatter hits the Drowned next to it for 1."
   },
   "glacier": {
     "id": "glacier",
     "wright": "hesper",
     "name": "Glacier",
-    "text": "Drowned behind Rime's target take 1 before they freeze.",
-    "effect": "Hesper's Rime hits the Drowned behind its target for 1."
+    "text": "Rime also freezes the next unit behind its target.",
+    "effect": "Hesper's Rime freezes the next unit behind its target too."
   }
 }

@@ -60,7 +60,7 @@ describe('numbers match docs/rules.md', () => {
     expect(content.abilities.draft).toMatchObject({ damage: 1, size: 2, minRange: 2, maxRange: 4 });
     expect(content.abilities.rime).toMatchObject({
       style: 'lance',
-      damage: 3,
+      damage: 2,
       minRange: 1,
       maxRange: 4,
     });

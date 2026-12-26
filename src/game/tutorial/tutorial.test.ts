@@ -348,7 +348,13 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
         for (const a of rules.legalActions(s1)) {
           if (a.type !== 'ability' || a.unit !== hero || a.ability !== ability) continue;
           const ev = rules.applyAction(s1, a).events;
-          const sank = ev.some((e) => e.type === 'death' || e.type === 'fall');
+          // kit17: Rime no longer kills a beetle outright: it hits for 2 and freezes it (skips).
+          const sank = ev.some(
+            (e) =>
+              e.type === 'death' ||
+              e.type === 'fall' ||
+              (ability === 'rime' && e.type === 'freeze'),
+          );
           const bad = ev.some(
             (e) =>
               e.type === 'houseHit' ||

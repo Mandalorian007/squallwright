@@ -376,7 +376,7 @@ describe('the glass an action costs now (truth6)', () => {
 describe("the action's own harm to a wright (ux10)", () => {
   const rules = createRules(loadContent());
 
-  it('a chain through the water Osric stands in never downs him (lightning spares wrights, D-032)', () => {
+  it('a chain through the water Osric stands in shocks him for 1, and the line says so (kit17)', () => {
     let s = firstRunBattle(rules, 'seed-3');
     s = risenOpening(loadContent(), rules.applyAction(s, { type: 'confirmDeploy' }).state);
     const b = s.battle!;
@@ -417,11 +417,11 @@ describe("the action's own harm to a wright (ux10)", () => {
     const after = rules.forecastTurn(p.state);
     const r = readPreview(p, false, { what: 'bolt', before, after, glassNow: b.glass });
     const done = rules.applyAction(s, bolt);
-    // D-032: the bolt spares Osric, in the preview and in the result, and the line agrees.
-    expect(p.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(false);
-    expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(false);
-    expect(done.state.battle!.units.find((u) => u.id === 'osric')?.hp).toBe(1);
-    expect(r.text).not.toContain('Osric down');
+    // kit17 (R-0.4): the bolt shocks Osric for 1, in the preview and in the result, and the
+    // line warns before the tap.
+    expect(p.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(true);
+    expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(true);
+    expect(r.text).toContain('Osric down');
   });
 
   it('sums the action and the turn end into one clause per wright', () => {

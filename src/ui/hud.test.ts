@@ -200,9 +200,7 @@ describe('HUD', () => {
     expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(
       /^Chain up-right: .* Chain down-left: /,
     );
-    expect(document.body.textContent).toContain(
-      'It can’t be frozen, but Rime’s lance still shatters it.',
-    );
+    expect(document.body.textContent).toContain('Rime it to freeze its chain.');
     // hud17 (casual 101): three short lines (does, weak spot, beat it); the rest behind "More".
     const shown = document.querySelectorAll('.sw-insp__lines:not(.sw-insp__more) .sw-insp__line');
     expect(shown.length).toBeLessThanOrEqual(3);

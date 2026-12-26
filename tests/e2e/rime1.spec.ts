@@ -39,7 +39,7 @@ const hudText = (page: Page) => page.locator('body').innerText();
 test.describe('rime1: why nothing, Tap not Click, one-tap End turn (844×390)', () => {
   test.use(PHONE);
 
-  test('Rime with only friends in reach says so; touch copy never says Click', async ({ page }) => {
+  test('Rime can shield a friend in line; touch copy never says Click', async ({ page }) => {
     await boot(page, `${DEV_URL}?scene=battle&situation=1`);
     await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
     await idle(page);
@@ -48,10 +48,15 @@ test.describe('rime1: why nothing, Tap not Click, one-tap End turn (844×390)', 
     await expect
       .poll(() => page.evaluate(() => (window as unknown as Win).__sw.battle!.selection().unit))
       .toBe('hesper');
-    // kit11 (D-033): the lance only targets Drowned, so friends in line leave it empty: it says so.
-    await expect(rime(page)).toContainText('Nothing in line — use it after a move');
-    // Nothing to aim at, so it waits (disabled) rather than arming an empty lane.
-    await expect(rime(page)).toBeDisabled();
+    // kit17: Rime freezes the first unit in line, a friend too (the ice shields them), so a
+    // friend in line is a target and the button arms.
+    const friend = await page.evaluate(() =>
+      (window as unknown as Win).__sw
+        .battle!.legal()
+        .some((a) => a.type === 'ability' && a.ability === 'rime'),
+    );
+    if (friend) await expect(rime(page)).toBeEnabled();
+    else await expect(rime(page)).toBeDisabled();
     expect(await hudText(page)).not.toMatch(/\bClick\b/);
     await shot(page, 'rime1/01-hesper-no-drowned');
   });

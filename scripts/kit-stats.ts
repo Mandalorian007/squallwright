@@ -43,6 +43,7 @@ const { createRules } = await load('./src/rules/index.ts');
 const { createRng } = await load('./src/rules/rng.ts');
 const { chooseBotAction } = await load('./src/game/controller/bot.ts');
 const { hintPlan } = await load('./src/game/controller/assist.ts');
+const { battleStars } = await load('./src/rules/goals.ts');
 const kit11 = args.includes('--kit11');
 const { withKit11 } = await load('./src/content/kit11.ts');
 const pack = kit11 ? withKit11(content.loadContent()) : content.loadContent();
@@ -151,6 +152,11 @@ interface Acc {
   /** bossfeel15: weak-spot uses per boss map, and boss player turns where one was reachable. */
   exploit: Record<string, number>;
   reach: Record<string, { turns: number; yes: number }>;
+  /**
+   * kit17: per run tier (r1 = the tutorial region, r2 and r3 the next two, bay the finale), the
+   * battles fought (retries included), won, and won with 3 stars, regular and boss apart.
+   */
+  tiers: Record<string, { n: number; won: number; three: number; clean: number }>;
 }
 
 /**
@@ -255,6 +261,7 @@ function play(bot: Any): Acc {
     glassBoss: 0,
     exploit: {},
     reach: {},
+    tiers: {},
   };
   const opts = { ...bot, undoChance: 0, rewindChance: 0 };
   // The Hint player: follow the hint's plan (a move, then its planned follow-up), End turn when
@@ -331,6 +338,12 @@ function play(bot: Any): Acc {
           m.turns += after.battle.turn;
           if (p === 'won') m.won++;
           if (p === 'won' && after.battle.turn === 1) m.t1++;
+          const tier = `r${Math.min(state.run.regionsDone.length + 1, 4)}${after.battle.kind === 'battle' ? '' : '-boss'}`;
+          a.tiers[tier] ??= { n: 0, won: 0, three: 0, clean: 0 };
+          a.tiers[tier].n++;
+          if (p === 'won') a.tiers[tier].won++;
+          if (p === 'won' && battleStars(after.battle) === 3) a.tiers[tier].three++;
+          if (p === 'won' && after.battle.stats.housesHit === 0) a.tiers[tier].clean++;
           if (after.battle.kind === 'battle') {
             a.regular++;
             a.regularTurns += after.battle.turn;
@@ -468,6 +481,12 @@ for (const [skill, bot] of Object.entries(BOTS)) {
   const tut = a.maps.millrace;
   console.log(
     `  kill share Bolt/Gust/Rime ${pc(a.kills.wren ?? 0, kt)} / ${pc(a.kills.osric ?? 0, kt)} / ${pc(a.kills.hesper ?? 0, kt)}, regular turn-1 wins ${pc(a.turn1, a.regular)}, tutorial turns ${tut ? f2(tut.turns, tut.n) : '-'} (turn-1 wins ${tut ? pc(tut.t1, tut.n) : '-'}), turns ended with a hero idle ${pc(a.idle, a.turnsSeen)}, glass lost/battle regular ${f2(a.glassReg, a.regular)} boss ${f2(a.glassBoss, a.boss)}`,
+  );
+  console.log(
+    `  by region (won / no house hit / 3-star, of fought): ${Object.entries(a.tiers)
+      .sort()
+      .map(([k, t]) => `${k} ${pc(t.won, t.n)}/${pc(t.clean, t.n)}/${pc(t.three, t.n)} of ${t.n}`)
+      .join(', ')}`,
   );
   if (showMaps) {
     for (const [id, m] of Object.entries(a.maps).sort()) {
