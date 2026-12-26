@@ -146,13 +146,13 @@ describe('occlusion', () => {
     expect(o2.unitFade[1]).toBe(0);
   });
 
-  it('fades a unit in front of an empty tile the armed ability can target', () => {
-    const m = board([]);
+  it('never ghosts a unit for an empty tile the armed ability can target (camera17)', () => {
+    const m = board([[3, 4]]);
     unit(m, 'w', 4, 4, 'wright');
     const o = new Occlusion(m, boardQuery(m));
     o.keepTiles = [{ x: 3, y: 3 }];
     settle(o);
-    expect(o.unitFade[0]).toBe(1);
+    expect(o.unitFade[0]).toBe(0);
   });
 
   it('never fades a unit for a house, an intent tile or a spawn mark', () => {
@@ -237,9 +237,9 @@ describe('occlusion', () => {
     const o = new Occlusion(m, boardQuery(m));
     for (let i = 0; i < 10; i++) o.update(0.05, PITCH, box, [{ x: 3, y: 3 }]);
     expect(o.unitFade[0]).toBe(0);
-    // The same tile as a legal target fades the wright standing in front of it.
+    // camera17: nor as an empty legal target (the wright stays solid; the tile takes a tap).
     o.keepTiles = [{ x: 3, y: 3 }];
     o.update(0.05, PITCH, box, null);
-    expect(o.unitFade[0]).toBe(1);
+    expect(o.unitFade[0]).toBe(0);
   });
 });

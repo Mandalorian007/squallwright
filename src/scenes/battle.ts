@@ -614,6 +614,24 @@ export function createBattleScene(
    */
   const introPending = () => !!intros?.open();
   const gameInputLocked = () => queue.busy || paused || ended || !!opts.bot || introPending();
+  /**
+   * camera17 (panel16 itb #6: "taps get eaten"): the playback running is the player's own action
+   * (a move, a cast, an undo), not the Drowned's turn, and when it began. A board tap made during
+   * it is held (`tapAfter`) and runs once it settles, instead of being refused: the first tap on
+   * a hero right after her move used to do nothing. The board no longer moves (D-030d), so the
+   * held point still names the tile the player saw.
+   */
+  let ownPlay = false;
+  let tapAfter: (() => void) | null = null;
+  /** The last board tap the battle acted on: where and when (the double-tap guard's anchor). */
+  let lastTap = { px: Number.NaN, py: Number.NaN, t: Number.NEGATIVE_INFINITY };
+  /**
+   * A tap this soon after, and this close to, the tap before it is the rest of a double tap on the
+   * same tile (its move or confirm is playing): dropped, never replayed onto the new state. A
+   * quick tap anywhere else (another hero) is held as above.
+   */
+  const TAP_GUARD_MS = 250;
+  const TAP_GUARD_PX = 30;
 
   // ---- feedback --------------------------------------------------------------------------------
 
@@ -978,6 +996,8 @@ export function createBattleScene(
       }
     }
     fastPlayback = ok.type === 'endTurn';
+    ownPlay = ok.type !== 'endTurn' && ok.type !== 'confirmDeploy';
+    tapAfter = null;
     if (ok.type === 'endTurn') render.setReady?.(null);
     playSeconds = 0;
     history.push({ action: ok, events: events.length, seconds: 0 });
@@ -1014,6 +1034,8 @@ export function createBattleScene(
 
   function onSettled(s: GameState) {
     fastPlayback = false;
+    // Any later playback the battle did not dispatch (a weather pass, an intro) is not "own".
+    ownPlay = false;
     held.clear();
     const h = history[history.length - 1];
     if (h) h.seconds = Math.round(playSeconds * 100) / 100;
@@ -1036,6 +1058,10 @@ export function createBattleScene(
     }
     showForecast(s);
     stepTwo();
+    // camera17: a board tap held through the player's own playback lands now.
+    const tap = tapAfter;
+    tapAfter = null;
+    if (tap && !gameInputLocked() && s.battle?.phase === 'player') tap();
   }
 
   /**
@@ -1142,12 +1168,20 @@ export function createBattleScene(
     lastDevice = kind;
     const pick = render.pick(px, py);
     if (gameInputLocked()) {
+      if (queue.busy && ownPlay && !paused && !ended && !opts.bot && !introPending()) {
+        const twin =
+          t0 - lastTap.t < TAP_GUARD_MS &&
+          Math.hypot(px - lastTap.px, py - lastTap.py) <= TAP_GUARD_PX;
+        if (!twin) tapAfter = () => onTap(px, py, kind);
+        return;
+      }
       if (queue.busy) {
         audio.cue('invalid');
         if (pick) render.tapFlash?.(pick, 'refused');
       }
       return;
     }
+    lastTap = { px, py, t: t0 };
     if (pick === null) render.camera.focus(null);
     if (rewindArmed) {
       disarm();
@@ -1817,7 +1851,7 @@ export function createBattleScene(
       ui.offerRetry?.(retry);
       queue = new EventQueue({
         players: [render, fx, ui, audio],
-        onBusy: (b) => ui.setBusy(b),
+        onBusy: (b) => ui.setBusy(b, b && ownPlay),
         onSettled,
         onGroup: (g, d) => {
           if (beatLog.length < 200) beatLog.push({ types: g.map((e) => e.type), seconds: d });

@@ -120,6 +120,13 @@ export class BoardCamera {
    * `cropTile` is not cropped. NaN `cropKeep`: off (the default).
    */
   cropKeep = Number.NaN;
+  /**
+   * camera17: CSS px the land's side tips keep from the free rect's sides when the width binds.
+   * EDGE_X by default; phone portrait shows the whole board at a fixed frame (D-030d) and gives
+   * the tips a thinner margin so the tiles come out tappable at 360 px.
+   */
+  edgeX = EDGE_X;
+  private fex = EDGE_X;
   /** The tile size across (CSS px) the crop stops at. */
   cropTile = 56;
   private fck = Number.NaN;
@@ -579,6 +586,7 @@ export class BoardCamera {
       this.pitchMax !== this.fpm ||
       !Object.is(this.cropKeep, this.fck) ||
       this.cropTile !== this.fct ||
+      this.edgeX !== this.fex ||
       this.alignBottom !== this.fab ||
       !Object.is(this.alignTop, this.fat) ||
       cw !== this.cw ||
@@ -598,6 +606,7 @@ export class BoardCamera {
       this.fpm = this.pitchMax;
       this.fck = this.cropKeep;
       this.fct = this.cropTile;
+      this.fex = this.edgeX;
       this.fab = this.alignBottom;
       this.fat = this.alignTop;
       this.solveLayout();
@@ -648,7 +657,7 @@ export class BoardCamera {
     const fh = this.fh;
     // Width-bound with height to spare: raise the pitch until the frame fills the height (the
     // needed height grows with pitch, so bisect), up to `pitchMax`.
-    let ux = this.bw / Math.max(1, fw - 2 * EDGE_X);
+    let ux = this.bw / Math.max(1, fw - 2 * this.edgeX);
     // The crop (portrait): grow to `cropTile` px tiles, but the side corner tiles' centres (half
     // a tile in from the land's tips) stop `cropKeep` px inside the free rect.
     const keep = this.cropKeep;

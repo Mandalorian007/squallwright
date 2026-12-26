@@ -171,8 +171,12 @@ export interface UiLayer extends ViewLayer {
   setSelection(sel: { unit: UnitId | null; ability: string | null }): void;
   /** The plain-words summary of a preview or forecast, or null. */
   showPreview(preview: Preview | null): void;
-  /** True while events play: disable game input, show Skip. */
-  setBusy(busy: boolean): void;
+  /**
+   * True while events play: disable game input, show Skip. `own` (camera17): the playback is the
+   * player's own action (a move, a cast, an undo), so a press made during it is held and runs once
+   * it settles, never taken as Skip.
+   */
+  setBusy(busy: boolean, own?: boolean): void;
   /**
    * Tile under the cursor or finger, for the tooltip/inspect card (null to hide). `at` (hud8,
    * additive): the tile's centre in client px, where a tile's small tip points.
