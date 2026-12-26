@@ -152,8 +152,8 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-face__hat { fill: var(--sc-hat); stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
 .sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
 .sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
-.sw-wcard__hpnum { position: absolute; right: -8px; bottom: -4px; display: flex; align-items: center; gap: 1px;
-  height: 22px; padding: 0 5px 0 4px; border-radius: 11px; background: var(--sc-panel); color: var(--sc-text);
+.sw-wcard__hpnum { position: absolute; right: -4px; bottom: -4px; display: flex; align-items: center; gap: 0;
+  height: 22px; padding: 0 4px 0 3px; border-radius: 11px; background: var(--sc-panel); color: var(--sc-text);
   border: 2px solid var(--sc-line); font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 18px; }
 /* flow15: the heart says what the number is (health). */
 .sw-wcard__heart { color: var(--sc-threat); font-size: 13px; line-height: 1; }

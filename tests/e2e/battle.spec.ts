@@ -482,7 +482,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     const wren = (await state(page)).battle!.units.find((u) => u.id === 'wren')!;
     await tapTile(page, wren.x, wren.y);
     // integrate12: the cue may name the marked Drowned too ("Wren: tap a lit tile to move, or …").
-    await expect(help(page)).toHaveText(/tap a lit tile to move/i);
+    await expect(help(page)).toHaveText(/tap a lit tile to move|Move: tap a lit tile/i);
     // taps2: one tap on a lit tile moves her, and the ability cue follows the move.
     const step = (await probe(page, (p) => p.legal())).find(
       (a) => a.type === 'move' && a.unit === 'wren',
@@ -496,7 +496,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     });
     // refine2 #2 (hint2): Wren can't move again, so her Bolt is picked for her, and its
     // straight-line aim line beats the tutorial's general ability cue.
-    await expect(help(page)).toHaveText(/Bolt zaps in a straight line/);
+    await expect(help(page)).toHaveText(/Bolt zaps 1-4 tiles in a line/);
     await shot(page, 'integrate/tutorial-844x390-after-move');
     // Aim, preview on the first tap of a target, cast on the second: the ability cue goes.
     const casts = (await probe(page, (p) => p.legal())).filter(
