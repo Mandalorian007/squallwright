@@ -13,6 +13,7 @@
  * place with no overshoot or rise; the screen shake, ribbon sweep and confetti are dropped.
  */
 import { sting } from '../audio/stings';
+import { prefersReducedMotion } from '../game/a11y/motion';
 import { FONT_DISPLAY } from '../game/fonts';
 import { type Typed, typedOf } from './health';
 import { impact } from './impact';
@@ -989,11 +990,7 @@ const STAMP: Keyframe[] = [
 ];
 
 function reducedNow(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    !!window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
+  return prefersReducedMotion();
 }
 
 /** A full-screen, input-free overlay that removes itself after `ms`. */

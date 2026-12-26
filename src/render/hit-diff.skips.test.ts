@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
 import { createRules } from '../rules';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
+import { depth } from '../rules/test/depth';
 import { walkBattle } from '../rules/test/walk';
 import type { Action, GameState } from '../rules/types';
 import { actionSkips } from './hit-diff';
@@ -91,8 +92,10 @@ describe('preview skips equal the result (skip12)', () => {
     const t: Tally = { actions: 0, skips: 0, rime: 0, bossRime: 0 };
     const maps = Object.values(content.maps);
     const upgrades = ['glacier', 'splinter', 'headwind'];
+    // 3 seeds a map (both upgrade sets, both halves of the states); 6 under DEEP=1.
+    const seeds = depth(3, 6);
     maps.forEach((map, i) => {
-      for (let k = 0; k < 6; k++) {
+      for (let k = 0; k < seeds; k++) {
         let n = 0;
         walkBattle(`skips/${map.id}/${k}`, map, {
           content,
@@ -110,7 +113,8 @@ describe('preview skips equal the result (skip12)', () => {
     expect(t.actions).toBeGreaterThan(500);
     expect(t.bossRime, 'the sweep must aim the lance in boss fights').toBeGreaterThan(5);
     expect(t.skips, 'the sweep must see real skips').toBeGreaterThan(10);
-  }, 120_000);
+    console.info(`skips sweep, ${seeds} seeds a map: ${JSON.stringify(t)}`);
+  }, 300_000);
 
   it("the lance's boss target (only the Anchor, kit17) wears skips exactly when the forecast agrees", () => {
     // The critic11 lie: the overlay read every `freeze` event as "skips". kit17: Rime targets no

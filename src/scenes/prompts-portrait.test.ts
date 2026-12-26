@@ -8,12 +8,16 @@ import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import { hintPlan } from '../game/controller/assist';
 import { chooseBotAction } from '../game/controller/bot';
+import { steadyClock } from '../game/controller/test/steady-clock';
 import { CUE_TEXT } from '../game/tutorial/cues';
 import { createRules, GLASS_MAX } from '../rules';
 import { createRng } from '../rules/rng';
 import type { AbilityId, GameState, UnitId } from '../rules/types';
 import { describeHint, wordCount } from '../ui/hint';
 import { flowHint, type Selection } from './battle-model';
+
+// The Hint's time box would close early on a loaded machine: the full search, every time.
+steadyClock();
 
 const content = loadContent();
 const rules = createRules(content);

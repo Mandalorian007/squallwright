@@ -76,6 +76,14 @@ const ENGINE_HUB_PARAMS = [
 const SITE = 'https://mandalorian007.github.io';
 const ADDRESS = /\b(?:https?|wss?):\/\/[A-Za-z0-9.-]+(?::\d+)?/g;
 const NAMESPACES = new Set(['http://www.w3.org']);
+// The bundled packages' licence texts (src/content/licences.json, shown verbatim on the About
+// screen, which may not edit them) name their projects' sites. Words on a page, never fetched:
+// exactly the addresses in those texts are allowed, and any other address still fails.
+const LICENCE_ADDRESSES = new Set(
+  JSON.parse(readFileSync(join(root, 'src', 'content', 'licences.json'), 'utf8')).flatMap(
+    (l) => l.text.match(ADDRESS) ?? [],
+  ),
+);
 /** `src="/x"` or `href="/x"` (not `//host`): resolves against the domain root, not the game's. */
 const ROOT_ABSOLUTE = /\b(?:src|href)\s*=\s*["']\/(?!\/)[^"']*["']/g;
 
@@ -211,6 +219,7 @@ for (const file of files) {
   for (const hit of new Set(text.match(ADDRESS) ?? [])) {
     if (hub.origin && hit === hub.origin) hasHub = true;
     if (NAMESPACES.has(hit) || (hub.origin && hit === hub.origin)) continue;
+    if (LICENCE_ADDRESSES.has(hit)) continue;
     if (rel === 'index.html' && hit === SITE) continue;
     problems.push(`${rel}: an address off the game's origin (${hit})`);
   }
