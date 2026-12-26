@@ -97,6 +97,31 @@
         font-size: 14px;
         color: #ddd2b3;
       }
+      /* A stale deploy's reload prompt (the inline script below). */
+      #sw-boot.sw-boot--stale {
+        pointer-events: auto;
+      }
+      /* Without the game's fonts (its module never loaded) the fallback face is wider. */
+      #sw-boot.sw-boot--stale h1 {
+        font-size: clamp(40px, 12vw, 120px);
+      }
+      #sw-boot.sw-boot--stale p {
+        font-size: 17px;
+      }
+      #sw-boot button {
+        min-width: 180px;
+        min-height: 48px;
+        padding: 0 20px;
+        font: 800 18px/1 'Instrument Sans', system-ui, sans-serif;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #1d1407;
+        background: linear-gradient(180deg, #fffaf0 0%, #f3e3bd 100%);
+        border: 3px solid #060f12;
+        border-radius: 12px;
+        box-shadow: 0 4px 0 #7d6f55, 0 6px 0 #060f12;
+        touch-action: manipulation;
+      }
       /* The "still loading" hint (the inline script below shows it after a while). */
       #sw-boot .sw-boot__slow {
         max-width: 30em;
@@ -120,6 +145,25 @@
         var hint = document.querySelector('#sw-boot .sw-boot__slow');
         if (hint) hint.hidden = false;
       }, 8000);
+      // crash20: a stale deploy. The page came from an older build whose scripts or styles are
+      // gone from the server, so the game's module 404s and nothing would ever draw. Offer a
+      // reload instead of a page that loads forever (src/game/crash/ does the same once booted).
+      window.addEventListener(
+        'error',
+        (ev) => {
+          var el = ev.target;
+          var boot = document.getElementById('sw-boot');
+          if (!boot || !el || (el.tagName !== 'SCRIPT' && el.tagName !== 'LINK')) return;
+          var url = el.src || el.href || '';
+          if (!/\.(js|css)(\?|$)/.test(url)) return;
+          boot.classList.add('sw-boot--stale');
+          boot.innerHTML =
+            '<h1>Squallwright</h1><p>New version available</p><button type="button">Tap to reload</button>';
+          boot.querySelector('button').onclick = () => location.reload();
+          document.getElementById('app').dataset.scene = 'update';
+        },
+        true,
+      );
     </script>
     <noscript>Squallwright needs JavaScript and a browser with WebGPU.</noscript>
     <!-- The page guards CSS cannot do (no long-press menu, selection or two-finger page moves),

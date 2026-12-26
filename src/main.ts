@@ -33,7 +33,8 @@ import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { prewarmAudio } from './audio/prewarm';
 import { loadContent, SANDBOX_MAP } from './content';
 import { clampPassRects, guardDevice, quietWarmDraws, showUnsupported } from './game/boot';
-import { createController, discard, resume, writeSave } from './game/controller';
+import { createController, discard, resume, takeLostSave, writeSave } from './game/controller';
+import { createCrashGuard, exposeCrashProbe, isChunkLoadError } from './game/crash';
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
 import { exposeDev, exposeOverflows } from './game/dev';
 import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
@@ -42,6 +43,7 @@ import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { migrateSaveKeys } from './game/save-migration';
 import { migrateCasualSave } from './game/save-migration-casual';
+import { showLostSaveNotice } from './game/save-notice';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
 import type { GameState } from './rules/types';
@@ -64,7 +66,6 @@ import {
   createGameReporter,
   dailyKey,
   installStormwatch,
-  isFatal,
   usingFakeHub,
 } from './stormwatch';
 import { installDiscordUi } from './stormwatch/ui';
@@ -93,8 +94,9 @@ async function main(root: HTMLElement): Promise<void> {
 
   await stormwatch;
   const ctx = await createGame(
-    // Stormwatch's failures never show the crash card (stormwatch/fatal.ts).
-    engineOptions(root, { forceUnsupported: routes.noGpu, crash: { isFatal } }),
+    // The game's error boundary decides (game/crash): its own screen for a scene that throws,
+    // "New version available" for a stale chunk, nothing for noise or Stormwatch's failures.
+    engineOptions(root, { forceUnsupported: routes.noGpu, crash: { isFatal: crash.isFatal } }),
   );
   // No WebGPU (no API, adapter or device): the game's screen replaces the engine's (game/boot).
   if (!ctx) {
@@ -301,6 +303,12 @@ async function main(root: HTMLElement): Promise<void> {
   // like a corrupt one, so the title never offers to "Continue" into it.
   if (runSave) resume(runSave, { known: contentAndRules().content });
   if (runSave) keepSaved(runSave);
+  // crash20: a run slot that couldn't be used was backed up and cleared; the title says so once.
+  const lostSave = runSave ? takeLostSave(runSave) : false;
+  // The crash screen's Back to title, and Vite's stale-chunk event (game/crash).
+  crash.setTitle(toTitle);
+  crash.watchChunks(window);
+  exposeCrashProbe(window);
   // The Discord entry, the run-end line and reward toasts (stormwatch/ui.ts), over the client
   // installed above; nothing at all while Stormwatch is off. Linking flushes the run first.
   installDiscordUi(stormwatch, { ui: ctx.ui, flush: () => runSave?.flush() });
@@ -359,6 +367,7 @@ async function main(root: HTMLElement): Promise<void> {
 
   ctx.loop.start();
   dropBootShell();
+  if (lostSave) showLostSaveNotice(root);
   root.dataset.ready = 'true';
 }
 
@@ -371,9 +380,23 @@ const root = document.getElementById('app');
 if (!root) throw new Error('#app missing');
 // Which build this is, for a bug report and for the tests ("0.0.1+abc1234").
 root.dataset.version = __APP_VERSION__;
+/** The game's error boundary (game/crash): one per page, before the engine boots. */
+const crash = createCrashGuard({
+  root,
+  // "Your run is saved" only when there is a run and it reached real storage.
+  flush: () => {
+    const save = openSave();
+    return !!save && save.flush() && save.get().state !== null;
+  },
+});
 main(root).catch((err: unknown) => {
   console.error(err);
   dropBootShell();
+  // A stale deploy (a chunk gone from the server) is not a crash: offer the new version.
+  if (isChunkLoadError(err)) {
+    crash.showUpdate();
+    return;
+  }
   // The engine shows its own message for the cases it knows; anything else gets the crash card.
   if (root.querySelector('.engine-msg')) return;
   const card = installCrashScreen({ root, title: GAME_TITLE, reload: () => location.reload() });
