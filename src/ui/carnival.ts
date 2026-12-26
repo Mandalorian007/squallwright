@@ -524,20 +524,21 @@ ${PP} .sw-read[data-long="2"] { font-size: 12px; }
   ${PL} .sw-alm > .sw-label { display: none; }
 }
 ${PL} .sw-glass .sw-label { display: none; }
-/* Landscape's hearts box is 34 px high (layout.ts GLASS_H): the count and the two rows of hearts
-   sit side by side in it, so the count never rides the border and no heart spills out (hud5,
-   uxa11y #4). The marks are hearts already, so the big heart steps aside here. */
-${PL} .sw-glass { flex-direction: row; align-items: center; justify-content: space-between; gap: 4px;
+/* Landscape's town box is 34 px high (layout.ts GLASS_H). hearts18: as in portrait, one line,
+   the house, the count and the word, side by side; no row of marks (the count says it), so
+   nothing spills out of the box (hud5, uxa11y #4). */
+${PL} .sw-glass { flex-direction: row; align-items: center; justify-content: center; gap: 5px;
   padding: 2px 6px; overflow: hidden; }
 ${PL} .sw-glass__row { justify-content: flex-start; gap: 4px; flex: none; }
 ${PL} .sw-glass__house { width: 18px; height: 18px; }
 ${PL} .sw-glass__num { font-size: 17px; line-height: 1; }
-${PL} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 11px); gap: 1px 2px; flex: none; }
-${PL} .sw-glass__mark { height: 10px; width: 11px; min-width: 0; }
+${PL} .sw-glass .sw-label.sw-glass__label { display: block; font-size: 11px; line-height: 1;
+  text-transform: uppercase; letter-spacing: 0.06em; flex: none; }
+${PL} .sw-glass__marks { display: none; }
 @media (max-width: 700px) {
-  ${PL} .sw-glass__marks { grid-template-columns: repeat(5, 9px); gap: 1px; }
-  ${PL} .sw-glass__mark { width: 9px; height: 9px; }
   ${PL} .sw-glass__num { font-size: 15px; }
+  ${PL} .sw-glass__house { width: 16px; height: 16px; }
+  ${PL} .sw-glass { gap: 3px; padding: 2px 4px; }
 }
 ${PL} .sw-turn { background: var(--sc-glass); border: 3px solid rgba(6, 15, 18, 0.8);
   border-radius: var(--sc-radius); box-shadow: var(--sc-glass-shadow); }
