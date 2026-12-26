@@ -168,7 +168,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} 
 export function ruleWords(rule: NonNullable<HintPlan['gain']>['rule'], count = 1): string {
   switch (rule) {
     case 'dredger':
-      return 'The water zaps the Dredger.';
+      return 'The water zaps and jams the Dredger.';
     case 'choir':
       return count > 1 ? `The pool zaps ${count} singers.` : 'The pool carries it to a singer.';
     case 'maelstrom':

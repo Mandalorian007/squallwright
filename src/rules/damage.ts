@@ -48,7 +48,10 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
     mods.push('submerged');
   }
   // 2. Frozen: a Drowned shatters (+2, then thaws); a wright is shielded.
-  if (u.frozen && !u.submerged) {
+  // bossfeel15: a `chainFreeze` boss's ice is on its chain, not its body: other hits land as usual
+  // and the chain stays frozen until the round ends. Rime's own lance still shatters it (5).
+  const chainIce = def.exploit === 'chainFreeze' && source !== 'rime';
+  if (u.frozen && !u.submerged && !chainIce) {
     if (u.side === 'drowned') {
       amount = base + 2;
       mods.push('shatter');

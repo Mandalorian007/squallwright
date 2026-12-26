@@ -175,6 +175,9 @@ export interface RewardView {
   /** No house was hit. */
   clean: boolean;
   housesHit: number;
+  /** bossfeel15: the battle's houses, and those that came through without a hit. */
+  houses: number;
+  housesSaved: number;
   kills: number;
   /** A charge core washed up (region bosses). */
   core: boolean;
@@ -214,6 +217,12 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
   const region = run.region;
   const regionDef = region ? c.regions[region] : undefined;
   const boss = b.kind !== 'battle';
+  // bossfeel15: the houses that came through unhit. A board whose tiles carry no hits but whose
+  // stats do (a dev win) falls back on the hit count, so the line never contradicts the stars.
+  const houses = b.tiles.filter((t) => t.kind === 'house').length;
+  const unhit = b.tiles.filter((t) => t.kind === 'house' && t.hits === 0).length;
+  const housesSaved =
+    unhit === houses && b.stats.housesHit > 0 ? Math.max(0, houses - b.stats.housesHit) : unhit;
   const pageRegion = boss && region && run.pages.includes(region) ? region : null;
   const pagesTotal = Object.values(c.regions).filter((r) => r.order !== 'last').length;
   let next = 'Choose the next region';
@@ -238,6 +247,8 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
     mended: Math.max(0, run.glass - b.glass),
     clean: b.stats.housesHit === 0,
     housesHit: b.stats.housesHit,
+    houses,
+    housesSaved,
     kills: b.stats.kills,
     core: boss,
     cores: run.cores,

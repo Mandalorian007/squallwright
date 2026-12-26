@@ -61,8 +61,11 @@ interface Pending {
   t: number;
   spec: HitSpec;
   colour: ImpactColour | null;
-  /** 0 full hit; 1 flash + squash only (+ the kill's 30 ms); 2 a bare stop of `ms`; 3 a bare kick of `ms` px. */
-  mode: 0 | 1 | 2 | 3;
+  /**
+   * 0 full hit; 1 flash + squash only (+ the kill's 30 ms); 2 a bare stop of `ms`; 3 a bare kick
+   * of `ms` px; 4 (bossfeel15) a camera push-in of `ms` on tile `dir`.
+   */
+  mode: 0 | 1 | 2 | 3 | 4;
   ms: number;
   dir: { x: number; y: number };
 }
@@ -88,7 +91,7 @@ function headOf(u: UnitView): number {
 /**
  * death7 (feel7 C1/C3): how long each death takes, seconds. Sunk: slump, whirl and sink;
  * shattered: gone two frames after the white flash (the ice chunks take over); blown off: a
- * tumbling arc off the board into the sea; a boss: the 1.4 s collapse.
+ * tumbling arc off the board into the sea; a boss: the 1.0 s collapse (bossfeel15).
  */
 /**
  * A boss: two-tile, or one of the size-1 region bosses (the Dredger and kin), by def. death7: the
@@ -98,7 +101,14 @@ export function isBossUnit(u: { size: number; def: string }): boolean {
   return u.size > 1 || (BOSS_KINDS as readonly string[]).includes(u.def);
 }
 
-export const DEATH = { sunk: 0.5, shatter: 0.05, blown: 0.7, boss: 1.4 } as const;
+// bossfeel15: the boss collapse 1.4 -> 1.0 s, so the whole set-piece (blow, fall, banner, on to
+// the reward) fits in about two seconds.
+export const DEATH = { sunk: 0.5, shatter: 0.05, blown: 0.7, boss: 1.0 } as const;
+/** bossfeel15: the boss-fall camera push-in, ms (in, hold, then back). */
+const BOSS_PUSH_MS = 1300;
+/** bossfeel15: combo scaling: the extra stop per further kill in one action, ms, and its cap. */
+const COMBO_STOP_MS = 20;
+const COMBO_STEPS = 3;
 /** How a death plays (`Anim.ax` of a 'die'). */
 const SUNK = 0;
 const SHATTERED = 1;
@@ -548,6 +558,26 @@ export class Playback {
     return hitStopMs(s) / 1000;
   }
 
+  /** bossfeel15: schedule a camera push-in on tile (x, y) for `ms` at clock time `t`. */
+  private pushAt(t: number, x: number, y: number, ms: number): void {
+    if (this.reduced || this.npending >= MAX_PENDING) return;
+    let i = this.npending++;
+    const slot = this.pending[i]!;
+    while (i > 0 && this.pending[i - 1]!.t > t) {
+      this.pending[i] = this.pending[i - 1]!;
+      i--;
+    }
+    this.pending[i] = slot;
+    slot.t = t;
+    slot.mode = 4;
+    slot.ms = ms;
+    slot.colour = null;
+    slot.dir.x = x;
+    slot.dir.y = y;
+    slot.spec.unit = null;
+    slot.spec.dir = null;
+  }
+
   /** Drop a unit's scheduled landing stop (a slide's earlier step): the stop it held, s. */
   private dropLanding(id: UnitId): number {
     for (let i = 0; i < this.npending; i++) {
@@ -570,6 +600,10 @@ export class Playback {
     }
     if (p.mode === 3) {
       im.kick(0, 1, p.ms, 140);
+      return;
+    }
+    if (p.mode === 4) {
+      im.push(p.dir.x, p.dir.y, p.ms);
       return;
     }
     // The blow's sound on the stop's first frame (audio7, feel7 D1); audio keeps wall time. A
@@ -955,6 +989,15 @@ export class Playback {
             at(die);
             a = die;
           }
+          // bossfeel15: the set-piece's camera push-in, on the boss as it starts to go down,
+          // held through the collapse and the banner (none under reduced motion).
+          if (boss)
+            this.pushAt(
+              a.start,
+              e.at.x + (u.size - 1) / 2,
+              e.at.y + (u.size - 1) / 2,
+              BOSS_PUSH_MS,
+            );
           if (boss && !this.reduced) {
             for (const dt of BOSS_KICKS) {
               this.impactAt(
@@ -977,6 +1020,24 @@ export class Playback {
             // A boss going down: its own big kick and stop (feel7 A1/A3).
             if (isBossUnit(u)) {
               hold += this.impactAt(a.start, 0, u, 0, true, 'death', null, false, e.at.x, e.at.y);
+            } else if (this.actionKills >= 2 && this.mine) {
+              // bossfeel15 (combo scaling): each further kill in one of the player's actions
+              // stops a little longer and kicks a little harder (MAX_HOLD still caps the lot).
+              const more = Math.min(COMBO_STEPS, this.actionKills - 1);
+              hold += this.impactAt(
+                a.start,
+                2,
+                null,
+                0,
+                false,
+                'death',
+                null,
+                false,
+                0,
+                0,
+                COMBO_STOP_MS * more,
+              );
+              this.impactAt(a.start, 3, null, 0, false, 'death', null, false, 0, 0, 3 + 2 * more);
             }
             if (j) {
               let cx = e.at.x + (u.size - 1) / 2;
@@ -993,6 +1054,9 @@ export class Playback {
                 // fx8: blown off: FELL! where it meets the sea, as it splashes.
                 dt0 = fall.t - this.clock;
                 j.pop('fell', JUICE_WORDS.fell, fall.x, fall.y, 0.3, dt0);
+              } else if (boss) {
+                // bossfeel15: a boss's fall says its name in the set-piece banner (HUD), not a
+                // word over its sinking body.
               } else if (this.slamQuiet.has(u.id)) {
                 // fx11: SLAMMED! / CAROM! already said how it died (one big word per blow).
               } else if (this.actionKills < 2 || !this.mine) {
@@ -1197,7 +1261,14 @@ export class Playback {
           }
           break;
         case 'battleWon':
-          if (this.aimed.size > 0) this.resolveSaved(0.1);
+          if (e.reason === 'bossDefeated' || e.reason === 'engineBroken') {
+            // bossfeel15: the boss set-piece owns the screen: no SAVED! under its banner, and no
+            // number or word from the last blow left fading over the board.
+            this.aimed.clear();
+            this.struck.clear();
+            this.later.length = 0;
+            this.juice?.clear();
+          } else if (this.aimed.size > 0) this.resolveSaved(0.1);
           // Polish5 (critic5 #3): nothing rises after the last blow; the spawn marks go before
           // the boss-down FX play over them.
           m.spawns = [];

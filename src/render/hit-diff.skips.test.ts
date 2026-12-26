@@ -20,7 +20,8 @@ const END: Action = { type: 'endTurn' } as Action;
 
 /** The Drowned the real Drowned turn after `action` stops: frozen by the action, not before. */
 function cancelled(before: GameState, action: Action): string[] {
-  const was = new Set(before.battle!.units.filter((u) => u.frozen).map((u) => u.id));
+  // bossfeel15: a Dredger already jammed (`mired`) before the action isn't this action's doing.
+  const was = new Set(before.battle!.units.filter((u) => u.frozen || u.mired).map((u) => u.id));
   const a = rules.applyAction(before, action);
   if (a.state.battle?.phase !== 'player') return [];
   const showing = new Set(
@@ -111,7 +112,7 @@ describe('preview skips equal the result (skip12)', () => {
     expect(t.skips, 'the sweep must see real skips').toBeGreaterThan(10);
   }, 120_000);
 
-  it("the lance's own target, a boss too, never wears skips: it thaws as it shatters", () => {
+  it("the lance's own target, a boss too, never wears skips (it thaws), but the Anchor's chain", () => {
     // The critic11 lie: the overlay read every `freeze` event as "skips", and the lance freezes
     // its target before it shatters it. Find boss-fight lances on a boss that lives.
     let seen = 0;
@@ -136,7 +137,14 @@ describe('preview skips equal the result (skip12)', () => {
               if (!target || p.state.battle?.phase !== 'player') continue;
               expect(p.events.some((e) => e.type === 'freeze' && e.unit === target.id)).toBe(true);
               const skips = actionSkips(before, p.state, rules.forecastTurn(p.state).events);
-              expect(skips).not.toContain(target.id);
+              // bossfeel15: the Anchor's chain stays frozen (`chainFreeze`): it does skip, and
+              // wears skips exactly when the forecast agrees.
+              if (content.units[target.def]?.exploit === 'chainFreeze') {
+                const skipped = rules
+                  .forecastTurn(p.state)
+                  .events.some((e) => e.type === 'attackSkipped' && e.unit === target.id);
+                expect(skips.includes(target.id)).toBe(skipped && !!target.intent);
+              } else expect(skips).not.toContain(target.id);
               seen++;
             }
           },

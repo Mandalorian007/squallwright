@@ -73,6 +73,7 @@ import {
   BAND_SIGN,
   BOSS_TURN_WORDS,
   bandLabel,
+  bossFallWords,
   coldNote,
   diveWords,
   drownedNote,
@@ -360,6 +361,8 @@ const RIBBON_STEPS: ReadonlySet<string> = new Set(['player', 'drowned']);
 const PHASE_BANNER_S = 2.6;
 /** A house hit's beat: the board's and fx's (pace7, fx/durations HOUSE_BEAT). */
 const HOUSE_S = HOUSE_BEAT;
+/** bossfeel15: the boss set-piece banner waits this long into the killing beat (the blow lands). */
+const FALL_BANNER_AT = 0.3;
 
 // Cached DOM writes.
 /**
@@ -677,6 +680,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let bannerLeft = 0;
   /** bosses14: a dive or rise banner waiting for its blow to land (s left), or null. */
   let turnedIn: { words: { title: string; note: string }; left: number } | null = null;
+  /** bossfeel15: the boss set-piece banner, waiting for the killing blow to land (s). */
+  let fallIn: { reason: string; b: BattleState; left: number } | null = null;
   let disposed = false;
 
   const pointer = (e: PointerEvent) => {
@@ -1167,12 +1172,29 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const floatHost = ui.layers.layout;
   const bannerTitle = h('div', { class: 'sw-banner__title' });
   const bannerNote = h('div', { class: 'sw-banner__note' });
+  // bossfeel15: the boss set-piece's hero line, under the banner's note (else hidden).
+  const bannerBark = h('div', { class: 'sw-banner__bark', hidden: true });
   const banner = h(
     'div',
     { class: 'sw-float sw-card sw-banner', 'aria-live': 'polite' },
     bannerTitle,
     bannerNote,
+    bannerBark,
   );
+  function setBark(who: WrightId | null, line: string | null): void {
+    bannerBark.hidden = !who || !line;
+    if (!who || !line) {
+      bannerBark.replaceChildren();
+      bannerBark.removeAttribute('data-who');
+      return;
+    }
+    const name = h('span', { class: 'sw-banner__who' });
+    name.textContent = WRIGHT_NAME[who];
+    const said = h('span', { class: 'sw-banner__line' });
+    said.textContent = `\u201c${line}\u201d`;
+    bannerBark.replaceChildren(name, said);
+    bannerBark.setAttribute('data-who', who);
+  }
   const inspName = h('div', { class: 'sw-insp__name' });
   const inspMeta = h('div', { class: 'sw-insp__meta' });
   // A boss's health: one pip per point, the wounded line marked (R-12.x.0). A meter for readers.
@@ -2565,7 +2587,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           ? rects().readout
           : layout.state.regions.top;
     const bs = banner.style;
-    if (top && top.height > 0) {
+    // bossfeel15: the boss set-piece is a card at the top of the board's space, never the band
+    // (three lines: the fall, the story beat and a hero's line).
+    if (top && top.height > 0 && !banner.hasAttribute('data-boss')) {
       flag(banner, 'band', true);
       bs.transform = `translate(${Math.round(top.x + top.width / 2)}px, ${Math.round(top.y)}px) translateX(-50%)`;
       bs.height = `${Math.round(top.height)}px`;
@@ -2968,6 +2992,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     const swap = strip && bannerTitle.textContent !== words.title;
     text(bannerTitle, words.title);
+    setBark(null, null);
     text(bannerNote, words.note);
     attr(banner, 'data-step', step.step);
     if (swap) {
@@ -2995,6 +3020,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return;
     }
     text(bannerTitle, words.title);
+    setBark(null, null);
     const t = b
       ? turnLabel({ turn: step.turn, turnLimit: b.turnLimit, kind: b.kind })
       : `Turn ${step.turn}`;
@@ -3023,6 +3049,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     words: { title: string; note: string } = phaseWords(def),
   ): number {
     text(bannerTitle, words.title);
+    setBark(null, null);
     text(bannerNote, words.note);
     strip = false;
     banner.removeAttribute('data-strip');
@@ -3045,8 +3072,18 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function showWinBanner(reason: string, b: BattleState): void {
-    const words = resultWords('won', reason, b.kind === 'boss' ? b.regionId : null);
+    const region = b.kind === 'boss' ? b.regionId : null;
+    // bossfeel15: a boss's fall is a set-piece: its name, a story beat and one hero's line.
+    const alive = b.units
+      .filter((u) => u.side === 'wright' && u.hp > 0 && isWright(u.def))
+      .map((u) => u.def as WrightId);
+    const fall = bossFallWords(reason, region, alive);
+    const words = fall ?? resultWords('won', reason, region);
     text(bannerTitle, words.title);
+    setBark(fall?.who ?? null, fall?.line ?? null);
+    const was = banner.hasAttribute('data-boss');
+    flag(banner, 'boss', fall !== null);
+    if (was !== (fall !== null)) placeFloats();
     text(bannerNote, words.note);
     strip = false;
     banner.removeAttribute('data-strip');
@@ -3058,6 +3095,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
 
   function hideBanner(): void {
     bannerLeft = 0;
+    if (banner.hasAttribute('data-boss')) {
+      flag(banner, 'boss', false);
+      placeFloats();
+    }
     strip = false;
     banner.removeAttribute('data-strip');
     banner.removeAttribute('data-swap');
@@ -3211,8 +3252,21 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         if (wait > 0) turnedIn = { words: turned, left: wait };
         else t = Math.max(t, showPhaseBanner('', turned));
       }
+      // bossfeel15: the boss set-piece goes up as the boss starts to go down (just after the
+      // blow lands), not after its collapse: the battleWon beat that follows only confirms it.
+      const won = b?.result?.outcome === 'won' ? b.result.reason : null;
+      if (
+        !result &&
+        b &&
+        (won === 'bossDefeated' || won === 'engineBroken') &&
+        onToRunScreen(state) &&
+        events.some((e) => e.type === 'death' && isBossDef(e.def))
+      ) {
+        fallIn = { reason: won, b, left: FALL_BANNER_AT };
+      }
       // After the loop: the run's mending (glassRestored) follows the battle's end event.
       if (result && b) {
+        fallIn = null;
         // One win screen (osric9, critic P3): a run's won battle goes straight on to the run's
         // reward screen, which shows the glass, the mend and the spoils. The HUD only says why it
         // was won, in the banner, while the battle scene holds a beat before it moves on.
@@ -3222,6 +3276,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       return t;
     },
     update(dt) {
+      if (fallIn) {
+        fallIn.left -= dt;
+        if (fallIn.left <= 0) {
+          const f = fallIn;
+          fallIn = null;
+          showWinBanner(f.reason, f.b);
+        }
+      }
       if (turnedIn) {
         turnedIn.left -= dt;
         if (turnedIn.left <= 0) {

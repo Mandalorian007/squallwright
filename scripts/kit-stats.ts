@@ -138,10 +138,60 @@ interface Acc {
   /** Glass lost in regular battles, in boss and final battles. */
   glassReg: number;
   glassBoss: number;
+  /** bossfeel15: weak-spot uses per boss map, and boss player turns where one was reachable. */
+  exploit: Record<string, number>;
+  reach: Record<string, { turns: number; yes: number }>;
+}
+
+/**
+ * bossfeel15: did this ability use spring its boss's weak spot (the inspect card's tip)? The
+ * Dredger mired, the Anchor's chain frozen, a bolt through the river into the Maelstrom or the
+ * Engine, one bolt on two or more Choir singers. Returns the boss def's id, or null.
+ */
+function exploitHit(b: Any, events: Any[]): string | null {
+  const defOf = new Map<string, string>(b.units.map((u: Any) => [u.id, u.def]));
+  const ex = (id: string) => pack.units[defOf.get(id) ?? '']?.exploit;
+  const singers = new Set<string>();
+  const cast = events.find((e) => e.type === 'cast');
+  const on = (u: Any, p: Any) =>
+    p.x >= u.x && p.x < u.x + u.size && p.y >= u.y && p.y < u.y + u.size;
+  for (const e of events) {
+    // The Eye: a bolt on the river that reaches the Maelstrom or the Engine through the water.
+    if (e.type === 'damage' && e.source === 'bolt' && e.amount > 0 && cast) {
+      const u = b.units.find((x: Any) => x.id === e.unit);
+      if (u && (u.def === 'maelstrom' || u.def === 'engine') && !on(u, cast.target)) return u.def;
+    }
+    if (e.type === 'mired' && ex(e.unit) === 'mire') return defOf.get(e.unit)!;
+    if (e.type === 'freeze' && e.cause === 'rime' && ex(e.unit) === 'chainFreeze')
+      return defOf.get(e.unit)!;
+    if (e.type === 'damage' && e.amount > 0 && defOf.get(e.unit) === 'singer') singers.add(e.unit);
+  }
+  return singers.size >= 2 ? 'singer' : null;
+}
+
+/** bossfeel15: can any one hero (a move, then an ability) spring the weak spot this turn? */
+function reachable(state: Any): boolean {
+  const b = state.battle;
+  for (const w of b.units.filter((u: Any) => u.side === 'wright' && !u.acted && !u.frozen)) {
+    const starts = [state];
+    for (const m of rules.legalActions(state))
+      if (m.type === 'move' && m.unit === w.id) starts.push(rules.previewAction(state, m).state);
+    for (const st of starts) {
+      for (const x of rules.legalActions(st)) {
+        if (x.type !== 'ability' || x.unit !== w.id) continue;
+        if (exploitHit(st.battle, rules.previewAction(st, x).events)) return true;
+      }
+    }
+  }
+  return false;
 }
 
 function record(a: Acc, b: Any, act: Any, events: Any[]): void {
   if (act.type !== 'ability') return;
+  if (b.kind !== 'battle') {
+    const hit = exploitHit(b, events);
+    if (hit) a.exploit[b.mapId] = (a.exploit[b.mapId] ?? 0) + 1;
+  }
   const side = new Map<string, string>(b.units.map((u: Any) => [u.id, u.side]));
   const key = `${act.ability}${b.kind === 'battle' ? '' : '@boss'}`;
   if (!a.by[key]) a.by[key] = use();
@@ -193,6 +243,8 @@ function play(bot: Any): Acc {
     turnsSeen: 0,
     glassReg: 0,
     glassBoss: 0,
+    exploit: {},
+    reach: {},
   };
   const opts = { ...bot, undoChance: 0, rewindChance: 0 };
   // The Hint player: follow the hint's plan (a move, then its planned follow-up), End turn when
@@ -216,6 +268,7 @@ function play(bot: Any): Acc {
     }
     return rules.legalActions(state).find((x: Any) => x.type === 'endTurn') ?? null;
   };
+  let reachSeen = '';
   for (let i = 1; i <= seeds; i++) {
     let state = rules.newRun({ seed: `kills-run/${i}`, mode: 'standard', date: null });
     const rng = createRng(`kills-bot/${i}`);
@@ -223,6 +276,22 @@ function play(bot: Any): Acc {
       const stage = state.run.stage;
       if (stage === 'lost' || stage === 'won') break;
       const b = state.battle;
+      // bossfeel15 --reach: at the start of each boss player turn (seeds 1-20), is the weak spot
+      // in reach of one hero?
+      if (
+        showReach &&
+        i <= 20 &&
+        b &&
+        b.kind !== 'battle' &&
+        b.phase === 'player' &&
+        b.units.every((u: Any) => u.side !== 'wright' || (!u.moved && !u.acted)) &&
+        reachSeen !== `${i}/${b.mapId}/${b.turn}`
+      ) {
+        reachSeen = `${i}/${b.mapId}/${b.turn}`;
+        a.reach[b.mapId] ??= { turns: 0, yes: 0 };
+        a.reach[b.mapId].turns++;
+        if (reachable(state)) a.reach[b.mapId].yes++;
+      }
       const act = choose(state, rng);
       if (!act) break;
       if (act.type === 'endTurn' && b) {
@@ -322,6 +391,7 @@ const BOTS = Object.fromEntries(
   Object.entries(ALL_BOTS).filter(([k]) => !botArg || botArg.split(',').includes(k)),
 );
 const showMaps = args.includes('--maps');
+const showReach = args.includes('--reach');
 if (args.includes('--battles')) {
   const ids = args.filter((x) => !x.startsWith('--') && !/^\d+$/.test(x));
   const maps = (Object.values(pack.maps) as Any[]).filter(
@@ -396,6 +466,16 @@ for (const [skill, bot] of Object.entries(BOTS)) {
       );
     }
   }
+  const bossMaps = Object.entries(a.maps).filter(([id]) => pack.maps[id]?.kind !== 'battle');
+  console.log(
+    `  weak spot uses/fight: ${bossMaps.map(([id, m]) => `${id} ${f2(a.exploit[id] ?? 0, m.n)}`).join(', ')}`,
+  );
+  if (showReach)
+    console.log(
+      `  weak spot in reach (boss turns, seeds 1-20): ${Object.entries(a.reach)
+        .map(([id, r]) => `${id} ${pc(r.yes, r.turns)} of ${r.turns}`)
+        .join(', ')}`,
+    );
   console.log(
     '  ability       uses  dmg/use  kill%  kills/use  hit≥2%  dud%  moved/use  self%  bumps/use  falls',
   );

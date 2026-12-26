@@ -121,10 +121,12 @@ export function actionSkips(
   forecast: readonly GameEvent[],
 ): string[] {
   const was = new Set<string>();
-  for (const u of before.battle?.units ?? []) if (u.frozen) was.add(u.id);
+  for (const u of before.battle?.units ?? []) if (u.frozen || u.mired) was.add(u.id);
   const frozen = new Set<string>();
   for (const u of after.battle?.units ?? []) {
-    if (u.side === 'drowned' && u.frozen && u.intent && !was.has(u.id)) frozen.add(u.id);
+    // bossfeel15: a Dredger jammed by lightning (`mired`) skips its dig as a frozen unit would.
+    if (u.side === 'drowned' && (u.frozen || u.mired) && u.intent && !was.has(u.id))
+      frozen.add(u.id);
   }
   const out: string[] = [];
   for (const e of forecast) {

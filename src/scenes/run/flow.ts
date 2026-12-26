@@ -126,6 +126,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   let upgradeStartCores: number | null = null;
   /** The reward of a region boss shows its page first, then the reward. */
   let readPage = false;
+  /** bossfeel15: the reward whose stars were cheered (rings once per win). */
+  let cheeredReward: string | null = null;
   /** The run whose win was cheered (the beat plays once). */
   let cheered: number | string | null = null;
   let lastKey = '';
@@ -450,6 +452,26 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
           `${g.run?.seed ?? ''}:${g.battle?.mapId ?? ''}`,
         );
     if (got) win.append(starRow(got, true));
+    // bossfeel15: what the fight was for, in one plain line: the houses that came through.
+    if (r.houses > 0) {
+      const saved = el(
+        'p',
+        'sw-run__saved',
+        r.housesSaved === r.houses
+          ? `All ${r.houses} houses saved!`
+          : `${r.housesSaved} of ${r.houses} houses saved`,
+      );
+      saved.dataset.testid = 'run-houses-saved';
+      if (r.housesSaved === r.houses) saved.dataset.all = '';
+      win.append(saved);
+    }
+    // bossfeel15: the stars' reward moment: each star rings as it pops in (once per win, not on
+    // a re-render), with the confetti. A run battle's win leaves this to here (battle.ts).
+    const cheer = `${g.run?.seed ?? ''}:${g.battle?.mapId ?? ''}:${g.battle?.turn ?? ''}`;
+    if (got && cheeredReward !== cheer) {
+      cheeredReward = cheer;
+      celebrate(got, { doc });
+    }
     if (said) {
       const sw = el('p', 'sw-run__p sw-stars__words', said);
       sw.dataset.testid = 'run-stars-words';
@@ -485,7 +507,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       chips.append(c);
     };
     chip('Drowned beaten', String(r.kills));
-    chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
+    // bossfeel15: the houses are the saved line above; a chip only when there were none to save.
+    if (r.houses === 0) chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
     // "or hearts" only when the upgrade screen will offer hearts (it does below full).
     // screens5 (critic4 #6): no "charge core"; the boss's prize is simply a pick.
     if (r.core)
@@ -643,7 +666,9 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     for (let i = 0; i < 3; i++) {
       const st = el('span', 'sw-star', '★');
       if (i < n) st.dataset.on = '';
-      st.style.animationDelay = `${150 + i * 180}ms`;
+      // bossfeel15: the big row pops in step with celebrate()'s star stings (0.45 s + 0.32 s
+      // each; the pop's overshoot lands on the note). Transform only, in reserved space.
+      st.style.animationDelay = big ? `${300 + i * 320}ms` : `${150 + i * 180}ms`;
       row.append(st);
     }
     return row;
