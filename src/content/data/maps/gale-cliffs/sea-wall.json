@@ -7,11 +7,11 @@
     "ggggggcc",
     "grgggghc",
     "gggggggc",
-    "ghgggrcc",
+    "gggggrcc",
     "ggggggcc",
     "gggggghc",
-    "gghggggc",
-    "gggggccc"
+    "ggggghgc",
+    "gggghccc"
   ],
   "deploy": [
     {
@@ -38,27 +38,15 @@
   "spawnZone": [
     {
       "x": 0,
-      "y": 0
-    },
-    {
-      "x": 1,
-      "y": 0
-    },
-    {
-      "x": 3,
-      "y": 0
-    },
-    {
-      "x": 4,
-      "y": 0
-    },
-    {
-      "x": 5,
-      "y": 0
+      "y": 2
     },
     {
       "x": 0,
-      "y": 2
+      "y": 3
+    },
+    {
+      "x": 0,
+      "y": 4
     },
     {
       "x": 0,
@@ -66,32 +54,32 @@
     },
     {
       "x": 0,
-      "y": 7
+      "y": 6
     }
   ],
   "units": [
     {
       "def": "beetle",
-      "x": 2,
-      "y": 0
+      "x": 0,
+      "y": 2
     },
     {
       "def": "beetle",
       "x": 0,
-      "y": 4
+      "y": 3
     },
     {
       "def": "beetle",
       "x": 0,
-      "y": 7
+      "y": 5
     },
     {
       "def": "beetle",
-      "x": 5,
-      "y": 0
+      "x": 0,
+      "y": 6
     }
   ],
-  "spawnSchedule": [0, 1, 2, 0],
+  "spawnSchedule": [0, 1, 1, 0],
   "turnLimit": 5,
   "blurb": "The old sea wall is gone. On the east side the cliff drops straight to the bay.",
   "teaches": "The whole east side is cliff and the houses sit on the edge. Push or gust the Drowned east and they fall; a wright on the edge in an east wind falls too."

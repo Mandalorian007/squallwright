@@ -15,6 +15,7 @@
 //   node scripts/kit-stats.ts 50       seeds 1-50
 //   node scripts/kit-stats.ts --kit11  the kit11 rework (src/content/kit11.ts)
 //   node scripts/kit-stats.ts --bot=hint,casual   some bots only (hint, strong, novice, casual)
+//   node scripts/kit-stats.ts --houses per map: won, won clean, 3-star, house hits by cause, turn
 //   node scripts/kit-stats.ts --maps   also a per-map table (battles, turns, turn-1 wins)
 //   node scripts/kit-stats.ts 40 --battles [map ids]   every map as a lone battle from a full
 //     glass, 40 seeds per map and bot: turns, turn-1 wins, glass lost, heroes who never acted
@@ -157,6 +158,22 @@ interface Acc {
    * battles fought (retries included), won, and won with 3 stars, regular and boss apart.
    */
   tiers: Record<string, { n: number; won: number; three: number; clean: number }>;
+  /**
+   * stars18 --houses: per map, battles won, won clean (no house hit), won with 3 stars, and the
+   * house hits by cause (attack, bump, flood, ...) and by battle turn.
+   */
+  houses: Record<
+    string,
+    {
+      n: number;
+      won: number;
+      clean: number;
+      three: number;
+      hits: number;
+      cause: Record<string, number>;
+      turn: Record<number, number>;
+    }
+  >;
 }
 
 /**
@@ -262,6 +279,7 @@ function play(bot: Any): Acc {
     exploit: {},
     reach: {},
     tiers: {},
+    houses: {},
   };
   const opts = { ...bot, undoChance: 0, rewindChance: 0 };
   // The Hint player: follow the hint's plan (a move, then its planned follow-up), End turn when
@@ -318,6 +336,16 @@ function play(bot: Any): Acc {
       }
       const res = rules.applyAction(state, act);
       if (b && stage === 'battle') record(a, b, act, res.events);
+      if (b && stage === 'battle') {
+        a.houses[b.mapId] ??= { n: 0, won: 0, clean: 0, three: 0, hits: 0, cause: {}, turn: {} };
+        const h = a.houses[b.mapId];
+        for (const e of res.events) {
+          if (e.type !== 'houseHit') continue;
+          h.hits++;
+          h.cause[e.cause] = (h.cause[e.cause] ?? 0) + 1;
+          h.turn[b.turn] = (h.turn[b.turn] ?? 0) + 1;
+        }
+      }
       const after = res.state;
       if (b && after.battle && after.battle.glass < b.glass) {
         a.maps[b.mapId] ??= { n: 0, turns: 0, won: 0, t1: 0, glass: 0 };
@@ -344,6 +372,20 @@ function play(bot: Any): Acc {
           if (p === 'won') a.tiers[tier].won++;
           if (p === 'won' && battleStars(after.battle) === 3) a.tiers[tier].three++;
           if (p === 'won' && after.battle.stats.housesHit === 0) a.tiers[tier].clean++;
+          a.houses[after.battle.mapId] ??= {
+            n: 0,
+            won: 0,
+            clean: 0,
+            three: 0,
+            hits: 0,
+            cause: {},
+            turn: {},
+          };
+          const hm = a.houses[after.battle.mapId];
+          hm.n++;
+          if (p === 'won') hm.won++;
+          if (p === 'won' && after.battle.stats.housesHit === 0) hm.clean++;
+          if (p === 'won' && battleStars(after.battle) === 3) hm.three++;
           if (after.battle.kind === 'battle') {
             a.regular++;
             a.regularTurns += after.battle.turn;
@@ -368,7 +410,7 @@ function lone(
   bot: Any,
   mapId: string,
   i: number,
-): { turns: number; won: boolean; glass: number; idle: number } {
+): { turns: number; won: boolean; glass: number; idle: number; clean: boolean; three: boolean } {
   const setup = content.setupForMap(pack, mapId, { seed: `kit-lone/${mapId}/${i}` });
   let state: Any = rules.autoDeploy({ version: 1, run: null, battle: rules.newBattle(setup) });
   const rng = createRng(`kit-lone-bot/${mapId}/${i}`);
@@ -398,6 +440,8 @@ function lone(
     won: b.phase === 'won',
     glass: setup.glass - b.glass,
     idle: 3 - acted.size,
+    clean: b.phase === 'won' && b.stats.housesHit === 0,
+    three: battleStars(b) === 3,
   };
 }
 
@@ -415,13 +459,14 @@ const BOTS = Object.fromEntries(
 );
 const showMaps = args.includes('--maps');
 const showReach = args.includes('--reach');
+const showHouses = args.includes('--houses');
 if (args.includes('--battles')) {
   const ids = args.filter((x) => !x.startsWith('--') && !/^\d+$/.test(x));
   const maps = (Object.values(pack.maps) as Any[]).filter(
     (m) => !m.dev && (ids.length ? ids.includes(m.id) : true),
   );
   const head = Object.keys(BOTS)
-    .map((k) => `${k} turns/t1/glass/idle`.padEnd(28))
+    .map((k) => (showHouses ? `${k} won/clean/3★/turns` : `${k} turns/t1/glass/idle`).padEnd(28))
     .join('');
   console.log(`Lone battles, ${seeds} seeds each, from a full glass\n  ${'map'.padEnd(14)}${head}`);
   const tot: Record<string, { n: number; turns: number; t1: number; glass: number; won: number }> =
@@ -433,13 +478,17 @@ if (args.includes('--battles')) {
         t1 = 0,
         glass = 0,
         idle = 0,
-        won = 0;
+        won = 0,
+        clean = 0,
+        three = 0;
       for (let i = 1; i <= seeds; i++) {
         const r = lone(bot, m.id, i);
         turns += r.turns;
         glass += r.glass;
         idle += r.idle;
         if (r.won) won++;
+        if (r.clean) clean++;
+        if (r.three) three++;
         if (r.won && r.turns === 1) t1++;
       }
       const key = `${k}/${m.kind === 'battle' ? 'regular' : 'boss'}`;
@@ -456,10 +505,11 @@ if (args.includes('--battles')) {
       t.t1 += t1;
       t.glass += glass;
       t.won += won;
-      line +=
-        `${f2(turns, seeds)} / ${pc(t1, seeds)} / ${f2(glass, seeds)} / ${f2(idle, seeds)}`.padEnd(
-          28,
-        );
+      line += (
+        showHouses
+          ? `${pc(won, seeds)} / ${pc(clean, seeds)} / ${pc(three, seeds)} / ${f2(turns, seeds)}`
+          : `${f2(turns, seeds)} / ${pc(t1, seeds)} / ${f2(glass, seeds)} / ${f2(idle, seeds)}`
+      ).padEnd(28);
     }
     console.log(line);
   }
@@ -492,6 +542,26 @@ for (const [skill, bot] of Object.entries(BOTS)) {
     for (const [id, m] of Object.entries(a.maps).sort()) {
       console.log(
         `    ${id.padEnd(14)} ${String(m.n).padStart(4)}  turns ${f2(m.turns, m.n)}  won ${pc(m.won, m.n).padStart(4)}  t1 ${pc(m.t1, m.n).padStart(4)}  glass lost ${f2(m.glass, m.n)}`,
+      );
+    }
+  }
+  if (showHouses) {
+    console.log(
+      '    map (region)              n  won  clean  3-star  hits/battle  by cause; by turn',
+    );
+    const reg = (id: string) => pack.maps[id]?.region ?? '?';
+    for (const [id, h] of Object.entries(a.houses).sort(
+      ([x], [y]) => reg(x).localeCompare(reg(y)) || x.localeCompare(y),
+    )) {
+      if (!h.n) continue;
+      const cause = Object.entries(h.cause)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(' ');
+      const turn = Object.entries(h.turn)
+        .map(([k, v]) => `t${k} ${v}`)
+        .join(' ');
+      console.log(
+        `    ${`${id} (${reg(id)})`.padEnd(24)} ${String(h.n).padStart(4)} ${pc(h.won, h.n).padStart(4)} ${pc(h.clean, h.n).padStart(6)} ${pc(h.three, h.n).padStart(7)} ${f2(h.hits, h.n).padStart(12)}  ${cause}; ${turn}`,
       );
     }
   }
