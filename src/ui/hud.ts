@@ -4,7 +4,7 @@
  *
  * It reads `GameState` and describes it; it never calls the rules or the controller. Every
  * button raises a `UiIntent` (or, for what C11 has no intent for yet, a `HudExtra`: see the
- * Requests in docs/workstreams/hud.md).
+ * Requests in docs/archive/workstreams/hud.md).
  *
  * Touch first (D-012): nothing depends on hover. End turn takes two taps (the first raises
  * `hoverEndTurn` for the forecast and arms a confirm; the second ends), except a mouse click

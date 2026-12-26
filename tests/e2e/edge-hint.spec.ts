@@ -1,9 +1,9 @@
 /**
- * D-031: a side corner tile half off the screen that holds something (a lit move tile once a hero
- * is picked) gets a small chevron on that screen edge. camera17 (D-030d): portrait no longer
- * crops the side tips, and nothing pans on a pick, so the corner she can reach is whole on screen
- * and the chevron never shows on a phone at rest (only after the player's own pinch or drag).
- * Landscape shows the whole board too: no chevron.
+ * D-031: a side corner tile partly off the screen that holds something (a lit move tile once a
+ * hero is picked) gets a small chevron on that screen edge. camera17 (D-030d): nothing pans on a
+ * pick. frame18: portrait lets the side corner tiles' tips run off the screen (their centres stay
+ * a quarter tile in), so the corner she can reach is lit, tappable at its centre, and marked by
+ * the chevron. Landscape shows the whole board: no chevron.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -56,8 +56,10 @@ const tick = (page: Page) => page.waitForTimeout(250);
 test.describe('edge chevron, phone portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  // camera17 (D-030d): the whole board is framed, so her corner move is whole and unmarked.
-  test('the corner she can reach is whole on screen, so no chevron shows', async ({ page }) => {
+  // frame18: the corner's tip runs off the screen, its centre stays on it, and the chevron marks it.
+  test('the corner she can reach is lit on screen, and its cropped tip gets a chevron', async ({
+    page,
+  }) => {
     await ready(page);
     await pastCalm(page);
     await page.waitForTimeout(800);
@@ -70,9 +72,14 @@ test.describe('edge chevron, phone portrait', () => {
     const corner = await at(page, 0, 7);
     const next = await at(page, 1, 7);
     const half = Math.abs(next.x - corner.x);
-    // Its left point is on screen: the whole tile shows.
-    expect(corner.x - half).toBeGreaterThanOrEqual(-0.5);
-    await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(0);
+    // Its centre is a quarter tile (half a half-width) in from the left edge; only its tip is off.
+    expect(corner.x).toBeGreaterThanOrEqual(half / 2 - 0.5);
+    expect(corner.x - half).toBeLessThan(0);
+    // The next tile in is whole.
+    expect(next.x - half).toBeGreaterThanOrEqual(-0.5);
+    await expect(
+      page.locator('[data-testid="edge-hint"][data-on="true"][data-side="left"]'),
+    ).toHaveCount(1);
     await shot(page, 'edge-hint/portrait-pick');
   });
 });

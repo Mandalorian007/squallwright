@@ -14,6 +14,7 @@ import { SPAWN_LABEL } from '../ui/words';
 
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
+import { type BoltPath, boltPath } from './bolt-path';
 import { GLOW, HEX, lin, lin3 } from './colors';
 import type { Drawer, Rgba } from './draw';
 import { HitDiff } from './hit-diff';
@@ -153,6 +154,11 @@ const C = {
   strikeMark: matte(CHARGE_HUE, 1, 0.62),
   /** The ring over a unit standing on a skill target, drawn over its model (glow5). */
   aimRing: matte(CHARGE_HUE, 0.95, 0.5),
+  /**
+   * chain18: the puddle a Bolt preview charges, a calm wash in Wren's gold (the aim's family, so
+   * it is the tile's one aim mark with the bolt's path, never a layer of its own).
+   */
+  aimWet: matte('#ffcf33', 0.11, 0.45),
   /**
    * The selected wright (hud8): a bright bone double ring under its feet, a ripple, and a frame
    * on its tile. Bone, never a hero hue or gold: Wren's own colour is gold, so a gold or hero
@@ -305,6 +311,11 @@ const ABOVE = 0.012;
  * the chip's top on the corner, so the whole chip read as the next tile's).
  */
 const CHIP_AT = 0.2;
+/**
+ * boss18: the tiles (dx, dy pairs) a hero's hanging DOWN! chip covers: below on screen (+x, +y,
+ * both) and either side on the same screen row.
+ */
+const DOWN_COVERS = [1, 0, 0, 1, 1, 1, 1, -1, -1, 1] as const;
 /** board13: the most outcome chips a preview shows at once (urgent first). */
 const MAX_CHIPS = 3;
 /** marks17b: the most peek chips shown at once (ui/peek-chips.ts MAX_CHIPS). */
@@ -1076,7 +1087,9 @@ export class Overlays {
         this.flat(d, 'ring', x, y, C.tide, 0, 0.92, sink);
         this.flat(d, 'ring', x, y, C.tide, 0, 0.66, sink);
       }
-      if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen) continue;
+      // boss18: a jammed boss (mired: Bolt reached it in the mud) skips its dig, so its telegraph
+      // goes the moment the jam lands, not at the enemy phase (it read as a stale threat).
+      if (u.gone || !u.intent || u.side !== 'drowned' || u.frozen || u.mired) continue;
       // A Drowned already dying (hit to 0, the death pose, sinking or eaten) threatens no one:
       // its square goes with it, not after its death plays out (ux10, critic9).
       if (u.hp <= 0 || u.pose === 'die' || u.lift < -0.1) continue;
@@ -1249,19 +1262,9 @@ export class Overlays {
     for (const b of this.outcomes) if (b.kind === 'down') chipped = true;
     if (!this.lastPreview && !chipped && this.ready !== null) {
       for (const d of this.diff.doomed()) {
-        out.push({
-          kind: 'down',
-          x: d.x,
-          y: d.y,
-          text: downWord(d),
-          lift: 0,
-          // marks15 (ITB panel #3: "DOWN!" sat beside Wren but meant Hesper): pinned at the
-          // doomed hero's own feet like the preview's chip, never stepped aside onto a neighbour.
-          ox: CHIP_AT,
-          oz: CHIP_AT,
-          below: true,
-          pin: true,
-        });
+        // marks15 (ITB panel #3: "DOWN!" sat beside Wren but meant Hesper): pinned at the
+        // doomed hero's own feet like the preview's chip, never stepped aside onto a neighbour.
+        out.push(this.downChip(d.x, d.y, downWord(d)));
       }
       // truth15 (ITB critic: "Frost froze Wren without warning"): a hero the weather will freeze
       // wears the snowflake chip the Drowned wear, "❄ freezes", like any blow the turn brings.
@@ -1647,9 +1650,13 @@ export class Overlays {
     c[3] = base[3]!;
     // legible18 (stacking): onto a unit, the head stops at the tile's edge, pointing in. The
     // unit's own red-rimmed plate is its target mark, and the head no longer hides under it.
-    const onto = this.occupied(bx, by);
+    // boss18 (casual, ITB panels: the Dredger's red line ran over the player's own hero): a dig
+    // hits every tile of its lane, so its line spans the lane but runs on the ground, under
+    // whoever stands in it; the red hit tiles say who is struck.
+    const under = it.kind === 'line' && !!it.dig;
+    const onto = !under && this.occupied(bx, by);
     const short = onto ? ONTO_SHORT : up ? UP_SHORT : 0.2;
-    this.thickArrow(d, p.ax, p.ay, bx, by, c, 0.9, from, short, false, 0.2, C.threatCore);
+    this.thickArrow(d, p.ax, p.ay, bx, by, c, 0.9, from, short, false, 0.2, C.threatCore, under);
   }
 
   /** The Anchor's chain point toward lane pointer `p`, into `chainAt`. */
@@ -1907,7 +1914,10 @@ export class Overlays {
     }
     d.dim = 1;
     if (!shown) this.targetRings(d, s.targets, hero ? hero[1] : C.aimRing);
-    if (armed && !pushedFrom && this.model.tile(armed.x, armed.y)) {
+    // chain18 (two marks a tile): a Bolt aimed straight at a hero in the water lights her tile
+    // with the gold path running in, her plate's lost pip and her amber "−1"; no frame as well.
+    const shockedAt = shown && armed !== null && this.boltStruckAlly(armed.x, armed.y);
+    if (armed && !pushedFrom && !shockedAt && this.model.tile(armed.x, armed.y)) {
       // The chosen tile: a bone keyline frame, the hero's thick frame and a ring over it all.
       const ring = hero ? hero[1] : C.aimRing;
       if (this.standing(armed.x, armed.y)) d.dim = UNDER_UNIT;
@@ -2012,8 +2022,11 @@ export class Overlays {
     headOnly = false,
     pad = 0.08,
     core: Rgba | null = null,
+    under = false,
   ): void {
     const a = this.a;
+    // boss18: `under` draws depth-tested, beneath the models, where every other arrow is on top.
+    const mat = under ? a.mark : a.markTop;
     const x0 = this.space.wx(ax);
     const z0 = this.space.wz(ay);
     const x1 = this.space.wx(bx);
@@ -2037,23 +2050,22 @@ export class Overlays {
       const m = s0 + shaft / 2;
       const cx = x0 + ux * m;
       const cz = z0 + uz * m;
-      d.mesh(a.quad, a.markTop, cx, y, cz, shaft + pad, 1, w + pad, rot, edge, 1, 0, false);
-      d.mesh(a.quad, a.markTop, cx, y + 0.002, cz, shaft, 1, w, rot, c, 1, 0, false);
-      if (core)
-        d.mesh(a.quad, a.markTop, cx, y + 0.003, cz, shaft, 1, w * 0.3, rot, core, 1, 0, false);
+      d.mesh(a.quad, mat, cx, y, cz, shaft + pad, 1, w + pad, rot, edge, 1, 0, false);
+      d.mesh(a.quad, mat, cx, y + 0.002, cz, shaft, 1, w, rot, c, 1, 0, false);
+      if (core) d.mesh(a.quad, mat, cx, y + 0.003, cz, shaft, 1, w * 0.3, rot, core, 1, 0, false);
     }
     const hm = s1 - head / 2;
     const hx = x0 + ux * hm;
     const hz = z0 + uz * hm;
     const hp = pad * 1.5;
-    d.mesh(a.arrow, a.markTop, hx, y, hz, head + hp, 1, k * 1.5 + hp * 1.8, rot, edge, 1, 0, false);
-    d.mesh(a.arrow, a.markTop, hx, y + 0.002, hz, head, 1, k * 1.5, rot, c, 1, 0, false);
+    d.mesh(a.arrow, mat, hx, y, hz, head + hp, 1, k * 1.5 + hp * 1.8, rot, edge, 1, 0, false);
+    d.mesh(a.arrow, mat, hx, y + 0.002, hz, head, 1, k * 1.5, rot, c, 1, 0, false);
     if (core) {
       // A small pale chevron inside the head, set back from the tip.
       const cm = hm - head * 0.12;
       d.mesh(
         a.arrow,
-        a.markTop,
+        mat,
         x0 + ux * cm,
         y + 0.003,
         z0 + uz * cm,
@@ -2111,6 +2123,7 @@ export class Overlays {
     this.pvFrozen.clear();
     this.pvWake.clear();
     this.pvChainTiles.clear();
+    this.pvBolt = null;
     this.previewWins = false;
     this.outcomes = [];
     if (!p) return;
@@ -2130,7 +2143,32 @@ export class Overlays {
     }
     this.pvChain.length = 0;
     for (const e of p.events) this.previewEvent(e, pos, hp);
-    this.chainPath(pos);
+    // chain18: a Bolt draws its whole path (strike, charged puddle, chain to every unit it
+    // touches, heroes too); other lightning keeps the marks17 line to the Drowned.
+    this.pvBolt = boltPath(
+      p.events,
+      this.model.units
+        .filter((u) => !u.gone)
+        .map((u) => ({
+          id: u.id,
+          x: Math.round(u.x),
+          y: Math.round(u.y),
+          size: u.size,
+          side: u.side,
+        })),
+    );
+    if (this.pvBolt) {
+      const st = this.pvBolt.strike;
+      // A hero on the struck tile: her chip and plate mark it, not the brackets as well.
+      if (this.boltStruckAlly(st.x, st.y)) {
+        const x = this.space.wx(st.x);
+        const z = this.space.wz(st.y);
+        this.marks = this.marks.filter(
+          (m) => !(m.c === C.strikeMark && Math.abs(m.x - x) < 0.5 && Math.abs(m.z - z) < 0.5),
+        );
+      }
+      this.boltMarks(this.pvBolt);
+    } else this.chainPath(pos);
     // (previewEvent set pvCast: TS still holds the null from the reset above.)
     const cast = this.pvCast as Extract<GameEvent, { type: 'cast' }> | null;
     if (cast?.ability === 'gust') {
@@ -2193,8 +2231,24 @@ export class Overlays {
     for (const id of this.hurt) {
       const u = this.model.byId.get(id);
       if (!u || u.gone) continue;
+      // chain18: a hero the Bolt shocks wears the amber "−1" chip (buildOutcomes) instead of a
+      // red ring: red is the Drowned's threat, and this is a warning about your own move.
+      if (this.boltAlly(id)) continue;
       this.targetRing(u);
     }
+  }
+
+  /** chain18: the Bolt preview strikes (x, y) and a hero it shocks stands there. */
+  private boltStruckAlly(x: number, y: number): boolean {
+    const b = this.pvBolt;
+    if (!b || b.strike.x !== x || b.strike.y !== y) return false;
+    return b.hits.some((h) => h.ally && h.amount > 0 && h.at.x === x && h.at.y === y);
+  }
+
+  /** chain18: the Bolt preview's friendly-fire hit on hero `id`, if any. */
+  private boltAlly(id: string): number {
+    const h = this.pvBolt?.hits.find((x) => x.id === id && x.ally);
+    return h ? h.amount : 0;
   }
 
   /**
@@ -2291,27 +2345,54 @@ export class Overlays {
         pin: true,
       });
     }
+    // chain18 (ITB panel 17 #2: "the −3 badge said nothing about friendly fire"): each hero the
+    // Bolt's chain shocks wears an amber "−1" at its own feet, pinned there. Amber with a dark
+    // keyline, never the Drowned's red; a hero it downs wears DOWN! instead.
+    if (this.pvBolt) {
+      for (let i = this.pvBolt.hits.length - 1; i >= 0; i--) {
+        const h = this.pvBolt.hits[i]!;
+        if (!h.ally || h.amount <= 0 || downs.some((d) => d.id === h.id)) continue;
+        out.unshift({
+          kind: 'hurt',
+          x: h.at.x,
+          y: h.at.y,
+          text: `\u2212${h.amount}`,
+          // Centred on her feet, not hung under them: the hero below her (often Wren, who casts
+          // from beside the water) keeps her plate in sight.
+          lift: 0.12,
+          ox: 0,
+          oz: 0,
+          pin: true,
+        });
+      }
+    }
     // hurl12 (critic11 P1: DOWN!/FALLS! floated off their wrights): pinned at the hero's feet
     // (or where the push lands her), never nudged a tile away.
     for (let i = downs.length - 1; i >= 0; i--) {
       const d = downs[i]!;
       const l = this.landings.find((x) => x.unit === d.id);
-      out.unshift({
-        kind: 'down',
-        x: l ? l.bx : d.x,
-        y: l ? l.by : d.y,
-        text: downWord(d),
-        lift: 0,
-        ox: CHIP_AT,
-        oz: CHIP_AT,
-        below: true,
-        pin: true,
-      });
+      out.unshift(this.downChip(l ? l.bx : d.x, l ? l.by : d.y, downWord(d)));
     }
     // board13 (audit #2, research "cap simultaneous chips"): at most MAX_CHIPS outcome chips;
     // the most urgent come first (a hero down, a skip, a fall), house chips after.
     if (out.length > MAX_CHIPS) out.length = MAX_CHIPS;
     this.outcomes = out;
+  }
+
+  /**
+   * A hero's DOWN! chip, pinned to their own tile. It hangs under their feet, unless a house
+   * stands where it would hang (the tiles below on screen and beside on the same row): then
+   * boss18 (ITB panel 78: "DOWN!" covered a house) centres it on the hero's own body instead,
+   * which it names, and the house stays in view.
+   */
+  private downChip(x: number, y: number, text: string): BoardBadge {
+    const m = this.model;
+    let house = false;
+    for (let i = 0; i < DOWN_COVERS.length && !house; i += 2) {
+      house = m.tile(x + DOWN_COVERS[i]!, y + DOWN_COVERS[i + 1]!)?.kind === 'house';
+    }
+    if (house) return { kind: 'down', x, y, text, lift: 0.45, ox: 0, oz: 0, pin: true };
+    return { kind: 'down', x, y, text, lift: 0, ox: CHIP_AT, oz: CHIP_AT, below: true, pin: true };
   }
 
   /** The chain links of the preview being built (chainPath draws them). */
@@ -2368,6 +2449,155 @@ export class Overlays {
         emissive: 0,
         blink: 0,
       });
+    }
+  }
+
+  /** chain18: the current preview's Bolt path (null for any other preview). */
+  private pvBolt: BoltPath | null = null;
+
+  /** Tests and probes: the Bolt path the preview draws. */
+  boltPreview(): BoltPath | null {
+    return this.pvBolt;
+  }
+
+  /**
+   * chain18: a Bolt's whole consequence on the board, in Wren's gold and in the aim's family
+   * (two marks a tile at most):
+   *
+   *  - the charged puddle: every wet tile the chain reaches, a calm gold wash, so it reads why
+   *    the chain goes where it goes;
+   *  - one zigzag path with a dark keyline: Wren's tile to the struck tile, then on through the
+   *    water to every unit the chain touches (Drowned and heroes);
+   *  - a unit's own tile: the path stops at its edge; the unit's plate, skull or (a hero it
+   *    shocks) amber "−1" chip mark the tile, nothing else.
+   */
+  private boltMarks(b: BoltPath): void {
+    const k = (c: Coord) => c.y * 1024 + c.x;
+    // A tile a unit stands on already wears its marks (plate, chip, skull, its own telegraph):
+    // the path runs to its edge and stops, so the unit is what the eye lands on (and the tile
+    // keeps the two-mark budget). Wren's own tile wears her selection the same way.
+    const quiet = new Set<number>();
+    for (const u of this.model.units) {
+      if (u.gone || u.hp <= 0) continue;
+      const n = u.size ?? 1;
+      const ux = Math.round(u.x);
+      const uy = Math.round(u.y);
+      for (let dy = 0; dy < n; dy++)
+        for (let dx = 0; dx < n; dx++) quiet.add(k({ x: ux + dx, y: uy + dy }));
+    }
+    if (b.from) quiet.add(k(b.from));
+    const c = AIM_HERO[b.caster]?.[1] ?? C.aimMark;
+    this.pvChainTiles.clear();
+    for (const t of b.line) this.pvChainTiles.add(k(t));
+    for (const t of b.reach) {
+      this.pvChainTiles.add(k(t));
+      if (quiet.has(k(t)) || (t.x === b.strike.x && t.y === b.strike.y)) continue;
+      this.marks.push({
+        mesh: 'quad',
+        x: this.space.wx(t.x),
+        y: this.markTop(t.x, t.y) + ABOVE + 0.003,
+        z: this.space.wz(t.y),
+        sx: 0.92,
+        sy: 1,
+        sz: 0.92,
+        rot: 0,
+        c: C.aimWet,
+        emissive: 0,
+        blink: 0,
+        yield: t,
+      });
+    }
+    const edges: Mark[] = [];
+    const golds: Mark[] = [];
+    const pairs: [Coord, Coord][] = [];
+    for (let i = 1; i < b.line.length; i++) pairs.push([b.line[i - 1]!, b.line[i]!]);
+    for (const l of b.links) pairs.push([l.from, l.to]);
+    for (const [a, z] of pairs) {
+      this.boltStroke(a, z, quiet.has(k(a)), quiet.has(k(z)), c, edges, golds);
+    }
+    // Every keyline first, then every gold stroke: crossings read as one path.
+    for (const m of edges) this.marks.push(m);
+    for (const m of golds) this.marks.push(m);
+  }
+
+  /**
+   * chain18: one link of the Bolt's path, tile centre to tile centre, as a flat zigzag (a11y R1:
+   * a lightning stroke, not a bar) drawn over the models with a dark keyline. Each half lies on
+   * its own tile, so the mark census counts it there; a `skip` end draws no half on its tile.
+   */
+  private boltStroke(
+    a: Coord,
+    b: Coord,
+    skipA: boolean,
+    skipB: boolean,
+    c: Rgba,
+    edges: Mark[],
+    golds: Mark[],
+  ): void {
+    const x0 = this.space.wx(a.x);
+    const z0 = this.space.wz(a.y);
+    const x1 = this.space.wx(b.x);
+    const z1 = this.space.wz(b.y);
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.01) return;
+    // Perpendicular, for the zig: a quarter along it steps out, three quarters back.
+    const nx = -dz / len;
+    const nz = dx / len;
+    const AMP = 0.11;
+    const y = Math.max(this.markTop(a.x, a.y), this.markTop(b.x, b.y), LAND_Y) + ABOVE + 0.045;
+    const pt = (t: number, o: number): [number, number] => [
+      x0 + dx * t + nx * o,
+      z0 + dz * t + nz * o,
+    ];
+    // Centre A → zig → the shared edge → zag → centre B. The jump of an Arc keeps its two halves
+    // on the end tiles (its middle crosses the dry gap).
+    const h = 0.5 / len;
+    const pts: [number, number][] = [
+      pt(0, 0),
+      pt(h * 0.5, AMP),
+      pt(h, 0),
+      pt(1 - h, 0),
+      pt(1 - h * 0.5, -AMP),
+      pt(1, 0),
+    ];
+    // Each half gives way on its own tile when a Drowned will hit it (marks17b, like Rime's
+    // beads): the threat and its line are the two marks that stay there.
+    const seg = (p: [number, number], q: [number, number], tile: Coord) => {
+      const sx = q[0] - p[0];
+      const sz = q[1] - p[1];
+      const l = Math.hypot(sx, sz);
+      if (l < 0.005) return;
+      const rot = Math.atan2(-sz, sx);
+      const mx = (p[0] + q[0]) / 2;
+      const mz = (p[1] + q[1]) / 2;
+      const base = {
+        mesh: 'quad' as const,
+        y,
+        z: mz,
+        sy: 1,
+        rot,
+        emissive: 0,
+        blink: 0,
+        top: true,
+        yield: tile,
+      };
+      edges.push({ ...base, x: mx, sx: l + 0.1, sz: 0.2, c: C.edge, y: y - 0.002 });
+      golds.push({ ...base, x: mx, sx: l + 0.06, sz: 0.1, c });
+    };
+    if (!skipA) {
+      seg(pts[0]!, pts[1]!, a);
+      seg(pts[1]!, pts[2]!, a);
+    }
+    // A link longer than a tile step (Arc's jump): the gap's own run, straight.
+    if (len > 1.01) {
+      const gap = { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) };
+      seg(pts[2]!, pts[3]!, gap);
+    }
+    if (!skipB) {
+      seg(pts[3]!, pts[4]!, b);
+      seg(pts[4]!, pts[5]!, b);
     }
   }
 

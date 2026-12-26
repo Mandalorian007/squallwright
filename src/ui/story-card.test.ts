@@ -124,6 +124,17 @@ describe('story card', () => {
     expect(b!.querySelector<SVGElement>('svg')!.dataset.mood).toBe('worried');
   });
 
+  it('boss18: in a boss scene the boss holds the stage while the narrator speaks', () => {
+    const scene = loadStory().scenes['meet:reedwater']!;
+    expect(scene.lines[0]!.who).toBe('narrator');
+    showStoryCard({ doc: document, host: document.body, scene, kicker: 'K', onDone: () => {} });
+    const bust = document.querySelector<HTMLElement>('[data-testid="story-bust"]')!;
+    expect(bust.querySelector<SVGElement>('svg')!.dataset.face).toBe('dredger');
+    // The line's own face chip still says the narrator speaks.
+    const line = document.querySelector<HTMLElement>('.sw-story__line')!;
+    expect(line.querySelector<SVGElement>('svg')!.dataset.face).toBe('narrator');
+  });
+
   it('story17: a stage up top shows the place and the speaker as a big bust, keeping their side', () => {
     let done = 0;
     const c = showStoryCard({

@@ -1,0 +1,133 @@
+# Archived workstream notes
+
+Lane briefs and logs from waves 0–9 (2026-12-15 to 12-21), moved here in docs19 (wave 19). From wave 10 on, briefs were given to lanes by the PM directly and the outcomes are recorded in [`docs/DECISIONS.md`](../../DECISIONS.md) and the commit log. Nothing here is live: read a note for the history of a feature, not for how the code works today.
+
+One line each: file · last touched · title.
+
+- [_casual](_casual.md) · 2026-12-18 · Casual push (D-032): PM brief
+- [_common](_common.md) · 2026-12-16 · Common brief (every lane)
+- [_launch1](_launch1.md) · 2026-12-16 · Launch wave 1 (2026-12-16) — PM brief
+- [_polish5](_polish5.md) · 2026-12-18 · Polish wave 5: review, harden, polish before the owner's first playtest
+- [_refine2](_refine2.md) · 2026-12-18 · Refine wave 2 (D-032): from the cold critic
+- [_refine3](_refine3.md) · 2026-12-18 · Refine wave 3 (D-032): from critic 2
+- [_refine4](_refine4.md) · 2026-12-18 · Refine wave 4 (D-032): from critic 3
+- [_vibe7](_vibe7.md) · 2026-12-20 · Wave 7 — "Vibe": colour mood and combat feel (2026-12-20, overnight)
+- [_wave0](_wave0.md) · 2026-12-15 · Wave 0: foundation
+- [_wave1](_wave1.md) · 2026-12-15 · Wave 1: M1, one true battle
+- [a11y](a11y.md) · 2026-12-15 · a11y (wave 1)
+- [aim5](aim5.md) · 2026-12-16 · aim5
+- [audio](audio.md) · 2026-12-16 · audio (wave 1)
+- [audio2](audio2.md) · 2026-12-16 · audio2
+- [audio3](audio3.md) · 2026-12-16 · audio3
+- [audio4](audio4.md) · 2026-12-16 · audio4
+- [audio7](audio7.md) · 2026-12-21 · audio7 — combat audio (wave 7 "Stormlit")
+- [balance2](balance2.md) · 2026-12-16 · balance2
+- [battle](battle.md) · 2026-12-15 · battle (wave 1)
+- [bay](bay.md) · 2026-12-16 · Bay lane
+- [board](board.md) · 2026-12-15 · board (wave 1)
+- [board2](board2.md) · 2026-12-15 · board2 (the board's known gaps)
+- [board3](board3.md) · 2026-12-18 · board3
+- [board4](board4.md) · 2026-12-16 · board4
+- [board4c](board4c.md) · 2026-12-16 · board4c: move range and the water light spot
+- [board5](board5.md) · 2026-12-16 · board5
+- [board6](board6.md) · 2026-12-18 · board6: board and HUD agree, spawn label, landscape room, frost stripes (polish5)
+- [board8](board8.md) · 2026-12-21 · board8: weather marks, chasms that read as void, Drowned that stand off the grass
+- [boss5](boss5.md) · 2026-12-18 · boss5: bosses read as bosses (polish wave 5, critic4 #17)
+- [bosses](bosses.md) · 2026-12-16 · bosses (M3)
+- [bosstune](bosstune.md) · 2026-12-16 · bosstune
+- [bot](bot.md) · 2026-12-15 · bot
+- [bot2](bot2.md) · 2026-12-15 · bot2
+- [camera1](camera1.md) · 2026-12-16 · camera1 — D-030c fixed framing (launch wave 1)
+- [clarity](clarity.md) · 2026-12-15 · clarity
+- [codefix5](codefix5.md) · 2026-12-18 · codefix5 (polish wave 5): fixes for the code review
+- [content](content.md) · 2026-12-15 · content (wave 1)
+- [controller](controller.md) · 2026-12-16 · controller (wave 1)
+- [copy6](copy6.md) · 2026-12-18 · copy6: polish5 copy fixes (critic5 #5, #9, #10, #11, #13)
+- [core](core.md) · 2026-12-18 · core: casual rules and numbers (D-032)
+- [critic](critic.md) · 2026-12-15 · critic
+- [critic2](critic2.md) · 2026-12-16 · critic2
+- [daily](daily.md) · 2026-12-16 · daily (M2)
+- [daily1](daily1.md) · 2026-12-16 · daily1 (launch wave 1): Daily Squall framing and title buttons
+- [death7](death7.md) · 2026-12-21 · death7: enemy attacks, deaths, bosses (wave 7 "Stormlit")
+- [fallback](fallback.md) · 2026-12-16 · fallback
+- [final5](final5.md) · 2026-12-18 · final5 (polish wave 5): floater pile-up, intro card timing
+- [flow](flow.md) · 2026-12-18 · flow: run structure, retry, stars, auto-deploy (D-032)
+- [foundation](foundation.md) · 2026-12-16 · foundation (wave 0)
+- [frame2](frame2.md) · 2026-12-18 · frame2 (refine wave 2): render frame and overlays
+- [frame4](frame4.md) · 2026-12-18 · frame4: board fit, calm camera, solid target fill (refine4 #6, #7, #9)
+- [frame9](frame9.md) · 2026-12-21 · frame9: the portrait crop never cuts what matters; the done check on its own hero
+- [fx](fx.md) · 2026-12-15 · fx (wave 1)
+- [fx2](fx2.md) · 2026-12-16 · fx2 · Flash safety, allocations, pre-warm, weather truth
+- [gatespeed](gatespeed.md) · 2026-12-16 · gatespeed
+- [glow5](glow5.md) · 2026-12-16 · glow5: quiet selectors, a target you can see under a unit, a clean title sky
+- [harden5](harden5.md) · 2026-12-18 · harden5 (polish wave 5): hardening fixes
+- [help](help.md) · 2026-12-18 · help: guidance and clarity (D-032)
+- [hint2](hint2.md) · 2026-12-18 · hint2: concrete Hint, straight-line teaching, coach line from the checkmarks (refine wave 2)
+- [hint4](hint4.md) · 2026-12-18 · hint4: the Hint as a plan (refine4 #1, #2, #4, #5)
+- [hub](../../hub.md) · 2026-12-16 · Stormwatch hub: Discord link, events and rewards (hub1) · **live, moved to docs/hub.md**
+- [hud](hud.md) · 2026-12-16 · hud (wave 1)
+- [hud2](hud2.md) · 2026-12-16 · hud2
+- [hud3](hud3.md) · 2026-12-18 · hud3
+- [hud4](hud4.md) · 2026-12-16 · hud4
+- [hud5](hud5.md) · 2026-12-18 · hud5
+- [hud7](hud7.md) · 2026-12-21 · hud7 — Stormlit HUD skin (wave 7)
+- [impact7](impact7.md) · 2026-12-20 · impact7 — impact core (wave 7 "Stormlit")
+- [input2](input2.md) · 2026-12-16 · input2: the command flow
+- [input3](input3.md) · 2026-12-16 · input3: finish the command flow
+- [integrate-casual](integrate-casual.md) · 2026-12-18 · Integrate casual (D-032): phase A
+- [integrate](integrate.md) · 2026-12-16 · integrate (M2)
+- [intro3](intro3.md) · 2026-12-18 · intro3: intro cards on first sight, weather cards, weather-change flash (refine3)
+- [juice](juice.md) · 2026-12-18 · juice: feedback and celebration (D-032)
+- [look7](look7.md) · 2026-12-21 · look7: Stormlit is the look, and the weather is in the air
+- [marks6](marks6.md) · 2026-12-16 · marks6: target marks, cue clean-up, occlusion and plates, damage read
+- [mobile-shell](mobile-shell.md) · 2026-12-16 · mobile-shell (wave 1)
+- [music](music.md) · 2026-12-16 · music
+- [offline](offline.md) · 2026-12-16 · offline
+- [onboard1](onboard1.md) · 2026-12-16 · onboard1: a first battle lost is not the end (D-030a/b)
+- [overlay3](overlay3.md) · 2026-12-18 · overlay3: one overlay per unit, hint ghost (refine3 #5, #3)
+- [overlay5](overlay5.md) · 2026-12-18 · overlay5: board overlay declutter (polish wave 5)
+- [pace7](pace7.md) · 2026-12-21 · pace7 — Drowned turn pacing (wave 7 "Vibe", feel7 §2(e))
+- [perf](perf.md) · 2026-12-15 · perf
+- [perf2](perf2.md) · 2026-12-15 · perf2
+- [perf3](perf3.md) · 2026-12-16 · perf3
+- [polish1](polish1.md) · 2026-12-16 · polish1: launch follow-ups
+- [polish4](polish4.md) · 2026-12-18 · polish4: cards, button words, refusals, the run's end (critic3 #3, #8, #9, #10)
+- [polish7](polish7.md) · 2026-12-16 · polish7 (glass arithmetic, clipping, occlusion subjects, P3s)
+- [polish9](polish9.md) · 2026-12-21 · polish9: live-build fixes (stray SUNK!, weather card timing)
+- [portrait1](portrait1.md) · 2026-12-16 · portrait1 — D-030c-2 bigger portrait board
+- [qa](qa.md) · 2026-12-16 · qa
+- [readable1](readable1.md) · 2026-12-16 · readable1: no stacked wrights, preview tags on the target, Drowned you can see
+- [readout](readout.md) · 2026-12-16 · readout
+- [refine1](refine1.md) · 2026-12-18 · refine1: win screen, HUD text, win check (D-032 casual redesign)
+- [regions](regions.md) · 2026-12-15 · regions (wave 2)
+- [render-spike](render-spike.md) · 2026-12-16 · render-spike (wave 0)
+- [review](review.md) · 2026-12-16 · review
+- [rime1](rime1.md) · 2026-12-16 · rime1 — launch wave 1 (port 5485)
+- [rough5](rough5.md) · 2026-12-18 · rough5: board fit, no pick pan, the final under 4 turns, the Maelstrom hint (polish wave 5)
+- [rules-core](rules-core.md) · 2026-12-15 · rules-core (wave 1)
+- [rules-spec](rules-spec.md) · 2026-12-16 · rules-spec (wave 0)
+- [rules3](rules3.md) · 2026-12-18 · rules3: contract-docs pass
+- [rulesdoc](rulesdoc.md) · 2026-12-15 · rulesdoc
+- [run-flow](run-flow.md) · 2026-12-15 · run-flow (wave 2)
+- [runwire](runwire.md) · 2026-12-15 · runwire (real runs in the shipped game)
+- [screens2](screens2.md) · 2026-12-16 · screens2: the screens between battles, read cold
+- [screens5](screens5.md) · 2026-12-18 · screens5: run screens, title and upgrade polish (polish wave 5)
+- [ship](ship.md) · 2026-12-16 · ship
+- [skin](skin.md) · 2026-12-18 · skin: Storm Carnival UI (D-032)
+- [smokefix](smokefix.md) · 2026-12-16 · Lane: smokefix
+- [tap4](tap4.md) · 2026-12-16 · tap4
+- [taps2](taps2.md) · 2026-12-18 · taps2 (refine wave 2, D-032): one tap to move, two taps to cast
+- [teach5](teach5.md) · 2026-12-18 · teach5 (polish wave 5): teaching, intro cards, Hint
+- [title-art](title-art.md) · 2026-12-15 · title-art
+- [tutorial](tutorial.md) · 2026-12-15 · tutorial
+- [units](units.md) · 2026-12-15 · units (wave 1)
+- [units2](units2.md) · 2026-12-16 · units2 (region boss models)
+- [units3](units3.md) · 2026-12-16 · units3 (x-ray, phone legibility, allocations)
+- [units4](units4.md) · 2026-12-16 · units4 (aimed-at fade, pips, wright identity, beetle, light blob)
+- [vfx7](vfx7.md) · 2026-12-21 · vfx7 — per-ability VFX (feel7 §2b)
+- [words](words.md) · 2026-12-15 · words (M2)
+- [words2](words2.md) · 2026-12-16 · words2
+- [words3](words3.md) · 2026-12-16 · words3
+- [words4](words4.md) · 2026-12-18 · words4: plain language and teaching (D-032)
+- [words5](words5.md) · 2026-12-18 · words5: copy that agrees, intro cards (refine2)
+- [world](world.md) · 2026-12-18 · world: the 3D look (D-032)

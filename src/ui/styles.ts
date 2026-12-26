@@ -580,7 +580,7 @@ ${PL} .sw-read[data-help] { font-size: 13px; }
 ${PL} .sw-read[data-help] .sw-read__line { line-height: 1.07; }
 ${PL} .sw-insp { padding: 4px 5px; }
 
-/* ---- a11y (docs/workstreams/a11y.md): additive only, kept last so it wins ---- */
+/* ---- a11y (docs/archive/workstreams/a11y.md): additive only, kept last so it wins ---- */
 .sw-vol:focus-visible, .sw-panel button:focus-visible { outline: 2px solid var(--sw-whitewash); outline-offset: 2px; }
 /* The engine's canvas is focusable (tabIndex 0) but sets an inline outline: none. */
 #app canvas:focus-visible { outline: 2px solid var(--sw-whitewash) !important; outline-offset: -2px; }

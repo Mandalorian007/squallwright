@@ -1,7 +1,7 @@
 /**
  * The player's motion and contrast preferences, from the OS through CSS media queries. Read
  * them where motion is made: camera eases, screen shake, sky flashes and HUD animations
- * (docs/workstreams/a11y.md, Requests). Safe to call outside a browser (answers false).
+ * (docs/archive/workstreams/a11y.md, Requests). Safe to call outside a browser (answers false).
  */
 
 type MediaHost = { matchMedia?: (q: string) => MediaQueryList };

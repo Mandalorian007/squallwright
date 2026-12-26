@@ -1,5 +1,5 @@
 /**
- * The palette (docs/vision-casual.md "Look", D-032: "Storm Carnival"), as CSS hex. Every lane
+ * The palette (docs/design.md "Look", D-032: "Storm Carnival"), as CSS hex. Every lane
  * draws from these; a colour not here is a question for the PM, not a new constant.
  *
  * The law (D-032, retiring "three lights only"): glow and saturation are for what you act on or
