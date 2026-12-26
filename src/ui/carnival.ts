@@ -246,6 +246,11 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-insp__hp[data-wounded] .sw-insp__pip[data-on] { background: var(--sc-threat); border-color: var(--sc-line); }
 .sw-insp__tag { border-color: var(--sc-soft); color: var(--sc-text); }
 .sw-insp__tag[data-tag="wounded"] { border-color: var(--sc-threat); color: #ff8a6e; }
+/* hud17: the boss card's "More": the only live control on a pass-through card. */
+.sw-insp__more[hidden], .sw-insp__morebtn[hidden] { display: none; }
+.sw-insp__morebtn { pointer-events: auto; align-self: flex-start; margin: 2px -6px -4px; padding: 6px 6px; min-height: 32px;
+  background: none; border: 0; color: var(--sc-soft); font: inherit; font-size: 13px; font-weight: 800;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* A tile's tip (hud8): a small glass bubble over the tapped tile with a tail pointing at it, so
    the action bar under the thumb never goes away. */
 .sw-insp[data-tip] { overflow: visible; padding: 7px 12px 8px; gap: 2px; border-width: 2px; border-radius: 12px;
@@ -339,21 +344,25 @@ ${PP} .sw-alm__head, ${PP} .sw-alm__titles { min-width: 0; }
 ${PP} .sw-alm > .sw-label { display: none; }
 ${PP} .sw-alm__head { gap: 6px; }
 ${PP} .sw-alm .sw-glyph { width: 30px; height: 30px; }
-${PP} .sw-alm__name { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-${PP} .sw-alm__band { font-size: 15px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+${PP} .sw-alm__name { font-size: 18px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${PP} .sw-alm__band { font-size: 13px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   max-width: 100%; }
 ${PP} .sw-alm__name { line-height: 1; }
 ${PP} .sw-alm__short { display: none; }
-/* flow15: next turn's weather, a small glass chip over the board's top-left sky (portrait). */
-.sw-alm__soon { display: flex; gap: 5px; align-items: baseline; padding: 4px 10px; border-radius: 14px;
-  white-space: nowrap; pointer-events: none; line-height: 1.1; background: var(--sc-glass); border: 2px solid var(--sc-line); }
-.sw-alm__soon[hidden] { display: none; }
-/* integrate15: once the battle is won there is no next turn, and bossfeel15's boss-fall card
-   sits where the chip floats (it hid "THE" of "THE DREDGER SINKS!"). */
-.sw-banner[data-on][data-step="won"] ~ .sw-alm__soon { display: none; }
-.sw-alm__soon-label { font-size: 12px; font-weight: 700; color: var(--sc-soft); }
-.sw-alm__soon-label::after { content: ':'; }
-.sw-alm__soon-name { font-size: 14px; font-weight: 800; color: var(--sc-text); }
+/* hud17 (casual 025, itb #10): one weather widget, now and next. Line 1 is this turn ("RAIN on
+   puddles"), line 2 next turn ("Next: Wind"); the floating "Next turn" chip that disagreed with
+   the badge is gone. Other layouts keep the card's own "Next" line. */
+.sw-alm__now { display: contents; }
+${PP} .sw-alm__now { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.sw-alm__then { display: none; }
+${PP} .sw-alm__then { display: block; font-size: 12px; font-weight: 700; line-height: 1.15; color: var(--sc-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${PP} .sw-alm__then[hidden] { display: none; }
+${PP} .sw-alm__then-name { font-size: 13px; font-weight: 800; color: var(--sc-text); }
+${PP} .sw-alm__then::before { content: '→ '; }
+${PP} .sw-alm__titles { justify-content: center; gap: 1px; }
+/* Sound lives in the pause sheet upright (hud17: two rows, not three); the bar keeps pause. */
+${PP} .sw-turn__btns .sw-hb[aria-label^="Sound"] { display: none; }
 ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
 /* A boss battle's "14 · Boss" widens the turn box: the weather chip gives up its icon so the band's
    two lines still fit (boss-turn e2e at 390 and 360 px). */
@@ -365,7 +374,7 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm .sw
    the first battle laid out (mobile.spec, story13). 2 px less side padding each way and 14 px
    (the 360 px size) leave room in either face. */
 ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm { padding: 0 6px; }
-${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { font-size: 14px; }
+${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { font-size: 13px; }
 /* On the narrowest phones (360 px) the chip keeps its name and the sheet a tap opens; the band
    ("On puddles") gives way to the goal line. */
 @media (max-width: 379px) {
@@ -482,7 +491,7 @@ ${PP} .sw-read[data-long="2"] { font-size: 12px; }
   ${PP} .sw-alm { padding: 0 6px; gap: 4px; min-width: 0; }
   ${PP} .sw-alm .sw-glyph { width: 24px; height: 24px; }
   ${PP} .sw-alm__name { font-size: 17px; }
-  ${PP} .sw-alm__band { font-size: 14px; }
+  ${PP} .sw-alm__band { font-size: 12px; }
   ${PP} .sw-glass__heart { width: 18px; height: 18px; }
   ${PP} .sw-glass__row { gap: 4px; }
   ${PP} .sw-units { gap: 4px; }

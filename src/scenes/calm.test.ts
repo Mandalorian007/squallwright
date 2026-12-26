@@ -37,9 +37,19 @@ describe('the calm opening (R-10.1b)', () => {
       expect(b.phase).toBe('player');
       expect(b.turn).toBe(1);
       expect(isCalmTurn(b)).toBe(true);
-      expect(drowned(s), map).toEqual([]);
+      // pace17 (R-10.1c): but a map's practice Drowned, which stand still with no intent.
+      const practice = m.units.filter((u) => u.practice);
+      expect(
+        drowned(s).filter((u) => !u.practice),
+        map,
+      ).toEqual([]);
+      expect(drowned(s).map((u) => [u.x, u.y, u.def, u.intent])).toEqual(
+        practice.map((u) => [u.x, u.y, u.def, null]),
+      );
       const opening = b.spawns.filter((x) => x.opening);
-      expect(opening.map((x) => [x.x, x.y, x.def])).toEqual(m.units.map((u) => [u.x, u.y, u.def]));
+      expect(opening.map((x) => [x.x, x.y, x.def])).toEqual(
+        m.units.filter((u) => !u.practice).map((u) => [u.x, u.y, u.def]),
+      );
       // Nothing is telegraphed and the coming turn threatens nothing.
       const f = rules.forecastTurn(s);
       expect(f.summary.housesHit).toBe(0);
@@ -76,7 +86,8 @@ describe('the calm opening (R-10.1b)', () => {
     expect(b.turn).toBe(2);
     expect(isCalmTurn(b)).toBe(false);
     expect(b.calm).toBeUndefined();
-    expect(drowned(r.state).length).toBe(marks);
+    // pace17 (R-10.1c): Sluice's practice beetle stood through the calm turn too.
+    expect(drowned(r.state).length).toBe(marks + drowned(s).length);
     expect(drowned(r.state).every((u) => u.intent !== null)).toBe(true);
     // And turn 2 ends with a real Drowned step.
     const t2 = rules.applyAction(r.state, { type: 'endTurn' });
@@ -118,7 +129,7 @@ describe('the calm opening (R-10.1b)', () => {
     expect(back.battle!.calm).toBe(true);
     const restarted = rules.applyAction(moved, { type: 'rewind' }).state;
     expect(restarted.battle!.calm).toBe(true);
-    expect(drowned(restarted)).toEqual([]);
+    expect(drowned(restarted)).toEqual(drowned(s));
     // Same seed, same actions: the same events, to the byte.
     const a = rules.applyAction(moved, { type: 'endTurn' });
     const b = rules.applyAction(rules.applyAction(start('reedbeds', 'calm-undo'), mv).state, {

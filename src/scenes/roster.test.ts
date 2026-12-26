@@ -89,7 +89,9 @@ describe('roster16: heroes join one at a time', () => {
     g = rules.applyAction(winNow(g), { type: 'continue' }).state;
     expect(sceneBeforeBattle(g)).toBe('join:hesper');
     g = rules.applyAction(winNow(g), { type: 'continue' }).state;
-    expect(sceneBeforeBattle(g)).toBeNull();
+    // story17: the region boss gets its own meeting before the fight.
+    expect(g.battle?.kind).toBe('boss');
+    expect(sceneBeforeBattle(g)).toBe('meet:reedwater');
     // A full-party run opens on the three-hero prologue and has no join scenes.
     const full = rules.applyAction(newRunState(rules, 'roster-f'), {
       type: 'chooseRegion',

@@ -4,6 +4,7 @@
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../../content';
+import { autoDeployActions } from '../../rules/battle';
 import { intentTiles as rulesIntentTiles } from '../../rules/drowned';
 import { createRules } from '../../rules/index';
 import { createRng } from '../../rules/rng';
@@ -90,6 +91,12 @@ function harness(
       ui = { ...ui, preview: rules.previewAction(state, { type: 'ability', unit, ability, x, y }) };
       return feed([]);
     },
+    /** The scene's auto-deploy (D-032): the wrights placed as a real battle places them. */
+    deploy(): TutorialCue | null {
+      let cue: TutorialCue | null = null;
+      for (const a of state.battle ? autoDeployActions(state.battle) : []) cue = this.dispatch(a);
+      return cue;
+    },
     /** Aim, then confirm on the same tile (the scene's two taps). */
     cast(unit: UnitId, ability: AbilityId, x: number, y: number) {
       this.select(unit);
@@ -112,9 +119,10 @@ type H = ReturnType<typeof harness>;
 function begin(h: H) {
   let cue = h.start();
   if (h.state.battle?.phase === 'deploy') cue = h.dispatch({ type: 'confirmDeploy' });
-  // calm16 (R-10.1b): the calm opening turn teaches nothing; the Drowned rise as it ends.
+  // calm16 (R-10.1b): the calm opening turn teaches nothing but a practice target's line
+  // (pace17, R-10.1c); the Drowned rise as it ends.
   if (h.state.battle?.calm) {
-    expect(cue).toBeNull();
+    expect(cue === null || cue.id.endsWith('Practice') || cue.id === 'boardNote').toBe(true);
     cue = h.dispatch({ type: 'endTurn' });
   }
   return cue;
@@ -167,8 +175,9 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
 
   it('says each line in a few warm words, naming Hint and Undo once', () => {
     const lines = Object.values(CUE_TEXT);
-    // Battle 1's five, then Osric's throw (battle 2) and Hesper's lance (battle 3), two each.
-    expect(lines).toHaveLength(9);
+    // Battle 1's five, then Osric's throw (battle 2) and Hesper's lance (battle 3), two each,
+    // and pace17's calm-turn three: each hero's practice and battle 2's ice-and-rock note.
+    expect(lines).toHaveLength(12);
     for (const l of lines) {
       // flow15: ten words at most, present tense, naming only what is on screen.
       expect(l.split(/\s+/).length).toBeLessThanOrEqual(10);
@@ -233,7 +242,12 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     begin(again);
     again.select('osric');
     expect(again.shown.length).toBeGreaterThan(0);
-    expect(again.shown.every((id) => id === 'throwPick' || id === 'throwAim')).toBe(true);
+    // pace17: plus the calm turn's practice throw (R-10.1c).
+    expect(
+      again.shown.every((id) =>
+        ['boardNote', 'throwPractice', 'throwPick', 'throwAim'].includes(id),
+      ),
+    ).toBe(true);
   });
 
   it('says it has taught once the last cue is gone, before the battle ends (refine3 #7)', () => {
@@ -319,6 +333,101 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     const h4 = harness(t4, 'reedbeds', 'b4');
     expect(begin(h4)).toBeNull();
     expect(t4.lesson).toBe(0);
+  });
+
+  it('gives each new hero a calm practice turn on a target that stands still (pace17)', () => {
+    const done = ['intents', 'select', 'move', 'ability', 'endTurn'];
+    /** A move then a cast by `hero` that sinks a practice beetle and touches no house or wright. */
+    const practiceLine = (h: H, hero: UnitId, ability: AbilityId) => {
+      const s0 = h.state;
+      const moves = rules
+        .legalActions(s0)
+        .filter((a) => a.type === 'move' && a.unit === hero) as Extract<Action, { type: 'move' }>[];
+      for (const mv of [null, ...moves]) {
+        const s1 = mv ? rules.applyAction(s0, mv).state : s0;
+        for (const a of rules.legalActions(s1)) {
+          if (a.type !== 'ability' || a.unit !== hero || a.ability !== ability) continue;
+          const ev = rules.applyAction(s1, a).events;
+          const sank = ev.some((e) => e.type === 'death' || e.type === 'fall');
+          const bad = ev.some(
+            (e) =>
+              e.type === 'houseHit' ||
+              (e.type === 'damage' &&
+                s1.battle?.units.find((u) => u.id === e.unit)?.side === 'wright'),
+          );
+          if (sank && !bad) return { mv, a };
+        }
+      }
+      return null;
+    };
+
+    // Battle 2 (Sluice): Osric's throw, on a beetle standing on the ice.
+    const t2 = createTutorial(undefined, { progress: { version: 1, seen: done, finished: true } });
+    const h2 = harness(t2, 'sluice', 'p2', ['wren', 'osric']);
+    let cue = h2.start();
+    if (h2.state.battle?.phase === 'deploy') cue = h2.deploy();
+    expect(h2.state.battle?.calm).toBe(true);
+    const target = h2.state.battle?.units.filter((u) => u.practice) ?? [];
+    expect(target.map((u) => [u.def, u.x, u.y])).toEqual([['beetle', 4, 4]]);
+    // Only the practice beetle stands; the rest are marks that rise after the calm turn.
+    expect(h2.state.battle?.units.filter((u) => u.side === 'drowned')).toHaveLength(1);
+    // First the board's ice and rocks, one of each pointed at (casual #9).
+    expect(cue?.id).toBe('boardNote');
+    expect(cue?.text).toMatch(/ice.*rocks/);
+    expect(cue?.highlight?.tiles).toHaveLength(2);
+    // A tap: the practice throw, Osric and the beetle outlined.
+    cue = h2.tap();
+    expect(cue).toMatchObject({
+      id: 'throwPractice',
+      highlight: { unit: 'osric', tiles: [{ x: 4, y: 4 }] },
+    });
+    expect(cue?.text).toMatch(/Osric, then throw the beetle/);
+    expect(h2.select('osric')?.id).toBe('throwPractice');
+    const line2 = practiceLine(h2, 'osric', 'gust');
+    expect(line2).not.toBeNull();
+    if (line2?.mv) h2.dispatch(line2.mv);
+    const a2 = line2?.a as Extract<Action, { type: 'ability' }>;
+    h2.cast(a2.unit, a2.ability, a2.x, a2.y);
+    // Thrown: the practice line goes, and nothing else is said on the calm turn.
+    expect(h2.state.battle?.units.some((u) => u.practice && u.hp > 0)).toBe(false);
+    expect(t2.active).toBeNull();
+    expect(h2.select(null)).toBeNull();
+    // Turn 2: the throw's own lesson, as before.
+    expect(h2.dispatch({ type: 'endTurn' })?.id).toBe('throwPick');
+
+    // Battle 3 (Reedbeds): Hesper's lance, on two beetles in a line.
+    const seen3 = [...done, 'throwPick', 'throwAim'];
+    const t3 = createTutorial(undefined, { progress: { version: 1, seen: seen3, finished: true } });
+    const h3 = harness(t3, 'reedbeds', 'p3');
+    cue = h3.start();
+    if (h3.state.battle?.phase === 'deploy') cue = h3.deploy();
+    expect(cue).toMatchObject({ id: 'lancePractice', highlight: { unit: 'hesper' } });
+    expect(cue?.highlight?.tiles).toHaveLength(2);
+    const line3 = practiceLine(h3, 'hesper', 'rime');
+    expect(line3).not.toBeNull();
+    if (line3?.mv) h3.dispatch(line3.mv);
+    const a3 = line3?.a as Extract<Action, { type: 'ability' }>;
+    h3.cast(a3.unit, a3.ability, a3.x, a3.y);
+    expect(t3.active).toBeNull();
+    expect(h3.shown).not.toContain('boardNote');
+    h3.select(null);
+    expect(h3.dispatch({ type: 'endTurn' })?.id).toBe('lancePick');
+  });
+
+  it('drops the practice line unseen-through once the calm turn ends (pace17)', () => {
+    const done = ['intents', 'select', 'move', 'ability', 'endTurn'];
+    const t = createTutorial(undefined, { progress: { version: 1, seen: done, finished: true } });
+    const h = harness(t, 'sluice', 'p4', ['wren', 'osric']);
+    let cue = h.start();
+    if (h.state.battle?.phase === 'deploy') cue = h.deploy();
+    expect(cue?.id).toBe('boardNote');
+    expect(h.select('osric')?.id).toBe('throwPractice');
+    h.select(null);
+    // Ready without practising: the turn-2 lesson takes over and the practice line never returns.
+    expect(h.dispatch({ type: 'endTurn' })?.id).toBe('throwPick');
+    expect(h.state.battle?.units.some((u) => u.practice && u.hp > 0 && !u.frozen)).toBe(true);
+    h.select('osric');
+    expect(h.shown.filter((id) => id === 'throwPractice')).toHaveLength(1);
   });
 
   it('stays silent on every other map, and on unreadable saves starts fresh', () => {
