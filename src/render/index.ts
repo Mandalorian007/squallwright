@@ -129,17 +129,20 @@ const NEAREST_PX = 44;
  */
 const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
 /**
- * camera17 (D-030d): phone portrait shows the whole board at one fixed frame per battle. The
- * crop of frame8..edges16 (side tips past the screen, a keep span that grew with the marks, a
- * pick that eased the board out, a calm-turn re-fit) moved tiles under the finger between picks
- * and turns and clipped the right edge (panel16). The whole 8×8 at 390 px gives ~48 px tiles
- * (~44.5 at 360), at the tap floor, so nothing is cropped and nothing pans unless the player
- * pinches or drags. PORTRAIT_EDGE_X is the side tips' margin (the tips are points, so a thin one
- * costs nothing visible and buys a px of tile).
+ * camera17 (D-030d): phone portrait shows the whole board at one fixed frame per battle; nothing
+ * pans unless the player pinches or drags. PORTRAIT_EDGE_X is the side tips' margin.
+ *
+ * frame18: the whole 8×8 at 390 px gave ~48 px tiles in the top ~55% of the phone. The board now
+ * spans the screen's full width (the safe area, not the HUD's padded free rect) and its two side
+ * tips may run past the screen's sides until each side corner tile's centre sits a quarter tile
+ * in (PORTRAIT_CORNER_IN): a unit there stays whole, only an empty tip's point is lost, and the
+ * edge chevron (D-031) marks a lit tip. 390 → ~52 px tiles, 360 → ~48, 430 → ~56 (the cap).
+ * The frame then sits centred between the help line and the card lane (no more dead storm
+ * under it); the fit's pitch stays at PORTRAIT_PITCH_MAX so units keep their height.
  */
 const PORTRAIT_EDGE_X = 2;
-/** polish14: CSS px from the portrait free rect's top (under the help line) to the land's tip. */
-const PORTRAIT_TOP = 20;
+/** frame18: the side corner tile's centre stays this many tiles inside the screen's side. */
+const PORTRAIT_CORNER_IN = 0.25;
 /**
  * Frame8: phone landscape keeps the island's whole cliff on screen (world units under the land,
  * down to the column bottoms in the sea, terrain.ts BASE_Y): with a sliver of it the island ran
@@ -317,6 +320,7 @@ export function createRender(ctx: SwCtx): BoardView {
       cam.topBand = 0;
       cam.pitchMax = PITCH_MAX;
       cam.edgeX = EDGE_X;
+      cam.cornerIn = Number.NaN;
       cam.skirt = LANDSCAPE_SKIRT;
       cam.alignBottom = false;
       cam.alignTop = Number.NaN;
@@ -333,9 +337,12 @@ export function createRender(ctx: SwCtx): BoardView {
     const y0 = Math.max(useFree ? f.y : 0, inset.top);
     const x1 = Math.min(useFree ? f.x + f.width : cw, cw - inset.right);
     const y1 = Math.min(useFree ? f.y + f.height : ch, ch - inset.bottom);
-    fitRect.x = x0;
+    const portrait = ff === 'phone-portrait';
+    // frame18: portrait's sides are the screen's own edges (no rails): the board takes the whole
+    // safe width, not the HUD's padded free rect.
+    fitRect.x = portrait ? inset.left : x0;
     fitRect.y = y0;
-    fitRect.width = Math.max(0, x1 - x0);
+    fitRect.width = Math.max(0, portrait ? cw - inset.left - inset.right : x1 - x0);
     fitRect.height = Math.max(0, y1 - y0);
     // The HUD's step banners (TELEGRAPH, the Drowned act) used to hang from the portrait free
     // rect's top, and the board's land kept a banner's height (~76 px) of sky under them.
@@ -343,15 +350,14 @@ export function createRender(ctx: SwCtx): BoardView {
     // placeFloats), as the rails' top band does, so the land may rise into that sky.
     const band = 0;
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
-    const portrait = ff === 'phone-portrait';
     cam.pitchMax = portrait ? PORTRAIT_PITCH_MAX : PITCH_MAX;
-    // camera17 (D-030d): no crop; the whole board, one frame per battle.
+    // camera17 (D-030d): one frame per battle. frame18: the side tips may crop to a quarter tile
+    // short of the corner tiles' centres, and the frame centres in the free rect's height.
     cam.edgeX = portrait ? PORTRAIT_EDGE_X : EDGE_X;
+    cam.cornerIn = portrait ? PORTRAIT_CORNER_IN : Number.NaN;
     cam.skirt = SKIRT;
-    // polish14: the spare height no longer goes over the board as dead sky (frame8): the land
-    // sits PORTRAIT_TOP px under the help line, and what is left lies below, by the card lane.
     cam.alignBottom = false;
-    cam.alignTop = portrait ? PORTRAIT_TOP : Number.NaN;
+    cam.alignTop = Number.NaN;
     cam.fit(cw, ch, fitRect);
     budget(ff);
   };
