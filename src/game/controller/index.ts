@@ -32,10 +32,14 @@ export { battleState, type ReplayResult, replay } from './replay';
 export {
   createRunSave,
   discard,
+  migrate,
   type ResumeMiss,
   type RunSave,
   resume,
+  SAVE_MIGRATIONS,
   SAVE_VERSION,
   type SaveData,
+  type SaveMigration,
+  takeLostSave,
   writeSave,
 } from './save';

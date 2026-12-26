@@ -17,6 +17,7 @@ import { createAudio, type SwAudio } from '../audio';
 import { loadContent } from '../content';
 import type { SwCtx } from '../game/engine';
 import { FONT_BODY } from '../game/fonts';
+import { mountInstallChip } from '../game/install';
 import { onUpdateReady } from '../game/offline/register';
 import { linearRgb, PALETTE as P } from '../game/palette';
 import { discordUi, watchDiscordUi } from '../stormwatch/ui';
@@ -192,6 +193,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
   let backdrop: TitleBackdrop | null = null;
   let offUpdate: (() => void) | null = null;
   let offDiscord: (() => void) | null = null;
+  let offInstall: (() => void) | null = null;
   // Enter on the focused button is both a click and a `confirm`: start once.
   let started = false;
   const once = (fn: () => void) => () => {
@@ -376,6 +378,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         b.addEventListener('click', () => restart());
         host.append(b);
       });
+      // pwa20: "Add to home screen", once, after a won battle, on a phone (game/install.ts).
+      offInstall = mountInstallChip(host);
 
       audio = createAudio(ctx);
       audio.setTheme('title');
@@ -389,6 +393,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       backdrop = null;
       offUpdate?.();
       offUpdate = null;
+      offInstall?.();
+      offInstall = null;
       audio?.dispose();
       audio = null;
       el?.remove();

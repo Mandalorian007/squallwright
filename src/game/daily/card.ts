@@ -7,8 +7,15 @@ import { loadContent } from '../../content';
 import type { DailyText } from '../../content/types';
 import { HUD } from '../hud-tokens';
 import { PALETTE as P } from '../palette';
+import {
+  SHARE_WORDS,
+  type ShareData,
+  type ShareOutcome,
+  shareResult,
+  shareSheetAvailable,
+} from '../share';
 import { type DailyResult, type Streaks, starsOfResult } from './record';
-import { type CopyOutcome, copyText, SHARE_LEGEND, shareText } from './share';
+import { type CopyOutcome, SHARE_LEGEND, shareText } from './share';
 
 /** The HUD's glass button (ui/carnival `.sw-hb`), from the one token file. */
 const GLASS_BTN = 'linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%)';
@@ -67,8 +74,12 @@ export interface DailyCardOptions {
   action?: { label: string; run: () => void } | null;
   /** End the closing line with `text.daily.done` (the battle's result card does). */
   done?: boolean;
-  /** Injected for tests. */
+  /** Injected for tests: the clipboard step (the fallback when there is no share sheet). */
   copy?: (text: string) => Promise<CopyOutcome>;
+  /** Injected for tests: the whole share step (sheet, else copy). */
+  share?: (data: ShareData) => Promise<ShareOutcome>;
+  /** Injected for tests: is there a share sheet? (Labels the button Share, else Copy.) */
+  sheet?: boolean;
   /** The card's words. Default: `text.daily` from the content pack. */
   words?: DailyText;
 }
@@ -167,8 +178,8 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   stat(`${r.glass}/${r.glassMax}`, w.labels.glass);
   stat(`${r.housesSaved}/${r.houses}`, w.labels.houses);
 
-  const share = add(el, 'pre', 'swdc__share', text);
-  share.dataset.testid = 'daily-share';
+  const shareEl = add(el, 'pre', 'swdc__share', text);
+  shareEl.dataset.testid = 'daily-share';
   // What the squares mean, each entry kept whole so a narrow card never splits one ("2+ / lost").
   const legend = add(el, 'p', 'swdc__legend');
   legend.dataset.testid = 'daily-legend';
@@ -178,21 +189,28 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   });
 
   const row = add(el, 'div', 'swdc__row');
-  const copyBtn = add(row, 'button', '', w.share);
+  // pwa20: the phone's share sheet (with the game's address) where there is one, else Copy.
+  const sheet = opts.sheet ?? shareSheetAvailable();
+  const copyBtn = add(row, 'button', '', sheet ? SHARE_WORDS.share : w.share);
   copyBtn.type = 'button';
   copyBtn.dataset.testid = 'daily-copy';
+  copyBtn.dataset.sheet = String(sheet);
   const note = doc.createElement('span');
   note.className = 'swdc__note';
   note.setAttribute('role', 'status');
   let alive = true;
-  const copy = opts.copy ?? ((t: string) => copyText(t));
+  const share =
+    opts.share ?? ((d: ShareData) => shareResult(d, opts.copy ? { copy: opts.copy } : undefined));
+  const sheetTitle = `Squallwright · ${w.title}${opts.number >= 1 ? ` #${opts.number}` : ''}`;
   copyBtn.addEventListener('click', () => {
-    void copy(text).then((how) => {
-      if (!alive) return;
-      if (how === 'manual') {
+    void share({ title: sheetTitle, text }).then((how) => {
+      if (!alive || how === 'cancelled') return;
+      if (how === 'shared') {
+        note.textContent = SHARE_WORDS.shared;
+      } else if (how === 'manual') {
         note.textContent = w.manual;
         const range = doc.createRange();
-        range.selectNodeContents(share);
+        range.selectNodeContents(shareEl);
         const sel = doc.getSelection();
         sel?.removeAllRanges();
         sel?.addRange(range);

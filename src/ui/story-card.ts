@@ -151,6 +151,8 @@ const CSS = `
 .sw-story__end h2 { margin: 0; font-family: var(--sw-font-display, inherit); font-weight: 900; font-size: 52px;
   color: var(--sc-gold, #f7b538); text-shadow: 0 3px 0 var(--sc-line, #060f12); }
 .sw-story__end p { margin: 12px 0 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+.sw-story__share { margin-top: 18px; min-width: 160px; pointer-events: auto; }
+.sw-story__end .sw-story__note { min-height: 1.35em; margin-top: 8px; font-size: 15px; color: var(--sc-soft, #b9cdca); }
 @media (max-height: 700px) { .sw-story__stage { height: max(180px, 38vh); } }
 @media (orientation: landscape) and (max-height: 500px) {
   .sw-story { padding-top: 10px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
@@ -212,6 +214,11 @@ export function showStoryCard(opts: {
   kicker: string;
   /** story17: the place the scene is set in (src/ui/backdrops.ts backdropFor). */
   backdrop?: Backdrop;
+  /**
+   * pwa20: a share button on the end card ("The End"): `label` on the button, `run()` shares and
+   * resolves to the line shown under it (null: nothing to say, e.g. the sheet was closed).
+   */
+  share?: { label: string; run(): Promise<string | null> } | null;
   onDone(): void;
 }): StoryCard {
   const { doc, host, scene } = opts;
@@ -339,6 +346,26 @@ export function showStoryCard(opts: {
       const p = doc.createElement('p');
       p.textContent = scene.end.line;
       end.append(h, p);
+      if (opts.share) {
+        const spec = opts.share;
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sw-btn sw-btn--quiet sw-story__share';
+        btn.dataset.testid = 'story-share';
+        btn.textContent = spec.label;
+        const note = doc.createElement('p');
+        note.className = 'sw-story__note';
+        note.dataset.testid = 'story-share-note';
+        note.setAttribute('role', 'status');
+        btn.addEventListener('click', (e) => {
+          // Sharing is not "tap to continue".
+          e.stopPropagation();
+          void spec.run().then((line) => {
+            if (!ended) note.textContent = line ?? '';
+          });
+        });
+        end.append(btn, note);
+      }
       root.insertBefore(end, tap);
       tap.textContent = 'Tap to continue';
       return;

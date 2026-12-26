@@ -1,7 +1,7 @@
 /**
  * The Daily Squall bench (`?scene=daily`, dev server): a day's squall plays to its end through
- * the controller with the bot, the result card shows the share text, Copy puts it on the
- * clipboard, and the result is kept for the date. A phone in both orientations.
+ * the controller with the bot, the result card shows the share text, Copy puts it (and the
+ * game's URL) on the clipboard, and the result is kept for the date. A phone in both orientations.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/daily/.
  */
@@ -32,7 +32,10 @@ for (const [width, height, name] of [
 
     await page.getByTestId('daily-copy').click();
     await expect(card.getByRole('status')).toHaveText('Copied!');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+    // pwa20: a copy carries the game's address on its own line after the result.
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      `${text}\nhttps://mandalorian007.github.io/squallwright/`,
+    );
     await shot(page, `daily/${name}-result`);
 
     // The same date plays the same squall: the same text again.
