@@ -20,8 +20,12 @@ const BASE_UNIT_HEX = {
   rime: PALETTE.rime,
   outline: PALETTE.outline,
   // docs/design.md supporting colours.
-  drownedBody: '#22302f',
-  drownedEye: '#86f5e8',
+  // units14 (research "three value bands": units are the brightest band): the Drowned were dark
+  // discs on the calm slate ground (#22302f). Their body is now a mid-light drowned violet (the
+  // palette's `drownedViolet`, lifted), a step above the ground in value and never a hero's hue;
+  // their eyes a pale lilac (the old cyan was the move colour).
+  drownedBody: '#ab98cf',
+  drownedEye: '#f4dcff',
   ice: '#c4e6f3',
   gale: '#d3efe4',
   roof: '#46525c',
@@ -53,7 +57,8 @@ const BASE_UNIT_HEX = {
   glass: '#26393b',
   iron: '#4a5450',
   rust: '#6a4a36',
-  bile: '#4d6a3a',
+  // units14: the Spitter's sac lifted from a dark olive that sank into the grass.
+  bile: '#a3bf55',
   silt: '#5d5a46',
   // boss5 (critic4 #17): the boss mark, a violet no tile, threat or hero uses. The ground ring
   // under a boss and its keyline (x-ray `boss` mode) are this colour.

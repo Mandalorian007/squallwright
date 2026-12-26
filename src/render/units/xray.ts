@@ -52,10 +52,14 @@ export const XRAY_INSTANCE_FLOATS = STRIDE * 4;
 export const XRAY_VERTEX_FLOATS = 4;
 /** How far the rim grows past the model, in CSS px. */
 const RIM_PX = 2;
-/** How far the Drowned's keyline grows past the model, in CSS px (readable1). */
-const KEYLINE_PX = 2;
+/**
+ * How far the Drowned's keyline grows past the model, in CSS px (readable1). units14: every
+ * unit in the open is inked (`HERO_EDGE_PX`) and its side's colour shows outside the ink, so the
+ * Drowned's lilac shows 1.5 px past their ink the way a wright's colour shows past hers.
+ */
+const KEYLINE_PX = 4;
 /** How far a boss's keyline grows past the model, in CSS px (boss5): bold enough to name it. */
-export const BOSSLINE_PX = 3;
+export const BOSSLINE_PX = 5;
 /**
  * hero10 (critic9 P1: Wren vanished on a gold tile, Osric among the beetles): a wright is inked,
  * a dark outline-colour keyline hugging her model out to `HERO_EDGE_PX`, then a halo in her
@@ -81,11 +85,12 @@ export const HERO_EDGE_HEX = UNIT_HEX.outline;
 export type XrayMode = 'xray' | 'keyline' | 'boss' | 'hero' | 'heroEdge';
 
 /**
- * The keyline's tone: a cool storm-light rim (board8: the dim bone edge vanished on the wet
- * green, the Drowned read as dark brown blobs). Pale and grey enough to read as an edge, not a
- * glow, and clear of the threat orange, the hero colours and the target gold.
+ * The keyline's tone: the enemy rim (board8: the dim bone edge vanished on the wet green, the
+ * Drowned read as dark brown blobs). units14: a light lilac, the Drowned's own violet family
+ * (the boss violet is its bold form), clear of the threat orange, the move cyan, the hero
+ * colours (the old pale teal sat next to Osric's) and the target gold. Matte, never a glow.
  */
-export const KEYLINE_HEX = '#93c4c6';
+export const KEYLINE_HEX = '#c9a8ff';
 /** The boss keyline's tone: the boss violet (`UNIT_HEX.boss`), shared with its ground ring. */
 export const BOSSLINE_HEX = UNIT_HEX.boss;
 
@@ -294,7 +299,7 @@ export function buildXrayGeometry(kinds: Record<ModelKind, KindSpec>): XrayGeome
   return { vertices, indices, ranges };
 }
 
-/** The identity colour of a kind's rim, linear RGB: a wright's own colour, bone for the rest. */
+/** The identity colour of a kind's rim, linear RGB: a wright's own colour, the enemy lilac for the rest. */
 export function xrayTone(kind: ModelKind): readonly [number, number, number] {
   const hex =
     kind === 'wren'
@@ -303,7 +308,7 @@ export function xrayTone(kind: ModelKind): readonly [number, number, number] {
         ? UNIT_HEX.idOsric
         : kind === 'hesper'
           ? UNIT_HEX.idHesper
-          : UNIT_HEX.bone;
+          : KEYLINE_HEX;
   const c = lin4(hex);
   return [c[0], c[1], c[2]];
 }

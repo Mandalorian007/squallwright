@@ -54,7 +54,14 @@
  * for mire rings. `update` and `render` allocate nothing.
  */
 
-import { flatShade, icosphere, torus } from '@thunderclap-engine/engine/geom';
+import {
+  flatShade,
+  GEOMETRY_FLOATS,
+  type Geometry,
+  GeometryWriter,
+  icosphere,
+  torus,
+} from '@thunderclap-engine/engine/geom';
 import type { Frame, Material, Mesh, Renderer } from '@thunderclap-engine/engine/render';
 import {
   createStandardMaterial,
@@ -324,6 +331,64 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 const STYLE_CODE: Record<MoveStyle, number> = { walk: 0, slide: 1, fall: 2 };
 const CODE_STYLE: readonly MoveStyle[] = ['walk', 'slide', 'fall'];
 
+/**
+ * units14: the ground shadow's height over the tile top: under the wrights' own base discs
+ * (0.008-0.02), clear of the tile face.
+ */
+const SHADOW_Y = 0.005;
+/** Darkest share of the ground shadow, at its centre. */
+export const SHADOW_ALPHA = 0.62;
+
+/**
+ * The soft ground shadow: a flat disc of diameter 1 in the xz plane, facing up, the outline
+ * colour from `SHADOW_ALPHA` at the centre fading to clear at the edge (vertex alpha), so it
+ * reads as a soft blob, never a hard plate. Build time only.
+ */
+export function shadowBlob(segments = 20): Geometry {
+  const rings = [0, 0.55, 0.8, 1];
+  const alphas = [1, 0.85, 0.42, 0];
+  const w = new GeometryWriter(
+    1 + (rings.length - 1) * segments,
+    segments * 3 + (rings.length - 2) * segments * 6,
+  );
+  w.vertex(0, 0, 0, 0, 1, 0, 0.5, 0.5);
+  for (let ri = 1; ri < rings.length; ri++) {
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      const r = rings[ri]! * 0.5;
+      w.vertex(
+        Math.cos(a) * r,
+        0,
+        Math.sin(a) * r,
+        0,
+        1,
+        0,
+        0.5 + Math.cos(a) * r,
+        0.5 + Math.sin(a) * r,
+      );
+    }
+  }
+  const at = (ri: number, i: number) => (ri === 0 ? 0 : 1 + (ri - 1) * segments + (i % segments));
+  for (let i = 0; i < segments; i++) w.tri(0, at(1, i + 1), at(1, i));
+  for (let ri = 1; ri < rings.length - 1; ri++) {
+    for (let i = 0; i < segments; i++) {
+      w.quad(at(ri, i), at(ri, i + 1), at(ri + 1, i + 1), at(ri + 1, i));
+    }
+  }
+  const g = w.finish();
+  const c = lin4(UNIT_HEX.outline);
+  const n = g.vertices.length / GEOMETRY_FLOATS;
+  for (let v = 0; v < n; v++) {
+    const o = v * GEOMETRY_FLOATS + 8;
+    const ri = v === 0 ? 0 : 1 + Math.floor((v - 1) / segments);
+    g.vertices[o] = c[0];
+    g.vertices[o + 1] = c[1];
+    g.vertices[o + 2] = c[2];
+    g.vertices[o + 3] = SHADOW_ALPHA * alphas[ri]!;
+  }
+  return g;
+}
+
 function hashPhase(id: string): number {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
@@ -405,6 +470,15 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     alphaMode: 'blend',
   });
 
+  /** units14: the soft ground shadow under every unit (matte, blended, never lit bright). */
+  const shade: Material = createStandardMaterial(renderer, {
+    label: 'units-shadow',
+    baseColorFactor: [1, 1, 1, 1],
+    roughness: 1,
+    metallic: 0,
+    alphaMode: 'blend',
+  });
+
   const groups: Record<ModelKind, Group[]> = {} as Record<ModelKind, Group[]>;
   const meshes: Mesh[] = [];
   for (const kind of MODEL_KINDS) {
@@ -448,7 +522,10 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   );
   const ringMesh = renderer.createMesh({ ...ringGeo, label: 'unit-boss-ring' });
   const ringTris = ringGeo.indices.length / 3;
-  meshes.push(shellMesh, mireMesh, ringMesh);
+  const blobGeo = shadowBlob();
+  const blobMesh = renderer.createMesh({ ...blobGeo, label: 'unit-shadow' });
+  const blobTris = blobGeo.indices.length / 3;
+  meshes.push(shellMesh, mireMesh, ringMesh, blobMesh);
   const total = cap * MODEL_KINDS.length;
   const shell = {
     matrices: new Float32Array(total * AFFINE_FLOATS),
@@ -461,6 +538,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
     count: 0,
   };
   const ring = {
+    matrices: new Float32Array(total * AFFINE_FLOATS),
+    params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
+    count: 0,
+  };
+  const blob = {
     matrices: new Float32Array(total * AFFINE_FLOATS),
     params: new Float32Array(total * INSTANCE_PARAM_FLOATS),
     count: 0,
@@ -495,6 +577,13 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
   const mireP: InstanceParams = { tint: [1, 1, 1, 1], emissive: 0, castShadow: false };
   const ringP: InstanceParams = {
     tint: [1, 1, 1, 1],
+    emissive: 0,
+    castShadow: false,
+    receiveShadow: false,
+  };
+  const blobTint = new Float32Array([1, 1, 1, 1]);
+  const blobP: InstanceParams = {
+    tint: blobTint,
     emissive: 0,
     castShadow: false,
     receiveShadow: false,
@@ -896,6 +985,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
       shell.count = 0;
       mire.count = 0;
       ring.count = 0;
+      blob.count = 0;
       const sil = api.silhouette;
       const seeThrough = api.xray && !sil;
       xray.begin();
@@ -976,10 +1066,36 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           xray.add(r.kind, r.joints, xbox);
           if (isBossKind(r.kind)) bossline.add(r.kind, r.joints, xbox);
           else if (!WRIGHT_KINDS.has(r.kind)) keyline.add(r.kind, r.joints, xbox);
-          else {
-            // Done for the turn: the halo dims with the model, the ink stays.
-            heroRim.add(r.kind, r.joints, xbox, 1 - 0.55 * r.dim);
-            heroEdge.add(r.kind, r.joints, xbox);
+          // Done for the turn: the halo dims with the model, the ink stays.
+          else heroRim.add(r.kind, r.joints, xbox, 1 - 0.55 * r.dim);
+          // units14: every unit in the open is inked, a dark line hugging its model inside its
+          // side's colour, so each silhouette reads crisp on the calm ground at phone size.
+          heroEdge.add(r.kind, r.joints, xbox);
+        }
+        // units14: the soft ground shadow (research: units carry a ground shadow). It sits flat
+        // on the tile under the feet, fades as the unit fades, dies or lifts off, and is gone
+        // in the silhouette view and over the edge.
+        if (!sil && r.fall === 0) {
+          const big = isBigKind(r.kind);
+          const lift = Math.max(0, -Math.min(0, e.minY));
+          const k =
+            (r.die >= 0 ? Math.max(0, 1 - r.die * 1.5) : 1) * (ghosted ? r.fade : 1) * r.shrink;
+          if (k > 0.02) {
+            const w = Math.min(e.radius * 2 * 1.12, big ? 1.9 : 0.86) * (1 - 0.2 * lift);
+            rootArgs[0] = r.x;
+            rootArgs[1] = r.y + SHADOW_Y;
+            rootArgs[2] = r.z;
+            rootArgs[3] = 0;
+            rootArgs[4] = 0;
+            rootArgs[5] = 0;
+            rootArgs[6] = w;
+            rootArgs[7] = 1;
+            rootArgs[8] = w;
+            trsFrom(tmp, rootArgs);
+            blob.matrices.set(tmp, blob.count * AFFINE_FLOATS);
+            blobTint[3] = k;
+            writeInstanceParams(blob.params, blob.count * INSTANCE_PARAM_FLOATS, blobP);
+            blob.count++;
           }
         }
         if (f > 0.01) {
@@ -1044,6 +1160,11 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
           writeInstanceParams(mire.params, mire.count * INSTANCE_PARAM_FLOATS, mireP);
           mire.count++;
         }
+      }
+      if (blob.count > 0) {
+        frame.meshes(blobMesh, shade, blob);
+        draws++;
+        tris += blobTris * blob.count;
       }
       for (let ki = 0; ki < MODEL_KINDS.length; ki++) {
         const gl = groups[MODEL_KINDS[ki]!];
