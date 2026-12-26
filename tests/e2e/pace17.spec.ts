@@ -72,9 +72,14 @@ async function stepToLine(page: Page, hero: string, ability: string): Promise<Ac
           if (a.type !== 'ability' || a.unit !== hero || a.ability !== ability) continue;
           const ev = rules.applyAction(s1, a).events;
           if (ev.some((e) => e.type === 'houseHit')) continue;
-          // kit17: Rime hits a beetle for 2 and freezes it rather than killing it.
-          const hit = (e: { type: string }) =>
-            e.type === 'death' || e.type === 'fall' || (ability === 'rime' && e.type === 'freeze');
+          // kit17: Rime hits a beetle for 2 and freezes it rather than killing it (a beetle:
+          // tidy18, not a hero frozen to shield it).
+          const foe = (id: unknown) =>
+            s1.battle?.units.find((u) => u.id === id)?.side === 'drowned';
+          const hit = (e: { type: string; unit?: unknown }) =>
+            e.type === 'death' ||
+            e.type === 'fall' ||
+            (ability === 'rime' && e.type === 'freeze' && foe(e.unit));
           if (ev.some(hit)) return { mv, a };
         }
       }
@@ -101,9 +106,13 @@ test('Sluice: the calm turn asks for one practice throw, then names the ice and 
   await expect(help(page)).toHaveText('Calm turn: practice. Tap Osric, then throw the beetle.');
   await shot(page, 'pace17/02-sluice-calm-practice');
   await page.getByRole('button', { name: /^Osric,/ }).click();
-  await expect(help(page)).toHaveText(/Tap Osric, then throw the beetle/);
+  // tidy18: picked, the line moves on: the beetle is not in line yet, so where to move ...
+  await expect(help(page)).toHaveText('Tap a lit tile to move Osric.');
   await shot(page, 'pace17/03-sluice-osric-picked');
   const cast = await stepToLine(page, 'osric', 'gust');
+  // ... then, in line, the aim step.
+  await expect(help(page)).toHaveText("Osric's Gust: tap the beetle, then Confirm.");
+  await shot(page, 'pace17/03b-sluice-osric-aim');
   await page.evaluate((a) => (window as unknown as Win).__sw.battle!.dispatch(a), cast);
   await idle(page);
   await expect(help(page)).not.toHaveText(/practice/);
@@ -116,7 +125,11 @@ test('Reedbeds: the calm turn asks for one practice lance on two beetles in a li
   await asLesson(page, 'reedbeds', ['throwPick', 'throwAim']);
   await expect(help(page)).toHaveText('Calm turn: practice. Tap Hesper, then freeze a beetle.');
   await shot(page, 'pace17/05-reedbeds-calm-practice');
+  await page.getByRole('button', { name: /^Hesper,/ }).click();
+  await expect(help(page)).toHaveText('Tap a lit tile to move Hesper.');
   const cast = await stepToLine(page, 'hesper', 'rime');
+  await expect(help(page)).toHaveText("Hesper's Rime: tap a marked beetle, then Confirm.");
+  await shot(page, 'pace17/05b-reedbeds-hesper-aim');
   await page.evaluate((a) => (window as unknown as Win).__sw.battle!.dispatch(a), cast);
   await idle(page);
   await expect(help(page)).not.toHaveText(/practice/);

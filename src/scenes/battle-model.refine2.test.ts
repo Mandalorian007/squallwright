@@ -7,7 +7,7 @@ import { hintPlan } from '../game/controller/assist';
 import { createRules, GLASS_MAX } from '../rules';
 import type { Action, GameState } from '../rules/types';
 import { costWords, describeHint } from '../ui/hint';
-import { aimLine, canStillAct, nearestTarget } from './battle-model';
+import { aimLine, aimsFoesOnly, canStillAct, nearestTarget } from './battle-model';
 
 const content = loadContent();
 const rules = createRules(content);
@@ -28,6 +28,33 @@ describe('aimLine', () => {
     );
     expect(aimLine('Draft', 'draft', { min: 1, max: 1 }, 'Osric', 'Tap')).toBe(
       "Osric's Draft: next tile only. Tap a lit tile.",
+    );
+  });
+});
+
+describe('aimsFoesOnly (tidy18: one Gust copy)', () => {
+  it('a Gust that could also take a fellow hero still says "a marked Drowned"; a tile, "lit"', () => {
+    const s = start('sluice');
+    const units = s.battle!.units;
+    const foe = units.find((u) => u.side === 'drowned' && u.hp > 0)!;
+    const ally = units.find((u) => u.side === 'wright' && u.id !== 'osric')!;
+    const gust = (x: number, y: number): Action => ({
+      type: 'ability',
+      unit: 'osric',
+      ability: 'gust',
+      x,
+      y,
+    });
+    expect(aimsFoesOnly(s, [gust(foe.x, foe.y), gust(ally.x, ally.y)], 'osric', 'gust')).toBe(true);
+    // Only a hero to take: nothing to say "Drowned" about.
+    expect(aimsFoesOnly(s, [gust(ally.x, ally.y)], 'osric', 'gust')).toBe(false);
+    // A bare tile among the targets (Bolt): "a lit tile".
+    const empty = { x: -1, y: -1 };
+    for (let y = 0; y < s.battle!.height && empty.x < 0; y++)
+      for (let x = 0; x < s.battle!.width && empty.x < 0; x++)
+        if (!units.some((u) => u.x === x && u.y === y)) Object.assign(empty, { x, y });
+    expect(aimsFoesOnly(s, [gust(foe.x, foe.y), gust(empty.x, empty.y)], 'osric', 'gust')).toBe(
+      false,
     );
   });
 });

@@ -413,6 +413,29 @@ describe('battle-model: the command flow (input2)', () => {
     const bolt: Selection = { unit: 'wren', ability: 'bolt', armed: null };
     expect(helpLine({ ...base, hint: aim, cue: task, sel: bolt }).text).toBe(aim);
     expect(helpLine({ ...base, hint: aim, cue: task, sel: bolt }).text).not.toMatch(/to move/);
+    // tidy18: a practice line, its hero picked. Nothing in reach yet: the command line (where to
+    // move). In reach: its aim step holds the line even with the ability picked; a tap waiting
+    // for Confirm still takes it.
+    const practice = {
+      id: 'throwPractice',
+      text: 'Calm turn: practice. Tap Osric, then throw the beetle.',
+      dismiss: 'onAction' as const,
+    };
+    const osric: Selection = { unit: 'osric', ability: null, armed: null };
+    const move = 'Tap a lit tile to move Osric.';
+    expect(
+      helpLine({ ...base, hint: move, sel: osric, cue: { ...practice, step: 'yield' } }).text,
+    ).toBe(move);
+    const aimStep = {
+      ...practice,
+      text: "Osric's Gust: tap the beetle, then Confirm.",
+      step: 'aim' as const,
+    };
+    const gust: Selection = { unit: 'osric', ability: 'gust', armed: null };
+    expect(helpLine({ ...base, hint: aim, sel: gust, cue: aimStep }).text).toBe(aimStep.text);
+    expect(helpLine({ ...base, hint: aim, sel: gust, cue: practice }).text).toBe(aim);
+    const gustArmed = { ...gust, armed: reachMove('wren') };
+    expect(helpLine({ ...base, sel: gustArmed, cue: aimStep }).text).toBe(base.hint);
     // "End the turn" yields while a wright with something left is in hand.
     const end = { id: 'endTurn', text: 'End the turn.', dismiss: 'onAction' as const };
     expect(helpLine({ ...base, cue: end }).text).toBe(base.hint);

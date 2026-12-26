@@ -79,6 +79,13 @@ export interface TutorialCue {
    * board (a dispatched action). `onAction`: an instruction. It goes when the player does it.
    */
   dismiss: 'onAction' | 'onTap';
+  /**
+   * tidy18: where a practice line is once its hero is picked. `aim`: a target is in reach from
+   * here, and `text` is the aim step ("Osric's Gust: tap the beetle, then Confirm."), which holds
+   * the line even with the ability picked. `yield`: nothing in reach yet, so the command line
+   * (where to move) speaks instead. Absent: the cue's own words, as before.
+   */
+  step?: 'aim' | 'yield';
 }
 
 /** The selection and preview the scene shows, mirrored into `step`. */
@@ -131,6 +138,16 @@ export const CUE_TEXT: Record<LiveCueId, string> = {
   lancePractice: 'Calm turn: practice. Tap Hesper, then freeze a beetle.',
 };
 
+/**
+ * tidy18: a practice line's aim step, once its hero is picked with the beetle in reach (the
+ * integrator saw "Tap Osric, then throw the beetle" still up with Osric picked). Gust and Rime
+ * both take the unit itself: the player taps the beetle, then Confirm.
+ */
+export const PRACTICE_AIM_TEXT: Partial<Record<LiveCueId, string>> = {
+  throwPractice: "Osric's Gust: tap the beetle, then Confirm.",
+  lancePractice: "Hesper's Rime: tap a marked beetle, then Confirm.",
+};
+
 /** Each wright's name and ability, for the `{hero}` / `{ability}` words. */
 const HERO_WORDS: Readonly<Record<string, { hero: string; ability: string }>> = {
   wren: { hero: 'Wren', ability: 'Bolt' },
@@ -175,6 +192,8 @@ export interface CueDef {
    * back on a later turn. Absent: it holds until done.
    */
   holds?(m: Moment, cue: TutorialCue): boolean;
+  /** tidy18: the cue's `step` on this moment (practice lines: see `TutorialCue.step`). */
+  step?(m: Moment): TutorialCue['step'];
 }
 
 // ---- Helpers ----
@@ -415,6 +434,13 @@ function practice(lesson: 2 | 3, def: string, ability: string, id: LiveCueId): C
       },
       done: (m) => cast(m.events, ability) || practiceTargets(m.battle).length === 0,
       learned: (m) => cast(m.events, ability),
+      // tidy18: picked, the line moves on: the aim step when the beetle is in reach from here,
+      // else the command line's move line ("Tap a lit tile to move Osric.").
+      step: (m) => {
+        const u = selectedWright(m);
+        if (u?.def !== def || !live(u)) return undefined;
+        return helpsHere(m, u) ? 'aim' : 'yield';
+      },
       highlight: (m) => {
         const u = wrightOf(m, def);
         return {

@@ -37,19 +37,6 @@ export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 2.5;
 /** Easing rate (1/s): the view covers ~95% of the way in 0.3 s. */
 const EASE = 10;
-/** CSS px a side corner tile's centre keeps inside the free rect while the crop pans (frame8). */
-const CROP_PAN_KEEP = 2;
-/** CSS px the kept span's end tiles keep from the free rect's sides (frame9). */
-export const KEEP_PX = 4;
-/**
- * How much of each kept end tile's half-width the portrait crop keeps on screen. Frame9 kept them
- * whole (1); polish14 kept only the middle half (0.5) for bigger tiles, but at 390 px that cut a
- * wright on a side tip in half (Osric on mill-dam) and slid a tip spawn's words off its ripple.
- * edges16: whole again. Only maps with something on a tip pay for it (~2-4 px of tile at 390);
- * an empty tip still runs off (PORTRAIT_CROP_KEEP), and a pick's lit tiles join the span
- * (src/render/index.ts `follow`).
- */
-export const KEEP_HALF = 1;
 const ORIGIN = [0, 0, 0] as const;
 const UP = [0, 1, 0] as const;
 
@@ -112,35 +99,12 @@ export class BoardCamera {
   pitchMax = PITCH_MAX;
   private fpm = -1;
   /**
-   * Phone portrait (D-030c-2, board3): when the width binds, the land may run past the free
-   * rect's sides until a tile is `cropTile` px across, but never so far that the two side corner
-   * tiles' centres sit less than `cropKeep` px inside it (negative: that many px past it). The
-   * diamond's side tips are single tiles, so this crops little and buys bigger tiles from the
-   * spare height; `keepInView` pans the action back on screen. A board whose tiles already reach
-   * `cropTile` is not cropped. NaN `cropKeep`: off (the default).
-   */
-  cropKeep = Number.NaN;
-  /**
    * camera17: CSS px the land's side tips keep from the free rect's sides when the width binds.
    * EDGE_X by default; phone portrait shows the whole board at a fixed frame (D-030d) and gives
    * the tips a thinner margin so the tiles come out tappable at 360 px.
    */
   edgeX = EDGE_X;
   private fex = EDGE_X;
-  /** The tile size across (CSS px) the crop stops at. */
-  cropTile = 56;
-  private fck = Number.NaN;
-  private fct = 0;
-  /**
-   * Frame9: the view-x span (view units, tile centres) of what must stay wholly on screen: the
-   * houses, units, spawn marks and chasms (`setKeep`). With it set, the crop (on whenever
-   * `cropKeep` is a number) fits that span, each end tile (`KEEP_HALF` of it) plus `KEEP_PX`, into the free
-   * rect's width instead of the frame8 corner rule: only empty side tips ever run off. NaN: unset.
-   */
-  private kx0 = Number.NaN;
-  private kx1 = Number.NaN;
-  /** Ease the next solve's scale change from the view on screen (a grown keep span). */
-  private easeNext = false;
   /**
    * World units of the island's side the frame keeps under the land's near edge (frame8: phone
    * landscape keeps the whole cliff on screen; `fitFrame` must be given the same).
@@ -286,24 +250,6 @@ export class BoardCamera {
     return v[0]! * wx + v[8]! * wz + v[12]!;
   }
 
-  /**
-   * Frame9: the span of tile centres (view x, `viewX`) that the portrait crop keeps wholly on
-   * screen; NaN clears it. A change refits; with `ease`, the scale eases from the view on screen
-   * to the new fit (a zoom out mid-battle never jumps).
-   */
-  setKeep(x0: number, x1: number, ease = false): void {
-    if (Object.is(x0, this.kx0) && Object.is(x1, this.kx1)) return;
-    this.kx0 = x0;
-    this.kx1 = x1;
-    this.easeNext = ease && this.u0 > 0;
-    this.layoutDirty = true;
-  }
-
-  /** The kept span's width in CSS px at zoom 1, tile centres (tests, probes). NaN: unset. */
-  get keepSpanPx(): number {
-    return this.u0 > 0 ? (this.kx1 - this.kx0) / this.u0 : Number.NaN;
-  }
-
   /** Ease towards zoom `z` (1..2.5), centred on world point (wx, wz) if given. */
   setZoom(z: number, wx?: number, wz?: number, wy = 0): void {
     const st = this.st;
@@ -326,69 +272,6 @@ export class BoardCamera {
     this.st[PXT] = this.st[PXT]! - dx * this.unitsPerPx;
     this.st[PYT] = this.st[PYT]! + dy * this.unitsPerPx;
     this.clampPan();
-  }
-
-  /**
-   * Ease the pan just far enough that the CSS px box [x0, x1] × [y0, y1] (measured in the view
-   * now on screen) sits inside the free rect less `margin`, as the view will stand once its pan
-   * eases home. A box larger than the rect keeps (ax, ay) inside it instead. The pan clamp still
-   * holds, so a box at the board's edge stops where the board does. Returns whether it moved.
-   */
-  keepInView(
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    ax: number,
-    ay: number,
-    margin: number,
-  ): boolean {
-    if (this.u0 <= 0 || this.fw <= 0) return false;
-    const st = this.st;
-    const u = this.unitsPerPx;
-    // Where the box will be once the eased pan reaches its target (px; view x right, y up).
-    const sx = -(st[PXT]! - st[PX]!) / u;
-    const sy = (st[PYT]! - st[PY]!) / u;
-    let dx = shift(x0 + sx, x1 + sx, ax + sx, this.fx + margin, this.fx + this.fw - margin);
-    let dy = shift(y0 + sy, y1 + sy, ay + sy, this.fy + margin, this.fy + this.fh - margin);
-    // Under half a px is rounding, not a reason to move.
-    if (Math.abs(dx) < 0.5) dx = 0;
-    if (Math.abs(dy) < 0.5) dy = 0;
-    if (dx === 0 && dy === 0) return false;
-    const px = st[PXT]!;
-    const py = st[PYT]!;
-    this.panBy(dx, dy);
-    return st[PXT] !== px || st[PYT] !== py;
-  }
-
-  /**
-   * edges16: ease the pan x by the least move that puts the tiles whose centres span view x
-   * [v0, v1] wholly on screen, `margin` CSS px inside the free rect's sides, at the target zoom.
-   * Measured in view units, so it holds while a grown keep span still eases the scale (a px box
-   * read off the screen mid-ease is at the wrong scale). A span wider than the rect (a pinch
-   * zoom) keeps the tile at view x `anchor` whole instead, or with no anchor leaves the pan be.
-   * Returns whether the span fits.
-   */
-  keepSpanInView(v0: number, v1: number, margin: number, anchor = Number.NaN): boolean {
-    if (this.u0 <= 0 || this.fw <= 0 || !(v1 >= v0)) return false;
-    const st = this.st;
-    const u = this.u0 / st[ZT]!;
-    const h = Math.SQRT2 / 2;
-    const room = (this.fw / 2 - margin) * u;
-    // Screen x of view x v (pan target p): fcx + (v - bcx - p) / u.
-    const hi = v0 - h - this.bcx + room;
-    const lo = v1 + h - this.bcx - room;
-    const p = st[PXT]!;
-    // (Half a px of slack: the fit sizes the span to fit exactly.)
-    const fits = lo <= hi + 0.5 * u;
-    if (fits) st[PXT] = Math.max(Math.min(lo, hi), Math.min(hi, p));
-    else if (Number.isNaN(anchor)) return false;
-    else {
-      const a = anchor - this.bcx;
-      st[PXT] = Math.max(a + h - room, Math.min(a - h + room, p));
-    }
-    this.clampPan();
-    return fits;
   }
 
   /** Ease the pan back to the base fit, keeping the zoom (integrate refine3: frameUnits). */
@@ -460,16 +343,6 @@ export class BoardCamera {
       const over = (this.bw - this.fw * u) / 2;
       lx = over <= 0 ? Math.min(-over, mx) : over + mx;
       ly = Math.max(0, (this.bh - this.fh * u) / 2 + my);
-      // Frame9: with a keep span, a drag pans as far as the land overhangs (the cropped tips
-      // are empty, and a drag may show them whole). Frame8: the portrait crop at zoom 1 pans only while both side corner tiles keep their
-      // centres CROP_PAN_KEEP px inside the free rect (every tile stays tappable, and the framing
-      // never slides more than a few px), or, for a crop that puts them off screen, just far
-      // enough to bring one of them in.
-      if (!Number.isNaN(this.cropKeep) && Number.isNaN(this.kx0) && st[ZT] === MIN_ZOOM) {
-        const reach = this.bw / 2 - Math.SQRT2 / 2;
-        const both = (this.fw / 2 - CROP_PAN_KEEP) * u - reach;
-        lx = Math.min(lx, Math.max(0, both, (CROP_PAN_KEEP - this.cropKeep) * u));
-      }
     }
     st[PXT] = Math.max(-lx, Math.min(lx, st[PXT]!));
     st[PYT] = Math.max(-ly, Math.min(ly, st[PYT]!));
@@ -584,8 +457,6 @@ export class BoardCamera {
       this.layoutDirty ||
       this.topBand !== this.fb ||
       this.pitchMax !== this.fpm ||
-      !Object.is(this.cropKeep, this.fck) ||
-      this.cropTile !== this.fct ||
       this.edgeX !== this.fex ||
       this.alignBottom !== this.fab ||
       !Object.is(this.alignTop, this.fat) ||
@@ -604,8 +475,6 @@ export class BoardCamera {
       this.fh = fh;
       this.fb = this.topBand;
       this.fpm = this.pitchMax;
-      this.fck = this.cropKeep;
-      this.fct = this.cropTile;
       this.fex = this.edgeX;
       this.fab = this.alignBottom;
       this.fat = this.alignTop;
@@ -657,31 +526,7 @@ export class BoardCamera {
     const fh = this.fh;
     // Width-bound with height to spare: raise the pitch until the frame fills the height (the
     // needed height grows with pitch, so bisect), up to `pitchMax`.
-    let ux = this.bw / Math.max(1, fw - 2 * this.edgeX);
-    // The crop (portrait): grow to `cropTile` px tiles, but the side corner tiles' centres (half
-    // a tile in from the land's tips) stop `cropKeep` px inside the free rect.
-    const keep = this.cropKeep;
-    if (!Number.isNaN(keep) && this.cropTile > 0) {
-      // Frame8: the side corner tiles' centres stay `cropKeep` px inside (every tile tappable).
-      const reach = this.bw / 2 - Math.SQRT2 / 2;
-      let need = reach / Math.max(1, fw / 2 - keep);
-      if (!Number.isNaN(this.kx0) && !Number.isNaN(this.kx1)) {
-        // Frame9: and the kept span's end tiles (KEEP_HALF of a half tile past each centre), KEEP_PX in,
-        // with one pan that also keeps both corner centres `keep` in: the span fits, and each
-        // end of it fits beside the opposite corner. A pan that brings the span on screen by the
-        // least move (`keepInView`) then never pushes a corner's centre off.
-        const a = this.kx0 - this.bcx - (KEEP_HALF * Math.SQRT2) / 2;
-        const b = this.kx1 - this.bcx + (KEEP_HALF * Math.SQRT2) / 2;
-        const side = Math.max(1, fw - KEEP_PX - keep);
-        need = Math.max(
-          need,
-          (b - a) / Math.max(1, fw - 2 * KEEP_PX),
-          (b + reach) / side,
-          (reach - a) / side,
-        );
-      }
-      ux = Math.min(ux, Math.max(need, Math.SQRT2 / this.cropTile));
-    }
+    const ux = this.bw / Math.max(1, fw - 2 * this.edgeX);
     const pmax = Math.max(PITCH, this.pitchMax);
     let pitch = PITCH;
     if (this.heightAt(pmax, ux) <= fh) pitch = pmax;
@@ -705,12 +550,6 @@ export class BoardCamera {
       (this.bh - slack) / Math.max(1, fh - EDGE_Y - this.topBand),
     );
     const edge = Math.max(EDGE_Y, this.topBand - slack / u0);
-    // Frame9: a grown keep span eases out from the scale on screen (zoom below 1 for a moment).
-    const st = this.st;
-    if (this.easeNext && this.u0 > 0 && !this.snap && st[ZT] === MIN_ZOOM) {
-      st[Z] = Math.min(MAX_ZOOM, (u0 * st[Z]!) / this.u0);
-    }
-    this.easeNext = false;
     this.u0 = u0;
     // Centre the frame in what is left, or lower it just enough to clear the band.
     const boxPx = this.bh / u0;
@@ -756,20 +595,4 @@ export class BoardCamera {
     o.h = (Math.SQRT2 * Math.sin(this.pitch)) / this.unitsPerPx;
     return o;
   }
-}
-
-/**
- * The px to move a span [a, b] (anchor `c` inside it) so it lies inside [lo, hi]; a span wider
- * than that keeps its anchor inside instead. 0 when it already fits.
- */
-export function shift(a: number, b: number, c: number, lo: number, hi: number): number {
-  // Half a px of rounding: a span the fit sized to fit exactly still fits (frame9).
-  if (b - a > hi - lo + 0.5) {
-    if (c < lo) return lo - c;
-    if (c > hi) return hi - c;
-    return 0;
-  }
-  if (a < lo) return lo - a;
-  if (b > hi) return hi - b;
-  return 0;
 }

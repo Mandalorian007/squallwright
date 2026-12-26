@@ -442,7 +442,10 @@ export function aimLine(
 /**
  * onboard13 (audit #10: "Tap a lit tile" with nothing lit): every tile the aimed ability can
  * take is a Drowned (Rime's lance only aims at Drowned). The board marks those Drowned with a
- * chip, not a lit tile, so the line says "a marked Drowned".
+ * chip, not a lit tile, so the line says "a marked Drowned". tidy18: targets on our own heroes
+ * are left out (Gust and Rime take the first unit, a hero too), so Gust reads "a marked
+ * Drowned" everywhere it has one, as the tutorial's throw line does; Bolt (tiles) stays "a lit
+ * tile".
  */
 export function aimsFoesOnly(
   state: GameState,
@@ -453,19 +456,22 @@ export function aimsFoesOnly(
   const b = state.battle;
   if (!b) return false;
   let any = false;
-  for (const a of legal) {
-    if (a.type !== 'ability' || a.unit !== unit || a.ability !== ability) continue;
-    any = true;
-    const foe = b.units.some(
+  const on = (a: { x: number; y: number }, side: 'drowned' | 'wright') =>
+    b.units.some(
       (u) =>
-        u.side === 'drowned' &&
+        u.side === side &&
         u.hp > 0 &&
         a.x >= u.x &&
         a.y >= u.y &&
         a.x < u.x + u.size &&
         a.y < u.y + u.size,
     );
-    if (!foe) return false;
+  for (const a of legal) {
+    if (a.type !== 'ability' || a.unit !== unit || a.ability !== ability) continue;
+    // tidy18: Gust and Rime take a unit, never a bare tile. One that would take a fellow hero
+    // (a nudge, a shield) doesn't make the line say "a lit tile": the player taps the Drowned.
+    if (on(a, 'drowned')) any = true;
+    else if (!on(a, 'wright')) return false;
   }
   return any;
 }
@@ -870,6 +876,8 @@ export interface HelpCue {
   id: string;
   text: string;
   dismiss: 'onAction' | 'onTap';
+  /** tidy18: a practice line's step once its hero is picked (`TutorialCue.step`). */
+  step?: 'aim' | 'yield';
 }
 
 export interface HelpInput {
@@ -924,6 +932,9 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
       : { text: c.text, more: true };
   }
   const waiting = i.sel.armed !== null && i.device !== 'mouse';
+  // tidy18: a practice line whose hero is picked with nothing in reach yet gives the line to
+  // the command line (where to move); never "Tap Osric" over Osric already picked.
+  if (c.step === 'yield' && i.hint !== null) return { text: i.hint, more: false };
   // refine2 #2: once an ability is aimed, its straight-line rule (the aim line) beats the
   // tutorial's general "tap an ability" line: the first pick is where the rule is learned.
   // onboard13: the later lessons' aim lines (Gust, Rime) yield the same way, and so do pace17's
@@ -935,8 +946,8 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
       c.id === 'move' ||
       c.id === 'throwAim' ||
       c.id === 'lanceAim' ||
-      c.id === 'throwPractice' ||
-      c.id === 'lancePractice') &&
+      // tidy18: except a practice line at its aim step: it already says where to tap.
+      ((c.id === 'throwPractice' || c.id === 'lancePractice') && c.step !== 'aim')) &&
     i.sel.ability !== null;
   // integrate12: the move cue on a pick whose hero has a marked Drowned yields to the line that
   // names both ("tap a lit tile to move, or the marked Drowned to Bolt it"): the tutorial's
