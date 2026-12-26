@@ -175,6 +175,16 @@ export const CHIP_FROST = 'On \u2744\ufe0e tiles';
  * top bar at 360 px (hud5, uxa11y #2, critic4 #9). The long label ("3 marked tiles") stays in the
  * chip's accessible name and in the sheet a tap opens.
  */
+/**
+ * hud17 (casual 101): a boss card's second line, its weak spot in a few words: what lightning,
+ * or ice does to it. Null when nothing marks one (the "Beat it" line then says it all).
+ */
+function bossWeakSpot(def: string, tags: readonly UiTagId[]): string | null {
+  if (tags.includes('conducts')) return 'Weak spot: lightning runs through it in water.';
+  if (coldNote(def)) return 'Weak spot: Rime’s lance shatters it.';
+  return null;
+}
+
 export function chipBand(card: AlmanacCard): string {
   if (card.kind === 'squall') {
     const n = card.marks.length;
@@ -705,6 +715,15 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const almShort = h('div', { class: 'sw-alm__short' });
   const almWhen = h('div', { class: 'sw-alm__when' }, WEATHER_WHEN);
   const almNext = h('div', { class: 'sw-alm__next' });
+  // hud17 (casual 025, itb #10): portrait's one weather widget says now and next together,
+  // "RAIN on puddles / → Next: Wind", where a badge and a separate "Next turn" chip disagreed.
+  const almThenName = h('b', { class: 'sw-alm__then-name' });
+  const almThen = h(
+    'span',
+    { class: 'sw-alm__then', 'data-testid': 'weather-next', hidden: true },
+    'Next: ',
+    almThenName,
+  );
   const almMore = h('div', { class: 'sw-alm__more' }, 'Tap for more.');
   const almanac = h(
     'button',
@@ -719,7 +738,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       'div',
       { class: 'sw-alm__head' },
       almGlyph,
-      h('div', { class: 'sw-alm__titles' }, almName, almBand),
+      h(
+        'div',
+        { class: 'sw-alm__titles' },
+        h('span', { class: 'sw-alm__now' }, almName, almBand),
+        almThen,
+      ),
     ),
     almFx,
     almShort,
@@ -1215,6 +1239,29 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   });
   const inspTags = h('div', { class: 'sw-insp__tags', hidden: true });
   const inspLines = h('div', { class: 'sw-insp__lines' });
+  // hud17 (casual 101): a boss card reads three short lines (what it does, its weak spot, how to
+  // beat it); its other rules wait behind "More", the one live control on the card.
+  const inspMore = h('div', { class: 'sw-insp__lines sw-insp__more', hidden: true });
+  const inspMoreBtn = h(
+    'button',
+    {
+      class: 'sw-insp__morebtn',
+      type: 'button',
+      hidden: true,
+      'aria-expanded': 'false',
+      on: {
+        click: (e: Event) => {
+          e.stopPropagation();
+          const open = inspMore.hidden === true;
+          show(inspMore, open);
+          text(inspMoreBtn, open ? 'Less' : 'More');
+          attr(inspMoreBtn, 'aria-expanded', String(open));
+          placeInspect();
+        },
+      },
+    },
+    'More',
+  );
   const insp = h(
     'div',
     { class: 'sw-float sw-card sw-insp', hidden: true },
@@ -1223,18 +1270,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     inspHp,
     inspTags,
     inspLines,
+    inspMore,
+    inspMoreBtn,
   );
-  // flow15: next turn's weather, never a surprise ("Next turn: Frost"). Portrait's weather card
-  // has room for this turn only, so the chip floats at the top left of the board's space (the
-  // sky over the far corner); the other layouts say it on the card's own "Next" line.
-  const almSoonName = h('b', { class: 'sw-alm__soon-name' });
-  const almSoon = h(
-    'div',
-    { class: 'sw-float sw-alm__soon', 'data-testid': 'weather-next', hidden: true },
-    h('span', { class: 'sw-alm__soon-label' }, 'Next turn'),
-    almSoonName,
-  );
-  floatHost.append(banner, insp, almSoon);
+  floatHost.append(banner, insp);
 
   // ---- Place the widgets ----
   const els: Record<WidgetName, HTMLElement> = {
@@ -1883,8 +1922,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const next = soon ? `Next: ${WEATHER_NAME[soon]}${wide ? ', twice as wide' : ''}.` : wide;
     text(almNext, next ?? '');
     show(almNext, !!next);
-    text(almSoonName, soon ? WEATHER_NAME[soon] : '');
-    show(almSoon, !!soon && layout.formFactor === 'phone-portrait');
+    text(almThenName, soon ? WEATHER_NAME[soon] : '');
+    show(almThen, !!soon);
     attr(
       almanac,
       'aria-label',
@@ -2600,7 +2639,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   function placeFloats(): void {
     const r = layout.freeRect;
     const ff: FormFactor = layout.formFactor;
-    almSoon.style.transform = `translate(${Math.round(r.x + 8)}px, ${Math.round(r.y + 8)}px)`;
     // Phone landscape has no band: the banner takes the readout's place, top left over the sea.
     // integrate12: phone portrait lays it over the help line under the board (the caption lane),
     // one line high like the rails' band, so the board no longer keeps a banner's height of sky
@@ -2824,8 +2862,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       upgrade?: boolean;
       tag?: boolean;
       tip?: boolean;
+      /** Behind "More" (a boss's rules past its three lines). */
+      more?: boolean;
     }[] = [];
     let tags: readonly UiTagId[] = [];
+    let bossCard = false;
     attr(insp, 'data-wright', null);
     show(inspHp, false);
     if (target.kind === 'unit') {
@@ -2859,29 +2900,45 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         if (boss) showHp(hp);
         tags = unitTags(u);
         lines.push({ text: intentWords(b, u, u.intent), intent: true });
+        // hud17: a boss says what it does (above), its weak spot and how to beat it; the rest is
+        // behind "More". A regular Drowned keeps its full card (it has only a line or two).
+        const more = boss;
+        bossCard = boss;
+        const rest: typeof lines = [];
         if (u.mired)
-          lines.push({
+          rest.push({
             text: u.def === 'dredger' ? 'Jammed: skips its dig.' : 'Jammed: skips its next attack.',
           });
         // bosses14: the dive, said once on the card (no new chip or layer).
         if (u.submerged)
-          lines.push({ text: 'Under water: can’t be hurt. Sink the Drowned it called.' });
+          rest.push({ text: 'Under water: can’t be hurt. Sink the Drowned it called.' });
         else if (boss && b.dive?.state === 'ready')
-          lines.push({
+          rest.push({
             text: `At half health: dives and calls ${b.dive.calls} Drowned.`,
             tag: true,
           });
         if (u.frozen)
-          lines.push({
+          rest.push({
             text: 'Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more.',
           });
-        for (const t of tags) lines.push({ text: tagWords(t).tip, tag: true, tip: true });
+        for (const t of tags) rest.push({ text: tagWords(t).tip, tag: true, tip: true });
         const armor = armorWords(u.def);
-        if (armor) lines.push({ text: armor, tag: true });
+        if (armor) rest.push({ text: armor, tag: true });
         const cold = coldNote(u.def);
-        if (cold) lines.push({ text: cold, tag: true });
+        if (cold) rest.push({ text: cold, tag: true });
         const note = drownedNote(u.def);
-        if (note) lines.push({ text: note });
+        if (!more) {
+          lines.push(...rest);
+          if (note) lines.push({ text: note });
+        } else {
+          // Under water outranks everything: it can't be hurt now.
+          const weak = u.submerged
+            ? 'Under water: can’t be hurt. Sink the Drowned it called.'
+            : bossWeakSpot(u.def, tags);
+          if (weak) lines.push({ text: weak, tag: true });
+          if (note) lines.push({ text: `Beat it: ${note}` });
+          for (const r of rest) if (r.text !== weak) lines.push({ ...r, more: true });
+        }
       }
     } else {
       const t = tileAt(b, target.x, target.y);
@@ -2905,28 +2962,33 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
           intent: true,
         });
     }
-    inspLines.replaceChildren(
-      ...lines.map((l) =>
-        h(
-          'div',
-          {
-            class: 'sw-insp__line',
-            'data-intent': l.intent ? '' : null,
-            'data-upgrade': l.upgrade ? '' : null,
-            'data-tag': l.tag ? '' : null,
-            'data-tip': l.tip ? '' : null,
-          },
-          l.text,
-        ),
-      ),
-    );
+    const line = (l: (typeof lines)[number]) =>
+      h(
+        'div',
+        {
+          class: 'sw-insp__line',
+          'data-intent': l.intent ? '' : null,
+          'data-upgrade': l.upgrade ? '' : null,
+          'data-tag': l.tag ? '' : null,
+          'data-tip': l.tip ? '' : null,
+        },
+        l.text,
+      );
+    const extra = lines.filter((l) => l.more);
+    inspMore.replaceChildren(...extra.map(line));
+    show(inspMore, false);
+    show(inspMoreBtn, extra.length > 0);
+    text(inspMoreBtn, 'More');
+    attr(inspMoreBtn, 'aria-expanded', 'false');
+    inspLines.replaceChildren(...lines.filter((l) => !l.more).map(line));
     inspTags.replaceChildren(
       ...tags.map((t) => {
         const w = tagWords(t);
         return h('span', { class: 'sw-insp__tag', 'data-tag': t, title: w.tip }, w.label);
       }),
     );
-    show(inspTags, tags.length > 0);
+    // hud17: a boss's tags are its weak spot line and its "More"; the chips go (casual 101).
+    show(inspTags, tags.length > 0 && !bossCard);
     show(insp, true);
     placeInspect();
     if (tip) tipTimer = setTimeout(dropTip, TIP_MS);

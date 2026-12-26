@@ -80,27 +80,35 @@
   "units": [
     {
       "def": "beetle",
+      "x": 4,
+      "y": 4,
+      "practice": true
+    },
+    {
+      "def": "beetle",
       "x": 7,
       "y": 1
     },
     {
       "def": "beetle",
-      "x": 5,
-      "y": 3
+      "x": 6,
+      "y": 6
     }
   ],
   "spawnSchedule": [0, 0, 1, 0],
   "turnLimit": 5,
   "blurb": "The millpond froze around the sluice gates. Whatever is pushed onto it keeps going.",
-  "teaches": "roster16: battle 2, Osric joins (Wren and Osric). One beetle waits on the ice: Gust it east and it slides off into the chasm. Another stands in the north-east and one more surfaces after turn 2. Ice slides anything pushed onto it: east runs off into the chasm, west fetches up by a house.",
+  "teaches": "pace17: battle 2, Osric joins (Wren and Osric), one new idea: the Gust throw. A practice beetle stands on the ice from the start, so the calm turn has a target: Osric can throw it from three spots on the calm turn; a throw flies until it slams into something. Two more beetles rise after the calm turn and one more after turn 3. Rain only and beetles only: the new weathers and the spitter wait for later battles.",
   "enemyPool": [
     {
       "def": "beetle",
-      "weight": 4
-    },
-    {
-      "def": "spitter",
       "weight": 1
+    }
+  ],
+  "deck": [
+    {
+      "kind": "rain",
+      "count": 6
     }
   ]
 }

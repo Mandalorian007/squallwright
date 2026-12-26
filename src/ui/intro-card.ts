@@ -478,9 +478,12 @@ export function createIntros(opts: {
    * onboard13 (audit #9: the boss fight showed a new weather card every turn): a weather card only
    * ever rides on a battle's first card. Once any card has shown, the weather that turns over is
    * told on the board (the "Now: Frost" ribbon and the chip), and its card waits for a later battle.
+   * pace17 (casual +2: each new weather in its own battle, with its one line): one weather card a
+   * battle, not only on the first card. The boss fight that brings Wind in mid-battle tells it on
+   * the turn it comes; a second new weather in the same battle still waits.
    */
-  let shownAny = false;
-  const free = (kind: string) => !wait?.(kind) && !(shownAny && kind.startsWith('weather:'));
+  let weatherShown = false;
+  const free = (kind: string) => !wait?.(kind) && !(weatherShown && kind.startsWith('weather:'));
   /**
    * flow15 (panel: "NEW WEATHER: Rain" after a whole battle of rain): a weather the player has
    * already played under is never news again. Its card, if the board moved past it unshown, is
@@ -517,7 +520,7 @@ export function createIntros(opts: {
     });
     if (!h) return false;
     current = h;
-    shownAny = true;
+    if (kinds.some((k) => k.startsWith('weather:'))) weatherShown = true;
     if (turnOf(state) !== shownFor) shownCount = 0;
     shownFor = turnOf(state);
     shownCount += kinds.length;

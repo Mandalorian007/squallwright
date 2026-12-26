@@ -1,7 +1,9 @@
 /**
  * In-battle barks (story13): a hero says one short line (≤10 words) when something worth a word
  * happens: the first kill, a kill of two or more, a hero hurt or low, a Drowned frozen, a slam
- * into a wall or off the edge, the battle won.
+ * into a wall or off the edge, the battle won. story17: each line is in the hero's own voice and
+ * about what just happened: a later kill, three or more at once, a house saved by the move, and a
+ * friend calling out a hurt hero by name ("Steady, Wren.").
  *
  * The clarity veto (wave 13): a bark is one slim line under the top bar, never over the board's
  * middle, never takes a tap (pointer-events: none), one at a time, gone after BARK_MS. Each
@@ -11,7 +13,7 @@
  *   pickLine(lines, last, rng) pure: a variant, never the line said last
  *   createBarks({ doc, host }) the DOM line; `hear(...)` after each dispatch has played
  */
-import { type BarkTrigger, loadStory, type Story, WRIGHTS } from '../content/story';
+import { type BarkTrigger, loadStory, NAME_SLOT, type Story, WRIGHTS } from '../content/story';
 import type { Action, GameEvent, Unit, WrightId } from '../rules/types';
 import { wrightFace } from './glyphs';
 
@@ -21,8 +23,12 @@ export const BARK_MS = 2200;
 /** Per-battle caps: how often each trigger may speak. */
 export const BARK_CAPS: Readonly<Record<BarkTrigger, number>> = {
   won: 1,
+  triple: 2,
   combo: 3,
+  saved: 2,
   firstKill: 1,
+  kill: 2,
+  allyHurt: 2,
   lowHp: 3,
   slam: 2,
   frozen: 2,
@@ -52,20 +58,34 @@ export interface BarkInput {
   alive: readonly WrightId[];
   /** A standing hero's health after the action. */
   hpOf(who: WrightId): number;
+  /**
+   * story17: houses the end-turn forecast stopped hitting because of this action (forecast house
+   * hits before minus after; 0 or left out when none).
+   */
+  housesSaved?: number;
+}
+
+/** What a dispatch earns: the trigger, who says it and, for `allyHurt`, who it is about. */
+export interface BarkPick {
+  trigger: BarkTrigger;
+  who: WrightId;
+  about?: WrightId;
 }
 
 const isWright = (d: string | undefined): d is WrightId =>
   d !== undefined && (WRIGHTS as readonly string[]).includes(d);
 
 /**
- * The trigger and speaker this dispatch earns, or null. Priority: won, combo, first kill, low
- * health, slam, frozen, hurt. Counts the trigger in `mem` when it returns one; `mem.kills` always.
+ * The trigger and speaker this dispatch earns, or null. Priority: won, three or more kills, two,
+ * a house saved, the first kill, low health, slam, frozen, a later kill, hurt (the hero, or a
+ * friend calling out to them). Counts the trigger in `mem` when it returns one; `mem.kills`
+ * always.
  */
 export function barkMoment(
   input: BarkInput,
   mem: BarkMemory,
   rng: () => number = Math.random,
-): { trigger: BarkTrigger; who: WrightId } | null {
+): BarkPick | null {
   const { action, events, alive } = input;
   let kills = 0;
   let won = false;
@@ -93,15 +113,23 @@ export function barkMoment(
   const caster = action?.type === 'ability' ? input.unitOf(action.unit)?.def : undefined;
   const castBy = speaker(caster);
   const can = (t: BarkTrigger) => (mem.fired[t] ?? 0) < BARK_CAPS[t];
-  const pick = (t: BarkTrigger, who: WrightId | null) => {
+  const pick = (t: BarkTrigger, who: WrightId | null, about?: WrightId): BarkPick | null => {
     if (!who || !can(t)) return null;
     mem.fired[t] = (mem.fired[t] ?? 0) + 1;
-    return { trigger: t, who };
+    return about ? { trigger: t, who, about } : { trigger: t, who };
   };
 
   if (won) return pick('won', any());
+  if (kills >= 3) {
+    const r = pick('triple', castBy ?? any());
+    if (r) return r;
+  }
   if (kills >= 2) {
     const r = pick('combo', castBy ?? any());
+    if (r) return r;
+  }
+  if ((input.housesSaved ?? 0) > 0 && castBy) {
+    const r = pick('saved', castBy);
     if (r) return r;
   }
   if (kills >= 1 && before === 0) {
@@ -125,7 +153,24 @@ export function barkMoment(
     const r = pick('frozen', speaker('hesper'));
     if (r) return r;
   }
-  if (hurt) return pick('hurt', speaker(hurt));
+  if (kills >= 1 && castBy) {
+    const r = pick('kill', castBy);
+    if (r) return r;
+  }
+  if (hurt) {
+    // Half the time (or once the hero has said their own piece) a friend calls out to them.
+    const friends = alive.filter((w) => w !== hurt);
+    const self = speaker(hurt);
+    if (friends.length && (!self || !can('hurt') || rng() >= 0.5)) {
+      const r = pick(
+        'allyHurt',
+        friends[Math.floor(rng() * friends.length) % friends.length]!,
+        hurt,
+      );
+      if (r) return r;
+    }
+    return pick('hurt', self);
+  }
   return null;
 }
 
@@ -139,19 +184,23 @@ export function pickLine(
   return pool[Math.floor(rng() * pool.length) % pool.length]!;
 }
 
-/** The line for a moment (remembered as the last said), or null when the hero has none. */
+/**
+ * The line for a moment (remembered as the last said), or null when the hero has none. `about`
+ * fills the `{name}` slot (allyHurt).
+ */
 export function barkLine(
   story: Story,
   trigger: BarkTrigger,
   who: WrightId,
   mem: BarkMemory,
   rng: () => number = Math.random,
+  about?: WrightId,
 ): string | null {
   const lines = story.barks[trigger]?.[who];
   if (!lines?.length) return null;
   const line = pickLine(lines, mem.last, rng);
   mem.last = line;
-  return line;
+  return about ? line.split(NAME_SLOT).join(HERO_NAME[about]) : line;
 }
 
 // ---- the line on screen ------------------------------------------------------------------
@@ -273,7 +322,7 @@ export function createBarks(opts: {
     hear(input) {
       const m = barkMoment(input, mem, rng);
       if (!m) return;
-      const text = barkLine(story, m.trigger, m.who, mem, rng);
+      const text = barkLine(story, m.trigger, m.who, mem, rng, m.about);
       if (text) say(m.who, text);
     },
     say,

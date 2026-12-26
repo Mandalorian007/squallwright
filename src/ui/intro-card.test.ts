@@ -195,12 +195,41 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(card()).toBeNull();
     a.check(at(1, 'rain', 'wren', 'dredger', 'beetle'));
     expect(card()).toBeNull();
-    // Turn 2: the beetle gets its card; the new Gust does not (onboard13, audit #9: a weather
-    // card only rides on a battle's first card; the Now ribbon tells the rest).
+    // Turn 2: the beetle gets its card; the new Gust does not (onboard13, audit #9; pace17: one
+    // weather card a battle, and the Rain had it; the Now ribbon tells the rest).
     a.check(at(2, 'gust', 'wren', 'dredger', 'beetle'));
     expect(card()?.dataset.kinds).toBe('beetle');
     card()!.click();
     a.check(at(3, 'gust', 'wren', 'dredger', 'beetle'));
+    expect(card()).toBeNull();
+    a.dispose();
+  });
+
+  it('a new weather that comes in mid-battle gets its card the turn it comes, once (pace17)', () => {
+    const st = store();
+    // Rain was played under in the battles before (the tutorial's three).
+    const first = createIntros({ doc: document, store: st });
+    first.check(weathered('rain', 'wren', 'beetle'));
+    first.dispose();
+    const a = createIntros({ doc: document, store: st });
+    const card = () => document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    const at = (turn: number, weather: string, ...defs: string[]) => {
+      const s = weathered(weather, ...defs);
+      (s.battle as unknown as { turn: number }).turn = turn;
+      return s;
+    };
+    // The Dredger opens under the old Rain: the boss alone. Wind turns over on turn 3: its card.
+    a.check(at(1, 'rain', 'wren', 'dredger'));
+    expect(card()?.dataset.kinds).toBe('dredger');
+    card()!.click();
+    a.check(at(2, 'rain', 'wren', 'dredger'));
+    expect(card()).toBeNull();
+    a.check(at(3, 'gust', 'wren', 'dredger'));
+    expect(card()?.dataset.kinds).toBe('weather:gust');
+    expect(card()!.textContent).toContain('Wind');
+    card()!.click();
+    // A second new weather in the same battle waits: one weather card a battle.
+    a.check(at(4, 'frost', 'wren', 'dredger'));
     expect(card()).toBeNull();
     a.dispose();
   });
@@ -238,11 +267,13 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(a.pending()).toEqual(['weather:frost']);
     a.check(at(2, 'rain', 'anchor', 'dredger'));
     card()!.click();
-    // Frost is gone: its card never shows under rain. And once a battle has shown a card, no
-    // weather card follows it in that battle (onboard13, audit #9): both stay due for a later one.
+    // Frost is gone: its card never shows under rain. The Rain that is on now gets the battle's
+    // one weather card (pace17; onboard13 held it to the first card), and Frost coming back after
+    // it waits for a later battle: never a weather card every turn (audit #9).
     a.check(at(2, 'rain', 'anchor', 'dredger'));
-    expect(card()).toBeNull();
+    expect(card()?.dataset.kinds).toBe('weather:rain');
     expect(a.pending()).not.toContain('weather:frost');
+    card()!.click();
     a.check(at(3, 'frost', 'anchor', 'dredger'));
     expect(card()).toBeNull();
     expect(a.kinds()).not.toContain('weather:frost');

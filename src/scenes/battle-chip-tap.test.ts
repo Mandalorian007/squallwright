@@ -7,7 +7,7 @@ import { loadContent, setupForMap } from '../content';
 import { createRules } from '../rules';
 import { risenOpening } from '../rules/testing';
 import type { Action, GameState } from '../rules/types';
-import { createPeekChips } from '../ui/peek-chips';
+import { createPeekChips, placeChip } from '../ui/peek-chips';
 import { flowHint, resolveTap, type Selection } from './battle-model';
 
 const content = loadContent();
@@ -84,15 +84,42 @@ describe('truth15: a tap on a peek chip is the attack, not a move (38z)', () => 
     document.body.append(host);
     const chips = createPeekChips(document, host);
     chips.set('wren', [{ x: 2, y: 3, ability: 'bolt', label: 'Kills' }]);
-    chips.tick((x, y) => ({ px: x * 100, py: y * 100 }));
-    // The chip's front-corner anchor: (2.2, 3.2) tiles → (220, 320); its box hangs below.
-    expect(chips.hit(220, 320)).toMatchObject({ x: 2, y: 3, ability: 'bolt' });
-    expect(chips.hit(236, 334)).not.toBeNull(); // within 22 px of its centre
+    chips.tick((x, y, h = 0) => ({ px: x * 100, py: y * 100 - h * 100 }));
+    // hud17: beside the target, right of its body: ground (200, 300), head 90 px up, a tile
+    // 200 px wide, so the chip sits 63 px right at the body's middle height (263, 255).
+    expect(chips.hit(263, 255)).toMatchObject({ x: 2, y: 3, ability: 'bolt' });
+    expect(chips.hit(280, 270)).not.toBeNull(); // within 22 px of its centre
+    expect(chips.hit(200, 320)).toBeNull(); // never on the target's own feet
     expect(chips.hit(400, 600)).toBeNull();
     chips.set(null, []);
-    expect(chips.hit(220, 320)).toBeNull();
+    expect(chips.hit(263, 255)).toBeNull();
     chips.dispose();
     host.remove();
+  });
+});
+
+describe('hud17: a peek chip sits beside its target, off the bodies and plates', () => {
+  const c = { px: 200, py: 300 };
+  const top = { px: 200, py: 210 };
+  it('goes right of the body when that is clear', () => {
+    expect(placeChip(c, top, 200, 40, 16, [], null)).toMatchObject({ x: 263, y: 247 });
+  });
+  it('steps left when a hero stands on the right, and over the plate when both sides are taken', () => {
+    const hero = { x: 250, y: 200, w: 80, h: 110 };
+    const left = placeChip(c, top, 200, 40, 16, [hero], null);
+    expect(left.x + left.w).toBeLessThanOrEqual(200 - 60);
+    const other = { x: 60, y: 200, w: 80, h: 110 };
+    const up = placeChip(c, top, 200, 40, 16, [hero, other], null);
+    expect(up.y + up.h).toBeLessThanOrEqual(210);
+  });
+  it('stays inside the bound', () => {
+    const r = placeChip({ px: 390, py: 300 }, { px: 390, py: 210 }, 100, 40, 16, [], {
+      x: 0,
+      y: 0,
+      w: 390,
+      h: 800,
+    });
+    expect(r.x + r.w).toBeLessThanOrEqual(390);
   });
 });
 

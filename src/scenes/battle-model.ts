@@ -731,18 +731,21 @@ export function flowHint(
   // guide17: with Drowned on the board, the line names only heroes with a move that helps.
   const helps = (id: UnitId) => !foes || (truth.helps?.(id) ?? true);
   // calm16 (R-10.1b): the calm opening turn. No one to hit yet: the line says what the rings
-  // mean and that the turn is for getting ready (End turn reads Ready on it).
-  if (state.battle.calm) {
+  // mean and that the turn is for getting ready (End turn reads Ready on it). pace17 (R-10.1c):
+  // an ability picked on it (a practice target) gets its usual aim line below.
+  if (state.battle.calm && sel.ability === null) {
     const free = state.battle.units.filter((u) => u.side === 'wright' && !u.moved && !u.frozen);
+    // pace17's practice Drowned (R-10.1c) are not a boss standing: the tutorial cue speaks for them.
+    const boss = state.battle.units.some((u) => u.side === 'drowned' && u.hp > 0 && !u.practice);
     // guide17 (casual 084: "They rise next turn" with the boss already standing): a boss map's
     // calm turn says the boss waits, and that it can be hit now if a hero can reach it.
-    if (foes && sel.unit === null) {
+    if (boss && sel.unit === null) {
       if (ready.some(helps)) return 'The boss waits this turn. Hit it, or get ready.';
       return free.length > 0
         ? 'The boss waits this turn. Get ready.'
         : (hurtLine(truth.hurt, wrightOf, 'Ready') ?? `All set. ${tap} Ready.`);
     }
-    if (!foes) {
+    if (!boss) {
       if (sel.unit === null) {
         return free.length > 0
           ? 'They rise next turn. Get ready.'
@@ -920,9 +923,15 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
   const waiting = i.sel.armed !== null && i.device !== 'mouse';
   // refine2 #2: once an ability is aimed, its straight-line rule (the aim line) beats the
   // tutorial's general "tap an ability" line: the first pick is where the rule is learned.
-  // onboard13: the later lessons' aim lines (Gust, Rime) yield the same way.
+  // onboard13: the later lessons' aim lines (Gust, Rime) yield the same way, and so do pace17's
+  // calm-turn practice lines (R-10.1c): aimed, the ability's own rule says where to tap.
   const aiming =
-    (c.id === 'ability' || c.id === 'throwAim' || c.id === 'lanceAim') && i.sel.ability !== null;
+    (c.id === 'ability' ||
+      c.id === 'throwAim' ||
+      c.id === 'lanceAim' ||
+      c.id === 'throwPractice' ||
+      c.id === 'lancePractice') &&
+    i.sel.ability !== null;
   // integrate12: the move cue on a pick whose hero has a marked Drowned yields to the line that
   // names both ("tap a lit tile to move, or the marked Drowned to Bolt it"): the tutorial's
   // "Tap a lit tile to move" hid the target the board was marking.
