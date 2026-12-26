@@ -12,6 +12,10 @@
  * mutation per new sheet, nothing per frame).
  */
 import { scaleFontSizes, TEXT_SCALE_VAR } from '@thunderclap-engine/engine/ui';
+
+/** The engine's text floor variable (engine ui/text-scale, not exported by name). */
+const TEXT_MIN_VAR = '--tc-text-min';
+
 import type { MotionChoice } from './motion';
 
 const REDUCE_Q = /\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/g;
@@ -74,10 +78,19 @@ function pointSheet(st: PageState, el: HTMLStyleElement): void {
   });
 }
 
+/**
+ * The engine's rewrite, with its `--tc-text-min` floor taken out. The engine layout sets that
+ * floor on its root for the form factor (12 px or so on a phone), and the HUD's 11 px landscape
+ * labels must stay as drawn at normal size. So at scale 1 every size is exactly what it was.
+ */
+export function scaleCss(css: string): string {
+  return scaleFontSizes(css).replaceAll(`var(${TEXT_MIN_VAR}, 0px)`, '0px');
+}
+
 function processSheet(st: PageState, el: HTMLStyleElement): void {
   const text = el.textContent ?? '';
   if (st.scaled.get(el) !== text) {
-    const next = scaleFontSizes(text);
+    const next = scaleCss(text);
     st.scaled.set(el, next);
     if (next !== text) el.textContent = next;
   }
@@ -88,9 +101,24 @@ function processAll(doc: Document, st: PageState): void {
   for (const el of Array.from(doc.querySelectorAll('style'))) processSheet(st, el);
 }
 
+const LARGE_TEXT_STYLE_ID = 'sw-text-prefs-style';
+/**
+ * Exceptions to large text. The upright dock's ability card sits in a lane of fixed height and
+ * clamps its line to three rows, so that line keeps its normal size (its title still grows).
+ * calc() keeps the font scaling off these declarations.
+ */
+const LARGE_TEXT_CSS = `:root[data-sw-text] .tc-region[data-region="cardLane"] > .sw-kit .sw-kit__line {
+  font-size: calc(11.5px); }`;
+
 /** Start watching the page's stylesheets (idempotent). */
 export function installCssPrefs(doc: Document): void {
   const st = stateOf(doc);
+  if (doc.head && !doc.getElementById(LARGE_TEXT_STYLE_ID)) {
+    const el = doc.createElement('style');
+    el.id = LARGE_TEXT_STYLE_ID;
+    el.textContent = LARGE_TEXT_CSS;
+    doc.head.append(el);
+  }
   processAll(doc, st);
   if (st.observer || typeof MutationObserver === 'undefined' || !doc.head) return;
   st.observer = new MutationObserver((records) => {

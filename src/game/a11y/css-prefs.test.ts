@@ -39,3 +39,22 @@ describe('css prefs (settings20)', () => {
     setCssMotion(document, 'auto');
   });
 });
+
+describe('large-text exceptions', () => {
+  it('keeps the dock ability line at its own size, unscaled', () => {
+    installCssPrefs(document);
+    const el = document.getElementById('sw-text-prefs-style');
+    expect(el?.textContent).toContain('font-size: calc(11.5px)');
+    expect(el?.textContent).not.toContain('--tc-text-scale');
+  });
+});
+
+describe('scaleCss', () => {
+  it('scales by the text-scale variable with no floor, so normal size is exactly as drawn', async () => {
+    const { scaleCss } = await import('./css-prefs');
+    const out = scaleCss('.a { font-size: 11px; } .b { font: 800 10px/14px x; }');
+    expect(out).toContain('calc(11px * var(--tc-text-scale, 1))');
+    expect(out).toContain('calc(10px * var(--tc-text-scale, 1))');
+    expect(out).not.toContain('--tc-text-min');
+  });
+});

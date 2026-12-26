@@ -35,6 +35,14 @@ const rootMarks = (page: Page) =>
 
 /** Every visible button in the open sheet lies on screen and is at least 44 px. */
 async function sheetInBounds(page: Page, sel: string, w: number, h: number): Promise<void> {
+  // The panel rises in on a short scale animation: measure once it has settled.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
   const boxes = await page.evaluate(
     (s) =>
       [...document.querySelectorAll<HTMLElement>(`${s} button, ${s} summary`)]
