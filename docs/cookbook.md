@@ -21,7 +21,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 
 | Request | Size today | Recipe |
 |---|---|---|
-| A map or battle | easy: 1 JSON + 2 lines | [Map](#map) |
+| A map or battle | easy: 1 JSON + 3 lines + 1 test | [Map](#map) |
 | A story line or bark | easy: JSON only | [Story](#story) |
 | Copy (any player words) | easy to medium: find the right file | [Copy](#copy) |
 | An ability number | medium: JSON + prose + tests | [Ability tweak](#ability) |
@@ -37,8 +37,9 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 <a id="map"></a>
 ## A map or battle
 
-Spot-checked by docs19: a new map added with these steps loaded, validated and passed
-`pnpm test`.
+Spot-checked by docs19 on a scratch branch (copy of Needles into the Gale Cliffs pool). Each
+forgotten step failed as listed below. Once all steps were done, `src/content` and preview-truth
+passed (177/178). The one failure left was the pinned pool list in step 4.
 
 1. **[data] `src/content/data/maps/<region>/<id>.json`.** Copy a map from the same region (for
    example `gale-cliffs/needles.json`) and change it.
@@ -50,6 +51,8 @@ Spot-checked by docs19: a new map added with these steps loaded, validated and p
      ice `i`, chasm `c`, rock `r`, mountain `M`, house `h`. A map needs 2–5 houses.
    - `turnLimit` is 5 (or 4); `spawnSchedule` has `turnLimit - 1` entries.
    - The tile table is `docs/rules.md` §5.
+   - The layout must differ from every other map: a straight copy fails `content/index.test.ts`
+     "no two maps share a layout".
    - Catches: V (shape, sizes, deploy and spawn tiles standable) and `src/content/starts.test.ts`
      (no wright is in danger on deploy).
 2. **[code] `src/content/index.ts`.** Add an `import x from './data/maps/<region>/<id>.json'` and
@@ -57,14 +60,16 @@ Spot-checked by docs19: a new map added with these steps loaded, validated and p
    says "not a map"). ⟳ registry (a glob import would remove this step).
 3. **[data] `src/content/data/regions.json`.** Add the id to the region's `mapPool`. A run draws
    `battles` maps from the pool by seed (`rules/run.ts` `regionMaps`). Catches: V (every non-dev
-   map must be in a pool or be a boss map).
+   map must be in a pool or be a boss map: "is in no map pool and is no boss map").
    - Reedwater's tutorial run ignores the shuffle: it plays `TUTORIAL_MAPS` in
      `src/scenes/flow.ts` (Millrace, Sluice, Reedbeds). Only edit that list to change a lesson.
    - The Daily Squall draws from every pool except Reedwater's. A new map there changes past
      days' maps: bump the daily seed keys (`squallwright-daily:v1:` and
      `squallwright-daily:v2:cycle:` in `src/rules/rng.ts`), as the header of
      `src/game/daily/setup.ts` asks.
-4. Check it: `pnpm exec vitest run src/content`, then open `?scene=maps&map=<id>&hand=1`.
+4. **[code] `src/content/regions.test.ts`.** It pins each region's pool list ("gale-cliffs: 1
+   battle … from a pool of 5"). Add the id there. ⟳ testkeys.
+5. Check it: `pnpm exec vitest run src/content`, then open `?scene=maps&map=<id>&hand=1`.
 
 A **boss map** is the same, with `kind: "boss"` and the region's `bossMap` set to it.
 
