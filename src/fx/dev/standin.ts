@@ -37,8 +37,9 @@ const HEX = {
   wet: '#46624f',
   roof: '#46525c',
   ice: '#c4e6f3',
-  drownedBody: '#22302f',
-  drownedEye: '#86f5e8',
+  // calm15: the units14 Drowned violet (units/colors.ts); the old #22302f sank into the ground.
+  drownedBody: '#ab98cf',
+  drownedEye: '#f4dcff',
   wren: '#3d5a6e',
   osric: '#7a6a4f',
   hesper: '#6f8fa0',

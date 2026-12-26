@@ -279,7 +279,7 @@ const STYLE = `
 .sw-kit__title { font-family: var(--sw-font-display); font-weight: 900; font-size: 15px; line-height: 1;
   letter-spacing: 0.03em; text-transform: uppercase; color: var(--sw-wright, #ffcf33); white-space: nowrap; }
 .sw-kit__new { display: none; font: 800 10px/14px var(--sw-font-body); padding: 0 6px; border-radius: 7px;
-  background: var(--sw-wright, #ffcf33); color: #10181c; text-transform: uppercase; letter-spacing: 0.06em; }
+  background: var(--sc-cream, #f3ead2); color: #10181c; text-transform: uppercase; letter-spacing: 0.06em; }
 .sw-kit[data-coach] .sw-kit__new { display: inline-block; }
 .sw-kit__line { font-size: 12px; line-height: 1.18; font-weight: 600; color: var(--sw-whitewash, #fff);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }

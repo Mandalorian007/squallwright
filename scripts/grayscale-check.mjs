@@ -10,7 +10,8 @@
  *   node scripts/grayscale-check.mjs [--url http://localhost:5173/] [--out dir] [--seed 7]
  *
  * Writes <out>/<state>.png and <out>/<state>-gray.png for: idle, selected (Wren), aim-bolt,
- * selected-osric, aim-gust, selected-hesper, aim-rime. Default out: docs/design/screens/local/gray
+ * selected-osric, aim-gust, selected-hesper, aim-rime, enemy2/enemy3 (mid enemy turn), turn2/turn3.
+ * `--map <id>` opens one map as a lone battle (e.g. `--map mill-dam`, the Dredger boss). Default out: docs/design/screens/local/gray
  * (git-ignored). Dev only; never contacts the hub (all non-local requests are aborted).
  */
 import { mkdirSync } from 'node:fs';
@@ -25,6 +26,8 @@ const arg = (name, dflt) => {
 const URL = arg('url', 'http://localhost:5173/');
 const OUT = resolve(arg('out', 'docs/design/screens/local/gray'));
 const SEED = arg('seed', '7');
+// calm15: `--map <id>` opens that map as a lone battle (dev `?map=`), e.g. the boss map mill-dam.
+const MAP = arg('map', '');
 const ORIGIN = new globalThis.URL(URL).origin;
 mkdirSync(OUT, { recursive: true });
 
@@ -98,7 +101,7 @@ async function clearCards() {
   }
 }
 
-await page.goto(`${URL}?scene=battle&seed=${SEED}`);
+await page.goto(`${URL}?scene=battle&seed=${SEED}${MAP ? `&map=${MAP}` : ''}`);
 await page.waitForSelector('#app[data-ready="true"]', { state: 'attached', timeout: 30000 });
 await page.waitForFunction(() => window.__sw?.battle != null, null, { timeout: 30000 });
 if (!(await probe())) throw new Error('no battle probe (is the dev server in development mode?)');
@@ -120,9 +123,11 @@ for (const [id, ability] of heroes) {
   await clearCards();
   await shot(`selected-${id}`);
   const btn = page.locator('button.sw-abtn', { hasText: ability });
-  if ((await btn.count()) && (await btn.isEnabled())) {
-    await btn.tap();
-    await shot(`aim-${ability.toLowerCase()}`);
+  // Selecting a hero may already arm its ability (the button is then hidden): aim either way.
+  const shown = (await btn.count()) && (await btn.isVisible()) && (await btn.isEnabled());
+  if (shown) await btn.tap();
+  {
+    if (shown) await shot(`aim-${ability.toLowerCase()}`);
     // Arm the first target with a Drowned on it: the preview (outcome chips, push marks).
     const foe = await page.evaluate((h) => {
       const b = window.__sw.battle;
@@ -149,7 +154,11 @@ for (let t = 2; t <= 3; t++) {
   await page.keyboard.press('Escape').catch(() => {});
   // The probe skips the end-turn confirm sheet (it would cover the board).
   await page.evaluate(() => window.__sw.battle.dispatch({ type: 'endTurn' }));
-  await page.waitForTimeout(600);
+  // calm15: one shot mid enemy turn (the Drowned moving, threats resolving).
+  await page.waitForTimeout(1300);
+  const buf = await page.screenshot({ path: `${OUT}/enemy${t}.png` });
+  await gray(buf, `${OUT}/enemy${t}-gray.png`);
+  console.log('shot', `enemy${t}`);
   await page
     .waitForFunction(
       () => {

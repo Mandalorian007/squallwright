@@ -199,22 +199,20 @@ const C = {
    * intro9 (critic8 P2: rain's marks were hard to find on the Gale Cliffs, among the sky's own
    * splash rings): a deeper puddle blue and a rim, so the wet tiles read as a set at a glance.
    */
-  rainWash: matte('#3f8fd8', 0.34, 0.58),
-  rainRim: matte('#bfe6ff', 0.5, 0.68),
+  // calm15: rain is one flat, darker, cooler tint: wet ground, not a lit puddle.
+  rainWash: matte('#2a5f8f', 0.42, 0.36),
   galeWash: matte(HEX.gale, 0.08, 0.4),
   /**
    * intro9 (critic8 P2: frost "looks like a flat white road"): rime at 0.13 over grass went a
    * dull grey-tan. A deeper, more saturated ice cyan reads as frozen on grass and on water.
    */
-  frostWash: matte('#38b6ec', 0.42, 0.62),
-  /** intro9: the frost tile's pale rim, a pane of ice. */
-  frostRim: matte('#d8f6ff', 0.55, 0.7),
+  // calm15: a cool, mid-value wash (no pane rim): it must sit under every unit in grey.
+  frostWash: matte('#5a98b8', 0.3, 0.46),
   /** The signs over the wash: ripples, wind streaks and arrows, flakes. One alpha, matte. */
-  rainSign: matte('#bfe9f7', 0.9, 0.72),
+  rainSign: matte('#bfe9f7', 0.6, 0.5),
   // board13: a wind stripe is weather, not an action: quieter than every target or threat.
   galeSign: matte(HEX.gale, 0.55, 0.5),
-  frostSign: matte(HEX.rime, 0.75, 0.66),
-  drops: lin(HEX.whitewash, 0.5),
+  frostSign: matte(HEX.rime, 0.45, 0.55),
 };
 /** board8: the band's marks on a tile a unit stands on: kept, but well under the unit. */
 const BAND_OCCUPIED = 0.3;
@@ -224,7 +222,9 @@ const BAND_OCCUPIED = 0.3;
  * matte so it never blooms; it breathes while the wright still has a move or an ability.
  */
 const READY: Record<string, Rgba> = {
-  wren: matte('#ffcf33', 1, 1),
+  // calm15 (panel: Wren's ready frame was the loudest resting mark; yellow is the brightest hue
+  // at any level): her ready frame sits a step down so it matches the others in weight.
+  wren: matte('#ffcf33', 1, 0.6),
   osric: matte('#38d39f', 1, 1),
   hesper: matte('#5ab8ff', 1, 1),
 };
@@ -754,8 +754,8 @@ export class Overlays {
 
   // ── The Almanac's weather band ("the stripes"): each kind a soft wash in its own hue and its
   //    own moving sign over it (critic2 C12; board8: the old hatch bars read as fences and
-  //    walls, and rain's were near invisible). Rain: ripples rings and falling drops; gust:
-  //    streaks and an arrow sliding along the push; frost: a rime flake. All matte at one level,
+  //    walls, and rain's were near invisible). calm15: rain is the flat wash alone; gust one
+  //    still arrow along the push; frost a dim rime flake. All matte at one level,
   //    under the threats (signal) and the targets (hero gold). A squall marks its tiles with a
   //    charge bolt, the lightning it will be.
   private band(d: Drawer, time: number): void {
@@ -785,7 +785,6 @@ export class Overlays {
     // board13 (research "one thing pulses at a time"): the band's sign holds still; the arrow
     // already says which way, and weather must stay in the quiet ground band.
     void time;
-    const fall = 0.5;
     // Gust: the push in world xz, its turn for a flat mark, and the across axis.
     const dir = kind === 'gust' ? card.dir : undefined;
     const dx = dir ? DIR_X[dir] : 0;
@@ -807,102 +806,19 @@ export class Overlays {
         const occupied = !!on && !on.gone;
         const keep = d.dim;
         if (occupied) d.dim = keep * BAND_OCCUPIED;
-        this.flat(d, 'quad', x, y, wash, 0, 0.86, 0.001);
+        // calm15: the wash fills the tile (an inset square read as one more outline).
+        this.flat(d, 'quad', x, y, wash, 0, 0.97, 0.001);
         const wx = this.space.wx(x);
         const wz = this.space.wz(y);
         const top = this.markTop(x, y) + ABOVE;
-        if (kind === 'rain') {
-          this.flat(d, 'frame', x, y, C.rainRim, 0, 0.8, 0.003);
-          // Two small ripples spread and fade at different spots on the wet tile, never
-          // concentric (concentric rings are the threat's target glyph); drops fall over it.
-          const k = (fall + i * 0.37) % 1;
-          const s = 0.22 + 0.32 * k;
-          const o = (i % 2 === 0 ? 1 : -1) * 0.17;
-          d.mesh(
-            a.ripple,
-            a.mark,
-            wx + o,
-            top + 0.004,
-            wz - o * 0.6,
-            s,
-            1,
-            s,
-            0,
-            sign,
-            1 - k,
-            0,
-            false,
-          );
-          const k2 = (k + 0.5) % 1;
-          const s2 = 0.22 + 0.32 * k2;
-          d.mesh(
-            a.ripple,
-            a.mark,
-            wx - o,
-            top + 0.005,
-            wz + o,
-            s2,
-            1,
-            s2,
-            0,
-            sign,
-            1 - k2,
-            0,
-            false,
-          );
-          if (!occupied) {
-            const kd = (fall + i * 0.37 + 0.2) % 1;
-            d.mesh(
-              a.drops,
-              a.mark,
-              wx,
-              this.topAt(x, y) + 0.75 - kd * 0.5,
-              wz,
-              0.8,
-              0.8,
-              0.8,
-              YAW,
-              C.drops,
-              1 - kd * 0.7,
-              0,
-              false,
-            );
-          }
-        } else if (kind === 'frost') {
-          // intro9: a pale rim makes each tile a pane of ice, and the flake says frost.
-          this.flat(d, 'frame', x, y, C.frostRim, 0, 0.8, 0.003);
-          if (!occupied) this.flat(d, 'flake', x, y, sign, 0, 0.62, 0.008, YAW);
-        } else if (dir) {
-          // Two soft streaks either side of the tile's middle and an arrow down it, sliding with
-          // the wind (board13: held still, centred).
-          for (let s = 0; s < 3; s++) {
-            const ph = 0.5;
-            const along = ph * 0.56 - 0.28;
-            const fade = Math.sin(ph * Math.PI);
-            const off = (s - 1) * 0.25;
-            const px = wx + dx * along - dy * off;
-            const pz = wz + dy * along + dx * off;
-            if (s === 1) {
-              if (occupied) continue;
-              d.mesh(
-                a.arrow,
-                a.mark,
-                px,
-                top + 0.006,
-                pz,
-                0.38,
-                1,
-                0.42,
-                rot,
-                sign,
-                fade,
-                0,
-                false,
-              );
-            } else {
-              d.mesh(a.quad, a.mark, px, top + 0.005, pz, 0.4, 1, 0.045, rot, sign, fade, 0, false);
-            }
-          }
+        // calm15 (panel: "puddle outlines, ring decals and wet dashes sit at the same weight as
+        // gameplay"): weather is a flat tint and, at most, one quiet sign. Rain is the wash
+        // alone (no rim, ripples or drops); frost a pale wash and a dim flake; a gust one arrow
+        // down the tile (the side streaks read as dashes).
+        if (kind === 'frost') {
+          if (!occupied) this.flat(d, 'flake', x, y, sign, 0, 0.5, 0.008, YAW);
+        } else if (dir && !occupied) {
+          d.mesh(a.arrow, a.mark, wx, top + 0.006, wz, 0.34, 1, 0.38, rot, sign, 1, 0, false);
         }
         d.dim = keep;
       }

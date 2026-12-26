@@ -16,8 +16,9 @@ export const SUPPORT = {
   mossHi: PALETTE.grass,
   wet: '#5f9a7a',
   ice: PALETTE.ice,
-  drownedBody: '#22302f',
-  drownedEye: '#86f5e8',
+  // calm15: the units14 Drowned violet (units/colors.ts); the old #22302f sank into the ground.
+  drownedBody: '#ab98cf',
+  drownedEye: '#f4dcff',
   gale: '#d3efe4',
   roof: PALETTE.roof,
   outline: '#091213',
