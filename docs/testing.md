@@ -15,7 +15,7 @@
 - Headless Chromium with `--enable-unsafe-webgpu`, plus `--use-angle=metal` on macOS.
 - **One browser run at a time on this machine:** every run takes the e2e lock (below). If the lock is held, wait. Never kill another lane's browser.
 - Ports are hashed per worktree (below), with `--strictPort`. Never reuse another worktree's server.
-- Wait on state (`expect` on `#app[data-scene]` or `data-ready`, or reads of `window.__sw`), never on sleeps or frame counts. The `waitForTimeout` calls still in specs (30, from 41) are negative checks (nothing happens within the time), known guards (a card's 350 ms tap guard) or settles nothing in the state shows yet. Do not add more: wait on `busy()`, `cameraStill`, `animationsDone` or the state. Hold a game key across two frames.
+- Wait on state (`expect` on `#app[data-scene]` or `data-ready`, or reads of `window.__sw`), never on sleeps or frame counts. The `waitForTimeout` calls still in specs are negative checks (nothing happens within the time), known guards (a card's 350 ms tap guard) or settles nothing in the state shows yet. Do not add more: wait on `busy()`, `cameraStill`, `animationsDone` or the state. Hold a game key across two frames.
 - The fixture (`tests/e2e/fixtures.ts`) fails any test that:
   - logs a console error or a page error (unless the spec allows it with `allowErrors`);
   - logs a `[layout]` warning, or leaves a layout overflow (`window.__swOverflows()`);
