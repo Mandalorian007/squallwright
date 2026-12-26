@@ -721,7 +721,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       for (const w of ['wren', 'osric', 'hesper'] as const) {
         const h = el('span', 'sw-run__hero');
         h.dataset.wright = w;
-        h.append(wrightFace(w));
+        // portraits16: the full picture, cheering.
+        h.append(wrightFace(w, { mood: 'happy', small: false }));
         heroes.append(h);
       }
       center.append(heroes);
