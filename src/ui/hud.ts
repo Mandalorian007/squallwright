@@ -180,7 +180,7 @@ export const CHIP_FROST = 'On \u2744\ufe0e tiles';
  */
 function bossWeakSpot(def: string, tags: readonly UiTagId[]): string | null {
   if (tags.includes('conducts')) return 'Weak spot: lightning runs through it in water.';
-  if (coldNote(def)) return 'Weak spot: ice can’t hold it, but Rime’s lance shatters it.';
+  if (coldNote(def)) return 'Weak spot: Rime’s lance shatters it.';
   return null;
 }
 
