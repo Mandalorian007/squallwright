@@ -1,10 +1,9 @@
 /**
  * D-031: a side corner tile half off the screen that holds something (a lit move tile once a hero
- * is picked) gets a small chevron on that screen edge. Frame8 brings the portrait crop back at
- * 12 px (rough5 had dropped it): the corner she can reach keeps its centre on screen, so it is
- * tappable, and its cut side earns the chevron. Frame9: the crop only cuts an empty tip (a house,
- * unit or spawn there shows whole); a lit move tile on a tip still may be cut, so the chevron
- * stays. Landscape shows the whole board: no chevron.
+ * is picked) gets a small chevron on that screen edge. camera17 (D-030d): portrait no longer
+ * crops the side tips, and nothing pans on a pick, so the corner she can reach is whole on screen
+ * and the chevron never shows on a phone at rest (only after the player's own pinch or drag).
+ * Landscape shows the whole board too: no chevron.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -57,13 +56,9 @@ const tick = (page: Page) => page.waitForTimeout(250);
 test.describe('edge chevron, phone portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  // Frame8: her corner move keeps its centre on screen, and the chevron marks its cut side.
-  test('the corner she can reach is tappable, and a chevron marks its cut side', async ({
-    page,
-  }) => {
+  // camera17 (D-030d): the whole board is framed, so her corner move is whole and unmarked.
+  test('the corner she can reach is whole on screen, so no chevron shows', async ({ page }) => {
     await ready(page);
-    // calm16 (R-10.1b): past the calm turn, whose opening mark on the far tip (7,1) the portrait
-    // crop keeps whole; from the first rise the crop pans to a pick as before.
     await pastCalm(page);
     await page.waitForTimeout(800);
     // Pick the hero the corner (0,7) is a lit move tile for.
@@ -75,12 +70,9 @@ test.describe('edge chevron, phone portrait', () => {
     const corner = await at(page, 0, 7);
     const next = await at(page, 1, 7);
     const half = Math.abs(next.x - corner.x);
-    expect(corner.x).toBeGreaterThanOrEqual(1.5);
-    // The hint's own rule (overhang): more than a quarter of the half-width off the edge.
-    const cut = corner.x - half < -half * 0.25;
-    await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(
-      cut ? 1 : 0,
-    );
+    // Its left point is on screen: the whole tile shows.
+    expect(corner.x - half).toBeGreaterThanOrEqual(-0.5);
+    await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(0);
     await shot(page, 'edge-hint/portrait-pick');
   });
 });

@@ -3,10 +3,9 @@
  *
  *   - tile size on the real 8×8 battle at the phone viewports, unselected and with a wright
  *     picked (printed for the log), with a floor per viewport across and down. Portrait's floor
- *     is the portrait tap size (frame8: 48-56 px across, side tips cropped to their centres);
- *   - picked or not (D-030c: a pick never zooms; in portrait it may pan sideways to show her
- *     moves, board3), no unit, house or lit tile sits under a HUD element, and every lit tile is
- *     on screen;
+ *     is the whole board's width (camera17, D-030d: ~48 px at 390, ~44.5 at 360, no crop);
+ *   - picked or not (D-030c/D-030d: a pick never zooms or pans), no unit, house or lit tile
+ *     sits under a HUD element, and every lit tile is on screen;
  *   - a tap a little off a lit tile still lands on it, and a tap on a wright's body picks her.
  *
  * Screenshots (git-ignored) go to docs/design/screens/local/tap4/.
@@ -83,8 +82,7 @@ function measure(page: Page, lit: readonly C[]) {
         const x = c.x + pts[i]! * tw;
         const y = c.y - pts[i + 1]! * th;
         if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
-          // edges16: no allowance for an empty lit tip any more (integrate15 gave 12 px): a
-          // pick's lit tiles join the keep span, and the follow pans them whole on screen.
+          // No allowance for a lit tip: D-030d shows the whole board.
           if (mustShow) bad.push(`${what} ${t.x},${t.y} off screen`);
           continue;
         }
@@ -124,10 +122,10 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 63.5, minH: 32 },
   { name: '667x375', width: 667, height: 375, minW: 55.5, minH: 32.5 },
   { name: '932x430', width: 932, height: 430, minW: 70.5, minH: 35.5 },
-  // edges16: whole tiles at a busy tip (calm16's turn-1 spawn marks often sit there): 50.9, 46.9.
-  { name: '390x844', width: 390, height: 844, minW: 50.5, minH: 44 },
-  { name: '360x780', width: 360, height: 780, minW: 46.5, minH: 40.5 },
-  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 47 },
+  // camera17 (D-030d): the whole board, width-bound, fixed for the battle: 48.2, 44.5, 53.2.
+  { name: '390x844', width: 390, height: 844, minW: 47.5, minH: 41 },
+  { name: '360x780', width: 360, height: 780, minW: 44, minH: 38 },
+  { name: '430x932', width: 430, height: 932, minW: 52.5, minH: 45.5 },
 ] as const;
 
 const wrenMoves = (page: Page): Promise<C[]> =>
@@ -177,12 +175,10 @@ for (const vp of VIEWPORTS) {
         `[tap4] ${vp.name}: selected tile ${sel.tw.toFixed(1)} x ${sel.th.toFixed(1)} zoom ${sel.zoom.toFixed(2)}`,
       );
       expect(sel.bad).toEqual([]);
-      // D-030c: a pick never zooms in (in portrait it may slide the board sideways to show her
-      // moves; every one of them is on screen, checked above). edges16: with an empty side tip in
-      // her reach, the kept span takes her lit tiles and the board eases out a little instead.
+      // D-030d (camera17): a pick never zooms or pans: the tile is exactly what it was.
       expect(sel.zoom).toBe(1);
-      expect(sel.th).toBeLessThanOrEqual(base.th + 0.05);
-      expect(sel.th).toBeGreaterThanOrEqual(base.th * 0.85);
+      expect(Math.abs(sel.th - base.th)).toBeLessThanOrEqual(0.05);
+      expect(Math.abs(sel.tw - base.tw)).toBeLessThanOrEqual(0.05);
       await shot(page, `tap4/${vp.name}-selected`);
 
       // Putting her down leaves the whole board where it was.

@@ -869,10 +869,18 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         on: {
           pointerdown: pointer,
           click: () => {
-            if (!busy && game?.battle?.units.some((u) => u.id === id)) {
+            if (!game?.battle?.units.some((u) => u.id === id)) return;
+            const pick = (): void => {
               disarm();
               emit({ kind: 'selectUnit', unit: id });
+            };
+            // camera17 (itb #6): a pick while the player's own action plays out runs once it
+            // settles, never lost; during the Drowned's turn it waits for the player again.
+            if (busy) {
+              if (ownBusy) pressAfter = pick;
+              return;
             }
+            pick();
           },
         },
       },
@@ -1131,6 +1139,22 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   let endPending = false;
   /** The playback now running is the enemy's turn (it has a step in it), not a wright's move. */
   let enemyPlay = false;
+  /**
+   * camera17 (panel16 itb #6: "taps get eaten"): a press on a hero's portrait or End turn made
+   * while the player's own action (a move, a cast) still plays. The buttons used to be dead for
+   * that half second, so the first tap after a move did nothing. It now runs once the playback
+   * settles (after the battle has read the new state), like the tap had come a moment later.
+   */
+  let pressAfter: (() => void) | null = null;
+  /** The playback running is one the battle named as the player's own (`setBusy(on, own)`). */
+  let ownBusy = false;
+  /**
+   * An End press that begins this soon after a press on Confirm is the second half of a double
+   * tap on Confirm (End takes its slot once it hides), not a request to end the turn
+   * (harden-polish5): dropped. Any other End press during the player's own playback is held.
+   */
+  const PRESS_GUARD_MS = 250;
+  let confirmDownAt = Number.NEGATIVE_INFINITY;
   /** pace7: the Drowned turn's strip is up (the banner, held until "Your turn" or the settle). */
   let strip = false;
   /** What the dispatch being played will show (from `heard`): the strip skips empty steps. */
@@ -1161,6 +1185,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   // to 1 s, hearts lost unseen). A keyboard press (no pointer) needs only the wait.
   endBtn.addEventListener('pointerdown', () => {
     endDownAt = now();
+  });
+  confirmBtn.addEventListener('pointerdown', () => {
+    confirmDownAt = now();
   });
   endBtn.addEventListener('click', (e) => onEnd(e.detail === 0));
 
@@ -1827,6 +1854,12 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   function onEnd(keyboard = false): void {
+    if (busy && ownBusy) {
+      if (keyboard || endDownAt - confirmDownAt >= PRESS_GUARD_MS) {
+        pressAfter = () => onEnd(keyboard);
+      }
+      return;
+    }
     if (busy) {
       const t = now();
       const fresh = keyboard || endDownAt >= busySince;
@@ -2016,7 +2049,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         'aria-label',
         `${WRIGHT_NAME[id]}, ${hp} of ${u?.maxHp ?? 3} health, ${st.toLowerCase()}`,
       );
-      disable(c.el, !u || busy);
+      // camera17: live during the player's own playback (a press waits for the settle).
+      disable(c.el, !u || (busy && !ownBusy));
       const ups = b.upgrades.filter((x) => UPGRADE_WRIGHT[x] === id).map((x) => UPGRADE_NAME[x]);
       const kit = WRIGHT_ABILITIES[id].map((a) => ABILITY_NAME[a]).join(' · ');
       text(c.kit, ups.length ? `${kit} · ${ups.join(', ')}` : kit);
@@ -3240,6 +3274,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     play(events, state) {
       if (busy && !enemyPlay && events.some((e) => e.type === 'step')) {
         enemyPlay = true;
+        ownBusy = false;
         renderEnd();
       }
       let t = 0;
@@ -3454,14 +3489,23 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       hoverForecast = false;
       render();
     },
-    setBusy(on) {
+    setBusy(on, own = false) {
       if (on) wake();
       if (on && !busy) {
         busySince = now();
         enemyPlay = endPending;
+        // camera17: only a playback the battle names as the player's own holds a press; any other
+        // (End turn's, an unnamed one) keeps the old dead-button/Skip path, so a held press can
+        // never land on the next turn.
+        ownBusy = own && !endPending;
         endPending = false;
+        pressAfter = null;
       }
+      // A press held for this playback, if it was the player's own (the Drowned's clears it).
+      const press = !on && busy && ownBusy ? pressAfter : null;
       if (!on) {
+        pressAfter = null;
+        ownBusy = false;
         enemyPlay = false;
         // The strip goes with the turn it named (a skip lands here without a "Your turn" step).
         if (strip) hideBanner();
@@ -3474,6 +3518,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         action = null;
       }
       render();
+      // After the battle's own settle (it runs on from this call): the press sees the new state.
+      if (press) queueMicrotask(() => !busy && press());
     },
     inspect,
     setHelp(t, more = false) {

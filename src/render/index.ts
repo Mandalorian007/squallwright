@@ -24,11 +24,11 @@ import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/type
 import { hudKeepouts } from '../ui/layout';
 import { createAssets } from './assets';
 import { boardQuery } from './board-query';
-import { BoardCamera, KEEP_PX } from './camera';
+import { BoardCamera } from './camera';
 import { HEX, lin, lin3 } from './colors';
 import { Drawer } from './draw';
 import { Floaters } from './floaters';
-import { fitFrame, PITCH_MAX, SKIRT } from './frame';
+import { EDGE_X, fitFrame, PITCH_MAX, SKIRT } from './frame';
 import { HealthPips } from './health';
 import { type ImpactTarget, impact } from './impact';
 import { DIR_X, DIR_Y } from './intents';
@@ -129,52 +129,23 @@ const NEAREST_PX = 44;
  */
 const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
 /**
- * Frame8: phone portrait crops again, a little. Rough5 fitted the whole 8×8 diamond into the
- * width (47 px tiles at 390, 43.5 at 360) and the steep pitch filled the height; the units came
- * out tiny and ~100 px of sky sat between the board and the bars. Now the side tips may run past
- * the screen until a tile is PORTRAIT_TILE across, but each side corner tile keeps its centre
- * PORTRAIT_CROP_KEEP px inside the screen (three quarters of it shows), so only those two tiles
- * are ever cut. A one-finger drag pans as far as the overhang (taps stay taps, gestures.ts
- * SLOP), and `frameUnits` / `follow` pan the action on screen. Board3 cut more (tips' centres
- * on the edge, 56 px tiles), which critic4 read as a clipped board.
- * integrate12: the cap rises to 60 px. The corner keep stays at 12 px, because a lit move tile on
- * a tip must stay tappable (edge-hint.spec). The steeper pitch and the banner band leaving the
- * board are what let the board grow.
- *
- * hud13 (wave 13): the dock gave the board ~130 px of height, but the width binds. The keep goes
- * to -4: an empty side tip tile's centre may sit on the screen edge (half of it shows; the edge
- * hint marks it when it holds something, D-031). Frame9's keep span still keeps every house,
- * unit and mark whole, so a board with things on its tips stays as it was.
+ * camera17 (D-030d): phone portrait shows the whole board at one fixed frame per battle. The
+ * crop of frame8..edges16 (side tips past the screen, a keep span that grew with the marks, a
+ * pick that eased the board out, a calm-turn re-fit) moved tiles under the finger between picks
+ * and turns and clipped the right edge (panel16). The whole 8×8 at 390 px gives ~48 px tiles
+ * (~44.5 at 360), at the tap floor, so nothing is cropped and nothing pans unless the player
+ * pinches or drags. PORTRAIT_EDGE_X is the side tips' margin (the tips are points, so a thin one
+ * costs nothing visible and buys a px of tile).
  */
-const PORTRAIT_TILE = 60;
+const PORTRAIT_EDGE_X = 2;
 /** polish14: CSS px from the portrait free rect's top (under the help line) to the land's tip. */
 const PORTRAIT_TOP = 20;
-/**
- * polish14: -12. Tiles were stuck at ~54.6 px at 390 because the keep span nearly always reached
- * the tiles one in from both tips and kept them whole. Now the span keeps only the middle half
- * of its end tiles (KEEP_HALF), and an empty tip's centre may sit up to 12 px off screen. A pick's
- * follow still pans every lit tile's centre on, and the edge hint marks tips that hold something.
- */
-const PORTRAIT_CROP_KEEP = -12;
 /**
  * Frame8: phone landscape keeps the island's whole cliff on screen (world units under the land,
  * down to the column bottoms in the sea, terrain.ts BASE_Y): with a sliver of it the island ran
  * off the screen's bottom.
  */
 const LANDSCAPE_SKIRT = 1.3;
-/**
- * How much of a followed tile's half-width (and height) a pick keeps on screen: past 0.75, so
- * a followed corner tile is never "partly off" for the edge chevron (edge-hint.ts).
- */
-const FOLLOW_KEEP = 0.8;
-/**
- * Frame4: at rest, where most of every must-see tile cannot be on screen at once (both tips hold
- * something at 360 wide), each keeps its body instead: a house or a unit stands within 0.3 of
- * a tile's width of its centre.
- */
-const BODY_KEEP = 0.6;
-/** CSS px a followed tile keeps from the screen's sides. */
-const FOLLOW_MARGIN = 2;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
 const boxMin = [0, 0, 0];
@@ -265,7 +236,6 @@ export function createRender(ctx: SwCtx): BoardView {
   } | null = null;
   const scr = { px: 0, py: 0 };
   const canvas = ctx.surface.canvas;
-  let lastBattle: GameState['battle'] | null = null;
   let mustKey = '';
   /** A new battle: the next `frameUnits` starts from the base fit (pan home) once. */
   let rehome = true;
@@ -274,112 +244,9 @@ export function createRender(ctx: SwCtx): BoardView {
     let key = `${b.width}x${b.height}`;
     for (const c of b.spawnZone) key += `,${c.x}.${c.y}`;
     for (let i = 0; i < b.tiles.length; i++) if (b.tiles[i]!.kind === 'house') key += `;${i}`;
-    if (key === mustKey && b.seq >= keepSeq) return;
+    if (key === mustKey) return;
     mustKey = key;
     rehome = true;
-    keepLo = Infinity;
-    keepHi = -Infinity;
-    keepEase = false;
-    keepCalm = false;
-    selLo = Infinity;
-    selHi = -Infinity;
-    selTurn = -1;
-  };
-  /**
-   * Frame9 (critic8 P1): the portrait crop never hides what matters. The view-x span of every
-   * tile holding a house, a living unit, a shown spawn mark, a chasm or a fixed enemy strike
-   * (each Drowned's melee, lob, flood or lightning tiles) is kept wholly on screen; only empty
-   * side tips may run off. The span only grows within a battle (a calm board does not breathe
-   * in and out), and a grown span eases the board out from the view on screen.
-   */
-  let keepLo = Infinity;
-  let keepHi = -Infinity;
-  let keepSeq = 0;
-  let keepEase = false;
-  /** The span was last grown on the calm opening turn (R-10.1b). */
-  let keepCalm = false;
-  /** A keep span grew mid-battle: `frameUnits` again once the eased zoom lands. */
-  let reframe = false;
-  const keepTile = (x: number, y: number): void => {
-    if (!space.inside(x, y)) return;
-    const v = cam.viewX(space.wx(x), space.wz(y));
-    if (v < keepLo) {
-      keepLo = v;
-      keepEase = true;
-    }
-    if (v > keepHi) {
-      keepHi = v;
-      keepEase = true;
-    }
-  };
-  /** Each tile the portrait frame must keep whole: see `growKeep`. */
-  const eachKeep = (
-    b: NonNullable<GameState['battle']>,
-    fn: (x: number, y: number) => void,
-  ): void => {
-    for (let i = 0; i < b.tiles.length; i++) {
-      const k = b.tiles[i]!.kind;
-      if (k === 'house' || k === 'chasm') fn(i % b.width, Math.floor(i / b.width));
-    }
-    if (b.phase === 'deploy') for (const c of b.deploy) fn(c.x, c.y);
-    for (const m of b.spawns) if (!m.hidden) fn(m.x, m.y);
-    for (const u of b.units) {
-      for (let dy = 0; dy < u.size; dy++)
-        for (let dx = 0; dx < u.size; dx++) fn(u.x + dx, u.y + dy);
-      const it = u.intent;
-      if (!it) continue;
-      if (it.kind === 'melee') fn(u.x + it.dx, u.y + it.dy);
-      else if (it.kind === 'lob') fn(it.x, it.y);
-      else if (it.kind === 'flood') {
-        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) fn(it.x + dx, it.y + dy);
-      } else if (it.kind === 'strikes') for (const c of it.tiles) fn(c.x, c.y);
-    }
-  };
-  /**
-   * edges16: a pick's lit tiles (her moves and targets) join the kept span until the player's
-   * turn ends, so each lit tile is wholly on screen: the board eases out a little on the pick
-   * that needs it (an empty side tip in reach) and holds there for the turn, then the next turn
-   * starts from the battle's own span again. A pick that reaches no further changes nothing.
-   */
-  let selLo = Infinity;
-  let selHi = -Infinity;
-  let selTurn = -1;
-  const applyKeep = (ease: boolean): void => {
-    const lo = Math.min(keepLo, selLo);
-    const hi = Math.max(keepHi, selHi);
-    if (Number.isFinite(lo)) cam.setKeep(lo, hi, ease);
-    else cam.setKeep(Number.NaN, Number.NaN);
-  };
-  /** A new player turn (or none): the pick extension is dropped. Whether there was one. */
-  const turnKeep = (b: NonNullable<GameState['battle']>): boolean => {
-    const turn = b.phase === 'player' ? b.turn : -1;
-    if (turn === selTurn) return false;
-    selTurn = turn;
-    const had = Number.isFinite(selLo);
-    selLo = Infinity;
-    selHi = -Infinity;
-    return had;
-  };
-  const growKeep = (b: NonNullable<GameState['battle']>): void => {
-    keepSeq = b.seq;
-    const was = keepLo;
-    // calm16 (R-10.1b): the opening marks (often on the board's far tips) widen the span for the
-    // calm turn only. At the first rise it starts again from the board as it now stands, easing,
-    // so the rest of the battle keeps the board as large as before the calm opening.
-    if (keepCalm && !b.calm) {
-      keepLo = Infinity;
-      keepHi = -Infinity;
-    }
-    keepCalm = b.calm === true;
-    keepEase = false;
-    eachKeep(b, keepTile);
-    const dropped = turnKeep(b);
-    // The first fit of a board takes its span at once; a later growth (or a pick's extension
-    // dropped) eases from the view on screen.
-    const ease = (keepEase || dropped) && Number.isFinite(was);
-    // Once the scale has eased, frame the action again at the new scale.
-    if (ease) reframe = true;
-    applyKeep(ease);
   };
 
   // The canvas size and the safe-area insets, read on resize only (no per-frame DOM reads).
@@ -450,6 +317,7 @@ export function createRender(ctx: SwCtx): BoardView {
       cam.topBand = 0;
       cam.pitchMax = PITCH_MAX;
       cam.cropKeep = Number.NaN;
+      cam.edgeX = EDGE_X;
       cam.skirt = LANDSCAPE_SKIRT;
       cam.alignBottom = false;
       cam.alignTop = Number.NaN;
@@ -478,8 +346,9 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     const portrait = ff === 'phone-portrait';
     cam.pitchMax = portrait ? PORTRAIT_PITCH_MAX : PITCH_MAX;
-    cam.cropKeep = portrait ? PORTRAIT_CROP_KEEP : Number.NaN;
-    cam.cropTile = PORTRAIT_TILE;
+    // camera17 (D-030d): no crop; the whole board, one frame per battle.
+    cam.cropKeep = Number.NaN;
+    cam.edgeX = portrait ? PORTRAIT_EDGE_X : EDGE_X;
     cam.skirt = SKIRT;
     // polish14: the spare height no longer goes over the board as dead sky (frame8): the land
     // sits PORTRAIT_TOP px under the help line, and what is left lies below, by the card lane.
@@ -1175,132 +1044,17 @@ export function createRender(ctx: SwCtx): BoardView {
   };
 
   /**
-   * Board3: a pick pans the cropped portrait board just far enough that the wright, her moves and
-   * her targets are on screen. edges16: each lit tile whole, beside every threat (`follow`).
-   * Nothing moves when they already are, so a board that shows them all never slides under the
-   * finger.
+   * camera17 (D-030d): the frame is fixed for the battle. A new battle starts from the base fit
+   * (pan home) once; after that nothing pans or zooms but the player's own pinch or drag: not a
+   * pick, not a playback, not a new turn.
    */
-  let wasBusy = false;
   let seenLayouts = -1;
-  const fx = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  const span = (): void => {
-    fx.x0 = Infinity;
-    fx.y0 = Infinity;
-    fx.x1 = -Infinity;
-    fx.y1 = -Infinity;
-  };
-  const show = (ax: number, ay: number, keep = FOLLOW_KEEP, margin = FOLLOW_MARGIN): void => {
-    const size = cam.tileSizePx();
-    const hw = (size.w / 2) * keep;
-    const hh = (size.h / 2) * keep;
-    cam.keepInView(fx.x0 - hw, fx.y0 - hh, fx.x1 + hw, fx.y1 + hh, ax, ay, margin);
-  };
-  /**
-   * With no pick, after a sync or a playback: what the player must see is panned on screen,
-   * by the smallest move, from where the board already is (frame4, D-032 refine4 #7: the camera
-   * holds still in the player's turn and never re-centres). In priority: the houses, the living
-   * units and the next turn's spawn marks; else the units and the marks; else the wrights. A new
-   * battle starts from the base fit once.
-   */
   const frameUnits = (): void => {
     if (ctx.ui.layout.formFactor !== 'phone-portrait' || model.w <= 0) return;
     fitCamera();
-    if (rehome && cam.targetZoom === 1) cam.homePan();
+    // A new battle drops a pinch left from the last one, too.
+    if (rehome) cam.resetView();
     rehome = false;
-    const b = lastBattle;
-    // Frame9: first, every tile the crop keeps (houses, units, marks, chasms, strikes), its middle
-    // (KEEP_HALF, polish14) KEEP_PX in: the fit sized the board so that it always fits at zoom 1.
-    // edges16: measured in view units at the target scale, so it holds while the scale eases.
-    if (b) {
-      fxv.lo = Infinity;
-      fxv.hi = -Infinity;
-      eachKeep(b, addV);
-      if (Number.isFinite(fxv.lo) && cam.keepSpanInView(fxv.lo, fxv.hi, KEEP_PX)) return;
-    }
-    for (let step = 0; step < 5; step++) {
-      // 0, 1: everything (most of each tile, then its body); 2, 3: no houses; 4: the wrights.
-      const level = step >> 1;
-      const keep = step & 1 ? BODY_KEEP : FOLLOW_KEEP;
-      span();
-      let n = 0;
-      for (const u of model.units) {
-        if (u.hp <= 0 || (level === 2 && u.side !== 'wright')) continue;
-        for (let dy = 0; dy < u.size; dy++)
-          for (let dx = 0; dx < u.size; dx++) add(u.x + dx, u.y + dy);
-        n++;
-      }
-      if (n === 0) return;
-      if (b && level < 2) {
-        for (const m of b.spawns) if (!m.hidden) add(m.x, m.y);
-        if (level === 0)
-          for (let i = 0; i < b.tiles.length; i++)
-            if (b.tiles[i]!.kind === 'house') add(i % b.width, Math.floor(i / b.width));
-      }
-      if (fx.x1 - fx.x0 <= cw - 2 * FOLLOW_MARGIN - cam.tileSizePx().w * keep || level === 2) {
-        // Anchored at the board's centre: a set wider than the screen leaves the view centred.
-        cam.toScreen(0, 0, 0, scr);
-        show(scr.px, scr.py, keep);
-        return;
-      }
-    }
-  };
-  /**
-   * Add a tile's centre to the span. `ix`, `iy` pull it in (px): the span is grown by the kept
-   * half-tile afterwards (`show`), so a tile that needs less of itself on screen comes in less.
-   */
-  const add = (x: number, y: number, ix = 0, iy = 0): void => {
-    const t = model.tile(x, y);
-    cam.toScreen(space.wx(x), t ? topOf(t.kind) : 0, space.wz(y), scr);
-    if (scr.px + ix < fx.x0) fx.x0 = scr.px + ix;
-    if (scr.px - ix > fx.x1) fx.x1 = scr.px - ix;
-    if (scr.py + iy < fx.y0) fx.y0 = scr.py + iy;
-    if (scr.py - iy > fx.y1) fx.y1 = scr.py - iy;
-  };
-  const follow = (sel: Parameters<BoardView['select']>[0]): void => {
-    if (!sel || ctx.ui.layout.formFactor !== 'phone-portrait') return;
-    const u = model.unitById(sel.unit);
-    if (!u) return;
-    const b = lastBattle;
-    if (b && turnKeep(b)) applyKeep(true);
-    // edges16: her lit tiles join the kept span (`selLo`), so the fit holds them all whole beside
-    // the threats; the board eases out only when one would not fit (an empty side tip in reach).
-    let lo = Math.min(keepLo, selLo);
-    let hi = Math.max(keepHi, selHi);
-    let grew = false;
-    const lit = (x: number, y: number): void => {
-      if (!space.inside(x, y)) return;
-      const v = cam.viewX(space.wx(x), space.wz(y));
-      if (v < selLo) selLo = v;
-      if (v > selHi) selHi = v;
-      if (v < lo || v > hi) grew = true;
-      lo = Math.min(lo, v);
-      hi = Math.max(hi, v);
-    };
-    for (const c of sel.reach) lit(c.x, c.y);
-    for (const c of sel.targets) lit(c.x, c.y);
-    lit(u.x, u.y);
-    if (grew) applyKeep(true);
-    fitCamera();
-    // Then the least pan that shows the threats (houses, units, intents, marks) and every lit
-    // tile wholly, KEEP_PX in, measured at the target scale (it holds through the ease out).
-    if (b) {
-      fxv.lo = Infinity;
-      fxv.hi = -Infinity;
-      eachKeep(b, addV);
-    }
-    for (const c of sel.reach) addV(c.x, c.y);
-    for (const c of sel.targets) addV(c.x, c.y);
-    addV(u.x, u.y);
-    // Zoomed in past the span (a pinch): she stays whole, at least.
-    cam.keepSpanInView(fxv.lo, fxv.hi, KEEP_PX, cam.viewX(space.wx(u.x), space.wz(u.y)));
-  };
-  /** A view-x span of tile centres (`addV`): what `keepSpanInView` pans wholly on screen. */
-  const fxv = { lo: Infinity, hi: -Infinity };
-  const addV = (x: number, y: number): void => {
-    if (!space.inside(x, y)) return;
-    const v = cam.viewX(space.wx(x), space.wz(y));
-    if (v < fxv.lo) fxv.lo = v;
-    if (v > fxv.hi) fxv.hi = v;
   };
 
   const layer: BoardView = {
@@ -1343,9 +1097,7 @@ export function createRender(ctx: SwCtx): BoardView {
       playback.cancel();
       const b = state.battle;
       if (b) resize(b.width, b.height);
-      lastBattle = b ?? null;
       if (b) newBoard(b);
-      if (b) growKeep(b);
       model.sync(b);
       syncModels(true);
       if (b) playback.synced(b.phase, (b.turnActions?.length ?? 0) === 0);
@@ -1356,7 +1108,7 @@ export function createRender(ctx: SwCtx): BoardView {
       health.setPreview(null, model.units);
       placePushGhosts();
       keepTouched(null);
-      if (!selection) frameUnits();
+      frameUnits();
     },
 
     play(events: readonly GameEvent[], state: GameState): number {
@@ -1386,23 +1138,12 @@ export function createRender(ctx: SwCtx): BoardView {
       // impact7: a hit-stop holds the units, the pops' clocks and (through `impact.held`) fx;
       // the camera (its kick) and the board's idle time run on.
       const held = impact.held(dt);
-      // A playback just ended (an action, the Drowned turn): show the picked wright's action, or
-      // with no pick, the units.
-      const busyNow = playback.busy;
-      // So has a new layout (the HUD's free rect settling, a rotation): the pan was re-clamped.
-      if (cam.layouts !== seenLayouts && !busyNow) {
+      // A new layout (the HUD's free rect settling, a rotation) refits; the pan was re-clamped.
+      if (cam.layouts !== seenLayouts) {
         fitCamera();
         seenLayouts = cam.layouts;
-        if (selection) follow(selection);
-        else frameUnits();
-      } else if (wasBusy && !busyNow) {
-        if (selection) follow(selection);
-        else frameUnits();
-      } else if (reframe && !busyNow && cam.zoom === cam.targetZoom) {
-        reframe = false;
-        if (!selection) frameUnits();
+        frameUnits();
       }
-      wasBusy = busyNow;
       juice.update(held);
       driveUnits(held);
       cam.update(dt);
@@ -1465,7 +1206,6 @@ export function createRender(ctx: SwCtx): BoardView {
 
     select(sel): void {
       selection = sel;
-      follow(sel);
       overlays.sel = sel;
       // A unit the armed ability can target never fades for occlusion (units4).
       occl.keepTiles = sel && sel.targets.length > 0 ? sel.targets : null;

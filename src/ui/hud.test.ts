@@ -129,6 +129,70 @@ describe('HUD', () => {
     }
   });
 
+  it('a portrait tapped during the player’s own playback picks once it settles (camera17)', async () => {
+    const card = q<HTMLButtonElement>('.sw-wcard[data-wright="osric"]');
+    expect(card).toBeTruthy();
+    hud.setBusy(true, true);
+    expect(card?.disabled).toBe(false);
+    card?.click();
+    expect(intents.map((i) => i.kind)).not.toContain('selectUnit');
+    hud.setBusy(false);
+    await Promise.resolve();
+    expect(intents).toContainEqual({ kind: 'selectUnit', unit: 'osric' });
+  });
+
+  it('a press is never held through a playback that is not the player’s own (camera17)', async () => {
+    const card = q<HTMLButtonElement>('.sw-wcard[data-wright="osric"]');
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    hud.setBusy(true);
+    expect(card?.disabled).toBe(true);
+    card?.click();
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    hud.setBusy(false);
+    await Promise.resolve();
+    expect(intents.map((i) => i.kind)).not.toContain('selectUnit');
+    expect(intents.map((i) => i.kind)).not.toContain('endTurn');
+    expect(intents.map((i) => i.kind)).not.toContain('hoverEndTurn');
+  });
+
+  it('End held through the player’s own playback, unless it is a double tap on Confirm (camera17)', async () => {
+    let t = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    try {
+      const end = q<HTMLButtonElement>('button.sw-end__btn');
+      const confirm = q<HTMLButtonElement>('button.sw-abil__confirm');
+      const tapEnd = () => {
+        end?.dispatchEvent(
+          new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
+        );
+        end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      };
+      // A press on Confirm starts the cast; End, 120 ms on in the same slot, is its second half.
+      confirm?.dispatchEvent(
+        new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
+      );
+      hud.setBusy(true, true);
+      t += 120;
+      tapEnd();
+      hud.setBusy(false);
+      await Promise.resolve();
+      expect(intents.map((i) => i.kind)).toEqual([]);
+      // A deliberate End press during the next own playback lands once it settles.
+      t += 1000;
+      hud.setBusy(true, true);
+      t += 100;
+      tapEnd();
+      expect(intents.map((i) => i.kind)).toEqual([]);
+      hud.setBusy(false);
+      await Promise.resolve();
+      expect(intents.length).toBeGreaterThan(0);
+      expect(intents.map((i) => i.kind)).not.toContain('skip');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('a quick second tap after a Hint-pointed End turn never skips (teach5 + P1)', () => {
     let t = 1000;
     const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);

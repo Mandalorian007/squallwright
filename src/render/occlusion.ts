@@ -17,8 +17,8 @@
  * x-ray instead.
  *
  * Units fade only for a subject (polish7, critic6 P2-3): a unit in front fades only when it hides
- * a legal target of the armed ability (a unit on, or a tile in, `keepTiles`) or a unit the pending
- * preview changes (`keepIds`). A house, an intent's hit tile, a spawn mark or a cue tile fades
+ * a unit the armed ability can target (one on a `keepTiles` tile) or a unit the pending preview
+ * changes (`keepIds`). An empty target tile fades terrain only (camera17). A house, an intent's hit tile, a spawn mark or a cue tile fades
  * terrain only. The picked wright (`keepSelf`) never fades, wherever her model stands, so the
  * one acting and her preview are never ghosts.
  *
@@ -221,7 +221,10 @@ export class Occlusion {
         }
       }
 
-      // Legal target tiles: a unit in front of one fades as well (an empty tile to aim at).
+      // Legal target tiles fade the terrain in front of them, never a unit (camera17, panel16
+      // itb 37-wm): a hero ghosted for an empty lit tile behind her read as a translucent ghost
+      // and left the player unsure where she stood. The tile still takes a tap through her body
+      // (tap.ts), and a unit standing on a target tile is a subject (`kept`) as before.
       const keep = this.keepTiles;
       if (keep) {
         for (let k = 0; k < keep.length; k++) {
@@ -248,7 +251,7 @@ export class Occlusion {
           const tile = m.tile(x, y)!;
           const top = tile.kind === 'house' ? LAND_Y + HOUSE.h + 0.3 : topOf(tile.kind);
           this.rectOf(this.rect, this.wx0 + x, this.wz0 + y, 0.4, top, top);
-          this.fadeFront(this.rect, x + y, -1, x, y, kind === 3 ? ALL : NONE);
+          this.fadeFront(this.rect, x + y, -1, x, y, NONE);
         }
       }
     }
