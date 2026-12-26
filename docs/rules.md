@@ -246,9 +246,9 @@ path is the BFS shortest path, expanding neighbours in direction order (first fo
 Walking into water does not mire. Moving has no other effect (no hazards trigger on a walk), which is
 why moves can be undone (R-13.1).
 
-**R-4.3 Move then act.** Each wright may move once and act once per turn, in that order. Moving is
-optional; acting is optional; acting ends that wright's movement for the turn (a wright that acted can't
-move). You may interleave wrights freely (move Wren, act Osric, act Wren). A frozen wright can neither
+**R-4.3 Move and act.** Each wright may move once and act once per turn, in either order (R-0.2,
+D-032). Both are optional, and moving never uses up the action; if no ability has a target from the new
+tile, the help line says so before and after the move (truth15). You may interleave wrights freely (move Wren, act Osric, act Wren). A frozen wright can neither
 move nor act. (P-04)
 
 **R-4.4 Abilities.** One action = one ability use. The action names a target tile `(x, y)`.
