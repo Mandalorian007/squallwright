@@ -241,7 +241,7 @@ test.describe('the hub unreachable (production build)', () => {
 
 test.describe('load budget (production build, CPU 4x slower)', () => {
   // Generous on purpose: a regression of several times shows, a busy machine does not. The
-  // numbers seen (crash20, M-series Mac, headless): see docs/workstreams/crash20.md.
+  // numbers seen (crash20, M-series Mac, headless, 4x): first paint ~170 ms, title ~1.3 s.
   const FIRST_PAINT_MS = 2500;
   const TITLE_MS = 12_000;
 
