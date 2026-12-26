@@ -50,4 +50,28 @@ describe('portraits (portraits16)', () => {
     expect(wrightFace('osric').dataset.small).toBe('');
     expect(wrightFace('osric', { small: false }).dataset.small).toBeUndefined();
   });
+
+  it("story17: the bust is unclipped, shaded and rim-lit, with the hero's tool beside them", () => {
+    for (const id of PORTRAIT_IDS) {
+      const b = portrait(id, { bust: true });
+      expect(b.dataset.bust).toBe('');
+      expect(b.querySelector('clipPath')).toBeNull();
+      expect(b.querySelector('radialGradient')).not.toBeNull();
+      expect(b.querySelector('g')!.getAttribute('filter')).toMatch(/^url\(#sw-bust-rim-\d+\)$/);
+    }
+    for (const id of ['wren', 'osric', 'hesper'] as const) {
+      const bust = portrait(id, { bust: true }).querySelectorAll('g *').length;
+      const badge = portrait(id).querySelectorAll('g *').length;
+      expect(bust).toBeGreaterThan(badge - 2); // no badge disc, but a tool added
+    }
+  });
+
+  it("story17: the heroes wear their 3D models' colours", () => {
+    const fills = (id: 'wren' | 'osric' | 'hesper') => portrait(id).innerHTML;
+    expect(fills('wren')).toContain('#f2b81f'); // mustard oilskin
+    expect(fills('osric')).toContain('#2fb88a'); // mint shirt
+    expect(fills('osric')).toContain('#cfeee2'); // pale scarf
+    expect(fills('hesper')).toContain('#3f9de6'); // slate-blue hood
+    expect(fills('hesper')).toContain('#f0e8d4'); // fur collar
+  });
 });

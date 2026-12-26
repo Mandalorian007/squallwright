@@ -2,8 +2,8 @@
  * The story (story13, docs/design/story13.md): "The Drowning Coast", as data in
  * ./data/story.json, validated here, plus the pure rules for which scene a state is due.
  *
- *   scenes   2–4 lines between battles: the prologue before a run's first battle, one after each
- *            region boss, "The Eye" before the final battle, the ending (and its "The End" card)
+ *   scenes   2–4 lines between battles: the prologue before a run's first battle, a boss's own
+ *            meeting before its fight (story17, `meet:<region>`), one after each region boss, "The Eye" before the final battle, the ending (and its "The End" card)
  *            after the Engine breaks
  *   barks    in-battle one-liners (≤10 words) per trigger and hero (src/ui/barks.ts picks them)
  *
@@ -16,8 +16,12 @@ export const WRIGHTS: readonly WrightId[] = ['wren', 'osric', 'hesper'];
 
 export const BARK_TRIGGERS = [
   'firstKill',
+  'kill',
   'combo',
+  'triple',
+  'saved',
   'hurt',
+  'allyHurt',
   'frozen',
   'slam',
   'won',
@@ -31,6 +35,13 @@ export const MAX_SCENE_LINES = 4;
 export const MAX_BARK_WORDS = 10;
 /** Longest scene line, in characters (two lines of text on a phone). */
 export const MAX_LINE_CHARS = 80;
+/** story17: longest scene line, in words (a glance, not a paragraph). */
+export const MAX_LINE_WORDS = 14;
+/**
+ * story17: the one bark placeholder, the hurt hero's name. Only `allyHurt` may use it (another
+ * hero reacting: "Steady, {name}.").
+ */
+export const NAME_SLOT = '{name}';
 
 /**
  * portraits16: who may speak in a scene. The three wrights, plus the narration (the old bell, no
@@ -82,6 +93,9 @@ export const SCENE_IDS = [
   'prologue:wren',
   'join:osric',
   'join:hesper',
+  'meet:reedwater',
+  'meet:gale-cliffs',
+  'meet:rime-fens',
   'boss:reedwater',
   'boss:gale-cliffs',
   'boss:rime-fens',
@@ -111,6 +125,8 @@ export function validateStory(s: unknown): string[] {
       if (!l.text?.trim()) out.push(`${id}[${i}]: empty line`);
       else if (l.text.length > MAX_LINE_CHARS)
         out.push(`${id}[${i}]: ${l.text.length} chars (max ${MAX_LINE_CHARS})`);
+      else if (words(l.text) > MAX_LINE_WORDS)
+        out.push(`${id}[${i}]: ${words(l.text)} words (max ${MAX_LINE_WORDS})`);
     }
     if (sc.end && (!sc.end.title || !sc.end.line)) out.push(`${id}: its end card needs words`);
   }
@@ -129,6 +145,10 @@ export function validateStory(s: unknown): string[] {
       for (const l of lines ?? []) {
         if (words(l) > MAX_BARK_WORDS) out.push(`barks.${t}.${who}: "${l}" is over 10 words`);
         if (!l.trim()) out.push(`barks.${t}.${who}: empty bark`);
+        if (t === 'allyHurt' ? !l.includes(NAME_SLOT) : l.includes('{'))
+          out.push(
+            `barks.${t}.${who}: "${l}" ${t === 'allyHurt' ? 'needs' : 'may not use'} ${NAME_SLOT}`,
+          );
       }
       if (new Set(lines).size !== lines.length) out.push(`barks.${t}.${who}: a repeated line`);
     }
@@ -151,7 +171,8 @@ const standard = (g: GameState | null | undefined) => g?.run?.mode === 'standard
 /**
  * The scene due before the battle `g` opens on: the prologue for a run's very first battle (at
  * its first turn; Wren's own in the tutorial run), a hero's join scene before the battle they
- * join (roster16), "The Eye" before the final. Null for anything else.
+ * join (roster16), a region boss's meeting before its fight (story17), "The Eye" before the
+ * final. Null for anything else.
  */
 export function sceneBeforeBattle(g: GameState | null | undefined): string | null {
   const run = g?.run;
@@ -169,6 +190,8 @@ export function sceneBeforeBattle(g: GameState | null | undefined): string | nul
     const joined = party[run.battleIndex];
     if (joined && joined !== 'wren') return `join:${joined}`;
   }
+  // story17: a region boss gets a beat of its own as it appears (the boss may speak).
+  if (b.kind === 'boss' && run.region) return `meet:${run.region}`;
   if (b.kind === 'final') return 'eye';
   return null;
 }

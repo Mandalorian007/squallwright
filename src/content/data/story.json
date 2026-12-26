@@ -28,7 +28,7 @@
       "lines": [
         {
           "who": "hesper",
-          "text": "Nine days, and the tide won't go out. The old bell's ringing under the bay."
+          "text": "Nine days, and the tide won't go out. The bell's ringing under the bay."
         },
         {
           "who": "osric",
@@ -60,6 +60,11 @@
         },
         {
           "who": "osric",
+          "text": "I'm here for the Marigold. Her crew never came home.",
+          "mood": "worried"
+        },
+        {
+          "who": "osric",
           "text": "My Gust throws one hard. Into a rock, the edge, or its friends."
         }
       ]
@@ -70,7 +75,7 @@
       "lines": [
         {
           "who": "hesper",
-          "text": "Hesper Rime. I kept the fen lanterns. Now I keep you two alive.",
+          "text": "Hesper Rime. I keep the fen lanterns lit, so the lost find home.",
           "mood": "happy"
         },
         {
@@ -80,7 +85,34 @@
         },
         {
           "who": "hesper",
+          "text": "Fourteen. I counted. Calm heads, and nobody loses a house."
+        },
+        {
+          "who": "hesper",
           "text": "My Rime hits the first in line hard. The ones behind it freeze."
+        }
+      ]
+    },
+    "meet:reedwater": {
+      "kicker": "Boss",
+      "title": "The Dredger",
+      "lines": [
+        {
+          "who": "narrator",
+          "text": "Something huge turns in the river mud. Creak. Creak."
+        },
+        {
+          "who": "dredger",
+          "text": "Dig... dig a way... home..."
+        },
+        {
+          "who": "wren",
+          "text": "That's Gran's mill wheel! Who gave it eyes?",
+          "mood": "worried"
+        },
+        {
+          "who": "hesper",
+          "text": "It's digging toward the houses. We stop it here."
         }
       ]
     },
@@ -106,13 +138,37 @@
         }
       ]
     },
+    "meet:gale-cliffs": {
+      "kicker": "Boss",
+      "title": "The Anchor",
+      "lines": [
+        {
+          "who": "anchor",
+          "text": "Hold fast... hold the cliff... HOLD."
+        },
+        {
+          "who": "osric",
+          "text": "The Marigold's anchor. I'd know that chain anywhere.",
+          "mood": "worried"
+        },
+        {
+          "who": "wren",
+          "text": "It's dragging the whole cliff down with it!",
+          "mood": "worried"
+        },
+        {
+          "who": "osric",
+          "text": "Then we cut her loose. Gently. She held long enough."
+        }
+      ]
+    },
     "boss:gale-cliffs": {
       "kicker": "The Gale Cliffs are safe",
       "title": "The Marigold's anchor",
       "lines": [
         {
           "who": "osric",
-          "text": "I sewed that ship's sails. The Marigold. Saltby's last boat out."
+          "text": "I sewed the Marigold's sails. Saltby's last boat out."
         },
         {
           "who": "wren",
@@ -120,11 +176,34 @@
         },
         {
           "who": "osric",
-          "text": "Fifty years that anchor held the cliff. Stubborn. Like her crew."
+          "text": "Fifty years that anchor held. Stubborn. Like her crew."
         },
         {
           "who": "hesper",
           "text": "They were holding on to the coast. Same as us."
+        }
+      ]
+    },
+    "meet:rime-fens": {
+      "kicker": "Boss",
+      "title": "The Choir",
+      "lines": [
+        {
+          "who": "choir",
+          "text": "Hush now, little lamp... the tide will bring you home..."
+        },
+        {
+          "who": "hesper",
+          "text": "That's my mother's lullaby. Her exact words.",
+          "mood": "worried"
+        },
+        {
+          "who": "osric",
+          "text": "Steady, Hesper. Whatever they are, they're freezing the fens."
+        },
+        {
+          "who": "hesper",
+          "text": "Then we quiet them. Softly, the way she would."
         }
       ]
     },
@@ -159,16 +238,16 @@
           "text": "The guild wrote every storm into this bay. Fifty years of them."
         },
         {
-          "who": "osric",
-          "text": "And the Engine's still turning under that whirlpool. Lovely."
+          "who": "engine",
+          "text": "STORM. LOGGED. STORM. LOGGED. STORM. LOGGED."
         },
         {
           "who": "wren",
           "text": "My rod came out of that Engine. Time I gave it back."
         },
         {
-          "who": "hesper",
-          "text": "Break it, and Saltby's folk can finally go home."
+          "who": "osric",
+          "text": "Break it, and the Marigold's crew can finally come home."
         }
       ]
     },
@@ -186,7 +265,8 @@
         },
         {
           "who": "osric",
-          "text": "Good. Someone owes me a very large cup of tea."
+          "text": "That's the Marigold's crew. Home at last. Someone put the kettle on.",
+          "mood": "happy"
         },
         {
           "who": "wren",
@@ -205,34 +285,99 @@
   },
   "barks": {
     "firstKill": {
-      "wren": ["Got one!", "Zap! Did everyone see that?", "One down! Who's next?"],
-      "osric": ["One. Don't get cocky.", "That's one less to fret about.", "Gone. Good."],
-      "hesper": ["One fewer. Lovely.", "Clean. Next.", "That's one home early."]
+      "wren": [
+        "Got one! Did everyone see that?",
+        "Zap! Gran would've loved that.",
+        "One down! Who's next?"
+      ],
+      "osric": [
+        "One overboard. Don't get cocky.",
+        "That's one less on my coast.",
+        "Gone. Good riddance."
+      ],
+      "hesper": ["One. I'm counting.", "One fewer. Lovely.", "That's one home early."]
+    },
+    "kill": {
+      "wren": ["Another one! I'm on a roll!", "Ha! Too slow!", "Zap! Right on the spot."],
+      "osric": [
+        "Another for the deep.",
+        "Keep 'em coming. I've got all day.",
+        "And another. Steady on."
+      ],
+      "hesper": ["Another. Still counting.", "Next. Calmly.", "One more lamp kept lit."]
     },
     "combo": {
       "wren": [
         "Two at once! Write that down!",
         "Chain zap! I'm brilliant!",
-        "Look at them all go!"
+        "Double! Gran, are you watching?"
       ],
-      "osric": ["Two for one. I'll allow it.", "Tidy. Very tidy.", "Now that's teamwork."],
-      "hesper": ["Two. Neatly done.", "Efficient. I approve.", "A matched pair. Nice."]
+      "osric": ["Two for one. I'll allow it.", "Tidy. Very tidy.", "Two birds, one gale."],
+      "hesper": ["Two. Neatly done.", "A matched pair. Efficient.", "Two at once. As planned."]
+    },
+    "triple": {
+      "wren": ["THREE?! Somebody write a song!", "Look at them all go!", "A whole puddle of zap!"],
+      "osric": [
+        "Ha! Clean sweep, like a good deck.",
+        "Now that's a proper gale.",
+        "I'd buy a round for that."
+      ],
+      "hesper": [
+        "Three in one. Remarkable.",
+        "Three. Let's not get used to it.",
+        "I'll need a bigger tally."
+      ]
+    },
+    "saved": {
+      "wren": [
+        "That house is fine! You're welcome!",
+        "Not that house. Not today!",
+        "Lamp's still lit in there!"
+      ],
+      "osric": [
+        "Roof's still on. Good.",
+        "Not on my watch, you don't.",
+        "That's someone's kettle saved."
+      ],
+      "hesper": [
+        "House kept. That's what matters.",
+        "Their lamp stays lit.",
+        "Everyone in there is safe."
+      ]
     },
     "hurt": {
-      "wren": ["Ow! Rude!", "Hey! That's my good coat!", "Ouch. Fine. I'm fine!"],
-      "osric": ["Ugh. My back.", "That'll bruise. Keep going.", "I've had worse. Not lately."],
+      "wren": ["Ow! That's my good coat!", "Hey! Rude!", "Ouch. Fine. I'm fine!"],
+      "osric": ["Ugh. My back.", "I've had worse. Not lately.", "That'll bruise. Keep going."],
       "hesper": ["Hm. That stung.", "Noted. I'll pay that back.", "Cold water. How fitting."]
     },
+    "allyHurt": {
+      "wren": ["{name}! Hang on, I'll zap it!", "Hey! Nobody hits {name}!", "{name}, you okay?!"],
+      "osric": ["Easy, {name}. Breathe.", "{name}! Mind your footing!", "Oi! Leave {name} alone!"],
+      "hesper": [
+        "{name}, step back. I've got you.",
+        "Steady, {name}.",
+        "{name}, careful. Stay with me."
+      ]
+    },
     "frozen": {
-      "hesper": ["Hold still. There.", "Stay put, please.", "Chill. Nobody's going anywhere."]
+      "hesper": [
+        "Hold still. There.",
+        "Stay put, please.",
+        "Frozen. Count to ten.",
+        "Chill. Nobody's going anywhere."
+      ]
     },
     "slam": {
-      "osric": ["Mind the wall.", "Off you go.", "And stay off my coast."]
+      "osric": ["Mind the wall.", "Off you go.", "And stay off my coast.", "Overboard!"]
     },
     "won": {
-      "wren": ["We did it! Again! Again!", "Ha! The coast is ours!", "Is it over already? Aw."],
+      "wren": [
+        "We did it! Again! Again!",
+        "Ha! The coast is ours!",
+        "Gran's going to hear about this!"
+      ],
       "osric": ["Good. Tea time.", "Not bad. Don't tell Wren.", "Houses standing. That'll do."],
-      "hesper": ["Quiet again. Nice.", "The lamps stay lit.", "Well held, everyone."]
+      "hesper": ["Well held, everyone.", "The lamps stay lit.", "Quiet again. Well held."]
     },
     "lowHp": {
       "wren": ["Little help? Just a little?", "I'm fine! Mostly fine!", "Running low here!"],
