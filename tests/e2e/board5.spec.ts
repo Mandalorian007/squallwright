@@ -20,7 +20,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -180,6 +180,11 @@ for (const vp of VIEWPORTS) {
       page,
     }) => {
       await openBattle(page, 'seed=7');
+      // calm16 (R-10.1b): on the calm turn the portrait crop also keeps the opening marks on the
+      // board's far tips whole, so the board is a little smaller; from the first rise on it is
+      // as large as before. Measure it there.
+      await pastCalm(page);
+      await page.waitForTimeout(800);
       const m = await measure(page, null, 0.4);
       console.log(
         `[board5] ${vp.name}: tile ${m.tw.toFixed(1)} x ${m.th.toFixed(1)} px (board ${m.w}x${m.h})`,

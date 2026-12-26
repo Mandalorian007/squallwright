@@ -143,7 +143,9 @@ export async function pastCalm(page: Page): Promise<void> {
     () => (window as unknown as CalmWin).__sw.battle?.state().battle?.calm === true,
   );
   if (!calm) return;
-  await page.evaluate(() => (window as unknown as CalmWin).__sw.battle!.dispatch({ type: 'endTurn' }));
+  await page.evaluate(() =>
+    (window as unknown as CalmWin).__sw.battle!.dispatch({ type: 'endTurn' }),
+  );
   await page.waitForFunction(() => {
     const b = (window as unknown as CalmWin).__sw.battle;
     if (!b) return false;

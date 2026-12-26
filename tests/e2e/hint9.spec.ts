@@ -91,19 +91,18 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
   test('Wren on the stripe by the chasm: board, End turn and Hint all warn', async ({ page }) => {
     test.setTimeout(120_000);
     await openDaily7(page);
-    // The old Hint's turn, by hand.
-    // length12 spread the starts: Hesper's Rime shatters the Drowned at (2,2), then Osric's Gust
-    // nudges her a tile east. Wren alone is left to act, as in the old Hint's turn.
-    await act(page, { type: 'ability', unit: 'hesper', ability: 'rime', x: 2, y: 2 });
-    await act(page, { type: 'ability', unit: 'osric', ability: 'gust', x: 2, y: 6 });
-    await closeIntro(page);
-    // Wren walks onto the stripe by the chasm (a touch move lands at once; Undo takes it back).
+    // calm16 (R-10.1b): Daily #7's wind now blows on the calm opening turn, before any Drowned
+    // are up. Wren walks onto the stripe by the chasm (a touch move lands at once; Undo takes it
+    // back): the calm turn must still warn, and Ready must not end it in one tap.
     await page.getByRole('button', { name: /^Wren,/ }).tap();
     await frames(page);
     await tapTile(page, 2, 4);
     await idle(page);
     expect(await wren(page)).toMatchObject({ x: 2, y: 4 });
-    await act(page, { type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 2 });
+    // Osric and Hesper step aside, out of reach of a rescue (else the Hint points at Osric's
+    // Gust, which would save her), as the old turn spent them.
+    await act(page, { type: 'move', unit: 'osric', x: 0, y: 3 });
+    await act(page, { type: 'move', unit: 'hesper', x: 2, y: 5 });
     await closeIntro(page);
     expect(await phase(page)).toBe('player');
 
