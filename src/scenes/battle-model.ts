@@ -219,6 +219,7 @@ export function resolveTap(
   sel: Selection,
   pick: Pick | null,
   device: Device,
+  chip: { x: number; y: number; ability: string } | null = null,
 ): TapResult {
   const b = state.battle;
   if (!b || (b.phase !== 'player' && b.phase !== 'deploy')) return { kind: 'none' };
@@ -265,6 +266,15 @@ export function resolveTap(
   }
 
   if (sel.unit !== null) {
+    // truth15 (ITB critic shot 38z: a tap on the "Kills" chip walked Wren onto the tile under
+    // it): a tap on a target's chip is a tap on that target, the attack, before any move. It
+    // previews first, as a direct tap on the Drowned does.
+    if (chip) {
+      const c = abilityAt(legal, sel.unit, chip.ability as AbilityId, chip.x, chip.y);
+      if (c?.type === 'ability') {
+        return { kind: 'arm', sel: { unit: sel.unit, ability: c.ability, armed: c }, action: c };
+      }
+    }
     const a = moveTo(legal, sel.unit, tile.x, tile.y);
     if (a) return act(a, selectionAfter(a));
     if (own) {
@@ -739,6 +749,16 @@ export function flowHint(
   }
   if (abilities.length > 1) return `${wrightOf(sel.unit)}: pick an ability to act.`;
   if (abilities.length === 1) return `${who} ${one} to aim it.`;
+  // truth15 (ITB critic 10z: "the move silently used up Osric's action"): moved, not acted,
+  // and no ability reaches anything from here. Moving never spends the action (R-0.2); say why
+  // there is none, and the way back.
+  const me = state.battle.units.find((u) => u.id === sel.unit);
+  if (me?.moved && !me.acted && !me.frozen) {
+    const next = ready.filter((id) => id !== sel.unit);
+    return `${wrightOf(sel.unit)} can’t act from there: Undo to move back${
+      next.length > 0 ? `, or ${tap.toLowerCase()} ${nameList(next, wrightOf)}` : ''
+    }.`;
+  }
   // Nothing left for this one (it acted, it froze, nothing in reach): name who is next.
   return ready.length > 0
     ? `${tap} ${nameList(ready, wrightOf)} next.`

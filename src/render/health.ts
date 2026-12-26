@@ -24,6 +24,11 @@ export interface Loss {
   lose: number;
   /** The preview removes this unit from the board (or replaces its form). */
   kill: boolean;
+  /**
+   * truth15 (ITB critic: armor was invisible): the loss is less than the blow because of the
+   * unit's armor; the number wears a small shield.
+   */
+  armor?: boolean;
 }
 
 /**
@@ -95,6 +100,11 @@ export function plateSize(max: number): [number, number] {
 
 /** The kill skull (assets.ts's glyph9 pixels), as a CSS mask: bone where '#'. */
 const SKULL = ['.#####.', '#######', '#..#..#', '#..#..#', '###.###', '.#####.', '.#.#.#.'];
+/** truth15: a small shield, for a loss its armor cut ("−2" + shield). */
+export const SHIELD_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 9'><path d='M4 0 8 1.5V4.5C8 7 6 8.3 4 9 2 8.3 0 7 0 4.5V1.5Z'/></svg>",
+)}")`;
+
 export const SKULL_MASK = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'>${SKULL.map(
     (row, y) =>
@@ -170,6 +180,9 @@ const CSS = `
   font-size: 12px !important; }
 .sw-hp__loss { color: ${BONE}; }
 .sw-hp[data-side="wright"] .sw-hp__loss { color: ${PALETTE.signal}; }
+.sw-hp__loss[data-armor]::after { content: ''; width: 8px; height: 9px; margin-left: 2px;
+  background: currentColor; -webkit-mask: ${SHIELD_MASK} center / contain no-repeat;
+  mask: ${SHIELD_MASK} center / contain no-repeat; }
 .sw-hp__loss em { display: block; width: 11px; height: 11px; background: currentColor;
   -webkit-mask: ${SKULL_MASK} center / contain no-repeat; mask: ${SKULL_MASK} center / contain no-repeat; }
 @media (prefers-reduced-motion: reduce) { .sw-hp i[data-s="lose"] { animation: none; } }
@@ -209,6 +222,7 @@ interface Plate {
   max: number;
   lose: number;
   kill: boolean;
+  armor: boolean;
   shown: boolean;
   /** Where the plate sits now (its bottom centre), CSS px. */
   px: number;
@@ -355,6 +369,11 @@ export class HealthPips {
     const after = preview?.state.battle?.units;
     if (after) previewLoss(now, after, this.loss);
     else this.loss.clear();
+    for (const e of preview?.events ?? []) {
+      if (e.type !== 'damage' || !e.mods.includes('armor')) continue;
+      const l = this.loss.get(e.unit);
+      if (l && !l.kill) l.armor = true;
+    }
   }
 
   /** What the current preview takes from a unit (for tests and probes). */
@@ -410,11 +429,12 @@ export class HealthPips {
         p.max !== u.maxHp ||
         p.lose !== lose ||
         p.kill !== l.kill ||
+        p.armor !== !!l.armor ||
         p.picked !== (u.id === this.picked) ||
         p.compact !== compact ||
         p.threat !== threat
       ) {
-        this.fill(p, u, lose, l.kill, compact, threat);
+        this.fill(p, u, lose, l.kill, compact, threat, !!l.armor);
       }
     }
     this.place(n);
@@ -542,6 +562,7 @@ export class HealthPips {
       max: -1,
       lose: -1,
       kill: false,
+      armor: false,
       shown: false,
       px: Number.NaN,
       py: Number.NaN,
@@ -579,6 +600,7 @@ export class HealthPips {
     kill: boolean,
     compact = false,
     threat = false,
+    armor = false,
   ): void {
     const max = u.maxHp;
     const hp = Math.max(0, Math.min(max, u.hp));
@@ -626,6 +648,8 @@ export class HealthPips {
       p.lossEl.replaceChildren();
       p.lossEl.dataset.t = tag.loss.replace('-', '\u2212');
     }
+    if (armor && tag.loss && tag.loss !== 'kill') p.lossEl.dataset.armor = '';
+    else delete p.lossEl.dataset.armor;
     d.loss = tag.loss ?? '';
     if (!tag.loss) delete d.loss;
     if (u.side === 'wright') p.el.style.setProperty('--sw-w', WRIGHT_COLOURS[u.id] ?? BONE);
@@ -638,6 +662,7 @@ export class HealthPips {
     p.max = max;
     p.lose = lose;
     p.kill = kill;
+    p.armor = armor;
   }
 }
 

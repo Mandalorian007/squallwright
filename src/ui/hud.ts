@@ -67,6 +67,7 @@ import {
   ABILITY_TEXT,
   abilityNeed,
   almanacBand,
+  armorWords,
   BAND_SIGN,
   BOSS_TURN_WORDS,
   bandLabel,
@@ -405,6 +406,31 @@ function forecastAfter(p: Preview): Preview | null {
     return forecastRules.forecastTurn(p.state);
   } catch {
     return null; // a stand-in state the real rules can't read: the line just leaves it out
+  }
+}
+
+/**
+ * truth15 (ITB critic: "the move silently used up Osric's action"): a hero may always act after
+ * moving (R-0.2), but a move can leave them where no ability reaches anything. The move's line
+ * says so before it is made: "Osric can't act from there". Null when the hero acts from the new
+ * tile, already acted, or the state can't be read.
+ */
+export function noActAfter(p: Preview, unit: string | null): string | null {
+  if (!unit) return null;
+  const w = p.state.battle?.units.find((u) => u.id === unit);
+  if (w?.side !== 'wright' || w.acted || w.frozen || p.state.battle?.phase !== 'player') {
+    return null;
+  }
+  try {
+    forecastRules ??= createRules(loadContent());
+    const acts = forecastRules
+      .legalActions(p.state)
+      .some((a) => a.type === 'ability' && a.unit === unit);
+    return acts
+      ? null
+      : `${WRIGHT_NAME[w.def as keyof typeof WRIGHT_NAME] ?? w.def} can’t act from there`;
+  } catch {
+    return null;
   }
 }
 
@@ -2771,6 +2797,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             text: 'Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more.',
           });
         for (const t of tags) lines.push({ text: tagWords(t).tip, tag: true, tip: true });
+        const armor = armorWords(u.def);
+        if (armor) lines.push({ text: armor, tag: true });
         const cold = coldNote(u.def);
         if (cold) lines.push({ text: cold, tag: true });
         const note = drownedNote(u.def);
@@ -2873,7 +2901,14 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     const before = forecastNow;
     const after = before && p.state.battle?.phase === 'player' ? forecastAfter(p) : null;
     const ctx = { what: what.toLowerCase(), before, after, glassNow: game?.battle?.glass };
-    return readPreview(p, false, ctx);
+    const r = readPreview(p, false, ctx);
+    const stuck = a ? null : noActAfter(p, sel.unit ?? null);
+    if (!stuck) return r;
+    return {
+      ...r,
+      parts: [...r.parts, { text: stuck, tone: 'bad' }],
+      text: `${r.text} · ${stuck}`,
+    };
   }
 
   // ---- Banner ----
@@ -3222,10 +3257,20 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
     },
     showPreview(p) {
-      if (endHover) {
+      // truth15 (ITB critic P0: "If you end turn now: houses safe" over a Rime that left a house
+      // hit): only a forecast (its events step through the turn) reads as one. An action preview
+      // that arrives while End turn is armed (the Hint arming a target, a tap on the board) is
+      // the player's next move: End turn lets go and the line reads the action against the
+      // forecast, never the action's own events as if they were the Drowned's turn.
+      const isForecast = !!p && p.events.some((e) => e.type === 'step');
+      if (endHover && (isForecast || !p)) {
         forecast = p ? readPreview(p, true) : null;
         hoverForecast = true;
       } else {
+        if (p && endHover) {
+          armed = false;
+          raiseEndHover(false);
+        }
         action = p ? readAction(p) : null;
         actionPreview = p;
         if (p) ctlNote = null;

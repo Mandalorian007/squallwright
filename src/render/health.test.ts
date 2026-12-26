@@ -107,6 +107,37 @@ describe('HealthPips', () => {
     expect('kill' in plates()[1]!.dataset).toBe(false);
   });
 
+  it('a loss the armor cut wears a shield beside its number (truth15)', () => {
+    const { h } = layer();
+    const units = [unit('s', 3, 3, 'shellback'), unit('b', 3)];
+    h.frame(units, RECT, false);
+    const p = {
+      state: {
+        battle: {
+          units: [
+            { id: 's', hp: 1, def: 'shellback' },
+            { id: 'b', hp: 1, def: 'beetle' },
+          ],
+        },
+      },
+      events: [
+        { type: 'damage', unit: 's', amount: 2, mods: ['armor'] },
+        { type: 'damage', unit: 'b', amount: 2, mods: [] },
+      ],
+      summary: {},
+    } as never;
+    h.setPreview(p, units);
+    h.frame(units, RECT, false);
+    expect(h.lossOf('s')).toEqual({ lose: 2, kill: false, armor: true });
+    const loss = (id: string) =>
+      h.host.querySelector<HTMLElement>(`.sw-hp[data-unit="${id}"] .sw-hp__loss`)!;
+    expect(loss('s').dataset.t).toBe('\u22122');
+    expect('armor' in loss('s').dataset).toBe(true);
+    expect('armor' in loss('b').dataset).toBe(false);
+    const css = document.getElementById('sw-health-styles')?.textContent ?? '';
+    expect(css).toContain('.sw-hp__loss[data-armor]::after');
+  });
+
   it('wraps a boss past one row and says the number', () => {
     const { h, plates, pips } = layer();
     h.frame([unit('anchor', 12, 16, 'anchor')], RECT, false);

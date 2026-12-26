@@ -744,6 +744,15 @@ export const END_ARIA: Readonly<{ skip: string; confirm: string }> = CONTENT.tex
   confirm: 'Confirm end turn',
 };
 
+/**
+ * truth15 (ITB critic: armor was invisible, a 3 read as a kill and left it on 1): the inspect line
+ * for a unit with armor, "Armor 1: every hit on it does 1 less."; null with none.
+ */
+export function armorWords(def: string): string | null {
+  const n = CONTENT.units[def]?.armor ?? 0;
+  return n > 0 ? `Armor ${n}: every hit on it does ${n} less.` : null;
+}
+
 /** The tag chips a unit shows in the inspect panel, in a fixed order. */
 export function unitTags(u: Unit): UiTagId[] {
   const d = CONTENT.units[u.def];

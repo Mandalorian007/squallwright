@@ -13,6 +13,7 @@ const singerHp = loadContent().units.singer?.hp as number;
 import {
   ABILITY_NAME,
   almanacBand,
+  armorWords,
   bandLabel,
   coldNote,
   drownedNote,
@@ -279,6 +280,11 @@ describe('boss words', () => {
     const before = JSON.stringify(b);
     intentWords(b, b.units[0]!, intent);
     expect(JSON.stringify(b)).toBe(before);
+  });
+
+  it('armor is said on the card: "Armor 1: every hit on it does 1 less." (truth15)', () => {
+    expect(armorWords('shellback')).toBe('Armor 1: every hit on it does 1 less.');
+    expect(armorWords('beetle')).toBeNull();
   });
 
   it('tags: conducts, chain, frost, never moves; no wounded tag (D-032)', () => {
