@@ -16,6 +16,12 @@ import type { Coord, Unit } from './types';
 
 export type LightningSource = 'bolt' | 'squall' | 'engine';
 
+/**
+ * kit17 (R-0.4): what Wren's Bolt does to another hero it reaches, struck or by chain. Squall
+ * lightning still spares heroes; the Engine's strikes hit them in full.
+ */
+export const BOLT_SHOCK = 1;
+
 export interface ChainSegment {
   from: Coord;
   to: Coord;
@@ -118,16 +124,15 @@ export function strike(
     if (!u || hit.includes(u)) continue;
     hit.push(u);
     if (isDrinker(ctx.c, u)) feed(ctx, u);
-    else damage(ctx, u, dmg, source);
-    // bossfeel15: lightning that reaches a `mire` boss through the water jams it: it is stuck
-    // (`mired`), skips its attack this turn and doesn't move at the next telegraph.
-    if (
-      t !== reach.tiles[0] &&
-      s.units.includes(u) &&
-      !u.submerged &&
-      !u.mired &&
-      defOf(ctx.c, u).exploit === 'mire'
-    ) {
+    else if (u.side === 'wright' && source === 'bolt') {
+      // kit17 (R-0.4): Wren's own bolt never hurts her; any other hero it reaches takes a shock.
+      const caster = from !== null && u.x === from.x && u.y === from.y;
+      damage(ctx, u, caster ? 0 : BOLT_SHOCK, source);
+    } else damage(ctx, u, dmg, source);
+    // bossfeel15: lightning that reaches a `mire` boss jams it: it is stuck (`mired`), skips its
+    // attack this turn and doesn't move at the next telegraph. kit17: a strike on the boss itself
+    // jams it too (the card said "Bolt it", and a direct hit used to leave the dig on).
+    if (s.units.includes(u) && !u.submerged && !u.mired && defOf(ctx.c, u).exploit === 'mire') {
       u.mired = true;
       ctx.ev.push({ type: 'mired', unit: u.id, at: { x: u.x, y: u.y } });
     }

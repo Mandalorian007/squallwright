@@ -11,7 +11,7 @@ import type { AbilityDef, AbilityId, Content, Coord, Dir, Unit } from './types';
 export const GROUNDED_REACH = 2;
 /** Headwind with the hurl (kit11): Gust's slam deals this much more. */
 export const HEADWIND_IMPACT = 1;
-/** Glacier with the lance (kit11): each Drowned in Rime's wake takes this before it freezes. */
+/** Glacier with the lance (kit17): the unit behind Rime's target takes this (a Drowned) and freezes. */
 export const GLACIER_BITE = 1;
 
 /** A legal target of one ability use, with the direction it is aimed in. */
@@ -108,13 +108,46 @@ function rimeable(ctx: Ctx, x: number, y: number): boolean {
 }
 
 /**
+ * kit17: may Rime's lance freeze this unit? A Drowned that isn't a boss or under water, or a boss
+ * whose weak spot is the ice (the Anchor's chain); any hero. Never one already frozen.
+ */
+export function lanceFreezable(ctx: Ctx, u: Unit): boolean {
+  if (u.frozen || u.submerged) return false;
+  if (u.side === 'wright') return true;
+  const def = defOf(ctx.c, u);
+  if (def.boss) return def.exploit === 'chainFreeze';
+  return canFreeze(ctx.c, u);
+}
+
+/**
+ * kit17 (R-4.4k): the lance's targets, the first unit 1–4 ahead in each direction, Drowned or
+ * hero, if the lance may freeze it (`lanceFreezable`). Anything else first in line blocks it.
+ */
+function lanceTargets(ctx: Ctx, w: Unit): Target[] {
+  const a = abilityDef(ctx.c, 'rime');
+  const out: Target[] = [];
+  for (const d of DIRS) {
+    for (let k = 1; k <= a.maxRange; k++) {
+      const x = w.x + DX[d] * k;
+      const y = w.y + DY[d] * k;
+      if (!inBounds(ctx.s, x, y)) break;
+      const u = unitAt(ctx.s, x, y);
+      if (!u) continue;
+      if (k >= a.minRange && lanceFreezable(ctx, u)) out.push({ x, y, dir: d });
+      break;
+    }
+  }
+  return out;
+}
+
+/**
  * Rime: in each direction, the first tile 1–3 away that holds a unit or is water (R-4.4). It is
  * the target if it is a legal Rime tile on its own; otherwise (a frozen unit, the Engine or the
  * Anchor) that direction has none. Terrain doesn't stop the frost. N, E, S, W.
  */
 function rimeTargets(ctx: Ctx, w: Unit): Target[] {
   const a = abilityDef(ctx.c, 'rime');
-  if (a.style === 'lance') return firstUnitTargets(ctx, w, 'rime', (u) => u.side === 'drowned');
+  if (a.style === 'lance') return lanceTargets(ctx, w);
   const out: Target[] = [];
   for (const d of DIRS) {
     for (let k = 1; k <= a.maxRange; k++) {
@@ -213,44 +246,42 @@ function gustHurl(ctx: Ctx, w: Unit, t: Target): void {
 }
 
 /**
- * Rime as a lance (kit11, R-4.4k): the target is frozen and shattered in the same breath (R-5:
- * damage + 2, then it thaws), whether or not it could stay frozen, so the shatter never blocks a
- * bolt. The lance runs on to the end of its reach and freezes every other freezable Drowned there
- * (with Glacier, each takes 1 first). Wrights, water and terrain are passed through untouched.
+ * Rime as a lance (kit17, R-4.4k): Hesper's control and shield. The first unit ahead freezes.
+ * A Drowned takes the lance's hit first (it isn't frozen yet, so nothing shatters), then, if it
+ * lives, stays frozen: it skips its attack this turn, blocks a chain, and the next hit shatters it
+ * for 2 more (R-5). A hero frozen by it is shielded: it can't be hurt this turn but can't move or
+ * act either (R-8.3). With Glacier the next unit behind the target on the line freezes too.
  */
 function rimeLance(ctx: Ctx, w: Unit, t: Target): void {
   const s = ctx.s;
   const a = abilityDef(ctx.c, 'rime');
   const u = unitAt(s, t.x, t.y);
   if (!u) return;
-  if (!u.frozen) {
-    u.frozen = true;
-    ctx.ev.push({ type: 'freeze', unit: u.id, at: { x: u.x, y: u.y }, cause: 'rime' });
+  lanceFreeze(ctx, u, a.damage);
+  if (!hasUpgrade(s, 'glacier')) return;
+  for (let k = Math.abs(t.x - w.x) + Math.abs(t.y - w.y) + 1; k <= a.maxRange; k++) {
+    const x = w.x + DX[t.dir] * k;
+    const y = w.y + DY[t.dir] * k;
+    if (!inBounds(s, x, y)) break;
+    const v = unitAt(s, x, y);
+    if (!v || v === u) continue;
+    if (lanceFreezable(ctx, v)) lanceFreeze(ctx, v, GLACIER_BITE);
+    break;
   }
-  damage(ctx, u, a.damage, 'rime');
-  // bossfeel15: a `chainFreeze` boss (the Anchor) stays frozen after the shatter: it skips its
-  // attack this turn, unless another hit shatters it first.
-  if (
-    s.units.includes(u) &&
-    !u.submerged &&
-    !u.frozen &&
-    defOf(ctx.c, u).exploit === 'chainFreeze'
-  ) {
-    u.frozen = true;
-    ctx.ev.push({ type: 'freeze', unit: u.id, at: { x: u.x, y: u.y }, cause: 'rime' });
+}
+
+/** One unit the lance freezes: a Drowned takes `hit` first; a hero is only frozen. */
+function lanceFreeze(ctx: Ctx, u: Unit, hit: number): void {
+  const s = ctx.s;
+  if (u.side === 'drowned') {
+    if (hit > 0) damage(ctx, u, hit, 'rime');
+    // A boss hit to its next phase is no longer the unit the lance aimed at (R-11.8).
+    if (!s.units.includes(u) || !lanceFreezable(ctx, u)) return;
   }
-  const dist = Math.abs(t.x - w.x) + Math.abs(t.y - w.y);
-  const wake: Coord[] = [];
-  for (let k = dist + 1; k <= a.maxRange; k++) {
-    wake.push({ x: w.x + DX[t.dir] * k, y: w.y + DY[t.dir] * k });
-  }
-  for (const v of unitsOn(ctx, wake)) {
-    if (v === u || v.side !== 'drowned') continue;
-    if (hasUpgrade(s, 'glacier')) damage(ctx, v, GLACIER_BITE, 'rime');
-    if (!s.units.includes(v) || v.frozen || !canFreeze(ctx.c, v)) continue;
-    v.frozen = true;
-    ctx.ev.push({ type: 'freeze', unit: v.id, at: { x: v.x, y: v.y }, cause: 'rime' });
-  }
+  u.frozen = true;
+  // A frozen wright can neither move nor act for the rest of the turn (R-8.3).
+  if (u.side === 'wright') u.acted = true;
+  ctx.ev.push({ type: 'freeze', unit: u.id, at: { x: u.x, y: u.y }, cause: 'rime' });
 }
 
 /** Resolve one ability use (the target has been validated). */

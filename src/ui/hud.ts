@@ -523,17 +523,13 @@ export function liveRange(a: AbilityId, b: Ups | null): { min: number; max: numb
   return { min: d.minRange, max: d.maxRange + reach };
 }
 
-/** A frozen Drowned's shatter (R-5): the lance always cashes it in (kit11). */
-const SHATTER_BONUS = 2;
-
 /**
- * The hit an ability deals as the rules play it now (kit11): the lance shatters, so Rime's 3 lands
- * as 5; Headwind makes Gust's slam 4. The number on the button and in the stat line.
+ * The hit an ability deals as the rules play it now (kit17: the lance hits 2 and freezes, no
+ * shatter); Headwind makes Gust's slam 4. The number on the button and in the stat line.
  */
 export function liveHit(a: AbilityId, b: Ups | null): number {
   const d = ABILITY_DEFS[a];
   if (!d) return 0;
-  if (d.style === 'lance') return d.damage + SHATTER_BONUS;
   if (d.style === 'hurl' && b?.upgrades.includes('headwind')) return d.damage + HEADWIND_IMPACT;
   return d.damage;
 }

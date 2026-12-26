@@ -30,7 +30,7 @@ export function kitWords(a: AbilityId, l: Live, b: Pick<BattleState, 'upgrades'>
     case 'bolt':
       return {
         verb: 'Zap',
-        line: `Zaps a tile ${span(l)} away in a line for ${l.hit}. Chains through water to every Drowned in it.`,
+        line: `Zaps a tile ${span(l)} away in a line for ${l.hit}. Chains through water. Other heroes in it take 1.`,
       };
     case 'gust':
       return {
@@ -39,8 +39,8 @@ export function kitWords(a: AbilityId, l: Live, b: Pick<BattleState, 'upgrades'>
       };
     case 'rime':
       return {
-        verb: 'Lance',
-        line: `Shatters the first Drowned ${span(l)} away for ${l.hit}. Drowned behind it on the line freeze.`,
+        verb: 'Freeze',
+        line: `Freezes the first unit ${span(l)} away. A Drowned takes ${l.hit} and skips its attack. A hero can't be hurt.`,
       };
     case 'draft':
       return {
@@ -109,6 +109,8 @@ const ROCK = '#8c7a62';
 const FOE = '#1d242b';
 const FOE_RIM = '#ff6b5a';
 const INK = '#10181c';
+/** kit17: another hero on the card (Bolt's shock): Osric's colour (cream is the CTA's). */
+const ALLY = (WRIGHT_COLOR as Record<string, string>).osric ?? '#5fd38a';
 
 function tile(i: number, fill: string): string {
   return `<rect x="${tx(i)}" y="${Y}" width="${T}" height="${T}" rx="3" fill="${fill}"/>`;
@@ -167,7 +169,8 @@ export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): stri
         tile(4, WATER),
         hero(0, color),
         foe(3),
-        foe(4),
+        // kit17: a hero standing in the same water takes the shock (1), the card's trade-off.
+        hero(4, ALLY),
         g(
           'draw',
           `<path d="M${cx(0) + 6} ${CY - 2}l10 -4l4 5l12 -5l4 5l10 -4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`,
@@ -177,7 +180,7 @@ export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): stri
           `<path d="M${cx(3) + 4} ${CY + 5}l4 -3l4 3l4 -3" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>`,
         ),
         g('pop', num(3, n, color)),
-        g('late', num(4, n, color)),
+        g('late', num(4, '1', FOE_RIM)),
       ].join('');
     case 'gust':
       return [
@@ -198,30 +201,27 @@ export function kitDiagramMarkup(a: AbilityId, color: string, hit: number): stri
         ),
       ].join('');
     case 'rime':
+      // kit17: the lance freezes the first unit ahead. The Drowned takes its hit, turns to ice and
+      // its attack is off (the flake); the one behind it is untouched.
       return [
         tile(0, GROUND),
         tile(1, GROUND),
         tile(2, GROUND),
-        tile(3, '#5d8fae'),
-        tile(4, '#5d8fae'),
+        tile(3, GROUND),
+        tile(4, GROUND),
         hero(0, color),
-        // The first Drowned stands on tile 2 until the lance shatters it (gone at rest).
-        g('gone', foe(2)),
-        foe(3),
+        foe(2),
         foe(4),
         g(
           'draw',
-          `<path d="M${cx(0) + 6} ${CY}H${cx(2) - 6}" stroke="#ffd34d" stroke-width="2.6" stroke-linecap="round"/>` +
-            `<path d="M${cx(2) - 9} ${CY - 4}l4 4l-4 4" fill="none" stroke="#ffd34d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+          `<path d="M${cx(0) + 6} ${CY}H${cx(2) - 6}" stroke="${color}" stroke-width="2.6" stroke-linecap="round"/>` +
+            `<path d="M${cx(2) - 9} ${CY - 4}l4 4l-4 4" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
         ),
-        g('pop', burst(cx(2), CY, ICE) + num(2, n, ICE)),
         g(
-          'late',
-          `<path d="M${cx(2) + 7} ${CY}H${cx(4) + 6}" stroke="${ICE}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0.1 3.6"/>` +
-            flake(3) +
-            flake(4) +
-            num(3, '\u2744\ufe0e', ICE) +
-            num(4, '\u2744\ufe0e', ICE),
+          'pop',
+          `<rect x="${tx(2) + 2}" y="${Y + 2}" width="${T - 4}" height="${T - 4}" rx="3" fill="${ICE}" fill-opacity="0.55" stroke="${ICE}" stroke-width="1.4"/>` +
+            flake(2) +
+            num(2, n, ICE),
         ),
       ].join('');
     case 'draft':

@@ -3,13 +3,13 @@
     "id": "bolt",
     "wright": "wren",
     "name": "Bolt",
-    "text": "Zap a tile in a straight line, 1 to 4 away, for 3. Lightning runs through water and wet ground to every Drowned it reaches. Heroes are safe.",
+    "text": "Zap a tile in a straight line, 1 to 4 away, for 3. Lightning runs through water and wet ground to everyone in it. Other heroes in it take 1.",
     "minRange": 1,
     "maxRange": 4,
     "damage": 3,
     "size": 1,
     "action": "Zap in a straight line",
-    "effect": "Zaps a tile in a straight line, 1 to 4 away, for 3, and every Drowned in water joined to it."
+    "effect": "Zaps a tile 1 to 4 away in a line for 3, and everyone in water joined to it (other heroes take 1)."
   },
   "gust": {
     "id": "gust",
@@ -41,12 +41,12 @@
     "wright": "hesper",
     "name": "Rime",
     "style": "lance",
-    "text": "A frost lance at the first Drowned up to 4 tiles ahead: it freezes and shatters for 5. Drowned behind it on the line freeze.",
+    "text": "Freeze the first unit up to 4 tiles ahead. A Drowned takes 2 and skips its attack; hit it again to shatter it. A hero can't be hurt or act.",
     "minRange": 1,
     "maxRange": 4,
-    "damage": 3,
+    "damage": 2,
     "size": 4,
-    "action": "Shatter in a straight line",
-    "effect": "Shatters the first Drowned up to 4 ahead for 5 and freezes the Drowned behind it."
+    "action": "Freeze in a straight line",
+    "effect": "Freezes the first unit up to 4 ahead: a Drowned takes 2 and skips its attack; a hero is shielded."
   }
 }

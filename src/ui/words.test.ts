@@ -76,7 +76,7 @@ describe('words from content', () => {
     expect(unitName('beetle')).toBe('Brine beetle');
     expect(unitShort('beetle')).toBe('beetle');
     expect(unitShort('maelstrom')).toBe('the maelstrom');
-    expect(drownedNote('shellback')).toMatch(/Rime's shatter/);
+    expect(drownedNote('shellback')).toMatch(/Freeze it, then hit it/);
     expect(weatherTip('rain')).toBe('Bolt a soggy crowd.');
   });
 });
@@ -232,7 +232,8 @@ describe('boss words', () => {
     expect(words).toMatch(
       /^Chain down-right: drags Wren 2 tiles.*Wren takes 1\. Chain up-left: catches nothing\.$/,
     );
-    expect(coldNote('anchor')).toBe('It can’t be frozen, but Rime’s lance still shatters it.');
+    expect(coldNote('anchor')).toBe('Rime freezes its chain, not its body.');
+    expect(coldNote('engine')).toBe('Ice can’t hold it.');
     expect(coldNote('dredger')).toBeNull();
   });
 

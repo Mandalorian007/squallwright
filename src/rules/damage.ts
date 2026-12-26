@@ -36,9 +36,10 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
   let amount = base;
   let shattered = false;
 
-  // 1. Grounded (the default since D-032): wright and weather lightning never hurts a wright. The
+  // 1. Grounded (D-032): weather lightning never hurts a wright. kit17: a Bolt does, by the shock
+  //    `strike` passes (lightning.ts BOLT_SHOCK; 0 for Wren herself, still read as grounded). The
   //    Engine's strikes are its attack, and still do.
-  if ((source === 'bolt' || source === 'squall') && u.side === 'wright') {
+  if ((source === 'squall' || (source === 'bolt' && base === 0)) && u.side === 'wright') {
     amount = 0;
     mods.push('grounded');
   }
@@ -49,8 +50,8 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
   }
   // 2. Frozen: a Drowned shatters (+2, then thaws); a wright is shielded.
   // bossfeel15: a `chainFreeze` boss's ice is on its chain, not its body: other hits land as usual
-  // and the chain stays frozen until the round ends. Rime's own lance still shatters it (5).
-  const chainIce = def.exploit === 'chainFreeze' && source !== 'rime';
+  // and the chain stays frozen until the round ends. (kit17: Rime never targets a frozen unit.)
+  const chainIce = def.exploit === 'chainFreeze';
   if (u.frozen && !u.submerged && !chainIce) {
     if (u.side === 'drowned') {
       amount = base + 2;

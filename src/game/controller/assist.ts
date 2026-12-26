@@ -90,7 +90,7 @@ export interface HintCost {
   damage: number;
   /**
    * skip12 (critic11 P1): all of it lands in the coming Drowned turn, not from the step itself
-   * (the lance never costs health: a boss it hits still attacks, the Anchor's chain drags).
+   * (kit17: Rime no longer targets a boss but the Anchor, whose chain stays frozen).
    */
   next?: boolean;
   /** With `next`: the def of the Drowned whose attack takes it (anchor, beetle), if one does. */
@@ -210,7 +210,7 @@ export const RULE_WORTH = 1;
  * Rough5: feeding the Maelstrom is worth two (per Drowned eaten), on top of the kill. kit11: a
  * Gust that hurls a Drowned into the eye (3) outranks bolting the eye (2.4) and a plain kill
  * (2.2), so the Hint names the boss's own move, as its banner asks ("Push the Drowned in"). A
- * lance on the eye for 5 (4) still beats it: eating doesn't hurt the Maelstrom, the lance does.
+ * (kit17: Rime can no longer target the eye.)
  */
 export const MAELSTROM_WORTH = 2;
 /** Winning the battle outweighs everything else a step can do. */
@@ -581,7 +581,7 @@ function search(
   const legal = rules.legalActions(state);
   let best: Line | null = null;
   for (const a of legal) {
-    if (a.type !== 'ability' || !base.free.has(a.unit)) continue;
+    if (a.type !== 'ability' || !base.free.has(a.unit) || bot.freezesReadyAlly(b, a)) continue;
     const l = judge(rules, base, state, a, null, [rules.previewAction(state, a)]);
     if (better(l, best)) best = l;
   }
@@ -595,6 +595,7 @@ function search(
       if (better(lm, best)) best = lm;
       for (const a of rules.legalActions(pm.state)) {
         if (a.type !== 'ability' || a.unit !== u.id) continue;
+        if (pm.state.battle && bot.freezesReadyAlly(pm.state.battle, a)) continue;
         const l = judge(rules, base, state, m, a, [pm, rules.previewAction(pm.state, a)]);
         if (better(l, best)) best = l;
       }
@@ -672,7 +673,7 @@ function strike(rules: RulesApi, state: GameState, base: Base): Line | null {
   };
   const legal = rules.legalActions(state);
   for (const a of legal) {
-    if (a.type !== 'ability' || !base.free.has(a.unit)) continue;
+    if (a.type !== 'ability' || !base.free.has(a.unit) || bot.freezesReadyAlly(b, a)) continue;
     take(judge(rules, base, state, a, null, [rules.previewAction(state, a)]));
   }
   for (const u of b.units) {
@@ -683,6 +684,7 @@ function strike(rules: RulesApi, state: GameState, base: Base): Line | null {
       const pm = rules.previewAction(state, m);
       for (const a of rules.legalActions(pm.state)) {
         if (a.type !== 'ability' || a.unit !== u.id) continue;
+        if (pm.state.battle && bot.freezesReadyAlly(pm.state.battle, a)) continue;
         take(judge(rules, base, state, m, a, [pm, rules.previewAction(pm.state, a)]));
       }
     }

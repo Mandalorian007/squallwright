@@ -19,7 +19,7 @@ const KIT11: Content = {
   abilities: {
     ...TEST_CONTENT.abilities,
     gust: { ...TEST_CONTENT.abilities.gust, style: 'hurl', minRange: 1, maxRange: 3, damage: 3 },
-    rime: { ...TEST_CONTENT.abilities.rime, style: 'lance', minRange: 1, maxRange: 4, damage: 3 },
+    rime: { ...TEST_CONTENT.abilities.rime, style: 'lance', minRange: 1, maxRange: 4, damage: 2 },
   },
 };
 const rules = createRules(KIT11);
@@ -198,8 +198,8 @@ describe('kit11 Gust: the hurl (R-4.4k, R-6.7)', () => {
   });
 });
 
-describe('kit11 Rime: the lance (R-4.4k)', () => {
-  it('targets the first Drowned up to 4 away; wrights and water do not block', () => {
+describe('kit17 Rime: freeze the first unit in line (R-4.4k)', () => {
+  it('targets the first unit up to 4 away, hero or Drowned; water does not block', () => {
     const rows = ['gggggg', 'gggggg', 'gggggg', 'gwgggg', 'gggggg', 'gggggg'];
     const s = setup(
       [hesper(0, 3), wren(2, 3), osric(5, 5), foe('A', 'beetle', 4, 3), foe('Z', 'beetle', 0, 0)],
@@ -207,63 +207,94 @@ describe('kit11 Rime: the lance (R-4.4k)', () => {
     );
     expect(targets(s, 'hesper', rime(0, 0) as Action & { type: 'ability' })).toEqual([
       '0,0',
-      '4,3',
+      '2,3',
     ]);
   });
 
-  it('freezes and shatters the first Drowned for 5, and it thaws', () => {
-    const s = setup([hesper(0, 3), wren(5, 0), osric(5, 5), foe('D', 'dredger', 2, 3)]);
+  it('a Drowned takes 2 and stays frozen; it skips its attack; the next hit shatters it', () => {
+    const s = setup([hesper(0, 3), wren(5, 0), osric(2, 0), foe('B', 'spitter', 2, 3, 5)]);
     const { state, events } = play(s, [rime(2, 3)]);
-    const hit = events.find((e) => e.type === 'damage');
-    expect(hit).toMatchObject({ unit: 'D', amount: 5, mods: ['shatter'] });
-    expect(unit(state, 'D')).toMatchObject({ hp: 1, frozen: false });
+    expect(events.find((e) => e.type === 'damage')).toMatchObject({
+      unit: 'B',
+      amount: 2,
+      mods: [],
+    });
+    expect(unit(state, 'B')).toMatchObject({ hp: 3, frozen: true });
+    const slam = play(state, [gust(2, 3)]).events.filter(
+      (e) => e.type === 'damage' && e.unit === 'B',
+    )[0];
+    expect(slam).toMatchObject({ amount: 5, mods: ['shatter'] });
   });
 
-  it('the Drowned behind the target on the line freeze; a wright there is untouched', () => {
-    const s = setup([
-      hesper(0, 3),
-      wren(3, 3),
-      osric(5, 5),
-      foe('A', 'beetle', 1, 3),
-      foe('B', 'beetle', 2, 3),
-      foe('C', 'beetle', 4, 3),
-      foe('F', 'beetle', 5, 3),
-    ]);
-    const { state } = play(s, [rime(1, 3)]);
-    expect(unit(state, 'A')).toBeUndefined();
-    expect(unit(state, 'B')).toMatchObject({ frozen: true, hp: 3 });
-    expect(unit(state, 'C')).toMatchObject({ frozen: true, hp: 3 });
-    expect(unit(state, 'F')).toMatchObject({ frozen: false }); // 5 away: past the reach
-    expect(unit(state, 'wren')).toMatchObject({ frozen: false, hp: 3 });
+  it('a hero is frozen, shielded and done for the turn', () => {
+    const s = setup([hesper(0, 3), wren(2, 3), osric(5, 5), foe('Z', 'beetle', 5, 0)]);
+    const { state, events } = play(s, [rime(2, 3)]);
+    expect(events.some((e) => e.type === 'damage')).toBe(false);
+    expect(unit(state, 'wren')).toMatchObject({ frozen: true, acted: true, hp: 3 });
   });
 
-  it('Glacier: the wake takes 1 before it freezes', () => {
+  it('a boss is never a target, except the Anchor', () => {
+    const s = setup([hesper(0, 3), wren(5, 0), osric(5, 5), foe('D', 'dredger', 2, 3)]);
+    expect(targets(s, 'hesper', rime(0, 0) as Action & { type: 'ability' })).toEqual([]);
+  });
+
+  it('Glacier: the next unit behind the target freezes too (a Drowned takes 1)', () => {
     const s = setup(
-      [hesper(0, 3), wren(5, 0), osric(5, 5), foe('A', 'beetle', 1, 3), foe('B', 'beetle', 2, 3)],
+      [
+        hesper(0, 3),
+        wren(5, 0),
+        osric(5, 5),
+        foe('A', 'beetle', 1, 3),
+        foe('B', 'beetle', 3, 3),
+        foe('C', 'beetle', 4, 3),
+      ],
       { upgrades: ['glacier'] },
     );
-    expect(unit(play(s, [rime(1, 3)]).state, 'B')).toMatchObject({ frozen: true, hp: 2 });
+    const { state } = play(s, [rime(1, 3)]);
+    expect(unit(state, 'A')).toMatchObject({ frozen: true, hp: 1 });
+    expect(unit(state, 'B')).toMatchObject({ frozen: true, hp: 2 });
+    expect(unit(state, 'C')).toMatchObject({ frozen: false, hp: 3 });
   });
 
-  it('Splinter: every lance shatters, so the shards hit the neighbours', () => {
+  it('Splinter: the shatter on a frozen Drowned hits its neighbours', () => {
     const s = setup(
-      [hesper(0, 3), wren(5, 0), osric(5, 5), foe('A', 'beetle', 2, 3), foe('N', 'beetle', 2, 2)],
+      [
+        hesper(0, 3),
+        wren(2, 0),
+        osric(5, 5),
+        foe('A', 'spitter', 2, 3, 5),
+        foe('N', 'beetle', 3, 3),
+      ],
       { upgrades: ['splinter'] },
     );
-    expect(unit(play(s, [rime(2, 3)]).state, 'N')).toMatchObject({ hp: 2 });
+    const bolt: Action = { type: 'ability', unit: 'wren', ability: 'bolt', x: 2, y: 3 };
+    expect(unit(play(s, [rime(2, 3), bolt]).state, 'N')).toMatchObject({ hp: 2 });
+  });
+});
+
+describe('kit17 Bolt shock (R-0.4)', () => {
+  // A river along row 3: Wren on the bank bolts the water; Osric and a beetle stand in it.
+  const RIVER = ['gggggg', 'gggggg', 'gggggg', 'wwwwww', 'gggggg', 'gggggg'];
+  const bolt: Action = { type: 'ability', unit: 'wren', ability: 'bolt', x: 1, y: 3 };
+
+  it('other heroes in the chain take 1; Wren takes nothing from her own Bolt', () => {
+    const s = setup([wren(1, 0), osric(3, 3), hesper(5, 5), foe('B', 'beetle', 5, 3)], {
+      rows: RIVER,
+    });
+    const { state, events } = play(s, [bolt]);
+    expect(events.find((e) => e.type === 'damage' && e.unit === 'osric')).toMatchObject({
+      amount: 1,
+    });
+    expect(unit(state, 'osric')!.hp).toBe(unit(s, 'osric')!.hp - 1);
+    expect(unit(state, 'B')?.hp ?? 0).toBeLessThan(3); // the chain reached it
   });
 
-  it('a Gust slam on a frozen wake Drowned shatters it for 5', () => {
-    const s = setup([
-      hesper(0, 3),
-      osric(2, 0),
-      wren(5, 5),
-      foe('A', 'beetle', 1, 3),
-      foe('B', 'spitter', 2, 3, 3),
-    ]);
-    const { state, events } = play(s, [rime(1, 3), gust(2, 3)]);
-    expect(unit(state, 'B')).toBeUndefined();
-    const slam = events.filter((e) => e.type === 'damage' && e.unit === 'B').at(-1);
-    expect(slam).toMatchObject({ amount: 5, mods: ['shatter'] });
+  it('a hero frozen by Rime takes 0 and blocks the chain', () => {
+    const s = setup([wren(1, 0), osric(3, 3), hesper(3, 0), foe('B', 'beetle', 5, 3)], {
+      rows: RIVER,
+    });
+    const { state } = play(s, [rime(3, 3), bolt]);
+    expect(unit(state, 'osric')).toMatchObject({ hp: unit(s, 'osric')!.hp, frozen: true });
+    expect(unit(state, 'B')!.hp).toBe(3); // the chain stopped at the frozen Osric
   });
 });

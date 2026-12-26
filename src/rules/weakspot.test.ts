@@ -74,7 +74,7 @@ describe('weak spots', () => {
     expect(d3.mired).toBe(false);
   });
 
-  it('the Dredger: a bolt on the Dredger itself hurts it but does not jam it', () => {
+  it('the Dredger: a bolt on the Dredger itself hurts it and jams it (kit17)', () => {
     const s = structuredClone(start('mill-dam'));
     const b = s.battle!;
     const d = boss(b);
@@ -86,7 +86,7 @@ describe('weak spots', () => {
     w.y = 2;
     const r = cast(s, w, 'bolt', 3, 2);
     expect(boss(r.state.battle!).hp).toBe(d.hp - content.abilities.bolt!.damage);
-    expect(boss(r.state.battle!).mired).toBeFalsy();
+    expect(boss(r.state.battle!).mired).toBe(true);
   });
 
   it('the Anchor: Rime freezes its chain; hits land as usual and it skips its yank', () => {
@@ -106,7 +106,7 @@ describe('weak spots', () => {
     const r = cast(s, h, 'rime', 3, 4);
     const a2 = boss(r.state.battle!);
     expect(a2.frozen).toBe(true);
-    expect(a2.hp).toBe(hp - content.abilities.rime!.damage - 2); // the lance still shatters
+    expect(a2.hp).toBe(hp - content.abilities.rime!.damage); // kit17: no shatter, it stays frozen
     // A bolt on a frozen chain: no shatter bonus, no thaw.
     const r2 = cast(r.state, hero(r.state.battle!, 'wren'), 'bolt', 3, 3);
     const a3 = boss(r2.state.battle!);

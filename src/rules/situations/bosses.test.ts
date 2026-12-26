@@ -307,7 +307,7 @@ describe('R-12.2x the Anchor', () => {
     expect(unitIn(state.battle!, 'A').intent).toMatchObject({ dir: 'E', both: true });
   });
 
-  it("can't be frozen, but the lance shatters it for 5 and freezes its chain (bossfeel15)", () => {
+  it('Rime hits it for 2 and freezes its chain (bossfeel15, kit17)', () => {
     const b = battleOf(
       board(BLANK, [{ id: 'A', def: 'anchor', x: 3, y: 2 }], 1, [
         { id: 'wren', def: 'wren', x: 0, y: 5 },
@@ -322,7 +322,7 @@ describe('R-12.2x the Anchor', () => {
     expect(rime).toBeDefined();
     const { state } = rules.applyAction(g, rime!);
     const a = unitIn(state.battle!, 'A');
-    expect(a.hp).toBe(ANCHOR_HP - 5);
+    expect(a.hp).toBe(ANCHOR_HP - 2);
     // bossfeel15: the chain stays frozen (it skips its yank) until the round ends.
     expect(a.frozen).toBe(true);
   });

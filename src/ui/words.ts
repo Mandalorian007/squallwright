@@ -130,9 +130,11 @@ export function unitShort(def: string): string {
 /** A boss that ice can't hold says so (the Anchor, the Engine); null for the rest. */
 export function coldNote(def: string): string | null {
   const d = CONTENT.units[def];
-  return d?.boss && d.freezable === false
-    ? 'It can’t be frozen, but Rime’s lance still shatters it.'
-    : null;
+  if (!d?.boss || d.freezable !== false) return null;
+  // kit17: Rime targets no boss but the Anchor, and freezes only its chain.
+  return d.exploit === 'chainFreeze'
+    ? 'Rime freezes its chain, not its body.'
+    : 'Ice can’t hold it.';
 }
 
 /**

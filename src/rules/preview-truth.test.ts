@@ -115,6 +115,8 @@ interface Stats {
   weather: Set<string>;
   skips: number;
   houses: number;
+  heroFreezes: number;
+  shocks: number;
 }
 
 function walk(mapId: string, seed: string, upgrades: UpgradeId[], st: Stats, sample: number) {
@@ -142,6 +144,16 @@ function walk(mapId: string, seed: string, upgrades: UpgradeId[], st: Stats, sam
           const p = rules.previewAction(state, a);
           for (const e of p.events) {
             if (e.type === 'damage' && e.mods.includes('armor')) st.armorHits++;
+            // kit17: Rime on a hero, and Wren's Bolt shocking another hero for 1.
+            if (e.type === 'freeze' && content.units[unitDef(state, e.unit)]?.side === 'wright')
+              st.heroFreezes++;
+            if (
+              e.type === 'damage' &&
+              a.ability === 'bolt' &&
+              e.amount > 0 &&
+              content.units[unitDef(state, e.unit)]?.side === 'wright'
+            )
+              st.shocks++;
           }
           if (p.state.battle?.phase === 'player') {
             const f = rules.forecastTurn(p.state);
@@ -168,7 +180,10 @@ const newStats = (): Stats => ({
   weather: new Set(),
   skips: 0,
   houses: 0,
+  heroFreezes: 0,
+  shocks: 0,
 });
+const unitDef = (s: GameState, id: string) => s.battle!.units.find((u) => u.id === id)?.def ?? '';
 
 describe('truth15: every preview is the turn that follows', () => {
   const BOSS_MAPS = ['mill-dam', 'blowhole', 'still-pool', 'the-eye'];
@@ -195,37 +210,40 @@ describe('truth15: every preview is the turn that follows', () => {
     expect(st.states).toBeGreaterThan(100);
     expect(st.armorHits).toBeGreaterThan(0);
     for (const w of ['gust', 'rain', 'frost']) expect([...st.weather]).toContain(w);
+    expect(st.heroFreezes, 'Rime on a hero').toBeGreaterThan(0);
+    expect(st.shocks, 'a Bolt shocking another hero').toBeGreaterThan(0);
   });
 });
 
-describe('truth15: the Dredger lanced by Rime (critic shot 41z/42z)', () => {
-  it('shatter thaws the boss: the forecast still has its dig, and so does the real turn', () => {
+describe('kit17: any Bolt that reaches the Dredger jams it (itb shots 65/72/90)', () => {
+  it('the forecast skips its dig exactly when the real turn does, direct hit or chain', () => {
     let seen = 0;
-    for (let i = 0; i < 40 && seen < 3; i++) {
+    let direct = 0;
+    for (let i = 0; i < 40 && seen < 6; i++) {
       let state: GameState = rules.autoDeploy({
         version: 1,
         run: null,
         battle: rules.newBattle(setupForMap(content, 'mill-dam' as MapId, { seed: `dr${i}` })),
       });
-      const rng = createRng(`truth15/dredger/${i}`);
+      const rng = createRng(`kit17/dredger/${i}`);
       for (let step = 0; step < 60 && state.battle?.phase === 'player'; step++) {
         const legal = rules.legalActions(state);
         for (const a of legal) {
-          if (a.type !== 'ability' || a.ability !== 'rime') continue;
+          if (a.type !== 'ability' || a.ability !== 'bolt') continue;
           const p = rules.previewAction(state, a);
           const boss = state.battle!.units.find((u) => u.def === 'dredger');
           const hit = p.events.find((e) => e.type === 'damage' && e.unit === boss?.id);
           if (!boss?.intent || !hit || p.state.battle?.phase !== 'player') continue;
           const alive = p.state.battle.units.find((u) => u.id === boss.id);
-          if (!alive) continue;
-          // Shattered, so thawed: the boss is not skipped, it attacks as telegraphed.
-          expect(alive.frozen).toBe(false);
+          if (!alive || alive.submerged) continue;
+          expect(alive.mired).toBe(true);
+          if (a.x === boss.x && a.y === boss.y) direct++;
           const f = rules.forecastTurn(p.state);
           const real = rules.applyAction(rules.applyAction(state, a).state, { type: 'endTurn' });
           const skip = (ev: readonly GameEvent[]) =>
             ev.some((e) => e.type === 'attackSkipped' && e.unit === boss.id);
-          expect(skip(f.events)).toBe(false);
-          expect(skip(real.events)).toBe(false);
+          expect(skip(f.events)).toBe(true);
+          expect(skip(real.events)).toBe(true);
           const houses = (ev: readonly GameEvent[]) =>
             cut(ev, false)
               .filter((e) => e.type === 'houseHit')
@@ -238,5 +256,6 @@ describe('truth15: the Dredger lanced by Rime (critic shot 41z/42z)', () => {
       }
     }
     expect(seen).toBeGreaterThan(0);
+    expect(direct, 'a direct Bolt on the Dredger').toBeGreaterThan(0);
   });
 });

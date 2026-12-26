@@ -48,14 +48,18 @@ likes: the once-a-battle limit is gone, and `rewindsLeft` stays at 1 for old rea
 (R-13.1) still works and no longer cares whether the wright has acted. Nothing can be undone once
 the turn has ended. R-13.2's limit is retired by this rule.
 
-**R-0.4 Lightning never hurts a wright.** A wright takes 0 from a Bolt or a Squall strike, direct
-or by chain (`damage.ts`, mod `grounded`). This was the Grounded upgrade and is now the rule.
-Houses still take a friendly chain. The Engine's strikes still hurt wrights. The upgrade with the
+**R-0.4 Bolt shocks other wrights for 1** (kit17; was "Lightning never hurts a wright"). Wren's
+Bolt deals **1** (`lightning.ts:BOLT_SHOCK`) to every *other* wright it reaches, direct or by chain,
+on every map from the first battle on. Wren takes 0 from her own Bolt, and a Squall strike still
+deals 0 to wrights (`damage.ts`, mod `grounded`). A frozen wright takes 0 (R-5) and a frozen unit
+blocks the chain (R-7), so Rime on an ally is the counter; Gust nudging an ally out of the water is
+the other. The preview shows the 1 like any other damage. Houses still take a friendly chain. The Engine's strikes still hurt wrights. The upgrade with the
 id `grounded` is now **Long reach**: Bolt reaches 6 tiles instead of 4 (`abilities.ts:GROUNDED_REACH`).
 
 **R-0.5 Ability damage** (kit11, D-033). Bolt 3. Gust hurls the first unit 1–3 away: it slams
-for 3 and so does what it hits (R-4.4, R-6.7). Rime lances the first Drowned 1–4 away: it
-freezes and shatters at once for 3 + 2 = **5**, and the Drowned behind it on the line freeze.
+for 3 and so does what it hits (R-4.4, R-6.7). Rime (kit17) freezes the first unit 1–4 away:
+a Drowned takes **2** and is left frozen (it skips its attack; the next hit shatters it for +2); a
+wright is frozen and shielded (it takes 0 this turn) but its turn ends.
 The ability rows of R-4.4 and the Osric and Hesper rows of R-4.5 are the kit11 text.
 
 **R-0.6 Osric has Gust only.** Draft is not in his kit. Its data and code stay, unused.
@@ -112,7 +116,9 @@ a second core, taking one moves the next upgrade in line onto the offer.
 to 5 turns (`node scripts/balance.ts`, the "Boss length" table): the Dredger 12 HP, each Choir
 singer 7 HP. The Anchor (14) and the Maelstrom/Engine (8/6) were already in the band.
 kit11 (D-033) shortened fights, so boss health went up again: the Dredger **17**, the Anchor
-**20**, each singer **9**, the Maelstrom **8** and the Engine **8** (`units.json`). Regular
+**20**, each singer **9**, the Maelstrom **8** and the Engine **8** (`units.json`). kit17 cut Rime's damage (5 → 2), and later tuning had pushed health to 21/24/9:
+now the Dredger **16**, the Anchor **22**, each singer **7**; the Maelstrom and the Engine
+stay **10**. Regular
 battles surface more Drowned: `spawnSchedule` **[1, 1, 1, 0]** on every regular map (the Millrace
 tutorial keeps [0, 1, 0, 0]). Where a later section gives an older HP, this line wins.
 length12 (D-034) raised boss health again: the Dredger **21**, the Anchor **24**, each singer **9**,
@@ -269,7 +275,7 @@ move nor act. (P-04)
 | **Bolt** | Wren | Any tile 1–4 tiles away in one of the 4 directions, not a house, rock or mountain. Units in between don't block (it falls from the sky). | Lightning **strike** for **2** at the target (R-7). |
 | **Gust** (kit11, `style: 'hurl'`) | Osric | In each direction, the **first unit** 1–3 tiles away. Terrain, water and empty tiles don't stop the search. | A **wright** there is pushed 1 tile in d (an ordinary push and bump, so Gust still rescues). **Any other unit** is **hurled** in d (R-6.7) with impact 3 (4 with Headwind). Crosswind then pushes the flanks as before. |
 | **Draft** | Osric | The tile of the **first unit** found 1–4 tiles away in direction d; it must be **2 to 4** away (an adjacent first unit makes that direction illegal). | A **Drowned** there first takes `damage(1, draft)` (the yank; a wright takes nothing, so Draft still rescues). Then, if it lives, pull that unit **up to 2 tiles toward Osric**, never into him: `min(2, distance − 1)` steps (a push in the opposite direction, R-6). Bumps and falls hurt as usual. (osric9) |
-| **Rime** (kit11, `style: 'lance'`) | Hesper | In each direction, the **first Drowned** 1–4 tiles away. Wrights, water and terrain don't stop the lance or count as targets. Rime no longer freezes wrights or water. | 1. The target is **frozen** (even the Engine and the Anchor, since step 2 thaws it). 2. It takes `damage(3, rime)`, so it **shatters** (R-5) for **5** and thaws; Splinter fires. 3. **The wake:** each other freezable Drowned on the line, out to 4 tiles from Hesper, is frozen (Glacier: it first takes 1). |
+| **Rime** (kit17, `style: 'lance'`) | Hesper | In each direction, the **first unit** 1–4 tiles away (`abilities.ts:lanceTargets`). Water and terrain don't stop the lance. The direction is illegal if that first unit can't be frozen: already frozen, submerged, a boss (except the Anchor, R-11.7), or a Drowned that can't freeze. | **A Drowned:** it takes `damage(2, rime)` (not a shatter: it isn't frozen yet), then, if it lives, it is **frozen** (R-8): it skips its attack this turn and the next hit shatters it (+2). **A wright:** it is frozen (takes 0 from everything this turn, R-5) and its turn ends (`acted`); it thaws at round end. Glacier freezes the next unit behind the target too. |
 
 Gust and Draft are both Osric's; he uses one of them per turn.
 
@@ -278,11 +284,10 @@ Gust and Draft are both Osric's; he uses one of them per turn.
 | Upgrade | Wright | Exact effect |
 |---|---|---|
 | **Arc** | Wren | Chains may **jump one gap**: from a chain tile C, if the next tile n = C+d doesn't conduct and the tile after, m = C+2d, does, the chain continues to m. The gap n can't be ice, can't hold a frozen unit and can't hold a Siphon. Units on n are not hit. Jumps can repeat from any chain tile. Applies to every chain the squad's Bolt makes (not to weather or Engine lightning). |
-| **Grounded** | Wren | Bolt (its strike and its chain) deals **0 to wrights**. Weather and Engine lightning still hurt them. |
 | **Headwind** (id `headwind`) | Osric | kit11: a Gust slam deals **4** instead of 3 (`HEADWIND_IMPACT` +1). The Crosswind flanks still move 1 tile. Draft is unchanged. |
 | **Crosswind** | Osric | After the line, Gust also pushes the unit on each tile **beside Osric**: the one at `Osric + left(d)` is pushed toward left(d), then the one at `Osric + right(d)` toward right(d). |
 | **Splinter** (id `splinter`) | Hesper | When a frozen Drowned **shatters** (R-5 step 2), each other Drowned orthogonally next to its footprint takes `damage(1, shards)`. A frozen neighbour shatters in turn (and may splinter on); each shatter thaws, so this always ends. Replaces Shatter, which is now baseline (R-5). |
-| **Glacier** | Hesper | kit11: each Drowned in the lance's wake takes **1** before it freezes (`GLACIER_BITE`); one already frozen shatters for 3. |
+| **Glacier** | Hesper | kit17: the next unit behind Rime's target on the same line (any distance up to 4 from Hesper) is also hit as by Rime with `GLACIER_BITE` (1) damage: a Drowned takes 1 then freezes; a wright is frozen and shielded. |
 
 The squad owns upgrades, not individual battles: every upgrade bought stays for the run.
 
@@ -292,7 +297,8 @@ The squad owns upgrades, not individual battles: every upgrade bought stays for 
 
 `damage(U, base, source)` resolves in this order:
 
-1. **Grounded:** if source is `bolt`, U is a wright and the squad has Grounded → amount 0.
+1. **Grounded:** if U is a wright and the source is `squall`, or `bolt` with base 0 (Wren's own Bolt,
+   R-0.4) → amount 0. Other wrights take `BOLT_SHOCK` (1) from a Bolt.
 2. **Frozen:** if U is frozen: if U is a Drowned it **shatters**: amount = base + 2 and U thaws after
    this hit (baseline, no upgrade needed). A frozen wright takes 0 (the ice shields it).
 3. **Armor:** amount = max(0, amount − armor).
@@ -416,7 +422,8 @@ conductive boss standing on dry ground hits only that boss. (`state.ts:conducts`
 telegraphed attack damage is always `1 + charge` and updates live, so the board shows it. After it
 attacks, its charge returns to 0. A frozen Siphon is an ice block, not a drinker.
 
-**R-7.5 Grounded** zeroes Bolt damage to wrights only (R-5). Squall and Engine lightning ignore it.
+**R-7.5 Grounded** (kit17): Wren's Bolt deals 1 to other wrights and 0 to Wren; a Squall strike
+deals 0 to wrights; Engine lightning hurts them in full (R-0.4, R-5).
 
 **R-7.6 Strike origin** (D-019, PD-10). `strike.from` is Wren's tile for Bolt, the Engine's tile for
 Engine strikes and `null` for Squall.
@@ -859,13 +866,13 @@ design and numbers: `docs/design/bosses14.md`)
 **R-12.w Weak spots** (bossfeel15, D-038; content field `exploit`). Each region boss has one weak
 spot the board can reach, named in its inspect card and intro tip:
 
-- **The Dredger** (`exploit: "mire"`, always conductive). Lightning that reaches it **through the
-  water** (any chain tile after the first, not a direct Bolt on it) jams it: it is `mired`
+- **The Dredger** (`exploit: "mire"`, always conductive). **Any** lightning that reaches it, a
+  direct Bolt on it or a chain through the water (kit17: the direct hit used to do nothing), jams it: it is `mired`
   (`mired` event), skips its attack this turn (`attackSkipped`, reason `mired`; no dig) and doesn't
   move at the next telegraph. The Mill Dam has a mill pond so a chain can reach it.
   (`lightning.ts:strike`, `drowned.ts:attackUnit`)
-- **The Anchor** (`exploit: "chainFreeze"`). Rime's lance still shatters it for 5, and then its
-  **chain stays frozen**: it is left `frozen` and skips its yank this turn. The ice is on the chain,
+- **The Anchor** (`exploit: "chainFreeze"`). It is the only boss Rime can target: it takes 2
+  and its **chain stays frozen**: it is left `frozen` and skips its yank this turn. The ice is on the chain,
   not its body: other hits land normally (no shatter bonus) until the round end thaws it.
   (`abilities.ts:rimeLance`, `damage.ts`)
 - **The Maelstrom** is conductive, so a Bolt on the river reaches it.

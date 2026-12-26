@@ -112,9 +112,9 @@ describe('preview skips equal the result (skip12)', () => {
     expect(t.skips, 'the sweep must see real skips').toBeGreaterThan(10);
   }, 120_000);
 
-  it("the lance's own target, a boss too, never wears skips (it thaws), but the Anchor's chain", () => {
-    // The critic11 lie: the overlay read every `freeze` event as "skips", and the lance freezes
-    // its target before it shatters it. Find boss-fight lances on a boss that lives.
+  it("the lance's boss target (only the Anchor, kit17) wears skips exactly when the forecast agrees", () => {
+    // The critic11 lie: the overlay read every `freeze` event as "skips". kit17: Rime targets no
+    // boss but the Anchor, and leaves its chain frozen unless the hit made it dive.
     let seen = 0;
     for (const map of Object.values(content.maps)) {
       for (let k = 0; k < 6 && seen < 3; k++) {
@@ -135,16 +135,12 @@ describe('preview skips equal the result (skip12)', () => {
                   a.y < u.y + u.size,
               );
               if (!target || p.state.battle?.phase !== 'player') continue;
-              expect(p.events.some((e) => e.type === 'freeze' && e.unit === target.id)).toBe(true);
+              expect(content.units[target.def]?.exploit).toBe('chainFreeze');
               const skips = actionSkips(before, p.state, rules.forecastTurn(p.state).events);
-              // bossfeel15: the Anchor's chain stays frozen (`chainFreeze`): it does skip, and
-              // wears skips exactly when the forecast agrees.
-              if (content.units[target.def]?.exploit === 'chainFreeze') {
-                const skipped = rules
-                  .forecastTurn(p.state)
-                  .events.some((e) => e.type === 'attackSkipped' && e.unit === target.id);
-                expect(skips.includes(target.id)).toBe(skipped && !!target.intent);
-              } else expect(skips).not.toContain(target.id);
+              const skipped = rules
+                .forecastTurn(p.state)
+                .events.some((e) => e.type === 'attackSkipped' && e.unit === target.id);
+              expect(skips.includes(target.id)).toBe(skipped && !!target.intent);
               seen++;
             }
           },

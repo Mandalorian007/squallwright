@@ -10,7 +10,8 @@ describe('kitWords', () => {
     expect(kitWords('bolt', live(3, 1, 4), null)).toMatchObject({ verb: 'Zap' });
     expect(kitWords('bolt', live(3, 1, 6), null).line).toContain('1\u20136');
     expect(kitWords('gust', live(4, 1, 3), null).line).toMatch(/4 damage to both/);
-    expect(kitWords('rime', live(5, 1, 4), null).line).toMatch(/for 5/);
+    expect(kitWords('rime', live(2, 1, 4), null)).toMatchObject({ verb: 'Freeze' });
+    expect(kitWords('rime', live(2, 1, 4), null).line).toMatch(/takes 2 and skips its attack/);
     expect(kitWords('gust', live(3, 1, 3), { upgrades: ['crosswind'] }).line).toMatch(/neighbours/);
   });
 });
@@ -38,15 +39,15 @@ describe('kitDiagramMarkup', () => {
 });
 
 describe('kitDiagramMarkup: the looping demo (preview13)', () => {
-  it('animates each ability: Gust flies and slams, Rime pierces then freezes, Bolt chains', () => {
+  it('animates each ability: Gust flies and slams, Rime freezes the first foe, Bolt chains', () => {
     const gust = kitDiagramMarkup('gust', '#2fd6a3', 3);
     expect(gust).toContain('sw-kd-fly');
     expect(gust).toContain('sw-kd-pop');
     expect(gust).toMatch(/stroke-dasharray/);
-    const rime = kitDiagramMarkup('rime', '#7fc8ff', 5);
-    for (const k of ['sw-kd-gone', 'sw-kd-draw', 'sw-kd-pop', 'sw-kd-late'])
-      expect(rime).toContain(k);
-    expect(rime).toContain('#ffd34d');
+    const rime = kitDiagramMarkup('rime', '#7fc8ff', 2);
+    for (const k of ['sw-kd-draw', 'sw-kd-pop']) expect(rime).toContain(k);
+    // kit17: the foe stays on the board, frozen; nothing vanishes.
+    expect(rime).not.toContain('sw-kd-gone');
     expect(kitDiagramMarkup('bolt', '#ffcf33', 3)).toContain('sw-kd-late');
   });
 
