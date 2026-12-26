@@ -14,7 +14,7 @@ import { boardQuery } from './board-query';
 import { HEX, lin } from './colors';
 import { Drawer } from './draw';
 import { BoardSpace, LAND_Y, topOf, WATER_Y } from './layout';
-import { BoardModel } from './model';
+import { BoardModel, newUnitView, type UnitView } from './model';
 import { Overlays, PUSH_ARROW, SPAWN_RING, THREAT_HEX } from './overlays';
 
 /**
@@ -556,5 +556,71 @@ describe('marks17: a preview keeps to two marks a tile', () => {
     expect(censusFamily('rainWash', 'quad')).toBeNull();
     expect(censusFamily('aim_wren', 'zigzag')).toBe('aim');
     expect(censusFamily('water', 'quad')).toBe(censusFamily('ripple', 'ring'));
+  });
+});
+
+describe('boss18: the Dredger dig telegraph', () => {
+  const dig = (st: GameState) => {
+    const r = rig(st);
+    // An open lane down the board's middle, a hero standing in it.
+    const count = (mat: string) =>
+      r.draw().filter((m) => (m.mesh === 'arrow' || m.mesh === 'quad') && m.mat === mat).length;
+    const before = { mark: count('mark'), top: count('markTop') };
+    const u = newUnitView('dredger-1');
+    u.def = 'dredger' as UnitView['def'];
+    u.side = 'drowned';
+    u.hp = 16;
+    u.maxHp = 16;
+    u.x = 0;
+    u.y = 0;
+    u.intent = { kind: 'line', dir: 'S', length: 4, damage: 1, dig: true };
+    r.model.units.push(u);
+    return { r, u, count, before };
+  };
+
+  it('runs on the ground under the units in its lane (depth-tested), not over them', () => {
+    const st: GameState = {
+      version: 1,
+      run: null,
+      battle: rules.newBattle(setupOf(SITUATIONS[0]!, SITUATIONS[0]!.lines[0]!)),
+    };
+    const { count, before } = dig(st);
+    expect(count('mark')).toBeGreaterThan(before.mark);
+    expect(count('markTop')).toBe(before.top);
+  });
+
+  it('is gone the moment a jam lands (mired), not left standing until the enemy phase', () => {
+    const st: GameState = {
+      version: 1,
+      run: null,
+      battle: rules.newBattle(setupOf(SITUATIONS[0]!, SITUATIONS[0]!.lines[0]!)),
+    };
+    const { u, count, before } = dig(st);
+    u.mired = true;
+    expect(count('mark')).toBe(before.mark);
+  });
+});
+
+describe('boss18: the DOWN! chip never covers a house', () => {
+  const st = (): GameState => ({
+    version: 1,
+    run: null,
+    battle: rules.newBattle(setupOf(SITUATIONS[0]!, SITUATIONS[0]!.lines[0]!)),
+  });
+  type Chip = (x: number, y: number, t: string) => { lift: number; below?: boolean; ox: number };
+  const chipAt = (o: unknown) => (o as { downChip: Chip }).downChip.bind(o);
+
+  it('hangs under the feet on open ground, and sits on the hero when a house is under them', () => {
+    const r = rig(st());
+    // No houses at all, then one where the chip would hang.
+    for (const t of r.model.tiles) if (t.kind === 'house') t.kind = 'ground';
+    const open = chipAt(r.o)(2, 2, 'DOWN!');
+    expect(open.below).toBe(true);
+    const under = r.model.tile(3, 2)!;
+    under.kind = 'house';
+    const covered = chipAt(r.o)(2, 2, 'DOWN!');
+    expect(covered.below).toBeUndefined();
+    expect(covered.ox).toBe(0);
+    expect(covered.lift).toBeGreaterThan(0);
   });
 });

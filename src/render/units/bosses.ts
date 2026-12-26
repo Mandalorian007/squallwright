@@ -2,9 +2,9 @@
  * The three region bosses (docs/archive/workstreams/bosses.md, D-026). Each keeps the Drowned law: low,
  * wide and shelled over a dark body, lit only by Signal eye-glow (D-010).
  *
- * - The Dredger (size 1): a barge-hulled creature with a bucket ladder at its bow and a gantry
- *   mast crowned with bone spikes and one eye: the only size-1 boss, so it stands tallest of the
- *   small Drowned.
+ * - The Dredger (size 1): a hunched hulk under a spined bone carapace, a bone claw on one arm
+ *   and Gran's mill wheel on the other as its bucket-wheel scoop: the only size-1 boss, so it
+ *   stands tallest of the small Drowned.
  * - The Anchor (size 2): a Shellback grown huge, barnacled, with two ship's anchors, one at its
  *   bow and one at its stern, both chained to its keel: it throws its chain both ways along its
  *   line. `ANCHOR_CHAIN_POINTS` are where the two chains leave (fore, then aft).
@@ -57,6 +57,14 @@ function crack(
 
 // ── The Dredger ──────────────────────────────────────────────────────────────────────────────
 
+/**
+ * boss18 (panel: "a beige crate with a purple outline"): the Dredger is a monster now, not a
+ * barge. A hunched Drowned hulk on four stumps, a bone carapace with a spined ridge on its back,
+ * a low jawed head between its shoulders, a great bone claw on its right arm and, on its left,
+ * Gran's mill wheel (story: "Who gave it eyes?") worn as a bucket-wheel scoop that turns as it
+ * digs. Joint names keep their old roles: `boom` is the wheel arm, `buckets` the turning wheel,
+ * `mast` the claw arm, `crown` the head.
+ */
 const DR = {
   root: 0,
   hull: 1,
@@ -67,197 +75,203 @@ const DR = {
   crown: 6,
   drips: 7,
   crack: 8,
+  pincer: 9,
 } as const;
 
-/** The bucket ladder: from its sprocket at the bow down and forward to the scoop. */
-const LADDER_TOP = [0.12, 0.42, 0.05] as const;
-const LADDER_DY = -0.36;
-const LADDER_DZ = 0.29;
-const LADDER_LEN = Math.hypot(LADDER_DY, LADDER_DZ);
-const LADDER_PITCH = Math.atan2(-LADDER_DY, LADDER_DZ);
-const LDY = LADDER_DY / LADDER_LEN;
-const LDZ = LADDER_DZ / LADDER_LEN;
-const BUCKET_GAP = 0.1;
+/** The mill wheel: its hub (in model space) and size; it turns about x. */
+const WHEEL = [-0.28, 0.25, 0.2] as const;
+const WHEEL_R = 0.15;
+const PADDLES = 8;
 
 /**
- * calm15 (panel: in grey the Dredger was the darkest thing on the board, a near-black barge): its
- * materials lifted into the units' bright band. The iron, rust plate and deck that the small
- * Drowned use as dark trim are most of this boss's body, so here they are pale weathered tones:
- * steel, a dusty mauve plate (never the threat's orange-red) and bleached planks. Its body and
- * eyes stay the Drowned's violet and lilac.
+ * calm15 lifted this boss out of near-black; boss18 keeps it in the mid band rather than the
+ * pale beige that read as a crate: weathered steel, a mauve rust plate (never the threat's
+ * orange-red) and dark mill timber, under the Drowned violet body and lilac eyes.
  */
 const DREDGER_HEX = {
   ...C,
-  iron: '#aab4b9',
-  rust: '#b99c96',
-  wood: '#b3a184',
-  rope: '#cbbb94',
+  iron: '#7f898e',
+  rust: '#8e6f69',
+  wood: '#8a7155',
+  rope: '#b8a77f',
 } as const;
 
 export function buildDredger(): ModelDef {
-  // The lifted palette for this model only (the module's `crack` keeps the ink outline).
   const C = DREDGER_HEX;
   const b = new ModelBuilder();
   const root = b.joint('root', -1, 0, 0, 0);
-  const hull = b.joint('hull', root, 0, 0.22, 0);
+  const hull = b.joint('hull', root, 0, 0.18, 0);
   const legs = b.joint('legs', root, 0, 0.1, 0);
-  const boom = b.joint('boom', hull, LADDER_TOP[0], LADDER_TOP[1], LADDER_TOP[2]);
-  const buckets = b.joint('buckets', boom, LADDER_TOP[0], LADDER_TOP[1], LADDER_TOP[2]);
-  const mast = b.joint('mast', hull, 0, 0.38, -0.17);
-  const crown = b.joint('crown', mast, 0, 0.58, -0.17);
-  const drips = b.joint('drips', hull, 0, 0.17, 0);
-  const crk = b.joint('crack', hull, 0, 0.28, -0.04);
+  const boom = b.joint('boom', hull, -0.22, 0.48, -0.02);
+  const buckets = b.joint('buckets', boom, WHEEL[0], WHEEL[1], WHEEL[2]);
+  const mast = b.joint('mast', hull, 0.22, 0.48, -0.02);
+  const crown = b.joint('crown', hull, 0, 0.4, 0.14);
+  const drips = b.joint('drips', hull, 0, 0.2, 0);
+  const crk = b.joint('crack', hull, 0, 0.5, -0.1);
+  const pincer = b.joint('pincer', mast, 0.3, 0.27, 0.22);
 
-  // The hull: a dark belly under an iron barge, a diamond bow, a plank deck, wreck-plate sides.
-  b.ball(hull, C.drownedBody, { at: [0, 0.17, -0.02], size: [0.56, 0.16, 0.66] });
-  b.box(hull, C.iron, { at: [0, 0.28, -0.06], size: [0.5, 0.18, 0.5] });
-  b.box(hull, C.iron, { at: [0, 0.28, 0.17], size: [0.3, 0.18, 0.3], rot: [0, Math.PI / 4, 0] });
-  b.box(hull, C.rust, { at: [0, 0.225, -0.06], size: [0.53, 0.045, 0.53] });
-  b.box(hull, C.rust, {
-    at: [0, 0.225, 0.17],
-    size: [0.33, 0.045, 0.33],
-    rot: [0, Math.PI / 4, 0],
-  });
-  b.box(hull, C.wood, { at: [0, 0.375, -0.06], size: [0.44, 0.03, 0.46] });
+  // The body: a hunched violet trunk, heavy shoulders, a pale belly plate.
+  b.ball(hull, C.drownedBody, { at: [0, 0.34, -0.03], size: [0.5, 0.38, 0.5] }, 2);
   for (const sx of [-1, 1]) {
-    b.ball(hull, C.bone, { at: [sx * 0.25, 0.29, -0.08], size: [0.1, 0.2, 0.44] });
-    b.box(hull, C.iron, { at: [sx * 0.24, 0.39, -0.28], size: [0.05, 0.05, 0.05] });
+    b.ball(hull, C.drownedBody, { at: [sx * 0.2, 0.47, 0], size: [0.22, 0.2, 0.24] });
   }
-  barnacles(b, hull, 7, 0, 0.27, -0.06, 0.27, 0.1, 0.28, 7);
-  // A low head under the bow, left of the ladder: a jaw of bone and two eyes.
-  b.ball(hull, C.drownedBody, { at: [-0.08, 0.2, 0.3], size: [0.24, 0.14, 0.14] });
-  b.box(hull, C.bone, { at: [-0.08, 0.15, 0.34], size: [0.2, 0.03, 0.06] });
-  for (const x of [-0.14, -0.04]) {
-    b.ball(hull, C.drownedEye, { at: [x, 0.23, 0.36], size: 0.065, glow: 'eye', power: EYE }, 0);
+  b.ball(hull, C.bone, { at: [0, 0.27, 0.15], size: [0.3, 0.2, 0.14] });
+  // The carapace: a bone hump over the back, wreck plates bolted to its flanks, a spined ridge.
+  b.ball(hull, C.bone, { at: [0, 0.47, -0.12], size: [0.48, 0.3, 0.4] }, 2);
+  for (const sx of [-1, 1]) {
+    b.box(hull, C.rust, {
+      at: [sx * 0.23, 0.42, -0.14],
+      size: [0.05, 0.14, 0.2],
+      rot: [0, 0, sx * -0.35],
+    });
+    b.box(hull, C.iron, { at: [sx * 0.25, 0.44, -0.07], size: [0.03, 0.03, 0.03] });
+    b.box(hull, C.iron, { at: [sx * 0.25, 0.44, -0.21], size: [0.03, 0.03, 0.03] });
+  }
+  for (let i = 0; i < 4; i++) {
+    const z = 0.02 - i * 0.1;
+    const y = 0.625 - Math.abs(i - 1.2) * 0.03;
+    b.cyl(
+      hull,
+      i % 2 ? C.whitewash : C.bone,
+      { at: [0, y, z], size: [0.085, 0.15 - i * 0.015, 0.085], rot: [-0.35, 0, 0] },
+      0,
+      0.5,
+      4,
+    );
+  }
+  barnacles(b, hull, 7, 0, 0.47, -0.12, 0.23, 0.13, 0.19, 7);
+
+  // The head: low between the shoulders, a bone brow, a jaw of teeth and two lilac eyes.
+  b.ball(crown, C.drownedBody, { at: [0, 0.38, 0.24], size: [0.26, 0.17, 0.2] });
+  b.box(crown, C.bone, { at: [0, 0.45, 0.27], size: [0.24, 0.04, 0.12], rot: [0.25, 0, 0] });
+  b.box(crown, C.bone, { at: [0, 0.31, 0.29], size: [0.2, 0.04, 0.1] });
+  for (const x of [-0.07, -0.025, 0.025, 0.07]) {
+    b.cyl(crown, C.whitewash, { at: [x, 0.345, 0.335], size: [0.025, 0.05, 0.025] }, 0, 0.5, 4);
+  }
+  for (const x of [-0.065, 0.065]) {
+    b.ball(crown, C.drownedEye, { at: [x, 0.405, 0.325], size: 0.06, glow: 'eye', power: EYE }, 0);
   }
 
-  // The bucket ladder: two iron rails, a sprocket at the top, a toothed scoop at the foot.
-  for (const dx of [-0.05, 0.05]) {
-    b.box(boom, C.iron, {
-      at: [LADDER_TOP[0] + dx, LADDER_TOP[1] + LADDER_DY / 2, LADDER_TOP[2] + LADDER_DZ / 2],
-      size: [0.025, 0.03, LADDER_LEN],
-      rot: [LADDER_PITCH, 0, 0],
-    });
-  }
+  // The wheel arm: a thick violet arm down to an iron axle through Gran's mill wheel.
+  b.tube(
+    boom,
+    C.drownedBody,
+    [-0.24, 0.47, -0.01, -0.29, 0.38, 0.08, -0.27, 0.28, 0.16],
+    0.055,
+    { at: [0, 0, 0] },
+    6,
+  );
   b.cyl(
     boom,
-    C.rust,
+    C.iron,
     {
-      at: [LADDER_TOP[0], LADDER_TOP[1], LADDER_TOP[2]],
-      size: [0.09, 0.14, 0.09],
+      at: [WHEEL[0] + 0.01, WHEEL[1], WHEEL[2]],
+      size: [0.035, 0.16, 0.035],
       rot: [0, 0, Math.PI / 2],
     },
     0.5,
     0.5,
-    8,
+    6,
   );
-  const sx = LADDER_TOP[0];
-  const fy = LADDER_TOP[1] + LADDER_DY;
-  const fz = LADDER_TOP[2] + LADDER_DZ;
-  b.box(boom, C.rust, { at: [sx, fy + 0.03, fz - 0.01], size: [0.16, 0.1, 0.1], rot: [0.3, 0, 0] });
-  for (const dx of [-0.05, 0, 0.05]) {
-    b.cyl(
-      boom,
-      C.bone,
-      { at: [sx + dx, fy - 0.01, fz + 0.04], size: [0.035, 0.07, 0.035], rot: [2.3, 0, 0] },
-      0,
-      0.5,
-      4,
-    );
-  }
-  // The buckets run down the ladder (the animator slides them one gap and wraps).
-  for (let k = 0; k < 4; k++) {
-    const s = 0.06 + k * BUCKET_GAP;
-    b.box(buckets, k % 2 ? C.rust : C.iron, {
-      at: [sx, LADDER_TOP[1] + LDY * s + LDZ * 0.035, LADDER_TOP[2] + LDZ * s - LDY * 0.035],
-      size: [0.075, 0.05, 0.06],
-      rot: [LADDER_PITCH, 0, 0],
+  // The wheel itself: a timber rim, spokes and paddle-buckets, turning on its hub.
+  const [wx, wy, wz] = WHEEL;
+  b.geo(buckets, torus({ radius: WHEEL_R, tube: 0.024, segments: [5, 16], color: lin4(C.wood) }), {
+    at: [wx, wy, wz],
+    rot: [0, 0, Math.PI / 2],
+  });
+  b.cyl(buckets, C.rust, { at: [wx, wy, wz], size: [0.07, 0.06, 0.07], rot: [0, 0, Math.PI / 2] });
+  for (let i = 0; i < PADDLES; i++) {
+    const a = (i / PADDLES) * TAU;
+    const cy = Math.cos(a);
+    const cz = Math.sin(a);
+    if (i % 2 === 0) {
+      b.box(buckets, C.wood, {
+        at: [wx, wy + cy * WHEEL_R * 0.5, wz + cz * WHEEL_R * 0.5],
+        size: [0.02, WHEEL_R, 0.02],
+        rot: [a, 0, 0],
+      });
+    }
+    b.box(buckets, i % 2 ? C.iron : C.wood, {
+      at: [wx, wy + cy * (WHEEL_R + 0.025), wz + cz * (WHEEL_R + 0.025)],
+      size: [0.07, 0.05, 0.03],
+      rot: [a, 0, 0],
     });
   }
 
-  // The gantry mast: an iron pole and a yard, stays to the deck and a hoist to the ladder.
-  b.cyl(mast, C.iron, { at: [0, 0.48, -0.17], size: [0.05, 0.22, 0.05] }, 0.4, 0.5, 6);
-  b.box(mast, C.wood, { at: [0, 0.53, -0.17], size: [0.34, 0.03, 0.03] });
-  for (const sx2 of [-1, 1]) {
-    b.tube(
-      mast,
-      C.rope,
-      [sx2 * 0.16, 0.53, -0.17, sx2 * 0.2, 0.39, -0.29],
-      0.008,
-      { at: [0, 0, 0] },
-      4,
-    );
-  }
+  // The claw arm: a heavy arm, an iron cuff, a bone claw (the lower jaw is `pincer`).
   b.tube(
     mast,
-    C.rope,
-    [0, 0.56, -0.15, 0.06, 0.5, 0.0, sx, 0.33, 0.14],
-    0.008,
+    C.drownedBody,
+    [0.24, 0.47, -0.01, 0.3, 0.38, 0.08, 0.3, 0.29, 0.16],
+    0.06,
     { at: [0, 0, 0] },
-    4,
+    6,
   );
-  // The crown: a bone ring with five spikes round one lookout eye.
-  b.ring(crown, C.bone, { at: [0, 0.58, -0.17] }, 0.08, 0.018, 10);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * TAU + 0.3;
-    b.cyl(
-      crown,
-      i % 2 ? C.bone : C.whitewash,
-      {
-        at: [Math.sin(a) * 0.085, 0.61, -0.17 + Math.cos(a) * 0.085],
-        size: [0.03, 0.065, 0.03],
-        rot: [Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.35],
-      },
-      0,
-      0.5,
-      4,
-    );
-  }
-  b.ball(crown, C.drownedEye, { at: [0, 0.6, -0.17], size: 0.08, glow: 'eye', power: EYE }, 0);
+  b.cyl(
+    mast,
+    C.iron,
+    { at: [0.3, 0.28, 0.17], size: [0.12, 0.05, 0.12], rot: [0.9, 0, 0] },
+    0.5,
+    0.5,
+    7,
+  );
+  b.ball(mast, C.bone, { at: [0.3, 0.3, 0.25], size: [0.17, 0.14, 0.18] });
+  b.cyl(
+    mast,
+    C.bone,
+    { at: [0.3, 0.31, 0.34], size: [0.11, 0.13, 0.11], rot: [1.75, 0, 0] },
+    0,
+    0.5,
+    5,
+  );
+  b.cyl(
+    pincer,
+    C.whitewash,
+    { at: [0.3, 0.21, 0.31], size: [0.09, 0.15, 0.09], rot: [1.25, 0, 0] },
+    0,
+    0.5,
+    5,
+  );
 
-  // Drips off the hull's lip.
-  for (let i = 0; i < 6; i++) {
-    const side = i % 2 ? 1 : -1;
-    const z = -0.24 + Math.floor(i / 2) * 0.17;
-    b.ball(drips, C.gale, { at: [side * 0.27, 0.15, z], size: [0.025, 0.05, 0.025] }, 0);
+  // Drips: mud and river water off the wheel's paddles and the claw.
+  for (let i = 0; i < 4; i++) {
+    const x = i < 2 ? WHEEL[0] : 0.3;
+    const z = (i % 2 ? 0.12 : 0.3) + (i < 2 ? 0 : 0.02);
+    b.ball(drips, C.gale, { at: [x, i < 2 ? 0.1 : 0.17, z], size: [0.025, 0.05, 0.025] }, 0);
   }
 
-  // Legs: four short, thick crab legs under the barge.
+  // Legs: four thick stumps, iron-shod.
   for (const lx of [-1, 1]) {
-    for (const z of [-0.2, 0.12]) {
+    for (const z of [-0.18, 0.08]) {
       b.cyl(
         legs,
         C.drownedBody,
-        { at: [lx * 0.26, 0.08, z], size: [0.06, 0.2, 0.06], rot: [0, 0, lx * 0.9] },
+        { at: [lx * 0.19, 0.1, z], size: [0.12, 0.2, 0.12] },
         0.45,
-        0.6,
-        5,
+        0.55,
+        6,
       );
-      b.ball(legs, C.iron, { at: [lx * 0.33, 0.025, z], size: [0.07, 0.04, 0.08] }, 0);
+      b.cyl(
+        legs,
+        C.iron,
+        { at: [lx * 0.2, 0.02, z + 0.01], size: [0.15, 0.04, 0.16] },
+        0.5,
+        0.5,
+        6,
+      );
     }
   }
 
-  // The crack: across both bone sides and the deck.
-  for (const s2 of [-1, 1]) {
-    crack(
-      b,
-      crk,
-      [s2 * 0.3, 0.34, -0.22],
-      [
-        [0, -0.05, 0.07],
-        [0, 0.03, 0.06],
-        [0, -0.06, 0.08],
-      ],
-    );
-  }
+  // The crack: across the carapace from shoulder to shoulder.
   crack(
     b,
     crk,
-    [-0.15, 0.395, -0.2],
+    [-0.2, 0.58, -0.02],
     [
-      [0.08, 0, 0.06],
-      [0.05, 0, 0.1],
-      [0.1, 0, 0.04],
+      [0.09, 0.05, -0.04],
+      [0.07, 0.02, -0.06],
+      [0.08, -0.03, 0.02],
+      [0.07, -0.06, 0.04],
     ],
   );
   return b.build();
@@ -269,7 +283,7 @@ export function animateDredger(a: AnimIn, out: AnimOut): void {
   const t = a.t + a.phase;
   const g = a.gait;
   const w0 = a.wounded;
-  // Idle: the barge rides a slow swell, the ladder swings, the buckets run.
+  // Idle: it breathes, the head sways, the wheel turns slowly, the claw flexes.
   nudge(
     p,
     DR.hull,
@@ -278,34 +292,40 @@ export function animateDredger(a: AnimIn, out: AnimOut): void {
     0,
     0.02 * Math.sin(t * 0.9),
     0,
-    0.025 * Math.sin(t * 0.7),
+    0.02 * Math.sin(t * 0.7),
   );
-  nudge(p, DR.boom, 0, 0, 0, 0.04 * Math.sin(t * 0.8), 0, 0);
-  nudge(p, DR.mast, 0, 0, 0, 0.03 * Math.sin(t * 0.9 + 1), 0, 0.04 * Math.sin(t * 0.6));
-  nudge(p, DR.crown, 0, 0, 0, 0, t * 0.4, 0);
-  const run = (t * 0.07 * (1 - 0.5 * w0) + Math.max(a.act, 0) * 0.3) % BUCKET_GAP;
-  nudge(p, DR.buckets, 0, LDY * run, LDZ * run);
+  squash(p, DR.hull, 1 + 0.015 * Math.sin(t * 1.1), 1 - 0.01 * Math.sin(t * 1.1), 1);
+  nudge(p, DR.crown, 0, 0, 0, 0.05 * Math.sin(t * 0.8), 0.12 * Math.sin(t * 0.5), 0);
+  nudge(p, DR.boom, 0, 0, 0, 0.05 * Math.sin(t * 0.8), 0, 0);
+  nudge(p, DR.mast, 0, 0, 0, 0.05 * Math.sin(t * 0.9 + 1), 0, 0);
+  nudge(p, DR.pincer, 0, 0, 0, -0.15 - 0.12 * Math.sin(t * 1.6), 0, 0);
+  const spin = t * 0.6 * (1 - 0.5 * w0) + Math.max(a.act, 0) * 5;
+  nudge(p, DR.buckets, 0, 0, 0, spin, 0, 0);
   // Drips: they stretch, fall a little and start over.
   const d = (t * 0.8) % 1;
   nudge(p, DR.drips, 0, -0.05 * d * d, 0);
   squash(p, DR.drips, 1, 0.6 + 0.8 * d, 1);
-  // Walk: crab legs scuttle and the hull rocks.
+  // Walk: the stumps shuffle and the trunk rolls side to side.
   const sc = Math.sin(a.stride);
-  nudge(p, DR.legs, 0, 0.014 * Math.abs(sc) * g, 0, 0, 0.18 * sc * g, 0);
-  nudge(p, DR.hull, 0, 0.014 * Math.abs(Math.cos(a.stride)) * g, 0, 0, 0, 0.07 * sc * g);
-  // Dig: rear back and hoist the ladder, then drive it down and forward.
+  nudge(p, DR.legs, 0, 0.014 * Math.abs(sc) * g, 0, 0, 0.14 * sc * g, 0);
+  nudge(p, DR.hull, 0, 0.016 * Math.abs(Math.cos(a.stride)) * g, 0, 0, 0, 0.08 * sc * g);
+  // Dig: rear up and lift the wheel high, then drive it down and forward into the mud.
   const w = windup(a.act);
   const r = release(a.act);
-  nudge(p, DR.hull, 0, 0.02 * w, -0.03 * w + 0.05 * r, -0.18 * w + 0.12 * r, 0, 0);
-  nudge(p, DR.boom, 0, 0.03 * w, 0, -0.6 * w + 0.25 * r, 0, 0);
-  nudge(p, DR.mast, 0, 0, 0, -0.15 * w + 0.12 * r, 0, 0);
+  nudge(p, DR.hull, 0, 0.02 * w, -0.03 * w + 0.05 * r, -0.16 * w + 0.14 * r, 0, 0);
+  nudge(p, DR.boom, 0, 0.04 * w, 0, -0.9 * w + 0.35 * r, 0, 0);
+  nudge(p, DR.mast, 0, 0.02 * w, 0, -0.5 * w + 0.25 * r, 0, 0);
+  nudge(p, DR.pincer, 0, 0, 0, -0.35 * w + 0.2 * r, 0, 0);
+  nudge(p, DR.crown, 0, 0, 0, -0.2 * w + 0.15 * r, 0, 0);
   const h = jolt(a.hit);
-  nudge(p, DR.hull, 0, -0.02 * h, 0, -0.15 * h, 0, 0.14 * h);
-  nudge(p, DR.mast, 0, 0, 0, -0.35 * h, 0, 0.2 * h);
-  nudge(p, DR.boom, 0, 0, 0, 0.2 * h, 0, 0);
-  // Wounded: it lists to one side, the mast leans further, the crack opens.
-  nudge(p, DR.hull, 0, -0.015 * w0, 0, 0.05 * w0, 0, 0.13 * w0);
-  nudge(p, DR.mast, 0, 0, 0, -0.1 * w0, 0, 0.2 * w0);
+  nudge(p, DR.hull, 0, -0.02 * h, -0.02 * h, -0.15 * h, 0, 0.12 * h);
+  nudge(p, DR.crown, 0, 0, 0, -0.3 * h, 0, 0.15 * h);
+  nudge(p, DR.boom, 0, 0, 0, 0.25 * h, 0, 0);
+  nudge(p, DR.mast, 0, 0, 0, 0.25 * h, 0, 0);
+  // Wounded: it slumps to one side, the head hangs, the claw drags, the crack opens.
+  nudge(p, DR.hull, 0, -0.015 * w0, 0, 0.06 * w0, 0, 0.12 * w0);
+  nudge(p, DR.crown, 0, -0.01 * w0, 0, 0.18 * w0, 0, 0.1 * w0);
+  nudge(p, DR.mast, 0, 0, 0, 0.2 * w0, 0, 0);
   const c = crackScale(w0);
   squash(p, DR.crack, c, c, c);
   out.glow[2] = (1 + 0.4 * w + 0.4 * r) * falter(t, w0);
