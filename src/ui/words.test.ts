@@ -20,6 +20,8 @@ import {
   END_ARIA,
   gustNow,
   healthWords,
+  heroHealth,
+  heroHealthLine,
   intentWords,
   isBossDef,
   LOST_TITLE,
@@ -429,15 +431,15 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     houses[0]!.hits = 2;
     const p = resultPanel('won', 'survived', b, run('reward'), 1);
     expect(stat(p, 'Houses standing')).toBeUndefined();
-    expect(stat(p, 'Hearts lost')).toBe('2');
+    expect(stat(p, 'Town hits')).toBe('2');
     // The glass before the mending, then the mending to the run's glass (polish7, critic6 P2-1).
-    expect(stat(p, 'Hearts left')).toBe('4 / 7');
-    expect(p.good).toBe('+1 heart, now 5 / 7.');
+    expect(stat(p, 'Town left')).toBe('4 / 7');
+    expect(p.good).toBe('Town +1, now 5 / 7.');
     expect(p.foot).toBe('Progress saved. A good place for a break.');
     expect(p.go).toBe('Continue');
     const lost = resultPanel('lost', 'glassEmpty', b, run('lost'), 0);
     expect(stat(lost, 'Houses untouched')).toBeUndefined();
-    expect(stat(lost, 'Hearts lost')).toBe('2');
+    expect(stat(lost, 'Town hits')).toBe('2');
   });
 
   it('wrights eaten are counted as down, not as "Health lost 0"', () => {
@@ -448,7 +450,29 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     const hurt = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 4, wrightsDown: 1 } });
     const q = resultPanel('won', 'survived', hurt, run('reward'), 2);
     expect(stat(q, 'Heroes down')).toBe('1 / 3');
-    expect(stat(q, 'Hero damage')).toBe('4');
+    // hearts18: hero damage is told by name in the heroes line (read from the heroes' own
+    // health, below), not as a bare count.
+    expect(stat(q, 'Hero damage')).toBeUndefined();
+  });
+
+  it("tells the heroes' health true and by name (hearts18)", () => {
+    const b = battle({});
+    const full = heroHealth(b);
+    expect(full.every((h) => !h.down && h.hp === h.max)).toBe(true);
+    expect(heroHealthLine(full)).toEqual({ text: 'All heroes unhurt', hurt: false });
+    expect(
+      heroHealthLine([
+        { id: 'wren', hp: 3, max: 3, down: false },
+        { id: 'osric', hp: 2, max: 3, down: false },
+        { id: 'hesper', hp: 0, max: 3, down: true },
+      ]),
+    ).toEqual({ text: 'Osric hurt (2/3) · Hesper down', hurt: true });
+    expect(heroHealthLine([{ id: 'wren', hp: 3, max: 3, down: false }]).text).toBe('Wren unhurt');
+    const osric = b.units.find((u) => u.id === 'osric');
+    if (osric) osric.hp = 1;
+    expect(heroHealthLine(heroHealth(b)).text).toContain('Osric hurt (1/3)');
+    // The result panel carries the same line, so "Town full" never hides a hurt hero.
+    expect(resultPanel('won', 'survived', b, run('reward'), 0).heroes.text).toContain('Osric hurt');
   });
 
   it('after the final it offers the end, not a place to stop', () => {
@@ -490,16 +514,16 @@ describe('the result panel (qa 9 to 12, 16)', () => {
   it('a loss says its cause in one line (D-030b)', () => {
     const b = battle({ turn: 3 });
     expect(lossCause('glassEmpty', b, 3)).toBe(
-      '3 house hits on turn 3 took your last hearts. Tip: End turn warns you first.',
+      '3 house hits on turn 3 were too much for the town. Tip: End turn warns you first.',
     );
-    expect(lossCause('glassEmpty', b, 1)).toMatch(/^1 house hit on turn 3 took/);
-    expect(lossCause('glassEmpty', b, 0)).toMatch(/^The hearts ran out on turn 3\./);
+    expect(lossCause('glassEmpty', b, 1)).toMatch(/^1 house hit on turn 3 was too much/);
+    expect(lossCause('glassEmpty', b, 0)).toMatch(/^The town fell on turn 3\./);
     expect(lossCause('wrightsDown', b, 2)).toMatch(/^Your last hero went down on turn 3\./);
     const p = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { lastHits: 2 });
     // refine3 #10: turn 3 with the Drowned standing is no near miss.
     expect(p.title).toBe(LOST_TITLE);
     expect(p.note).toBe(
-      '2 house hits on turn 3 took your last hearts. Tip: End turn warns you first.',
+      '2 house hits on turn 3 were too much for the town. Tip: End turn warns you first.',
     );
     // No region named on the loss panel: the Lowmere is the valley, not where battle 1 is fought.
     expect(resultPanel('lost', 'glassEmpty', b, run('lost'), 0).note).not.toContain('Lowmere');

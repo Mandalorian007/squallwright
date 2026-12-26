@@ -30,7 +30,14 @@ import type {
 } from '../../rules/types';
 import { discordUi } from '../../stormwatch/ui';
 import { type IconName, iconSvg, weatherGlyph, wrightFace } from '../../ui/glyphs';
-import { lossCause, starWords } from '../../ui/words';
+import {
+  heroHealth,
+  heroHealthLine,
+  lossCause,
+  starWords,
+  TOWN_WORD,
+  townWords,
+} from '../../ui/words';
 import { ensureRunStyles } from './styles';
 import {
   actionWords,
@@ -162,7 +169,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   const meter = (on: number, max: number, mendedFrom = on, big = false): HTMLElement => {
     const m = el('span', big ? 'sw-meter sw-meter--big' : 'sw-meter');
     m.setAttribute('role', 'img');
-    m.setAttribute('aria-label', `Hearts ${on} of ${max}`);
+    m.setAttribute('aria-label', townWords(on, max));
     for (let i = 0; i < max; i++) {
       const mark = el('span', 'sw-meter__mark');
       if (i < on) mark.dataset.on = '';
@@ -223,10 +230,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       saved.title = 'You pick it after the next boss.';
       s.append(saved);
     }
+    // hearts18: the town (each house hit costs it 1): its house, its word and its count. No row
+    // of ten marks: the count says it, and ten red hearts read as the heroes' lives.
     const glass = el('span', 'sw-run__glass');
+    glass.setAttribute('aria-label', townWords(run.glass, run.glassMax));
     glass.append(
-      el('span', 'sw-run__glasslabel', 'Hearts'),
-      meter(run.glass, run.glassMax),
+      iconSvg('house', 'sw-run__townico'),
+      el('span', 'sw-run__glasslabel', TOWN_WORD),
       el('span', '', `${run.glass}/${run.glassMax}`),
     );
     s.append(glass);
@@ -420,8 +430,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   const rewardScreen = (g: GameState): HTMLElement[] => {
     const r = rewardOf(content, g);
     if (!r) return [el('div'), foot(null, ...others(ctl.legal()))];
-    // One tight, celebratory block (refine1): the stars, one line, the hearts healed and the
-    // battle's chips. The top bar already shows the hearts, so no second meter here.
+    // One tight, celebratory block (refine1): the stars, one line, the town repaired, the heroes'
+    // health and the battle's chips. The top bar already shows the town, so no second meter here.
     const center = el('div', 'sw-run__center sw-run__center--win sw-run__in');
     center.dataset.testid = 'run-reward';
     const win = el('div', 'sw-run__win');
@@ -477,27 +487,41 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       sw.dataset.testid = 'run-stars-words';
       win.append(sw);
     }
+    // hearts18 (casual panel 17: "Hearts full!" after Osric was hit): two honest lines. The town
+    // (house icon) says what the win repaired; the heroes (a heart) say who got hurt, by name.
     const heal = el('p', 'sw-run__heal');
     heal.dataset.testid = 'run-mended';
-    heal.append(el('span', 'sw-run__healheart', '♥'));
+    heal.append(iconSvg('house', 'sw-run__healico'));
+    const full = r.glassAfter >= r.glassMax;
     if (r.mended > 0) {
       heal.dataset.kind = 'healed';
-      // screens5 (uxa11y #10): say the heal brought you back to full, so "+2" beside 10/10 adds up.
+      // screens5 (uxa11y #10): say the repair brought it back to full, so "+2" beside 10/10 adds up.
       heal.append(
+        doc.createTextNode(`${TOWN_WORD} `),
         el('b', '', `+${r.mended}`),
-        doc.createTextNode(
-          // flow15: "+2 hearts back · full" reads true beside the 10/10 the bar shows now.
-          ` ${r.mended === 1 ? 'heart' : 'hearts'} back${r.glassAfter >= r.glassMax ? ' · full' : ''}`,
-        ),
+        doc.createTextNode(full ? ' · full' : ` · now ${r.glassAfter}/${r.glassMax}`),
       );
-      heal.setAttribute('aria-label', `+${r.mended} hearts, now ${r.glassAfter} of ${r.glassMax}`);
+      heal.setAttribute(
+        'aria-label',
+        `${TOWN_WORD} +${r.mended}, now ${r.glassAfter} of ${r.glassMax}`,
+      );
     } else {
-      heal.dataset.kind = r.glassAfter >= r.glassMax ? 'full' : 'none';
+      heal.dataset.kind = full ? 'full' : 'none';
       heal.append(
-        doc.createTextNode(r.glassAfter >= r.glassMax ? 'Hearts full!' : 'No hearts healed.'),
+        doc.createTextNode(
+          full ? `${TOWN_WORD} full` : `${TOWN_WORD} ${r.glassAfter}/${r.glassMax}`,
+        ),
       );
     }
     win.append(heal);
+    if (g.battle) {
+      const said = heroHealthLine(heroHealth(g.battle));
+      const heroes = el('p', 'sw-run__heroes');
+      heroes.dataset.testid = 'run-heroes';
+      if (said.hurt) heroes.dataset.hurt = '';
+      heroes.append(el('span', 'sw-run__heroheart', '\u2665'), doc.createTextNode(said.text));
+      win.append(heroes);
+    }
     const chips = el('div', 'sw-run__chips');
     const chip = (label: string, value: string | null, kind?: string) => {
       const c = el('span', 'sw-run__chip');
@@ -513,7 +537,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     // screens5 (critic4 #6): no "charge core"; the boss's prize is simply a pick.
     if (r.core)
       chip(
-        r.glassAfter < r.glassMax ? 'pick: an upgrade or hearts' : 'upgrade to pick',
+        r.glassAfter < r.glassMax ? 'pick: an upgrade or town repair' : 'upgrade to pick',
         '+1',
         'core',
       );
@@ -608,10 +632,10 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       const b = card(
         'mend',
         'mend',
-        'Hearts',
+        TOWN_WORD,
         content.text.screens.mend.title,
-        `+${to - run.glass} ${to - run.glass === 1 ? 'heart' : 'hearts'}: ${run.glass} to ${to} of ${run.glassMax}.`,
-        'heart',
+        `${TOWN_WORD} +${to - run.glass}: ${run.glass} to ${to} of ${run.glassMax}.`,
+        'house',
       );
       b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
     }
@@ -623,7 +647,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     // and the gold button appears once a card is picked.
     const label =
       pickedCore === 'mend'
-        ? 'Heal'
+        ? 'Repair'
         : `Take ${content.upgrades[pickedCore as UpgradeId]?.name ?? ''}`;
     const go = chosen ? [lamp(label, () => dispatch(chosen), 'run-take')] : [];
     // What the lamp button will do, in words, before it is pressed; and what keeping means.
@@ -635,7 +659,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         : [];
     for (const k of keep) k.dataset.testid = 'run-skip';
     let hint: string;
-    if (chosen && pickedCore === 'mend') hint = 'Your hearts heal now.';
+    if (chosen && pickedCore === 'mend') hint = 'The town is repaired now.';
     else if (chosen) {
       const u = choices.upgrades.find((c) => c.id === pickedCore);
       const who = u ? (content.units[u.wright]?.name ?? u.wright) : 'Your hero';

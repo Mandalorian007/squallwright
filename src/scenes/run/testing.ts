@@ -125,7 +125,13 @@ export function autoDeploy(ctl: Controller): void {
 }
 
 export type Finish =
-  { outcome: 'won'; housesHit?: number } | { outcome: 'lost'; reason?: 'glassEmpty' };
+  | {
+      outcome: 'won';
+      housesHit?: number;
+      /** hearts18: heroes' health at the end (id → hp), as if the Drowned had hit them. */
+      heroHp?: Readonly<Record<string, number>>;
+    }
+  | { outcome: 'lost'; reason?: 'glassEmpty' };
 
 /**
  * End the current run battle through the real rules. A win clears the Drowned and the spawns,
@@ -144,6 +150,13 @@ export function finishBattle(ctl: Controller, how: Finish): GameEvent[] {
     b.glass -= hits;
     b.stats.housesHit += hits;
     b.units = b.units.filter((u) => u.side === 'wright');
+    for (const u of b.units) {
+      const hp = how.heroHp?.[u.id];
+      if (hp !== undefined) {
+        b.stats.wrightDamage += Math.max(0, u.hp - hp);
+        u.hp = hp;
+      }
+    }
     b.spawns = [];
     b.spawnSchedule = [0];
     b.almanac.current = CALM;
