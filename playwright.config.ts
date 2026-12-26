@@ -89,7 +89,9 @@ export default defineConfig({
       // This machine exports NODE_ENV=production, which would turn `import.meta.env.DEV` off.
       env: { NODE_ENV: 'development' },
       reuseExistingServer: false,
-      timeout: 60_000,
+      // 180 s like the preview (gatefast): at load 25-40 its first answer (dep pre-bundling) has
+      // taken over 60 s, which failed whole runs before a test started.
+      timeout: 180_000,
     },
   ],
 });
