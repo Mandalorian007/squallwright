@@ -141,7 +141,13 @@ async function count(page) {
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.15)
           continue;
-        add(near(r.x + r.width / 2, r.y + r.height / 2), name(el));
+        // marks17b: a plate floats over its unit's head (up-screen, often nearest the tile
+        // behind); it belongs to the unit's own tile.
+        const owner = el.dataset.unit ? st.units.find((u) => u.id === el.dataset.unit) : null;
+        add(
+          owner ? `${owner.x},${owner.y}` : near(r.x + r.width / 2, r.y + r.height / 2),
+          name(el),
+        );
         domN++;
       }
     }
@@ -198,6 +204,19 @@ for (const map of MAPS) {
     return (a.over.length - b.over.length || a.max - b.max || a.total - b.total) > 0;
   };
   for (const id of ['wren', 'osric', 'hesper']) {
+    // marks17b: each hero from a fresh turn-2 board (Escape did not always drop the last
+    // hero's aim, so later heroes' previews were never reached on some maps).
+    if (id !== 'wren') {
+      await page.goto(`${URL}?scene=battle&seed=${SEED}&map=${map}`);
+      await page.waitForSelector('#app[data-ready="true"]', { state: 'attached', timeout: 30000 });
+      await page.waitForFunction(() => window.__sw?.battle != null && window.__swMarks != null);
+      await idle(page);
+      await clearCards(page);
+      await page.evaluate(() => window.__sw.battle.dispatch({ type: 'endTurn' }));
+      await page.waitForTimeout(1100);
+      await idle(page);
+      await clearCards(page);
+    }
     const at = await page.evaluate((h) => {
       const u = window.__sw.battle.state().battle.units.find((v) => v.id === h && v.hp > 0);
       return u ? { x: u.x, y: u.y } : null;

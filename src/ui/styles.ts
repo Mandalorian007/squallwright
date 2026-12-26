@@ -158,16 +158,16 @@ ${PP} .sw-turn__text { font-size: 14px; line-height: 20px; }
    moment, not a quiet fade at the turn's end. Reduced motion: no shake, the grey still comes. */
 .sw-wcard[data-downing] { animation: sw-downing 0.9s ease-out var(--sw-down-at, 0.5s) both; }
 @keyframes sw-downing {
-  0% { transform: translateX(-7px); box-shadow: inset 0 0 0 3px #ff4d3a; background-color: #5a1410; }
+  0% { transform: translateX(-7px); box-shadow: inset 0 0 0 3px #e8323c; background-color: #5a1410; }
   8% { transform: translateX(7px); }
   16% { transform: translateX(-6px); }
   24% { transform: translateX(5px); }
-  32% { transform: translateX(-3px); box-shadow: inset 0 0 0 3px #ff4d3a; background-color: #5a1410; }
+  32% { transform: translateX(-3px); box-shadow: inset 0 0 0 3px #e8323c; background-color: #5a1410; }
   40% { transform: none; filter: none; opacity: 1; }
   100% { transform: none; filter: grayscale(1); opacity: 0.5; box-shadow: none; }
 }
 @keyframes sw-downing-calm {
-  0%, 30% { filter: none; opacity: 1; box-shadow: inset 0 0 0 3px #ff4d3a; }
+  0%, 30% { filter: none; opacity: 1; box-shadow: inset 0 0 0 3px #e8323c; }
   100% { filter: grayscale(1); opacity: 0.5; box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {

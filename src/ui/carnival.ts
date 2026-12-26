@@ -57,10 +57,10 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-hb.sw-hb--primary { background: var(--sc-gold-bg); color: var(--sc-ink); border-color: var(--sc-line);
   box-shadow: var(--sc-gold-shadow); }
 .sw-hb.sw-hb--primary:active:not(:disabled) { box-shadow: var(--sc-gold-shadow-down); }
-/* A warning End turn: ember red, still loud, still one (bone words at 5:1 on its foot). */
-.sw-hb.sw-hb--warn { background: linear-gradient(180deg, #e2563a 0%, #c23c22 50%, #a8301c 100%); color: var(--sc-text);
+/* A warning End turn: threat crimson (marks17b), still loud, still one (bone words at 5:1 on its foot). */
+.sw-hb.sw-hb--warn { background: linear-gradient(180deg, #e8323c 0%, #c01f2a 50%, #a3151f 100%); color: var(--sc-text);
   border-color: var(--sc-line); text-shadow: 0 2px 0 rgba(6, 15, 18, 0.6);
-  box-shadow: inset 0 2px 0 rgba(255, 220, 200, 0.3), 0 4px 0 #6a1d10, 0 4px 0 3px var(--sc-line), 0 0 18px rgba(255, 82, 51, 0.3); }
+  box-shadow: inset 0 2px 0 rgba(255, 220, 200, 0.3), 0 4px 0 #5e0b12, 0 4px 0 3px var(--sc-line), 0 0 18px rgba(232, 50, 60, 0.3); }
 .sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 2px; }
 /* The help lane's "look here" (data-hl): a gold, rounded, breathing glow, never the thin pale
    square that read as a stray focus ring around the ability row (uxa11y #33). */
@@ -309,7 +309,7 @@ ${HUD_ROOTS} { ${TOKENS} }
   text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary):active { transform: none; color: var(--sc-text); }
 .sw-result__crest { display: flex; justify-content: center; color: var(--sc-threat); }
-.sw-result__crest .sw-ico { width: 64px; height: 64px; filter: drop-shadow(0 0 10px rgba(255, 82, 51, 0.5)); }
+.sw-result__crest .sw-ico { width: 64px; height: 64px; filter: drop-shadow(0 0 10px rgba(232, 50, 60, 0.5)); }
 /* 0 hearts left: the heart is empty, never a full one beside "0 / 10" (uxa11y #7). */
 .sw-result__crest[data-empty] .sw-ico { fill: rgba(6, 15, 18, 0.55); stroke: var(--sc-threat); stroke-width: 2; filter: none; }
 .sw-result .sw-panel__title { text-wrap: balance; }

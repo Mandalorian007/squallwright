@@ -161,18 +161,35 @@ describe('preview13: Rime lances in two parts, and the wake shows it freezes', (
           | undefined;
         const seen = draw();
         const beads = seen.filter((m) => m.mesh === 'ball');
-        // The lance's warm beads: opaque gold (a Drowned's translucent red signal is not one).
+        // The lance's beads: opaque Hesper blue since marks17b (gold is Wren's; a Drowned's
+        // translucent red signal is not one).
         const warm = beads.filter(
-          (m) => m.c[3] === 1 && m.c[1]! > m.c[0]! * 0.4 && m.c[2]! < m.c[1]! * 0.5,
+          (m) => m.c[3] === 1 && m.c[2]! > m.c[0]! * 1.3 && m.c[2]! > m.c[1]!,
         );
-        expect(beads.length).toBeGreaterThan(0);
         if (cast) {
           lances++;
-          expect(warm.length).toBeGreaterThan(0);
           const reach = Math.hypot(
             space.wx(cast.target.x) - space.wx(caster.x),
             space.wz(cast.target.y) - space.wz(caster.y),
           );
+          // marks17b: beads run from where she casts up to the target, never on it, so a cast
+          // next door has none (and a tile the Drowned will hit keeps its threat instead).
+          const peek = o as unknown as {
+            pvFrom: { x: number; y: number };
+            threatened(x: number, y: number): boolean;
+          };
+          const from = peek.pvFrom;
+          const dx = Math.sign(cast.target.x - from.x);
+          const dy = Math.sign(cast.target.y - from.y);
+          let open = 0;
+          for (let k = 1; ; k++) {
+            const x = from.x + dx * k;
+            const y = from.y + dy * k;
+            if ((x === cast.target.x && y === cast.target.y) || k > 8) break;
+            if (!peek.threatened(x, y)) open++;
+          }
+          if (open > 0)
+            expect(warm.length, `${a.unit} rime over ${open} open tiles`).toBeGreaterThan(0);
           for (const b of warm) {
             const r = Math.hypot(b.x - space.wx(caster.x), b.z - space.wz(caster.y));
             expect(r).toBeLessThanOrEqual(reach + 1e-6);

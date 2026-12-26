@@ -172,12 +172,27 @@ describe('lights under colour-vision deficiency', () => {
 
   it('keep every light off the ground (ΔE ≥ 30)', () => {
     for (const cvd of CVDS)
-      for (const light of [PALETTE.signal, PALETTE.lamp, PALETTE.charge, PALETTE.rime])
+      for (const light of [PALETTE.lamp, PALETTE.charge, PALETTE.rime])
         for (const g of ground)
           expect(
             a11yDeltaE(sim(light, cvd), sim(g, cvd)),
             `${light} on ${g} ${cvd}`,
           ).toBeGreaterThanOrEqual(30);
+  });
+
+  /**
+   * marks17b: signal is the crimson threat family now (one threat colour; orange read as Wren's
+   * gold). Under protanopia any red sinks to the moss's olive, so on the board a threat never
+   * leans on hue alone: its tiles are dashed and hatched with a dark crimson edge (overlays.ts).
+   * Signal itself (plate rims, intent words, flashes) sits on the dark card and plate grounds.
+   */
+  it('keep signal off the dark grounds it sits on (ΔE ≥ 30)', () => {
+    for (const cvd of CVDS)
+      for (const g of [PALETTE.slate, PALETTE.deepSea])
+        expect(
+          a11yDeltaE(sim(PALETTE.signal, cvd), sim(g, cvd)),
+          `signal on ${g} ${cvd}`,
+        ).toBeGreaterThanOrEqual(30);
   });
 
   it('separate signal from lamp by lightness when hue collapses (ΔL* ≥ 15)', () => {
