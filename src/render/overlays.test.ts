@@ -15,7 +15,7 @@ import { HEX, lin } from './colors';
 import { Drawer } from './draw';
 import { BoardSpace, LAND_Y, topOf, WATER_Y } from './layout';
 import { BoardModel } from './model';
-import { Overlays, PUSH_ARROW, SPAWN_RING } from './overlays';
+import { Overlays, PUSH_ARROW, SPAWN_RING, THREAT_HEX } from './overlays';
 
 /**
  * Fake assets: one distinct object per key, so a recorded mesh says which mark it is. Each
@@ -203,7 +203,8 @@ const BOLT_FX = new Set(['zigzag', 'bolt', 'hatch']);
  * charge on the lightning's own fx. The lamps are the houses', not marks.
  */
 function mayGlow(m: Seen): boolean {
-  if (sameHue(m.c, lin(HEX.signal)) || sameHue(m.c, lin(HEX.rime))) return true;
+  // marks17: threat marks are the crimson THREAT_HEX family.
+  if (sameHue(m.c, lin(THREAT_HEX)) || sameHue(m.c, lin(HEX.rime))) return true;
   return BOLT_FX.has(m.mesh) && sameHue(m.c, lin(HEX.charge));
 }
 
@@ -236,7 +237,7 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
           if (m.mesh === 'ring' && m.mat === 'markTop') {
             // A target ring is matte: bone on a Drowned, signal paint on a wright, no emissive.
             expect(m.e, `target ring glows at ${m.e}`).toBe(0);
-            if (sameHue(m.c, lin(HEX.signal))) wrightRings++;
+            if (sameHue(m.c, lin(THREAT_HEX))) wrightRings++;
           }
           if (m.e > 0) {
             expect(mayGlow(m), `${a.type} preview mark ${m.mesh} glows at ${m.e}`).toBe(true);
@@ -253,8 +254,11 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
       expect(kinds.has(k), k).toBe(true);
   });
 
-  it('rings each unit a preview hurts or kills at its own feet, over every model (readable1)', () => {
+  // marks17 (two marks a tile): a Drowned's plate names its loss, so only a wright the preview
+  // hurts gets a ring (a warning); `hurt` still lists every unit hurt or killed.
+  it('rings each wright a preview hurts at her own feet, over every model (readable1)', () => {
     let checked = 0;
+    let wrights = 0;
     for (const st of states()) {
       if (!st.battle) continue;
       for (const a of rules.legalActions(st)) {
@@ -270,11 +274,12 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
           return !u.gone && (!v || v.hp < u.hp || v.def !== u.def);
         });
         expect(new Set(o.hurt)).toEqual(new Set(expected.map((u) => u.id)));
-        expect(rings).toHaveLength(expected.length);
+        const ringed = expected.filter((u) => u.side === 'wright');
+        expect(rings).toHaveLength(ringed.length);
         // Each ring sits on its target's own tile: the unit the plate tag names.
         const space = new BoardSpace();
         space.resize(model.w, model.h);
-        for (const u of expected) {
+        for (const u of ringed) {
           const x = space.wx(Math.round(u.x)) + (u.size - 1) / 2;
           const z = space.wz(Math.round(u.y)) + (u.size - 1) / 2;
           expect(
@@ -283,9 +288,11 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
           ).toBe(true);
         }
         checked += expected.length;
+        wrights += ringed.length;
       }
     }
     expect(checked).toBeGreaterThan(20);
+    expect(wrights).toBeGreaterThan(0);
   });
 
   it('puts the selection ring under the wright the card picked, and only there (readable1)', () => {
@@ -317,7 +324,9 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
     expect(checked).toBeGreaterThan(10);
   });
 
-  it('marks a kill with a ring on the unit, not a cross on its tile', () => {
+  // marks17: the kill reads on the Drowned's own plate (the skull); its tile gets no cross and
+  // no ring (two marks a tile at most).
+  it('marks a kill on the unit (its plate), not a cross or a ring on its tile', () => {
     for (const st of states()) {
       if (!st.battle) continue;
       for (const a of rules.legalActions(st)) {
@@ -332,9 +341,7 @@ describe('Overlays: only the lights glow (glyph9, critic8: a kill cross bloomed 
         const { o, draw } = rig(st);
         o.setPreview(p);
         const seen = draw();
-        expect(
-          seen.filter((m) => m.mesh === 'ring' && m.mat === 'markTop').length,
-        ).toBeGreaterThanOrEqual(deaths.size);
+        expect(seen.filter((m) => m.mesh === 'ring' && m.mat === 'markTop').length).toBe(0);
         for (const id of deaths) expect(o.hurt.has(id as string)).toBe(true);
         expect(seen.some((m) => m.mesh === 'cross')).toBe(false);
         return;
@@ -510,5 +517,44 @@ describe('Overlays: one skull chip per fall (fall9 + hint9 merged)', () => {
       }
     }
     expect(chips).toBeGreaterThan(0);
+  });
+});
+
+describe('marks17: a preview keeps to two marks a tile', () => {
+  it('draws a chain as one matte line to the Drowned it reaches, with no brackets per tile', () => {
+    let chains = 0;
+    for (const st of states()) {
+      if (!st.battle) continue;
+      for (const a of rules.legalActions(st)) {
+        if (a.type !== 'ability') continue;
+        const p = rules.previewAction(st, a);
+        const links = p.events.filter((e) => e.type === 'chain');
+        if (links.length === 0) continue;
+        const { o, draw } = rig(st);
+        o.setPreview(p);
+        const seen = draw();
+        const zig = seen.filter((m) => m.mesh === 'zigzag');
+        // One stroke per link on the way to a Drowned, never more links than the chain has.
+        expect(zig.length).toBeLessThanOrEqual(links.length);
+        for (const m of zig) expect(m.e, 'the chain line is matte').toBe(0);
+        // The only brackets are the struck tile's own (no chevrons on every chained tile).
+        const strikes = p.events.filter((e) => e.type === 'strike').length;
+        expect(seen.filter((m) => m.mesh === 'brackets').length).toBeLessThanOrEqual(strikes);
+        chains++;
+      }
+    }
+    expect(chains).toBeGreaterThan(0);
+  });
+
+  it('names each mark family for the census probe', async () => {
+    const { censusFamily } = await import('./overlays');
+    expect(censusFamily('threatLine', 'quad')).toBe('threat-line');
+    expect(censusFamily('sigFlat', 'hatch')).toBe('threat');
+    expect(censusFamily('sigFlat', 'arrow')).toBe('threat-line');
+    expect(censusFamily('reach', 'frame')).toBe('move');
+    expect(censusFamily('reachKey', 'frame')).toBeNull();
+    expect(censusFamily('rainWash', 'quad')).toBeNull();
+    expect(censusFamily('aim_wren', 'zigzag')).toBe('aim');
+    expect(censusFamily('water', 'quad')).toBe(censusFamily('ripple', 'ring'));
   });
 });
