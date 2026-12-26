@@ -7,6 +7,7 @@
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
 import type { Mesh } from '@thunderclap-engine/engine/render';
+import { type HeroEntry, heroMap } from '../content/registry';
 import { DX, DY } from '../rules/geom';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import { downWord, heroDowns } from '../ui/outcome';
@@ -266,13 +267,7 @@ export const SPAWN_RING: Readonly<Rgba> = C.spawnRing;
  * D-032 ready glow: a soft ring in each wright's hero colour (vision "Loud hero colours"),
  * matte so it never blooms; it breathes while the wright still has a move or an ability.
  */
-const READY: Record<string, Rgba> = {
-  // calm15 (panel: Wren's ready frame was the loudest resting mark; yellow is the brightest hue
-  // at any level): her ready frame sits a step down so it matches the others in weight.
-  wren: matte('#ffcf33', 1, 0.6),
-  osric: matte('#38d39f', 1, 1),
-  hesper: matte('#5ab8ff', 1, 1),
-};
+const READY: Record<string, Rgba> = heroMap((h: HeroEntry) => matte(h.color.base, 1, h.ready ?? 1));
 /**
  * Refine2 (critic-casual #2): an ability's valid target tiles are a solid wash in the hero's
  * colour with a whole frame, not faint corner brackets; its empty lines keep dim brackets in the
@@ -280,11 +275,11 @@ const READY: Record<string, Rgba> = {
  * faint chevrons"): the wash is near solid, as strong as a move tile's, with a whole frame in
  * the hero's colour, and a unit on a target gets its ring in that colour too.
  */
-const AIM_HERO: Record<string, readonly [Rgba, Rgba, Rgba]> = {
-  wren: [matte('#ffcf33', 0.78, 0.95), matte('#ffcf33', 1, 1.1), matte('#ffcf33', 0.55, 0.6)],
-  osric: [matte('#38d39f', 0.78, 0.95), matte('#38d39f', 1, 1.1), matte('#38d39f', 0.55, 0.6)],
-  hesper: [matte('#5ab8ff', 0.78, 0.95), matte('#5ab8ff', 1, 1.1), matte('#5ab8ff', 0.55, 0.6)],
-};
+const AIM_HERO: Record<string, readonly [Rgba, Rgba, Rgba]> = heroMap(({ color: { base } }) => [
+  matte(base, 0.78, 0.95),
+  matte(base, 1, 1.1),
+  matte(base, 0.55, 0.6),
+]);
 /**
  * hero10 (critic9 P1: a beetle on a lit target or threat tile nearly vanished): a tile fill
  * under a standing unit draws at this share of its alpha. Its frame, brackets and ring keep full

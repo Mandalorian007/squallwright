@@ -9,10 +9,12 @@
  *
  * Kept apart from the content pack (index.ts) so the rules never see it. No DOM.
  */
+
 import type { GameState, WrightId } from '../rules/types';
 import raw from './data/story.json';
+import { FIRST_HERO, WRIGHT_IDS } from './registry';
 
-export const WRIGHTS: readonly WrightId[] = ['wren', 'osric', 'hesper'];
+export const WRIGHTS: readonly WrightId[] = WRIGHT_IDS;
 
 export const BARK_TRIGGERS = [
   'firstKill',
@@ -49,9 +51,7 @@ export const NAME_SLOT = '{name}';
  * (src/ui/portraits.ts); none falls back to a generic face.
  */
 export const SPEAKERS = [
-  'wren',
-  'osric',
-  'hesper',
+  ...WRIGHT_IDS,
   'narrator',
   'villager',
   'drowned',
@@ -184,11 +184,11 @@ export function sceneBeforeBattle(g: GameState | null | undefined): string | nul
   // introduces themselves before their first battle.
   const party = Array.isArray(run.party) ? run.party : null;
   if (run.regionsDone.length === 0 && run.battleIndex === 0) {
-    return party && party.length === 1 ? 'prologue:wren' : 'prologue';
+    return party && party.length === 1 ? `prologue:${FIRST_HERO}` : 'prologue';
   }
   if (party && run.regionsDone.length === 0 && party.length === run.battleIndex + 1) {
     const joined = party[run.battleIndex];
-    if (joined && joined !== 'wren') return `join:${joined}`;
+    if (joined && joined !== FIRST_HERO) return `join:${joined}`;
   }
   // story17: a region boss gets a beat of its own as it appears (the boss may speak).
   if (b.kind === 'boss' && run.region) return `meet:${run.region}`;

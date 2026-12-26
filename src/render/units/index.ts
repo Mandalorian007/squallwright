@@ -69,6 +69,7 @@ import {
   type InstanceParams,
   writeInstanceParams,
 } from '@thunderclap-engine/engine/render';
+import { WRIGHT_IDS } from '../../content/registry';
 import { motionScale, onReducedMotion } from '../../game/a11y/motion';
 import { AFFINE_FLOATS, affine, jointLocal, mul, trsFrom } from './affine';
 import { GLOWS } from './build';
@@ -406,7 +407,7 @@ function angleLerp(a: number, b: number, k: number): number {
  * The wrights: no cool Drowned keyline. hero10: each wears her own (`hero` + `heroEdge` x-ray
  * modes), a dark ink line inside a halo in her colour.
  */
-const WRIGHT_KINDS: ReadonlySet<ModelKind> = new Set<ModelKind>(['wren', 'osric', 'hesper']);
+const WRIGHT_KINDS: ReadonlySet<ModelKind> = new Set<ModelKind>(WRIGHT_IDS);
 
 /** impact7: the flash's full-strength hold (one frame), its HDR push and its glow. */
 const FLASH_HOLD = 1 / 60;

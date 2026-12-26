@@ -37,6 +37,8 @@ import {
   type Renderer,
   WGSL_GLOBALS,
 } from '@thunderclap-engine/engine/render';
+import { isHero } from '../../content/registry';
+import { WRIGHT_PALETTE } from '../../game/palette';
 import { AFFINE_FLOATS } from './affine';
 import { lin4, UNIT_HEX } from './colors';
 import type { KindSpec, ModelKind } from './kinds';
@@ -303,14 +305,7 @@ export function buildXrayGeometry(kinds: Record<ModelKind, KindSpec>): XrayGeome
 
 /** The identity colour of a kind's rim, linear RGB: a wright's own colour, the enemy lilac for the rest. */
 export function xrayTone(kind: ModelKind): readonly [number, number, number] {
-  const hex =
-    kind === 'wren'
-      ? UNIT_HEX.idWren
-      : kind === 'osric'
-        ? UNIT_HEX.idOsric
-        : kind === 'hesper'
-          ? UNIT_HEX.idHesper
-          : KEYLINE_HEX;
+  const hex = isHero(kind) ? WRIGHT_PALETTE[kind] : KEYLINE_HEX;
   const c = lin4(hex);
   return [c[0], c[1], c[2]];
 }

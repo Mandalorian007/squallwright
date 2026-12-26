@@ -8,6 +8,7 @@
  * and clamped to the manifest's bounds (`LIMITS`). This is the one place the bounds live; the
  * hub manifest mirrors them.
  */
+import { regionMap, type StoryRegionId } from '../content/registry';
 import type { BattleState, Content, RunState } from '../rules/types';
 
 export const EVENT = {
@@ -40,12 +41,7 @@ export const LIMITS = {
  * boss map (never the map id; the Engine phase still reports `maelstrom`). Pinned to the content
  * by payload.test.ts.
  */
-export const REGION_BOSSES = {
-  reedwater: 'dredger',
-  'gale-cliffs': 'anchor',
-  'rime-fens': 'singer',
-  'drowned-bay': 'maelstrom',
-} as const;
+export const REGION_BOSSES: Readonly<Record<StoryRegionId, string>> = regionMap((r) => r.hubBoss);
 
 export type RunBegunPayload = Record<string, never>;
 

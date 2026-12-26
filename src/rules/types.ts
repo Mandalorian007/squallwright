@@ -29,7 +29,12 @@ export type Dir = 'N' | 'E' | 'S' | 'W';
 
 /** Unit instance id, unique within a battle. Wrights are always 'wren', 'osric', 'hesper'. */
 export type UnitId = string;
-export type WrightId = 'wren' | 'osric' | 'hesper';
+/**
+ * The wrights, in roster order (wave 19 registry: the one hero list; src/content/registry.ts
+ * holds their identity). The union is the same three members it always was.
+ */
+export const WRIGHT_IDS = ['wren', 'osric', 'hesper'] as const;
+export type WrightId = (typeof WRIGHT_IDS)[number];
 
 /** Content ids. Strings so content can grow without a contract change. */
 export type UnitDefId = string; // 'wren' | 'osric' | 'hesper' | 'beetle' | 'spitter' | ...
@@ -154,7 +159,9 @@ export type Intent =
 // The Almanac (R-9)
 // ---------------------------------------------------------------------------------------------
 
-export type WeatherKind = 'rain' | 'gust' | 'frost' | 'squall' | 'fog' | 'calm';
+/** Every weather kind (wave 19 registry: the one list; the union keeps the same members). */
+export const WEATHER_KINDS = ['rain', 'gust', 'frost', 'squall', 'fog', 'calm'] as const;
+export type WeatherKind = (typeof WEATHER_KINDS)[number];
 
 /** A drawn, fully-rolled card. Everything it will do is in here and shown before you act. */
 export interface AlmanacCard {

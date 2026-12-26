@@ -13,6 +13,7 @@
 // and rng state always give the same action.
 
 import { loadContent } from '../../content';
+import { heroOf, REGIONS, STORY_REGION_IDS, WRIGHT_IDS } from '../../content/registry';
 import { autoDeployActions, createRules, isCalmTurn as rulesCalm } from '../../rules';
 import { createRng, nextFloat, type RngState } from '../../rules/rng';
 import type {
@@ -72,7 +73,9 @@ export const NOVICE_MOVES = 3;
  * All six orders of the three regions came within noise of each other on the D-024 route line of
  * `pnpm balance` (20-25% of runs won, 200 seeds), so the design's order stands.
  */
-export const REGION_ORDER: readonly RegionId[] = ['reedwater', 'gale-cliffs', 'rime-fens'];
+export const REGION_ORDER: readonly RegionId[] = STORY_REGION_IDS.filter(
+  (id) => REGIONS[id].botOrder !== null,
+).sort((a, b) => (REGIONS[a].botOrder ?? 0) - (REGIONS[b].botOrder ?? 0));
 
 /**
  * Mend the glass with a core when at least this many marks are missing, so the full +2 lands
@@ -261,7 +264,7 @@ export function scoreAction(
  */
 export function freezesBossEarly(b: BattleState, a: Action, after: BattleState | null): boolean {
   if (a.type !== 'ability' || a.ability !== 'rime') return false;
-  const wren = b.units.find((u) => u.id === 'wren');
+  const wren = b.units.find((u) => u.id === heroOf('bolt'));
   if (!wren || wren.acted || wren.frozen) return false;
   const was = new Set(b.units.filter((u) => u.frozen).map((u) => u.id));
   return (after?.units ?? []).some(
@@ -355,7 +358,7 @@ export function chooseBotAction(
   const samples = boss ? Number.POSITIVE_INFINITY : (opts.moveSamples ?? 4);
   //    A wright that has already acted may still move (D-032): it only steps when that is plainly
   //    better (out of a telegraphed hit, onto a spawn mark), never to wander.
-  for (const unit of ['wren', 'osric', 'hesper']) {
+  for (const unit of WRIGHT_IDS) {
     const u = units.get(unit);
     if (!u || u.moved || u.frozen) continue;
     const best = bestMove(rules, state, legal, u, rng, samples);
@@ -530,7 +533,7 @@ function chooseNoviceAction(
       : boss
         ? bossDistance(b, x, y)
         : drownedDistance(b, x, y);
-  for (const unit of ['wren', 'osric', 'hesper']) {
+  for (const unit of WRIGHT_IDS) {
     const u = b.units.find((x) => x.id === unit);
     if (!u || u.moved || u.frozen) continue;
     // A wright that has acted can still step away (D-032). The novice does so only when it is
@@ -589,7 +592,7 @@ export function suggestAction(state: GameState, rules?: RulesApi): Action | null
   const now = bestAbility(r, state, legal, rng);
   // Moving first can set up something better than casting from here: compare for that wright.
   let best: { action: Action; score: number } | null = now;
-  for (const unit of ['wren', 'osric', 'hesper']) {
+  for (const unit of WRIGHT_IDS) {
     const u = units.get(unit);
     if (!u || u.moved || u.frozen) continue;
     const m = bestMove(r, state, legal, u, rng, HINT_MOVES);

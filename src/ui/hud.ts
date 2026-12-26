@@ -17,6 +17,7 @@ import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-
 import type { FormFactor, PanelHandle, WidgetHandle } from '@thunderclap-engine/engine/ui';
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent, type UiTagId } from '../content';
+import { FIRST_HERO } from '../content/registry';
 import { beats } from '../fx/beats';
 import { groupDuration, HOUSE_BEAT } from '../fx/durations';
 import type { SwCtx } from '../game/engine';
@@ -1064,7 +1065,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         click: () => {
           // D-032: the scene takes back the last action (assist.undoStep); the unit is a
           // preference for today's move undo.
-          const u = undoTarget() ?? (canStepUndo() ? (sel.unit ?? 'wren') : null);
+          const u = undoTarget() ?? (canStepUndo() ? (sel.unit ?? FIRST_HERO) : null);
           if (u) {
             disarm();
             emit({ kind: 'undoMove', unit: u });

@@ -7,11 +7,12 @@
  */
 
 import type { ContentPack } from '../content';
+import { FIRST_HERO, FIRST_REGION as OPENING_REGION } from '../content/registry';
 import type { Action, GameState, MapId, RegionId, RulesApi, WrightId } from '../rules/types';
 import { progressOf } from './run/view';
 
 /** The region a dev battle (`?scene=battle`) opens in: the gentlest, where Millrace lives. */
-export const FIRST_REGION: RegionId = 'reedwater';
+export const FIRST_REGION: RegionId = OPENING_REGION;
 
 /** A new standard run at its region map (stage `chooseRegion`). */
 export function newRunState(rules: Pick<RulesApi, 'newRun'>, seed: string): GameState {
@@ -91,7 +92,7 @@ export const TUTORIAL_MAP: MapId = 'millrace';
 export const TUTORIAL_MAPS: readonly MapId[] = [TUTORIAL_MAP, 'sluice', 'reedbeds'];
 
 /** roster16: the heroes a tutorial run starts with. Wren alone: move and Bolt, nothing else. */
-export const TUTORIAL_PARTY: readonly WrightId[] = ['wren'];
+export const TUTORIAL_PARTY: readonly WrightId[] = [FIRST_HERO];
 
 /**
  * A new run already in its first battle, on the tutorial map (D-030a): `firstRunBattle` with the

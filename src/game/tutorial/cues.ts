@@ -4,6 +4,7 @@
 // Order matters: when several cues trigger at once they queue in this order, and the tutorial
 // shows one at a time (D-014).
 
+import { FIRST_HERO, heroMap } from '../../content/registry';
 import { intentTiles as rulesIntentTiles } from '../../rules/drowned';
 import type { Ctx } from '../../rules/state';
 import type {
@@ -139,11 +140,10 @@ export const PRACTICE_AIM_TEXT: Partial<Record<LiveCueId, string>> = {
 };
 
 /** Each wright's name and ability, for the `{hero}` / `{ability}` words. */
-const HERO_WORDS: Readonly<Record<string, { hero: string; ability: string }>> = {
-  wren: { hero: 'Wren', ability: 'Bolt' },
-  osric: { hero: 'Osric', ability: 'Gust' },
-  hesper: { hero: 'Hesper', ability: 'Rime' },
-};
+const HERO_WORDS: Readonly<Record<string, { hero: string; ability: string }>> = heroMap((h) => ({
+  hero: h.name,
+  ability: h.ability.charAt(0).toUpperCase() + h.ability.slice(1),
+}));
 
 /** Fill a cue's `{hero}` / `{ability}` for the wright it is about (or a plain fallback). */
 export function cueWords(text: string, def: string | undefined): string {
@@ -256,7 +256,7 @@ export function cardTiles(b: BattleState, card: AlmanacCard): Coord[] {
 /** The hero the select cue names: Wren (lesson 1 is hers) if she can help, else one who can. */
 function selectTarget(m: Moment): Unit | undefined {
   const free = wrights(m.battle).filter((x) => !x.acted && !x.frozen && x.hp > 0);
-  const w = free.find((x) => x.def === 'wren');
+  const w = free.find((x) => x.def === FIRST_HERO);
   if (w && helps(m, w)) return w;
   return free.find((x) => helps(m, x));
 }

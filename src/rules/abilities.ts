@@ -164,16 +164,7 @@ function rimeTargets(ctx: Ctx, w: Unit): Target[] {
 
 /** Every legal target of `ability` for wright `w`, in canonical order (R-13.4). */
 export function targetsOf(ctx: Ctx, w: Unit, ability: AbilityId): Target[] {
-  switch (ability) {
-    case 'bolt':
-      return boltTargets(ctx, w);
-    case 'gust':
-      return gustTargets(ctx, w);
-    case 'draft':
-      return draftTargets(ctx, w);
-    case 'rime':
-      return rimeTargets(ctx, w);
-  }
+  return ABILITY_HANDLERS[ability].targets(ctx, w);
 }
 
 /** The legal target at (x, y), or null. */
@@ -286,80 +277,103 @@ function lanceFreeze(ctx: Ctx, u: Unit, hit: number): void {
 
 /** Resolve one ability use (the target has been validated). */
 export function resolveAbility(ctx: Ctx, w: Unit, ability: AbilityId, t: Target): void {
-  const s = ctx.s;
-  const d = t.dir;
   ctx.ev.push({
     type: 'cast',
     unit: w.id,
     ability,
     target: { x: t.x, y: t.y },
-    dir: d,
+    dir: t.dir,
   });
-  switch (ability) {
-    case 'bolt': {
-      const a = abilityDef(ctx.c, 'bolt');
-      strike(ctx, t.x, t.y, a.damage, 'bolt', { x: w.x, y: w.y });
-      return;
-    }
-    case 'gust': {
-      const a = abilityDef(ctx.c, 'gust');
-      if (a.style === 'hurl') {
-        gustHurl(ctx, w, t);
-        return;
-      }
-      const steps = hasUpgrade(s, 'headwind') ? 2 : 1;
-      // The line: farthest first (R-6.3). Terrain doesn't stop the wind.
-      const line: Coord[] = [];
-      for (let k = a.size; k >= 1; k--) line.push({ x: w.x + DX[d] * k, y: w.y + DY[d] * k });
-      const movers = unitsOn(ctx, line);
-      // The wind hits the first unit in the line (nearest Osric) before anything moves.
-      const first = movers[movers.length - 1];
-      if (first && a.damage > 0) damage(ctx, first, a.damage, 'gust');
-      for (const u of movers) {
-        if (s.units.includes(u)) forcedMove(ctx, u, d, steps, 'gust');
-      }
-      // Crosswind: the unit beside Osric on the left, then on the right, pushed outward.
-      if (hasUpgrade(s, 'crosswind')) {
-        for (const side of [leftOf(d), rightOf(d)]) {
-          const x = w.x + DX[side];
-          const y = w.y + DY[side];
-          if (!inBounds(s, x, y) || !s.units.includes(w)) continue;
-          const u = unitAt(s, x, y);
-          if (u) forcedMove(ctx, u, side, steps, 'crosswind');
-        }
-      }
-      return;
-    }
-    case 'draft': {
-      // A Drowned is hit for `damage`; then the unit is pulled up to `size` tiles toward Osric,
-      // never into him (R-4.4).
-      // Ice and frozen units slide on as any push does.
-      const a = abilityDef(ctx.c, 'draft');
-      const u = unitAt(s, t.x, t.y);
-      const dist = Math.abs(t.x - w.x) + Math.abs(t.y - w.y);
-      if (!u) return;
-      // The yank: a pulled Drowned takes its hit first, then (if it lives) is pulled. A wright is
-      // only pulled, so Draft still rescues.
-      if (a.damage > 0 && u.side === 'drowned') damage(ctx, u, a.damage, 'draft');
-      if (s.units.includes(u)) forcedMove(ctx, u, opposite(d), Math.min(a.size, dist - 1), 'draft');
-      return;
-    }
-    case 'rime': {
-      if (abilityDef(ctx.c, 'rime').style === 'lance') {
-        rimeLance(ctx, w, t);
-        return;
-      }
-      rimeTile(ctx, t.x, t.y);
-      // Glacier: the tile behind the target too, if it is a legal Rime tile on its own.
-      if (hasUpgrade(s, 'glacier')) {
-        const x = t.x + DX[d];
-        const y = t.y + DY[d];
-        if (rimeable(ctx, x, y)) rimeTile(ctx, x, y);
-      }
-      return;
+  ABILITY_HANDLERS[ability].apply(ctx, w, t);
+}
+
+function boltApply(ctx: Ctx, w: Unit, t: Target): void {
+  const a = abilityDef(ctx.c, 'bolt');
+  strike(ctx, t.x, t.y, a.damage, 'bolt', { x: w.x, y: w.y });
+}
+
+function gustApply(ctx: Ctx, w: Unit, t: Target): void {
+  const s = ctx.s;
+  const d = t.dir;
+  const a = abilityDef(ctx.c, 'gust');
+  if (a.style === 'hurl') {
+    gustHurl(ctx, w, t);
+    return;
+  }
+  const steps = hasUpgrade(s, 'headwind') ? 2 : 1;
+  // The line: farthest first (R-6.3). Terrain doesn't stop the wind.
+  const line: Coord[] = [];
+  for (let k = a.size; k >= 1; k--) line.push({ x: w.x + DX[d] * k, y: w.y + DY[d] * k });
+  const movers = unitsOn(ctx, line);
+  // The wind hits the first unit in the line (nearest Osric) before anything moves.
+  const first = movers[movers.length - 1];
+  if (first && a.damage > 0) damage(ctx, first, a.damage, 'gust');
+  for (const u of movers) {
+    if (s.units.includes(u)) forcedMove(ctx, u, d, steps, 'gust');
+  }
+  // Crosswind: the unit beside Osric on the left, then on the right, pushed outward.
+  if (hasUpgrade(s, 'crosswind')) {
+    for (const side of [leftOf(d), rightOf(d)]) {
+      const x = w.x + DX[side];
+      const y = w.y + DY[side];
+      if (!inBounds(s, x, y) || !s.units.includes(w)) continue;
+      const u = unitAt(s, x, y);
+      if (u) forcedMove(ctx, u, side, steps, 'crosswind');
     }
   }
 }
+
+function draftApply(ctx: Ctx, w: Unit, t: Target): void {
+  const s = ctx.s;
+  const d = t.dir;
+  // A Drowned is hit for `damage`; then the unit is pulled up to `size` tiles toward Osric,
+  // never into him (R-4.4).
+  // Ice and frozen units slide on as any push does.
+  const a = abilityDef(ctx.c, 'draft');
+  const u = unitAt(s, t.x, t.y);
+  const dist = Math.abs(t.x - w.x) + Math.abs(t.y - w.y);
+  if (!u) return;
+  // The yank: a pulled Drowned takes its hit first, then (if it lives) is pulled. A wright is
+  // only pulled, so Draft still rescues.
+  if (a.damage > 0 && u.side === 'drowned') damage(ctx, u, a.damage, 'draft');
+  if (s.units.includes(u)) forcedMove(ctx, u, opposite(d), Math.min(a.size, dist - 1), 'draft');
+}
+
+function rimeApply(ctx: Ctx, w: Unit, t: Target): void {
+  const s = ctx.s;
+  const d = t.dir;
+  if (abilityDef(ctx.c, 'rime').style === 'lance') {
+    rimeLance(ctx, w, t);
+    return;
+  }
+  rimeTile(ctx, t.x, t.y);
+  // Glacier: the tile behind the target too, if it is a legal Rime tile on its own.
+  if (hasUpgrade(s, 'glacier')) {
+    const x = t.x + DX[d];
+    const y = t.y + DY[d];
+    if (rimeable(ctx, x, y)) rimeTile(ctx, x, y);
+  }
+}
+
+/**
+ * The ability table (wave 19 registry): each ability's legal targets (R-13.4) and its effect,
+ * one entry per `AbilityId`. A new ability is one entry here (tsc fails until it is added) plus
+ * its abilities.json def. Previews run the same `apply` on a clone, so they stay true (D-039).
+ */
+interface AbilityHandler {
+  targets(ctx: Ctx, w: Unit): Target[];
+  apply(ctx: Ctx, w: Unit, t: Target): void;
+}
+
+const ABILITY_HANDLERS: Readonly<Record<AbilityId, AbilityHandler>> = {
+  bolt: { targets: boltTargets, apply: boltApply },
+  gust: { targets: gustTargets, apply: gustApply },
+  draft: { targets: draftTargets, apply: draftApply },
+  rime: { targets: rimeTargets, apply: rimeApply },
+};
+
+/** Every ability, in the canonical legal-action order (R-13.4): the table's order. */
+export const ABILITY_ORDER = Object.keys(ABILITY_HANDLERS) as readonly AbilityId[];
 
 /** Can this wright still act this turn? */
 export const canAct = (ctx: Ctx, w: Unit): boolean =>
