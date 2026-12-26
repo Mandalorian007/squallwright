@@ -73,7 +73,15 @@ import { celebrate, rainOut, ribbon } from '../render/floaters';
 import { GROUNDED_REACH } from '../rules/abilities';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
-import type { AbilityId, Action, GameEvent, GameState, Preview, WeatherKind } from '../rules/types';
+import type {
+  AbilityId,
+  Action,
+  GameEvent,
+  GameState,
+  Preview,
+  WeatherKind,
+  WrightId,
+} from '../rules/types';
 import {
   ABILITY_NAME,
   abilityNeed,
@@ -84,6 +92,7 @@ import {
   unitShort,
   WRIGHT_NAME,
 } from '../ui';
+import { type Barks, createBarks } from '../ui/barks';
 import { bindHintButton, DOOM_UNDO, describeHint, doomWords } from '../ui/hint';
 import { createIntros, type Intros } from '../ui/intro-card';
 import { outcomeChips } from '../ui/outcome';
@@ -201,6 +210,8 @@ export interface BattleProbe {
   mismatches(): string[];
   zoom(): number;
   speed(): number;
+  /** story13: the bark showing now, or null. */
+  bark(): string | null;
 }
 
 export interface BattleScene extends Scene<unknown, Frame, Camera> {
@@ -468,6 +479,9 @@ export function createBattleScene(
   const offs: (() => void)[] = [];
 
   let sel: Selection = NO_SELECTION;
+  /** story13: the heroes' one-liners, and what the last dispatch was played from. */
+  let barks: Barks | null = null;
+  let barkFrom: { action: Action; before: GameState } | null = null;
   let rewindArmed = false;
   /** D-032 help: the Hint's outline is up (cleared by the next action or selection change). */
   let hintOn = false;
@@ -902,6 +916,7 @@ export function createBattleScene(
     render.select(null);
     const events = controller.dispatch(ok);
     const after = controller.state;
+    barkFrom = { action: ok, before };
     if (import.meta.env.DEV) {
       const bad = eventMismatches(before, events, after);
       if (bad.length) {
@@ -926,6 +941,23 @@ export function createBattleScene(
     return events;
   }
 
+  /** story13: a hero may say one short line about what just played (src/ui/barks.ts). */
+  function hearBark(s: GameState) {
+    const from = barkFrom;
+    barkFrom = null;
+    if (!barks || !from) return;
+    const units = [...(from.before.battle?.units ?? []), ...(s.battle?.units ?? [])];
+    const now = s.battle?.units ?? [];
+    const alive = now.filter((u) => u.side === 'wright' && u.hp > 0).map((u) => u.def as WrightId);
+    barks.hear({
+      action: from.action,
+      events: settledEvents,
+      unitOf: (id) => units.find((u) => u.id === id),
+      alive,
+      hpOf: (w) => now.find((u) => u.def === w)?.hp ?? 0,
+    });
+  }
+
   function onSettled(s: GameState) {
     fastPlayback = false;
     held.clear();
@@ -934,6 +966,7 @@ export function createBattleScene(
     // The tutorial hears the dispatch's events now they have played (applySelection steps it).
     settledEvents = lastEvents;
     lastEvents = [];
+    hearBark(s);
     sel = settle(
       legal(),
       sel.unit && unitById(s, sel.unit) ? { ...sel, armed: null } : NO_SELECTION,
@@ -1590,6 +1623,7 @@ export function createBattleScene(
   // ---- the probe -------------------------------------------------------------------------------
 
   const probe: BattleProbe = {
+    bark: () => barks?.showing ?? null,
     state: () => controller.state,
     legal: () => controller.legal(),
     dispatch(action) {
@@ -1750,6 +1784,12 @@ export function createBattleScene(
       weatherRibbonIn = 0;
       weatherRibbonKind = null;
       if (!opts.bot && !situation) {
+        const bk = createBarks({ doc, host: ctx.ui.layers.panels });
+        barks = bk;
+        offs.push(() => {
+          bk.dispose();
+          if (barks === bk) barks = null;
+        });
         const it = createIntros({ doc, host: ctx.ui.layers.panels });
         intros = it;
         offs.push(() => {

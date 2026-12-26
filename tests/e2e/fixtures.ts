@@ -24,6 +24,16 @@ export function allowErrors(page: Page, ...substrings: string[]): void {
   allowed.set(page, [...(allowed.get(page) ?? []), ...substrings]);
 }
 
+/** Every story scene (src/content/story.ts SCENE_IDS; story.test.ts keeps the two lists equal). */
+export const STORY_SCENES = [
+  'prologue',
+  'boss:reedwater',
+  'boss:gale-cliffs',
+  'boss:rime-fens',
+  'eye',
+  'ending',
+];
+
 /** Every kind with an intro card, weather included (src/ui/intro-card.ts INTRO_KINDS; intro-card.test.ts keeps
  *  the two lists equal). */
 export const INTRO_KINDS = [
@@ -90,6 +100,8 @@ export const test = base.extend<{
   hub: string[];
   introsSeen: boolean;
   intros: undefined;
+  storySeen: boolean;
+  story: undefined;
 }>({
   // refine2 (words5): every enemy and boss intro card counts as seen, so no card covers the
   // board a spec taps. A spec about the cards sets `test.use({ introsSeen: false })`.
@@ -105,6 +117,25 @@ export const test = base.extend<{
             // No storage: the cards still show.
           }
         }, INTRO_KINDS);
+      }
+      await use(undefined);
+    },
+    { auto: true },
+  ],
+  // story13: every story scene counts as seen, so Start and Continue still open on the board
+  // (whatever `introsSeen` says). A spec about the story sets `test.use({ storySeen: false })`.
+  storySeen: [true, { option: true }],
+  story: [
+    async ({ context, storySeen }, use) => {
+      if (storySeen) {
+        await context.addInitScript((seen: string[]) => {
+          try {
+            const env = { v: 1, t: 0, d: { version: 1, seen } };
+            localStorage.setItem('thunderclap:squallwright:story', JSON.stringify(env));
+          } catch {
+            // No storage: the scenes still show.
+          }
+        }, STORY_SCENES);
       }
       await use(undefined);
     },

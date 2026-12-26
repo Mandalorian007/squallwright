@@ -57,6 +57,7 @@ import {
 import { contentAndRules, openSave } from './scenes/battle-deps';
 import { newRunState, runOver, sceneFor, tutorialRunBattle } from './scenes/flow';
 import { createRunScene } from './scenes/run';
+import { createStoryScene, storyDue } from './scenes/story';
 import { createTitleScene } from './scenes/title';
 import {
   battleKey,
@@ -148,7 +149,30 @@ async function main(root: HTMLElement): Promise<void> {
   let probe: BattleProbe | null = null;
   let runProbe: { state(): GameState } | null = null;
 
-  const battle = (extra: Partial<BattleOptions> = {}) => {
+  /**
+   * story13: a story scene not yet seen plays first (the prologue before a run's first battle,
+   * "The Eye" before the final; a boss's scene or the ending after), then `next`. Never for bots,
+   * situations or the daily.
+   */
+  const withStory = (
+    state: GameState | null | undefined,
+    when: 'before' | 'after',
+    next: () => Promise<void>,
+  ): Promise<void> => {
+    const id = !state || bot || routes.situation ? null : storyDue(state, when);
+    if (!id) return next();
+    probe = null;
+    runProbe = null;
+    return show(
+      createStoryScene(ctx, { id, state: state ?? null, onDone: () => void next() }),
+      'story',
+    );
+  };
+
+  const battle = (extra: Partial<BattleOptions> = {}): Promise<void> =>
+    extra.daily ? openBattle(extra) : withStory(extra.start, 'before', () => openBattle(extra));
+
+  const openBattle = (extra: Partial<BattleOptions> = {}) => {
     runProbe = null;
     const scene = createBattleScene(ctx, {
       seed: routes.seed,
@@ -173,7 +197,12 @@ async function main(root: HTMLElement): Promise<void> {
    * The run's screens between battles. `fromBattle`: the battle that led here has played its
    * sounds (the run's end stinger among them).
    */
-  const toRun = (state: GameState, fromBattle = false, lastHits?: number) => {
+  const toRun = (state: GameState, fromBattle = false, lastHits?: number): Promise<void> =>
+    fromBattle
+      ? withStory(state, 'after', () => openRun(state, fromBattle, lastHits))
+      : openRun(state, fromBattle, lastHits);
+
+  const openRun = (state: GameState, fromBattle = false, lastHits?: number) => {
     probe = null;
     const save = slot();
     // The run is over: its end screen is the last of it, and the slot is emptied.

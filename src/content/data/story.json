@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "title": "The Drowning Coast",
+  "scenes": {
+    "prologue": {
+      "kicker": "Prologue",
+      "title": "The Drowning Coast",
+      "lines": [
+        {
+          "who": "hesper",
+          "text": "Nine days, and the tide won't go out. The old bell's ringing under the bay."
+        },
+        {
+          "who": "osric",
+          "text": "Then the Drowned are walking. Houses first, questions after."
+        },
+        {
+          "who": "wren",
+          "text": "Finally! I've been polishing this rod all week."
+        },
+        {
+          "who": "osric",
+          "text": "I push, Hesper pins, you zap. Mind the houses."
+        }
+      ]
+    },
+    "boss:reedwater": {
+      "kicker": "The Reedwater is safe",
+      "title": "Gran's wheel",
+      "lines": [
+        {
+          "who": "wren",
+          "text": "That was Gran's mill wheel. I used to sit on it and fish."
+        },
+        {
+          "who": "osric",
+          "text": "Well, it's back by the river. In several pieces."
+        },
+        {
+          "who": "hesper",
+          "text": "It had a lamp tied on. Like it was looking for a house."
+        },
+        {
+          "who": "wren",
+          "text": "Then we keep every lamp lit till this is over."
+        }
+      ]
+    },
+    "boss:gale-cliffs": {
+      "kicker": "The Gale Cliffs are safe",
+      "title": "The Marigold's anchor",
+      "lines": [
+        {
+          "who": "osric",
+          "text": "I sewed that ship's sails. The Marigold. Saltby's last boat out."
+        },
+        {
+          "who": "wren",
+          "text": "You knew Saltby? You never said!"
+        },
+        {
+          "who": "osric",
+          "text": "Fifty years that anchor held the cliff. Stubborn. Like her crew."
+        },
+        {
+          "who": "hesper",
+          "text": "They were holding on to the coast. Same as us."
+        }
+      ]
+    },
+    "boss:rime-fens": {
+      "kicker": "The Rime Fens are safe",
+      "title": "The fen lullaby",
+      "lines": [
+        {
+          "who": "hesper",
+          "text": "They were singing the fen lullaby. My mother's version."
+        },
+        {
+          "who": "wren",
+          "text": "Wait. So the Drowned are... people?"
+        },
+        {
+          "who": "hesper",
+          "text": "Were. Saltby folk, lost to the storm the Engine sent away."
+        },
+        {
+          "who": "osric",
+          "text": "Then we end it properly. The Engine's in the bay."
+        }
+      ]
+    },
+    "eye": {
+      "kicker": "Act III",
+      "title": "The Eye",
+      "lines": [
+        {
+          "who": "hesper",
+          "text": "The guild wrote every storm into this bay. Fifty years of them."
+        },
+        {
+          "who": "osric",
+          "text": "And the Engine's still turning under that whirlpool. Lovely."
+        },
+        {
+          "who": "wren",
+          "text": "My rod came out of that Engine. Time I gave it back."
+        },
+        {
+          "who": "hesper",
+          "text": "Break it, and Saltby's folk can finally go home."
+        }
+      ]
+    },
+    "ending": {
+      "kicker": "Epilogue",
+      "title": "Low tide",
+      "lines": [
+        {
+          "who": "wren",
+          "text": "It stopped. Listen. The bell's gone quiet too."
+        },
+        {
+          "who": "hesper",
+          "text": "The tide's going out. They're walking back with it. Home."
+        },
+        {
+          "who": "osric",
+          "text": "Good. Someone owes me a very large cup of tea."
+        },
+        {
+          "who": "wren",
+          "text": "Same time next storm?"
+        }
+      ],
+      "end": {
+        "title": "The End",
+        "line": "Rain falls where it likes now, and every window on the coast is lit. Thank you for playing."
+      }
+    }
+  },
+  "acts": {
+    "1": "Act I ends",
+    "3": "Act II ends"
+  },
+  "barks": {
+    "firstKill": {
+      "wren": ["Got one!", "Zap! Did everyone see that?", "One down! Who's next?"],
+      "osric": ["One. Don't get cocky.", "That's one less to fret about.", "Off the board. Good."],
+      "hesper": ["One fewer. Lovely.", "Clean. Next.", "That's one home early."]
+    },
+    "combo": {
+      "wren": [
+        "Two at once! Write that down!",
+        "Chain zap! I'm brilliant!",
+        "Look at them all go!"
+      ],
+      "osric": ["Two for one. I'll allow it.", "Tidy. Very tidy.", "Now that's teamwork."],
+      "hesper": ["Two. Neatly done.", "Efficient. I approve.", "A matched pair. Nice."]
+    },
+    "hurt": {
+      "wren": ["Ow! Rude!", "Hey! That's my good coat!", "Ouch. Fine. I'm fine!"],
+      "osric": ["Ugh. My back.", "That'll bruise. Keep going.", "I've had worse. Not lately."],
+      "hesper": ["Hm. That stung.", "Noted. I'll pay that back.", "Cold water. How fitting."]
+    },
+    "frozen": {
+      "hesper": ["Hold still. There.", "Stay put, please.", "Chill. Nobody's going anywhere."]
+    },
+    "slam": {
+      "osric": ["Mind the wall.", "Off you go.", "And stay off my coast."]
+    },
+    "won": {
+      "wren": ["We did it! Again! Again!", "Ha! The coast is ours!", "Is it over already? Aw."],
+      "osric": ["Good. Tea time.", "Not bad. Don't tell Wren.", "Houses standing. That'll do."],
+      "hesper": ["Quiet again. Nice.", "The lamps stay lit.", "Well held, everyone."]
+    },
+    "lowHp": {
+      "wren": ["Little help? Just a little?", "I'm fine! Mostly fine!", "Running low here!"],
+      "osric": ["I'm too old for this.", "Cover me. Slowly.", "One more hit and I retire."],
+      "hesper": ["I'd rather not do that again.", "Running thin here.", "Careful. I'm nearly out."]
+    }
+  }
+}
