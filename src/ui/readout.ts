@@ -45,6 +45,11 @@ export interface Harm {
   down: boolean;
   /** hint9: down by a fall into a chasm (wind, a push), not a blow. */
   falls?: boolean;
+  /**
+   * truth15 (ITB critic: "Frost froze Wren without warning"): the weather freezes this hero (a
+   * frozen hero shatters for +2 when hit, and can't move or act while the ice holds).
+   */
+  freezes?: boolean;
 }
 
 /** Per-wright HP lost and who goes down, from the events. */
@@ -54,12 +59,16 @@ function wrightHarm(events: readonly GameEvent[]): Harm[] {
     let lost = 0;
     let down = false;
     let fell = false;
+    let freezes = false;
     for (const e of events) {
       if (e.type === 'damage' && e.unit === id) lost += e.amount;
       else if (e.type === 'fall' && e.unit === id) fell = true;
       else if (e.type === 'wrightDown' && e.unit === id) down = true;
+      else if (e.type === 'freeze' && e.unit === id) freezes = true;
     }
-    if (lost > 0 || down) out.push({ id, lost, down, falls: down && fell });
+    if (lost > 0 || down || freezes) {
+      out.push({ id, lost, down, falls: down && fell, ...(freezes ? { freezes } : {}) });
+    }
   }
   return out;
 }
@@ -176,11 +185,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     // ("Wren will fall!"), before the houses: it is the worst thing on it.
     const doom = doomWords(forecastDooms(ev));
     if (doom) parts.unshift({ text: doom, tone: 'bad' });
-    for (const w of wrightHarm(ev)) {
-      if (w.down) continue;
-      const name = WRIGHT_NAME[w.id as keyof typeof WRIGHT_NAME];
-      parts.push({ text: `${name} takes ${w.lost}`, tone: 'bad' });
-    }
+    for (const w of wrightHarm(ev)) if (!w.down) parts.push(harmPart(w));
     if (p.summary.kills > 0) {
       parts.push({ text: `${plural(p.summary.kills, 'Drowned', 'Drowned')} sink`, tone: 'good' });
     }
@@ -343,7 +348,10 @@ export function endTurnDelta(
     if (w || n) {
       // Harm from the action itself and from the turn's end, summed: one clause per wright.
       const lost = (w?.lost ?? 0) + (n?.lost ?? 0);
-      out.push(harmPart({ id, lost, down: !!(w?.down || n?.down) }));
+      const freezes = !!(w?.freezes || n?.freezes);
+      out.push(
+        harmPart({ id, lost, down: !!(w?.down || n?.down), ...(freezes ? { freezes } : {}) }),
+      );
     } else if (was.some((x) => x.id === id)) out.push({ text: `${name} safe`, tone: 'good' });
   }
   return out;
@@ -351,5 +359,12 @@ export function endTurnDelta(
 
 function harmPart(w: Harm): ReadoutPart {
   const name = WRIGHT_NAME[w.id as keyof typeof WRIGHT_NAME];
-  return { text: w.down ? `${name} down` : `${name} takes ${w.lost}`, tone: 'bad' };
+  if (w.down) return { text: `${name} down`, tone: 'bad' };
+  if (w.freezes) {
+    return {
+      text: w.lost > 0 ? `${name} freezes, takes ${w.lost}` : `${name} freezes`,
+      tone: 'bad',
+    };
+  }
+  return { text: `${name} takes ${w.lost}`, tone: 'bad' };
 }

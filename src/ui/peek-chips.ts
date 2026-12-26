@@ -2,8 +2,9 @@
  * clarity12: the chips over the Drowned a picked hero's ability can hit from where they stand
  * (src/scenes/peek.ts finds them). Each is the ability's icon and what the hit does ("Kills 2",
  * "−3") in the hero's colour, at the target's feet (toward the tile's front corner) so it never sits on a health plate
- * or a threat diamond. They take no input: a tap goes through to the board, where a tap on a
- * marked Drowned aims at it.
+ * or a threat diamond. They take no pointer input: the board's tap asks `hit` whether the finger
+ * landed on one, and a tap on a chip aims at its Drowned (truth15: never a move to the tile under
+ * it).
  */
 import { abilityIcon, iconSvg, setIcon } from './glyphs';
 import { WRIGHT_COLOR } from './words';
@@ -35,6 +36,11 @@ export interface PeekChips {
   set(hero: string | null, chips: readonly PeekChip[]): void;
   /** Place the chips (each frame while any shows). `toScreen`: tile → CSS px in the host. */
   tick(toScreen: (x: number, y: number) => { px: number; py: number }): void;
+  /**
+   * truth15: the chip under a tap at (px, py), CSS px in the host (the board's tap space), its
+   * box grown to a 44 px tap target; null when none.
+   */
+  hit(px: number, py: number): PeekChip | null;
   dispose(): void;
 }
 
@@ -58,7 +64,13 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
   const layer = doc.createElement('div');
   layer.className = 'sw-peekl';
   host.append(layer);
-  const pool: { el: HTMLElement; ico: SVGSVGElement; txt: HTMLElement; at: string }[] = [];
+  const pool: {
+    el: HTMLElement;
+    ico: SVGSVGElement;
+    txt: HTMLElement;
+    at: string;
+    box: { x: number; y: number; w: number; h: number } | null;
+  }[] = [];
   let live: readonly PeekChip[] = [];
   const make = () => {
     const el = doc.createElement('div');
@@ -68,7 +80,7 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
     const txt = doc.createElement('span');
     el.append(ico, txt);
     layer.append(el);
-    const c = { el, ico, txt, at: '' };
+    const c = { el, ico, txt, at: '', box: null };
     pool.push(c);
     return c;
   };
@@ -91,6 +103,7 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
         const p = chips[i];
         if (!p) {
           c.el.dataset.on = 'false';
+          c.box = null;
           continue;
         }
         if (color) c.el.style.setProperty('--sw-wright', color);
@@ -106,8 +119,10 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
         const c = pool[i];
         if (!c) continue;
         const s = toScreen(p.x + FRONT, p.y + FRONT);
-        const x = Math.round(s.px - c.el.offsetWidth / 2);
+        const w = c.el.offsetWidth;
+        const x = Math.round(s.px - w / 2);
         const y = Math.round(s.py - 4);
+        c.box = { x, y, w, h: c.el.offsetHeight };
         // Only a moved chip is written (the board holds still between taps).
         const at = `translate(${x}px, ${y}px)`;
         if (at !== c.at) {
@@ -115,6 +130,19 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
           c.el.style.transform = at;
         }
       }
+    },
+    hit(px, py) {
+      for (let i = 0; i < live.length; i++) {
+        const b = pool[i]?.box;
+        if (!b) continue;
+        // A 44 px target: the chip's box, grown to 44 wide and tall about its centre.
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        const hw = Math.max(b.w, 44) / 2;
+        const hh = Math.max(b.h, 44) / 2;
+        if (Math.abs(px - cx) <= hw && Math.abs(py - cy) <= hh) return live[i]!;
+      }
+      return null;
     },
     dispose() {
       layer.remove();

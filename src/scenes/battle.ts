@@ -1119,7 +1119,15 @@ export function createBattleScene(
       Math.hypot(px - armedAt.px, py - armedAt.py) <= 24;
     const r: TapResult = again
       ? { kind: 'dispatch', action: sel.armed!, sel: selectionAfter(sel.armed!) }
-      : resolveTap(state(), legal(), sel, pick, kind === 'mouse' ? 'mouse' : 'touch');
+      : resolveTap(
+          state(),
+          legal(),
+          sel,
+          pick,
+          kind === 'mouse' ? 'mouse' : 'touch',
+          // truth15 (38z): a tap on a target's chip aims at the target, never walks under it.
+          sel.unit !== null && sel.ability === null ? (peekChips?.hit(px, py) ?? null) : null,
+        );
     // Polish5 (critic4 #18): a second tap never fires an ability that would do nothing; it is
     // refused with a word, and the armed tile stays armed (its Confirm is greyed, "No effect").
     if (r.kind === 'dispatch' && r.action.type === 'ability' && wouldDoNothing(r.action)) {

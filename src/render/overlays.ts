@@ -1156,6 +1156,22 @@ export class Overlays {
           below: true,
         });
       }
+      // truth15 (ITB critic: "Frost froze Wren without warning"): a hero the weather will freeze
+      // wears the snowflake chip the Drowned wear, "❄ freezes", like any blow the turn brings.
+      for (const c of this.diff.chilled()) {
+        out.push({
+          kind: 'threat',
+          stopped: 'frozen',
+          text: 'freezes',
+          n: 0,
+          x: c.x,
+          y: c.y,
+          lift: 0,
+          ox: 0.46,
+          oz: 0.46,
+          below: true,
+        });
+      }
     }
   }
 

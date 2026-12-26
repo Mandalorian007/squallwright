@@ -427,9 +427,11 @@ export class BoardBadges {
       el.append(s);
       el.setAttribute(
         'aria-label',
-        b.stopped === 'frozen'
-          ? 'Attack stopped: frozen before it strikes'
-          : 'Attack stopped: its Drowned is gone before it strikes',
+        b.text === 'freezes'
+          ? 'The weather freezes this hero at the end of the turn'
+          : b.stopped === 'frozen'
+            ? 'Attack stopped: frozen before it strikes'
+            : 'Attack stopped: its Drowned is gone before it strikes',
       );
       return;
     }

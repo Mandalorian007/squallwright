@@ -24,6 +24,7 @@ import {
   type HudPart,
   liveAbilityWords,
   liveRange,
+  noActAfter,
   whyNothing,
 } from './hud';
 import { battleOf } from './testing';
@@ -518,6 +519,69 @@ describe('HUD', () => {
     // Said once: the kill is on the ability's panel, not on the readout line.
     expect(line).not.toMatch(/kills/i);
     expect(q('.sw-abtn[data-pending]')?.textContent ?? '').toMatch(/kills /i);
+  });
+
+  it('an action preview while End turn is armed reads as the action, not the forecast (truth15)', () => {
+    const rules = createRules(loadContent());
+    const fc = rules.forecastTurn(state);
+    hud.setForecast(fc);
+    const end = q<HTMLButtonElement>('button.sw-end__btn');
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click(); // armed: one more tap would end the turn
+    hud.showPreview(fc);
+    const act = rules.legalActions(state).find((a) => a.type === 'ability');
+    if (act?.type !== 'ability') throw new Error('no ability in this situation');
+    // The Hint (or a tap on the board) arms an action while End turn is still armed.
+    hud.setSelection({ unit: act.unit, ability: act.ability });
+    const p = rules.previewAction(state, act);
+    hud.showPreview(p);
+    const line = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ');
+    // Before truth15 this read "If you end turn now: houses safe" from the action's own events.
+    expect(line).not.toMatch(/^If you end turn now/);
+    expect(line).toMatch(/^After this \w+, if you end turn:/);
+    const after = rules.forecastTurn(p.state).summary.housesHit;
+    if (after > 0) expect(line).not.toMatch(/houses safe/);
+    // End turn let go: the next tap on it arms again instead of ending the turn.
+    intents.length = 0;
+    end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+    end?.click();
+    expect(intents.map((i) => i.kind)).not.toContain('endTurn');
+  });
+
+  it('a move that leaves the hero no target says so before it is made (truth15)', () => {
+    const rules = createRules(loadContent());
+    let stuck = 0;
+    let free = 0;
+    for (const sit of SITUATIONS) {
+      const g: GameState = { version: 1, run: null, battle: battleOf(sit) };
+      if (g.battle?.phase !== 'player') continue;
+      for (const m of rules.legalActions(g)) {
+        if (m.type !== 'move') continue;
+        const p = rules.previewAction(g, m);
+        const acts = rules
+          .legalActions(p.state)
+          .some((a) => a.type === 'ability' && a.unit === m.unit);
+        const line = noActAfter(p, m.unit);
+        if (acts) {
+          expect(line).toBeNull();
+          free++;
+        } else {
+          expect(line).toMatch(/^[A-Z]\w+ can’t act from there$/);
+          stuck++;
+          if (stuck === 1) {
+            // And the readout carries it, on the move's own line.
+            state = g;
+            make();
+            hud.setForecast(rules.forecastTurn(g));
+            hud.setSelection({ unit: m.unit, ability: null });
+            hud.showPreview(p);
+            expect(q('.sw-read')?.textContent ?? '').toContain('can’t act from there');
+          }
+        }
+      }
+    }
+    expect(free).toBeGreaterThan(0);
+    expect(stuck).toBeGreaterThan(0);
   });
 
   it('while a preview is armed, the stale line under End turn steps aside (qa 15)', () => {
