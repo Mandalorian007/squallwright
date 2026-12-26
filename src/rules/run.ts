@@ -2,7 +2,7 @@
 
 import { newBattle } from './battle';
 import { createRng, shuffle } from './rng';
-import { cloneGame, illegal } from './state';
+import { cloneGame, illegal, WRIGHT_IDS } from './state';
 import type {
   Action,
   BattleState,
@@ -116,7 +116,20 @@ function startRunBattle(c: Content, run: RunState): BattleState {
     upgrades: run.upgrades.slice(),
     deck: map.deck ?? region.deck,
     enemyPool: map.enemyPool ?? region.enemyPool,
+    ...(run.party ? { roster: run.party.slice() } : {}),
   });
+}
+
+/**
+ * roster16 (R-14.1a): the next hero joins a short party (the tutorial run: Wren, then Osric,
+ * then Hesper). The full party stays listed for the rest of the region, so the story knows who
+ * joined when; leaving the region drops the field (absent means all three).
+ */
+export function growParty(run: RunState): void {
+  if (!Array.isArray(run.party)) return;
+  const have = run.party;
+  const next = WRIGHT_IDS.find((id) => !have.includes(id));
+  run.party = WRIGHT_IDS.filter((id) => id === next || have.includes(id));
 }
 
 /** Hearts a won battle heals (R-14.2, D-032). */
@@ -177,6 +190,8 @@ function toChooseRegion(g: GameState): void {
   run.region = null;
   run.battleIndex = 0;
   g.battle = null;
+  // roster16: a region done means the party is whole, whatever a migrated save says.
+  delete run.party;
 }
 
 /** Apply a run action (chooseRegion, startBattle, continue, pickUpgrade, mendGlass, skipUpgrade). */
@@ -204,6 +219,7 @@ export function applyRunAction(
       if (!region) throw illegal(action, 'no region');
       if (run.battleIndex < region.battles) {
         run.battleIndex++;
+        growParty(run);
         g.battle = startRunBattle(c, run);
       } else if (canSpendCore(c, run)) {
         run.stage = 'upgrade';

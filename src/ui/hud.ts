@@ -1932,6 +1932,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     for (const id of WRIGHT_IDS) {
       const c = cards.get(id) as WrightCard;
+      // roster16: a hero who hasn't joined yet (the tutorial's first battles) has no card at all.
+      const joined = !b.roster || b.roster.includes(id);
+      // (Inline display: the card's own CSS sets display, which would beat a `hidden` attribute.)
+      if (c.el.hidden === joined) {
+        c.el.hidden = !joined;
+        c.el.style.display = joined ? '' : 'none';
+      }
       const u = b.units.find((x) => x.id === id) ?? null;
       const hp = u?.hp ?? 0;
       for (let i = 0; i < 3; i++) flag(c.pips[i] as HTMLElement, 'on', i < hp);

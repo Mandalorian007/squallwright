@@ -36,7 +36,10 @@ describe("a run's first battle, from its start (D-030a)", () => {
     let s = deployed(start);
     for (let i = 0; i < 20 && s.battle?.phase === 'player'; i++)
       s = rules.applyAction(s, { type: 'endTurn' }).state;
-    expect(s.battle?.phase).toBe('lost');
+    // roster16: Wren's two beetles can't empty a full glass, so idling ends the battle (won by
+    // holding on); "Try this battle again" still rebuilds the start, party and all.
+    expect(s.battle?.phase).not.toBe('player');
+    expect(start.run?.party).toEqual(['wren']);
     const again = battleOneStart(rules, s);
     expect(again).toEqual(start);
     expect(again?.run?.glass).toBe(again?.run?.glassMax);
