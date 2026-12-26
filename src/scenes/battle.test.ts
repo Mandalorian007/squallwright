@@ -317,7 +317,7 @@ describe('battle-model: the command flow (input2)', () => {
     const osric: Selection = { unit: 'osric', ability: null, armed: null };
     expect(flowHint(s, legal, osric, 'mouse', name)).toBe('Click a lit tile to move Osric.');
     expect(flowHint(s, legal, { ...wren, ability: 'bolt' }, 'touch', name)).toBe(
-      'Bolt zaps in a line. Tap a lit tile.',
+      "Wren's Bolt: in a straight line. Tap a lit tile.",
     );
     const armed = legal.find((a) => a.type === 'move' && a.unit === 'wren')!;
     expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(

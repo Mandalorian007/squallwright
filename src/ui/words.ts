@@ -140,7 +140,7 @@ export function coldNote(def: string): string | null {
  * reason (reachWhy: "not in a line", "out of range (4)", "too close (2 to 3)", "the beetle in the
  * way takes the lance first", "no Drowned there", "nothing to hurl there", "blocked"); `what`
  * names the tapped thing ("the beetle", "the Engine", "Osric"), or null for a bare tile. The rule
- * comes first, in the ability's own words: "Out of line: Rime goes in straight lines."
+ * comes first, in the ability's own words: "Rime only goes straight."
  */
 export function refusalLine(
   ability: string,
@@ -150,7 +150,7 @@ export function refusalLine(
 ): string {
   const reach = range.min === range.max ? `${range.max}` : `${range.min}-${range.max}`;
   const tiles = `${reach} ${range.max === 1 ? 'tile' : 'tiles'}`;
-  if (why === 'not in a line') return `Out of line: ${ability} goes in straight lines.`;
+  if (why === 'not in a line') return `${ability} only goes straight.`;
   if (why.startsWith('out of range')) return `Too far: ${ability} reaches ${tiles}.`;
   if (why.startsWith('too close')) return `Too close: ${ability} reaches ${tiles}.`;
   if (why === 'no Drowned there') return `Nothing to hit there: ${ability} needs a Drowned.`;
@@ -730,7 +730,7 @@ function frostWords(b: BattleState, ev: readonly GameEvent[]): string {
 const TAG_WORDS: Readonly<Record<UiTagId, { label: string; tip: string }>> = {
   conducts: {
     label: 'Carries lightning',
-    tip: 'In water, your Bolt runs through it. Zap the water to reach it.',
+    tip: "In water, Wren's Bolt runs through it. Zap the water to reach it.",
   },
   chain: {
     label: 'Chain',
@@ -929,7 +929,7 @@ export function nearMiss(b: Pick<BattleState, 'kind' | 'turn' | 'turnLimit' | 'u
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
   if (reason === 'wrightsDown')
-    return `Your last hero went down on turn ${b.turn}. Tip: red arrows show who gets hit.`;
+    return `Your last hero went down on turn ${b.turn}. Tip: red marks show who gets hit.`;
   if (lastHits <= 0) return `The hearts ran out on turn ${b.turn}. Tip: End turn warns you first.`;
   // One hit on a house is one heart (D-032, refine2 #4): the same count as the top bar and the
   // "Hearts lost" stat beside it, so the numbers always add up.

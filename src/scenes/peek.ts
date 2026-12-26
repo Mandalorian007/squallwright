@@ -21,10 +21,20 @@ export interface PeekTarget {
   dmg: number;
   /** Drowned it freezes and leaves alive. */
   frozen: number;
+  /**
+   * guide17 (casual 031/032: a "Kills" chip on a throw that slammed into a house): houses this
+   * hit strikes itself. The chip says so; a chip never reads as pure good when it costs a heart.
+   */
+  houses?: number;
 }
 
-/** The chip's words: "Kills 2", "Kills", "−3", "Freezes". */
-export function peekLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen'>): string {
+/** The chip's words: "Kills 2", "Kills", "−3", "Freezes"; "Kills, hits house" (guide17). */
+export function peekLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen' | 'houses'>): string {
+  const base = baseLabel(t);
+  return (t.houses ?? 0) > 0 ? `${base}, hits house` : base;
+}
+
+function baseLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen'>): string {
   if (t.kills > 1) return `Kills ${t.kills}`;
   if (t.kills === 1) return t.dmg > 0 ? `Kills +${t.dmg}` : 'Kills';
   if (t.dmg > 0) return `\u2212${t.dmg}`;
@@ -54,7 +64,8 @@ function tally(
   let frozen = 0;
   for (const id of iced) if (!dead.has(id)) frozen++;
   const foes = [...new Set([...dead, ...hurt.keys(), ...iced])].sort().join(',');
-  return { kills: dead.size, dmg, frozen, foes };
+  const houses = events.reduce((n, e) => n + (e.type === 'houseHit' ? 1 : 0), 0);
+  return { kills: dead.size, dmg, frozen, houses, foes };
 }
 
 /**
@@ -95,6 +106,7 @@ export function peekTargets(
       kills: t.kills,
       dmg: t.dmg,
       frozen: t.frozen,
+      houses: t.houses,
     };
     if (on(a.x, a.y)) {
       held.push(out);
@@ -105,7 +117,8 @@ export function peekTargets(
   for (const t of loose) {
     if (heldFoes.has(t.foes) || looseFoes.has(t.foes)) continue;
     looseFoes.add(t.foes);
-    held.push({ x: t.x, y: t.y, ability: t.ability, kills: t.kills, dmg: t.dmg, frozen: t.frozen });
+    const { foes: _f, ...chip } = t;
+    held.push(chip);
   }
   return held;
 }

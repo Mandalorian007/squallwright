@@ -1,0 +1,242 @@
+// guide17 (casual panel 16, problem #1: "the guide text sometimes tells you to do the wrong
+// thing"): the contract. Across seeded battles on the tutorial maps and a boss map, every
+// tutorial cue that lights a hero, and every command line that names one, points at a hero with
+// at least one legal action whose preview is good: no house hit by our own action, and a Drowned
+// hurt (or pushed, frozen, killed, a rise blocked) or a house saved from the coming turn.
+
+import { describe, expect, it } from 'vitest';
+import { loadContent, setupForMap } from '../content';
+import { chooseBotAction } from '../game/controller/bot';
+import { createTutorial } from '../game/tutorial';
+import { CUES, type Moment, type TutorialUi } from '../game/tutorial/cues';
+import { createRules, GLASS_MAX } from '../rules';
+import { createRng } from '../rules/rng';
+import type { GameState, UnitId } from '../rules/types';
+import { wordCount } from '../ui/hint';
+import { WRIGHT_NAME } from '../ui/words';
+import { flowHint, type Selection, touchesFoe } from './battle-model';
+import { canHelp, goodLines, helpsFromHere, ownHouseHits } from './guide-truth';
+
+const content = loadContent();
+const rules = createRules(content);
+const NAME = WRIGHT_NAME as Record<string, string>;
+const nameOf = (id: UnitId) => NAME[id] ?? id;
+const NO_SEL: Selection = { unit: null, ability: null, armed: null };
+
+const battle = (map: string, seed: string): GameState =>
+  rules.autoDeploy({
+    version: 1,
+    run: null,
+    battle: rules.newBattle(setupForMap(content, map, { seed, glassMax: GLASS_MAX })),
+  });
+
+/** Player-turn states from a bot game: the moments a cue or a line could show. */
+function* moments(map: string, seed: string, turns = 4): Generator<GameState> {
+  let s = battle(map, seed);
+  const rng = createRng(`${map}/${seed}`);
+  for (let n = 0; n < 60 && s.battle && s.battle.turn <= turns; n++) {
+    if (s.battle.phase !== 'player') break;
+    yield s;
+    const a = chooseBotAction(rules, s, rng);
+    if (!a) break;
+    s = rules.applyAction(s, a).state;
+  }
+}
+
+const wrights = (s: GameState) =>
+  (s.battle?.units ?? []).filter((u) => u.side === 'wright' && u.hp > 0);
+
+const MAPS = ['millrace', 'sluice', 'reedbeds', 'mill-dam'] as const;
+const SEEDS = ['g1', 'g2', 'g3'] as const;
+
+describe('guide truth: the good-action test itself', () => {
+  it('a good line hits no house and touches a Drowned or saves a house', () => {
+    let lines = 0;
+    for (const map of MAPS)
+      for (const s of moments(map, 'gt', 3)) {
+        for (const w of wrights(s)) {
+          for (const g of goodLines(rules, s, w.id, 3)) {
+            const from = g.move ? rules.previewAction(s, g.move).state : s;
+            const p = rules.previewAction(from, g.act);
+            expect(ownHouseHits(p.events), map).toBe(0);
+            const before = rules.forecastTurn(from).summary.housesHit;
+            const after = rules.forecastTurn(p.state).summary.housesHit;
+            expect(touchesFoe(from, p.events) || after < before, map).toBe(true);
+            lines++;
+          }
+        }
+      }
+    expect(lines).toBeGreaterThan(20);
+  });
+});
+
+describe('guide truth: tutorial cues point at a hero who can help', () => {
+  it('pick and aim cues fire only for a hero with a good move (casual 032, 063/064)', () => {
+    let fired = 0;
+    let held = 0;
+    for (const map of MAPS)
+      for (const seed of SEEDS)
+        for (const s of moments(map, seed)) {
+          const b = s.battle!;
+          const helps = (u: UnitId) => canHelp(rules, s, u);
+          const helpsHere = (u: UnitId) => helpsFromHere(rules, s, u);
+          const sels: (UnitId | null)[] = [null, ...wrights(s).map((u) => u.id)];
+          for (const unit of sels) {
+            const ui: TutorialUi = {
+              selection: { unit, ability: null },
+              preview: null,
+              helps,
+              helpsHere,
+            };
+            for (const lesson of [1, 2, 3] as const) {
+              const m: Moment = { state: s, battle: b, events: [], ui, lesson };
+              const bare: Moment = { ...m, ui: { selection: ui.selection, preview: null } };
+              for (const cue of CUES) {
+                if (cue.lesson !== lesson || cue.kind !== 'state') continue;
+                if (!['select', 'throwPick', 'throwAim', 'lancePick', 'lanceAim'].includes(cue.id))
+                  continue;
+                const on = cue.when(m);
+                // Without the test the same cue would have fired: the gate is what held it.
+                if (!on && cue.when(bare)) held++;
+                if (!on) continue;
+                const hero = cue.highlight?.(m)?.unit ?? unit;
+                expect(hero, `${map}/${seed} ${cue.id}`).not.toBeNull();
+                if (cue.id === 'throwAim' || cue.id === 'lanceAim') {
+                  expect(helpsHere(hero!), `${map}/${seed} t${b.turn} ${cue.id}`).toBe(true);
+                } else {
+                  expect(helps(hero!), `${map}/${seed} t${b.turn} ${cue.id}`).toBe(true);
+                }
+                fired++;
+              }
+            }
+          }
+        }
+    expect(fired).toBeGreaterThan(0);
+    // The gate does real work: some moments would have pointed at a hero with nothing good.
+    expect(held).toBeGreaterThan(0);
+  });
+});
+
+describe('guide truth: the command line names only heroes who can help', () => {
+  it('every named hero has a good move; every line is 10 words or fewer', () => {
+    let named = 0;
+    for (const map of MAPS)
+      for (const seed of SEEDS)
+        for (const s of moments(map, seed)) {
+          const L = rules.legalActions(s);
+          const truth = {
+            helps: (u: UnitId) => canHelp(rules, s, u),
+            helpsHere: (u: UnitId) => helpsFromHere(rules, s, u),
+          };
+          const foes = s.battle!.units.some((u) => u.side === 'drowned' && u.hp > 0);
+          const sels: Selection[] = [
+            NO_SEL,
+            ...wrights(s).map((u) => ({ unit: u.id, ability: null, armed: null })),
+          ];
+          for (const sel of sels) {
+            const line = flowHint(s, L, sel, 'touch', (a) => a, nameOf, undefined, truth) ?? '';
+            expect(wordCount(line), line).toBeLessThanOrEqual(10);
+            if (!foes) continue;
+            // "Tap Osric: still free to act." / "Tap Wren next." / "…, or tap Hesper."
+            for (const w of wrights(s)) {
+              if (sel.unit === w.id) continue;
+              const name = nameOf(w.id);
+              if (new RegExp(`\\b[Tt]ap (\\w+, )?(\\w+ and )?${name}\\b`).test(line)) {
+                expect(truth.helps(w.id), `${map}/${seed} t${s.battle!.turn}: ${line}`).toBe(true);
+                named++;
+              }
+            }
+          }
+        }
+    expect(named).toBeGreaterThan(0);
+  });
+
+  it('a boss on the calm turn: the line says it waits, never "They rise next turn" (casual 084)', () => {
+    let s = battle('mill-dam', 'calm-boss');
+    expect(s.battle!.calm).toBe(true);
+    const line = flowHint(s, rules.legalActions(s), NO_SEL, 'touch', (a) => a, nameOf) ?? '';
+    expect(line).not.toMatch(/rise next turn/);
+    expect(line).toMatch(/^The boss waits this turn/);
+    expect(wordCount(line)).toBeLessThanOrEqual(10);
+    // Every hero set and the boss untouched: still never "They rise".
+    for (const w of wrights(s)) {
+      const mv = rules.legalActions(s).find((a) => a.type === 'move' && a.unit === w.id);
+      if (mv) s = rules.applyAction(s, mv).state;
+    }
+    const later = flowHint(s, rules.legalActions(s), NO_SEL, 'touch', (a) => a, nameOf) ?? '';
+    expect(later).not.toMatch(/rise next turn/);
+  });
+
+  it('"All set" gives way to the price when the turn would hurt a hero', () => {
+    let s = battle('sluice', 'calm-hurt');
+    for (const w of wrights(s)) {
+      const mv = rules.legalActions(s).find((a) => a.type === 'move' && a.unit === w.id);
+      if (mv) s = rules.applyAction(s, mv).state;
+    }
+    const L = rules.legalActions(s);
+    const hurt = [{ unit: wrights(s)[0]!.id, damage: 1 }];
+    const line = flowHint(s, L, NO_SEL, 'touch', (a) => a, nameOf, undefined, { hurt }) ?? '';
+    expect(line).toBe(`${nameOf(hurt[0]!.unit)} takes 1 if you tap Ready.`);
+    expect(flowHint(s, L, NO_SEL, 'touch', (a) => a, nameOf)).toBe('All set. Tap Ready.');
+  });
+
+  it('moved to a tile with nothing to hit: the line says so (casual 090)', () => {
+    let found = 0;
+    for (const map of MAPS)
+      for (const s of moments(map, 'mv', 3)) {
+        if (s.battle!.calm) continue;
+        if (!s.battle!.units.some((u) => u.side === 'drowned' && u.hp > 0)) continue;
+        for (const m of rules.legalActions(s)) {
+          if (m.type !== 'move' || found > 6) continue;
+          const after = rules.previewAction(s, m).state;
+          if (helpsFromHere(rules, after, m.unit)) continue;
+          const truth = {
+            helps: (u: UnitId) => canHelp(rules, after, u),
+            helpsHere: (u: UnitId) => helpsFromHere(rules, after, u),
+          };
+          // After a move the scene auto-picks the ability: the line must still say "no target".
+          const own = rules
+            .legalActions(after)
+            .find((a) => a.type === 'ability' && a.unit === m.unit);
+          const picks: Selection[] = [{ unit: m.unit, ability: null, armed: null }];
+          if (own?.type === 'ability')
+            picks.push({ unit: m.unit, ability: own.ability, armed: null });
+          for (const sel of picks) {
+            const line =
+              flowHint(
+                after,
+                rules.legalActions(after),
+                sel,
+                'touch',
+                (a) => a,
+                nameOf,
+                undefined,
+                truth,
+              ) ?? '';
+            expect(line, map).toMatch(new RegExp(`^${nameOf(m.unit)} has no target there\\. Undo`));
+            expect(wordCount(line)).toBeLessThanOrEqual(10);
+          }
+          found++;
+        }
+      }
+    expect(found).toBeGreaterThan(0);
+  });
+});
+
+describe('guide truth: a pick cue goes when its hero has nothing good left', () => {
+  it('"Tap Osric" drops (unseen) when Osric can no longer help, and comes back when he can', () => {
+    const done = ['intents', 'select', 'move', 'ability', 'endTurn'];
+    const t = createTutorial(undefined, { progress: { version: 1, seen: done, finished: true } });
+    let s = battle('reedbeds', 'gt-hold');
+    s = rules.applyAction(s, { type: 'endTurn' }).state;
+    const sel = { unit: null, ability: null };
+    let can = true;
+    const ui = (): TutorialUi => ({ selection: sel, preview: null, helps: () => can });
+    expect(t.step(s, [], ui())?.id).toBe('throwPick');
+    can = false;
+    expect(t.step(s, [], ui())).toBeNull();
+    expect(t.progress().seen).not.toContain('throwPick');
+    can = true;
+    expect(t.step(s, [], ui())?.id).toBe('throwPick');
+  });
+});

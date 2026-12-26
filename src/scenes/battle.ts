@@ -94,7 +94,7 @@ import {
   WRIGHT_NAME,
 } from '../ui';
 import { type Barks, createBarks } from '../ui/barks';
-import { bindHintButton, DOOM_UNDO, describeHint, doomWords } from '../ui/hint';
+import { bindHintButton, DOOM_UNDO, describeHint, doomWords, wordCount } from '../ui/hint';
 import { createIntros, type Intros } from '../ui/intro-card';
 import { outcomeChips } from '../ui/outcome';
 import { createPeekChips, type PeekChips } from '../ui/peek-chips';
@@ -130,6 +130,7 @@ import { EventQueue } from './event-queue';
 import { eventMismatches } from './event-shadow';
 import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
+import { helpCache, helpsFromHere } from './guide-truth';
 import { type PeekTarget, peekLabel, peekTargets, peekTiles } from './peek';
 
 export interface BattleOptions {
@@ -682,16 +683,54 @@ export function createBattleScene(
    */
   function peekHint(line: string | null): string | null {
     if (!line || sel.unit === null || sel.ability !== null || sel.armed) return line;
-    const peek = peekNow();
-    if (peek.length === 0) return line;
-    const names = new Set(peek.map((t) => abilityName(t.ability)));
-    const what = names.size === 1 ? [...names][0]! : 'Act';
-    const one = peek.length === 1 ? 'the marked Drowned' : 'a marked Drowned';
+    const all = peekNow();
+    if (all.length === 0) return line;
     const tap = lastDevice === 'mouse' && !COARSE ? 'click' : 'tap';
+    const names = new Set(all.map((t) => abilityName(t.ability)));
+    const what = names.size === 1 ? [...names][0]! : 'Act';
+    // guide17 (casual 032: "tap the marked Drowned" onto a throw that slammed into a house): the
+    // line never sends the player to a chip that costs a heart. Only house-hits marked: say so.
+    const peek = all.filter((t) => (t.houses ?? 0) === 0);
+    if (peek.length === 0) {
+      return / a lit tile to move /.test(line)
+        ? `Move: ${tap} a lit tile. ${what} here hits a house.`
+        : line;
+    }
+    // guide17 (casual 017: "tap the marked Drowned" over a chip on a water tile): name what the
+    // chip stands on. One chip: its own words ("“Kills”"); every chip on a Drowned: "a marked
+    // Drowned"; else "a marked tile".
+    const b = state().battle;
+    const onFoe = (t: PeekTarget) =>
+      !!b?.units.some((u) => {
+        if (u.side !== 'drowned' || u.hp <= 0) return false;
+        const n = u.size ?? 1;
+        return t.x >= u.x && t.x < u.x + n && t.y >= u.y && t.y < u.y + n;
+      });
+    const one =
+      peek.length === 1
+        ? `“${peekLabel(peek[0]!)}”`
+        : peek.every(onFoe)
+          ? 'a marked Drowned'
+          : 'a marked tile';
     // flow15 (≤10 words): "Move: tap a lit tile. Bolt: tap a marked Drowned."
     if (/ a lit tile to move /.test(line))
       return `Move: ${tap} a lit tile. ${what}: ${tap} ${one}.`;
     return line.replace(/a lit target(, then Confirm)?\.$/, `${one}$1.`);
+  }
+
+  /** guide17: can this hero do some good this turn (cached per state, scenes/guide-truth)? */
+  const canHelpNow = helpCache(rules);
+
+  /** guide17: heroes the end-turn forecast hurts, with the damage, for the "All set" line. */
+  function hurtWrights(events: readonly GameEvent[]): { unit: string; damage: number }[] {
+    const b = state().battle;
+    const out = new Map<string, number>();
+    for (const e of events) {
+      if (e.type !== 'damage' || e.amount <= 0) continue;
+      if (b?.units.find((u) => u.id === e.unit)?.side !== 'wright') continue;
+      out.set(e.unit, (out.get(e.unit) ?? 0) + e.amount);
+    }
+    return [...out].map(([unit, damage]) => ({ unit, damage }));
   }
 
   function peekNow(): PeekTarget[] {
@@ -712,9 +751,13 @@ export function createBattleScene(
     const events = settledEvents;
     settledEvents = [];
     if (queue.busy) return;
-    const next = tutorial.step(state(), events, {
+    const s = state();
+    const next = tutorial.step(s, events, {
       selection: { unit: sel.unit, ability: sel.ability },
       preview,
+      // guide17: a cue names a hero only when that hero has a move that helps.
+      helps: (u) => canHelpNow(s, u),
+      helpsHere: (u) => helpsFromHere(rules, s, u),
     });
     showCue(next);
   }
@@ -757,7 +800,17 @@ export function createBattleScene(
         ? free.length > 0
           ? `${doom} Tap Hint or Undo.`
           : `${doom} ${DOOM_UNDO}`
-        : peekHint(flowHint(s, L, sel, device, abilityName, wrightName, rangeOf));
+        : peekHint(
+            flowHint(s, L, sel, device, abilityName, wrightName, rangeOf, {
+              helps: (u) => canHelpNow(s, u),
+              helpsHere: (u) => helpsFromHere(rules, s, u),
+              // guide17 (calm16 note): never "All set. Tap Ready." over a hero the turn hurts.
+              hurt:
+                sel.unit === null && s.battle?.phase === 'player' && !ended
+                  ? hurtWrights(controller.forecast().events)
+                  : [],
+            }),
+          );
     // Why the last tap did nothing, until the next thing happens.
     const note = missNote;
     missNote = null;
@@ -1245,6 +1298,16 @@ export function createBattleScene(
       case 'inspect':
         inspect(pick);
         audio.cue('tap');
+        // guide17 (casual 100/108: Wren beside the Dredger, diagonally, and the tap did nothing
+        // with no word why): a picked hero tapping a Drowned it can't hit says why, in plain words.
+        if (sel.unit !== null && sel.ability === null && !sel.armed && pick?.kind === 'unit') {
+          const why = unreachableWhy(pick.unit);
+          if (why) {
+            missNote = why;
+            showHelp();
+            ui.nudgeHelp();
+          }
+        }
         break;
       case 'none':
         inspect(null);
@@ -1260,6 +1323,21 @@ export function createBattleScene(
     const b = state().battle;
     if (!b) return false;
     return outcomeChips(b, controller.preview(a).events, 1)[0]?.kind === 'none';
+  }
+
+  /**
+   * guide17: why the picked hero can't hit this Drowned with any ability it holds now ("Wren's
+   * Bolt only goes straight."), or null when it can, or it has acted.
+   */
+  function unreachableWhy(target: string): string | null {
+    const s = state();
+    const u = unitById(s, target);
+    if (u?.side !== 'drowned' || sel.unit === null) return null;
+    const L = legal();
+    const abilities = abilitiesOf(L, sel.unit);
+    if (abilities.length === 0) return null;
+    const ability = abilities[0]!;
+    return reachNote(ability, target, null);
   }
 
   function reachNote(
@@ -1299,9 +1377,13 @@ export function createBattleScene(
       : near
         ? ' Try a glowing tile.'
         : ' Tap a lit tile, or Cancel.';
-    // critic3 #9: the rule first, in the ability's words ("Out of line: Rime goes in straight
-    // lines."), from words.refusalLine.
-    return `${refusalLine(abilityName(ability), what, why, range)}${next}`;
+    // critic3 #9: the rule first, in the ability's words ("Rime only goes straight."), from
+    // words.refusalLine.
+    // guide17: the hero's name leads ("Wren's Bolt"), the ability's second.
+    // Prompts stay at 10 words or fewer: past that, the glowing tile says the rest by itself.
+    const who = `${wrightName(sel.unit!)}'s ${abilityName(ability)}`;
+    const rule = refusalLine(who, what, why, range);
+    return wordCount(rule + next) <= 10 ? `${rule}${next}` : rule;
   }
 
   function onHover(p: { px: number; py: number } | null) {

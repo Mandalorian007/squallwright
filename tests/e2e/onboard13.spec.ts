@@ -43,7 +43,7 @@ test('first launch: one tap into battle 1, the red badges first, then Wren', asy
   await expect(help(page)).toHaveText('They rise next turn. Get ready.');
   await shot(page, 'onboard13/02a-battle1-calm');
   await pastCalm(page);
-  await expect(help(page)).toHaveText(/^Red arrows show where the Drowned bite next/);
+  await expect(help(page)).toHaveText(/^Red marks show where the Drowned hit next/);
   await shot(page, 'onboard13/02-battle1-red-badges');
   // A tap on the line: the next cue names the hero to pick.
   await page.locator('.sw-read[data-help]').click();

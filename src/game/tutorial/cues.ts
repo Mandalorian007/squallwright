@@ -83,6 +83,14 @@ export interface TutorialUi {
   selection: { unit: UnitId | null; ability: string | null };
   /** The preview on screen: an ability target's `previewAction`, or null. */
   preview: Preview | null;
+  /**
+   * guide17 (casual panel 16: "Tap Hesper to freeze" pointed at a hero with nothing to hit): can
+   * this hero do some good this turn, from here or after a move (`canHelp`, scenes/guide-truth)?
+   * A cue that names a hero waits until this holds. Absent: every hero counts (tests, dev).
+   */
+  helps?: (unit: UnitId) => boolean;
+  /** guide17: can this hero do some good from where it stands now (`helpsFromHere`)? */
+  helpsHere?: (unit: UnitId) => boolean;
 }
 
 export const NO_UI: TutorialUi = { selection: { unit: null, ability: null }, preview: null };
@@ -102,15 +110,18 @@ export interface Moment {
  * (onboard13: the line names what the board is lighting, never "a hero" or "an ability").
  */
 export const CUE_TEXT: Record<LiveCueId, string> = {
-  intents: 'Red arrows show where the Drowned bite next.',
+  // guide17 (visual panel: "red arrows" the player never saw): named by what the board shows,
+  // marks17's one red threat family (lines and tiles), so "marks", not "arrows".
+  intents: 'Red marks show where the Drowned hit next.',
   select: 'Tap Wren, your lightning hero.',
   move: 'Tap a lit tile to move {hero}; Undo reverses it.',
   ability: 'Tap a lit target, then Confirm.',
   endTurn: 'Tap End turn when done, or Hint if stuck.',
   throwPick: 'Tap Osric to throw a Drowned with Gust.',
-  throwAim: 'Gust: tap a marked Drowned to hurl, then Confirm.',
-  lancePick: 'Tap Hesper to freeze a line with Rime.',
-  lanceAim: 'Rime: tap a marked Drowned to shatter, then Confirm.',
+  // guide17: the hero's name leads, the ability's name second ("Bolt" read as a fourth hero).
+  throwAim: "Osric's Gust: tap a marked Drowned, then Confirm.",
+  lancePick: 'Tap Hesper to shatter a Drowned with Rime.',
+  lanceAim: "Hesper's Rime: tap a marked Drowned, then Confirm.",
 };
 
 /** Each wright's name and ability, for the `{hero}` / `{ability}` words. */
@@ -146,6 +157,12 @@ export interface CueDef {
   /** The player already did this without being told: mark it seen and never show it. */
   learned?(m: Moment): boolean;
   highlight?(m: Moment): CueHighlight | undefined;
+  /**
+   * guide17: while it is on screen, does it still point at a move that helps? When this stops
+   * holding (the hero it names has nothing good any more), the cue goes, unseen, and can come
+   * back on a later turn. Absent: it holds until done.
+   */
+  holds?(m: Moment, cue: TutorialCue): boolean;
 }
 
 // ---- Helpers ----
@@ -163,6 +180,10 @@ const tileKind = (b: BattleState, x: number, y: number) =>
 const switched = (m: Moment, cue: TutorialCue) =>
   m.ui.selection.unit !== (cue.highlight?.unit ?? null);
 const isPlayer = (m: Moment) => m.battle.phase === 'player';
+/** guide17: the hero can do some good this turn (always, when the scene gives no test). */
+const helps = (m: Moment, u: Unit) => m.ui.helps?.(u.id) ?? true;
+/** guide17: the hero can do some good from where it stands. */
+const helpsHere = (m: Moment, u: Unit) => m.ui.helpsHere?.(u.id) ?? true;
 const live = (u: Unit) => u.hp > 0 && !u.acted && !u.frozen;
 const wrightOf = (m: Moment, def: string): Unit | undefined =>
   wrights(m.battle).find((u) => u.def === def && u.hp > 0);
@@ -211,6 +232,14 @@ export function cardTiles(b: BattleState, card: AlmanacCard): Coord[] {
   return out;
 }
 
+/** The hero the select cue names: Wren (lesson 1 is hers) if she can help, else one who can. */
+function selectTarget(m: Moment): Unit | undefined {
+  const free = wrights(m.battle).filter((x) => !x.acted && !x.frozen && x.hp > 0);
+  const w = free.find((x) => x.def === 'wren');
+  if (w && helps(m, w)) return w;
+  return free.find((x) => helps(m, x));
+}
+
 // ---- The cues, in teaching order ----
 
 export const CUES: readonly CueDef[] = [
@@ -234,17 +263,19 @@ export const CUES: readonly CueDef[] = [
     lesson: 1,
     dismiss: 'onAction',
     kind: 'state',
-    when: (m) =>
-      isPlayer(m) &&
-      m.ui.selection.unit === null &&
-      wrights(m.battle).some((u) => !u.acted && !u.frozen),
+    // guide17: only while the hero it names can do some good this turn.
+    when: (m) => isPlayer(m) && m.ui.selection.unit === null && selectTarget(m) !== undefined,
     done: (m) => selectedWright(m) !== undefined,
     learned: (m) => selectedWright(m) !== undefined || has(m.events, 'move'),
     // Lesson 1 is Wren's: the line names her and her figure is the one outlined.
     highlight: (m) => {
-      const w = wrightOf(m, 'wren');
-      const u = w && live(w) ? w : wrights(m.battle).find((x) => !x.acted && !x.frozen);
+      const u = selectTarget(m);
       return u ? { unit: u.id } : undefined;
+    },
+    holds: (m, cue) => {
+      if (m.ui.selection.unit !== null) return true;
+      const u = unitById(m.battle, cue.highlight?.unit ?? null);
+      return !!u && live(u) && helps(m, u);
     },
   },
   {
@@ -272,7 +303,14 @@ export const CUES: readonly CueDef[] = [
     // then tap the target again. The line stays up through the preview, until the ability lands.
     when: (m) => {
       const u = selectedWright(m);
-      return isPlayer(m) && !!u && !u.acted && (u.moved || m.ui.selection.ability !== null);
+      // guide17: after a move only when the hero can still do some good from the new tile; the
+      // command line says "can't hit a Drowned there" otherwise.
+      return (
+        isPlayer(m) &&
+        !!u &&
+        !u.acted &&
+        (m.ui.selection.ability !== null || (u.moved && helpsHere(m, u)))
+      );
     },
     done: (m, cue) => has(m.events, 'cast') || switched(m, cue),
     learned: (m) => has(m.events, 'cast'),
@@ -326,13 +364,18 @@ function heroLesson(
       kind: 'state',
       when: (m) => {
         const u = wrightOf(m, def);
-        return isPlayer(m) && !!u && live(u) && m.ui.selection.unit === null;
+        // guide17 (casual 063/064): only on a turn the hero has a good move to make.
+        return isPlayer(m) && !!u && live(u) && m.ui.selection.unit === null && helps(m, u);
       },
       done: (m) => m.ui.selection.unit !== null || cast(m.events, ability),
       learned: (m) => selectedWright(m)?.def === def || cast(m.events, ability),
       highlight: (m) => {
         const u = wrightOf(m, def);
         return u ? { unit: u.id } : undefined;
+      },
+      holds: (m) => {
+        const u = wrightOf(m, def);
+        return m.ui.selection.unit !== null || (!!u && live(u) && helps(m, u));
       },
     },
     {
@@ -342,13 +385,19 @@ function heroLesson(
       kind: 'state',
       when: (m) => {
         const u = selectedWright(m);
-        return isPlayer(m) && u?.def === def && live(u);
+        // guide17 (casual 032): "tap a marked Drowned" only where a good target is marked
+        // from here; until then the command line says where to move.
+        return isPlayer(m) && u?.def === def && live(u) && helpsHere(m, u);
       },
       done: (m, cue) => cast(m.events, ability) || switched(m, cue),
       learned: (m) => cast(m.events, ability),
       highlight: (m) => {
         const u = selectedWright(m);
         return { hudPart: 'abilities', ...(u ? { unit: u.id } : {}) };
+      },
+      holds: (m) => {
+        const u = selectedWright(m);
+        return u?.def !== def || helpsHere(m, u);
       },
     },
   ];

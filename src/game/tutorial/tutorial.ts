@@ -188,6 +188,14 @@ export function createTutorial(
             ? events.length > 0 || ui.selection.unit !== null
             : (active.def.done?.(m, active.cue) ?? true);
         if (gone) active = null;
+        // guide17: a cue whose hero no longer has a move that helps goes, unseen (it comes back
+        // when it holds again), so "Tap Osric" never outlives Osric's last good throw.
+        else if (active.def.holds && !active.def.holds(m, active.cue)) {
+          const def = active.def;
+          active = null;
+          seen.delete(def.id);
+          changed();
+        }
       }
 
       // 2. Things the player already did need no telling.

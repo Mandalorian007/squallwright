@@ -156,7 +156,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     expect((await selection(page)).ability).toBe('bolt');
     await expect(ability(page, 'Bolt')).toHaveAttribute('data-aiming', '');
     await expect(ability(page, 'Bolt')).toContainText('Tap a marked tile');
-    await expect(helpLine(page)).toContainText('Bolt zaps 1-4 tiles in a line');
+    await expect(helpLine(page)).toContainText("Wren's Bolt: 1-4 tiles straight");
     await shot(page, 'input2/04-aiming');
     // Move takes her back to the lit tiles; Bolt aims again.
     await tap(page, move(page));
@@ -280,7 +280,7 @@ test.describe('the command flow, by touch (844×390)', () => {
     // A tap Bolt cannot reach keeps the aim and says why.
     await tapTile(page, 5, 5);
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: 'bolt', armed: null });
-    await expect(helpLine(page)).toContainText('Out of line: Bolt goes in straight lines');
+    await expect(helpLine(page)).toContainText("Wren's Bolt only goes straight");
     // Cancel is the way out: one step back, to the bare wright.
     await tap(page, cancel(page));
     expect(await selection(page)).toMatchObject({ unit: 'wren', ability: null });
@@ -495,7 +495,7 @@ for (const [w, h] of [
       await tap(page, card(page, 'Wren'));
       await tap(page, ability(page, 'Bolt'));
       expect((await selection(page)).ability).toBe('bolt');
-      await expect(helpLine(page)).toContainText('Bolt zaps 1-4 tiles in a line');
+      await expect(helpLine(page)).toContainText("Wren's Bolt: 1-4 tiles straight");
       await expectCommandRow(page);
       const endAt = await endTurn(page).boundingBox();
       await tapTile(page, 2, 3);
@@ -568,12 +568,12 @@ for (const [w, h] of [
         await expect(bolt.locator('.sw-abtn__tip')).toHaveText('Tap a marked tile');
       }
       await expect(card(page, 'Wren')).toHaveAttribute('aria-pressed', 'true');
-      await expect(helpLine(page)).toContainText('Bolt zaps 1-4 tiles in a line');
+      await expect(helpLine(page)).toContainText("Wren's Bolt: 1-4 tiles straight");
       await shot(page, `${shots}-2-armed`);
 
       // A tile Bolt cannot reach: still armed, and the line says why (never silence).
       await tapTile(page, 5, 5);
-      await expect(helpLine(page)).toContainText('Out of line: Bolt goes in straight lines');
+      await expect(helpLine(page)).toContainText("Wren's Bolt only goes straight");
       await expect(helpLine(page)).toHaveAttribute('data-nudge', '');
       if (upright) expect((await selection(page)).ability).toBe('bolt');
       else await expect(bolt).toHaveAttribute('data-aiming', '');

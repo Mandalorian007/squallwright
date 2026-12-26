@@ -12,6 +12,7 @@ import { SITUATIONS } from '../rules/situations/fixtures';
 import { risenOpening } from '../rules/testing';
 import type { GameEvent, GameState } from '../rules/types';
 import { firstRunBattle } from '../scenes/flow';
+import { helpsFromHere } from '../scenes/guide-truth';
 import {
   abilityStat,
   aimedShort,
@@ -562,12 +563,14 @@ describe('HUD', () => {
         const acts = rules
           .legalActions(p.state)
           .some((a) => a.type === 'ability' && a.unit === m.unit);
+        // guide17: "can act" means can do some good from there (hits a Drowned, saves a house).
+        const good = acts && helpsFromHere(rules, p.state, m.unit);
         const line = noActAfter(p, m.unit);
-        if (acts) {
+        if (good) {
           expect(line).toBeNull();
           free++;
         } else {
-          expect(line).toMatch(/^[A-Z]\w+ can’t act from there$/);
+          expect(line).toMatch(/^[A-Z]\w+ can’t (act|hit a Drowned) from there$/);
           stuck++;
           if (stuck === 1) {
             // And the readout carries it, on the move's own line.
@@ -576,7 +579,9 @@ describe('HUD', () => {
             hud.setForecast(rules.forecastTurn(g));
             hud.setSelection({ unit: m.unit, ability: null });
             hud.showPreview(p);
-            expect(q('.sw-read')?.textContent ?? '').toContain('can’t act from there');
+            expect(q('.sw-read')?.textContent ?? '').toMatch(
+              /can’t (act|hit a Drowned) from there/,
+            );
           }
         }
       }

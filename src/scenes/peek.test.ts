@@ -36,7 +36,9 @@ describe('peekTargets', () => {
       expect(a).toBeDefined();
       // Previews equal results: the mark is the rules' own preview.
       expect(touchesFoe(g, preview(a!).events)).toBe(true);
-      expect(peekLabel(t)).toMatch(/^(Kills( \d+)?|Kills \+\d|\u2212\d|Freezes|Hits)$/);
+      expect(peekLabel(t)).toMatch(
+        /^(Kills( \d+)?|Kills \+\d|\u2212\d|Freezes|Hits)(, hits house)?$/,
+      );
     }
     expect(peek.some((t) => t.x === first.x && t.y === first.y)).toBe(true);
     expect(peekTiles(peek)).toHaveLength(peek.length);
@@ -56,6 +58,8 @@ describe('peekLabel', () => {
   const base = { x: 0, y: 0, ability: 'bolt' as const, kills: 0, dmg: 0, frozen: 0 };
   it('says what happens in a word or two', () => {
     expect(peekLabel({ ...base, kills: 1 })).toBe('Kills');
+    // guide17: a hit that strikes a house says so on its chip.
+    expect(peekLabel({ ...base, kills: 1, houses: 1 })).toBe('Kills, hits house');
     expect(peekLabel({ ...base, kills: 2 })).toBe('Kills 2');
     expect(peekLabel({ ...base, dmg: 3 })).toBe('\u22123');
     expect(peekLabel({ ...base, frozen: 1 })).toBe('Freezes');

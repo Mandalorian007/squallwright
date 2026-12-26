@@ -77,7 +77,7 @@ describe('words from content', () => {
     expect(unitShort('beetle')).toBe('beetle');
     expect(unitShort('maelstrom')).toBe('the maelstrom');
     expect(drownedNote('shellback')).toMatch(/Rime's shatter/);
-    expect(weatherTip('rain')).toBe('Bolt a soggy crowd.');
+    expect(weatherTip('rain')).toBe('Wren: zap a soggy crowd.');
   });
 });
 
@@ -556,9 +556,7 @@ describe('the Engine wakes (qa 4)', () => {
 describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () => {
   const r = { min: 1, max: 4 };
   it('says the line, the reach or the ice plainly', () => {
-    expect(refusalLine('Rime', 'the Engine', 'not in a line', r)).toBe(
-      'Out of line: Rime goes in straight lines.',
-    );
+    expect(refusalLine('Rime', 'the Engine', 'not in a line', r)).toBe('Rime only goes straight.');
     expect(refusalLine('Bolt', null, 'out of range (6)', { min: 1, max: 6 })).toBe(
       'Too far: Bolt reaches 1-6 tiles.',
     );
