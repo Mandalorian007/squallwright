@@ -694,21 +694,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const turnNum = h('span', { class: 'sw-turn__num' }, turnCount, turnBoss);
   // A boss battle has no turn limit (rules: turnLimit 0), so its count is a bare number with the
   // fight's name beside it: "Turn 3 · Boss" (refine3 #10; "no rush" read as odd copy).
-  // battles13: the one goal line. "Turn 2/4 ★★☆" over "Hold the shore": the count, the stars
-  // still in reach (drawn by CSS, so the slot's text stays "Turn 2/4") and what to do now.
+  // battles13: the one goal badge, in portrait: the stars still in reach (drawn by CSS, so the
+  // slot's text stays "Turn 2/4"), over "Turn 2/4", over what to do now ("Hold the shore").
   const turnStars = [0, 1, 2].map(() => h('span', { class: 'sw-turn__star' }));
   const turnStarRow = h('span', { class: 'sw-turn__stars', 'aria-hidden': 'true' }, ...turnStars);
   const turnAim = h('span', { class: 'sw-turn__aim' });
   const turnText = h(
     'span',
     { class: 'sw-turn__text' },
-    h(
-      'span',
-      { class: 'sw-turn__head' },
-      h('span', { class: 'sw-turn__word' }, 'Turn '),
-      turnNum,
-      turnStarRow,
-    ),
+    turnStarRow,
+    h('span', { class: 'sw-turn__head' }, h('span', { class: 'sw-turn__word' }, 'Turn '), turnNum),
     turnAim,
   );
   const pauseBtn = h(

@@ -40,22 +40,26 @@ option after a loss.
 
 ## The one goal line (HUD)
 
-The top bar's turn slot is now the only goal and turn element:
-**"Turn 2/4 ★★☆"** on the first line and **"Hold the shore"** under it in soft body type.
+The top bar's turn slot is now the only goal and turn element. In portrait it is a small
+three-line badge: **★★☆** over **"Turn 2/4"** over **"Hold the shore"**, in soft body type.
 
 - The aim reads "Hold the shore" while a wave is still coming, then "Clear the shore" once the
-  last wave has surfaced. A boss fight keeps "Turn 3 · Boss" with no aim line.
+  last wave has surfaced. A boss fight keeps its slot exactly as before ("Turn" over
+  "14 · Boss"), with no stars row and no aim line (the boss-turn fit test).
 - The stars show the most stars still possible. A missed goal dims a star (gold, or a faint
   outline). The stars are drawn by CSS, so the slot's text stays "Turn 2/4".
 - The tooltip spells out both goals: "Hold the shore: hold out until turn 4 ends. Stars for a
   win, no house hit and win by turn 3."
-- In portrait the weather chip hides its icon (as it already did in boss fights) to make room.
-  Its two lines still fit; a long band word gets an ellipsis, and tapping the chip opens the
-  full sheet. Landscape keeps only the count.
+- To make room, the weather chip hides its icon in portrait (as it already did in boss fights),
+  and both of its lines still fit at 390 px with nothing clipped. Below 380 px the chip also
+  drops its band line ("On puddles"); the sheet a tap opens still has it.
+- Landscape and desktop keep the old "Turn" over "2/4" with no stars or aim, because the
+  landscape box is too narrow. Adding them there is left to a later HUD pass.
 
 Screens (390×844, git-ignored): `docs/design/screens/local/battles13/`:
-`battle-390x844-turn1-spawn-goal.png` (turn 1, a spawn marker, the goal line with 3 stars),
+`battle-390x844-turn1-spawn-goal.png` (turn 1, a spawn marker, the goal badge with 3 stars),
 `battle-390x844-turn2-stars.png` (a house hit dims one star, two markers),
+`battle-360x780-turn1.png` (the narrow phone),
 `battle-390x844-lost-lone.png` (turn 3/4 "Clear the shore" behind a loss panel; a lone dev
 battle, so no retry buttons).
 
