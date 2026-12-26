@@ -19,13 +19,13 @@ const HALF_PI = Math.PI / 2;
  * Each wright stands on a flat disc in her identity colour, the same colour as the band on her
  * HUD card (PALETTE.wren / osric / hesper, D-023), so at phone size the board and the cards
  * agree on who is who (units4; critic3 tapped Osric for Wren). Matte and unlit: a material,
- * never a light. An outline-coloured rim holds it off the moss.
+ * never a light. units14: no outline-coloured rim any more; the ink line every unit wears (x-ray
+ * `heroEdge`) holds it off the ground, and the old rim doubled it into a dark ring.
  */
 export const BASE_R = 0.33;
 function identityBase(b: ModelBuilder, root: number, hex: string): void {
   b.cyl(root, hex, { at: [0, 0.008, 0], size: [BASE_R * 2, 0.016, BASE_R * 2] }, 0.5, 0.5, 20);
   b.ring(root, C.whitewash, { at: [0, 0.02, 0] }, BASE_R * 0.78, 0.016, 24);
-  b.ring(root, C.outline, { at: [0, 0.01, 0] }, BASE_R, 0.018, 24);
 }
 
 // ── Wren ─────────────────────────────────────────────────────────────────────────────────────

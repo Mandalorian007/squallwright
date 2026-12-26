@@ -4,7 +4,10 @@ import { buildKinds, MODEL_KINDS } from './kinds';
 import {
   BOSSLINE_PX,
   buildXrayGeometry,
+  HERO_EDGE_PX,
+  KEYLINE_HEX,
   keylineTone,
+  linePx,
   XRAY_MAX_JOINTS,
   XRAY_VERTEX_FLOATS,
   XRAY_WGSL,
@@ -66,13 +69,13 @@ describe('x-ray geometry', () => {
 });
 
 describe('x-ray look', () => {
-  it('rims a wright in its own colour and every Drowned in bone', () => {
+  it('rims a wright in its own colour and every Drowned in the enemy lilac (units14)', () => {
     const tones = new Set(['wren', 'osric', 'hesper'].map((k) => xrayTone(k as 'wren').join()));
     expect(tones.size).toBe(3);
-    const bone = lin4(UNIT_HEX.bone).slice(0, 3).join();
+    const lilac = lin4(KEYLINE_HEX).slice(0, 3).join();
     for (const kind of MODEL_KINDS) {
       if (kind === 'wren' || kind === 'osric' || kind === 'hesper') continue;
-      expect(xrayTone(kind).join()).toBe(bone);
+      expect(xrayTone(kind).join()).toBe(lilac);
     }
   });
 
@@ -80,6 +83,32 @@ describe('x-ray look', () => {
     expect(keylineTone('boss').join()).toBe(lin4(UNIT_HEX.boss).slice(0, 3).join());
     expect(keylineTone('boss').join()).not.toBe(keylineTone().join());
     expect(BOSSLINE_PX).toBeGreaterThanOrEqual(3);
+  });
+
+  it('shows each side colour outside the shared ink line (units14)', () => {
+    expect(linePx('keyline')).toBeGreaterThan(HERO_EDGE_PX);
+    expect(linePx('boss')).toBeGreaterThan(linePx('keyline'));
+    expect(linePx('hero')).toBeGreaterThan(HERO_EDGE_PX);
+  });
+
+  it('keeps the enemy rim off the danger, move and hero hues (units14, render README)', () => {
+    const hue = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+      const mx = Math.max(r!, g!, b!);
+      const d = mx - Math.min(r!, g!, b!);
+      const h = mx === r ? ((g! - b!) / d) % 6 : mx === g ? (b! - r!) / d + 2 : (r! - g!) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    const far = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b)) > 40;
+    const rim = hue(KEYLINE_HEX);
+    for (const other of [
+      '#e0442a',
+      '#4fe0f0',
+      UNIT_HEX.idWren,
+      UNIT_HEX.idOsric,
+      UNIT_HEX.idHesper,
+    ])
+      expect(far(rim, hue(other))).toBe(true);
   });
 
   it('never glows: no stage writes anything but zero to the emissive target', () => {

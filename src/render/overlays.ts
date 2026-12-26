@@ -34,11 +34,7 @@ import {
 } from './intents';
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
-import { UNIT_FADE_ALPHA } from './occlusion';
 import type { BoardBadge } from './overlays-dom';
-import { solidShare } from './units/fade';
-import { BOSS_KINDS } from './units/kinds';
-import { KEYLINE_HEX } from './units/xray';
 
 /**
  * Albedo kept by a self-lit mark: almost none, so a lamp beside it can't light it past white (a
@@ -220,13 +216,6 @@ const C = {
   frostSign: matte(HEX.rime, 0.75, 0.66),
   drops: lin(HEX.whitewash, 0.5),
 };
-/**
- * board8 (critic: the Drowned were dark brown on dark green, only the eyes popped): a dark base
- * plate under each standing Drowned, ringed in its keyline's cool tone, so its footprint reads
- * at 20-45 px the way a wright's ready ring does. Matte; a boss keeps its violet ring instead.
- */
-const PLATE = lin(HEX.outline, 0.55);
-const PLATE_RING = matte(KEYLINE_HEX, 0.5, 0.5);
 /** board8: the band's marks on a tile a unit stands on: kept, but well under the unit. */
 const BAND_OCCUPIED = 0.3;
 
@@ -257,12 +246,6 @@ const AIM_HERO: Record<string, readonly [Rgba, Rgba, Rgba]> = {
  * strength, so the tile still reads as lit, and the unit on top reads first.
  */
 export const UNDER_UNIT = 0.3;
-/**
- * hero10: a wright's base plate, a dark disc a little wider than her model's own round base, so
- * her feet stand on dark whatever the tile's tint (her colour is on her model's halo).
- */
-const HERO_PLATE = lin(HEX.outline, 0.7);
-const HERO_PLATE_W = 0.96;
 const READY_DEFAULT: Rgba = matte(HEX.bone, 1, 0.9);
 
 /** Screen-right in world xz under the camera's yaw (the camera looks along (-1, -, -1)). */
@@ -625,7 +608,8 @@ export class Overlays {
     this.intents(d, time, pulse);
     this.readyRings(d, time);
     this.selection(d, time);
-    this.plates(d);
+    // units14: no dark plates under the units any more; each unit carries its own soft ground
+    // shadow and an ink line (render/units), so the board shows no dark discs.
     this.preview(d, time);
     this.hintMarks(d, time);
     const h = this.hoverTile;
@@ -1172,44 +1156,6 @@ export class Overlays {
           below: true,
         });
       }
-    }
-  }
-
-  /**
-   * board8: a dark plate and a cool ring under each standing Drowned (not a boss). hero10: a
-   * wright gets a wider dark plate (`HERO_PLATE`). Drawn after the tile fills, so
-   * no threat or target wash tints a plate and the unit on it keeps its footing.
-   */
-  private plates(d: Drawer): void {
-    const units = this.model.units;
-    const a = this.a;
-    for (let i = 0; i < units.length; i++) {
-      const u = units[i]!;
-      if (u.gone || u.size > 1) continue;
-      const wright = u.side === 'wright';
-      if (!wright && u.side !== 'drowned') continue;
-      if ((BOSS_KINDS as readonly string[]).includes(u.def)) continue;
-      if (u.lift < -0.1 || u.alpha < 0.05) continue;
-      const x = Math.round(u.x);
-      const y = Math.round(u.y);
-      const t = this.model.tile(x, y);
-      if (!t || (wright && t.kind === 'chasm')) continue;
-      const k = u.alpha;
-      const wx = this.space.wx(u.x);
-      const wz = this.space.wz(u.y);
-      const top = this.markTop(x, y) + ABOVE + 0.007;
-      if (wright) {
-        // input12 (critic11 P1): a ghosted wright is see-through, so her dark plate went with her
-        // body or it read through her as a black disc (units/fade.ts).
-        const kp = k * solidShare(this.fadeOf?.(u.id) ?? 1, UNIT_FADE_ALPHA);
-        if (kp < 0.02) continue;
-        const w = HERO_PLATE_W;
-        d.mesh(a.ball, a.mark, wx, top, wz, w, 0.012, w, 0, HERO_PLATE, kp, 0, false);
-        continue;
-      }
-      // A rim disc with the dark plate over it: one batch, no ring (rings are picks).
-      d.mesh(a.ball, a.mark, wx, top, wz, 0.84, 0.012, 0.84, 0, PLATE_RING, k, 0, false);
-      d.mesh(a.ball, a.mark, wx, top + 0.003, wz, 0.74, 0.012, 0.74, 0, PLATE, k, 0, false);
     }
   }
 
