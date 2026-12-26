@@ -46,6 +46,12 @@ import { KEYLINE_HEX } from './units/xray';
  * the moon's). The colour comes from self-light instead, divided by this to match (board4b).
  */
 const SELF_K = 0.025;
+/**
+ * board13: the move range's hue, a clear cyan. One meaning per colour (research "calm diagram"):
+ * red/orange = the Drowned's hits only, cyan = your move, the hero's own colour = your ability's
+ * aim, gold = houses/objectives. See src/render/README.md.
+ */
+export const MOVE_HEX = '#4fe0f0';
 /** Frame9: the done check's offset toward the camera from a wright's feet (world units, x and z). */
 const DONE_NEAR = 0.3;
 /**
@@ -111,11 +117,13 @@ const C = {
    * and a whole bone frame on a dark slate keyline, inset so each tile reads on its own; all
    * self-lit far under bloom (board4c: the slate fill alone vanished on a phone).
    */
-  reach: matte(HEX.bone, 0.9, 0.34),
-  reachFill: matte(HEX.bone, 0.22, 0.3),
+  // board13 (one meaning per colour): cyan is "your move"; bone/tan read as the wind tiles' tan
+  // on the Gale Cliffs (audit #6). A thin frame and a faint wash, never a flood.
+  reach: matte(MOVE_HEX, 0.85, 0.4),
+  reachFill: matte(MOVE_HEX, 0.12, 0.34),
   reachKey: lin(HEX.outline, 0.8),
   /** A reach tile not advised (polish1: a deploy tile that stacks two wrights): a faint frame. */
-  reachDim: matte(HEX.bone, 0.3, 0.16),
+  reachDim: matte(MOVE_HEX, 0.3, 0.2),
   /** Ability range: charge corner brackets, the player's lightning, quiet until aimed. */
   aim: matte(CHARGE_HUE, 0.85, 0.3),
   aimFill: matte(CHARGE_HUE, 0.1, 0.3),
@@ -193,7 +201,7 @@ const C = {
    */
   rainWash: matte('#3f8fd8', 0.34, 0.58),
   rainRim: matte('#bfe6ff', 0.5, 0.68),
-  galeWash: matte(HEX.gale, 0.13, 0.42),
+  galeWash: matte(HEX.gale, 0.08, 0.4),
   /**
    * intro9 (critic8 P2: frost "looks like a flat white road"): rime at 0.13 over grass went a
    * dull grey-tan. A deeper, more saturated ice cyan reads as frozen on grass and on water.
@@ -203,7 +211,8 @@ const C = {
   frostRim: matte('#d8f6ff', 0.55, 0.7),
   /** The signs over the wash: ripples, wind streaks and arrows, flakes. One alpha, matte. */
   rainSign: matte('#bfe9f7', 0.9, 0.72),
-  galeSign: matte(HEX.gale, 0.75, 0.62),
+  // board13: a wind stripe is weather, not an action: quieter than every target or threat.
+  galeSign: matte(HEX.gale, 0.55, 0.5),
   frostSign: matte(HEX.rime, 0.75, 0.66),
   drops: lin(HEX.whitewash, 0.5),
 };
@@ -252,8 +261,6 @@ const HERO_PLATE = lin(HEX.outline, 0.7);
 const HERO_PLATE_W = 0.96;
 const READY_DEFAULT: Rgba = matte(HEX.bone, 1, 0.9);
 
-/** Badge glyphs run ×2..×6 (assets.badges). */
-const BADGE_MAX = 6;
 /** Screen-right in world xz under the camera's yaw (the camera looks along (-1, -, -1)). */
 const RIGHT_X = Math.SQRT1_2;
 const RIGHT_Z = -Math.SQRT1_2;
@@ -270,6 +277,8 @@ const ABOVE = 0.012;
  * the chip's top on the corner, so the whole chip read as the next tile's).
  */
 const CHIP_AT = 0.2;
+/** board13: the most outcome chips a preview shows at once (urgent first). */
+const MAX_CHIPS = 3;
 
 /** fall9: a unit a preview pushes: from (ax, ay) to (bx, by); `dies` there. */
 export interface PushLanding {
@@ -372,6 +381,8 @@ export interface HintMarks {
 
 /** How dim the lit tiles a hint does not point at draw. */
 const HINT_DIM = 0.3;
+/** board13: an aimed ability's empty lines (rime1), a whisper. */
+const LANE_DIM = 0.6;
 /** How dim the other targets draw while one is armed (polish5). */
 const ARMED_DIM = 0.4;
 
@@ -717,8 +728,12 @@ export class Overlays {
       for (let i = 0; i < tiles.length; i++) {
         const p = tiles[i]!;
         if (!this.model.tile(p.x, p.y)) continue;
-        this.flat(d, 'quad', p.x, p.y, cf, 0, 0.94, 0.001);
+        // board13 (audit #3/#4): the cue no longer floods and brackets every tile of an aimed
+        // line (a second bright cross over the aim). A target with a unit on it gets the pulsing
+        // brackets; an empty target is left to the aim's own hairline; other cued tiles keep
+        // their pulsing hairline, with no fill.
         if (this.isTarget(p.x, p.y)) {
+          if (!this.standing(p.x, p.y)) continue;
           this.flat(d, 'brackets', p.x, p.y, cc, 0, 1.06 + 0.05 * pulse, 0.008);
         } else this.flat(d, 'thinFrame', p.x, p.y, cc, 0, 0.9 + 0.04 * pulse, 0.008);
       }
@@ -770,8 +785,10 @@ export class Overlays {
     const kind = card.kind;
     const wash = kind === 'frost' ? C.frostWash : kind === 'rain' ? C.rainWash : C.galeWash;
     const sign = kind === 'frost' ? C.frostSign : kind === 'rain' ? C.rainSign : C.galeSign;
-    const moving = this.motion > 0;
-    const fall = moving ? (time * 0.9) % 1 : 0.5;
+    // board13 (research "one thing pulses at a time"): the band's sign holds still; the arrow
+    // already says which way, and weather must stay in the quiet ground band.
+    void time;
+    const fall = 0.5;
     // Gust: the push in world xz, its turn for a flat mark, and the across axis.
     const dir = kind === 'gust' ? card.dir : undefined;
     const dx = dir ? DIR_X[dir] : 0;
@@ -860,9 +877,9 @@ export class Overlays {
           if (!occupied) this.flat(d, 'flake', x, y, sign, 0, 0.62, 0.008, YAW);
         } else if (dir) {
           // Two soft streaks either side of the tile's middle and an arrow down it, sliding with
-          // the wind and fading in and out, out of step from tile to tile.
+          // the wind (board13: held still, centred).
           for (let s = 0; s < 3; s++) {
-            const ph = moving ? (time * (s === 1 ? 0.8 : 1.15) + i * 0.29 + s * 0.41) % 1 : 0.5;
+            const ph = 0.5;
             const along = ph * 0.56 - 0.28;
             const fade = Math.sin(ph * Math.PI);
             const off = (s - 1) * 0.25;
@@ -900,6 +917,7 @@ export class Overlays {
   //    an attack (critic2 C5; the tutorial calls attacks "orange rings" and spawns "orange
   //    ground marks"). The shape carries it under red-green loss too (a11y R1).
   private spawns(d: Drawer, time: number): void {
+    void time;
     const s = this.model.spawns;
     const a = this.a;
     for (let i = 0; i < s.length; i++) {
@@ -911,8 +929,9 @@ export class Overlays {
       const wz = this.space.wz(m.y);
       const top = this.topAt(m.x, m.y);
       for (let k = 0; k < 3; k++) {
-        // Each chevron climbs 0.36 and fades out at the top; three out of phase.
-        const ph = this.motion > 0 ? (time * 0.55 + k / 3) % 1 : k / 3;
+        // board13 (research "one thing pulses at a time"): a still stack of three chevrons,
+        // rising in size order; the one thing that moves on the board is the selection.
+        const ph = k / 3;
         const y = top + 0.14 + ph * 0.36;
         const fade = Math.min(1, ph * 4) * (1 - ph * 0.75);
         const sc = 0.9 - ph * 0.25;
@@ -951,7 +970,9 @@ export class Overlays {
   }
 
   // ── Intents: signal fills on each target tile, an arrow or arc from the attacker ──────────
-  private intents(d: Drawer, time: number, pulse: number): void {
+  private intents(d: Drawer, time: number, _pulse: number): void {
+    // board13: threats hold still (one pulse at a time: the selection owns it).
+    const pulse = 1;
     const units = this.model.units;
     const n = this.model.w * this.model.h;
     if (this.hits.length !== n) {
@@ -1004,7 +1025,8 @@ export class Overlays {
       d.dim = 1;
     }
     this.houseTargets(d, pulse);
-    this.badges(d);
+    // board13 (audit #12: one number per tile): the 3D "×N" badge repeated what the DOM threat
+    // badge already sums, so it is no longer drawn.
     this.collectBadges();
   }
 
@@ -1027,21 +1049,16 @@ export class Overlays {
               y,
               n: 0,
               lift: 1.0,
+              house: true,
               stopped: st === 1 ? 'frozen' : 'gone',
             });
           }
           continue;
         }
         if (m.tile(x, y)?.kind === 'house') {
-          out.push({ kind: 'threat', x, y, n, lift: 1.0 });
-          continue;
-        }
-        // The Hint's end tile keeps its ghost in sight (polish5): the diamond goes small, to
-        // the tile's right corner.
-        const hm = this.hint?.move;
-        if (hm && hm.x === x && hm.y === y && !m.unitAt(x, y)) {
-          if (n > 0)
-            out.push({ kind: 'threat', x, y, n, lift: 0.05, ox: 0.4, oz: -0.4, mini: true });
+          // board13 (audit #12): a house hit wears a house badge, its number the hearts it
+          // costs, never a damage diamond that reads like a unit's.
+          out.push({ kind: 'threat', x, y, n, lift: 1.0, house: true });
           continue;
         }
         // On a unit, the diamond steps off to the tile's right corner (critic-casual #3: a
@@ -1062,12 +1079,10 @@ export class Overlays {
             ox: k + (v.size - 1) / 2,
             oz: -k + (v.size - 1) / 2,
           });
-        } else if (n > 0) {
-          // Polish5 (critic4 #4, Into the Breach): an empty tile's hit is read from its hatch; a
-          // small diamond carries the number. A bare "!" on an empty tile says nothing the hatch
-          // does not (twelve of them ringed the Maelstrom and hid it), so it is left out.
-          out.push({ kind: 'threat', x, y, n, lift: 0.05, mini: true });
         }
+        // board13 (audit #2/#12, Into the Breach): an empty tile's hit is read from its hatch
+        // and the attacker's arrow alone; numbers go only where something takes the damage (a
+        // beetle beside four empty tiles drew a cluster of five diamonds).
       }
     }
     // Polish5 (critic4 #16): a wright done for the turn wears a small check (her model stays,
@@ -1180,9 +1195,10 @@ export class Overlays {
   private readyRings(d: Drawer, time: number): void {
     const r = this.ready;
     if (!r || r.length === 0) return;
-    const moving = this.motion > 0;
-    const breathe = moving ? 0.5 + 0.5 * Math.sin(time * 3) : 0.7;
-    const ph = moving ? (time / 1.5) % 1 : 0;
+    // board13 (research: only the single most urgent thing pulses): the ready frames hold
+    // still; the picked hero's ripple or the aimed target is the one thing that moves.
+    void time;
+    const breathe = 0.7;
     for (const id of r) {
       // hud8: the picked wright wears the bone selection ring alone; her hero ring under it made
       // the two read as one mark.
@@ -1204,10 +1220,6 @@ export class Overlays {
       this.flat(d, 'frame', x, y, C.reachKey, 0, 1.02, 0.005);
       this.flat(d, 'frame', x, y, c, 0, 0.97, 0.006);
       this.flat(d, 'frame', x, y, c, 0, 0.93, 0.0065);
-      if (moving) {
-        c[3] = 0.9 * (1 - ph);
-        this.flat(d, 'ring', x, y, c, 0, 0.96 + ph * 0.45, 0.012);
-      }
     }
   }
 
@@ -1222,76 +1234,6 @@ export class Overlays {
     if (this.stamp[i] === this.intentNo && this.hits[i]! > 0) return;
     this.stamp[i] = this.intentNo;
     this.hits[i] = Math.min(255, this.hits[i]! + 1);
-  }
-
-  /**
-   * "×N" where N Drowned hits land on one tile with a unit or none (critic2 C7; a house's diamond
-   * counts its own hits, integrate9): one ring can hide
-   * two hits. While an action is previewed, N is what lands after it (the hit diff). The badge
-   * stands beside the house's target or over the unit, turned to the camera, with a dark edge.
-   */
-  private badges(d: Drawer): void {
-    const m = this.model;
-    const a = this.a;
-    for (let y = 0; y < m.h; y++) {
-      for (let x = 0; x < m.w; x++) {
-        const i = y * m.w + x;
-        const base = this.hits[i]!;
-        if (base === 0) continue;
-        const n = Math.min(BADGE_MAX, base - this.diff.averted(x, y) + this.diff.added(x, y));
-        if (n < 2) continue;
-        const t = m.tile(x, y);
-        // integrate9: a house's diamond already counts its hits (one heart each, live ones
-        // only), so a ×N beside it is a second, sometimes different, number: none on a house.
-        if (!t || t.kind === 'house') continue;
-        const v = m.unitAt(x, y);
-        let wx = this.space.wx(x);
-        let wz = this.space.wz(y);
-        let wy: number;
-        let side = 0.34;
-        if (v) {
-          wx += (v.size - 1) / 2;
-          wz += (v.size - 1) / 2;
-          wy = topOf(t.kind) + (v.side === 'wright' ? 1.05 : 0.7) * (v.size === 2 ? 1.5 : 1);
-          side = 0.3 * v.size + 0.08;
-        } else {
-          wy = topOf(t.kind) + 0.38;
-        }
-        wx += RIGHT_X * side;
-        wz += RIGHT_Z * side;
-        const g = n - 2;
-        d.mesh(
-          a.badgeEdges[g]!,
-          a.mark,
-          wx - 0.02,
-          wy,
-          wz - 0.02,
-          1.15,
-          1.15,
-          1.15,
-          YAW,
-          C.edge,
-          1,
-          0,
-          false,
-        );
-        d.mesh(
-          a.badges[g]!,
-          a.mark,
-          wx,
-          wy,
-          wz,
-          1.15,
-          1.15,
-          1.15,
-          YAW,
-          C.signal,
-          1,
-          GLOW.signal,
-          false,
-        );
-      }
-    }
   }
 
   /** A frost tile (the Choir): rime, not signal. Cold, dashed like every Drowned telegraph. */
@@ -1616,7 +1558,9 @@ export class Overlays {
     const dist = Math.hypot(x1 - x0, z1 - z0);
     // Low enough that the fall onto the target stays readable past a house's roof.
     const hgt = 0.6 + dist * 0.15;
-    const shift = Math.floor(time * 8) % PERIOD;
+    // board13: the dashes hold still (one pulse at a time).
+    void time;
+    const shift = 0;
     for (let i = 0; i <= N; i++) {
       if ((i + PERIOD - shift) % PERIOD >= DASH) continue;
       const t = i / N;
@@ -1681,11 +1625,9 @@ export class Overlays {
       for (let i = 0; i < s.peek.length; i++) {
         const p = s.peek[i]!;
         this.hintDim(d, p.x, p.y);
-        const dim = d.dim;
-        d.dim = dim * UNDER_UNIT;
-        this.flat(d, 'quad', p.x, p.y, peekHero[0], 0, 0.92);
-        d.dim = dim;
-        this.flat(d, 'brackets', p.x, p.y, peekHero[1], 0, 0.86, 0.004);
+        // board13: no wash or corner brackets (they read as chevron confetti), a thin frame;
+        // the ring at the unit's feet says "she can hit this one".
+        this.flat(d, 'thinFrame', p.x, p.y, peekHero[1], 0, 0.9, 0.004);
       }
       d.dim = 1;
       this.targetRings(d, s.peek, peekHero[1]);
@@ -1696,9 +1638,11 @@ export class Overlays {
     const lane = s.lane;
     if (lane) {
       if (this.hint && this.hint.unit === s.unit) d.dim = HINT_DIM;
+      // board13 (audit #3/#4): no brackets on every lane tile; a faint hairline is enough.
+      d.dim *= LANE_DIM;
       for (let i = 0; i < lane.length; i++) {
         const p = lane[i]!;
-        this.flat(d, 'brackets', p.x, p.y, hero ? hero[2] : C.aimLane, 0, 0.74, 0.002);
+        this.flat(d, 'thinFrame', p.x, p.y, hero ? hero[2] : C.aimLane, 0, 0.86, 0.002);
       }
       d.dim = 1;
     }
@@ -1712,13 +1656,17 @@ export class Overlays {
       const under = this.standing(p.x, p.y);
       const dim = d.dim;
       if (hero) {
-        // Refine2: a solid wash and corner brackets in the hero's colour, readable at a glance.
-        if (under) d.dim = dim * UNDER_UNIT;
-        this.flat(d, 'quad', p.x, p.y, hero[0], 0, 0.92);
-        d.dim = dim;
+        // board13 (audit #3, research "only the marked targets bright"): a valid tile with
+        // nothing on it is a quiet hairline in the hero's colour; a tile with a
+        // unit on it (what the ability is for) gets the full frame, and its unit a ring.
+        if (!under) {
+          // No wash: a matte hero fill reads bright even at a tenth of its alpha (its colour
+          // is pre-divided by the flat light), and a line of them was the "bright cross".
+          this.flat(d, 'thinFrame', p.x, p.y, hero[1], 0, 0.88, 0.003);
+          continue;
+        }
         this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.92, 0.002);
         this.flat(d, 'frame', p.x, p.y, hero[1], 0, 0.84, 0.003);
-        this.flat(d, 'brackets', p.x, p.y, hero[1], 0, 0.86, 0.004);
         continue;
       }
       if (under) d.dim = dim * UNDER_UNIT;
@@ -1769,7 +1717,9 @@ export class Overlays {
       d.mesh(a.ring, a.mark, wx, y + 0.011, wz, sz * 1.03, 1, sz * 1.03, 0, C.selRing, 1, 0, false);
       // hud8: a bone ripple every second, so "this one is picked" moves where nothing else does
       // in bone (held still under reduced motion: the double ring alone says it).
-      if (this.motion > 0) {
+      // board13 (one pulse at a time): only while choosing where to go; once an ability is
+      // aimed the hovered/armed target is the thing that moves.
+      if (this.motion > 0 && !aiming) {
         const ph = (time / 1.1) % 1;
         const c = this.selC;
         for (let j = 0; j < 3; j++) c[j] = C.selRing[j]!;
@@ -2077,6 +2027,9 @@ export class Overlays {
         pin: true,
       });
     }
+    // board13 (audit #2, research "cap simultaneous chips"): at most MAX_CHIPS outcome chips;
+    // the most urgent come first (a hero down, a skip, a fall), house chips after.
+    if (out.length > MAX_CHIPS) out.length = MAX_CHIPS;
     this.outcomes = out;
   }
 

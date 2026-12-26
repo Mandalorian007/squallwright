@@ -119,9 +119,12 @@ export function plateTag(
 ): { name: string | null; loss: 'kill' | `-${number}` | null } {
   if (threatened) return { name: null, loss: null };
   const loss = kill ? 'kill' : lose > 0 ? (`-${lose}` as const) : null;
-  const name =
-    !loss && picked && side === 'wright' ? id.charAt(0).toUpperCase() + id.slice(1) : null;
-  return { name, loss };
+  // board13 (audit #14: a floating "OSRIC" tag over one hero): the hero bar and the selection
+  // ring already say who is picked, so a plate never carries a name; its one tag is the loss.
+  void side;
+  void id;
+  void picked;
+  return { name: null, loss };
 }
 
 const STYLE_ID = 'sw-health-styles';

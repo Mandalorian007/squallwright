@@ -55,13 +55,28 @@ export const WATER_LAYER = 4;
  * Tints (linear). The scene is lit by a warm key and a cool fill (index.ts) and graded with
  * ACES, so tints sit a little under their palette hex to land near it on screen.
  */
+/** board13: the neutral the grass is calmed toward (a slate green, no strong hue). */
+const GROUND_CALM = '#5c7468';
+/** Mix two hex colours in sRGB, as a hex (for a mix of a mix at module load). */
+function mixHex(a: string, b: string, t: number): string {
+  const p = (h: string, i: number) => Number.parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  let o = '#';
+  for (let i = 0; i < 3; i++) {
+    const v = Math.round(p(a, i) + (p(b, i) - p(a, i)) * t);
+    o += v.toString(16).padStart(2, '0');
+  }
+  return o;
+}
 /** The look's tint drive per material (game/look.ts). */
 const K = LOOK.tint;
 const T = {
   side: lin(PALETTE.earth, 1, K.side),
-  dry: lin(PALETTE.grass, 1, K.dry),
-  dryAlt: lin(PALETTE.grassAlt, 1, K.dryAlt),
-  wet: mixLin(PALETTE.grass, PALETTE.water, 0.45, K.wet),
+  // board13 (research "three value bands": quiet, mid-dark, flat ground): the grass is pulled
+  // toward a calm grey-green and a little down, and the checker's two tones sit close (it was
+  // the board's loudest pattern in grey), so units, telegraphs and targets read over it.
+  dry: mixLin(PALETTE.grass, GROUND_CALM, 0.42, K.dry * 0.9),
+  dryAlt: mixLin(PALETTE.grassAlt, GROUND_CALM, 0.42, K.dry * 0.86),
+  wet: mixLin(mixHex(PALETTE.grass, GROUND_CALM, 0.42), PALETTE.water, 0.45, K.wet * 0.92),
   water: lin(PALETTE.water, 1, K.water),
   ice: lin(PALETTE.ice, 1, 0.7),
   rock: lin(PALETTE.stone, 1, K.rock),

@@ -45,6 +45,8 @@ export interface PeekChips {
  * the Drowned) it read as describing whichever unit stood nearer.
  */
 const FRONT = 0.2;
+/** board13: the most chips shown at once. */
+export const MAX_CHIPS = 2;
 
 export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
   if (!doc.getElementById(STYLE_ID)) {
@@ -71,7 +73,17 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
     return c;
   };
   return {
-    set(hero, chips) {
+    set(hero, all) {
+      // board13 (audit #2, research "cap the chips"): at most MAX_CHIPS at once, kills first;
+      // the hero-coloured rings on the board already mark every Drowned she can hit.
+      const chips =
+        all.length <= MAX_CHIPS
+          ? all
+          : [...all]
+              .sort(
+                (a, b) => Number(b.label.startsWith('Kill')) - Number(a.label.startsWith('Kill')),
+              )
+              .slice(0, MAX_CHIPS);
       live = chips;
       const color = hero ? (WRIGHT_COLOR as Record<string, string>)[hero] : undefined;
       for (let i = 0; i < Math.max(pool.length, chips.length); i++) {
