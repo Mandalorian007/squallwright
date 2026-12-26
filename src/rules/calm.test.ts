@@ -1,4 +1,4 @@
-// calm16 (R-10.1a): the calm opening. A battle opens with the map's Drowned as spawn marks; turn 1
+// calm16 (R-10.1b): the calm opening. A battle opens with the map's Drowned as spawn marks; turn 1
 // is a free set-up turn; the marks rise at its end; from turn 2 the Drowned telegraph and attack.
 
 import { describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ const REGULAR = ['sluice', 'sea-wall', 'needles', 'reedbeds', 'black-ice', 'mill
 const BOSSES = ['mill-dam', 'blowhole', 'still-pool', 'the-eye'];
 const NO_SEL: Selection = { unit: null, ability: null, armed: null };
 
-describe('the calm opening (R-10.1a)', () => {
+describe('the calm opening (R-10.1b)', () => {
   it('opens with no Drowned on the board: one opening mark per map Drowned, on its tile', () => {
     for (const map of REGULAR) {
       const s = start(map);

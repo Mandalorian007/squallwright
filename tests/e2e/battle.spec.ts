@@ -475,7 +475,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     // D-032: no deploy. onboard13 (audit #15): the battle opens on the red-badge line, read before
     // the first action, with no intro card over it.
     expect((await state(page)).battle?.phase).toBe('player');
-    // calm16 (R-10.1a): turn 1 is the calm set-up turn: one short line, no tutorial cue yet.
+    // calm16 (R-10.1b): turn 1 is the calm set-up turn: one short line, no tutorial cue yet.
     await expect(help(page)).toHaveText('They rise next turn. Get ready.');
     await pastCalm(page);
     await expect(help(page)).toHaveText(/^Red arrows show where the Drowned bite next/);

@@ -344,8 +344,8 @@ describe('maps', () => {
       c.m('millrace').units[0] = { def: 'beetle', x: 7, y: 6 };
     }, /stands on \(7,6\), which is "c"/);
     expectIssue((c) => {
-      c.m('millrace').units[1] = { def: 'beetle', x: 1, y: 0 };
-    }, /units\[1\]: overlaps units\[0\] at \(1,0\)/);
+      c.m('millrace').units[1] = { def: 'beetle', x: 0, y: 2 };
+    }, /units\[1\]: overlaps units\[0\] at \(0,2\)/);
     expectIssue((c) => {
       c.m('millrace').units[0] = { def: 'beetle', x: 2, y: 5 };
     }, /stands on deploy tile \(2,5\)/);
@@ -368,8 +368,8 @@ describe('maps', () => {
       c.m('millrace').turnLimit = 6;
     }, /millrace\.json\.turnLimit: must be one of 4, 5/);
     expectIssue((c) => {
-      c.m('millrace').spawnSchedule = [1, 1, 1];
-    }, /spawnSchedule: needs 4 entries/);
+      c.m('millrace').spawnSchedule = [1, 1, 1, 1];
+    }, /spawnSchedule: needs 3 entries/);
     expectIssue((c) => {
       c.m('millrace').units.push({ def: 'maelstrom', x: 0, y: 5 });
     }, /a regular battle has no bosses/);

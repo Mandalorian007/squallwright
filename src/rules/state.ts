@@ -80,6 +80,7 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
     ...(s.easy ? { easy: true } : {}),
     ...(s.starTurn !== undefined ? { starTurn: s.starTurn } : {}),
     ...(s.dive ? { dive: { ...s.dive } } : {}),
+    ...(s.roster ? { roster: s.roster.slice() } : {}),
     enemyPool: s.enemyPool,
     turn: s.turn,
     turnLimit: s.turnLimit,
@@ -120,7 +121,7 @@ export function cloneBattle(s: BattleState): BattleState {
 }
 
 /**
- * calm16 (R-10.1a): the calm flag goes last, after `turnStart`, as on a live state (`beginTurn`
+ * calm16 (R-10.1b): the calm flag goes last, after `turnStart`, as on a live state (`beginTurn`
  * sets it on a state that already has `turnStart`), so a state and its undo or rewind copy
  * serialise to the same JSON.
  */
@@ -147,6 +148,7 @@ export function cloneGame(g: GameState): GameState {
           upgrades: g.run.upgrades.slice(),
           pages: g.run.pages.slice(),
           totals: { ...g.run.totals },
+          ...(g.run.party ? { party: g.run.party.slice() } : {}),
         }
       : null,
     battle: g.battle ? cloneBattle(g.battle) : null,
@@ -324,7 +326,7 @@ export function wavesLeft(
 ): number {
   if (s.kind !== 'battle' || s.turnLimit <= 0) return 0;
   let n = s.spawns.length > 0 ? 1 : 0;
-  // In the deploy phase turn 1's marks are not placed yet; the opening marks (R-10.1a) already
+  // In the deploy phase turn 1's marks are not placed yet; the opening marks (R-10.1b) already
   // on the board rise with them, as one wave.
   const from = s.phase === 'deploy' && n === 0 ? s.turn : s.turn + 1;
   for (let t = Math.max(1, from); t < s.turnLimit; t++) {
@@ -334,7 +336,7 @@ export function wavesLeft(
 }
 
 /**
- * calm16 (R-10.1a): is this the calm opening turn's player phase? No Drowned telegraph on it, so
+ * calm16 (R-10.1b): is this the calm opening turn's player phase? No Drowned telegraph on it, so
  * the screen shows only the rings and their "they rise next turn" line.
  */
 export const isCalmTurn = (s: Pick<BattleState, 'phase'> & Partial<Pick<BattleState, 'calm'>>) =>

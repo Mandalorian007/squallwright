@@ -32,18 +32,14 @@ describe('the first-timer run (D-030a)', () => {
 
 describe("a run's first battle, from its start (D-030a)", () => {
   it('is the same state the battle opened in, whatever happened since', () => {
-    // calm16: with the calm opening (R-10.1a) a squad that only ends turns may also outlast the
-    // battle, so take the first seed where it loses.
-    const lose = (seed: string) => {
-      const start = tutorialRunBattle(rules, seed);
-      let s = deployed(start);
-      for (let i = 0; i < 20 && s.battle?.phase === 'player'; i++)
-        s = rules.applyAction(s, { type: 'endTurn' }).state;
-      return { start, s };
-    };
-    const { start, s } =
-      seeds.map(lose).find((r) => r.s.battle?.phase === 'lost') ?? lose('onboard-x');
-    expect(s.battle?.phase).toBe('lost');
+    const start = tutorialRunBattle(rules, 'onboard-x');
+    let s = deployed(start);
+    for (let i = 0; i < 20 && s.battle?.phase === 'player'; i++)
+      s = rules.applyAction(s, { type: 'endTurn' }).state;
+    // roster16: Wren's two beetles can't empty a full glass, so idling ends the battle (won by
+    // holding on); "Try this battle again" still rebuilds the start, party and all.
+    expect(s.battle?.phase).not.toBe('player');
+    expect(start.run?.party).toEqual(['wren']);
     const again = battleOneStart(rules, s);
     expect(again).toEqual(start);
     expect(again?.run?.glass).toBe(again?.run?.glassMax);

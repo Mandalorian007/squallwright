@@ -1050,7 +1050,7 @@ export class Overlays {
         if (!mk.hidden) key += (mk.x * 97 + mk.y + 1) * (k + 1);
       }
       if (key !== 0 && this.spawnNamed === 0) this.spawnNamed = key;
-      // calm16: the battle now opens on its whole set of marks (R-10.1a), up to six. Two named
+      // calm16: the battle now opens on its whole set of marks (R-10.1b), up to six. Two named
       // marks say it; more stacked their words into one another, so a mark next to a named one
       // keeps only its ripple.
       let named = 0;

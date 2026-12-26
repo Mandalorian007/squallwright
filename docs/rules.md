@@ -126,15 +126,15 @@ rows or columns, and the first three never stack on screen (`starts.test.ts`, `s
 with two telegraphed waves, on turns 1 and 2 (`spawnSchedule` `[1, 2, 0]`, or `[1, 1, 0]` on the
 four gentlest maps); the final turn places none. The Millrace tutorial has no waves (`[0, 0, 0]`).
 Boss maps are unchanged. This replaces R-0.14's `[1, 1, 1, 0]` schedule and R-12.3's turn 5.
-**Amended by calm16 (R-10.1a):** turn 1 is the calm opening, so regular battles last **5 turns**
+**Amended by calm16 (R-10.1b):** turn 1 is the calm opening, so regular battles last **5 turns**
 (`turnLimit = 5`) and every schedule leads with a 0 (`[0, 1, 2, 0]`, or `[0, 1, 1, 0]`): the same
-two waves on turns 2 and 3 and the same four fighting turns. The Millrace tutorial goes to 5 turns
-the same way (`[0, 0, 0, 0]`): still no waves and four fighting turns, so waiting it out still loses
-(its roster is the tutorial lane's). `validate.ts` takes 4 or 5 (`BATTLE_TURNS`).
+two waves on turns 2 and 3 and the same four fighting turns. The Millrace tutorial stays at 4 turns
+(`[0, 0, 0]`: Wren alone against two beetles, no waves, three fighting turns; its roster is the
+tutorial lane's). `validate.ts` takes 4 or 5 (`BATTLE_TURNS`).
 
 **R-0.16 Stars and Easy** (battles13, D-035; `src/rules/goals.ts`). A won battle earns 1 star plus
 1 per goal met. Regular: no house hit; win by turn N (the map's `starTurn`, else `turnLimit − 1`,
-never before the turn after the last wave, and never before turn 2: calm16, R-10.1a). Boss and final: no house hit; no hero down
+never before the turn after the last wave, and never before turn 2: calm16, R-10.1b). Boss and final: no house hit; no hero down
 (`battleGoals`, `battleStars`, `starsInReach`, `battleAim`). The HUD, the result panel, the reward
 screen and the run's star record all read these, which replace `starsFor` for the battle's
 rating. **Easy** (`easyStart`, offered after a loss, not in the tutorial) is the same battle start
@@ -505,10 +505,16 @@ action; wrights start on the first three deploy tiles). `confirmDeploy` emits `b
 turn 1. (P-36) Placing a wright on a tile another wright holds swaps the two (two `deploy` events)
 (D-019, PD-8). A mid-battle `start` (situations) gives the Drowned order numbers in listed order
 (PD-14).
-**Amended by calm16 (R-10.1a):** only the map's **bosses** are placed as Drowned at the start. Every
+**Amended by calm16 (R-10.1b):** only the map's **bosses** are placed as Drowned at the start. Every
 other map Drowned is an **opening spawn mark** on its tile (`SpawnMark.opening`, never hidden).
 
-**R-10.1a The calm opening** (calm16). Turn 1 after `confirmDeploy` is a free set-up turn
+**R-10.1a Battle roster** (roster16). `BattleSetup.roster` names the heroes in a battle (kept in
+WRIGHT_IDS order; absent or empty means all three). Only those heroes are placed, on the first deploy
+tiles in that order; `BattleState.roster` records the list when it is short of three, and absent
+heroes are simply not on the board: no actions, no HUD card, not counted in "Heroes down". Every
+battle but the tutorial run's first two has all three.
+
+**R-10.1b The calm opening** (calm16). Turn 1 after `confirmDeploy` is a free set-up turn
 (`battle.calm`, `isCalmTurn`). Nobody telegraphs (a boss stands still, with no intent). Turn 1's
 schedule places no wave marks (every regular schedule leads with 0, R-0.15). Wrights move and act as
 usual: a wright on an opening mark blocks it (R-10.4 step 6, 1 damage). `endTurn` clears `calm`.
@@ -525,7 +531,7 @@ the same code, so `calm` lives in the turn's snapshot.
    - mired → doesn't move, clears mired (`unmired`);
    - otherwise moves and chooses its intent by R-11.2 (`enemyMove`, `intent`).
    Then **spawn marks** are placed for this turn (R-11.3; none on the final turn). On the calm
-   opening turn (R-10.1a) nobody telegraphs; the marks are still placed.
+   opening turn (R-10.1b) nobody telegraphs; the marks are still placed.
 2. **Almanac.** Draw and roll the card (R-9) and apply Fog hiding. The events come out in this order:
    `spawnMarked` (the visible marks only, R-11.3a), then `step almanac`, then `almanacDraw`.
    (`battle.ts:beginTurn`)
@@ -539,7 +545,7 @@ the same code, so `calm` lives in the turn's snapshot.
 4. **Weather** (`step weather`). Wet ground dries by 1 (`dry` for tiles reaching 0). Then the posted
    card resolves (`weather`, then its effects). The card goes to the discard. A Calm sets `wideNext`
    (`calm`).
-5. **The Drowned act** (`step drowned`; skipped on the calm opening turn, R-10.1a). Bosses first (by order), then the others by order. Each living
+5. **The Drowned act** (`step drowned`; skipped on the calm opening turn, R-10.1b). Bosses first (by order), then the others by order. Each living
    Drowned with an intent: if frozen → `attackSkipped`; otherwise its intent resolves (R-11.2).
    **Final turn:** if `turnLimit > 0` and `turn = turnLimit`, the battle is **won** now (`battleWon
    survived`): no surface, no round end. A boss-defeat win (R-12.3) is checked after the weather, the
@@ -606,7 +612,7 @@ Candidates are spawn-zone tiles in reading order that are ground or wet, empty a
 shuffled with `rng.spawn` and the first k taken. Each mark's kind is `pickWeighted(rng.spawn,
 enemyPool)`, drawn mark by mark after the tiles. Marks show where, not what. Fog hides marks (R-9.1):
 a hidden mark is not drawn and not forecast, but surfaces and blocks as usual. Fog never hides an opening mark
-(R-10.1a).
+(R-10.1b).
 
 **R-11.3a Spawn mark timing** (D-019, PD-5). Marks are chosen in the telegraph step but `spawnMarked`
 is emitted after the card is drawn, so it lists only the marks Fog leaves visible. It is skipped when no
@@ -670,7 +676,7 @@ cleared; a Siphon's charge resets to 0 after its attack.
 - **Tidecaller** — floods a 2×2 each turn: houses in it are hit, ground in it becomes water (which
   conducts your chains).
 
-**R-11.6 Surfacing** is R-10.4 step 6. Opening marks (R-10.1a) surface at the end of turn 1 by the
+**R-11.6 Surfacing** is R-10.4 step 6. Opening marks (R-10.1b) surface at the end of turn 1 by the
 same step.
 
 **R-11.7 Region bosses** (D-026; the bosses lane's R-12.x proposals). Each region ends in a boss
@@ -928,6 +934,21 @@ Sluice (Osric's throw; ice and a chasm, no boss), then Reedbeds (Hesper's Rime),
 Only the order changes; the list keeps its length and its boss (`scenes/flow.ts:TUTORIAL_MAPS`,
 `tutorialRunBattle`). An old save whose Reedwater list is shorter gets unused pool maps before its
 boss; a run already on the boss stays on it (`game/save-migration-casual.ts`).
+
+**R-14.1a The tutorial party** (roster16). The first-timer's tutorial run (`flow.ts:tutorialRunBattle`,
+always Reedwater: Millrace, Sluice, Reedbeds) opens with **Wren alone** (`RunState.party =
+['wren']`). Each `continue` to the region's next battle adds the next missing hero (`run.ts:growParty`):
+**Osric joins for battle 2** (Sluice, teaches the Gust throw) and **Hesper for battle 3** (Reedbeds,
+teaches the Rime lance). Leaving the region drops `party`, so every later battle has all three.
+Absent `party` (every other run, and saves from before roster16) means all three. The story shows
+`prologue:wren` before battle 1 (the three-hero `prologue` otherwise; one counts as the other seen),
+then `join:osric` and `join:hesper` before each hero's first battle (`content/story.ts:sceneBeforeBattle`).
+Tutorial maps, tuned so the casual bot wins each in 3–5 turns at least 90% of the time
+(`node scripts/tutorial-stats.ts`): **Millrace** 2 beetles, no waves, 4 turns; **Sluice** 2 beetles
+(one on ice), waves `[0, 1, 0]`; **Reedbeds** 3 beetles and a spitter, waves `[1, 1, 0]` (no Siphon:
+this replaces R-0.14's Reedbeds Siphon and Millrace's six beetles). calm16 (R-10.1b) leads Sluice and
+Reedbeds with the calm turn: 5 turns, waves `[0, 0, 1, 0]` and `[0, 1, 1, 0]` (same fighting turns);
+Millrace stays 4 turns, `[0, 0, 0]`.
 
 **R-14.2 Between battles.** Wrights return at full HP. A won battle mends the glass: **+1 mark**, or
 **+2** if no house was hit (a clean win), never above the max (`glassRestored`, sent only when the

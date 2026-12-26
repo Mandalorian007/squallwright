@@ -79,6 +79,9 @@ export interface Story {
 /** Scene ids the game asks for. A region boss scene is `boss:<region>`. */
 export const SCENE_IDS = [
   'prologue',
+  'prologue:wren',
+  'join:osric',
+  'join:hesper',
   'boss:reedwater',
   'boss:gale-cliffs',
   'boss:rime-fens',
@@ -147,7 +150,8 @@ const standard = (g: GameState | null | undefined) => g?.run?.mode === 'standard
 
 /**
  * The scene due before the battle `g` opens on: the prologue for a run's very first battle (at
- * its first turn), "The Eye" before the final. Null for anything else.
+ * its first turn; Wren's own in the tutorial run), a hero's join scene before the battle they
+ * join (roster16), "The Eye" before the final. Null for anything else.
  */
 export function sceneBeforeBattle(g: GameState | null | undefined): string | null {
   const run = g?.run;
@@ -155,7 +159,16 @@ export function sceneBeforeBattle(g: GameState | null | undefined): string | nul
   if (!standard(g) || !run || !b || run.stage !== 'battle') return null;
   if (b.phase === 'won' || b.phase === 'lost') return null;
   if (b.turn > 1) return null;
-  if (run.regionsDone.length === 0 && run.battleIndex === 0) return 'prologue';
+  // roster16: the tutorial run (a short party) opens on Wren alone, and each hero who joins
+  // introduces themselves before their first battle.
+  const party = Array.isArray(run.party) ? run.party : null;
+  if (run.regionsDone.length === 0 && run.battleIndex === 0) {
+    return party && party.length === 1 ? 'prologue:wren' : 'prologue';
+  }
+  if (party && run.regionsDone.length === 0 && party.length === run.battleIndex + 1) {
+    const joined = party[run.battleIndex];
+    if (joined && joined !== 'wren') return `join:${joined}`;
+  }
   if (b.kind === 'final') return 'eye';
   return null;
 }

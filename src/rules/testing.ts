@@ -1,4 +1,4 @@
-// calm16: a test helper. Tests written before the calm opening (R-10.1a) pin turn-1 boards
+// calm16: a test helper. Tests written before the calm opening (R-10.1b) pin turn-1 boards
 // where the map's Drowned already stand and telegraph. `risenOpening` raises the opening marks in
 // place and telegraphs, so such a test keeps its board. Never used by the game.
 

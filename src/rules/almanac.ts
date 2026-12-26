@@ -97,7 +97,7 @@ function roll(ctx: Ctx, kind: WeatherKind, wide: boolean): AlmanacCard {
       break;
     }
     case 'fog': {
-      // calm16: Fog never hides an opening mark (R-10.1a): the map's own Drowned are always shown.
+      // calm16: Fog never hides an opening mark (R-10.1b): the map's own Drowned are always shown.
       const idx = s.spawns.flatMap((m, i) => (m.opening ? [] : [i]));
       shuffle(r, idx);
       const hidden = idx.slice(0, wide ? 2 : 1);

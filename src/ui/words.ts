@@ -432,7 +432,7 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
   }
 }
 
-/** calm16 (R-10.1a): the surface step's banner at the end of the calm opening turn. */
+/** calm16 (R-10.1b): the surface step's banner at the end of the calm opening turn. */
 export const FIRST_RISE_BANNER = { title: 'The Drowned rise', note: 'Up from the marks' } as const;
 
 export function turnLabel(
@@ -1055,7 +1055,11 @@ export function resultPanel(
   ];
   const down = b.stats.wrightsDown;
   if (down > 0) {
-    stats.push({ label: 'Heroes down', value: `${down} / ${WRIGHT_IDS.length}`, tone: 'bad' });
+    stats.push({
+      label: 'Heroes down',
+      value: `${down} / ${b.roster?.length ?? WRIGHT_IDS.length}`,
+      tone: 'bad',
+    });
   }
   // Harm to the heroes is not hearts: it shows only when there was some, under its own name
   // (critic-casual: "Damage taken 0" beside "Houses hit 10" read as a contradiction).

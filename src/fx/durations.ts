@@ -163,7 +163,7 @@ export function fxDuration(e: GameEvent): number {
       return 0.9;
     case 'surface':
       return 0.3;
-    // calm16 (R-10.1a): the first rise ends the calm opening turn with no Drowned turn before it
+    // calm16 (R-10.1b): the first rise ends the calm opening turn with no Drowned turn before it
     // (no ribbon, no attacks), so its step holds a beat: the board is seen filling.
     case 'step':
       return e.step === 'surface' && e.turn === 1 ? FIRST_RISE_HOLD : 0;

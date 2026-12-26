@@ -52,6 +52,13 @@ test('the prologue plays once before the first battle, and Skip is always there'
   await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
   const seen = await page.evaluate(() => localStorage.getItem('thunderclap:squallwright:story'));
   expect(seen).toContain('prologue');
+  // roster16: let the battle's top bar settle before the layout guard reads it (Wren's Millrace
+  // has no waves, so its goal line, "Clear the shore", is a little wider than "Hold the shore").
+  await page.waitForFunction(() => {
+    const b = (window as unknown as Win).__sw.battle;
+    return !!b && !b.busy();
+  });
+  await expect(page.locator('.sw-turn__aim')).toBeVisible();
 });
 
 test('a bark is a slim line under the top bar that ignores taps and fades', async ({ page }) => {

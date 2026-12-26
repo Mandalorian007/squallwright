@@ -134,7 +134,7 @@ interface CalmProbe {
 type CalmWin = { __sw: { battle: CalmProbe | null } };
 
 /**
- * calm16 (R-10.1a): a battle opens on a calm set-up turn with no Drowned on the board. Specs
+ * calm16 (R-10.1b): a battle opens on a calm set-up turn with no Drowned on the board. Specs
  * written for a board with Drowned on it end that turn first (Ready) and wait for turn 2's
  * player phase. Does nothing once the calm turn is over.
  */

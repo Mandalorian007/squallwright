@@ -1642,7 +1642,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   /** Deploy (R-3): End turn reads Begin and confirms the deploy in one tap; it has no risk. */
   const deploying = (): boolean => !busy && battle()?.phase === 'deploy';
   const canEnd = (): boolean => playing() || deploying();
-  /** calm16 (R-10.1a): the calm opening turn: End turn reads Ready, one tap, and is the CTA. */
+  /** calm16 (R-10.1b): the calm opening turn: End turn reads Ready, one tap, and is the CTA. */
   const calmTurn = (): boolean => playing() && battle()?.calm === true;
 
   /** UndoMove's legality (R-13.1) read from the state: selected wright first, then the latest. */
@@ -1938,6 +1938,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     }
     for (const id of WRIGHT_IDS) {
       const c = cards.get(id) as WrightCard;
+      // roster16: a hero who hasn't joined yet (the tutorial's first battles) has no card at all.
+      const joined = !b.roster || b.roster.includes(id);
+      // (Inline display: the card's own CSS sets display, which would beat a `hidden` attribute.)
+      if (c.el.hidden === joined) {
+        c.el.hidden = !joined;
+        c.el.style.display = joined ? '' : 'none';
+      }
       const u = b.units.find((x) => x.id === id) ?? null;
       const hp = u?.hp ?? 0;
       for (let i = 0; i < 3; i++) flag(c.pips[i] as HTMLElement, 'on', i < hp);
@@ -2992,7 +2999,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // hud13 (audit #5): fewer words. The board's red badges are the "Heads up": the strip keeps
     // what it says (the Drowned move, more Drowned) and its beat keeps its length (pace7).
     if (step.step === 'telegraph') return strip ? (STRIP_STEP_S.telegraph ?? 0) : 0;
-    // calm16 (R-10.1a): the first rise, at the end of the calm opening turn, is not "more".
+    // calm16 (R-10.1b): the first rise, at the end of the calm opening turn, is not "more".
     const words =
       step.step === 'surface' && step.turn === 1 ? FIRST_RISE_BANNER : stepBanner(step.step);
     const wait = STRIP_STEP_S[step.step];

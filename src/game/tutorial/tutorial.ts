@@ -79,7 +79,7 @@ export function createTutorial(
   let active: { def: CueDef; cue: TutorialCue } | null = null;
   let queue: Pending[] = [];
   let last: Moment | null = null;
-  /** calm16: the last step saw the calm opening turn (R-10.1a). */
+  /** calm16: the last step saw the calm opening turn (R-10.1b). */
   let wasCalm = false;
   /**
    * onboard13: the lesson is fixed on the first step with a battle, from the progress as it was
@@ -170,7 +170,7 @@ export function createTutorial(
         queue = [];
         return null;
       }
-      // calm16 (R-10.1a): the calm opening turn has no Drowned to teach with. The lesson waits
+      // calm16 (R-10.1b): the calm opening turn has no Drowned to teach with. The lesson waits
       // for turn 2 (nothing is marked learned meanwhile); the battle's own line says "They rise
       // next turn".
       if (battle.calm) {

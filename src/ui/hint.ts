@@ -256,7 +256,7 @@ export function describeHint(
       const text = `${doom} ${DOOM_UNDO}`;
       return { text, unit: null, tiles: [], select: null, kind: plan.kind, doomed: true };
     }
-    // calm16 (R-10.1a): the calm opening turn's button reads Ready, and nothing can hit yet.
+    // calm16 (R-10.1b): the calm opening turn's button reads Ready, and nothing can hit yet.
     if (state.battle.calm) {
       return { text: 'All set. Tap Ready.', unit: null, tiles: [], select: null, kind: plan.kind };
     }

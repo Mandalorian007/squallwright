@@ -710,7 +710,7 @@ export function flowHint(
   if (state.battle?.phase !== 'player') return null;
   const tap = device === 'mouse' ? 'Click' : 'Tap';
   const ready = canStillAct(legal, state);
-  // calm16 (R-10.1a): the calm opening turn. No one to hit yet: the line says what the rings
+  // calm16 (R-10.1b): the calm opening turn. No one to hit yet: the line says what the rings
   // mean and that the turn is for getting ready (End turn reads Ready on it).
   if (state.battle.calm) {
     const free = state.battle.units.filter((u) => u.side === 'wright' && !u.moved && !u.frozen);

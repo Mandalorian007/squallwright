@@ -206,7 +206,7 @@ const onMark = (b: BattleState, x: number, y: number) =>
   b.spawns.some((m) => m.x === x && m.y === y);
 
 /**
- * calm16 (R-10.1a): the calm opening turn, with no Drowned but bosses on the board and the
+ * calm16 (R-10.1b): the calm opening turn, with no Drowned but bosses on the board and the
  * opening marks waiting to rise. Nothing can be hit, so the bot sets up: it walks toward the rings.
  */
 export const isCalmTurn = (b: BattleState): boolean =>

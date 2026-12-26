@@ -36,7 +36,7 @@ afterEach(() => {
 const banner = () => root.querySelector('.sw-banner') as HTMLElement;
 const on = () => banner().hasAttribute('data-on');
 const title = () => banner().querySelector('.sw-banner__title')?.textContent ?? '';
-// calm16: turn 2 by default; the end of turn 1 is the calm opening's first rise (R-10.1a).
+// calm16: turn 2 by default; the end of turn 1 is the calm opening's first rise (R-10.1b).
 const step = (s: string, turn = 2) => ({ type: 'step', step: s, turn }) as GameEvent;
 const weather = (kind: string) =>
   ({

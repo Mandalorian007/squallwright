@@ -26,7 +26,7 @@ const tile = (b: BattleState, x: number, y: number) => b.tiles[y * b.width + x]!
 function only(s: GameState, keep: Unit[]): GameState {
   s.battle!.units = s.battle!.units.filter((u) => keep.includes(u));
   for (const u of s.battle!.units) u.intent = null;
-  // calm16: past the calm opening turn (R-10.1a), so the intents a test sets are carried out.
+  // calm16: past the calm opening turn (R-10.1b), so the intents a test sets are carried out.
   delete s.battle!.calm;
   s.battle!.spawns = [];
   return s;
