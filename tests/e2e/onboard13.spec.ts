@@ -46,7 +46,8 @@ test('first launch: one tap into battle 1, the red badges first, then Wren', asy
   await expect(help(page)).toHaveText('Tap Wren, your lightning hero.');
   await shot(page, 'onboard13/03-tap-wren');
   await page.getByRole('button', { name: /^Wren,/ }).click();
-  await expect(help(page)).toHaveText(/tap a lit tile to move/i);
+  // flow15's short line (10 words or fewer): "Move: tap a lit tile. Bolt: tap the marked Drowned."
+  await expect(help(page)).toHaveText(/^Move: tap a lit tile\./i);
   await shot(page, 'onboard13/04-wren-picked');
 });
 

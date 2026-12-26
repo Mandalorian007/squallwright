@@ -357,6 +357,9 @@ ${PP} .sw-alm__short { display: none; }
 .sw-alm__soon { display: flex; gap: 5px; align-items: baseline; padding: 4px 10px; border-radius: 14px;
   white-space: nowrap; pointer-events: none; line-height: 1.1; background: var(--sc-glass); border: 2px solid var(--sc-line); }
 .sw-alm__soon[hidden] { display: none; }
+/* integrate15: once the battle is won there is no next turn, and bossfeel15's boss-fall card
+   sits where the chip floats (it hid "THE" of "THE DREDGER SINKS!"). */
+.sw-banner[data-on][data-step="won"] ~ .sw-alm__soon { display: none; }
 .sw-alm__soon-label { font-size: 12px; font-weight: 700; color: var(--sc-soft); }
 .sw-alm__soon-label::after { content: ':'; }
 .sw-alm__soon-name { font-size: 14px; font-weight: 800; color: var(--sc-text); }
@@ -366,6 +369,12 @@ ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
 ${PP} .tc-region[data-region="top"]:has(.sw-turn__boss:not([hidden])) .sw-alm .sw-glyph { display: none; }
 /* battles13: so does a regular battle's goal line ("Turn 2/4 ★★☆ / Hold the shore"). */
 ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm .sw-glyph { display: none; }
+/* integrate15: with the goal line at 390 wide the band ("On puddles") fits in the display face but
+   not in the fallback face shown while the fonts load (68 px in 66): the clip check caught it as
+   the first battle laid out (mobile.spec, story13). 2 px less side padding each way and 14 px
+   (the 360 px size) leave room in either face. */
+${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm { padding: 0 6px; }
+${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { font-size: 14px; }
 /* On the narrowest phones (360 px) the chip keeps its name and the sheet a tap opens; the band
    ("On puddles") gives way to the goal line. */
 @media (max-width: 379px) {

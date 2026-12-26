@@ -40,7 +40,10 @@ test('the prologue plays once before the first battle, and Skip is always there'
   await expect(story).toContainText('Prologue');
   await expect(story.locator('.sw-story__line')).toHaveCount(1);
   await shot(page, 'story13/prologue-390');
-  await page.waitForTimeout(250);
+  // integrate15: flow15 made the card ignore taps for its first 350 ms (OPEN_GUARD_MS in
+  // src/ui/story-card.ts, so a battle's last tap cannot skip line one); 250 ms after it showed
+  // can fall inside that guard when the screenshot is quick. Wait past it.
+  await page.waitForTimeout(450);
   await tapCard(page);
   await expect(story.locator('.sw-story__line')).toHaveCount(2);
 
