@@ -46,6 +46,9 @@ const SPAWN_NAMED_MAX = 2;
  * house lamp is a point light at the tile's corner, and right next to it its light is many times
  * the moon's). The colour comes from self-light instead, divided by this to match (board4b).
  */
+/** edges16: an up-screen attack line's extra start offset and its head's stop short (tiles). */
+const UP_FROM = 0.12;
+const UP_SHORT = 0.04;
 const SELF_K = 0.025;
 /**
  * board13: the move range's hue, a clear cyan. One meaning per colour (research "calm diagram"):
@@ -1423,8 +1426,12 @@ export class Overlays {
     }
     // From the attacker's tile edge (a boss's footprint edge) so the mark never sits on its face:
     // next door this is one bold chevron across the shared edge, ITB style; further, a shaft too.
-    const from = u.size >= 2 ? 0.55 : 0.48;
-    this.thickArrow(d, p.ax, p.ay, bx, by, C.threatLine, 0.9, from, 0.2);
+    // edges16: a target up the screen (towards the far corner) puts the chevron where the
+    // attacker's own body stands in the picture (it rises up-screen from its feet), so there
+    // the line starts further out and its head sits nearer the target's centre.
+    const up = bx - p.ax + (by - p.ay) < 0;
+    const from = (u.size >= 2 ? 0.55 : 0.48) + (up ? UP_FROM : 0);
+    this.thickArrow(d, p.ax, p.ay, bx, by, C.threatLine, 0.9, from, up ? UP_SHORT : 0.2);
   }
 
   /** The Anchor's chain point toward lane pointer `p`, into `chainAt`. */

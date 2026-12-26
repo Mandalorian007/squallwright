@@ -124,16 +124,19 @@ const VIEWPORTS = [
   // tip gives up ~2 px of tile to show it whole (49.9 at 390, 45.9 at 360; tested below).
   // polish14: the keep span keeps only the middle half of its end tiles and an empty tip's centre
   // may sit 12 px off screen, so the tiles grow: 58.8 at 390 (was 54.6), 54.2 at 360, 60 at 430.
-  { name: '390x844', width: 390, height: 844, minW: 58.5, minH: 51.5 },
-  { name: '360x780', width: 360, height: 780, minW: 54, minH: 47.5 },
+  // edges16: a unit on a tip shows whole again (polish14 cut Osric in half on mill-dam), so
+  // seed 7's framing gives that back: 54.6 at 390, 50.3 at 360 (430 still meets the cap).
+  { name: '390x844', width: 390, height: 844, minW: 54.3, minH: 47.5 },
+  { name: '360x780', width: 360, height: 780, minW: 50, minH: 43.8 },
   { name: '430x932', width: 430, height: 932, minW: 59.5, minH: 52.5 },
 ] as const;
 
 // Frame9 (critic8 P1): maps with a house on a side tip (the-light, weir: the left tip; sea-wall,
 // mill-dam: the right). Frame8's fixed crop cut those houses in half.
 for (const vp of [
-  { name: '390x844', width: 390, height: 844, minW: 49.5 },
-  { name: '360x780', width: 360, height: 780, minW: 45.5 },
+  // edges16: sea-wall's kept span now reaches both tips (whole tiles): 47.8 at 390, 44.0 at 360.
+  { name: '390x844', width: 390, height: 844, minW: 47.5 },
+  { name: '360x780', width: 360, height: 780, minW: 43.8 },
 ] as const) {
   test.describe(`frame9 tips @ ${vp.name}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height }, isMobile: true, hasTouch: true });
@@ -269,7 +272,7 @@ for (const vp of VIEWPORTS) {
       await shot(page, `board5/e2e-${vp.name}-aim`);
     });
 
-    test('D-030c: picking a wright, Move and an ability never moves the board', async ({
+    test('D-030c: once a wright is picked, Move and an ability never move the board', async ({
       page,
     }) => {
       await openBattle(page, 'seed=7');
@@ -296,7 +299,7 @@ for (const vp of VIEWPORTS) {
           }
           return out;
         });
-      const f0 = await frame();
+      let f0 = await frame();
       expect(f0[0]).toBe(1);
       // Landscape: not a px of movement. Portrait: the same zoom, and at most a sideways slide of
       // the whole board (frame8: the crop pans a few px at most, both tip centres stay on screen;
@@ -336,15 +339,26 @@ for (const vp of VIEWPORTS) {
       };
       await page.touchscreen.tap(wren.at.x, wren.at.y);
       await settle();
+      await still(page);
+      // edges16: a pick's lit tiles join the kept span, so the pick may ease the board out (never
+      // in) once, to show an empty side tip in her reach whole. From then on, through Move, the
+      // ability and putting her down, not a px of movement (D-030c's aim rule holds).
+      const picked = await frame();
+      expect(picked[0]).toBe(f0[0]);
+      expect(Math.abs(picked[5]! - picked[3]!)).toBeLessThanOrEqual(
+        Math.abs(f0[5]! - f0[3]!) + 0.3,
+      );
+      f0 = picked;
       same(await frame());
       // With the bottom strip's commands up, the board is still whole and clear of the HUD.
-      // polish14: the pick's follow slides the board ~12 px to put a lit tip's centre on screen, so
-      // the far (unlit) tip may run off by up to ~0.4 of a tile while she is picked.
+      // polish14: the pick's follow slides the board to put her lit tiles on screen (edges16:
+      // whole), so the far (unlit) tip may run off by up to ~0.4 of a tile while she is picked.
       expect((await measure(page, null, 0.3, 0.45)).bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-8x8-selected`);
 
       await abilityButton(page, 'Bolt').tap();
       await settle();
+      await still(page);
       same(await frame());
       expect((await measure(page, null, 0.3, 0.45)).bad).toEqual([]);
 

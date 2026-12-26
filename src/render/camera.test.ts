@@ -192,7 +192,7 @@ describe('BoardCamera fit', () => {
       const whole = (tx: number, tz: number) => {
         const t = cam.tileSizePx();
         cam.toScreen(tx, 0, tz, p);
-        // polish14: an end tile of the keep span keeps the middle KEEP_HALF of its width on screen.
+        // An end tile of the keep span keeps KEEP_HALF of its width on screen (edges16: all of it).
         return p.px - (KEEP_HALF * t.w) / 2 >= -0.5 && p.px + (KEEP_HALF * t.w) / 2 <= w + 0.5;
       };
       // Every tile wanted: the whole land fits (no crop), both tips whole.
@@ -206,7 +206,6 @@ describe('BoardCamera fit', () => {
       cam.setKeep(a, b);
       cam.fit(w, h, free);
       const big = cam.tileSizePx().w;
-      // polish14: the half-kept tips already grow `plain`, so the gap is smaller than before.
       expect(big).toBeGreaterThan(plain * 1.02);
       expect(big).toBeLessThanOrEqual(56.01);
       // The span's width plus a tile fits the screen (frameUnits pans it on).
@@ -233,7 +232,7 @@ describe('BoardCamera fit', () => {
     cam.fit(360, 780, free);
     const p = { px: 0, py: 0 };
     const t = cam.tileSizePx().w;
-    // polish14: frameUnits keeps the middle KEEP_HALF of each end tile, not the whole tile.
+    // frameUnits keeps KEEP_HALF of each end tile (edges16: the whole tile).
     const h = (KEEP_HALF * t) / 2;
     cam.toScreen(-2.5, 0, 2.5, p);
     const x0 = p.px - h;
@@ -248,6 +247,38 @@ describe('BoardCamera fit', () => {
     expect(p.px - h).toBeGreaterThanOrEqual(3.5);
     cam.toScreen(-3.5, 0, 3.5, p);
     expect(p.px).toBeGreaterThanOrEqual(11.5);
+  });
+
+  it('edges16: keepSpanInView pans a span whole on screen, or its anchor tile when too wide', () => {
+    const free = { x: 0, y: 60, width: 360, height: 468 };
+    const cam = new BoardCamera(new BoardSpace());
+    cam.topBand = 76;
+    cam.pitchMax = (58 * Math.PI) / 180;
+    cam.cropKeep = 12;
+    cam.cropTile = 56;
+    cam.alignBottom = true;
+    cam.setKeep(cam.viewX(-2.5, 2.5), cam.viewX(2.5, -2.5));
+    cam.fit(360, 780, free);
+    const p = { px: 0, py: 0 };
+    const edges = (tx: number, tz: number) => {
+      const t = cam.tileSizePx().w;
+      cam.toScreen(tx, 0, tz, p);
+      return [p.px - t / 2, p.px + t / 2] as const;
+    };
+    // The right tip's tile and its neighbour: they fit, so both show whole.
+    expect(cam.keepSpanInView(cam.viewX(1.5, -1.5), cam.viewX(3.5, -3.5), 4)).toBe(true);
+    cam.settle();
+    cam.fit(360, 780, free);
+    expect(edges(3.5, -3.5)[1]).toBeLessThanOrEqual(360 - 3.5);
+    expect(edges(1.5, -1.5)[0]).toBeGreaterThanOrEqual(3.5);
+    // Both tips do not fit: without an anchor nothing moves; with one, the anchor shows whole.
+    const lo = cam.viewX(-3.5, 3.5);
+    const hi = cam.viewX(3.5, -3.5);
+    expect(cam.keepSpanInView(lo, hi, 4)).toBe(false);
+    expect(cam.keepSpanInView(lo, hi, 4, cam.viewX(-3.5, 3.5))).toBe(false);
+    cam.settle();
+    cam.fit(360, 780, free);
+    expect(edges(-3.5, 3.5)[0]).toBeGreaterThanOrEqual(3.5);
   });
 
   it('shift moves a span inside a range, or keeps its anchor inside when too wide', () => {

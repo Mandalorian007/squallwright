@@ -83,17 +83,9 @@ function measure(page: Page, lit: readonly C[]) {
         const x = c.x + pts[i]! * tw;
         const y = c.y - pts[i + 1]! * th;
         if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
-          // integrate15 (as aim5): a pick's follow keeps the threats in view first, and polish14's
-          // portrait crop lets an empty side tip's centre sit up to 12 px past the side (a move
-          // tile is always empty), its inner half still on screen and tappable.
-          const tip =
-            what === 'lit' &&
-            innerHeight > innerWidth &&
-            y >= 0 &&
-            y <= innerHeight &&
-            x >= -12.5 &&
-            x <= innerWidth + 12.5;
-          if (mustShow && !tip) bad.push(`${what} ${t.x},${t.y} off screen`);
+          // edges16: no allowance for an empty lit tip any more (integrate15 gave 12 px): a
+          // pick's lit tiles join the keep span, and the follow pans them whole on screen.
+          if (mustShow) bad.push(`${what} ${t.x},${t.y} off screen`);
           continue;
         }
         const el = document.elementFromPoint(x, y);
@@ -132,8 +124,9 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 63.5, minH: 32 },
   { name: '667x375', width: 667, height: 375, minW: 55.5, minH: 32.5 },
   { name: '932x430', width: 932, height: 430, minW: 70.5, minH: 35.5 },
-  { name: '390x844', width: 390, height: 844, minW: 52, minH: 44 },
-  { name: '360x780', width: 360, height: 780, minW: 47.5, minH: 40.5 },
+  // edges16: whole tiles at a busy tip (calm16's turn-1 spawn marks often sit there): 50.9, 46.9.
+  { name: '390x844', width: 390, height: 844, minW: 50.5, minH: 44 },
+  { name: '360x780', width: 360, height: 780, minW: 46.5, minH: 40.5 },
   { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 47 },
 ] as const;
 
@@ -184,10 +177,12 @@ for (const vp of VIEWPORTS) {
         `[tap4] ${vp.name}: selected tile ${sel.tw.toFixed(1)} x ${sel.th.toFixed(1)} zoom ${sel.zoom.toFixed(2)}`,
       );
       expect(sel.bad).toEqual([]);
-      // D-030c: a pick never zooms (in portrait it may slide the board sideways to show her
-      // moves; every one of them is on screen, checked above).
+      // D-030c: a pick never zooms in (in portrait it may slide the board sideways to show her
+      // moves; every one of them is on screen, checked above). edges16: with an empty side tip in
+      // her reach, the kept span takes her lit tiles and the board eases out a little instead.
       expect(sel.zoom).toBe(1);
-      expect(sel.th).toBeCloseTo(base.th, 1);
+      expect(sel.th).toBeLessThanOrEqual(base.th + 0.05);
+      expect(sel.th).toBeGreaterThanOrEqual(base.th * 0.85);
       await shot(page, `tap4/${vp.name}-selected`);
 
       // Putting her down leaves the whole board where it was.
