@@ -13,7 +13,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -211,7 +211,7 @@ test.describe('previews on the pips (844×390)', () => {
 
     // Wren: select, choose Bolt, tap the beetle once: the preview is armed, nothing dispatched.
     await tapTile(page, 2, 0);
-    await page.locator('button.sw-abtn', { hasText: 'Bolt' }).tap();
+    await abilityButton(page, 'Bolt').tap();
     await frames(page);
     await tapTile(page, 2, 3);
     expect((await probe(page, (p) => p.selection())).armed).not.toBeNull();

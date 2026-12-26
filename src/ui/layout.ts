@@ -12,9 +12,9 @@
  *   The camera fits the board's outline against these rects (`hudKeepouts`, src/render/frame.ts),
  *   so the board may run beside and between them but never under one.
  * - **Desktop / tablet**: rails left and right and a one-line strip over the board.
- * - **Phone portrait** (390×844): slim strips above and below the board. Above: Almanac, glass,
- *   turn, pause. Below: the readout line, the wrights, a row for the picked wright's commands
- *   (Move, the abilities, Confirm, Cancel), then undo, rewind, End turn.
+ * - **Phone portrait** (390×844): a slim top bar (glass, Almanac, turn, pause) and the help line
+ *   under it; below the board one dock: the picked hero's ability card (and its cancel), then
+ *   the three hero faces, Undo, Hint and the one gold button (hud13).
  *
  * Everything is in CSS px (`units: 'css'`) so text and targets keep their size on any screen.
  */
@@ -51,13 +51,15 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
   },
   'phone-portrait': {
     columns: ['fill'],
-    // Storm Carnival (D-032): a 60 px top bar (hearts, weather, pause), the board, one help
-    // bubble, three round hero buttons, then the picked wright's ability chips over Undo, Restart,
-    // Hint and the gold End turn.
-    // clarity12: the bottom strip gains a 50 px row on top for the picked hero's kit strip (what
-    // their ability does, a tiny card of it, and where it works now), right over their buttons.
-    rows: [60, 'fill', 52, 72, 178],
-    areas: ['top', 'fill', 'captionLane', 'cardLane', 'bottom'],
+    // hud13 (wave 13, ITB mobile): the battle screen shows only what matters now. One slim top
+    // bar (hearts, weather, turn, pause), one slim line under it (the help line; the goal line
+    // shares the slot), the board, then one compact dock: the picked hero's ability card (with
+    // its cancel), and one row of the three hero faces, Undo, Hint and the ONE gold button (End
+    // turn, or Confirm while a target waits). Five stacked bands became a top line and a dock.
+    // The width binds the board (its diamond is ~0.9 as tall as wide), so the card lane keeps
+    // room for the ability's moving picture rather than leave it as sky.
+    rows: [56, 48, 'fill', 72, 62],
+    areas: ['top', 'captionLane', 'fill', 'cardLane', 'bottom'],
     tapMin: 44,
     pad: 4,
     units: 'css',
@@ -213,10 +215,13 @@ export const HUD_PLACES: Readonly<Record<WidgetName, { place: Place; order: numb
   // Hearts first, then the weather chip (D-032: the top bar reads hearts, weather, pause).
   glass: { place: place('glass', 'left', 'top'), order: 0 },
   almanac: { place: place('almanac', 'left', 'top'), order: 1 },
-  abilities: { place: place('abilities', 'left', 'bottom'), order: 2 },
-  kit: { place: place('kit', 'left', 'bottom'), order: 1.5 },
+  // hud13: portrait docks the ability card and the commands' cancel in the card lane (Move and
+  // the ability buttons are the board's own taps there, see carnival.ts).
+  abilities: { place: place('abilities', 'left', 'cardLane'), order: 2 },
+  kit: { place: place('kit', 'left', 'cardLane'), order: 1.5 },
   turn: { place: place('turn', 'right', 'top'), order: 3 },
-  units: { place: place('units', 'right', 'cardLane'), order: 4 },
+  // hud13: the hero faces open the dock's bottom row, before Undo, Hint and End turn.
+  units: { place: place('units', 'right', 'bottom'), order: 4 },
   controls: { place: place('controls', 'right', 'bottom'), order: 5 },
   end: { place: place('end', 'right', 'bottom'), order: 6 },
   readout: { place: place('readout', 'top', 'captionLane'), order: 7 },

@@ -12,7 +12,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -64,7 +64,7 @@ test.describe('ally8: a hero going down (390×844)', () => {
     await act(page, { type: 'move', unit: 'osric', x: 2, y: 2 });
 
     await page.getByRole('button', { name: /^Osric,/ }).tap();
-    await page.locator('button.sw-abtn', { hasText: 'Gust' }).tap();
+    await abilityButton(page, 'Gust').tap();
     await frames(page);
     // kit11 (D-033): Gust aims at the first unit in line (Hesper's own tile), not the next tile.
     await tapTile(page, 4, 2);

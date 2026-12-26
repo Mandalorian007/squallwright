@@ -59,7 +59,8 @@ export type KitState =
   /** Nothing in its lines from here. */
   | { kind: 'empty'; canMove: boolean }
   /** The ability is chosen: lit tiles wait for a tap. */
-  | { kind: 'aiming' }
+  /** `foesOnly`: every target is a Drowned (Rime), marked with a chip, not a lit tile. */
+  | { kind: 'aiming'; foesOnly?: boolean }
   /** A target waits for Confirm. */
   | { kind: 'waiting' }
   /** The hero has acted (or is frozen, or done). */
@@ -83,7 +84,7 @@ export function kitWhere(s: KitState, tap: 'Tap' | 'Click'): string {
         ? 'Nothing in line from here \u2014 move, then use it'
         : 'Nothing in line from here';
     case 'aiming':
-      return `${tap} a lit tile to see exactly what happens`;
+      return `${tap} ${s.foesOnly ? 'a marked Drowned' : 'a lit tile'} to see exactly what happens`;
     case 'waiting':
       return `${tap} Confirm or the tile again \u00b7 Undo takes it back`;
     case 'done':
@@ -252,12 +253,14 @@ export function kitDiagram(doc: Document, a: AbilityId, hero: string, hit: numbe
 
 const STYLE_ID = 'sw-kit-style';
 const STYLE = `
-.tc-region[data-region="bottom"] > .sw-kit { flex: 0 0 100%; height: 46px; min-height: 44px; }
-/* Upright phones: the help line right above says where and how (tap, Confirm), so the strip is
-   the ability's card only, and the board keeps its height (tap4: tiles at least 40 px tall). */
-.tc-region[data-region="bottom"] > .sw-kit .sw-kit__where { display: none; }
-.tc-region[data-region="bottom"] > .sw-kit .sw-kit__title { font-size: 14px; }
-.tc-region[data-region="bottom"] > .sw-kit .sw-kit__line { font-size: 11.5px; line-height: 1.14; }
+/* Upright phones (hud13): the card fills the dock's card lane, beside its ✕. The help line under
+   the top bar says where and how (tap, Confirm), so the strip is the ability's card only. */
+.tc-region[data-region="cardLane"] > .sw-kit { flex: 1 1 auto; height: auto; min-height: 44px; }
+.tc-region[data-region="cardLane"] > .sw-kit .sw-kit__where { display: none; }
+.tc-region[data-region="cardLane"] > .sw-kit .sw-kit__picbox { width: 96px; height: 50px; }
+.tc-region[data-region="cardLane"] > .sw-kit .sw-kit__title { font-size: 15px; }
+.tc-region[data-region="cardLane"] > .sw-kit .sw-kit__line { font-size: 11.5px; line-height: 1.12;
+  -webkit-line-clamp: 3; line-clamp: 3; }
 .tc-region[data-region="left"] > .sw-kit { height: auto; min-height: 64px; align-items: flex-start;
   padding-top: 6px; padding-bottom: 6px; }
 .tc-region[data-region="left"] > .sw-kit .sw-kit__where { white-space: normal; }

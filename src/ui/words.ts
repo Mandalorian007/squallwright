@@ -786,7 +786,8 @@ function bossName(region: string | null | undefined): string | null {
 
 /** How each region boss ends (qa 12): the title names it. */
 const BOSS_END: Readonly<Record<string, { verb: string; note: string }>> = {
-  'The Dredger': { verb: 'is down!', note: 'The mill dam holds. The tide turns.' },
+  // hud13 (audit #14): no second place name (the fight is "The Reedwater", not "the mill dam").
+  'The Dredger': { verb: 'is down!', note: 'The weirs hold. The tide turns.' },
   'The Anchor': { verb: 'is down!', note: 'Its chain goes slack. The tide turns.' },
   'The Choir': { verb: 'falls silent!', note: 'The song stops. The tide turns.' },
 };

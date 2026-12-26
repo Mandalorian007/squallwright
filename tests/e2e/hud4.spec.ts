@@ -29,7 +29,7 @@ test('End turn reads Confirm with a spoken name', async ({ page }) => {
   await expect(end).toBeVisible();
   await expect(end).not.toHaveAttribute('aria-label', /.+/);
   await end.tap();
-  await expect(end).toContainText('Confirm');
+  await expect(end).toContainText('End turn?');
   await expect(page.getByRole('button', { name: 'Confirm end turn' })).toBeVisible();
 });
 

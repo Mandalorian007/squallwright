@@ -424,7 +424,15 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     center.dataset.testid = 'run-reward';
     const win = el('div', 'sw-run__win');
     win.append(el('p', 'sw-run__eyebrow', r.why));
-    win.append(el('h2', 'sw-run__h', `${r.mapName} holds`));
+    // hud13 (audit #14): one fight, one name. The header already names the place (the region,
+    // "battle 1 of 2"), so the title is the outcome, not a second place name.
+    win.append(
+      el(
+        'h2',
+        'sw-run__h',
+        r.kind !== 'battle' && r.regionName ? `${r.regionName} is safe` : 'The shore holds',
+      ),
+    );
     // battles13: the battle's stars, big: ★ the win, +★ per goal met (`battleGoals`).
     // The run's mark for it, else the same count from the battle (a dev win marks none).
     const got = rewardStars(g) ?? (g.battle ? battleStars(g.battle) : starsFor(r.housesHit));

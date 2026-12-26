@@ -20,6 +20,7 @@ describe('kitWhere', () => {
     expect(kitWhere({ kind: 'targets', n: 2 }, 'Tap')).toMatch(/^2 Drowned marked.*tap one/);
     expect(kitWhere({ kind: 'targets', n: 1 }, 'Click')).toMatch(/click it to aim/);
     expect(kitWhere({ kind: 'aiming' }, 'Tap')).toMatch(/lit tile/);
+    expect(kitWhere({ kind: 'aiming', foesOnly: true }, 'Tap')).toMatch(/^Tap a marked Drowned/);
     expect(kitWhere({ kind: 'waiting' }, 'Tap')).toMatch(/Confirm.*Undo/);
     expect(kitWhere({ kind: 'noFoe', canMove: true }, 'Tap')).toMatch(/move first/);
     expect(kitWhere({ kind: 'none' }, 'Tap')).toBe('');
