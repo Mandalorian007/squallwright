@@ -432,6 +432,9 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
   }
 }
 
+/** calm16 (R-10.1a): the surface step's banner at the end of the calm opening turn. */
+export const FIRST_RISE_BANNER = { title: 'The Drowned rise', note: 'Up from the marks' } as const;
+
 export function turnLabel(
   b: Pick<BattleState, 'turn' | 'turnLimit'> & Partial<Pick<BattleState, 'kind'>>,
 ): string {

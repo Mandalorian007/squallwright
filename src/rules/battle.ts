@@ -147,12 +147,14 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
 
   const start = setup.start;
   if (!start) {
-    // Deploy phase: the map's Drowned (order 1, 2, … in map order), wrights on the first three
-    // deploy tiles.
+    // Deploy phase. calm16 (R-10.1a, the calm opening): the map's bosses stand from the start
+    // (order 1, 2, … in map order); every other starting Drowned is an opening spawn mark on its
+    // tile, which rises at the end of turn 1. Wrights on the first deploy tiles.
     for (const m of map.units) {
       const def = c.units[m.def];
       if (!def) throw new RangeError(`map ${map.id}: unknown unit ${m.def}`);
-      s.units.push(makeDrowned(ctx, def, `d${s.nextUnitNum++}`, m.x, m.y));
+      if (def.boss) s.units.push(makeDrowned(ctx, def, `d${s.nextUnitNum++}`, m.x, m.y));
+      else s.spawns.push({ x: m.x, y: m.y, def: def.id, hidden: false, opening: true });
     }
     WRIGHT_IDS.forEach((id, i) => {
       const p = s.deploy[i];
@@ -210,11 +212,15 @@ const stepEv = (ctx: Ctx, step: Extract<GameEvent, { type: 'step' }>['step']): v
   ctx.ev.push({ type: 'step', step, turn: ctx.s.turn });
 };
 
-/** R-10.2: telegraph, almanac, then the player phase of `s.turn`. */
-function beginTurn(ctx: Ctx): void {
+/**
+ * R-10.2: telegraph, almanac, then the player phase of `s.turn`. `calm` (R-10.1a, the battle's
+ * first turn after deploy): nobody telegraphs, so a boss on the board stands still this turn.
+ */
+function beginTurn(ctx: Ctx, calm = false): void {
   const s = ctx.s;
   stepEv(ctx, 'telegraph');
-  for (const u of actOrder(ctx)) if (s.units.includes(u)) telegraphUnit(ctx, u);
+  if (calm) s.calm = true;
+  else for (const u of actOrder(ctx)) if (s.units.includes(u)) telegraphUnit(ctx, u);
   placeSpawnMarks(ctx);
   // The card is rolled now (its own stream) so Fog's hiding is known before the marks are shown:
   // `spawnMarked` lists only the marks the player may see.
@@ -245,12 +251,18 @@ function endTurn(ctx: Ctx, forecast: boolean): void {
   const s = ctx.s;
   s.seq++;
   s.turnStart = null;
+  const calm = s.calm === true;
+  if (calm) delete s.calm;
   stepEv(ctx, 'weather');
   weatherStep(ctx);
   if (checkWin(ctx)) return;
 
-  stepEv(ctx, 'drowned');
-  for (const u of actOrder(ctx)) if (s.units.includes(u)) attackUnit(ctx, u);
+  // R-10.1a: the calm opening turn has no Drowned step (nothing was telegraphed); the opening
+  // marks rise in the surface step below.
+  if (!calm) {
+    stepEv(ctx, 'drowned');
+    for (const u of actOrder(ctx)) if (s.units.includes(u)) attackUnit(ctx, u);
+  }
   if (s.turnLimit > 0 && s.turn >= s.turnLimit) {
     win(ctx, 'survived');
     return;
@@ -405,7 +417,7 @@ export function applyBattleAction(
         if (s.phase !== 'deploy') throw illegal(action, 'not in the deploy phase');
         ctx.ev.push({ type: 'battleStart', mapId: s.mapId, turnLimit: s.turnLimit });
         s.turn = 1;
-        beginTurn(ctx);
+        beginTurn(ctx, true);
         break;
       }
       case 'move': {
@@ -568,7 +580,7 @@ const manhattan = (ax: number, ay: number, bx: number, by: number): number =>
   Math.abs(ax - bx) + Math.abs(ay - by);
 
 /** Distance from a tile to the nearest footprint tile of `u`. */
-function distToUnit(u: Unit, x: number, y: number): number {
+function distToUnit(u: Pick<Unit, 'x' | 'y' | 'size'>, x: number, y: number): number {
   const dx = Math.max(u.x - x, 0, x - (u.x + u.size - 1));
   const dy = Math.max(u.y - y, 0, y - (u.y + u.size - 1));
   return dx + dy;
@@ -581,7 +593,11 @@ function distToUnit(u: Unit, x: number, y: number): number {
  * crowding a wright already placed and not covering the same Drowned. Ties go to reading order.
  */
 export function autoDeployTiles(s: BattleState): Coord[] {
-  const drowned = s.units.filter((u) => u.side === 'drowned');
+  // calm16 (R-10.1a): the opening marks stand in for the Drowned that will rise on them.
+  const drowned: Pick<Unit, 'id' | 'x' | 'y' | 'size'>[] = [
+    ...s.units.filter((u) => u.side === 'drowned'),
+    ...s.spawns.map((m, i) => ({ id: `mark${i}`, x: m.x, y: m.y, size: 1 as const })),
+  ];
   const houses: Coord[] = [];
   for (let y = 0; y < s.height; y++)
     for (let x = 0; x < s.width; x++) if (tileAt(s, x, y).kind === 'house') houses.push({ x, y });

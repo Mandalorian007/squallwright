@@ -13,7 +13,7 @@
 // and rng state always give the same action.
 
 import { loadContent } from '../../content';
-import { autoDeployActions, createRules } from '../../rules';
+import { autoDeployActions, createRules, isCalmTurn as rulesCalm } from '../../rules';
 import { createRng, nextFloat, type RngState } from '../../rules/rng';
 import type {
   Action,
@@ -206,6 +206,24 @@ const onMark = (b: BattleState, x: number, y: number) =>
   b.spawns.some((m) => m.x === x && m.y === y);
 
 /**
+ * calm16 (R-10.1a): the calm opening turn, with no Drowned but bosses on the board and the
+ * opening marks waiting to rise. Nothing can be hit, so the bot sets up: it walks toward the rings.
+ */
+export const isCalmTurn = (b: BattleState): boolean =>
+  rulesCalm(b) ||
+  (b.spawns.length > 0 && !b.units.some((u) => u.side === 'drowned' && !isBossUnit(b, u)));
+
+/**
+ * How far (x, y) is from being set up on a calm turn: the Manhattan distance to the nearest
+ * mark, past 2 (two tiles off is in reach of every hero next turn; closer gains nothing).
+ */
+function setupDistance(b: BattleState, x: number, y: number): number {
+  let d = Number.POSITIVE_INFINITY;
+  for (const m of b.spawns) d = Math.min(d, Math.abs(m.x - x) + Math.abs(m.y - y));
+  return Number.isFinite(d) ? Math.max(0, d - 2) : 0;
+}
+
+/**
  * What the coming Drowned turn will cost if the turn ended in `state` (from `forecastTurn`):
  * house hits, wright damage, wrights down, a loss. 0 outside the player phase.
  */
@@ -371,6 +389,7 @@ function bestMove(
   const all = !Number.isFinite(samples);
   const n = all ? moves.length : samples;
   const boss = all && bossInPlay(b);
+  const calm = !bossInPlay(b) && isCalmTurn(b);
   const base = threatOf(rules, state);
   let best: { action: Action; score: number } | null = null;
   for (let i = 0; i < n; i++) {
@@ -379,6 +398,9 @@ function bestMove(
     const { score: own, preview } = scoreAction(rules, state, m, base);
     let score = own + (onMark(b, m.x, m.y) && u.hp > 1 ? 8 : 0);
     if (boss) score -= 0.5 * (bossDistance(b, m.x, m.y) - bossDistance(b, u.x, u.y));
+    // calm16: on the calm turn a step toward the rings is worth 1 a tile (a boss fight leans on
+    // the boss already).
+    else if (calm) score -= setupDistance(b, m.x, m.y) - setupDistance(b, u.x, u.y);
     const next = rules
       .legalActions(preview.state)
       .filter((a) => a.type === 'ability' && a.unit === u.id);
@@ -401,12 +423,15 @@ function unitsDistance(units: readonly Unit[], x: number, y: number): number {
   return Number.isFinite(d) ? d : 0;
 }
 
+// calm16: on the calm turn, with no Drowned yet, the novice walks toward the rings instead.
 const drownedDistance = (b: BattleState, x: number, y: number) =>
-  unitsDistance(
-    b.units.filter((u) => u.side === 'drowned'),
-    x,
-    y,
-  );
+  isCalmTurn(b)
+    ? setupDistance(b, x, y)
+    : unitsDistance(
+        b.units.filter((u) => u.side === 'drowned'),
+        x,
+        y,
+      );
 
 /** The Drowned whose attack hits a house in the coming turn's forecast (never a boss: see dist). */
 function houseThreats(rules: RulesApi, state: GameState): Unit[] {

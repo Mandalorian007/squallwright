@@ -93,9 +93,14 @@ type H = ReturnType<typeof harness>;
 
 /** Into the player's turn: a deploy phase (pre-D-032 rules) is confirmed; auto-deploy skips it. */
 function begin(h: H) {
-  const first = h.start();
-  if (h.state.battle?.phase === 'deploy') return h.dispatch({ type: 'confirmDeploy' });
-  return first;
+  let cue = h.start();
+  if (h.state.battle?.phase === 'deploy') cue = h.dispatch({ type: 'confirmDeploy' });
+  // calm16 (R-10.1a): the calm opening turn teaches nothing; the Drowned rise as it ends.
+  if (h.state.battle?.calm) {
+    expect(cue).toBeNull();
+    cue = h.dispatch({ type: 'endTurn' });
+  }
+  return cue;
 }
 
 /**
@@ -146,7 +151,8 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     // onboard13 (audit #15): the red badges are read before the first action. Picking Hesper
     // first counts as having learned to pick a hero, so "Tap Wren" never needs to show.
     expect(h.shown).toEqual(['intents', 'move', 'ability', 'endTurn']);
-    expect(h.state.battle?.turn).toBe(2);
+    // calm16: turn 1 is the calm opening (R-10.1a), so the lesson's turn is turn 2.
+    expect(h.state.battle?.turn).toBe(3);
   });
 
   it('says each line in a few warm words, naming Hint and Undo once', () => {
@@ -222,8 +228,9 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     begin(h);
     expect(t.taught).toBe(false);
     playTurnOne(h, { readNotes: true });
-    // Turn 2: every cue has had its line and none is up, so the battle's own cards may show.
-    expect(h.state.battle?.turn).toBe(2);
+    // Turn 3 (after the calm opening and the lesson's turn): every cue has had its line and none
+    // is up, so the battle's own cards may show.
+    expect(h.state.battle?.turn).toBe(3);
     expect(t.active).toBeNull();
     expect(t.finished).toBe(false);
     expect(t.taught).toBe(true);
@@ -346,7 +353,7 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
 });
 
 describe('intent tiles come from the rules', () => {
-  /** Millrace once the wrights are placed: the Drowned have telegraphed. */
+  /** Millrace on turn 2: the Drowned have risen and telegraphed. */
   const battle = () => {
     const start = rules.newBattle(setupForMap(content, 'millrace', { seed: 'tut' }));
     if (start.phase !== 'deploy') return start;
@@ -354,7 +361,8 @@ describe('intent tiles come from the rules', () => {
       { version: 1, run: null, battle: start },
       { type: 'confirmDeploy' },
     );
-    return s.state.battle!;
+    // calm16: past the calm opening turn (R-10.1a); the risen Drowned telegraph on turn 2.
+    return rules.applyAction(s.state, { type: 'endTurn' }).state.battle!;
   };
 
   it('a two-tile boss throws its line from the edge it faces, both ways when it says so', () => {

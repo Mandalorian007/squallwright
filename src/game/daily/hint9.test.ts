@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../../content';
 import { createRules } from '../../rules';
+import { risenOpening } from '../../rules/testing';
 import type { Action, GameState } from '../../rules/types';
 import { doomedHeroes, type HintPlan, hintPlan } from '../controller/assist';
 import { addDays } from './date';
@@ -26,7 +27,9 @@ const OLD_DAILY7 = { wren: [3, 6], osric: [3, 4], hesper: [4, 4] } as Record<
   string,
   [number, number]
 >;
-function pinDaily7(s: GameState): GameState {
+function pinDaily7(g: GameState): GameState {
+  // calm16: the pinned board is the old turn 1, with the Drowned already up.
+  const s = risenOpening(content, g);
   const b = s.battle!;
   return {
     ...s,

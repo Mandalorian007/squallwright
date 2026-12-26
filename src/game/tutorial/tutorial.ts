@@ -79,6 +79,8 @@ export function createTutorial(
   let active: { def: CueDef; cue: TutorialCue } | null = null;
   let queue: Pending[] = [];
   let last: Moment | null = null;
+  /** calm16: the last step saw the calm opening turn (R-10.1a). */
+  let wasCalm = false;
   /**
    * onboard13: the lesson is fixed on the first step with a battle, from the progress as it was
    * then: lesson 1 on the battle that teaches (until won), then 2 (Osric), then 3 (Hesper), each
@@ -146,7 +148,11 @@ export function createTutorial(
       if (!battle) return null;
       if (lesson === null) lesson = lessonFor(battle.mapId);
       if (lesson === 0) return null;
-      const m: Moment = { state, battle, events, ui, lesson };
+      // calm16: the Ready tap that ends the calm opening teaches nothing yet: its events don't
+      // count as having ended a turn, so the End turn line still comes on turn 2.
+      const fromCalm = wasCalm && !battle.calm;
+      wasCalm = battle.calm === true;
+      const m: Moment = { state, battle, events: fromCalm ? [] : events, ui, lesson };
       last = m;
       // Won: the lesson is learned, and no cue shows again. Lost (D-030a): the battle that
       // teaches is played again from its start, so the line goes quiet but the cues not yet seen
@@ -160,6 +166,14 @@ export function createTutorial(
         return null;
       }
       if (battle.phase === 'lost') {
+        active = null;
+        queue = [];
+        return null;
+      }
+      // calm16 (R-10.1a): the calm opening turn has no Drowned to teach with. The lesson waits
+      // for turn 2 (nothing is marked learned meanwhile); the battle's own line says "They rise
+      // next turn".
+      if (battle.calm) {
         active = null;
         queue = [];
         return null;
