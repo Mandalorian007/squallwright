@@ -124,8 +124,9 @@ const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, minW: 63.5, minH: 32 },
   { name: '667x375', width: 667, height: 375, minW: 55.5, minH: 32.5 },
   { name: '932x430', width: 932, height: 430, minW: 70.5, minH: 35.5 },
-  { name: '390x844', width: 390, height: 844, minW: 52, minH: 44 },
-  { name: '360x780', width: 360, height: 780, minW: 47.5, minH: 40.5 },
+  // edges16: whole tiles at a busy tip (calm16's turn-1 spawn marks often sit there): 50.9, 46.9.
+  { name: '390x844', width: 390, height: 844, minW: 50.5, minH: 44 },
+  { name: '360x780', width: 360, height: 780, minW: 46.5, minH: 40.5 },
   { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 47 },
 ] as const;
 

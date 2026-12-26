@@ -134,8 +134,9 @@ const VIEWPORTS = [
 // Frame9 (critic8 P1): maps with a house on a side tip (the-light, weir: the left tip; sea-wall,
 // mill-dam: the right). Frame8's fixed crop cut those houses in half.
 for (const vp of [
-  { name: '390x844', width: 390, height: 844, minW: 49.5 },
-  { name: '360x780', width: 360, height: 780, minW: 45.5 },
+  // edges16: sea-wall's kept span now reaches both tips (whole tiles): 47.8 at 390, 44.0 at 360.
+  { name: '390x844', width: 390, height: 844, minW: 47.5 },
+  { name: '360x780', width: 360, height: 780, minW: 43.8 },
 ] as const) {
   test.describe(`frame9 tips @ ${vp.name}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height }, isMobile: true, hasTouch: true });
@@ -344,7 +345,9 @@ for (const vp of VIEWPORTS) {
       // ability and putting her down, not a px of movement (D-030c's aim rule holds).
       const picked = await frame();
       expect(picked[0]).toBe(f0[0]);
-      expect(Math.abs(picked[5]! - picked[3]!)).toBeLessThanOrEqual(Math.abs(f0[5]! - f0[3]!) + 0.3);
+      expect(Math.abs(picked[5]! - picked[3]!)).toBeLessThanOrEqual(
+        Math.abs(f0[5]! - f0[3]!) + 0.3,
+      );
       f0 = picked;
       same(await frame());
       // With the bottom strip's commands up, the board is still whole and clear of the HUD.
