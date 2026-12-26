@@ -30,6 +30,16 @@ export const WINDUP: Record<AbilityId, number> = {
  */
 export const HOUSE_BEAT = 0.55;
 
+/**
+ * onboard13 (audit #15: "the enemy turn passes in under 1 s with an unexplained -1"): every
+ * Drowned attack is a readable beat of its own: the attacker flashes and rears (its wind-up),
+ * the blow lands, and the result holds long enough to see who was hit. 0.8 queue s is ~0.53 s
+ * on screen at the Drowned pace (1.5×), inside the 0.5-0.7 s the onboarding brief asks for, and
+ * ~0.21 s with a finger held down (3.75×). (0.95 measured 3.7 s for a 4-attack turn: too slow.) Longer than HOUSE_BEAT, so a house hit's own beat
+ * plays inside it. pace7's turn budgets grow by the same, on purpose (pace.test.ts, pace7.spec).
+ */
+export const ATTACK_BEAT = 0.8;
+
 /** A shoved unit's step, one tile, seconds (the board's push slide; architecture §4). */
 export const PUSH_TILE = 0.17;
 /**
@@ -146,7 +156,7 @@ export function fxDuration(e: GameEvent): number {
     case 'surface':
       return 0.3;
     case 'attack':
-      return e.intent.kind === 'lob' ? 0.35 : e.intent.kind === 'flood' ? 0.3 : 0;
+      return ATTACK_BEAT;
     default:
       return 0;
   }

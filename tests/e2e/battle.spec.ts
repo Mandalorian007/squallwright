@@ -472,11 +472,13 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
   test('the first cue shows at the start, and the next follows a pick', async ({ page }) => {
     await openBattle(page, 'seed=13');
     expect((await state(page)).battle?.mapId).toBe('millrace');
-    // D-032: no deploy; the battle opens on the player's turn with the selectWright cue.
+    // D-032: no deploy. onboard13 (audit #15): the battle opens on the red-badge line, read before
+    // the first action, with no intro card over it.
     expect((await state(page)).battle?.phase).toBe('player');
-    await expect(help(page)).toHaveText('Tap a hero to pick them.');
+    await expect(help(page)).toHaveText(/^Red badges show where the Drowned bite next/);
+    await expect(page.getByTestId('intro-card')).toHaveCount(0);
     await shot(page, 'integrate/tutorial-844x390-start');
-    // Pick a hero: the move cue (content text.tutorial.move) follows.
+    // Pick a hero (a tap on a hero also closes the note): the move cue follows.
     const wren = (await state(page)).battle!.units.find((u) => u.id === 'wren')!;
     await tapTile(page, wren.x, wren.y);
     // integrate12: the cue may name the marked Drowned too ("Wren: tap a lit tile to move, or …").
@@ -530,7 +532,7 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     await openBattle(page, 'seed=7&bot=1');
     await frames(page);
     await expect(page.locator('.sw-read__body')).not.toHaveText(
-      /Red badges show|Undo takes back anything|or Hint if you're stuck/,
+      /Red badges show|Undo takes it back|or Hint if you're stuck/,
     );
   });
 });

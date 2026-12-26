@@ -4,7 +4,8 @@
 // its card the first time it is on the board or active, at most PER_TURN kinds a player turn (on one
 // card since intro9), the most urgent first, never a turn with no card while one is due, and the weather on
 // the chip at the start of a turn is taught that turn (final5, critic5 #1: the Squall card never
-// showed, the Rain card came a turn after the rain).
+// showed, the Rain card came a turn after the rain). Since onboard13 (audit #9) a weather card only
+// rides on a battle's first card, so a boss fight never stacks a weather card every turn.
 
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -85,7 +86,10 @@ function campaign(maps: string[], seed: string) {
       const b = s.battle;
       if (b.turn !== turn) {
         turn = b.turn;
-        const due = introsDue(s, seen);
+        // onboard13 (audit #9): a weather card only rides on a battle's first card; after that
+        // the Now ribbon tells it and its card waits for a later battle.
+        const opened = shown.some((x) => x.map === map);
+        const due = introsDue(s, seen).filter((k) => !opened || !k.startsWith('weather:'));
         look();
         const here = shown.filter((x) => x.map === map && x.turn === turn);
         // Something new is on the board: this turn teaches it, never none (two when two are due).
