@@ -1242,6 +1242,18 @@ export function createRender(ctx: SwCtx): BoardView {
     add(u.x, u.y);
     // The last add was the wright's own tile: the anchor when the set is wider than the screen.
     show(scr.px, scr.py);
+    // integrate15 (aim5 turn 2): polish14's bigger portrait tiles let a hero's reach run out to
+    // an empty side tip, and panning it all on pushed a Drowned at the far side off screen. The
+    // threats come first: the frame's keep span (houses, units, intents, marks: what the fit
+    // guarantees fits at zoom 1) is panned back on after the reach, by the smallest move, so a
+    // lit tile on an empty tip may sit at the edge but every threat stays in view.
+    const b = lastBattle;
+    if (b) {
+      span();
+      eachKeep(b, add);
+      add(u.x, u.y);
+      if (Number.isFinite(fx.x0)) show(scr.px, scr.py, KEEP_HALF, KEEP_PX);
+    }
   };
 
   const layer: BoardView = {

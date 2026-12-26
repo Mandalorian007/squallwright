@@ -83,6 +83,12 @@ the player phase, or `null` outside it. It is deterministic for a given state, s
 turn only when it finds nothing worth doing, and runs in a few milliseconds (measured 6 ms at worst on the test
 machine, against a 50 ms budget).
 
+**R-0.11a The Hint teaches, it never arms** (flow15, D-041). The first tap on Hint rings the hero
+to use ("Try Wren. Tap Hint again to see where."); the second shows where and on what (the target
+tile and a short line). Neither tap selects an armed action or confirms anything: the player still
+taps the target and Confirm. A plan with no step says why in 10 words or fewer ("Every house is
+safe. Tap End turn."), and a doomed hero points at Undo (`ui/hint.ts:describeHint`).
+
 **R-0.12 The Hint's plan** (`src/game/controller/assist.ts:hintPlan`, refine3). The plan starts
 from `suggestAction` and weighs a wright's health about the same as a house (`HURT_WEIGHT` 1 per
 point, `WRIGHT_DOWN` 2 more for a knock-out). When the suggestion costs a wright health, or a
@@ -817,6 +823,49 @@ surface steps. (`state.ts:checkWin`)
 
 **R-12.4 Losing.** Glass reaches 0, or all three wrights are down → the battle and the run are lost.
 
+**R-12.d The boss dive** (bosses14, D-038). *At half health a boss dives. It calls up Drowned. Sink
+them and it rises.*
+
+- **Threshold.** `dive.at = floor(sum of the bosses' starting HP / 2)`. The Choir counts its three
+  singers' HP together.
+- **The crossing hit stops at half.** Any damage past half is lost, so a big Bolt can't skip the
+  phase and the fight always has a middle act. A hit that can only sink one singer without
+  reaching half doesn't count as crossing.
+- **The dive.** Every boss with `dive` goes under (`submerged`). Its intent is cleared, so the board
+  shows no boss attack coming. While under it takes 0 damage (damage mod `submerged`), can't be
+  frozen, sets no intent, and no scheduled wave is marked.
+- **The call.** `calls` Drowned (`def`, beetle) surface **at once** on the free spawn tiles farthest
+  from any house, reading order breaking ties; no RNG decides the placement. They arrive like any
+  fresh Drowned: they telegraph in the enemy phase and strike a turn later.
+- **The rise.** When the last called Drowned sinks, the bosses rise (`bossRise`). They telegraph in
+  the next enemy phase, so a rise never brings an attack the board didn't show. A boss dives once
+  per fight.
+- **Who dives.** Dredger calls 2, Anchor calls 2, Choir calls 1. **The Eye doesn't dive**: it has its
+  own phase (Maelstrom → Engine, R-11.8).
+- **Mend.** A boss win always mends like a clean win (3 glass, `MEND_CLEAN`).
+
+Events: `bossDive { units, def, marks }`, `bossRise { units, def }`. One calm banner per transition
+("The Dredger dives / Sink the Drowned it calls to bring it up.", "The Dredger rises"); the
+submerged boss sinks into its tile, dimmed and without an intent. (`src/rules/dive.test.ts`,
+design and numbers: `docs/design/bosses14.md`)
+
+**R-12.w Weak spots** (bossfeel15, D-038; content field `exploit`). Each region boss has one weak
+spot the board can reach, named in its inspect card and intro tip:
+
+- **The Dredger** (`exploit: "mire"`, always conductive). Lightning that reaches it **through the
+  water** (any chain tile after the first, not a direct Bolt on it) jams it: it is `mired`
+  (`mired` event), skips its attack this turn (`attackSkipped`, reason `mired`; no dig) and doesn't
+  move at the next telegraph. The Mill Dam has a mill pond so a chain can reach it.
+  (`lightning.ts:strike`, `drowned.ts:attackUnit`)
+- **The Anchor** (`exploit: "chainFreeze"`). Rime's lance still shatters it for 5, and then its
+  **chain stays frozen**: it is left `frozen` and skips its yank this turn. The ice is on the chain,
+  not its body: other hits land normally (no shatter bonus) until the round end thaws it.
+  (`abilities.ts:rimeLance`, `damage.ts`)
+- **The Maelstrom** is conductive, so a Bolt on the river reaches it.
+- **The Choir** keeps its shared pool (R-11.7f): one Bolt links the singers.
+
+A weak spot never touches a submerged boss (R-12.d).
+
 ---
 
 ## 13. Undo, Stillwater and previews (R-13)
@@ -851,14 +900,33 @@ S, W; rime N, E, S, W), undoMove; then rewind; then endTurn. Run actions: choose
 continue, pickUpgrade (in id order), mendGlass (only when the glass is below the max), skipUpgrade.
 (`run.ts:legalRunActions`)
 
+**R-13.5 Attack marks** (marks15, D-040). Each Drowned intent is one mark: a bold red chevron (an
+arrow) that leaves from the attacker's tile edge, never its face, and points at what it will hit;
+a line intent runs to the lane's last tile. A telegraphed hit on a unit shows as hollow,
+red-rimmed **risk pips** on that unit's own HP plate (one per point it will lose); a preview that
+kills swaps the pips for a skull. There are no numbered damage diamonds and no "−N" tags.
+Skips, freeze and DOWN chips sit on their unit. Spawn tiles are a calm violet ripple with still
+bubbles (no pulse, no orange), named once per battle ("Drowned rise here next turn").
+Inspecting a Drowned dims the other Drowned's intents. Marks show forecasts (R-13.3), so they
+obey the same rule: a mark that differs from what happens is a P0 bug.
+
 ---
 
 ## 14. The run (R-14)
 
 **R-14.1 Route.** Choose Reedwater, Gale Cliffs and Rime Fens in any order. Each region is
-**`region.battles` battles (2) then its boss** (D-024). After all three, the **Drowned Bay**: a region
+**`region.battles` battles then its boss** (D-024). The Reedwater has **3** battles (flow15, D-041),
+Gale Cliffs and Rime Fens 1 each. After all three, the **Drowned Bay**: a region
 of its own in content (`order: last`, 0 battles, boss map the-eye), one final battle, the Maelstrom
-then the Engine. Breaking the Engine wins the run. A full run is 10 battles. (`run.ts:regionMaps`)
+then the Engine. Breaking the Engine wins the run. A full run is **9 battles**: 3 + Dredger, 1 +
+Anchor, 1 + Choir, the Eye. (`run.ts:regionMaps`)
+
+**R-14.1a The tutorial region** (flow15, D-041). A first run starts in the Reedwater, and its three
+battles are reordered so the lessons come first, one hero each: Millrace (Wren's Bolt), then
+Sluice (Osric's throw; ice and a chasm, no boss), then Reedbeds (Hesper's Rime), then the Dredger.
+Only the order changes; the list keeps its length and its boss (`scenes/flow.ts:TUTORIAL_MAPS`,
+`tutorialRunBattle`). An old save whose Reedwater list is shorter gets unused pool maps before its
+boss; a run already on the boss stays on it (`game/save-migration-casual.ts`).
 
 **R-14.2 Between battles.** Wrights return at full HP. A won battle mends the glass: **+1 mark**, or
 **+2** if no house was hit (a clean win), never above the max (`glassRestored`, sent only when the
@@ -985,7 +1053,7 @@ Each is a choice where the design is silent. Accept by number.
 | X-1 | Rime: frozen units "can't be hurt"; Shatter: "frozen enemies take +2". | Shatter overrides immunity for Drowned. | Shatter adds 2 to the hit that lands after the thaw. | **A** (P-37), now baseline: frozen wrights are immune; a frozen Drowned takes +2 from the next hit and thaws. Keeps "freeze it, then hit it" a one-turn combo for every wright. |
 | X-2 | Gust card "every unbraced unit slides" (board-wide) vs sit. 4 "gust east on row 3". | Board-wide. | Banded. | **Banded** (P-15): the situations are the spec, and a whole-board shove every Gust would swamp the board. Same for "Rows turn wet": 1 band, 2 after a Calm. |
 | X-3 | Upgrades are charge cores "that wash up after each battle" vs "each region boss drops a charge core". | A core after every battle (12 per run for 6 upgrades). | One core per region boss (3 per run). | **B** (R-14.3): matches sit. 9 ("one charge core to spend before the next region") and makes the choice matter. See Q-2. |
-| X-4 | "40-minute runs" and "5-minute battles" vs 3 regions × (3 battles + boss) + the Bay = 13 battles (~65 min). | Keep 3 + boss per region. | 2 + boss per region (10 battles). | **A** for now (it's stated twice); Q-1 for the user. **Settled by D-024: B** (2 + boss per region, 10 battles; R-14.1). |
+| X-4 | "40-minute runs" and "5-minute battles" vs 3 regions × (3 battles + boss) + the Bay = 13 battles (~65 min). | Keep 3 + boss per region. | 2 + boss per region (10 battles). | **A** for now (it's stated twice); Q-1 for the user. **Settled by D-024: B** (2 + boss per region, 10 battles; R-14.1); now 9 battles (D-041). |
 | X-5 | "Squall" is both a weather card and Osric's upgrade. | Keep both names. | Rename the upgrade (e.g. "Gale"). | **Rename the upgrade** (Q-5); ids stay distinct either way (`squall` upgrade vs `squall` card kind). |
 | X-6 | Ice "slides units" and is "walkable". | Walkers slide too. | Only forced movement slides. | **B** (P-12): you never lose control of a walk; pushes on ice are the payoff. |
 | X-7 | Grounded: "wrights immune to her chains" vs "turns friendly fire off for your lightning". | Chain only. | The whole Bolt. | **Whole Bolt** (P-38). |
@@ -1011,7 +1079,8 @@ places where the situation text and the rules don't line up word for word:
 
 - **Q-1** Run length: 13 battles (3 regions × 4, plus the Bay) is about an hour at 5 minutes a battle.
   Keep it, or cut to 2 battles + boss per region to hit 40 minutes? Settled by D-024: 2 + boss per
-  region, 10 battles (R-14.1).
+  region, 10 battles (R-14.1). Since D-041 a run is 9 battles (3 in the Reedwater, 1 each in the
+  other two regions).
 - **Q-2** Charge cores: one per region boss (3 per run, 3 of 6 upgrades; recommended), or one per
   battle?
 - **Q-3** Can the glass ever go back up? Settled by D-020: yes (R-14.2, R-14.3a).
