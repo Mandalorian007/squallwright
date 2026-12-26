@@ -39,3 +39,24 @@ describe('motion and contrast preferences', () => {
     expect(w.subs).toHaveLength(0);
   });
 });
+
+describe('the in-game motion choice (settings20)', () => {
+  it('overrides the OS either way and tells listeners only when the answer moves', async () => {
+    const { setMotionChoice } = await import('./motion');
+    const osOn = fakeWin({ '(prefers-reduced-motion: reduce)': true });
+    const seen: boolean[] = [];
+    const off = onReducedMotion((on) => seen.push(on), osOn);
+    setMotionChoice('full');
+    expect(prefersReducedMotion(osOn)).toBe(false);
+    setMotionChoice('reduce');
+    expect(prefersReducedMotion(osOn)).toBe(true);
+    setMotionChoice('auto');
+    expect(prefersReducedMotion(osOn)).toBe(true);
+    // An OS change while overridden is not news.
+    setMotionChoice('full');
+    for (const fn of osOn.subs) fn({ matches: true });
+    off();
+    setMotionChoice('auto');
+    expect(seen).toEqual([false, true, false]);
+  });
+});

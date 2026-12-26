@@ -1,0 +1,494 @@
+/**
+ * The Settings screen, the About screen and the "Reset progress?" ask (settings20). Each is one
+ * storm-glass sheet on the engine's panel stack, in the How to play card's style (cream primary
+ * button, slate glass), so they look the same over the title and over the pause sheet.
+ *
+ * Settings: sound (title only: the pause sheet under it already has the switch and sliders),
+ * reduce motion (Auto follows the device), text size, haptics (only where the device can
+ * vibrate), About, and Reset progress (title only: a battle's open stores would write their
+ * data back). Every change is saved at once and applied live (game/settings.ts).
+ *
+ * About: the build, credits, a privacy placeholder (the policy text is the owner's: see
+ * docs/privacy-draft.md) and the bundled packages' licences (src/content/licences.json, made by
+ * scripts/licences.mjs).
+ */
+import licences from '../content/licences.json';
+import {
+  readSettings,
+  resetProgress,
+  type Settings,
+  type SettingsSave,
+  settingsStore,
+  updateSettings,
+} from '../game/settings';
+import { TOKENS } from './carnival';
+
+export type SettingsBus = 'music' | 'sfx';
+
+/** What the Settings screen needs of the audio layer (the HUD's `HudAudio` fits). */
+export interface SettingsAudio {
+  readonly muted: boolean;
+  setMuted(muted: boolean): void;
+  volume(bus: SettingsBus): number;
+  setVolume(bus: SettingsBus, volume: number): void;
+}
+
+interface StackLike {
+  push(opts: {
+    content: HTMLElement;
+    label: string;
+    modal: boolean;
+    dismissible: boolean;
+    closeOnBackdrop?: boolean;
+    className?: string;
+    onClose?: () => void;
+  }): { close(): void };
+}
+
+export interface SettingsOptions {
+  stack: StackLike;
+  doc: Document;
+  /** Where it opened: the title offers sound and Reset progress; the pause sheet does not. */
+  from: 'title' | 'pause';
+  audio?: SettingsAudio | null;
+  /** After a reset: reload, so the title reads the empty save (default `location.reload`). */
+  onReset?: () => void;
+  /** Tests pass their own store. */
+  store?: SettingsSave;
+  onClose?: () => void;
+}
+
+/** Player-facing words, in one place. */
+export const SETTINGS_WORDS = {
+  title: 'Settings',
+  sound: 'Sound',
+  music: 'Music',
+  effects: 'Effects',
+  motion: 'Reduce motion',
+  motionNote: 'Auto follows your device.',
+  text: 'Text size',
+  haptics: 'Vibration',
+  about: 'About and credits',
+  reset: 'Reset progress',
+  done: 'Done',
+  resetTitle: 'Reset progress?',
+  resetBody:
+    'Your run, Daily Squall record and tutorial start over. Your settings stay. This cannot be undone.',
+  resetKeep: 'Keep progress',
+  resetGo: 'Reset',
+  aboutTitle: 'About',
+  version: 'Version',
+  credits: 'Credits',
+  creditLines: [
+    'Squallwright: a weather tactics game.',
+    'Made with the Thunderclap engine.',
+    'Designed and built with AI assistance.',
+    'All art, music and sound are made in code.',
+  ],
+  privacy: 'Privacy',
+  privacyLine: 'Privacy details coming soon.',
+  licences: 'Open-source licences',
+} as const;
+
+const CSS = `
+.tc-panel:has(> .sw-set), .tc-panel:has(.sw-set) { ${TOKENS}
+  background: var(--sc-glass-solid); border: 3px solid var(--sc-line); border-radius: 20px; color: var(--sc-text);
+  box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22),
+    inset 0 0 28px rgba(120, 190, 195, 0.1), 0 5px 0 rgba(2, 8, 10, 0.8), 0 18px 40px rgba(0, 0, 0, 0.5); }
+.tc-panel-host:has(.sw-set) .tc-backdrop { background: var(--sc-scrim); }
+.sw-set { ${TOKENS}
+  font-family: var(--sw-font-body); color: var(--sc-text); display: flex; flex-direction: column;
+  gap: 12px; width: min(88vw, 460px); text-align: left; max-height: 86vh; }
+.sw-set__kicker { margin: 0; font-family: var(--sc-font); font-weight: 900; font-size: 30px;
+  line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: var(--sc-text);
+  text-shadow: 0 3px 0 var(--sc-line); }
+.sw-set__list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden;
+  min-height: 0; padding: 2px; }
+.sw-set__row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-height: 44px; }
+.sw-set__label { flex: 1 1 auto; min-width: 0; font-family: var(--sc-font); font-weight: 800; font-size: 18px;
+  letter-spacing: 0.02em; color: var(--sc-text); }
+.sw-set__note { margin: -6px 0 0; font-size: 14px; line-height: 1.3; color: var(--sc-soft); }
+.sw-set__seg { display: flex; gap: 4px; flex: none; }
+.sw-set__opt, .sw-set__btn { min-height: 44px; min-width: 44px; padding: 4px 12px; border-radius: 12px;
+  font-family: var(--sc-font); font-weight: 800; font-size: 17px; letter-spacing: 0.02em; cursor: pointer;
+  touch-action: manipulation; color: var(--sc-text);
+  background: linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%);
+  border: 3px solid var(--sc-line); box-shadow: inset 0 0 0 1px var(--sc-rim), 0 3px 0 rgba(2, 8, 10, 0.75); }
+.sw-set__opt[aria-pressed='true'], .sw-set__opt[aria-checked='true'] { color: var(--sc-ink);
+  background: var(--sc-gold-bg); }
+.sw-set__opt[aria-checked='false'] { color: var(--sc-soft); background: rgba(16, 28, 32, 0.94); }
+.sw-set__vol { flex: 1 1 140px; max-width: 200px; min-width: 120px; min-height: 44px; accent-color: var(--sc-gold); cursor: pointer; }
+.sw-set__rule { height: 2px; background: var(--sc-rim); border: 0; margin: 2px 0; flex: none; }
+.sw-set__btn--wide { width: 100%; text-align: left; }
+.sw-set__btn--danger { color: var(--sc-text); border-color: var(--sc-threat-lo); }
+.sw-set__foot { display: flex; gap: 8px; padding-bottom: 4px; flex: none; }
+.sw-set__main { flex: 1 1 0; min-height: 56px; font-size: 24px; color: var(--sc-ink); background: var(--sc-gold-bg);
+  box-shadow: var(--sc-gold-shadow); }
+.sw-set__foot > .sw-set__btn:not(.sw-set__main) { flex: 1 1 0; min-height: 56px; font-size: 20px; }
+.sw-set__opt:active, .sw-set__btn:active { transform: translateY(3px); }
+.sw-set__opt:focus-visible, .sw-set__btn:focus-visible, .sw-set__vol:focus-visible,
+.sw-set summary:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 3px; }
+.sw-set__h { margin: 4px 0 0; font-family: var(--sc-font); font-weight: 800; font-size: 20px; line-height: 1.1;
+  letter-spacing: 0.02em; color: var(--sc-gold); }
+.sw-set__p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--sc-soft); }
+.sw-set__p strong { color: var(--sc-text); }
+.sw-set details { border: 2px solid var(--sc-line); border-radius: 12px; background: var(--sc-panel-lo); }
+.sw-set summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 4px 12px; cursor: pointer;
+  font-size: 15px; color: var(--sc-text); }
+.sw-set summary small { color: var(--sc-soft); font-size: 13px; }
+.sw-set pre { margin: 0; padding: 8px 12px 12px; max-height: 40vh; overflow: auto; white-space: pre-wrap;
+  font: 12px/1.4 ui-monospace, monospace; color: var(--sc-soft); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sw-set { width: min(92vw, 640px); gap: 8px; max-height: 92vh; }
+  .sw-set__kicker { font-size: 24px; }
+  .sw-set__main, .sw-set__foot > .sw-set__btn:not(.sw-set__main) { min-height: 48px; font-size: 20px; }
+}
+`;
+
+function ensureStyle(doc: Document): void {
+  if (doc.getElementById('sw-settings-style')) return;
+  const st = doc.createElement('style');
+  st.id = 'sw-settings-style';
+  st.textContent = CSS;
+  doc.head.append(st);
+}
+
+type Kid = Node | string | null | false;
+
+function el(
+  doc: Document,
+  tag: string,
+  attrs: Record<string, string> = {},
+  ...kids: Kid[]
+): HTMLElement {
+  const e = doc.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k) e.append(k);
+  return e;
+}
+
+function button(
+  doc: Document,
+  label: string,
+  cls: string,
+  testid: string,
+  run: () => void,
+  attrs: Record<string, string> = {},
+): HTMLButtonElement {
+  const b = el(
+    doc,
+    'button',
+    { class: cls, type: 'button', 'data-testid': testid, ...attrs },
+    label,
+  );
+  b.addEventListener('click', run);
+  return b as HTMLButtonElement;
+}
+
+/** A row of choices, one pressed: Auto / On / Off, Normal / Large. */
+function segmented<T extends string>(
+  doc: Document,
+  label: string,
+  testid: string,
+  options: readonly (readonly [T, string])[],
+  current: T,
+  pick: (v: T) => void,
+): HTMLElement {
+  const group = el(doc, 'div', { class: 'sw-set__seg', role: 'group', 'aria-label': label });
+  const btns = options.map(([value, text]) =>
+    button(
+      doc,
+      text,
+      'sw-set__opt',
+      `${testid}-${value}`,
+      () => {
+        for (const b of btns) b.setAttribute('aria-pressed', String(b.dataset.value === value));
+        pick(value);
+      },
+      { 'aria-pressed': String(value === current), 'data-value': value },
+    ),
+  );
+  group.append(...btns);
+  return el(
+    doc,
+    'div',
+    { class: 'sw-set__row' },
+    el(doc, 'span', { class: 'sw-set__label' }, label),
+    group,
+  );
+}
+
+/** An On / Off switch that reads as one (role switch, the state as its words). */
+function switchRow(
+  doc: Document,
+  label: string,
+  testid: string,
+  on: () => boolean,
+  flip: (next: boolean) => void,
+): HTMLElement {
+  const sw = button(
+    doc,
+    '',
+    'sw-set__opt',
+    testid,
+    () => {
+      flip(!on());
+      show();
+    },
+    { role: 'switch', 'aria-label': label },
+  );
+  const show = () => {
+    sw.textContent = on() ? 'On' : 'Off';
+    sw.setAttribute('aria-checked', String(on()));
+  };
+  show();
+  return el(
+    doc,
+    'div',
+    { class: 'sw-set__row' },
+    el(doc, 'span', { class: 'sw-set__label' }, label),
+    sw,
+  );
+}
+
+function slider(
+  doc: Document,
+  label: string,
+  testid: string,
+  audio: SettingsAudio,
+  bus: SettingsBus,
+) {
+  const input = el(doc, 'input', {
+    class: 'sw-set__vol',
+    type: 'range',
+    min: '0',
+    max: '100',
+    step: '5',
+    value: String(Math.round(audio.volume(bus) * 100)),
+    'aria-label': label,
+    'data-testid': testid,
+  }) as HTMLInputElement;
+  input.addEventListener('input', () => audio.setVolume(bus, Number(input.value) / 100));
+  return el(
+    doc,
+    'label',
+    { class: 'sw-set__row' },
+    el(doc, 'span', { class: 'sw-set__label' }, label),
+    input,
+  );
+}
+
+const canVibrate = (): boolean =>
+  typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+
+/** Open the Settings sheet. Returns its close. */
+export function openSettings(opts: SettingsOptions): () => void {
+  const { doc, stack } = opts;
+  ensureStyle(doc);
+  const store = opts.store ?? settingsStore();
+  let s: Settings = readSettings(store);
+  const set = (patch: Partial<Settings>) => {
+    s = updateSettings(patch, store, doc);
+  };
+  let handle: { close(): void } | null = null;
+  const close = () => handle?.close();
+  const W = SETTINGS_WORDS;
+  const list = el(doc, 'div', { class: 'sw-set__list' });
+  const audio = opts.from === 'title' ? opts.audio : null;
+  if (audio) {
+    list.append(
+      switchRow(
+        doc,
+        W.sound,
+        'set-sound',
+        () => !audio.muted,
+        (on) => audio.setMuted(!on),
+      ),
+      slider(doc, W.music, 'set-music', audio, 'music'),
+      slider(doc, W.effects, 'set-effects', audio, 'sfx'),
+      el(doc, 'hr', { class: 'sw-set__rule' }),
+    );
+  }
+  list.append(
+    segmented(
+      doc,
+      W.motion,
+      'set-motion',
+      [
+        ['auto', 'Auto'],
+        ['reduce', 'On'],
+        ['full', 'Off'],
+      ] as const,
+      s.motion,
+      (motion) => set({ motion }),
+    ),
+    el(doc, 'p', { class: 'sw-set__note' }, W.motionNote),
+    segmented(
+      doc,
+      W.text,
+      'set-text',
+      [
+        ['normal', 'Normal'],
+        ['large', 'Large'],
+      ] as const,
+      s.text,
+      (text) => set({ text }),
+    ),
+  );
+  if (canVibrate()) {
+    list.append(
+      switchRow(
+        doc,
+        W.haptics,
+        'set-haptics',
+        () => s.haptics,
+        (haptics) => set({ haptics }),
+      ),
+    );
+  }
+  list.append(
+    el(doc, 'hr', { class: 'sw-set__rule' }),
+    button(doc, W.about, 'sw-set__btn sw-set__btn--wide', 'set-about', () =>
+      openAbout({ stack, doc }),
+    ),
+  );
+  if (opts.from === 'title') {
+    list.append(
+      button(doc, W.reset, 'sw-set__btn sw-set__btn--wide sw-set__btn--danger', 'set-reset', () =>
+        askReset(stack, doc, () => {
+          resetProgress();
+          close();
+          (opts.onReset ?? (() => doc.defaultView?.location.reload()))();
+        }),
+      ),
+    );
+  }
+  const content = el(
+    doc,
+    'div',
+    { class: 'sw-set', 'data-testid': 'settings' },
+    el(doc, 'h2', { class: 'sw-set__kicker' }, W.title),
+    list,
+    el(
+      doc,
+      'div',
+      { class: 'sw-set__foot' },
+      button(doc, W.done, 'sw-set__btn sw-set__main', 'set-done', close),
+    ),
+  );
+  handle = stack.push({
+    content,
+    label: W.title,
+    modal: true,
+    dismissible: true,
+    closeOnBackdrop: true,
+    className: 'sw-panel-host',
+    onClose: () => opts.onClose?.(),
+  });
+  return close;
+}
+
+/** The in-game "Reset progress?" ask (never `window.confirm`). */
+export function askReset(stack: StackLike, doc: Document, confirm: () => void): void {
+  ensureStyle(doc);
+  const W = SETTINGS_WORDS;
+  let handle: { close(): void } | null = null;
+  const keep = button(doc, W.resetKeep, 'sw-set__btn sw-set__main', 'reset-keep', () =>
+    handle?.close(),
+  );
+  const go = button(doc, W.resetGo, 'sw-set__btn sw-set__btn--danger', 'reset-confirm', () => {
+    handle?.close();
+    confirm();
+  });
+  const content = el(
+    doc,
+    'div',
+    {
+      class: 'sw-set',
+      'data-testid': 'reset-ask',
+      role: 'alertdialog',
+      'aria-label': W.resetTitle,
+    },
+    el(doc, 'h2', { class: 'sw-set__kicker' }, W.resetTitle),
+    el(doc, 'p', { class: 'sw-set__p' }, W.resetBody),
+    el(doc, 'div', { class: 'sw-set__foot' }, keep, go),
+  );
+  handle = stack.push({
+    content,
+    label: W.resetTitle,
+    modal: true,
+    dismissible: true,
+    closeOnBackdrop: true,
+    className: 'sw-panel-host',
+  });
+  keep.focus();
+}
+
+export interface Licence {
+  name: string;
+  version: string;
+  license: string;
+  copyright: string;
+  text: string;
+}
+
+/** The bundled packages' licences (generated; see scripts/licences.mjs). */
+export const LICENCES: readonly Licence[] = licences;
+
+/** The build, as the title shows it ("0.0.1+abc1234"). */
+export const appVersion = (): string =>
+  typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+
+/** Open the About sheet. */
+export function openAbout(opts: { stack: StackLike; doc: Document; onClose?: () => void }): void {
+  const { doc, stack } = opts;
+  ensureStyle(doc);
+  const W = SETTINGS_WORDS;
+  let handle: { close(): void } | null = null;
+  const list = el(
+    doc,
+    'div',
+    { class: 'sw-set__list' },
+    el(doc, 'h3', { class: 'sw-set__h' }, W.version),
+    el(doc, 'p', { class: 'sw-set__p', 'data-testid': 'about-version' }, `v${appVersion()}`),
+    el(doc, 'h3', { class: 'sw-set__h' }, W.credits),
+    ...W.creditLines.map((line) => el(doc, 'p', { class: 'sw-set__p' }, line)),
+    el(doc, 'h3', { class: 'sw-set__h' }, W.privacy),
+    el(doc, 'p', { class: 'sw-set__p', 'data-testid': 'about-privacy' }, W.privacyLine),
+    el(doc, 'h3', { class: 'sw-set__h' }, W.licences),
+    ...LICENCES.map((l) =>
+      el(
+        doc,
+        'details',
+        { 'data-testid': 'about-licence' },
+        el(doc, 'summary', {}, `${l.name} ${l.version}`, el(doc, 'small', {}, l.license)),
+        el(doc, 'pre', {}, l.text),
+      ),
+    ),
+  );
+  const content = el(
+    doc,
+    'div',
+    { class: 'sw-set', 'data-testid': 'about' },
+    el(doc, 'h2', { class: 'sw-set__kicker' }, W.aboutTitle),
+    list,
+    el(
+      doc,
+      'div',
+      { class: 'sw-set__foot' },
+      button(doc, W.done, 'sw-set__btn sw-set__main', 'about-done', () => handle?.close()),
+    ),
+  );
+  handle = stack.push({
+    content,
+    label: W.aboutTitle,
+    modal: true,
+    dismissible: true,
+    closeOnBackdrop: true,
+    className: 'sw-panel-host',
+    onClose: () => opts.onClose?.(),
+  });
+}
