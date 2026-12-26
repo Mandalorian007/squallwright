@@ -100,8 +100,8 @@ function checkSettled(before: RunState, after: GameState, events: GameEvent[], w
     wrightsDown: before.totals.wrightsDown + b.stats.wrightsDown,
     battlesWon: before.totals.battlesWon + (won ? 1 : 0),
   });
-  // bosses14: a region boss sunk mends the whole glass.
-  const mend = !won ? 0 : b.kind === 'boss' ? run.glassMax : b.stats.housesHit === 0 ? 3 : 2;
+  // bosses14: a region boss sunk always mends as a clean win does.
+  const mend = !won ? 0 : b.stats.housesHit === 0 || b.kind === 'boss' ? 3 : 2;
   expect(run.glass, `${where}: glass`).toBe(Math.min(run.glassMax, b.glass + mend));
   expect(run.glassMax, where).toBe(before.glassMax);
   expect(run.cores, `${where}: cores`).toBe(before.cores + (won && boss ? 1 : 0));

@@ -157,10 +157,9 @@ export function settleBattle(g: GameState, ev: GameEvent[]): void {
   }
   t.battlesWon++;
   // Mending (R-14.2, D-020): a win restores 1 mark, a clean win (no house hit) 2.
-  // bosses14: a region boss sunk mends the whole glass (its dive makes the fight longer, and the
-  // region is safe now), so a long boss fight never starves the next region.
-  if (b.kind === 'boss') mend(run, run.glassMax, ev);
-  else mend(run, b.stats.housesHit === 0 ? MEND_CLEAN : MEND_WIN, ev);
+  // bosses14: a region boss sunk always mends as a clean win does (its dive makes the fight
+  // longer, and the region is safe now), so a long boss fight never starves the next region.
+  mend(run, b.stats.housesHit === 0 || b.kind === 'boss' ? MEND_CLEAN : MEND_WIN, ev);
   if (b.kind !== 'battle') {
     run.cores++;
     ev.push({ type: 'coreGained', cores: run.cores });

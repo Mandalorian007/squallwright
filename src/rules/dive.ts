@@ -1,14 +1,17 @@
 // bosses14: the boss's dive, its one mid-fight phase (docs/design/bosses14.md).
 //
 // When the bosses' summed HP first falls to half (`BattleState.dive.at`), the hit that crosses
-// stops there (the rest is lost), every boss dives and the dive calls `calls` Drowned: their marks
-// go down at once, so they surface at the end of this turn like any wave (telegraphed one step
-// ahead). While under, a boss takes no damage, can't be frozen and sets no intent. When every
-// called Drowned is sunk (or its mark was blocked) the bosses rise; they telegraph again at the
-// next turn's start, so a rise never brings an attack the board didn't show.
+// stops there (the rest is lost), every boss dives and the dive calls `calls` Drowned: they surface
+// at once on the free spawn tiles farthest from the houses, so the player always has something to
+// hit, and like any fresh Drowned they telegraph in the enemy phase and strike a turn later. While
+// under, a boss takes no damage, can't be frozen, sets no intent, and no scheduled wave is marked.
+// When every called Drowned is sunk the bosses rise; they telegraph again in the next enemy phase,
+// so a rise never brings an attack the board didn't show.
 //
-// One rule for every boss (clarity is a veto): the Dredger, the Anchor, the Choir and the Engine.
+// One rule for every boss that has `dive` (clarity is a veto): the Dredger, the Anchor, the Choir.
+// The Eye keeps its own Maelstrom-to-Engine phase and no dive (docs/design/bosses14.md).
 
+import { freshId, makeDrowned } from './drowned';
 import { pickWeighted } from './rng';
 import { type Ctx, defOf, inBounds, tileAt, unitAt } from './state';
 import type { Coord, SpawnMark, Unit, UnitDefId } from './types';
@@ -111,23 +114,25 @@ export function startDive(ctx: Ctx, by: Unit): void {
       : [{ item: 'beetle' as UnitDefId, weight: 1 }];
   const marks: SpawnMark[] = [];
   for (const p of cands.slice(0, dv.calls)) {
-    const m: SpawnMark = {
+    marks.push({
       x: p.x,
       y: p.y,
       def: pickWeighted(s.rng.spawn, pool),
       hidden: false,
       called: true,
-    };
-    s.spawns.push(m);
-    marks.push({ ...m });
+    });
   }
   ctx.ev.push({ type: 'bossDive', units, def: by.def, marks });
-  // `spawnMarked` carries every visible mark (it replaces the board's), the called ones included.
-  if (marks.length > 0)
-    ctx.ev.push({
-      type: 'spawnMarked',
-      marks: s.spawns.filter((m) => !m.hidden).map((m) => ({ ...m })),
-    });
+  // The called Drowned surface at once, so the player always has something to hit while the
+  // boss is under; like any fresh Drowned they telegraph in the enemy phase and strike a turn on.
+  for (const m of marks) {
+    const def = ctx.c.units[m.def];
+    if (!def) throw new RangeError(`unknown called def ${m.def}`);
+    const nu = makeDrowned(ctx, def, freshId(ctx), m.x, m.y);
+    nu.called = true;
+    s.units.push(nu);
+    ctx.ev.push({ type: 'surface', unit: nu.id, def: nu.def, at: { x: m.x, y: m.y } });
+  }
   riseCheck(ctx);
 }
 

@@ -514,7 +514,7 @@ export function placeSpawnMarks(ctx: Ctx): void {
   }
 }
 
-function freshId(ctx: Ctx): string {
+export function freshId(ctx: Ctx): string {
   const s = ctx.s;
   for (;;) {
     const id = `d${s.nextUnitNum++}`;
