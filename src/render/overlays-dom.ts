@@ -86,7 +86,7 @@ const CSS = `
 .sw-bdg[hidden] { display: none; }
 .sw-bdg--threat { width: 23px; height: 23px; }
 .sw-bdg--threat::before { content: ''; position: absolute; inset: 3px; transform: rotate(45deg); border-radius: 4px;
-  background: repeating-linear-gradient(45deg, #ff6a3d 0 4px, #c8361a 4px 7px); border: 2.5px solid #1a0d14;
+  background: repeating-linear-gradient(45deg, #e8323c 0 4px, #a3151f 4px 7px); border: 2.5px solid #1a0d14;
   box-shadow: 0 2px 0 #1a0d14; }
 .sw-bdg--threat span { position: relative; color: #fff; font-size: 14px; text-shadow: 0 1px 0 #1a0d14, 0 0 3px #1a0d14; }
 .sw-bdg--done { width: 16px; height: 16px; border-radius: 50%; background: #e8e2cf; color: #0f1830;
@@ -98,7 +98,7 @@ const CSS = `
 .sw-bdg--threat.sw-bdg--stopped::before { background: #cfe8f2; border-color: #22404f; box-shadow: 0 2px 0 #22404f; }
 .sw-bdg--stopped span { color: #1d4d66; font-size: 13px; text-shadow: none; }
 .sw-bdg--threat.sw-bdg--house { width: auto; min-width: 26px; height: 24px; padding: 0 5px; gap: 2px;
-  background: #e0442a; border: 2.5px solid #1a0d14; border-radius: 7px; box-shadow: 0 2px 0 #1a0d14; box-sizing: border-box; }
+  background: #c8202c; border: 2.5px solid #1a0d14; border-radius: 7px; box-shadow: 0 2px 0 #1a0d14; box-sizing: border-box; }
 .sw-bdg--house::before { display: none; }
 .sw-bdg--house i { width: 15px; height: 14px; background: #fff;
   clip-path: polygon(50% 0, 100% 45%, 86% 45%, 86% 100%, 14% 100%, 14% 45%, 0 45%); }

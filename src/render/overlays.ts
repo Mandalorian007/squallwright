@@ -103,9 +103,15 @@ const SIG = 1 / SELF_K;
 /** A house tile's signal frame at full strength: 0.8 of a plain signal frame's light. */
 const HOUSE_GLOW = (GLOW.signal * 0.8) / SELF_K;
 
+/**
+ * marks17 (visual panel #3: the orange threat beam sat beside Wren's yellow): every threat mark
+ * (hit tiles, the attacker's line, house targets) is one crimson family, well off the heroes'
+ * gold, teal and blue in hue, and darker than gold in grey. The DOM threat badges match.
+ */
+export const THREAT_HEX = '#e8323c';
 const C = {
-  signal: lin(HEX.signal),
-  signalFill: lin(HEX.signal, 0.34),
+  signal: lin(THREAT_HEX),
+  signalFill: lin(THREAT_HEX, 0.34),
   charge: lin(HEX.charge),
   chargeFill: lin(HEX.charge, 0.14),
   /** Deploy tiles: a quiet bone tint and a hairline (glow5: was a bright cream glow). */
@@ -177,24 +183,24 @@ const C = {
   /** A push that goes nowhere: a bone frame, matte (glyph9: was bone at a 0.2 glow). */
   stuck: matte(HEX.bone, 0.7, 0.3),
   /** A hit this preview averts: the ring's ghost, unlit. */
-  averted: lin(HEX.signal, 0.28),
+  averted: lin(THREAT_HEX, 0.28),
   /**
    * A house tile's marks sit beside its lamp (a point light at the tile's front corner), which
    * lit the old full-colour frame past white (the L-shaped glows, playtest). These keep almost
    * no albedo and carry their colour as self-light instead, so the lamp can't blow them out.
    */
-  houseSignal: lin(HEX.signal, 1, SELF_K),
+  houseSignal: lin(THREAT_HEX, 1, SELF_K),
   /**
    * Signal marks lying on the ground (arrows, frames, rings): self-lit like houseSignal. A house
    * lamp lights the ground for about two tiles round, and lit at full colour these went white
    * (the L-shaped glows by the houses were a Drowned's arrow into the house tile, board4b).
    */
-  sigFlat: lin(HEX.signal, 1, SELF_K),
+  sigFlat: lin(THREAT_HEX, 1, SELF_K),
   /** Charge brackets lying on the ground (hover, strike, squall marks): self-lit, the same way. */
   chgFlat: lin(HEX.charge, 1, SELF_K),
-  houseAverted: lin(HEX.signal, 0.28, SELF_K),
+  houseAverted: lin(THREAT_HEX, 0.28, SELF_K),
   /** The chain over a tile it only passes: links, no fill, no frame. */
-  link: lin(HEX.signal, 0.7, 0.75),
+  link: lin(THREAT_HEX, 0.7, 0.75),
   /**
    * marks15 (casual panel: the pulsing orange spawn squares were the loudest thing on screen):
    * a spawn is a calm violet ripple with a few still bubbles, the Drowned's own family colour
@@ -206,7 +212,7 @@ const C = {
    * marks15 (ITB telegraph): the line from an attacking Drowned to its target tile, drawn over
    * the models with a dark edge so every attacker's aim reads at a glance. Matte threat red.
    */
-  threatLine: matte(HEX.signal, 1, 0.62),
+  threatLine: matte(THREAT_HEX, 1, 0.62),
   /**
    * board8 (critic: the wind band's white bars read as picket fences, rain's were near
    * invisible): the weather band is a soft wash plus the weather's own moving sign, all matte at
@@ -266,6 +272,8 @@ const AIM_HERO: Record<string, readonly [Rgba, Rgba, Rgba]> = {
  * strength, so the tile still reads as lit, and the unit on top reads first.
  */
 export const UNDER_UNIT = 0.3;
+/** marks17: a hit tile's dashed frame under a standing unit (its plate and the line carry it). */
+const UNDER_FRAME = 0.25;
 const READY_DEFAULT: Rgba = matte(HEX.bone, 1, 0.9);
 
 /** Screen-right in world xz under the camera's yaw (the camera looks along (-1, -, -1)). */
@@ -406,6 +414,39 @@ const HINT_DIM = 0.3;
 const LANE_DIM = 0.6;
 /** How dim the other targets draw while one is armed (polish5). */
 const ARMED_DIM = 0.4;
+/** marks17: the other targets once a preview shows (a hairline under the faint line). */
+const ARMED_FAINT = 0.22;
+/** marks17: threats the aimed action leaves alone, and the spawn marks, while aiming. */
+const AIM_QUIET = 0.5;
+const AIM_HIDE = 0.22;
+
+/** marks17 census: a mark under this alpha is faint (a dimmed, stepped-back telegraph). */
+const FAINT = 0.3;
+
+/**
+ * marks17 census: the family a colour name belongs to (one mark per family per tile), or null
+ * for what is not a mark (dark keylines, the weather's wash and signs, which are ground).
+ */
+export function censusFamily(name: string, mesh: string): string | null {
+  if (name === 'reachKey' || name === 'edge') return null;
+  if (/Wash$|Sign$/.test(name)) return null;
+  if (name === 'threatLine') return 'threat-line';
+  if (/^(signal|signalFill|sigFlat|houseSignal|link)$/.test(name))
+    return mesh === 'arrow' || mesh === 'ball' ? 'threat-line' : 'threat';
+  if (/^(averted|houseAverted)$/.test(name)) return 'threat-cancelled';
+  if (/^reach/.test(name)) return 'move';
+  if (/^aim_/.test(name) || /^aim/.test(name)) return 'aim';
+  if (/^(strikeMark|armed)$/.test(name)) return 'aim';
+  if (name === 'charge' || name === 'chain') return 'chain';
+  if (name === 'chargeFill' || name === 'kill') return 'chain';
+  if (/^sel/.test(name)) return 'selected';
+  if (/^ready/.test(name)) return 'ready';
+  if (/^spawn/.test(name)) return 'spawn';
+  if (name === 'harm') return 'hurt-ring';
+  // A tile turning to water (a dig, a flood): its pool and ripples are one mark.
+  if (/^(water|ripple|tide|tideMark)$/.test(name)) return 'flood';
+  return name.replace(/^\?/, 'other-');
+}
 
 export class Overlays {
   hoverTile: Coord | null = null;
@@ -521,7 +562,10 @@ export class Overlays {
     private readonly model: BoardModel,
     private readonly space: BoardSpace,
     private readonly board: ReturnType<typeof boardQuery>,
-  ) {}
+  ) {
+    // marks17: the mark-count probe (scripts/mark-count.mjs) reads the live overlays. Dev only.
+    if (import.meta.env?.DEV) (globalThis as { __swMarks?: Overlays }).__swMarks = this;
+  }
 
   private topAt(x: number, y: number): number {
     const t = this.model.tile(x, y);
@@ -630,6 +674,11 @@ export class Overlays {
     return false;
   }
 
+  /** marks17: an ability is being aimed (its targets show): the board quiets round it. */
+  private aiming(): boolean {
+    return (this.sel?.targets.length ?? 0) > 0;
+  }
+
   draw(d: Drawer, time: number): void {
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
     // Matte marks take their colour from the moon: a unit's shadow would blot them.
@@ -637,7 +686,7 @@ export class Overlays {
     this.deploy(d, time);
     this.band(d, time);
     // A preview that wins the battle cancels every mark (tune10): they draw dim, going.
-    d.dim = this.previewWins ? Overlays.VANISH_DIM : 1;
+    d.dim = this.previewWins ? Overlays.VANISH_DIM : this.aiming() ? AIM_HIDE : 1;
     this.spawns(d, time);
     d.dim = 1;
     this.intents(d, time, pulse);
@@ -963,6 +1012,9 @@ export class Overlays {
       const f = this.focus;
       if (f !== null && f !== u.id && this.model.byId.get(f)?.side === 'drowned')
         d.dim *= FOCUS_DIM;
+      // marks17: while aiming, a threat the aimed action leaves alone steps back, so the line
+      // the action changes is the one that reads; it comes back when the aim is dropped.
+      else if (d.dim === 1 && this.aiming() && !this.hurt.has(u.id)) d.dim = AIM_QUIET;
       this.sinkStop = stop === 'frozen' ? 1 : stop ? 2 : 0;
       this.sinkPv = !weather && pvStop !== undefined;
       const it = u.intent as { damage?: number };
@@ -994,7 +1046,9 @@ export class Overlays {
           const st = this.threatStop[i];
           if (st) {
             const stopped = st === 1 ? 'frozen' : 'gone';
-            if (m.tile(x, y)?.kind === 'house') {
+            // marks17 (one chip a target): a house the preview saves wears its "Saves house"
+            // chip alone, not the muted diamond as well.
+            if (m.tile(x, y)?.kind === 'house' && !this.outcomeAt(x, y)) {
               out.push({ kind: 'threat', x, y, n: 0, lift: HOUSE_BADGE, house: true, stopped });
             }
             // marks15: a cancelled hit on a unit needs no badge either: its tile's dim ghost
@@ -1004,6 +1058,8 @@ export class Overlays {
           continue;
         }
         if (m.tile(x, y)?.kind === 'house') {
+          // marks17 (one chip a target): a "Hits house!" chip already says it.
+          if (this.outcomeAt(x, y)) continue;
           // board13 (audit #12): a house hit wears a house badge, its number the hearts it
           // costs, never a damage diamond that reads like a unit's.
           out.push({ kind: 'threat', x, y, n, lift: HOUSE_BADGE, house: true });
@@ -1045,7 +1101,8 @@ export class Overlays {
     // no words over it (critic2: a NEXT TURN pill sat on a hero).
     // marks15: named once per battle ("Drowned rise next turn" on the first set of spawn
     // marks); after that the violet ripple alone says it, one mark per thing.
-    if (!this.previewWins) {
+    // marks17: while aiming, the spawn labels hide (the ripples dim) and come back after.
+    if (!this.previewWins && !this.aiming()) {
       const sp = m.spawns;
       let key = 0;
       for (let k = 0; k < sp.length; k++) {
@@ -1064,6 +1121,10 @@ export class Overlays {
         if (mk.hidden) continue;
         const on = m.unitAt(mk.x, mk.y);
         if (on && !on.gone) continue;
+        // marks17 (B3: "Drowned rise" ran under a roof): the words lie on the floor, so a house,
+        // rock or peak on a nearer tile (+x, +y: the camera looks from there) covers them. Such a
+        // mark keeps its ripple and no words; better no label than one under a roof.
+        if (this.screened(mk.x, mk.y)) continue;
         if (Math.max(Math.abs(mk.x - ax), Math.abs(mk.y - ay)) <= 1) continue;
         named++;
         ax = mk.x;
@@ -1121,6 +1182,30 @@ export class Overlays {
     }
   }
 
+  /** marks17: an outcome chip (a house saved or hit) sits on (x, y). */
+  private outcomeAt(x: number, y: number): boolean {
+    for (const b of this.outcomes) {
+      if ((b.kind === 'save' || b.kind === 'hit') && b.x === x && b.y === y) return true;
+    }
+    return false;
+  }
+
+  /**
+   * marks17: something tall stands just nearer the camera than (x, y), over where its floor
+   * words lie: a rock or peak on a side neighbour (+x or +y), or a house there or on the tile
+   * diagonally in front (its roof reaches up into the words).
+   */
+  private screened(x: number, y: number): boolean {
+    const m = this.model;
+    for (let k = 0; k < 3; k++) {
+      const t = m.tile(x + (k === 1 ? 0 : 1), y + (k === 0 ? 0 : 1));
+      if (!t) continue;
+      if (t.kind === 'house' || (k < 2 && (t.kind === 'rock' || t.kind === 'mountain')))
+        return true;
+    }
+    return false;
+  }
+
   /**
    * D-032 ready glow, made loud (critic-casual: "a ready glow I could clearly notice" was not
    * seen): a ring that ripples out from each wright that can act every second and a half. Still
@@ -1139,6 +1224,8 @@ export class Overlays {
       // hud8: the picked wright wears the bone selection ring alone; her hero ring under it made
       // the two read as one mark.
       if (this.sel?.unit === id) continue;
+      // marks17: while aiming, the other wrights' ready frames fall to a hairline.
+      d.dim = this.aiming() ? AIM_HIDE : 1;
       const u = this.model.unitById(id);
       if (!u || u.gone) continue;
       const x = Math.round(u.x);
@@ -1157,6 +1244,7 @@ export class Overlays {
       this.flat(d, 'frame', x, y, c, 0, 0.97, 0.006);
       this.flat(d, 'frame', x, y, c, 0, 0.93, 0.0065);
     }
+    d.dim = 1;
   }
 
   /** Count one intent's hit on (x, y): a unit's on its footprint's top-left, once per intent. */
@@ -1310,18 +1398,26 @@ export class Overlays {
       this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
     }
     // D-032: hatching, so an attack tile reads by pattern as well as by colour (colour-blind safe).
-    if (!house && !soak)
+    if (!house && !soak) {
+      if (d.dim < dim) d.dim = dim * UNDER_FRAME;
       this.flat(d, 'hatch', x, y, C.sigFlat, SIG * GLOW.signal * 0.5, 0.9, 0.005);
+    }
     d.dim = dim;
     if (house) {
-      // Self-lit at about 0.6 of a plain signal frame's light: orange, under the lamp, never white.
+      // marks17 (two marks a tile): a live hit on a house is the attacker's line and the red
+      // house badge over the roof; the dashed frame was a third mark saying the same. Only a
+      // hit going away (dimmed) keeps its frame, the ghost of the threat.
       const glow = (GLOW.signal * 0.6 * (0.6 + 0.4 * pulse)) / SELF_K;
-      this.flat(d, 'dashFrame', x, y, C.houseSignal, glow, 0.92, 0.003);
+      if (this.sinkGone) this.flat(d, 'dashFrame', x, y, C.houseSignal, glow, 0.92, 0.003);
       // A live hit puts the red number diamond over the roof, and a stopped one a muted diamond:
       // either says it all. Only a preview-killed intent's house may keep a (dim) target.
       if (this.sinkGone && !this.sinkStop) this.targetAt[y * this.model.w + x] = 1;
       return;
     }
+    // marks17 (two marks a tile): a unit under the hit already wears the attacker's line and its
+    // plate's red-rimmed pips; its tile's frame steps back to a hairline and loses its ring.
+    const under = this.standing(x, y);
+    if (under) d.dim = dim * UNDER_FRAME;
     this.flat(
       d,
       'dashFrame',
@@ -1332,7 +1428,8 @@ export class Overlays {
       0.92,
       0.003,
     );
-    if (!soak) {
+    d.dim = dim;
+    if (!soak && !under) {
       this.flat(
         d,
         'hitRing',
@@ -1605,7 +1702,8 @@ export class Overlays {
     if (lane) {
       if (this.hint && this.hint.unit === s.unit) d.dim = HINT_DIM;
       // board13 (audit #3/#4): no brackets on every lane tile; a faint hairline is enough.
-      d.dim *= LANE_DIM;
+      // marks17: once a preview shows, the empty lane steps back with the other targets.
+      d.dim *= s.armed && this.lastPreview ? ARMED_FAINT : LANE_DIM;
       for (let i = 0; i < lane.length; i++) {
         const p = lane[i]!;
         this.flat(d, 'thinFrame', p.x, p.y, hero ? hero[2] : C.aimLane, 0, 0.86, 0.002);
@@ -1613,11 +1711,17 @@ export class Overlays {
       d.dim = 1;
     }
     const armed = s.armed ?? null;
+    // marks17: with a preview up, only what it does reads at full strength; the other targets
+    // fall to a faint hairline (still tappable), and one the preview already marks (a Drowned it
+    // hurts, a tile its chain runs through) draws nothing more.
+    const shown = armed !== null && this.lastPreview !== null;
     for (let i = 0; i < s.targets.length; i++) {
       const p = s.targets[i]!;
       this.hintDim(d, p.x, p.y);
+      const other = armed !== null && (armed.x !== p.x || armed.y !== p.y);
+      if (other && shown && this.previewTouches(p.x, p.y)) continue;
       // The armed tile stands out; the other targets step back (still tappable).
-      if (armed && (armed.x !== p.x || armed.y !== p.y)) d.dim = Math.min(d.dim, ARMED_DIM);
+      if (other) d.dim = Math.min(d.dim, shown ? ARMED_FAINT : ARMED_DIM);
       // hero10: a unit on the tile keeps the frame, brackets and ring, and only a faint wash.
       const under = this.standing(p.x, p.y);
       const dim = d.dim;
@@ -1643,7 +1747,7 @@ export class Overlays {
       this.flat(d, 'brackets', p.x, p.y, C.aimMark, 0, 0.86, 0.003);
     }
     d.dim = 1;
-    this.targetRings(d, s.targets, hero ? hero[1] : C.aimRing);
+    if (!shown) this.targetRings(d, s.targets, hero ? hero[1] : C.aimRing);
     if (armed && this.model.tile(armed.x, armed.y)) {
       // The chosen tile: a bone keyline frame, the hero's thick frame and a ring over it all.
       const ring = hero ? hero[1] : C.aimRing;
@@ -1821,6 +1925,7 @@ export class Overlays {
     this.pvCast = null;
     this.pvFrozen.clear();
     this.pvWake.clear();
+    this.pvChainTiles.clear();
     this.previewWins = false;
     this.outcomes = [];
     if (!p) return;
@@ -1838,7 +1943,9 @@ export class Overlays {
       if (e.type === 'push' && !pushed.includes(e.unit)) pushed.push(e.unit);
       else if (e.type === 'fall') fell.add(e.unit);
     }
+    this.pvChain.length = 0;
     for (const e of p.events) this.previewEvent(e, pos, hp);
+    this.chainPath(pos);
     // (previewEvent set pvCast: TS still holds the null from the reset above.)
     const cast = this.pvCast as Extract<GameEvent, { type: 'cast' }> | null;
     if (cast?.ability === 'gust') {
@@ -1865,7 +1972,11 @@ export class Overlays {
         if (u.side !== 'drowned' || !u.frozen || u.hp <= 0 || this.dead.has(u.id)) continue;
         if (this.model.byId.get(u.id)?.frozen) continue;
         const c = pos.get(u.id);
-        if (c) this.mark('flake', c.x, c.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
+        // marks17 (two marks a tile): the Drowned the lance strikes already wears the lance's
+        // end, the armed frame and its plate's loss; its ❄ chip says it stays frozen.
+        const h = hp.get(u.id);
+        const struck = h !== undefined && h.hp < h.before;
+        if (c && !struck) this.mark('flake', c.x, c.y, C.rime, GLOW.rime, 0.7, 0.03, YAW);
         this.pvWake.add(u.id);
       }
     }
@@ -2019,6 +2130,70 @@ export class Overlays {
     this.outcomes = out;
   }
 
+  /** The chain links of the preview being built (chainPath draws them). */
+  private readonly pvChain: Extract<GameEvent, { type: 'chain' }>[] = [];
+  /** Tiles (y * 1024 + x) the drawn chain line runs through. */
+  private readonly pvChainTiles = new Set<number>();
+
+  /**
+   * marks17: the chain as one clean line. A chain spreads through every water tile (a two-wide
+   * channel drew a lattice of parallel strokes), so only the links on the way from the struck
+   * tile to each Drowned it reaches are drawn: one matte zigzag in the caster's colour, no
+   * glow; what each Drowned loses rides on its plate.
+   */
+  private chainPath(pos: Map<string, Coord>): void {
+    const links = this.pvChain;
+    this.pvChainTiles.clear();
+    if (links.length === 0) return;
+    const key = (c: Coord) => c.y * 1024 + c.x;
+    const parent = new Map<number, Extract<GameEvent, { type: 'chain' }>>();
+    for (const e of links) if (!parent.has(key(e.to))) parent.set(key(e.to), e);
+    const ends = new Set<number>();
+    for (const [id, c] of pos) {
+      if (this.model.byId.get(id)?.side !== 'drowned') continue;
+      if (parent.has(key(c))) ends.add(key(c));
+    }
+    const keep = new Set<Extract<GameEvent, { type: 'chain' }>>();
+    for (const k of ends) {
+      let e = parent.get(k);
+      for (let guard = 0; e && !keep.has(e) && guard < 256; guard++) {
+        keep.add(e);
+        e = parent.get(key(e.from));
+      }
+    }
+    const c = AIM_HERO[this.sel?.unit ?? '']?.[1] ?? C.aimMark;
+    for (const e of keep) {
+      this.pvChainTiles.add(key(e.from));
+      this.pvChainTiles.add(key(e.to));
+      // A zigzag between the two tile centres (a11y R1: a lightning stroke, not a plain bar).
+      const x0 = this.space.wx(e.from.x);
+      const z0 = this.space.wz(e.from.y);
+      const x1 = this.space.wx(e.to.x);
+      const z1 = this.space.wz(e.to.y);
+      const y = Math.max(this.topAt(e.from.x, e.from.y), this.topAt(e.to.x, e.to.y)) + 0.18;
+      this.marks.push({
+        mesh: 'zigzag',
+        x: (x0 + x1) / 2,
+        y,
+        z: (z0 + z1) / 2,
+        sx: Math.hypot(x1 - x0, z1 - z0),
+        sy: 1,
+        sz: 1,
+        rot: Math.atan2(-(z1 - z0), x1 - x0),
+        c,
+        emissive: 0,
+        blink: 0,
+      });
+    }
+  }
+
+  /** marks17: the preview already marks (x, y): a unit it hurts stands there, or its chain runs. */
+  private previewTouches(x: number, y: number): boolean {
+    const u = this.model.unitAt(x, y);
+    if (u && this.hurt.has(u.id)) return true;
+    return this.pvChainTiles.has(y * 1024 + x);
+  }
+
   /** Units the current preview hurts or kills (each has a target ring; tests read it). */
   readonly hurt = new Set<string>();
 
@@ -2027,6 +2202,9 @@ export class Overlays {
    * signal for harm to a wright (a threat), bone for your harm to a Drowned (marks6).
    */
   private targetRing(u: UnitView): void {
+    // marks17 (two marks a tile at most): a Drowned's plate already shows what it loses (the
+    // skull, "-N"), so only a wright the action hurts gets the red ring, a warning.
+    if (u.side !== 'wright') return;
     const ux = Math.round(u.x);
     const uy = Math.round(u.y);
     const n = u.size;
@@ -2104,35 +2282,15 @@ export class Overlays {
   ): void {
     switch (e.type) {
       case 'strike':
-        // The struck tile: the one pending focus, so it is the brightest selection mark (charge
-        // brackets over a hairline), but matte (glow5: it bloomed white) and no flood.
+        // The struck tile: the one pending focus. marks17: one mark (the brackets), not three:
+        // the armed frame already lights the tile; matte (glow5: it bloomed white), no flood.
         this.mark('brackets', e.at.x, e.at.y, C.strikeMark, 0, 0.95, 0.004);
-        this.mark('thinFrame', e.at.x, e.at.y, C.aim, 0, 0.9, 0.006);
-        this.mark('quad', e.at.x, e.at.y, C.aimFill, 0, 0.9);
         break;
-      case 'chain': {
-        this.mark('brackets', e.to.x, e.to.y, C.aimMark, 0, 0.8, 0.004);
-        // A zigzag between the two tile centres (a11y R1: a lightning stroke, not a plain bar).
-        const x0 = this.space.wx(e.from.x);
-        const z0 = this.space.wz(e.from.y);
-        const x1 = this.space.wx(e.to.x);
-        const z1 = this.space.wz(e.to.y);
-        const y = Math.max(this.topAt(e.from.x, e.from.y), this.topAt(e.to.x, e.to.y)) + 0.18;
-        this.marks.push({
-          mesh: 'zigzag',
-          x: (x0 + x1) / 2,
-          y,
-          z: (z0 + z1) / 2,
-          sx: Math.hypot(x1 - x0, z1 - z0),
-          sy: 1,
-          sz: 1,
-          rot: Math.atan2(-(z1 - z0), x1 - x0),
-          c: C.charge,
-          emissive: GLOW.charge,
-          blink: 0,
-        });
+      case 'chain':
+        // marks17 (visual panel: ~40 chevrons on Wren's chain): no brackets on every tile the
+        // chain reaches. The links are gathered here and drawn after (chainPath) as one line.
+        this.pvChain.push(e);
         break;
-      }
       case 'move':
       case 'enemyMove': {
         const mine = e.type === 'move';
@@ -2352,5 +2510,76 @@ export class Overlays {
         false,
       );
     }
+  }
+
+  /**
+   * marks17 (visual panel 16: ~30 marks on a Bolt preview): a dev census of what the overlays
+   * draw this frame. Every mesh is replayed into a recorder, named by the colour it uses (C's
+   * keys, the hero tables, the scratch colours) and grouped per tile into families: a threat
+   * tile's fill, hatch, frame and ring are one mark; a threat line over it is another. Marks
+   * under `FAINT` alpha (a dimmed telegraph) count apart, as faint. Weather washes and dark
+   * keylines are not marks. Not a hot path: the probe calls it once per state.
+   */
+  census(time = 0): { tiles: Record<string, string[]>; faint: Record<string, string[]> } {
+    const names = new Map<unknown, string>();
+    for (const [k, v] of Object.entries(C)) names.set(v, k);
+    for (const [k, v] of Object.entries(AIM_HERO)) for (const c of v) names.set(c, `aim_${k}`);
+    for (const [k, v] of Object.entries(READY)) names.set(v, `ready_${k}`);
+    names.set(READY_DEFAULT, 'ready');
+    names.set(PUSH_ARROW, 'push');
+    names.set(this.hoverC, 'hover');
+    names.set(this.cueC, 'cue');
+    names.set(this.cueFillC, 'cue');
+    names.set(this.readyC, 'ready');
+    names.set(this.selC, 'sel');
+    names.set(this.hintC, 'hint');
+    names.set(this.flashC, 'flash');
+    names.set(this.flashFill, 'flash');
+    const meshes = new Map<unknown, string>();
+    for (const [k, v] of Object.entries(this.a)) meshes.set(v, k);
+    const tiles: Record<string, Set<string>> = {};
+    const faint: Record<string, Set<string>> = {};
+    const space = this.space;
+    const rec = {
+      dim: 1,
+      set receiveShadow(_v: boolean) {},
+      set layers(_v: number) {},
+      mesh(m: Mesh, _mat: unknown, x: number, _y: number, z: number, ...r: unknown[]) {
+        const c = r[4] as Rgba;
+        const alpha = ((c[3] ?? 1) as number) * ((r[5] as number) ?? 1) * rec.dim;
+        if (alpha < 0.03) return;
+        const name = names.get(c) ?? `?${meshes.get(m) ?? 'mesh'}`;
+        const fam = censusFamily(name, meshes.get(m) ?? '');
+        if (!fam) return;
+        const tx = Math.round(x + space.w / 2 - 0.5);
+        const ty = Math.round(z + space.h / 2 - 0.5);
+        const key = `${tx},${ty}`;
+        const bag = alpha >= FAINT ? tiles : faint;
+        if (!bag[key]) bag[key] = new Set();
+        bag[key]!.add(fam);
+      },
+    };
+    (rec as unknown as { meshTilt: unknown }).meshTilt = (
+      m: Mesh,
+      mat: unknown,
+      x: number,
+      y: number,
+      z: number,
+      sx: number,
+      sy: number,
+      sz: number,
+      rot: number,
+      _tilt: number,
+      ...r: unknown[]
+    ) => rec.mesh(m, mat, x, y, z, sx, sy, sz, rot, ...r);
+    const flash = this.flashKind;
+    this.flashKind = null;
+    this.draw(rec as unknown as Drawer, time);
+    this.flashKind = flash;
+    const out = (b: Record<string, Set<string>>) =>
+      Object.fromEntries(Object.entries(b).map(([k, v]) => [k, [...v].sort()]));
+    // A faint family already counted bright on the tile is not listed twice.
+    for (const [k, v] of Object.entries(faint)) for (const f of tiles[k] ?? []) v.delete(f);
+    return { tiles: out(tiles), faint: out(faint) };
   }
 }

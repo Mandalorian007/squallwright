@@ -228,7 +228,10 @@ describe('preview13: a threat the action cancels is crossed out where it would l
         for (const id of o.pvFrozen) {
           expect(after.units.find((v) => v.id === id)?.frozen, `${id} frozen`).toBe(true);
         }
+        // marks17 (one chip a target): a house the action saves wears "Saves house" alone, in
+        // place of its muted diamond; either says the attack there is off.
         const stopped = o.badgesOut.filter((b) => b.kind === 'threat' && b.stopped && !b.text);
+        const saved = o.badgesOut.filter((b) => b.kind === 'save').length;
         // A Drowned with a live attack that the action stops: its attack is crossed out.
         const stops = st.battle!.units.some(
           (u) =>
@@ -239,7 +242,7 @@ describe('preview13: a threat the action cancels is crossed out where it would l
             (dead.has(u.id) || o.pvFrozen.has(u.id)) &&
             !o.diff.stopped().has(u.id),
         );
-        if (stops && stopped.length > idle) cancelled++;
+        if (stops && stopped.length + saved > idle) cancelled++;
         // Nothing stopped: no more crosses than the weather's own.
         if (!stops && dead.size === 0 && o.pvFrozen.size === 0) {
           expect(stopped.length).toBeLessThanOrEqual(idle);

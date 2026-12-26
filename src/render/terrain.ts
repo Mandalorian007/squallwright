@@ -88,7 +88,10 @@ const T = {
   // calm15: a water tile reads by its shape (a sunken slab) and a cool tint, not a bright glossy
   // teal: desaturated toward the deep slate so it stays inside the ground band.
   water: mixLin(PALETTE.water, '#1c3a48', 0.5, K.water * 0.85),
-  ice: lin(PALETTE.ice, 1, 0.7),
+  // marks17 (visual panel #5: ice was the brightest thing on screen, and the cyan move frames on
+  // it read white on white): a mid-value, cool slate-blue sheet, still the lightest ground, but
+  // under the units, the marks and the move frames in grey.
+  ice: mixLin(PALETTE.ice, '#2a78b0', 0.6, 0.62),
   // calm15: rocks a step down so in grey they sit under the units, not beside them.
   rock: lin(PALETTE.stone, 1, K.rock * 0.82),
   rockDark: mixLin(PALETTE.stone, PALETTE.earthDark, 0.5, K.rock - 0.07),
@@ -259,7 +262,7 @@ export class Terrain {
   private readonly pDry: InstanceParams = { tint: T.dry };
   private readonly pDryAlt: InstanceParams = { tint: T.dryAlt };
   private readonly pWet: InstanceParams = { tint: T.wet };
-  private readonly pIce: InstanceParams = { tint: T.ice, emissive: 0.06 };
+  private readonly pIce: InstanceParams = { tint: T.ice, emissive: 0 };
   private readonly pSide: InstanceParams = { tint: T.side };
   private builtVersion = -1;
   private readonly renderer: Renderer;
