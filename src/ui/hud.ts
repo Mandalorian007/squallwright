@@ -1826,7 +1826,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     // No Drowned on the board and no shown mark: nothing a wright does now can be wasted, so End
     // turn needs no "can still act" confirm (squad8).
     if (noDrowned()) return true;
-    // calm16: the calm opening turn has nothing to waste (no one can be hit yet).
+    // calm16: the calm opening turn has nothing to waste (no one can be hit yet). A hero the
+    // weather would take still asks again (the alert check above).
     if (calmTurn()) return true;
     // Every wright is done (rime1): there is nothing left to waste, and the forecast already
     // sits on or under the button, so a Confirm would only be an extra tap every turn.
@@ -2365,7 +2366,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       // the readout line is busy with something else, the forecast rides in the button itself.
       text(
         endSub,
-        fcInLine() && fcNow && playing() && !calm && readMode() !== 'forecast'
+        fcInLine() && fcNow && playing() && (!calm || !!fcNow.alert) && readMode() !== 'forecast'
           ? endSubtitle(fcNow)
           : '',
       );

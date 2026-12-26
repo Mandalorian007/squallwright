@@ -128,8 +128,9 @@ four gentlest maps); the final turn places none. The Millrace tutorial has no wa
 Boss maps are unchanged. This replaces R-0.14's `[1, 1, 1, 0]` schedule and R-12.3's turn 5.
 **Amended by calm16 (R-10.1a):** turn 1 is the calm opening, so regular battles last **5 turns**
 (`turnLimit = 5`) and every schedule leads with a 0 (`[0, 1, 2, 0]`, or `[0, 1, 1, 0]`): the same
-two waves on turns 2 and 3 and the same four fighting turns. The Millrace tutorial stays at 4 turns
-(`[0, 0, 0]`; its roster is the tutorial lane's). `validate.ts` takes 4 or 5 (`BATTLE_TURNS`).
+two waves on turns 2 and 3 and the same four fighting turns. The Millrace tutorial goes to 5 turns
+the same way (`[0, 0, 0, 0]`): still no waves and four fighting turns, so waiting it out still loses
+(its roster is the tutorial lane's). `validate.ts` takes 4 or 5 (`BATTLE_TURNS`).
 
 **R-0.16 Stars and Easy** (battles13, D-035; `src/rules/goals.ts`). A won battle earns 1 star plus
 1 per goal met. Regular: no house hit; win by turn N (the map's `starTurn`, else `turnLimit − 1`,

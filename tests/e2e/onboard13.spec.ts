@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -39,6 +39,10 @@ test('first launch: one tap into battle 1, the red badges first, then Wren', asy
   await idle(page);
   // No card over battle 1: the line under the board teaches.
   await expect(page.getByTestId('intro-card')).toHaveCount(0);
+  // calm16 (R-10.1a): turn 1 is a calm set-up turn with one short line; the cues start on turn 2.
+  await expect(help(page)).toHaveText('They rise next turn. Get ready.');
+  await shot(page, 'onboard13/02a-battle1-calm');
+  await pastCalm(page);
   await expect(help(page)).toHaveText(/^Red arrows show where the Drowned bite next/);
   await shot(page, 'onboard13/02-battle1-red-badges');
   // A tap on the line: the next cue names the hero to pick.
@@ -55,6 +59,7 @@ test('every Drowned attack gets a readable beat of its own', async ({ page }) =>
   await boot(page, `${DEV_URL}?scene=battle&seed=13`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
+  await pastCalm(page);
   await page.evaluate(() =>
     (window as unknown as Win).__sw.battle!.dispatch({ type: 'endTurn' } as Action),
   );

@@ -124,3 +124,31 @@ export async function pixel(page: Page, x: number, y: number): Promise<string> {
     return `#${[r, gr, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   }, png.toString('base64'));
 }
+
+interface CalmProbe {
+  state(): { battle?: { calm?: true; phase?: string } | null };
+  dispatch(a: { type: 'endTurn' }): unknown;
+  busy(): boolean;
+  skip(): void;
+}
+type CalmWin = { __sw: { battle: CalmProbe | null } };
+
+/**
+ * calm16 (R-10.1a): a battle opens on a calm set-up turn with no Drowned on the board. Specs
+ * written for a board with Drowned on it end that turn first (Ready) and wait for turn 2's
+ * player phase. Does nothing once the calm turn is over.
+ */
+export async function pastCalm(page: Page): Promise<void> {
+  const calm = await page.evaluate(
+    () => (window as unknown as CalmWin).__sw.battle?.state().battle?.calm === true,
+  );
+  if (!calm) return;
+  await page.evaluate(() => (window as unknown as CalmWin).__sw.battle!.dispatch({ type: 'endTurn' }));
+  await page.waitForFunction(() => {
+    const b = (window as unknown as CalmWin).__sw.battle;
+    if (!b) return false;
+    if (b.busy()) b.skip();
+    return !b.busy() && b.state().battle?.phase === 'player';
+  });
+  await frames(page);
+}
