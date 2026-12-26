@@ -267,6 +267,18 @@ describe('HUD', () => {
     expect(document.body.textContent).toContain(
       'It can’t be frozen, but Rime’s lance still shatters it.',
     );
+    // hud17 (casual 101): three short lines (does, weak spot, beat it); the rest behind "More".
+    const shown = document.querySelectorAll('.sw-insp__lines:not(.sw-insp__more) .sw-insp__line');
+    expect(shown.length).toBeLessThanOrEqual(3);
+    expect(shown[1]?.textContent).toMatch(/^Weak spot: /);
+    expect(shown[2]?.textContent).toMatch(/^Beat it: /);
+    const more = q<HTMLButtonElement>('.sw-insp__morebtn');
+    expect(more?.hidden).toBe(false);
+    expect(q('.sw-insp__more')?.hidden).toBe(true);
+    expect(q('.sw-insp__tags')?.hidden).toBe(true);
+    more?.click();
+    expect(q('.sw-insp__more')?.hidden).toBe(false);
+    expect(more?.textContent).toBe('Less');
     hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
     expect(q('.sw-insp__hp')?.hidden).toBe(true);
     expect(q('.sw-insp__tags')?.hidden).toBe(true);

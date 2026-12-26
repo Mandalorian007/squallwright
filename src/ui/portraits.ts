@@ -3,18 +3,23 @@
  * shapes, an ink outline and one soft light, so they read on a phone at 28–64 px and in grayscale
  * by silhouette alone:
  *
- *   wren     spiky wind-swept hair with a zigzag fringe and a bolt clip; gold, a bolt behind her
- *   osric    a broad old sailor: knit cap, big white beard, a scarf streaming off in the wind; teal
- *   hesper   a pale hood crowned with ice shards, calm half-lidded eyes, a shard clasp; blue
+ *   wren     a sou'wester with goggles over a spiky zigzag fringe; gold, a bolt behind her
+ *   osric    a broad old sailor: knit cap, big rust beard, a scarf streaming off in the wind; teal
+ *   hesper   a curled slate-blue hood, fur collar, calm half-lidded eyes, a shard clasp; blue
  *   narrator the old bell under the bay (narration has no face)
  *   villager a Saltby fisherwife in a knotted headscarf
  *   drowned  a kelp-hung hood with two pale lamps for eyes
  *   dredger / anchor / choir / engine   the bosses, each its relic with eyes
  *
  * Each picture is self-contained (fills are attributes, not CSS), so no stylesheet has to know it.
- * `mood` changes the eyes, brows and mouth; `small` drops the fine detail for the HUD dock.
+ * `mood` changes the eyes, brows and mouth; `small` drops the fine detail for the HUD dock;
+ * `bust` (story17) is the story card's big, lit speaker.
  *
- *   portrait(id, { mood, small })   a fresh <svg class="sw-face" data-face=id>
+ * story17: the three heroes wear their 3D models' colours and kit (docs: src/render/units/
+ * wrights.ts): Wren's mustard sou'wester, brass goggles and oilskin; Osric's knit watch cap, rust
+ * beard, mint shirt, canvas apron and pale scarf; Hesper's slate-blue curled hood and fur collar.
+ *
+ *   portrait(id, { mood, small, bust })   a fresh <svg class="sw-face" data-face=id>
  *   SPEAKER_NAME / SPEAKER_COLOR    the label and its colour on a story card
  */
 import { type Mood, SPEAKERS, type SpeakerId } from '../content/story';
@@ -60,42 +65,58 @@ interface Pen {
   line(d: string, w?: number, color?: string): void;
   mood: Mood;
   small: boolean;
+  /** story17: the story card's big bust (no badge; props beside the figure). */
+  bust: boolean;
   /** Outline width at this detail level. */
   w: number;
 }
 
 let clipSeq = 0;
 
-/** A fresh portrait of `id`. Unknown ids throw: every speaker has a face of its own. */
+/**
+ * A fresh portrait of `id`. Unknown ids throw: every speaker has a face of its own.
+ *
+ * story17, `bust`: the story card's big speaker (160–200 px). The same drawing with no badge or
+ * disc, a taller box that leaves room for the hero's tool beside them (Wren's rod, Osric's fan,
+ * Hesper's lantern), every fill a soft top-left-lit gradient and a rim light in the speaker's
+ * colour down the right edge, so it reads as a lit toy like the 3D units, not a flat sticker.
+ */
 export function portrait(
   id: SpeakerId,
-  opts: { mood?: Mood; small?: boolean } = {},
+  opts: { mood?: Mood; small?: boolean; bust?: boolean } = {},
 ): SVGSVGElement {
   const draw = DRAW[id];
   if (!draw) throw new Error(`no portrait for "${id}"`);
+  const bust = !!opts.bust;
+  const small = !bust && !!opts.small;
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('viewBox', bust ? BUST_VIEWBOX : '0 0 64 64');
   svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', 'sw-face');
+  svg.setAttribute('class', bust ? 'sw-face sw-bust' : 'sw-face');
   svg.dataset.face = id;
   const mood = opts.mood ?? 'neutral';
   svg.dataset.mood = mood;
-  if (opts.small) svg.dataset.small = '';
-  // Everything sits inside the round badge.
-  const clipId = `sw-face-clip-${++clipSeq}`;
+  if (small) svg.dataset.small = '';
+  if (bust) svg.dataset.bust = '';
+  const seq = ++clipSeq;
   const defs = document.createElementNS(SVG_NS, 'defs');
-  const clip = document.createElementNS(SVG_NS, 'clipPath');
-  clip.setAttribute('id', clipId);
-  const disc = document.createElementNS(SVG_NS, 'circle');
-  for (const [k, v] of Object.entries({ cx: 32, cy: 32, r: 32 })) disc.setAttribute(k, String(v));
-  clip.append(disc);
-  defs.append(clip);
   svg.append(defs);
   const g = document.createElementNS(SVG_NS, 'g');
-  g.setAttribute('clip-path', `url(#${clipId})`);
+  if (bust) {
+    g.setAttribute('filter', `url(#${rimFilter(defs, seq, SPEAKER_COLOR[id])})`);
+  } else {
+    // Everything sits inside the round badge.
+    const clipId = `sw-face-clip-${seq}`;
+    const clip = document.createElementNS(SVG_NS, 'clipPath');
+    clip.setAttribute('id', clipId);
+    const disc = document.createElementNS(SVG_NS, 'circle');
+    for (const [k, v] of Object.entries({ cx: 32, cy: 32, r: 32 })) disc.setAttribute(k, String(v));
+    clip.append(disc);
+    defs.append(clip);
+    g.setAttribute('clip-path', `url(#${clipId})`);
+  }
   svg.append(g);
-  const small = !!opts.small;
-  const w = small ? 2.6 : 2;
+  const w = small ? 2.6 : bust ? 1.6 : 2;
   const pen: Pen = {
     add(tag, a) {
       const e = document.createElementNS(SVG_NS, tag);
@@ -117,16 +138,116 @@ export function portrait(
     },
     mood,
     small,
+    bust,
     w,
   };
   draw(pen);
+  if (bust) shade(defs, g, seq);
   return svg;
+}
+
+/** The bust's box: the badge's 64 × 64 widened for a tool each side, cut flat at the waist. */
+export const BUST_VIEWBOX = '-14 -6 92 72';
+
+/** Mix a #rrggbb toward white (t > 0) or black (t < 0). */
+function tint(hex: string, t: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) =>
+    Math.round(t >= 0 ? c + (255 - c) * t : c * (1 + t)),
+  );
+  return `#${ch.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * story17: soft volume. Every solid fill (not the ink, the white glints or the see-through
+ * lights) becomes a radial gradient lit from the top left, the units' key light: lighter at the
+ * top-left of each shape, its own colour in the middle, a shade darker at the far edge.
+ */
+function shade(defs: SVGDefsElement, g: SVGGElement, seq: number): void {
+  const made = new Map<string, string>();
+  for (const el of g.querySelectorAll<SVGElement>('[fill]')) {
+    const fill = el.getAttribute('fill') ?? '';
+    if (!/^#[0-9a-f]{6}$/i.test(fill) || fill === INK || fill.toLowerCase() === '#ffffff') continue;
+    if (el.hasAttribute('opacity')) continue;
+    let id = made.get(fill);
+    if (!id) {
+      id = `sw-bust-${seq}-${fill.slice(1)}`;
+      const grad = document.createElementNS(SVG_NS, 'radialGradient');
+      for (const [k, v] of Object.entries({
+        id,
+        cx: '0.34',
+        cy: '0.28',
+        r: '0.9',
+        fx: '0.3',
+        fy: '0.22',
+      }))
+        grad.setAttribute(k, v);
+      for (const [off, c] of [
+        ['0', tint(fill, 0.3)],
+        ['0.55', fill],
+        ['1', tint(fill, -0.32)],
+      ] as const) {
+        const stop = document.createElementNS(SVG_NS, 'stop');
+        stop.setAttribute('offset', off);
+        stop.setAttribute('stop-color', c);
+        grad.append(stop);
+      }
+      defs.append(grad);
+      made.set(fill, id);
+    }
+    el.setAttribute('fill', `url(#${id})`);
+    el.dataset.base = fill;
+  }
+}
+
+/**
+ * story17: the rim light. A thin crescent of the speaker's colour, lifted toward white, along
+ * the silhouette's right and top edge (the light behind them), over the ink line; plus a soft
+ * shadow under the figure. Returns the filter's id.
+ */
+function rimFilter(defs: SVGDefsElement, seq: number, color: string): string {
+  const id = `sw-bust-rim-${seq}`;
+  const f = document.createElementNS(SVG_NS, 'filter');
+  for (const [k, v] of Object.entries({
+    id,
+    x: '-10%',
+    y: '-10%',
+    width: '120%',
+    height: '120%',
+    'color-interpolation-filters': 'sRGB',
+  }))
+    f.setAttribute(k, v);
+  const prim = (tag: string, a: Record<string, string>) => {
+    const e = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(a)) e.setAttribute(k, v);
+    f.append(e);
+    return e;
+  };
+  prim('feOffset', { in: 'SourceAlpha', dx: '-1.6', dy: '1.1', result: 'shift' });
+  prim('feComposite', { in: 'SourceAlpha', in2: 'shift', operator: 'out', result: 'edge' });
+  prim('feGaussianBlur', { in: 'edge', stdDeviation: '0.35', result: 'soft' });
+  prim('feFlood', { 'flood-color': tint(color, 0.45), 'flood-opacity': '0.95' });
+  prim('feComposite', { in2: 'soft', operator: 'in', result: 'rim' });
+  prim('feComposite', { in: 'rim', in2: 'SourceAlpha', operator: 'in', result: 'rimIn' });
+  prim('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: '1.6', result: 'blur' });
+  prim('feOffset', { in: 'blur', dx: '0.8', dy: '1.6', result: 'drop' });
+  prim('feFlood', { 'flood-color': '#02080a', 'flood-opacity': '0.45' });
+  prim('feComposite', { in2: 'drop', operator: 'in', result: 'shadow' });
+  const merge = prim('feMerge', {});
+  for (const n of ['shadow', 'SourceGraphic', 'rimIn']) {
+    const m = document.createElementNS(SVG_NS, 'feMergeNode');
+    m.setAttribute('in', n);
+    merge.append(m);
+  }
+  defs.append(f);
+  return id;
 }
 
 // ---- shared parts ----------------------------------------------------------------------------
 
-/** The badge: a flat colour with one soft light up and to the left. */
+/** The badge: a flat colour with one soft light up and to the left. A bust has no badge. */
 function ground(p: Pen, color: string, light: string): void {
+  if (p.bust) return;
   p.add('rect', { x: 0, y: 0, width: 64, height: 64, fill: color });
   p.add('circle', { cx: 26, cy: 22, r: 24, fill: light, opacity: 0.45 });
 }
@@ -190,36 +311,64 @@ function wren(p: Pen): void {
   ground(p, '#ffd23f', '#fff6cf');
   // Her motif: a big pale bolt in the sky behind her.
   p.add('path', { d: 'M14 2L5 22h8L7 36L24 14h-8L22 2z', fill: '#fff8dc', opacity: 0.8 });
-  // Jacket, gold-orange scarf, a bolt badge.
-  p.shape('M7 66C8 54 17 49 32 49S56 54 57 66z', '#33475f');
-  p.shape('M21 49.5C25 54 39 54 43 49.5L45 54C39 59.5 25 59.5 19 54z', '#f39a2b');
-  if (!p.small) p.shape('M47 54l-3.6 5.4h2.6l-1.6 4.6 5-6.2h-2.7l1.8-3.8z', '#ffd23f', 1.2);
-  p.shape('M28 42h8v9h-8z', '#f9d2b0');
-  // Back hair: short and spiky, swept up and to the right (quick, bold).
-  p.shape(
-    'M17 37C14 27 17 18 26 14L23 5L32 11L36 1L40 11.5L50 6.5L46 16C50 21 50.5 29 47.5 37z',
-    '#6a3d27',
-  );
+  // story17, bust: her copper rod beside her, crowned with charge (the model's rod).
+  if (p.bust) {
+    p.add('circle', { cx: 60, cy: 9, r: 10, fill: '#fff1c2', opacity: 0.35 });
+    p.shape('M57.6 66L58.6 13h2.8L62.4 66z', '#b0673a', 1.2);
+    p.line('M56 15l-2.4 -4.4M64 15l2.4 -4.4M60 13.5V7.5', 1.6, '#b0673a');
+    p.add('circle', { cx: 60, cy: 9, r: 4.4, fill: '#fff1c2', stroke: INK, 'stroke-width': 1.2 });
+  }
+  // The mustard oilskin coat with its dark collar, a leather strap and brass buttons.
+  p.shape('M7 66C8 54 17 49 32 49S56 54 57 66z', '#f2b81f');
+  p.shape('M21 49.5C25 54 39 54 43 49.5L45 54C39 59.5 25 59.5 19 54z', '#b8860f');
+  if (!p.small) {
+    p.line('M17 56L37 66', 2.6, '#5a3f2c');
+    p.add('circle', { cx: 28, cy: 61, r: 1.3, fill: '#d9a640', stroke: INK, 'stroke-width': 0.8 });
+    p.shape('M47 54l-3.6 5.4h2.6l-1.6 4.6 5-6.2h-2.7l1.8-3.8z', '#fff1c2', 1.2);
+  }
+  p.shape('M28 42h8v9h-8z', '#f3c9a4');
+  // Brown spikes escaping under the hat at both sides (quick, bold).
+  p.shape('M20.5 31L13 35.5l6.4 0.4L15 42.5l6.6 -3.5z', '#6a3d27');
+  p.shape('M43.5 31L51 35.5l-6.4 0.4L49 42.5l-6.6 -3.5z', '#6a3d27');
   p.add('ellipse', {
     cx: 32,
-    cy: 34.5,
-    rx: 13,
-    ry: 13.5,
-    fill: '#f9d2b0',
+    cy: 36,
+    rx: 12.5,
+    ry: 13,
+    fill: '#f3c9a4',
     stroke: INK,
     'stroke-width': p.w,
   });
-  // The fringe: a zigzag like a spark across the brow.
+  // The fringe: a zigzag like a spark under the brim.
   p.shape(
-    'M19 33C18.5 23 24.5 18.5 33 18.5C40 18.5 45.5 22.5 46 30L41.5 26.5L38.5 32L35 25.5L30 31L28.5 25z',
+    'M20.5 28.5L23 34L26.5 29.5L29.5 34.5L32.5 29.5L36 34L39 29.5L42 33.5L43.5 28.5z',
     '#6a3d27',
   );
-  // Bolt hair clip.
-  p.shape('M44 16.5L39.5 23.5h3.2L40.8 29L47 21h-3.2L45.8 16.5z', '#ffd23f', p.small ? 2 : 1.4);
-  eyes(p, 27, 37.5, 36.5, 2.2);
-  worryBrows(p, 27, 37.5, 31.5, '#6a3d27');
-  cheeks(p, 23.5, 41, 40.5);
-  mouth(p, 32.2, 42.5, 3.2);
+  // The sou'wester: a mustard dome over a wide brim that dips at the back.
+  p.shape('M19 26C19 14.5 25 9.5 32 9.5S45 14.5 45 26z', '#e8a816');
+  p.shape(
+    'M8.5 28.5C9 24.5 19 22.5 32 22.5S55 24.5 55.5 28.5C55 31.5 46 30 32 29.5S9 31.5 8.5 28.5z',
+    '#b8860f',
+  );
+  if (!p.small) p.line('M24 13.5C26 11.5 29 10.8 31 10.8', 1.4, '#ffe08a');
+  // Brass goggles pushed up on the hat.
+  p.line('M19.5 20.5h25', p.small ? 2.4 : 1.8, '#5a3f2c');
+  for (const x of [27, 37]) {
+    p.add('circle', {
+      cx: x,
+      cy: 19.5,
+      r: 3.8,
+      fill: '#d9a640',
+      stroke: INK,
+      'stroke-width': p.w * 0.85,
+    });
+    p.add('circle', { cx: x, cy: 19.5, r: 2.2, fill: '#9fd8e8' });
+    if (!p.small) p.add('circle', { cx: x - 0.8, cy: 18.7, r: 0.8, fill: '#ffffff' });
+  }
+  eyes(p, 27, 37.5, 37, 2.2);
+  worryBrows(p, 27, 37.5, 32.6, '#6a3d27');
+  cheeks(p, 23.5, 41, 41);
+  mouth(p, 32.2, 43, 3.2);
 }
 
 function osric(p: Pen): void {
@@ -229,13 +378,35 @@ function osric(p: Pen): void {
     p.line('M3 22q8 -5 16 0', 2.2, '#e9fff6');
     p.line('M4 30q6 -3 11 0', 2.2, '#e9fff6');
   }
+  // story17, bust: his sailcloth fan in its brass ring, held up beside him (the model's fan).
+  if (p.bust) {
+    p.add('circle', { cx: 0, cy: 42, r: 12, fill: '#d9a640', stroke: INK, 'stroke-width': p.w });
+    p.add('circle', {
+      cx: 0,
+      cy: 42,
+      r: 9.6,
+      fill: '#bcd8cb',
+      stroke: INK,
+      'stroke-width': p.w * 0.7,
+    });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3;
+      p.line(
+        `M0 42L${(Math.cos(a) * 9.6).toFixed(2)} ${(42 + Math.sin(a) * 9.6).toFixed(2)}`,
+        1,
+        INK,
+      );
+    }
+    p.add('circle', { cx: 0, cy: 42, r: 2, fill: '#d9a640', stroke: INK, 'stroke-width': 0.9 });
+  }
   // His scarf streams off up and to the right on the wind: the silhouette's broad flag.
-  p.shape('M38 49C44 40 49 30 52 19L58 25L64 17L67 30C62 42 54 51 44 56z', '#0f6f5c');
-  if (!p.small) p.line('M46 44L56 36M50 35L59 28', 1.8, '#bff7e3');
-  // A wide oilskin coat: he is broad.
-  p.shape('M-2 66C0 54 13 49 32 49S64 54 66 66z', '#7b5538');
-  p.shape('M17 49.5C23 55 41 55 47 49.5L48 56C41 60 23 60 16 56z', '#0f6f5c');
-  if (!p.small) p.line('M21 55.5Q32 58.5 43 55.5', 1.6, '#bff7e3');
+  p.shape('M38 49C44 40 49 30 52 19L58 25L64 17L67 30C62 42 54 51 44 56z', '#cfeee2');
+  if (!p.small) p.line('M46 44L56 36M50 35L59 28', 1.8, '#2fb88a');
+  // A wide mint sailmaker's shirt, the canvas apron's bib and a rope sash: he is broad.
+  p.shape('M-2 66C0 54 13 49 32 49S64 54 66 66z', '#2fb88a');
+  p.shape('M24 55.5h16V66H24z', '#e6dcc0', p.w * 0.85);
+  if (!p.small) p.line('M10 58Q26 61 46 66', 2.4, '#a48c5e');
+  p.shape('M17 49.5C23 55 41 55 47 49.5L48 55C41 59 23 59 16 55z', '#cfeee2');
   // Head, broad and ruddy.
   p.add('ellipse', {
     cx: 32,
@@ -246,29 +417,30 @@ function osric(p: Pen): void {
     stroke: INK,
     'stroke-width': p.w,
   });
-  // The beard: big, white, round.
+  // The beard: big, round and rust-red, like the model's.
   p.shape(
     'M17.5 35C17 47 23.5 56 32 56S47 47 46.5 35C43.5 41 38.5 43 32 43S20.5 41 17.5 35z',
-    '#f1eee6',
+    '#a8623c',
   );
-  // Knit cap, a short dome with a turned-up cuff.
-  p.shape('M18 24C18 14 24.5 9 32 9S46 14 46 24z', '#14806a');
-  p.add('circle', { cx: 32, cy: 8.5, r: 3.2, fill: '#14806a', stroke: INK, 'stroke-width': p.w });
+  if (!p.small) p.line('M24 48q2 3 4 4M40 48q-2 3 -4 4', 1.1, '#cf8a5e');
+  // The tall knit watch cap, slumped to one side, a mint cuff and a pale bobble.
+  p.shape('M18 24C17 14 24 8 33 8.5C41 9 47 13 46 24z', '#1f6f5c');
+  p.add('circle', { cx: 42.5, cy: 9.5, r: 3.4, fill: '#cfeee2', stroke: INK, 'stroke-width': p.w });
   p.shape(
     'M16.5 21h31a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1 -1.5 1.5h-31a1.5 1.5 0 0 1 -1.5 -1.5v-3.5a1.5 1.5 0 0 1 1.5 -1.5z',
-    '#0d5c4c',
+    '#2fb88a',
   );
-  if (!p.small) for (const x of [21, 26.5, 32, 37.5, 43]) p.line(`M${x} 22.6v3.2`, 1.2, '#3fb391');
-  // Bushy white brows, which tilt when worried.
+  if (!p.small) for (const x of [21, 26.5, 32, 37.5, 43]) p.line(`M${x} 22.6v3.2`, 1.2, '#1f6f5c');
+  // Bushy rust brows, which tilt when worried.
   const t = p.mood === 'worried' ? -1.8 : 0; // worried: inner ends up
   p.shape(
     `M20 ${33 - t}C21.5 ${29.5 - t} 27 ${29.5 + t} 29.5 ${32 + t}C26.5 ${32.5 + t} 23.5 33 20 ${34.5 - t}z`,
-    '#f7f5ef',
+    '#a8623c',
     p.w * 0.8,
   );
   p.shape(
     `M44 ${33 - t}C42.5 ${29.5 - t} 37 ${29.5 + t} 34.5 ${32 + t}C37.5 ${32.5 + t} 40.5 33 44 ${34.5 - t}z`,
-    '#f7f5ef',
+    '#a8623c',
     p.w * 0.8,
   );
   eyes(p, 26, 38, 36.5, 1.7);
@@ -281,7 +453,7 @@ function osric(p: Pen): void {
   else if (p.mood === 'worried') p.line('M29.5 47.5q2.5 -1.5 5 0', p.w * 0.85);
   p.shape(
     'M23 45C26 41 30 41.5 32 43C34 41.5 38 41 41 45C37.5 46.5 35 46 32 44.8C29 46 26.5 46.5 23 45z',
-    '#ffffff',
+    '#c47a4c',
     p.w * 0.85,
   );
   p.add('circle', {
@@ -300,23 +472,30 @@ function hesper(p: Pen): void {
     sparkle(p, 9, 14, 4, '#ffffff', 0.9);
     sparkle(p, 55, 46, 3, '#ffffff', 0.8);
   }
-  // A pale frost cloak and its hood.
-  p.shape('M6 66C8 53 18 48 32 48S56 53 58 66z', '#e6f4ff');
+  // story17, bust: her fen lantern on its hook, the coldest light on the coast (the model's).
+  if (p.bust) {
+    p.add('circle', { cx: 4, cy: 44, r: 13, fill: '#a8e1ff', opacity: 0.35 });
+    p.line('M4 26v8', 1.6, '#d9a640');
+    p.shape('M-1 36h10l-1.4 15h-7.2z', '#2a3c4c', 1.2);
+    p.add('path', { d: 'M4 39c3 3.5 2.6 7.5 0 9.5c-2.6 -2 -3 -6 0 -9.5z', fill: '#e6f8ff' });
+    p.shape('M-2 34h12v2.4h-12z', '#d9a640', 1.1);
+    p.shape('M-1.6 50.6h11.2v2.2h-11.2z', '#d9a640', 1.1);
+  }
+  // The slate-blue cloak, its darker layer and a fur collar.
+  p.shape('M6 66C8 53 18 48 32 48S56 53 58 66z', '#3f9de6');
+  if (!p.small) p.shape('M14 66C16 58 22 55 32 55S48 58 50 66z', '#2a62a8', p.w * 0.8);
+  // The hood, curling up to a point at its crown.
   p.shape(
     'M11 57C9 38 15 21 32 15.5C49 21 55 38 53 57C46 52 39 50.5 32 50.5S18 52 11 57z',
-    '#e6f4ff',
+    '#3f9de6',
   );
-  // Deep blue inside the hood.
+  p.line('M32 16C29 10 32 4.5 37 4.5C41.5 4.5 42.5 9.5 39.5 11', p.small ? 7 : 6.4, INK);
+  p.line('M32 16C29 10 32 4.5 37 4.5C41.5 4.5 42.5 9.5 39.5 11', p.small ? 3.6 : 3.6, '#3f9de6');
+  // Deep shadow inside the hood.
   p.shape(
     'M18 51C16.5 37 22 26 32 24C42 26 47.5 37 46 51C41 48.5 36.5 47.5 32 47.5S23 48.5 18 51z',
-    '#25466f',
+    '#1c3358',
   );
-  // Her crown: ice shards on the hood.
-  p.shape(
-    'M19.5 22.5L21 10L26 18L32 3L38 18L43 10L44.5 22.5C40.5 19.5 36.5 18.3 32 18.3S23.5 19.5 19.5 22.5z',
-    '#c9eeff',
-  );
-  if (!p.small) p.line('M32 6.5V17M22 13l2.5 6M42 13l-2.5 6', 1.2, '#ffffff');
   // Face, framed by dark hair parted in the middle.
   p.add('ellipse', {
     cx: 32,
@@ -335,6 +514,7 @@ function hesper(p: Pen): void {
   if (p.mood === 'neutral') {
     for (const x of [27.5, 36.5]) {
       p.add('path', { d: `M${x - 2} 38.5a2 2.3 0 0 0 4 0z`, fill: INK });
+      if (!p.small) p.add('circle', { cx: x + 0.6, cy: 39.3, r: 0.7, fill: '#a8e1ff' });
       p.line(`M${x - 2.7} 38.3h5.4`, p.w * 0.9);
     }
   } else {
@@ -343,8 +523,13 @@ function hesper(p: Pen): void {
   worryBrows(p, 27.5, 36.5, 34);
   cheeks(p, 24.5, 39.5, 42);
   mouth(p, 32, 44.5, 2.4);
-  // An ice-shard clasp at the throat.
-  p.shape('M32 49l3.6 4.6L32 60l-3.6 -6.4z', '#9fe0ff', p.small ? 2 : 1.5);
+  // The fur collar round her throat, and an ice-shard clasp.
+  p.shape(
+    'M15 53C17 49 21 50 23 48.5C25 50.5 28 49 32 50C36 49 39 50.5 41 48.5C43 50 47 49 49 53C45 56 39 55.5 32 56S19 56 15 53z',
+    '#f0e8d4',
+    p.w * 0.9,
+  );
+  p.shape('M32 51l3 3.8L32 60l-3 -5.2z', '#a8e1ff', p.small ? 2 : 1.4);
 }
 
 // ---- the coast -------------------------------------------------------------------------------

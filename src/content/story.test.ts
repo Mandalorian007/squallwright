@@ -58,12 +58,19 @@ describe('story content', () => {
     bad.scenes.eye.lines[0].who = 'bob';
     bad.scenes.eye.lines[1].mood = 'grumpy';
     bad.scenes.eye.lines[2].who = 'choir';
+    bad.scenes.ending.lines[0].text =
+      'one two three four five six seven eight nine ten eleven 12 13 14 15';
+    bad.barks.won.osric = ['Well done, {name}.', 'Tea.'];
+    bad.barks.allyHurt.wren = ['Ouch!', 'Hey!'];
     const errs = validateStory(bad).join('\n');
     expect(errs).toMatch(/prologue: needs 2–4 lines/);
     expect(errs).toMatch(/over 10 words/);
     expect(errs).toMatch(/The End/);
     expect(errs).toMatch(/unknown speaker "bob"/);
     expect(errs).toMatch(/unknown mood "grumpy"/);
+    expect(errs).toMatch(/ending\[0\]: 15 words/);
+    expect(errs).toMatch(/barks.won.osric: "Well done, \{name\}." may not use/);
+    expect(errs).toMatch(/barks.allyHurt.wren: "Ouch!" needs/);
     // portraits16: a boss may speak.
     expect(errs).not.toMatch(/unknown speaker "choir"/);
   });
@@ -87,6 +94,25 @@ describe('which scene is due', () => {
     expect(sceneBeforeBattle(run({ battleIndex: 1 }, {}))).toBeNull();
     expect(sceneBeforeBattle(run({ mode: 'daily' }, {}))).toBeNull();
     expect(sceneBeforeBattle(null)).toBeNull();
+  });
+
+  it("story17: a region boss's meeting before its fight, once it opens", () => {
+    const boss = (region: string) =>
+      run({ regionsDone: ['reedwater'], region, battleIndex: 3 }, { kind: 'boss' });
+    expect(sceneBeforeBattle(boss('gale-cliffs'))).toBe('meet:gale-cliffs');
+    expect(sceneBeforeBattle(boss('rime-fens'))).toBe('meet:rime-fens');
+    expect(
+      sceneBeforeBattle(run({ region: 'gale-cliffs', battleIndex: 3 }, { kind: 'boss', turn: 2 })),
+    ).toBeNull();
+    // Every boss's meeting names that boss as a speaker, so the boss gets a beat of its own.
+    const BOSS: Record<string, string> = {
+      reedwater: 'dredger',
+      'gale-cliffs': 'anchor',
+      'rime-fens': 'choir',
+    };
+    for (const [region, who] of Object.entries(BOSS))
+      expect(loadStory().scenes[`meet:${region}`]!.lines.map((l) => l.who)).toContain(who);
+    expect(loadStory().scenes.eye!.lines.map((l) => l.who)).toContain('engine');
   });
 
   it('"The Eye" before the final battle', () => {
