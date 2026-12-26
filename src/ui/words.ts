@@ -157,6 +157,10 @@ export function refusalLine(
   if (why === 'nothing to freeze there') return `Nothing to freeze there: ${ability} needs a unit.`;
   if (why === 'nothing to hurl there') return `Nothing to hurl there: ${ability} needs a unit.`;
   if (why === 'blocked') return `${ability} can't reach ${what ?? 'there'}.`;
+  // truth18: Rime reached it and refused it (R-4.4k): it says so, not "can't reach".
+  if (/is already frozen$|is under water$|can't hold a boss$/.test(why)) {
+    return `${ability} can't freeze ${what ?? 'that'}: ${why}.`;
+  }
   return `${ability} can't reach ${what ?? 'there'}: ${why}.`;
 }
 
@@ -196,7 +200,7 @@ const DIR_WORD: Readonly<Record<Dir, string>> = {
  * marks15: the words painted on a spawn tile's floor (two lines, split at `|`): what the violet
  * ripple means, on the ripple itself, the first time and every time it shows.
  */
-export const SPAWN_LABEL = 'Drowned|rise here|next turn';
+export const SPAWN_LABEL = 'Drowned|rise here,|then move';
 
 export function dirWord(d: Dir): string {
   return DIR_WORD[d];
@@ -342,7 +346,7 @@ export function weatherEffect(
   if (unbanded(card)) return 'It misses the board this turn.';
   switch (card.kind) {
     case 'rain':
-      return 'Rain soaks the blue puddle tiles. Wet ground carries lightning.';
+      return 'Rain soaks the puddle tiles. Wet ground carries lightning.';
     case 'gust': {
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
       const base = `Everything on the arrows slides 1 tile${dir}${hasIce(b) ? ', further on ice' : ''}. Heavy ones hold.`;
@@ -425,7 +429,7 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
     case 'drowned':
       return { title: 'The Drowned move', note: 'They strike what they marked' };
     case 'surface':
-      return { title: 'More Drowned', note: 'New ones rise from the marks' };
+      return { title: 'More Drowned', note: 'They rise on the marks, then move' };
     case 'deploy':
       return { title: 'Get ready', note: 'Your heroes take their places' };
     case 'roundEnd':
@@ -434,7 +438,10 @@ export function stepBanner(step: BattleStep): { title: string; note: string } | 
 }
 
 /** calm16 (R-10.1b): the surface step's banner at the end of the calm opening turn. */
-export const FIRST_RISE_BANNER = { title: 'The Drowned rise', note: 'Up from the marks' } as const;
+export const FIRST_RISE_BANNER = {
+  title: 'The Drowned rise',
+  note: 'On the marks, then they move',
+} as const;
 
 export function turnLabel(
   b: Pick<BattleState, 'turn' | 'turnLimit'> & Partial<Pick<BattleState, 'kind'>>,
@@ -509,9 +516,9 @@ export function tileWords(t: Tile): { name: string; text: string } {
       return t.hits > 0
         ? {
             name: 'House',
-            text: `Hit ${t.hits === 1 ? 'once' : `${t.hits} times`} this battle. Each hit costs a heart.`,
+            text: `Hit ${t.hits === 1 ? 'once' : `${t.hits} times`} this battle. Each hit costs the town 1.`,
           }
-        : { name: 'House', text: 'People live here. Each hit costs a heart.' };
+        : { name: 'House', text: 'People live here. Each hit costs the town 1.' };
   }
 }
 
@@ -902,7 +909,7 @@ export function resultWords(
   // stand-ins when the battle is not known.
   const title = near ? 'So close!' : LOST_TITLE;
   if (reason === 'wrightsDown') return { title, note: 'All three heroes are down. Try again?' };
-  return { title, note: 'You ran out of hearts. Try again?' };
+  return { title, note: 'The town took too many hits. Try again?' };
 }
 
 /** A loss that was not a near miss (refine3 #10). */
@@ -927,16 +934,16 @@ export function nearMiss(b: Pick<BattleState, 'kind' | 'turn' | 'turnLimit' | 'u
 /**
  * What happened, warmly, with one tip for next time (D-030b, D-032: never blame).
  * `lastHits` is the houses hit in the turn that ended it (`b.turn`, its `houseHit` events).
- *   "3 house hits on turn 2 took your last hearts. Tip: End turn warns you first."
+ *   "3 house hits on turn 2 were too much for the town. Tip: End turn warns you first."
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
   if (reason === 'wrightsDown')
     return `Your last hero went down on turn ${b.turn}. Tip: red marks show who gets hit.`;
-  if (lastHits <= 0) return `The hearts ran out on turn ${b.turn}. Tip: End turn warns you first.`;
-  // One hit on a house is one heart (D-032, refine2 #4): the same count as the top bar and the
-  // "Hearts lost" stat beside it, so the numbers always add up.
+  if (lastHits <= 0) return `The town fell on turn ${b.turn}. Tip: End turn warns you first.`;
+  // One hit on a house costs the town 1 (D-032, refine2 #4, hearts18): the same count as the top
+  // bar and the "Town hits" stat beside it, so the numbers always add up.
   const hits = lastHits === 1 ? '1 house hit' : `${lastHits} house hits`;
-  return `${hits} on turn ${b.turn} took your last hearts. Tip: End turn warns you first.`;
+  return `${hits} on turn ${b.turn} ${lastHits === 1 ? 'was' : 'were'} too much for the town. Tip: End turn warns you first.`;
 }
 
 /**
@@ -980,9 +987,61 @@ export const UNDO_WORDS = {
 /** Beside a boss battle's bare turn number (no turn limit): "Turn 3 · Boss" (refine3 #10). */
 export const BOSS_TURN_WORDS = 'Boss';
 
-/** Hearts (the code's glass, D-032): the run's health. */
-export function heartsWords(hearts: number, max: number): string {
-  return `${hearts} of ${max} hearts`;
+/**
+ * hearts18: one health story. The run's health (the code's glass) is the town's: each house hit
+ * costs the town 1, shown with the house icon and the word "Town". Hearts are the heroes' alone
+ * (the ♥ on a portrait, the coloured pips over a hero).
+ */
+export const TOWN_WORD = 'Town';
+
+/** The town's health in words: "Town 7 of 10". */
+export function townWords(n: number, max: number): string {
+  return `${TOWN_WORD} ${n} of ${max}`;
+}
+
+/** One hero's health at the end of a battle. */
+export interface HeroHealth {
+  id: WrightId;
+  hp: number;
+  max: number;
+  /** Fallen, eaten or at 0: out for the rest of the battle. */
+  down: boolean;
+}
+
+/** The heroes who fought this battle, with their health as it ended (roster order). */
+export function heroHealth(
+  b: Pick<BattleState, 'units' | 'roster'>,
+  maxOf: (id: WrightId) => number = () => 3,
+): HeroHealth[] {
+  const ids = (b.roster ?? WRIGHT_IDS) as readonly WrightId[];
+  return ids.map((id) => {
+    const u = b.units.find((x) => x.id === id && x.side === 'wright');
+    const max = u?.maxHp ?? maxOf(id);
+    const hp = u ? Math.max(0, u.hp) : 0;
+    return { id, hp, max, down: !u || hp <= 0 };
+  });
+}
+
+/**
+ * hearts18 (casual panel 17: "Hearts full!" after Osric was hit): the heroes' health, true.
+ * "All heroes unhurt" only when it is; else each hurt hero by name: "Osric hurt (2/3)",
+ * "Hesper down". Hero health comes back in full next battle, so this is a report, not a cost.
+ */
+export function heroHealthLine(heroes: readonly HeroHealth[]): { text: string; hurt: boolean } {
+  const hurt = heroes.filter((h) => h.down || h.hp < h.max);
+  if (hurt.length === 0)
+    return {
+      text: heroes.length === 1 ? `${WRIGHT_NAME[heroes[0]!.id]} unhurt` : 'All heroes unhurt',
+      hurt: false,
+    };
+  return {
+    text: hurt
+      .map((h) =>
+        h.down ? `${WRIGHT_NAME[h.id]} down` : `${WRIGHT_NAME[h.id]} hurt (${h.hp}/${h.max})`,
+      )
+      .join(' · '),
+    hurt: true,
+  };
 }
 
 export interface ResultStat {
@@ -995,8 +1054,10 @@ export interface ResultPanel {
   title: string;
   note: string;
   stats: ResultStat[];
-  /** The hearts healed, or a clean win: the one good line. */
+  /** The town repaired, or a clean win: the one good line. */
   good: string | null;
+  /** hearts18: the heroes' health, by name ("All heroes unhurt", "Osric hurt (2/3)"). */
+  heroes: { text: string; hurt: boolean };
   /** What happens to the run now. null when there is nothing true to say (a battle with no run). */
   foot: string | null;
   /** The primary button. */
@@ -1046,11 +1107,11 @@ export function resultPanel(
   const after = run ? run.glass : b.glass;
   const left = Math.max(0, after - mended);
   const stats: ResultStat[] = [
-    // Each hit on a house costs one heart (D-032, refine2 #4), so the panel counts hearts, as
-    // the top bar does: "Hearts lost 4" beside "Hearts left 6 / 10".
-    { label: 'Hearts lost', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
+    // Each hit on a house costs the town 1 (D-032, refine2 #4, hearts18), so the panel counts the
+    // town, as the top bar does: "Town hits 4" beside "Town left 6 / 10".
+    { label: 'Town hits', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
     {
-      label: 'Hearts left',
+      label: 'Town left',
       value: `${left} / ${max}`,
     },
     { label: 'Drowned beaten', value: String(b.stats.kills) },
@@ -1063,14 +1124,12 @@ export function resultPanel(
       tone: 'bad',
     });
   }
-  // Harm to the heroes is not hearts: it shows only when there was some, under its own name
-  // (critic-casual: "Damage taken 0" beside "Houses hit 10" read as a contradiction).
-  if (b.stats.wrightDamage > 0) {
-    stats.push({ label: 'Hero damage', value: String(b.stats.wrightDamage) });
-  }
+  // hearts18: harm to the heroes is not the town's. It is its own line, by name and true:
+  // "All heroes unhurt", or "Osric hurt (2/3)" (no bare "Hero damage 3" to add up).
+  const heroes = heroHealthLine(heroHealth(b));
   const good =
     mended > 0
-      ? `${lost === 0 ? 'No house hit! ' : ''}+${mended} ${mended === 1 ? 'heart' : 'hearts'}, now ${after} / ${max}.`
+      ? `${lost === 0 ? 'No house hit! ' : ''}${TOWN_WORD} +${mended}, now ${after} / ${max}.`
       : outcome === 'won' && lost === 0
         ? 'No house hit!'
         : null;
@@ -1096,6 +1155,7 @@ export function resultPanel(
       ...words,
       stats,
       good,
+      heroes,
       foot: 'This one is practice. Try it as often as you like.',
       go,
       retry: RETRY_LABEL,
@@ -1106,12 +1166,13 @@ export function resultPanel(
       ...words,
       stats,
       good,
-      foot: 'Start this battle over with the hearts you had. No limit.',
+      heroes,
+      foot: 'Start this battle over with the town as it was. No limit.',
       go,
       retry: RETRY_LABEL,
       end: GIVE_UP_LABEL,
     };
-  return { ...words, stats, good, foot, go, retry: null, end: null };
+  return { ...words, stats, good, heroes, foot, go, retry: null, end: null };
 }
 
 /** The loss panel's retry button (D-030a, D-032). */

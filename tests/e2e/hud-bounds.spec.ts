@@ -2,8 +2,7 @@
  * Every HUD control stays on screen (hud3, critic P1-6), at the checked viewports: with each
  * wright selected and each of its abilities armed, every visible HUD button lies inside the
  * viewport and is at least 44 px. Also: the weather card's label, where it shows, clears the
- * card's top edge (a11y R5), the hearts are the flat threat red of the Storm Carnival skin
- * (D-032), an action readout leads with the action and reads the
+ * card's top edge (a11y R5), the town's marks are flat bone, never threat red (hearts18), an action readout leads with the action and reads the
  * end-turn change (critic P1-2), and a long help line wraps inside its band.
  *
  * Runs in the dev scene `?scene=hud` (the real HUD over the real rules). Screenshots
@@ -142,13 +141,13 @@ for (const [width, height] of VIEWPORTS) {
       });
       if (gap !== null) expect(gap).toBeGreaterThanOrEqual(4);
 
-      // The hearts are the skin's threat red (D-032), flat: no glow.
+      // hearts18: the town's marks are flat bone, not threat red (red is danger, hearts are heroes').
       const mark = await page.evaluate(() => {
         const m = document.querySelector('.sw-glass__mark[data-on]');
         const s = m ? getComputedStyle(m) : null;
         return s ? { bg: s.backgroundColor, shadow: s.boxShadow } : null;
       });
-      expect(mark?.bg).toBe('rgb(232, 50, 60)'); // marks17b: the one threat crimson
+      expect(mark?.bg).toBe('rgb(243, 236, 220)'); // the town bone (HUD.town)
       expect(mark?.shadow).toBe('none');
     });
 

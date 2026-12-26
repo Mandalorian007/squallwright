@@ -11,7 +11,7 @@
  * insets pad every edge, and each screen fits 667×375 without scrolling.
  */
 
-import { ensureCarnivalShell, HEART_MASK } from '../../ui/carnival';
+import { ensureCarnivalShell } from '../../ui/carnival';
 
 const MUTED = 'rgba(221, 210, 179, 0.72)';
 const FAINT = 'rgba(221, 210, 179, 0.4)';
@@ -99,7 +99,6 @@ const CSS = `
   text-transform: uppercase;
   color: ${MUTED};
 }
-@media (max-width: 480px) { .sw-run__glasslabel { display: none; } }
 .sw-run__glass {
   display: flex;
   align-items: center;
@@ -549,13 +548,16 @@ const CARNIVAL_RUN = `
 .sw-run__pip[data-state='now'] { border-color: var(--sc-text); background: rgba(243, 236, 220, 0.3); }
 .sw-run__glass { color: var(--sc-text); text-shadow: 0 2px 0 var(--sc-line); }
 .sw-meter { gap: 2px; align-items: center; }
-.sw-meter__mark, .sw-meter--big .sw-meter__mark { border: none; border-radius: 0; width: 16px; height: 15px;
-  background: rgba(6, 15, 18, 0.45); -webkit-mask: ${HEART_MASK} center / contain no-repeat;
-  mask: ${HEART_MASK} center / contain no-repeat; }
-.sw-meter__mark[data-on] { background: var(--sc-threat); }
+/* hearts18: the town's marks are plain bone bars (never hearts: hearts are the heroes'). */
+.sw-meter__mark, .sw-meter--big .sw-meter__mark { border: none; border-radius: 2px; width: 10px; height: 15px;
+  background: rgba(6, 15, 18, 0.45); }
+.sw-meter__mark[data-on] { background: var(--sc-town); }
+.sw-run__townico, .sw-run__healico { width: 22px; height: 22px; flex: none; fill: var(--sc-town);
+  stroke: var(--sc-line); stroke-width: 1.6; stroke-linejoin: round; }
+.sw-run__townico [data-line], .sw-run__healico [data-line] { fill: none; stroke: var(--sc-town); stroke-width: 2.4; }
 .sw-meter--big { gap: clamp(4px, 1vmin, 8px); }
-.sw-meter--big .sw-meter__mark { width: clamp(24px, 6vmin, 44px); height: clamp(22px, 5.6vmin, 40px); }
-@keyframes sw-mend { 0% { background: var(--sc-heal); transform: scale(0.3); } 100% { background: var(--sc-threat); transform: none; } }
+.sw-meter--big .sw-meter__mark { width: clamp(12px, 3vmin, 22px); height: clamp(22px, 5.6vmin, 40px); }
+@keyframes sw-mend { 0% { background: var(--sc-heal); transform: scale(0.3); } 100% { background: var(--sc-town); transform: none; } }
 .sw-run__core { border-color: var(--sc-gold); background: var(--sc-gold); box-shadow: 0 0 0 2px var(--sc-line); }
 .sw-run__cores { color: var(--sc-text); }
 .sw-run__detail, .sw-run__pick, .sw-run__card, .sw-run__chip {
@@ -603,7 +605,11 @@ const CARNIVAL_RUN = `
   border: 2px solid var(--sc-line); border-radius: 999px; }
 .sw-run__heal b { font-family: var(--sw-font-display); font-weight: 900; font-size: 1.3em; color: #7dffb0;
   text-shadow: 0 2px 0 var(--sc-line); }
-.sw-run__healheart { color: var(--sc-threat); font-size: 1.4em; line-height: 1; text-shadow: 0 2px 0 var(--sc-line); }
+.sw-run__healico { width: 1.3em; height: 1.3em; }
+/* hearts18: the heroes' health, true and by name ("All heroes unhurt", "Osric hurt (2/3)"). */
+.sw-run__heroes { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 4px 14px 4px 10px;
+  font-size: clamp(16px, 2.4vmin, 20px); font-weight: 700; color: var(--sc-text); }
+.sw-run__heroheart { color: var(--sc-heart); font-size: 1.3em; line-height: 1; text-shadow: 0 2px 0 var(--sc-line); }
 .sw-run__heal[data-kind='healed'] { border-color: var(--sc-heal); box-shadow: 0 0 14px rgba(69, 214, 142, 0.45); }
 .sw-run__win .sw-stars--big { margin: -4px 0; padding: 4px 14px; } /* room for the stars' pop overshoot */
 .sw-run__win .sw-stars--big .sw-star { font-size: clamp(52px, 14vmin, 76px); }

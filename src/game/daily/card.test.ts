@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../../content';
+import { gameUrl, SHARE_WORDS, type ShareData } from '../share';
 import { mountDailyCard, streakLine } from './card';
 import type { DailyResult } from './record';
 
@@ -48,11 +49,56 @@ describe('daily card words come from text.daily', () => {
 
   it('copied note', async () => {
     const host = document.createElement('div');
-    const card = mountDailyCard(host, { result: result(), number: 1, copy: async () => 'copied' });
+    const copied: string[] = [];
+    const card = mountDailyCard(host, {
+      result: result(),
+      number: 1,
+      sheet: false,
+      copy: async (t) => {
+        copied.push(t);
+        return 'copied';
+      },
+    });
     (card.el.querySelector('[data-testid="daily-copy"]') as HTMLButtonElement).click();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     expect(card.el.querySelector('.swdc__note')?.textContent).toBe(words.copied);
+    // pwa20: the copy carries the game's address on its own line after the result.
+    expect(copied).toEqual([`${card.text}\n${gameUrl()}`]);
+    card.dispose();
+  });
+
+  it('pwa20: with a share sheet the button says Share, and a share says Shared!', async () => {
+    const host = document.createElement('div');
+    const seen: ShareData[] = [];
+    const card = mountDailyCard(host, {
+      result: result(),
+      number: 4,
+      sheet: true,
+      share: async (d) => {
+        seen.push(d);
+        return 'shared';
+      },
+    });
+    const btn = card.el.querySelector('[data-testid="daily-copy"]') as HTMLButtonElement;
+    expect(btn.textContent).toBe(SHARE_WORDS.share);
+    btn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual([{ title: `Squallwright · ${words.title} #4`, text: card.text }]);
+    expect(card.el.querySelector('.swdc__note')?.textContent).toBe(SHARE_WORDS.shared);
+    card.dispose();
+  });
+
+  it('pwa20: closing the sheet says nothing', async () => {
+    const host = document.createElement('div');
+    const card = mountDailyCard(host, {
+      result: result(),
+      number: 4,
+      sheet: true,
+      share: async () => 'cancelled',
+    });
+    (card.el.querySelector('[data-testid="daily-copy"]') as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(card.el.querySelector('.swdc__note')?.textContent).toBe('');
     card.dispose();
   });
 

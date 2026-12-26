@@ -205,4 +205,27 @@ describe('the bark line', () => {
     barks.dispose();
     expect(document.querySelector('.sw-bark')).toBeNull();
   });
+
+  it('gives the help line back only once the pill has faded (truth18, visual 14-confirm)', () => {
+    vi.useFakeTimers();
+    const barks = createBarks({ doc: document, host: document.body, rng: zero });
+    const root = document.documentElement;
+    barks.say('wren', 'Zap!');
+    expect(root.dataset.swBark).toBe('');
+    vi.advanceTimersByTime(BARK_MS + 10);
+    // The pill fades (data-on gone) while the help line's words stay hidden under it ...
+    expect(document.querySelector<HTMLElement>('.sw-bark')!.dataset.on).toBeUndefined();
+    expect(root.dataset.swBark).toBe('');
+    // ... and come back after the fade, never both at once.
+    vi.advanceTimersByTime(300);
+    expect(root.dataset.swBark).toBeUndefined();
+    // A new line during the fade keeps the words hidden.
+    barks.say('osric', 'One');
+    vi.advanceTimersByTime(BARK_MS + 10);
+    barks.say('hesper', 'Two');
+    vi.advanceTimersByTime(300);
+    expect(root.dataset.swBark).toBe('');
+    barks.dispose();
+    expect(root.dataset.swBark).toBeUndefined();
+  });
 });

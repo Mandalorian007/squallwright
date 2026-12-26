@@ -240,3 +240,48 @@ describe('guide truth: a pick cue goes when its hero has nothing good left', () 
     expect(t.step(s, [], ui())?.id).toBe('throwPick');
   });
 });
+
+describe('truth18: the Hint agrees with the tutorial line (casual panel 17, 20/21)', () => {
+  it('a line that names a hero gets a Hint for that hero, aimed at its practice beetle', async () => {
+    const { hintPlan } = await import('../game/controller/assist');
+    let checked = 0;
+    for (const [map, hero] of [
+      ['sluice', 'osric'],
+      ['reedbeds', 'hesper'],
+    ] as const) {
+      for (const seed of SEEDS) {
+        const s = battle(map, seed);
+        const b = s.battle!;
+        if (b.phase !== 'player' || !b.calm) continue;
+        const practice = b.units.filter((u) => u.practice && u.hp > 0);
+        if (practice.length === 0) continue;
+        const m: Moment = {
+          state: s,
+          battle: b,
+          events: [],
+          ui: { selection: { unit: null, ability: null }, preview: null },
+          lesson: map === 'sluice' ? 2 : 3,
+        };
+        const cue = CUES.find(
+          (c) => c.id === (map === 'sluice' ? 'throwPractice' : 'lancePractice'),
+        )!;
+        expect(cue.when(m), `${map}/${seed}`).toBe(true);
+        const named = cue.highlight?.(m)?.unit;
+        expect(named).toBe(hero);
+        const plan = hintPlan(rules, s, null, named);
+        const step = plan?.action;
+        expect(step && 'unit' in step ? step.unit : null, `${map}/${seed}`).toBe(hero);
+        // The step (or the move's follow-up) is the trick on a practice beetle.
+        const act = step?.type === 'ability' ? step : plan?.follow;
+        expect(act?.type).toBe('ability');
+        if (act?.type === 'ability') {
+          const from = step?.type === 'move' ? rules.previewAction(s, step).state : s;
+          const ev = rules.previewAction(from, act).events;
+          expect(ev.some((e) => 'unit' in e && practice.some((p) => p.id === e.unit))).toBe(true);
+        }
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});

@@ -497,7 +497,7 @@ export class BoardBadges {
         s.textContent = w;
         el.append(s);
       }
-      el.setAttribute('aria-label', 'Drowned rise here next turn');
+      el.setAttribute('aria-label', 'Drowned rise here, then move');
       return;
     }
     // A pooled chip may have been a floor label or a diamond: drop its old name (hint9 saw a

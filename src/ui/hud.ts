@@ -92,9 +92,11 @@ import {
   resultWords,
   riseWords,
   stepBanner,
+  TOWN_WORD,
   tagWords,
   tileAt,
   tileWords,
+  townWords,
   turnLabel,
   UNDO_WORDS,
   UPGRADE_NAME,
@@ -756,14 +758,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   const marks: HTMLElement[] = [];
   const glass = h(
     'div',
-    { class: 'sw-hud sw-card sw-glass', role: 'meter', 'aria-label': 'Hearts' },
-    h(
-      'div',
-      { class: 'sw-glass__row' },
-      iconSvg('heart', 'sw-glass__heart'),
-      h('span', { class: 'sw-label' }, 'Hearts'),
-      glassNum,
-    ),
+    { class: 'sw-hud sw-card sw-glass', role: 'meter', 'aria-label': TOWN_WORD },
+    // hearts18: the run's health is the town's (each house hit costs it 1), so it wears the
+    // house icon and says "Town"; hearts are the heroes' alone (their portraits and plates).
+    h('div', { class: 'sw-glass__row' }, iconSvg('house', 'sw-glass__house'), glassNum),
+    h('span', { class: 'sw-label sw-glass__label' }, TOWN_WORD),
     glassMarks,
   );
 
@@ -1678,10 +1677,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
             {
               class: 'sw-result__crest',
               'aria-hidden': 'true',
-              // No hearts left: an empty heart, never a full one over "0 / 10" (uxa11y #7).
+              // The town spent: an empty house, never a full one over "0 / 10" (uxa11y #7).
               ...(b.glass <= 0 ? { 'data-empty': '' } : {}),
             },
-            iconSvg('heart'),
+            iconSvg('house'),
           );
     const content = h(
       'div',
@@ -1698,6 +1697,16 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
         ]),
       ),
       words.good ? h('p', { class: 'sw-panel__good' }, words.good) : null,
+      h(
+        'p',
+        {
+          class: 'sw-panel__heroes',
+          'data-testid': 'result-heroes',
+          ...(words.heroes.hurt ? { 'data-hurt': '' } : {}),
+        },
+        h('span', { class: 'sw-panel__heart', 'aria-hidden': 'true' }, '\u2665'),
+        words.heroes.text,
+      ),
       words.foot ? h('p', { class: 'sw-panel__note' }, words.foot) : null,
       h('div', { class: 'sw-panel__row' }, ...row),
     );
@@ -1913,21 +1922,25 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     render();
   }
 
-  /** End turn may end at once, with no Confirm (only asked when no hero would be lost). */
+  /**
+   * End turn may end at once, with no Confirm (only asked when no hero would be lost).
+   *
+   * truth18 (panel 17: Ready on the boss's calm turn ended at once with three heroes free, while
+   * End turn asked elsewhere): one rule everywhere. While a hero can still act and a Drowned
+   * stands, the first tap asks ("Osric can still act"); the Hint pointing at End turn, a mouse
+   * hover's forecast and the calm turn no longer skip it.
+   */
   function oneTapEnd(): boolean {
     // No Drowned on the board and no shown mark: nothing a wright does now can be wasted, so End
     // turn needs no "can still act" confirm (squad8).
     if (noDrowned()) return true;
-    // calm16: the calm opening turn has nothing to waste (no one can be hit yet). A hero the
-    // weather would take still asks again (the alert check above).
-    if (calmTurn()) return true;
     // Every wright is done (rime1): there is nothing left to waste, and the forecast already
     // sits on or under the button, so a Confirm would only be an extra tap every turn.
     if (idleWrights() === 0) return true;
-    // teach5 (critic4 #20): the Hint (or the tutorial's line) has just pointed at End turn. A
-    // "can still act" confirm would contradict the advice the player is following.
-    if (hlPart === 'endTurn') return true;
-    return lastPointer === 'mouse' && !!forecast && !forecast.warn;
+    // calm16: the calm opening turn with only marks on the board: no one can be hit yet. A boss
+    // or a practice target standing on it can be (truth18), so that turn asks like any other.
+    if (calmTurn() && !battle()?.units.some((u) => u.side === 'drowned' && u.hp > 0)) return true;
+    return false;
   }
 
   // ---- Rendering ----
@@ -2010,7 +2023,9 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     attr(
       glass,
       'aria-label',
-      cost > 0 ? `Hearts: this costs ${cost} now, ${n - cost} left` : 'Hearts',
+      cost > 0
+        ? `${TOWN_WORD}: this costs ${cost} now, ${n - cost} left`
+        : townWords(n, b.glassMax),
     );
   }
 

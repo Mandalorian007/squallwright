@@ -41,7 +41,7 @@ export type Jump =
 
 export interface RunLevers {
   jump(name: Jump): void;
-  win(housesHit?: number): void;
+  win(housesHit?: number, heroHp?: Readonly<Record<string, number>>): void;
   lose(): void;
   hurt(marks: number): void;
   state(): GameState;
@@ -190,7 +190,8 @@ export default function createRunDevScene(
 
   const levers: RunLevers = {
     jump: play,
-    win: (housesHit = 0) => finish({ outcome: 'won', housesHit }),
+    win: (housesHit = 0, heroHp) =>
+      finish({ outcome: 'won', housesHit, ...(heroHp ? { heroHp } : {}) }),
     lose: () => finish({ outcome: 'lost' }),
     hurt: (marks) => {
       const g = structuredClone(ctl.state) as GameState;

@@ -38,6 +38,7 @@ import { createCrashGuard, exposeCrashProbe, isChunkLoadError } from './game/cra
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
 import { exposeDev, exposeOverflows } from './game/dev';
 import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
+import { noteBattleWon, watchInstall } from './game/install';
 import { keepSaved } from './game/mobile';
 import { registerOffline } from './game/offline/register';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
@@ -83,6 +84,8 @@ const stormwatch = installStormwatch();
 
 // Offline play once loaded, in production builds only (game/offline/register.ts).
 void registerOffline();
+// pwa20: keep the browser's install prompt for the title's "Add to home screen" chip.
+watchInstall();
 
 type DevSceneModule = { default: (ctx: SwCtx, routes: DevRoutes) => Scene<unknown, Frame, Camera> };
 
@@ -184,7 +187,11 @@ async function main(root: HTMLElement): Promise<void> {
       situation: routes.situation,
       bot,
       ...extra,
-      ...(report ? { onEnded: reportBattle } : {}),
+      onEnded: (s, info) => {
+        // pwa20: the first won battle makes the title's "Add to home screen" chip due.
+        if (!devRun && s.battle?.phase === 'won') noteBattleWon();
+        if (report) reportBattle(s, info);
+      },
       onExit: (to) => {
         if (to.kind === 'title') void toTitle();
         // A run's battle is over: its reward, or the run's end, on the run scene.

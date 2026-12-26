@@ -140,7 +140,11 @@ function checkOffline(rels) {
   }
   if (!config || !Array.isArray(config.files)) return ['sw.js: no readable SW_CONFIG line'];
   const listed = new Set(config.files);
-  const built = new Set(rels.filter((r) => r !== 'sw.js' && !r.endsWith('.map')));
+  // The share card (public/og-image.png, pwa20) is for link previews, never for play: it is not
+  // precached, so an install doesn't download it.
+  const built = new Set(
+    rels.filter((r) => r !== 'sw.js' && !r.endsWith('.map') && r !== 'og-image.png'),
+  );
   for (const f of built) if (!listed.has(f)) out.push(`sw.js: ${f} is built but not precached`);
   for (const f of listed) {
     if (!built.has(f)) out.push(`sw.js: precaches ${f}, which is not in dist/`);

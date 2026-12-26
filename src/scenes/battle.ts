@@ -695,6 +695,7 @@ export function createBattleScene(
           y: t.y,
           ability: t.ability,
           label: peekLabel(t, chipsNameKills(state().battle)),
+          ...(t.at ? { ax: t.at.x, ay: t.at.y } : {}),
           ...(warn ? { warn } : {}),
         };
       }),
@@ -975,7 +976,9 @@ export function createBattleScene(
     if (introPending()) return;
     if (gameInputLocked() || state().battle?.phase !== 'player') return audio.cue('invalid');
     const t0 = now();
-    const plan = hintPlan(rules, state(), hintAfter);
+    // truth18 (casual 20/21: "Tap Osric…" up top, "Try Wren" from Hint): while a tutorial line
+    // teaches one hero, the Hint plans for that hero, so the two never point different ways.
+    const plan = hintPlan(rules, state(), hintAfter, cueHero());
     hintShown = plan;
     // flow15: the first tap rings the hero; the second (or a tap with that hero already picked,
     // or step 2 of a hinted move) shows where. It never arms: the player taps and confirms.
@@ -1036,6 +1039,16 @@ export function createBattleScene(
             ? { x: f.x, y: f.y }
             : null,
     });
+  }
+
+  /**
+   * truth18: the hero the tutorial's line is teaching now (an instruction that names and rings a
+   * hero, "Tap Osric, then throw the beetle."), or null.
+   */
+  function cueHero(): string | null {
+    if (!cue || cue.dismiss !== 'onAction') return null;
+    const u = cue.highlight?.unit;
+    return u && unitById(state(), u)?.side === 'wright' ? u : null;
   }
 
   /** Drop the Hint's outline, giving the board back to the tutorial's cue (if any). */
@@ -1309,7 +1322,9 @@ export function createBattleScene(
           pick,
           kind === 'mouse' ? 'mouse' : 'touch',
           // truth15 (38z): a tap on a target's chip aims at the target, never walks under it.
-          sel.unit !== null && sel.ability === null ? (peekChips?.hit(px, py) ?? null) : null,
+          // truth18 (casual 24/91: "No effect" from a chip tap): with the ability picked too, the
+          // chip sits beside its target, so the tile under the finger is a neighbour.
+          sel.unit !== null && !sel.armed ? (peekChips?.hit(px, py) ?? null) : null,
         );
     // Polish5 (critic4 #18): a second tap never fires an ability that would do nothing; it is
     // refused with a word, and the armed tile stays armed (its Confirm is greyed, "No effect").

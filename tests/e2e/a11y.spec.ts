@@ -193,7 +193,7 @@ test.describe('a11y semantics', () => {
     await openHud(page);
     await expect(page.locator('.sw-banner[aria-live="polite"]')).toBeAttached();
     await expect(page.locator('.sw-read[aria-live="polite"]')).toBeAttached();
-    await expect(page.getByRole('meter', { name: 'Hearts' })).toBeVisible();
+    await expect(page.getByRole('meter', { name: 'Town' })).toBeVisible();
     // The forecast ("If you end turn now: …") is the End turn button's description.
     const end = page.locator('.sw-end__btn');
     await expect(end).toHaveAttribute('aria-describedby', 'sw-end-fc');

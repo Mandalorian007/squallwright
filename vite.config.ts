@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { headTags, iconSvg, MANIFEST_FILE, manifestJson } from './src/game/manifest';
+import { headTags, iconSvg, MANIFEST_FILE, manifestJson, PNG_ICONS } from './src/game/manifest';
 import { precacheFiles, SW_FILE, swConfig, workerSource } from './src/game/offline/build';
 import {
   encodePng,
@@ -52,6 +52,24 @@ const ownFolder = (path: string): boolean => {
   return p.startsWith(`${OWN_CLAUDE}/`) || p.startsWith(`${OWN_SPIKES}/`);
 };
 
+/** The code-drawn icon as a PNG of `px`×`px` (rasterized once per size, then kept). */
+const iconPngs = new Map<number, Uint8Array>();
+function iconPng(px: number): Uint8Array {
+  let png = iconPngs.get(px);
+  if (!png) {
+    const rgb = rasterizeIcon(iconSvg({ rounded: false }), px);
+    png = encodePng(rgb, px, px, (raw) => deflateSync(raw, { level: 9 }));
+    iconPngs.set(px, png);
+  }
+  return png;
+}
+
+/** Every PNG the build draws from the icon: the manifest's sizes and Apple's touch icon. */
+const ICON_FILES: { file: string; px: number }[] = [
+  ...PNG_ICONS.map(({ file, px }) => ({ file, px })),
+  { file: TOUCH_ICON_FILE, px: TOUCH_ICON_PX },
+];
+
 /**
  * The web app manifest, made in code (src/game/manifest.ts, D-012): served at
  * `./manifest.webmanifest` by the dev server, written into dist/ by the build, and linked from
@@ -63,9 +81,17 @@ function webAppManifest(): Plugin {
     name: 'squallwright:manifest',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.url?.split('?')[0]?.endsWith(`/${MANIFEST_FILE}`)) {
+        const path = req.url?.split('?')[0] ?? '';
+        if (path.endsWith(`/${MANIFEST_FILE}`)) {
           res.setHeader('Content-Type', 'application/manifest+json');
           res.end(manifestJson());
+          return;
+        }
+        // pwa20: the manifest's PNG icons in dev too, so its icons resolve on the dev server.
+        const icon = ICON_FILES.find(({ file }) => path.endsWith(`/${file}`));
+        if (icon) {
+          res.setHeader('Content-Type', 'image/png');
+          res.end(iconPng(icon.px));
           return;
         }
         next();
@@ -84,7 +110,8 @@ function webAppManifest(): Plugin {
 /**
  * Offline play (src/game/offline/, the offline lane). Build only:
  *   - dist/apple-touch-icon.png: the code-drawn icon rasterized for iOS (D-018), and index.html's
- *     apple-touch-icon link pointed at it (iOS ignores an SVG one);
+ *     apple-touch-icon link pointed at it (iOS ignores an SVG one); pwa20: the manifest's 192,
+ *     512 and maskable 512 PNGs from the same drawing;
  *   - dist/sw.js: the service worker, with every other built file as its precache list and a
  *     cache named for a hash of all their bytes, so any change makes a new worker.
  * Runs after every other plugin's output is in the bundle (order: 'post').
@@ -104,17 +131,19 @@ function offlineWorker(): Plugin {
     generateBundle: {
       order: 'post',
       handler(_options, bundle) {
-        const rgb = rasterizeIcon(iconSvg({ rounded: false }), TOUCH_ICON_PX);
-        const png = encodePng(rgb, TOUCH_ICON_PX, TOUCH_ICON_PX, (raw) =>
-          deflateSync(raw, { level: 9 }),
-        );
-        this.emitFile({ type: 'asset', fileName: TOUCH_ICON_FILE, source: png });
-        const files = precacheFiles([...Object.keys(bundle), TOUCH_ICON_FILE]);
+        const pngs = new Map<string, Uint8Array>();
+        for (const { file, px } of ICON_FILES) {
+          const png = iconPng(px);
+          pngs.set(file, png);
+          this.emitFile({ type: 'asset', fileName: file, source: png });
+        }
+        const files = precacheFiles([...Object.keys(bundle), ...pngs.keys()]);
         const hash = createHash('sha256');
         for (const name of files) {
-          const out = name === TOUCH_ICON_FILE ? null : bundle[name];
+          const png = pngs.get(name);
+          const out = png ? null : bundle[name];
           hash.update(name);
-          hash.update(out ? (out.type === 'chunk' ? out.code : out.source) : png);
+          hash.update(out ? (out.type === 'chunk' ? out.code : out.source) : (png ?? ''));
         }
         const config = swConfig(files, hash.digest('hex').slice(0, 16));
         this.emitFile({ type: 'asset', fileName: SW_FILE, source: workerSource(config) });

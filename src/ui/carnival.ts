@@ -72,19 +72,26 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-abil:focus, .sw-ctl:focus, .sw-units:focus, .sw-end:focus, .sw-abil__row:focus { outline: none; }
 .sw-ctl[data-over] .sw-hb, .sw-end__btn[data-over] { opacity: 0.3; }
 
-/* ---- Hearts: the glass ---- */
-.sw-glass__heart { color: var(--sc-threat); width: 24px; height: 24px; }
-/* No hearts left: the big heart empties too (uxa11y #7). */
-.sw-glass[data-empty] .sw-glass__heart { color: rgba(185, 205, 202, 0.35); }
+/* ---- The town (the code's glass), hearts18: a house and a count, in the houses' window light.
+   Hearts are the heroes' alone; red stays the threat's. ---- */
+.sw-glass__house { color: var(--sc-town); width: 24px; height: 24px; flex: none; }
+/* The town spent: the house empties too (uxa11y #7). */
+.sw-glass[data-empty] .sw-glass__house { color: rgba(185, 205, 202, 0.35); }
 .sw-glass__num { font-family: var(--sc-font); font-weight: 900; color: var(--sc-text);
   text-shadow: 0 2px 0 var(--sc-line); }
+.sw-glass__label { color: var(--sc-soft); }
 .sw-glass__marks { gap: 2px; }
-.sw-glass__mark { border: none; border-radius: 0; background: rgba(185, 205, 202, 0.28);
-  -webkit-mask: ${HEART} center / contain no-repeat; mask: ${HEART} center / contain no-repeat; }
-.sw-glass__mark[data-on] { background: var(--sc-threat); border: none; }
-.sw-glass__mark[data-on][data-pending] { border: none; background: var(--sc-gold);
-  animation: sc-heart-pending 0.9s steps(1, end) infinite; }
-@keyframes sc-heart-pending { 50% { background: rgba(185, 205, 202, 0.28); } }
+.sw-glass__mark { border: none; border-radius: 2px; background: rgba(185, 205, 202, 0.28); }
+.sw-glass__mark[data-on] { background: var(--sc-town); border: none; }
+.sw-glass__mark[data-on][data-pending] { border: none; background: var(--sc-threat);
+  animation: sc-town-pending 0.9s steps(1, end) infinite; }
+@keyframes sc-town-pending { 50% { background: rgba(185, 205, 202, 0.28); } }
+/* A previewed action that costs the town now: the count blinks with the marks it will take. */
+.sw-glass[data-pending] .sw-glass__num { animation: sc-town-num 0.9s steps(1, end) infinite; }
+@keyframes sc-town-num { 50% { color: var(--sc-soft); } }
+/* A house hit lands: the count jolts (the marks are hidden in portrait). */
+.sw-glass:has(.sw-glass__mark[data-lost]) .sw-glass__num { animation: sc-town-hit 0.5s ease-out; }
+@keyframes sc-town-hit { 0% { transform: scale(1.35); color: var(--sc-threat); } 100% { transform: none; } }
 @keyframes sw-crack { 0% { background: var(--sc-text); transform: scale(1.5); } 100% { background: rgba(185, 205, 202, 0.28); transform: none; } }
 @keyframes sw-gain { 0% { transform: scale(0.2); background: var(--sc-heal); } 100% { transform: none; } }
 
@@ -147,7 +154,7 @@ ${HUD_ROOTS} { ${TOKENS} }
   height: 22px; padding: 0 4px 0 3px; border-radius: 11px; background: var(--sc-panel); color: var(--sc-text);
   border: 2px solid var(--sc-line); font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 18px; }
 /* flow15: the heart says what the number is (health). */
-.sw-wcard__heart { color: var(--sc-threat); font-size: 13px; line-height: 1; }
+.sw-wcard__heart { color: var(--sc-heart); font-size: 13px; line-height: 1; }
 .sw-wcard__tick { display: none; position: absolute; left: -4px; top: -4px; width: 22px; height: 22px;
   color: var(--sc-text); background: var(--sc-heal); border-radius: 50%; border: 2px solid var(--sc-line); padding: 2px; }
 .sw-wcard[data-state="done"] .sw-wcard__tick, .sw-wcard[data-state="moved"] .sw-wcard__tick { display: block; }
@@ -276,6 +283,10 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-panel__stats dt { color: var(--sc-soft); }
 .sw-panel__stats dd[data-tone="bad"] { color: #ff8a6e; }
 .sw-panel__good { color: var(--sc-gold); font-size: 16px; }
+/* hearts18: the heroes' health, by name, beside a hero heart. */
+.sw-panel__heroes { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0;
+  color: var(--sc-text); font-size: 16px; font-weight: 700; }
+.sw-panel__heart { color: var(--sc-heart); font-size: 1.2em; line-height: 1; }
 .sw-panel .sw-hb { min-height: 52px; font-size: 20px; }
 .sw-panel .sw-hb.sw-hb--primary { min-height: 60px; font-size: 24px; }
 .sw-seg__label { font-size: 16px; }
@@ -308,7 +319,7 @@ ${HUD_ROOTS} { ${TOKENS} }
   box-shadow: none; color: var(--sc-soft); font-size: 18px; min-height: 44px; margin: 0; text-decoration: underline;
   text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary):active { transform: none; color: var(--sc-text); }
-.sw-result__crest { display: flex; justify-content: center; color: var(--sc-threat); }
+.sw-result__crest { display: flex; justify-content: center; color: var(--sc-town); }
 .sw-result__crest .sw-ico { width: 64px; height: 64px; filter: drop-shadow(0 0 10px rgba(232, 50, 60, 0.5)); }
 /* 0 hearts left: the heart is empty, never a full one beside "0 / 10" (uxa11y #7). */
 .sw-result__crest[data-empty] .sw-ico { fill: rgba(6, 15, 18, 0.55); stroke: var(--sc-threat); stroke-width: 2; filter: none; }
@@ -327,13 +338,15 @@ ${PL} .sw-result .sw-panel__row .sw-hb:not(.sw-hb--primary) { flex: 0 0 auto; }
 /* ================= Phone portrait: the casual layout (D-032) ================= */
 /* Top bar: hearts, weather chip, turn + pause. */
 ${PP} .tc-region[data-region="top"] { gap: 6px; align-items: stretch; }
-${PP} .sw-glass { width: 104px; flex: none; padding: 4px 6px; gap: 2px; }
-${PP} .sw-glass .sw-label { display: none; }
-${PP} .sw-glass__row { justify-content: flex-start; gap: 6px; }
-${PP} .sw-glass__heart { width: 22px; height: 22px; }
-${PP} .sw-glass__num { font-size: 22px; }
-${PP} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 14px); gap: 1px 2px; }
-${PP} .sw-glass__mark { height: 13px; width: 14px; min-width: 0; }
+/* hearts18: the town is a house, its count and the word "Town" under it; no row of marks (the
+   count says it, and ten marks read as ten houses or ten lives). */
+${PP} .sw-glass { width: 104px; flex: none; padding: 4px 6px; gap: 0; justify-content: center; }
+${PP} .sw-glass .sw-label.sw-glass__label { display: block; text-align: center; font-size: 13px; line-height: 1.1;
+  letter-spacing: 0.12em; text-transform: uppercase; }
+${PP} .sw-glass__row { justify-content: center; gap: 6px; }
+${PP} .sw-glass__house { width: 24px; height: 24px; }
+${PP} .sw-glass__num { font-size: 24px; line-height: 1; }
+${PP} .sw-glass__marks { display: none; }
 /* No vertical padding, an 18 px name and a 15 px band: two lines, never three (hud5, uxa11y #2,
    critic4 #9: "RAIN / On / stripes" and "SQUALL / 3 marked / tiles" spilled out of the chip). The
    chip takes the top bar's spare width, and the band is the short chip word ("3 marks", "On
@@ -485,14 +498,12 @@ ${PP} .sw-read[data-long="2"] { font-size: 12px; }
 @media (max-width: 380px) {
   ${PP} .tc-region[data-region="top"] { gap: 4px; }
   ${PP} .sw-glass { width: 94px; padding: 4px 5px; }
-  ${PP} .sw-glass__marks { grid-template-columns: repeat(5, 13px); gap: 1px 2px; }
-  ${PP} .sw-glass__mark { width: 13px; height: 12px; }
   ${PP} .sw-glass__num { font-size: 20px; }
   ${PP} .sw-alm { padding: 0 6px; gap: 4px; min-width: 0; }
   ${PP} .sw-alm .sw-glyph { width: 24px; height: 24px; }
   ${PP} .sw-alm__name { font-size: 17px; }
   ${PP} .sw-alm__band { font-size: 12px; }
-  ${PP} .sw-glass__heart { width: 18px; height: 18px; }
+  ${PP} .sw-glass__house { width: 20px; height: 20px; }
   ${PP} .sw-glass__row { gap: 4px; }
   ${PP} .sw-units { gap: 4px; }
   ${PP} .sw-wcard { width: 50px; height: 50px; min-height: 50px; }
@@ -513,20 +524,21 @@ ${PP} .sw-read[data-long="2"] { font-size: 12px; }
   ${PL} .sw-alm > .sw-label { display: none; }
 }
 ${PL} .sw-glass .sw-label { display: none; }
-/* Landscape's hearts box is 34 px high (layout.ts GLASS_H): the count and the two rows of hearts
-   sit side by side in it, so the count never rides the border and no heart spills out (hud5,
-   uxa11y #4). The marks are hearts already, so the big heart steps aside here. */
-${PL} .sw-glass { flex-direction: row; align-items: center; justify-content: space-between; gap: 4px;
+/* Landscape's town box is 34 px high (layout.ts GLASS_H). hearts18: as in portrait, one line,
+   the house, the count and the word, side by side; no row of marks (the count says it), so
+   nothing spills out of the box (hud5, uxa11y #4). */
+${PL} .sw-glass { flex-direction: row; align-items: center; justify-content: center; gap: 5px;
   padding: 2px 6px; overflow: hidden; }
 ${PL} .sw-glass__row { justify-content: flex-start; gap: 4px; flex: none; }
-${PL} .sw-glass__heart { display: none; }
+${PL} .sw-glass__house { width: 18px; height: 18px; }
 ${PL} .sw-glass__num { font-size: 17px; line-height: 1; }
-${PL} .sw-glass__marks { display: grid; grid-template-columns: repeat(5, 11px); gap: 1px 2px; flex: none; }
-${PL} .sw-glass__mark { height: 10px; width: 11px; min-width: 0; }
+${PL} .sw-glass .sw-label.sw-glass__label { display: block; font-size: 11px; line-height: 1;
+  text-transform: uppercase; letter-spacing: 0.06em; flex: none; }
+${PL} .sw-glass__marks { display: none; }
 @media (max-width: 700px) {
-  ${PL} .sw-glass__marks { grid-template-columns: repeat(5, 9px); gap: 1px; }
-  ${PL} .sw-glass__mark { width: 9px; height: 9px; }
   ${PL} .sw-glass__num { font-size: 15px; }
+  ${PL} .sw-glass__house { width: 16px; height: 16px; }
+  ${PL} .sw-glass { gap: 3px; padding: 2px 4px; }
 }
 ${PL} .sw-turn { background: var(--sc-glass); border: 3px solid rgba(6, 15, 18, 0.8);
   border-radius: var(--sc-radius); box-shadow: var(--sc-glass-shadow); }
@@ -556,7 +568,8 @@ ${PL} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { display: block
   .sw-insp[data-tip] { animation: none; }
   .sw-result__star { animation: none; }
   .sw-hud [data-hl], .sw-hud[data-hl] { animation: none; }
-  .sw-glass__mark[data-on][data-pending] { animation: none; }
+  .sw-glass__mark[data-on][data-pending], .sw-glass[data-pending] .sw-glass__num,
+  .sw-glass:has(.sw-glass__mark[data-lost]) .sw-glass__num { animation: none; }
 }
 @media (prefers-contrast: more) {
   .sw-card, .sw-hb { border-color: #000; }

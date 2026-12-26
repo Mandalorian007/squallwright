@@ -381,7 +381,7 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     expect(h2.state.battle?.units.filter((u) => u.side === 'drowned')).toHaveLength(1);
     // First the board's ice and rocks, one of each pointed at (casual #9).
     expect(cue?.id).toBe('boardNote');
-    expect(cue?.text).toMatch(/ice.*rocks/);
+    expect(cue?.text).toMatch(/ice.*rock/);
     expect(cue?.highlight?.tiles).toHaveLength(2);
     // A tap: the practice throw, Osric and the beetle outlined.
     cue = h2.tap();

@@ -35,6 +35,12 @@ export const HUD = {
   threat: '#e8323c',
   threatLo: '#a3151f',
   heal: '#45d68e',
+  /**
+   * hearts18: hearts are the heroes' health alone, a warm rose (not threat red: red is danger).
+   * The town (the run's health) is a hue-free bone house, like the words.
+   */
+  heart: '#ff8fb1',
+  town: '#f3ecdc',
   friend: '#4bb3ff',
   /** Bone: the words. */
   text: '#f3ecdc',
@@ -79,6 +85,8 @@ export const HUD_VARS = `
   --sc-threat: ${HUD.threat};
   --sc-threat-lo: ${HUD.threatLo};
   --sc-heal: ${HUD.heal};
+  --sc-heart: ${HUD.heart};
+  --sc-town: ${HUD.town};
   --sc-friend: ${HUD.friend};
   --sc-text: ${HUD.text};
   --sc-soft: ${HUD.soft};
