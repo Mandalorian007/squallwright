@@ -10,7 +10,7 @@
   - 0 aborts and 0 console errors.
   - Nothing reached the real hub.
 - **Screenshots:** all in `/private/tmp/claude-501/s/891306163803/scratchpad/critic2/`. Below I name them by file only, as `S/<file>`, where `S` is that folder.
-- **Source:** I didn't read it. I read `docs/vision-casual.md` and critic 1 (`docs/research/critic-casual.md`) only after playing.
+- **Source:** I didn't read it. I read `docs/archive/vision-casual.md` and critic 1 (`docs/research/critic-casual.md`) only after playing.
 
 ## What I played (wall-clock includes about 3-5 s of driver overhead per tap)
 
@@ -220,7 +220,7 @@ So I can't judge region 3's new-enemy intro card or the second upgrade screen. W
    - The honest lose summary (hearts lost, hearts left, Drowned sunk), with options to give up or quit.
    - The boss intro cards ("Take your time").
 
-## Vision vs. what I saw (docs/vision-casual.md, read after play)
+## Vision vs. what I saw (docs/archive/vision-casual.md, read after play)
 
 - **Delivered:**
   - 10 hearts and stars

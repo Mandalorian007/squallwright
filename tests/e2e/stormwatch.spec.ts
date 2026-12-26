@@ -1,5 +1,5 @@
 /**
- * Stormwatch (D-028, docs/workstreams/hub.md), the hub1 lane's checks:
+ * Stormwatch (D-028, docs/hub.md), the hub1 lane's checks:
  *   - the production build, with the hub URL on (D-029), shows Link Discord on the title and
  *     talks only to the hub origin from the title into a battle; the fixture answers that origin
  *     with a local stub, so e2e never reaches the live hub, and nothing else leaves the page;

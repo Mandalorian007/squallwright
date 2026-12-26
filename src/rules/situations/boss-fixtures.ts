@@ -1,4 +1,4 @@
-// The region bosses' situations (R-12.x proposals, docs/workstreams/bosses.md), in the shape of
+// The region bosses' situations (R-12.x proposals, docs/archive/workstreams/bosses.md), in the shape of
 // the nine situations: one board per boss, three lines each, run against the real content.
 
 import type { Action, Coord, GameEvent, Intent, MapDef } from '../types';

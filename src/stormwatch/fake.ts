@@ -13,7 +13,7 @@
  *   sw_ended=1        a link from an earlier visit the hub no longer honours: boot reports `ended`
  *   sw_unlink_fail=1  unlink can't reach the hub (the link is kept)
  *
- * It behaves like the hub manifest (docs/workstreams/hub.md, Rewards): each fact earns the
+ * It behaves like the hub manifest (docs/hub.md, Rewards): each fact earns the
  * achievements and items its rules grant, once each, held as pending while unlinked; XP comes
  * back as `xp` grants (the UI keeps them silent). Linking claims what was pending. Every emitted
  * event is kept in the state's `events` list, which e2e reads (`window.__swFake`, index.ts).

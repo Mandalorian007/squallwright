@@ -197,6 +197,9 @@ export interface StoryCard {
 
 /** A tap that lands within this long of the last one is ignored (no double-tap skipping a line). */
 const TAP_GAP_MS = 180;
+
+/** The bosses: in their own scenes they hold the stage while the narrator speaks. */
+const STAGE_BOSSES: ReadonlySet<string> = new Set(['dredger', 'anchor', 'choir', 'engine']);
 /**
  * flow15: a tap within this long of the card opening is ignored too. The last tap of the battle
  * (or the result screen's Continue) used to land on the fresh card and skip its first line, so
@@ -253,10 +256,17 @@ export function showStoryCard(opts: {
   stage.append(bust);
   /** Each speaker keeps the side they first spoke from: first on the left, the next right. */
   const sides = new Map<string, 'left' | 'right'>();
+  /**
+   * boss18 (visual panel: the Dredger's meeting opened on the narrator's bell): in a scene a
+   * boss speaks in, the boss stands on the stage through the narration too, so the first big
+   * picture of a boss is the monster itself. The line's own face chip still says who speaks.
+   */
+  const boss = scene.lines.find((l) => STAGE_BOSSES.has(l.who))?.who;
   const showBust = (
-    who: StoryScene['lines'][number]['who'],
+    speaker: StoryScene['lines'][number]['who'],
     mood: StoryScene['lines'][number]['mood'],
   ) => {
+    const who = speaker === 'narrator' && boss ? boss : speaker;
     let side = sides.get(who);
     if (!side) {
       side = sides.size % 2 === 0 ? 'left' : 'right';

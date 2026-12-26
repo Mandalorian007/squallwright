@@ -106,6 +106,17 @@ export class BoardCamera {
   edgeX = EDGE_X;
   private fex = EDGE_X;
   /**
+   * frame18 (phone portrait): let the diamond's two side tips run past the free rect's sides, but
+   * only so far that each side corner tile's centre stays this fraction of a tile inside (a unit
+   * on it, half a body ~0.21 tile wide, stays whole). NaN: no crop. A width-bound 8×8 then gets
+   * tiles of `fw / (7 + 2·cornerIn)` px instead of `fw / 8`, capped at `cornerCapPx` (a small
+   * board whose tiles already reach it is not cropped). Only an empty tip's point is lost.
+   */
+  cornerIn = Number.NaN;
+  private fci = Number.NaN;
+  /** frame18: the tile width (CSS px) past which `cornerIn` crops no further. */
+  cornerCapPx = 56;
+  /**
    * World units of the island's side the frame keeps under the land's near edge (frame8: phone
    * landscape keeps the whole cliff on screen; `fitFrame` must be given the same).
    */
@@ -458,6 +469,7 @@ export class BoardCamera {
       this.topBand !== this.fb ||
       this.pitchMax !== this.fpm ||
       this.edgeX !== this.fex ||
+      !Object.is(this.cornerIn, this.fci) ||
       this.alignBottom !== this.fab ||
       !Object.is(this.alignTop, this.fat) ||
       cw !== this.cw ||
@@ -476,6 +488,7 @@ export class BoardCamera {
       this.fb = this.topBand;
       this.fpm = this.pitchMax;
       this.fex = this.edgeX;
+      this.fci = this.cornerIn;
       this.fab = this.alignBottom;
       this.fat = this.alignTop;
       this.solveLayout();
@@ -520,13 +533,27 @@ export class BoardCamera {
     this.camera.setProjection(p);
   }
 
+  /**
+   * CSS px the land's side tips keep from the free rect's sides at zoom 1: `edgeX`, or less
+   * (negative: past the sides) when `cornerIn` lets the side corner tiles' points crop.
+   */
+  private sideEdge(fw: number): number {
+    const q = this.cornerIn;
+    if (Number.isNaN(q)) return this.edgeX;
+    // Tiles across the diamond, tip to tip (8 on an 8×8).
+    const n = (this.space.w + this.space.h) / 2;
+    const whole = (fw - 2 * this.edgeX) / n;
+    const tile = Math.min(fw / (n - 1 + 2 * q), Math.max(whole, this.cornerCapPx));
+    return Math.min(this.edgeX, (fw - n * tile) / 2);
+  }
+
   /** Pitch, zoom-1 scale and band shift for the current free rect and board (layout only). */
   private solveLayout(): void {
     const fw = this.fw;
     const fh = this.fh;
     // Width-bound with height to spare: raise the pitch until the frame fills the height (the
     // needed height grows with pitch, so bisect), up to `pitchMax`.
-    const ux = this.bw / Math.max(1, fw - 2 * this.edgeX);
+    const ux = this.bw / Math.max(1, fw - 2 * this.sideEdge(fw));
     const pmax = Math.max(PITCH, this.pitchMax);
     let pitch = PITCH;
     if (this.heightAt(pmax, ux) <= fh) pitch = pmax;

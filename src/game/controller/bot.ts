@@ -58,7 +58,7 @@ export interface BotOptions {
  * The novice's chance per decision to ignore the forecast, and the noise on its scores. Set so
  * that it plays like a first-run player in the one hand-played fight on record (critic2: the
  * Dredger took the glass from 7 to 2 by hand, where the strong bot loses under 2):
- * docs/workstreams/balance2.md has the sweep.
+ * docs/archive/workstreams/balance2.md has the sweep.
  */
 export const NOVICE_BLIND = 0.35;
 export const NOVICE_NOISE = 4;
@@ -79,7 +79,7 @@ export const REGION_ORDER: readonly RegionId[] = ['reedwater', 'gale-cliffs', 'r
  * (R-14.3a): at 5 of 7 or below. On the three-region line of `pnpm balance` (400 seeds) runs won
  * rose with the threshold, 17% mending at 2 or below to 19% at 5 or below: for this bot an upgrade
  * is worth about one point of the-eye's win rate, and two marks of glass about five
- * (docs/workstreams/bot.md has the sweep).
+ * (docs/archive/workstreams/bot.md has the sweep).
  */
 export const MEND_MISSING = 2;
 
@@ -332,7 +332,7 @@ export function chooseBotAction(
 
   // In a boss fight the bot looks harder: every move, not a sample, and it never steps into a
   // worse spot. A boss battle has no turn limit, so a wright lost to a careless step can leave
-  // nothing on the board able to hurt the boss, and the fight stalls (docs/workstreams/bot2.md).
+  // nothing on the board able to hurt the boss, and the fight stalls (docs/archive/workstreams/bot2.md).
   const boss = bossInPlay(b);
   const units = new Map<string, Unit>(b.units.map((u) => [u.id, u]));
 

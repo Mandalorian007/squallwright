@@ -1,5 +1,5 @@
 /**
- * Accessibility (docs/workstreams/a11y.md): at the two phone-landscape viewports (D-012) the HUD
+ * Accessibility (docs/archive/workstreams/a11y.md): at the two phone-landscape viewports (D-012) the HUD
  * meets WCAG AA text contrast, an 11 px text floor and 44 px tap targets; every control has an
  * accessible name and a visible keyboard focus; the turn banner and the readout are live regions
  * and the result opens as an alert dialog; reduced motion and more contrast are honoured.

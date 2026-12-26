@@ -58,7 +58,7 @@ const { createRng } = await load('./src/rules/rng.ts');
 const { chooseBotAction } = await load(process.env.BALANCE_BOT ?? './src/game/controller/bot.ts');
 // Optional bot options for sweeps, e.g. BALANCE_BOT_OPTS='{"mendAt":4}' (see BotOptions).
 const baseOpts = JSON.parse(process.env.BALANCE_BOT_OPTS ?? '{}');
-// The casual targets (docs/vision-casual.md) are checked against three players: the strong bot, the
+// The casual targets (docs/design.md) are checked against three players: the strong bot, the
 // novice (a first-run player who reads the attacks) and the casual (a novice who ignores the
 // coming turn 65% of the time, noise 8). `clueless` (blind 100%, noise 10) is a floor, on request.
 const bots: { name: string; opts: Any }[] = [

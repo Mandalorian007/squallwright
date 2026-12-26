@@ -5,7 +5,7 @@ import { createRules } from '../rules';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameState } from '../rules/types';
 import { touchesFoe } from './battle-model';
-import { chipsNameKills, peekLabel, peekTargets, peekTiles } from './peek';
+import { chipsNameKills, peekLabel, peekTargets, peekTiles, peekWarn } from './peek';
 
 const content = loadContent();
 const rules = createRules(content);
@@ -64,6 +64,33 @@ describe('peekLabel', () => {
     expect(peekLabel({ ...base, dmg: 3 })).toBe('\u22123');
     expect(peekLabel({ ...base, frozen: 1 })).toBe('Freezes');
     expect(peekLabel(base)).toBe('Hits');
+  });
+});
+
+describe('peek friendly fire (chain18)', () => {
+  it('a Bolt chip that shocks Hesper in the river says so; one that does not, says nothing', () => {
+    const sit2 = SITUATIONS.find((s) => s.id === 2)!;
+    const line = sit2.lines.find((l) => l.rating === 'bad')!;
+    const g = rules.newBattle(setupOf(sit2, line));
+    const st = { version: 1, run: null, battle: g } as GameState;
+    const preview = (a: Action) => rules.previewAction(st, a);
+    const peek = peekTargets(st, rules.legalActions(st), 'wren', preview);
+    expect(peek.length).toBeGreaterThan(0);
+    for (const t of peek) {
+      // The warning equals what the bolt really costs the other heroes.
+      const a = rules
+        .legalActions(st)
+        .find((x) => x.type === 'ability' && x.unit === 'wren' && x.x === t.x && x.y === t.y)!;
+      const after = rules.applyAction(st, a).state.battle!.units;
+      const lost = g.units
+        .filter((u) => u.side === 'wright' && u.id !== 'wren')
+        .map((u) => ({ id: u.id, n: u.hp - (after.find((v) => v.id === u.id)?.hp ?? 0) }))
+        .filter((x) => x.n > 0);
+      expect(t.allies ?? [], `${t.x},${t.y}`).toEqual(lost);
+    }
+    const shock = peek.find((t) => (t.allies ?? []).length > 0);
+    expect(shock && peekWarn(shock)).toBe('Hesper \u22121');
+    expect(peekWarn({})).toBe('');
   });
 });
 

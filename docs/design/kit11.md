@@ -2,6 +2,9 @@
 
 Status: design and rules prototype on `ws/kit11`. The classic kit is still the default. The new
 kit is a content patch (`src/content/kit11.ts`) that the rules read through `AbilityDef.style`.
+
+
+> **Note (docs19, 2026-12-26):** `src/content/kit11.ts` and the `--kit11` flag of `scripts/kit-stats.ts` are deleted. The shipped pack already held these values, and kit17 (D-048) has since replaced the lance: Rime freezes.
 Owner: design lane. Next: the build lane, then the render lane (see the end).
 
 ## The problem

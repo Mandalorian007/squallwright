@@ -96,7 +96,7 @@ The audio layer saves its own mixer state (mute and levels) through the engine s
 - Save slots: a discarded run writes `{ state: null }`. Callers check for a saved run with `savedRun(runSave)` and never test for the key's presence.
 
 ## D-019 · Rules-core interpretations accepted (2026-12-15)
-PD-1 to PD-15 in `docs/workstreams/rules-core.md` (Log) are accepted as written. The headline ones:
+PD-1 to PD-15 in `docs/archive/workstreams/rules-core.md` (Log) are accepted as written. The headline ones:
 - An ice slide is not a push step, and its pushes carry cause `slide`.
 - Every removed unit emits `death`, and a wright also emits `wrightDown`.
 - The Maelstrom's killing hit shows HP 0, then `bossPhase`.
@@ -183,7 +183,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Title backdrop (title-art):** `mountTitleBackdrop(ctx, opts?)` returns `{ update, render, dispose, ready }`. The engine only updates the top scene, so the title scene passes update and render through to it (P-title-art-1).
 
 ## D-026: the region bosses (M3)
-- The Dredger (mill-dam), the Anchor (blowhole) and the Choir (still-pool) are accepted as specified in docs/workstreams/bosses.md (R-12.x proposals). They are folded into docs/rules.md at the next rules pass.
+- The Dredger (mill-dam), the Anchor (blowhole) and the Choir (still-pool) are accepted as specified in docs/archive/workstreams/bosses.md (R-12.x proposals). They are folded into docs/rules.md at the next rules pass.
 - Contract changes, all additive:
   - `UnitDef.conductive?`, which only bosses may use. A unit with it conducts like the tile under it, an exception to R-7.3.
   - `frost?` on flood attacks and intents.
@@ -204,7 +204,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
   - One shared flash governor (src/fx/flash.ts) with a 0.5 s minimum gap between flashes; 0.34 s still let local brightness reach 4 per second. The decay is a smooth (1−a)².
   - The e2e asserts at most 3 flashes per second. Squall, phase 2 and the heaviest moment sit at that limit, so any new bright effect must go through the governor.
 - **Ship (ship):** `pnpm smoke:live` is the post-push check on Pages (docs/RELEASE.md). check-boundaries names sw.ts as the only file allowed to call `fetch` (D-025), and check-dist rejects any read of the page query or a dev scene name in the build.
-- **Boss tuning (bosstune):** the Anchor throws its chain both ways along one row or column (`both?: boolean` on line intents and attacks) and cannot be frozen. Maps gain optional `spawnCycle` (boss and final maps) and `spawnCap`. The real route wins 50%, and bosses and the final end 80 of 150 lost runs. Spec: R-12.20–26 in docs/workstreams/bosstune.md, to be folded into docs/rules.md at the next rules pass. Until board3 draws the second lane, the Anchor's telegraph is incomplete, so no playtest link goes out before then.
+- **Boss tuning (bosstune):** the Anchor throws its chain both ways along one row or column (`both?: boolean` on line intents and attacks) and cannot be frozen. Maps gain optional `spawnCycle` (boss and final maps) and `spawnCap`. The real route wins 50%, and bosses and the final end 80 of 150 lost runs. Spec: R-12.20–26 in docs/archive/workstreams/bosstune.md, to be folded into docs/rules.md at the next rules pass. Until board3 draws the second lane, the Anchor's telegraph is incomplete, so no playtest link goes out before then.
 - **Battle HUD (hud4):** skipping playback now still plays the battle's end beats (won, lost, glass restored, core gained) as one beat; the runwire replay fallback is gone. Boss intent words come from running the rules' own attack on a copy, so the words can't disagree with the result. Content gains an optional `text.ui` section.
 - **Fallback (fallback):** no WebGPU, no adapter or a refused device shows the game's own "needs WebGPU" screen with platform advice. On device loss the run is saved and the page reloads at most once per 5 minutes; a second loss shows a reload panel (PD-F2). The iPhone silent switch is honoured, so the game is silent on silent (PD-F1); testers are told.
 - **Docs pass (rules3):** rules.md folds in the new Anchor (R-11.7e) and spawnCycle/spawnCap (R-11.3b); architecture gains scenes, offline and release-check sections. D-021: the camera interface is `BoardCameraControl` (src/game/view.ts); no rename. D-014: the Daily Squall is one battle built by src/game/daily/setup.ts (R-14.6). PM rulings: a wright frozen by the Choir's song stays frozen through the next player turn (R-11.7f); the chain flies over terrain to the first unit or house; a run's save slot empties as soon as the run is won or lost. The title's flash gap matches the battle's 0.5 s.
@@ -383,7 +383,7 @@ A rules-core follow-up folds these into `docs/rules.md`, fixes the `types.ts` co
 - **Daily seed:** the seed string is now `squallwright-daily:v1:<date>`, so every daily board changes. Accepted before launch. The hub event is now `squallwright.battle_ended`.
 
 ## D-028 · Stormwatch hub onboarding: Discord link, events, rewards (2026-12-16, refines D-006)
-Squallwright joins the hub the way its siblings did (`docs/research/stormwatch-integrations.md`). The contract, rewards and UX are in `docs/workstreams/hub.md`.
+Squallwright joins the hub the way its siblings did (`docs/research/stormwatch-integrations.md`). The contract, rewards and UX are in `docs/hub.md`.
 - **Events:** `run_begun`, `battle_ended` (with `daily` and `daily_date` on the Daily Squall) and `run_ended`.
 - **Rewards:** 7 achievements. Two cosmetics: Wright's Oilskin for the first region boss, and The Last Almanac for breaking the Engine. XP is capped per day.
 - **In the game:** "Link Discord" on the title, a confirm before leaving the page, a line on the run-end card, toasts for items and achievements, and a crash-card filter for hub errors.
@@ -415,7 +415,7 @@ The rollout has three gates:
 - **Run-lost cause line (polish1, D-030b):** the run's lost screen repeats the battle loss panel's cause ("3 houses were hit on turn 4. …"), falling back to the generic line when there is no count (a resumed save).
 
 ## D-032 · The casual redesign ("Blizzardify") (2026-12-18, supersedes the conflicting parts of design.md, D-012 portrait priority, and CLAUDE.md #3)
-- **Why:** the owner found the game too hard. The measurements agree: casual-proxy bots finished 5% of runs and the novice bot 1–12%. A first run took 70–90 minutes, and a player had about 75 rules to learn. Into the Breach's core stays; its chores go, the way Heroes of the Storm made Dota casual. Full text: `docs/vision-casual.md`. Research: `docs/research/casual-*.md`. Rollback point: tag `pre-casual`.
+- **Why:** the owner found the game too hard. The measurements agree: casual-proxy bots finished 5% of runs and the novice bot 1–12%. A first run took 70–90 minutes, and a player had about 75 rules to learn. Into the Breach's core stays; its chores go, the way Heroes of the Storm made Dota casual. Full text: `docs/archive/vision-casual.md`. Research: `docs/research/casual-*.md`. Rollback point: tag `pre-casual`.
 - **Rules:**
   - Hearts: 10. A win heals +2, a clean win +3.
   - A lost battle can be retried as often as you like; it never ends the run.

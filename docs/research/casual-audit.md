@@ -1,6 +1,6 @@
 # Casual audit: what makes Squallwright hard
 
-Research for the "Heroes of the Storm" redesign: keep the genre's core (telegraphed enemies, push/freeze/chain, houses to protect) and cut what a cold, casual phone player can't absorb. Read-only audit of `main` at f7fc9ac (2026-12-18). Sources: docs/design.md, docs/rules.md, docs/situations.md, docs/DECISIONS.md (D-012 to D-031), docs/workstreams/balance2.md and critic2.md, `src/rules`, `src/content`, `src/ui`, `src/scenes`, `src/game/tutorial`.
+Research for the "Heroes of the Storm" redesign: keep the genre's core (telegraphed enemies, push/freeze/chain, houses to protect) and cut what a cold, casual phone player can't absorb. Read-only audit of `main` at f7fc9ac (2026-12-18). Sources: docs/design.md, docs/rules.md, docs/situations.md, docs/DECISIONS.md (D-012 to D-031), docs/archive/workstreams/balance2.md and critic2.md, `src/rules`, `src/content`, `src/ui`, `src/scenes`, `src/game/tutorial`.
 
 **The headline numbers.** The game's own human-proxy bot (the "novice", balance2) wins **1% of full runs**. It wins the regular battles 82–100% of the time, but the three region bosses only 35–73% and the final 25% (balance2, "after" column). A full run is 10 fights; the critic measured **70–90 minutes** for a first-timer (critic2). One loss anywhere (glass 0, or all three wrights down) ends the whole run, and only the tutorial battle and run battle 1 can be retried.
 
