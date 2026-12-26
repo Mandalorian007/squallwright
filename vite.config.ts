@@ -201,6 +201,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', 'spikes/**'],
-    testTimeout: 30_000,
+    // 60 s (gatefast): a test that takes 8 s alone can take 30 s at load 30. The long random-play
+    // tests set their own budgets (src/rules/test/depth.ts).
+    testTimeout: 60_000,
   },
 });

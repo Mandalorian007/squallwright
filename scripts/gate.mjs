@@ -3,7 +3,8 @@
 //
 //   1. build   pnpm build (typecheck, vite build, check-dist)
 //   2. check   the rest of `pnpm check` (lint, boundaries, public, unit tests): the typecheck
-//              it starts with has just run in the build, so it is not run twice
+//              it starts with has just run in the build, so it is not run twice, and the unit
+//              tests run deep (`pnpm test:deep`: the soak and random-play tests at full count)
 //   3. e2e     the Playwright suite against that build, inside the machine-wide e2e lock
 //
 // Steps 2 and 3 run side by side once the build is green (gatespeed lane): the check needs no
@@ -18,9 +19,9 @@
 // screenshots (docs/design/screens/local) are for lanes, not for the gate.
 // Extra arguments go to Playwright: `pnpm gate tests/e2e/boot.spec.ts`.
 // GATE_SERIAL=1 runs the steps one after another, as the gate did before.
-import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { release, takeTurn } from './e2e-lock.mjs';
+import { run } from './gate-run.mjs';
 
 const extra = process.argv.slice(2);
 const serial = !!process.env.GATE_SERIAL;
@@ -34,50 +35,9 @@ function checkSteps() {
   return String(pkg.scripts.check)
     .split('&&')
     .map((s) => s.trim())
-    .filter((s) => s !== 'pnpm typecheck'); // the build has just run it
+    .filter((s) => s !== 'pnpm typecheck') // the build has just run it
+    .map((s) => (s === 'pnpm test' ? 'pnpm test:deep' : s)); // the full counts (gatefast)
 }
-
-/**
- * Run a shell command. `quiet` holds its output back and returns it (printed by the caller);
- * `nice` lowers its CPU priority. Resolves with { code, out }; `kill()` stops it.
- */
-function run(cmdline, { quiet = false, nice = false, env = {} } = {}) {
-  const useNice = nice && process.platform !== 'win32';
-  const child = spawn(
-    useNice ? 'nice' : 'sh',
-    useNice ? ['-n', '10', 'sh', '-c', cmdline] : ['-c', cmdline],
-    {
-      stdio: quiet ? ['ignore', 'pipe', 'pipe'] : 'inherit',
-      detached: process.platform !== 'win32',
-      env: { ...process.env, ...env },
-    },
-  );
-  let out = '';
-  if (quiet) {
-    child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (out += d));
-  }
-  const done = new Promise((res) => child.on('close', (code) => res({ code: code ?? 1, out })));
-  const kill = () => {
-    try {
-      process.kill(-child.pid, 'SIGTERM'); // the whole group: pnpm, vitest and its workers
-    } catch {
-      child.kill('SIGTERM');
-    }
-  };
-  live.add(kill);
-  done.then(() => live.delete(kill));
-  return { done, kill };
-}
-
-// Children run in their own process groups (so a stop reaches all of a step's processes): pass
-// Ctrl-C and SIGTERM on to them.
-const live = new Set();
-for (const sig of ['SIGINT', 'SIGTERM'])
-  process.on(sig, () => {
-    for (const kill of live) kill();
-    process.exit(130);
-  });
 
 function summary() {
   console.log('\ngate summary');

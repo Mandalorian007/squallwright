@@ -7,6 +7,10 @@ import { loadContent, setupForMap } from '../../content';
 import { createRules, GLASS_MAX } from '../../rules';
 import type { GameState, Unit } from '../../rules/types';
 import { hintPlan, MAELSTROM_WORTH, RULE_WORTH } from './assist';
+import { steadyClock } from './test/steady-clock';
+
+// The Hint's time box would close early on a loaded machine: the full search, every time.
+steadyClock();
 
 const content = loadContent();
 const rules = createRules(content);

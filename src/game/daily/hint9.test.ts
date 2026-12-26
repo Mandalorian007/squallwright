@@ -9,9 +9,13 @@ import { createRules } from '../../rules';
 import { risenOpening } from '../../rules/testing';
 import type { Action, GameState } from '../../rules/types';
 import { doomedHeroes, type HintPlan, hintPlan } from '../controller/assist';
+import { steadyClock } from '../controller/test/steady-clock';
 import oldNeedles from './daily7-needles.json';
 import { addDays } from './date';
 import { dailySetup } from './setup';
+
+// The Hint's time box would close early on a loaded machine: the full search, every time.
+steadyClock();
 
 // stars18: Needles' houses and openings moved off the spawn edge; Daily #7 keeps the old board.
 const live = loadContent();

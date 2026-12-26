@@ -13,6 +13,7 @@ import { loadContent, setupForMap } from '../content';
 import { createRules } from './index';
 import { createRng, nextInt } from './rng';
 import { replay } from './test/applier';
+import { depth } from './test/depth';
 import type { Action, GameEvent, GameState, MapId, UpgradeId } from './types';
 
 const content = loadContent();
@@ -189,8 +190,9 @@ describe('truth15: every preview is the turn that follows', () => {
   const BOSS_MAPS = ['mill-dam', 'blowhole', 'still-pool', 'the-eye'];
   it('boss maps (size 2, the dive, phases): every hero action in sampled states', () => {
     const st = newStats();
+    // 6 seeds a boss map (every upgrade set twice); 10 under DEEP=1.
     for (const id of BOSS_MAPS) {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < depth(6, 10); i++) {
         walk(id, `b${i}`, i % 3 === 0 ? ALL : i % 3 === 1 ? [] : [ALL[i % 6]!], st, 3);
       }
     }
@@ -199,7 +201,8 @@ describe('truth15: every preview is the turn that follows', () => {
     expect(st.diveStates).toBeGreaterThan(3);
     expect(st.skips).toBeGreaterThan(0);
     expect(st.houses).toBeGreaterThan(0);
-  });
+    console.info(`boss truth: ${st.states} states, ${st.bossStates} boss, ${st.diveStates} dive`);
+  }, 300_000);
 
   it('every other map (armor, weather, water and chains)', () => {
     const st = newStats();
@@ -212,7 +215,7 @@ describe('truth15: every preview is the turn that follows', () => {
     for (const w of ['gust', 'rain', 'frost']) expect([...st.weather]).toContain(w);
     expect(st.heroFreezes, 'Rime on a hero').toBeGreaterThan(0);
     expect(st.shocks, 'a Bolt shocking another hero').toBeGreaterThan(0);
-  });
+  }, 300_000);
 });
 
 describe('kit17: any Bolt that reaches the Dredger jams it (itb shots 65/72/90)', () => {

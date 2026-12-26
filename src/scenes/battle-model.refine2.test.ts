@@ -4,10 +4,14 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import { hintPlan } from '../game/controller/assist';
+import { steadyClock } from '../game/controller/test/steady-clock';
 import { createRules, GLASS_MAX } from '../rules';
 import type { Action, GameState } from '../rules/types';
 import { costWords, describeHint } from '../ui/hint';
 import { aimLine, aimsFoesOnly, canStillAct, nearestTarget } from './battle-model';
+
+// The Hint's time box would close early on a loaded machine: the full search, every time.
+steadyClock();
 
 const content = loadContent();
 const rules = createRules(content);
