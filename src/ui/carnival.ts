@@ -422,6 +422,8 @@ ${PP} .sw-end__fc { display: none !important; }
 /* The help line, one slim bubble under the top bar: two short lines at most. */
 ${PP} .sw-read, ${PP} .sw-read[data-help] { font-size: 14.5px; }
 ${PP} .sw-read__line { line-height: 1.1; }
+${PP} .sw-read[data-long="1"] { font-size: 13px; }
+${PP} .sw-read[data-long="2"] { font-size: 12px; }
 
 /* Desktop and tablet: Undo and Restart side by side, Hint on its own row under them (as landscape). */
 .tc-overlay:not([data-form-factor^="phone"]) .sw-ctl { flex-wrap: wrap; row-gap: 6px; }

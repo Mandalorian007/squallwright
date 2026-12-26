@@ -59,7 +59,8 @@ export type KitState =
   /** Nothing in its lines from here. */
   | { kind: 'empty'; canMove: boolean }
   /** The ability is chosen: lit tiles wait for a tap. */
-  | { kind: 'aiming' }
+  /** `foesOnly`: every target is a Drowned (Rime), marked with a chip, not a lit tile. */
+  | { kind: 'aiming'; foesOnly?: boolean }
   /** A target waits for Confirm. */
   | { kind: 'waiting' }
   /** The hero has acted (or is frozen, or done). */
@@ -83,7 +84,7 @@ export function kitWhere(s: KitState, tap: 'Tap' | 'Click'): string {
         ? 'Nothing in line from here \u2014 move, then use it'
         : 'Nothing in line from here';
     case 'aiming':
-      return `${tap} a lit tile to see exactly what happens`;
+      return `${tap} ${s.foesOnly ? 'a marked Drowned' : 'a lit tile'} to see exactly what happens`;
     case 'waiting':
       return `${tap} Confirm or the tile again \u00b7 Undo takes it back`;
     case 'done':

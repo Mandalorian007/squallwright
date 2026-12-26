@@ -58,7 +58,7 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
     // turn, or Confirm while a target waits). Five stacked bands became a top line and a dock.
     // The width binds the board (its diamond is ~0.9 as tall as wide), so the card lane keeps
     // room for the ability's moving picture rather than leave it as sky.
-    rows: [56, 44, 'fill', 72, 62],
+    rows: [56, 48, 'fill', 72, 62],
     areas: ['top', 'captionLane', 'fill', 'cardLane', 'bottom'],
     tapMin: 44,
     pad: 4,

@@ -403,7 +403,9 @@ for (const [w, h] of [
             '.tc-region[data-region="cardLane"] button, .tc-region[data-region="bottom"] button',
           ),
         ]
-          .filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden')
+          .filter(
+            (b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden',
+          )
           .map((b) => {
             const r = b.getBoundingClientRect();
             return { name: b.className, x: r.x, y: r.y, w: r.width, h: r.height };
@@ -418,7 +420,10 @@ for (const [w, h] of [
         expect(b.y + b.h, b.name).toBeLessThanOrEqual(h + 0.5);
         for (const o of boxes.slice(i + 1)) {
           const apart =
-            b.x + b.w <= o.x + 0.5 || o.x + o.w <= b.x + 0.5 || b.y + b.h <= o.y + 0.5 || o.y + o.h <= b.y + 0.5;
+            b.x + b.w <= o.x + 0.5 ||
+            o.x + o.w <= b.x + 0.5 ||
+            b.y + b.h <= o.y + 0.5 ||
+            o.y + o.h <= b.y + 0.5;
           expect(apart, `${b.name} overlaps ${o.name}`).toBe(true);
         }
       }

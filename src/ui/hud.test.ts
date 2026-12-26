@@ -266,6 +266,19 @@ describe('HUD', () => {
     hud.setActive?.(null);
   });
 
+  it('a cue that points at the ability leaves Move unlit (hud13, onboard13)', () => {
+    hud.setSelection({ unit: 'osric', ability: null });
+    hud.setCommand({ canMove: true, usable: ['gust'], confirm: null });
+    const move = q<HTMLButtonElement>('button.sw-abil__move');
+    expect(move?.getAttribute('aria-pressed')).toBe('true');
+    hud.highlight('abilities');
+    expect(move?.getAttribute('aria-pressed')).toBe('false');
+    expect(move?.hasAttribute('data-aiming')).toBe(false);
+    expect(document.querySelector('[data-hl]')).not.toBeNull();
+    hud.highlight(null);
+    expect(move?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('the chosen ability reads Aiming, and Confirm shows while a tap waits (input2)', () => {
     hud.setSelection({ unit: 'wren', ability: null });
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null });

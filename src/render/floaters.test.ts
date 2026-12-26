@@ -164,6 +164,44 @@ describe('juice playback', () => {
     expect(juice.count()).toBe(1);
   });
 
+  it('a turn that cost a heart never shouts SAVED! (hud13, audit #11)', () => {
+    const { pb, juice, beetle, parent } = board();
+    beetle.intent = { kind: 'lob', x: 3, y: 3, damage: 1 };
+    pb.board = {
+      kind: () => 'ground',
+      unitAt: () => null,
+      resists: () => false,
+      flier: () => false,
+      eater: () => false,
+    };
+    pb.play([{ type: 'step', step: 'player', turn: 1 }], STATE);
+    pb.play(
+      [
+        { type: 'step', step: 'drowned', turn: 1 },
+        { type: 'houseHit', at: { x: 0, y: 3 }, cause: 'lob', glassBefore: 10, glassAfter: 9 },
+      ] as GameEvent[],
+      STATE,
+    );
+    for (let t = 0; t < 3; t += 1 / 60) {
+      pb.update(1 / 60);
+      juice.update(1 / 60);
+    }
+    pb.play([{ type: 'step', step: 'surface', turn: 1 }], STATE);
+    const kinds: (string | undefined)[] = [];
+    for (let t = 0; t < 0.8; t += 1 / 60) {
+      juice.update(1 / 60);
+      juice.frame();
+      kinds.push(
+        ...[...parent.querySelectorAll<HTMLElement>('.sw-pop')]
+          .filter((el) => !el.hidden)
+          .map((el) => el.dataset.k),
+      );
+    }
+    expect(kinds).not.toContain('saved');
+    // The house that did come through still gets its quiet "safe" mark.
+    expect(kinds).toContain('heal');
+  });
+
   it('reduced motion keeps the numbers and drops the hit-stop', () => {
     const { pb, juice } = board();
     pb.reduced = true;

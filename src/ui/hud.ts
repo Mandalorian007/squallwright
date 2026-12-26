@@ -35,6 +35,7 @@ import type {
   UnitId,
   WrightId,
 } from '../rules/types';
+import { aimsFoesOnly } from '../scenes/battle-model';
 import {
   abilityIcon,
   type IconName,
@@ -370,6 +371,20 @@ function stepUndoLegal(g: GameState | null): boolean {
   return actionLegal(g, 'undo');
 }
 
+/**
+ * Whether every target the aimed ability can take is a Drowned (Rime): the board marks those with
+ * a chip, not a lit tile, so the ability card's line says "a marked Drowned" (onboard13 #10).
+ */
+function aimsFoesOnlyNow(g: GameState | null, unit: UnitId, ability: AbilityId): boolean {
+  if (g?.battle?.phase !== 'player') return false;
+  try {
+    forecastRules ??= createRules(loadContent());
+    return aimsFoesOnly(g, forecastRules.legalActions(g), unit, ability);
+  } catch {
+    return false;
+  }
+}
+
 /** Is an action of this type legal now (player phase only)? Undo and Restart turn read this. */
 function actionLegal(g: GameState | null, type: string): boolean {
   if (!g?.battle || g.battle.phase !== 'player') return false;
@@ -582,6 +597,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
 
   // ---- State the HUD keeps (everything else is read from the last GameState) ----
   let game: GameState | null = null;
+  /** The tutorial cue's highlighted part (D-023); null when none. */
+  let hlPart: HudPart | null = null;
   let sel: { unit: UnitId | null; ability: string | null } = { unit: null, ability: null };
   let busy = false;
   let action: Readout | null = null;
@@ -1922,8 +1939,11 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
     show(abilAct, !!id && !placing);
     show(confirmBtn, waiting !== null);
     show(moveBtn, true);
-    attr(moveBtn, 'aria-pressed', String(moving));
-    flag(moveBtn, 'aiming', moving);
+    // hud13 (onboard13): while a cue points at the ability ("Tap Gust"), Move does not wear the
+    // pressed look: the one lit control must be the one the cue names. A lit tile still moves.
+    const moveLit = moving && hlPart !== 'abilities';
+    attr(moveBtn, 'aria-pressed', String(moveLit));
+    flag(moveBtn, 'aiming', moveLit);
     disable(moveBtn, !canMove);
     // A wright that could act but has no step left: a tap on Move still gets an answer from the
     // scene, through the rail (input3: no tap does nothing without a word).
@@ -2148,7 +2168,7 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       : waiting !== null && waiting !== 'move'
         ? { kind: 'waiting' }
         : sel.ability === a
-          ? { kind: 'aiming' }
+          ? { kind: 'aiming', foesOnly: aimsFoesOnlyNow(game, id, a) }
           : !command
             ? { kind: 'none' }
             : !usable
@@ -2343,6 +2363,13 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       );
     });
     flag(readout, 'empty', parts.length === 0);
+    // hud13: the portrait caption lane holds two lines; a long tutorial line sets a size smaller
+    // rather than clip (truth6 at 390: "Red badges show where…" ran to a third line). The lane is 48 px: two lines and the Next badge fit at 14.5px.
+    const chars =
+      lead.length +
+      parts.reduce((n, p) => n + p.text.length + 3, 0) +
+      (isHelp && helpMore && !ctlNote ? 8 : 0);
+    attr(readout, 'data-long', chars > 100 ? '2' : chars > 84 ? '1' : null);
     flag(readout, 'help', isHelp);
     attr(readout, 'role', isHelp ? 'button' : null);
     attr(readout, 'tabindex', isHelp ? '0' : null);
@@ -2399,7 +2426,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   }
 
   // ---- Tutorial highlight (D-023) ----
-  let hlPart: HudPart | null = null;
   let hlEl: HTMLElement | null = null;
   function highlightTarget(part: HudPart | null): HTMLElement | null {
     switch (part) {
@@ -2412,6 +2438,8 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       case 'glass':
         return glass;
       case 'abilities':
+        // hud13: the portrait dock has no ability buttons; the ability card is the button.
+        if (layout.formFactor === 'phone-portrait' && !kitStrip.el.hidden) return kitStrip.el;
         // Phone landscape: the commands' box fills the column from the glass down, so its
         // outline framed an empty space above them (truth6). Outline the buttons themselves.
         if (layout.formFactor === 'phone-landscape') {
@@ -3184,7 +3212,10 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
       render();
     },
     highlight(part) {
+      const changed = part !== hlPart;
       hlPart = part;
+      // Move's pressed look follows the cue (hud13), so the commands render again.
+      if (changed) render();
       renderHighlight();
     },
     offerRetry(offer) {
