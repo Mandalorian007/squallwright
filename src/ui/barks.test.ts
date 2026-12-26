@@ -49,7 +49,27 @@ describe('barkMoment', () => {
       trigger: 'firstKill',
       who: 'wren',
     });
-    expect(barkMoment(input(cast('O'), [death('b2')]), mem, zero)).toBeNull();
+    // story17: a later kill is the caster's own "kill" line, twice a battle, then quiet.
+    expect(barkMoment(input(cast('O'), [death('b2')]), mem, zero)).toEqual({
+      trigger: 'kill',
+      who: 'osric',
+    });
+    expect(barkMoment(input(cast('H'), [death('b2')]), mem, zero)?.trigger).toBe('kill');
+    expect(barkMoment(input(cast('W'), [death('b2')]), mem, zero)).toBeNull();
+  });
+
+  it('story17: three at once is a triple; a move that spares a house is "saved"', () => {
+    const r = barkMoment(
+      input(cast('W'), [death('b1'), death('b2'), death('b1')]),
+      freshMemory(),
+      zero,
+    );
+    expect(r).toEqual({ trigger: 'triple', who: 'wren' });
+    const saved = { ...input(cast('O', 'gust'), []), housesSaved: 1 };
+    expect(barkMoment(saved, freshMemory(), zero)).toEqual({ trigger: 'saved', who: 'osric' });
+    // The end of the turn saves nothing by itself: no caster, no line.
+    const ended = { ...input({ type: 'endTurn' } as Action, []), housesSaved: 1 };
+    expect(barkMoment(ended, freshMemory(), zero)).toBeNull();
   });
 
   it('two kills at once are a combo', () => {
@@ -113,7 +133,22 @@ describe('barkMoment', () => {
     });
     // Wren's low line is spent; the hurt cap (2) has one left.
     expect(barkMoment(input(null, [hit('W', 1)], { wren: 1 }), mem, zero)?.trigger).toBe('hurt');
+    // story17: the hero has said their piece; now a friend calls out to them, by name.
+    expect(barkMoment(input(null, [hit('W', 1)], { wren: 1 }), mem, zero)).toEqual({
+      trigger: 'allyHurt',
+      who: 'osric',
+      about: 'wren',
+    });
+    expect(barkMoment(input(null, [hit('W', 1)], { wren: 1 }), mem, zero)?.trigger).toBe(
+      'allyHurt',
+    );
     expect(barkMoment(input(null, [hit('W', 1)], { wren: 1 }), mem, zero)).toBeNull();
+  });
+
+  it("story17: a friend's line names the hurt hero", () => {
+    const line = barkLine(loadStory(), 'allyHurt', 'hesper', freshMemory(), zero, 'osric');
+    expect(line).toContain('Osric');
+    expect(line).not.toContain('{name}');
   });
 
   it('says nothing for a plain move', () => {

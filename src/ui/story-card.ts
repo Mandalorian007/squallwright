@@ -1,7 +1,8 @@
 /**
  * The story between battles (story13): a short scene of 2–4 lines, one at a time. Each line is a
  * speaker's portrait (portraits16), their name in their colour and what they say; earlier lines stay above, so the
- * whole scene is on screen by its last tap. A tap anywhere shows the next line; "Skip" (top right,
+ * whole scene is on screen by its last tap. story17: the top of the card is a stage, the place
+ * (src/ui/backdrops.ts) with whoever is speaking standing in it as a big lit bust. A tap anywhere shows the next line; "Skip" (top right,
  * always there) ends the scene at once. The ending adds a "The End" card after its last line.
  *
  * Each scene shows once per profile, remembered in the engine save store (slot
@@ -12,6 +13,7 @@
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import type { StoryScene } from '../content/story';
+import { type Backdrop, backdrop } from './backdrops';
 import { ensureCarnivalShell } from './carnival';
 import { portrait, SPEAKER_COLOR, SPEAKER_NAME } from './portraits';
 
@@ -93,9 +95,27 @@ const CSS = `
   min-width: 72px; min-height: 44px; padding: 0 16px; border-radius: 22px; cursor: pointer;
   background: rgba(16, 28, 32, 0.8); border: 2px solid var(--sc-line, #060f12);
   color: var(--sc-soft, #b9cdca); font: inherit; font-weight: 800; font-size: 16px; }
-.sw-story__head { margin: 0 auto auto; padding-top: 18vh; text-align: center; max-width: 360px; }
+/* story17: the stage. The top of the card is a scene, not empty dark: the place's backdrop
+   (src/ui/backdrops.ts) with the speaker standing in it as a big lit bust, rising from the
+   stage's floor, on the side that speaker took when they first spoke. A fixed height at the top,
+   so the bust never jumps; the lines fill in below it toward the tap hint. */
+.sw-story__stage { position: relative; flex: none; height: max(220px, min(46vh, 400px));
+  margin: 0 -16px 12px; overflow: hidden; border-bottom: 2px solid var(--sc-line, #060f12);
+  margin-top: calc(-1 * max(16px, env(safe-area-inset-top))); }
+.sw-story__stage .sw-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sw-story__bust { position: absolute; bottom: -2px; height: min(200px, calc(100% - 92px));
+  aspect-ratio: 92 / 72; transition: transform 260ms ease-out, opacity 200ms ease-out; }
+.sw-story__bust svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sw-story__bust[data-side="left"] { left: max(0px, calc(50% - 200px)); }
+.sw-story__bust[data-side="right"] { right: max(0px, calc(50% - 200px)); }
+.sw-story__bust[data-side="right"] svg { transform: scaleX(-1); }
+.sw-story__bust[data-in] { animation: sw-story-bust 320ms cubic-bezier(.2,.9,.3,1.15); }
+@keyframes sw-story-bust { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+.sw-story__head { position: absolute; left: 0; right: 0; top: max(14px, env(safe-area-inset-top));
+  margin: 0 auto; padding: 0 92px; text-align: center; max-width: 360px; box-sizing: border-box; }
 .sw-story__kicker { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--sc-soft, #b9cdca); }
+.sw-story__kicker { text-shadow: 0 1px 0 var(--sc-line, #060f12); color: #dfe8f4; }
 .sw-story__title { margin: 6px 0 0; font-family: var(--sw-font-display, inherit); font-weight: 900;
   font-size: 32px; line-height: 1.05; color: var(--sc-gold, #f7b538); text-shadow: 0 2px 0 var(--sc-line, #060f12); }
 .sw-story__lines { list-style: none; margin: 0 auto; padding: 0; width: min(100%, 380px);
@@ -103,19 +123,19 @@ const CSS = `
 .sw-story__line { display: flex; gap: 12px; align-items: flex-start; animation: sw-story-line 260ms ease-out; }
 .sw-story__line[data-old] { opacity: 0.55; }
 @keyframes sw-story-line { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-/* portraits16: the speaker's portrait is the line's anchor: 64 px for the line being said, 44 px
-   once it is old, so the eye goes to who is talking now. The picture carries its own paint. */
-.sw-story__face { flex: none; width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box;
+/* portraits16: the speaker's portrait is the line's anchor. story17: the big bust on the stage
+   shows who is talking now, so every line's badge is the same 44 px tag. */
+.sw-story__face { flex: none; width: 44px; height: 44px; border-radius: 50%; box-sizing: border-box;
   border: 3px solid var(--sc-line, #060f12); overflow: hidden; background: var(--sc-hero);
   box-shadow: 0 3px 0 rgba(2, 8, 10, 0.6), 0 0 14px -4px var(--sc-hero);
   transition: width 200ms ease, height 200ms ease, margin 200ms ease; }
-.sw-story__line[data-old] .sw-story__face { width: 44px; height: 44px; margin: 0 10px; box-shadow: none; }
+.sw-story__line[data-old] .sw-story__face { box-shadow: none; }
 .sw-story__face svg { display: block; width: 100%; height: 100%; }
 .sw-story__bubble { position: relative; flex: 1; min-width: 0; padding: 9px 14px 11px; border-radius: 16px;
   background: var(--sc-glass-solid, rgba(22, 38, 43, 0.95)); border: 2px solid var(--sc-line, #060f12);
   box-shadow: inset 0 0 0 1px rgba(156, 214, 214, 0.14); }
 /* A small tail toward the face, at its eye line. */
-.sw-story__bubble::before { content: ""; position: absolute; left: -9px; top: 18px; width: 14px; height: 14px;
+.sw-story__bubble::before { content: ""; position: absolute; left: -9px; top: 12px; width: 14px; height: 14px;
   background: #1f3439; border-left: 2px solid var(--sc-line, #060f12); border-bottom: 2px solid var(--sc-line, #060f12);
   transform: rotate(45deg); border-radius: 0 0 0 3px; }
 .sw-story__line[data-old] .sw-story__bubble::before { top: 12px; }
@@ -125,15 +145,18 @@ const CSS = `
 .sw-story__text { display: block; margin-top: 3px; font-size: 17px; line-height: 1.32; font-weight: 600; }
 /* Narration: the bell speaks without a name, in italics. */
 .sw-story__line[data-who="narrator"] .sw-story__text { margin-top: 0; font-style: italic; color: var(--sc-soft, #b9cdca); }
-.sw-story__tap { margin: 14px auto 0; font-size: 14px; font-weight: 700; color: var(--sc-soft, #b9cdca);
+.sw-story__tap { margin: auto auto 0; padding-top: 14px; font-size: 14px; font-weight: 700; color: var(--sc-soft, #b9cdca);
   opacity: 0.8; text-align: center; }
-.sw-story__end { margin: auto; text-align: center; max-width: 340px; animation: sw-story-in 600ms ease-out; }
+.sw-story__end { margin: auto auto 0; text-align: center; max-width: 340px; animation: sw-story-in 600ms ease-out; }
 .sw-story__end h2 { margin: 0; font-family: var(--sw-font-display, inherit); font-weight: 900; font-size: 52px;
   color: var(--sc-gold, #f7b538); text-shadow: 0 3px 0 var(--sc-line, #060f12); }
 .sw-story__end p { margin: 12px 0 0; font-size: 18px; line-height: 1.35; font-weight: 600; }
+@media (max-height: 700px) { .sw-story__stage { height: max(180px, 38vh); } }
 @media (orientation: landscape) and (max-height: 500px) {
   .sw-story { padding-top: 10px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
-  .sw-story__head { padding-top: 0; margin-bottom: auto; display: flex; align-items: baseline;
+  .sw-story__stage { height: 34vh; margin-top: -10px; }
+  .sw-story__bust { display: none; }
+  .sw-story__head { top: 8px; display: flex; align-items: baseline;
     justify-content: center; gap: 12px; max-width: none; }
   .sw-story__title { margin: 0; font-size: 24px; }
   .sw-story__lines { gap: 6px; width: min(100%, 600px); }
@@ -144,9 +167,10 @@ const CSS = `
   .sw-story__bubble { padding: 6px 12px; }
   .sw-story__name { display: inline; font-size: 15px; margin-right: 8px; }
   .sw-story__text { display: inline; font-size: 15px; }
-  .sw-story__tap { margin-top: 8px; }
+  .sw-story__tap { padding-top: 8px; }
 }
-@media (prefers-reduced-motion: reduce) { .sw-story, .sw-story__line, .sw-story__end { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sw-story, .sw-story__line, .sw-story__end,
+  .sw-story__bust[data-in] { animation: none; } }
 `;
 
 function ensureCss(doc: Document): void {
@@ -183,6 +207,8 @@ export function showStoryCard(opts: {
   host: HTMLElement;
   scene: StoryScene;
   kicker: string;
+  /** story17: the place the scene is set in (src/ui/backdrops.ts backdropFor). */
+  backdrop?: Backdrop;
   onDone(): void;
 }): StoryCard {
   const { doc, host, scene } = opts;
@@ -209,12 +235,43 @@ export function showStoryCard(opts: {
   t.textContent = scene.title;
   head.append(k, t);
 
+  // story17: the stage, the place with the speaker standing in it.
+  const stage = doc.createElement('div');
+  stage.className = 'sw-story__stage';
+  stage.dataset.testid = 'story-stage';
+  stage.append(backdrop(opts.backdrop ?? 'village'), head);
+  const bust = doc.createElement('div');
+  bust.className = 'sw-story__bust';
+  bust.dataset.testid = 'story-bust';
+  stage.append(bust);
+  /** Each speaker keeps the side they first spoke from: first on the left, the next right. */
+  const sides = new Map<string, 'left' | 'right'>();
+  const showBust = (
+    who: StoryScene['lines'][number]['who'],
+    mood: StoryScene['lines'][number]['mood'],
+  ) => {
+    let side = sides.get(who);
+    if (!side) {
+      side = sides.size % 2 === 0 ? 'left' : 'right';
+      sides.set(who, side);
+    }
+    const changed = bust.dataset.who !== who;
+    bust.replaceChildren(portrait(who, { mood, bust: true }));
+    bust.dataset.who = who;
+    bust.dataset.side = side;
+    if (changed) {
+      delete bust.dataset.in;
+      void bust.offsetWidth; // restart the rise for a new speaker
+      bust.dataset.in = '';
+    }
+  };
+
   const list = doc.createElement('ol');
   list.className = 'sw-story__lines';
   const tap = doc.createElement('p');
   tap.className = 'sw-story__tap';
   tap.textContent = 'Tap to continue';
-  root.append(skipBtn, head, list, tap);
+  root.append(stage, skipBtn, list, tap);
   host.append(root);
 
   let shown = 0;
@@ -251,6 +308,7 @@ export function showStoryCard(opts: {
     bubble.append(name, text);
     li.append(face, bubble);
     list.append(li);
+    showBust(l.who, l.mood);
     shown++;
     if (shown === scene.lines.length && !scene.end) tap.textContent = 'Tap to play';
   };
@@ -260,6 +318,7 @@ export function showStoryCard(opts: {
     if (scene.end && !atEnd) {
       atEnd = true;
       head.remove();
+      bust.remove();
       list.remove();
       skipBtn.textContent = 'Continue';
       const end = doc.createElement('div');
