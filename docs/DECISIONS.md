@@ -566,3 +566,44 @@ The rollout has three gates:
 ## D-053 · Fairer later regions (2026-12-26; stars18; amends R-0.15)
 - **Why:** strong players got 3 stars in region 2 only ~7% of the time; turn 2 always hit a house.
 - **Rule:** regions 2–3 houses move off the spawn edges and away from opening marks; four Gale Cliffs maps run one wave (`[0, 1, 0, 0]`), the other region 2–3 regulars `[0, 1, 1, 0]`. The star rule and the bot are unchanged (strong 3-star: region 2 ~60%, region 3 ~72%).
+
+## D-054 · Tidier prompts and copy (2026-12-26; tidy18)
+- **Rule:** the boss turn label is one line. Practice cues step pick → move hint → aim → confirm. Gust and Rime copy says "a marked Drowned". The dead camera-crop code is removed.
+
+## D-055 · Later acts show damage, hardier regions (2026-12-26; depth18)
+- **Chips:** after Act I, peek chips show damage ("−3", "Falls", "Freezes"); Act I and Easy keep "Kills".
+- **Toughness:** `RegionDef.hardy` gives regular Drowned +1 HP (cliffs and fens beetles 4 HP); Shellback armor 2, and shatter ignores armor; seven r2–r3 maps lose an opener.
+- **Bot:** casual wins 100%, strong 3★ 43.5%.
+
+## D-056 · Easier-to-read units and marks (2026-12-26; legible18)
+- **Units:** Drowned body `#3a2b55` with bolder x-ray rims; Osric a saturated green, Hesper a deep blue; units drawn bigger.
+- **Marks:** move tiles are a white inset frame with a centre dot; threat lines pulse with a dark edge and stop short onto occupied tiles.
+
+## D-057 · The Dredger on stage (2026-12-26; boss18)
+- **Rule:** a Dredger hulk model and bust; the boss bust holds the stage while the narrator speaks. "DIG STOPPED!" and "STUCK! NO DIG" floaters; the dig line is drawn under units; the DOWN! chip moves off houses.
+
+## D-058 · Portrait board fills the width (2026-12-26; frame18; refines D-049)
+- **Rule:** the portrait board fills the safe width with a bounded side-tip crop (`PORTRAIT_CORNER_IN` 0.25, cap 56px), centred vertically; tiles are 52px at 390 wide.
+
+## D-059 · Bolt shows its path (2026-12-26; chain18; refines D-051)
+- **Preview:** a gold keylined zigzag through the water to every unit hit, plus a faint gold wash. Friendly fire puts an amber "⚠ −1" chip on the hero and "⚠ Hesper −1" on the peek chip.
+- **Test:** `bolt-path.ts` is tested to match `resolve()`.
+
+## D-060 · Prompts tell the truth (2026-12-26; truth18; refines D-039, D-046)
+- **Rule:** a chip tap aims at its own target, and chips stand by the Drowned they describe. Hint follows the active tutorial hero. End turn asks to confirm while a hero can act and a Drowned stands.
+- **Copy:** spawn marks say "rise here, then move"; Rime names why it refuses; rule cards match the preview.
+
+## D-061 · Town health vs hero hearts (2026-12-26; hearts18)
+- **Rule:** run health is the Town (house icon, bone `#f3ecdc`); rose hearts mean hero HP only. Results name hurt heroes ("All heroes unhurt" only when true). Hero plates take the hero colour; risk pips stay filled with a red ring.
+
+## D-062 · Crash and stale-deploy recovery (2026-12-26; crash20)
+- **Crash:** an error boundary on the engine `isFatal` hook flushes the run save and shows "Something went wrong" (Reload / Back to title). An unusable save is backed up to the run-backup slot and the title notes a fresh start; `migrate()` runs `SAVE_MIGRATIONS`.
+- **Deploy:** a stale deploy shows "New version available, tap to reload". A load-budget e2e checks FCP < 2.5s and title < 12s at 4x CPU.
+
+## D-063 · Installable phone app and sharing (2026-12-26; pwa20; amends D-018)
+- **Manifest:** standalone with a fullscreen override, orientation portrait (PM: phone-first); PNG icons 192/512/maskable drawn at build time. `og-image.png` is the one committed image (PM accepted) and is not precached.
+- **Prompts:** an install chip once, after the first win, on touch devices. Share uses the share sheet on touch, else copies text + URL.
+
+## D-064 · Quick and deep test depths (2026-12-26; gatefast)
+- **Rule:** the unit suite has a default and a deep depth (`depth()` in `src/rules/test/depth.ts`); `DEEP=1` via `pnpm test:deep` runs in `pnpm gate`. Lanes may use `pnpm gate:quick` for small changes.
+- **Timing:** timing-sensitive unit tests mock the clock (`steadyClock`) or measure CPU time.

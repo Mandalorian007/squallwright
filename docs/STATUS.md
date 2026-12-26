@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-26 (docs19, on main bc4ef73). The PM keeps this current at each merge.
+Updated 2026-12-26 (wave 18–20 merges, D-054–D-064). The PM keeps this current at each merge.
 
 ## Now
 The game is complete as a game. It is live on GitHub Pages and on the Stormwatch hub (staging
@@ -12,7 +12,8 @@ hub, game listed publicly since 12-16).
 - **Battles:** calm set-up turn, telegraphed waves, stars, Try again / Try again on Easy, Hint
   that teaches, unlimited undo and restart turn, boss dive and weak spots.
 - **The Daily Squall:** one seeded battle per UTC day, offline, with a share grid.
-- **Shell:** offline service worker, installable manifest, no-WebGPU fallback screen, How to play,
+- **Shell:** offline service worker, installable portrait app with install chip and share sheet,
+  crash screen with save backup, new-version reload prompt, no-WebGPU fallback screen, How to play,
   Stormwatch link (Discord) with achievements and anonymous events.
 - **Owner goal (12-26):** a production-level feature set, where any request is a trivial change.
   The production audit put the features at about 65% and changeability at about 60%; the plan to
@@ -20,8 +21,8 @@ hub, game listed publicly since 12-16).
 
 ## What is checked, and how
 - `pnpm check`: typecheck, Biome, boundaries, public scan and about 1,430 unit tests in about
-  150 files. Some time-budgeted tests (soak, property, bot, `assist.rough5`, calm) fail under heavy
-  machine load and pass alone; gatefast (wave 19) is fixing them.
+  150 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
+  (D-064). `pnpm gate:quick` is for small changes.
 - `pnpm gate`: adds the build and 42 e2e specs (about 245 tests, about 5 minutes) under the
   machine-wide e2e lock.
 - Contracts with their own tests: `src/rules/preview-truth.test.ts` (D-039, previews equal
