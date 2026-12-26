@@ -17,6 +17,7 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createSaveStore } from '@thunderclap-engine/engine/save';
+import { sting } from '../audio/stings';
 import { type ContentPack, FIRST_MAP, setupForMap } from '../content';
 import { deployed } from '../game/casual';
 import {
@@ -1389,7 +1390,13 @@ export function createBattleScene(
         break;
       case 'arm':
         applySelection(r.sel);
-        audio.cue('tap');
+        // audiopass: an aimed hit that would hurt another hero (its amber warning) cautions.
+        if (
+          r.sel.armed?.type === 'ability' &&
+          controller.preview(r.sel.armed).summary.wrightDamage > 0
+        )
+          sting('ui.warn');
+        else audio.cue('tap');
         break;
       case 'dispatch':
         audio.cue('confirm');

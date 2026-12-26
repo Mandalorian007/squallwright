@@ -11,6 +11,9 @@ Procedural sound and music. There are no audio files: every sound is a synth spe
 | `score.ts` | The music as data. Every theme (notes per stem, motifs, mode, tempo), the tension tiers, theme selection from a `GameState`, and the stinger mapping. Pure, tested in Node. |
 | `orchestra.ts` | The instruments as synth layers, and the specs of every stem, melody note and stinger. Pure. |
 | `music.ts` | The director. Renders themes on demand and plays them on the engine's beat grid (`createMusic`), with tension crossfades, theme changes on the beat, melody phrases and stingers. |
+| `volume.ts` | The settings API (audiopass): `setMusicVolume`, `setSfxVolume`, `setMasterVolume`, `setMuted`, `toggleMuted`, `getVolumes`, each on the engine (`ctx.audio`), so no layer is needed. |
+| `coverage.ts` | Every `GameEvent` type and every non-event moment mapped to its sounds or to a reason it is silent (`coverage.test.ts` fails on a gap). [docs/audio.md](../../docs/audio.md) is the readable table. |
+| `critic.ts` | Dev only. Offline loudness and brightness of every one-shot (`measureBank`) and a mixed busy enemy turn through the limiter (`renderTurn`). |
 | `preview.ts` | Offline measurement of the music against the sfx (the dev board and `tests/e2e/music.spec.ts`). Dev only. |
 
 ## Themes
@@ -94,6 +97,8 @@ musicStats(): DirectorStats;                   // dev: theme, tier, voices
 - **Mobile.** Everything waits for the engine's unlock on the first tap. Stems are engine voices, so the game's pause and the context suspend on background stop them. When the page comes back, they resume in phase.
 - **Mix.** Everything is on the `music` bus, which big events duck; the duck lets go early when a stinger follows. Peaks are set at render time (stems 0.18 joint per tier set, notes 0.2, stingers 0.35), so at the default volumes the music sits at least 4 dB under the rain bed and a house hit. `tests/e2e/music.spec.ts` checks this.
 - **Master.** The engine's master limiter is retuned (`master.ts`: -12 dB threshold, 8 dB knee, ratio 12) with a trim in front that cancels Chrome's makeup gain, so the mix below the knee is unchanged and a full battle beat at fast playback peaks near 0.74, not past 1. The `ui` bus has no slider of its own: it follows Effects (`UI_OF_SFX`), so Effects at 0 is silent.
+- **Loud spread (audiopass).** `VOICE_CAP` holds one group; across groups, the layer lets at most 3 loud onsets (kills and hits, priority 0–1) start in any 120 ms, and steps the rest 45 ms later (twice at most) and −2 dB (`spreadLoud`). The Drowned's routine chatter (spawn bubbles, surfacing, siphon) plays at −6 dB (`ROUTINE`), so the player's own hits are the loud part.
+- **Story stage (audiopass).** `scenes/story.ts` owns an audio layer: the region's theme (title theme before a run) ducked −4 dB (`STORY_DUCK`, music bus scale key `sw-story`) under the text, and a soft page turn (`ui.page`) for each line.
 
 ## Dev
 

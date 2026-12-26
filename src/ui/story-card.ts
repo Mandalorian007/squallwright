@@ -219,6 +219,8 @@ export function showStoryCard(opts: {
    * resolves to the line shown under it (null: nothing to say, e.g. the sheet was closed).
    */
   share?: { label: string; run(): Promise<string | null> } | null;
+  /** audiopass: a line (or the end card) came up: the scene plays its page cue. */
+  onLine?(): void;
   onDone(): void;
 }): StoryCard {
   const { doc, host, scene } = opts;
@@ -327,6 +329,7 @@ export function showStoryCard(opts: {
     list.append(li);
     showBust(l.who, l.mood);
     shown++;
+    opts.onLine?.();
     if (shown === scene.lines.length && !scene.end) tap.textContent = 'Tap to play';
   };
   const next = () => {
@@ -368,6 +371,7 @@ export function showStoryCard(opts: {
       }
       root.insertBefore(end, tap);
       tap.textContent = 'Tap to continue';
+      opts.onLine?.();
       return;
     }
     finish();

@@ -122,6 +122,52 @@ const ui = {
     'ui',
     0,
   ),
+  /**
+   * audiopass: End turn's first tap asks ("Osric can still act"): D5 up to E5, a question left
+   * open, softer than Confirm's bell so the second tap's bell is the answer.
+   */
+  'ui.ask': def(
+    oneShot(
+      [
+        bell(hz(74), 0.25, { ratio: 3, index: 0.6, gain: 0.5 }),
+        ...at(0.09, [bell(hz(76), 0.4, { ratio: 3, index: 0.5, gain: 0.45 })]),
+      ],
+      0.36,
+    ),
+    'ui',
+    0,
+    2,
+  ),
+  /**
+   * audiopass: the aimed hit would hurt a hero (the amber chip, Bolt's amber path): a soft
+   * falling half step on a wooden tone. A caution, not the refusal's knock and not an alarm.
+   */
+  'ui.warn': def(
+    oneShot(
+      [
+        tone('triangle', hz(69), hit(0.14), { gain: 0.55, filter: lp(2400) }),
+        ...at(0.11, [tone('triangle', hz(68), hit(0.2), { gain: 0.5, filter: lp(2000) })]),
+        noise('brown', 6, hit(0.04), { filter: bp(700, 2), gain: 0.3 }),
+      ],
+      0.4,
+    ),
+    'ui',
+    0,
+    2,
+  ),
+  /** audiopass: a story line arrives: a short paper turn, nearly under the music. */
+  'ui.page': def(
+    oneShot(
+      [
+        noise('pink', 7, swell(0.03, 0.12), { filter: bp(2200, 0.9, 1400), gain: 0.5 }),
+        tone('sine', hz(86), hit(0.18), { gain: 0.12, start: 0.03 }),
+      ],
+      0.22,
+    ),
+    'ui',
+    0,
+    2,
+  ),
 } satisfies Record<string, SoundDef>;
 
 // ---------------------------------------------------------------------------- lightning
@@ -550,6 +596,30 @@ const forces = {
     1,
     3,
   ),
+  /**
+   * audiopass: DIG STOPPED! (and STUCK! NO DIG): the Dredger's works grinding to a halt in the
+   * mud: a low gear that slows and drops, then one dull clunk.
+   */
+  'jam.stop': sfx(
+    oneShot(
+      [
+        tone('square', 96, swell(0.02, 0.22), {
+          freqEnd: 52,
+          glide: 0.2,
+          gain: 0.5,
+          filter: lp(520),
+        }),
+        noise('brown', 75, swell(0.02, 0.2), { filter: bp(320, 2.5), gain: 0.6 }),
+        ...at(0.22, [
+          tone('sine', 110, hit(0.14), { freqEnd: 48, glide: 0.08, gain: 0.8 }),
+          noise('brown', 76, hit(0.06), { filter: lp(500), gain: 0.5 }),
+        ]),
+      ],
+      0.7,
+    ),
+    1,
+    2,
+  ),
   /** Stuck in the mud. */
   'mired.squelch': sfx(
     oneShot([
@@ -688,8 +758,10 @@ const cold = {
             pan: (i % 2 ? 1 : -1) * 0.3,
           }),
         ),
-        noise('white', 101, swell(0.22, 0.25), { filter: hp(6000), gain: 0.4 }),
-        crackle(90, 102, swell(0.2, 0.3), { filter: hp(5000), gain: 0.5 }),
+        // audiopass critic: the hiss under the chimes was most of the sound (84 % above 5 kHz),
+        // and a phone speaker is loudest up there; it is a breath now, the chimes carry it.
+        noise('white', 101, swell(0.22, 0.25), { filter: bp(7000, 0.8), gain: 0.16 }),
+        crackle(90, 102, swell(0.2, 0.3), { filter: bp(5200, 0.9), gain: 0.24 }),
       ],
       0.6,
     ),
@@ -770,8 +842,9 @@ const terrain = {
   /** Rain soaking a band of tiles. */
   'rain.patter': sfx(
     oneShot([
-      crackle(220, 116, swell(0.15, 0.65), { filter: bp(3200, 0.7), gain: 0.8 }),
-      noise('pink', 117, swell(0.2, 0.6), { filter: hp(2400), gain: 0.35 }),
+      // audiopass critic: centred lower and with less top hiss, so wet ground patters, not fizzes.
+      crackle(220, 116, swell(0.15, 0.65), { filter: bp(2400, 0.8), gain: 0.8 }),
+      noise('pink', 117, swell(0.2, 0.6), { filter: bp(3000, 0.7), gain: 0.2 }),
       crackle(40, 118, swell(0.15, 0.6), { filter: lp(1200), gain: 0.5 }),
     ]),
     1,

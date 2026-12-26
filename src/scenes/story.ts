@@ -8,6 +8,8 @@
  */
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { createAudio, type SwAudio } from '../audio';
+import { sting } from '../audio/stings';
 import { kickerFor, loadStory, sceneAfterBattle, sceneBeforeBattle } from '../content/story';
 import type { SwCtx } from '../game/engine';
 import { linearRgb, PALETTE } from '../game/palette';
@@ -30,6 +32,14 @@ import {
 } from '../ui/story-card';
 
 const SEA = linearRgb(PALETTE.deepSea);
+
+/**
+ * audiopass: the story stage's music bed. The region's theme (the title's before a run has one)
+ * plays under the card, held this far down (about −4 dB) so it reads as an underscore while the
+ * player reads; it comes back up as the scene ends. Each line turns a page (`ui.page`).
+ */
+export const STORY_DUCK = 0.62;
+const STORY_DUCK_KEY = 'sw-story';
 
 /** The unseen scene due when `when` happens to `state`, or null. */
 export function storyDue(state: GameState | null, when: 'before' | 'after'): string | null {
@@ -72,6 +82,7 @@ export function createStoryScene(
   opts: { id: string; state: GameState | null; onDone(): void },
 ): Scene<unknown, Frame, Camera> {
   let card: StoryCard | null = null;
+  let audio: SwAudio | null = null;
   let done = false;
   const end = () => {
     if (done) return;
@@ -85,6 +96,11 @@ export function createStoryScene(
       const scene = story.scenes[opts.id]!;
       // Shown is seen: a skip counts, and a reload mid-scene doesn't show it again.
       markStorySeen(openStoryStore(), opts.id);
+      audio = createAudio(ctx);
+      const region = opts.state?.run?.region ?? null;
+      if (region) audio.setRegion(region);
+      else audio.setTheme('title');
+      ctx.audio.setBusScale('music', STORY_DUCK, 0.6, STORY_DUCK_KEY);
       card = showStoryCard({
         doc: ctx.ui.layers.panels.ownerDocument,
         host: ctx.ui.layers.panels,
@@ -103,14 +119,19 @@ export function createStoryScene(
               },
             }
           : null,
+        onLine: () => sting('ui.page'),
         onDone: end,
       });
     },
     exit() {
       card?.dispose();
       card = null;
+      ctx.audio.clearBusScale('music', STORY_DUCK_KEY, 0.5);
+      audio?.dispose();
+      audio = null;
     },
-    update() {
+    update(dt: number) {
+      audio?.update(dt);
       if (ctx.input.pressed('back')) card?.skip();
       else if (ctx.input.pressed('confirm')) card?.next();
     },
