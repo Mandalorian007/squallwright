@@ -429,6 +429,7 @@ export function aimLine(
   range: AbilityRange | null,
   who: string,
   tap: string,
+  foesOnly = false,
 ): string {
   const verb = AIM_VERB[ability] ?? 'reaches';
   const reach = !range
@@ -436,7 +437,38 @@ export function aimLine(
     : range.max <= 1
       ? `a tile next to ${who}`
       : `in a straight line, ${range.min === range.max ? range.min : `${range.min}-${range.max}`} tiles`;
-  return `${name} ${verb} ${reach}. ${tap} a lit tile.`;
+  return `${name} ${verb} ${reach}. ${tap} ${foesOnly ? 'a marked Drowned' : 'a lit tile'}.`;
+}
+
+/**
+ * onboard13 (audit #10: "Tap a lit tile" with nothing lit): every tile the aimed ability can
+ * take is a Drowned (Rime's lance only aims at Drowned). The board marks those Drowned with a
+ * chip, not a lit tile, so the line says "a marked Drowned".
+ */
+export function aimsFoesOnly(
+  state: GameState,
+  legal: readonly Action[],
+  unit: UnitId,
+  ability: AbilityId,
+): boolean {
+  const b = state.battle;
+  if (!b) return false;
+  let any = false;
+  for (const a of legal) {
+    if (a.type !== 'ability' || a.unit !== unit || a.ability !== ability) continue;
+    any = true;
+    const foe = b.units.some(
+      (u) =>
+        u.side === 'drowned' &&
+        u.hp > 0 &&
+        a.x >= u.x &&
+        a.y >= u.y &&
+        a.x < u.x + u.size &&
+        a.y < u.y + u.size,
+    );
+    if (!foe) return false;
+  }
+  return any;
 }
 
 /** The tile a hover or an armed tap points at, as the action it would be (or undefined). */
@@ -693,6 +725,7 @@ export function flowHint(
       rangeOf?.(sel.ability) ?? null,
       wrightOf(sel.unit),
       tap,
+      aimsFoesOnly(state, legal, sel.unit, sel.ability),
     );
   }
   const moves = reachOf(legal, sel.unit).length > 0;
@@ -810,7 +843,9 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
   const waiting = i.sel.armed !== null && i.device !== 'mouse';
   // refine2 #2: once an ability is aimed, its straight-line rule (the aim line) beats the
   // tutorial's general "tap an ability" line: the first pick is where the rule is learned.
-  const aiming = c.id === 'ability' && i.sel.ability !== null;
+  // onboard13: the later lessons' aim lines (Gust, Rime) yield the same way.
+  const aiming =
+    (c.id === 'ability' || c.id === 'throwAim' || c.id === 'lanceAim') && i.sel.ability !== null;
   // integrate12: the move cue on a pick whose hero has a marked Drowned yields to the line that
   // names both ("tap a lit tile to move, or the marked Drowned to Bolt it"): the tutorial's
   // "Tap a lit tile to move" hid the target the board was marking.

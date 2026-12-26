@@ -18,10 +18,26 @@ import type {
 } from '../../rules/types';
 
 /**
- * The five cues that teach the casual rules (D-032): pick a hero, move, use an ability, read the
- * Drowned's attacks, end the turn. Hint and Undo are named once each, inside them.
+ * onboard13: three short lessons, one idea each, taught through the board (research report,
+ * "Onboarding works by playing, one idea at a time"):
+ *   lesson 1 (the run's first battle): read the red badges, then Wren moves and Bolts, end turn;
+ *   lesson 2 (the next battle): Osric's Gust throws a Drowned;
+ *   lesson 3 (the one after): Hesper's Rime lance shatters and freezes.
+ * Battle 4 on is unguided.
  */
-export type LiveCueId = 'select' | 'move' | 'ability' | 'intents' | 'endTurn';
+export type LiveCueId =
+  | 'select'
+  | 'move'
+  | 'ability'
+  | 'intents'
+  | 'endTurn'
+  | 'throwPick'
+  | 'throwAim'
+  | 'lancePick'
+  | 'lanceAim';
+
+/** Which lesson a battle teaches: 0 none (unguided), 1-3 as above. */
+export type Lesson = 0 | 1 | 2 | 3;
 
 /**
  * Cues cut by D-032 (deploy is automatic, the rest is taught by the board and the how-to). The
@@ -77,18 +93,45 @@ export interface Moment {
   battle: BattleState;
   events: readonly GameEvent[];
   ui: TutorialUi;
+  /** The lesson this battle teaches (onboard13). */
+  lesson: Lesson;
 }
 
+/**
+ * The words. `{hero}` and `{ability}` are the hero the cue is about and that hero's ability
+ * (onboard13: the line names what the board is lighting, never "a hero" or "an ability").
+ */
 export const CUE_TEXT: Record<LiveCueId, string> = {
-  select: 'Tap a hero to pick them.',
-  move: 'Tap a lit tile to move; Undo takes back anything.',
-  ability: 'Tap an ability, then a target, then tap again to do it.',
-  intents: 'Red badges show where the Drowned will strike, so guard the houses.',
+  intents: 'Red badges show where the Drowned bite next, so guard the houses.',
+  select: 'Tap Wren, your lightning hero.',
+  move: 'Tap a lit tile to move {hero}; Undo takes it back.',
+  ability: 'Now tap {ability}, then a target, then tap it again.',
   endTurn: "Tap End turn when you're done, or Hint if you're stuck.",
+  throwPick: 'Tap Osric to throw a Drowned with Gust.',
+  throwAim: 'Tap Gust, then a Drowned in line to hurl it into something.',
+  lancePick: 'Tap Hesper to freeze a whole line with Rime.',
+  lanceAim: 'Tap Rime, then a Drowned: it shatters and the ones behind freeze.',
 };
+
+/** Each wright's name and ability, for the `{hero}` / `{ability}` words. */
+const HERO_WORDS: Readonly<Record<string, { hero: string; ability: string }>> = {
+  wren: { hero: 'Wren', ability: 'Bolt' },
+  osric: { hero: 'Osric', ability: 'Gust' },
+  hesper: { hero: 'Hesper', ability: 'Rime' },
+};
+
+/** Fill a cue's `{hero}` / `{ability}` for the wright it is about (or a plain fallback). */
+export function cueWords(text: string, def: string | undefined): string {
+  const w = def ? HERO_WORDS[def] : undefined;
+  return text
+    .replace(/\{hero\}/g, w?.hero ?? 'your hero')
+    .replace(/\{ability\}/g, w?.ability ?? 'an ability');
+}
 
 export interface CueDef {
   id: LiveCueId;
+  /** The lesson it belongs to: it only ever fires in a battle teaching that lesson. */
+  lesson: 1 | 2 | 3;
   dismiss: TutorialCue['dismiss'];
   /**
    * `state`: about how the board is now. Re-checked when it reaches the front of the queue and
@@ -120,6 +163,11 @@ const tileKind = (b: BattleState, x: number, y: number) =>
 const switched = (m: Moment, cue: TutorialCue) =>
   m.ui.selection.unit !== (cue.highlight?.unit ?? null);
 const isPlayer = (m: Moment) => m.battle.phase === 'player';
+const live = (u: Unit) => u.hp > 0 && !u.acted && !u.frozen;
+const wrightOf = (m: Moment, def: string): Unit | undefined =>
+  wrights(m.battle).find((u) => u.def === def && u.hp > 0);
+const cast = (events: readonly GameEvent[], ability: string) =>
+  events.some((e) => e.type === 'cast' && e.ability === ability);
 const has = (events: readonly GameEvent[], type: GameEvent['type']) =>
   events.some((e) => e.type === type);
 const stepped = (events: readonly GameEvent[], step: string) =>
@@ -167,7 +215,23 @@ export function cardTiles(b: BattleState, card: AlmanacCard): Coord[] {
 
 export const CUES: readonly CueDef[] = [
   {
+    // onboard13 (audit #10): the red badges are explained before the first action, pointing at
+    // one real badge (the one on a house if any), not after the first hero has already acted.
+    id: 'intents',
+    lesson: 1,
+    dismiss: 'onTap',
+    kind: 'state',
+    when: (m) => isPlayer(m) && threats(m.battle).length > 0,
+    highlight: (m) => {
+      const ts = threats(m.battle);
+      const onHouse = ts.find((t) => t.tiles.some((c) => tileKind(m.battle, c.x, c.y) === 'house'));
+      const t = onHouse ?? ts[0];
+      return t ? { unit: t.unit.id, tiles: uniq(t.tiles) } : undefined;
+    },
+  },
+  {
     id: 'select',
+    lesson: 1,
     dismiss: 'onAction',
     kind: 'state',
     when: (m) =>
@@ -176,13 +240,16 @@ export const CUES: readonly CueDef[] = [
       wrights(m.battle).some((u) => !u.acted && !u.frozen),
     done: (m) => selectedWright(m) !== undefined,
     learned: (m) => selectedWright(m) !== undefined || has(m.events, 'move'),
+    // Lesson 1 is Wren's: the line names her and her figure is the one outlined.
     highlight: (m) => {
-      const u = wrights(m.battle).find((w) => !w.acted && !w.frozen);
+      const w = wrightOf(m, 'wren');
+      const u = w && live(w) ? w : wrights(m.battle).find((x) => !x.acted && !x.frozen);
       return u ? { unit: u.id } : undefined;
     },
   },
   {
     id: 'move',
+    lesson: 1,
     dismiss: 'onAction',
     kind: 'state',
     when: (m) => {
@@ -198,6 +265,7 @@ export const CUES: readonly CueDef[] = [
   },
   {
     id: 'ability',
+    lesson: 1,
     dismiss: 'onAction',
     kind: 'state',
     // After a move, or once an ability is chosen (the scene picks a lone one itself): aim it,
@@ -214,23 +282,8 @@ export const CUES: readonly CueDef[] = [
     },
   },
   {
-    id: 'intents',
-    dismiss: 'onTap',
-    kind: 'state',
-    // Once the player has done something (or on turn 2): the attacks are the lesson, but a
-    // first-timer learns faster with a hero already in hand.
-    when: (m) =>
-      isPlayer(m) &&
-      threats(m.battle).length > 0 &&
-      (m.battle.turn >= 2 || wrights(m.battle).some((u) => u.acted)),
-    highlight: (m) => {
-      const ts = threats(m.battle);
-      const onHouse = ts.find((t) => t.tiles.some((c) => tileKind(m.battle, c.x, c.y) === 'house'));
-      return { unit: (onHouse ?? ts[0])?.unit.id, tiles: uniq(ts.flatMap((t) => t.tiles)) };
-    },
-  },
-  {
     id: 'endTurn',
+    lesson: 1,
     dismiss: 'onAction',
     kind: 'state',
     when: (m) => {
@@ -249,4 +302,54 @@ export const CUES: readonly CueDef[] = [
     learned: (m) => stepped(m.events, 'weather'),
     highlight: () => ({ hudPart: 'endTurn' }),
   },
+  ...heroLesson(2, 'osric', 'gust', 'throwPick', 'throwAim'),
+  ...heroLesson(3, 'hesper', 'rime', 'lancePick', 'lanceAim'),
 ];
+
+/**
+ * onboard13: a later lesson is one hero's ability, in two lines. "Pick" names the hero and
+ * outlines them (only while nobody is picked; picking anyone ends it). "Aim" comes whenever that
+ * hero is picked and can still act, and goes when the ability lands (or another hero is picked).
+ */
+function heroLesson(
+  lesson: 2 | 3,
+  def: string,
+  ability: string,
+  pick: LiveCueId,
+  aim: LiveCueId,
+): CueDef[] {
+  return [
+    {
+      id: pick,
+      lesson,
+      dismiss: 'onAction',
+      kind: 'state',
+      when: (m) => {
+        const u = wrightOf(m, def);
+        return isPlayer(m) && !!u && live(u) && m.ui.selection.unit === null;
+      },
+      done: (m) => m.ui.selection.unit !== null || cast(m.events, ability),
+      learned: (m) => selectedWright(m)?.def === def || cast(m.events, ability),
+      highlight: (m) => {
+        const u = wrightOf(m, def);
+        return u ? { unit: u.id } : undefined;
+      },
+    },
+    {
+      id: aim,
+      lesson,
+      dismiss: 'onAction',
+      kind: 'state',
+      when: (m) => {
+        const u = selectedWright(m);
+        return isPlayer(m) && u?.def === def && live(u);
+      },
+      done: (m, cue) => cast(m.events, ability) || switched(m, cue),
+      learned: (m) => cast(m.events, ability),
+      highlight: (m) => {
+        const u = selectedWright(m);
+        return { hudPart: 'abilities', ...(u ? { unit: u.id } : {}) };
+      },
+    },
+  ];
+}

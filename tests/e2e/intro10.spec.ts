@@ -8,7 +8,7 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/intro10/.
  */
 import type { Action, GameState } from '../../src/rules/types';
-import { expect, test } from './fixtures';
+import { expect, INTRO_KINDS, test } from './fixtures';
 import { boot, DEV_URL, shot } from './helpers';
 
 interface Win {
@@ -73,12 +73,29 @@ test('a new turn opens its card on the settle, before the hero bar takes a tap',
     return null;
   });
   expect(staged).not.toBeNull();
+  // onboard13: a run's first battle on a fresh profile is the taught one and shows no card, and a
+  // weather card only rides on a battle's first card (audit #9). So play it as a player who has
+  // finished battle 1 and met everything but turn 2's weather: that card is this battle's first.
+  await page.evaluate(
+    ({ kinds, next }) => {
+      const env = (d: unknown) => JSON.stringify({ v: 1, t: 0, d });
+      const seen = kinds.filter((k) => k !== `weather:${next}`);
+      localStorage.setItem('thunderclap:squallwright:intros', env({ version: 1, seen }));
+      localStorage.setItem(
+        'thunderclap:squallwright:tutorial',
+        env({
+          version: 1,
+          seen: ['intents', 'select', 'move', 'ability', 'endTurn'],
+          finished: true,
+        }),
+      );
+    },
+    { kinds: INTRO_KINDS, next: staged!.next },
+  );
   await boot(page, DEV_URL);
   await page.getByTestId('continue').click();
   const card = page.getByTestId('intro-card');
-  await expect(card).toHaveCount(1, { timeout: 5_000 });
-  await page.waitForTimeout(400);
-  await page.getByTestId('intro-go').click();
+  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await expect(card).toHaveCount(0);
 
   // Log every frame from End turn on.

@@ -427,6 +427,11 @@ export interface Intros {
   /** Kinds waiting for a settle (tests and probes). */
   pending(): readonly string[];
   /**
+   * onboard13: these kinds were taught another way (the first battle's red-badge line points at
+   * the beetles): remember them as seen and never show their card.
+   */
+  taughtHere(kinds: readonly string[]): void;
+  /**
    * The battle is over (uxa11y #1, P0): close the card that is up and drop every queued one, so
    * no card ever covers the result panel. Kinds never shown stay due for a later battle.
    */
@@ -466,7 +471,13 @@ export function createIntros(opts: {
   let disposed = false;
   /** polish9: kinds held back for now (see `Intros.hold`). */
   let wait: ((kind: string) => boolean) | null = null;
-  const free = (kind: string) => !wait?.(kind);
+  /**
+   * onboard13 (audit #9: the boss fight showed a new weather card every turn): a weather card only
+   * ever rides on a battle's first card. Once any card has shown, the weather that turns over is
+   * told on the board (the "Now: Frost" ribbon and the chip), and its card waits for a later battle.
+   */
+  let shownAny = false;
+  const free = (kind: string) => !wait?.(kind) && !(shownAny && kind.startsWith('weather:'));
   /** Drop queued cards the board has moved past; they are due again when their kind returns. */
   const prune = (state: GameState | null | undefined) => {
     for (let i = queue.length - 1; i >= 0; i--) {
@@ -488,6 +499,7 @@ export function createIntros(opts: {
     });
     if (!h) return false;
     current = h;
+    shownAny = true;
     if (turnOf(state) !== shownFor) shownCount = 0;
     shownFor = turnOf(state);
     shownCount += kinds.length;
@@ -549,6 +561,14 @@ export function createIntros(opts: {
     current: () => (current ? (current.el.dataset.kind ?? null) : null),
     kinds: () => (current ? (current.el.dataset.kinds ?? '').split(' ').filter(Boolean) : []),
     pending: () => [...queue],
+    taughtHere(kinds) {
+      for (const kind of kinds) {
+        known.add(kind);
+        const i = queue.indexOf(kind);
+        if (i >= 0) queue.splice(i, 1);
+        markSeen(store, kind);
+      }
+    },
     flush,
     dispose() {
       disposed = true;

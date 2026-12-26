@@ -367,6 +367,10 @@ const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
   ability: 'ability',
   intents: 'intents',
   endTurn: 'endTurn',
+  throwPick: 'throwPick',
+  throwAim: 'throwAim',
+  lancePick: 'lancePick',
+  lanceAim: 'lanceAim',
 };
 
 /** A touch screen is present: the help lines say "tap" even before the first touch. */
@@ -1042,7 +1046,17 @@ export function createBattleScene(
       cue &&
       HANDS_ON.has(cue.id) &&
       (s.battle?.turn ?? 0) < 3;
-    intros.hold(handsOn ? (kind) => !kind.startsWith('weather:') : null);
+    // onboard13 (audit #9, research "start gameplay at launch"): the first battle opens with no
+    // card at all. Its Drowned are taught by the red-badge line (taughtHere at the start) and its
+    // weather by the board's own "Now: Rain" ribbon; the weather's card waits for a later battle,
+    // when the heroes it names have been met.
+    intros.hold(
+      taught
+        ? (kind) => kind.startsWith('weather:') || !!handsOn
+        : handsOn
+          ? (kind) => !kind.startsWith('weather:')
+          : null,
+    );
     // intro10 (critic9 P1): a new turn's card opens the moment the Drowned turn settles, before
     // the hero bar takes a tap. It used to wait 0.6 s for the "Your turn" sweep, which the beat9
     // stage can queue behind a callout, so the card came ~1.9 s after the ribbon with the bar
@@ -1796,6 +1810,14 @@ export function createBattleScene(
           it.dispose();
           if (intros === it) intros = null;
         });
+        // onboard13: the first battle's Drowned are taught on the board (the red-badge line points
+        // at one), so their cards are spent here, never shown a battle late.
+        if (taught) {
+          const defs = (startState.battle?.units ?? [])
+            .filter((u) => u.side === 'drowned' && u.hp > 0)
+            .map((u) => u.def);
+          it.taughtHere([...new Set(defs)]);
+        }
         // intro9 (critic8 P1: on Continue the card came 1-4 s after the board, as the player
         // tapped): a battle's cards open now, before the board's first frame takes a tap.
         // intro10: later turns' cards open on the Drowned turn's settle the same way.

@@ -195,9 +195,10 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(card()).toBeNull();
     a.check(at(1, 'rain', 'wren', 'dredger', 'beetle'));
     expect(card()).toBeNull();
-    // Turn 2: the weather that is on now goes before the beetle, on one card.
+    // Turn 2: the beetle gets its card; the new Gust does not (onboard13, audit #9: a weather
+    // card only rides on a battle's first card; the Now ribbon tells the rest).
     a.check(at(2, 'gust', 'wren', 'dredger', 'beetle'));
-    expect(card()?.dataset.kinds).toBe('weather:gust beetle');
+    expect(card()?.dataset.kinds).toBe('beetle');
     card()!.click();
     a.check(at(3, 'gust', 'wren', 'dredger', 'beetle'));
     expect(card()).toBeNull();
@@ -216,8 +217,10 @@ describe('intro cards (refine2 #5, #6)', () => {
     a.check(at(2, 'squall', 'wren', 'engine'));
     expect(card()?.dataset.kinds).toBe('engine weather:squall');
     card()!.click();
+    // onboard13 (audit #9): no second weather card in the same battle; Frost waits for a later one.
     a.check(at(3, 'frost', 'wren', 'engine'));
-    expect(card()?.dataset.kinds).toBe('weather:frost');
+    expect(card()).toBeNull();
+    expect(a.kinds()).not.toContain('weather:frost');
     a.dispose();
   });
 
@@ -235,13 +238,14 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(a.pending()).toEqual(['weather:frost']);
     a.check(at(2, 'rain', 'anchor', 'dredger'));
     card()!.click();
-    // Frost is gone: its card never shows under rain.
+    // Frost is gone: its card never shows under rain. And once a battle has shown a card, no
+    // weather card follows it in that battle (onboard13, audit #9): both stay due for a later one.
     a.check(at(2, 'rain', 'anchor', 'dredger'));
-    expect(card()?.dataset.kinds).toBe('weather:rain');
-    card()!.click();
+    expect(card()).toBeNull();
     expect(a.pending()).not.toContain('weather:frost');
     a.check(at(3, 'frost', 'anchor', 'dredger'));
-    expect(card()?.dataset.kinds).toBe('weather:frost');
+    expect(card()).toBeNull();
+    expect(a.kinds()).not.toContain('weather:frost');
     a.dispose();
   });
 

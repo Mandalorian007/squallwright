@@ -233,7 +233,7 @@ describe('beat9: a death says how it died', () => {
     );
     run(juice, parent, 0.3, pb);
     const el = [...parent.querySelectorAll<HTMLElement>('.sw-pop')].find(
-      (e) => e.textContent === '-1',
+      (e) => e.textContent === '-1 \u2665',
     );
     expect(el?.dataset.k).toBe('house');
     expect(el?.hidden).toBe(false);

@@ -10,6 +10,8 @@ import {
   type CueDef,
   type CueHighlight,
   type CueId,
+  cueWords,
+  type Lesson,
   type Moment,
   NO_UI,
   type TutorialCue,
@@ -45,8 +47,10 @@ export interface Tutorial {
   readonly active: TutorialCue | null;
   /** The player tapped the help line: an `onTap` cue goes and the next one (if any) comes up. */
   tap(): TutorialCue | null;
-  /** True when no cue will ever show again (the battle that teaches was won once). */
+  /** True once the first battle (lesson 1) was won: its cues never show again. */
   readonly finished: boolean;
+  /** onboard13: the lesson this battle teaches (0 until the first step with a battle). */
+  readonly lesson: Lesson;
   /**
    * True once the line is free and every cue has been shown (or learned), or the tutorial is
    * finished: the battle can show its own cards now (refine3 #7, intro cards after the last cue).
@@ -75,6 +79,19 @@ export function createTutorial(
   let active: { def: CueDef; cue: TutorialCue } | null = null;
   let queue: Pending[] = [];
   let last: Moment | null = null;
+  /**
+   * onboard13: the lesson is fixed on the first step with a battle, from the progress as it was
+   * then: lesson 1 on the battle that teaches (until won), then 2 (Osric), then 3 (Hesper), each
+   * in the next battle after the last one's line showed. Then none.
+   */
+  let lesson: Lesson | null = null;
+  const lessonFor = (mapId: MapId): Lesson => {
+    if (!progress.finished) return mapId === content.mapId ? 1 : 0;
+    if (!seen.has('throwPick') && !seen.has('throwAim')) return 2;
+    if (!seen.has('lancePick') && !seen.has('lanceAim')) return 3;
+    return 0;
+  };
+  const mine = (def: CueDef) => def.lesson === lesson;
 
   const changed = () => {
     progress = { version: 1, seen: [...seen], finished: progress.finished };
@@ -88,9 +105,10 @@ export function createTutorial(
 
   const build = (def: CueDef, m: Moment): TutorialCue => {
     const highlight: CueHighlight | undefined = def.highlight?.(m);
+    const about = m.battle.units.find((u) => u.id === highlight?.unit)?.def;
     return {
       id: def.id,
-      text: content.text?.[def.id] ?? CUE_TEXT[def.id],
+      text: cueWords(content.text?.[def.id] ?? CUE_TEXT[def.id], about),
       ...(highlight && Object.keys(highlight).length ? { highlight } : {}),
       dismiss: def.dismiss,
     };
@@ -124,16 +142,21 @@ export function createTutorial(
 
   return {
     step(state, events, ui = NO_UI) {
-      if (progress.finished) return null;
       const battle = state.battle;
-      if (!battle || battle.mapId !== content.mapId) return null;
-      const m: Moment = { state, battle, events, ui };
+      if (!battle) return null;
+      if (lesson === null) lesson = lessonFor(battle.mapId);
+      if (lesson === 0) return null;
+      const m: Moment = { state, battle, events, ui, lesson };
       last = m;
       // Won: the lesson is learned, and no cue shows again. Lost (D-030a): the battle that
       // teaches is played again from its start, so the line goes quiet but the cues not yet seen
       // are still to come.
       if (battle.phase === 'won') {
-        finish();
+        if (lesson === 1) finish();
+        else {
+          active = null;
+          queue = [];
+        }
         return null;
       }
       if (battle.phase === 'lost') {
@@ -144,21 +167,24 @@ export function createTutorial(
 
       // 1. Is the cue on screen done? Notes go on any dispatched action; instructions when done.
       if (active) {
+        // onboard13: a note also goes when the player picks a hero (they read it and moved on;
+        // it would otherwise sit over the picked hero's own line).
         const gone =
           active.def.dismiss === 'onTap'
-            ? events.length > 0
+            ? events.length > 0 || ui.selection.unit !== null
             : (active.def.done?.(m, active.cue) ?? true);
         if (gone) active = null;
       }
 
       // 2. Things the player already did need no telling.
       for (const def of CUES) {
+        if (!mine(def)) continue;
         if (!seen.has(def.id) && def.learned?.(m) && active?.def !== def) markSeen(def.id);
       }
 
       // 3. Queue what this moment triggers, once each, in teaching order.
       for (const def of CUES) {
-        if (seen.has(def.id) || active?.def === def) continue;
+        if (!mine(def) || seen.has(def.id) || active?.def === def) continue;
         if (queue.some((p) => p.def === def)) continue;
         if (!def.when(m)) continue;
         queue.push({ def, cue: def.kind === 'event' ? build(def, m) : null });
@@ -182,8 +208,11 @@ export function createTutorial(
     get finished() {
       return progress.finished;
     },
+    get lesson() {
+      return lesson ?? 0;
+    },
     get taught() {
-      return progress.finished || (!active && CUES.every((d) => seen.has(d.id)));
+      return progress.finished || (!active && CUES.every((d) => d.lesson !== 1 || seen.has(d.id)));
     },
     progress() {
       return { version: 1, seen: [...seen], finished: progress.finished };
@@ -192,6 +221,7 @@ export function createTutorial(
       seen = new Set();
       active = null;
       queue = [];
+      lesson = null;
       progress = emptyProgress();
       opts.onProgress?.(progress);
     },

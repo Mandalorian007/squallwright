@@ -31,6 +31,20 @@ const HERO_DOWN_BEAT = 0.6;
  * spawns every round up to the last, so a turn-1 Drowned turn can now include a surfacing.
  */
 const SURFACE_BEAT = 0.4;
+/** Mirrors `ATTACK_BEAT` and `HOUSE_BEAT` in src/fx/durations.ts (queue s), and DROWNED_PACE. */
+const ATTACK_BEAT = 0.8;
+const HOUSE_BEAT = 0.55;
+const DROWNED_PACE = 1.5;
+/**
+ * onboard13 (audit #15, readability over speed, on purpose): every Drowned attack is now a full
+ * ATTACK_BEAT (~0.53 s on screen) where it used to be its house hit's HOUSE_BEAT, or nothing for
+ * a blow on a hero. The turn budgets below grow by exactly that difference, on screen seconds.
+ */
+function attackExtra(beats: { types: string[]; seconds: number }[]): number {
+  const attacks = beats.filter((b) => b.seconds > 0 && b.types.includes('attack'));
+  const housed = attacks.filter((b) => b.types.includes('houseHit')).length;
+  return (attacks.length * ATTACK_BEAT - housed * HOUSE_BEAT) / DROWNED_PACE;
+}
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -99,7 +113,7 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
   // of headless jitter on top. Still well under the ~3.5 s ceiling for a typical turn.
   // kit11: each Drowned surfacing in the turn is its own SURFACE_BEAT on top (seed 11 has one).
   const surfaces = beats.filter((b) => b.seconds > 0 && b.types.includes('surface')).length;
-  expect(s).toBeLessThanOrEqual(2.25 + surfaces * SURFACE_BEAT);
+  expect(s).toBeLessThanOrEqual(2.25 + surfaces * SURFACE_BEAT + attackExtra(beats));
   const log = await page.evaluate(() => (window as unknown as Win).__strip!);
   const shown = log.filter((l) => l.on).map((l) => l.title);
   expect(shown).toContain('The Drowned move');
@@ -125,11 +139,13 @@ test('Calm weather costs the Drowned turn no time', async ({ page }) => {
   const calm = beats.find((b) => b.types.includes('weather'));
   // ally8: each hero who goes down in the turn earns a deliberate beat (HERO_DOWN_BEAT) on top.
   const downs = beats.reduce((n, b) => n + b.types.filter((t) => t === 'wrightDown').length, 0);
-  console.log(`[pace7] situation 8 (boss) turn 1: ${s.toFixed(2)} s; heroes down ${downs}`);
+  console.log(
+    `[pace7] situation 8 (boss) turn 1: ${s.toFixed(2)} s; heroes down ${downs}; attack extra ${attackExtra(beats).toFixed(2)}`,
+  );
   expect(calm?.seconds).toBe(0);
   // A boss turn (the Maelstrom eats two) may run a little longer than a typical one.
   // beat9 (owner feedback, readability over speed): 2.1 -> 2.6 s for the slower house-hit beat.
-  expect(s).toBeLessThanOrEqual(2.6 + downs * HERO_DOWN_BEAT);
+  expect(s).toBeLessThanOrEqual(2.6 + downs * HERO_DOWN_BEAT + attackExtra(beats));
 });
 
 test('a finger held down plays the Drowned turn faster', async ({ page }) => {
@@ -146,7 +162,9 @@ test('a finger held down plays the Drowned turn faster', async ({ page }) => {
       new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', bubbles: true }),
     ),
   );
+  const beats = await page.evaluate(() => (window as unknown as Win).__sw.battle!.beats());
   console.log(`[pace7] seed 11 turn 1 held: ${s.toFixed(2)} s`);
   // beat9 (owner feedback, readability over speed): 1.1 -> 1.25 s; held is still ~2.5x faster.
-  expect(s).toBeLessThan(1.25);
+  // onboard13: plus the attack beats' extra at the held rate (2.5x the Drowned pace).
+  expect(s).toBeLessThan(1.25 + attackExtra(beats) / 2.5);
 });
