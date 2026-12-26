@@ -223,6 +223,25 @@ describe('beat9: a death says how it died', () => {
     expect(words(parent)).not.toContain('SUNK!');
   });
 
+  it('boss18: a jam says DIG STOPPED! as it lands, and the skipped dig says STUCK! NO DIG', () => {
+    const { m, pb, juice, parent } = board();
+    const u = m.byId.get('d1')!;
+    pb.play([{ type: 'mired', unit: 'd1', at: { x: 1, y: 1 } }] as GameEvent[], STATE);
+    expect(u.mired).toBe(true);
+    run(juice, parent, 0.5, pb);
+    expect(words(parent)).toContain(JUICE_WORDS.digStopped);
+    pb.play([{ type: 'attackSkipped', unit: 'd1', reason: 'mired' }] as GameEvent[], STATE);
+    run(juice, parent, 0.5, pb);
+    expect(words(parent)).toContain(JUICE_WORDS.stuck);
+  });
+
+  it('boss18: a frozen Drowned skipping its blow gets no STUCK! word (that is for the jam)', () => {
+    const { pb, juice, parent } = board();
+    pb.play([{ type: 'attackSkipped', unit: 'd1', reason: 'frozen' }] as GameEvent[], STATE);
+    run(juice, parent, 0.5, pb);
+    expect(words(parent)).not.toContain(JUICE_WORDS.stuck);
+  });
+
   it('a house hit pops its loss big and red over the house', () => {
     const { pb, juice, parent } = board();
     pb.play(

@@ -255,11 +255,13 @@ export function buildOsric(): ModelDef {
   b.ball(head, C.skin, { at: [OX, 0.725, 0.01], size: 0.15 });
   b.ball(head, C.rust, { at: [OX, 0.685, 0.045], size: [0.13, 0.09, 0.09] });
   // A tall watch cap, folded at the brim and slumped to one side, with a bobble.
-  b.lathe(head, C.clothDark, [0.08, 0.76, 0.078, 0.82, 0.06, 0.87, 0.03, 0.9, 0, 0.905], {
+  // legible18: the cap in his bright emerald with a dark brim and a big bobble, a light round
+  // head shape against Hesper's dark pointed hood.
+  b.lathe(head, C.cloth, [0.085, 0.76, 0.083, 0.82, 0.065, 0.88, 0.034, 0.915, 0, 0.92], {
     at: [OX, 0, -0.01],
   });
-  b.ring(head, C.cloth, { at: [OX, 0.77, -0.01] }, 0.078, 0.02, 10);
-  b.ball(head, C.osric, { at: [OX - 0.02, 0.915, -0.02], size: 0.06 }, 0);
+  b.ring(head, C.clothDark, { at: [OX, 0.77, -0.01] }, 0.082, 0.024, 10);
+  b.ball(head, C.whitewash, { at: [OX - 0.02, 0.935, -0.02], size: 0.08 }, 0);
 
   // Right arm: rolled sleeve, bare forearm with an anchor, the fan's handle.
   b.cyl(armR, C.cloth, { at: [OX + 0.215, 0.53, 0.01], size: [0.1, 0.12, 0.1], rot: [0, 0, 0.25] });

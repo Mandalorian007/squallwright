@@ -139,14 +139,33 @@ describe('upgrades', () => {
       hesper(3, 1),
       { id: 'S', def: 'shellback', x: 3, y: 3, intent: still },
     ];
-    // Rime reaches 2 tiles: 1 on the shellback, armor 1 takes it all; then the bolt: 2 + 2 − 1.
+    // Rime: 1 here, and armor 2 takes it all; then the bolt (2 in this pack): 2 + 2, and the ice
+    // has cracked the shell (depth18: a shatter ignores armor).
     const { state, events } = play(setup(units), [
       { type: 'ability', unit: 'hesper', ability: 'rime', x: 3, y: 3 },
       bolt(3, 3),
     ]);
     expect(unit(state, 'S')).toBeUndefined();
     expect(events).toContainEqual(
-      expect.objectContaining({ type: 'damage', unit: 'S', amount: 3, mods: ['shatter', 'armor'] }),
+      expect.objectContaining({ type: 'damage', unit: 'S', amount: 0, mods: ['armor'] }),
+    );
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'S', amount: 4, mods: ['shatter'] }),
+    );
+  });
+
+  it('depth18: a Shellback shrugs off a lone hit; only freeze-then-hit sinks it in two', () => {
+    const units = [
+      wren(3, 0),
+      osric(5, 5),
+      hesper(0, 5),
+      { id: 'S', def: 'shellback', x: 3, y: 3, intent: still },
+    ];
+    // Bolt alone (2 in this pack): 2 − 2 = 0.
+    const { state, events } = play(setup(units), [bolt(3, 3)]);
+    expect(unit(state, 'S')).toMatchObject({ hp: 3 });
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'damage', unit: 'S', amount: 0, mods: ['armor'] }),
     );
   });
 
