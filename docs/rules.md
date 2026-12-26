@@ -524,6 +524,13 @@ map's order numbers are kept). Turn 2 telegraphs as usual. Situations and other 
 have no calm turn. Easy (R-0.16) never trims opening marks. Undo, rewind and the forecast replay
 the same code, so `calm` lives in the turn's snapshot.
 
+**R-10.1c Practice Drowned** (pace17). A map unit may carry `practice: true` (content validation:
+true or absent). Like a boss, a practice Drowned is placed as a Drowned at the start, not as an
+opening mark, and its `Unit.practice` is set. On the calm turn it stands still with no intent (R-10.1b),
+a target for a new hero's trick; from turn 2 it is an ordinary Drowned (the flag only names it).
+The tutorial's calm-turn practice lines point at the living practice Drowned while `battle.calm`
+holds (`tutorial/cues.ts:practiceTargets`).
+
 **R-10.2 Beginning turn t:**
 
 1. **Telegraph** (`step telegraph`). Bosses first (by order), then the other Drowned by order. Each one,
@@ -949,6 +956,16 @@ Tutorial maps, tuned so the casual bot wins each in 3–5 turns at least 90% of 
 this replaces R-0.14's Reedbeds Siphon and Millrace's six beetles). calm16 (R-10.1b) leads Sluice and
 Reedbeds with the calm turn: 5 turns, waves `[0, 0, 1, 0]` and `[0, 1, 1, 0]` (same fighting turns);
 Millrace stays 4 turns, `[0, 0, 0]`.
+**Amended by pace17 (one new idea a battle):** Sluice and Reedbeds bring no new Drowned or weather.
+Both play **Rain only** (map `deck`, rain ×6: Millrace's weather, so not new) and **beetles only**
+(map `enemyPool`). **Sluice** has one practice beetle (R-10.1c) on the ice at (4,4) and two opening
+beetles, waves `[0, 0, 1, 0]`. **Reedbeds** has two practice beetles in a line at (2,4) and (2,3)
+(a Rime lance north from (2,5) or (2,6) shatters the first and freezes the second) and one opening
+beetle, waves `[0, 1, 1, 0]`; its spitter is gone. The Dredger's map deck (**mill-dam**) is Rain 4
+and Gust 2, so Wind is the only new thing beside the boss; Frost and the spitter first come in the
+second region (or later Reedwater battles outside the tutorial order). One weather intro card a
+battle, so Wind arriving mid-fight gets its line the turn it comes (`ui/intro-card.ts`). This holds
+for every Reedwater run: the three maps are the region's whatever the order.
 
 **R-14.2 Between battles.** Wrights return at full HP. A won battle mends the glass: **+1 mark**, or
 **+2** if no house was hit (a clean win), never above the max (`glassRestored`, sent only when the

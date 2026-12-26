@@ -711,8 +711,9 @@ export function flowHint(
   const tap = device === 'mouse' ? 'Click' : 'Tap';
   const ready = canStillAct(legal, state);
   // calm16 (R-10.1b): the calm opening turn. No one to hit yet: the line says what the rings
-  // mean and that the turn is for getting ready (End turn reads Ready on it).
-  if (state.battle.calm) {
+  // mean and that the turn is for getting ready (End turn reads Ready on it). pace17 (R-10.1c):
+  // an ability picked on it (a practice target) gets its usual aim line below.
+  if (state.battle.calm && sel.ability === null) {
     const free = state.battle.units.filter((u) => u.side === 'wright' && !u.moved && !u.frozen);
     if (sel.unit === null) {
       return free.length > 0 ? 'They rise next turn. Get ready.' : `All set. ${tap} Ready.`;
@@ -874,9 +875,15 @@ export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
   const waiting = i.sel.armed !== null && i.device !== 'mouse';
   // refine2 #2: once an ability is aimed, its straight-line rule (the aim line) beats the
   // tutorial's general "tap an ability" line: the first pick is where the rule is learned.
-  // onboard13: the later lessons' aim lines (Gust, Rime) yield the same way.
+  // onboard13: the later lessons' aim lines (Gust, Rime) yield the same way, and so do pace17's
+  // calm-turn practice lines (R-10.1c): aimed, the ability's own rule says where to tap.
   const aiming =
-    (c.id === 'ability' || c.id === 'throwAim' || c.id === 'lanceAim') && i.sel.ability !== null;
+    (c.id === 'ability' ||
+      c.id === 'throwAim' ||
+      c.id === 'lanceAim' ||
+      c.id === 'throwPractice' ||
+      c.id === 'lancePractice') &&
+    i.sel.ability !== null;
   // integrate12: the move cue on a pick whose hero has a marked Drowned yields to the line that
   // names both ("tap a lit tile to move, or the marked Drowned to Bolt it"): the tutorial's
   // "Tap a lit tile to move" hid the target the board was marking.
