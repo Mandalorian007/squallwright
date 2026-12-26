@@ -56,11 +56,16 @@ describe('story content', () => {
     bad.barks.won.wren = ['one two three four five six seven eight nine ten eleven', 'ok'];
     delete bad.scenes.ending.end;
     bad.scenes.eye.lines[0].who = 'bob';
+    bad.scenes.eye.lines[1].mood = 'grumpy';
+    bad.scenes.eye.lines[2].who = 'choir';
     const errs = validateStory(bad).join('\n');
     expect(errs).toMatch(/prologue: needs 2–4 lines/);
     expect(errs).toMatch(/over 10 words/);
     expect(errs).toMatch(/The End/);
     expect(errs).toMatch(/unknown speaker "bob"/);
+    expect(errs).toMatch(/unknown mood "grumpy"/);
+    // portraits16: a boss may speak.
+    expect(errs).not.toMatch(/unknown speaker "choir"/);
   });
 
   it('matches the e2e fixture list (tests/e2e/fixtures.ts STORY_SCENES)', () => {

@@ -32,9 +32,33 @@ export const MAX_BARK_WORDS = 10;
 /** Longest scene line, in characters (two lines of text on a phone). */
 export const MAX_LINE_CHARS = 80;
 
+/**
+ * portraits16: who may speak in a scene. The three wrights, plus the narration (the old bell, no
+ * name shown), a Saltby villager, the Drowned and the bosses. Every one has a portrait of its own
+ * (src/ui/portraits.ts); none falls back to a generic face.
+ */
+export const SPEAKERS = [
+  'wren',
+  'osric',
+  'hesper',
+  'narrator',
+  'villager',
+  'drowned',
+  'dredger',
+  'anchor',
+  'choir',
+  'engine',
+] as const;
+export type SpeakerId = (typeof SPEAKERS)[number];
+
+/** A line's expression: the portrait's eyes, brows and mouth. Neutral when left out. */
+export const MOODS = ['neutral', 'happy', 'worried'] as const;
+export type Mood = (typeof MOODS)[number];
+
 export interface StoryLine {
-  who: WrightId;
+  who: SpeakerId;
   text: string;
+  mood?: Mood;
 }
 export interface StoryScene {
   kicker: string;
@@ -77,7 +101,10 @@ export function validateStory(s: unknown): string[] {
     if (!Array.isArray(sc.lines) || sc.lines.length < 2 || sc.lines.length > MAX_SCENE_LINES)
       out.push(`${id}: needs 2–${MAX_SCENE_LINES} lines`);
     for (const [i, l] of (sc.lines ?? []).entries()) {
-      if (!WRIGHTS.includes(l.who)) out.push(`${id}[${i}]: unknown speaker "${l.who}"`);
+      if (!(SPEAKERS as readonly string[]).includes(l.who))
+        out.push(`${id}[${i}]: unknown speaker "${l.who}"`);
+      if (l.mood !== undefined && !(MOODS as readonly string[]).includes(l.mood))
+        out.push(`${id}[${i}]: unknown mood "${l.mood}"`);
       if (!l.text?.trim()) out.push(`${id}[${i}]: empty line`);
       else if (l.text.length > MAX_LINE_CHARS)
         out.push(`${id}[${i}]: ${l.text.length} chars (max ${MAX_LINE_CHARS})`);

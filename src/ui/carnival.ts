@@ -143,15 +143,6 @@ ${HUD_ROOTS} { ${TOKENS} }
 .sw-wcard__face { display: none; position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%;
   background: var(--sc-hero); border: 3px solid var(--sc-line); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18), 0 0 10px -2px var(--sc-hero); }
 .sw-face { width: 100%; height: 100%; border-radius: 50%; display: block; }
-.sw-face__bg { fill: var(--sc-hero); }
-.sw-face__glow { fill: rgba(255, 248, 230, 0.32); }
-.sw-face__cloak { fill: var(--sc-cloak); stroke: var(--sc-line); stroke-width: 1.5; }
-.sw-face__skin { fill: #f6d2ac; stroke: var(--sc-line); stroke-width: 1.5; }
-.sw-face__eye { fill: var(--sc-line); }
-.sw-face__mouth { fill: none; stroke: var(--sc-line); stroke-width: 1.5; stroke-linecap: round; }
-.sw-face__hat { fill: var(--sc-hat); stroke: var(--sc-line); stroke-width: 1.5; stroke-linejoin: round; }
-.sw-face__band { fill: var(--sc-hero); stroke: var(--sc-line); stroke-width: 1.2; }
-.sw-face__mark { fill: var(--sc-gold); stroke: var(--sc-line); stroke-width: 1.2; stroke-linejoin: round; }
 .sw-wcard__hpnum { position: absolute; right: -4px; bottom: -4px; display: flex; align-items: center; gap: 0;
   height: 22px; padding: 0 4px 0 3px; border-radius: 11px; background: var(--sc-panel); color: var(--sc-text);
   border: 2px solid var(--sc-line); font-family: var(--sc-font); font-weight: 900; font-size: 15px; line-height: 18px; }

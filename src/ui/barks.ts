@@ -178,7 +178,7 @@ const CSS = `
   transition: opacity 220ms ease, transform 220ms ease; }
 .sw-bark__face { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--sc-hero);
   border: 2px solid var(--sc-line, #060f12); overflow: hidden; }
-.sw-bark__face .sw-face__bg { fill: var(--sc-hero); }
+.sw-bark__face svg { display: block; width: 100%; height: 100%; }
 .sw-bark__name { font-family: var(--sw-font-display, inherit); font-weight: 900; color: var(--sc-hero); }
 .sw-bark__line { overflow: hidden; text-overflow: ellipsis; }
 .sw-bark[data-who="wren"] { --sc-hero: var(--sc-wren, #ffd23f); }

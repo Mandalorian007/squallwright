@@ -81,4 +81,45 @@ describe('story card', () => {
     expect(storySeen(store, 'prologue')).toBe(true);
     expect(store.get().seen).toEqual(['prologue']);
   });
+
+  it("every line shows its speaker's portrait and name in their colour (portraits16)", () => {
+    for (const id of Object.keys(loadStory().scenes)) {
+      const sc = loadStory().scenes[id]!;
+      const { c } = card(id);
+      for (let i = 1; i < sc.lines.length; i++) c.next();
+      const lines = [...document.querySelectorAll<HTMLElement>('.sw-story__line')];
+      expect(lines).toHaveLength(sc.lines.length);
+      lines.forEach((li, i) => {
+        expect(li.querySelector<SVGElement>('.sw-story__face svg')?.dataset.face).toBe(
+          sc.lines[i]!.who,
+        );
+        expect(li.style.getPropertyValue('--sc-hero')).toMatch(/^#/);
+      });
+      c.dispose();
+    }
+  });
+
+  it('narration shows the bell and no name; other speakers get theirs', () => {
+    const scene = {
+      kicker: 'K',
+      title: 'T',
+      lines: [
+        { who: 'narrator' as const, text: 'The bell rings.' },
+        { who: 'choir' as const, text: 'Hush.', mood: 'worried' as const },
+      ],
+    };
+    const c = showStoryCard({
+      doc: document,
+      host: document.body,
+      scene,
+      kicker: 'K',
+      onDone() {},
+    });
+    c.next();
+    const [a, b] = [...document.querySelectorAll<HTMLElement>('.sw-story__line')];
+    expect(a!.querySelector<HTMLElement>('.sw-story__name')!.hidden).toBe(true);
+    expect(a!.querySelector<SVGElement>('svg')!.dataset.face).toBe('narrator');
+    expect(b!.querySelector('.sw-story__name')!.textContent).toBe('The Choir');
+    expect(b!.querySelector<SVGElement>('svg')!.dataset.mood).toBe('worried');
+  });
 });
