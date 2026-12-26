@@ -284,8 +284,8 @@ describe('boss words', () => {
     expect(JSON.stringify(b)).toBe(before);
   });
 
-  it('armor is said on the card: "Armor 1: every hit on it does 1 less." (truth15)', () => {
-    expect(armorWords('shellback')).toBe('Armor 1: every hit on it does 1 less.');
+  it('armor is said on the card, and that ice cracks it (truth15, depth18)', () => {
+    expect(armorWords('shellback')).toBe('Armor 2: every hit does 2 less, until it is frozen.');
     expect(armorWords('beetle')).toBeNull();
   });
 

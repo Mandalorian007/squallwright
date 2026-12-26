@@ -7,7 +7,15 @@
  *
  * Pure: it reads the legal list and each target's own preview, so the chip equals the result.
  */
-import type { AbilityId, Action, Coord, GameEvent, GameState, UnitId } from '../rules/types';
+import type {
+  AbilityId,
+  Action,
+  BattleState,
+  Coord,
+  GameEvent,
+  GameState,
+  UnitId,
+} from '../rules/types';
 import { touchesFoe } from './battle-model';
 
 /** One marked target of the picked hero's ability. */
@@ -19,6 +27,8 @@ export interface PeekTarget {
   kills: number;
   /** Damage to the Drowned it leaves alive. */
   dmg: number;
+  /** depth18: all the damage it deals the Drowned, the ones it sinks included. */
+  hit?: number;
   /** Drowned it freezes and leaves alive. */
   frozen: number;
   /**
@@ -35,10 +45,38 @@ export interface PeekTarget {
   at?: Coord;
 }
 
-/** The chip's words: "Kills 2", "Kills", "−3", "Freezes"; "Kills, hits house" (guide17). */
-export function peekLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen' | 'houses'>): string {
-  const base = baseLabel(t);
+/**
+ * depth18 (ITB panel 17: "Kills badges hand out the answer"): whether the chips name kills. Act I
+ * (the Reedwater, where the tutorial lives) and Easy (the assist offered after a loss) keep
+ * "Kills"; every other battle shows the damage ("−3") and leaves the sum to the player, who
+ * reads it against the target's pips.
+ */
+export function chipsNameKills(
+  b: Pick<BattleState, 'regionId' | 'easy'> | null | undefined,
+): boolean {
+  if (!b) return true;
+  return b.regionId === 'reedwater' || b.easy === true;
+}
+
+/**
+ * The chip's words: "Kills 2", "Kills", "−3", "Freezes"; "Kills, hits house" (guide17). With
+ * `kills` false (depth18, after Act I) a hit that sinks says its damage ("−3"), or "Falls" for a
+ * drop that deals none.
+ */
+export function peekLabel(
+  t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen' | 'houses' | 'hit'>,
+  kills = true,
+): string {
+  const base = kills ? baseLabel(t) : damageLabel(t);
   return (t.houses ?? 0) > 0 ? `${base}, hits house` : base;
+}
+
+function damageLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen' | 'hit'>): string {
+  const hit = Math.max(t.hit ?? 0, t.dmg);
+  if (hit > 0) return `\u2212${hit}`;
+  if (t.kills > 0) return 'Falls';
+  if (t.frozen > 0) return 'Freezes';
+  return 'Hits';
 }
 
 function baseLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen'>): string {
@@ -67,13 +105,17 @@ function tally(
     else if (e.type === 'freeze') iced.add(e.unit);
   }
   let dmg = 0;
-  for (const [id, n] of hurt) if (!dead.has(id)) dmg += n;
+  let hit = 0;
+  for (const [id, n] of hurt) {
+    hit += n;
+    if (!dead.has(id)) dmg += n;
+  }
   let frozen = 0;
   for (const id of iced) if (!dead.has(id)) frozen++;
   const foes = [...new Set([...dead, ...hurt.keys(), ...iced])].sort().join(',');
   const houses = events.reduce((n, e) => n + (e.type === 'houseHit' ? 1 : 0), 0);
   const first = [...dead][0] ?? [...hurt.keys()][0] ?? [...iced][0] ?? null;
-  return { kills: dead.size, dmg, frozen, houses, foes, first };
+  return { kills: dead.size, dmg, hit, frozen, houses, foes, first };
 }
 
 /**
@@ -113,6 +155,7 @@ export function peekTargets(
       ability: a.ability,
       kills: t.kills,
       dmg: t.dmg,
+      hit: t.hit,
       frozen: t.frozen,
       houses: t.houses,
     };

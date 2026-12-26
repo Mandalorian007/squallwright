@@ -41,7 +41,7 @@ describe('numbers match docs/rules.md', () => {
       move: 2,
       attack: { kind: 'lob', damage: 1, minRange: 2, maxRange: 4 },
     });
-    expect(u.shellback).toMatchObject({ hp: 3, move: 2, armor: 1, braced: true });
+    expect(u.shellback).toMatchObject({ hp: 3, move: 2, armor: 2, braced: true });
     expect(u.shellback!.attack).toMatchObject({ kind: 'melee', damage: 2 });
     expect(u.siphon).toMatchObject({ hp: 2, move: 3, flier: true, drinksLightning: true });
     expect(u.tidecaller).toMatchObject({ hp: 2, move: 2, attack: { kind: 'flood', size: 2 } });

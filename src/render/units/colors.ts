@@ -26,6 +26,12 @@ const BASE_UNIT_HEX = {
   // their eyes a pale lilac (the old cyan was the move colour).
   drownedBody: '#ab98cf',
   drownedEye: '#f4dcff',
+  // legible18 (visual panel 17 #3: "small pale lavender blobs that sink into the ground"; in
+  // grey a Drowned and a wright were the same light value): the small Drowned's shell is a deep
+  // drowned violet, the dark band, inside their light lilac keyline. A wright is a light figure
+  // in dark ink, a Drowned a dark figure in a light rim: the sides read apart in grey. Bosses
+  // keep `drownedBody` (their models are another lane's).
+  foeBody: '#3a2b55',
   ice: '#c4e6f3',
   gale: '#d3efe4',
   roof: '#46525c',
@@ -45,13 +51,16 @@ const BASE_UNIT_HEX = {
   brass: '#d9a640',
   skin: '#e8b892',
   leather: '#5a3f2c',
-  cloth: '#2fb88a',
-  clothDark: '#1f6f5c',
+  // legible18 (panel 17: Osric and Hesper looked alike as sprites, and their mint and ice blue
+  // were one grey): Osric wears a light, warm emerald, Hesper a deep cobalt cloak, so in grey
+  // Osric is the light figure and Hesper the dark one with a white collar and ice hem.
+  cloth: '#3ed67a',
+  clothDark: '#1c8a4c',
   canvas: '#e6dcc0',
   rope: '#a48c5e',
   sail: '#bcd8cb',
-  cloak: '#3f9de6',
-  cloakDark: '#2a62a8',
+  cloak: '#2a64d6',
+  cloakDark: '#1b3f96',
   fur: '#f0e8d4',
   wood: '#4a3b2c',
   glass: '#26393b',

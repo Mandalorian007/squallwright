@@ -528,8 +528,19 @@ export function freshId(ctx: Ctx): string {
   }
 }
 
+/**
+ * depth18 (R-11.1a): a Drowned's max HP here. A kind the region lists as `hardy` has +1 in its
+ * regular battles; bosses and boss fights never change.
+ */
+export function drownedHp(ctx: Ctx, def: UnitDef): number {
+  const s = ctx.s;
+  if (def.boss || s.kind !== 'battle') return def.hp;
+  return ctx.c.regions[s.regionId]?.hardy?.includes(def.id) ? def.hp + 1 : def.hp;
+}
+
 /** Make a fresh Drowned unit from its def. */
 export function makeDrowned(ctx: Ctx, def: UnitDef, id: string, x: number, y: number): Unit {
+  const hp = drownedHp(ctx, def);
   return {
     id,
     def: def.id,
@@ -537,8 +548,8 @@ export function makeDrowned(ctx: Ctx, def: UnitDef, id: string, x: number, y: nu
     x,
     y,
     size: def.size,
-    hp: def.hp,
-    maxHp: def.hp,
+    hp,
+    maxHp: hp,
     frozen: false,
     mired: false,
     charge: 0,
@@ -568,7 +579,13 @@ export function surfaceStep(ctx: Ctx): void {
     const u = makeDrowned(ctx, def, freshId(ctx), m.x, m.y);
     s.units.push(u);
     if (m.called) u.called = true;
-    ctx.ev.push({ type: 'surface', unit: u.id, def: u.def, at: { x: m.x, y: m.y } });
+    ctx.ev.push({
+      type: 'surface',
+      unit: u.id,
+      def: u.def,
+      at: { x: m.x, y: m.y },
+      ...(u.maxHp !== def.hp ? { hp: u.maxHp } : {}),
+    });
   }
   s.spawns = [];
   // bosses14: a called mark a unit blocked leaves nothing to sink; the bosses may rise now.

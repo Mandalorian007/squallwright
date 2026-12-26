@@ -764,11 +764,12 @@ export const END_ARIA: Readonly<{ skip: string; confirm: string }> = CONTENT.tex
 
 /**
  * truth15 (ITB critic: armor was invisible, a 3 read as a kill and left it on 1): the inspect line
- * for a unit with armor, "Armor 1: every hit on it does 1 less."; null with none.
+ * for a unit with armor, "Armor 2: every hit does 2 less, until it is frozen."; null with none.
  */
 export function armorWords(def: string): string | null {
   const n = CONTENT.units[def]?.armor ?? 0;
-  return n > 0 ? `Armor ${n}: every hit on it does ${n} less.` : null;
+  // depth18: a shatter ignores armor (R-5), so the line says the ice is the way through.
+  return n > 0 ? `Armor ${n}: every hit does ${n} less, until it is frozen.` : null;
 }
 
 /** The tag chips a unit shows in the inspect panel, in a fixed order. */

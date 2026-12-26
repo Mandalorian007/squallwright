@@ -137,7 +137,7 @@ import { eventMismatches } from './event-shadow';
 import { firstRunBattle, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { bindGestures, Gestures, type PointerKind } from './gestures';
 import { helpCache, helpsFromHere } from './guide-truth';
-import { type PeekTarget, peekLabel, peekTargets, peekTiles } from './peek';
+import { chipsNameKills, type PeekTarget, peekLabel, peekTargets, peekTiles } from './peek';
 
 export interface BattleOptions {
   /** `?seed=`: the battle seed. */
@@ -684,7 +684,7 @@ export function createBattleScene(
         x: t.x,
         y: t.y,
         ability: t.ability,
-        label: peekLabel(t),
+        label: peekLabel(t, chipsNameKills(state().battle)),
         ...(t.at ? { ax: t.at.x, ay: t.at.y } : {}),
       })),
     );
@@ -759,7 +759,7 @@ export function createBattleScene(
       });
     const one =
       peek.length === 1
-        ? `“${peekLabel(peek[0]!)}”`
+        ? `“${peekLabel(peek[0]!, chipsNameKills(b))}”`
         : peek.every(onFoe)
           ? 'a marked Drowned'
           : 'a marked tile';

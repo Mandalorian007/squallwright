@@ -49,13 +49,19 @@ const SPAWN_NAMED_MAX = 2;
 /** edges16: an up-screen attack line's extra start offset and its head's stop short (tiles). */
 const UP_FROM = 0.12;
 const UP_SHORT = 0.04;
+/** legible18: an attack line onto a unit ends this short of its centre (the head at the edge). */
+const ONTO_SHORT = 0.24;
 const SELF_K = 0.025;
 /**
- * board13: the move range's hue, a clear cyan. One meaning per colour (research "calm diagram"):
- * red/orange = the Drowned's hits only, cyan = your move, the hero's own colour = your ability's
+ * board13: the move range's hue. One meaning per colour (research "calm diagram"):
+ * red/orange = the Drowned's hits only, white = your move, the hero's own colour = your ability's
  * aim, gold = houses/objectives. See src/render/README.md.
  */
-export const MOVE_HEX = '#4fe0f0';
+// legible18 (visual panel 17 #2: the cyan range vanished on teal water and sat on Osric's own
+// mint): the move range is a cool white, an inset frame on its dark keyline, a soft wash and
+// a centre dot. It reads on grass, water, ice and mud, and in grey, and it is none of the aim
+// hues (gold, mint, blue), none of the threat red and squarer than the aim brackets.
+export const MOVE_HEX = '#f4f6ff';
 /** Frame9: the done check's offset toward the camera from a wright's feet (world units, x and z). */
 const DONE_NEAR = 0.3;
 /**
@@ -111,7 +117,7 @@ const HOUSE_GLOW = (GLOW.signal * 0.8) / SELF_K;
 export const THREAT_HEX = '#e8323c';
 const C = {
   signal: lin(THREAT_HEX),
-  signalFill: lin(THREAT_HEX, 0.34),
+  signalFill: lin(THREAT_HEX, 0.46),
   charge: lin(HEX.charge),
   chargeFill: lin(HEX.charge, 0.14),
   /** Deploy tiles: a quiet bone tint and a hairline (glow5: was a bright cream glow). */
@@ -129,8 +135,10 @@ const C = {
    */
   // board13 (one meaning per colour): cyan is "your move"; bone/tan read as the wind tiles' tan
   // on the Gale Cliffs (audit #6). A thin frame and a faint wash, never a flood.
-  reach: matte(MOVE_HEX, 0.85, 0.4),
-  reachFill: matte(MOVE_HEX, 0.12, 0.34),
+  reach: matte(MOVE_HEX, 0.9, 0.62),
+  reachFill: matte(MOVE_HEX, 0.06, 0.4),
+  /** legible18: the move tile's centre dot (a small diamond), the "step here" sign. */
+  reachDot: matte(MOVE_HEX, 0.9, 0.62),
   reachKey: lin(HEX.outline, 0.8),
   /** A reach tile not advised (polish1: a deploy tile that stacks two wrights): a faint frame. */
   reachDim: matte(MOVE_HEX, 0.3, 0.2),
@@ -215,7 +223,9 @@ const C = {
    * marks15 (ITB telegraph): the line from an attacking Drowned to its target tile, drawn over
    * the models with a dark edge so every attacker's aim reads at a glance. Matte threat red.
    */
-  threatLine: matte(THREAT_HEX, 1, 0.62),
+  threatLine: matte(THREAT_HEX, 1, 1.05),
+  /** legible18: the attack line's pale-red core, a light stripe that reads in grayscale. */
+  threatCore: matte('#ffb0b5', 1, 1),
   /**
    * board8 (critic: the wind band's white bars read as picket fences, rain's were near
    * invisible): the weather band is a soft wash plus the weather's own moving sign, all matte at
@@ -440,7 +450,7 @@ const FAINT = 0.3;
 export function censusFamily(name: string, mesh: string): string | null {
   if (name === 'reachKey' || name === 'edge') return null;
   if (/Wash$|Sign$/.test(name)) return null;
-  if (name === 'threatLine') return 'threat-line';
+  if (name === 'threatLine' || name === 'threatCore') return 'threat-line';
   if (/^(signal|signalFill|sigFlat|houseSignal|link)$/.test(name))
     return mesh === 'arrow' || mesh === 'ball' ? 'threat-line' : 'threat';
   if (/^(averted|houseAverted)$/.test(name)) return 'threat-cancelled';
@@ -1491,9 +1501,11 @@ export class Overlays {
       this.flat(d, 'quad', x, y, C.signalFill, GLOW.signalFill * (0.7 + 0.3 * pulse), 0.92);
     }
     // D-032: hatching, so an attack tile reads by pattern as well as by colour (colour-blind safe).
+    // legible18 (visual panel 17, gray/95-bt2: the red tile went to a faint grey smudge): the
+    // hatch is dark ink over the red wash, hazard tape, so the tile reads by value in grey too.
     if (!house && !soak) {
       if (d.dim < dim) d.dim = dim * UNDER_FRAME;
-      this.flat(d, 'hatch', x, y, C.sigFlat, SIG * GLOW.signal * 0.5, 0.9, 0.005);
+      this.flat(d, 'hatch', x, y, C.edge, 0, 0.9, 0.005);
     }
     d.dim = dim;
     if (house) {
@@ -1511,6 +1523,8 @@ export class Overlays {
     // plate's red-rimmed pips; its tile's frame steps back to a hairline and loses its ring.
     const under = this.occupied(x, y);
     if (under) d.dim = dim * UNDER_FRAME;
+    // legible18: a dark keyline under the dashes, so the frame keeps an edge in grey.
+    this.flat(d, 'frame', x, y, C.reachKey, 0, 0.96, 0.002);
     this.flat(
       d,
       'dashFrame',
@@ -1621,7 +1635,21 @@ export class Overlays {
     // the line starts further out and its head sits nearer the target's centre.
     const up = bx - p.ax + (by - p.ay) < 0;
     const from = (u.size >= 2 ? 0.55 : 0.48) + (up ? UP_FROM : 0);
-    this.thickArrow(d, p.ax, p.ay, bx, by, C.threatLine, 0.9, from, up ? UP_SHORT : 0.2);
+    // legible18 (visual panel 17, gray/95-bt2: the red beam went to a faint grey smudge): the
+    // line is brighter, breathes with the threat pulse, and wears a dark edge twice as bold, so
+    // its shape reads by value whatever its hue.
+    const c = this.threatC;
+    const k = 0.82 + 0.18 * this.sinkPulse;
+    const base = C.threatLine;
+    c[0] = base[0]! * k;
+    c[1] = base[1]! * k;
+    c[2] = base[2]! * k;
+    c[3] = base[3]!;
+    // legible18 (stacking): onto a unit, the head stops at the tile's edge, pointing in. The
+    // unit's own red-rimmed plate is its target mark, and the head no longer hides under it.
+    const onto = this.occupied(bx, by);
+    const short = onto ? ONTO_SHORT : up ? UP_SHORT : 0.2;
+    this.thickArrow(d, p.ax, p.ay, bx, by, c, 0.9, from, short, false, 0.2, C.threatCore);
   }
 
   /** The Anchor's chain point toward lane pointer `p`, into `chainAt`. */
@@ -1634,6 +1662,8 @@ export class Overlays {
   }
 
   private readonly chainAt = [0, 0, 0];
+  /** legible18: the attack line's colour this frame (it breathes with the threat pulse). */
+  private readonly threatC: [number, number, number, number] = [0, 0, 0, 1];
 
   private readonly attacker: Attacker = { x: 0, y: 0, size: 1, fx: 0, fy: 0 };
   private readonly pointer: Pointer = { kind: 'arrow', ax: 0, ay: 0, bx: 0, by: 0 };
@@ -1781,8 +1811,12 @@ export class Overlays {
           continue;
         }
         this.flat(d, 'quad', p.x, p.y, C.reachFill, 0, 0.86);
-        this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.9, 0.002);
-        this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.84, 0.003);
+        this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.84, 0.002);
+        this.flat(d, 'frame', p.x, p.y, C.reach, 0, 0.8, 0.003);
+        if (!this.occupied(p.x, p.y)) {
+          this.flat(d, 'quad', p.x, p.y, C.reachKey, 0, 0.17, 0.003, YAW);
+          this.flat(d, 'quad', p.x, p.y, C.reachDot, 0, 0.12, 0.004, YAW);
+        }
       }
       d.dim = 1;
     }
@@ -1976,6 +2010,8 @@ export class Overlays {
     from = 0.32,
     short = 0.12,
     headOnly = false,
+    pad = 0.08,
+    core: Rgba | null = null,
   ): void {
     const a = this.a;
     const x0 = this.space.wx(ax);
@@ -2001,14 +2037,36 @@ export class Overlays {
       const m = s0 + shaft / 2;
       const cx = x0 + ux * m;
       const cz = z0 + uz * m;
-      d.mesh(a.quad, a.markTop, cx, y, cz, shaft + 0.08, 1, w + 0.08, rot, edge, 1, 0, false);
+      d.mesh(a.quad, a.markTop, cx, y, cz, shaft + pad, 1, w + pad, rot, edge, 1, 0, false);
       d.mesh(a.quad, a.markTop, cx, y + 0.002, cz, shaft, 1, w, rot, c, 1, 0, false);
+      if (core)
+        d.mesh(a.quad, a.markTop, cx, y + 0.003, cz, shaft, 1, w * 0.3, rot, core, 1, 0, false);
     }
     const hm = s1 - head / 2;
     const hx = x0 + ux * hm;
     const hz = z0 + uz * hm;
-    d.mesh(a.arrow, a.markTop, hx, y, hz, head + 0.12, 1, k * 1.5 + 0.22, rot, edge, 1, 0, false);
+    const hp = pad * 1.5;
+    d.mesh(a.arrow, a.markTop, hx, y, hz, head + hp, 1, k * 1.5 + hp * 1.8, rot, edge, 1, 0, false);
     d.mesh(a.arrow, a.markTop, hx, y + 0.002, hz, head, 1, k * 1.5, rot, c, 1, 0, false);
+    if (core) {
+      // A small pale chevron inside the head, set back from the tip.
+      const cm = hm - head * 0.12;
+      d.mesh(
+        a.arrow,
+        a.markTop,
+        x0 + ux * cm,
+        y + 0.003,
+        z0 + uz * cm,
+        head * 0.45,
+        1,
+        k * 0.6,
+        rot,
+        core,
+        1,
+        0,
+        false,
+      );
+    }
   }
 
   /**
@@ -2673,6 +2731,7 @@ export class Overlays {
     names.set(this.hintC, 'hint');
     names.set(this.flashC, 'flash');
     names.set(this.flashFill, 'flash');
+    names.set(this.threatC, 'threatLine');
     const meshes = new Map<unknown, string>();
     for (const [k, v] of Object.entries(this.a)) meshes.set(v, k);
     const tiles: Record<string, Set<string>> = {};

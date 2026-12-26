@@ -226,7 +226,9 @@ function record(a: Acc, b: Any, act: Any, events: Any[]): void {
     if (hit) a.exploit[b.mapId] = (a.exploit[b.mapId] ?? 0) + 1;
   }
   const side = new Map<string, string>(b.units.map((u: Any) => [u.id, u.side]));
-  const key = `${act.ability}${b.kind === 'battle' ? '' : '@boss'}`;
+  // depth18: regular battles after Act I get their own rows (r2+), so one-action kills there show.
+  const late = b.kind === 'battle' && b.regionId !== 'reedwater' ? '@r2+' : '';
+  const key = `${act.ability}${b.kind === 'battle' ? late : '@boss'}`;
   if (!a.by[key]) a.by[key] = use();
   const u = a.by[key];
   const hurt = new Set<string>();
@@ -466,7 +468,9 @@ if (args.includes('--battles')) {
     (m) => !m.dev && (ids.length ? ids.includes(m.id) : true),
   );
   const head = Object.keys(BOTS)
-    .map((k) => (showHouses ? `${k} won/clean/3★/turns` : `${k} turns/t1/glass/idle`).padEnd(28))
+    .map((k) =>
+      (showHouses ? `${k} won/clean/3★/turns/glass` : `${k} turns/t1/glass/idle`).padEnd(34),
+    )
     .join('');
   console.log(`Lone battles, ${seeds} seeds each, from a full glass\n  ${'map'.padEnd(14)}${head}`);
   const tot: Record<string, { n: number; turns: number; t1: number; glass: number; won: number }> =
@@ -507,9 +511,9 @@ if (args.includes('--battles')) {
       t.won += won;
       line += (
         showHouses
-          ? `${pc(won, seeds)} / ${pc(clean, seeds)} / ${pc(three, seeds)} / ${f2(turns, seeds)}`
+          ? `${pc(won, seeds)} / ${pc(clean, seeds)} / ${pc(three, seeds)} / ${f2(turns, seeds)} / ${f2(glass, seeds)}`
           : `${f2(turns, seeds)} / ${pc(t1, seeds)} / ${f2(glass, seeds)} / ${f2(idle, seeds)}`
-      ).padEnd(28);
+      ).padEnd(34);
     }
     console.log(line);
   }

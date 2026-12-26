@@ -21,7 +21,7 @@ Run `node scripts/grayscale-check.mjs --url http://localhost:<port>/ --out <dir>
 | Colour | Means | Never used for |
 | --- | --- | --- |
 | red / orange (`C.signal`, `C.sigFlat`, `#e0442a` badges, `--sc-threat`) | enemy danger: a threatened tile, the attacker's line, a spawn, and the harm the enemy does (hearts lost, a hit house) | weather, your own moves, banners, decoration (the house roofs stay red on purpose: the houses are what the enemy is coming for, and the palette law in `game/palette.test.ts` keeps them that way) |
-| cyan `MOVE_HEX` (`#4fe0f0`) | where your hero can walk | the wind stripes (those are `HEX.gale` tan-mint, quiet) |
+| cool white `MOVE_HEX` (`#f4f6ff`): inset frame on a dark keyline, a centre dot on empty tiles | where your hero can walk | the wind stripes (those are `HEX.gale` tan-mint, quiet) |
 | hero colour (`AIM_HERO`: Wren gold, Osric teal, Hesper blue) | that hero only: their model, portrait, kit card, ability reach, target and preview | enemy marks, the board's edge, buttons, stars, tags |
 | gold (`#ffd23f`, `#ffcf33`) | Wren, and only Wren | the CTA (that is cream), stars, headings |
 | cream pill (`--sc-gold` / `--sc-gold-bg`, `#f3e3bd` with dark ink) | the one primary action (END TURN, START, Continue) and the selection ring | anything on the board |

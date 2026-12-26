@@ -62,8 +62,9 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
       mods.push('frozen');
     }
   }
-  // 3. Armor
-  if (def.armor > 0 && amount > 0) {
+  // 3. Armor. depth18 (R-5): ice cracks a shell, so a shatter ignores armor (the Shellback's
+  //    "freeze it, then hit it" is the way through its shell).
+  if (def.armor > 0 && amount > 0 && !shattered) {
     amount = Math.max(0, amount - def.armor);
     mods.push('armor');
   }
