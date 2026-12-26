@@ -7,7 +7,8 @@ import { replay } from './replay';
 import { createRunSave, resume } from './save';
 import { countingRules, soak } from './testing';
 
-// 40 battles by default; DEEP=1 (pnpm test:deep, run by the full gate) plays 200.
+// 40 battles by default; DEEP=1 (pnpm test:deep, run by the full gate) plays 200: about 40 s
+// alone, over 5 min with three suites at load 40, hence its 10 min budget.
 const BATTLES = depth(40, 200);
 
 describe(`soak: ${BATTLES} seeded bot battles through the controller (fake rules)`, () => {
@@ -44,7 +45,7 @@ describe(`soak: ${BATTLES} seeded bot battles through the controller (fake rules
     expect(rewinds).toBeGreaterThan(5);
     expect(undos).toBeGreaterThan(5);
     expect(steps).toBeGreaterThan(BATTLES * 10);
-  }, 300_000);
+  }, 600_000);
 
   it('plays whole fake runs (run actions included) without touching a frozen state', () => {
     const rules = countingRules(createFakeRules());

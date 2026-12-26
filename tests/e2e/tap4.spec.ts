@@ -13,7 +13,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, cameraStill, DEV_URL, frames, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -42,22 +42,7 @@ async function openTurn(page: Page): Promise<void> {
 
 /** Wait until the camera has stopped moving. */
 async function still(page: Page): Promise<void> {
-  let last = { x: Number.NaN, y: Number.NaN, z: Number.NaN };
-  let n = 0;
-  for (let i = 0; i < 60 && n < 3; i++) {
-    const p = await page.evaluate(() => {
-      const b = (window as unknown as Win).__sw.battle!;
-      return { ...b.screenOf(0, 0), z: b.zoom() };
-    });
-    n =
-      Math.abs(p.x - last.x) < 0.2 && Math.abs(p.y - last.y) < 0.2 && Math.abs(p.z - last.z) < 1e-3
-        ? n + 1
-        : 0;
-    last = p;
-    // Real frames between samples, so a render loop stalled under load is not "still".
-    await frames(page);
-    await page.waitForTimeout(40);
-  }
+  await cameraStill(page, { samples: 3, eps: 0.2, zoom: true });
 }
 
 /**

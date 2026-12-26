@@ -15,7 +15,7 @@
 - Headless Chromium with `--enable-unsafe-webgpu`, plus `--use-angle=metal` on macOS.
 - **One browser run at a time on this machine:** every run takes the e2e lock (below). If the lock is held, wait. Never kill another lane's browser.
 - Ports are hashed per worktree (below), with `--strictPort`. Never reuse another worktree's server.
-- Wait on state (`expect` on `#app[data-scene]` or `data-ready`, or reads of `window.__sw`), never on sleeps or frame counts. Hold a game key across two frames.
+- Wait on state (`expect` on `#app[data-scene]` or `data-ready`, or reads of `window.__sw`), never on sleeps or frame counts. The `waitForTimeout` calls still in specs (30, from 41) are negative checks (nothing happens within the time), known guards (a card's 350 ms tap guard) or settles nothing in the state shows yet. Do not add more: wait on `busy()`, `cameraStill`, `animationsDone` or the state. Hold a game key across two frames.
 - The fixture (`tests/e2e/fixtures.ts`) fails any test that:
   - logs a console error or a page error (unless the spec allows it with `allowErrors`);
   - logs a `[layout]` warning, or leaves a layout overflow (`window.__swOverflows()`);
@@ -40,10 +40,16 @@ Commands and settings:
 ## The gate
 `pnpm gate` is everything a branch must pass before it merges, in order. It stops at the first failure and prints a summary.
 1. `pnpm build`: typecheck, `vite build`, `scripts/check-dist.mjs`.
-2. `pnpm check`.
+2. `pnpm check`, with the unit tests at full depth (`pnpm test:deep`, below).
 3. The Playwright suite against that build, inside the lock.
 
 Extra arguments go to Playwright, so a lane runs `pnpm gate tests/e2e/<its spec>.ts`.
+
+### `pnpm gate:quick`
+The fast gate for a small change (data, copy, one file): about a minute when the e2e lock is free, plus any wait for it. `scripts/gate-quick.mjs` runs `pnpm build` (typecheck included), then side by side: Biome on the files changed since the branch left `main` (committed or not) plus the boundary and public checks; the unit tests at default depth; and the smoke specs (`SMOKE` in the script: smoke, run-flow, onboard1, hud, offline) against that build. Named specs take a shared lock slot, so the wait is usually short. Extra arguments add specs: `pnpm gate:quick tests/e2e/<its spec>.ts`. `GATE_QUICK_NO_E2E=1` skips the browser. It does not replace `pnpm gate`: the PM still runs that on merged `main`.
+
+### Unit depth (`DEEP=1`)
+The long random-play and soak tests (property, review.property, review.run, preview-truth, soak, bot, hit-diff.skips) read `depth(quick, full)` from `src/rules/test/depth.ts`. By default they play enough seeds to keep every invariant and every map in play, a few seconds each. `pnpm test:deep` (`DEEP=1`) plays the full counts (500 battles, 200 soak battles, and so on), and `pnpm gate` runs it. Their timeouts are literal and generous (a test at load 30 runs 3–4× slower than it does alone), and the global `testTimeout` is 60 s. Tests that drive the Hint call `steadyClock()` (`src/game/controller/test/steady-clock.ts`), so its wall-clock time box never closes early on a busy machine and changes the plan. A budget a test measures should be CPU time (`process.cpuUsage`), not wall time.
 
 ## Servers and ports (D-008)
 Each run starts two web servers:
@@ -64,6 +70,8 @@ Ports come from `tests/e2e/ports.ts`:
 - `screen(page, name)` is `#app[data-scene="<name>"]` (`title`, `battle`, `dev:<name>`, `unsupported`).
 - `button(page, name)` finds a button by its words.
 - `frames(page)` waits two animation frames.
+- `cameraStill(page, { tile, zoom, samples })` waits until the battle camera stops moving (the same screen point for `samples` reads in a row, real frames apart) and returns the tile's screen point. Use it instead of a sleep after anything that eases the camera.
+- `animationsDone(page)` waits until every finite CSS or Web animation has finished (a DOM panel's rise, a toast). Canvas tweens are not covered: wait on `busy()` or the state for those.
 - `pixel(page, x, y)` is the on-screen colour from a real screenshot, canvas included.
 - `shot(page, name)` writes `docs/design/screens/local/<name>.png` (git-ignored), once fonts and two frames have settled.
 

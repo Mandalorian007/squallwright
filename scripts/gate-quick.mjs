@@ -102,10 +102,14 @@ if (!process.env.GATE_QUICK_NO_E2E)
   steps.push(
     step('smoke', `pnpm exec playwright test ${specs.map(quote).join(' ')}`, {
       env: { E2E_SKIP_BUILD: '1', E2E_SHOTS: '0' },
-      // The lock prints how long it queued; show it in the summary.
+      // The lock says how long it queued ("our turn, after 3.2 min"); Playwright says how long
+      // the run took. Both go in the summary.
       note: (out) => {
-        const m = out.match(/(\d+) passed \(([\d.]+m?s)\)/);
-        return m ? `${m[1]} tests in ${m[2]} inside the lock` : '';
+        const wait = out.match(/our turn, after ([^.\n]+(?:\.\d+)?[^.\n]*)\./)?.[1];
+        const ran = out.match(/(\d+) passed \(([\d.]+(?:ms|m|s|h))\)/);
+        return [ran && `${ran[1]} tests in ${ran[2]}`, wait && `after ${wait} in the e2e queue`]
+          .filter(Boolean)
+          .join(', ');
       },
     }),
   );
