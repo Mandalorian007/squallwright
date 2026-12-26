@@ -1,5 +1,5 @@
 /**
- * The board render layer in its dev fixture (docs/workstreams/board2.md): every tile on screen
+ * The board render layer in its dev fixture (docs/archive/workstreams/board2.md): every tile on screen
  * at the four D-012 viewports, a readable tile in portrait, the phone GPU budget (scene at 1.5
  * device px per CSS px), and the deploy marks, tutorial cue and boss phase drawn without an
  * error. Screenshots (git-ignored) go to docs/design/screens/local/board2/.

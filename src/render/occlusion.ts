@@ -200,7 +200,7 @@ export class Occlusion {
         this.uKeep[i] = this.kept(u) ? 1 : 0;
         this.uIdle[i] = idle && u.side === 'wright' ? 1 : 0;
         this.uSolid[i] = this.uKeep[i] || u.id === this.keepSelf ? 1 : 0;
-        if (u.intent && u.side === 'drowned' && !u.frozen) {
+        if (u.intent && u.side === 'drowned' && !u.frozen && !u.mired) {
           at.x = Math.round(u.x);
           at.y = Math.round(u.y);
           at.size = u.size;

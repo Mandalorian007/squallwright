@@ -43,22 +43,10 @@ export type LiveCueId =
 export type Lesson = 0 | 1 | 2 | 3;
 
 /**
- * Cues cut by D-032 (deploy is automatic, the rest is taught by the board and the how-to). The
- * ids stay so callers that map words onto cue ids keep compiling; none of them ever fires.
+ * Every cue id. The cues D-032 cut (deploy, glass, almanac, spawns, preview, push, chain,
+ * friendlyFire, blocked, forecast) never fired and were removed in docs19.
  */
-export type RetiredCueId =
-  | 'deploy'
-  | 'glass'
-  | 'almanac'
-  | 'spawns'
-  | 'preview'
-  | 'push'
-  | 'chain'
-  | 'friendlyFire'
-  | 'blocked'
-  | 'forecast';
-
-export type CueId = LiveCueId | RetiredCueId;
+export type CueId = LiveCueId;
 
 export type HudPart = 'almanac' | 'glass' | 'endTurn' | 'abilities' | 'forecast';
 

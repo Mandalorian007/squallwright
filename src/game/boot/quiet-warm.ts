@@ -10,7 +10,7 @@
  * On Chromium only, a render pass labelled `'warm'` skips its zero-vertex draws (the pipeline,
  * binds and pass itself are unchanged). Every other pass, and every other browser, is untouched.
  * The warmer is not public engine API, hence this narrow shim (an upstream ask in
- * docs/workstreams/harden5.md: skip the empty draw where the backend compiles at creation).
+ * docs/archive/workstreams/harden5.md: skip the empty draw where the backend compiles at creation).
  */
 
 /** Chromium (Dawn) is the only WebGPU that warns about, and gains nothing from, a draw(0). */

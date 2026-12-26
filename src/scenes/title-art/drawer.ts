@@ -4,7 +4,7 @@
  * each call: about 3 KB a frame on the title (perf2). So this drawer turns its transform only when
  * the turn changes (most meshes here are unturned), and a mesh with a fixed turn of its own (a
  * cloud) brings a transform turned once at build. Drop it once the engine normalises with
- * `Math.sqrt` (an upstream ask in docs/workstreams/perf2.md).
+ * `Math.sqrt` (an upstream ask in docs/archive/workstreams/perf2.md).
  */
 import {
   type InstanceParams,

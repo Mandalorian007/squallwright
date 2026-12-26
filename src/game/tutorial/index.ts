@@ -12,7 +12,6 @@ export {
   type Lesson,
   type LiveCueId,
   NO_UI,
-  type RetiredCueId,
   type TutorialCue,
   type TutorialUi,
 } from './cues';

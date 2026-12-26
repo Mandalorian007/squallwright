@@ -1,7 +1,7 @@
 /**
  * The Stormwatch hub (D-006, D-028, D-029): the one network address the game may ever reach.
  * Switched on (D-029) to the staging hub, after the owner approved its staging deploy
- * (docs/workstreams/hub.md, Rollout): the game links Discord and reports run and battle facts.
+ * (docs/hub.md, Rollout): the game links Discord and reports run and battle facts.
  * Setting it back to `null` is the kill switch: no network call at all, nothing stored for the
  * hub and no Discord control. scripts/check-dist.mjs allows exactly this origin in the bundle
  * (and fails if it is missing), and prints "Stormwatch is ON/off". The tripwire test

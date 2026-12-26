@@ -1,4 +1,4 @@
-// The Daily Squall's report to Stormwatch (D-006, D-028; docs/workstreams/hub.md, Event contract
+// The Daily Squall's report to Stormwatch (D-006, D-028; docs/hub.md, Event contract
 // v1). A finished squall is a `squallwright.battle_ended` event with `daily: true` and the
 // squall's UTC date, built by the one clamped builder in src/stormwatch/payload.ts.
 //
