@@ -67,15 +67,15 @@ On top of its events, a group may add `sting.combo` (COMBO!) and `bump.thud` (a 
 
 | Moment | Sounds | Where |
 |---|---|---|
-| Pick a hero / ability | `ui.select` | `battle.ts applySelection` |
-| Aim (first tap on a target) | `ui.tap` | `battle.ts onTap arm` |
-| Confirm an action | `ui.confirm` | `battle.ts dispatch` |
-| Cancel | `ui.cancel` | `battle.ts` |
-| Refused tap (unlit tile, Rime refusal, "would do nothing") | `ui.invalid` | `battle.ts onTap miss` |
-| Aimed hit would hurt a hero (amber chip / Bolt preview) | `ui.warn` | `battle.ts applySelection` |
-| End turn confirmed | `ui.confirm` | `battle.ts endTurn` |
-| Restart turn armed / confirmed | `ui.tap`, `ui.confirm` | `battle.ts rewind` |
-| Undo step | `ui.confirm`, `undo.whoosh` | `battle.ts undoMove` |
+| Pick a hero / ability | `ui.select` | `battle/intents.ts selectUnit, chooseAbility` |
+| Aim (first tap on a target) | `ui.tap` | `battle/input.ts onTap arm` |
+| Confirm an action | `ui.confirm` | `battle/intents.ts confirm`, `battle/input.ts onTap` |
+| Cancel | `ui.cancel` | `battle/intents.ts cancel`, `battle/input.ts onBack` |
+| Refused tap (unlit tile, Rime refusal, "would do nothing") | `ui.invalid` | `battle/input.ts onTap miss` |
+| Aimed hit would hurt a hero (amber chip / Bolt preview) | `ui.warn` | `battle/selection.ts applySelection` |
+| End turn confirmed | `ui.confirm` | `battle/intents.ts endTurn` |
+| Restart turn armed / confirmed | `ui.tap`, `ui.confirm` | `battle/intents.ts rewind` |
+| Undo step | `ui.confirm`, `undo.whoosh` | `battle/intents.ts undoMove` |
 | SAVED! callout | `sting.saved` | `render/playback.ts` |
 | DIG STOPPED! / STUCK! NO DIG | `jam.stop`, `mired.squelch` | `cues.ts mired / attackSkipped` |
 | Result stars and win | `sting.win`, `sting.star` | `render/floaters.ts celebrate` |

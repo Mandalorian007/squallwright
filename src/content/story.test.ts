@@ -8,8 +8,11 @@ import {
   loadStory,
   MAX_BARK_WORDS,
   SCENE_IDS,
+  STORY_FOLLOWS,
   sceneAfterBattle,
   sceneBeforeBattle,
+  scenesAfterBattle,
+  scenesBeforeBattle,
   validateStory,
 } from './story';
 
@@ -139,6 +142,81 @@ describe('which scene is due', () => {
     expect(kickerFor(loadStory(), 'boss:gale-cliffs', second)).toBe('The Gale Cliffs are safe');
     expect(sceneAfterBattle(run({ stage: 'reward' }, { kind: 'battle', phase: 'won' }))).toBeNull();
     expect(sceneAfterBattle(run({ stage: 'won' }, { kind: 'final', phase: 'won' }))).toBe('ending');
-    expect(sceneAfterBattle(run({ stage: 'lost' }, { kind: 'boss', phase: 'lost' }))).toBeNull();
+    // story21: a lost run gets its region's loss beat.
+    expect(sceneAfterBattle(run({ stage: 'lost' }, { kind: 'boss', phase: 'lost' }))).toBe(
+      'lost:reedwater',
+    );
+  });
+});
+
+describe('story21: loss lines, arrivals and the closing beat', () => {
+  it('a lost run plays the loss beat of the region it was lost in, any battle', () => {
+    for (const region of ['reedwater', 'gale-cliffs', 'rime-fens', 'drowned-bay']) {
+      const lost = run({ stage: 'lost', region, battleIndex: 1 }, { phase: 'lost' });
+      expect(sceneAfterBattle(lost)).toBe(`lost:${region}`);
+      expect(loadStory().scenes[`lost:${region}`], region).toBeDefined();
+    }
+    expect(sceneAfterBattle(run({ stage: 'lost', region: null }, { phase: 'lost' }))).toBeNull();
+    expect(sceneAfterBattle(run({ stage: 'lost', mode: 'daily' }, { phase: 'lost' }))).toBeNull();
+    // A lost battle mid-run that did not end the run (none today) plays nothing.
+    expect(sceneAfterBattle(run({ stage: 'battle' }, { phase: 'lost' }))).toBeNull();
+  });
+
+  it('every story region has a loss line, and the validator says so when one goes', () => {
+    for (const r of Object.values(loadContent().regions))
+      expect(loadStory().scenes[`lost:${r.id}`], r.id).toBeDefined();
+    // biome-ignore lint/suspicious/noExplicitAny: a deliberately broken copy
+    const bad = structuredClone(raw) as Record<string, any>;
+    delete bad.scenes['lost:rime-fens'];
+    delete bad.scenes['next-storm'];
+    const errs = validateStory(bad).join('\n');
+    expect(errs).toMatch(/lost:rime-fens/);
+    expect(errs).toMatch(/next-storm/);
+  });
+
+  it("a region's arrival beat before its first battle, never the tutorial's short party", () => {
+    const at = (region: string, over: Record<string, unknown> = {}, b = {}) =>
+      run({ regionsDone: ['reedwater'], region, ...over }, b);
+    expect(sceneBeforeBattle(at('gale-cliffs'))).toBe('arrive:gale-cliffs');
+    expect(sceneBeforeBattle(at('rime-fens'))).toBe('arrive:rime-fens');
+    expect(sceneBeforeBattle(at('rime-fens', { battleIndex: 1 }))).toBeNull();
+    expect(sceneBeforeBattle(at('rime-fens', {}, { turn: 2 }))).toBeNull();
+    // A run that opens in the cliffs: the prologue first, the arrival as the next candidate.
+    expect(scenesBeforeBattle(at('gale-cliffs', { regionsDone: [] }))).toEqual([
+      'prologue',
+      'arrive:gale-cliffs',
+    ]);
+    // The tutorial run (a party still growing) never gets one.
+    expect(scenesBeforeBattle(at('reedwater', { regionsDone: [], party: ['wren'] }))).toEqual([
+      'prologue:wren',
+    ]);
+    // The boss's own meeting comes before any arrival at a boss fight.
+    expect(scenesBeforeBattle(at('gale-cliffs', { battleIndex: 1 }, { kind: 'boss' }))).toEqual([
+      'meet:gale-cliffs',
+    ]);
+  });
+
+  it('the ending is followed by "Same time next storm?"', () => {
+    const won = run({ stage: 'won', region: 'drowned-bay' }, { kind: 'final', phase: 'won' });
+    expect(scenesAfterBattle(won)).toEqual(['ending', 'next-storm']);
+    expect(STORY_FOLLOWS.ending).toBe('next-storm');
+    const last = loadStory().scenes['next-storm']!.lines.at(-1)!;
+    expect(last.text).toMatch(/Same time next storm\?$/);
+  });
+
+  it('Osric and Hesper each have 2+ new exchanges after the first region', () => {
+    const later = Object.entries(loadStory().scenes).filter(([id]) =>
+      /^(arrive|lost):(gale-cliffs|rime-fens|drowned-bay)$|^next-storm$/.test(id),
+    );
+    for (const hero of ['osric', 'hesper']) {
+      const n = later.filter(([, sc]) => sc.lines.some((l) => l.who === hero)).length;
+      expect(n, hero).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('keeps the new beats short: 3 lines at most (casual pacing)', () => {
+    for (const [id, sc] of Object.entries(loadStory().scenes))
+      if (/^(arrive|lost):|^next-storm$/.test(id))
+        expect(sc.lines.length, id).toBeLessThanOrEqual(3);
   });
 });

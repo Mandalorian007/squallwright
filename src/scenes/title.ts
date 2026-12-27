@@ -207,6 +207,11 @@ export interface TitleOptions {
    * ended. Beside Battles when both show, as quiet.
    */
   records?: { label: string; onOpen(): void };
+  /**
+   * story21: "Same time next storm?" after a won run (scenes/story.ts nextStormNudge). Replaces
+   * the tagline while no run is saved.
+   */
+  nudge?: string | null;
 }
 
 export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown, Frame, Camera> {
@@ -250,7 +255,10 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       rule.className = 'sw-title__rule';
       const tag = doc.createElement('p');
       tag.className = 'sw-title__tag';
-      tag.textContent = TAGLINE;
+      // story21: after a won run, with none saved, the line nudges a new one.
+      const nudge = opts.continueLabel == null ? (opts.nudge ?? null) : null;
+      tag.textContent = nudge ?? TAGLINE;
+      if (nudge) tag.dataset.testid = 'next-storm';
 
       const actions = doc.createElement('div');
       actions.className = 'sw-title__actions';
