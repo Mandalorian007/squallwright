@@ -5,6 +5,7 @@
 
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent } from '../../content';
+import { t } from '../../content/copy';
 import { openHowTo } from '../howto';
 import { openSettings as openSettingsSheet } from '../settings';
 import { UNDO_WORDS } from '../words';
@@ -47,10 +48,10 @@ export function mountPause(hud: HudCore): void {
         class: 'sw-hb sw-switch',
         type: 'button',
         role: 'switch',
-        'aria-label': 'Sound',
+        'aria-label': t('hud.pause.sound'),
       });
       const showMute = () => {
-        mute.textContent = audio.muted ? 'Off' : 'On';
+        mute.textContent = audio.muted ? t('hud.pause.off') : t('hud.pause.on');
         mute.setAttribute('aria-checked', String(!audio.muted));
         hud.renderMute();
       };
@@ -60,12 +61,17 @@ export function mountPause(hud: HudCore): void {
       });
       showMute();
       sound.push(
-        h('div', { class: 'sw-seg' }, h('span', { class: 'sw-seg__label' }, 'Sound'), mute),
+        h(
+          'div',
+          { class: 'sw-seg' },
+          h('span', { class: 'sw-seg__label' }, t('hud.pause.sound')),
+          mute,
+        ),
       );
       const buses: [HudBus, string][] = [
-        ['master', 'Volume'],
-        ['music', 'Music'],
-        ['sfx', 'Effects'],
+        ['master', t('hud.pause.volume')],
+        ['music', t('hud.pause.music')],
+        ['sfx', t('hud.pause.effects')],
       ];
       for (const [bus, label] of buses) {
         const input = h('input', {
@@ -110,7 +116,7 @@ export function mountPause(hud: HudCore): void {
     const content = h(
       'div',
       { class: 'sw-panel' },
-      h('h2', { class: 'sw-panel__title' }, 'Paused'),
+      h('h2', { class: 'sw-panel__title' }, t('hud.pause.title')),
       h(
         'div',
         { class: 'sw-pause' },
@@ -120,7 +126,7 @@ export function mountPause(hud: HudCore): void {
           h(
             'div',
             { class: 'sw-seg' },
-            h('span', { class: 'sw-seg__label' }, 'Enemy speed'),
+            h('span', { class: 'sw-seg__label' }, t('hud.pause.speed')),
             one,
             two,
           ),
@@ -134,7 +140,7 @@ export function mountPause(hud: HudCore): void {
         h(
           'button',
           { class: 'sw-hb sw-hb--primary', type: 'button', on: { click: resume } },
-          'Resume',
+          t('hud.pause.resume'),
         ),
         h(
           'button',
@@ -148,7 +154,7 @@ export function mountPause(hud: HudCore): void {
               },
             },
           },
-          'Back to title',
+          t('hud.backToTitle'),
         ),
         restart,
         // clarity: the how-to cards open over the pause panel and close back to it.
@@ -163,7 +169,7 @@ export function mountPause(hud: HudCore): void {
                 openHowTo(hud.ui.stack, hud.floatHost.ownerDocument, loadContent().text.howto),
             },
           },
-          'How to play',
+          t('hud.pause.howTo'),
         ),
         // settings20: the Settings sheet opens over the pause sheet and closes back to it.
         h(
@@ -181,14 +187,14 @@ export function mountPause(hud: HudCore): void {
                 }),
             },
           },
-          'Settings',
+          t('hud.pause.settings'),
         ),
       ),
-      h('p', { class: 'sw-panel__note' }, 'The run saves after every move.'),
+      h('p', { class: 'sw-panel__note' }, t('hud.pause.saves')),
     );
     hud.panel = hud.ui.stack.push({
       content,
-      label: 'Paused',
+      label: t('hud.pause.title'),
       modal: true,
       dismissible: true,
       className: 'sw-panel-host',

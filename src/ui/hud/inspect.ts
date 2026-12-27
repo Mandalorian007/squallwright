@@ -5,6 +5,7 @@
 
 import { h } from '@thunderclap-engine/engine/ui';
 import type { UiTagId } from '../../content';
+import { t } from '../../content/copy';
 import type { Pick } from '../../game/view';
 import type {
   AbilityId,
@@ -74,13 +75,13 @@ export function mountInspect(hud: HudCore): void {
           e.stopPropagation();
           const open = inspMore.hidden === true;
           show(inspMore, open);
-          text(inspMoreBtn, open ? 'Less' : 'More');
+          text(inspMoreBtn, open ? t('hud.insp.less') : t('hud.insp.more'));
           attr(inspMoreBtn, 'aria-expanded', String(open));
           hud.placeInspect();
         },
       },
     },
-    'More',
+    t('hud.insp.more'),
   );
   hud.insp = h(
     'div',
@@ -152,7 +153,7 @@ export function mountInspect(hud: HudCore): void {
         const id = u.def;
         attr(hud.insp, 'data-wright', id);
         hud.insp.style.setProperty('--sw-wright', WRIGHT_COLOR[id]);
-        text(inspMeta, `${WRIGHT_ROLE[id]} · ${u.hp} / ${u.maxHp} health`);
+        text(inspMeta, t('hud.insp.heroMeta', { role: WRIGHT_ROLE[id], hp: u.hp, max: u.maxHp }));
         for (const a of WRIGHT_ABILITIES[id])
           lines.push({ text: `${ABILITY_NAME[a]}: ${liveAbilityWords(a, ABILITY_TEXT[a], b)}` });
         for (const up of b.upgrades)
@@ -160,15 +161,16 @@ export function mountInspect(hud: HudCore): void {
             lines.push({ text: `${UPGRADE_NAME[up]}: ${UPGRADE_TEXT[up]}`, upgrade: true });
         if (u.frozen)
           lines.push({
-            text: `Frozen: can’t move or act, can’t be hurt, slides if pushed. ${
-              u.iceHolds ? 'Stays frozen through your next turn.' : 'Thaws when this turn ends.'
-            }`,
+            text: t('hud.insp.heroFrozen', {
+              when: u.iceHolds ? t('hud.insp.staysFrozen') : t('hud.insp.thaws'),
+            }),
           });
       } else {
-        const order = u.order > 0 && !u.submerged ? ` · acts ${actRank(b, u)}` : '';
+        const order =
+          u.order > 0 && !u.submerged ? ` · ${t('hud.insp.acts', { rank: actRank(b, u) })}` : '';
         const boss = isBossDef(u.def);
         const hp = healthWords(u);
-        text(inspMeta, `${boss ? 'Boss' : 'Drowned'} · ${hp.text}${order}`);
+        text(inspMeta, `${boss ? t('hud.insp.boss') : t('hud.insp.drowned')} · ${hp.text}${order}`);
         if (boss) showHp(hp);
         tags = unitTags(u);
         lines.push({ text: intentWords(b, u, u.intent), intent: true });
@@ -179,21 +181,20 @@ export function mountInspect(hud: HudCore): void {
         const rest: typeof lines = [];
         if (u.mired)
           rest.push({
-            text: u.def === 'dredger' ? 'Jammed: skips its dig.' : 'Jammed: skips its next attack.',
+            text: u.def === 'dredger' ? t('hud.insp.jammedDig') : t('hud.insp.jammed'),
           });
         // bosses14: the dive, said once on the card (no new chip or layer).
-        if (u.submerged)
-          rest.push({ text: 'Under water: can’t be hurt. Sink the Drowned it called.' });
+        if (u.submerged) rest.push({ text: t('hud.insp.underWater') });
         else if (boss && b.dive?.state === 'ready')
           rest.push({
-            text: `At half health: dives and calls ${b.dive.calls} Drowned.`,
+            text: t('hud.insp.dive', { n: b.dive.calls }),
             tag: true,
           });
         if (u.frozen)
           rest.push({
-            text: 'Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more.',
+            text: t('hud.insp.foeFrozen'),
           });
-        for (const t of tags) rest.push({ text: tagWords(t).tip, tag: true, tip: true });
+        for (const tag of tags) rest.push({ text: tagWords(tag).tip, tag: true, tip: true });
         const armor = armorWords(u.def);
         if (armor) rest.push({ text: armor, tag: true });
         const cold = coldNote(u.def);
@@ -204,33 +205,31 @@ export function mountInspect(hud: HudCore): void {
           if (note) lines.push({ text: note });
         } else {
           // Under water outranks everything: it can't be hurt now.
-          const weak = u.submerged
-            ? 'Under water: can’t be hurt. Sink the Drowned it called.'
-            : bossWeakSpot(u.def, tags);
+          const weak = u.submerged ? t('hud.insp.underWater') : bossWeakSpot(u.def, tags);
           if (weak) lines.push({ text: weak, tag: true });
-          if (note) lines.push({ text: `Beat it: ${note}` });
+          if (note) lines.push({ text: t('hud.insp.beatIt', { note }) });
           for (const r of rest) if (r.text !== weak) lines.push({ ...r, more: true });
         }
       }
     } else {
-      const t = tileAt(b, target.x, target.y);
-      if (!t) {
+      const tile = tileAt(b, target.x, target.y);
+      if (!tile) {
         show(hud.insp, false);
         return;
       }
-      const w = tileWords(t);
+      const w = tileWords(tile);
       text(inspName, w.name);
       // clarity (critic C11): no "Row 4 · column 2"; nothing on the board is numbered.
-      text(inspMeta, 'Ground');
+      text(inspMeta, t('hud.insp.ground'));
       lines.push({ text: w.text });
       const c = b.almanac.current;
       if (c && hitsTile(c, target.x, target.y)) {
-        lines.push({ text: `${WEATHER_NAME[c.kind]} hits this tile after your move.` });
+        lines.push({ text: t('hud.insp.weatherHits', { name: WEATHER_NAME[c.kind] }) });
       }
       const s = b.spawns.find((m) => m.x === target.x && m.y === target.y && !m.hidden);
       if (s)
         lines.push({
-          text: `A ${unitName(s.def).toLowerCase()} rises here. Stand on it to block (you take 1).`,
+          text: t('hud.insp.rises', { who: unitName(s.def).toLowerCase() }),
           intent: true,
         });
     }
@@ -250,13 +249,13 @@ export function mountInspect(hud: HudCore): void {
     inspMore.replaceChildren(...extra.map(line));
     show(inspMore, false);
     show(inspMoreBtn, extra.length > 0);
-    text(inspMoreBtn, 'More');
+    text(inspMoreBtn, t('hud.insp.more'));
     attr(inspMoreBtn, 'aria-expanded', 'false');
     inspLines.replaceChildren(...lines.filter((l) => !l.more).map(line));
     inspTags.replaceChildren(
-      ...tags.map((t) => {
-        const w = tagWords(t);
-        return h('span', { class: 'sw-insp__tag', 'data-tag': t, title: w.tip }, w.label);
+      ...tags.map((tag) => {
+        const w = tagWords(tag);
+        return h('span', { class: 'sw-insp__tag', 'data-tag': tag, title: w.tip }, w.label);
       }),
     );
     // hud17: a boss's tags are its weak spot line and its "More"; the chips go (casual 101).
