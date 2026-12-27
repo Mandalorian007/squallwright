@@ -40,6 +40,8 @@ export const ALLOW = {
   'src/game/controller/': 'no player copy: rules driver, logs and bot',
   'src/stormwatch/fake.ts':
     'dev and e2e stand-in for the hub (check-dist keeps it out of the build)',
+  'src/stormwatch/rewards.ts':
+    "the hub manifest's grant and achievement names, which must match the hub exactly",
   'src/scenes/event-shadow.ts':
     'dev-only drift diagnostics (events vs state), never shown to players',
   // TODO(copykeys pass 2): the hudsplit lane is splitting the HUD; move its words after it lands.

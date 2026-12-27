@@ -111,6 +111,7 @@ exceptions listed under step 1. Game code reads it by key: `t('settings.reset')`
    |---|---|
    | `title`, `settings`, `menus` | Title screen, settings sheet, Battles list, How to play button, idle nudge |
    | `flow`, `runView`, `run`, `screens`, `results`, `records` | Region map, run screens, results, record pages |
+   | `lifetime` | Records page (lifetime counts, achievement how-to lines) |
    | `story` | Story card buttons and labels (the scene lines are in `story.json`) |
    | `words` | Threat sentences, chips, status words, hero roles, weather words, boss-fall lines |
    | `model`, `heroPanel`, `hint`, `cues`, `tutorial` | The prompt line, hero panel, Hint lines, tutorial cues |
@@ -232,8 +233,10 @@ Agents prepare the change and tests. The contract is [hub.md](hub.md).
      play_seconds, cores?.
 2. **Hub: `src/features/games/new-games.test.ts`.** The "rewards are the names the game was
    promised" test pins every `rule_id` → title; add yours, plus a threshold case.
-3. **Game, so dev and tests match:**
-   - `src/stormwatch/fake.ts` `fakeRewards` and `fake.test.ts`;
+3. **Game, so dev, tests and the Records page match:**
+   - `src/stormwatch/rewards.ts`: the achievement in `ACHIEVEMENTS` and its rule in `hubRewards`
+     (the dev fake hub and the title's Records page both use them), and `fake.test.ts`;
+   - its how-to line in `text.json` `lifetime.achievements` (T: `src/game/records.test.ts`);
    - the Rewards table in [hub.md](hub.md).
 4. 👤 **The owner deploys the hub**: back up, `npm run hub:preflight`, then `npx convex deploy`
    with the deploy key (stormwatch `docs/deploy.md`). Rules fire on new events only, so past play
@@ -446,8 +449,9 @@ quietly. To keep them:
    from `localStorage['thunderclap:squallwright:run']` before you change the shape).
    - Catches: T (`save-guard.test.ts` pins `SAVE_MIGRATIONS` to the versions it knows).
 
-The best-stars record (`battles` slot, `src/game/battles.ts`) is versioned the same way: bump
-`BATTLES_VERSION`, add a `BATTLES_MIGRATIONS` step and a case in `src/game/battles.test.ts`. A
+The best-stars record (`battles` slot, `src/game/battles.ts`) and the lifetime record (`records`
+slot, `src/game/records.ts`, `RECORDS_MIGRATIONS`) are versioned the same way: bump
+`BATTLES_VERSION` (or `RECORDS_VERSION`), add a migration step and a case in its test. A
 new progress slot of any kind goes in `PROGRESS_SLOTS` (`src/game/settings.ts`) so Reset progress
 clears it.
 
