@@ -713,3 +713,10 @@ The rollout has three gates:
 - **Peak:** the second kill of one player action, a crush kill or a weather kill stops ~120 ms, kicks and nudges the camera; words "DOUBLE!" / "CHAIN ×n" from copy replace COMBO; a louder sting (two at 3+). Reduced motion: words only.
 - **Tempest:** no Hint (button hidden, key does nothing; the level line says so). The enemy forecast stays.
 
+
+## D-088 · Bonus shown and scored from battle 1, Rain card, first-daily intro (2026-12-27; fix25a, fix25b)
+- **Bonus:** battle 1 shows and scores its bonus goal too, as a labelled pill (in portrait it replaces the aim line; in landscape it sits left of the turn box). Earning it stamps "Bonus ★ earned"; previews tag moves "Earns ★" / "Loses ★". Rules helpers `bonusShift`, `bonusRank`, `bonusLive`.
+- **Hint:** the bonus is only a tie-break between moves that are otherwise equal; it never outranks a kill or a save.
+- **Landscape:** phone landscape drops the calm-turn intro line for room; the result shows on one line.
+- **Rain card:** the Rain card comes at Millrace turn 3, in battle 1, not later.
+- **Daily:** the first daily opens with an intro card; on phones a floating DAILY tag marks the battle.
