@@ -110,15 +110,18 @@ async function overlaps(page: Page, a: string, others: string[]): Promise<string
       if (!ra) return [`${a} missing`];
       const hit: string[] = [];
       for (const o of others) {
-        const rb = box(o);
-        if (!rb) continue;
-        if (
-          ra.left < rb.right - 1 &&
-          rb.left < ra.right - 1 &&
-          ra.top < rb.bottom - 1 &&
-          rb.top < ra.bottom - 1
-        )
-          hit.push(`${o} ${[ra.top, ra.bottom, rb.top, rb.bottom].map(Math.round).join(',')}`);
+        // fix23a: the corner row now spans to the version, so its links are checked one by one.
+        for (const el of document.querySelectorAll(o)) {
+          const rb = el.getBoundingClientRect();
+          if (!rb.width || !rb.height) continue;
+          if (
+            ra.left < rb.right - 1 &&
+            rb.left < ra.right - 1 &&
+            ra.top < rb.bottom - 1 &&
+            rb.top < ra.bottom - 1
+          )
+            hit.push(`${o} ${[ra.top, ra.bottom, rb.top, rb.bottom].map(Math.round).join(',')}`);
+        }
       }
       return hit;
     },
@@ -143,7 +146,7 @@ async function inView(page: Page, sel: string): Promise<boolean> {
 const TITLE_WORDS = [
   '.sw-title__name',
   '.sw-title__tag',
-  '.sw-title__corner',
+  '.sw-title__corner > *',
   '.sw-title__version',
 ];
 

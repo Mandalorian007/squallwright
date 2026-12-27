@@ -72,8 +72,9 @@ for (const [w, h] of [
       await expect(panel).toHaveAttribute('data-mode', 'idle');
       await expect(panel).toContainText(copy('heroPanel.pick'));
       const L = await land(page);
-      // frame18's tile sizes hold: the panel's room comes out of spare height only.
-      expect(L.tw).toBeGreaterThanOrEqual(w === 360 ? 47 : w === 390 ? 51 : 55);
+      // frame18's tile sizes hold: the panel's room comes out of spare height only. flow23 (D-085):
+      // the whole corner tile makes every tile a little smaller (390 → ~48.75 px).
+      expect(L.tw).toBeGreaterThanOrEqual(w === 360 ? 44.5 : w === 390 ? 48 : 53);
       const p = await box(page, '.sw-hero-panel');
       // Under the near corner tile's foot (half a tile down plus the island's side), over the dock.
       expect(p.top).toBeGreaterThan(L.near + L.tw * 0.45);

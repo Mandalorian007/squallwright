@@ -18,7 +18,7 @@ interface Probe {
 }
 type Win = {
   __sw: { battle: Probe | null };
-  __strip?: { title: string; on: boolean; t: number }[];
+  __strip?: { title: string; on: boolean; t: number; step: string | null }[];
 };
 
 /**
@@ -44,6 +44,16 @@ function attackExtra(beats: { types: string[]; seconds: number }[]): number {
   const attacks = beats.filter((b) => b.seconds > 0 && b.types.includes('attack'));
   const housed = attacks.filter((b) => b.types.includes('houseHit')).length;
   return (attacks.length * ATTACK_BEAT - housed * HOUSE_BEAT) / DROWNED_PACE;
+}
+
+/**
+ * Mirrors `TOLL_S` in src/ui/hud/timing.ts (queue s). flow23 (D-085): a Drowned turn that hit a
+ * house or a hero holds its toll ("Town −1") before "Your turn"; a turn that hit nothing holds 0.
+ */
+const TOLL_S = 1.4;
+function tollExtra(beats: { types: string[]; seconds: number }[]): number {
+  const hit = beats.some((b) => b.types.includes('houseHit') || b.types.includes('damage'));
+  return hit ? TOLL_S / DROWNED_PACE : 0;
 }
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -84,7 +94,7 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
   // Watch the banner every frame of the turn: what it says and whether it is up.
   await page.evaluate(() => {
     const w = window as unknown as Win;
-    const log: { title: string; on: boolean; t: number }[] = [];
+    const log: { title: string; on: boolean; t: number; step: string | null }[] = [];
     w.__strip = log;
     const t0 = performance.now();
     const tick = () => {
@@ -93,7 +103,12 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
       const on = !!b?.hasAttribute('data-on');
       const last = log[log.length - 1];
       if (!last || last.title !== title || last.on !== on)
-        log.push({ title, on, t: performance.now() - t0 });
+        log.push({
+          title,
+          on,
+          t: performance.now() - t0,
+          step: b?.getAttribute('data-step') ?? null,
+        });
       if (performance.now() - t0 < 4000) requestAnimationFrame(tick);
     };
     tick();
@@ -116,15 +131,19 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
   // of headless jitter on top. Still well under the ~3.5 s ceiling for a typical turn.
   // kit11: each Drowned surfacing in the turn is its own SURFACE_BEAT on top (seed 11 has one).
   const surfaces = beats.filter((b) => b.seconds > 0 && b.types.includes('surface')).length;
-  expect(s).toBeLessThanOrEqual(2.25 + surfaces * SURFACE_BEAT + attackExtra(beats));
+  expect(s).toBeLessThanOrEqual(
+    2.25 + surfaces * SURFACE_BEAT + attackExtra(beats) + tollExtra(beats),
+  );
   const log = await page.evaluate(() => (window as unknown as Win).__strip!);
   const shown = log.filter((l) => l.on).map((l) => l.title);
   expect(shown).toContain(copy('words.banner.drowned.title'));
-  // From the first word to the last, the strip never went down and up again.
-  const first = log.findIndex((l) => l.on);
-  const lastOn = log.map((l) => l.on).lastIndexOf(true);
+  // From the first word to the last, the strip never went down and up again. flow23 (D-085): the
+  // toll ("Town −2") is its own strip after the Drowned turn's, so it is left out here.
+  const turn = log.filter((l) => l.step !== 'toll');
+  const first = turn.findIndex((l) => l.on);
+  const lastOn = turn.map((l) => l.on).lastIndexOf(true);
   expect(
-    log.slice(first, lastOn + 1).every((l) => l.on),
+    turn.slice(first, lastOn + 1).every((l) => l.on),
     JSON.stringify(log),
   ).toBe(true);
   // The Drowned walk together: no two walk beats in a row.
@@ -148,7 +167,9 @@ test('Calm weather costs the Drowned turn no time', async ({ page }) => {
   expect(calm?.seconds).toBe(0);
   // A boss turn (the Maelstrom eats two) may run a little longer than a typical one.
   // beat9 (owner feedback, readability over speed): 2.1 -> 2.6 s for the slower house-hit beat.
-  expect(s).toBeLessThanOrEqual(2.6 + downs * HERO_DOWN_BEAT + attackExtra(beats));
+  expect(s).toBeLessThanOrEqual(
+    2.6 + downs * HERO_DOWN_BEAT + attackExtra(beats) + tollExtra(beats),
+  );
 });
 
 test('a finger held down plays the Drowned turn faster', async ({ page }) => {

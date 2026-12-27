@@ -31,11 +31,12 @@ type Win = { __sw: { battle: Probe | null } };
 
 /**
  * Seed 12's first battle (Weir), auto-deployed (D-032) on length12's spread start: Osric opens at
- * (0,2), steps to (1,4), and his gust at (1,2) then throws a Drowned into a house.
+ * (4,6) (flow23 moved Weir's starts), steps back to (3,6), and his gust at (6,6) then throws a Drowned
+ * into the house at (7,6).
  */
-const STEP = { x: 1, y: 4 };
-// kit11 (D-033): Gust aims at the first unit in line; d1 at (1,2) is hurled away from him into a house.
-const GUST: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 1, y: 2 };
+const STEP = { x: 3, y: 6 };
+// kit11 (D-033): Gust aims at the first unit in line; d3 at (6,6) is hurled away from him into a house.
+const GUST: Action = { type: 'ability', unit: 'osric', ability: 'gust', x: 6, y: 6 };
 
 async function idle(page: Page): Promise<void> {
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
