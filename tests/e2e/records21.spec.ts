@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, pastCalm, screen, shot } from './helpers';
+import { boot, DEV_URL, pastCalm, pickDifficulty, screen, shot } from './helpers';
 
 interface Win {
   __sw: {
@@ -98,6 +98,7 @@ test('a won battle shows on the Records page; Reset progress clears it', async (
   await expect(tid(page, 'title-records')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Start' }).click();
+  await pickDifficulty(page);
   await expect(screen(page, 'run')).toBeAttached();
   await tid(page, 'run-region-reedwater').click();
   await tid(page, 'run-set-out').click();
