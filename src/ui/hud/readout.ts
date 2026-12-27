@@ -8,7 +8,7 @@ import { t } from '../../content/copy';
 import { isDoomLine } from '../hint';
 import { landscapeForecastFits, landscapeRects } from '../layout';
 import type { Readout } from '../readout';
-import { keepNumbers } from '../words';
+import { bonusLine, keepNumbers } from '../words';
 import type { HudCore } from './core';
 import { attr, flag, show, text } from './dom';
 
@@ -20,11 +20,14 @@ export function mountReadout(hud: HudCore): void {
   const readLead = h('span', { class: 'sw-read__lead' });
   // fix23a (panel23 P5): the "Next ›" pill's word comes from the copy table (the CSS reads it).
   const readBody = h('span', { class: 'sw-read__body', 'data-next': t('words.go.next') });
+  // depth24: the calm opening turn names the battle's bonus goal after its help line.
+  const readBonus = h('span', { class: 'sw-read__bonus', 'data-testid': 'bonus-intro' });
+  readBonus.hidden = true;
   // One line box (lead and body inline), so a long line wraps to two inside the band (D-025).
   hud.readout = h(
     'div',
     { class: 'sw-hud sw-read', 'aria-live': 'polite' },
-    h('span', { class: 'sw-read__line' }, readLead, readBody),
+    h('span', { class: 'sw-read__line' }, readLead, readBody, readBonus),
   );
   let readKey = '';
   hud.helpMore = false;
@@ -96,7 +99,12 @@ export function mountReadout(hud: HudCore): void {
       }
     }
     flag(hud.readout, 'more', isHelp && hud.helpMore && !hud.ctlNote);
-    const key = `${lead}|${isHelp}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
+    const b = hud.battle();
+    const bonus =
+      isHelp && !hud.ctlNote && !hud.bonusOff && b?.calm && b.bonus && b.phase === 'player'
+        ? t('battle.bonus.intro', { goal: bonusLine(b.bonus) })
+        : '';
+    const key = `${lead}|${isHelp}|${bonus}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
     if (key === readKey) return;
     readKey = key;
     text(readLead, lead);
@@ -108,11 +116,14 @@ export function mountReadout(hud: HudCore): void {
         h('span', { class: 'sw-read__part', 'data-tone': p.tone }, keepNumbers(p.text)),
       );
     });
+    text(readBonus, bonus);
+    readBonus.hidden = bonus === '';
     flag(hud.readout, 'empty', parts.length === 0);
     // hud13: the portrait caption lane holds two lines; a long tutorial line sets a size smaller
     // rather than clip (truth6 at 390: "Red badges show where…" ran to a third line). The lane is 48 px: two lines and the Next badge fit at 14.5px.
     const chars =
       lead.length +
+      (bonus ? bonus.length + 1 : 0) +
       parts.reduce((n, p) => n + p.text.length + 3, 0) +
       (isHelp && hud.helpMore && !hud.ctlNote ? 8 : 0);
     attr(hud.readout, 'data-long', chars > 100 ? '2' : chars > 84 ? '1' : null);

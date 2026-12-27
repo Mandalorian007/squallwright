@@ -83,6 +83,7 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
     ...(s.easy ? { easy: true } : {}),
     ...(s.difficulty ? { difficulty: s.difficulty } : {}),
     ...(s.starTurn !== undefined ? { starTurn: s.starTurn } : {}),
+    ...(s.bonus ? { bonus: { ...s.bonus } } : {}),
     ...(s.dive ? { dive: { ...s.dive } } : {}),
     ...(s.roster ? { roster: s.roster.slice() } : {}),
     enemyPool: s.enemyPool,

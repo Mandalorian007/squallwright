@@ -963,7 +963,15 @@ const MAP_KEYS = [
 
 function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
   // `spawnCycle` and `spawnCap` (bosstune): finer spawn knobs for boss and final maps.
-  c.keys(m, p, MAP_KEYS, ['enemyPool', 'deck', 'dev', 'spawnCycle', 'spawnCap', 'starTurn']);
+  c.keys(m, p, MAP_KEYS, [
+    'enemyPool',
+    'deck',
+    'dev',
+    'spawnCycle',
+    'spawnCap',
+    'starTurn',
+    'bonus',
+  ]);
   c.label(m.name, `${p}.name`);
   c.str(m.region, `${p}.region`);
   c.oneOf(m.kind, `${p}.kind`, ['battle', 'boss', 'final'] as const);
@@ -1092,6 +1100,7 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
   );
   if (most > zone.length)
     c.fail(`${p}.spawnZone`, `has ${zone.length} tiles but a turn marks ${most}`);
+  checkBonus(c, p, m, sched, units);
   if (m.kind === 'battle') {
     // calm16: a regular battle is the calm set-up turn plus four (5); the tutorial keeps 4.
     if (
@@ -1107,6 +1116,64 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
     if (bosses === 0) c.fail(`${p}.units`, `a ${m.kind} map needs a boss`);
     if (m.kind === 'final' && phased === 0)
       c.fail(`${p}.units`, 'the final map needs a boss with a second phase');
+  }
+}
+
+/** depth24 (D-087): the bonus goal kinds and the counts each may ask for. */
+const BONUS_KINDS = [
+  'multiKill',
+  'quick',
+  'noHurt',
+  'weatherKill',
+  'fallKill',
+  'bumpKill',
+  'crushKill',
+  'shatterKill',
+  'chainKill',
+  'feedKill',
+] as const;
+
+/**
+ * depth24 (D-087): every map a player can meet has one bonus goal (its third star), and its
+ * numbers fit the map: a quick turn after the last wave and inside the limit, a count of 2–3 for
+ * one strike and 1–3 otherwise, a fall needs a drop on the board, a feed needs the Maelstrom, a
+ * bolt through water needs water (or wet ground).
+ */
+function checkBonus(c: Check, p: string, m: Obj, sched: unknown[] | null, units: Obj): void {
+  const q = `${p}.bonus`;
+  if (m.bonus === undefined) {
+    if (m.dev !== true) c.fail(q, 'is missing: every battle has a bonus goal (depth24)');
+    return;
+  }
+  const b = c.obj(m.bonus, q);
+  if (!b) return;
+  const kind = b.kind;
+  if (!c.oneOf(kind, `${q}.kind`, BONUS_KINDS)) return;
+  const rows = Array.isArray(m.rows) ? m.rows.join('') : '';
+  if (kind === 'quick') {
+    c.keys(b, q, ['kind', 'turn']);
+    const limit = typeof m.turnLimit === 'number' ? m.turnLimit : 0;
+    let lastWave = 0;
+    sched?.forEach((n, i) => {
+      if (typeof n === 'number' && n > 0) lastWave = i + 1;
+    });
+    const min = Math.max(2, lastWave + 1);
+    c.int(b.turn, `${q}.turn`, min, limit > 0 ? limit : 12);
+    return;
+  }
+  if (kind === 'noHurt') {
+    c.keys(b, q, ['kind']);
+    return;
+  }
+  c.keys(b, q, ['kind'], ['n']);
+  if (b.n !== undefined) c.int(b.n, `${q}.n`, kind === 'multiKill' ? 2 : 1, 3);
+  if (kind === 'fallKill' && !rows.includes('c')) c.fail(q, 'a fall needs a chasm on the board');
+  if (kind === 'chainKill' && !/[wd]/.test(rows))
+    c.fail(q, 'a bolt through water needs water or wet ground');
+  if (kind === 'feedKill') {
+    const list = Array.isArray(m.units) ? (m.units as Obj[]) : [];
+    const mouth = list.some((u) => u.def === 'maelstrom' && u.def in units);
+    if (!mouth) c.fail(q, 'feeding needs the Maelstrom on the board');
   }
 }
 

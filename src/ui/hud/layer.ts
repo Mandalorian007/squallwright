@@ -311,6 +311,11 @@ export function mountLayer(hud: HudCore): HudLayer {
         hud.hideBanner();
       else hud.render();
     },
+    setBonusOff(off) {
+      if (hud.bonusOff === off) return;
+      hud.bonusOff = off;
+      hud.render();
+    },
     setCommand(c) {
       hud.command = c;
       hud.render();

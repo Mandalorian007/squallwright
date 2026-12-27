@@ -1197,3 +1197,49 @@ describe('live ability numbers (refine3 #8: Long reach)', () => {
     );
   });
 });
+
+// depth24 (D-087): the bonus goal's chip, its calm-turn line, and Tempest's missing Hint.
+describe('depth24: bonus chip, intro line, Tempest Hint', () => {
+  const withBonus = (bonus: NonNullable<GameState['battle']>['bonus'], calm = false) => {
+    const b = structuredClone(state.battle!);
+    b.bonus = bonus;
+    if (calm) b.calm = true;
+    else delete b.calm;
+    b.phase = 'player';
+    state = { ...state, battle: b };
+    make();
+  };
+  it('pending, done and failed, each in the chip', () => {
+    withBonus({ kind: 'fallKill', n: 2, count: 1 });
+    const chip = q('[data-testid="bonus-chip"]');
+    expect(chip?.hidden).toBe(false);
+    expect(chip?.dataset.state).toBe('pending');
+    expect(chip?.textContent).toContain('1/2');
+    withBonus({ kind: 'fallKill', n: 2, count: 2, done: true });
+    expect(q('[data-testid="bonus-chip"]')?.dataset.state).toBe('done');
+    withBonus({ kind: 'noHurt', count: 0, failed: true });
+    expect(q('[data-testid="bonus-chip"]')?.dataset.state).toBe('failed');
+  });
+  it('no chip with no bonus, or in the battle the tutorial teaches', () => {
+    withBonus(undefined);
+    expect(q('[data-testid="bonus-chip"]')?.hidden).toBe(true);
+    withBonus({ kind: 'quick', turn: 3, count: 0 });
+    hud.setBonusOff?.(true);
+    expect(q('[data-testid="bonus-chip"]')?.hidden).toBe(true);
+  });
+  it('the calm turn names the bonus goal after the help line', () => {
+    withBonus({ kind: 'multiKill', n: 2, count: 0 }, true);
+    hud.setHelp('Tap a wright to act');
+    const intro = q('[data-testid="bonus-intro"]');
+    expect(intro?.hidden).toBe(false);
+    expect(intro?.textContent).toContain('★');
+  });
+  it('Tempest hides the Hint button', () => {
+    const hint = () => q<HTMLButtonElement>('.sw-ctl__hint');
+    withBonus(undefined);
+    expect(hint()?.hidden).toBe(false);
+    state.battle!.difficulty = 'tempest';
+    make();
+    expect(hint()?.hidden).toBe(true);
+  });
+});

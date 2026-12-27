@@ -106,6 +106,8 @@ export interface HudLayer extends UiLayer {
    * carries a small "Next" chip that says so.
    */
   setHelp(text: string | null, more?: boolean): void;
+  /** depth24: hide the bonus goal (chip and calm-turn line), for the battle the tutorial teaches. */
+  setBonusOff?(off: boolean): void;
   /**
    * What the selected wright can do and what waits for a confirm (input2). null: unknown, and
    * the HUD falls back to what the state alone says (every ability of a ready wright is on).

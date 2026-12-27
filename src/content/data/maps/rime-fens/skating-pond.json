@@ -88,6 +88,7 @@
   ],
   "spawnSchedule": [0, 1, 0, 0],
   "turnLimit": 5,
+  "bonus": { "kind": "bumpKill", "n": 2 },
   "blurb": "A pond frozen hard and ringed with stones. A push on the ice skates a Drowned into the stones.",
   "teaches": "An ice sheet walled by rocks, with gaps north and south. Any push on the ice slides to the rim for a bump; wrights on the ice slide the same way in the wind.",
   "enemyPool": [

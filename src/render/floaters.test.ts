@@ -142,7 +142,7 @@ describe('juice playback', () => {
         else up.delete(el);
       }
     }
-    expect(seen).toEqual(['ZAPPED!', 'COMBO!']);
+    expect(seen).toEqual(['ZAPPED!', 'DOUBLE!']);
   });
 
   it('SAVED! over an aimed house that comes through unhurt', () => {
@@ -202,6 +202,45 @@ describe('juice playback', () => {
     expect(kinds).toContain('heal');
   });
 
+  // depth24 (chain-kill peak): the second kill of one action stops ~120 ms, kicks and nudges the
+  // camera; reduced motion keeps DOUBLE! and drops the stop. Its whole cost stays under 0.8 s.
+  it('the chain-kill peak: a 120 ms stop at full motion, words only under reduced motion', () => {
+    const chain = (reduced: boolean) => {
+      const { pb, juice, parent, m } = board();
+      pb.reduced = reduced;
+      juice.reduced = reduced;
+      const b2 = newUnitView('d2');
+      b2.def = 'beetle';
+      b2.x = 2;
+      b2.y = 2;
+      m.units.push(b2);
+      m.byId.set('d2', b2);
+      const secs = pb.play(
+        [
+          { type: 'cast', unit: 'wren', ability: 'bolt', target: at, dir: 'E' },
+          { type: 'death', unit: 'd1', at, side: 'drowned', def: 'beetle' },
+          { type: 'death', unit: 'd2', at: { x: 2, y: 2 }, side: 'drowned', def: 'beetle' },
+        ] as GameEvent[],
+        STATE,
+      );
+      const words: string[] = [];
+      for (let t = 0; t < 3; t += 1 / 60) {
+        pb.update(1 / 60);
+        juice.update(1 / 60);
+        juice.frame();
+        for (const el of parent.querySelectorAll<HTMLElement>('.sw-pop'))
+          if (!el.hidden && !words.includes(el.textContent ?? '')) words.push(el.textContent ?? '');
+      }
+      return { secs, words };
+    };
+    const full = chain(false);
+    const calm = chain(true);
+    expect(full.words).toContain('DOUBLE!');
+    expect(calm.words).toContain('DOUBLE!');
+    expect(full.secs - calm.secs).toBeGreaterThanOrEqual(0.1);
+    expect(full.secs - calm.secs).toBeLessThan(0.8);
+  });
+
   it('reduced motion keeps the numbers and drops the hit-stop', () => {
     const { pb, juice } = board();
     pb.reduced = true;
@@ -235,7 +274,7 @@ describe('a boss kill does not pile its floaters up (final5)', () => {
     ['sunk', 'SUNK!', 1, 4, 1.3, 0.55],
     ['dmg', '-1', 1, 3, 1.4, 0.6],
     ['sunk', 'SUNK!', 1, 3, 1.7, 0.75],
-    ['combo', 'COMBO!', 1, 3, 2.3, 0.87],
+    ['combo', 'DOUBLE!', 1, 3, 2.3, 0.87],
     ['saved', 'SAVED!', 1, 6, 1.1, 0.9],
   ];
   function run() {
@@ -340,7 +379,7 @@ describe('fx8 callouts', () => {
     // An enemy turn's pile: five callouts inside a third of a second, all over the board.
     const pile: [PopKind, string, number, number][] = [
       ['sunk', 'SUNK!', 1, 1],
-      ['combo', 'COMBO!', 3, 1],
+      ['combo', 'DOUBLE!', 3, 1],
       ['saved', 'SAVED!', 1, 4],
       ['sunk', 'SUNK!', 4, 4],
       ['fell', 'FELL!', 2, 5],

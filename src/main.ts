@@ -85,6 +85,7 @@ import {
   extrasFor,
   loadUnlocks,
   markSeen,
+  nextUnlock,
   revealOf,
   type UnlocksSave,
   unlockRows,
@@ -260,6 +261,16 @@ async function main(root: HTMLElement): Promise<void> {
     return w ? (loadContent().units[w]?.name ?? w) : '';
   };
   const schemeName = (id: string) => t(`unlocks.schemes.${id}` as CopyKey);
+  /** depth24: the reward's "★ 14/15 to unlock …" line: the next unlock and the stars so far. */
+  const unlockNext = () => {
+    const got = totalStars();
+    const u = nextUnlock(unlocks(), got);
+    if (!u) return null;
+    const name = u.upgrade
+      ? upgradeName(u.upgrade)
+      : t('unlocks.schemeName', { name: schemeName(u.scheme ?? '') });
+    return { got, need: u.stars, name };
+  };
   /** "New: …" for each unlock crossed and not yet revealed, then marked seen. */
   const revealUnlocks = (delay: number) => {
     const save = unlocksSave();
@@ -461,6 +472,7 @@ async function main(root: HTMLElement): Promise<void> {
         onBattle: (s) => void battle({ start: s }),
         onNewRun: () => void pickThenNewRun(),
         onQuit: () => void toTitle(),
+        ...(bot ? {} : { unlockNext }),
       }),
       'run',
     );

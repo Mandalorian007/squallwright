@@ -76,6 +76,7 @@
   "spawnSchedule": [1],
   "spawnCycle": [1, 1, 0],
   "turnLimit": 0,
+  "bonus": { "kind": "chainKill", "n": 1 },
   "blurb": "The Dredger broke the mill dam. It digs new channels toward the village, and the Drowned wade in after it.",
   "teaches": "The Dredger digs a line of four each turn: ground becomes water, and anything in the line takes 1. The Dredger always conducts (bossfeel15 weak spot): a bolt on the leat or the mill pond that reaches it through water jams it, so it skips its dig and stays put for a turn. At half health it dives and calls two Drowned: sink them and it rises. pace17: the deck is Rain and Wind only, so Wind is the one new weather here (Frost waits for region 2).",
   "enemyPool": [

@@ -2,6 +2,7 @@
 
 import { ABILITY_ORDER, findTarget, resolveAbility, targetsOf } from './abilities';
 import { blankCard, buildDeck, drawCard, weatherStep } from './almanac';
+import { noteBonus } from './bonus';
 import { DIFFICULTY } from './difficulty';
 import { armDive } from './dive';
 import {
@@ -133,6 +134,7 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     ...(map.spawnCycle ? { spawnCycle: map.spawnCycle.slice() } : {}),
     ...(map.spawnCap !== undefined ? { spawnCap: map.spawnCap } : {}),
     ...(map.starTurn !== undefined ? { starTurn: map.starTurn } : {}),
+    ...(map.bonus ? { bonus: { ...map.bonus, count: 0 } } : {}),
     // difficulty20 (R-14.7): the level, and Calm's Easy waves (so every Easy rule follows).
     ...(setup.difficulty && setup.difficulty !== 'squall' ? { difficulty: setup.difficulty } : {}),
     ...(DIFFICULTY[setup.difficulty ?? 'squall']?.easyWaves ? { easy: true } : {}),
@@ -522,6 +524,13 @@ export function applyBattleAction(
     }
   } catch (e) {
     if (!(e instanceof BattleOver)) throw e;
+  }
+  // depth24 (D-087): the bonus goal hears the action's events. An endTurn began the next turn
+  // inside it, so its fresh snapshot takes the new progress too (undo must not lose it).
+  if (ctx.s.bonus && (action.type === 'ability' || action.type === 'endTurn')) {
+    noteBonus(ctx.s, ctx.ev, action.type === 'ability');
+    if (action.type === 'endTurn' && ctx.s.turnStart)
+      ctx.s.turnStart = { ...ctx.s.turnStart, bonus: { ...ctx.s.bonus } };
   }
   return { state: ctx.s, events: ctx.ev };
 }

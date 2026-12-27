@@ -36,6 +36,7 @@ import { discordUi } from '../../stormwatch/ui';
 import { type IconName, iconSvg, weatherGlyph, wrightFace } from '../../ui/glyphs';
 import { openSettings } from '../../ui/settings';
 import {
+  bonusLine,
   heroHealth,
   heroHealthLine,
   lossCause,
@@ -98,6 +99,11 @@ export interface RunFlowDeps {
    * reason's general words.
    */
   lastHits?: number;
+  /**
+   * depth24: the next star unlock not yet earned, and the record's stars toward it ("★ 14/15 to
+   * unlock Dusk hero colours"). Absent or null: no line (all earned, bots, situations).
+   */
+  unlockNext?(): { got: number; need: number; name: string } | null;
 }
 
 export type RunActionListener = (action: Action, events: GameEvent[], state: GameState) => void;
@@ -530,6 +536,28 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
           ?.scrollIntoView({ block: 'center' });
       });
       words.append(nudge);
+    }
+    // depth24: the bonus goal's star, said on its own line (met, or what it was), then how far
+    // the record's stars are from the next unlock.
+    const bonus =
+      got && g.battle?.bonus ? battleGoals(g.battle).find((x) => x.id === 'bonus') : null;
+    if (bonus && g.battle?.bonus) {
+      const met = bonus.state === 'met';
+      const goal = bonusLine(g.battle.bonus);
+      const line = el(
+        'p',
+        'sw-run__p sw-run__bonus',
+        met ? t('battle.bonus.met', { goal }) : t('battle.bonus.missed', { goal }),
+      );
+      line.dataset.testid = 'run-bonus';
+      if (met) line.dataset.met = '';
+      win.append(line);
+    }
+    const next = got ? deps.unlockNext?.() : null;
+    if (next) {
+      const line = el('p', 'sw-run__p sw-run__unlock', t('flow.reward.unlockNext', next));
+      line.dataset.testid = 'run-unlock-next';
+      win.append(line);
     }
     // hearts18 (casual panel 17: "Hearts full!" after Osric was hit): two honest lines. The town
     // (house icon) says what the win repaired; the heroes (a heart) say who got hurt, by name.

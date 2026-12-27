@@ -103,6 +103,10 @@ export interface HudCore {
   turnBoss: HTMLSpanElement;
   turnStars: HTMLSpanElement[];
   turnAim: HTMLSpanElement;
+  /** depth24: the bonus goal's chip (the third star): pending, done ✓ or failed ✕. */
+  turnBonus: HTMLSpanElement;
+  /** depth24: the battle the tutorial teaches shows no bonus goal (its stars still count). */
+  bonusOff: boolean;
   turnText: HTMLSpanElement;
   renderMute: () => void;
   turn: HTMLDivElement;

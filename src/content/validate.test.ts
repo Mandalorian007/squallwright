@@ -614,3 +614,48 @@ describe('words for the run (words lane)', () => {
     }, /^text\.screens\.mend: is missing/);
   });
 });
+
+// depth24 (D-087): every battle map names one bonus goal, and its numbers make sense there.
+describe('map bonus goals', () => {
+  test('a battle with no bonus fails', () => {
+    expectIssue((c) => {
+      delete c.m('needles').bonus;
+    }, /needles\.json\.bonus/);
+  });
+  test('an unknown kind fails', () => {
+    expectIssue((c) => {
+      c.m('needles').bonus = { kind: 'juggle', n: 1 };
+    }, /bonus\.kind/);
+  });
+  test('quick needs a turn past the last wave and inside the limit', () => {
+    expectIssue((c) => {
+      c.m('millrace').bonus = { kind: 'quick', turn: 99 };
+    }, /bonus\.turn/);
+    expectIssue((c) => {
+      c.m('millrace').bonus = { kind: 'quick', turn: 1 };
+    }, /bonus\.turn/);
+  });
+  test('a counted goal needs a sane n', () => {
+    expectIssue((c) => {
+      c.m('needles').bonus = { kind: 'multiKill', n: 7 };
+    }, /bonus\.n/);
+    expectIssue((c) => {
+      c.m('needles').bonus = { kind: 'bumpKill', n: 0 };
+    }, /bonus\.n/);
+  });
+  test('noHurt takes no numbers', () => {
+    expectIssue((c) => {
+      c.m('weir').bonus = { kind: 'noHurt', n: 2 };
+    }, /bonus/);
+  });
+  test('a goal the map cannot offer fails (an edge drop with no edge, a feed with no Maelstrom)', () => {
+    expectIssue((c) => {
+      const m = c.m('needles');
+      m.rows = m.rows.map((r: string) => r.replaceAll('c', 'g'));
+      m.bonus = { kind: 'fallKill', n: 1 };
+    }, /bonus/);
+    expectIssue((c) => {
+      c.m('needles').bonus = { kind: 'feedKill', n: 1 };
+    }, /bonus/);
+  });
+});

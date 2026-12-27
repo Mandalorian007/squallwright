@@ -121,6 +121,13 @@ export function extrasFor(table: UnlockTable, stars: number): UpgradeId[] {
   return earnedUnlocks(table, stars).flatMap((u) => (u.upgrade ? [u.upgrade] : []));
 }
 
+/** depth24: the first unlock `stars` has not reached yet (the cheapest), or null when all are. */
+export function nextUnlock(table: UnlockTable, stars: number): UnlockDef | null {
+  let best: UnlockDef | null = null;
+  for (const u of table.unlocks) if (stars < u.stars && (!best || u.stars < best.stars)) best = u;
+  return best;
+}
+
 /** Earned and not yet revealed, in table order. */
 export function unseenUnlocks(table: UnlockTable, stars: number, rec: UnlocksRecord): UnlockDef[] {
   return earnedUnlocks(table, stars).filter((u) => !rec.seen.includes(u.id));

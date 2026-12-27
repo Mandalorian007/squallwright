@@ -15,6 +15,7 @@ import { FIRST_HERO, WRIGHT_IDS as HERO_IDS, isHero } from '../content/registry'
 import { WRIGHT_PALETTE } from '../game/palette';
 import type { RetryOffer } from '../game/retry';
 import { SQUALL_DAMAGE } from '../rules/almanac';
+import { bonusCount } from '../rules/bonus';
 import { attackUnit } from '../rules/drowned';
 import { opposite } from '../rules/geom';
 import { BattleOver, cloneBattle } from '../rules/state';
@@ -24,6 +25,9 @@ import type {
   AlmanacCard,
   BattleState,
   BattleStep,
+  BonusDef,
+  BonusKind,
+  BonusProgress,
   Dir,
   GameEvent,
   Intent,
@@ -973,11 +977,38 @@ export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits
 }
 
 /** A battle goal's words (i18n22): the rules name it in English; the copy table words it. */
-export function goalText(g: { id?: string; text: string; turn?: number }): string {
+export function goalText(g: {
+  id?: string;
+  text: string;
+  turn?: number;
+  kind?: BonusKind;
+  n?: number;
+}): string {
   if (g.id === 'houses') return t('battle.goal.houses');
   if (g.id === 'heroes') return t('battle.goal.heroes');
   if (g.id === 'quick' && g.turn !== undefined) return t('battle.goal.quick', { n: g.turn });
+  if (g.id === 'bonus' && g.kind) return bonusGoalText(g.kind, g.kind === 'quick' ? g.turn : g.n);
   return g.text;
+}
+
+/** depth24: a bonus goal in full ("Drop 2 Drowned off the edge"); `n` is a quick goal's turn. */
+export function bonusGoalText(kind: BonusKind, n: number | undefined): string {
+  return t(`battle.bonus.goal.${kind}`, { n: n ?? 1 });
+}
+
+/** depth24: the bonus chip's short words ("Edge drop 1/2", "By turn 4"). */
+export function bonusChipText(p: BonusProgress): string {
+  const n = p.kind === 'quick' ? (p.turn ?? 0) : bonusCount(p);
+  const label = t(`battle.bonus.chip.${p.kind}`, { n });
+  const counted = p.kind !== 'quick' && p.kind !== 'noHurt' && p.kind !== 'multiKill' && n > 1;
+  return counted && !p.done
+    ? t('battle.bonus.count', { label, count: Math.min(p.count, n), n })
+    : label;
+}
+
+/** depth24: the bonus goal of a battle in full, from its progress. */
+export function bonusLine(p: BonusDef): string {
+  return bonusGoalText(p.kind, p.kind === 'quick' ? p.turn : bonusCount(p));
 }
 
 /**

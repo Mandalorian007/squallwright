@@ -118,6 +118,16 @@ export const createRules: CreateRules = (content: Content): CasualRulesApi => ({
 });
 
 export {
+  BONUS_KINDS,
+  bonusCount,
+  type Kill,
+  type KillCause,
+  killsOf,
+  noteBonus,
+  type Peak,
+  peakOf,
+} from './bonus';
+export {
   battleDifficulty,
   DEFAULT_DIFFICULTY,
   DIFFICULTY,
@@ -134,6 +144,8 @@ export {
   battleAim,
   battleGoals,
   battleStars,
+  bonusChip,
+  bonusText,
   easyStart,
   type GoalId,
   type GoalState,

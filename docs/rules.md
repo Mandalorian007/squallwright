@@ -154,6 +154,18 @@ with `easy: true`: every wave's mark count is halved, rounded down (`marksThisTu
 already on the board for that turn are trimmed to match. Turn limit, houses and goals are
 unchanged; the next battle starts normal.
 
+**R-0.16a Bonus goal** (depth24, D-087; `src/rules/bonus.ts`). Every battle map names one bonus
+goal (`map.bonus`, required by the validator for non-dev maps): `quick` (win by turn N), `noHurt`
+(no hero loses health or goes down), or a counted kill goal of `n` (1–3): `multiKill` (n Drowned
+killed by one strike, n ≥ 2), `weatherKill`, `fallKill` (off an edge into a chasm), `bumpKill`
+(a push into a unit), `crushKill` (a Drowned dies on a bump into another), `shatterKill`,
+`chainKill` (Bolt's chain through water), `feedKill` (to the Maelstrom). Progress
+(`battle.bonus`: count, done, failed) updates from each ability's and end turn's events
+(`noteBonus`, pure); undo replays restore it. When a battle has a bonus, it replaces the third
+goal: 1 star for the win, 1 for no house hit, 1 for the bonus. A state with no bonus (an old save
+mid-battle) keeps the old goals. Max 72 and the unlock thresholds are unchanged; records keep
+their best. The tutorial's battle keeps quick turn 3 and hides the bonus UI.
+
 **The contract, exactly** (`src/rules/index.ts`, `src/rules/types.ts`):
 
 ```ts

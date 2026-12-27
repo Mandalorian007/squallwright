@@ -39,6 +39,8 @@ export function mountHint(scene: BattleCore): void {
     if (scene.introPending()) return;
     if (scene.gameInputLocked() || scene.state().battle?.phase !== 'player')
       return scene.audio.cue('invalid');
+    // depth24: Tempest has no Hint (its button is hidden; a key press does nothing).
+    if (scene.state().battle?.difficulty === 'tempest') return scene.audio.cue('invalid');
     const t0 = scene.now();
     // truth18 (casual 20/21: "Tap Osric…" up top, "Try Wren" from Hint): while a tutorial line
     // teaches one hero, the Hint plans for that hero, so the two never point different ways.

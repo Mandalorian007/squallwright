@@ -3,11 +3,14 @@
  * readout), `fitRail`, and the tutorial highlight (D-023).
  */
 
+import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent } from '../../content';
 import { t } from '../../content/copy';
 import type { HudPart } from '../../game/view';
-import { battleAim, battleGoals, starsInReach } from '../../rules/goals';
-import { BOSS_TURN_WORDS, goalText } from '../words';
+import { bonusCount } from '../../rules/bonus';
+import { battleAim, battleGoals, bonusChip, starsInReach } from '../../rules/goals';
+import type { BattleState } from '../../rules/types';
+import { BOSS_TURN_WORDS, bonusChipText, bonusLine, goalText } from '../words';
 import { turnNumber } from './copy';
 
 /** i18n22: the rules name the aim in English; the words come from the copy table. */
@@ -54,6 +57,7 @@ export function mountRender(hud: HudCore): void {
     hud.turnStars.forEach((el, i) => {
       flag(el, 'lit', i < reach);
     });
+    renderBonus(b);
     const goals = battleGoals(b).map((g) => goalText(g).toLowerCase());
     // critic5 #13: the final reads "Turn 1 · Final", as a boss fight reads "Turn 1 · Boss".
     show(hud.turnBoss, b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final'));
@@ -80,6 +84,46 @@ export function mountRender(hud: HudCore): void {
     renderHighlight();
     // The commands may have grown under an open card: it moves off them (hud5).
     hud.placeInspect();
+  }
+
+  /**
+   * depth24: the bonus chip. Pending, done (✓, gold) or failed (✕, muted); its words say the goal
+   * short ("Edge drop 1/2"), its name says it in full with where it stands. Hidden with no bonus
+   * (an old save) and in the battle the tutorial teaches.
+   */
+  function renderBonus(b: BattleState): void {
+    const state = hud.bonusOff ? null : bonusChip(b);
+    const chip = hud.turnBonus;
+    show(chip, state !== null);
+    if (state === null || !b.bonus) {
+      attr(chip, 'data-state', null);
+      return;
+    }
+    attr(chip, 'data-state', state);
+    attr(chip, 'data-tone', state === 'done' ? 'good' : state === 'failed' ? 'bad' : null);
+    // Desktop says the goal ("Edge drop 1/2"); portrait's narrow box keeps the ★, the count and
+    // the ✓/✕ (the label goes, the calm turn's line and the aria label name the goal).
+    const full = bonusChipText(b.bonus);
+    const n = bonusCount(b.bonus);
+    const counted =
+      b.bonus.kind !== 'quick' &&
+      b.bonus.kind !== 'noHurt' &&
+      b.bonus.kind !== 'multiKill' &&
+      n > 1 &&
+      !b.bonus.done;
+    if (!chip.firstElementChild)
+      chip.append(
+        h('span', { class: 'sw-turn__bonuslabel' }),
+        h('span', { class: 'sw-turn__bonusnum' }),
+      );
+    text(chip.children[0] as HTMLElement, full);
+    text(chip.children[1] as HTMLElement, counted ? `${Math.min(b.bonus.count, n)}/${n}` : '');
+    const label = t('battle.bonus.aria', {
+      goal: bonusLine(b.bonus),
+      state: t(`battle.bonus.state.${state}`),
+    });
+    attr(chip, 'aria-label', label);
+    attr(chip, 'title', label);
   }
 
   /**
