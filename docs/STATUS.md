@@ -23,9 +23,9 @@ hub, game listed publicly since 12-16).
   close both is in [PLAN.md](PLAN.md).
 
 ## What is checked, and how
-- `pnpm check`: typecheck, Biome, boundaries, public scan and 1,743 unit tests in 186 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
+- `pnpm check`: typecheck, Biome, boundaries, public scan and 1,780 unit tests in 189 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
   (D-064). `pnpm gate:quick` is for small changes.
-- `pnpm gate`: adds the build and 58 e2e specs (335 tests; about 7 minutes at 3 workers, about 18 at 1) under the
+- `pnpm gate`: adds the build and 60 e2e specs (341 tests; about 7 minutes at 3 workers, about 21 at 1) under the
   machine-wide e2e lock.
 - Contracts with their own tests: `src/rules/preview-truth.test.ts` (D-039, previews equal
   results), `src/scenes/guide-truth.test.ts` (D-046, every prompt is a good move),
@@ -47,7 +47,7 @@ hub, game listed publicly since 12-16).
 | 19–21 | registry, hero panel room, Battles replay, Records, copy in text.json, HUD split, difficulty, tests keyed to copy | D-067–D-073, D-081 |
 | 21 | HUD and battle copy keys, fx split, story beats, battle-scene split, Harpooner and Raker, star unlocks, bigger region pools | D-074–D-080 |
 | 22 | Rule tunables, Continue at reward, i18n done (locale overlays, Spanish complete, Language setting); cloudsave, Activity and listings are owner-gated | D-082–D-084 |
-| 23 | v1.0 panel ran (averages 7.5 / 7.4 / 7.1 / 6.6 / 6.4, bar 8); fixes merged (fix23a, a11y23, flow23); re-panel pending | D-085–D-086 |
+| 23 | v1.0 panel ran (averages 7.5 / 7.4 / 7.1 / 6.6 / 6.4, bar 8); fixes merged (fix23a, a11y23, flow23); panel23b averages 7.9 / 7.8 / 7.1 / 7.5 / 6.6; fix24a and depth24 merged (bonus-goal third star, chain-kill peak); re-panel 2 pending | D-085–D-087 |
 
 ## Lanes running
 None.
