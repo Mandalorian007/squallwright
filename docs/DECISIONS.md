@@ -694,3 +694,15 @@ The rollout has three gates:
 - **Locale:** fixed per page load: `?lang`, then `settings.lang` (read in `src/game/locale-boot.ts`, the first import in `main.ts`), then `navigator.language`, then `en`. The Settings Language row saves and reloads. `?lang=xx` is a dev pseudo-locale for fit checks.
 - **Names:** proper names (heroes, bosses, places) stay English; the Drowned are "Ahogados".
 - **Checks:** check-copy flags single capitalised words in player sinks and words next to holes; `i18n22.spec` covers es and xx fit on every key screen. Records shows achievement names from copy (`words.ach.<id>`).
+
+## D-085 · Panel 23 fixes (2026-12-27; fix23a, flow23)
+- **Daily:** a lost daily shows loss wording and a ↻ mark on the board, but still counts toward the played streak (playing is what the streak rewards).
+- **Language:** the pause menu shows a Language row only in saved runs, where the reload resumes the run; elsewhere Settings holds it.
+- **Starts:** the starts-visible test requires every deploy tile to be visible at battle start; houses and rocks may not hide one. Deploy tiles moved on 7 maps to pass it.
+- **Corner tile:** the portrait corner tile is drawn whole, so every tile is slightly smaller. Accepted: a clipped tile read as a bug to the panel.
+- **Also:** an enemy-turn toll banner before Your turn (queue pause hook), "Replay for ★★★" on a replay win, the hud layer disposes on replay (no ghost hero chip).
+
+## D-086 · Colour-blind threats and text cap (2026-12-27; a11y23)
+- **Rule:** a colour-blind setting turns threat marks from crimson to magenta; nothing else changes colour.
+- **Text:** Larger text gains a 130% step. Battle chrome caps at 110% so the board and top bar still fit; menus and cards take the full size.
+- **How to play:** a chevron shows when more content is below.

@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-26 (wave 18–21 merges, D-054–D-081). The PM keeps this current at each merge.
+Updated 2026-12-27 (wave 18–23 merges, D-054–D-086). The PM keeps this current at each merge.
 
 ## Now
 The game is complete as a game. It is live on GitHub Pages and on the Stormwatch hub (staging
@@ -35,7 +35,7 @@ hub, game listed publicly since 12-16).
   about 90% won; Hint player about 3 turns per regular battle and 3.5 per boss; strong-bot 3 stars
   about 60% in region 2 and 72% in region 3 (D-053).
 
-## Recent waves (all on 12-26)
+## Recent waves (12-26 to 12-27)
 | Wave | What landed | Decisions |
 |---|---|---|
 | 13 | Calm board, one gold button, battles by waves, stars, story, onboarding by lesson | D-035–D-037 |
@@ -47,6 +47,7 @@ hub, game listed publicly since 12-16).
 | 19–21 | registry, hero panel room, Battles replay, Records, copy in text.json, HUD split, difficulty, tests keyed to copy | D-067–D-073, D-081 |
 | 21 | HUD and battle copy keys, fx split, story beats, battle-scene split, Harpooner and Raker, star unlocks, bigger region pools | D-074–D-080 |
 | 22 | Rule tunables, Continue at reward, i18n done (locale overlays, Spanish complete, Language setting); cloudsave, Activity and listings are owner-gated | D-082–D-084 |
+| 23 | v1.0 panel ran (averages 7.5 / 7.4 / 7.1 / 6.6 / 6.4, bar 8); fixes merged (fix23a, a11y23, flow23); re-panel pending | D-085–D-086 |
 
 ## Lanes running
 None.
