@@ -294,8 +294,15 @@ Gust and Draft are both Osric's; he uses one of them per turn.
 | **Crosswind** | Osric | After the line, Gust also pushes the unit on each tile **beside Osric**: the one at `Osric + left(d)` is pushed toward left(d), then the one at `Osric + right(d)` toward right(d). |
 | **Splinter** (id `splinter`) | Hesper | When a frozen Drowned **shatters** (R-5 step 2), each other Drowned orthogonally next to its footprint takes `damage(1, shards)`. A frozen neighbour shatters in turn (and may splinter on); each shatter thaws, so this always ends. Replaces Shatter, which is now baseline (R-5). |
 | **Glacier** | Hesper | kit17: the next unit behind Rime's target on the same line (any distance up to 4 from Hesper) is also hit as by Rime with `GLACIER_BITE` (1) damage: a Drowned takes 1 then freezes; a wright is frozen and shielded. |
+| **Insulated** (id `insulate`, extra) | Wren | unlocks21: the squad's Bolt deals **0** to every wright it reaches (no `BOLT_SHOCK`, R-5 step 1). Drowned and the chain are unchanged. |
+| **Gale** (id `gale`, extra) | Osric | unlocks21: Gust's max range is **+1** (`GALE_REACH`; 4 in kit11). Min range, damage and pushes are unchanged. |
+| **Hoarfrost** (id `hoarfrost`, extra) | Hesper | unlocks21: Rime's own hit deals **+1** (`HOARFROST_BITE`; 3 in kit11). The Glacier bite behind stays 1. |
 
 The squad owns upgrades, not individual battles: every upgrade bought stays for the run.
+
+**Extra upgrades** (unlocks21, D-074) are not in the base pool. A standard run started with them
+(`RunState.extras`, earned by total stars, `content/data/unlocks.json`) adds them to the pool its
+offers shuffle from; a run without them offers exactly as before. The daily never has them.
 
 ---
 

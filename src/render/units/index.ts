@@ -83,6 +83,7 @@ import {
   type ModelKind,
 } from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
+import { heroTint, noteHeroTinted } from './scheme';
 import { createXray } from './xray';
 
 export { ANCHOR_CHAIN_POINT, ANCHOR_CHAIN_POINTS } from './bosses';
@@ -1025,6 +1026,13 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
             tint[0] *= 1 - 0.6 * d;
             tint[1] *= 1 - 0.55 * d;
             tint[2] *= 1 - 0.4 * d;
+          } // unlocks21: the chosen hero colour scheme (render/units/scheme.ts).
+          const ht = WRIGHT_KINDS.has(r.kind) ? heroTint() : null;
+          if (ht) {
+            tint[0] *= ht[0];
+            tint[1] *= ht[1];
+            tint[2] *= ht[2];
+            noteHeroTinted();
           }
         }
         // A ghosted unit goes to its groups' blended batches (never in the silhouette view).

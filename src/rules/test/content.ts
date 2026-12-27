@@ -131,6 +131,9 @@ const UPGRADES: Record<UpgradeId, UpgradeDef> = {
   crosswind: up('crosswind', 'osric'),
   splinter: up('splinter', 'hesper'),
   glacier: up('glacier', 'hesper'),
+  insulate: { ...up('insulate', 'wren'), extra: true },
+  gale: { ...up('gale', 'osric'), extra: true },
+  hoarfrost: { ...up('hoarfrost', 'hesper'), extra: true },
 };
 
 const row = (y: number, xs: number[]): Coord[] => xs.map((x) => ({ x, y }));

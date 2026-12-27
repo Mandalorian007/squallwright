@@ -5,7 +5,7 @@
  */
 
 import type { ContentPack } from '../../content';
-import { GROUNDED_REACH } from '../../rules/abilities';
+import { reachBonus } from '../../rules/abilities';
 import { SITUATIONS } from '../../rules/situations/fixtures';
 import type { AbilityId } from '../../rules/types';
 import { contentAndRules, DEPS } from '../battle-deps';
@@ -34,13 +34,12 @@ export function mountState(scene: BattleCore): void {
   scene.words = (scene.content as Partial<ContentPack>).text;
   /**
    * An ability's reach as played now (the dim lane under its targets, rime1; the aim line): content
-   * plus Long reach on Bolt (refine3 #8, hud3 hook: critic2 saw "1-4 tiles" with 6 lit).
+   * plus Long reach on Bolt, Gale on Gust (refine3 #8, hud3 hook: critic2 saw "1-4 tiles" with 6 lit).
    */
   scene.rangeOf = (a: AbilityId) => {
     const d = scene.content.abilities[a];
     if (!d) return null;
-    const reach =
-      a === 'bolt' && scene.state().battle?.upgrades.includes('grounded') ? GROUNDED_REACH : 0;
+    const reach = reachBonus(a, scene.state().battle?.upgrades ?? []);
     return { min: d.minRange, max: d.maxRange + reach };
   };
   scene.offs = [];

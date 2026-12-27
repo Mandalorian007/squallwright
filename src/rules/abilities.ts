@@ -5,7 +5,7 @@ import { forcedMove, hurl } from './force';
 import { DIRS, DX, DY, dirTo, leftOf, opposite, rightOf } from './geom';
 import { strike } from './lightning';
 import { type Ctx, canFreeze, defOf, hasUpgrade, inBounds, tileAt, unitAt } from './state';
-import type { AbilityDef, AbilityId, Content, Coord, Dir, Unit } from './types';
+import type { AbilityDef, AbilityId, Content, Coord, Dir, Unit, UpgradeId } from './types';
 
 /** Extra Bolt range with the Grounded upgrade (shown to players as "Long reach"). */
 export const GROUNDED_REACH = 2;
@@ -13,6 +13,20 @@ export const GROUNDED_REACH = 2;
 export const HEADWIND_IMPACT = 1;
 /** Glacier with the lance (kit17): the unit behind Rime's target takes this (a Drowned) and freezes. */
 export const GLACIER_BITE = 1;
+/** unlocks21, Gale: Gust reaches this much further. */
+export const GALE_REACH = 1;
+/** unlocks21, Hoarfrost: Rime's lance hits the Drowned it freezes for this much more. */
+export const HOARFROST_BITE = 1;
+
+/**
+ * An ability's farthest reach with the squad's upgrades (Long reach on Bolt, Gale on Gust). The
+ * targets, the HUD's stat line and the board's dim lane all read this one sum.
+ */
+export function reachBonus(ability: AbilityId, upgrades: readonly UpgradeId[]): number {
+  if (ability === 'bolt' && upgrades.includes('grounded')) return GROUNDED_REACH;
+  if (ability === 'gust' && upgrades.includes('gale')) return GALE_REACH;
+  return 0;
+}
 
 /** A legal target of one ability use, with the direction it is aimed in. */
 export interface Target {
@@ -32,7 +46,7 @@ function boltTargets(ctx: Ctx, w: Unit): Target[] {
   const s = ctx.s;
   const a = abilityDef(ctx.c, 'bolt');
   // The Grounded upgrade, repurposed (D-032: every bolt is grounded now): Bolt reaches 2 further.
-  const maxRange = a.maxRange + (hasUpgrade(s, 'grounded') ? GROUNDED_REACH : 0);
+  const maxRange = a.maxRange + reachBonus('bolt', s.upgrades);
   const out: Target[] = [];
   for (const d of DIRS) {
     for (let k = a.minRange; k <= maxRange; k++) {
@@ -66,9 +80,10 @@ function gustTargets(ctx: Ctx, w: Unit): Target[] {
  */
 function firstUnitTargets(ctx: Ctx, w: Unit, id: AbilityId, ok: (u: Unit) => boolean): Target[] {
   const a = abilityDef(ctx.c, id);
+  const maxRange = a.maxRange + reachBonus(id, ctx.s.upgrades);
   const out: Target[] = [];
   for (const d of DIRS) {
-    for (let k = 1; k <= a.maxRange; k++) {
+    for (let k = 1; k <= maxRange; k++) {
       const x = w.x + DX[d] * k;
       const y = w.y + DY[d] * k;
       if (!inBounds(ctx.s, x, y)) break;
@@ -248,7 +263,7 @@ function rimeLance(ctx: Ctx, w: Unit, t: Target): void {
   const a = abilityDef(ctx.c, 'rime');
   const u = unitAt(s, t.x, t.y);
   if (!u) return;
-  lanceFreeze(ctx, u, a.damage);
+  lanceFreeze(ctx, u, a.damage + (hasUpgrade(s, 'hoarfrost') ? HOARFROST_BITE : 0));
   if (!hasUpgrade(s, 'glacier')) return;
   for (let k = Math.abs(t.x - w.x) + Math.abs(t.y - w.y) + 1; k <= a.maxRange; k++) {
     const x = w.x + DX[t.dir] * k;

@@ -126,8 +126,9 @@ export function strike(
     if (isDrinker(ctx.c, u)) feed(ctx, u);
     else if (u.side === 'wright' && source === 'bolt') {
       // kit17 (R-0.4): Wren's own bolt never hurts her; any other hero it reaches takes a shock.
+      // unlocks21: with Insulated it shocks no hero at all.
       const caster = from !== null && u.x === from.x && u.y === from.y;
-      damage(ctx, u, caster ? 0 : BOLT_SHOCK, source);
+      damage(ctx, u, caster || hasUpgrade(s, 'insulate') ? 0 : BOLT_SHOCK, source);
     } else damage(ctx, u, dmg, source);
     // bossfeel15: lightning that reaches a `mire` boss jams it: it is stuck (`mired`), skips its
     // attack this turn and doesn't move at the next telegraph. kit17: a strike on the boss itself
