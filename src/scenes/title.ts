@@ -201,6 +201,11 @@ export interface TitleOptions {
     openNow?: boolean;
     onOpen(): void;
   };
+  /**
+   * records21: the Records page (lifetime counts and achievements), offered once a battle has
+   * ended. Beside Battles when both show, as quiet.
+   */
+  records?: { label: string; onOpen(): void };
 }
 
 export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown, Frame, Camera> {
@@ -332,7 +337,9 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         if (dailyBtn) actions.append(dailyBtn);
       }
 
-      // levels21: "Battles ★ 12", under the ways in, as quiet as the Daily Squall.
+      // levels21: "Battles ★ 12", under the ways in, as quiet as the Daily Squall. records21:
+      // Records shares its row.
+      const quietRow: HTMLElement[] = [];
       let openBattles: (() => void) | null = null;
       if (opts.battles) {
         const bt = opts.battles;
@@ -348,8 +355,27 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         stars.textContent = `★ ${bt.stars}`;
         b.append(stars);
         b.setAttribute('aria-label', `${bt.label}. ${bt.starsLabel}`);
-        actions.append(b);
+        quietRow.push(b);
       }
+      if (opts.records) {
+        const rec = opts.records;
+        quietRow.push(
+          btn(
+            rec.label,
+            'title-records',
+            () => {
+              if (!started && !ctx.ui.stack.hasModal) rec.onOpen();
+            },
+            true,
+          ),
+        );
+      }
+      if (quietRow.length > 1) {
+        const row = doc.createElement('div');
+        row.className = 'sw-title__pair';
+        row.append(...quietRow);
+        actions.append(row);
+      } else actions.append(...quietRow);
 
       // Last, and quietest: Link Discord (or "✓ Linked as X"), only when a hub is on (D-028).
       // Nothing at all in the shipped build: no hub, no slot.
