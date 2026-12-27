@@ -12,7 +12,7 @@
 
 import type { GameState, WrightId } from '../rules/types';
 import raw from './data/story.json';
-import { FIRST_HERO, WRIGHT_IDS } from './registry';
+import { FIRST_HERO, STORY_REGION_IDS, WRIGHT_IDS } from './registry';
 
 export const WRIGHTS: readonly WrightId[] = WRIGHT_IDS;
 
@@ -99,9 +99,22 @@ export const SCENE_IDS = [
   'boss:reedwater',
   'boss:gale-cliffs',
   'boss:rime-fens',
+  'arrive:gale-cliffs',
+  'arrive:rime-fens',
+  'lost:reedwater',
+  'lost:gale-cliffs',
+  'lost:rime-fens',
+  'lost:drowned-bay',
   'eye',
   'ending',
+  'next-storm',
 ] as const;
+
+/**
+ * story21: a scene that plays straight after another in the same break (the ending's closing
+ * beat, "Same time next storm?", after "The End"). Any other scene plays alone.
+ */
+export const STORY_FOLLOWS: Readonly<Record<string, string>> = { ending: 'next-storm' };
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
@@ -131,6 +144,11 @@ export function validateStory(s: unknown): string[] {
     if (sc.end && (!sc.end.title || !sc.end.line)) out.push(`${id}: its end card needs words`);
   }
   if (!scenes.ending?.end) out.push('the ending needs a "The End" card');
+  // story21: every story region has its own loss beat (a new region needs one too).
+  for (const r of STORY_REGION_IDS)
+    if (!scenes[`lost:${r}`]) out.push(`scene "lost:${r}" is missing (the loss line there)`);
+  for (const [from, to] of Object.entries(STORY_FOLLOWS))
+    if (scenes[from] && !scenes[to]) out.push(`${from}: the scene after it, "${to}", is missing`);
   const barks = st.barks ?? ({} as Story['barks']);
   for (const t of BARK_TRIGGERS) {
     const per = barks[t];
@@ -169,42 +187,61 @@ export function loadStory(): Story {
 const standard = (g: GameState | null | undefined) => g?.run?.mode === 'standard';
 
 /**
- * The scene due before the battle `g` opens on: the prologue for a run's very first battle (at
- * its first turn; Wren's own in the tutorial run), a hero's join scene before the battle they
- * join (roster16), a region boss's meeting before its fight (story17), "The Eye" before the
- * final. Null for anything else.
+ * The scenes that may play before the battle `g` opens on, most important first (storyDue plays
+ * the first one not yet seen, and only one): the prologue for a run's very first battle (at its
+ * first turn; Wren's own in the tutorial run), a hero's join scene before the battle they join
+ * (roster16), a region boss's meeting before its fight (story17), "The Eye" before the final,
+ * and (story21) a region's arrival beat before its first battle. Empty for anything else.
  */
-export function sceneBeforeBattle(g: GameState | null | undefined): string | null {
+export function scenesBeforeBattle(g: GameState | null | undefined): string[] {
   const run = g?.run;
   const b = g?.battle;
-  if (!standard(g) || !run || !b || run.stage !== 'battle') return null;
-  if (b.phase === 'won' || b.phase === 'lost') return null;
-  if (b.turn > 1) return null;
+  if (!standard(g) || !run || !b || run.stage !== 'battle') return [];
+  if (b.phase === 'won' || b.phase === 'lost') return [];
+  if (b.turn > 1) return [];
+  const out: string[] = [];
   // roster16: the tutorial run (a short party) opens on Wren alone, and each hero who joins
   // introduces themselves before their first battle.
   const party = Array.isArray(run.party) ? run.party : null;
   if (run.regionsDone.length === 0 && run.battleIndex === 0) {
-    return party && party.length === 1 ? `prologue:${FIRST_HERO}` : 'prologue';
+    out.push(party && party.length === 1 ? `prologue:${FIRST_HERO}` : 'prologue');
   }
   if (party && run.regionsDone.length === 0 && party.length === run.battleIndex + 1) {
     const joined = party[run.battleIndex];
-    if (joined && joined !== FIRST_HERO) return `join:${joined}`;
+    if (joined && joined !== FIRST_HERO) out.push(`join:${joined}`);
   }
   // story17: a region boss gets a beat of its own as it appears (the boss may speak).
-  if (b.kind === 'boss' && run.region) return `meet:${run.region}`;
-  if (b.kind === 'final') return 'eye';
-  return null;
+  if (b.kind === 'boss' && run.region) out.push(`meet:${run.region}`);
+  if (b.kind === 'final') out.push('eye');
+  // story21: the whole party arriving in a region (never the tutorial's short party).
+  if (b.kind === 'battle' && run.region && run.battleIndex === 0 && !party)
+    out.push(`arrive:${run.region}`);
+  return out;
 }
 
-/** The scene due after the battle that left the run at `g`: a region boss's, or the ending. */
-export function sceneAfterBattle(g: GameState | null | undefined): string | null {
+/** The first of `scenesBeforeBattle`, or null. */
+export function sceneBeforeBattle(g: GameState | null | undefined): string | null {
+  return scenesBeforeBattle(g)[0] ?? null;
+}
+
+/**
+ * The scenes that may play after the battle that left the run at `g`: a region boss's; the
+ * ending and its closing beat; or (story21) the loss beat of the region the run was lost in.
+ */
+export function scenesAfterBattle(g: GameState | null | undefined): string[] {
   const run = g?.run;
-  if (!standard(g) || !run) return null;
-  if (run.stage === 'won') return 'ending';
+  if (!standard(g) || !run) return [];
+  if (run.stage === 'won') return ['ending', STORY_FOLLOWS.ending!];
+  if (run.stage === 'lost') return run.region ? [`lost:${run.region}`] : [];
   const b = g?.battle;
   if (run.stage === 'reward' && b && b.kind === 'boss' && b.phase === 'won' && run.region)
-    return `boss:${run.region}`;
-  return null;
+    return [`boss:${run.region}`];
+  return [];
+}
+
+/** The first of `scenesAfterBattle`, or null. */
+export function sceneAfterBattle(g: GameState | null | undefined): string | null {
+  return scenesAfterBattle(g)[0] ?? null;
 }
 
 /** The kicker a scene shows: a boss scene names the act it closes, when it closes one. */

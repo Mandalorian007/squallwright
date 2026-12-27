@@ -34,6 +34,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | A fourth hero | large: registry + content + model, portrait, ability | [Hero](#hero) |
 | A change to the save's shape | small: 1 constant, 1 step, 1 test | [Save shape](#save-shape) |
 | A HUD change (any button, chip, panel) | find the part, edit one file | [Where HUD things live](#hud-map) |
+| An effect change (a spark, a flash, a death) | find the family, edit one file | [Where effects live](#fx-map) |
 | A battle behaviour (taps, hint, tutorial, end of battle) | find the part, edit one file | [Where battle-scene things live](#battle-map) |
 
 ---
@@ -93,8 +94,13 @@ so a new map shows there by itself, locked until a player wins it in a run. Noth
      may use `{name}`.
    - Catches: `validateStory` and `src/content/story.test.ts`.
 2. A **new scene** also needs its id in `SCENE_IDS` (`src/content/story.ts`) and a rule for when it
-   plays: `sceneBeforeBattle` / `sceneAfterBattle` in the same file. Catches: T for the id; none if
+   plays: `scenesBeforeBattle` / `scenesAfterBattle` in the same file. Catches: T for the id; none if
    it never plays.
+   - Some ids already have a rule and only need the JSON (story21): `arrive:<region>` plays before
+     a region's first battle (full party only), `lost:<region>` when a run is lost there (every
+     story region must have one; V names a missing one).
+   - Each break plays one scene, the first unseen candidate. To play one straight after another,
+     add it to `STORY_FOLLOWS` (the ending is followed by `next-storm`).
    - Scene backdrops: `src/ui/backdrops.ts` `backdropFor` (falls back to `village`).
    - Portraits: `src/ui/portraits.ts`. A new speaker needs `SPEAKER_NAME`, `SPEAKER_COLOR` (TS) and
      a `DRAW` entry (T, `portraits.test.ts`).
@@ -363,7 +369,9 @@ content.
    - Today's positions: reedwater 22,22; gale-cliffs 54,12; rime-fens 80,26; drowned-bay 50,50.
    - Add one more `records` page: the count must equal `STORY_REGION_IDS.length` (V).
 5. **[code+data] Story:** `'meet:<id>'` and `'boss:<id>'` in `SCENE_IDS`
-   (`src/content/story.ts`), and both scenes in `story.json` (T). Revisit `acts`.
+   (`src/content/story.ts`), and both scenes in `story.json` (T). Revisit `acts`. story21: a
+   `lost:<id>` scene too (its id in `SCENE_IDS`; V fails without it), and optionally an
+   `arrive:<id>` scene (JSON only).
 6. **Hub (👤 the owner deploys):** `LIMITS.regionsCleared` (+1) in `src/stormwatch/payload.ts`;
    the hub's `SQUALLWRIGHT_BOSS_OF` and its test.
    - **Deploy order is a trap either way:** hub first flags old clients' won runs
@@ -522,6 +530,40 @@ share something new, add it to `HudCore` under the section of the file that sets
 `mountX(hud)` calls in `hud.ts` run once, in a fixed order (widgets are built before
 `hud/place.ts` adds them to the layout), so a part may call another part's function from an
 event or render, never while it is being built.
+
+<a id="fx-map"></a>
+## Where effects live
+
+`src/fx/index.ts` is a short composer: it keeps the public API (`createFx`, `createFxLayer`,
+`FxDebug`, `retainedCore`, `effectScale`, `fxDuration`, `groupDuration`), so importers never
+change. The layer's parts are in `src/fx/play/`, one effect family each, and every file opens
+with a comment saying what it owns. The drawables they drive are the files beside `index.ts`
+(`bolts.ts`, `arcs.ts`, `particles.ts`, `marks.ts`, `overlays.ts`, `storm.ts`, `lights.ts`).
+
+| Effect / behaviour | File |
+|---|---|
+| Which event plays which effect (`playOne`) | `play/dispatch.ts` |
+| Hero wind-up, sky dim, the ability's shape at impact | `play/cast.ts` |
+| Bolt, squall and Engine strikes, chain arcs, Siphon | `play/bolt.ts` |
+| Gust wedge, hurls, push slides, edge slams, bumps, Anchor pull | `play/gust.ts` |
+| Freeze, thaw, shatter bursts, tile changes | `play/rime.ts` |
+| House hits, Drowned attacks, damage bursts, eaten | `play/hits.ts` |
+| Falls and deaths (shatter, sunk, boss, coins) | `play/deaths.ts` |
+| Weather cards on the board | `play/weather.ts` |
+| Boss phase and surfacing | `play/boss.ts` |
+| Sparks, puffs, droplets, rings, splashes, shards, smoke | `play/emitters.ts` |
+| `sync`, `play`, `update`, `render` (lights, flash, gloom), `dispose`, `debug` | `play/layer.ts` |
+| Setup: drawables, batches and pre-warm, effect scale, reduced motion, cue clock | `play/state.ts` |
+| Effect budgets (scale by view) and caps | `budget.ts`; pool sizes in `play/state.ts` |
+| The sky-flash governor (WCAG 2.3.1) | `flash.ts` |
+| How long a group of effects takes | `durations.ts`, `contact.ts` |
+
+How the parts talk: they share one `FxCore` object (`play/core.ts`). Objects made once at setup
+(`spec`, `jit`, `marks`, `wx`, `at`, ...) are copied into locals at the top of each `mountX(fx)`;
+values that change (`scale`, `clock`, `units`, `hurlNow`, ...) are read and written as
+`fx.<name>`; a function another family calls is `fx.<name>(...)`. To share something new, add it
+to `FxCore` under the file that sets it. The `mountX(fx)` calls in `index.ts` run once, in order,
+so a part may call another part's function from an event or a frame, never while it is built.
 
 <a id="battle-map"></a>
 ## Where battle-scene things live
