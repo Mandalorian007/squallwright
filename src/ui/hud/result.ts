@@ -4,6 +4,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { t } from '../../content/copy';
 import type { BattleState, GameState } from '../../rules/types';
 import { iconSvg } from '../glyphs';
 import { resultPanel } from '../words';
@@ -60,11 +61,11 @@ export function mountResult(hud: HudCore): void {
             ? null
             : button(EASY_RETRY_WORDS, { kind: 'retry', easy: true }, false, 'result-easy'),
           words.end ? button(words.end, { kind: 'continue' }, false, 'result-end-run') : null,
-          button('Back to title', { kind: 'quit' }, false, 'result-quit'),
+          button(t('hud.backToTitle'), { kind: 'quit' }, false, 'result-quit'),
         ]
       : [
           button(words.go, { kind: 'continue' }, true, 'result-continue'),
-          button('Back to title', { kind: 'quit' }, false, 'result-quit'),
+          button(t('hud.backToTitle'), { kind: 'quit' }, false, 'result-quit'),
         ];
     // D-032: a win shows its stars (1–3: battles13's `battleStars`, the run's own count), a
     // loss a warm "so close" face. Both lead the panel, big, over the words.

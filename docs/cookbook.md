@@ -121,13 +121,12 @@ exceptions listed under step 1. Game code reads it by key: `t('settings.reset')`
    | `kit`, `readout`, `outcome`, `intro`, `portraits` | Kit card over the ability button, end-turn readout, preview outcome, first-sight cards, speaker names |
    | `units`, `weather`, `regions`, `howto`, `daily`, `levels`, `ui` | Inspect cards, region intros, How to play, Daily Squall, Battles list |
    | `stormwatch`, `boot`, `crash`, `share`, `install`, `system` | Hub linking, boot and fallback screens, the crash card, share text, install prompt, manifest |
+   | `hud` | Battle HUD, by part (`hud.abil`, `hud.end`, `hud.insp`, `hud.weather`, `hud.pause`, `hud.dock`, `hud.undo`...; see [Where HUD things live](#hud-map)) |
+   | `battle` | The battle scene's help line: refusals, "has moved", the peek-chip line |
 
    Not in text.json:
-   - HUD labels and buttons still in `src/ui/hud/*.ts` (by part: see [Where HUD things live](#hud-map)) and `scenes/battle.ts` (TODO: move to text.json).
    - ability `name`, `action`, `effect` and `text`, and upgrades: `abilities.json` and `upgrades.json`;
-   - story scenes and barks: `story.json` (see [Story](#story));
-   - until the copykeys second pass, the HUD (`src/ui/hud.ts`, `src/ui/hud/*`) and
-     `src/scenes/battle.ts`.
+   - story scenes and barks: `story.json` (see [Story](#story)).
 
    To find where a key is used: `grep -rn "'settings.reset'" src`.
 2. **Edit the words.** The game fills the holes in braces, so keep them:
@@ -330,7 +329,7 @@ Never contact the real hub from a lane: dev and tests use the fake.
 - situation fixtures in `src/rules/situations/boss-fixtures.ts`;
 - `src/game/controller/assist.ts` `BossRule`;
 - `src/ui/hint.ts` rule cases;
-- the weak-spot line in `src/ui/hud/copy.ts` (`bossWeakSpot`);
+- the weak-spot line: a case in `src/ui/hud/copy.ts` (`bossWeakSpot`), words in text.json `hud.boss`;
 - `BIG_KINDS`/`BOSS_KINDS`/`REGION_BOSS_KINDS` in `kinds.ts`, with the model in
   `render/units/bosses.ts`;
 - a speaker and portrait (Story step 2);
@@ -492,7 +491,8 @@ server: `__swCrash.throwError()`, `__swCrash.reject()`, or
 `src/ui/hud.ts` is a short composer: it keeps the public API (`createHud`, `HudLayer`, the
 exported helpers), so importers never change. The parts are in `src/ui/hud/`, one file each, and
 every file opens with a comment saying what it owns. The CSS is `src/ui/styles.ts` (order matters
-for the cascade); the layout places are `src/ui/layout.ts` (`HUD_PLACES`, `HUD_FORMS`).
+for the cascade); the layout places are `src/ui/layout.ts` (`HUD_PLACES`, `HUD_FORMS`). The words
+are in text.json `hud`, one subsection per part (`hud.end`, `hud.insp`...): reword there, not here.
 
 | On screen / behaviour | File |
 |---|---|
@@ -513,7 +513,7 @@ for the cascade); the layout places are `src/ui/layout.ts` (`HUD_PLACES`, `HUD_F
 | `render()` and the tutorial highlight | `hud/render.ts` |
 | The API the battle calls (`sync`, `play`, `update`, setters) | `hud/layer.ts` |
 | HUD state, shared nodes and cross-part functions | `hud/state.ts`, `hud/core.ts` |
-| Chip band words, "Click"/"Tap", boss weak spot | `hud/copy.ts` |
+| Chip band words, "Click"/"Tap", boss weak spot (logic; the words are text.json `hud.*`) | `hud/copy.ts` |
 | Public types (`HudLayer`, `HudOptions`, `HudExtra`) | `hud/types.ts` |
 
 How the parts talk: they share one `HudCore` object (`hud/core.ts`). A value one part sets and

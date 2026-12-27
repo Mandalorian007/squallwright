@@ -5,6 +5,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { t } from '../../content/copy';
 import type { AlmanacCard, BattleState } from '../../rules/types';
 import { iconSvg, setGlyph, weatherGlyph } from '../glyphs';
 import { nextWeather } from '../weather-next';
@@ -43,19 +44,19 @@ export function mountTopBar(hud: HudCore): void {
   const almThen = h(
     'span',
     { class: 'sw-alm__then', 'data-testid': 'weather-next', hidden: true },
-    'Next: ',
+    `${t('hud.weather.nextLabel')} `,
     almThenName,
   );
-  const almMore = h('div', { class: 'sw-alm__more' }, 'Tap for more.');
+  const almMore = h('div', { class: 'sw-alm__more' }, t('hud.weather.more'));
   hud.almanac = h(
     'button',
     {
       class: 'sw-hud sw-card sw-alm',
       type: 'button',
-      'aria-label': 'Weather card',
+      'aria-label': t('hud.weather.card'),
       on: { click: () => hud.openAlmanac() },
     },
-    h('span', { class: 'sw-label' }, 'Weather'),
+    h('span', { class: 'sw-label' }, t('hud.weather.label')),
     h(
       'div',
       { class: 'sw-alm__head' },
@@ -114,7 +115,12 @@ export function mountTopBar(hud: HudCore): void {
     'span',
     { class: 'sw-turn__text' },
     turnStarRow,
-    h('span', { class: 'sw-turn__head' }, h('span', { class: 'sw-turn__word' }, 'Turn '), turnNum),
+    h(
+      'span',
+      { class: 'sw-turn__head' },
+      h('span', { class: 'sw-turn__word' }, `${t('hud.turn.word')} `),
+      turnNum,
+    ),
     hud.turnAim,
   );
   const pauseBtn = h(
@@ -122,7 +128,7 @@ export function mountTopBar(hud: HudCore): void {
     {
       class: 'sw-hb sw-hb--ghost',
       type: 'button',
-      'aria-label': 'Pause',
+      'aria-label': t('hud.pause.label'),
       on: { click: () => hud.openPause() },
     },
     iconSvg('pause'),
@@ -148,10 +154,7 @@ export function mountTopBar(hud: HudCore): void {
     if (hud.audio.muted === muteShown) return;
     muteShown = hud.audio.muted;
     muteBtn.replaceChildren(iconSvg(muteShown ? 'muted' : 'sound'));
-    muteBtn.setAttribute(
-      'aria-label',
-      muteShown ? 'Sound off. Tap to turn on' : 'Sound on. Tap to mute',
-    );
+    muteBtn.setAttribute('aria-label', muteShown ? t('hud.mute.off') : t('hud.mute.on'));
     muteBtn.setAttribute('aria-pressed', String(muteShown));
   }
   renderMute();
@@ -164,7 +167,9 @@ export function mountTopBar(hud: HudCore): void {
 
   // ---- Rendering ----
   function cardName(c: AlmanacCard): string {
-    return c.wide ? `${WEATHER_NAME[c.kind]} · wide` : WEATHER_NAME[c.kind];
+    return c.wide
+      ? t('hud.weather.cardWide', { name: WEATHER_NAME[c.kind] })
+      : WEATHER_NAME[c.kind];
   }
 
   function renderAlmanac(b: BattleState): void {
@@ -182,21 +187,23 @@ export function mountTopBar(hud: HudCore): void {
       setGlyph(almGlyph, c?.kind ?? null);
     }
     // Before turn 1 (deploy) there is no card yet: one line says when the first comes.
-    text(almName, c ? WEATHER_NAME[c.kind] : 'None yet');
+    text(almName, c ? WEATHER_NAME[c.kind] : t('hud.weather.noneYet'));
     flag(hud.almanac, 'none', !c);
     // A wide card says so first, in one phrase (polish7: "The striped lines / · wide" broke
     // across lines in the narrow rail).
-    text(almBand, c ? chipBand(c) : 'Starts turn 1');
+    text(almBand, c ? chipBand(c) : t('hud.weather.startsTurn1'));
     // The gust's words name who it moves this turn, from the end-turn forecast (qa 7).
     const fc = hud.forecastNow?.events;
-    text(almFx, c ? weatherEffect(c, b, fc) : 'New weather comes each turn.');
+    text(almFx, c ? weatherEffect(c, b, fc) : t('hud.weather.eachTurn'));
     text(hud.almShort, c ? weatherShort(c, b, fc) : '');
     show(hud.almShort, !!c);
     // No "Next" on the last turn of a timed battle (qa 14): no card follows it.
     // Only a wide next card is news; "New weather next turn" is every turn (uxa11y #18).
     const soon = c ? nextWeather(b) : null;
     const wide = c && b.almanac.wideNext ? nextCardLine(c, true, b) : null;
-    const next = soon ? `Next: ${WEATHER_NAME[soon]}${wide ? ', twice as wide' : ''}.` : wide;
+    const next = soon
+      ? t(wide ? 'hud.weather.nextWide' : 'hud.weather.next', { name: WEATHER_NAME[soon] })
+      : wide;
     text(almNext, next ?? '');
     show(almNext, !!next);
     text(almThenName, soon ? WEATHER_NAME[soon] : '');
@@ -205,8 +212,12 @@ export function mountTopBar(hud: HudCore): void {
       hud.almanac,
       'aria-label',
       c
-        ? `Weather: ${WEATHER_NAME[c.kind]}, ${almanacBand(c).toLowerCase()}.${soon ? ` Next: ${WEATHER_NAME[soon]}.` : ''} Tap for more.`
-        : 'Weather',
+        ? t('hud.weather.aria', {
+            name: WEATHER_NAME[c.kind],
+            band: almanacBand(c).toLowerCase(),
+            next: soon ? ` ${t('hud.weather.next', { name: WEATHER_NAME[soon] })}` : '',
+          })
+        : t('hud.weather.label'),
     );
   }
 

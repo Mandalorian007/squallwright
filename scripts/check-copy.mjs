@@ -15,7 +15,7 @@
 //   - a line carrying (or following a line carrying) a `copy-ok` comment: the reason is the rest
 //     of the comment. Use it for words that are not copy (a font family, a dev log).
 //
-// ALLOW lists whole files that may keep literals: dev screens and files a later lane covers.
+// ALLOW lists whole files that may keep literals: dev screens, dev probes and hub-fixed names.
 //
 // Exit 1 and print every hit as `file:line  "text"`. `--count` prints counts per file instead.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -44,10 +44,6 @@ export const ALLOW = {
     "the hub manifest's grant and achievement names, which must match the hub exactly",
   'src/scenes/event-shadow.ts':
     'dev-only drift diagnostics (events vs state), never shown to players',
-  // TODO(copykeys pass 2): the hudsplit lane is splitting the HUD; move its words after it lands.
-  'src/ui/hud.ts': 'TODO copykeys pass 2 (hudsplit lane owns it now)',
-  'src/ui/hud/': 'TODO copykeys pass 2 (hudsplit lane owns it now)',
-  'src/scenes/battle.ts': 'TODO copykeys pass 2 (hudsplit lane owns it now)',
 };
 
 const SKIP_CALLS =

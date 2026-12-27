@@ -3,6 +3,7 @@ import { loadContent, setupForMap } from '../content';
 import { createRules } from '../rules';
 import { SITUATIONS, type Situation } from '../rules/situations/fixtures';
 import type { AlmanacCard, BattleState, GameState, Unit } from '../rules/types';
+import type { ReachCode } from '../scenes/battle-model';
 import { battleOf } from './testing';
 
 // The Anchor's health is content (balance2 tunes it): read it, and the health it is wounded at.
@@ -580,31 +581,44 @@ describe('the Engine wakes (qa 4)', () => {
 
 describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () => {
   const r = { min: 1, max: 4 };
+  const why = (code: ReachCode, text: string) => ({ code, text });
   it('says the line, the reach or the ice plainly', () => {
-    expect(refusalLine('Rime', 'the Engine', 'not in a line', r)).toBe('Rime only goes straight.');
-    expect(refusalLine('Bolt', null, 'out of range (6)', { min: 1, max: 6 })).toBe(
-      'Too far: Bolt reaches 1-6 tiles.',
+    expect(refusalLine('Rime', 'the Engine', why('notInLine', 'not in a line'), r)).toBe(
+      'Rime only goes straight.',
     );
-    expect(refusalLine('Gust', 'the beetle', 'too close (2 to 3)', { min: 2, max: 3 })).toBe(
-      'Too close: Gust reaches 2-3 tiles.',
-    );
+    expect(
+      refusalLine('Bolt', null, why('outOfRange', 'out of range (6)'), { min: 1, max: 6 }),
+    ).toBe('Too far: Bolt reaches 1-6 tiles.');
+    expect(
+      refusalLine('Gust', 'the beetle', why('tooClose', 'too close (2 to 3)'), { min: 2, max: 3 }),
+    ).toBe('Too close: Gust reaches 2-3 tiles.');
     // kit17: Rime and the hurl want a unit, and the first one in line takes it.
-    expect(refusalLine('Rime', null, 'nothing to freeze there', r)).toBe(
+    expect(refusalLine('Rime', null, why('nothingToFreeze', 'nothing to freeze there'), r)).toBe(
       'Nothing to freeze there: Rime needs a unit.',
     );
-    expect(refusalLine('Gust', null, 'nothing to hurl there', { min: 1, max: 3 })).toBe(
-      'Nothing to hurl there: Gust needs a unit.',
-    );
-    expect(refusalLine('Rime', 'the Engine', 'the beetle is first in line', r)).toBe(
-      "Rime can't reach the Engine: the beetle is first in line.",
-    );
-    expect(refusalLine('Bolt', null, 'blocked', r)).toBe("Bolt can't reach there.");
+    expect(
+      refusalLine('Gust', null, why('nothingToHurl', 'nothing to hurl there'), { min: 1, max: 3 }),
+    ).toBe('Nothing to hurl there: Gust needs a unit.');
+    expect(
+      refusalLine('Rime', 'the Engine', why('firstInLine', 'the beetle is first in line'), r),
+    ).toBe("Rime can't reach the Engine: the beetle is first in line.");
+    expect(refusalLine('Bolt', null, why('blocked', 'blocked'), r)).toBe("Bolt can't reach there.");
     // truth18: reached and refused, Rime says why (a boss, frozen, under water).
-    expect(refusalLine('Rime', 'the Dredger', "ice can't hold a boss", r)).toBe(
+    expect(refusalLine('Rime', 'the Dredger', why('refused', "ice can't hold a boss"), r)).toBe(
       "Rime can't freeze the Dredger: ice can't hold a boss.",
     );
-    expect(refusalLine('Rime', 'the beetle', 'the beetle is already frozen', r)).toBe(
-      "Rime can't freeze the beetle: the beetle is already frozen.",
+    expect(
+      refusalLine('Rime', 'the beetle', why('refused', 'the beetle is already frozen'), r),
+    ).toBe("Rime can't freeze the beetle: the beetle is already frozen.");
+  });
+
+  it('picks the sentence by the reason code, not its words (copykeys2)', () => {
+    // A reworded model.why line still gets the right sentence.
+    expect(refusalLine('Rime', null, why('notInLine', 'off the lines'), r)).toBe(
+      'Rime only goes straight.',
+    );
+    expect(refusalLine('Rime', 'the beetle', why('refused', 'it is ice already'), r)).toBe(
+      "Rime can't freeze the beetle: it is ice already.",
     );
   });
 });

@@ -3,6 +3,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { t } from '../../content/copy';
 import { weatherGlyph } from '../glyphs';
 import { nextWeather } from '../weather-next';
 import {
@@ -33,7 +34,9 @@ export function mountPanels(hud: HudCore): void {
     const soon = b && card ? nextWeather(b) : null;
     const wideLine = nextCardLine(card, b?.almanac.wideNext ?? false, b);
     const nextLine = soon
-      ? `Next turn: ${WEATHER_NAME[soon]}${wideLine?.includes('wide') ? ', twice as wide' : ''}.`
+      ? t(wideLine?.includes('wide') ? 'hud.weather.nextTurnWide' : 'hud.weather.nextTurn', {
+          name: WEATHER_NAME[soon],
+        })
       : wideLine;
     const content = h(
       'div',
@@ -45,29 +48,37 @@ export function mountPanels(hud: HudCore): void {
         h(
           'div',
           { class: 'sw-alm__titles' },
-          h('span', { class: 'sw-alm__name' }, card ? hud.cardName(card) : 'No card'),
+          h('span', { class: 'sw-alm__name' }, card ? hud.cardName(card) : t('hud.weather.noCard')),
           h('span', { class: 'sw-alm__band' }, card ? bandLabel(card) : ''),
         ),
       ),
       h(
         'p',
         { class: 'sw-alm__fx' },
-        card ? weatherEffect(card, b, hud.forecastNow?.events) : 'New weather comes each turn.',
+        card ? weatherEffect(card, b, hud.forecastNow?.events) : t('hud.weather.eachTurn'),
       ),
       h('p', { class: 'sw-panel__note' }, WEATHER_WHEN),
       card && weatherTip(card.kind)
-        ? h('p', { class: 'sw-panel__note' }, `Tip: ${weatherTip(card.kind)}`)
+        ? h(
+            'p',
+            { class: 'sw-panel__note' },
+            t('hud.weather.tip', { tip: weatherTip(card.kind) ?? '' }),
+          )
         : '',
       nextLine ? h('p', { class: 'sw-panel__note' }, nextLine) : '',
       h(
         'div',
         { class: 'sw-panel__row' },
-        h('button', { class: 'sw-hb', type: 'button', on: { click: hud.closePanel } }, 'Close'),
+        h(
+          'button',
+          { class: 'sw-hb', type: 'button', on: { click: hud.closePanel } },
+          t('hud.close'),
+        ),
       ),
     );
     hud.panel = hud.ui.stack.push({
       content,
-      label: 'Weather card',
+      label: t('hud.weather.card'),
       modal: true,
       dismissible: true,
       closeOnBackdrop: true,
