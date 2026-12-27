@@ -688,3 +688,9 @@ The rollout has three gates:
 - **Rule:** Continue on a reward-stage save reads "<region>, battle N won" (`flow.label.reward`). `turnNumber()` is built from state (`hud.turn.count`).
 - **Look:** hero-panel and landscape card hearts use the rose `--sc-heart` token.
 - **Story:** loss, boss and closing beats end on "Tap to continue"; the end card uses `story.done`. More copy is filled from named rule constants.
+
+## D-084 · Locale overlays and Spanish (2026-12-27; i18n, i18n2)
+- **Rule:** a locale is an overlay, `text.<l>.json` plus `content.<l>.json`, merged over English before validation and rule-number filling (`src/content/locale.ts`). Spanish is complete (1135 of 1135 text keys, 313 content strings); native review is pending before v1.0.
+- **Locale:** fixed per page load: `?lang`, then `settings.lang` (read in `src/game/locale-boot.ts`, the first import in `main.ts`), then `navigator.language`, then `en`. The Settings Language row saves and reloads. `?lang=xx` is a dev pseudo-locale for fit checks.
+- **Names:** proper names (heroes, bosses, places) stay English; the Drowned are "Ahogados".
+- **Checks:** check-copy flags single capitalised words in player sinks and words next to holes; `i18n22.spec` covers es and xx fit on every key screen. Records shows achievement names from copy (`words.ach.<id>`).
