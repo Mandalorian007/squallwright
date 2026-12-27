@@ -8,7 +8,7 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/mobile-shell/.
  */
 import { expect, test } from './fixtures';
-import { boot, button, copy, DEV_URL, frames, screen, shot, tapCentre } from './helpers';
+import { APP_NAME, boot, button, copy, DEV_URL, frames, screen, shot, tapCentre } from './helpers';
 
 const PHONES = [
   { name: 'landscape-844x390', width: 844, height: 390 },
@@ -88,7 +88,7 @@ for (const phone of PHONES) {
     test('a double tap does not zoom, and a tap on Start opens the battle', async ({ page }) => {
       await boot(page);
       // The name lets taps through to the canvas: double-tap the screen where it is.
-      const name = page.getByRole('heading', { name: 'Squallwright' }); // literal: the game's fixed name
+      const name = page.getByRole('heading', { name: APP_NAME });
       await tapCentre(page, name);
       await tapCentre(page, name);
       await frames(page);

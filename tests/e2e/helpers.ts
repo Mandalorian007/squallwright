@@ -253,6 +253,16 @@ export async function pickDifficulty(
  * included), so an assertion keeps passing when the words in text.json change.
  */
 export { t as copy, tList as copyList, tx as copyx } from '../../src/content/copy';
+/** The game's fixed name, as the manifest and the title heading use it. */
+export { APP_NAME } from '../../src/game/manifest';
+/** An ability card's stat line, as the HUD builds it: `abilityStat('bolt')`. */
+export { abilityStat } from '../../src/ui/hud/ability-stats';
+/** The danger chip's word over a downed hero: `downWord({ falls: true })` → "FALLS!". */
+export { downWord } from '../../src/ui/outcome';
+
+/** A region's display name from the content: `regionName('reedwater')`. */
+export const regionName = (id: string): string =>
+  (loadContent().regions as Record<string, { name: string }>)[id]?.name ?? id;
 
 /** A hero's display name from the registry: `heroName('osric')` → "Osric". */
 export const heroName = (id: keyof typeof HEROES): string => HEROES[id].name;

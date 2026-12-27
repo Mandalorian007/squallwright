@@ -165,4 +165,24 @@ describe('hint9: the Hint never calls a turn safe over a hero the forecast takes
     ).toBe(t('hint.doom.many', { list: HEROES.wren.name, last: HEROES.hesper.name }));
     expect(isDoomLine(t('hint.endTurn', { head: t('hint.safe') }))).toBe(false);
   });
+
+  it('a doom line is told by its copy keys, whatever the words around it', () => {
+    for (const unit of ['wren', 'osric', 'hesper'] as const)
+      for (const falls of [true, false]) {
+        const doom = doomWords([{ unit, falls }])!;
+        expect(isDoomLine(doom)).toBe(true);
+        expect(isDoomLine(`${doom} ${t('hint.undo')}`)).toBe(true);
+        expect(isDoomLine(t('battle.doomHint', { doom }))).toBe(true);
+      }
+    const many = doomWords([
+      { unit: 'wren', falls: true },
+      { unit: 'osric', falls: false },
+      { unit: 'hesper', falls: false },
+    ]);
+    expect(isDoomLine(many)).toBe(true);
+    expect(isDoomLine(null)).toBe(false);
+    expect(isDoomLine('')).toBe(false);
+    expect(isDoomLine(t('hint.calm'))).toBe(false);
+    expect(isDoomLine(t('hint.undo'))).toBe(false);
+  });
 });

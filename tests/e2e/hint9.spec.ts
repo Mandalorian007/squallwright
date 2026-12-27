@@ -21,6 +21,7 @@ import {
   copy,
   copyPattern,
   DEV_URL,
+  downWord,
   frames,
   heroName,
   shot,
@@ -108,7 +109,7 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
     // The board: one red skull chip, FALLS!, on Wren.
     const chip = page.locator('.sw-bdg--down:visible');
     await expect(chip).toHaveCount(1);
-    await expect(chip).toHaveText('FALLS!'); // literal: the chip word is drawn in overlays.ts, not text.json
+    await expect(chip).toHaveText(downWord({ falls: true }));
     await expect(chip).toBeVisible();
 
     // End turn: threat red, "Wren will fall!".

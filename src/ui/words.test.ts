@@ -27,6 +27,7 @@ import {
   almanacBand,
   armorWords,
   bandLabel,
+  bossFallWords,
   coldNote,
   drownedNote,
   END_ARIA,
@@ -44,6 +45,7 @@ import {
   phaseWords,
   RETRY_LABEL,
   refusalLine,
+  regionBossKey,
   resultPanel,
   resultWords,
   riseWords,
@@ -611,10 +613,10 @@ describe('the result panel (qa 9 to 12, 16)', () => {
   });
 
   it('names the region boss that fell', () => {
-    // The boss is named from the region's boss label ("The Anchor in the blowhole").
-    const down = (region: 'reedwater' | 'gale-cliffs' | 'rime-fens', key: string) =>
+    // The boss is named by the region's id (words.bossName), never parsed from its label.
+    const down = (_region: 'reedwater' | 'gale-cliffs' | 'rime-fens', key: string) =>
       t('words.result.bossDown', {
-        name: t(`regions.${region}.boss`).split(' ').slice(0, 2).join(' '),
+        name: tx(`words.bossName.${key}`),
         verb: tx(`words.bossEnd.${key}.verb`),
       });
     expect(resultWords('won', 'bossDefeated', 'reedwater').title).toBe(
@@ -628,6 +630,31 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     const b = battle({ kind: 'boss', regionId: 'gale-cliffs' });
     expect(resultPanel('won', 'bossDefeated', b, run('reward'), 1).title).toBe(
       down('gale-cliffs', 'anchor'),
+    );
+  });
+});
+
+describe('region bosses key off ids, not words', () => {
+  it('every region has a boss key with a name in words.bossName', () => {
+    for (const id of Object.keys(loadContent().regions)) {
+      const key = regionBossKey(id);
+      expect(key, id).not.toBe('');
+      expect(tx(`words.bossName.${key}`), id).not.toBe('');
+    }
+    expect(regionBossKey(null)).toBe('');
+    expect(regionBossKey('nowhere')).toBe('');
+  });
+
+  it('the fall banner and the result title follow the region id', () => {
+    expect(regionBossKey('gale-cliffs')).toBe('anchor');
+    expect(bossFallWords('bossDefeated', 'gale-cliffs', ['osric'])?.title).toBe(
+      tx('words.bossFall.anchor.title'),
+    );
+    expect(resultWords('won', 'bossDefeated', 'drowned-bay').title).toBe(
+      t('words.result.bossDown', {
+        name: tx('words.bossName.maelstrom'),
+        verb: t('words.result.downVerb'),
+      }),
     );
   });
 });

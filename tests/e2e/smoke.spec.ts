@@ -7,6 +7,7 @@
  */
 import { expect, test } from './fixtures';
 import {
+  APP_NAME,
   boot,
   button,
   copy,
@@ -25,7 +26,7 @@ test.describe('production build', () => {
     await expect(screen(page, 'title')).toBeAttached();
     await expect(page.locator('#sw-boot')).toHaveCount(0);
     await expect(page.locator('#app')).toHaveAttribute('data-version', /^0\.0\.1\+\w+$/);
-    await expect(page.getByRole('heading', { name: 'Squallwright' })).toBeVisible(); // literal: the game's fixed name
+    await expect(page.getByRole('heading', { name: APP_NAME })).toBeVisible();
     await expect(page.getByText(/^v0\.0\.1\+/)).toBeVisible(); // literal: the build's version
     // No probe in a build players get; the overflow check is in every build.
     expect(await page.evaluate(() => 'sw' in window || '__sw' in window)).toBe(false);
@@ -145,7 +146,7 @@ test.describe('fit', () => {
     test(`the title fits ${w}x${h}`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await boot(page);
-      const name = await page.getByRole('heading', { name: 'Squallwright' }).boundingBox(); // literal: the game's fixed name
+      const name = await page.getByRole('heading', { name: APP_NAME }).boundingBox();
       const start = await button(page, copy('title.start')).boundingBox();
       expect(name && start).toBeTruthy();
       if (!name || !start) return;

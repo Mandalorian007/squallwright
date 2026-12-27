@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, copy, copyPattern, DEV_URL, frames, screen, shot } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, frames, regionName, screen, shot } from './helpers';
 
 const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, phone: true },
@@ -78,9 +78,9 @@ test.describe('run flow', () => {
 
     // The first open region is chosen already; tapping another shows its deck.
     await tid(page, 'run-region-gale-cliffs').click();
-    await expect(tid(page, 'run-region-detail')).toContainText('Gale Cliffs'); // literal: region name from regions data, not text.json;
+    await expect(tid(page, 'run-region-detail')).toContainText(regionName('gale-cliffs'));
     await tid(page, 'run-region-reedwater').click();
-    await expect(tid(page, 'run-region-detail')).toContainText('Reedwater'); // literal: region name from regions data, not text.json;
+    await expect(tid(page, 'run-region-detail')).toContainText(regionName('reedwater'));
     await tid(page, 'run-set-out').click();
     expect(await stage(page)).toBe('battle');
     await expect(tid(page, 'dev-battle')).toBeVisible();

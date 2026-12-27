@@ -16,6 +16,7 @@ import {
   abilityButton,
   abilityName,
   ability as abilityOf,
+  abilityStat,
   boot,
   copy,
   copyPattern,
@@ -583,7 +584,7 @@ for (const [w, h] of [
       } else {
         await expect(bolt).toHaveAttribute('aria-pressed', 'true');
         await expect(bolt).toHaveAttribute('data-aiming', '');
-        await expect(bolt).toContainText('Hits 3 · range 1–4'); // literal: abilityStat builds it in code
+        await expect(bolt).toContainText(abilityStat('bolt'));
         await expect(bolt).toContainText(abilityOf('bolt').action);
         await expect(bolt.locator('.sw-abtn__tip')).toHaveText(
           copy('hud.abil.markedTile', { tap: 'Tap' }),

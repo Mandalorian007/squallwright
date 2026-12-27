@@ -805,16 +805,26 @@ export function healthWords(u: Unit): {
   };
 }
 
-/** "The Anchor" from the region's boss label ("The Anchor in the blowhole"). */
-function bossName(region: string | null | undefined): string | null {
-  const label = region
-    ? CONTENT.text.regions[region as keyof typeof CONTENT.text.regions]?.boss
-    : null;
-  return label?.match(/^The \w+/)?.[0] ?? null;
-}
+/**
+ * Which boss guards each region, by id: the key into `words.bossName`, `words.bossEnd` and
+ * `words.bossFall`. Never read from the words (a reworded boss label must not lose its name).
+ */
+const REGION_BOSS: Readonly<Record<string, string>> = {
+  reedwater: 'dredger',
+  'gale-cliffs': 'anchor',
+  'rime-fens': 'choir',
+  'drowned-bay': 'maelstrom',
+};
 
-/** A region boss's key in `words.bossEnd` / `words.bossFall`: "The Anchor" → "anchor". */
-const bossKey = (name: string | null): string => (name ?? '').replace(/^The /, '').toLowerCase();
+/** A region boss's key ("anchor"), or "" for no region or one without a boss here. */
+export const regionBossKey = (region: string | null | undefined): string =>
+  (region ? REGION_BOSS[region] : undefined) ?? '';
+
+/** A region boss's display name (`words.bossName`: "The Anchor"), or null. */
+function bossName(region: string | null | undefined): string | null {
+  const key = regionBossKey(region);
+  return key && hasCopy(`words.bossName.${key}`) ? tx(`words.bossName.${key}`) : null;
+}
 
 /**
  * bossfeel15: the boss set-piece's words (`words.bossFall`). The banner names the fall, then one
@@ -839,11 +849,7 @@ export function bossFallWords(
   alive: readonly WrightId[],
 ): { title: string; note: string; who: WrightId | null; line: string | null } | null {
   const key =
-    reason === 'engineBroken'
-      ? 'engine'
-      : reason === 'bossDefeated'
-        ? bossKey(bossName(region))
-        : '';
+    reason === 'engineBroken' ? 'engine' : reason === 'bossDefeated' ? regionBossKey(region) : '';
   const who = BOSS_FALL_WHO[key];
   if (!who || !hasCopy(`words.bossFall.${key}.title`)) return null;
   const speaks = alive.includes(who);
@@ -865,7 +871,7 @@ export function resultWords(
   if (outcome === 'won') {
     if (reason === 'bossDefeated') {
       const name = bossName(region);
-      const end = `words.bossEnd.${bossKey(name)}`;
+      const end = `words.bossEnd.${regionBossKey(region)}`;
       const known = hasCopy(`${end}.verb`);
       if (name)
         return {

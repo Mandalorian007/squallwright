@@ -12,7 +12,7 @@
  * `src/content/unlocks.test.ts`, and once at load (a bad table is an empty one, never a crash).
  */
 import type { UpgradeId } from '../rules/types';
-import raw from './data/unlocks.json';
+import raw from './data/unlocks.json' with { type: 'json' };
 
 /** An RGB multiply over a hero's model colours (linear, about 1). */
 export type Tint = readonly [number, number, number];
