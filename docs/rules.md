@@ -565,8 +565,8 @@ holds (`tutorial/cues.ts:practiceTargets`).
    (`battle.ts:beginTurn`)
 3. **Your move** (`step player`). Every wright's moved/acted flags reset. `turnStart` is snapshotted.
 
-**R-10.3 Your move.** Any number of `move`, `undoMove`, `ability` and one `rewind` per battle, then
-`endTurn`. Nothing happens on its own in this phase.
+**R-10.3 Your move.** Any number of `move`, `undoMove`, `ability`, `undo` and `rewind` (unlimited
+since D-032), then `endTurn`. Nothing happens on its own in this phase.
 
 **R-10.4 `endTurn`:**
 
@@ -936,7 +936,8 @@ the wright to its old tile (`undoMove`) with its move restored. Abilities can't 
 `undoMove` event's `from` is the tile it leaves and `to` is the old tile (D-019, PD-10).
 
 **R-13.2 Stillwater** ("the guild may rewrite one hour per storm"). `rewind` restores the state at the
-start of this player phase, once per battle (`rewindsLeft` 1 → 0). Legal only if something has
+start of this player phase, as often as the player likes (D-032: the once-a-battle limit is gone;
+`rewindsLeft` stays at 1 for old readers). Legal only if something has
 happened since the turn started. It doesn't undo the turn's telegraph, card or spawns.
 `battle.seq` rises by 1 on every battle action (deploy, confirmDeploy and undoMove included), so a
 cached preview is valid only for the same `seq`; a rewind sets `seq` to the old value + 1 (D-019,

@@ -9,6 +9,12 @@
  *   - End turn is never one tap: the first arms it, the turn does not end.
  * And from the turn's start, the Hint's own steps never leave a hero to fall.
  *
+ * regions2 grew the Gale Cliffs pool, so 2026-12-21 no longer deals Needles. The spec pins
+ * 2027-09-28 (Daily #288) instead: the same map (Needles), the same first card (Gust, row 4,
+ * west), the same deployed squad and the same opening spawns as the old Daily #7. Only the
+ * loadout differs (arc + splinter, not crosswind + hoarfrost), which this turn doesn't use. If
+ * the pools change again, find a new date the same way: a Daily on Needles with that first card.
+ *
  * Screenshots (git-ignored) go to docs/design/screens/local/hint9/.
  */
 import type { Page } from '@playwright/test';
@@ -59,12 +65,16 @@ async function closeIntro(page: Page): Promise<void> {
   }
 }
 
+/** The squall number of the pinned date (Daily #1 is 2026-12-15). */
+const DAILY_NO = 288;
+
 async function openDaily7(page: Page): Promise<void> {
-  // Daily #7 is drawn from the date: pin it (timers keep running).
-  await page.clock.setFixedTime(new Date('2026-12-21T12:00:00Z'));
+  // The Daily is drawn from the date: pin the one that replays the old Daily #7's board (see the
+  // header; timers keep running).
+  await page.clock.setFixedTime(new Date('2027-09-28T12:00:00Z'));
   await boot(page, DEV_URL);
   const daily = page.getByTestId('daily');
-  await expect(daily).toHaveText(`${copy('daily.title')} #7`);
+  await expect(daily).toHaveText(`${copy('daily.title')} #${DAILY_NO}`);
   await daily.tap();
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
