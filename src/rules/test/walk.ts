@@ -64,4 +64,14 @@ export function walkBattle(
   return state;
 }
 
-export const ALL_UPGRADES = ['arc', 'grounded', 'headwind', 'crosswind', 'splinter', 'glacier'];
+export const ALL_UPGRADES = [
+  'arc',
+  'grounded',
+  'headwind',
+  'crosswind',
+  'splinter',
+  'glacier',
+  'insulate',
+  'gale',
+  'hoarfrost',
+];

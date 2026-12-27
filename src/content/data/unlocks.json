@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schemes": {
-    "dusk": { "tint": [0.8, 0.9, 1.12] },
+    "dusk": { "tint": [0.74, 0.87, 1.18] },
     "gilded": { "tint": [1.12, 0.96, 0.74] }
   },
   "unlocks": [

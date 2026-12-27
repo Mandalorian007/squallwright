@@ -74,7 +74,6 @@ import { motionScale, onReducedMotion } from '../../game/a11y/motion';
 import { AFFINE_FLOATS, affine, jointLocal, mul, trsFrom } from './affine';
 import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
-import { heroTint, noteHeroTinted } from './scheme';
 import {
   buildKinds,
   isBigKind,
@@ -84,6 +83,7 @@ import {
   type ModelKind,
 } from './kinds';
 import { type AnimIn, type AnimOut, POSE_FLOATS } from './pose';
+import { heroTint, noteHeroTinted } from './scheme';
 import { createXray } from './xray';
 
 export { ANCHOR_CHAIN_POINT, ANCHOR_CHAIN_POINTS } from './bosses';
@@ -1026,7 +1026,7 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
             tint[0] *= 1 - 0.6 * d;
             tint[1] *= 1 - 0.55 * d;
             tint[2] *= 1 - 0.4 * d;
-          }          // unlocks21: the chosen hero colour scheme (render/units/scheme.ts).
+          } // unlocks21: the chosen hero colour scheme (render/units/scheme.ts).
           const ht = WRIGHT_KINDS.has(r.kind) ? heroTint() : null;
           if (ht) {
             tint[0] *= ht[0];

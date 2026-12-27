@@ -69,7 +69,12 @@ describe('numbers match docs/rules.md', () => {
   test('upgrades: two per wright, one extra each (unlocks21); Osric’s first is Headwind (D-013)', () => {
     const ups = Object.values(content.upgrades);
     expect(ups.filter((u) => !u.extra)).toHaveLength(6);
-    expect(ups.filter((u) => u.extra).map((u) => u.wright).sort()).toEqual(['hesper', 'osric', 'wren']);
+    expect(
+      ups
+        .filter((u) => u.extra)
+        .map((u) => u.wright)
+        .sort(),
+    ).toEqual(['hesper', 'osric', 'wren']);
     expect(content.upgrades.headwind!.name).toBe('Headwind');
   });
 
