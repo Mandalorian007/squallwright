@@ -338,11 +338,13 @@ async function main(root: HTMLElement): Promise<void> {
   };
 
   /**
-   * difficulty20: a new run asks how hard first (one tap; the saved level is lit), then starts.
-   * Back returns to the title. Bot runs (dev) skip the ask and play the saved level.
+   * difficulty20: "How stormy?" is asked once, at the first new run after a run has been played
+   * (never on a first-timer's tutorial run), then new runs start at the saved level; Settings
+   * changes it. Back returns to the title and asks again next time. Bot runs never ask.
    */
   const pickThenNewRun = () => {
-    if (bot) return newRun();
+    const due = !bot && !readSettings().seenPicker && loadRecords(recordsSave()).runsStarted >= 1;
+    if (!due) return newRun();
     openDifficultyPicker({
       stack: ctx.ui.stack,
       doc: ctx.ui.layers.panels.ownerDocument,

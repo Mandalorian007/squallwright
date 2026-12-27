@@ -8,7 +8,7 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/mobile-shell/.
  */
 import { expect, test } from './fixtures';
-import { boot, button, DEV_URL, frames, pickDifficulty, screen, shot } from './helpers';
+import { boot, button, DEV_URL, frames, screen, shot } from './helpers';
 
 const PHONES = [
   { name: 'landscape-844x390', width: 844, height: 390 },
@@ -107,7 +107,6 @@ for (const phone of PHONES) {
       expect(menu).toBe(true);
       // A first-timer's Start opens the first battle itself (clarity, critic C4).
       await button(page, 'Start').tap();
-      await pickDifficulty(page);
       await expect(screen(page, 'battle')).toBeAttached();
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
     });

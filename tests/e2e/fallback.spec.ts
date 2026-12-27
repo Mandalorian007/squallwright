@@ -11,7 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 import { allowErrors, expect, test } from './fixtures';
-import { boot, button, DEV_URL, PREVIEW_URL, pickDifficulty, screen, shot } from './helpers';
+import { boot, button, DEV_URL, PREVIEW_URL, screen, shot } from './helpers';
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
@@ -125,7 +125,6 @@ test.describe('device loss (dev server)', () => {
     await button(page, /Start|New run/)
       .first()
       .click();
-    await pickDifficulty(page);
     // A new run opens on the region map (the run scene); its save is written from there.
     await expect(page.locator('#app[data-scene="run"], #app[data-scene="battle"]')).toBeAttached();
     const saved = () =>

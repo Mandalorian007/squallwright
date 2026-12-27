@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, pickDifficulty, shot } from './helpers';
+import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -35,7 +35,6 @@ test('first launch: one tap into battle 1, the red badges first, then Wren', asy
   await boot(page, DEV_URL);
   await shot(page, 'onboard13/01-title');
   await page.getByTestId('start').click();
-  await pickDifficulty(page);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
   // No card over battle 1: the line under the board teaches.

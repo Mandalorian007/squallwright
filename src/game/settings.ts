@@ -33,6 +33,12 @@ export interface Settings {
    * (main.ts stamps it on the run). A slot from before difficulty20 has none: Squall.
    */
   difficulty: DifficultyId;
+  /**
+   * difficulty20: the "How stormy?" sheet has been answered (or the level set in Settings). It is
+   * asked once, at the first new run after a run has been played; absent in old slots: not yet.
+   * Reset progress clears it.
+   */
+  seenPicker: boolean;
 }
 
 /** The slot: `thunderclap:squallwright:settings`. */
@@ -46,6 +52,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   text: 'normal',
   haptics: true,
   difficulty: DEFAULT_DIFFICULTY,
+  seenPicker: false,
 });
 
 const MOTIONS: readonly MotionChoice[] = ['auto', 'reduce', 'full'];
@@ -59,7 +66,8 @@ export function isSettings(v: unknown): v is Settings {
     SIZES.includes(s.text as TextSize) &&
     typeof s.haptics === 'boolean' &&
     // difficulty20 added this field without a version bump: absent is fine (readSettings fills it).
-    (s.difficulty === undefined || isDifficulty(s.difficulty))
+    (s.difficulty === undefined || isDifficulty(s.difficulty)) &&
+    (s.seenPicker === undefined || typeof s.seenPicker === 'boolean')
   );
 }
 
@@ -191,7 +199,26 @@ export function resetProgress(
       // A key that won't go stays; the rest still reset.
     }
   }
+  forgetPicker(storage);
   return done;
+}
+
+/**
+ * difficulty20: Reset progress keeps the settings but asks "How stormy?" again: clear
+ * `seenPicker` in the settings slot's stored payload, leaving every other field as it is.
+ */
+function forgetPicker(storage: StorageLike): void {
+  const key = `thunderclap:${SAVE_GAME}:${SETTINGS_SAVE.slot}`;
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return;
+    const env = JSON.parse(raw) as { d?: Record<string, unknown> };
+    if (!env.d || typeof env.d !== 'object' || env.d.seenPicker !== true) return;
+    env.d = { ...env.d, seenPicker: false };
+    storage.setItem(key, JSON.stringify(env));
+  } catch {
+    // A slot that can't be read or written keeps its flag; the reset still happened.
+  }
 }
 
 function globalDoc(): Document | null {

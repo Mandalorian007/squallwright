@@ -33,6 +33,7 @@ describe('settings persistence (settings20)', () => {
       text: 'normal',
       haptics: true,
       difficulty: 'squall',
+      seenPicker: false,
     });
     expect(DEFAULT_SETTINGS.motion).toBe('auto');
   });
@@ -50,6 +51,7 @@ describe('settings persistence (settings20)', () => {
       text: 'large',
       haptics: false,
       difficulty: 'squall',
+      seenPicker: false,
     });
   });
 
@@ -67,6 +69,7 @@ describe('settings persistence (settings20)', () => {
       text: 'large',
       haptics: false,
       difficulty: 'squall',
+      seenPicker: false,
     });
     expect(isSettings({ motion: 'auto', text: 'normal', haptics: true, difficulty: 'hard' })).toBe(
       false,
@@ -86,7 +89,7 @@ describe('settings persistence (settings20)', () => {
 describe('applying settings', () => {
   it('sets the motion choice for code and CSS, and the text scale on the root', () => {
     applySettings(
-      { motion: 'reduce', text: 'large', haptics: true, difficulty: 'squall' },
+      { motion: 'reduce', text: 'large', haptics: true, difficulty: 'squall', seenPicker: false },
       document,
     );
     expect(motionChoice()).toBe('reduce');
@@ -96,7 +99,7 @@ describe('applying settings', () => {
     expect(root.style.getPropertyValue('--tc-text-scale')).toBe('1.2');
     expect(root.dataset.swText).toBe('120');
     applySettings(
-      { motion: 'full', text: 'normal', haptics: true, difficulty: 'squall' },
+      { motion: 'full', text: 'normal', haptics: true, difficulty: 'squall', seenPicker: false },
       document,
     );
     expect(prefersReducedMotion()).toBe(false);
@@ -139,5 +142,24 @@ describe('reset progress', () => {
     for (const k of gone) expect(storage.getItem(k)).toBeNull();
     for (const k of keep) expect(storage.getItem(k)).toBe('{}');
     expect(resetProgress(null)).toEqual([]);
+  });
+
+  it('difficulty20: asks "How stormy?" again, keeping every other setting', () => {
+    const storage = new MemoryStorage();
+    updateSettings(
+      { difficulty: 'tempest', seenPicker: true, text: 'large' },
+      openSettings(storage),
+      document,
+    );
+    expect(readSettings(openSettings(storage)).seenPicker).toBe(true);
+    resetProgress(storage);
+    expect(readSettings(openSettings(storage))).toMatchObject({
+      difficulty: 'tempest',
+      text: 'large',
+      seenPicker: false,
+    });
+    expect(isSettings({ motion: 'auto', text: 'normal', haptics: true, seenPicker: 'yes' })).toBe(
+      false,
+    );
   });
 });

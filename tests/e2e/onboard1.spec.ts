@@ -81,7 +81,6 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
 
   // The tutorial's battle, on Millrace, lost.
   await page.getByTestId('start').click();
-  await pickDifficulty(page);
   await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
   await page.waitForFunction(() => !!(window as unknown as Win).__sw.battle);
   expect(

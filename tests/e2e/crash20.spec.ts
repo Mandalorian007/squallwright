@@ -14,7 +14,7 @@
  */
 import type { Page } from '@playwright/test';
 import { allowErrors, expect, HUB_ORIGIN, test } from './fixtures';
-import { boot, button, DEV_URL, PREVIEW_URL, pickDifficulty, screen, shot } from './helpers';
+import { boot, button, DEV_URL, PREVIEW_URL, screen, shot } from './helpers';
 
 const RUN_KEY = 'thunderclap:squallwright:run';
 const PHONE = { width: 390, height: 844 };
@@ -34,7 +34,6 @@ async function startRun(page: Page): Promise<void> {
   await page.reload();
   await expect(page.locator('#app[data-ready="true"]')).toBeAttached();
   await page.getByTestId('start').click();
-  await pickDifficulty(page);
   await expect(page.locator('#app[data-scene="run"], #app[data-scene="battle"]')).toBeAttached();
   await expect.poll(() => runSaved(page)).toBe(true);
 }
@@ -228,7 +227,6 @@ test.describe('the hub unreachable (production build)', () => {
       await boot(page, PREVIEW_URL);
       await expect(screen(page, 'title')).toBeAttached();
       await page.getByTestId('start').click();
-      await pickDifficulty(page);
       await expect(
         page.locator('#app[data-scene="run"], #app[data-scene="battle"]'),
       ).toBeAttached();

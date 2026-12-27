@@ -1068,8 +1068,13 @@ game never starts a daily run. A standard run's seed is chosen by the app shell 
 - The Daily Squall is always Squall, and so are the tutorial lessons (a run whose `party` is
   still short): everyone plays the same day, and the lessons are tuned for the first-timer.
 - A Calm battle starts with `easy: true`, so "Try again on Easy" is not offered.
-- The app shell asks at each new run ("How stormy?", the saved level lit) and keeps the choice
-  in the settings slot (`Settings.difficulty`); Settings shows the same choice as a row.
+- The app shell keeps the level in the settings slot (`Settings.difficulty`, default Squall) and
+  asks **once**: "How stormy?" (the saved level lit) comes up at the first new run after a run
+  has been played (the lifetime record's `runsStarted` is 1 or more), never on a first-timer's
+  tutorial run. Answering it, or changing the level in Settings, sets `Settings.seenPicker`;
+  after that a new run starts straight away at the saved level. Back on the sheet returns to
+  the title and asks again next time. Reset progress clears `seenPicker`. Settings shows the
+  same choice as a row at all times.
 
 ---
 

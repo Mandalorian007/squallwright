@@ -182,6 +182,9 @@ Example: Tempest should also give regular Drowned +1 HP.
    (also `scripts/balance.ts --difficulty=<id>`). Targets: Calm casual runs won 95% or more;
    Tempest strong 3 stars on regular battles about 20–30%; Squall unchanged.
 5. **Docs.** The table in `docs/rules.md` R-14.7.
+6. **When the player is asked** is not in the table: `pickThenNewRun` in `src/main.ts` (once,
+   after a first run; flag `seenPicker` in `src/game/settings.ts`). In e2e, set a level through
+   Settings (`set-difficulty-<id>`); `pickDifficulty(page)` only answers the sheet if it shows.
 
 <a id="sound"></a>
 ## A sound

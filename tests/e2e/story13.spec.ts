@@ -6,7 +6,7 @@
  * The fixture marks every scene seen; this spec turns that off (`storySeen: false`).
  */
 import { expect, type Page, test } from './fixtures';
-import { boot, DEV_URL, pastCalm, pickDifficulty, shot } from './helpers';
+import { boot, DEV_URL, pastCalm, shot } from './helpers';
 
 type Win = {
   __sw: {
@@ -32,7 +32,6 @@ test('the prologue plays once before the first battle, and Skip is always there'
   await page.setViewportSize({ width: W, height: H });
   await boot(page, `${DEV_URL}?sw=fake&seed=3`);
   await page.getByTestId('start').click();
-  await pickDifficulty(page);
 
   const story = page.getByTestId('story');
   await expect(story).toBeVisible();

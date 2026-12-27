@@ -121,7 +121,7 @@ describe('difficulty (difficulty20)', () => {
     expect(q('set-difficulty-squall')?.getAttribute('aria-pressed')).toBe('true');
     expect(q('set-difficulty-note')?.textContent).toBe(`${W.levels.squall.line} ${W.change}`);
     q('set-difficulty-tempest')?.click();
-    expect(readSettings(store).difficulty).toBe('tempest');
+    expect(readSettings(store)).toMatchObject({ difficulty: 'tempest', seenPicker: true });
     expect(q('set-difficulty-tempest')?.getAttribute('aria-pressed')).toBe('true');
     expect(q('set-difficulty-squall')?.getAttribute('aria-pressed')).toBe('false');
     expect(q('set-difficulty-note')?.textContent).toContain(W.levels.tempest.line);
@@ -143,7 +143,7 @@ describe('difficulty (difficulty20)', () => {
     q('difficulty-calm')?.click();
     expect(onPick).toHaveBeenCalledWith('calm');
     expect(onBack).not.toHaveBeenCalled();
-    expect(readSettings(store).difficulty).toBe('calm');
+    expect(readSettings(store)).toMatchObject({ difficulty: 'calm', seenPicker: true });
     expect(stack.open).toHaveLength(0);
     // Next time Calm is the lit one.
     openDifficultyPicker({ stack, doc: document, store, onPick, onBack });
@@ -160,6 +160,6 @@ describe('difficulty (difficulty20)', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onPick).not.toHaveBeenCalled();
     expect(stack.open).toHaveLength(0);
-    expect(readSettings(store).difficulty).toBe('squall');
+    expect(readSettings(store)).toMatchObject({ difficulty: 'squall', seenPicker: false });
   });
 });

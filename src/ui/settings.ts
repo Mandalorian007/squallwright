@@ -367,7 +367,8 @@ export function openSettings(opts: SettingsOptions): () => void {
       DIFFICULTY_IDS.map((id) => [id, D.levels[id].name] as const),
       s.difficulty,
       (difficulty) => {
-        set({ difficulty });
+        // Choosing here answers the one-time ask too.
+        set({ difficulty, seenPicker: true });
         showLevel(difficulty);
       },
     ),
@@ -468,7 +469,7 @@ export function openDifficultyPicker(opts: DifficultyPickerOptions): () => void 
       `difficulty-${id}`,
       () =>
         finish(() => {
-          updateSettings({ difficulty: id }, store, doc);
+          updateSettings({ difficulty: id, seenPicker: true }, store, doc);
           opts.onPick(id);
         }),
       { 'aria-pressed': String(lit), 'aria-label': `${D.levels[id].name}. ${D.levels[id].line}` },
