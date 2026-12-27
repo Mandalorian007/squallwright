@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-26 (wave 18–20 merges, D-054–D-066). The PM keeps this current at each merge.
+Updated 2026-12-26 (wave 18–21 merges, D-054–D-073). The PM keeps this current at each merge.
 
 ## Now
 The game is complete as a game. It is live on GitHub Pages and on the Stormwatch hub (staging
@@ -41,25 +41,17 @@ hub, game listed publicly since 12-16).
 | 14–15 | Boss dive and weak spots, preview-truth fuzz test, colour discipline, 9-battle run, teaching Hint | D-038–D-041 |
 | 16 | Portraits and moods, Wren-alone tutorial, calm opening, whole edge tiles | D-042–D-045 |
 | 17 | Every prompt true, one idea per tutorial battle, Rime freezes / Bolt shocks, fixed battle frame, 2-row top bar, 2 marks a tile, boss meet scenes, fairer regions 2–3 | D-046–D-053 |
-| 18 (partly merged) | tidy18, depth18 (damage chips after Act I, hardy beetles, Shellback armor 2), legible18, boss18 (Dredger hulk, jam feedback) | none yet |
+| 18 | tidy18, depth18, legible18, boss18, frame18, truth18, chain18, hearts18 | D-054–D-061 |
+| 19–20 | docs, gatefast, settings, crash recovery, install and share, audio pass | D-062–D-066 |
+| 19–21 | registry, hero panel room, Battles replay, Records, copy in text.json, HUD split, difficulty | D-067–D-073 |
 
 ## Lanes running
 | Lane | Wave | Scope |
 |---|---|---|
-| frame18 | 18 | the board uses the whole phone |
-| truth18 | 18 | every pointer true (words, hint, kit card, tutorial cues, peek chips) |
-| chain18 | 18 | Bolt shows its whole path |
-| hearts18 | 18 | one honest health story (HUD hearts, plates, results) |
-| docs19 | 19 | these docs, the cookbook, small dead-code fixes |
-| gatefast | 19 | load-proof tests, a quick gate |
-| settings20, crash20, pwa20 | 20 | settings screen, crash recovery, install and share |
+| copykeys2 | 21 | HUD and battle.ts copy into text.json |
 
 ## Known gaps (from the production audit)
-- Copy and rule numbers are not data: changing Bolt's damage means editing prose in several
-  places (copykeys, wave 19).
-- No registries for heroes, abilities, weather and regions: ids are literal in many files
-  (registry, wave 19). See [cookbook.md](cookbook.md) for today's steps.
-- Three very large closures: `createHud`, `createBattleScene`, `createFxLayer` (wave 19 splits).
-- No settings, credits or privacy page, difficulty choice, level select, or real-phone perf
-  numbers yet (waves 20–21).
+- HUD and battle.ts copy is still inline (copykeys2).
+- Two very large closures: `createBattleScene`, `createFxLayer`.
+- No real-phone perf numbers; the privacy text awaits owner sign-off.
 - e2e specs assert English text and raw coordinates (testkeys, wave 19).
