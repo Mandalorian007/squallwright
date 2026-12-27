@@ -19,7 +19,9 @@ interface Win {
       dispatch(a: { type: 'endTurn' }): unknown;
     } | null;
   };
-  __swMarks: { census(t: number): { tiles: Record<string, string[]> } };
+  __swMarks: {
+    census(t: number): { tiles: Record<string, string[]>; faint: Record<string, string[]> };
+  };
 }
 
 const CASES = [
@@ -83,10 +85,17 @@ for (const c of CASES) {
         // The chain marks the tiles it runs over up to its catch: the first one always.
         tiles.push({ x: u.x + dx, y: u.y + dy });
       }
-      const census = w.__swMarks.census(performance.now() / 1000).tiles;
+      const all = w.__swMarks.census(performance.now() / 1000);
+      const census = all.tiles;
+      const debug = `${kind} at ${u.x},${u.y} ${JSON.stringify(it)} tiles ${JSON.stringify(all.tiles)} faint ${JSON.stringify(all.faint)} units ${JSON.stringify(b.units.map((v) => [v.def, v.x, v.y]))}`;
       return {
         intent: it.kind,
-        tiles: tiles.map((t) => ({ ...t, fams: census[`${t.x},${t.y}`] ?? [] })),
+        debug,
+        // A threat under a hero is drawn stepped back (faint) beneath its ready mark, as every kind's is.
+        tiles: tiles.map((t) => ({
+          ...t,
+          fams: [...(census[`${t.x},${t.y}`] ?? []), ...(all.faint[`${t.x},${t.y}`] ?? [])],
+        })),
       };
     }, c.kind);
     expect(r, `a living ${c.kind} with an intent`).not.toBeNull();
@@ -95,7 +104,7 @@ for (const c of CASES) {
     for (const t of r!.tiles)
       expect(
         t.fams.some((f) => f.startsWith('threat')),
-        `${t.x},${t.y}: ${t.fams.join(' ')}`,
+        `${t.x},${t.y}: ${t.fams.join(' ')} / ${r!.debug}`,
       ).toBe(true);
     await shot(page, `enemies21/${c.kind}-threat-390x844`);
   });

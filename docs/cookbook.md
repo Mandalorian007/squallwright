@@ -28,7 +28,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | Difficulty numbers | easy: one table row | [Difficulty](#difficulty) |
 | A sound | easy to medium | [Sound](#sound) |
 | An achievement | hub only; **the owner deploys** | [Achievement](#achievement) |
-| An enemy | medium: 3 data + 3 code files | [Enemy](#enemy) |
+| An enemy | easy on an existing attack: 3 data + 2 code files; a new attack kind adds about 8 | [Enemy](#enemy) |
 | A region | medium: 2 JSON + registry + story + maps | [Region](#region) |
 | A weather card | large: about 25 files, many silent | [Weather](#weather) |
 | A fourth hero | large: registry + content + model, portrait, ability | [Hero](#hero) |
@@ -280,48 +280,80 @@ Never contact the real hub from a lane: dev and tests use the fake.
 <a id="enemy"></a>
 ## An enemy (a new Drowned)
 
-**Reusing an attack kind** (melee, lob, flood, pull, line, strikes):
+Traced by building two (enemies21, wave 21): the **Harpooner** (an existing kind, `line` with
+`drag`) and the **Raker** (a new kind, `sweep`). After that lane, an enemy on an existing attack
+kind is **4 files plus where it stands**. The intro card list, the e2e intro list, the dev
+units board and the model tests now read the new kind on their own.
+
+**Reusing an attack kind** (melee, sweep, lob, flood, pull, line, strikes):
 1. **[data] `src/content/data/units.json`.** Copy a Drowned entry.
    - Keys: `id, name, side: "drowned", hp, move, size, armor, braced, flier, boss, drinksLightning, freezable, attack, abilities: [], nextPhase: null`.
    - Attack fields:
      - melee: `damage`
+     - sweep: `damage` (size 1 only)
      - lob: `damage, minRange, maxRange`
      - flood: `size, reach, frost?`
      - pull: none
-     - line: `length, damage, dig, drag?, both?`
+     - line: `length, damage, dig, drag?, both?` (`drag` on a non-boss is a hook: the words say
+       "Hook", not "Chain")
      - strikes: `count, damage`
+   - Edit the JSON as text. A script that re-dumps it rewrites the whole file, and Biome keeps
+     the expanded objects.
    - Catches: V.
-2. **[data] `text.json` `units.<id>`.** `{ fullName, title, lore, tip }` (lore and tip ≤ 140
-   chars). Catches: V.
-3. **[data] Make it spawn.** Add `{ def, weight }` to a region's `enemyPool` in `regions.json`
-   (and to `hardy` for 4 HP in regions 2–3), or to a map's `units` or `enemyPool`. Catches: V for a
-   bad id; **none** if you forget. The unit never appears.
-4. **[code] Model: `src/render/units/drowned.ts`.** Add `buildX()` and `animateX()` (Tidecaller is
-   the pattern). Then in `src/render/units/kinds.ts`:
-   - add it to the `UnitKind` union and `UNIT_KINDS`;
+2. **[data] `text.json`.**
+   - `units.<id>`: `{ fullName, title, lore, tip }` (lore and tip ≤ 140 chars).
+   - `intro.unit.<id>`: `{ name, line }` (line ≤ 90 chars). This is the first-sight card. Every
+     Drowned with intro words gets a card (`src/ui/intro-card.ts` reads `units.json`), and the e2e
+     `INTRO_KINDS` reads the same keys.
+   - Write numbers as holes, not digits: `{<id>.attack}` is the damage, and every other numeric
+     attack field has its own name, e.g. `{harpooner.length}`, `{harpooner.drag}`
+     (`src/content/template.ts` `ruleVars`).
+   - Catches: V; `pnpm check:copy`.
+3. **[data] Where it stands.** It needs all three, or nobody meets it:
+   - a region's `enemyPool` in `regions.json` (waves);
+   - a map's opening `units` (swap a beetle);
+   - `reedwater/sandbox.json` `units` and `enemyPool` (the dev board with every regular Drowned).
+     The sandbox is held to 9 Drowned plus spawns (`content/index.test.ts`, D-014); trim its
+     `spawnSchedule` if needed.
+   - Regions 2–3 make beetles `hardy` (4 HP). A new kind that stands in for a beetle there
+     should be hardy too, or the region gets easier (enemies21 kit-stats). `hardy.test.ts` lists
+     them.
+   - Catches: V for a bad id; **none** if you forget.
+4. **[code] Model: `src/render/units/drowned.ts`.** Add `buildX()` and `animateX()` (the
+   Harpooner and Raker are the newest patterns). Then in `src/render/units/kinds.ts`:
+   - add the id to `UNIT_KINDS` (`UnitKind` is derived from it);
    - set `UNIT_SCALE` (small Drowned are 1.14–1.45);
    - add a `buildKinds()` entry (TS).
-   - Add the kind to `src/scenes/dev/units.ts` `SPOTS` (TS) and the `DROWNED` list in
-     `kinds.test.ts` (none).
-   - Without a model the unit draws as a grey stand-in (none). ⟳ registry.
-5. Optional:
-   - first-sight card: text.json `intro` (read by `src/ui/intro-card.ts` `COPY`), **and** `tests/e2e/fixtures.ts`
-     `INTRO_KINDS` (T);
-   - death voice pitch: `src/audio/cues.ts` `VOICE_RATE`.
-6. Docs: `docs/rules.md` R-11.1 (PM) and the Drowned table in `design.md`.
+   - `kinds.test.ts` then holds it to a small Drowned's size (T): lower than wide, |x|,|z| ≤ 0.55,
+     minY ≥ −0.04, and shorter than every boss (keep maxY × scale under about 0.86).
+   - The dev units board (`?scene=units`) places it in row 6 by itself (optional `SPOTS`).
+5. Optional: death voice pitch in `src/audio/cues.ts` `VOICE_RATE`. The attack sound comes from
+   its kind (`ATTACK_SOUND`).
+6. Tests and docs:
+   - a rules test on the real content (`src/rules/enemies21.test.ts` is the pattern);
+   - an e2e that meets it (`tests/e2e/enemies21.spec.ts`: card, then threat marks via
+     `__swMarks.census`);
+   - `node scripts/kit-stats.ts --houses --bot=strong,casual` before and after;
+   - `docs/rules.md` R-11.1 (PM) and the Drowned table in `design.md`.
 
 **A new attack kind** adds these steps, **in this order** (the union turns on the TS checks):
 1. `src/rules/types.ts`: `Intent` and `AttackDef` unions (PM-owned contract: propose it).
-2. `src/content/validate.ts`: `ATTACK_KEYS` (and `ATTACK_OPTIONAL`), plus a case in `checkUnit`.
+2. `src/content/validate.ts`: `ATTACK_KEYS` (typed by `AttackDef['kind']`, so TS), plus
+   `ATTACK_OPTIONAL` and a case in `checkUnit` (none: a missing case passes any numbers).
 3. `src/rules/drowned.ts`: `intentTiles`, `optionsAt`, `attackUnit` (TS). Review `optionValue`
-   (generic scoring, none).
-4. `src/render/intents.ts` `INTENTS` (TS); `src/ui/words.ts` `intentWords` (TS; words in text.json `words.intent`);
-   `src/audio/cues.ts` `ATTACK_SOUND` (TS).
-5. Feel, all none: `src/fx/contact.ts` `attackLead`, the `src/render/playback.ts` lunge,
-   `src/fx/index.ts` `attack()`.
-6. A situation fixture in `src/rules/situations/`. `preview-truth.test.ts` only samples it once a
-   real map or pool spawns the unit.
+   (generic scoring, none: a house +10, a hero +6, another Drowned −10 per tile).
+4. `src/render/intents.ts` `INTENTS` (TS; drop tiles off the board with `board.kind(x, y)`);
+   `src/ui/words.ts` `intentWords` (TS; words in text.json `words.intent`. `attackOutcome` +
+   `hitParts` name what it will hit); `src/audio/cues.ts` `ATTACK_SOUND` (TS) and the melee
+   sound delay next to it (none).
+5. Feel, all none: `src/fx/contact.ts` `attackLead` and the `src/render/playback.ts` `windUp`
+   lunge (a blow that lunges needs both, or the hit lands before the lunge).
+6. Rules tests (tiles, edges, houses, frozen, the AI's aim). A situation fixture in
+   `src/rules/situations/` is optional. `preview-truth.test.ts` only samples it once a real map
+   or pool spawns the unit.
 7. `docs/rules.md` R-11.2 and R-11.4 (PM).
+8. Dev scenes, the fake rules and the test content list kinds by hand. They don't need the new
+   kind; TS says so if one does.
 
 **A new boss** also needs:
 - `boss: true` plus a `dive`/`exploit` in units.json;
