@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "schemes": {
+    "dusk": { "tint": [0.8, 0.9, 1.12] },
+    "gilded": { "tint": [1.12, 0.96, 0.74] }
+  },
+  "unlocks": [
+    { "id": "hoarfrost", "stars": 6, "upgrade": "hoarfrost" },
+    { "id": "dusk", "stars": 15, "scheme": "dusk" },
+    { "id": "gale", "stars": 24, "upgrade": "gale" },
+    { "id": "insulate", "stars": 33, "upgrade": "insulate" },
+    { "id": "gilded", "stars": 45, "scheme": "gilded" }
+  ]
+}

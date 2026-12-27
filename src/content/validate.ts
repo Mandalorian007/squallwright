@@ -295,9 +295,11 @@ export function validateContent(source: RawContent): ContentPack {
     if (!c.oneOf(id, p, UPGRADE_IDS)) continue;
     const u = c.obj(v, p);
     if (!u) continue;
-    c.keys(u, p, ['id', 'wright', 'name', 'text', 'effect']);
+    c.keys(u, p, ['id', 'wright', 'name', 'text', 'effect'], ['extra']);
     if (u.id !== id) c.fail(`${p}.id`, `must match its key "${id}"`);
-    if (c.oneOf(u.wright, `${p}.wright`, WRIGHT_IDS))
+    // unlocks21: an extra upgrade (unlocked by stars, unlocks.json) is past the two per hero.
+    if (u.extra !== undefined && u.extra !== true) c.fail(`${p}.extra`, 'must be true or absent');
+    if (c.oneOf(u.wright, `${p}.wright`, WRIGHT_IDS) && u.extra !== true)
       perWright[u.wright] = (perWright[u.wright] ?? 0) + 1;
     c.label(u.name, `${p}.name`);
     c.copy(u.text, `${p}.text`);

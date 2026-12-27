@@ -73,7 +73,7 @@ import {
 } from '../game/tutorial';
 import type { FxLayer, Pick, RenderLayer, UiIntent } from '../game/view';
 import { celebrate, rainOut, ribbon } from '../render/floaters';
-import { GROUNDED_REACH } from '../rules/abilities';
+import { reachBonus } from '../rules/abilities';
 import { battleStars, easyStart } from '../rules/goals';
 import { createRng } from '../rules/rng';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
@@ -447,8 +447,7 @@ export function createBattleScene(
   const rangeOf = (a: AbilityId) => {
     const d = content.abilities[a];
     if (!d) return null;
-    const reach =
-      a === 'bolt' && state().battle?.upgrades.includes('grounded') ? GROUNDED_REACH : 0;
+    const reach = reachBonus(a, state().battle?.upgrades ?? []);
     return { min: d.minRange, max: d.maxRange + reach };
   };
 

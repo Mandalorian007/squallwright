@@ -1585,5 +1585,21 @@
     "noTargetThere": "{name} has no target from there. {need}.",
     "noTargetHere": "{name} has no target from here. {need}.",
     "noTargetMove": "{name} has no target from here. {need}. Move first."
+  },
+  "unlocks": {
+    "heading": "Unlocks",
+    "note": "Stars from every battle add up. Each unlock is yours for good.",
+    "progress": "{got}/{need} ★",
+    "earned": "Unlocked",
+    "upgradeLine": "An upgrade for {hero}, in new runs",
+    "schemeLine": "Hero colours, picked below",
+    "newUpgrade": "New: {name}, an upgrade for {hero}",
+    "newScheme": "New: {name} hero colours",
+    "colours": "Hero colours",
+    "usual": "Usual",
+    "schemes": {
+      "dusk": "Dusk",
+      "gilded": "Gilded"
+    }
   }
 }

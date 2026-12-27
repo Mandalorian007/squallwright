@@ -5,7 +5,7 @@
 
 import { loadContent } from '../../content';
 import { t } from '../../content/copy';
-import { GROUNDED_REACH, HEADWIND_IMPACT } from '../../rules/abilities';
+import { HEADWIND_IMPACT, HOARFROST_BITE, reachBonus } from '../../rules/abilities';
 import type { AbilityId } from '../../rules/types';
 import { ABILITY_SHORT } from '../words';
 import type { LineChip, Ups } from './types';
@@ -25,23 +25,25 @@ function firstInLine(a: AbilityId): string | null {
 
 /**
  * An ability's reach as the rules play it now, upgrades included (refine3 #8, critic2: Bolt
- * still said "range 1–4" with Long reach lighting 6 tiles). The same sum as `boltTargets`.
+ * still said "range 1–4" with Long reach lighting 6 tiles). The same sum as the rules' targets
+ * (`reachBonus`: Long reach on Bolt, Gale on Gust).
  */
 export function liveRange(a: AbilityId, b: Ups | null): { min: number; max: number } | null {
   const d = ABILITY_DEFS[a];
   if (!d) return null;
-  const reach = a === 'bolt' && b?.upgrades.includes('grounded') ? GROUNDED_REACH : 0;
-  return { min: d.minRange, max: d.maxRange + reach };
+  return { min: d.minRange, max: d.maxRange + reachBonus(a, b?.upgrades ?? []) };
 }
 
 /**
  * The hit an ability deals as the rules play it now (kit17: the lance hits 2 and freezes, no
- * shatter); Headwind makes Gust's slam 4. The number on the button and in the stat line.
+ * shatter); Headwind makes Gust's slam 4, Hoarfrost the lance 3. The number on the button and
+ * in the stat line.
  */
 export function liveHit(a: AbilityId, b: Ups | null): number {
   const d = ABILITY_DEFS[a];
   if (!d) return 0;
   if (d.style === 'hurl' && b?.upgrades.includes('headwind')) return d.damage + HEADWIND_IMPACT;
+  if (d.style === 'lance' && b?.upgrades.includes('hoarfrost')) return d.damage + HOARFROST_BITE;
   return d.damage;
 }
 

@@ -74,6 +74,7 @@ import { motionScale, onReducedMotion } from '../../game/a11y/motion';
 import { AFFINE_FLOATS, affine, jointLocal, mul, trsFrom } from './affine';
 import { GLOWS } from './build';
 import { lin4, UNIT_HEX } from './colors';
+import { heroTint, noteHeroTinted } from './scheme';
 import {
   buildKinds,
   isBigKind,
@@ -1025,6 +1026,13 @@ export function createUnitModels(renderer: Renderer, opts: UnitModelsOptions = {
             tint[0] *= 1 - 0.6 * d;
             tint[1] *= 1 - 0.55 * d;
             tint[2] *= 1 - 0.4 * d;
+          }          // unlocks21: the chosen hero colour scheme (render/units/scheme.ts).
+          const ht = WRIGHT_KINDS.has(r.kind) ? heroTint() : null;
+          if (ht) {
+            tint[0] *= ht[0];
+            tint[1] *= ht[1];
+            tint[2] *= ht[2];
+            noteHeroTinted();
           }
         }
         // A ghosted unit goes to its groups' blended batches (never in the silhouette view).

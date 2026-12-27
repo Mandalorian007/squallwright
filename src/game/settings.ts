@@ -150,7 +150,8 @@ export function haptic(ms: number, store?: SettingsSave): void {
 /**
  * The slots "Reset progress" empties (with their `:meta` and `:backup` sidecars). levels21:
  * `battles` is the best-stars record (`game/battles.ts` `BATTLES_SLOT`). records21: `records` is
- * the lifetime record (`game/records.ts` `RECORDS_SLOT`).
+ * the lifetime record (`game/records.ts` `RECORDS_SLOT`). unlocks21: `unlocks` is the colour
+ * scheme choice and the revealed set (`game/unlocks.ts` `UNLOCKS_SLOT`).
  */
 export const PROGRESS_SLOTS = [
   'run',
@@ -161,6 +162,7 @@ export const PROGRESS_SLOTS = [
   'retry',
   'battles',
   'records',
+  'unlocks',
 ] as const;
 
 /** The storage keys that hold progress, from what is in `storage` now. */

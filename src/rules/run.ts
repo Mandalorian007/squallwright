@@ -39,6 +39,7 @@ export function newRun(
     mode: 'standard' | 'daily';
     date: string | null;
     difficulty?: RunState['difficulty'];
+    extras?: readonly UpgradeId[];
   },
 ): GameState {
   const maps: Record<RegionId, MapId[]> = {};
@@ -62,6 +63,12 @@ export function newRun(
   // difficulty20: Squall is the absent default, so a Squall run's save is what it always was.
   if (opts.mode === 'standard' && isDifficulty(opts.difficulty) && opts.difficulty !== 'squall')
     run.difficulty = opts.difficulty;
+  // unlocks21: unlocked extra upgrades join a standard run's pool; absent when there are none,
+  // so such a run (and every daily) offers exactly what it did before.
+  if (opts.mode === 'standard' && opts.extras) {
+    const extras = opts.extras.filter((u) => c.upgrades[u]?.extra === true);
+    if (extras.length > 0) run.extras = [...new Set(extras)].sort();
+  }
   return { version: 1, run, battle: null };
 }
 
@@ -73,11 +80,20 @@ export function openRegions(c: Content, run: RunState): RegionId[] {
   return all.filter((r) => r.order === 'last' && !run.regionsDone.includes(r.id)).map((r) => r.id);
 }
 
-/** Upgrades not yet owned, in id order. */
-export function openUpgrades(c: Content, run: RunState): UpgradeId[] {
+/**
+ * unlocks21: the run's upgrade pool, in id order: every upgrade but the extras, plus the extras
+ * this run unlocked (`run.extras`). With none unlocked it is the six it always was, so seeded
+ * offers stay as they were.
+ */
+export function upgradePool(c: Content, run: RunState): UpgradeId[] {
   return (Object.keys(c.upgrades) as UpgradeId[])
-    .filter((u) => !run.upgrades.includes(u))
+    .filter((u) => !c.upgrades[u]?.extra || (run.extras?.includes(u) ?? false))
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** Upgrades in the pool not yet owned, in id order. */
+export function openUpgrades(c: Content, run: RunState): UpgradeId[] {
+  return upgradePool(c, run).filter((u) => !run.upgrades.includes(u));
 }
 
 /** Upgrades the core screen offers at once (refine3 #9): three cards, plus +2 hearts. */
@@ -90,7 +106,7 @@ export const UPGRADE_OFFER = 3;
  * same run always gets the same offer. Taking one (with a second core) moves the next in line up.
  */
 export function offeredUpgrades(c: Content, run: RunState): UpgradeId[] {
-  const all = (Object.keys(c.upgrades) as UpgradeId[]).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const all = upgradePool(c, run);
   const order = shuffle(createRng(`${run.seed}/offer/${run.regionsDone.length}`), all).filter(
     (u) => !run.upgrades.includes(u),
   );
