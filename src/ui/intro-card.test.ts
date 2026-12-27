@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 
-import { readFileSync } from 'node:fs';
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it } from 'vitest';
+import { loadContent } from '../content';
+import TEXT from '../content/data/text.json';
 import type { GameState } from '../rules/types';
 import {
   createIntros,
@@ -53,11 +54,17 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(introCopy('wren')).toBeNull();
   });
 
-  it('keeps the e2e list of kinds in step', () => {
-    const src = readFileSync(`${process.cwd()}/tests/e2e/fixtures.ts`, 'utf8');
-    const list = /export const INTRO_KINDS = \[([^\]]*)\]/.exec(src)?.[1] ?? '';
-    const e2e = [...list.matchAll(/'([a-z:]+)'/g)].map((m) => m[1]);
-    expect(e2e.sort()).toEqual([...INTRO_KINDS].sort());
+  it('has a card for every Drowned with intro words, as the e2e list reads them', () => {
+    // tests/e2e/fixtures.ts INTRO_KINDS is text.json `intro.unit` and `intro.weather`.
+    const units = loadContent().units;
+    for (const id of Object.keys(TEXT.intro.unit)) {
+      expect(units[id]?.side, id).toBe('drowned');
+      expect(INTRO_KINDS).toContain(id);
+    }
+    for (const w of Object.keys(TEXT.intro.weather)) expect(INTRO_KINDS).toContain(`weather:${w}`);
+    expect(INTRO_KINDS.length).toBe(
+      Object.keys(TEXT.intro.unit).length + Object.keys(TEXT.intro.weather).length,
+    );
   });
 
   it('lists the unseen kinds on the board once each, bosses first', () => {

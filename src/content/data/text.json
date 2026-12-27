@@ -48,6 +48,18 @@
       "lore": "Sings water up out of dry ground.",
       "tip": "Its floods hit houses, but the new water helps Wren's Bolt."
     },
+    "harpooner": {
+      "fullName": "Harpooner",
+      "title": "Drowned",
+      "lore": "A drowned whaler. It still throws its line at anything warm.",
+      "tip": "Its hook flies {harpooner.length} tiles and hauls the first thing it catches {harpooner.drag} closer. Push it and the line moves too."
+    },
+    "raker": {
+      "fullName": "Raker",
+      "title": "Drowned",
+      "lore": "A drowned reaper, still swinging at the reeds.",
+      "tip": "It rakes the tile it faces and both beside it, {raker.attack} each. Don't stand in a row in front of it."
+    },
     "maelstrom": {
       "fullName": "The Maelstrom",
       "title": "The Engine's eye",
@@ -559,6 +571,8 @@
       "frozen": "Frozen: it skips its attack.",
       "none": "No attack this turn.",
       "melee": "Hits the tile it points at for {damage}: {what}.",
+      "sweep": "Rakes the 3 tiles in a row it faces for {damage} each. Nothing there now.",
+      "sweepHit": "Rakes the 3 tiles in a row it faces for {damage} each: {hit}.",
       "lob": "Spits at a tile for {damage}: {what}. Pushing it won’t move its aim.",
       "floodHouses": "Floods a 2×2 patch: {n, plural, one {# house} other {# houses}} hit.",
       "flood": "Floods a 2×2 patch into water.",
@@ -582,11 +596,11 @@
     },
     "chain": {
       "lead": "Chain {dir}",
+      "hookLead": "Hook {dir}",
       "house": "{lead}: catches a house. 1 house hit.",
       "nothing": "{lead}: catches nothing.",
       "holds": "{lead}: catches {name}, who holds fast.",
       "drags": "{lead}: drags {name} {n, plural, one {# tile} other {# tiles}}",
-      "intoAnchor": "into the Anchor",
       "intoUnit": "into {name}",
       "intoTile": "into the {tile}",
       "dragsInto": "{what} {into}",
@@ -1202,6 +1216,14 @@
       "tidecaller": {
         "name": "Tidecaller",
         "line": "It floods tiles. The new water helps Wren's Bolt."
+      },
+      "harpooner": {
+        "name": "Harpooner",
+        "line": "Its hook flies {harpooner.length} tiles and drags the first thing it catches {harpooner.drag} closer."
+      },
+      "raker": {
+        "name": "Raker",
+        "line": "It rakes 3 tiles in a row in front of it, {raker.attack} each. Spread out."
       },
       "dredger": {
         "name": "The Dredger",

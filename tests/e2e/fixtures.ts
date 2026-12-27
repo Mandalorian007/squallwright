@@ -11,6 +11,8 @@
  * the real hub from e2e (the hub is on since D-029; stormwatch.spec.ts checks the shipped build).
  * Specs import `test` and `expect` from this file.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test as base, type Page, type Route } from '@playwright/test';
 import { STORMWATCH_HUB_URL } from '../../src/stormwatch/config';
 
@@ -47,25 +49,18 @@ export const STORY_SCENES = [
   'next-storm',
 ];
 
-/** Every kind with an intro card, weather included (src/ui/intro-card.ts INTRO_KINDS; intro-card.test.ts keeps
- *  the two lists equal). */
-export const INTRO_KINDS = [
-  'beetle',
-  'spitter',
-  'shellback',
-  'siphon',
-  'tidecaller',
-  'dredger',
-  'anchor',
-  'singer',
-  'maelstrom',
-  'engine',
-  'weather:rain',
-  'weather:gust',
-  'weather:frost',
-  'weather:squall',
-  'weather:fog',
-  'weather:calm',
+/** text.json, read rather than imported: Playwright's loader wants an import attribute on JSON. */
+const TEXT = JSON.parse(
+  readFileSync(join(process.cwd(), 'src', 'content', 'data', 'text.json'), 'utf8'),
+) as { intro: { unit: Record<string, unknown>; weather: Record<string, unknown> } };
+
+/**
+ * Every kind with an intro card, weather included: read from text.json `intro`, as
+ * src/ui/intro-card.ts reads it (intro-card.test.ts checks every `intro.unit` key is a Drowned).
+ */
+export const INTRO_KINDS: readonly string[] = [
+  ...Object.keys(TEXT.intro.unit),
+  ...Object.keys(TEXT.intro.weather).map((w) => `weather:${w}`),
 ];
 
 /** Schemes that never leave the page. */
@@ -122,7 +117,7 @@ export const test = base.extend<{
   intros: [
     async ({ context, introsSeen }, use) => {
       if (introsSeen) {
-        await context.addInitScript((kinds: string[]) => {
+        await context.addInitScript((kinds: readonly string[]) => {
           try {
             const env = { v: 1, t: 0, d: { version: 1, seen: kinds } };
             localStorage.setItem('thunderclap:squallwright:intros', JSON.stringify(env));

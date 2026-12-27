@@ -160,6 +160,24 @@ export const INTENTS: Table = {
       return true;
     },
   },
+  sweep: {
+    // The Raker: the front tile and its two neighbours across the swing (on the board only).
+    tiles(u, it, hit, board) {
+      for (const k of [0, -1, 1]) {
+        const x = u.x + it.dx + k * Math.abs(it.dy);
+        const y = u.y + it.dy + k * Math.abs(it.dx);
+        if (board.kind(x, y) !== null) hit(x, y, 0);
+      }
+    },
+    pointer(u, it, out) {
+      out.kind = 'arrow';
+      out.ax = u.x;
+      out.ay = u.y;
+      out.bx = u.x + it.dx;
+      out.by = u.y + it.dy;
+      return true;
+    },
+  },
   lob: {
     tiles: (_u, it, hit) => hit(it.x, it.y, 0),
     pointer(u, it, out) {

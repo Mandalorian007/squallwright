@@ -13,18 +13,8 @@ import { type AnimIn, POSE_FLOATS, release, windup } from './pose';
 
 const kinds = buildKinds();
 const WRIGHTS = ['wren', 'osric', 'hesper'] as const;
-const DROWNED = [
-  'beetle',
-  'spitter',
-  'shellback',
-  'siphon',
-  'tidecaller',
-  'maelstrom',
-  'engine',
-  'dredger',
-  'anchor',
-  'singer',
-] as const;
+/** Every Drowned model, bosses included: every kind that is not a wright (enemies21: derived). */
+const DROWNED = MODEL_KINDS.filter((k) => !(WRIGHTS as readonly string[]).includes(k));
 /** The rank and file: every Drowned that is not a boss. */
 const MINIONS = DROWNED.filter((d) => !BOSS_KINDS.includes(d));
 const height = (k: (typeof MODEL_KINDS)[number]) => kinds[k].extent.maxY;

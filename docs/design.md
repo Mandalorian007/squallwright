@@ -80,6 +80,8 @@ Stats in `src/content/data/units.json`; cards in `text.json` `units`.
 | Spitter | 3 | lobs 2–4 tiles over walls; its aim stays put | kill it |
 | Shellback | 3, armor 2 | heavy bite (2) | freeze, then hit: a shatter ignores armor |
 | Tidecaller | 2 | floods a patch of ground | floods carry your Bolt |
+| Harpooner | 3 (4 "hardy" on the cliffs) | hooks the first thing 3 tiles out and drags it 1 closer | push it off the line |
+| Raker | 3 (4 "hardy" in the fens) | rakes the 3 tiles in a row it faces | don't stand side by side in front of it |
 | Dredger (Reedwater boss) | 16 | digs a line | any Bolt that reaches it jams it |
 | Anchor (Gale Cliffs boss) | 22 | throws its chain both ways, drags | Rime freezes its chain |
 | Choir (Rime Fens boss) | 3 singers × 7 | frost floods around them | shared pool |

@@ -29,15 +29,16 @@ function drownedSeen(mapId: string, turns: number) {
 
 describe('hardy Drowned (depth18)', () => {
   it('the cliffs and the fens list beetles as hardy; the Reedwater and the Bay do not', () => {
-    expect(content.regions['gale-cliffs']!.hardy).toEqual(['beetle']);
-    expect(content.regions['rime-fens']!.hardy).toEqual(['beetle']);
+    // enemies21: each region's new Drowned is hardy there too, so it stands in for a beetle.
+    expect(content.regions['gale-cliffs']!.hardy).toEqual(['beetle', 'harpooner']);
+    expect(content.regions['rime-fens']!.hardy).toEqual(['beetle', 'raker']);
     expect(content.regions.reedwater!.hardy).toBeUndefined();
     expect(content.regions['drowned-bay']!.hardy).toBeUndefined();
   });
 
-  it('a beetle on the cliffs has 4 HP, from the start and in every wave', () => {
+  it('a beetle (and a Harpooner) on the cliffs has 4 HP, from the start and in every wave', () => {
     const seen = drownedSeen('sea-wall', 4);
-    const beetles = seen.filter((u) => u.def === 'beetle');
+    const beetles = seen.filter((u) => u.def === 'beetle' || u.def === 'harpooner');
     expect(beetles.length).toBeGreaterThanOrEqual(3);
     for (const b of beetles) expect(b.maxHp).toBe(4);
   });

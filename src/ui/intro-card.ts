@@ -18,7 +18,8 @@
  * does not close it: a tap meant for the board is never taken as "Got it".
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
-import { t, tx } from '../content/copy';
+import { loadContent } from '../content';
+import { hasCopy, t, tx } from '../content/copy';
 import type { GameState } from '../rules/types';
 
 export interface IntroCopy {
@@ -52,17 +53,12 @@ const KINDS: Readonly<Record<string, { key: string; boss: boolean; weather?: boo
       { key: `intro.weather.${w}`, boss: false, weather: true },
     ]),
   ),
+  // enemies21: every Drowned with words under text.json `intro.unit.<id>` has a card, so a new
+  // Drowned needs no edit here.
   ...Object.fromEntries(
-    ['beetle', 'spitter', 'shellback', 'siphon', 'tidecaller'].map((u) => [
-      u,
-      { key: `intro.unit.${u}`, boss: false },
-    ]),
-  ),
-  ...Object.fromEntries(
-    ['dredger', 'anchor', 'singer', 'maelstrom', 'engine'].map((u) => [
-      u,
-      { key: `intro.unit.${u}`, boss: true },
-    ]),
+    Object.values(loadContent().units)
+      .filter((u) => u.side === 'drowned' && hasCopy(`intro.unit.${u.id}.name`))
+      .map((u) => [u.id, { key: `intro.unit.${u.id}`, boss: u.boss }]),
   ),
 };
 
