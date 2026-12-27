@@ -5,6 +5,7 @@
 
 import { h } from '@thunderclap-engine/engine/ui';
 import { t } from '../../content/copy';
+import { bonusLive } from '../../rules/bonus';
 import { isDoomLine } from '../hint';
 import { landscapeForecastFits, landscapeRects } from '../layout';
 import type { Readout } from '../readout';
@@ -100,15 +101,24 @@ export function mountReadout(hud: HudCore): void {
     }
     flag(hud.readout, 'more', isHelp && hud.helpMore && !hud.ctlNote);
     const b = hud.battle();
+    // fix25a (panel23c #3): once the goal is met or missed the line stops naming it.
     const intro =
-      isHelp && !hud.ctlNote && !hud.bonusOff && b?.calm && b.bonus && b.phase === 'player'
+      isHelp &&
+      !hud.ctlNote &&
+      !hud.bonusOff &&
+      b?.calm &&
+      b.phase === 'player' &&
+      bonusLive(b) &&
+      b.bonus
         ? t('battle.bonus.intro', { goal: bonusLine(b.bonus) })
         : '';
     // Only when the whole line still fits its two (landscape: three) lines: after a long help
     // line it would be clamped away unseen and spill the band. The HUD chip names it anyway.
     const base = lead.length + parts.reduce((n, p) => n + p.text.length + 3, 0);
-    const bonus = intro && base + intro.length + 1 <= 100 ? intro : '';
-    const key = `${lead}|${isHelp}|${bonus}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
+    // fix25a (panel23c #6): phone landscape's 44 px card held the intro as a third line and cut
+    // the first; the pill beside the turn box names the goal there instead.
+    const bonus = intro && !hud.landscape() && base + intro.length + 1 <= 100 ? intro : '';
+    const key = `${lead}|${isHelp}|${!!b?.calm}|${bonus}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
     if (key === readKey) return;
     readKey = key;
     text(readLead, lead);
@@ -132,6 +142,11 @@ export function mountReadout(hud: HudCore): void {
       (isHelp && hud.helpMore && !hud.ctlNote ? 8 : 0);
     attr(hud.readout, 'data-long', chars > 100 ? '2' : chars > 84 ? '1' : null);
     flag(hud.readout, 'help', isHelp);
+    // fix25a (panel23c #6): the calm opening turn's line is marked, and the whole line is the
+    // readout's name (landscape keeps it to its help line alone: the pill names the goal there).
+    flag(hud.readout, 'calm', isHelp && !!b?.calm);
+    const whole = [lead, parts.map((p) => p.text).join(' · '), bonus].filter(Boolean).join(' ');
+    attr(hud.readout, 'aria-label', whole || null);
     attr(hud.readout, 'role', isHelp ? 'button' : null);
     attr(hud.readout, 'tabindex', isHelp ? '0' : null);
   }

@@ -106,7 +106,10 @@ export interface HudLayer extends UiLayer {
    * carries a small "Next" chip that says so.
    */
   setHelp(text: string | null, more?: boolean): void;
-  /** depth24: hide the bonus goal (chip and calm-turn line), for the battle the tutorial teaches. */
+  /**
+   * depth24: hold back the calm-turn "Bonus ★: …" line in the battle the tutorial teaches
+   * (fix25a: its chip stays, as its result scores the bonus).
+   */
   setBonusOff?(off: boolean): void;
   /**
    * What the selected wright can do and what waits for a confirm (input2). null: unknown, and

@@ -12,6 +12,7 @@
  *    cap). `undoStep` and `restartTurn` look for those action types first and fall back to
  *    today's `undoMove` and `rewind`, so the buttons swap over by themselves when core lands.
  */
+import { bonusRank, bonusShift } from '../../rules/bonus';
 import { createRng } from '../../rules/rng';
 import type { Action, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
 import * as bot from './bot';
@@ -405,6 +406,11 @@ interface Line {
   coming: Coming;
   /** after + the weighted cost (less what is spared): lower is better. */
   load: number;
+  /**
+   * fix25a (panel23c #4): what the steps do to the bonus goal (`bonusRank`): only a tie-break
+   * among lines of equal net cost, so the Hint never trades a house or a hero for it.
+   */
+  bonus: number;
 }
 
 /** The boss rule a line plays (refine4 #4), and how many it touches. */
@@ -527,6 +533,7 @@ function judge(
     ruleCount: count,
     coming,
     load,
+    bonus: bonusRank(bonusShift(state.battle, last.state.battle)),
   };
 }
 
@@ -549,6 +556,7 @@ function better(a: Line, b: Line | null): boolean {
   const na = net(a);
   const nb = net(b);
   if (Math.abs(na - nb) > 1e-9) return na < nb;
+  if (a.bonus !== b.bonus) return a.bonus > b.bonus;
   if (a.steps.length !== b.steps.length) return a.steps.length < b.steps.length;
   if (a.load !== b.load) return a.load < b.load;
   if (a.kills !== b.kills) return a.kills > b.kills;

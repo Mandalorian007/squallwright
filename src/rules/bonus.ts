@@ -4,6 +4,8 @@
 //  - `killsOf(events)`: each Drowned death in an action's events, with how it died;
 //  - `noteBonus(s, events, strike)`: fold one action's events into `s.bonus` (applyBattleAction
 //    calls it after every ability and endTurn);
+//  - `bonusLive(b)`, `bonusShift(before, after)` (fix25a): whether the goal is still to play for,
+//    and what one action does to it (the preview's tag, the Hint's tie-break);
 //  - `peakOf(events, mine)`: whether the action earned the set-piece (a double, a chain, a crush
 //    or a weather kill).
 
@@ -140,6 +142,60 @@ export function noteBonus(s: BattleState, events: readonly GameEvent[], strike: 
       if (p.count >= bonusCount(p)) p.done = true;
     }
   }
+}
+
+type BonusBattle = Pick<BattleState, 'turn' | 'phase'> & Partial<Pick<BattleState, 'bonus'>>;
+
+/**
+ * fix25a (panel23c): the bonus goal is still to play for: set, not met, not missed (a quick goal
+ * past its turn is missed), and the battle not over. The prompt's "Bonus ★: …" and the preview
+ * tags read this; once it is false they say nothing more about the goal.
+ */
+export function bonusLive(b: BonusBattle | null | undefined): boolean {
+  const p = b?.bonus;
+  if (!b || !p || p.done || p.failed) return false;
+  if (b.phase === 'won' || b.phase === 'lost') return false;
+  return p.kind !== 'quick' || b.turn <= (p.turn ?? 0);
+}
+
+/** What one action does to a live bonus goal: meets it, adds one to its count, or loses it. */
+export type BonusShift = 'earns' | 'plus' | 'loses';
+
+/**
+ * fix25a (panel23c): read an action's effect on the bonus goal from the battle before it and the
+ * rules' own state after it (a preview's `state.battle`): nothing is re-derived from events.
+ *  - `earns`: the goal is met (a counting goal's last kill; a win in time for quick; a win with no
+ *    hero hurt for noHurt);
+ *  - `plus`: a counting goal gains a kill short of its count (never multiKill: it wants them in
+ *    one strike, so a lone kill is no progress);
+ *  - `loses`: noHurt's hero hurt, or quick's turn passing its limit;
+ *  - null: no goal, a goal already met or missed, or no change.
+ */
+export function bonusShift(
+  before: BonusBattle | null | undefined,
+  after: BonusBattle | null | undefined,
+): BonusShift | null {
+  if (!before || !after || !bonusLive(before)) return null;
+  const p0 = before.bonus!;
+  const p = after.bonus;
+  if (!p) return null;
+  if (p.failed) return 'loses';
+  if (p.kind === 'quick') {
+    if (after.turn > (p.turn ?? 0)) return 'loses';
+    return after.phase === 'won' ? 'earns' : null;
+  }
+  if (p.kind === 'noHurt') return after.phase === 'won' ? 'earns' : null;
+  if (p.done) return 'earns';
+  if (p.kind !== 'multiKill' && p.count > p0.count) return 'plus';
+  return null;
+}
+
+/**
+ * fix25a: a shift as a rank for the Hint's tie-break among equally good lines: earning the goal
+ * beats advancing it, which beats leaving it be, which beats losing it.
+ */
+export function bonusRank(shift: BonusShift | null): number {
+  return shift === 'earns' ? 2 : shift === 'plus' ? 1 : shift === 'loses' ? -1 : 0;
 }
 
 /** The set-piece an action earned (depth24 #2). */

@@ -4,6 +4,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { sting } from '../../audio/stings';
 import { loadContent } from '../../content';
 import { t } from '../../content/copy';
 import type { HudPart } from '../../game/view';
@@ -22,6 +23,8 @@ const AIM_KEY = {
 
 /** flow23 (panel23 #9): the battle's own name ("Reedbeds"), shown on its calm opening turn. */
 const MAPS = loadContent().maps;
+/** fix25a: how long the "Bonus ★ earned" stamp stays (its CSS pop and fade fit inside). */
+export const BONUS_STAMP_MS = 1600;
 
 import type { HudCore } from './core';
 import { attr, flag, show, text } from './dom';
@@ -89,16 +92,21 @@ export function mountRender(hud: HudCore): void {
   /**
    * depth24: the bonus chip. Pending, done (✓, gold) or failed (✕, muted); its words say the goal
    * short ("Edge drop 1/2"), its name says it in full with where it stands. Hidden with no bonus
-   * (an old save) and in the battle the tutorial teaches.
+   * (an old save). fix25a (panel23c): a labelled pill everywhere ("★ Edge drop 0/2"), shown in the
+   * tutorial's battle too (only its calm-turn line is held back there, `bonusOff`); the moment
+   * it is met it stamps "Bonus ★ earned" with the star sting; a miss is the quiet ✕ alone.
    */
   function renderBonus(b: BattleState): void {
-    const state = hud.bonusOff ? null : bonusChip(b);
+    const state = bonusChip(b);
     const chip = hud.turnBonus;
     show(chip, state !== null);
+    const was = hud.bonusWas;
+    hud.bonusWas = state;
     if (state === null || !b.bonus) {
       attr(chip, 'data-state', null);
       return;
     }
+    if (was === 'pending' && state === 'done') stampBonus();
     attr(chip, 'data-state', state);
     attr(chip, 'data-tone', state === 'done' ? 'good' : state === 'failed' ? 'bad' : null);
     // Desktop says the goal ("Edge drop 1/2"); portrait's narrow box keeps the ★, the count and
@@ -124,6 +132,19 @@ export function mountRender(hud: HudCore): void {
     });
     attr(chip, 'aria-label', label);
     attr(chip, 'title', label);
+  }
+
+  /** fix25a: the brief "Bonus ★ earned" stamp over the board, said once to a screen reader. */
+  function stampBonus(): void {
+    hud.floatHost.querySelector('.sw-bonus-stamp')?.remove();
+    const stamp = h(
+      'div',
+      { class: 'sw-bonus-stamp', role: 'status', 'data-testid': 'bonus-earned' },
+      t('battle.bonus.earned'),
+    );
+    hud.floatHost.append(stamp);
+    sting('sting.star', 0.05, 1.12);
+    setTimeout(() => stamp.remove(), BONUS_STAMP_MS);
   }
 
   /**

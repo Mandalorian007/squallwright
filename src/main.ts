@@ -414,6 +414,7 @@ async function main(root: HTMLElement): Promise<void> {
             document,
             best ?? { best: bestOf(loadBattles(battlesSave()), mapId), improved: false },
             levelsWords(),
+            s.battle,
           );
         }
         if (report) reportBattle(s, info);

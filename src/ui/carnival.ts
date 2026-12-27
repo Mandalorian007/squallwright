@@ -499,11 +499,14 @@ ${PP} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__stars { display
 ${PP} .sw-turn__aim { display: block; font-family: var(--sw-font-body); font-weight: 700; font-size: 12px;
   line-height: 1.1; color: var(--sc-soft); white-space: nowrap; text-transform: none; letter-spacing: 0; }
 ${PP} .sw-turn__aim[hidden] { display: none; }
-/* depth24: the bonus goal's chip (the third star). Desktop: its own line under the turn count.
-   Portrait: beside the stars on their row ("★★☆ Edge drop 1/2"). Phone landscape's 35 px box has
-   no room: the chip is left out there (the turn's title still names the goals). */
-.sw-turn__bonus { display: flex; width: fit-content; margin-top: 4px; font-size: 13px; gap: 3px;
-  padding: 2px 6px 2px 4px; text-transform: none; white-space: nowrap; letter-spacing: 0; }
+/* depth24: the bonus goal's chip (the third star). fix25a (panel23c #2): a labelled pill in every
+   layout ("★ Edge drop 0/2", "★ Win by T4"), 12 px+ (px sizes follow the text scale).
+   Desktop: its own line under the turn count. Portrait: the third line of the turn box, in place
+   of the aim (the turn's title still names the goals). Phone landscape: the 35 px box has no room,
+   so the pill hangs in the top-bar corner beside it. */
+.sw-turn__bonus { display: flex; align-items: center; width: fit-content; margin-top: 4px; font-size: 13px;
+  gap: 3px; padding: 2px 7px 2px 5px; border-radius: 999px; text-transform: none; white-space: nowrap;
+  letter-spacing: 0; font-family: var(--sw-font-body); font-weight: 800; line-height: 1.15; }
 .sw-turn__bonus[hidden] { display: none; }
 .sw-turn__bonusnum { display: none; }
 .sw-turn__bonus::before { content: '★'; color: var(--sc-gold); }
@@ -511,17 +514,34 @@ ${PP} .sw-turn__aim[hidden] { display: none; }
 .sw-turn__bonus[data-state="done"]::after { content: '✓'; }
 .sw-turn__bonus[data-state="failed"]::before { color: rgba(221, 210, 179, 0.45); }
 .sw-turn__bonus[data-state="failed"]::after { content: '✕'; }
-.sw-turn__bonus[data-state="failed"] { opacity: 0.85; text-decoration: line-through; text-decoration-thickness: 1px; }
-${PL} .sw-turn__bonus { display: none; }
-${PP} .sw-turn__text { display: grid; grid-template-columns: auto auto; justify-content: center;
-  justify-items: center; align-items: center; column-gap: 4px; }
-${PP} .sw-turn__stars { grid-area: 1 / 1; }
-${PP} .sw-turn__bonus { grid-area: 1 / 2; margin: 0; font-size: 11px; padding: 1px 4px; gap: 2px; border-radius: 6px; }
-${PP} .sw-turn__bonuslabel { display: none; }
-${PP} .sw-turn__bonusnum { display: inline; }
-${PP} .sw-turn__bonusnum:empty { display: none; }
+.sw-turn__bonus[data-state="failed"] { opacity: 0.85; }
+.sw-turn__bonus[data-state="failed"] .sw-turn__bonuslabel { text-decoration: line-through; text-decoration-thickness: 1px; }
+${PL} .sw-turn { position: relative; }
+${PL} .sw-turn__bonus { position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+  margin: 0; font-size: 12px; padding: 3px 8px 3px 6px; background: var(--sc-glass-solid, rgba(16, 28, 32, 0.92));
+  border: 2px solid rgba(6, 15, 18, 0.8); box-shadow: var(--sc-glass-shadow); color: var(--sc-text); }
+${PL} .sw-turn__bonus[data-state="done"] { background: var(--sc-heal); color: var(--sc-ink); }
+${PP} .sw-turn__text { display: grid; grid-template-columns: auto; justify-content: center;
+  justify-items: center; align-items: center; row-gap: 1px; }
+${PP} .sw-turn__bonus { grid-column: 1 / -1; margin: 0; font-size: 12px; padding: 0 4px 0 3px; gap: 1px;
+  max-width: 100%; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(221, 210, 179, 0.22); }
+${PP} .sw-turn__bonus[data-state="pending"] { background: rgba(6, 15, 18, 0.55); }
+${PP} .sw-turn__bonuslabel { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 ${PP} .sw-turn__head, ${PP} .sw-turn__aim { grid-column: 1 / -1; }
-${PP} .sw-turn__text:has(.sw-turn__bonus[hidden]) { grid-template-columns: auto; }
+${PP} .sw-turn__text:has(.sw-turn__bonus:not([hidden])) .sw-turn__aim { display: none; }
+/* fix25a: "Bonus ★ earned", a brief stamp over the board the moment the goal is met. */
+.sw-bonus-stamp { position: fixed; left: 50%; top: 34%; z-index: 31; pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-4deg); padding: 6px 16px; border-radius: 14px;
+  background: var(--sc-gold); color: var(--sc-ink); border: 3px solid var(--sc-line, #060f12);
+  box-shadow: 0 4px 0 rgba(2, 8, 10, 0.5); font-family: var(--sw-font-display); font-weight: 900;
+  font-size: 22px; white-space: nowrap; animation: sw-bonus-stamp 1.6s ease-out forwards; }
+@keyframes sw-bonus-stamp {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg) scale(1.6); }
+  12% { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -60%) rotate(-4deg) scale(1); } }
+${PL} .sw-bonus-stamp { top: 22%; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .sw-bonus-stamp { animation: none; } }
 ${PP} .sw-turn__btns { gap: 4px; }
 ${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }
 

@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
-import { killsOf, noteBonus, peakOf } from './bonus';
+import { bonusLive, bonusRank, bonusShift, killsOf, noteBonus, peakOf } from './bonus';
 import { battleGoals, battleStars, bonusChip, starsInReach } from './goals';
 import { createRules } from './index';
 import type { BattleState, BonusDef, Coord, GameEvent, GameState } from './types';
@@ -290,5 +290,61 @@ describe('the bonus through the real rules', () => {
       if (m.dev) continue;
       expect(m.bonus, m.id).toBeDefined();
     }
+  });
+});
+
+// fix25a (panel23c): what a previewed action does to the bonus, for the preview tag and the Hint.
+describe('bonusShift: earns, +1, loses or nothing', () => {
+  const p = (o: Partial<NonNullable<BattleState['bonus']>>, base: BonusDef) =>
+    ({ ...base, count: 0, ...o }) as NonNullable<BattleState['bonus']>;
+  it('a counting goal: +1 short of its count, earns on the last one', () => {
+    const def: BonusDef = { kind: 'fallKill', n: 2 };
+    const before = b(def);
+    expect(bonusShift(before, b(def, { bonus: p({ count: 1 }, def) }))).toBe('plus');
+    const one = b(def, { bonus: p({ count: 1 }, def) });
+    expect(bonusShift(one, b(def, { bonus: p({ count: 2, done: true }, def) }))).toBe('earns');
+    expect(bonusShift(before, b(def))).toBeNull();
+  });
+  it('multiKill never says +1 for a lone kill (it wants them in one strike)', () => {
+    const def: BonusDef = { kind: 'multiKill', n: 2 };
+    expect(bonusShift(b(def), b(def, { bonus: p({ count: 1 }, def) }))).toBeNull();
+    expect(bonusShift(b(def), b(def, { bonus: p({ count: 2, done: true }, def) }))).toBe('earns');
+  });
+  it('noHurt: a hero hurt loses it; the win with no hero hurt earns it', () => {
+    const def: BonusDef = { kind: 'noHurt' };
+    expect(bonusShift(b(def), b(def, { bonus: p({ failed: true }, def) }))).toBe('loses');
+    expect(bonusShift(b(def), b(def, { phase: 'won' }))).toBe('earns');
+  });
+  it('quick: the turn passing its limit loses it; a win in time earns it', () => {
+    const def: BonusDef = { kind: 'quick', turn: 3 };
+    const t3 = b(def, { turn: 3 });
+    expect(bonusShift(t3, b(def, { turn: 4 }))).toBe('loses');
+    expect(bonusShift(t3, b(def, { turn: 3, phase: 'won' }))).toBe('earns');
+    expect(bonusShift(b(def, { turn: 2 }), b(def, { turn: 3 }))).toBeNull();
+  });
+  it('a goal already met or missed shifts no more; no goal, no shift', () => {
+    const def: BonusDef = { kind: 'fallKill', n: 1 };
+    const met = b(def, { bonus: p({ count: 1, done: true }, def) });
+    expect(bonusShift(met, met)).toBeNull();
+    expect(bonusShift(b(null), b(null))).toBeNull();
+    expect(bonusShift(b(def), null)).toBeNull();
+  });
+  it('bonusLive: still to play for (not met, not missed)', () => {
+    const def: BonusDef = { kind: 'shatterKill', n: 1 };
+    expect(bonusLive(b(def))).toBe(true);
+    expect(bonusLive(b(def, { bonus: p({ count: 1, done: true }, def) }))).toBe(false);
+    expect(bonusLive(b({ kind: 'quick', turn: 2 }, { turn: 3 }))).toBe(false);
+    expect(
+      bonusLive(b({ kind: 'noHurt' }, { bonus: p({ failed: true }, { kind: 'noHurt' }) })),
+    ).toBe(false);
+    expect(bonusLive(b(null))).toBe(false);
+  });
+});
+
+describe('bonusRank: the Hint tie-break order', () => {
+  it('earns > +1 > nothing > loses', () => {
+    const r = (['earns', 'plus', null, 'loses'] as const).map(bonusRank);
+    expect(r).toEqual([...r].sort((a, b) => b - a));
+    expect(new Set(r).size).toBe(4);
   });
 });

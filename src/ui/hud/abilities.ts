@@ -11,7 +11,7 @@ import { abilityIcon, iconSvg, setIcon } from '../glyphs';
 import { createHeroPanel } from '../hero-panel';
 import { createKitStrip, type KitState } from '../kit-card';
 import { HERO_PANEL_MIN } from '../layout';
-import { heroDownLine, heroDowns, outcomeChips, outcomeWords } from '../outcome';
+import { bonusTag, heroDownLine, heroDowns, outcomeChips, outcomeWords } from '../outcome';
 import {
   ABILITY_NAME,
   ABILITY_SHORT,
@@ -377,8 +377,15 @@ export function mountAbilities(hud: HudCore): void {
         hud.command.usable.includes(a) &&
         !hud.command.foes.includes(a);
       const why = whyNothing(empty, noFoe, canMove);
+      // fix25a (panel23c #4): what the aimed action does to the bonus goal ("Earns ★").
+      const tag = pending ? bonusTag(b, hud.actionPreview?.state?.battle) : null;
       const outcome = pending
-        ? outcomeWords(b, hud.actionPreview?.events ?? [], a === 'draft' ? 'pulls' : 'pushes')
+        ? [
+            outcomeWords(b, hud.actionPreview?.events ?? [], a === 'draft' ? 'pulls' : 'pushes'),
+            tag?.text ?? '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
         : '';
       // The other ability steps aside while one is armed, and goes while a target waits.
       show(btn.el, !(armedNow && !aiming && waiting !== null));
@@ -408,11 +415,14 @@ export function mountAbilities(hud: HudCore): void {
               ? t('hud.abil.useHere')
               : null;
       const chips: LineChip[] = pending
-        ? outcomeChips(b, hud.actionPreview?.events ?? [], 2).map((c) => ({
-            icon: c.icon,
-            text: c.text,
-            tone: c.tone,
-          }))
+        ? [
+            ...outcomeChips(b, hud.actionPreview?.events ?? [], tag ? 1 : 2).map((c) => ({
+              icon: c.icon,
+              text: c.text,
+              tone: c.tone,
+            })),
+            ...(tag ? [{ icon: null, text: tag.text, tone: tag.tone }] : []),
+          ]
         : status !== null
           ? [{ icon: null, text: status, tone: 'plain' }]
           : statChips(a, b);
