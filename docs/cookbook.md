@@ -412,7 +412,6 @@ The biggest silent-failure risk: several `switch`es with no default and a `void`
    - `fx/storm.ts` particles;
    - `audio/mix.ts` ambience;
    - `game/tutorial/cues.ts` `cardTiles`;
-   - `game/controller/fake-rules.ts`;
    - `ui/intro-card.ts` `weather:<kind>` (words in text.json `intro`);
    - the dev screens.
    - ⟳ registry (one weather table).

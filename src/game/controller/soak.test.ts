@@ -1,19 +1,24 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it } from 'vitest';
+import { loadContent } from '../../content';
 import { createRng } from '../../rules/rng';
 import { depth } from '../../rules/test/depth';
-import { createFakeRules, fakeBattleState } from './fake-rules';
 import { replay } from './replay';
 import { createRunSave, resume } from './save';
+import { realRules, seededBattle } from './test/fixtures';
 import { countingRules, soak } from './testing';
 
 // 40 battles by default; DEEP=1 (pnpm test:deep, run by the full gate) plays 200: about 40 s
 // alone, over 5 min with three suites at load 40, hence its 10 min budget.
 const BATTLES = depth(40, 200);
 
-describe(`soak: ${BATTLES} seeded bot battles through the controller (fake rules)`, () => {
+describe(`soak: ${BATTLES} seeded bot battles through the controller (real rules)`, () => {
   it('never throws, always ends, and the cache never serves a stale preview', () => {
-    const rules = createFakeRules();
+    const rules = realRules();
+    // Every regular battle map in turn, seeded per battle.
+    const maps = Object.values(loadContent().maps)
+      .filter((m) => !m.dev && m.kind === 'battle')
+      .map((m) => m.id);
     const outcomes = { won: 0, lost: 0 };
     let previews = 0;
     let truths = 0;
@@ -21,7 +26,7 @@ describe(`soak: ${BATTLES} seeded bot battles through the controller (fake rules
     let rewinds = 0;
     let undos = 0;
     for (let i = 0; i < BATTLES; i++) {
-      const initial = fakeBattleState(rules, `soak/${i}`);
+      const initial = seededBattle(rules, `soak/${i}`, { map: maps[i % maps.length] });
       const storage = new MemoryStorage();
       const save = createRunSave({ storage, debounceMs: 0, autoFlush: false });
       const r = soak(rules, initial, createRng(`bot/${i}`), { save });
@@ -47,8 +52,8 @@ describe(`soak: ${BATTLES} seeded bot battles through the controller (fake rules
     expect(steps).toBeGreaterThan(BATTLES * 10);
   }, 600_000);
 
-  it('plays whole fake runs (run actions included) without touching a frozen state', () => {
-    const rules = countingRules(createFakeRules());
+  it('plays whole real runs (run actions included) without touching a frozen state', () => {
+    const rules = countingRules(realRules());
     for (let i = 0; i < 10; i++) {
       const initial = rules.newRun({ seed: `run/${i}`, mode: 'standard', date: null });
       const r = soak(rules, initial, createRng(`runbot/${i}`), {}, (s) => {

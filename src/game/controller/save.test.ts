@@ -1,14 +1,14 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it, vi } from 'vitest';
 import { createController } from './controller';
-import { createFakeRules, fakeBattleState } from './fake-rules';
 import { createRunSave, discard, type ResumeMiss, resume, writeSave } from './save';
+import { realRules, seededBattle } from './test/fixtures';
 
 const KEY = 'thunderclap:squallwright:run';
 const open = (storage: MemoryStorage) =>
   createRunSave({ storage, debounceMs: 0, autoFlush: false });
 const envelope = (d: unknown, v = 1) => JSON.stringify({ v, t: 0, d });
-const state = () => fakeBattleState(createFakeRules(), 'save');
+const state = () => seededBattle(realRules(), 'save');
 
 describe('resume', () => {
   it('finds nothing in a fresh slot', () => {
@@ -94,7 +94,7 @@ describe('resume', () => {
     const save = createRunSave({ storage: throwing, debounceMs: 0, autoFlush: false });
     expect(resume(save, { warn: () => {} })).toBeNull();
     // And a controller on it plays on, in memory.
-    const rules = createFakeRules();
+    const rules = realRules();
     const ctl = createController(rules, { save, initial: state(), warn: () => {} });
     expect(() => ctl.dispatch({ type: 'confirmDeploy' })).not.toThrow();
     spy.mockRestore();

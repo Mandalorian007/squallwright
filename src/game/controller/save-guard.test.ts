@@ -2,7 +2,6 @@
 // and nothing throws. Plus the versioned payload migration.
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it, vi } from 'vitest';
-import { createFakeRules, fakeBattleState } from './fake-rules';
 import {
   createRunSave,
   migrate,
@@ -14,6 +13,7 @@ import {
   takeLostSave,
   writeSave,
 } from './save';
+import { realRules, seededBattle } from './test/fixtures';
 
 const KEY = 'thunderclap:squallwright:run';
 /** The engine's backup of bytes it can't parse, and the game's of a payload it can't use. */
@@ -24,7 +24,7 @@ const backupOf = (storage: MemoryStorage) =>
 const open = (storage: MemoryStorage) =>
   createRunSave({ storage, debounceMs: 0, autoFlush: false });
 const envelope = (d: unknown, v = 1) => JSON.stringify({ v, t: 0, d });
-const state = () => fakeBattleState(createFakeRules(), 'guard');
+const state = () => seededBattle(realRules(), 'guard');
 
 /** Boot as main.ts does: open, resume, ask whether the save was lost. */
 function boot(raw: string | null) {
