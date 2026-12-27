@@ -19,9 +19,8 @@
  * event is kept in the state's `events` list, which e2e reads (`window.__swFake`, index.ts).
  */
 import type { StorageLike } from '@thunderclap-engine/engine/save';
-import { FINAL_REGION, REGIONS, STORY_REGION_IDS } from '../content/registry';
 import type { BootResult, Grant, StormwatchClient } from './client';
-import { REGION_BOSSES } from './payload';
+import { ALMANAC, hubRewards, OILSKIN } from './rewards';
 
 export const FAKE_STATE_KEY = 'thunderclap:squallwright:sw-fake';
 
@@ -46,45 +45,12 @@ export interface FakeEnv {
   readonly delayMs?: number;
 }
 
-export const OILSKIN: Grant = {
-  kind: 'item',
-  id: 'back.squallwright.oilskin',
-  title: "Wright's Oilskin",
-};
-export const ALMANAC: Grant = {
-  kind: 'item',
-  id: 'off.squallwright.almanac',
-  title: 'The Last Almanac',
-};
-
-const ach = (id: string, title: string): Grant => ({ kind: 'achievement', id, title });
-
 /**
  * The hub's Squallwright rules, mirrored for dev (the hub decides for real). What one event
- * earns, before "once" is applied.
+ * earns, before "once" is applied. The rules live in ./rewards.ts (records21 shares them).
  */
-export function fakeRewards(type: string, p: Record<string, unknown>): Grant[] {
-  const out: Grant[] = [];
-  const n = (k: string) => (typeof p[k] === 'number' ? (p[k] as number) : -1);
-  if (type === 'squallwright.battle_ended') {
-    if (n('play_seconds') >= 45) out.push({ kind: 'xp', id: 'battle_xp', title: '5 XP' });
-    if (p.won !== true) return out;
-    out.push(ach('first_win', 'Weather Written'));
-    const boss = typeof p.boss === 'string' ? p.boss : null;
-    for (const id of STORY_REGION_IDS) {
-      const a = REGIONS[id].achievement;
-      if (a && boss === REGION_BOSSES[id]) out.push(ach(a.id, a.title));
-    }
-    const regionBoss = boss !== null && boss !== REGION_BOSSES[FINAL_REGION];
-    if (regionBoss) out.push(OILSKIN);
-    if (boss && n('houses_lost') === 0) out.push(ach('every_lamp', 'Every Lamp Lit'));
-    if (p.daily === true) out.push(ach('daily', 'Weathered the Squall'));
-  } else if (type === 'squallwright.run_ended') {
-    if (n('battles_won') >= 3) out.push({ kind: 'xp', id: 'run_xp', title: '25 XP' });
-    if (p.won === true) out.push(ach('engine', 'The Engine Broken'), ALMANAC);
-  }
-  return out;
-}
+export const fakeRewards = hubRewards;
+export { ALMANAC, OILSKIN };
 
 export function createFakeClient(env: FakeEnv): StormwatchClient {
   const q = new URL(env.href()).searchParams;
