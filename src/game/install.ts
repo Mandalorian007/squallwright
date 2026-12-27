@@ -16,6 +16,7 @@
  * Kept in its own save slot (`thunderclap:squallwright:install`), apart from the run.
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
+import { t } from '../content/copy';
 import { HUD } from './hud-tokens';
 import { PALETTE as P } from './palette';
 
@@ -252,13 +253,13 @@ export function mountInstallChip(host: HTMLElement, opts: InstallChipOptions = {
     el.dataset.testid = 'install-hint';
     el.dataset.hint = hint;
     el.setAttribute('role', 'region');
-    el.setAttribute('aria-label', 'Add Squallwright to your home screen');
+    el.setAttribute('aria-label', t('install.region'));
     if (hint === 'prompt') {
       const add = doc.createElement('button');
       add.type = 'button';
       add.className = 'sw-install__add';
       add.dataset.testid = 'install-add';
-      add.append(glyph(doc, 'add'), 'Add to home screen');
+      add.append(glyph(doc, 'add'), t('install.add'));
       add.addEventListener('click', () => {
         const e = deferred;
         deferred = null;
@@ -274,20 +275,20 @@ export function mountInstallChip(host: HTMLElement, opts: InstallChipOptions = {
     } else {
       const p = doc.createElement('p');
       p.className = 'sw-install__text';
-      p.append('Install: tap ');
+      p.append(t('install.ios.lead'));
       const share = doc.createElement('b');
-      share.append('Share ', glyph(doc, 'share'));
-      p.append(share, ', then ');
+      share.append(t('install.ios.share'), glyph(doc, 'share'));
+      p.append(share, t('install.ios.then'));
       const b = doc.createElement('b');
-      b.textContent = 'Add to Home Screen';
-      p.append(b, '.');
+      b.textContent = t('install.ios.add');
+      p.append(b, t('install.ios.end'));
       el.append(p);
     }
     const x = doc.createElement('button');
     x.type = 'button';
     x.className = 'sw-install__x';
     x.dataset.testid = 'install-dismiss';
-    x.setAttribute('aria-label', 'Dismiss: don’t show this again');
+    x.setAttribute('aria-label', t('install.dismiss'));
     x.textContent = '✕';
     x.addEventListener('click', answer);
     el.append(x);

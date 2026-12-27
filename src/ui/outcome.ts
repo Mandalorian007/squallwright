@@ -5,6 +5,8 @@
  * to the board after it: houses at risk and wrights in harm's way. Read only from the
  * preview's events, which are the rules' own result (R-13.3): nothing is re-derived.
  */
+
+import { t } from '../content/copy';
 import type { BattleState, Dir, GameEvent, UnitId } from '../rules/types';
 import { dirWord, phaseWords, unitShort } from './words';
 
@@ -17,7 +19,7 @@ export interface OutcomePart {
 /** The verb for a forced step: Draft pulls, everything else pushes. */
 export type ForceVerb = 'pushes' | 'pulls';
 
-const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function outcomeParts(
   b: BattleState,
@@ -88,7 +90,10 @@ export function outcomeParts(
 
   const out: OutcomePart[] = [];
   if (houses > 0) {
-    out.push({ text: houses === 1 ? 'hits a house' : `hits ${houses} houses`, tone: 'bad' });
+    out.push({
+      text: houses === 1 ? t('outcome.hitsHouse') : t('outcome.hitsHouses', { n: houses }),
+      tone: 'bad',
+    });
   }
   let stuck = 0;
   for (const id of order) {
@@ -96,10 +101,10 @@ export function outcomeParts(
     if (dead.has(id)) {
       out.push({
         text: friend(id)
-          ? `${who} goes down`
+          ? t('outcome.goesDown', { who })
           : shattered.has(id) || bumpShattered.has(id)
-            ? `shatters and kills ${who}`
-            : `kills ${who}`,
+            ? t('outcome.shattersKills', { who })
+            : t('outcome.kills', { who }),
         tone: tone(id),
       });
       continue;
@@ -110,15 +115,15 @@ export function outcomeParts(
       out.push({ text: woke.breaks, tone: 'good' });
       out.push({ text: woke.wakes, tone: 'bad' });
     } else if (n) {
-      const verb = shattered.has(id) && !friend(id) ? 'shatters' : 'hits';
-      out.push({ text: `${verb} ${who} for ${n}`, tone: tone(id) });
+      const key = shattered.has(id) && !friend(id) ? 'outcome.shattersFor' : 'outcome.hitsFor';
+      out.push({ text: t(key, { who, n }), tone: tone(id) });
     }
     // rime17 (kit17): Rime on a hero is a shield (it takes 0 this turn), not a threat.
     if (frozen.has(id)) {
       out.push(
         friend(id)
-          ? { text: `shields ${who}`, tone: 'plain' }
-          : { text: `freezes ${who}`, tone: 'good' },
+          ? { text: t('outcome.shields', { who }), tone: 'plain' }
+          : { text: t('outcome.freezes', { who }), tone: 'good' },
       );
     }
     const dir = moved.get(id);
@@ -128,25 +133,26 @@ export function outcomeParts(
       const dist = far > 1 ? ` ${far} tiles` : '';
       const ice = slid.has(id) ? ' on ice' : '';
       out.push({ text: `${verb} ${who}${dist} ${dirWord(dir)}${ice}`, tone: 'plain' });
-    } else if (held.has(id)) out.push({ text: `${who} won't move`, tone: 'plain' });
+    } else if (held.has(id)) out.push({ text: t('outcome.wontMove', { who }), tone: 'plain' });
     const bump = bumped.get(id);
     if (bump) {
-      const how = bumpShattered.has(id) && !friend(id) ? 'bumps and shatters' : 'bumps';
-      out.push({ text: `${who} ${how}, takes ${bump}`, tone: tone(id) });
+      const key = bumpShattered.has(id) && !friend(id) ? 'outcome.bumpsShatters' : 'outcome.bumps';
+      out.push({ text: t(key, { who, n: bump }), tone: tone(id) });
     } else if (!dir && edged.has(id)) {
-      out.push({ text: `${who} is at the edge`, tone: 'plain' });
+      out.push({ text: t('outcome.atEdge', { who }), tone: 'plain' });
       stuck++;
     }
   }
   // A push that only met the board edge: nothing happens, and the panel says so.
   if (stuck > 0 && out.length === stuck) {
     out.length = 0;
-    out.push({ text: 'nothing moves', tone: 'plain' });
+    out.push({ text: t('outcome.nothingMoves'), tone: 'plain' });
   }
-  if (iced > 0) out.push({ text: 'water turns to ice', tone: 'plain' });
-  if (out.length === 0) out.push({ text: 'touches no one', tone: 'plain' });
+  if (iced > 0) out.push({ text: t('outcome.iced'), tone: 'plain' });
+  if (out.length === 0) out.push({ text: t('outcome.touchesNone'), tone: 'plain' });
   // The blow that ends the battle says so where the thumb is (polish11, critic10).
-  if (ev.some((e) => e.type === 'battleWon')) out.push({ text: 'battle won', tone: 'good' });
+  if (ev.some((e) => e.type === 'battleWon'))
+    out.push({ text: t('outcome.battleWon'), tone: 'good' });
   merged(out);
   const first = out[0];
   if (first) first.text = cap(first.text);
@@ -271,7 +277,8 @@ export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3):
     out.push({ icon: 'gust', text: String(moved.size), tone: 'plain', kind: 'moves' });
   if (out.length === 0 && iced > 0)
     out.push({ icon: 'rime', text: 'Ice', tone: 'plain', kind: 'ice' });
-  if (out.length === 0) out.push({ icon: null, text: 'No effect', tone: 'plain', kind: 'none' });
+  if (out.length === 0)
+    out.push({ icon: null, text: t('outcome.noEffect'), tone: 'plain', kind: 'none' });
   return out.slice(0, Math.max(1, max));
 }
 
@@ -321,8 +328,11 @@ export function heroDownLine(
   if (downs.length === 0) return null;
   if (downs.length === 1) {
     const d = downs[0]!;
-    return `${name(d.id)} ${d.falls ? 'falls' : 'goes down'}!`;
+    return t(d.falls ? 'outcome.heroFalls' : 'outcome.heroDown', { name: name(d.id) });
   }
   const names = downs.map((d) => name(d.id));
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} go down!`;
+  return t('outcome.heroesDown', {
+    names: names.slice(0, -1).join(', '),
+    last: names[names.length - 1]!,
+  });
 }

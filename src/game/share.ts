@@ -7,8 +7,9 @@
  *   shareResult({ title, text })   opens the sheet with the text and the game's URL; else copies
  *                                  "text\nURL". Never throws.
  *
- * The words for the buttons and notes are `SHARE_WORDS` (not yet in text.json: wave 18 owns it).
+ * The words for the buttons and notes are `SHARE_WORDS` (text.json `share.words`).
  */
+import { t } from '../content/copy';
 import { type CopyOutcome, copyText } from './daily/share';
 
 /**
@@ -24,10 +25,18 @@ export function gameUrl(doc: Document | undefined = globalThis.document): string
 
 /** The share button's words when the sheet is used; the copy fallback keeps its own words. */
 export const SHARE_WORDS = {
-  share: 'Share',
-  shared: 'Shared!',
-  copied: 'Copied!',
-  manual: 'Select the text to copy it.',
+  get share() {
+    return t('share.words.share');
+  },
+  get shared() {
+    return t('share.words.shared');
+  },
+  get copied() {
+    return t('share.words.copied');
+  },
+  get manual() {
+    return t('share.words.manual');
+  },
 } as const;
 
 /** What happened: the sheet took it, the player closed the sheet, or a `copyText` outcome. */

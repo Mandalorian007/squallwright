@@ -20,6 +20,7 @@
  */
 import type { FormFactor, LayoutSpec, LayoutState, Placement } from '@thunderclap-engine/engine/ui';
 
+// copy-ok: grid area names, not words
 const RAILS = ['left top right', 'left fill right'];
 
 export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
@@ -211,6 +212,7 @@ type Place = Partial<Record<FormFactor | 'default', Placement>>;
 
 const free = (name: WidgetName): Placement => ({
   region: 'free',
+  // copy-ok: a layout debug reason, never shown
   reason: 'phone landscape places the HUD in the corners the board leaves (board5)',
   rect: (l: LayoutState) => landscapeRects(l.width, l.height, l.safeArea)[name],
 });

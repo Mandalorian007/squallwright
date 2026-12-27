@@ -5,6 +5,7 @@
  * previews' summaries and events, which are the rules' own result (R-13.3): the HUD counts, it
  * never re-derives.
  */
+import { t } from '../content/copy';
 import { settleBattle } from '../rules/run';
 import { cloneGame } from '../rules/state';
 import type { GameEvent, Preview, UnitId } from '../rules/types';
@@ -158,11 +159,11 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   const cleared = ev.some((e) => e.type === 'battleWon' && e.reason === 'shoreCleared');
   // One wording for a win (polish11): "Clears the shore: battle won", "Breaks the dredger:
   // battle won", "the battle is won" (holding out to the last turn).
-  const winWords = (): string => (cleared ? 'clears the shore: battle won' : bossWin(ev));
+  const winWords = (): string => (cleared ? t('readout.shoreWon') : bossWin(ev));
   const houses = p.summary.housesHit;
   const cost = forecast ? 0 : glassCost(p, ctx?.glassNow);
 
-  if (lost) parts.push({ text: 'the battle is lost', tone: 'bad' });
+  if (lost) parts.push({ text: t('readout.lost'), tone: 'bad' });
 
   if (forecast) {
     // Weather and the Drowned's own blows can hurt a Drowned without sinking it (qa 13).
@@ -178,7 +179,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
       } else if (e.type === 'eaten') hurt.delete(e.unit);
     }
     parts.push({
-      text: houses > 0 ? houseHits(houses) : 'houses safe',
+      text: houses > 0 ? houseHits(houses) : t('readout.housesSafe'),
       tone: houses > 0 ? 'bad' : 'good',
     });
     // hint9 (critic8 P0): a hero the turn takes leads the line, in the Hint's own words
@@ -189,7 +190,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     if (p.summary.kills > 0) {
       parts.push({ text: `${plural(p.summary.kills, 'Drowned', 'Drowned')} sink`, tone: 'good' });
     }
-    if (hurt.size > 0) parts.push({ text: `${hurt.size} Drowned hurt`, tone: 'good' });
+    if (hurt.size > 0) parts.push({ text: t('readout.hurt', { n: hurt.size }), tone: 'good' });
     if (wakes) parts.push({ text: wakes, tone: 'bad' });
     if (won && !lost) {
       parts.push({ text: winWords(), tone: 'good' });
@@ -197,14 +198,14 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
       const g = forecastGlass(p);
       if (g && g.mended > 0) {
         parts.push({
-          text: `town +${g.mended}, now ${g.after}/${g.max}`,
+          text: t('readout.townMended', { n: g.mended, after: g.after, max: g.max }),
           tone: 'good',
         });
       }
     }
   } else {
     // What it costs now comes first (truth6): the glass the action itself cracks on Confirm.
-    if (cost > 0) parts.push({ text: `costs the town ${cost} now`, tone: 'bad' });
+    if (cost > 0) parts.push({ text: t('readout.costsNow', { n: cost }), tone: 'bad' });
     if (won && !lost) {
       parts.push({ text: winWords(), tone: 'good' });
       // The action's own harm to a wright still reads, even on a win (ux10).
@@ -221,8 +222,8 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
         const n = a.summary.housesHit;
         delta[0] =
           n > 0
-            ? { text: `then ${houseHits(n)}`, tone: 'bad' }
-            : { text: 'then houses safe', tone: 'good' };
+            ? { text: t('readout.then', { hits: houseHits(n) }), tone: 'bad' }
+            : { text: t('readout.thenSafe'), tone: 'good' };
       }
       parts.push(...delta);
     }
@@ -237,8 +238,8 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   // lead says so: "If you end turn now:", "After this bolt, if you end turn:".
   const lead = forecast
     ? FORECAST_LEAD
-    : ctx && cost === 0 && !warnLoss && !(won && !lost && winWords() !== 'the battle is won')
-      ? `After this ${ctx.what}, if you end turn:`
+    : ctx && cost === 0 && !warnLoss && !(won && !lost && winWords() !== t('readout.won'))
+      ? t('readout.afterLead', { what: ctx.what })
       : null;
   const first = parts[0];
   if (first && !lead) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);
@@ -271,12 +272,12 @@ function bossWin(ev: readonly GameEvent[]): string {
       const e = ev[i]!;
       if (e.type === 'death' && e.side === 'drowned' && isBossDef(e.def)) {
         const n = unitShort(e.def);
-        return `breaks ${n.startsWith('the ') ? n : `the ${n}`}: battle won`;
+        return t('readout.bossWon', { boss: n.startsWith('the ') ? n : `the ${n}` });
       }
     }
-    return 'breaks the boss: battle won';
+    return t('readout.anyBossWon');
   }
-  return 'the battle is won';
+  return t('readout.won');
 }
 
 const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
@@ -287,7 +288,7 @@ const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
  */
 export function endSubtitle(r: Readout): string {
   if (r.alert) return r.alert;
-  if (!r.warn) return 'Houses safe';
+  if (!r.warn) return t('readout.housesSafeCap');
   return (r.parts.find((p) => p.tone === 'bad') ?? r.parts[0])?.text ?? '';
 }
 
@@ -297,14 +298,14 @@ export function endSubtitle(r: Readout): string {
  * line's own words).
  */
 export function houseHits(n: number): string {
-  return n === 1 ? '1 house hit' : `${n} house hits`;
+  return t('readout.houseHits', { n });
 }
 
 /** The end-turn forecast's lead (refine3 #8). */
-export const FORECAST_LEAD = 'If you end turn now:';
+export const FORECAST_LEAD = t('readout.forecastLead');
 
 /** An action after which ending the turn would lose: a warning, never "After this move:" first. */
-export const AFTER_LOST = 'careful: this could end the battle';
+export const AFTER_LOST = t('readout.afterLost');
 
 /**
  * The end of the turn after an action, against the forecast before it: "house hits 2 → 0 · Wren
@@ -327,17 +328,17 @@ export function endTurnDelta(
   const a = after.summary.housesHit;
   if (isLost(before)) {
     out.push({
-      text: `no longer lost, ${a > 0 ? houseHits(a) : 'houses safe'}`,
+      text: t('readout.noLongerLost', { rest: a > 0 ? houseHits(a) : t('readout.housesSafe') }),
       tone: 'good',
     });
   } else if (a === b) {
     out.push(
       a > 0
-        ? { text: `still ${houseHits(a)}`, tone: 'bad' }
-        : { text: 'houses safe', tone: 'good' },
+        ? { text: t('readout.still', { hits: houseHits(a) }), tone: 'bad' }
+        : { text: t('readout.housesSafe'), tone: 'good' },
     );
   } else {
-    out.push({ text: `house hits ${b} → ${a}`, tone: a < b ? 'good' : 'bad' });
+    out.push({ text: t('readout.delta', { b, a }), tone: a < b ? 'good' : 'bad' });
   }
   const was = wrightHarm(before.events);
   const will = wrightHarm(after.events);

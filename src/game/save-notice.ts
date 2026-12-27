@@ -3,9 +3,11 @@
  * once, when `takeLostSave` says the run slot was unreadable and a backup was kept. One line, no
  * button to hunt for: it fades by itself, or goes on a tap.
  */
+
+import { t } from '../content/copy';
 import { GLASS_BG_SOLID, HUD as H } from './hud-tokens';
 
-export const LOST_SAVE_TEXT = 'Your saved run couldn’t be opened, so this is a fresh start.';
+export const LOST_SAVE_TEXT = t('system.lostSave');
 export const SHOW_MS = 7000;
 
 const STYLE_ID = 'sw-save-notice-style';

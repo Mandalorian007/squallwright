@@ -15,6 +15,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createAudio, type SwAudio } from '../audio';
 import { loadContent } from '../content';
+import { t } from '../content/copy';
 import type { SwCtx } from '../game/engine';
 import { FONT_BODY } from '../game/fonts';
 import { mountInstallChip } from '../game/install';
@@ -27,7 +28,7 @@ import { openSettings } from '../ui/settings';
 import { mountTitleBackdrop, type TitleBackdrop } from './title-art';
 
 // flow15: two short lines a first-time player reads at a glance (was 20 words).
-export const TAGLINE = 'Aim the storm at the Drowned. Keep every house dry.';
+export const TAGLINE = t('title.tagline');
 
 const SEA = linearRgb(P.deepSea);
 const MUTED = 'rgba(221, 210, 179, 0.72)';
@@ -260,24 +261,24 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         box.className = 'sw-title__ask';
         box.dataset.testid = 'new-run-ask';
         box.setAttribute('role', 'alertdialog');
-        box.setAttribute('aria-label', 'Start over?');
+        box.setAttribute('aria-label', t('title.ask.label'));
         const line = doc.createElement('p');
-        line.textContent = 'Start over? Your current run ends.';
+        line.textContent = t('title.ask.line');
         const row = doc.createElement('div');
         row.className = 'sw-title__pair';
-        const keep = btn('Keep my run', 'new-run-keep', () => {
+        const keep = btn(t('title.ask.keep'), 'new-run-keep', () => {
           box.replaceWith(pair as HTMLElement);
           ask = null;
           startBtn.focus();
         });
-        row.append(keep, btn('Start over', 'new-run-confirm', start, true));
+        row.append(keep, btn(t('title.ask.go'), 'new-run-confirm', start, true));
         box.append(line, row);
         pair.replaceWith(box);
         ask = box;
         keep.focus();
       };
       const startBtn = btn(
-        resume ? 'New run' : 'Start',
+        t(resume ? 'title.newRun' : 'title.start'),
         'start',
         resume ? askNewRun : start,
         !!resume,
@@ -286,8 +287,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       const dailyBtn = opts.onDaily
         ? btn(
             opts.dailyPlayed
-              ? (opts.dailyPlayedLabel ?? opts.dailyLabel ?? 'Daily Squall')
-              : (opts.dailyLabel ?? 'Daily Squall'),
+              ? (opts.dailyPlayedLabel ?? opts.dailyLabel ?? t('daily.title'))
+              : (opts.dailyLabel ?? t('daily.title')),
             'daily',
             once(() => opts.onDaily?.()),
             true,
@@ -378,7 +379,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       how.type = 'button';
       how.className = 'sw-title__link';
       how.dataset.testid = 'how-to-play';
-      how.textContent = 'How to play';
+      how.textContent = t('howto.title');
       how.addEventListener('click', () => {
         if (!started) openHowTo(ctx.ui.stack, doc, loadContent().text.howto);
       });
@@ -387,7 +388,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       gear.type = 'button';
       gear.className = 'sw-title__link';
       gear.dataset.testid = 'title-settings';
-      gear.textContent = 'Settings';
+      gear.textContent = t('title.settings');
       gear.addEventListener('click', () => {
         if (!started) openSettings({ stack: ctx.ui.stack, doc, from: 'title', audio });
       });
@@ -399,10 +400,10 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         link.type = 'button';
         link.className = 'sw-title__link';
         link.dataset.testid = 'replay-tutorial';
-        link.textContent = 'Replay the tutorial';
+        link.textContent = t('title.replay');
         link.addEventListener('click', () => {
           replay();
-          link.textContent = 'The tutorial will play again.';
+          link.textContent = t('title.replayed');
           link.disabled = true;
         });
         corner.append(link);
@@ -418,7 +419,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         b.type = 'button';
         b.className = 'sw-title__link sw-title__update';
         b.dataset.testid = 'update-ready';
-        b.textContent = 'Update ready · Restart';
+        b.textContent = t('title.update');
         b.addEventListener('click', () => restart());
         host.append(b);
       });

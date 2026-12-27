@@ -8,23 +8,25 @@
  *
  * Copy: text.json `levels` (`LEVELS_FALLBACK` if a pack has none). Pure DOM; no state of its own.
  */
+import { t } from '../content/copy';
 import type { LevelsText } from '../content/types';
 import type { ListRegion } from '../game/battles';
 import { TOKENS } from './carnival';
 import { iconSvg } from './glyphs';
 
+/** The shipped words (text.json `levels`), for a pack that has none. */
 export const LEVELS_FALLBACK: LevelsText = {
-  title: 'Battles',
-  note: 'Play any battle you have won again. Beat your best to earn more stars.',
-  empty: 'Win a battle in a run and it shows up here.',
-  locked: 'Win it in a run',
-  boss: 'Boss',
-  best: 'Best',
-  newBest: 'New best!',
-  replay: 'Replay',
-  back: 'Back',
-  done: 'Done',
-  stars: 'Stars',
+  title: t('levels.title'),
+  note: t('levels.note'),
+  empty: t('levels.empty'),
+  locked: t('levels.locked'),
+  boss: t('levels.boss'),
+  best: t('levels.best'),
+  newBest: t('levels.newBest'),
+  replay: t('levels.replay'),
+  back: t('levels.back'),
+  done: t('levels.done'),
+  stars: t('levels.stars'),
 };
 
 const CSS = `

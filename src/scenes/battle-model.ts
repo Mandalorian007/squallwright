@@ -4,6 +4,7 @@
  * itself, so every action it dispatches is one `controller.legal()` listed (CLAUDE.md: "the
  * board tells the truth"; architecture §3 C2: an illegal action is a bug).
  */
+import { t } from '../content/copy';
 import { heroOf } from '../content/registry';
 import type { Pick } from '../game/view';
 import { wrightsStack } from '../render/stack';
@@ -353,22 +354,28 @@ export function reachWhy(
       to = t;
     }
   }
-  if (best === Number.POSITIVE_INFINITY || !to) return 'not in a line';
-  if (best > range.max) return `out of range (${range.max})`;
+  if (best === Number.POSITIVE_INFINITY || !to) return t('model.why.notInLine');
+  if (best > range.max) return t('model.why.outOfRange', { max: range.max });
   if (best < range.min) {
-    return `too close (${range.min === range.max ? range.min : `${range.min} to ${range.max}`})`;
+    const span =
+      range.min === range.max
+        ? `${range.min}`
+        : t('model.range', { min: range.min, max: range.max });
+    return t('model.why.tooClose', { range: span });
   }
   // kit17: Rime, the hurl and Draft all take the first unit of any side (rime17: a hero in the
   // way is frozen, or, if it can't be, blocks the line). Water and terrain let them through.
   if (ability === 'rime' || ability === 'draft' || ability === 'gust') {
     const block = blockerOf(state, u, to, false);
     if (block) {
-      if (ability === 'rime') return `${block} is first in line`;
-      return `${block} in the way ${ability === 'gust' ? 'takes the gust' : 'takes the pull'} first`;
+      if (ability === 'rime') return t('model.why.firstInLine', { who: block });
+      return t(ability === 'gust' ? 'model.why.inTheWayGust' : 'model.why.inTheWayPull', {
+        who: block,
+      });
     }
   }
-  if (ability === 'rime') return rimeRefusal(state, u, to) ?? 'nothing to freeze there';
-  if (ability === 'gust') return 'nothing to hurl there';
+  if (ability === 'rime') return rimeRefusal(state, u, to) ?? t('model.why.nothingToFreeze');
+  if (ability === 'gust') return t('model.why.nothingToHurl');
   return 'blocked';
 }
 
@@ -405,13 +412,14 @@ export function rimeRefusal(state: GameState, u: Unit, to: Coord): string | null
   const v = unitOn(state, to.x, to.y);
   if (!b || !v || v.id === u.id) return null;
   const short = unitShort(v.def);
-  const name = v.side === 'wright' || short.startsWith('the ') ? short : `the ${short}`;
-  if (v.frozen) return `${name} is already frozen`;
-  if (v.submerged) return `${name} is under water`;
+  const name =
+    v.side === 'wright' || short.startsWith('the ') ? short : t('model.the', { name: short });
+  if (v.frozen) return t('model.why.frozen', { who: name });
+  if (v.submerged) return t('model.why.underWater', { who: name });
   const boss =
     v.side === 'drowned' &&
     (v.size === 2 || (b.kind !== 'battle' && !b.enemyPool.some((p) => p.def === v.def)));
-  if (boss) return "ice can't hold a boss";
+  if (boss) return t('model.why.boss');
   return null;
 }
 
@@ -432,7 +440,7 @@ function blockerOf(state: GameState, u: Unit, to: Coord, drownedOnly: boolean): 
     const v = unitOn(state, x, y);
     if (v && v.id !== u.id && (!drownedOnly || v.side === 'drowned')) {
       const name = unitShort(v.def);
-      return v.side === 'wright' || name.startsWith('the ') ? name : `the ${name}`;
+      return v.side === 'wright' || name.startsWith('the ') ? name : t('model.the', { name });
     }
   }
   return null;
@@ -482,12 +490,15 @@ export function aimLine(
 ): string {
   // flow15: at most 10 words, present tense, naming only what is on screen. guide17: the hero's
   // name leads and the ability's second ("Bolt" alone read as a fourth hero).
+  const span = (r: AbilityRange) =>
+    r.min === r.max ? `${r.min}` : t('model.reach.span', { min: r.min, max: r.max });
   const reach = !range
-    ? 'in a straight line'
+    ? t('model.reach.line')
     : range.max <= 1
-      ? 'next tile only'
-      : `${range.min === range.max ? range.min : `${range.min}-${range.max}`} tiles straight`;
-  return `${who}'s ${name}: ${reach}. ${tap} ${foesOnly ? 'a marked Drowned' : 'a lit tile'}.`;
+      ? t('model.reach.next')
+      : t('model.reach.tiles', { range: span(range) });
+  const target = foesOnly ? t('model.aimFoes') : t('model.aimTile');
+  return t('model.aim', { who, name, reach, tap, target });
 }
 
 /**
@@ -766,7 +777,7 @@ function hurtLine(
 ): string | null {
   const h = hurt?.find((x) => x.damage > 0);
   if (!h) return null;
-  return `${wrightOf(h.unit)} takes ${h.damage} if you tap ${button}.`;
+  return t('model.hurt', { who: wrightOf(h.unit), n: h.damage, button });
 }
 
 /**
@@ -785,7 +796,9 @@ export function flowHint(
   truth: FlowTruth = {},
 ): string | null {
   if (state.battle?.phase !== 'player') return null;
-  const tap = device === 'mouse' ? 'Click' : 'Tap';
+  const tap = device === 'mouse' ? t('model.click') : t('model.tap');
+  const allSet = () =>
+    hurtLine(truth.hurt, wrightOf, t('model.ready')) ?? t('model.calm.allSet', { tap });
   const ready = canStillAct(legal, state);
   const foes = state.battle.units.some((u) => u.side === 'drowned' && u.hp > 0);
   // guide17: with Drowned on the board, the line names only heroes with a move that helps.
@@ -800,46 +813,42 @@ export function flowHint(
     // guide17 (casual 084: "They rise next turn" with the boss already standing): a boss map's
     // calm turn says the boss waits, and that it can be hit now if a hero can reach it.
     if (boss && sel.unit === null) {
-      if (ready.some(helps)) return 'The boss waits this turn. Hit it, or get ready.';
-      return free.length > 0
-        ? 'The boss waits this turn. Get ready.'
-        : (hurtLine(truth.hurt, wrightOf, 'Ready') ?? `All set. ${tap} Ready.`);
+      if (ready.some(helps)) return t('model.calm.bossHit');
+      return free.length > 0 ? t('model.calm.bossWait') : allSet();
     }
     if (!boss) {
       if (sel.unit === null) {
-        return free.length > 0
-          ? 'They rise next turn. Get ready.'
-          : (hurtLine(truth.hurt, wrightOf, 'Ready') ?? `All set. ${tap} Ready.`);
+        return free.length > 0 ? t('model.calm.rise') : allSet();
       }
       if (reachOf(legal, sel.unit).length > 0)
-        return `${tap} a lit tile to move ${wrightOf(sel.unit)}.`;
+        return t('model.moveTo', { tap, who: wrightOf(sel.unit) });
       const next = free.filter((u) => u.id !== sel.unit).map((u) => u.id);
       return next.length > 0
-        ? `${wrightOf(sel.unit)} is set. ${tap} ${nameList(next, wrightOf)} next.`
-        : (hurtLine(truth.hurt, wrightOf, 'Ready') ?? `All set. ${tap} Ready.`);
+        ? t('model.calm.isSet', { who: wrightOf(sel.unit), tap, names: nameList(next, wrightOf) })
+        : allSet();
     }
     // A boss to hit and a hero picked: the usual lines below (aim, "no target there").
   }
   if (sel.unit === null) {
-    if (ready.length === 0) return 'No hero can act. Tap End turn.';
+    if (ready.length === 0) return t('model.noneCanAct');
     // An empty shore with only Fog-hidden marks: no one to hit and nowhere known to block, so
     // naming who can still act says nothing useful (osric9, critic P3).
-    if (onlyHiddenSpawns(state)) return 'A hidden Drowned is coming. Tap End turn.';
+    if (onlyHiddenSpawns(state)) return t('model.hidden');
     // guide17: never "Tap Osric" when Osric has nothing that helps this turn.
     const useful = ready.filter(helps);
-    if (useful.length === 0) return 'No hero can hit a Drowned now. Tap End turn.';
+    if (useful.length === 0) return t('model.noneCanHit');
     // Once a wright is spent, the line names who is left (input3).
     return useful.length < wrightsAlive(state)
       ? useful.length === 1
-        ? `${tap} ${nameList(useful, wrightOf)}: still free to act.`
-        : `${tap} ${nameList(useful, wrightOf)}: both can still act.`
-      : `${tap} a hero to pick them.`;
+        ? t('model.stillFree', { tap, names: nameList(useful, wrightOf) })
+        : t('model.bothCan', { tap, names: nameList(useful, wrightOf) })
+      : t('model.pickHero', { tap });
   }
   if (sel.armed) {
     if (device === 'mouse') return null;
     return sel.armed.type === 'ability'
-      ? `Tap Confirm, or the tile again, to ${nameOf(sel.armed.ability)}.`
-      : `${tap} the glowing tile to move there.`;
+      ? t('model.confirmTo', { verb: nameOf(sel.armed.ability) })
+      : t('model.glowing', { tap });
   }
   const abilities = abilitiesOf(legal, sel.unit);
   const me = state.battle.units.find((u) => u.id === sel.unit);
@@ -856,14 +865,10 @@ export function flowHint(
     const why = me.def === heroOf('rime') ? lanceRefusal(state, me) : null;
     const lead = why
       ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.`
-      : `${wrightOf(sel.unit)} has no target there.`;
-    return `${lead} Undo${
-      next.length === 1
-        ? `, or ${tap.toLowerCase()} ${wrightOf(next[0]!)}`
-        : next.length > 1
-          ? ', or pick another hero'
-          : ' to move back'
-    }.`;
+      : t('model.noTarget', { who: wrightOf(sel.unit) });
+    if (next.length === 1)
+      return t('model.undoOr', { lead, tap: tap.toLowerCase(), who: wrightOf(next[0]!) });
+    return t(next.length > 1 ? 'model.undoPick' : 'model.undoBack', { lead });
   }
   if (sel.ability !== null) {
     return aimLine(
@@ -879,16 +884,17 @@ export function flowHint(
   // flow15: the portrait flow is tap hero, tap target, Confirm. The line never names a control
   // the phone does not show ("Bolt to act here" pointed at no button); the scene's peekHint adds
   // the marked Drowned when the board marks some.
-  if (moves) return `${tap} a lit tile to move ${wrightOf(sel.unit)}.`;
-  if (abilities.length > 1) return `${wrightOf(sel.unit)}: ${tap.toLowerCase()} a lit target.`;
-  if (abilities.length === 1) return `${tap} a lit target, then Confirm.`;
+  if (moves) return t('model.moveTo', { tap, who: wrightOf(sel.unit) });
+  if (abilities.length > 1)
+    return t('model.pickTarget', { who: wrightOf(sel.unit), tap: tap.toLowerCase() });
+  if (abilities.length === 1) return t('model.targetConfirm', { tap });
   // Nothing left for this one (it acted, it froze, nothing in reach): name who is next.
   const next = ready.filter(helps);
   return next.length > 0
-    ? `${tap} ${nameList(next, wrightOf)} next.`
+    ? t('model.next', { tap, names: nameList(next, wrightOf) })
     : ready.length > 0
-      ? 'No hero can hit a Drowned now. Tap End turn.'
-      : 'No hero can act. Tap End turn.';
+      ? t('model.noneCanHit')
+      : t('model.noneCanAct');
 }
 
 const titleCase = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);
@@ -896,7 +902,7 @@ const titleCase = (id: string): string => id.charAt(0).toUpperCase() + id.slice(
 function nameList(units: readonly UnitId[], wrightOf: (unit: UnitId) => string): string {
   const names = units.map(wrightOf);
   if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+  return t('model.or', { list: names.slice(0, -1).join(', '), last: names[names.length - 1]! });
 }
 
 /** No Drowned on the board, and every mark that will surface is hidden by Fog. */
@@ -969,7 +975,7 @@ export interface HelpInput {
  * in hand.
  */
 export function helpLine(i: HelpInput): { text: string | null; more: boolean } {
-  if (i.rewind) return { text: 'Tap Restart turn again to run the turn back.', more: false };
+  if (i.rewind) return { text: t('model.rewind'), more: false };
   if (i.note !== null) return { text: i.note, more: false };
   const c = i.cue;
   if (!c) return { text: i.deploy ?? i.hint, more: false };

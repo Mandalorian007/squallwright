@@ -15,6 +15,7 @@
  * strands the player.
  */
 import { type ContentPack, finalPage, resultLine } from '../../content';
+import { t, tx } from '../../content/copy';
 import { heroMap, WRIGHT_IDS } from '../../content/registry';
 import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
@@ -59,15 +60,14 @@ export const WIN_BEAT_MS = 900;
 /** Each hero's upgrades wear their ability's icon (refine1, critic #10). */
 const WRIGHT_ICON: Record<string, IconName> = { wren: 'bolt', osric: 'gust', hesper: 'rime' };
 
-/** Each upgrade's effect in about six words, for its card; the full text is the card's title. */
-const UPGRADE_SHORT: Record<string, string> = {
-  arc: "Bolt's chain can skip one dry tile.",
-  grounded: 'Bolt reaches 6 tiles, not 4.',
-  // skip12 (critic11 P1): kit11 words (Gust hurls and slams); rime17: kit17's Rime freezes.
-  headwind: "Gust's slam hits 4, not 3.",
-  crosswind: 'Gust also shoves units beside Osric.',
-  splinter: 'Every shatter splashes 1 nearby.',
-  glacier: 'Rime also freezes the next unit behind.',
+/**
+ * Each upgrade's effect in about six words, for its card (text.json `flow.upgradeShort`); the
+ * full text is the card's title. An upgrade with no short line shows its full text.
+ */
+const upgradeShort = (id: string): string | undefined => {
+  const key = `flow.upgradeShort.${id}`;
+  const s = tx(key);
+  return s === key ? undefined : s;
 };
 
 /** What the flow needs from the game. */
@@ -190,15 +190,21 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (p.regionName && !over) {
       where.append(el('span', 'sw-run__region', p.regionName));
       where.append(
-        el('span', 'sw-run__battle', p.boss ? `${p.battleLabel} · boss` : p.battleLabel!),
+        el(
+          'span',
+          'sw-run__battle',
+          p.boss ? t('flow.strip.boss', { label: p.battleLabel ?? '' }) : p.battleLabel!,
+        ),
       );
     } else {
-      where.append(el('span', 'sw-run__region', 'The Lowmere'));
+      where.append(el('span', 'sw-run__region', t('flow.strip.home')));
       where.append(
         el(
           'span',
           'sw-run__battle',
-          run.stage === 'won' ? 'Run won' : `${p.regionsDone} of ${p.regionsTotal} regions held`,
+          run.stage === 'won'
+            ? t('flow.strip.won')
+            : t('flow.regionsHeld', { done: p.regionsDone, total: p.regionsTotal }),
         ),
       );
     }
@@ -210,7 +216,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (tally.of > 0) {
       const st = el('span', 'sw-stars-tally', `★ ${tally.got}`);
       st.dataset.testid = 'run-star-tally';
-      st.setAttribute('aria-label', `${tally.got} stars of ${tally.of}`);
+      st.setAttribute('aria-label', t('flow.strip.starsLabel', { got: tally.got, of: tally.of }));
       s.append(st);
     }
     if (p.mode) s.append(el('span', 'sw-run__mode', p.mode));
@@ -218,13 +224,9 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     // On a boss's reward, the pick it just gave is "+1 upgrade to pick", not a saved one.
     const banked = run.cores - (run.stage === 'reward' && rewardOf(content, g)?.core ? 1 : 0);
     if (banked > 0 && run.stage !== 'upgrade' && !over) {
-      const saved = el(
-        'span',
-        'sw-run__saved',
-        banked === 1 ? '1 upgrade saved' : `${banked} upgrades saved`,
-      );
+      const saved = el('span', 'sw-run__saved', t('flow.strip.saved', { n: banked }));
       saved.dataset.testid = 'run-saved-picks';
-      saved.title = 'You pick it after the next boss.';
+      saved.title = t('flow.strip.savedTip');
       s.append(saved);
     }
     // hearts18: the town (each house hit costs it 1): its house, its word and its count. No row
@@ -332,17 +334,19 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   const regionDetail = (r: RegionView): HTMLElement => {
     const d = el('div', 'sw-run__detail');
     d.dataset.testid = 'run-region-detail';
-    d.append(el('p', 'sw-run__eyebrow', r.last ? 'The last region' : 'Region'));
+    d.append(
+      el('p', 'sw-run__eyebrow', t(r.last ? 'flow.region.lastEyebrow' : 'flow.region.eyebrow')),
+    );
     d.append(el('h2', 'sw-run__h', r.name));
     if (r.blurb) d.append(el('p', 'sw-run__p', r.blurb));
-    const facts = [`${r.battles} ${r.battles === 1 ? 'battle' : 'battles'}`];
-    if (r.boss) facts.push(`${r.last ? 'final' : 'boss'}: ${r.boss}`);
+    const facts = [t('flow.region.battles', { n: r.battles })];
+    if (r.boss) facts.push(t(r.last ? 'flow.region.final' : 'flow.region.boss', { boss: r.boss }));
     d.append(el('p', 'sw-run__facts', facts.join(' · ')));
     if (r.deck.length > 0) {
       // screens5 (critic4 #14): "×2 Rain ×5 Wind" counted cards nobody sees. Say it in words,
       // most common first, with each weather's icon and name.
       const kinds = [...r.deck].sort((a, b) => b.count - a.count);
-      d.append(el('p', 'sw-run__decklabel', 'Weather here'));
+      d.append(el('p', 'sw-run__decklabel', t('flow.region.weather')));
       const deck = el('div', 'sw-run__deck');
       deck.dataset.testid = 'run-region-weather';
       for (const [i, c] of kinds.entries()) {
@@ -389,11 +393,14 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       if (r.done) {
         m.dataset.done = '';
         m.disabled = true;
-        m.setAttribute('aria-label', `${r.name}: held`);
+        m.setAttribute('aria-label', t('flow.region.held', { name: r.name }));
       } else if (!r.open) {
         m.dataset.locked = '';
         m.disabled = true;
-        m.setAttribute('aria-label', `${r.name}: ${r.last ? 'after the others' : 'not open'}`);
+        m.setAttribute(
+          'aria-label',
+          t(r.last ? 'flow.region.after' : 'flow.region.closed', { name: r.name }),
+        );
       }
       map.append(m);
     }
@@ -402,7 +409,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const picked = regions.find((r) => r.id === pickedRegion);
     if (picked) body.append(regionDetail(picked));
     const go = lamp(
-      'Set out',
+      t('flow.region.setOut'),
       () => {
         if (pickedRegion) dispatch({ type: 'chooseRegion', region: pickedRegion });
       },
@@ -412,11 +419,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const saved = g.run!.cores;
     const hint =
       open.length > 1 && saved > 0
-        ? `Pick a region, then Set out. ${saved === 1 ? 'Your saved upgrade waits' : 'Your saved upgrades wait'} for the next boss.`
+        ? t('flow.region.hintSaved', { n: saved })
         : open.length > 1
-          ? 'Pick a region, then Set out. Any order; the Bay comes last.'
+          ? t('flow.region.hintAny')
           : open.length === 1 && picked?.last
-            ? 'The last region. Break the Engine.'
+            ? t('flow.region.hintLast')
             : null;
     const other = ctl.legal().filter((a) => a.type !== 'chooseRegion');
     return [body, foot(hint, ...others(other), go)];
@@ -442,10 +449,12 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         // flow15: the title never contradicts the board: "The shore holds" only when no house
         // fell, and a plural place reads "are safe" ("The Gale Cliffs are safe").
         r.kind !== 'battle' && r.regionName
-          ? `${r.regionName} ${/[^s]s$/.test(r.regionName) ? 'are' : 'is'} safe`
+          ? t(/[^s]s$/.test(r.regionName) ? 'flow.reward.safeAre' : 'flow.reward.safeIs', {
+              region: r.regionName,
+            })
           : r.housesHit > 0
-            ? 'You held on'
-            : 'Not a house lost',
+            ? t('flow.reward.heldOn')
+            : t('flow.reward.clean'),
       ),
     );
     // battles13: the battle's stars, big: ★ the win, +★ per goal met (`battleGoals`).
@@ -465,8 +474,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'p',
         'sw-run__saved',
         r.housesSaved === r.houses
-          ? `All ${r.houses} houses saved!`
-          : `${r.housesSaved} of ${r.houses} houses saved`,
+          ? t('flow.reward.allSaved', { n: r.houses })
+          : t('flow.reward.someSaved', { saved: r.housesSaved, n: r.houses }),
       );
       saved.dataset.testid = 'run-houses-saved';
       if (r.housesSaved === r.houses) saved.dataset.all = '';
@@ -527,14 +536,14 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       if (kind) c.dataset.kind = kind;
       chips.append(c);
     };
-    chip('Drowned beaten', String(r.kills));
+    chip(t('flow.reward.kills'), String(r.kills));
     // bossfeel15: the houses are the saved line above; a chip only when there were none to save.
-    if (r.houses === 0) chip(r.housesHit === 1 ? 'house hit' : 'houses hit', String(r.housesHit));
+    if (r.houses === 0) chip(t('flow.reward.housesHit', { n: r.housesHit }), String(r.housesHit));
     // "or hearts" only when the upgrade screen will offer hearts (it does below full).
     // screens5 (critic4 #6): no "charge core"; the boss's prize is simply a pick.
     if (r.core)
       chip(
-        r.glassAfter < r.glassMax ? 'pick: an upgrade or town repair' : 'upgrade to pick',
+        t(r.glassAfter < r.glassMax ? 'flow.reward.pickOrMend' : 'flow.reward.pick'),
         '+1',
         'core',
       );
@@ -570,15 +579,15 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const pickedSoFar = Math.max(0, upgradeStartCores - run.cores);
     const title =
       run.cores > 1
-        ? `${words.title} · ${run.cores} to pick`
+        ? t('flow.upgrade.toPick', { title: words.title, n: run.cores })
         : pickedSoFar > 0
-          ? `${words.title} · 1 more to pick`
+          ? t('flow.upgrade.oneMore', { title: words.title })
           : words.title;
     const note =
       run.cores > 1
-        ? `Pick one now, then ${run.cores - 1 === 1 ? 'one more' : `${run.cores - 1} more`}. Each lasts for the rest of the run.`
+        ? t('flow.upgrade.noteMany', { n: run.cores - 1 })
         : pickedSoFar > 0
-          ? 'Your last pick here. It lasts for the rest of the run.'
+          ? t('flow.upgrade.noteLast')
           : words.note;
     head.append(el('h2', 'sw-run__h', title));
     head.append(el('p', 'sw-run__p sw-run__muted', note));
@@ -614,14 +623,16 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'upgrade',
         wrightName(u.wright),
         u.name,
-        UPGRADE_SHORT[u.id] ?? u.text,
+        upgradeShort(u.id) ?? u.text,
         WRIGHT_ICON[u.wright] ?? 'star',
         u.text,
       );
       b.style.setProperty('--sw-wright', WRIGHT_COLOR[u.wright]);
       if (!u.open) {
         b.disabled = true;
-        b.append(el('span', 'sw-run__tag', u.owned ? 'Owned' : 'Not now'));
+        b.append(
+          el('span', 'sw-run__tag', t(u.owned ? 'flow.upgrade.owned' : 'flow.upgrade.notNow')),
+        );
       }
     }
     if (choices.mend) {
@@ -631,7 +642,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'mend',
         TOWN_WORD,
         content.text.screens.mend.title,
-        `${TOWN_WORD} +${to - run.glass}: ${run.glass} to ${to} of ${run.glassMax}.`,
+        t('flow.upgrade.mendLine', {
+          town: TOWN_WORD,
+          gain: to - run.glass,
+          from: run.glass,
+          to,
+          max: run.glassMax,
+        }),
         'house',
       );
       b.insertBefore(meter(run.glass, run.glassMax), b.querySelector('.sw-run__utext'));
@@ -644,30 +661,29 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     // and the gold button appears once a card is picked.
     const label =
       pickedCore === 'mend'
-        ? 'Repair'
-        : `Take ${content.upgrades[pickedCore as UpgradeId]?.name ?? ''}`;
+        ? t('flow.upgrade.repair')
+        : t('flow.upgrade.take', { name: content.upgrades[pickedCore as UpgradeId]?.name ?? '' });
     const go = chosen ? [lamp(label, () => dispatch(chosen), 'run-take')] : [];
     // What the lamp button will do, in words, before it is pressed; and what keeping means.
     const later = regionsOf(content, run, []).some((r) => !r.done && !r.last);
     // critic3 #10: no "Keep the core" when the foot says spend it (only the Bay is left).
     const keep =
       choices.skip && later
-        ? [button('sw-run__link', 'Save it for later', () => dispatch(choices.skip!))]
+        ? [button('sw-run__link', t('flow.upgrade.save'), () => dispatch(choices.skip!))]
         : [];
     for (const k of keep) k.dataset.testid = 'run-skip';
     let hint: string;
-    if (chosen && pickedCore === 'mend') hint = 'The town is repaired now.';
+    if (chosen && pickedCore === 'mend') hint = t('flow.upgrade.hintMend');
     else if (chosen) {
       const u = choices.upgrades.find((c) => c.id === pickedCore);
-      const who = u ? (content.units[u.wright]?.name ?? u.wright) : 'Your hero';
-      hint = `${who} keeps ${u?.name ?? 'it'} for the rest of the run.`;
-    } else if (!choices.skip && later) hint = 'Tap a card to pick it.';
+      const who = u ? (content.units[u.wright]?.name ?? u.wright) : t('flow.upgrade.yourHero');
+      hint = t('flow.upgrade.hintKeeps', { who, name: u?.name ?? t('flow.upgrade.it') });
+    } else if (!choices.skip && later) hint = t('flow.upgrade.hintTap');
     else if (later)
       // critic5 #5: the offer is redrawn after each boss, so don't promise these cards come back.
-      hint = `Tap a card to pick it, or save ${run.cores > 1 ? 'your picks' : 'your pick'} for after the next boss (new cards then).`;
-    else if (run.cores > 1)
-      hint = 'Tap a card to pick it. Only the Bay is left, so use your picks now.';
-    else hint = 'Tap a card to pick it. Only the Bay is left, so pick one now.';
+      hint = t('flow.upgrade.hintSave', { n: run.cores });
+    else if (run.cores > 1) hint = t('flow.upgrade.hintBayMany');
+    else hint = t('flow.upgrade.hintBayOne');
     return [shop, foot(hint, ...others(choices.other), ...keep, ...go)];
   };
 
@@ -747,7 +763,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         heroes.append(h);
       }
       center.append(heroes);
-      center.append(el('p', 'sw-run__eyebrow', 'The run is won'));
+      center.append(el('p', 'sw-run__eyebrow', t('flow.end.wonEyebrow')));
       center.append(el('h2', 'sw-run__h', content.text.run.won));
       // The epilogue's first two paragraphs fit a phone beside the totals.
       for (const para of content.text.run.epilogue.slice(0, 2))
@@ -756,7 +772,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       const reason = lostReason(g);
       const p = progressOf(content, run);
       center.append(
-        el('p', 'sw-run__eyebrow', p.regionName ? `${p.regionName}, ${p.battleLabel}` : 'Run over'),
+        el(
+          'p',
+          'sw-run__eyebrow',
+          p.regionName
+            ? t('flow.end.where', { region: p.regionName, battle: p.battleLabel ?? '' })
+            : t('flow.end.over'),
+        ),
       );
       center.append(el('h2', 'sw-run__h', content.text.run.lostTitle));
       center.append(
@@ -791,27 +813,27 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     dl.dataset.after = '';
     dl.dataset.testid = 'run-totals';
     for (const row of totalsOf(run)) {
-      const t = el('div', 'sw-run__total');
-      t.dataset.key = row.key;
-      t.append(el('dt', '', row.label), el('dd', '', row.value));
-      dl.append(t);
+      const cell = el('div', 'sw-run__total');
+      cell.dataset.key = row.key;
+      cell.append(el('dt', '', row.label), el('dd', '', row.value));
+      dl.append(cell);
     }
     center.append(dl);
     const buttons: HTMLElement[] = [];
     if (deps.onQuit) {
-      const q = button('sw-run__ghost', 'Back to title', () => deps.onQuit?.());
+      const q = button('sw-run__ghost', t('flow.end.quit'), () => deps.onQuit?.());
       q.dataset.testid = 'run-quit';
       buttons.push(q);
     }
     if (last) {
-      const read = button('sw-run__ghost', 'Read the last page', () => {
+      const read = button('sw-run__ghost', t('flow.end.readLast'), () => {
         readPage = true;
         render(ctl.state, true);
       });
       read.dataset.testid = 'run-read-last';
       buttons.push(read);
     }
-    if (deps.onNewRun) buttons.push(lamp('New run', () => deps.onNewRun?.(), 'run-new'));
+    if (deps.onNewRun) buttons.push(lamp(t('flow.end.newRun'), () => deps.onNewRun?.(), 'run-new'));
     const f = foot(null, ...buttons);
     // Where Stormwatch rewards go (D-028), only when a hub is on: under the stats, not beside New
     // run (critic3 #10: the climax ended on a sign-up prompt). Keyed by the run's seed, the same
@@ -924,13 +946,17 @@ export function weatherLine(kinds: readonly { name: string; count: number }[]): 
   const sorted = [...kinds].sort((a, b) => b.count - a.count);
   const first = sorted[0];
   if (!first) return '';
-  if (sorted.length === 1) return `${first.name} every turn.`;
+  if (sorted.length === 1) return t('flow.weather.every', { name: first.name });
   const top = sorted.filter((k) => k.count === first.count).map((k) => k.name);
   const rest = sorted.filter((k) => k.count !== first.count).map((k) => k.name);
   const and = (xs: readonly string[], w: string) =>
     xs.length === 1 ? xs[0]! : `${xs.slice(0, -1).join(', ')} ${w} ${xs[xs.length - 1]}`;
-  if (rest.length === 0) return `${and(top, 'and')}, turn by turn.`;
-  return `${and(top, 'and')} most often, sometimes ${and(rest, 'or')}.`;
+  const andWord = t('flow.weather.and');
+  if (rest.length === 0) return t('flow.weather.turnByTurn', { top: and(top, andWord) });
+  return t('flow.weather.mostOften', {
+    top: and(top, andWord),
+    rest: and(rest, t('flow.weather.or')),
+  });
 }
 
 /** D-032: the stars' own look (the skin lane may restyle; the class names are the contract). */

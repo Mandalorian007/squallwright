@@ -10,6 +10,8 @@
  * The first time each hero is picked in a session it glows once and reads "New" (the coach mark):
  * no card over the board, and a tap on the strip dismisses it (and aims the ability).
  */
+
+import { t, tx as tKey } from '../content/copy';
 import type { AbilityId, BattleState } from '../rules/types';
 import { WRIGHT_COLOR, WRIGHT_NAME } from './words';
 
@@ -23,34 +25,25 @@ type Live = { hit: number; min: number; max: number };
 
 const span = (l: Live) => (l.min === l.max ? `${l.max}` : `${l.min}\u2013${l.max}`);
 
-/** One plain line per ability (kit11). Short enough for two lines of the 360 px strip. */
+/**
+ * Friendly fire, in the words: Bolt's shock on another hero (BOLT_SHOCK, R-7) and the nudge a
+ * thrown hero takes. Rule constants in TS, not data, so the kit passes them in as values.
+ */
+const SHOCK = 1;
+const NUDGE = 1;
+
+/**
+ * One plain line per ability (kit11). Short enough for two lines of the 360 px strip. The words
+ * are `kit.<ability>` in text.json; the live numbers (upgrades included) fill its holes.
+ */
 export function kitWords(a: AbilityId, l: Live, b: Pick<BattleState, 'upgrades'> | null): KitWords {
   const ups = b?.upgrades ?? [];
-  switch (a) {
-    case 'bolt':
-      return {
-        verb: 'Zap',
-        line: `Zaps a tile ${span(l)} away in a line for ${l.hit}. Chains through water. Other heroes in it take 1.`,
-      };
-    case 'gust':
-      return {
-        verb: 'Throw',
-        // truth18 (panel 17: "1–3 away" read as how far it flies; "3 damage to both" while the
-        // preview said "Osric takes 1"): the reach is where it finds its unit, the flight has no
-        // limit (R-6.7), and a slam deals `impact` to a Drowned, 1 to a hero.
-        line: `Throws the first unit within ${l.max} tiles until it slams into something. Drowned take ${l.hit}, heroes 1.${ups.includes('crosswind') ? ' Pushes his neighbours out.' : ''}`,
-      };
-    case 'rime':
-      return {
-        verb: 'Freeze',
-        line: `Freezes the first unit ${span(l)} away. A Drowned takes ${l.hit} and skips its attack. A hero can't be hurt.`,
-      };
-    case 'draft':
-      return {
-        verb: 'Pull',
-        line: `Pulls the first unit ${span(l)} away 2 tiles toward him. A Drowned takes ${l.hit}.`,
-      };
-  }
+  const vars = { range: span(l), max: l.max, damage: l.hit, shock: SHOCK, nudge: NUDGE };
+  // truth18 (panel 17: "1–3 away" read as how far it flies; "3 damage to both" while the
+  // preview said "Osric takes 1"): Gust's reach is where it finds its unit, the flight has no
+  // limit (R-6.7), and a slam deals `impact` to a Drowned, 1 to a hero.
+  const extra = a === 'gust' && ups.includes('crosswind') ? t('kit.gust.crosswind') : '';
+  return { verb: tKey(`kit.${a}.verb`), line: tKey(`kit.${a}.line`, vars) + extra };
 }
 
 /** What the strip's last line says about where the ability works right now. */
@@ -73,23 +66,18 @@ export type KitState =
 
 /** The strip's "where" line, in the player's words. */
 export function kitWhere(s: KitState, tap: 'Tap' | 'Click'): string {
+  const vars = { tap, tapLower: tap.toLowerCase() };
   switch (s.kind) {
     case 'targets':
-      return s.n === 1
-        ? `${tap} the marked Drowned to aim`
-        : `${s.n} Drowned marked \u2014 ${tap.toLowerCase()} one to aim`;
+      return t('kit.where.targets', { ...vars, n: s.n });
     case 'noFoe':
-      return s.canMove
-        ? 'No Drowned in line from here \u2014 move first'
-        : 'No Drowned in line from here';
+      return t(s.canMove ? 'kit.where.noFoeMove' : 'kit.where.noFoe');
     case 'empty':
-      return s.canMove
-        ? 'Nothing in line from here \u2014 move, then use it'
-        : 'Nothing in line from here';
+      return t(s.canMove ? 'kit.where.emptyMove' : 'kit.where.empty');
     case 'aiming':
-      return `${tap} ${s.foesOnly ? 'a marked Drowned' : 'a lit tile'} to aim`;
+      return t(s.foesOnly ? 'kit.where.aimFoes' : 'kit.where.aimTiles', vars);
     case 'waiting':
-      return `${tap} Confirm, or Undo to go back`;
+      return t('kit.where.waiting', vars);
     case 'done':
       return s.why;
     case 'none':
@@ -429,7 +417,13 @@ export function createKitStrip(doc: Document, onTap: () => void): KitStrip {
       else el.removeAttribute('data-coach');
       el.setAttribute(
         'aria-label',
-        `Ability card. ${name}'s ${abilityName}, ${w.verb.toLowerCase()}: ${w.line} ${whereText}`.trim(),
+        t('kit.aria', {
+          name,
+          ability: abilityName,
+          verb: w.verb.toLowerCase(),
+          line: w.line,
+          where: whereText,
+        }).trim(),
       );
     },
     resetCoach() {
