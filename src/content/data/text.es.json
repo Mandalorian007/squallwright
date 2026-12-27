@@ -1,0 +1,1663 @@
+{
+  "units": {
+    "wren": {
+      "fullName": "Wren Tallow",
+      "title": "Llamatormentas",
+      "lore": "La última mano del rayo del gremio. Su vara de cobre salió del mismísimo Motor.",
+      "tip": "El Rayo de Wren va en línea recta. Dale al agua y electrocuta a todos los que estén dentro. Los otros héroes en el agua reciben 1."
+    },
+    "osric": {
+      "fullName": "Osric Vane",
+      "title": "Artífice del vendaval",
+      "lore": "Era velero antes de que el gremio lo reclutara. No se disculpa por nada que tire por un acantilado.",
+      "tip": "La Ráfaga lanza a la primera unidad de delante hasta que choca con algo. Apunta a una roca, al borde o a otro Ahogado."
+    },
+    "hesper": {
+      "fullName": "Hesper Rime",
+      "title": "Guardiana de la escarcha",
+      "lore": "Cuidaba los faroles de las ciénagas hasta que se helaron. La marea se ha dado cuenta.",
+      "tip": "La Escarcha congela a la primera unidad en línea. Un Ahogado congelado no ataca. Un héroe congelado no recibe daño."
+    },
+    "beetle": {
+      "fullName": "Escarabajo salobre",
+      "title": "Ahogado",
+      "lore": "Carroñeros con coraza de chatarra. Van a por todo lo que esté caliente.",
+      "tip": "Muerde la casilla de al lado. Elimínalo primero y no muerde nada."
+    },
+    "spitter": {
+      "fullName": "Escupidor",
+      "title": "Ahogado",
+      "lore": "Llena su saco de limo y lo lanza por encima de los muros.",
+      "tip": "Lanza un pegote por encima de los muros. Su objetivo no cambia aunque lo muevas."
+    },
+    "shellback": {
+      "fullName": "Caparazón",
+      "title": "Ahogado",
+      "lore": "Uno viejo, que creció hasta parecer un casco. Aguanta como un ancla.",
+      "tip": "Pesa demasiado para empujarlo. Congélalo y golpéalo: el hielo le parte la concha."
+    },
+    "siphon": {
+      "fullName": "Sifón",
+      "title": "Ahogado",
+      "lore": "Los creó el rayo del Motor, y ahora se lo comen.",
+      "tip": "Se bebe los rayos. Sácalo del agua y luego golpéalo."
+    },
+    "tidecaller": {
+      "fullName": "Llamamareas",
+      "title": "Ahogado",
+      "lore": "Canta y hace brotar agua de la tierra seca.",
+      "tip": "Sus inundaciones dañan casas, pero el agua nueva ayuda al Rayo de Wren."
+    },
+    "harpooner": {
+      "fullName": "Arponero",
+      "title": "Ahogado",
+      "lore": "Un ballenero ahogado. Sigue lanzando su cuerda a todo lo que esté caliente.",
+      "tip": "Su garfio vuela {harpooner.length} casillas y arrastra lo primero que atrapa {harpooner.drag} más cerca. Si lo empujas, la cuerda también se mueve."
+    },
+    "raker": {
+      "fullName": "Rastrillador",
+      "title": "Ahogado",
+      "lore": "Un segador ahogado que sigue segando juncos.",
+      "tip": "Rastrilla la casilla que tiene delante y las dos de los lados, {raker.attack} a cada una. No te pongas en fila delante de él."
+    },
+    "maelstrom": {
+      "fullName": "El Torbellino",
+      "title": "El ojo del Motor",
+      "lore": "Gira en el fondo de la bahía y se traga todo lo que se acerca.",
+      "tip": "Está en el río. Wren puede electrocutar el agua para alcanzarlo."
+    },
+    "engine": {
+      "fullName": "El Motor",
+      "title": "El Motor de Tempestades",
+      "lore": "La máquina que dejó al gremio escribir el clima. Agrietó el Muro de Mareas.",
+      "tip": "Sus rayos corren por el agua. Rómpelo y se acaba la tormenta."
+    },
+    "dredger": {
+      "fullName": "La Draga",
+      "title": "Jefa de Reedwater",
+      "lore": "Una rueda de molino a la que los Ahogados enseñaron a cavar.",
+      "tip": "Cualquier Rayo de Wren que la alcance la atasca: este turno no cava."
+    },
+    "anchor": {
+      "fullName": "El Ancla",
+      "title": "Jefa de Gale Cliffs",
+      "lore": "El ancla de un barco que nunca soltó el acantilado.",
+      "tip": "Usa la Escarcha para congelar su cadena. Así no tira."
+    },
+    "singer": {
+      "fullName": "Cantora del Coro",
+      "title": "Jefa de Rime Fens",
+      "lore": "Tres voces en el estanque quieto, inundación y helada por turnos.",
+      "tip": "Comparten un estanque. Wren puede electrocutar el estanque para dar a las tres."
+    }
+  },
+  "weather": {
+    "rain": {
+      "name": "Lluvia",
+      "text": "La lluvia empapa las casillas de charco. El suelo mojado conduce el rayo.",
+      "tip": "Wren: electrocuta a un grupo empapado."
+    },
+    "gust": {
+      "name": "Viento",
+      "text": "El viento empuja una casilla todo lo que esté sobre las flechas.",
+      "tip": "Lanza a los Ahogados contra rocas o entre ellos."
+    },
+    "frost": {
+      "name": "Helada",
+      "text": "El agua de las casillas con copo se congela, y quien esté dentro también.",
+      "tip": "Mete antes a los Ahogados en el río."
+    },
+    "squall": {
+      "name": "Borrasca",
+      "text": "Caen rayos en las casillas marcadas y corren por el agua.",
+      "tip": "Empuja a los Ahogados a las marcas."
+    }
+  },
+  "regions": {
+    "reedwater": {
+      "intro": "Ríos, juncos y pueblos molineros tranquilos. Aquí llueve mucho, y el suelo mojado conduce el Rayo de Wren.",
+      "boss": "La Draga en la presa del molino"
+    },
+    "gale-cliffs": {
+      "intro": "Acantilados con mucho viento. El viento empuja a todos, así que deja que empuje a los Ahogados por ti.",
+      "boss": "El Ancla en el bufadero"
+    },
+    "rime-fens": {
+      "intro": "Ciénagas heladas donde creció Hesper. El hielo resbala, y los Ahogados hacen brotar agua cantando.",
+      "boss": "El Coro en el estanque quieto"
+    },
+    "drowned-bay": {
+      "intro": "La batalla final, en el fondo vacío del mar. Aquí espera el Torbellino, y bajo él gira el Motor.",
+      "boss": "El Torbellino y el Motor"
+    }
+  },
+  "records": [
+    {
+      "title": "Estudio de los cimientos del Muro de Mareas",
+      "body": [
+        "Desde que se encendió el Motor, los cimientos del Muro de Mareas bajan un palmo cada estación. El fondo de la bahía se mueve debajo, despacio, en círculo.",
+        "Ninguna tormenta ha llegado al valle en dos años. Pido al consejo que pare el Motor un mes de cada doce. El consejo ha tomado nota."
+      ],
+      "hand": "Agrimensor del gremio, año dos del Motor"
+    },
+    {
+      "title": "Actas del Consejo de Artífices",
+      "body": [
+        "La flota habla de un giro lento en la bahía, y de cosas en el fondo que reptan hacia la luz de los faroles. Las grietas del agrimensor ya llegan a los sótanos del pueblo molinero.",
+        "Se resuelve: las grietas son viejas. Se resuelve: ningún héroe será quien deje volver las tormentas. Se resuelve: el estudio no se copiará."
+      ],
+      "hand": "Actas del consejo, año siete del Motor"
+    },
+    {
+      "title": "Una carta nunca enviada",
+      "body": [
+        "Nunca paramos las tormentas. Las escribimos en otro sitio, y ese sitio era el fondo de la bahía. Cada tormenta que desviamos sigue ahí abajo, girando, y ahora tiene un ojo.",
+        "Los Ahogados son lo que remueve. El Motor no se puede arreglar ni frenar. Hay que romperlo. No logré que el consejo lo dijera."
+      ],
+      "hand": "Sin enviar, de puño del maestro del gremio, la noche que se inundó la sala"
+    },
+    {
+      "title": "La orden fundacional del Motor",
+      "body": [
+        "El clima no se puede deshacer, solo mover. El Motor escribirá cada tormenta en el fondo de la bahía, donde no vive nadie.",
+        "El Muro de Mareas contendrá lo que se acumule allí cincuenta años, quizá cien. Que el consejo que venga decida qué hacer entonces. El valle nunca tiene por qué saber lo que costaron sus cielos despejados."
+      ],
+      "hand": "Sellada en el Motor por el consejo fundador, año uno"
+    }
+  ],
+  "run": {
+    "epilogue": [
+      "El Motor deja de girar y la bahía se calma. Ahora la lluvia cae donde quiere, y nadie volverá a escribir el clima.",
+      "El valle reconstruye a mano el Muro de Mareas, y todas las ventanas tras él están iluminadas. En primavera, tres héroes abren una sede del gremio sin Motor. Siguen mirando el tiempo. Alguien tiene que hacerlo."
+    ],
+    "won": "¡Has roto el Motor!",
+    "lostTitle": "Esta vez gana la tormenta",
+    "lost": {
+      "glassEmpty": "El pueblo recibió demasiados golpes. El valle te esperará cuando vuelvas.",
+      "wrightsDown": "Los tres héroes han caído. Descansa y vuelve a intentarlo."
+    },
+    "again": "¿Otra vuelta? Empieza una partida nueva."
+  },
+  "screens": {
+    "record": {
+      "title": "De los archivos del gremio"
+    },
+    "upgrade": {
+      "title": "Elige una mejora",
+      "note": "Elige una. Dura el resto de la partida."
+    },
+    "mend": {
+      "title": "Repara el pueblo"
+    }
+  },
+  "results": {
+    "clean": [
+      "¡Ni una casa tocada!",
+      "Todas las ventanas siguen encendidas.",
+      "Impecable. El valle lo celebra.",
+      "Perfecto. Ni un rasguño.",
+      "El valle ni se despertó.",
+      "Todos los faroles siguen ardiendo.",
+      "¡El gremio está orgulloso de ti!"
+    ],
+    "won": [
+      "Los Ahogados se hunden en la bahía.",
+      "El valle aguanta. ¡Bien hecho!",
+      "Con algún golpe, pero lo lograste.",
+      "¡Victoria! Gotean algunos tejados.",
+      "La tormenta sigue su camino, y tú también.",
+      "Botas mojadas, casas secas. Casi.",
+      "¡Ganaste! ¿Tres estrellas la próxima?"
+    ],
+    "lost": [
+      "¡Por poco! Inténtalo otra vez.",
+      "Esta vez los Ahogados tuvieron suerte.",
+      "Casi lo tenías. ¿Otra vez?",
+      "Sacúdetelo. Tú puedes.",
+      "Cada intento enseña algo nuevo.",
+      "Ya casi. ¿Una más?",
+      "Esta ronda es para la tormenta."
+    ]
+  },
+  "tutorial": {
+    "intents": "Las marcas rojas muestran dónde golpean después los Ahogados.",
+    "selectWright": "Toca a Wren, tu heroína del rayo.",
+    "move": "Toca una casilla iluminada para mover a {hero}; Deshacer lo revierte.",
+    "ability": "Toca un objetivo iluminado y luego Confirmar.",
+    "endTurn": "Toca Fin del turno al acabar, o Pista si te atascas.",
+    "throwPick": "Toca a Osric para lanzar a un Ahogado con la Ráfaga.",
+    "throwAim": "Ráfaga de Osric: toca un Ahogado marcado y luego Confirmar.",
+    "lancePick": "Toca a Hesper para congelar a un Ahogado con la Escarcha.",
+    "lanceAim": "Escarcha de Hesper: toca un Ahogado marcado y luego Confirmar."
+  },
+  "howto": {
+    "title": "Cómo se juega",
+    "cards": [
+      {
+        "title": "Protege las casas",
+        "text": "Los Ahogados atacan las casas. Cada golpe a una casa le cuesta 1 al pueblo."
+      },
+      {
+        "title": "Ve cada ataque",
+        "text": "Las marcas rojas muestran dónde golpea después cada Ahogado."
+      },
+      {
+        "title": "Muévete y actúa",
+        "text": "Toca un héroe y luego una casilla iluminada para moverlo. Una habilidad por turno: tócala, toca un objetivo y vuelve a tocar."
+      },
+      {
+        "title": "Rayo, Ráfaga, Escarcha",
+        "text": "El Rayo de Wren va en línea. La Ráfaga de Osric lanza a un Ahogado contra las cosas. La Escarcha de Hesper congela a uno."
+      },
+      {
+        "title": "Usa el clima",
+        "text": "La ficha del clima muestra qué hará después la Lluvia, el Viento o la Helada. Úsalo contra los Ahogados."
+      },
+      {
+        "title": "Sin jugadas malas",
+        "text": "Deshaz lo que quieras, toca Pista si te atascas. ¿Pierdes una batalla? Toca Reintentar, tantas veces como quieras."
+      }
+    ]
+  },
+  "daily": {
+    "title": "Borrasca diaria",
+    "note": "Una tormenta al día, la misma para todos.",
+    "labels": {
+      "turns": "Turnos",
+      "glass": "Pueblo",
+      "houses": "Casas a salvo",
+      "kills": "Ahogados vencidos",
+      "streak": "Racha",
+      "best": "Mejor",
+      "attempts": "Intentos"
+    },
+    "outcomes": {
+      "survived": "Costa a salvo",
+      "shoreCleared": "Orilla despejada",
+      "bossDefeated": "Tormenta rota",
+      "engineBroken": "Tormenta rota",
+      "glassEmpty": "Cayó el pueblo",
+      "wrightsDown": "Héroes caídos"
+    },
+    "streak": {
+      "none": "Aún no hay racha.",
+      "one": "Día uno. ¡Buen comienzo!",
+      "many": "Días seguidos: {n}!",
+      "won": "Victorias seguidas: {n}!"
+    },
+    "share": "Copiar",
+    "copied": "¡Copiado!",
+    "manual": "Selecciona el texto para copiarlo.",
+    "retry": "Jugar otra vez",
+    "done": "Juega cuanto quieras. Cuenta tu mejor intento. A medianoche UTC llega una tormenta nueva."
+  },
+  "ui": {
+    "endTurn": {
+      "skip": "Saltar la repetición",
+      "confirm": "Confirmar fin del turno"
+    },
+    "tags": {
+      "conducts": {
+        "label": "Conduce el rayo",
+        "tip": "En el agua, el Rayo de Wren lo atraviesa. Electrocuta el agua para alcanzarlo."
+      },
+      "chain": {
+        "label": "Cadena",
+        "tip": "Tira hacia sí de la primera unidad o casa en línea."
+      },
+      "frost": {
+        "label": "Helada",
+        "tip": "Cada dos turnos, su estanque se congela, y quien esté dentro también."
+      },
+      "still": {
+        "label": "No se mueve",
+        "tip": "No se puede mover. Mueve todo lo demás."
+      }
+    },
+    "idle": {
+      "act": "Toca un héroe para moverlo o actuar. Toca Fin del turno al acabar.",
+      "end": "Ya han actuado todos. ¡Toca Fin del turno!"
+    }
+  },
+  "difficulty": {
+    "title": "¿Cuánta tormenta?",
+    "note": "Puedes cambiarlo cuando quieras en Ajustes.",
+    "label": "Dificultad",
+    "change": "Los cambios se aplican desde la próxima batalla.",
+    "back": "Atrás",
+    "levels": {
+      "calm": {
+        "name": "Calma",
+        "line": "Oleadas más pequeñas. Relájate y disfruta la historia."
+      },
+      "squall": {
+        "name": "Borrasca",
+        "line": "La tormenta tal como se pensó. Empieza aquí."
+      },
+      "tempest": {
+        "name": "Tempestad",
+        "line": "Oleadas más grandes. Para artífices curtidos."
+      }
+    }
+  },
+  "levels": {
+    "title": "Batallas",
+    "note": "Repite cualquier batalla que hayas ganado. Supera tu récord para ganar más estrellas.",
+    "empty": "Gana una batalla en una partida y aparecerá aquí.",
+    "locked": "Gánala en una partida",
+    "boss": "Jefe",
+    "best": "Récord",
+    "newBest": "¡Nuevo récord!",
+    "replay": "Repetir",
+    "back": "Atrás",
+    "done": "Hecho",
+    "stars": "Estrellas"
+  },
+  "kit": {
+    "bolt": {
+      "verb": "Electrocutar",
+      "line": "Electrocuta una casilla a {range} en línea por {damage}. Se propaga por el agua. Los otros héroes dentro reciben {shock}."
+    },
+    "gust": {
+      "verb": "Lanzar",
+      "line": "Lanza a la primera unidad a {max} casillas o menos hasta que choca con algo. Los Ahogados reciben {damage}, los héroes {nudge}.",
+      "crosswind": " Aparta a sus vecinos."
+    },
+    "rime": {
+      "verb": "Congelar",
+      "line": "Congela a la primera unidad a {range}. Un Ahogado recibe {damage} y no ataca. Un héroe no recibe daño."
+    },
+    "draft": {
+      "verb": "Atraer",
+      "line": "Atrae {size} casillas hacia él a la primera unidad a {range}. Un Ahogado recibe {damage}."
+    },
+    "where": {
+      "targets": {
+        "one": "{tap} el Ahogado marcado para apuntar",
+        "other": "# Ahogados marcados — {tapLower} uno para apuntar"
+      },
+      "noFoeMove": "No hay Ahogados en línea desde aquí — muévete antes",
+      "noFoe": "No hay Ahogados en línea desde aquí",
+      "emptyMove": "No hay nada en línea desde aquí — muévete y úsala",
+      "empty": "No hay nada en línea desde aquí",
+      "aimFoes": "{tap} un Ahogado marcado para apuntar",
+      "aimTiles": "{tap} una casilla iluminada para apuntar",
+      "waiting": "{tap} Confirmar, o Deshacer para volver"
+    },
+    "aria": "Carta de habilidad. {ability} de {name}, {verb}: {line} {where}",
+    "new": "Nuevo"
+  },
+  "words": {
+    "needs": {
+      "bolt": "Necesita un objetivo en línea a {bolt.maxRange} o menos",
+      "gust": "Necesita una unidad a {gust.maxRange} o menos en línea",
+      "rime": "Necesita una unidad a {rime.maxRange} o menos en línea",
+      "none": "Sin objetivo desde aquí"
+    },
+    "coldNote": "El hielo no puede retenerlo.",
+    "refusal": {
+      "tiles": "{max, plural, one {{reach} casilla} other {{reach} casillas}}",
+      "straight": "{ability} solo va en línea recta.",
+      "tooFar": "Demasiado lejos: {ability} llega a {tiles}.",
+      "tooClose": "Demasiado cerca: {ability} llega a {tiles}.",
+      "noFreeze": "Nada que congelar ahí: {ability} necesita una unidad.",
+      "noHurl": "Nada que lanzar ahí: {ability} necesita una unidad.",
+      "blocked": "{ability} no llega a {what}.",
+      "refused": "{ability} no puede congelar {what}: {why}.",
+      "cantReach": "{ability} no llega a {what}: {why}.",
+      "there": "ahí",
+      "that": "eso"
+    },
+    "band": {
+      "noMarks": "Sin marcas",
+      "markedTiles": "{n, plural, one {# casilla marcada} other {# casillas marcadas}}",
+      "nothingToHide": "Nada que ocultar",
+      "spawnMarks": "{n, plural, one {# marca de aparición} other {# marcas de aparición}}",
+      "nextWide": "La próxima carta es amplia",
+      "noTiles": "Sin casillas",
+      "onTiles": "En casillas con {sign}",
+      "wide": "{label} (amplia)"
+    },
+    "sign": {
+      "rain": "charcos",
+      "gust": "flechas",
+      "frost": "copos",
+      "other": "marcas"
+    },
+    "dir": {
+      "N": "arriba a la derecha",
+      "E": "abajo a la derecha",
+      "S": "abajo a la izquierda",
+      "W": "arriba a la izquierda"
+    },
+    "spawnLabel": "Ahogados|salen aquí,|y avanzan",
+    "move": {
+      "falls": "{name} cae",
+      "bumps": "{name} choca, recibe {n}",
+      "stays": "{name} se queda",
+      "slides": "{name} se desliza {steps}",
+      "slidesIce": "{name} se desliza {steps} sobre el hielo",
+      "slideBumps": "{slide}, choca, recibe {n}",
+      "line": "{moves}.",
+      "more": "{moves}, {n} más."
+    },
+    "effect": {
+      "misses": "Este turno no cae en el tablero.",
+      "rain": "La lluvia empapa las casillas de charco. El suelo mojado conduce el rayo.",
+      "gust": "Todo lo que está en las flechas se desliza 1 casilla{dir}. Lo pesado aguanta.",
+      "gustIce": "Todo lo que está en las flechas se desliza 1 casilla{dir}, más sobre hielo. Lo pesado aguanta.",
+      "gustNow": "{base} Este turno: {now}",
+      "frost": "El agua de las casillas con copo se congela, y quien esté dentro también.",
+      "squallNone": "Este turno no hay rayos.",
+      "squall": "Caen rayos en {n, plural, one {# casilla marcada} other {# casillas marcadas}} por {damage} y corren por el agua.",
+      "fog": "Llega la niebla.",
+      "calm": "Un turno tranquilo. El próximo clima cubre el doble."
+    },
+    "short": {
+      "misses": "No cae en el tablero.",
+      "rain": "Las casillas se mojan. Lo mojado conduce el rayo.",
+      "gust": "El viento empuja unidades 1{dir}.",
+      "gustIce": "El viento desliza unidades{dir}, más sobre hielo.",
+      "frost": "El agua se congela, y quien esté dentro.",
+      "squallNone": "Sin rayos.",
+      "squall": "Rayos en las marcas por {damage}.",
+      "fog": "Llega la niebla.",
+      "calm": "Un turno tranquilo."
+    },
+    "weatherWhen": "Golpea tras tu turno, antes de que ataquen los Ahogados.",
+    "nextCard": {
+      "wide": "El próximo clima cubre el doble.",
+      "new": "Clima nuevo el próximo turno."
+    },
+    "banner": {
+      "telegraph": {
+        "title": "Atención",
+        "note": "Los Ahogados eligen sus objetivos"
+      },
+      "almanac": {
+        "title": "Clima",
+        "note": "La tormenta elige sus casillas"
+      },
+      "player": {
+        "title": "Tu turno",
+        "note": "Cada héroe puede moverse y actuar"
+      },
+      "weather": {
+        "title": "Clima",
+        "note": "Golpea la tormenta"
+      },
+      "drowned": {
+        "title": "Mueven los Ahogados",
+        "note": "Golpean lo que marcaron"
+      },
+      "surface": {
+        "title": "Más Ahogados",
+        "note": "Salen en las marcas y avanzan"
+      },
+      "deploy": {
+        "title": "Prepárate",
+        "note": "Tus héroes ocupan sus puestos"
+      },
+      "firstRise": {
+        "title": "Surgen los Ahogados",
+        "note": "En las marcas, y luego avanzan"
+      }
+    },
+    "turn": {
+      "limited": "Turno {turn} de {limit}",
+      "boss": "Turno {turn} · {boss}",
+      "plain": "Turno {turn}"
+    },
+    "tile": {
+      "wet": {
+        "name": "Suelo mojado",
+        "text": "Conduce el rayo. Se seca en {n, plural, one {# turno} other {# turnos}}."
+      },
+      "moss": {
+        "name": "Musgo",
+        "text": "Suelo firme. No conduce el rayo."
+      },
+      "water": {
+        "name": "Río",
+        "text": "Conduce el rayo. Electrocútalo para dar a todos los que estén dentro."
+      },
+      "ice": {
+        "name": "Hielo",
+        "text": "Resbala: lo que empujes encima se desliza. No conduce el rayo."
+      },
+      "chasm": {
+        "name": "Abismo",
+        "text": "Empuja dentro a un Ahogado y desaparece para siempre. Los jefes son demasiado grandes para caer."
+      },
+      "rock": {
+        "name": "Roca",
+        "text": "Bloquea el paso. Si lo empujan contra ella, un Ahogado recibe {rules.bumpDrowned}, y un héroe o jefe {rules.bumpHero}."
+      },
+      "mountain": {
+        "name": "Peñasco",
+        "text": "Bloquea el paso. Si lo empujan contra él, un Ahogado recibe {rules.bumpDrowned}, y un héroe o jefe {rules.bumpHero}."
+      },
+      "houseHit": {
+        "name": "Casa",
+        "text": "Golpeada {n, plural, one {una vez} other {# veces}} en esta batalla. Cada golpe le cuesta 1 al pueblo."
+      },
+      "house": {
+        "name": "Casa",
+        "text": "Aquí vive gente. Cada golpe le cuesta 1 al pueblo."
+      }
+    },
+    "target": {
+      "offBoard": "nada (fuera del tablero)",
+      "unit": "un {name}",
+      "house": "una casa",
+      "nothing": "nada"
+    },
+    "intent": {
+      "frozen": "Congelado: no ataca.",
+      "none": "No ataca este turno.",
+      "melee": "Golpea la casilla a la que apunta por {damage}: {what}.",
+      "sweep": "Rastrilla las 3 casillas en fila que tiene delante por {damage} cada una. Ahora no hay nada.",
+      "sweepHit": "Rastrilla las 3 casillas en fila que tiene delante por {damage} cada una: {hit}.",
+      "lob": "Escupe a una casilla por {damage}: {what}. Empujarlo no cambia su objetivo.",
+      "floodHouses": "Inunda una zona de 2×2: {n, plural, one {# casa golpeada} other {# casas golpeadas}}.",
+      "flood": "Convierte en agua una zona de 2×2.",
+      "pull": "Se traga todo lo que tiene justo al lado.",
+      "dig": "Convierte en agua {n, plural, one {la casilla} other {las # casillas}} a las que apunta",
+      "digEach": ", {damage} a cada una",
+      "digHit": "{lead}{each}: {hit}.",
+      "digNone": "{lead}. No hay nada en medio.",
+      "line": "Golpea {n, plural, one {la casilla} other {las # casillas}} a las que apunta por {damage}.",
+      "strikes": "Rayos en {n, plural, one {# casilla} other {# casillas}} por {damage}. Corren por el agua."
+    },
+    "who": {
+      "it": "él",
+      "the": "el {name}",
+      "choir": "el Coro"
+    },
+    "hit": {
+      "houses": "{n, plural, one {# casa golpeada} other {# casas golpeadas}}",
+      "dies": "{name} muere",
+      "takes": "{name} recibe {n}"
+    },
+    "chain": {
+      "lead": "Cadena {dir}",
+      "hookLead": "Garfio {dir}",
+      "house": "{lead}: atrapa una casa. 1 casa golpeada.",
+      "nothing": "{lead}: no atrapa nada.",
+      "holds": "{lead}: atrapa a {name}, que aguanta firme.",
+      "drags": "{lead}: arrastra a {name} {n, plural, one {# casilla} other {# casillas}}",
+      "intoUnit": "contra {name}",
+      "intoTile": "hacia {tile}",
+      "dragsInto": "{what} {into}",
+      "pulls": "{lead}: tira de {name} {into}",
+      "falls": ". {name} cae",
+      "jams": ". {name} se atasca",
+      "hit": ". {hit}",
+      "end": "{what}{tail}{hit}."
+    },
+    "frost": {
+      "none": "Helada en una zona de 2×2. No hay agua abierta que congelar.",
+      "lead": "Helada en una zona de 2×2: {n, plural, one {# casilla de agua se vuelve} other {# casillas de agua se vuelven}} hielo",
+      "leadEnd": "{lead}.",
+      "froze": "{lead}. {names} {n, plural, one {se congela} other {se congelan}}",
+      "stays": "{n, plural, one {sigue congelado} other {siguen congelados}} durante tu próximo turno",
+      "allHeld": "{froze}, y {stays}.",
+      "someHeld": "{froze}. {held} {stays}.",
+      "frozeEnd": "{froze}."
+    },
+    "list": {
+      "and": "{list} y {last}",
+      "joiner": " y "
+    },
+    "armor": "Armadura {n}: cada golpe hace {n} menos, hasta que se congela.",
+    "health": "{hp} / {max} de vida",
+    "bossName": {
+      "dredger": "La Draga",
+      "anchor": "El Ancla",
+      "choir": "El Coro",
+      "maelstrom": "El Torbellino"
+    },
+    "bossEnd": {
+      "dredger": {
+        "verb": "¡ha caído!",
+        "note": "Las presas aguantan. La marea cambia."
+      },
+      "anchor": {
+        "verb": "¡ha caído!",
+        "note": "Su cadena se afloja. La marea cambia."
+      },
+      "choir": {
+        "verb": "¡se calla!",
+        "note": "El canto cesa. La marea cambia."
+      }
+    },
+    "bossFall": {
+      "dredger": {
+        "title": "¡La Draga se hunde!",
+        "story": "Su vieja rueda se astilla. El agua de Reedwater corre limpia.",
+        "line": "Un momento. Esa rueda..."
+      },
+      "anchor": {
+        "title": "¡El Ancla se suelta!",
+        "story": "Su cadena se afloja. Los acantilados respiran.",
+        "line": "Mmm. Conozco esa ancla."
+      },
+      "choir": {
+        "title": "¡El Coro se calla!",
+        "story": "El canto se corta a media nota. Las ciénagas se aquietan.",
+        "line": "Espera. Conozco esa canción."
+      },
+      "engine": {
+        "title": "¡Has roto el Motor!",
+        "story": "Deja de girar. La bahía se calma.",
+        "line": "Ya era hora, cacharro oxidado."
+      }
+    },
+    "result": {
+      "bossDown": "{name} {verb}",
+      "downVerb": "¡ha caído!",
+      "tideTurns": "La marea cambia.",
+      "boss": {
+        "title": "¡El jefe ha caído!",
+        "note": "La marea cambia."
+      },
+      "engine": {
+        "title": "¡Has roto el Motor!",
+        "note": "Se acabó la tormenta."
+      },
+      "shore": {
+        "title": "¡Orilla despejada!",
+        "note": "Todos los Ahogados vencidos. Bien hecho."
+      },
+      "held": {
+        "title": "¡Aguantaste!",
+        "note": "La marea baja. Por ahora."
+      },
+      "near": "¡Por poco!",
+      "lost": "Los Ahogados se quedaron la orilla. ¿Otra vez?",
+      "wrightsDown": "Los tres héroes han caído. ¿Otra vez?",
+      "town": "El pueblo recibió demasiados golpes. ¿Otra vez?"
+    },
+    "loss": {
+      "wrightsDown": "Tu último héroe cayó en el turno {turn}. Consejo: las marcas rojas muestran a quién golpean.",
+      "noHits": "El pueblo cayó en el turno {turn}. Consejo: Fin del turno te avisa antes.",
+      "hits": "{n, plural, one {# golpe a una casa en el turno {turn} fue} other {# golpes a casas en el turno {turn} fueron}} demasiado para el pueblo. Consejo: Fin del turno te avisa antes."
+    },
+    "stars": {
+      "three": "¡Tres estrellas! Todos los objetivos.",
+      "two": "Dos estrellas",
+      "one": "Una estrella",
+      "next": "{stars}. La próxima vez: {missed}.",
+      "aria": "{n} de 3 estrellas",
+      "townFull": "{town} intacto",
+      "plain": "{stars}.",
+      "oldThree": "¡Tres estrellas! Ni una casa tocada.",
+      "tip": "Consejo: antes de Fin del turno, hunde o empuja a cualquier Ahogado que apunte en rojo a una casa.",
+      "oldTwo": "¡Dos estrellas! Solo una casa golpeada. {tip}",
+      "oldOne": "Una estrella. {hit}. {tip}",
+      "housesN": "Golpearon {n} casas",
+      "houses": "Golpearon casas"
+    },
+    "hint": {
+      "label": "Pista",
+      "tip": "Muestra una buena jugada."
+    },
+    "undo": {
+      "label": "Deshacer",
+      "tip": "Deshace tu último movimiento o habilidad.",
+      "none": "Aún no hay nada que deshacer.",
+      "restart": "Reiniciar turno",
+      "restartTip": "Lo devuelve todo al inicio de este turno."
+    },
+    "bossTurn": "Jefe",
+    "town": "Pueblo",
+    "townLine": "{town} {n} de {max}",
+    "heroes": {
+      "unhurt": "{name}, sin heridas",
+      "allUnhurt": "Todos los héroes ilesos",
+      "down": "{name} ha caído",
+      "hurt": "{name}, con heridas ({hp}/{max})"
+    },
+    "stats": {
+      "townHits": "Golpes al pueblo",
+      "townLeft": "Pueblo restante",
+      "beaten": "Ahogados vencidos",
+      "heroesDown": "Héroes caídos",
+      "of": "{n} / {max}"
+    },
+    "good": {
+      "mended": "{town} +{n}, ahora {after} / {max}.",
+      "mendedClean": "¡Ninguna casa golpeada! {town} +{n}, ahora {after} / {max}.",
+      "clean": "¡Ninguna casa golpeada!"
+    },
+    "foot": {
+      "runLost": "La partida acaba aquí. ¡Gracias por jugar!",
+      "runWon": "La costa aguanta. ¡Ganaste la partida!",
+      "saved": "Progreso guardado. Buen momento para un descanso.",
+      "practice": "Esta es de práctica. Inténtala cuantas veces quieras.",
+      "retry": "Empieza esta batalla de nuevo con el pueblo como estaba. Sin límite."
+    },
+    "go": {
+      "seeRun": "Ver la partida",
+      "continue": "Continuar"
+    },
+    "retry": "Reintentar",
+    "giveUp": "Abandonar la partida",
+    "dive": {
+      "title": "{name} se sumerge",
+      "note": "Hunde a los Ahogados que llama para que salga."
+    },
+    "rise": {
+      "title": "{name} emerge",
+      "note": "Marca su próximo golpe y luego ataca."
+    },
+    "phase": {
+      "strikes": "Ahora, rayos en {n, plural, one {# casilla} other {# casillas}} por turno, {damage} cada uno",
+      "newShape": "Sigue luchando con otra forma",
+      "breaks": "rompe {name}",
+      "breaksIt": "lo rompe",
+      "wakes": "despierta {name}",
+      "title": "{name} despierta",
+      "note": "{prev} está roto · {note}"
+    },
+    "deployHelp": "Tus héroes están en su puesto. Toca uno para empezar."
+  },
+  "flow": {
+    "label": {
+      "end": "el final de la partida",
+      "upgrade": "{region}, eligiendo mejora",
+      "reward": "{region}, batalla {n} ganada",
+      "battle": "{region}, {battle}"
+    },
+    "regionsHeld": "{done} de {total} regiones a salvo",
+    "upgradeShort": {
+      "arc": "La cadena del Rayo salta una casilla seca.",
+      "grounded": "El Rayo llega a {n} casillas, no {bolt.maxRange}.",
+      "headwind": "El choque de la Ráfaga hace {n}, no {gust.damage}.",
+      "crosswind": "La Ráfaga también aparta a las unidades junto a Osric.",
+      "splinter": "Cada rotura salpica 1 cerca.",
+      "glacier": "La Escarcha también congela a la unidad de detrás."
+    },
+    "strip": {
+      "boss": "{label} · jefe",
+      "home": "Lowmere",
+      "won": "Partida ganada",
+      "starsLabel": "{got} estrellas de {of}",
+      "saved": {
+        "one": "1 mejora guardada",
+        "other": "# mejoras guardadas"
+      },
+      "savedTip": "La eliges tras el próximo jefe."
+    },
+    "region": {
+      "eyebrow": "Región",
+      "lastEyebrow": "La última región",
+      "battles": {
+        "one": "# batalla",
+        "other": "# batallas"
+      },
+      "boss": "jefe: {boss}",
+      "final": "final: {boss}",
+      "weather": "Clima aquí",
+      "held": "{name}: a salvo",
+      "after": "{name}: después de las demás",
+      "closed": "{name}: cerrada",
+      "setOut": "Partir",
+      "hintSaved": {
+        "one": "Elige una región y pulsa Partir. Tu mejora guardada espera al próximo jefe.",
+        "other": "Elige una región y pulsa Partir. Tus mejoras guardadas esperan al próximo jefe."
+      },
+      "hintAny": "Elige una región y pulsa Partir. En cualquier orden; la Bahía va al final.",
+      "hintLast": "La última región. Rompe el Motor."
+    },
+    "reward": {
+      "safeAre": "{region} está a salvo",
+      "safeIs": "{region} está a salvo",
+      "heldOn": "Aguantaste",
+      "clean": "Ni una casa perdida",
+      "allSaved": "¡Las {n} casas a salvo!",
+      "someSaved": "{saved} de {n} casas a salvo",
+      "kills": "Ahogados vencidos",
+      "housesHit": {
+        "one": "casa golpeada",
+        "other": "casas golpeadas"
+      },
+      "pickOrMend": "elige: una mejora o reparar el pueblo",
+      "pick": "mejora por elegir"
+    },
+    "upgrade": {
+      "toPick": "{title} · {n} por elegir",
+      "oneMore": "{title} · 1 más por elegir",
+      "noteMany": "Elige una ahora y luego {n, plural, one {una más} other {# más}}. Cada una dura el resto de la partida.",
+      "noteLast": "Tu última elección aquí. Dura el resto de la partida.",
+      "owned": "Tuya",
+      "notNow": "Ahora no",
+      "mendLine": "{town} +{gain}: de {from} a {to} de {max}.",
+      "repair": "Reparar",
+      "take": "Coger {name}",
+      "save": "Guardarla para luego",
+      "hintMend": "El pueblo ya está reparado.",
+      "yourHero": "Tu héroe",
+      "it": "la",
+      "hintKeeps": "{who} conserva {name} el resto de la partida.",
+      "hintTap": "Toca una carta para elegirla.",
+      "hintSave": "Toca una carta para elegirla, o guarda {n, plural, =0 {tu elección} one {tu elección} other {tus elecciones}} para después del próximo jefe (entonces habrá cartas nuevas).",
+      "hintBayMany": "Toca una carta para elegirla. Solo queda la Bahía, así que usa tus elecciones ya.",
+      "hintBayOne": "Toca una carta para elegirla. Solo queda la Bahía, así que elige una ya."
+    },
+    "end": {
+      "wonEyebrow": "Partida ganada",
+      "where": "{region}, {battle}",
+      "over": "Fin de la partida",
+      "quit": "Volver al inicio",
+      "readLast": "Leer la última página",
+      "newRun": "Nueva partida"
+    },
+    "weather": {
+      "every": "{name} cada turno.",
+      "turnByTurn": "{top}, turno a turno.",
+      "mostOften": "Sobre todo {top}, a veces {rest}.",
+      "and": "y",
+      "or": "o"
+    }
+  },
+  "runView": {
+    "mode": "Borrasca diaria · {date}",
+    "battleLabel": "batalla {n} de {of}",
+    "why": {
+      "boss": "Jefe vencido",
+      "shoreCleared": "Orilla despejada",
+      "survived": "Aguantaste todos los turnos",
+      "engineBroken": "Motor roto",
+      "battle": "Batalla ganada"
+    },
+    "next": {
+      "region": "Elige la siguiente región",
+      "boss": "Siguiente: el jefe, batalla {n} de {of}",
+      "battle": "Siguiente: batalla {n} de {of}",
+      "upgrade": "Siguiente: elige una mejora"
+    },
+    "go": {
+      "region": "Continuar: elige región",
+      "boss": "Continuar: el jefe",
+      "battle": "Continuar: batalla {n}",
+      "upgrade": "Continuar: elige mejora"
+    },
+    "totals": {
+      "battlesWon": "Batallas ganadas",
+      "kills": "Ahogados vencidos",
+      "housesHit": "Casas golpeadas",
+      "glass": "Pueblo restante",
+      "wrightDamage": "Daño a héroes",
+      "wrightsDown": "Héroes caídos"
+    },
+    "page": {
+      "title": "Archivos de {region}",
+      "body": "Una página manchada de agua de los archivos del gremio. Casi toda la tinta se ha corrido.",
+      "hand": "Archivos del gremio"
+    }
+  },
+  "title": {
+    "tagline": "Apunta la tormenta a los Ahogados. Mantén secas todas las casas.",
+    "start": "Jugar",
+    "newRun": "Nueva partida",
+    "ask": {
+      "label": "¿Empezar de nuevo?",
+      "line": "¿Empezar de nuevo? Tu partida actual termina.",
+      "keep": "Seguir mi partida",
+      "go": "Empezar de nuevo"
+    },
+    "settings": "Ajustes",
+    "replay": "Repetir el tutorial",
+    "replayed": "El tutorial se jugará otra vez.",
+    "update": "Actualización lista · Reiniciar",
+    "nextStorm": {
+      "line": "¿Nos vemos en la próxima tormenta? La costa te necesita otra vez.",
+      "tempest": "¿Nos vemos en la próxima tormenta? Prueba {level} en Ajustes para oleadas más grandes."
+    }
+  },
+  "settings": {
+    "title": "Ajustes",
+    "sound": "Sonido",
+    "music": "Música",
+    "effects": "Efectos",
+    "motion": "Reducir movimiento",
+    "motionNote": "Auto sigue a tu dispositivo.",
+    "text": "Tamaño del texto",
+    "haptics": "Vibración",
+    "about": "Acerca de y créditos",
+    "reset": "Borrar progreso",
+    "done": "Hecho",
+    "resetTitle": "¿Borrar progreso?",
+    "resetBody": "Tu partida, estrellas, récord de la Borrasca diaria y tutorial empiezan de cero. Tus ajustes se quedan. No se puede deshacer.",
+    "resetKeep": "Conservar progreso",
+    "resetGo": "Borrar",
+    "aboutTitle": "Acerca de",
+    "version": "Versión",
+    "credits": "Créditos",
+    "creditLines": [
+      "Squallwright: un juego de táctica y clima.",
+      "Hecho con el motor Thunderclap.",
+      "Diseñado y creado con ayuda de IA.",
+      "Todo el arte, la música y el sonido están hechos con código."
+    ],
+    "privacy": "Privacidad",
+    "privacyLine": "Pronto habrá detalles de privacidad.",
+    "licences": "Licencias de código abierto",
+    "on": "Sí",
+    "off": "No",
+    "auto": "Auto",
+    "normal": "Normal",
+    "large": "Grande",
+    "language": "Idioma",
+    "languageNote": "El juego se recarga en el idioma que elijas.",
+    "languages": {
+      "en": "English",
+      "es": "Español"
+    }
+  },
+  "story": {
+    "share": {
+      "text": "Squallwright · Fin\nRompí la tormenta y salvé la costa.{tally}",
+      "tally": " ★ {n, plural, one {# estrella} other {# estrellas}} en {b, plural, one {# batalla} other {# batallas}}.",
+      "title": "Squallwright",
+      "copy": "Copiar resultado"
+    },
+    "tap": {
+      "continue": "Toca para continuar",
+      "play": "Toca para jugar"
+    },
+    "skip": "Saltar",
+    "done": "Continuar"
+  },
+  "menus": {
+    "howto": {
+      "gotIt": "Entendido"
+    },
+    "idle": {
+      "act": "Toca un héroe para moverlo o actuar. Fin del turno cuando acabes.",
+      "end": "Todos tus héroes han actuado. Toca Fin del turno."
+    }
+  },
+  "model": {
+    "why": {
+      "notInLine": "no está en línea",
+      "outOfRange": "fuera de alcance ({max})",
+      "tooClose": "demasiado cerca ({range})",
+      "firstInLine": "{who} es el primero en línea",
+      "inTheWayGust": "{who} está en medio y recibe la ráfaga antes",
+      "inTheWayPull": "{who} está en medio y recibe el tirón antes",
+      "nothingToFreeze": "no hay nada que congelar ahí",
+      "nothingToHurl": "no hay nada que lanzar ahí",
+      "frozen": "{who} ya está congelado",
+      "underWater": "{who} está bajo el agua",
+      "boss": "el hielo no puede con un jefe"
+    },
+    "the": "el {name}",
+    "range": "{min} a {max}",
+    "reach": {
+      "line": "en línea recta",
+      "next": "solo la casilla de al lado",
+      "span": "{min}-{max}",
+      "tiles": "{range} casillas en línea"
+    },
+    "aim": "{name} de {who}: {reach}. {tap} {target}.",
+    "aimFoes": "un Ahogado marcado",
+    "aimTile": "una casilla iluminada",
+    "tap": "Toca",
+    "click": "Haz clic en",
+    "ready": "Listo",
+    "hurt": "{who} recibe {n} si tocas {button}.",
+    "calm": {
+      "bossHit": "El jefe espera este turno. Golpéalo o prepárate.",
+      "bossWait": "El jefe espera este turno. Prepárate.",
+      "allSet": "Todo listo. {tap} Listo.",
+      "rise": "Salen el próximo turno. Prepárate.",
+      "isSet": "{who} está en su puesto. {tap} {names} ahora."
+    },
+    "moveTo": "{tap} una casilla iluminada para mover a {who}.",
+    "noneCanAct": "Ningún héroe puede actuar. Toca Fin del turno.",
+    "hidden": "Viene un Ahogado oculto. Toca Fin del turno.",
+    "noneCanHit": "Ningún héroe puede golpear a un Ahogado ahora. Toca Fin del turno.",
+    "stillFree": "{tap} {names}: aún puede actuar.",
+    "bothCan": "{tap} {names}: los dos pueden actuar aún.",
+    "pickHero": "{tap} un héroe para elegirlo.",
+    "confirmTo": "Toca Confirmar, o la casilla otra vez, para {verb}.",
+    "glowing": "{tap} la casilla brillante para moverte ahí.",
+    "noTarget": "{who} no tiene objetivo ahí.",
+    "undoOr": "{lead} Deshacer, o {tap} a {who}.",
+    "undoPick": "{lead} Deshacer, o elige otro héroe.",
+    "undoBack": "{lead} Deshacer para volver.",
+    "pickTarget": "{who}: {tap} un objetivo iluminado.",
+    "targetConfirm": "{tap} un objetivo iluminado y luego Confirmar.",
+    "litTarget": "un objetivo iluminado",
+    "next": "{tap} {names} ahora.",
+    "or": "{list} o {last}",
+    "rewind": "Toca Reiniciar turno otra vez para rebobinar el turno."
+  },
+  "hint": {
+    "doom": {
+      "fall": "¡{who} va a caer!",
+      "down": "¡{who} va a caer!",
+      "many": "¡{list} y {last} van a caer!"
+    },
+    "undo": "Toca Deshacer.",
+    "and": "{list} y {last}",
+    "the": "el {name}",
+    "water": "el agua",
+    "litTile": "la casilla iluminada",
+    "by": "{place} junto a {foe}",
+    "verb": {
+      "bolt": "electrocutar",
+      "gust": "lanzar",
+      "rime": "congelar",
+      "draft": "atraer",
+      "fallback": "usar"
+    },
+    "ability": {
+      "bolt": "Rayo",
+      "gust": "Ráfaga",
+      "rime": "Escarcha",
+      "draft": "Corriente"
+    },
+    "rule": {
+      "dredger": "El agua electrocuta y atasca a la Draga.",
+      "choir": "{n, plural, =0 {El estanque lo lleva hasta una cantora.} one {El estanque lo lleva hasta una cantora.} other {El estanque electrocuta a # cantoras.}}",
+      "maelstrom": "{n, plural, =0 {El Torbellino se lo traga.} one {El Torbellino se lo traga.} other {El Torbellino se traga a # de ellos.}}",
+      "anchor": "La cadena del Ancla agarra a un Ahogado en su lugar."
+    },
+    "saves": "{n, plural, one {Salva una casa.} other {Salva # casas.}}",
+    "kills": "{n, plural, one {Elimina a uno.} other {Elimina a # de ellos.}}",
+    "win": "¡Gana la batalla!",
+    "hits": "Golpea por {n}.",
+    "shields": "Protege a {who} de {n}.",
+    "cost": {
+      "now": "{who} recibe {n}",
+      "next": "{who} recibe {n} el próximo turno",
+      "nextFrom": "{who} recibe {n} de {foe} el próximo turno"
+    },
+    "calm": "Todo listo. Toca Listo.",
+    "helpless": "{n, plural, one {Nada evita ese golpe.} other {Nada evita esos golpes.}}",
+    "safe": "Todas las casas están a salvo.",
+    "idle": "{head} {names} {n, plural, one {está libre} other {están libres}}: toca Fin del turno.",
+    "endTurn": "{head} Toca Fin del turno.",
+    "try": "Prueba con {who}. Toca Pista otra vez para ver dónde.",
+    "approach": "Mueve a {who} a la flecha para acercarte.",
+    "move": "Mueve a {who} a la flecha.",
+    "moveThen": "Mueve a {who} a la flecha y luego {ability}.",
+    "step": "{who}: {ability} {target}."
+  },
+  "heroPanel": {
+    "pick": "Elige un héroe",
+    "chip": {
+      "frozen": "Congelado",
+      "done": "Hecho",
+      "aiming": "Apuntando",
+      "moving": "Moviendo",
+      "moved": "Movido"
+    },
+    "frozen": "{name} está atrapado en el hielo y pasa este turno.",
+    "done": "{name} ya ha terminado este turno.",
+    "careful": "Cuidado: {danger}",
+    "nothing": "Ahí no hará nada. Prueba otra casilla iluminada.",
+    "willDo": "Hará: {words}.",
+    "step": "{name} irá aquí. Confirma, o vuelve a tocar.",
+    "aim": "Toca una casilla iluminada para ver qué hará.",
+    "canMoveThen": "Puede moverse y luego {verb}.",
+    "canMove": "Puede moverse.",
+    "movedThen": "Se ha movido. Aún puede {verb}.",
+    "moved": "Se ha movido.",
+    "pickOne": "Elegir a {name} ({verb})",
+    "pickAll": "Elige un héroe: {list}",
+    "pickItem": "{name}, {verb}",
+    "health": "{hp} de {max} de vida"
+  },
+  "cues": {
+    "throwPractice": "Turno tranquilo: practica. Toca a Osric y lanza al escarabajo.",
+    "boardNote": "Contorno: el hielo blanco frena cadenas, la roca marrón frena lanzamientos.",
+    "lancePractice": "Turno tranquilo: practica. Toca a Hesper y congela a un escarabajo.",
+    "throwAimPractice": "Ráfaga de Osric: toca el escarabajo y luego Confirmar.",
+    "lanceAimPractice": "Escarcha de Hesper: toca un escarabajo marcado y luego Confirmar.",
+    "yourHero": "tu héroe",
+    "anAbility": "una habilidad"
+  },
+  "readout": {
+    "forecastLead": "Si terminas el turno ahora:",
+    "afterLead": "Tras esta {what}, si terminas el turno:",
+    "afterLost": "cuidado: esto podría acabar la batalla",
+    "lost": "se pierde la batalla",
+    "won": "se gana la batalla",
+    "shoreWon": "despeja la orilla: batalla ganada",
+    "bossWon": "rompe {boss}: batalla ganada",
+    "anyBossWon": "rompe al jefe: batalla ganada",
+    "housesSafe": "casas a salvo",
+    "housesSafeCap": "Casas a salvo",
+    "houseHits": {
+      "one": "1 casa golpeada",
+      "other": "# golpes a casas"
+    },
+    "hurt": "{n} Ahogados heridos",
+    "townMended": "pueblo +{n}, ahora {after}/{max}",
+    "costsNow": "le cuesta {n} al pueblo ahora",
+    "then": "luego {hits}",
+    "thenSafe": "luego casas a salvo",
+    "noLongerLost": "ya no se pierde, {rest}",
+    "still": "aún {hits}",
+    "delta": "golpes a casas {b} → {a}"
+  },
+  "outcome": {
+    "hitsHouse": "golpea una casa",
+    "hitsHouses": "golpea {n} casas",
+    "goesDown": "{who} cae",
+    "shattersKills": "rompe y elimina a {who}",
+    "kills": "elimina a {who}",
+    "hitsFor": "golpea a {who} por {n}",
+    "shattersFor": "rompe a {who} por {n}",
+    "shields": "protege a {who}",
+    "freezes": "congela a {who}",
+    "wontMove": "{who} no se moverá",
+    "bumps": "{who} choca, recibe {n}",
+    "bumpsShatters": "{who} choca y se rompe, recibe {n}",
+    "atEdge": "{who} está en el borde",
+    "nothingMoves": "nada se mueve",
+    "iced": "el agua se vuelve hielo",
+    "touchesNone": "no toca a nadie",
+    "battleWon": "batalla ganada",
+    "noEffect": "Sin efecto",
+    "heroFalls": "¡{name} cae!",
+    "heroDown": "¡{name} cae!",
+    "heroesDown": "¡{names} y {last} caen!"
+  },
+  "intro": {
+    "bossFoot": "Sin límite de turnos. Tómate tu tiempo.",
+    "gotIt": "Entendido",
+    "kicker": {
+      "boss": "Jefe",
+      "weather": "Clima",
+      "newWeather": "Clima nuevo",
+      "newDrowned": "Nuevo Ahogado"
+    },
+    "weather": {
+      "rain": {
+        "name": "Lluvia",
+        "line": "Al terminar el turno, la lluvia empapa las casillas de charco. El suelo mojado conduce el Rayo."
+      },
+      "gust": {
+        "name": "Viento",
+        "line": "Al terminar el turno, todo lo que esté en las flechas se desliza 1 casilla. Deja que empuje a los Ahogados."
+      },
+      "frost": {
+        "name": "Helada",
+        "line": "Al terminar el turno, el agua de los copos se congela, y quien esté dentro también."
+      },
+      "squall": {
+        "name": "Borrasca",
+        "line": "Al terminar el turno, caen rayos en las casillas marcadas. Empuja ahí a los Ahogados."
+      },
+      "fog": {
+        "name": "Niebla",
+        "line": "La niebla oculta dónde saldrán algunos Ahogados el próximo turno. Protege las casas."
+      },
+      "calm": {
+        "name": "Calma",
+        "line": "Un turno tranquilo: sin clima. El próximo clima cubre el doble."
+      }
+    },
+    "unit": {
+      "beetle": {
+        "name": "Escarabajo salobre",
+        "line": "Muerde la casilla de al lado. Elimínalo primero y no muerde nada."
+      },
+      "spitter": {
+        "name": "Escupidor",
+        "line": "Lanza un pegote por encima de los muros. Su objetivo no cambia aunque lo muevas."
+      },
+      "shellback": {
+        "name": "Caparazón",
+        "line": "Su concha frena {shellback.armor} de cada golpe. Congélalo con la Escarcha y golpéalo: el hielo parte la concha."
+      },
+      "siphon": {
+        "name": "Sifón",
+        "line": "Se bebe los rayos. Sácalo del agua y luego golpéalo."
+      },
+      "tidecaller": {
+        "name": "Llamamareas",
+        "line": "Inunda casillas. El agua nueva ayuda al Rayo de Wren."
+      },
+      "harpooner": {
+        "name": "Arponero",
+        "line": "Su garfio vuela {harpooner.length} casillas y arrastra lo primero que atrapa {harpooner.drag} más cerca."
+      },
+      "raker": {
+        "name": "Rastrillador",
+        "line": "Rastrilla 3 casillas en fila delante de él, {raker.attack} a cada una. Separaos."
+      },
+      "dredger": {
+        "name": "La Draga",
+        "line": "Wren: electrocuta el agua a su lado. La descarga frena su excavación."
+      },
+      "anchor": {
+        "name": "El Ancla",
+        "line": "La Escarcha de Hesper congela su cadena. Así no tira."
+      },
+      "singer": {
+        "name": "El Coro",
+        "line": "Comparten un estanque. Wren puede electrocutar el estanque para dar a las tres."
+      },
+      "maelstrom": {
+        "name": "El Torbellino",
+        "line": "Está en el río. Wren puede electrocutar el agua para alcanzarlo."
+      },
+      "engine": {
+        "name": "El Motor",
+        "line": "Sus rayos corren por el agua. Rómpelo y se acaba la tormenta."
+      }
+    }
+  },
+  "portraits": {
+    "villager": "Aldeana",
+    "drowned": "Los Ahogados",
+    "dredger": "La Draga",
+    "anchor": "El Ancla",
+    "choir": "El Coro",
+    "engine": "El Motor"
+  },
+  "stormwatch": {
+    "link": "Vincular Discord",
+    "titleWhy": "Tus batallas cuentan en el Discord de Thunderclap",
+    "titleLinked": "Vinculado como {name}",
+    "confirm": {
+      "title": "¿Vincular Discord?",
+      "body": "Iniciarás sesión con Discord y volverás aquí enseguida. Tu progreso está guardado.",
+      "go": "Ir a Discord",
+      "going": "Abriendo Discord…"
+    },
+    "notNow": "Ahora no",
+    "panel": {
+      "title": "Discord",
+      "linkedAs": "Vinculado como {name}.",
+      "why": "Tus batallas cuentan en el Discord de Thunderclap: XP, logros y piezas de vestuario.",
+      "close": "Cerrar",
+      "unlink": "Desvincular"
+    },
+    "unlink": {
+      "title": "¿Desvincular Discord?",
+      "body": "Las batallas nuevas dejan de contar en Discord. Las recompensas que ya tienes se quedan.",
+      "keep": "Mantener vínculo",
+      "going": "Desvinculando…",
+      "done": "Discord desvinculado. Tus recompensas siguen en tu vestuario.",
+      "error": "No se pudo contactar con Stormwatch, así que Discord sigue vinculado. Inténtalo más tarde."
+    },
+    "endPitch": "Las recompensas van a tu vestuario de Stormwatch.",
+    "added": "{title} añadido a tu vestuario de Stormwatch.",
+    "achievement": "Logro: {title}.",
+    "waiting": "{title} te espera en Stormwatch.",
+    "waitingNote": "Tienes una recompensa esperando en Stormwatch.",
+    "linkedToast": "Discord vinculado como {name}.",
+    "endedToast": "Discord ya no está vinculado aquí. Puedes vincularlo otra vez desde el inicio.",
+    "error": {
+      "cancelled": "Se canceló el inicio de sesión en Discord. No ha cambiado nada.",
+      "expired": "El inicio de sesión en Discord tardó demasiado y se detuvo. No ha cambiado nada. Puedes reintentarlo desde el inicio.",
+      "wrongPlayer": "Ese inicio de sesión no empezó en este dispositivo, así que no se usó. No ha cambiado nada.",
+      "alreadyLinked": "Este juego ya está vinculado a otra cuenta de Discord. No ha cambiado nada.",
+      "badState": "El inicio de sesión terminó en otro navegador. Reinténtalo desde el inicio, en este navegador.",
+      "other": "Ahora mismo no se pudo vincular Discord. Puedes reintentarlo desde el inicio."
+    },
+    "rewards": {
+      "theAchievement": "El logro {title}",
+      "pieces": "{n, plural, one {# pieza de vestuario} other {# piezas de vestuario}}",
+      "achievements": "{n, plural, one {# logro} other {# logros}}",
+      "both": "{a} y {b}",
+      "waiting": "{what} te esperan en Stormwatch.",
+      "added": "{what} añadido a Stormwatch."
+    }
+  },
+  "boot": {
+    "where": {
+      "ios": "iPhone y iPad: Safari, en iOS 26 o posterior.",
+      "android": "Android: Chrome o Samsung Internet, actualizados, en Android 12 o posterior. Firefox y algunos Galaxy aún no pueden.",
+      "desktop": "Ordenador: Chrome o Edge, Safari 26 o posterior en Mac, o Firefox en Windows."
+    },
+    "try": {
+      "ios": "Actualiza a iOS 26, o activa WebGPU en Ajustes › Apps › Safari › Avanzado › Feature Flags. Luego toca Reintentar.",
+      "android": "Actualiza Chrome (Play Store › Chrome › Actualizar) y toca Reintentar.",
+      "desktop": "Actualiza tu navegador y comprueba que la aceleración por hardware esté activada en sus ajustes. Luego toca Reintentar."
+    },
+    "details": "Detalles: {detail}",
+    "inApp": "Lo has abierto dentro de otra app. Abre el enlace en tu navegador.",
+    "noGpu": {
+      "heading": "Squallwright necesita WebGPU",
+      "body": "Este navegador no dejó al juego usar WebGPU, que necesita para dibujar la tormenta.",
+      "playsIn": "Funciona en:"
+    },
+    "relighting": {
+      "heading": "Encendiendo los faroles",
+      "body": "Los gráficos se pararon un momento. Tu partida está guardada. Empezando de nuevo…"
+    },
+    "lost": {
+      "heading": "Se apagaron las luces",
+      "body": "Los gráficos dejaron de responder. Tu partida está guardada, y al recargar sigues donde lo dejaste.",
+      "advice": "Si sigue pasando, cierra otras apps y pestañas y recarga."
+    },
+    "stillLoading": "Aún cargando. Con una conexión lenta puede tardar un minuto. Si no pasa nada, actualiza tu navegador.",
+    "tryAgain": "Reintentar",
+    "copyLink": "Copiar enlace",
+    "linkCopied": "Enlace copiado",
+    "copyFailed": "No se pudo copiar"
+  },
+  "crash": {
+    "heading": "Algo ha salido mal",
+    "saved": "Tu partida está guardada. Recarga para seguir donde lo dejaste, o vuelve al inicio.",
+    "unsaved": "Recargar suele arreglarlo, o vuelve al inicio.",
+    "details": "Detalles: {detail}",
+    "update": {
+      "heading": "Nueva versión disponible",
+      "body": "Squallwright se actualizó mientras estaba abierto. Toca para recargar. Tu partida está guardada."
+    },
+    "reload": "Recargar",
+    "backToTitle": "Volver al inicio",
+    "tapToReload": "Toca para recargar"
+  },
+  "share": {
+    "showingBest": "Mostrando tu {best} de {n} {attempts}.",
+    "legend": "Un cuadro por turno: 🟩 ninguna casa golpeada · 🟧 1 golpe · 🟥 2+ golpes · ⬛ sin llegar",
+    "outcome": {
+      "shoreCleared": "Orilla despejada",
+      "survived": "Costa a salvo",
+      "stormBroken": "Tormenta rota",
+      "glassEmpty": "Cayó el pueblo",
+      "wrightsFell": "Cayeron los artífices"
+    },
+    "title": "Squallwright · Borrasca diaria #{n}",
+    "titlePlain": "Squallwright · Borrasca diaria",
+    "stats": "Turnos {turns} · Pueblo {glass}/{glassMax} · Casas {saved}/{houses}",
+    "words": {
+      "share": "Compartir",
+      "shared": "¡Compartido!",
+      "copied": "¡Copiado!",
+      "manual": "Selecciona el texto para copiarlo."
+    }
+  },
+  "install": {
+    "region": "Añade Squallwright a tu pantalla de inicio",
+    "add": "Añadir a inicio",
+    "ios": {
+      "lead": "Instalar: toca ",
+      "share": "Compartir ",
+      "then": " y luego ",
+      "add": "Añadir a pantalla de inicio",
+      "end": "."
+    },
+    "dismiss": "Descartar: no volver a mostrar"
+  },
+  "system": {
+    "manifestDescription": "Tres artífices frenan a los Ahogados apuntando la tormenta. Un juego de táctica por turnos con el clima.",
+    "lostSave": "No se pudo abrir tu partida guardada, así que empiezas de cero.",
+    "rangeTo": "a"
+  },
+  "lifetime": {
+    "title": "Récords",
+    "note": "Guardado en este dispositivo. Sin iniciar sesión.",
+    "statsHeading": "Tu tormenta hasta ahora",
+    "achievementsHeading": "Logros",
+    "earned": "Conseguido",
+    "notYet": "Aún no",
+    "done": "Hecho",
+    "stats": {
+      "runsStarted": "Partidas empezadas",
+      "runsWon": "Partidas ganadas",
+      "battlesWon": "Batallas ganadas",
+      "bossesBeaten": "Jefes vencidos",
+      "drownedBeaten": "Ahogados vencidos",
+      "bestStreak": "Mejor racha diaria",
+      "stars": "Estrellas en total"
+    },
+    "achievements": {
+      "first_win": "Gana una batalla en una partida o una Borrasca diaria.",
+      "reedwater": "Vence a la Draga en la presa del molino.",
+      "gale_cliffs": "Vence al Ancla en el bufadero.",
+      "rime_fens": "Vence al Coro en el estanque quieto.",
+      "every_lamp": "Vence a un jefe sin que golpeen ninguna casa.",
+      "daily": "Gana una Borrasca diaria.",
+      "engine": "Gana una partida rompiendo el Motor."
+    }
+  },
+  "hud": {
+    "backToTitle": "Volver al inicio",
+    "close": "Cerrar",
+    "easyRetry": "Reintentar en Fácil",
+    "restarted": "Turno reiniciado.",
+    "abil": {
+      "tapHero": "Toca un héroe para actuar",
+      "canUndo": "Se puede deshacer",
+      "place": "{tap} una casilla iluminada para colocar a {who}",
+      "pickHero": "Elige un héroe para ver qué puede hacer.",
+      "tapTile": "Toca una casilla",
+      "moved": "Movido",
+      "noEffect": "Sin efecto",
+      "confirmMove": "Confirmar movimiento",
+      "confirmLabel": "Confirmar {name}. {warn}Puedes deshacerlo.",
+      "ability": "habilidad",
+      "warning": "Aviso: {what}",
+      "afterMove": "Tras moverte",
+      "noTarget": "Sin objetivo",
+      "useHere": "Usar aquí",
+      "noTargetHere": "Sin objetivo aquí",
+      "readyAfter": "Lista tras este movimiento",
+      "markedTile": "{tap} una casilla marcada",
+      "tapOrConfirm": "Toca otra vez o Confirmar",
+      "clickCast": "Clic para lanzar",
+      "tapCast": "Toca otra vez para lanzar",
+      "acted": "{who} ya ha actuado este turno",
+      "frozen": "{who} está congelado este turno",
+      "aria": {
+        "aiming": "apuntando.",
+        "noTarget": "sin objetivo desde aquí. {need}.",
+        "afterMove": "Úsala tras moverte.",
+        "noFoe": "ningún Ahogado a tu alcance.",
+        "noFoeMove": "ningún Ahogado a tu alcance, muévete o úsala aquí."
+      },
+      "cancel": "Cancelar",
+      "confirm": "Confirmar",
+      "move": "Mover"
+    },
+    "firstInLine": {
+      "gust": "Lanza a la primera unidad hasta que choca",
+      "rime": "Congela a la primera unidad en línea",
+      "draft": "Atrae {draft.size} casillas a la primera unidad"
+    },
+    "why": {
+      "empty": "Nada en línea — úsala tras moverte",
+      "noFoeMove": "Ningún Ahogado a tu alcance — muévete, o úsala aquí",
+      "noFoe": "Ningún Ahogado a tu alcance"
+    },
+    "banner": {
+      "noLimit": ", sin límite de turnos"
+    },
+    "controls": {
+      "undo": "Deshacer movimiento",
+      "hint": "Pista: muestra una buena jugada",
+      "hintWord": "Pista",
+      "lastStep": "Último paso",
+      "move": "Mover",
+      "restart": "Reiniciar",
+      "restartLong": "turno"
+    },
+    "chip": {
+      "frost": "En casillas ❄︎",
+      "marks": "{n, plural, one {# marca} other {# marcas}}",
+      "hidesNone": "No oculta nada",
+      "hides": "Oculta {n}",
+      "nextWide": "Próxima amplia",
+      "noTiles": "Sin casillas",
+      "wide": "Franja amplia",
+      "on": "En {sign}"
+    },
+    "boss": {
+      "weakConducts": "Punto débil: en el agua, el rayo lo atraviesa.",
+      "weakAnchor": "Punto débil: la Escarcha frena su cadena un turno."
+    },
+    "weather": {
+      "label": "Clima",
+      "card": "Carta de clima",
+      "more": "Toca para ver más.",
+      "noneYet": "Aún nada",
+      "startsTurn1": "Empieza en el turno 1",
+      "eachTurn": "Cada turno llega un clima nuevo.",
+      "nextLabel": "Próximo:",
+      "now": "Ahora: {name}",
+      "next": "Próximo: {name}.",
+      "nextWide": "Próximo: {name}, el doble de amplio.",
+      "nextTurn": "Próximo turno: {name}.",
+      "nextTurnWide": "Próximo turno: {name}, el doble de amplio.",
+      "aria": "Clima: {name}, {band}.{next} Toca para ver más.",
+      "cardWide": "{name} · amplio",
+      "noCard": "Sin carta",
+      "tip": "Consejo: {tip}"
+    },
+    "mute": {
+      "off": "Sonido desactivado. Toca para activarlo",
+      "on": "Sonido activado. Toca para silenciar"
+    },
+    "pause": {
+      "label": "Pausa",
+      "title": "En pausa",
+      "sound": "Sonido",
+      "on": "Sí",
+      "off": "No",
+      "volume": "Volumen",
+      "music": "Música",
+      "effects": "Efectos",
+      "speed": "Velocidad enemiga",
+      "resume": "Seguir",
+      "howTo": "Cómo se juega",
+      "settings": "Ajustes",
+      "saves": "La partida se guarda tras cada jugada."
+    },
+    "dock": {
+      "down": "Caído",
+      "frozen": "Congelado",
+      "done": "Hecho",
+      "canAct": "Puede actuar",
+      "ready": "Listo"
+    },
+    "turn": {
+      "word": "Turno",
+      "count": "{turn} de {limit}",
+      "final": "Último",
+      "noLimit": "Sin límite de turnos: tómate tu tiempo, la batalla dura hasta que cae el jefe.",
+      "title": "{aim}: aguanta hasta el final del turno {limit}. Estrellas por ganar, {goals}.",
+      "and": "y"
+    },
+    "forecast": {
+      "cantAct": "{who} no puede actuar desde ahí",
+      "cantHit": "{who} no puede golpear a un Ahogado desde ahí"
+    },
+    "undo": {
+      "wait": "Espera a que termine el turno.",
+      "their": "Su",
+      "blocked": "La casilla anterior de {who} está ocupada. Deshacer no puede devolverlo.",
+      "move": "Deshacer revierte un movimiento.",
+      "moveOrRestart": "Deshacer revierte un movimiento. Reiniciar turno rebobina el turno entero.",
+      "noRestart": "Aún no hay nada que reiniciar este turno."
+    },
+    "idle": {
+      "one": "{who} aún puede actuar",
+      "two": "{a}, {b} por actuar",
+      "all": "Los {n} aún pueden actuar",
+      "shortOne": "{who} puede actuar",
+      "shortMany": "{n} pueden actuar"
+    },
+    "end": {
+      "word": "Fin del turno",
+      "skip": "Saltar",
+      "enemy": "Turno enemigo",
+      "skipEnemy": "Saltar el turno enemigo",
+      "ask": "¿Terminar turno?",
+      "tapAgain": "Toca otra vez",
+      "begin": "Empezar",
+      "ready": "Listo",
+      "readyAria": "Listo: surgen los Ahogados"
+    },
+    "insp": {
+      "more": "Más",
+      "less": "Menos",
+      "heroMeta": "{role} · {hp} / {max} de vida",
+      "heroFrozen": "Congelado: no puede moverse ni actuar, no recibe daño, se desliza si lo empujan. {when}",
+      "staysFrozen": "Sigue congelado durante tu próximo turno.",
+      "thaws": "Se descongela al acabar este turno.",
+      "acts": "actúa {rank}",
+      "boss": "Jefe",
+      "drowned": "Ahogado",
+      "jammedDig": "Atascado: no cava.",
+      "jammed": "Atascado: no hace su próximo ataque.",
+      "underWater": "Bajo el agua: no recibe daño. Hunde a los Ahogados que llamó.",
+      "dive": "A media vida: se sumerge y llama a {n} Ahogados.",
+      "foeFrozen": "Congelado: no ataca. Cualquier golpe, también un choque, lo rompe por {damage} más.",
+      "beatIt": "Cómo vencerlo: {note}",
+      "ground": "Terreno",
+      "weatherHits": "{name} golpea esta casilla tras tu jugada.",
+      "rises": "Aquí sale un {who}. Ponte encima para bloquearlo (recibes {damage})."
+    }
+  },
+  "battle": {
+    "peek": {
+      "act": "Actuar",
+      "house": "Mover: {tap} una casilla iluminada. {what} aquí golpea una casa.",
+      "markedFoe": "un Ahogado marcado",
+      "markedTile": "una casilla marcada",
+      "line": "Mover: {tap} una casilla iluminada. {what}: {tap} {one}.",
+      "tap": "toca",
+      "click": "haz clic en",
+      "chip": {
+        "kills": "Elimina",
+        "killsN": "Elimina {n}",
+        "killsPlus": "Elimina +{n}",
+        "falls": "Cae",
+        "freezes": "Congela",
+        "hits": "Golpea",
+        "hitsHouse": "{base}, da a casa"
+      }
+    },
+    "doomHint": "{doom} Toca Pista o Deshacer.",
+    "nothing": "{name} no haría nada ahí. Toca una casilla a la que golpee.",
+    "pickLit": "Elige una casilla iluminada para {name}, o Cancelar.",
+    "cantStart": "{who} no puede empezar ahí. Toca una casilla iluminada.",
+    "cantWalk": "{who} no puede ir ahí. Toca una casilla iluminada, o Cancelar.",
+    "moved": "{who} se ha movido. Elige una habilidad, o Cancelar.",
+    "cantMove": "{who} no puede moverse desde aquí.",
+    "tryGlowing": "Prueba una casilla brillante.",
+    "tapLit": "Toca una casilla iluminada, o Cancelar.",
+    "whose": "{name} de {who}",
+    "noTargetThere": "{name} no tiene objetivo desde ahí. {need}.",
+    "noTargetHere": "{name} no tiene objetivo desde aquí. {need}.",
+    "noTargetMove": "{name} no tiene objetivo desde aquí. {need}. Muévete antes.",
+    "goal": {
+      "houses": "Ninguna casa dañada",
+      "heroes": "Ningún héroe caído",
+      "quick": "Gana en {n} turnos"
+    },
+    "aim": {
+      "hold": "Defiende la orilla",
+      "clear": "Despeja la orilla",
+      "sink": "Hunde al jefe"
+    }
+  },
+  "unlocks": {
+    "heading": "Desbloqueos",
+    "note": "Las estrellas de cada batalla se suman. Cada desbloqueo es tuyo para siempre.",
+    "progress": "{got}/{need} ★",
+    "earned": "Desbloqueado",
+    "upgradeLine": "Una mejora para {hero}, en partidas nuevas",
+    "schemeLine": "Colores de héroe, elígelos abajo",
+    "newUpgrade": "Nuevo: {name}, una mejora para {hero}",
+    "newScheme": "Nuevo: colores de héroe {name}",
+    "newMany": "Nuevo: {name} y {more} más. Mira Récords",
+    "colours": "Colores de héroe",
+    "usual": "Habitual",
+    "schemes": {
+      "dusk": "Ocaso",
+      "gilded": "Dorado"
+    }
+  }
+}

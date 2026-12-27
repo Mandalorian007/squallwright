@@ -7,6 +7,7 @@
  *
  * Pure: it reads the legal list and each target's own preview, so the chip equals the result.
  */
+import { t as copy } from '../content/copy';
 import { FIRST_REGION } from '../content/registry';
 import type {
   AbilityId,
@@ -82,23 +83,26 @@ export function peekLabel(
   kills = true,
 ): string {
   const base = kills ? baseLabel(t) : damageLabel(t);
-  return (t.houses ?? 0) > 0 ? `${base}, hits house` : base;
+  return (t.houses ?? 0) > 0 ? copy('battle.peek.chip.hitsHouse', { base }) : base;
 }
 
 function damageLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen' | 'hit'>): string {
   const hit = Math.max(t.hit ?? 0, t.dmg);
   if (hit > 0) return `\u2212${hit}`;
-  if (t.kills > 0) return 'Falls';
-  if (t.frozen > 0) return 'Freezes';
-  return 'Hits';
+  if (t.kills > 0) return copy('battle.peek.chip.falls');
+  if (t.frozen > 0) return copy('battle.peek.chip.freezes');
+  return copy('battle.peek.chip.hits');
 }
 
 function baseLabel(t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen'>): string {
-  if (t.kills > 1) return `Kills ${t.kills}`;
-  if (t.kills === 1) return t.dmg > 0 ? `Kills +${t.dmg}` : 'Kills';
+  if (t.kills > 1) return copy('battle.peek.chip.killsN', { n: t.kills });
+  if (t.kills === 1)
+    return t.dmg > 0
+      ? copy('battle.peek.chip.killsPlus', { n: t.dmg })
+      : copy('battle.peek.chip.kills');
   if (t.dmg > 0) return `\u2212${t.dmg}`;
-  if (t.frozen > 0) return 'Freezes';
-  return 'Hits';
+  if (t.frozen > 0) return copy('battle.peek.chip.freezes');
+  return copy('battle.peek.chip.hits');
 }
 
 /** What one previewed hit does to the Drowned, from its own events. */

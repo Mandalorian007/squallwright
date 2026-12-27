@@ -7,12 +7,16 @@
  *   flashWeatherChip(doc)            pulse the chip (a static ring under reduced motion)
  *   weatherRibbonText('gust')        "Now: Wind"
  */
+import { hasCopy, t, tx } from '../content/copy';
 import { WEATHER, WEATHER_KINDS } from '../content/registry';
 import type { WeatherKind } from '../rules/types';
 
 /** The player-facing names (text.json `weather.*.name`; code ids stay). */
 const NAME: Readonly<Record<WeatherKind, string>> = Object.fromEntries(
-  WEATHER_KINDS.map((k) => [k, WEATHER[k].label]),
+  WEATHER_KINDS.map((k) => [
+    k,
+    hasCopy(`weather.${k}.name`) ? tx(`weather.${k}.name`) : WEATHER[k].label,
+  ]),
 ) as Record<WeatherKind, string>;
 
 /** True when the weather on the chip turned into another kind (not the battle's first card). */
@@ -25,7 +29,7 @@ export function weatherChanged(
 
 /** The ribbon's words for the new weather. */
 export function weatherRibbonText(kind: WeatherKind): string {
-  return `Now: ${NAME[kind] ?? kind}`;
+  return t('hud.weather.now', { name: NAME[kind] ?? kind });
 }
 
 /** How long the chip keeps its mark, ms. */

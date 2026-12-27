@@ -44,6 +44,7 @@ export function mountControls(hud: HudCore): void {
     {
       class: 'sw-hb',
       type: 'button',
+      'data-act': 'restart',
       'aria-label': `${UNDO_WORDS.restart}: ${UNDO_WORDS.restartTip}`,
       on: {
         click: () => {

@@ -18,6 +18,7 @@
 import type { DifficultyText } from '../content';
 import { t, tList } from '../content/copy';
 import licences from '../content/licences.json' with { type: 'json' };
+import { activeLocale, isPlayerLocale, LOCALES, type PlayerLocale } from '../content/locale';
 import {
   readSettings,
   resetProgress,
@@ -59,6 +60,8 @@ export interface SettingsOptions {
   audio?: SettingsAudio | null;
   /** After a reset: reload, so the title reads the empty save (default `location.reload`). */
   onReset?: () => void;
+  /** After a language change: reload into the new words (default `location.reload`). */
+  onLanguage?: () => void;
   /** Tests pass their own store. */
   store?: SettingsSave;
   onClose?: () => void;
@@ -88,6 +91,13 @@ export const SETTINGS_WORDS = {
   privacy: t('settings.privacy'),
   privacyLine: t('settings.privacyLine'),
   licences: t('settings.licences'),
+  on: t('settings.on'),
+  off: t('settings.off'),
+  auto: t('settings.auto'),
+  normal: t('settings.normal'),
+  large: t('settings.large'),
+  language: t('settings.language'),
+  languageNote: t('settings.languageNote'),
 } as const;
 
 const CSS = `
@@ -250,7 +260,7 @@ function switchRow(
     { role: 'switch', 'aria-label': label },
   );
   const show = () => {
-    sw.textContent = on() ? 'On' : 'Off';
+    sw.textContent = on() ? SETTINGS_WORDS.on : SETTINGS_WORDS.off;
     sw.setAttribute('aria-checked', String(on()));
   };
   show();
@@ -327,9 +337,9 @@ export function openSettings(opts: SettingsOptions): () => void {
       W.motion,
       'set-motion',
       [
-        ['auto', 'Auto'],
-        ['reduce', 'On'],
-        ['full', 'Off'],
+        ['auto', W.auto],
+        ['reduce', W.on],
+        ['full', W.off],
       ] as const,
       s.motion,
       (motion) => set({ motion }),
@@ -340,8 +350,8 @@ export function openSettings(opts: SettingsOptions): () => void {
       W.text,
       'set-text',
       [
-        ['normal', 'Normal'],
-        ['large', 'Large'],
+        ['normal', W.normal],
+        ['large', W.large],
       ] as const,
       s.text,
       (text) => set({ text }),
@@ -387,6 +397,24 @@ export function openSettings(opts: SettingsOptions): () => void {
     ),
   );
   if (opts.from === 'title') {
+    // i18n (wave 22): the language, title only (like Reset: a reload mid-battle would drop the
+    // open stores). Copy is read once per page, so a change saves and reloads into the new words.
+    list.append(
+      el(doc, 'hr', { class: 'sw-set__rule' }),
+      segmented(
+        doc,
+        W.language,
+        'set-lang',
+        LOCALES.map((l) => [l, t(`settings.languages.${l}`)] as const),
+        isPlayerLocale(activeLocale()) ? (activeLocale() as PlayerLocale) : 'en',
+        (lang) => {
+          if (lang === activeLocale()) return;
+          set({ lang });
+          (opts.onLanguage ?? (() => doc.defaultView?.location.reload()))();
+        },
+      ),
+      el(doc, 'p', { class: 'sw-set__note' }, W.languageNote),
+    );
     list.append(
       button(doc, W.reset, 'sw-set__btn sw-set__btn--wide sw-set__btn--danger', 'set-reset', () =>
         askReset(stack, doc, () => {

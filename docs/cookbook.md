@@ -172,6 +172,44 @@ sentence or label literal left in `src/ui`, `src/scenes`, `src/game` or `src/sto
   `// copy-ok: <reason>` comment.
 - Dev screens are allowlisted in the script's `ALLOW`.
 
+<a id="translate"></a>
+## Translate (a locale, a line, a fit fix)
+**Design (i18n22).** English stays the source: `text.json` and the content JSON. Each locale adds
+two overlay files in `src/content/data/`:
+- `text.<l>.json`: the same shape as `text.json`, only the leaves it translates.
+- `content.<l>.json`: `units`, `abilities`, `upgrades`, `regions`, `maps` (by id) and `story`.
+  Hero and region proper names stay English.
+
+`src/content/locale.ts` merges an overlay over English *before* validation and rule-number
+filling, so `{bolt.damage}` holes stay identical in every language. A key with no translation
+falls back to English, and the dev build warns once (`[i18n] text.es.json is missing N key(s)`).
+Translations are validated for holes and shape. The English style rules (length, casing) are
+skipped for them. Plurals use ICU in either file: `{n, plural, one {# casa} other {# casas}}`.
+
+**Which locale.** `activeLocale()` resolves once per page load: `?lang=` first, then the saved
+setting (`settings.lang`), then `navigator.language`, then English. Many modules read `t()` when
+they load, so the language changes only on a reload. The Language row is in the title's
+Settings only, never mid-battle. It saves and reloads. `<html lang>` and
+`<html data-locale>` follow the locale.
+
+**Add a locale.** Add it to `LOCALES` in `locale.ts`, add both overlay files and the
+`settings.languages.<l>` name. `src/content/translations.test.ts` then fails on unknown keys or a
+hole that differs from English.
+
+**Pseudo-locale.** `?lang=xx` (dev) makes accented, ~40 % longer English at run time. Use it to
+find layout that breaks on longer words. `tests/e2e/i18n22.spec.ts` sweeps the title, region map,
+battle HUD, result card, settings, records and story card under `es` and `xx`, at 390×844 and
+844×390.
+
+**Rules for code.**
+- Never test or regex English copy in code. Build the probe from the key instead (see
+  `isMoveLine` and `model.litTarget` in `src/scenes/battle/peek.ts`).
+- Never select in CSS by an English `aria-label`. Use a `data-act` attribute.
+- The rules layer may name things in English (goal and aim strings). The UI words them from copy
+  keys (`goalText` in `src/ui/words.ts`, `AIM_KEY` in `src/ui/hud/render.ts`).
+- Fix an overflow with CSS (wrap, clamp), never by shortening English. Locale-only CSS is scoped
+  `:root[data-locale]:not([data-locale="en"])` (see the i18n22 block in `src/ui/carnival.ts`).
+
 <a id="ability"></a>
 ## Change a rule number (e.g. Bolt 3 → 4)
 

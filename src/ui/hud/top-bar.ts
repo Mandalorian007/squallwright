@@ -137,6 +137,7 @@ export function mountTopBar(hud: HudCore): void {
   const muteBtn = h('button', {
     class: 'sw-hb sw-hb--ghost',
     type: 'button',
+    'data-act': 'sound',
     on: {
       click: () => {
         if (!hud.audio) return;

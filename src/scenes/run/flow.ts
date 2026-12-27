@@ -523,7 +523,9 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       heal.dataset.kind = full ? 'full' : 'none';
       heal.append(
         doc.createTextNode(
-          full ? `${TOWN_WORD} full` : `${TOWN_WORD} ${r.glassAfter}/${r.glassMax}`,
+          full
+            ? t('words.stars.townFull', { town: TOWN_WORD })
+            : `${TOWN_WORD} ${r.glassAfter}/${r.glassMax}`,
         ),
       );
     }
@@ -707,7 +709,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     row.dataset.testid = 'run-stars-won';
     row.dataset.stars = String(n);
     row.setAttribute('role', 'img');
-    row.setAttribute('aria-label', `${n} of 3 stars`);
+    row.setAttribute('aria-label', t('words.stars.aria', { n }));
     for (let i = 0; i < 3; i++) {
       const st = el('span', 'sw-star', '★');
       if (i < n) st.dataset.on = '';

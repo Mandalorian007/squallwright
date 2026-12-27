@@ -18,6 +18,8 @@ export interface BattleGoal {
   /** Short, sentence case: "No house hit", "Win by turn 3". */
   text: string;
   state: GoalState;
+  /** The quick goal's turn (i18n22: the UI words it from the copy table). */
+  turn?: number;
 }
 
 type GoalBattle = Pick<
@@ -60,6 +62,7 @@ export function battleGoals(b: GoalBattle): BattleGoal[] {
     {
       id: 'quick',
       text: `Win by turn ${n}`,
+      turn: n,
       state: b.turn > n ? 'missed' : won ? 'met' : over ? 'missed' : 'open',
     },
   ];

@@ -11,6 +11,19 @@ import { chipsNameKills, type PeekTarget, peekLabel, peekTargets } from '../peek
 import type { BattleCore } from './core';
 import { COARSE } from './input';
 
+/**
+ * i18n22: is `line` the "tap a lit tile to move" line (model.moveTo), in whatever language the
+ * table is in? Its fixed words, around the holes, all appear in it.
+ */
+function isMoveLine(line: string): boolean {
+  const HOLE = '\u0001';
+  return t('model.moveTo', { tap: HOLE, who: HOLE })
+    .split(HOLE)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 1)
+    .every((s) => line.includes(s));
+}
+
 export function mountPeek(scene: BattleCore): void {
   scene.peekHint = peekHint;
   scene.hurtWrights = hurtWrights;
@@ -50,14 +63,16 @@ export function mountPeek(scene: BattleCore): void {
       return line;
     const all = peekNow();
     if (all.length === 0) return line;
-    const tap = scene.lastDevice === 'mouse' && !COARSE ? 'click' : 'tap';
+    const tap = t(
+      scene.lastDevice === 'mouse' && !COARSE ? 'battle.peek.click' : 'battle.peek.tap',
+    );
     const names = new Set(all.map((t) => scene.abilityName(t.ability)));
     const what = names.size === 1 ? [...names][0]! : t('battle.peek.act');
     // guide17 (casual 032: "tap the marked Drowned" onto a throw that slammed into a house): the
     // line never sends the player to a chip that costs a heart. Only house-hits marked: say so.
     const peek = all.filter((t) => (t.houses ?? 0) === 0);
     if (peek.length === 0) {
-      return / a lit tile to move /.test(line) ? t('battle.peek.house', { tap, what }) : line;
+      return isMoveLine(line) ? t('battle.peek.house', { tap, what }) : line;
     }
     // guide17 (casual 017: "tap the marked Drowned" over a chip on a water tile): name what the
     // chip stands on. One chip: its own words ("“Kills”"); every chip on a Drowned: "a marked
@@ -76,8 +91,10 @@ export function mountPeek(scene: BattleCore): void {
           ? t('battle.peek.markedFoe')
           : t('battle.peek.markedTile');
     // flow15 (≤10 words): "Move: tap a lit tile. Bolt: tap a marked Drowned."
-    if (/ a lit tile to move /.test(line)) return t('battle.peek.line', { tap, what, one });
-    return line.replace(/a lit target(, then Confirm)?\.$/, `${one}$1.`);
+    if (isMoveLine(line)) return t('battle.peek.line', { tap, what, one });
+    // i18n22: the lit-target words come from the copy table, so this reads in any language.
+    const lit = t('model.litTarget');
+    return line.includes(lit) ? line.replace(lit, one) : line;
   }
 
   /** guide17: can this hero do some good this turn (cached per state, scenes/guide-truth)? */

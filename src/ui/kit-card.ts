@@ -15,7 +15,7 @@ import { loadContent } from '../content';
 import { t, tx as tKey } from '../content/copy';
 import { BOLT_SHOCK } from '../rules/lightning';
 import type { AbilityId, BattleState } from '../rules/types';
-import { WRIGHT_COLOR, WRIGHT_NAME } from './words';
+import { ABILITY_NAME, WRIGHT_COLOR, WRIGHT_NAME } from './words';
 
 /** What one ability is, in a verb and one line (the strip's words). Live numbers come in. */
 export interface KitWords {
@@ -358,7 +358,7 @@ export function createKitStrip(doc: Document, onTap: () => void): KitStrip {
   head.className = 'sw-kit__head';
   const badge = doc.createElement('span');
   badge.className = 'sw-kit__new';
-  badge.textContent = 'New';
+  badge.textContent = t('kit.new');
   const title = doc.createElement('span');
   title.className = 'sw-kit__title';
   head.append(badge, title);
@@ -408,7 +408,7 @@ export function createKitStrip(doc: Document, onTap: () => void): KitStrip {
       el.dataset.wright = v.hero;
       el.dataset.state = v.state.kind;
       const name = (WRIGHT_NAME as Record<string, string>)[v.hero] ?? v.hero;
-      const abilityName = a.charAt(0).toUpperCase() + a.slice(1);
+      const abilityName = ABILITY_NAME[a] ?? a;
       set(title, `${abilityName} \u00b7 ${w.verb}`);
       set(line, w.line);
       const whereText = kitWhere(v.state, v.tap);

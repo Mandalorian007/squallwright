@@ -77,7 +77,7 @@ export function mountResult(hud: HudCore): void {
             {
               class: 'sw-result__stars',
               role: 'img',
-              'aria-label': `${stars} of 3 stars`,
+              'aria-label': t('words.stars.aria', { n: stars }),
               'data-stars': String(stars),
             },
             ...[0, 1, 2].map((i) =>

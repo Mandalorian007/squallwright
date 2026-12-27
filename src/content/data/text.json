@@ -400,7 +400,8 @@
       "aimTiles": "{tap} a lit tile to aim",
       "waiting": "{tap} Confirm, or Undo to go back"
     },
-    "aria": "Ability card. {name}'s {ability}, {verb}: {line} {where}"
+    "aria": "Ability card. {name}'s {ability}, {verb}: {line} {where}",
+    "new": "New"
   },
   "words": {
     "needs": {
@@ -703,6 +704,8 @@
       "two": "Two stars",
       "one": "One star",
       "next": "{stars}. Next time: {missed}.",
+      "aria": "{n} of 3 stars",
+      "townFull": "{town} full",
       "plain": "{stars}.",
       "oldThree": "Three stars! Not a house touched.",
       "tip": "Tip: before End turn, sink or push any Drowned aiming red at a house.",
@@ -956,7 +959,18 @@
     ],
     "privacy": "Privacy",
     "privacyLine": "Privacy details coming soon.",
-    "licences": "Open-source licences"
+    "licences": "Open-source licences",
+    "on": "On",
+    "off": "Off",
+    "auto": "Auto",
+    "normal": "Normal",
+    "large": "Large",
+    "language": "Language",
+    "languageNote": "The game reloads in the language you pick.",
+    "languages": {
+      "en": "English",
+      "es": "Español"
+    }
   },
   "story": {
     "share": {
@@ -1032,6 +1046,7 @@
     "undoBack": "{lead} Undo to move back.",
     "pickTarget": "{who}: {tap} a lit target.",
     "targetConfirm": "{tap} a lit target, then Confirm.",
+    "litTarget": "a lit target",
     "next": "{tap} {names} next.",
     "or": "{list} or {last}",
     "rewind": "Tap Restart turn again to run the turn back."
@@ -1393,7 +1408,8 @@
   },
   "system": {
     "manifestDescription": "Three wrights hold back the Drowned by aiming the storm. A turn-based weather tactics game.",
-    "lostSave": "Your saved run couldn’t be opened, so this is a fresh start."
+    "lostSave": "Your saved run couldn’t be opened, so this is a fresh start.",
+    "rangeTo": "to"
   },
   "lifetime": {
     "title": "Records",
@@ -1505,6 +1521,7 @@
       "startsTurn1": "Starts turn 1",
       "eachTurn": "New weather comes each turn.",
       "nextLabel": "Next:",
+      "now": "Now: {name}",
       "next": "Next: {name}.",
       "nextWide": "Next: {name}, twice as wide.",
       "nextTurn": "Next turn: {name}.",
@@ -1605,7 +1622,18 @@
       "house": "Move: {tap} a lit tile. {what} here hits a house.",
       "markedFoe": "a marked Drowned",
       "markedTile": "a marked tile",
-      "line": "Move: {tap} a lit tile. {what}: {tap} {one}."
+      "line": "Move: {tap} a lit tile. {what}: {tap} {one}.",
+      "tap": "tap",
+      "click": "click",
+      "chip": {
+        "kills": "Kills",
+        "killsN": "Kills {n}",
+        "killsPlus": "Kills +{n}",
+        "falls": "Falls",
+        "freezes": "Freezes",
+        "hits": "Hits",
+        "hitsHouse": "{base}, hits house"
+      }
     },
     "doomHint": "{doom} Tap Hint or Undo.",
     "nothing": "{name} would do nothing there. Tap a tile it hits.",
@@ -1619,7 +1647,17 @@
     "whose": "{who}'s {name}",
     "noTargetThere": "{name} has no target from there. {need}.",
     "noTargetHere": "{name} has no target from here. {need}.",
-    "noTargetMove": "{name} has no target from here. {need}. Move first."
+    "noTargetMove": "{name} has no target from here. {need}. Move first.",
+    "goal": {
+      "houses": "No house hit",
+      "heroes": "No hero down",
+      "quick": "Win by turn {n}"
+    },
+    "aim": {
+      "hold": "Hold the shore",
+      "clear": "Clear the shore",
+      "sink": "Sink the boss"
+    }
   },
   "unlocks": {
     "heading": "Unlocks",

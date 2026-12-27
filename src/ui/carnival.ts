@@ -379,7 +379,7 @@ ${PP} .sw-alm__then-name { font-size: 13px; font-weight: 800; color: var(--sc-te
 ${PP} .sw-alm__then::before { content: '→ '; }
 ${PP} .sw-alm__titles { justify-content: center; gap: 1px; }
 /* Sound lives in the pause sheet upright (hud17: two rows, not three); the bar keeps pause. */
-${PP} .sw-turn__btns .sw-hb[aria-label^="Sound"] { display: none; }
+${PP} .sw-turn__btns .sw-hb[data-act="sound"] { display: none; }
 ${PP} .sw-alm[data-none] .sw-glyph { display: none; }
 /* A boss battle's "14 · Boss" widens the turn box: the weather chip gives up its icon so the band's
    two lines still fit (boss-turn e2e at 390 and 360 px). */
@@ -397,6 +397,26 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
 @media (max-width: 379px) {
   ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { display: none; }
 }
+/* i18n22: another locale's words run longer ("En charcos", "Próximo: Lluvia"): the chip's two
+   lines wrap and shrink instead of clipping. English keeps its one-line layout. */
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__now { flex-wrap: wrap; row-gap: 0; }
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__name { font-size: clamp(13px, 4vw, 16px); }
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__band,
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__then { white-space: normal; overflow: visible;
+  text-overflow: clip; overflow-wrap: anywhere; font-size: 11px; line-height: 1.05; }
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__then-name { font-size: 11px; }
+:root[data-locale]:not([data-locale="en"]) ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { font-size: 11px; }
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-end > .sw-end__btn,
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-end > .sw-abil__confirm { font-size: 14px; line-height: 1;
+  letter-spacing: 0; padding: 2px; }
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-end__sub,
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-abil__confirm-sub { font-size: 10px; line-height: 1.05;
+  white-space: normal; overflow: visible; text-overflow: clip; }
+:root[data-locale]:not([data-locale="en"]) ${PL} .sw-ctl .sw-ctl__lines { font-size: 12px; line-height: 1.05;
+  overflow: visible; overflow-wrap: anywhere; }
+:root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__text,
+:root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+:root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__num { font-size: 13px; }
 ${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
 ${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
   text-shadow: 0 2px 0 var(--sc-line); }
@@ -479,7 +499,7 @@ ${PP} .sw-ctl .sw-hb { flex-direction: column; gap: 0; padding: 2px 4px; font-si
 ${PP} .sw-ctl .sw-ico { width: 24px; height: 24px; }
 ${PP} .sw-ctl__sub, ${PP} .sw-ctl__long, ${PP} .sw-ctl__lines { display: none; }
 /* Restart turn lives in the pause sheet in portrait: two icons and one gold button, no more. */
-${PP} .sw-ctl .sw-hb[aria-label^="Restart turn"] { display: none; }
+${PP} .sw-ctl .sw-hb[data-act="restart"] { display: none; }
 ${PP} .sw-end { height: 54px; flex: 1 1 auto; min-width: 96px; width: auto; }
 ${PP} .sw-end > .sw-end__btn, ${PP} .sw-end > .sw-abil__confirm { font-size: 20px; width: 100%; height: 100%;
   min-height: 44px; flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 0; padding: 2px 4px;
@@ -569,7 +589,7 @@ ${PL} .sw-ctl .sw-ctl__lines { min-width: 0; overflow: hidden; text-align: cente
 /* The same words in both orientations (hud5, uxa11y #15): "Undo" and "Restart turn", no sub. */
 ${PL} .sw-ctl__sub { display: none; }
 ${PL} .sw-ctl .sw-ctl__long { display: inline; }
-${PL} .sw-ctl .sw-hb[aria-label^="Restart turn"] .sw-ctl__lines { display: block; white-space: normal; line-height: 1.05; }
+${PL} .sw-ctl .sw-hb[data-act="restart"] .sw-ctl__lines { display: block; white-space: normal; line-height: 1.05; }
 
 @media (prefers-reduced-motion: reduce) {
   .sw-hb { transition: none; }
