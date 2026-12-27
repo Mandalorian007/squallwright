@@ -209,7 +209,8 @@ export interface TitleOptions {
     stars: number;
     starsLabel: string;
     openNow?: boolean;
-    onOpen(): void;
+    /** fix25b: `instant` (Back from a replay) opens the list with no fade over the title. */
+    onOpen(o?: { instant?: boolean }): void;
   };
   /**
    * records21: the Records page (lifetime counts and achievements), offered once a battle has
@@ -363,13 +364,13 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       // levels21: "Battles ★ 12", under the ways in, as quiet as the Daily Squall. records21:
       // Records shares its row.
       const quietRow: HTMLElement[] = [];
-      let openBattles: (() => void) | null = null;
+      let openBattles: ((instant?: boolean) => void) | null = null;
       if (opts.battles) {
         const bt = opts.battles;
-        openBattles = () => {
-          if (!started && !ctx.ui.stack.hasModal) bt.onOpen();
+        openBattles = (instant = false) => {
+          if (!started && !ctx.ui.stack.hasModal) bt.onOpen({ instant });
         };
-        const b = btn(bt.label, 'battles', openBattles, true);
+        const b = btn(bt.label, 'battles', () => openBattles?.(), true);
         b.classList.add('sw-title__battles');
         const stars = doc.createElement('span');
         stars.className = 'sw-title__stars';
@@ -477,7 +478,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       audio = createAudio(ctx);
       audio.setTheme('title');
       backdrop = mountTitleBackdrop(ctx);
-      if (opts.battles?.openNow) openBattles?.();
+      // fix25b (panel23c N6): Back from a replay lands on the list itself, not a title flash.
+      if (opts.battles?.openNow) openBattles?.(true);
     },
     exit() {
       offDiscord?.();

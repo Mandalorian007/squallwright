@@ -63,9 +63,31 @@ describe('intro cards (refine2 #5, #6)', () => {
       expect(INTRO_KINDS).toContain(id);
     }
     for (const w of Object.keys(TEXT.intro.weather)) expect(INTRO_KINDS).toContain(`weather:${w}`);
+    for (const m of Object.keys(TEXT.intro.mode)) expect(INTRO_KINDS).toContain(`mode:${m}`);
     expect(INTRO_KINDS.length).toBe(
-      Object.keys(TEXT.intro.unit).length + Object.keys(TEXT.intro.weather).length,
+      Object.keys(TEXT.intro.unit).length +
+        Object.keys(TEXT.intro.weather).length +
+        Object.keys(TEXT.intro.mode).length,
     );
+  });
+
+  it('fix25b: a first daily leads its first card with the Daily Squall, once per profile', () => {
+    const s = board('wren', 'beetle');
+    expect(introsDue(s, new Set(), ['mode:daily'])).toEqual(['mode:daily', 'beetle']);
+    expect(introsDue(s, new Set(['mode:daily']), ['mode:daily'])).toEqual(['beetle']);
+    expect(introsDue(s, new Set())).toEqual(['beetle']);
+    expect(introCopy('mode:daily')?.kicker).toBe(t('intro.kicker.mode'));
+    const st = store();
+    const it = createIntros({ doc: document, store: st, modes: ['mode:daily'] });
+    it.check(s);
+    const card = document.querySelector<HTMLElement>('[data-testid="intro-card"]');
+    expect(card?.dataset.kinds).toBe('mode:daily beetle');
+    card?.click();
+    it.dispose();
+    const again = createIntros({ doc: document, store: st, modes: ['mode:daily'] });
+    again.check(board('wren', 'beetle'));
+    expect(document.querySelector('[data-testid="intro-card"]')).toBeNull();
+    again.dispose();
   });
 
   it('lists the unseen kinds on the board once each, bosses first', () => {

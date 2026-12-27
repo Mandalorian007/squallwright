@@ -234,6 +234,23 @@ function undo(doc: Document, cx: number, cy: number): SVGElement {
   );
 }
 
+/** A five-point star in the result screen's gold, radius `r`. */
+function star(doc: Document, cx: number, cy: number, r: number): SVGElement {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const k = i % 2 ? r * 0.45 : r;
+    pts.push(`${(cx + Math.cos(a) * k).toFixed(1)},${(cy + Math.sin(a) * k).toFixed(1)}`);
+  }
+  return svg(doc, 'polygon', {
+    points: pts.join(' '),
+    fill: P.gold,
+    stroke: P.outline,
+    'stroke-width': 1.5,
+    'stroke-linejoin': 'round',
+  });
+}
+
 type Icon = { box: string; draw: (doc: Document) => SVGElement[] };
 
 /** The icons, in card order. A card past the end reuses the last one. */
@@ -266,6 +283,11 @@ const ICONS: Icon[] = [
       ),
       arrow(d, 6, 0, 18, 0, P.charge),
     ],
+  },
+  // fix25b: Earn three stars: three gold stars, the middle one raised.
+  {
+    box: '-24 -24 48 48',
+    draw: (d) => [star(d, -14, 4, 8), star(d, 14, 4, 8), star(d, 0, -4, 10)],
   },
   // No wrong moves: the Undo arrow.
   { box: '-24 -24 48 48', draw: (d) => [undo(d, 2, 2)] },

@@ -386,6 +386,9 @@ ${PP} .sw-read[data-help] { font-size: 15px; }
 
 /* ---- Floating: banner and inspect card (positioned in code from layout.freeRect) ---- */
 .sw-float { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* fix25b (panel23c: the MOSS card drew under a house-target badge): the inspect card sits over the
+   board's badge and chip layers (z-index 1), never under them. */
+.sw-float.sw-insp { z-index: 3; }
 .sw-banner { text-align: center; padding: 6px 18px 8px; transform: translateX(-50%); white-space: nowrap;
   opacity: 0; transition: opacity 0.18s ease-out; }
 .sw-banner[data-on] { opacity: 1; }

@@ -7,6 +7,7 @@
  * lightning and focus; rime for cold; weather as hatching, never a fill. Icons, not text.
  */
 import type { Mesh } from '@thunderclap-engine/engine/render';
+import { t } from '../content/copy';
 import { type HeroEntry, heroMap } from '../content/registry';
 import { onColourBlind, THREAT_STD, type ThreatHues, threatHues } from '../game/a11y/cb';
 import { DX, DY } from '../rules/geom';
@@ -2330,7 +2331,7 @@ export class Overlays {
         kind: 'fell',
         x: l.bx,
         y: l.by,
-        text: l.fell ? 'FALLS!' : '',
+        text: l.fell ? t('juice.falls') : '',
         lift: 0,
         ox: CHIP_AT,
         oz: CHIP_AT,

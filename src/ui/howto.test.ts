@@ -22,4 +22,10 @@ describe('how to play (D-032: one screen)', () => {
     expect(done).toBe(1);
     how.show(99);
   });
+
+  it('fix25b: one row explains the three stars, just before the last', () => {
+    const cards = loadContent().text.howto.cards;
+    const stars = cards.findIndex((c) => /bonus/i.test(c.text));
+    expect(stars).toBe(cards.length - 2);
+  });
 });

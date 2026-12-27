@@ -155,51 +155,89 @@ const HERO_DOWN_KICK_PX = 7;
 /** "HESPER DOWN": the hero-down callout's word. */
 export function heroDownWord(id: UnitId): string {
   const name = (WRIGHT_NAME as Readonly<Record<string, string>>)[id] ?? id;
-  return `${name.toUpperCase()} DOWN`;
+  return t('juice.heroDown', { name: name.toUpperCase() });
 }
 
-/** Words the board shouts (the words lane may replace these). */
+/** Words the board shouts. fix25b: every one is copy (`juice.*`), so a locale translates it. */
 export const JUICE_WORDS = {
-  sunk: 'SUNK!',
+  get sunk(): string {
+    return t('juice.sunk');
+  },
   /** beat9 (critic8 P1): a Drowned killed by lightning (Bolt, a squall, the Engine). */
-  zapped: 'ZAPPED!',
+  get zapped(): string {
+    return t('juice.zapped');
+  },
   /** beat9: a frozen Drowned broken by the blow that killed it. */
-  shattered: 'SHATTERED!',
+  get shattered(): string {
+    return t('juice.shattered');
+  },
   /** label10 (critic9 P0): killed by Rime's frost bite. */
-  frozen: 'FROZEN!',
+  get frozen(): string {
+    return t('juice.frozen');
+  },
   /** label10: killed by Gust's or Draft's blow. */
-  blown: 'BLOWN AWAY!',
+  get blown(): string {
+    return t('juice.blown');
+  },
   /** label10: killed by a bump (or a Drowned's claws, on land). */
-  smashed: 'SMASHED!',
+  get smashed(): string {
+    return t('juice.smashed');
+  },
   /** label10: eaten by the Maelstrom. */
-  swallowed: 'SWALLOWED!',
+  get swallowed(): string {
+    return t('juice.swallowed');
+  },
   /** beat9: aimed-at houses that all came through (one callout for the lot). */
-  savedMany: (n: number) => `${n} SAVED!`,
+  savedMany: (n: number) => t('juice.savedMany', { n }),
   /** beat9: the small mark on each of them. */
-  safe: 'safe',
+  get safe(): string {
+    return t('juice.safe');
+  },
   /** depth24: the peak's words come from copy ("DOUBLE!", "CHAIN ×3"). */
   get combo(): string {
     return t('peak.double');
   },
-  saved: 'SAVED!',
-  bump: 'BUMP!',
+  get saved(): string {
+    return t('juice.saved');
+  },
+  get bump(): string {
+    return t('juice.bump');
+  },
   /** fx8: a frozen Drowned's ice broken by a blow (rules: +2 damage). */
-  shatter: 'ICE SHATTERS! +2',
+  get shatter(): string {
+    return t('juice.shatter');
+  },
   /** fx8: blown off the board or into a chasm (never SUNK!: it fell). */
-  fell: 'FELL!',
+  get fell(): string {
+    return t('juice.fell');
+  },
   /** fx11 (kit11 hurl): a hurled Drowned slams into the storm wall, a rock, a house, a boss. */
-  slammed: 'SLAMMED!',
+  get slammed(): string {
+    return t('juice.slammed');
+  },
   /** fx11: a hurled Drowned hits another unit: both take the slam ("billiards"). */
-  carom: 'CAROM!',
+  get carom(): string {
+    return t('juice.carom');
+  },
   /** fx11 (kit11 lance): each Drowned in the lance's wake freezes (it skips its attack). */
-  frozenWake: 'FROZEN',
+  get frozenWake(): string {
+    return t('juice.frozenWake');
+  },
   /** boss18: Bolt jams the Dredger in the mud: its dig this turn is stopped. */
-  digStopped: 'DIG STOPPED!',
+  get digStopped(): string {
+    return t('juice.digStopped');
+  },
   /** boss18: the jammed Dredger's enemy turn: it skips its dig. */
-  stuck: 'STUCK! NO DIG',
-  yourTurn: 'Your turn',
-  theirTurn: 'The Drowned move',
-} as const;
+  get stuck(): string {
+    return t('juice.stuck');
+  },
+  get yourTurn(): string {
+    return t('juice.yourTurn');
+  },
+  get theirTurn(): string {
+    return t('juice.theirTurn');
+  },
+};
 
 /**
  * beat9 (critic8 P1), label10 (critic9 P0): how a Drowned died, for its callout. The word names

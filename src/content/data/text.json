@@ -270,6 +270,10 @@
         "text": "The weather chip shows what Rain, Wind or Frost does next. Use it on the Drowned."
       },
       {
+        "title": "Earn three stars",
+        "text": "Win for one star, keep every house dry for another, meet the bonus goal for the third."
+      },
+      {
         "title": "No wrong moves",
         "text": "Undo anything, tap Hint when stuck. Lose a battle? Tap Try again, as often as you like."
       }
@@ -1077,6 +1081,8 @@
     "noneCanHit": "No hero can hit a Drowned now. Tap End turn.",
     "stillFree": "{tap} {names}: still free to act.",
     "bothCan": "{tap} {names}: both can still act.",
+    "onlyHelps": "{tap} {names}: the one who can help now.",
+    "theyHelp": "{tap} {names}: they can help now.",
     "pickHero": "{tap} a hero to pick them.",
     "confirmTo": "Tap Confirm, or the tile again, to {verb}.",
     "glowing": "{tap} the glowing tile to move there.",
@@ -1190,6 +1196,7 @@
     "afterMove": "After this move, if you end turn:",
     "afterLost": "careful: this could end the battle",
     "lost": "the battle is lost",
+    "endLost": "battle lost",
     "won": "the battle is won",
     "shoreWon": "clears the shore: battle won",
     "bossWon": "breaks {boss}: battle won",
@@ -1259,7 +1266,14 @@
       "boss": "Boss",
       "weather": "Weather",
       "newWeather": "New weather",
-      "newDrowned": "New Drowned"
+      "newDrowned": "New Drowned",
+      "mode": "First daily"
+    },
+    "mode": {
+      "daily": {
+        "name": "Daily Squall",
+        "line": "One storm for everyone today. Win, keep every house dry and go for three stars."
+      }
     },
     "weather": {
       "rain": {
@@ -1816,5 +1830,29 @@
   "peak": {
     "double": "DOUBLE!",
     "chain": "CHAIN ×{n}"
+  },
+  "juice": {
+    "sunk": "SUNK!",
+    "zapped": "ZAPPED!",
+    "shattered": "SHATTERED!",
+    "frozen": "FROZEN!",
+    "blown": "BLOWN AWAY!",
+    "smashed": "SMASHED!",
+    "swallowed": "SWALLOWED!",
+    "savedMany": "{n} SAVED!",
+    "safe": "safe",
+    "saved": "SAVED!",
+    "bump": "BUMP!",
+    "shatter": "ICE SHATTERS! +2",
+    "fell": "FELL!",
+    "slammed": "SLAMMED!",
+    "carom": "CAROM!",
+    "frozenWake": "FROZEN",
+    "digStopped": "DIG STOPPED!",
+    "stuck": "STUCK! NO DIG",
+    "yourTurn": "Your turn",
+    "theirTurn": "The Drowned move",
+    "heroDown": "{name} DOWN",
+    "falls": "FALLS!"
   }
 }

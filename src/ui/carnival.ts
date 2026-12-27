@@ -561,7 +561,9 @@ ${PP} .sw-read[data-more] .sw-read__body::after { border-color: rgba(255, 255, 2
    gold button. The names are in each face's label and on the ability card; the face is the
    button. Above it, the picked hero's ability card and its ✕ (the card lane). */
 ${PP} .tc-region[data-region="bottom"] { column-gap: 6px; align-items: center; flex-wrap: nowrap; }
-${PP} .sw-units { gap: 6px; flex: none; }
+/* fix25b (panel23c: Hint moved x=137/195/253 as the roster grew): the face row always holds three
+   slots, so Undo, Hint and the gold button keep one place from the first battle to the last. */
+${PP} .sw-units { gap: 6px; flex: none; min-width: calc(3 * 52px + 2 * 6px); justify-content: flex-start; }
 ${PP} .sw-wcard { display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%;
   width: 52px; height: 52px; min-height: 52px; flex-wrap: nowrap; border-left-width: 3px; }
 ${PP} .sw-wcard__face { display: block; width: 46px; height: 46px; }
@@ -589,9 +591,12 @@ ${PP} .sw-ctl .sw-hb[data-act="restart"] { display: none; }
 ${PP} .sw-end { height: 54px; flex: 1 1 auto; min-width: 96px; width: auto; }
 ${PP} .sw-end > .sw-end__btn, ${PP} .sw-end > .sw-abil__confirm { font-size: 20px; width: 100%; height: 100%;
   min-height: 44px; flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 0; padding: 2px 4px;
-  overflow: hidden; }
-${PP} .sw-end__sub, ${PP} .sw-abil__confirm-sub { font-size: 13px; line-height: 1.1; max-width: 100%;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  overflow: hidden; line-height: 1; }
+/* fix25b (panel23c bug 7: "the battle is l…" under END TURN with three heroes): the sublabel wraps
+   to a second line, as the Spanish one already did, and is cut only past two. */
+${PP} .sw-end__sub, ${PP} .sw-abil__confirm-sub { font-size: 11px; line-height: 1.1; max-width: 100%;
+  white-space: normal; text-align: center; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; flex: none; }
 ${PP} .sw-end__fc { display: none !important; }
 
 /* The help line, one slim bubble under the top bar: two short lines at most. */
@@ -615,7 +620,7 @@ ${PP} .sw-read[data-long="2"] { font-size: 12px; }
   ${PP} .sw-alm__band { font-size: 12px; }
   ${PP} .sw-glass__house { width: 20px; height: 20px; }
   ${PP} .sw-glass__row { gap: 4px; }
-  ${PP} .sw-units { gap: 4px; }
+  ${PP} .sw-units { gap: 4px; min-width: calc(3 * 50px + 2 * 4px); }
   ${PP} .sw-wcard { width: 50px; height: 50px; min-height: 50px; }
   ${PP} .sw-wcard__face { width: 42px; height: 42px; }
   ${PP} .tc-region[data-region="bottom"] { column-gap: 4px; }

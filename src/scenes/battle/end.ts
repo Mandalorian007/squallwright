@@ -264,12 +264,14 @@ export function mountEnd(scene: BattleCore): void {
 
   /**
    * The Daily Squall says so all battle long (critic, launch1: nothing in the battle said it was
-   * the daily): "Daily Squall #3 · Almanac" on the Almanac card's label, which every form factor
-   * shows in its top-left corner. A stand-in HUD without the card is left alone.
+   * the daily): "Daily Squall #3 · Almanac" on the Almanac card's label on a wide screen.
+   * fix25b (panel23c P7): on a phone the weather chip has no room for it (the tab sat on
+   * "Next: Frost"), so "Daily #3" is a small tab of its own over the sky, under the help line in
+   * portrait and under the town chip in landscape. A stand-in HUD without the card is left alone.
    */
   function tagDaily(d: DailySetup) {
     const label = scene.doc.querySelector<HTMLElement>('.sw-alm > .sw-label');
-    if (!label || label.querySelector('.sw-daily-tag')) return;
+    if (!label || scene.doc.querySelector('.sw-daily-tag')) return;
     const tag = scene.doc.createElement('span');
     tag.className = 'sw-daily-tag';
     tag.dataset.testid = 'daily-tag';
@@ -282,7 +284,40 @@ export function mountEnd(scene: BattleCore): void {
     short.textContent = title.split(' ')[0] ?? title;
     tag.append(full, short, d.number >= 1 ? ` #${d.number}` : '');
     tag.setAttribute('aria-label', d.number >= 1 ? `${title} #${d.number}` : title);
-    label.prepend(tag);
+    const layer = scene.ctx.ui.layers.layout;
+    const place = () => {
+      const form = scene.doc.querySelector<HTMLElement>('.tc-overlay')?.dataset.formFactor ?? '';
+      const anchor = form.startsWith('phone')
+        ? scene.doc.querySelector<HTMLElement>(form === 'phone-portrait' ? '.sw-read' : '.sw-glass')
+        : null;
+      if (!anchor) {
+        tag.classList.remove('sw-daily-tag--float');
+        tag.style.left = tag.style.top = '';
+        if (tag.parentElement !== label) label.prepend(tag);
+        return;
+      }
+      tag.classList.add('sw-daily-tag--float');
+      if (tag.parentElement !== layer) layer.append(tag);
+      const a = anchor.getBoundingClientRect();
+      const host = layer.getBoundingClientRect();
+      tag.style.left = `${Math.round(a.left - host.left + 4)}px`;
+      tag.style.top = `${Math.round(a.bottom - host.top + 4)}px`;
+    };
+    place();
+    const win = scene.doc.defaultView;
+    win?.addEventListener('resize', place);
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    const overlay = scene.doc.querySelector('.tc-overlay');
+    if (watch && overlay) watch.observe(overlay);
+    for (const sel of ['.sw-read', '.sw-glass']) {
+      const el = scene.doc.querySelector(sel);
+      if (watch && el) watch.observe(el);
+    }
+    scene.offs.push(() => {
+      win?.removeEventListener('resize', place);
+      watch?.disconnect();
+      tag.remove();
+    });
   }
 
   function exit(to: Exit) {

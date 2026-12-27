@@ -63,25 +63,11 @@ const DAILY_STYLE = `
 .sw-daily-tag { color: var(--sw-lamp); }
 .sw-daily-tag::after { content: ' · '; color: rgba(221, 210, 179, 0.72); }
 .sw-daily-tag__short { display: none; }
-/* Phone landscape's Almanac card is ~80 px wide: "Daily #3" alone takes the label's place. */
-.tc-overlay[data-form-factor="phone-landscape"] .sw-alm > .sw-label:has(.sw-daily-tag) { font-size: 0; }
-.tc-overlay[data-form-factor="phone-landscape"] .sw-daily-tag { font-size: 11px; }
-.tc-overlay[data-form-factor="phone-landscape"] .sw-daily-tag::after { content: none; }
-.tc-overlay[data-form-factor="phone-landscape"] .sw-daily-tag__full { display: none; }
-.tc-overlay[data-form-factor="phone-landscape"] .sw-daily-tag__short { display: inline; }
-/* Storm Carnival (D-032) hides the card's label on phones in portrait and in short landscape: a
-   label that carries the daily tag stays, as a small navy tab on the card's right. */
-.tc-overlay[data-form-factor^="phone"] .sw-alm { position: relative; }
-.tc-overlay[data-form-factor^="phone"] .sw-alm > .sw-label:has(.sw-daily-tag) { display: block;
-  position: absolute; top: 2px; right: 10px; z-index: 1; font-size: 0; line-height: 1; padding: 2px 6px;
-  border-radius: 8px; background: var(--sc-line); }
-/* The portrait chip is one row with the weather's name in its top corner: the tab hangs off its
-   bottom edge instead, as the skin's badges do. */
-.tc-overlay[data-form-factor="phone-portrait"] .sw-alm > .sw-label:has(.sw-daily-tag) { top: auto; bottom: -9px; right: 8px; }
-/* Landscape's chip is a column: the tab sits in it, under the band, never over the weather's
-   name (hud5, uxa11y #3: "WI DAILY #4" hid "Wind"). */
-.tc-overlay[data-form-factor="phone-landscape"] .sw-alm > .sw-label:has(.sw-daily-tag) { position: static;
-  order: 9; align-self: flex-start; margin-top: 3px; }
+/* fix25b (panel23c P7): on phones the tag is its own small navy tab over the sky (end.ts places
+   it under the help line or the town chip), never on the weather chip. */
+.sw-daily-tag--float { position: absolute; z-index: 2; line-height: 1; padding: 3px 7px; border-radius: 8px;
+  background: var(--sc-line); pointer-events: none; white-space: nowrap;
+  font-family: var(--sw-font-display); text-transform: uppercase; letter-spacing: 0.06em; }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag { font-size: 11px; font-weight: 800; color: var(--sc-gold); }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag::after { content: none; }
 .tc-overlay[data-form-factor^="phone"] .sw-daily-tag__full { display: none; }
@@ -284,7 +270,12 @@ export function mountScene(scene: BattleCore): void {
         bk.dispose();
         if (scene.barks === bk) scene.barks = null;
       });
-      const it = createIntros({ doc: scene.doc, host: scene.ctx.ui.layers.panels });
+      const it = createIntros({
+        doc: scene.doc,
+        host: scene.ctx.ui.layers.panels,
+        // fix25b: a first Daily Squall opens on one short card saying what it is.
+        modes: scene.daily ? ['mode:daily'] : [],
+      });
       scene.intros = it;
       scene.offs.push(() => {
         it.dispose();

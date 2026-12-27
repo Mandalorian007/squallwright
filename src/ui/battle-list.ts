@@ -41,6 +41,7 @@ const CSS = `
   box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22),
     inset 0 0 28px rgba(120, 190, 195, 0.1), 0 5px 0 rgba(2, 8, 10, 0.8), 0 18px 40px rgba(0, 0, 0, 0.5); }
 .tc-panel-host:has(.sw-levels) .tc-backdrop { background: var(--sc-scrim); }
+.tc-panel-host.sw-levels-instant .tc-backdrop, .tc-panel-host.sw-levels-instant .tc-panel { animation: none; }
 .sw-levels { ${TOKENS}
   font-family: var(--sw-font-body); color: var(--sc-text); display: flex; flex-direction: column;
   gap: 10px; width: min(88vw, 460px); max-height: min(86vh, 760px); text-align: left; }
@@ -241,7 +242,7 @@ interface StackLike {
 export function openBattleList(
   stack: StackLike,
   doc: Document,
-  opts: Omit<BattleListOptions, 'onDone'> & { onClose?: () => void },
+  opts: Omit<BattleListOptions, 'onDone'> & { onClose?: () => void; instant?: boolean },
 ): { close(): void } {
   let handle: { close(): void } | null = null;
   const el = buildBattleList(doc, {
@@ -261,6 +262,9 @@ export function openBattleList(
     className: 'sw-panel-host',
     onClose: () => opts.onClose?.(),
   });
+  // fix25b (panel23c N6): opened as the title comes up (Back from a replay), the list is simply
+  // there: no backdrop fade or rise that shows the title first.
+  if (opts.instant) el.closest('.tc-panel-host')?.classList.add('sw-levels-instant');
   return handle;
 }
 

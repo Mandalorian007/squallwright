@@ -254,6 +254,10 @@
         "text": "La ficha del clima muestra qué hará después la Lluvia, el Viento o la Helada. Úsalo contra los Ahogados."
       },
       {
+        "title": "Gana tres estrellas",
+        "text": "Gana para una estrella, mantén secas todas las casas para otra y cumple el bonus para la tercera."
+      },
+      {
         "title": "Sin jugadas malas",
         "text": "Deshaz lo que quieras, toca Pista si te atascas. ¿Pierdes una batalla? Toca Reintentar, tantas veces como quieras."
       }
@@ -1061,6 +1065,8 @@
     "noneCanHit": "Ningún héroe puede golpear a un Ahogado ahora. Toca Fin del turno.",
     "stillFree": "{tap} {names}: aún puede actuar.",
     "bothCan": "{tap} {names}: los dos pueden actuar aún.",
+    "onlyHelps": "{tap} {names}: es quien puede ayudar ahora.",
+    "theyHelp": "{tap} {names}: pueden ayudar ahora.",
     "pickHero": "{tap} un héroe para elegirlo.",
     "confirmTo": "Toca Confirmar, o la casilla otra vez, para {verb}.",
     "glowing": "{tap} la casilla brillante para moverte ahí.",
@@ -1174,6 +1180,7 @@
     "afterMove": "Tras este movimiento, si terminas el turno:",
     "afterLost": "cuidado: esto podría acabar la batalla",
     "lost": "se pierde la batalla",
+    "endLost": "batalla perdida",
     "won": "se gana la batalla",
     "shoreWon": "despeja la orilla: batalla ganada",
     "bossWon": "rompe {boss}: batalla ganada",
@@ -1243,7 +1250,14 @@
       "boss": "Jefe",
       "weather": "Clima",
       "newWeather": "Clima nuevo",
-      "newDrowned": "Nuevo Ahogado"
+      "newDrowned": "Nuevo Ahogado",
+      "mode": "Primera diaria"
+    },
+    "mode": {
+      "daily": {
+        "name": "Borrasca diaria",
+        "line": "Una tormenta para todos hoy. Gana, mantén secas las casas y busca tres estrellas."
+      }
     },
     "weather": {
       "rain": {
@@ -1800,5 +1814,29 @@
   "peak": {
     "double": "¡DOBLE!",
     "chain": "CADENA ×{n}"
+  },
+  "juice": {
+    "sunk": "¡HUNDIDO!",
+    "zapped": "¡FULMINADO!",
+    "shattered": "¡HECHO AÑICOS!",
+    "frozen": "¡CONGELADO!",
+    "blown": "¡VOLANDO!",
+    "smashed": "¡APLASTADO!",
+    "swallowed": "¡TRAGADO!",
+    "savedMany": "¡{n} A SALVO!",
+    "safe": "a salvo",
+    "saved": "¡A SALVO!",
+    "bump": "¡GOLPE!",
+    "shatter": "¡HIELO ROTO! +2",
+    "fell": "¡CAE!",
+    "slammed": "¡ESTAMPADO!",
+    "carom": "¡CARAMBOLA!",
+    "frozenWake": "CONGELADO",
+    "digStopped": "¡SIN EXCAVAR!",
+    "stuck": "¡ATASCADO! SIN EXCAVAR",
+    "yourTurn": "Tu turno",
+    "theirTurn": "Mueven los Ahogados",
+    "heroDown": "{name} CAE",
+    "falls": "¡CAE!"
   }
 }
