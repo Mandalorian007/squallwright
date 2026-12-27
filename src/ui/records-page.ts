@@ -6,7 +6,7 @@
  *
  * Copy: text.json `lifetime` (`LIFETIME_FALLBACK` if a pack has none). Pure DOM; no state.
  */
-import { t } from '../content/copy';
+import { hasCopy, t, tx } from '../content/copy';
 import type { LifetimeText } from '../content/types';
 import type { AchievementRow, RecordsStats } from '../game/records';
 import { ensureLevelsStyle } from './battle-list';
@@ -243,12 +243,14 @@ export function buildRecordsPage(doc: Document, opts: RecordsPageOptions): HTMLE
     row.dataset.testid = `ach-${a.id}`;
     if (a.earned) row.dataset.earned = '';
     const how = w.achievements[a.id] ?? '';
-    row.setAttribute('aria-label', `${a.title}. ${a.earned ? w.earned : w.notYet}. ${how}`.trim());
+    // i18n2: the hub's names are English; the page shows the copy table's (words.ach.<id>).
+    const name = hasCopy(`words.ach.${a.id}`) ? tx(`words.ach.${a.id}`) : a.title;
+    row.setAttribute('aria-label', `${name}. ${a.earned ? w.earned : w.notYet}. ${how}`.trim());
     const mark = mk(doc, 'span', 'sw-records__mark');
     mark.setAttribute('aria-hidden', 'true');
     mark.append(iconSvg('check'));
     const words = mk(doc, 'span', 'sw-records__words');
-    words.append(mk(doc, 'span', 'sw-records__name', a.title));
+    words.append(mk(doc, 'span', 'sw-records__name', name));
     if (how) words.append(mk(doc, 'span', 'sw-records__how', how));
     row.append(mark, words);
     list.append(row);

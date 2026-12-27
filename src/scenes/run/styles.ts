@@ -492,6 +492,9 @@ const CSS = `
   /* refine1: one card per row, so each effect reads on one line. */
   .sw-run__shop, .sw-run__shop[data-mend] { grid-template-columns: minmax(0, 1fr); }
   .sw-run__utext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* i18n2: another locale's effect lines run longer; they wrap to two lines instead of clipping. */
+  :root[data-locale]:not([data-locale="en"]) .sw-run__utext { white-space: normal; overflow: visible;
+    text-overflow: clip; }
   .sw-run__shophead { flex-direction: column; gap: 2px; }
   .sw-run__totals { grid-template-columns: repeat(2, minmax(0, auto)); }
   .sw-run__foot { flex-wrap: wrap; }

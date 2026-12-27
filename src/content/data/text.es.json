@@ -764,7 +764,16 @@
       "note": "{prev} está roto · {note}"
     },
     "deployHelp": "Tus héroes están en su puesto. Toca uno para empezar.",
-    "the": "{name}"
+    "the": "{name}",
+    "ach": {
+      "first_win": "El clima, escrito",
+      "reedwater": "Reedwater resiste",
+      "gale_cliffs": "Los acantilados aguantan",
+      "rime_fens": "Faroles reavivados",
+      "every_lamp": "Todas las lámparas encendidas",
+      "daily": "Capeaste la borrasca",
+      "engine": "El Motor, roto"
+    }
   },
   "flow": {
     "label": {

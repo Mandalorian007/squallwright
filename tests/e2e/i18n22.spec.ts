@@ -4,6 +4,9 @@
  *   - es: the first tutorial step plays from the copy table, in Spanish, and <html lang> says so.
  *   - es and xx: title, settings, region map, battle HUD, result card, records and a story card
  *     show no overflow (`window.__swOverflows`) at 390x844 and at 844x390.
+ *   - es and xx (i18n2): the difficulty picker, the records sheet's achievements, the reward,
+ *     upgrade and boss-reward picks and the won run, a boss battle and the final battle, The End,
+ *     the daily card and its share text, and the pause and how-to sheets fit too.
  * Copy is asserted through the copy helpers with the Node side switched to the page's locale.
  * Screenshots (es, 390x844) go to $I18N_SHOTS when it is set (git-ignored shots otherwise).
  */
@@ -94,10 +97,10 @@ async function veteran(page: Page, lang: string): Promise<void> {
 
 /** Win the battle on screen: deploy, clear the shore, one move (records21's way). */
 async function winBattle(page: Page): Promise<void> {
-  await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
+  await page.waitForFunction(() => (window as unknown as Partial<Win>).__sw?.battle != null);
   await page.waitForFunction(
     () => {
-      const b = (window as unknown as Win).__sw.battle;
+      const b = (window as unknown as Partial<Win>).__sw?.battle;
       if (!b) return false;
       if (b.busy()) {
         b.skip();
@@ -131,7 +134,7 @@ async function finish(page: Page): Promise<void> {
   });
   await page.waitForFunction(
     () => {
-      const b = (window as unknown as Win).__sw.battle;
+      const b = (window as unknown as Partial<Win>).__sw?.battle;
       if (b?.busy()) b.skip();
       return b?.state().battle?.phase === 'won';
     },
@@ -208,11 +211,101 @@ for (const lang of ['es', 'xx'] as const) {
     await tid(page, 'title-records').click();
     await expect(tid(page, 'records')).toBeVisible();
     await fits(page, 'records', bad);
+    if (lang === 'es') await snap(page, 'es-records-390x844');
+    await tid(page, 'records-ach-count').scrollIntoViewIfNeeded();
+    if (lang === 'es') await snap(page, 'es-achievements-390x844');
+    await tid(page, 'records-done').click();
+    await expect(tid(page, 'records')).toHaveCount(0);
+
+    // A run behind them: the next New run asks the level once.
+    await tid(page, 'start').click();
+    const confirm = tid(page, 'new-run-confirm');
+    if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await confirm.click();
+    await expect(tid(page, 'difficulty-picker')).toBeVisible();
+    await fits(page, 'difficulty picker', bad);
+    if (lang === 'es') await snap(page, 'es-difficulty-390x844');
 
     await boot(page, `${DEV_URL}?scene=story&id=boss:rime-fens&done=3&lang=${lang}`);
     await expect(screen(page, 'dev:story')).toBeAttached();
     await page.waitForTimeout(600); // the first line types in
     await fits(page, 'story card', bad);
+
+    expect(bad).toEqual([]);
+  });
+}
+
+type RunWin = { __swRun: { jump(name: string): void } };
+
+/** Tap the story card on until its end card (The End) is up. */
+async function toEndCard(page: Page): Promise<void> {
+  const end = tid(page, 'story-end');
+  for (let i = 0; i < 40 && !(await end.isVisible()); i++) {
+    await tid(page, 'story-stage').click({ force: true });
+    await page.waitForTimeout(250); // the card ignores taps closer than 180 ms
+  }
+  await expect(end).toBeVisible();
+}
+
+/** A map as a hand-played battle (`?scene=maps`), deployed and ready. */
+async function battleOn(page: Page, map: string, lang: string): Promise<void> {
+  await boot(page, `${DEV_URL}?scene=maps&map=${map}&hand=1&lang=${lang}`);
+  await winBattle(page);
+}
+
+for (const lang of ['es', 'xx'] as const) {
+  test(`${lang}: the run picks, boss and final battles, The End, daily and pause fit`, async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    setActiveLocale(lang);
+    const bad: string[] = [];
+    const es = lang === 'es';
+
+    // The run's picks and its end, on the dev run bench.
+    await boot(page, `${DEV_URL}?scene=run&seed=1&lang=${lang}`);
+    await page.waitForFunction(() => (window as unknown as RunWin).__swRun != null);
+    for (const name of ['reward', 'upgrade', 'bossReward', 'won'] as const) {
+      await page.evaluate((n) => (window as unknown as RunWin).__swRun.jump(n), name);
+      await expect(tid(page, 'run')).toBeVisible();
+      await fits(page, `run ${name}`, bad);
+      if (es) await snap(page, `es-run-${name}-390x844`);
+    }
+
+    // A boss battle and the final battle, their HUDs at deploy's end.
+    await battleOn(page, 'mill-dam', lang);
+    await fits(page, 'boss battle', bad);
+    if (es) await snap(page, 'es-boss-battle-390x844');
+    await battleOn(page, 'the-eye', lang);
+    await fits(page, 'final battle', bad);
+    if (es) await snap(page, 'es-final-battle-390x844');
+
+    // The End: the ending's last card.
+    await boot(page, `${DEV_URL}?scene=story&id=ending&done=4&lang=${lang}`);
+    await expect(screen(page, 'dev:story')).toBeAttached();
+    await toEndCard(page);
+    await fits(page, 'the end', bad);
+    if (es) await snap(page, 'es-the-end-390x844');
+
+    // The daily card and its share text.
+    await boot(page, `${DEV_URL}?scene=daily&seed=2&lang=${lang}`);
+    await tid(page, 'daily-date').fill('2026-12-20');
+    await tid(page, 'daily-skip').click();
+    await expect(tid(page, 'daily-card')).toBeVisible();
+    await expect(tid(page, 'daily-share')).not.toBeEmpty();
+    await fits(page, 'daily card', bad);
+    if (es) await snap(page, 'es-daily-card-390x844');
+
+    // The pause sheet, and the how-to from it.
+    await boot(page, `${DEV_URL}?scene=hud&lang=${lang}`);
+    await page.waitForFunction(() => (window as unknown as { __swHud?: unknown }).__swHud != null);
+    await page.getByRole('button', { name: copy('hud.pause.label') }).click();
+    await expect(tid(page, 'pause-howto')).toBeVisible();
+    await fits(page, 'pause', bad);
+    if (es) await snap(page, 'es-pause-390x844');
+    await tid(page, 'pause-howto').click();
+    await expect(tid(page, 'howto')).toBeVisible();
+    await fits(page, 'how to play', bad);
+    if (es) await snap(page, 'es-help-390x844');
 
     expect(bad).toEqual([]);
   });

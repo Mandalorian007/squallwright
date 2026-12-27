@@ -242,3 +242,13 @@ describe('Records page data (records21)', () => {
     expect(bestDailyStreak(storage)).toBe(3);
   });
 });
+
+describe('achievement names in the copy table (i18n2)', () => {
+  it('every hub achievement has words.ach.<id>, the hub name itself in English', async () => {
+    const { tx, hasCopy } = await import('../content/copy');
+    for (const a of ACHIEVEMENTS) {
+      expect(hasCopy(`words.ach.${a.id}`), a.id).toBe(true);
+      expect(tx(`words.ach.${a.id}`)).toBe(a.title);
+    }
+  });
+});

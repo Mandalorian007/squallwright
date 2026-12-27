@@ -780,7 +780,16 @@
       "note": "{prev} is broken · {note}"
     },
     "deployHelp": "Your heroes are in place. Tap one to start.",
-    "the": "the {name}"
+    "the": "the {name}",
+    "ach": {
+      "first_win": "Weather Written",
+      "reedwater": "Reedwater Held",
+      "gale_cliffs": "The Cliffs Stand",
+      "rime_fens": "Lanterns Relit",
+      "every_lamp": "Every Lamp Lit",
+      "daily": "Weathered the Squall",
+      "engine": "The Engine Broken"
+    }
   },
   "flow": {
     "label": {
