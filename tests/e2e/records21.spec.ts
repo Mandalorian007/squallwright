@@ -9,7 +9,17 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, pastCalm, screen, shot } from './helpers';
+import {
+  animationsDone,
+  boot,
+  copy,
+  copyPattern,
+  DEV_URL,
+  pastCalm,
+  screen,
+  shot,
+} from './helpers';
+import { anyOf } from './keys-b';
 
 interface Win {
   __sw: {
@@ -97,19 +107,24 @@ test('a won battle shows on the Records page; Reset progress clears it', async (
   // A brand-new player: no Records yet.
   await expect(tid(page, 'title-records')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: copy('title.start') }).click();
   await expect(screen(page, 'run')).toBeAttached();
   await tid(page, 'run-region-reedwater').click();
   await tid(page, 'run-set-out').click();
   await expect(screen(page, 'battle')).toBeAttached();
   await winBattle(page, 1);
-  const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
+  const go = page.locator('.sw-panel').getByRole('button', {
+    name: anyOf(
+      copyPattern('words.go.continue', {}, { anchor: true }),
+      copyPattern('words.go.seeRun', {}, { anchor: true }),
+    ),
+  });
   await expect(go.or(screen(page, 'run'))).toBeAttached({ timeout: 20_000 });
 
   await page.evaluate(() => (window as unknown as Win).__sw.toTitle());
   await expect(screen(page, 'title')).toBeAttached();
   await expect(tid(page, 'title-records')).toBeVisible();
-  await page.waitForTimeout(400);
+  await animationsDone(page);
   await shot(page, 'records21/title-390x844');
   await tid(page, 'title-records').click();
   const sheet = tid(page, 'records');
@@ -121,10 +136,10 @@ test('a won battle shows on the Records page; Reset progress clears it', async (
   await expect(tid(page, 'records-drownedBeaten')).toBeVisible();
   await expect(tid(page, 'ach-first_win')).toHaveAttribute('data-earned', '');
   await expect(tid(page, 'ach-engine')).not.toHaveAttribute('data-earned', '');
-  await expect(tid(page, 'records-ach-count')).toContainText('1/');
+  await expect(tid(page, 'records-ach-count')).toContainText('1/'); // literal: a count, built in records-page.ts
   // The sheet fits the phone: the Done button is on screen.
   await expect(tid(page, 'records-done')).toBeInViewport();
-  await page.waitForTimeout(400);
+  await animationsDone(page);
   await shot(page, 'records21/records-390x844');
   await tid(page, 'records-done').click();
   await expect(sheet).toHaveCount(0);

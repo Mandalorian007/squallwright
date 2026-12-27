@@ -14,7 +14,8 @@
  */
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, PREVIEW_URL } from './helpers';
+import { boot, copy, DEV_URL, frames, PREVIEW_URL } from './helpers';
+import { storyNext } from './keys-b';
 
 const ANDROID =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
@@ -121,7 +122,7 @@ test.describe('install hint on an Android phone', () => {
     const chip = page.getByTestId('install-hint');
     await expect(chip).toBeVisible();
     await expect(chip).toHaveAttribute('data-hint', 'prompt');
-    await expect(page.getByTestId('install-add')).toHaveText('Add to home screen');
+    await expect(page.getByTestId('install-add')).toHaveText(copy('install.add'));
 
     await page.getByTestId('install-dismiss').click();
     await expect(chip).toHaveCount(0);
@@ -130,7 +131,8 @@ test.describe('install hint on an Android phone', () => {
     await boot(page, DEV_URL);
     await browserOffersInstall(page);
     await expect(page.getByTestId('title')).toBeVisible();
-    await page.waitForTimeout(300);
+    // The offer is handled at once (install.ts listeners): two frames and the chip would be up.
+    await frames(page);
     await expect(page.getByTestId('install-hint')).toHaveCount(0);
   });
 
@@ -145,7 +147,8 @@ test.describe('install hint on an Android phone', () => {
 
     await boot(page, DEV_URL);
     await browserOffersInstall(page);
-    await page.waitForTimeout(300);
+    // The offer is handled at once (install.ts listeners): two frames and the chip would be up.
+    await frames(page);
     await expect(page.getByTestId('install-hint')).toHaveCount(0);
   });
 });
@@ -157,7 +160,7 @@ test.describe('install hint on an iPhone', () => {
     await winThenTitle(page);
     const chip = page.getByTestId('install-hint');
     await expect(chip).toHaveAttribute('data-hint', 'ios');
-    await expect(chip).toContainText('Add to Home Screen');
+    await expect(chip).toContainText(copy('install.ios.add'));
     // "Update ready · Restart" outranks it: the chip steps aside while that is up.
     await page.evaluate(() => {
       const b = document.createElement('button');
@@ -178,7 +181,8 @@ test.describe('install hint on an iPhone', () => {
 test('a desktop never sees the install hint', async ({ page }) => {
   await winThenTitle(page);
   await browserOffersInstall(page);
-  await page.waitForTimeout(300);
+  // The offer is handled at once (install.ts listeners): two frames and the chip would be up.
+  await frames(page);
   await expect(page.getByTestId('install-hint')).toHaveCount(0);
 });
 
@@ -203,9 +207,9 @@ test.describe('sharing on a phone', () => {
     const card = page.getByTestId('daily-card');
     await expect(card).toBeVisible();
     const text = (await page.getByTestId('daily-share').textContent()) ?? '';
-    await expect(page.getByTestId('daily-copy')).toHaveText('Share');
+    await expect(page.getByTestId('daily-copy')).toHaveText(copy('share.words.share'));
     await page.getByTestId('daily-copy').click();
-    await expect(card.getByRole('status')).toHaveText('Shared!');
+    await expect(card.getByRole('status')).toHaveText(copy('share.words.shared'));
     const shared = await page.evaluate(
       () => (window as unknown as { __shared: ShareData[] }).__shared,
     );
@@ -222,15 +226,12 @@ test.describe('sharing on a phone', () => {
     await boot(page, `${DEV_URL}?scene=story&id=ending&done=3`);
     const share = page.getByTestId('story-share');
     // Tap through the ending's lines to its end card.
-    for (let i = 0; i < 30 && !(await share.isVisible()); i++) {
-      await page.waitForTimeout(450);
-      await page.mouse.click(195, 250);
-    }
-    await expect(share).toHaveText('Copy result');
+    for (let i = 0; i < 30 && !(await share.isVisible()); i++) await storyNext(page);
+    await expect(share).toHaveText(copy('story.share.copy'));
     await share.click();
-    await expect(page.getByTestId('story-share-note')).toHaveText('Copied!');
+    await expect(page.getByTestId('story-share-note')).toHaveText(copy('share.words.copied'));
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      'Squallwright · The End\nI broke the storm and saved the coast.\nhttps://mandalorian007.github.io/squallwright/',
+      `${copy('story.share.text', { tally: '' })}\nhttps://mandalorian007.github.io/squallwright/`,
     );
     // The share button is not a tap on the card: the end card is still up.
     await expect(share).toBeVisible();

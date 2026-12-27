@@ -9,7 +9,8 @@
  */
 import type { GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, screen, shot } from './helpers';
+import { animationsDone, boot, DEV_URL, screen, shot } from './helpers';
+import { tapHeroUnder } from './keys-b';
 
 interface Win {
   __sw: {
@@ -97,13 +98,14 @@ test('the boss battle opens on one merged card, before any input', async ({ page
 
   // Once it has settled, one tap closes it: the tap stops on the card (no hero picked), and no
   // second card follows this turn.
-  await page.waitForTimeout(400);
-  await page.touchscreen.tap(195, 640);
+  // The card's tap guard (INTRO_GUARD_MS) is over once its pop-in has finished.
+  await animationsDone(page);
+  await tapHeroUnder(page, card);
   await expect(card).toHaveCount(0);
   expect(
     await page.evaluate(() => (window as unknown as Win).__sw.battle?.selection().unit ?? null),
   ).toBeNull();
-  await page.waitForTimeout(2_000);
+  await page.waitForTimeout(2_000); // sleep-ok: negative check, nothing marks "no card queued"
   await expect(card).toHaveCount(0);
   await expect(screen(page, 'battle')).toBeAttached();
   expect(

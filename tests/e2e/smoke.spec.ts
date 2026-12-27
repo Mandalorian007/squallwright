@@ -6,7 +6,18 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/foundation/.
  */
 import { expect, test } from './fixtures';
-import { boot, button, DEV_URL, frames, PREVIEW_URL, pixel, screen, shot, sw } from './helpers';
+import {
+  boot,
+  button,
+  copy,
+  DEV_URL,
+  frames,
+  PREVIEW_URL,
+  pixel,
+  screen,
+  shot,
+  sw,
+} from './helpers';
 
 test.describe('production build', () => {
   test('boots to the title, and Start opens the battle', async ({ page }) => {
@@ -14,8 +25,8 @@ test.describe('production build', () => {
     await expect(screen(page, 'title')).toBeAttached();
     await expect(page.locator('#sw-boot')).toHaveCount(0);
     await expect(page.locator('#app')).toHaveAttribute('data-version', /^0\.0\.1\+\w+$/);
-    await expect(page.getByRole('heading', { name: 'Squallwright' })).toBeVisible();
-    await expect(page.getByText(/^v0\.0\.1\+/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Squallwright' })).toBeVisible(); // literal: the game's fixed name
+    await expect(page.getByText(/^v0\.0\.1\+/)).toBeVisible(); // literal: the build's version
     // No probe in a build players get; the overflow check is in every build.
     expect(await page.evaluate(() => 'sw' in window || '__sw' in window)).toBe(false);
     expect(
@@ -24,7 +35,7 @@ test.describe('production build', () => {
 
     // A first-timer's Start begins a new run in its first battle (clarity, critic C4); the region
     // map comes once the tutorial has been played.
-    await button(page, 'Start').click();
+    await button(page, copy('title.start')).click();
     await expect(screen(page, 'battle')).toBeAttached();
     await expect(page.getByTestId('title')).toHaveCount(0);
   });
@@ -89,7 +100,7 @@ test.describe('dev server', () => {
   test('the probe sees the title, then the battle after Start', async ({ page }) => {
     await boot(page, DEV_URL);
     expect(await sw(page)).toMatchObject({ scene: 'title', ready: true });
-    await button(page, 'Start').click();
+    await button(page, copy('title.start')).click();
     await expect(screen(page, 'battle')).toBeAttached();
     expect((await sw(page)).scene).toBe('battle');
     await page.evaluate(() =>
@@ -112,7 +123,7 @@ test.describe('dev server', () => {
     const card = page.locator('.engine-msg__card');
     await expect(card).toBeVisible();
     await expect(screen(page, 'unsupported')).toBeAttached();
-    await expect(card).toContainText(/Chrome|Edge|Safari/);
+    await expect(card).toContainText(/Chrome|Edge|Safari/); // literal: browser names are the point
     const look = await page.evaluate(() => {
       const css = (sel: string) => getComputedStyle(document.querySelector(sel) as Element);
       return {
@@ -134,8 +145,8 @@ test.describe('fit', () => {
     test(`the title fits ${w}x${h}`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await boot(page);
-      const name = await page.getByRole('heading', { name: 'Squallwright' }).boundingBox();
-      const start = await button(page, 'Start').boundingBox();
+      const name = await page.getByRole('heading', { name: 'Squallwright' }).boundingBox(); // literal: the game's fixed name
+      const start = await button(page, copy('title.start')).boundingBox();
       expect(name && start).toBeTruthy();
       if (!name || !start) return;
       // Start is a comfortable touch target, and nothing runs off the screen (the overflow

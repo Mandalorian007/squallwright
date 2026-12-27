@@ -12,7 +12,17 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, pastCalm, screen, shot } from './helpers';
+import {
+  animationsDone,
+  boot,
+  copy,
+  copyPattern,
+  DEV_URL,
+  pastCalm,
+  screen,
+  shot,
+} from './helpers';
+import { anyOf } from './keys-b';
 
 interface Win {
   __sw: {
@@ -102,14 +112,19 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   await expect(tid(page, 'battles')).toHaveCount(0);
 
   // A real run: Start, the Reedwater, its first battle.
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: copy('title.start') }).click();
   await expect(screen(page, 'run')).toBeAttached();
   await tid(page, 'run-region-reedwater').click();
   await tid(page, 'run-set-out').click();
   await expect(screen(page, 'battle')).toBeAttached();
   const mapId = await winBattle(page, 1);
   // The run goes on to its reward: the win counted in the run and in the record.
-  const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
+  const go = page.locator('.sw-panel').getByRole('button', {
+    name: anyOf(
+      copyPattern('words.go.continue', {}, { anchor: true }),
+      copyPattern('words.go.seeRun', {}, { anchor: true }),
+    ),
+  });
   await expect(go.or(screen(page, 'run'))).toBeAttached({ timeout: 20_000 });
   if (await go.isVisible()) await go.click();
   await expect(screen(page, 'run')).toBeAttached({ timeout: 20_000 });
@@ -125,8 +140,8 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   const row = tid(page, `battle-${mapId}`);
   await expect(row).toHaveAttribute('data-stars', '2');
   await expect(tid(page, 'battle-mill-dam')).toHaveAttribute('data-locked', '');
-  await expect(tid(page, 'battle-list-total')).toContainText('2');
-  await page.waitForTimeout(400);
+  await expect(tid(page, 'battle-list-total')).toContainText('2'); // literal: a number
+  await animationsDone(page);
   await shot(page, 'levels21/list-390x844');
 
   // Replay it: a lone battle, no run, the run save untouched.
@@ -146,10 +161,10 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   const best = tid(page, 'replay-best');
   await expect(best).toBeVisible({ timeout: 20_000 });
   await expect(best).toHaveAttribute('data-best', '3');
-  await expect(best).toContainText('New best!');
-  await expect(tid(page, 'replay-again')).toHaveText('Replay');
-  await expect(tid(page, 'replay-back')).toHaveText('Back');
-  await page.waitForTimeout(1200);
+  await expect(best).toContainText(copy('levels.newBest'));
+  await expect(tid(page, 'replay-again')).toHaveText(copy('levels.replay'));
+  await expect(tid(page, 'replay-back')).toHaveText(copy('levels.back'));
+  await animationsDone(page);
   await shot(page, 'levels21/replay-result-390x844');
   // The run's save is exactly as it was.
   expect(await page.evaluate(() => localStorage.getItem('thunderclap:squallwright:run'))).toBe(
@@ -165,10 +180,10 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   await page.evaluate(() => (window as unknown as Win).__sw.toTitle());
   await expect(screen(page, 'title')).toBeAttached();
   await expect(tid(page, 'title-stars')).toHaveAttribute('data-stars', '3');
-  await expect(tid(page, 'title-stars')).toHaveText('★ 3');
+  await expect(tid(page, 'title-stars')).toHaveText('★ 3'); // literal: a glyph and a number, built in title.ts
   // Continue still offers the run, at its reward.
   await expect(tid(page, 'continue')).toBeVisible();
-  await page.waitForTimeout(400);
+  await animationsDone(page);
   await shot(page, 'levels21/title-total-390x844');
 
   // Back from a replay's result opens the list over the title.
@@ -176,7 +191,7 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   await tid(page, `battle-${mapId}`).click();
   await winBattle(page, 1);
   await expect(tid(page, 'replay-best')).toHaveAttribute('data-best', '3');
-  await expect(tid(page, 'replay-best')).not.toContainText('New best!');
+  await expect(tid(page, 'replay-best')).not.toContainText(copy('levels.newBest'));
   await tid(page, 'replay-back').click();
   await expect(screen(page, 'title')).toBeAttached();
   await expect(tid(page, 'battle-list')).toBeVisible();
@@ -193,7 +208,7 @@ test('Reset progress clears the battle record', async ({ page }) => {
     );
   });
   await boot(page, DEV_URL);
-  await expect(tid(page, 'title-stars')).toHaveText('★ 3');
+  await expect(tid(page, 'title-stars')).toHaveText('★ 3'); // literal: a glyph and a number, built in title.ts
   await tid(page, 'title-settings').click();
   await tid(page, 'set-reset').click();
   await Promise.all([page.waitForEvent('load'), tid(page, 'reset-confirm').click()]);

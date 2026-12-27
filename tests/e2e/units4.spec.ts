@@ -10,7 +10,17 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, cameraStill, DEV_URL, frames, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  animationsDone,
+  boot,
+  cameraStill,
+  DEV_URL,
+  frames,
+  shot,
+  tapTile as tapAt,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -32,14 +42,8 @@ async function openBattle(page: Page, query: string): Promise<void> {
   await idle(page);
 }
 
-async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
-  return cameraStill(page, { tile: [x, y] });
-}
-
 async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  const p = await tileAt(page, x, y);
-  await page.touchscreen.tap(p.x, p.y);
-  await frames(page);
+  await tapAt(page, [x, y]);
 }
 
 interface Rect {
@@ -89,7 +93,8 @@ for (const vp of VIEWPORTS) {
     test('plates never overlap; an aimed-at unit stays solid', async ({ page }) => {
       // seed 11 auto-deploys the three heroes (D-032) and opens on the player's turn.
       await openBattle(page, 'seed=11');
-      await page.waitForTimeout(400);
+      await cameraStill(page);
+      await animationsDone(page);
       expect(overlaps(await plates(page))).toEqual([]);
       await shot(page, `units4/${vp.name}-turn`);
 
@@ -97,7 +102,7 @@ for (const vp of VIEWPORTS) {
       const s = await page.evaluate(() => (window as unknown as Win).__sw.battle!.state());
       const wren = s.battle!.units.find((u) => u.def === 'wren')!;
       await tapTile(page, wren.x, wren.y);
-      await abilityButton(page, 'Bolt').tap();
+      await abilityButton(page, abilityName('bolt')).tap();
       await frames(page);
       await shot(page, `units4/${vp.name}-bolt-armed`);
       const targets = await page.evaluate(() => {
@@ -121,7 +126,7 @@ for (const vp of VIEWPORTS) {
       });
       for (const t of targets.slice(0, 3)) {
         await tapTile(page, t.x, t.y);
-        await page.waitForTimeout(300);
+        await animationsDone(page);
         expect(overlaps(await plates(page))).toEqual([]);
         await shot(page, `units4/${vp.name}-bolt-${t.id}`);
       }

@@ -5,9 +5,14 @@
  * Levers: the run gallery (`?scene=run`, `__swRun.jump`) stages the state, and `__sw.afterBattle`
  * opens the run screens as a battle ending there does (main.ts withStory).
  */
+
+import { loadStory } from '../../src/content/story';
 import type { GameState } from '../../src/rules/types';
 import { expect, type Page, test } from './fixtures';
-import { boot, DEV_URL, shot } from './helpers';
+import { animationsDone, boot, copy, DEV_URL, shot } from './helpers';
+import { storyNext } from './keys-b';
+
+const STORY = loadStory();
 
 type Win = {
   __sw: { afterBattle(s: GameState): Promise<void>; toTitle(): Promise<void> };
@@ -37,12 +42,10 @@ async function staged(page: Page, jump: string, region: string): Promise<GameSta
 /** Tap the card to its last line (`lines` in all; the next tap would end it). */
 const tapTo = async (page: Page, lines: number) => {
   const story = page.getByTestId('story');
-  // The card ignores taps for its first 350 ms (story-card OPEN_GUARD_MS).
-  await page.waitForTimeout(450);
+  // The card ignores taps for its first 350 ms (OPEN_GUARD_MS) and taps closer than TAP_GAP_MS:
+  // storyNext taps until it answers.
   for (let n = 2; n <= lines; n++) {
-    // Taps closer than story-card's TAP_GAP_MS count once.
-    if (n > 2) await page.waitForTimeout(450);
-    await page.mouse.click(W / 2, H * 0.3);
+    await storyNext(page);
     await expect(story.locator('.sw-story__line')).toHaveCount(n);
   }
 };
@@ -56,7 +59,7 @@ test('a run lost on the Gale Cliffs plays its own loss beat, then the end screen
   void page.evaluate((s) => (window as unknown as Win).__sw.afterBattle(s), lost);
   const story = page.getByTestId('story');
   await expect(story).toBeVisible();
-  await expect(story).toContainText('Blown back');
+  await expect(story).toContainText(STORY.scenes['lost:gale-cliffs']!.title);
   await expect(page.getByTestId('story-skip')).toBeVisible();
   await tapTo(page, 3);
   await shot(page, 'story21/lost-gale-cliffs-390');
@@ -75,20 +78,22 @@ test('a won run: the ending, then "Same time next storm?", then a title that nud
   expect(won.run?.stage).toBe('won');
   void page.evaluate((s) => (window as unknown as Win).__sw.afterBattle(s), won);
   const story = page.getByTestId('story');
-  await expect(story).toContainText('Low tide');
-  await page.waitForTimeout(450);
+  await expect(story).toContainText(STORY.scenes.ending!.title);
+  await animationsDone(page);
   await page.getByTestId('story-skip').click();
   // The closing beat follows on its own.
-  await expect(story).toContainText('Some days later');
+  await expect(story).toContainText(STORY.scenes['next-storm']!.kicker);
   await tapTo(page, 3);
-  await expect(story).toContainText('Same time next storm?');
+  await expect(story).toContainText(STORY.scenes['next-storm']!.title);
   await shot(page, 'story21/next-storm-390');
   await page.getByTestId('story-skip').click();
   await expect(page.getByTestId('run-won')).toBeVisible();
 
   await page.evaluate(() => (window as unknown as Win).__sw.toTitle());
   const nudge = page.getByTestId('next-storm');
-  await expect(nudge).toHaveText('Same time next storm? Try Tempest in Settings for bigger waves.');
+  await expect(nudge).toHaveText(
+    copy('title.nextStorm.tempest', { level: copy('difficulty.levels.tempest.name') }),
+  );
   await expect(page.getByTestId('start')).toBeVisible();
   await shot(page, 'story21/title-nudge-390');
   // It survives a reload (remembered with the story).
