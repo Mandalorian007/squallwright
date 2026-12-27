@@ -5,6 +5,7 @@
  */
 
 import type { UiTagId } from '../../content';
+import { t } from '../../content/copy';
 import type { AlmanacCard } from '../../rules/types';
 import { BAND_SIGN } from '../words';
 
@@ -13,7 +14,7 @@ import { BAND_SIGN } from '../words';
  * hover. A touch laptop with a trackpad still clicks.
  */
 /** The frost chip's band: the snowflake as text (U+FE0E), never a colour emoji. */
-export const CHIP_FROST = 'On \u2744\ufe0e tiles';
+export const CHIP_FROST = t('hud.chip.frost');
 
 /**
  * The weather chip's band word: the shortest true one, so name and band sit on two lines in the
@@ -25,27 +26,28 @@ export const CHIP_FROST = 'On \u2744\ufe0e tiles';
  * or ice does to it. Null when nothing marks one (the "Beat it" line then says it all).
  */
 export function bossWeakSpot(def: string, tags: readonly UiTagId[]): string | null {
-  if (tags.includes('conducts')) return 'Weak spot: lightning runs through it in water.';
+  if (tags.includes('conducts')) return t('hud.boss.weakConducts');
   // kit17: the Anchor is the only boss Rime can freeze (its chain stops for a turn).
-  if (def === 'anchor') return 'Weak spot: Rime stops its chain for a turn.';
+  if (def === 'anchor') return t('hud.boss.weakAnchor');
   return null;
 }
 
 export function chipBand(card: AlmanacCard): string {
   if (card.kind === 'squall') {
     const n = card.marks.length;
-    return n === 0 ? 'No marks' : `${n} ${n === 1 ? 'mark' : 'marks'}`;
+    return t('hud.chip.marks', { n });
   }
-  if (card.kind === 'fog') return card.hide === 0 ? 'Hides none' : `Hides ${card.hide}`;
-  if (card.kind === 'calm') return 'Next is wide';
-  if (card.axis === null || card.bands.length === 0) return 'No tiles';
+  if (card.kind === 'fog')
+    return card.hide === 0 ? t('hud.chip.hidesNone') : t('hud.chip.hides', { n: card.hide });
+  if (card.kind === 'calm') return t('hud.chip.nextWide');
+  if (card.axis === null || card.bands.length === 0) return t('hud.chip.noTiles');
   // intro9 (critic8 P2): the board draws puddles, arrows or snowflakes now, never stripes.
   // intro10 (critic9 P2: "On snowfla…" at 390): the chip's band has ~55 px at 360, so frost says
   // its sign as the glyph ("On ❄ tiles", text presentation) and a wide card says "Wide band"
   // (the sheet a tap opens names its sign: "On tiles with puddles (wide)").
-  if (card.wide) return 'Wide band';
+  if (card.wide) return t('hud.chip.wide');
   if (card.kind === 'frost') return CHIP_FROST;
-  return `On ${BAND_SIGN[card.kind === 'gust' ? 'gust' : 'rain']}`;
+  return t('hud.chip.on', { sign: BAND_SIGN[card.kind === 'gust' ? 'gust' : 'rain'] });
 }
 
 function touchOnly(): boolean {
@@ -62,7 +64,7 @@ export function clickWord(lastPointer: string, noMouse: boolean = touchOnly()): 
 }
 
 /** The loss panel's second offer (battles13): the same battle with fewer Drowned coming. */
-export const EASY_RETRY_WORDS = 'Try again on Easy';
+export const EASY_RETRY_WORDS = t('hud.easyRetry');
 
 /** "Turn 3 of 5" → "3 of 5" (refine1: calmer than "3/5"; the word "Turn" sits above it). */
 export const turnNumber = (label: string): string => label.slice(5);
@@ -73,7 +75,7 @@ export const turnNumber = (label: string): string => label.slice(5);
  */
 export function whyNothing(empty: boolean, noFoe: boolean, canMove: boolean): string | null {
   // critic3 #8: never "walk first" for an ability that works here; say which it is.
-  if (empty) return canMove ? 'Nothing in line — use it after a move' : null;
-  if (noFoe) return canMove ? 'No Drowned in reach — move, or use it here' : 'No Drowned in reach';
+  if (empty) return canMove ? t('hud.why.empty') : null;
+  if (noFoe) return canMove ? t('hud.why.noFoeMove') : t('hud.why.noFoe');
   return null;
 }

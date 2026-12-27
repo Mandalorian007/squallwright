@@ -4,6 +4,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { t } from '../../content/copy';
 import { beats } from '../../fx/beats';
 import { groupDuration } from '../../fx/durations';
 import type { BattleState, GameEvent, GameState, WrightId } from '../../rules/types';
@@ -120,12 +121,12 @@ export function mountBanner(hud: HudCore): void {
     }
     text(bannerTitle, words.title);
     setBark(null, null);
-    const t = b
+    const turn = b
       ? turnLabel({ turn: step.turn, turnLimit: b.turnLimit, kind: b.kind })
-      : `Turn ${step.turn}`;
+      : t('words.turn.plain', { turn: step.turn });
     // A boss battle's count has no "/ 5": say why, once a turn, in the banner.
-    const open = b?.turnLimit === 0 ? ', no turn limit' : '';
-    text(bannerNote, step.step === 'player' ? `${t}${open} · ${words.note}` : words.note);
+    const open = b?.turnLimit === 0 ? t('hud.banner.noLimit') : '';
+    text(bannerNote, step.step === 'player' ? `${turn}${open} · ${words.note}` : words.note);
     attr(hud.banner, 'data-step', step.step);
     flag(hud.banner, 'on', true);
     hud.bannerLeft = bannerSeconds(step.step, hud.speed);

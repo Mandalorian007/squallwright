@@ -6,6 +6,7 @@
 
 import { h } from '@thunderclap-engine/engine/ui';
 import { sting } from '../../audio/stings';
+import { t } from '../../content/copy';
 import { endSubtitle } from '../readout';
 import { END_ARIA, keepNumbers } from '../words';
 import type { HudCore } from './core';
@@ -47,7 +48,7 @@ export function mountEndTurn(hud: HudCore): void {
   hud.strip = false;
   /** What the dispatch being played will show (from `heard`): the strip skips empty steps. */
   hud.turnHas = { weather: true, surface: true };
-  const endWord = h('span', {}, 'End turn');
+  const endWord = h('span', {}, t('hud.end.word'));
   const endSub = h('span', { class: 'sw-end__sub' });
   // Read aloud, the word and the line under it are two phrases ("End turn, 1 house hit"), never
   // one run-on ("End turn1 house hit", uxa11y #13). The comma is for the ear only.
@@ -177,7 +178,7 @@ export function mountEndTurn(hud: HudCore): void {
     flag(hud.endBtn, 'doom', !ended && !hud.busy && !!hud.forecast?.alert);
     if (ended && !hud.busy) {
       // Won or lost: End turn is off and plain, never the loud bone button (critic10).
-      text(endWord, 'End turn');
+      text(endWord, t('hud.end.word'));
       text(endSub, '');
       attr(hud.endBtn, 'aria-label', null);
       attr(hud.endBtn, 'class', 'sw-hb sw-end__btn');
@@ -189,9 +190,9 @@ export function mountEndTurn(hud: HudCore): void {
         hud.enemyPlay || (hud.battle()?.phase !== undefined && hud.battle()?.phase !== 'player');
       // hud13: Skip is a quiet ghost button, never the gold one: the slot does not turn into
       // a second loud call to action while the board plays.
-      text(endWord, 'Skip');
-      text(endSub, enemy ? 'Enemy turn' : '');
-      attr(hud.endBtn, 'aria-label', enemy ? 'Skip the enemy turn' : END_ARIA.skip);
+      text(endWord, t('hud.end.skip'));
+      text(endSub, enemy ? t('hud.end.enemy') : '');
+      attr(hud.endBtn, 'aria-label', enemy ? t('hud.end.skipEnemy') : END_ARIA.skip);
       attr(hud.endBtn, 'class', 'sw-hb sw-hb--ghost sw-end__btn');
       flag(hud.endBtn, 'idle', false);
       disable(hud.endBtn, false);
@@ -201,7 +202,7 @@ export function mountEndTurn(hud: HudCore): void {
       // hud13: it stays End turn (gold, same place), asked as a question: "End turn?" with who
       // would be wasted under it. Only a hero the turn would take turns it red (hint9).
       const idle = hud.idleWrights();
-      text(endWord, 'End turn?');
+      text(endWord, t('hud.end.ask'));
       attr(hud.endBtn, 'aria-label', END_ARIA.confirm);
       text(
         endSub,
@@ -213,7 +214,7 @@ export function mountEndTurn(hud: HudCore): void {
               : hud.idleWho()
             : hud.forecast
               ? endSubtitle(hud.forecast)
-              : 'Tap again',
+              : t('hud.end.tapAgain'),
       );
       flag(hud.endBtn, 'idle', idle > 0);
       attr(
@@ -224,8 +225,11 @@ export function mountEndTurn(hud: HudCore): void {
       disable(hud.endBtn, false);
     } else {
       const calm = hud.calmTurn();
-      text(endWord, hud.deploying() ? 'Begin' : calm ? 'Ready' : 'End turn');
-      attr(hud.endBtn, 'aria-label', calm ? 'Ready: the Drowned rise' : null);
+      text(
+        endWord,
+        hud.deploying() ? t('hud.end.begin') : calm ? t('hud.end.ready') : t('hud.end.word'),
+      );
+      attr(hud.endBtn, 'aria-label', calm ? t('hud.end.readyAria') : null);
       // Portrait (and a short landscape, 844×390: critic5 #4) has no line under End turn: when
       // the readout line is busy with something else, the forecast rides in the button itself.
       text(

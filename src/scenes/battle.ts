@@ -19,6 +19,7 @@ import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createSaveStore } from '@thunderclap-engine/engine/save';
 import { sting } from '../audio/stings';
 import { type ContentPack, FIRST_MAP, setupForMap } from '../content';
+import { t } from '../content/copy';
 import { deployed } from '../game/casual';
 import {
   discard,
@@ -123,7 +124,7 @@ import {
   NO_SELECTION,
   nearestTarget,
   reachOf,
-  reachWhy,
+  reachReason,
   resolveTap,
   type Selection,
   selectionAfter,
@@ -753,14 +754,12 @@ export function createBattleScene(
     if (all.length === 0) return line;
     const tap = lastDevice === 'mouse' && !COARSE ? 'click' : 'tap';
     const names = new Set(all.map((t) => abilityName(t.ability)));
-    const what = names.size === 1 ? [...names][0]! : 'Act';
+    const what = names.size === 1 ? [...names][0]! : t('battle.peek.act');
     // guide17 (casual 032: "tap the marked Drowned" onto a throw that slammed into a house): the
     // line never sends the player to a chip that costs a heart. Only house-hits marked: say so.
     const peek = all.filter((t) => (t.houses ?? 0) === 0);
     if (peek.length === 0) {
-      return / a lit tile to move /.test(line)
-        ? `Move: ${tap} a lit tile. ${what} here hits a house.`
-        : line;
+      return / a lit tile to move /.test(line) ? t('battle.peek.house', { tap, what }) : line;
     }
     // guide17 (casual 017: "tap the marked Drowned" over a chip on a water tile): name what the
     // chip stands on. One chip: its own words ("“Kills”"); every chip on a Drowned: "a marked
@@ -776,11 +775,10 @@ export function createBattleScene(
       peek.length === 1
         ? `“${peekLabel(peek[0]!, chipsNameKills(b))}”`
         : peek.every(onFoe)
-          ? 'a marked Drowned'
-          : 'a marked tile';
+          ? t('battle.peek.markedFoe')
+          : t('battle.peek.markedTile');
     // flow15 (≤10 words): "Move: tap a lit tile. Bolt: tap a marked Drowned."
-    if (/ a lit tile to move /.test(line))
-      return `Move: ${tap} a lit tile. ${what}: ${tap} ${one}.`;
+    if (/ a lit tile to move /.test(line)) return t('battle.peek.line', { tap, what, one });
     return line.replace(/a lit target(, then Confirm)?\.$/, `${one}$1.`);
   }
 
@@ -864,7 +862,7 @@ export function createBattleScene(
       ? null
       : doom
         ? free.length > 0
-          ? `${doom} Tap Hint or Undo.`
+          ? t('battle.doomHint', { doom })
           : `${doom} ${DOOM_UNDO}`
         : peekHint(
             flowHint(s, L, sel, device, abilityName, wrightName, rangeOf, {
@@ -1332,7 +1330,7 @@ export function createBattleScene(
     // Polish5 (critic4 #18): a second tap never fires an ability that would do nothing; it is
     // refused with a word, and the armed tile stays armed (its Confirm is greyed, "No effect").
     if (r.kind === 'dispatch' && r.action.type === 'ability' && wouldDoNothing(r.action)) {
-      const note = `${abilityName(r.action.ability)} would do nothing there. Tap a tile it hits.`;
+      const note = t('battle.nothing', { name: abilityName(r.action.ability) });
       missNote = note;
       showHelp();
       ui.sayNote?.(note);
@@ -1367,14 +1365,14 @@ export function createBattleScene(
         // (a tile also says why it is unlit, from reachNote).
         missNote =
           r.why === 'unlit' && r.ability !== null && pick === null
-            ? `Pick a lit tile for ${abilityName(r.ability)}, or Cancel.`
+            ? t('battle.pickLit', { name: abilityName(r.ability) })
             : r.ability !== null
               ? reachNote(r.ability, r.on ?? null, pick)
               : state().battle?.phase === 'deploy'
-                ? `${wrightName(sel.unit!)} can't start there. Tap a lit tile.`
+                ? t('battle.cantStart', { who: wrightName(sel.unit!) })
                 : reachOf(legal(), sel.unit!).length > 0
-                  ? `${wrightName(sel.unit!)} can't walk there. Tap a lit tile, or Cancel.`
-                  : `${wrightName(sel.unit!)} has moved. Pick an ability, or Cancel.`;
+                  ? t('battle.cantWalk', { who: wrightName(sel.unit!) })
+                  : t('battle.moved', { who: wrightName(sel.unit!) });
         {
           const said = missNote;
           showHelp();
@@ -1464,7 +1462,7 @@ export function createBattleScene(
         for (let dx = 0; dx < u.size; dx++) tiles.push({ x: u.x + dx, y: u.y + dy });
     } else if (pick) tiles.push({ x: pick.x, y: pick.y });
     const range = rangeOf(ability) ?? { min: 1, max: 1 };
-    const why = reachWhy(s, sel.unit!, ability, tiles, range);
+    const why = reachReason(s, sel.unit!, ability, tiles, range);
     const name = u ? unitName(u.def) : '';
     const what = !u
       ? null
@@ -1483,16 +1481,13 @@ export function createBattleScene(
       render.highlight?.([near], sel.unit);
     }
     // A blocked line's reason is long enough on its own: it fits two lines at 360 px (polish11).
-    const next = why.includes(' in the way ')
-      ? ''
-      : near
-        ? ' Try a glowing tile.'
-        : ' Tap a lit tile, or Cancel.';
+    const next =
+      why.code === 'inTheWay' ? '' : near ? ` ${t('battle.tryGlowing')}` : ` ${t('battle.tapLit')}`;
     // critic3 #9: the rule first, in the ability's words ("Rime only goes straight."), from
     // words.refusalLine.
     // guide17: the hero's name leads ("Wren's Bolt"), the ability's second.
     // Prompts stay at 10 words or fewer: past that, the glowing tile says the rest by itself.
-    const who = `${wrightName(sel.unit!)}'s ${abilityName(ability)}`;
+    const who = t('battle.whose', { who: wrightName(sel.unit!), name: abilityName(ability) });
     const rule = refusalLine(who, what, why, range);
     return wordCount(rule + next) <= 10 ? `${rule}${next}` : rule;
   }
@@ -1556,7 +1551,10 @@ export function createBattleScene(
             sel = { unit: i.unit, ability: ability as never, armed: null };
             dispatch(moving);
           } else {
-            missNote = `${abilityName(ability as never)} has no target from there. ${abilityNeed(ability as never)}.`;
+            missNote = t('battle.noTargetThere', {
+              name: abilityName(ability as never),
+              need: abilityNeed(ability as never),
+            });
             showHelp();
             ui.nudgeHelp();
             audio.cue('invalid');
@@ -1580,8 +1578,14 @@ export function createBattleScene(
           // No target from here: say so (input3: no tap goes unanswered).
           missNote =
             reachOf(L, i.unit).length > 0
-              ? `${abilityName(ability as never)} has no target from here. ${abilityNeed(ability as never)}. Move first.`
-              : `${abilityName(ability as never)} has no target from here. ${abilityNeed(ability as never)}.`;
+              ? t('battle.noTargetMove', {
+                  name: abilityName(ability as never),
+                  need: abilityNeed(ability as never),
+                })
+              : t('battle.noTargetHere', {
+                  name: abilityName(ability as never),
+                  need: abilityNeed(ability as never),
+                });
           showHelp();
           ui.nudgeHelp();
           audio.cue('invalid');
@@ -1670,8 +1674,8 @@ export function createBattleScene(
         if (reachOf(legal(), sel.unit).length === 0) {
           const u = unitById(state(), sel.unit);
           missNote = u?.moved
-            ? `${wrightName(sel.unit)} has moved. Pick an ability, or Cancel.`
-            : `${wrightName(sel.unit)} can't move from here.`;
+            ? t('battle.moved', { who: wrightName(sel.unit) })
+            : t('battle.cantMove', { who: wrightName(sel.unit) });
           showHelp();
           ui.nudgeHelp();
           audio.cue('invalid');
@@ -1852,7 +1856,7 @@ export function createBattleScene(
       // One closing line: the streak, the tries and what a replay does (critic, launch1).
       done: true,
       action: {
-        label: dw?.retry ?? 'Play it again',
+        label: dw?.retry ?? t('daily.retry'),
         // Leaving the scene disposes the HUD, which closes its result panel.
         run: () => exit({ kind: 'restart', state: freshState() }),
       },
@@ -1882,7 +1886,7 @@ export function createBattleScene(
     const tag = doc.createElement('span');
     tag.className = 'sw-daily-tag';
     tag.dataset.testid = 'daily-tag';
-    const title = words?.daily?.title ?? 'Daily Squall';
+    const title = words?.daily?.title ?? t('daily.title');
     const full = doc.createElement('span');
     full.className = 'sw-daily-tag__full';
     full.textContent = title;

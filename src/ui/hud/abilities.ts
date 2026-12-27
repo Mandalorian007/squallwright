@@ -5,6 +5,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { t } from '../../content/copy';
 import type { AbilityId, BattleState, Unit, WrightId } from '../../rules/types';
 import { abilityIcon, iconSvg, setIcon } from '../glyphs';
 import { createHeroPanel } from '../hero-panel';
@@ -42,7 +43,7 @@ export function mountAbilities(hud: HudCore): void {
 
   // ---- Abilities ----
   const abilWho = h('div', { class: 'sw-abil__who' });
-  const abilHint = h('div', { class: 'sw-abil__hint' }, 'Tap a hero to act');
+  const abilHint = h('div', { class: 'sw-abil__hint' }, t('hud.abil.tapHero'));
   hud.abilRow = h('div', { class: 'sw-abil__row' });
   hud.abilButtons = [];
   for (let i = 0; i < 2; i++) {
@@ -102,19 +103,19 @@ export function mountAbilities(hud: HudCore): void {
     {
       class: 'sw-hb sw-hb--ghost sw-abil__cancel',
       type: 'button',
-      'aria-label': 'Cancel',
+      'aria-label': t('hud.abil.cancel'),
       on: { click: () => hud.emit({ kind: 'cancel' }) },
     },
     iconSvg('close'),
   );
-  const cancelWord = h('span', { class: 'sw-abil__cancel-word' }, 'Cancel');
+  const cancelWord = h('span', { class: 'sw-abil__cancel-word' }, t('hud.abil.cancel'));
   cancelBtn.append(cancelWord);
   // Cancel sits in the head row beside the wright's name, so arming an ability never makes the
   // rail taller and the ability buttons stay under the thumb (critic P1-6).
   // Confirm does what the second tap on the tile does, for players who look for a button. It
   // takes the name's place in the head row, so it never pushes the ability buttons down.
   /** Under Confirm for an ability. D-032: abilities undo too now, so it no longer warns. */
-  const confirmSub = h('span', { class: 'sw-abil__confirm-sub' }, 'Can take back');
+  const confirmSub = h('span', { class: 'sw-abil__confirm-sub' }, t('hud.abil.canUndo'));
   hud.confirmBtn = h(
     'button',
     {
@@ -122,7 +123,7 @@ export function mountAbilities(hud: HudCore): void {
       type: 'button',
       on: { click: () => hud.emitExtra({ kind: 'confirm' }) },
     },
-    h('span', { class: 'sw-abil__confirm-word' }, 'Confirm'),
+    h('span', { class: 'sw-abil__confirm-word' }, t('hud.abil.confirm')),
     confirmSub,
   );
   hud.confirmBtn.hidden = true;
@@ -139,7 +140,7 @@ export function mountAbilities(hud: HudCore): void {
       on: { click: () => hud.emitExtra({ kind: 'move' }) },
     },
     iconSvg('move', 'sw-abtn__ico'),
-    h('span', { class: 'sw-abtn__name' }, 'Move'),
+    h('span', { class: 'sw-abtn__name' }, t('hud.abil.move')),
     moveText,
   );
   const abilHead = h('div', { class: 'sw-abil__head' }, abilWho);
@@ -231,10 +232,10 @@ export function mountAbilities(hud: HudCore): void {
     text(
       abilHint,
       placing && id
-        ? `${tapWord} a lit tile to place ${WRIGHT_NAME[id]}`
+        ? t('hud.abil.place', { tap: tapWord, who: WRIGHT_NAME[id] })
         : tall
-          ? 'Pick a hero to see what they can do.'
-          : 'Tap a hero to act',
+          ? t('hud.abil.pickHero')
+          : t('hud.abil.tapHero'),
     );
     // One help line at a time (refine3 #10, critic2: "Pick a hero…" stood under the cards while
     // the coach bar said something else). In portrait it shows only while the coach bar is empty.
@@ -270,7 +271,10 @@ export function mountAbilities(hud: HudCore): void {
     // over the board says the whole of it ("Hesper: tap a lit tile to move.").
     // While an ability is aimed, Move is just the way back to walking: no sub-line (refine2; it
     // read "Walk first", as if the aimed ability needed a walk).
-    text(moveText, moving ? 'Tap a tile' : canMove ? '' : u?.moved ? 'Moved' : '');
+    text(
+      moveText,
+      moving ? t('hud.abil.tapTile') : canMove ? '' : u?.moved ? t('hud.abil.moved') : '',
+    );
     // Polish5 (critic4 #18): an ability that would do nothing is not a choice to confirm. The
     // button stays (the slot does not jump) but greys out and says why; the scene refuses a
     // second tap on the tile with a note, so no input path fires a no-effect ability.
@@ -291,14 +295,17 @@ export function mountAbilities(hud: HudCore): void {
     disable(hud.confirmBtn, noEffect);
     flag(hud.confirmBtn, 'none', noEffect);
     flag(hud.confirmBtn, 'danger', danger !== null);
-    text(confirmSub, noEffect ? 'No effect' : (danger ?? 'Can take back'));
+    text(confirmSub, noEffect ? t('hud.abil.noEffect') : (danger ?? t('hud.abil.canUndo')));
     if (waiting !== null) {
       attr(
         hud.confirmBtn,
         'aria-label',
         waiting === 'move'
-          ? 'Confirm move'
-          : `Confirm ${ABILITY_NAME[waiting as AbilityId] ?? 'ability'}. ${danger ? `Warning: ${danger} ` : ''}You can undo it.`,
+          ? t('hud.abil.confirmMove')
+          : t('hud.abil.confirmLabel', {
+              name: ABILITY_NAME[waiting as AbilityId] ?? t('hud.abil.ability'),
+              warn: danger ? `${t('hud.abil.warning', { what: danger })} ` : '',
+            }),
       );
     }
 
@@ -385,12 +392,12 @@ export function mountAbilities(hud: HudCore): void {
         ? null
         : empty
           ? canMove && !armedNow
-            ? 'After move'
-            : 'No target'
+            ? t('hud.abil.afterMove')
+            : t('hud.abil.noTarget')
           : readyAfter
-            ? 'After move'
+            ? t('hud.abil.afterMove')
             : why !== null && !aiming && !armedNow
-              ? 'Use here'
+              ? t('hud.abil.useHere')
               : null;
       const chips: LineChip[] = pending
         ? outcomeChips(b, hud.actionPreview?.events ?? [], 2).map((c) => ({
@@ -411,10 +418,10 @@ export function mountAbilities(hud: HudCore): void {
           : empty
             ? // Aside (one line, polish7): the short word; the full need is in its label.
               armedNow
-              ? 'No target here'
+              ? t('hud.abil.noTargetHere')
               : (why ?? liveAbilityWords(a, abilityNeed(a), b))
             : readyAfter
-              ? 'Ready after this move'
+              ? t('hud.abil.readyAfter')
               : why !== null && (aiming || !armedNow)
                 ? why
                 : aiming
@@ -426,12 +433,12 @@ export function mountAbilities(hud: HudCore): void {
       text(
         btn.tip,
         !pending
-          ? `${mouse ? 'Click' : 'Tap'} a marked tile`
+          ? t('hud.abil.markedTile', { tap: mouse ? 'Click' : 'Tap' })
           : waiting !== null
-            ? 'Tap again or Confirm'
+            ? t('hud.abil.tapOrConfirm')
             : mouse
-              ? 'Click to cast'
-              : 'Tap again to cast',
+              ? t('hud.abil.clickCast')
+              : t('hud.abil.tapCast'),
       );
       show(btn.tip, aiming);
       attr(btn.el, 'aria-pressed', String(hud.sel.ability === a));
@@ -443,13 +450,13 @@ export function mountAbilities(hud: HudCore): void {
         'aria-label',
         `${ABILITY_NAME[a]}: ${
           pending
-            ? `${warn ? `Warning: ${warn} ` : ''}${outcome}. `
+            ? `${warn ? `${t('hud.abil.warning', { what: warn })} ` : ''}${outcome}. `
             : aiming
-              ? 'aiming. '
+              ? `${t('hud.abil.aria.aiming')} `
               : empty
-                ? `no target from here. ${liveAbilityWords(a, abilityNeed(a), b)}. ${canMove ? 'Use it after a move. ' : ''}`
+                ? `${t('hud.abil.aria.noTarget', { need: liveAbilityWords(a, abilityNeed(a), b) })} ${canMove ? `${t('hud.abil.aria.afterMove')} ` : ''}`
                 : noFoe
-                  ? `no Drowned in reach${canMove ? ', move or use it here' : ''}. `
+                  ? `${canMove ? t('hud.abil.aria.noFoeMove') : t('hud.abil.aria.noFoe')} `
                   : ''
         }${liveAbilityWords(a, ABILITY_TEXT[a], b)}`,
       );
@@ -499,9 +506,9 @@ export function mountAbilities(hud: HudCore): void {
       ? {
           kind: 'done',
           why: u.acted
-            ? `${WRIGHT_NAME[id]} has acted this turn`
+            ? t('hud.abil.acted', { who: WRIGHT_NAME[id] })
             : u.frozen
-              ? `${WRIGHT_NAME[id]} is frozen this turn`
+              ? t('hud.abil.frozen', { who: WRIGHT_NAME[id] })
               : '',
         }
       : waiting !== null && waiting !== 'move'
