@@ -9,6 +9,17 @@
 import type { RngState } from './rng';
 
 export type { RngState } from './rng';
+/** Player-facing rule numbers (D-082): constants only, here so content can read them. */
+export {
+  BOLT_SHOCK,
+  BUMP_DROWNED,
+  BUMP_HERO,
+  GROUNDED_REACH,
+  HEADWIND_IMPACT,
+  SHATTER_BONUS,
+  SPAWN_BLOCK_DAMAGE,
+  SQUALL_DAMAGE,
+} from './tuning';
 
 // ---------------------------------------------------------------------------------------------
 // Geometry (R-1)

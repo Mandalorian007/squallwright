@@ -448,11 +448,11 @@
     "spawnLabel": "Drowned|rise here,|then move",
     "move": {
       "falls": "{name} falls",
-      "bumps": "{name} bumps, takes 1",
+      "bumps": "{name} bumps, takes {n}",
       "stays": "{name} stays",
       "slides": "{name} slides {steps}",
       "slidesIce": "{name} slides {steps} on ice",
-      "slideBumps": "{slide}, bumps, takes 1",
+      "slideBumps": "{slide}, bumps, takes {n}",
       "line": "{moves}.",
       "more": "{moves}, {n} more."
     },
@@ -546,11 +546,11 @@
       },
       "rock": {
         "name": "Rock",
-        "text": "Blocks the way. Anything pushed into it takes 1."
+        "text": "Blocks the way. Pushed into it, a Drowned takes {rules.bumpDrowned}, a hero or boss {rules.bumpHero}."
       },
       "mountain": {
         "name": "Crag",
-        "text": "Blocks the way. Anything pushed into it takes 1."
+        "text": "Blocks the way. Pushed into it, a Drowned takes {rules.bumpDrowned}, a hero or boss {rules.bumpHero}."
       },
       "houseHit": {
         "name": "House",

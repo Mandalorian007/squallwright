@@ -19,10 +19,10 @@ import {
   unitAt,
   unitById,
 } from './state';
+import { SPAWN_BLOCK_DAMAGE } from './tuning';
 import type { Coord, Dir, Intent, Unit, UnitDef } from './types';
 
-/** A unit standing on a spawn mark takes this when the Drowned try to rise there (R-9). */
-export const SPAWN_BLOCK_DAMAGE = 1;
+export { SPAWN_BLOCK_DAMAGE };
 
 // ---------------------------------------------------------------------------------------------
 // Act order (R-10.6): bosses first by order, then the others by order.

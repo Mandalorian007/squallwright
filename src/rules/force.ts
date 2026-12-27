@@ -3,6 +3,7 @@
 import { damage, houseHit, removeUnit } from './damage';
 import { DX, DY } from './geom';
 import { type Ctx, defOf, inBounds, isEater, tileAt, unitAt } from './state';
+import { BUMP_DROWNED, BUMP_HERO } from './tuning';
 import type { Cause, Dir, Unit } from './types';
 
 /**
@@ -25,7 +26,7 @@ export function eat(ctx: Ctx, u: Unit, by: Unit): void {
  * Collisions are Osric's kill engine; a wright pushed into a rock still only takes a knock.
  */
 export const bumpDamage = (ctx: Ctx, u: Unit): number =>
-  u.side === 'drowned' && !defOf(ctx.c, u).boss ? 2 : 1;
+  u.side === 'drowned' && !defOf(ctx.c, u).boss ? BUMP_DROWNED : BUMP_HERO;
 
 /** Is the unit still on the board? */
 const alive = (ctx: Ctx, u: Unit): boolean => ctx.s.units.includes(u);

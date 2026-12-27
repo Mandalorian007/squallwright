@@ -5,10 +5,10 @@ import { DX, DY } from './geom';
 import { strike } from './lightning';
 import { nextInt, pick, shuffle } from './rng';
 import { type Ctx, canFreeze, defOf, footprint, tileAt, unitAt } from './state';
+import { SQUALL_DAMAGE } from './tuning';
 import type { AlmanacCard, Coord, Dir, RngState, Unit, WeatherKind } from './types';
 
-/** A Squall card's strike on each marked tile (heroes are grounded, R-7). */
-export const SQUALL_DAMAGE = 2;
+export { SQUALL_DAMAGE };
 
 /** The deck at battle start: the list expanded in order, shuffled with rng.deck (R-9.5). */
 export function buildDeck(

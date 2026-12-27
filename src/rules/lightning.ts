@@ -12,6 +12,7 @@ import {
   tileAt,
   unitAt,
 } from './state';
+import { BOLT_SHOCK } from './tuning';
 import type { Coord, Unit } from './types';
 
 export type LightningSource = 'bolt' | 'squall' | 'engine';
@@ -20,7 +21,7 @@ export type LightningSource = 'bolt' | 'squall' | 'engine';
  * kit17 (R-0.4): what Wren's Bolt does to another hero it reaches, struck or by chain. Squall
  * lightning still spares heroes; the Engine's strikes hit them in full.
  */
-export const BOLT_SHOCK = 1;
+export { BOLT_SHOCK };
 
 export interface ChainSegment {
   from: Coord;

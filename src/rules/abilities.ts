@@ -5,12 +5,10 @@ import { forcedMove, hurl } from './force';
 import { DIRS, DX, DY, dirTo, leftOf, opposite, rightOf } from './geom';
 import { strike } from './lightning';
 import { type Ctx, canFreeze, defOf, hasUpgrade, inBounds, tileAt, unitAt } from './state';
+import { GROUNDED_REACH, HEADWIND_IMPACT } from './tuning';
 import type { AbilityDef, AbilityId, Content, Coord, Dir, Unit, UpgradeId } from './types';
 
-/** Extra Bolt range with the Grounded upgrade (shown to players as "Long reach"). */
-export const GROUNDED_REACH = 2;
-/** Headwind with the hurl (kit11): Gust's slam deals this much more. */
-export const HEADWIND_IMPACT = 1;
+export { GROUNDED_REACH, HEADWIND_IMPACT };
 /** Glacier with the lance (kit17): the unit behind Rime's target takes this (a Drowned) and freezes. */
 export const GLACIER_BITE = 1;
 /** unlocks21, Gale: Gust reaches this much further. */
