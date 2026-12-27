@@ -19,7 +19,6 @@ import {
   copy,
   copyPattern,
   DEV_URL,
-  downWord,
   frames,
   heroName,
   shot,
@@ -71,7 +70,7 @@ test.describe('ally8: a hero going down (390×844)', () => {
     // The board: one red skull chip, on Hesper, that says how.
     const chip = page.locator('.sw-bdg--down');
     await expect(chip).toHaveCount(1);
-    await expect(chip).toHaveText(downWord({ falls: true }));
+    await expect(chip).toHaveText('FALLS!'); // literal: downWord() in ui/outcome.ts (ui/ is outside e2e's typecheck)
     await expect(chip).toBeVisible();
     const box = (await chip.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
