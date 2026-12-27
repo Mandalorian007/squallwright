@@ -150,6 +150,8 @@ const CARNIVAL_TITLE = `
 @media (orientation: landscape) and (max-height: 500px) {
   .sw-title__actions { width: min(100%, 380px, calc(100% - 208px)); }
   .sw-title .sw-disc-entry__why { white-space: normal; font-size: 12px; }
+  /* settings20: How to play and Settings stack in the corner, clear of the Link Discord line. */
+  .sw-title__corner { flex-direction: column; align-items: flex-start; }
 }
 /* flow15 (panel: Discord outweighed Start and Daily): one primary CTA. Link Discord is a quiet
    line under the buttons, no rim and no fill: still a real 44 px target, never greyed out. */
