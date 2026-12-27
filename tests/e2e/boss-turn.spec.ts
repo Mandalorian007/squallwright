@@ -4,7 +4,7 @@
  * with the battle's turn limit set to 0 and its kind 'boss' (as a boss battle's are).
  */
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, copy, DEV_URL, frames, shot } from './helpers';
 
 type Win = {
   __swHud: {
@@ -43,7 +43,9 @@ for (const [width, height] of VIEWPORTS) {
           w.__swHud.select(null);
         });
         await frames(page);
-        expect(await page.locator('.sw-turn__num').textContent()).toBe('14 · Boss');
+        expect(await page.locator('.sw-turn__num').textContent()).toBe(
+          `14 · ${copy('words.bossTurn')}`,
+        );
       }).toPass({ timeout: 10_000 });
       const rects = await page.evaluate(() => {
         const box = (s: string) => {

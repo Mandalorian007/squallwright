@@ -89,7 +89,7 @@ for (const vp of VIEWPORTS) {
       // The Maelstrom's second phase swaps in the engine model (render side only: the fixture
       // plays the event, its state keeps the def).
       await board(page, (b) => b.play('bossPhase'));
-      await page.waitForTimeout(600);
+      await frames(page);
       await page.waitForFunction(() => !(window as unknown as Win).__board?.busy());
       await shot(page, `board2/e2e-${vp.name}-engine`);
       expect(errors).toEqual([]);

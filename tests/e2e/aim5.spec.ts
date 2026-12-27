@@ -13,7 +13,17 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, cameraStill, DEV_URL, frames, pastCalm, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  boot,
+  cameraStill,
+  DEV_URL,
+  frames,
+  pastCalm,
+  shot,
+  tapTile,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -125,10 +135,9 @@ async function pickAndBolt(page: Page, tag: string): Promise<void> {
   const wren = await page.evaluate(() => {
     const p = (window as unknown as Win).__sw.battle!;
     const u = p.state().battle!.units.find((x) => x.id === 'wren')!;
-    return { x: u.x, y: u.y, at: p.screenOf(u.x, u.y) };
+    return { x: u.x, y: u.y };
   });
-  await page.touchscreen.tap(wren.at.x, wren.at.y);
-  await frames(page);
+  await tapTile(page, [wren.x, wren.y]);
   await still(page);
   const moves = await page.evaluate(() =>
     (window as unknown as Win).__sw
@@ -142,7 +151,7 @@ async function pickAndBolt(page: Page, tag: string): Promise<void> {
   expect(sel.bad).toEqual([]);
   await shot(page, `aim5/${tag}-selected`);
 
-  await abilityButton(page, 'Bolt').tap();
+  await abilityButton(page, abilityName('bolt')).tap();
   await frames(page);
   await still(page);
   const targets = await page.evaluate(() =>

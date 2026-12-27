@@ -12,7 +12,18 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, DEV_URL, frames, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  boot,
+  copy,
+  copyPattern,
+  DEV_URL,
+  frames,
+  heroName,
+  shot,
+  tapTile,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -35,22 +46,6 @@ async function act(page: Page, a: Action): Promise<void> {
   await idle(page);
 }
 
-/** Tap a tile once the camera has stopped moving. */
-async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  let last = { x: Number.NaN, y: Number.NaN };
-  for (let i = 0; i < 60; i++) {
-    const p = await page.evaluate(
-      ([tx, ty]) => (window as unknown as Win).__sw.battle!.screenOf(tx!, ty!),
-      [x, y],
-    );
-    if (Math.abs(p.x - last.x) < 0.25 && Math.abs(p.y - last.y) < 0.25) break;
-    last = p;
-    await frames(page);
-  }
-  await page.touchscreen.tap(last.x, last.y);
-  await frames(page);
-}
-
 test.describe('ally8: a hero going down (390×844)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -63,11 +58,11 @@ test.describe('ally8: a hero going down (390×844)', () => {
     await act(page, { type: 'move', unit: 'hesper', x: 4, y: 2 });
     await act(page, { type: 'move', unit: 'osric', x: 2, y: 2 });
 
-    await page.getByRole('button', { name: /^Osric,/ }).tap();
-    await abilityButton(page, 'Gust').tap();
+    await page.getByRole('button', { name: new RegExp(`^${heroName('osric')},`) }).tap();
+    await abilityButton(page, abilityName('gust')).tap();
     await frames(page);
     // kit11 (D-033): Gust aims at the first unit in line (Hesper's own tile), not the next tile.
-    await tapTile(page, 4, 2);
+    await tapTile(page, [4, 2]);
     await expect
       .poll(() => page.evaluate(() => (window as unknown as Win).__sw.battle!.selection().armed))
       .toMatchObject({ type: 'ability', unit: 'osric', ability: 'gust', x: 4, y: 2 });
@@ -75,7 +70,7 @@ test.describe('ally8: a hero going down (390×844)', () => {
     // The board: one red skull chip, on Hesper, that says how.
     const chip = page.locator('.sw-bdg--down');
     await expect(chip).toHaveCount(1);
-    await expect(chip).toHaveText('FALLS!');
+    await expect(chip).toHaveText('FALLS!'); // literal: the chip word is drawn in overlays.ts, not text.json
     await expect(chip).toBeVisible();
     const box = (await chip.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -84,15 +79,19 @@ test.describe('ally8: a hero going down (390×844)', () => {
     await expect(page.locator('button.sw-abtn[data-danger]')).toHaveCount(1);
     const confirm = page.locator('button.sw-abil__confirm');
     await expect(confirm).toHaveAttribute('data-danger', '');
-    await expect(confirm.locator('.sw-abil__confirm-sub')).toHaveText('Hesper falls!');
-    await expect(confirm).toHaveAttribute('aria-label', /Warning: Hesper falls!/);
+    const falls = copy('outcome.heroFalls', { name: heroName('hesper') });
+    await expect(confirm.locator('.sw-abil__confirm-sub')).toHaveText(falls);
+    await expect(confirm).toHaveAttribute(
+      'aria-label',
+      copyPattern('hud.abil.warning', { what: falls }),
+    );
     await shot(page, 'ally8/e2e-preview-falls');
 
     // Confirmed: the beat. "HESPER DOWN" pops; her card shakes, then greys.
     await confirm.tap();
     const pop = page.locator('.sw-pop[data-k="down"]:not([hidden])');
-    await expect(pop).toHaveText('HESPER DOWN', { timeout: 5000 });
-    const card = page.getByRole('button', { name: /^Hesper,/ });
+    await expect(pop).toHaveText(`${heroName('hesper').toUpperCase()} DOWN`, { timeout: 5000 }); // literal: heroDownWord() in playback.ts, not text.json
+    const card = page.getByRole('button', { name: new RegExp(`^${heroName('hesper')},`) });
     await expect(card).toHaveAttribute('data-downing', '');
     await shot(page, 'ally8/e2e-hesper-down');
     await idle(page);

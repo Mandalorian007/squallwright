@@ -10,7 +10,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, frames, shot } from './helpers';
 
 type Win = {
   __swHud: {
@@ -202,10 +202,10 @@ for (const [width, height] of VIEWPORTS) {
       await page.waitForFunction(() => (window as unknown as Win).__swHud != null);
       await page.evaluate(() => (window as unknown as Win).__swHud.fire('preview'));
       const read = page.locator('.sw-read');
-      await expect(read).toHaveText(/^After this \w+, if you end turn:/);
+      await expect(read).toHaveText(new RegExp(`^${copyPattern('readout.afterLead').source}`));
       // Situation 3: the bolt kills 2, and the forecast's 2 house hits drop to 0.
-      await expect(read).toContainText('house hits 2 → 0');
-      await expect(read).not.toContainText('houses safe');
+      await expect(read).toContainText(copy('readout.delta', { b: 2, a: 0 }));
+      await expect(read).not.toContainText(copy('readout.housesSafe'));
       const fits = () =>
         page.evaluate(() => {
           const r = document.querySelector('.sw-read') as HTMLElement;

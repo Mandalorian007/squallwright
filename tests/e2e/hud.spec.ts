@@ -43,7 +43,7 @@ test('highlight, help tap and the banner in the top band', async ({ page }) => {
       'Orange shows where each Drowned will strike after your move. Every hit is shown first.',
     ),
   );
-  const help = page.getByRole('button', { name: /Orange shows where/ });
+  const help = page.getByRole('button', { name: /Orange shows where/ }); // literal: the test sets this help text itself
   await expect(help).toBeVisible();
   const hb = await help.boundingBox();
   expect(hb?.height ?? 0).toBeGreaterThanOrEqual(44);

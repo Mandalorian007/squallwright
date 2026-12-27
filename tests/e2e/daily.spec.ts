@@ -6,10 +6,16 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/daily/.
  */
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, shot } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, shot } from './helpers';
+import { dailyBestOf } from './keys-a';
 
-const SHARE =
-  /^Squallwright · Daily Squall #\d+\n\d{4}-\d{2}-\d{2} · [A-Z][a-z]+ [a-z]+(?: [★☆]+)?\nTurns \d+\/\d+ · Town \d+\/\d+ · Houses \d+\/\d+\n[🟩🟧🟥⬛]+$/u;
+/** A copy line with each number hole as digits (turns reads "4/5"). */
+const digits = (key: 'share.title' | 'share.stats'): string =>
+  copyPattern(key).source.replaceAll('.+?', '\\d+(?:\\/\\d+)?');
+const SHARE = new RegExp(
+  `^${digits('share.title')}\\n\\d{4}-\\d{2}-\\d{2} · [A-Z][a-z]+ [a-z]+(?: [★☆]+)?\\n${digits('share.stats')}\\n[🟩🟧🟥⬛]+$`,
+  'u',
+);
 
 for (const [width, height, name] of [
   [844, 390, 'landscape'],
@@ -20,7 +26,7 @@ for (const [width, height, name] of [
     await page.setViewportSize({ width, height });
     await boot(page, `${DEV_URL}?scene=daily&seed=2`);
     await page.getByTestId('daily-date').fill('2026-12-20');
-    await expect(page.getByTestId('daily-title')).toHaveText('Daily Squall #6');
+    await expect(page.getByTestId('daily-title')).toHaveText('Daily Squall #6'); // literal: the dev bench's own title
     await shot(page, `daily/${name}-setup`);
 
     await page.getByTestId('daily-skip').click();
@@ -31,7 +37,7 @@ for (const [width, height, name] of [
     expect(text.length).toBeLessThan(200);
 
     await page.getByTestId('daily-copy').click();
-    await expect(card.getByRole('status')).toHaveText('Copied!');
+    await expect(card.getByRole('status')).toHaveText(copy('daily.copied'));
     // pwa20: a copy carries the game's address on its own line after the result.
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       `${text}\nhttps://mandalorian007.github.io/squallwright/`,
@@ -39,9 +45,11 @@ for (const [width, height, name] of [
     await shot(page, `daily/${name}-result`);
 
     // The same date plays the same squall: the same text again.
-    await card.getByRole('button', { name: 'Play again' }).click();
+    await card
+      .getByRole('button', { name: 'Play again' }) // literal: the dev bench's own button
+      .click();
     await page.getByTestId('daily-skip').click();
     await expect(page.getByTestId('daily-share')).toHaveText(text);
-    await expect(page.getByTestId('daily-card')).toContainText('best of 2 tries');
+    await expect(page.getByTestId('daily-card')).toContainText(dailyBestOf(2));
   });
 }

@@ -9,11 +9,15 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, pastCalm, shot, skipPlaybackUntil } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, pastCalm, shot, skipPlaybackUntil } from './helpers';
+import { DAILY_TITLE, dailyBestOf } from './keys-a';
 
 type Win = { __sw: { battle: { state(): { battle: { phase: string } | null } } | null } };
 
 const RUN_SLOT = 'thunderclap:squallwright:run';
+
+const DAILY = DAILY_TITLE;
+const BEST_OF_2 = dailyBestOf(2);
 
 /** Every visible control in the result panel sits inside the viewport, at 44 px or more. */
 async function reachable(page: Page, width: number, height: number): Promise<void> {
@@ -25,7 +29,11 @@ async function reachable(page: Page, width: number, height: number): Promise<voi
         return { name: b.textContent, x: r.x, y: r.y, w: r.width, h: r.height };
       }),
   );
-  expect(boxes.map((b) => b.name)).toEqual(['Copy', 'Play it again', 'Continue']);
+  expect(boxes.map((b) => b.name)).toEqual([
+    copy('daily.share'),
+    copy('daily.retry'),
+    copy('words.go.continue'),
+  ]);
   for (const b of boxes) {
     expect(b.h, b.name ?? '').toBeGreaterThanOrEqual(44);
     expect(b.w, b.name ?? '').toBeGreaterThanOrEqual(44);
@@ -45,16 +53,13 @@ for (const [width, height, name] of [
     await page.setViewportSize({ width, height });
     await boot(page, `${DEV_URL}?bot=1`);
     const daily = page.getByTestId('daily');
-    await expect(daily).toHaveText(/^Daily Squall #\d+$/);
+    await expect(daily).toHaveText(DAILY);
     await daily.click();
     await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
     // The battle says it is the Daily Squall (launch1), on the weather card's label (a tab on
     // phones, where the skin hides the label itself).
     await expect(page.getByTestId('daily-tag')).toBeVisible();
-    await expect(page.getByTestId('daily-tag')).toHaveAttribute(
-      'aria-label',
-      /^Daily Squall #\d+$/,
-    );
+    await expect(page.getByTestId('daily-tag')).toHaveAttribute('aria-label', DAILY);
     // Never the first region's maps: a run's battle 1 and the tutorial are drawn there.
     const region = await page.evaluate(
       () =>
@@ -72,11 +77,11 @@ for (const [width, height, name] of [
     );
     expect(['won', 'lost']).toContain(phase);
     const text = (await page.getByTestId('daily-share').textContent()) ?? '';
-    expect(text).toMatch(/^Squallwright · Daily Squall #\d+\n/);
+    expect(text.split('\n')[0]).toMatch(copyPattern('share.title', {}, { anchor: true }));
     await reachable(page, width, height);
     // One closing message (launch1): no "come back tomorrow" beside "Play it again".
     await expect(card.locator('.swdc__streak')).toHaveCount(1);
-    await expect(card).not.toContainText(/come back tomorrow/i);
+    await expect(card).not.toContainText(/come back tomorrow/i); // literal: an old line, gone from text.json
     await expect(page.locator('.sw-daily__note')).toHaveCount(0);
     await expect(page.getByTestId('daily-legend')).toBeVisible();
     // A squall is never saved into the run slot (PD-D5).
@@ -84,24 +89,27 @@ for (const [width, height, name] of [
     await shot(page, `integrate/daily-${name}-result`);
 
     // Play it again: the same squall, and the card then counts two tries.
-    await card.getByRole('button', { name: 'Play it again' }).click();
+    await card.getByRole('button', { name: copy('daily.retry') }).click();
     await skipPlaybackUntil(page, '[data-testid="daily-card"]', {
-      text: 'best of 2 tries',
+      text: BEST_OF_2,
       timeout: 220_000,
     });
     await expect(page.getByTestId('daily-card')).toBeVisible({ timeout: 220_000 });
-    await expect(page.getByTestId('daily-card')).toContainText('best of 2 tries');
+    await expect(page.getByTestId('daily-card')).toContainText(BEST_OF_2);
     // Same squall (number and date); the card keeps the better of the two tries, so the
     // result lines may differ when the replay does better.
     const again = (await page.getByTestId('daily-share').textContent()) ?? '';
     expect(again.split('\n')[0]).toBe(text.split('\n')[0]);
     expect(again.split('\n')[1]?.split(' · ')[0]).toBe(text.split('\n')[1]?.split(' · ')[0]);
 
-    await page.locator('.sw-result').getByRole('button', { name: 'Continue' }).click();
+    await page
+      .locator('.sw-result')
+      .getByRole('button', { name: copy('words.go.continue') })
+      .click();
     await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
     // Played today: the title says so, and still offers it again.
     await expect(page.getByTestId('daily')).toHaveAttribute('data-played', 'true');
-    await expect(page.getByTestId('daily')).toHaveText(/Replay Daily #\d+$/);
+    await expect(page.getByTestId('daily')).toHaveText(/Replay Daily #\d+$/); // literal: main.ts builds it, not text.json
   });
 }
 
@@ -113,8 +121,8 @@ test.describe('the title (844×390)', () => {
   }) => {
     await boot(page, DEV_URL);
     await expect(page.getByTestId('title').locator('button.sw-btn')).toHaveText([
-      'Start',
-      /^Daily Squall #\d+$/,
+      copy('title.start'),
+      DAILY,
     ]);
     // A first-timer's Start opens the first battle itself (the region map comes after the
     // tutorial has been played once), and the run is saved.
@@ -126,12 +134,14 @@ test.describe('the title (844×390)', () => {
       () => (window as unknown as { __sw: { battle?: unknown } }).__sw.battle != null,
     );
     await pastCalm(page);
-    await expect(page.locator('.sw-read[data-help] .sw-read__body')).toHaveText(/^Red marks/);
+    await expect(page.locator('.sw-read[data-help] .sw-read__body')).toHaveText(
+      copyPattern('tutorial.intents', {}, { anchor: true }),
+    );
     await page.evaluate(() =>
       (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),
     );
     const buttons = page.getByTestId('title').locator('button.sw-btn');
-    await expect(buttons).toHaveText([/^Continue · /, 'New run', /^Daily Squall #\d+$/]);
+    await expect(buttons).toHaveText([/^Continue · /, copy('title.newRun'), DAILY]); // literal: title.ts's Continue
     for (const b of await buttons.all()) {
       const r = await b.boundingBox();
       expect(r && r.height >= 44 && r.y + r.height <= 390 && r.x + r.width <= 844).toBe(true);
@@ -140,9 +150,7 @@ test.describe('the title (844×390)', () => {
 
     // New run over a saved run asks first, in an in-game panel, and "Keep my run" backs out.
     await page.getByTestId('start').tap();
-    await expect(page.getByTestId('new-run-ask')).toContainText(
-      'Start over? Your current run ends.',
-    );
+    await expect(page.getByTestId('new-run-ask')).toContainText(copy('title.ask.line'));
     for (const id of ['new-run-keep', 'new-run-confirm']) {
       const r = await page.getByTestId(id).boundingBox();
       expect(r && r.height >= 44 && r.y + r.height <= 390).toBe(true);
@@ -150,7 +158,7 @@ test.describe('the title (844×390)', () => {
     await page.getByTestId('new-run-keep').tap();
     await expect(page.getByTestId('new-run-ask')).toHaveCount(0);
     await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
-    await expect(buttons).toHaveText([/^Continue · /, 'New run', /^Daily Squall #\d+$/]);
+    await expect(buttons).toHaveText([/^Continue · /, copy('title.newRun'), DAILY]); // literal: title.ts's Continue
 
     // Replay the tutorial forgets what was seen (the first cue, the Drowned's intents since
     // onboard13, was seen on the battle above; there is no deploy cue since D-032).
@@ -161,7 +169,7 @@ test.describe('the title (844×390)', () => {
     const box = await replay.boundingBox();
     expect(box && box.height >= 44).toBe(true);
     await replay.tap();
-    await expect(replay).toHaveText('The tutorial will play again.');
+    await expect(replay).toHaveText(copy('title.replayed'));
     expect(await seen()).not.toContain('intents');
   });
 });

@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, cameraStill, DEV_URL, frames, pastCalm, shot } from './helpers';
+import { boot, copy, DEV_URL, frames, pastCalm, shot, tapTile } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -28,13 +28,13 @@ test('End turn reads Confirm with a spoken name', async ({ page }) => {
   const end = page.locator('button.sw-end__btn');
   await expect(end).toBeVisible();
   // calm16: turn 1 is the calm set-up turn; its button reads Ready and one tap ends it.
-  await expect(end).toHaveAttribute('aria-label', 'Ready: the Drowned rise');
+  await expect(end).toHaveAttribute('aria-label', copy('hud.end.readyAria'));
   await end.tap();
-  await expect(end).toContainText(/End turn/i);
+  await expect(end).toContainText(copy('hud.end.word'));
   await expect(end).not.toHaveAttribute('aria-label', /.+/);
   await end.tap();
-  await expect(end).toContainText('End turn?');
-  await expect(page.getByRole('button', { name: 'Confirm end turn' })).toBeVisible();
+  await expect(end).toContainText(copy('hud.end.ask'));
+  await expect(page.getByRole('button', { name: copy('ui.endTurn.confirm') })).toBeVisible();
 });
 
 async function openBattle(page: Page, query: string): Promise<void> {
@@ -50,17 +50,6 @@ async function idle(page: Page): Promise<void> {
 
 const battle = (page: Page) =>
   page.evaluate(() => (window as unknown as Win).__sw.battle!.state().battle!);
-
-/** Where a tile is on screen once the camera has stopped moving. */
-async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
-  return cameraStill(page, { tile: [x, y] });
-}
-
-async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  const p = await tileAt(page, x, y);
-  await page.touchscreen.tap(p.x, p.y);
-  await frames(page);
-}
 
 const VIEWPORTS = [
   [844, 390],
@@ -80,7 +69,7 @@ for (const [width, height] of VIEWPORTS) {
       await openBattle(page, 'seed=7');
       await pastCalm(page);
       const drowned = (await battle(page)).units.find((u) => u.side === 'drowned' && u.hp > 0)!;
-      await tapTile(page, drowned.x, drowned.y);
+      await tapTile(page, [drowned.x, drowned.y]);
       const card = page.locator('.sw-insp');
       await expect(card).toBeVisible();
       const box = (sel: string) =>

@@ -12,7 +12,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, shot } from './helpers';
+import { boot, copy, DEV_URL, shot } from './helpers';
 
 const KEY = 'thunderclap:squallwright:settings';
 
@@ -44,7 +44,7 @@ async function startNewRun(page: Page): Promise<void> {
 async function noPicker(page: Page): Promise<void> {
   const run = page.locator('#app[data-scene="run"], #app[data-scene="battle"]');
   await expect(run).toBeAttached();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(500); // sleep-ok: checks the sheet never comes up; no state to wait on
   await expect(picker(page)).toHaveCount(0);
 }
 
@@ -71,12 +71,12 @@ test('asked once: not on the first run, once on the second, not on the third', a
   // Run 2: the one ask.
   await startNewRun(page);
   await expect(picker(page)).toBeVisible();
-  await expect(picker(page)).toContainText('How stormy?');
+  await expect(picker(page)).toContainText(copy('difficulty.title'));
   for (const id of ['calm', 'squall', 'tempest']) {
     await expect(page.getByTestId(`difficulty-${id}`)).toBeVisible();
   }
   await expect(page.getByTestId('difficulty-squall')).toHaveAttribute('aria-pressed', 'true');
-  await expect(picker(page)).toContainText('Smaller waves.');
+  await expect(picker(page)).toContainText(copy('difficulty.levels.calm.line'));
   await shot(page, 'difficulty20/picker-390');
   await page.getByTestId('difficulty-calm').click();
   await expect(picker(page)).toHaveCount(0);
@@ -125,9 +125,7 @@ test('Settings shows the level as a row, saves a change and says when it applies
   await expect(sheet.getByTestId('set-difficulty-squall')).toHaveAttribute('aria-pressed', 'true');
   await sheet.getByTestId('set-difficulty-tempest').click();
   await expect(sheet.getByTestId('set-difficulty-tempest')).toHaveAttribute('aria-pressed', 'true');
-  await expect(sheet.getByTestId('set-difficulty-note')).toContainText(
-    'Changes apply from the next battle.',
-  );
+  await expect(sheet.getByTestId('set-difficulty-note')).toContainText(copy('difficulty.change'));
   expect(await savedLevel(page)).toBe('tempest');
   await shot(page, 'difficulty20/settings-row-390');
 
