@@ -29,9 +29,9 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | A sound | easy to medium | [Sound](#sound) |
 | An achievement | hub only; **the owner deploys** | [Achievement](#achievement) |
 | An enemy | medium: 3 data + 3 code files | [Enemy](#enemy) |
-| A region | large: about 15 files | [Region](#region) |
+| A region | medium: 2 JSON + registry + story + maps | [Region](#region) |
 | A weather card | large: about 25 files, many silent | [Weather](#weather) |
-| A fourth hero | very large: about 60 files | [Hero](#hero) |
+| A fourth hero | large: registry + content + model, portrait, ability | [Hero](#hero) |
 | A change to the save's shape | small: 1 constant, 1 step, 1 test | [Save shape](#save-shape) |
 
 ---
@@ -74,6 +74,9 @@ passed (177/178). The one failure left was the pinned pool list in step 4.
 5. Check it: `pnpm exec vitest run src/content`, then open `?scene=maps&map=<id>&hand=1`.
 
 A **boss map** is the same, with `kind: "boss"` and the region's `bossMap` set to it.
+
+The title's **Battles** list (`src/game/battles.ts` `battleList`) reads the pools and boss maps,
+so a new map shows there by itself, locked until a player wins it in a run. Nothing to add.
 
 <a id="story"></a>
 ## A story line or bark
@@ -200,9 +203,10 @@ Example: Tempest should also give regular Drowned +1 HP.
 
 **Music.** `src/audio/score.ts` `themeFor`:
 - if a boss in `BOSS_THEMES` is on the board, its theme plays;
-- otherwise `REGION_THEMES[region]` plays, falling back to `reedwater`.
-- A new theme needs: a theme function, `THEME_IDS`, `THEMES`, and `BOSS_THEMES` /
-  `REGION_BOSS_THEMES` if it is for a boss.
+- otherwise the region's theme plays (`theme` in `src/content/registry.ts` `REGIONS`), falling
+  back to the first region's.
+- A new theme needs: a theme function, `THEME_IDS`, `THEMES`, and `BOSS_THEMES` if a boss unit
+  plays it. A region's boss theme is its registry `bossTheme`.
 - Catches: T (`score.test.ts` loops over `THEME_IDS`).
 
 <a id="achievement"></a>
@@ -301,12 +305,24 @@ Never contact the real hub from a lane: dev and tests use the fake.
 <a id="region"></a>
 ## A region (before the Bay)
 
+Region identity (music, bot order, hub boss, achievement) is one entry in
+`src/content/registry.ts` `REGIONS` (wave 19 registry). `registry.test.ts` checks it against the
+content.
+
 1. **[data] `regions.json`.** Add an entry before `drowned-bay`; the key order is the offer order.
    - Fields: `id, name, order: "free", battles, blurb, mapPool, bossMap, hardy?, enemyPool, deck`.
    - Catches: V. `regions.test.ts` keeps the Bay last.
-2. **Maps:** follow [Map](#map) for each pool map and the boss map, in `maps/<region>/`.
-3. **[code] `src/content/types.ts` `STORY_REGION_IDS`.** Add the id before `drowned-bay`
-   (REGION_PAGES follows). ⟳ registry.
+2. **[code] `src/content/registry.ts`.** Add the id to `STORY_REGION_IDS` (before `drowned-bay`,
+   same order as regions.json) and an entry to `REGIONS`:
+   `{ theme, bossTheme, hubBoss, achievement, botOrder }`.
+   - `theme`/`bossTheme`: a theme id from `audio/score.ts` (reuse one, or see Music in
+     [Sound](#sound)). `hubBoss`: the boss UNIT on the boss map. `achievement`: the hub's reward
+     for that boss, or null. `botOrder`: where `pnpm balance`'s bot takes it.
+   - Catches: TS (the `satisfies` and `STORY_REGION_IDS`), T (`registry.test.ts`: order, themes,
+     boss unit; `payload.test.ts`).
+   - This feeds the music, the bot's `REGION_ORDER`, `stormwatch/payload.ts` `REGION_BOSSES`,
+     the dev mirror of the hub rewards (`stormwatch/fake.ts`) and the record pages.
+3. **Maps:** follow [Map](#map) for each pool map and the boss map, in `maps/<region>/`.
 4. **[data] `text.json`:**
    - `regions.<id>`: `{ intro, boss, at: { x 0–100, y 0–64 } }`. The region map draws the marker
      and river from `at`.
@@ -314,23 +330,15 @@ Never contact the real hub from a lane: dev and tests use the fake.
    - Add one more `records` page: the count must equal `STORY_REGION_IDS.length` (V).
 5. **[code+data] Story:** `'meet:<id>'` and `'boss:<id>'` in `SCENE_IDS`
    (`src/content/story.ts`), and both scenes in `story.json` (T). Revisit `acts`.
-6. **[code] Stormwatch:**
-   - `src/stormwatch/payload.ts`: `REGION_BOSSES` and `LIMITS.regionsCleared` (+1);
-   - `src/stormwatch/fake.ts` if it grants a reward.
-   - The hub's `SQUALLWRIGHT_BOSS_OF` and its test change with it. 👤 The owner deploys the hub.
-   - **Deploy order is a trap either way:**
-     - hub first flags old clients' won runs (`won_without_every_region`);
-     - game first gets `regions_cleared` rejected.
-     - Ship them close together.
-7. Optional (all fall back silently):
-   - music: `REGION_THEMES` and a theme in `audio/score.ts`;
-   - `src/ui/backdrops.ts`;
-   - `REGION_ORDER` in `src/game/controller/bot.ts` (affects `pnpm balance`).
-8. Tests with hard-coded region lists:
-   - regions, story, validate, bot, payload, reporter;
-   - score, music, hardy, words, peek, intro-campaign;
-   - bossfall, story-card, `scenes/run/testing.ts`.
-   - ⟳ registry/testkeys.
+6. **Hub (👤 the owner deploys):** `LIMITS.regionsCleared` (+1) in `src/stormwatch/payload.ts`;
+   the hub's `SQUALLWRIGHT_BOSS_OF` and its test.
+   - **Deploy order is a trap either way:** hub first flags old clients' won runs
+     (`won_without_every_region`); game first gets `regions_cleared` rejected. Ship them close
+     together.
+7. Optional: a backdrop in `src/ui/backdrops.ts` (falls back silently).
+8. Tests that still pin the region list: regions, story, validate, bot, payload, reporter, score,
+   music, hardy, words, peek, intro-campaign, bossfall, story-card, `scenes/run/testing.ts`.
+   ⟳ testkeys.
 9. Docs: `docs/rules.md` R-0.7 and R-9.6 (PM); `design.md` "Run and story".
 
 <a id="weather"></a>
@@ -339,16 +347,17 @@ Never contact the real hub from a lane: dev and tests use the fake.
 The biggest silent-failure risk: several `switch`es with no default and a `void` return pass
 `tsc` and the tests, yet draw nothing. Check the result on the dev board (`?scene=board`).
 
-1. **[code]** `WeatherKind` in `src/rules/types.ts` (PM contract) and `WEATHER_KINDS` in
-   `src/content/types.ts` (V).
+1. **[code]** `WEATHER_KINDS` in `src/rules/types.ts` (PM contract; the `WeatherKind` union
+   derives from it), and a `WEATHER` entry in `src/content/registry.ts`
+   (`{ label, icon, stinger }`: the "Now:" flash name, the glyph, the arrival sound) (TS, T
+   `registry.test.ts`).
 2. **[data]** `text.json` `weather.<kind>`: `{ name, text, tip }` (V).
 3. **[code] Rules, none:** `src/rules/almanac.ts` `roll()` and `weatherStep()`. New events go in
    the `GameEvent` union, `audio/cues.ts` `planCues` (TS), `rules/test/applier.ts`, and
    `cues.test.ts` `EVERY`.
 4. **[code] TS-checked tables:**
-   - `ui/glyphs.ts` `PATHS` and the icon;
-   - `ui/weather-flash.ts` `NAME`;
-   - `audio/cues.ts` `WEATHER_STINGER` (plus a `weather.<kind>` sound in `bank.ts`);
+   - `ui/glyphs.ts` `ICONS` (the registry's `icon`), and a `weather.<kind>` sound in `bank.ts`
+     if the `stinger` is new;
    - `fx/storm.ts` `SKY`;
    - `ui/words.ts` `weatherEffect` and `weatherShort`.
 5. **[code] Silent fallbacks, none:**
@@ -374,62 +383,46 @@ The biggest silent-failure risk: several `switch`es with no default and a `void`
 <a id="hero"></a>
 ## A fourth hero
 
-The hardest request today. The hero list is copied in 8 places, plus 3 hard-coded
-`'wren' || 'osric' || 'hesper'` chains. Hero colours sit in about 8 tables. Three bot loops name
-the heroes. ⟳ registry is built to make this one table. Until then:
+Still the largest request, but hero identity is now one table: `src/content/registry.ts`
+`HEROES` (wave 19 registry). Names, colours (HUD tokens, palette, overlays, portraits, CSS
+`[data-wright]` rules), the bot's loops, the hero lists, the barks' speakers and the tutorial's
+`{hero}` words all read it. What is left is content, a model, a portrait and the ability.
 
 **Decide first** where the hero joins. The party grows by one hero per Reedwater battle
 (`rules/run.ts` `growParty`), so a 4th hero would join at the boss fight, and its `join:` scene
 would replace `meet:reedwater`.
 
-1. **Types first** (turns on the TS checks): `WrightId`, `AbilityId`, `UpgradeId`, `DamageSource`
-   (and `Cause` if needed) in `src/rules/types.ts` (PM contract).
-2. **Hero lists, none:**
-   - `rules/state.ts` `WRIGHT_IDS` + `isWrightId`;
-   - `content/types.ts` `WRIGHT_IDS`, `ABILITY_IDS`, `UPGRADE_IDS`;
-   - `ui/words.ts` `WRIGHT_IDS` + `isWright`;
-   - `content/story.ts` `WRIGHTS`;
-   - `scenes/run/view.ts` `WRIGHTS`;
-   - `game/daily/setup.ts` `WRIGHTS` (reshuffles every daily; update the goldens);
-   - `audio/cues.ts` `WRIGHTS`;
-   - `scenes/title-art/diorama.ts`;
-   - `ui/testing.ts`;
-   - `rules/battle.ts` `ABILITY_ORDER` (a missing ability has no legal actions);
-   - `rules/index.ts` `summarize`.
-3. **Content (V):**
-   - `units.json` (`side: "wright"`, `attack: { kind: "none" }`, `abilities: [<id>]`);
-   - `abilities.json`;
-   - exactly 2 upgrades in `upgrades.json`;
-   - `text.json` `units.<hero>`.
-   - "Three heroes" wording: `text.json` (ending, `run.lost`), `ui/words.ts`,
-     `game/manifest.ts`.
-4. **Rules:** `rules/abilities.ts` `targetsOf` and `resolveAbility` (TS). Raise the validator's
-   minimum deploy tiles to 4.
-5. **Story:** `SPEAKERS` and `SCENE_IDS` (`'join:<hero>'`), with the scene and barks in
-   `story.json`; `ui/backdrops.ts`.
-6. **UI:**
-   - TS-checked: `ui/portraits.ts` (`SPEAKER_NAME`, `SPEAKER_COLOR`, `DRAW` + a drawing);
-     `ui/barks.ts` `HERO_NAME`; `ui/kit-card.ts`; `scenes/run/flow.ts` `WRIGHT_COLOR`.
-   - none: `ui/glyphs.ts` `WrightFace` and `abilityIcon`; `ui/hint.ts` `VERB` and `ABILITY`;
-     `scenes/battle-model.ts` blocked words; the `WRIGHT_ICON` table; the won-run loop (fixed at
-     3) in `scenes/run/flow.ts`; tutorial `HERO_WORDS` and the `Lesson` type.
-7. **Colours:**
-   - `game/palette.ts` (T); `game/look.ts`; `game/hud-tokens.ts` (+ CSS var); `render/colors.ts`;
-     `render/units/colors.ts`; `fx/color.ts`;
-   - `render/overlays.ts` `READY` and `AIM_HERO` (`AIM_HERO` has no fallback);
-   - CSS `[data-wright]` selectors in `ui/carnival.ts`, `ui/styles.ts`, `scenes/run/styles.ts`.
-8. **Render and audio:**
-   - model in `render/units/wrights.ts` + `kinds.ts` (TS);
-   - `render/units/index.ts` `WRIGHT_KINDS`, `xray.ts`, the light in `render/index.ts`,
-     `render/stand-ins.ts`;
-   - `fx/durations.ts` `WINDUP` = `audio/cues.ts` `CAST_LEAD` (T);
-   - cast fx in `fx/contact.ts` and `fx/index.ts`;
-   - the cast-sound `if` chain in `audio/cues.ts` (otherwise it plays Rime's sound).
-9. **Bot:** three `for (const unit of ['wren', 'osric', 'hesper'])` loops in
-   `game/controller/bot.ts`. Without them the Hint never moves the new hero.
-10. **Stormwatch:** `LIMITS.wrightsDown` in `stormwatch/payload.ts`, and the hub's bound
-    (👤 hub deploy).
-11. About 70 files mention `hesper`: `grep -rln hesper src tests` and update each test list.
+1. **[code] Contract (PM):** add the id to `WRIGHT_IDS` in `src/rules/types.ts` (`WrightId`
+   derives from it). A new ability also goes in `AbilityId`; new upgrades in `UpgradeId`
+   (and `DamageSource`/`Cause` if needed). This turns on every TS check below.
+2. **[code] `src/content/registry.ts` `HEROES`:** `{ name, ability, lesson, color: { base, ui,
+   pale }, ready? }`. Pick colours far from the others in hue and in grey (D-040; red is threat
+   only). Catches: TS, T (`registry.test.ts`: name and ability match units.json, colours apart).
+3. **[data] Content (V):** `units.json` (`side: "wright"`, `attack: { kind: "none" }`,
+   `abilities: [<id>]`); `abilities.json`; exactly 2 upgrades in `upgrades.json`; `text.json`
+   `units.<hero>`. "Three heroes" wording: `text.json` (ending, `run.lost`), `ui/words.ts`,
+   `game/manifest.ts`. Raise the validator's minimum deploy tiles to 4, and give every map's
+   `deploy` a 4th slot.
+4. **[code] A new ability:** one entry in `ABILITY_HANDLERS` (`rules/abilities.ts`: `targets` and
+   `apply`; TS), plus `content/types.ts` `ABILITY_IDS`. Per-ability presentation: `audio/cues.ts`
+   the `cast` case and `CAST_LEAD` (= `fx/durations.ts` `WINDUP`, T); cast fx in `fx/contact.ts`
+   and `fx/index.ts`; `ui/glyphs.ts` `abilityIcon`; `ui/hint.ts` `VERB` and `ABILITY`; the
+   `.sw-abtn[data-ability]` colour in `ui/carnival.ts`. A hero that reuses an ability skips this.
+5. **[code] Model and portrait (TS):** `render/units/wrights.ts` (build + animate) and
+   `render/units/kinds.ts` (`UNIT_SCALE`, a `buildKinds()` entry); the stand-in in
+   `render/stand-ins.ts`; `ui/portraits.ts` `DRAW` + a drawing; the title diorama
+   (`scenes/title-art/diorama.ts`).
+6. **[data+code] Story:** `'join:<hero>'` in `SCENE_IDS` (`content/story.ts`), the scene and
+   barks in `story.json` (T); `ui/backdrops.ts`. The boss-fall lines in `ui/words.ts`
+   `BOSS_FALL` name who speaks.
+7. **[code] Tutorial (only if it gets a lesson):** a `practice(...)` and `heroLesson(...)` pair
+   in `game/tutorial/cues.ts`, the lesson's cue ids in `content/types.ts` `TUTORIAL_IDS`, and the
+   `Lesson` type.
+8. **Daily:** the hero list reshuffles every daily; update the goldens (`game/daily/*.json`).
+9. **Stormwatch:** `LIMITS.wrightsDown` in `stormwatch/payload.ts`, and the hub's bound
+   (👤 hub deploy).
+10. **HUD layout risk:** the top bar is sized for 3 portraits at 390 px (D-050). Check it.
+11. Tests: `grep -rln hesper src tests` for test lists of the three heroes (⟳ testkeys).
 
 <a id="save-shape"></a>
 ## A change to the save's shape
@@ -446,6 +439,11 @@ quietly. To keep them:
 3. **[code] A test** in `src/game/controller/save-guard.test.ts` with a real old save (copy one
    from `localStorage['thunderclap:squallwright:run']` before you change the shape).
    - Catches: T (`save-guard.test.ts` pins `SAVE_MIGRATIONS` to the versions it knows).
+
+The best-stars record (`battles` slot, `src/game/battles.ts`) is versioned the same way: bump
+`BATTLES_VERSION`, add a `BATTLES_MIGRATIONS` step and a case in `src/game/battles.test.ts`. A
+new progress slot of any kind goes in `PROGRESS_SLOTS` (`src/game/settings.ts`) so Reset progress
+clears it.
 
 **Error screens** (`src/game/crash/`): a scene that throws shows "Something went wrong" with
 Reload and Back to title; a stale deploy shows "New version available". To try them on the dev

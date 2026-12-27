@@ -19,6 +19,7 @@
  * event is kept in the state's `events` list, which e2e reads (`window.__swFake`, index.ts).
  */
 import type { StorageLike } from '@thunderclap-engine/engine/save';
+import { FINAL_REGION, REGIONS, STORY_REGION_IDS } from '../content/registry';
 import type { BootResult, Grant, StormwatchClient } from './client';
 import { REGION_BOSSES } from './payload';
 
@@ -70,10 +71,11 @@ export function fakeRewards(type: string, p: Record<string, unknown>): Grant[] {
     if (p.won !== true) return out;
     out.push(ach('first_win', 'Weather Written'));
     const boss = typeof p.boss === 'string' ? p.boss : null;
-    if (boss === REGION_BOSSES.reedwater) out.push(ach('reedwater', 'Reedwater Held'));
-    if (boss === REGION_BOSSES['gale-cliffs']) out.push(ach('gale_cliffs', 'The Cliffs Stand'));
-    if (boss === REGION_BOSSES['rime-fens']) out.push(ach('rime_fens', 'Lanterns Relit'));
-    const regionBoss = boss !== null && boss !== REGION_BOSSES['drowned-bay'];
+    for (const id of STORY_REGION_IDS) {
+      const a = REGIONS[id].achievement;
+      if (a && boss === REGION_BOSSES[id]) out.push(ach(a.id, a.title));
+    }
+    const regionBoss = boss !== null && boss !== REGION_BOSSES[FINAL_REGION];
     if (regionBoss) out.push(OILSKIN);
     if (boss && n('houses_lost') === 0) out.push(ach('every_lamp', 'Every Lamp Lit'));
     if (p.daily === true) out.push(ach('daily', 'Weathered the Squall'));

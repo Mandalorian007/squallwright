@@ -8,6 +8,7 @@
  * rules fold the rails into strips. Form factor comes from `.tc-overlay[data-form-factor]`.
  */
 
+import { heroCss } from '../content/registry';
 import { CARNIVAL_CSS } from './carnival';
 
 const STYLE_ID = 'sw-hud-styles';
@@ -405,9 +406,7 @@ ${PHONE} .sw-banner__note { font-size: 11px; }
 .sw-banner__bark { margin-top: 6px; font-size: 14px; font-weight: 600; }
 .sw-banner__bark[hidden] { display: none; }
 .sw-banner__who { font-family: var(--sw-font-display); font-weight: 900; margin-right: 6px; color: var(--sc-hero, var(--sw-lamp)); }
-.sw-banner__bark[data-who="wren"] { --sc-hero: var(--sc-wren, #ffd23f); }
-.sw-banner__bark[data-who="osric"] { --sc-hero: var(--sc-osric, #3ee6a8); }
-.sw-banner__bark[data-who="hesper"] { --sc-hero: var(--sc-hesper, #62c2ff); }
+${heroCss('.sw-banner__bark[data-who="$"]', '--sc-hero: var(--sc-$, $ui);')}
 .sw-banner[data-band] .sw-banner__bark { display: none; }
 ${PHONE} .sw-banner[data-boss] .sw-banner__title { font-size: 26px; }
 ${PHONE} .sw-banner[data-boss] .sw-banner__note, ${PHONE} .sw-banner__bark { font-size: 13px; }

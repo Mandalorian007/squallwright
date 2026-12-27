@@ -6,6 +6,7 @@
  * drives (focus, panBy, zoomAt), and `tileTop` gives fx the height of a tile's top. Dev and
  * measure extras: `setZoom`, `panBy`, `resetView`, `tileSizePx`. See docs/archive/workstreams/board.md.
  */
+
 import { clonePostSettings, type PostSettings } from '@thunderclap-engine/engine/post';
 import {
   createRenderCore,
@@ -15,13 +16,14 @@ import {
   type PointLight,
   type RenderCore,
 } from '@thunderclap-engine/engine/render';
+import { HEROES, isHero } from '../content/registry';
 import { onReducedMotion, prefersReducedMotion } from '../game/a11y';
 import type { SwCtx } from '../game/engine';
 import { LOOK } from '../game/look';
 import { onResize, safeInsets } from '../game/mobile';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
-import { hudKeepouts } from '../ui/layout';
+import { boardRoom, HERO_PANEL_ROOM, hudKeepouts } from '../ui/layout';
 import { createAssets } from './assets';
 import { boardQuery } from './board-query';
 import { BoardCamera } from './camera';
@@ -324,7 +326,9 @@ export function createRender(ctx: SwCtx): BoardView {
       cam.skirt = LANDSCAPE_SKIRT;
       cam.alignBottom = false;
       cam.alignTop = Number.NaN;
+      cam.reserveBottom = 0;
       cam.fit(cw, ch, fitRect);
+      boardRoom.below = 0;
       budget(ff);
       return;
     }
@@ -358,7 +362,10 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.skirt = SKIRT;
     cam.alignBottom = false;
     cam.alignTop = Number.NaN;
+    // boardspace: the hero panel's room under the board, from the spare height only.
+    cam.reserveBottom = portrait ? HERO_PANEL_ROOM : 0;
     cam.fit(cw, ch, fitRect);
+    boardRoom.below = cam.reserved;
     budget(ff);
   };
 
@@ -920,7 +927,7 @@ export function createRender(ctx: SwCtx): BoardView {
       p[0] = glowAt[0]!;
       p[1] = glowAt[1]! + 0.15;
       p[2] = glowAt[2]!;
-      const c = u.def === 'hesper' ? RIME_LIGHT : CHARGE_LIGHT;
+      const c = isHero(u.def) && HEROES[u.def].ability === 'rime' ? RIME_LIGHT : CHARGE_LIGHT;
       const col = l.color as Float32Array;
       col[0] = c[0]! * k;
       col[1] = c[1]! * k;

@@ -6,6 +6,8 @@
  *   (reward, the core, the next region), and so on to the run's end, won or lost, then the title.
  *   Continue opens the saved state where it is: the battle mid-fight, else the run scene.
  *   The Daily Squall is one battle from the title and back (no run, no save).
+ *   levels21: the title's Battles list replays any won battle (no run, no run save); its result
+ *   offers Replay and Back (to the list). Every won battle keeps its best stars (game/battles).
  * Each scene gets the state from the one before; the run slot mirrors it after every action.
  *
  * Without WebGPU the game's screen (game/boot) names the browsers that work, and nothing else
@@ -31,7 +33,20 @@ import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { prewarmAudio } from './audio/prewarm';
-import { loadContent, SANDBOX_MAP } from './content';
+import { loadContent, SANDBOX_MAP, setupForMap } from './content';
+import {
+  type BattleRecord,
+  type BattlesSave,
+  battleList,
+  bestOf,
+  createBattlesSave,
+  listTotal,
+  loadBattles,
+  noteWin,
+  starSum,
+  type WinNote,
+  withRunStars,
+} from './game/battles';
 import { clampPassRects, guardDevice, quietWarmDraws, showUnsupported } from './game/boot';
 import { createController, discard, resume, takeLostSave, writeSave } from './game/controller';
 import { createCrashGuard, exposeCrashProbe, isChunkLoadError } from './game/crash';
@@ -49,7 +64,8 @@ import { bootSettings, readSettings } from './game/settings';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
 import { withDifficulty } from './rules/difficulty';
-import type { GameState } from './rules/types';
+import { battleStars } from './rules/goals';
+import type { GameState, MapId, RunState } from './rules/types';
 import type { BattleEndInfo } from './scenes/battle';
 import {
   type BattleOptions,
@@ -72,6 +88,7 @@ import {
   usingFakeHub,
 } from './stormwatch';
 import { installDiscordUi } from './stormwatch/ui';
+import { decorateReplayResult, LEVELS_FALLBACK, openBattleList } from './ui/battle-list';
 import { openDifficultyPicker } from './ui/settings';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
@@ -159,6 +176,42 @@ async function main(root: HTMLElement): Promise<void> {
   let probe: BattleProbe | null = null;
   let runProbe: { state(): GameState } | null = null;
 
+  // levels21: the best-stars record (game/battles.ts). Dev runs (situations, bots) never write it.
+  let battlesSlot: BattlesSave | null | undefined;
+  const battlesSave = (): BattlesSave | null => {
+    if (routes.situation || bot) return null;
+    if (battlesSlot === undefined) {
+      try {
+        battlesSlot = createBattlesSave();
+      } catch {
+        battlesSlot = null;
+      }
+    }
+    return battlesSlot;
+  };
+  const levelsWords = () => loadContent().text.levels ?? LEVELS_FALLBACK;
+  /** A won battle (a run's or a replay; never the daily or the sandbox) keeps its best stars. */
+  const keepBest = (s: GameState, daily: boolean): WinNote | null => {
+    const b = s.battle;
+    if (daily || !b || b.phase !== 'won' || b.mapId === SANDBOX_MAP) return null;
+    const save = battlesSave();
+    return save ? noteWin(save, b.mapId, battleStars(b)) : null;
+  };
+  /** Stars a saved run earned before the record existed, folded in once at boot. */
+  const keepRunStars = (run: RunState | null | undefined) => {
+    const save = battlesSave();
+    if (!save || !run) return;
+    const rec: BattleRecord = loadBattles(save);
+    const next = withRunStars(rec, run, (r) => loadContent().regions[r]?.bossMap);
+    if (starSum(next) === starSum(rec)) return;
+    try {
+      save.set(next);
+      save.flush();
+    } catch {
+      // Best effort.
+    }
+  };
+
   /**
    * story13: a story scene not yet seen plays first (the prologue before a run's first battle,
    * "The Eye" before the final; a boss's scene or the ending after), then `next`. Never for bots,
@@ -192,10 +245,25 @@ async function main(root: HTMLElement): Promise<void> {
       onEnded: (s, info) => {
         // pwa20: the first won battle makes the title's "Add to home screen" chip due.
         if (!devRun && s.battle?.phase === 'won') noteBattleWon();
+        const best = keepBest(s, !!info.daily);
+        // levels21: a replay's result reads Replay / Back, with the best stars under its own.
+        if (extra.replay && s.battle) {
+          const mapId = s.battle.mapId;
+          decorateReplayResult(
+            document,
+            best ?? { best: bestOf(loadBattles(battlesSave()), mapId), improved: false },
+            levelsWords(),
+          );
+        }
         if (report) reportBattle(s, info);
       },
       onExit: (to) => {
-        if (to.kind === 'title') void toTitle();
+        // levels21: a replay's Replay plays it again; Back (or Quit) returns to the list.
+        if (extra.replay) {
+          if (to.kind === 'restart')
+            void openBattle({ start: to.state, noSave: true, replay: true });
+          else void toTitle({ battles: true });
+        } else if (to.kind === 'title') void toTitle();
         // A run's battle is over: its reward, or the run's end, on the run scene.
         else if (to.kind === 'run') void toRun(to.state, true, to.lastHits);
         // A daily's "Play it again" stays a daily (no run save, the daily card at the end).
@@ -282,6 +350,24 @@ async function main(root: HTMLElement): Promise<void> {
     return toRun(state);
   };
 
+  /** levels21: one won battle again, outside any run (no run save, Town health untouched). */
+  const replayBattle = (mapId: MapId): Promise<void> => {
+    const pack = loadContent();
+    const map = pack.maps[mapId];
+    if (!map) return toTitle({ battles: true });
+    const region = pack.regions[map.region];
+    const seed = `replay-${mapId}-${Date.now().toString(36)}`;
+    const setup = {
+      ...setupForMap(pack, mapId, { seed }),
+      // As a run plays it: the map's own deck and Drowned, else its region's.
+      ...(region
+        ? { deck: map.deck ?? region.deck, enemyPool: map.enemyPool ?? region.enemyPool }
+        : {}),
+    };
+    const battle = contentAndRules().rules.newBattle(setup);
+    return openBattle({ start: { version: 1, run: null, battle }, noSave: true, replay: true });
+  };
+
   /** Continue: the saved state, exactly where it is. */
   const resumeRun = () => {
     const save = slot();
@@ -290,7 +376,7 @@ async function main(root: HTMLElement): Promise<void> {
     return sceneFor(saved) === 'run' ? toRun(saved) : battle({ start: saved });
   };
 
-  const toTitle = () => {
+  const toTitle = (opts: { battles?: boolean } = {}) => {
     probe = null;
     runProbe = null;
     // Dev runs (situations, bots) never offer to continue the player's save.
@@ -302,6 +388,10 @@ async function main(root: HTMLElement): Promise<void> {
     const tutStore = openTutorialStore();
     const tut = tutStore ? loadProgress(tutStore) : null;
     const metTutorial = !!tut && (tut.finished || tut.seen.length > 0);
+    // levels21: the Battles list, once a battle is won; its button carries the star total.
+    const words = levelsWords();
+    const list = battleList(loadContent(), loadBattles(battlesSave()));
+    const total = listTotal(list);
     return show(
       createTitleScene(ctx, {
         version: __APP_VERSION__,
@@ -312,6 +402,23 @@ async function main(root: HTMLElement): Promise<void> {
         dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
         dailyPlayed: dailyPlayed(today),
         dailyPlayedLabel: `Replay Daily #${squallNumber(today)}`,
+        ...(total.got > 0
+          ? {
+              battles: {
+                label: words.title,
+                stars: total.got,
+                starsLabel: `${words.stars}: ${total.got} of ${total.of}`,
+                openNow: !!opts.battles,
+                onOpen: () =>
+                  openBattleList(ctx.ui.stack, document, {
+                    list,
+                    total,
+                    words,
+                    onPick: (id) => void replayBattle(id),
+                  }),
+              },
+            }
+          : {}),
         ...(metTutorial
           ? {
               onReplayTutorial: () => {
@@ -330,7 +437,9 @@ async function main(root: HTMLElement): Promise<void> {
   migrateCasualSave(runSave, contentAndRules().content, contentAndRules().rules);
   // harden5 P2.5: a save naming a region, map or unit this build doesn't have is dropped here, once,
   // like a corrupt one, so the title never offers to "Continue" into it.
-  if (runSave) resume(runSave, { known: contentAndRules().content });
+  const booted = runSave ? resume(runSave, { known: contentAndRules().content }) : null;
+  // levels21: stars the saved run already earned count in the best-stars record.
+  keepRunStars(booted?.run);
   if (runSave) keepSaved(runSave);
   // crash20: a run slot that couldn't be used was backed up and cleared; the title says so once.
   const lostSave = runSave ? takeLostSave(runSave) : false;

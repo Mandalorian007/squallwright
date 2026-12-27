@@ -14,7 +14,9 @@ import type {
   Unit,
   UnitDef,
   UpgradeId,
+  WrightId,
 } from './types';
+import { WRIGHT_IDS } from './types';
 
 /** Everything one resolution needs. `s` is a private clone: mutate freely. */
 export interface Ctx {
@@ -31,10 +33,10 @@ export class BattleOver {
   readonly battleOver = true;
 }
 
-export const WRIGHT_IDS = ['wren', 'osric', 'hesper'] as const;
+export { WRIGHT_IDS };
 
-export function isWrightId(id: string): id is (typeof WRIGHT_IDS)[number] {
-  return id === 'wren' || id === 'osric' || id === 'hesper';
+export function isWrightId(id: string): id is WrightId {
+  return (WRIGHT_IDS as readonly string[]).includes(id);
 }
 
 // ---------------------------------------------------------------------------------------------

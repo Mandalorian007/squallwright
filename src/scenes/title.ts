@@ -57,6 +57,7 @@ const CSS = `
 /* Today's squall already played: still there to replay, but quieter, with a tick. */
 .sw-btn.sw-title__daily--done { color: rgba(221, 210, 179, 0.78); border-style: dashed; }
 .sw-title__tick { color: ${P.lamp}; margin-right: 0.35em; }
+.sw-title__stars { margin-left: 0.5em; color: var(--sc-gold, ${P.lamp}); white-space: nowrap; }
 .sw-title__ask { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
   background: ${P.deepSea}; border: 2px solid ${P.moss}; border-radius: 3px; }
 .sw-title__ask p { margin: 0; font-size: clamp(15px, 2.6vmin, 20px); line-height: 1.3;
@@ -150,6 +151,8 @@ const CARNIVAL_TITLE = `
 @media (orientation: landscape) and (max-height: 500px) {
   .sw-title__actions { width: min(100%, 380px, calc(100% - 208px)); }
   .sw-title .sw-disc-entry__why { white-space: normal; font-size: 12px; }
+  /* settings20: How to play and Settings stack in the corner, clear of the Link Discord line. */
+  .sw-title__corner { flex-direction: column; align-items: flex-start; }
 }
 /* flow15 (panel: Discord outweighed Start and Daily): one primary CTA. Link Discord is a quiet
    line under the buttons, no rim and no fill: still a real 44 px target, never greyed out. */
@@ -186,6 +189,18 @@ export interface TitleOptions {
   dailyPlayedLabel?: string | null;
   /** "Replay the tutorial": forget the tutorial's progress, so the next run's first battle teaches. */
   onReplayTutorial?(): void;
+  /**
+   * levels21: the Battles list (replay a won battle for stars), offered once a battle is won.
+   * The button reads "Battles ★ 12": `stars` is the record's total. `openNow` opens the list as
+   * the title comes up (Back from a replay).
+   */
+  battles?: {
+    label: string;
+    stars: number;
+    starsLabel: string;
+    openNow?: boolean;
+    onOpen(): void;
+  };
 }
 
 export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown, Frame, Camera> {
@@ -317,6 +332,25 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         if (dailyBtn) actions.append(dailyBtn);
       }
 
+      // levels21: "Battles ★ 12", under the ways in, as quiet as the Daily Squall.
+      let openBattles: (() => void) | null = null;
+      if (opts.battles) {
+        const bt = opts.battles;
+        openBattles = () => {
+          if (!started && !ctx.ui.stack.hasModal) bt.onOpen();
+        };
+        const b = btn(bt.label, 'battles', openBattles, true);
+        b.classList.add('sw-title__battles');
+        const stars = doc.createElement('span');
+        stars.className = 'sw-title__stars';
+        stars.dataset.testid = 'title-stars';
+        stars.dataset.stars = String(bt.stars);
+        stars.textContent = `★ ${bt.stars}`;
+        b.append(stars);
+        b.setAttribute('aria-label', `${bt.label}. ${bt.starsLabel}`);
+        actions.append(b);
+      }
+
       // Last, and quietest: Link Discord (or "✓ Linked as X"), only when a hub is on (D-028).
       // Nothing at all in the shipped build: no hub, no slot.
       const discord = doc.createElement('div');
@@ -394,6 +428,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       audio = createAudio(ctx);
       audio.setTheme('title');
       backdrop = mountTitleBackdrop(ctx);
+      if (opts.battles?.openNow) openBattles?.();
     },
     exit() {
       offDiscord?.();

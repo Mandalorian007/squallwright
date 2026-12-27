@@ -7,6 +7,7 @@
  *
  * Pure: it reads the legal list and each target's own preview, so the chip equals the result.
  */
+import { FIRST_REGION } from '../content/registry';
 import type {
   AbilityId,
   Action,
@@ -68,7 +69,7 @@ export function chipsNameKills(
   b: Pick<BattleState, 'regionId' | 'easy'> | null | undefined,
 ): boolean {
   if (!b) return true;
-  return b.regionId === 'reedwater' || b.easy === true;
+  return b.regionId === FIRST_REGION || b.easy === true;
 }
 
 /**

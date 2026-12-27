@@ -1,0 +1,84 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import { loadContent } from '../content';
+import { battleList, emptyBattles, listTotal, withWin } from '../game/battles';
+import { buildBattleList, decorateReplayResult, LEVELS_FALLBACK } from './battle-list';
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe('Battles list (levels21)', () => {
+  const content = loadContent();
+  const words = content.text.levels ?? LEVELS_FALLBACK;
+
+  it('takes its words from text.json', () => {
+    expect(content.text.levels).toBeDefined();
+    expect(content.text.levels?.title).toBe('Battles');
+  });
+
+  it('groups by region; won battles are buttons with their stars, the rest locked', () => {
+    const rec = withWin(withWin(emptyBattles(), 'weir', 2), 'mill-dam', 3);
+    const list = battleList(content, rec);
+    const picked: string[] = [];
+    let done = 0;
+    const el = buildBattleList(document, {
+      list,
+      total: listTotal(list),
+      words,
+      onPick: (id) => picked.push(id),
+      onDone: () => done++,
+    });
+    document.body.append(el);
+    expect(el.querySelectorAll('.sw-levels__region')).toHaveLength(list.length);
+    const weir = el.querySelector<HTMLButtonElement>('[data-testid="battle-weir"]');
+    expect(weir?.tagName).toBe('BUTTON');
+    expect(weir?.dataset.stars).toBe('2');
+    expect(weir?.querySelectorAll('.sw-levels__star[data-on]')).toHaveLength(2);
+    const boss = el.querySelector<HTMLElement>('[data-testid="battle-mill-dam"]');
+    expect(boss?.textContent).toContain(words.boss);
+    const locked = el.querySelector<HTMLElement>('[data-testid="battle-sluice"]');
+    expect(locked?.tagName).toBe('DIV');
+    expect(locked?.hasAttribute('data-locked')).toBe(true);
+    expect(locked?.textContent).toContain(words.locked);
+    expect(el.querySelector('[data-testid="battle-list-total"]')?.textContent).toBe(
+      `5/${listTotal(list).of}`,
+    );
+    weir?.click();
+    locked?.click();
+    expect(picked).toEqual(['weir']);
+    el.querySelector<HTMLButtonElement>('[data-testid="battle-list-done"]')?.click();
+    expect(done).toBe(1);
+  });
+
+  it('says how to unlock when nothing is won', () => {
+    const list = battleList(content, emptyBattles());
+    const el = buildBattleList(document, {
+      list,
+      total: listTotal(list),
+      words,
+      onPick: () => {},
+      onDone: () => {},
+    });
+    expect(el.querySelector('.sw-levels__empty')?.textContent).toBe(words.empty);
+    expect(el.querySelectorAll('button.sw-levels__row')).toHaveLength(0);
+  });
+
+  it('turns the result panel into Replay / Back with the best stars', () => {
+    const panel = document.createElement('div');
+    panel.className = 'sw-panel sw-result';
+    panel.innerHTML =
+      '<h2 class="sw-panel__title">Shore cleared</h2>' +
+      '<button data-testid="result-continue">Continue</button>' +
+      '<button data-testid="result-quit">Back to title</button>';
+    document.body.append(panel);
+    expect(decorateReplayResult(document, { best: 3, improved: true }, words)).toBe(true);
+    expect(panel.querySelector('[data-testid="replay-again"]')?.textContent).toBe(words.replay);
+    expect(panel.querySelector('[data-testid="replay-back"]')?.textContent).toBe(words.back);
+    const best = panel.querySelector<HTMLElement>('[data-testid="replay-best"]');
+    expect(best?.dataset.best).toBe('3');
+    expect(best?.textContent).toContain(words.newBest);
+    document.body.replaceChildren();
+    expect(decorateReplayResult(document, null, words)).toBe(false);
+  });
+});

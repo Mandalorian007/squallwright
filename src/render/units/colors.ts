@@ -5,6 +5,7 @@
  * brass, skin, dark leather) are muted to sit in the dark wet slate (D-010) and are listed in the
  * units Log as a palette request.
  */
+import { heroMap } from '../../content/registry';
 import { withLook } from '../../game/look';
 import { linearRgb, PALETTE } from '../../game/palette';
 
@@ -36,9 +37,7 @@ const BASE_UNIT_HEX = {
   gale: '#d3efe4',
   roof: '#46525c',
   // The wrights' colours (docs/design.md).
-  wren: '#f2d98c',
-  osric: '#cfeee2',
-  hesper: '#a8e1ff',
+  ...heroMap((h) => h.color.pale),
   // The wrights' identity colours (palette): materials, never lights. The x-ray rim uses them.
   idWren: PALETTE.wren,
   idOsric: PALETTE.osric,

@@ -12,7 +12,7 @@ import {
   newBattle,
 } from './battle';
 import { applyRunAction, legalRunActions, newRun, settleBattle } from './run';
-import { cloneGame, illegal } from './state';
+import { cloneGame, illegal, isWrightId } from './state';
 import type {
   Action,
   ApplyResult,
@@ -43,11 +43,7 @@ export function summarize(events: GameEvent[]): Preview['summary'] {
     if (e.type === 'houseHit') summary.housesHit++;
     else if (e.type === 'death' && e.side === 'drowned') summary.kills++;
     else if (e.type === 'wrightDown') summary.wrightsDown++;
-    else if (
-      e.type === 'damage' &&
-      (e.unit === 'wren' || e.unit === 'osric' || e.unit === 'hesper')
-    )
-      summary.wrightDamage += e.amount;
+    else if (e.type === 'damage' && isWrightId(e.unit)) summary.wrightDamage += e.amount;
   }
   return summary;
 }

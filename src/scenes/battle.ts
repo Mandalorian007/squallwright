@@ -170,6 +170,8 @@ export interface BattleOptions {
    * title.
    */
   daily?: DailySetup;
+  /** levels21: a replay from the Battles list (`start`, `noSave`): no tutorial; Continue replays. */
+  replay?: boolean;
   /**
    * Leave the battle. `run` carries a run's state once its battle is over (the run scene shows
    * the reward or the run's end); `restart` plays the same battle anew (a situation, the daily).
@@ -1809,7 +1811,10 @@ export function createBattleScene(
     // A battle with no run (an old single-battle save): nothing follows it.
     if (save) discard(save);
     // A lost situation (dev) retries; everything else goes to the title.
-    onward = !won && situation ? { kind: 'restart', state: restartState() } : { kind: 'title' };
+    onward =
+      (!won && situation) || opts.replay
+        ? { kind: 'restart', state: restartState() }
+        : { kind: 'title' };
   }
 
   /**
@@ -1965,7 +1970,7 @@ export function createBattleScene(
       // (flow.ts tutorialMap), and never bot runs, situations or the daily.
       tutorial = null;
       cue = null;
-      if (!opts.bot && !situation && !daily) {
+      if (!opts.bot && !situation && !daily && !opts.replay) {
         const store = openTutorialStore();
         tutorial = createTutorial(
           { mapId: tutorialMap(startState, FIRST_MAP), text: tutorialText(words?.tutorial) },

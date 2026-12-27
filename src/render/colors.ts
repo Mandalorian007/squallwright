@@ -7,7 +7,7 @@
  * HDR emissive: bloom's threshold is 1.0, and only the actors (the heroes' kit, the threats,
  * the house lamps) are allowed over it. Scenery stays below.
  */
-import { PALETTE } from '../game/palette';
+import { PALETTE, WRIGHT_PALETTE } from '../game/palette';
 
 /** The supporting renderer colours (names kept from the night board; values are D-032's). */
 export const SUPPORT = {
@@ -25,11 +25,7 @@ export const SUPPORT = {
 } as const;
 
 /** The wrights' own colours: the heroes' (D-032). */
-export const WRIGHT_HEX = {
-  wren: PALETTE.wren,
-  osric: PALETTE.osric,
-  hesper: PALETTE.hesper,
-} as const;
+export const WRIGHT_HEX = WRIGHT_PALETTE;
 
 export const HEX = { ...PALETTE, ...SUPPORT } as const;
 

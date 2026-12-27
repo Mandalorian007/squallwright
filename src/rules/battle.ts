@@ -1,6 +1,6 @@
 // A battle: setup (R-10.1), the turn (R-10.2-R-10.4), wright actions (R-4, R-13) and legal actions.
 
-import { findTarget, resolveAbility, targetsOf } from './abilities';
+import { ABILITY_ORDER, findTarget, resolveAbility, targetsOf } from './abilities';
 import { blankCard, buildDeck, drawCard, weatherStep } from './almanac';
 import { DIFFICULTY } from './difficulty';
 import { armDive } from './dive';
@@ -34,7 +34,6 @@ import {
   win,
 } from './state';
 import type {
-  AbilityId,
   Action,
   BattleSetup,
   BattleState,
@@ -386,8 +385,6 @@ const canRewind = canUndoBattle;
 function record(s: BattleState, action: Action): void {
   if (s.phase === 'player') s.turnActions = [...(s.turnActions ?? []), action];
 }
-
-const ABILITY_ORDER: AbilityId[] = ['bolt', 'gust', 'draft', 'rime'];
 
 function wrightOf(ctx: Ctx, action: Action, id: string): Unit {
   const u = unitById(ctx.s, id);

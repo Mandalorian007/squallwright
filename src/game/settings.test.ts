@@ -130,6 +130,8 @@ describe('reset progress', () => {
       `${g}intros`,
       `${g}story`,
       `${g}retry`,
+      `${g}battles`,
+      `${g}battles:meta`,
     ];
     for (const k of [...keep, ...gone]) storage.setItem(k, '{}');
     expect(progressKeys(storage).sort()).toEqual([...gone].sort());

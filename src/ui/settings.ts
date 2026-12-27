@@ -78,7 +78,7 @@ export const SETTINGS_WORDS = {
   done: 'Done',
   resetTitle: 'Reset progress?',
   resetBody:
-    'Your run, Daily Squall record and tutorial start over. Your settings stay. This cannot be undone.',
+    'Your run, battle stars, Daily Squall record and tutorial start over. Your settings stay. This cannot be undone.',
   resetKeep: 'Keep progress',
   resetGo: 'Reset',
   aboutTitle: 'About',

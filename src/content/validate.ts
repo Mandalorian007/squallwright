@@ -8,6 +8,7 @@ import {
   type ContentPack,
   DAILY_LABEL_IDS,
   DIFFICULTY_LEVELS,
+  LEVELS_TEXT_KEYS,
   type RawContent,
   STORY_REGION_IDS,
   TUTORIAL_IDS,
@@ -417,10 +418,11 @@ export function validateContent(raw: RawContent): ContentPack {
         'daily',
         'difficulty',
       ],
-      ['ui'],
+      ['ui', 'levels'],
     );
     checkDifficultyText(c, text.difficulty);
     if ('ui' in text) checkUiText(c, text.ui);
+    if ('levels' in text) checkLevelsText(c, text.levels);
     const ut = c.obj(text.units, 'text.units') ?? {};
     for (const id of Object.keys(units)) if (!(id in ut)) c.fail(`text.units.${id}`, 'is missing');
     for (const [id, v] of Object.entries(ut)) {
@@ -956,7 +958,7 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
   }
 }
 
-/** `text.ui` (hud4): End turn's spoken names, and the inspect panel's tag chips. */
+/** difficulty20: the level picker and the Settings row; a level's name is a button. */
 function checkDifficultyText(c: Check, v: unknown): void {
   const p = 'text.difficulty';
   const d = c.exact(v, p, ['title', 'note', 'label', 'change', 'back', 'levels']);
@@ -976,6 +978,17 @@ function checkDifficultyText(c: Check, v: unknown): void {
   }
 }
 
+/** levels21: the Battles list words; `note` and `empty` are sentences, the rest labels. */
+function checkLevelsText(c: Check, v: unknown): void {
+  const t = c.exact(v, 'text.levels', LEVELS_TEXT_KEYS);
+  if (!t) return;
+  for (const k of LEVELS_TEXT_KEYS) {
+    if (k === 'note' || k === 'empty') c.copy(t[k], `text.levels.${k}`, 90);
+    else c.label(t[k], `text.levels.${k}`);
+  }
+}
+
+/** `text.ui` (hud4): End turn's spoken names, and the inspect panel's tag chips. */
 function checkUiText(c: Check, v: unknown): void {
   const ui = c.obj(v, 'text.ui');
   if (!ui) return;

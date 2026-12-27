@@ -5,7 +5,9 @@
  * Everything here reads the state as the rules left it. Nothing is re-derived: the glass mended is
  * the run's glass after the win minus the battle's glass at its end, both as the rules wrote them.
  */
+
 import { type ContentPack, recordPage } from '../../content';
+import { WRIGHT_IDS } from '../../content/registry';
 import { MEND_CORE } from '../../rules/run';
 import type {
   Action,
@@ -20,7 +22,7 @@ import type {
 } from '../../rules/types';
 import { REGION_COPY, regionAt, type StoryPage, storyPage } from './copy';
 
-export const WRIGHTS: readonly WrightId[] = ['wren', 'osric', 'hesper'];
+export const WRIGHTS: readonly WrightId[] = WRIGHT_IDS;
 
 /** A run stage the flow knows how to draw (the rules' RunStage, plus anything new as 'other'). */
 export type Screen = 'chooseRegion' | 'reward' | 'page' | 'upgrade' | 'won' | 'lost' | 'battle';

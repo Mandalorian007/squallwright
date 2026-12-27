@@ -9,6 +9,8 @@
  * The first block is the UI's (and the old night board's) names, kept so the HUD lanes keep
  * compiling while they re-skin; the second is the bright twilight diorama.
  */
+import { heroMap } from '../content/registry';
+import type { WrightId } from '../rules/types';
 import { withLook } from './look';
 
 const BASE_PALETTE = {
@@ -25,9 +27,7 @@ const BASE_PALETTE = {
   outline: '#091213',
   // The heroes' colours (D-032): the loudest things on screen, on the meshes, their base rings
   // and their HUD buttons. Far apart in hue and in lightness, so they survive colour blindness.
-  wren: '#ffcf33',
-  osric: '#38d39f',
-  hesper: '#5ab8ff',
+  ...heroMap((h) => h.color.base),
 
   // ── The bright twilight toy diorama (world lane) ─────────────────────────────────────────
   /** The backdrop: a twilight indigo at the top of the screen to a lit periwinkle below. */
@@ -66,11 +66,7 @@ const BASE_PALETTE = {
 export const PALETTE = withLook(BASE_PALETTE, 'palette');
 
 /** The three wright identity colours, by wright id. */
-export const WRIGHT_PALETTE = {
-  wren: PALETTE.wren,
-  osric: PALETTE.osric,
-  hesper: PALETTE.hesper,
-} as const;
+export const WRIGHT_PALETTE: Readonly<Record<WrightId, string>> = heroMap((_, id) => PALETTE[id]);
 
 /** The scenery the actors must outshine (palette law, D-032). */
 export const SCENERY = [

@@ -13,6 +13,7 @@
  *   pickLine(lines, last, rng) pure: a variant, never the line said last
  *   createBarks({ doc, host }) the DOM line; `hear(...)` after each dispatch has played
  */
+import { heroCss, heroMap, heroOf } from '../content/registry';
 import { type BarkTrigger, loadStory, NAME_SLOT, type Story, WRIGHTS } from '../content/story';
 import type { Action, GameEvent, Unit, WrightId } from '../rules/types';
 import { wrightFace } from './glyphs';
@@ -147,12 +148,14 @@ export function barkMoment(
       }
     }
   }
-  if (slam && caster === 'osric') {
-    const r = pick('slam', speaker('osric'));
+  const slammer = heroOf('gust');
+  if (slam && slammer && caster === slammer) {
+    const r = pick('slam', speaker(slammer));
     if (r) return r;
   }
-  if (frozen) {
-    const r = pick('frozen', speaker('hesper'));
+  const freezer = heroOf('rime');
+  if (frozen && freezer) {
+    const r = pick('frozen', speaker(freezer));
     if (r) return r;
   }
   if (kills >= 1 && castBy) {
@@ -207,11 +210,7 @@ export function barkLine(
 
 // ---- the line on screen ------------------------------------------------------------------
 
-export const HERO_NAME: Readonly<Record<WrightId, string>> = {
-  wren: 'Wren',
-  osric: 'Osric',
-  hesper: 'Hesper',
-};
+export const HERO_NAME: Readonly<Record<WrightId, string>> = heroMap((h) => h.name);
 
 const CSS = `
 .sw-bark { position: fixed; left: 50%; top: var(--sw-bark-top, 66px); z-index: 30;
@@ -232,9 +231,7 @@ const CSS = `
 .sw-bark__face svg { display: block; width: 100%; height: 100%; }
 .sw-bark__name { font-family: var(--sw-font-display, inherit); font-weight: 900; color: var(--sc-hero); }
 .sw-bark__line { overflow: hidden; text-overflow: ellipsis; }
-.sw-bark[data-who="wren"] { --sc-hero: var(--sc-wren, #ffd23f); }
-.sw-bark[data-who="osric"] { --sc-hero: var(--sc-osric, #3ee6a8); }
-.sw-bark[data-who="hesper"] { --sc-hero: var(--sc-hesper, #62c2ff); }
+${heroCss('.sw-bark[data-who="$"]', '--sc-hero: var(--sc-$, $ui);')}
 @media (prefers-reduced-motion: reduce) { .sw-bark, .sw-bark[data-on] { transform: translate(-50%, 0); } }
 /* polish14: the pill sits on the help line; its words would peek out at both ends, so they step
    aside (the line's box stays, nothing moves) until the bark is gone. */

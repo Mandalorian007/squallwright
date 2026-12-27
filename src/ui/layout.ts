@@ -66,6 +66,17 @@ export const HUD_FORMS: NonNullable<LayoutSpec['forms']> = {
   },
 };
 
+/**
+ * boardspace: the hero panel (ui/hero-panel.ts) under the board in phone portrait. The camera
+ * keeps up to HERO_PANEL_ROOM px free at the free rect's foot, out of height the width-bound
+ * board leaves spare (never a smaller tile), and reports what it kept in `boardRoom.below`; the
+ * panel shows only when that is at least HERO_PANEL_MIN.
+ */
+export const HERO_PANEL_ROOM = 96;
+export const HERO_PANEL_MIN = 86;
+/** Written by the renderer after each portrait fit, read by the HUD when it places the panel. */
+export const boardRoom = { below: 0 };
+
 export type WidgetName =
   'almanac' | 'glass' | 'turn' | 'units' | 'abilities' | 'kit' | 'controls' | 'end' | 'readout';
 
