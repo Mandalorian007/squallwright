@@ -11,7 +11,7 @@
     "engine": { "name": "El Motor" },
     "dredger": { "name": "La Draga" },
     "anchor": { "name": "El Ancla" },
-    "singer": { "name": "Cantora del Coro" }
+    "singer": { "name": "La Cantora del Coro" }
   },
   "abilities": {
     "bolt": {

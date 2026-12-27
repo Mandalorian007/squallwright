@@ -58,6 +58,8 @@ const CSS = `
 /* Today's squall already played: still there to replay, but quieter, with a tick. */
 .sw-btn.sw-title__daily--done { color: rgba(221, 210, 179, 0.78); border-style: dashed; }
 .sw-title__tick { color: ${P.lamp}; margin-right: 0.35em; }
+/* fix23a: played but not won: no tick, a plain retry mark in the button's own colour. */
+.sw-title__tick--lost { color: inherit; }
 .sw-title__stars { margin-left: 0.5em; color: var(--sc-gold, ${P.lamp}); white-space: nowrap; }
 .sw-title__ask { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
   background: ${P.deepSea}; border: 2px solid ${P.moss}; border-radius: 3px; }
@@ -75,6 +77,10 @@ const CSS = `
   left: max(clamp(4px, 1.2vmin, 14px), var(--sw-safe-left));
   bottom: max(clamp(0px, 0.6vmin, 10px), var(--sw-safe-bottom));
   display: flex; align-items: center; gap: 6px;
+  /* fix23a (panel23): clear of the version in the right corner; a third link (Replay the
+     tutorial) wraps to its own row instead of running under the version. */
+  right: max(104px, var(--sw-safe-right));
+  flex-wrap: wrap; row-gap: 0;
 }
 .sw-title__link { min-height: 44px; min-width: 44px; padding: 0 10px; background: none; border: 0;
   font: 13px/1 inherit; font-family: inherit; color: ${MUTED}; text-decoration: underline;
@@ -125,6 +131,7 @@ const CARNIVAL_TITLE = `
 .sw-title__actions > .sw-btn:first-child { min-height: 72px; font-size: clamp(30px, 5vmin, 40px); }
 .sw-btn.sw-title__daily--done { color: var(--sc-soft); border-style: solid; }
 .sw-title__tick { color: var(--sc-heal); }
+.sw-title__tick.sw-title__tick--lost { color: inherit; }
 .sw-title__ask { background: var(--sc-glass-solid); border: 3px solid var(--sc-line); border-radius: 14px;
   box-shadow: var(--sc-glass-shadow); }
 .sw-title__ask p { color: var(--sc-text); }
@@ -187,6 +194,8 @@ export interface TitleOptions {
    * (`dailyPlayedLabel`), dimmer, and still plays it (the best try counts).
    */
   dailyPlayed?: boolean;
+  /** fix23a: today's best try was a win. Played but lost shows a retry mark, never the tick. */
+  dailyWon?: boolean;
   dailyPlayedLabel?: string | null;
   /** "Replay the tutorial": forget the tutorial's progress, so the next run's first battle teaches. */
   onReplayTutorial?(): void;
@@ -308,17 +317,22 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
           )
         : null;
       if (dailyBtn && opts.dailyPlayed) {
-        // Played today: a tick before the words, and the button says why it looks done.
-        dailyBtn.classList.add('sw-title__daily--done');
+        // Played today: a mark before the words, and the button says why it looks done.
+        // fix23a (panel23 P7): the green tick is for a won day only; a lost day gets a retry
+        // mark and says it is not won yet.
+        const won = opts.dailyWon !== false;
+        const words = dailyBtn.textContent?.trim() ?? '';
+        dailyBtn.classList.add(won ? 'sw-title__daily--done' : 'sw-title__daily--lost');
         dailyBtn.dataset.played = 'true';
+        dailyBtn.dataset.won = String(won);
         const tick = doc.createElement('span');
-        tick.className = 'sw-title__tick';
+        tick.className = won ? 'sw-title__tick' : 'sw-title__tick sw-title__tick--lost';
         tick.setAttribute('aria-hidden', 'true');
-        tick.textContent = '✓';
+        tick.textContent = won ? '✓' : '↻';
         dailyBtn.prepend(tick);
         dailyBtn.setAttribute(
           'aria-label',
-          t('title.playedToday', { label: dailyBtn.textContent?.replace('✓', '').trim() ?? '' }),
+          t(won ? 'title.playedToday' : 'title.playedNotWon', { label: words }),
         );
       }
       if (resume) {

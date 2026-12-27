@@ -101,6 +101,10 @@ for (const [width, height, name] of [
     const again = (await page.getByTestId('daily-share').textContent()) ?? '';
     expect(again.split('\n')[0]).toBe(text.split('\n')[0]);
     expect(again.split('\n')[1]?.split(' · ')[0]).toBe(text.split('\n')[1]?.split(' · ')[0]);
+    // fix23a: the card shows the day's best; the title's mark follows whether it was won.
+    const bestWon = await page
+      .locator('[data-testid="daily-card"] .swdc__title')
+      .getAttribute('data-won');
 
     await page
       .locator('.sw-result')
@@ -109,7 +113,9 @@ for (const [width, height, name] of [
     await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
     // Played today: the title says so, and still offers it again.
     await expect(page.getByTestId('daily')).toHaveAttribute('data-played', 'true');
-    await expect(page.getByTestId('daily')).toHaveText(/Replay Daily #\d+$/); // literal: main.ts builds it, not text.json
+    await expect(page.getByTestId('daily')).toHaveText(copyPattern('title.replayDaily'));
+    // fix23a (panel23 P7): a lost day never shows the won tick.
+    await expect(page.getByTestId('daily')).toHaveAttribute('data-won', bestWon ?? 'false');
   });
 }
 

@@ -134,6 +134,7 @@ export const DAILY_LABEL_IDS = [
   'streak',
   'best',
   'attempts',
+  'lostOn',
 ] as const;
 export type DailyLabelId = (typeof DAILY_LABEL_IDS)[number];
 
@@ -186,7 +187,15 @@ export interface DailyText {
    * Streak lines. `many` and `won` carry `{n}` for the count (2 or more): replace it, e.g.
    * `text.daily.streak.many.replace('{n}', String(n))`.
    */
-  streak: { none: string; one: string; many: string; won: string };
+  streak: {
+    none: string;
+    one: string;
+    many: string;
+    won: string;
+    /** fix23a: today's best try was lost. A played day still counts, but the line never cheers. */
+    lostOne: string;
+    lostMany: string;
+  };
   /** Button: copy the share text. */
   share: string;
   /** Shown after a copy. */

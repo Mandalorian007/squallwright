@@ -804,6 +804,8 @@ export interface FlowTruth {
   helps?: (unit: UnitId) => boolean;
   /** The hero can do some good from where it stands (`helpsFromHere`). */
   helpsHere?: (unit: UnitId) => boolean;
+  /** From here the hero's only hits on a Drowned also hit a house (`reachesFoeAtACost`). */
+  costlyHere?: (unit: UnitId) => boolean;
   /** Heroes the end of the turn would hurt now (the end-turn forecast), with the damage. */
   hurt?: readonly { unit: UnitId; damage: number }[];
 }
@@ -904,7 +906,9 @@ export function flowHint(
     const why = me.def === heroOf('rime') ? lanceRefusal(state, me) : null;
     const lead = why
       ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.`
-      : t('model.noTarget', { who: wrightOf(sel.unit) });
+      : truth.costlyHere?.(sel.unit)
+        ? t('model.costlyHere', { who: wrightOf(sel.unit) })
+        : t('model.noTarget', { who: wrightOf(sel.unit) });
     if (next.length === 1)
       return t('model.undoOr', { lead, tap: tap.toLowerCase(), who: wrightOf(next[0]!) });
     return t(next.length > 1 ? 'model.undoPick' : 'model.undoBack', { lead });

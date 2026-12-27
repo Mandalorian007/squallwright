@@ -17,7 +17,7 @@ import type { GameState, UnitId } from '../rules/types';
 import { wordCount } from '../ui/hint';
 import { WRIGHT_NAME } from '../ui/words';
 import { flowHint, type Selection, touchesFoe } from './battle-model';
-import { canHelp, goodLines, helpsFromHere, ownHouseHits } from './guide-truth';
+import { canHelp, goodLines, helpsFromHere, ownHouseHits, reachesFoeAtACost } from './guide-truth';
 
 const content = loadContent();
 const rules = createRules(content);
@@ -231,6 +231,51 @@ describe('guide truth: the command line names only heroes who can help', () => {
           found++;
         }
       }
+    expect(found).toBeGreaterThan(0);
+  });
+});
+
+describe('fix23a: the banner agrees with a "Kills, hits house" tag (panel23 bug 1)', () => {
+  it('moved where the only hit also hits a house: never "has no target there"', () => {
+    let found = 0;
+    for (const map of MAPS)
+      for (const seed of SEEDS)
+        for (const s of moments(map, seed, 3)) {
+          if (s.battle!.calm || found > 8) continue;
+          for (const m of rules.legalActions(s)) {
+            if (m.type !== 'move' || found > 8) continue;
+            const after = rules.previewAction(s, m).state;
+            if (helpsFromHere(rules, after, m.unit)) continue;
+            if (!reachesFoeAtACost(rules, after, m.unit)) continue;
+            // The board tags such a tile with a kill or a hit and the house it costs.
+            const tagged = rules.legalActions(after).some((a) => {
+              if (a.type !== 'ability' || a.unit !== m.unit) return false;
+              const p = rules.previewAction(after, a);
+              return touchesFoe(after, p.events) && ownHouseHits(p.events) > 0;
+            });
+            expect(tagged).toBe(true);
+            const line =
+              flowHint(
+                after,
+                rules.legalActions(after),
+                { unit: m.unit, ability: null, armed: null },
+                'touch',
+                (a) => a,
+                nameOf,
+                undefined,
+                {
+                  helps: (u: UnitId) => canHelp(rules, after, u),
+                  helpsHere: (u: UnitId) => helpsFromHere(rules, after, u),
+                  costlyHere: (u: UnitId) => reachesFoeAtACost(rules, after, u),
+                },
+              ) ?? '';
+            const none = escapeRe(t('model.noTarget', { who: nameOf(m.unit) }));
+            expect(line, map).not.toMatch(new RegExp(none));
+            expect(line, map).toContain(t('model.costlyHere', { who: nameOf(m.unit) }));
+            expect(wordCount(line)).toBeLessThanOrEqual(14);
+            found++;
+          }
+        }
     expect(found).toBeGreaterThan(0);
   });
 });

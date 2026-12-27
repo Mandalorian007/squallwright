@@ -11,7 +11,7 @@ import { type HeroEntry, heroMap } from '../content/registry';
 import { DX, DY } from '../rules/geom';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import { downWord, heroDowns } from '../ui/outcome';
-import { SPAWN_LABEL } from '../ui/words';
+import { HOUSE_CHIP, SPAWN_LABEL } from '../ui/words';
 
 import type { Assets } from './assets';
 import type { boardQuery } from './board-query';
@@ -2260,7 +2260,7 @@ export class Overlays {
         const k = `${e.at.x},${e.at.y}`;
         if (!houses.has(k)) {
           houses.add(k);
-          out.push({ kind: 'hit', x: e.at.x, y: e.at.y, text: 'Hits house!', lift: 1.3 });
+          out.push({ kind: 'hit', x: e.at.x, y: e.at.y, text: HOUSE_CHIP.hit, lift: 1.3 });
         }
       }
     }
@@ -2271,10 +2271,10 @@ export class Overlays {
         if (m.tile(x, y)?.kind !== 'house') continue;
         const k = `${x},${y}`;
         if (this.diff.cleared(x, y) && !houses.has(k)) {
-          out.push({ kind: 'save', x, y, text: 'Saves house', lift: 1.3 });
+          out.push({ kind: 'save', x, y, text: HOUSE_CHIP.save, lift: 1.3 });
         } else if (this.diff.added(x, y) > 0 && !houses.has(k)) {
           houses.add(k);
-          out.push({ kind: 'hit', x, y, text: 'Hits house!', lift: 1.3 });
+          out.push({ kind: 'hit', x, y, text: HOUSE_CHIP.hit, lift: 1.3 });
         }
       }
     }

@@ -191,6 +191,9 @@ export function mountLayer(hud: HudCore): HudLayer {
       hud.banner.remove();
       if (hud.tipTimer !== null) clearTimeout(hud.tipTimer);
       hud.insp.remove();
+      // fix23a (panel23 bug 3): the hero panel lives in the shared layout host too; left behind,
+      // a replay's new HUD stacked a second "Pick a hero" with the old battle's ghost chips.
+      hud.heroPanel.el.remove();
       hud.hlEl?.removeAttribute('data-hl');
       hud.intentSubs.clear();
       hud.extraSubs.clear();

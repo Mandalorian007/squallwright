@@ -43,7 +43,8 @@ describe('daily card words come from text.daily', () => {
     expect(el.querySelector('.swdc__kicker')?.textContent).toBe(`${words.title} #3 · 2026-12-15`);
     expect(el.querySelector('.swdc__title')?.textContent).toBe(words.outcomes.glassEmpty);
     const labels = [...el.querySelectorAll('.swdc__stat span')].map((s) => s.textContent);
-    expect(labels).toEqual([words.labels.turns, words.labels.glass, words.labels.houses]);
+    // fix23a: a loss names the turn it fell on, never "Turns 5/5".
+    expect(labels).toEqual([words.labels.lostOn, words.labels.glass, words.labels.houses]);
     expect(el.querySelector('[data-testid="daily-copy"]')?.textContent).toBe(words.share);
     card.dispose();
   });
@@ -117,6 +118,27 @@ describe('daily card words come from text.daily', () => {
       }),
     );
     expect(streakLine(words, null, 1)).toBe('');
+  });
+
+  it('fix23a: a lost day counts as played but never cheers (panel23 P7, "Nice start!")', () => {
+    expect(streakLine(words, streaks(1, 0), 1, false, false)).toBe(words.streak.lostOne);
+    expect(streakLine(words, streaks(3, 0), 1, false, false)).toBe(
+      words.streak.lostMany.replace('{n}', '3'),
+    );
+    const host = document.createElement('div');
+    const card = mountDailyCard(host, {
+      result: result({ won: false, reason: 'glassEmpty', stars: 0 }),
+      number: 13,
+      streaks: streaks(1, 0),
+      done: true,
+    });
+    const line = card.el.querySelector('.swdc__streak')?.textContent ?? '';
+    expect(line).not.toContain(words.streak.one);
+    expect(line.startsWith(words.streak.lostOne)).toBe(true);
+    const first = card.el.querySelector('.swdc__stat');
+    expect(first?.querySelector('span')?.textContent).toBe(words.labels.lostOn);
+    expect(first?.querySelector('b')?.textContent).toBe('5');
+    card.dispose();
   });
 
   it('ends on one closing message, never "come back tomorrow" beside "Play it again"', () => {

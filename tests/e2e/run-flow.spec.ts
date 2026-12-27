@@ -93,6 +93,7 @@ test.describe('run flow', () => {
       copy('runView.battleLabel', { n: 1, of: 4 }),
     );
     await expect(tid(page, 'run-mended')).toContainText(`${copy('words.town')} +2 · full`); // literal: ' · full' built in run/flow.ts;
+    await expect(tid(page, 'run-mended-why')).not.toBeEmpty(); // fix23a: the heal says why
     await expect(tid(page, 'run-heroes')).toContainText(copy('words.heroes.allUnhurt'));
     // refine1 (critic #10): the gold button names the next screen.
     await expect(tid(page, 'run-continue')).toHaveText(copy('runView.go.battle', { n: 2 }));

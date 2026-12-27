@@ -43,6 +43,12 @@ const CSS = `
   line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; text-shadow: 0 3px 0 var(--sc-line); }
 .sw-levels__total { display: flex; align-items: center; gap: 4px; font-family: var(--sc-font);
   font-weight: 800; font-size: 22px; color: var(--sc-gold); white-space: nowrap; }
+/* fix23a (panel23 #10): the icon ink lives in the HUD's sheet, which a title opened straight
+   after a page load has not installed yet: without it the stars drew solid black (SVG's default
+   fill), lit or not. The list (and Records) carry their own. */
+.sw-levels .sw-ico { fill: currentColor; stroke: var(--sc-line); stroke-width: 1.6;
+  stroke-linejoin: round; paint-order: stroke; overflow: visible; }
+.sw-levels .sw-ico [data-line] { fill: none; stroke: currentColor; stroke-width: 2.4; }
 .sw-levels__total .sw-ico { width: 22px; height: 22px; }
 .sw-levels__total small { font-size: 15px; color: var(--sc-soft); font-weight: 700; }
 .sw-levels__note { margin: 0; font-size: 15px; line-height: 1.3; color: var(--sc-soft); }

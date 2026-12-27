@@ -739,12 +739,13 @@ function checkScreens(c: Check, text: Obj): void {
   if (labels) for (const k of DAILY_LABEL_IDS) c.label(labels[k], `text.daily.labels.${k}`);
   const outcomes = c.exact(daily.outcomes, 'text.daily.outcomes', END_REASONS);
   if (outcomes) for (const k of END_REASONS) c.label(outcomes[k], `text.daily.outcomes.${k}`);
-  const streak = c.exact(daily.streak, 'text.daily.streak', ['none', 'one', 'many', 'won']);
+  const STREAK_KEYS = ['none', 'one', 'many', 'won', 'lostOne', 'lostMany'] as const;
+  const streak = c.exact(daily.streak, 'text.daily.streak', STREAK_KEYS);
   if (streak)
-    for (const k of ['none', 'one', 'many', 'won'] as const) {
+    for (const k of STREAK_KEYS) {
       const p = `text.daily.streak.${k}`;
       c.copy(streak[k], p, MAX_FLAVOR);
-      const counted = k === 'many' || k === 'won';
+      const counted = k === 'many' || k === 'won' || k === 'lostMany';
       if (typeof streak[k] === 'string' && counted !== streak[k].includes('{n}'))
         c.fail(p, counted ? 'must carry {n} for the count' : 'has no count: drop {n}');
     }
