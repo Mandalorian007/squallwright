@@ -25,7 +25,7 @@ Thunderclap engine · WebGPU · browser · GitHub Pages · Daily Squall · Storm
 | **Weather** | Rain, Gust and Frost (Squall only in the Bay). The weather widget shows now and next. Weather hits after your turn and before the Drowned act. |
 | **Hearts** | 10 for the whole run. Each house hit costs one. A win heals +2, a clean win (no house hit) +3. |
 | **Losing** | A lost battle offers **Try again** (and **Try again on Easy**) as often as you like. The run ends only if you give up. |
-| **Run** | 9 battles: the Reedwater (3 battles + the Dredger), Gale Cliffs (1 + the Anchor), Rime Fens (1 + the Choir), then the Eye in the Drowned Bay (D-041). |
+| **Run** | 9 battles: the Reedwater (3 battles + the Dredger), Gale Cliffs (1 + the Anchor), Rime Fens (1 + the Choir), then the Eye in the Drowned Bay (D-041). The Cliffs and Fens battle is drawn by the run's seed from a pool of 8 and 7 maps, so replays see different boards (regions2). |
 | **Stars** | 1 for the win, +1 per goal met (regular: no house hit, win by turn N; boss: no house hit, no hero down). |
 | **Extras** | The Daily Squall (one seeded battle per UTC day, offline), story scenes with portraits, upgrades between regions, Stormwatch achievements via Discord link. |
 

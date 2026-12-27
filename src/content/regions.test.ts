@@ -46,21 +46,38 @@ const REGIONS = {
     boss: 'blowhole',
     bossDef: 'anchor',
     bosses: 1,
-    pool: ['sea-wall', 'the-stair', 'windbreak', 'needles', 'the-light'],
+    pool: [
+      'sea-wall',
+      'the-stair',
+      'windbreak',
+      'needles',
+      'the-light',
+      'hook-gully',
+      'the-spit',
+      'the-lip',
+    ],
     deck: { rain: 2, gust: 5, frost: 1 },
   },
   'rime-fens': {
     boss: 'still-pool',
     bossDef: 'singer',
     bosses: 3,
-    pool: ['lantern-mere', 'ice-road', 'floodmeadow', 'reed-maze', 'black-ice'],
+    pool: [
+      'lantern-mere',
+      'ice-road',
+      'floodmeadow',
+      'reed-maze',
+      'black-ice',
+      'skating-pond',
+      'the-row',
+    ],
     deck: { rain: 2, gust: 2, frost: 4 },
   },
 } as const;
 
 describe('the new regions (D-013)', () => {
   for (const [id, want] of Object.entries(REGIONS)) {
-    test(`${id}: 1 battle (D-032) from a pool of 5, a boss map and a three-card deck`, () => {
+    test(`${id}: 1 battle (D-032) drawn from its pool (regions2), a boss map and a three-card deck`, () => {
       const r = content.regions[id]!;
       expect(r).toMatchObject({ order: 'free', battles: 1, bossMap: want.boss });
       expect(r.mapPool).toEqual(want.pool);
@@ -150,6 +167,47 @@ describe('Gale Cliffs: each map is about the wind and the edge', () => {
     expect(pushEnd(m, 1, 2, 1, 0)).toBe('fall');
   });
 
+  test('hook-gully: a one-tile crack north to south with one crossing, a Harpooner to start', () => {
+    const m = map('hook-gully');
+    const crossings = m.rows.flatMap((r, y) => (r[4] === 'c' ? [] : [y]));
+    expect(crossings).toEqual([3]);
+    for (let y = 0; y < 8; y++) {
+      if (y === 3) continue;
+      // A Drowned beside the crack falls when pushed into it; the crack is one tile wide.
+      if ('gw'.includes(at(m, 3, y))) expect(pushEnd(m, 3, y, 1, 0), `row ${y}`).toBe('fall');
+      expect(at(m, 3, y)).not.toBe('c');
+      expect(at(m, 5, y)).not.toBe('c');
+    }
+    // Houses on both sides, so both banks matter.
+    const houses = m.rows.flatMap((r, y) => [...r].flatMap((t, x) => (t === 'h' ? [[x, y]] : [])));
+    expect(houses.some(([x]) => x! < 4) && houses.some(([x]) => x! > 4)).toBe(true);
+    expect(m.units.some((u) => u.def === 'harpooner' && u.x > 4)).toBe(true);
+  });
+
+  test('the-spit: every house is on the spit, and a sideways push off its edge is a fall', () => {
+    const m = map('the-spit');
+    for (let y = 3; y < 7; y++) {
+      expect(pushEnd(m, 2, y, -1, 0), `row ${y} west`).toBe('fall');
+      expect(pushEnd(m, 5, y, 1, 0), `row ${y} east`).toBe('fall');
+    }
+    m.rows.forEach((r, y) => {
+      [...r].forEach((t, x) => {
+        if (t === 'h') expect(y >= 3 && x >= 2 && x <= 5, `house (${x},${y})`).toBe(true);
+      });
+    });
+    expect(m.units.some((u) => u.def === 'harpooner')).toBe(true);
+  });
+
+  test('the-lip: the north row is a drop and every spawn stands on the lip beside it', () => {
+    const m = map('the-lip');
+    expect(m.rows[0]).toBe('cccccccc');
+    for (const s of m.spawnZone) {
+      expect(s.y).toBe(1);
+      expect(pushEnd(m, s.x, s.y, 0, -1)).toBe('fall');
+    }
+    expect(m.rows.slice(0, 4).join('')).not.toContain('h');
+  });
+
   test('blowhole: cliffs on the edges, the Anchor in the middle, a house on one chain line', () => {
     const m = map('blowhole');
     const boss = m.units.find((u) => u.def === 'anchor')!;
@@ -203,6 +261,29 @@ describe('Rime Fens: each map is about frost, ice and freezing', () => {
     expect(pushEnd(m, 7, 4, -1, 0)).toBe('fall');
     expect(pushEnd(m, 3, 1, 0, 1)).toBe('fall');
     expect(m.rows.slice(0, 6).join('')).not.toContain('h'); // the houses wait south of the pond
+  });
+
+  test('skating-pond: an ice sheet walled by rocks, so a push on it skates into the stones', () => {
+    const m = map('skating-pond');
+    for (let y = 2; y <= 4; y++)
+      for (let x = 2; x <= 5; x++) {
+        expect(at(m, x, y)).toBe('i');
+        expect(pushEnd(m, x, y, 1, 0), `(${x},${y}) east`).toBe('rock');
+        expect(pushEnd(m, x, y, -1, 0), `(${x},${y}) west`).toBe('rock');
+      }
+    expect(m.units.some((u) => u.def === 'raker')).toBe(true);
+  });
+
+  test('the-row: three houses wall to wall, so one Raker sweep in front would hit them all', () => {
+    const m = map('the-row');
+    const houses = m.rows.flatMap((r, y) => [...r].flatMap((t, x) => (t === 'h' ? [[x, y]] : [])));
+    expect(houses).toEqual([
+      [2, 6],
+      [3, 6],
+      [4, 6],
+    ]);
+    expect(m.units.some((u) => u.def === 'raker')).toBe(true);
+    expect(m.enemyPool?.find((e) => e.def === 'raker')?.weight).toBeGreaterThanOrEqual(2);
   });
 
   test('still-pool: the Choir stands in the pool; two singers share water, one stands apart', () => {
