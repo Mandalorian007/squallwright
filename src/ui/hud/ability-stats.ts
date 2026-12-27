@@ -4,6 +4,7 @@
  */
 
 import { loadContent } from '../../content';
+import { t } from '../../content/copy';
 import { GROUNDED_REACH, HEADWIND_IMPACT } from '../../rules/abilities';
 import type { AbilityId } from '../../rules/types';
 import { ABILITY_SHORT } from '../words';
@@ -15,11 +16,12 @@ const ABILITY_DEFS = loadContent().abilities;
  * The armed panel's short line for an ability that takes the first thing in its line (polish11,
  * critic10: "range 1–4" promised a beetle past the water). The stat line keeps its numbers.
  */
-const FIRST_IN_LINE: Readonly<Partial<Record<AbilityId, string>>> = {
-  gust: 'Hurls the first unit until it slams',
-  rime: 'Freezes the first unit in line',
-  draft: 'Pulls the first unit 2 tiles',
-};
+function firstInLine(a: AbilityId): string | null {
+  if (a === 'gust') return t('hud.firstInLine.gust');
+  if (a === 'rime') return t('hud.firstInLine.rime');
+  if (a === 'draft') return t('hud.firstInLine.draft');
+  return null;
+}
 
 /**
  * An ability's reach as the rules play it now, upgrades included (refine3 #8, critic2: Bolt
@@ -91,7 +93,7 @@ export function statChips(a: AbilityId, b: Ups | null): LineChip[] {
  * critic9: Draft read "Hits 1 · range 2–4 / Hits 1, pulls 2 tiles"). "Pulls 2 tiles".
  */
 export function aimedShort(a: AbilityId): string {
-  const first = FIRST_IN_LINE[a];
+  const first = firstInLine(a);
   if (first) return first;
   const s = ABILITY_SHORT[a];
   const rest = s.replace(/^hits (for )?\d+(,| and)\s*/i, '');

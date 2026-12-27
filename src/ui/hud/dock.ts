@@ -4,6 +4,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { t } from '../../content/copy';
 import type { BattleState, WrightId } from '../../rules/types';
 import { iconSvg, type WrightFace, wrightFace } from '../glyphs';
 import {
@@ -120,20 +121,20 @@ export function mountDock(hud: HudCore): void {
       let st: string;
       let state: string;
       if (!u) {
-        st = 'Down';
+        st = t('hud.dock.down');
         state = 'down';
       } else if (u.frozen) {
-        st = 'Frozen';
+        st = t('hud.dock.frozen');
         state = 'frozen';
       } else if (u.acted || (hud.playing() && !hud.canStill(u))) {
         // Nothing legal left (moved, and no ability has a target): done, as the headline says.
-        st = 'Done';
+        st = t('hud.dock.done');
         state = 'done';
       } else if (u.moved) {
-        st = 'Can act';
+        st = t('hud.dock.canAct');
         state = 'moved';
       } else {
-        st = 'Ready';
+        st = t('hud.dock.ready');
         state = 'ready';
       }
       text(c.state, st);

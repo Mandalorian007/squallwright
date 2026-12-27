@@ -3,6 +3,7 @@
  * readout), `fitRail`, and the tutorial highlight (D-023).
  */
 
+import { t } from '../../content/copy';
 import type { HudPart } from '../../game/view';
 import { battleAim, battleGoals, starsInReach } from '../../rules/goals';
 import { BOSS_TURN_WORDS } from '../words';
@@ -31,13 +32,17 @@ export function mountRender(hud: HudCore): void {
     const goals = battleGoals(b).map((g) => g.text.toLowerCase());
     // critic5 #13: the final reads "Turn 1 · Final", as a boss fight reads "Turn 1 · Boss".
     show(hud.turnBoss, b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final'));
-    text(hud.turnKind, b.kind === 'final' ? 'Final' : BOSS_TURN_WORDS);
+    text(hud.turnKind, b.kind === 'final' ? t('hud.turn.final') : BOSS_TURN_WORDS);
     attr(
       hud.turnText,
       'title',
       b.turnLimit === 0
-        ? 'No turn limit: take your time, the battle lasts until the boss falls.'
-        : `${aim}: hold out until turn ${b.turnLimit} ends. Stars for a win, ${goals.join(' and ')}.`,
+        ? t('hud.turn.noLimit')
+        : t('hud.turn.title', {
+            aim,
+            limit: b.turnLimit,
+            goals: goals.join(` ${t('hud.turn.and')} `),
+          }),
     );
     hud.renderAlmanac(b);
     hud.renderGlass(b);

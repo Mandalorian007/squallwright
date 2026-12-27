@@ -3,6 +3,7 @@
  * player can act or end, what Undo and Restart turn would take back and why not, who can still act.
  */
 
+import { t } from '../../content/copy';
 import type { BattleState, Unit, UnitId } from '../../rules/types';
 import { isWright, UNDO_WORDS, unitAt, WRIGHT_NAME } from '../words';
 import type { HudCore } from './core';
@@ -68,7 +69,7 @@ export function mountReads(hud: HudCore): void {
     if (undoTarget() !== null || canStepUndo()) return null;
     const b = hud.battle();
     if (!b) return null;
-    if (hud.busy) return 'Wait for the turn to play out.';
+    if (hud.busy) return t('hud.undo.wait');
     if (b.phase !== 'player') return UNDO_WORDS.none;
     let moved = false;
     let blocked: Unit | null = null;
@@ -78,10 +79,11 @@ export function mountReads(hud: HudCore): void {
       if (!u.acted && u.moveSeq > b.lastAbilitySeq) blocked = u;
     }
     if (blocked)
-      return `${isWright(blocked.def) ? WRIGHT_NAME[blocked.def] : 'Their'}'s old tile is taken. Undo can't put them back.`;
+      return t('hud.undo.blocked', {
+        who: isWright(blocked.def) ? WRIGHT_NAME[blocked.def] : t('hud.undo.their'),
+      });
     if (!moved) return `${UNDO_WORDS.none} ${UNDO_WORDS.tip}`;
-    const tail = canRewind() ? ' Restart turn runs the whole turn back.' : '';
-    return `Undo takes back a move.${tail}`;
+    return canRewind() ? t('hud.undo.moveOrRestart') : t('hud.undo.move');
   }
 
   /** Why Rewind turn is switched off (null: it is on). */
@@ -89,8 +91,8 @@ export function mountReads(hud: HudCore): void {
     if (canRewind()) return null;
     const b = hud.battle();
     if (!b) return null;
-    if (hud.busy) return 'Wait for the turn to play out.';
-    return 'Nothing to restart yet this turn.';
+    if (hud.busy) return t('hud.undo.wait');
+    return t('hud.undo.noRestart');
   }
 
   /**
@@ -126,9 +128,9 @@ export function mountReads(hud: HudCore): void {
         names.push(isWright(u.def) ? WRIGHT_NAME[u.def] : u.def);
       }
     }
-    if (names.length === 1) return `${names[0]} can still act`;
-    if (names.length === 2) return `${names[0]}, ${names[1]} to act`;
-    return names.length > 2 ? `All ${names.length} can still act` : '';
+    if (names.length === 1) return t('hud.idle.one', { who: names[0] ?? '' });
+    if (names.length === 2) return t('hud.idle.two', { a: names[0] ?? '', b: names[1] ?? '' });
+    return names.length > 2 ? t('hud.idle.all', { n: names.length }) : '';
   }
   /** hud13: the dock's End turn is narrow upright: "Osric can act", "2 can act". */
   function idleShort(): string {
@@ -137,9 +139,9 @@ export function mountReads(hud: HudCore): void {
     const left = b.units.filter((u) => u.side === 'wright' && canStill(u));
     if (left.length === 1) {
       const d = left[0]!.def;
-      return `${isWright(d) ? WRIGHT_NAME[d] : d} can act`;
+      return t('hud.idle.shortOne', { who: isWright(d) ? WRIGHT_NAME[d] : d });
     }
-    return left.length > 1 ? `${left.length} can act` : '';
+    return left.length > 1 ? t('hud.idle.shortMany', { n: left.length }) : '';
   }
 
   /**

@@ -339,8 +339,41 @@ export function reachWhy(
   tiles: readonly Coord[],
   range: AbilityRange,
 ): string {
+  return reachReason(state, unit, ability, tiles, range).text;
+}
+
+/**
+ * Which reason `reachWhy` gives, as a code (copykeys2): `refusalLine` picks its sentence by the
+ * code, so rewording a `model.why.*` line in text.json never changes which sentence shows.
+ */
+export type ReachCode =
+  | 'notInLine'
+  | 'outOfRange'
+  | 'tooClose'
+  | 'firstInLine'
+  | 'inTheWay'
+  | 'nothingToFreeze'
+  | 'nothingToHurl'
+  | 'refused'
+  | 'blocked';
+
+/** A reach refusal: its code and its words (`reachWhy`'s text). */
+export interface ReachReason {
+  code: ReachCode;
+  text: string;
+}
+
+/** `reachWhy` with its reason code. */
+export function reachReason(
+  state: GameState,
+  unit: UnitId,
+  ability: AbilityId,
+  tiles: readonly Coord[],
+  range: AbilityRange,
+): ReachReason {
+  const why = (code: ReachCode, text: string): ReachReason => ({ code, text });
   const u = unitById(state, unit);
-  if (!u || tiles.length === 0) return 'blocked';
+  if (!u || tiles.length === 0) return why('blocked', 'blocked');
   // The in-line tile nearest the reach: in range beats too far beats too close.
   const off = (d: number) =>
     d > range.max ? d - range.max : d < range.min ? range.min - d + 0.5 : 0;
@@ -354,29 +387,35 @@ export function reachWhy(
       to = t;
     }
   }
-  if (best === Number.POSITIVE_INFINITY || !to) return t('model.why.notInLine');
-  if (best > range.max) return t('model.why.outOfRange', { max: range.max });
+  if (best === Number.POSITIVE_INFINITY || !to) return why('notInLine', t('model.why.notInLine'));
+  if (best > range.max) return why('outOfRange', t('model.why.outOfRange', { max: range.max }));
   if (best < range.min) {
     const span =
       range.min === range.max
         ? `${range.min}`
         : t('model.range', { min: range.min, max: range.max });
-    return t('model.why.tooClose', { range: span });
+    return why('tooClose', t('model.why.tooClose', { range: span }));
   }
   // kit17: Rime, the hurl and Draft all take the first unit of any side (rime17: a hero in the
   // way is frozen, or, if it can't be, blocks the line). Water and terrain let them through.
   if (ability === 'rime' || ability === 'draft' || ability === 'gust') {
     const block = blockerOf(state, u, to, false);
     if (block) {
-      if (ability === 'rime') return t('model.why.firstInLine', { who: block });
-      return t(ability === 'gust' ? 'model.why.inTheWayGust' : 'model.why.inTheWayPull', {
-        who: block,
-      });
+      if (ability === 'rime') return why('firstInLine', t('model.why.firstInLine', { who: block }));
+      return why(
+        'inTheWay',
+        t(ability === 'gust' ? 'model.why.inTheWayGust' : 'model.why.inTheWayPull', { who: block }),
+      );
     }
   }
-  if (ability === 'rime') return rimeRefusal(state, u, to) ?? t('model.why.nothingToFreeze');
-  if (ability === 'gust') return t('model.why.nothingToHurl');
-  return 'blocked';
+  if (ability === 'rime') {
+    const refused = rimeRefusal(state, u, to);
+    return refused !== null
+      ? why('refused', refused)
+      : why('nothingToFreeze', t('model.why.nothingToFreeze'));
+  }
+  if (ability === 'gust') return why('nothingToHurl', t('model.why.nothingToHurl'));
+  return why('blocked', 'blocked');
 }
 
 /**

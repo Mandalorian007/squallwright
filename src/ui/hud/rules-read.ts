@@ -5,6 +5,7 @@
  */
 
 import { loadContent } from '../../content';
+import { t } from '../../content/copy';
 import { createRules } from '../../rules';
 import { battleStars } from '../../rules/goals';
 import type {
@@ -87,13 +88,13 @@ export function noActAfter(p: Preview, unit: string | null): string | null {
     const acts = forecastRules
       .legalActions(p.state)
       .some((a) => a.type === 'ability' && a.unit === unit);
-    if (!acts) return `${name} can’t act from there`;
+    if (!acts) return t('hud.forecast.cantAct', { who: name });
     // guide17 (casual 090: a move left Hesper nothing to hit, silently): Wren can always zap
     // empty grass, so "can act" alone never warned. With Drowned on the board, the line also
     // shows when nothing the hero can do from the new tile hits one (or saves a house).
     const foes = p.state.battle?.units.some((u) => u.side === 'drowned' && u.hp > 0);
     if (foes && !helpsFromHere(forecastRules, p.state, unit)) {
-      return `${name} can’t hit a Drowned from there`;
+      return t('hud.forecast.cantHit', { who: name });
     }
     return null;
   } catch {

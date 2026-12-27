@@ -4,6 +4,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { t } from '../../content/copy';
 import { FIRST_HERO } from '../../content/registry';
 import type { BattleState } from '../../rules/types';
 import { iconSvg } from '../glyphs';
@@ -15,14 +16,14 @@ export function mountControls(hud: HudCore): void {
   hud.renderControls = renderControls;
 
   // ---- Undo and rewind ----
-  const undoSub = h('span', { class: 'sw-ctl__sub' }, 'Move');
+  const undoSub = h('span', { class: 'sw-ctl__sub' }, t('hud.controls.move'));
   const rewindSub = h('span', { class: 'sw-ctl__sub' });
   const undoBtn = h(
     'button',
     {
       class: 'sw-hb',
       type: 'button',
-      'aria-label': 'Undo move',
+      'aria-label': t('hud.controls.undo'),
       on: {
         click: () => {
           // D-032: the scene takes back the last action (assist.undoStep); the unit is a
@@ -56,7 +57,12 @@ export function mountControls(hud: HudCore): void {
     h(
       'span',
       { class: 'sw-ctl__lines' },
-      h('span', {}, 'Restart', h('span', { class: 'sw-ctl__long' }, ' turn')),
+      h(
+        'span',
+        {},
+        t('hud.controls.restart'),
+        h('span', { class: 'sw-ctl__long' }, ` ${t('hud.controls.restartLong')}`),
+      ),
       rewindSub,
     ),
   );
@@ -68,7 +74,7 @@ export function mountControls(hud: HudCore): void {
       class: 'sw-hb sw-ctl__hint',
       type: 'button',
       'data-action': 'hint',
-      'aria-label': 'Hint: show a good next move',
+      'aria-label': t('hud.controls.hint'),
       on: {
         click: () => {
           if (hud.playing()) hud.emitExtra({ kind: 'hint' });
@@ -76,7 +82,7 @@ export function mountControls(hud: HudCore): void {
       },
     },
     iconSvg('hint'),
-    h('span', { class: 'sw-ctl__lines' }, 'Hint'),
+    h('span', { class: 'sw-ctl__lines' }, t('hud.controls.hintWord')),
   );
   hud.controls = h('div', { class: 'sw-hud sw-ctl' }, undoBtn, hud.rewindBtn, hintBtn);
   // A switched-off button swallows its tap, so the row hears it instead (the buttons let it
@@ -111,7 +117,14 @@ export function mountControls(hud: HudCore): void {
     // D-032: unlimited, no "1 left" counter (the sub stays for layout, empty).
     text(rewindSub, '');
     const ut = hud.undoTarget();
-    text(undoSub, step ? 'Last step' : ut && isWright(ut) ? WRIGHT_NAME[ut] : 'Move');
+    text(
+      undoSub,
+      step
+        ? t('hud.controls.lastStep')
+        : ut && isWright(ut)
+          ? WRIGHT_NAME[ut]
+          : t('hud.controls.move'),
+    );
     disable(hintBtn, !hud.playing());
   }
 }
