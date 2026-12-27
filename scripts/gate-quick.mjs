@@ -92,6 +92,7 @@ const lint = [
     : 'echo "no changed files for Biome"',
   'pnpm check:boundaries',
   'pnpm check:public',
+  'pnpm check:copy',
 ].join(' && ');
 const specs = [...SMOKE, ...extra.filter((a) => !SMOKE.includes(a))];
 console.log(

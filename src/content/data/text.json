@@ -357,6 +357,1010 @@
     "done": "Done",
     "stars": "Stars"
   },
+  "kit": {
+    "bolt": {
+      "verb": "Zap",
+      "line": "Zaps a tile {range} away in a line for {damage}. Chains through water. Other heroes in it take {shock}."
+    },
+    "gust": {
+      "verb": "Throw",
+      "line": "Throws the first unit within {max} tiles until it slams into something. Drowned take {damage}, heroes {nudge}.",
+      "crosswind": " Pushes his neighbours out."
+    },
+    "rime": {
+      "verb": "Freeze",
+      "line": "Freezes the first unit {range} away. A Drowned takes {damage} and skips its attack. A hero can't be hurt."
+    },
+    "draft": {
+      "verb": "Pull",
+      "line": "Pulls the first unit {range} away 2 tiles toward him. A Drowned takes {damage}."
+    },
+    "where": {
+      "targets": {
+        "one": "{tap} the marked Drowned to aim",
+        "other": "# Drowned marked \u2014 {tapLower} one to aim"
+      },
+      "noFoeMove": "No Drowned in line from here \u2014 move first",
+      "noFoe": "No Drowned in line from here",
+      "emptyMove": "Nothing in line from here \u2014 move, then use it",
+      "empty": "Nothing in line from here",
+      "aimFoes": "{tap} a marked Drowned to aim",
+      "aimTiles": "{tap} a lit tile to aim",
+      "waiting": "{tap} Confirm, or Undo to go back"
+    },
+    "aria": "Ability card. {name}'s {ability}, {verb}: {line} {where}"
+  },
+  "words": {
+    "needs": {
+      "bolt": "Needs a target in a line within {bolt.maxRange}",
+      "gust": "Needs a unit within {gust.maxRange} in a line",
+      "rime": "Needs a unit within {rime.maxRange} in a line",
+      "none": "No target from here"
+    },
+    "coldNote": "Ice can’t hold it.",
+    "refusal": {
+      "tiles": "{max, plural, one {{reach} tile} other {{reach} tiles}}",
+      "straight": "{ability} only goes straight.",
+      "tooFar": "Too far: {ability} reaches {tiles}.",
+      "tooClose": "Too close: {ability} reaches {tiles}.",
+      "noFreeze": "Nothing to freeze there: {ability} needs a unit.",
+      "noHurl": "Nothing to hurl there: {ability} needs a unit.",
+      "blocked": "{ability} can't reach {what}.",
+      "refused": "{ability} can't freeze {what}: {why}.",
+      "cantReach": "{ability} can't reach {what}: {why}.",
+      "there": "there",
+      "that": "that"
+    },
+    "band": {
+      "noMarks": "No marks",
+      "markedTiles": "{n, plural, one {# marked tile} other {# marked tiles}}",
+      "nothingToHide": "Nothing to hide",
+      "spawnMarks": "{n, plural, one {# spawn mark} other {# spawn marks}}",
+      "nextWide": "Next card is wide",
+      "noTiles": "No tiles",
+      "onTiles": "On tiles with {sign}",
+      "wide": "{label} (wide)"
+    },
+    "sign": {
+      "rain": "puddles",
+      "gust": "arrows",
+      "frost": "snowflakes",
+      "other": "marks"
+    },
+    "dir": {
+      "N": "up-right",
+      "E": "down-right",
+      "S": "down-left",
+      "W": "up-left"
+    },
+    "spawnLabel": "Drowned|rise here,|then move",
+    "move": {
+      "falls": "{name} falls",
+      "bumps": "{name} bumps, takes 1",
+      "stays": "{name} stays",
+      "slides": "{name} slides {steps}",
+      "slidesIce": "{name} slides {steps} on ice",
+      "slideBumps": "{slide}, bumps, takes 1",
+      "line": "{moves}.",
+      "more": "{moves}, {n} more."
+    },
+    "effect": {
+      "misses": "It misses the board this turn.",
+      "rain": "Rain soaks the puddle tiles. Wet ground carries lightning.",
+      "gust": "Everything on the arrows slides 1 tile{dir}. Heavy ones hold.",
+      "gustIce": "Everything on the arrows slides 1 tile{dir}, further on ice. Heavy ones hold.",
+      "gustNow": "{base} This turn: {now}",
+      "frost": "Water on the snowflake tiles freezes, and so does anyone standing in it.",
+      "squallNone": "No lightning this turn.",
+      "squall": "Lightning hits {n, plural, one {# marked tile} other {# marked tiles}} for 2 and runs through water.",
+      "fog": "Fog rolls in.",
+      "calm": "A quiet turn. The next weather hits twice as wide."
+    },
+    "short": {
+      "misses": "Misses the board.",
+      "rain": "Tiles get wet. Wet carries lightning.",
+      "gust": "Wind pushes units 1{dir}.",
+      "gustIce": "Wind slides units{dir}, further on ice.",
+      "frost": "Water freezes, and anyone in it.",
+      "squallNone": "No lightning.",
+      "squall": "Lightning on the marks for 2.",
+      "fog": "Fog rolls in.",
+      "calm": "A quiet turn."
+    },
+    "weatherWhen": "Hits after your turn, before the Drowned attack.",
+    "nextCard": {
+      "wide": "Next weather hits twice as wide.",
+      "new": "New weather next turn."
+    },
+    "banner": {
+      "telegraph": {
+        "title": "Heads up",
+        "note": "The Drowned pick their targets"
+      },
+      "almanac": {
+        "title": "Weather",
+        "note": "The storm picks its tiles"
+      },
+      "player": {
+        "title": "Your turn",
+        "note": "Each hero can move and act"
+      },
+      "weather": {
+        "title": "Weather",
+        "note": "The storm hits"
+      },
+      "drowned": {
+        "title": "The Drowned move",
+        "note": "They strike what they marked"
+      },
+      "surface": {
+        "title": "More Drowned",
+        "note": "They rise on the marks, then move"
+      },
+      "deploy": {
+        "title": "Get ready",
+        "note": "Your heroes take their places"
+      },
+      "firstRise": {
+        "title": "The Drowned rise",
+        "note": "On the marks, then they move"
+      }
+    },
+    "turn": {
+      "limited": "Turn {turn} of {limit}",
+      "boss": "Turn {turn} · {boss}",
+      "plain": "Turn {turn}"
+    },
+    "tile": {
+      "wet": {
+        "name": "Wet ground",
+        "text": "Carries lightning. Dries in {n, plural, one {# turn} other {# turns}}."
+      },
+      "moss": {
+        "name": "Moss",
+        "text": "Solid ground. Doesn’t carry lightning."
+      },
+      "water": {
+        "name": "River",
+        "text": "Carries lightning. Zap it to hit everyone standing in it."
+      },
+      "ice": {
+        "name": "Ice",
+        "text": "Slippery: anything pushed onto it slides. Doesn’t carry lightning."
+      },
+      "chasm": {
+        "name": "Chasm",
+        "text": "Push a Drowned in and it’s gone for good. Bosses are too big to fall."
+      },
+      "rock": {
+        "name": "Rock",
+        "text": "Blocks the way. Anything pushed into it takes 1."
+      },
+      "mountain": {
+        "name": "Crag",
+        "text": "Blocks the way. Anything pushed into it takes 1."
+      },
+      "houseHit": {
+        "name": "House",
+        "text": "Hit {n, plural, one {once} other {# times}} this battle. Each hit costs the town 1."
+      },
+      "house": {
+        "name": "House",
+        "text": "People live here. Each hit costs the town 1."
+      }
+    },
+    "target": {
+      "offBoard": "nothing (off the board)",
+      "unit": "a {name}",
+      "house": "a house",
+      "nothing": "nothing"
+    },
+    "intent": {
+      "frozen": "Frozen: it skips its attack.",
+      "none": "No attack this turn.",
+      "melee": "Hits the tile it points at for {damage}: {what}.",
+      "lob": "Spits at a tile for {damage}: {what}. Pushing it won’t move its aim.",
+      "floodHouses": "Floods a 2×2 patch: {n, plural, one {# house} other {# houses}} hit.",
+      "flood": "Floods a 2×2 patch into water.",
+      "pull": "Swallows everything right next to it.",
+      "dig": "Digs the {n, plural, one {# tile} other {# tiles}} it points at into water",
+      "digEach": ", {damage} to each",
+      "digHit": "{lead}{each}: {hit}.",
+      "digNone": "{lead}. Nothing in its way.",
+      "line": "Hits the {n, plural, one {# tile} other {# tiles}} it points at for {damage}.",
+      "strikes": "Lightning on {n, plural, one {# tile} other {# tiles}} for {damage}. It runs through water."
+    },
+    "who": {
+      "it": "it",
+      "the": "the {name}",
+      "choir": "the Choir"
+    },
+    "hit": {
+      "houses": "{n, plural, one {# house} other {# houses}} hit",
+      "dies": "{name} dies",
+      "takes": "{name} takes {n}"
+    },
+    "chain": {
+      "lead": "Chain {dir}",
+      "house": "{lead}: catches a house. 1 house hit.",
+      "nothing": "{lead}: catches nothing.",
+      "holds": "{lead}: catches {name}, who holds fast.",
+      "drags": "{lead}: drags {name} {n, plural, one {# tile} other {# tiles}}",
+      "intoAnchor": "into the Anchor",
+      "intoUnit": "into {name}",
+      "intoTile": "into the {tile}",
+      "dragsInto": "{what} {into}",
+      "pulls": "{lead}: pulls {name} {into}",
+      "falls": ". {name} falls",
+      "jams": ". {name} jams",
+      "hit": ". {hit}",
+      "end": "{what}{tail}{hit}."
+    },
+    "frost": {
+      "none": "Frost on a 2×2 patch. No open water there to freeze.",
+      "lead": "Frost on a 2×2 patch: {n, plural, one {# water tile turns} other {# water tiles turn}} to ice",
+      "leadEnd": "{lead}.",
+      "froze": "{lead}. {names} {n, plural, one {freezes} other {freeze}}",
+      "stays": "{n, plural, one {stays} other {stay}} frozen through your next turn",
+      "allHeld": "{froze}, and {stays}.",
+      "someHeld": "{froze}. {held} {stays}.",
+      "frozeEnd": "{froze}."
+    },
+    "list": {
+      "and": "{list} and {last}",
+      "joiner": " and "
+    },
+    "armor": "Armor {n}: every hit does {n} less, until it is frozen.",
+    "health": "{hp} / {max} health",
+    "bossEnd": {
+      "dredger": {
+        "verb": "is down!",
+        "note": "The weirs hold. The tide turns."
+      },
+      "anchor": {
+        "verb": "is down!",
+        "note": "Its chain goes slack. The tide turns."
+      },
+      "choir": {
+        "verb": "falls silent!",
+        "note": "The song stops. The tide turns."
+      }
+    },
+    "bossFall": {
+      "dredger": {
+        "title": "The Dredger sinks!",
+        "story": "Its old wheel splinters. The Reedwater runs clear.",
+        "line": "Hang on. That wheel..."
+      },
+      "anchor": {
+        "title": "The Anchor lets go!",
+        "story": "Its chain goes slack. The cliffs can breathe.",
+        "line": "Hm. I know that anchor."
+      },
+      "choir": {
+        "title": "The Choir falls silent!",
+        "story": "The song stops mid-note. The fens go still.",
+        "line": "Wait. I know that song."
+      },
+      "engine": {
+        "title": "You broke the Engine!",
+        "story": "It stops turning. The bay goes still.",
+        "line": "About time, you rusty old thing."
+      }
+    },
+    "result": {
+      "bossDown": "{name} {verb}",
+      "downVerb": "is down!",
+      "tideTurns": "The tide turns.",
+      "boss": {
+        "title": "The boss is down!",
+        "note": "The tide turns."
+      },
+      "engine": {
+        "title": "You broke the Engine!",
+        "note": "The storm is over."
+      },
+      "shore": {
+        "title": "Shore cleared!",
+        "note": "Every Drowned is beaten. Nice work."
+      },
+      "held": {
+        "title": "You held on!",
+        "note": "The tide goes out. For now."
+      },
+      "near": "So close!",
+      "lost": "The Drowned held the shore. Try again?",
+      "wrightsDown": "All three heroes are down. Try again?",
+      "town": "The town took too many hits. Try again?"
+    },
+    "loss": {
+      "wrightsDown": "Your last hero went down on turn {turn}. Tip: red marks show who gets hit.",
+      "noHits": "The town fell on turn {turn}. Tip: End turn warns you first.",
+      "hits": "{n, plural, one {# house hit on turn {turn} was} other {# house hits on turn {turn} were}} too much for the town. Tip: End turn warns you first."
+    },
+    "stars": {
+      "three": "Three stars! Every goal met.",
+      "two": "Two stars",
+      "one": "One star",
+      "next": "{stars}. Next time: {missed}.",
+      "plain": "{stars}.",
+      "oldThree": "Three stars! Not a house touched.",
+      "tip": "Tip: before End turn, sink or push any Drowned aiming red at a house.",
+      "oldTwo": "Two stars! Only one house hit. {tip}",
+      "oldOne": "One star. {hit}. {tip}",
+      "housesN": "{n} houses were hit",
+      "houses": "Houses were hit"
+    },
+    "hint": {
+      "label": "Hint",
+      "tip": "Shows a good next move."
+    },
+    "undo": {
+      "label": "Undo",
+      "tip": "Takes back your last move or ability.",
+      "none": "Nothing to undo yet.",
+      "restart": "Restart turn",
+      "restartTip": "Put everything back to the start of this turn."
+    },
+    "bossTurn": "Boss",
+    "town": "Town",
+    "townLine": "{town} {n} of {max}",
+    "heroes": {
+      "unhurt": "{name} unhurt",
+      "allUnhurt": "All heroes unhurt",
+      "down": "{name} down",
+      "hurt": "{name} hurt ({hp}/{max})"
+    },
+    "stats": {
+      "townHits": "Town hits",
+      "townLeft": "Town left",
+      "beaten": "Drowned beaten",
+      "heroesDown": "Heroes down",
+      "of": "{n} / {max}"
+    },
+    "good": {
+      "mended": "{town} +{n}, now {after} / {max}.",
+      "mendedClean": "No house hit! {town} +{n}, now {after} / {max}.",
+      "clean": "No house hit!"
+    },
+    "foot": {
+      "runLost": "The run ends here. Thanks for playing!",
+      "runWon": "The coast holds. You won the run!",
+      "saved": "Progress saved. A good place for a break.",
+      "practice": "This one is practice. Try it as often as you like.",
+      "retry": "Start this battle over with the town as it was. No limit."
+    },
+    "go": {
+      "seeRun": "See the run",
+      "continue": "Continue"
+    },
+    "retry": "Try again",
+    "giveUp": "Give up the run",
+    "dive": {
+      "title": "{name} dives",
+      "note": "Sink the Drowned it calls to bring it up."
+    },
+    "rise": {
+      "title": "{name} rises",
+      "note": "It marks its next blow, then strikes."
+    },
+    "phase": {
+      "strikes": "Lightning on {n, plural, one {# tile} other {# tiles}} a turn now, {damage} each",
+      "newShape": "It fights on in a new shape",
+      "breaks": "breaks {name}",
+      "breaksIt": "breaks it",
+      "wakes": "wakes {name}",
+      "title": "{name} wakes",
+      "note": "{prev} is broken · {note}"
+    },
+    "deployHelp": "Your heroes are in place. Tap one to start."
+  },
+  "flow": {
+    "label": {
+      "end": "the end of the run",
+      "upgrade": "{region}, picking an upgrade",
+      "battle": "{region}, {battle}"
+    },
+    "regionsHeld": "{done} of {total} regions held",
+    "upgradeShort": {
+      "arc": "Bolt's chain can skip one dry tile.",
+      "grounded": "Bolt reaches 6 tiles, not {bolt.maxRange}.",
+      "headwind": "Gust's slam hits 4, not {gust.damage}.",
+      "crosswind": "Gust also shoves units beside Osric.",
+      "splinter": "Every shatter splashes 1 nearby.",
+      "glacier": "Rime also freezes the next unit behind."
+    },
+    "strip": {
+      "boss": "{label} · boss",
+      "home": "The Lowmere",
+      "won": "Run won",
+      "starsLabel": "{got} stars of {of}",
+      "saved": {
+        "one": "1 upgrade saved",
+        "other": "# upgrades saved"
+      },
+      "savedTip": "You pick it after the next boss."
+    },
+    "region": {
+      "eyebrow": "Region",
+      "lastEyebrow": "The last region",
+      "battles": {
+        "one": "# battle",
+        "other": "# battles"
+      },
+      "boss": "boss: {boss}",
+      "final": "final: {boss}",
+      "weather": "Weather here",
+      "held": "{name}: held",
+      "after": "{name}: after the others",
+      "closed": "{name}: not open",
+      "setOut": "Set out",
+      "hintSaved": {
+        "one": "Pick a region, then Set out. Your saved upgrade waits for the next boss.",
+        "other": "Pick a region, then Set out. Your saved upgrades wait for the next boss."
+      },
+      "hintAny": "Pick a region, then Set out. Any order; the Bay comes last.",
+      "hintLast": "The last region. Break the Engine."
+    },
+    "reward": {
+      "safeAre": "{region} are safe",
+      "safeIs": "{region} is safe",
+      "heldOn": "You held on",
+      "clean": "Not a house lost",
+      "allSaved": "All {n} houses saved!",
+      "someSaved": "{saved} of {n} houses saved",
+      "kills": "Drowned beaten",
+      "housesHit": {
+        "one": "house hit",
+        "other": "houses hit"
+      },
+      "pickOrMend": "pick: an upgrade or town repair",
+      "pick": "upgrade to pick"
+    },
+    "upgrade": {
+      "toPick": "{title} · {n} to pick",
+      "oneMore": "{title} · 1 more to pick",
+      "noteMany": "Pick one now, then {n, plural, one {one more} other {# more}}. Each lasts for the rest of the run.",
+      "noteLast": "Your last pick here. It lasts for the rest of the run.",
+      "owned": "Owned",
+      "notNow": "Not now",
+      "mendLine": "{town} +{gain}: {from} to {to} of {max}.",
+      "repair": "Repair",
+      "take": "Take {name}",
+      "save": "Save it for later",
+      "hintMend": "The town is repaired now.",
+      "yourHero": "Your hero",
+      "it": "it",
+      "hintKeeps": "{who} keeps {name} for the rest of the run.",
+      "hintTap": "Tap a card to pick it.",
+      "hintSave": "Tap a card to pick it, or save {n, plural, =0 {your pick} one {your pick} other {your picks}} for after the next boss (new cards then).",
+      "hintBayMany": "Tap a card to pick it. Only the Bay is left, so use your picks now.",
+      "hintBayOne": "Tap a card to pick it. Only the Bay is left, so pick one now."
+    },
+    "end": {
+      "wonEyebrow": "The run is won",
+      "where": "{region}, {battle}",
+      "over": "Run over",
+      "quit": "Back to title",
+      "readLast": "Read the last page",
+      "newRun": "New run"
+    },
+    "weather": {
+      "every": "{name} every turn.",
+      "turnByTurn": "{top}, turn by turn.",
+      "mostOften": "{top} most often, sometimes {rest}.",
+      "and": "and",
+      "or": "or"
+    }
+  },
+  "runView": {
+    "mode": "Daily Squall · {date}",
+    "battleLabel": "battle {n} of {of}",
+    "why": {
+      "boss": "Boss beaten",
+      "shoreCleared": "Shore cleared",
+      "survived": "Lasted every turn",
+      "engineBroken": "Engine broken",
+      "battle": "Battle won"
+    },
+    "next": {
+      "region": "Choose the next region",
+      "boss": "Next: the boss, battle {n} of {of}",
+      "battle": "Next: battle {n} of {of}",
+      "upgrade": "Next: pick an upgrade"
+    },
+    "go": {
+      "region": "Continue: pick a region",
+      "boss": "Continue: the boss",
+      "battle": "Continue: battle {n}",
+      "upgrade": "Continue: pick an upgrade"
+    },
+    "totals": {
+      "battlesWon": "Battles won",
+      "kills": "Drowned beaten",
+      "housesHit": "Houses hit",
+      "glass": "Town left",
+      "wrightDamage": "Hero damage",
+      "wrightsDown": "Heroes down"
+    },
+    "page": {
+      "title": "Records from {region}",
+      "body": "A water-stained page from the guild’s records. Most of the ink has run.",
+      "hand": "Guild records"
+    }
+  },
+  "title": {
+    "tagline": "Aim the storm at the Drowned. Keep every house dry.",
+    "start": "Start",
+    "newRun": "New run",
+    "ask": {
+      "label": "Start over?",
+      "line": "Start over? Your current run ends.",
+      "keep": "Keep my run",
+      "go": "Start over"
+    },
+    "settings": "Settings",
+    "replay": "Replay the tutorial",
+    "replayed": "The tutorial will play again.",
+    "update": "Update ready · Restart"
+  },
+  "settings": {
+    "title": "Settings",
+    "sound": "Sound",
+    "music": "Music",
+    "effects": "Effects",
+    "motion": "Reduce motion",
+    "motionNote": "Auto follows your device.",
+    "text": "Text size",
+    "haptics": "Vibration",
+    "about": "About and credits",
+    "reset": "Reset progress",
+    "done": "Done",
+    "resetTitle": "Reset progress?",
+    "resetBody": "Your run, battle stars, Daily Squall record and tutorial start over. Your settings stay. This cannot be undone.",
+    "resetKeep": "Keep progress",
+    "resetGo": "Reset",
+    "aboutTitle": "About",
+    "version": "Version",
+    "credits": "Credits",
+    "creditLines": [
+      "Squallwright: a weather tactics game.",
+      "Made with the Thunderclap engine.",
+      "Designed and built with AI assistance.",
+      "All art, music and sound are made in code."
+    ],
+    "privacy": "Privacy",
+    "privacyLine": "Privacy details coming soon.",
+    "licences": "Open-source licences"
+  },
+  "story": {
+    "share": {
+      "text": "Squallwright · The End\nI broke the storm and saved the coast.{tally}",
+      "tally": " ★ {n, plural, one {# star} other {# stars}} in {b, plural, one {# battle} other {# battles}}.",
+      "title": "Squallwright",
+      "copy": "Copy result"
+    },
+    "tap": {
+      "continue": "Tap to continue",
+      "play": "Tap to play"
+    },
+    "skip": "Skip"
+  },
+  "menus": {
+    "howto": {
+      "gotIt": "Got it"
+    },
+    "idle": {
+      "act": "Tap a hero to move or act. End turn when you’re done.",
+      "end": "Your heroes have all acted. Tap End turn."
+    }
+  },
+  "model": {
+    "why": {
+      "notInLine": "not in a line",
+      "outOfRange": "out of range ({max})",
+      "tooClose": "too close ({range})",
+      "firstInLine": "{who} is first in line",
+      "inTheWayGust": "{who} in the way takes the gust first",
+      "inTheWayPull": "{who} in the way takes the pull first",
+      "nothingToFreeze": "nothing to freeze there",
+      "nothingToHurl": "nothing to hurl there",
+      "frozen": "{who} is already frozen",
+      "underWater": "{who} is under water",
+      "boss": "ice can't hold a boss"
+    },
+    "the": "the {name}",
+    "range": "{min} to {max}",
+    "reach": {
+      "line": "in a straight line",
+      "next": "next tile only",
+      "span": "{min}-{max}",
+      "tiles": "{range} tiles straight"
+    },
+    "aim": "{who}'s {name}: {reach}. {tap} {target}.",
+    "aimFoes": "a marked Drowned",
+    "aimTile": "a lit tile",
+    "tap": "Tap",
+    "click": "Click",
+    "ready": "Ready",
+    "hurt": "{who} takes {n} if you tap {button}.",
+    "calm": {
+      "bossHit": "The boss waits this turn. Hit it, or get ready.",
+      "bossWait": "The boss waits this turn. Get ready.",
+      "allSet": "All set. {tap} Ready.",
+      "rise": "They rise next turn. Get ready.",
+      "isSet": "{who} is set. {tap} {names} next."
+    },
+    "moveTo": "{tap} a lit tile to move {who}.",
+    "noneCanAct": "No hero can act. Tap End turn.",
+    "hidden": "A hidden Drowned is coming. Tap End turn.",
+    "noneCanHit": "No hero can hit a Drowned now. Tap End turn.",
+    "stillFree": "{tap} {names}: still free to act.",
+    "bothCan": "{tap} {names}: both can still act.",
+    "pickHero": "{tap} a hero to pick them.",
+    "confirmTo": "Tap Confirm, or the tile again, to {verb}.",
+    "glowing": "{tap} the glowing tile to move there.",
+    "noTarget": "{who} has no target there.",
+    "undoOr": "{lead} Undo, or {tap} {who}.",
+    "undoPick": "{lead} Undo, or pick another hero.",
+    "undoBack": "{lead} Undo to move back.",
+    "pickTarget": "{who}: {tap} a lit target.",
+    "targetConfirm": "{tap} a lit target, then Confirm.",
+    "next": "{tap} {names} next.",
+    "or": "{list} or {last}",
+    "rewind": "Tap Restart turn again to run the turn back."
+  },
+  "hint": {
+    "doom": {
+      "fall": "{who} will fall!",
+      "down": "{who} will go down!",
+      "many": "{list} and {last} will go down!"
+    },
+    "undo": "Tap Undo.",
+    "and": "{list} and {last}",
+    "the": "the {name}",
+    "water": "the water",
+    "litTile": "the lit tile",
+    "by": "{place} by {foe}",
+    "verb": {
+      "bolt": "zap",
+      "gust": "hurl",
+      "rime": "freeze",
+      "draft": "pull",
+      "fallback": "use"
+    },
+    "ability": {
+      "bolt": "Bolt",
+      "gust": "Gust",
+      "rime": "Rime",
+      "draft": "Draft"
+    },
+    "rule": {
+      "dredger": "The water zaps and jams the Dredger.",
+      "choir": "{n, plural, =0 {The pool carries it to a singer.} one {The pool carries it to a singer.} other {The pool zaps # singers.}}",
+      "maelstrom": "{n, plural, =0 {The Maelstrom eats it.} one {The Maelstrom eats it.} other {The Maelstrom eats # of them.}}",
+      "anchor": "The Anchor's chain grabs a Drowned instead."
+    },
+    "saves": "{n, plural, one {Saves a house.} other {Saves # houses.}}",
+    "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
+    "win": "Wins the battle!",
+    "hits": "Hits for {n}.",
+    "shields": "Shields {who} from {n}.",
+    "cost": {
+      "now": "{who} takes {n}",
+      "next": "{who} takes {n} next turn",
+      "nextFrom": "{who} takes {n} from {foe} next turn"
+    },
+    "calm": "All set. Tap Ready.",
+    "helpless": "{n, plural, one {Nothing stops that hit.} other {Nothing stops those hits.}}",
+    "safe": "Every house is safe.",
+    "idle": "{head} {names} {n, plural, one {is} other {are}} idle: tap End turn.",
+    "endTurn": "{head} Tap End turn.",
+    "try": "Try {who}. Tap Hint again to see where.",
+    "approach": "Move {who} to the arrow to close in.",
+    "move": "Move {who} to the arrow.",
+    "moveThen": "Move {who} to the arrow, then {ability}.",
+    "step": "{who}: {ability} {target}."
+  },
+  "heroPanel": {
+    "pick": "Pick a hero",
+    "chip": {
+      "frozen": "Frozen",
+      "done": "Done",
+      "aiming": "Aiming",
+      "moving": "Moving",
+      "moved": "Moved"
+    },
+    "frozen": "{name} is iced in and sits this turn out.",
+    "done": "{name} is done for this turn.",
+    "careful": "Careful: {danger}",
+    "nothing": "Will do nothing there. Try another lit tile.",
+    "willDo": "Will do: {words}.",
+    "step": "{name} will step here. Confirm, or tap again.",
+    "aim": "Tap a lit tile to see what it will do.",
+    "canMoveThen": "Can move, then {verb}.",
+    "canMove": "Can move.",
+    "movedThen": "Moved. Can still {verb}.",
+    "moved": "Moved.",
+    "pickOne": "Pick {name} ({verb})",
+    "pickAll": "Pick a hero: {list}",
+    "pickItem": "{name}, {verb}",
+    "health": "{hp} of {max} health"
+  },
+  "cues": {
+    "throwPractice": "Calm turn: practice. Tap Osric, then throw the beetle.",
+    "boardNote": "Outlined: white ice stops chains, brown rock stops throws.",
+    "lancePractice": "Calm turn: practice. Tap Hesper, then freeze a beetle.",
+    "throwAimPractice": "Osric's Gust: tap the beetle, then Confirm.",
+    "lanceAimPractice": "Hesper's Rime: tap a marked beetle, then Confirm.",
+    "yourHero": "your hero",
+    "anAbility": "an ability"
+  },
+  "readout": {
+    "forecastLead": "If you end turn now:",
+    "afterLead": "After this {what}, if you end turn:",
+    "afterLost": "careful: this could end the battle",
+    "lost": "the battle is lost",
+    "won": "the battle is won",
+    "shoreWon": "clears the shore: battle won",
+    "bossWon": "breaks {boss}: battle won",
+    "anyBossWon": "breaks the boss: battle won",
+    "housesSafe": "houses safe",
+    "housesSafeCap": "Houses safe",
+    "houseHits": {
+      "one": "1 house hit",
+      "other": "# house hits"
+    },
+    "hurt": "{n} Drowned hurt",
+    "townMended": "town +{n}, now {after}/{max}",
+    "costsNow": "costs the town {n} now",
+    "then": "then {hits}",
+    "thenSafe": "then houses safe",
+    "noLongerLost": "no longer lost, {rest}",
+    "still": "still {hits}",
+    "delta": "house hits {b} \u2192 {a}"
+  },
+  "outcome": {
+    "hitsHouse": "hits a house",
+    "hitsHouses": "hits {n} houses",
+    "goesDown": "{who} goes down",
+    "shattersKills": "shatters and kills {who}",
+    "kills": "kills {who}",
+    "hitsFor": "hits {who} for {n}",
+    "shattersFor": "shatters {who} for {n}",
+    "shields": "shields {who}",
+    "freezes": "freezes {who}",
+    "wontMove": "{who} won't move",
+    "bumps": "{who} bumps, takes {n}",
+    "bumpsShatters": "{who} bumps and shatters, takes {n}",
+    "atEdge": "{who} is at the edge",
+    "nothingMoves": "nothing moves",
+    "iced": "water turns to ice",
+    "touchesNone": "touches no one",
+    "battleWon": "battle won",
+    "noEffect": "No effect",
+    "heroFalls": "{name} falls!",
+    "heroDown": "{name} goes down!",
+    "heroesDown": "{names} and {last} go down!"
+  },
+  "intro": {
+    "bossFoot": "No turn limit. Take your time.",
+    "gotIt": "Got it",
+    "kicker": {
+      "boss": "Boss",
+      "weather": "Weather",
+      "newWeather": "New weather",
+      "newDrowned": "New Drowned"
+    },
+    "weather": {
+      "rain": {
+        "name": "Rain",
+        "line": "When you end the turn, rain soaks the puddle tiles. Wet ground carries Bolt."
+      },
+      "gust": {
+        "name": "Wind",
+        "line": "When you end the turn, everyone on the arrows slides 1 tile. Let it shove the Drowned."
+      },
+      "frost": {
+        "name": "Frost",
+        "line": "When you end the turn, water on the snowflakes freezes, with anyone standing in it."
+      },
+      "squall": {
+        "name": "Squall",
+        "line": "When you end the turn, lightning hits the marked tiles. Push the Drowned onto them."
+      },
+      "fog": {
+        "name": "Fog",
+        "line": "Fog hides where some Drowned will come up next turn. Guard the houses."
+      },
+      "calm": {
+        "name": "Calm",
+        "line": "A quiet turn: no weather. The next weather covers twice as much."
+      }
+    },
+    "unit": {
+      "beetle": {
+        "name": "Brine beetle",
+        "line": "It bites the tile next to it. Knock it out first and it bites nothing."
+      },
+      "spitter": {
+        "name": "Spitter",
+        "line": "It lobs a blob over walls. Its aim stays put, even if you move it."
+      },
+      "shellback": {
+        "name": "Shellback",
+        "line": "Its shell blocks {shellback.armor} of every hit. Freeze it with Rime, then hit it: ice cracks the shell."
+      },
+      "siphon": {
+        "name": "Siphon",
+        "line": "It drinks lightning. Push it out of the water, then hit it."
+      },
+      "tidecaller": {
+        "name": "Tidecaller",
+        "line": "It floods tiles. The new water helps Wren's Bolt."
+      },
+      "dredger": {
+        "name": "The Dredger",
+        "line": "Wren: zap the water beside it. The shock stops its dig."
+      },
+      "anchor": {
+        "name": "The Anchor",
+        "line": "Hesper's Rime freezes its chain. It skips its yank."
+      },
+      "singer": {
+        "name": "The Choir",
+        "line": "They share one pool. Wren can zap the pool to hit all three."
+      },
+      "maelstrom": {
+        "name": "The Maelstrom",
+        "line": "It sits in the river. Wren can zap the water to reach it."
+      },
+      "engine": {
+        "name": "The Engine",
+        "line": "Its lightning runs through water. Break it and the storm is over."
+      }
+    }
+  },
+  "portraits": {
+    "villager": "Villager",
+    "drowned": "The Drowned",
+    "dredger": "The Dredger",
+    "anchor": "The Anchor",
+    "choir": "The Choir",
+    "engine": "The Engine"
+  },
+  "stormwatch": {
+    "link": "Link Discord",
+    "titleWhy": "Your battles count in the Thunderclap Discord",
+    "titleLinked": "Linked as {name}",
+    "confirm": {
+      "title": "Link Discord?",
+      "body": "You’ll sign in with Discord, then come straight back here. Your progress is saved.",
+      "go": "Go to Discord",
+      "going": "Opening Discord…"
+    },
+    "notNow": "Not now",
+    "panel": {
+      "title": "Discord",
+      "linkedAs": "Linked as {name}.",
+      "why": "Your battles count in the Thunderclap Discord: XP, achievements and wardrobe pieces.",
+      "close": "Close",
+      "unlink": "Unlink"
+    },
+    "unlink": {
+      "title": "Unlink Discord?",
+      "body": "New battles stop counting in Discord. Rewards you already have stay.",
+      "keep": "Keep it linked",
+      "going": "Unlinking…",
+      "done": "Discord unlinked. Rewards you have stay in your wardrobe.",
+      "error": "Couldn’t reach Stormwatch, so Discord is still linked. Try again later."
+    },
+    "endPitch": "Rewards go to your Stormwatch wardrobe.",
+    "added": "{title} added to your Stormwatch wardrobe.",
+    "achievement": "Achievement: {title}.",
+    "waiting": "{title} is waiting in Stormwatch.",
+    "waitingNote": "You have a Stormwatch reward waiting.",
+    "linkedToast": "Discord linked as {name}.",
+    "endedToast": "Discord is no longer linked here. You can link it again from the title.",
+    "error": {
+      "cancelled": "Discord sign-in was cancelled. Nothing changed.",
+      "expired": "Discord sign-in took too long, so it stopped. Nothing changed. You can try again from the title.",
+      "wrongPlayer": "That sign-in wasn’t started on this device, so it wasn’t used. Nothing changed.",
+      "alreadyLinked": "This game is already linked to a different Discord account. Nothing changed.",
+      "badState": "Sign-in finished in a different browser. Try again from the title, in this browser.",
+      "other": "Couldn’t link Discord just now. You can try again from the title."
+    },
+    "rewards": {
+      "theAchievement": "The {title} achievement",
+      "pieces": "{n, plural, one {# wardrobe piece} other {# wardrobe pieces}}",
+      "achievements": "{n, plural, one {# achievement} other {# achievements}}",
+      "both": "{a} and {b}",
+      "waiting": "{what} are waiting in Stormwatch.",
+      "added": "{what} added to Stormwatch."
+    }
+  },
+  "boot": {
+    "where": {
+      "ios": "iPhone and iPad: Safari, on iOS 26 or newer.",
+      "android": "Android: Chrome or Samsung Internet, kept up to date, on Android 12 or newer. Firefox and some Galaxy phones can’t run it yet.",
+      "desktop": "Computer: Chrome or Edge, Safari 26 or newer on a Mac, or Firefox on Windows."
+    },
+    "try": {
+      "ios": "Update to iOS 26, or switch WebGPU on in Settings › Apps › Safari › Advanced › Feature Flags. Then tap Try again.",
+      "android": "Update Chrome (Play Store › Chrome › Update), then tap Try again.",
+      "desktop": "Update your browser and check that hardware acceleration is on in its settings. Then tap Try again."
+    },
+    "details": "Details: {detail}",
+    "inApp": "You opened this inside another app. Open the link in your browser.",
+    "noGpu": {
+      "heading": "Squallwright needs WebGPU",
+      "body": "This browser didn’t let the game use WebGPU, which it needs to draw the storm.",
+      "playsIn": "It plays in:"
+    },
+    "relighting": {
+      "heading": "Relighting the lamps",
+      "body": "The graphics stopped for a moment. Your run is saved. Starting again…"
+    },
+    "lost": {
+      "heading": "The lights went out",
+      "body": "The graphics stopped responding. Your run is saved, and reloading picks up where you left off.",
+      "advice": "If it keeps happening, close other apps and tabs, then reload."
+    },
+    "stillLoading": "Still loading. A slow connection can take a minute. If nothing happens, update your browser.",
+    "tryAgain": "Try again",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "copyFailed": "Copy failed"
+  },
+  "crash": {
+    "heading": "Something went wrong",
+    "saved": "Your run is saved. Reload to pick up where you left off, or go back to the title.",
+    "unsaved": "Reloading usually fixes it, or go back to the title.",
+    "details": "Details: {detail}",
+    "update": {
+      "heading": "New version available",
+      "body": "Squallwright was updated while it was open. Tap to reload. Your run is saved."
+    },
+    "reload": "Reload",
+    "backToTitle": "Back to title",
+    "tapToReload": "Tap to reload"
+  },
+  "share": {
+    "showingBest": "Showing your {best} of {n} {attempts}.",
+    "legend": "One square a turn: 🟩 no house hit · 🟧 1 hit · 🟥 2+ hits · ⬛ not reached",
+    "outcome": {
+      "shoreCleared": "Shore cleared",
+      "survived": "Coast held",
+      "stormBroken": "Storm broken",
+      "glassEmpty": "Town fell",
+      "wrightsFell": "Wrights fell"
+    },
+    "title": "Squallwright · Daily Squall #{n}",
+    "titlePlain": "Squallwright · Daily Squall",
+    "stats": "Turns {turns} · Town {glass}/{glassMax} · Houses {saved}/{houses}",
+    "words": {
+      "share": "Share",
+      "shared": "Shared!",
+      "copied": "Copied!",
+      "manual": "Select the text to copy it."
+    }
+  },
+  "install": {
+    "region": "Add Squallwright to your home screen",
+    "add": "Add to home screen",
+    "ios": {
+      "lead": "Install: tap ",
+      "share": "Share ",
+      "then": ", then ",
+      "add": "Add to Home Screen",
+      "end": "."
+    },
+    "dismiss": "Dismiss: don’t show this again"
+  },
+  "system": {
+    "manifestDescription": "Three wrights hold back the Drowned by aiming the storm. A turn-based weather tactics game.",
+    "lostSave": "Your saved run couldn’t be opened, so this is a fresh start."
+  },
   "lifetime": {
     "title": "Records",
     "note": "Kept on this device. No sign-in needed.",

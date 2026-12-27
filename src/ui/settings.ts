@@ -15,7 +15,8 @@
  * docs/privacy-draft.md) and the bundled packages' licences (src/content/licences.json, made by
  * scripts/licences.mjs).
  */
-import { type DifficultyText, loadContent } from '../content';
+import type { DifficultyText } from '../content';
+import { t, tList } from '../content/copy';
 import licences from '../content/licences.json';
 import {
   readSettings,
@@ -63,36 +64,30 @@ export interface SettingsOptions {
   onClose?: () => void;
 }
 
-/** Player-facing words, in one place. */
+/** Player-facing words, in one place (text.json `settings`). */
 export const SETTINGS_WORDS = {
-  title: 'Settings',
-  sound: 'Sound',
-  music: 'Music',
-  effects: 'Effects',
-  motion: 'Reduce motion',
-  motionNote: 'Auto follows your device.',
-  text: 'Text size',
-  haptics: 'Vibration',
-  about: 'About and credits',
-  reset: 'Reset progress',
-  done: 'Done',
-  resetTitle: 'Reset progress?',
-  resetBody:
-    'Your run, battle stars, Daily Squall record and tutorial start over. Your settings stay. This cannot be undone.',
-  resetKeep: 'Keep progress',
-  resetGo: 'Reset',
-  aboutTitle: 'About',
-  version: 'Version',
-  credits: 'Credits',
-  creditLines: [
-    'Squallwright: a weather tactics game.',
-    'Made with the Thunderclap engine.',
-    'Designed and built with AI assistance.',
-    'All art, music and sound are made in code.',
-  ],
-  privacy: 'Privacy',
-  privacyLine: 'Privacy details coming soon.',
-  licences: 'Open-source licences',
+  title: t('settings.title'),
+  sound: t('settings.sound'),
+  music: t('settings.music'),
+  effects: t('settings.effects'),
+  motion: t('settings.motion'),
+  motionNote: t('settings.motionNote'),
+  text: t('settings.text'),
+  haptics: t('settings.haptics'),
+  about: t('settings.about'),
+  reset: t('settings.reset'),
+  done: t('settings.done'),
+  resetTitle: t('settings.resetTitle'),
+  resetBody: t('settings.resetBody'),
+  resetKeep: t('settings.resetKeep'),
+  resetGo: t('settings.resetGo'),
+  aboutTitle: t('settings.aboutTitle'),
+  version: t('settings.version'),
+  credits: t('settings.credits'),
+  creditLines: tList('settings.creditLines'),
+  privacy: t('settings.privacy'),
+  privacyLine: t('settings.privacyLine'),
+  licences: t('settings.licences'),
 } as const;
 
 const CSS = `
@@ -428,7 +423,21 @@ export function openSettings(opts: SettingsOptions): () => void {
 }
 
 /** The difficulty words (text.json `difficulty`). */
-export const difficultyWords = (): DifficultyText => loadContent().text.difficulty;
+export const difficultyWords = (): DifficultyText => ({
+  title: t('difficulty.title'),
+  note: t('difficulty.note'),
+  label: t('difficulty.label'),
+  change: t('difficulty.change'),
+  back: t('difficulty.back'),
+  levels: {
+    calm: { name: t('difficulty.levels.calm.name'), line: t('difficulty.levels.calm.line') },
+    squall: { name: t('difficulty.levels.squall.name'), line: t('difficulty.levels.squall.line') },
+    tempest: {
+      name: t('difficulty.levels.tempest.name'),
+      line: t('difficulty.levels.tempest.line'),
+    },
+  },
+});
 
 export interface DifficultyPickerOptions {
   stack: StackLike;

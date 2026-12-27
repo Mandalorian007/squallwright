@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { ALLOW, isSentence, scan, scanSource } from './check-copy.mjs';
+
+const texts = (src: string) => scanSource(src).map((h: { text: string }) => h.text);
+
+describe('check-copy', () => {
+  it('flags sentence and label literals, templates included', () => {
+    expect(texts(`el.textContent = 'Your heroes rest.';`)).toEqual(['Your heroes rest.']);
+    expect(texts(`const b = button('End turn');`)).toEqual(['End turn']);
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the source under test holds a template
+    expect(texts('const s = `${n} Drowned go down`;')).toEqual(['{…} Drowned go down']);
+  });
+
+  it('lets code-shaped strings through', () => {
+    for (const s of [
+      'flex-start center',
+      'solid 1px #fff',
+      '600 14px "Instrument Sans", sans-serif',
+      'translate(-50%, 0)',
+      ':root, #app',
+      'https://example.com/a b',
+      'data-coach',
+      'aria-label',
+    ])
+      expect(isSentence(s)).toBe(false);
+  });
+
+  it('skips imports, keys, comparisons, errors, logs and copy-ok lines', () => {
+    expect(
+      texts(
+        [
+          `import x from './Some Path';`,
+          `const o = { 'Big Key Name': 1 };`,
+          `if (s === 'Some Words Here') f();`,
+          `throw new Error('Bad thing happened here');`,
+          `console.warn('Heads up, this is dev only');`,
+          `// copy-ok: a font family`,
+          `const f = 'Fancy Display Face';`,
+          `type T = 'Words In A Type';`,
+        ].join('\n'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('passes on the game today, with a short allowlist', () => {
+    expect(scan()).toEqual([]);
+    expect(Object.keys(ALLOW).length).toBeLessThanOrEqual(10);
+  });
+});

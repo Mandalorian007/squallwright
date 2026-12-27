@@ -11,13 +11,20 @@
  *
  * The visitor's own platform comes first; the others follow so a player can hand the link on.
  */
+import { t } from '../../content/copy';
+
 export type Family = 'ios' | 'android' | 'desktop';
 
 export const WHERE: Record<Family, string> = {
-  ios: 'iPhone and iPad: Safari, on iOS 26 or newer.',
-  android:
-    'Android: Chrome or Samsung Internet, kept up to date, on Android 12 or newer. Firefox and some Galaxy phones can’t run it yet.',
-  desktop: 'Computer: Chrome or Edge, Safari 26 or newer on a Mac, or Firefox on Windows.',
+  get ios() {
+    return t('boot.where.ios');
+  },
+  get android() {
+    return t('boot.where.android');
+  },
+  get desktop() {
+    return t('boot.where.desktop');
+  },
 };
 
 /**
@@ -25,10 +32,15 @@ export const WHERE: Record<Family, string> = {
  * setting exists, then Try again.
  */
 export const TRY: Record<Family, string> = {
-  ios: 'Update to iOS 26, or switch WebGPU on in Settings › Apps › Safari › Advanced › Feature Flags. Then tap Try again.',
-  android: 'Update Chrome (Play Store › Chrome › Update), then tap Try again.',
-  desktop:
-    'Update your browser and check that hardware acceleration is on in its settings. Then tap Try again.',
+  get ios() {
+    return t('boot.try.ios');
+  },
+  get android() {
+    return t('boot.try.android');
+  },
+  get desktop() {
+    return t('boot.try.desktop');
+  },
 };
 
 /**
@@ -69,15 +81,11 @@ export function noGpuCopy(
 ): ScreenCopy {
   const others = (['ios', 'android', 'desktop'] as const).filter((f) => f !== family);
   const footer: string[] = [];
-  if (opts.inApp) footer.push('You opened this inside another app. Open the link in your browser.');
-  if (opts.detail) footer.push(`Details: ${cleanDetail(opts.detail)}`);
+  if (opts.inApp) footer.push(t('boot.inApp'));
+  if (opts.detail) footer.push(t('boot.details', { detail: cleanDetail(opts.detail) }));
   return {
-    heading: 'Squallwright needs WebGPU',
-    body: [
-      'This browser didn’t let the game use WebGPU, which it needs to draw the storm.',
-      TRY[family],
-      'It plays in:',
-    ],
+    heading: t('boot.noGpu.heading'),
+    body: [t('boot.noGpu.body'), TRY[family], t('boot.noGpu.playsIn')],
     list: [WHERE[family], ...others.map((f) => WHERE[f])],
     footer,
   };
@@ -85,22 +93,22 @@ export function noGpuCopy(
 
 /** The device went once and is being rebuilt by a reload. */
 export const RELIGHTING: ScreenCopy = {
-  heading: 'Relighting the lamps',
-  body: ['The graphics stopped for a moment. Your run is saved. Starting again…'],
+  get heading() {
+    return t('boot.relighting.heading');
+  },
+  get body() {
+    return [t('boot.relighting.body')];
+  },
 };
 
 /** The device went again soon after a rebuild: the player decides. */
 export function lostCopy(detail?: string): ScreenCopy {
   return {
-    heading: 'The lights went out',
-    body: [
-      'The graphics stopped responding. Your run is saved, and reloading picks up where you left off.',
-      'If it keeps happening, close other apps and tabs, then reload.',
-    ],
-    footer: detail ? [`Details: ${cleanDetail(detail)}`] : [],
+    heading: t('boot.lost.heading'),
+    body: [t('boot.lost.body'), t('boot.lost.advice')],
+    footer: detail ? [t('boot.details', { detail: cleanDetail(detail) })] : [],
   };
 }
 
 /** The "still loading" hint under the boot shell's loading line (index.html mirrors it). */
-export const STILL_LOADING =
-  'Still loading. A slow connection can take a minute. If nothing happens, update your browser.';
+export const STILL_LOADING = t('boot.stillLoading');

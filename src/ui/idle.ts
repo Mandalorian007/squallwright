@@ -7,6 +7,7 @@
  * This file is the timer and the words; the HUD (hud.ts) shows the line. No DOM here.
  */
 import { loadContent } from '../content';
+import { t as copy } from '../content/copy';
 import type { BattleState } from '../rules/types';
 
 /** Seconds of nothing before the nudge. Long enough that a player reading the board is left alone. */
@@ -53,8 +54,8 @@ export function createIdleNudge(after: number = IDLE_SECONDS): IdleNudge {
  * stand in for a pack without them.
  */
 const WORDS: Readonly<{ act: string; end: string }> = loadContent().text.ui?.idle ?? {
-  act: 'Tap a hero to move or act. End turn when you’re done.',
-  end: 'Your heroes have all acted. Tap End turn.',
+  act: copy('menus.idle.act'),
+  end: copy('menus.idle.end'),
 };
 
 export interface IdleLine {

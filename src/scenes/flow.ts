@@ -7,6 +7,7 @@
  */
 
 import type { ContentPack } from '../content';
+import { t } from '../content/copy';
 import { FIRST_HERO, FIRST_REGION as OPENING_REGION } from '../content/registry';
 import type {
   Action,
@@ -73,13 +74,13 @@ export function runOver(state: GameState | null): boolean {
 export function runLabel(content: ContentPack, state: GameState | null): string | null {
   const run = state?.run;
   if (!run) return null;
-  if (run.stage === 'won' || run.stage === 'lost') return 'the end of the run';
+  if (run.stage === 'won' || run.stage === 'lost') return t('flow.label.end');
   const p = progressOf(content, run);
   if (run.stage === 'chooseRegion' || !p.regionName) {
-    return `${p.regionsDone} of ${p.regionsTotal} regions held`;
+    return t('flow.regionsHeld', { done: p.regionsDone, total: p.regionsTotal });
   }
-  if (run.stage === 'upgrade') return `${p.regionName}, picking an upgrade`;
-  return `${p.regionName}, ${p.battleLabel}`;
+  if (run.stage === 'upgrade') return t('flow.label.upgrade', { region: p.regionName });
+  return t('flow.label.battle', { region: p.regionName, battle: p.battleLabel ?? '' });
 }
 
 /**

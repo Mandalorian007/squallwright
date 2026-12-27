@@ -10,6 +10,7 @@
  */
 
 import { loadContent, type UiTagId } from '../content';
+import { hasCopy, t, tx } from '../content/copy';
 import { FIRST_HERO, WRIGHT_IDS as HERO_IDS, isHero } from '../content/registry';
 import { WRIGHT_PALETTE } from '../game/palette';
 import type { RetryOffer } from '../game/retry';
@@ -86,13 +87,9 @@ export const ABILITY_SHORT: Readonly<Record<AbilityId, string>> = Object.fromEnt
  * What an ability needs to have a target, for a button with none (hud4: "No target from here"
  * said nothing of range). Fits two lines of the narrowest ability button.
  */
-const ABILITY_NEEDS: Readonly<Record<string, string>> = {
-  bolt: 'Needs a target in a line within 4',
-  gust: 'Needs a unit within 3 in a line',
-  rime: 'Needs a unit within 4 in a line',
-};
 export function abilityNeed(a: AbilityId): string {
-  return ABILITY_NEEDS[a] ?? 'No target from here';
+  const key = `words.needs.${a}`;
+  return hasCopy(key) ? tx(key) : t('words.needs.none');
 }
 
 const UPGRADE_IDS = Object.keys(CONTENT.upgrades) as UpgradeId[];
@@ -134,7 +131,7 @@ export function coldNote(def: string): string | null {
   if (!d?.boss || d.freezable !== false) return null;
   // kit17: Rime targets no boss but the Anchor, and its weak-spot line already says what the ice
   // does to its chain, so the Anchor needs no cold note.
-  return d.exploit === 'chainFreeze' ? null : 'Ice can’t hold it.';
+  return d.exploit === 'chainFreeze' ? null : t('words.coldNote');
 }
 
 /**
@@ -151,18 +148,21 @@ export function refusalLine(
   range: { min: number; max: number },
 ): string {
   const reach = range.min === range.max ? `${range.max}` : `${range.min}-${range.max}`;
-  const tiles = `${reach} ${range.max === 1 ? 'tile' : 'tiles'}`;
-  if (why === 'not in a line') return `${ability} only goes straight.`;
-  if (why.startsWith('out of range')) return `Too far: ${ability} reaches ${tiles}.`;
-  if (why.startsWith('too close')) return `Too close: ${ability} reaches ${tiles}.`;
-  if (why === 'nothing to freeze there') return `Nothing to freeze there: ${ability} needs a unit.`;
-  if (why === 'nothing to hurl there') return `Nothing to hurl there: ${ability} needs a unit.`;
-  if (why === 'blocked') return `${ability} can't reach ${what ?? 'there'}.`;
+  const tiles = t('words.refusal.tiles', { max: range.max, reach });
+  const there = what ?? t('words.refusal.there');
+  // `why` is the input model's reason code (reachWhy), matched here, not shown as is.
+  if (why === 'not in a line') return t('words.refusal.straight', { ability });
+  // copy-ok: the input model's reason code, not shown
+  if (why.startsWith('out of range')) return t('words.refusal.tooFar', { ability, tiles });
+  if (why.startsWith('too close')) return t('words.refusal.tooClose', { ability, tiles });
+  if (why === 'nothing to freeze there') return t('words.refusal.noFreeze', { ability });
+  if (why === 'nothing to hurl there') return t('words.refusal.noHurl', { ability });
+  if (why === 'blocked') return t('words.refusal.blocked', { ability, what: there });
   // truth18: Rime reached it and refused it (R-4.4k): it says so, not "can't reach".
   if (/is already frozen$|is under water$|can't hold a boss$/.test(why)) {
-    return `${ability} can't freeze ${what ?? 'that'}: ${why}.`;
+    return t('words.refusal.refused', { ability, what: what ?? t('words.refusal.that'), why });
   }
-  return `${ability} can't reach ${what ?? 'there'}: ${why}.`;
+  return t('words.refusal.cantReach', { ability, what: there, why });
 }
 
 /** Is this unit def a boss (the region bosses, the Maelstrom and the Engine)? */
@@ -191,17 +191,17 @@ export const WEATHER_NAME: Readonly<Record<WeatherKind, string>> = Object.fromEn
  * the rules' north is up and to the right. The camera pans and zooms but never turns.
  */
 const DIR_WORD: Readonly<Record<Dir, string>> = {
-  N: 'up-right',
-  E: 'down-right',
-  S: 'down-left',
-  W: 'up-left',
+  N: t('words.dir.N'),
+  E: t('words.dir.E'),
+  S: t('words.dir.S'),
+  W: t('words.dir.W'),
 };
 
 /**
  * marks15: the words painted on a spawn tile's floor (two lines, split at `|`): what the violet
  * ripple means, on the ripple itself, the first time and every time it shows.
  */
-export const SPAWN_LABEL = 'Drowned|rise here,|then move';
+export const SPAWN_LABEL = t('words.spawnLabel');
 
 export function dirWord(d: Dir): string {
   return DIR_WORD[d];
@@ -222,29 +222,43 @@ export function keepNumbers(t: string): string {
  * sight): the words name the mark the player can see.
  */
 export const BAND_SIGN: Readonly<Record<'rain' | 'gust' | 'frost', string>> = {
-  rain: 'puddles',
-  gust: 'arrows',
-  frost: 'snowflakes',
+  rain: t('words.sign.rain'),
+  gust: t('words.sign.gust'),
+  frost: t('words.sign.frost'),
 };
 
 const bandSign = (card: AlmanacCard): string =>
   card.kind === 'rain' || card.kind === 'gust' || card.kind === 'frost'
     ? BAND_SIGN[card.kind]
-    : 'marks';
+    : t('words.sign.other');
 
 /** "On tiles with puddles", "3 marked tiles": what the card touches, as the board shows it. */
 export function bandLabel(card: AlmanacCard): string {
+  return band(card).label;
+}
+
+/** The band label, and whether it is a banded card's "On tiles with" line. */
+function band(card: AlmanacCard): { label: string; onTiles: boolean } {
+  const no = (label: string) => ({ label, onTiles: false });
   if (card.kind === 'squall') {
-    return card.marks.length === 0 ? 'No marks' : plural(card.marks.length, 'marked tile');
+    return no(
+      card.marks.length === 0
+        ? t('words.band.noMarks')
+        : t('words.band.markedTiles', { n: card.marks.length }),
+    );
   }
   if (card.kind === 'fog')
-    return card.hide === 0 ? 'Nothing to hide' : plural(card.hide, 'spawn mark');
-  if (card.kind === 'calm') return 'Next card is wide';
-  if (card.axis === null || card.bands.length === 0) return 'No tiles';
+    return no(
+      card.hide === 0
+        ? t('words.band.nothingToHide')
+        : t('words.band.spawnMarks', { n: card.hide }),
+    );
+  if (card.kind === 'calm') return no(t('words.band.nextWide'));
+  if (card.axis === null || card.bands.length === 0) return no(t('words.band.noTiles'));
   // No row or column numbers: the board shows none. The label names the mark the board draws
   // there (ux10, critic9: "The striped line" was cryptic; intro9: the stripes became puddles,
   // arrows and snowflakes). The chip has its own shorter word (hud chipBand).
-  return `On tiles with ${bandSign(card)}`;
+  return { label: t('words.band.onTiles', { sign: bandSign(card) }), onTiles: true };
 }
 
 /**
@@ -253,8 +267,8 @@ export function bandLabel(card: AlmanacCard): string {
  * counts already carry it.
  */
 export function almanacBand(card: AlmanacCard): string {
-  const label = bandLabel(card);
-  return card.wide && label.startsWith('On tiles with') ? `${label} (wide)` : label;
+  const { label, onTiles } = band(card);
+  return card.wide && onTiles ? t('words.band.wide', { label }) : label;
 }
 
 /** A banded card (Rain, Gust, Frost) with no band on this board. */
@@ -308,10 +322,11 @@ export function weatherMoves(events: readonly GameEvent[] | null | undefined): W
 /** "Osric slides 3 on ice", "the beetle falls", "Wren bumps, takes 1": one unit's weather move. */
 function moveWords(b: BattleState, m: WeatherMove): string {
   const name = cap(whoById(b, m.unit));
-  if (m.fell) return `${name} falls`;
-  if (m.steps === 0) return m.bumped ? `${name} bumps, takes 1` : `${name} stays`;
-  const slide = `${name} slides ${m.steps}${m.slid ? ' on ice' : ''}`;
-  return m.bumped ? `${slide}, bumps, takes 1` : slide;
+  if (m.fell) return t('words.move.falls', { name });
+  if (m.steps === 0)
+    return m.bumped ? t('words.move.bumps', { name }) : t('words.move.stays', { name });
+  const slide = t(m.slid ? 'words.move.slidesIce' : 'words.move.slides', { name, steps: m.steps });
+  return m.bumped ? t('words.move.slideBumps', { slide }) : slide;
 }
 
 /**
@@ -329,7 +344,10 @@ export function gustNow(
   moves.sort((x, y) => y.steps - x.steps);
   const shown = moves.slice(0, max).map((m) => moveWords(b, m));
   const more = moves.length - shown.length;
-  return `${shown.join(', ')}${more > 0 ? `, ${more} more` : ''}.`;
+  const list = shown.join(', ');
+  return more > 0
+    ? t('words.move.more', { moves: list, n: more })
+    : t('words.move.line', { moves: list });
 }
 
 const hasIce = (b: BattleState | null | undefined): boolean =>
@@ -344,27 +362,27 @@ export function weatherEffect(
   b?: BattleState | null,
   forecast?: readonly GameEvent[] | null,
 ): string {
-  if (unbanded(card)) return 'It misses the board this turn.';
+  if (unbanded(card)) return t('words.effect.misses');
   switch (card.kind) {
     case 'rain':
-      return 'Rain soaks the puddle tiles. Wet ground carries lightning.';
+      return t('words.effect.rain');
     case 'gust': {
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
-      const base = `Everything on the arrows slides 1 tile${dir}${hasIce(b) ? ', further on ice' : ''}. Heavy ones hold.`;
+      const base = t(hasIce(b) ? 'words.effect.gustIce' : 'words.effect.gust', { dir });
       const now = b ? gustNow(b, forecast, 4) : null;
-      return now ? `${base} This turn: ${now}` : base;
+      return now ? t('words.effect.gustNow', { base, now }) : base;
     }
     case 'frost':
-      return 'Water on the snowflake tiles freezes, and so does anyone standing in it.';
+      return t('words.effect.frost');
     case 'squall':
       return card.marks.length === 0
-        ? 'No lightning this turn.'
-        : `Lightning hits ${plural(card.marks.length, 'marked tile')} for 2 and runs through water.`;
+        ? t('words.effect.squallNone')
+        : t('words.effect.squall', { n: card.marks.length });
     // Fog and Calm are cut from play (D-032); a few quiet words while the rules still name them.
     case 'fog':
-      return 'Fog rolls in.';
+      return t('words.effect.fog');
     case 'calm':
-      return 'A quiet turn. The next weather hits twice as wide.';
+      return t('words.effect.calm');
   }
 }
 
@@ -374,29 +392,29 @@ export function weatherShort(
   b?: BattleState | null,
   forecast?: readonly GameEvent[] | null,
 ): string {
-  if (unbanded(card)) return 'Misses the board.';
+  if (unbanded(card)) return t('words.short.misses');
   switch (card.kind) {
     case 'rain':
-      return 'Tiles get wet. Wet carries lightning.';
+      return t('words.short.rain');
     case 'gust': {
       const now = b ? gustNow(b, forecast) : null;
       if (now) return now;
       const dir = card.dir ? ` ${DIR_WORD[card.dir]}` : '';
-      return hasIce(b) ? `Wind slides units${dir}, further on ice.` : `Wind pushes units 1${dir}.`;
+      return t(hasIce(b) ? 'words.short.gustIce' : 'words.short.gust', { dir });
     }
     case 'frost':
-      return 'Water freezes, and anyone in it.';
+      return t('words.short.frost');
     case 'squall':
-      return card.marks.length === 0 ? 'No lightning.' : 'Lightning on the marks for 2.';
+      return card.marks.length === 0 ? t('words.short.squallNone') : t('words.short.squall');
     case 'fog':
-      return 'Fog rolls in.';
+      return t('words.short.fog');
     case 'calm':
-      return 'A quiet turn.';
+      return t('words.short.calm');
   }
 }
 
 /** When the card resolves, which is the whole point of reading it. */
-export const WEATHER_WHEN = 'Hits after your turn, before the Drowned attack.';
+export const WEATHER_WHEN = t('words.weatherWhen');
 
 /**
  * The line under the current card about the one after it (the draw pile is hidden, R-9). null on
@@ -408,8 +426,8 @@ export function nextCardLine(
   b?: Pick<BattleState, 'turn' | 'turnLimit'> | null,
 ): string | null {
   if (b && b.turnLimit > 0 && b.turn >= b.turnLimit) return null;
-  if (card?.kind === 'calm' || wideNext) return 'Next weather hits twice as wide.';
-  return 'New weather next turn.';
+  if (card?.kind === 'calm' || wideNext) return t('words.nextCard.wide');
+  return t('words.nextCard.new');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -418,39 +436,28 @@ export function nextCardLine(
 
 /** The turn banner's words for each step (docs/design.md "Turn order"). null = no banner. */
 export function stepBanner(step: BattleStep): { title: string; note: string } | null {
-  switch (step) {
-    case 'telegraph':
-      return { title: 'Heads up', note: 'The Drowned pick their targets' };
-    case 'almanac':
-      return { title: 'Weather', note: 'The storm picks its tiles' };
-    case 'player':
-      return { title: 'Your turn', note: 'Each hero can move and act' };
-    case 'weather':
-      return { title: 'Weather', note: 'The storm hits' };
-    case 'drowned':
-      return { title: 'The Drowned move', note: 'They strike what they marked' };
-    case 'surface':
-      return { title: 'More Drowned', note: 'They rise on the marks, then move' };
-    case 'deploy':
-      return { title: 'Get ready', note: 'Your heroes take their places' };
-    case 'roundEnd':
-      return null;
-  }
+  if (step === 'roundEnd') return null;
+  return {
+    title: tx(`words.banner.${step}.title`),
+    note: tx(`words.banner.${step}.note`),
+  };
 }
 
 /** calm16 (R-10.1b): the surface step's banner at the end of the calm opening turn. */
-export const FIRST_RISE_BANNER = {
-  title: 'The Drowned rise',
-  note: 'On the marks, then they move',
-} as const;
+export const FIRST_RISE_BANNER: Readonly<{ title: string; note: string }> = {
+  title: t('words.banner.firstRise.title'),
+  note: t('words.banner.firstRise.note'),
+};
 
 export function turnLabel(
   b: Pick<BattleState, 'turn' | 'turnLimit'> & Partial<Pick<BattleState, 'kind'>>,
 ): string {
-  if (b.turnLimit > 0) return `Turn ${b.turn} of ${b.turnLimit}`;
+  if (b.turnLimit > 0) return t('words.turn.limited', { turn: b.turn, limit: b.turnLimit });
   // A boss has no turn limit: the slot names the fight instead (refine3 #10, critic2: "1 / no
   // rush" read as odd copy in a Turn slot). "Turn 3 · Boss".
-  return b.kind === 'boss' ? `Turn ${b.turn} · ${BOSS_TURN_WORDS}` : `Turn ${b.turn}`;
+  return b.kind === 'boss'
+    ? t('words.turn.boss', { turn: b.turn, boss: BOSS_TURN_WORDS })
+    : t('words.turn.plain', { turn: b.turn });
 }
 
 export function ordinal(n: number): string {
@@ -486,74 +493,42 @@ export function unitAt(b: BattleState, x: number, y: number): Unit | null {
 
 /** A tile's name and what it does. */
 export function tileWords(t: Tile): { name: string; text: string } {
-  switch (t.kind) {
-    case 'ground':
-      return t.wet > 0
-        ? {
-            name: 'Wet ground',
-            text: `Carries lightning. Dries in ${t.wet} turn${t.wet === 1 ? '' : 's'}.`,
-          }
-        : { name: 'Moss', text: 'Solid ground. Doesn’t carry lightning.' };
-    case 'water':
-      return {
-        name: 'River',
-        text: 'Carries lightning. Zap it to hit everyone standing in it.',
-      };
-    case 'ice':
-      return {
-        name: 'Ice',
-        text: 'Slippery: anything pushed onto it slides. Doesn’t carry lightning.',
-      };
-    case 'chasm':
-      return {
-        name: 'Chasm',
-        text: 'Push a Drowned in and it’s gone for good. Bosses are too big to fall.',
-      };
-    case 'rock':
-      return { name: 'Rock', text: 'Blocks the way. Anything pushed into it takes 1.' };
-    case 'mountain':
-      return { name: 'Crag', text: 'Blocks the way. Anything pushed into it takes 1.' };
-    case 'house':
-      return t.hits > 0
-        ? {
-            name: 'House',
-            text: `Hit ${t.hits === 1 ? 'once' : `${t.hits} times`} this battle. Each hit costs the town 1.`,
-          }
-        : { name: 'House', text: 'People live here. Each hit costs the town 1.' };
-  }
+  const words = (k: string, n?: number) => ({
+    name: tx(`words.tile.${k}.name`),
+    text: tx(`words.tile.${k}.text`, n === undefined ? undefined : { n }),
+  });
+  if (t.kind === 'ground') return t.wet > 0 ? words('wet', t.wet) : words('moss');
+  if (t.kind === 'house') return t.hits > 0 ? words('houseHit', t.hits) : words('house');
+  return words(t.kind);
 }
 
 /** What stands on a tile, for an intent sentence: "a house", "Wren", "a beetle", "nothing". */
 export function targetWords(b: BattleState, x: number, y: number, self: Unit | null): string {
-  const t = tileAt(b, x, y);
-  if (!t) return 'nothing (off the board)';
+  const tile = tileAt(b, x, y);
+  if (!tile) return t('words.target.offBoard');
   const u = unitAt(b, x, y);
   if (u && u !== self) {
     if (isWright(u.def)) return WRIGHT_NAME[u.def];
-    return `a ${unitShort(u.def)}`.replace('a the ', 'the ');
+    return t('words.target.unit', { name: unitShort(u.def) }).replace('a the ', 'the ');
   }
-  if (t.kind === 'house') return 'a house';
-  return 'nothing';
-}
-
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
+  if (tile.kind === 'house') return t('words.target.house');
+  return t('words.target.nothing');
 }
 
 /** A Drowned's next attack in words, naming what it will land on. */
 export function intentWords(b: BattleState, u: Unit, intent: Intent | null): string {
-  if (u.frozen) return 'Frozen: it skips its attack.';
-  if (!intent) return 'No attack this turn.';
+  if (u.frozen) return t('words.intent.frozen');
+  if (!intent) return t('words.intent.none');
   switch (intent.kind) {
     case 'melee': {
       // marks15 (casual panel: "attacks down-right" is meaningless on a diamond board): the board
       // lights this Drowned's line and tile while its card is open, so the words point there.
       const what = targetWords(b, u.x + intent.dx, u.y + intent.dy, u);
-      return `Hits the tile it points at for ${intent.damage}: ${what}.`;
+      return t('words.intent.melee', { damage: intent.damage, what });
     }
     case 'lob': {
       const what = targetWords(b, intent.x, intent.y, u);
-      return `Spits at a tile for ${intent.damage}: ${what}. Pushing it won’t move its aim.`;
+      return t('words.intent.lob', { damage: intent.damage, what });
     }
     case 'flood': {
       if (intent.frost) return frostWords(b, attackOutcome(b, u, intent));
@@ -563,12 +538,10 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
           if (tileAt(b, intent.x + dx, intent.y + dy)?.kind === 'house') houses++;
         }
       }
-      return houses > 0
-        ? `Floods a 2×2 patch: ${plural(houses, 'house')} hit.`
-        : 'Floods a 2×2 patch into water.';
+      return houses > 0 ? t('words.intent.floodHouses', { n: houses }) : t('words.intent.flood');
     }
     case 'pull':
-      return 'Swallows everything right next to it.';
+      return t('words.intent.pull');
     case 'line': {
       if (intent.drag) {
         if (!intent.both) return chainWords(b, u, intent.dir, attackOutcome(b, u, intent));
@@ -578,15 +551,17 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
           .join(' ');
       }
       if (intent.dig) {
-        const lead = `Digs the ${plural(intent.length, 'tile')} it points at into water`;
+        const lead = t('words.intent.dig', { n: intent.length });
         const hit = hitParts(b, attackOutcome(b, u, intent), u);
-        const each = intent.damage > 0 ? `, ${intent.damage} to each` : '';
-        return hit.length ? `${lead}${each}: ${hit.join(', ')}.` : `${lead}. Nothing in its way.`;
+        const each = intent.damage > 0 ? t('words.intent.digEach', { damage: intent.damage }) : '';
+        return hit.length
+          ? t('words.intent.digHit', { lead, each, hit: hit.join(', ') })
+          : t('words.intent.digNone', { lead });
       }
-      return `Hits the ${plural(intent.length, 'tile')} it points at for ${intent.damage}.`;
+      return t('words.intent.line', { n: intent.length, damage: intent.damage });
     }
     case 'strikes':
-      return `Lightning on ${plural(intent.tiles.length, 'tile')} for ${intent.damage}. It runs through water.`;
+      return t('words.intent.strikes', { n: intent.tiles.length, damage: intent.damage });
   }
 }
 
@@ -640,13 +615,13 @@ function chainOutcomes(
 /** A unit by id in a sentence: "Osric", "the beetle", "the Anchor". */
 function whoById(b: BattleState, id: string): string {
   const u = b.units.find((x) => x.id === id);
-  return u ? who(u.def) : 'it';
+  return u ? who(u.def) : t('words.who.it');
 }
 
 function who(def: string): string {
   if (isWright(def)) return WRIGHT_NAME[def];
   if (CONTENT.units[def]?.boss) return unitName(def).replace(/^The /, 'the ');
-  return `the ${unitShort(def)}`.replace('the the ', 'the ');
+  return t('words.who.the', { name: unitShort(def) }).replace('the the ', 'the ');
 }
 
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
@@ -663,17 +638,21 @@ function hitParts(b: BattleState, ev: readonly GameEvent[], self: Unit | null): 
     else if (e.type === 'death') dead.add(e.unit);
   }
   const out: string[] = [];
-  if (houses) out.push(`${plural(houses, 'house')} hit`);
+  if (houses) out.push(t('words.hit.houses', { n: houses }));
   for (const [id, n] of hurt)
-    out.push(dead.has(id) ? `${whoById(b, id)} dies` : `${whoById(b, id)} takes ${n}`);
-  for (const id of dead) if (!hurt.has(id)) out.push(`${whoById(b, id)} dies`);
+    out.push(
+      dead.has(id)
+        ? t('words.hit.dies', { name: whoById(b, id) })
+        : t('words.hit.takes', { name: whoById(b, id), n }),
+    );
+  for (const id of dead) if (!hurt.has(id)) out.push(t('words.hit.dies', { name: whoById(b, id) }));
   return out;
 }
 
 /** The Anchor's chain: what it catches first, and where that ends up. */
 function chainWords(b: BattleState, u: Unit, dir: Dir, ev: readonly GameEvent[]): string {
-  const lead = `Chain ${DIR_WORD[dir]}`;
-  if (ev.some((e) => e.type === 'houseHit')) return `${lead}: catches a house. 1 house hit.`;
+  const lead = t('words.chain.lead', { dir: DIR_WORD[dir] });
+  if (ev.some((e) => e.type === 'houseHit')) return t('words.chain.house', { lead });
   const caught = ev.find(
     (e): e is Extract<GameEvent, { unit: string }> =>
       (e.type === 'push' ||
@@ -682,27 +661,37 @@ function chainWords(b: BattleState, u: Unit, dir: Dir, ev: readonly GameEvent[])
         e.type === 'bump') &&
       e.unit !== u.id,
   );
-  if (!caught) return `${lead}: catches nothing.`;
+  if (!caught) return t('words.chain.nothing', { lead });
   const name = whoById(b, caught.unit);
   if (ev.some((e) => e.type === 'pushResisted' && e.unit === caught.unit))
-    return `${lead}: catches ${name}, who holds fast.`;
+    return t('words.chain.holds', { lead, name });
   const steps = ev.filter((e) => e.type === 'push' && e.unit === caught.unit).length;
   const bump = ev.find((e) => e.type === 'bump' && e.unit === caught.unit);
-  let what = `${lead}: drags ${name} ${plural(steps, 'tile')}`;
+  let what = t('words.chain.drags', { lead, name, n: steps });
   if (bump?.type === 'bump') {
     const into =
       bump.into.kind === 'unit'
         ? bump.into.unit === u.id
-          ? 'into the Anchor'
-          : `into ${whoById(b, bump.into.unit)}`
-        : `into the ${tileWords({ kind: bump.into.tile, wet: 0, hits: 0 } as Tile).name.toLowerCase()}`;
-    what = steps > 0 ? `${what} ${into}` : `${lead}: pulls ${name} ${into}`;
+          ? t('words.chain.intoAnchor')
+          : t('words.chain.intoUnit', { name: whoById(b, bump.into.unit) })
+        : t('words.chain.intoTile', {
+            tile: tileWords({ kind: bump.into.tile, wet: 0, hits: 0 } as Tile).name.toLowerCase(),
+          });
+    what =
+      steps > 0
+        ? t('words.chain.dragsInto', { what, into })
+        : t('words.chain.pulls', { lead, name, into });
   }
   const fell = ev.some((e) => e.type === 'fall' && e.unit === caught.unit);
   const mired = ev.some((e) => e.type === 'mired' && e.unit === caught.unit);
-  const tail = fell ? `. ${cap(name)} falls` : mired ? `. ${cap(name)} jams` : '';
+  const tail = fell
+    ? t('words.chain.falls', { name: cap(name) })
+    : mired
+      ? t('words.chain.jams', { name: cap(name) })
+      : '';
   const hit = hitParts(b, ev, null).filter((p) => !(fell && p.startsWith(name)));
-  return `${what}${tail}${hit.length ? `. ${cap(hit.join(', '))}` : ''}.`;
+  const hitText = hit.length ? t('words.chain.hit', { hit: cap(hit.join(', ')) }) : '';
+  return t('words.chain.end', { what, tail, hit: hitText });
 }
 
 /** The Choir's frost song: water in the 2×2 turns to ice, and who stands in it freezes. */
@@ -713,44 +702,37 @@ function frostWords(b: BattleState, ev: readonly GameEvent[]): string {
     if (e.type === 'tile' && e.cause === 'frost') ice++;
     else if (e.type === 'freeze' && e.cause === 'frost') frozen.push(e.unit);
   }
-  if (!ice) return 'Frost on a 2×2 patch. No open water there to freeze.';
-  const lead = `Frost on a 2×2 patch: ${plural(ice, 'water tile')} ${ice === 1 ? 'turns' : 'turn'} to ice`;
-  if (!frozen.length) return `${lead}.`;
+  if (!ice) return t('words.frost.none');
+  const lead = t('words.frost.lead', { n: ice });
+  if (!frozen.length) return t('words.frost.leadEnd', { lead });
   const and = (names: string[]): string =>
-    names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+    names.length === 1
+      ? names[0]!
+      : t('words.list.and', { list: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' });
   const names = frozen.map((id) => whoById(b, id));
-  const froze = `${lead}. ${cap(and(names))} ${names.length === 1 ? 'freezes' : 'freeze'}`;
+  const froze = t('words.frost.froze', { lead, names: cap(and(names)), n: names.length });
   // The song's ice holds a wright through the next player turn (R-11.7f).
   const held = frozen
     .filter((id) => b.units.find((x) => x.id === id)?.side === 'wright')
     .map((id) => whoById(b, id));
-  if (!held.length) return `${froze}.`;
-  const stays = `${held.length === 1 ? 'stays' : 'stay'} frozen through your next turn`;
+  if (!held.length) return t('words.frost.frozeEnd', { froze });
+  const stays = t('words.frost.stays', { n: held.length });
   return held.length === names.length
-    ? `${froze}, and ${stays}.`
-    : `${froze}. ${cap(and(held))} ${stays}.`;
+    ? t('words.frost.allHeld', { froze, stays })
+    : t('words.frost.someHeld', { froze, held: cap(and(held)), stays });
 }
 
 // ---------------------------------------------------------------------------------------------
 // Boss tags and health
 // ---------------------------------------------------------------------------------------------
 
-/** The words for the tag chips: content's `text.ui.tags`, with these if it has none. */
+/** The words for the tag chips: content's `text.ui.tags`. */
+const tag = (id: UiTagId) => ({ label: tx(`ui.tags.${id}.label`), tip: tx(`ui.tags.${id}.tip`) });
 const TAG_WORDS: Readonly<Record<UiTagId, { label: string; tip: string }>> = {
-  conducts: {
-    label: 'Carries lightning',
-    tip: "In water, Wren's Bolt runs through it. Zap the water to reach it.",
-  },
-  chain: {
-    label: 'Chain',
-    tip: 'Yanks the first unit or house in line toward it.',
-  },
-  frost: {
-    label: 'Frost',
-    tip: 'Every other turn, its pool freezes, and anyone in it too.',
-  },
-  still: { label: 'Never moves', tip: 'It can’t be moved. Move everything else.' },
-  ...CONTENT.text.ui?.tags,
+  conducts: tag('conducts'),
+  chain: tag('chain'),
+  frost: tag('frost'),
+  still: tag('still'),
 };
 
 export function tagWords(id: UiTagId): { label: string; tip: string } {
@@ -758,9 +740,9 @@ export function tagWords(id: UiTagId): { label: string; tip: string } {
 }
 
 /** End turn's spoken name while it reads Skip or Confirm (content's `text.ui.endTurn`). */
-export const END_ARIA: Readonly<{ skip: string; confirm: string }> = CONTENT.text.ui?.endTurn ?? {
-  skip: 'Skip the playback',
-  confirm: 'Confirm end turn',
+export const END_ARIA: Readonly<{ skip: string; confirm: string }> = {
+  skip: t('ui.endTurn.skip'),
+  confirm: t('ui.endTurn.confirm'),
 };
 
 /**
@@ -770,7 +752,7 @@ export const END_ARIA: Readonly<{ skip: string; confirm: string }> = CONTENT.tex
 export function armorWords(def: string): string | null {
   const n = CONTENT.units[def]?.armor ?? 0;
   // depth18: a shatter ignores armor (R-5), so the line says the ice is the way through.
-  return n > 0 ? `Armor ${n}: every hit does ${n} less, until it is frozen.` : null;
+  return n > 0 ? t('words.armor', { n }) : null;
 }
 
 /** The tag chips a unit shows in the inspect panel, in a fixed order. */
@@ -801,7 +783,7 @@ export function healthWords(u: Unit): {
     maxHp: u.maxHp,
     wounded: false,
     woundedAt: null,
-    text: `${u.hp} / ${u.maxHp} health`,
+    text: t('words.health', { hp: u.hp, max: u.maxHp }),
   };
 }
 
@@ -813,45 +795,19 @@ function bossName(region: string | null | undefined): string | null {
   return label?.match(/^The \w+/)?.[0] ?? null;
 }
 
-/** How each region boss ends (qa 12): the title names it. */
-const BOSS_END: Readonly<Record<string, { verb: string; note: string }>> = {
-  // hud13 (audit #14): no second place name (the fight is "The Reedwater", not "the mill dam").
-  'The Dredger': { verb: 'is down!', note: 'The weirs hold. The tide turns.' },
-  'The Anchor': { verb: 'is down!', note: 'Its chain goes slack. The tide turns.' },
-  'The Choir': { verb: 'falls silent!', note: 'The song stops. The tide turns.' },
-};
+/** A region boss's key in `words.bossEnd` / `words.bossFall`: "The Anchor" → "anchor". */
+const bossKey = (name: string | null): string => (name ?? '').replace(/^The /, '').toLowerCase();
 
 /**
- * bossfeel15: the boss set-piece's words. The banner names the fall, then one story beat that
- * leads into the region's boss scene (story.json) without telling it, then one hero's line.
+ * bossfeel15: the boss set-piece's words (`words.bossFall`). The banner names the fall, then one
+ * story beat that leads into the region's boss scene (story.json) without telling it, then one
+ * hero's line. Who speaks is not copy: it is fixed here.
  */
-const BOSS_FALL: Readonly<
-  Record<string, { title: string; story: string; who: WrightId; line: string }>
-> = {
-  'The Dredger': {
-    title: 'The Dredger sinks!',
-    story: 'Its old wheel splinters. The Reedwater runs clear.',
-    who: 'wren',
-    line: 'Hang on. That wheel...',
-  },
-  'The Anchor': {
-    title: 'The Anchor lets go!',
-    story: 'Its chain goes slack. The cliffs can breathe.',
-    who: 'osric',
-    line: 'Hm. I know that anchor.',
-  },
-  'The Choir': {
-    title: 'The Choir falls silent!',
-    story: 'The song stops mid-note. The fens go still.',
-    who: 'hesper',
-    line: 'Wait. I know that song.',
-  },
-};
-const ENGINE_FALL = {
-  title: 'You broke the Engine!',
-  story: 'It stops turning. The bay goes still.',
-  who: 'osric' as WrightId,
-  line: 'About time, you rusty old thing.',
+const BOSS_FALL_WHO: Readonly<Record<string, WrightId>> = {
+  dredger: 'wren',
+  anchor: 'osric',
+  choir: 'hesper',
+  engine: 'osric',
 };
 
 /**
@@ -864,19 +820,20 @@ export function bossFallWords(
   region: string | null | undefined,
   alive: readonly WrightId[],
 ): { title: string; note: string; who: WrightId | null; line: string | null } | null {
-  const f =
+  const key =
     reason === 'engineBroken'
-      ? ENGINE_FALL
+      ? 'engine'
       : reason === 'bossDefeated'
-        ? BOSS_FALL[bossName(region) ?? '']
-        : undefined;
-  if (!f) return null;
-  const speaks = alive.includes(f.who);
+        ? bossKey(bossName(region))
+        : '';
+  const who = BOSS_FALL_WHO[key];
+  if (!who || !hasCopy(`words.bossFall.${key}.title`)) return null;
+  const speaks = alive.includes(who);
   return {
-    title: f.title,
-    note: f.story,
-    who: speaks ? f.who : null,
-    line: speaks ? f.line : null,
+    title: tx(`words.bossFall.${key}.title`),
+    note: tx(`words.bossFall.${key}.story`),
+    who: speaks ? who : null,
+    line: speaks ? tx(`words.bossFall.${key}.line`) : null,
   };
 }
 
@@ -890,31 +847,39 @@ export function resultWords(
   if (outcome === 'won') {
     if (reason === 'bossDefeated') {
       const name = bossName(region);
-      const end = name ? BOSS_END[name] : undefined;
+      const end = `words.bossEnd.${bossKey(name)}`;
+      const known = hasCopy(`${end}.verb`);
       if (name)
         return {
-          title: `${name} ${end?.verb ?? 'is down!'}`,
-          note: end?.note ?? 'The tide turns.',
+          title: t('words.result.bossDown', {
+            name,
+            verb: known ? tx(`${end}.verb`) : t('words.result.downVerb'),
+          }),
+          note: known ? tx(`${end}.note`) : t('words.result.tideTurns'),
         };
-      return { title: 'The boss is down!', note: 'The tide turns.' };
+      return pair('words.result.boss');
     }
-    if (reason === 'engineBroken')
-      return { title: 'You broke the Engine!', note: 'The storm is over.' };
-    if (reason === 'shoreCleared')
-      return { title: 'Shore cleared!', note: 'Every Drowned is beaten. Nice work.' };
-    return { title: 'You held on!', note: 'The tide goes out. For now.' };
+    if (reason === 'engineBroken') return pair('words.result.engine');
+    if (reason === 'shoreCleared') return pair('words.result.shore');
+    return pair('words.result.held');
   }
   // A loss never blames (D-032): "So close!" only for a real near miss (refine3 #10, critic2:
   // it read wrong after nine turns of doing nothing), else plainly that the Drowned held. Then
   // what happened and a way back in. The note is the cause (D-030b, `lossCause`); these are its
   // stand-ins when the battle is not known.
-  const title = near ? 'So close!' : LOST_TITLE;
-  if (reason === 'wrightsDown') return { title, note: 'All three heroes are down. Try again?' };
-  return { title, note: 'The town took too many hits. Try again?' };
+  const title = near ? t('words.result.near') : LOST_TITLE;
+  if (reason === 'wrightsDown') return { title, note: t('words.result.wrightsDown') };
+  return { title, note: t('words.result.town') };
 }
 
+/** A `{ title, note }` pair from the table. */
+const pair = (key: string): { title: string; note: string } => ({
+  title: tx(`${key}.title`),
+  note: tx(`${key}.note`),
+});
+
 /** A loss that was not a near miss (refine3 #10). */
-export const LOST_TITLE = 'The Drowned held the shore. Try again?';
+export const LOST_TITLE = t('words.result.lost');
 
 /**
  * Was this loss a real near miss (refine3 #10)? The foe was nearly beaten: a boss down to its last
@@ -938,13 +903,11 @@ export function nearMiss(b: Pick<BattleState, 'kind' | 'turn' | 'turnLimit' | 'u
  *   "3 house hits on turn 2 were too much for the town. Tip: End turn warns you first."
  */
 export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits: number): string {
-  if (reason === 'wrightsDown')
-    return `Your last hero went down on turn ${b.turn}. Tip: red marks show who gets hit.`;
-  if (lastHits <= 0) return `The town fell on turn ${b.turn}. Tip: End turn warns you first.`;
+  if (reason === 'wrightsDown') return t('words.loss.wrightsDown', { turn: b.turn });
+  if (lastHits <= 0) return t('words.loss.noHits', { turn: b.turn });
   // One hit on a house costs the town 1 (D-032, refine2 #4, hearts18): the same count as the top
   // bar and the "Town hits" stat beside it, so the numbers always add up.
-  const hits = lastHits === 1 ? '1 house hit' : `${lastHits} house hits`;
-  return `${hits} on turn ${b.turn} ${lastHits === 1 ? 'was' : 'were'} too much for the town. Tip: End turn warns you first.`;
+  return t('words.loss.hits', { n: lastHits, turn: b.turn });
 }
 
 /**
@@ -957,47 +920,58 @@ export function starWords(
   goals?: readonly { text: string; state: string }[],
 ): string {
   if (goals && goals.length > 0) {
-    if (stars === 3) return 'Three stars! Every goal met.';
+    if (stars === 3) return t('words.stars.three');
     const missed = goals.filter((g) => g.state !== 'met').map((g) => g.text.toLowerCase());
-    const n = stars === 2 ? 'Two stars' : 'One star';
-    return missed.length > 0 ? `${n}. Next time: ${missed.join(' and ')}.` : `${n}.`;
+    const n = stars === 2 ? t('words.stars.two') : t('words.stars.one');
+    return missed.length > 0
+      ? t('words.stars.next', { stars: n, missed: missed.join(t('words.list.joiner')) })
+      : t('words.stars.plain', { stars: n });
   }
-  if (stars === 3) return 'Three stars! Not a house touched.';
+  if (stars === 3) return t('words.stars.oldThree');
   // critic5 #11: a lost star comes with one plain tip for how to keep it next time.
-  const tip = 'Tip: before End turn, sink or push any Drowned aiming red at a house.';
-  if (stars === 2) return `Two stars! Only one house hit. ${tip}`;
-  const hit = housesHit && housesHit > 1 ? `${housesHit} houses were hit` : 'Houses were hit';
-  return `One star. ${hit}. ${tip}`;
+  const tip = t('words.stars.tip');
+  if (stars === 2) return t('words.stars.oldTwo', { tip });
+  const hit =
+    housesHit && housesHit > 1
+      ? t('words.stars.housesN', { n: housesHit })
+      : t('words.stars.houses');
+  return t('words.stars.oldOne', { hit, tip });
 }
 
 /** The Hint button (D-032): free and unlimited. */
-export const HINT_WORDS = {
-  label: 'Hint',
-  tip: 'Shows a good next move.',
-} as const;
+export const HINT_WORDS: Readonly<{ label: string; tip: string }> = {
+  label: t('words.hint.label'),
+  tip: t('words.hint.tip'),
+};
 
 /** Undo and Restart turn (D-032): undo anything this turn, step by step. */
-export const UNDO_WORDS = {
-  label: 'Undo',
-  tip: 'Takes back your last move or ability.',
-  none: 'Nothing to undo yet.',
-  restart: 'Restart turn',
-  restartTip: 'Put everything back to the start of this turn.',
-} as const;
+export const UNDO_WORDS: Readonly<{
+  label: string;
+  tip: string;
+  none: string;
+  restart: string;
+  restartTip: string;
+}> = {
+  label: t('words.undo.label'),
+  tip: t('words.undo.tip'),
+  none: t('words.undo.none'),
+  restart: t('words.undo.restart'),
+  restartTip: t('words.undo.restartTip'),
+};
 
 /** Beside a boss battle's bare turn number (no turn limit): "Turn 3 · Boss" (refine3 #10). */
-export const BOSS_TURN_WORDS = 'Boss';
+export const BOSS_TURN_WORDS = t('words.bossTurn');
 
 /**
  * hearts18: one health story. The run's health (the code's glass) is the town's: each house hit
  * costs the town 1, shown with the house icon and the word "Town". Hearts are the heroes' alone
  * (the ♥ on a portrait, the coloured pips over a hero).
  */
-export const TOWN_WORD = 'Town';
+export const TOWN_WORD = t('words.town');
 
 /** The town's health in words: "Town 7 of 10". */
 export function townWords(n: number, max: number): string {
-  return `${TOWN_WORD} ${n} of ${max}`;
+  return t('words.townLine', { town: TOWN_WORD, n, max });
 }
 
 /** One hero's health at the end of a battle. */
@@ -1032,13 +1006,18 @@ export function heroHealthLine(heroes: readonly HeroHealth[]): { text: string; h
   const hurt = heroes.filter((h) => h.down || h.hp < h.max);
   if (hurt.length === 0)
     return {
-      text: heroes.length === 1 ? `${WRIGHT_NAME[heroes[0]!.id]} unhurt` : 'All heroes unhurt',
+      text:
+        heroes.length === 1
+          ? t('words.heroes.unhurt', { name: WRIGHT_NAME[heroes[0]!.id] })
+          : t('words.heroes.allUnhurt'),
       hurt: false,
     };
   return {
     text: hurt
       .map((h) =>
-        h.down ? `${WRIGHT_NAME[h.id]} down` : `${WRIGHT_NAME[h.id]} hurt (${h.hp}/${h.max})`,
+        h.down
+          ? t('words.heroes.down', { name: WRIGHT_NAME[h.id] })
+          : t('words.heroes.hurt', { name: WRIGHT_NAME[h.id], hp: h.hp, max: h.max }),
       )
       .join(' · '),
     hurt: true,
@@ -1110,18 +1089,22 @@ export function resultPanel(
   const stats: ResultStat[] = [
     // Each hit on a house costs the town 1 (D-032, refine2 #4, hearts18), so the panel counts the
     // town, as the top bar does: "Town hits 4" beside "Town left 6 / 10".
-    { label: 'Town hits', value: String(lost), ...(lost > 0 ? { tone: 'bad' as const } : {}) },
     {
-      label: 'Town left',
-      value: `${left} / ${max}`,
+      label: t('words.stats.townHits'),
+      value: String(lost),
+      ...(lost > 0 ? { tone: 'bad' as const } : {}),
     },
-    { label: 'Drowned beaten', value: String(b.stats.kills) },
+    {
+      label: t('words.stats.townLeft'),
+      value: t('words.stats.of', { n: left, max }),
+    },
+    { label: t('words.stats.beaten'), value: String(b.stats.kills) },
   ];
   const down = b.stats.wrightsDown;
   if (down > 0) {
     stats.push({
-      label: 'Heroes down',
-      value: `${down} / ${b.roster?.length ?? WRIGHT_IDS.length}`,
+      label: t('words.stats.heroesDown'),
+      value: t('words.stats.of', { n: down, max: b.roster?.length ?? WRIGHT_IDS.length }),
       tone: 'bad',
     });
   }
@@ -1130,9 +1113,14 @@ export function resultPanel(
   const heroes = heroHealthLine(heroHealth(b));
   const good =
     mended > 0
-      ? `${lost === 0 ? 'No house hit! ' : ''}${TOWN_WORD} +${mended}, now ${after} / ${max}.`
+      ? t(lost === 0 ? 'words.good.mendedClean' : 'words.good.mended', {
+          town: TOWN_WORD,
+          n: mended,
+          after,
+          max,
+        })
       : outcome === 'won' && lost === 0
-        ? 'No house hit!'
+        ? t('words.good.clean')
         : null;
   const over = run?.stage === 'won' || run?.stage === 'lost';
   const standard = run?.mode === 'standard';
@@ -1142,14 +1130,14 @@ export function resultPanel(
       ? !standard
         ? null
         : run.stage === 'lost'
-          ? 'The run ends here. Thanks for playing!'
-          : 'The coast holds. You won the run!'
+          ? t('words.foot.runLost')
+          : t('words.foot.runWon')
       : standard && outcome === 'won'
-        ? 'Progress saved. A good place for a break.'
+        ? t('words.foot.saved')
         : null;
   // One word on the way out (the e2e suites and the daily card find it by name); the foot line
   // says where it leads. A lost run's way out leads to its summary, and says so (hud4).
-  const go = standard && run?.stage === 'lost' ? 'See the run' : 'Continue';
+  const go = standard && run?.stage === 'lost' ? t('words.go.seeRun') : t('words.go.continue');
   // D-032: a lost battle can be tried again, as often as you like, from its start.
   if (retry === 'tutorial')
     return {
@@ -1157,7 +1145,7 @@ export function resultPanel(
       stats,
       good,
       heroes,
-      foot: 'This one is practice. Try it as often as you like.',
+      foot: t('words.foot.practice'),
       go,
       retry: RETRY_LABEL,
       end: null,
@@ -1168,7 +1156,7 @@ export function resultPanel(
       stats,
       good,
       heroes,
-      foot: 'Start this battle over with the town as it was. No limit.',
+      foot: t('words.foot.retry'),
       go,
       retry: RETRY_LABEL,
       end: GIVE_UP_LABEL,
@@ -1177,21 +1165,21 @@ export function resultPanel(
 }
 
 /** The loss panel's retry button (D-030a, D-032). */
-export const RETRY_LABEL = 'Try again';
+export const RETRY_LABEL = t('words.retry');
 
 /** The loss panel's quiet way out: the only way a run ends now (D-032). */
-export const GIVE_UP_LABEL = 'Give up the run';
+export const GIVE_UP_LABEL = t('words.giveUp');
 
 /**
  * The blow that breaks a boss into its next shape (the Maelstrom into the Engine, R-11.8): the
  * readout's two parts and the banner that marks the moment. `next` is the def it becomes.
  */
 /** The boss as one name: the Choir's three singers dive and rise together. */
-const bossWho = (def: string): string => (def === 'singer' ? 'the Choir' : who(def));
+const bossWho = (def: string): string => (def === 'singer' ? t('words.who.choir') : who(def));
 
 /** "The Dredger dives" (bosses14): the boss sinks at half health and calls Drowned up. */
 export function diveWords(def: string): { title: string; note: string } {
-  return { title: `${cap(bossWho(def))} dives`, note: 'Sink the Drowned it calls to bring it up.' };
+  return { title: t('words.dive.title', { name: cap(bossWho(def)) }), note: t('words.dive.note') };
 }
 
 /**
@@ -1199,7 +1187,7 @@ export function diveWords(def: string): { title: string; note: string } {
  * the coming Drowned turn and lands it the turn after, so the note says that, not "next turn".
  */
 export function riseWords(def: string): { title: string; note: string } {
-  return { title: `${cap(bossWho(def))} rises`, note: 'It marks its next blow, then strikes.' };
+  return { title: t('words.rise.title', { name: cap(bossWho(def)) }), note: t('words.rise.note') };
 }
 
 export function phaseWords(next: string): {
@@ -1213,13 +1201,13 @@ export function phaseWords(next: string): {
   const a = CONTENT.units[next]?.attack;
   const note =
     a?.kind === 'strikes'
-      ? `Lightning on ${plural(a.count, 'tile')} a turn now, ${a.damage} each`
-      : 'It fights on in a new shape';
+      ? t('words.phase.strikes', { n: a.count, damage: a.damage })
+      : t('words.phase.newShape');
   return {
-    breaks: prev ? `breaks ${who(prev.id)}` : 'breaks it',
-    wakes: `wakes ${name}`,
-    title: `${cap(name)} wakes`,
-    note: prev ? `${cap(who(prev.id))} is broken · ${note}` : note,
+    breaks: prev ? t('words.phase.breaks', { name: who(prev.id) }) : t('words.phase.breaksIt'),
+    wakes: t('words.phase.wakes', { name }),
+    title: t('words.phase.title', { name: cap(name) }),
+    note: prev ? t('words.phase.note', { prev: cap(who(prev.id)), note }) : note,
   };
 }
 
@@ -1229,4 +1217,4 @@ export function weatherTip(kind: WeatherKind): string | null {
 }
 
 /** The deploy help line. D-032: wrights auto-deploy, so it only says they are ready. */
-export const DEPLOY_HELP = 'Your heroes are in place. Tap one to start.';
+export const DEPLOY_HELP = t('words.deployHelp');

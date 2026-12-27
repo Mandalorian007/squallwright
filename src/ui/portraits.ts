@@ -23,6 +23,7 @@
  *   portrait(id, { mood, small, bust })   a fresh <svg class="sw-face" data-face=id>
  *   SPEAKER_NAME / SPEAKER_COLOR    the label and its colour on a story card
  */
+import { t } from '../content/copy';
 import { heroMap } from '../content/registry';
 import { type Mood, SPEAKERS, type SpeakerId } from '../content/story';
 
@@ -33,12 +34,12 @@ const INK = '#14202a';
 export const SPEAKER_NAME: Readonly<Record<SpeakerId, string>> = {
   ...heroMap((h) => h.name),
   narrator: '',
-  villager: 'Villager',
-  drowned: 'The Drowned',
-  dredger: 'The Dredger',
-  anchor: 'The Anchor',
-  choir: 'The Choir',
-  engine: 'The Engine',
+  villager: t('portraits.villager'),
+  drowned: t('portraits.drowned'),
+  dredger: t('portraits.dredger'),
+  anchor: t('portraits.anchor'),
+  choir: t('portraits.choir'),
+  engine: t('portraits.engine'),
 };
 
 /** A speaker's colour: the hero's own for the three wrights, a muted sea tone for the rest. */

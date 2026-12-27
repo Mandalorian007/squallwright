@@ -1,0 +1,121 @@
+/**
+ * The caption lane: the one readout / help line (an action's result, the end-turn forecast, or
+ * help), its tap, the form-factor reads (`portrait`, `landscape`, `rects`) and `renderReadout`.
+ */
+
+import { h } from '@thunderclap-engine/engine/ui';
+import { isDoomLine } from '../hint';
+import { landscapeForecastFits, landscapeRects } from '../layout';
+import type { Readout } from '../readout';
+import { keepNumbers } from '../words';
+import type { HudCore } from './core';
+import { attr, flag, show, text } from './dom';
+
+export function mountReadout(hud: HudCore): void {
+  hud.readMode = readMode;
+  hud.renderReadout = renderReadout;
+
+  // ---- Readout / help line ----
+  const readLead = h('span', { class: 'sw-read__lead' });
+  const readBody = h('span', { class: 'sw-read__body' });
+  // One line box (lead and body inline), so a long line wraps to two inside the band (D-025).
+  hud.readout = h(
+    'div',
+    { class: 'sw-hud sw-read', 'aria-live': 'polite' },
+    h('span', { class: 'sw-read__line' }, readLead, readBody),
+  );
+  let readKey = '';
+  hud.helpMore = false;
+  // The help line is tappable (D-023: a tutorial note goes on tap). Only while it shows help.
+  const helpTap = () => {
+    if (hud.ctlNote) {
+      hud.ctlNote = null;
+      hud.render();
+    } else if (readMode() === 'help') hud.emitExtra({ kind: 'helpTap' });
+  };
+  hud.readout.addEventListener('click', helpTap);
+  hud.readout.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      helpTap();
+    }
+  });
+
+  hud.portrait = (): boolean => hud.layout.formFactor === 'phone-portrait';
+  hud.landscape = (): boolean => hud.layout.formFactor === 'phone-landscape';
+  /** Phone landscape: every widget's rect (layout.ts), for the floats that sit among them. */
+  hud.rects = () => {
+    const st = hud.layout.state;
+    return landscapeRects(st.width, st.height, st.safeArea);
+  };
+  /** No room for the forecast by End turn (portrait, a very short landscape): the line has it. */
+  hud.fcInLine = (): boolean =>
+    hud.portrait() ||
+    (hud.landscape() && !landscapeForecastFits(hud.layout.state.height, hud.layout.state.safeArea));
+
+  /**
+   * What the one readout line carries (D-014: at most one message on screen). A turn banner or
+   * busy playback hides the help line; in portrait, where End turn has no room for the forecast
+   * under it, the line falls back to the forecast.
+   */
+  function readMode(): 'action' | 'forecast' | 'help' | 'none' {
+    // A refusal (a switched-off control, a tap that did nothing) is the answer to the last tap.
+    if (hud.ctlNote && !hud.busy) return 'help';
+    if (hud.action) return 'action';
+    if (hud.forecast && (hud.armed || hud.endHover)) return 'forecast';
+    const quiet = !hud.busy && hud.bannerLeft <= 0;
+    // A result panel is the one message while it is up (truth6: "Tap a wright to act" showed
+    // under the end-of-battle panel).
+    if ((hud.help || hud.idleNudge) && quiet && hud.panel === null) return 'help';
+    if (hud.forecast && quiet && hud.fcInLine()) return 'forecast';
+    return 'none';
+  }
+
+  function renderReadout(): void {
+    // hud13 (audit #5): one message at a time. While the banner is up the help line under it
+    // goes blank, so no two sets of words ever stack.
+    flag(hud.readout, 'under', hud.banner.hasAttribute('data-on'));
+    let lead = '';
+    let parts: Readout['parts'] = [];
+    let isHelp = false;
+    const mode = readMode();
+    if (mode === 'action' && hud.action) {
+      lead = hud.action.lead ?? '';
+      parts = hud.action.parts;
+    } else if (mode === 'forecast' && hud.forecast) {
+      lead = hud.forecast.lead ?? '';
+      parts = hud.forecast.parts;
+    } else if (mode === 'help') {
+      const line = hud.ctlNote ?? hud.help ?? hud.idleNudge?.text;
+      if (line) {
+        // hint9: a help line warning of a hero lost reads threat red.
+        parts = [{ text: line, tone: isDoomLine(line) ? 'bad' : 'plain' }];
+        isHelp = true;
+      }
+    }
+    flag(hud.readout, 'more', isHelp && hud.helpMore && !hud.ctlNote);
+    const key = `${lead}|${isHelp}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
+    if (key === readKey) return;
+    readKey = key;
+    text(readLead, lead);
+    show(readLead, lead !== '');
+    readBody.replaceChildren();
+    parts.forEach((p, i) => {
+      if (i > 0) readBody.append(h('span', { class: 'sw-read__sep' }, ' · '));
+      readBody.append(
+        h('span', { class: 'sw-read__part', 'data-tone': p.tone }, keepNumbers(p.text)),
+      );
+    });
+    flag(hud.readout, 'empty', parts.length === 0);
+    // hud13: the portrait caption lane holds two lines; a long tutorial line sets a size smaller
+    // rather than clip (truth6 at 390: "Red badges show where…" ran to a third line). The lane is 48 px: two lines and the Next badge fit at 14.5px.
+    const chars =
+      lead.length +
+      parts.reduce((n, p) => n + p.text.length + 3, 0) +
+      (isHelp && hud.helpMore && !hud.ctlNote ? 8 : 0);
+    attr(hud.readout, 'data-long', chars > 100 ? '2' : chars > 84 ? '1' : null);
+    flag(hud.readout, 'help', isHelp);
+    attr(hud.readout, 'role', isHelp ? 'button' : null);
+    attr(hud.readout, 'tabindex', isHelp ? '0' : null);
+  }
+}

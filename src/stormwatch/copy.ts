@@ -8,63 +8,105 @@
  * pressed, and send a player who must try again to a place that exists (the title; this game has
  * no Settings screen).
  */
+import { t } from '../content/copy';
+
 export const SW_COPY = {
-  link: 'Link Discord',
+  get link() {
+    return t('stormwatch.link');
+  },
   /** Under "Link Discord" on the title: what linking gives, in one short line. */
-  titleWhy: 'Your battles count in the Thunderclap Discord',
+  get titleWhy() {
+    return t('stormwatch.titleWhy');
+  },
   /** The title once linked: a compact status that opens the Discord panel. */
-  titleLinked: (name: string) => `Linked as ${name}`,
+  titleLinked: (name: string) => t('stormwatch.titleLinked', { name }),
 
   /** The confirm before the page leaves for Discord. */
-  confirmTitle: 'Link Discord?',
-  confirmBody: 'You’ll sign in with Discord, then come straight back here. Your progress is saved.',
-  confirmGo: 'Go to Discord',
-  confirmGoing: 'Opening Discord…',
-  notNow: 'Not now',
+  get confirmTitle() {
+    return t('stormwatch.confirm.title');
+  },
+  get confirmBody() {
+    return t('stormwatch.confirm.body');
+  },
+  get confirmGo() {
+    return t('stormwatch.confirm.go');
+  },
+  get confirmGoing() {
+    return t('stormwatch.confirm.going');
+  },
+  get notNow() {
+    return t('stormwatch.notNow');
+  },
 
   /** The small Discord panel (the game has no Settings screen). */
-  panelTitle: 'Discord',
-  linkedAs: (name: string) => `Linked as ${name}.`,
-  panelWhy: 'Your battles count in the Thunderclap Discord: XP, achievements and wardrobe pieces.',
-  close: 'Close',
-  unlink: 'Unlink',
-  unlinkTitle: 'Unlink Discord?',
-  unlinkBody: 'New battles stop counting in Discord. Rewards you already have stay.',
-  unlinkKeep: 'Keep it linked',
-  unlinking: 'Unlinking…',
-  unlinkedToast: 'Discord unlinked. Rewards you have stay in your wardrobe.',
+  get panelTitle() {
+    return t('stormwatch.panel.title');
+  },
+  linkedAs: (name: string) => t('stormwatch.panel.linkedAs', { name }),
+  get panelWhy() {
+    return t('stormwatch.panel.why');
+  },
+  get close() {
+    return t('stormwatch.panel.close');
+  },
+  get unlink() {
+    return t('stormwatch.panel.unlink');
+  },
+  get unlinkTitle() {
+    return t('stormwatch.unlink.title');
+  },
+  get unlinkBody() {
+    return t('stormwatch.unlink.body');
+  },
+  get unlinkKeep() {
+    return t('stormwatch.unlink.keep');
+  },
+  get unlinking() {
+    return t('stormwatch.unlink.going');
+  },
+  get unlinkedToast() {
+    return t('stormwatch.unlink.done');
+  },
   /** Unlink couldn't reach the hub: nothing changed. */
-  unlinkError: 'Couldn’t reach Stormwatch, so Discord is still linked. Try again later.',
+  get unlinkError() {
+    return t('stormwatch.unlink.error');
+  },
 
   /** Run-end card. */
-  endPitch: 'Rewards go to your Stormwatch wardrobe.',
+  get endPitch() {
+    return t('stormwatch.endPitch');
+  },
 
   /** Toasts. */
-  added: (title: string) => `${title} added to your Stormwatch wardrobe.`,
-  achievement: (title: string) => `Achievement: ${title}.`,
-  waiting: (title: string) => `${title} is waiting in Stormwatch.`,
+  added: (title: string) => t('stormwatch.added', { title }),
+  achievement: (title: string) => t('stormwatch.achievement', { title }),
+  waiting: (title: string) => t('stormwatch.waiting', { title }),
   /** The calm note for a signed-out player with a reward waiting (with a Link Discord button). */
-  waitingNote: 'You have a Stormwatch reward waiting.',
-  linkedToast: (name: string) => `Discord linked as ${name}.`,
+  get waitingNote() {
+    return t('stormwatch.waitingNote');
+  },
+  linkedToast: (name: string) => t('stormwatch.linkedToast', { name }),
   /** A link from an earlier visit is no longer honoured (unlinked elsewhere, expired). */
-  endedToast: 'Discord is no longer linked here. You can link it again from the title.',
+  get endedToast() {
+    return t('stormwatch.endedToast');
+  },
   /** Sign-in came back with an error code (`#sw_error`), said plainly. */
   error: (code: string): string => {
     switch (code) {
       case 'access_denied':
       case 'cancelled':
-        return 'Discord sign-in was cancelled. Nothing changed.';
+        return t('stormwatch.error.cancelled');
       case 'expired':
       case 'state_expired':
-        return 'Discord sign-in took too long, so it stopped. Nothing changed. You can try again from the title.';
+        return t('stormwatch.error.expired');
       case 'wrong_player':
-        return 'That sign-in wasn’t started on this device, so it wasn’t used. Nothing changed.';
+        return t('stormwatch.error.wrongPlayer');
       case 'already_linked':
-        return 'This game is already linked to a different Discord account. Nothing changed.';
+        return t('stormwatch.error.alreadyLinked');
       case 'bad_state':
-        return 'Sign-in finished in a different browser. Try again from the title, in this browser.';
+        return t('stormwatch.error.badState');
       default:
-        return 'Couldn’t link Discord just now. You can try again from the title.';
+        return t('stormwatch.error.other');
     }
   },
 } as const;
@@ -74,8 +116,6 @@ export interface RewardSummary {
   readonly items: readonly string[];
   readonly achievements: readonly string[];
 }
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Several rewards in one short line, e.g. "Wright's Oilskin and 2 achievements added to
@@ -89,17 +129,21 @@ export function rewardsLine(r: RewardSummary, waiting: boolean): string | null {
   if (n === 1) {
     if (items[0]) return waiting ? SW_COPY.waiting(items[0]) : SW_COPY.added(items[0]);
     const a = ach[0] ?? '';
-    return waiting ? SW_COPY.waiting(`The ${a} achievement`) : SW_COPY.achievement(a);
+    return waiting
+      ? SW_COPY.waiting(t('stormwatch.rewards.theAchievement', { title: a }))
+      : SW_COPY.achievement(a);
   }
-  const what = [
+  const parts = [
     items.length === 1
       ? items[0]
       : items.length > 1
-        ? count(items.length, 'wardrobe piece', 'wardrobe pieces')
+        ? t('stormwatch.rewards.pieces', { n: items.length })
         : null,
-    ach.length ? count(ach.length, 'achievement', 'achievements') : null,
-  ]
-    .filter(Boolean)
-    .join(' and ');
-  return waiting ? `${what} are waiting in Stormwatch.` : `${what} added to Stormwatch.`;
+    ach.length ? t('stormwatch.rewards.achievements', { n: ach.length }) : null,
+  ].filter((p): p is string => !!p);
+  const what =
+    parts.length === 2
+      ? t('stormwatch.rewards.both', { a: parts[0] ?? '', b: parts[1] ?? '' })
+      : (parts[0] ?? '');
+  return t(waiting ? 'stormwatch.rewards.waiting' : 'stormwatch.rewards.added', { what });
 }

@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { kitWords } from '../ui/kit-card';
+import { createCopy, t } from './copy';
+import { loadContent, rawContent, validateContent } from './index';
+import { fill, holes, ruleRefs } from './template';
+
+/** A deep copy of the shipped raw content, safe to change. */
+const cloneRaw = () => structuredClone(rawContent());
+
+describe('fill', () => {
+  it('fills named holes and leaves unknown ones as written', () => {
+    expect(fill('Hits for {n}.', { n: 3 })).toBe('Hits for 3.');
+    expect(fill('{who} takes {n}', { who: 'Wren' })).toBe('Wren takes {n}');
+  });
+
+  it('picks ICU-style plurals, with # as the number and holes inside branches', () => {
+    const s = '{n, plural, =0 {No one} one {# Drowned for {who}} other {# Drowned}}';
+    expect(fill(s, { n: 0 })).toBe('No one');
+    expect(fill(s, { n: 1, who: 'Wren' })).toBe('1 Drowned for Wren');
+    expect(fill(s, { n: 4 })).toBe('4 Drowned');
+  });
+
+  it('lists the holes a template needs', () => {
+    expect(holes('{a} and {b.c}, {n, plural, one {x} other {y}}')).toEqual(['a', 'b.c', 'n']);
+  });
+});
+
+describe('t', () => {
+  it('reads keyed copy, existing keys included', () => {
+    expect(t('ui.endTurn.skip')).toBe(loadContent().text.ui?.endTurn.skip);
+    expect(t('levels.newBest')).toBe('New best!');
+  });
+
+  it('picks a { one, other } entry by n', () => {
+    expect(t('kit.where.targets', { n: 1, tap: 'Tap', tapLower: 'tap' })).toBe(
+      'Tap the marked Drowned to aim',
+    );
+    expect(t('kit.where.targets', { n: 2, tap: 'Tap', tapLower: 'tap' })).toBe(
+      '2 Drowned marked \u2014 tap one to aim',
+    );
+  });
+
+  it('returns the key itself for a key that is gone', () => {
+    expect(createCopy({}).tx('nope.gone')).toBe('nope.gone');
+  });
+
+  it('leaves no rule-number hole unfilled in the shipped pack', () => {
+    const pack = loadContent();
+    const dotted = (v: unknown): string[] =>
+      typeof v === 'string'
+        ? holes(v).filter((h) => h.includes('.'))
+        : v && typeof v === 'object'
+          ? Object.values(v).flatMap(dotted)
+          : [];
+    expect(dotted(pack.text)).toEqual([]);
+    expect(dotted(pack.abilities)).toEqual([]);
+    expect(dotted(pack.upgrades)).toEqual([]);
+    expect(JSON.stringify(pack.abilities)).not.toMatch(/\{(damage|range|minRange|maxRange)\}/);
+  });
+});
+
+describe('rule numbers in copy (one number, every card)', () => {
+  it('names each ability and unit number as id.field', () => {
+    const refs = ruleRefs(rawContent().abilities, rawContent().units);
+    expect(refs['bolt.damage']).toBe(3);
+    expect(refs['bolt.range']).toBe('1 to 4');
+    expect(refs['wren.hp']).toBe(3);
+  });
+
+  it('changing Bolt damage in the data updates every Bolt string', () => {
+    const shipped = loadContent();
+    const raw = cloneRaw();
+    const bolt = (raw.abilities as Record<string, Record<string, unknown>>).bolt!;
+    expect(bolt.damage).toBe(3);
+    bolt.damage = 7;
+    const pack = validateContent(raw);
+    const b = pack.abilities.bolt;
+
+    // The ability's own prose: the rules card, the inspect card, the button line.
+    expect(b.text).toContain('for 7.');
+    expect(b.effect).toContain('for 7,');
+    expect(shipped.abilities.bolt.text).toContain('for 3.');
+    for (const s of [b.text, b.effect, b.action]) expect(s).not.toMatch(/\bfor 3\b|\{/);
+
+    // The kit card over the ability button: its numbers come from the same entry.
+    const line = kitWords('bolt', { hit: b.damage, min: b.minRange, max: b.maxRange }, null).line;
+    expect(line).toContain('for 7.');
+
+    // Any text.json line that names {bolt.damage} follows too.
+    const copy = createCopy(pack.text);
+    const all = JSON.stringify(pack.text);
+    expect(all).not.toContain('{bolt.');
+    expect(copy.t('kit.bolt.line', { range: '1\u20134', damage: b.damage, shock: 1 })).toContain(
+      'for 7.',
+    );
+  });
+
+  it('changing Bolt reach updates its prose and the upgrade that names it', () => {
+    const raw = cloneRaw();
+    (raw.abilities as Record<string, Record<string, unknown>>).bolt!.maxRange = 5;
+    const pack = validateContent(raw);
+    expect(pack.abilities.bolt.text).toContain('1 to 5 away');
+    expect(pack.abilities.bolt.effect).toContain('1 to 5 away');
+    expect(pack.upgrades.grounded.text).toContain('instead of 5');
+  });
+
+  it('a hole naming no rule number fails validation', () => {
+    const raw = cloneRaw();
+    (raw.abilities as Record<string, Record<string, unknown>>).bolt!.text =
+      'Zap for {bolt.dmg}, a full stop.';
+    expect(() => validateContent(raw)).toThrow(/bolt\.dmg/);
+  });
+});

@@ -7,6 +7,7 @@
  * `buildHowTo` returns the panel's content; the caller puts it on the panel stack and closes it
  * when `onDone` fires ("Got it").
  */
+import { t } from '../content/copy';
 import type { HowToText } from '../content/types';
 import { PALETTE as P } from '../game/palette';
 import { TOKENS } from './carnival';
@@ -296,7 +297,7 @@ export function buildHowTo(doc: Document, words: HowToText, onDone: () => void):
     list.append(li);
     return li;
   });
-  const next = mk('button', 'sw-howto__btn sw-howto__btn--main', 'Got it');
+  const next = mk('button', 'sw-howto__btn sw-howto__btn--main', t('menus.howto.gotIt'));
   next.type = 'button';
   next.dataset.testid = 'howto-next';
   next.addEventListener('click', () => onDone());

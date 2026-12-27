@@ -10,6 +10,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createAudio, type SwAudio } from '../audio';
 import { sting } from '../audio/stings';
+import { t } from '../content/copy';
 import { kickerFor, loadStory, sceneAfterBattle, sceneBeforeBattle } from '../content/story';
 import type { SwCtx } from '../game/engine';
 import { linearRgb, PALETTE } from '../game/palette';
@@ -60,11 +61,8 @@ export function storyDue(state: GameState | null, when: 'before' | 'after'): str
 export function endShareText(state: GameState | null): string {
   const marks = starsOf(state?.run);
   const stars = marks.reduce((n, m) => n + m.stars, 0);
-  const tally =
-    stars > 0
-      ? ` ★ ${stars} ${stars === 1 ? 'star' : 'stars'} in ${marks.length} ${marks.length === 1 ? 'battle' : 'battles'}.`
-      : '';
-  return `Squallwright · The End\nI broke the storm and saved the coast.${tally}`;
+  const tally = stars > 0 ? t('story.share.tally', { n: stars, b: marks.length }) : '';
+  return t('story.share.text', { tally });
 }
 
 /**
@@ -110,10 +108,10 @@ export function createStoryScene(
         // pwa20: the campaign's end card ("The End") offers to share the run.
         share: scene.end
           ? {
-              label: shareSheetAvailable() ? SHARE_WORDS.share : 'Copy result',
+              label: shareSheetAvailable() ? SHARE_WORDS.share : t('story.share.copy'),
               run: () => {
                 const text = endShareText(opts.state);
-                return shareResult({ title: 'Squallwright', text }).then((how) =>
+                return shareResult({ title: t('story.share.title'), text }).then((how) =>
                   shareNote(how, text),
                 );
               },

@@ -181,11 +181,13 @@ export function createCrashGuard(opts: CrashGuardOptions): CrashGuard {
 export function exposeCrashProbe(win: Window): void {
   if (!import.meta.env.DEV) return;
   (win as unknown as { __swCrash: unknown }).__swCrash = {
+    // copy-ok: dev-only e2e probe message
     throwError(message = 'crash20 forced error') {
       win.setTimeout(() => {
         throw new Error(message);
       }, 0);
     },
+    // copy-ok: dev-only e2e probe message
     reject(message = 'crash20 forced rejection') {
       void Promise.reject(new Error(message));
     },

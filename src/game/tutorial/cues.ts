@@ -4,6 +4,7 @@
 // Order matters: when several cues trigger at once they queue in this order, and the tutorial
 // shows one at a time (D-014).
 
+import { t } from '../../content/copy';
 import { FIRST_HERO, heroMap } from '../../content/registry';
 import { intentTiles as rulesIntentTiles } from '../../rules/drowned';
 import type { Ctx } from '../../rules/state';
@@ -111,22 +112,22 @@ export interface Moment {
 export const CUE_TEXT: Record<LiveCueId, string> = {
   // guide17 (visual panel: "red arrows" the player never saw): named by what the board shows,
   // marks17's one red threat family (lines and tiles), so "marks", not "arrows".
-  intents: 'Red marks show where the Drowned hit next.',
-  select: 'Tap Wren, your lightning hero.',
-  move: 'Tap a lit tile to move {hero}; Undo reverses it.',
-  ability: 'Tap a lit target, then Confirm.',
-  endTurn: 'Tap End turn when done, or Hint if stuck.',
-  throwPick: 'Tap Osric to throw a Drowned with Gust.',
+  intents: t('tutorial.intents'),
+  select: t('tutorial.selectWright'),
+  move: t('tutorial.move'),
+  ability: t('tutorial.ability'),
+  endTurn: t('tutorial.endTurn'),
+  throwPick: t('tutorial.throwPick'),
   // guide17: the hero's name leads, the ability's name second ("Bolt" read as a fourth hero).
-  throwAim: "Osric's Gust: tap a marked Drowned, then Confirm.",
-  lancePick: 'Tap Hesper to freeze a Drowned with Rime.',
-  lanceAim: "Hesper's Rime: tap a marked Drowned, then Confirm.",
+  throwAim: t('tutorial.throwAim'),
+  lancePick: t('tutorial.lancePick'),
+  lanceAim: t('tutorial.lanceAim'),
   // pace17: the calm turn's practice target (R-10.1c), one per new hero.
-  throwPractice: 'Calm turn: practice. Tap Osric, then throw the beetle.',
+  throwPractice: t('cues.throwPractice'),
   // truth18 (casual 22/25: a bolt from ice worked): ice never conducts (R-2.2), so it stops a
   // Bolt chain; a Bolt still strikes a unit on it. "Outlined" names the two orange outlines.
-  boardNote: 'Outlined: white ice stops chains, brown rock stops throws.',
-  lancePractice: 'Calm turn: practice. Tap Hesper, then freeze a beetle.',
+  boardNote: t('cues.boardNote'),
+  lancePractice: t('cues.lancePractice'),
 };
 
 /**
@@ -135,8 +136,8 @@ export const CUE_TEXT: Record<LiveCueId, string> = {
  * both take the unit itself: the player taps the beetle, then Confirm.
  */
 export const PRACTICE_AIM_TEXT: Partial<Record<LiveCueId, string>> = {
-  throwPractice: "Osric's Gust: tap the beetle, then Confirm.",
-  lancePractice: "Hesper's Rime: tap a marked beetle, then Confirm.",
+  throwPractice: t('cues.throwAimPractice'),
+  lancePractice: t('cues.lanceAimPractice'),
 };
 
 /** Each wright's name and ability, for the `{hero}` / `{ability}` words. */
@@ -149,8 +150,8 @@ const HERO_WORDS: Readonly<Record<string, { hero: string; ability: string }>> = 
 export function cueWords(text: string, def: string | undefined): string {
   const w = def ? HERO_WORDS[def] : undefined;
   return text
-    .replace(/\{hero\}/g, w?.hero ?? 'your hero')
-    .replace(/\{ability\}/g, w?.ability ?? 'an ability');
+    .replace(/\{hero\}/g, w?.hero ?? t('cues.yourHero'))
+    .replace(/\{ability\}/g, w?.ability ?? t('cues.anAbility'));
 }
 
 export interface CueDef {
