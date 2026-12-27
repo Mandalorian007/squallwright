@@ -598,6 +598,8 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 | Shellback | 3 | 2 | melee 2 | braced, armor 2 |
 | Siphon | 2 | 3 | melee 1 + charge | flier, drinks lightning |
 | Tidecaller | 2 | 2 | flood a 2×2 with a tile within 3 (Chebyshev) | |
+| Harpooner (enemies21) | 3 | 2 | `line` of 3 for 1, drags 1 (a hook) | hardy on the Gale Cliffs |
+| Raker (enemies21) | 3 | 3 | sweep 1 (the facing tile and both beside it) | hardy in the Rime Fens |
 | **The Maelstrom** (boss) | 10 | 0 | pull (R-11.8) | size 2, braced, boss |
 | **The Engine** (boss, phase 2) | 10 | 0 | 3 lightning strikes for 2 | size 2, braced, boss, can't be frozen |
 | **The Dredger** (Reedwater boss, R-11.7d) | 12 | 3 | `line` of 4 for 1, digs ground to water | boss, conductive |
@@ -608,6 +610,10 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
 
 - **melee** `{dx, dy}` — relative: it **moves with the unit**. Hits the tile `unit + (dx,dy)` (nothing if
   off the board). This is why pushing a beetle makes it "swing at grass".
+- **sweep** `{dx, dy}` (enemies21) — relative like melee. Hits `F = unit + (dx,dy)`, then the two tiles
+  beside F across the swing, `F − (|dy|,|dx|)` then `F + (|dy|,|dx|)`, each for `damage` (off-board
+  tiles dropped). A north or south swing runs along the row, an east or west one down the column.
+  Size 1 only (validated). (`drowned.ts:intentTiles`, `drowned.ts:attackUnit`)
 - **lob** `{x, y}` — fixed tile: moving the spitter **doesn't change its aim**.
 - **flood** `{x, y}` — fixed 2×2: in reading order, a house is hit (cause `flood`); ground (wet or
   dry) becomes water. Units on the tiles take nothing and are not mired. A flood with `frost` set is
@@ -622,7 +628,7 @@ intent's number. Surfaced Drowned get the next numbers, in mark order.
   (`drowned.ts:lineTiles`, `drowned.ts:intentTiles`, `drowned.ts:attackUnit`)
 - **strikes** `{tiles}` — fixed: `strike(tile, 2, engine)` for each, in order.
 
-A melee/lob/line hit on a tile with a unit damages that unit whatever its side: **Drowned hit each
+A melee/sweep/lob/line hit on a tile with a unit damages that unit whatever its side: **Drowned hit each
 other.** On a house it is a house hit. On an empty tile nothing happens.
 
 **R-11.3 Spawn marks.** At each telegraph with `turn < turnLimit` (or every turn when `turnLimit = 0`),
@@ -657,6 +663,7 @@ mark is visible.
    Mired, immobile (move 0), size-2 and frozen units have R = {own tile}. (`drowned.ts:destinations`)
 2. **Options** at each destination D (D in reading order, then option order):
    - melee: the 4 adjacent tiles in direction order (on the board);
+   - sweep: the 4 directions in direction order whose facing tile is on the board;
    - lob: every tile at Chebyshev distance 2–4 from D, reading order;
    - flood: every on-board 2×2 (by top-left, reading order) with a tile within Chebyshev `reach` of D
      (3 for the Tidecaller, 1 for a singer); flagged as a frost song on a singer's even turns
@@ -689,8 +696,8 @@ cleared; a Siphon's charge resets to 0 after its attack.
 `regions.json`). In that region's **regular battles** (`kind: 'battle'`) a hardy kind has **+1 max HP**,
 on the opening Drowned and on every one that surfaces (`drowned.ts:drownedHp`); the `surface` event
 then carries `hp`. Bosses and boss fights (with the Drowned a boss calls) keep the def's HP. The daily
-is a regular battle in its map's region, so a daily on a cliffs or fens map has hardy beetles too. Today: beetles are hardy on the Gale Cliffs and in the Rime Fens
-(4 HP), so after Act I one Bolt or one slam no longer sinks a fresh beetle: it takes a combo, a bump, or
+is a regular battle in its map's region, so a daily on a cliffs or fens map has hardy beetles too. Today: beetles are hardy on the Gale Cliffs and in the Rime Fens, with the Harpooner on the cliffs and
+the Raker in the fens (enemies21) (4 HP), so after Act I one Bolt or one slam no longer sinks a fresh beetle: it takes a combo, a bump, or
 a fall.
 
 - **Brine beetle** — "goes for whatever is warm": houses first, then wrights. Counter: push it so the
@@ -706,6 +713,12 @@ a fall.
   likes conducting tiles. Counter: gust it out of the water first.
 - **Tidecaller** — floods a 2×2 each turn: houses in it are hit, ground in it becomes water (which
   conducts your chains).
+- **Harpooner** (enemies21) — the Anchor's chain in a small body: a `line` of 3 with `drag` 1 in any
+  of the 4 directions. It catches the first unit or house (R-11.7e's chain rules and its AI value);
+  a unit takes 1 and is hauled 1 tile toward it, so a unit right beside it also bumps it. Counter:
+  push it off the line (the hook moves with it), or leave something worthless first in line.
+- **Raker** (enemies21) — sweeps the tile it faces and both beside it for 1 each. Counter: don't
+  stand side by side in front of it; push it so the swing faces empty ground.
 
 **R-11.6 Surfacing** is R-10.4 step 6. Opening marks (R-10.1b) surface at the end of turn 1 by the
 same step.

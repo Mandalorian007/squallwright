@@ -2,6 +2,7 @@
 // reference, and either returns a typed `ContentPack` or throws one `ContentError` that lists every
 // problem with the path to the bad field. Unknown keys are errors too, so a typo fails loudly.
 
+import type { AttackDef } from '../rules/types';
 import { fillRuleNumbers, holes, ruleRefs, ruleVars } from './template';
 import type { MapEntry } from './types';
 import {
@@ -717,8 +718,10 @@ const UNIT_KEYS = [
   'nextPhase',
 ] as const;
 
-const ATTACK_KEYS: Record<string, readonly string[]> = {
+/** Every attack kind's keys. Typed by `AttackDef['kind']`, so a new kind fails tsc until listed. */
+const ATTACK_KEYS: Record<AttackDef['kind'], readonly string[]> = {
   melee: ['damage'],
+  sweep: ['damage'],
   lob: ['damage', 'minRange', 'maxRange'],
   flood: ['size', 'reach'],
   pull: [],
@@ -771,10 +774,20 @@ function checkUnit(c: Check, id: string, v: unknown): void {
   const atk = c.obj(u.attack, `${p}.attack`);
   if (atk && c.oneOf(atk.kind, `${p}.attack.kind`, Object.keys(ATTACK_KEYS))) {
     const q = `${p}.attack`;
-    c.keys(atk, q, ['kind', ...(ATTACK_KEYS[atk.kind] ?? [])], ATTACK_OPTIONAL[atk.kind] ?? []);
+    c.keys(
+      atk,
+      q,
+      ['kind', ...((ATTACK_KEYS as Record<string, readonly string[]>)[atk.kind] ?? [])],
+      ATTACK_OPTIONAL[atk.kind] ?? [],
+    );
     switch (atk.kind) {
       case 'melee':
         c.int(atk.damage, `${q}.damage`, 1);
+        break;
+      case 'sweep':
+        // The Raker's swing: front tile plus both beside it, from a 1-tile footprint only.
+        c.int(atk.damage, `${q}.damage`, 1);
+        if (u.size !== 1) c.fail(`${p}.size`, 'a sweep attacker is size 1');
         break;
       case 'lob':
         c.int(atk.damage, `${q}.damage`, 1);
