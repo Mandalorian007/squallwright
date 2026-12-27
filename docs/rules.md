@@ -1143,7 +1143,7 @@ Each is a choice where the design is silent. Accept by number.
 | P-27 | Region bosses as R-11.7, marked provisional until M3. **Superseded by D-026:** the real bosses are R-11.7 to R-11.7f. | Unblocks content without locking design. |
 | P-28 | A unit on a spawn mark at surfacing takes 1 (any side, modifiers apply) and the spawn is cancelled for good. | Sit. 1. |
 | P-29 | A wright at 0 HP, fallen or eaten is out for the battle and returns at full HP next battle; all three down loses the run. | Sit. 8 "wright lost"; keeps glass as the run's only health. |
-| P-30 | Undo a move until an ability resolves after it; Stillwater rewinds the turn once per battle. | Design "Calm rewind / Stillwater: one hour per storm". |
+| P-30 | Undo a move until an ability resolves after it; Stillwater rewinds the turn as often as the player likes (D-032). | Design "Calm rewind / Stillwater: one hour per storm". |
 | P-31 | Preview = applyAction on a copy; `forecastTurn` simulates endTurn with Fog-hidden marks removed. | "The board tells the truth"; Fog is the one sanctioned unknown. |
 | P-32 | A won battle mends 1 glass, 2 if no house was hit (max 7); a core can mend 2 (D-020). | "Houses feed the barometer"; gives a reason to play clean. Open: Q-3. |
 | P-33 | Seeds derived by name (R-14.5) so region order doesn't change the battles. | Daily fairness. |
