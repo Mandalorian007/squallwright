@@ -74,6 +74,9 @@ passed (177/178). The one failure left was the pinned pool list in step 4.
 
 A **boss map** is the same, with `kind: "boss"` and the region's `bossMap` set to it.
 
+The title's **Battles** list (`src/game/battles.ts` `battleList`) reads the pools and boss maps,
+so a new map shows there by itself, locked until a player wins it in a run. Nothing to add.
+
 <a id="story"></a>
 ## A story line or bark
 
@@ -416,6 +419,11 @@ quietly. To keep them:
 3. **[code] A test** in `src/game/controller/save-guard.test.ts` with a real old save (copy one
    from `localStorage['thunderclap:squallwright:run']` before you change the shape).
    - Catches: T (`save-guard.test.ts` pins `SAVE_MIGRATIONS` to the versions it knows).
+
+The best-stars record (`battles` slot, `src/game/battles.ts`) is versioned the same way: bump
+`BATTLES_VERSION`, add a `BATTLES_MIGRATIONS` step and a case in `src/game/battles.test.ts`. A
+new progress slot of any kind goes in `PROGRESS_SLOTS` (`src/game/settings.ts`) so Reset progress
+clears it.
 
 **Error screens** (`src/game/crash/`): a scene that throws shows "Something went wrong" with
 Reload and Back to title; a stale deploy shows "New version available". To try them on the dev

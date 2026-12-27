@@ -1,0 +1,279 @@
+/**
+ * levels21: the title's Battles list. Every battle by region, its name and best stars; a won
+ * battle (bosses too) is a button that replays it, one not yet won is dim with "Win it in a run".
+ * The same storm-glass card as How to play, one screen that scrolls, mobile first (390x844).
+ *
+ * Also the replay's result: `decorateReplayResult` turns the HUD's result panel buttons into
+ * Replay / Back and adds the best-stars line ("Best ★★★ · New best!").
+ *
+ * Copy: text.json `levels` (`LEVELS_FALLBACK` if a pack has none). Pure DOM; no state of its own.
+ */
+import type { LevelsText } from '../content/types';
+import type { ListRegion } from '../game/battles';
+import { TOKENS } from './carnival';
+import { iconSvg } from './glyphs';
+
+export const LEVELS_FALLBACK: LevelsText = {
+  title: 'Battles',
+  note: 'Play any battle you have won again. Beat your best to earn more stars.',
+  empty: 'Win a battle in a run and it shows up here.',
+  locked: 'Win it in a run',
+  boss: 'Boss',
+  best: 'Best',
+  newBest: 'New best!',
+  replay: 'Replay',
+  back: 'Back',
+  done: 'Done',
+  stars: 'Stars',
+};
+
+const CSS = `
+.tc-panel:has(> .sw-levels), .tc-panel:has(.sw-levels) { ${TOKENS}
+  background: var(--sc-glass-solid); border: 3px solid var(--sc-line); border-radius: 20px; color: var(--sc-text);
+  box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22),
+    inset 0 0 28px rgba(120, 190, 195, 0.1), 0 5px 0 rgba(2, 8, 10, 0.8), 0 18px 40px rgba(0, 0, 0, 0.5); }
+.tc-panel-host:has(.sw-levels) .tc-backdrop { background: var(--sc-scrim); }
+.sw-levels { ${TOKENS}
+  font-family: var(--sw-font-body); color: var(--sc-text); display: flex; flex-direction: column;
+  gap: 10px; width: min(88vw, 460px); max-height: min(86vh, 760px); text-align: left; }
+.sw-levels__top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sw-levels__kicker { margin: 0; font-family: var(--sc-font); font-weight: 900; font-size: 30px;
+  line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; text-shadow: 0 3px 0 var(--sc-line); }
+.sw-levels__total { display: flex; align-items: center; gap: 4px; font-family: var(--sc-font);
+  font-weight: 800; font-size: 22px; color: var(--sc-gold); white-space: nowrap; }
+.sw-levels__total .sw-ico { width: 22px; height: 22px; }
+.sw-levels__total small { font-size: 15px; color: var(--sc-soft); font-weight: 700; }
+.sw-levels__note { margin: 0; font-size: 15px; line-height: 1.3; color: var(--sc-soft); }
+.sw-levels__list { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0;
+  padding: 2px 2px 4px; overscroll-behavior: contain; }
+.sw-levels__region { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.sw-levels__rname { margin: 0; font-family: var(--sc-font); font-size: 17px; font-weight: 800;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--sc-soft); }
+.sw-levels__row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 12px;
+  border-radius: 12px; border: 3px solid var(--sc-line); font: inherit; color: var(--sc-text); text-align: left;
+  background: linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%);
+  box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22), 0 4px 0 rgba(2, 8, 10, 0.75);
+  touch-action: manipulation; }
+button.sw-levels__row { cursor: pointer; }
+button.sw-levels__row:active { transform: translateY(3px); }
+button.sw-levels__row:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 3px; }
+.sw-levels__row[data-locked] { background: rgba(16, 28, 32, 0.72); box-shadow: none; border-style: dashed;
+  border-color: rgba(185, 205, 202, 0.28); color: rgba(185, 205, 202, 0.6); }
+.sw-levels__name { flex: 1 1 auto; min-width: 0; font-family: var(--sc-font); font-weight: 800; font-size: 19px;
+  line-height: 1.1; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.sw-levels__boss { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-weight: 800;
+  letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; color: var(--sc-ink);
+  background: var(--sc-soft); }
+.sw-levels__lock { flex: none; font-size: 14px; font-weight: 600; }
+.sw-levels__stars { flex: none; display: flex; gap: 2px; }
+.sw-levels__star { display: block; color: rgba(185, 205, 202, 0.25); }
+.sw-levels__star[data-on] { color: var(--sc-gold); }
+.sw-levels__star .sw-ico { width: 24px; height: 24px; }
+.sw-levels__row-go { flex: none; display: block; color: var(--sc-text); }
+.sw-levels__row-go .sw-ico { width: 18px; height: 18px; }
+.sw-levels__empty { margin: 0; font-size: 16px; color: var(--sc-text); }
+.sw-levels__btn { flex: 1 1 0; min-height: 56px; padding: 4px 12px; border-radius: 12px; font-family: var(--sc-font);
+  font-weight: 800; font-size: 24px; letter-spacing: 0.02em; cursor: pointer; touch-action: manipulation;
+  color: var(--sc-text); border: 3px solid var(--sc-line);
+  background: linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%);
+  box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22), 0 4px 0 rgba(2, 8, 10, 0.75); }
+.sw-levels__btn:active { transform: translateY(3px); }
+.sw-levels__btn:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 3px; }
+.sw-levels__foot { display: flex; padding-bottom: 4px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sw-levels { width: min(92vw, 760px); max-height: 90vh; gap: 6px; }
+  .sw-levels__kicker { font-size: 24px; }
+  .sw-levels__region { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .sw-levels__rname { grid-column: 1 / -1; }
+  .sw-levels__row { min-height: 46px; }
+  .sw-levels__btn { min-height: 46px; font-size: 20px; }
+}
+/* The replay's result: the best-stars line under the stars. */
+.sw-replay-best { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-family: var(--sc-font); font-weight: 800; font-size: 18px; color: var(--sc-soft); }
+.sw-replay-best__stars { color: var(--sc-gold); letter-spacing: 0.06em; }
+.sw-replay-best__new { color: var(--sc-ink); background: var(--sc-gold-bg); padding: 2px 8px; border-radius: 8px; }
+`;
+
+function ensureStyle(doc: Document): void {
+  if (doc.getElementById('sw-levels-style')) return;
+  const st = doc.createElement('style');
+  st.id = 'sw-levels-style';
+  st.textContent = CSS;
+  doc.head.append(st);
+}
+
+function mk<K extends keyof HTMLElementTagNameMap>(
+  doc: Document,
+  tag: K,
+  cls: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const el = doc.createElement(tag);
+  el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function starRow(doc: Document, n: number): HTMLElement {
+  const row = mk(doc, 'span', 'sw-levels__stars');
+  row.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 3; i++) {
+    const s = mk(doc, 'span', 'sw-levels__star');
+    if (i < n) s.dataset.on = '';
+    s.append(iconSvg('star'));
+    row.append(s);
+  }
+  return row;
+}
+
+export interface BattleListOptions {
+  list: readonly ListRegion[];
+  total: { got: number; of: number };
+  words?: LevelsText;
+  /** A won battle was picked: replay it. */
+  onPick(mapId: string): void;
+  onDone(): void;
+}
+
+/** The list's panel content (the caller puts it on the panel stack). */
+export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLElement {
+  ensureStyle(doc);
+  const w = opts.words ?? LEVELS_FALLBACK;
+  const root = mk(doc, 'div', 'sw-levels');
+  root.dataset.testid = 'battle-list';
+  const top = mk(doc, 'div', 'sw-levels__top');
+  const total = mk(doc, 'p', 'sw-levels__total');
+  total.dataset.testid = 'battle-list-total';
+  total.setAttribute('aria-label', `${w.stars}: ${opts.total.got} of ${opts.total.of}`);
+  total.append(iconSvg('star'), doc.createTextNode(String(opts.total.got)));
+  const of = mk(doc, 'small', '', `/${opts.total.of}`);
+  total.append(of);
+  top.append(mk(doc, 'h2', 'sw-levels__kicker', w.title), total);
+  const list = mk(doc, 'div', 'sw-levels__list');
+  let any = false;
+  for (const r of opts.list) {
+    const sec = mk(doc, 'section', 'sw-levels__region');
+    sec.dataset.region = r.id;
+    sec.append(mk(doc, 'h3', 'sw-levels__rname', r.name));
+    for (const b of r.battles) {
+      const name = mk(doc, 'span', 'sw-levels__name', b.name);
+      if (b.boss) name.append(mk(doc, 'span', 'sw-levels__boss', w.boss));
+      if (b.unlocked) {
+        any = true;
+        const row = mk(doc, 'button', 'sw-levels__row');
+        row.type = 'button';
+        row.dataset.testid = `battle-${b.id}`;
+        row.dataset.stars = String(b.best);
+        row.setAttribute('aria-label', `${w.replay} ${b.name}: ${b.best} of 3 stars`);
+        const go = mk(doc, 'span', 'sw-levels__row-go');
+        go.setAttribute('aria-hidden', 'true');
+        go.append(iconSvg('play'));
+        row.append(name, starRow(doc, b.best), go);
+        row.addEventListener('click', () => opts.onPick(b.id));
+        sec.append(row);
+      } else {
+        const row = mk(doc, 'div', 'sw-levels__row');
+        row.dataset.testid = `battle-${b.id}`;
+        row.dataset.locked = '';
+        row.dataset.stars = '0';
+        row.append(name, mk(doc, 'span', 'sw-levels__lock', w.locked));
+        sec.append(row);
+      }
+    }
+    list.append(sec);
+  }
+  const note = mk(doc, 'p', any ? 'sw-levels__note' : 'sw-levels__empty', any ? w.note : w.empty);
+  const done = mk(doc, 'button', 'sw-levels__btn', w.done);
+  done.type = 'button';
+  done.dataset.testid = 'battle-list-done';
+  done.addEventListener('click', () => opts.onDone());
+  const foot = mk(doc, 'div', 'sw-levels__foot');
+  foot.append(done);
+  root.append(top, note, list, foot);
+  return root;
+}
+
+/** The panel stack's push, as much of it as this needs (the engine's `ui.stack`). */
+interface StackLike {
+  push(opts: {
+    content: HTMLElement;
+    label: string;
+    modal: boolean;
+    dismissible: boolean;
+    closeOnBackdrop?: boolean;
+    className?: string;
+    onClose?: () => void;
+  }): { close(): void };
+}
+
+/** Open the Battles list on the panel stack. Picking a battle closes it first. */
+export function openBattleList(
+  stack: StackLike,
+  doc: Document,
+  opts: Omit<BattleListOptions, 'onDone'> & { onClose?: () => void },
+): { close(): void } {
+  let handle: { close(): void } | null = null;
+  const el = buildBattleList(doc, {
+    ...opts,
+    onPick: (id) => {
+      handle?.close();
+      opts.onPick(id);
+    },
+    onDone: () => handle?.close(),
+  });
+  handle = stack.push({
+    content: el,
+    label: (opts.words ?? LEVELS_FALLBACK).title,
+    modal: true,
+    dismissible: true,
+    closeOnBackdrop: true,
+    className: 'sw-panel-host',
+    onClose: () => opts.onClose?.(),
+  });
+  return handle;
+}
+
+/** "★★☆" for a best of 0-3. */
+const starWord = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+/**
+ * The replay's result panel (the HUD's `.sw-result`): Continue reads Replay, Back to title reads
+ * Back (the scene's exits do the rest), and the best stars show under the battle's own, with
+ * "New best!" when this replay beat the record. No panel (a stand-in HUD): nothing to do.
+ */
+export function decorateReplayResult(
+  doc: Document,
+  note: { best: number; improved: boolean } | null,
+  words: LevelsText = LEVELS_FALLBACK,
+): boolean {
+  const panel = doc.querySelector<HTMLElement>('.sw-result');
+  if (!panel) return false;
+  ensureStyle(doc);
+  panel.dataset.replay = '';
+  const go = panel.querySelector<HTMLElement>('[data-testid="result-continue"]');
+  const back = panel.querySelector<HTMLElement>('[data-testid="result-quit"]');
+  if (go) {
+    go.textContent = words.replay;
+    go.dataset.testid = 'replay-again';
+  }
+  if (back) {
+    back.textContent = words.back;
+    back.dataset.testid = 'replay-back';
+  }
+  if (note && note.best > 0) {
+    const line = mk(doc, 'p', 'sw-replay-best');
+    line.dataset.testid = 'replay-best';
+    line.dataset.best = String(note.best);
+    line.append(
+      doc.createTextNode(words.best),
+      mk(doc, 'span', 'sw-replay-best__stars', starWord(note.best)),
+    );
+    line.setAttribute('aria-label', `${words.best}: ${note.best} of 3`);
+    if (note.improved) line.append(mk(doc, 'span', 'sw-replay-best__new', words.newBest));
+    const title = panel.querySelector('.sw-panel__title');
+    if (title) title.after(line);
+    else panel.prepend(line);
+  }
+  return true;
+}
