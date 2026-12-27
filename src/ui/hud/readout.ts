@@ -100,10 +100,14 @@ export function mountReadout(hud: HudCore): void {
     }
     flag(hud.readout, 'more', isHelp && hud.helpMore && !hud.ctlNote);
     const b = hud.battle();
-    const bonus =
+    const intro =
       isHelp && !hud.ctlNote && !hud.bonusOff && b?.calm && b.bonus && b.phase === 'player'
         ? t('battle.bonus.intro', { goal: bonusLine(b.bonus) })
         : '';
+    // Only when the whole line still fits its two (landscape: three) lines: after a long help
+    // line it would be clamped away unseen and spill the band. The HUD chip names it anyway.
+    const base = lead.length + parts.reduce((n, p) => n + p.text.length + 3, 0);
+    const bonus = intro && base + intro.length + 1 <= 100 ? intro : '';
     const key = `${lead}|${isHelp}|${bonus}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
     if (key === readKey) return;
     readKey = key;

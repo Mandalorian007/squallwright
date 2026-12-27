@@ -518,8 +518,9 @@ const CSS = `
 }
 /* A short landscape phone: tighten so everything fits in one screen. */
 @media (orientation: landscape) and (max-height: 430px) {
-  /* depth24: a phone on its side has no row for the unlock line; the title's stars still count. */
-  .sw-run__unlock { display: none; }
+  /* depth24: a phone on its side has no row for the bonus / unlock line; the HUD chip showed the
+     bonus and the title's stars still count. */
+  .sw-run__extra { display: none; }
   /* clarity (critic C4): the weather keeps its name here too, on one line: "Rain ×4". */
   .sw-run__deck .sw-run__card { width: auto; grid-template-columns: auto auto auto;
     grid-template-rows: auto; column-gap: 4px; padding: 3px 6px; }
@@ -643,6 +644,12 @@ const CARNIVAL_RUN = `
 .sw-run__saved[data-all] { color: var(--sc-gold); }
 .sw-run__win .sw-run__chips { margin-top: 2px; }
 .sw-run__win .sw-run__chip { font-size: clamp(15px, 2.4vmin, 18px); }
+/* depth24: a laptop-height landscape screen (1280x720, 1024x768) needs the lift's room for the
+   bonus words in the stars' line: no lift, and a wider card so the lines wrap less. */
+@media (orientation: landscape) and (max-height: 800px) {
+  .sw-run__center--win { padding-bottom: 0; }
+  .sw-run__win { width: min(100%, 560px); }
+}
 @media (max-height: 460px) {
   /* No room for the portraits on a landscape phone: the beat keeps its confetti and its pause. */
   .sw-run__heroes { display: none; }

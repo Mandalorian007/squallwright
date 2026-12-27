@@ -537,28 +537,27 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       });
       words.append(nudge);
     }
-    // depth24: the bonus goal's star, said on its own line (met, or what it was), then how far
-    // the record's stars are from the next unlock.
+    // depth24: the bonus goal's star when met, then how far the record's stars are from the next
+    // unlock, sharing one row so the reward still fits a landscape screen. A missed bonus is
+    // already named in the stars' words ("Next time: … and <bonus>").
     const bonus =
       got && g.battle?.bonus ? battleGoals(g.battle).find((x) => x.id === 'bonus') : null;
-    if (bonus && g.battle?.bonus) {
-      const met = bonus.state === 'met';
+    const extra = el('p', 'sw-run__p sw-run__extra');
+    if (bonus && g.battle?.bonus && bonus.state === 'met') {
       const goal = bonusLine(g.battle.bonus);
-      const line = el(
-        'p',
-        'sw-run__p sw-run__bonus',
-        met ? t('battle.bonus.met', { goal }) : t('battle.bonus.missed', { goal }),
-      );
+      const line = el('span', 'sw-run__bonus', t('battle.bonus.met', { goal }));
       line.dataset.testid = 'run-bonus';
-      if (met) line.dataset.met = '';
-      win.append(line);
+      line.dataset.met = '';
+      extra.append(line);
     }
     const next = got ? deps.unlockNext?.() : null;
     if (next) {
-      const line = el('p', 'sw-run__p sw-run__unlock', t('flow.reward.unlockNext', next));
+      if (extra.childElementCount > 0) extra.append(' · ');
+      const line = el('span', 'sw-run__unlock', t('flow.reward.unlockNext', next));
       line.dataset.testid = 'run-unlock-next';
-      win.append(line);
+      extra.append(line);
     }
+    if (extra.childElementCount > 0) win.append(extra);
     // hearts18 (casual panel 17: "Hearts full!" after Osric was hit): two honest lines. The town
     // (house icon) says what the win repaired; the heroes (a heart) say who got hurt, by name.
     const heal = el('p', 'sw-run__heal');
