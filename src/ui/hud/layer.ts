@@ -246,7 +246,7 @@ export function mountLayer(hud: HudCore): HudLayer {
       // forecast, never the action's own events as if they were the Drowned's turn.
       const isForecast = !!p && p.events.some((e) => e.type === 'step');
       if (hud.endHover && (isForecast || !p)) {
-        hud.forecast = p ? readPreview(p, true) : null;
+        hud.forecast = p ? readPreview(p, true, { what: '', bonusFrom: hud.battle() }) : null;
         hud.hoverForecast = true;
       } else {
         if (p && hud.endHover) {
@@ -261,7 +261,8 @@ export function mountLayer(hud: HudCore): HudLayer {
     },
     setForecast(p) {
       hud.forecastNow = p;
-      hud.forecast = p ? readPreview(p, true) : null;
+      // fix25a: the turn's end tags a bonus it would lose (a hero hurt, the quick goal's turn).
+      hud.forecast = p ? readPreview(p, true, { what: '', bonusFrom: hud.battle() }) : null;
       hud.hoverForecast = false;
       hud.render();
     },

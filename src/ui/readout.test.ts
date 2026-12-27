@@ -534,3 +534,44 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
     expect(ev.some((e) => e.type === 'wrightDown' && e.unit === 'wren')).toBe(true);
   });
 });
+
+// fix25a (panel23c #4): an action that meets, advances or loses the bonus goal says so.
+describe('fix25a: the bonus tag on a preview', () => {
+  const battle = (bonus: Record<string, unknown>, o: Record<string, unknown> = {}) =>
+    ({ turn: 2, phase: 'player', bonus, units: [], ...o }) as unknown as NonNullable<
+      GameState['battle']
+    >;
+  const withAfter = (after: NonNullable<GameState['battle']>): Preview => ({
+    ...prev([]),
+    state: { ...state, battle: after },
+  });
+  it('earns, +1 and loses each add their tag, after the rest', () => {
+    const fall = { kind: 'fallKill', n: 2, count: 0 };
+    const plus = readPreview(withAfter(battle({ ...fall, count: 1 })), false, {
+      what: 'gust',
+      bonusFrom: battle(fall),
+    });
+    expect(plus.parts.at(-1)).toEqual({ text: t('battle.bonus.tag.plus'), tone: 'good' });
+    const earns = readPreview(withAfter(battle({ ...fall, count: 2, done: true })), false, {
+      what: 'gust',
+      bonusFrom: battle({ ...fall, count: 1 }),
+    });
+    expect(earns.text).toContain(t('battle.bonus.tag.earns'));
+    const noHurt = { kind: 'noHurt', count: 0 };
+    const loses = readPreview(withAfter(battle({ ...noHurt, failed: true })), true, {
+      what: '',
+      bonusFrom: battle(noHurt),
+    });
+    expect(loses.parts.at(-1)).toEqual({ text: t('battle.bonus.tag.loses'), tone: 'bad' });
+  });
+  it('no tag with no change, or with no battle to read against', () => {
+    const fall = { kind: 'fallKill', n: 2, count: 0 };
+    const none = readPreview(withAfter(battle(fall)), false, {
+      what: 'gust',
+      bonusFrom: battle(fall),
+    });
+    expect(none.text).not.toContain('★');
+    const bare = readPreview(withAfter(battle({ ...fall, count: 1 })), false, { what: 'gust' });
+    expect(bare.text).not.toContain('★');
+  });
+});

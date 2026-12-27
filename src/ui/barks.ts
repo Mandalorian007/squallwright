@@ -235,7 +235,9 @@ ${heroCss('.sw-bark[data-who="$"]', '--sc-hero: var(--sc-$, $ui);')}
 @media (prefers-reduced-motion: reduce) { .sw-bark, .sw-bark[data-on] { transform: translate(-50%, 0); } }
 /* polish14: the pill sits on the help line; its words would peek out at both ends, so they step
    aside (the line's box stays, nothing moves) until the bark is gone. */
-html[data-sw-bark] .sw-read .sw-read__body { visibility: hidden; }
+/* fix25a (panel23c bug 3): every part of the line steps aside, not only its body: the lead and
+   the calm turn's bonus words peeked out past the pill's end. Every orientation. */
+html[data-sw-bark] .sw-read .sw-read__line > * { visibility: hidden; }
 `;
 
 function ensureCss(doc: Document): void {

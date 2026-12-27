@@ -8,8 +8,9 @@
 import { t } from '../content/copy';
 import { settleBattle } from '../rules/run';
 import { cloneGame } from '../rules/state';
-import type { GameEvent, Preview, UnitId } from '../rules/types';
+import type { BattleState, GameEvent, Preview, UnitId } from '../rules/types';
 import { doomWords } from './hint';
+import { bonusTag } from './outcome';
 import {
   isBossDef,
   isWright,
@@ -98,6 +99,8 @@ export interface ActionContext {
   after?: Preview | null;
   /** The storm-glass now, before the action (to read the preview's own glass against). */
   glassNow?: number;
+  /** fix25a: the battle before the action, to tag what it does to the bonus goal ("Earns ★"). */
+  bonusFrom?: BattleState | null;
 }
 
 /**
@@ -232,6 +235,10 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
       parts.push(...delta);
     }
   }
+
+  // fix25a (panel23c #4): what it does to the bonus goal, last (the houses and heroes lead).
+  const tag = bonusTag(ctx?.bonusFrom, p.state?.battle);
+  if (tag) parts.push({ text: tag.text, tone: tag.tone });
 
   // An action that costs glass now leads with that cost, no "After this gust:" before it.
   // "Clears the shore: battle won" stands alone: it already says what the action does, and so

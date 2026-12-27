@@ -1776,7 +1776,7 @@
       },
       "chip": {
         "multiKill": "{n} in one strike",
-        "quick": "By turn {n}",
+        "quick": "Win by T{n}",
         "noHurt": "No hero hurt",
         "weatherKill": "Weather kill",
         "fallKill": "Edge drop",
@@ -1786,7 +1786,13 @@
         "chainKill": "Water zap",
         "feedKill": "Feed it"
       },
-      "count": "{label} {count}/{n}"
+      "count": "{label} {count}/{n}",
+      "tag": {
+        "earns": "Earns ★",
+        "plus": "★ +1",
+        "loses": "Loses ★"
+      },
+      "earned": "Bonus ★ earned"
     }
   },
   "unlocks": {

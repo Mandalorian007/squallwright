@@ -1220,12 +1220,55 @@ describe('depth24: bonus chip, intro line, Tempest Hint', () => {
     withBonus({ kind: 'noHurt', count: 0, failed: true });
     expect(q('[data-testid="bonus-chip"]')?.dataset.state).toBe('failed');
   });
-  it('no chip with no bonus, or in the battle the tutorial teaches', () => {
+  it('no chip with no bonus; the tutorial battle keeps its chip but not its calm-turn line', () => {
     withBonus(undefined);
     expect(q('[data-testid="bonus-chip"]')?.hidden).toBe(true);
-    withBonus({ kind: 'quick', turn: 3, count: 0 });
+    // fix25a (panel23c #5): battle 1's bonus counts in its result, so the chip shows it.
+    withBonus({ kind: 'quick', turn: 3, count: 0 }, true);
     hud.setBonusOff?.(true);
-    expect(q('[data-testid="bonus-chip"]')?.hidden).toBe(true);
+    hud.setHelp('Tap a wright to act');
+    const chip = q('[data-testid="bonus-chip"]');
+    expect(chip?.hidden).toBe(false);
+    expect(chip?.textContent).toBe(t('battle.bonus.chip.quick', { n: 3 }));
+    expect(q('[data-testid="bonus-intro"]')?.hidden).toBe(true);
+  });
+  it('fix25a: the pill says its short goal with the count, from copy', () => {
+    withBonus({ kind: 'fallKill', n: 2, count: 0 });
+    expect(q('[data-testid="bonus-chip"] .sw-turn__bonuslabel')?.textContent).toBe(
+      t('battle.bonus.count', { label: t('battle.bonus.chip.fallKill'), count: 0, n: 2 }),
+    );
+    withBonus({ kind: 'noHurt', count: 0 });
+    expect(q('[data-testid="bonus-chip"] .sw-turn__bonuslabel')?.textContent).toBe(
+      t('battle.bonus.chip.noHurt'),
+    );
+  });
+  it('fix25a: once the goal is met or missed the calm-turn line stops naming it', () => {
+    withBonus({ kind: 'fallKill', n: 1, count: 1, done: true }, true);
+    hud.setHelp('Tap a wright to act');
+    expect(q('[data-testid="bonus-intro"]')?.hidden).toBe(true);
+    withBonus({ kind: 'noHurt', count: 0, failed: true }, true);
+    hud.setHelp('Tap a wright to act');
+    expect(q('[data-testid="bonus-intro"]')?.hidden).toBe(true);
+  });
+  it('fix25a: meeting the goal stamps "Bonus ★ earned" once; a miss stamps nothing', () => {
+    withBonus({ kind: 'fallKill', n: 1, count: 0 });
+    expect(document.querySelector('[data-testid="bonus-earned"]')).toBeNull();
+    const b = structuredClone(state.battle!);
+    b.bonus = { kind: 'fallKill', n: 1, count: 1, done: true };
+    state = { ...state, battle: b };
+    hud.sync(state);
+    const stamp = document.querySelector('[data-testid="bonus-earned"]');
+    expect(stamp?.textContent).toBe(t('battle.bonus.earned'));
+    hud.sync(state);
+    expect(document.querySelectorAll('[data-testid="bonus-earned"]').length).toBe(1);
+    stamp?.remove();
+    withBonus({ kind: 'noHurt', count: 0 });
+    const f = structuredClone(state.battle!);
+    f.bonus = { kind: 'noHurt', count: 0, failed: true };
+    state = { ...state, battle: f };
+    hud.sync(state);
+    expect(document.querySelector('[data-testid="bonus-earned"]')).toBeNull();
+    expect(q('[data-testid="bonus-chip"]')?.dataset.state).toBe('failed');
   });
   it('the calm turn names the bonus goal after the help line', () => {
     withBonus({ kind: 'multiKill', n: 2, count: 0 }, true);
@@ -1233,6 +1276,14 @@ describe('depth24: bonus chip, intro line, Tempest Hint', () => {
     const intro = q('[data-testid="bonus-intro"]');
     expect(intro?.hidden).toBe(false);
     expect(intro?.textContent).toContain('★');
+  });
+  it('fix25a: the calm line is marked and names itself in full', () => {
+    withBonus({ kind: 'multiKill', n: 2, count: 0 }, true);
+    hud.setHelp('Tap a wright to act');
+    const read = q('.sw-read');
+    expect(read?.hasAttribute('data-calm')).toBe(true);
+    expect(read?.getAttribute('aria-label')).toContain('Tap a wright to act');
+    expect(read?.getAttribute('aria-label')).toContain('★');
   });
   it('Tempest hides the Hint button', () => {
     const hint = () => q<HTMLButtonElement>('.sw-ctl__hint');

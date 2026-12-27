@@ -329,7 +329,13 @@ export function mountInspect(hud: HudCore): void {
     const what = (a && ABILITY_NAME[a]) || 'move';
     const before = hud.forecastNow;
     const after = before && p.state.battle?.phase === 'player' ? forecastAfter(p) : null;
-    const ctx = { what: what.toLowerCase(), before, after, glassNow: hud.game?.battle?.glass };
+    const ctx = {
+      what: what.toLowerCase(),
+      before,
+      after,
+      glassNow: hud.game?.battle?.glass,
+      bonusFrom: hud.game?.battle ?? null,
+    };
     const r = readPreview(p, false, ctx);
     const stuck = a ? null : noActAfter(p, hud.sel.unit ?? null);
     if (!stuck) return r;

@@ -530,7 +530,18 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       nudge.type = 'button';
       nudge.dataset.testid = 'run-try-tempest';
       nudge.addEventListener('click', () => {
-        openSettings({ stack: ctx.ui.stack, doc, from: 'pause' });
+        // fix25a (panel23c bug 1): back on the same reward when it closes, redrawn (the nudge
+        // goes once the level is Tempest), with focus on its main button again.
+        openSettings({
+          stack: ctx.ui.stack,
+          doc,
+          from: 'pause',
+          onClose: () => {
+            if (screenOf(ctl.state) !== 'reward') return;
+            render(ctl.state, true);
+            primary?.focus({ preventScroll: true });
+          },
+        });
         doc
           .querySelector<HTMLElement>('[data-testid="set-difficulty-note"]')
           ?.scrollIntoView({ block: 'center' });

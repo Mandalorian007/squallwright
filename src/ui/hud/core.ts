@@ -105,8 +105,13 @@ export interface HudCore {
   turnAim: HTMLSpanElement;
   /** depth24: the bonus goal's chip (the third star): pending, done ✓ or failed ✕. */
   turnBonus: HTMLSpanElement;
-  /** depth24: the battle the tutorial teaches shows no bonus goal (its stars still count). */
+  /**
+   * depth24: the battle the tutorial teaches. fix25a (panel23c #5): its chip shows like any
+   * battle's (its bonus counts in the result), only the calm turn's "Bonus ★: …" line is held back.
+   */
   bonusOff: boolean;
+  /** fix25a: the chip's state at the last render, to stamp "Bonus ★ earned" once as it is met. */
+  bonusWas: 'pending' | 'done' | 'failed' | null;
   turnText: HTMLSpanElement;
   renderMute: () => void;
   turn: HTMLDivElement;

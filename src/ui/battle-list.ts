@@ -12,8 +12,11 @@
 import { t } from '../content/copy';
 import type { LevelsText } from '../content/types';
 import type { ListRegion } from '../game/battles';
+import { battleGoals } from '../rules/goals';
+import type { BattleState } from '../rules/types';
 import { TOKENS } from './carnival';
 import { iconSvg } from './glyphs';
+import { bonusLine } from './words';
 
 /** The shipped words (text.json `levels`), for a pack that has none. */
 export const LEVELS_FALLBACK: LevelsText = {
@@ -105,6 +108,8 @@ button.sw-levels__row:focus-visible { outline: 3px solid var(--sc-text); outline
 .sw-replay-best { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
   font-family: var(--sc-font); font-weight: 800; font-size: 18px; color: var(--sc-soft); }
 .sw-replay-best__stars { color: var(--sc-gold); letter-spacing: 0.06em; }
+.sw-replay-bonus { margin: 0; text-align: center; font-weight: 700; color: var(--sc-soft); }
+.sw-replay-bonus[data-met] { color: var(--sc-gold); }
 .sw-replay-best__new { color: var(--sc-ink); background: var(--sc-gold-bg); padding: 2px 8px; border-radius: 8px; }
 `;
 
@@ -271,6 +276,7 @@ export function decorateReplayResult(
   doc: Document,
   note: { best: number; improved: boolean } | null,
   words: LevelsText = LEVELS_FALLBACK,
+  battle: BattleState | null = null,
 ): boolean {
   const panel = doc.querySelector<HTMLElement>('.sw-result');
   if (!panel) return false;
@@ -302,6 +308,24 @@ export function decorateReplayResult(
     if (note.improved) line.append(mk(doc, 'span', 'sw-replay-best__new', words.newBest));
     const title = panel.querySelector('.sw-panel__title');
     if (title) title.after(line);
+    else panel.prepend(line);
+  }
+  // fix25a (panel23c bug 10): the bonus goal, met or missed, as a run's reward says it.
+  const goal = battle?.bonus ? battleGoals(battle).find((g) => g.id === 'bonus') : null;
+  if (battle?.bonus && goal) {
+    const met = goal.state === 'met';
+    const what = bonusLine(battle.bonus);
+    const line = mk(
+      doc,
+      'p',
+      'sw-replay-bonus',
+      t(met ? 'battle.bonus.met' : 'battle.bonus.missed', { goal: what }),
+    );
+    line.dataset.testid = 'replay-bonus';
+    if (met) line.dataset.met = '';
+    const at =
+      panel.querySelector('[data-testid="replay-best"]') ?? panel.querySelector('.sw-panel__title');
+    if (at) at.after(line);
     else panel.prepend(line);
   }
   return true;

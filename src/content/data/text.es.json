@@ -1760,7 +1760,7 @@
       },
       "chip": {
         "multiKill": "{n} de un golpe",
-        "quick": "Turno {n}",
+        "quick": "Gana en T{n}",
         "noHurt": "Sin daño",
         "weatherKill": "Clima mata",
         "fallKill": "Al vacío",
@@ -1770,7 +1770,13 @@
         "chainKill": "Rayo por agua",
         "feedKill": "Al Remolino"
       },
-      "count": "{label} {count}/{n}"
+      "count": "{label} {count}/{n}",
+      "tag": {
+        "earns": "Gana \u2605",
+        "plus": "\u2605 +1",
+        "loses": "Pierde \u2605"
+      },
+      "earned": "Bonus \u2605 ganado"
     }
   },
   "unlocks": {

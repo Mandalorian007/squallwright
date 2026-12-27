@@ -252,8 +252,36 @@ test('fix24a: a three-star run win below Tempest offers it, opening Settings at 
   await animationsDone(page);
   if (process.env.FIX24A_SHOTS)
     await page.screenshot({ path: `${process.env.FIX24A_SHOTS}/after-reward-3star.png` });
-  await nudge.click();
+  await nudge.tap();
   await expect(tid(page, 'set-difficulty-note')).toBeVisible();
+  // fix25a (panel23c bug 1): the sheet opens above the reward card, so its Difficulty row takes
+  // the tap (it was under the card: the tap landed on the card and did nothing).
+  const tempest = tid(page, 'set-difficulty-tempest');
+  await tempest.scrollIntoViewIfNeeded();
+  await animationsDone(page);
+  const topIsSheet = await tempest.evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return !!hit && (hit === b || b.contains(hit));
+  });
+  expect(topIsSheet).toBe(true);
+  await tempest.tap();
+  await expect(tempest).toHaveAttribute('aria-pressed', 'true');
+  await tid(page, 'set-done').tap();
+  await expect(tid(page, 'settings')).toHaveCount(0);
+  // Back on the result, the nudge gone (the level is Tempest now) and Continue still there.
+  await expect(tid(page, 'run-reward')).toBeVisible();
+  await expect(tid(page, 'run-try-tempest')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as Win).__sw.run!.state().run?.stage)).toBe(
+    'reward',
+  );
+  expect(
+    await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('thunderclap:squallwright:settings') ?? '{}')?.d
+          ?.difficulty,
+    ),
+  ).toBe('tempest');
 });
 
 test('Reset progress clears the battle record', async ({ page }) => {

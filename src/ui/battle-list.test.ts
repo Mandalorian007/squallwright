@@ -102,6 +102,27 @@ describe('Battles list (levels21)', () => {
     expect(decorateReplayResult(document, null, words)).toBe(false);
   });
 
+  // fix25a (panel23c bug 10): the replay's result names its bonus goal, met or missed.
+  it('names the bonus goal under the best stars, met or missed', () => {
+    for (const [bonus, key] of [
+      [{ kind: 'fallKill', n: 1, count: 1, done: true }, 'battle.bonus.met'],
+      [{ kind: 'fallKill', n: 1, count: 0 }, 'battle.bonus.missed'],
+    ] as const) {
+      const panel = document.createElement('div');
+      panel.className = 'sw-panel sw-result';
+      panel.innerHTML =
+        '<h2 class="sw-panel__title">Shore cleared</h2>' +
+        '<button data-testid="result-continue">Continue</button>';
+      document.body.append(panel);
+      const battle = { turn: 3, turnLimit: 5, phase: 'won', bonus, stats: {} };
+      decorateReplayResult(document, { best: 2, improved: false }, words, battle as never);
+      const line = panel.querySelector<HTMLElement>('[data-testid="replay-bonus"]');
+      expect(line?.textContent).toBe(t(key, { goal: t('battle.bonus.goal.fallKill', { n: 1 }) }));
+      expect(line?.hasAttribute('data-met')).toBe(key === 'battle.bonus.met');
+      document.body.replaceChildren();
+    }
+  });
+
   // flow23 (panel23 #9): a win short of three stars offers the replay for all three.
   it('reads "Replay for ★★★" on a win with fewer than three stars', () => {
     for (const [stars, label] of [

@@ -518,9 +518,10 @@ const CSS = `
 }
 /* A short landscape phone: tighten so everything fits in one screen. */
 @media (orientation: landscape) and (max-height: 430px) {
-  /* depth24: a phone on its side has no row for the bonus / unlock line; the HUD chip showed the
-     bonus and the title's stars still count. */
-  .sw-run__extra { display: none; }
+  /* depth24 hid the bonus / unlock line here. fix25a (panel23c #6): it stays, as one compact
+     line (small, no wrap, cut with … rather than pushing the buttons off the screen). */
+  .sw-run__extra { font-size: 12px; line-height: 1.2; margin: 0; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; max-width: 100%; }
   /* clarity (critic C4): the weather keeps its name here too, on one line: "Rain ×4". */
   .sw-run__deck .sw-run__card { width: auto; grid-template-columns: auto auto auto;
     grid-template-rows: auto; column-gap: 4px; padding: 3px 6px; }
@@ -685,6 +686,9 @@ const SCREENS5 = `
     radial-gradient(110% 38% at 50% 110%, rgba(232, 168, 96, 0.30), rgba(232, 168, 96, 0) 70%),
     linear-gradient(180deg, #0f1d24 0%, #1c3540 50%, #2a4a52 100%);
 }
+/* fix25a (panel23c bug 1): the screen is its own stacking context, so its children's z-index
+   stays inside it and a sheet pushed on the stack (Settings from "Try Tempest") draws above it. */
+.sw-run { isolation: isolate; }
 .sw-run > .sw-party[data-behind] { position: absolute; z-index: 0; }
 .sw-run > :not(.sw-party) { position: relative; z-index: 1; }
 /* The map's weather: icon chips with names, then one plain line. */

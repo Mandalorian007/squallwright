@@ -7,6 +7,7 @@
  */
 
 import { t } from '../content/copy';
+import { type BonusShift, bonusShift } from '../rules/bonus';
 import type { BattleState, Dir, GameEvent, UnitId } from '../rules/types';
 import { dirWord, phaseWords, theUnit, unitShort } from './words';
 
@@ -344,4 +345,25 @@ export function heroDownLine(
     names: names.slice(0, -1).join(', '),
     last: names[names.length - 1]!,
   });
+}
+
+/** fix25a (panel23c #4): a preview's bonus tag ("Earns ★", "★ +1", "Loses ★"). */
+export interface BonusTag {
+  shift: BonusShift;
+  text: string;
+  tone: 'good' | 'bad';
+}
+
+/**
+ * What an action does to the bonus goal, as the tag the preview shows: read by `bonusShift` from
+ * the battle before it and the preview's own state after it. null: no goal, no change, or a goal
+ * already met or missed.
+ */
+export function bonusTag(
+  before: BattleState | null | undefined,
+  after: BattleState | null | undefined,
+): BonusTag | null {
+  const shift = bonusShift(before, after);
+  if (!shift) return null;
+  return { shift, text: t(`battle.bonus.tag.${shift}`), tone: shift === 'loses' ? 'bad' : 'good' };
 }
