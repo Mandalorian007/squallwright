@@ -36,8 +36,15 @@ export const STORY_SCENES = [
   'boss:reedwater',
   'boss:gale-cliffs',
   'boss:rime-fens',
+  'arrive:gale-cliffs',
+  'arrive:rime-fens',
+  'lost:reedwater',
+  'lost:gale-cliffs',
+  'lost:rime-fens',
+  'lost:drowned-bay',
   'eye',
   'ending',
+  'next-storm',
 ];
 
 /** Every kind with an intro card, weather included (src/ui/intro-card.ts INTRO_KINDS; intro-card.test.ts keeps
