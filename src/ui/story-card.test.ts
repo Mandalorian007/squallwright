@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../content/copy';
 import { loadStory } from '../content/story';
 import { BACKDROPS, backdropFor } from './backdrops';
 import {
@@ -57,7 +58,7 @@ describe('story card', () => {
   it('Skip is always there and ends at once', () => {
     const { done } = card('boss:reedwater');
     const skip = document.querySelector<HTMLButtonElement>('[data-testid="story-skip"]')!;
-    expect(skip.textContent).toBe('Skip');
+    expect(skip.textContent).toBe(t('story.skip'));
     skip.click();
     expect(done()).toBe(1);
   });
@@ -120,7 +121,7 @@ describe('story card', () => {
     const [a, b] = [...document.querySelectorAll<HTMLElement>('.sw-story__line')];
     expect(a!.querySelector<HTMLElement>('.sw-story__name')!.hidden).toBe(true);
     expect(a!.querySelector<SVGElement>('svg')!.dataset.face).toBe('narrator');
-    expect(b!.querySelector('.sw-story__name')!.textContent).toBe('The Choir');
+    expect(b!.querySelector('.sw-story__name')!.textContent).toBe(t('portraits.choir'));
     expect(b!.querySelector<SVGElement>('svg')!.dataset.mood).toBe('worried');
   });
 

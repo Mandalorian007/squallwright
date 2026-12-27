@@ -7,6 +7,7 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { t } from '../content/copy';
 import type { SwCtx } from '../game/engine';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
@@ -71,14 +72,14 @@ describe('the Drowned turn strip', () => {
     ];
     endTurn(events);
     const seen: string[] = [];
-    let t = 0;
+    let dur = 0;
     for (const e of events) {
-      t += hud.play([e], state);
+      dur += hud.play([e], state);
       if (e.type === 'step' && e.step !== 'player') {
         expect(on()).toBe(true);
         // hud13: "Heads up" is the board's red badges; the strip keeps its words for it.
         if (e.step === 'telegraph') {
-          expect(title()).toBe('More Drowned');
+          expect(title()).toBe(t('words.banner.surface.title'));
           continue;
         }
         seen.push(title());
@@ -89,11 +90,15 @@ describe('the Drowned turn strip', () => {
         expect(on()).toBe(true);
       }
     }
-    expect(seen).toEqual(['Weather', 'The Drowned move', 'More Drowned']);
+    expect(seen).toEqual([
+      t('words.banner.weather.title'),
+      t('words.banner.drowned.title'),
+      t('words.banner.surface.title'),
+    ]);
     // "Your turn" is the ribbon's: the strip goes.
     expect(on()).toBe(false);
     // The strip's words cost at most two crossfades of the whole turn.
-    expect(t).toBeCloseTo(STRIP_STEP_S.surface! + STRIP_STEP_S.telegraph!, 5);
+    expect(dur).toBeCloseTo(STRIP_STEP_S.surface! + STRIP_STEP_S.telegraph!, 5);
   });
 
   it('a Calm turn says nothing about the weather, and costs no time for it', () => {
@@ -102,10 +107,10 @@ describe('the Drowned turn strip', () => {
     expect(hud.play([events[0]!], state)).toBe(0);
     expect(on()).toBe(false);
     hud.play([events[2]!], state);
-    expect(title()).toBe('The Drowned move');
+    expect(title()).toBe(t('words.banner.drowned.title'));
     // No one surfaced: the strip keeps its words, no time spent.
     expect(hud.play([events[3]!], state)).toBe(0);
-    expect(title()).toBe('The Drowned move');
+    expect(title()).toBe(t('words.banner.drowned.title'));
   });
 
   it('the calm opening turn ends with the first rise, under its own words (calm16)', () => {
@@ -114,7 +119,7 @@ describe('the Drowned turn strip', () => {
     endTurn(events);
     for (const e of events) hud.play([e], state);
     expect(on()).toBe(true);
-    expect(title()).toBe('The Drowned rise');
+    expect(title()).toBe(t('words.banner.firstRise.title'));
   });
 
   it('a skipped turn takes the strip with it', () => {

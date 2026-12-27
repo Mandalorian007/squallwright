@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
+import { escapeRe } from '../content/testing';
 import { createRules } from '../rules';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { Action, GameEvent, GameState } from '../rules/types';
@@ -12,8 +14,18 @@ import {
   outcomeWords,
 } from './outcome';
 import { battleOf } from './testing';
+import { dirWord, phaseWords, unitShort } from './words';
 
 const rules = createRules(loadContent());
+/** The verb a kill is told with ("kills"), read from the copy table. */
+const KILLS = escapeRe(t('outcome.kills', { who: '' }).trim());
+/** The words open on a capital: "Hits the beetle for 2". */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** A unit as the outcome words name it: "the beetle" (a name from units.json, not copy). */
+const whoOf = (u: { def: string; side: string }) => {
+  const n = unitShort(u.def);
+  return u.side === 'wright' || n.startsWith('the ') ? n : `the ${n}`;
+};
 
 describe('outcomeWords', () => {
   it('names every unit an ability preview kills or hurts, and nothing the rules did not', () => {
@@ -29,7 +41,7 @@ describe('outcomeWords', () => {
         expect(words.length).toBeGreaterThan(0);
         const kills = p.events.filter((e) => e.type === 'death' && e.side === 'drowned').length;
         // Two of a kind read once, with a count: "kills 2 beetles" (refine2 #9).
-        const said = [...words.matchAll(/kills (\d+ )?/gi)].reduce(
+        const said = [...words.matchAll(new RegExp(`${KILLS} (\\d+ )?`, 'gi'))].reduce(
           (n, m) => n + (m[1] ? Number(m[1]) : 1),
           0,
         );
@@ -45,7 +57,7 @@ describe('outcomeWords', () => {
             ) ||
             (e.type === 'tile' && e.to === 'ice'),
         );
-        expect(words === 'Touches no one').toBe(!touched);
+        expect(words === cap(t('outcome.touchesNone'))).toBe(!touched);
         seen++;
       }
     }
@@ -81,14 +93,20 @@ describe('outcomeWords', () => {
       dmg(wren.id, 1),
     ];
     const words = outcomeWords(b, ev);
-    expect(words).toMatch(
-      /^Hits the \w[\w ]* for 2 · pushes the \w[\w ]* [a-z-]+ · hits Wren for 1$/,
+    const who = whoOf(foe);
+    // "pushes" and the push's shape are the outcome module's own words, not the copy table's.
+    expect(words).toBe(
+      [
+        cap(t('outcome.hitsFor', { who, n: 2 })),
+        `pushes ${who} ${dirWord('N')}`,
+        t('outcome.hitsFor', { who: whoOf(wren), n: 1 }),
+      ].join(' · '),
     );
     const killed = outcomeWords(b, [
       dmg(foe.id, 2),
       { type: 'death', unit: foe.id, at, side: 'drowned', def: foe.def },
     ]);
-    expect(killed).toMatch(/^Kills the \w[\w ]*$/);
+    expect(killed).toBe(cap(t('outcome.kills', { who })));
   });
 
   it('names a shatter: a hit on a frozen Drowned (ux10, critic9)', () => {
@@ -113,9 +131,10 @@ describe('outcomeWords', () => {
         mods: ['shatter'],
       }) as GameEvent;
     const death: GameEvent = { type: 'death', unit: foe.id, at, side: 'drowned', def: foe.def };
-    expect(outcomeWords(b, [hit(4), death])).toMatch(/^Shatters and kills the \w[\w ]*$/);
-    expect(outcomeWords(b, [hit(3)])).toMatch(/^Shatters the \w[\w ]* for 3$/);
-    expect(outcomeWords(b, [hit(3, 'bump')])).toMatch(/bumps and shatters, takes 3$/);
+    const who = whoOf(foe);
+    expect(outcomeWords(b, [hit(4), death])).toBe(cap(t('outcome.shattersKills', { who })));
+    expect(outcomeWords(b, [hit(3)])).toBe(cap(t('outcome.shattersFor', { who, n: 3 })));
+    expect(outcomeWords(b, [hit(3, 'bump')])).toBe(cap(t('outcome.bumpsShatters', { who, n: 3 })));
   });
 
   it('says how far a slide goes, what a bump costs, and when nothing moves', () => {
@@ -137,11 +156,14 @@ describe('outcomeWords', () => {
       dir: 'E',
       cause: cause as never,
     });
-    expect(outcomeWords(b, [step('gust'), step('slide'), step('slide')])).toMatch(
-      /^Pushes the \w[\w ]* 3 tiles down-right on ice$/,
+    const who = whoOf(foe);
+    const E = dirWord('E');
+    // "Pushes/Pulls … tiles … on ice" are the outcome module's own words; the direction is copy.
+    expect(outcomeWords(b, [step('gust'), step('slide'), step('slide')])).toBe(
+      `Pushes ${who} 3 tiles ${E} on ice`,
     );
-    expect(outcomeWords(b, [step('draft'), step('draft')], 'pulls')).toMatch(
-      /^Pulls the \w[\w ]* 2 tiles down-right$/,
+    expect(outcomeWords(b, [step('draft'), step('draft')], 'pulls')).toBe(
+      `Pulls ${who} 2 tiles ${E}`,
     );
     const bump: GameEvent = {
       type: 'damage',
@@ -154,12 +176,12 @@ describe('outcomeWords', () => {
       hpAfter: 2,
       mods: [],
     };
-    expect(outcomeWords(b, [bump])).toMatch(/^The \w[\w ]* bumps, takes 1$/);
-    expect(outcomeWords(b, [step('gust'), bump])).toMatch(
-      /^Pushes the \w[\w ]* down-right · the \w[\w ]* bumps, takes 1$/,
+    expect(outcomeWords(b, [bump])).toBe(cap(t('outcome.bumps', { who, n: 1 })));
+    expect(outcomeWords(b, [step('gust'), bump])).toBe(
+      `Pushes ${who} ${E} · ${t('outcome.bumps', { who, n: 1 })}`,
     );
     expect(outcomeWords(b, [{ type: 'pushEdge', unit: foe.id, at, dir: 'E' }])).toBe(
-      'Nothing moves',
+      cap(t('outcome.nothingMoves')),
     );
   });
 
@@ -185,7 +207,11 @@ describe('outcomeWords', () => {
       x: 3,
       y: 3,
     });
-    expect(outcomeWords(b, p.events)).toMatch(/^Breaks the Maelstrom · wakes the Engine/);
+    const phase = phaseWords('engine');
+    if (!phase) throw new Error('no phase words');
+    expect(outcomeWords(b, p.events)).toMatch(
+      new RegExp(`^${escapeRe(`${cap(phase.breaks)} · ${phase.wakes}`)}`),
+    );
   });
 });
 
@@ -222,7 +248,7 @@ describe('outcomeChips (refine3 #8)', () => {
   it('says No effect for nothing, and puts a house hit first', () => {
     const b = battleOf(SITUATIONS[0]!);
     expect(outcomeChips(b, [])).toEqual([
-      { icon: null, text: 'No effect', tone: 'plain', kind: 'none' },
+      { icon: null, text: t('outcome.noEffect'), tone: 'plain', kind: 'none' },
     ]);
     const ev = [{ type: 'houseHit' } as unknown as GameEvent];
     expect(outcomeChips(b, ev)[0]).toMatchObject({ icon: 'house', text: '−1', tone: 'bad' });
@@ -237,7 +263,9 @@ describe('outcomeChips (refine3 #8)', () => {
     ]);
     // rime17 (kit17): the words say it too, in plain ink, never a coral "freezes Wren".
     const words = outcomeParts(b, ev);
-    expect(words).toEqual([{ text: expect.stringMatching(/^Shields /), tone: 'plain' }]);
+    expect(words).toEqual([
+      { text: cap(t('outcome.shields', { who: whoOf(hero) })), tone: 'plain' },
+    ]);
   });
 });
 
@@ -266,7 +294,7 @@ describe('ally8: the preview warns before a hero goes down', () => {
     const downs = heroDowns(b.units, p.events);
     expect(downs).toEqual([{ id: 'hesper', x: 4, y: 2, falls: true }]);
     expect(downWord(downs[0]!)).toBe('FALLS!');
-    expect(heroDownLine(downs, NAME)).toBe('Hesper falls!');
+    expect(heroDownLine(downs, NAME)).toBe(t('outcome.heroFalls', { name: 'Hesper' }));
     const hero = outcomeChips(b, p.events, 4).find((c) => c.kind === 'hero');
     expect(hero).toMatchObject({ icon: 'skull', text: 'Down', tone: 'bad' });
     // The preview is the result: the same action applied downs the same hero.
@@ -306,7 +334,9 @@ describe('ally8: the preview warns before a hero goes down', () => {
       ['wren', 'DOWN!'],
       ['hesper', 'FALLS!'],
     ]);
-    expect(heroDownLine(downs, NAME)).toBe('Wren and Hesper go down!');
+    expect(heroDownLine(downs, NAME)).toBe(
+      t('outcome.heroesDown', { names: 'Wren', last: 'Hesper' }),
+    );
   });
 
   it('every situation: a warning shows exactly when the preview downs a hero', () => {

@@ -4,6 +4,7 @@
  * and the title's "Same time next storm?" nudge.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
+import { t } from '../content/copy';
 import type { GameState } from '../rules/types';
 import { markStorySeen, noteStoryWin, openStoryStore, storyWins } from '../ui/story-card';
 import { nextStormNudge, storyDue } from './story';
@@ -73,14 +74,11 @@ describe('story21: the title nudge', () => {
     expect(nextStormNudge([])).toBeNull();
   });
   it('points at Tempest after a Calm or Squall win', () => {
-    expect(nextStormNudge(['squall'])).toBe(
-      'Same time next storm? Try Tempest in Settings for bigger waves.',
-    );
-    expect(nextStormNudge(['calm'])).toMatch(/Tempest/);
+    const tempest = t('difficulty.levels.tempest.name');
+    expect(nextStormNudge(['squall'])).toBe(t('title.nextStorm.tempest', { level: tempest }));
+    expect(nextStormNudge(['calm'])).toContain(tempest);
   });
   it('just invites a new run once Tempest is won', () => {
-    expect(nextStormNudge(['squall', 'tempest'])).toBe(
-      'Same time next storm? The coast could use you again.',
-    );
+    expect(nextStormNudge(['squall', 'tempest'])).toBe(t('title.nextStorm.line'));
   });
 });

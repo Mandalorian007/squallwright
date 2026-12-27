@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it } from 'vitest';
+import { t } from '../content/copy';
 import {
   type InstallEnv,
   type InstallRecord,
@@ -57,7 +58,7 @@ describe('the chip', () => {
     off = mountInstallChip(host, { store: s, env: () => phone() });
     const chip = host.querySelector<HTMLElement>('[data-testid="install-hint"]');
     expect(chip?.dataset.hint).toBe('prompt');
-    expect(chip?.textContent).toContain('Add to home screen');
+    expect(chip?.textContent).toContain(t('install.add'));
     host.querySelector<HTMLButtonElement>('[data-testid="install-dismiss"]')?.click();
     expect(host.querySelector('[data-testid="install-hint"]')).toBeNull();
     off();
@@ -75,7 +76,8 @@ describe('the chip', () => {
     mountInstallChip(host, { store: s, env: () => phone({ prompt: false, ios: true }) });
     const chip = host.querySelector<HTMLElement>('[data-testid="install-hint"]');
     expect(chip?.dataset.hint).toBe('ios');
-    expect(chip?.textContent).toMatch(/tap Share.*then Add to Home Screen/);
+    for (const part of [t('install.ios.share'), t('install.ios.then'), t('install.ios.add')])
+      expect(chip?.textContent).toContain(part);
   });
 
   it('appears when the browser offers its prompt later, and Add answers it for good', async () => {

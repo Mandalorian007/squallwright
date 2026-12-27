@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { t, tList } from '../content/copy';
 import { setMotionChoice } from '../game/a11y/motion';
 import { openSettings as openStore, readSettings } from '../game/settings';
 import {
@@ -103,10 +104,9 @@ describe('the Settings screen (settings20)', () => {
     openSettings({ stack: fakeStack(), doc: document, from: 'pause', store: openStore(null) });
     q('set-about')?.click();
     const about = q('about') as HTMLElement;
-    expect(about.textContent).toContain('Thunderclap engine');
-    expect(about.textContent).toContain('AI assistance');
+    for (const line of tList('settings.creditLines')) expect(about.textContent).toContain(line);
     expect(q('about-version')?.textContent).toMatch(/^v/);
-    expect(q('about-privacy')?.textContent).toBe('Privacy details coming soon.');
+    expect(q('about-privacy')?.textContent).toBe(t('settings.privacyLine'));
     expect(document.querySelectorAll('[data-testid="about-licence"]')).toHaveLength(
       LICENCES.length,
     );
@@ -125,7 +125,7 @@ describe('difficulty (difficulty20)', () => {
     expect(q('set-difficulty-tempest')?.getAttribute('aria-pressed')).toBe('true');
     expect(q('set-difficulty-squall')?.getAttribute('aria-pressed')).toBe('false');
     expect(q('set-difficulty-note')?.textContent).toContain(W.levels.tempest.line);
-    expect(q('set-difficulty-note')?.textContent).toContain('next battle');
+    expect(q('set-difficulty-note')?.textContent).toContain(W.change);
   });
 
   it('the picker lights the saved level, and one tap saves it and starts', () => {

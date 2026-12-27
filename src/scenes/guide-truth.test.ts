@@ -6,6 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
+import { escapeRe } from '../content/testing';
 import { chooseBotAction } from '../game/controller/bot';
 import { createTutorial } from '../game/tutorial';
 import { CUES, type Moment, type TutorialUi } from '../game/tutorial/cues';
@@ -21,6 +23,10 @@ const content = loadContent();
 const rules = createRules(content);
 const NAME = WRIGHT_NAME as Record<string, string>;
 const nameOf = (id: UnitId) => NAME[id] ?? id;
+const TAP = t('model.tap');
+const RISE = t('model.calm.rise');
+// "Undo", the word that opens every way back after "has no target there."
+const UNDO = escapeRe(t('model.undoPick', { lead: '' }).trim().split(',')[0]!);
 const NO_SEL: Selection = { unit: null, ability: null, armed: null };
 
 const battle = (map: string, seed: string): GameState =>
@@ -141,7 +147,8 @@ describe('guide truth: the command line names only heroes who can help', () => {
             for (const w of wrights(s)) {
               if (sel.unit === w.id) continue;
               const name = nameOf(w.id);
-              if (new RegExp(`\\b[Tt]ap (\\w+, )?(\\w+ and )?${name}\\b`).test(line)) {
+              const tap = `(${escapeRe(TAP)}|${escapeRe(TAP.toLowerCase())})`;
+              if (new RegExp(`\\b${tap} (\\w+, )?(\\w+ \\w+ )?${name}\\b`).test(line)) {
                 expect(truth.helps(w.id), `${map}/${seed} t${s.battle!.turn}: ${line}`).toBe(true);
                 named++;
               }
@@ -155,8 +162,8 @@ describe('guide truth: the command line names only heroes who can help', () => {
     let s = battle('mill-dam', 'calm-boss');
     expect(s.battle!.calm).toBe(true);
     const line = flowHint(s, rules.legalActions(s), NO_SEL, 'touch', (a) => a, nameOf) ?? '';
-    expect(line).not.toMatch(/rise next turn/);
-    expect(line).toMatch(/^The boss waits this turn/);
+    expect(line).not.toContain(RISE);
+    expect([t('model.calm.bossHit'), t('model.calm.bossWait')]).toContain(line);
     expect(wordCount(line)).toBeLessThanOrEqual(10);
     // Every hero set and the boss untouched: still never "They rise".
     for (const w of wrights(s)) {
@@ -164,7 +171,7 @@ describe('guide truth: the command line names only heroes who can help', () => {
       if (mv) s = rules.applyAction(s, mv).state;
     }
     const later = flowHint(s, rules.legalActions(s), NO_SEL, 'touch', (a) => a, nameOf) ?? '';
-    expect(later).not.toMatch(/rise next turn/);
+    expect(later).not.toContain(RISE);
   });
 
   it('"All set" gives way to the price when the turn would hurt a hero', () => {
@@ -176,8 +183,12 @@ describe('guide truth: the command line names only heroes who can help', () => {
     const L = rules.legalActions(s);
     const hurt = [{ unit: wrights(s)[0]!.id, damage: 1 }];
     const line = flowHint(s, L, NO_SEL, 'touch', (a) => a, nameOf, undefined, { hurt }) ?? '';
-    expect(line).toBe(`${nameOf(hurt[0]!.unit)} takes 1 if you tap Ready.`);
-    expect(flowHint(s, L, NO_SEL, 'touch', (a) => a, nameOf)).toBe('All set. Tap Ready.');
+    expect(line).toBe(
+      t('model.hurt', { who: nameOf(hurt[0]!.unit), n: 1, button: t('model.ready') }),
+    );
+    expect(flowHint(s, L, NO_SEL, 'touch', (a) => a, nameOf)).toBe(
+      t('model.calm.allSet', { tap: TAP }),
+    );
   });
 
   it('moved to a tile with nothing to hit: the line says so (casual 090)', () => {
@@ -213,7 +224,8 @@ describe('guide truth: the command line names only heroes who can help', () => {
                 undefined,
                 truth,
               ) ?? '';
-            expect(line, map).toMatch(new RegExp(`^${nameOf(m.unit)} has no target there\\. Undo`));
+            const none = escapeRe(t('model.noTarget', { who: nameOf(m.unit) }));
+            expect(line, map).toMatch(new RegExp(`^${none} ${UNDO}`));
             expect(wordCount(line)).toBeLessThanOrEqual(10);
           }
           found++;
