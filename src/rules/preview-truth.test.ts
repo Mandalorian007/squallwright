@@ -18,7 +18,17 @@ import type { Action, GameEvent, GameState, MapId, UpgradeId } from './types';
 
 const content = loadContent();
 const rules = createRules(content);
-const ALL: UpgradeId[] = ['arc', 'grounded', 'headwind', 'crosswind', 'splinter', 'glacier'];
+const ALL: UpgradeId[] = [
+  'arc',
+  'grounded',
+  'headwind',
+  'crosswind',
+  'splinter',
+  'glacier',
+  'insulate',
+  'gale',
+  'hoarfrost',
+];
 const J = (x: unknown): string => JSON.stringify(x);
 
 /** The turn's outcome in the terms the board and readout show it. */

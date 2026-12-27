@@ -40,5 +40,29 @@
     "name": "Glacier",
     "text": "Rime also freezes the next unit behind its target.",
     "effect": "Hesper's Rime freezes the next unit behind its target too."
+  },
+  "insulate": {
+    "id": "insulate",
+    "wright": "wren",
+    "name": "Insulated",
+    "extra": true,
+    "text": "Your Bolt no longer shocks the other heroes.",
+    "effect": "Wren's Bolt no longer shocks the other heroes it reaches."
+  },
+  "gale": {
+    "id": "gale",
+    "wright": "osric",
+    "name": "Gale",
+    "extra": true,
+    "text": "Gust reaches 4 tiles instead of {gust.maxRange}.",
+    "effect": "Osric's Gust reaches 4 tiles instead of {gust.maxRange}."
+  },
+  "hoarfrost": {
+    "id": "hoarfrost",
+    "wright": "hesper",
+    "name": "Hoarfrost",
+    "extra": true,
+    "text": "Rime hits a Drowned for 3 instead of {rime.damage}.",
+    "effect": "Hesper's Rime hits a Drowned for 3 instead of {rime.damage}."
   }
 }

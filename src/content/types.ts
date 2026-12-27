@@ -362,5 +362,8 @@ export const UPGRADE_IDS: readonly UpgradeId[] = [
   'crosswind',
   'splinter',
   'glacier',
+  'insulate',
+  'gale',
+  'hoarfrost',
 ];
 export { WEATHER_KINDS, WRIGHT_IDS } from './registry';

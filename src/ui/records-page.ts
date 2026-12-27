@@ -13,6 +13,30 @@ import { ensureLevelsStyle } from './battle-list';
 import { TOKENS } from './carnival';
 import { iconSvg } from './glyphs';
 
+/** unlocks21: one unlock as the page shows it (names resolved by the caller). */
+export interface UnlockView {
+  id: string;
+  /** The upgrade's or colour scheme's name. */
+  name: string;
+  /** What it is: "An upgrade for Hesper, in new runs". */
+  line: string;
+  /** Total stars it needs. */
+  stars: number;
+  earned: boolean;
+}
+
+/** unlocks21: the Unlocks section: star progress, the list, and the hero colour row. */
+export interface UnlocksSection {
+  /** The player's total stars. */
+  got: number;
+  rows: readonly UnlockView[];
+  /** The colour schemes earned so far (the row hides with none). */
+  schemes: readonly { id: string; name: string }[];
+  /** The chosen scheme, or null for the usual colours. */
+  chosen: string | null;
+  onScheme(id: string | null): void;
+}
+
 export const LIFETIME_FALLBACK: LifetimeText = {
   title: t('lifetime.title'),
   note: t('lifetime.note'),
@@ -73,6 +97,16 @@ const CSS = `
 .sw-records__name { font-family: var(--sc-font); font-weight: 800; font-size: 18px; line-height: 1.1; }
 .sw-records__how { font-size: 14px; line-height: 1.25; color: var(--sc-soft); }
 .sw-records__ach:not([data-earned]) .sw-records__name { color: rgba(221, 232, 230, 0.72); }
+.sw-records__ulk-star { flex: none; display: grid; place-items: center; min-width: 56px; height: 30px; padding: 0 6px;
+  border-radius: 15px; border: 2px dashed rgba(185, 205, 202, 0.35); font-family: var(--sc-font); font-weight: 800;
+  font-size: 15px; color: rgba(221, 232, 230, 0.72); white-space: nowrap; }
+.sw-records__ach[data-earned] .sw-records__ulk-star { border: none; background: var(--sc-gold-bg); color: var(--sc-ink); }
+.sw-records__colours { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sw-records__colours-label { font-size: 15px; color: var(--sc-soft); margin-right: 2px; }
+.sw-records__scheme { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 3px solid var(--sc-line);
+  background: rgba(16, 28, 32, 0.72); color: var(--sc-text); font-family: var(--sc-font); font-weight: 800;
+  font-size: 16px; cursor: pointer; }
+.sw-records__scheme[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--sc-gold); }
 @media (orientation: landscape) and (max-height: 500px) {
   .sw-records__grid { grid-template-columns: repeat(4, 1fr); }
   .sw-records__stat[data-stat="stars"] { grid-column: auto; }
@@ -105,7 +139,70 @@ export interface RecordsPageOptions {
   stats: RecordsStats;
   achievements: readonly AchievementRow[];
   words?: LifetimeText;
+  /** unlocks21: the star unlocks (absent: no section). */
+  unlocks?: UnlocksSection;
   onDone(): void;
+}
+
+/** unlocks21: the Unlocks heading, its rows and (once a scheme is earned) the colour row. */
+function unlocksSection(doc: Document, u: UnlocksSection): HTMLElement[] {
+  const total = u.rows.length ? (u.rows[u.rows.length - 1]?.stars ?? 0) : 0;
+  const next = u.rows.find((r) => !r.earned);
+  const head = mk(
+    doc,
+    'h3',
+    'sw-records__sub',
+    `${t('unlocks.heading')} ${t('unlocks.progress', { got: u.got, need: next?.stars ?? total })}`,
+  );
+  head.dataset.testid = 'records-unlocks-progress';
+  const note = mk(doc, 'p', 'sw-records__how', t('unlocks.note'));
+  const list = mk(doc, 'ul', 'sw-records__achs');
+  for (const r of u.rows) {
+    const row = mk(doc, 'li', 'sw-records__ach');
+    row.dataset.testid = `unlock-${r.id}`;
+    if (r.earned) row.dataset.earned = '';
+    const badge = mk(
+      doc,
+      'span',
+      'sw-records__ulk-star',
+      r.earned
+        ? t('unlocks.earned')
+        : t('unlocks.progress', { got: Math.min(u.got, r.stars), need: r.stars }),
+    );
+    const words = mk(doc, 'span', 'sw-records__words');
+    words.append(
+      mk(doc, 'span', 'sw-records__name', r.name),
+      mk(doc, 'span', 'sw-records__how', r.line),
+    );
+    row.setAttribute('aria-label', `${r.name}. ${badge.textContent}. ${r.line}`);
+    row.append(badge, words);
+    list.append(row);
+  }
+  const out: HTMLElement[] = [head, note, list];
+  if (u.schemes.length > 0) {
+    const bar = mk(doc, 'div', 'sw-records__colours');
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', t('unlocks.colours'));
+    bar.append(mk(doc, 'span', 'sw-records__colours-label', t('unlocks.colours')));
+    const btns: HTMLButtonElement[] = [];
+    const opt = (id: string | null, name: string) => {
+      const b = mk(doc, 'button', 'sw-records__scheme', name);
+      b.type = 'button';
+      b.dataset.testid = `scheme-${id ?? 'usual'}`;
+      b.dataset.scheme = id ?? '';
+      b.setAttribute('aria-pressed', String(u.chosen === id));
+      b.addEventListener('click', () => {
+        for (const o of btns) o.setAttribute('aria-pressed', String(o === b));
+        u.onScheme(id);
+      });
+      btns.push(b);
+      bar.append(b);
+    };
+    opt(null, t('unlocks.usual'));
+    for (const sc of u.schemes) opt(sc.id, sc.name);
+    out.push(bar);
+  }
+  return out;
 }
 
 /** The page's panel content (the caller puts it on the panel stack). */
@@ -157,7 +254,9 @@ export function buildRecordsPage(doc: Document, opts: RecordsPageOptions): HTMLE
     list.append(row);
   }
 
-  body.append(mk(doc, 'h3', 'sw-records__sub', w.statsHeading), grid, achHead, list);
+  body.append(mk(doc, 'h3', 'sw-records__sub', w.statsHeading), grid);
+  if (opts.unlocks) body.append(...unlocksSection(doc, opts.unlocks));
+  body.append(achHead, list);
   const done = mk(doc, 'button', 'sw-levels__btn', w.done);
   done.type = 'button';
   done.dataset.testid = 'records-done';

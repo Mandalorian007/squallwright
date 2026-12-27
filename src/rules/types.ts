@@ -39,7 +39,17 @@ export type WrightId = (typeof WRIGHT_IDS)[number];
 /** Content ids. Strings so content can grow without a contract change. */
 export type UnitDefId = string; // 'wren' | 'osric' | 'hesper' | 'beetle' | 'spitter' | ...
 export type AbilityId = 'bolt' | 'gust' | 'draft' | 'rime';
-export type UpgradeId = 'arc' | 'grounded' | 'headwind' | 'crosswind' | 'splinter' | 'glacier';
+export type UpgradeId =
+  | 'arc'
+  | 'grounded'
+  | 'headwind'
+  | 'crosswind'
+  | 'splinter'
+  | 'glacier'
+  // unlocks21: the extra upgrades, in a run's pool only once unlocked by stars (`RunState.extras`).
+  | 'insulate'
+  | 'gale'
+  | 'hoarfrost';
 export type MapId = string;
 export type RegionId = string; // 'reedwater' | 'gale-cliffs' | 'rime-fens' | 'drowned-bay'
 
@@ -361,6 +371,11 @@ export interface RunState {
   /** Map ids chosen for each region (seeded; independent of region order). */
   regionMaps: Record<RegionId, MapId[]>;
   upgrades: UpgradeId[];
+  /**
+   * unlocks21: the extra upgrades (`UpgradeDef.extra`) this run's pool holds, fixed when the run
+   * began from the player's star unlocks. Absent: none (every run before unlocks21, the daily).
+   */
+  extras?: UpgradeId[];
   /** Unspent charge cores. */
   cores: number;
   /** Guild record pages found (one per boss battle won, the final included), for the story screens. */
@@ -645,6 +660,8 @@ export interface UpgradeDef {
   wright: WrightId;
   name: string;
   text: string;
+  /** unlocks21: offered only in a run whose `extras` lists it (earned with stars). */
+  extra?: boolean;
 }
 
 export interface MapDef {
@@ -774,6 +791,8 @@ export type NewRun = (opts: {
   date: string | null;
   /** difficulty20: the run's level (standard runs only). Absent: Squall. */
   difficulty?: DifficultyId;
+  /** unlocks21: extra upgrades unlocked for this run's pool (standard runs only). */
+  extras?: readonly UpgradeId[];
 }) => GameState;
 export type NewBattle = (setup: BattleSetup) => BattleState;
 export type ApplyAction = (state: GameState, action: Action) => ApplyResult;

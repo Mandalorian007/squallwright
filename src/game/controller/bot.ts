@@ -92,14 +92,19 @@ export const MEND_MISSING = 2;
  * which costs it about 3 (a two-tile push throws Drowned past the bumps the bot planned).
  * So: the reach upgrades first (Arc and Crosswind hit more Drowned per action, and Glacier freezes
  * two), then Shatter, then Grounded (the bot already avoids bolting its own wrights), Headwind last.
- * (Measured on the classic kit; kit11's Headwind is a +1 slam, not re-swept.)
+ * (Measured on the classic kit; kit11's Headwind is a +1 slam, not re-swept.) unlocks21's extras
+ * slot in by what they add: Hoarfrost (+1 lance) after Glacier, Gale (+1 reach) after Shatter,
+ * Insulated (no shock to allies) near the end, as the bot already avoids shocking them.
  */
 export const UPGRADE_PRIORITY: readonly UpgradeId[] = [
   'arc',
   'crosswind',
   'glacier',
+  'hoarfrost',
   'splinter',
+  'gale',
   'grounded',
+  'insulate',
   'headwind',
 ];
 

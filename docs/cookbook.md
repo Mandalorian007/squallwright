@@ -523,7 +523,11 @@ The best-stars record (`battles` slot, `src/game/battles.ts`) and the lifetime r
 slot, `src/game/records.ts`, `RECORDS_MIGRATIONS`) are versioned the same way: bump
 `BATTLES_VERSION` (or `RECORDS_VERSION`), add a migration step and a case in its test. A
 new progress slot of any kind goes in `PROGRESS_SLOTS` (`src/game/settings.ts`) so Reset progress
-clears it.
+clears it. The star unlocks slot (`unlocks`, `src/game/unlocks.ts`, `UNLOCKS_MIGRATIONS`) holds only the
+chosen hero colours and the revealed set; what is earned is always derived from the battles
+record's star total against `content/data/unlocks.json` (thresholds, extra upgrades, tint schemes;
+validated by `content/unlocks.ts`). A new unlock is a row there (an extra upgrade also needs
+`"extra": true` in upgrades.json, its rule, an R-4.5 row and a `t()` name) plus a test.
 
 **Error screens** (`src/game/crash/`): a scene that throws shows "Something went wrong" with
 Reload and Back to title; a stale deploy shows "New version available". To try them on the dev
