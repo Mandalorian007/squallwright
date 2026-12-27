@@ -243,7 +243,9 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
   const lead = forecast
     ? FORECAST_LEAD
     : ctx && cost === 0 && !warnLoss && !(won && !lost && winWords() !== t('readout.won'))
-      ? t('readout.afterLead', { what: ctx.what })
+      ? ctx.what === 'move'
+        ? t('readout.afterMove')
+        : t('readout.afterLead', { what: ctx.what })
       : null;
   const first = parts[0];
   if (first && !lead) first.text = first.text.charAt(0).toUpperCase() + first.text.slice(1);

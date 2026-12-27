@@ -130,8 +130,12 @@ export function unitShort(def: string): string {
 
 /** "the beetle" (i18n2): the article is the copy table's; a name that has one keeps it. */
 export function theUnit(short: string): string {
-  return short.startsWith('the ') ? short : t('words.the', { name: short });
+  // fix23a: a name that already opens with one of the locale's articles keeps it ("la draga").
+  const first = short.split(' ')[0] ?? '';
+  return ARTICLES.has(first) ? short : t('words.the', { name: short });
 }
+
+const ARTICLES = new Set(t('words.articles').split(' '));
 
 /**
  * "Click" for "Tap" in a line a mouse player reads (i18n2: the words come from the copy table,
@@ -231,6 +235,12 @@ const DIR_WORD: Readonly<Record<Dir, string>> = {
  * ripple means, on the ripple itself, the first time and every time it shows.
  */
 export const SPAWN_LABEL = t('words.spawnLabel');
+
+/** fix23a (panel23 P5: "Saves house" in English on a Spanish board): the house chips' words. */
+export const HOUSE_CHIP = {
+  save: t('battle.peek.chip.savesHouse'),
+  hit: t('battle.peek.chip.hitsHouseBang'),
+} as const;
 
 export function dirWord(d: Dir): string {
   return DIR_WORD[d];

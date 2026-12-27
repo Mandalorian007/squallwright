@@ -192,7 +192,10 @@ sets it, and `main.ts` imports that file first. It reads the setting through the
 because `content/` may not touch storage. Code that reads copy earlier gets the URL and browser
 choice from `activeLocale()`. Many modules read `t()` when
 they load, so the language changes only on a reload. The Language row is in the title's
-Settings only, never mid-battle. It saves and reloads. `<html lang>` and
+Settings, and in the pause Settings during a run battle only (fix23a: the run saves after every
+move and the stores flush on pagehide, so Continue comes back to the same turn; the note says
+so). A daily or a replay is not saved partway, so its pause sheet has no Language row. It saves
+and reloads. `<html lang>` and
 `<html data-locale>` follow the locale.
 
 **Add a locale.** Add it to `LOCALES` in `locale.ts`, add both overlay files and the

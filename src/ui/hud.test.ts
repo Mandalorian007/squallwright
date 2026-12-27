@@ -81,6 +81,17 @@ const byText = (text: string) =>
     b.textContent?.includes(text),
   ) ?? null;
 
+describe('fix23a: a new HUD after a dispose leaves one hero panel (panel23 bug 3)', () => {
+  it('dispose takes the hero panel with it, so a replay shows no ghost chips', () => {
+    expect(root.querySelectorAll('.sw-hero-panel')).toHaveLength(1);
+    make();
+    make();
+    expect(root.querySelectorAll('.sw-hero-panel')).toHaveLength(1);
+    hud.dispose();
+    expect(root.querySelectorAll('.sw-hero-panel')).toHaveLength(0);
+  });
+});
+
 describe('HUD', () => {
   it('shows the Almanac card and the glass from state', () => {
     expect(q('.sw-alm')?.textContent).toContain(t('weather.frost.name'));

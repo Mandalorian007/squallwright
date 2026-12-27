@@ -259,7 +259,7 @@
       },
       {
         "title": "Move and act",
-        "text": "Tap a hero, then a lit tile to move. One ability a turn: tap it, tap a target, tap again to fire."
+        "text": "Tap a hero, then a lit tile to move. One ability a turn: tap it, tap a target, then Confirm."
       },
       {
         "title": "Bolt, Gust, Rime",
@@ -285,7 +285,8 @@
       "kills": "Drowned beaten",
       "streak": "Streak",
       "best": "Best",
-      "attempts": "Tries"
+      "attempts": "Tries",
+      "lostOn": "Lost on turn"
     },
     "outcomes": {
       "survived": "Coast held",
@@ -299,7 +300,9 @@
       "none": "No streak yet.",
       "one": "Day one. Nice start!",
       "many": "Days in a row: {n}!",
-      "won": "Wins in a row: {n}!"
+      "won": "Wins in a row: {n}!",
+      "lostOne": "Day one played, not won. Try it again.",
+      "lostMany": "Days played in a row: {n}. Today is not won yet."
     },
     "share": "Copy",
     "copied": "Copied!",
@@ -758,7 +761,8 @@
     },
     "go": {
       "seeRun": "See the run",
-      "continue": "Continue"
+      "continue": "Continue",
+      "next": "Next"
     },
     "retry": "Try again",
     "giveUp": "Give up the run",
@@ -781,6 +785,7 @@
     },
     "deployHelp": "Your heroes are in place. Tap one to start.",
     "the": "the {name}",
+    "articles": "the",
     "ach": {
       "first_win": "Weather Written",
       "reedwater": "Reedwater Held",
@@ -845,7 +850,7 @@
       "heldOn": "You held on",
       "clean": "Not a house lost",
       "allSaved": "All {n} houses saved!",
-      "someSaved": "{saved} of {n} houses saved",
+      "someSaved": "{saved} of {n} houses kept dry",
       "kills": "Drowned beaten",
       "housesHit": {
         "one": "house hit",
@@ -928,7 +933,9 @@
     "mend": {
       "full": "full",
       "now": "now {n}/{max}",
-      "aria": "{town} +{n}, now {after} of {max}"
+      "aria": "{town} +{n}, now {after} of {max}",
+      "why": "for the win",
+      "whyClean": "for a win with no house hit"
     },
     "pageOf": "{title} · page {n} of {of}"
   },
@@ -951,6 +958,8 @@
       "tempest": "Same time next storm? Try {level} in Settings for bigger waves."
     },
     "playedToday": "{label}: played today, your best try counts",
+    "playedNotWon": "{label}: played today, not won yet. Try again",
+    "replayDaily": "Replay Daily #{n}",
     "continueAt": "Continue · {label}"
   },
   "settings": {
@@ -988,6 +997,7 @@
     "large": "Large",
     "language": "Language",
     "languageNote": "The game reloads in the language you pick.",
+    "languageNoteRun": "The game reloads in the language you pick. Your run is saved: Continue brings you back to this turn.",
     "languages": {
       "en": "English",
       "es": "Español"
@@ -1062,6 +1072,7 @@
     "confirmTo": "Tap Confirm, or the tile again, to {verb}.",
     "glowing": "{tap} the glowing tile to move there.",
     "noTarget": "{who} has no target there.",
+    "costlyHere": "From here, {who} would also hit a house.",
     "undoOr": "{lead} Undo, or {tap} {who}.",
     "undoPick": "{lead} Undo, or pick another hero.",
     "undoBack": "{lead} Undo to move back.",
@@ -1161,6 +1172,7 @@
   "readout": {
     "forecastLead": "If you end turn now:",
     "afterLead": "After this {what}, if you end turn:",
+    "afterMove": "After this move, if you end turn:",
     "afterLost": "careful: this could end the battle",
     "lost": "the battle is lost",
     "won": "the battle is won",
@@ -1467,7 +1479,7 @@
       "battlesWon": "Battles won",
       "bossesBeaten": "Bosses beaten",
       "drownedBeaten": "Drowned beaten",
-      "bestStreak": "Best daily streak",
+      "bestStreak": "Best daily streak (days played)",
       "stars": "Total stars"
     },
     "achievements": {
@@ -1689,7 +1701,9 @@
         "falls": "Falls",
         "freezes": "Freezes",
         "hits": "Hits",
-        "hitsHouse": "{base}, hits house"
+        "hitsHouse": "{base}, hits house",
+        "savesHouse": "Saves house",
+        "hitsHouseBang": "Hits house!"
       }
     },
     "doomHint": "{doom} Tap Hint or Undo.",

@@ -18,7 +18,7 @@ import {
   reachOf,
   type Selection,
 } from '../battle-model';
-import { helpsFromHere } from '../guide-truth';
+import { helpsFromHere, reachesFoeAtACost } from '../guide-truth';
 import { chipsNameKills, peekLabel, peekTiles, peekWarn } from '../peek';
 import type { BattleCore } from './core';
 import { COARSE } from './input';
@@ -132,6 +132,7 @@ export function mountSelection(scene: BattleCore): void {
             flowHint(s, L, scene.sel, device, scene.abilityName, scene.wrightName, scene.rangeOf, {
               helps: (u) => scene.canHelpNow(s, u),
               helpsHere: (u) => helpsFromHere(scene.rules, s, u),
+              costlyHere: (u) => reachesFoeAtACost(scene.rules, s, u),
               // guide17 (calm16 note): never "All set. Tap Ready." over a hero the turn hurts.
               hurt:
                 scene.sel.unit === null && s.battle?.phase === 'player' && !scene.ended

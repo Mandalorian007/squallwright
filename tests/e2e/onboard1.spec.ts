@@ -142,6 +142,18 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
   });
   await boot(page, `${DEV_URL}?sw=fake&seed=4`);
   await expect(page.getByTestId('replay-tutorial')).toBeVisible();
+  // fix23a (panel23): "Replay the tutorial" never runs under the version text.
+  const link = await page.getByTestId('replay-tutorial').boundingBox();
+  const ver = await page.locator('.sw-title__version').boundingBox();
+  expect(link && ver).toBeTruthy();
+  if (link && ver) {
+    const apart =
+      link.x + link.width <= ver.x ||
+      ver.x + ver.width <= link.x ||
+      link.y + link.height <= ver.y ||
+      ver.y + ver.height <= link.y;
+    expect(apart, JSON.stringify({ link, ver })).toBe(true);
+  }
   await page.getByTestId('start').click();
   await page.getByTestId('new-run-confirm').click();
   await pickDifficulty(page);

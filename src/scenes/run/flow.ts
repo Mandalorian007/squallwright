@@ -45,7 +45,9 @@ import { ensureRunStyles } from './styles';
 import {
   actionWords,
   coreChoicesOf,
+  housesLine,
   lostReason,
+  mendWhy,
   progressOf,
   type RegionView,
   regionsOf,
@@ -478,13 +480,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (got) win.append(starRow(got, true));
     // bossfeel15: what the fight was for, in one plain line: the houses that came through.
     if (r.houses > 0) {
-      const saved = el(
-        'p',
-        'sw-run__saved',
-        r.housesSaved === r.houses
-          ? t('flow.reward.allSaved', { n: r.houses })
-          : t('flow.reward.someSaved', { saved: r.housesSaved, n: r.houses }),
-      );
+      const saved = el('p', 'sw-run__saved', housesLine(r));
       saved.dataset.testid = 'run-houses-saved';
       if (r.housesSaved === r.houses) saved.dataset.all = '';
       win.append(saved);
@@ -517,14 +513,19 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
           ` · ${full ? t('runView.mend.full') : t('runView.mend.now', { n: r.glassAfter, max: r.glassMax })}`,
         ),
       );
+      // fix23a (panel23 #9): say why the town healed ("Town +2" had no reason). In the chip, so
+      // a short landscape screen gains no row; a narrow one wraps it under the numbers.
+      const why = el('small', 'sw-run__healwhy', mendWhy(r));
+      why.dataset.testid = 'run-mended-why';
+      heal.append(why);
       heal.setAttribute(
         'aria-label',
-        t('runView.mend.aria', {
+        `${t('runView.mend.aria', {
           town: TOWN_WORD,
           n: r.mended,
           after: r.glassAfter,
           max: r.glassMax,
-        }),
+        })}, ${mendWhy(r)}`,
       );
     } else {
       heal.dataset.kind = full ? 'full' : 'none';

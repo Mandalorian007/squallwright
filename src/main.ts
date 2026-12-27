@@ -100,6 +100,7 @@ import {
   type BattleProbe,
   createBattleScene,
   dailyPlayed,
+  dailyWon,
   openTutorialStore,
   savedRunLabel,
 } from './scenes/battle';
@@ -569,7 +570,8 @@ async function main(root: HTMLElement): Promise<void> {
         onDaily: () => void battle({ daily: dailySetup(loadContent(), today) }),
         dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
         dailyPlayed: dailyPlayed(today),
-        dailyPlayedLabel: `Replay Daily #${squallNumber(today)}`,
+        dailyWon: dailyWon(today),
+        dailyPlayedLabel: t('title.replayDaily', { n: squallNumber(today) }),
         ...(total.got > 0
           ? {
               battles: {

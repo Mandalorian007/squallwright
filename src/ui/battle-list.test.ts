@@ -9,6 +9,25 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+describe('fix23a: the list inks its own stars (panel23 #10)', () => {
+  it('opened before any HUD sheet, the stars still take their colour (lit gold, unlit dim)', () => {
+    document.head.querySelectorAll('style').forEach((st) => {
+      st.remove();
+    });
+    const content = loadContent();
+    const list = battleList(content, withWin(emptyBattles(), 'millrace', 1));
+    document.body.append(
+      buildBattleList(document, { list, total: listTotal(list), onPick() {}, onDone() {} }),
+    );
+    const css = [...document.head.querySelectorAll('style')].map((st) => st.textContent).join('\n');
+    expect(css).not.toContain('sw-hud-styles');
+    expect(css).toMatch(/\.sw-levels \.sw-ico\s*\{[^}]*fill:\s*currentColor/);
+    const row = document.querySelector('[data-testid="battle-millrace"]');
+    expect(row?.querySelectorAll('.sw-levels__star[data-on]')).toHaveLength(1);
+    expect(row?.querySelectorAll('.sw-levels__star:not([data-on])')).toHaveLength(2);
+  });
+});
+
 describe('Battles list (levels21)', () => {
   const content = loadContent();
   const words = content.text.levels ?? LEVELS_FALLBACK;

@@ -609,6 +609,8 @@ const CARNIVAL_RUN = `
 .sw-run__heal b { font-family: var(--sw-font-display); font-weight: 900; font-size: 1.3em; color: #7dffb0;
   text-shadow: 0 2px 0 var(--sc-line); }
 .sw-run__healico { width: 1.3em; height: 1.3em; }
+.sw-run__heal:has(> .sw-run__healwhy) { flex-wrap: wrap; justify-content: center; row-gap: 0; }
+.sw-run__healwhy { font-size: 0.8em; font-weight: 600; color: var(--sc-soft); }
 /* hearts18: the heroes' health, true and by name ("All heroes unhurt", "Osric hurt (2/3)"). */
 .sw-run__heroes { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 4px 14px 4px 10px;
   font-size: clamp(16px, 2.4vmin, 20px); font-weight: 700; color: var(--sc-text); }

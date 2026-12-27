@@ -4,6 +4,7 @@
  */
 
 import { h } from '@thunderclap-engine/engine/ui';
+import { t } from '../../content/copy';
 import { isDoomLine } from '../hint';
 import { landscapeForecastFits, landscapeRects } from '../layout';
 import type { Readout } from '../readout';
@@ -17,7 +18,8 @@ export function mountReadout(hud: HudCore): void {
 
   // ---- Readout / help line ----
   const readLead = h('span', { class: 'sw-read__lead' });
-  const readBody = h('span', { class: 'sw-read__body' });
+  // fix23a (panel23 P5): the "Next ›" pill's word comes from the copy table (the CSS reads it).
+  const readBody = h('span', { class: 'sw-read__body', 'data-next': t('words.go.next') });
   // One line box (lead and body inline), so a long line wraps to two inside the band (D-025).
   hud.readout = h(
     'div',

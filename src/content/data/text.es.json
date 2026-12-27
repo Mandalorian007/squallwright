@@ -243,7 +243,7 @@
       },
       {
         "title": "Muévete y actúa",
-        "text": "Toca un héroe y luego una casilla iluminada para moverlo. Una habilidad por turno: tócala, toca un objetivo y vuelve a tocar."
+        "text": "Toca un héroe y luego una casilla iluminada para moverlo. Una habilidad por turno: tócala, toca un objetivo y luego Confirmar."
       },
       {
         "title": "Rayo, Ráfaga, Escarcha",
@@ -269,7 +269,8 @@
       "kills": "Ahogados vencidos",
       "streak": "Racha",
       "best": "Mejor",
-      "attempts": "Intentos"
+      "attempts": "Intentos",
+      "lostOn": "Perdida en el turno"
     },
     "outcomes": {
       "survived": "Costa a salvo",
@@ -282,8 +283,10 @@
     "streak": {
       "none": "Aún no hay racha.",
       "one": "Día uno. ¡Buen comienzo!",
-      "many": "Días seguidos: {n}!",
-      "won": "Victorias seguidas: {n}!"
+      "many": "¡Días seguidos: {n}!",
+      "won": "¡Victorias seguidas: {n}!",
+      "lostOne": "Día uno jugado, sin ganar. Prueba otra vez.",
+      "lostMany": "Días jugados seguidos: {n}. Hoy aún no has ganado."
     },
     "share": "Copiar",
     "copied": "¡Copiado!",
@@ -355,7 +358,7 @@
   },
   "kit": {
     "bolt": {
-      "verb": "Electrocutar",
+      "verb": "Dar un rayo",
       "line": "Electrocuta una casilla a {range} en línea por {damage}. Se propaga por el agua. Los otros héroes dentro reciben {shock}."
     },
     "gust": {
@@ -742,7 +745,8 @@
     },
     "go": {
       "seeRun": "Ver la partida",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "next": "Siguiente"
     },
     "retry": "Reintentar",
     "giveUp": "Abandonar la partida",
@@ -764,7 +768,8 @@
       "note": "{prev} está roto · {note}"
     },
     "deployHelp": "Tus héroes están en su puesto. Toca uno para empezar.",
-    "the": "{name}",
+    "the": "el {name}",
+    "articles": "el la los las",
     "ach": {
       "first_win": "El clima, escrito",
       "reedwater": "Reedwater resiste",
@@ -829,7 +834,7 @@
       "heldOn": "Aguantaste",
       "clean": "Ni una casa perdida",
       "allSaved": "¡Las {n} casas a salvo!",
-      "someSaved": "{saved} de {n} casas a salvo",
+      "someSaved": "{saved} de {n} casas sin mojarse",
       "kills": "Ahogados vencidos",
       "housesHit": {
         "one": "casa golpeada",
@@ -912,7 +917,9 @@
     "mend": {
       "full": "intacto",
       "now": "ahora {n}/{max}",
-      "aria": "{town} +{n}, ahora {after} de {max}"
+      "aria": "{town} +{n}, ahora {after} de {max}",
+      "why": "por ganar",
+      "whyClean": "por ganar sin casas golpeadas"
     },
     "pageOf": "{title} · página {n} de {of}"
   },
@@ -935,6 +942,8 @@
       "tempest": "¿Nos vemos en la próxima tormenta? Prueba {level} en Ajustes para oleadas más grandes."
     },
     "playedToday": "{label}: jugada hoy, cuenta tu mejor intento",
+    "playedNotWon": "{label}: jugada hoy, aún sin ganar. Prueba otra vez",
+    "replayDaily": "Repetir Borrasca #{n}",
     "continueAt": "Continuar · {label}"
   },
   "settings": {
@@ -972,6 +981,7 @@
     "large": "Grande",
     "language": "Idioma",
     "languageNote": "El juego se recarga en el idioma que elijas.",
+    "languageNoteRun": "El juego se recarga en el idioma que elijas. Tu partida está guardada: Continuar te devuelve a este turno.",
     "languages": {
       "en": "English",
       "es": "Español"
@@ -1046,6 +1056,7 @@
     "confirmTo": "Toca Confirmar, o la casilla otra vez, para {verb}.",
     "glowing": "{tap} la casilla brillante para moverte ahí.",
     "noTarget": "{who} no tiene objetivo ahí.",
+    "costlyHere": "Desde aquí, {who} también golpearía una casa.",
     "undoOr": "{lead} Deshacer, o {tap} a {who}.",
     "undoPick": "{lead} Deshacer, o elige otro héroe.",
     "undoBack": "{lead} Deshacer para volver.",
@@ -1144,7 +1155,8 @@
   },
   "readout": {
     "forecastLead": "Si terminas el turno ahora:",
-    "afterLead": "Tras esta {what}, si terminas el turno:",
+    "afterLead": "Tras usar {what}, si terminas el turno:",
+    "afterMove": "Tras este movimiento, si terminas el turno:",
     "afterLost": "cuidado: esto podría acabar la batalla",
     "lost": "se pierde la batalla",
     "won": "se gana la batalla",
@@ -1451,7 +1463,7 @@
       "battlesWon": "Batallas ganadas",
       "bossesBeaten": "Jefes vencidos",
       "drownedBeaten": "Ahogados vencidos",
-      "bestStreak": "Mejor racha diaria",
+      "bestStreak": "Mejor racha diaria (días jugados)",
       "stars": "Estrellas en total"
     },
     "achievements": {
@@ -1673,7 +1685,9 @@
         "falls": "Cae",
         "freezes": "Congela",
         "hits": "Golpea",
-        "hitsHouse": "{base}, da a casa"
+        "hitsHouse": "{base}, da a casa",
+        "savesHouse": "Salva casa",
+        "hitsHouseBang": "¡Da a casa!"
       }
     },
     "doomHint": "{doom} Toca Pista o Deshacer.",

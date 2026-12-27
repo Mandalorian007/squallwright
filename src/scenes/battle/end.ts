@@ -77,6 +77,17 @@ export function dailyPlayed(date: string): boolean {
   }
 }
 
+/** fix23a: today's best try is a win (the title's tick is for a won day only). */
+export function dailyWon(date: string): boolean {
+  const save = openDailySave();
+  if (!save) return false;
+  try {
+    return readRecord(save).days[date]?.best.won === true;
+  } catch {
+    return false;
+  }
+}
+
 export function mountEnd(scene: BattleCore): void {
   scene.battleOver = battleOver;
   scene.tagDaily = tagDaily;

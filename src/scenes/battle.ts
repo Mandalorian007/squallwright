@@ -32,7 +32,7 @@ import { mountStory } from './battle/story';
 import { mountTutorial } from './battle/tutorial';
 import type { BattleOptions, BattleScene } from './battle/types';
 
-export { dailyPlayed } from './battle/end';
+export { dailyPlayed, dailyWon } from './battle/end';
 export { DROWNED_PACE, drownedPace, HOLD_PACE } from './battle/playback';
 export { savedRunLabel } from './battle/save';
 export { forMouse, openTutorialStore, tutorialText } from './battle/tutorial';

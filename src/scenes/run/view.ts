@@ -200,6 +200,22 @@ export interface RewardView {
 }
 
 /** The reward eyebrow: why the battle was won, in plain words. */
+/**
+ * fix23a (panel23 #9): the houses line counts houses with no hit, not houses standing: a hit
+ * house still stands, so "2 of 3 houses saved" read as wrong. "1 of 2 houses kept dry".
+ */
+export function housesLine(r: Pick<RewardView, 'houses' | 'housesSaved'>): string {
+  return r.housesSaved === r.houses
+    ? t('flow.reward.allSaved', { n: r.houses })
+    : t('flow.reward.someSaved', { saved: r.housesSaved, n: r.houses });
+}
+
+/** fix23a (panel23 #9): why the town healed after a win ("Town +2" had no reason); '' if not. */
+export function mendWhy(r: Pick<RewardView, 'mended' | 'clean'>): string {
+  if (r.mended <= 0) return '';
+  return t(r.clean ? 'runView.mend.whyClean' : 'runView.mend.why');
+}
+
 export function winWhy(result: BattleResult | null, boss: boolean): string {
   const reason = result && result.outcome === 'won' ? result.reason : null;
   if (boss && reason !== 'engineBroken') return t('runView.why.boss');

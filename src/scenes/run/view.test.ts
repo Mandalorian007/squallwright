@@ -5,7 +5,17 @@ import { createController } from '../../game/controller';
 import { createRules, offeredUpgrades } from '../../rules';
 import type { Action } from '../../rules/types';
 import { finishBattle, runContent } from './testing';
-import { coreChoicesOf, progressOf, regionsOf, rewardOf, screenOf, totalsOf, winWhy } from './view';
+import {
+  coreChoicesOf,
+  housesLine,
+  mendWhy,
+  progressOf,
+  regionsOf,
+  rewardOf,
+  screenOf,
+  totalsOf,
+  winWhy,
+} from './view';
 
 function makeRun(seed = 'run-flow-test') {
   const content = runContent();
@@ -203,5 +213,20 @@ describe('the reward says why the battle was won (ux10, critic9)', () => {
     expect(winWhy({ outcome: 'won', reason: 'survived' }, false)).toBe(t('runView.why.survived'));
     expect(winWhy({ outcome: 'won', reason: 'bossDefeated' }, true)).toBe(t('runView.why.boss'));
     expect(winWhy(null, false)).toBe(t('runView.why.battle'));
+  });
+});
+
+describe('fix23a: the result says houses kept dry, and why the town healed (panel23 #9)', () => {
+  it('a hit house is not "saved": the line counts the houses kept dry', () => {
+    const line = housesLine({ houses: 3, housesSaved: 2 });
+    expect(line).toBe(t('flow.reward.someSaved', { saved: 2, n: 3 }));
+    expect(line).not.toMatch(/saved/i);
+    expect(housesLine({ houses: 3, housesSaved: 3 })).toBe(t('flow.reward.allSaved', { n: 3 }));
+  });
+  it('a healed town gives its reason; a clean win its own; no heal, no reason', () => {
+    expect(mendWhy({ mended: 2, clean: false })).toBe(t('runView.mend.why'));
+    expect(mendWhy({ mended: 3, clean: true })).toBe(t('runView.mend.whyClean'));
+    expect(mendWhy({ mended: 0, clean: false })).toBe('');
+    expect(t('runView.mend.why')).not.toBe('');
   });
 });

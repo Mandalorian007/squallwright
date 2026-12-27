@@ -89,9 +89,19 @@ function render(v: unknown, key: string, vars?: CopyVars): string {
   return key;
 }
 
+/**
+ * fix23a (panel23 P5: "Elimina a escarabajo"): a locale's grammar step on a filled line. Spanish
+ * contracts "a el" to "al" and "de el" to "del", which only appear once a hole is filled with an
+ * articled name ("elimina a {who}" with "el escarabajo salobre").
+ */
+const FINISH: Record<string, (s: string) => string> = {
+  es: (s) => s.replace(/(^|[^\p{L}])(a|de) el(?![\p{L}])/gu, '$1$2l'),
+};
+
 /** An accessor over one text table (a validated pack's `text`, or a test's clone). */
-export function createCopy(table: unknown): Copy {
-  const tx = (key: string, vars?: CopyVars) => render(lookup(table, key), key, vars);
+export function createCopy(table: unknown, locale = 'en'): Copy {
+  const finish = FINISH[locale] ?? ((s: string) => s);
+  const tx = (key: string, vars?: CopyVars) => finish(render(lookup(table, key), key, vars));
   return {
     t: tx,
     tx,
@@ -127,7 +137,7 @@ function copy(): Copy {
         table = raw;
       }
     }
-    shared = createCopy(table);
+    shared = createCopy(table, locale);
     sharedLocale = locale;
   }
   return shared;

@@ -100,6 +100,29 @@ describe('the Settings screen (settings20)', () => {
     expect(q('set-about')).toBeTruthy();
   });
 
+  it('fix23a: the pause copy offers Language in a saved run, and says the run is kept', () => {
+    const reload = vi.fn();
+    const store = openStore(new MemoryStorage());
+    openSettings({
+      stack: fakeStack(),
+      doc: document,
+      from: 'pause',
+      store,
+      runSaved: true,
+      onLanguage: reload,
+    });
+    expect(q('set-lang-es')).toBeTruthy();
+    expect(document.body.textContent).toContain(SETTINGS_WORDS.languageNoteRun);
+    q('set-lang-es')?.click();
+    expect(readSettings(store)).toMatchObject({ lang: 'es' });
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('fix23a: no Language row mid-battle where a reload would lose the battle (a daily)', () => {
+    openSettings({ stack: fakeStack(), doc: document, from: 'pause', store: openStore(null) });
+    expect(q('set-lang-es')).toBeNull();
+  });
+
   it('opens About with the build, credits, a privacy placeholder and every licence', () => {
     openSettings({ stack: fakeStack(), doc: document, from: 'pause', store: openStore(null) });
     q('set-about')?.click();

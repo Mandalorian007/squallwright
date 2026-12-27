@@ -102,6 +102,21 @@ export function helpsFromHere(rules: Rules, state: GameState, unit: UnitId): boo
 }
 
 /**
+ * fix23a (panel23 bug 1: "Osric has no target there" beside a "Kills, hits house" tag): does
+ * some ability of `unit` from here touch a Drowned, even though each one also hits a house?
+ * `helpsFromHere` rejects such a line, but the board still tags it, so the banner must not say
+ * there is no target.
+ */
+export function reachesFoeAtACost(rules: Rules, state: GameState, unit: UnitId): boolean {
+  for (const a of rules.legalActions(state)) {
+    if (a.type !== 'ability' || a.unit !== unit) continue;
+    const p = rules.previewAction(state, a);
+    if (ownHouseHits(p.events) > 0 && touchesFoe(state, p.events)) return true;
+  }
+  return false;
+}
+
+/**
  * A per-state cache of `canHelp`, for the scene: the tutorial and the help line ask about the
  * same heroes many times between two dispatches.
  */

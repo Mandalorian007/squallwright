@@ -152,6 +152,8 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
     mapId,
   );
   expect(await page.evaluate(() => (window as unknown as Win).__sw.battle!.state().run)).toBeNull();
+  // fix23a (panel23 bug 3): one hero panel, no ghost of the first battle's.
+  await expect(page.locator('.sw-hero-panel')).toHaveCount(1);
   const savedBefore = await page.evaluate(() =>
     localStorage.getItem('thunderclap:squallwright:run'),
   );

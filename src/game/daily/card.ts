@@ -69,6 +69,8 @@ export interface DailyCardOptions {
   /** Squall number (#1 on the first day). */
   number: number;
   streaks?: Streaks | null;
+  /** Today's best try was a win (default: this result's own outcome). */
+  dayWon?: boolean;
   /** Attempts on this date, counting this one. */
   attempts?: number;
   /** A second button (e.g. "Title" or "Play again"); omitted when absent. */
@@ -104,15 +106,22 @@ export function streakLine(
   st: Streaks | null | undefined,
   attempts = 1,
   done = false,
+  won = true,
 ): string {
   const bits: string[] = [];
   if (st) {
+    // fix23a (panel23 P7: "Day one. Nice start!" under TOWN FELL): a lost day still counts as
+    // played (DECISIONS, PD-D: played and won streaks), but the line says it is not won.
     bits.push(
       st.played <= 0
         ? w.streak.none
-        : st.played === 1
-          ? w.streak.one
-          : count(w.streak.many, st.played),
+        : !won
+          ? st.played === 1
+            ? w.streak.lostOne
+            : count(w.streak.lostMany, st.played)
+          : st.played === 1
+            ? w.streak.one
+            : count(w.streak.many, st.played),
     );
     if (st.won >= 2) bits.push(count(w.streak.won, st.won));
   }
@@ -179,7 +188,9 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     add(s, 'b', '', value);
     add(s, 'span', '', label);
   };
-  stat(r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`, w.labels.turns);
+  // fix23a: "Turns 5/5" on a loss read like a full, held game; a loss names the turn it fell on.
+  if (r.won) stat(r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`, w.labels.turns);
+  else stat(`${r.turns}`, w.labels.lostOn);
   stat(`${r.glass}/${r.glassMax}`, w.labels.glass);
   stat(`${r.housesSaved}/${r.houses}`, w.labels.houses);
 
@@ -233,7 +244,9 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   }
   row.append(note);
 
-  const streak = streakLine(w, opts.streaks, opts.attempts ?? 1, opts.done ?? false);
+  // The line follows the day's best try: a later win on the same day makes it a won day.
+  const won = opts.dayWon ?? r.won;
+  const streak = streakLine(w, opts.streaks, opts.attempts ?? 1, opts.done ?? false, won);
   if (streak) add(el, 'p', 'swdc__streak', streak);
 
   parent.append(el);

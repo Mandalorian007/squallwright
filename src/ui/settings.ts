@@ -62,6 +62,11 @@ export interface SettingsOptions {
   onReset?: () => void;
   /** After a language change: reload into the new words (default `location.reload`). */
   onLanguage?: () => void;
+  /**
+   * fix23a (panel23 P5): the pause sheet offers the language too, but only where a reload loses
+   * nothing (a run battle, saved after every move). A daily or a replay is not saved partway.
+   */
+  runSaved?: boolean;
   /** Tests pass their own store. */
   store?: SettingsSave;
   onClose?: () => void;
@@ -98,6 +103,7 @@ export const SETTINGS_WORDS = {
   large: t('settings.large'),
   language: t('settings.language'),
   languageNote: t('settings.languageNote'),
+  languageNoteRun: t('settings.languageNoteRun'),
 } as const;
 
 const CSS = `
@@ -398,9 +404,10 @@ export function openSettings(opts: SettingsOptions): () => void {
       openAbout({ stack, doc }),
     ),
   );
-  if (opts.from === 'title') {
-    // i18n (wave 22): the language, title only (like Reset: a reload mid-battle would drop the
-    // open stores). Copy is read once per page, so a change saves and reloads into the new words.
+  if (opts.from === 'title' || opts.runSaved) {
+    // i18n (wave 22): copy is read once per page, so a change saves and reloads into the new
+    // words. fix23a: the pause sheet too, in a run battle: the stores flush on pagehide and the
+    // run saves after every move, so the reload comes back to the same turn (and says so).
     list.append(
       el(doc, 'hr', { class: 'sw-set__rule' }),
       segmented(
@@ -415,8 +422,15 @@ export function openSettings(opts: SettingsOptions): () => void {
           (opts.onLanguage ?? (() => doc.defaultView?.location.reload()))();
         },
       ),
-      el(doc, 'p', { class: 'sw-set__note' }, W.languageNote),
+      el(
+        doc,
+        'p',
+        { class: 'sw-set__note' },
+        opts.from === 'title' ? W.languageNote : W.languageNoteRun,
+      ),
     );
+  }
+  if (opts.from === 'title') {
     list.append(
       button(doc, W.reset, 'sw-set__btn sw-set__btn--wide sw-set__btn--danger', 'set-reset', () =>
         askReset(stack, doc, () => {

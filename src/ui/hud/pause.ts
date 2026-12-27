@@ -184,6 +184,7 @@ export function mountPause(hud: HudCore): void {
                   stack: hud.ui.stack,
                   doc: hud.floatHost.ownerDocument,
                   from: 'pause',
+                  runSaved: !!hud.game?.run,
                 }),
             },
           },
