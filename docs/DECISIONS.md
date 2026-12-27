@@ -678,3 +678,13 @@ The rollout has three gates:
 - **Rule:** tests assert player words only through the copy table (`copy()`/`t()`) or data-testids, tap the board only via `tapTile`, and wait on state, not sleeps. A literal or sleep that stays carries a `// literal:` / `// sleep-ok:` reason.
 - **Proof:** `scripts/scramble-copy.mjs` with `SW_SCRAMBLED=1` (which skips the overflow guard) shows the suite does not depend on the wording.
 - **Also:** fake-rules is deleted and tests run on the real rules; JSON imports carry `with { type: 'json' }`; `bossName` and `isDoomLine` key off ids and copy, not English text. Rewind is documented as unlimited (D-032).
+
+## D-082 · Rule tunables (2026-12-26; polish22b)
+- **Rule:** the player-facing rule numbers (grounded reach, headwind impact, shatter, spawn block, squall, bolt shock, bump damages) live in `src/rules/tuning.ts` and are re-exported from `rules/types.ts` (a contract addition, constants only).
+- **Copy:** content fills them into copy at load as `{rules.*}`, `{bolt.longReach}` and `{gust.headwind}`, so a tuning change updates every card.
+- **Bumps:** bump lines state what that unit took (Drowned 2, hero or boss 1); rock and Crag text states both.
+
+## D-083 · Continue at reward, rose hearts, story tap line (2026-12-26; polish22)
+- **Rule:** Continue on a reward-stage save reads "<region>, battle N won" (`flow.label.reward`). `turnNumber()` is built from state (`hud.turn.count`).
+- **Look:** hero-panel and landscape card hearts use the rose `--sc-heart` token.
+- **Story:** loss, boss and closing beats end on "Tap to continue"; the end card uses `story.done`. More copy is filled from named rule constants.

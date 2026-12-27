@@ -23,7 +23,7 @@ hub, game listed publicly since 12-16).
   close both is in [PLAN.md](PLAN.md).
 
 ## What is checked, and how
-- `pnpm check`: typecheck, Biome, boundaries, public scan and 1,673 unit tests in 179 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
+- `pnpm check`: typecheck, Biome, boundaries, public scan and 1,681 unit tests in 180 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
   (D-064). `pnpm gate:quick` is for small changes.
 - `pnpm gate`: adds the build and 53 e2e specs (316 tests; about 7 minutes at 3 workers, about 19 at 1) under the
   machine-wide e2e lock.

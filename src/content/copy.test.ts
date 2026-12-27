@@ -132,7 +132,7 @@ describe('rule tunables in copy (D-082)', () => {
   });
 
   it('rock and crag say what a bump costs each side', () => {
-    for (const k of ['words.tile.rock.text', 'words.tile.mountain.text']) {
+    for (const k of ['words.tile.rock.text', 'words.tile.mountain.text'] as const) {
       const s = t(k);
       expect(s, k).toContain(String(BUMP_DROWNED));
       expect(s, k).toContain(String(BUMP_HERO));

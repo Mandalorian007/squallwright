@@ -185,15 +185,16 @@ sentence or label literal left in `src/ui`, `src/scenes`, `src/game` or `src/sto
 
    `src/content/copy.test.ts` ("changing Bolt damage in the data updates every Bolt string")
    proves it. A hole that names no number, such as `{bolt.dmg}`, fails validation.
-2. **Numbers kept in TS**, not data. If the rule you tweak is one of these, change it in the TS.
-   Copy that states these numbers is still literal, or the code passes it in, so grep the copy
-   for the number too:
-   - `GROUNDED_REACH` (`rules/abilities.ts`): the "reaches 6" in `upgrades.json`;
-   - `HEADWIND_IMPACT`: the "hits 4" in `upgrades.json`;
-   - `BOLT_SHOCK` (`rules/lightning.ts`): `SHOCK` in `src/ui/kit-card.ts` (the kit card's `{shock}`), and "take 1" in
-     text.json `units.wren.tip` and in Bolt's `text` and `effect`;
-   - `GLASS_MAX`, `MEND_WIN`, `MEND_CLEAN`, `MEND_CORE` (`rules/run.ts`);
-   - `BATTLE_TURNS` and the house limits (`content/validate.ts`).
+2. **Rule tunables in TS** (D-082). The player-facing rule numbers that are not per-ability data
+   live in `src/rules/tuning.ts` (re-exported from `rules/types.ts`): `GROUNDED_REACH`,
+   `HEADWIND_IMPACT`, `SHATTER_BONUS`, `SPAWN_BLOCK_DAMAGE`, `SQUALL_DAMAGE`, `BOLT_SHOCK`,
+   `BUMP_DROWNED`, `BUMP_HERO`. Change the number there; copy states them through
+   `{rules.shatter}`, `{rules.spawnBlock}`, `{rules.squall}`, `{rules.boltShock}`,
+   `{rules.bumpDrowned}`, `{rules.bumpHero}`, `{bolt.longReach}` and `{gust.headwind}`
+   (`tuningRefs` in `content/validate.ts`), so every card follows. A new tunable gets a constant
+   there and a ref in `tuningRefs`.
+   Still elsewhere in TS, with literal copy to grep: `GLASS_MAX`, `MEND_WIN`, `MEND_CLEAN`,
+   `MEND_CORE` (`rules/run.ts`); `BATTLE_TURNS` and the house limits (`content/validate.ts`).
 
    ⟳ registry (rule constants into data).
 3. **Tests and fixtures.**
