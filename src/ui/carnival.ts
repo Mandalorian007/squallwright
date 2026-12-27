@@ -24,37 +24,40 @@ const HEART =
  * grows to 110 % and wraps rather than clip: the scale token is pinned on those subtrees (every
  * scaled size reads it). The rest (sheets, How to play, the ability card, menus, the end screen)
  * grows to the full step. The wraps below are the i18n22 ones, for every locale at a large step.
+ * The tightest labels (the weather names, the turn count, the help strip, END TURN and its line)
+ * stay at their Normal size: fix24a (panel23b N4) found their old fixed px here drew them SMALLER
+ * at Larger than at Normal. A large step never shrinks a label; the scale here is max(1, ...).
  */
 const LT = ':root[data-sw-text]';
 const AIM = '.tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden]))';
 const LARGE_FIT_CSS = `
 ${LT} ${PP} .tc-region[data-region="top"], ${LT} ${PP} .tc-region[data-region="captionLane"],
 ${LT} ${PP} .tc-region[data-region="bottom"], ${LT} ${PL} .sw-hud { --tc-text-scale: 1.1; }
-${LT} ${PP} .sw-glass__num { font-size: 22px; }
+${LT} ${PP} .sw-glass__num { --tc-text-scale: 1; }
 ${LT} ${PP} .sw-alm__now { flex-wrap: wrap; row-gap: 0; }
-${LT} ${PP} .sw-alm__name { font-size: 15px; }
+${LT} ${PP} .sw-alm__name { --tc-text-scale: 1; }
 ${LT} ${PP} .sw-alm__band, ${LT} ${PP} .sw-alm__then, ${LT} ${PP} ${AIM} .sw-alm__band {
-  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: 11px;
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; --tc-text-scale: 1;
   line-height: 1.05; }
-${LT} ${PP} .sw-alm__then-name { font-size: 11px; }
-${LT} ${PP} .sw-turn__num { font-size: 14px; line-height: 1; }
-${LT} ${PP} .sw-turn__aim { font-size: 11px; line-height: 1; }
-${LT} ${PP} .sw-read, ${LT} ${PP} .sw-read[data-help] { font-size: 13px; }
-${LT} ${PP} .sw-read[data-long="1"] { font-size: 12px; }
-${LT} ${PP} .sw-read[data-long="2"] { font-size: 11px; }
-${LT} ${PP} .sw-end > .sw-end__btn, ${LT} ${PP} .sw-end > .sw-abil__confirm { font-size: 15px; line-height: 1;
+${LT} ${PP} .sw-alm__then-name { --tc-text-scale: 1; }
+${LT} ${PP} .sw-turn__num { --tc-text-scale: 1; line-height: 1; }
+${LT} ${PP} .sw-turn__aim { --tc-text-scale: 1; line-height: 1; }
+${LT} ${PP} .sw-read, ${LT} ${PP} .sw-read[data-help] { --tc-text-scale: 1; }
+${LT} ${PP} .sw-read[data-long="1"] { --tc-text-scale: 1; }
+${LT} ${PP} .sw-read[data-long="2"] { --tc-text-scale: 1; }
+${LT} ${PP} .sw-end > .sw-end__btn, ${LT} ${PP} .sw-end > .sw-abil__confirm { --tc-text-scale: 1; line-height: 1;
   letter-spacing: 0; padding: 2px; }
-${LT} ${PP} .sw-end__sub, ${LT} ${PP} .sw-abil__confirm-sub { font-size: 10px; line-height: 1.05;
+${LT} ${PP} .sw-end__sub, ${LT} ${PP} .sw-abil__confirm-sub { --tc-text-scale: 1; line-height: 1.05;
   white-space: normal; overflow: visible; text-overflow: clip; }
 ${LT} ${PL} .sw-turn__text, ${LT} ${PL} .sw-turn__num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
-${LT} ${PL} .sw-turn__num { font-size: 12px; }
-${LT} ${PL} .sw-glass__num { font-size: 14px; }
-${LT} ${PL} .sw-glass .sw-label.sw-glass__label { font-size: 10px; letter-spacing: 0.02em; }
-${LT} ${PL} .sw-wcard__name { font-size: 13px; }
-${LT} ${PL} .sw-wcard__state { font-size: 10px; white-space: normal; }
-${LT} ${PL} .sw-abil__head > .sw-abil__who { white-space: normal; overflow: visible; font-size: 10px; line-height: 1.05; }
-${LT} ${PL} .sw-ctl .sw-hb { font-size: 11px; }
-${LT}[data-locale] ${PL} .sw-ctl .sw-ctl__lines, ${LT} ${PL} .sw-ctl .sw-ctl__lines { font-size: 10px; line-height: 1.05; overflow: visible; overflow-wrap: anywhere; }
+${LT} ${PL} .sw-turn__num { --tc-text-scale: 1; }
+${LT} ${PL} .sw-glass__num { --tc-text-scale: 1; }
+${LT} ${PL} .sw-glass .sw-label.sw-glass__label { --tc-text-scale: 1; letter-spacing: 0.02em; }
+${LT} ${PL} .sw-wcard__name { --tc-text-scale: 1; }
+${LT} ${PL} .sw-wcard__state { --tc-text-scale: 1; white-space: normal; }
+${LT} ${PL} .sw-abil__head > .sw-abil__who { white-space: normal; overflow: visible; --tc-text-scale: 1; line-height: 1.05; }
+${LT} ${PL} .sw-ctl .sw-hb { --tc-text-scale: 1; }
+${LT}[data-locale] ${PL} .sw-ctl .sw-ctl__lines, ${LT} ${PL} .sw-ctl .sw-ctl__lines { --tc-text-scale: 1; line-height: 1.05; overflow: visible; overflow-wrap: anywhere; }
 `;
 
 /** The HUD's tokens (game/hud-tokens.ts, the one token file): kept under this name for howto.ts. */

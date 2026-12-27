@@ -75,6 +75,8 @@ button.sw-levels__row:focus-visible { outline: 3px solid var(--sc-text); outline
 .sw-levels__boss { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-weight: 800;
   letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; color: var(--sc-ink);
   background: var(--sc-soft); }
+.sw-levels__earn { display: block; margin-top: 2px; font-size: 13px;
+  font-weight: 700; letter-spacing: 0.02em; color: var(--sc-gold); opacity: 0.85; }
 .sw-levels__lock { flex: none; font-size: 14px; font-weight: 600; }
 .sw-levels__stars { flex: none; display: flex; gap: 2px; }
 .sw-levels__star { display: block; color: rgba(185, 205, 202, 0.25); }
@@ -187,6 +189,11 @@ export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLEle
         const go = mk(doc, 'span', 'sw-levels__row-go');
         go.setAttribute('aria-hidden', 'true');
         go.append(iconSvg('play'));
+        // fix24a (panel23b): a battle short of three stars says so, quietly, under its name.
+        if (b.best < 3) {
+          row.dataset.earn = '';
+          name.append(mk(doc, 'span', 'sw-levels__earn', t('words.stars.toEarn')));
+        }
         row.append(name, starRow(doc, b.best), go);
         row.addEventListener('click', () => opts.onPick(b.id));
         sec.append(row);

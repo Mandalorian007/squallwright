@@ -19,6 +19,7 @@ import { t, tx } from '../../content/copy';
 import { heroMap, WRIGHT_IDS } from '../../content/registry';
 import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
+import { readSettings } from '../../game/settings';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import { celebrate } from '../../render/floaters';
 import { battleGoals, battleStars, starsFor } from '../../rules';
@@ -33,6 +34,7 @@ import type {
 } from '../../rules/types';
 import { discordUi } from '../../stormwatch/ui';
 import { type IconName, iconSvg, weatherGlyph, wrightFace } from '../../ui/glyphs';
+import { openSettings } from '../../ui/settings';
 import {
   heroHealth,
   heroHealthLine,
@@ -492,10 +494,42 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       cheeredReward = cheer;
       celebrate(got, { doc });
     }
+    let words: HTMLElement = win;
     if (said) {
       const sw = el('p', 'sw-run__p sw-stars__words', said);
       sw.dataset.testid = 'run-stars-words';
       win.append(sw);
+      words = sw;
+    }
+    // fix24a (panel23b): the next step after a win. Short of three stars: the Battles list
+    // (where every won battle replays) is the way to the rest; the list marks it too. Three stars
+    // below Tempest: one quiet nudge to the harder level, which opens Settings at its row. Both
+    // ride in the stars' line: their own row in portrait, the same row on a short landscape.
+    if (got && got < 3) {
+      const tip = el('span', 'sw-run__next', t('flow.reward.replayHint'));
+      tip.dataset.testid = 'run-replay-hint';
+      words.append(tip);
+    } else if (
+      got === 3 &&
+      g.run?.difficulty !== 'tempest' &&
+      readSettings().difficulty !== 'tempest'
+    ) {
+      const nudge = el(
+        'button',
+        'sw-run__next sw-run__nudge',
+        t('flow.reward.tryTempest', {
+          level: t('difficulty.levels.tempest.name'),
+        }),
+      ) as HTMLButtonElement;
+      nudge.type = 'button';
+      nudge.dataset.testid = 'run-try-tempest';
+      nudge.addEventListener('click', () => {
+        openSettings({ stack: ctx.ui.stack, doc, from: 'pause' });
+        doc
+          .querySelector<HTMLElement>('[data-testid="set-difficulty-note"]')
+          ?.scrollIntoView({ block: 'center' });
+      });
+      words.append(nudge);
     }
     // hearts18 (casual panel 17: "Hearts full!" after Osric was hit): two honest lines. The town
     // (house icon) says what the win repaired; the heroes (a heart) say who got hurt, by name.

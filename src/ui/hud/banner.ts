@@ -71,7 +71,9 @@ export function mountBanner(hud: HudCore): void {
     const own = hud.banner.getAttribute('data-step');
     if (!hud.strip && hud.bannerLeft > 0 && (own === 'phase' || own === 'won')) return 0;
     if (step.step === 'player' || step.step === 'roundEnd' || step.step === 'deploy') {
-      if (hud.strip) hideBanner();
+      // fix24a (panel23b N1): a toll still to show keeps the strip up through the turn's end, so
+      // the Drowned's strip and the toll read as one strip (no blink between them).
+      if (hud.strip && !(hud.toll && step.step !== 'player')) hideBanner();
       return 0;
     }
     // hud13 (audit #5): fewer words. The board's red badges are the "Heads up": the strip keeps

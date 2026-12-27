@@ -8,6 +8,7 @@ import { t } from '../content/copy';
 import { heroOf } from '../content/registry';
 import type { Pick } from '../game/view';
 import { wrightsStack } from '../render/stack';
+import { SPAWN_BLOCK_DAMAGE } from '../rules/drowned';
 import type {
   AbilityId,
   Action,
@@ -899,6 +900,17 @@ export function flowHint(
   // "Tap a lit tile" would point at a zap that helps no one. Moving never spends the action (R-0.2): say so, and the way back.
   const idleHere =
     abilities.length === 0 || (foes && truth.helpsHere ? !truth.helpsHere(sel.unit) : false);
+  // fix24a (panel23b N5): a hero moved onto a spawn mark with nothing to hit from there (or no
+  // Drowned up yet) is blocking it on purpose (END TURN already says "takes 1"): the line says
+  // what the tile does, not "Undo to move back".
+  const blocking =
+    me?.moved &&
+    !me.acted &&
+    !me.frozen &&
+    (idleHere || !foes) &&
+    state.battle.spawns.some((m) => !m.hidden && m.x === me.x && m.y === me.y);
+  if (blocking)
+    return t('model.blocksSpawn', { who: wrightOf(sel.unit), damage: SPAWN_BLOCK_DAMAGE });
   if (idleHere && me?.moved && !me.acted && !me.frozen) {
     const next = ready.filter((id) => id !== sel.unit && helps(id));
     // truth18 (visual 60, "Hesper has no target there" beside the boss): when Rime's line meets a

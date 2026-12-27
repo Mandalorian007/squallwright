@@ -16,9 +16,9 @@
   "abilities": {
     "bolt": {
       "name": "Rayo",
-      "text": "Electrocuta una casilla en línea recta, a {range}, por {damage}. El rayo corre por el agua y el suelo mojado hasta todos los que estén dentro. Los otros héroes reciben 1.",
+      "text": "Da un rayo a una casilla en línea recta, a {range}, por {damage}. El rayo corre por el agua y el suelo mojado hasta todos los que estén dentro. Los otros héroes reciben 1.",
       "action": "Rayo en línea recta",
-      "effect": "Electrocuta una casilla a {range} en línea por {damage}, y a todos en el agua unida a ella (los otros héroes reciben 1)."
+      "effect": "Da un rayo a una casilla a {range} en línea por {damage}, y a todos en el agua unida a ella (los otros héroes reciben 1)."
     },
     "gust": {
       "name": "Ráfaga",
@@ -72,8 +72,8 @@
     },
     "insulate": {
       "name": "Aislado",
-      "text": "Tu Rayo ya no electrocuta a los otros héroes.",
-      "effect": "El Rayo de Wren ya no electrocuta a los otros héroes que alcanza."
+      "text": "Tu Rayo ya no daña a los otros héroes.",
+      "effect": "El Rayo de Wren ya no daña a los otros héroes que alcanza."
     },
     "gale": {
       "name": "Vendaval",
@@ -222,7 +222,7 @@
           { "text": "Nueve días, y la marea no baja. La campana suena bajo la bahía." },
           { "text": "Entonces los Ahogados caminan. Primero las casas, luego las preguntas." },
           { "text": "¡Por fin! Llevo toda la semana puliendo esta vara." },
-          { "text": "Yo empujo, Hesper congela, tú electrocutas. Cuidado con las casas." }
+          { "text": "Yo empujo, Hesper congela, tú das los rayos. Cuidado con las casas." }
         ]
       },
       "join:osric": {
@@ -492,7 +492,7 @@
       },
       "allyHurt": {
         "wren": [
-          "¡{name}! ¡Aguanta, que lo electrocuto!",
+          "¡{name}! ¡Aguanta, que le doy un rayo!",
           "¡Eh! ¡Nadie pega a {name}!",
           "¡{name}, ¿estás bien?!"
         ],

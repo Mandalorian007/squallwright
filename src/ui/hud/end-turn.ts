@@ -49,6 +49,8 @@ export function mountEndTurn(hud: HudCore): void {
   /** What the dispatch being played will show (from `heard`): the strip skips empty steps. */
   hud.turnHas = { weather: true, surface: true };
   hud.toll = null;
+  hud.playTurn = null;
+  hud.playHits = 0;
   const endWord = h('span', {}, t('hud.end.word'));
   const endSub = h('span', { class: 'sw-end__sub' });
   // Read aloud, the word and the line under it are two phrases ("End turn, 1 house hit"), never

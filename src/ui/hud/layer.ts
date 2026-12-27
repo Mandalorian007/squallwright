@@ -21,6 +21,8 @@ export function mountLayer(hud: HudCore): HudLayer {
   const layer: HudLayer = {
     sync(state) {
       hud.game = state;
+      hud.playTurn = null;
+      hud.playHits = 0;
       hud.wake();
       hud.glassShown = -1;
       const b = state.battle;
@@ -45,6 +47,7 @@ export function mountLayer(hud: HudCore): HudLayer {
             const own = hud.stripStep(e);
             if (own === null) hud.showBanner(e, b);
             text(hud.turnCount, turnNumber(e.turn, b?.turnLimit ?? 0));
+            if (hud.busy) hud.playTurn = e.turn;
             if (own !== null) secs = Math.max(secs, own);
             else if (stepBanner(e.step)) secs = Math.max(secs, STEP_S);
             break;
@@ -58,6 +61,11 @@ export function mountLayer(hud: HudCore): HudLayer {
               m.setAttribute('data-lost', '');
             }
             if (b) hud.renderGlass(b);
+            // fix24a (N1): the "No house hit" star goes out with the hit, not after the toll.
+            if (hud.busy) {
+              hud.playHits++;
+              hud.render();
+            }
             secs = Math.max(secs, HOUSE_S);
             break;
           }
@@ -276,6 +284,8 @@ export function mountLayer(hud: HudCore): HudLayer {
         hud.ownBusy = false;
         hud.enemyPlay = false;
         hud.toll = null;
+        hud.playTurn = null;
+        hud.playHits = 0;
         // The strip goes with the turn it named (a skip lands here without a "Your turn" step).
         if (hud.strip) hud.hideBanner();
       }

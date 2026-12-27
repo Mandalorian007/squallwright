@@ -169,6 +169,22 @@ const CSS = `
   color: var(--sw-whitewash);
 }
 .sw-run__p { margin: 0; font-size: clamp(13px, 2.8vmin, 18px); line-height: 1.35; color: var(--sw-bone); }
+/* fix24a: the win's next step: a quiet line (short of three stars) or a quiet link (Try Tempest). */
+.sw-run__next { display: block; margin: 6px auto 0; font-size: 14px; font-weight: 600; line-height: 1.3;
+  color: var(--sw-bone); opacity: 0.85; }
+.sw-run__nudge { min-height: 44px; padding: 4px 12px; border: 0; background: none; font: inherit;
+  font-size: 15px; font-weight: 800; color: var(--sw-bone); text-decoration: underline; text-underline-offset: 3px;
+  cursor: pointer; touch-action: manipulation; }
+@media (max-height: 460px) {
+  .sw-run__next { display: inline; margin: 0 0 0 0.5em; }
+  .sw-run__nudge { min-height: 0; padding: 0 4px; }
+  /* The stars' line may wrap to a second row with it: the stars and the gaps give that row back. */
+  .sw-run__win:has(.sw-run__next) { gap: 2px; }
+  .sw-run__win:has(.sw-run__next) .sw-stars--big { margin: -6px 0; }
+  .sw-run__win:has(.sw-run__next) .sw-stars--big .sw-star { font-size: 28px; }
+  .sw-run__win:has(.sw-run__next) .sw-stars__words { line-height: 1.2; }
+}
+.sw-run__nudge:focus-visible { outline: 3px solid var(--sw-bone); outline-offset: 2px; }
 .sw-run__muted { color: ${MUTED}; }
 .sw-run__foot {
   display: flex;

@@ -124,3 +124,23 @@ describe('Battles list (levels21)', () => {
     }
   });
 });
+
+describe('fix24a: a battle short of three stars says so (panel23b)', () => {
+  it('a 1-star row reads "★ to earn"; a 3-star row does not', () => {
+    const content = loadContent();
+    const list = battleList(content, withWin(withWin(emptyBattles(), 'millrace', 1), 'weir', 3));
+    const el = buildBattleList(document, {
+      list,
+      total: listTotal(list),
+      onPick() {},
+      onDone() {},
+    });
+    document.body.append(el);
+    const one = el.querySelector<HTMLElement>('[data-testid="battle-millrace"]')!;
+    const three = el.querySelector<HTMLElement>('[data-testid="battle-weir"]')!;
+    expect(one.querySelector('.sw-levels__earn')?.textContent).toBe(t('words.stars.toEarn'));
+    expect(one.dataset.earn).toBe('');
+    expect(three.querySelector('.sw-levels__earn')).toBeNull();
+    expect(three.dataset.earn).toBeUndefined();
+  });
+});

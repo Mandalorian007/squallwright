@@ -4,7 +4,7 @@
       "fullName": "Wren Tallow",
       "title": "Llamatormentas",
       "lore": "La última mano del rayo del gremio. Su vara de cobre salió del mismísimo Motor.",
-      "tip": "El Rayo de Wren va en línea recta. Dale al agua y electrocuta a todos los que estén dentro. Los otros héroes en el agua reciben 1."
+      "tip": "El Rayo de Wren va en línea recta. Dale un rayo al agua y alcanza a todos los que estén dentro. Los otros héroes en el agua reciben 1."
     },
     "osric": {
       "fullName": "Osric Vane",
@@ -64,7 +64,7 @@
       "fullName": "El Torbellino",
       "title": "El ojo del Motor",
       "lore": "Gira en el fondo de la bahía y se traga todo lo que se acerca.",
-      "tip": "Está en el río. Wren puede electrocutar el agua para alcanzarlo."
+      "tip": "Está en el río. Wren puede dar un rayo al agua para alcanzarlo."
     },
     "engine": {
       "fullName": "El Motor",
@@ -88,14 +88,14 @@
       "fullName": "Cantora del Coro",
       "title": "Jefa de Rime Fens",
       "lore": "Tres voces en el estanque quieto, inundación y helada por turnos.",
-      "tip": "Comparten un estanque. Wren puede electrocutar el estanque para dar a las tres."
+      "tip": "Comparten un estanque. Wren puede dar un rayo al estanque para alcanzar a las tres."
     }
   },
   "weather": {
     "rain": {
       "name": "Lluvia",
       "text": "La lluvia empapa las casillas de charco. El suelo mojado conduce el rayo.",
-      "tip": "Wren: electrocuta a un grupo empapado."
+      "tip": "Wren: da un rayo a un grupo empapado."
     },
     "gust": {
       "name": "Viento",
@@ -220,7 +220,7 @@
     ]
   },
   "tutorial": {
-    "intents": "Las marcas rojas muestran dónde golpean después los Ahogados.",
+    "intents": "Las marcas de golpe muestran dónde golpean después los Ahogados.",
     "selectWright": "Toca a Wren, tu heroína del rayo.",
     "move": "Toca una casilla iluminada para mover a {hero}; Deshacer lo revierte.",
     "ability": "Toca un objetivo iluminado y luego Confirmar.",
@@ -239,7 +239,7 @@
       },
       {
         "title": "Ve cada ataque",
-        "text": "Las marcas rojas muestran dónde golpea después cada Ahogado."
+        "text": "Las marcas de golpe muestran dónde golpea después cada Ahogado."
       },
       {
         "title": "Muévete y actúa",
@@ -302,7 +302,7 @@
     "tags": {
       "conducts": {
         "label": "Conduce el rayo",
-        "tip": "En el agua, el Rayo de Wren lo atraviesa. Electrocuta el agua para alcanzarlo."
+        "tip": "En el agua, el Rayo de Wren lo atraviesa. Da un rayo al agua para alcanzarlo."
       },
       "chain": {
         "label": "Cadena",
@@ -361,7 +361,7 @@
   "kit": {
     "bolt": {
       "verb": "Dar un rayo",
-      "line": "Electrocuta una casilla a {range} en línea por {damage}. Se propaga por el agua. Los otros héroes dentro reciben {shock}."
+      "line": "Da un rayo a una casilla a {range} en línea por {damage}. Se propaga por el agua. Los otros héroes dentro reciben {shock}."
     },
     "gust": {
       "verb": "Lanzar",
@@ -524,7 +524,7 @@
       },
       "water": {
         "name": "Río",
-        "text": "Conduce el rayo. Electrocútalo para dar a todos los que estén dentro."
+        "text": "Conduce el rayo. Dale un rayo para alcanzar a todos los que estén dentro."
       },
       "ice": {
         "name": "Hielo",
@@ -684,7 +684,7 @@
       "town": "El pueblo recibió demasiados golpes. ¿Otra vez?"
     },
     "loss": {
-      "wrightsDown": "Tu último héroe cayó en el turno {turn}. Consejo: las marcas rojas muestran a quién golpean.",
+      "wrightsDown": "Tu último héroe cayó en el turno {turn}. Consejo: las marcas de golpe muestran a quién golpean.",
       "noHits": "El pueblo cayó en el turno {turn}. Consejo: Fin del turno te avisa antes.",
       "hits": "{n, plural, one {# golpe a una casa en el turno {turn} fue} other {# golpes a casas en el turno {turn} fueron}} demasiado para el pueblo. Consejo: Fin del turno te avisa antes."
     },
@@ -695,9 +695,10 @@
       "next": "{stars}. La próxima vez: {missed}.",
       "aria": "{n} de 3 estrellas",
       "townFull": "{town} intacto",
+      "toEarn": "\u2605 por ganar",
       "plain": "{stars}.",
       "oldThree": "¡Tres estrellas! Ni una casa tocada.",
-      "tip": "Consejo: antes de Fin del turno, hunde o empuja a cualquier Ahogado que apunte en rojo a una casa.",
+      "tip": "Consejo: antes de Fin del turno, hunde o empuja a cualquier Ahogado que apunte a una casa.",
       "oldTwo": "¡Dos estrellas! Solo una casa golpeada. {tip}",
       "oldOne": "Una estrella. {hit}. {tip}",
       "housesN": "Golpearon {n} casas",
@@ -834,6 +835,8 @@
       "safeAre": "{region} está a salvo",
       "safeIs": "{region} está a salvo",
       "heldOn": "Aguantaste",
+      "replayHint": "Repítela desde Batallas por \u2605\u2605\u2605.",
+      "tryTempest": "¿Muy fácil? Prueba {level} \u203a",
       "clean": "Ni una casa perdida",
       "allSaved": "¡Las {n} casas a salvo!",
       "someSaved": "{saved} de {n} casas sin mojarse",
@@ -1065,6 +1068,7 @@
     "undoOr": "{lead} Deshacer, o {tap} a {who}.",
     "undoPick": "{lead} Deshacer, o elige otro héroe.",
     "undoBack": "{lead} Deshacer para volver.",
+    "blocksSpawn": "{who} bloquea una salida aquí (recibe {damage}).",
     "pickTarget": "{who}: {tap} un objetivo iluminado.",
     "targetConfirm": "{tap} un objetivo iluminado y luego Confirmar.",
     "litTarget": "un objetivo iluminado",
@@ -1081,25 +1085,30 @@
     "undo": "Toca Deshacer.",
     "and": "{list} y {last}",
     "the": "el {name}",
-    "water": "el agua",
-    "litTile": "la casilla iluminada",
-    "by": "{place} junto a {foe}",
+    "by": "{place} junto {foe}",
     "verb": {
-      "bolt": "electrocutar",
+      "bolt": "dar un rayo",
       "gust": "lanzar",
       "rime": "congelar",
       "draft": "atraer",
       "fallback": "usar"
     },
     "ability": {
-      "bolt": "Rayo",
-      "gust": "Ráfaga",
-      "rime": "Escarcha",
-      "draft": "Corriente"
+      "bolt": "da un rayo",
+      "gust": "lanza",
+      "rime": "congela",
+      "draft": "atrae"
     },
+    "to": {
+      "the": "al {name}",
+      "name": "a {name}",
+      "water": "al agua",
+      "litTile": "a la casilla iluminada"
+    },
+    "from": "del {name}",
     "rule": {
-      "dredger": "El agua electrocuta y atasca a la Draga.",
-      "choir": "{n, plural, =0 {El estanque lo lleva hasta una cantora.} one {El estanque lo lleva hasta una cantora.} other {El estanque electrocuta a # cantoras.}}",
+      "dredger": "El agua lleva el rayo a la Draga y la atasca.",
+      "choir": "{n, plural, =0 {El estanque lo lleva hasta una cantora.} one {El estanque lo lleva hasta una cantora.} other {El estanque lleva el rayo a # cantoras.}}",
       "maelstrom": "{n, plural, =0 {El Torbellino se lo traga.} one {El Torbellino se lo traga.} other {El Torbellino se traga a # de ellos.}}",
       "anchor": "La cadena del Ancla agarra a un Ahogado en su lugar."
     },
@@ -1111,7 +1120,7 @@
     "cost": {
       "now": "{who} recibe {n}",
       "next": "{who} recibe {n} el próximo turno",
-      "nextFrom": "{who} recibe {n} de {foe} el próximo turno"
+      "nextFrom": "{who} recibe {n} {foe} el próximo turno"
     },
     "calm": "Todo listo. Toca Listo.",
     "helpless": "{n, plural, one {Nada evita ese golpe.} other {Nada evita esos golpes.}}",
@@ -1292,7 +1301,7 @@
       },
       "dredger": {
         "name": "La Draga",
-        "line": "Wren: electrocuta el agua a su lado. La descarga frena su excavación."
+        "line": "Wren: da un rayo al agua a su lado. El rayo frena su excavación."
       },
       "anchor": {
         "name": "El Ancla",
@@ -1300,11 +1309,11 @@
       },
       "singer": {
         "name": "El Coro",
-        "line": "Comparten un estanque. Wren puede electrocutar el estanque para dar a las tres."
+        "line": "Comparten un estanque. Wren puede dar un rayo al estanque para alcanzar a las tres."
       },
       "maelstrom": {
         "name": "El Torbellino",
-        "line": "Está en el río. Wren puede electrocutar el agua para alcanzarlo."
+        "line": "Está en el río. Wren puede dar un rayo al agua para alcanzarlo."
       },
       "engine": {
         "name": "El Motor",

@@ -48,7 +48,19 @@ import { attr, show, text } from './dom';
 import { forecastAfter, noActAfter } from './rules-read';
 
 export function mountInspect(hud: HudCore): void {
-  hud.inspect = inspect;
+  // fix24a (panel23b N2): in portrait the inspect card and the hero panel share one slot, the
+  // board's foot. A unit's card opened over a picked hero drew under the hero panel's words, both
+  // showing. Now the card takes the slot while it is open (the hero panel steps aside, see
+  // `abilities.ts`), and the panel comes back when it closes: one card in the slot at a time.
+  let cardWas = false;
+  hud.inspect = (target, state, at) => {
+    inspect(target, state, at);
+    const card = !hud.insp.hidden && !hud.tip;
+    if (card !== cardWas) {
+      cardWas = card;
+      hud.render();
+    }
+  };
   hud.readAction = readAction;
 
   const inspName = h('div', { class: 'sw-insp__name' });

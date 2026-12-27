@@ -236,7 +236,7 @@
     ]
   },
   "tutorial": {
-    "intents": "Red marks show where the Drowned hit next.",
+    "intents": "Strike marks show where the Drowned hit next.",
     "selectWright": "Tap Wren, your lightning hero.",
     "move": "Tap a lit tile to move {hero}; Undo reverses it.",
     "ability": "Tap a lit target, then Confirm.",
@@ -255,7 +255,7 @@
       },
       {
         "title": "See every attack",
-        "text": "Red marks show where each Drowned strikes next."
+        "text": "Strike marks show where each Drowned strikes next."
       },
       {
         "title": "Move and act",
@@ -700,7 +700,7 @@
       "town": "The town took too many hits. Try again?"
     },
     "loss": {
-      "wrightsDown": "Your last hero went down on turn {turn}. Tip: red marks show who gets hit.",
+      "wrightsDown": "Your last hero went down on turn {turn}. Tip: strike marks show who gets hit.",
       "noHits": "The town fell on turn {turn}. Tip: End turn warns you first.",
       "hits": "{n, plural, one {# house hit on turn {turn} was} other {# house hits on turn {turn} were}} too much for the town. Tip: End turn warns you first."
     },
@@ -711,9 +711,10 @@
       "next": "{stars}. Next time: {missed}.",
       "aria": "{n} of 3 stars",
       "townFull": "{town} full",
+      "toEarn": "\u2605 to earn",
       "plain": "{stars}.",
       "oldThree": "Three stars! Not a house touched.",
-      "tip": "Tip: before End turn, sink or push any Drowned aiming red at a house.",
+      "tip": "Tip: before End turn, sink or push any Drowned aiming at a house.",
       "oldTwo": "Two stars! Only one house hit. {tip}",
       "oldOne": "One star. {hit}. {tip}",
       "housesN": "{n} houses were hit",
@@ -850,6 +851,8 @@
       "safeAre": "{region} are safe",
       "safeIs": "{region} is safe",
       "heldOn": "You held on",
+      "replayHint": "Replay it from Battles for \u2605\u2605\u2605.",
+      "tryTempest": "Too easy? Try {level} \u203a",
       "clean": "Not a house lost",
       "allSaved": "All {n} houses saved!",
       "someSaved": "{saved} of {n} houses kept dry",
@@ -1081,6 +1084,7 @@
     "undoOr": "{lead} Undo, or {tap} {who}.",
     "undoPick": "{lead} Undo, or pick another hero.",
     "undoBack": "{lead} Undo to move back.",
+    "blocksSpawn": "{who} blocks a spawn here (takes {damage}).",
     "pickTarget": "{who}: {tap} a lit target.",
     "targetConfirm": "{tap} a lit target, then Confirm.",
     "litTarget": "a lit target",
@@ -1097,8 +1101,6 @@
     "undo": "Tap Undo.",
     "and": "{list} and {last}",
     "the": "the {name}",
-    "water": "the water",
-    "litTile": "the lit tile",
     "by": "{place} by {foe}",
     "verb": {
       "bolt": "zap",
@@ -1113,6 +1115,13 @@
       "rime": "Rime",
       "draft": "Draft"
     },
+    "to": {
+      "the": "the {name}",
+      "name": "{name}",
+      "water": "the water",
+      "litTile": "the lit tile"
+    },
+    "from": "the {name}",
     "rule": {
       "dredger": "The water zaps and jams the Dredger.",
       "choir": "{n, plural, =0 {The pool carries it to a singer.} one {The pool carries it to a singer.} other {The pool zaps # singers.}}",

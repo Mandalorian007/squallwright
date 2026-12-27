@@ -130,6 +130,9 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   await expect(screen(page, 'run')).toBeAttached({ timeout: 20_000 });
   const runBefore = await page.evaluate(() => (window as unknown as Win).__sw.run!.state().run);
   expect(runBefore?.stage).toBe('reward');
+  // fix24a (panel23b): short of three stars, the reward says where the rest is.
+  await expect(tid(page, 'run-replay-hint')).toHaveText(copy('flow.reward.replayHint'));
+  await expect(tid(page, 'run-try-tempest')).toHaveCount(0);
 
   await page.evaluate(() => (window as unknown as Win).__sw.toTitle());
   await expect(screen(page, 'title')).toBeAttached();
@@ -140,6 +143,7 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   const row = tid(page, `battle-${mapId}`);
   await expect(row).toHaveAttribute('data-stars', '2');
   await expect(tid(page, 'battle-mill-dam')).toHaveAttribute('data-locked', '');
+  await expect(row.locator('.sw-levels__earn')).toHaveText(copy('words.stars.toEarn'));
   await expect(tid(page, 'battle-list-total')).toContainText('2'); // literal: a number
   await animationsDone(page);
   await shot(page, 'levels21/list-390x844');
@@ -198,6 +202,52 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   await expect(screen(page, 'title')).toBeAttached();
   await expect(tid(page, 'battle-list')).toBeVisible();
   await expect(tid(page, `battle-${mapId}`)).toHaveAttribute('data-stars', '3');
+  await expect(tid(page, `battle-${mapId}`).locator('.sw-levels__earn')).toHaveCount(0);
+});
+
+test('fix24a: a three-star run win below Tempest offers it, opening Settings at the level', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await boot(page, DEV_URL);
+  await page.evaluate(() => {
+    localStorage.clear();
+    const env = (d: unknown) => JSON.stringify({ v: 1, t: 0, d });
+    localStorage.setItem(
+      'thunderclap:squallwright:tutorial',
+      env({
+        version: 1,
+        seen: ['intents', 'select', 'move', 'ability', 'endTurn'],
+        finished: true,
+      }),
+    );
+  });
+  await boot(page, DEV_URL);
+  await page.getByRole('button', { name: copy('title.start') }).click();
+  await expect(screen(page, 'run')).toBeAttached();
+  await tid(page, 'run-region-reedwater').click();
+  await tid(page, 'run-set-out').click();
+  await expect(screen(page, 'battle')).toBeAttached();
+  await winBattle(page, 0);
+  const go = page.locator('.sw-panel').getByRole('button', {
+    name: anyOf(
+      copyPattern('words.go.continue', {}, { anchor: true }),
+      copyPattern('words.go.seeRun', {}, { anchor: true }),
+    ),
+  });
+  await expect(go.or(screen(page, 'run'))).toBeAttached({ timeout: 20_000 });
+  if (await go.isVisible()) await go.click();
+  await expect(tid(page, 'run-reward')).toBeVisible({ timeout: 20_000 });
+  await expect(tid(page, 'run-replay-hint')).toHaveCount(0);
+  const nudge = tid(page, 'run-try-tempest');
+  await expect(nudge).toHaveText(
+    copy('flow.reward.tryTempest', { level: copy('difficulty.levels.tempest.name') }),
+  );
+  await animationsDone(page);
+  if (process.env.FIX24A_SHOTS)
+    await page.screenshot({ path: `${process.env.FIX24A_SHOTS}/after-reward-3star.png` });
+  await nudge.click();
+  await expect(tid(page, 'set-difficulty-note')).toBeVisible();
 });
 
 test('Reset progress clears the battle record', async ({ page }) => {
