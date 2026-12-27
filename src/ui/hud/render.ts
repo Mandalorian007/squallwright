@@ -31,8 +31,12 @@ export function mountRender(hud: HudCore): void {
     if (hud.disposed) return;
     const b = hud.battle();
     if (!b) return;
+    // fix24a (panel23b N1): while a playback runs, the turn and the houses hit are what it has
+    // shown so far (never the pre-turn state the HUD still holds until the settle).
+    const turn = hud.busy && hud.playTurn !== null ? Math.max(hud.playTurn, b.turn) : b.turn;
+    const hits = b.stats.housesHit + (hud.busy ? hud.playHits : 0);
     // flow15: one format everywhere, "1 of 4" (the banner and log say "Turn 1 of 4").
-    text(hud.turnCount, turnNumber(b.turn, b.turnLimit));
+    text(hud.turnCount, turnNumber(turn, b.turnLimit));
     // A boss fight's slot already names the fight ("Turn 3 · Boss"): no aim line under it.
     const boss = b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final');
     const aim = boss ? '' : t(AIM_KEY[battleAim(b)]);
@@ -43,7 +47,10 @@ export function mountRender(hud: HudCore): void {
     text(hud.turnAim, line);
     show(hud.turnAim, line !== '');
     attr(hud.turnAim, 'data-name', name ? 'true' : null);
-    const reach = starsInReach(b);
+    const reach =
+      turn === b.turn && hits === b.stats.housesHit
+        ? starsInReach(b)
+        : starsInReach({ ...b, turn, stats: { ...b.stats, housesHit: hits } });
     hud.turnStars.forEach((el, i) => {
       flag(el, 'lit', i < reach);
     });

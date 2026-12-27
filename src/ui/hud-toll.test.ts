@@ -14,6 +14,7 @@ import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameEvent, GameState } from '../rules/types';
 import { EventQueue, type Player } from '../scenes/event-queue';
 import { createHud, type HudLayer } from './hud';
+import { turnNumber } from './hud/copy';
 import { HOUSE_S, TOLL_S } from './hud/timing';
 import { enemyToll, tollWords } from './hud/toll';
 import { battleOf } from './testing';
@@ -149,5 +150,66 @@ describe('enemyToll', () => {
     expect(w.title).toBe(t('hud.banner.lossTitle', { n: 2 }));
     expect(w.note).toContain(t('hud.banner.hitHouses', { who: t('hud.banner.byDrowned'), n: 2 }));
     expect(enemyToll([step('drowned'), step('player', 3)], state, null)).toBeNull();
+  });
+});
+
+describe('fix24a (panel23b N1): the toll never steps the HUD back', () => {
+  it('keeps the new turn and the lost star up, and the strip on from the Drowned to the toll', () => {
+    const b = state.battle!;
+    b.turn = 2;
+    b.turnLimit = 5;
+    b.kind = 'battle';
+    b.phase = 'player';
+    b.stats = { ...b.stats, housesHit: 0 };
+    hud.sync(state);
+    const u = foe();
+    const at = { x: 0, y: 0 };
+    const events = [
+      step('weather', 2),
+      step('drowned', 2),
+      { type: 'attack', unit: u.id, intent: u.intent, tiles: [at] } as unknown as GameEvent,
+      { type: 'houseHit', at, cause: 'attack', glassBefore: 10, glassAfter: 9 } as GameEvent,
+      step('surface', 2),
+      step('roundEnd', 2),
+      step('telegraph', 3),
+      { type: 'intent', unit: u.id, intent: u.intent } as unknown as GameEvent,
+      step('almanac', 3),
+      step('player', 3),
+    ];
+    const count = () => root.querySelector('.sw-turn__count')?.textContent ?? '';
+    const lit = () => root.querySelectorAll('.sw-turn__star[data-lit]').length;
+    // The board gives the hit and the new intents their beats, as the real board does.
+    const board: Player = {
+      play(g) {
+        if (g.some((e) => e.type === 'houseHit')) return HOUSE_S;
+        return g.some((e) => e.type === 'intent') ? 0.3 : 0;
+      },
+      sync() {},
+    };
+    const q = new EventQueue({ players: [hud, board], onBusy: (on) => hud.setBusy(on) });
+    hud.heard?.(events);
+    q.push(events, { ...state, battle: { ...b, turn: 3, stats: { ...b.stats, housesHit: 1 } } });
+    const seen: string[] = [];
+    let stripWas = false;
+    let gaps = 0;
+    let tollLit = -1;
+    let clock = 0;
+    while (q.busy && clock < 10) {
+      clock += 1 / 60;
+      q.update(1 / 60);
+      if (seen[seen.length - 1] !== count()) seen.push(count());
+      const on = banner().hasAttribute('data-on');
+      const toll = banner().getAttribute('data-step') === 'toll';
+      if (toll && tollLit < 0) tollLit = lit();
+      if (stripWas && !on && tollLit < 0) gaps++;
+      stripWas = on;
+    }
+    expect(tollLit).toBeGreaterThanOrEqual(0);
+    // Turn 2, then turn 3, and never back to 2 while the toll shows.
+    expect(seen).toEqual([turnNumber(2, 5), turnNumber(3, 5)]);
+    // The "No house hit" star is out by the time the toll names the hit.
+    expect(tollLit).toBe(2);
+    // The Drowned's strip and the toll are one strip: it never blinks off between them.
+    expect(gaps).toBe(0);
   });
 });

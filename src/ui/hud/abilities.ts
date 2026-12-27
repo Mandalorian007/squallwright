@@ -311,7 +311,12 @@ export function mountAbilities(hud: HudCore): void {
 
     show(confirmSub, waiting !== null && waiting !== 'move');
     hud.heroPanel.update({
-      on: tall && hud.playing() && hud.panel === null,
+      // fix24a (N2): an open inspect card has the slot (a tile's tip is not a card).
+      on:
+        tall &&
+        hud.playing() &&
+        hud.panel === null &&
+        (hud.insp.hidden === true || hud.tip !== null),
       battle: b,
       hero: placing ? null : id,
       unit: placing ? null : u,

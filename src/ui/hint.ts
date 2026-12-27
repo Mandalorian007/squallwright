@@ -134,11 +134,16 @@ function unitOn(state: GameState, x: number, y: number): Unit | undefined {
   );
 }
 
-/** "the beetle", "Osric", "the Anchor". */
+/**
+ * "the beetle", "Osric", "the Anchor", as the object of the step's verb. fix24a (panel23b N3):
+ * es words it with its preposition ("al escarabajo", "a Osric"), so the verb never needs one
+ * and "a el" never shows; en reads the same as before.
+ */
 function nameOf(u: Unit): string {
   const n = unitShort(u.def);
-  if (u.side === 'wright' || n.startsWith('the ')) return n;
-  return t('hint.the', { name: n });
+  if (u.side === 'wright') return t('hint.to.name', { name: n });
+  if (n.startsWith('the ')) return n;
+  return t('hint.to.the', { name: n });
 }
 
 /** The Drowned nearest (x, y), for "the water by the beetle". */
@@ -163,7 +168,7 @@ function targetWords(state: GameState, a: Extract<Action, { type: 'ability' }>):
   if (there && there.id !== a.unit) return nameOf(there);
   const b = state.battle;
   const tile = b?.tiles[a.y * (b?.width ?? 0) + a.x];
-  const place = tile?.kind === 'water' ? t('hint.water') : t('hint.litTile');
+  const place = tile?.kind === 'water' ? t('hint.to.water') : t('hint.to.litTile');
   const foe = nearestFoe(state, a.x, a.y);
   return foe ? t('hint.by', { place, foe: nameOf(foe) }) : place;
 }
@@ -217,12 +222,13 @@ export function gains(plan: HintPlan): string {
   return out.length ? ` ${out.slice(0, 2).join(' ')}` : '';
 }
 
-/** A Drowned in a sentence: "the Anchor" (a boss keeps its capital), "the beetle". */
+/** A Drowned in a sentence: "the Anchor" (a boss keeps its capital), "the beetle" (es "del"). */
 const foe = (def: string): string => {
+  const key = 'hint.from';
   const n = unitName(def);
-  if (n.startsWith('The ')) return t('hint.the', { name: n.slice(4) });
+  if (n.startsWith('The ')) return t(key, { name: n.slice(4) });
   const s = unitShort(def);
-  return s.startsWith('the ') ? s : t('hint.the', { name: s });
+  return s.startsWith('the ') ? s : t(key, { name: s });
 };
 
 /**

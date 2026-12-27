@@ -152,6 +152,13 @@ export interface HudCore {
   turnHas: { weather: boolean; surface: boolean };
   /** flow23: what the enemy turn being played hit (from `heard`), shown before "Your turn". */
   toll: Toll | null;
+  /**
+   * fix24a (panel23b N1): what the playback has shown so far, ahead of the state it settles on:
+   * the turn its last step named and the houses hit. `render()` reads these while busy, so the
+   * turn count and stars never step back to the pre-turn state (the toll re-renders mid-turn).
+   */
+  playTurn: number | null;
+  playHits: number;
   endBtn: HTMLButtonElement;
   endFc: HTMLDivElement;
   end: HTMLDivElement;

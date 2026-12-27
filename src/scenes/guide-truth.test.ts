@@ -12,6 +12,7 @@ import { chooseBotAction } from '../game/controller/bot';
 import { createTutorial } from '../game/tutorial';
 import { CUES, type Moment, type TutorialUi } from '../game/tutorial/cues';
 import { createRules, GLASS_MAX } from '../rules';
+import { SPAWN_BLOCK_DAMAGE } from '../rules/drowned';
 import { createRng } from '../rules/rng';
 import type { GameState, UnitId } from '../rules/types';
 import { wordCount } from '../ui/hint';
@@ -28,6 +29,9 @@ const RISE = t('model.calm.rise');
 // "Undo", the word that opens every way back after "has no target there."
 const UNDO = escapeRe(t('model.undoPick', { lead: '' }).trim().split(',')[0]!);
 const NO_SEL: Selection = { unit: null, ability: null, armed: null };
+/** A move onto a spawn mark the player can see (a block, fix24a N5). */
+const onSpawn = (s: GameState, m: { x: number; y: number }) =>
+  s.battle!.spawns.some((sp) => !sp.hidden && sp.x === m.x && sp.y === m.y);
 
 const battle = (map: string, seed: string): GameState =>
   rules.autoDeploy({
@@ -199,6 +203,7 @@ describe('guide truth: the command line names only heroes who can help', () => {
         if (!s.battle!.units.some((u) => u.side === 'drowned' && u.hp > 0)) continue;
         for (const m of rules.legalActions(s)) {
           if (m.type !== 'move' || found > 6) continue;
+          if (onSpawn(s, m)) continue; // fix24a: a block, below
           const after = rules.previewAction(s, m).state;
           if (helpsFromHere(rules, after, m.unit)) continue;
           const truth = {
@@ -244,6 +249,7 @@ describe('fix23a: the banner agrees with a "Kills, hits house" tag (panel23 bug 
           if (s.battle!.calm || found > 8) continue;
           for (const m of rules.legalActions(s)) {
             if (m.type !== 'move' || found > 8) continue;
+            if (onSpawn(s, m)) continue; // fix24a: a block, below
             const after = rules.previewAction(s, m).state;
             if (helpsFromHere(rules, after, m.unit)) continue;
             if (!reachesFoeAtACost(rules, after, m.unit)) continue;
@@ -273,6 +279,43 @@ describe('fix23a: the banner agrees with a "Kills, hits house" tag (panel23 bug 
             expect(line, map).not.toMatch(new RegExp(none));
             expect(line, map).toContain(t('model.costlyHere', { who: nameOf(m.unit) }));
             expect(wordCount(line)).toBeLessThanOrEqual(14);
+            found++;
+          }
+        }
+    expect(found).toBeGreaterThan(0);
+  });
+});
+
+describe('fix24a: a hero moved onto a spawn mark blocks it (panel23b N5)', () => {
+  it('the line says it blocks the spawn, never "Undo to move back"', () => {
+    let found = 0;
+    for (const map of MAPS)
+      for (const seed of SEEDS)
+        for (const s of moments(map, seed, 3)) {
+          if (s.battle!.calm || found > 8) continue;
+          for (const m of rules.legalActions(s)) {
+            if (m.type !== 'move' || found > 8 || !onSpawn(s, m)) continue;
+            const after = rules.previewAction(s, m).state;
+            if (helpsFromHere(rules, after, m.unit)) continue;
+            const line =
+              flowHint(
+                after,
+                rules.legalActions(after),
+                { unit: m.unit, ability: null, armed: null },
+                'touch',
+                (a) => a,
+                nameOf,
+                undefined,
+                {
+                  helps: (u: UnitId) => canHelp(rules, after, u),
+                  helpsHere: (u: UnitId) => helpsFromHere(rules, after, u),
+                  costlyHere: (u: UnitId) => reachesFoeAtACost(rules, after, u),
+                },
+              ) ?? '';
+            expect(line, map).toBe(
+              t('model.blocksSpawn', { who: nameOf(m.unit), damage: SPAWN_BLOCK_DAMAGE }),
+            );
+            expect(line).not.toMatch(new RegExp(UNDO));
             found++;
           }
         }
