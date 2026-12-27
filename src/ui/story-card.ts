@@ -12,6 +12,7 @@
  *   openStoryStore() / storySeen(store, id) / markStorySeen(store, id)
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
+import { t } from '../content/copy';
 import type { StoryScene } from '../content/story';
 import { type Backdrop, backdrop } from './backdrops';
 import { ensureCarnivalShell } from './carnival';
@@ -235,17 +236,17 @@ export function showStoryCard(opts: {
   skipBtn.type = 'button';
   skipBtn.className = 'sw-story__skip';
   skipBtn.dataset.testid = 'story-skip';
-  skipBtn.textContent = 'Skip';
+  skipBtn.textContent = t('story.skip');
 
   const head = doc.createElement('header');
   head.className = 'sw-story__head';
   const k = doc.createElement('p');
   k.className = 'sw-story__kicker';
   k.textContent = opts.kicker;
-  const t = doc.createElement('h2');
-  t.className = 'sw-story__title';
-  t.textContent = scene.title;
-  head.append(k, t);
+  const titleEl = doc.createElement('h2');
+  titleEl.className = 'sw-story__title';
+  titleEl.textContent = scene.title;
+  head.append(k, titleEl);
 
   // story17: the stage, the place with the speaker standing in it.
   const stage = doc.createElement('div');
@@ -289,7 +290,7 @@ export function showStoryCard(opts: {
   list.className = 'sw-story__lines';
   const tap = doc.createElement('p');
   tap.className = 'sw-story__tap';
-  tap.textContent = 'Tap to continue';
+  tap.textContent = t('story.tap.continue');
   root.append(stage, skipBtn, list, tap);
   host.append(root);
 
@@ -330,7 +331,7 @@ export function showStoryCard(opts: {
     showBust(l.who, l.mood);
     shown++;
     opts.onLine?.();
-    if (shown === scene.lines.length && !scene.end) tap.textContent = 'Tap to play';
+    if (shown === scene.lines.length && !scene.end) tap.textContent = t('story.tap.play');
   };
   const next = () => {
     if (ended) return;
@@ -370,7 +371,7 @@ export function showStoryCard(opts: {
         end.append(btn, note);
       }
       root.insertBefore(end, tap);
-      tap.textContent = 'Tap to continue';
+      tap.textContent = t('story.tap.continue');
       opts.onLine?.();
       return;
     }

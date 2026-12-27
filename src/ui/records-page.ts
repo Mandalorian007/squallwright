@@ -6,6 +6,7 @@
  *
  * Copy: text.json `lifetime` (`LIFETIME_FALLBACK` if a pack has none). Pure DOM; no state.
  */
+import { t } from '../content/copy';
 import type { LifetimeText } from '../content/types';
 import type { AchievementRow, RecordsStats } from '../game/records';
 import { ensureLevelsStyle } from './battle-list';
@@ -13,21 +14,21 @@ import { TOKENS } from './carnival';
 import { iconSvg } from './glyphs';
 
 export const LIFETIME_FALLBACK: LifetimeText = {
-  title: 'Records',
-  note: 'Kept on this device. No sign-in needed.',
-  statsHeading: 'Your storm so far',
-  achievementsHeading: 'Achievements',
-  earned: 'Earned',
-  notYet: 'Not yet',
-  done: 'Done',
+  title: t('lifetime.title'),
+  note: t('lifetime.note'),
+  statsHeading: t('lifetime.statsHeading'),
+  achievementsHeading: t('lifetime.achievementsHeading'),
+  earned: t('lifetime.earned'),
+  notYet: t('lifetime.notYet'),
+  done: t('lifetime.done'),
   stats: {
-    runsStarted: 'Runs started',
-    runsWon: 'Runs won',
-    battlesWon: 'Battles won',
-    bossesBeaten: 'Bosses beaten',
-    drownedBeaten: 'Drowned beaten',
-    bestStreak: 'Best daily streak',
-    stars: 'Total stars',
+    runsStarted: t('lifetime.stats.runsStarted'),
+    runsWon: t('lifetime.stats.runsWon'),
+    battlesWon: t('lifetime.stats.battlesWon'),
+    bossesBeaten: t('lifetime.stats.bossesBeaten'),
+    drownedBeaten: t('lifetime.stats.drownedBeaten'),
+    bestStreak: t('lifetime.stats.bestStreak'),
+    stars: t('lifetime.stats.stars'),
   },
   achievements: {},
 };

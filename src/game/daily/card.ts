@@ -4,6 +4,7 @@
 // inside the safe area. Its words come from `text.daily` (src/content/data/text.json).
 
 import { loadContent } from '../../content';
+import { t } from '../../content/copy';
 import type { DailyText } from '../../content/types';
 import { HUD } from '../hud-tokens';
 import { PALETTE as P } from '../palette';
@@ -117,7 +118,11 @@ export function streakLine(
   }
   if (attempts > 1)
     bits.push(
-      `Showing your ${w.labels.best.toLowerCase()} of ${attempts} ${w.labels.attempts.toLowerCase()}.`,
+      t('share.showingBest', {
+        best: w.labels.best.toLowerCase(),
+        n: attempts,
+        attempts: w.labels.attempts.toLowerCase(),
+      }),
     );
   if (done && w.done) bits.push(w.done);
   return bits.join(' ');

@@ -23,8 +23,8 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 |---|---|---|
 | A map or battle | easy: 1 JSON + 3 lines + 1 test | [Map](#map) |
 | A story line or bark | easy: JSON only | [Story](#story) |
-| Copy (any player words) | easy to medium: find the right file | [Copy](#copy) |
-| An ability number | medium: JSON + prose + tests | [Ability tweak](#ability) |
+| Copy (any player words) | easy: one JSON key | [Change a line of text](#copy) |
+| A rule number | easy: one number + tests | [Change a rule number](#ability) |
 | A sound | easy to medium | [Sound](#sound) |
 | An achievement | hub only; **the owner deploys** | [Achievement](#achievement) |
 | An enemy | medium: 3 data + 3 code files | [Enemy](#enemy) |
@@ -99,69 +99,95 @@ so a new map shows there by itself, locked until a player wins it in a run. Noth
    checks it.
 
 <a id="copy"></a>
-## Copy (any player-facing words)
+## Change a line of text (any player-facing words)
 
-Rules for words are in `CLAUDE.md` (plain, sentence case, short) and `design.md` "Words". Find
-the string, then edit it where it lives:
+Every word a player sees is in **`src/content/data/text.json`**, in sections, apart from the
+exceptions listed under step 1. Game code reads it by key: `t('settings.reset')`, from
+`src/content/copy.ts`. To reword something, edit the JSON. No code changes.
 
-| Words | Where |
-|---|---|
-| Unit names, lore and tips (inspect card) | `text.json` `units` |
-| Weather names, effects and tips | `text.json` `weather` |
-| Region intro, boss label and map position | `text.json` `regions` |
-| Record pages (40–60 words each, one per story region) | `text.json` `records` |
-| Run end, results, upgrade and mend screens | `text.json` `run`, `results`, `screens` |
-| How to play | `text.json` `howto` |
-| Daily Squall | `text.json` `daily` |
-| Records page (lifetime counts, achievement how-to lines) | `text.json` `lifetime` |
-| End turn, tags, idle | `text.json` `ui` |
-| Ability button line, effect line, full text | `abilities.json` `action`, `effect`, `text` |
-| Upgrades | `upgrades.json` |
-| Story scenes and barks | `story.json` ([Story](#story)) |
-| Tutorial lines | `text.json` `tutorial` (9 ids: the `TUTORIAL_WORDS` map in `scenes/battle.ts` sends them to the cues). The calm-turn practice lines and `boardNote` exist only in `CUE_TEXT` and `PRACTICE_AIM_TEXT`, in `src/game/tutorial/cues.ts`. |
-| Hint lines | `src/ui/hint.ts` (`VERB`, `ABILITY` and the rule cases) |
-| Threat sentences, chips, status words, boss-fall lines | `src/ui/words.ts` |
-| First-sight cards (enemy and weather intros) | `src/ui/intro-card.ts` `COPY` (line ≤ 90 chars) |
-| Kit card | `src/ui/kit-card.ts` |
-| Region map and run screens | `src/scenes/run/copy.ts` (from `text.json`), `src/scenes/run/flow.ts` |
-| Boot and fallback screens | `src/game/boot/copy.ts` |
-| Stormwatch linking and rewards | `src/stormwatch/copy.ts` |
-| HUD labels and buttons | `src/ui/hud.ts` |
+1. **Find the key.** `grep -rn "the words" src/content/data`. The section usually names the screen:
 
-Steps:
-1. Search for the exact English: `grep -rn "the words" src`. JSON wins over a TS fallback where
-   both exist.
-2. Edit it. The validator enforces lengths: cue ≤ 12 words / 75 chars, action 3–6 words,
-   effect ≤ 100 chars, copy ≤ 140 chars, story lines ≤ 14 words.
-3. Fix the tests that pin the old English: `grep -rn "old words" src tests`. About 230 unit and
-   160 e2e assertions match English text today. ⟳ testkeys (tests will assert keys, not words).
-   ⟳ copykeys (all copy will be keyed data in one place).
+   | Section | Words |
+   |---|---|
+   | `title`, `settings`, `menus` | Title screen, settings sheet, Battles list, How to play button, idle nudge |
+   | `flow`, `runView`, `run`, `screens`, `results`, `records` | Region map, run screens, results, record pages |
+   | `lifetime` | Records page (lifetime counts, achievement how-to lines) |
+   | `story` | Story card buttons and labels (the scene lines are in `story.json`) |
+   | `words` | Threat sentences, chips, status words, hero roles, weather words, boss-fall lines |
+   | `model`, `heroPanel`, `hint`, `cues`, `tutorial` | The prompt line, hero panel, Hint lines, tutorial cues |
+   | `kit`, `readout`, `outcome`, `intro`, `portraits` | Kit card over the ability button, end-turn readout, preview outcome, first-sight cards, speaker names |
+   | `units`, `weather`, `regions`, `howto`, `daily`, `levels`, `ui` | Inspect cards, region intros, How to play, Daily Squall, Battles list |
+   | `stormwatch`, `boot`, `crash`, `share`, `install`, `system` | Hub linking, boot and fallback screens, the crash card, share text, install prompt, manifest |
+
+   Not in text.json:
+   - ability `name`, `action`, `effect` and `text`, and upgrades: `abilities.json` and `upgrades.json`;
+   - story scenes and barks: `story.json` (see [Story](#story));
+   - until the copykeys second pass, the HUD (`src/ui/hud.ts`, `src/ui/hud/*`) and
+     `src/scenes/battle.ts`.
+
+   To find where a key is used: `grep -rn "'settings.reset'" src`.
+2. **Edit the words.** The game fills the holes in braces, so keep them:
+   - `{who}`, `{n}`: values the code passes (`t('hint.hitsFor', { n })`).
+   - `{bolt.damage}`, `{bolt.range}` ("1 to 4"), `{bolt.maxRange}`, `{wren.hp}`, `{beetle.attack}`:
+     rule numbers. They are filled from `abilities.json` and `units.json` when the content loads
+     (see [Change a rule number](#ability)).
+   - `{n, plural, one {# Drowned} other {# Drowned}}`: a plural, ICU style (`=0 {…}` works too).
+     A JSON `{ "one": "…", "other": "…" }` object picked by `n` also works.
+3. **Check it.** Run `pnpm exec vitest run src/content`. The validator checks:
+   - lengths: cue ≤ 12 words and 75 chars, action 3–6 words, effect ≤ 100 chars, copy ≤ 140
+     chars, free-form sections ≤ 320 chars;
+   - sentence case;
+   - balanced holes;
+   - rule numbers that exist.
+
+   Tests that pin the old English fail by name. Find them with `grep -rn "old words" src tests`,
+   then update them, or make them read `t('key')`. ⟳ testkeys (tests will assert keys, not words).
+
+**A new line of text** (a new label or message):
+1. Add a key to that screen's section in text.json, or add a new section. Any top-level key is
+   accepted and checked as copy.
+2. In the code, `import { t } from '<path>/content/copy'` and call `t('section.key', vars)`. Keys
+   are typed from the JSON, so a typo fails `pnpm typecheck`. For a key built at run time, use
+   `` tx(`kit.${id}.verb`) ``. It is not type-checked.
+
+`pnpm check:copy` (`scripts/check-copy.mjs`) runs in `pnpm check` and both gates. It fails on a
+sentence or label literal left in `src/ui`, `src/scenes`, `src/game` or `src/stormwatch`.
+- A string that only looks like words (a font name, a CSS grid area) takes a
+  `// copy-ok: <reason>` comment.
+- Dev screens are allowlisted in the script's `ALLOW`.
 
 <a id="ability"></a>
-## An ability number (a rule tweak)
+## Change a rule number (e.g. Bolt 3 → 4)
 
-Example: Bolt deals 4, not 3.
+1. **[data] Change the number.** Abilities are in `src/content/data/abilities.json` (`damage`,
+   `minRange`, `maxRange`). Units are in `units.json` (`hp`, `move`, `armor`, `attack.damage`).
+   The rules read the number from here, and so does every line of copy that states it:
+   - the ability's own `text`, `effect` and `action` use `{damage}`, `{range}` and `{maxRange}`;
+   - text.json, `upgrades.json` and the ability need line use refs such as `{bolt.damage}`;
+   - the kit card and the ability stats read the live numbers from the entry at run time,
+     upgrades included.
 
-1. **[data] `src/content/data/abilities.json`.** Change `damage` (or `minRange`/`maxRange`). The
-   rules read it from here.
-2. **[data] The same entry's prose.** `text` and `effect` both say "for 3". Also check any upgrade
-   or `text.json` line that names the number: `grep -rn "for 3" src/content`. ⟳ copykeys
-   (numbers will be templated from the JSON).
-3. **Numbers kept in TS**, not data. Change them here if the rule you tweak is one of these:
-   - `GROUNDED_REACH` (`rules/abilities.ts`);
-   - `BOLT_SHOCK` (`rules/lightning.ts`);
+   `src/content/copy.test.ts` ("changing Bolt damage in the data updates every Bolt string")
+   proves it. A hole that names no number, such as `{bolt.dmg}`, fails validation.
+2. **Numbers kept in TS**, not data. If the rule you tweak is one of these, change it in the TS.
+   Copy that states these numbers is still literal, or the code passes it in, so grep the copy
+   for the number too:
+   - `GROUNDED_REACH` (`rules/abilities.ts`): the "reaches 6" in `upgrades.json`;
+   - `HEADWIND_IMPACT`: the "hits 4" in `upgrades.json`;
+   - `BOLT_SHOCK` (`rules/lightning.ts`): `SHOCK` in `src/ui/kit-card.ts` (the kit card's `{shock}`), and "take 1" in
+     text.json `units.wren.tip` and in Bolt's `text` and `effect`;
    - `GLASS_MAX`, `MEND_WIN`, `MEND_CLEAN`, `MEND_CORE` (`rules/run.ts`);
-   - `BATTLE_TURNS`, house limits (`content/validate.ts`).
-   - Hearts copy that names a mend amount lives in `src/ui/words.ts` and `src/scenes/run/`.
-   - ⟳ registry/copykeys.
-4. **Tests and fixtures.**
+   - `BATTLE_TURNS` and the house limits (`content/validate.ts`).
+
+   ⟳ registry (rule constants into data).
+3. **Tests and fixtures.**
    - Run `pnpm test`. The situation fixtures (`src/rules/situations/`), golden runs
-     (`src/game/daily/*.json`) and HUD tests will name the cases that moved. Update the expected
+     (`src/game/daily/*.json`) and HUD tests name the cases that moved. Update the expected
      values, after checking each change is the one you meant.
    - `src/rules/preview-truth.test.ts` must stay green: previews must still equal results.
-5. **Balance.** `pnpm balance -- 300` and `node scripts/kit-stats.ts --maps`
-   (see its header). Compare against the targets in `design.md` "Targets".
-6. **Docs.** `docs/rules.md` (PM-owned: propose the line) and the hero table in `design.md`.
+4. **Balance.** Run `pnpm balance -- 300` and `node scripts/kit-stats.ts --maps` (see its header).
+   Compare against the targets in `design.md` "Targets".
+5. **Docs.** Update `docs/rules.md` (PM-owned: propose the line) and the hero table in `design.md`.
 
 <a id="sound"></a>
 ## A sound
@@ -254,7 +280,7 @@ Never contact the real hub from a lane: dev and tests use the fake.
      `kinds.test.ts` (none).
    - Without a model the unit draws as a grey stand-in (none). ⟳ registry.
 5. Optional:
-   - first-sight card: `src/ui/intro-card.ts` `COPY`, **and** `tests/e2e/fixtures.ts`
+   - first-sight card: text.json `intro` (read by `src/ui/intro-card.ts` `COPY`), **and** `tests/e2e/fixtures.ts`
      `INTRO_KINDS` (T);
    - death voice pitch: `src/audio/cues.ts` `VOICE_RATE`.
 6. Docs: `docs/rules.md` R-11.1 (PM) and the Drowned table in `design.md`.
@@ -264,7 +290,7 @@ Never contact the real hub from a lane: dev and tests use the fake.
 2. `src/content/validate.ts`: `ATTACK_KEYS` (and `ATTACK_OPTIONAL`), plus a case in `checkUnit`.
 3. `src/rules/drowned.ts`: `intentTiles`, `optionsAt`, `attackUnit` (TS). Review `optionValue`
    (generic scoring, none).
-4. `src/render/intents.ts` `INTENTS` (TS); `src/ui/words.ts` `intentWords` (TS);
+4. `src/render/intents.ts` `INTENTS` (TS); `src/ui/words.ts` `intentWords` (TS; words in text.json `words.intent`);
    `src/audio/cues.ts` `ATTACK_SOUND` (TS).
 5. Feel, all none: `src/fx/contact.ts` `attackLead`, the `src/render/playback.ts` lunge,
    `src/fx/index.ts` `attack()`.
@@ -342,7 +368,7 @@ The biggest silent-failure risk: several `switch`es with no default and a `void`
    - `ui/glyphs.ts` `ICONS` (the registry's `icon`), and a `weather.<kind>` sound in `bank.ts`
      if the `stinger` is new;
    - `fx/storm.ts` `SKY`;
-   - `ui/words.ts` `weatherEffect` and `weatherShort`.
+   - `ui/words.ts` `weatherEffect` and `weatherShort` (words in text.json `words.effect`, `words.short`).
 5. **[code] Silent fallbacks, none:**
    - `ui/words.ts` band words (only rain, gust and frost are banded);
    - `ui/hud.ts` `chipBand` and `hitsTile`;
@@ -354,7 +380,7 @@ The biggest silent-failure risk: several `switch`es with no default and a `void`
    - `audio/mix.ts` ambience;
    - `game/tutorial/cues.ts` `cardTiles`;
    - `game/controller/fake-rules.ts`;
-   - `ui/intro-card.ts` `weather:<kind>`;
+   - `ui/intro-card.ts` `weather:<kind>` (words in text.json `intro`);
    - the dev screens.
    - ⟳ registry (one weather table).
 6. **[data]** Put it in a region `deck` or a map `deck`.
@@ -383,21 +409,21 @@ would replace `meet:reedwater`.
    only). Catches: TS, T (`registry.test.ts`: name and ability match units.json, colours apart).
 3. **[data] Content (V):** `units.json` (`side: "wright"`, `attack: { kind: "none" }`,
    `abilities: [<id>]`); `abilities.json`; exactly 2 upgrades in `upgrades.json`; `text.json`
-   `units.<hero>`. "Three heroes" wording: `text.json` (ending, `run.lost`), `ui/words.ts`,
-   `game/manifest.ts`. Raise the validator's minimum deploy tiles to 4, and give every map's
+   `units.<hero>`. "Three heroes" wording: `text.json` (ending, `run.lost`, `words`,
+   `system.manifestDescription`). Raise the validator's minimum deploy tiles to 4, and give every map's
    `deploy` a 4th slot.
 4. **[code] A new ability:** one entry in `ABILITY_HANDLERS` (`rules/abilities.ts`: `targets` and
    `apply`; TS), plus `content/types.ts` `ABILITY_IDS`. Per-ability presentation: `audio/cues.ts`
    the `cast` case and `CAST_LEAD` (= `fx/durations.ts` `WINDUP`, T); cast fx in `fx/contact.ts`
-   and `fx/index.ts`; `ui/glyphs.ts` `abilityIcon`; `ui/hint.ts` `VERB` and `ABILITY`; the
+   and `fx/index.ts`; `ui/glyphs.ts` `abilityIcon`; `ui/hint.ts` `VERB` and `ABILITY` (words in text.json `hint.verb`, `hint.ability`); the
    `.sw-abtn[data-ability]` colour in `ui/carnival.ts`. A hero that reuses an ability skips this.
 5. **[code] Model and portrait (TS):** `render/units/wrights.ts` (build + animate) and
    `render/units/kinds.ts` (`UNIT_SCALE`, a `buildKinds()` entry); the stand-in in
    `render/stand-ins.ts`; `ui/portraits.ts` `DRAW` + a drawing; the title diorama
    (`scenes/title-art/diorama.ts`).
 6. **[data+code] Story:** `'join:<hero>'` in `SCENE_IDS` (`content/story.ts`), the scene and
-   barks in `story.json` (T); `ui/backdrops.ts`. The boss-fall lines in `ui/words.ts`
-   `BOSS_FALL` name who speaks.
+   barks in `story.json` (T); `ui/backdrops.ts`. The boss-fall lines are text.json
+   `words.bossFall`; `ui/words.ts` `BOSS_FALL_WHO` names who speaks.
 7. **[code] Tutorial (only if it gets a lesson):** a `practice(...)` and `heroLesson(...)` pair
    in `game/tutorial/cues.ts`, the lesson's cue ids in `content/types.ts` `TUTORIAL_IDS`, and the
    `Lesson` type.

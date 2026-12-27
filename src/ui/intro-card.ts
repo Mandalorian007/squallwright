@@ -18,6 +18,7 @@
  * does not close it: a tap meant for the board is never taken as "Got it".
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
+import { t, tx } from '../content/copy';
 import type { GameState } from '../rules/types';
 
 export interface IntroCopy {
@@ -40,105 +41,58 @@ export interface IntroCopy {
  */
 export const PER_TURN = 2;
 
-const BOSS_FOOT = 'No turn limit. Take your time.';
+const BOSS_FOOT = t('intro.bossFoot');
+
+/** Kinds with a card, and how each reads. The words live in text.json (`intro.*`). */
+const KINDS: Readonly<Record<string, { key: string; boss: boolean; weather?: boolean }>> = {
+  // The weather (refine3 #7): one line on first sight. It all lands when you end the turn.
+  ...Object.fromEntries(
+    ['rain', 'gust', 'frost', 'squall', 'fog', 'calm'].map((w) => [
+      `weather:${w}`,
+      { key: `intro.weather.${w}`, boss: false, weather: true },
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['beetle', 'spitter', 'shellback', 'siphon', 'tidecaller'].map((u) => [
+      u,
+      { key: `intro.unit.${u}`, boss: false },
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['dredger', 'anchor', 'singer', 'maelstrom', 'engine'].map((u) => [
+      u,
+      { key: `intro.unit.${u}`, boss: true },
+    ]),
+  ),
+};
 
 /** The words, by unit def. Kept short: a card is read in two seconds. */
-const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = {
-  // The weather (refine3 #7): one line on first sight. It all lands when you end the turn.
-  'weather:rain': {
-    name: 'Rain',
-    line: 'When you end the turn, rain soaks the puddle tiles. Wet ground carries Bolt.',
-    boss: false,
-    weather: true,
-  },
-  'weather:gust': {
-    name: 'Wind',
-    line: 'When you end the turn, everyone on the arrows slides 1 tile. Let it shove the Drowned.',
-    boss: false,
-    weather: true,
-  },
-  'weather:frost': {
-    name: 'Frost',
-    line: 'When you end the turn, water on the snowflakes freezes, with anyone standing in it.',
-    boss: false,
-    weather: true,
-  },
-  'weather:squall': {
-    name: 'Squall',
-    line: 'When you end the turn, lightning hits the marked tiles. Push the Drowned onto them.',
-    boss: false,
-    weather: true,
-  },
-  'weather:fog': {
-    name: 'Fog',
-    line: 'Fog hides where some Drowned will come up next turn. Guard the houses.',
-    boss: false,
-    weather: true,
-  },
-  'weather:calm': {
-    name: 'Calm',
-    line: 'A quiet turn: no weather. The next weather covers twice as much.',
-    boss: false,
-    weather: true,
-  },
-  beetle: {
-    name: 'Brine beetle',
-    line: 'It bites the tile next to it. Knock it out first and it bites nothing.',
-    boss: false,
-  },
-  spitter: {
-    name: 'Spitter',
-    line: 'It lobs a blob over walls. Its aim stays put, even if you move it.',
-    boss: false,
-  },
-  shellback: {
-    name: 'Shellback',
-    line: 'Its shell blocks 2 of every hit. Freeze it with Rime, then hit it: ice cracks the shell.',
-    boss: false,
-  },
-  siphon: {
-    name: 'Siphon',
-    line: 'It drinks lightning. Push it out of the water, then hit it.',
-    boss: false,
-  },
-  tidecaller: {
-    name: 'Tidecaller',
-    line: "It floods tiles. The new water helps Wren's Bolt.",
-    boss: false,
-  },
-  dredger: {
-    name: 'The Dredger',
-    line: 'Wren: zap the water beside it. The shock stops its dig.',
-    boss: true,
-  },
-  anchor: {
-    name: 'The Anchor',
-    line: "Hesper's Rime freezes its chain. It skips its yank.",
-    boss: true,
-  },
-  singer: {
-    name: 'The Choir',
-    line: 'They share one pool. Wren can zap the pool to hit all three.',
-    boss: true,
-  },
-  maelstrom: {
-    name: 'The Maelstrom',
-    line: 'It sits in the river. Wren can zap the water to reach it.',
-    boss: true,
-  },
-  engine: {
-    name: 'The Engine',
-    line: 'Its lightning runs through water. Break it and the storm is over.',
-    boss: true,
-  },
-};
+const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = Object.fromEntries(
+  Object.entries(KINDS).map(([kind, k]) => [
+    kind,
+    {
+      name: tx(`${k.key}.name`),
+      line: tx(`${k.key}.line`),
+      boss: k.boss,
+      ...(k.weather ? { weather: true } : {}),
+    },
+  ]),
+);
 
 /** The card's words for a unit def, or null for a hero or a kind with no card. */
 export function introCopy(kind: string, met = false): IntroCopy | null {
   const c = COPY[kind];
   if (!c) return null;
   // flow15: a weather already played under (its card held back then) is not "new" any more.
-  const kicker = c.boss ? 'Boss' : c.weather ? (met ? 'Weather' : 'New weather') : 'New Drowned';
+  const kicker = t(
+    c.boss
+      ? 'intro.kicker.boss'
+      : c.weather
+        ? met
+          ? 'intro.kicker.weather'
+          : 'intro.kicker.newWeather'
+        : 'intro.kicker.newDrowned',
+  );
   return { ...c, kicker, foot: c.boss ? BOSS_FOOT : null };
 }
 
@@ -356,7 +310,7 @@ export function showIntroCard(
     if (copy.foot) sec.append(mk('p', 'sw-intro__foot', copy.foot));
     card.append(sec);
   }
-  const go = mk('button', 'sw-intro__go', 'Got it');
+  const go = mk('button', 'sw-intro__go', t('intro.gotIt'));
   go.type = 'button';
   go.dataset.testid = 'intro-go';
   card.append(go);

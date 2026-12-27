@@ -11,6 +11,8 @@
  *
  * Plain data and string building only: this file runs in Node (the Vite config) and in tests.
  */
+// The raw table, not `t()`: vite.config.ts runs this in node at build time; the line has no holes.
+import text from '../content/data/text.json';
 import { PALETTE } from './palette';
 
 export const APP_NAME = 'Squallwright';
@@ -99,8 +101,7 @@ export function webAppManifest(): WebAppManifest {
     id: './',
     name: APP_NAME,
     short_name: APP_NAME,
-    description:
-      'Three wrights hold back the Drowned by aiming the storm. A turn-based weather tactics game.',
+    description: text.system.manifestDescription,
     lang: 'en',
     dir: 'ltr',
     start_url: './',

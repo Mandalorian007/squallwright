@@ -11,6 +11,7 @@
  * `data-scene` (`unsupported`, `relighting`, `lost`) for the tests.
  */
 import { showMessageScreen } from '@thunderclap-engine/engine/platform';
+import { t } from '../../content/copy';
 import { GLASS_BG_SOLID, GLASS_SHADOW, GOLD_BG, HUD as H } from '../hud-tokens';
 import { familyOf, inAppBrowser, lostCopy, noGpuCopy, RELIGHTING, type ScreenCopy } from './copy';
 
@@ -153,10 +154,10 @@ async function copyLink(button: HTMLButtonElement): Promise<void> {
   };
   try {
     await navigator.clipboard.writeText(location.href);
-    say('Link copied');
+    say(t('boot.linkCopied'));
   } catch {
     // No clipboard here (an in-app browser, an old WebView): show the link to copy by hand.
-    say('Copy failed');
+    say(t('boot.copyFailed'));
     const card = button.closest('.engine-msg__card');
     if (card && !card.querySelector('.sw-fallback__url')) {
       const p = document.createElement('p');
@@ -176,8 +177,8 @@ export function showNoGpu(root: HTMLElement, opts: { detail?: string; reload?: (
   });
   const reload = opts.reload ?? (() => location.reload());
   return showScreen(root, 'unsupported', copy, [
-    { label: 'Try again', onClick: reload },
-    { label: 'Copy link', quiet: true, onClick: (b) => void copyLink(b) },
+    { label: t('boot.tryAgain'), onClick: reload },
+    { label: t('boot.copyLink'), quiet: true, onClick: (b) => void copyLink(b) },
   ]);
 }
 

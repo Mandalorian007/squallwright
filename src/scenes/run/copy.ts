@@ -8,6 +8,7 @@
  * boss line, and a record page content lacks falls back to a plain one.
  */
 import { type ContentText, loadContent } from '../../content';
+import { t } from '../../content/copy';
 import type { RegionId } from '../../rules/types';
 
 export interface RegionCopy {
@@ -44,8 +45,8 @@ export interface StoryPage {
 /** A plain page, for when content has no record page to give. */
 export function storyPage(regionName: string): StoryPage {
   return {
-    title: `Records from ${regionName}`,
-    body: ['A water-stained page from the guild’s records. Most of the ink has run.'],
-    hand: 'Guild records',
+    title: t('runView.page.title', { region: regionName }),
+    body: [t('runView.page.body')],
+    hand: t('runView.page.hand'),
   };
 }

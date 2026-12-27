@@ -8,6 +8,7 @@
  * has none, `bindHintButton` adds a fallback so the feature is never missing.
  */
 
+import { t } from '../content/copy';
 import type { Action, Coord, GameState, Unit } from '../rules/types';
 import { HINT_WORDS, unitName, unitShort, WRIGHT_NAME } from './words';
 
@@ -59,14 +60,14 @@ export function doomWords(doomed: readonly { unit: string; falls: boolean }[]): 
   if (doomed.length === 0) return null;
   if (doomed.length === 1) {
     const d = doomed[0]!;
-    return `${wrightName(d.unit)} will ${d.falls ? 'fall' : 'go down'}!`;
+    return t(d.falls ? 'hint.doom.fall' : 'hint.doom.down', { who: wrightName(d.unit) });
   }
   const names = doomed.map((d) => wrightName(d.unit));
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} will go down!`;
+  return t('hint.doom.many', { list: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' });
 }
 
 /** hint9: where a doomed hero's warning points instead of End turn. */
-export const DOOM_UNDO = 'Tap Undo.';
+export const DOOM_UNDO = t('hint.undo');
 
 /** A help line that warns of a hero lost (hint9): the readout shows it in threat red. */
 export const isDoomLine = (text: string | null | undefined): boolean =>
@@ -97,18 +98,18 @@ export interface HintFocus {
 
 /** The verb each ability takes in a hint ("Wren zaps the beetle"): one name, one verb. */
 const VERB: Record<string, string> = {
-  bolt: 'zap',
-  gust: 'hurl',
-  rime: 'freeze',
-  draft: 'pull',
+  bolt: t('hint.verb.bolt'),
+  gust: t('hint.verb.gust'),
+  rime: t('hint.verb.rime'),
+  draft: t('hint.verb.draft'),
 };
 
 /** The ability's one name (Bolt, Gust, Rime). */
 const ABILITY: Record<string, string> = {
-  bolt: 'Bolt',
-  gust: 'Gust',
-  rime: 'Rime',
-  draft: 'Draft',
+  bolt: t('hint.ability.bolt'),
+  gust: t('hint.ability.gust'),
+  rime: t('hint.ability.rime'),
+  draft: t('hint.ability.draft'),
 };
 
 const wrightName = (id: string): string =>
@@ -124,7 +125,7 @@ function unitOn(state: GameState, x: number, y: number): Unit | undefined {
 function nameOf(u: Unit): string {
   const n = unitShort(u.def);
   if (u.side === 'wright' || n.startsWith('the ')) return n;
-  return `the ${n}`;
+  return t('hint.the', { name: n });
 }
 
 /** The Drowned nearest (x, y), for "the water by the beetle". */
@@ -148,18 +149,16 @@ function targetWords(state: GameState, a: Extract<Action, { type: 'ability' }>):
   const there = unitOn(state, a.x, a.y);
   if (there && there.id !== a.unit) return nameOf(there);
   const b = state.battle;
-  const t = b?.tiles[a.y * (b?.width ?? 0) + a.x];
-  const place = t?.kind === 'water' ? 'the water' : 'the lit tile';
+  const tile = b?.tiles[a.y * (b?.width ?? 0) + a.x];
+  const place = tile?.kind === 'water' ? t('hint.water') : t('hint.litTile');
   const foe = nearestFoe(state, a.x, a.y);
-  return foe ? `${place} by ${nameOf(foe)}` : place;
+  return foe ? t('hint.by', { place, foe: nameOf(foe) }) : place;
 }
 
 /** "Bolt zaps in a straight line": the ability's one name with its verb, for the aim line. */
 export function abilityVerb(ability: string): string {
-  return VERB[ability] ?? 'use';
+  return VERB[ability] ?? t('hint.verb.fallback');
 }
-
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
 /**
  * refine4 #4: the boss rule a step plays, in the words of the boss's intro tip, so the hint
@@ -168,13 +167,13 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} 
 export function ruleWords(rule: NonNullable<HintPlan['gain']>['rule'], count = 1): string {
   switch (rule) {
     case 'dredger':
-      return 'The water zaps and jams the Dredger.';
+      return t('hint.rule.dredger');
     case 'choir':
-      return count > 1 ? `The pool zaps ${count} singers.` : 'The pool carries it to a singer.';
+      return t('hint.rule.choir', { n: Math.max(count, 1) });
     case 'maelstrom':
-      return count > 1 ? `The Maelstrom eats ${count} of them.` : 'The Maelstrom eats it.';
+      return t('hint.rule.maelstrom', { n: Math.max(count, 1) });
     case 'anchor':
-      return "The Anchor's chain grabs a Drowned instead.";
+      return t('hint.rule.anchor');
     default:
       return '';
   }
@@ -190,25 +189,27 @@ export function gains(plan: HintPlan): string {
   const g = plan.gain;
   if (!g) {
     const saved = plan.risk - plan.after;
-    if (saved > 0) return ` Saves ${plural(saved, 'a house', 'houses')}.`;
-    if (plan.kills > 0) return ` Kills ${plural(plan.kills, 'one', 'of them')}.`;
+    if (saved > 0) return ` ${t('hint.saves', { n: saved })}`;
+    if (plan.kills > 0) return ` ${t('hint.kills', { n: plan.kills })}`;
     return '';
   }
-  if (g.win) return ' Wins the battle!';
+  if (g.win) return ` ${t('hint.win')}`;
   const out: string[] = [];
-  if (g.saved > 0) out.push(`Saves ${plural(g.saved, 'a house', 'houses')}.`);
-  if (g.kills > 0) out.push(`Kills ${plural(g.kills, 'one', 'of them')}.`);
+  if (g.saved > 0) out.push(t('hint.saves', { n: g.saved }));
+  if (g.kills > 0) out.push(t('hint.kills', { n: g.kills }));
   if (g.rule) out.push(ruleWords(g.rule, g.ruleCount));
-  if (g.hits > 0) out.push(`Hits for ${g.hits}.`);
+  if (g.hits > 0) out.push(t('hint.hits', { n: g.hits }));
   const shield = g.shields.find((c) => c.damage > 0);
-  if (shield) out.push(`Shields ${wrightName(shield.unit)} from ${shield.damage}.`);
+  if (shield) out.push(t('hint.shields', { who: wrightName(shield.unit), n: shield.damage }));
   return out.length ? ` ${out.slice(0, 2).join(' ')}` : '';
 }
 
 /** A Drowned in a sentence: "the Anchor" (a boss keeps its capital), "the beetle". */
 const foe = (def: string): string => {
   const n = unitName(def);
-  return n.startsWith('The ') ? `the ${n.slice(4)}` : unitShort(def).replace(/^(?!the )/, 'the ');
+  if (n.startsWith('The ')) return t('hint.the', { name: n.slice(4) });
+  const s = unitShort(def);
+  return s.startsWith('the ') ? s : t('hint.the', { name: s });
 };
 
 /**
@@ -221,10 +222,12 @@ export function costWords(plan: Pick<HintPlan, 'cost'>): string {
   // skip12 (critic11 P1): health lost on the Drowned's turn says so, and whose attack takes it
   // ("Hesper takes 2 from the Anchor next turn"), so it never reads as the step's own price.
   const parts = paid.map((c) => {
-    const from = c.next && c.by ? ` from ${foe(c.by)}` : '';
-    return `${wrightName(c.unit)} takes ${c.damage}${from}${c.next ? ' next turn' : ''}`;
+    const who = wrightName(c.unit);
+    if (!c.next) return t('hint.cost.now', { who, n: c.damage });
+    if (c.by) return t('hint.cost.nextFrom', { who, n: c.damage, foe: foe(c.by) });
+    return t('hint.cost.next', { who, n: c.damage });
   });
-  const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+  const line = andList(parts);
   return ` ${line}.`;
 }
 
@@ -258,25 +261,23 @@ export function describeHint(
     }
     // calm16 (R-10.1b): the calm opening turn's button reads Ready, and nothing can hit yet.
     if (state.battle.calm) {
-      return { text: 'All set. Tap Ready.', unit: null, tiles: [], select: null, kind: plan.kind };
+      return { text: t('hint.calm'), unit: null, tiles: [], select: null, kind: plan.kind };
     }
     // critic5 #10: a hero still standing by has nothing useful, so ending with them is a choice.
     const idle = (plan.idle ?? []).map(wrightName);
-    const names = idle.length > 1 ? `${idle.slice(0, -1).join(', ')} and ${idle.at(-1)}` : idle[0];
+    const names = idle.length > 1 ? andList(idle) : idle[0];
     const head =
       plan.kind === 'helpless'
-        ? `Nothing stops ${plan.risk === 1 ? 'that hit' : 'those hits'}.`
-        : 'Every house is safe.';
-    const named = names
-      ? `${head} ${names} ${idle.length > 1 ? 'are' : 'is'} idle: tap End turn.`
-      : '';
-    const text = named && wordCount(named) <= 10 ? named : `${head} Tap End turn.`;
+        ? t('hint.helpless', { n: plan.risk === 1 ? 1 : 2 })
+        : t('hint.safe');
+    const named = names ? t('hint.idle', { head, names, n: idle.length > 1 ? 2 : 1 }) : '';
+    const text = named && wordCount(named) <= 10 ? named : t('hint.endTurn', { head });
     return { text, unit: null, tiles: [], select: null, kind: plan.kind };
   }
   const who = wrightName(a.unit);
   if (stage === 1) {
     return {
-      text: `Try ${who}. Tap Hint again to see where.`,
+      text: t('hint.try', { who }),
       unit: a.unit,
       tiles: [],
       select: { unit: a.unit, ability: null, armed: null },
@@ -285,7 +286,7 @@ export function describeHint(
   }
   if (a.type === 'move' && plan.approach) {
     return {
-      text: `Move ${who} to the arrow to close in.`,
+      text: t('hint.approach', { who }),
       unit: a.unit,
       tiles: [{ x: a.x, y: a.y }],
       select: { unit: a.unit, ability: null, armed: null },
@@ -294,9 +295,11 @@ export function describeHint(
   }
   if (a.type === 'move') {
     const then = plan.follow?.type === 'ability' ? plan.follow : null;
-    const next = then ? `, then ${ABILITY[then.ability] ?? then.ability}` : '';
+    const line = then
+      ? t('hint.moveThen', { who, ability: ABILITY[then.ability] ?? then.ability })
+      : t('hint.move', { who });
     return {
-      text: short(`Move ${who} to the arrow${next}.`, gains(plan)),
+      text: short(line, gains(plan)),
       unit: a.unit,
       tiles: then
         ? [
@@ -311,7 +314,11 @@ export function describeHint(
   return {
     // guide17: the hero's name leads ("Bolt the water" alone read as a fourth hero).
     text: short(
-      `${who}: ${ABILITY[a.ability] ?? a.ability} ${targetWords(state, a)}.`,
+      t('hint.step', {
+        who,
+        ability: ABILITY[a.ability] ?? a.ability,
+        target: targetWords(state, a),
+      }),
       gains(plan),
     ),
     unit: a.unit,
@@ -319,6 +326,12 @@ export function describeHint(
     select: { unit: a.unit, ability: a.ability, armed: null },
     kind: 'step',
   };
+}
+
+/** "Wren, Osric and Hesper". */
+function andList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return t('hint.and', { list: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' });
 }
 
 /** The words in a line. */

@@ -2,6 +2,7 @@
 // reference, and either returns a typed `ContentPack` or throws one `ContentError` that lists every
 // problem with the path to the bad field. Unknown keys are errors too, so a typo fails loudly.
 
+import { fillRuleNumbers, holes, ruleRefs, ruleVars } from './template';
 import type { MapEntry } from './types';
 import {
   ABILITY_IDS,
@@ -180,8 +181,9 @@ class Check {
 const inBounds = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < BOARD && y < BOARD;
 
 /** Validate raw content and return the typed pack, or throw a `ContentError` listing every issue. */
-export function validateContent(raw: RawContent): ContentPack {
+export function validateContent(source: RawContent): ContentPack {
   const c = new Check();
+  const raw = withRuleNumbers(c, source);
 
   // --- units ---------------------------------------------------------------------------------
   const units = c.obj(raw.units, 'units') ?? {};
@@ -418,8 +420,11 @@ export function validateContent(raw: RawContent): ContentPack {
         'howto',
         'daily',
       ],
-      ['ui', 'levels', 'lifetime'],
+      ['ui', 'levels', 'lifetime', ...Object.keys(text).filter((k) => !CHECKED_SECTIONS.has(k))],
     );
+    // copykeys: every other section is free-form player copy, checked for shape and holes.
+    for (const k of Object.keys(text))
+      if (!CHECKED_SECTIONS.has(k)) checkCopySection(c, text[k], `text.${k}`);
     if ('ui' in text) checkUiText(c, text.ui);
     if ('lifetime' in text) checkLifetimeText(c, text.lifetime);
     if ('levels' in text) checkLevelsText(c, text.levels);
@@ -463,6 +468,80 @@ export function validateContent(raw: RawContent): ContentPack {
     regions,
     text,
   } as unknown as ContentPack;
+}
+
+/** The text sections with their own checks below; any other section is free-form copy. */
+const CHECKED_SECTIONS = new Set([
+  'units',
+  'weather',
+  'regions',
+  'records',
+  'lifetime',
+  'run',
+  'screens',
+  'results',
+  'tutorial',
+  'howto',
+  'daily',
+  'ui',
+  'levels',
+]);
+
+/**
+ * copykeys: fill the rule numbers into the copy before anything is checked, so the lengths and the
+ * game see the real words. `{bolt.damage}` anywhere in text, abilities or upgrades; `{damage}` in an
+ * ability's or unit's own prose. A dotted hole that names no number fails here.
+ */
+function withRuleNumbers(c: Check, raw: RawContent): RawContent {
+  const refs = ruleRefs(raw.abilities, raw.units);
+  const bad = (path: string) => (name: string) => c.fail(path, `{${name}} names no rule number`);
+  const own = (table: unknown, path: string): unknown => {
+    if (!table || typeof table !== 'object' || Array.isArray(table)) return table;
+    const out: Record<string, unknown> = {};
+    for (const [id, e] of Object.entries(table as Record<string, unknown>)) {
+      const vars = e && typeof e === 'object' ? ruleVars(e as Record<string, unknown>) : null;
+      out[id] = fillRuleNumbers(e, refs, vars, bad(`${path}.${id}`));
+    }
+    return out;
+  };
+  return {
+    ...raw,
+    units: own(raw.units, 'units'),
+    abilities: own(raw.abilities, 'abilities'),
+    upgrades: fillRuleNumbers(raw.upgrades, refs, null, bad('upgrades')),
+    text: fillRuleNumbers(raw.text, refs, null, bad('text')),
+  };
+}
+
+/** A free-form copy section: nested objects of strings, string lists or `{ one, other }` plurals. */
+function checkCopySection(c: Check, v: unknown, path: string): void {
+  if (typeof v === 'string') {
+    if (!c.str(v, path)) return;
+    if (v.length > MAX_PARAGRAPH)
+      c.fail(path, `is ${v.length} characters; keep it to ${MAX_PARAGRAPH}`);
+    let depth = 0;
+    for (const ch of v) {
+      if (ch === '{') depth++;
+      else if (ch === '}' && --depth < 0) break;
+    }
+    if (depth !== 0) c.fail(path, 'has an unbalanced { }');
+    for (const h of holes(v))
+      if (!/^[A-Za-z]\w*$/.test(h)) c.fail(path, `{${h}} is not a value name`);
+    return;
+  }
+  if (Array.isArray(v)) {
+    v.forEach((x, i) => {
+      checkCopySection(c, x, `${path}[${i}]`);
+    });
+    return;
+  }
+  const o = c.obj(v, path);
+  if (!o) return;
+  // A plural is an object of only `one`, `other` and `=N` keys; `other` is required.
+  const ks = Object.keys(o);
+  if (ks.length > 0 && ks.every((k) => /^(one|other|=\d+)$/.test(k)) && !('other' in o))
+    c.fail(path, 'a plural needs an `other` case');
+  for (const [k, x] of Object.entries(o)) checkCopySection(c, x, `${path}.${k}`);
 }
 
 // ---------------------------------------------------------------------------------------------

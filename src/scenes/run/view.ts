@@ -7,6 +7,7 @@
  */
 
 import { type ContentPack, recordPage } from '../../content';
+import { t } from '../../content/copy';
 import { WRIGHT_IDS } from '../../content/registry';
 import { MEND_CORE } from '../../rules/run';
 import type {
@@ -63,7 +64,12 @@ export function battlesIn(c: ContentPack, id: RegionId): number {
 
 export function progressOf(c: ContentPack, run: RunState): Progress {
   const total = Object.keys(c.regions).length;
-  const mode = run.mode === 'daily' ? `Daily Squall${run.date ? ` · ${run.date}` : ''}` : null;
+  const mode =
+    run.mode === 'daily'
+      ? run.date
+        ? t('runView.mode', { date: run.date })
+        : t('daily.title')
+      : null;
   const region = run.region;
   if (!region) {
     return {
@@ -87,7 +93,7 @@ export function progressOf(c: ContentPack, run: RunState): Progress {
   }
   return {
     regionName: regionName(c, region),
-    battleLabel: `battle ${n + 1} of ${of}`,
+    battleLabel: t('runView.battleLabel', { n: n + 1, of }),
     boss: n === of - 1,
     pips,
     regionsDone: run.regionsDone.length,
@@ -196,18 +202,18 @@ export interface RewardView {
 /** The reward eyebrow: why the battle was won, in plain words. */
 export function winWhy(result: BattleResult | null, boss: boolean): string {
   const reason = result && result.outcome === 'won' ? result.reason : null;
-  if (boss && reason !== 'engineBroken') return 'Boss beaten';
+  if (boss && reason !== 'engineBroken') return t('runView.why.boss');
   switch (reason) {
     case 'shoreCleared':
-      return 'Shore cleared';
+      return t('runView.why.shoreCleared');
     case 'survived':
-      return 'Lasted every turn';
+      return t('runView.why.survived');
     case 'bossDefeated':
-      return 'Boss beaten';
+      return t('runView.why.boss');
     case 'engineBroken':
-      return 'Engine broken';
+      return t('runView.why.engineBroken');
     default:
-      return boss ? 'Boss beaten' : 'Battle won';
+      return t(boss ? 'runView.why.boss' : 'runView.why.battle');
   }
 }
 
@@ -227,16 +233,16 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
     unhit === houses && b.stats.housesHit > 0 ? Math.max(0, houses - b.stats.housesHit) : unhit;
   const pageRegion = boss && region && run.pages.includes(region) ? region : null;
   const pagesTotal = Object.values(c.regions).filter((r) => r.order !== 'last').length;
-  let next = 'Choose the next region';
-  let go = 'Continue: pick a region';
+  let next = t('runView.next.region');
+  let go = t('runView.go.region');
   if (regionDef && run.battleIndex < regionDef.battles) {
     const of = regionDef.battles + 1;
     const n = run.battleIndex + 2;
-    next = n === of ? `Next: the boss, battle ${n} of ${of}` : `Next: battle ${n} of ${of}`;
-    go = n === of ? 'Continue: the boss' : `Continue: battle ${n}`;
+    next = t(n === of ? 'runView.next.boss' : 'runView.next.battle', { n, of });
+    go = t(n === of ? 'runView.go.boss' : 'runView.go.battle', { n });
   } else if (run.cores > 0) {
-    next = 'Next: pick an upgrade';
-    go = 'Continue: pick an upgrade';
+    next = t('runView.next.upgrade');
+    go = t('runView.go.upgrade');
   }
   return {
     mapName: map?.name ?? b.mapId,
@@ -354,20 +360,28 @@ export interface TotalRow {
 }
 
 export function totalsOf(run: RunState): TotalRow[] {
-  const t = run.totals;
+  const tot = run.totals;
   // words5 (refine2): every house hit costs one heart, so the run counts "Hearts lost", the
   // battle result's word; hero damage shows only when there was some.
   const rows: TotalRow[] = [
-    { key: 'battlesWon', label: 'Battles won', value: String(t.battlesWon) },
-    { key: 'kills', label: 'Drowned beaten', value: String(t.kills) },
+    { key: 'battlesWon', label: t('runView.totals.battlesWon'), value: String(tot.battlesWon) },
+    { key: 'kills', label: t('runView.totals.kills'), value: String(tot.kills) },
     // screens5 (uxa11y #19): over a whole run hearts heal, so "Hearts lost 10" beside "10 / 10"
     // read as a contradiction. The run counts what happened: houses hit.
-    { key: 'housesHit', label: 'Houses hit', value: String(t.housesHit) },
-    { key: 'glass', label: 'Town left', value: `${run.glass} / ${run.glassMax}` },
+    { key: 'housesHit', label: t('runView.totals.housesHit'), value: String(tot.housesHit) },
+    { key: 'glass', label: t('runView.totals.glass'), value: `${run.glass} / ${run.glassMax}` },
   ];
-  if (t.wrightDamage > 0)
-    rows.push({ key: 'wrightDamage', label: 'Hero damage', value: String(t.wrightDamage) });
-  rows.push({ key: 'wrightsDown', label: 'Heroes down', value: String(t.wrightsDown) });
+  if (tot.wrightDamage > 0)
+    rows.push({
+      key: 'wrightDamage',
+      label: t('runView.totals.wrightDamage'),
+      value: String(tot.wrightDamage),
+    });
+  rows.push({
+    key: 'wrightsDown',
+    label: t('runView.totals.wrightsDown'),
+    value: String(tot.wrightsDown),
+  });
   return rows;
 }
 

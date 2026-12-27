@@ -14,6 +14,7 @@
  * ability's rule stays on the ability card in the dock. Hidden during the Drowned turn, deploy,
  * landscape and desktop, and when the phone is too short to give it room.
  */
+import { t } from '../content/copy';
 import type { AbilityId, BattleState, GameEvent, Unit, WrightId } from '../rules/types';
 import { wrightFace } from './glyphs';
 import { kitWords } from './kit-card';
@@ -64,7 +65,7 @@ export function heroPanelWords(v: HeroPanelView): HeroWords {
   const b = v.battle;
   if (!v.hero || !v.unit) {
     if (v.ready.length === 0) return { mode: 'off', title: '', chip: '', line: '', tone: 'plain' };
-    return { mode: 'idle', title: 'Pick a hero', chip: '', line: '', tone: 'plain' };
+    return { mode: 'idle', title: t('heroPanel.pick'), chip: '', line: '', tone: 'plain' };
   }
   const name = WRIGHT_NAME[v.hero];
   const u = v.unit;
@@ -76,20 +77,29 @@ export function heroPanelWords(v: HeroPanelView): HeroWords {
     line,
     tone,
   });
-  if (u.frozen) return hero('Frozen', `${name} is iced in and sits this turn out.`);
-  if (!v.canAct) return hero('Done', `${name} is done for this turn.`);
+  if (u.frozen) return hero(t('heroPanel.chip.frozen'), t('heroPanel.frozen', { name }));
+  if (!v.canAct) return hero(t('heroPanel.chip.done'), t('heroPanel.done', { name }));
   if (v.waiting !== null && v.waiting !== 'move' && v.events) {
-    if (v.danger) return hero('Aiming', `Careful: ${v.danger}`, 'danger');
+    if (v.danger)
+      return hero(
+        t('heroPanel.chip.aiming'),
+        t('heroPanel.careful', { danger: v.danger }),
+        'danger',
+      );
     const none = outcomeChips(b, v.events, 1)[0]?.kind === 'none';
-    if (none) return hero('Aiming', 'Will do nothing there. Try another lit tile.');
+    if (none) return hero(t('heroPanel.chip.aiming'), t('heroPanel.nothing'));
     const words = outcomeWords(b, v.events, v.waiting === 'draft' ? 'pulls' : 'pushes');
-    return hero('Aiming', `Will do: ${words}.`, 'good');
+    return hero(t('heroPanel.chip.aiming'), t('heroPanel.willDo', { words }), 'good');
   }
-  if (v.waiting === 'move') return hero('Moving', `${name} will step here. Confirm, or tap again.`);
-  if (v.aiming) return hero('Aiming', 'Tap a lit tile to see what it will do.');
+  if (v.waiting === 'move') return hero(t('heroPanel.chip.moving'), t('heroPanel.step', { name }));
+  if (v.aiming) return hero(t('heroPanel.chip.aiming'), t('heroPanel.aim'));
   // No chip when fresh: "Ready" would read as the dock's READY (end turn) button.
-  if (v.canMove) return hero('', verb ? `Can move, then ${verb}.` : 'Can move.');
-  return hero('Moved', verb ? `Moved. Can still ${verb}.` : 'Moved.');
+  if (v.canMove)
+    return hero('', verb ? t('heroPanel.canMoveThen', { verb }) : t('heroPanel.canMove'));
+  return hero(
+    t('heroPanel.chip.moved'),
+    verb ? t('heroPanel.movedThen', { verb }) : t('heroPanel.moved'),
+  );
 }
 
 const STYLE_ID = 'sw-hero-panel-style';
@@ -231,7 +241,10 @@ export function createHeroPanel(
               const s = doc.createElement('span');
               s.textContent = verbOf(id, v.battle);
               bt.append(n, s);
-              bt.setAttribute('aria-label', `Pick ${WRIGHT_NAME[id]} (${s.textContent})`);
+              bt.setAttribute(
+                'aria-label',
+                t('heroPanel.pickOne', { name: WRIGHT_NAME[id], verb: s.textContent ?? '' }),
+              );
               bt.addEventListener('click', () => onPick(id));
               return bt;
             }),
@@ -239,7 +252,13 @@ export function createHeroPanel(
         }
         el.setAttribute(
           'aria-label',
-          `Pick a hero: ${v.ready.map((id) => `${WRIGHT_NAME[id]}, ${verbOf(id, v.battle)}`).join('; ')}`,
+          t('heroPanel.pickAll', {
+            list: v.ready
+              .map((id) =>
+                t('heroPanel.pickItem', { name: WRIGHT_NAME[id], verb: verbOf(id, v.battle) }),
+              )
+              .join('; '),
+          }),
         );
         return;
       }
@@ -264,13 +283,13 @@ export function createHeroPanel(
           if (i >= hp) s.className = 'sw-hero-panel__lost';
           hearts.append(s);
         }
-        hearts.setAttribute('aria-label', `${hp} of ${max} health`);
+        hearts.setAttribute('aria-label', t('heroPanel.health', { hp, max }));
       }
       set(chip, w.chip);
       set(line, w.line);
       el.setAttribute(
         'aria-label',
-        `${w.title}, ${hp} of ${max} health${w.chip ? `, ${w.chip}` : ''}. ${w.line}`,
+        `${w.title}, ${t('heroPanel.health', { hp, max })}${w.chip ? `, ${w.chip}` : ''}. ${w.line}`,
       );
     },
     place(rect, room) {

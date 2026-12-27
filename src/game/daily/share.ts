@@ -12,21 +12,21 @@
 // read as an unexplained black bar on a lost day: critic, launch1). Always under 200 characters
 // (UTF-16 units, the strictest count). Copying is local: no network.
 
+import { t } from '../../content/copy';
 import { type DailyResult, starsOfResult } from './record';
 
 export const SHARE_MAX = 200;
 
 /** What the squares mean, for the card under the share text (never part of the copied text). */
-export const SHARE_LEGEND =
-  'One square a turn: 🟩 no house hit · 🟧 1 hit · 🟥 2+ hits · ⬛ not reached';
+export const SHARE_LEGEND = t('share.legend');
 
 /** The outcome in two or three words. */
 export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
   if (r.won) {
-    if (r.reason === 'shoreCleared') return 'Shore cleared';
-    return r.reason === 'survived' ? 'Coast held' : 'Storm broken';
+    if (r.reason === 'shoreCleared') return t('share.outcome.shoreCleared');
+    return r.reason === 'survived' ? t('share.outcome.survived') : t('share.outcome.stormBroken');
   }
-  return r.reason === 'glassEmpty' ? 'Town fell' : 'Wrights fell';
+  return r.reason === 'glassEmpty' ? t('share.outcome.glassEmpty') : t('share.outcome.wrightsFell');
 }
 
 export function turnRow(r: Pick<DailyResult, 'turnLoss' | 'turnLimit' | 'turns'>): string {
@@ -48,14 +48,19 @@ export function glassRow(r: Pick<DailyResult, 'glass' | 'glassMax'>): string {
 
 /** The share text for a squall's result. `number` is the squall number (#1 on the first day). */
 export function shareText(r: DailyResult, number: number): string {
-  const title =
-    number >= 1 ? `Squallwright · Daily Squall #${number}` : 'Squallwright · Daily Squall';
+  const title = number >= 1 ? t('share.title', { n: number }) : t('share.titlePlain');
   const turns = r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`;
   const stars = starsOfResult(r);
   const text = [
     title,
     `${r.date} · ${outcomeWords(r)}${stars > 0 ? ` ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : ''}`,
-    `Turns ${turns} · Town ${r.glass}/${r.glassMax} · Houses ${r.housesSaved}/${r.houses}`,
+    t('share.stats', {
+      turns,
+      glass: r.glass,
+      glassMax: r.glassMax,
+      saved: r.housesSaved,
+      houses: r.houses,
+    }),
     turnRow(r),
   ].join('\n');
   return text.length <= SHARE_MAX ? text : text.slice(0, SHARE_MAX);
