@@ -3,6 +3,7 @@
  * readout), `fitRail`, and the tutorial highlight (D-023).
  */
 
+import { loadContent } from '../../content';
 import { t } from '../../content/copy';
 import type { HudPart } from '../../game/view';
 import { battleAim, battleGoals, starsInReach } from '../../rules/goals';
@@ -15,6 +16,9 @@ const AIM_KEY = {
   'Clear the shore': 'battle.aim.clear',
   'Sink the boss': 'battle.aim.sink',
 } as const;
+
+/** flow23 (panel23 #9): the battle's own name ("Reedbeds"), shown on its calm opening turn. */
+const MAPS = loadContent().maps;
 
 import type { HudCore } from './core';
 import { attr, flag, show, text } from './dom';
@@ -32,8 +36,13 @@ export function mountRender(hud: HudCore): void {
     // A boss fight's slot already names the fight ("Turn 3 · Boss"): no aim line under it.
     const boss = b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final');
     const aim = boss ? '' : t(AIM_KEY[battleAim(b)]);
-    text(hud.turnAim, aim);
-    show(hud.turnAim, aim !== '');
+    // flow23 (panel23 #9): nothing named the battle. Its calm opening turn (nothing to hit yet)
+    // shows the battle's name under the turn count; from the next turn the line is the aim.
+    const name = b.calm ? (MAPS[b.mapId]?.name ?? '') : '';
+    const line = name || aim;
+    text(hud.turnAim, line);
+    show(hud.turnAim, line !== '');
+    attr(hud.turnAim, 'data-name', name ? 'true' : null);
     const reach = starsInReach(b);
     hud.turnStars.forEach((el, i) => {
       flag(el, 'lit', i < reach);

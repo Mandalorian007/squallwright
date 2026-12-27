@@ -24,6 +24,7 @@ import { bannerSeconds, PHASE_BANNER_S, RIBBON_STEPS, STEP_S, STRIP_STEP_S } fro
 
 export function mountBanner(hud: HudCore): void {
   hud.stripStep = stripStep;
+  hud.showToll = showToll;
   hud.showBanner = showBanner;
   hud.landsAt = landsAt;
   hud.showPhaseBanner = showPhaseBanner;
@@ -106,6 +107,25 @@ export function mountBanner(hud: HudCore): void {
     hud.bannerLeft = Number.POSITIVE_INFINITY;
     hud.render();
     return wait;
+  }
+
+  /** flow23: the enemy turn's toll in the strip, after the last hit and before "Your turn". */
+  function showToll(words: { title: string; note: string }): void {
+    const swap = hud.strip && bannerTitle.textContent !== words.title;
+    text(bannerTitle, words.title);
+    setBark(null, null);
+    text(bannerNote, words.note);
+    attr(hud.banner, 'data-step', 'toll');
+    if (swap) {
+      hud.banner.removeAttribute('data-swap');
+      void hud.banner.offsetWidth;
+      hud.banner.setAttribute('data-swap', '');
+    }
+    attr(hud.banner, 'data-strip', '');
+    flag(hud.banner, 'on', true);
+    hud.strip = true;
+    hud.bannerLeft = Number.POSITIVE_INFINITY;
+    hud.render();
   }
 
   function showBanner(step: GameEvent & { type: 'step' }, b: BattleState | null): void {

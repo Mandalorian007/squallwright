@@ -199,6 +199,22 @@ const CSS = `
   .sw-story__name { display: inline; font-size: 15px; margin-right: 8px; }
   .sw-story__text { display: inline; font-size: 15px; }
   .sw-story__tap { padding-top: 8px; }
+  /* flow23 (panel23 #10): a 34vh strip cut the scene to its middle and hid the bust. Landscape
+     sets the stage beside the lines instead: the whole scene, the speaker standing in it, on the
+     left; the lines and the tap hint on the right. */
+  .sw-story { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto; column-gap: 16px; padding-left: 0; }
+  .sw-story__stage { grid-column: 1; grid-row: 1 / span 2; height: auto; margin: -10px 0
+    calc(-1 * max(12px, env(safe-area-inset-bottom))); border-bottom: none;
+    border-right: 2px solid var(--sc-line, #060f12); }
+  .sw-story__bust { display: block; height: min(180px, calc(100% - 110px)); }
+  .sw-story__bust[data-side="left"] { left: 6%; }
+  .sw-story__bust[data-side="right"] { right: 6%; }
+  .sw-story__head { display: block; padding: 0 12px; }
+  .sw-story__lines, .sw-story__end { grid-column: 2; grid-row: 1; align-self: end; margin: 0;
+    width: 100%; max-height: 100%; overflow: hidden; justify-content: flex-end; }
+  .sw-story__end { align-self: center; }
+  .sw-story__tap { grid-column: 2; grid-row: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .sw-story, .sw-story__line, .sw-story__end,
   .sw-story__bust[data-in] { animation: none; } }

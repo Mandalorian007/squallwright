@@ -345,13 +345,15 @@
   },
   "levels": {
     "title": "Batallas",
-    "note": "Repite cualquier batalla que hayas ganado. Supera tu récord para ganar más estrellas.",
+    "note": "Cada partida juega unas pocas por región y su jefe. Repite victorias por más estrellas.",
     "empty": "Gana una batalla en una partida y aparecerá aquí.",
     "locked": "Gánala en una partida",
     "boss": "Jefe",
     "best": "Récord",
     "newBest": "¡Nuevo récord!",
     "replay": "Repetir",
+    "replayFor": "Repetir por \u2605\u2605\u2605",
+    "replayForAria": "Repetir para lograr tres estrellas",
     "back": "Atrás",
     "done": "Hecho",
     "stars": "Estrellas"
@@ -1533,7 +1535,14 @@
       "noFoe": "Ningún Ahogado a tu alcance"
     },
     "banner": {
-      "noLimit": ", sin límite de turnos"
+      "noLimit": ", sin límite de turnos",
+      "lossTitle": "Pueblo −{n}",
+      "hitHouses": "{who} golpeó {n, plural, one {una casa} other {# casas}}",
+      "hurtTitle": "{n, plural, one {Un héroe herido} other {Héroes heridos}}",
+      "hurt": "{who} −{n}",
+      "byDrowned": "Los Ahogados",
+      "byStorm": "La tormenta",
+      "byFlood": "La riada"
     },
     "controls": {
       "undo": "Deshacer movimiento",
@@ -1601,6 +1610,7 @@
       "done": "Hecho",
       "canAct": "Puede actuar",
       "ready": "Listo",
+      "aiming": "Apunta {ability}",
       "aria": "{name}, {hp} de {max} de vida, {state}"
     },
     "turn": {
