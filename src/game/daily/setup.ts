@@ -80,8 +80,9 @@ function mapsOf(content: Content, keep: (region: string) => boolean): MapId[] {
 }
 
 function cycleOrder(pool: readonly MapId[], cycle: number): MapId[] {
-  // v2: the pool lost the first region (launch1), so the cycle's deal is a new one.
-  return shuffle(createRng(`squallwright-daily:v2:cycle:${cycle}`), pool.slice());
+  // v2: the pool lost the first region (launch1), so the cycle's deal is a new one. v3: regions2
+  // grew the Gale Cliffs and Rime Fens pools (8 and 7 maps).
+  return shuffle(createRng(`squallwright-daily:v3:cycle:${cycle}`), pool.slice());
 }
 
 /** The map for a date: day `i` of its cycle, in the cycle's shuffled order. */

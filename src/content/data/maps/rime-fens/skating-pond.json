@@ -1,0 +1,107 @@
+{
+  "id": "skating-pond",
+  "name": "Skating Pond",
+  "region": "rime-fens",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "grrggrrg",
+    "griiiirg",
+    "griiiirg",
+    "griiiirg",
+    "grrggrrg",
+    "ghggghgg",
+    "gggghggg"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 6,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 7
+    },
+    {
+      "x": 0,
+      "y": 5
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 1
+    }
+  ],
+  "units": [
+    {
+      "def": "raker",
+      "x": 4,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 1,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 7,
+      "y": 1
+    }
+  ],
+  "spawnSchedule": [0, 1, 0, 0],
+  "turnLimit": 5,
+  "blurb": "A pond frozen hard and ringed with stones. A push on the ice skates a Drowned into the stones.",
+  "teaches": "An ice sheet walled by rocks, with gaps north and south. Any push on the ice slides to the rim for a bump; wrights on the ice slide the same way in the wind.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 3
+    },
+    {
+      "def": "raker",
+      "weight": 2
+    },
+    {
+      "def": "spitter",
+      "weight": 1
+    }
+  ]
+}
