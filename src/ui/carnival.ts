@@ -18,6 +18,45 @@ const PP = '.tc-overlay[data-form-factor="phone-portrait"]';
 const HEART =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.3C5.6 16.3 1.5 12.8 1.5 8.3 1.5 5.1 4 2.7 7 2.7c2 0 3.8 1 5 2.6 1.2-1.6 3-2.6 5-2.6 3 0 5.5 2.4 5.5 5.6 0 4.5-4.1 8-10.5 13z'/%3E%3C/svg%3E\")";
 
+/**
+ * a11y23: large text that fits. The battle's fixed chrome (the upright top bar, the help strip
+ * and the dock; every landscape corner widget) sits in boxes the board leaves, so there its text
+ * grows to 110 % and wraps rather than clip: the scale token is pinned on those subtrees (every
+ * scaled size reads it). The rest (sheets, How to play, the ability card, menus, the end screen)
+ * grows to the full step. The wraps below are the i18n22 ones, for every locale at a large step.
+ */
+const LT = ':root[data-sw-text]';
+const AIM = '.tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden]))';
+const LARGE_FIT_CSS = `
+${LT} ${PP} .tc-region[data-region="top"], ${LT} ${PP} .tc-region[data-region="captionLane"],
+${LT} ${PP} .tc-region[data-region="bottom"], ${LT} ${PL} .sw-hud { --tc-text-scale: 1.1; }
+${LT} ${PP} .sw-glass__num { font-size: 22px; }
+${LT} ${PP} .sw-alm__now { flex-wrap: wrap; row-gap: 0; }
+${LT} ${PP} .sw-alm__name { font-size: 15px; }
+${LT} ${PP} .sw-alm__band, ${LT} ${PP} .sw-alm__then, ${LT} ${PP} ${AIM} .sw-alm__band {
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: 11px;
+  line-height: 1.05; }
+${LT} ${PP} .sw-alm__then-name { font-size: 11px; }
+${LT} ${PP} .sw-turn__num { font-size: 14px; line-height: 1; }
+${LT} ${PP} .sw-turn__aim { font-size: 11px; line-height: 1; }
+${LT} ${PP} .sw-read, ${LT} ${PP} .sw-read[data-help] { font-size: 13px; }
+${LT} ${PP} .sw-read[data-long="1"] { font-size: 12px; }
+${LT} ${PP} .sw-read[data-long="2"] { font-size: 11px; }
+${LT} ${PP} .sw-end > .sw-end__btn, ${LT} ${PP} .sw-end > .sw-abil__confirm { font-size: 15px; line-height: 1;
+  letter-spacing: 0; padding: 2px; }
+${LT} ${PP} .sw-end__sub, ${LT} ${PP} .sw-abil__confirm-sub { font-size: 10px; line-height: 1.05;
+  white-space: normal; overflow: visible; text-overflow: clip; }
+${LT} ${PL} .sw-turn__text, ${LT} ${PL} .sw-turn__num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+${LT} ${PL} .sw-turn__num { font-size: 12px; }
+${LT} ${PL} .sw-glass__num { font-size: 14px; }
+${LT} ${PL} .sw-glass .sw-label.sw-glass__label { font-size: 10px; letter-spacing: 0.02em; }
+${LT} ${PL} .sw-wcard__name { font-size: 13px; }
+${LT} ${PL} .sw-wcard__state { font-size: 10px; white-space: normal; }
+${LT} ${PL} .sw-abil__head > .sw-abil__who { white-space: normal; overflow: visible; font-size: 10px; line-height: 1.05; }
+${LT} ${PL} .sw-ctl .sw-hb { font-size: 11px; }
+${LT}[data-locale] ${PL} .sw-ctl .sw-ctl__lines, ${LT} ${PL} .sw-ctl .sw-ctl__lines { font-size: 10px; line-height: 1.05; overflow: visible; overflow-wrap: anywhere; }
+`;
+
 /** The HUD's tokens (game/hud-tokens.ts, the one token file): kept under this name for howto.ts. */
 export const TOKENS = HUD_VARS;
 
@@ -417,6 +456,7 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__text,
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__num { font-size: 13px; }
+${LARGE_FIT_CSS}
 ${PP} .sw-turn { flex-direction: row; gap: 4px; padding: 0; align-items: center; }
 ${PP} .sw-turn__text { display: flex; flex-direction: column; align-items: center; font-size: 22px; line-height: 1;
   text-shadow: 0 2px 0 var(--sc-line); }
