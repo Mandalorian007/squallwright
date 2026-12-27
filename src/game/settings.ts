@@ -14,6 +14,7 @@ import {
   type SettingsStore,
   type StorageLike,
 } from '@thunderclap-engine/engine/save';
+import { activeLocale, htmlLang, isPlayerLocale, type PlayerLocale } from '../content/locale';
 import { DEFAULT_DIFFICULTY, type DifficultyId, isDifficulty } from '../rules/difficulty';
 import { installCssPrefs, setCssMotion, setTextScale } from './a11y/css-prefs';
 import { type MotionChoice, setMotionChoice } from './a11y/motion';
@@ -39,6 +40,11 @@ export interface Settings {
    * Reset progress clears it.
    */
   seenPicker: boolean;
+  /**
+   * i18n (wave 22): the language the player chose (English / Español). Absent: the browser's
+   * (content/locale.ts reads this field straight from the slot, before any module reads copy).
+   */
+  lang?: PlayerLocale;
 }
 
 /** The slot: `thunderclap:squallwright:settings`. */
@@ -67,7 +73,8 @@ export function isSettings(v: unknown): v is Settings {
     typeof s.haptics === 'boolean' &&
     // difficulty20 added this field without a version bump: absent is fine (readSettings fills it).
     (s.difficulty === undefined || isDifficulty(s.difficulty)) &&
-    (s.seenPicker === undefined || typeof s.seenPicker === 'boolean')
+    (s.seenPicker === undefined || typeof s.seenPicker === 'boolean') &&
+    (s.lang === undefined || isPlayerLocale(s.lang))
   );
 }
 
@@ -107,12 +114,18 @@ export function readSettings(store: SettingsSave = settingsStore()): Settings {
   }
 }
 
-/** Put settings into effect: motion for code and CSS, the text scale on the document root. */
+/**
+ * Put settings into effect: motion for code and CSS, the text scale on the document root, and the
+ * page's language as `<html lang>` (the language itself is fixed per page load: locale.ts).
+ */
 export function applySettings(s: Settings, doc: Document | null = globalDoc()): void {
   setMotionChoice(s.motion);
   if (!doc) return;
   setCssMotion(doc, s.motion);
   setTextScale(doc, TEXT_SCALE[s.text]);
+  doc.documentElement.lang = htmlLang(activeLocale());
+  // i18n22: the CSS lets longer words wrap where English stays on one line.
+  doc.documentElement.dataset.locale = activeLocale();
 }
 
 /** Change some settings, save them at once and apply them. Returns the new settings. */

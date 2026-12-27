@@ -12,6 +12,7 @@
 
 import type { GameState, WrightId } from '../rules/types';
 import raw from './data/story.json' with { type: 'json' };
+import { activeLocale, type Locale, localTable } from './locale';
 import { FIRST_HERO, STORY_REGION_IDS, WRIGHT_IDS } from './registry';
 
 export const WRIGHTS: readonly WrightId[] = WRIGHT_IDS;
@@ -131,8 +132,15 @@ export function playsAfterBattle(id: string): boolean {
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
-/** Every problem with a story, as readable strings; empty when it is sound. */
-export function validateStory(s: unknown): string[] {
+/** i18n: the length rules are written for English; a translation's fit is the overflow e2e's. */
+const STORY_LENGTH_RULE = /chars \(max|words \(max|over 10 words/;
+
+/**
+ * Every problem with a story, as readable strings; empty when it is sound. `lenient` (a
+ * translation) skips the English length rules.
+ */
+export function validateStory(s: unknown, lenient = false): string[] {
+  if (lenient) return validateStory(s).filter((e) => !STORY_LENGTH_RULE.test(e));
   const out: string[] = [];
   const st = s as Partial<Story> | null;
   if (!st || typeof st !== 'object') return ['story is not an object'];
@@ -187,14 +195,16 @@ export function validateStory(s: unknown): string[] {
   return out;
 }
 
-let cached: Story | null = null;
-/** The story, validated once. Throws naming every problem. */
-export function loadStory(): Story {
-  if (cached) return cached;
-  const errs = validateStory(raw);
-  if (errs.length) throw new Error(`story.json: ${errs.join('; ')}`);
-  cached = raw as Story;
-  return cached;
+const cached = new Map<Locale, Story>();
+/** The story in the page's locale (content.<l>.json `story` over story.json), validated once. */
+export function loadStory(locale: Locale = activeLocale()): Story {
+  const hit = cached.get(locale);
+  if (hit) return hit;
+  const story = localTable('story', raw, locale);
+  const errs = validateStory(story, locale !== 'en');
+  if (errs.length) throw new Error(`story.json (${locale}): ${errs.join('; ')}`);
+  cached.set(locale, story as Story);
+  return story as Story;
 }
 
 const standard = (g: GameState | null | undefined) => g?.run?.mode === 'standard';

@@ -9,9 +9,13 @@
 // and units.json, so a balance change is one number (see template.ts and docs/cookbook.md).
 //
 // Keys are typed from the JSON: a typo or a key that is gone fails `pnpm typecheck`.
+//
+// i18n (wave 22): the table is the page's locale (locale.ts): text.es.json laid over text.json,
+// English filling any gap. A plural's `one`/`other` are per language, picked by the count.
 
 import raw from './data/text.json' with { type: 'json' };
 import { loadContent } from './index';
+import { activeLocale, localText } from './locale';
 import { type CopyVars, fill } from './template';
 
 export type { CopyVars } from './template';
@@ -103,20 +107,28 @@ export function createCopy(table: unknown): Copy {
 }
 
 let shared: Copy | null = null;
+let sharedLocale = '';
 
 /**
- * The shipped table: the validated pack's text (rule numbers filled). If the content fails to
- * load (the crash screen still needs words), the raw JSON, holes and all.
+ * The shipped table in the page's locale: the validated pack's text (rule numbers filled). If the
+ * content fails to load (the crash screen still needs words), the raw JSON, holes and all.
  */
 function copy(): Copy {
-  if (!shared) {
-    let table: unknown = raw;
+  const locale = activeLocale();
+  if (!shared || sharedLocale !== locale) {
+    let table: unknown;
     try {
-      table = loadContent().text;
+      table = loadContent(locale).text;
     } catch {
       // keep the raw table: words with unfilled rule numbers beat a blank crash screen
+      try {
+        table = localText(raw, locale);
+      } catch {
+        table = raw;
+      }
     }
     shared = createCopy(table);
+    sharedLocale = locale;
   }
   return shared;
 }

@@ -96,11 +96,20 @@ export class ContentError extends Error {
 
 type Obj = Record<string, unknown>;
 
+/**
+ * i18n: the length and casing rules are a fit proxy written for English. A translation is held to
+ * every other rule; its fit is proved by the layout-overflow e2e instead (docs/cookbook.md).
+ */
+const STYLE_RULE =
+  /characters|\bwords?\b|too long|must start with a capital|sentence case|is a (button|chip|nudge)/;
+
 class Check {
   readonly issues: string[] = [];
 
+  constructor(private readonly lenient = false) {}
+
   fail(path: string, msg: string): false {
-    this.issues.push(`${path}: ${msg}`);
+    if (!(this.lenient && STYLE_RULE.test(msg))) this.issues.push(`${path}: ${msg}`);
     return false;
   }
 
@@ -193,8 +202,8 @@ class Check {
 const inBounds = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < BOARD && y < BOARD;
 
 /** Validate raw content and return the typed pack, or throw a `ContentError` listing every issue. */
-export function validateContent(source: RawContent): ContentPack {
-  const c = new Check();
+export function validateContent(source: RawContent, opts: { locale?: string } = {}): ContentPack {
+  const c = new Check((opts.locale ?? 'en') !== 'en');
   const raw = withRuleNumbers(c, source);
 
   // --- units ---------------------------------------------------------------------------------
@@ -528,14 +537,29 @@ export function tuningRefs(raw: Pick<RawContent, 'abilities'>): Record<string, n
   };
 }
 
+/**
+ * i18n: a range reads "1 to 4" (ruleVars); the copy table's `system.rangeTo` puts the locale's
+ * own word between the numbers ("1 a 4").
+ */
+function localRanges<T extends Record<string, string | number>>(vars: T, to: string): T {
+  if (to === 'to') return vars;
+  const out: Record<string, string | number> = { ...vars };
+  for (const [k, v] of Object.entries(out))
+    if (typeof v === 'string') out[k] = v.replace(/^(\d+) to (\d+)$/, `$1 ${to} $2`);
+  return out as T;
+}
+
 function withRuleNumbers(c: Check, raw: RawContent): RawContent {
-  const refs = { ...ruleRefs(raw.abilities, raw.units), ...tuningRefs(raw) };
+  const sys = (raw.text as { system?: { rangeTo?: unknown } } | null)?.system;
+  const to = typeof sys?.rangeTo === 'string' ? sys.rangeTo : 'to';
+  const refs = localRanges({ ...ruleRefs(raw.abilities, raw.units), ...tuningRefs(raw) }, to);
   const bad = (path: string) => (name: string) => c.fail(path, `{${name}} names no rule number`);
   const own = (table: unknown, path: string): unknown => {
     if (!table || typeof table !== 'object' || Array.isArray(table)) return table;
     const out: Record<string, unknown> = {};
     for (const [id, e] of Object.entries(table as Record<string, unknown>)) {
-      const vars = e && typeof e === 'object' ? ruleVars(e as Record<string, unknown>) : null;
+      const vars =
+        e && typeof e === 'object' ? localRanges(ruleVars(e as Record<string, unknown>), to) : null;
       out[id] = fillRuleNumbers(e, refs, vars, bad(`${path}.${id}`));
     }
     return out;

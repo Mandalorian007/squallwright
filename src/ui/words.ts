@@ -945,6 +945,14 @@ export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits
   return t('words.loss.hits', { n: lastHits, turn: b.turn });
 }
 
+/** A battle goal's words (i18n22): the rules name it in English; the copy table words it. */
+export function goalText(g: { id?: string; text: string; turn?: number }): string {
+  if (g.id === 'houses') return t('battle.goal.houses');
+  if (g.id === 'heroes') return t('battle.goal.heroes');
+  if (g.id === 'quick' && g.turn !== undefined) return t('battle.goal.quick', { n: g.turn });
+  return g.text;
+}
+
 /**
  * Stars for a won battle (battles13): ★ the win, +★ per goal met (`battleGoals`). With the goals,
  * the words name what to do next time; without them (an old save), the D-032 house words.
@@ -952,11 +960,11 @@ export function lossCause(reason: string, b: Pick<BattleState, 'turn'>, lastHits
 export function starWords(
   stars: 1 | 2 | 3,
   housesHit?: number,
-  goals?: readonly { text: string; state: string }[],
+  goals?: readonly { id?: string; text: string; state: string; turn?: number }[],
 ): string {
   if (goals && goals.length > 0) {
     if (stars === 3) return t('words.stars.three');
-    const missed = goals.filter((g) => g.state !== 'met').map((g) => g.text.toLowerCase());
+    const missed = goals.filter((g) => g.state !== 'met').map((g) => goalText(g).toLowerCase());
     const n = stars === 2 ? t('words.stars.two') : t('words.stars.one');
     return missed.length > 0
       ? t('words.stars.next', { stars: n, missed: missed.join(t('words.list.joiner')) })

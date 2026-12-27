@@ -6,8 +6,16 @@
 import { t } from '../../content/copy';
 import type { HudPart } from '../../game/view';
 import { battleAim, battleGoals, starsInReach } from '../../rules/goals';
-import { BOSS_TURN_WORDS } from '../words';
+import { BOSS_TURN_WORDS, goalText } from '../words';
 import { turnNumber } from './copy';
+
+/** i18n22: the rules name the aim in English; the words come from the copy table. */
+const AIM_KEY = {
+  'Hold the shore': 'battle.aim.hold',
+  'Clear the shore': 'battle.aim.clear',
+  'Sink the boss': 'battle.aim.sink',
+} as const;
+
 import type { HudCore } from './core';
 import { attr, flag, show, text } from './dom';
 
@@ -23,14 +31,14 @@ export function mountRender(hud: HudCore): void {
     text(hud.turnCount, turnNumber(b.turn, b.turnLimit));
     // A boss fight's slot already names the fight ("Turn 3 · Boss"): no aim line under it.
     const boss = b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final');
-    const aim = boss ? '' : battleAim(b);
+    const aim = boss ? '' : t(AIM_KEY[battleAim(b)]);
     text(hud.turnAim, aim);
     show(hud.turnAim, aim !== '');
     const reach = starsInReach(b);
     hud.turnStars.forEach((el, i) => {
       flag(el, 'lit', i < reach);
     });
-    const goals = battleGoals(b).map((g) => g.text.toLowerCase());
+    const goals = battleGoals(b).map((g) => goalText(g).toLowerCase());
     // critic5 #13: the final reads "Turn 1 · Final", as a boss fight reads "Turn 1 · Boss".
     show(hud.turnBoss, b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final'));
     text(hud.turnKind, b.kind === 'final' ? t('hud.turn.final') : BOSS_TURN_WORDS);

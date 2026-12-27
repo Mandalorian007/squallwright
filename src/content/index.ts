@@ -33,6 +33,7 @@ import regions from './data/regions.json' with { type: 'json' };
 import text from './data/text.json' with { type: 'json' };
 import units from './data/units.json' with { type: 'json' };
 import upgrades from './data/upgrades.json' with { type: 'json' };
+import { activeLocale, type Locale, localTable, localText } from './locale';
 import {
   type ContentPack,
   type ContentText,
@@ -68,8 +69,29 @@ export type {
 export { STORY_REGION_IDS, TUTORIAL_IDS } from './types';
 export { ContentError, validateContent } from './validate';
 
-/** The raw files, each map with its path under data/maps/ for error messages. */
-export function rawContent(): RawContent {
+/**
+ * The raw files, each map with its path under data/maps/ for error messages. i18n: with a locale
+ * other than English, its overlay is laid over the English words (locale.ts).
+ */
+export function rawContent(locale: Locale = 'en'): RawContent {
+  const en = rawEnglish();
+  if (locale === 'en') return en;
+  const mapWords = localTable(
+    'maps',
+    Object.fromEntries(en.maps.map((m) => [(m.data as { id: string }).id, m.data])),
+    locale,
+  ) as Record<string, unknown>;
+  return {
+    units: localTable('units', en.units, locale),
+    abilities: localTable('abilities', en.abilities, locale),
+    upgrades: localTable('upgrades', en.upgrades, locale),
+    regions: localTable('regions', en.regions, locale),
+    text: localText(en.text, locale),
+    maps: en.maps.map((m) => ({ path: m.path, data: mapWords[(m.data as { id: string }).id] })),
+  };
+}
+
+function rawEnglish(): RawContent {
   return {
     units,
     abilities,
@@ -106,15 +128,20 @@ export function rawContent(): RawContent {
   };
 }
 
-let cached: ContentPack | null = null;
+const cached = new Map<Locale, ContentPack>();
 
 /**
- * The validated content pack. Pass it to `createRules` (it is a `Content`). Validated on the first
- * call and cached; the returned object is shared, so treat it as read-only.
+ * The validated content pack, in the page's locale (`activeLocale()`, or the one given). Pass it
+ * to `createRules` (it is a `Content`). Validated on the first call and cached; the returned object
+ * is shared, so treat it as read-only. Only words differ between locales: the rules never read them.
  */
-export function loadContent(): ContentPack {
-  cached ??= validateContent(rawContent());
-  return cached;
+export function loadContent(locale: Locale = activeLocale()): ContentPack {
+  let pack = cached.get(locale);
+  if (!pack) {
+    pack = validateContent(rawContent(locale), { locale });
+    cached.set(locale, pack);
+  }
+  return pack;
 }
 
 /** The map ids the first M1 battle should use: teaches the Bolt and the push without text. */

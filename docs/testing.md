@@ -83,6 +83,7 @@ Ports come from `tests/e2e/ports.ts`:
 - `?scene=<name>` opens `title`, `battle` or `src/scenes/dev/<name>.ts` (owned by the lane that adds it), and marks `#app[data-scene="dev:<name>"]`.
 - `?seed=<n>`: the battle's seed. `?situation=<1-9>`: a rules situation. Both are parsed in `src/game/routes.ts`, handed to the battle scene, and wired by the battle lane.
 - `?nogpu`: the unsupported-WebGPU screen.
+- `?lang=en|es|xx`: the copy locale for this load (`xx` is the long pseudo-locale). See docs/cookbook.md, "Translate".
 - `window.__sw`: `{ state(), routes, ctx, start(), toTitle() }` (`src/game/dev.ts`).
 
 ## Shell specs

@@ -1,0 +1,553 @@
+{
+  "units": {
+    "beetle": { "name": "Escarabajo salobre" },
+    "spitter": { "name": "Escupidor" },
+    "shellback": { "name": "Caparazón" },
+    "siphon": { "name": "Sifón" },
+    "tidecaller": { "name": "Llamamareas" },
+    "harpooner": { "name": "Arponero" },
+    "raker": { "name": "Rastrillador" },
+    "maelstrom": { "name": "El Torbellino" },
+    "engine": { "name": "El Motor" },
+    "dredger": { "name": "La Draga" },
+    "anchor": { "name": "El Ancla" },
+    "singer": { "name": "Cantora del Coro" }
+  },
+  "abilities": {
+    "bolt": {
+      "name": "Rayo",
+      "text": "Electrocuta una casilla en línea recta, a {range}, por {damage}. El rayo corre por el agua y el suelo mojado hasta todos los que estén dentro. Los otros héroes reciben 1.",
+      "action": "Rayo en línea recta",
+      "effect": "Electrocuta una casilla a {range} en línea por {damage}, y a todos en el agua unida a ella (los otros héroes reciben 1)."
+    },
+    "gust": {
+      "name": "Ráfaga",
+      "text": "Lanza a la primera unidad a {range} casillas hasta que choca con algo. El choque daña a ambos por {damage}. A un héroe solo lo mueve 1 casilla.",
+      "action": "Lanza hasta que choca",
+      "effect": "Lanza a la primera unidad de delante hasta que choca con algo; el choque daña a ambos por {damage}."
+    },
+    "draft": {
+      "name": "Corriente",
+      "text": "Atrae a la primera unidad a {range} casillas hasta {size} casillas hacia ti. Un Ahogado recibe {damage} antes. Un héroe no recibe nada, así que puedes ponerlo a salvo.",
+      "action": "Golpea {damage}, atrae {size}",
+      "effect": "La primera unidad a {range} casillas: un Ahogado recibe {damage}, y luego la atrae hasta {size} casillas hacia Osric."
+    },
+    "rime": {
+      "name": "Escarcha",
+      "text": "Congela a la primera unidad a {maxRange} casillas o menos. Un Ahogado recibe {damage} y pierde su ataque; golpéalo otra vez para romperlo. Un héroe no puede recibir daño ni actuar.",
+      "action": "Congela en línea recta",
+      "effect": "Congela a la primera unidad a {maxRange} o menos: un Ahogado recibe {damage} y pierde su ataque; un héroe queda protegido."
+    }
+  },
+  "upgrades": {
+    "arc": {
+      "name": "Arco",
+      "text": "Tus cadenas saltan un hueco de una casilla de suelo seco.",
+      "effect": "Las cadenas de Wren saltan un hueco de una casilla de suelo seco."
+    },
+    "grounded": {
+      "name": "Largo alcance",
+      "text": "El Rayo llega a {bolt.longReach} casillas, no {bolt.maxRange}.",
+      "effect": "El Rayo de Wren llega a {bolt.longReach} casillas, no {bolt.maxRange}."
+    },
+    "headwind": {
+      "name": "Viento de cara",
+      "text": "El choque de la Ráfaga hace {gust.headwind}, no {gust.damage}.",
+      "effect": "El choque de la Ráfaga de Osric hace {gust.headwind}, no {gust.damage}."
+    },
+    "crosswind": {
+      "name": "Viento cruzado",
+      "text": "La Ráfaga también aparta a las unidades a tus lados.",
+      "effect": "La Ráfaga de Osric también aparta a las unidades a sus lados."
+    },
+    "splinter": {
+      "name": "Astillas",
+      "text": "Cada rotura daña 1 a cada Ahogado de al lado.",
+      "effect": "Cada rotura daña 1 a los Ahogados de al lado."
+    },
+    "glacier": {
+      "name": "Glaciar",
+      "text": "La Escarcha también congela a la unidad detrás de su objetivo.",
+      "effect": "La Escarcha de Hesper también congela a la unidad detrás de su objetivo."
+    },
+    "insulate": {
+      "name": "Aislado",
+      "text": "Tu Rayo ya no electrocuta a los otros héroes.",
+      "effect": "El Rayo de Wren ya no electrocuta a los otros héroes que alcanza."
+    },
+    "gale": {
+      "name": "Vendaval",
+      "text": "La Ráfaga llega a 4 casillas, no {gust.maxRange}.",
+      "effect": "La Ráfaga de Osric llega a 4 casillas, no {gust.maxRange}."
+    },
+    "hoarfrost": {
+      "name": "Escarcha dura",
+      "text": "La Escarcha hace 3 a un Ahogado, no {rime.damage}.",
+      "effect": "La Escarcha de Hesper hace 3 a un Ahogado, no {rime.damage}."
+    }
+  },
+  "regions": {
+    "reedwater": {
+      "name": "Reedwater",
+      "blurb": "Ríos y juncales, y lluvia casi a diario. El suelo mojado conduce el rayo, así que el agua está de tu lado."
+    },
+    "gale-cliffs": {
+      "name": "Gale Cliffs",
+      "blurb": "En los acantilados el viento nunca para. Empuja a los Ahogados al vacío antes de que te empuje a ti. Aquí los escarabajos son viejos y duros: 4 de vida."
+    },
+    "rime-fens": {
+      "name": "Rime Fens",
+      "blurb": "Las ciénagas se están helando. El hielo arrastra lo que empujes encima, y la helada atrapa a quien se quede. Aquí también hay escarabajos duros: 4 de vida."
+    },
+    "drowned-bay": {
+      "name": "Drowned Bay",
+      "blurb": "El fondo de la bahía, al descubierto con la marea baja. Aquí gira el Torbellino, y bajo él, el Motor."
+    }
+  },
+  "maps": {
+    "the-eye": {
+      "name": "El Ojo",
+      "blurb": "El Torbellino gira en el fondo de la bahía. Se traga todo lo que se acerca."
+    },
+    "blowhole": {
+      "name": "El Bufadero",
+      "blurb": "El Ancla se aferra al bufadero. Lanza su cadena a ambos lados a la vez, y el acantilado se parte a su alrededor."
+    },
+    "hook-gully": {
+      "name": "Barranco del Garfio",
+      "blurb": "Una grieta parte el cabo. Empuja dentro a los Ahogados desde cualquier lado, y apártate de los garfios que crucen."
+    },
+    "needles": {
+      "name": "Las Agujas",
+      "blurb": "El cabo está lleno de bufaderos. Cada empujón junto a un agujero es una baja, y eso te incluye."
+    },
+    "sea-wall": {
+      "name": "El Malecón",
+      "blurb": "El viejo malecón ya no está. Al este, el acantilado cae a pico sobre la bahía."
+    },
+    "the-light": {
+      "name": "El Faro",
+      "blurb": "El faro se alza sobre un istmo de roca. Lo que llegue a él está a un empujón del mar."
+    },
+    "the-lip": {
+      "name": "El Borde",
+      "blurb": "Los Ahogados trepan por el borde del acantilado. Atrápalos ahí: un empujón al norte y vuelven a caer."
+    },
+    "the-spit": {
+      "name": "La Lengua",
+      "blurb": "Una lengua de tierra estrecha con las casas en la punta. Cada empujón de lado es una caída, para ellos y para ti."
+    },
+    "the-stair": {
+      "name": "La Escalera",
+      "blurb": "Dos escaleras estrechas cruzan el desfiladero. Lo que empujes de lado en una escalera, cae."
+    },
+    "windbreak": {
+      "name": "El Cortavientos",
+      "blurb": "Un muro de piedra seca corta el viento. Lanza a los Ahogados contra él y las piedras hacen el resto."
+    },
+    "mill-dam": {
+      "name": "La Presa del Molino",
+      "blurb": "La Draga rompió la presa del molino. Cava canales nuevos hacia el pueblo, y los Ahogados la siguen por el agua."
+    },
+    "millrace": {
+      "name": "El Caz",
+      "blurb": "El molino está en su propio caz. Quien lo quiera tendrá que mojarse."
+    },
+    "reedbeds": {
+      "name": "Juncales",
+      "blurb": "Los campos siguen empapados por la lluvia de anoche."
+    },
+    "sandbox": {
+      "name": "Pruebas",
+      "blurb": "Todas las casillas y todos los Ahogados en un sitio, para pruebas."
+    },
+    "sluice": {
+      "name": "La Compuerta",
+      "blurb": "La balsa del molino se heló alrededor de las compuertas. Lo que empujes encima sigue deslizándose."
+    },
+    "the-cut": {
+      "name": "La Brecha",
+      "blurb": "Un desprendimiento partió el pueblo en dos. El viento sube directo por la brecha."
+    },
+    "weir": { "name": "El Azud", "blurb": "Cinco casas en el azud, y ningún muro delante." },
+    "black-ice": {
+      "name": "Hielo Negro",
+      "blurb": "El estanque se heló alrededor de su manantial. Lo que se deslice hacia el centro, se hunde."
+    },
+    "floodmeadow": {
+      "name": "Prado Inundado",
+      "blurb": "Los Llamamareas cantan y hunden el prado. Su agua lleva tus rayos hasta que la helada la convierte en hielo."
+    },
+    "ice-road": {
+      "name": "El Camino Helado",
+      "blurb": "Los caminos de la ciénaga son ahora carriles de hielo negro. Empuja a un Ahogado por uno y patina hasta el final."
+    },
+    "lantern-mere": {
+      "name": "Lago de los Faroles",
+      "blurb": "Las islas de los faroles están en aguas abiertas. Un rayo en el lago da a todos los que vadean, y la helada atrapa a quien se quede."
+    },
+    "reed-maze": {
+      "name": "Laberinto de Juncos",
+      "blurb": "Tapones de hielo cortan los viejos canales. Un rayo solo llega hasta el siguiente tapón."
+    },
+    "skating-pond": {
+      "name": "La Pista de Hielo",
+      "blurb": "Un estanque bien helado y rodeado de piedras. Un empujón sobre el hielo manda al Ahogado patinando contra las piedras."
+    },
+    "still-pool": {
+      "name": "El Estanque Quieto",
+      "blurb": "El Coro canta en el estanque quieto: tres voces Ahogadas que inundan la ciénaga y luego la hielan."
+    },
+    "the-row": {
+      "name": "Hilera de Casitas",
+      "blurb": "Las casitas de la ciénaga están pared con pared. Un Rastrillador que llegue a la hilera golpea tres a la vez."
+    }
+  },
+  "story": {
+    "title": "La Costa Ahogada",
+    "scenes": {
+      "prologue:wren": {
+        "kicker": "Prólogo",
+        "title": "La Costa Ahogada",
+        "lines": [
+          { "text": "Nueve días, y la marea no baja. Algo suena bajo la bahía." },
+          { "text": "¡Ahogados en el camino del molino! Y los otros aún están a un día." },
+          { "text": "Pues solo mi vara y yo. Nadie toca esas casas." }
+        ]
+      },
+      "prologue": {
+        "kicker": "Prólogo",
+        "title": "La Costa Ahogada",
+        "lines": [
+          { "text": "Nueve días, y la marea no baja. La campana suena bajo la bahía." },
+          { "text": "Entonces los Ahogados caminan. Primero las casas, luego las preguntas." },
+          { "text": "¡Por fin! Llevo toda la semana puliendo esta vara." },
+          { "text": "Yo empujo, Hesper congela, tú electrocutas. Cuidado con las casas." }
+        ]
+      },
+      "join:osric": {
+        "kicker": "Se une un héroe",
+        "title": "Osric",
+        "lines": [
+          {
+            "text": "Osric Vane, artífice del vendaval. Perdón por el retraso. Tenía el viento en contra."
+          },
+          { "text": "¡Osric! ¡Has venido! Hay un montón." },
+          { "text": "Vengo por el Marigold. Su tripulación nunca volvió." },
+          { "text": "Mi Ráfaga lanza fuerte. Contra una roca, al vacío o contra sus amigos." }
+        ]
+      },
+      "join:hesper": {
+        "kicker": "Se une una heroína",
+        "title": "Hesper",
+        "lines": [
+          {
+            "text": "Hesper Rime. Mantengo encendidos los faroles de la ciénaga, para que los perdidos vuelvan."
+          },
+          { "text": "Ya era hora. Los juncos están llenos de ellos." },
+          { "text": "Catorce. Los he contado. Cabeza fría, y nadie pierde una casa." },
+          { "text": "Mi Escarcha congela al primero en línea. Congelados, no pueden atacar." }
+        ]
+      },
+      "meet:reedwater": {
+        "kicker": "Jefe",
+        "title": "La Draga",
+        "lines": [
+          { "text": "Algo enorme gira en el barro del río. Cric. Cric." },
+          { "text": "Cavar... cavar un camino... a casa..." },
+          { "text": "¡Es la rueda del molino de la abuela! ¿Quién le ha puesto ojos?" },
+          { "text": "Está cavando hacia las casas. La paramos aquí." }
+        ]
+      },
+      "boss:reedwater": {
+        "kicker": "Reedwater está a salvo",
+        "title": "La rueda de la abuela",
+        "lines": [
+          { "text": "Era la rueda del molino de la abuela. Me sentaba en ella a pescar." },
+          { "text": "Bueno, ya ha vuelto al río. En varios trozos." },
+          { "text": "Llevaba un farol atado. Como si buscara una casa." },
+          { "text": "Entonces mantendremos todos los faroles encendidos hasta el final." }
+        ]
+      },
+      "meet:gale-cliffs": {
+        "kicker": "Jefe",
+        "title": "El Ancla",
+        "lines": [
+          { "text": "Aguanta... aguanta el acantilado... AGUANTA." },
+          { "text": "El ancla del Marigold. Reconocería esa cadena en cualquier parte." },
+          { "text": "¡Está arrastrando todo el acantilado con ella!" },
+          { "text": "Entonces la soltamos. Con cuidado. Ya aguantó bastante." }
+        ]
+      },
+      "boss:gale-cliffs": {
+        "kicker": "Gale Cliffs está a salvo",
+        "title": "El ancla del Marigold",
+        "lines": [
+          { "text": "Yo cosí las velas del Marigold. El último barco de Saltby." },
+          { "text": "¿Conocías Saltby? ¡Nunca lo dijiste!" },
+          { "text": "Cincuenta años aguantó esa ancla. Testaruda. Como su tripulación." },
+          { "text": "Se aferraban a la costa. Igual que nosotros." }
+        ]
+      },
+      "meet:rime-fens": {
+        "kicker": "Jefe",
+        "title": "El Coro",
+        "lines": [
+          { "text": "Calla ya, farolito... la marea te llevará a casa..." },
+          { "text": "Es la nana de mi madre. Sus mismas palabras." },
+          { "text": "Tranquila, Hesper. Sean lo que sean, están helando la ciénaga." },
+          { "text": "Entonces los calmamos. Con suavidad, como lo haría ella." }
+        ]
+      },
+      "boss:rime-fens": {
+        "kicker": "Rime Fens está a salvo",
+        "title": "La nana de la ciénaga",
+        "lines": [
+          { "text": "Cantaban la nana de la ciénaga. La versión de mi madre." },
+          { "text": "Espera. ¿Entonces los Ahogados son... personas?" },
+          { "text": "Lo eran. Gente de Saltby, perdida en la tormenta que el Motor desvió." },
+          { "text": "Entonces acabemos con esto como es debido. El Motor está en la bahía." }
+        ]
+      },
+      "arrive:gale-cliffs": {
+        "kicker": "Gale Cliffs",
+        "title": "Viento viejo",
+        "lines": [
+          { "text": "Sal y brea. Aprendí a navegar frente a estos acantilados." },
+          { "text": "Me dijiste que aquí también aprendiste a nadar. Dos veces." },
+          { "text": "El viento elige bando. Que sea el nuestro." }
+        ]
+      },
+      "arrive:rime-fens": {
+        "kicker": "Rime Fens",
+        "title": "Los faroles de Hesper",
+        "lines": [
+          { "text": "Todos los faroles apagados. Alguien recorrió la ciénaga apagándolos." },
+          { "text": "Pues los encendemos a nuestro paso. Yo llevo el aceite." },
+          { "text": "Cuidado con el hielo, Osric. Arrastra lo que empujes encima." }
+        ]
+      },
+      "lost:reedwater": {
+        "kicker": "Gana la tormenta",
+        "title": "De vuelta al molino",
+        "lines": [
+          { "text": "El tejado de la abuela ya no está. Pasaron por delante de mí." },
+          { "text": "Tu abuela perdió ese tejado tres veces. Siempre lo arreglaba." },
+          { "text": "Pues yo también lo arreglaré. Mañana. Con un rayo más grande." }
+        ]
+      },
+      "lost:gale-cliffs": {
+        "kicker": "Gana la tormenta",
+        "title": "Arrastrados",
+        "lines": [
+          { "text": "Barrido de mis propios acantilados. La tripulación del Marigold se reiría." },
+          { "text": "Y luego te ayudarían a levantarte. Yo también." },
+          { "text": "Primero un té. Luego volvemos a por el viento." }
+        ]
+      },
+      "lost:rime-fens": {
+        "kicker": "Gana la tormenta",
+        "title": "Se apagan los faroles",
+        "lines": [
+          { "text": "Tres faroles apagados. Los vi apagarse uno a uno." },
+          { "text": "Cuenta los que siguen encendidos, Hesper. Son más." },
+          { "text": "Once. Está bien. Volvemos a por los tres." }
+        ]
+      },
+      "lost:drowned-bay": {
+        "kicker": "Gana la tormenta",
+        "title": "El Motor sigue sonando",
+        "lines": [
+          { "text": "TORMENTA. ANOTADA. TORMENTA. ANOTADA." },
+          { "text": "Sigue con su registro. Aún no estamos en él." },
+          { "text": "Volveremos. Con calma, y con todos los faroles que tengamos." }
+        ]
+      },
+      "next-storm": {
+        "kicker": "Unos días después",
+        "title": "¿Hasta la próxima tormenta?",
+        "lines": [
+          { "text": "La tetera está al fuego. Hesper contó las tazas. Tres, como siempre." },
+          { "text": "La bahía está tranquila. Pero el mar siempre vuelve a por más." },
+          { "text": "Y nosotros también. ¿Hasta la próxima tormenta?" }
+        ]
+      },
+      "eye": {
+        "kicker": "Acto III",
+        "title": "El Ojo",
+        "lines": [
+          { "text": "El gremio mandó cada tormenta a esta bahía. Cincuenta años de tormentas." },
+          { "text": "TORMENTA. ANOTADA. TORMENTA. ANOTADA. TORMENTA. ANOTADA." },
+          { "text": "Mi vara salió de ese Motor. Es hora de devolvérsela." },
+          { "text": "Rómpelo, y la tripulación del Marigold por fin podrá volver a casa." }
+        ]
+      },
+      "ending": {
+        "kicker": "Epílogo",
+        "title": "Marea baja",
+        "lines": [
+          { "text": "Se ha parado. Escucha. La campana también calla." },
+          { "text": "La marea baja. Y ellos vuelven con ella. A casa." },
+          {
+            "text": "Es la tripulación del Marigold. Por fin en casa. Que alguien ponga la tetera."
+          },
+          { "text": "La abuela va a querer oír todo esto con pelos y señales." }
+        ],
+        "end": {
+          "title": "Fin",
+          "line": "Ahora la lluvia cae donde quiere, y todas las ventanas de la costa están encendidas. Gracias por jugar."
+        }
+      }
+    },
+    "acts": {
+      "1": "Fin del Acto I",
+      "3": "Fin del Acto II"
+    },
+    "barks": {
+      "firstKill": {
+        "wren": [
+          "¡Uno menos! ¿Lo habéis visto?",
+          "¡Zas! A la abuela le habría encantado.",
+          "¡Uno fuera! ¿Quién sigue?"
+        ],
+        "osric": [
+          "Uno al agua. No te confíes.",
+          "Uno menos en mi costa.",
+          "Fuera. Y que no vuelva."
+        ],
+        "hesper": ["Uno. Voy contando.", "Uno menos. Estupendo.", "Ese vuelve pronto a casa."]
+      },
+      "kill": {
+        "wren": [
+          "¡Otro más! ¡Estoy en racha!",
+          "¡Ja! ¡Demasiado lento!",
+          "¡Zas! Justo en el blanco."
+        ],
+        "osric": [
+          "Otro para el fondo.",
+          "Que sigan viniendo. Tengo todo el día.",
+          "Y otro. Con calma."
+        ],
+        "hesper": ["Otro. Sigo contando.", "El siguiente. Sin prisa.", "Un farol más encendido."]
+      },
+      "combo": {
+        "wren": [
+          "¡Dos a la vez! ¡Apuntadlo!",
+          "¡Rayo en cadena! ¡Soy genial!",
+          "¡Doble! Abuela, ¿lo estás viendo?"
+        ],
+        "osric": [
+          "Dos por uno. Lo acepto.",
+          "Limpio. Muy limpio.",
+          "Dos pájaros de una ventolera."
+        ],
+        "hesper": [
+          "Dos. Bien hecho.",
+          "Una pareja a juego. Eficiente.",
+          "Dos a la vez. Según lo previsto."
+        ]
+      },
+      "triple": {
+        "wren": [
+          "¿¡TRES!? ¡Que alguien escriba una canción!",
+          "¡Mira cómo caen todos!",
+          "¡Un charco entero de rayos!"
+        ],
+        "osric": [
+          "¡Ja! Pleno, como debe ser.",
+          "Eso sí es un buen vendaval.",
+          "Esto merece una ronda."
+        ],
+        "hesper": [
+          "Tres de una vez. Notable.",
+          "Tres. No nos acostumbremos.",
+          "Necesitaré una cuenta más larga."
+        ]
+      },
+      "saved": {
+        "wren": [
+          "¡Esa casa está bien! ¡De nada!",
+          "Esa casa no. ¡Hoy no!",
+          "¡Ahí dentro sigue el farol encendido!"
+        ],
+        "osric": [
+          "El tejado sigue en su sitio. Bien.",
+          "No mientras yo vigile.",
+          "La tetera de alguien, a salvo."
+        ],
+        "hesper": [
+          "Casa salvada. Es lo que importa.",
+          "Su farol sigue encendido.",
+          "Todos ahí dentro están a salvo."
+        ]
+      },
+      "hurt": {
+        "wren": ["¡Ay! ¡Mi abrigo bueno!", "¡Eh! ¡Qué grosero!", "Ay. Vale. ¡Estoy bien!"],
+        "osric": [
+          "Uf. Mi espalda.",
+          "He tenido días peores. No últimamente.",
+          "Eso dejará marca. Sigamos."
+        ],
+        "hesper": ["Mm. Eso ha escocido.", "Anotado. Te lo devolveré.", "Agua fría. Qué apropiado."]
+      },
+      "allyHurt": {
+        "wren": [
+          "¡{name}! ¡Aguanta, que lo electrocuto!",
+          "¡Eh! ¡Nadie pega a {name}!",
+          "¡{name}, ¿estás bien?!"
+        ],
+        "osric": [
+          "Tranquilidad, {name}. Respira.",
+          "¡{name}! ¡Cuidado dónde pisas!",
+          "¡Eh! ¡Deja en paz a {name}!"
+        ],
+        "hesper": [
+          "{name}, atrás. Te cubro.",
+          "Calma, {name}.",
+          "{name}, cuidado. Quédate conmigo."
+        ]
+      },
+      "frozen": {
+        "hesper": [
+          "Quieto. Así.",
+          "No te muevas, por favor.",
+          "Congelado. Cuenta hasta diez.",
+          "Tranquilos. Aquí no se mueve nadie."
+        ]
+      },
+      "slam": {
+        "osric": ["Cuidado con la pared.", "Hala, fuera.", "Y no vuelvas a mi costa.", "¡Al agua!"]
+      },
+      "won": {
+        "wren": [
+          "¡Lo logramos! ¡Otra! ¡Otra!",
+          "¡Ja! ¡La costa es nuestra!",
+          "¡La abuela se va a enterar de esto!"
+        ],
+        "osric": [
+          "Bien. Hora del té.",
+          "Nada mal. No se lo digáis a Wren.",
+          "Las casas en pie. Con eso basta."
+        ],
+        "hesper": [
+          "Bien aguantado, todos.",
+          "Los faroles siguen encendidos.",
+          "Otra vez en calma. Bien aguantado."
+        ]
+      },
+      "lowHp": {
+        "wren": [
+          "¿Una ayudita? ¿Solo un poco?",
+          "¡Estoy bien! ¡Casi bien!",
+          "¡Me queda poca vida!"
+        ],
+        "osric": [
+          "Ya no tengo edad para esto.",
+          "Cubridme. Despacio.",
+          "Un golpe más y me jubilo."
+        ],
+        "hesper": ["Preferiría no repetir eso.", "Voy muy justa.", "Cuidado. Ya casi no me queda."]
+      }
+    }
+  }
+}
