@@ -37,3 +37,25 @@ describe('rule numbers in the copy (polish22)', () => {
     expect(t('hud.firstInLine.draft')).toContain(String(content.abilities.draft.size));
   });
 });
+
+describe('bump words are true (D-082)', () => {
+  it('a Drowned takes the Drowned bump, a hero or boss the smaller one', async () => {
+    const { bumpCost } = await import('./words');
+    const { BUMP_DROWNED, BUMP_HERO } = await import('../rules/tuning');
+    const content = loadContent();
+    const boss = Object.keys(content.units).find((id) => content.units[id]?.boss)!;
+    const foe = Object.keys(content.units).find(
+      (id) => !content.units[id]?.boss && !['wren', 'osric', 'hesper'].includes(id),
+    )!;
+    const b = {
+      units: [
+        { id: 'w', def: 'wren', side: 'wright' },
+        { id: 'f', def: foe, side: 'drowned' },
+        { id: 'b', def: boss, side: 'drowned' },
+      ],
+    } as unknown as Parameters<typeof bumpCost>[0];
+    expect(bumpCost(b, 'f')).toBe(BUMP_DROWNED);
+    expect(bumpCost(b, 'w')).toBe(BUMP_HERO);
+    expect(bumpCost(b, 'b')).toBe(BUMP_HERO);
+  });
+});

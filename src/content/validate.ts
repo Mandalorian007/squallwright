@@ -2,7 +2,17 @@
 // reference, and either returns a typed `ContentPack` or throws one `ContentError` that lists every
 // problem with the path to the bad field. Unknown keys are errors too, so a typo fails loudly.
 
-import type { AttackDef } from '../rules/types';
+import {
+  type AttackDef,
+  BOLT_SHOCK,
+  BUMP_DROWNED,
+  BUMP_HERO,
+  GROUNDED_REACH,
+  HEADWIND_IMPACT,
+  SHATTER_BONUS,
+  SPAWN_BLOCK_DAMAGE,
+  SQUALL_DAMAGE,
+} from '../rules/types';
 import { fillRuleNumbers, holes, ruleRefs, ruleVars } from './template';
 import type { MapEntry } from './types';
 import {
@@ -499,8 +509,27 @@ const CHECKED_SECTIONS = new Set([
  * game see the real words. `{bolt.damage}` anywhere in text, abilities or upgrades; `{damage}` in an
  * ability's or unit's own prose. A dotted hole that names no number fails here.
  */
+/**
+ * D-082: the rules' own tunables (src/rules/tuning.ts) as `{rules.<name>}`, and the upgraded
+ * numbers the upgrade cards state (`{bolt.longReach}`, `{gust.headwind}`).
+ */
+export function tuningRefs(raw: Pick<RawContent, 'abilities'>): Record<string, number> {
+  const ab = (raw.abilities ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+  return {
+    'rules.shatter': SHATTER_BONUS,
+    'rules.spawnBlock': SPAWN_BLOCK_DAMAGE,
+    'rules.squall': SQUALL_DAMAGE,
+    'rules.boltShock': BOLT_SHOCK,
+    'rules.bumpDrowned': BUMP_DROWNED,
+    'rules.bumpHero': BUMP_HERO,
+    'bolt.longReach': num(ab.bolt?.maxRange) + GROUNDED_REACH,
+    'gust.headwind': num(ab.gust?.damage) + HEADWIND_IMPACT,
+  };
+}
+
 function withRuleNumbers(c: Check, raw: RawContent): RawContent {
-  const refs = ruleRefs(raw.abilities, raw.units);
+  const refs = { ...ruleRefs(raw.abilities, raw.units), ...tuningRefs(raw) };
   const bad = (path: string) => (name: string) => c.fail(path, `{${name}} names no rule number`);
   const own = (table: unknown, path: string): unknown => {
     if (!table || typeof table !== 'object' || Array.isArray(table)) return table;

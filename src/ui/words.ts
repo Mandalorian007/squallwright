@@ -18,6 +18,7 @@ import { SQUALL_DAMAGE } from '../rules/almanac';
 import { attackUnit } from '../rules/drowned';
 import { opposite } from '../rules/geom';
 import { BattleOver, cloneBattle } from '../rules/state';
+import { BUMP_DROWNED, BUMP_HERO } from '../rules/tuning';
 import type {
   AbilityId,
   AlmanacCard,
@@ -330,14 +331,21 @@ export function weatherMoves(events: readonly GameEvent[] | null | undefined): W
   return [...out.values()];
 }
 
+/** What a bump costs this unit (R-6.2, D-082): a Drowned takes more than a hero or a boss. */
+export function bumpCost(b: BattleState, id: string): number {
+  const u = b.units.find((x) => x.id === id);
+  return u && u.side === 'drowned' && !isBossDef(u.def) ? BUMP_DROWNED : BUMP_HERO;
+}
+
 /** "Osric slides 3 on ice", "the beetle falls", "Wren bumps, takes 1": one unit's weather move. */
 function moveWords(b: BattleState, m: WeatherMove): string {
   const name = cap(whoById(b, m.unit));
   if (m.fell) return t('words.move.falls', { name });
+  const n = bumpCost(b, m.unit);
   if (m.steps === 0)
-    return m.bumped ? t('words.move.bumps', { name }) : t('words.move.stays', { name });
+    return m.bumped ? t('words.move.bumps', { name, n }) : t('words.move.stays', { name });
   const slide = t(m.slid ? 'words.move.slidesIce' : 'words.move.slides', { name, steps: m.steps });
-  return m.bumped ? t('words.move.slideBumps', { slide }) : slide;
+  return m.bumped ? t('words.move.slideBumps', { slide, n }) : slide;
 }
 
 /**

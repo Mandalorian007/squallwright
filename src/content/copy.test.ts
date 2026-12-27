@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BUMP_DROWNED, BUMP_HERO, GROUNDED_REACH, HEADWIND_IMPACT } from '../rules/types';
 import { kitWords } from '../ui/kit-card';
 import { createCopy, t } from './copy';
 import { loadContent, rawContent, validateContent } from './index';
@@ -112,5 +113,30 @@ describe('rule numbers in copy (one number, every card)', () => {
     (raw.abilities as Record<string, Record<string, unknown>>).bolt!.text =
       'Zap for {bolt.dmg}, a full stop.';
     expect(() => validateContent(raw)).toThrow(/bolt\.dmg/);
+  });
+});
+
+describe('rule tunables in copy (D-082)', () => {
+  it('the upgrade cards state the upgraded numbers from the rules and the data', () => {
+    const pack = loadContent();
+    const reach = String(pack.abilities.bolt.maxRange + GROUNDED_REACH);
+    const slam = String(pack.abilities.gust.damage + HEADWIND_IMPACT);
+    for (const s of [pack.upgrades.grounded!.text, pack.upgrades.grounded!.effect])
+      expect(s).toContain(`${reach} tiles`);
+    for (const s of [pack.upgrades.headwind!.text, pack.upgrades.headwind!.effect])
+      expect(s).toMatch(new RegExp(`\\b${slam} instead`));
+    // A data change moves them too.
+    const raw = cloneRaw();
+    (raw.abilities as Record<string, Record<string, unknown>>).bolt!.maxRange = 5;
+    expect(validateContent(raw).upgrades.grounded!.text).toContain(`${5 + GROUNDED_REACH} tiles`);
+  });
+
+  it('rock and crag say what a bump costs each side', () => {
+    for (const k of ['words.tile.rock.text', 'words.tile.mountain.text']) {
+      const s = t(k);
+      expect(s, k).toContain(String(BUMP_DROWNED));
+      expect(s, k).toContain(String(BUMP_HERO));
+      expect(s, k).not.toMatch(/[{}]/);
+    }
   });
 });

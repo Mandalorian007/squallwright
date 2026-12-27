@@ -3,10 +3,10 @@
 import { armDive, diveCap, riseCheck, startDive } from './dive';
 import { DIRS, DX, DY } from './geom';
 import { type Ctx, defOf, footprint, hasUpgrade, inBounds, lose, unitAt } from './state';
+import { SHATTER_BONUS } from './tuning';
 import type { DamageSource, Unit } from './types';
 
-/** A frozen Drowned shatters on any hit (R-5): it takes this much more. */
-export const SHATTER_BONUS = 2;
+export { SHATTER_BONUS };
 
 type Mod = 'frozen' | 'armor' | 'grounded' | 'shatter' | 'submerged';
 

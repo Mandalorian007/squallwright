@@ -10,15 +10,15 @@
     "id": "grounded",
     "wright": "wren",
     "name": "Long reach",
-    "text": "Bolt reaches 6 tiles instead of {bolt.maxRange}.",
-    "effect": "Wren's Bolt reaches 6 tiles instead of {bolt.maxRange}."
+    "text": "Bolt reaches {bolt.longReach} tiles instead of {bolt.maxRange}.",
+    "effect": "Wren's Bolt reaches {bolt.longReach} tiles instead of {bolt.maxRange}."
   },
   "headwind": {
     "id": "headwind",
     "wright": "osric",
     "name": "Headwind",
-    "text": "Gust's slam hits 4 instead of {gust.damage}.",
-    "effect": "Osric's Gust slams for 4 instead of {gust.damage}."
+    "text": "Gust's slam hits {gust.headwind} instead of {gust.damage}.",
+    "effect": "Osric's Gust slams for {gust.headwind} instead of {gust.damage}."
   },
   "crosswind": {
     "id": "crosswind",
