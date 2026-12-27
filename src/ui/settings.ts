@@ -4,7 +4,7 @@
  * button, slate glass), so they look the same over the title and over the pause sheet.
  *
  * Settings: sound (title only: the pause sheet under it already has the switch and sliders),
- * reduce motion (Auto follows the device), text size, haptics (only where the device can
+ * reduce motion (Auto follows the device), text size (a11y23: three steps), colour-blind, haptics (only where the device can
  * vibrate), About, and Reset progress (title only: a battle's open stores would write their
  * data back). Every change is saved at once and applied live (game/settings.ts).
  *
@@ -101,6 +101,9 @@ export const SETTINGS_WORDS = {
   auto: t('settings.auto'),
   normal: t('settings.normal'),
   large: t('settings.large'),
+  larger: t('settings.larger'),
+  colourBlind: t('settings.colourBlind'),
+  colourBlindNote: t('settings.colourBlindNote'),
   language: t('settings.language'),
   languageNote: t('settings.languageNote'),
   languageNoteRun: t('settings.languageNoteRun'),
@@ -360,10 +363,24 @@ export function openSettings(opts: SettingsOptions): () => void {
       [
         ['normal', W.normal],
         ['large', W.large],
+        ['larger', W.larger],
       ] as const,
       s.text,
       (text) => set({ text }),
     ),
+    // a11y23: the colour-blind palette, applied live (game/a11y/cb.ts).
+    segmented(
+      doc,
+      W.colourBlind,
+      'set-cb',
+      [
+        ['off', W.off],
+        ['on', W.on],
+      ] as const,
+      s.colourBlind ? 'on' : 'off',
+      (v) => set({ colourBlind: v === 'on' }),
+    ),
+    el(doc, 'p', { class: 'sw-set__note' }, W.colourBlindNote),
   );
   // difficulty20: the level, with its one line and when a change takes effect.
   const D = difficultyWords();

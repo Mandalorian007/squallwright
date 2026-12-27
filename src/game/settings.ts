@@ -16,16 +16,18 @@ import {
 } from '@thunderclap-engine/engine/save';
 import { activeLocale, htmlLang, isPlayerLocale, type PlayerLocale } from '../content/locale';
 import { DEFAULT_DIFFICULTY, type DifficultyId, isDifficulty } from '../rules/difficulty';
+import { setColourBlind } from './a11y/cb';
 import { installCssPrefs, setCssMotion, setTextScale } from './a11y/css-prefs';
 import { type MotionChoice, setMotionChoice } from './a11y/motion';
 import { SAVE_GAME } from './save-migration';
 
-export type TextSize = 'normal' | 'large';
+/** a11y23: a third step, `larger` (130 %), for the panel's low-vision player. */
+export type TextSize = 'normal' | 'large' | 'larger';
 
 export interface Settings {
   /** `auto` follows the OS (prefers-reduced-motion); `reduce` and `full` override it. */
   motion: MotionChoice;
-  /** `large` scales the HUD, panel and story text (`TEXT_SCALE.large`). */
+  /** `large` and `larger` scale the HUD, panel and story text (`TEXT_SCALE`). */
   text: TextSize;
   /** A short buzz on a refused tap, where the phone has one. */
   haptics: boolean;
@@ -45,13 +47,18 @@ export interface Settings {
    * (content/locale.ts reads this field straight from the slot, before any module reads copy).
    */
   lang?: PlayerLocale;
+  /**
+   * a11y23: the colour-blind palette (threats in magenta, game/a11y/cb.ts). Absent in older
+   * slots: off.
+   */
+  colourBlind?: boolean;
 }
 
 /** The slot: `thunderclap:squallwright:settings`. */
 export const SETTINGS_SAVE = { game: SAVE_GAME, slot: 'settings', version: 1 } as const;
 
 /** Text scale factor per size (engine `--tc-text-scale`; display type grows less, see engine). */
-export const TEXT_SCALE: Record<TextSize, number> = { normal: 1, large: 1.2 };
+export const TEXT_SCALE: Record<TextSize, number> = { normal: 1, large: 1.2, larger: 1.3 };
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   motion: 'auto',
@@ -62,7 +69,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
 });
 
 const MOTIONS: readonly MotionChoice[] = ['auto', 'reduce', 'full'];
-const SIZES: readonly TextSize[] = ['normal', 'large'];
+const SIZES: readonly TextSize[] = ['normal', 'large', 'larger'];
 
 export function isSettings(v: unknown): v is Settings {
   if (typeof v !== 'object' || v === null) return false;
@@ -74,7 +81,8 @@ export function isSettings(v: unknown): v is Settings {
     // difficulty20 added this field without a version bump: absent is fine (readSettings fills it).
     (s.difficulty === undefined || isDifficulty(s.difficulty)) &&
     (s.seenPicker === undefined || typeof s.seenPicker === 'boolean') &&
-    (s.lang === undefined || isPlayerLocale(s.lang))
+    (s.lang === undefined || isPlayerLocale(s.lang)) &&
+    (s.colourBlind === undefined || typeof s.colourBlind === 'boolean')
   );
 }
 
@@ -115,11 +123,13 @@ export function readSettings(store: SettingsSave = settingsStore()): Settings {
 }
 
 /**
- * Put settings into effect: motion for code and CSS, the text scale on the document root, and the
+ * Put settings into effect: motion for code and CSS, the colour-blind palette, the text scale on
+ * the document root, and the
  * page's language as `<html lang>` (the language itself is fixed per page load: locale.ts).
  */
 export function applySettings(s: Settings, doc: Document | null = globalDoc()): void {
   setMotionChoice(s.motion);
+  setColourBlind(s.colourBlind === true, doc);
   if (!doc) return;
   setCssMotion(doc, s.motion);
   setTextScale(doc, TEXT_SCALE[s.text]);

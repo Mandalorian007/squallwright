@@ -40,6 +40,15 @@ const CSS = `
   letter-spacing: 0.02em; color: var(--sc-gold); }
 .sw-howto__text { margin: 0; font-size: 15px; line-height: 1.3; color: var(--sc-soft); }
 .sw-howto__row { display: flex; gap: 8px; padding-bottom: 4px; }
+/* a11y23: when the list runs past its box (large text, a short screen) its foot fades and a
+   chevron sits over Got it, so the last rows read as more to scroll to, not as missing. */
+.sw-howto[data-more] .sw-howto__list { -webkit-mask-image: linear-gradient(#000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 32px), transparent); }
+.sw-howto__more { position: relative; height: 0; margin-top: -12px; pointer-events: none; }
+.sw-howto__more::before { content: '\\25BE'; display: none; position: absolute; left: 50%; bottom: -2px;
+  transform: translateX(-50%); font-size: 22px; line-height: 1; color: var(--sc-gold);
+  text-shadow: 0 2px 0 var(--sc-line); }
+.sw-howto[data-more] .sw-howto__more::before { display: block; }
 .sw-howto__btn { flex: 1 1 0; min-height: 56px; min-width: 44px; padding: 4px 12px; border-radius: 12px;
   font-family: var(--sc-font); font-weight: 800; font-size: 24px; letter-spacing: 0.02em; cursor: pointer;
   touch-action: manipulation; color: var(--sc-text);
@@ -56,6 +65,7 @@ const CSS = `
   .sw-howto__title { font-size: 17px; }
   .sw-howto__text { font-size: 14px; }
   .sw-howto__btn { min-height: 48px; font-size: 20px; }
+  .sw-howto__more { margin-top: -8px; }
 }
 `;
 
@@ -303,7 +313,18 @@ export function buildHowTo(doc: Document, words: HowToText, onDone: () => void):
   next.addEventListener('click', () => onDone());
   const row = mk('div', 'sw-howto__row');
   row.append(next);
-  root.append(top, list, row);
+  const more = mk('div', 'sw-howto__more');
+  more.setAttribute('aria-hidden', 'true');
+  root.append(top, list, more, row);
+  // a11y23: the scroll cue, on while rows lie below the list's fold.
+  const cue = () => {
+    const below = list.scrollHeight - list.clientHeight - list.scrollTop > 2;
+    if (below) root.dataset.more = '';
+    else delete root.dataset.more;
+  };
+  list.addEventListener('scroll', cue, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(cue).observe(list);
+  doc.defaultView?.requestAnimationFrame?.(cue);
 
   const show = (i: number) => {
     const li = items[Math.max(0, Math.min(items.length - 1, i))];

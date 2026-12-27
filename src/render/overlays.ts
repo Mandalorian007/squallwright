@@ -8,6 +8,7 @@
  */
 import type { Mesh } from '@thunderclap-engine/engine/render';
 import { type HeroEntry, heroMap } from '../content/registry';
+import { onColourBlind, THREAT_STD, type ThreatHues, threatHues } from '../game/a11y/cb';
 import { DX, DY } from '../rules/geom';
 import type { AlmanacCard, Coord, GameEvent, Intent, Preview } from '../rules/types';
 import { downWord, heroDowns } from '../ui/outcome';
@@ -116,7 +117,7 @@ const HOUSE_GLOW = (GLOW.signal * 0.8) / SELF_K;
  * (hit tiles, the attacker's line, house targets) is one crimson family, well off the heroes'
  * gold, teal and blue in hue, and darker than gold in grey. The DOM threat badges match.
  */
-export const THREAT_HEX = '#e8323c';
+export const THREAT_HEX = THREAT_STD.mark;
 const C = {
   signal: lin(THREAT_HEX),
   signalFill: lin(THREAT_HEX, 0.46),
@@ -258,6 +259,29 @@ const C = {
   galeSign: matte(HEX.gale, 0.55, 0.5),
   frostSign: matte(HEX.rime, 0.45, 0.55),
 };
+/**
+ * a11y23: the threat family's colours, from one set of hues. Written into C's own arrays, so a
+ * flip of the colour-blind setting repaints every threat mark on the next frame with no rebuild.
+ */
+function paintThreat(h: ThreatHues): void {
+  const put = (dst: number[], src: readonly number[]) => {
+    for (let i = 0; i < 4; i++) dst[i] = src[i]!;
+  };
+  put(C.signal, lin(h.mark));
+  put(C.signalFill, lin(h.mark, 0.46));
+  put(C.averted, lin(h.mark, 0.28));
+  put(C.houseSignal, lin(h.mark, 1, SELF_K));
+  put(C.sigFlat, lin(h.mark, 1, SELF_K));
+  put(C.houseAverted, lin(h.mark, 0.28, SELF_K));
+  put(C.link, lin(h.mark, 0.7, 0.75));
+  put(C.threatLine, matte(h.mark, 1, 1.05));
+  put(C.threatCore, matte(h.core, 1, 1));
+}
+paintThreat(threatHues());
+onColourBlind(() => paintThreat(threatHues()));
+/** a11y23: the threat mark's linear colour in force (tests read the palette swap through it). */
+export const threatSignal = (): Readonly<Rgba> => C.signal;
+
 /** board8: the band's marks on a tile a unit stands on: kept, but well under the unit. */
 const BAND_OCCUPIED = 0.3;
 /** marks15: the spawn ripple's ring colour (tests tell its rings from a selection's). */
