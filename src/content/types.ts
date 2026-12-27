@@ -242,6 +242,50 @@ export const LEVELS_TEXT_KEYS = [
   'stars',
 ] as const satisfies readonly (keyof LevelsText)[];
 
+/**
+ * records21: the title's Records page (lifetime counts and the achievement list). Labels have no
+ * full stop; `note` and each `achievements` how-to line are sentences.
+ */
+export interface LifetimeText {
+  /** The page's heading and the title's button: "Records". */
+  title: string;
+  /** One line under the heading. */
+  note: string;
+  statsHeading: string;
+  achievementsHeading: string;
+  /** An achievement's state, earned or not. */
+  earned: string;
+  notYet: string;
+  /** Close the page. */
+  done: string;
+  /** Each count's label. */
+  stats: Record<(typeof LIFETIME_STAT_KEYS)[number], string>;
+  /** One how-to line per hub achievement id (stormwatch/rewards.ts `ACHIEVEMENTS`). */
+  achievements: Record<string, string>;
+}
+
+export const LIFETIME_TEXT_KEYS = [
+  'title',
+  'note',
+  'statsHeading',
+  'achievementsHeading',
+  'earned',
+  'notYet',
+  'done',
+  'stats',
+  'achievements',
+] as const satisfies readonly (keyof LifetimeText)[];
+
+export const LIFETIME_STAT_KEYS = [
+  'runsStarted',
+  'runsWon',
+  'battlesWon',
+  'bossesBeaten',
+  'drownedBeaten',
+  'bestStreak',
+  'stars',
+] as const;
+
 export interface ContentText {
   units: Record<UnitDefId, UnitText>;
   weather: Record<WeatherKind, WeatherText>;
@@ -287,6 +331,8 @@ export interface ContentText {
   ui?: UiText;
   /** levels21: the Battles list and the replay's result buttons. */
   levels?: LevelsText;
+  /** records21: the title's Records page. */
+  lifetime?: LifetimeText;
 }
 
 /** Everything `loadContent()` returns. Assignable to `Content`. */

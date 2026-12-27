@@ -56,6 +56,16 @@ import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
 import { noteBattleWon, watchInstall } from './game/install';
 import { keepSaved } from './game/mobile';
 import { registerOffline } from './game/offline/register';
+import {
+  battleEnds,
+  bestDailyStreak,
+  createRecordsSave,
+  loadRecords,
+  noteEnd,
+  type RecordsSave,
+  recordsView,
+  runStart,
+} from './game/records';
 import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { migrateSaveKeys } from './game/save-migration';
 import { migrateCasualSave } from './game/save-migration-casual';
@@ -89,6 +99,7 @@ import {
 } from './stormwatch';
 import { installDiscordUi } from './stormwatch/ui';
 import { decorateReplayResult, LEVELS_FALLBACK, openBattleList } from './ui/battle-list';
+import { LIFETIME_FALLBACK, openRecordsPage } from './ui/records-page';
 import { openDifficultyPicker } from './ui/settings';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
@@ -189,6 +200,19 @@ async function main(root: HTMLElement): Promise<void> {
     }
     return battlesSlot;
   };
+  // records21: the lifetime record (game/records.ts); the same dev runs never write it.
+  let recordsSlot: RecordsSave | null | undefined;
+  const recordsSave = (): RecordsSave | null => {
+    if (routes.situation || bot) return null;
+    if (recordsSlot === undefined) {
+      try {
+        recordsSlot = createRecordsSave();
+      } catch {
+        recordsSlot = null;
+      }
+    }
+    return recordsSlot;
+  };
   const levelsWords = () => loadContent().text.levels ?? LEVELS_FALLBACK;
   /** A won battle (a run's or a replay; never the daily or the sandbox) keeps its best stars. */
   const keepBest = (s: GameState, daily: boolean): WinNote | null => {
@@ -246,6 +270,8 @@ async function main(root: HTMLElement): Promise<void> {
         // pwa20: the first won battle makes the title's "Add to home screen" chip due.
         if (!devRun && s.battle?.phase === 'won') noteBattleWon();
         const best = keepBest(s, !!info.daily);
+        // records21: lifetime counts and the local achievements.
+        for (const e of battleEnds(s, info, loadContent(), SANDBOX_MAP)) noteEnd(recordsSave(), e);
         // levels21: a replay's result reads Replay / Back, with the best stars under its own.
         if (extra.replay && s.battle) {
           const mapId = s.battle.mapId;
@@ -341,11 +367,13 @@ async function main(root: HTMLElement): Promise<void> {
       // D-030a: the first battle is the one built to teach (Millrace, one house in reach).
       const first = tutorialRunBattle(rules, seed, level);
       if (first.run) report?.runBegun(first.run, previous);
+      if (first.run) noteEnd(recordsSave(), runStart(first.run));
       if (save) writeSave(save, first);
       return battle({ start: first });
     }
     const state = newRunState(rules, seed, level);
     if (state.run) report?.runBegun(state.run, previous);
+    if (state.run) noteEnd(recordsSave(), runStart(state.run));
     if (save) writeSave(save, state);
     return toRun(state);
   };
@@ -392,6 +420,13 @@ async function main(root: HTMLElement): Promise<void> {
     const words = levelsWords();
     const list = battleList(loadContent(), loadBattles(battlesSave()));
     const total = listTotal(list);
+    const view = recordsView(
+      loadRecords(recordsSave()),
+      loadBattles(battlesSave()),
+      bestDailyStreak(),
+      loadContent().regions,
+    );
+    const lifetime = loadContent().text.lifetime ?? LIFETIME_FALLBACK;
     return show(
       createTitleScene(ctx, {
         version: __APP_VERSION__,
@@ -416,6 +451,14 @@ async function main(root: HTMLElement): Promise<void> {
                     words,
                     onPick: (id) => void replayBattle(id),
                   }),
+              },
+            }
+          : {}),
+        ...(view.due
+          ? {
+              records: {
+                label: lifetime.title,
+                onOpen: () => openRecordsPage(ctx.ui.stack, document, { ...view, words: lifetime }),
               },
             }
           : {}),

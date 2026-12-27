@@ -95,7 +95,8 @@ button.sw-levels__row:focus-visible { outline: 3px solid var(--sc-text); outline
 .sw-replay-best__new { color: var(--sc-ink); background: var(--sc-gold-bg); padding: 2px 8px; border-radius: 8px; }
 `;
 
-function ensureStyle(doc: Document): void {
+/** The list's sheet (records21's Records page shares its card, heading and buttons). */
+export function ensureLevelsStyle(doc: Document): void {
   if (doc.getElementById('sw-levels-style')) return;
   const st = doc.createElement('style');
   st.id = 'sw-levels-style';
@@ -138,7 +139,7 @@ export interface BattleListOptions {
 
 /** The list's panel content (the caller puts it on the panel stack). */
 export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLElement {
-  ensureStyle(doc);
+  ensureLevelsStyle(doc);
   const w = opts.words ?? LEVELS_FALLBACK;
   const root = mk(doc, 'div', 'sw-levels');
   root.dataset.testid = 'battle-list';
@@ -249,7 +250,7 @@ export function decorateReplayResult(
 ): boolean {
   const panel = doc.querySelector<HTMLElement>('.sw-result');
   if (!panel) return false;
-  ensureStyle(doc);
+  ensureLevelsStyle(doc);
   panel.dataset.replay = '';
   const go = panel.querySelector<HTMLElement>('[data-testid="result-continue"]');
   const back = panel.querySelector<HTMLElement>('[data-testid="result-quit"]');

@@ -9,6 +9,8 @@ import {
   DAILY_LABEL_IDS,
   DIFFICULTY_LEVELS,
   LEVELS_TEXT_KEYS,
+  LIFETIME_STAT_KEYS,
+  LIFETIME_TEXT_KEYS,
   type RawContent,
   STORY_REGION_IDS,
   TUTORIAL_IDS,
@@ -418,10 +420,11 @@ export function validateContent(raw: RawContent): ContentPack {
         'daily',
         'difficulty',
       ],
-      ['ui', 'levels'],
+      ['ui', 'levels', 'lifetime'],
     );
     checkDifficultyText(c, text.difficulty);
     if ('ui' in text) checkUiText(c, text.ui);
+    if ('lifetime' in text) checkLifetimeText(c, text.lifetime);
     if ('levels' in text) checkLevelsText(c, text.levels);
     const ut = c.obj(text.units, 'text.units') ?? {};
     for (const id of Object.keys(units)) if (!(id in ut)) c.fail(`text.units.${id}`, 'is missing');
@@ -985,6 +988,23 @@ function checkLevelsText(c: Check, v: unknown): void {
   for (const k of LEVELS_TEXT_KEYS) {
     if (k === 'note' || k === 'empty') c.copy(t[k], `text.levels.${k}`, 90);
     else c.label(t[k], `text.levels.${k}`);
+  }
+}
+
+/** records21: the Records page words; `note` and each how-to line are sentences. */
+function checkLifetimeText(c: Check, v: unknown): void {
+  const t = c.exact(v, 'text.lifetime', LIFETIME_TEXT_KEYS);
+  if (!t) return;
+  for (const k of LIFETIME_TEXT_KEYS) {
+    if (k === 'stats') {
+      const st = c.exact(t[k], 'text.lifetime.stats', LIFETIME_STAT_KEYS);
+      if (st) for (const s of LIFETIME_STAT_KEYS) c.label(st[s], `text.lifetime.stats.${s}`);
+    } else if (k === 'achievements') {
+      const a = c.obj(t[k], 'text.lifetime.achievements') ?? {};
+      for (const [id, line] of Object.entries(a))
+        c.copy(line, `text.lifetime.achievements.${id}`, 60);
+    } else if (k === 'note') c.copy(t[k], 'text.lifetime.note', 90);
+    else c.label(t[k], `text.lifetime.${k}`);
   }
 }
 

@@ -356,5 +356,32 @@
     "back": "Back",
     "done": "Done",
     "stars": "Stars"
+  },
+  "lifetime": {
+    "title": "Records",
+    "note": "Kept on this device. No sign-in needed.",
+    "statsHeading": "Your storm so far",
+    "achievementsHeading": "Achievements",
+    "earned": "Earned",
+    "notYet": "Not yet",
+    "done": "Done",
+    "stats": {
+      "runsStarted": "Runs started",
+      "runsWon": "Runs won",
+      "battlesWon": "Battles won",
+      "bossesBeaten": "Bosses beaten",
+      "drownedBeaten": "Drowned beaten",
+      "bestStreak": "Best daily streak",
+      "stars": "Total stars"
+    },
+    "achievements": {
+      "first_win": "Win a battle in a run or a Daily Squall.",
+      "reedwater": "Beat the Dredger at the mill dam.",
+      "gale_cliffs": "Beat the Anchor in the blowhole.",
+      "rime_fens": "Beat the Choir in the still pool.",
+      "every_lamp": "Beat a boss with no house hit.",
+      "daily": "Win a Daily Squall.",
+      "engine": "Win a run by breaking the Engine."
+    }
   }
 }
