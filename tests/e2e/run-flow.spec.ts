@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, screen, shot } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, frames, screen, shot } from './helpers';
 
 const VIEWPORTS = [
   { name: '844x390', width: 844, height: 390, phone: true },
@@ -72,13 +72,15 @@ test.describe('run flow', () => {
   test('a whole run, played by taps', async ({ page }) => {
     await open(page);
     expect(await runScreen(page)).toBe('chooseRegion');
-    await expect(tid(page, 'run-strip')).toContainText('0 of 4 regions held');
+    await expect(tid(page, 'run-strip')).toContainText(
+      copy('flow.regionsHeld', { done: 0, total: 4 }),
+    );
 
     // The first open region is chosen already; tapping another shows its deck.
     await tid(page, 'run-region-gale-cliffs').click();
-    await expect(tid(page, 'run-region-detail')).toContainText('Gale Cliffs');
+    await expect(tid(page, 'run-region-detail')).toContainText('Gale Cliffs'); // literal: region name from regions data, not text.json;
     await tid(page, 'run-region-reedwater').click();
-    await expect(tid(page, 'run-region-detail')).toContainText('Reedwater');
+    await expect(tid(page, 'run-region-detail')).toContainText('Reedwater'); // literal: region name from regions data, not text.json;
     await tid(page, 'run-set-out').click();
     expect(await stage(page)).toBe('battle');
     await expect(tid(page, 'dev-battle')).toBeVisible();
@@ -87,24 +89,26 @@ test.describe('run flow', () => {
     // own health is a separate, named line (hearts18).
     await tid(page, 'dev-win-hit').click();
     await expect(tid(page, 'run-reward')).toBeVisible();
-    await expect(tid(page, 'run-strip')).toContainText('battle 1 of 4');
-    await expect(tid(page, 'run-mended')).toContainText('Town +2 · full');
-    await expect(tid(page, 'run-heroes')).toHaveText(/All heroes unhurt/);
+    await expect(tid(page, 'run-strip')).toContainText(
+      copy('runView.battleLabel', { n: 1, of: 4 }),
+    );
+    await expect(tid(page, 'run-mended')).toContainText(`${copy('words.town')} +2 · full`); // literal: ' · full' built in run/flow.ts;
+    await expect(tid(page, 'run-heroes')).toContainText(copy('words.heroes.allUnhurt'));
     // refine1 (critic #10): the gold button names the next screen.
-    await expect(tid(page, 'run-continue')).toHaveText('Continue: battle 2');
+    await expect(tid(page, 'run-continue')).toHaveText(copy('runView.go.battle', { n: 2 }));
     await tid(page, 'run-continue').click();
     // flow15: the Reedwater teaches over three battles before its boss.
     for (let i = 2; i <= 3; i++) {
       await tid(page, 'dev-win').click();
       await expect(tid(page, 'run-continue')).toHaveText(
-        i === 3 ? 'Continue: the boss' : `Continue: battle ${i + 1}`,
+        i === 3 ? copy('runView.go.boss') : copy('runView.go.battle', { n: i + 1 }),
       );
       await tid(page, 'run-continue').click();
     }
 
     // The boss: a page, then the core.
     await tid(page, 'dev-win').click();
-    await expect(tid(page, 'run-reward')).toContainText('Boss beaten');
+    await expect(tid(page, 'run-reward')).toContainText(copy('runView.why.boss'));
     // critic3 #10: no lore detour mid-run; Continue is the only way on.
     await expect(tid(page, 'run-read-page')).toHaveCount(0);
     await tid(page, 'run-continue').click();
@@ -119,12 +123,16 @@ test.describe('run flow', () => {
       'run-pick-'.length,
     );
     await cards.first().click();
-    await expect(tid(page, 'run-take')).toHaveText(/^Take /i);
+    await expect(tid(page, 'run-take')).toHaveText(
+      copyPattern('flow.upgrade.take', {}, { anchor: true }),
+    );
     await tid(page, 'run-take').click();
 
     // Back on the map: the Reedwater is held, two regions are left before the Bay.
     expect(await stage(page)).toBe('chooseRegion');
-    await expect(tid(page, 'run-strip')).toContainText('1 of 4 regions held');
+    await expect(tid(page, 'run-strip')).toContainText(
+      copy('flow.regionsHeld', { done: 1, total: 4 }),
+    );
     await expect(tid(page, 'run-region-reedwater')).toBeDisabled();
 
     // Each region is one battle and its boss (D-032; flow15: the Reedwater's three make 9 fights).
@@ -136,23 +144,31 @@ test.describe('run flow', () => {
         if (i === 1) {
           // The boss's own pick is "+1 upgrade to pick" on its reward, never "saved" (polish 5).
           if (region === 'gale-cliffs') await expect(tid(page, 'run-saved-picks')).toHaveCount(0);
-          else await expect(tid(page, 'run-saved-picks')).toHaveText('1 upgrade saved');
+          else
+            await expect(tid(page, 'run-saved-picks')).toHaveText(
+              copy('flow.strip.saved', { n: 1 }),
+            );
           await tid(page, 'run-continue').click();
           // The upgrade already owned is never offered again.
           await expect(tid(page, `run-pick-${taken}`)).toHaveCount(0);
           if (region === 'gale-cliffs') {
             await tid(page, 'run-skip').click();
             // critic5 #5: the saved pick shows on the map.
-            await expect(tid(page, 'run-saved-picks')).toHaveText('1 upgrade saved');
+            await expect(tid(page, 'run-saved-picks')).toHaveText(
+              copy('flow.strip.saved', { n: 1 }),
+            );
           } else {
             // critic3 #10: only the Bay is left, so no "Save it for later": the foot says pick now.
             await expect(tid(page, 'run-skip')).toHaveCount(0);
-            await expect(tid(page, 'run')).toContainText('so use your picks now');
-            await expect(tid(page, 'run')).toContainText('2 to pick');
+            await expect(tid(page, 'run')).toContainText(copy('flow.upgrade.hintBayMany'));
+            await expect(tid(page, 'run')).toContainText(
+              copyPattern('flow.upgrade.toPick', { n: 2 }),
+            );
             // Two cores (one kept from the Cliffs): both are spent here.
             for (let n = 0; n < 2; n++) {
               // critic5 #5: after the first pick the header says one more is left.
-              if (n === 1) await expect(tid(page, 'run')).toContainText('1 more to pick');
+              if (n === 1)
+                await expect(tid(page, 'run')).toContainText(copyPattern('flow.upgrade.oneMore'));
               await page
                 .locator('[data-kind="upgrade"][data-testid^="run-pick-"]:enabled')
                 .first()
@@ -167,7 +183,9 @@ test.describe('run flow', () => {
     }
 
     // The Bay comes last, alone.
-    await expect(tid(page, 'run-strip')).toContainText('3 of 4 regions held');
+    await expect(tid(page, 'run-strip')).toContainText(
+      copy('flow.regionsHeld', { done: 3, total: 4 }),
+    );
     await tid(page, 'run-region-drowned-bay').click();
     await tid(page, 'run-set-out').click();
     await tid(page, 'dev-win').click();
@@ -175,8 +193,8 @@ test.describe('run flow', () => {
     await expect(tid(page, 'run-won')).toBeVisible();
     // critic3 #10: a beat first (the heroes cheer), then the stats; no core count at the end.
     await expect(tid(page, 'run-won-heroes')).toBeVisible();
-    await expect(tid(page, 'run-strip')).not.toContainText(/\bcores?\b/);
-    await expect(tid(page, 'run-totals').locator('[data-key="battlesWon"] dd')).toHaveText('9');
+    await expect(tid(page, 'run-strip')).not.toContainText(/\bcores?\b/); // literal: a retired word must never come back
+    await expect(tid(page, 'run-totals').locator('[data-key="battlesWon"] dd')).toHaveText('9'); // literal: a number
     expect(await tapTargets(page)).toEqual([]);
 
     await tid(page, 'run-new').click();
@@ -188,7 +206,7 @@ test.describe('run flow', () => {
     await tid(page, 'run-set-out').click();
     await tid(page, 'dev-lose').click();
     expect(await stage(page)).toBe('lost');
-    await expect(tid(page, 'run-lost')).toContainText('The town took too many hits');
+    await expect(tid(page, 'run-lost')).toContainText(copy('run.lost.glassEmpty'));
     await expect(tid(page, 'run-totals')).toBeVisible();
   });
 
@@ -203,10 +221,10 @@ test.describe('run flow', () => {
     });
     await expect(tid(page, 'run-pick-mend')).toBeVisible();
     await tid(page, 'run-pick-mend').click();
-    await expect(tid(page, 'run-take')).toHaveText(/Repair/i);
+    await expect(tid(page, 'run-take')).toHaveText(copy('flow.upgrade.repair'));
     await tid(page, 'run-take').click();
     expect(await stage(page)).toBe('chooseRegion');
-    await expect(tid(page, 'run-strip')).toContainText('9/10');
+    await expect(tid(page, 'run-strip')).toContainText('9/10'); // literal: numbers
   });
 
   test('the confirm key takes the chosen option', async ({ page }) => {

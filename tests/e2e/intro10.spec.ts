@@ -9,7 +9,8 @@
  */
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, INTRO_KINDS, test } from './fixtures';
-import { boot, DEV_URL, shot } from './helpers';
+import { animationsDone, boot, DEV_URL, shot } from './helpers';
+import { tapHeroUnder } from './keys-b';
 
 interface Win {
   __sw: {
@@ -126,8 +127,9 @@ test('a new turn opens its card on the settle, before the hero bar takes a tap',
   expect(log.slice(settled, settled + 2).some((f) => f.card)).toBe(true);
 
   // A tap on a hero under the card never picks them; the card closes on its own tap.
-  await page.waitForTimeout(400);
-  await page.touchscreen.tap(195, 690);
+  // The card's tap guard (INTRO_GUARD_MS) is over once its pop-in has finished.
+  await animationsDone(page);
+  await tapHeroUnder(page, card);
   expect(
     await page.evaluate(() => (window as unknown as Win).__sw.battle?.selection().unit ?? null),
   ).toBeNull();

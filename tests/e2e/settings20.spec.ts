@@ -10,7 +10,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, copy, copyList, DEV_URL, frames, shot } from './helpers';
 
 const KEY = 'thunderclap:squallwright:settings';
 const PHONES = [
@@ -34,7 +34,7 @@ const rootMarks = (page: Page) =>
   }));
 
 /** Every visible button in the open sheet lies on screen and is at least 44 px. */
-async function sheetInBounds(page: Page, sel: string, w: number, h: number): Promise<void> {
+async function sheetInBounds(page: Page, sel: string, w: number, _h: number): Promise<void> {
   // The panel rises in on a short scale animation: measure once it has settled.
   await page.waitForFunction(() =>
     document
@@ -110,9 +110,9 @@ for (const [width, height] of PHONES) {
       await sheet.getByTestId('set-about').click();
       const about = page.getByTestId('about');
       await expect(about).toBeVisible();
-      await expect(about.getByTestId('about-version')).toHaveText(/^v\S+/);
-      await expect(about.getByTestId('about-privacy')).toHaveText('Privacy details coming soon.');
-      await expect(about).toContainText('Thunderclap engine');
+      await expect(about.getByTestId('about-version')).toHaveText(/^v\S+/); // literal: the build's version
+      await expect(about.getByTestId('about-privacy')).toHaveText(copy('settings.privacyLine'));
+      await expect(about).toContainText(copyList('settings.creditLines')[1]!);
       await expect(about.getByTestId('about-licence')).toHaveCount(3);
       await shot(page, `settings20/${width}x${height}-about`);
       await about.getByTestId('about-licence').first().locator('summary').click();
@@ -136,7 +136,7 @@ for (const [width, height] of PHONES) {
       await page.waitForFunction(
         () => (window as unknown as { __swHud?: unknown }).__swHud != null,
       );
-      await page.getByRole('button', { name: 'Pause' }).click();
+      await page.getByRole('button', { name: copy('hud.pause.label') }).click();
       await page.getByTestId('pause-settings').click();
       const sheet = page.getByTestId('settings');
       await expect(sheet).toBeVisible();

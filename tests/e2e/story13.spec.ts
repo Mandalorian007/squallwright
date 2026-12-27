@@ -5,8 +5,11 @@
  *   - In battle a bark is one slim line under the top bar that takes no taps and fades.
  * The fixture marks every scene seen; this spec turns that off (`storySeen: false`).
  */
-import { expect, type Page, test } from './fixtures';
+
+import { loadStory } from '../../src/content/story';
+import { expect, test } from './fixtures';
 import { boot, DEV_URL, pastCalm, shot } from './helpers';
+import { storyNext } from './keys-b';
 
 type Win = {
   __sw: {
@@ -21,7 +24,6 @@ type Win = {
 
 const W = 390;
 const H = 844;
-const tapCard = (page: Page) => page.mouse.click(W / 2, H * 0.3);
 
 test.use({ storySeen: false });
 
@@ -37,14 +39,13 @@ test('the prologue plays once before the first battle, and Skip is always there'
   await expect(story).toBeVisible();
   await expect(page.locator('#app[data-scene="story"]')).toBeAttached();
   await expect(page.getByTestId('story-skip')).toBeVisible();
-  await expect(story).toContainText('Prologue');
+  await expect(story).toContainText(loadStory().scenes.prologue!.kicker);
   await expect(story.locator('.sw-story__line')).toHaveCount(1);
   await shot(page, 'story13/prologue-390');
   // integrate15: flow15 made the card ignore taps for its first 350 ms (OPEN_GUARD_MS in
-  // src/ui/story-card.ts, so a battle's last tap cannot skip line one); 250 ms after it showed
-  // can fall inside that guard when the screenshot is quick. Wait past it.
-  await page.waitForTimeout(450);
-  await tapCard(page);
+  // src/ui/story-card.ts, so a battle's last tap cannot skip line one): storyNext taps until
+  // the card answers.
+  await storyNext(page);
   await expect(story.locator('.sw-story__line')).toHaveCount(2);
 
   await page.getByTestId('story-skip').click();

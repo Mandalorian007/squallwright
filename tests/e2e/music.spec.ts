@@ -137,7 +137,7 @@ test.describe('music', () => {
     await expect.poll(async () => (await stats()).stingerVoices, { timeout: 15_000 }).toBe(1);
     // The same stinger asked again while it rings does not stack.
     await page.getByTestId('stinger-battleWon').click();
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(200); // sleep-ok: negative check, a second voice would start within it
     expect.soft((await stats()).stingerVoices).toBe(1);
     await page.getByTestId('theme-stop').click();
     await expect.poll(async () => (await stats()).theme).toBeNull();

@@ -13,7 +13,17 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, cameraStill, DEV_URL, frames, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  animationsDone,
+  boot,
+  cameraStill,
+  DEV_URL,
+  frames,
+  shot,
+  tapTile as tapAt,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -50,9 +60,7 @@ async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y:
 }
 
 async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  const p = await tileAt(page, x, y);
-  await page.touchscreen.tap(p.x, p.y);
-  await frames(page);
+  await tapAt(page, [x, y]);
 }
 
 interface Plate {
@@ -127,7 +135,8 @@ for (const vp of VIEWPORTS) {
       page,
     }) => {
       await openBattle(page, 'situation=1');
-      await page.waitForTimeout(400);
+      await cameraStill(page);
+      await animationsDone(page);
       const m = await page.evaluate(() => {
         const p = (window as unknown as Win).__sw.battle!;
         const b = p.state().battle!;
@@ -197,7 +206,7 @@ test.describe('previews on the pips (844×390)', () => {
 
     // Wren: select, choose Bolt, tap the beetle once: the preview is armed, nothing dispatched.
     await tapTile(page, 2, 0);
-    await abilityButton(page, 'Bolt').tap();
+    await abilityButton(page, abilityName('bolt')).tap();
     await frames(page);
     await tapTile(page, 2, 3);
     expect((await probe(page, (p) => p.selection())).armed).not.toBeNull();
