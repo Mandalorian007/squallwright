@@ -651,7 +651,10 @@ function hitParts(b: BattleState, ev: readonly GameEvent[], self: Unit | null): 
 
 /** The Anchor's chain: what it catches first, and where that ends up. */
 function chainWords(b: BattleState, u: Unit, dir: Dir, ev: readonly GameEvent[]): string {
-  const lead = t('words.chain.lead', { dir: DIR_WORD[dir] });
+  // A boss throws a chain; a small Drowned (the Harpooner) throws a hook.
+  const lead = CONTENT.units[u.def]?.boss
+    ? t('words.chain.lead', { dir: DIR_WORD[dir] })
+    : t('words.chain.hookLead', { dir: DIR_WORD[dir] });
   if (ev.some((e) => e.type === 'houseHit')) return t('words.chain.house', { lead });
   const caught = ev.find(
     (e): e is Extract<GameEvent, { unit: string }> =>
@@ -671,9 +674,7 @@ function chainWords(b: BattleState, u: Unit, dir: Dir, ev: readonly GameEvent[])
   if (bump?.type === 'bump') {
     const into =
       bump.into.kind === 'unit'
-        ? bump.into.unit === u.id
-          ? t('words.chain.intoAnchor')
-          : t('words.chain.intoUnit', { name: whoById(b, bump.into.unit) })
+        ? t('words.chain.intoUnit', { name: whoById(b, bump.into.unit) })
         : t('words.chain.intoTile', {
             tile: tileWords({ kind: bump.into.tile, wet: 0, hits: 0 } as Tile).name.toLowerCase(),
           });

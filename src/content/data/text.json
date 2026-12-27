@@ -48,6 +48,12 @@
       "lore": "Sings water up out of dry ground.",
       "tip": "Its floods hit houses, but the new water helps Wren's Bolt."
     },
+    "harpooner": {
+      "fullName": "Harpooner",
+      "title": "Drowned",
+      "lore": "A drowned whaler. It still throws its line at anything warm.",
+      "tip": "Its hook flies {harpooner.length} tiles and hauls the first thing it catches {harpooner.drag} closer. Push it and the line moves too."
+    },
     "maelstrom": {
       "fullName": "The Maelstrom",
       "title": "The Engine's eye",
@@ -582,11 +588,11 @@
     },
     "chain": {
       "lead": "Chain {dir}",
+      "hookLead": "Hook {dir}",
       "house": "{lead}: catches a house. 1 house hit.",
       "nothing": "{lead}: catches nothing.",
       "holds": "{lead}: catches {name}, who holds fast.",
       "drags": "{lead}: drags {name} {n, plural, one {# tile} other {# tiles}}",
-      "intoAnchor": "into the Anchor",
       "intoUnit": "into {name}",
       "intoTile": "into the {tile}",
       "dragsInto": "{what} {into}",
@@ -1198,6 +1204,10 @@
       "tidecaller": {
         "name": "Tidecaller",
         "line": "It floods tiles. The new water helps Wren's Bolt."
+      },
+      "harpooner": {
+        "name": "Harpooner",
+        "line": "Its hook flies {harpooner.length} tiles and drags the first thing it catches {harpooner.drag} closer."
       },
       "dredger": {
         "name": "The Dredger",

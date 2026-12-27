@@ -46,8 +46,11 @@ const MARGIN = 0.06;
 const SEA_Y = -0.7;
 const wx = (x: number) => x - SIZE / 2 + 0.5;
 
-/** Where each unit stands (tile x, z); a 2 × 2's is the corner of its footprint. */
-const SPOTS: Record<UnitKind, [number, number]> = {
+/**
+ * Where each unit stands (tile x, z); a 2 × 2's is the corner of its footprint. A kind left out
+ * (a new Drowned) stands on the spare row 6, in kind order.
+ */
+const SPOTS: Partial<Record<UnitKind, [number, number]>> = {
   wren: [1, 0],
   osric: [3, 0],
   hesper: [5, 0],
@@ -142,8 +145,9 @@ export default function unitsGallery(
   tiles.set(tiles.count, t, { tint: lin4(PALETTE.deepSea), emissive: 0.6, castShadow: false });
 
   // ── Units ───────────────────────────────────────────────────────────────────────────────────
+  let spare = 0;
   const centre = (k: UnitKind): [number, number] => {
-    const [x, z] = SPOTS[k];
+    const [x, z] = SPOTS[k] ?? [spare++ % SIZE, 6];
     return isBigKind(k) ? [wx(x) + 0.5, wx(z) + 0.5] : [wx(x), wx(z)];
   };
   for (const k of UNIT_KINDS) {

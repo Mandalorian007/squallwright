@@ -27,6 +27,11 @@ export function ruleVars(
     out.range = min === max ? `${max}` : `${min} to ${max}`;
   const attack = entry.attack as Record<string, unknown> | undefined;
   if (attack && typeof attack.damage === 'number') out.attack = attack.damage;
+  // A unit's other attack numbers (a line's `length`, a chain's `drag`, a flood's `reach`), by
+  // their own names, unless the unit already has a field of that name (`size`).
+  if (attack)
+    for (const [k, v] of Object.entries(attack))
+      if (typeof v === 'number' && k !== 'damage' && !(k in out)) out[k] = v;
   return out;
 }
 

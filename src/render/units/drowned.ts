@@ -8,6 +8,7 @@
  * - Shellback: a hull with legs.
  * - Siphon: floats; glows when fed.
  * - Tidecaller: rises from its puddle.
+ * - Harpooner: a whaler with a raised harpoon.
  * - Maelstrom (2×2): a toothed eye that fills its ring.
  */
 import { type ModelBuilder as B, ModelBuilder, type ModelDef } from './build';
@@ -471,6 +472,95 @@ export function animateTidecaller(a: AnimIn, out: AnimOut): void {
   const h = jolt(a.hit);
   nudge(p, TC.body, 0, -0.03 * h, 0, -0.3 * h, 0, 0.15 * h);
   out.glow[2] = 1 + 0.5 * w + 0.3 * r;
+}
+
+// ── Harpooner ────────────────────────────────────────────────────────────────────────────────
+
+const HP = { root: 0, body: 1, head: 2, arm: 3, coil: 4 } as const;
+
+/**
+ * A drowned whaler (enemies21): the Tidecaller's hunched carapace on two stubby legs, a rust
+ * collar, a coil of rope at its hip and a long iron harpoon levelled forward with a bone barb.
+ * The pole is its silhouette: no other Drowned carries a weapon.
+ */
+export function buildHarpooner(): ModelDef {
+  const b = new ModelBuilder();
+  const root = b.joint('root', -1, 0, 0, 0);
+  const body = b.joint('body', root, 0, 0.04, 0);
+  const head = b.joint('head', body, 0, 0.3, 0.06);
+  const arm = b.joint('arm', body, 0.16, 0.28, 0.02);
+  const coil = b.joint('coil', body, -0.2, 0.14, 0);
+
+  // A squat, hunched carapace on two stubby legs (low and wide, like every Drowned).
+  b.lathe(
+    body,
+    C.foeBody,
+    [0.24, 0.0, 0.24, 0.08, 0.2, 0.2, 0.14, 0.28, 0.06, 0.32],
+    { at: [0, 0, 0] },
+    10,
+  );
+  b.ring(body, C.rust, { at: [0, 0.25, 0] }, 0.16, 0.025, 12);
+  b.ball(body, C.foeBody, { at: [0, 0.2, -0.1], size: [0.4, 0.22, 0.26], rot: [-0.3, 0, 0] });
+  barnacles(b, body, 4, 0, 0.2, -0.1, 0.18, 0.1, 0.12, 9);
+  for (const x of [-0.1, 0.1]) {
+    b.cyl(body, C.foeBody, { at: [x, 0.0, 0.02], size: [0.07, 0.06, 0.07] }, 0.5, 0.5, 5);
+  }
+  // Head: a low bone skull-cap with two eyes.
+  b.ball(head, C.bone, { at: [0, 0.33, 0.04], size: [0.18, 0.12, 0.18] });
+  b.ball(head, C.foeBody, { at: [0, 0.31, 0.11], size: [0.13, 0.08, 0.07] });
+  for (const x of [-0.045, 0.045]) {
+    b.ball(head, C.drownedEye, { at: [x, 0.32, 0.145], size: 0.045, glow: 'eye', power: EYE }, 0);
+  }
+  // Coiled line at the hip.
+  b.ring(coil, C.rope, { at: [-0.2, 0.14, 0], rot: [0, 0, 1.4] }, 0.08, 0.022, 12);
+  b.ring(coil, C.rope, { at: [-0.21, 0.14, 0], rot: [0, 0, 1.4] }, 0.055, 0.018, 10);
+  // The harpoon, levelled forward at shoulder height: an iron shaft with a bone barb.
+  b.tube(
+    arm,
+    C.foeBody,
+    [0.16, 0.28, 0.02, 0.2, 0.33, 0.05, 0.2, 0.37, 0.08],
+    0.028,
+    { at: [0, 0, 0] },
+    5,
+  );
+  b.cyl(
+    arm,
+    C.iron,
+    { at: [0.2, 0.38, 0.1], size: [0.028, 0.56, 0.028], rot: [1.45, 0, 0] },
+    0.5,
+    0.5,
+    5,
+  );
+  b.cyl(
+    arm,
+    C.bone,
+    { at: [0.2, 0.395, 0.4], size: [0.08, 0.1, 0.08], rot: [1.45, 0, 0] },
+    0,
+    0.5,
+    5,
+  );
+  return b.build();
+}
+
+export function animateHarpooner(a: AnimIn, out: AnimOut): void {
+  const p = out.pose;
+  resetPose(p);
+  const t = a.t + a.phase;
+  const sway = Math.sin(t * 1.4);
+  nudge(p, HP.body, 0, 0.01 * Math.sin(t * 2), 0, 0.03 * sway, 0.05 * sway, 0);
+  nudge(p, HP.arm, 0, 0, 0, 0.06 * Math.sin(t * 1.7), 0, 0);
+  // Waddle.
+  const sc = Math.sin(a.stride * 2);
+  nudge(p, HP.body, 0, 0.02 * Math.abs(sc) * a.gait, 0, 0, 0, 0.08 * sc * a.gait);
+  // Throw: the harpoon draws back, then lunges forward and down.
+  const w = windup(a.act);
+  const r = release(a.act);
+  nudge(p, HP.body, 0, 0, -0.04 * w + 0.08 * r, -0.25 * w + 0.2 * r, 0, 0);
+  nudge(p, HP.arm, 0, 0.04 * w, -0.08 * w + 0.14 * r, -0.5 * w + 0.6 * r, 0, 0);
+  nudge(p, HP.coil, 0, 0, 0, 0, 0.6 * r, 0);
+  const h = jolt(a.hit);
+  nudge(p, HP.body, 0, -0.02 * h, 0, -0.3 * h, 0, 0.15 * h);
+  out.glow[2] = 1 + 0.4 * w + 0.4 * r;
 }
 
 // ── The Maelstrom (2×2) ──────────────────────────────────────────────────────────────────────

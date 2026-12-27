@@ -12,6 +12,7 @@
  * Specs import `test` and `expect` from this file.
  */
 import { test as base, type Page, type Route } from '@playwright/test';
+import TEXT from '../../src/content/data/text.json';
 import { STORMWATCH_HUB_URL } from '../../src/stormwatch/config';
 
 export * from '@playwright/test';
@@ -40,25 +41,13 @@ export const STORY_SCENES = [
   'ending',
 ];
 
-/** Every kind with an intro card, weather included (src/ui/intro-card.ts INTRO_KINDS; intro-card.test.ts keeps
- *  the two lists equal). */
-export const INTRO_KINDS = [
-  'beetle',
-  'spitter',
-  'shellback',
-  'siphon',
-  'tidecaller',
-  'dredger',
-  'anchor',
-  'singer',
-  'maelstrom',
-  'engine',
-  'weather:rain',
-  'weather:gust',
-  'weather:frost',
-  'weather:squall',
-  'weather:fog',
-  'weather:calm',
+/**
+ * Every kind with an intro card, weather included: read from text.json `intro`, as
+ * src/ui/intro-card.ts reads it (intro-card.test.ts checks every `intro.unit` key is a Drowned).
+ */
+export const INTRO_KINDS: readonly string[] = [
+  ...Object.keys(TEXT.intro.unit),
+  ...Object.keys(TEXT.intro.weather).map((w) => `weather:${w}`),
 ];
 
 /** Schemes that never leave the page. */

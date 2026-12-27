@@ -81,6 +81,7 @@ const VOICE_RATE: Record<string, number> = {
   spitter: 1.08,
   siphon: 1,
   tidecaller: 0.94,
+  harpooner: 0.98,
   shellback: 0.84,
   singer: 1.2,
 };

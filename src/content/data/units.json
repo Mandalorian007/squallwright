@@ -135,6 +135,23 @@
     "abilities": [],
     "nextPhase": null
   },
+  "harpooner": {
+    "id": "harpooner",
+    "name": "Harpooner",
+    "side": "drowned",
+    "hp": 3,
+    "move": 2,
+    "size": 1,
+    "armor": 0,
+    "braced": false,
+    "flier": false,
+    "boss": false,
+    "drinksLightning": false,
+    "freezable": true,
+    "attack": { "kind": "line", "length": 3, "damage": 1, "dig": false, "drag": 1 },
+    "abilities": [],
+    "nextPhase": null
+  },
   "maelstrom": {
     "id": "maelstrom",
     "name": "The Maelstrom",
