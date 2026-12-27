@@ -130,8 +130,19 @@ export function haptic(ms: number, store?: SettingsSave): void {
   navigator.vibrate?.(ms);
 }
 
-/** The slots "Reset progress" empties (with their `:meta` and `:backup` sidecars). */
-export const PROGRESS_SLOTS = ['run', 'daily', 'tutorial', 'intros', 'story', 'retry'] as const;
+/**
+ * The slots "Reset progress" empties (with their `:meta` and `:backup` sidecars). levels21:
+ * `battles` is the best-stars record (`game/battles.ts` `BATTLES_SLOT`).
+ */
+export const PROGRESS_SLOTS = [
+  'run',
+  'daily',
+  'tutorial',
+  'intros',
+  'story',
+  'retry',
+  'battles',
+] as const;
 
 /** The storage keys that hold progress, from what is in `storage` now. */
 export function progressKeys(storage: StorageLike): string[] {

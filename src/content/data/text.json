@@ -322,5 +322,18 @@
       "act": "Tap a hero to move or act. Tap End turn when done.",
       "end": "Everyone's done. Tap End turn!"
     }
+  },
+  "levels": {
+    "title": "Battles",
+    "note": "Play any battle you have won again. Beat your best to earn more stars.",
+    "empty": "Win a battle in a run and it shows up here.",
+    "locked": "Win it in a run",
+    "boss": "Boss",
+    "best": "Best",
+    "newBest": "New best!",
+    "replay": "Replay",
+    "back": "Back",
+    "done": "Done",
+    "stars": "Stars"
   }
 }

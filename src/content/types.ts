@@ -179,6 +179,49 @@ export interface DailyText {
   done: string;
 }
 
+/**
+ * levels21: the title's Battles list (replay a won battle for stars) and the replay's result
+ * buttons. Labels have no full stop; `note` and `empty` are sentences.
+ */
+export interface LevelsText {
+  /** The list's heading and the title's button: "Battles". */
+  title: string;
+  /** One line under the heading. */
+  note: string;
+  /** Shown when nothing has been won yet. */
+  empty: string;
+  /** A battle not yet won. */
+  locked: string;
+  /** The tag on a boss battle. */
+  boss: string;
+  /** "Best" before the best stars on a replay's result. */
+  best: string;
+  /** A replay that beat the record. */
+  newBest: string;
+  /** The replay result's first button: play it again. */
+  replay: string;
+  /** The replay result's second button: back to the list. */
+  back: string;
+  /** Close the list. */
+  done: string;
+  /** The stars' spoken name ("12 of 57 stars" reads "Stars: 12 of 57"). */
+  stars: string;
+}
+
+export const LEVELS_TEXT_KEYS = [
+  'title',
+  'note',
+  'empty',
+  'locked',
+  'boss',
+  'best',
+  'newBest',
+  'replay',
+  'back',
+  'done',
+  'stars',
+] as const satisfies readonly (keyof LevelsText)[];
+
 export interface ContentText {
   units: Record<UnitDefId, UnitText>;
   weather: Record<WeatherKind, WeatherText>;
@@ -221,6 +264,8 @@ export interface ContentText {
   daily: DailyText;
   /** HUD words (hud4): the boss tag chips and End turn's spoken names. */
   ui?: UiText;
+  /** levels21: the Battles list and the replay's result buttons. */
+  levels?: LevelsText;
 }
 
 /** Everything `loadContent()` returns. Assignable to `Content`. */
