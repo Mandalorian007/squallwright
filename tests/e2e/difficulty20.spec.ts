@@ -103,7 +103,6 @@ test('Settings shows the level as a row, saves a change and says when it applies
     'Changes apply from the next battle.',
   );
   expect(await savedLevel(page)).toBe('tempest');
-  await sheet.getByTestId('set-difficulty-tempest').scrollIntoViewIfNeeded();
   await shot(page, 'difficulty20/settings-row-390');
 
   await page.reload();

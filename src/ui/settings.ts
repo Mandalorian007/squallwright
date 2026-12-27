@@ -103,7 +103,8 @@ const CSS = `
 .tc-panel-host:has(.sw-set) .tc-backdrop { background: var(--sc-scrim); }
 .sw-set { ${TOKENS}
   font-family: var(--sw-font-body); color: var(--sc-text); display: flex; flex-direction: column;
-  gap: 12px; width: min(88vw, 460px); text-align: left; max-height: 86vh; }
+  gap: 12px; width: min(calc(100vw - 64px), 460px); text-align: left; max-height: 86vh; }
+/* difficulty20: 64 px leaves room for the panel's padding, so the sheet never scrolls sideways. */
 .sw-set__kicker { margin: 0; font-family: var(--sc-font); font-weight: 900; font-size: 30px;
   line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: var(--sc-text);
   text-shadow: 0 3px 0 var(--sc-line); }
