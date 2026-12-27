@@ -122,8 +122,8 @@ export interface HowToText {
   cards: { title: string; text: string }[];
 }
 
-/** The four regions of a run, the Bay last (rules R-14). Each needs an intro in text.regions. */
-export const STORY_REGION_IDS = ['reedwater', 'gale-cliffs', 'rime-fens', 'drowned-bay'] as const;
+/** The four regions of a run, the Bay last (rules R-14): src/content/registry.ts. */
+export { STORY_REGION_IDS } from './registry';
 
 export const DAILY_LABEL_IDS = [
   'turns',
@@ -250,12 +250,4 @@ export const UPGRADE_IDS: readonly UpgradeId[] = [
   'splinter',
   'glacier',
 ];
-export const WEATHER_KINDS: readonly WeatherKind[] = [
-  'rain',
-  'gust',
-  'frost',
-  'squall',
-  'fog',
-  'calm',
-];
-export const WRIGHT_IDS = ['wren', 'osric', 'hesper'] as const;
+export { WEATHER_KINDS, WRIGHT_IDS } from './registry';

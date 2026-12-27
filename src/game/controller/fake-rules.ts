@@ -22,6 +22,7 @@
 // Drowned skips its attack) or ices adjacent water. Drowned walk toward the nearest house or
 // wright and telegraph a melee hit on an adjacent one, houses first. Survive the turn limit to win.
 
+import { FIRST_REGION, heroMap, WRIGHT_IDS } from '../../content/registry';
 import { createRng, fork, nextFloat, nextInt, pickWeighted, shuffle } from '../../rules/rng';
 import type {
   AbilityId,
@@ -48,8 +49,8 @@ import type {
   WrightId,
 } from '../../rules/types';
 
-const WRIGHTS: WrightId[] = ['wren', 'osric', 'hesper'];
-const ABILITY: Record<WrightId, AbilityId> = { wren: 'bolt', osric: 'gust', hesper: 'rime' };
+const WRIGHTS: WrightId[] = [...WRIGHT_IDS];
+const ABILITY: Record<WrightId, AbilityId> = heroMap((h) => h.ability);
 const DIRS: Dir[] = ['N', 'E', 'S', 'W'];
 const STEP: Record<Dir, Coord> = {
   N: { x: 0, y: -1 },
@@ -78,7 +79,7 @@ const drownedDef = (def: UnitDefId) => DROWNED[def] ?? { hp: 2, move: 2, damage:
 export const FAKE_MAP: MapDef = {
   id: 'fake-reedwater',
   name: 'Fake Reedwater',
-  region: 'reedwater',
+  region: FIRST_REGION,
   kind: 'battle',
   rows: [
     'gggggggg',
@@ -699,7 +700,7 @@ function makeApi(): RulesApi {
     if (!run) return out;
     // The real run's shape (R-14.4): chooseRegion and continue start battles (startBattle is never
     // legal); the core screen offers the open upgrades, then mendGlass below the max, then skip.
-    if (run.stage === 'chooseRegion') out.push({ type: 'chooseRegion', region: 'reedwater' });
+    if (run.stage === 'chooseRegion') out.push({ type: 'chooseRegion', region: FIRST_REGION });
     if (run.stage === 'reward') out.push({ type: 'continue' });
     if (run.stage === 'upgrade' && run.cores > 0) {
       for (const u of openUpgrades(run)) out.push({ type: 'pickUpgrade', upgrade: u });
@@ -831,7 +832,7 @@ function makeApi(): RulesApi {
       // The fake region's last battle stands in for its boss: it drops a core and a page.
       run.cores++;
       ev.push({ type: 'coreGained', cores: run.cores });
-      const region = run.region ?? 'reedwater';
+      const region = run.region ?? FIRST_REGION;
       run.pages.push(region);
       run.regionsDone.push(region);
     }

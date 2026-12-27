@@ -15,6 +15,7 @@
  * strands the player.
  */
 import { type ContentPack, finalPage, resultLine } from '../../content';
+import { heroMap, WRIGHT_IDS } from '../../content/registry';
 import type { Controller } from '../../game/controller';
 import type { SwCtx } from '../../game/engine';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
@@ -104,11 +105,7 @@ export interface RunFlow {
 }
 
 /** Wright identity stripes (design.md "The last three wrights"); never a light. */
-const WRIGHT_COLOR: Readonly<Record<WrightId, string>> = {
-  wren: '#f2d98c',
-  osric: '#cfeee2',
-  hesper: '#a8e1ff',
-};
+const WRIGHT_COLOR: Readonly<Record<WrightId, string>> = heroMap((h) => h.color.pale);
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -742,7 +739,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       const heroes = el('div', 'sw-run__heroes');
       heroes.dataset.testid = 'run-won-heroes';
       heroes.setAttribute('aria-hidden', 'true');
-      for (const w of ['wren', 'osric', 'hesper'] as const) {
+      for (const w of WRIGHT_IDS) {
         const h = el('span', 'sw-run__hero');
         h.dataset.wright = w;
         // portraits16: the full picture, cheering.

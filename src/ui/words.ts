@@ -10,6 +10,7 @@
  */
 
 import { loadContent, type UiTagId } from '../content';
+import { FIRST_HERO, WRIGHT_IDS as HERO_IDS, isHero } from '../content/registry';
 import { WRIGHT_PALETTE } from '../game/palette';
 import type { RetryOffer } from '../game/retry';
 import { attackUnit } from '../rules/drowned';
@@ -30,10 +31,10 @@ import type {
   WrightId,
 } from '../rules/types';
 
-export const WRIGHT_IDS: readonly WrightId[] = ['wren', 'osric', 'hesper'];
+export const WRIGHT_IDS: readonly WrightId[] = HERO_IDS;
 
 export function isWright(id: string): id is WrightId {
-  return id === 'wren' || id === 'osric' || id === 'hesper';
+  return isHero(id);
 }
 
 /**
@@ -109,7 +110,7 @@ export const UPGRADE_TEXT: Readonly<Record<UpgradeId, string>> = Object.fromEntr
 ) as Record<UpgradeId, string>;
 
 export const UPGRADE_WRIGHT: Readonly<Record<UpgradeId, WrightId>> = Object.fromEntries(
-  UPGRADE_IDS.map((id) => [id, CONTENT.upgrades[id]?.wright ?? 'wren']),
+  UPGRADE_IDS.map((id) => [id, CONTENT.upgrades[id]?.wright ?? FIRST_HERO]),
 ) as Record<UpgradeId, WrightId>;
 
 /** A unit's name for the HUD, from its def. */

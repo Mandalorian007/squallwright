@@ -11,6 +11,7 @@
  * insets pad every edge, and each screen fits 667×375 without scrolling.
  */
 
+import { heroCss } from '../../content/registry';
 import { ensureCarnivalShell } from '../../ui/carnival';
 
 const MUTED = 'rgba(221, 210, 179, 0.72)';
@@ -513,8 +514,7 @@ const CSS = `
 .sw-run__hero { width: clamp(56px, 17vmin, 84px); height: clamp(56px, 17vmin, 84px); border-radius: 50%;
   border: 3px solid var(--sc-line); box-shadow: 0 4px 0 var(--sc-line); --sc-hero: var(--sc-wren);
   animation: sw-run-cheer 900ms cubic-bezier(.3, 1.6, .5, 1) both; }
-.sw-run__hero[data-wright="osric"] { --sc-hero: var(--sc-osric); animation-delay: 150ms; }
-.sw-run__hero[data-wright="hesper"] { --sc-hero: var(--sc-hesper); animation-delay: 300ms; }
+${heroCss('.sw-run__hero[data-wright="$"]', '--sc-hero: var(--sc-$); animation-delay: calc($n * 150ms);')}
 @keyframes sw-run-cheer { 0% { transform: translateY(40px) scale(0.4); opacity: 0; }
   60% { transform: translateY(-14px) scale(1.08); opacity: 1; } 80% { transform: translateY(0) scale(0.97); }
   100% { transform: none; opacity: 1; } }

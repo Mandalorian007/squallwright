@@ -4,6 +4,7 @@
  * itself, so every action it dispatches is one `controller.legal()` listed (CLAUDE.md: "the
  * board tells the truth"; architecture §3 C2: an illegal action is a bug).
  */
+import { heroOf } from '../content/registry';
 import type { Pick } from '../game/view';
 import { wrightsStack } from '../render/stack';
 import type {
@@ -852,7 +853,7 @@ export function flowHint(
     const next = ready.filter((id) => id !== sel.unit && helps(id));
     // truth18 (visual 60, "Hesper has no target there" beside the boss): when Rime's line meets a
     // Drowned it refuses (a boss, frozen, under water), the line says why instead.
-    const why = me.def === 'hesper' ? lanceRefusal(state, me) : null;
+    const why = me.def === heroOf('rime') ? lanceRefusal(state, me) : null;
     const lead = why
       ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.`
       : `${wrightOf(sel.unit)} has no target there.`;

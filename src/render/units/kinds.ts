@@ -2,6 +2,9 @@
  * Every unit kind's model, animator and measured extent. Pure geometry: runs in Node, so the
  * silhouette tests can measure the models without a GPU.
  */
+
+import { WRIGHT_IDS } from '../../content/registry';
+import type { WrightId } from '../../rules/types';
 import {
   ANCHOR_CHAIN_JOINTS,
   ANCHOR_CHAIN_POINTS,
@@ -40,9 +43,7 @@ import {
 } from './wrights';
 
 export type UnitKind =
-  | 'wren'
-  | 'osric'
-  | 'hesper'
+  | WrightId
   | 'beetle'
   | 'spitter'
   | 'shellback'
@@ -54,9 +55,7 @@ export type UnitKind =
   | 'singer';
 
 export const UNIT_KINDS: readonly UnitKind[] = [
-  'wren',
-  'osric',
-  'hesper',
+  ...WRIGHT_IDS,
   'beetle',
   'spitter',
   'shellback',

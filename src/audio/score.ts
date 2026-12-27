@@ -11,6 +11,7 @@
  *     tier below's figure, so a crossfade adds weight rather than swapping songs.
  *   - a melody: seeded phrases from the theme's motifs, one-shot notes placed on the grid.
  */
+import { FIRST_REGION, REGIONS, regionMap } from '../content/registry';
 import type { GameEvent, GameState, RegionId } from '../rules/types';
 
 // ---------------------------------------------------------------------------------- types
@@ -29,13 +30,10 @@ export const THEME_IDS = [
 ] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 
-/** The region themes, keyed by `RegionId` (content `regions.json`). */
-export const REGION_THEMES: Readonly<Record<string, ThemeId>> = {
-  reedwater: 'reedwater',
-  'gale-cliffs': 'gale-cliffs',
-  'rime-fens': 'rime-fens',
-  'drowned-bay': 'drowned-bay',
-};
+/** The region themes, keyed by `RegionId` (src/content/registry.ts `theme`). */
+export const REGION_THEMES: Readonly<Record<string, ThemeId>> = regionMap(
+  (r) => r.theme as ThemeId,
+);
 
 /** Instruments. Each is a small synth patch in `orchestra.ts`. */
 export type VoiceId =
@@ -1409,7 +1407,7 @@ const BOSS_THEMES: Readonly<Record<string, ThemeId>> = {
 
 /** The theme a region plays (unknown regions fall back to Reedwater). */
 export function regionTheme(region: RegionId | null | undefined): ThemeId {
-  return (region && REGION_THEMES[region]) || 'reedwater';
+  return (region && REGION_THEMES[region]) || (REGIONS[FIRST_REGION].theme as ThemeId);
 }
 
 /**
@@ -1427,13 +1425,10 @@ export function themeFor(state: GameState): ThemeId | null {
   return regionTheme(b.regionId ?? state.run?.region);
 }
 
-/** Each region's boss theme (the boss on its boss map). */
-export const REGION_BOSS_THEMES: Readonly<Record<string, ThemeId>> = {
-  reedwater: 'dredger',
-  'gale-cliffs': 'anchor',
-  'rime-fens': 'choir',
-  'drowned-bay': 'maelstrom',
-};
+/** Each region's boss theme (the boss on its boss map; registry `bossTheme`). */
+export const REGION_BOSS_THEMES: Readonly<Record<string, ThemeId>> = regionMap(
+  (r) => r.bossTheme as ThemeId,
+);
 
 /**
  * The boss theme to render ahead of time: the run's next battle is its region's boss battle

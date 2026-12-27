@@ -11,6 +11,7 @@
 // The battle's own seed is `<dailySeed>/battle`. The content and these rules are part of the
 // seed's meaning: changing either changes past days, so bump the `v1` in `dailySeed` then.
 
+import { FIRST_REGION, WRIGHT_IDS } from '../../content/registry';
 import { createRng, dailySeed, fork, nextInt, pick, type RngState, shuffle } from '../../rules/rng';
 import type {
   BattleSetup,
@@ -28,7 +29,7 @@ import { dayIndex, isDateKey, squallNumber } from './date';
  * The squall never falls there, so it never looks like the battle a player just met in a run
  * (critic, launch1: Daily Squall #3 was the run's Reedwater battle 1 again).
  */
-export const DAILY_SKIPS_REGION = 'reedwater';
+export const DAILY_SKIPS_REGION: string = FIRST_REGION;
 
 /** Storm-glass for the squall: a full glass, as at the start of a run. */
 export const DAILY_GLASS = 7;
@@ -53,7 +54,7 @@ export interface DailySetup {
   battle: BattleSetup;
 }
 
-const WRIGHTS: readonly WrightId[] = ['wren', 'osric', 'hesper'];
+const WRIGHTS: readonly WrightId[] = WRIGHT_IDS;
 const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**

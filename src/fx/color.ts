@@ -4,6 +4,7 @@
  * supporting colours (docs/design.md, "Supporting colors"), which are not in `PALETTE` yet (see
  * the fx log, Requests). Nothing here glows except charge, and rime only faintly.
  */
+import { heroMap } from '../content/registry';
 import { linearRgb, PALETTE } from '../game/palette';
 
 export type Rgb = readonly [number, number, number];
@@ -40,9 +41,7 @@ export const C = {
   drownedBody: lin(SUPPORT.drownedBody),
   roof: lin(SUPPORT.roof),
   /** The heroes' own colours (vfx7): each one's ability reads as theirs. */
-  wren: lin(PALETTE.wren),
-  osric: lin(PALETTE.osric),
-  hesper: lin(PALETTE.hesper),
+  ...heroMap((_, id) => lin(PALETTE[id])),
   /** Scorch and crack decals: wet char, near black. */
   char: lin('#0b0d10'),
 } as const;

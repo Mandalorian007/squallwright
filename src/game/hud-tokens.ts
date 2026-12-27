@@ -10,6 +10,8 @@
  * Contrast (WCAG, over the panel's lightest stop #24393f): text 10.3:1, soft 7.3:1, gold 6.7:1;
  * ink on gold 10.1:1. hud-tokens.test.ts pins all of them at 4.5:1 or better.
  */
+import { heroMap, WRIGHT_IDS } from '../content/registry';
+
 export const HUD = {
   /** Slate glass, solid stops (a panel's top, middle and foot). */
   panelHi: '#24393f',
@@ -46,9 +48,8 @@ export const HUD = {
   text: '#f3ecdc',
   soft: '#b9cdca',
   cream: '#f3ead2',
-  wren: '#ffd23f',
-  osric: '#3ee6a8',
-  hesper: '#62c2ff',
+  /** The heroes' colours (src/content/registry.ts `color.ui`): `HUD.wren` … */
+  ...heroMap((h) => h.color.ui),
   /** The cool rim on glass (a 1 px hairline inside the dark edge). */
   rim: 'rgba(156, 214, 214, 0.26)',
   /** The portraits' cloak and hat: storm slate, not navy. */
@@ -91,10 +92,10 @@ export const HUD_VARS = `
   --sc-text: ${HUD.text};
   --sc-soft: ${HUD.soft};
   --sc-cream: ${HUD.cream};
-  --sc-wren: ${HUD.wren};
-  --sc-osric: ${HUD.osric};
-  --sc-hesper: ${HUD.hesper};
-  --sc-rim: ${HUD.rim};
+${WRIGHT_IDS.map(
+  (id) => `  --sc-${id}: ${HUD[id]};
+`,
+).join('')}  --sc-rim: ${HUD.rim};
   --sc-cloak: ${HUD.cloak};
   --sc-hat: ${HUD.hat};
   --sc-scrim: ${HUD.scrim};

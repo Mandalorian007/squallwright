@@ -3,8 +3,9 @@
  * use the palette through CSS vars, so a glyph is the same ink as the text around it. Frost is
  * the one glyph in rime, the cold accent the design gives Hesper and ice.
  */
+import { WEATHER } from '../content/registry';
 import type { Mood } from '../content/story';
-import type { WeatherKind } from '../rules/types';
+import type { WeatherKind, WrightId } from '../rules/types';
 import { portrait } from './portraits';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -177,6 +178,9 @@ const ICONS: Readonly<Record<IconName, readonly Part[]>> = {
   target: [['M12 3a9 9 0 1 0 0.01 0z'], ['M12 1v5M12 18v5M1 12h5M18 12h5', 1]],
 };
 
+/** Every icon name (registry.test.ts checks the weather glyphs against it). */
+export const ICON_NAMES = Object.keys(ICONS) as readonly IconName[];
+
 /** A fresh Storm Carnival icon. `.sw-ico` sizes and inks it (1em, currentColor by default). */
 export function iconSvg(name: IconName, cls = ''): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -224,11 +228,10 @@ export function abilityIcon(ability: string | null): IconName {
 
 /** The icon for a weather kind. */
 export function weatherIcon(kind: WeatherKind | null): IconName {
-  if (!kind) return 'calm';
-  return kind === 'gust' ? 'gust' : kind;
+  return kind ? ((WEATHER[kind]?.icon ?? kind) as IconName) : 'calm';
 }
 
-export type WrightFace = 'wren' | 'osric' | 'hesper';
+export type WrightFace = WrightId;
 
 /**
  * A wright's portrait (portraits16: drawn in ./portraits.ts). Small by default: the HUD dock,

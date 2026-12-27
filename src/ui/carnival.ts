@@ -8,6 +8,7 @@
  * The tokens are `--sc-*` from game/hud-tokens.ts (the one token file), set here on the overlay
  * and the panels; the shell's `--sw-*` palette (game/palette, world lane) is untouched.
  */
+import { heroCss } from '../content/registry';
 import { HUD_ROOTS, HUD_VARS } from '../game/hud-tokens';
 
 const PL = '.tc-overlay[data-form-factor="phone-landscape"]';
@@ -111,9 +112,7 @@ ${HUD_ROOTS} { ${TOKENS} }
 
 /* ---- Hero buttons (wright cards) ---- */
 .sw-wcard { --sc-hero: var(--sw-wright); border-left: 3px solid var(--sc-line); position: relative; }
-.sw-wcard[data-wright="wren"] { --sc-hero: var(--sc-wren); }
-.sw-wcard[data-wright="osric"] { --sc-hero: var(--sc-osric); }
-.sw-wcard[data-wright="hesper"] { --sc-hero: var(--sc-hesper); }
+${heroCss('.sw-wcard[data-wright="$"]', '--sc-hero: var(--sc-$);')}
 .sw-wcard__name { color: var(--sc-hero); text-shadow: 0 2px 0 var(--sc-line); }
 .sw-wcard__role, .sw-wcard__kit { color: var(--sc-soft); }
 .sw-wcard__state { color: var(--sc-soft); font-size: 14px; }

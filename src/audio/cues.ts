@@ -8,6 +8,7 @@
  * follows its lightning after a delay that grows with distance from the board's centre (the
  * listener), and Bolt's own thunder (Hesper is on the board) comes sooner than the sky's.
  */
+import { WEATHER, WEATHER_KINDS, WRIGHT_IDS } from '../content/registry';
 import {
   ATTACK_LEAD,
   attackLead,
@@ -41,7 +42,7 @@ export interface CuePlan {
   duckShape?: { attack: number; hold: number; release: number };
 }
 
-const WRIGHTS = new Set(['wren', 'osric', 'hesper']);
+const WRIGHTS: ReadonlySet<string> = new Set(WRIGHT_IDS);
 /** Bosses that groan as they die (src/content/data/units.json). The Choir's singers sing out. */
 const BOSSES = new Set(['maelstrom', 'engine', 'dredger', 'anchor']);
 const SINGER = 'singer';
@@ -158,14 +159,9 @@ export function glassRate(glassAfter: number, glassMax: number): number {
   return 0.7 + 0.3 * f;
 }
 
-const WEATHER_STINGER: Record<WeatherKind, string> = {
-  rain: 'weather.rain',
-  gust: 'weather.gust',
-  frost: 'weather.frost',
-  squall: 'thunder.far.a',
-  fog: 'weather.fog',
-  calm: 'weather.calm',
-};
+const WEATHER_STINGER: Readonly<Record<WeatherKind, string>> = Object.fromEntries(
+  WEATHER_KINDS.map((k) => [k, WEATHER[k].stinger]),
+) as Record<WeatherKind, string>;
 
 /** A melee attacker's wind-up before its blow lands, s (= render/playback `ATTACK_LEAD`). */
 export const MELEE_LEAD = ATTACK_LEAD;

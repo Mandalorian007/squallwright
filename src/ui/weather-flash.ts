@@ -7,17 +7,13 @@
  *   flashWeatherChip(doc)            pulse the chip (a static ring under reduced motion)
  *   weatherRibbonText('gust')        "Now: Wind"
  */
+import { WEATHER, WEATHER_KINDS } from '../content/registry';
 import type { WeatherKind } from '../rules/types';
 
 /** The player-facing names (text.json `weather.*.name`; code ids stay). */
-const NAME: Readonly<Record<WeatherKind, string>> = {
-  rain: 'Rain',
-  gust: 'Wind',
-  frost: 'Frost',
-  squall: 'Squall',
-  fog: 'Fog',
-  calm: 'Calm',
-};
+const NAME: Readonly<Record<WeatherKind, string>> = Object.fromEntries(
+  WEATHER_KINDS.map((k) => [k, WEATHER[k].label]),
+) as Record<WeatherKind, string>;
 
 /** True when the weather on the chip turned into another kind (not the battle's first card). */
 export function weatherChanged(
