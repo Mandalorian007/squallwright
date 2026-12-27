@@ -17,6 +17,7 @@ import type {
   Preview,
   Unit,
   UnitId,
+  WrightId,
 } from '../../rules/types';
 import type { HeroPanel } from '../hero-panel';
 import type { IdleLine, IdleNudge } from '../idle';
@@ -109,7 +110,7 @@ export interface HudCore {
   renderGlass: (b: BattleState) => void;
   // ---- dock ----
   units: HTMLDivElement;
-  cards: Map<'wren' | 'osric' | 'hesper', WrightCard>;
+  cards: Map<WrightId, WrightCard>;
   renderUnits: (b: BattleState) => void;
   // ---- abilities ----
   abilRow: HTMLDivElement;
