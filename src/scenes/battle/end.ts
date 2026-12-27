@@ -1,0 +1,282 @@
+/**
+ * End of battle: the win's hold and a boss's fall, the result panel (retry, onward), the daily's
+ * result card and save, the retry store, and leaving the scene (exit to the run, title or map).
+ */
+
+import { createSaveStore } from '@thunderclap-engine/engine/save';
+import { t } from '../../content/copy';
+import { discard, writeSave } from '../../game/controller';
+import {
+  createDailySave,
+  type DailySave,
+  type DailySetup,
+  dailyResult,
+  readRecord,
+  recordResult,
+  streaks,
+  utcDateKey,
+} from '../../game/daily';
+import { mountDailyCard } from '../../game/daily/card';
+import {
+  forgetStart,
+  type RetryRecord,
+  type RetryStore,
+  retrySeconds,
+  retryStoreOptions,
+  startOf,
+} from '../../game/retry';
+import { recordStars, type StarredRun } from '../../game/stars';
+import { celebrate, rainOut } from '../../render/floaters';
+import { battleStars } from '../../rules/goals';
+import type { GameState } from '../../rules/types';
+import { runOver } from '../flow';
+import type { BattleCore } from './core';
+import type { Exit } from './types';
+
+/** How long a won run battle holds its "Shore cleared" banner before the reward screen. */
+const WIN_HOLD_S = 1.8;
+/**
+ * bossfeel15: a boss's fall holds less: its set-piece banner went up as the boss began to go
+ * down (hud `FALL_BANNER_AT`), so it has already been read through the collapse. Blow to reward
+ * is about two seconds; a tap during it skips straight on.
+ */
+const BOSS_WIN_HOLD_S = 0.2;
+
+/** The daily record's slot (`thunderclap:squallwright:daily`), opened once per page. */
+let dailySaveSlot: DailySave | null | undefined;
+function openDailySave(): DailySave | null {
+  if (dailySaveSlot !== undefined) return dailySaveSlot;
+  try {
+    dailySaveSlot = createDailySave();
+  } catch {
+    dailySaveSlot = null;
+  }
+  return dailySaveSlot;
+}
+
+/** The retry slot (D-030a), opened once per page; null where storage is unavailable. */
+let retryStore: RetryStore | null | undefined;
+export function openRetryStore(): RetryStore | null {
+  if (retryStore !== undefined) return retryStore;
+  try {
+    retryStore = createSaveStore<RetryRecord>(retryStoreOptions());
+  } catch {
+    retryStore = null;
+  }
+  return retryStore;
+}
+
+/** Today's squall (UTC `date`) is in the record already: the title shows it played (launch1). */
+export function dailyPlayed(date: string): boolean {
+  const save = openDailySave();
+  if (!save) return false;
+  try {
+    return (readRecord(save).days[date]?.attempts ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function mountEnd(scene: BattleCore): void {
+  scene.battleOver = battleOver;
+  scene.tagDaily = tagDaily;
+  scene.exit = exit;
+
+  /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
+  scene.winHold = 0;
+  /** bossfeel15: a tap skipped the boss set-piece: go on as soon as the battle settles. */
+  scene.skipFall = false;
+  scene.bossWin = (s: GameState) => {
+    const r = s.battle?.result;
+    return r?.outcome === 'won' && (r.reason === 'bossDefeated' || r.reason === 'engineBroken');
+  };
+  /** A boss battle won by the playback now running, on its way to the run's own screen. */
+  scene.bossFallNow = () => {
+    const s = scene.state();
+    const stage = s.run?.stage;
+    return (
+      scene.bossWin(s) && (stage === 'reward' || (stage === 'won' && s.run?.mode === 'standard'))
+    );
+  };
+  /** Where the result panel's Continue goes, once the battle has ended. */
+  scene.onward = null;
+  /** D-032: what a loss of this battle offers ("Try again"), fixed at its start. */
+  scene.retry = null;
+  /** The lost battle's start, while the loss panel offers to play it again. */
+  scene.retryState = null;
+  /**
+   * A loss that offered a retry is not over until the player says so: "Give up run" reports it
+   * (Stormwatch) and empties the slot; "Try again" leaves nothing to report (D-032).
+   */
+  scene.pendingEnd = null;
+  /** The daily's glass per turn (the share text's row), its record and its card. */
+  scene.track = null;
+  let dailySave: DailySave | null = null;
+  scene.dailyCard = null;
+
+  /** The HUD shows the result from the battle's last events; this decides where Continue goes. */
+  function battleOver(s: GameState) {
+    if (scene.ended) return;
+    scene.ended = true;
+    scene.checkIntros(s);
+    // D-032 (juice): confetti and one ping per star on a win; a soft rain on a loss. The run's
+    // last battle leaves its win to the run-won screen next, which has its own confetti and
+    // sting (run/flow.ts), so the climax plays once.
+    if (s.battle?.phase === 'won') {
+      // bossfeel15: a run battle's reward screen rings its stars as they pop (run/flow.ts).
+      if (s.run?.stage !== 'won' && s.run?.stage !== 'reward')
+        celebrate(battleStars(s.battle) || 1);
+    } else rainOut();
+    if (scene.daily) return dailyOver(s);
+    const won = s.battle!.phase === 'won';
+    const report = () => {
+      try {
+        // D-032: lost attempts of this battle (retried) count as played time in its report.
+        const carried = scene.retry ? retrySeconds(openRetryStore(), s) : 0;
+        scene.opts.onEnded?.(s, {
+          playSeconds: scene.liveSeconds + carried,
+          tutorial: scene.taught,
+          daily: null,
+        });
+      } catch {
+        // A report never stops the battle's end.
+      }
+    };
+    // D-032: stars for a won run battle (★ win, ★★ at most one house hit, ★★★ none), kept on
+    // the run so the reward screen, the run map and the run's end all read them.
+    if (won && s.run && s.battle) {
+      recordStars(s.run, battleStars(s.battle));
+      const live = scene.controller.state.run;
+      if (live && live !== s.run) (live as StarredRun).stars = (s.run as StarredRun).stars;
+      if (scene.save) writeSave(scene.save, s);
+    }
+    // D-032: any lost run battle can be played again from its start, with the hearts it began
+    // with, as often as the player likes. The slot holds that start at once, so a reload or Quit
+    // to title comes back to it. Nothing is reported until the player gives up the run.
+    const again =
+      !won && scene.retry && s.run
+        ? (startOf(openRetryStore(), s) ?? structuredClone(scene.startState))
+        : null;
+    if (again && s.run) {
+      scene.retryState = again;
+      if (scene.save) writeSave(scene.save, again);
+      scene.pendingEnd = () => {
+        report();
+        forgetStart(openRetryStore());
+        if (scene.save && runOver(s)) discard(scene.save);
+      };
+      scene.onward = { kind: 'run', state: s, lastHits: scene.turnHits };
+      return;
+    }
+    report();
+    // A run's battle: the rules have already settled it into the run (reward, lost or won, and
+    // the save holds that), so Continue opens the run scene on it.
+    if (s.run) {
+      // The run ended with this battle: the slot is emptied now, not on the end screen, so a
+      // reload from here offers no Continue for a run that is over.
+      if (scene.save && runOver(s)) discard(scene.save);
+      scene.onward = won
+        ? { kind: 'run', state: s }
+        : { kind: 'run', state: s, lastHits: scene.turnHits };
+      // One win screen (osric9): a won battle that leads to the run's reward screen shows no
+      // result panel of its own. The HUD's banner says why it was won; after a beat (or a tap)
+      // the scene goes on to the reward, which shows the glass and the spoils.
+      // screens5 (critic4 #7): the run's last win goes the same way, straight to the run-won
+      // celebration (which has the confetti, the hearts and the stars), after the banner's beat.
+      if (won && (s.run.stage === 'reward' || (s.run.stage === 'won' && s.run.mode === 'standard')))
+        scene.winHold = scene.skipFall ? 0.01 : scene.bossWin(s) ? BOSS_WIN_HOLD_S : WIN_HOLD_S;
+      scene.skipFall = false;
+      return;
+    }
+    // A battle with no run (an old single-battle save): nothing follows it.
+    if (scene.save) discard(scene.save);
+    // A lost situation (dev) retries; everything else goes to the title.
+    scene.onward =
+      (!won && scene.situation) || scene.opts.replay
+        ? { kind: 'restart', state: scene.restartState() }
+        : { kind: 'title' };
+  }
+
+  /**
+   * The squall is over: record it (best per date, PD-D3), report it (`onEnded`: Stormwatch,
+   * inert if the hub URL is null), and show the daily card on the HUD's result panel. Continue
+   * goes to the title; the card's second button plays the same squall again.
+   */
+  function dailyOver(s: GameState) {
+    if (!scene.daily || !s.battle) return;
+    scene.track?.note(s.battle);
+    const result = dailyResult(scene.daily, s.battle, scene.track?.losses() ?? []);
+    dailySave ??= openDailySave();
+    const record = dailySave ? recordResult(dailySave, result) : null;
+    const day = record?.days[result.date];
+    try {
+      scene.opts.onEnded?.(s, {
+        playSeconds: scene.liveSeconds,
+        tutorial: false,
+        daily: { date: result.date, attempt: day?.attempts ?? 1 },
+      });
+    } catch {
+      // A report never stops the battle's end.
+    }
+    const dw = scene.words?.daily;
+    scene.onward = { kind: 'title' };
+    const panel = scene.doc.querySelector<HTMLElement>('.sw-result');
+    const host = scene.doc.createElement('div');
+    host.className = 'sw-daily';
+    host.dataset.testid = 'daily-result';
+    scene.dailyCard = mountDailyCard(host, {
+      result: day?.best ?? result,
+      number: scene.daily.number,
+      streaks: record ? streaks(record, utcDateKey(new Date())) : null,
+      attempts: day?.attempts ?? 1,
+      // One closing line: the streak, the tries and what a replay does (critic, launch1).
+      done: true,
+      action: {
+        label: dw?.retry ?? t('daily.retry'),
+        // Leaving the scene disposes the HUD, which closes its result panel.
+        run: () => exit({ kind: 'restart', state: scene.freshState() }),
+      },
+    });
+    if (panel) {
+      panel.classList.add('sw-result--daily');
+      panel.insertBefore(host, panel.querySelector('.sw-panel__row'));
+      // One way out: Continue (to the title). "Quit to title" would say the same thing.
+      const row = panel.querySelector('.sw-panel__row');
+      const buttons = row ? [...row.querySelectorAll('button')] : [];
+      for (const b of buttons.slice(1)) b.hidden = true;
+    } else {
+      // No HUD result panel (a stand-in HUD): the card sits over the board on its own.
+      host.classList.add('sw-daily--alone');
+      scene.ctx.ui.layers.panels.append(host);
+    }
+  }
+
+  /**
+   * The Daily Squall says so all battle long (critic, launch1: nothing in the battle said it was
+   * the daily): "Daily Squall #3 · Almanac" on the Almanac card's label, which every form factor
+   * shows in its top-left corner. A stand-in HUD without the card is left alone.
+   */
+  function tagDaily(d: DailySetup) {
+    const label = scene.doc.querySelector<HTMLElement>('.sw-alm > .sw-label');
+    if (!label || label.querySelector('.sw-daily-tag')) return;
+    const tag = scene.doc.createElement('span');
+    tag.className = 'sw-daily-tag';
+    tag.dataset.testid = 'daily-tag';
+    const title = scene.words?.daily?.title ?? t('daily.title');
+    const full = scene.doc.createElement('span');
+    full.className = 'sw-daily-tag__full';
+    full.textContent = title;
+    const short = scene.doc.createElement('span');
+    short.className = 'sw-daily-tag__short';
+    short.textContent = title.split(' ')[0] ?? title;
+    tag.append(full, short, d.number >= 1 ? ` #${d.number}` : '');
+    tag.setAttribute('aria-label', d.number >= 1 ? `${title} #${d.number}` : title);
+    label.prepend(tag);
+  }
+
+  function exit(to: Exit) {
+    if (to.kind === 'title') scene.save?.flush();
+    if (scene.save && to.kind !== 'title' && !runOver(to.state)) writeSave(scene.save, to.state);
+    scene.opts.onExit?.(to);
+  }
+}

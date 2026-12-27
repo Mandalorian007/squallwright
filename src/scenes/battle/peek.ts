@@ -1,0 +1,108 @@
+/**
+ * Peek chips (clarity12): the chips over the picked hero's live targets, where they keep off, the
+ * help line that points at them, and the "can this hero help" cache.
+ */
+
+import { t } from '../../content/copy';
+import type { GameEvent } from '../../rules/types';
+import { type PeekRect, peekBoxes } from '../../ui/peek-chips';
+import { helpCache } from '../guide-truth';
+import { chipsNameKills, type PeekTarget, peekLabel, peekTargets } from '../peek';
+import type { BattleCore } from './core';
+import { COARSE } from './input';
+
+export function mountPeek(scene: BattleCore): void {
+  scene.peekHint = peekHint;
+  scene.hurtWrights = hurtWrights;
+  scene.peekNow = peekNow;
+
+  /** clarity12: the chips over the picked hero's live targets (null in tests without a DOM). */
+  scene.peekChips = null;
+  scene.peekAt = (x, y, height) => scene.render.toScreen(x, y, height);
+  /**
+   * hud17: what a peek chip keeps off: every standing unit's body (the acting hero's first of
+   * all), and the plates and badges in the same layer.
+   */
+  scene.peekAvoid = (): PeekRect[] => {
+    const out = peekBoxes(scene.ctx.ui.layers.layout, '.sw-hp, .sw-bdg');
+    for (const u of scene.state().battle?.units ?? []) {
+      if (u.hp <= 0) continue;
+      const n = u.size ?? 1;
+      const cx = u.x + (n - 1) / 2;
+      const cy = u.y + (n - 1) / 2;
+      const c = scene.render.toScreen(cx, cy);
+      const top = scene.render.toScreen(cx, cy, 0.9);
+      const half = Math.abs(scene.render.toScreen(cx + 1, cy).px - c.px) * 0.64 * n;
+      out.push({ x: c.px - half, y: top.py, w: 2 * half, h: c.py - top.py + half * 0.3 });
+    }
+    return out;
+  };
+  /**
+   * The picked hero's live targets while nothing else is chosen: a bare pick in the player's
+   * turn, not the bot, no ability aimed and nothing waiting for Confirm.
+   */
+  /**
+   * clarity12: a picked hero whose ability has Drowned marked on the board says so: "tap a lit
+   * tile to move, or a marked Drowned to Gust it", not "Gust to act here" (which never said where).
+   */
+  function peekHint(line: string | null): string | null {
+    if (!line || scene.sel.unit === null || scene.sel.ability !== null || scene.sel.armed)
+      return line;
+    const all = peekNow();
+    if (all.length === 0) return line;
+    const tap = scene.lastDevice === 'mouse' && !COARSE ? 'click' : 'tap';
+    const names = new Set(all.map((t) => scene.abilityName(t.ability)));
+    const what = names.size === 1 ? [...names][0]! : t('battle.peek.act');
+    // guide17 (casual 032: "tap the marked Drowned" onto a throw that slammed into a house): the
+    // line never sends the player to a chip that costs a heart. Only house-hits marked: say so.
+    const peek = all.filter((t) => (t.houses ?? 0) === 0);
+    if (peek.length === 0) {
+      return / a lit tile to move /.test(line) ? t('battle.peek.house', { tap, what }) : line;
+    }
+    // guide17 (casual 017: "tap the marked Drowned" over a chip on a water tile): name what the
+    // chip stands on. One chip: its own words ("“Kills”"); every chip on a Drowned: "a marked
+    // Drowned"; else "a marked tile".
+    const b = scene.state().battle;
+    const onFoe = (t: PeekTarget) =>
+      !!b?.units.some((u) => {
+        if (u.side !== 'drowned' || u.hp <= 0) return false;
+        const n = u.size ?? 1;
+        return t.x >= u.x && t.x < u.x + n && t.y >= u.y && t.y < u.y + n;
+      });
+    const one =
+      peek.length === 1
+        ? `“${peekLabel(peek[0]!, chipsNameKills(b))}”`
+        : peek.every(onFoe)
+          ? t('battle.peek.markedFoe')
+          : t('battle.peek.markedTile');
+    // flow15 (≤10 words): "Move: tap a lit tile. Bolt: tap a marked Drowned."
+    if (/ a lit tile to move /.test(line)) return t('battle.peek.line', { tap, what, one });
+    return line.replace(/a lit target(, then Confirm)?\.$/, `${one}$1.`);
+  }
+
+  /** guide17: can this hero do some good this turn (cached per state, scenes/guide-truth)? */
+  scene.canHelpNow = helpCache(scene.rules);
+
+  /** guide17: heroes the end-turn forecast hurts, with the damage, for the "All set" line. */
+  function hurtWrights(events: readonly GameEvent[]): { unit: string; damage: number }[] {
+    const b = scene.state().battle;
+    const out = new Map<string, number>();
+    for (const e of events) {
+      if (e.type !== 'damage' || e.amount <= 0) continue;
+      if (b?.units.find((u) => u.id === e.unit)?.side !== 'wright') continue;
+      out.set(e.unit, (out.get(e.unit) ?? 0) + e.amount);
+    }
+    return [...out].map(([unit, damage]) => ({ unit, damage }));
+  }
+
+  function peekNow(): PeekTarget[] {
+    if (scene.opts.bot || scene.sel.unit === null || scene.sel.armed) return [];
+    if (scene.state().battle?.phase !== 'player' || scene.queue.busy) return [];
+    const all = peekTargets(scene.state(), scene.legal(), scene.sel.unit, (a) =>
+      scene.controller.preview(a),
+    );
+    // Aiming: the chips stay on the Drowned this ability can hit, so the lit tiles that matter
+    // stand out from the rest of its lines (input12: Gust's target was hard to find).
+    return scene.sel.ability === null ? all : all.filter((t) => t.ability === scene.sel.ability);
+  }
+}
