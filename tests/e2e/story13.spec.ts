@@ -59,7 +59,9 @@ test('the prologue plays once before the first battle, and Skip is always there'
     const b = (window as unknown as Win).__sw.battle;
     return !!b && !b.busy();
   });
-  await expect(page.locator('.sw-turn__aim')).toBeVisible();
+  // fix25a: in portrait the battle-1 bonus pill takes the aim line's place.
+  await expect(page.locator('.sw-turn__bonus')).toBeVisible();
+  await expect(page.locator('.sw-turn__aim')).toBeHidden();
 });
 
 test('a bark is a slim line under the top bar that ignores taps and fades', async ({ page }) => {
