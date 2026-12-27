@@ -82,6 +82,7 @@ const VOICE_RATE: Record<string, number> = {
   siphon: 1,
   tidecaller: 0.94,
   harpooner: 0.98,
+  raker: 1.04,
   shellback: 0.84,
   singer: 1.2,
 };
@@ -169,6 +170,7 @@ export const MELEE_LEAD = ATTACK_LEAD;
 
 const ATTACK_SOUND = {
   melee: 'attack.claw',
+  sweep: 'attack.claw',
   lob: 'attack.spit',
   flood: 'attack.flood',
   pull: 'maelstrom.groan',
@@ -515,7 +517,10 @@ export function planCues(
         } else {
           // D6: the rear's growl, then the blow (the anticipation carries the threat).
           add('drowned.growl', { at, rate: voiceRate(unitDef(state, e.unit)), gain: 0.8 });
-          add(ATTACK_SOUND[i.kind], { at, delay: i.kind === 'melee' ? ATTACK_LEAD : 0 });
+          add(ATTACK_SOUND[i.kind], {
+            at,
+            delay: i.kind === 'melee' || i.kind === 'sweep' ? ATTACK_LEAD : 0,
+          });
         }
         if (i.kind === 'pull') ducks(0.8);
         // sync10: a spitter's blow waits for its glob to land, as a melee one for its lunge.

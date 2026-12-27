@@ -11,8 +11,9 @@
  * the real hub from e2e (the hub is on since D-029; stormwatch.spec.ts checks the shipped build).
  * Specs import `test` and `expect` from this file.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test as base, type Page, type Route } from '@playwright/test';
-import TEXT from '../../src/content/data/text.json';
 import { STORMWATCH_HUB_URL } from '../../src/stormwatch/config';
 
 export * from '@playwright/test';
@@ -40,6 +41,11 @@ export const STORY_SCENES = [
   'eye',
   'ending',
 ];
+
+/** text.json, read rather than imported: Playwright's loader wants an import attribute on JSON. */
+const TEXT = JSON.parse(
+  readFileSync(join(process.cwd(), 'src', 'content', 'data', 'text.json'), 'utf8'),
+) as { intro: { unit: Record<string, unknown>; weather: Record<string, unknown> } };
 
 /**
  * Every kind with an intro card, weather included: read from text.json `intro`, as
@@ -104,7 +110,7 @@ export const test = base.extend<{
   intros: [
     async ({ context, introsSeen }, use) => {
       if (introsSeen) {
-        await context.addInitScript((kinds: string[]) => {
+        await context.addInitScript((kinds: readonly string[]) => {
           try {
             const env = { v: 1, t: 0, d: { version: 1, seen: kinds } };
             localStorage.setItem('thunderclap:squallwright:intros', JSON.stringify(env));

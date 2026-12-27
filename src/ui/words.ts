@@ -526,6 +526,13 @@ export function intentWords(b: BattleState, u: Unit, intent: Intent | null): str
       const what = targetWords(b, u.x + intent.dx, u.y + intent.dy, u);
       return t('words.intent.melee', { damage: intent.damage, what });
     }
+    case 'sweep': {
+      // The Raker: the front tile and both beside it. Read on the board as it stands.
+      const hit = hitParts(b, attackOutcome(b, u, intent), u);
+      return hit.length
+        ? t('words.intent.sweepHit', { damage: intent.damage, hit: hit.join(', ') })
+        : t('words.intent.sweep', { damage: intent.damage });
+    }
     case 'lob': {
       const what = targetWords(b, intent.x, intent.y, u);
       return t('words.intent.lob', { damage: intent.damage, what });

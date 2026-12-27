@@ -152,6 +152,23 @@
     "abilities": [],
     "nextPhase": null
   },
+  "raker": {
+    "id": "raker",
+    "name": "Raker",
+    "side": "drowned",
+    "hp": 3,
+    "move": 3,
+    "size": 1,
+    "armor": 0,
+    "braced": false,
+    "flier": false,
+    "boss": false,
+    "drinksLightning": false,
+    "freezable": true,
+    "attack": { "kind": "sweep", "damage": 1 },
+    "abilities": [],
+    "nextPhase": null
+  },
   "maelstrom": {
     "id": "maelstrom",
     "name": "The Maelstrom",

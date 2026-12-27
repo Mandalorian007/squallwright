@@ -67,7 +67,9 @@ export function isLightning(source: string): boolean {
 
 /** How long an attacker's blow takes to land after its beat opens (wind-up or flight). */
 export function attackLead(intent: Intent): number {
-  return intent.kind === 'melee' ? ATTACK_LEAD : intent.kind === 'lob' ? LOB_FLIGHT : 0;
+  // enemies21: the Raker's sweep is a lunge too, like a melee blow.
+  const lunge = intent.kind === 'melee' || intent.kind === 'sweep';
+  return lunge ? ATTACK_LEAD : intent.kind === 'lob' ? LOB_FLIGHT : 0;
 }
 
 /** The lead of the attack in this group (0 when there is none). */

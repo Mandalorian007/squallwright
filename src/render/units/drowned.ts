@@ -9,6 +9,7 @@
  * - Siphon: floats; glows when fed.
  * - Tidecaller: rises from its puddle.
  * - Harpooner: a whaler with a raised harpoon.
+ * - Raker: a broad shell carrying a wide bone rake crosswise.
  * - Maelstrom (2×2): a toothed eye that fills its ring.
  */
 import { type ModelBuilder as B, ModelBuilder, type ModelDef } from './build';
@@ -560,6 +561,81 @@ export function animateHarpooner(a: AnimIn, out: AnimOut): void {
   nudge(p, HP.coil, 0, 0, 0, 0, 0.6 * r, 0);
   const h = jolt(a.hit);
   nudge(p, HP.body, 0, -0.02 * h, 0, -0.3 * h, 0, 0.15 * h);
+  out.glow[2] = 1 + 0.4 * w + 0.4 * r;
+}
+
+// ── Raker ────────────────────────────────────────────────────────────────────────────────────
+
+const RK = { root: 0, body: 1, head: 2, rake: 3 } as const;
+
+/**
+ * A drowned reaper (enemies21): a low, broad silt-crusted shell on four stubby legs, carrying a
+ * wide bone rake crosswise in front of it, five rust tines pointing forward. The rake is as wide
+ * as the swing is: three tiles across one face, so its silhouette is a bar, not a point.
+ */
+export function buildRaker(): ModelDef {
+  const b = new ModelBuilder();
+  const root = b.joint('root', -1, 0, 0, 0);
+  const body = b.joint('body', root, 0, 0.04, 0);
+  const head = b.joint('head', body, 0, 0.22, 0.1);
+  const rake = b.joint('rake', body, 0, 0.16, 0.2);
+
+  // A broad, flat shell: wider than it is tall, crusted with silt.
+  b.ball(body, C.foeBody, { at: [0, 0.12, -0.04], size: [0.5, 0.2, 0.42] });
+  b.ball(body, C.silt, { at: [0, 0.2, -0.08], size: [0.34, 0.1, 0.28] });
+  barnacles(b, body, 5, 0, 0.17, -0.06, 0.2, 0.06, 0.16, 13);
+  for (const x of [-0.17, 0.17])
+    for (const z of [-0.14, 0.06])
+      b.cyl(body, C.foeBody, { at: [x, 0.0, z], size: [0.06, 0.06, 0.06] }, 0.5, 0.5, 5);
+  // Head: a low bone brow with two eyes, set forward under the shell.
+  b.ball(head, C.bone, { at: [0, 0.22, 0.12], size: [0.16, 0.09, 0.12] });
+  for (const x of [-0.04, 0.04]) {
+    b.ball(head, C.drownedEye, { at: [x, 0.23, 0.175], size: 0.04, glow: 'eye', power: EYE }, 0);
+  }
+  // Two short arms out to the rake's bar.
+  for (const x of [-0.12, 0.12]) {
+    b.tube(rake, C.foeBody, [x, 0.12, 0.08, x * 1.3, 0.16, 0.2], 0.026, { at: [0, 0, 0] }, 5);
+  }
+  // The rake: a bone bar laid crosswise, tines pointing forward and down.
+  b.cyl(
+    rake,
+    C.bone,
+    { at: [0, 0.16, 0.22], size: [0.032, 0.66, 0.032], rot: [0, 0, Math.PI / 2] },
+    0.5,
+    0.5,
+    6,
+  );
+  for (let i = 0; i < 5; i++) {
+    const x = -0.28 + i * 0.14;
+    b.cyl(
+      rake,
+      C.rust,
+      { at: [x, 0.13, 0.3], size: [0.035, 0.16, 0.035], rot: [1.9, 0, 0] },
+      0,
+      0.5,
+      5,
+    );
+  }
+  return b.build();
+}
+
+export function animateRaker(a: AnimIn, out: AnimOut): void {
+  const p = out.pose;
+  resetPose(p);
+  const t = a.t + a.phase;
+  const sway = Math.sin(t * 1.2);
+  nudge(p, RK.body, 0, 0.01 * Math.sin(t * 1.8), 0, 0, 0.04 * sway, 0);
+  nudge(p, RK.rake, 0, 0.01 * Math.sin(t * 1.6), 0, 0.04 * Math.sin(t * 1.6), 0, 0);
+  // Scuttle.
+  const sc = Math.sin(a.stride * 2);
+  nudge(p, RK.body, 0, 0.015 * Math.abs(sc) * a.gait, 0, 0, 0, 0.06 * sc * a.gait);
+  // Swing: the rake lifts and winds to one side, then sweeps flat across the front.
+  const w = windup(a.act);
+  const r = release(a.act);
+  nudge(p, RK.body, 0, 0, -0.03 * w + 0.06 * r, -0.15 * w + 0.12 * r, 0.25 * w - 0.35 * r, 0);
+  nudge(p, RK.rake, 0, 0.06 * w - 0.04 * r, 0.06 * r, -0.4 * w + 0.35 * r, 0.5 * w - 0.7 * r, 0);
+  const h = jolt(a.hit);
+  nudge(p, RK.body, 0, -0.02 * h, 0, -0.25 * h, 0, 0.12 * h);
   out.glow[2] = 1 + 0.4 * w + 0.4 * r;
 }
 

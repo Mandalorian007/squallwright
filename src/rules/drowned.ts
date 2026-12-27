@@ -104,6 +104,18 @@ export function intentTiles(ctx: Ctx, intent: Intent, from: Coord, u: Unit): Coo
       const y = from.y + intent.dy;
       return inBounds(s, x, y) ? [{ x, y }] : [];
     }
+    case 'sweep': {
+      // The front tile, then its neighbours across the swing (left then right of a north swing).
+      const fx = from.x + intent.dx;
+      const fy = from.y + intent.dy;
+      const out: Coord[] = [];
+      for (const k of [0, -1, 1]) {
+        const x = fx + k * Math.abs(intent.dy);
+        const y = fy + k * Math.abs(intent.dx);
+        if (inBounds(s, x, y)) out.push({ x, y });
+      }
+      return out;
+    }
     case 'lob':
       return inBounds(s, intent.x, intent.y) ? [{ x: intent.x, y: intent.y }] : [];
     case 'flood': {
@@ -211,6 +223,13 @@ function optionsAt(ctx: Ctx, u: Unit, def: UnitDef, at: Coord): (Intent | null)[
         if (inBounds(s, at.x + DX[d], at.y + DY[d]))
           out.push({ kind: 'melee', dx: DX[d], dy: DY[d], damage: dmg });
       }
+      return out;
+    }
+    case 'sweep': {
+      const out: Intent[] = [];
+      for (const d of DIRS)
+        if (inBounds(s, at.x + DX[d], at.y + DY[d]))
+          out.push({ kind: 'sweep', dx: DX[d], dy: DY[d], damage: a.damage });
       return out;
     }
     case 'lob': {
@@ -364,7 +383,7 @@ export function telegraphUnit(ctx: Ctx, u: Unit): void {
 // Attacks (R-11.2)
 // ---------------------------------------------------------------------------------------------
 
-/** Hit one tile for a melee/lob/line: a unit takes damage, a house is hit, else nothing. */
+/** Hit one tile for a melee/sweep/lob/line: a unit takes damage, a house is hit, else nothing. */
 function hitTile(ctx: Ctx, p: Coord, dmg: number): void {
   const v = unitAt(ctx.s, p.x, p.y);
   if (v) {
@@ -412,6 +431,7 @@ export function attackUnit(ctx: Ctx, u: Unit): void {
       break;
     }
     case 'lob':
+    case 'sweep':
       for (const p of tiles) hitTile(ctx, p, intent.damage);
       break;
     case 'flood':

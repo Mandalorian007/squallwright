@@ -131,3 +131,115 @@ describe('the Harpooner (enemies21: line + drag, data only)', () => {
     }
   });
 });
+
+describe('the Raker (enemies21: a new sweep attack, R-11.2)', () => {
+  const sweep = (dx: number, dy: number): Intent => ({ kind: 'sweep', dx, dy, damage: 1 });
+
+  it('is a small Drowned with a 1-damage sweep', () => {
+    expect(content.units.raker!.attack).toEqual({ kind: 'sweep', damage: 1 });
+  });
+
+  it('hits the tile it faces and both beside it, 1 each', () => {
+    const s = setup([
+      { id: 'wren', def: 'wren', x: 1, y: 3 },
+      { id: 'osric', def: 'osric', x: 2, y: 3 },
+      { id: 'hesper', def: 'hesper', x: 3, y: 3 },
+      { id: 'r1', def: 'raker', x: 2, y: 2, intent: sweep(0, 1) },
+    ]);
+    const r = endTurn(s);
+    const atk = r.events.find((e) => e.type === 'attack');
+    expect(atk).toMatchObject({
+      tiles: [
+        { x: 2, y: 3 },
+        { x: 1, y: 3 },
+        { x: 3, y: 3 },
+      ],
+    });
+    for (const id of ['wren', 'osric', 'hesper']) {
+      const u = unit(r.state, id)!;
+      expect(u.hp, id).toBe(content.units[id]!.hp - 1);
+    }
+  });
+
+  it('a west swing runs down the column: north, then south of the front tile', () => {
+    const s = setup([
+      { id: 'wren', def: 'wren', x: 0, y: 1 },
+      { id: 'r1', def: 'raker', x: 1, y: 2, intent: sweep(-1, 0) },
+    ]);
+    const r = endTurn(s);
+    expect(r.events.find((e) => e.type === 'attack')).toMatchObject({
+      tiles: [
+        { x: 0, y: 2 },
+        { x: 0, y: 1 },
+        { x: 0, y: 3 },
+      ],
+    });
+    expect(unit(r.state, 'wren')!.hp).toBe(content.units.wren!.hp - 1);
+  });
+
+  it('drops the tiles off the board at an edge', () => {
+    const s = setup([
+      { id: 'wren', def: 'wren', x: 5, y: 5 },
+      { id: 'r1', def: 'raker', x: 0, y: 0, intent: sweep(0, 1) },
+    ]);
+    const atk = endTurn(s).events.find((e) => e.type === 'attack');
+    expect(atk).toMatchObject({
+      tiles: [
+        { x: 0, y: 1 },
+        { x: 1, y: 1 },
+      ],
+    });
+  });
+
+  it('hits every house in its swing and its own kind too', () => {
+    const s = setup(
+      [
+        { id: 'wren', def: 'wren', x: 5, y: 5 },
+        { id: 'b1', def: 'beetle', x: 3, y: 3, hp: 3, intent: null },
+        { id: 'r1', def: 'raker', x: 2, y: 2, intent: sweep(0, 1) },
+      ],
+      ['gggggg', 'gggggg', 'gggggg', 'ghgggg', 'gggggg', 'gggggg'],
+    );
+    const r = endTurn(s);
+    expect(r.events.filter((e) => e.type === 'houseHit').length).toBe(1);
+    expect(unit(r.state, 'b1')!.hp).toBe(2);
+  });
+
+  it('frozen, it skips the swing', () => {
+    const s = setup([
+      { id: 'wren', def: 'wren', x: 2, y: 3 },
+      { id: 'r1', def: 'raker', x: 2, y: 2, intent: sweep(0, 1) },
+    ]);
+    s.battle!.units.find((u) => u.id === 'r1')!.frozen = true;
+    const r = endTurn(s);
+    expect(unit(r.state, 'wren')!.hp).toBe(content.units.wren!.hp);
+  });
+
+  it('aims where its swing catches two heroes rather than one (R-11.4)', () => {
+    // Two heroes side by side south of the Raker's reach, one alone to the north. Score: 12 vs 6.
+    const s = setup([
+      { id: 'wren', def: 'wren', x: 2, y: 5 },
+      { id: 'osric', def: 'osric', x: 3, y: 5 },
+      { id: 'hesper', def: 'hesper', x: 2, y: 0 },
+      { id: 'r1', def: 'raker', x: 2, y: 3, intent: null },
+    ]);
+    const after = endTurn(s).state;
+    const r1 = unit(after, 'r1')!;
+    expect(r1.intent?.kind).toBe('sweep');
+    const it = r1.intent as Extract<Intent, { kind: 'sweep' }>;
+    const front = { x: r1.x + it.dx, y: r1.y + it.dy };
+    const hit = [0, -1, 1].map((k) => ({
+      x: front.x + k * Math.abs(it.dy),
+      y: front.y + k * Math.abs(it.dx),
+    }));
+    const covers = (x: number, y: number) => hit.some((p) => p.x === x && p.y === y);
+    expect(covers(2, 5) && covers(3, 5)).toBe(true);
+  });
+
+  it('stands on the Ice Road and Black Ice from the start', () => {
+    for (const id of ['ice-road', 'black-ice']) {
+      const setupMap = setupForMap(content, id, { seed: `enemies21/${id}` });
+      expect(setupMap.map.units.some((u) => u.def === 'raker')).toBe(true);
+    }
+  });
+});

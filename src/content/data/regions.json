@@ -44,7 +44,7 @@
     "blurb": "The wind never stops on the cliffs. Push the Drowned off the edge before it pushes you. The beetles here are old and hardy: 4 HP.",
     "mapPool": ["sea-wall", "the-stair", "windbreak", "needles", "the-light"],
     "bossMap": "blowhole",
-    "hardy": ["beetle"],
+    "hardy": ["beetle", "harpooner"],
     "enemyPool": [
       {
         "def": "beetle",
@@ -86,7 +86,7 @@
     "blurb": "The fens are freezing over. Ice carries whatever is pushed onto it, and frost holds whoever stays. Hardy beetles here too: 4 HP.",
     "mapPool": ["lantern-mere", "ice-road", "floodmeadow", "reed-maze", "black-ice"],
     "bossMap": "still-pool",
-    "hardy": ["beetle"],
+    "hardy": ["beetle", "raker"],
     "enemyPool": [
       {
         "def": "beetle",
@@ -98,6 +98,10 @@
       },
       {
         "def": "spitter",
+        "weight": 1
+      },
+      {
+        "def": "raker",
         "weight": 1
       }
     ],

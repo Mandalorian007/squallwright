@@ -87,9 +87,14 @@
       "def": "harpooner",
       "x": 2,
       "y": 4
+    },
+    {
+      "def": "raker",
+      "x": 3,
+      "y": 5
     }
   ],
-  "spawnSchedule": [1, 1, 1],
+  "spawnSchedule": [1, 1, 0],
   "turnLimit": 4,
   "blurb": "Every tile and every Drowned in one place, for testing.",
   "teaches": "Not a battle: a dev board with every tile kind and every regular Drowned, for the board, units and fx lanes.",
@@ -116,6 +121,10 @@
     },
     {
       "def": "harpooner",
+      "weight": 1
+    },
+    {
+      "def": "raker",
       "weight": 1
     }
   ],
