@@ -34,7 +34,9 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { prewarmAudio } from './audio/prewarm';
 import { loadContent, SANDBOX_MAP, setupForMap } from './content';
+import { type CopyKey, t } from './content/copy';
 import { STORY_FOLLOWS } from './content/story';
+import { unlockTable } from './content/unlocks';
 import {
   type BattleRecord,
   type BattlesSave,
@@ -74,9 +76,23 @@ import { showLostSaveNotice } from './game/save-notice';
 import { bootSettings, readSettings } from './game/settings';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
+import {
+  activeTint,
+  chooseScheme,
+  createUnlocksSave,
+  earnedSchemes,
+  extrasFor,
+  loadUnlocks,
+  markSeen,
+  revealOf,
+  type UnlocksSave,
+  unlockRows,
+  unseenUnlocks,
+} from './game/unlocks';
+import { heroTint, heroTintedCount, setHeroTint } from './render/units/scheme';
 import { runDifficulty, withDifficulty } from './rules/difficulty';
 import { battleStars } from './rules/goals';
-import type { GameState, MapId, RunState } from './rules/types';
+import type { GameState, MapId, RunState, UpgradeId } from './rules/types';
 import type { BattleEndInfo } from './scenes/battle';
 import {
   type BattleOptions,
@@ -100,7 +116,7 @@ import {
 } from './stormwatch';
 import { installDiscordUi } from './stormwatch/ui';
 import { decorateReplayResult, LEVELS_FALLBACK, openBattleList } from './ui/battle-list';
-import { LIFETIME_FALLBACK, openRecordsPage } from './ui/records-page';
+import { LIFETIME_FALLBACK, openRecordsPage, type UnlocksSection } from './ui/records-page';
 import { openDifficultyPicker } from './ui/settings';
 import { noteStoryWin, openStoryStore, storyWins } from './ui/story-card';
 
@@ -215,6 +231,105 @@ async function main(root: HTMLElement): Promise<void> {
     }
     return recordsSlot;
   };
+  // unlocks21: star unlocks (game/unlocks.ts). Earned ones come from the star total; the slot keeps
+  // only the chosen hero colours and which unlocks were revealed. The same dev runs never write it.
+  let unlocksSlot: UnlocksSave | null | undefined;
+  const unlocksSave = (): UnlocksSave | null => {
+    if (routes.situation || bot) return null;
+    if (unlocksSlot === undefined) {
+      try {
+        unlocksSlot = createUnlocksSave();
+      } catch {
+        unlocksSlot = null;
+      }
+    }
+    return unlocksSlot;
+  };
+  const unlocks = () => unlockTable(loadContent().upgrades);
+  const totalStars = () => starSum(loadBattles(battlesSave()));
+  /** The chosen hero colours (if earned) onto the unit tint. */
+  const applyScheme = () =>
+    setHeroTint(activeTint(unlocks(), totalStars(), loadUnlocks(unlocksSave())));
+  /** Upgrades a new run may offer beyond the base six (none for bots and situations). */
+  const runExtras = () => (bot || routes.situation ? [] : extrasFor(unlocks(), totalStars()));
+  const upgradeName = (id: string) => loadContent().upgrades[id as UpgradeId]?.name ?? id;
+  const heroOf = (id: string) => {
+    const w = loadContent().upgrades[id as UpgradeId]?.wright;
+    return w ? (loadContent().units[w]?.name ?? w) : '';
+  };
+  const schemeName = (id: string) => t(`unlocks.schemes.${id}` as CopyKey);
+  /** "New: …" for each unlock crossed and not yet revealed, then marked seen. */
+  const revealUnlocks = (delay: number) => {
+    const save = unlocksSave();
+    if (!save) return;
+    const fresh = unseenUnlocks(unlocks(), totalStars(), loadUnlocks(save));
+    const said = revealOf(fresh);
+    if (!said) return;
+    markSeen(
+      save,
+      fresh.map((u) => u.id),
+    );
+    const { lead, more } = said;
+    const name = lead.upgrade ? upgradeName(lead.upgrade) : schemeName(lead.scheme ?? '');
+    // One toast, always: several new unlocks at once (an old save's stars) become one summary.
+    const line =
+      more > 0
+        ? t('unlocks.newMany', { name, more })
+        : lead.upgrade
+          ? t('unlocks.newUpgrade', { name, hero: heroOf(lead.upgrade) })
+          : t('unlocks.newScheme', { name });
+    window.setTimeout(() => {
+      try {
+        // Under a calm screen's header (the run strip), as the hub's toast queue places them.
+        const stack = (ctx.ui.toasts as { element?: HTMLElement }).element;
+        const below = document.querySelector<HTMLElement>('[data-testid="run-strip"]');
+        const layer = stack
+          ? ((stack.offsetParent as HTMLElement | null) ?? stack.parentElement)
+          : null;
+        if (stack && below?.isConnected && layer) {
+          const lr = layer.getBoundingClientRect();
+          const scale = layer.offsetHeight > 0 ? lr.height / layer.offsetHeight : 1;
+          const top = (below.getBoundingClientRect().bottom - lr.top) / (scale || 1) + 6;
+          stack.style.top = `${Math.max(0, Math.round(top))}px`;
+          window.setTimeout(() => {
+            if (stack.style.top === `${Math.max(0, Math.round(top))}px` && !stack.dataset.swCalm)
+              stack.style.removeProperty('top');
+          }, 6000);
+        }
+        const span = document.createElement('span');
+        span.className = 'sw-disc-toast';
+        span.dataset.testid = 'unlock-toast';
+        span.textContent = line;
+        ctx.ui.toasts.show(span, { tone: 'success', duration: 5200 });
+      } catch {
+        // A toast that can't show is never the player's problem.
+      }
+    }, delay);
+  };
+  /** The Records page's Unlocks section. */
+  const unlocksSection = (): UnlocksSection => {
+    const table = unlocks();
+    const stars = totalStars();
+    return {
+      got: stars,
+      rows: unlockRows(table, stars).map((r) => ({
+        id: r.id,
+        name: r.kind === 'upgrade' ? upgradeName(r.of) : schemeName(r.of),
+        line:
+          r.kind === 'upgrade'
+            ? t('unlocks.upgradeLine', { hero: heroOf(r.of) })
+            : t('unlocks.schemeLine'),
+        stars: r.stars,
+        earned: r.earned,
+      })),
+      schemes: earnedSchemes(table, stars).map((id) => ({ id, name: schemeName(id) })),
+      chosen: loadUnlocks(unlocksSave()).scheme,
+      onScheme: (id) => {
+        chooseScheme(unlocksSave(), unlocks(), totalStars(), id);
+        applyScheme();
+      },
+    };
+  };
   const levelsWords = () => loadContent().text.levels ?? LEVELS_FALLBACK;
   /** A won battle (a run's or a replay; never the daily or the sandbox) keeps its best stars. */
   const keepBest = (s: GameState, daily: boolean): WinNote | null => {
@@ -319,6 +434,8 @@ async function main(root: HTMLElement): Promise<void> {
 
   const openRun = (given: GameState, fromBattle = false, lastHits?: number) => {
     probe = null;
+    // unlocks21: a threshold the last win crossed, said on the calm run screen (not over the board).
+    if (fromBattle) revealUnlocks(700);
     const save = slot();
     // The run is over: its end screen is the last of it, and the slot is emptied.
     const over = runOver(given);
@@ -383,7 +500,7 @@ async function main(root: HTMLElement): Promise<void> {
       if (save) writeSave(save, first);
       return battle({ start: first });
     }
-    const state = newRunState(rules, seed, level);
+    const state = newRunState(rules, seed, level, runExtras());
     if (state.run) report?.runBegun(state.run, previous);
     if (state.run) noteEnd(recordsSave(), runStart(state.run));
     if (save) writeSave(save, state);
@@ -417,6 +534,9 @@ async function main(root: HTMLElement): Promise<void> {
   };
 
   const toTitle = (opts: { battles?: boolean } = {}) => {
+    // unlocks21: the hero colours, and any unlock not yet revealed (stars from before, a Continue).
+    applyScheme();
+    revealUnlocks(700);
     probe = null;
     runProbe = null;
     // Dev runs (situations, bots) never offer to continue the player's save.
@@ -470,7 +590,12 @@ async function main(root: HTMLElement): Promise<void> {
           ? {
               records: {
                 label: lifetime.title,
-                onOpen: () => openRecordsPage(ctx.ui.stack, document, { ...view, words: lifetime }),
+                onOpen: () =>
+                  openRecordsPage(ctx.ui.stack, document, {
+                    ...view,
+                    words: lifetime,
+                    unlocks: unlocksSection(),
+                  }),
               },
             }
           : {}),
@@ -530,6 +655,8 @@ async function main(root: HTMLElement): Promise<void> {
       },
       /** story21: the run screens as a battle ending at `s` opens them (its story scene first). */
       afterBattle: (s: GameState) => toRun(s, true),
+      /** unlocks21: the hero colour tint in effect, and hero instances drawn with one so far. */
+      heroTint: () => ({ tint: heroTint(), drawn: heroTintedCount() }),
       /** Write a state into the player's run slot (tests stage a save, then Continue). */
       keep: (state: GameState) => {
         const save = openSave();
@@ -539,6 +666,7 @@ async function main(root: HTMLElement): Promise<void> {
     exposeDev(handle);
   }
 
+  applyScheme();
   let opened = false;
   if (import.meta.env.DEV && routes.scene) {
     if (routes.scene === 'battle') {

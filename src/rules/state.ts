@@ -153,6 +153,7 @@ export function cloneGame(g: GameState): GameState {
           pages: g.run.pages.slice(),
           totals: { ...g.run.totals },
           ...(g.run.party ? { party: g.run.party.slice() } : {}),
+          ...(g.run.extras ? { extras: g.run.extras.slice() } : {}),
         }
       : null,
     battle: g.battle ? cloneBattle(g.battle) : null,

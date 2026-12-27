@@ -1,0 +1,107 @@
+{
+  "id": "hook-gully",
+  "name": "Hook Gully",
+  "region": "gale-cliffs",
+  "kind": "battle",
+  "rows": [
+    "ggggcggg",
+    "ggrgcggg",
+    "ggggcggg",
+    "gggggggg",
+    "ggggcgrg",
+    "ghggcggg",
+    "ggggchgg",
+    "gghgcggg"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 5
+    },
+    {
+      "x": 2,
+      "y": 6
+    },
+    {
+      "x": 6,
+      "y": 5
+    },
+    {
+      "x": 6,
+      "y": 7
+    },
+    {
+      "x": 1,
+      "y": 6
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 5,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 1
+    }
+  ],
+  "units": [
+    {
+      "def": "harpooner",
+      "x": 5,
+      "y": 1
+    },
+    {
+      "def": "beetle",
+      "x": 2,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 7,
+      "y": 0
+    }
+  ],
+  "spawnSchedule": [0, 1, 0, 0],
+  "turnLimit": 5,
+  "blurb": "A crack splits the headland. Push the Drowned into it from either side, and stay out of a hook thrown across it.",
+  "teaches": "A one-tile crack runs north to south, crossed in one place. A sideways push drops a Drowned in; a Harpooner hooking across the crack drags a wright in.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 2
+    },
+    {
+      "def": "harpooner",
+      "weight": 3
+    },
+    {
+      "def": "spitter",
+      "weight": 1
+    }
+  ]
+}

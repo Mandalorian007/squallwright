@@ -1,0 +1,103 @@
+{
+  "id": "the-spit",
+  "name": "The Spit",
+  "region": "gale-cliffs",
+  "kind": "battle",
+  "rows": [
+    "gggggggg",
+    "ggrggggg",
+    "cggggggc",
+    "ccggggcc",
+    "ccghggcc",
+    "ccggghcc",
+    "ccggggcc",
+    "cccghccc"
+  ],
+  "deploy": [
+    {
+      "x": 4,
+      "y": 3
+    },
+    {
+      "x": 3,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 4
+    },
+    {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 3
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 0
+    },
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 6,
+      "y": 0
+    },
+    {
+      "x": 7,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 1
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 0,
+      "y": 1
+    },
+    {
+      "def": "harpooner",
+      "x": 5,
+      "y": 0
+    },
+    {
+      "def": "beetle",
+      "x": 7,
+      "y": 1
+    }
+  ],
+  "spawnSchedule": [0, 1, 0, 0],
+  "turnLimit": 5,
+  "blurb": "A narrow spit with the houses at its tip. Every sideways push off the spit is a fall, for them and for you.",
+  "teaches": "A four-tile spit with cliff on both sides. The Drowned must walk down it to reach the houses, so a push or a gust across it drops one.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 5
+    },
+    {
+      "def": "harpooner",
+      "weight": 1
+    }
+  ]
+}

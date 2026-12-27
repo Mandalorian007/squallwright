@@ -69,11 +69,16 @@ passed (177/178). The one failure left was the pinned pool list in step 4.
    - Reedwater's tutorial run ignores the shuffle: it plays `TUTORIAL_MAPS` in
      `src/scenes/flow.ts` (Millrace, Sluice, Reedbeds). Only edit that list to change a lesson.
    - The Daily Squall draws from every pool except Reedwater's. A new map there changes past
-     days' maps: bump the daily seed keys (`squallwright-daily:v1:` and
-     `squallwright-daily:v2:cycle:` in `src/rules/rng.ts`), as the header of
-     `src/game/daily/setup.ts` asks.
+     days' maps: bump the cycle key (`squallwright-daily:v3:cycle:` in
+     `src/game/daily/setup.ts` `cycleOrder`). The date seed (`squallwright-daily:v1:` in
+     `src/rules/rng.ts`) only needs a bump when the day's other draws change.
 4. **[code] `src/content/regions.test.ts`.** It pins each region's pool list ("gale-cliffs: 1
-   battle … from a pool of 5"). Add the id there. ⟳ testkeys.
+   battle … drawn from its pool"). Add the id there, plus one invariant test for the
+   map's idea in the same file. ⟳ testkeys.
+   - The daily cycle key in `src/game/daily/setup.ts` moves with the pool (regions2: v3), and the
+     Daily #7 tests (`hint9.test.ts`, `readout.test.ts`) pin their pool to Needles.
+   - Balance: `node scripts/kit-stats.ts 80 --battles --houses --bot=strong,casual <id>` for a
+     lone-battle 3★ rate (strong ~40–55%), then a full `--houses` run.
 5. Check it: `pnpm exec vitest run src/content`, then open `?scene=maps&map=<id>&hand=1`.
 
 A **boss map** is the same, with `kind: "boss"` and the region's `bossMap` set to it.
@@ -519,7 +524,11 @@ The best-stars record (`battles` slot, `src/game/battles.ts`) and the lifetime r
 slot, `src/game/records.ts`, `RECORDS_MIGRATIONS`) are versioned the same way: bump
 `BATTLES_VERSION` (or `RECORDS_VERSION`), add a migration step and a case in its test. A
 new progress slot of any kind goes in `PROGRESS_SLOTS` (`src/game/settings.ts`) so Reset progress
-clears it.
+clears it. The star unlocks slot (`unlocks`, `src/game/unlocks.ts`, `UNLOCKS_MIGRATIONS`) holds only the
+chosen hero colours and the revealed set; what is earned is always derived from the battles
+record's star total against `content/data/unlocks.json` (thresholds, extra upgrades, tint schemes;
+validated by `content/unlocks.ts`). A new unlock is a row there (an extra upgrade also needs
+`"extra": true` in upgrades.json, its rule, an R-4.5 row and a `t()` name) plus a test.
 
 **Error screens** (`src/game/crash/`): a scene that throws shows "Something went wrong" with
 Reload and Back to title; a stale deploy shows "New version available". To try them on the dev

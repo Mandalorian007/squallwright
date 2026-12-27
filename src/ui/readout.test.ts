@@ -496,8 +496,16 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
   it('the real Daily #7 forecast after the old hinted turn says Wren will fall', () => {
     // stars18: Needles' houses and openings moved off the spawn edge; Daily #7 keeps the old board.
     const live = loadContent();
+    // regions2: the squall's pool grew and its deal moved; keep Daily #7 on Needles.
+    const regions = Object.fromEntries(
+      Object.entries(live.regions).map(([id, r]) => [
+        id,
+        { ...r, mapPool: id === 'gale-cliffs' ? ['needles'] : id === 'reedwater' ? r.mapPool : [] },
+      ]),
+    );
     const content = {
       ...live,
+      regions,
       maps: { ...live.maps, needles: { ...live.maps.needles, ...oldNeedles } },
     } as typeof live;
     const rules = createRules(content);

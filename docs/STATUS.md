@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-26 (wave 18–21 merges, D-054–D-073). The PM keeps this current at each merge.
+Updated 2026-12-26 (wave 18–21 merges, D-054–D-079). The PM keeps this current at each merge.
 
 ## Now
 The game is complete as a game. It is live on GitHub Pages and on the Stormwatch hub (staging
@@ -16,15 +16,17 @@ hub, game listed publicly since 12-16).
   crash screen with save backup, new-version reload prompt, Settings (reduce motion, large text,
   vibration, reset progress, About), no-WebGPU fallback screen, How to play,
   Stormwatch link (Discord) with achievements and anonymous events.
+- **Progress:** three difficulty levels, Battles replay, a Records page, star unlocks (extra
+  upgrades and hero tints), lost and arrival story beats, and a next-storm prompt after a win.
 - **Owner goal (12-26):** a production-level feature set, where any request is a trivial change.
   The production audit put the features at about 65% and changeability at about 60%; the plan to
   close both is in [PLAN.md](PLAN.md).
 
 ## What is checked, and how
-- `pnpm check`: typecheck, Biome, boundaries, public scan and about 1,430 unit tests in about
-  150 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
+- `pnpm check`: typecheck, Biome, boundaries, public scan and about 1,650 unit tests in about
+  180 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
   (D-064). `pnpm gate:quick` is for small changes.
-- `pnpm gate`: adds the build and 42 e2e specs (about 245 tests, about 5 minutes) under the
+- `pnpm gate`: adds the build and 53 e2e specs (about 315 tests, about 7 minutes) under the
   machine-wide e2e lock.
 - Contracts with their own tests: `src/rules/preview-truth.test.ts` (D-039, previews equal
   results), `src/scenes/guide-truth.test.ts` (D-046, every prompt is a good move),
@@ -44,14 +46,14 @@ hub, game listed publicly since 12-16).
 | 18 | tidy18, depth18, legible18, boss18, frame18, truth18, chain18, hearts18 | D-054–D-061 |
 | 19–20 | docs, gatefast, settings, crash recovery, install and share, audio pass | D-062–D-066 |
 | 19–21 | registry, hero panel room, Battles replay, Records, copy in text.json, HUD split, difficulty | D-067–D-073 |
+| 21 | HUD and battle copy keys, fx split, story beats, battle-scene split, Harpooner and Raker, star unlocks | D-074–D-079 |
 
 ## Lanes running
 | Lane | Wave | Scope |
 |---|---|---|
-| copykeys2 | 21 | HUD and battle.ts copy into text.json |
+| regions2 | 21 | more regions (in progress) |
+| testkeys | 21 | e2e specs read copy keys, not English (in progress) |
 
 ## Known gaps (from the production audit)
-- HUD and battle.ts copy is still inline (copykeys2).
-- Two very large closures: `createBattleScene`, `createFxLayer`.
 - No real-phone perf numbers; the privacy text awaits owner sign-off.
 - e2e specs assert English text and raw coordinates (testkeys, wave 19).

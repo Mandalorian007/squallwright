@@ -16,6 +16,7 @@ import type {
   MapId,
   RegionId,
   RulesApi,
+  UpgradeId,
   WrightId,
 } from '../rules/types';
 import { progressOf } from './run/view';
@@ -28,12 +29,14 @@ export function newRunState(
   rules: Pick<RulesApi, 'newRun'>,
   seed: string,
   difficulty?: DifficultyId,
+  extras?: readonly UpgradeId[],
 ): GameState {
   return rules.newRun({
     seed,
     mode: 'standard',
     date: null,
     ...(difficulty ? { difficulty } : {}),
+    ...(extras && extras.length > 0 ? { extras } : {}),
   });
 }
 
@@ -173,6 +176,8 @@ export function battleOneStart(
       ...(run.party ? { party: run.party.slice() } : {}),
       // difficulty20: and the level the run plays at.
       ...(run.difficulty ? { difficulty: run.difficulty } : {}),
+      // unlocks21: and the extra upgrades its pool held.
+      ...(run.extras ? { extras: run.extras.slice() } : {}),
     },
   };
   return rules.applyAction(start, { type: 'chooseRegion', region: run.region! }).state;

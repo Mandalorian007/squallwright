@@ -16,6 +16,7 @@
 //   node scripts/kit-stats.ts --bot=hint,casual   some bots only (hint, strong, novice, casual)
 //   node scripts/kit-stats.ts --houses per map: won, won clean, 3-star, house hits by cause, turn
 //   node scripts/kit-stats.ts --maps   also a per-map table (battles, turns, turn-1 wins)
+//   node scripts/kit-stats.ts --extras=all   every run's pool also holds the star-unlocked upgrades
 //   node scripts/kit-stats.ts 40 --battles [map ids]   every map as a lone battle from a full
 //     glass, 40 seeds per map and bot: turns, turn-1 wins, glass lost, heroes who never acted
 //
@@ -40,6 +41,8 @@ const args = process.argv.slice(2);
 const seeds = Number(args.find((a) => /^\d+$/.test(a)) ?? 30);
 // difficulty20: --difficulty=calm|squall|tempest plays every run at that level (default Squall).
 const difficulty = args.find((a) => a.startsWith('--difficulty='))?.slice(13) ?? 'squall';
+// unlocks21: --extras=all puts every star-unlocked upgrade in each run's pool (default: none).
+const extrasArg = args.find((a) => a.startsWith('--extras='))?.slice(9) ?? 'none';
 const content = await load('./src/content/index.ts');
 const { createRules } = await load('./src/rules/index.ts');
 const { createRng } = await load('./src/rules/rng.ts');
@@ -47,6 +50,14 @@ const { chooseBotAction } = await load('./src/game/controller/bot.ts');
 const { hintPlan } = await load('./src/game/controller/assist.ts');
 const { battleStars } = await load('./src/rules/goals.ts');
 const pack = content.loadContent();
+const extras =
+  extrasArg === 'all'
+    ? Object.values(pack.upgrades as Record<string, Any>)
+        .filter((u) => u.extra)
+        .map((u) => u.id)
+    : extrasArg === 'none'
+      ? []
+      : extrasArg.split(',');
 // BALANCE_PATCH='{"units":{"anchor":{"hp":18}}}' patches content, as in kills.ts.
 const patch = JSON.parse(process.env.BALANCE_PATCH ?? '{}');
 for (const section of Object.keys(patch)) {
@@ -306,7 +317,13 @@ function play(bot: Any): Acc {
   };
   let reachSeen = '';
   for (let i = 1; i <= seeds; i++) {
-    let state = rules.newRun({ seed: `kills-run/${i}`, mode: 'standard', date: null, difficulty });
+    let state = rules.newRun({
+      seed: `kills-run/${i}`,
+      mode: 'standard',
+      date: null,
+      difficulty,
+      ...(extras.length ? { extras } : {}),
+    });
     const rng = createRng(`kills-bot/${i}`);
     for (let n = 0; n < 6000; n++) {
       const stage = state.run.stage;

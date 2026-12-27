@@ -311,3 +311,34 @@ describe('kit17 Bolt shock (R-0.4)', () => {
     expect(unit(state, 'B')!.hp).toBe(3); // the chain stopped at the frozen Osric
   });
 });
+
+describe('unlocks21 extra upgrades (R-4.5)', () => {
+  const RIVER = ['gggggg', 'gggggg', 'gggggg', 'wwwwww', 'gggggg', 'gggggg'];
+  const bolt: Action = { type: 'ability', unit: 'wren', ability: 'bolt', x: 1, y: 3 };
+
+  it('Insulated: the Bolt shocks no other hero, the chain still reaches the Drowned', () => {
+    const s = setup([wren(1, 0), osric(3, 3), hesper(5, 5), foe('B', 'beetle', 5, 3)], {
+      rows: RIVER,
+      upgrades: ['insulate'],
+    });
+    const { state, events } = play(s, [bolt]);
+    const hurt = events.filter((e) => e.type === 'damage' && e.unit === 'osric');
+    expect(hurt.every((e) => e.type === 'damage' && e.amount === 0)).toBe(true);
+    expect(unit(state, 'osric')!.hp).toBe(unit(s, 'osric')!.hp);
+    expect(unit(state, 'B')?.hp ?? 0).toBeLessThan(3);
+  });
+
+  it('Gale: Gust reaches one tile further (4 in kit11), and only with it', () => {
+    const units = [osric(0, 3), hesper(5, 5), wren(5, 0), foe('A', 'beetle', 4, 3)];
+    const g = gust(0, 0) as Action & { type: 'ability' };
+    expect(targets(setup(units), 'osric', g)).toEqual([]);
+    expect(targets(setup(units, { upgrades: ['gale'] }), 'osric', g)).toEqual(['4,3']);
+  });
+
+  it('Hoarfrost: the Rime lance hits for 1 more', () => {
+    const base = [hesper(0, 3), wren(5, 0), osric(5, 5), foe('A', 'spitter', 2, 3, 5)];
+    const plain = play(setup(base), [rime(2, 3)]).state;
+    const frost = play(setup(base, { upgrades: ['hoarfrost'] }), [rime(2, 3)]).state;
+    expect(unit(frost, 'A')!.hp).toBe(unit(plain, 'A')!.hp - 1);
+  });
+});

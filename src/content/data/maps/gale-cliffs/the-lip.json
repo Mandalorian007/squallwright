@@ -1,0 +1,102 @@
+{
+  "id": "the-lip",
+  "name": "The Lip",
+  "region": "gale-cliffs",
+  "kind": "battle",
+  "rows": [
+    "cccccccc",
+    "gggggggg",
+    "ggrggggg",
+    "gggggrgg",
+    "gggggggg",
+    "ghgggggg",
+    "ggggghgg",
+    "gghggggg"
+  ],
+  "deploy": [
+    {
+      "x": 2,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 5
+    },
+    {
+      "x": 1,
+      "y": 6
+    },
+    {
+      "x": 3,
+      "y": 6
+    },
+    {
+      "x": 6,
+      "y": 5
+    }
+  ],
+  "spawnZone": [
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 1,
+      "y": 1
+    },
+    {
+      "x": 2,
+      "y": 1
+    },
+    {
+      "x": 3,
+      "y": 1
+    },
+    {
+      "x": 4,
+      "y": 1
+    },
+    {
+      "x": 5,
+      "y": 1
+    },
+    {
+      "x": 6,
+      "y": 1
+    },
+    {
+      "x": 7,
+      "y": 1
+    }
+  ],
+  "units": [
+    {
+      "def": "beetle",
+      "x": 1,
+      "y": 1
+    },
+    {
+      "def": "beetle",
+      "x": 6,
+      "y": 1
+    }
+  ],
+  "spawnSchedule": [0, 1, 1, 0],
+  "turnLimit": 5,
+  "blurb": "The Drowned climb up over the lip of the cliff. Catch them there: one push back north and they fall again.",
+  "teaches": "The north edge is a drop and every spawn is on the lip beside it. A Drowned that has just risen can be pushed straight back over; once it walks in, it is an ordinary fight.",
+  "enemyPool": [
+    {
+      "def": "beetle",
+      "weight": 4
+    },
+    {
+      "def": "harpooner",
+      "weight": 1
+    },
+    {
+      "def": "spitter",
+      "weight": 1
+    }
+  ]
+}

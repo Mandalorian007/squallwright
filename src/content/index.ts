@@ -6,9 +6,12 @@ import type { BattleSetup, MapId, UpgradeId } from '../rules/types';
 import abilities from './data/abilities.json' with { type: 'json' };
 import theEye from './data/maps/drowned-bay/the-eye.json' with { type: 'json' };
 import galeCliffsBlowhole from './data/maps/gale-cliffs/blowhole.json' with { type: 'json' };
+import galeCliffsHookGully from './data/maps/gale-cliffs/hook-gully.json' with { type: 'json' };
 import galeCliffsNeedles from './data/maps/gale-cliffs/needles.json' with { type: 'json' };
 import galeCliffsSeaWall from './data/maps/gale-cliffs/sea-wall.json' with { type: 'json' };
 import galeCliffsTheLight from './data/maps/gale-cliffs/the-light.json' with { type: 'json' };
+import galeCliffsTheLip from './data/maps/gale-cliffs/the-lip.json' with { type: 'json' };
+import galeCliffsTheSpit from './data/maps/gale-cliffs/the-spit.json' with { type: 'json' };
 import galeCliffsTheStair from './data/maps/gale-cliffs/the-stair.json' with { type: 'json' };
 import galeCliffsWindbreak from './data/maps/gale-cliffs/windbreak.json' with { type: 'json' };
 import millDam from './data/maps/reedwater/mill-dam.json' with { type: 'json' };
@@ -23,7 +26,9 @@ import rimeFensFloodmeadow from './data/maps/rime-fens/floodmeadow.json' with { 
 import rimeFensIceRoad from './data/maps/rime-fens/ice-road.json' with { type: 'json' };
 import rimeFensLanternMere from './data/maps/rime-fens/lantern-mere.json' with { type: 'json' };
 import rimeFensReedMaze from './data/maps/rime-fens/reed-maze.json' with { type: 'json' };
+import rimeFensSkatingPond from './data/maps/rime-fens/skating-pond.json' with { type: 'json' };
 import rimeFensStillPool from './data/maps/rime-fens/still-pool.json' with { type: 'json' };
+import rimeFensTheRow from './data/maps/rime-fens/the-row.json' with { type: 'json' };
 import regions from './data/regions.json' with { type: 'json' };
 import text from './data/text.json' with { type: 'json' };
 import units from './data/units.json' with { type: 'json' };
@@ -84,12 +89,17 @@ export function rawContent(): RawContent {
       { path: 'gale-cliffs/windbreak.json', data: galeCliffsWindbreak },
       { path: 'gale-cliffs/needles.json', data: galeCliffsNeedles },
       { path: 'gale-cliffs/the-light.json', data: galeCliffsTheLight },
+      { path: 'gale-cliffs/hook-gully.json', data: galeCliffsHookGully },
+      { path: 'gale-cliffs/the-spit.json', data: galeCliffsTheSpit },
+      { path: 'gale-cliffs/the-lip.json', data: galeCliffsTheLip },
       { path: 'gale-cliffs/blowhole.json', data: galeCliffsBlowhole },
       { path: 'rime-fens/lantern-mere.json', data: rimeFensLanternMere },
       { path: 'rime-fens/ice-road.json', data: rimeFensIceRoad },
       { path: 'rime-fens/floodmeadow.json', data: rimeFensFloodmeadow },
       { path: 'rime-fens/reed-maze.json', data: rimeFensReedMaze },
       { path: 'rime-fens/black-ice.json', data: rimeFensBlackIce },
+      { path: 'rime-fens/skating-pond.json', data: rimeFensSkatingPond },
+      { path: 'rime-fens/the-row.json', data: rimeFensTheRow },
       { path: 'rime-fens/still-pool.json', data: rimeFensStillPool },
       { path: 'drowned-bay/the-eye.json', data: theEye },
     ],

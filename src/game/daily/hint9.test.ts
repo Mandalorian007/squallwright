@@ -19,8 +19,17 @@ steadyClock();
 
 // stars18: Needles' houses and openings moved off the spawn edge; Daily #7 keeps the old board.
 const live = loadContent();
+// regions2: the squall's pool grew, so its deal moved; Daily #7 still falls on Needles here (the
+// loadout and weather draws are their own streams and don't depend on the pool).
+const regions = Object.fromEntries(
+  Object.entries(live.regions).map(([id, r]) => [
+    id,
+    { ...r, mapPool: id === 'gale-cliffs' ? ['needles'] : id === 'reedwater' ? r.mapPool : [] },
+  ]),
+);
 const content = {
   ...live,
+  regions,
   maps: { ...live.maps, needles: { ...live.maps.needles, ...oldNeedles } },
 } as typeof live;
 const rules = createRules(content);
