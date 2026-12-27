@@ -12,7 +12,7 @@
  * Plain data and string building only: this file runs in Node (the Vite config) and in tests.
  */
 // The raw table, not `t()`: vite.config.ts runs this in node at build time; the line has no holes.
-import text from '../content/data/text.json';
+import text from '../content/data/text.json' with { type: 'json' };
 import { PALETTE } from './palette';
 
 export const APP_NAME = 'Squallwright';

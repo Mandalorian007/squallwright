@@ -10,7 +10,7 @@
 //
 // Keys are typed from the JSON: a typo or a key that is gone fails `pnpm typecheck`.
 
-import raw from './data/text.json';
+import raw from './data/text.json' with { type: 'json' };
 import { loadContent } from './index';
 import { type CopyVars, fill } from './template';
 

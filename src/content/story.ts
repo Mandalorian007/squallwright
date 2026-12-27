@@ -11,7 +11,7 @@
  */
 
 import type { GameState, WrightId } from '../rules/types';
-import raw from './data/story.json';
+import raw from './data/story.json' with { type: 'json' };
 import { FIRST_HERO, STORY_REGION_IDS, WRIGHT_IDS } from './registry';
 
 export const WRIGHTS: readonly WrightId[] = WRIGHT_IDS;
