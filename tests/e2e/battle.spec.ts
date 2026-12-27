@@ -10,7 +10,21 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, cameraStill, DEV_URL, frames, pastCalm, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  boot,
+  cameraStill,
+  copy,
+  copyPattern,
+  copyx,
+  DEV_URL,
+  frames,
+  heroName,
+  pastCalm,
+  shot,
+  tapTile,
+} from './helpers';
 
 /** The parts of scenes/battle.ts `BattleProbe` the specs use (that module pulls in Vite types). */
 interface Probe {
@@ -56,20 +70,19 @@ async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y:
   return cameraStill(page, { tile: [x, y] });
 }
 
-async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  const p = await tileAt(page, x, y);
-  await page.touchscreen.tap(p.x, p.y);
-  await frames(page);
-}
+/** Any of several copy patterns. */
+const anyOf = (...res: RegExp[]): RegExp => new RegExp(res.map((r) => r.source).join('|'), 'i');
 
 /** The HUD's buttons (src/ui) by what they say. */
 const HUD = {
-  'ability-bolt': (page: Page) => abilityButton(page, 'Bolt'),
+  'ability-bolt': (page: Page) => abilityButton(page, abilityName('bolt')),
   'end-turn': (page: Page) => page.locator('button.sw-end__btn'),
-  undo: (page: Page) => page.getByRole('button', { name: 'Undo move' }),
-  pause: (page: Page) => page.getByRole('button', { name: 'Pause' }),
+  undo: (page: Page) => page.getByRole('button', { name: copy('hud.controls.undo') }),
+  pause: (page: Page) => page.getByRole('button', { name: copy('hud.pause.label') }),
   continue: (page: Page) =>
-    page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ }),
+    page.locator('.sw-panel').getByRole('button', {
+      name: new RegExp(`^(${copy('words.go.continue')}|${copy('words.go.seeRun')})$`),
+    }),
 } as const;
 
 async function tapButton(page: Page, id: keyof typeof HUD): Promise<void> {
@@ -91,23 +104,23 @@ async function noMismatches(page: Page): Promise<void> {
 /** Situation 1's best line by touch: bolt the beetle, step onto both spawns, end the turn. */
 async function playSituation1ByTouch(page: Page): Promise<void> {
   // Wren: select, choose Bolt, tap the beetle twice (preview, then confirm).
-  await tapTile(page, 2, 0);
+  await tapTile(page, [2, 0]);
   expect((await probe(page, (p) => p.selection())).unit).toBe('wren');
   await tapButton(page, 'ability-bolt');
-  await tapTile(page, 2, 3);
+  await tapTile(page, [2, 3]);
   expect((await probe(page, (p) => p.selection())).armed).not.toBeNull();
   expect(await probe(page, (p) => p.history().length)).toBe(0);
-  await tapTile(page, 2, 3);
+  await tapTile(page, [2, 3]);
   await idle(page);
   // Osric and Hesper onto the spawn tiles.
   for (const [unit, from, to] of [
     ['osric', [3, 2], [4, 1]],
     ['hesper', [0, 2], [1, 1]],
   ] as const) {
-    await tapTile(page, from[0], from[1]);
+    await tapTile(page, from);
     expect((await probe(page, (p) => p.selection())).unit).toBe(unit);
     // taps2: a move commits on one tap.
-    await tapTile(page, to[0], to[1]);
+    await tapTile(page, to);
     await idle(page);
   }
   // End turn takes two taps.
@@ -217,9 +230,9 @@ test.describe('phone, touch (844×390)', () => {
   test('undo puts a moved wright back exactly', async ({ page }) => {
     await openBattle(page, 'situation=1');
     const before = units(await state(page));
-    await tapTile(page, 3, 2);
+    await tapTile(page, [3, 2]);
     // taps2: one tap moves.
-    await tapTile(page, 4, 1);
+    await tapTile(page, [4, 1]);
     await idle(page);
     expect(units(await state(page))).not.toBe(before);
     await tapButton(page, 'undo');
@@ -234,10 +247,10 @@ test.describe('phone, touch (844×390)', () => {
   test('undo takes back an ability too (D-032 step undo)', async ({ page }) => {
     await openBattle(page, 'situation=1');
     const before = units(await state(page));
-    await tapTile(page, 2, 0);
+    await tapTile(page, [2, 0]);
     await tapButton(page, 'ability-bolt');
-    await tapTile(page, 2, 3);
-    await tapTile(page, 2, 3);
+    await tapTile(page, [2, 3]);
+    await tapTile(page, [2, 3]);
     await idle(page);
     // The bolt killed the beetle.
     expect((await state(page)).battle!.units.some((u) => u.id === 'B')).toBe(false);
@@ -259,7 +272,9 @@ test.describe('phone, touch (844×390)', () => {
     await openBattle(page, 'seed=11');
     // D-032: no deploy phase. The heroes stand ready and the turn is the player's; one move.
     expect((await state(page)).battle?.phase).toBe('player');
-    await expect(page.locator('button.sw-end__btn', { hasText: 'Begin' })).toHaveCount(0);
+    await expect(
+      page.locator('button.sw-end__btn', { hasText: copy('hud.end.begin') }),
+    ).toHaveCount(0);
     await shot(page, 'battle/phone-844x390-start');
     const move = (await probe(page, (p) => p.legal())).find((a) => a.type === 'move')!;
     await probe(page, (p) => p.legal()); // warm
@@ -273,7 +288,7 @@ test.describe('phone, touch (844×390)', () => {
     await boot(page, DEV_URL);
     const cont = page.getByTestId('continue');
     await expect(cont).toBeVisible();
-    await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of \d/);
+    await expect(cont).toContainText(copyPattern('runView.battleLabel', { n: 1 }));
     await cont.tap();
     await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
     expect(JSON.stringify(await state(page))).toBe(saved);
@@ -353,9 +368,7 @@ test.describe('desktop, mouse (1280×720)', () => {
 
   test('Escape steps back, then pauses; Resume closes the pause', async ({ page }) => {
     await openBattle(page, 'situation=1');
-    const p = await tileAt(page, 2, 0);
-    await page.mouse.click(p.x, p.y);
-    await frames(page);
+    await tapTile(page, [2, 0], { mouse: true });
     expect((await probe(page, (q) => q.selection())).unit).toBe('wren');
     await page.keyboard.press('Escape');
     await frames(page);
@@ -363,20 +376,20 @@ test.describe('desktop, mouse (1280×720)', () => {
     await page.keyboard.press('Escape');
     await frames(page);
     expect(await probe(page, (q) => q.paused())).toBe(true);
-    await page.getByRole('button', { name: 'Resume' }).click();
+    await page.getByRole('button', { name: copy('hud.pause.resume') }).click();
     await frames(page);
     expect(await probe(page, (q) => q.paused())).toBe(false);
   });
 
   test('Escape still steps back and pauses after a HUD button is clicked', async ({ page }) => {
     await openBattle(page, 'situation=1');
-    const p = await tileAt(page, 2, 0);
-    await page.mouse.click(p.x, p.y);
-    await frames(page);
+    await tapTile(page, [2, 0], { mouse: true });
     // The click leaves focus on the HUD's Bolt button; Escape must still reach the battle.
     await HUD['ability-bolt'](page).click();
     await frames(page);
-    expect(await page.evaluate(() => document.activeElement?.textContent)).toContain('Bolt');
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toContain(
+      abilityName('bolt'),
+    );
     expect((await probe(page, (q) => q.selection())).ability).toBe('bolt');
     await page.keyboard.press('Escape');
     await frames(page);
@@ -387,12 +400,12 @@ test.describe('desktop, mouse (1280×720)', () => {
     await page.keyboard.press('Escape');
     await frames(page);
     expect(await probe(page, (q) => q.paused())).toBe(true);
-    await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+    await expect(page.getByRole('button', { name: copy('hud.pause.resume') })).toBeVisible();
     // And Escape closes the pause again.
     await page.keyboard.press('Escape');
     await frames(page);
     expect(await probe(page, (q) => q.paused())).toBe(false);
-    await expect(page.getByRole('button', { name: 'Resume' })).toBeHidden();
+    await expect(page.getByRole('button', { name: copy('hud.pause.resume') })).toBeHidden();
   });
 });
 
@@ -413,7 +426,9 @@ for (const [w, h, touch] of [
       await openBattle(page, 'seed=11');
       // D-032: auto-deploy, no Begin: End turn is there and the board is the player's.
       expect((await state(page)).battle?.phase).toBe('player');
-      await expect(page.locator('button.sw-end__btn', { hasText: 'Begin' })).toHaveCount(0);
+      await expect(
+        page.locator('button.sw-end__btn', { hasText: copy('hud.end.begin') }),
+      ).toHaveCount(0);
       await expect(HUD['end-turn'](page)).toBeEnabled();
       await shot(page, `battle/${w}x${h}-start-run`);
     });
@@ -421,13 +436,7 @@ for (const [w, h, touch] of [
     test('selection, an armed bolt, and pause', async ({ page }) => {
       await openBattle(page, 'situation=1');
       await shot(page, `battle/${w}x${h}-start`);
-      const tap = async (x: number, y: number) => {
-        const p = await tileAt(page, x, y);
-        if (touch) await page.touchscreen.tap(p.x, p.y);
-        else await page.mouse.click(p.x, p.y);
-        await frames(page);
-      };
-      await tap(2, 0);
+      await tapTile(page, [2, 0], { mouse: !touch });
       if (touch) await HUD['ability-bolt'](page).tap();
       else await HUD['ability-bolt'](page).click();
       const b = await tileAt(page, 2, 3);
@@ -461,22 +470,29 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     // the first action, with no intro card over it.
     expect((await state(page)).battle?.phase).toBe('player');
     // calm16 (R-10.1b): turn 1 is the calm set-up turn: one short line, no tutorial cue yet.
-    await expect(help(page)).toHaveText('They rise next turn. Get ready.');
+    await expect(help(page)).toHaveText(copy('model.calm.rise'));
     await pastCalm(page);
-    await expect(help(page)).toHaveText(/^Red marks show where the Drowned hit next/);
+    await expect(help(page)).toHaveText(copyPattern('tutorial.intents', {}, { anchor: true }));
     await expect(page.getByTestId('intro-card')).toHaveCount(0);
     await shot(page, 'integrate/tutorial-844x390-start');
     // Pick a hero (a tap on a hero also closes the note): the move cue follows.
     const wren = (await state(page)).battle!.units.find((u) => u.id === 'wren')!;
-    await tapTile(page, wren.x, wren.y);
+    await tapTile(page, [wren.x, wren.y]);
     // integrate12: the cue may name the marked Drowned too ("Wren: tap a lit tile to move, or …").
-    await expect(help(page)).toHaveText(/tap a lit tile to move|Move: tap a lit tile/i);
+    await expect(help(page)).toHaveText(
+      anyOf(
+        copyPattern('tutorial.move'),
+        copyPattern('model.moveTo'),
+        copyPattern('battle.peek.house'),
+        copyPattern('battle.peek.line'),
+      ),
+    );
     // taps2: one tap on a lit tile moves her, and the ability cue follows the move.
     const step = (await probe(page, (p) => p.legal())).find(
       (a) => a.type === 'move' && a.unit === 'wren',
     ) as { x: number; y: number } | undefined;
     expect(step).toBeDefined();
-    await tapTile(page, step!.x, step!.y);
+    await tapTile(page, [step!.x, step!.y]);
     await idle(page);
     expect((await probe(page, (p) => p.history())).at(-1)?.action).toMatchObject({
       type: 'move',
@@ -484,7 +500,13 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
     });
     // refine2 #2 (hint2): Wren can't move again, so her Bolt is picked for her, and its
     // straight-line aim line beats the tutorial's general ability cue.
-    await expect(help(page)).toHaveText(/Wren's Bolt: 1-4 tiles straight/);
+    await expect(help(page)).toHaveText(
+      copyPattern('model.aim', {
+        who: heroName('wren'),
+        name: abilityName('bolt'),
+        reach: copyx('model.reach.tiles'),
+      }),
+    );
     await shot(page, 'integrate/tutorial-844x390-after-move');
     // Aim, preview on the first tap of a target, cast on the second: the ability cue goes.
     const casts = (await probe(page, (p) => p.legal())).filter(
@@ -497,17 +519,17 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
       // Polish5 (overlay5): a cast that would do nothing is refused, so aim at one that hits.
       for (const c of casts) {
         cast = c;
-        await tapTile(page, c.x, c.y);
+        await tapTile(page, [c.x, c.y]);
         if ((await page.locator('.sw-abil__confirm[data-none]').count()) === 0) break;
       }
       expect((await probe(page, (p) => p.selection())).armed).toMatchObject({ type: 'ability' });
-      await tapTile(page, cast.x, cast.y);
+      await tapTile(page, [cast.x, cast.y]);
       await idle(page);
       expect((await probe(page, (p) => p.history())).at(-1)?.action).toMatchObject({
         type: 'ability',
         unit: 'wren',
       });
-      await expect(help(page)).not.toHaveText(/then tap again to do it/);
+      await expect(help(page)).not.toHaveText(copyPattern('tutorial.ability'));
       await shot(page, 'integrate/tutorial-844x390-after-cast');
     }
     await noMismatches(page);
@@ -516,11 +538,15 @@ test.describe('the tutorial on a fresh Millrace (844×390)', () => {
   test('a bot battle and a situation get no tutorial', async ({ page }) => {
     await openBattle(page, 'situation=1');
     // Only the prompt for what to tap next (input2), never a tutorial line.
-    await expect(help(page)).toHaveText(/a hero to pick them/);
+    await expect(help(page)).toHaveText(copyPattern('model.pickHero'));
     await openBattle(page, 'seed=7&bot=1');
     await frames(page);
     await expect(page.locator('.sw-read__body')).not.toHaveText(
-      /Red marks show|Undo reverses it|or Hint if stuck/,
+      anyOf(
+        copyPattern('tutorial.intents'),
+        copyPattern('tutorial.move'),
+        copyPattern('tutorial.endTurn'),
+      ),
     );
   });
 });

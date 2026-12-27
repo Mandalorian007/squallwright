@@ -7,7 +7,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
+import { boot, cameraStill, DEV_URL, frames, pastCalm, shot, tapTile } from './helpers';
 
 type Win = {
   __sw: {
@@ -30,16 +30,16 @@ async function ready(page: Page): Promise<void> {
 const at = (page: Page, x: number, y: number) =>
   page.evaluate(([x, y]) => (window as unknown as Win).__sw.battle!.screenOf(x!, y!), [x, y]);
 
-/** Where Hesper stands on screen (seed 1 auto-deploys her, D-032). */
+/** Hesper's tile (seed 1 auto-deploys her, D-032). */
 const hesper = (page: Page) =>
   page.evaluate(() => {
     const p = (window as unknown as Win).__sw.battle!;
     const u = p.state().battle!.units.find((v) => v.id === 'hesper')!;
-    return p.screenOf(u.x, u.y);
+    return [u.x, u.y] as const;
   });
 
 /**
- * Where the hero who can step onto the left corner (0,7) stands on screen. length12 spread the
+ * The tile of the hero who can step onto the left corner (0,7). length12 spread the
  * starts, so it is no longer Hesper on seed 1 (Osric, today): pick whoever it is.
  */
 const cornerHero = (page: Page) =>
@@ -47,11 +47,11 @@ const cornerHero = (page: Page) =>
     const p = (window as unknown as Win).__sw.battle!;
     const step = p.legal().find((a) => a.type === 'move' && a.x === 0 && a.y === 7);
     const u = p.state().battle!.units.find((v) => v.id === step?.unit);
-    return u ? p.screenOf(u.x, u.y) : null;
+    return u ? ([u.x, u.y] as const) : null;
   });
 
 /** Past the hint's few-times-a-second check. */
-const tick = (page: Page) => page.waitForTimeout(250);
+const tick = (page: Page) => page.waitForTimeout(250); // sleep-ok: the hint polls on a timer
 
 test.describe('edge chevron, phone portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -62,13 +62,12 @@ test.describe('edge chevron, phone portrait', () => {
   }) => {
     await ready(page);
     await pastCalm(page);
-    await page.waitForTimeout(800);
+    await cameraStill(page);
     // Pick the hero the corner (0,7) is a lit move tile for.
     const h = await cornerHero(page);
     expect(h).not.toBeNull();
-    await page.touchscreen.tap(h!.x, h!.y);
-    await tick(page);
-    await tick(page);
+    await tapTile(page, h!);
+    await cameraStill(page);
     const corner = await at(page, 0, 7);
     const next = await at(page, 1, 7);
     const half = Math.abs(next.x - corner.x);
@@ -90,7 +89,7 @@ test.describe('edge chevron, phone landscape', () => {
   test('the whole board is on screen, so no chevron shows', async ({ page }) => {
     await ready(page);
     const h = await hesper(page);
-    await page.touchscreen.tap(h.x, h.y);
+    await tapTile(page, h);
     await tick(page);
     await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(0);
   });

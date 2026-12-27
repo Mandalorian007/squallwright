@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, cameraStill, DEV_URL, frames, shot } from './helpers';
+import { abilityName, boot, DEV_URL, frames, heroName, shot, tapTile } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -21,7 +21,9 @@ type Win = { __sw: { battle: Probe | null } };
 const TAG = process.env.GLYPH9_TAG ?? 'after';
 /** Situation 2 opens with a kill for each of Bolt, Gust and Rime (rules situations, line 1). */
 const SITUATION = 2;
-const NAMES: Record<string, RegExp> = { bolt: /^Bolt:/, gust: /^Gust:/, rime: /^Rime:/ };
+const NAMES: Record<string, RegExp> = Object.fromEntries(
+  (['bolt', 'gust', 'rime'] as const).map((id) => [id, new RegExp(`^${abilityName(id)}:`)]),
+);
 
 async function idle(page: Page): Promise<void> {
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
@@ -37,10 +39,6 @@ async function begin(page: Page): Promise<void> {
   await idle(page);
 }
 
-async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
-  return cameraStill(page, { tile: [x, y] });
-}
-
 /**
  * Arm `ability` by touch and aim at each of its legal targets until a plate shows a kill.
  * True when one does (left aimed there); false when this seed's opening has none.
@@ -52,15 +50,13 @@ async function aimAKill(page: Page, ability: string): Promise<boolean> {
   );
   if (aims.length === 0) return false;
   const unit = aims[0]!.unit;
-  const who = unit[0]!.toUpperCase() + unit.slice(1);
+  const who = heroName(unit as 'wren' | 'osric' | 'hesper');
   await page.getByRole('button', { name: new RegExp(`^${who},`) }).tap();
   await idle(page);
   await page.getByRole('button', { name: NAMES[ability]! }).tap();
   await frames(page);
   for (const a of aims) {
-    const p = await tileAt(page, a.x, a.y);
-    await page.touchscreen.tap(p.x, p.y);
-    await frames(page);
+    await tapTile(page, [a.x, a.y]);
     await frames(page);
     if ((await page.locator('.sw-hp[data-kill]').count()) > 0) return true;
   }

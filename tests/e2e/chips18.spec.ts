@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
+import { boot, cameraStill, copy, DEV_URL, frames, pastCalm, shot, tapTile } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -27,7 +27,7 @@ async function open(page: Page, seed: number): Promise<void> {
   await pastCalm(page);
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
   await frames(page);
-  await page.waitForTimeout(300);
+  await cameraStill(page);
 }
 
 const sel = (page: Page) =>
@@ -37,13 +37,13 @@ async function pick(page: Page, id: string): Promise<boolean> {
   const at = await page.evaluate((id) => {
     const p = (window as unknown as Win).__sw.battle!;
     const u = p.state().battle!.units.find((v) => v.id === id && v.hp > 0);
-    return u && !u.acted ? p.screenOf(u.x, u.y) : null;
+    return u && !u.acted ? ([u.x, u.y] as const) : null;
   }, id);
   if (!at) return false;
-  await page.touchscreen.tap(at.x, at.y);
+  await tapTile(page, at);
   await expect.poll(async () => (await sel(page)).unit).toBe(id);
-  await frames(page);
-  await page.waitForTimeout(250);
+  // animationsDone never settles here (the peek chips keep restarting theirs): wait on the camera.
+  await cameraStill(page);
   return true;
 }
 
@@ -92,7 +92,7 @@ async function check(page: Page, c: Chip): Promise<void> {
       return a && a.type === 'ability' ? `${a.ability}@${a.x},${a.y}` : null;
     })
     .toBe(`${ability}@${x},${y}`);
-  await expect(page.locator('.sw-read')).not.toContainText('No effect');
+  await expect(page.locator('.sw-read')).not.toContainText(copy('outcome.noEffect'));
 }
 
 test.describe('peek chips aim where they say (truth18)', () => {
@@ -119,7 +119,7 @@ test.describe('peek chips aim where they say (truth18)', () => {
         if ((await btn.count()) > 0) {
           await btn.first().tap();
           await frames(page);
-          await page.waitForTimeout(250);
+          await cameraStill(page);
           const after = (await sel(page)).ability;
           const cs2 = await chips(page);
           if (after && cs2.length > 0) {

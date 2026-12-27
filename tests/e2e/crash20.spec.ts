@@ -14,7 +14,7 @@
  */
 import type { Page } from '@playwright/test';
 import { allowErrors, expect, HUB_ORIGIN, test } from './fixtures';
-import { boot, button, DEV_URL, PREVIEW_URL, screen, shot } from './helpers';
+import { boot, button, copy, DEV_URL, PREVIEW_URL, screen, shot } from './helpers';
 
 const RUN_KEY = 'thunderclap:squallwright:run';
 const PHONE = { width: 390, height: 844 };
@@ -51,19 +51,19 @@ test.describe('the crash screen (dev server)', () => {
     );
     await expect(crashCard(page)).toBeVisible();
     await expect(screen(page, 'crash')).toBeAttached();
-    await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
-    await expect(crashCard(page)).toContainText('Your run is saved.');
-    await expect(crashCard(page)).toContainText('crash20 forced error');
+    await expect(page.getByRole('heading', { name: copy('crash.heading') })).toBeVisible();
+    await expect(crashCard(page)).toContainText(copy('crash.saved'));
+    await expect(crashCard(page)).toContainText('crash20 forced error'); // literal: the error the test throws
     // One card: never the engine's own under it.
     await expect(page.locator('.engine-msg')).toHaveCount(1);
-    for (const name of ['Reload', 'Back to title']) {
+    for (const name of [copy('crash.reload'), copy('crash.backToTitle')]) {
       const box = await button(page, name).boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
     await shot(page, 'crash20/crash-390x844');
     expect(await runSaved(page)).toBe(true);
 
-    await button(page, 'Back to title').click();
+    await button(page, copy('crash.backToTitle')).click();
     await expect(screen(page, 'title')).toBeAttached();
     await expect(page.locator('.engine-msg')).toHaveCount(0);
     await expect(page.getByTestId('continue')).toBeVisible();
@@ -77,7 +77,7 @@ test.describe('the crash screen (dev server)', () => {
     );
     await expect(crashCard(page)).toBeVisible();
     const nav = page.waitForEvent('framenavigated');
-    await button(page, 'Reload').click();
+    await button(page, copy('crash.reload')).click();
     await nav;
     await expect(page.locator('#app[data-ready="true"]')).toBeAttached();
     await expect(page.getByTestId('continue')).toBeVisible();
@@ -103,7 +103,7 @@ test.describe('the crash screen (dev server)', () => {
       void Promise.reject(new Error('not the game'));
       void Promise.reject(new DOMException('aborted', 'AbortError'));
     });
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(500); // sleep-ok: nothing should show; no state to wait on
     await expect(page.locator('.engine-msg')).toHaveCount(0);
     await expect(screen(page, 'title')).toBeAttached();
   });
@@ -119,12 +119,12 @@ test.describe('a stale deploy', () => {
       void import(/* @vite-ignore */ `${location.origin}/assets/gone-1234.js`);
     });
     await expect(updateCard(page)).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'New version available' })).toBeVisible();
-    await expect(button(page, 'Tap to reload')).toBeVisible();
-    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: copy('crash.update.heading') })).toBeVisible();
+    await expect(button(page, copy('crash.tapToReload'))).toBeVisible();
+    await expect(page.getByText(copy('crash.heading'))).toHaveCount(0);
     await shot(page, 'crash20/update-ingame-390x844');
     const nav = page.waitForEvent('framenavigated');
-    await button(page, 'Tap to reload').click();
+    await button(page, copy('crash.tapToReload')).click();
     await nav;
     await expect(page.locator('#app[data-ready="true"]')).toBeAttached();
   });
@@ -146,8 +146,8 @@ test.describe('a stale deploy', () => {
     allowErrors(page, 'Failed to load resource', '404');
     await page.route('**/assets/index-*.js', (route) => route.fulfill({ status: 404, body: '' }));
     await page.goto(PREVIEW_URL);
-    await expect(page.locator('#sw-boot')).toContainText('New version available');
-    const tap = page.getByRole('button', { name: 'Tap to reload' });
+    await expect(page.locator('#sw-boot')).toContainText('New version available'); // literal: index.html's pre-boot card
+    const tap = page.getByRole('button', { name: 'Tap to reload' }); // literal: index.html
     await expect(tap).toBeVisible();
     await expect(screen(page, 'update')).toBeAttached();
     const box = await tap.boundingBox();
@@ -188,7 +188,7 @@ test.describe('a save the game cannot use (production build)', () => {
       await expect(page.locator('.engine-msg')).toHaveCount(0);
       const note = page.locator('.sw-save-notice');
       await expect(note).toBeVisible();
-      await expect(note).toContainText('fresh start');
+      await expect(note).toContainText(copy('system.lostSave'));
       await expect(page.getByTestId('continue')).toHaveCount(0);
       await expect(page.getByTestId('start')).toBeVisible();
       if (name === 'garbage') await shot(page, 'crash20/lost-save-390x844');
@@ -230,9 +230,9 @@ test.describe('the hub unreachable (production build)', () => {
       await expect(
         page.locator('#app[data-scene="run"], #app[data-scene="battle"]'),
       ).toBeAttached();
-      await page.waitForTimeout(2500);
+      await page.waitForTimeout(2500); // sleep-ok: the hub calls fail silently; nothing to wait on
       await expect(page.locator('.engine-msg')).toHaveCount(0);
-      await expect(page.getByText('Something went wrong')).toHaveCount(0);
+      await expect(page.getByText(copy('crash.heading'))).toHaveCount(0);
       // The fixture's stub heard nothing: every hub call met the failure.
       expect(hub).toEqual([]);
     });

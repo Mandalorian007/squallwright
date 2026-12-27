@@ -12,7 +12,7 @@
 import type { Page } from '@playwright/test';
 import type { GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, screen, shot } from './helpers';
+import { animationsDone, boot, DEV_URL, frames, screen, shot } from './helpers';
 
 interface Win {
   __sw: { keep(state: GameState): void; toTitle(): Promise<void> };
@@ -168,7 +168,7 @@ for (const vp of VIEWPORTS) {
         await page.evaluate((e) => (window as unknown as Win).__swHud.fire(e), end);
         const panel = page.locator('.sw-panel');
         await expect(panel.getByRole('button').first()).toBeVisible({ timeout: 20_000 });
-        await page.waitForTimeout(600); // the panel's rise
+        await animationsDone(page); // the panel's rise
         await settled(page);
         expect(await spills(page), `result: ${end}`).toEqual([]);
         await shot(page, `buttons/result-${vp.name}-${end}`);

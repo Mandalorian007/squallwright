@@ -14,7 +14,18 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import {
+  animationsDone,
+  boot,
+  cameraStill,
+  copy,
+  copyPattern,
+  DEV_URL,
+  frames,
+  heroName,
+  shot,
+  tapTile,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -39,22 +50,6 @@ async function act(page: Page, a: Action): Promise<void> {
 }
 
 /** Close any intro card (the weather card opens at turn start) so the HUD takes taps. */
-/** Tap a tile once the camera has stopped moving (ally8's helper). */
-async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  let last = { x: Number.NaN, y: Number.NaN };
-  for (let i = 0; i < 60; i++) {
-    const p = await page.evaluate(
-      ([tx, ty]) => (window as unknown as Win).__sw.battle!.screenOf(tx!, ty!),
-      [x, y],
-    );
-    if (Math.abs(p.x - last.x) < 0.25 && Math.abs(p.y - last.y) < 0.25) break;
-    last = p;
-    await frames(page);
-  }
-  await page.touchscreen.tap(last.x, last.y);
-  await frames(page);
-}
-
 async function closeIntro(page: Page): Promise<void> {
   for (let i = 0; i < 4; i++) {
     const card = page.locator('.sw-intro button').first();
@@ -69,14 +64,17 @@ async function openDaily7(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-21T12:00:00Z'));
   await boot(page, DEV_URL);
   const daily = page.getByTestId('daily');
-  await expect(daily).toHaveText('Daily Squall #7');
+  await expect(daily).toHaveText(`${copy('daily.title')} #7`);
   await daily.tap();
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
-  await page.waitForTimeout(600);
+  await cameraStill(page);
+  await animationsDone(page);
   await closeIntro(page);
   await idle(page);
 }
+
+const WREN_FALLS = copy('hint.doom.fall', { who: heroName('wren') });
 
 const phase = (page: Page) =>
   page.evaluate(() => (window as unknown as Win).__sw.battle!.state().battle?.phase);
@@ -94,9 +92,9 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
     // calm16 (R-10.1b): Daily #7's wind now blows on the calm opening turn, before any Drowned
     // are up. Wren walks onto the stripe by the chasm (a touch move lands at once; Undo takes it
     // back): the calm turn must still warn, and Ready must not end it in one tap.
-    await page.getByRole('button', { name: /^Wren,/ }).tap();
+    await page.getByRole('button', { name: new RegExp(`^${heroName('wren')},`) }).tap();
     await frames(page);
-    await tapTile(page, 2, 4);
+    await tapTile(page, [2, 4]);
     await idle(page);
     expect(await wren(page)).toMatchObject({ x: 2, y: 4 });
     // Osric and Hesper step aside, out of reach of a rescue (else the Hint points at Osric's
@@ -110,34 +108,33 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
     // The board: one red skull chip, FALLS!, on Wren.
     const chip = page.locator('.sw-bdg--down:visible');
     await expect(chip).toHaveCount(1);
-    await expect(chip).toHaveText('FALLS!');
+    await expect(chip).toHaveText('FALLS!'); // literal: the chip word is drawn in overlays.ts, not text.json
     await expect(chip).toBeVisible();
 
     // End turn: threat red, "Wren will fall!".
     const end = page.locator('.sw-end__btn');
     await expect(end).toHaveAttribute('data-doom', '');
     await expect(end).toHaveClass(/sw-hb--warn/);
-    await expect(page.locator('.sw-end__sub')).toHaveText('Wren will fall!');
+    await expect(page.locator('.sw-end__sub')).toHaveText(WREN_FALLS);
     await shot(page, 'hint9/01-doomed-before-end');
 
     // The Hint: never "safe".
     await page.locator('.sw-ctl__hint').tap();
     await frames(page);
     const read = page.locator('.sw-read');
-    await expect(read).toContainText('Wren will fall!');
-    await expect(read).not.toContainText('safe');
-    await expect(page.locator('.sw-read__part[data-tone="bad"]').first()).toContainText(
-      'Wren will fall!',
-    );
+    await expect(read).toContainText(WREN_FALLS);
+    await expect(read).not.toContainText(copy('hint.safe'));
+    await expect(read).not.toContainText(copy('readout.housesSafe'));
+    await expect(page.locator('.sw-read__part[data-tone="bad"]').first()).toContainText(WREN_FALLS);
     await shot(page, 'hint9/02-hint-warns');
 
     // End turn: the first tap arms (no turn ends), still warning.
     await end.tap();
     await frames(page);
-    await page.waitForTimeout(300);
+    await expect(end).toContainText(copy('hud.end.ask'));
     expect(await phase(page)).toBe('player');
     expect((await wren(page))?.hp).toBeGreaterThan(0);
-    await expect(page.locator('.sw-end__sub')).toHaveText('Wren will fall!');
+    await expect(page.locator('.sw-end__sub')).toHaveText(WREN_FALLS);
     await shot(page, 'hint9/03-end-armed');
     await expect(page.locator('.sw-bdg--down:visible')).toHaveCount(1);
   });
@@ -161,7 +158,7 @@ test.describe('hint9: a hero the weather will take is forecast (390×844)', () =
     }
     await expect(page.locator('.sw-bdg--down:visible')).toHaveCount(0);
     await expect(page.locator('.sw-end__btn')).not.toHaveAttribute('data-doom', '');
-    await expect(page.locator('.sw-read')).not.toContainText('will fall');
+    await expect(page.locator('.sw-read')).not.toContainText(copyPattern('hint.doom.fall'));
     await shot(page, 'hint9/04-hinted-turn-safe');
   });
 });

@@ -17,7 +17,17 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, cameraStill, DEV_URL, frames, pastCalm, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  boot,
+  cameraStill,
+  DEV_URL,
+  frames,
+  pastCalm,
+  shot,
+  tapTile,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -33,7 +43,7 @@ async function openBattle(page: Page, query: string): Promise<void> {
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
   await frames(page);
-  await page.waitForTimeout(500);
+  await cameraStill(page, { samples: 3, eps: 0.2 });
 }
 
 /** Wait until the camera has stopped moving. */
@@ -180,7 +190,7 @@ for (const vp of VIEWPORTS) {
       // camera17: the frame is the same on every turn; measure past the calm turn anyway, with
       // the rise's marks up.
       await pastCalm(page);
-      await page.waitForTimeout(800);
+      await still(page);
       const m = await measure(page, null, 0.4, TIP_OFF);
       console.log(
         `[board5] ${vp.name}: tile ${m.tw.toFixed(1)} x ${m.th.toFixed(1)} px (board ${m.w}x${m.h})`,
@@ -217,9 +227,7 @@ for (const vp of VIEWPORTS) {
       expect(base.bad).toEqual([]);
 
       // Wren stands on (2, 0).
-      const at = await page.evaluate(() => (window as unknown as Win).__sw.battle!.screenOf(2, 0));
-      await page.touchscreen.tap(at.x, at.y);
-      await frames(page);
+      await tapTile(page, [2, 0]);
       await still(page);
       const moves = await page.evaluate(() =>
         (window as unknown as Win).__sw
@@ -235,7 +243,7 @@ for (const vp of VIEWPORTS) {
       expect(sel.bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-selected`);
 
-      await abilityButton(page, 'Bolt').tap();
+      await abilityButton(page, abilityName('bolt')).tap();
       await frames(page);
       await still(page);
       const targets = await page.evaluate(() =>
@@ -310,16 +318,14 @@ for (const vp of VIEWPORTS) {
       const wren = await page.evaluate(() => {
         const p = (window as unknown as Win).__sw.battle!;
         const u = p.state().battle!.units.find((x) => x.id === 'wren')!;
-        return { x: u.x, y: u.y, at: p.screenOf(u.x, u.y) };
+        return { x: u.x, y: u.y };
       });
       // Sample over several frames each time: an easing camera would show up as drift.
+      // (cameraStill reads at least 40 ms of frame time apart.)
       const settle = async (): Promise<void> => {
-        for (let i = 0; i < 6; i++) {
-          await frames(page);
-          await page.waitForTimeout(40);
-        }
+        await cameraStill(page, { samples: 6, eps: 0.2 });
       };
-      await page.touchscreen.tap(wren.at.x, wren.at.y);
+      await tapTile(page, [wren.x, wren.y]);
       await settle();
       await still(page);
       // camera17 (D-030d): the pick no longer eases the board out (edges16's follow is gone).
@@ -329,7 +335,7 @@ for (const vp of VIEWPORTS) {
       expect((await measure(page, null, 0.3, TIP_OFF)).bad).toEqual([]);
       await shot(page, `board5/e2e-${vp.name}-8x8-selected`);
 
-      await abilityButton(page, 'Bolt').tap();
+      await abilityButton(page, abilityName('bolt')).tap();
       await settle();
       await still(page);
       same(await frame());
