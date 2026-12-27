@@ -668,3 +668,13 @@ The rollout has three gates:
 - **Rule:** star unlocks live in `content/data/unlocks.json`: thresholds 6/15/24/33/45 on `starSum` earn three extra upgrades (Hoarfrost, Gale, Insulated) and two hero tint schemes (Dusk, Gilded). No difficulty is gated.
 - **Runs:** a standard run copies unlocked extras into `RunState.extras` at start; the daily never gets them.
 - **Save:** slot `unlocks` v1 holds only the chosen scheme and the revealed set (in `PROGRESS_SLOTS`). One reveal toast at a time (a summary when several).
+
+## D-080 · Bigger region pools (2026-12-26; regions2; amends D-041)
+- **Rule:** Gale Cliffs draws from 8 maps (adds Hook Gully, The Spit, The Lip) and Rime Fens from 7 (adds Skating Pond, Cottage Row). Each region still plays 1 pool battle before its boss, chosen by the run seed; a run stays 9 battles.
+- **Daily:** the daily cycle key moves to v3, so past Daily boards change (PM accepted).
+- **Stars:** the star maximum goes 57 → 72. Unlock thresholds stay 6/15/24/33/45 (D-079) pending the owner.
+
+## D-081 · Tests keyed to copy, not English (2026-12-26; testkeys)
+- **Rule:** tests assert player words only through the copy table (`copy()`/`t()`) or data-testids, tap the board only via `tapTile`, and wait on state, not sleeps. A literal or sleep that stays carries a `// literal:` / `// sleep-ok:` reason.
+- **Proof:** `scripts/scramble-copy.mjs` with `SW_SCRAMBLED=1` (which skips the overflow guard) shows the suite does not depend on the wording.
+- **Also:** fake-rules is deleted and tests run on the real rules; JSON imports carry `with { type: 'json' }`; `bossName` and `isDoomLine` key off ids and copy, not English text. Rewind is documented as unlimited (D-032).

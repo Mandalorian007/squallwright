@@ -1,13 +1,13 @@
 # Status
 
-Updated 2026-12-26 (wave 18–21 merges, D-054–D-079). The PM keeps this current at each merge.
+Updated 2026-12-26 (wave 18–21 merges, D-054–D-081). The PM keeps this current at each merge.
 
 ## Now
 The game is complete as a game. It is live on GitHub Pages and on the Stormwatch hub (staging
 hub, game listed publicly since 12-16).
 
 - **A full run:** title, prologue, 9 battles (the Reedwater tutorial run of 3 + the Dredger, Gale
-  Cliffs 1 + the Anchor, Rime Fens 1 + the Choir, the Eye), upgrades after each boss, story
+  Cliffs 1 of 8 maps + the Anchor, Rime Fens 1 of 7 + the Choir, the Eye), upgrades after each boss, story
   scenes with portraits and boss meet scenes, an ending, and save/resume between battles.
 - **Battles:** calm set-up turn, telegraphed waves, stars, Try again / Try again on Easy, Hint
   that teaches, unlimited undo and restart turn, boss dive and weak spots.
@@ -23,10 +23,9 @@ hub, game listed publicly since 12-16).
   close both is in [PLAN.md](PLAN.md).
 
 ## What is checked, and how
-- `pnpm check`: typecheck, Biome, boundaries, public scan and about 1,650 unit tests in about
-  180 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
+- `pnpm check`: typecheck, Biome, boundaries, public scan and 1,673 unit tests in 179 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
   (D-064). `pnpm gate:quick` is for small changes.
-- `pnpm gate`: adds the build and 53 e2e specs (about 315 tests, about 7 minutes) under the
+- `pnpm gate`: adds the build and 53 e2e specs (316 tests; about 7 minutes at 3 workers, about 19 at 1) under the
   machine-wide e2e lock.
 - Contracts with their own tests: `src/rules/preview-truth.test.ts` (D-039, previews equal
   results), `src/scenes/guide-truth.test.ts` (D-046, every prompt is a good move),
@@ -45,15 +44,11 @@ hub, game listed publicly since 12-16).
 | 17 | Every prompt true, one idea per tutorial battle, Rime freezes / Bolt shocks, fixed battle frame, 2-row top bar, 2 marks a tile, boss meet scenes, fairer regions 2–3 | D-046–D-053 |
 | 18 | tidy18, depth18, legible18, boss18, frame18, truth18, chain18, hearts18 | D-054–D-061 |
 | 19–20 | docs, gatefast, settings, crash recovery, install and share, audio pass | D-062–D-066 |
-| 19–21 | registry, hero panel room, Battles replay, Records, copy in text.json, HUD split, difficulty | D-067–D-073 |
-| 21 | HUD and battle copy keys, fx split, story beats, battle-scene split, Harpooner and Raker, star unlocks | D-074–D-079 |
+| 19–21 | registry, hero panel room, Battles replay, Records, copy in text.json, HUD split, difficulty, tests keyed to copy | D-067–D-073, D-081 |
+| 21 | HUD and battle copy keys, fx split, story beats, battle-scene split, Harpooner and Raker, star unlocks, bigger region pools | D-074–D-080 |
 
 ## Lanes running
-| Lane | Wave | Scope |
-|---|---|---|
-| regions2 | 21 | more regions (in progress) |
-| testkeys | 21 | e2e specs read copy keys, not English (in progress) |
+None.
 
 ## Known gaps (from the production audit)
 - No real-phone perf numbers; the privacy text awaits owner sign-off.
-- e2e specs assert English text and raw coordinates (testkeys, wave 19).
