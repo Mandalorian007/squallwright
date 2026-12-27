@@ -1,6 +1,7 @@
 // The run (R-14): regions, maps and seeds by name, rewards, charge cores and upgrades.
 
 import { newBattle } from './battle';
+import { difficultyApplies, isDifficulty, runDifficulty } from './difficulty';
 import { createRng, shuffle } from './rng';
 import { cloneGame, illegal, WRIGHT_IDS } from './state';
 import type {
@@ -33,7 +34,12 @@ export function regionMaps(seed: string, region: RegionDef): MapId[] {
 /** `newRun` (C2): stage chooseRegion, a full glass, maps for every region already chosen. */
 export function newRun(
   c: Content,
-  opts: { seed: string; mode: 'standard' | 'daily'; date: string | null },
+  opts: {
+    seed: string;
+    mode: 'standard' | 'daily';
+    date: string | null;
+    difficulty?: RunState['difficulty'];
+  },
 ): GameState {
   const maps: Record<RegionId, MapId[]> = {};
   for (const r of Object.values(c.regions)) maps[r.id] = regionMaps(opts.seed, r);
@@ -53,6 +59,9 @@ export function newRun(
     pages: [],
     totals: { kills: 0, housesHit: 0, wrightDamage: 0, wrightsDown: 0, battlesWon: 0 },
   };
+  // difficulty20: Squall is the absent default, so a Squall run's save is what it always was.
+  if (opts.mode === 'standard' && isDifficulty(opts.difficulty) && opts.difficulty !== 'squall')
+    run.difficulty = opts.difficulty;
   return { version: 1, run, battle: null };
 }
 
@@ -108,6 +117,7 @@ function startRunBattle(c: Content, run: RunState): BattleState {
   const map = mapId ? c.maps[mapId] : undefined;
   if (!map) throw new RangeError(`region ${region.id}: no map at ${run.battleIndex}`);
   run.stage = 'battle';
+  const level = difficultyApplies(run) ? runDifficulty(run) : 'squall';
   return newBattle(c, {
     map,
     seed: `${run.seed}/battle/${region.id}/${run.battleIndex}`,
@@ -117,6 +127,7 @@ function startRunBattle(c: Content, run: RunState): BattleState {
     deck: map.deck ?? region.deck,
     enemyPool: map.enemyPool ?? region.enemyPool,
     ...(run.party ? { roster: run.party.slice() } : {}),
+    ...(level !== 'squall' ? { difficulty: level } : {}),
   });
 }
 

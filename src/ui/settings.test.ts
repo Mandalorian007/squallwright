@@ -3,7 +3,13 @@ import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setMotionChoice } from '../game/a11y/motion';
 import { openSettings as openStore, readSettings } from '../game/settings';
-import { LICENCES, openSettings, SETTINGS_WORDS } from './settings';
+import {
+  difficultyWords,
+  LICENCES,
+  openDifficultyPicker,
+  openSettings,
+  SETTINGS_WORDS,
+} from './settings';
 
 /** A panel stack that mounts into the body and closes by removing. */
 function fakeStack() {
@@ -104,5 +110,56 @@ describe('the Settings screen (settings20)', () => {
     expect(document.querySelectorAll('[data-testid="about-licence"]')).toHaveLength(
       LICENCES.length,
     );
+  });
+});
+
+describe('difficulty (difficulty20)', () => {
+  it('Settings has a Calm / Squall / Tempest row, says when a change applies, and saves it', () => {
+    const store = openStore(new MemoryStorage());
+    openSettings({ stack: fakeStack(), doc: document, from: 'pause', store });
+    const W = difficultyWords();
+    expect(q('set-difficulty-squall')?.getAttribute('aria-pressed')).toBe('true');
+    expect(q('set-difficulty-note')?.textContent).toBe(`${W.levels.squall.line} ${W.change}`);
+    q('set-difficulty-tempest')?.click();
+    expect(readSettings(store)).toMatchObject({ difficulty: 'tempest', seenPicker: true });
+    expect(q('set-difficulty-tempest')?.getAttribute('aria-pressed')).toBe('true');
+    expect(q('set-difficulty-squall')?.getAttribute('aria-pressed')).toBe('false');
+    expect(q('set-difficulty-note')?.textContent).toContain(W.levels.tempest.line);
+    expect(q('set-difficulty-note')?.textContent).toContain('next battle');
+  });
+
+  it('the picker lights the saved level, and one tap saves it and starts', () => {
+    const store = openStore(new MemoryStorage());
+    const stack = fakeStack();
+    const onPick = vi.fn();
+    const onBack = vi.fn();
+    openDifficultyPicker({ stack, doc: document, store, onPick, onBack });
+    const W = difficultyWords();
+    expect(q('difficulty-picker')?.textContent).toContain(W.title);
+    for (const id of ['calm', 'squall', 'tempest'] as const)
+      expect(q(`difficulty-${id}`)?.textContent).toBe(`${W.levels[id].name}${W.levels[id].line}`);
+    expect(q('difficulty-squall')?.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(q('difficulty-squall'));
+    q('difficulty-calm')?.click();
+    expect(onPick).toHaveBeenCalledWith('calm');
+    expect(onBack).not.toHaveBeenCalled();
+    expect(readSettings(store)).toMatchObject({ difficulty: 'calm', seenPicker: true });
+    expect(stack.open).toHaveLength(0);
+    // Next time Calm is the lit one.
+    openDifficultyPicker({ stack, doc: document, store, onPick, onBack });
+    expect(q('difficulty-calm')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('Back closes the picker without a pick', () => {
+    const store = openStore(new MemoryStorage());
+    const stack = fakeStack();
+    const onPick = vi.fn();
+    const onBack = vi.fn();
+    openDifficultyPicker({ stack, doc: document, store, onPick, onBack });
+    q('difficulty-back')?.click();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(stack.open).toHaveLength(0);
+    expect(readSettings(store)).toMatchObject({ difficulty: 'squall', seenPicker: false });
   });
 });

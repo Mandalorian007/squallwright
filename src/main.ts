@@ -70,9 +70,10 @@ import { type DevRoutes, NO_ROUTES, parseDevRoutes } from './game/routes';
 import { migrateSaveKeys } from './game/save-migration';
 import { migrateCasualSave } from './game/save-migration-casual';
 import { showLostSaveNotice } from './game/save-notice';
-import { bootSettings } from './game/settings';
+import { bootSettings, readSettings } from './game/settings';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
+import { withDifficulty } from './rules/difficulty';
 import { battleStars } from './rules/goals';
 import type { GameState, MapId, RunState } from './rules/types';
 import type { BattleEndInfo } from './scenes/battle';
@@ -99,6 +100,7 @@ import {
 import { installDiscordUi } from './stormwatch/ui';
 import { decorateReplayResult, LEVELS_FALLBACK, openBattleList } from './ui/battle-list';
 import { LIFETIME_FALLBACK, openRecordsPage } from './ui/records-page';
+import { openDifficultyPicker } from './ui/settings';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
 migrateSaveKeys();
@@ -308,11 +310,13 @@ async function main(root: HTMLElement): Promise<void> {
       ? withStory(state, 'after', () => openRun(state, fromBattle, lastHits))
       : openRun(state, fromBattle, lastHits);
 
-  const openRun = (state: GameState, fromBattle = false, lastHits?: number) => {
+  const openRun = (given: GameState, fromBattle = false, lastHits?: number) => {
     probe = null;
     const save = slot();
     // The run is over: its end screen is the last of it, and the slot is emptied.
-    const over = runOver(state);
+    const over = runOver(given);
+    // difficulty20: a level changed in Settings applies from the run's next battle.
+    const state = over || bot ? given : withDifficulty(given, readSettings().difficulty);
     if (save && over) discard(save);
     const controller = createController(contentAndRules().rules, {
       initial: state,
@@ -326,17 +330,34 @@ async function main(root: HTMLElement): Promise<void> {
         endStingerPlayed: fromBattle,
         ...(lastHits !== undefined ? { lastHits } : {}),
         onBattle: (s) => void battle({ start: s }),
-        onNewRun: () => void newRun(),
+        onNewRun: () => void pickThenNewRun(),
         onQuit: () => void toTitle(),
       }),
       'run',
     );
   };
 
-  /** A new run at its region map (`?seed=<n>` fixes its seed in dev). */
+  /**
+   * difficulty20: "How stormy?" is asked once, at the first new run after a run has been played
+   * (never on a first-timer's tutorial run), then new runs start at the saved level; Settings
+   * changes it. Back returns to the title and asks again next time. Bot runs never ask.
+   */
+  const pickThenNewRun = () => {
+    const due = !bot && !readSettings().seenPicker && loadRecords(recordsSave()).runsStarted >= 1;
+    if (!due) return newRun();
+    openDifficultyPicker({
+      stack: ctx.ui.stack,
+      doc: ctx.ui.layers.panels.ownerDocument,
+      onPick: () => void newRun(),
+      onBack: () => void toTitle(),
+    });
+  };
+
+  /** A new run at its region map (`?seed=<n>` fixes its seed in dev), at the saved level. */
   const newRun = () => {
     const seed = routes.seed !== null ? `seed-${routes.seed}` : `run-${Date.now().toString(36)}`;
     const rules = contentAndRules().rules;
+    const level = readSettings().difficulty;
     const save = slot();
     // A first-timer goes straight into the battle that teaches (clarity, critic C4): the region
     // map means nothing before one battle is played. It opens once the tutorial has been finished.
@@ -346,13 +367,13 @@ async function main(root: HTMLElement): Promise<void> {
     const store = openTutorialStore();
     if (!bot && store && !loadProgress(store).finished) {
       // D-030a: the first battle is the one built to teach (Millrace, one house in reach).
-      const first = tutorialRunBattle(rules, seed);
+      const first = tutorialRunBattle(rules, seed, level);
       if (first.run) report?.runBegun(first.run, previous);
       if (first.run) noteEnd(recordsSave(), runStart(first.run));
       if (save) writeSave(save, first);
       return battle({ start: first });
     }
-    const state = newRunState(rules, seed);
+    const state = newRunState(rules, seed, level);
     if (state.run) report?.runBegun(state.run, previous);
     if (state.run) noteEnd(recordsSave(), runStart(state.run));
     if (save) writeSave(save, state);
@@ -411,7 +432,7 @@ async function main(root: HTMLElement): Promise<void> {
     return show(
       createTitleScene(ctx, {
         version: __APP_VERSION__,
-        onStart: () => void newRun(),
+        onStart: () => void pickThenNewRun(),
         continueLabel: label,
         onContinue: () => void resumeRun(),
         onDaily: () => void battle({ daily: dailySetup(loadContent(), today) }),

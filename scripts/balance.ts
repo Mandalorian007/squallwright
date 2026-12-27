@@ -51,6 +51,8 @@ const args = process.argv.slice(2);
 const seeds = Number(args.find((a) => /^\d+$/.test(a)) ?? 100);
 const only = args.filter((a) => !/^\d+$/.test(a) && !a.startsWith('--'));
 const botArg = args.find((a) => a.startsWith('--bot='))?.slice(6) ?? 'both';
+// difficulty20: --difficulty=calm|squall|tempest plays every battle at that level (default Squall).
+const difficulty = args.find((a) => a.startsWith('--difficulty='))?.slice(13) ?? 'squall';
 
 const content = await load('./src/content/index.ts');
 const { createRules, GLASS_MAX } = await load('./src/rules/index.ts');
@@ -199,7 +201,7 @@ function battleRows(botOpts: Any): Row[] {
       const t = tally();
       const state = playBattle(
         rules,
-        { version: 1, run: null, battle: rules.newBattle(setup) },
+        { version: 1, run: null, battle: rules.newBattle({ ...setup, difficulty }) },
         createRng(`balance-bot/${map.id}/${i}`),
         t,
         botOpts,
@@ -412,7 +414,12 @@ function runLines(bot: { name: string; opts: Any }, gentle: Record<string, numbe
     let stalled = 0;
     let turnsWon = 0;
     for (let i = 0; i < seeds; i++) {
-      let state = runRules.newRun({ seed: `balance-run/${i}`, mode: 'standard', date: null });
+      let state = runRules.newRun({
+        seed: `balance-run/${i}`,
+        mode: 'standard',
+        date: null,
+        difficulty,
+      });
       line.prep(state);
       const rng = createRng(`balance-run-bot/${i}`);
       const runTally = tally();

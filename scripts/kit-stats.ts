@@ -38,6 +38,8 @@ async function load(id: string): Promise<Any> {
 
 const args = process.argv.slice(2);
 const seeds = Number(args.find((a) => /^\d+$/.test(a)) ?? 30);
+// difficulty20: --difficulty=calm|squall|tempest plays every run at that level (default Squall).
+const difficulty = args.find((a) => a.startsWith('--difficulty='))?.slice(13) ?? 'squall';
 const content = await load('./src/content/index.ts');
 const { createRules } = await load('./src/rules/index.ts');
 const { createRng } = await load('./src/rules/rng.ts');
@@ -304,7 +306,7 @@ function play(bot: Any): Acc {
   };
   let reachSeen = '';
   for (let i = 1; i <= seeds; i++) {
-    let state = rules.newRun({ seed: `kills-run/${i}`, mode: 'standard', date: null });
+    let state = rules.newRun({ seed: `kills-run/${i}`, mode: 'standard', date: null, difficulty });
     const rng = createRng(`kills-bot/${i}`);
     for (let n = 0; n < 6000; n++) {
       const stage = state.run.stage;
@@ -411,7 +413,11 @@ function lone(
   i: number,
 ): { turns: number; won: boolean; glass: number; idle: number; clean: boolean; three: boolean } {
   const setup = content.setupForMap(pack, mapId, { seed: `kit-lone/${mapId}/${i}` });
-  let state: Any = rules.autoDeploy({ version: 1, run: null, battle: rules.newBattle(setup) });
+  let state: Any = rules.autoDeploy({
+    version: 1,
+    run: null,
+    battle: rules.newBattle({ ...setup, difficulty }),
+  });
   const rng = createRng(`kit-lone-bot/${mapId}/${i}`);
   const opts = { ...bot, undoChance: 0, rewindChance: 0 };
   const acted = new Set<string>();

@@ -218,3 +218,22 @@ export async function pastCalm(page: Page): Promise<void> {
   });
   await frames(page);
 }
+
+/**
+ * difficulty20: "How stormy?" comes up once, at the first new run after a run has been played.
+ * If it shows within a short wait, tap a level (Squall unless named) and wait for it to go;
+ * otherwise carry on. A spec that needs a level should set it in Settings, not rely on this.
+ */
+export async function pickDifficulty(
+  page: Page,
+  level: 'calm' | 'squall' | 'tempest' = 'squall',
+): Promise<void> {
+  const picker = page.getByTestId('difficulty-picker');
+  try {
+    await picker.waitFor({ state: 'visible', timeout: 1500 });
+  } catch {
+    return;
+  }
+  await page.getByTestId(`difficulty-${level}`).click();
+  await expect(picker).toHaveCount(0);
+}

@@ -1051,6 +1051,31 @@ Everyone gets the same map, loadout, deck, spawns and AI rolls that day. The squ
 slot (architecture §7). `newRun` accepts `mode: 'daily'` and a date and stores them, but the shipped
 game never starts a daily run. A standard run's seed is chosen by the app shell (`src/main.ts`, outside the rules).
 
+**R-14.7 Difficulty** (difficulty20). Three levels, in one table, `DIFFICULTY` in
+`src/rules/difficulty.ts`; nothing else holds the numbers:
+
+| Level | `easyWaves` | `waveBonus` | `drownedHp` | What it means |
+|---|---|---|---|---|
+| Calm | yes | 0 | 0 | every wave halved, rounded down (the Easy path, R-0.16); chips keep "Kills" |
+| Squall | no | 0 | 0 | the game as tuned (D-055); the default |
+| Tempest | no | +1 | 0 | one more mark on every turn whose wave places any |
+
+- `waveBonus` is added before Easy halves; turns with no wave stay empty. `drownedHp` adds max
+  HP to regular Drowned in regular battles (stacking with a region's `hardy`); bosses never change.
+- The level lives on the run (`RunState.difficulty`, absent = Squall, so old saves need no
+  migration). Each run battle copies it when it starts (`BattleState.difficulty`), so a change
+  mid-run (`withDifficulty`, from Settings) applies from the **next** battle.
+- The Daily Squall is always Squall, and so are the tutorial lessons (a run whose `party` is
+  still short): everyone plays the same day, and the lessons are tuned for the first-timer.
+- A Calm battle starts with `easy: true`, so "Try again on Easy" is not offered.
+- The app shell keeps the level in the settings slot (`Settings.difficulty`, default Squall) and
+  asks **once**: "How stormy?" (the saved level lit) comes up at the first new run after a run
+  has been played (the lifetime record's `runsStarted` is 1 or more), never on a first-timer's
+  tutorial run. Answering it, or changing the level in Settings, sets `Settings.seenPicker`;
+  after that a new run starts straight away at the saved level. Back on the sheet returns to
+  the title and asks again next time. Reset progress clears `seenPicker`. Settings shows the
+  same choice as a row at all times.
+
 ---
 
 ## 15. Randomness (R-15)
