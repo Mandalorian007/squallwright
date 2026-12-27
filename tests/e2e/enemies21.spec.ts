@@ -9,7 +9,7 @@
  */
 import type { Coord, GameState, Intent } from '../../src/rules/types';
 import { expect, INTRO_KINDS, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
+import { animationsDone, boot, copyx, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Win {
   __sw: {
@@ -25,8 +25,8 @@ interface Win {
 }
 
 const CASES = [
-  { kind: 'harpooner', map: 'sea-wall', name: 'Harpooner', words: /hook flies 3 tiles.*1 closer/ },
-  { kind: 'raker', map: 'ice-road', name: 'Raker', words: /rakes 3 tiles in a row.*1 each/ },
+  { kind: 'harpooner', map: 'sea-wall' },
+  { kind: 'raker', map: 'ice-road' },
 ] as const;
 
 test.use({
@@ -55,49 +55,69 @@ for (const c of CASES) {
     const card = page.getByTestId('intro-card');
     await expect(card).toHaveCount(1);
     expect(((await card.getAttribute('data-kinds')) ?? '').split(' ')).toContain(c.kind);
-    await expect(card).toContainText(c.name);
-    await expect(card).toContainText(c.words);
+    // The name and the line with its rule numbers filled, read from the copy table (testkeys).
+    await expect(card).toContainText(copyx(`units.${c.kind}.fullName`));
+    await expect(card).toContainText(copyx(`intro.unit.${c.kind}.line`));
     // Every number hole filled: no braces left for the player.
     expect(await card.innerText()).not.toMatch(/[{}]/);
     await shot(page, `enemies21/${c.kind}-card-390x844`);
-    await page.waitForTimeout(400);
+    await animationsDone(page);
     await page.getByTestId('intro-go').click();
     await expect(card).toHaveCount(0);
     await frames(page);
-    await page.waitForTimeout(500);
 
-    const r = await page.evaluate((kind) => {
-      const w = window as unknown as Win;
-      const b = w.__sw.battle!.state().battle!;
-      const u = b.units.find((v) => v.def === kind && v.hp > 0 && v.intent);
-      if (!u) return null;
-      const it = u.intent as Intent;
-      const tiles: Coord[] = [];
-      if (it.kind === 'sweep') {
-        for (const k of [0, -1, 1]) {
-          const x = u.x + it.dx + k * Math.abs(it.dy);
-          const y = u.y + it.dy + k * Math.abs(it.dx);
-          if (x >= 0 && y >= 0 && x < b.width && y < b.height) tiles.push({ x, y });
+    type Read = {
+      intent: string;
+      debug: string;
+      tiles: { x: number; y: number; fams: string[] }[];
+    } | null;
+    const read = (): Promise<Read> =>
+      page.evaluate((kind) => {
+        const w = window as unknown as Win;
+        const b = w.__sw.battle!.state().battle!;
+        const u = b.units.find((v) => v.def === kind && v.hp > 0 && v.intent);
+        if (!u) return null;
+        const it = u.intent as Intent;
+        const tiles: Coord[] = [];
+        if (it.kind === 'sweep') {
+          for (const k of [0, -1, 1]) {
+            const x = u.x + it.dx + k * Math.abs(it.dy);
+            const y = u.y + it.dy + k * Math.abs(it.dx);
+            if (x >= 0 && y >= 0 && x < b.width && y < b.height) tiles.push({ x, y });
+          }
+        } else if (it.kind === 'line') {
+          const dx = it.dir === 'E' ? 1 : it.dir === 'W' ? -1 : 0;
+          const dy = it.dir === 'S' ? 1 : it.dir === 'N' ? -1 : 0;
+          // The chain marks the tiles it runs over up to its catch: the first one always.
+          tiles.push({ x: u.x + dx, y: u.y + dy });
         }
-      } else if (it.kind === 'line') {
-        const dx = it.dir === 'E' ? 1 : it.dir === 'W' ? -1 : 0;
-        const dy = it.dir === 'S' ? 1 : it.dir === 'N' ? -1 : 0;
-        // The chain marks the tiles it runs over up to its catch: the first one always.
-        tiles.push({ x: u.x + dx, y: u.y + dy });
-      }
-      const all = w.__swMarks.census(performance.now() / 1000);
-      const census = all.tiles;
-      const debug = `${kind} at ${u.x},${u.y} ${JSON.stringify(it)} tiles ${JSON.stringify(all.tiles)} faint ${JSON.stringify(all.faint)} units ${JSON.stringify(b.units.map((v) => [v.def, v.x, v.y]))}`;
-      return {
-        intent: it.kind,
-        debug,
-        // A threat under a hero is drawn stepped back (faint) beneath its ready mark, as every kind's is.
-        tiles: tiles.map((t) => ({
-          ...t,
-          fams: [...(census[`${t.x},${t.y}`] ?? []), ...(all.faint[`${t.x},${t.y}`] ?? [])],
-        })),
-      };
-    }, c.kind);
+        const all = w.__swMarks.census(performance.now() / 1000);
+        const census = all.tiles;
+        const debug = `${kind} at ${u.x},${u.y} ${JSON.stringify(it)} tiles ${JSON.stringify(all.tiles)} faint ${JSON.stringify(all.faint)} units ${JSON.stringify(b.units.map((v) => [v.def, v.x, v.y]))}`;
+        return {
+          intent: it.kind,
+          debug,
+          // A threat under a hero is drawn stepped back (faint) beneath its ready mark, as every kind's is.
+          tiles: tiles.map((t) => ({
+            ...t,
+            fams: [...(census[`${t.x},${t.y}`] ?? []), ...(all.faint[`${t.x},${t.y}`] ?? [])],
+          })),
+        };
+      }, c.kind);
+    // Wait for the marks to be drawn (they fade in once the card has gone), not a fixed time.
+    const threatened = (v: Read) =>
+      !!v && v.tiles.length > 0 && v.tiles.every((t) => t.fams.some((f) => f.startsWith('threat')));
+    let r: Read = null;
+    await expect
+      .poll(
+        async () => {
+          r = await read();
+          return threatened(r);
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true)
+      .catch(() => undefined); // the asserts below say what is missing
     expect(r, `a living ${c.kind} with an intent`).not.toBeNull();
     expect(r!.intent).toBe(c.kind === 'raker' ? 'sweep' : 'line');
     expect(r!.tiles.length).toBeGreaterThan(0);
