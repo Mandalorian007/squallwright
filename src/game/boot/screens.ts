@@ -193,7 +193,9 @@ export function showLost(
   opts: { detail?: string; reload?: () => void } = {},
 ): HTMLElement {
   const reload = opts.reload ?? (() => location.reload());
-  return showScreen(root, 'lost', lostCopy(opts.detail), [{ label: 'Reload', onClick: reload }]);
+  return showScreen(root, 'lost', lostCopy(opts.detail), [
+    { label: t('crash.reload'), onClick: reload },
+  ]);
 }
 
 /**

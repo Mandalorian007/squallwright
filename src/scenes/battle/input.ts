@@ -11,6 +11,7 @@ import type { Action } from '../../rules/types';
 import { refusalLine, unitName, unitShort } from '../../ui';
 import { wordCount } from '../../ui/hint';
 import { outcomeChips } from '../../ui/outcome';
+import { theUnit } from '../../ui/words';
 import {
   abilitiesOf,
   actionUnder,
@@ -295,8 +296,8 @@ export function mountInput(scene: BattleCore): void {
       : u.side === 'wright'
         ? name
         : name.startsWith('The ')
-          ? `the ${name.slice(4)}`
-          : `the ${unitShort(u.def)}`;
+          ? t('words.the', { name: name.slice(4) })
+          : theUnit(unitShort(u.def));
     // refine2 #2: flash the nearest tile that works (one that touches this Drowned first).
     const L = scene.legal();
     const near = nearestTarget(L, scene.sel.unit!, ability, tiles, (a) =>

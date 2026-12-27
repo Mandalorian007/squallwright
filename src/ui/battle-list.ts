@@ -148,7 +148,10 @@ export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLEle
   const top = mk(doc, 'div', 'sw-levels__top');
   const total = mk(doc, 'p', 'sw-levels__total');
   total.dataset.testid = 'battle-list-total';
-  total.setAttribute('aria-label', `${w.stars}: ${opts.total.got} of ${opts.total.of}`);
+  total.setAttribute(
+    'aria-label',
+    t('words.stars.totalAria', { stars: w.stars, got: opts.total.got, of: opts.total.of }),
+  );
   total.append(iconSvg('star'), doc.createTextNode(String(opts.total.got)));
   const of = mk(doc, 'small', '', `/${opts.total.of}`);
   total.append(of);
@@ -168,7 +171,10 @@ export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLEle
         row.type = 'button';
         row.dataset.testid = `battle-${b.id}`;
         row.dataset.stars = String(b.best);
-        row.setAttribute('aria-label', `${w.replay} ${b.name}: ${b.best} of 3 stars`);
+        row.setAttribute(
+          'aria-label',
+          t('words.stars.rowAria', { replay: w.replay, name: b.name, n: b.best }),
+        );
         const go = mk(doc, 'span', 'sw-levels__row-go');
         go.setAttribute('aria-hidden', 'true');
         go.append(iconSvg('play'));
@@ -272,7 +278,7 @@ export function decorateReplayResult(
       doc.createTextNode(words.best),
       mk(doc, 'span', 'sw-replay-best__stars', starWord(note.best)),
     );
-    line.setAttribute('aria-label', `${words.best}: ${note.best} of 3`);
+    line.setAttribute('aria-label', t('words.stars.bestAria', { best: words.best, n: note.best }));
     if (note.improved) line.append(mk(doc, 'span', 'sw-replay-best__new', words.newBest));
     const title = panel.querySelector('.sw-panel__title');
     if (title) title.after(line);

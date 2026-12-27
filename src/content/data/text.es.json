@@ -696,7 +696,10 @@
       "oldTwo": "¡Dos estrellas! Solo una casa golpeada. {tip}",
       "oldOne": "Una estrella. {hit}. {tip}",
       "housesN": "Golpearon {n} casas",
-      "houses": "Golpearon casas"
+      "houses": "Golpearon casas",
+      "totalAria": "{stars}: {got} de {of}",
+      "rowAria": "{replay} {name}: {n} de 3 estrellas",
+      "bestAria": "{best}: {n} de 3"
     },
     "hint": {
       "label": "Pista",
@@ -760,7 +763,17 @@
       "title": "{name} despierta",
       "note": "{prev} está roto · {note}"
     },
-    "deployHelp": "Tus héroes están en su puesto. Toca uno para empezar."
+    "deployHelp": "Tus héroes están en su puesto. Toca uno para empezar.",
+    "the": "{name}",
+    "ach": {
+      "first_win": "El clima, escrito",
+      "reedwater": "Reedwater resiste",
+      "gale_cliffs": "Los acantilados aguantan",
+      "rime_fens": "Faroles reavivados",
+      "every_lamp": "Todas las lámparas encendidas",
+      "daily": "Capeaste la borrasca",
+      "engine": "El Motor, roto"
+    }
   },
   "flow": {
     "label": {
@@ -895,7 +908,13 @@
       "title": "Archivos de {region}",
       "body": "Una página manchada de agua de los archivos del gremio. Casi toda la tinta se ha corrido.",
       "hand": "Archivos del gremio"
-    }
+    },
+    "mend": {
+      "full": "intacto",
+      "now": "ahora {n}/{max}",
+      "aria": "{town} +{n}, ahora {after} de {max}"
+    },
+    "pageOf": "{title} · página {n} de {of}"
   },
   "title": {
     "tagline": "Apunta la tormenta a los Ahogados. Mantén secas todas las casas.",
@@ -914,7 +933,9 @@
     "nextStorm": {
       "line": "¿Nos vemos en la próxima tormenta? La costa te necesita otra vez.",
       "tempest": "¿Nos vemos en la próxima tormenta? Prueba {level} en Ajustes para oleadas más grandes."
-    }
+    },
+    "playedToday": "{label}: jugada hoy, cuenta tu mejor intento",
+    "continueAt": "Continuar · {label}"
   },
   "settings": {
     "title": "Ajustes",
@@ -1143,7 +1164,16 @@
     "thenSafe": "luego casas a salvo",
     "noLongerLost": "ya no se pierde, {rest}",
     "still": "aún {hits}",
-    "delta": "golpes a casas {b} → {a}"
+    "delta": "golpes a casas {b} → {a}",
+    "sink": "{n, plural, one {# Ahogado se hunde} other {# Ahogados se hunden}}",
+    "hero": {
+      "safe": "{name} a salvo",
+      "down": "{name} cae",
+      "shielded": "{name} protegido por el hielo",
+      "freezes": "{name} se congela",
+      "freezesTakes": "{name} se congela, recibe {n}",
+      "takes": "{name} recibe {n}"
+    }
   },
   "outcome": {
     "hitsHouse": "golpea una casa",
@@ -1166,7 +1196,18 @@
     "noEffect": "Sin efecto",
     "heroFalls": "¡{name} cae!",
     "heroDown": "¡{name} cae!",
-    "heroesDown": "¡{names} y {last} caen!"
+    "heroesDown": "¡{names} y {last} caen!",
+    "pushes": "empuja a {who} {dir}",
+    "pulls": "atrae a {who} {dir}",
+    "pushesFar": "empuja a {who} {n} casillas {dir}",
+    "pullsFar": "atrae a {who} {n} casillas {dir}",
+    "onIce": "{line} sobre el hielo",
+    "chip": {
+      "win": "Victoria",
+      "down": "Cae",
+      "shields": "Escudo",
+      "ice": "Hielo"
+    }
   },
   "intro": {
     "bossFoot": "Sin límite de turnos. Tómate tu tiempo.",
@@ -1393,7 +1434,8 @@
   "system": {
     "manifestDescription": "Tres artífices frenan a los Ahogados apuntando la tormenta. Un juego de táctica por turnos con el clima.",
     "lostSave": "No se pudo abrir tu partida guardada, así que empiezas de cero.",
-    "rangeTo": "a"
+    "rangeTo": "a",
+    "within": "a {n}"
   },
   "lifetime": {
     "title": "Récords",
@@ -1459,7 +1501,11 @@
       },
       "cancel": "Cancelar",
       "confirm": "Confirmar",
-      "move": "Mover"
+      "move": "Mover",
+      "stat": {
+        "range": "alcance {r}",
+        "hits": "golpea {n} · {range}"
+      }
     },
     "firstInLine": {
       "gust": "Lanza a la primera unidad hasta que choca",
@@ -1539,7 +1585,8 @@
       "frozen": "Congelado",
       "done": "Hecho",
       "canAct": "Puede actuar",
-      "ready": "Listo"
+      "ready": "Listo",
+      "aria": "{name}, {hp} de {max} de vida, {state}"
     },
     "turn": {
       "word": "Turno",
@@ -1597,8 +1644,18 @@
       "beatIt": "Cómo vencerlo: {note}",
       "ground": "Terreno",
       "weatherHits": "{name} golpea esta casilla tras tu jugada.",
-      "rises": "Aquí sale un {who}. Ponte encima para bloquearlo (recibes {damage})."
-    }
+      "rises": "Aquí sale un {who}. Ponte encima para bloquearlo (recibes {damage}).",
+      "health": "Vida: {hp}"
+    },
+    "who": {
+      "acted": "{name} ya actuó",
+      "frozen": "{name} está bajo el hielo",
+      "done": "{name} ha terminado",
+      "aiming": "{name}: apuntando {ability}",
+      "moveOrAct": "{name}: mueve o actúa",
+      "canAct": "{name}: puede actuar"
+    },
+    "townCosts": "{town}: esto cuesta {cost} ahora, quedan {left}"
   },
   "battle": {
     "peek": {

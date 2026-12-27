@@ -87,8 +87,17 @@ export function looksLikeCode(s) {
 
 /** True if `s` reads as player words. */
 export function isSentence(s) {
-  const text = s.replaceAll(HOLE, ' ').trim();
-  if (!text || looksLikeCode(text)) return false;
+  let text = s.replaceAll(HOLE, ' ').trim();
+  // i18n2: "${name}: of 3 stars" is words after a hole, not a selector.
+  if (s.trimStart().startsWith(HOLE)) text = text.replace(/^[\s:.,·—-]+/, '');
+  if (!text) return false;
+  // i18n2: a template that wraps a hole in whole words ("${name} down", "${n} of 3 stars") is a
+  // phrase, however short. Tokens glued to punctuation ("weather:${k}", "url(#${id})") are keys.
+  if (s.includes(HOLE) && !/[{};<>=|\\]|var\(--|rgba?\(|\dpx\b/.test(s)) {
+    const whole = s.split(/\s+/).filter((w) => /^[A-Za-z’']{3,}[.!?,]?$/.test(w));
+    if (whole.length >= 1 && !/^[A-Z_]+$/.test(whole[0])) return true;
+  }
+  if (looksLikeCode(text)) return false;
   const words = text.split(/\s+/).filter((w) => /[A-Za-z]{2,}/.test(w));
   if (words.length >= 3) return true;
   return words.length >= 2 && /^[A-Z][a-z’']/.test(text);
@@ -143,6 +152,51 @@ function skipped(src, chain) {
   return false;
 }
 
+/** A single capitalised word ("Back", "Health"), the shape a sink check looks for. */
+export function isWord(s) {
+  const text = s
+    .replaceAll(HOLE, ' ')
+    .trim()
+    .replace(/[:.!?…]+$/, '');
+  return /^[A-Z][a-z’']{2,}$/.test(text);
+}
+
+const SINK_PROPS = /^(text|label|title|aria-label|ariaLabel|textContent|placeholder|alt)$/;
+const SINK_ATTRS = /^['"](aria-label|title|alt|placeholder)['"]$/;
+
+/**
+ * i18n2: true when a one-word literal lands where a player reads or hears it: a `text`/`label`/
+ * `title`/`aria-label` property, an assignment to `.textContent`/`.title`/`.ariaLabel`, or the
+ * value of `setAttribute('aria-label' | 'title' | 'alt', …)` and `attr(el, 'aria-label', …)`.
+ * A branch of `a ? 'X' : 'Y'` or `a || 'X'` counts as its parent's position.
+ */
+function inSink(src, chain) {
+  let i = chain.length - 2;
+  while (
+    i >= 0 &&
+    /^(ConditionalExpression|LogicalExpression|TemplateLiteral)$/.test(chain[i].type)
+  )
+    i--;
+  const p = chain[i];
+  const child = chain[i + 1];
+  if (!p) return false;
+  const keyName = (k) =>
+    k ? (k.type === 'Identifier' ? k.name : typeof k.value === 'string' ? k.value : '') : '';
+  if (p.type === 'Property' && p.value === child) return SINK_PROPS.test(keyName(p.key));
+  if (p.type === 'AssignmentExpression' && p.right === child && p.left.type === 'MemberExpression')
+    return SINK_PROPS.test(keyName(p.left.property));
+  if (p.type === 'CallExpression') {
+    const args = p.arguments;
+    const at = args.indexOf(child);
+    const name = calleeName(src, p);
+    if (/setAttribute$/.test(name) && at === 1)
+      return SINK_ATTRS.test(src.slice(args[0].start, args[0].end));
+    if (/^attr$/.test(name) && at === 2)
+      return SINK_ATTRS.test(src.slice(args[1].start, args[1].end));
+  }
+  return false;
+}
+
 /** Every sentence literal in one file: `{ line, text }`. */
 export function scanSource(src, file = 'x.ts') {
   const { program } = parseSync(file, src, { lang: 'ts' });
@@ -165,7 +219,11 @@ export function scanSource(src, file = 'x.ts') {
     if (!node || typeof node.type !== 'string') return;
     chain.push(node);
     const text = literalText(node);
-    if (text !== null && isSentence(text) && !skipped(src, chain)) {
+    if (
+      text !== null &&
+      (isSentence(text) || (isWord(text) && inSink(src, chain))) &&
+      !skipped(src, chain)
+    ) {
       const line = lineOf(node.start);
       const near = `${lines[line] ?? ''}\n${lines[line - 1] ?? ''}`;
       if (!/copy-ok/.test(near)) hits.push({ line: line + 1, text: text.replaceAll(HOLE, '{…}') });

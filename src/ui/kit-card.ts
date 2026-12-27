@@ -75,7 +75,8 @@ export type KitState =
 
 /** The strip's "where" line, in the player's words. */
 export function kitWhere(s: KitState, tap: 'Tap' | 'Click'): string {
-  const vars = { tap, tapLower: tap.toLowerCase() };
+  const word = t(tap === 'Click' ? 'model.click' : 'model.tap');
+  const vars = { tap: word, tapLower: word.toLowerCase() };
   switch (s.kind) {
     case 'targets':
       return t('kit.where.targets', { ...vars, n: s.n });

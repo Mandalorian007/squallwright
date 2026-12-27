@@ -28,6 +28,7 @@ import {
   defaultHost,
 } from '@thunderclap-engine/engine/host';
 import { listSlots, type StorageLike, saveKey } from '@thunderclap-engine/engine/save';
+import { t } from '../content/copy';
 
 export type Insets = HostInsets;
 export type Orientation = 'landscape' | 'portrait';
@@ -246,7 +247,7 @@ export function savedRun(
 
 /** The title's Continue line (D-014): "Continue · Reedwater, battle 2 of 3", or "Continue". */
 export function continueLabel(run: SavedRun): string {
-  return run.label ? `Continue · ${run.label}` : 'Continue';
+  return run.label ? t('title.continueAt', { label: run.label }) : t('words.go.continue');
 }
 
 // ---------------------------------------------------------------------------------------------

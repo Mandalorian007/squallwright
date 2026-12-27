@@ -8,8 +8,12 @@
  * landed on one, and a tap on a chip aims at its Drowned (truth15: never a move to the tile under
  * it; truth18: with the ability already picked too, never the tile beside the target).
  */
+import { t as copy } from '../content/copy';
 import { abilityIcon, iconSvg, setIcon } from './glyphs';
 import { WRIGHT_COLOR } from './words';
+
+/** The kill chip's first word ("Kills", "Elimina"): kill chips sort first. */
+const KILLS = copy('battle.peek.chip.kills');
 
 const STYLE_ID = 'sw-peek-style';
 const STYLE = `
@@ -197,9 +201,7 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
         all.length <= MAX_CHIPS
           ? all
           : [...all]
-              .sort(
-                (a, b) => Number(b.label.startsWith('Kill')) - Number(a.label.startsWith('Kill')),
-              )
+              .sort((a, b) => Number(b.label.startsWith(KILLS)) - Number(a.label.startsWith(KILLS)))
               .slice(0, MAX_CHIPS);
       live = chips;
       lastKey = '';

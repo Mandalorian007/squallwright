@@ -139,7 +139,9 @@ const CSS = `
 .sw-set__level > b { font-size: 22px; line-height: 1.1; }
 .sw-set__level > span { font-family: var(--sw-font-body); font-weight: 600; font-size: 15px; line-height: 1.25;
   color: inherit; opacity: 0.85; letter-spacing: 0; }
-.sw-set__level.sw-set__main { color: var(--sc-ink); }
+/* i18n2: the lit level keeps its own height; .sw-set__main's footer flex (1 1 0, 56 px) squeezed a
+   two-line description out of the button in a column. */
+.sw-set__level.sw-set__main { color: var(--sc-ink); flex: none; min-height: 64px; }
 .sw-set__foot { display: flex; gap: 8px; padding-bottom: 4px; flex: none; }
 .sw-set__main { flex: 1 1 0; min-height: 56px; font-size: 24px; color: var(--sc-ink); background: var(--sc-gold-bg);
   box-shadow: var(--sc-gold-shadow); }

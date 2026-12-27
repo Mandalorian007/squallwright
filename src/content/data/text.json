@@ -712,7 +712,10 @@
       "oldTwo": "Two stars! Only one house hit. {tip}",
       "oldOne": "One star. {hit}. {tip}",
       "housesN": "{n} houses were hit",
-      "houses": "Houses were hit"
+      "houses": "Houses were hit",
+      "totalAria": "{stars}: {got} of {of}",
+      "rowAria": "{replay} {name}: {n} of 3 stars",
+      "bestAria": "{best}: {n} of 3"
     },
     "hint": {
       "label": "Hint",
@@ -776,7 +779,17 @@
       "title": "{name} wakes",
       "note": "{prev} is broken · {note}"
     },
-    "deployHelp": "Your heroes are in place. Tap one to start."
+    "deployHelp": "Your heroes are in place. Tap one to start.",
+    "the": "the {name}",
+    "ach": {
+      "first_win": "Weather Written",
+      "reedwater": "Reedwater Held",
+      "gale_cliffs": "The Cliffs Stand",
+      "rime_fens": "Lanterns Relit",
+      "every_lamp": "Every Lamp Lit",
+      "daily": "Weathered the Squall",
+      "engine": "The Engine Broken"
+    }
   },
   "flow": {
     "label": {
@@ -911,7 +924,13 @@
       "title": "Records from {region}",
       "body": "A water-stained page from the guild’s records. Most of the ink has run.",
       "hand": "Guild records"
-    }
+    },
+    "mend": {
+      "full": "full",
+      "now": "now {n}/{max}",
+      "aria": "{town} +{n}, now {after} of {max}"
+    },
+    "pageOf": "{title} · page {n} of {of}"
   },
   "title": {
     "tagline": "Aim the storm at the Drowned. Keep every house dry.",
@@ -930,7 +949,9 @@
     "nextStorm": {
       "line": "Same time next storm? The coast could use you again.",
       "tempest": "Same time next storm? Try {level} in Settings for bigger waves."
-    }
+    },
+    "playedToday": "{label}: played today, your best try counts",
+    "continueAt": "Continue · {label}"
   },
   "settings": {
     "title": "Settings",
@@ -1159,7 +1180,16 @@
     "thenSafe": "then houses safe",
     "noLongerLost": "no longer lost, {rest}",
     "still": "still {hits}",
-    "delta": "house hits {b} \u2192 {a}"
+    "delta": "house hits {b} \u2192 {a}",
+    "sink": "{n} Drowned sink",
+    "hero": {
+      "safe": "{name} safe",
+      "down": "{name} down",
+      "shielded": "{name} shielded",
+      "freezes": "{name} freezes",
+      "freezesTakes": "{name} freezes, takes {n}",
+      "takes": "{name} takes {n}"
+    }
   },
   "outcome": {
     "hitsHouse": "hits a house",
@@ -1182,7 +1212,18 @@
     "noEffect": "No effect",
     "heroFalls": "{name} falls!",
     "heroDown": "{name} goes down!",
-    "heroesDown": "{names} and {last} go down!"
+    "heroesDown": "{names} and {last} go down!",
+    "pushes": "pushes {who} {dir}",
+    "pulls": "pulls {who} {dir}",
+    "pushesFar": "pushes {who} {n} tiles {dir}",
+    "pullsFar": "pulls {who} {n} tiles {dir}",
+    "onIce": "{line} on ice",
+    "chip": {
+      "win": "Win",
+      "down": "Down",
+      "shields": "Shields",
+      "ice": "Ice"
+    }
   },
   "intro": {
     "bossFoot": "No turn limit. Take your time.",
@@ -1409,7 +1450,8 @@
   "system": {
     "manifestDescription": "Three wrights hold back the Drowned by aiming the storm. A turn-based weather tactics game.",
     "lostSave": "Your saved run couldn’t be opened, so this is a fresh start.",
-    "rangeTo": "to"
+    "rangeTo": "to",
+    "within": "within {n}"
   },
   "lifetime": {
     "title": "Records",
@@ -1475,7 +1517,11 @@
       },
       "cancel": "Cancel",
       "confirm": "Confirm",
-      "move": "Move"
+      "move": "Move",
+      "stat": {
+        "range": "range {r}",
+        "hits": "hits {n} · {range}"
+      }
     },
     "firstInLine": {
       "gust": "Hurls the first unit until it slams",
@@ -1555,7 +1601,8 @@
       "frozen": "Frozen",
       "done": "Done",
       "canAct": "Can act",
-      "ready": "Ready"
+      "ready": "Ready",
+      "aria": "{name}, {hp} of {max} health, {state}"
     },
     "turn": {
       "word": "Turn",
@@ -1613,8 +1660,18 @@
       "beatIt": "Beat it: {note}",
       "ground": "Ground",
       "weatherHits": "{name} hits this tile after your move.",
-      "rises": "A {who} rises here. Stand on it to block (you take {damage})."
-    }
+      "rises": "A {who} rises here. Stand on it to block (you take {damage}).",
+      "health": "Health: {hp}"
+    },
+    "who": {
+      "acted": "{name} has acted",
+      "frozen": "{name} is frozen",
+      "done": "{name} is done",
+      "aiming": "{name}: aiming {ability}",
+      "moveOrAct": "{name}: move or act",
+      "canAct": "{name}: can act"
+    },
+    "townCosts": "{town}: this costs {cost} now, {left} left"
   },
   "battle": {
     "peek": {

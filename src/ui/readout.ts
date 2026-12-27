@@ -10,7 +10,15 @@ import { settleBattle } from '../rules/run';
 import { cloneGame } from '../rules/state';
 import type { GameEvent, Preview, UnitId } from '../rules/types';
 import { doomWords } from './hint';
-import { isBossDef, isWright, phaseWords, unitShort, WRIGHT_IDS, WRIGHT_NAME } from './words';
+import {
+  isBossDef,
+  isWright,
+  phaseWords,
+  theUnit,
+  unitShort,
+  WRIGHT_IDS,
+  WRIGHT_NAME,
+} from './words';
 
 export type Tone = 'good' | 'bad' | 'plain';
 
@@ -34,10 +42,6 @@ export interface Readout {
    * ("Wren will fall!"), for End turn's subtitle and the help panel; null when every hero stands.
    */
   alert?: string | null;
-}
-
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
 }
 
 export interface Harm {
@@ -188,7 +192,7 @@ export function readPreview(p: Preview, forecast: boolean, ctx?: ActionContext):
     if (doom) parts.unshift({ text: doom, tone: 'bad' });
     for (const w of wrightHarm(ev)) if (!w.down) parts.push(harmPart(w));
     if (p.summary.kills > 0) {
-      parts.push({ text: `${plural(p.summary.kills, 'Drowned', 'Drowned')} sink`, tone: 'good' });
+      parts.push({ text: t('readout.sink', { n: p.summary.kills }), tone: 'good' });
     }
     if (hurt.size > 0) parts.push({ text: t('readout.hurt', { n: hurt.size }), tone: 'good' });
     if (wakes) parts.push({ text: wakes, tone: 'bad' });
@@ -272,7 +276,7 @@ function bossWin(ev: readonly GameEvent[]): string {
       const e = ev[i]!;
       if (e.type === 'death' && e.side === 'drowned' && isBossDef(e.def)) {
         const n = unitShort(e.def);
-        return t('readout.bossWon', { boss: n.startsWith('the ') ? n : `the ${n}` });
+        return t('readout.bossWon', { boss: theUnit(n) });
       }
     }
     return t('readout.anyBossWon');
@@ -356,7 +360,8 @@ export function endTurnDelta(
           !!n?.freezes,
         ),
       );
-    } else if (was.some((x) => x.id === id)) out.push({ text: `${name} safe`, tone: 'good' });
+    } else if (was.some((x) => x.id === id))
+      out.push({ text: t('readout.hero.safe', { name }), tone: 'good' });
   }
   return out;
 }
@@ -369,13 +374,17 @@ export function endTurnDelta(
  */
 function harmPart(w: Harm, byAction = false): ReadoutPart {
   const name = WRIGHT_NAME[w.id as keyof typeof WRIGHT_NAME];
-  if (w.down) return { text: `${name} down`, tone: 'bad' };
-  if (byAction && w.freezes && w.lost === 0) return { text: `${name} shielded`, tone: 'plain' };
+  if (w.down) return { text: t('readout.hero.down', { name }), tone: 'bad' };
+  if (byAction && w.freezes && w.lost === 0)
+    return { text: t('readout.hero.shielded', { name }), tone: 'plain' };
   if (w.freezes) {
     return {
-      text: w.lost > 0 ? `${name} freezes, takes ${w.lost}` : `${name} freezes`,
+      text:
+        w.lost > 0
+          ? t('readout.hero.freezesTakes', { name, n: w.lost })
+          : t('readout.hero.freezes', { name }),
       tone: 'bad',
     };
   }
-  return { text: `${name} takes ${w.lost}`, tone: 'bad' };
+  return { text: t('readout.hero.takes', { name, n: w.lost }), tone: 'bad' };
 }

@@ -186,8 +186,11 @@ falls back to English, and the dev build warns once (`[i18n] text.es.json is mis
 Translations are validated for holes and shape. The English style rules (length, casing) are
 skipped for them. Plurals use ICU in either file: `{n, plural, one {# casa} other {# casas}}`.
 
-**Which locale.** `activeLocale()` resolves once per page load: `?lang=` first, then the saved
-setting (`settings.lang`), then `navigator.language`, then English. Many modules read `t()` when
+**Which locale.** The locale is fixed once per page load: `?lang=` first, then the saved
+setting (`settings.lang`), then `navigator.language`, then English. `src/game/locale-boot.ts`
+sets it, and `main.ts` imports that file first. It reads the setting through the settings store,
+because `content/` may not touch storage. Code that reads copy earlier gets the URL and browser
+choice from `activeLocale()`. Many modules read `t()` when
 they load, so the language changes only on a reload. The Language row is in the title's
 Settings only, never mid-battle. It saves and reloads. `<html lang>` and
 `<html data-locale>` follow the locale.
@@ -197,14 +200,30 @@ Settings only, never mid-battle. It saves and reloads. `<html lang>` and
 hole that differs from English.
 
 **Pseudo-locale.** `?lang=xx` (dev) makes accented, ~40 % longer English at run time. Use it to
-find layout that breaks on longer words. `tests/e2e/i18n22.spec.ts` sweeps the title, region map,
-battle HUD, result card, settings, records and story card under `es` and `xx`, at 390×844 and
-844×390.
+find layout that breaks on longer words. `tests/e2e/i18n22.spec.ts` checks these screens under
+`es` and `xx`, at 390×844 and 844×390:
+- title, settings, region map, battle HUD, result card, records and achievements, story card
+- difficulty picker, the reward, upgrade and boss-reward picks, the won run
+- a boss battle and the final battle, The End
+- the daily card, the pause sheet and the how-to sheet
+
+Set `I18N_SHOTS=<dir>` to write the Spanish 390×844 screenshots there.
 
 **Rules for code.**
 - Never test or regex English copy in code. Build the probe from the key instead (see
   `isMoveLine` and `model.litTarget` in `src/scenes/battle/peek.ts`).
 - Never select in CSS by an English `aria-label`. Use a `data-act` attribute.
+- `scripts/check-copy.mjs` (i18n2) flags two more kinds of string:
+  - a single capitalised word in a player-facing sink: an `aria-label`, `title`, `alt` or
+    `placeholder` attribute, a `text` or `label` property, or `.textContent`
+  - words next to a template hole (`${n} of 3 stars`)
+
+  Names that stay English (Squallwright, Discord) carry a `// copy-ok:` comment that says why.
+- Tap and Click: `kitWhere`, `tapText()` (`src/ui/hud/copy.ts`) and `mouseWords()`
+  (`src/ui/words.ts`) take the words from `model.tap` and `model.click` (es: "Toca" and
+  "Haz clic en"). Don't swap English "Tap" with a regex.
+- "the beetle": use `theUnit()` (`words.the`). Spanish leaves the article out.
+- Hub achievement names are English on the hub. The Records page shows `words.ach.<id>`.
 - The rules layer may name things in English (goal and aim strings). The UI words them from copy
   keys (`goalText` in `src/ui/words.ts`, `AIM_KEY` in `src/ui/hud/render.ts`).
 - Fix an overflow with CSS (wrap, clamp), never by shortening English. Locale-only CSS is scoped

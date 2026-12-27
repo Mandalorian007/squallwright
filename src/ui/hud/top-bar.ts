@@ -257,7 +257,7 @@ export function mountTopBar(hud: HudCore): void {
       hud.glass,
       'aria-label',
       cost > 0
-        ? `${TOWN_WORD}: this costs ${cost} now, ${n - cost} left`
+        ? t('hud.townCosts', { town: TOWN_WORD, cost, left: n - cost })
         : townWords(n, b.glassMax),
     );
   }

@@ -59,6 +59,10 @@ function touchOnly(): boolean {
  * "Click" or "Tap" (launch1): the most recent pointerdown decides, and touch wins on a device
  * with no mouse whatever a synthetic event says. Nothing pressed yet: "Tap".
  */
+/** i18n2: the word itself for a `clickWord` marker, from the copy table ("Toca", "Haz clic en"). */
+export const tapText = (marker: 'Click' | 'Tap'): string =>
+  t(marker === 'Click' ? 'model.click' : 'model.tap');
+
 export function clickWord(lastPointer: string, noMouse: boolean = touchOnly()): 'Click' | 'Tap' {
   return lastPointer === 'mouse' && !noMouse ? 'Click' : 'Tap';
 }
