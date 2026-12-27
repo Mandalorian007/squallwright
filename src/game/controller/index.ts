@@ -27,7 +27,6 @@ export {
   type HistoryEntry,
   type Listener,
 } from './controller';
-export { createFakeRules, FAKE_MAP, fakeBattleState, fakeSetup } from './fake-rules';
 export { battleState, type ReplayResult, replay } from './replay';
 export {
   createRunSave,

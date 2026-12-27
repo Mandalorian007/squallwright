@@ -106,7 +106,7 @@ describe('fitsContent', () => {
     });
   }
 
-  it('leaves the check off when no content is given (fake-rules tests)', () => {
+  it('leaves the check off when no content is given (as the controller unit tests do)', () => {
     const s = run();
     s.run!.region = 'atlantis' as never;
     const storage = new MemoryStorage();

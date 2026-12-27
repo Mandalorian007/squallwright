@@ -26,15 +26,15 @@ import {
   UPGRADE_PRIORITY,
 } from './bot';
 import { createController } from './controller';
-import { createFakeRules, fakeBattleState } from './fake-rules';
+import { realRules, seededBattle } from './test/fixtures';
 import { soak } from './testing';
 
-const rules = createFakeRules();
+const rules = realRules();
 
 describe('chooseBotAction', () => {
   it('is seeded: the same seed plays the same battle, another seed another', () => {
     const play = (seed: string) =>
-      soak(rules, fakeBattleState(rules, 'bot-map'), createRng(seed), { sample: 0 }).actions;
+      soak(rules, seededBattle(rules, 'bot-map'), createRng(seed), { sample: 0 }).actions;
     expect(play('a')).toEqual(play('a'));
     expect(play('a')).not.toEqual(play('b'));
   });
@@ -44,11 +44,19 @@ describe('chooseBotAction', () => {
     expect(chooseBotAction(rules, done, createRng(1))).toBeNull();
   });
 
-  it('confirms the deploy, and ends the turn when nothing is worth doing', () => {
-    const ctl = createController(rules, { initial: fakeBattleState(rules, 'b1') });
-    expect(chooseBotAction(rules, ctl.state, createRng(1))).toEqual({ type: 'confirmDeploy' });
-    ctl.dispatch({ type: 'confirmDeploy' });
+  it('deploys, confirms the deploy, and ends the turn when nothing is worth doing', () => {
+    const ctl = createController(rules, { initial: seededBattle(rules, 'b1') });
+    // The deploy: the rules' auto-deploy one legal action at a time, ending in confirmDeploy.
     let guard = 0;
+    let d: Action | null;
+    do {
+      d = chooseBotAction(rules, ctl.state, createRng(1));
+      expect(d && ctl.isLegal(d)).toBe(true);
+      if (d) ctl.dispatch(d);
+    } while (d && d.type !== 'confirmDeploy' && ++guard < 20);
+    expect(d).toEqual({ type: 'confirmDeploy' });
+    expect(ctl.state.battle?.phase).toBe('player');
+    guard = 0;
     let a: Action | null;
     const rng = createRng('t');
     do {
@@ -65,7 +73,7 @@ describe('chooseBotAction', () => {
     let costlyButWorth = 0;
     const battles = depth(10, 25);
     for (let i = 0; i < battles; i++) {
-      const ctl = createController(rules, { initial: fakeBattleState(rules, `pref/${i}`) });
+      const ctl = createController(rules, { initial: seededBattle(rules, `pref/${i}`) });
       const rng = createRng(`pref-bot/${i}`);
       for (let step = 0; step < 400; step++) {
         const s = ctl.state;
@@ -107,7 +115,7 @@ describe('chooseBotAction', () => {
   }, 300_000);
 
   it('scores a house hit and a wright hurt below nothing', () => {
-    const ctl = createController(rules, { initial: fakeBattleState(rules, 'score') });
+    const ctl = createController(rules, { initial: seededBattle(rules, 'score') });
     ctl.dispatch({ type: 'confirmDeploy' });
     const s = ctl.state;
     const b = s.battle as BattleState;
@@ -419,18 +427,5 @@ describe('bot full runs', () => {
       }
       expect(won, map.id).toBeGreaterThan(6);
     }
-  }, 300_000);
-
-  it('plays fake runs through the core screen to the end, deterministically', () => {
-    const r = createFakeRules();
-    let cores = 0;
-    for (let i = 0; i < 6; i++) {
-      const start = r.newRun({ seed: `fake-run/${i}`, mode: 'standard', date: null });
-      const one = playRun(r, start, createRng(`fake-run-bot/${i}`), 800);
-      expect(['won', 'lost']).toContain(one.state.run?.stage);
-      expect(playRun(r, start, createRng(`fake-run-bot/${i}`), 800).actions).toEqual(one.actions);
-      if (one.stages.has('upgrade')) cores++;
-    }
-    expect(cores).toBeGreaterThan(0);
   }, 300_000);
 });
