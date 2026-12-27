@@ -145,6 +145,15 @@ export class BoardCamera {
    */
   alignTop = Number.NaN;
   private fat = Number.NaN;
+  /**
+   * boardspace (phone portrait): CSS px at the free rect's foot asked for the hero panel. Taken
+   * only from height the width-bound board leaves spare at `pitchMax` (never shrinks a tile); the
+   * frame then centres in what is left. `reserved` is what the fit granted (0..reserveBottom).
+   */
+  reserveBottom = 0;
+  private frb = 0;
+  /** CSS px the last layout solve kept free under the frame for `reserveBottom`. */
+  reserved = 0;
   /** Counts layout solves (a resize, a new board, the HUD's free rect moving). */
   layouts = 0;
   /** Reduced motion: jump to each zoom and pan goal instead of easing. */
@@ -472,6 +481,7 @@ export class BoardCamera {
       !Object.is(this.cornerIn, this.fci) ||
       this.alignBottom !== this.fab ||
       !Object.is(this.alignTop, this.fat) ||
+      this.reserveBottom !== this.frb ||
       cw !== this.cw ||
       ch !== this.ch ||
       fx !== this.fx ||
@@ -491,6 +501,7 @@ export class BoardCamera {
       this.fci = this.cornerIn;
       this.fab = this.alignBottom;
       this.fat = this.alignTop;
+      this.frb = this.reserveBottom;
       this.solveLayout();
       this.layoutDirty = false;
       this.layouts++;
@@ -550,11 +561,17 @@ export class BoardCamera {
   /** Pitch, zoom-1 scale and band shift for the current free rect and board (layout only). */
   private solveLayout(): void {
     const fw = this.fw;
-    const fh = this.fh;
     // Width-bound with height to spare: raise the pitch until the frame fills the height (the
     // needed height grows with pitch, so bisect), up to `pitchMax`.
     const ux = this.bw / Math.max(1, fw - 2 * this.sideEdge(fw));
     const pmax = Math.max(PITCH, this.pitchMax);
+    // boardspace: the hero panel's room comes only out of height left over at `pitchMax`.
+    const res =
+      this.reserveBottom > 0
+        ? Math.max(0, Math.min(this.reserveBottom, Math.floor(this.fh - this.heightAt(pmax, ux))))
+        : 0;
+    this.reserved = res;
+    const fh = this.fh - res;
     let pitch = PITCH;
     if (this.heightAt(pmax, ux) <= fh) pitch = pmax;
     else if (this.heightAt(PITCH, ux) < fh) {
@@ -588,6 +605,8 @@ export class BoardCamera {
       const top = Math.max(edge, this.alignTop - slack / u0);
       this.offY = Math.min(top + boxPx / 2 - fh / 2, fh / 2 - boxPx / 2 - EDGE_Y);
     }
+    // The frame centres in the free rect less the reserved foot; `fit` centres on the whole.
+    this.offY -= res / 2;
     this.clampPan();
   }
 
