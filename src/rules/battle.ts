@@ -2,6 +2,7 @@
 
 import { ABILITY_ORDER, findTarget, resolveAbility, targetsOf } from './abilities';
 import { blankCard, buildDeck, drawCard, weatherStep } from './almanac';
+import { DIFFICULTY } from './difficulty';
 import { armDive } from './dive';
 import {
   actOrder,
@@ -132,6 +133,9 @@ export function newBattle(c: Content, setup: BattleSetup): BattleState {
     ...(map.spawnCycle ? { spawnCycle: map.spawnCycle.slice() } : {}),
     ...(map.spawnCap !== undefined ? { spawnCap: map.spawnCap } : {}),
     ...(map.starTurn !== undefined ? { starTurn: map.starTurn } : {}),
+    // difficulty20 (R-14.7): the level, and Calm's Easy waves (so every Easy rule follows).
+    ...(setup.difficulty && setup.difficulty !== 'squall' ? { difficulty: setup.difficulty } : {}),
+    ...(DIFFICULTY[setup.difficulty ?? 'squall']?.easyWaves ? { easy: true } : {}),
     enemyPool: (setup.enemyPool ?? map.enemyPool ?? region?.enemyPool ?? []).map((e) => ({ ...e })),
     turn: 1,
     turnLimit: map.turnLimit,

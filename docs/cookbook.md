@@ -25,6 +25,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | A story line or bark | easy: JSON only | [Story](#story) |
 | Copy (any player words) | easy: one JSON key | [Change a line of text](#copy) |
 | A rule number | easy: one number + tests | [Change a rule number](#ability) |
+| Difficulty numbers | easy: one table row | [Difficulty](#difficulty) |
 | A sound | easy to medium | [Sound](#sound) |
 | An achievement | hub only; **the owner deploys** | [Achievement](#achievement) |
 | An enemy | medium: 3 data + 3 code files | [Enemy](#enemy) |
@@ -189,6 +190,28 @@ sentence or label literal left in `src/ui`, `src/scenes`, `src/game` or `src/sto
 4. **Balance.** Run `pnpm balance -- 300` and `node scripts/kit-stats.ts --maps` (see its header).
    Compare against the targets in `design.md` "Targets".
 5. **Docs.** Update `docs/rules.md` (PM-owned: propose the line) and the hero table in `design.md`.
+
+<a id="difficulty"></a>
+## Change difficulty numbers
+
+Example: Tempest should also give regular Drowned +1 HP.
+
+1. **[data, one edit] `src/rules/difficulty.ts`, the `DIFFICULTY` table.** One row per level:
+   `easyWaves` (halve every wave, the Easy path), `waveBonus` (extra marks on each wave turn) and
+   `drownedHp` (extra HP for regular Drowned). Keep the `squall` row all zeros: it is the tuned
+   game. Nothing else holds these numbers.
+2. **[data] The words, if the change shows.** `src/content/data/text.json`, section `difficulty`:
+   each level's `name` (10 characters or fewer) and `line` (60 or fewer). A line that names what a
+   level does ("Bigger waves") must still be true. ⟳ copykeys.
+3. **Tests.** `pnpm exec vitest run src/rules/difficulty.test.ts` reads the table, so it follows
+   the edit; it fails only if a level stops being gentler/harder than Squall.
+4. **Balance.** `node scripts/kit-stats.ts 40 --houses --bot=strong,casual --difficulty=<id>`
+   (also `scripts/balance.ts --difficulty=<id>`). Targets: Calm casual runs won 95% or more;
+   Tempest strong 3 stars on regular battles about 20–30%; Squall unchanged.
+5. **Docs.** The table in `docs/rules.md` R-14.7.
+6. **When the player is asked** is not in the table: `pickThenNewRun` in `src/main.ts` (once,
+   after a first run; flag `seenPicker` in `src/game/settings.ts`). In e2e, set a level through
+   Settings (`set-difficulty-<id>`); `pickDifficulty(page)` only answers the sheet if it shows.
 
 <a id="sound"></a>
 ## A sound

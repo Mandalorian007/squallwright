@@ -616,3 +616,30 @@ The rollout has three gates:
 ## D-066 · Every event sounds, or says why not (2026-12-26; audiopass)
 - **Rule:** every `GameEvent` kind needs a sound or an explicit silent reason in `src/audio/coverage.ts`, and a test enforces it. New UI cues go through `stings.ts`.
 - **Mix:** at most 3 loud onsets start within any 120 ms; Drowned routine chatter is −6 dB; the story stage plays the region theme at −4 dB.
+
+## D-067 · One content registry (2026-12-26; registry)
+- **Rule:** hero, region and weather identity lives in `src/content/registry.ts`. `WrightId` and `WeatherKind` derive from const arrays (same members as before).
+- **Abilities:** resolve through `ABILITY_HANDLERS`; `ABILITY_ORDER` is derived from it.
+
+## D-068 · Room for a hero panel (2026-12-26; boardspace)
+- **Rule:** portrait pitch stays 62°. The camera reserves up to 96px of spare height for a hero panel. Landscape is unchanged.
+
+## D-069 · Replay won battles (2026-12-26; levels21)
+- **Rule:** a Battles list on the title (hidden until the first win) replays won battles outside the run.
+- **Save:** best stars live in slot `battles` v1, which Reset progress clears. The title shows the total.
+
+## D-070 · A Records page (2026-12-26; records21)
+- **Rule:** a Records page on the title shows lifetime counts and the hub's achievements earned on this device, in slot `records` v1 (in `PROGRESS_SLOTS`). It works with Stormwatch off.
+- **Mirror:** the hub reward mirror lives in `stormwatch/rewards.ts`, shared by the fake hub and the page. Local achievements are earned only from events the hub would hear of.
+
+## D-071 · Player words in one file (2026-12-26; copykeys)
+- **Rule:** player words live in `src/content/data/text.json`, read via `t('section.key', vars)` from `content/copy.ts`. Rule numbers in copy are holes filled at load.
+- **Check:** `pnpm check:copy` blocks new sentence literals in ui/scenes/game/stormwatch. The allowlist's HUD and `battle.ts` entries are TODO for copykeys2.
+
+## D-072 · The HUD in parts (2026-12-26; hudsplit)
+- **Rule:** the battle HUD is `src/ui/hud.ts` (a composer keeping the public API) plus one module per part under `src/ui/hud/`, sharing one `HudCore` object. The map is in the cookbook's "Where HUD things live".
+
+## D-073 · Three difficulty levels (2026-12-26; difficulty20; R-14.7)
+- **Rule:** Calm / Squall / Tempest in one table in `src/rules/difficulty.ts`. Calm = Easy waves; Tempest = +1 mark per wave turn. Daily and tutorial always play Squall. Stars at Calm are not marked separately.
+- **Asking:** the level is asked once, at the first new run after a played run, and is changeable in Settings; a change applies from the next battle.
+- **Bots:** Calm casual wins 97% of runs; Tempest strong 3★ 26%.
