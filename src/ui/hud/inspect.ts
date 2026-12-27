@@ -285,7 +285,7 @@ export function mountInspect(hud: HudCore): void {
     inspHp.replaceChildren(...pips);
     attr(inspHp, 'aria-valuemax', String(hp.maxHp));
     attr(inspHp, 'aria-valuenow', String(hp.hp));
-    attr(inspHp, 'aria-label', `Health: ${hp.text}`);
+    attr(inspHp, 'aria-label', t('hud.insp.health', { hp: hp.text }));
     attr(inspHp, 'data-wounded', hp.wounded ? '' : null);
     show(inspHp, true);
   }

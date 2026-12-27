@@ -11,6 +11,31 @@ describe('check-copy', () => {
     expect(texts('const s = `${n} Drowned go down`;')).toEqual(['{…} Drowned go down']);
   });
 
+  it('flags one-word labels in player sinks and words beside a hole (i18n2)', () => {
+    expect(texts(`el.setAttribute('aria-label', 'Reload');`)).toEqual(['Reload']);
+    expect(texts(`attr(el, 'title', 'Health');`)).toEqual(['Health']);
+    expect(texts(`chips.push({ text: 'Win', tone: 'good' });`)).toEqual(['Win']);
+    expect(texts(`el.textContent = done ? 'Shields' : '';`)).toEqual(['Shields']);
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the source under test holds a template
+    expect(texts('const s = `${got} of 3 stars`;')).toEqual(['{…} of 3 stars']);
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the source under test holds a template
+    expect(texts('const s = `${name} safe`;')).toEqual(['{…} safe']);
+  });
+
+  it('leaves one-word code out of sinks, and holes beside code', () => {
+    expect(texts(`const mode = 'Reload';`)).toEqual([]);
+    expect(texts(`el.dataset.kind = 'Tap';`)).toEqual([]);
+    expect(texts(`el.setAttribute('role', 'Button');`)).toEqual([]);
+    for (const s of [
+      `weather:${'\u0000'}`,
+      `url(#${'\u0000'})`,
+      `${'\u0000'}-sky`,
+      `0 2px ${'\u0000'} rgba(0,0,0,.4)`,
+      `${'\u0000'} ${'\u0000'}`,
+    ])
+      expect(isSentence(s)).toBe(false);
+  });
+
   it('lets code-shaped strings through', () => {
     for (const s of [
       'flex-start center',

@@ -28,6 +28,7 @@
  * `#app` carries `data-version` (package version + short commit), `data-ready="true"` once the
  * first scene is up, and `data-scene` (title, run, battle, dev:<name>) for the tests.
  */
+import './game/locale-boot';
 import './game/fonts';
 import { createGame, installCrashScreen } from '@thunderclap-engine/engine';
 import type { Scene } from '@thunderclap-engine/engine/core';

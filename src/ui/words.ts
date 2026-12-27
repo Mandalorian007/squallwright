@@ -128,6 +128,23 @@ export function unitShort(def: string): string {
     .toLowerCase();
 }
 
+/** "the beetle" (i18n2): the article is the copy table's; a name that has one keeps it. */
+export function theUnit(short: string): string {
+  return short.startsWith('the ') ? short : t('words.the', { name: short });
+}
+
+/**
+ * "Click" for "Tap" in a line a mouse player reads (i18n2: the words come from the copy table,
+ * so a Spanish "Toca" becomes "Haz clic en").
+ */
+export function mouseWords(line: string): string {
+  const swap = (from: string, to: string, s: string): string =>
+    s.replace(new RegExp(`(^|[^\\p{L}])${from}(?![\\p{L}])`, 'gu'), `$1${to}`);
+  const tap = t('model.tap');
+  const click = t('model.click');
+  return swap(tap.toLowerCase(), click.toLowerCase(), swap(tap, click, line));
+}
+
 /** A boss that ice can't hold says so (the Anchor, the Engine); null for the rest. */
 export function coldNote(def: string): string | null {
   const d = CONTENT.units[def];

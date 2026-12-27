@@ -147,7 +147,12 @@ export function mountDock(hud: HudCore): void {
       attr(
         c.el,
         'aria-label',
-        `${WRIGHT_NAME[id]}, ${hp} of ${u?.maxHp ?? 3} health, ${st.toLowerCase()}`,
+        t('hud.dock.aria', {
+          name: WRIGHT_NAME[id],
+          hp,
+          max: u?.maxHp ?? 3,
+          state: st.toLowerCase(),
+        }),
       );
       // camera17: live during the player's own playback (a press waits for the settle).
       disable(c.el, !u || (hud.busy && !hud.ownBusy));

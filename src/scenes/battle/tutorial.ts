@@ -13,6 +13,7 @@ import {
   tutorialStoreOptions,
 } from '../../game/tutorial';
 import type { GameState, Preview } from '../../rules/types';
+import { mouseWords } from '../../ui/words';
 import { helpsFromHere } from '../guide-truth';
 import type { BattleCore } from './core';
 
@@ -51,7 +52,7 @@ const TUTORIAL_WORDS: Readonly<Record<string, CueId>> = {
 
 /** "Tap a wright" for a finger, "Click a wright" for a mouse. */
 export function forMouse(line: string): string {
-  return line.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click');
+  return mouseWords(line);
 }
 
 export function tutorialText(

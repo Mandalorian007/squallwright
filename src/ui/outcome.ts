@@ -8,7 +8,7 @@
 
 import { t } from '../content/copy';
 import type { BattleState, Dir, GameEvent, UnitId } from '../rules/types';
-import { dirWord, phaseWords, unitShort } from './words';
+import { dirWord, phaseWords, theUnit, unitShort } from './words';
 
 export interface OutcomePart {
   text: string;
@@ -30,7 +30,7 @@ export function outcomeParts(
     const u = b.units.find((x) => x.id === id);
     if (!u) return 'it';
     const n = unitShort(u.def);
-    return u.side === 'wright' || n.startsWith('the ') ? n : `the ${n}`;
+    return u.side === 'wright' ? n : theUnit(n);
   };
   const friend = (id: UnitId): boolean => b.units.find((x) => x.id === id)?.side === 'wright';
   const tone = (id: UnitId): OutcomePart['tone'] => (friend(id) ? 'bad' : 'good');
@@ -130,9 +130,17 @@ export function outcomeParts(
     if (dir) {
       // One tile needs no number; a longer trip says how far, and that the ice did it.
       const far = steps.get(id) ?? 1;
-      const dist = far > 1 ? ` ${far} tiles` : '';
-      const ice = slid.has(id) ? ' on ice' : '';
-      out.push({ text: `${verb} ${who}${dist} ${dirWord(dir)}${ice}`, tone: 'plain' });
+      const pull = verb === 'pulls';
+      const key =
+        far > 1
+          ? pull
+            ? 'outcome.pullsFar'
+            : 'outcome.pushesFar'
+          : pull
+            ? 'outcome.pulls'
+            : 'outcome.pushes';
+      const line = t(key, { who, n: far, dir: dirWord(dir) });
+      out.push({ text: slid.has(id) ? t('outcome.onIce', { line }) : line, tone: 'plain' });
     } else if (held.has(id)) out.push({ text: t('outcome.wontMove', { who }), tone: 'plain' });
     const bump = bumped.get(id);
     if (bump) {
@@ -257,14 +265,14 @@ export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3):
   let dmg = 0;
   for (const [id, n] of hurt) if (!dead.has(id)) dmg += n;
   const out: OutcomeChip[] = [];
-  if (won) out.push({ icon: 'star', text: 'Win', tone: 'good', kind: 'win' });
+  if (won) out.push({ icon: 'star', text: t('outcome.chip.win'), tone: 'good', kind: 'win' });
   if (houses > 0) out.push({ icon: 'house', text: `−${houses}`, tone: 'bad', kind: 'house' });
   // ally8: a hero the action downs reads "Down" with the skull, never a bare "−2" (the cold
   // critic's Hesper fell into a chasm under a chip that only said she lost two).
   if (heroLoss > 0 || heroDown > 0)
     out.push({
       icon: heroDown > 0 ? 'skull' : 'heart',
-      text: heroDown > 0 ? 'Down' : `−${heroLoss}`,
+      text: heroDown > 0 ? t('outcome.chip.down') : `−${heroLoss}`,
       tone: 'bad',
       kind: 'hero',
     });
@@ -272,11 +280,12 @@ export function outcomeChips(b: BattleState, ev: readonly GameEvent[], max = 3):
   if (dmg > 0) out.push({ icon: 'sword', text: String(dmg), tone: 'good', kind: 'hits' });
   if (frozen.size > 0)
     out.push({ icon: 'rime', text: String(frozen.size), tone: 'good', kind: 'freezes' });
-  if (shielded.size > 0) out.push({ icon: 'rime', text: 'Shields', tone: 'good', kind: 'shields' });
+  if (shielded.size > 0)
+    out.push({ icon: 'rime', text: t('outcome.chip.shields'), tone: 'good', kind: 'shields' });
   if (moved.size > 0)
     out.push({ icon: 'gust', text: String(moved.size), tone: 'plain', kind: 'moves' });
   if (out.length === 0 && iced > 0)
-    out.push({ icon: 'rime', text: 'Ice', tone: 'plain', kind: 'ice' });
+    out.push({ icon: 'rime', text: t('outcome.chip.ice'), tone: 'plain', kind: 'ice' });
   if (out.length === 0)
     out.push({ icon: null, text: t('outcome.noEffect'), tone: 'plain', kind: 'none' });
   return out.slice(0, Math.max(1, max));

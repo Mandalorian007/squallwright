@@ -250,7 +250,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       el.dataset.testid = 'title';
       const name = doc.createElement('h1');
       name.className = 'sw-title__name';
-      name.textContent = 'Squallwright';
+      name.textContent = 'Squallwright'; // copy-ok: the game's name, the same in every language
       const rule = doc.createElement('div');
       rule.className = 'sw-title__rule';
       const tag = doc.createElement('p');
@@ -318,12 +318,12 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         dailyBtn.prepend(tick);
         dailyBtn.setAttribute(
           'aria-label',
-          `${dailyBtn.textContent?.replace('✓', '').trim()}: played today, your best try counts`,
+          t('title.playedToday', { label: dailyBtn.textContent?.replace('✓', '').trim() ?? '' }),
         );
       }
       if (resume) {
         // Continue leads; New run and the Daily Squall share the row under it.
-        const cont = btn('Continue', 'continue', once(resume));
+        const cont = btn(t('words.go.continue'), 'continue', once(resume));
         if (label) {
           // "Continue · The Reedwater, battle 2 of 3": the place drops to its own smaller line
           // where the row is narrow (portrait).

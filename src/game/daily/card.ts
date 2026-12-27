@@ -170,7 +170,7 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     const st = add(el, 'p', 'swdc__stars', '★'.repeat(got) + '☆'.repeat(3 - got));
     st.dataset.testid = 'daily-stars';
     st.dataset.stars = String(got);
-    st.setAttribute('aria-label', `${got} of 3 stars`);
+    st.setAttribute('aria-label', t('words.stars.aria', { n: got }));
   }
 
   const stats = add(el, 'div', 'swdc__stats');
@@ -206,6 +206,7 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   let alive = true;
   const share =
     opts.share ?? ((d: ShareData) => shareResult(d, opts.copy ? { copy: opts.copy } : undefined));
+  // copy-ok: the game's name before the card's own (translated) title
   const sheetTitle = `Squallwright · ${w.title}${opts.number >= 1 ? ` #${opts.number}` : ''}`;
   copyBtn.addEventListener('click', () => {
     void share({ title: sheetTitle, text }).then((how) => {

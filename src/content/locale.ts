@@ -31,9 +31,6 @@ export const isLocale = (v: unknown): v is Locale => ALL.includes(v as Locale);
 export const isPlayerLocale = (v: unknown): v is PlayerLocale =>
   LOCALES.includes(v as PlayerLocale);
 
-/** The settings slot's storage key (game/settings.ts SETTINGS_SAVE): content may not import it. */
-const SETTINGS_KEY = 'thunderclap:squallwright:settings';
-
 /** A browser language tag → the player locale it gets. */
 export function fromNavigator(tag: string | undefined | null): PlayerLocale {
   return typeof tag === 'string' && /^es\b/i.test(tag) ? 'es' : 'en';
@@ -56,16 +53,6 @@ export function pickLocale(src: LocaleSources): Locale {
   return fromNavigator(src.navigator);
 }
 
-function savedLang(): unknown {
-  try {
-    const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
-    if (!raw) return undefined;
-    return (JSON.parse(raw) as { d?: { lang?: unknown } }).d?.lang;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Under vitest the browser's language is ignored, so a test machine's language changes nothing. */
 /** Vite's env, typed loosely: content/ also builds under the rules tsconfig, without Vite's types. */
 const viteEnv = (): { MODE?: string; DEV?: boolean } | undefined =>
@@ -75,7 +62,10 @@ const inTest = (): boolean => viteEnv()?.MODE === 'test';
 
 let active: Locale | null = null;
 
-/** The page's locale, worked out on first use and fixed for the page's life. */
+/**
+ * The page's locale, fixed for the page's life. The game sets it first thing (game/locale-boot.ts,
+ * with the player's saved choice); anything read before that falls back to the URL and browser.
+ */
 export function activeLocale(): Locale {
   if (active) return active;
   if (inTest()) {
@@ -84,7 +74,6 @@ export function activeLocale(): Locale {
   }
   active = pickLocale({
     search: globalThis.location?.search,
-    saved: savedLang(),
     navigator: globalThis.navigator?.language,
   });
   return active;

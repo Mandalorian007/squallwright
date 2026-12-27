@@ -60,9 +60,9 @@ export function abilityStat(a: AbilityId, b: Ups | null = null): string {
   const r = liveRange(a, b);
   if (!d || !r) return '';
   // Both ends, always (ux10, critic9: Rime's "range 4" read as exactly 4).
-  const range = `range ${rangeText(r)}`;
+  const range = t('hud.abil.stat.range', { r: rangeText(r) });
   const hit = liveHit(a, b);
-  const out = hit > 0 ? `hits ${hit} · ${range}` : range;
+  const out = hit > 0 ? t('hud.abil.stat.hits', { n: hit, range }) : range;
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
@@ -70,13 +70,16 @@ export function abilityStat(a: AbilityId, b: Ups | null = null): string {
  * An ability's words with its reach as played now: content says "1 to 4 away" and "within 4";
  * Long reach makes both 6 (refine3 #8).
  */
+/** The content's range joiner ("1 to 4", "1 a 4"), as validate.ts fills `{range}`. */
+const TO = t('system.rangeTo');
+
 export function liveAbilityWords(a: AbilityId, words: string, b: Ups | null): string {
   const d = ABILITY_DEFS[a];
   const r = liveRange(a, b);
   if (!d || !r || r.max === d.maxRange) return words;
   return words
-    .replace(`${d.minRange} to ${d.maxRange}`, `${r.min} to ${r.max}`)
-    .replace(`within ${d.maxRange}`, `within ${r.max}`);
+    .replace(`${d.minRange} ${TO} ${d.maxRange}`, `${r.min} ${TO} ${r.max}`)
+    .replace(t('system.within', { n: d.maxRange }), t('system.within', { n: r.max }));
 }
 
 /** The card's numbers as chips: damage, then reach ("⚔3 ◎1–6"). */

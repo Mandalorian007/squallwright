@@ -31,7 +31,7 @@ import {
   liveRange,
   statChips,
 } from './ability-stats';
-import { clickWord, whyNothing } from './copy';
+import { clickWord, tapText, whyNothing } from './copy';
 import type { HudCore } from './core';
 import { attr, disable, flag, show, text } from './dom';
 import { aimsFoesOnlyNow } from './rules-read';
@@ -232,7 +232,7 @@ export function mountAbilities(hud: HudCore): void {
     text(
       abilHint,
       placing && id
-        ? t('hud.abil.place', { tap: tapWord, who: WRIGHT_NAME[id] })
+        ? t('hud.abil.place', { tap: tapText(tapWord), who: WRIGHT_NAME[id] })
         : tall
           ? t('hud.abil.pickHero')
           : t('hud.abil.tapHero'),
@@ -329,18 +329,21 @@ export function mountAbilities(hud: HudCore): void {
       text(
         abilWho,
         u?.acted
-          ? `${WRIGHT_NAME[id]} has acted`
+          ? t('hud.who.acted', { name: WRIGHT_NAME[id] })
           : u?.frozen
-            ? `${WRIGHT_NAME[id]} is frozen`
+            ? t('hud.who.frozen', { name: WRIGHT_NAME[id] })
             : u && canAct && !hud.canStill(u)
-              ? `${WRIGHT_NAME[id]} is done`
+              ? t('hud.who.done', { name: WRIGHT_NAME[id] })
               : !canAct
                 ? WRIGHT_NAME[id]
                 : hud.sel.ability !== null
-                  ? `${WRIGHT_NAME[id]}: aiming ${ABILITY_NAME[hud.sel.ability as AbilityId] ?? ''}`
+                  ? t('hud.who.aiming', {
+                      name: WRIGHT_NAME[id],
+                      ability: ABILITY_NAME[hud.sel.ability as AbilityId] ?? '',
+                    })
                   : canMove
-                    ? `${WRIGHT_NAME[id]}: move or act`
-                    : `${WRIGHT_NAME[id]}: can act`,
+                    ? t('hud.who.moveOrAct', { name: WRIGHT_NAME[id] })
+                    : t('hud.who.canAct', { name: WRIGHT_NAME[id] }),
       );
     const armedNow = canAct && hud.sel.ability !== null;
     const mouse = clickWord(hud.lastPointer) === 'Click';
@@ -433,7 +436,7 @@ export function mountAbilities(hud: HudCore): void {
       text(
         btn.tip,
         !pending
-          ? t('hud.abil.markedTile', { tap: mouse ? 'Click' : 'Tap' })
+          ? t('hud.abil.markedTile', { tap: tapText(mouse ? 'Click' : 'Tap') })
           : waiting !== null
             ? t('hud.abil.tapOrConfirm')
             : mouse

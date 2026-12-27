@@ -9,6 +9,7 @@
 import { loadContent } from '../content';
 import { t as copy } from '../content/copy';
 import type { BattleState } from '../rules/types';
+import { mouseWords } from './words';
 
 /** Seconds of nothing before the nudge. Long enough that a player reading the board is left alone. */
 export const IDLE_SECONDS = 20;
@@ -70,7 +71,7 @@ export function idleLine(b: Pick<BattleState, 'units'>, mouse = false): IdleLine
   const text = canAct ? WORDS.act : WORDS.end;
   return {
     // A mouse player reads "Click" (as the tutorial lines do).
-    text: mouse ? text.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click') : text,
+    text: mouse ? mouseWords(text) : text,
     part: canAct ? 'wrights' : 'endTurn',
   };
 }

@@ -513,11 +513,18 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       heal.append(
         doc.createTextNode(`${TOWN_WORD} `),
         el('b', '', `+${r.mended}`),
-        doc.createTextNode(full ? ' · full' : ` · now ${r.glassAfter}/${r.glassMax}`),
+        doc.createTextNode(
+          ` · ${full ? t('runView.mend.full') : t('runView.mend.now', { n: r.glassAfter, max: r.glassMax })}`,
+        ),
       );
       heal.setAttribute(
         'aria-label',
-        `${TOWN_WORD} +${r.mended}, now ${r.glassAfter} of ${r.glassMax}`,
+        t('runView.mend.aria', {
+          town: TOWN_WORD,
+          n: r.mended,
+          after: r.glassAfter,
+          max: r.glassMax,
+        }),
       );
     } else {
       heal.dataset.kind = full ? 'full' : 'none';
@@ -739,14 +746,18 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       sheet.dataset.testid = 'run-last-page';
       const of = content.text.records.length;
       sheet.append(
-        el('p', 'sw-run__eyebrow', `${content.text.screens.record.title} · page ${of} of ${of}`),
+        el(
+          'p',
+          'sw-run__eyebrow',
+          t('runView.pageOf', { title: content.text.screens.record.title, n: of, of }),
+        ),
       );
       sheet.append(el('h2', 'sw-run__h', last.title));
       for (const para of last.body) sheet.append(el('p', 'sw-run__p', para));
       sheet.append(el('p', 'sw-run__hand', last.hand));
       c.append(sheet);
       const back = lamp(
-        'Back',
+        t('levels.back'),
         () => {
           readPage = false;
           render(ctl.state, true);

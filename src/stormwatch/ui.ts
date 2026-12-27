@@ -559,6 +559,7 @@ export function createDiscordUi(client: StormwatchClient, deps: DiscordUiDeps): 
         const tick = el('span', 'sw-disc-entry__tick', '✓');
         tick.setAttribute('aria-hidden', 'true');
         b.append(tick, el('span', 'sw-disc-entry__name', SW_COPY.titleLinked(who)));
+        // copy-ok: Discord is a name; the words before it are copy
         b.setAttribute('aria-label', `${SW_COPY.titleLinked(who)}. Discord`);
         b.addEventListener('click', () => openPanel());
       } else {
