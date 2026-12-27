@@ -24,6 +24,7 @@ import type { IdleLine, IdleNudge } from '../idle';
 import type { KitStrip } from '../kit-card';
 import type { HudRect, WidgetName } from '../layout';
 import type { Readout } from '../readout';
+import type { Toll } from './toll';
 import type {
   AbilityButton,
   HudAudio,
@@ -149,6 +150,8 @@ export interface HudCore {
   strip: boolean;
   /** What the dispatch being played will show (from `heard`): the strip skips empty steps. */
   turnHas: { weather: boolean; surface: boolean };
+  /** flow23: what the enemy turn being played hit (from `heard`), shown before "Your turn". */
+  toll: Toll | null;
   endBtn: HTMLButtonElement;
   endFc: HTMLDivElement;
   end: HTMLDivElement;
@@ -170,6 +173,8 @@ export interface HudCore {
   floatHost: HTMLElement;
   banner: HTMLDivElement;
   stripStep: (step: GameEvent & { type: 'step' }) => number | null;
+  /** flow23: the strip shows the enemy turn's toll (held before "Your turn"). */
+  showToll: (words: { title: string; note: string }) => void;
   showBanner: (step: GameEvent & { type: 'step' }, b: BattleState | null) => void;
   landsAt: (events: readonly GameEvent[]) => number;
   showPhaseBanner: (def: string, words?: { title: string; note: string }) => number;

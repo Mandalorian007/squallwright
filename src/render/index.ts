@@ -139,12 +139,15 @@ const PORTRAIT_PITCH_MAX = (62 * Math.PI) / 180;
  * tips may run past the screen's sides until each side corner tile's centre sits a quarter tile
  * in (PORTRAIT_CORNER_IN): a unit there stays whole, only an empty tip's point is lost, and the
  * edge chevron (D-031) marks a lit tip. 390 → ~52 px tiles, 360 → ~48, 430 → ~56 (the cap).
+ * flow23 (panel23 #8): a cropped tip hid spawn marks and move tiles (battle 3 at 390x844), so the
+ * corner tile's centre now sits half a tile in: its point touches the screen's side and every
+ * tile is whole. 390 → ~48.75 px tiles, 375 → ~47, 430 → ~54; no chevron at the start.
  * The frame then sits centred between the help line and the card lane (no more dead storm
  * under it); the fit's pitch stays at PORTRAIT_PITCH_MAX so units keep their height.
  */
 const PORTRAIT_EDGE_X = 2;
 /** frame18: the side corner tile's centre stays this many tiles inside the screen's side. */
-const PORTRAIT_CORNER_IN = 0.25;
+const PORTRAIT_CORNER_IN = 0.5;
 /**
  * Frame8: phone landscape keeps the island's whole cliff on screen (world units under the land,
  * down to the column bottoms in the sea, terrain.ts BASE_Y): with a sliver of it the island ran
@@ -356,7 +359,7 @@ export function createRender(ctx: SwCtx): BoardView {
     cam.topBand = useFree ? Math.max(0, f.y + band - y0) : 0;
     cam.pitchMax = portrait ? PORTRAIT_PITCH_MAX : PITCH_MAX;
     // camera17 (D-030d): one frame per battle. frame18: the side tips may crop to a quarter tile
-    // short of the corner tiles' centres, and the frame centres in the free rect's height.
+    // short of the corner tiles' centres (flow23: half a tile, no crop), and the frame centres in the free rect's height.
     cam.edgeX = portrait ? PORTRAIT_EDGE_X : EDGE_X;
     cam.cornerIn = portrait ? PORTRAIT_CORNER_IN : Number.NaN;
     cam.skirt = SKIRT;

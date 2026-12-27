@@ -28,6 +28,8 @@ export interface ViewLayer {
   sync(state: GameState): void;
   /** Start animating a group of simultaneous events; return its length in seconds (0 if none). */
   play(events: readonly GameEvent[], state: GameState): number;
+  /** flow23: seconds to hold before `events` play (the event queue asks once per group). */
+  lead?(events: readonly GameEvent[], state: GameState): number;
   /** Fixed-step update, called from the scene's update (dt in seconds). No allocations. */
   update(dt: number): void;
   dispose(): void;

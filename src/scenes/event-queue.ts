@@ -18,6 +18,11 @@ import type { GameEvent, GameState } from '../rules/types';
 export interface Player {
   play(events: readonly GameEvent[], state: GameState): number;
   sync(state: GameState): void;
+  /**
+   * flow23: seconds to wait before `group` plays, called once per group after the beats before it
+   * have played out. The HUD holds "Your turn" here for the enemy turn's damage summary.
+   */
+  lead?(group: readonly GameEvent[], state: GameState): number;
 }
 
 /**
@@ -108,6 +113,8 @@ export class EventQueue {
   private state: GameState | null = null;
   private playing = false;
   private skipped = false;
+  /** The index of the group whose lead has been asked for (each group is asked once). */
+  private led = -1;
 
   constructor(private readonly opts: EventQueueOptions) {}
 
@@ -171,6 +178,7 @@ export class EventQueue {
   clear(): void {
     this.groups = [];
     this.next = 0;
+    this.led = -1;
     this.wait = 0;
     this.state = null;
     if (this.playing) {
@@ -184,6 +192,16 @@ export class EventQueue {
     if (!state) return;
     // Zero-length groups (steps with no animation, flags) run back to back in one tick.
     while (this.wait <= 0 && this.next < this.groups.length) {
+      if (this.led !== this.next) {
+        this.led = this.next;
+        let lead = 0;
+        const g = this.groups[this.next]!;
+        for (const p of this.opts.players) lead = Math.max(lead, p.lead?.(g, state) ?? 0);
+        if (lead > 0) {
+          this.wait += lead;
+          continue;
+        }
+      }
       const g = this.groups[this.next++]!;
       let d = 0;
       for (const p of this.opts.players) d = Math.max(d, p.play(g, state) || 0);
@@ -196,6 +214,7 @@ export class EventQueue {
   private settle(state: GameState): void {
     this.groups = [];
     this.next = 0;
+    this.led = -1;
     this.wait = 0;
     for (const p of this.opts.players) p.sync(state);
     this.playing = false;

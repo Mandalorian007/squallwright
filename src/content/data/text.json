@@ -361,13 +361,15 @@
   },
   "levels": {
     "title": "Battles",
-    "note": "Play any battle you have won again. Beat your best to earn more stars.",
+    "note": "A run plays a few of each region's battles, then its boss. Replay any win for more stars.",
     "empty": "Win a battle in a run and it shows up here.",
     "locked": "Win it in a run",
     "boss": "Boss",
     "best": "Best",
     "newBest": "New best!",
     "replay": "Replay",
+    "replayFor": "Replay for \u2605\u2605\u2605",
+    "replayForAria": "Replay for three stars",
     "back": "Back",
     "done": "Done",
     "stars": "Stars"
@@ -1549,7 +1551,14 @@
       "noFoe": "No Drowned in reach"
     },
     "banner": {
-      "noLimit": ", no turn limit"
+      "noLimit": ", no turn limit",
+      "lossTitle": "Town \u2212{n}",
+      "hitHouses": "{who} hit {n, plural, one {a house} other {# houses}}",
+      "hurtTitle": "{n, plural, one {A hero hurt} other {Heroes hurt}}",
+      "hurt": "{who} \u2212{n}",
+      "byDrowned": "The Drowned",
+      "byStorm": "The storm",
+      "byFlood": "The flood"
     },
     "controls": {
       "undo": "Undo move",
@@ -1617,6 +1626,7 @@
       "done": "Done",
       "canAct": "Can act",
       "ready": "Ready",
+      "aiming": "Aiming {ability}",
       "aria": "{name}, {hp} of {max} health, {state}"
     },
     "turn": {

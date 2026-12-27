@@ -4,6 +4,8 @@
  * pick. frame18: portrait lets the side corner tiles' tips run off the screen (their centres stay
  * a quarter tile in), so the corner she can reach is lit, tappable at its centre, and marked by
  * the chevron. Landscape shows the whole board: no chevron.
+ * flow23 (panel23 #8): the crop hid spawn marks and move tiles, so portrait's corner tiles now
+ * sit whole (their tips touch the sides) and the chevron stays off there too.
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -56,8 +58,8 @@ const tick = (page: Page) => page.waitForTimeout(250); // sleep-ok: the hint pol
 test.describe('edge chevron, phone portrait', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  // frame18: the corner's tip runs off the screen, its centre stays on it, and the chevron marks it.
-  test('the corner she can reach is lit on screen, and its cropped tip gets a chevron', async ({
+  // flow23: the corner she can reach is whole on screen (its tip touches the side), so no chevron.
+  test('the corner she can reach is lit and whole on screen, so no chevron shows', async ({
     page,
   }) => {
     await ready(page);
@@ -71,14 +73,11 @@ test.describe('edge chevron, phone portrait', () => {
     const corner = await at(page, 0, 7);
     const next = await at(page, 1, 7);
     const half = Math.abs(next.x - corner.x);
-    // Its centre is a quarter tile (half a half-width) in from the left edge; only its tip is off.
-    expect(corner.x).toBeGreaterThanOrEqual(half / 2 - 0.5);
-    expect(corner.x - half).toBeLessThan(0);
-    // The next tile in is whole.
-    expect(next.x - half).toBeGreaterThanOrEqual(-0.5);
-    await expect(
-      page.locator('[data-testid="edge-hint"][data-on="true"][data-side="left"]'),
-    ).toHaveCount(1);
+    // Its centre is half a tile in from the left edge: the tip touches the side.
+    expect(corner.x - half).toBeGreaterThanOrEqual(-0.5);
+    expect(corner.x - half).toBeLessThan(half / 2);
+    await tick(page);
+    await expect(page.locator('[data-testid="edge-hint"][data-on="true"]')).toHaveCount(0);
     await shot(page, 'edge-hint/portrait-pick');
   });
 });

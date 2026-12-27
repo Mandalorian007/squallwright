@@ -293,6 +293,20 @@ export function createBarks(opts: {
     el.style.setProperty('--sw-bark-top', `${Math.round(bottom + 8)}px`);
   };
 
+  /** Whether the pill (laid out, even while fading in) overlaps the help line's box. */
+  const overHelp = () => {
+    const p = el.getBoundingClientRect();
+    const reads = doc.querySelectorAll<HTMLElement>('.sw-read');
+    // No layout (tests without one): keep the old rule, the line steps aside.
+    if (p.width === 0 || reads.length === 0) return true;
+    for (const r of reads) {
+      const b = r.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0) continue;
+      if (p.left < b.right && p.right > b.left && p.top < b.bottom && p.bottom > b.top) return true;
+    }
+    return false;
+  };
+
   const say = (who: WrightId, text: string) => {
     place();
     const face = doc.createElement('span');
@@ -307,7 +321,10 @@ export function createBarks(opts: {
     el.replaceChildren(face, name, line);
     el.dataset.who = who;
     el.dataset.on = '';
-    doc.documentElement.dataset.swBark = '';
+    // flow23 (panel23 #10): only a help line the pill sits on steps aside. In landscape the pill
+    // hangs under the top bar, clear of the help line (top left), which went blank for nothing.
+    if (overHelp()) doc.documentElement.dataset.swBark = '';
+    else delete doc.documentElement.dataset.swBark;
     showing = text;
     if (timer) clearTimeout(timer);
     if (back) clearTimeout(back);

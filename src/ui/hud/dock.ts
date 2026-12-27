@@ -137,6 +137,12 @@ export function mountDock(hud: HudCore): void {
         st = t('hud.dock.ready');
         state = 'ready';
       }
+      // flow23 (panel23 #10): the picked hero aiming an ability says so, not "Ready".
+      const aiming = hud.sel.unit === id && hud.sel.ability ? hud.sel.ability : null;
+      if (u && aiming && (state === 'ready' || state === 'moved'))
+        st = t('hud.dock.aiming', {
+          ability: ABILITY_NAME[aiming as keyof typeof ABILITY_NAME] ?? aiming,
+        });
       text(c.state, st);
       // A hero back on the board (a rewind, the next battle) drops the going-down look.
       if (u) flag(c.el, 'downing', false);

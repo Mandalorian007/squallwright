@@ -127,20 +127,22 @@ const VIEWPORTS = [
   // frame18: the two side corner tiles' tips may run off until their centres sit a quarter tile
   // in (a unit or house on one stays whole), and the frame is centred in the height: 52.0 at
   // 390, 48.0 at 360, 56.0 at 430 (the cap). Measures allow those tips TIP_OFF off screen.
-  { name: '390x844', width: 390, height: 844, minW: 51.5, minH: 45.5 },
-  { name: '360x780', width: 360, height: 780, minW: 47.5, minH: 42 },
-  { name: '430x932', width: 430, height: 932, minW: 55.5, minH: 49 },
+  // flow23 (panel23 #8): the crop hid spawn marks and move tiles, so the corner centres sit half
+  // a tile in and the tips touch the sides: 48.75 at 390, 45.0 at 360, 53.75 at 430.
+  { name: '390x844', width: 390, height: 844, minW: 48.5, minH: 42.5 },
+  { name: '360x780', width: 360, height: 780, minW: 44.5, minH: 39 },
+  { name: '430x932', width: 430, height: 932, minW: 53.5, minH: 46.5 },
 ] as const;
-/** frame18: how far (tiles) a side corner tile's sample may sit past the screen's side. */
-const TIP_OFF = 0.25;
+/** frame18: how far (tiles) a side corner tile's sample may sit past the screen's side (flow23: none). */
+const TIP_OFF = 0;
 
 // Frame9 (critic8 P1): maps with a house on a side tip (the-light, weir: the left tip; sea-wall,
 // mill-dam: the right). Frame8's fixed crop cut those houses in half.
 for (const vp of [
   // camera17 (D-030d): the same frame on every map. frame18: 52.0 at 390, 48.0 at 360, and a
   // house on a side tip still shows whole (its tile's centre is a quarter tile in).
-  { name: '390x844', width: 390, height: 844, minW: 51.5 },
-  { name: '360x780', width: 360, height: 780, minW: 47.5 },
+  { name: '390x844', width: 390, height: 844, minW: 48.5 },
+  { name: '360x780', width: 360, height: 780, minW: 44.5 },
 ] as const) {
   test.describe(`frame9 tips @ ${vp.name}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height }, isMobile: true, hasTouch: true });

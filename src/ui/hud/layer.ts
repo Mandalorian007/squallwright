@@ -13,7 +13,8 @@ import { diveWords, isBossDef, riseWords, stepBanner } from '../words';
 import { turnNumber } from './copy';
 import type { HudCore } from './core';
 import { text } from './dom';
-import { FALL_BANNER_AT, HOUSE_S, STEP_S } from './timing';
+import { FALL_BANNER_AT, HOUSE_S, STEP_S, TOLL_S } from './timing';
+import { enemyToll, tollWords } from './toll';
 import type { HudLayer } from './types';
 
 export function mountLayer(hud: HudCore): HudLayer {
@@ -145,6 +146,14 @@ export function mountLayer(hud: HudCore): HudLayer {
       }
       return secs;
     },
+    lead(events) {
+      // flow23: "Your turn" waits for the enemy turn's toll, once its last hit has played.
+      const toll = hud.toll;
+      if (!toll || !events.some((e) => e.type === 'step' && e.step === 'player')) return 0;
+      hud.toll = null;
+      hud.showToll(tollWords(toll));
+      return TOLL_S * hud.speed;
+    },
     update(dt) {
       // boardspace: the camera's room for the hero panel lands a frame after a layout change.
       if (boardRoom.below !== hud.heroRoom) hud.placeHero();
@@ -266,6 +275,7 @@ export function mountLayer(hud: HudCore): HudLayer {
         hud.pressAfter = null;
         hud.ownBusy = false;
         hud.enemyPlay = false;
+        hud.toll = null;
         // The strip goes with the turn it named (a skip lands here without a "Your turn" step).
         if (hud.strip) hud.hideBanner();
       }
@@ -322,6 +332,8 @@ export function mountLayer(hud: HudCore): HudLayer {
         weather: events.some((e) => e.type === 'weather' && e.card.kind !== 'calm'),
         surface: events.some((e) => e.type === 'surface'),
       };
+      // flow23: only an enemy turn (it has steps) gets a toll; a hero's own blow does not.
+      hud.toll = events.some((e) => e.type === 'step') ? enemyToll(events, hud.game, null) : null;
       for (const e of events) {
         if (e.type === 'step' && e.turn !== hud.hitsTurn) {
           hud.hitsTurn = e.turn;

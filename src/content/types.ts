@@ -229,6 +229,10 @@ export interface LevelsText {
   newBest: string;
   /** The replay result's first button: play it again. */
   replay: string;
+  /** flow23: the first button on a win short of three stars: "Replay for ★★★". */
+  replayFor: string;
+  /** flow23: its spoken name ("Replay for three stars"). */
+  replayForAria: string;
   /** The replay result's second button: back to the list. */
   back: string;
   /** Close the list. */
@@ -246,6 +250,8 @@ export const LEVELS_TEXT_KEYS = [
   'best',
   'newBest',
   'replay',
+  'replayFor',
+  'replayForAria',
   'back',
   'done',
   'stars',

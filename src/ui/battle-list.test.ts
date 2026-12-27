@@ -101,4 +101,26 @@ describe('Battles list (levels21)', () => {
     document.body.replaceChildren();
     expect(decorateReplayResult(document, null, words)).toBe(false);
   });
+
+  // flow23 (panel23 #9): a win short of three stars offers the replay for all three.
+  it('reads "Replay for ★★★" on a win with fewer than three stars', () => {
+    for (const [stars, label] of [
+      [1, words.replayFor],
+      [2, words.replayFor],
+      [3, words.replay],
+    ] as const) {
+      const panel = document.createElement('div');
+      panel.className = 'sw-panel sw-result';
+      panel.innerHTML =
+        `<div class="sw-result__stars" data-stars="${stars}"></div>` +
+        '<button data-testid="result-continue">Continue</button>' +
+        '<button data-testid="result-quit">Back to title</button>';
+      document.body.append(panel);
+      decorateReplayResult(document, { best: stars, improved: false }, words);
+      const go = panel.querySelector<HTMLElement>('[data-testid="replay-again"]');
+      expect(go?.textContent).toBe(label);
+      expect(go?.dataset.for).toBe(stars < 3 ? '3' : undefined);
+      document.body.replaceChildren();
+    }
+  });
 });

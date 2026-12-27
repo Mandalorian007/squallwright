@@ -37,6 +37,12 @@ export const STRIP_STEP_S: Readonly<Record<string, number>> = {
 /** Steps the turn ribbon (render/playback, juice) announces; the HUD banner skips them (D-032). */
 export const RIBBON_STEPS: ReadonlySet<string> = new Set(['player', 'drowned']);
 
+/**
+ * flow23 (panel23 #3): how long the enemy turn's toll ("Town −1 / The Brine Raker hit a house")
+ * holds before "Your turn", in queue seconds at 1× speed. The Drowned turn plays at 1.5× (2× speed
+ * doubles both), so this is about 0.9 s on screen. A turn that hit nothing holds 0.
+ */
+export const TOLL_S = 1.4;
 /** The Engine's waking holds longer than a step banner: it is the fight's turning point. */
 export const PHASE_BANNER_S = 2.6;
 /** A house hit's beat: the board's and fx's (pace7, fx/durations HOUSE_BEAT). */

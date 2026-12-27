@@ -4,7 +4,8 @@
  * The same storm-glass card as How to play, one screen that scrolls, mobile first (390x844).
  *
  * Also the replay's result: `decorateReplayResult` turns the HUD's result panel buttons into
- * Replay / Back and adds the best-stars line ("Best ★★★ · New best!").
+ * Replay / Back and adds the best-stars line ("Best ★★★ · New best!"). flow23 (panel23 #9): a
+ * win short of three stars reads "Replay for ★★★" instead, the completionist's next step.
  *
  * Copy: text.json `levels` (`LEVELS_FALLBACK` if a pack has none). Pure DOM; no state of its own.
  */
@@ -24,6 +25,8 @@ export const LEVELS_FALLBACK: LevelsText = {
   best: t('levels.best'),
   newBest: t('levels.newBest'),
   replay: t('levels.replay'),
+  replayFor: t('levels.replayFor'),
+  replayForAria: t('levels.replayForAria'),
   back: t('levels.back'),
   done: t('levels.done'),
   stars: t('levels.stars'),
@@ -269,8 +272,12 @@ export function decorateReplayResult(
   const go = panel.querySelector<HTMLElement>('[data-testid="result-continue"]');
   const back = panel.querySelector<HTMLElement>('[data-testid="result-quit"]');
   if (go) {
-    go.textContent = words.replay;
+    const stars = Number(panel.querySelector<HTMLElement>('.sw-result__stars')?.dataset.stars ?? 0);
+    const short = stars > 0 && stars < 3;
+    go.textContent = short ? words.replayFor : words.replay;
+    if (short) go.setAttribute('aria-label', words.replayForAria);
     go.dataset.testid = 'replay-again';
+    if (short) go.dataset.for = '3';
   }
   if (back) {
     back.textContent = words.back;
