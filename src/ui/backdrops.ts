@@ -29,6 +29,7 @@ export function backdropFor(id: string): Backdrop {
   if (id === 'join:osric' || id.endsWith(':gale-cliffs')) return 'cliffs';
   if (id === 'join:hesper' || id.endsWith(':rime-fens')) return 'fens';
   if (id.endsWith(':reedwater')) return 'mill';
+  if (id.endsWith(':drowned-bay')) return 'bay';
   return 'village';
 }
 

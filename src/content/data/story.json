@@ -229,6 +229,140 @@
         }
       ]
     },
+    "arrive:gale-cliffs": {
+      "kicker": "The Gale Cliffs",
+      "title": "Old wind",
+      "lines": [
+        {
+          "who": "osric",
+          "text": "Salt and tar. I learned to sail off these cliffs."
+        },
+        {
+          "who": "hesper",
+          "text": "You told me you learned to swim here too. Twice.",
+          "mood": "happy"
+        },
+        {
+          "who": "osric",
+          "text": "The wind takes sides. Make sure it's ours."
+        }
+      ]
+    },
+    "arrive:rime-fens": {
+      "kicker": "The Rime Fens",
+      "title": "Hesper's lanterns",
+      "lines": [
+        {
+          "who": "hesper",
+          "text": "Every lantern out. Someone walked this fen putting them out.",
+          "mood": "worried"
+        },
+        {
+          "who": "osric",
+          "text": "Then we light them as we go. I'll carry the oil."
+        },
+        {
+          "who": "hesper",
+          "text": "Mind the ice, Osric. It carries whatever you push onto it."
+        }
+      ]
+    },
+    "lost:reedwater": {
+      "kicker": "The storm wins",
+      "title": "Back to the mill",
+      "lines": [
+        {
+          "who": "wren",
+          "text": "Gran's roof is gone. They walked right past me.",
+          "mood": "worried"
+        },
+        {
+          "who": "villager",
+          "text": "Your Gran lost that roof three times. She always fixed it."
+        },
+        {
+          "who": "wren",
+          "text": "Then I'll fix it too. Tomorrow. With a bigger zap.",
+          "mood": "happy"
+        }
+      ]
+    },
+    "lost:gale-cliffs": {
+      "kicker": "The storm wins",
+      "title": "Blown back",
+      "lines": [
+        {
+          "who": "osric",
+          "text": "Blown off my own cliffs. The Marigold's crew would laugh.",
+          "mood": "worried"
+        },
+        {
+          "who": "hesper",
+          "text": "Then they'd help you up. So will I."
+        },
+        {
+          "who": "osric",
+          "text": "Tea first. Then we have another go at the wind."
+        }
+      ]
+    },
+    "lost:rime-fens": {
+      "kicker": "The storm wins",
+      "title": "The lamps go out",
+      "lines": [
+        {
+          "who": "hesper",
+          "text": "Three lanterns dark. I counted every one going out.",
+          "mood": "worried"
+        },
+        {
+          "who": "osric",
+          "text": "Count the ones still lit, Hesper. There are more of those."
+        },
+        {
+          "who": "hesper",
+          "text": "Eleven. All right. We go back for the three."
+        }
+      ]
+    },
+    "lost:drowned-bay": {
+      "kicker": "The storm wins",
+      "title": "The Engine rings on",
+      "lines": [
+        {
+          "who": "engine",
+          "text": "STORM. LOGGED. STORM. LOGGED."
+        },
+        {
+          "who": "osric",
+          "text": "Still keeping its ledger. We're not in it yet."
+        },
+        {
+          "who": "hesper",
+          "text": "We'll be back. Calmly, and with every lamp we've got."
+        }
+      ]
+    },
+    "next-storm": {
+      "kicker": "Some days later",
+      "title": "Same time next storm?",
+      "lines": [
+        {
+          "who": "osric",
+          "text": "Kettle's on. Hesper counted the cups. Three, as always.",
+          "mood": "happy"
+        },
+        {
+          "who": "hesper",
+          "text": "The bay is quiet. But the sea always comes back for more."
+        },
+        {
+          "who": "wren",
+          "text": "Then so do we. Same time next storm?",
+          "mood": "happy"
+        }
+      ]
+    },
     "eye": {
       "kicker": "Act III",
       "title": "The Eye",
@@ -270,7 +404,8 @@
         },
         {
           "who": "wren",
-          "text": "Same time next storm?"
+          "text": "Gran is going to want to hear every bit of this.",
+          "mood": "happy"
         }
       ],
       "end": {

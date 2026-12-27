@@ -10,6 +10,7 @@
  *
  *   showStoryCard({ doc, host, scene, kicker, onDone })   the DOM card
  *   openStoryStore() / storySeen(store, id) / markStorySeen(store, id)
+ *   storyWins(store) / noteStoryWin(store, level)   story21: levels won on, for the title nudge
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import { t } from '../content/copy';
@@ -24,6 +25,8 @@ export interface StoryRecord {
   version: 1;
   /** Scene ids already shown, oldest first. */
   seen: string[];
+  /** story21: the difficulty levels a run has been won on (the title's "Same time next storm?"). */
+  won?: string[];
 }
 
 const isRecord = (v: unknown): v is StoryRecord =>
@@ -74,10 +77,35 @@ export function markStorySeen(store: StoryStore | null, id: string): void {
   try {
     const r = store.get();
     if (r.seen.includes(id)) return;
-    store.set({ version: 1, seen: [...r.seen, id] });
+    store.set({ ...r, version: 1, seen: [...r.seen, id] });
     store.flush();
   } catch {
     // Storage can fail in any way; the scene was still shown.
+  }
+}
+
+/** story21: the levels a run has been won on, as remembered. */
+export function storyWins(store: StoryStore | null): string[] {
+  if (!store) return [];
+  try {
+    const won = store.get().won;
+    return Array.isArray(won) ? won.filter((w) => typeof w === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** story21: remember a run won on `level` (once each). */
+export function noteStoryWin(store: StoryStore | null, level: string): void {
+  if (!store) return;
+  try {
+    const r = store.get();
+    const won = storyWins(store);
+    if (won.includes(level)) return;
+    store.set({ ...r, version: 1, won: [...won, level] });
+    store.flush();
+  } catch {
+    // Best effort: the nudge just stays as it was.
   }
 }
 

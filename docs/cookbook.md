@@ -35,6 +35,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | A change to the save's shape | small: 1 constant, 1 step, 1 test | [Save shape](#save-shape) |
 | A HUD change (any button, chip, panel) | find the part, edit one file | [Where HUD things live](#hud-map) |
 | An effect change (a spark, a flash, a death) | find the family, edit one file | [Where effects live](#fx-map) |
+| A battle behaviour (taps, hint, tutorial, end of battle) | find the part, edit one file | [Where battle-scene things live](#battle-map) |
 
 ---
 
@@ -93,8 +94,13 @@ so a new map shows there by itself, locked until a player wins it in a run. Noth
      may use `{name}`.
    - Catches: `validateStory` and `src/content/story.test.ts`.
 2. A **new scene** also needs its id in `SCENE_IDS` (`src/content/story.ts`) and a rule for when it
-   plays: `sceneBeforeBattle` / `sceneAfterBattle` in the same file. Catches: T for the id; none if
+   plays: `scenesBeforeBattle` / `scenesAfterBattle` in the same file. Catches: T for the id; none if
    it never plays.
+   - Some ids already have a rule and only need the JSON (story21): `arrive:<region>` plays before
+     a region's first battle (full party only), `lost:<region>` when a run is lost there (every
+     story region must have one; V names a missing one).
+   - Each break plays one scene, the first unseen candidate. To play one straight after another,
+     add it to `STORY_FOLLOWS` (the ending is followed by `next-storm`).
    - Scene backdrops: `src/ui/backdrops.ts` `backdropFor` (falls back to `village`).
    - Portraits: `src/ui/portraits.ts`. A new speaker needs `SPEAKER_NAME`, `SPEAKER_COLOR` (TS) and
      a `DRAW` entry (T, `portraits.test.ts`).
@@ -395,7 +401,9 @@ content.
    - Today's positions: reedwater 22,22; gale-cliffs 54,12; rime-fens 80,26; drowned-bay 50,50.
    - Add one more `records` page: the count must equal `STORY_REGION_IDS.length` (V).
 5. **[code+data] Story:** `'meet:<id>'` and `'boss:<id>'` in `SCENE_IDS`
-   (`src/content/story.ts`), and both scenes in `story.json` (T). Revisit `acts`.
+   (`src/content/story.ts`), and both scenes in `story.json` (T). Revisit `acts`. story21: a
+   `lost:<id>` scene too (its id in `SCENE_IDS`; V fails without it), and optionally an
+   `arrive:<id>` scene (JSON only).
 6. **Hub (👤 the owner deploys):** `LIMITS.regionsCleared` (+1) in `src/stormwatch/payload.ts`;
    the hub's `SQUALLWRIGHT_BOSS_OF` and its test.
    - **Deploy order is a trap either way:** hub first flags old clients' won runs
@@ -588,3 +596,42 @@ values that change (`scale`, `clock`, `units`, `hurlNow`, ...) are read and writ
 `fx.<name>`; a function another family calls is `fx.<name>(...)`. To share something new, add it
 to `FxCore` under the file that sets it. The `mountX(fx)` calls in `index.ts` run once, in order,
 so a part may call another part's function from an event or a frame, never while it is built.
+
+<a id="battle-map"></a>
+## Where battle-scene things live
+
+`src/scenes/battle.ts` is a short composer. It keeps the public API (`createBattleScene`, the
+`Battle*` types, `drownedPace`, `dailyPlayed`, `openTutorialStore`, `savedRunLabel`...), so
+importers never change. The parts are in `src/scenes/battle/`, one file each, and every file opens
+with a comment saying what it owns. The pure input model (what a tap means) is still
+`scenes/battle-model.ts`; the scene's collaborators (render, fx, HUD, audio, the controller) are
+built through `scenes/battle-deps.ts`. The words are in text.json `battle` and `tutorial`.
+
+| Behaviour | File |
+|---|---|
+| Board taps: pick, move, aim, confirm, the double-tap guard, a tap held through playback | `battle/input.ts` |
+| Hover, gestures, Escape/back, the inspect card, which pointer is in use | `battle/input.ts` |
+| What each HUD button does (`onIntent`, `onExtra`), opening the pause sheet | `battle/intents.ts` |
+| Mirroring the pick on the board and HUD, the help line, the command, the end-turn forecast | `battle/selection.ts` |
+| `dispatch`, the settle after playback, Drowned-turn pace and hold, the bot, `update`/`render` | `battle/playback.ts` |
+| The Hint: plan, two-tap reveal, ghost and arrow, step 2 of a hinted move | `battle/hint.ts` |
+| Peek chips over the picked hero's targets and the line that points at them | `battle/peek.ts` |
+| The tutorial's cues and highlights, its words and store; when intro cards open | `battle/tutorial.ts` |
+| Barks after an action; the "Now: weather" ribbon | `battle/story.ts` |
+| Edge chevrons for corners the crop hides (the board itself never moves) | `battle/camera.ts` |
+| The first state: resume, run battle, daily, situation; restart state; Continue label | `battle/save.ts` |
+| Win hold, boss fall, result panel, retry, the daily result, leaving the scene | `battle/end.ts` |
+| `enter`/`exit` (building and tearing down layers, queue, tutorial, barks), the probe, CSS | `battle/scene.ts` |
+| Shared state: content, rules, layers, selection, paused/ended, the input lock | `battle/state.ts`, `battle/core.ts` |
+| Public types (`BattleOptions`, `BattleProbe`, `BattleScene`, `BattleEndInfo`) | `battle/types.ts` |
+
+How the parts talk: they share one `BattleCore` object (`battle/core.ts`). A value one part sets
+and another reads is `scene.<name>`; a value or function used by one file only stays local to it.
+To share something new, add it to `BattleCore` under the section of the file that sets it. The
+`mountX(scene)` calls in `battle.ts` run once per scene, in a fixed order (state first, `scene.ts`
+last). The layers and the controller are made in `enter()`, so a part may use them from an event,
+a frame or `enter()`, never while it is being mounted.
+
+A new trigger (a story beat, an enemy hook) goes in the part that owns the moment: after an action
+plays is `onSettled` (`playback.ts`), a battle's start is `enterScene` (`scene.ts`), its end is
+`battleOver` (`end.ts`).

@@ -34,6 +34,7 @@ import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { prewarmAudio } from './audio/prewarm';
 import { loadContent, SANDBOX_MAP, setupForMap } from './content';
+import { STORY_FOLLOWS } from './content/story';
 import {
   type BattleRecord,
   type BattlesSave,
@@ -73,7 +74,7 @@ import { showLostSaveNotice } from './game/save-notice';
 import { bootSettings, readSettings } from './game/settings';
 import { ensureShellStyles } from './game/styles';
 import { loadProgress, resetProgress } from './game/tutorial';
-import { withDifficulty } from './rules/difficulty';
+import { runDifficulty, withDifficulty } from './rules/difficulty';
 import { battleStars } from './rules/goals';
 import type { GameState, MapId, RunState } from './rules/types';
 import type { BattleEndInfo } from './scenes/battle';
@@ -88,7 +89,7 @@ import {
 import { contentAndRules, openSave } from './scenes/battle-deps';
 import { newRunState, runOver, sceneFor, tutorialRunBattle } from './scenes/flow';
 import { createRunScene } from './scenes/run';
-import { createStoryScene, storyDue } from './scenes/story';
+import { createStoryScene, nextStormNudge, storyDue } from './scenes/story';
 import { createTitleScene } from './scenes/title';
 import {
   battleKey,
@@ -101,6 +102,7 @@ import { installDiscordUi } from './stormwatch/ui';
 import { decorateReplayResult, LEVELS_FALLBACK, openBattleList } from './ui/battle-list';
 import { LIFETIME_FALLBACK, openRecordsPage } from './ui/records-page';
 import { openDifficultyPicker } from './ui/settings';
+import { noteStoryWin, openStoryStore, storyWins } from './ui/story-card';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
 migrateSaveKeys();
@@ -251,7 +253,12 @@ async function main(root: HTMLElement): Promise<void> {
     probe = null;
     runProbe = null;
     return show(
-      createStoryScene(ctx, { id, state: state ?? null, onDone: () => void next() }),
+      createStoryScene(ctx, {
+        id,
+        state: state ?? null,
+        // story21: a scene with a follow-up (the ending's "Same time next storm?") plays it next.
+        onDone: () => void (STORY_FOLLOWS[id] ? withStory(state, when, next) : next()),
+      }),
       'story',
     );
   };
@@ -318,6 +325,9 @@ async function main(root: HTMLElement): Promise<void> {
     // difficulty20: a level changed in Settings applies from the run's next battle.
     const state = over || bot ? given : withDifficulty(given, readSettings().difficulty);
     if (save && over) discard(save);
+    // story21: a won run turns the title's line into "Same time next storm?".
+    if (over && given.run?.stage === 'won' && given.run.mode === 'standard' && !bot)
+      noteStoryWin(openStoryStore(), runDifficulty(given.run));
     const controller = createController(contentAndRules().rules, {
       initial: state,
       save: over ? null : save,
@@ -464,6 +474,7 @@ async function main(root: HTMLElement): Promise<void> {
               },
             }
           : {}),
+        nudge: nextStormNudge(storyWins(openStoryStore())),
         ...(metTutorial
           ? {
               onReplayTutorial: () => {
@@ -517,6 +528,8 @@ async function main(root: HTMLElement): Promise<void> {
       get run() {
         return runProbe;
       },
+      /** story21: the run screens as a battle ending at `s` opens them (its story scene first). */
+      afterBattle: (s: GameState) => toRun(s, true),
       /** Write a state into the player's run slot (tests stage a save, then Continue). */
       keep: (state: GameState) => {
         const save = openSave();

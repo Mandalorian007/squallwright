@@ -38,8 +38,15 @@ export const STORY_SCENES = [
   'boss:reedwater',
   'boss:gale-cliffs',
   'boss:rime-fens',
+  'arrive:gale-cliffs',
+  'arrive:rime-fens',
+  'lost:reedwater',
+  'lost:gale-cliffs',
+  'lost:rime-fens',
+  'lost:drowned-bay',
   'eye',
   'ending',
+  'next-storm',
 ];
 
 /** text.json, read rather than imported: Playwright's loader wants an import attribute on JSON. */
