@@ -3,11 +3,13 @@
 
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
 import { hintPlan } from '../game/controller/assist';
 import { steadyClock } from '../game/controller/test/steady-clock';
 import { createRules, GLASS_MAX } from '../rules';
 import type { Action, GameState } from '../rules/types';
 import { costWords, describeHint } from '../ui/hint';
+import { unitShort } from '../ui/words';
 import { aimLine, aimsFoesOnly, canStillAct, nearestTarget } from './battle-model';
 
 // The Hint's time box would close early on a loaded machine: the full search, every time.
@@ -24,14 +26,18 @@ const start = (map: string): GameState =>
 
 describe('aimLine', () => {
   it('names the hero, then the ability and its straight-line reach', () => {
+    const aim = (who: string, name: string, reach: string) =>
+      t('model.aim', { who, name, reach, tap: 'Tap', target: t('model.aimTile') });
+    const tiles = (min: number, max: number) =>
+      t('model.reach.tiles', { range: t('model.reach.span', { min, max }) });
     expect(aimLine('Bolt', 'bolt', { min: 1, max: 4 }, 'Wren', 'Tap')).toBe(
-      "Wren's Bolt: 1-4 tiles straight. Tap a lit tile.",
+      aim('Wren', 'Bolt', tiles(1, 4)),
     );
     expect(aimLine('Gust', 'gust', { min: 1, max: 3 }, 'Osric', 'Tap')).toBe(
-      "Osric's Gust: 1-3 tiles straight. Tap a lit tile.",
+      aim('Osric', 'Gust', tiles(1, 3)),
     );
     expect(aimLine('Draft', 'draft', { min: 1, max: 1 }, 'Osric', 'Tap')).toBe(
-      "Osric's Draft: next tile only. Tap a lit tile.",
+      aim('Osric', 'Draft', t('model.reach.next')),
     );
   });
 });
@@ -120,11 +126,13 @@ describe('describeHint', () => {
 });
 
 describe('costWords (refine3 #8: the hint says what a step costs)', () => {
+  const now = (who: string, n: number) => t('hint.cost.now', { who, n });
+  const the = (name: string) => t('hint.the', { name });
   it('names each paying hero, and says nothing for a free or older plan', () => {
     expect(costWords({})).toBe('');
     expect(costWords({ cost: [] })).toBe('');
     expect(costWords({ cost: null })).toBe('');
-    expect(costWords({ cost: [{ unit: 'osric', damage: 2 }] })).toBe(' Osric takes 2.');
+    expect(costWords({ cost: [{ unit: 'osric', damage: 2 }] })).toBe(` ${now('Osric', 2)}.`);
     expect(
       costWords({
         cost: [
@@ -133,18 +141,18 @@ describe('costWords (refine3 #8: the hint says what a step costs)', () => {
           { unit: 'osric', damage: 3 },
         ],
       }),
-    ).toBe(' Wren takes 1 and Osric takes 3.');
+    ).toBe(` ${t('hint.and', { list: now('Wren', 1), last: now('Osric', 3) })}.`);
   });
 
   it("skip12 (critic11 P1): a cost paid on the Drowned's turn says when and from whom", () => {
     expect(costWords({ cost: [{ unit: 'hesper', damage: 2, next: true, by: 'anchor' }] })).toBe(
-      ' Hesper takes 2 from the Anchor next turn.',
+      ` ${t('hint.cost.nextFrom', { who: 'Hesper', n: 2, foe: the(content.units.anchor!.name.replace(/^The /, '')) })}.`,
     );
     expect(costWords({ cost: [{ unit: 'wren', damage: 1, next: true, by: 'beetle' }] })).toBe(
-      ' Wren takes 1 from the beetle next turn.',
+      ` ${t('hint.cost.nextFrom', { who: 'Wren', n: 1, foe: the(unitShort('beetle')) })}.`,
     );
     expect(costWords({ cost: [{ unit: 'osric', damage: 1, next: true }] })).toBe(
-      ' Osric takes 1 next turn.',
+      ` ${t('hint.cost.next', { who: 'Osric', n: 1 })}.`,
     );
   });
 });

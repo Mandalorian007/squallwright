@@ -3,6 +3,9 @@
 // can still do, and, once a target waits, what the action will do in the rules' own preview.
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
+import { HEROES } from '../content/registry';
+import { copyPattern } from '../content/testing';
 import { createRules } from '../rules';
 import { risenOpening } from '../rules/testing';
 import type { GameState, WrightId } from '../rules/types';
@@ -44,7 +47,7 @@ describe('heroPanelWords', () => {
     expect(heroPanelWords(view(s, { on: false })).mode).toBe('off');
     expect(heroPanelWords(view(s, { hero: null, unit: null }))).toMatchObject({
       mode: 'idle',
-      title: 'Pick a hero',
+      title: t('heroPanel.pick'),
     });
     // Nobody left to act: nothing to pick, so no panel (End turn speaks for itself).
     expect(heroPanelWords(view(s, { hero: null, unit: null, ready: [] })).mode).toBe('off');
@@ -53,11 +56,16 @@ describe('heroPanelWords', () => {
   it('says what a picked hero can still do, in plain words', () => {
     const s = opening();
     const ready = heroPanelWords(view(s));
-    expect(ready).toMatchObject({ mode: 'hero', title: 'Wren', chip: '' });
-    expect(ready.line).toBe('Can move, then Zap.');
-    expect(heroPanelWords(view(s, { canMove: false })).line).toBe('Moved. Can still Zap.');
-    expect(heroPanelWords(view(s, { canAct: false }))).toMatchObject({ chip: 'Done' });
-    expect(heroPanelWords(view(s, { aiming: 'bolt' })).line).toMatch(/lit tile/);
+    const verb = t('kit.bolt.verb');
+    expect(ready).toMatchObject({ mode: 'hero', title: HEROES.wren.name, chip: '' });
+    expect(ready.line).toBe(t('heroPanel.canMoveThen', { verb }));
+    expect(heroPanelWords(view(s, { canMove: false })).line).toBe(
+      t('heroPanel.movedThen', { verb }),
+    );
+    expect(heroPanelWords(view(s, { canAct: false }))).toMatchObject({
+      chip: t('heroPanel.chip.done'),
+    });
+    expect(heroPanelWords(view(s, { aiming: 'bolt' })).line).toBe(t('heroPanel.aim'));
   });
 
   it("reads a waiting target's outcome from the rules' preview", () => {
@@ -67,12 +75,18 @@ describe('heroPanelWords', () => {
     if (a?.type !== 'ability') return;
     const p = rules.previewAction(s, a);
     const w = heroPanelWords(view(s, { aiming: a.ability, waiting: a.ability, events: p.events }));
-    expect(w.chip).toBe('Aiming');
-    expect(w.line).toMatch(/^(Will do: .+\.|Will do nothing there\. Try another lit tile\.)$/);
+    expect(w.chip).toBe(t('heroPanel.chip.aiming'));
+    expect(
+      w.line === t('heroPanel.nothing') ||
+        copyPattern('heroPanel.willDo', {}, { anchor: true }).test(w.line),
+    ).toBe(true);
     const danger = heroPanelWords(
       view(s, { aiming: a.ability, waiting: a.ability, events: p.events, danger: 'Osric falls!' }),
     );
-    expect(danger).toMatchObject({ tone: 'danger', line: 'Careful: Osric falls!' });
+    expect(danger).toMatchObject({
+      tone: 'danger',
+      line: t('heroPanel.careful', { danger: 'Osric falls!' }),
+    });
   });
 });
 
@@ -89,7 +103,7 @@ describe('createHeroPanel', () => {
     expect(p.el.hidden).toBe(false);
     expect(p.el.querySelectorAll('.sw-hero-panel__hearts > span')).toHaveLength(3);
     expect(p.el.querySelectorAll('.sw-hero-panel__lost')).toHaveLength(1);
-    expect(p.el.getAttribute('aria-label')).toContain('2 of 3 health');
+    expect(p.el.getAttribute('aria-label')).toContain(t('heroPanel.health', { hp: 2, max: 3 }));
     // A short phone: no room under the board, no panel over it.
     p.place(rect, 30);
     expect(p.el.hidden).toBe(true);

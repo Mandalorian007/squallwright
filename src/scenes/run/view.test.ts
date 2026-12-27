@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../../content';
+import { t } from '../../content/copy';
 import { createController } from '../../game/controller';
 import { createRules, offeredUpgrades } from '../../rules';
 import type { Action } from '../../rules/types';
@@ -40,7 +41,7 @@ describe('run screens on the real rules', () => {
         .map((r) => r.id),
     );
     const reed = regions.find((r) => r.id === 'reedwater')!;
-    expect(reed.blurb).toMatch(/rain/i);
+    expect(reed.blurb).toBe(t('regions.reedwater.intro'));
     expect(reed.battles).toBe(4); // flow15: three lesson battles, then the boss
     expect(reed.deck.reduce((n, d) => n + d.count, 0)).toBeGreaterThan(0);
     expect(regions.find((r) => r.last)?.open).toBe(false);
@@ -52,7 +53,7 @@ describe('run screens on the real rules', () => {
     ctl.dispatch({ type: 'chooseRegion', region: 'gale-cliffs' });
     let p = progressOf(content, ctl.state.run!);
     expect(p.regionName).toBe('The Gale Cliffs');
-    expect(p.battleLabel).toBe('battle 1 of 2');
+    expect(p.battleLabel).toBe(t('runView.battleLabel', { n: 1, of: 2 }));
     expect(p.pips.map((x) => x.state)).toEqual(['now', 'todo']);
     expect(p.pips[1]?.boss).toBe(true);
     finishBattle(ctl, { outcome: 'won' });
@@ -74,8 +75,8 @@ describe('run screens on the real rules', () => {
     expect(r.mended).toBe(2); // D-032: a win heals 2 (3 when clean)
     expect(r.core).toBe(false);
     expect(r.page).toBeNull();
-    expect(r.next).toBe('Next: the boss, battle 2 of 2');
-    expect(r.go).toBe('Continue: the boss');
+    expect(r.next).toBe(t('runView.next.boss', { n: 2, of: 2 }));
+    expect(r.go).toBe(t('runView.go.boss'));
 
     const again = makeRun();
     again.ctl.dispatch({ type: 'chooseRegion', region: 'gale-cliffs' });
@@ -88,7 +89,7 @@ describe('run screens on the real rules', () => {
     const clean = rewardOf(again.content, again.ctl.state)!;
     expect(clean.clean).toBe(true);
     expect(clean.mended).toBe(3); // D-032: a clean win heals 3
-    expect(clean.next).toBe('Next: the boss, battle 2 of 2');
+    expect(clean.next).toBe(t('runView.next.boss', { n: 2, of: 2 }));
   });
 
   it('a region boss pays a core and a page, then the core screen offers three upgrades', () => {
@@ -106,8 +107,8 @@ describe('run screens on the real rules', () => {
     expect(r.page?.of).toBe(3);
     // The first page found is the guild's first record, whichever region it came from.
     expect(r.page?.page.title).toBe(content.text.records[0]?.title);
-    expect(r.next).toBe('Next: pick an upgrade');
-    expect(r.go).toBe('Continue: pick an upgrade');
+    expect(r.next).toBe(t('runView.next.upgrade'));
+    expect(r.go).toBe(t('runView.go.upgrade'));
 
     ctl.dispatch({ type: 'continue' });
     expect(screenOf(ctl.state)).toBe('upgrade');
@@ -177,10 +178,10 @@ describe('run screens on the real rules', () => {
     const rows = totalsOf(run);
     expect(rows.find((r) => r.key === 'battlesWon')?.value).toBe('9');
     expect(rows.find((r) => r.key === 'glass')?.value).toBe('10 / 10');
-    expect(rows.find((r) => r.key === 'housesHit')?.label).toBe('Houses hit');
+    expect(rows.find((r) => r.key === 'housesHit')?.label).toBe(t('runView.totals.housesHit'));
     // Hero damage shows only when there was some.
     const dmg = rows.find((r) => r.key === 'wrightDamage');
-    if (run.totals.wrightDamage > 0) expect(dmg?.label).toBe('Hero damage');
+    if (run.totals.wrightDamage > 0) expect(dmg?.label).toBe(t('runView.totals.wrightDamage'));
     else expect(dmg).toBeUndefined();
   });
 
@@ -196,9 +197,11 @@ describe('run screens on the real rules', () => {
 
 describe('the reward says why the battle was won (ux10, critic9)', () => {
   it('names the win', () => {
-    expect(winWhy({ outcome: 'won', reason: 'shoreCleared' }, false)).toBe('Shore cleared');
-    expect(winWhy({ outcome: 'won', reason: 'survived' }, false)).toBe('Lasted every turn');
-    expect(winWhy({ outcome: 'won', reason: 'bossDefeated' }, true)).toBe('Boss beaten');
-    expect(winWhy(null, false)).toBe('Battle won');
+    expect(winWhy({ outcome: 'won', reason: 'shoreCleared' }, false)).toBe(
+      t('runView.why.shoreCleared'),
+    );
+    expect(winWhy({ outcome: 'won', reason: 'survived' }, false)).toBe(t('runView.why.survived'));
+    expect(winWhy({ outcome: 'won', reason: 'bossDefeated' }, true)).toBe(t('runView.why.boss'));
+    expect(winWhy(null, false)).toBe(t('runView.why.battle'));
   });
 });

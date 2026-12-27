@@ -8,6 +8,7 @@ describe('region copy (content is the only source)', () => {
     for (const [id, t] of Object.entries(regions)) {
       if (t.boss) expect(REGION_COPY[id]?.boss).toBe(t.boss);
     }
+    // literal: pins text.json's own boss lines to the boss names in units.json (fails scrambled by design)
     expect(REGION_COPY.reedwater?.boss).toContain('Dredger');
     expect(REGION_COPY['gale-cliffs']?.boss).toContain('Anchor');
     expect(REGION_COPY['rime-fens']?.boss).toContain('Choir');

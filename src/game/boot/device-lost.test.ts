@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../content/copy';
 import {
   deviceLossHandler,
   REBUILD_WINDOW_MS,
@@ -94,7 +95,7 @@ describe('deviceLossHandler', () => {
     expect(mem.marks).toEqual([9e6]);
     expect(reload).toHaveBeenCalledOnce();
     expect(root.dataset.scene).toBe('relighting');
-    expect(root.textContent).toContain('Relighting the lamps');
+    expect(root.textContent).toContain(t('boot.relighting.heading'));
     // A second call (the engine fires once, but be sure) does nothing more.
     h({});
     expect(reload).toHaveBeenCalledOnce();
@@ -127,10 +128,11 @@ describe('deviceLossHandler', () => {
     h({ message: 'again' });
     expect(reload).not.toHaveBeenCalled();
     expect(root.dataset.scene).toBe('lost');
-    expect(root.textContent).toContain('The lights went out');
-    expect(root.textContent).toContain('Your run is saved');
-    expect(root.textContent).toContain('Details: again');
+    expect(root.textContent).toContain(t('boot.lost.heading'));
+    expect(root.textContent).toContain(t('boot.lost.body'));
+    expect(root.textContent).toContain(t('boot.details', { detail: 'again' }));
     const btn = root.querySelector('button');
+    // literal: screens.ts hard-codes this label (not in the copy table).
     expect(btn?.textContent).toBe('Reload');
     btn?.click();
     expect(reload).toHaveBeenCalledOnce();

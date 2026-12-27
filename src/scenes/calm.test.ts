@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
 import { chooseBotAction, suggestAction } from '../game/controller/bot';
 import { easyStart } from '../rules/goals';
 import { createRules, isCalmTurn } from '../rules/index';
@@ -150,7 +151,7 @@ describe('the calm opening (R-10.1b)', () => {
       b.turnStart = null;
       expect(wrights(s)).toHaveLength(n);
       const line = flowHint(s, rules.legalActions(s), NO_SEL, 'touch', (x) => x);
-      expect(line).toBe('They rise next turn. Get ready.');
+      expect(line).toBe(t('model.calm.rise'));
       const r = rules.applyAction(s, { type: 'endTurn' });
       expect(r.state.battle!.turn).toBe(2);
       expect(drowned(r.state).length).toBeGreaterThan(0);
@@ -159,7 +160,7 @@ describe('the calm opening (R-10.1b)', () => {
 
   it("the turn's lines are short, and say Ready once every hero is set", () => {
     let s = start('sluice');
-    const tap = 'Tap';
+    const tap = t('model.tap');
     const lines = new Set<string>();
     for (const w of wrights(s)) {
       const sel: Selection = { unit: w.id, ability: null, armed: null };
@@ -172,7 +173,7 @@ describe('the calm opening (R-10.1b)', () => {
     }
     const done = flowHint(s, rules.legalActions(s), NO_SEL, 'touch', (x) => x) ?? '';
     lines.add(done);
-    expect(done).toBe(`All set. ${tap} Ready.`);
+    expect(done).toBe(t('model.calm.allSet', { tap }));
     for (const l of lines) expect(wordCount(l), l).toBeLessThanOrEqual(10);
   });
 

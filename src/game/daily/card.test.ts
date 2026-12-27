@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../../content';
+import { t } from '../../content/copy';
 import { gameUrl, SHARE_WORDS, type ShareData } from '../share';
 import { mountDailyCard, streakLine } from './card';
 import type { DailyResult } from './record';
@@ -109,7 +110,11 @@ describe('daily card words come from text.daily', () => {
       `${words.streak.many.replace('{n}', '4')} ${words.streak.won.replace('{n}', '2')}`,
     );
     expect(streakLine(words, null, 3)).toBe(
-      `Showing your ${words.labels.best.toLowerCase()} of 3 ${words.labels.attempts.toLowerCase()}.`,
+      t('share.showingBest', {
+        best: words.labels.best.toLowerCase(),
+        n: 3,
+        attempts: words.labels.attempts.toLowerCase(),
+      }),
     );
     expect(streakLine(words, null, 1)).toBe('');
   });

@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { afterEach, describe, expect, it } from 'vitest';
+import { t } from '../content/copy';
 import type { GameState } from '../rules/types';
 import {
   createIntros,
@@ -47,9 +48,9 @@ describe('intro cards (refine2 #5, #6)', () => {
       expect(c.line.length).toBeLessThanOrEqual(90);
       expect(c.line).not.toMatch(/telegraph|glass|almanac/i);
     }
-    expect(introCopy('dredger')?.kicker).toBe('Boss');
-    expect(introCopy('dredger')?.foot).toMatch(/No turn limit/);
-    expect(introCopy('beetle')?.kicker).toBe('New Drowned');
+    expect(introCopy('dredger')?.kicker).toBe(t('intro.kicker.boss'));
+    expect(introCopy('dredger')?.foot).toBe(t('intro.bossFoot'));
+    expect(introCopy('beetle')?.kicker).toBe(t('intro.kicker.newDrowned'));
     expect(introCopy('wren')).toBeNull();
   });
 
@@ -71,7 +72,7 @@ describe('intro cards (refine2 #5, #6)', () => {
     let board = 0;
     document.body.addEventListener('click', () => board++);
     const h = showIntroCard('shellback', { onDone: () => done++ })!;
-    expect(h.el.textContent).toContain('Shellback');
+    expect(h.el.textContent).toContain(t('intro.unit.shellback.name'));
     h.el.querySelector<HTMLElement>('.sw-intro__line')!.click();
     expect(done).toBe(1);
     expect(board).toBe(0);
@@ -155,19 +156,19 @@ describe('intro cards (refine2 #5, #6)', () => {
   it('gives each weather a one-line first card, after a boss and before the Drowned', () => {
     for (const w of ['rain', 'gust', 'frost', 'squall', 'fog', 'calm']) {
       const c = introCopy(`weather:${w}`)!;
-      expect(c.kicker).toBe('New weather');
+      expect(c.kicker).toBe(t('intro.kicker.newWeather'));
       expect(c.foot).toBeNull();
       expect(c.line.length).toBeLessThanOrEqual(90);
       // intro9 (critic8 P2): the board draws no stripes any more.
       expect(c.line).not.toMatch(/stripe/i);
     }
-    expect(introCopy('weather:gust')?.name).toBe('Wind');
+    expect(introCopy('weather:gust')?.name).toBe(t('intro.weather.gust.name'));
     const s = weathered('gust', 'wren', 'beetle', 'dredger');
     expect(introsDue(s, new Set())).toEqual(['dredger', 'weather:gust', 'beetle']);
     expect(introsDue(s, new Set(['weather:gust', 'beetle']))).toEqual(['dredger']);
     const h = showIntroCard('weather:frost')!;
     expect(h.el.dataset.weather).toBe('');
-    expect(h.el.textContent).toContain('Frost');
+    expect(h.el.textContent).toContain(t('intro.weather.frost.name'));
     h.close();
   });
 
@@ -187,10 +188,10 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(a.kinds()).toEqual(['dredger', 'weather:rain']);
     const secs = [...card()!.querySelectorAll<HTMLElement>('.sw-intro__sec')];
     expect(secs.map((e) => e.querySelector('.sw-intro__kicker')?.textContent)).toEqual([
-      'Boss',
-      'New weather',
+      t('intro.kicker.boss'),
+      t('intro.kicker.newWeather'),
     ]);
-    expect(card()!.textContent).toContain('No turn limit');
+    expect(card()!.textContent).toContain(t('intro.bossFoot'));
     card()!.click();
     expect(card()).toBeNull();
     a.check(at(1, 'rain', 'wren', 'dredger', 'beetle'));
@@ -226,7 +227,7 @@ describe('intro cards (refine2 #5, #6)', () => {
     expect(card()).toBeNull();
     a.check(at(3, 'gust', 'wren', 'dredger'));
     expect(card()?.dataset.kinds).toBe('weather:gust');
-    expect(card()!.textContent).toContain('Wind');
+    expect(card()!.textContent).toContain(t('intro.weather.gust.name'));
     card()!.click();
     // A second new weather in the same battle waits: one weather card a battle.
     a.check(at(4, 'frost', 'wren', 'dredger'));

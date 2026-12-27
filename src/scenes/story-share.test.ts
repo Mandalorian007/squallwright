@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { t } from '../content/copy';
 import { gameUrl } from '../game/share';
 import type { GameState } from '../rules/types';
 import { endShareText, shareNote } from './story';
@@ -14,16 +15,14 @@ describe('"The End" share (pwa20)', () => {
       },
     } as unknown as GameState;
     expect(endShareText(state)).toBe(
-      'Squallwright · The End\nI broke the storm and saved the coast. ★ 5 stars in 2 battles.',
+      t('story.share.text', { tally: t('story.share.tally', { n: 5, b: 2 }) }),
     );
-    expect(endShareText(null)).toBe(
-      'Squallwright · The End\nI broke the storm and saved the coast.',
-    );
+    expect(endShareText(null)).toBe(t('story.share.text', { tally: '' }));
   });
 
   it('says what happened, and shows the text when nothing could copy', () => {
-    expect(shareNote('shared', 'x')).toBe('Shared!');
-    expect(shareNote('copied', 'x')).toBe('Copied!');
+    expect(shareNote('shared', 'x')).toBe(t('share.words.shared'));
+    expect(shareNote('copied', 'x')).toBe(t('share.words.copied'));
     expect(shareNote('cancelled', 'x')).toBeNull();
     expect(shareNote('manual', 'x')).toBe(`x\n${gameUrl()}`);
   });

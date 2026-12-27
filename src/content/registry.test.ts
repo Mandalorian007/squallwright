@@ -1,4 +1,5 @@
 // The identity registry agrees with the content pack and with the tables it feeds.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BANK } from '../audio/bank';
 import { THEME_IDS } from '../audio/score';
@@ -92,10 +93,14 @@ describe('regions', () => {
 describe('weather', () => {
   it('covers every kind, with a real icon and sound, and the content name where it has one', () => {
     expect(Object.keys(WEATHER).sort()).toEqual([...WEATHER_KINDS].sort());
+    // registry.ts hard-codes its labels, so they match the shipped file, read as is.
+    const shipped = JSON.parse(
+      readFileSync(new URL('./data/text.json', import.meta.url), 'utf8'),
+    ) as { weather: Partial<Record<string, { name?: string }>> };
     for (const k of WEATHER_KINDS) {
       expect(ICON_NAMES, k).toContain(WEATHER[k].icon);
       expect(BANK[WEATHER[k].stinger], k).toBeTruthy();
-      const named = content.text.weather[k]?.name;
+      const named = shipped.weather[k]?.name;
       if (named) expect(WEATHER[k].label, k).toBe(named);
     }
   });

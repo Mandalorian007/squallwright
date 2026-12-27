@@ -4,6 +4,8 @@
 import { createSaveStore, MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../../content';
+import { type CopyKey, t as copy } from '../../content/copy';
+import { escapeRe } from '../../content/testing';
 import { autoDeployActions } from '../../rules/battle';
 import { intentTiles as rulesIntentTiles } from '../../rules/drowned';
 import { createRules } from '../../rules/index';
@@ -186,8 +188,10 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
       expect(l.length).toBeLessThanOrEqual(75);
       expect(l).not.toMatch(/glass|almanac|telegraph|deploy|begin/i);
     }
-    expect(lines.filter((l) => /\bHint\b/.test(l))).toHaveLength(1);
-    expect(lines.filter((l) => /\bUndo\b/.test(l))).toHaveLength(1);
+    // The buttons by their own labels.
+    const word = (key: CopyKey) => new RegExp(`\\b${escapeRe(copy(key))}\\b`);
+    expect(lines.filter((l) => word('words.hint.label').test(l))).toHaveLength(1);
+    expect(lines.filter((l) => word('words.undo.label').test(l))).toHaveLength(1);
   });
 
   it('points at the right things', () => {
@@ -321,14 +325,14 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     expect(begin(h2)).toMatchObject({ id: 'throwPick', highlight: { unit: 'osric' } });
     expect(t2.lesson).toBe(2);
     expect(h2.select('osric')).toMatchObject({ id: 'throwAim', highlight: { unit: 'osric' } });
-    expect(t2.active?.text).toMatch(/Gust/);
+    expect(t2.active?.text).toBe(copy('tutorial.throwAim'));
     // Battle 3: Hesper.
     const seen3 = [...done, 'throwPick', 'throwAim'];
     const t3 = createTutorial(undefined, { progress: { version: 1, seen: seen3, finished: true } });
     const h3 = harness(t3, 'reedbeds', 'b3');
     expect(begin(h3)).toMatchObject({ id: 'lancePick', highlight: { unit: 'hesper' } });
     expect(h3.select('hesper')?.id).toBe('lanceAim');
-    expect(t3.active?.text).toMatch(/Rime/);
+    expect(t3.active?.text).toBe(copy('tutorial.lanceAim'));
     // Battle 4: unguided.
     const seen4 = [...seen3, 'lancePick', 'lanceAim'];
     const t4 = createTutorial(undefined, { progress: { version: 1, seen: seen4, finished: true } });
@@ -381,7 +385,7 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
     expect(h2.state.battle?.units.filter((u) => u.side === 'drowned')).toHaveLength(1);
     // First the board's ice and rocks, one of each pointed at (casual #9).
     expect(cue?.id).toBe('boardNote');
-    expect(cue?.text).toMatch(/ice.*rock/);
+    expect(cue?.text).toBe(copy('cues.boardNote'));
     expect(cue?.highlight?.tiles).toHaveLength(2);
     // A tap: the practice throw, Osric and the beetle outlined.
     cue = h2.tap();
@@ -389,12 +393,12 @@ describe('tutorial on Millrace (D-032: five cues; onboard13: red badges first)',
       id: 'throwPractice',
       highlight: { unit: 'osric', tiles: [{ x: 4, y: 4 }] },
     });
-    expect(cue?.text).toMatch(/Osric, then throw the beetle/);
+    expect(cue?.text).toBe(copy('cues.throwPractice'));
     // tidy18: picked, the line moves on to the aim step (no `helpsHere` here: in reach) ...
     expect(h2.select('osric')).toMatchObject({
       id: 'throwPractice',
       step: 'aim',
-      text: "Osric's Gust: tap the beetle, then Confirm.",
+      text: copy('cues.throwAimPractice'),
       highlight: { unit: 'osric', tiles: [{ x: 4, y: 4 }] },
     });
     // ... and back to the practice line when the pick is dropped.

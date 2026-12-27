@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadContent } from '../content';
+import { t, tx } from '../content/copy';
+import { copyPattern, copyStart } from '../content/testing';
 import { chooseBotAction, createController } from '../game/controller';
 import { createRules } from '../rules';
 import { createRng } from '../rules/rng';
@@ -38,6 +40,8 @@ const sit1State = (): GameState => ({
   battle: rules.newBattle(setupOf(sit1, best)),
 });
 const key = (a: Action) => JSON.stringify(a);
+const why = (k: string, vars?: Record<string, string | number>) => tx(`model.why.${k}`, vars);
+const TAP = t('model.tap');
 
 describe('battle-model: taps', () => {
   const s = sit1State();
@@ -152,14 +156,14 @@ describe('battle-model: taps', () => {
     const wren = s.battle!.units.find((u) => u.id === 'wren')!;
     const r = { min: 1, max: 4 };
     const at = (dx: number, dy: number) => [{ x: wren.x + dx, y: wren.y + dy }];
-    expect(reachWhy(s, 'wren', 'bolt', at(1, 1), r)).toBe('not in a line');
-    expect(reachWhy(s, 'wren', 'bolt', at(6, 0), r)).toBe('out of range (4)');
-    expect(reachWhy(s, 'wren', 'draft', at(1, 0), { min: 2, max: 3 })).toBe('too close (2 to 3)');
-    expect(reachWhy(s, 'wren', 'bolt', at(2, 0), r)).toBe('blocked');
-    expect(reachWhy(s, 'wren', 'rime', at(1, 0), { min: 1, max: 1 })).toBe(
-      'nothing to freeze there',
+    expect(reachWhy(s, 'wren', 'bolt', at(1, 1), r)).toBe(why('notInLine'));
+    expect(reachWhy(s, 'wren', 'bolt', at(6, 0), r)).toBe(why('outOfRange', { max: 4 }));
+    expect(reachWhy(s, 'wren', 'draft', at(1, 0), { min: 2, max: 3 })).toBe(
+      why('tooClose', { range: t('model.range', { min: 2, max: 3 }) }),
     );
-    expect(reachWhy(s, 'wren', 'gust', at(1, 0), { min: 1, max: 1 })).toBe('nothing to hurl there');
+    expect(reachWhy(s, 'wren', 'bolt', at(2, 0), r)).toBe('blocked'); // literal: reachWhy's internal fallback, not player copy
+    expect(reachWhy(s, 'wren', 'rime', at(1, 0), { min: 1, max: 1 })).toBe(why('nothingToFreeze'));
+    expect(reachWhy(s, 'wren', 'gust', at(1, 0), { min: 1, max: 1 })).toBe(why('nothingToHurl'));
   });
 
   it('reachWhy names what blocks a first-in-line ability (polish11, critic10)', () => {
@@ -180,25 +184,29 @@ describe('battle-model: taps', () => {
     const r = { min: 1, max: 4 };
     const at = [{ x, y: y0 - 2 }];
     // Water doesn't stop Rime ...
-    expect(reachWhy(g, 'wren', 'rime', at, r)).not.toMatch(/in the way/);
+    expect(reachWhy(g, 'wren', 'rime', at, r)).not.toMatch(copyPattern('model.why.inTheWayGust'));
+    expect(reachWhy(g, 'wren', 'rime', at, r)).not.toMatch(copyPattern('model.why.inTheWayPull'));
     b.tiles[(y0 - 1) * b.width + x]!.kind = 'ground';
     const osric = b.units.find((u) => u.id === 'osric')!;
     osric.x = x;
     osric.y = y0 - 1;
     // ... but a hero does (kit17, rime17: Rime, the hurl and the pull take the first unit).
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('Osric is first in line');
+    const osricName = unitShort('osric');
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(why('firstInLine', { who: osricName }));
     expect(reachWhy(g, 'wren', 'draft', at, { min: 2, max: 4 })).toBe(
-      'Osric in the way takes the pull first',
+      why('inTheWayPull', { who: osricName }),
     );
     expect(reachWhy(g, 'wren', 'gust', at, { min: 1, max: 3 })).toBe(
-      'Osric in the way takes the gust first',
+      why('inTheWayGust', { who: osricName }),
     );
     // A nearer Drowned is frozen first.
     const other = b.units.find((u) => u.side === 'drowned' && u.size === 1 && u !== foe)!;
     osric.x = -9;
     other.x = x;
     other.y = y0 - 1;
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toMatch(/is first in line$/);
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toMatch(
+      copyPattern('model.why.firstInLine', {}, { anchor: true }),
+    );
   });
 
   it('reachWhy says why Rime refuses the unit first in line (truth18: boss, frozen, under water)', () => {
@@ -215,17 +223,18 @@ describe('battle-model: taps', () => {
     foe.y = y0 - 2;
     const r = { min: 1, max: 4 };
     const at = [{ x, y: y0 - 2 }];
-    const name = `the ${unitShort(foe.def)}`;
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe('nothing to freeze there');
+    const short = unitShort(foe.def);
+    const name = short.startsWith('the ') ? short : t('model.the', { name: short });
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(why('nothingToFreeze'));
     foe.frozen = true;
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(`${name} is already frozen`);
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(why('frozen', { who: name }));
     foe.frozen = false;
     foe.submerged = true;
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(`${name} is under water`);
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(why('underWater', { who: name }));
     delete foe.submerged;
     b.kind = 'boss';
     b.enemyPool = [];
-    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe("ice can't hold a boss");
+    expect(reachWhy(g, 'wren', 'rime', at, r)).toBe(why('boss'));
   });
 
   it('every action a tap yields is in legal()', () => {
@@ -343,17 +352,27 @@ describe('battle-model: the command flow (input2)', () => {
     const wren: Selection = { unit: 'wren', ability: null, armed: null };
     // flow15: the portrait flow is tap hero, tap target, Confirm: no line names an ability
     // button ("Bolt to act here" pointed at nothing on a phone).
-    expect(flowHint(s, legal, wren, 'touch', name)).toBe('Tap a lit tile to move Wren.');
+    expect(flowHint(s, legal, wren, 'touch', name)).toBe(
+      t('model.moveTo', { tap: TAP, who: name('wren') }),
+    );
     const osric: Selection = { unit: 'osric', ability: null, armed: null };
-    expect(flowHint(s, legal, osric, 'mouse', name)).toBe('Click a lit tile to move Osric.');
+    expect(flowHint(s, legal, osric, 'mouse', name)).toBe(
+      t('model.moveTo', { tap: t('model.click'), who: name('osric') }),
+    );
     expect(flowHint(s, legal, { ...wren, ability: 'bolt' }, 'touch', name)).toBe(
-      "Wren's Bolt: in a straight line. Tap a lit tile.",
+      t('model.aim', {
+        who: name('wren'),
+        name: content.abilities.bolt!.name,
+        reach: t('model.reach.line'),
+        tap: TAP,
+        target: t('model.aimTile'),
+      }),
     );
     const armed = legal.find((a) => a.type === 'move' && a.unit === 'wren')!;
     expect(flowHint(s, legal, { ...wren, armed }, 'touch', name)).toBe(
-      'Tap the glowing tile to move there.',
+      t('model.glowing', { tap: TAP }),
     );
-    expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBe('Tap a hero to pick them.');
+    expect(flowHint(s, legal, NO_SELECTION, 'touch', name)).toBe(t('model.pickHero', { tap: TAP }));
   });
 
   it('an empty shore with only a Fog-hidden mark says so, not who can still act', () => {
@@ -362,34 +381,33 @@ describe('battle-model: the command flow (input2)', () => {
     b.units = b.units.filter((u) => u.side === 'wright');
     b.spawns = [{ x: 7, y: 7, def: b.spawns[0]?.def ?? 'beetle', hidden: true }];
     const L = rules.legalActions(fog);
-    expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe(
-      'A hidden Drowned is coming. Tap End turn.',
-    );
+    expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe(t('model.hidden'));
     // A shown mark is somewhere to stand: the usual line comes back.
     b.spawns[0]!.hidden = false;
-    expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe('Tap a hero to pick them.');
+    expect(flowHint(fog, L, NO_SELECTION, 'touch', name)).toBe(t('model.pickHero', { tap: TAP }));
   });
 
   it('with nothing left to do, the command line points at End turn', () => {
     expect(canStillAct(legal).sort()).toEqual(['hesper', 'osric', 'wren']);
     const none = legal.filter((a) => a.type !== 'move' && a.type !== 'ability');
     expect(canStillAct(none)).toEqual([]);
-    expect(flowHint(s, none, NO_SELECTION, 'touch', name)).toBe('No hero can act. Tap End turn.');
+    expect(flowHint(s, none, NO_SELECTION, 'touch', name)).toBe(t('model.noneCanAct'));
   });
 
   it('once a wright is spent, the command line names who is left', () => {
     const left = legal.filter((a) => !('unit' in a) || a.unit !== 'wren');
+    const both = t('model.or', { list: name('osric'), last: name('hesper') });
     expect(flowHint(s, left, NO_SELECTION, 'touch', name)).toBe(
-      'Tap Osric or Hesper: both can still act.',
+      t('model.bothCan', { tap: TAP, names: both }),
     );
     const wren: Selection = { unit: 'wren', ability: null, armed: null };
-    expect(flowHint(s, left, wren, 'touch', name)).toBe('Tap Osric or Hesper next.');
+    expect(flowHint(s, left, wren, 'touch', name)).toBe(t('model.next', { tap: TAP, names: both }));
     expect(nextWright(left, wren)).toBe('osric');
     expect(nextWright(left, NO_SELECTION)).toBe('osric');
     expect(nextWright(left, { unit: 'osric', ability: null, armed: null })).toBeNull();
     const last = left.filter((a) => !('unit' in a) || a.unit !== 'osric');
     expect(flowHint(s, last, NO_SELECTION, 'mouse', name, (u) => `the ${u}`)).toBe(
-      'Click the hesper: still free to act.',
+      t('model.stillFree', { tap: t('model.click'), names: 'the hesper' }),
     );
   });
 
@@ -470,7 +488,7 @@ describe('battle-model: the command flow (input2)', () => {
     expect(helpLine({ ...base, cue: end, live: false }).text).toBe(end.text);
     // A miss and a waiting rewind come first.
     expect(helpLine({ ...base, cue: note, fresh: true, note: 'No.' }).text).toBe('No.');
-    expect(helpLine({ ...base, rewind: true }).text).toMatch(/^Tap Restart turn again/);
+    expect(helpLine({ ...base, rewind: true }).text).toMatch(copyStart('model.rewind'));
     expect(helpLine({ ...base, cue: note, hint: null, deploy: 'Swap.' }).text).toBe('Swap.');
   });
 
@@ -759,12 +777,17 @@ describe('flow', () => {
     const fresh = newRunState(rules, 'x');
     expect(fresh.run!.stage).toBe('chooseRegion');
     expect(sceneFor(fresh)).toBe('run');
-    expect(runLabel(content, fresh)).toBe('0 of 4 regions held');
+    expect(runLabel(content, fresh)).toBe(t('flow.regionsHeld', { done: 0, total: 4 }));
     const s = firstRunBattle(rules, 'x');
     expect(s.run!.region).toBe('reedwater');
     expect(sceneFor(s)).toBe('battle');
     expect(content.regions.reedwater!.mapPool).toContain(s.battle!.mapId);
-    expect(runLabel(content, s)).toBe('The Reedwater, battle 1 of 4');
+    expect(runLabel(content, s)).toBe(
+      t('flow.label.battle', {
+        region: content.regions.reedwater!.name,
+        battle: t('runView.battleLabel', { n: 1, of: 4 }),
+      }),
+    );
   });
 
   it("the tutorial teaches the run's first battle, whatever map it drew", () => {
@@ -786,6 +809,6 @@ describe('flow', () => {
     const lost = structuredClone(s);
     lost.run!.stage = 'lost';
     expect(runOver(lost)).toBe(true);
-    expect(runLabel(content, lost)).toBe('the end of the run');
+    expect(runLabel(content, lost)).toBe(t('flow.label.end'));
   });
 });
