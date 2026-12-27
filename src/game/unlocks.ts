@@ -126,6 +126,15 @@ export function unseenUnlocks(table: UnlockTable, stars: number, rec: UnlocksRec
   return earnedUnlocks(table, stars).filter((u) => !rec.seen.includes(u.id));
 }
 
+/**
+ * What one reveal says (polish: never a stack): the first new unlock, and how many more came with
+ * it (said as "and N more, see Records"). Null when nothing is new.
+ */
+export function revealOf(fresh: readonly UnlockDef[]): { lead: UnlockDef; more: number } | null {
+  const lead = fresh[0];
+  return lead ? { lead, more: fresh.length - 1 } : null;
+}
+
 /** Mark unlocks revealed (flushed at once). Never throws. */
 export function markSeen(save: UnlocksSave | null, ids: readonly string[]): void {
   if (!save || ids.length === 0) return;

@@ -84,6 +84,7 @@ import {
   extrasFor,
   loadUnlocks,
   markSeen,
+  revealOf,
   type UnlocksSave,
   unlockRows,
   unseenUnlocks,
@@ -262,27 +263,46 @@ async function main(root: HTMLElement): Promise<void> {
     const save = unlocksSave();
     if (!save) return;
     const fresh = unseenUnlocks(unlocks(), totalStars(), loadUnlocks(save));
-    if (fresh.length === 0) return;
+    const said = revealOf(fresh);
+    if (!said) return;
     markSeen(
       save,
       fresh.map((u) => u.id),
     );
-    const lines = fresh.map((u) =>
-      u.upgrade
-        ? t('unlocks.newUpgrade', { name: upgradeName(u.upgrade), hero: heroOf(u.upgrade) })
-        : t('unlocks.newScheme', { name: schemeName(u.scheme ?? '') }),
-    );
+    const { lead, more } = said;
+    const name = lead.upgrade ? upgradeName(lead.upgrade) : schemeName(lead.scheme ?? '');
+    // One toast, always: several new unlocks at once (an old save's stars) become one summary.
+    const line =
+      more > 0
+        ? t('unlocks.newMany', { name, more })
+        : lead.upgrade
+          ? t('unlocks.newUpgrade', { name, hero: heroOf(lead.upgrade) })
+          : t('unlocks.newScheme', { name });
     window.setTimeout(() => {
-      for (const line of lines) {
-        try {
-          const span = document.createElement('span');
-          span.className = 'sw-disc-toast';
-          span.dataset.testid = 'unlock-toast';
-          span.textContent = line;
-          ctx.ui.toasts.show(span, { tone: 'success', duration: 5200 });
-        } catch {
-          // A toast that can't show is never the player's problem.
+      try {
+        // Under a calm screen's header (the run strip), as the hub's toast queue places them.
+        const stack = (ctx.ui.toasts as { element?: HTMLElement }).element;
+        const below = document.querySelector<HTMLElement>('[data-testid="run-strip"]');
+        const layer = stack
+          ? ((stack.offsetParent as HTMLElement | null) ?? stack.parentElement)
+          : null;
+        if (stack && below?.isConnected && layer) {
+          const lr = layer.getBoundingClientRect();
+          const scale = layer.offsetHeight > 0 ? lr.height / layer.offsetHeight : 1;
+          const top = (below.getBoundingClientRect().bottom - lr.top) / (scale || 1) + 6;
+          stack.style.top = `${Math.max(0, Math.round(top))}px`;
+          window.setTimeout(() => {
+            if (stack.style.top === `${Math.max(0, Math.round(top))}px` && !stack.dataset.swCalm)
+              stack.style.removeProperty('top');
+          }, 6000);
         }
+        const span = document.createElement('span');
+        span.className = 'sw-disc-toast';
+        span.dataset.testid = 'unlock-toast';
+        span.textContent = line;
+        ctx.ui.toasts.show(span, { tone: 'success', duration: 5200 });
+      } catch {
+        // A toast that can't show is never the player's problem.
       }
     }, delay);
   };

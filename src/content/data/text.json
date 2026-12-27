@@ -1621,6 +1621,7 @@
     "schemeLine": "Hero colours, picked below",
     "newUpgrade": "New: {name}, an upgrade for {hero}",
     "newScheme": "New: {name} hero colours",
+    "newMany": "New: {name} and {more} more. See Records",
     "colours": "Hero colours",
     "usual": "Usual",
     "schemes": {

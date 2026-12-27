@@ -15,6 +15,7 @@ import {
   loadUnlocks,
   markSeen,
   readUnlocks,
+  revealOf,
   UNLOCKS_SLOT,
   UNLOCKS_VERSION,
   unlockRows,
@@ -41,6 +42,15 @@ describe('star thresholds (unlocks21)', () => {
       table.unlocks.filter((u) => u.stars <= dusk.stars).map((u) => u.id),
     );
     expect(earnedSchemes(table, dusk.stars)).toEqual(['dusk']);
+  });
+});
+
+describe('the reveal (unlocks21 polish)', () => {
+  it('one at a time: the first new unlock, and a count for the rest', () => {
+    expect(revealOf([])).toBeNull();
+    expect(revealOf([first])).toEqual({ lead: first, more: 0 });
+    const all = unseenUnlocks(table, 999, emptyUnlocks());
+    expect(revealOf(all)).toEqual({ lead: first, more: all.length - 1 });
   });
 });
 
