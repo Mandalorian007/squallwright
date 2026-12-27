@@ -187,9 +187,9 @@ for (const vp of VIEWPORTS) {
       // Reload: the title offers the run, and Continue opens the reward, not a battle.
       await boot(page, DEV_URL);
       const cont = page.getByTestId('continue');
-      await expect(cont).toContainText(
-        copyPattern('flow.label.battle', { battle: copy('runView.battleLabel', { n: 1, of: 4 }) }),
-      );
+      // polish22: it names the battle just won, never "battle 1 of 4" as if still to play.
+      await expect(cont).toContainText(copyPattern('flow.label.reward', { n: 1 }));
+      await shot(page, `runwire/title-${vp.name}-reward-continue`);
       await cont.click();
       await expect(screen(page, 'run')).toBeAttached();
       await expect(tid(page, 'run-reward')).toBeVisible();

@@ -14,6 +14,7 @@ import { hasCopy, t, tx } from '../content/copy';
 import { FIRST_HERO, WRIGHT_IDS as HERO_IDS, isHero } from '../content/registry';
 import { WRIGHT_PALETTE } from '../game/palette';
 import type { RetryOffer } from '../game/retry';
+import { SQUALL_DAMAGE } from '../rules/almanac';
 import { attackUnit } from '../rules/drowned';
 import { opposite } from '../rules/geom';
 import { BattleOver, cloneBattle } from '../rules/state';
@@ -387,7 +388,7 @@ export function weatherEffect(
     case 'squall':
       return card.marks.length === 0
         ? t('words.effect.squallNone')
-        : t('words.effect.squall', { n: card.marks.length });
+        : t('words.effect.squall', { n: card.marks.length, damage: SQUALL_DAMAGE });
     // Fog and Calm are cut from play (D-032); a few quiet words while the rules still name them.
     case 'fog':
       return t('words.effect.fog');
@@ -415,7 +416,9 @@ export function weatherShort(
     case 'frost':
       return t('words.short.frost');
     case 'squall':
-      return card.marks.length === 0 ? t('words.short.squallNone') : t('words.short.squall');
+      return card.marks.length === 0
+        ? t('words.short.squallNone')
+        : t('words.short.squall', { damage: SQUALL_DAMAGE });
     case 'fog':
       return t('words.short.fog');
     case 'calm':

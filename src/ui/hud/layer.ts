@@ -9,7 +9,7 @@ import type { WrightId } from '../../rules/types';
 import { idleLine } from '../idle';
 import { boardRoom } from '../layout';
 import { readPreview } from '../readout';
-import { diveWords, isBossDef, riseWords, stepBanner, turnLabel } from '../words';
+import { diveWords, isBossDef, riseWords, stepBanner } from '../words';
 import { turnNumber } from './copy';
 import type { HudCore } from './core';
 import { text } from './dom';
@@ -43,10 +43,7 @@ export function mountLayer(hud: HudCore): HudLayer {
           case 'step': {
             const own = hud.stripStep(e);
             if (own === null) hud.showBanner(e, b);
-            text(
-              hud.turnCount,
-              b ? turnNumber(turnLabel({ turn: e.turn, turnLimit: b.turnLimit })) : String(e.turn),
-            );
+            text(hud.turnCount, turnNumber(e.turn, b?.turnLimit ?? 0));
             if (own !== null) secs = Math.max(secs, own);
             else if (stepBanner(e.step)) secs = Math.max(secs, STEP_S);
             break;

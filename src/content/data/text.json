@@ -385,7 +385,7 @@
     },
     "draft": {
       "verb": "Pull",
-      "line": "Pulls the first unit {range} away 2 tiles toward him. A Drowned takes {damage}."
+      "line": "Pulls the first unit {range} away {size} tiles toward him. A Drowned takes {damage}."
     },
     "where": {
       "targets": {
@@ -464,7 +464,7 @@
       "gustNow": "{base} This turn: {now}",
       "frost": "Water on the snowflake tiles freezes, and so does anyone standing in it.",
       "squallNone": "No lightning this turn.",
-      "squall": "Lightning hits {n, plural, one {# marked tile} other {# marked tiles}} for 2 and runs through water.",
+      "squall": "Lightning hits {n, plural, one {# marked tile} other {# marked tiles}} for {damage} and runs through water.",
       "fog": "Fog rolls in.",
       "calm": "A quiet turn. The next weather hits twice as wide."
     },
@@ -475,7 +475,7 @@
       "gustIce": "Wind slides units{dir}, further on ice.",
       "frost": "Water freezes, and anyone in it.",
       "squallNone": "No lightning.",
-      "squall": "Lightning on the marks for 2.",
+      "squall": "Lightning on the marks for {damage}.",
       "fog": "Fog rolls in.",
       "calm": "A quiet turn."
     },
@@ -779,13 +779,14 @@
     "label": {
       "end": "the end of the run",
       "upgrade": "{region}, picking an upgrade",
+      "reward": "{region}, battle {n} won",
       "battle": "{region}, {battle}"
     },
     "regionsHeld": "{done} of {total} regions held",
     "upgradeShort": {
       "arc": "Bolt's chain can skip one dry tile.",
-      "grounded": "Bolt reaches 6 tiles, not {bolt.maxRange}.",
-      "headwind": "Gust's slam hits 4, not {gust.damage}.",
+      "grounded": "Bolt reaches {n} tiles, not {bolt.maxRange}.",
+      "headwind": "Gust's slam hits {n}, not {gust.damage}.",
       "crosswind": "Gust also shoves units beside Osric.",
       "splinter": "Every shatter splashes 1 nearby.",
       "glacier": "Rime also freezes the next unit behind."
@@ -968,7 +969,8 @@
       "continue": "Tap to continue",
       "play": "Tap to play"
     },
-    "skip": "Skip"
+    "skip": "Skip",
+    "done": "Continue"
   },
   "menus": {
     "howto": {
@@ -1462,7 +1464,7 @@
     "firstInLine": {
       "gust": "Hurls the first unit until it slams",
       "rime": "Freezes the first unit in line",
-      "draft": "Pulls the first unit 2 tiles"
+      "draft": "Pulls the first unit {draft.size} tiles"
     },
     "why": {
       "empty": "Nothing in line — use it after a move",
@@ -1540,6 +1542,7 @@
     },
     "turn": {
       "word": "Turn",
+      "count": "{turn} of {limit}",
       "final": "Final",
       "noLimit": "No turn limit: take your time, the battle lasts until the boss falls.",
       "title": "{aim}: hold out until turn {limit} ends. Stars for a win, {goals}.",
@@ -1589,11 +1592,11 @@
       "jammed": "Jammed: skips its next attack.",
       "underWater": "Under water: can’t be hurt. Sink the Drowned it called.",
       "dive": "At half health: dives and calls {n} Drowned.",
-      "foeFrozen": "Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more.",
+      "foeFrozen": "Frozen: skips its attack. Any hit, a bump too, shatters it for {damage} more.",
       "beatIt": "Beat it: {note}",
       "ground": "Ground",
       "weatherHits": "{name} hits this tile after your move.",
-      "rises": "A {who} rises here. Stand on it to block (you take 1)."
+      "rises": "A {who} rises here. Stand on it to block (you take {damage})."
     }
   },
   "battle": {

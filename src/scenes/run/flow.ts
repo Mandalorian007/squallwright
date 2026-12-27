@@ -22,6 +22,7 @@ import type { SwCtx } from '../../game/engine';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import { celebrate } from '../../render/floaters';
 import { battleGoals, battleStars, starsFor } from '../../rules';
+import { GROUNDED_REACH, HEADWIND_IMPACT } from '../../rules/abilities';
 import type {
   Action,
   GameEvent,
@@ -64,9 +65,16 @@ const WRIGHT_ICON: Record<string, IconName> = { wren: 'bolt', osric: 'gust', hes
  * Each upgrade's effect in about six words, for its card (text.json `flow.upgradeShort`); the
  * full text is the card's title. An upgrade with no short line shows its full text.
  */
-const upgradeShort = (id: string): string | undefined => {
+const upgradeShort = (id: string, c: ContentPack): string | undefined => {
   const key = `flow.upgradeShort.${id}`;
-  const s = tx(key);
+  // The upgraded number comes from the rules, so a balance change rewrites the card (polish22).
+  const n =
+    id === 'grounded'
+      ? (c.abilities.bolt?.maxRange ?? 0) + GROUNDED_REACH
+      : id === 'headwind'
+        ? (c.abilities.gust?.damage ?? 0) + HEADWIND_IMPACT
+        : 0;
+  const s = tx(key, { n });
   return s === key ? undefined : s;
 };
 
@@ -623,7 +631,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'upgrade',
         wrightName(u.wright),
         u.name,
-        upgradeShort(u.id) ?? u.text,
+        upgradeShort(u.id, content) ?? u.text,
         WRIGHT_ICON[u.wright] ?? 'star',
         u.text,
       );

@@ -7,6 +7,8 @@ import { h } from '@thunderclap-engine/engine/ui';
 import type { UiTagId } from '../../content';
 import { t } from '../../content/copy';
 import type { Pick } from '../../game/view';
+import { SHATTER_BONUS } from '../../rules/damage';
+import { SPAWN_BLOCK_DAMAGE } from '../../rules/drowned';
 import type {
   AbilityId,
   AlmanacCard,
@@ -192,7 +194,7 @@ export function mountInspect(hud: HudCore): void {
           });
         if (u.frozen)
           rest.push({
-            text: t('hud.insp.foeFrozen'),
+            text: t('hud.insp.foeFrozen', { damage: SHATTER_BONUS }),
           });
         for (const tag of tags) rest.push({ text: tagWords(tag).tip, tag: true, tip: true });
         const armor = armorWords(u.def);
@@ -229,7 +231,10 @@ export function mountInspect(hud: HudCore): void {
       const s = b.spawns.find((m) => m.x === target.x && m.y === target.y && !m.hidden);
       if (s)
         lines.push({
-          text: t('hud.insp.rises', { who: unitName(s.def).toLowerCase() }),
+          text: t('hud.insp.rises', {
+            who: unitName(s.def).toLowerCase(),
+            damage: SPAWN_BLOCK_DAMAGE,
+          }),
           intent: true,
         });
     }

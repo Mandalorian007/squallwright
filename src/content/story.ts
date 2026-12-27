@@ -116,6 +116,19 @@ export const SCENE_IDS = [
  */
 export const STORY_FOLLOWS: Readonly<Record<string, string>> = { ending: 'next-storm' };
 
+/**
+ * polish22: a scene that plays after a battle (a boss's, a loss beat, the ending and its closing
+ * beat) leads to a screen, not a fight, so its last tap reads "Tap to continue", never "Tap to play".
+ */
+export function playsAfterBattle(id: string): boolean {
+  return (
+    id.startsWith('boss:') ||
+    id.startsWith('lost:') ||
+    id === 'ending' ||
+    id === STORY_FOLLOWS.ending
+  );
+}
+
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
 /** Every problem with a story, as readable strings; empty when it is sound. */

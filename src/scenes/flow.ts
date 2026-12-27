@@ -71,7 +71,7 @@ export function runOver(state: GameState | null): boolean {
 }
 
 /**
- * "The Reedwater, battle 2 of 3" for the title's Continue; "1 of 4 regions held" between regions.
+ * "The Reedwater, battle 2 of 3" for the title's Continue ("battle 1 won" on the reward screen); "1 of 4 regions held" between regions.
  * Null when the state holds no run (an old single-battle save: Continue has no place to name).
  */
 export function runLabel(content: ContentPack, state: GameState | null): string | null {
@@ -83,6 +83,13 @@ export function runLabel(content: ContentPack, state: GameState | null): string 
     return t('flow.regionsHeld', { done: p.regionsDone, total: p.regionsTotal });
   }
   if (run.stage === 'upgrade') return t('flow.label.upgrade', { region: p.regionName });
+  // Waiting on the battle-won screen: name the battle just won, not the one after it.
+  if (run.stage === 'reward') {
+    return t('flow.label.reward', {
+      region: p.regionName,
+      n: p.pips.filter((x) => x.state === 'done').length,
+    });
+  }
   return t('flow.label.battle', { region: p.regionName, battle: p.battleLabel ?? '' });
 }
 

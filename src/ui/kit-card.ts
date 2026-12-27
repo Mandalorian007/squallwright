@@ -11,7 +11,9 @@
  * no card over the board, and a tap on the strip dismisses it (and aims the ability).
  */
 
+import { loadContent } from '../content';
 import { t, tx as tKey } from '../content/copy';
+import { BOLT_SHOCK } from '../rules/lightning';
 import type { AbilityId, BattleState } from '../rules/types';
 import { WRIGHT_COLOR, WRIGHT_NAME } from './words';
 
@@ -29,7 +31,7 @@ const span = (l: Live) => (l.min === l.max ? `${l.max}` : `${l.min}\u2013${l.max
  * Friendly fire, in the words: Bolt's shock on another hero (BOLT_SHOCK, R-7) and the nudge a
  * thrown hero takes. Rule constants in TS, not data, so the kit passes them in as values.
  */
-const SHOCK = 1;
+const SHOCK = BOLT_SHOCK;
 const NUDGE = 1;
 
 /**
@@ -38,7 +40,14 @@ const NUDGE = 1;
  */
 export function kitWords(a: AbilityId, l: Live, b: Pick<BattleState, 'upgrades'> | null): KitWords {
   const ups = b?.upgrades ?? [];
-  const vars = { range: span(l), max: l.max, damage: l.hit, shock: SHOCK, nudge: NUDGE };
+  const vars = {
+    range: span(l),
+    max: l.max,
+    damage: l.hit,
+    size: loadContent().abilities[a]?.size ?? 0,
+    shock: SHOCK,
+    nudge: NUDGE,
+  };
   // truth18 (panel 17: "1–3 away" read as how far it flies; "3 damage to both" while the
   // preview said "Osric takes 1"): Gust's reach is where it finds its unit, the flight has no
   // limit (R-6.7), and a slam deals `impact` to a Drowned, 1 to a hero.

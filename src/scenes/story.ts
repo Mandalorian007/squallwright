@@ -11,7 +11,13 @@ import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createAudio, type SwAudio } from '../audio';
 import { sting } from '../audio/stings';
 import { t } from '../content/copy';
-import { kickerFor, loadStory, scenesAfterBattle, scenesBeforeBattle } from '../content/story';
+import {
+  kickerFor,
+  loadStory,
+  playsAfterBattle,
+  scenesAfterBattle,
+  scenesBeforeBattle,
+} from '../content/story';
 import type { SwCtx } from '../game/engine';
 import { linearRgb, PALETTE } from '../game/palette';
 import {
@@ -136,6 +142,7 @@ export function createStoryScene(
             }
           : null,
         onLine: () => sting('ui.page'),
+        leadsToPlay: !playsAfterBattle(opts.id),
         onDone: end,
       });
     },

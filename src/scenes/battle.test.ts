@@ -805,6 +805,10 @@ describe('flow', () => {
     const reward = structuredClone(s);
     reward.run!.stage = 'reward';
     expect(sceneFor(reward)).toBe('run');
+    // The title's Continue names the battle just won, not "battle 1 of 4" still to play.
+    expect(runLabel(content, reward)).toBe(
+      t('flow.label.reward', { region: content.regions.reedwater!.name, n: 1 }),
+    );
     expect(sceneFor(sit1State())).toBe('battle');
     const lost = structuredClone(s);
     lost.run!.stage = 'lost';

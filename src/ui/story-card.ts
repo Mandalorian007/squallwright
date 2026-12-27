@@ -250,6 +250,8 @@ export function showStoryCard(opts: {
   share?: { label: string; run(): Promise<string | null> } | null;
   /** audiopass: a line (or the end card) came up: the scene plays its page cue. */
   onLine?(): void;
+  /** polish22: a battle follows the scene, so its last line says "Tap to play" (default true). */
+  leadsToPlay?: boolean;
   onDone(): void;
 }): StoryCard {
   const { doc, host, scene } = opts;
@@ -359,7 +361,8 @@ export function showStoryCard(opts: {
     showBust(l.who, l.mood);
     shown++;
     opts.onLine?.();
-    if (shown === scene.lines.length && !scene.end) tap.textContent = t('story.tap.play');
+    if (shown === scene.lines.length && !scene.end && opts.leadsToPlay !== false)
+      tap.textContent = t('story.tap.play');
   };
   const next = () => {
     if (ended) return;
@@ -369,7 +372,7 @@ export function showStoryCard(opts: {
       head.remove();
       bust.remove();
       list.remove();
-      skipBtn.textContent = 'Continue';
+      skipBtn.textContent = t('story.done');
       const end = doc.createElement('div');
       end.className = 'sw-story__end';
       end.dataset.testid = 'story-end';

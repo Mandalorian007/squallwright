@@ -57,7 +57,7 @@ export interface GoodLine {
  */
 export function goodLines(rules: Rules, state: GameState, unit: UnitId, limit = 1): GoodLine[] {
   const b = state.battle;
-  if (!b || b.phase !== 'player') return [];
+  if (b?.phase !== 'player') return [];
   const out: GoodLine[] = [];
   const legal = rules.legalActions(state);
   let base: number | undefined;

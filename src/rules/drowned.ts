@@ -21,6 +21,9 @@ import {
 } from './state';
 import type { Coord, Dir, Intent, Unit, UnitDef } from './types';
 
+/** A unit standing on a spawn mark takes this when the Drowned try to rise there (R-9). */
+export const SPAWN_BLOCK_DAMAGE = 1;
+
 // ---------------------------------------------------------------------------------------------
 // Act order (R-10.6): bosses first by order, then the others by order.
 // ---------------------------------------------------------------------------------------------
@@ -593,7 +596,7 @@ export function surfaceStep(ctx: Ctx): void {
   for (const m of marks) {
     const v = unitAt(s, m.x, m.y);
     if (v) {
-      damage(ctx, v, 1, 'spawnBlock');
+      damage(ctx, v, SPAWN_BLOCK_DAMAGE, 'spawnBlock');
       ctx.ev.push({ type: 'spawnBlocked', at: { x: m.x, y: m.y }, by: v.id });
       continue;
     }
