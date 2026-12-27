@@ -1,3 +1,5 @@
 # src/fx/
 
-Weather and effects: rain, lightning, wind and the storm-glass. It will be owned by a wave 1 lane (docs/PLAN.md names **fx-weather** as likely). Only the three lights glow (docs/design.md). It stays empty until the PM briefs that lane.
+Weather and effects: rain, lightning, wind, ice, hits and deaths (C11 `FxLayer`). `index.ts`
+composes the layer from the effect families in `play/`; see docs/cookbook.md
+"Where effects live" for which file owns what.
