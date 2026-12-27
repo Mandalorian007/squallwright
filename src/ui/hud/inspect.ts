@@ -1,0 +1,326 @@
+/**
+ * The inspect card: what a tapped tile, Drowned, hero or boss is and does (`inspect`), its HP
+ * meter and "More" rules, and `readAction`, which reads an action preview for the readout.
+ */
+
+import { h } from '@thunderclap-engine/engine/ui';
+import type { UiTagId } from '../../content';
+import type { Pick } from '../../game/view';
+import type {
+  AbilityId,
+  AlmanacCard,
+  BattleState,
+  GameState,
+  Preview,
+  Unit,
+} from '../../rules/types';
+import { type Readout, readPreview } from '../readout';
+import {
+  ABILITY_NAME,
+  ABILITY_TEXT,
+  armorWords,
+  coldNote,
+  drownedNote,
+  healthWords,
+  intentWords,
+  isBossDef,
+  isWright,
+  tagWords,
+  tileAt,
+  tileWords,
+  UPGRADE_NAME,
+  UPGRADE_TEXT,
+  UPGRADE_WRIGHT,
+  unitName,
+  unitTags,
+  WEATHER_NAME,
+  WRIGHT_ABILITIES,
+  WRIGHT_COLOR,
+  WRIGHT_ROLE,
+} from '../words';
+import { liveAbilityWords } from './ability-stats';
+import { bossWeakSpot } from './copy';
+import type { HudCore } from './core';
+import { attr, show, text } from './dom';
+import { forecastAfter, noActAfter } from './rules-read';
+
+export function mountInspect(hud: HudCore): void {
+  hud.inspect = inspect;
+  hud.readAction = readAction;
+
+  const inspName = h('div', { class: 'sw-insp__name' });
+  const inspMeta = h('div', { class: 'sw-insp__meta' });
+  // A boss's health: one pip per point, the wounded line marked (R-12.x.0). A meter for readers.
+  const inspHp = h('div', {
+    class: 'sw-insp__hp',
+    role: 'meter',
+    'aria-valuemin': '0',
+    hidden: true,
+  });
+  const inspTags = h('div', { class: 'sw-insp__tags', hidden: true });
+  const inspLines = h('div', { class: 'sw-insp__lines' });
+  // hud17 (casual 101): a boss card reads three short lines (what it does, its weak spot, how to
+  // beat it); its other rules wait behind "More", the one live control on the card.
+  const inspMore = h('div', { class: 'sw-insp__lines sw-insp__more', hidden: true });
+  const inspMoreBtn = h(
+    'button',
+    {
+      class: 'sw-insp__morebtn',
+      type: 'button',
+      hidden: true,
+      'aria-expanded': 'false',
+      on: {
+        click: (e: Event) => {
+          e.stopPropagation();
+          const open = inspMore.hidden === true;
+          show(inspMore, open);
+          text(inspMoreBtn, open ? 'Less' : 'More');
+          attr(inspMoreBtn, 'aria-expanded', String(open));
+          hud.placeInspect();
+        },
+      },
+    },
+    'More',
+  );
+  hud.insp = h(
+    'div',
+    { class: 'sw-float sw-card sw-insp', hidden: true },
+    inspName,
+    inspMeta,
+    inspHp,
+    inspTags,
+    inspLines,
+    inspMore,
+    inspMoreBtn,
+  );
+  hud.floatHost.append(hud.banner, hud.insp, hud.heroPanel.el);
+
+  // ---- Inspect ----
+  function inspect(
+    target: Pick | null,
+    state: GameState,
+    at?: { x: number; y: number } | null,
+  ): void {
+    const b = state.battle;
+    if (
+      target?.kind === 'tile' &&
+      !at &&
+      !hud.tip &&
+      hud.tipGone?.x === target.x &&
+      hud.tipGone.y === target.y
+    ) {
+      return;
+    }
+    if (hud.tipTimer !== null) clearTimeout(hud.tipTimer);
+    hud.tipTimer = null;
+    const keepAt =
+      hud.tip && target?.kind === 'tile' && hud.tip.x === target.x && hud.tip.y === target.y;
+    hud.tip =
+      target?.kind === 'tile'
+        ? { x: target.x, y: target.y, at: at ?? (keepAt ? hud.tip!.at : null) }
+        : null;
+    if (at || !target) hud.tipGone = null;
+    attr(hud.insp, 'data-tip', hud.tip ? '' : null);
+    attr(hud.insp, 'data-below', null);
+    if (!target || !b) {
+      show(hud.insp, false);
+      return;
+    }
+    // `tag`: a boss rule, in muted words. `tip`: a chip's meaning spelled out, dropped where the
+    // card has no room (phone landscape), where the chip itself names it.
+    const lines: {
+      text: string;
+      intent?: boolean;
+      upgrade?: boolean;
+      tag?: boolean;
+      tip?: boolean;
+      /** Behind "More" (a boss's rules past its three lines). */
+      more?: boolean;
+    }[] = [];
+    let tags: readonly UiTagId[] = [];
+    let bossCard = false;
+    attr(hud.insp, 'data-wright', null);
+    show(inspHp, false);
+    if (target.kind === 'unit') {
+      const u = b.units.find((x) => x.id === target.unit);
+      if (!u) {
+        show(hud.insp, false);
+        return;
+      }
+      text(inspName, unitName(u.def));
+      if (isWright(u.def)) {
+        const id = u.def;
+        attr(hud.insp, 'data-wright', id);
+        hud.insp.style.setProperty('--sw-wright', WRIGHT_COLOR[id]);
+        text(inspMeta, `${WRIGHT_ROLE[id]} · ${u.hp} / ${u.maxHp} health`);
+        for (const a of WRIGHT_ABILITIES[id])
+          lines.push({ text: `${ABILITY_NAME[a]}: ${liveAbilityWords(a, ABILITY_TEXT[a], b)}` });
+        for (const up of b.upgrades)
+          if (UPGRADE_WRIGHT[up] === id)
+            lines.push({ text: `${UPGRADE_NAME[up]}: ${UPGRADE_TEXT[up]}`, upgrade: true });
+        if (u.frozen)
+          lines.push({
+            text: `Frozen: can’t move or act, can’t be hurt, slides if pushed. ${
+              u.iceHolds ? 'Stays frozen through your next turn.' : 'Thaws when this turn ends.'
+            }`,
+          });
+      } else {
+        const order = u.order > 0 && !u.submerged ? ` · acts ${actRank(b, u)}` : '';
+        const boss = isBossDef(u.def);
+        const hp = healthWords(u);
+        text(inspMeta, `${boss ? 'Boss' : 'Drowned'} · ${hp.text}${order}`);
+        if (boss) showHp(hp);
+        tags = unitTags(u);
+        lines.push({ text: intentWords(b, u, u.intent), intent: true });
+        // hud17: a boss says what it does (above), its weak spot and how to beat it; the rest is
+        // behind "More". A regular Drowned keeps its full card (it has only a line or two).
+        const more = boss;
+        bossCard = boss;
+        const rest: typeof lines = [];
+        if (u.mired)
+          rest.push({
+            text: u.def === 'dredger' ? 'Jammed: skips its dig.' : 'Jammed: skips its next attack.',
+          });
+        // bosses14: the dive, said once on the card (no new chip or layer).
+        if (u.submerged)
+          rest.push({ text: 'Under water: can’t be hurt. Sink the Drowned it called.' });
+        else if (boss && b.dive?.state === 'ready')
+          rest.push({
+            text: `At half health: dives and calls ${b.dive.calls} Drowned.`,
+            tag: true,
+          });
+        if (u.frozen)
+          rest.push({
+            text: 'Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more.',
+          });
+        for (const t of tags) rest.push({ text: tagWords(t).tip, tag: true, tip: true });
+        const armor = armorWords(u.def);
+        if (armor) rest.push({ text: armor, tag: true });
+        const cold = coldNote(u.def);
+        if (cold) rest.push({ text: cold, tag: true });
+        const note = drownedNote(u.def);
+        if (!more) {
+          lines.push(...rest);
+          if (note) lines.push({ text: note });
+        } else {
+          // Under water outranks everything: it can't be hurt now.
+          const weak = u.submerged
+            ? 'Under water: can’t be hurt. Sink the Drowned it called.'
+            : bossWeakSpot(u.def, tags);
+          if (weak) lines.push({ text: weak, tag: true });
+          if (note) lines.push({ text: `Beat it: ${note}` });
+          for (const r of rest) if (r.text !== weak) lines.push({ ...r, more: true });
+        }
+      }
+    } else {
+      const t = tileAt(b, target.x, target.y);
+      if (!t) {
+        show(hud.insp, false);
+        return;
+      }
+      const w = tileWords(t);
+      text(inspName, w.name);
+      // clarity (critic C11): no "Row 4 · column 2"; nothing on the board is numbered.
+      text(inspMeta, 'Ground');
+      lines.push({ text: w.text });
+      const c = b.almanac.current;
+      if (c && hitsTile(c, target.x, target.y)) {
+        lines.push({ text: `${WEATHER_NAME[c.kind]} hits this tile after your move.` });
+      }
+      const s = b.spawns.find((m) => m.x === target.x && m.y === target.y && !m.hidden);
+      if (s)
+        lines.push({
+          text: `A ${unitName(s.def).toLowerCase()} rises here. Stand on it to block (you take 1).`,
+          intent: true,
+        });
+    }
+    const line = (l: (typeof lines)[number]) =>
+      h(
+        'div',
+        {
+          class: 'sw-insp__line',
+          'data-intent': l.intent ? '' : null,
+          'data-upgrade': l.upgrade ? '' : null,
+          'data-tag': l.tag ? '' : null,
+          'data-tip': l.tip ? '' : null,
+        },
+        l.text,
+      );
+    const extra = lines.filter((l) => l.more);
+    inspMore.replaceChildren(...extra.map(line));
+    show(inspMore, false);
+    show(inspMoreBtn, extra.length > 0);
+    text(inspMoreBtn, 'More');
+    attr(inspMoreBtn, 'aria-expanded', 'false');
+    inspLines.replaceChildren(...lines.filter((l) => !l.more).map(line));
+    inspTags.replaceChildren(
+      ...tags.map((t) => {
+        const w = tagWords(t);
+        return h('span', { class: 'sw-insp__tag', 'data-tag': t, title: w.tip }, w.label);
+      }),
+    );
+    // hud17: a boss's tags are its weak spot line and its "More"; the chips go (casual 101).
+    show(inspTags, tags.length > 0 && !bossCard);
+    show(hud.insp, true);
+    hud.placeInspect();
+    if (hud.tip) hud.tipTimer = setTimeout(hud.dropTip, hud.TIP_MS);
+  }
+
+  /** Fill the boss health pips: kept, lost, and a mark after the wounded line. */
+  function showHp(hp: ReturnType<typeof healthWords>): void {
+    const pips: HTMLElement[] = [];
+    for (let i = 0; i < hp.maxHp; i++) {
+      pips.push(
+        h('span', {
+          class: 'sw-insp__pip',
+          'data-on': i < hp.hp ? '' : null,
+          'data-line': hp.woundedAt !== null && i === hp.woundedAt - 1 ? '' : null,
+        }),
+      );
+    }
+    inspHp.replaceChildren(...pips);
+    attr(inspHp, 'aria-valuemax', String(hp.maxHp));
+    attr(inspHp, 'aria-valuenow', String(hp.hp));
+    attr(inspHp, 'aria-label', `Health: ${hp.text}`);
+    attr(inspHp, 'data-wounded', hp.wounded ? '' : null);
+    show(inspHp, true);
+  }
+
+  function actRank(b: BattleState, u: Unit): string {
+    let n = 1;
+    for (const o of b.units) if (o.side === 'drowned' && o.order > 0 && o.order < u.order) n++;
+    const s =
+      n % 10 === 1 && n !== 11
+        ? 'st'
+        : n % 10 === 2 && n !== 12
+          ? 'nd'
+          : n % 10 === 3 && n !== 13
+            ? 'rd'
+            : 'th';
+    return `${n}${s}`;
+  }
+
+  function hitsTile(c: AlmanacCard, x: number, y: number): boolean {
+    if (c.kind === 'squall') return c.marks.some((m) => m.x === x && m.y === y);
+    if (c.axis === 'row') return c.bands.includes(y);
+    if (c.axis === 'col') return c.bands.includes(x);
+    return false;
+  }
+
+  /** An action preview, read against the end-turn forecast it changes. */
+  function readAction(p: Preview): Readout {
+    const a = hud.sel.ability as AbilityId | null;
+    const what = (a && ABILITY_NAME[a]) || 'move';
+    const before = hud.forecastNow;
+    const after = before && p.state.battle?.phase === 'player' ? forecastAfter(p) : null;
+    const ctx = { what: what.toLowerCase(), before, after, glassNow: hud.game?.battle?.glass };
+    const r = readPreview(p, false, ctx);
+    const stuck = a ? null : noActAfter(p, hud.sel.unit ?? null);
+    if (!stuck) return r;
+    return {
+      ...r,
+      parts: [...r.parts, { text: stuck, tone: 'bad' }],
+      text: `${r.text} · ${stuck}`,
+    };
+  }
+}

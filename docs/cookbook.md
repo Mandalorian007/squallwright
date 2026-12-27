@@ -32,6 +32,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | A weather card | large: about 25 files, many silent | [Weather](#weather) |
 | A fourth hero | large: registry + content + model, portrait, ability | [Hero](#hero) |
 | A change to the save's shape | small: 1 constant, 1 step, 1 test | [Save shape](#save-shape) |
+| A HUD change (any button, chip, panel) | find the part, edit one file | [Where HUD things live](#hud-map) |
 
 ---
 
@@ -125,7 +126,7 @@ the string, then edit it where it lives:
 | Region map and run screens | `src/scenes/run/copy.ts` (from `text.json`), `src/scenes/run/flow.ts` |
 | Boot and fallback screens | `src/game/boot/copy.ts` |
 | Stormwatch linking and rewards | `src/stormwatch/copy.ts` |
-| HUD labels and buttons | `src/ui/hud.ts` |
+| HUD labels and buttons | `src/ui/hud/*.ts`, by part: see [Where HUD things live](#hud-map) |
 
 Steps:
 1. Search for the exact English: `grep -rn "the words" src`. JSON wins over a TS fallback where
@@ -275,7 +276,7 @@ Never contact the real hub from a lane: dev and tests use the fake.
 - situation fixtures in `src/rules/situations/boss-fixtures.ts`;
 - `src/game/controller/assist.ts` `BossRule`;
 - `src/ui/hint.ts` rule cases;
-- the weak-spot line in `src/ui/hud.ts`;
+- the weak-spot line in `src/ui/hud/copy.ts` (`bossWeakSpot`);
 - `BIG_KINDS`/`BOSS_KINDS`/`REGION_BOSS_KINDS` in `kinds.ts`, with the model in
   `render/units/bosses.ts`;
 - a speaker and portrait (Story step 2);
@@ -342,7 +343,7 @@ The biggest silent-failure risk: several `switch`es with no default and a `void`
    - `ui/words.ts` `weatherEffect` and `weatherShort`.
 5. **[code] Silent fallbacks, none:**
    - `ui/words.ts` band words (only rain, gust and frost are banded);
-   - `ui/hud.ts` `chipBand` and `hitsTile`;
+   - `ui/hud/copy.ts` `chipBand` and `ui/hud/inspect.ts` `hitsTile`;
    - `render/overlays.ts` `band()`;
    - `fx/overlays.ts` `setCard`;
    - `fx/index.ts` `weather()`;
@@ -429,3 +430,40 @@ clears it.
 Reload and Back to title; a stale deploy shows "New version available". To try them on the dev
 server: `__swCrash.throwError()`, `__swCrash.reject()`, or
 `window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))`.
+
+<a id="hud-map"></a>
+## Where HUD things live
+
+`src/ui/hud.ts` is a short composer: it keeps the public API (`createHud`, `HudLayer`, the
+exported helpers), so importers never change. The parts are in `src/ui/hud/`, one file each, and
+every file opens with a comment saying what it owns. The CSS is `src/ui/styles.ts` (order matters
+for the cascade); the layout places are `src/ui/layout.ts` (`HUD_PLACES`, `HUD_FORMS`).
+
+| On screen / behaviour | File |
+|---|---|
+| Weather chip, town chip (storm-glass), turn readout, mute and pause buttons | `hud/top-bar.ts` |
+| Hero portraits (the dock), their HP, state and tap to pick | `hud/dock.ts` |
+| Ability buttons, Move, Cancel, Confirm, kit strip / ability card, hero panel | `hud/abilities.ts` |
+| An ability's live numbers (damage, reach, upgrades) | `hud/ability-stats.ts` |
+| Undo, Restart turn, Hint | `hud/controls.ts` |
+| End turn: two-tap confirm, forecast line, Skip and double-tap guards | `hud/end-turn.ts` |
+| The readout / help line (caption lane) | `hud/readout.ts` |
+| Turn, phase, boss and win banners; the Drowned-turn strip; banner timings | `hud/banner.ts`, `hud/timing.ts` |
+| Inspect card (tap a tile or unit) | `hud/inspect.ts` |
+| Where floats sit over the board, tile tip, `safeInsets` | `hud/floats.ts` |
+| Pause sheet | `hud/pause.ts` |
+| Result panel (won / lost, retry) | `hud/result.ts` |
+| Weather card sheet, closing panels | `hud/panels.ts` |
+| What the buttons read from the battle (can act, can undo, who is idle) | `hud/reads.ts`, `hud/rules-read.ts` |
+| `render()` and the tutorial highlight | `hud/render.ts` |
+| The API the battle calls (`sync`, `play`, `update`, setters) | `hud/layer.ts` |
+| HUD state, shared nodes and cross-part functions | `hud/state.ts`, `hud/core.ts` |
+| Chip band words, "Click"/"Tap", boss weak spot | `hud/copy.ts` |
+| Public types (`HudLayer`, `HudOptions`, `HudExtra`) | `hud/types.ts` |
+
+How the parts talk: they share one `HudCore` object (`hud/core.ts`). A value one part sets and
+another reads is `hud.<name>`; a node or function used by one file only stays local to it. To
+share something new, add it to `HudCore` under the section of the file that sets it. The
+`mountX(hud)` calls in `hud.ts` run once, in a fixed order (widgets are built before
+`hud/place.ts` adds them to the layout), so a part may call another part's function from an
+event or render, never while it is being built.
