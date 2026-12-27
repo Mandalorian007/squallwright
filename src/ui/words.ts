@@ -1011,6 +1011,11 @@ export function bonusLine(p: BonusDef): string {
   return bonusGoalText(p.kind, p.kind === 'quick' ? p.turn : bonusCount(p));
 }
 
+/** fix25b (panel23c bug 9): mid-sentence, only the first letter drops ("drop a Drowned off"). */
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 /**
  * Stars for a won battle (battles13): ★ the win, +★ per goal met (`battleGoals`). With the goals,
  * the words name what to do next time; without them (an old save), the D-032 house words.
@@ -1018,11 +1023,18 @@ export function bonusLine(p: BonusDef): string {
 export function starWords(
   stars: 1 | 2 | 3,
   housesHit?: number,
-  goals?: readonly { id?: string; text: string; state: string; turn?: number }[],
+  goals?: readonly {
+    id?: string;
+    text: string;
+    state: string;
+    turn?: number;
+    kind?: BonusKind;
+    n?: number;
+  }[],
 ): string {
   if (goals && goals.length > 0) {
     if (stars === 3) return t('words.stars.three');
-    const missed = goals.filter((g) => g.state !== 'met').map((g) => goalText(g).toLowerCase());
+    const missed = goals.filter((g) => g.state !== 'met').map((g) => lowerFirst(goalText(g)));
     const n = stars === 2 ? t('words.stars.two') : t('words.stars.one');
     return missed.length > 0
       ? t('words.stars.next', { stars: n, missed: missed.join(t('words.list.joiner')) })

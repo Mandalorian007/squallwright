@@ -146,10 +146,13 @@ export function mountTutorial(scene: BattleCore): void {
     // onboard13 (audit #9, research "start gameplay at launch"): the first battle opens with no
     // card at all. Its Drowned are taught by the red-badge line (taughtHere at the start) and its
     // weather by the board's own "Now: Rain" ribbon; the weather's card waits for a later battle,
-    // when the heroes it names have been met.
+    // when the heroes it names have been met. fix25b (panel23c: "show the Rain card in B1"): the
+    // first battle's weather card waits only through the calm turn and the hands-on lesson, then
+    // opens at the next turn's start, so the rain is taught in the battle it falls in.
+    const lessonTurn = (s.battle?.turn ?? 0) < 3;
     scene.intros.hold(
       scene.taught
-        ? (kind) => kind.startsWith('weather:') || !!handsOn
+        ? (kind) => !!handsOn || (kind.startsWith('weather:') && lessonTurn)
         : handsOn
           ? (kind) => !kind.startsWith('weather:')
           : null,

@@ -879,11 +879,18 @@ export function flowHint(
     // guide17: never "Tap Osric" when Osric has nothing that helps this turn.
     const useful = ready.filter(helps);
     if (useful.length === 0) return t('model.noneCanHit');
+    const names = nameList(useful, wrightOf);
+    // fix25b (panel23c bug 8): a free hero with nothing that helps is still free, so the line
+    // never says "still free" or "both" about the others: it says who can help now.
+    if (useful.length < ready.length)
+      return useful.length === 1
+        ? t('model.onlyHelps', { tap, names })
+        : t('model.theyHelp', { tap, names });
     // Once a wright is spent, the line names who is left (input3).
     return useful.length < wrightsAlive(state)
       ? useful.length === 1
-        ? t('model.stillFree', { tap, names: nameList(useful, wrightOf) })
-        : t('model.bothCan', { tap, names: nameList(useful, wrightOf) })
+        ? t('model.stillFree', { tap, names })
+        : t('model.bothCan', { tap, names })
       : t('model.pickHero', { tap });
   }
   if (sel.armed) {

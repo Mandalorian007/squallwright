@@ -483,6 +483,12 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
     expect(endSubtitle(r)).toBe(fallLine(WREN));
   });
 
+  it('fix25b: a lost forecast reads the short "battle lost" under End turn', () => {
+    const r = readPreview(prev([{ type: 'battleLost' } as GameEvent], 3), true);
+    expect(r.parts[0]?.text).toBe(t('readout.lost'));
+    expect(endSubtitle(r)).toBe(t('readout.endLost'));
+  });
+
   it('a hero hurt warns too; a clean turn reads Houses safe', () => {
     const hurt = readPreview(prev([dmg('osric', 1)]), true);
     expect(hurt.alert).toBeNull();

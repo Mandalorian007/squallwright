@@ -33,6 +33,8 @@ export interface IntroCopy {
   boss: boolean;
   /** A weather card (`weather:<kind>`). */
   weather?: boolean;
+  /** fix25b: a mode card (`mode:daily`), shown the first time that mode is played. */
+  mode?: boolean;
 }
 
 /**
@@ -45,7 +47,12 @@ export const PER_TURN = 2;
 const BOSS_FOOT = t('intro.bossFoot');
 
 /** Kinds with a card, and how each reads. The words live in text.json (`intro.*`). */
-const KINDS: Readonly<Record<string, { key: string; boss: boolean; weather?: boolean }>> = {
+const KINDS: Readonly<
+  Record<string, { key: string; boss: boolean; weather?: boolean; mode?: boolean }>
+> = {
+  // fix25b (panel23c P7: "no ramp for a first daily"): the first Daily Squall says what it is and
+  // how its stars are won, on the battle's first card (with its weather, if that is new too).
+  'mode:daily': { key: 'intro.mode.daily', boss: false, mode: true },
   // The weather (refine3 #7): one line on first sight. It all lands when you end the turn.
   ...Object.fromEntries(
     ['rain', 'gust', 'frost', 'squall', 'fog', 'calm'].map((w) => [
@@ -71,6 +78,7 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = Objec
       line: tx(`${k.key}.line`),
       boss: k.boss,
       ...(k.weather ? { weather: true } : {}),
+      ...(k.mode ? { mode: true } : {}),
     },
   ]),
 );
@@ -83,11 +91,13 @@ export function introCopy(kind: string, met = false): IntroCopy | null {
   const kicker = t(
     c.boss
       ? 'intro.kicker.boss'
-      : c.weather
-        ? met
-          ? 'intro.kicker.weather'
-          : 'intro.kicker.newWeather'
-        : 'intro.kicker.newDrowned',
+      : c.mode
+        ? 'intro.kicker.mode'
+        : c.weather
+          ? met
+            ? 'intro.kicker.weather'
+            : 'intro.kicker.newWeather'
+          : 'intro.kicker.newDrowned',
   );
   return { ...c, kicker, foot: c.boss ? BOSS_FOOT : null };
 }
@@ -109,10 +119,13 @@ const weatherKey = (state: GameState | null | undefined): string | null => {
 export function introsDue(
   state: GameState | null | undefined,
   seen: ReadonlySet<string>,
+  modes: readonly string[] = [],
 ): string[] {
   const b = state?.battle;
   if (!b) return [];
   const out: string[] = [];
+  // fix25b: the mode being played (`mode:daily`) opens the first card, ahead of everything.
+  const lead = modes.filter((k) => COPY[k] && !seen.has(k));
   for (const u of b.units) {
     if (u.side !== 'drowned' || u.hp <= 0) continue;
     if (seen.has(u.def) || out.includes(u.def) || !COPY[u.def]) continue;
@@ -121,7 +134,7 @@ export function introsDue(
   out.sort((a, b) => Number(!!COPY[b]?.boss) - Number(!!COPY[a]?.boss));
   const wk = weatherKey(state);
   if (wk && COPY[wk] && !seen.has(wk)) out.splice(out.filter((k) => COPY[k]?.boss).length, 0, wk);
-  return out;
+  return [...lead, ...out];
 }
 
 // ---- the store -------------------------------------------------------------------------------
@@ -401,6 +414,7 @@ export interface Intros {
 function stillDue(kind: string, state: GameState | null | undefined): boolean {
   const b = state?.battle;
   if (!b) return true;
+  if (kind.startsWith('mode:')) return true;
   if (kind.startsWith('weather:')) return weatherKey(state) === kind;
   return b.units.some((u) => u.def === kind && u.hp > 0);
 }
@@ -410,6 +424,8 @@ export function createIntros(opts: {
   doc: Document;
   host?: HTMLElement;
   store?: IntroStore | null;
+  /** fix25b: the mode this battle is played in (`mode:daily`), carded once per profile. */
+  modes?: readonly string[];
 }): Intros {
   const store = opts.store === undefined ? openIntroStore() : opts.store;
   /** Shown before (the store) or queued on this page. */
@@ -499,7 +515,8 @@ export function createIntros(opts: {
   const showNext = (state: GameState | null | undefined) => {
     if (disposed || current) return;
     prune(state);
-    const rank = (k: string) => (introCopy(k)?.boss ? 0 : k === weatherKey(state) ? 1 : 2);
+    const rank = (k: string) =>
+      k.startsWith('mode:') ? -1 : introCopy(k)?.boss ? 0 : k === weatherKey(state) ? 1 : 2;
     const picks = queue
       .map((k, i) => ({ k, i }))
       .filter(({ k }) => free(k))
@@ -514,7 +531,7 @@ export function createIntros(opts: {
     check(state) {
       if (disposed) return;
       if (over(state)) return flush();
-      for (const kind of introsDue(state, known)) {
+      for (const kind of introsDue(state, known, opts.modes)) {
         known.add(kind);
         queue.push(kind);
       }
@@ -524,7 +541,10 @@ export function createIntros(opts: {
     open: () => current !== null,
     wouldShow(state) {
       if (disposed || current || over(state) || turnOf(state) === shownFor) return false;
-      return queue.some((k) => free(k) && stillDue(k, state)) || introsDue(state, known).some(free);
+      return (
+        queue.some((k) => free(k) && stillDue(k, state)) ||
+        introsDue(state, known, opts.modes).some(free)
+      );
     },
     hold(w) {
       wait = w;

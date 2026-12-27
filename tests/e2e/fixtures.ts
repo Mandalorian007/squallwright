@@ -59,7 +59,13 @@ export const STORY_SCENES = [
 /** text.json, read rather than imported: Playwright's loader wants an import attribute on JSON. */
 const TEXT = JSON.parse(
   readFileSync(join(process.cwd(), 'src', 'content', 'data', 'text.json'), 'utf8'),
-) as { intro: { unit: Record<string, unknown>; weather: Record<string, unknown> } };
+) as {
+  intro: {
+    unit: Record<string, unknown>;
+    weather: Record<string, unknown>;
+    mode: Record<string, unknown>;
+  };
+};
 
 /**
  * Every kind with an intro card, weather included: read from text.json `intro`, as
@@ -68,6 +74,7 @@ const TEXT = JSON.parse(
 export const INTRO_KINDS: readonly string[] = [
   ...Object.keys(TEXT.intro.unit),
   ...Object.keys(TEXT.intro.weather).map((w) => `weather:${w}`),
+  ...Object.keys(TEXT.intro.mode).map((m) => `mode:${m}`),
 ];
 
 /** Schemes that never leave the page. */

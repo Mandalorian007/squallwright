@@ -49,6 +49,7 @@ import {
   resultPanel,
   resultWords,
   riseWords,
+  starWords,
   stepBanner,
   tagWords,
   turnLabel,
@@ -757,5 +758,16 @@ describe('riseWords (polish14)', () => {
     expect(w.note).not.toMatch(/next turn/i); // literal: a claim the note must never make
     expect(w.note).toBe(t('words.rise.note'));
     expect(w.note.length).toBeLessThanOrEqual(44);
+  });
+});
+
+describe('fix25b: the stars line keeps proper nouns (panel23c bug 9)', () => {
+  it("only the goal's first letter drops mid-sentence", () => {
+    const line = starWords(2, 0, [
+      { id: 'bonus', text: '', state: 'missed', kind: 'fallKill', n: 1 },
+    ]);
+    const goal = t('battle.bonus.goal.fallKill', { n: 1 });
+    expect(line).toContain(goal.charAt(0).toLowerCase() + goal.slice(1));
+    expect(line).not.toContain('drowned'); // literal: the unit's name stays capitalised
   });
 });

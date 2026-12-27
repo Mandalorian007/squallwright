@@ -533,8 +533,14 @@ for (const [w, h] of [
       // it names only the two still free; one card is pointed at.
       await expect(card(page, WREN)).toHaveAttribute('data-state', 'done');
       // guide17: the line names only the heroes with a move that helps (one or both).
+      // fix25b: when a free hero has nothing that helps, it reads "the one who can help now".
       await expect(helpLine(page)).toContainText(
-        anyOf(copyPattern('model.bothCan'), copyPattern('model.stillFree')),
+        anyOf(
+          copyPattern('model.bothCan'),
+          copyPattern('model.stillFree'),
+          copyPattern('model.onlyHelps'),
+          copyPattern('model.theyHelp'),
+        ),
       );
       await expect(page.locator('.sw-wcard[data-next]')).toHaveCount(1);
       await shot(page, `input3/${w}x${h}-06-next-wright`);

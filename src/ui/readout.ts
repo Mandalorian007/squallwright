@@ -302,7 +302,9 @@ const isLost = (p: Preview) => p.events.some((e) => e.type === 'battleLost');
 export function endSubtitle(r: Readout): string {
   if (r.alert) return r.alert;
   if (!r.warn) return t('readout.housesSafeCap');
-  return (r.parts.find((p) => p.tone === 'bad') ?? r.parts[0])?.text ?? '';
+  const text = (r.parts.find((p) => p.tone === 'bad') ?? r.parts[0])?.text ?? '';
+  // fix25b (panel23c bug 7): the button's own short words for a loss ("battle lost").
+  return text === t('readout.lost') ? t('readout.endLost') : text;
 }
 
 /**

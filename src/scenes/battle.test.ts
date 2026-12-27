@@ -29,6 +29,7 @@ import { EventQueue, groupEvents, type Player } from './event-queue';
 import { eventMismatches } from './event-shadow';
 import { firstRunBattle, newRunState, runLabel, runOver, sceneFor, tutorialMap } from './flow';
 import { type GestureHandlers, Gestures, HOLD_MS, SLOP } from './gestures';
+import { helpCache } from './guide-truth';
 
 const content = loadContent();
 const rules = createRules(content);
@@ -409,6 +410,35 @@ describe('battle-model: the command flow (input2)', () => {
     expect(flowHint(s, last, NO_SELECTION, 'mouse', name, (u) => `the ${u}`)).toBe(
       t('model.stillFree', { tap: t('model.click'), names: 'the hesper' }),
     );
+  });
+
+  it('fix25b: a free hero with nothing to do is not called spent (panel23c bug 8)', () => {
+    // All three free; Hesper has nothing that helps. The line names who can help without
+    // "both can still act", which read as if Hesper were done.
+    const two = t('model.or', { list: name('wren'), last: name('osric') });
+    const notHesper = { helps: (u: string) => u !== 'hesper' };
+    const line = (truth: { helps: (u: string) => boolean }, L = legal) =>
+      flowHint(s, L, NO_SELECTION, 'touch', name, undefined, undefined, truth);
+    expect(line(notHesper)).toBe(t('model.theyHelp', { tap: TAP, names: two }));
+    expect(line({ helps: (u) => u === 'wren' })).toBe(
+      t('model.onlyHelps', { tap: TAP, names: name('wren') }),
+    );
+    // Every free hero helps: the old lines, unchanged.
+    expect(line({ helps: () => true })).toBe(t('model.pickHero', { tap: TAP }));
+    const left = legal.filter((a) => !('unit' in a) || a.unit !== 'hesper');
+    expect(line({ helps: () => true }, left)).toBe(t('model.bothCan', { tap: TAP, names: two }));
+    // Hesper spent and Osric idle: Wren is the only one left who helps; Osric is still free.
+    expect(line({ helps: (u) => u === 'wren' }, left)).toBe(
+      t('model.onlyHelps', { tap: TAP, names: name('wren') }),
+    );
+    // Against the real truth on this battle: every named hero can help; every free one is named
+    // or truly has nothing to do.
+    const helps = helpCache(rules);
+    const real = line({ helps: (u) => helps(s, u as never) }) ?? '';
+    const free = canStillAct(legal, s);
+    const useful = free.filter((u) => helps(s, u));
+    for (const u of free)
+      expect(real.includes(name(u))).toBe(useful.length < free.length && useful.includes(u));
   });
 
   it('the help line always carries an instruction, cue or no cue', () => {

@@ -592,12 +592,13 @@ async function main(root: HTMLElement): Promise<void> {
                 stars: total.got,
                 starsLabel: `${words.stars}: ${total.got} of ${total.of}`,
                 openNow: !!opts.battles,
-                onOpen: () =>
+                onOpen: (o) =>
                   openBattleList(ctx.ui.stack, document, {
                     list,
                     total,
                     words,
                     onPick: (id) => void replayBattle(id),
+                    instant: !!o?.instant,
                   }),
               },
             }
