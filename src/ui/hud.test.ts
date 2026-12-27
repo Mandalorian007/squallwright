@@ -3,6 +3,9 @@ import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
+import { HEROES } from '../content/registry';
+import { copyPattern, escapeRe } from '../content/testing';
 import type { SwCtx } from '../game/engine';
 import { PALETTE } from '../game/palette';
 import type { HudPart as CueHudPart } from '../game/tutorial/cues';
@@ -69,6 +72,9 @@ afterEach(() => {
 });
 
 const q = <T extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as T | null;
+/** "Turn 3 · Boss": the turn word, a number, then `kind`. */
+const turnRe = (kind: string) =>
+  new RegExp(`^${escapeRe(t('hud.turn.word'))}\\s*\\d+ · ${escapeRe(kind)}$`);
 // clarity12: the kit strip (a button that names the ability too) is not one of the commands.
 const byText = (text: string) =>
   [...root.querySelectorAll<HTMLButtonElement>('button:not(.sw-kit)')].find((b) =>
@@ -77,12 +83,13 @@ const byText = (text: string) =>
 
 describe('HUD', () => {
   it('shows the Almanac card and the glass from state', () => {
-    expect(q('.sw-alm')?.textContent).toMatch(/Frost/);
+    expect(q('.sw-alm')?.textContent).toContain(t('weather.frost.name'));
     expect(q('.sw-glass')?.textContent).toContain(String(state.battle?.glass));
   });
 
   it('end turn takes two taps on touch', () => {
-    const end = q<HTMLButtonElement>('.sw-end button, button.sw-end__btn') ?? byText('End turn');
+    const end =
+      q<HTMLButtonElement>('.sw-end button, button.sw-end__btn') ?? byText(t('hud.end.word'));
     expect(end).toBeTruthy();
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
@@ -92,8 +99,8 @@ describe('HUD', () => {
   });
 
   it('a double tap on Confirm never skips the Drowned turn (harden-polish5 P1)', () => {
-    let t = 1000;
-    const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    let now = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
     try {
       const end = q<HTMLButtonElement>('button.sw-end__btn');
       const tap = () => {
@@ -104,22 +111,22 @@ describe('HUD', () => {
       };
       // End turn, then Confirm: the turn is committed and playback starts.
       tap();
-      t += 120;
+      now += 120;
       tap();
       expect(intents.map((i) => i.kind)).toContain('endTurn');
       hud.setBusy(true);
       // A third tap 150 ms on lands on SKIP: ignored.
-      t += 150;
+      now += 150;
       tap();
       // A pointer that went down before SKIP showed, released later: ignored too.
-      t += 100;
+      now += 100;
       hud.setBusy(false);
       hud.setBusy(true);
       end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
-      t += 800;
+      now += 800;
       hud.setBusy(false);
       hud.setBusy(true);
-      t += 700;
+      now += 700;
       end?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       expect(intents.map((i) => i.kind)).not.toContain('skip');
       // A fresh, deliberate tap once the turn is well under way: skips.
@@ -158,8 +165,8 @@ describe('HUD', () => {
   });
 
   it('End held through the player’s own playback, unless it is a double tap on Confirm (camera17)', async () => {
-    let t = 1000;
-    const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    let now = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
     try {
       const end = q<HTMLButtonElement>('button.sw-end__btn');
       const confirm = q<HTMLButtonElement>('button.sw-abil__confirm');
@@ -174,15 +181,15 @@ describe('HUD', () => {
         new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
       );
       hud.setBusy(true, true);
-      t += 120;
+      now += 120;
       tapEnd();
       hud.setBusy(false);
       await Promise.resolve();
       expect(intents.map((i) => i.kind)).toEqual([]);
       // A deliberate End press during the next own playback lands once it settles.
-      t += 1000;
+      now += 1000;
       hud.setBusy(true, true);
-      t += 100;
+      now += 100;
       tapEnd();
       expect(intents.map((i) => i.kind)).toEqual([]);
       hud.setBusy(false);
@@ -195,8 +202,8 @@ describe('HUD', () => {
   });
 
   it('a Hint-pointed End turn still asks, and a quick tap after it never skips (teach5 + P1, truth18)', () => {
-    let t = 1000;
-    const spy = vi.spyOn(performance, 'now').mockImplementation(() => t);
+    let now = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
     try {
       const end = q<HTMLButtonElement>('button.sw-end__btn');
       const tap = () => {
@@ -209,13 +216,13 @@ describe('HUD', () => {
       // truth18: a hero can still act, so even a Hint-pointed End turn asks first ...
       tap();
       expect(intents.map((i) => i.kind)).not.toContain('endTurn');
-      expect(end?.textContent).toContain('End turn?');
+      expect(end?.textContent).toContain(t('hud.end.ask'));
       // ... the second tap commits and playback starts.
-      t += 400;
+      now += 400;
       tap();
       expect(intents.map((i) => i.kind)).toContain('endTurn');
       hud.setBusy(true);
-      t += 200;
+      now += 200;
       tap();
       expect(intents.map((i) => i.kind)).not.toContain('skip');
     } finally {
@@ -228,10 +235,10 @@ describe('HUD', () => {
     expect(end?.getAttribute('aria-label')).toBeNull();
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
-    expect(end?.textContent).toContain('End turn?');
-    expect(end?.getAttribute('aria-label')).toBe('Confirm end turn');
+    expect(end?.textContent).toContain(t('hud.end.ask'));
+    expect(end?.getAttribute('aria-label')).toBe(t('ui.endTurn.confirm'));
     hud.setBusy(true);
-    expect(end?.getAttribute('aria-label')).toBe('Skip the playback');
+    expect(end?.getAttribute('aria-label')).toBe(t('ui.endTurn.skip'));
     hud.setBusy(false);
     hud.sync(state);
     expect(end?.getAttribute('aria-label')).toBeNull();
@@ -256,33 +263,35 @@ describe('HUD', () => {
     hud.sync(s);
     hud.inspect({ kind: 'unit', unit: 'a', x: 4, y: 4 }, s);
     expect(q('.sw-insp__meta')?.textContent).toContain(
-      `Boss · ${anchorWounded} / ${anchorHp} health`,
+      `${t('hud.insp.boss')} · ${t('words.health', { hp: anchorWounded, max: anchorHp })}`,
     );
-    expect(q('.sw-insp__meta')?.textContent).not.toContain('wounded');
+    expect(q('.sw-insp__meta')?.textContent).not.toContain('wounded'); // literal: a word that must not come back
     const hp = q('.sw-insp__hp');
     expect(hp?.hidden).toBe(false);
     expect(hp?.getAttribute('aria-valuenow')).toBe(String(anchorWounded));
     expect(hp?.hasAttribute('data-wounded')).toBe(false);
     expect(hp?.querySelectorAll('.sw-insp__pip')).toHaveLength(anchorHp);
-    const tags = [...document.querySelectorAll('.sw-insp__tag')].map((t) => t.textContent);
-    expect(tags).toEqual(['Chain', 'Never moves']);
-    expect(q('.sw-insp__tag')?.getAttribute('title')).toMatch(/Yanks/);
+    const tags = [...document.querySelectorAll('.sw-insp__tag')].map((el) => el.textContent);
+    expect(tags).toEqual([t('ui.tags.chain.label'), t('ui.tags.still.label')]);
+    expect(q('.sw-insp__tag')?.getAttribute('title')).toBe(t('ui.tags.chain.tip'));
+    const chain = (dir: 'N' | 'S') =>
+      escapeRe(t('words.chain.lead', { dir: t(dir === 'N' ? 'words.dir.N' : 'words.dir.S') }));
     expect(q('.sw-insp__line[data-intent]')?.textContent).toMatch(
-      /^Chain up-right: .* Chain down-left: /,
+      new RegExp(`^${chain('N')}: .* ${chain('S')}: `),
     );
-    expect(document.body.textContent).toContain('Rime it to freeze its chain.');
+    expect(document.body.textContent).toContain(t('units.anchor.tip').split('.')[0] as string);
     // hud17 (casual 101): three short lines (does, weak spot, beat it); the rest behind "More".
     const shown = document.querySelectorAll('.sw-insp__lines:not(.sw-insp__more) .sw-insp__line');
     expect(shown.length).toBeLessThanOrEqual(3);
-    expect(shown[1]?.textContent).toMatch(/^Weak spot: /);
-    expect(shown[2]?.textContent).toMatch(/^Beat it: /);
+    expect(shown[1]?.textContent).toBe(t('hud.boss.weakAnchor'));
+    expect(shown[2]?.textContent).toMatch(copyPattern('hud.insp.beatIt', {}, { start: true }));
     const more = q<HTMLButtonElement>('.sw-insp__morebtn');
     expect(more?.hidden).toBe(false);
     expect(q('.sw-insp__more')?.hidden).toBe(true);
     expect(q('.sw-insp__tags')?.hidden).toBe(true);
     more?.click();
     expect(q('.sw-insp__more')?.hidden).toBe(false);
-    expect(more?.textContent).toBe('Less');
+    expect(more?.textContent).toBe(t('hud.insp.less'));
     hud.inspect({ kind: 'unit', unit: 'w', x: 0, y: 7 }, s);
     expect(q('.sw-insp__hp')?.hidden).toBe(true);
     expect(q('.sw-insp__tags')?.hidden).toBe(true);
@@ -293,16 +302,16 @@ describe('HUD', () => {
     if (!b) throw new Error('no battle');
     hud.sync({ ...state, battle: { ...b, phase: 'deploy' } });
     const end = q<HTMLButtonElement>('button.sw-end__btn');
-    expect(end?.textContent).toContain('Begin');
+    expect(end?.textContent).toContain(t('hud.end.begin'));
     expect(end?.disabled).toBe(false);
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
     expect(intents.map((i) => i.kind)).toEqual(['endTurn']);
     hud.setBusy(true);
-    expect(end?.textContent).toContain('Skip');
+    expect(end?.textContent).toContain(t('hud.end.skip'));
     hud.setBusy(false);
     hud.sync(state);
-    expect(end?.textContent).toContain('End turn');
+    expect(end?.textContent).toContain(t('hud.end.word'));
   });
 
   it('End turn is loud only once every wright has acted, and its confirm says who has not', () => {
@@ -310,14 +319,14 @@ describe('HUD', () => {
     expect(end?.className).not.toContain('sw-hb--primary');
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
-    expect(end?.textContent).toMatch(/End turn\?/);
-    expect(end?.textContent).toMatch(/All 3 can still act/);
+    expect(end?.textContent).toContain(t('hud.end.ask'));
+    expect(end?.textContent).toContain(t('hud.idle.all', { n: 3 }));
     const b = state.battle;
     if (!b) throw new Error('no battle');
     const done = b.units.map((u) => (u.side === 'wright' ? { ...u, acted: true } : u));
     hud.sync({ ...state, battle: { ...b, units: done } });
     expect(end?.className).toContain('sw-hb--primary');
-    expect(end?.textContent).not.toMatch(/can still act/);
+    expect(end?.textContent).not.toMatch(copyPattern('hud.idle.all'));
     expect(q('.sw-wcard[data-state="done"]')).toBeTruthy();
   });
 
@@ -333,18 +342,22 @@ describe('HUD', () => {
       c.getAttribute('data-state'),
     );
     expect(states.filter((x) => x === 'done')).toHaveLength(2);
-    expect(card('Osric')?.getAttribute('data-state')).toBe('ready');
-    expect(card('Wren')?.getAttribute('aria-label')).toMatch(/done$/);
+    expect(card(HEROES.osric.name)?.getAttribute('data-state')).toBe('ready');
+    expect(card(HEROES.wren.name)?.getAttribute('aria-label')).toMatch(
+      new RegExp(`${escapeRe(t('hud.dock.done'))}$`, 'i'),
+    );
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
-    expect(end?.textContent).toMatch(/Osric can still act/);
+    expect(end?.textContent).toContain(t('hud.idle.one', { who: HEROES.osric.name }));
     // intro10: two read by name, short enough for the button at 360.
     hud.setActive?.(['osric', 'hesper']);
-    expect(end?.textContent).toMatch(/Osric, Hesper to act/);
+    expect(end?.textContent).toContain(
+      t('hud.idle.two', { a: HEROES.osric.name, b: HEROES.hesper.name }),
+    );
     // Nobody left: End turn goes loud and the confirm drops the count.
     hud.setActive?.([]);
     expect(end?.className).toContain('sw-hb--primary');
-    expect(end?.textContent).not.toMatch(/can still act/);
+    expect(end?.textContent).not.toMatch(copyPattern('hud.idle.one'));
     hud.setActive?.(null);
   });
 
@@ -380,7 +393,7 @@ describe('HUD', () => {
     expect(q('.sw-abil__who')?.textContent).toBe('Wren: aiming Bolt');
     expect(bolt.textContent).toMatch(/Hits 3 · range 1–4/);
     expect(bolt.textContent).toMatch(/Zap in a straight line/);
-    expect(bolt.textContent).toMatch(/Tap a marked tile/);
+    expect(bolt.textContent).toMatch(copyPattern('hud.abil.markedTile'));
     expect(move?.getAttribute('aria-pressed')).toBe('false');
     move?.click();
     expect(extras.map((e) => e.kind)).toEqual(['move']);
@@ -394,14 +407,16 @@ describe('HUD', () => {
     // taps2 (critic-casual #7): Confirm never takes Move's slot; Move stays.
     expect(move?.hidden).toBe(false);
     expect(confirm?.closest('.sw-abil__act')).toBeNull();
-    expect(confirm?.getAttribute('aria-label')).toMatch(/^Confirm Bolt\. You can undo it/);
+    expect(confirm?.getAttribute('aria-label')).toBe(
+      t('hud.abil.confirmLabel', { name: loadContent().abilities.bolt.name, warn: '' }),
+    );
     confirm?.click();
     expect(extras.map((e) => e.kind)).toEqual(['confirm']);
 
     hud.setCommand({ canMove: false, usable: [], confirm: null });
     hud.setSelection({ unit: 'wren', ability: null });
     expect(bolt.disabled).toBe(true);
-    expect(bolt.textContent).toMatch(/Needs a target in a line within 4/);
+    expect(bolt.textContent).toContain(t('words.needs.bolt'));
     expect(move?.disabled).toBe(true);
     // Off, not silent: the rail hears the tap and asks the scene, which says why (input3).
     extras.length = 0;
@@ -424,14 +439,14 @@ describe('HUD', () => {
     const btn = q<HTMLButtonElement>('.sw-abtn[data-pending]');
     expect(btn).toBeTruthy();
     expect(btn?.getAttribute('aria-pressed')).toBe('true');
-    expect(btn?.textContent).toMatch(/Kills the |kills the /);
-    expect(btn?.textContent).toMatch(/Tap again or Confirm/);
+    expect(btn?.textContent).toMatch(copyPattern('outcome.kills', {}, { flags: 'i' }));
+    expect(btn?.textContent).toContain(t('hud.abil.tapOrConfirm'));
     expect(q<HTMLButtonElement>('button.sw-abil__confirm')?.hidden).toBe(false);
     // Stepping back to aiming brings the effect line back.
     hud.setCommand({ canMove: true, usable: [act.ability], confirm: null });
     hud.showPreview(null);
     expect(q('.sw-abtn[data-pending]')).toBeNull();
-    expect(q('.sw-abtn[data-aiming]')?.textContent).toMatch(/Tap a marked tile/);
+    expect(q('.sw-abtn[data-aiming]')?.textContent).toMatch(copyPattern('hud.abil.markedTile'));
   });
 
   it('the help line can be nudged when a tap changes nothing else (input3)', () => {
@@ -469,15 +484,15 @@ describe('HUD', () => {
   it('openPause opens the pause panel as the Pause button does', () => {
     hud.openPause();
     expect(intents.map((i) => i.kind)).toEqual(['pause']);
-    expect(byText('Resume')).toBeTruthy();
-    byText('Resume')?.click();
+    expect(byText(t('hud.pause.resume'))).toBeTruthy();
+    byText(t('hud.pause.resume'))?.click();
     expect(extras.map((e) => e.kind)).toContain('resume');
   });
 
   it('plays a step banner and a house hit with durations', () => {
-    const t = hud.play([{ type: 'step', step: 'telegraph', turn: 1 } as GameEvent], state);
-    expect(t).toBeGreaterThan(0);
-    expect(root.textContent).toMatch(/Heads up/);
+    const dur = hud.play([{ type: 'step', step: 'telegraph', turn: 1 } as GameEvent], state);
+    expect(dur).toBeGreaterThan(0);
+    expect(root.textContent).toContain(t('words.banner.telegraph.title'));
     const h = hud.play(
       [
         {
@@ -508,20 +523,21 @@ describe('HUD', () => {
         vols[b] = v;
       },
     });
-    const mute = root.querySelector<HTMLButtonElement>('button[aria-label^="Sound on"]');
+    const mute = root.querySelector<HTMLButtonElement>(`button[aria-label="${t('hud.mute.on')}"]`);
     expect(mute).toBeTruthy();
     mute?.click();
     expect(muted).toBe(true);
-    expect(mute?.getAttribute('aria-label')).toMatch(/^Sound off/);
+    expect(mute?.getAttribute('aria-label')).toBe(t('hud.mute.off'));
   });
 
   it('hides the mute toggle with no audio', () => {
-    expect(root.querySelector('button[aria-label^="Sound"]')).toBeNull();
+    expect(root.querySelector(`button[aria-label="${t('hud.mute.on')}"]`)).toBeNull();
+    expect(root.querySelector(`button[aria-label="${t('hud.mute.off')}"]`)).toBeNull();
   });
 
   it('keeps the Drowned-act speed in its own save slot', () => {
     expect(hud.speed).toBe(1);
-    root.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
+    root.querySelector<HTMLButtonElement>(`button[aria-label="${t('hud.pause.label')}"]`)?.click();
     byText('2×')?.click();
     expect(extras).toContainEqual({ kind: 'speed', speed: 2 });
     expect(hud.speed).toBe(2);
@@ -534,12 +550,13 @@ describe('HUD', () => {
   });
 
   it('pause has resume, speed and quit', () => {
-    root.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
+    const pause = `button[aria-label="${t('hud.pause.label')}"]`;
+    root.querySelector<HTMLButtonElement>(pause)?.click();
     expect(intents.map((i) => i.kind)).toContain('pause');
     expect(byText('1×')).toBeTruthy();
-    byText('Resume')?.click();
-    root.querySelector<HTMLButtonElement>('button[aria-label="Pause"]')?.click();
-    byText('Back to title')?.click();
+    byText(t('hud.pause.resume'))?.click();
+    root.querySelector<HTMLButtonElement>(pause)?.click();
+    byText(t('hud.backToTitle'))?.click();
     expect(extras.map((e) => e.kind)).toContain('quit');
   });
 
@@ -592,14 +609,15 @@ describe('HUD', () => {
     hud.showPreview(p);
     // Numbers hold to their words with non-breaking spaces (polish11): read them as spaces.
     const line = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ');
-    expect(line).toMatch(/^After this \w+, if you end turn:/);
+    expect(line).toMatch(copyPattern('readout.afterLead', {}, { start: true }));
     const before = fc.summary.housesHit;
     const after = rules.forecastTurn(p.state).summary.housesHit;
     if (before !== after) expect(line).toContain(`${before} → ${after}`);
-    if (after > 0) expect(line).not.toMatch(/houses safe/);
+    if (after > 0) expect(line).not.toContain(t('readout.housesSafe'));
     // Said once: the kill is on the ability's panel, not on the readout line.
-    expect(line).not.toMatch(/kills/i);
-    expect(q('.sw-abtn[data-pending]')?.textContent ?? '').toMatch(/kills /i);
+    const kills = copyPattern('outcome.kills', {}, { flags: 'i' });
+    expect(line).not.toMatch(kills);
+    expect(q('.sw-abtn[data-pending]')?.textContent ?? '').toMatch(kills);
   });
 
   it('an action preview while End turn is armed reads as the action, not the forecast (truth15)', () => {
@@ -618,10 +636,10 @@ describe('HUD', () => {
     hud.showPreview(p);
     const line = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ');
     // Before truth15 this read "If you end turn now: houses safe" from the action's own events.
-    expect(line).not.toMatch(/^If you end turn now/);
-    expect(line).toMatch(/^After this \w+, if you end turn:/);
+    expect(line.startsWith(t('readout.forecastLead'))).toBe(false);
+    expect(line).toMatch(copyPattern('readout.afterLead', {}, { start: true }));
     const after = rules.forecastTurn(p.state).summary.housesHit;
-    if (after > 0) expect(line).not.toMatch(/houses safe/);
+    if (after > 0) expect(line).not.toContain(t('readout.housesSafe'));
     // End turn let go: the next tap on it arms again instead of ending the turn.
     intents.length = 0;
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
@@ -631,6 +649,11 @@ describe('HUD', () => {
 
   it('a move that leaves the hero no target says so before it is made (truth15)', () => {
     const rules = createRules(loadContent());
+    const cantRe = (anchor: boolean) => {
+      const a = copyPattern('hud.forecast.cantAct', {}, { anchor }).source;
+      const h = copyPattern('hud.forecast.cantHit', {}, { anchor }).source;
+      return new RegExp(`(${a})|(${h})`);
+    };
     let stuck = 0;
     let free = 0;
     for (const sit of SITUATIONS) {
@@ -649,7 +672,7 @@ describe('HUD', () => {
           expect(line).toBeNull();
           free++;
         } else {
-          expect(line).toMatch(/^[A-Z]\w+ can’t (act|hit a Drowned) from there$/);
+          expect(line).toMatch(cantRe(true));
           stuck++;
           if (stuck === 1) {
             // And the readout carries it, on the move's own line.
@@ -658,9 +681,7 @@ describe('HUD', () => {
             hud.setForecast(rules.forecastTurn(g));
             hud.setSelection({ unit: m.unit, ability: null });
             hud.showPreview(p);
-            expect(q('.sw-read')?.textContent ?? '').toMatch(
-              /can’t (act|hit a Drowned) from there/,
-            );
+            expect(q('.sw-read')?.textContent ?? '').toMatch(cantRe(false));
           }
         }
       }
@@ -675,7 +696,7 @@ describe('HUD', () => {
     hud.setForecast(fc);
     const fcEl = () => q('.sw-end__fc') as HTMLElement | null;
     const fcLine = () => (fcEl()?.hidden ? '' : (fcEl()?.textContent ?? ''));
-    expect(fcLine()).toMatch(/^If you end turn now:/);
+    expect(fcLine().startsWith(t('readout.forecastLead'))).toBe(true);
     const act = rules
       .legalActions(state)
       .find((a) => a.type === 'ability' && rules.previewAction(state, a).summary.kills > 0);
@@ -688,17 +709,17 @@ describe('HUD', () => {
     const after = rules.forecastTurn(p.state).summary.housesHit;
     // Numbers hold to their words with non-breaking spaces (polish11): read them as spaces.
     const line = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ');
-    expect(line).toMatch(/^After this \w+, if you end turn:/);
-    if (after === 0 && fc.summary.housesHit === 0) expect(line).toContain('houses safe');
+    expect(line).toMatch(copyPattern('readout.afterLead', {}, { start: true }));
+    if (after === 0 && fc.summary.housesHit === 0) expect(line).toContain(t('readout.housesSafe'));
     // Let go of the preview and the standing forecast is back.
     hud.showPreview(null);
-    expect(fcLine()).toMatch(/^If you end turn now:/);
+    expect(fcLine().startsWith(t('readout.forecastLead'))).toBe(true);
   });
 
   it('a switched-off Undo or Restart turn answers a tap with the reason', () => {
     const ctl = q('.sw-ctl') as HTMLElement;
-    const undo = byText('Undo') as HTMLButtonElement;
-    const rewind = byText('Restart turn') as HTMLButtonElement;
+    const undo = byText(t('words.undo.label')) as HTMLButtonElement;
+    const rewind = byText(t('words.undo.restart')) as HTMLButtonElement;
     expect(undo.disabled).toBe(true);
     expect(rewind.disabled).toBe(true);
     // happy-dom lays nothing out: give the two buttons their own boxes.
@@ -710,13 +731,13 @@ describe('HUD', () => {
       ctl.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: 10, bubbles: true }));
     const line = () => q('.sw-read')?.textContent ?? '';
     tap(10);
-    expect(line()).toBe('Nothing to undo yet. Takes back your last move or ability.');
+    expect(line()).toBe(`${t('words.undo.none')} ${t('words.undo.tip')}`);
     expect(q('.sw-read')?.hasAttribute('data-nudge')).toBe(true);
     tap(70);
-    expect(line()).toBe('Nothing to restart yet this turn.');
+    expect(line()).toBe(t('hud.undo.noRestart'));
     // The next thing the player does clears it.
     hud.setSelection({ unit: 'wren', ability: null });
-    expect(line()).not.toMatch(/restart/i);
+    expect(line()).not.toContain(t('hud.undo.noRestart'));
     // D-032: Restart turn is unlimited, so there is no "used up" line any more.
     const b = state.battle;
     if (!b) throw new Error('no battle');
@@ -729,20 +750,24 @@ describe('HUD', () => {
     hud.sync(state);
     tap(10);
     // Until core's step undo lands, an ability still cannot be taken back by Undo.
-    expect(line()).toMatch(/^Undo takes back a move\./);
+    expect(line().startsWith(t('hud.undo.move'))).toBe(true);
     expect(intents.some((i) => i.kind === 'undoMove' || i.kind === 'rewind')).toBe(false);
   });
 
   it('marks the moment the Engine wakes with a banner (qa 4)', () => {
-    const t = hud.play(
+    const dur = hud.play(
       [{ type: 'bossPhase', unit: 'd1', phase: 2, def: 'engine', hp: 6 } as GameEvent],
       state,
     );
-    expect(t).toBeGreaterThan(0);
+    expect(dur).toBeGreaterThan(0);
     const banner = q('.sw-banner');
     expect(banner?.hasAttribute('data-on')).toBe(true);
-    expect(banner?.textContent).toMatch(/The Engine wakes/);
-    expect(banner?.textContent).toMatch(/The Maelstrom is broken/);
+    expect(banner?.textContent).toContain(
+      t('words.phase.title', { name: loadContent().units.engine?.name ?? '?' }),
+    );
+    expect(banner?.textContent).toMatch(
+      copyPattern('words.phase.note', { prev: loadContent().units.maelstrom?.name ?? '?' }),
+    );
     hud.update(10);
     expect(banner?.hasAttribute('data-on')).toBe(false);
   });
@@ -750,8 +775,8 @@ describe('HUD', () => {
   it('a battle with no run does not claim to be saved (qa 16)', () => {
     hud.play([{ type: 'battleWon', reason: 'survived' } as GameEvent], state);
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Town hits');
-    expect(text).not.toMatch(/Saved/);
+    expect(text).toContain(t('words.stats.townHits'));
+    expect(text).not.toContain(t('words.foot.saved'));
   });
 
   it('shows a result panel with glass lost, mending and Continue', () => {
@@ -766,9 +791,9 @@ describe('HUD', () => {
       state,
     );
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Town hits');
-    expect(text).toContain('Town +1');
-    byText('Continue')?.click();
+    expect(text).toContain(t('words.stats.townHits'));
+    expect(text).toContain(`${t('words.town')} +1`);
+    byText(t('words.go.continue'))?.click();
     expect(extras.map((e) => e.kind)).toContain('continue');
   });
 
@@ -809,9 +834,8 @@ describe('HUD', () => {
     hud.showPreview(p);
     const after = rules.applyAction(state, a).state.battle!.glass;
     expect(glass - after).toBe(1);
-    expect((q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ')).toMatch(
-      /^Costs the town 1 now · then /,
-    );
+    const read = (q('.sw-read')?.textContent ?? '').replace(/\u00a0/g, ' ').toLowerCase();
+    expect(read.startsWith(`${t('readout.costsNow', { n: 1 }).toLowerCase()} · `)).toBe(true);
     const pending = root.querySelectorAll('.sw-glass__mark[data-pending]');
     expect(pending).toHaveLength(1);
     expect(root.querySelectorAll('.sw-glass__mark[data-on]:not([data-pending])')).toHaveLength(
@@ -834,9 +858,9 @@ describe('HUD', () => {
   it('shows the loss panel the same way', () => {
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
     // refine3 #10: turn 4 of 5 with the Drowned standing is no near miss.
-    expect(document.body.textContent).toContain('The Drowned held the shore. Try again?');
-    expect(document.body.textContent).not.toContain('So close!');
-    expect(byText('Continue')).toBeTruthy();
+    expect(document.body.textContent).toContain(t('words.result.lost'));
+    expect(document.body.textContent).not.toContain(t('words.result.near'));
+    expect(byText(t('words.go.continue'))).toBeTruthy();
   });
 
   it('a loss with the retry offered: Try again, Give up the run, Quit (D-030a)', () => {
@@ -849,14 +873,12 @@ describe('HUD', () => {
     ] as unknown as GameEvent[];
     hud.heard?.(lost);
     hud.play(lost, state);
-    expect(document.body.textContent).toContain(
-      '2 house hits on turn 2 were too much for the town',
-    );
+    expect(document.body.textContent).toContain(t('words.loss.hits', { n: 2, turn: 2 }));
     expect(q('[data-testid="result-continue"]')).toBeNull();
     expect(q('[data-testid="result-quit"]')).toBeTruthy();
     expect(q('[data-testid="result-end-run"]')).toBeTruthy();
     // battles13: Try again on Easy, the same battle with every wave halved.
-    expect(q('[data-testid="result-easy"]')?.textContent).toBe('Try again on Easy');
+    expect(q('[data-testid="result-easy"]')?.textContent).toBe(t('hud.easyRetry'));
     q<HTMLButtonElement>('[data-testid="result-retry"]')?.click();
     expect(extras.map((e) => e.kind)).toEqual(['retry']);
     make();
@@ -887,18 +909,16 @@ describe('HUD', () => {
       { type: 'battleLost', reason: 'glassEmpty' },
     ] as unknown as GameEvent[]);
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' }] as GameEvent[], state);
-    expect(document.body.textContent).toContain(
-      '3 house hits on turn 3 were too much for the town',
-    );
+    expect(document.body.textContent).toContain(t('words.loss.hits', { n: 3, turn: 3 }));
   });
 
   it('the tutorial loss has no way to end the run (D-030a)', () => {
     hud.offerRetry?.('tutorial');
     hud.play([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], state);
-    expect(q('[data-testid="result-retry"]')?.textContent).toContain('Try again');
+    expect(q('[data-testid="result-retry"]')?.textContent).toContain(t('words.retry'));
     expect(q('[data-testid="result-end-run"]')).toBeNull();
     expect(q('[data-testid="result-easy"]')).toBeNull();
-    expect(document.body.textContent).not.toContain('The run ends here');
+    expect(document.body.textContent).not.toContain(t('words.foot.runLost'));
   });
 
   it('highlights one named part at a time, and clears with null', () => {
@@ -963,7 +983,7 @@ describe('HUD', () => {
     hud.update(10);
     expect(line()).toBe('');
     hud.update(15);
-    expect(line()).toMatch(/^Tap a hero to move or act/);
+    expect(line()).toBe(t('ui.idle.act'));
     expect(q('.sw-units')?.hasAttribute('data-hl')).toBe(true);
     // Any tap sends it away, and it never comes back this battle.
     document.dispatchEvent(new Event('pointerdown'));
@@ -993,7 +1013,7 @@ describe('HUD', () => {
     expect(q('.sw-read[data-help]')).toBeNull();
     hud.setBusy(false);
     hud.update(25);
-    expect(line()).toMatch(/^Tap a hero/);
+    expect(line()).toBe(t('ui.idle.act'));
   });
 
   it('a prompt line keeps its words when the nudge comes: only the outline is added', () => {
@@ -1012,8 +1032,8 @@ describe('HUD', () => {
     for (const u of state.battle?.units ?? []) if (u.side === 'wright') u.acted = true;
     hud.sync(state);
     hud.update(25);
-    expect(q('.sw-read')?.textContent).toMatch(/Tap End turn/);
-    expect(byText('End turn')?.hasAttribute('data-hl')).toBe(true);
+    expect(q('.sw-read')?.textContent).toBe(t('ui.idle.end'));
+    expect(byText(t('hud.end.word'))?.hasAttribute('data-hl')).toBe(true);
   });
 
   it('a boss battle reads "Turn N · Boss" on one line (refine3 #10)', () => {
@@ -1023,7 +1043,7 @@ describe('HUD', () => {
     b.turnLimit = 0;
     b.kind = 'boss';
     hud.sync(state);
-    expect(q('.sw-turn')?.textContent).toMatch(/^Turn\s*\d+ · Boss$/);
+    expect(q('.sw-turn')?.textContent).toMatch(turnRe(t('words.bossTurn')));
   });
 
   it('the final reads "Turn N · Final", like a boss fight (critic5 #13)', () => {
@@ -1032,12 +1052,12 @@ describe('HUD', () => {
     b.turnLimit = 0;
     b.kind = 'final';
     hud.sync(state);
-    expect(q('.sw-turn')?.textContent).toMatch(/^Turn\s*\d+ · Final$/);
+    expect(q('.sw-turn')?.textContent).toMatch(turnRe(t('hud.turn.final')));
   });
 
   it('the restart button says Restart turn, never an old name (D-032)', () => {
-    expect(root.innerHTML).not.toMatch(/Stillwater/);
-    expect(root.querySelector('[aria-label^="Restart turn"]')).not.toBeNull();
+    expect(root.innerHTML).not.toMatch(/Stillwater/); // literal: an old name that must not come back
+    expect(root.querySelector(`[aria-label^="${t('words.undo.restart')}"]`)).not.toBeNull();
   });
 
   it('reports non-negative safe insets', () => {
@@ -1074,19 +1094,19 @@ describe('HUD', () => {
 
 describe('an armed ability says its numbers once (ux10, critic9)', () => {
   it('drops the hit the stat line already gives', () => {
-    expect(aimedShort('draft')).toBe('Pulls the first unit 2 tiles');
-    expect(aimedShort('gust')).toBe('Hurls the first unit until it slams');
-    expect(aimedShort('rime')).toBe('Freezes the first unit in line');
-    expect(aimedShort('bolt')).toBe('Zap in a straight line');
+    expect(aimedShort('draft')).toBe(t('hud.firstInLine.draft'));
+    expect(aimedShort('gust')).toBe(t('hud.firstInLine.gust'));
+    expect(aimedShort('rime')).toBe(t('hud.firstInLine.rime'));
+    expect(aimedShort('bolt')).toBe(loadContent().abilities.bolt.action);
   });
 });
 
 describe('nothing to do says why (rime1)', () => {
   it('whyNothing: after a move, or use it here, when the wright can still move (critic3 #8)', () => {
-    expect(whyNothing(true, false, true)).toBe('Nothing in line — use it after a move');
+    expect(whyNothing(true, false, true)).toBe(t('hud.why.empty'));
     expect(whyNothing(true, false, false)).toBeNull();
-    expect(whyNothing(false, true, true)).toBe('No Drowned in reach — move, or use it here');
-    expect(whyNothing(false, true, false)).toBe('No Drowned in reach');
+    expect(whyNothing(false, true, true)).toBe(t('hud.why.noFoeMove'));
+    expect(whyNothing(false, true, false)).toBe(t('hud.why.noFoe'));
     expect(whyNothing(false, false, true)).toBeNull();
   });
 
@@ -1094,19 +1114,19 @@ describe('nothing to do says why (rime1)', () => {
     hud.setSelection({ unit: 'wren', ability: null });
     hud.setCommand({ canMove: true, usable: [], confirm: null });
     const bolt = byText('Bolt') as HTMLButtonElement;
-    expect(bolt.textContent).toMatch(/Nothing in line — use it after a move/);
-    expect(bolt.getAttribute('aria-label')).toMatch(/Use it after a move/);
+    expect(bolt.textContent).toContain(t('hud.why.empty'));
+    expect(bolt.getAttribute('aria-label')).toContain(t('hud.abil.aria.afterMove'));
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null, foes: [] });
     expect(bolt.disabled).toBe(false);
-    expect(bolt.textContent).toMatch(/No Drowned in reach — move, or use it here/);
+    expect(bolt.textContent).toContain(t('hud.why.noFoeMove'));
     hud.setSelection({ unit: 'wren', ability: 'bolt' });
-    expect(bolt.textContent).toMatch(/No Drowned in reach — move, or use it here/);
+    expect(bolt.textContent).toContain(t('hud.why.noFoeMove'));
     // With a Drowned in reach, the plain words come back.
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null, foes: ['bolt'] });
-    expect(bolt.textContent).not.toMatch(/No Drowned/);
+    expect(bolt.textContent).not.toContain(t('hud.why.noFoe'));
     // Unknown (no `foes`): say nothing.
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null });
-    expect(bolt.textContent).not.toMatch(/No Drowned/);
+    expect(bolt.textContent).not.toContain(t('hud.why.noFoe'));
   });
 
   it('End turn skips the Confirm when no wright can act, and keeps it when one can', () => {
@@ -1115,13 +1135,13 @@ describe('nothing to do says why (rime1)', () => {
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
     expect(intents.map((i) => i.kind)).toContain('endTurn');
-    expect(end?.textContent).not.toMatch(/End turn\?/);
+    expect(end?.textContent).not.toContain(t('hud.end.ask'));
     intents.length = 0;
     hud.setActive?.(['osric']);
     end?.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
     end?.click();
     expect(intents.map((i) => i.kind)).not.toContain('endTurn');
-    expect(end?.textContent).toMatch(/End turn\?/);
+    expect(end?.textContent).toContain(t('hud.end.ask'));
   });
 
   it('clickWord: the last press decides, and a device with no mouse always reads Tap', () => {
@@ -1138,14 +1158,14 @@ describe('nothing to do says why (rime1)', () => {
     const bolt = byText('Bolt') as HTMLButtonElement;
     bolt.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
     hud.sync(state);
-    expect(bolt.textContent).toMatch(/Click a marked tile/);
+    expect(bolt.textContent).toContain(t('hud.abil.markedTile', { tap: 'Click' }));
     // A finger on the board (not a HUD button) is the most recent press.
     document.body.dispatchEvent(
       new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }),
     );
     hud.sync(state);
-    expect(bolt.textContent).toMatch(/Tap a marked tile/);
-    expect(bolt.textContent).not.toMatch(/Click/);
+    expect(bolt.textContent).toContain(t('hud.abil.markedTile', { tap: 'Tap' }));
+    expect(bolt.textContent).not.toMatch(/Click/); // literal: clickWord's word, written in hud/copy.ts
   });
 });
 

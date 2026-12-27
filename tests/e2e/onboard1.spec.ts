@@ -10,7 +10,8 @@
  * The hub is the dev server's local fake (`?sw=fake`), behind the fixture's stub of the real one.
  */
 import { expect, type Page, test } from './fixtures';
-import { boot, DEV_URL, pickDifficulty, shot } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, pickDifficulty, shot } from './helpers';
+import { anyOf, LOSS_CAUSE } from './keys-b';
 
 type SwEvent = { type: string; payload: Record<string, unknown> };
 type Probe = {
@@ -111,17 +112,17 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
   await loseByWaiting(page);
   const retry = page.getByTestId('result-retry');
   await expect(retry).toBeVisible();
-  await expect(retry).toHaveText('Try again');
+  await expect(retry).toHaveText(copy('words.retry'));
   await expect(page.getByTestId('result-end-run')).toHaveCount(0);
   const panel = page.locator('body');
   // refine3 #10: "So close!" only for a real near miss; a lost-by-waiting battle usually isn't.
-  await expect(page.locator('.sw-panel')).toContainText(/So close!|The Drowned held the shore/);
-  await expect(panel).toContainText(
-    /(\d+ house hits? on turn \d+ (?:was|were) too much for the town|The town fell on turn \d+)\. Tip: End turn warns you first/,
+  await expect(page.locator('.sw-panel')).toContainText(
+    anyOf(copyPattern('words.result.near'), copyPattern('words.result.lost')),
   );
-  await expect(panel).toContainText('This one is practice.');
-  await expect(panel).not.toContainText('The run ends here');
-  await expect(panel).not.toContainText('Lowmere');
+  await expect(panel).toContainText(LOSS_CAUSE);
+  await expect(panel).toContainText(copy('words.foot.practice'));
+  await expect(panel).not.toContainText(copy('words.foot.runLost'));
+  await expect(panel).not.toContainText(copy('flow.strip.home'));
   await shot(page, 'onboard1/tutorial-loss-390');
   expect(await events(page)).toEqual(['squallwright.run_begun']);
 
@@ -153,9 +154,9 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
   // Lost twice, retried twice: D-032 has no limit, and a retry reports nothing.
   for (let attempt = 0; attempt < 2; attempt++) {
     await loseByWaiting(page);
-    await expect(page.getByTestId('result-retry')).toHaveText('Try again');
-    await expect(page.getByTestId('result-end-run')).toHaveText('Give up the run');
-    await expect(panel).toContainText('Start this battle over with the town as it was. No limit.');
+    await expect(page.getByTestId('result-retry')).toHaveText(copy('words.retry'));
+    await expect(page.getByTestId('result-end-run')).toHaveText(copy('words.giveUp'));
+    await expect(panel).toContainText(copy('words.foot.retry'));
     if (attempt === 0) await shot(page, 'onboard1/run-loss-390');
     await page.getByTestId('result-retry').click();
     await atStart(page, full);

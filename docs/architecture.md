@@ -192,8 +192,8 @@ const EMPTY_STATE: GameState;     // { version: 1, run: null, battle: null }
   `discard(save)`. A save of another version is discarded with a dev warning.
 - **Replays and the bot.** A battle is reproducible from `(BattleSetup, actions[])` (`replay.ts`:
   `replay`, `battleState`). The bot (`bot.ts`: `chooseBotAction`, `scoreAction`, `scorePreview`,
-  `threatOf`) picks from `legal()` using previews only. `fake-rules.ts` is a stand-in rules API
-  for tests.
+  `threatOf`) picks from `legal()` using previews only. The controller's tests run on the real
+  rules, with seeded battles on content maps from `test/fixtures.ts`.
 
 ## 6. Content: JSON location and loading (C6)
 

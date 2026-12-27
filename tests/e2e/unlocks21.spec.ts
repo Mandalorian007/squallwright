@@ -7,9 +7,20 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/unlocks21/.
  */
 import type { Page } from '@playwright/test';
+import { loadContent } from '../../src/content/index';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, pastCalm, screen, shot } from './helpers';
+import {
+  animationsDone,
+  boot,
+  copy,
+  copyPattern,
+  DEV_URL,
+  pastCalm,
+  screen,
+  shot,
+} from './helpers';
+import { anyOf } from './keys-b';
 
 interface Win {
   __sw: {
@@ -30,6 +41,14 @@ interface Win {
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 const tid = (page: Page, id: string) => page.getByTestId(id);
+const HOARFROST = loadContent().upgrades.hoarfrost.name;
+const GO = anyOf(
+  copyPattern('words.go.continue', {}, { anchor: true }),
+  copyPattern('words.go.seeRun', {}, { anchor: true }),
+);
+const startButton = (page: Page) => page.getByRole('button', { name: copy('title.start') });
+/** "New: Hoarfrost and N more. See Records". */
+const newMany = (more: number) => copy('unlocks.newMany', { name: HOARFROST, more });
 
 /** Deploy (if the battle opens on it) until the board is in play. */
 async function toPlay(page: Page): Promise<void> {
@@ -111,7 +130,7 @@ test('crossing a threshold reveals the unlock; Records lists it with progress', 
   await seed(page, { 'mill-dam': 3, blowhole: 2 });
   await expect(screen(page, 'title')).toBeAttached();
   await expect(tid(page, 'unlock-toast')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Start' }).click();
+  await startButton(page).click();
   await expect(screen(page, 'run')).toBeAttached();
   await tid(page, 'run-region-reedwater').click();
   await tid(page, 'run-set-out').click();
@@ -119,16 +138,18 @@ test('crossing a threshold reveals the unlock; Records lists it with progress', 
   await winBattle(page, 1); // 2 stars: 7 in all
   // Not over the board: said once the run screen is up.
   await expect(tid(page, 'unlock-toast')).toHaveCount(0);
-  const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
+  const go = page.locator('.sw-panel').getByRole('button', { name: GO });
   await expect(go.or(screen(page, 'run'))).toBeAttached({ timeout: 20_000 });
   if (await go.isVisible()) await go.click();
   await expect(screen(page, 'run')).toBeAttached({ timeout: 20_000 });
   const toast = tid(page, 'unlock-toast');
   await expect(toast).toBeVisible({ timeout: 10_000 });
-  await expect(toast).toHaveText(/^New: Hoarfrost/);
+  await expect(toast).toHaveText(
+    copyPattern('unlocks.newUpgrade', { name: HOARFROST }, { anchor: true }),
+  );
   await expect(toast).toHaveCount(1);
   // Under the run strip, never over "The Reedwater / Town".
-  await page.waitForTimeout(400);
+  await animationsDone(page);
   const strip = await tid(page, 'run-strip').boundingBox();
   const box = await toast.boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
@@ -136,14 +157,21 @@ test('crossing a threshold reveals the unlock; Records lists it with progress', 
   // Revealed once: back at the title it doesn't say it again.
   await page.evaluate(() => (window as unknown as Win).__sw.toTitle());
   await expect(screen(page, 'title')).toBeAttached();
-  await page.waitForTimeout(1200);
+  // Marked seen when it was said, so no later screen says it again.
+  expect(
+    await page.evaluate(() => localStorage.getItem('thunderclap:squallwright:unlocks')),
+  ).toContain('"hoarfrost"');
   await expect(tid(page, 'unlock-toast')).toHaveCount(0);
   await tid(page, 'title-records').click();
   await expect(tid(page, 'records')).toBeVisible();
   await expect(tid(page, 'unlock-hoarfrost')).toHaveAttribute('data-earned', '');
   await expect(tid(page, 'unlock-dusk')).not.toHaveAttribute('data-earned', '');
-  await expect(tid(page, 'unlock-dusk')).toContainText('7/15 ★');
-  await expect(tid(page, 'records-unlocks-progress')).toContainText('7/15 ★');
+  await expect(tid(page, 'unlock-dusk')).toContainText(
+    copy('unlocks.progress', { got: 7, need: 15 }),
+  );
+  await expect(tid(page, 'records-unlocks-progress')).toContainText(
+    copy('unlocks.progress', { got: 7, need: 15 }),
+  );
   // No scheme earned yet: no colour row.
   await expect(tid(page, 'scheme-usual')).toHaveCount(0);
   await tid(page, 'unlock-dusk').scrollIntoViewIfNeeded();
@@ -155,10 +183,10 @@ test('with Dusk earned the colour row picks it, and the heroes wear it', async (
   await seed(page, { 'mill-dam': 3, blowhole: 3, 'still-pool': 3, 'the-eye': 3, weir: 3 });
   await expect(screen(page, 'title')).toBeAttached();
   // Both unlocks this total crosses, said at the title as one line (stars from before).
-  await expect(tid(page, 'unlock-toast')).toHaveText('New: Hoarfrost and 1 more. See Records', {
+  await expect(tid(page, 'unlock-toast')).toHaveText(newMany(1), {
     timeout: 10_000,
   });
-  await page.waitForTimeout(600);
+  await animationsDone(page);
   await expect(tid(page, 'unlock-toast')).toHaveCount(1);
   await shot(page, 'unlocks21/reveal-title-390x844');
   await tid(page, 'title-records').click();
@@ -175,16 +203,16 @@ test('with Dusk earned the colour row picks it, and the heroes wear it', async (
     0.74, 0.87, 1.18,
   ]);
   // On the board: hero instances draw with the scheme.
-  await page.getByRole('button', { name: 'Start' }).click();
+  await startButton(page).click();
   await tid(page, 'run-region-reedwater').click();
   await tid(page, 'run-set-out').click();
   await expect(screen(page, 'battle')).toBeAttached();
   await toPlay(page);
   await pastCalm(page);
   const before = (await page.evaluate(() => (window as unknown as Win).__sw.heroTint())).drawn;
-  await page.waitForTimeout(800);
-  const after = (await page.evaluate(() => (window as unknown as Win).__sw.heroTint())).drawn;
-  expect(after).toBeGreaterThan(before);
+  await expect
+    .poll(async () => (await page.evaluate(() => (window as unknown as Win).__sw.heroTint())).drawn)
+    .toBeGreaterThan(before);
   await shot(page, 'unlocks21/board-dusk-390x844');
   // The usual colours again: nothing more drawn tinted.
   await page.evaluate(() => (window as unknown as Win).__sw.toTitle());
@@ -217,22 +245,22 @@ test('an old save with every unlock gets one toast; Gilded on the board', async 
     best[m] = 3; // 48 stars
   await seed(page, best);
   await expect(screen(page, 'title')).toBeAttached();
-  await expect(tid(page, 'unlock-toast')).toHaveText('New: Hoarfrost and 4 more. See Records', {
+  await expect(tid(page, 'unlock-toast')).toHaveText(newMany(4), {
     timeout: 10_000,
   });
-  await page.waitForTimeout(800);
+  await animationsDone(page);
   await expect(tid(page, 'unlock-toast')).toHaveCount(1);
   await tid(page, 'title-records').click();
   await tid(page, 'scheme-gilded').scrollIntoViewIfNeeded();
   await tid(page, 'scheme-gilded').click();
   await tid(page, 'records-done').click();
-  await page.getByRole('button', { name: 'Start' }).click();
+  await startButton(page).click();
   await tid(page, 'run-region-reedwater').click();
   await tid(page, 'run-set-out').click();
   await expect(screen(page, 'battle')).toBeAttached();
   await toPlay(page);
   await pastCalm(page);
-  await page.waitForTimeout(600);
+  await animationsDone(page);
   await shot(page, 'unlocks21/board-gilded-390x844');
 });
 
@@ -241,17 +269,17 @@ test.describe('landscape', () => {
   test('the run-screen reveal sits under the strip', async ({ page }) => {
     test.setTimeout(180_000);
     await seed(page, { 'mill-dam': 3, blowhole: 2 });
-    await page.getByRole('button', { name: 'Start' }).click();
+    await startButton(page).click();
     await tid(page, 'run-region-reedwater').click();
     await tid(page, 'run-set-out').click();
     await winBattle(page, 1);
-    const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
+    const go = page.locator('.sw-panel').getByRole('button', { name: GO });
     await expect(go.or(screen(page, 'run'))).toBeAttached({ timeout: 20_000 });
     if (await go.isVisible()) await go.click();
     await expect(screen(page, 'run')).toBeAttached({ timeout: 20_000 });
     const toast = tid(page, 'unlock-toast');
     await expect(toast).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(400);
+    await animationsDone(page);
     const strip = await tid(page, 'run-strip').boundingBox();
     expect((await toast.boundingBox())!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
     await shot(page, 'unlocks21/reveal-run-844x390');

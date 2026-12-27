@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
+import { HEROES } from '../content/registry';
+import { copyPattern } from '../content/testing';
 import oldNeedles from '../game/daily/daily7-needles.json';
 import { dailySetup } from '../game/daily/setup';
 import { createRules } from '../rules';
@@ -7,6 +10,18 @@ import { risenOpening } from '../rules/testing';
 import type { Action, AlmanacCard, GameEvent, GameState, Preview } from '../rules/types';
 import { firstRunBattle } from '../scenes/flow';
 import { endSubtitle, endTurnDelta, glassCost, readPreview } from './readout';
+import { unitShort } from './words';
+
+// The readout's words, from the copy table: the lead, then the parts joined by " · ".
+const FC = t('readout.forecastLead');
+const afterLead = (what: string) => t('readout.afterLead', { what });
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const SAFE = t('readout.housesSafe');
+const delta = (b: number, a: number) => t('readout.delta', { b, a });
+const hits = (n: number) => t('readout.houseHits', { n });
+const WREN = HEROES.wren.name;
+const OSRIC = HEROES.osric.name;
+const fallLine = (who: string) => t('hint.doom.fall', { who });
 
 const state = { version: 1, run: null, battle: null } as unknown as GameState;
 const prev = (events: GameEvent[], housesHit = 0, kills = 0): Preview => ({
@@ -76,8 +91,9 @@ describe('readPreview', () => {
       false,
       { what: 'bolt', before: prev([hit()], 1), after: prev([], 0) },
     );
-    expect(r.text).toBe('After this bolt, if you end turn: house hits 1 → 0');
-    expect(r.text).not.toMatch(/kills|hurts|move/i);
+    expect(r.text).toBe(`${afterLead('bolt')} ${delta(1, 0)}`);
+    expect(r.text).not.toMatch(copyPattern('outcome.kills', {}, { flags: 'i' }));
+    expect(r.text).not.toMatch(copyPattern('readout.hurt', {}, { flags: 'i' }));
     expect(r.warn).toBe(false);
   });
 
@@ -85,7 +101,7 @@ describe('readPreview', () => {
     const won = readPreview(prev([{ type: 'battleWon', reason: 'survived' } as GameEvent]), false, {
       what: 'bolt',
     });
-    expect(won.text).toBe('After this bolt, if you end turn: the battle is won');
+    expect(won.text).toBe(`${afterLead('bolt')} ${t('readout.won')}`);
   });
 
   it('a boss win names the boss, as a cleared shore says so (polish11)', () => {
@@ -97,13 +113,13 @@ describe('readPreview', () => {
       false,
       { what: 'bolt' },
     );
-    expect(boss.text).toBe('Breaks the dredger: battle won');
+    expect(boss.text).toBe(cap(t('readout.bossWon', { boss: unitShort('dredger') })));
     const shore = readPreview(
       prev([{ type: 'battleWon', reason: 'shoreCleared' } as GameEvent]),
       false,
       { what: 'bolt' },
     );
-    expect(shore.text).toBe('Clears the shore: battle won');
+    expect(shore.text).toBe(cap(t('readout.shoreWon')));
   });
 
   it('warns on a forecast house hit', () => {
@@ -122,21 +138,21 @@ describe('readPreview', () => {
       ),
       true,
     );
-    expect(r.text).toBe('If you end turn now: 1 house hit');
+    expect(r.text).toBe(`${FC} ${hits(1)}`);
     expect(r.warn).toBe(true);
     expect(r.parts[0]?.tone).toBe('bad');
   });
 
   it('a safe forecast is calm', () => {
     const r = readPreview(prev([]), true);
-    expect(r.text).toBe('If you end turn now: houses safe');
+    expect(r.text).toBe(`${FC} ${SAFE}`);
     expect(r.warn).toBe(false);
   });
 
   it('a losing forecast warns', () => {
     const r = readPreview(prev([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent]), true);
     expect(r.warn).toBe(true);
-    expect(r.text).toMatch(/the battle is lost/);
+    expect(r.text).toContain(t('readout.lost'));
   });
 
   describe('an action read against the end-turn forecast (critic P1-2)', () => {
@@ -147,11 +163,11 @@ describe('readPreview', () => {
         before: prev([hit(), hit()], 2),
         after: prev([], 0),
       });
-      expect(r.text).toBe('After this bolt, if you end turn: house hits 2 → 0');
-      expect(r.lead).toBe('After this bolt, if you end turn:');
+      expect(r.text).toBe(`${afterLead('bolt')} ${delta(2, 0)}`);
+      expect(r.lead).toBe(afterLead('bolt'));
       expect(r.parts.at(-1)?.tone).toBe('good');
       // Never "houses safe" beside a forecast that says houses will be hit.
-      expect(r.text).not.toMatch(/houses safe/);
+      expect(r.text).not.toContain(SAFE);
     });
     it('says "still" when the action leaves the forecast as it was', () => {
       const r = readPreview(kill, false, {
@@ -159,7 +175,7 @@ describe('readPreview', () => {
         before: prev([hit()], 1),
         after: prev([hit()], 1),
       });
-      expect(r.text).toBe('After this gust, if you end turn: still 1 house hit');
+      expect(r.text).toBe(`${afterLead('gust')} ${t('readout.still', { hits: hits(1) })}`);
       expect(r.parts.at(-1)?.tone).toBe('bad');
     });
     it('names a worse forecast and a lost battle', () => {
@@ -168,20 +184,20 @@ describe('readPreview', () => {
         before: prev([], 0),
         after: prev([hit()], 1),
       });
-      expect(worse.text).toBe('After this move, if you end turn: house hits 0 → 1');
+      expect(worse.text).toBe(`${afterLead('move')} ${delta(0, 1)}`);
       const lost = readPreview(kill, false, {
         what: 'move',
         before: prev([], 0),
         after: prev([{ type: 'battleLost', reason: 'glassEmpty' } as GameEvent], 0),
       });
       // refine2: the forecast is right, but the turn is not over: a warning, not a verdict.
-      expect(lost.text).toBe('Careful: this could end the battle');
+      expect(lost.text).toBe(cap(t('readout.afterLost')));
       expect(lost.warn).toBe(true);
     });
     it('says houses safe when both are calm, and nothing when a forecast is missing', () => {
       expect(
         readPreview(kill, false, { what: 'bolt', before: prev([]), after: prev([]) }).text,
-      ).toBe('After this bolt, if you end turn: houses safe');
+      ).toBe(`${afterLead('bolt')} ${SAFE}`);
       const none = readPreview(kill, false, { what: 'bolt', before: prev([hit()], 1) });
       expect(none.text).toBe('');
       expect(none.lead).toBeNull();
@@ -192,7 +208,7 @@ describe('readPreview', () => {
 describe('the end-turn forecast counts Drowned the weather hurts (qa 13)', () => {
   it('a Drowned that only bumped still counts as hurt in the end-turn forecast', () => {
     const r = readPreview(prev([{ ...dmg('B1', 1), source: 'bump' } as GameEvent]), true);
-    expect(r.text).toBe('If you end turn now: houses safe · 1 Drowned hurt');
+    expect(r.text).toBe(`${FC} ${SAFE} · ${t('readout.hurt', { n: 1 })}`);
   });
 });
 
@@ -202,20 +218,20 @@ describe('end-turn harm to the wrights in an action readout (qa 3)', () => {
   it('names a wright the turn would hurt after the action, changed or not', () => {
     const parts = endTurnDelta(prev([]), prev([dmg('wren', 2)]));
     expect(parts).toEqual([
-      { text: 'houses safe', tone: 'good' },
-      { text: 'Wren takes 2', tone: 'bad' },
+      { text: SAFE, tone: 'good' },
+      { text: `${WREN} takes 2`, tone: 'bad' }, // literal: "takes" is written in readout.ts
     ]);
     const same = endTurnDelta(prev([dmg('wren', 2)]), prev([dmg('wren', 2)]));
-    expect(same.map((p) => p.text)).toEqual(['houses safe', 'Wren takes 2']);
+    expect(same.map((p) => p.text)).toEqual([SAFE, `${WREN} takes 2`]);
   });
 
   it('says down, and safe when the action gets a wright out of harm', () => {
     expect(endTurnDelta(prev([]), prev([down('osric')])).map((p) => p.text)).toEqual([
-      'houses safe',
-      'Osric down',
+      SAFE,
+      `${OSRIC} down`, // literal: "down" / "safe" are written in readout.ts
     ]);
     expect(endTurnDelta(prev([down('osric')]), prev([])).at(-1)).toEqual({
-      text: 'Osric safe',
+      text: `${OSRIC} safe`,
       tone: 'good',
     });
   });
@@ -226,7 +242,7 @@ describe('end-turn harm to the wrights in an action readout (qa 3)', () => {
       before: prev([hit(), hit()], 2),
       after: prev([hit(), dmg('hesper', 1)], 1),
     });
-    expect(r.text).toBe('After this move, if you end turn: house hits 2 → 1 · Hesper takes 1');
+    expect(r.text).toBe(`${afterLead('move')} ${delta(2, 1)} · ${HEROES.hesper.name} takes 1`);
   });
 });
 
@@ -272,7 +288,7 @@ describe('the real rules on the-eye', () => {
     const a: Action = { type: 'move', unit: 'wren', x: 2, y: 3 };
     expect(rules.legalActions(s)).toContainEqual(a);
     const { r, after, done } = read(s, a, 'move');
-    expect(r.text).toBe('After this move, if you end turn: houses safe · Wren down');
+    expect(r.text).toBe(`${afterLead('move')} ${SAFE} · ${WREN} down`);
     expect(r.parts.at(-1)?.tone).toBe('bad');
     expect(after.events.some((e) => e.type === 'wrightDown' && e.unit === 'wren')).toBe(true);
     expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'wren')).toBe(true);
@@ -281,7 +297,7 @@ describe('the real rules on the-eye', () => {
   it('a move that stays clear of the ring adds nothing', () => {
     const s = eye();
     const { r } = read(s, { type: 'move', unit: 'wren', x: 0, y: 4 }, 'move');
-    expect(r.text).toBe('After this move, if you end turn: houses safe');
+    expect(r.text).toBe(`${afterLead('move')} ${SAFE}`);
   });
 });
 
@@ -325,7 +341,7 @@ describe('the glass an action costs now (truth6)', () => {
     expect(glass - r.glassCost).toBe(done);
     const n = ctx.after.summary.housesHit;
     expect(r.text).toBe(
-      `Costs the town 1 now · then ${n > 0 ? `${n} house ${n === 1 ? 'hit' : 'hits'}` : 'houses safe'}`,
+      `${cap(t('readout.costsNow', { n: 1 }))} · ${n > 0 ? t('readout.then', { hits: hits(n) }) : t('readout.thenSafe')}`,
     );
     expect(r.parts[0]?.tone).toBe('bad');
   });
@@ -335,7 +351,7 @@ describe('the glass an action costs now (truth6)', () => {
     expect(glassCost(p)).toBe(1);
     expect(
       readPreview(p, false, { what: 'gust', before: prev([], 0), after: prev([], 0) }).text,
-    ).toBe('Costs the town 1 now · then houses safe');
+    ).toBe(`${cap(t('readout.costsNow', { n: 1 }))} · ${t('readout.thenSafe')}`);
   });
 
   it('a forecast never carries a cost now', () => {
@@ -357,7 +373,10 @@ describe('the glass an action costs now (truth6)', () => {
           const { r } = read(s, a);
           const done = rules.applyAction(s, a).state.battle!.glass;
           expect(s.battle!.glass - r.glassCost, JSON.stringify(a)).toBe(done);
-          expect(/costs the town \d+ now/i.test(r.text), JSON.stringify(a)).toBe(r.glassCost > 0);
+          expect(
+            copyPattern('readout.costsNow', {}, { flags: 'i' }).test(r.text),
+            JSON.stringify(a),
+          ).toBe(r.glassCost > 0);
           checked++;
           if (r.glassCost > 0) costly++;
         }
@@ -422,7 +441,7 @@ describe("the action's own harm to a wright (ux10)", () => {
     // line warns before the tap.
     expect(p.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(true);
     expect(done.events.some((e) => e.type === 'wrightDown' && e.unit === 'osric')).toBe(true);
-    expect(r.text).toContain('Osric down');
+    expect(r.text).toContain(`${OSRIC} down`);
   });
 
   it('sums the action and the turn end into one clause per wright', () => {
@@ -431,13 +450,13 @@ describe("the action's own harm to a wright (ux10)", () => {
       before: prev([]),
       after: prev([dmg('wren', 2)]),
     });
-    expect(r.text).toBe('After this bolt, if you end turn: houses safe · Wren takes 3');
+    expect(r.text).toBe(`${afterLead('bolt')} ${SAFE} · ${WREN} takes 3`);
     const won = readPreview(
       prev([dmg('osric', 1), { type: 'battleWon', reason: 'shoreCleared' } as GameEvent]),
       false,
       { what: 'bolt' },
     );
-    expect(won.text).toBe('Clears the shore: battle won · Osric takes 1');
+    expect(won.text).toBe(`${cap(t('readout.shoreWon'))} · ${OSRIC} takes 1`);
   });
 });
 
@@ -457,21 +476,21 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
 
   it('leads with "Wren will fall!", warns, and End turn says so', () => {
     const r = readPreview(prev(fall('wren')), true);
-    expect(r.alert).toBe('Wren will fall!');
+    expect(r.alert).toBe(fallLine(WREN));
     expect(r.warn).toBe(true);
-    expect(r.parts[0]).toEqual({ text: 'Wren will fall!', tone: 'bad' });
-    expect(r.text).toBe('If you end turn now: Wren will fall! · houses safe');
-    expect(endSubtitle(r)).toBe('Wren will fall!');
+    expect(r.parts[0]).toEqual({ text: fallLine(WREN), tone: 'bad' });
+    expect(r.text).toBe(`${FC} ${fallLine(WREN)} · ${SAFE}`);
+    expect(endSubtitle(r)).toBe(fallLine(WREN));
   });
 
   it('a hero hurt warns too; a clean turn reads Houses safe', () => {
     const hurt = readPreview(prev([dmg('osric', 1)]), true);
     expect(hurt.alert).toBeNull();
     expect(hurt.warn).toBe(true);
-    expect(endSubtitle(hurt)).toBe('Osric takes 1');
+    expect(endSubtitle(hurt)).toBe(`${OSRIC} takes 1`);
     const clean = readPreview(prev([]), true);
     expect(clean.warn).toBe(false);
-    expect(endSubtitle(clean)).toBe('Houses safe');
+    expect(endSubtitle(clean)).toBe(t('readout.housesSafeCap'));
   });
 
   it('the real Daily #7 forecast after the old hinted turn says Wren will fall', () => {
@@ -509,7 +528,7 @@ describe('hint9: the forecast warns of a hero the wind drops into a chasm', () =
     ] as Action[])
       s = rules.applyAction(s, a).state;
     const r = readPreview(rules.forecastTurn(s), true);
-    expect(r.alert).toBe('Wren will fall!');
+    expect(r.alert).toBe(fallLine(WREN));
     // Forecast equals result.
     const ev = rules.applyAction(s, { type: 'endTurn' }).events;
     expect(ev.some((e) => e.type === 'wrightDown' && e.unit === 'wren')).toBe(true);

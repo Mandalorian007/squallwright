@@ -7,7 +7,17 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, cameraStill, DEV_URL, frames, pastCalm, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  boot,
+  DEV_URL,
+  frames,
+  heroName,
+  pastCalm,
+  shot,
+  tapTile,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -36,17 +46,6 @@ const battle = (page: Page) =>
   page.evaluate(() => (window as unknown as Win).__sw.battle!.state().battle!);
 const selection = (page: Page) =>
   page.evaluate(() => (window as unknown as Win).__sw.battle!.selection());
-
-/** Where a tile is on screen once the camera has stopped moving. */
-async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
-  return cameraStill(page, { tile: [x, y] });
-}
-
-async function tapTile(page: Page, x: number, y: number): Promise<void> {
-  const p = await tileAt(page, x, y);
-  await page.touchscreen.tap(p.x, p.y);
-  await frames(page);
-}
 
 /** The commit controls the card may never cover, as they show now. */
 async function coveredControls(page: Page): Promise<string[]> {
@@ -87,11 +86,11 @@ for (const [width, height] of VIEWPORTS) {
       await begin(page);
       const b = await battle(page);
       const drowned = b.units.filter((u) => u.side === 'drowned' && u.hp > 0);
-      await page.getByRole('button', { name: /^Wren,/ }).tap();
+      await page.getByRole('button', { name: new RegExp(`^${heroName('wren')},`) }).tap();
       await idle(page);
       let cards = 0;
       for (const d of drowned) {
-        await tapTile(page, d.x, d.y);
+        await tapTile(page, [d.x, d.y]);
         // Her commands are up: Move in landscape, her ability card in the portrait dock (hud13).
         await expect(page.locator('.sw-abil__move:visible, .sw-kit:visible').first()).toBeVisible();
         if (await page.locator('.sw-insp').isVisible()) cards++;
@@ -117,7 +116,7 @@ for (const [width, height] of VIEWPORTS) {
           .find((a) => a.type === 'move' && a.unit === 'wren'),
       )) as { x: number; y: number } | undefined;
       expect(move).toBeDefined();
-      await tapTile(page, move!.x, move!.y);
+      await tapTile(page, [move!.x, move!.y]);
       await idle(page);
       await expect(page.locator('.sw-abil__confirm')).toBeHidden();
       expect((await selection(page)).armed).toBeNull();
@@ -154,13 +153,13 @@ for (const [width, height] of VIEWPORTS) {
         return null;
       });
       expect(pick).not.toBeNull();
-      const name = (id: string) => id[0]!.toUpperCase() + id.slice(1);
+      const name = (id: string) => heroName(id as 'wren' | 'osric' | 'hesper');
       await page.getByRole('button', { name: new RegExp(`^${name(pick!.unit)},`) }).tap();
       await idle(page);
-      await abilityButton(page, name(pick!.ability)).tap();
+      await abilityButton(page, abilityName(pick!.ability as 'bolt' | 'gust' | 'rime')).tap();
       await frames(page);
       expect(await selection(page)).toMatchObject({ unit: pick!.unit, ability: pick!.ability });
-      await tapTile(page, pick!.x, pick!.y);
+      await tapTile(page, [pick!.x, pick!.y]);
       await frames(page);
       expect(await selection(page)).toMatchObject({ unit: pick!.other, armed: null });
       expect((await selection(page)).ability).not.toBe(pick!.ability);

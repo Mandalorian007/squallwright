@@ -3,36 +3,36 @@
 // `ContentError` naming every bad field rather than handing the rules broken data.
 
 import type { BattleSetup, MapId, UpgradeId } from '../rules/types';
-import abilities from './data/abilities.json';
-import theEye from './data/maps/drowned-bay/the-eye.json';
-import galeCliffsBlowhole from './data/maps/gale-cliffs/blowhole.json';
-import galeCliffsHookGully from './data/maps/gale-cliffs/hook-gully.json';
-import galeCliffsNeedles from './data/maps/gale-cliffs/needles.json';
-import galeCliffsSeaWall from './data/maps/gale-cliffs/sea-wall.json';
-import galeCliffsTheLight from './data/maps/gale-cliffs/the-light.json';
-import galeCliffsTheLip from './data/maps/gale-cliffs/the-lip.json';
-import galeCliffsTheSpit from './data/maps/gale-cliffs/the-spit.json';
-import galeCliffsTheStair from './data/maps/gale-cliffs/the-stair.json';
-import galeCliffsWindbreak from './data/maps/gale-cliffs/windbreak.json';
-import millDam from './data/maps/reedwater/mill-dam.json';
-import millrace from './data/maps/reedwater/millrace.json';
-import reedbeds from './data/maps/reedwater/reedbeds.json';
-import sandbox from './data/maps/reedwater/sandbox.json';
-import sluice from './data/maps/reedwater/sluice.json';
-import theCut from './data/maps/reedwater/the-cut.json';
-import weir from './data/maps/reedwater/weir.json';
-import rimeFensBlackIce from './data/maps/rime-fens/black-ice.json';
-import rimeFensFloodmeadow from './data/maps/rime-fens/floodmeadow.json';
-import rimeFensIceRoad from './data/maps/rime-fens/ice-road.json';
-import rimeFensLanternMere from './data/maps/rime-fens/lantern-mere.json';
-import rimeFensReedMaze from './data/maps/rime-fens/reed-maze.json';
-import rimeFensSkatingPond from './data/maps/rime-fens/skating-pond.json';
-import rimeFensStillPool from './data/maps/rime-fens/still-pool.json';
-import rimeFensTheRow from './data/maps/rime-fens/the-row.json';
-import regions from './data/regions.json';
-import text from './data/text.json';
-import units from './data/units.json';
-import upgrades from './data/upgrades.json';
+import abilities from './data/abilities.json' with { type: 'json' };
+import theEye from './data/maps/drowned-bay/the-eye.json' with { type: 'json' };
+import galeCliffsBlowhole from './data/maps/gale-cliffs/blowhole.json' with { type: 'json' };
+import galeCliffsHookGully from './data/maps/gale-cliffs/hook-gully.json' with { type: 'json' };
+import galeCliffsNeedles from './data/maps/gale-cliffs/needles.json' with { type: 'json' };
+import galeCliffsSeaWall from './data/maps/gale-cliffs/sea-wall.json' with { type: 'json' };
+import galeCliffsTheLight from './data/maps/gale-cliffs/the-light.json' with { type: 'json' };
+import galeCliffsTheLip from './data/maps/gale-cliffs/the-lip.json' with { type: 'json' };
+import galeCliffsTheSpit from './data/maps/gale-cliffs/the-spit.json' with { type: 'json' };
+import galeCliffsTheStair from './data/maps/gale-cliffs/the-stair.json' with { type: 'json' };
+import galeCliffsWindbreak from './data/maps/gale-cliffs/windbreak.json' with { type: 'json' };
+import millDam from './data/maps/reedwater/mill-dam.json' with { type: 'json' };
+import millrace from './data/maps/reedwater/millrace.json' with { type: 'json' };
+import reedbeds from './data/maps/reedwater/reedbeds.json' with { type: 'json' };
+import sandbox from './data/maps/reedwater/sandbox.json' with { type: 'json' };
+import sluice from './data/maps/reedwater/sluice.json' with { type: 'json' };
+import theCut from './data/maps/reedwater/the-cut.json' with { type: 'json' };
+import weir from './data/maps/reedwater/weir.json' with { type: 'json' };
+import rimeFensBlackIce from './data/maps/rime-fens/black-ice.json' with { type: 'json' };
+import rimeFensFloodmeadow from './data/maps/rime-fens/floodmeadow.json' with { type: 'json' };
+import rimeFensIceRoad from './data/maps/rime-fens/ice-road.json' with { type: 'json' };
+import rimeFensLanternMere from './data/maps/rime-fens/lantern-mere.json' with { type: 'json' };
+import rimeFensReedMaze from './data/maps/rime-fens/reed-maze.json' with { type: 'json' };
+import rimeFensSkatingPond from './data/maps/rime-fens/skating-pond.json' with { type: 'json' };
+import rimeFensStillPool from './data/maps/rime-fens/still-pool.json' with { type: 'json' };
+import rimeFensTheRow from './data/maps/rime-fens/the-row.json' with { type: 'json' };
+import regions from './data/regions.json' with { type: 'json' };
+import text from './data/text.json' with { type: 'json' };
+import units from './data/units.json' with { type: 'json' };
+import upgrades from './data/upgrades.json' with { type: 'json' };
 import {
   type ContentPack,
   type ContentText,

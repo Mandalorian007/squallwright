@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { installCrashScreen } from '@thunderclap-engine/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { t as copy } from '../../content/copy';
 import { classify, createCrashGuard, detailOf, isChunkLoadError, LOOP_MS } from '.';
 
 afterEach(() => {
@@ -14,6 +15,9 @@ function rootEl(): HTMLElement {
   document.body.append(root);
   return root;
 }
+
+const RELOAD = copy('crash.reload');
+const BACK = copy('crash.backToTitle');
 
 const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
 const card = (root: HTMLElement) => root.querySelector<HTMLElement>('.engine-msg');
@@ -92,14 +96,16 @@ describe('the crash screen', () => {
     guard.setTitle(toTitle);
     guard.report(new Error('scene broke'));
     expect(order).toEqual(['flush']);
-    expect(card(root)?.textContent).toContain('Something went wrong');
-    expect(card(root)?.textContent).toContain('Your run is saved.');
-    expect(card(root)?.textContent).toContain('Details: Error: scene broke');
+    expect(card(root)?.textContent).toContain(copy('crash.heading'));
+    expect(card(root)?.textContent).toContain(copy('crash.saved'));
+    expect(card(root)?.textContent).toContain(
+      copy('crash.details', { detail: 'Error: scene broke' }),
+    );
     expect(root.dataset.scene).toBe('crash');
-    expect(buttons(root)).toEqual(['Reload', 'Back to title']);
-    press(root, 'Reload');
+    expect(buttons(root)).toEqual([RELOAD, BACK]);
+    press(root, RELOAD);
     expect(reload).toHaveBeenCalledOnce();
-    press(root, 'Back to title');
+    press(root, BACK);
     expect(toTitle).toHaveBeenCalledOnce();
     expect(card(root)).toBeNull();
     expect(guard.showing).toBeNull();
@@ -115,8 +121,8 @@ describe('the crash screen', () => {
     ]) {
       const root = rootEl();
       createCrashGuard({ root, flush }).report(new Error('x'));
-      expect(card(root)?.textContent).not.toContain('saved');
-      expect(card(root)?.textContent).toContain('Reloading usually fixes it');
+      expect(card(root)?.textContent).not.toContain(copy('crash.saved'));
+      expect(card(root)?.textContent).toContain(copy('crash.unsaved'));
       root.remove();
     }
   });
@@ -127,16 +133,16 @@ describe('the crash screen', () => {
     let t = 0;
     const guard = createCrashGuard({ root, flush: () => true, now: () => t });
     guard.report(new Error('boot-ish'));
-    expect(buttons(root)).toEqual(['Reload']);
+    expect(buttons(root)).toEqual([RELOAD]);
     // Reload-only screen stays; a fresh guard with a title:
     root.innerHTML = '';
     const g2 = createCrashGuard({ root, flush: () => true, now: () => t });
     g2.setTitle(() => undefined);
     g2.report(new Error('one'));
-    press(root, 'Back to title');
+    press(root, BACK);
     t += LOOP_MS - 1;
     g2.report(new Error('the title broke too'));
-    expect(buttons(root)).toEqual(['Reload']);
+    expect(buttons(root)).toEqual([RELOAD]);
   });
 
   it('shows one screen at a time, and never over a fallback screen', () => {
@@ -169,7 +175,7 @@ describe('the crash screen', () => {
       throw new Error('title broke');
     });
     guard.report(new Error('one'));
-    press(root, 'Back to title');
+    press(root, BACK);
     expect(card(root)?.textContent).toContain('title broke');
   });
 });
@@ -183,9 +189,9 @@ describe('the update prompt', () => {
     guard.showUpdate();
     guard.showUpdate();
     expect(root.querySelectorAll('.engine-msg')).toHaveLength(1);
-    expect(card(root)?.textContent).toContain('New version available');
+    expect(card(root)?.textContent).toContain(copy('crash.update.heading'));
     expect(root.dataset.scene).toBe('update');
-    press(root, 'Tap to reload');
+    press(root, copy('crash.tapToReload'));
     expect(reload).toHaveBeenCalledOnce();
   });
 
@@ -228,7 +234,7 @@ describe('behind the engine’s window guard', () => {
     });
     expect(guard.showing).toBe('crash');
     expect(engine.shown).toBe(false);
-    expect(buttons(root)).toEqual(['Reload', 'Back to title']);
+    expect(buttons(root)).toEqual([RELOAD, BACK]);
     engine.dispose();
   });
 

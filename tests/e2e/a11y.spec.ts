@@ -15,7 +15,16 @@ import type { Page } from '@playwright/test';
 import { CVD_MATRIX, CVDS } from '../../src/game/a11y/colour';
 import { measureFlashes } from '../../src/game/a11y/flash';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, SCREENS_DIR, shot } from './helpers';
+import {
+  animationsDone,
+  boot,
+  cameraStill,
+  copy,
+  DEV_URL,
+  frames,
+  SCREENS_DIR,
+  shot,
+} from './helpers';
 
 const OUT = join(SCREENS_DIR, 'a11y');
 /** The smallest HUD text, in CSS px, at 667×375 (the smallest primary viewport). */
@@ -153,13 +162,14 @@ for (const phone of PHONES) {
     }) => {
       await openHud(page);
       for (const panel of ['play', 'pause', 'result'] as const) {
-        if (panel === 'pause') await page.getByRole('button', { name: 'Pause' }).click();
+        if (panel === 'pause')
+          await page.getByRole('button', { name: copy('hud.pause.label') }).click();
         if (panel === 'result') {
           await page.keyboard.press('Escape');
           await page.evaluate(() => (window as unknown as { __swHud: Hud }).__swHud.fire('won'));
         }
         await frames(page);
-        await page.waitForTimeout(350);
+        await animationsDone(page);
         const { texts, controls } = await audit(page);
         expect(texts.length, panel).toBeGreaterThan(5);
         expect(
@@ -193,7 +203,7 @@ test.describe('a11y semantics', () => {
     await openHud(page);
     await expect(page.locator('.sw-banner[aria-live="polite"]')).toBeAttached();
     await expect(page.locator('.sw-read[aria-live="polite"]')).toBeAttached();
-    await expect(page.getByRole('meter', { name: 'Town' })).toBeVisible();
+    await expect(page.getByRole('meter', { name: copy('words.town') })).toBeVisible();
     // The forecast ("If you end turn now: …") is the End turn button's description.
     const end = page.locator('.sw-end__btn');
     await expect(end).toHaveAttribute('aria-describedby', 'sw-end-fc');
@@ -209,7 +219,8 @@ test.describe('a11y semantics', () => {
     const missing: string[] = [];
     const seen = new Set<string>();
     for (const scope of ['hud', 'pause'] as const) {
-      if (scope === 'pause') await page.getByRole('button', { name: 'Pause' }).click();
+      if (scope === 'pause')
+        await page.getByRole('button', { name: copy('hud.pause.label') }).click();
       for (let i = 0; i < 24; i++) {
         await page.keyboard.press('Tab');
         const f = await page.evaluate(() => {
@@ -325,7 +336,7 @@ async function openFx(page: Page): Promise<void> {
     const fx = (window as unknown as { __swFx?: Fx }).__swFx;
     return !!fx && !fx.busy();
   });
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(800); // sleep-ok: evidence only; the fx board has no settle probe
 }
 
 test.describe('a11y evidence', () => {
@@ -341,7 +352,7 @@ test.describe('a11y evidence', () => {
         const b = (window as unknown as { __sw?: { battle?: { busy(): boolean } } }).__sw?.battle;
         return !!b && !b.busy();
       });
-      await page.waitForTimeout(500);
+      await cameraStill(page);
       await montage(page, `battle-s${s}`);
     }
     await openFx(page);

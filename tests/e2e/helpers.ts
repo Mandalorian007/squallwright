@@ -2,6 +2,10 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { type CopyKey, type CopyVars, t as tCopy, tx as txCopy } from '../../src/content/copy';
+import { loadContent } from '../../src/content/index';
+import { HEROES } from '../../src/content/registry';
+import type { AbilityId } from '../../src/rules/types';
 import { DEV_URL, PREVIEW_URL } from './ports';
 
 export { DEV_URL, PREVIEW_URL };
@@ -135,7 +139,8 @@ export async function shot(page: Page, name: string): Promise<string> {
   await frames(page);
   if (!SHOTS) return path;
   mkdirSync(dirname(path), { recursive: true });
-  await page.waitForTimeout(350);
+  await animationsDone(page);
+  await frames(page);
   await page.screenshot({ path });
   return path;
 }
@@ -236,4 +241,81 @@ export async function pickDifficulty(
   }
   await page.getByTestId(`difficulty-${level}`).click();
   await expect(picker).toHaveCount(0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// testkeys (wave 19): specs assert copy through the copy table and taps through tiles, so a
+// copy rewrite or a layout nudge breaks no test. See docs/testing.md, "Copy and taps in specs".
+
+/**
+ * The game's words at a copy key, holes filled: `copy('hud.end.confirm')`,
+ * `copy('run.turns', { n: 2 })`. The same table and fill as the game's `t()` (rule numbers
+ * included), so an assertion keeps passing when the words in text.json change.
+ */
+export { t as copy, tList as copyList, tx as copyx } from '../../src/content/copy';
+/** The game's fixed name, as the manifest and the title heading use it. */
+export { APP_NAME } from '../../src/game/manifest';
+
+/** A region's display name from the content: `regionName('reedwater')`. */
+export const regionName = (id: string): string =>
+  (loadContent().regions as Record<string, { name: string }>)[id]?.name ?? id;
+
+/** A hero's display name from the registry: `heroName('osric')` → "Osric". */
+export const heroName = (id: keyof typeof HEROES): string => HEROES[id].name;
+
+/**
+ * An ability's loaded entry (rule numbers filled), for its words: `ability('bolt').name` →
+ * "Bolt", `.action`, `.effect`, `.text`.
+ */
+export const ability = (id: AbilityId) => loadContent().abilities[id];
+
+/** An ability's display name: `abilityName('bolt')` → "Bolt". */
+export const abilityName = (id: AbilityId): string => ability(id).name;
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * A RegExp that matches the words at `key` with any value in each hole the caller did not fill
+ * (`copyPattern('run.strip.battle')` matches "battle 1 of 4" without knowing the numbers).
+ * Pass `vars` to pin some holes; `anchor` adds ^…$.
+ */
+export function copyPattern(
+  key: CopyKey | string,
+  vars: CopyVars = {},
+  opts: { anchor?: boolean; flags?: string } = {},
+): RegExp {
+  // Fill the known holes, then mark each unknown one with a sentinel the escape leaves alone.
+  const MARK = '\u0001';
+  const filled = txCopy(key, vars);
+  const marked = filled.replace(/\{[^{}]*\}/g, MARK);
+  const body = escapeRe(marked).replaceAll(MARK, '.+?');
+  return new RegExp(opts.anchor ? `^${body}$` : body, opts.flags);
+}
+
+/** The first `n` characters' worth of the words at `key`, for a "starts with" check. */
+export const copyStart = (key: CopyKey, vars?: CopyVars): RegExp =>
+  new RegExp(`^${escapeRe(tCopy(key, vars).split('{')[0] ?? '')}`);
+
+/**
+ * Tap (touch) or click (mouse) a board tile at its screen point, once the camera is at rest:
+ * the tile-to-screen helper for every spec (no raw pixel coordinates). Returns the point.
+ */
+export async function tapTile(
+  page: Page,
+  tile: readonly [number, number],
+  opts: { mouse?: boolean; dy?: number } = {},
+): Promise<{ x: number; y: number }> {
+  const p = await cameraStill(page, { tile: [tile[0], tile[1]] });
+  const y = p.y + (opts.dy ?? 0);
+  if (opts.mouse) await page.mouse.click(p.x, y);
+  else await page.touchscreen.tap(p.x, y);
+  await frames(page);
+  return { x: p.x, y };
+}
+
+/** Tap (touch) the centre of an element, for surfaces that are not buttons (a card, a sheet). */
+export async function tapCentre(page: Page, target: Locator): Promise<void> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('tapCentre: the element is not on screen');
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }

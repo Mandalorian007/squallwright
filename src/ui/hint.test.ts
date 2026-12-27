@@ -2,6 +2,9 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../content/copy';
+import { HEROES } from '../content/registry';
+import { copyPattern } from '../content/testing';
 import type { SwCtx } from '../game/engine';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameState } from '../rules/types';
@@ -94,9 +97,11 @@ describe('the Hint words (critic5)', () => {
 
   it('names an unused hero when it says End turn (#10)', () => {
     const f = describeHint(state, { ...none, kind: 'helpless', risk: 1, idle: ['osric'] });
-    expect(f?.text).toBe('Nothing stops that hit. Osric is idle: tap End turn.');
+    expect(f?.text).toBe(
+      t('hint.idle', { head: t('hint.helpless', { n: 1 }), names: HEROES.osric.name, n: 1 }),
+    );
     const g = describeHint(state, { ...none, kind: 'safe', risk: 0, idle: [] });
-    expect(g?.text).toBe('Every house is safe. Tap End turn.');
+    expect(g?.text).toBe(t('hint.endTurn', { head: t('hint.safe') }));
   });
 
   // flow15: the Hint teaches, never plays: stage 1 names the hero, stage 2 the step, and
@@ -110,7 +115,7 @@ describe('the Hint words (critic5)', () => {
       risk: 0,
       action: { type: 'move', unit: w.id, x: w.x, y: w.y },
     });
-    expect(f?.text).toBe(`Move ${w.id.charAt(0).toUpperCase()}${w.id.slice(1)} to the arrow.`);
+    expect(f?.text).toBe(t('hint.move', { who: HEROES[w.def as keyof typeof HEROES].name }));
     expect(f?.select?.armed).toBeNull();
     const one = describeHint(
       state,
@@ -118,7 +123,7 @@ describe('the Hint words (critic5)', () => {
       true,
       1,
     );
-    expect(one?.text).toMatch(/^Try \w+\. Tap Hint again to see where\.$/);
+    expect(one?.text).toMatch(copyPattern('hint.try', {}, { anchor: true }));
     expect(one?.tiles).toEqual([]);
     expect(one?.select).toMatchObject({ unit: w.id, ability: null, armed: null });
   });
@@ -140,22 +145,44 @@ describe('hint9: the Hint never calls a turn safe over a hero the forecast takes
       idle: [],
       doomed: [{ unit: 'wren', falls: true }],
     });
-    expect(f?.text).toBe('Wren will fall! Tap Undo.');
-    expect(f?.text).not.toContain('safe');
-    expect(f?.text).not.toContain('End turn');
+    expect(f?.text).toBe(`${t('hint.doom.fall', { who: HEROES.wren.name })} ${t('hint.undo')}`);
+    expect(f?.text).not.toContain(t('hint.safe'));
+    expect(f?.text).not.toContain(t('hint.endTurn', { head: '' }).trim());
     expect(f?.doomed).toBe(true);
     expect(isDoomLine(f?.text)).toBe(true);
   });
 
   it('words for one or more heroes lost', () => {
     expect(doomWords([])).toBeNull();
-    expect(doomWords([{ unit: 'osric', falls: false }])).toBe('Osric will go down!');
+    expect(doomWords([{ unit: 'osric', falls: false }])).toBe(
+      t('hint.doom.down', { who: HEROES.osric.name }),
+    );
     expect(
       doomWords([
         { unit: 'wren', falls: true },
         { unit: 'hesper', falls: false },
       ]),
-    ).toBe('Wren and Hesper will go down!');
-    expect(isDoomLine('Every house is safe. Tap End turn.')).toBe(false);
+    ).toBe(t('hint.doom.many', { list: HEROES.wren.name, last: HEROES.hesper.name }));
+    expect(isDoomLine(t('hint.endTurn', { head: t('hint.safe') }))).toBe(false);
+  });
+
+  it('a doom line is told by its copy keys, whatever the words around it', () => {
+    for (const unit of ['wren', 'osric', 'hesper'] as const)
+      for (const falls of [true, false]) {
+        const doom = doomWords([{ unit, falls }])!;
+        expect(isDoomLine(doom)).toBe(true);
+        expect(isDoomLine(`${doom} ${t('hint.undo')}`)).toBe(true);
+        expect(isDoomLine(t('battle.doomHint', { doom }))).toBe(true);
+      }
+    const many = doomWords([
+      { unit: 'wren', falls: true },
+      { unit: 'osric', falls: false },
+      { unit: 'hesper', falls: false },
+    ]);
+    expect(isDoomLine(many)).toBe(true);
+    expect(isDoomLine(null)).toBe(false);
+    expect(isDoomLine('')).toBe(false);
+    expect(isDoomLine(t('hint.calm'))).toBe(false);
+    expect(isDoomLine(t('hint.undo'))).toBe(false);
   });
 });

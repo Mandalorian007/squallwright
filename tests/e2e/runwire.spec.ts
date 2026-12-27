@@ -8,7 +8,8 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, screen, shot } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, frames, pastCalm, screen, shot } from './helpers';
+import { anyOf, LOSS_CAUSE } from './keys-b';
 
 interface Win {
   __sw: {
@@ -62,12 +63,18 @@ async function botBattle(page: Page): Promise<GameState> {
     await expect(screen(page, 'run')).toBeAttached({ timeout: 20_000 });
     return end;
   }
-  const go = page.locator('.sw-panel').getByRole('button', { name: /^(Continue|See the run)$/ });
+  const go = page.locator('.sw-panel').getByRole('button', { name: CONTINUE_OR_SEE_RUN });
   await expect(go).toBeVisible({ timeout: 20_000 });
   await go.click();
   await expect(screen(page, 'run')).toBeAttached();
   return end;
 }
+
+/** The loss/win panel's way on to the run: Continue, or See the run. */
+const CONTINUE_OR_SEE_RUN = anyOf(
+  copyPattern('words.go.continue', {}, { anchor: true }),
+  copyPattern('words.go.seeRun', {}, { anchor: true }),
+);
 
 test.describe('a real run (844×390)', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
@@ -80,11 +87,13 @@ test.describe('a real run (844×390)', () => {
     await page.evaluate(() => localStorage.clear());
     // Bot runs never offer the player's save.
     await expect(page.getByTestId('continue')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Start' }).click();
+    await page.getByRole('button', { name: copy('title.start') }).click();
 
     // The region map: a fresh run at chooseRegion, the Reedwater chosen already.
     await expect(screen(page, 'run')).toBeAttached();
-    await expect(tid(page, 'run-strip')).toContainText('0 of 4 regions held');
+    await expect(tid(page, 'run-strip')).toContainText(
+      copy('flow.regionsHeld', { done: 0, total: 4 }),
+    );
     expect((await runState(page))?.run?.stage).toBe('chooseRegion');
     await shot(page, 'runwire/run-844x390-regions');
     await tid(page, 'run-region-reedwater').click();
@@ -103,7 +112,9 @@ test.describe('a real run (844×390)', () => {
       const s = (await runState(page))!;
       expect(s.run?.stage).toBe('reward');
       await expect(tid(page, 'run-reward')).toBeVisible();
-      await expect(tid(page, 'run-strip')).toContainText(`battle ${i + 1} of 4`);
+      await expect(tid(page, 'run-strip')).toContainText(
+        copy('runView.battleLabel', { n: i + 1, of: 4 }),
+      );
       if (i < 3) {
         if (i === 0) await shot(page, 'runwire/run-844x390-reward');
         await tid(page, 'run-continue').click();
@@ -112,7 +123,7 @@ test.describe('a real run (844×390)', () => {
     }
 
     // The boss is down: the core next (critic3 #10: no lore page mid-run).
-    await expect(tid(page, 'run-reward')).toContainText('Boss beaten');
+    await expect(tid(page, 'run-reward')).toContainText(copy('runView.why.boss'));
     await shot(page, 'runwire/run-844x390-boss');
     await expect(tid(page, 'run-read-page')).toHaveCount(0);
     await tid(page, 'run-continue').click();
@@ -125,7 +136,9 @@ test.describe('a real run (844×390)', () => {
     await tid(page, 'run-take').click();
 
     // Back on the map with the Reedwater held; the second region opens its first battle.
-    await expect(tid(page, 'run-strip')).toContainText('1 of 4 regions held');
+    await expect(tid(page, 'run-strip')).toContainText(
+      copy('flow.regionsHeld', { done: 1, total: 4 }),
+    );
     expect((await runState(page))?.run?.upgrades).toContain(taken);
     await tid(page, 'run-region-gale-cliffs').click();
     await tid(page, 'run-set-out').click();
@@ -144,7 +157,7 @@ test.describe('a real run (844×390)', () => {
 /** A run's first battle, staged as won and settled: the reward screen's state. */
 async function stageReward(page: Page): Promise<GameState> {
   // A first-timer's Start opens the first battle itself (clarity, critic C4).
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: copy('title.start') }).click();
   await expect(screen(page, 'battle')).toBeAttached();
   await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
   const s = structuredClone((await battleState(page))!);
@@ -174,7 +187,9 @@ for (const vp of VIEWPORTS) {
       // Reload: the title offers the run, and Continue opens the reward, not a battle.
       await boot(page, DEV_URL);
       const cont = page.getByTestId('continue');
-      await expect(cont).toHaveText(/Continue · The Reedwater, battle 1 of 4/);
+      await expect(cont).toContainText(
+        copyPattern('flow.label.battle', { battle: copy('runView.battleLabel', { n: 1, of: 4 }) }),
+      );
       await cont.click();
       await expect(screen(page, 'run')).toBeAttached();
       await expect(tid(page, 'run-reward')).toBeVisible();
@@ -191,7 +206,9 @@ for (const vp of VIEWPORTS) {
       await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
       expect((await battleState(page))?.run?.battleIndex).toBe(1);
       await boot(page, DEV_URL);
-      await expect(page.getByTestId('continue')).toHaveText(/battle 2 of 4/);
+      await expect(page.getByTestId('continue')).toContainText(
+        copy('runView.battleLabel', { n: 2, of: 4 }),
+      );
 
       // A run that ended (saved on its last screen): Continue shows the end, then the slot is
       // empty.
@@ -234,7 +251,7 @@ for (const vp of VIEWPORTS) {
       await expect(tid(page, 'run-won')).toBeVisible();
       await shot(page, `runwire/end-${vp.name}-won`);
       await tid(page, 'run-read-last').click();
-      await expect(tid(page, 'run-last-page')).toContainText('page 4 of 4');
+      await expect(tid(page, 'run-last-page')).toContainText('page 4 of 4'); // literal: built in run/flow.ts, not in text.json;
       expect(await overflows()).toEqual([]);
       await shot(page, `runwire/end-${vp.name}-last-page`);
       await tid(page, 'run-page-back').click();
@@ -249,7 +266,7 @@ for (const vp of VIEWPORTS) {
  */
 async function stageLastStand(page: Page): Promise<GameState> {
   // A first-timer's Start opens the first battle itself (clarity, critic C4).
-  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: copy('title.start') }).click();
   await expect(screen(page, 'battle')).toBeAttached();
   await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
   // D-032: a battle starts deployed; an older deploy phase would still be set out here.
@@ -361,7 +378,7 @@ test.describe('a run that ends in battle (844×390)', () => {
     // Lost: Try again, and the run goes on. This first map is the tutorial's, so its loss is
     // practice (no Give up, onboard1); then as a player who has finished the tutorial.
     await loseFromSave(page);
-    await expect(page.getByTestId('result-retry')).toHaveText('Try again');
+    await expect(page.getByTestId('result-retry')).toHaveText(copy('words.retry'));
     await expect(page.getByTestId('result-end-run')).toHaveCount(0);
     // Reload first: the battle page may still write the tutorial's progress after the loss (the
     // save store's write is deferred, onboard13's second cue lands then), which would undo the
@@ -381,12 +398,13 @@ test.describe('a run that ends in battle (844×390)', () => {
     // Lost again: D-032 offers Try again (no limit) or Give up the run; given up, the run's end
     // says the cause, and the slot is empty after it.
     await loseFromSave(page);
-    await expect(page.getByTestId('result-retry')).toHaveText('Try again');
+    await expect(page.getByTestId('result-retry')).toHaveText(copy('words.retry'));
     const end = page.getByTestId('result-end-run');
-    await expect(end).toHaveText('Give up the run', { timeout: 20_000 });
+    await expect(end).toHaveText(copy('words.giveUp'), { timeout: 20_000 });
     // D-030b: the battle's loss panel names its cause in one line, and the run's end says the same.
-    // words5: "N house hits on turn N took your last hearts" replaced "got N houses".
-    const cause = /(\d+ house hits? on turn \d+|ran out on turn \d+|went down on turn \d+)/;
+    // words5: "N house hits on turn N took your last hearts" replaced "got N houses". The
+    // cause is the whole lossCause sentence (words.loss.*), matched through the copy table.
+    const cause = LOSS_CAUSE;
     const said = (await page.locator('.sw-panel').innerText()).match(cause)?.[0];
     expect(said).toBeTruthy();
     await end.click();

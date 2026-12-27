@@ -10,9 +10,20 @@
  * one that started the playback, or End within 250 ms of a press on Confirm (its slot).
  */
 import type { Page } from '@playwright/test';
-import type { Action, GameState } from '../../src/rules/types';
+import type { AbilityId, Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, DEV_URL, frames, pastCalm, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  animationsDone,
+  boot,
+  cameraStill,
+  DEV_URL,
+  frames,
+  pastCalm,
+  shot,
+  tapTile,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -33,7 +44,8 @@ async function open(page: Page, seed: number): Promise<void> {
     () => (window as unknown as Win).__sw.battle?.state().battle?.phase === 'player',
   );
   await frames(page);
-  await page.waitForTimeout(400);
+  await cameraStill(page);
+  await animationsDone(page);
   // Every touch from here on notes whether the battle was still playing out when it landed: the
   // proof that a test's one tap really fell inside the playback (and was not just late).
   await page.evaluate(() => {
@@ -59,6 +71,15 @@ const unitAt = (page: Page, id: string) =>
     return p.screenOf(u.x, u.y);
   }, id);
 
+/** A unit's tile. */
+const unitTile = (page: Page, id: string): Promise<[number, number]> =>
+  page.evaluate((id) => {
+    const u = (window as unknown as Win).__sw
+      .battle!.state()
+      .battle!.units.find((v) => v.id === id)!;
+    return [u.x, u.y] as [number, number];
+  }, id);
+
 /** The centre of an element, read before the action (a raw touch, so a disabled control is hit). */
 async function centre(page: Page, selector: string): Promise<{ x: number; y: number }> {
   const b = await page.locator(selector).boundingBox();
@@ -71,8 +92,7 @@ const settled = (page: Page) =>
 
 /** Tap a wright on the board; the screen point of her farthest move tile (one tap: R-3). */
 async function pickHero(page: Page, id: string): Promise<{ x: number; y: number }> {
-  const h = await unitAt(page, id);
-  await page.touchscreen.tap(h.x, h.y);
+  await tapTile(page, await unitTile(page, id));
   await expect.poll(() => probe(page, (p) => p.selection().unit)).toBe(id);
   return page.evaluate((id) => {
     const p = (window as unknown as Win).__sw.battle!;
@@ -90,6 +110,7 @@ async function tapDuring(
   to: { x: number; y: number },
   then: { x: number; y: number },
 ): Promise<void> {
+  // raw-tap-ok: the timing is the point (no camera wait between the action and the next tap)
   await page.touchscreen.tap(to.x, to.y);
   // Right after the playback starts (a frame after the tap): a fast player's next tap.
   await page.waitForFunction(() => (window as unknown as Win).__sw.battle!.busy(), undefined, {
@@ -157,10 +178,11 @@ test.describe('one tap lands right after an action (camera17)', () => {
   test('a double tap on a move tile is one move, never a second tap after it', async ({ page }) => {
     await open(page, 7);
     const to = await pickHero(page, 'wren');
+    // raw-tap-ok: a double tap, back to back, is the point
     await page.touchscreen.tap(to.x, to.y);
     await page.touchscreen.tap(to.x, to.y);
     await settled(page);
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(200); // sleep-ok: negative check, a replayed second move would come in it
     expect(await moved(page)).toBe(1);
     // The second tap was dropped, not replayed onto the tile she now stands on.
     expect(await probe(page, (p) => p.history().length)).toBe(1);
@@ -171,7 +193,8 @@ test.describe('one tap lands right after an action (camera17)', () => {
   }) => {
     await open(page, 7);
     await pastCalm(page);
-    await page.waitForTimeout(400);
+    await cameraStill(page);
+    await animationsDone(page);
     await page.evaluate(() => {
       (window as unknown as { __busyAt: boolean[] }).__busyAt = [];
     });
@@ -189,17 +212,13 @@ test.describe('one tap lands right after an action (camera17)', () => {
         ) as { unit: string; ability: string; x: number; y: number } | undefined;
     });
     test.skip(!act, 'no ability target on this turn');
-    const h = await unitAt(page, act!.unit);
-    await page.touchscreen.tap(h.x, h.y);
+    await tapTile(page, await unitTile(page, act!.unit));
     await expect.poll(() => probe(page, (p) => p.selection().unit)).toBe(act!.unit);
     // Aim with its button, tap the target (arms it), tap it again (confirms: R-3).
-    const name = act!.ability.charAt(0).toUpperCase() + act!.ability.slice(1);
-    await abilityButton(page, name).first().tap();
-    const tile = await page.evaluate(
-      ([x, y]) => (window as unknown as Win).__sw.battle!.screenOf(x!, y!),
-      [act!.x, act!.y],
-    );
-    await page.touchscreen.tap(tile.x, tile.y);
+    await abilityButton(page, abilityName(act!.ability as AbilityId))
+      .first()
+      .tap();
+    const tile = await tapTile(page, [act!.x, act!.y]);
     await expect.poll(() => probe(page, (p) => p.selection().armed?.type ?? null)).toBe('ability');
     const other = await page.evaluate((id) => {
       const p = (window as unknown as Win).__sw.battle!;

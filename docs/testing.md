@@ -15,7 +15,11 @@
 - Headless Chromium with `--enable-unsafe-webgpu`, plus `--use-angle=metal` on macOS.
 - **One browser run at a time on this machine:** every run takes the e2e lock (below). If the lock is held, wait. Never kill another lane's browser.
 - Ports are hashed per worktree (below), with `--strictPort`. Never reuse another worktree's server.
-- Wait on state (`expect` on `#app[data-scene]` or `data-ready`, or reads of `window.__sw`), never on sleeps or frame counts. The `waitForTimeout` calls still in specs are negative checks (nothing happens within the time), known guards (a card's 350 ms tap guard) or settles nothing in the state shows yet. Do not add more: wait on `busy()`, `cameraStill`, `animationsDone` or the state. Hold a game key across two frames.
+- Wait on state (`expect` on `#app[data-scene]` or `data-ready`, or reads of `window.__sw`), never on sleeps or frame counts. Do not add `waitForTimeout`: wait on `busy()`, `cameraStill`, `animationsDone`, `skipPlaybackUntil` or the state. The few left carry a `// sleep-ok: <why>` comment (a negative check with no state to wait on). Hold a game key across two frames.
+- **Copy and taps in specs (testkeys).** A copy rewrite or a layout nudge must break no test:
+  - Assert words through the copy table, never as English: `copy('hud.end.confirm')`, `copy('run.turns', { n: 2 })`, `copyPattern('run.strip.battle')` (a RegExp; holes you do not fill match anything), `copyStart(key)`, `heroName('osric')`, `ability('bolt').action`. All are in `tests/e2e/helpers.ts`; unit tests import `t`/`tx` from `src/content/copy.ts`. Better still, find the element by `data-testid` and assert its state. A literal that is the point (a dev string, a hub-fixed name, a URL) carries `// literal: <why>`.
+  - Tap the board with `tapTile(page, [x, y])` (the tile's screen point once the camera is still) and other surfaces with `locator.tap()` or `tapCentre(page, locator)`. No pixel coordinates.
+  - Prove it with `node scripts/scramble-copy.mjs`: it ROT13s every string in `text.json` in place (same lengths, holes and plurals kept). Build and run the suites; anything that fails pins English. Run it again, or `git checkout src/content/data/text.json`, to put the words back.
 - The fixture (`tests/e2e/fixtures.ts`) fails any test that:
   - logs a console error or a page error (unless the spec allows it with `allowErrors`);
   - logs a `[layout]` warning, or leaves a layout overflow (`window.__swOverflows()`);

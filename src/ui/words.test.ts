@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t, tx } from '../content/copy';
+import { HEROES } from '../content/registry';
+import { copyStart, escapeRe } from '../content/testing';
 import { createRules } from '../rules';
 import { SITUATIONS, type Situation } from '../rules/situations/fixtures';
 import type { AlmanacCard, BattleState, GameState, Unit } from '../rules/types';
@@ -10,12 +13,21 @@ import { battleOf } from './testing';
 const anchorHp = loadContent().units.anchor?.hp as number;
 const anchorWounded = Math.floor(anchorHp / 2);
 const singerHp = loadContent().units.singer?.hp as number;
+const WREN = HEROES.wren.name;
+const OSRIC = HEROES.osric.name;
+const HESPER = HEROES.hesper.name;
+/** A direction as the words put it after "slides 1 tile" (a leading space). */
+const dirE = ` ${t('words.dir.E')}`;
+const chainLead = (d: 'E' | 'W') =>
+  t('words.chain.lead', { dir: t(d === 'E' ? 'words.dir.E' : 'words.dir.W') });
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 import {
   ABILITY_NAME,
   almanacBand,
   armorWords,
   bandLabel,
+  bossFallWords,
   coldNote,
   drownedNote,
   END_ARIA,
@@ -33,6 +45,7 @@ import {
   phaseWords,
   RETRY_LABEL,
   refusalLine,
+  regionBossKey,
   resultPanel,
   resultWords,
   riseWords,
@@ -68,33 +81,33 @@ const card = (c: Partial<AlmanacCard>): AlmanacCard =>
 describe('words from content', () => {
   it('names wrights, abilities and upgrades from the content pack', () => {
     expect(WRIGHT_NAME).toEqual({ wren: 'Wren', osric: 'Osric', hesper: 'Hesper' });
-    expect(WRIGHT_ROLE.osric).toBe('Galewright');
+    expect(WRIGHT_ROLE.osric).toBe(t('units.osric.title'));
     expect(WRIGHT_ABILITIES.osric).toEqual(['gust']);
     expect(ABILITY_NAME.bolt).toBe('Bolt');
     expect(UPGRADE_NAME.headwind).toBe('Headwind');
-    expect(WEATHER_NAME.squall).toBe('Squall');
+    expect(WEATHER_NAME.squall).toBe(t('weather.squall.name'));
   });
 
   it('names Drowned and gives their tip', () => {
     expect(unitName('beetle')).toBe('Brine beetle');
     expect(unitShort('beetle')).toBe('beetle');
     expect(unitShort('maelstrom')).toBe('the maelstrom');
-    expect(drownedNote('shellback')).toMatch(/Freeze it, then hit it/);
-    expect(weatherTip('rain')).toBe('Wren: zap a soggy crowd.');
+    expect(drownedNote('shellback')).toContain(t('units.shellback.tip'));
+    expect(weatherTip('rain')).toBe(t('weather.rain.tip'));
   });
 });
 
 describe('the Almanac in words', () => {
   it('labels bands 1-based', () => {
     // intro9: the words name the mark the board draws (ripples, arrows, snowflakes), no stripes.
-    expect(bandLabel(card({ kind: 'rain', bands: [3] }))).toBe('On tiles with puddles');
-    expect(bandLabel(card({ kind: 'gust', axis: 'col', bands: [1, 4] }))).toBe(
-      'On tiles with arrows',
-    );
-    expect(bandLabel(card({ kind: 'frost', bands: [2] }))).toBe('On tiles with snowflakes');
+    const on = (sign: 'rain' | 'gust' | 'frost') =>
+      t('words.band.onTiles', { sign: t(`words.sign.${sign}`) });
+    expect(bandLabel(card({ kind: 'rain', bands: [3] }))).toBe(on('rain'));
+    expect(bandLabel(card({ kind: 'gust', axis: 'col', bands: [1, 4] }))).toBe(on('gust'));
+    expect(bandLabel(card({ kind: 'frost', bands: [2] }))).toBe(on('frost'));
     expect(
       bandLabel(card({ kind: 'squall', axis: null, bands: [], marks: [{ x: 1, y: 1 }] })),
-    ).toBe('1 marked tile');
+    ).toBe(t('words.band.markedTiles', { n: 1 }));
   });
 
   it('every card variant reads as plain words, wide and empty ones included (polish11)', () => {
@@ -131,35 +144,41 @@ describe('the Almanac in words', () => {
       expect(t.length, t).toBeGreaterThan(0);
     }
     expect(almanacBand(card({ kind: 'fog', axis: null, bands: [], hide: 0, wide: true }))).toBe(
-      'Nothing to hide',
+      t('words.band.nothingToHide'),
     );
-    expect(almanacBand(card({ wide: true, bands: [3, 4] }))).toMatch(
-      /^On tiles with \w+ \(wide\)$/,
+    expect(almanacBand(card({ wide: true, bands: [3, 4] }))).toBe(
+      t('words.band.wide', {
+        label: t('words.band.onTiles', { sign: t('words.sign.rain') }),
+      }),
     );
   });
 
   it('says what a gust does and which way', () => {
     expect(weatherEffect(card({ kind: 'gust', dir: 'E' }))).toBe(
-      'Everything on the arrows slides 1 tile down-right. Heavy ones hold.',
+      t('words.effect.gust', { dir: dirE }),
     );
   });
 });
 
 describe('turn words', () => {
   it('banners every step but the round end', () => {
-    expect(stepBanner('player')?.title).toBe('Your turn');
+    expect(stepBanner('player')?.title).toBe(t('words.banner.player.title'));
     expect(stepBanner('roundEnd')).toBeNull();
   });
   it('labels turns and ordinals', () => {
-    expect(turnLabel({ turn: 2, turnLimit: 5 })).toBe('Turn 2 of 5');
-    expect(turnLabel({ turn: 2, turnLimit: 0 })).toBe('Turn 2');
+    expect(turnLabel({ turn: 2, turnLimit: 5 })).toBe(
+      t('words.turn.limited', { turn: 2, limit: 5 }),
+    );
+    expect(turnLabel({ turn: 2, turnLimit: 0 })).toBe(t('words.turn.plain', { turn: 2 }));
     // refine3 #10: a boss battle names itself on the same line.
-    expect(turnLabel({ turn: 3, turnLimit: 0, kind: 'boss' })).toBe('Turn 3 · Boss');
+    expect(turnLabel({ turn: 3, turnLimit: 0, kind: 'boss' })).toBe(
+      t('words.turn.boss', { turn: 3, boss: t('words.bossTurn') }),
+    );
     expect([1, 2, 3, 4, 11, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '22nd']);
   });
   it('words the result', () => {
-    expect(resultWords('lost', 'glassEmpty').title).toBe('So close!');
-    expect(resultWords('won', 'survived').title).toBe('You held on!');
+    expect(resultWords('lost', 'glassEmpty').title).toBe(t('words.result.near'));
+    expect(resultWords('won', 'survived').title).toBe(t('words.result.held.title'));
   });
 });
 
@@ -179,7 +198,7 @@ describe('intents name what they land on', () => {
     const b = battleOf(SITUATIONS[0] as (typeof SITUATIONS)[number]);
     const u = b.units.find((x) => x.side === 'drowned') as Unit;
     u.frozen = true;
-    expect(intentWords(b, u, u.intent)).toBe('Frozen: it skips its attack.');
+    expect(intentWords(b, u, u.intent)).toBe(t('words.intent.frozen'));
   });
 });
 
@@ -208,13 +227,17 @@ describe('boss words', () => {
     const intent = { kind: 'line', dir: 'E', length: 4, damage: 0, dig: false, drag: 2 } as const;
     const empty = board([{ id: 'a', def: 'anchor', x: 0, y: 4, intent }]);
     const a = empty.units[0]!;
-    expect(intentWords(empty, a, a.intent)).toBe('Chain down-right: catches nothing.');
+    expect(intentWords(empty, a, a.intent)).toBe(
+      t('words.chain.nothing', { lead: chainLead('E') }),
+    );
     const b = board([
       { id: 'a', def: 'anchor', x: 0, y: 4, intent },
       { id: 'w', def: 'wren', x: 4, y: 4 },
     ]);
     const words = intentWords(b, b.units[0]!, intent);
-    expect(words).toMatch(/^Chain down-right: drags Wren 2 tiles/);
+    expect(
+      words.startsWith(t('words.chain.drags', { lead: chainLead('E'), name: WREN, n: 2 })),
+    ).toBe(true);
   });
 
   it('a chain thrown both ways reads each end, in the order the rules resolve them', () => {
@@ -232,11 +255,12 @@ describe('boss words', () => {
       { id: 'w', def: 'wren', x: 7, y: 4 },
     ]);
     const words = intentWords(b, b.units[0]!, intent);
-    expect(words).toMatch(
-      /^Chain down-right: drags Wren 2 tiles.*Wren takes 1\. Chain up-left: catches nothing\.$/,
-    );
+    const drags = escapeRe(t('words.chain.drags', { lead: chainLead('E'), name: WREN, n: 2 }));
+    const takes = escapeRe(t('words.hit.takes', { name: WREN, n: 1 }));
+    const nothing = escapeRe(t('words.chain.nothing', { lead: chainLead('W') }));
+    expect(words).toMatch(new RegExp(`^${drags}.*${takes}\\. ${nothing}$`));
     expect(coldNote('anchor')).toBeNull();
-    expect(coldNote('engine')).toBe('Ice can’t hold it.');
+    expect(coldNote('engine')).toBe(t('words.coldNote'));
     expect(coldNote('dredger')).toBeNull();
   });
 
@@ -246,11 +270,16 @@ describe('boss words', () => {
       { id: 'd', def: 'dredger', x: 2, y: 2, intent },
       { id: 'w', def: 'wren', x: 2, y: 4 },
     ]);
+    const lead = t('words.intent.dig', { n: 4 });
     expect(intentWords(b, b.units[0]!, intent)).toBe(
-      'Digs the 4 tiles it points at into water, 1 to each: Wren takes 1.',
+      t('words.intent.digHit', {
+        lead,
+        each: t('words.intent.digEach', { damage: 1 }),
+        hit: t('words.hit.takes', { name: WREN, n: 1 }),
+      }),
     );
     const lone = board([{ id: 'd', def: 'dredger', x: 2, y: 2, intent }]);
-    expect(intentWords(lone, lone.units[0]!, intent)).toMatch(/Nothing in its way\.$/);
+    expect(intentWords(lone, lone.units[0]!, intent)).toBe(t('words.intent.digNone', { lead }));
   });
 
   it('the Choir’s frost names the ice and who freezes', () => {
@@ -259,21 +288,35 @@ describe('boss words', () => {
       { id: 's', def: 'singer', x: 5, y: 5, intent },
       { id: 'w', def: 'wren', x: 1, y: 0 },
     ]);
-    expect(intentWords(b, b.units[0]!, intent)).toMatch(
-      /^Frost on a 2×2 patch: .*Wren freezes, and stays frozen through your next turn\.$/,
-    );
+    const one = intentWords(b, b.units[0]!, intent);
+    expect(one).toMatch(copyStart('words.frost.lead'));
+    const froze1 = t('words.frost.froze', { lead: '', names: WREN, n: 1 });
+    expect(
+      one.endsWith(
+        t('words.frost.allHeld', { froze: froze1, stays: t('words.frost.stays', { n: 1 }) }),
+      ),
+    ).toBe(true);
     const both = board([
       { id: 's', def: 'singer', x: 5, y: 5, intent },
       { id: 'w', def: 'wren', x: 1, y: 0 },
       { id: 'k', def: 'beetle', x: 0, y: 0, intent: null },
     ]);
-    expect(intentWords(both, both.units[0]!, intent)).toMatch(
-      /The beetle and Wren freeze\. Wren stays frozen through your next turn\.$/,
-    );
+    const names = t('words.list.and', {
+      list: cap(t('words.who.the', { name: unitShort('beetle') })),
+      last: WREN,
+    });
+    const froze2 = t('words.frost.froze', { lead: '', names, n: 2 });
+    expect(
+      intentWords(both, both.units[0]!, intent).endsWith(
+        t('words.frost.someHeld', {
+          froze: froze2,
+          held: WREN,
+          stays: t('words.frost.stays', { n: 1 }),
+        }),
+      ),
+    ).toBe(true);
     const dry = board([{ id: 's', def: 'singer', x: 5, y: 5, intent: { ...intent, x: 4, y: 4 } }]);
-    expect(intentWords(dry, dry.units[0]!, dry.units[0]!.intent)).toBe(
-      'Frost on a 2×2 patch. No open water there to freeze.',
-    );
+    expect(intentWords(dry, dry.units[0]!, dry.units[0]!.intent)).toBe(t('words.frost.none'));
   });
 
   it('words never change the battle they read', () => {
@@ -288,7 +331,7 @@ describe('boss words', () => {
   });
 
   it('armor is said on the card, and that ice cracks it (truth15, depth18)', () => {
-    expect(armorWords('shellback')).toBe('Armor 2: every hit does 2 less, until it is frozen.');
+    expect(armorWords('shellback')).toBe(t('words.armor', { n: 2 }));
     expect(armorWords('beetle')).toBeNull();
   });
 
@@ -316,16 +359,16 @@ describe('boss words', () => {
       { id: 's', def: 'singer', x: 0, y: 6 },
     ]);
     const [a, s] = b.units as [Unit, Unit];
-    expect(healthWords(a).text).toBe(`${anchorHp} / ${anchorHp} health`);
+    expect(healthWords(a).text).toBe(t('words.health', { hp: anchorHp, max: anchorHp }));
     a.hp = anchorWounded;
     expect(healthWords(a)).toMatchObject({
       wounded: false,
       woundedAt: null,
-      text: `${anchorWounded} / ${anchorHp} health`,
+      text: t('words.health', { hp: anchorWounded, max: anchorHp }),
     });
     expect(healthWords(s)).toMatchObject({
       woundedAt: null,
-      text: `${singerHp} / ${singerHp} health`,
+      text: t('words.health', { hp: singerHp, max: singerHp }),
     });
     expect(isBossDef('anchor')).toBe(true);
     expect(isBossDef('wren')).toBe(false);
@@ -363,10 +406,13 @@ describe('a gust on ice says the real distance (qa 7)', () => {
     expect(weatherMoves(fc.events)).toEqual([
       { unit: 'wren', steps: 3, slid: true, fell: false, bumped: false },
     ]);
-    expect(gustNow(b, fc.events)).toBe('Wren slides 3 on ice.');
-    expect(weatherShort(b.almanac.current!, b, fc.events)).toBe('Wren slides 3 on ice.');
+    const now = t('words.move.line', {
+      moves: t('words.move.slidesIce', { name: WREN, steps: 3 }),
+    });
+    expect(gustNow(b, fc.events)).toBe(now);
+    expect(weatherShort(b.almanac.current!, b, fc.events)).toBe(now);
     expect(weatherEffect(b.almanac.current!, b, fc.events)).toBe(
-      'Everything on the arrows slides 1 tile down-right, further on ice. Heavy ones hold. This turn: Wren slides 3 on ice.',
+      t('words.effect.gustNow', { base: t('words.effect.gustIce', { dir: dirE }), now }),
     );
     // And that is where the rules put her.
     const done = rules.applyAction(s, { type: 'endTurn' }).state.battle!;
@@ -375,10 +421,10 @@ describe('a gust on ice says the real distance (qa 7)', () => {
 
   it('with no forecast it still warns that ice carries a unit on', () => {
     const b = iced().battle!;
-    expect(weatherShort(b.almanac.current!, b, null)).toBe(
-      'Wind slides units down-right, further on ice.',
+    expect(weatherShort(b.almanac.current!, b, null)).toBe(t('words.short.gustIce', { dir: dirE }));
+    expect(weatherShort(card({ kind: 'gust', dir: 'E' }))).toBe(
+      t('words.short.gust', { dir: dirE }),
     );
-    expect(weatherShort(card({ kind: 'gust', dir: 'E' }))).toBe('Wind pushes units 1 down-right.');
   });
 
   it('a gust that moves no one keeps the plain line', () => {
@@ -388,7 +434,7 @@ describe('a gust on ice says the real distance (qa 7)', () => {
     const fc = rules.forecastTurn(s);
     expect(gustNow(b, fc.events)).toBeNull();
     expect(weatherShort(b.almanac.current, b, fc.events)).toBe(
-      'Wind slides units down-right, further on ice.',
+      t('words.short.gustIce', { dir: dirE }),
     );
   });
 });
@@ -397,16 +443,16 @@ describe('the Almanac on the last turn and with nothing to hide (qa 14)', () => 
   it('says nothing about a next card on the last turn of a timed battle', () => {
     const c = card({});
     expect(nextCardLine(c, false, { turn: 5, turnLimit: 5 })).toBeNull();
-    expect(nextCardLine(c, false, { turn: 4, turnLimit: 5 })).toBe('New weather next turn.');
+    expect(nextCardLine(c, false, { turn: 4, turnLimit: 5 })).toBe(t('words.nextCard.new'));
     // A boss fight has no last turn.
-    expect(nextCardLine(c, false, { turn: 9, turnLimit: 0 })).toBe('New weather next turn.');
+    expect(nextCardLine(c, false, { turn: 9, turnLimit: 0 })).toBe(t('words.nextCard.new'));
   });
 
   it('fog with nothing to hide does not also say it hides a mark', () => {
     const fog = card({ kind: 'fog', axis: null, bands: [], hide: 0 });
-    expect(bandLabel(fog)).toBe('Nothing to hide');
-    expect(weatherShort(fog)).not.toMatch(/Hides/);
-    expect(weatherEffect(fog)).not.toMatch(/Hides/);
+    expect(bandLabel(fog)).toBe(t('words.band.nothingToHide'));
+    expect(weatherShort(fog)).toBe(t('words.short.fog'));
+    expect(weatherEffect(fog)).toBe(t('words.effect.fog'));
   });
 });
 
@@ -431,59 +477,69 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     expect(houses.length).toBeGreaterThan(0);
     houses[0]!.hits = 2;
     const p = resultPanel('won', 'survived', b, run('reward'), 1);
-    expect(stat(p, 'Houses standing')).toBeUndefined();
-    expect(stat(p, 'Town hits')).toBe('2');
+    expect(p.stats.map((x) => x.label)).toEqual([
+      t('words.stats.townHits'),
+      t('words.stats.townLeft'),
+      t('words.stats.beaten'),
+    ]);
+    expect(stat(p, t('words.stats.townHits'))).toBe('2');
     // The glass before the mending, then the mending to the run's glass (polish7, critic6 P2-1).
-    expect(stat(p, 'Town left')).toBe('4 / 7');
-    expect(p.good).toBe('Town +1, now 5 / 7.');
-    expect(p.foot).toBe('Progress saved. A good place for a break.');
-    expect(p.go).toBe('Continue');
+    expect(stat(p, t('words.stats.townLeft'))).toBe(t('words.stats.of', { n: 4, max: 7 }));
+    expect(p.good).toBe(t('words.good.mended', { town: t('words.town'), n: 1, after: 5, max: 7 }));
+    expect(p.foot).toBe(t('words.foot.saved'));
+    expect(p.go).toBe(t('words.go.continue'));
     const lost = resultPanel('lost', 'glassEmpty', b, run('lost'), 0);
-    expect(stat(lost, 'Houses untouched')).toBeUndefined();
-    expect(stat(lost, 'Town hits')).toBe('2');
+    expect(stat(lost, t('words.stats.townHits'))).toBe('2');
   });
 
   it('wrights eaten are counted as down, not as "Health lost 0"', () => {
     const b = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 0, wrightsDown: 3 } });
     const p = resultPanel('lost', 'wrightsDown', b, run('lost'), 0);
-    expect(stat(p, 'Heroes down')).toBe('3 / 3');
-    expect(stat(p, 'Hero damage')).toBeUndefined();
+    const down = t('words.stats.heroesDown');
+    expect(stat(p, down)).toBe(t('words.stats.of', { n: 3, max: 3 }));
+    expect(p.stats).toHaveLength(4);
     const hurt = battle({ stats: { kills: 0, housesHit: 0, wrightDamage: 4, wrightsDown: 1 } });
     const q = resultPanel('won', 'survived', hurt, run('reward'), 2);
-    expect(stat(q, 'Heroes down')).toBe('1 / 3');
+    expect(stat(q, down)).toBe(t('words.stats.of', { n: 1, max: 3 }));
     // hearts18: hero damage is told by name in the heroes line (read from the heroes' own
-    // health, below), not as a bare count.
-    expect(stat(q, 'Hero damage')).toBeUndefined();
+    // health, below), not as a bare count: the four stats are town hits, town left, beaten, down.
+    expect(q.stats).toHaveLength(4);
   });
 
   it("tells the heroes' health true and by name (hearts18)", () => {
     const b = battle({});
     const full = heroHealth(b);
     expect(full.every((h) => !h.down && h.hp === h.max)).toBe(true);
-    expect(heroHealthLine(full)).toEqual({ text: 'All heroes unhurt', hurt: false });
+    expect(heroHealthLine(full)).toEqual({ text: t('words.heroes.allUnhurt'), hurt: false });
     expect(
       heroHealthLine([
         { id: 'wren', hp: 3, max: 3, down: false },
         { id: 'osric', hp: 2, max: 3, down: false },
         { id: 'hesper', hp: 0, max: 3, down: true },
       ]),
-    ).toEqual({ text: 'Osric hurt (2/3) · Hesper down', hurt: true });
-    expect(heroHealthLine([{ id: 'wren', hp: 3, max: 3, down: false }]).text).toBe('Wren unhurt');
+    ).toEqual({
+      text: `${t('words.heroes.hurt', { name: OSRIC, hp: 2, max: 3 })} · ${t('words.heroes.down', { name: HESPER })}`,
+      hurt: true,
+    });
+    expect(heroHealthLine([{ id: 'wren', hp: 3, max: 3, down: false }]).text).toBe(
+      t('words.heroes.unhurt', { name: WREN }),
+    );
     const osric = b.units.find((u) => u.id === 'osric');
     if (osric) osric.hp = 1;
-    expect(heroHealthLine(heroHealth(b)).text).toContain('Osric hurt (1/3)');
+    const osricHurt = t('words.heroes.hurt', { name: OSRIC, hp: 1, max: 3 });
+    expect(heroHealthLine(heroHealth(b)).text).toContain(osricHurt);
     // The result panel carries the same line, so "Town full" never hides a hurt hero.
-    expect(resultPanel('won', 'survived', b, run('reward'), 0).heroes.text).toContain('Osric hurt');
+    expect(resultPanel('won', 'survived', b, run('reward'), 0).heroes.text).toContain(osricHurt);
   });
 
   it('after the final it offers the end, not a place to stop', () => {
     const won = resultPanel('won', 'engineBroken', battle({ kind: 'final' }), run('won'), 1);
-    expect(won.title).toBe('You broke the Engine!');
-    expect(won.foot).toBe('The coast holds. You won the run!');
-    expect(won.go).toBe('Continue');
+    expect(won.title).toBe(t('words.result.engine.title'));
+    expect(won.foot).toBe(t('words.foot.runWon'));
+    expect(won.go).toBe(t('words.go.continue'));
     const lost = resultPanel('lost', 'wrightsDown', battle({ kind: 'final' }), run('lost'), 0);
-    expect(lost.foot).toBe('The run ends here. Thanks for playing!');
-    expect(lost.go).toBe('See the run');
+    expect(lost.foot).toBe(t('words.foot.runLost'));
+    expect(lost.go).toBe(t('words.go.seeRun'));
   });
 
   it('claims "Saved" only for a standard run that goes on', () => {
@@ -491,7 +547,7 @@ describe('the result panel (qa 9 to 12, 16)', () => {
     expect(resultPanel('lost', 'glassEmpty', battle({}), null, 0).foot).toBeNull();
     const daily = resultPanel('won', 'survived', battle({}), run('won', 'daily'), 0);
     expect(daily.foot).toBeNull();
-    expect(daily.go).toBe('Continue');
+    expect(daily.go).toBe(t('words.go.continue'));
   });
 
   it('"So close!" only for a real near miss (refine3 #10)', () => {
@@ -509,28 +565,28 @@ describe('the result panel (qa 9 to 12, 16)', () => {
       units: [...b.units.filter((u) => u.side !== 'drowned'), last],
     });
     expect(nearMiss(nearly)).toBe(true);
-    expect(resultPanel('lost', 'glassEmpty', nearly, run('lost'), 0).title).toBe('So close!');
+    expect(resultPanel('lost', 'glassEmpty', nearly, run('lost'), 0).title).toBe(
+      t('words.result.near'),
+    );
   });
 
   it('a loss says its cause in one line (D-030b)', () => {
     const b = battle({ turn: 3 });
-    expect(lossCause('glassEmpty', b, 3)).toBe(
-      '3 house hits on turn 3 were too much for the town. Tip: End turn warns you first.',
-    );
-    expect(lossCause('glassEmpty', b, 1)).toMatch(/^1 house hit on turn 3 was too much/);
-    expect(lossCause('glassEmpty', b, 0)).toMatch(/^The town fell on turn 3\./);
-    expect(lossCause('wrightsDown', b, 2)).toMatch(/^Your last hero went down on turn 3\./);
+    expect(lossCause('glassEmpty', b, 3)).toBe(t('words.loss.hits', { n: 3, turn: 3 }));
+    expect(lossCause('glassEmpty', b, 1)).toBe(t('words.loss.hits', { n: 1, turn: 3 }));
+    expect(lossCause('glassEmpty', b, 0)).toBe(t('words.loss.noHits', { turn: 3 }));
+    expect(lossCause('wrightsDown', b, 2)).toBe(t('words.loss.wrightsDown', { turn: 3 }));
     const p = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { lastHits: 2 });
     // refine3 #10: turn 3 with the Drowned standing is no near miss.
     expect(p.title).toBe(LOST_TITLE);
-    expect(p.note).toBe(
-      '2 house hits on turn 3 were too much for the town. Tip: End turn warns you first.',
-    );
+    expect(p.note).toBe(t('words.loss.hits', { n: 2, turn: 3 }));
     // No region named on the loss panel: the Lowmere is the valley, not where battle 1 is fought.
-    expect(resultPanel('lost', 'glassEmpty', b, run('lost'), 0).note).not.toContain('Lowmere');
+    expect(resultPanel('lost', 'glassEmpty', b, run('lost'), 0).note).not.toContain(
+      t('flow.strip.home').replace(/^The /, ''),
+    );
     // A win keeps its own note.
-    expect(resultPanel('won', 'survived', b, run('reward'), 0, { lastHits: 2 }).note).not.toMatch(
-      /hit on turn/,
+    expect(resultPanel('won', 'survived', b, run('reward'), 0, { lastHits: 2 }).note).toBe(
+      t('words.result.held.note'),
     );
   });
 
@@ -541,15 +597,15 @@ describe('the result panel (qa 9 to 12, 16)', () => {
       retry: 'always',
     });
     expect(once.retry).toBe(RETRY_LABEL);
-    expect(once.end).toBe('Give up the run');
-    expect(once.foot).toMatch(/No limit/);
+    expect(once.end).toBe(t('words.giveUp'));
+    expect(once.foot).toBe(t('words.foot.retry'));
     const tut = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { retry: 'tutorial' });
     expect(tut.retry).toBe(RETRY_LABEL);
     expect(tut.end).toBeNull();
-    expect(tut.foot).not.toMatch(/ends/);
+    expect(tut.foot).not.toBe(t('words.foot.runLost'));
     const none = resultPanel('lost', 'glassEmpty', b, run('lost'), 0, { retry: null });
     expect(none.retry).toBeNull();
-    expect(none.foot).toBe('The run ends here. Thanks for playing!');
+    expect(none.foot).toBe(t('words.foot.runLost'));
     // A win never offers it.
     expect(
       resultPanel('won', 'survived', b, run('reward'), 0, { retry: 'always' }).retry,
@@ -557,24 +613,66 @@ describe('the result panel (qa 9 to 12, 16)', () => {
   });
 
   it('names the region boss that fell', () => {
-    expect(resultWords('won', 'bossDefeated', 'reedwater').title).toBe('The Dredger is down!');
-    expect(resultWords('won', 'bossDefeated', 'gale-cliffs').title).toBe('The Anchor is down!');
-    expect(resultWords('won', 'bossDefeated', 'rime-fens').title).toBe('The Choir falls silent!');
-    expect(resultWords('won', 'bossDefeated').title).toBe('The boss is down!');
+    // The boss is named by the region's id (words.bossName), never parsed from its label.
+    const down = (_region: 'reedwater' | 'gale-cliffs' | 'rime-fens', key: string) =>
+      t('words.result.bossDown', {
+        name: tx(`words.bossName.${key}`),
+        verb: tx(`words.bossEnd.${key}.verb`),
+      });
+    expect(resultWords('won', 'bossDefeated', 'reedwater').title).toBe(
+      down('reedwater', 'dredger'),
+    );
+    expect(resultWords('won', 'bossDefeated', 'gale-cliffs').title).toBe(
+      down('gale-cliffs', 'anchor'),
+    );
+    expect(resultWords('won', 'bossDefeated', 'rime-fens').title).toBe(down('rime-fens', 'choir'));
+    expect(resultWords('won', 'bossDefeated').title).toBe(t('words.result.boss.title'));
     const b = battle({ kind: 'boss', regionId: 'gale-cliffs' });
     expect(resultPanel('won', 'bossDefeated', b, run('reward'), 1).title).toBe(
-      'The Anchor is down!',
+      down('gale-cliffs', 'anchor'),
+    );
+  });
+});
+
+describe('region bosses key off ids, not words', () => {
+  it('every region has a boss key with a name in words.bossName', () => {
+    for (const id of Object.keys(loadContent().regions)) {
+      const key = regionBossKey(id);
+      expect(key, id).not.toBe('');
+      expect(tx(`words.bossName.${key}`), id).not.toBe('');
+    }
+    expect(regionBossKey(null)).toBe('');
+    expect(regionBossKey('nowhere')).toBe('');
+  });
+
+  it('the fall banner and the result title follow the region id', () => {
+    expect(regionBossKey('gale-cliffs')).toBe('anchor');
+    expect(bossFallWords('bossDefeated', 'gale-cliffs', ['osric'])?.title).toBe(
+      tx('words.bossFall.anchor.title'),
+    );
+    expect(resultWords('won', 'bossDefeated', 'drowned-bay').title).toBe(
+      t('words.result.bossDown', {
+        name: tx('words.bossName.maelstrom'),
+        verb: t('words.result.downVerb'),
+      }),
     );
   });
 });
 
 describe('the Engine wakes (qa 4)', () => {
   it('words the readout parts and the banner from the unit defs', () => {
+    // The names are content (units.json); the words around them are the copy table's.
+    const maelstrom = loadContent().units.maelstrom?.name ?? '?';
+    const engine = loadContent().units.engine?.name ?? '?';
+    const low = (s: string) => s.replace(/^The /, 'the ');
     expect(phaseWords('engine')).toEqual({
-      breaks: 'breaks the Maelstrom',
-      wakes: 'wakes the Engine',
-      title: 'The Engine wakes',
-      note: 'The Maelstrom is broken · Lightning on 3 tiles a turn now, 2 each',
+      breaks: t('words.phase.breaks', { name: low(maelstrom) }),
+      wakes: t('words.phase.wakes', { name: low(engine) }),
+      title: t('words.phase.title', { name: engine }),
+      note: t('words.phase.note', {
+        prev: maelstrom,
+        note: t('words.phase.strikes', { n: 3, damage: 2 }),
+      }),
     });
   });
 });
@@ -583,42 +681,71 @@ describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () 
   const r = { min: 1, max: 4 };
   const why = (code: ReachCode, text: string) => ({ code, text });
   it('says the line, the reach or the ice plainly', () => {
+    // The ability names, targets and reasons are the test's own inputs; the sentences are copy.
     expect(refusalLine('Rime', 'the Engine', why('notInLine', 'not in a line'), r)).toBe(
-      'Rime only goes straight.',
+      t('words.refusal.straight', { ability: 'Rime' }),
     );
     expect(
       refusalLine('Bolt', null, why('outOfRange', 'out of range (6)'), { min: 1, max: 6 }),
-    ).toBe('Too far: Bolt reaches 1-6 tiles.');
+    ).toBe(
+      t('words.refusal.tooFar', {
+        ability: 'Bolt',
+        tiles: t('words.refusal.tiles', { max: 6, reach: '1-6' }),
+      }),
+    );
     expect(
       refusalLine('Gust', 'the beetle', why('tooClose', 'too close (2 to 3)'), { min: 2, max: 3 }),
-    ).toBe('Too close: Gust reaches 2-3 tiles.');
+    ).toBe(
+      t('words.refusal.tooClose', {
+        ability: 'Gust',
+        tiles: t('words.refusal.tiles', { max: 3, reach: '2-3' }),
+      }),
+    );
     // kit17: Rime and the hurl want a unit, and the first one in line takes it.
     expect(refusalLine('Rime', null, why('nothingToFreeze', 'nothing to freeze there'), r)).toBe(
-      'Nothing to freeze there: Rime needs a unit.',
+      t('words.refusal.noFreeze', { ability: 'Rime' }),
     );
     expect(
       refusalLine('Gust', null, why('nothingToHurl', 'nothing to hurl there'), { min: 1, max: 3 }),
-    ).toBe('Nothing to hurl there: Gust needs a unit.');
+    ).toBe(t('words.refusal.noHurl', { ability: 'Gust' }));
     expect(
       refusalLine('Rime', 'the Engine', why('firstInLine', 'the beetle is first in line'), r),
-    ).toBe("Rime can't reach the Engine: the beetle is first in line.");
-    expect(refusalLine('Bolt', null, why('blocked', 'blocked'), r)).toBe("Bolt can't reach there.");
+    ).toBe(
+      t('words.refusal.cantReach', {
+        ability: 'Rime',
+        what: 'the Engine',
+        why: 'the beetle is first in line',
+      }),
+    );
+    expect(refusalLine('Bolt', null, why('blocked', 'blocked'), r)).toBe(
+      t('words.refusal.blocked', { ability: 'Bolt', what: t('words.refusal.there') }),
+    );
     // truth18: reached and refused, Rime says why (a boss, frozen, under water).
     expect(refusalLine('Rime', 'the Dredger', why('refused', "ice can't hold a boss"), r)).toBe(
-      "Rime can't freeze the Dredger: ice can't hold a boss.",
+      t('words.refusal.refused', {
+        ability: 'Rime',
+        what: 'the Dredger',
+        why: "ice can't hold a boss",
+      }),
     );
     expect(
       refusalLine('Rime', 'the beetle', why('refused', 'the beetle is already frozen'), r),
-    ).toBe("Rime can't freeze the beetle: the beetle is already frozen.");
+    ).toBe(
+      t('words.refusal.refused', {
+        ability: 'Rime',
+        what: 'the beetle',
+        why: 'the beetle is already frozen',
+      }),
+    );
   });
 
   it('picks the sentence by the reason code, not its words (copykeys2)', () => {
     // A reworded model.why line still gets the right sentence.
     expect(refusalLine('Rime', null, why('notInLine', 'off the lines'), r)).toBe(
-      'Rime only goes straight.',
+      t('words.refusal.straight', { ability: 'Rime' }),
     );
     expect(refusalLine('Rime', 'the beetle', why('refused', 'it is ice already'), r)).toBe(
-      "Rime can't freeze the beetle: it is ice already.",
+      t('words.refusal.refused', { ability: 'Rime', what: 'the beetle', why: 'it is ice already' }),
     );
   });
 });
@@ -626,9 +753,9 @@ describe("refusalLine: the rule first, in the ability's words (critic3 #9)", () 
 describe('riseWords (polish14)', () => {
   it('says the boss marks its blow before it strikes, not that it strikes next turn', () => {
     const w = riseWords('dredger');
-    expect(w.title).toMatch(/rises$/);
-    expect(w.note).not.toMatch(/next turn/i);
-    expect(w.note).toMatch(/marks/);
+    expect(w.title).toBe(t('words.rise.title', { name: loadContent().units.dredger?.name ?? '?' }));
+    expect(w.note).not.toMatch(/next turn/i); // literal: a claim the note must never make
+    expect(w.note).toBe(t('words.rise.note'));
     expect(w.note.length).toBeLessThanOrEqual(44);
   });
 });

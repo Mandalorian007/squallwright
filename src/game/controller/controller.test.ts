@@ -2,13 +2,13 @@ import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it, vi } from 'vitest';
 import type { Action, GameState } from '../../rules/types';
 import { createController, EMPTY_STATE } from './controller';
-import { createFakeRules, fakeBattleState } from './fake-rules';
 import { createRunSave, resume } from './save';
+import { realRules, seededBattle } from './test/fixtures';
 import { countingRules } from './testing';
 
 const setup = (seed = 'c1') => {
-  const rules = countingRules(createFakeRules());
-  const initial = fakeBattleState(rules, seed);
+  const rules = countingRules(realRules());
+  const initial = seededBattle(rules, seed);
   return { rules, initial, ctl: createController(rules, { initial }) };
 };
 
@@ -22,8 +22,8 @@ describe('createController', () => {
     const { ctl, initial } = setup();
     expect(ctl.state).toBe(initial);
     expect(ctl.history).toEqual([]);
-    expect(createController(createFakeRules()).state).toEqual(EMPTY_STATE);
-    expect(createController(createFakeRules(), { save: null }).state).toEqual(EMPTY_STATE);
+    expect(createController(realRules()).state).toEqual(EMPTY_STATE);
+    expect(createController(realRules(), { save: null }).state).toEqual(EMPTY_STATE);
   });
 
   it('dispatch applies, records history, returns the events and tells subscribers', () => {
@@ -90,38 +90,46 @@ describe('createController', () => {
     expect(ctl.isLegal(move)).toBe(false);
   });
 
-  it('never serves a stale preview when seq repeats (undoMove keeps it, rewind takes it back)', () => {
+  it('never serves a preview, forecast or legal list made for another state (rewind, undoMove)', () => {
+    // The cache belongs to one state object, not to its seq: rewind and undoMove return to an
+    // earlier position, and every answer after them must be the rules' answer for the new state.
     const { ctl, rules } = setup('stale');
     start(ctl);
-    const seq0 = ctl.state.battle?.seq;
     const end: Action = { type: 'endTurn' };
     const before = ctl.preview(end);
+    const forecastBefore = ctl.forecast();
     const move = firstOf(ctl.legal(), 'move', 'wren');
     ctl.dispatch(move);
+    const moved = ctl.preview(end);
+    expect(moved).not.toBe(before);
+    expect(moved).toEqual(rules.previewAction(ctl.state, end));
     ctl.dispatch({ type: 'rewind' });
-    expect(ctl.state.battle?.seq).toBe(seq0);
-    expect(ctl.state.battle?.rewindsLeft).toBe(0);
     const after = ctl.preview(end);
     expect(after).not.toBe(before);
+    expect(after).not.toBe(moved);
     expect(after).toEqual(rules.previewAction(ctl.state, end));
-    expect(after.state.battle?.rewindsLeft).toBe(0);
-    expect(before.state.battle?.rewindsLeft).toBe(1);
+    expect(ctl.forecast()).not.toBe(forecastBefore);
+    expect(ctl.forecast()).toEqual(rules.forecastTurn(ctl.state));
+    expect(ctl.canUndoMove('wren')).toBe(false);
 
-    // undoMove: the seq is unchanged, the state is new; the cache must follow the state.
+    // undoMove: the state is new; the cache must follow the state.
     const m2 = firstOf(ctl.legal(), 'move', 'osric');
     ctl.dispatch(m2);
     const legalMoved = ctl.legal();
+    const previewMoved = ctl.preview(end);
     ctl.dispatch({ type: 'undoMove', unit: 'osric' });
     expect(ctl.legal()).not.toBe(legalMoved);
     expect(ctl.legal()).toEqual(rules.legalActions(ctl.state));
+    expect(ctl.preview(end)).not.toBe(previewMoved);
+    expect(ctl.preview(end)).toEqual(rules.previewAction(ctl.state, end));
   });
 
   it('reset replaces the state, clears history and saves', () => {
     const save = createRunSave({ storage: new MemoryStorage(), debounceMs: 0, autoFlush: false });
-    const rules = createFakeRules();
-    const ctl = createController(rules, { save, initial: fakeBattleState(rules, 'a') });
+    const rules = realRules();
+    const ctl = createController(rules, { save, initial: seededBattle(rules, 'a') });
     ctl.dispatch({ type: 'confirmDeploy' });
-    const other = fakeBattleState(rules, 'b');
+    const other = seededBattle(rules, 'b');
     ctl.reset(other);
     expect(ctl.state).toBe(other);
     expect(ctl.history).toEqual([]);
@@ -136,8 +144,8 @@ describe('saving through the controller (C8)', () => {
   it('writes { version: 1, state } after every dispatch and resumes exactly', () => {
     const storage = new MemoryStorage();
     const save = open(storage);
-    const rules = createFakeRules();
-    const ctl = createController(rules, { save, initial: fakeBattleState(rules, 's') });
+    const rules = realRules();
+    const ctl = createController(rules, { save, initial: seededBattle(rules, 's') });
     ctl.dispatch({ type: 'confirmDeploy' });
     const move = firstOf(ctl.legal(), 'move', 'hesper');
     ctl.dispatch(move);
@@ -159,8 +167,8 @@ describe('saving through the controller (C8)', () => {
     const storage = new MemoryStorage();
     const save = open(storage);
     const warn = vi.fn();
-    const rules = createFakeRules();
-    const ctl = createController(rules, { save, initial: fakeBattleState(rules, 'w'), warn });
+    const rules = realRules();
+    const ctl = createController(rules, { save, initial: seededBattle(rules, 'w'), warn });
     vi.spyOn(save, 'set').mockReturnValue(false);
     expect(() => ctl.dispatch({ type: 'confirmDeploy' })).not.toThrow();
     expect(warn).toHaveBeenCalledOnce();

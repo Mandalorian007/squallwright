@@ -544,6 +544,11 @@ describe('undo and rewind', () => {
     expect(() => rules.applyAction(back, { type: 'rewind' })).toThrow(RangeError);
     const again = play(back, [bolt(3, 3)]).state;
     expect(rules.legalActions(again)).toContainEqual({ type: 'rewind' });
+    // D-032 / rules.md: rewind is unlimited, so rewindsLeft is not spent (stays 1 for old readers).
+    expect(back.battle!.rewindsLeft).toBe(1);
+    const twice = play(again, [{ type: 'rewind' }]);
+    expect(twice.state.battle!.rewindsLeft).toBe(1);
+    expect(twice.events).toContainEqual({ type: 'rewind', rewindsLeft: 1 });
     // Step undo: move, act, then undo twice walks back to the start, one action at a time.
     const move = rules.legalActions(back).find((a) => a.type === 'move' && a.unit === 'osric')!;
     const two = play(back, [move, bolt(3, 3)]).state;

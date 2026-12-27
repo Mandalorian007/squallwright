@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
+import { boot, copy, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -100,7 +100,8 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
   });
   let mid = '';
   const s = await enemyTurn(page, async () => {
-    await page.waitForTimeout(250);
+    // Mid-turn: the strip is up.
+    await expect(page.locator('.sw-banner[data-on]')).toBeVisible();
     mid = await shot(page, 'pace7/strip-mid-turn');
   });
   const beats = await page.evaluate(() => (window as unknown as Win).__sw.battle!.beats());
@@ -118,7 +119,7 @@ test('a typical Drowned turn is ≤ 1.8 s under one strip that changes its words
   expect(s).toBeLessThanOrEqual(2.25 + surfaces * SURFACE_BEAT + attackExtra(beats));
   const log = await page.evaluate(() => (window as unknown as Win).__strip!);
   const shown = log.filter((l) => l.on).map((l) => l.title);
-  expect(shown).toContain('The Drowned move');
+  expect(shown).toContain(copy('words.banner.drowned.title'));
   // From the first word to the last, the strip never went down and up again.
   const first = log.findIndex((l) => l.on);
   const lastOn = log.map((l) => l.on).lastIndexOf(true);

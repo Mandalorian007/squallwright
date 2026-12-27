@@ -17,7 +17,7 @@
  */
 import type { DifficultyText } from '../content';
 import { t, tList } from '../content/copy';
-import licences from '../content/licences.json';
+import licences from '../content/licences.json' with { type: 'json' };
 import {
   readSettings,
   resetProgress,

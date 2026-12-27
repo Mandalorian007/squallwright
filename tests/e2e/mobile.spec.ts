@@ -8,7 +8,7 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/mobile-shell/.
  */
 import { expect, test } from './fixtures';
-import { boot, button, DEV_URL, frames, screen, shot } from './helpers';
+import { APP_NAME, boot, button, copy, DEV_URL, frames, screen, shot, tapCentre } from './helpers';
 
 const PHONES = [
   { name: 'landscape-844x390', width: 844, height: 390 },
@@ -75,7 +75,7 @@ for (const phone of PHONES) {
       expect(page_.tapHighlight).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
 
       // The title fits, with a 44 px Start.
-      const start = await button(page, 'Start').boundingBox();
+      const start = await button(page, copy('title.start')).boundingBox();
       expect(start).toBeTruthy();
       if (start) {
         expect(start.height).toBeGreaterThanOrEqual(44);
@@ -88,12 +88,9 @@ for (const phone of PHONES) {
     test('a double tap does not zoom, and a tap on Start opens the battle', async ({ page }) => {
       await boot(page);
       // The name lets taps through to the canvas: double-tap the screen where it is.
-      const box = await page.getByRole('heading', { name: 'Squallwright' }).boundingBox();
-      if (!box) throw new Error('no title name');
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-      await page.touchscreen.tap(x, y);
-      await page.touchscreen.tap(x, y);
+      const name = page.getByRole('heading', { name: APP_NAME });
+      await tapCentre(page, name);
+      await tapCentre(page, name);
       await frames(page);
       expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
       expect(await page.evaluate(() => (window.getSelection()?.toString() ?? '').length)).toBe(0);
@@ -106,7 +103,7 @@ for (const phone of PHONES) {
       });
       expect(menu).toBe(true);
       // A first-timer's Start opens the first battle itself (clarity, critic C4).
-      await button(page, 'Start').tap();
+      await button(page, copy('title.start')).tap();
       await expect(screen(page, 'battle')).toBeAttached();
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
     });

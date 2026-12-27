@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../rules/rng';
 import { createController } from './controller';
-import { createFakeRules, fakeBattleState, fakeSetup } from './fake-rules';
 import { battleState, replay } from './replay';
+import { battleSetup, realRules, seededBattle } from './test/fixtures';
 import { soak } from './testing';
 
 describe('replay', () => {
-  const rules = createFakeRules();
+  const rules = realRules();
 
   it('rebuilds a controller battle from (BattleSetup, actions)', () => {
-    const setup = fakeSetup('rp');
+    const setup = battleSetup('rp');
     const r = soak(rules, battleState(rules, setup), createRng('rp-bot'));
     const again = replay(rules, setup, r.actions);
     expect(again.state).toEqual(r.final);
@@ -18,7 +18,7 @@ describe('replay', () => {
   });
 
   it('matches the controller history event for event', () => {
-    const initial = fakeBattleState(rules, 'hist');
+    const initial = seededBattle(rules, 'hist');
     const ctl = createController(rules, { initial });
     ctl.dispatch({ type: 'confirmDeploy' });
     const move = ctl.legal().find((a) => a.type === 'move');
@@ -34,7 +34,7 @@ describe('replay', () => {
   });
 
   it('is deterministic: the same setup and actions give the same result', () => {
-    const setup = fakeSetup('det');
+    const setup = battleSetup('det');
     const { actions } = soak(rules, battleState(rules, setup), createRng('det-bot'));
     expect(JSON.stringify(replay(rules, setup, actions))).toBe(
       JSON.stringify(replay(rules, setup, actions)),
@@ -43,7 +43,7 @@ describe('replay', () => {
 
   it('names the step of an illegal action', () => {
     expect(() =>
-      replay(rules, fakeSetup('bad'), [{ type: 'confirmDeploy' }, { type: 'confirmDeploy' }]),
+      replay(rules, battleSetup('bad'), [{ type: 'confirmDeploy' }, { type: 'confirmDeploy' }]),
     ).toThrow(/replay step 1/);
   });
 });

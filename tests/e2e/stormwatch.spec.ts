@@ -9,7 +9,7 @@
  * The UI (link, toasts, the run-end line) is the hubui lane's.
  */
 import { expect, HUB_ORIGIN, test } from './fixtures';
-import { boot, DEV_URL, PREVIEW_URL, skipPlaybackUntil } from './helpers';
+import { boot, copy, DEV_URL, PREVIEW_URL, skipPlaybackUntil } from './helpers';
 
 type SwEvent = { type: string; payload: Record<string, unknown> };
 type Win = { __swFake: { events(): SwEvent[] } };
@@ -26,10 +26,10 @@ test('the shipped build links Discord and talks only to the (stubbed) hub', asyn
   // Stormwatch is on (D-029): the title offers Link Discord, unsigned-in.
   await expect(page.locator('#app[data-scene="title"]')).toBeAttached();
   await expect(page.getByTestId('link-discord')).toBeVisible();
-  await expect(page.getByTestId('link-discord')).toContainText('Link Discord');
+  await expect(page.getByTestId('link-discord')).toContainText(copy('stormwatch.link'));
   await page.getByTestId('start').click();
   await expect(page.locator('#app[data-scene="battle"], #app[data-scene="run"]')).toBeAttached();
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(2500); // sleep-ok: negative check, no foreign request in a window
   // Every hub request went to the fixture's stub of HUB_ORIGIN, never the network.
   for (const req of hub) expect(req).toContain(HUB_ORIGIN);
   expect(foreign).toEqual([]);

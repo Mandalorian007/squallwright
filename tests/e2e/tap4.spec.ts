@@ -13,7 +13,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, cameraStill, DEV_URL, frames, shot } from './helpers';
+import { boot, cameraStill, DEV_URL, frames, shot, tapTile } from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -121,11 +121,11 @@ const wrenMoves = (page: Page): Promise<C[]> =>
       .map((a) => ({ x: (a as C).x, y: (a as C).y })),
   );
 
-const wrenAt = (page: Page): Promise<C & { at: C }> =>
+const wrenAt = (page: Page): Promise<C> =>
   page.evaluate(() => {
     const p = (window as unknown as Win).__sw.battle!;
     const u = p.state().battle!.units.find((x) => x.id === 'wren')!;
-    return { x: u.x, y: u.y, at: p.screenOf(u.x, u.y) };
+    return { x: u.x, y: u.y };
   });
 
 for (const vp of VIEWPORTS) {
@@ -150,8 +150,7 @@ for (const vp of VIEWPORTS) {
       await shot(page, `tap4/${vp.name}`);
 
       const wren = await wrenAt(page);
-      await page.touchscreen.tap(wren.at.x, wren.at.y);
-      await frames(page);
+      await tapTile(page, [wren.x, wren.y]);
       await still(page);
       const moves = await wrenMoves(page);
       expect(moves.length).toBeGreaterThan(0);
@@ -186,8 +185,7 @@ for (const vp of VIEWPORTS) {
         const p = (window as unknown as Win).__sw.battle!;
         return 2 * Math.abs(p.screenOf(1, 0).y - p.screenOf(0, 0).y);
       });
-      await page.touchscreen.tap(wren.at.x, wren.at.y - th * 0.65);
-      await frames(page);
+      await tapTile(page, [wren.x, wren.y], { dy: -th * 0.65 });
       await still(page);
       expect(
         await page.evaluate(() => (window as unknown as Win).__sw.battle!.selection().unit),
@@ -226,6 +224,7 @@ for (const vp of VIEWPORTS) {
         [moves, { x: wren.x, y: wren.y }] as const,
       );
       expect(aim).not.toBeNull();
+      // raw-tap-ok: 15 px off a tile's centre on purpose (the point of the check)
       await page.touchscreen.tap(aim!.tap.x, aim!.tap.y);
       await frames(page);
       // taps2: the move commits on that one tap.

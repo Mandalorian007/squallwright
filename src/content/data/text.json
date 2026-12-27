@@ -626,6 +626,12 @@
     },
     "armor": "Armor {n}: every hit does {n} less, until it is frozen.",
     "health": "{hp} / {max} health",
+    "bossName": {
+      "dredger": "The Dredger",
+      "anchor": "The Anchor",
+      "choir": "The Choir",
+      "maelstrom": "The Maelstrom"
+    },
     "bossEnd": {
       "dredger": {
         "verb": "is down!",

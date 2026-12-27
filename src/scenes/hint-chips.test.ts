@@ -3,6 +3,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
+import { escapeRe } from '../content/testing';
 import { hintPlan } from '../game/controller/assist';
 import { steadyClock } from '../game/controller/test/steady-clock';
 import { HitDiff } from '../render/hit-diff';
@@ -61,8 +63,10 @@ describe('hint words match the chips', () => {
                   if (diff.cleared(i % b.width, Math.floor(i / b.width))) saved++;
             expect(plan.gain.saved, map).toBe(saved);
             const text = describeHint(s, plan)!.text;
-            if (saved === 0) expect(text).not.toMatch(/Saves/);
-            if (plan.gain.kills === 0) expect(text).not.toMatch(/Kills/);
+            // The first word of "Saves a house." / "Kills one.".
+            if (saved === 0) expect(text).not.toContain(t('hint.saves', { n: 1 }).split(' ')[0]!);
+            if (plan.gain.kills === 0)
+              expect(text).not.toContain(t('hint.kills', { n: 1 }).split(' ')[0]!);
             checked++;
           }
           s = rules.applyAction(s, a).state;
@@ -75,7 +79,8 @@ describe('hint words match the chips', () => {
     const s = battle('still-pool', 'a');
     const plan = hintPlan(rules, s)!;
     const text = describeHint(s, plan)!.text;
-    if (plan.gain?.rule === 'choir') expect(text).toMatch(/The pool (zaps \d singers|carries it)/);
+    const choir = [1, 2, 3].map((n) => escapeRe(t('hint.rule.choir', { n }))).join('|');
+    if (plan.gain?.rule === 'choir') expect(text).toMatch(new RegExp(choir));
     // flow15: the words start with the step itself ("Bolt the singer."), ten at most.
     expect(text.split(/\s+/).length).toBeLessThanOrEqual(10);
   });

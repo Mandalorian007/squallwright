@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
+import { t } from '../content/copy';
 import { battleList, emptyBattles, listTotal, withWin } from '../game/battles';
 import { buildBattleList, decorateReplayResult, LEVELS_FALLBACK } from './battle-list';
 
@@ -14,7 +15,7 @@ describe('Battles list (levels21)', () => {
 
   it('takes its words from text.json', () => {
     expect(content.text.levels).toBeDefined();
-    expect(content.text.levels?.title).toBe('Battles');
+    expect(content.text.levels?.title).toBe(t('levels.title'));
   });
 
   it('groups by region; won battles are buttons with their stars, the rest locked', () => {

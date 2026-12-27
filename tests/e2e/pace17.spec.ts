@@ -7,7 +7,8 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, frames, heroName, shot } from './helpers';
+import { anyOf } from './keys-b';
 
 interface Probe {
   state(): GameState;
@@ -100,22 +101,26 @@ test('Sluice: the calm turn asks for one practice throw, then names the ice and 
 }) => {
   await asLesson(page, 'sluice', []);
   // First the board's two odd tiles, one of each pointed at; a tap on the line moves on.
-  await expect(help(page)).toHaveText('Outlined: white ice stops chains, brown rock stops throws.');
+  await expect(help(page)).toHaveText(copy('cues.boardNote'));
   await shot(page, 'pace17/01-sluice-board-note');
   await page.locator('.sw-read[data-help]').click();
-  await expect(help(page)).toHaveText('Calm turn: practice. Tap Osric, then throw the beetle.');
+  await expect(help(page)).toHaveText(copy('cues.throwPractice'));
   await shot(page, 'pace17/02-sluice-calm-practice');
-  await page.getByRole('button', { name: /^Osric,/ }).click();
+  await page.getByRole('button', { name: new RegExp(`^${heroName('osric')},`) }).click();
   // tidy18: picked, the line moves on: the beetle is not in line yet, so where to move ...
-  await expect(help(page)).toHaveText('Tap a lit tile to move Osric.');
+  await expect(help(page)).toHaveText(
+    copyPattern('model.moveTo', { who: heroName('osric') }, { anchor: true }),
+  );
   await shot(page, 'pace17/03-sluice-osric-picked');
   const cast = await stepToLine(page, 'osric', 'gust');
   // ... then, in line, the aim step.
-  await expect(help(page)).toHaveText("Osric's Gust: tap the beetle, then Confirm.");
+  await expect(help(page)).toHaveText(copy('cues.throwAimPractice'));
   await shot(page, 'pace17/03b-sluice-osric-aim');
   await page.evaluate((a) => (window as unknown as Win).__sw.battle!.dispatch(a), cast);
   await idle(page);
-  await expect(help(page)).not.toHaveText(/practice/);
+  await expect(help(page)).not.toHaveText(
+    anyOf(copyPattern('cues.throwPractice'), copyPattern('cues.throwAimPractice')),
+  );
   await shot(page, 'pace17/04-sluice-thrown');
 });
 
@@ -123,15 +128,19 @@ test('Reedbeds: the calm turn asks for one practice lance on two beetles in a li
   page,
 }) => {
   await asLesson(page, 'reedbeds', ['throwPick', 'throwAim']);
-  await expect(help(page)).toHaveText('Calm turn: practice. Tap Hesper, then freeze a beetle.');
+  await expect(help(page)).toHaveText(copy('cues.lancePractice'));
   await shot(page, 'pace17/05-reedbeds-calm-practice');
-  await page.getByRole('button', { name: /^Hesper,/ }).click();
-  await expect(help(page)).toHaveText('Tap a lit tile to move Hesper.');
+  await page.getByRole('button', { name: new RegExp(`^${heroName('hesper')},`) }).click();
+  await expect(help(page)).toHaveText(
+    copyPattern('model.moveTo', { who: heroName('hesper') }, { anchor: true }),
+  );
   const cast = await stepToLine(page, 'hesper', 'rime');
-  await expect(help(page)).toHaveText("Hesper's Rime: tap a marked beetle, then Confirm.");
+  await expect(help(page)).toHaveText(copy('cues.lanceAimPractice'));
   await shot(page, 'pace17/05b-reedbeds-hesper-aim');
   await page.evaluate((a) => (window as unknown as Win).__sw.battle!.dispatch(a), cast);
   await idle(page);
-  await expect(help(page)).not.toHaveText(/practice/);
+  await expect(help(page)).not.toHaveText(
+    anyOf(copyPattern('cues.lancePractice'), copyPattern('cues.lanceAimPractice')),
+  );
   await shot(page, 'pace17/06-reedbeds-lanced');
 });

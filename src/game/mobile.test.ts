@@ -128,8 +128,8 @@ describe('Continue', () => {
     const { createRunSave, discard, writeSave } = await import('./controller');
     const s = new MemoryStorage();
     const run = createRunSave({ storage: s, debounceMs: 0, autoFlush: false });
-    const { createFakeRules, fakeBattleState } = await import('./controller');
-    writeSave(run, fakeBattleState(createFakeRules(), 'continue'));
+    const { realRules, seededBattle } = await import('./controller/test/fixtures');
+    writeSave(run, seededBattle(realRules(), 'continue'));
     run.flush();
     expect(savedRun(run, s)).not.toBeNull();
     discard(run);

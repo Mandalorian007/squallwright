@@ -14,7 +14,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, screen, shot } from './helpers';
+import { boot, copy, DEV_URL, frames, screen, shot } from './helpers';
 
 const VIEWPORTS = [
   { name: '390x844', width: 390, height: 844, phone: true },
@@ -158,7 +158,7 @@ test('the shipped state: the hub is on, so the title offers Link Discord (D-029)
   // reaches the live hub.
   const entry = tid(page, 'link-discord');
   await expect(entry).toBeVisible();
-  await expect(entry).toContainText('Link Discord');
+  await expect(entry).toContainText(copy('stormwatch.link'));
   expect(await overlaps(page, '[data-testid="link-discord"]', TITLE_WORDS)).toEqual([]);
   expect(await inView(page, '[data-testid="link-discord"]')).toBe(true);
   for (const req of hub) expect(req).not.toMatch(/^POST .*\/v1\/link\//);
@@ -178,8 +178,8 @@ for (const vp of VIEWPORTS) {
       await install(page);
       const entry = tid(page, 'link-discord');
       await expect(entry).toBeVisible();
-      await expect(entry).toContainText('Link Discord');
-      await expect(entry).toContainText('Thunderclap Discord');
+      await expect(entry).toContainText(copy('stormwatch.link'));
+      await expect(entry).toContainText(copy('stormwatch.titleWhy'));
       expect(await overlaps(page, '[data-testid="link-discord"]', TITLE_WORDS)).toEqual([]);
       expect(await inView(page, '[data-testid="link-discord"]')).toBe(true);
       expect(await tapTargets(page)).toEqual([]);
@@ -197,7 +197,7 @@ for (const vp of VIEWPORTS) {
 
       await entry.click();
       await tid(page, 'discord-go').click();
-      await expect(tid(page, 'discord-go')).toHaveText('Opening Discord…');
+      await expect(tid(page, 'discord-go')).toHaveText(copy('stormwatch.confirm.going'));
       expect(await page.evaluate(() => (window as unknown as Win).__swFlushed)).toBe(1);
       expect(await calls(page)).toEqual(['boot', 'pending', 'signIn']);
       // The title did not start a run under the confirm.
@@ -219,7 +219,7 @@ for (const vp of VIEWPORTS) {
       await install(page, {
         waiting: [{ kind: 'achievement', id: 'first', title: 'First Light' }],
       });
-      await expect(tid(page, 'link-discord')).toContainText('reward waiting');
+      await expect(tid(page, 'link-discord')).toContainText(copy('stormwatch.waitingNote'));
       expect(await overlaps(page, '[data-testid="link-discord"]', TITLE_WORDS)).toEqual([]);
       expect(await inView(page, '[data-testid="link-discord"]')).toBe(true);
       expect(await tapTargets(page)).toEqual([]);
@@ -234,7 +234,7 @@ for (const vp of VIEWPORTS) {
         waiting: [{ kind: 'item', id: 'oilskin', title: 'Wright’s Oilskin' }],
       });
       const entry = tid(page, 'link-discord');
-      await expect(entry).toContainText('You have a Stormwatch reward waiting.');
+      await expect(entry).toContainText(copy('stormwatch.waitingNote'));
       expect(await overlaps(page, '[data-testid="link-discord"]', TITLE_WORDS)).toEqual([]);
       await shot(page, `${dir}/title-waiting`);
       // Next visit, same reward: the plain line again.
@@ -243,7 +243,7 @@ for (const vp of VIEWPORTS) {
       await install(page, {
         waiting: [{ kind: 'item', id: 'oilskin', title: 'Wright’s Oilskin' }],
       });
-      await expect(tid(page, 'link-discord')).toContainText('Thunderclap Discord');
+      await expect(tid(page, 'link-discord')).toContainText(copy('stormwatch.titleWhy'));
     });
 
     test('title: back from Discord, linked; the panel; unlink', async ({ page }) => {
@@ -262,8 +262,15 @@ for (const vp of VIEWPORTS) {
         },
       });
       const toast = page.locator('.sw-disc-toast');
+      // The fixture's name and rewards, in the game's words.
+      const got = copy('stormwatch.rewards.added', {
+        what: copy('stormwatch.rewards.both', {
+          a: 'Wright’s Oilskin',
+          b: copy('stormwatch.rewards.achievements', { n: 2 }),
+        }),
+      });
       await expect(toast).toHaveText(
-        'Discord linked as stormkeeper. Wright’s Oilskin and 2 achievements added to Stormwatch.',
+        `${copy('stormwatch.linkedToast', { name: 'stormkeeper' })} ${got}`,
       );
       await expect(toast).toHaveCount(1);
       await settled(page);
@@ -271,21 +278,25 @@ for (const vp of VIEWPORTS) {
         [],
       );
       const linked = tid(page, 'discord-linked');
-      await expect(linked).toContainText('Linked as stormkeeper');
+      await expect(linked).toContainText(copy('stormwatch.titleLinked', { name: 'stormkeeper' }));
       expect(await overlaps(page, '[data-testid="discord-linked"]', TITLE_WORDS)).toEqual([]);
       expect(await tapTargets(page)).toEqual([]);
       await shot(page, `${dir}/title-linked-toast`);
 
       await linked.click();
-      await expect(tid(page, 'discord-panel')).toContainText('Linked as stormkeeper.');
+      await expect(tid(page, 'discord-panel')).toContainText(
+        copy('stormwatch.panel.linkedAs', { name: 'stormkeeper' }),
+      );
       expect(await tapTargets(page)).toEqual([]);
       await shot(page, `${dir}/panel`);
       await tid(page, 'discord-unlink').click();
-      await expect(tid(page, 'discord-panel')).toContainText('New battles stop counting');
+      await expect(tid(page, 'discord-panel')).toContainText(copy('stormwatch.unlink.body'));
       await shot(page, `${dir}/unlink-confirm`);
       await tid(page, 'discord-unlink-confirm').click();
       await expect(tid(page, 'discord-panel')).toHaveCount(0);
-      await expect(page.locator('.sw-disc-toast').last()).toHaveText(/Discord unlinked/);
+      await expect(page.locator('.sw-disc-toast').last()).toHaveText(
+        copy('stormwatch.unlink.done'),
+      );
       await expect(tid(page, 'link-discord')).toBeVisible();
       expect(await calls(page)).toContain('unlink');
     });
@@ -303,11 +314,11 @@ for (const vp of VIEWPORTS) {
 
       await jump('battle');
       await grant([{ kind: 'achievement', id: 'first', title: 'First Light' }]);
-      await page.waitForTimeout(600);
+      await page.waitForTimeout(600); // sleep-ok: no toast may show mid-battle; nothing to wait on
       await expect(page.locator('.sw-disc-toast')).toHaveCount(0);
       await jump('reward');
       const toast = page.locator('.sw-disc-toast');
-      await expect(toast).toHaveText('Achievement: First Light.');
+      await expect(toast).toHaveText(copy('stormwatch.achievement', { title: 'First Light' }));
       await settled(page);
       expect(await overlaps(page, '.tc-toast', ['.sw-run__strip'])).toEqual([]);
       await shot(page, `${dir}/run-reward-toast`);
@@ -317,8 +328,8 @@ for (const vp of VIEWPORTS) {
       await grant([{ kind: 'item', id: 'oilskin', title: 'Wright’s Oilskin' }]);
       await jump('lost');
       const end = tid(page, 'discord-end');
-      await expect(end).toHaveText('Wright’s Oilskin added to your Stormwatch wardrobe.');
-      await page.waitForTimeout(600);
+      await expect(end).toHaveText(copy('stormwatch.added', { title: 'Wright’s Oilskin' }));
+      await page.waitForTimeout(600); // sleep-ok: the toast must not follow; nothing to wait on
       await expect(toast).toHaveCount(0);
       expect(await tapTargets(page)).toEqual([]);
       expect(await inView(page, '[data-testid="discord-end"]')).toBe(true);
@@ -333,7 +344,7 @@ for (const vp of VIEWPORTS) {
       await shot(page, `${dir}/run-lost-linked`);
       // Said on the card: not again as a toast on the next calm screen.
       await jump('chooseRegion');
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(700); // sleep-ok: the toast must not follow; nothing to wait on
       await expect(toast).toHaveCount(0);
     });
 
@@ -344,7 +355,7 @@ for (const vp of VIEWPORTS) {
       await page.evaluate(() => (window as unknown as Win).__swRun.jump('won'));
       await frames(page);
       const end = tid(page, 'discord-end');
-      await expect(end).toContainText('Rewards go to your Stormwatch wardrobe.');
+      await expect(end).toContainText(copy('stormwatch.endPitch'));
       expect(await tapTargets(page)).toEqual([]);
       expect(await inView(page, '[data-testid="discord-end-link"]')).toBe(true);
       const overflows = await page.evaluate(() => (window as unknown as Win).__swOverflows());

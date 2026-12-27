@@ -8,7 +8,18 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityButton, boot, cameraStill, DEV_URL, frames, pastCalm, shot } from './helpers';
+import {
+  abilityButton,
+  abilityName,
+  boot,
+  copyPattern,
+  DEV_URL,
+  frames,
+  heroName,
+  pastCalm,
+  shot,
+  tapTile,
+} from './helpers';
 
 interface Probe {
   state(): GameState;
@@ -46,9 +57,12 @@ async function begin(page: Page): Promise<void> {
 const glassNow = (page: Page) =>
   page.evaluate(() => (window as unknown as Win).__sw.battle!.state().battle!.glass);
 
-async function tileAt(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
-  return cameraStill(page, { tile: [x, y] });
-}
+const OSRIC_CARD = new RegExp(`^${heroName('osric')},`);
+/** "Costs the town 1 now · then …", capitalised as the first part of the line. */
+const COSTS_THEN = new RegExp(
+  `^${copyPattern('readout.costsNow', { n: 1 }).source} · ${copyPattern('readout.then').source}`,
+  'i',
+);
 
 /** Where the commit row's buttons sit now (CSS px), by what they say. */
 async function commitRow(page: Page): Promise<Record<string, { y: number; h: number; w: number }>> {
@@ -83,14 +97,10 @@ for (const [width, height] of VIEWPORTS) {
       const before = await glassNow(page);
 
       // Pick Osric (Move and Cancel up), and step him by touch: one tap moves him (taps2).
-      await page.getByRole('button', { name: /^Osric,/ }).tap();
+      await page.getByRole('button', { name: OSRIC_CARD }).tap();
       await idle(page);
       const picked = await commitRow(page);
-      {
-        const t = await tileAt(page, STEP.x, STEP.y);
-        await page.touchscreen.tap(t.x, t.y);
-        await frames(page);
-      }
+      await tapTile(page, [STEP.x, STEP.y]);
       await idle(page);
       const osric = await page.evaluate(
         () =>
@@ -107,20 +117,18 @@ for (const [width, height] of VIEWPORTS) {
         (await page.locator('.sw-abil__cancel').count()) === 0 ||
         !(await page.locator('.sw-abil__cancel').isVisible())
       ) {
-        await page.getByRole('button', { name: /^Osric,/ }).tap();
+        await page.getByRole('button', { name: OSRIC_CARD }).tap();
         await idle(page);
       }
-      await abilityButton(page, 'Gust').tap();
+      await abilityButton(page, abilityName('gust')).tap();
       await frames(page);
       const aiming = await commitRow(page);
       const g = GUST as { x: number; y: number };
-      const p = await tileAt(page, g.x, g.y);
-      await page.touchscreen.tap(p.x, p.y);
-      await frames(page);
+      await tapTile(page, [g.x, g.y]);
       await expect(page.locator('.sw-abil__confirm')).toBeVisible();
 
       // The forecast: the line names the cost now, the meter hollows that many marks.
-      await expect(page.locator('.sw-read')).toContainText(/^Costs the town 1 now · then /);
+      await expect(page.locator('.sw-read')).toContainText(COSTS_THEN);
       const pending = await page.locator('.sw-glass__mark[data-pending]').count();
       expect(pending).toBe(1);
       const forecast = before - pending;

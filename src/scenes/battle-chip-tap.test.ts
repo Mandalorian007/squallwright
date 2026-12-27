@@ -4,6 +4,8 @@
 // its target: it arms the attack (touch previews first), never a move.
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
+import { t } from '../content/copy';
+import { escapeRe } from '../content/testing';
 import { createRules } from '../rules';
 import { risenOpening } from '../rules/testing';
 import type { Action, GameState } from '../rules/types';
@@ -230,10 +232,13 @@ describe('truth15: a move never silently spends the action (critic 10z)', () => 
           const acts = legal.some((a) => a.type === 'ability' && a.unit === m.unit);
           const sel: Selection = { unit: m.unit, ability: null, armed: null };
           const line = flowHint(after, legal, sel, 'touch', (a) => a) ?? '';
+          // "<hero> has no target there. Undo, …"
+          const none = escapeRe(t('model.noTarget', { who: '' }).trim());
+          const undo = escapeRe(t('model.undoPick', { lead: '' }).trim().split(',')[0]!);
           if (acts) {
-            expect(line).not.toMatch(/has no target there/);
+            expect(line).not.toMatch(new RegExp(none));
           } else {
-            expect(line).toMatch(/^[A-Z]\w+ has no target there\. Undo/);
+            expect(line).toMatch(new RegExp(`^\\S+ ${none} ${undo}`));
             // And the rules still let them act after moving, had they a target (R-0.2).
             expect(after.battle!.units.find((u) => u.id === m.unit)?.acted).toBe(false);
             found++;

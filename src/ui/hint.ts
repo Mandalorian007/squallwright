@@ -69,9 +69,22 @@ export function doomWords(doomed: readonly { unit: string; falls: boolean }[]): 
 /** hint9: where a doomed hero's warning points instead of End turn. */
 export const DOOM_UNDO = t('hint.undo');
 
+/**
+ * The doom lines' shapes, built from their copy keys (`hint.doom.*`) with every name a hole:
+ * the test follows the copy table, so a reworded or translated warning still reads red.
+ */
+const DOOM_SHAPES: readonly RegExp[] = (
+  ['hint.doom.fall', 'hint.doom.down', 'hint.doom.many'] as const
+).map((key) => {
+  const HOLE = '\u0001';
+  const words = t(key, { who: HOLE, list: HOLE, last: HOLE });
+  const body = words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(HOLE, '.+?');
+  return new RegExp(body);
+});
+
 /** A help line that warns of a hero lost (hint9): the readout shows it in threat red. */
 export const isDoomLine = (text: string | null | undefined): boolean =>
-  !!text && /\bwill (fall|go down)!/.test(text);
+  !!text && DOOM_SHAPES.some((re) => re.test(text));
 
 /** What the board shows for a hint: the wright to ring, the tiles to pulse, the selection. */
 export interface HintFocus {

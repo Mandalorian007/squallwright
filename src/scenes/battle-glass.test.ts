@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
+import { copyPattern } from '../content/testing';
 import { chooseBotAction } from '../game/controller/bot';
 import { createRules } from '../rules';
 import { createRng } from '../rules/rng';
@@ -45,7 +46,7 @@ describe('forecastGlass (polish7, critic6 P2-1)', () => {
         const line = readPreview(fc, true);
         if (g && g.mended > 0) {
           // The forecast says the mend, and its numbers add up on their face.
-          expect(line.text).toContain(`town +${g.mended}, now ${after}/`);
+          expect(line.text).toMatch(copyPattern('readout.townMended', { n: g.mended, after }));
           expect(g.before + g.mended).toBe(after);
         }
         hits += fc.summary.housesHit;

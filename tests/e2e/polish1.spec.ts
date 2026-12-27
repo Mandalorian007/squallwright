@@ -8,7 +8,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, shot } from './helpers';
+import { animationsDone, boot, DEV_URL, frames, shot } from './helpers';
 
 type Win = {
   __sw: { battle: { busy(): boolean; state(): { battle: { phase: string } | null } } | null };
@@ -25,7 +25,7 @@ async function idle(page: Page): Promise<void> {
 /** Past any one-shot animation the layout change could have started (the flip is 0.3 s). */
 async function settle(page: Page): Promise<void> {
   await frames(page);
-  await page.waitForTimeout(450);
+  await animationsDone(page);
 }
 
 test.describe('polish1: rotating mid-battle', () => {

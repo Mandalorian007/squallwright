@@ -28,15 +28,17 @@ describe('fill', () => {
 describe('t', () => {
   it('reads keyed copy, existing keys included', () => {
     expect(t('ui.endTurn.skip')).toBe(loadContent().text.ui?.endTurn.skip);
-    expect(t('levels.newBest')).toBe('New best!');
+    expect(t('levels.newBest')).toBe(loadContent().text.levels?.newBest);
   });
 
   it('picks a { one, other } entry by n', () => {
-    expect(t('kit.where.targets', { n: 1, tap: 'Tap', tapLower: 'tap' })).toBe(
-      'Tap the marked Drowned to aim',
-    );
-    expect(t('kit.where.targets', { n: 2, tap: 'Tap', tapLower: 'tap' })).toBe(
-      '2 Drowned marked \u2014 tap one to aim',
+    // A fixture table, so the shipped words can change freely.
+    const copy = createCopy({
+      kit: { where: { targets: { one: '{tap} the one', other: '# marked, {tapLower} one' } } },
+    });
+    expect(copy.tx('kit.where.targets', { n: 1, tap: 'Tap', tapLower: 'tap' })).toBe('Tap the one');
+    expect(copy.tx('kit.where.targets', { n: 2, tap: 'Tap', tapLower: 'tap' })).toBe(
+      '2 marked, tap one',
     );
   });
 
@@ -84,14 +86,15 @@ describe('rule numbers in copy (one number, every card)', () => {
 
     // The kit card over the ability button: its numbers come from the same entry.
     const line = kitWords('bolt', { hit: b.damage, min: b.minRange, max: b.maxRange }, null).line;
-    expect(line).toContain('for 7.');
+    expect(line).toMatch(/\b7\b/);
+    expect(line).not.toMatch(/\b3\b/);
 
     // Any text.json line that names {bolt.damage} follows too.
     const copy = createCopy(pack.text);
     const all = JSON.stringify(pack.text);
     expect(all).not.toContain('{bolt.');
-    expect(copy.t('kit.bolt.line', { range: '1\u20134', damage: b.damage, shock: 1 })).toContain(
-      'for 7.',
+    expect(copy.t('kit.bolt.line', { range: '1\u20134', damage: b.damage, shock: 1 })).toMatch(
+      /\b7\b/,
     );
   });
 

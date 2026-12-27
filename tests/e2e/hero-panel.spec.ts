@@ -7,7 +7,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
+import { boot, cameraStill, copy, DEV_URL, frames, pastCalm, shot } from './helpers';
 
 type Win = {
   __sw: {
@@ -27,7 +27,7 @@ async function ready(page: Page): Promise<void> {
   await page.waitForFunction(() => !(window as unknown as Win).__sw.battle?.busy());
   await pastCalm(page);
   await frames(page);
-  await page.waitForTimeout(400);
+  await cameraStill(page);
 }
 
 /** The board's land on screen: its four corner tiles' centres, and a tile's width. */
@@ -62,7 +62,7 @@ for (const [w, h] of [
       const panel = page.locator('.sw-hero-panel');
       await expect(panel).toBeVisible();
       await expect(panel).toHaveAttribute('data-mode', 'idle');
-      await expect(panel).toContainText('Pick a hero');
+      await expect(panel).toContainText(copy('heroPanel.pick'));
       const L = await land(page);
       // frame18's tile sizes hold: the panel's room comes out of spare height only.
       expect(L.tw).toBeGreaterThanOrEqual(w === 360 ? 47 : w === 390 ? 51 : 55);

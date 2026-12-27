@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { t } from '../../content/copy';
 import {
   cleanDetail,
   familyOf,
@@ -41,21 +42,16 @@ describe('inAppBrowser', () => {
 describe('noGpuCopy', () => {
   it('names WebGPU and lists the visitor platform first, then the others', () => {
     const c = noGpuCopy('android');
-    expect(c.heading).toBe('Squallwright needs WebGPU');
+    expect(c.heading).toBe(t('boot.noGpu.heading'));
     expect(c.list).toEqual([WHERE.android, WHERE.ios, WHERE.desktop]);
-    expect(c.list?.join(' ')).toMatch(/Safari/);
-    expect(c.list?.join(' ')).toMatch(/Chrome/);
-    expect(c.list?.join(' ')).toMatch(/Samsung Internet/);
+    expect(c.list).toEqual([t('boot.where.android'), t('boot.where.ios'), t('boot.where.desktop')]);
     expect(c.footer).toEqual([]);
   });
 
   it('adds the in-app line and the details in small print', () => {
     const c = noGpuCopy('ios', { inApp: true, detail: 'no-adapter' });
     expect(c.list?.[0]).toBe(WHERE.ios);
-    expect(c.footer).toEqual([
-      'You opened this inside another app. Open the link in your browser.',
-      'Details: no-adapter',
-    ]);
+    expect(c.footer).toEqual([t('boot.inApp'), t('boot.details', { detail: 'no-adapter' })]);
   });
 
   it('is short', () => {
@@ -74,7 +70,7 @@ describe('cleanDetail (harden5 P2.6)', () => {
     expect(cleanDetail('Error: refused by the test')).toBe('Error: refused by the test');
     expect(cleanDetail('no-adapter')).toBe('no-adapter');
     expect(noGpuCopy('desktop', { detail: 'Error: OperationError: x' }).footer).toEqual([
-      'Details: OperationError: x',
+      t('boot.details', { detail: 'OperationError: x' }),
     ]);
     for (const d of ['Error: OperationError: x', 'Error: Error: y', 'Error: z']) {
       expect(cleanDetail(d).match(/Error:/g)?.length ?? 0).toBeLessThanOrEqual(1);
@@ -85,24 +81,28 @@ describe('cleanDetail (harden5 P2.6)', () => {
     for (const f of ['ios', 'android', 'desktop'] as const) {
       const c = noGpuCopy(f);
       expect(c.body).toContain(TRY[f]);
-      expect(TRY[f]).toMatch(/Update/);
-      expect(TRY[f]).toMatch(/Try again/);
+      // It names the button the screen shows.
+      expect(TRY[f]).toContain(t('boot.tryAgain'));
       expect(TRY[f].length).toBeLessThan(140);
     }
-    expect(TRY.ios).toMatch(/Feature Flags/);
   });
 });
 
 describe('lostCopy', () => {
   it('says the run is saved', () => {
-    expect(lostCopy().body.join(' ')).toMatch(/run is saved/);
-    expect(lostCopy('gone').footer).toEqual(['Details: gone']);
+    expect(lostCopy().body).toContain(t('boot.lost.body'));
+    expect(lostCopy('gone').footer).toEqual([t('boot.details', { detail: 'gone' })]);
   });
 });
 
 describe('index.html', () => {
   it('carries the same still-loading hint', () => {
     const html = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8');
-    expect(html).toContain(STILL_LOADING);
+    // index.html is static, so it bakes the shipped table's line: read that file itself.
+    const raw = JSON.parse(
+      readFileSync(new URL('../../content/data/text.json', import.meta.url), 'utf8'),
+    ) as { boot: { stillLoading: string } };
+    expect(html).toContain(raw.boot.stillLoading);
+    expect(STILL_LOADING).toBe(t('boot.stillLoading'));
   });
 });

@@ -2,7 +2,7 @@
  * The e2e `test`: Playwright's, plus automatic guards. A test fails when any page in its context:
  *   - logs a console error or throws an uncaught error (unless the spec allowed it);
  *   - logs a `[layout]` warning, or ends with a layout overflow (`window.__swOverflows`, present
- *     in every build);
+ *     in every build; skipped when SW_SCRAMBLED=1, as word widths are not real then);
  *   - asks for anything off the test server's own origin (CLAUDE.md: no runtime network calls
  *     but the Stormwatch hub, D-006, D-029). Such a request is aborted, so it never reaches
  *     the network either.
@@ -22,6 +22,13 @@ export * from '@playwright/test';
 const allowed = new WeakMap<Page, string[]>();
 
 /** Let this page log errors containing any of `substrings` without failing the test. */
+/**
+ * SW_SCRAMBLED=1: the copy table is scrambled (scripts/scramble-copy.mjs), so word widths are not
+ * the real ones. The layout guards (`[layout]` warnings, `__swOverflows`) are skipped: a scramble
+ * run judges only whether specs read their words from the copy keys.
+ */
+const SCRAMBLED = process.env.SW_SCRAMBLED === '1';
+
 export function allowErrors(page: Page, ...substrings: string[]): void {
   allowed.set(page, [...(allowed.get(page) ?? []), ...substrings]);
 }
@@ -189,7 +196,8 @@ export const test = base.extend<{
         page.on('console', (msg) => {
           const text = msg.text();
           if (msg.type() === 'error' && !ok(text)) problems.push(`console error: ${text}`);
-          if (msg.type() === 'warning' && text.startsWith('[layout]')) problems.push(text);
+          if (!SCRAMBLED && msg.type() === 'warning' && text.startsWith('[layout]'))
+            problems.push(text);
         });
         page.on('pageerror', (err) => {
           if (!ok(err.message)) problems.push(`page error: ${err.message}`);
@@ -200,7 +208,7 @@ export const test = base.extend<{
 
       await use(undefined);
 
-      for (const page of context.pages()) {
+      for (const page of SCRAMBLED ? [] : context.pages()) {
         if (page.isClosed()) continue;
         const overflows = await page
           .evaluate(() => {

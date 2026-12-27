@@ -2,6 +2,7 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { createOverlay } from '@thunderclap-engine/engine/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../content/copy';
 import type { Grant } from './client';
 import { rewardsLine, SW_COPY } from './copy';
 import {
@@ -22,6 +23,14 @@ import { type FakeClient, fakeClient } from './ui.testing';
 const item = (id: string, title = id): Grant => ({ kind: 'item', id, title });
 const ach = (id: string, title = id): Grant => ({ kind: 'achievement', id, title });
 const xp = (id: string): Grant => ({ kind: 'xp', id, title: '25 XP' });
+/** "Oilskin and 2 achievements added to Stormwatch.", from the table. */
+const addedLine = (piece: string, achievements: number) =>
+  t('stormwatch.rewards.added', {
+    what: t('stormwatch.rewards.both', {
+      a: piece,
+      b: t('stormwatch.rewards.achievements', { n: achievements }),
+    }),
+  });
 
 let root: HTMLElement;
 let overlay: ReturnType<typeof createOverlay>;
@@ -105,9 +114,9 @@ describe('title entry', () => {
     const b = el?.querySelector('button') as HTMLButtonElement;
     expect(b.dataset.testid).toBe('discord-linked');
     expect(b.textContent).toContain('✓');
-    expect(b.textContent).toContain('Linked as Ada');
+    expect(b.textContent).toContain(SW_COPY.titleLinked('Ada'));
     b.click();
-    expect(q('[data-testid="discord-panel"]')?.textContent).toContain('Linked as Ada.');
+    expect(q('[data-testid="discord-panel"]')?.textContent).toContain(SW_COPY.linkedAs('Ada'));
   });
 });
 
@@ -217,7 +226,7 @@ describe('grant toasts', () => {
   it('more than two: one line', () => {
     ui.setCalm({});
     client.grant([item('a', 'Oilskin'), ach('b'), ach('c'), xp('x')]);
-    expect(toasts()).toEqual(['Oilskin and 2 achievements added to Stormwatch.']);
+    expect(toasts()).toEqual([addedLine('Oilskin', 2)]);
   });
 
   it('each grant is said once', () => {
@@ -234,7 +243,7 @@ describe('grant toasts', () => {
     expect(toasts()).toEqual([]);
     ui.setCalm({});
     return tick().then(() => {
-      expect(toasts()).toEqual(['Oilskin and 2 achievements added to Stormwatch.']);
+      expect(toasts()).toEqual([addedLine('Oilskin', 2)]);
     });
   });
 
@@ -270,7 +279,7 @@ describe('run-end card', () => {
     const el = mount(ui.endCard('7'));
     expect(el?.textContent).toBe(SW_COPY.added('Oilskin'));
     client.grant([ach('b', 'Calm Waters')]); // arriving while the card is up
-    expect(el?.textContent).toBe('Oilskin and 1 achievement added to Stormwatch.');
+    expect(el?.textContent).toBe(addedLine('Oilskin', 1));
     ui.setCalm({}); // back at the title
     await tick();
     expect(toasts()).toEqual([]);
@@ -363,13 +372,18 @@ describe('lines', () => {
   it('grantLines and rewardsLine', () => {
     expect(grantLines([xp('x')])).toEqual([]);
     expect(grantLines([item('a', 'A'), item('b', 'B'), item('c', 'C')])).toEqual([
-      '3 wardrobe pieces added to Stormwatch.',
+      t('stormwatch.rewards.added', { what: t('stormwatch.rewards.pieces', { n: 3 }) }),
     ]);
     expect(rewardsLine({ items: [], achievements: ['Calm'] }, true)).toBe(
-      'The Calm achievement is waiting in Stormwatch.',
+      SW_COPY.waiting(t('stormwatch.rewards.theAchievement', { title: 'Calm' })),
     );
     expect(rewardsLine({ items: ['A', 'B'], achievements: ['C'] }, true)).toBe(
-      '2 wardrobe pieces and 1 achievement are waiting in Stormwatch.',
+      t('stormwatch.rewards.waiting', {
+        what: t('stormwatch.rewards.both', {
+          a: t('stormwatch.rewards.pieces', { n: 2 }),
+          b: t('stormwatch.rewards.achievements', { n: 1 }),
+        }),
+      }),
     );
   });
 });

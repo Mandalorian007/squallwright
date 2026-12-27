@@ -1,6 +1,7 @@
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
 import { describe, expect, it, vi } from 'vitest';
 import { loadContent } from '../../content';
+import { t } from '../../content/copy';
 import { createRules } from '../../rules/index';
 import { createRng, dailySeed } from '../../rules/rng';
 import type { BattleState } from '../../rules/types';
@@ -260,9 +261,9 @@ describe('share text', () => {
     const text = shareText(result(), 1);
     expect(text).toBe(
       [
-        'Squallwright · Daily Squall #1',
-        '2026-12-15 · Coast held ★☆☆',
-        'Turns 5/5 · Town 5/7 · Houses 9/11',
+        t('share.title', { n: 1 }),
+        `2026-12-15 · ${t('share.outcome.survived')} ★☆☆`,
+        t('share.stats', { turns: '5/5', glass: 5, glassMax: 7, saved: 9, houses: 11 }),
         '🟩🟩🟧🟩🟧',
       ].join('\n'),
     );
@@ -274,11 +275,11 @@ describe('share text', () => {
       result({ won: false, reason: 'glassEmpty', turns: 3, glass: 0, turnLoss: [2, 3, 2] }),
       4,
     );
-    expect(text).toContain('Town fell');
+    expect(text).toContain(t('share.outcome.glassEmpty'));
     expect(text).not.toContain('★');
     expect(text).toContain('🟥🟥🟥⬛⬛');
     // One row of squares only: the glass left is the number on the line above (launch1).
-    expect(text).toContain('Town 0/7');
+    expect(text).toMatch(/ 0\/7 /);
     expect(text).not.toContain('⬛⬛⬛⬛⬛⬛⬛');
     expect(text.split('\n')).toHaveLength(4);
   });

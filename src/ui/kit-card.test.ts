@@ -1,32 +1,50 @@
 // @vitest-environment happy-dom
 // clarity12: the kit strip says what the picked hero's ability does, and where it works now.
 import { describe, expect, it, vi } from 'vitest';
+import { loadContent } from '../content';
+import { t } from '../content/copy';
+import { HEROES } from '../content/registry';
+import { copyPattern } from '../content/testing';
 import { createKitStrip, kitDiagramMarkup, kitWhere, kitWords } from './kit-card';
 
 const live = (hit: number, min: number, max: number) => ({ hit, min, max });
 
 describe('kitWords', () => {
   it('gives each ability a verb and a plain sentence with the live numbers', () => {
-    expect(kitWords('bolt', live(3, 1, 4), null)).toMatchObject({ verb: 'Zap' });
+    expect(kitWords('bolt', live(3, 1, 4), null)).toMatchObject({ verb: t('kit.bolt.verb') });
     expect(kitWords('bolt', live(3, 1, 6), null).line).toContain('1\u20136');
-    expect(kitWords('gust', live(4, 1, 3), null).line).toMatch(/Drowned take 4, heroes 1/);
+    expect(kitWords('gust', live(4, 1, 3), null).line).toBe(
+      t('kit.gust.line', { max: 3, damage: 4, nudge: 1 }),
+    );
     // truth18: the reach is where the unit is found, never how far it flies (R-6.7).
-    expect(kitWords('gust', live(3, 1, 3), null).line).toMatch(/first unit within 3 tiles/);
-    expect(kitWords('gust', live(3, 1, 3), null).line).not.toMatch(/damage to both|1\u20133 away/);
-    expect(kitWords('rime', live(2, 1, 4), null)).toMatchObject({ verb: 'Freeze' });
-    expect(kitWords('rime', live(2, 1, 4), null).line).toMatch(/takes 2 and skips its attack/);
-    expect(kitWords('gust', live(3, 1, 3), { upgrades: ['crosswind'] }).line).toMatch(/neighbours/);
+    expect(kitWords('gust', live(3, 1, 3), null).line).toBe(
+      t('kit.gust.line', { max: 3, damage: 3, nudge: 1 }),
+    );
+    expect(kitWords('gust', live(3, 1, 3), null).line).not.toMatch(/1\u20133/);
+    expect(kitWords('rime', live(2, 1, 4), null)).toMatchObject({ verb: t('kit.rime.verb') });
+    expect(kitWords('rime', live(2, 1, 4), null).line).toBe(
+      t('kit.rime.line', { range: '1\u20134', damage: 2 }),
+    );
+    expect(kitWords('gust', live(3, 1, 3), { upgrades: ['crosswind'] }).line).toContain(
+      t('kit.gust.crosswind').trim(),
+    );
   });
 });
 
 describe('kitWhere', () => {
   it('counts the marks, explains aim and confirm, and says why there is nothing', () => {
-    expect(kitWhere({ kind: 'targets', n: 2 }, 'Tap')).toMatch(/^2 Drowned marked.*tap one/);
-    expect(kitWhere({ kind: 'targets', n: 1 }, 'Click')).toBe('Click the marked Drowned to aim');
-    expect(kitWhere({ kind: 'aiming' }, 'Tap')).toMatch(/lit tile/);
-    expect(kitWhere({ kind: 'aiming', foesOnly: true }, 'Tap')).toMatch(/^Tap a marked Drowned/);
-    expect(kitWhere({ kind: 'waiting' }, 'Tap')).toMatch(/Confirm.*Undo/);
-    expect(kitWhere({ kind: 'noFoe', canMove: true }, 'Tap')).toMatch(/move first/);
+    expect(kitWhere({ kind: 'targets', n: 2 }, 'Tap')).toBe(
+      t('kit.where.targets', { n: 2, tap: 'Tap', tapLower: 'tap' }),
+    );
+    expect(kitWhere({ kind: 'targets', n: 1 }, 'Click')).toBe(
+      t('kit.where.targets', { n: 1, tap: 'Click', tapLower: 'click' }),
+    );
+    expect(kitWhere({ kind: 'aiming' }, 'Tap')).toBe(t('kit.where.aimTiles', { tap: 'Tap' }));
+    expect(kitWhere({ kind: 'aiming', foesOnly: true }, 'Tap')).toBe(
+      t('kit.where.aimFoes', { tap: 'Tap' }),
+    );
+    expect(kitWhere({ kind: 'waiting' }, 'Tap')).toBe(t('kit.where.waiting', { tap: 'Tap' }));
+    expect(kitWhere({ kind: 'noFoe', canMove: true }, 'Tap')).toBe(t('kit.where.noFoeMove'));
     expect(kitWhere({ kind: 'none' }, 'Tap')).toBe('');
   });
 });
@@ -82,9 +100,16 @@ describe('createKitStrip', () => {
     expect(s.el.hasAttribute('data-off')).toBe(true);
     s.update(view('osric'));
     expect(s.el.hasAttribute('data-off')).toBe(false);
-    expect(s.el.textContent).toMatch(/Gust/);
-    expect(s.el.textContent).toMatch(/Throw/);
-    expect(s.el.getAttribute('aria-label')).toMatch(/Osric's Gust.*marked Drowned/);
+    const gust = loadContent().abilities.gust.name;
+    expect(s.el.textContent).toContain(gust);
+    expect(s.el.textContent).toContain(t('kit.gust.verb'));
+    expect(s.el.getAttribute('aria-label')).toMatch(
+      copyPattern('kit.aria', {
+        name: HEROES.osric.name,
+        ability: gust,
+        verb: t('kit.gust.verb').toLowerCase(),
+      }),
+    );
     s.update(view(null));
     expect(s.el.hasAttribute('data-off')).toBe(true);
     expect(s.el.getAttribute('aria-hidden')).toBe('true');

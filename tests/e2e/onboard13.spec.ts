@@ -9,7 +9,18 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, shot } from './helpers';
+import {
+  boot,
+  copy,
+  copyPattern,
+  copyStart,
+  DEV_URL,
+  frames,
+  heroName,
+  pastCalm,
+  shot,
+} from './helpers';
+import { anyOf } from './keys-b';
 
 interface Probe {
   state(): GameState;
@@ -40,18 +51,23 @@ test('first launch: one tap into battle 1, the red badges first, then Wren', asy
   // No card over battle 1: the line under the board teaches.
   await expect(page.getByTestId('intro-card')).toHaveCount(0);
   // calm16 (R-10.1b): turn 1 is a calm set-up turn with one short line; the cues start on turn 2.
-  await expect(help(page)).toHaveText('They rise next turn. Get ready.');
+  await expect(help(page)).toHaveText(copy('model.calm.rise'));
   await shot(page, 'onboard13/02a-battle1-calm');
   await pastCalm(page);
-  await expect(help(page)).toHaveText(/^Red marks show where the Drowned hit next/);
+  await expect(help(page)).toHaveText(copyStart('tutorial.intents'));
   await shot(page, 'onboard13/02-battle1-red-badges');
   // A tap on the line: the next cue names the hero to pick.
   await page.locator('.sw-read[data-help]').click();
-  await expect(help(page)).toHaveText('Tap Wren, your lightning hero.');
+  await expect(help(page)).toHaveText(copy('tutorial.selectWright'));
   await shot(page, 'onboard13/03-tap-wren');
-  await page.getByRole('button', { name: /^Wren,/ }).click();
+  await page.getByRole('button', { name: new RegExp(`^${heroName('wren')},`) }).click();
   // flow15's short line (10 words or fewer): "Move: tap a lit tile. Bolt: tap the marked Drowned."
-  await expect(help(page)).toHaveText(/^Move: tap a lit tile\./i);
+  await expect(help(page)).toHaveText(
+    anyOf(
+      copyPattern('battle.peek.line', {}, { anchor: true }),
+      copyPattern('battle.peek.house', {}, { anchor: true }),
+    ),
+  );
   await shot(page, 'onboard13/04-wren-picked');
 });
 
