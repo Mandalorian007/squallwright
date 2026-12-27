@@ -339,7 +339,7 @@
       },
       "tempest": {
         "name": "Tempestad",
-        "line": "Oleadas más grandes. Para artífices curtidos."
+        "line": "Oleadas más grandes y sin Pista. Para curtidos."
       }
     }
   },
@@ -846,7 +846,8 @@
         "other": "casas golpeadas"
       },
       "pickOrMend": "elige: una mejora o reparar el pueblo",
-      "pick": "mejora por elegir"
+      "pick": "mejora por elegir",
+      "unlockNext": "★ {got}/{need} para desbloquear {name}"
     },
     "upgrade": {
       "toPick": "{title} · {n} por elegir",
@@ -1734,6 +1735,42 @@
       "hold": "Defiende la orilla",
       "clear": "Despeja la orilla",
       "sink": "Hunde al jefe"
+    },
+    "bonus": {
+      "intro": "Bonus ★: {goal}",
+      "aria": "Estrella extra: {goal}. {state}",
+      "state": {
+        "pending": "Aún posible",
+        "done": "Hecho",
+        "failed": "Fallado"
+      },
+      "met": "★ Bonus: {goal}",
+      "missed": "Bonus fallado: {goal}",
+      "goal": {
+        "multiKill": "Mata a {n} Ahogados de un golpe",
+        "quick": "Gana en {n} turnos",
+        "noHurt": "Gana sin que ningún héroe sufra daño",
+        "weatherKill": "{n, plural, one {Deja que el clima remate a un Ahogado} other {Deja que el clima remate a # Ahogados}}",
+        "fallKill": "{n, plural, one {Tira a un Ahogado por el borde} other {Tira a # Ahogados por el borde}}",
+        "bumpKill": "{n, plural, one {Mata a un Ahogado con un choque} other {Mata a # Ahogados con choques}}",
+        "crushKill": "{n, plural, one {Empuja a un Ahogado contra otro para matarlo} other {Mata a # Ahogados empujándolos contra otros}}",
+        "shatterKill": "{n, plural, one {Rompe a un Ahogado congelado} other {Rompe a # Ahogados congelados}}",
+        "chainKill": "{n, plural, one {Mata a un Ahogado con un rayo por el agua} other {Mata a # Ahogados con rayos por el agua}}",
+        "feedKill": "{n, plural, one {Dale un Ahogado al Remolino} other {Dale # Ahogados al Remolino}}"
+      },
+      "chip": {
+        "multiKill": "{n} de un golpe",
+        "quick": "Turno {n}",
+        "noHurt": "Sin daño",
+        "weatherKill": "Clima mata",
+        "fallKill": "Al vacío",
+        "bumpKill": "Choque",
+        "crushKill": "Aplastar",
+        "shatterKill": "Romper",
+        "chainKill": "Rayo por agua",
+        "feedKill": "Al Remolino"
+      },
+      "count": "{label} {count}/{n}"
     }
   },
   "unlocks": {
@@ -1751,6 +1788,11 @@
     "schemes": {
       "dusk": "Ocaso",
       "gilded": "Dorado"
-    }
+    },
+    "schemeName": "colores de héroe {name}"
+  },
+  "peak": {
+    "double": "¡DOBLE!",
+    "chain": "CADENA ×{n}"
   }
 }

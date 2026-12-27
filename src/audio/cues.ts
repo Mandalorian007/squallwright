@@ -573,7 +573,11 @@ export function planCues(
       }
     }
   }
-  if (kills >= 2 || friendlyFire) add('sting.combo', { delay: 0.2, gain: 0.9, pan: 0 });
+  // depth24 (chain-kill peak): two kills in one action ring louder; three or more add a second,
+  // higher sting on the CHAIN ×n word.
+  if (kills >= 2 || friendlyFire)
+    add('sting.combo', { delay: 0.2, gain: kills >= 2 ? 1 : 0.9, pan: 0 });
+  if (kills >= 3) add('sting.combo', { delay: 0.34, gain: 0.8, rate: 1.26, pan: 0 });
   // D3: a bump that kills slams: the thud again, an octave down, on the contact.
   if (bumped && kills > 0)
     add('bump.thud', { at: bumped, delay: BUMP_CONTACT, rate: 0.5, gain: 0.9 });

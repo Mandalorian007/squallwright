@@ -83,6 +83,7 @@
   ],
   "spawnSchedule": [0, 1, 1, 0],
   "turnLimit": 5,
+  "bonus": { "kind": "quick", "turn": 4 },
   "blurb": "The Drowned climb up over the lip of the cliff. Catch them there: one push back north and they fall again.",
   "teaches": "The north edge is a drop and every spawn is on the lip beside it. A Drowned that has just risen can be pushed straight back over; once it walks in, it is an ordinary fight.",
   "enemyPool": [

@@ -228,6 +228,8 @@ export function mountScene(scene: BattleCore): void {
     });
     for (const l of [scene.render, scene.fx, scene.ui, scene.audio]) l.sync(scene.startState);
     scene.offs.push(scene.ui.onIntent(scene.onIntent), scene.ui.onExtra(scene.onExtra));
+    // depth24: the battle the tutorial teaches keeps its lesson clear of the bonus goal.
+    scene.ui.setBonusOff?.(scene.taught);
     if (!scene.opts.bot) {
       const hb = bindHintButton(scene.doc, scene.doc.body, scene.ctx.ui.layers.panels, () => {
         const t0 = scene.now();

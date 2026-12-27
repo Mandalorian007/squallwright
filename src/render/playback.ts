@@ -8,6 +8,7 @@
  */
 import { blow } from '../audio/blows';
 import { sting } from '../audio/stings';
+import { t } from '../content/copy';
 import {
   ATTACK_LEAD,
   attackLead,
@@ -109,6 +110,14 @@ const BOSS_PUSH_MS = 1300;
 /** bossfeel15: combo scaling: the extra stop per further kill in one action, ms, and its cap. */
 const COMBO_STOP_MS = 20;
 const COMBO_STEPS = 3;
+/**
+ * depth24 (chain-kill peak): the second kill of one of the player's actions, or a kill by a push
+ * into another unit or by the weather, freezes the frame this long, kicks this hard and nudges
+ * the camera in for this long. Words only under reduced motion (impactAt and pushAt do nothing).
+ */
+const PEAK_STOP_MS = 120;
+const PEAK_KICK_PX = 7;
+const PEAK_PUSH_MS = 450;
 /** How a death plays (`Anim.ax` of a 'die'). */
 const SUNK = 0;
 const SHATTERED = 1;
@@ -168,7 +177,10 @@ export const JUICE_WORDS = {
   savedMany: (n: number) => `${n} SAVED!`,
   /** beat9: the small mark on each of them. */
   safe: 'safe',
-  combo: 'COMBO!',
+  /** depth24: the peak's words come from copy ("DOUBLE!", "CHAIN ×3"). */
+  get combo(): string {
+    return t('peak.double');
+  },
   saved: 'SAVED!',
   bump: 'BUMP!',
   /** fx8: a frozen Drowned's ice broken by a blow (rules: +2 damage). */
@@ -346,6 +358,8 @@ export class Playback {
    * Drowned's or the storm's. COMBO! is the player's reward: it never fires on the Drowned turn.
    */
   private mine = true;
+  /** depth24: inside the weather step (a kill there is a peak). */
+  private weatherStep = false;
   /** label10: this group's units the Maelstrom ate (their death's word). */
   private readonly eatenNow = new Set<UnitId>();
   /** label10: this group's bumps that killed a Drowned (its death word says so: no BUMP!). */
@@ -465,6 +479,7 @@ export class Playback {
     this.pushes.clear();
     this.lastSrc.clear();
     this.mine = phase === 'player';
+    this.weatherStep = false;
     if (phase !== 'player') {
       this.aimed.clear();
       this.struck.clear();
@@ -1026,6 +1041,33 @@ export class Playback {
             // A boss going down: its own big kick and stop (feel7 A1/A3).
             if (isBossUnit(u)) {
               hold += this.impactAt(a.start, 0, u, 0, true, 'death', null, false, e.at.x, e.at.y);
+            } else if (
+              (this.actionKills === 2 && this.mine) ||
+              (this.actionKills === 1 &&
+                (this.weatherStep || (this.mine && this.slamQuiet.has(u.id))))
+            ) {
+              // depth24: the peak: one big stop, a hard kick and a short camera nudge on the
+              // kill (the second of one action, a crush, or the weather's). Once per action.
+              hold += this.impactAt(
+                a.start,
+                2,
+                null,
+                0,
+                false,
+                'death',
+                null,
+                false,
+                0,
+                0,
+                PEAK_STOP_MS,
+              );
+              this.impactAt(a.start, 3, null, 0, false, 'death', null, false, 0, 0, PEAK_KICK_PX);
+              this.pushAt(
+                a.start,
+                e.at.x + (u.size - 1) / 2,
+                e.at.y + (u.size - 1) / 2,
+                PEAK_PUSH_MS,
+              );
             } else if (this.actionKills >= 2 && this.mine) {
               // bossfeel15 (combo scaling): each further kill in one of the player's actions
               // stops a little longer and kicks a little harder (MAX_HOLD still caps the lot).
@@ -1085,7 +1127,9 @@ export class Playback {
               // turn each death keeps its own word (the stage queues them).
               if (this.actionKills >= 2 && this.mine && !this.slamQuiet.has(u.id)) {
                 const word =
-                  this.actionKills === 2 ? JUICE_WORDS.combo : `COMBO ×${this.actionKills}`;
+                  this.actionKills === 2
+                    ? JUICE_WORDS.combo
+                    : t('peak.chain', { n: this.actionKills });
                 j.pop('combo', word, cx, cy, headOf(u) + 0.15, dt0);
               }
             }
@@ -1274,6 +1318,7 @@ export class Playback {
           if (e.step !== 'deploy') m.deploy = [];
           this.actionKills = 0;
           this.mine = e.step === 'player';
+          this.weatherStep = e.step === 'weather';
           if (e.step === 'player') {
             this.snapAimed();
             j?.ribbon(JUICE_WORDS.yourTurn, 'you', RIBBON_MS.you);

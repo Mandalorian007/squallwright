@@ -518,6 +518,8 @@ const CSS = `
 }
 /* A short landscape phone: tighten so everything fits in one screen. */
 @media (orientation: landscape) and (max-height: 430px) {
+  /* depth24: a phone on its side has no row for the unlock line; the title's stars still count. */
+  .sw-run__unlock { display: none; }
   /* clarity (critic C4): the weather keeps its name here too, on one line: "Rain ×4". */
   .sw-run__deck .sw-run__card { width: auto; grid-template-columns: auto auto auto;
     grid-template-rows: auto; column-gap: 4px; padding: 3px 6px; }

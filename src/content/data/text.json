@@ -355,7 +355,7 @@
       },
       "tempest": {
         "name": "Tempest",
-        "line": "Bigger waves. For seasoned wrights."
+        "line": "Bigger waves and no Hint. For seasoned wrights."
       }
     }
   },
@@ -862,7 +862,8 @@
         "other": "houses hit"
       },
       "pickOrMend": "pick: an upgrade or town repair",
-      "pick": "upgrade to pick"
+      "pick": "upgrade to pick",
+      "unlockNext": "★ {got}/{need} to unlock {name}"
     },
     "upgrade": {
       "toPick": "{title} · {n} to pick",
@@ -1750,6 +1751,42 @@
       "hold": "Hold the shore",
       "clear": "Clear the shore",
       "sink": "Sink the boss"
+    },
+    "bonus": {
+      "intro": "Bonus ★: {goal}",
+      "aria": "Bonus star: {goal}. {state}",
+      "state": {
+        "pending": "Still in reach",
+        "done": "Done",
+        "failed": "Missed"
+      },
+      "met": "★ Bonus: {goal}",
+      "missed": "Bonus missed: {goal}",
+      "goal": {
+        "multiKill": "Kill {n} Drowned with one strike",
+        "quick": "Win by turn {n}",
+        "noHurt": "Win with no hero hurt",
+        "weatherKill": "{n, plural, one {Let the weather finish a Drowned} other {Let the weather finish # Drowned}}",
+        "fallKill": "{n, plural, one {Drop a Drowned off the edge} other {Drop # Drowned off the edge}}",
+        "bumpKill": "{n, plural, one {Kill a Drowned with a bump} other {Kill # Drowned with bumps}}",
+        "crushKill": "{n, plural, one {Push a Drowned into another to kill it} other {Kill # Drowned by pushing them into others}}",
+        "shatterKill": "{n, plural, one {Shatter a frozen Drowned} other {Shatter # frozen Drowned}}",
+        "chainKill": "{n, plural, one {Kill a Drowned with a bolt through water} other {Kill # Drowned with bolts through water}}",
+        "feedKill": "{n, plural, one {Feed a Drowned to the Maelstrom} other {Feed # Drowned to the Maelstrom}}"
+      },
+      "chip": {
+        "multiKill": "{n} in one strike",
+        "quick": "By turn {n}",
+        "noHurt": "No hero hurt",
+        "weatherKill": "Weather kill",
+        "fallKill": "Edge drop",
+        "bumpKill": "Bump kill",
+        "crushKill": "Crush",
+        "shatterKill": "Shatter",
+        "chainKill": "Water zap",
+        "feedKill": "Feed it"
+      },
+      "count": "{label} {count}/{n}"
     }
   },
   "unlocks": {
@@ -1767,6 +1804,11 @@
     "schemes": {
       "dusk": "Dusk",
       "gilded": "Gilded"
-    }
+    },
+    "schemeName": "{name} hero colours"
+  },
+  "peak": {
+    "double": "DOUBLE!",
+    "chain": "CHAIN ×{n}"
   }
 }

@@ -216,7 +216,7 @@ describe('label10: a death word names its cause (rules events)', () => {
     const { words, events } = play(s, [{ type: 'endTurn' }]);
     const hit = events.find((e) => e.type === 'damage' && e.unit === 'A');
     expect(hit && hit.type === 'damage' ? hit.source : null).toBe('attack');
-    expect(words).not.toContain('COMBO!');
+    expect(words).not.toContain('DOUBLE!');
     expect(deathWords(words)).toEqual(['SMASHED!']);
   });
 
@@ -252,6 +252,6 @@ describe('label10: a death word names its cause (rules events)', () => {
     const { words, events } = play(s, [ab('wren', 'bolt', 1, 1)]);
     const deaths = events.filter((e) => e.type === 'death').length;
     expect(deaths).toBe(2);
-    expect(words).toContain('COMBO!');
+    expect(words).toContain('DOUBLE!');
   });
 });

@@ -5,11 +5,14 @@
 //  - Regular battles: "No house hit" and "Win by turn N" (N = the map's `starTurn`, else the turn
 //    before the limit). Win = clear the shore once every wave has come, or hold it to the end.
 //  - Boss and final battles: "No house hit" and "No hero down". Win = sink the boss.
+//  - depth24 (D-087): a battle with a bonus goal (`b.bonus`, every map since depth24) has "No
+//    house hit" and its bonus. The two above are the third star only of a battle saved before.
 
+import { bonusCount } from './bonus';
 import { lastWaveTurn, marksThisTurn, wavesLeft } from './state';
-import type { BattleState } from './types';
+import type { BattleState, BonusDef, BonusKind } from './types';
 
-export type GoalId = 'houses' | 'quick' | 'heroes';
+export type GoalId = 'houses' | 'quick' | 'heroes' | 'bonus';
 /** `open`: still possible; `met`: earned (the battle is won); `missed`: lost for this battle. */
 export type GoalState = 'open' | 'met' | 'missed';
 
@@ -20,13 +23,16 @@ export interface BattleGoal {
   state: GoalState;
   /** The quick goal's turn (i18n22: the UI words it from the copy table). */
   turn?: number;
+  /** depth24: the bonus goal's kind and count (the UI words it from the copy table). */
+  kind?: BonusKind;
+  n?: number;
 }
 
 type GoalBattle = Pick<
   BattleState,
   'kind' | 'turn' | 'turnLimit' | 'phase' | 'stats' | 'spawnSchedule' | 'spawnCycle'
 > &
-  Partial<Pick<BattleState, 'starTurn' | 'easy'>>;
+  Partial<Pick<BattleState, 'starTurn' | 'easy' | 'bonus'>>;
 
 /** The quick goal's turn for a regular battle (0 when it has none). */
 export function starTurnOf(b: GoalBattle): number {
@@ -46,6 +52,7 @@ export function battleGoals(b: GoalBattle): BattleGoal[] {
     text: 'No house hit',
     state: b.stats.housesHit > 0 ? 'missed' : won ? 'met' : over ? 'missed' : 'open',
   };
+  if (b.bonus) return [houses, bonusGoal(b)];
   if (b.kind !== 'battle') {
     return [
       houses,
@@ -66,6 +73,67 @@ export function battleGoals(b: GoalBattle): BattleGoal[] {
       state: b.turn > n ? 'missed' : won ? 'met' : over ? 'missed' : 'open',
     },
   ];
+}
+
+/** English words for a bonus goal (tests, logs; the UI words it from the copy table). */
+export function bonusText(d: BonusDef): string {
+  const n = bonusCount(d);
+  switch (d.kind) {
+    case 'multiKill':
+      return `Kill ${n} Drowned with one strike`;
+    case 'quick':
+      return `Win by turn ${d.turn ?? 0}`;
+    case 'noHurt':
+      return 'No hero takes damage';
+    case 'weatherKill':
+      return 'Let the weather finish a Drowned';
+    case 'fallKill':
+      return `Drop ${n} Drowned off the edge`;
+    case 'bumpKill':
+      return `Kill ${n} Drowned with a bump`;
+    case 'crushKill':
+      return 'Kill a Drowned by pushing it into another';
+    case 'shatterKill':
+      return 'Shatter a frozen Drowned';
+    case 'chainKill':
+      return 'Kill a Drowned with a bolt through water';
+    case 'feedKill':
+      return 'Feed a Drowned to the mouth';
+  }
+}
+
+/** The bonus goal (depth24) with where it stands. Call only when `b.bonus` is set. */
+function bonusGoal(b: GoalBattle): BattleGoal {
+  const p = b.bonus!;
+  const won = b.phase === 'won';
+  const over = won || b.phase === 'lost';
+  let state: GoalState;
+  if (p.kind === 'quick') {
+    const n = p.turn ?? 0;
+    state = b.turn > n ? 'missed' : won ? 'met' : over ? 'missed' : 'open';
+  } else if (p.failed) state = 'missed';
+  else if (p.kind === 'noHurt' || p.done) state = won ? 'met' : over ? 'missed' : 'open';
+  else state = over ? 'missed' : 'open';
+  return {
+    id: 'bonus',
+    text: bonusText(p),
+    state,
+    kind: p.kind,
+    ...(p.kind === 'quick' ? { turn: p.turn ?? 0 } : { n: bonusCount(p) }),
+  };
+}
+
+/**
+ * The bonus chip's state (depth24): `done` as soon as the goal is met (a kill goal can be met
+ * mid-battle; it still pays only on the win), `failed` once it can't be, else `pending`. Null when
+ * the battle has no bonus goal (a save from before depth24).
+ */
+export function bonusChip(b: GoalBattle): 'pending' | 'done' | 'failed' | null {
+  if (!b.bonus) return null;
+  const g = bonusGoal(b);
+  if (g.state === 'met') return 'done';
+  if (g.state === 'missed') return 'failed';
+  return b.bonus.done ? 'done' : 'pending';
 }
 
 /** Stars for the battle: 0 unless won; then 1 plus 1 per goal met (1–3). */

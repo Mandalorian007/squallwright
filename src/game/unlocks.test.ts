@@ -14,6 +14,7 @@ import {
   extrasFor,
   loadUnlocks,
   markSeen,
+  nextUnlock,
   readUnlocks,
   revealOf,
   UNLOCKS_SLOT,
@@ -99,5 +100,14 @@ describe('the unlocks slot (unlocks21)', () => {
     resetProgress(storage);
     expect(storage.getItem(`thunderclap:squallwright:${UNLOCKS_SLOT}`)).toBeNull();
     expect(loadUnlocks(open(storage))).toEqual(emptyUnlocks());
+  });
+});
+
+describe('nextUnlock (depth24)', () => {
+  it('names the cheapest unlock not yet reached, and none once all are', () => {
+    const first = [...table.unlocks].sort((a, b) => a.stars - b.stars)[0]!;
+    expect(nextUnlock(table, 0)?.stars).toBe(first.stars);
+    expect(nextUnlock(table, first.stars)?.stars).toBeGreaterThan(first.stars);
+    expect(nextUnlock(table, 999)).toBeNull();
   });
 });

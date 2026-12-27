@@ -242,6 +242,46 @@ export interface SpawnMark {
 export type BattlePhase = 'deploy' | 'player' | 'won' | 'lost';
 export type BattleKind = 'battle' | 'boss' | 'final';
 
+/**
+ * depth24 (D-087): a battle's bonus goal, its third star. Set per map in content (`MapDef.bonus`);
+ * the rules fold each action's events into `BattleState.bonus` (src/rules/bonus.ts).
+ *  - multiKill: one hero action kills `n` Drowned;
+ *  - quick: win on or before turn `turn`;
+ *  - noHurt: no hero loses HP;
+ *  - weatherKill / fallKill / bumpKill / crushKill / shatterKill / chainKill / feedKill: `n`
+ *    Drowned die to the weather step, a fall, a bump, a push into another unit, a shatter, a
+ *    bolt carried through water, or the Maelstrom's mouth.
+ */
+export type BonusKind =
+  | 'multiKill'
+  | 'quick'
+  | 'noHurt'
+  | 'weatherKill'
+  | 'fallKill'
+  | 'bumpKill'
+  | 'crushKill'
+  | 'shatterKill'
+  | 'chainKill'
+  | 'feedKill';
+
+export interface BonusDef {
+  kind: BonusKind;
+  /** How many (every kind but quick and noHurt). Absent: 2 for multiKill, else 1. */
+  n?: number;
+  /** quick only: the last turn the win may come on. */
+  turn?: number;
+}
+
+/** The bonus goal in play: the def plus where it stands. */
+export interface BonusProgress extends BonusDef {
+  /** Kills counted so far (the best single action for multiKill). */
+  count: number;
+  /** Met (it still needs the win to pay its star). */
+  done?: true;
+  /** Lost for this battle (noHurt only: a hero was hurt). */
+  failed?: true;
+}
+
 export interface BattleStats {
   /** Drowned removed from the board by any cause (bosses' phase changes don't count). */
   kills: number;
@@ -302,6 +342,12 @@ export interface BattleState {
    * turn before `turnLimit`. Boss and final battles ignore it (their star is "no hero down").
    */
   starTurn?: number;
+  /**
+   * depth24 (D-087): the map's bonus goal and its progress, folded from each action's events
+   * (src/rules/bonus.ts). Absent on a battle saved before depth24: its third star is then the old
+   * quick / no-hero-down goal (`battleGoals`).
+   */
+  bonus?: BonusProgress;
   /**
    * bosses14, the boss's dive (its one mid-fight phase): when the bosses' summed HP first falls to
    * `at` (half), the hit that crosses stops there, every boss dives (`Unit.submerged`) and `calls`
@@ -709,6 +755,8 @@ export interface MapDef {
   spawnCap?: number;
   /** The quick star's turn (battles13); absent = the turn before `turnLimit`. Regular maps only. */
   starTurn?: number;
+  /** depth24 (D-087): the bonus goal (the third star). Every non-dev map has one (validate.ts). */
+  bonus?: BonusDef;
   /** 4 for regular battles (battles13), 0 for boss/final. */
   turnLimit: number;
   /** Overrides the region's spawn table for this map (D-015). */

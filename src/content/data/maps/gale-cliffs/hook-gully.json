@@ -88,6 +88,7 @@
   ],
   "spawnSchedule": [0, 1, 0, 0],
   "turnLimit": 5,
+  "bonus": { "kind": "crushKill", "n": 1 },
   "blurb": "A crack splits the headland. Push the Drowned into it from either side, and stay out of a hook thrown across it.",
   "teaches": "A one-tile crack runs north to south, crossed in one place. A sideways push drops a Drowned in; a Harpooner hooking across the crack drags a wright in.",
   "enemyPool": [

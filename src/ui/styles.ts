@@ -353,6 +353,9 @@ ${PP} .sw-end__fc { display: none; }
 .sw-read[data-help] .sw-read__part { white-space: normal; }
 /* The help line is the thing to read (screens2): upright, a touch heavier, never italic. */
 .sw-read[data-help] .sw-read__body { color: var(--sw-whitewash); font-weight: 600; }
+/* depth24: the calm turn's bonus goal, after the help line, in the stars' gold. */
+.sw-read__bonus { color: var(--sc-gold); font-weight: 800; margin-left: 0.4em; }
+.sw-read__bonus[hidden] { display: none; }
 /* The help line is a tap target while it shows help (D-023): the whole band, 44 px high. */
 .sw-read[data-help] { pointer-events: auto; cursor: pointer; }
 .sw-read[data-more] .sw-read__body::after { content: attr(data-next) ' \\203A'; display: inline-block; margin-left: 0.6em;

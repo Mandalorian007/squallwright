@@ -111,6 +111,13 @@ export function mountTopBar(hud: HudCore): void {
     ...hud.turnStars,
   );
   hud.turnAim = h('span', { class: 'sw-turn__aim' });
+  // depth24: the bonus goal (the third star) as a small chip: ★ its short words, then ✓ or ✕.
+  hud.turnBonus = h('span', {
+    class: 'sw-chip sw-turn__bonus',
+    'data-testid': 'bonus-chip',
+    role: 'img',
+    hidden: true,
+  });
   hud.turnText = h(
     'span',
     { class: 'sw-turn__text' },
@@ -121,6 +128,7 @@ export function mountTopBar(hud: HudCore): void {
       h('span', { class: 'sw-turn__word' }, `${t('hud.turn.word')} `),
       turnNum,
     ),
+    hud.turnBonus,
     hud.turnAim,
   );
   const pauseBtn = h(

@@ -706,3 +706,10 @@ The rollout has three gates:
 - **Rule:** a colour-blind setting turns threat marks from crimson to magenta; nothing else changes colour.
 - **Text:** Larger text gains a 130% step. Battle chrome caps at 110% so the board and top bar still fit; menus and cards take the full size.
 - **How to play:** a chevron shows when more content is below.
+
+## D-087 · Bonus goal per battle, chain-kill peak, Tempest Hint (2026-12-27; depth24)
+- **Rule:** every battle has one data-driven bonus goal (`map.bonus`, R-0.16a). It is the third star, replacing "win by turn N" / "no hero down"; max stays 72 and unlock thresholds 6/15/24/33/45 are unchanged. Old records keep their stars; a mid-battle save with no bonus keeps the old goals.
+- **Show:** a chip in the turn readout (★ goal, ✓ done, ✕ missed; beside the stars in portrait, its own line on desktop, left out in phone landscape for room), one gold line after the help text on the calm turn, a ★ line and "★ got/need to unlock …" on the reward. The tutorial's battle hides it.
+- **Peak:** the second kill of one player action, a crush kill or a weather kill stops ~120 ms, kicks and nudges the camera; words "DOUBLE!" / "CHAIN ×n" from copy replace COMBO; a louder sting (two at 3+). Reduced motion: words only.
+- **Tempest:** no Hint (button hidden, key does nothing; the level line says so). The enemy forecast stays.
+

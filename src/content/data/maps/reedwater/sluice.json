@@ -97,6 +97,7 @@
   ],
   "spawnSchedule": [0, 0, 1, 0],
   "turnLimit": 5,
+  "bonus": { "kind": "fallKill", "n": 1 },
   "blurb": "The millpond froze around the sluice gates. Whatever is pushed onto it keeps going.",
   "teaches": "pace17: battle 2, Osric joins (Wren and Osric), one new idea: the Gust throw. A practice beetle stands on the ice from the start, so the calm turn has a target: Osric can throw it from three spots on the calm turn; a throw flies until it slams into something. Two more beetles rise after the calm turn and one more after turn 3. Rain only and beetles only: the new weathers and the spitter wait for later battles.",
   "enemyPool": [

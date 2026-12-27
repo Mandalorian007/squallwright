@@ -10,7 +10,7 @@ import type { BattleState } from '../../rules/types';
 import { iconSvg } from '../glyphs';
 import { isWright, UNDO_WORDS, WRIGHT_NAME } from '../words';
 import type { HudCore } from './core';
-import { disable, flag, text } from './dom';
+import { disable, flag, show, text } from './dom';
 
 export function mountControls(hud: HudCore): void {
   hud.renderControls = renderControls;
@@ -127,5 +127,7 @@ export function mountControls(hud: HudCore): void {
           : t('hud.controls.move'),
     );
     disable(hintBtn, !hud.playing());
+    // depth24: Tempest plays without the Hint (its level line says so).
+    show(hintBtn, b.difficulty !== 'tempest');
   }
 }

@@ -499,6 +499,29 @@ ${PP} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__stars { display
 ${PP} .sw-turn__aim { display: block; font-family: var(--sw-font-body); font-weight: 700; font-size: 12px;
   line-height: 1.1; color: var(--sc-soft); white-space: nowrap; text-transform: none; letter-spacing: 0; }
 ${PP} .sw-turn__aim[hidden] { display: none; }
+/* depth24: the bonus goal's chip (the third star). Desktop: its own line under the turn count.
+   Portrait: beside the stars on their row ("★★☆ Edge drop 1/2"). Phone landscape's 35 px box has
+   no room: the chip is left out there (the turn's title still names the goals). */
+.sw-turn__bonus { display: flex; width: fit-content; margin-top: 4px; font-size: 13px; gap: 3px;
+  padding: 2px 6px 2px 4px; text-transform: none; white-space: nowrap; letter-spacing: 0; }
+.sw-turn__bonus[hidden] { display: none; }
+.sw-turn__bonusnum { display: none; }
+.sw-turn__bonus::before { content: '★'; color: var(--sc-gold); }
+.sw-turn__bonus[data-state="done"]::before { color: var(--sc-ink); }
+.sw-turn__bonus[data-state="done"]::after { content: '✓'; }
+.sw-turn__bonus[data-state="failed"]::before { color: rgba(221, 210, 179, 0.45); }
+.sw-turn__bonus[data-state="failed"]::after { content: '✕'; }
+.sw-turn__bonus[data-state="failed"] { opacity: 0.85; text-decoration: line-through; text-decoration-thickness: 1px; }
+${PL} .sw-turn__bonus { display: none; }
+${PP} .sw-turn__text { display: grid; grid-template-columns: auto auto; justify-content: center;
+  justify-items: center; align-items: center; column-gap: 4px; }
+${PP} .sw-turn__stars { grid-area: 1 / 1; }
+${PP} .sw-turn__bonus { grid-area: 1 / 2; margin: 0; font-size: 11px; padding: 1px 4px; gap: 2px; border-radius: 6px; }
+${PP} .sw-turn__bonuslabel { display: none; }
+${PP} .sw-turn__bonusnum { display: inline; }
+${PP} .sw-turn__bonusnum:empty { display: none; }
+${PP} .sw-turn__head, ${PP} .sw-turn__aim { grid-column: 1 / -1; }
+${PP} .sw-turn__text:has(.sw-turn__bonus[hidden]) { grid-template-columns: auto; }
 ${PP} .sw-turn__btns { gap: 4px; }
 ${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }
 

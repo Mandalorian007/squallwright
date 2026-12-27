@@ -76,6 +76,7 @@
   ],
   "spawnSchedule": [0, 1, 1, 0],
   "turnLimit": 5,
+  "bonus": { "kind": "quick", "turn": 4 },
   "blurb": "The old sea wall is gone. On the east side the cliff drops straight to the bay.",
   "teaches": "The whole east side is cliff and the houses sit on the edge. Push or gust the Drowned east and they fall; a wright on the edge in an east wind falls too."
 }

@@ -79,6 +79,7 @@
   ],
   "spawnSchedule": [0, 0, 0],
   "turnLimit": 4,
+  "bonus": { "kind": "quick", "turn": 3 },
   "blurb": "The mill sits in its own race. Anything that wants it has to wade.",
   "teaches": "roster16: the tutorial's first battle, Wren alone. Two beetles, one on the west bank by the race and one in the north-east, and no more surface, so the battle is short and hard to lose: move, Bolt, end turn. Bolt the race when a beetle wades in to zap it through the water. The deploy tiles sit in the south, away from the water, in a spread-out row.",
   "enemyPool": [

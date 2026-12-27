@@ -88,6 +88,7 @@
   ],
   "spawnSchedule": [0, 1, 0, 0],
   "turnLimit": 5,
+  "bonus": { "kind": "fallKill", "n": 2 },
   "blurb": "A narrow spit with the houses at its tip. Every sideways push off the spit is a fall, for them and for you.",
   "teaches": "A four-tile spit with cliff on both sides. The Drowned must walk down it to reach the houses, so a push or a gust across it drops one.",
   "enemyPool": [

@@ -88,6 +88,7 @@
   ],
   "spawnSchedule": [0, 1, 0, 0],
   "turnLimit": 5,
+  "bonus": { "kind": "shatterKill", "n": 1 },
   "blurb": "The fen cottages stand wall to wall. A Raker that reaches the row rakes three at once.",
   "teaches": "Three houses side by side. A Raker's sweep covers the tile it faces and both beside it, so one in front of the row hits all three: stop the Rakers before they get there.",
   "enemyPool": [

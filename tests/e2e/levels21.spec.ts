@@ -75,6 +75,8 @@ async function winBattle(page: Page, housesHit: number): Promise<string> {
     s.spawnSchedule = s.spawnSchedule.map(() => 0);
     delete (s as { spawnCycle?: unknown }).spawnCycle;
     s.stats.housesHit = hits;
+    // depth24 (D-087): a clean win meets the bonus goal too (the third star).
+    if (hits === 0 && s.bonus) s.bonus = { ...s.bonus, done: true };
     const move = b.legal().find((a) => a.type === 'move');
     if (move) b.dispatch(move);
     return s.mapId;
