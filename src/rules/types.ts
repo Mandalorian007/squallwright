@@ -135,6 +135,11 @@ export interface Unit {
 export type Intent =
   /** Hit the tile at (unit + dx,dy). Moves with the unit. */
   | { kind: 'melee'; dx: number; dy: number; damage: number }
+  /**
+   * A sweep (the Raker, enemies21): hit the tile at (unit + dx,dy) and its two neighbours across
+   * that direction, 3 tiles in a row. Relative, moves with the unit like melee. Size 1 only.
+   */
+  | { kind: 'sweep'; dx: number; dy: number; damage: number }
   /** Lob at a fixed tile. Does not move with the unit. */
   | { kind: 'lob'; x: number; y: number; damage: number }
   /**
@@ -568,6 +573,8 @@ export interface Preview extends ApplyResult {
 
 export type AttackDef =
   | { kind: 'melee'; damage: number }
+  /** The Raker (enemies21): the front tile and both tiles beside it, `damage` each (R-11.2). */
+  | { kind: 'sweep'; damage: number }
   | { kind: 'lob'; damage: number; minRange: number; maxRange: number }
   /** `frost`: the Choir sings flood on odd turns and frost on even turns (R-11.7f). */
   | { kind: 'flood'; size: 2; reach: number; frost?: boolean }

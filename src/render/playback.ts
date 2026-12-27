@@ -1418,7 +1418,7 @@ export class Playback {
   private windUp(u: UnitView, it: Extract<GameEvent, { type: 'attack' }>['intent']): Anim {
     this.impact.flash(u.id, TELL, TELL_MS);
     u.pose = 'act';
-    const melee = it.kind === 'melee';
+    const melee = it.kind === 'melee' || it.kind === 'sweep';
     // sync10: a lob's blow waits for its glob to land, as a melee one for its lunge.
     this.lead = Math.max(this.lead, attackLead(it));
     const a = this.add('lunge', this.clock, melee ? ATTACK_LEAD + LUNGE_BACK : 0.2, u);

@@ -4,7 +4,6 @@
  */
 
 import { WRIGHT_IDS } from '../../content/registry';
-import type { WrightId } from '../../rules/types';
 import {
   ANCHOR_CHAIN_JOINTS,
   ANCHOR_CHAIN_POINTS,
@@ -19,14 +18,18 @@ import { GLOWS, type ModelDef, type ModelExtent, measure } from './build';
 import {
   animateBeetle,
   animateEngine,
+  animateHarpooner,
   animateMaelstrom,
+  animateRaker,
   animateShellback,
   animateSiphon,
   animateSpitter,
   animateTidecaller,
   buildBeetle,
   buildEngine,
+  buildHarpooner,
   buildMaelstrom,
+  buildRaker,
   buildShellback,
   buildSiphon,
   buildSpitter,
@@ -42,30 +45,22 @@ import {
   buildWren,
 } from './wrights';
 
-export type UnitKind =
-  | WrightId
-  | 'beetle'
-  | 'spitter'
-  | 'shellback'
-  | 'siphon'
-  | 'tidecaller'
-  | 'maelstrom'
-  | 'dredger'
-  | 'anchor'
-  | 'singer';
-
-export const UNIT_KINDS: readonly UnitKind[] = [
+/** Every unit kind with a model, in gallery order. A new Drowned goes in this list. */
+export const UNIT_KINDS = [
   ...WRIGHT_IDS,
   'beetle',
   'spitter',
   'shellback',
   'siphon',
   'tidecaller',
+  'harpooner',
+  'raker',
   'maelstrom',
   'dredger',
   'anchor',
   'singer',
-];
+] as const;
+export type UnitKind = (typeof UNIT_KINDS)[number];
 
 /**
  * Every kind with a model: the gallery's twelve plus the Engine, the Maelstrom's second phase
@@ -152,6 +147,8 @@ export const UNIT_SCALE: Record<ModelKind, number> = {
   shellback: 1.17,
   siphon: 1.4,
   tidecaller: 1.3,
+  harpooner: 1.2,
+  raker: 1.2,
   maelstrom: 1.05,
   engine: 1.05,
   // Size-1 bosses: a third larger than the small Drowned (boss5), inside `BOSS_HALF`.
@@ -221,6 +218,8 @@ export function buildKinds(): Record<ModelKind, KindSpec> {
       lightAt(d, 'core', [0, 0.4, 0.27], 'eye', 0),
     ),
     tidecaller: spec('tidecaller', buildTidecaller(), animateTidecaller),
+    harpooner: spec('harpooner', buildHarpooner(), animateHarpooner),
+    raker: spec('raker', buildRaker(), animateRaker),
     maelstrom: spec('maelstrom', buildMaelstrom(), animateMaelstrom),
     engine: spec('engine', buildEngine(), animateEngine),
     dredger: spec('dredger', buildDredger(), animateDredger),
