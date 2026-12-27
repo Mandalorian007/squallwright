@@ -11,7 +11,7 @@ import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createAudio, type SwAudio } from '../audio';
 import { sting } from '../audio/stings';
 import { t } from '../content/copy';
-import { kickerFor, loadStory, sceneAfterBattle, sceneBeforeBattle } from '../content/story';
+import { kickerFor, loadStory, scenesAfterBattle, scenesBeforeBattle } from '../content/story';
 import type { SwCtx } from '../game/engine';
 import { linearRgb, PALETTE } from '../game/palette';
 import {
@@ -42,15 +42,33 @@ const SEA = linearRgb(PALETTE.deepSea);
 export const STORY_DUCK = 0.62;
 const STORY_DUCK_KEY = 'sw-story';
 
-/** The unseen scene due when `when` happens to `state`, or null. */
+/**
+ * The unseen scene due when `when` happens to `state`, or null: the first of the candidates
+ * (src/content/story.ts) that exists and has not been shown.
+ */
 export function storyDue(state: GameState | null, when: 'before' | 'after'): string | null {
-  const id = when === 'before' ? sceneBeforeBattle(state) : sceneAfterBattle(state);
-  if (!id || !loadStory().scenes[id]) return null;
+  const ids = when === 'before' ? scenesBeforeBattle(state) : scenesAfterBattle(state);
+  const scenes = loadStory().scenes;
   const store = openStoryStore();
-  // roster16: either prologue tells the opening; a player who has seen one never gets the other.
-  if (id === 'prologue' && storySeen(store, 'prologue:wren')) return null;
-  if (id === 'prologue:wren' && storySeen(store, 'prologue')) return null;
-  return storySeen(store, id) ? null : id;
+  for (const id of ids) {
+    if (!scenes[id] || storySeen(store, id)) continue;
+    // roster16: either prologue tells the opening; a player who has seen one never gets the other.
+    if (id === 'prologue' && storySeen(store, 'prologue:wren')) continue;
+    if (id === 'prologue:wren' && storySeen(store, 'prologue')) continue;
+    return id;
+  }
+  return null;
+}
+
+/**
+ * story21: the title's nudge after a won run ("Same time next storm?"), or null before any win.
+ * A player who has not yet won on Tempest is pointed at it. `wins`: the levels won on
+ * (`storyWins`).
+ */
+export function nextStormNudge(wins: readonly string[]): string | null {
+  if (wins.length === 0) return null;
+  if (wins.includes('tempest')) return t('title.nextStorm.line');
+  return t('title.nextStorm.tempest', { level: t('difficulty.levels.tempest.name') });
 }
 
 /**

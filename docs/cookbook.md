@@ -92,8 +92,13 @@ so a new map shows there by itself, locked until a player wins it in a run. Noth
      may use `{name}`.
    - Catches: `validateStory` and `src/content/story.test.ts`.
 2. A **new scene** also needs its id in `SCENE_IDS` (`src/content/story.ts`) and a rule for when it
-   plays: `sceneBeforeBattle` / `sceneAfterBattle` in the same file. Catches: T for the id; none if
+   plays: `scenesBeforeBattle` / `scenesAfterBattle` in the same file. Catches: T for the id; none if
    it never plays.
+   - Some ids already have a rule and only need the JSON (story21): `arrive:<region>` plays before
+     a region's first battle (full party only), `lost:<region>` when a run is lost there (every
+     story region must have one; V names a missing one).
+   - Each break plays one scene, the first unseen candidate. To play one straight after another,
+     add it to `STORY_FOLLOWS` (the ending is followed by `next-storm`).
    - Scene backdrops: `src/ui/backdrops.ts` `backdropFor` (falls back to `village`).
    - Portraits: `src/ui/portraits.ts`. A new speaker needs `SPEAKER_NAME`, `SPEAKER_COLOR` (TS) and
      a `DRAW` entry (T, `portraits.test.ts`).
@@ -363,7 +368,9 @@ content.
    - Today's positions: reedwater 22,22; gale-cliffs 54,12; rime-fens 80,26; drowned-bay 50,50.
    - Add one more `records` page: the count must equal `STORY_REGION_IDS.length` (V).
 5. **[code+data] Story:** `'meet:<id>'` and `'boss:<id>'` in `SCENE_IDS`
-   (`src/content/story.ts`), and both scenes in `story.json` (T). Revisit `acts`.
+   (`src/content/story.ts`), and both scenes in `story.json` (T). Revisit `acts`. story21: a
+   `lost:<id>` scene too (its id in `SCENE_IDS`; V fails without it), and optionally an
+   `arrive:<id>` scene (JSON only).
 6. **Hub (👤 the owner deploys):** `LIMITS.regionsCleared` (+1) in `src/stormwatch/payload.ts`;
    the hub's `SQUALLWRIGHT_BOSS_OF` and its test.
    - **Deploy order is a trap either way:** hub first flags old clients' won runs

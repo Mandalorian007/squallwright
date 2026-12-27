@@ -902,7 +902,11 @@
     "settings": "Settings",
     "replay": "Replay the tutorial",
     "replayed": "The tutorial will play again.",
-    "update": "Update ready · Restart"
+    "update": "Update ready · Restart",
+    "nextStorm": {
+      "line": "Same time next storm? The coast could use you again.",
+      "tempest": "Same time next storm? Try {level} in Settings for bigger waves."
+    }
   },
   "settings": {
     "title": "Settings",
