@@ -174,7 +174,7 @@ sentence or label literal left in `src/ui`, `src/scenes`, `src/game` or `src/sto
    for the number too:
    - `GROUNDED_REACH` (`rules/abilities.ts`): the "reaches 6" in `upgrades.json`;
    - `HEADWIND_IMPACT`: the "hits 4" in `upgrades.json`;
-   - `BOLT_SHOCK` (`rules/lightning.ts`): `SHOCK` in `src/ui/kit-card.ts`, and "take 1" in
+   - `BOLT_SHOCK` (`rules/lightning.ts`): `SHOCK` in `src/ui/kit-card.ts` (the kit card's `{shock}`), and "take 1" in
      text.json `units.wren.tip` and in Bolt's `text` and `effect`;
    - `GLASS_MAX`, `MEND_WIN`, `MEND_CLEAN`, `MEND_CORE` (`rules/run.ts`);
    - `BATTLE_TURNS` and the house limits (`content/validate.ts`).
@@ -280,7 +280,7 @@ Never contact the real hub from a lane: dev and tests use the fake.
      `kinds.test.ts` (none).
    - Without a model the unit draws as a grey stand-in (none). ⟳ registry.
 5. Optional:
-   - first-sight card: `src/ui/intro-card.ts` `COPY`, **and** `tests/e2e/fixtures.ts`
+   - first-sight card: text.json `intro` (read by `src/ui/intro-card.ts` `COPY`), **and** `tests/e2e/fixtures.ts`
      `INTRO_KINDS` (T);
    - death voice pitch: `src/audio/cues.ts` `VOICE_RATE`.
 6. Docs: `docs/rules.md` R-11.1 (PM) and the Drowned table in `design.md`.
@@ -290,7 +290,7 @@ Never contact the real hub from a lane: dev and tests use the fake.
 2. `src/content/validate.ts`: `ATTACK_KEYS` (and `ATTACK_OPTIONAL`), plus a case in `checkUnit`.
 3. `src/rules/drowned.ts`: `intentTiles`, `optionsAt`, `attackUnit` (TS). Review `optionValue`
    (generic scoring, none).
-4. `src/render/intents.ts` `INTENTS` (TS); `src/ui/words.ts` `intentWords` (TS);
+4. `src/render/intents.ts` `INTENTS` (TS); `src/ui/words.ts` `intentWords` (TS; words in text.json `words.intent`);
    `src/audio/cues.ts` `ATTACK_SOUND` (TS).
 5. Feel, all none: `src/fx/contact.ts` `attackLead`, the `src/render/playback.ts` lunge,
    `src/fx/index.ts` `attack()`.
@@ -368,7 +368,7 @@ The biggest silent-failure risk: several `switch`es with no default and a `void`
    - `ui/glyphs.ts` `ICONS` (the registry's `icon`), and a `weather.<kind>` sound in `bank.ts`
      if the `stinger` is new;
    - `fx/storm.ts` `SKY`;
-   - `ui/words.ts` `weatherEffect` and `weatherShort`.
+   - `ui/words.ts` `weatherEffect` and `weatherShort` (words in text.json `words.effect`, `words.short`).
 5. **[code] Silent fallbacks, none:**
    - `ui/words.ts` band words (only rain, gust and frost are banded);
    - `ui/hud.ts` `chipBand` and `hitsTile`;
@@ -380,7 +380,7 @@ The biggest silent-failure risk: several `switch`es with no default and a `void`
    - `audio/mix.ts` ambience;
    - `game/tutorial/cues.ts` `cardTiles`;
    - `game/controller/fake-rules.ts`;
-   - `ui/intro-card.ts` `weather:<kind>`;
+   - `ui/intro-card.ts` `weather:<kind>` (words in text.json `intro`);
    - the dev screens.
    - ⟳ registry (one weather table).
 6. **[data]** Put it in a region `deck` or a map `deck`.
@@ -409,21 +409,21 @@ would replace `meet:reedwater`.
    only). Catches: TS, T (`registry.test.ts`: name and ability match units.json, colours apart).
 3. **[data] Content (V):** `units.json` (`side: "wright"`, `attack: { kind: "none" }`,
    `abilities: [<id>]`); `abilities.json`; exactly 2 upgrades in `upgrades.json`; `text.json`
-   `units.<hero>`. "Three heroes" wording: `text.json` (ending, `run.lost`), `ui/words.ts`,
-   `game/manifest.ts`. Raise the validator's minimum deploy tiles to 4, and give every map's
+   `units.<hero>`. "Three heroes" wording: `text.json` (ending, `run.lost`, `words`,
+   `system.manifestDescription`). Raise the validator's minimum deploy tiles to 4, and give every map's
    `deploy` a 4th slot.
 4. **[code] A new ability:** one entry in `ABILITY_HANDLERS` (`rules/abilities.ts`: `targets` and
    `apply`; TS), plus `content/types.ts` `ABILITY_IDS`. Per-ability presentation: `audio/cues.ts`
    the `cast` case and `CAST_LEAD` (= `fx/durations.ts` `WINDUP`, T); cast fx in `fx/contact.ts`
-   and `fx/index.ts`; `ui/glyphs.ts` `abilityIcon`; `ui/hint.ts` `VERB` and `ABILITY`; the
+   and `fx/index.ts`; `ui/glyphs.ts` `abilityIcon`; `ui/hint.ts` `VERB` and `ABILITY` (words in text.json `hint.verb`, `hint.ability`); the
    `.sw-abtn[data-ability]` colour in `ui/carnival.ts`. A hero that reuses an ability skips this.
 5. **[code] Model and portrait (TS):** `render/units/wrights.ts` (build + animate) and
    `render/units/kinds.ts` (`UNIT_SCALE`, a `buildKinds()` entry); the stand-in in
    `render/stand-ins.ts`; `ui/portraits.ts` `DRAW` + a drawing; the title diorama
    (`scenes/title-art/diorama.ts`).
 6. **[data+code] Story:** `'join:<hero>'` in `SCENE_IDS` (`content/story.ts`), the scene and
-   barks in `story.json` (T); `ui/backdrops.ts`. The boss-fall lines in `ui/words.ts`
-   `BOSS_FALL` name who speaks.
+   barks in `story.json` (T); `ui/backdrops.ts`. The boss-fall lines are text.json
+   `words.bossFall`; `ui/words.ts` `BOSS_FALL_WHO` names who speaks.
 7. **[code] Tutorial (only if it gets a lesson):** a `practice(...)` and `heroLesson(...)` pair
    in `game/tutorial/cues.ts`, the lesson's cue ids in `content/types.ts` `TUTORIAL_IDS`, and the
    `Lesson` type.
