@@ -34,6 +34,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | A fourth hero | large: registry + content + model, portrait, ability | [Hero](#hero) |
 | A change to the save's shape | small: 1 constant, 1 step, 1 test | [Save shape](#save-shape) |
 | A HUD change (any button, chip, panel) | find the part, edit one file | [Where HUD things live](#hud-map) |
+| A battle behaviour (taps, hint, tutorial, end of battle) | find the part, edit one file | [Where battle-scene things live](#battle-map) |
 
 ---
 
@@ -521,3 +522,42 @@ share something new, add it to `HudCore` under the section of the file that sets
 `mountX(hud)` calls in `hud.ts` run once, in a fixed order (widgets are built before
 `hud/place.ts` adds them to the layout), so a part may call another part's function from an
 event or render, never while it is being built.
+
+<a id="battle-map"></a>
+## Where battle-scene things live
+
+`src/scenes/battle.ts` is a short composer. It keeps the public API (`createBattleScene`, the
+`Battle*` types, `drownedPace`, `dailyPlayed`, `openTutorialStore`, `savedRunLabel`...), so
+importers never change. The parts are in `src/scenes/battle/`, one file each, and every file opens
+with a comment saying what it owns. The pure input model (what a tap means) is still
+`scenes/battle-model.ts`; the scene's collaborators (render, fx, HUD, audio, the controller) are
+built through `scenes/battle-deps.ts`. The words are in text.json `battle` and `tutorial`.
+
+| Behaviour | File |
+|---|---|
+| Board taps: pick, move, aim, confirm, the double-tap guard, a tap held through playback | `battle/input.ts` |
+| Hover, gestures, Escape/back, the inspect card, which pointer is in use | `battle/input.ts` |
+| What each HUD button does (`onIntent`, `onExtra`), opening the pause sheet | `battle/intents.ts` |
+| Mirroring the pick on the board and HUD, the help line, the command, the end-turn forecast | `battle/selection.ts` |
+| `dispatch`, the settle after playback, Drowned-turn pace and hold, the bot, `update`/`render` | `battle/playback.ts` |
+| The Hint: plan, two-tap reveal, ghost and arrow, step 2 of a hinted move | `battle/hint.ts` |
+| Peek chips over the picked hero's targets and the line that points at them | `battle/peek.ts` |
+| The tutorial's cues and highlights, its words and store; when intro cards open | `battle/tutorial.ts` |
+| Barks after an action; the "Now: weather" ribbon | `battle/story.ts` |
+| Edge chevrons for corners the crop hides (the board itself never moves) | `battle/camera.ts` |
+| The first state: resume, run battle, daily, situation; restart state; Continue label | `battle/save.ts` |
+| Win hold, boss fall, result panel, retry, the daily result, leaving the scene | `battle/end.ts` |
+| `enter`/`exit` (building and tearing down layers, queue, tutorial, barks), the probe, CSS | `battle/scene.ts` |
+| Shared state: content, rules, layers, selection, paused/ended, the input lock | `battle/state.ts`, `battle/core.ts` |
+| Public types (`BattleOptions`, `BattleProbe`, `BattleScene`, `BattleEndInfo`) | `battle/types.ts` |
+
+How the parts talk: they share one `BattleCore` object (`battle/core.ts`). A value one part sets
+and another reads is `scene.<name>`; a value or function used by one file only stays local to it.
+To share something new, add it to `BattleCore` under the section of the file that sets it. The
+`mountX(scene)` calls in `battle.ts` run once per scene, in a fixed order (state first, `scene.ts`
+last). The layers and the controller are made in `enter()`, so a part may use them from an event,
+a frame or `enter()`, never while it is being mounted.
+
+A new trigger (a story beat, an enemy hook) goes in the part that owns the moment: after an action
+plays is `onSettled` (`playback.ts`), a battle's start is `enterScene` (`scene.ts`), its end is
+`battleOver` (`end.ts`).
