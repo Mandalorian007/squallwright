@@ -4,6 +4,7 @@
  * setters, highlight, retry offer, heard, insets and speed.
  */
 
+import { t } from '../../content/copy';
 import type { WrightId } from '../../rules/types';
 import { idleLine } from '../idle';
 import { boardRoom } from '../layout';
@@ -31,7 +32,7 @@ export function mountLayer(hud: HudCore): HudLayer {
         hud.ownBusy = false;
         hud.renderEnd();
       }
-      let t = 0;
+      let secs = 0;
       const b = state.battle;
       let result: { outcome: 'won' | 'lost'; reason: string } | null = null;
       let mended = 0;
@@ -46,8 +47,8 @@ export function mountLayer(hud: HudCore): HudLayer {
               hud.turnCount,
               b ? turnNumber(turnLabel({ turn: e.turn, turnLimit: b.turnLimit })) : String(e.turn),
             );
-            if (own !== null) t = Math.max(t, own);
-            else if (stepBanner(e.step)) t = Math.max(t, STEP_S);
+            if (own !== null) secs = Math.max(secs, own);
+            else if (stepBanner(e.step)) secs = Math.max(secs, STEP_S);
             break;
           }
           case 'houseHit': {
@@ -59,7 +60,7 @@ export function mountLayer(hud: HudCore): HudLayer {
               m.setAttribute('data-lost', '');
             }
             if (b) hud.renderGlass(b);
-            t = Math.max(t, HOUSE_S);
+            secs = Math.max(secs, HOUSE_S);
             break;
           }
           case 'glassRestored': {
@@ -74,7 +75,7 @@ export function mountLayer(hud: HudCore): HudLayer {
               m.setAttribute('data-gain', '');
             }
             if (b) hud.renderGlass(b);
-            t = Math.max(t, HOUSE_S);
+            secs = Math.max(secs, HOUSE_S);
             break;
           }
           case 'wrightDown': {
@@ -106,7 +107,7 @@ export function mountLayer(hud: HudCore): HudLayer {
             break;
           case 'rewind':
             // D-032: a rewind with `undone` is one Undo step: no toast, the board just resyncs.
-            if (!e.undone) hud.ui.toasts.show('Turn restarted.', { duration: 1800 });
+            if (!e.undone) hud.ui.toasts.show(t('hud.restarted'), { duration: 1800 });
             break;
           default:
             break;
@@ -114,14 +115,14 @@ export function mountLayer(hud: HudCore): HudLayer {
       }
       // The Engine wakes (qa 4): its banner goes up last, so no step banner in the same batch
       // covers the turning point.
-      if (woke && !result) t = Math.max(t, hud.showPhaseBanner(woke));
+      if (woke && !result) secs = Math.max(secs, hud.showPhaseBanner(woke));
       // bosses14: the dive and the rise take the same calm banner, last in the batch.
       // On the player's own action it waits for the hit to land (the cast's wind-up first), so the
       // words don't spoil the blow.
       else if (turned && !result) {
         const wait = hud.enemyPlay ? 0 : hud.landsAt(events);
         if (wait > 0) hud.turnedIn = { words: turned, left: wait };
-        else t = Math.max(t, hud.showPhaseBanner('', turned));
+        else secs = Math.max(secs, hud.showPhaseBanner('', turned));
       }
       // bossfeel15: the boss set-piece goes up as the boss starts to go down (just after the
       // blow lands), not after its collapse: the battleWon beat that follows only confirms it.
@@ -145,7 +146,7 @@ export function mountLayer(hud: HudCore): HudLayer {
           hud.showWinBanner(result.reason, b);
         else hud.openResult(result.outcome, result.reason, b, state, mended, hud.turnHits);
       }
-      return t;
+      return secs;
     },
     update(dt) {
       // boardspace: the camera's room for the hero panel lands a frame after a layout change.

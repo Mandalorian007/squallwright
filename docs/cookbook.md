@@ -34,6 +34,7 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 | A fourth hero | large: registry + content + model, portrait, ability | [Hero](#hero) |
 | A change to the save's shape | small: 1 constant, 1 step, 1 test | [Save shape](#save-shape) |
 | A HUD change (any button, chip, panel) | find the part, edit one file | [Where HUD things live](#hud-map) |
+| An effect change (a spark, a flash, a death) | find the family, edit one file | [Where effects live](#fx-map) |
 
 ---
 
@@ -120,13 +121,12 @@ exceptions listed under step 1. Game code reads it by key: `t('settings.reset')`
    | `kit`, `readout`, `outcome`, `intro`, `portraits` | Kit card over the ability button, end-turn readout, preview outcome, first-sight cards, speaker names |
    | `units`, `weather`, `regions`, `howto`, `daily`, `levels`, `ui` | Inspect cards, region intros, How to play, Daily Squall, Battles list |
    | `stormwatch`, `boot`, `crash`, `share`, `install`, `system` | Hub linking, boot and fallback screens, the crash card, share text, install prompt, manifest |
+   | `hud` | Battle HUD, by part (`hud.abil`, `hud.end`, `hud.insp`, `hud.weather`, `hud.pause`, `hud.dock`, `hud.undo`...; see [Where HUD things live](#hud-map)) |
+   | `battle` | The battle scene's help line: refusals, "has moved", the peek-chip line |
 
    Not in text.json:
-   - HUD labels and buttons still in `src/ui/hud/*.ts` (by part: see [Where HUD things live](#hud-map)) and `scenes/battle.ts` (TODO: move to text.json).
    - ability `name`, `action`, `effect` and `text`, and upgrades: `abilities.json` and `upgrades.json`;
-   - story scenes and barks: `story.json` (see [Story](#story));
-   - until the copykeys second pass, the HUD (`src/ui/hud.ts`, `src/ui/hud/*`) and
-     `src/scenes/battle.ts`.
+   - story scenes and barks: `story.json` (see [Story](#story)).
 
    To find where a key is used: `grep -rn "'settings.reset'" src`.
 2. **Edit the words.** The game fills the holes in braces, so keep them:
@@ -329,7 +329,7 @@ Never contact the real hub from a lane: dev and tests use the fake.
 - situation fixtures in `src/rules/situations/boss-fixtures.ts`;
 - `src/game/controller/assist.ts` `BossRule`;
 - `src/ui/hint.ts` rule cases;
-- the weak-spot line in `src/ui/hud/copy.ts` (`bossWeakSpot`);
+- the weak-spot line: a case in `src/ui/hud/copy.ts` (`bossWeakSpot`), words in text.json `hud.boss`;
 - `BIG_KINDS`/`BOSS_KINDS`/`REGION_BOSS_KINDS` in `kinds.ts`, with the model in
   `render/units/bosses.ts`;
 - a speaker and portrait (Story step 2);
@@ -491,7 +491,8 @@ server: `__swCrash.throwError()`, `__swCrash.reject()`, or
 `src/ui/hud.ts` is a short composer: it keeps the public API (`createHud`, `HudLayer`, the
 exported helpers), so importers never change. The parts are in `src/ui/hud/`, one file each, and
 every file opens with a comment saying what it owns. The CSS is `src/ui/styles.ts` (order matters
-for the cascade); the layout places are `src/ui/layout.ts` (`HUD_PLACES`, `HUD_FORMS`).
+for the cascade); the layout places are `src/ui/layout.ts` (`HUD_PLACES`, `HUD_FORMS`). The words
+are in text.json `hud`, one subsection per part (`hud.end`, `hud.insp`...): reword there, not here.
 
 | On screen / behaviour | File |
 |---|---|
@@ -512,7 +513,7 @@ for the cascade); the layout places are `src/ui/layout.ts` (`HUD_PLACES`, `HUD_F
 | `render()` and the tutorial highlight | `hud/render.ts` |
 | The API the battle calls (`sync`, `play`, `update`, setters) | `hud/layer.ts` |
 | HUD state, shared nodes and cross-part functions | `hud/state.ts`, `hud/core.ts` |
-| Chip band words, "Click"/"Tap", boss weak spot | `hud/copy.ts` |
+| Chip band words, "Click"/"Tap", boss weak spot (logic; the words are text.json `hud.*`) | `hud/copy.ts` |
 | Public types (`HudLayer`, `HudOptions`, `HudExtra`) | `hud/types.ts` |
 
 How the parts talk: they share one `HudCore` object (`hud/core.ts`). A value one part sets and
@@ -521,3 +522,37 @@ share something new, add it to `HudCore` under the section of the file that sets
 `mountX(hud)` calls in `hud.ts` run once, in a fixed order (widgets are built before
 `hud/place.ts` adds them to the layout), so a part may call another part's function from an
 event or render, never while it is being built.
+
+<a id="fx-map"></a>
+## Where effects live
+
+`src/fx/index.ts` is a short composer: it keeps the public API (`createFx`, `createFxLayer`,
+`FxDebug`, `retainedCore`, `effectScale`, `fxDuration`, `groupDuration`), so importers never
+change. The layer's parts are in `src/fx/play/`, one effect family each, and every file opens
+with a comment saying what it owns. The drawables they drive are the files beside `index.ts`
+(`bolts.ts`, `arcs.ts`, `particles.ts`, `marks.ts`, `overlays.ts`, `storm.ts`, `lights.ts`).
+
+| Effect / behaviour | File |
+|---|---|
+| Which event plays which effect (`playOne`) | `play/dispatch.ts` |
+| Hero wind-up, sky dim, the ability's shape at impact | `play/cast.ts` |
+| Bolt, squall and Engine strikes, chain arcs, Siphon | `play/bolt.ts` |
+| Gust wedge, hurls, push slides, edge slams, bumps, Anchor pull | `play/gust.ts` |
+| Freeze, thaw, shatter bursts, tile changes | `play/rime.ts` |
+| House hits, Drowned attacks, damage bursts, eaten | `play/hits.ts` |
+| Falls and deaths (shatter, sunk, boss, coins) | `play/deaths.ts` |
+| Weather cards on the board | `play/weather.ts` |
+| Boss phase and surfacing | `play/boss.ts` |
+| Sparks, puffs, droplets, rings, splashes, shards, smoke | `play/emitters.ts` |
+| `sync`, `play`, `update`, `render` (lights, flash, gloom), `dispose`, `debug` | `play/layer.ts` |
+| Setup: drawables, batches and pre-warm, effect scale, reduced motion, cue clock | `play/state.ts` |
+| Effect budgets (scale by view) and caps | `budget.ts`; pool sizes in `play/state.ts` |
+| The sky-flash governor (WCAG 2.3.1) | `flash.ts` |
+| How long a group of effects takes | `durations.ts`, `contact.ts` |
+
+How the parts talk: they share one `FxCore` object (`play/core.ts`). Objects made once at setup
+(`spec`, `jit`, `marks`, `wx`, `at`, ...) are copied into locals at the top of each `mountX(fx)`;
+values that change (`scale`, `clock`, `units`, `hurlNow`, ...) are read and written as
+`fx.<name>`; a function another family calls is `fx.<name>(...)`. To share something new, add it
+to `FxCore` under the file that sets it. The `mountX(fx)` calls in `index.ts` run once, in order,
+so a part may call another part's function from an event or a frame, never while it is built.

@@ -1409,5 +1409,203 @@
       "daily": "Win a Daily Squall.",
       "engine": "Win a run by breaking the Engine."
     }
+  },
+  "hud": {
+    "backToTitle": "Back to title",
+    "close": "Close",
+    "easyRetry": "Try again on Easy",
+    "restarted": "Turn restarted.",
+    "abil": {
+      "tapHero": "Tap a hero to act",
+      "canUndo": "Can take back",
+      "place": "{tap} a lit tile to place {who}",
+      "pickHero": "Pick a hero to see what they can do.",
+      "tapTile": "Tap a tile",
+      "moved": "Moved",
+      "noEffect": "No effect",
+      "confirmMove": "Confirm move",
+      "confirmLabel": "Confirm {name}. {warn}You can undo it.",
+      "ability": "ability",
+      "warning": "Warning: {what}",
+      "afterMove": "After move",
+      "noTarget": "No target",
+      "useHere": "Use here",
+      "noTargetHere": "No target here",
+      "readyAfter": "Ready after this move",
+      "markedTile": "{tap} a marked tile",
+      "tapOrConfirm": "Tap again or Confirm",
+      "clickCast": "Click to cast",
+      "tapCast": "Tap again to cast",
+      "acted": "{who} has acted this turn",
+      "frozen": "{who} is frozen this turn",
+      "aria": {
+        "aiming": "aiming.",
+        "noTarget": "no target from here. {need}.",
+        "afterMove": "Use it after a move.",
+        "noFoe": "no Drowned in reach.",
+        "noFoeMove": "no Drowned in reach, move or use it here."
+      },
+      "cancel": "Cancel",
+      "confirm": "Confirm",
+      "move": "Move"
+    },
+    "firstInLine": {
+      "gust": "Hurls the first unit until it slams",
+      "rime": "Freezes the first unit in line",
+      "draft": "Pulls the first unit 2 tiles"
+    },
+    "why": {
+      "empty": "Nothing in line — use it after a move",
+      "noFoeMove": "No Drowned in reach — move, or use it here",
+      "noFoe": "No Drowned in reach"
+    },
+    "banner": {
+      "noLimit": ", no turn limit"
+    },
+    "controls": {
+      "undo": "Undo move",
+      "hint": "Hint: show a good next move",
+      "hintWord": "Hint",
+      "lastStep": "Last step",
+      "move": "Move",
+      "restart": "Restart",
+      "restartLong": "turn"
+    },
+    "chip": {
+      "frost": "On ❄︎ tiles",
+      "marks": "{n, plural, one {# mark} other {# marks}}",
+      "hidesNone": "Hides none",
+      "hides": "Hides {n}",
+      "nextWide": "Next is wide",
+      "noTiles": "No tiles",
+      "wide": "Wide band",
+      "on": "On {sign}"
+    },
+    "boss": {
+      "weakConducts": "Weak spot: lightning runs through it in water.",
+      "weakAnchor": "Weak spot: Rime stops its chain for a turn."
+    },
+    "weather": {
+      "label": "Weather",
+      "card": "Weather card",
+      "more": "Tap for more.",
+      "noneYet": "None yet",
+      "startsTurn1": "Starts turn 1",
+      "eachTurn": "New weather comes each turn.",
+      "nextLabel": "Next:",
+      "next": "Next: {name}.",
+      "nextWide": "Next: {name}, twice as wide.",
+      "nextTurn": "Next turn: {name}.",
+      "nextTurnWide": "Next turn: {name}, twice as wide.",
+      "aria": "Weather: {name}, {band}.{next} Tap for more.",
+      "cardWide": "{name} · wide",
+      "noCard": "No card",
+      "tip": "Tip: {tip}"
+    },
+    "mute": {
+      "off": "Sound off. Tap to turn on",
+      "on": "Sound on. Tap to mute"
+    },
+    "pause": {
+      "label": "Pause",
+      "title": "Paused",
+      "sound": "Sound",
+      "on": "On",
+      "off": "Off",
+      "volume": "Volume",
+      "music": "Music",
+      "effects": "Effects",
+      "speed": "Enemy speed",
+      "resume": "Resume",
+      "howTo": "How to play",
+      "settings": "Settings",
+      "saves": "The run saves after every move."
+    },
+    "dock": {
+      "down": "Down",
+      "frozen": "Frozen",
+      "done": "Done",
+      "canAct": "Can act",
+      "ready": "Ready"
+    },
+    "turn": {
+      "word": "Turn",
+      "final": "Final",
+      "noLimit": "No turn limit: take your time, the battle lasts until the boss falls.",
+      "title": "{aim}: hold out until turn {limit} ends. Stars for a win, {goals}.",
+      "and": "and"
+    },
+    "forecast": {
+      "cantAct": "{who} can’t act from there",
+      "cantHit": "{who} can’t hit a Drowned from there"
+    },
+    "undo": {
+      "wait": "Wait for the turn to play out.",
+      "their": "Their",
+      "blocked": "{who}'s old tile is taken. Undo can't put them back.",
+      "move": "Undo takes back a move.",
+      "moveOrRestart": "Undo takes back a move. Restart turn runs the whole turn back.",
+      "noRestart": "Nothing to restart yet this turn."
+    },
+    "idle": {
+      "one": "{who} can still act",
+      "two": "{a}, {b} to act",
+      "all": "All {n} can still act",
+      "shortOne": "{who} can act",
+      "shortMany": "{n} can act"
+    },
+    "end": {
+      "word": "End turn",
+      "skip": "Skip",
+      "enemy": "Enemy turn",
+      "skipEnemy": "Skip the enemy turn",
+      "ask": "End turn?",
+      "tapAgain": "Tap again",
+      "begin": "Begin",
+      "ready": "Ready",
+      "readyAria": "Ready: the Drowned rise"
+    },
+    "insp": {
+      "more": "More",
+      "less": "Less",
+      "heroMeta": "{role} · {hp} / {max} health",
+      "heroFrozen": "Frozen: can’t move or act, can’t be hurt, slides if pushed. {when}",
+      "staysFrozen": "Stays frozen through your next turn.",
+      "thaws": "Thaws when this turn ends.",
+      "acts": "acts {rank}",
+      "boss": "Boss",
+      "drowned": "Drowned",
+      "jammedDig": "Jammed: skips its dig.",
+      "jammed": "Jammed: skips its next attack.",
+      "underWater": "Under water: can’t be hurt. Sink the Drowned it called.",
+      "dive": "At half health: dives and calls {n} Drowned.",
+      "foeFrozen": "Frozen: skips its attack. Any hit, a bump too, shatters it for 2 more.",
+      "beatIt": "Beat it: {note}",
+      "ground": "Ground",
+      "weatherHits": "{name} hits this tile after your move.",
+      "rises": "A {who} rises here. Stand on it to block (you take 1)."
+    }
+  },
+  "battle": {
+    "peek": {
+      "act": "Act",
+      "house": "Move: {tap} a lit tile. {what} here hits a house.",
+      "markedFoe": "a marked Drowned",
+      "markedTile": "a marked tile",
+      "line": "Move: {tap} a lit tile. {what}: {tap} {one}."
+    },
+    "doomHint": "{doom} Tap Hint or Undo.",
+    "nothing": "{name} would do nothing there. Tap a tile it hits.",
+    "pickLit": "Pick a lit tile for {name}, or Cancel.",
+    "cantStart": "{who} can't start there. Tap a lit tile.",
+    "cantWalk": "{who} can't walk there. Tap a lit tile, or Cancel.",
+    "moved": "{who} has moved. Pick an ability, or Cancel.",
+    "cantMove": "{who} can't move from here.",
+    "tryGlowing": "Try a glowing tile.",
+    "tapLit": "Tap a lit tile, or Cancel.",
+    "whose": "{who}'s {name}",
+    "noTargetThere": "{name} has no target from there. {need}.",
+    "noTargetHere": "{name} has no target from here. {need}.",
+    "noTargetMove": "{name} has no target from here. {need}. Move first."
   }
 }

@@ -31,6 +31,7 @@ import type {
   WeatherKind,
   WrightId,
 } from '../rules/types';
+import type { ReachReason } from '../scenes/battle-model';
 
 export const WRIGHT_IDS: readonly WrightId[] = HERO_IDS;
 
@@ -135,34 +136,43 @@ export function coldNote(def: string): string | null {
 }
 
 /**
- * Why an aimed ability can't take a tap, as one line (critic3 #9). `why` is the input model's
- * reason (reachWhy: "not in a line", "out of range (4)", "too close (2 to 3)", "the beetle in the
- * way takes the gust first", "the beetle is first in line", "nothing to freeze there", "nothing to hurl there", "blocked"); `what`
+ * Why an aimed ability can't take a tap, as one line (critic3 #9). `reason` is the input model's
+ * reason (reachReason): a code that picks the sentence, and its words ("the beetle in the way takes
+ * the gust first"), which some sentences quote; `what`
  * names the tapped thing ("the beetle", "the Engine", "Osric"), or null for a bare tile. The rule
  * comes first, in the ability's own words: "Rime only goes straight."
  */
 export function refusalLine(
   ability: string,
   what: string | null,
-  why: string,
+  reason: ReachReason,
   range: { min: number; max: number },
 ): string {
   const reach = range.min === range.max ? `${range.max}` : `${range.min}-${range.max}`;
   const tiles = t('words.refusal.tiles', { max: range.max, reach });
   const there = what ?? t('words.refusal.there');
-  // `why` is the input model's reason code (reachWhy), matched here, not shown as is.
-  if (why === 'not in a line') return t('words.refusal.straight', { ability });
-  // copy-ok: the input model's reason code, not shown
-  if (why.startsWith('out of range')) return t('words.refusal.tooFar', { ability, tiles });
-  if (why.startsWith('too close')) return t('words.refusal.tooClose', { ability, tiles });
-  if (why === 'nothing to freeze there') return t('words.refusal.noFreeze', { ability });
-  if (why === 'nothing to hurl there') return t('words.refusal.noHurl', { ability });
-  if (why === 'blocked') return t('words.refusal.blocked', { ability, what: there });
-  // truth18: Rime reached it and refused it (R-4.4k): it says so, not "can't reach".
-  if (/is already frozen$|is under water$|can't hold a boss$/.test(why)) {
-    return t('words.refusal.refused', { ability, what: what ?? t('words.refusal.that'), why });
+  // copykeys2: the sentence is picked by the reason's code (reachReason), never by its words, so
+  // rewording a `model.why.*` line is safe.
+  const why = reason.text;
+  switch (reason.code) {
+    case 'notInLine':
+      return t('words.refusal.straight', { ability });
+    case 'outOfRange':
+      return t('words.refusal.tooFar', { ability, tiles });
+    case 'tooClose':
+      return t('words.refusal.tooClose', { ability, tiles });
+    case 'nothingToFreeze':
+      return t('words.refusal.noFreeze', { ability });
+    case 'nothingToHurl':
+      return t('words.refusal.noHurl', { ability });
+    case 'blocked':
+      return t('words.refusal.blocked', { ability, what: there });
+    // truth18: Rime reached it and refused it (R-4.4k): it says so, not "can't reach".
+    case 'refused':
+      return t('words.refusal.refused', { ability, what: what ?? t('words.refusal.that'), why });
+    default:
+      return t('words.refusal.cantReach', { ability, what: there, why });
   }
-  return t('words.refusal.cantReach', { ability, what: there, why });
 }
 
 /** Is this unit def a boss (the region bosses, the Maelstrom and the Engine)? */

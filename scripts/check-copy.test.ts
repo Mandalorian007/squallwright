@@ -44,6 +44,6 @@ describe('check-copy', () => {
 
   it('passes on the game today, with a short allowlist', () => {
     expect(scan()).toEqual([]);
-    expect(Object.keys(ALLOW).length).toBeLessThanOrEqual(10);
+    expect(Object.keys(ALLOW).length).toBeLessThanOrEqual(7);
   });
 });
