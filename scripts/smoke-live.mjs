@@ -247,18 +247,22 @@ async function main() {
     await page.getByRole('button', { name: /^(Start|New run)$/ }).click();
     // A first-timer's Start opens the first battle itself; the region map comes once the tutorial
     // has been played. New run over a saved run asks first.
-    await page.waitForSelector(
-      '#app[data-scene="run"], #app[data-scene="battle"], #app[data-scene="story"], [data-testid="new-run-confirm"]',
-      { state: 'attached', timeout: 15_000 },
-    );
+    // difficulty20: the first new run after a played run asks the level once; keep Squall.
+    const next =
+      '#app[data-scene="run"], #app[data-scene="battle"], #app[data-scene="story"], [data-testid="difficulty-picker"]';
+    await page.waitForSelector(`${next}, [data-testid="new-run-confirm"]`, {
+      state: 'attached',
+      timeout: 15_000,
+    });
     if ((await tid(page, 'new-run-confirm').count()) > 0) {
       await tid(page, 'new-run-confirm').click();
+      await page.waitForSelector(next, { state: 'attached', timeout: 15_000 });
+    }
+    if ((await tid(page, 'difficulty-picker').count()) > 0) {
+      await tid(page, 'difficulty-squall').click();
       await page.waitForSelector(
         '#app[data-scene="run"], #app[data-scene="battle"], #app[data-scene="story"]',
-        {
-          state: 'attached',
-          timeout: 15_000,
-        },
+        { state: 'attached', timeout: 15_000 },
       );
     }
     // story13: a fresh save's first battle opens with the prologue (once per save): skip it.
