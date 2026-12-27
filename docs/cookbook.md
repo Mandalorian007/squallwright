@@ -149,8 +149,10 @@ exceptions listed under step 1. Game code reads it by key: `t('settings.reset')`
    - balanced holes;
    - rule numbers that exist.
 
-   Tests that pin the old English fail by name. Find them with `grep -rn "old words" src tests`,
-   then update them, or make them read `t('key')`. ⟳ testkeys (tests will assert keys, not words).
+   No other test should care: specs and unit tests read words through the copy table
+   (`copy('key')` / `t('key')`) or a `data-testid` (testkeys). If one fails on your new words, it
+   pins English: make it read the key. `node scripts/scramble-copy.mjs` rewrites every line at
+   once to prove it (see docs/testing.md, "Copy and taps in specs").
 
 **A new line of text** (a new label or message):
 1. Add a key to that screen's section in text.json, or add a new section. Any top-level key is

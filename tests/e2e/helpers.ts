@@ -139,7 +139,8 @@ export async function shot(page: Page, name: string): Promise<string> {
   await frames(page);
   if (!SHOTS) return path;
   mkdirSync(dirname(path), { recursive: true });
-  await page.waitForTimeout(350);
+  await animationsDone(page);
+  await frames(page);
   await page.screenshot({ path });
   return path;
 }
