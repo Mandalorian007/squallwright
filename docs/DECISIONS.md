@@ -643,3 +643,28 @@ The rollout has three gates:
 - **Rule:** Calm / Squall / Tempest in one table in `src/rules/difficulty.ts`. Calm = Easy waves; Tempest = +1 mark per wave turn. Daily and tutorial always play Squall. Stars at Calm are not marked separately.
 - **Asking:** the level is asked once, at the first new run after a played run, and is changeable in Settings; a change applies from the next battle.
 - **Bots:** Calm casual wins 97% of runs; Tempest strong 3★ 26%.
+
+## D-074 · HUD and battle copy in text.json (2026-12-26; copykeys2)
+- **Rule:** HUD copy lives in text.json `hud.*` (by HUD part) and battle-scene copy in `battle.*`. `refusalLine` picks its sentence by `reachReason().code`, never by the wording.
+- **Check:** the check-copy allowlist is 7 paths (dev screens, dev probes, the controller, hub-fixed names), capped at 7.
+
+## D-075 · The fx layer in parts (2026-12-26; fxsplit)
+- **Rule:** `createFxLayer` is a composer over `src/fx/play/*`, one effect family per file, sharing one `FxCore`. New effects go in their family's file (cookbook "Where effects live").
+
+## D-076 · Lost beats, arrivals and the next storm (2026-12-26; story21)
+- **Rule:** every story region has a `lost:<region>` beat (the validator requires it), shown once on the first run lost there. `arrive:<region>` beats are for the full party before a region's first battle.
+- **Pacing:** one scene plays per break, except chains in `STORY_FOLLOWS` (ending → next-storm). The closing beat plays after The End.
+- **Next storm:** a won standard run saves its difficulty. While no run is saved the title tagline becomes "Same time next storm?", pointing at Tempest until it has been won.
+
+## D-077 · The battle scene in parts (2026-12-26; battlesplit)
+- **Rule:** `src/scenes/battle.ts` is a composer over `src/scenes/battle/*` parts sharing one `BattleCore` (`scene.<name>`). Parts mount once in a fixed order and call each other only from events, frames or `enter()` (cookbook "Where battle-scene things live").
+
+## D-078 · Harpooner and Raker (2026-12-26; enemies21)
+- **Rule:** two new Drowned. Harpooner (line 3, drag 1, the chain as a hook, hardy on the cliffs) on sea-wall and the-light. Raker (new `sweep` intent: the facing tile plus both beside it, size 1 only, hardy in the fens, move 3) on ice-road and black-ice.
+- **Data:** intro cards and the e2e intro list read from data. Balance is within noise of D-055/D-073.
+- **Sign-off:** the PM signs off the `types.ts` contract additions and the R-11 rules entries.
+
+## D-079 · Star unlocks (2026-12-26; unlocks21)
+- **Rule:** star unlocks live in `content/data/unlocks.json`: thresholds 6/15/24/33/45 on `starSum` earn three extra upgrades (Hoarfrost, Gale, Insulated) and two hero tint schemes (Dusk, Gilded). No difficulty is gated.
+- **Runs:** a standard run copies unlocked extras into `RunState.extras` at start; the daily never gets them.
+- **Save:** slot `unlocks` v1 holds only the chosen scheme and the revealed set (in `PROGRESS_SLOTS`). One reveal toast at a time (a summary when several).
