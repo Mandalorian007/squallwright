@@ -218,3 +218,15 @@ export async function pastCalm(page: Page): Promise<void> {
   });
   await frames(page);
 }
+
+/**
+ * difficulty20: a new run asks how hard first. Tap a level (Squall, the default, unless named)
+ * and wait for the picker to go.
+ */
+export async function pickDifficulty(
+  page: Page,
+  level: 'calm' | 'squall' | 'tempest' = 'squall',
+): Promise<void> {
+  await page.getByTestId(`difficulty-${level}`).click();
+  await expect(page.getByTestId('difficulty-picker')).toHaveCount(0);
+}

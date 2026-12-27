@@ -28,7 +28,12 @@ afterEach(() => {
 describe('settings persistence (settings20)', () => {
   it('starts at the defaults: motion follows the OS, normal text, haptics on', () => {
     const store = openSettings(new MemoryStorage());
-    expect(readSettings(store)).toEqual({ motion: 'auto', text: 'normal', haptics: true });
+    expect(readSettings(store)).toEqual({
+      motion: 'auto',
+      text: 'normal',
+      haptics: true,
+      difficulty: 'squall',
+    });
     expect(DEFAULT_SETTINGS.motion).toBe('auto');
   });
 
@@ -44,7 +49,28 @@ describe('settings persistence (settings20)', () => {
       motion: 'reduce',
       text: 'large',
       haptics: false,
+      difficulty: 'squall',
     });
+  });
+
+  it('difficulty20: keeps the level; a slot from before it reads Squall and keeps its choices', () => {
+    const storage = new MemoryStorage();
+    updateSettings({ difficulty: 'calm' }, openSettings(storage), document);
+    expect(readSettings(openSettings(storage)).difficulty).toBe('calm');
+    const old = new MemoryStorage();
+    old.setItem(
+      KEY,
+      JSON.stringify({ v: 1, t: 1, d: { motion: 'reduce', text: 'large', haptics: false } }),
+    );
+    expect(readSettings(openSettings(old))).toEqual({
+      motion: 'reduce',
+      text: 'large',
+      haptics: false,
+      difficulty: 'squall',
+    });
+    expect(isSettings({ motion: 'auto', text: 'normal', haptics: true, difficulty: 'hard' })).toBe(
+      false,
+    );
   });
 
   it('drops a stored value of the wrong shape and falls back to the defaults', () => {
@@ -59,14 +85,20 @@ describe('settings persistence (settings20)', () => {
 
 describe('applying settings', () => {
   it('sets the motion choice for code and CSS, and the text scale on the root', () => {
-    applySettings({ motion: 'reduce', text: 'large', haptics: true }, document);
+    applySettings(
+      { motion: 'reduce', text: 'large', haptics: true, difficulty: 'squall' },
+      document,
+    );
     expect(motionChoice()).toBe('reduce');
     expect(prefersReducedMotion()).toBe(true);
     const root = document.documentElement;
     expect(root.dataset.swMotion).toBe('reduce');
     expect(root.style.getPropertyValue('--tc-text-scale')).toBe('1.2');
     expect(root.dataset.swText).toBe('120');
-    applySettings({ motion: 'full', text: 'normal', haptics: true }, document);
+    applySettings(
+      { motion: 'full', text: 'normal', haptics: true, difficulty: 'squall' },
+      document,
+    );
     expect(prefersReducedMotion()).toBe(false);
     expect(root.style.getPropertyValue('--tc-text-scale')).toBe('1');
     expect(root.dataset.swText).toBeUndefined();

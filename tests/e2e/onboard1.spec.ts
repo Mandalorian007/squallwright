@@ -10,7 +10,7 @@
  * The hub is the dev server's local fake (`?sw=fake`), behind the fixture's stub of the real one.
  */
 import { expect, type Page, test } from './fixtures';
-import { boot, DEV_URL, shot } from './helpers';
+import { boot, DEV_URL, pickDifficulty, shot } from './helpers';
 
 type SwEvent = { type: string; payload: Record<string, unknown> };
 type Probe = {
@@ -81,6 +81,7 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
 
   // The tutorial's battle, on Millrace, lost.
   await page.getByTestId('start').click();
+  await pickDifficulty(page);
   await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
   await page.waitForFunction(() => !!(window as unknown as Win).__sw.battle);
   expect(
@@ -143,6 +144,7 @@ test('a lost battle offers Try again: always, and only Give up the run ends a ru
   await expect(page.getByTestId('replay-tutorial')).toBeVisible();
   await page.getByTestId('start').click();
   await page.getByTestId('new-run-confirm').click();
+  await pickDifficulty(page);
   await page.getByTestId('run-region-reedwater').click();
   await page.getByTestId('run-set-out').click();
   await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();

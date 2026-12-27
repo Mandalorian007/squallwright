@@ -322,5 +322,26 @@
       "act": "Tap a hero to move or act. Tap End turn when done.",
       "end": "Everyone's done. Tap End turn!"
     }
+  },
+  "difficulty": {
+    "title": "How stormy?",
+    "note": "You can change this any time in Settings.",
+    "label": "Difficulty",
+    "change": "Changes apply from the next battle.",
+    "back": "Back",
+    "levels": {
+      "calm": {
+        "name": "Calm",
+        "line": "Smaller waves. Relax and enjoy the story."
+      },
+      "squall": {
+        "name": "Squall",
+        "line": "The storm as it was made. Start here."
+      },
+      "tempest": {
+        "name": "Tempest",
+        "line": "Bigger waves. For players who know the storm."
+      }
+    }
   }
 }

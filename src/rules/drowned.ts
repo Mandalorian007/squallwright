@@ -2,6 +2,7 @@
 
 import { anchorChain, chainValue, frostSong, frostValue, lineIntent, singsFrost } from './bosses';
 import { damage, houseHit } from './damage';
+import { battleDifficulty } from './difficulty';
 import { riseCheck } from './dive';
 import { eat } from './force';
 import { chebyshev, DIRS, DX, DY, manhattan, opposite } from './geom';
@@ -535,7 +536,9 @@ export function freshId(ctx: Ctx): string {
 export function drownedHp(ctx: Ctx, def: UnitDef): number {
   const s = ctx.s;
   if (def.boss || s.kind !== 'battle') return def.hp;
-  return ctx.c.regions[s.regionId]?.hardy?.includes(def.id) ? def.hp + 1 : def.hp;
+  // difficulty20 (R-14.7): Tempest's extra HP stacks with the region's hardy +1.
+  const hardy = ctx.c.regions[s.regionId]?.hardy?.includes(def.id) ? 1 : 0;
+  return def.hp + hardy + battleDifficulty(s).drownedHp;
 }
 
 /** Make a fresh Drowned unit from its def. */

@@ -8,7 +8,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, frames, pastCalm, screen, shot } from './helpers';
+import { boot, DEV_URL, frames, pastCalm, pickDifficulty, screen, shot } from './helpers';
 
 interface Win {
   __sw: {
@@ -145,6 +145,7 @@ test.describe('a real run (844×390)', () => {
 async function stageReward(page: Page): Promise<GameState> {
   // A first-timer's Start opens the first battle itself (clarity, critic C4).
   await page.getByRole('button', { name: 'Start' }).click();
+  await pickDifficulty(page);
   await expect(screen(page, 'battle')).toBeAttached();
   await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
   const s = structuredClone((await battleState(page))!);
@@ -250,6 +251,7 @@ for (const vp of VIEWPORTS) {
 async function stageLastStand(page: Page): Promise<GameState> {
   // A first-timer's Start opens the first battle itself (clarity, critic C4).
   await page.getByRole('button', { name: 'Start' }).click();
+  await pickDifficulty(page);
   await expect(screen(page, 'battle')).toBeAttached();
   await page.waitForFunction(() => (window as unknown as Win).__sw.battle != null);
   // D-032: a battle starts deployed; an older deploy phase would still be set out here.

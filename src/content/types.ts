@@ -7,6 +7,7 @@ import type {
   AbilityId,
   BattleResult,
   Content,
+  DifficultyId,
   MapDef,
   MapId,
   RegionId,
@@ -153,6 +154,25 @@ export interface UiText {
   idle?: { act: string; end: string };
 }
 
+/**
+ * difficulty20: the level picker at a new run and the Settings row. The numbers behind each
+ * level are in src/rules/difficulty.ts; these words stay qualitative so they never go stale.
+ */
+export interface DifficultyText {
+  /** The picker's heading ("How stormy?"). */
+  title: string;
+  /** The picker's line under the heading. */
+  note: string;
+  /** The Settings row's label. */
+  label: string;
+  /** The Settings row's note: when a change takes effect. */
+  change: string;
+  /** The picker's way back to the title. */
+  back: string;
+  /** Each level's name (a label) and one line (copy, one phone line or two). */
+  levels: Record<DifficultyId, { name: string; line: string }>;
+}
+
 export interface DailyText {
   /** "Daily Squall". */
   title: string;
@@ -219,6 +239,7 @@ export interface ContentText {
   /** "How to play": one screen of about six rows, each a heading and one or two sentences. */
   howto: HowToText;
   daily: DailyText;
+  difficulty: DifficultyText;
   /** HUD words (hud4): the boss tag chips and End turn's spoken names. */
   ui?: UiText;
 }
@@ -241,6 +262,7 @@ export interface RawContent {
   maps: { path: string; data: unknown }[];
 }
 
+export const DIFFICULTY_LEVELS: readonly DifficultyId[] = ['calm', 'squall', 'tempest'];
 export const ABILITY_IDS: readonly AbilityId[] = ['bolt', 'gust', 'draft', 'rime'];
 export const UPGRADE_IDS: readonly UpgradeId[] = [
   'arc',

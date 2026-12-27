@@ -44,6 +44,7 @@ export type {
   DailyLabelId,
   DailyText,
   DeckEntry,
+  DifficultyText,
   LostReason,
   MapEntry,
   PoolEntry,

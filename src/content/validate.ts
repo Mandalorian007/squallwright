@@ -7,6 +7,7 @@ import {
   ABILITY_IDS,
   type ContentPack,
   DAILY_LABEL_IDS,
+  DIFFICULTY_LEVELS,
   type RawContent,
   STORY_REGION_IDS,
   TUTORIAL_IDS,
@@ -414,9 +415,11 @@ export function validateContent(raw: RawContent): ContentPack {
         'tutorial',
         'howto',
         'daily',
+        'difficulty',
       ],
       ['ui'],
     );
+    checkDifficultyText(c, text.difficulty);
     if ('ui' in text) checkUiText(c, text.ui);
     const ut = c.obj(text.units, 'text.units') ?? {};
     for (const id of Object.keys(units)) if (!(id in ut)) c.fail(`text.units.${id}`, 'is missing');
@@ -954,6 +957,25 @@ function checkMap(c: Check, p: string, m: Obj, units: Obj): void {
 }
 
 /** `text.ui` (hud4): End turn's spoken names, and the inspect panel's tag chips. */
+function checkDifficultyText(c: Check, v: unknown): void {
+  const p = 'text.difficulty';
+  const d = c.exact(v, p, ['title', 'note', 'label', 'change', 'back', 'levels']);
+  if (!d) return;
+  for (const k of ['title', 'label', 'back'] as const) c.label(d[k], `${p}.${k}`);
+  c.copy(d.note, `${p}.note`, 75);
+  c.copy(d.change, `${p}.change`, 75);
+  const levels = c.exact(d.levels, `${p}.levels`, DIFFICULTY_LEVELS);
+  if (!levels) return;
+  for (const id of DIFFICULTY_LEVELS) {
+    const l = c.exact(levels[id], `${p}.levels.${id}`, ['name', 'line']);
+    if (!l) continue;
+    c.label(l.name, `${p}.levels.${id}.name`);
+    if (typeof l.name === 'string' && l.name.length > 10)
+      c.fail(`${p}.levels.${id}.name`, 'is a button: 10 characters at most');
+    c.copy(l.line, `${p}.levels.${id}.line`, 60);
+  }
+}
+
 function checkUiText(c: Check, v: unknown): void {
   const ui = c.obj(v, 'text.ui');
   if (!ui) return;

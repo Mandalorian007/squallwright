@@ -6,7 +6,18 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/foundation/.
  */
 import { expect, test } from './fixtures';
-import { boot, button, DEV_URL, frames, PREVIEW_URL, pixel, screen, shot, sw } from './helpers';
+import {
+  boot,
+  button,
+  DEV_URL,
+  frames,
+  PREVIEW_URL,
+  pickDifficulty,
+  pixel,
+  screen,
+  shot,
+  sw,
+} from './helpers';
 
 test.describe('production build', () => {
   test('boots to the title, and Start opens the battle', async ({ page }) => {
@@ -25,12 +36,16 @@ test.describe('production build', () => {
     // A first-timer's Start begins a new run in its first battle (clarity, critic C4); the region
     // map comes once the tutorial has been played.
     await button(page, 'Start').click();
+    await pickDifficulty(page);
     await expect(screen(page, 'battle')).toBeAttached();
     await expect(page.getByTestId('title')).toHaveCount(0);
   });
 
   test('Enter starts too, once', async ({ page }) => {
     await boot(page);
+    await page.keyboard.press('Enter');
+    // difficulty20: the level picker comes up with the saved level (Squall) focused; Enter takes it.
+    await expect(page.getByTestId('difficulty-squall')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(screen(page, 'battle')).toBeAttached();
     await frames(page);
@@ -90,6 +105,7 @@ test.describe('dev server', () => {
     await boot(page, DEV_URL);
     expect(await sw(page)).toMatchObject({ scene: 'title', ready: true });
     await button(page, 'Start').click();
+    await pickDifficulty(page);
     await expect(screen(page, 'battle')).toBeAttached();
     expect((await sw(page)).scene).toBe('battle');
     await page.evaluate(() =>

@@ -255,6 +255,11 @@ export interface BattleState {
    */
   easy?: boolean;
   /**
+   * difficulty20 (R-14.7): the level this battle started at (`DIFFICULTY` row). Absent: Squall.
+   * Calm also sets `easy`; Tempest adds Drowned HP and wave marks.
+   */
+  difficulty?: DifficultyId;
+  /**
    * calm16 (R-10.1b): the battle's calm opening turn (turn 1 after deploy). No Drowned telegraph
    * or attack; the opening marks rise when it ends. Cleared by `endTurn`. Absent = false.
    */
@@ -323,6 +328,9 @@ export type RunStage =
   | 'won'
   | 'lost';
 
+/** difficulty20 (R-14.7): the level a run plays at. The numbers are in src/rules/difficulty.ts. */
+export type DifficultyId = 'calm' | 'squall' | 'tempest';
+
 export interface RunState {
   /** The run seed string. Daily: dailySeed(date). Standard: chosen by the controller. */
   seed: string;
@@ -352,6 +360,11 @@ export interface RunState {
    * any save from before roster16).
    */
   party?: WrightId[];
+  /**
+   * difficulty20 (R-14.7): the level the run's next battle starts at. Absent: Squall (and every
+   * save from before difficulty20). Settings may change it between battles.
+   */
+  difficulty?: DifficultyId;
 }
 
 export interface GameState {
@@ -712,6 +725,8 @@ export interface BattleSetup {
    * tutorial run starts with Wren alone and adds a hero each battle (`RunState.party`).
    */
   roster?: readonly WrightId[];
+  /** difficulty20 (R-14.7): the level to start at. Absent: Squall. */
+  difficulty?: DifficultyId;
   /**
    * Optional mid-battle start (situations): skips deploy and the first telegraph and starts in
    * the player phase of `turn` with exactly these units, intents, spawns and card.
@@ -743,6 +758,8 @@ export type NewRun = (opts: {
   seed: string;
   mode: 'standard' | 'daily';
   date: string | null;
+  /** difficulty20: the run's level (standard runs only). Absent: Squall. */
+  difficulty?: DifficultyId;
 }) => GameState;
 export type NewBattle = (setup: BattleSetup) => BattleState;
 export type ApplyAction = (state: GameState, action: Action) => ApplyResult;

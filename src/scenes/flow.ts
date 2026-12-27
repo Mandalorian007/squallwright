@@ -7,15 +7,32 @@
  */
 
 import type { ContentPack } from '../content';
-import type { Action, GameState, MapId, RegionId, RulesApi, WrightId } from '../rules/types';
+import type {
+  Action,
+  DifficultyId,
+  GameState,
+  MapId,
+  RegionId,
+  RulesApi,
+  WrightId,
+} from '../rules/types';
 import { progressOf } from './run/view';
 
 /** The region a dev battle (`?scene=battle`) opens in: the gentlest, where Millrace lives. */
 export const FIRST_REGION: RegionId = 'reedwater';
 
-/** A new standard run at its region map (stage `chooseRegion`). */
-export function newRunState(rules: Pick<RulesApi, 'newRun'>, seed: string): GameState {
-  return rules.newRun({ seed, mode: 'standard', date: null });
+/** A new standard run at its region map (stage `chooseRegion`), at `difficulty` (difficulty20). */
+export function newRunState(
+  rules: Pick<RulesApi, 'newRun'>,
+  seed: string,
+  difficulty?: DifficultyId,
+): GameState {
+  return rules.newRun({
+    seed,
+    mode: 'standard',
+    date: null,
+    ...(difficulty ? { difficulty } : {}),
+  });
 }
 
 /**
@@ -101,8 +118,9 @@ export const TUTORIAL_PARTY: readonly WrightId[] = ['wren'];
 export function tutorialRunBattle(
   rules: Pick<RulesApi, 'newRun' | 'applyAction'>,
   seed: string,
+  difficulty?: DifficultyId,
 ): GameState {
-  const run = newRunState(rules, seed);
+  const run = newRunState(rules, seed, difficulty);
   const r = run.run!;
   const maps = r.regionMaps[FIRST_REGION];
   if (maps && maps.length > 0) {
@@ -151,6 +169,8 @@ export function battleOneStart(
       regionMaps: structuredClone(run.regionMaps),
       // roster16: a retry keeps the party the battle began with (Wren alone in the tutorial).
       ...(run.party ? { party: run.party.slice() } : {}),
+      // difficulty20: and the level the run plays at.
+      ...(run.difficulty ? { difficulty: run.difficulty } : {}),
     },
   };
   return rules.applyAction(start, { type: 'chooseRegion', region: run.region! }).state;

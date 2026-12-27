@@ -8,7 +8,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, button, DEV_URL, frames, screen } from './helpers';
+import { boot, button, DEV_URL, frames, pickDifficulty, screen } from './helpers';
 
 /** Wait until this page's worker is installed and activated. */
 async function workerActive(page: Page): Promise<string> {
@@ -51,6 +51,7 @@ test.describe('offline (production build)', () => {
 
       // A first-timer's Start opens the first battle itself (clarity, critic C4).
       await button(page, 'Start').click();
+      await pickDifficulty(page);
       await expect(screen(page, 'battle')).toBeAttached();
       await frames(page);
     } finally {

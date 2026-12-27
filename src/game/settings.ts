@@ -14,6 +14,7 @@ import {
   type SettingsStore,
   type StorageLike,
 } from '@thunderclap-engine/engine/save';
+import { DEFAULT_DIFFICULTY, type DifficultyId, isDifficulty } from '../rules/difficulty';
 import { installCssPrefs, setCssMotion, setTextScale } from './a11y/css-prefs';
 import { type MotionChoice, setMotionChoice } from './a11y/motion';
 import { SAVE_GAME } from './save-migration';
@@ -27,6 +28,11 @@ export interface Settings {
   text: TextSize;
   /** A short buzz on a refused tap, where the phone has one. */
   haptics: boolean;
+  /**
+   * difficulty20: the level new runs start at, and the run under way plays from its next battle
+   * (main.ts stamps it on the run). A slot from before difficulty20 has none: Squall.
+   */
+  difficulty: DifficultyId;
 }
 
 /** The slot: `thunderclap:squallwright:settings`. */
@@ -39,6 +45,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   motion: 'auto',
   text: 'normal',
   haptics: true,
+  difficulty: DEFAULT_DIFFICULTY,
 });
 
 const MOTIONS: readonly MotionChoice[] = ['auto', 'reduce', 'full'];
@@ -50,7 +57,9 @@ export function isSettings(v: unknown): v is Settings {
   return (
     MOTIONS.includes(s.motion as MotionChoice) &&
     SIZES.includes(s.text as TextSize) &&
-    typeof s.haptics === 'boolean'
+    typeof s.haptics === 'boolean' &&
+    // difficulty20 added this field without a version bump: absent is fine (readSettings fills it).
+    (s.difficulty === undefined || isDifficulty(s.difficulty))
   );
 }
 
@@ -84,7 +93,7 @@ export function useSettingsStore(store: SettingsSave | null): void {
 /** The current settings; the defaults if the store can't be read. */
 export function readSettings(store: SettingsSave = settingsStore()): Settings {
   try {
-    return { ...store.get() };
+    return { ...DEFAULT_SETTINGS, ...store.get() };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

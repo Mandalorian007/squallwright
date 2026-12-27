@@ -122,6 +122,18 @@ export const createRules: CreateRules = (content: Content): CasualRulesApi => ({
 });
 
 export {
+  battleDifficulty,
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY,
+  DIFFICULTY_IDS,
+  type DifficultyDef,
+  type DifficultyId,
+  difficultyApplies,
+  isDifficulty,
+  runDifficulty,
+  withDifficulty,
+} from './difficulty';
+export {
   type BattleGoal,
   battleAim,
   battleGoals,

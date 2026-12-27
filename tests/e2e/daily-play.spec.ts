@@ -9,7 +9,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, DEV_URL, pastCalm, shot, skipPlaybackUntil } from './helpers';
+import { boot, DEV_URL, pastCalm, pickDifficulty, shot, skipPlaybackUntil } from './helpers';
 
 type Win = { __sw: { battle: { state(): { battle: { phase: string } | null } } | null } };
 
@@ -119,6 +119,7 @@ test.describe('the title (844×390)', () => {
     // A first-timer's Start opens the first battle itself (the region map comes after the
     // tutorial has been played once), and the run is saved.
     await page.getByTestId('start').tap();
+    await pickDifficulty(page);
     await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
     // calm16 (R-10.1b): the tutorial's first cue (the Drowned's intents) waits for turn 2, so
     // end the calm turn and let it show before leaving.
@@ -173,6 +174,7 @@ test('the title at 1280x720: the ways in are opaque and one line each (launch1)'
   await boot(page, DEV_URL);
   // A saved run, so New run and the Daily Squall share a row.
   await page.getByTestId('start').click();
+  await pickDifficulty(page);
   await expect(page.locator('#app[data-scene="battle"]')).toBeAttached();
   await page.evaluate(() =>
     (window as unknown as { __sw: { toTitle(): Promise<void> } }).__sw.toTitle(),

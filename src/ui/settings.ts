@@ -8,10 +8,14 @@
  * vibrate), About, and Reset progress (title only: a battle's open stores would write their
  * data back). Every change is saved at once and applied live (game/settings.ts).
  *
+ * Difficulty (difficulty20): a row here (Calm / Squall / Tempest, applies from the next battle)
+ * and the picker a new run opens with (`openDifficultyPicker`). Words: text.json `difficulty`.
+ *
  * About: the build, credits, a privacy placeholder (the policy text is the owner's: see
  * docs/privacy-draft.md) and the bundled packages' licences (src/content/licences.json, made by
  * scripts/licences.mjs).
  */
+import { type DifficultyText, loadContent } from '../content';
 import licences from '../content/licences.json';
 import {
   readSettings,
@@ -21,6 +25,7 @@ import {
   settingsStore,
   updateSettings,
 } from '../game/settings';
+import { DIFFICULTY_IDS, type DifficultyId } from '../rules/difficulty';
 import { TOKENS } from './carnival';
 
 export type SettingsBus = 'music' | 'sfx';
@@ -104,6 +109,8 @@ const CSS = `
   text-shadow: 0 3px 0 var(--sc-line); }
 .sw-set__list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overflow-x: hidden;
   min-height: 0; padding: 2px; }
+/* difficulty20: when the list scrolls (large text, short phone), rows keep their height. */
+.sw-set__list > * { flex-shrink: 0; }
 .sw-set__row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-height: 44px; }
 .sw-set__label { flex: 1 1 auto; min-width: 0; font-family: var(--sc-font); font-weight: 800; font-size: 18px;
   letter-spacing: 0.02em; color: var(--sc-text); }
@@ -121,6 +128,12 @@ const CSS = `
 .sw-set__rule { height: 2px; background: var(--sc-rim); border: 0; margin: 2px 0; flex: none; }
 .sw-set__btn--wide { width: 100%; text-align: left; }
 .sw-set__btn--danger { color: var(--sc-text); border-color: var(--sc-threat-lo); }
+.sw-set__level { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px;
+  padding: 8px 14px; }
+.sw-set__level > b { font-size: 22px; line-height: 1.1; }
+.sw-set__level > span { font-family: var(--sw-font-body); font-weight: 600; font-size: 15px; line-height: 1.25;
+  color: inherit; opacity: 0.85; letter-spacing: 0; }
+.sw-set__level.sw-set__main { color: var(--sc-ink); }
 .sw-set__foot { display: flex; gap: 8px; padding-bottom: 4px; flex: none; }
 .sw-set__main { flex: 1 1 0; min-height: 56px; font-size: 24px; color: var(--sc-ink); background: var(--sc-gold-bg);
   box-shadow: var(--sc-gold-shadow); }
@@ -338,6 +351,27 @@ export function openSettings(opts: SettingsOptions): () => void {
       (text) => set({ text }),
     ),
   );
+  // difficulty20: the level, with its one line and when a change takes effect.
+  const D = difficultyWords();
+  const levelNote = el(doc, 'p', { class: 'sw-set__note', 'data-testid': 'set-difficulty-note' });
+  const showLevel = (d: DifficultyId) => {
+    levelNote.textContent = `${D.levels[d].line} ${D.change}`;
+  };
+  showLevel(s.difficulty);
+  list.append(
+    segmented(
+      doc,
+      D.label,
+      'set-difficulty',
+      DIFFICULTY_IDS.map((id) => [id, D.levels[id].name] as const),
+      s.difficulty,
+      (difficulty) => {
+        set({ difficulty });
+        showLevel(difficulty);
+      },
+    ),
+    levelNote,
+  );
   if (canVibrate()) {
     list.append(
       switchRow(
@@ -389,6 +423,88 @@ export function openSettings(opts: SettingsOptions): () => void {
     onClose: () => opts.onClose?.(),
   });
   return close;
+}
+
+/** The difficulty words (text.json `difficulty`). */
+export const difficultyWords = (): DifficultyText => loadContent().text.difficulty;
+
+export interface DifficultyPickerOptions {
+  stack: StackLike;
+  doc: Document;
+  /** A level was tapped: it is saved as the setting first. */
+  onPick: (level: DifficultyId) => void;
+  /** Back: no run starts. */
+  onBack: () => void;
+  /** Tests pass their own store. */
+  store?: SettingsSave;
+}
+
+/**
+ * The picker a new run opens with (difficulty20): three big buttons, gentlest first, each a name
+ * and one line; the saved level (Squall the first time) is the lit one and has the focus, so
+ * Enter keeps it. One tap saves the level and starts the run. Back returns to where it opened.
+ */
+export function openDifficultyPicker(opts: DifficultyPickerOptions): () => void {
+  const { doc, stack } = opts;
+  ensureStyle(doc);
+  const store = opts.store ?? settingsStore();
+  const D = difficultyWords();
+  const current = readSettings(store).difficulty;
+  let handle: { close(): void } | null = null;
+  let done = false;
+  const finish = (fn: () => void) => {
+    if (done) return;
+    done = true;
+    handle?.close();
+    fn();
+  };
+  const levels = DIFFICULTY_IDS.map((id) => {
+    const lit = id === current;
+    const b = button(
+      doc,
+      '',
+      `sw-set__btn sw-set__btn--wide sw-set__level${lit ? ' sw-set__main' : ''}`,
+      `difficulty-${id}`,
+      () =>
+        finish(() => {
+          updateSettings({ difficulty: id }, store, doc);
+          opts.onPick(id);
+        }),
+      { 'aria-pressed': String(lit), 'aria-label': `${D.levels[id].name}. ${D.levels[id].line}` },
+    );
+    b.append(el(doc, 'b', {}, D.levels[id].name), el(doc, 'span', {}, D.levels[id].line));
+    return b;
+  });
+  const content = el(
+    doc,
+    'div',
+    { class: 'sw-set', 'data-testid': 'difficulty-picker', role: 'dialog', 'aria-label': D.title },
+    el(doc, 'h2', { class: 'sw-set__kicker' }, D.title),
+    el(doc, 'p', { class: 'sw-set__p' }, D.note),
+    el(doc, 'div', { class: 'sw-set__list', role: 'group', 'aria-label': D.label }, ...levels),
+    el(
+      doc,
+      'div',
+      { class: 'sw-set__foot' },
+      button(doc, D.back, 'sw-set__btn', 'difficulty-back', () => finish(opts.onBack)),
+    ),
+  );
+  handle = stack.push({
+    content,
+    label: D.title,
+    modal: true,
+    dismissible: true,
+    closeOnBackdrop: false,
+    className: 'sw-panel-host',
+    // Escape (dismissible) is Back too.
+    onClose: () => {
+      if (done) return;
+      done = true;
+      opts.onBack();
+    },
+  });
+  levels[DIFFICULTY_IDS.indexOf(current)]?.focus();
+  return () => finish(opts.onBack);
 }
 
 /** The in-game "Reset progress?" ask (never `window.confirm`). */

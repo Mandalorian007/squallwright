@@ -1,6 +1,7 @@
 // Battle-state helpers shared by every rules module: the resolution context, cloning, tile and
 // unit lookups, conduction (R-2.2) and the battle's end (R-10.5, R-12).
 
+import { battleDifficulty } from './difficulty';
 import type {
   AbilityId,
   BattleSnapshot,
@@ -78,6 +79,7 @@ function cloneCore(s: BattleSnapshot): BattleSnapshot {
     ...(s.spawnCap !== undefined ? { spawnCap: s.spawnCap } : {}),
     // battles13's Easy and quick-star turn survive every action and snapshot (bosses14 fix).
     ...(s.easy ? { easy: true } : {}),
+    ...(s.difficulty ? { difficulty: s.difficulty } : {}),
     ...(s.starTurn !== undefined ? { starTurn: s.starTurn } : {}),
     ...(s.dive ? { dive: { ...s.dive } } : {}),
     ...(s.roster ? { roster: s.roster.slice() } : {}),
@@ -294,9 +296,11 @@ export function checkWin(ctx: Ctx): boolean {
  */
 export function marksThisTurn(
   s: Pick<BattleState, 'turn' | 'kind' | 'spawnSchedule' | 'spawnCycle'> &
-    Partial<Pick<BattleState, 'easy'>>,
+    Partial<Pick<BattleState, 'easy' | 'difficulty'>>,
 ): number {
-  const k = scheduledMarks(s);
+  let k = scheduledMarks(s);
+  // difficulty20 (R-14.7): Tempest adds marks to every turn that has a wave, before Easy halves.
+  if (k > 0) k += battleDifficulty(s).waveBonus;
   return s.easy ? Math.floor(k / 2) : k;
 }
 
@@ -322,7 +326,7 @@ export function wavesLeft(
     BattleState,
     'turn' | 'kind' | 'spawnSchedule' | 'spawnCycle' | 'turnLimit' | 'spawns' | 'phase'
   > &
-    Partial<Pick<BattleState, 'easy'>>,
+    Partial<Pick<BattleState, 'easy' | 'difficulty'>>,
 ): number {
   if (s.kind !== 'battle' || s.turnLimit <= 0) return 0;
   let n = s.spawns.length > 0 ? 1 : 0;
@@ -345,7 +349,7 @@ export const isCalmTurn = (s: Pick<BattleState, 'phase'> & Partial<Pick<BattleSt
 /** The last turn on which a wave surfaces (0 if none): after it, clearing the shore wins. */
 export function lastWaveTurn(
   s: Pick<BattleState, 'kind' | 'spawnSchedule' | 'spawnCycle' | 'turnLimit'> &
-    Partial<Pick<BattleState, 'easy'>>,
+    Partial<Pick<BattleState, 'easy' | 'difficulty'>>,
 ): number {
   if (s.kind !== 'battle' || s.turnLimit <= 0) return 0;
   let last = 0;
