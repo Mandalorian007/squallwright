@@ -7,6 +7,7 @@ import {
   kickerFor,
   loadStory,
   MAX_BARK_WORDS,
+  playsAfterBattle,
   SCENE_IDS,
   STORY_FOLLOWS,
   sceneAfterBattle,
@@ -218,5 +219,22 @@ describe('story21: loss lines, arrivals and the closing beat', () => {
     for (const [id, sc] of Object.entries(loadStory().scenes))
       if (/^(arrive|lost):|^next-storm$/.test(id))
         expect(sc.lines.length, id).toBeLessThanOrEqual(3);
+  });
+
+  it('polish22: only a scene before a battle leads to play; loss, boss and closing beats do not', () => {
+    for (const id of ['lost:reedwater', 'boss:gale-cliffs', 'ending', STORY_FOLLOWS.ending!])
+      expect(playsAfterBattle(id), id).toBe(true);
+    for (const id of [
+      'prologue',
+      'prologue:wren',
+      'join:osric',
+      'meet:rime-fens',
+      'arrive:gale-cliffs',
+      'eye',
+    ])
+      expect(playsAfterBattle(id), id).toBe(false);
+    // Every scene the game plays after a battle is one of them.
+    const after = scenesAfterBattle(run({ stage: 'won' }, null));
+    for (const id of after) expect(playsAfterBattle(id), id).toBe(true);
   });
 });

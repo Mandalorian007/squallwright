@@ -117,8 +117,13 @@ ${heroCss('.sw-wcard[data-wright="$"]', '--sc-hero: var(--sc-$);')}
 .sw-wcard__role, .sw-wcard__kit { color: var(--sc-soft); }
 .sw-wcard__state { color: var(--sc-soft); font-size: 14px; }
 .sw-wcard__state[data-ready] { color: var(--sc-text); }
-.sw-pip { border: 2px solid var(--sc-line); border-radius: 50%; background: rgba(185, 205, 202, 0.25); }
-.sw-pip[data-on] { background: var(--sc-heal); }
+/* polish22: the card's health is rose hearts, the portrait badge's and hero panel's marker, not
+   green dots (green is the heal colour). A lost heart stays as a faint outline of itself. */
+.tc-overlay .sw-wcard .sw-pip, .tc-overlay .sw-wcard .sw-pip[data-on] { width: auto; height: auto; border: 0;
+  border-radius: 0; background: none; color: var(--sc-heart); font-size: 13px; line-height: 1;
+  text-shadow: 0 1px 0 var(--sc-line); }
+.sw-pip::before { content: '\\2665'; }
+.tc-overlay .sw-wcard .sw-pip:not([data-on]) { opacity: 0.28; }
 /* Picked (hud8, critic8 P1): a bone rim, a lift and a breathing bone glow. Never a hero hue or
    gold: Wren's own colour is gold, so a hero-colour ring made her card read as picked when no
    one was. Bone is the HUD's "this one" (focus, the board's selection ring), hue-free. */

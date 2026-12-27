@@ -21,6 +21,14 @@ type Win = {
   };
 };
 
+/** The computed text colour of the first element matching `sel`. */
+function colour(page: Page, sel: string): Promise<string> {
+  return page
+    .locator(sel)
+    .first()
+    .evaluate((el) => getComputedStyle(el).color);
+}
+
 async function ready(page: Page): Promise<void> {
   await boot(page, `${DEV_URL}?scene=battle&seed=7`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
@@ -86,6 +94,10 @@ for (const [w, h] of [
       await expect(panel).toHaveAttribute('data-mode', 'hero');
       await expect(panel).toHaveAttribute('data-wright', id);
       await expect(page.locator('.sw-hero-panel__hearts > span')).not.toHaveCount(0);
+      // polish22: the panel's hearts are the dock badge's rose heart, never cream.
+      expect(await colour(page, '.sw-hero-panel__hearts')).toBe(
+        await colour(page, '.sw-wcard__heart'),
+      );
       await expect(page.locator('.sw-hero-panel__line')).toHaveText(/\S/);
       // Picked, it still clears the ability card under it.
       const p2 = await box(page, '.sw-hero-panel');
@@ -102,5 +114,13 @@ test.describe('hero panel, phone landscape', () => {
   test('landscape has no hero panel', async ({ page }) => {
     await ready(page);
     await expect(page.locator('.sw-hero-panel')).toBeHidden();
+    // polish22: the cards' health is the portrait badge's rose heart, not green dots.
+    const pip = page.locator('.sw-wcard .sw-pip').first();
+    await expect(pip).toBeVisible();
+    expect(await colour(page, '.sw-wcard .sw-pip')).toBe(await colour(page, '.sw-wcard__heart'));
+    expect(await pip.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+    await shot(page, 'hero-panel-landscape-cards');
   });
 });

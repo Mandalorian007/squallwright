@@ -28,13 +28,13 @@
     "id": "draft",
     "wright": "osric",
     "name": "Draft",
-    "text": "Pulls the first unit {range} tiles away up to 2 tiles toward you. A Drowned takes {damage} first. A hero takes nothing, so you can pull one clear.",
+    "text": "Pulls the first unit {range} tiles away up to {size} tiles toward you. A Drowned takes {damage} first. A hero takes nothing, so you can pull one clear.",
     "minRange": 2,
     "maxRange": 4,
     "damage": 1,
     "size": 2,
-    "action": "Hits {damage}, pulls 2 tiles",
-    "effect": "The first unit {range} tiles away: a Drowned takes {damage}, then it is pulled up to 2 tiles toward Osric."
+    "action": "Hits {damage}, pulls {size} tiles",
+    "effect": "The first unit {range} tiles away: a Drowned takes {damage}, then it is pulled up to {size} tiles toward Osric."
   },
   "rime": {
     "id": "rime",

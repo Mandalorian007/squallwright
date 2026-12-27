@@ -355,7 +355,7 @@ export function mountAbilities(hud: HudCore): void {
       // to tap; once a target waits, who it touches, in the rules' own preview.
       const aiming = canAct && hud.sel.ability === a;
       const after = waiting === 'move' ? (hud.command?.afterMove ?? null) : null;
-      const readyAfter = after !== null && after.includes(a);
+      const readyAfter = after?.includes(a);
       const empty =
         canAct && !aiming && !!hud.command && !(after ?? hud.command.usable).includes(a);
       const pending = aiming && !hud.busy && hud.actionPreview !== null;

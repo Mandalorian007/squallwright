@@ -15,6 +15,7 @@
  * landscape and desktop, and when the phone is too short to give it room.
  */
 import { t } from '../content/copy';
+import { HUD } from '../game/hud-tokens';
 import type { AbilityId, BattleState, GameEvent, Unit, WrightId } from '../rules/types';
 import { wrightFace } from './glyphs';
 import { kitWords } from './kit-card';
@@ -119,7 +120,7 @@ const STYLE = `
 .sw-hero-panel__name { font-family: var(--sw-font-display); font-weight: 900; font-size: 20px;
   line-height: 1; letter-spacing: 0.03em; text-transform: uppercase; color: var(--sw-wright, #f4ead2);
   white-space: nowrap; }
-.sw-hero-panel__hearts { font-size: 15px; line-height: 1; letter-spacing: 1px; color: var(--sw-bone, #f4ead2);
+.sw-hero-panel__hearts { font-size: 15px; line-height: 1; letter-spacing: 1px; color: var(--sc-heart, ${HUD.heart});
   white-space: nowrap; }
 .sw-hero-panel__hearts .sw-hero-panel__lost { opacity: 0.28; }
 .sw-hero-panel__chip { margin-left: auto; flex: none; font: 800 11px/18px var(--sw-font-body);

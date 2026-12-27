@@ -171,4 +171,24 @@ describe('story card', () => {
     expect(backdropFor('meet:rime-fens')).toBe('fens');
     expect(backdropFor('ending')).toBe('dawn');
   });
+
+  it('polish22: the last line says "Tap to play" before a battle, "Tap to continue" after one', () => {
+    const last = (id: string, leadsToPlay?: boolean) => {
+      document.body.replaceChildren();
+      const c = showStoryCard({
+        doc: document,
+        host: document.body,
+        scene: loadStory().scenes[id]!,
+        kicker: 'K',
+        ...(leadsToPlay === undefined ? {} : { leadsToPlay }),
+        onDone: () => {},
+      });
+      const n = loadStory().scenes[id]!.lines.length;
+      for (let i = 1; i < n; i++) c.next();
+      return document.querySelector('.sw-story__tap')?.textContent;
+    };
+    expect(last('prologue')).toBe(t('story.tap.play'));
+    expect(last('lost:reedwater', false)).toBe(t('story.tap.continue'));
+    expect(last('next-storm', false)).toBe(t('story.tap.continue'));
+  });
 });

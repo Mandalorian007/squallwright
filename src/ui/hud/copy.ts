@@ -66,8 +66,12 @@ export function clickWord(lastPointer: string, noMouse: boolean = touchOnly()): 
 /** The loss panel's second offer (battles13): the same battle with fewer Drowned coming. */
 export const EASY_RETRY_WORDS = t('hud.easyRetry');
 
-/** "Turn 3 of 5" → "3 of 5" (refine1: calmer than "3/5"; the word "Turn" sits above it). */
-export const turnNumber = (label: string): string => label.slice(5);
+/**
+ * The turn slot's count: "3 of 5" (refine1: calmer than "3/5"; the word "Turn" sits above it), or
+ * just "3" when the battle has no limit. Built from the numbers, never cut out of a label.
+ */
+export const turnNumber = (turn: number, turnLimit: number): string =>
+  turnLimit > 0 ? t('hud.turn.count', { turn, limit: turnLimit }) : String(turn);
 
 /**
  * Why an ability's button can do nothing useful, in its own short words (rime1), or null.

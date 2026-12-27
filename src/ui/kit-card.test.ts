@@ -25,6 +25,14 @@ describe('kitWords', () => {
     expect(kitWords('rime', live(2, 1, 4), null).line).toBe(
       t('kit.rime.line', { range: '1\u20134', damage: 2 }),
     );
+    // polish22: Draft's pull is its data `size`, never a "2" in the copy.
+    expect(kitWords('draft', live(1, 2, 4), null).line).toBe(
+      t('kit.draft.line', {
+        range: '2\u20134',
+        damage: 1,
+        size: loadContent().abilities.draft.size,
+      }),
+    );
     expect(kitWords('gust', live(3, 1, 3), { upgrades: ['crosswind'] }).line).toContain(
       t('kit.gust.crosswind').trim(),
     );

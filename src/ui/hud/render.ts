@@ -7,6 +7,7 @@ import { t } from '../../content/copy';
 import type { HudPart } from '../../game/view';
 import { battleAim, battleGoals, starsInReach } from '../../rules/goals';
 import { BOSS_TURN_WORDS } from '../words';
+import { turnNumber } from './copy';
 import type { HudCore } from './core';
 import { attr, flag, show, text } from './dom';
 
@@ -19,7 +20,7 @@ export function mountRender(hud: HudCore): void {
     const b = hud.battle();
     if (!b) return;
     // flow15: one format everywhere, "1 of 4" (the banner and log say "Turn 1 of 4").
-    text(hud.turnCount, b.turnLimit > 0 ? `${b.turn} of ${b.turnLimit}` : String(b.turn));
+    text(hud.turnCount, turnNumber(b.turn, b.turnLimit));
     // A boss fight's slot already names the fight ("Turn 3 · Boss"): no aim line under it.
     const boss = b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final');
     const aim = boss ? '' : battleAim(b);

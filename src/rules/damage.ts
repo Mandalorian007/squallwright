@@ -5,6 +5,9 @@ import { DIRS, DX, DY } from './geom';
 import { type Ctx, defOf, footprint, hasUpgrade, inBounds, lose, unitAt } from './state';
 import type { DamageSource, Unit } from './types';
 
+/** A frozen Drowned shatters on any hit (R-5): it takes this much more. */
+export const SHATTER_BONUS = 2;
+
 type Mod = 'frozen' | 'armor' | 'grounded' | 'shatter' | 'submerged';
 
 /**
@@ -54,7 +57,7 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
   const chainIce = def.exploit === 'chainFreeze';
   if (u.frozen && !u.submerged && !chainIce) {
     if (u.side === 'drowned') {
-      amount = base + 2;
+      amount = base + SHATTER_BONUS;
       mods.push('shatter');
       shattered = true;
     } else {

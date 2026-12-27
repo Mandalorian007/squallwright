@@ -7,6 +7,9 @@ import { nextInt, pick, shuffle } from './rng';
 import { type Ctx, canFreeze, defOf, footprint, tileAt, unitAt } from './state';
 import type { AlmanacCard, Coord, Dir, RngState, Unit, WeatherKind } from './types';
 
+/** A Squall card's strike on each marked tile (heroes are grounded, R-7). */
+export const SQUALL_DAMAGE = 2;
+
 /** The deck at battle start: the list expanded in order, shuffled with rng.deck (R-9.5). */
 export function buildDeck(
   list: { kind: WeatherKind; count: number }[],
@@ -211,7 +214,7 @@ export function weatherStep(ctx: Ctx): void {
       break;
     }
     case 'squall':
-      for (const m of card.marks) strike(ctx, m.x, m.y, 2, 'squall', null);
+      for (const m of card.marks) strike(ctx, m.x, m.y, SQUALL_DAMAGE, 'squall', null);
       break;
     case 'fog':
       break;
