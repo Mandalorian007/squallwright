@@ -1010,6 +1010,11 @@ export interface CelebrateOptions {
   /** The most stars (default 3). */
   of?: number;
   doc?: Document;
+  /**
+   * fix26a (panel23d #4): which star (0-based) the bonus goal paid, or null: it rings again,
+   * brighter, as its shimmer starts (the star's own ping, then the combo chime).
+   */
+  bonusAt?: number | null;
 }
 
 /**
@@ -1026,6 +1031,9 @@ export function celebrate(stars: number, opts: CelebrateOptions = {}): void {
   // Each star rings a step higher (D, E, F#).
   for (let i = 0; i < Math.min(stars, of); i++)
     sting('sting.star', 0.45 + i * STAR_STEP, 2 ** ((STAR_STEPS[i] ?? 0) / 12));
+  const bonus = opts.bonusAt;
+  if (bonus != null && bonus < Math.min(stars, of))
+    sting('sting.combo', 0.45 + bonus * STAR_STEP + 0.42, 1.12);
   if (opts.starsEl) stampStars(opts.starsEl, stars, of, reduced);
   if (reduced) return;
   const host = overlay(doc, 3600);

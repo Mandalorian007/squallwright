@@ -112,10 +112,11 @@ export function mountTopBar(hud: HudCore): void {
   );
   hud.turnAim = h('span', { class: 'sw-turn__aim' });
   // depth24: the bonus goal (the third star) as a small chip: ★ its short words, then ✓ or ✕.
-  hud.turnBonus = h('span', {
+  // fix26a (panel23d #3): a button: it opens the bonus card (bonus-card.ts) with the whole goal.
+  hud.turnBonus = h('button', {
     class: 'sw-chip sw-turn__bonus',
+    type: 'button',
     'data-testid': 'bonus-chip',
-    role: 'img',
     hidden: true,
   });
   hud.turnText = h(

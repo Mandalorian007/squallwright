@@ -22,6 +22,7 @@ import type { SwCtx } from '../game/engine';
 import { LOOK } from '../game/look';
 import { onResize, safeInsets } from '../game/mobile';
 import type { BoardCameraControl, Pick, RenderLayer } from '../game/view';
+import { bonusLive } from '../rules/bonus';
 import type { Coord, GameEvent, GameState, Preview, UnitId } from '../rules/types';
 import { boardRoom, HERO_PANEL_ROOM, hudKeepouts } from '../ui/layout';
 import { createAssets } from './assets';
@@ -1113,6 +1114,7 @@ export function createRender(ctx: SwCtx): BoardView {
       if (b) resize(b.width, b.height);
       if (b) newBoard(b);
       model.sync(b);
+      overlays.dropGoal = dropGoalOf(b);
       syncModels(true);
       if (b) playback.synced(b.phase, (b.turnActions?.length ?? 0) === 0);
       // The preview was of the old state.
@@ -1127,6 +1129,7 @@ export function createRender(ctx: SwCtx): BoardView {
 
     play(events: readonly GameEvent[], state: GameState): number {
       const secs = playback.play(events, state);
+      overlays.dropGoal = dropGoalOf(state.battle);
       syncModels(false);
       overlays.diff.setState(state);
       overlays.resetPreview();
@@ -1335,4 +1338,9 @@ export function createRender(ctx: SwCtx): BoardView {
     },
   };
   return layer;
+}
+
+/** fix26a (panel23d bug 2): the edge-drop bonus is still to play for: its chasms are marked. */
+function dropGoalOf(b: GameState['battle']): boolean {
+  return b?.bonus?.kind === 'fallKill' && bonusLive(b);
 }

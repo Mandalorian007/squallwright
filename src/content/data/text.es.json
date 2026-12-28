@@ -1122,6 +1122,10 @@
     "saves": "{n, plural, one {Salva una casa.} other {Salva # casas.}}",
     "kills": "{n, plural, one {Elimina a uno.} other {Elimina a # de ellos.}}",
     "win": "¡Gana la batalla!",
+    "winBonus": "¡Gana con el bonus ★!",
+    "winNoBonus": "Gana, pero sin bonus ★.",
+    "winNoBonusShort": "Gana, sin ★.",
+    "earns": "Consigue ★.",
     "hits": "Golpea por {n}.",
     "shields": "Protege a {who} de {n}.",
     "cost": {
@@ -1223,6 +1227,9 @@
     "bumps": "{who} choca, recibe {n}",
     "bumpsShatters": "{who} choca y se rompe, recibe {n}",
     "atEdge": "{who} está en el borde",
+    "dropsChasm": "tira a {who} al abismo",
+    "rimKills": "estrella a {who} contra el borde y lo elimina",
+    "rimBumps": "{who} choca contra el borde, recibe {n}",
     "nothingMoves": "nada se mueve",
     "iced": "el agua se vuelve hielo",
     "touchesNone": "no toca a nadie",
@@ -1765,7 +1772,7 @@
         "quick": "Gana en {n} turnos",
         "noHurt": "Gana sin que ningún héroe sufra daño",
         "weatherKill": "{n, plural, one {Deja que el clima remate a un Ahogado} other {Deja que el clima remate a # Ahogados}}",
-        "fallKill": "{n, plural, one {Tira a un Ahogado por el borde} other {Tira a # Ahogados por el borde}}",
+        "fallKill": "{n, plural, one {Empuja a un Ahogado a un abismo} other {Empuja a # Ahogados a un abismo}}",
         "bumpKill": "{n, plural, one {Mata a un Ahogado con un choque} other {Mata a # Ahogados con choques}}",
         "crushKill": "{n, plural, one {Empuja a un Ahogado contra otro para matarlo} other {Mata a # Ahogados empujándolos contra otros}}",
         "shatterKill": "{n, plural, one {Rompe a un Ahogado congelado} other {Rompe a # Ahogados congelados}}",
@@ -1777,7 +1784,7 @@
         "quick": "Gana en T{n}",
         "noHurt": "Sin daño",
         "weatherKill": "Clima mata",
-        "fallKill": "Al vacío",
+        "fallKill": "Al abismo",
         "bumpKill": "Choque",
         "crushKill": "Aplastar",
         "shatterKill": "Romper",
@@ -1786,11 +1793,19 @@
       },
       "count": "{label} {count}/{n}",
       "tag": {
-        "earns": "Gana \u2605",
+        "earns": "Consigue \u2605",
         "plus": "\u2605 +1",
         "loses": "Pierde \u2605"
       },
-      "earned": "Bonus \u2605 ganado"
+      "earned": "Bonus \u2605 ganado",
+      "card": {
+        "title": "Estrella bonus",
+        "progress": "{count} de {n} por ahora",
+        "close": "Cerrar",
+        "where": {
+          "fallKill": "Los abismos son los huecos oscuros del tablero. El borde del tablero frena el empuje: no tira."
+        }
+      }
     }
   },
   "unlocks": {

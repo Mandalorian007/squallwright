@@ -45,7 +45,10 @@ describe('outcomeWords', () => {
           (n, m) => n + (m[1] ? Number(m[1]) : 1),
           0,
         );
-        expect(said).toBe(kills);
+        // fix26a: a chasm drop is told as a drop ("drops the beetle into the chasm").
+        const drop = escapeRe(t('outcome.dropsChasm', { who: '' }).split('  ')[0]!.trim());
+        const drops = [...words.matchAll(new RegExp(drop, 'gi'))].length;
+        expect(said + drops).toBe(kills);
         expect(words.toLowerCase().split(' · ').length).toBe(
           new Set(words.toLowerCase().split(' · ')).size,
         );
@@ -182,6 +185,51 @@ describe('outcomeWords', () => {
     );
     expect(outcomeWords(b, [{ type: 'pushEdge', unit: foe.id, at, dir: 'E' }])).toBe(
       cap(t('outcome.nothingMoves')),
+    );
+  });
+
+  it('fix26a (panel23d bug 2): a chasm drop and a slam into the rim are told apart', () => {
+    const state: GameState = {
+      version: 1,
+      run: null,
+      battle: battleOf(SITUATIONS[0] as (typeof SITUATIONS)[number]),
+    };
+    const b = state.battle;
+    if (!b) throw new Error('no battle');
+    const foe = b.units.find((u) => u.side === 'drowned');
+    if (!foe) throw new Error('fixture');
+    const at = { x: foe.x, y: foe.y };
+    const who = whoOf(foe);
+    const E = dirWord('E');
+    const push: GameEvent = {
+      type: 'push',
+      unit: foe.id,
+      from: at,
+      to: at,
+      dir: 'E',
+      cause: 'gust',
+    };
+    const death: GameEvent = { type: 'death', unit: foe.id, at, side: 'drowned', def: foe.def };
+    const slam = (hpAfter: number): GameEvent => ({
+      type: 'damage',
+      unit: foe.id,
+      at,
+      source: 'bump',
+      base: 3,
+      amount: 3,
+      hpBefore: hpAfter + 3,
+      hpAfter,
+      mods: [],
+    });
+    const edge: GameEvent = { type: 'pushEdge', unit: foe.id, at, dir: 'E' };
+    // Into a chasm: a drop, not a plain kill.
+    expect(outcomeWords(b, [push, { type: 'fall', unit: foe.id, at }, death])).toBe(
+      cap(t('outcome.dropsChasm', { who })),
+    );
+    // Into the board's rim: a slam that kills, or a slam that hurts. Never "drops".
+    expect(outcomeWords(b, [push, edge, slam(0), death])).toBe(cap(t('outcome.rimKills', { who })));
+    expect(outcomeWords(b, [push, edge, slam(1)])).toBe(
+      `Pushes ${who} ${E} · ${t('outcome.rimBumps', { who, n: 3 })}`,
     );
   });
 

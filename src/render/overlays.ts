@@ -173,6 +173,11 @@ const C = {
   armed: matte(HEX.bone, 1, 0.6),
   /** A planned move's path and end: bone (moving shows no charge). */
   path: matte(HEX.bone, 0.85, 0.28),
+  /**
+   * fix26a (panel23d bug 2): while the edge-drop bonus is to play for, the chasms beside the land
+   * wear a still hairline in the bonus pill's star gold: "the drop is here" (the rim never drops).
+   */
+  dropGoal: matte('#f7b538', 0.7, 0.4),
   rime: lin(HEX.rime, 0.9),
   /**
    * preview13: the lance's beads (Hesper to the unit it strikes), matte. marks17b: in Hesper's
@@ -562,6 +567,8 @@ export class Overlays {
   /** Tutorial cue (D-023): tiles and a unit outlined in charge; null when off. */
   cueTiles: readonly Coord[] | null = null;
   cueUnit: string | null = null;
+  /** fix26a: the fallKill bonus is live; the chasm tiles a push can reach are marked. */
+  dropGoal = false;
   /** 0 under reduced motion: marks hold still (spawn chevrons, rain). */
   motion = 1;
   /** Which hits the previewed action averts or adds (C13). Its state is set by the layer. */
@@ -826,6 +833,7 @@ export class Overlays {
       } else this.flat(d, 'thinFrame', h.x, h.y, C.hover, 0, 0.96, 0.004);
     }
     this.flash(d, time);
+    this.drops(d);
     this.cue(d, time);
     d.receiveShadow = true;
   }
@@ -895,6 +903,26 @@ export class Overlays {
 
   // ── Tutorial cue (D-023): charge brackets on the cued tiles, a charge frame round the cued
   //    unit's whole footprint, both pulsing so the eye goes there first.
+  /**
+   * fix26a (panel23d bug 2): the edge-drop bonus's drops. Every chasm tile with standable land
+   * beside it (where a push can come from) gets a still gold hairline, no pulse, so it holds
+   * under reduced motion too and never competes with a threat or the aim.
+   */
+  private drops(d: Drawer): void {
+    if (!this.dropGoal) return;
+    const m = this.model;
+    for (let y = 0; y < m.h; y++)
+      for (let x = 0; x < m.w; x++) {
+        if (m.tile(x, y)?.kind !== 'chasm') continue;
+        let rim = false;
+        for (const k of ['N', 'E', 'S', 'W'] as const) {
+          const n = m.tile(x + DX[k], y + DY[k])?.kind;
+          rim ||= n === 'ground' || n === 'water' || n === 'ice';
+        }
+        if (rim) this.flat(d, 'thinFrame', x, y, C.dropGoal, 0, 0.9, 0.006);
+      }
+  }
+
   private cue(d: Drawer, time: number): void {
     const pulse = 0.5 + 0.5 * Math.sin(time * 5);
     // Charge hue (focus is the player's), matte (glow5): no emissive, so it never blooms, and

@@ -5,6 +5,7 @@
 
 import { h } from '@thunderclap-engine/engine/ui';
 import { t } from '../../content/copy';
+import { bonusStarAt } from '../../rules/goals';
 import type { BattleState, GameState } from '../../rules/types';
 import { iconSvg } from '../glyphs';
 import { resultPanel } from '../words';
@@ -70,6 +71,7 @@ export function mountResult(hud: HudCore): void {
     // D-032: a win shows its stars (1–3: battles13's `battleStars`, the run's own count), a
     // loss a warm "so close" face. Both lead the panel, big, over the words.
     const stars = outcome === 'won' ? starsShown(b) : 0;
+    const bonusAt = outcome === 'won' ? bonusStarAt(b) : null;
     const crest =
       outcome === 'won'
         ? h(
@@ -83,7 +85,12 @@ export function mountResult(hud: HudCore): void {
             ...[0, 1, 2].map((i) =>
               h(
                 'span',
-                { class: 'sw-result__star', ...(i < stars ? { 'data-on': '' } : {}) },
+                {
+                  class: 'sw-result__star',
+                  ...(i < stars ? { 'data-on': '' } : {}),
+                  // fix26a (#4): the bonus goal's star shimmers after its pop (carnival.ts).
+                  ...(i < stars && i === bonusAt ? { 'data-bonus': '' } : {}),
+                },
                 iconSvg('star'),
               ),
             ),

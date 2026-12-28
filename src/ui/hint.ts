@@ -41,6 +41,8 @@ export interface HintPlan {
     shields: readonly { unit: string; damage: number }[];
     rule: 'dredger' | 'choir' | 'maelstrom' | 'anchor' | null;
     ruleCount: number;
+    /** fix26a: the plan's effect on the bonus goal (`bonusShift`, as the preview's tag). */
+    bonus?: 'earns' | 'plus' | 'loses' | null;
   } | null;
   /** refine4 #2: 2 when this step finishes the plan the last hint made. */
   part?: 1 | 2;
@@ -163,13 +165,18 @@ function nearestFoe(state: GameState, x: number, y: number): Unit | undefined {
 }
 
 /** What an ability is aimed at, in a few plain words: "the beetle", "the water by the beetle". */
-function targetWords(state: GameState, a: Extract<Action, { type: 'ability' }>): string {
+function targetWords(
+  state: GameState,
+  a: Extract<Action, { type: 'ability' }>,
+  /** fix26a: just the place ("the lit tile"), so the line has room for its outcome. */
+  bare = false,
+): string {
   const there = unitOn(state, a.x, a.y);
   if (there && there.id !== a.unit) return nameOf(there);
   const b = state.battle;
   const tile = b?.tiles[a.y * (b?.width ?? 0) + a.x];
   const place = tile?.kind === 'water' ? t('hint.to.water') : t('hint.to.litTile');
-  const foe = nearestFoe(state, a.x, a.y);
+  const foe = bare ? undefined : nearestFoe(state, a.x, a.y);
   return foe ? t('hint.by', { place, foe: nameOf(foe) }) : place;
 }
 
@@ -203,7 +210,7 @@ export function ruleWords(rule: NonNullable<HintPlan['gain']>['rule'], count = 1
  * chip), the boss rule it plays, the damage it deals (the sword chip), the hero it shields. Every
  * number is the chips' own: the hint never claims what the board doesn't show.
  */
-export function gains(plan: HintPlan): string {
+export function gains(plan: HintPlan, compact = false): string {
   const g = plan.gain;
   if (!g) {
     const saved = plan.risk - plan.after;
@@ -211,8 +218,15 @@ export function gains(plan: HintPlan): string {
     if (plan.kills > 0) return ` ${t('hint.kills', { n: plan.kills })}`;
     return '';
   }
-  if (g.win) return ` ${t('hint.win')}`;
+  // fix26a (panel23d bug 1): a win that forfeits the bonus says so; one that earns it says that.
+  if (g.win) {
+    if (g.bonus === 'loses') return ` ${t(compact ? 'hint.winNoBonusShort' : 'hint.winNoBonus')}`;
+    if (g.bonus === 'earns') return ` ${t('hint.winBonus')}`;
+    return ` ${t('hint.win')}`;
+  }
   const out: string[] = [];
+  // fix26a (bug 6): the bonus first when the step earns it, so the short line keeps it.
+  if (g.bonus === 'earns') out.push(t('hint.earns'));
   if (g.saved > 0) out.push(t('hint.saves', { n: g.saved }));
   if (g.kills > 0) out.push(t('hint.kills', { n: g.kills }));
   if (g.rule) out.push(ruleWords(g.rule, g.ruleCount));
@@ -318,7 +332,7 @@ export function describeHint(
       ? t('hint.moveThen', { who, ability: ABILITY[then.ability] ?? then.ability })
       : t('hint.move', { who });
     return {
-      text: short(line, gains(plan)),
+      text: short([line], plan),
       unit: a.unit,
       tiles: then
         ? [
@@ -333,12 +347,14 @@ export function describeHint(
   return {
     // guide17: the hero's name leads ("Bolt the water" alone read as a fourth hero).
     text: short(
-      t('hint.step', {
-        who,
-        ability: ABILITY[a.ability] ?? a.ability,
-        target: targetWords(state, a),
-      }),
-      gains(plan),
+      [false, true].map((bare) =>
+        t('hint.step', {
+          who,
+          ability: ABILITY[a.ability] ?? a.ability,
+          target: targetWords(state, a, bare),
+        }),
+      ),
+      plan,
     ),
     unit: a.unit,
     tiles: [{ x: a.x, y: a.y }],
@@ -356,11 +372,22 @@ function andList(names: readonly string[]): string {
 /** The words in a line. */
 export const wordCount = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length;
 
-/** flow15: the hint's line and its first gain, kept to 10 words (the gain goes first if not). */
-function short(line: string, gain: string): string {
-  const first = gain.trim().split(/(?<=[.!])\s+/)[0] ?? '';
-  const both = first ? `${line} ${first}` : line;
-  return wordCount(both) <= 10 ? both : line;
+/**
+ * flow15: the hint's line and its first gain, kept to 10 words. fix26a (panel23d bug 6): the
+ * outcome is never the part dropped. Tried in order: each wording of the line (longest first)
+ * with the gain, then with the gain's compact form; only a line with no room at all goes bare.
+ */
+function short(lines: readonly string[], plan: HintPlan): string {
+  const firstOf = (gain: string) => gain.trim().split(/(?<=[.!])\s+/)[0] ?? '';
+  const full = firstOf(gains(plan));
+  const compact = firstOf(gains(plan, true));
+  for (const first of [full, compact]) {
+    for (const line of lines) {
+      const both = first ? `${line} ${first}` : line;
+      if (wordCount(both) <= 10) return both;
+    }
+  }
+  return lines.at(-1) ?? '';
 }
 
 /** The selector the skin lane gives the Hint button. */

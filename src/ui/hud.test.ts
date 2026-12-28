@@ -1270,6 +1270,77 @@ describe('depth24: bonus chip, intro line, Tempest Hint', () => {
     expect(document.querySelector('[data-testid="bonus-earned"]')).toBeNull();
     expect(q('[data-testid="bonus-chip"]')?.dataset.state).toBe('failed');
   });
+  it('fix26a (#3): the pill opens a card with the whole goal, its progress and the star', () => {
+    withBonus({ kind: 'fallKill', n: 2, count: 1 });
+    const pill = q<HTMLButtonElement>('[data-testid="bonus-chip"]')!;
+    expect(pill.tagName).toBe('BUTTON');
+    expect(pill.getAttribute('aria-expanded')).toBe('false');
+    expect(q('[data-testid="bonus-card"]')?.hidden).toBe(true);
+    pill.click();
+    const card = q('[data-testid="bonus-card"]')!;
+    expect(card.hidden).toBe(false);
+    expect(pill.getAttribute('aria-expanded')).toBe('true');
+    expect(card.textContent).toContain(t('battle.bonus.card.title'));
+    expect(q('[data-testid="bonus-card-goal"]')?.textContent).toBe(
+      t('battle.bonus.goal.fallKill', { n: 2 }),
+    );
+    expect(q('[data-testid="bonus-card-progress"]')?.textContent).toBe(
+      t('battle.bonus.card.progress', { count: 1, n: 2 }),
+    );
+    expect(q('[data-testid="bonus-card-where"]')?.textContent).toBe(
+      t('battle.bonus.card.where.fallKill'),
+    );
+    // Keyboard: focus is in the card; Escape closes it and gives focus back to the pill.
+    expect(card.contains(document.activeElement)).toBe(true);
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(card.hidden).toBe(true);
+    expect(document.activeElement).toBe(pill);
+    expect(pill.getAttribute('aria-expanded')).toBe('false');
+    // A tap elsewhere closes it too; a goal with no count says its state, no chasm line.
+    withBonus({ kind: 'quick', turn: state.battle!.turn, count: 0 });
+    q<HTMLButtonElement>('[data-testid="bonus-chip"]')!.click();
+    expect(q('[data-testid="bonus-card-progress"]')?.textContent).toBe(
+      t('battle.bonus.state.pending'),
+    );
+    expect(q('[data-testid="bonus-card-where"]')?.hidden).toBe(true);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(q('[data-testid="bonus-card"]')?.hidden).toBe(true);
+  });
+  it('fix26a (#3): the card speaks Spanish under es', async () => {
+    const { setActiveLocale } = await import('../content/locale');
+    setActiveLocale('es');
+    try {
+      withBonus({ kind: 'fallKill', n: 1, count: 0 });
+      q<HTMLButtonElement>('[data-testid="bonus-chip"]')!.click();
+      const card = q('[data-testid="bonus-card"]')!;
+      expect(card.getAttribute('aria-label')).toBe('Estrella bonus');
+      expect(q('[data-testid="bonus-card-goal"]')?.textContent).toBe(
+        'Empuja a un Ahogado a un abismo',
+      );
+      expect(q('[data-testid="bonus-card-where"]')?.textContent).toMatch(/^Los abismos/);
+    } finally {
+      setActiveLocale(null);
+    }
+  });
+  it('fix26a (#4): a goal the win itself meets (Win by T3) stamps as the win lands', () => {
+    withBonus({ kind: 'quick', turn: state.battle!.turn, count: 0 });
+    expect(q('[data-testid="bonus-chip"]')?.dataset.state).toBe('pending');
+    const b = structuredClone(state.battle!);
+    b.phase = 'won';
+    b.result = { outcome: 'won', reason: 'shoreCleared' };
+    hud.play([{ type: 'battleWon', reason: 'shoreCleared' }], {
+      ...state,
+      battle: b,
+    });
+    expect(document.querySelector('[data-testid="bonus-earned"]')?.textContent).toBe(
+      t('battle.bonus.earned'),
+    );
+    // The result's stars: the bonus's own star (the last lit one) is the one marked to shimmer.
+    const on = [...document.querySelectorAll<HTMLElement>('.sw-result__star[data-on]')];
+    expect(on.length).toBeGreaterThan(1);
+    expect(document.querySelectorAll('.sw-result__star[data-bonus]').length).toBe(1);
+    expect(on.at(-1)?.hasAttribute('data-bonus')).toBe(true);
+  });
   it('the calm turn names the bonus goal after the help line', () => {
     withBonus({ kind: 'multiKill', n: 2, count: 0 }, true);
     hud.setHelp('Tap a wright to act');

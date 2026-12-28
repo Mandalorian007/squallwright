@@ -145,6 +145,8 @@ export function mountLayer(hud: HudCore): HudLayer {
       // After the loop: the run's mending (glassRestored) follows the battle's end event.
       if (result && b) {
         hud.fallIn = null;
+        // fix26a (#4): a goal the win itself meets (Win by T3) stamps as the win lands.
+        if (result.outcome === 'won') hud.renderBonus(b);
         // One win screen (osric9, critic P3): a run's won battle goes straight on to the run's
         // reward screen, which shows the glass, the mend and the spoils. The HUD only says why it
         // was won, in the banner, while the battle scene holds a beat before it moves on.
@@ -206,6 +208,7 @@ export function mountLayer(hud: HudCore): HudLayer {
       hud.layout.setForms(null);
       hud.settings.dispose();
       hud.banner.remove();
+      hud.bonusCard?.dispose();
       if (hud.tipTimer !== null) clearTimeout(hud.tipTimer);
       hud.insp.remove();
       // fix23a (panel23 bug 3): the hero panel lives in the shared layout host too; left behind,

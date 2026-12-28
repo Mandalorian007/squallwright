@@ -322,6 +322,23 @@ describe('bonusShift: earns, +1, loses or nothing', () => {
     expect(bonusShift(t3, b(def, { turn: 3, phase: 'won' }))).toBe('earns');
     expect(bonusShift(b(def, { turn: 2 }), b(def, { turn: 3 }))).toBeNull();
   });
+  it('fix26a (bug 1): a move that ends the battle with a counting goal short loses it', () => {
+    const def: BonusDef = { kind: 'fallKill', n: 1 };
+    expect(bonusShift(b(def), b(def, { phase: 'won' }))).toBe('loses');
+    expect(bonusShift(b(def), b(def, { phase: 'lost' }))).toBe('loses');
+    // The winning blow that is also the last drop earns it.
+    expect(
+      bonusShift(b(def), b(def, { phase: 'won', bonus: p({ count: 1, done: true }, def) })),
+    ).toBe('earns');
+    const multi: BonusDef = { kind: 'multiKill', n: 2 };
+    expect(bonusShift(b(multi), b(multi, { phase: 'won' }))).toBe('loses');
+    // quick and noHurt: a lost battle loses them too.
+    expect(bonusShift(b({ kind: 'noHurt' }), b({ kind: 'noHurt' }, { phase: 'lost' }))).toBe(
+      'loses',
+    );
+    const q: BonusDef = { kind: 'quick', turn: 3 };
+    expect(bonusShift(b(q, { turn: 2 }), b(q, { turn: 2, phase: 'lost' }))).toBe('loses');
+  });
   it('a goal already met or missed shifts no more; no goal, no shift', () => {
     const def: BonusDef = { kind: 'fallKill', n: 1 };
     const met = b(def, { bonus: p({ count: 1, done: true }, def) });

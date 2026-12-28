@@ -31,6 +31,7 @@ export function mountState(hud: HudCore): void {
   hud.help = null;
   hud.bonusOff = false;
   hud.bonusWas = null;
+  hud.bonusCard = null;
   /**
    * The idle nudge (screens2, ui/idle.ts): one plain line, once a battle, when it is the
    * player's move and nothing has happened for a while. It borrows the help line and the

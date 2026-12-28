@@ -354,6 +354,13 @@ ${heroCss('.sw-wcard[data-wright="$"]', '--sc-hero: var(--sc-$);')}
 .sw-result__star:nth-child(2) .sw-ico { width: 84px; height: 84px; }
 .sw-result__star:nth-child(2) { animation-delay: 0.18s; }
 .sw-result__star:nth-child(3) { animation-delay: 0.36s; }
+/* fix26a (panel23d #4): the bonus goal's star pops, then shimmers twice (gone under reduced motion). */
+.sw-result__star[data-bonus] { animation: sc-star-in 0.42s cubic-bezier(.2,.9,.3,1) both,
+  sw-result-shimmer 0.56s ease-in-out 2; }
+.sw-result__star:nth-child(2)[data-bonus] { animation-delay: 0.18s, 0.6s; }
+.sw-result__star:nth-child(3)[data-bonus] { animation-delay: 0.36s, 0.78s; }
+@keyframes sw-result-shimmer { 0%, 100% { filter: drop-shadow(0 0 12px rgba(243, 227, 189, 0.6)); }
+  50% { filter: brightness(1.45) drop-shadow(0 0 20px rgba(255, 236, 170, 0.95)); } }
 .sw-result__star[data-on] { color: var(--sc-gold); filter: drop-shadow(0 0 12px rgba(243, 227, 189, 0.6)); }
 @keyframes sc-star-in { 0% { transform: scale(0.3) rotate(-20deg); opacity: 0; } 60% { transform: scale(0.9) rotate(0deg); opacity: 1; }
   100% { transform: none; opacity: 1; } }
@@ -500,7 +507,7 @@ ${PP} .sw-turn__aim { display: block; font-family: var(--sw-font-body); font-wei
   line-height: 1.1; color: var(--sc-soft); white-space: nowrap; text-transform: none; letter-spacing: 0; }
 ${PP} .sw-turn__aim[hidden] { display: none; }
 /* depth24: the bonus goal's chip (the third star). fix25a (panel23c #2): a labelled pill in every
-   layout ("★ Edge drop 0/2", "★ Win by T4"), 12 px+ (px sizes follow the text scale).
+   layout ("★ Chasm drop 0/2", "★ Win by T4"), 12 px+ (px sizes follow the text scale).
    Desktop: its own line under the turn count. Portrait: the third line of the turn box, in place
    of the aim (the turn's title still names the goals). Phone landscape: the 35 px box has no room,
    so the pill hangs in the top-bar corner beside it. */
@@ -508,6 +515,27 @@ ${PP} .sw-turn__aim[hidden] { display: none; }
   gap: 3px; padding: 2px 7px 2px 5px; border-radius: 999px; text-transform: none; white-space: nowrap;
   letter-spacing: 0; font-family: var(--sw-font-body); font-weight: 800; line-height: 1.15; }
 .sw-turn__bonus[hidden] { display: none; }
+/* fix26a (panel23d #3): the pill is a button; it opens the bonus card below. */
+button.sw-turn__bonus { border: 0; cursor: pointer; pointer-events: auto; }
+.sw-turn__bonus:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: 2px; }
+.sw-bonus-card { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 32;
+  width: min(320px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px 36px 12px 14px;
+  border-radius: 14px; background: var(--sc-glass-solid, rgba(16, 28, 32, 0.96)); color: var(--sc-text);
+  border: 3px solid rgba(6, 15, 18, 0.85); box-shadow: var(--sc-glass-shadow); pointer-events: auto;
+  font-family: var(--sw-font-body); font-size: 15px; line-height: 1.3; text-transform: none; letter-spacing: 0; }
+.sw-bonus-card[hidden] { display: none; }
+.sw-bonus-card p { margin: 4px 0 0; }
+.sw-bonus-card__title { font-family: var(--sw-font-display); font-weight: 900; font-size: 16px; color: var(--sc-gold); }
+.sw-bonus-card__goal { font-weight: 800; }
+.sw-bonus-card__progress { color: var(--sc-soft); font-weight: 700; }
+.sw-bonus-card[data-state="done"] .sw-bonus-card__progress { color: var(--sc-heal); }
+.sw-bonus-card__where { color: var(--sc-soft); font-size: 14px; }
+.sw-bonus-card__close { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0;
+  border-radius: 8px; background: rgba(200, 235, 230, 0.12); color: var(--sc-text); font-size: 14px; cursor: pointer; }
+.sw-bonus-card__close:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: 1px; }
+${PP} .sw-bonus-card { top: calc(env(safe-area-inset-top, 0px) + 96px); }
+${PL} .sw-bonus-card { top: calc(env(safe-area-inset-top, 0px) + 52px); left: auto;
+  right: calc(env(safe-area-inset-right, 0px) + 12px); transform: none; width: min(300px, 46vw); }
 .sw-turn__bonusnum { display: none; }
 .sw-turn__bonus::before { content: '★'; color: var(--sc-gold); }
 .sw-turn__bonus[data-state="done"]::before { color: var(--sc-ink); }
@@ -687,7 +715,7 @@ ${PL} .sw-ctl .sw-hb[data-act="restart"] .sw-ctl__lines { display: block; white-
   .sw-wcard[data-next] .sw-wcard__face, .sw-wcard[data-next] .sw-wcard__name { animation: none; }
   .sw-wcard[aria-pressed="true"] { animation: none; }
   .sw-insp[data-tip] { animation: none; }
-  .sw-result__star { animation: none; }
+  .sw-result__star, .sw-result__star[data-bonus] { animation: none; }
   .sw-hud [data-hl], .sw-hud[data-hl] { animation: none; }
   .sw-glass__mark[data-on][data-pending], .sw-glass[data-pending] .sw-glass__num,
   .sw-glass:has(.sw-glass__mark[data-lost]) .sw-glass__num { animation: none; }

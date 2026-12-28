@@ -12,7 +12,7 @@
  *    cap). `undoStep` and `restartTurn` look for those action types first and fall back to
  *    today's `undoMove` and `rewind`, so the buttons swap over by themselves when core lands.
  */
-import { bonusRank, bonusShift } from '../../rules/bonus';
+import { type BonusShift, bonusRank, bonusShift } from '../../rules/bonus';
 import { createRng } from '../../rules/rng';
 import type { Action, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
 import * as bot from './bot';
@@ -129,6 +129,12 @@ export interface HintGain {
   shields: HintCost[];
   /** The boss rule the plan plays, or null. */
   rule: BossRule | null;
+  /**
+   * fix26a (panel23d bugs 1, 6): what the plan does to the bonus goal, `bonusShift` over the
+   * whole line: the same source as the preview's "Earns ★" / "Loses ★" tag. Optional: absent
+   * reads as no change.
+   */
+  bonus?: BonusShift | null;
   /** How many the rule touches: singers zapped, Drowned eaten or caught. */
   ruleCount: number;
 }
@@ -555,6 +561,11 @@ function better(a: Line, b: Line | null): boolean {
   if (!b) return true;
   const na = net(a);
   const nb = net(b);
+  // fix26a (panel23d bug 1): two lines that both win and cost the town and the heroes the same:
+  // the one that also earns the bonus goal wins, whatever else its kills are worth (the battle
+  // ends either way, so a kill more is worth nothing, and the third star is).
+  if (a.won && b.won && a.bonus !== b.bonus && Math.abs(a.load - b.load) < 1e-9)
+    return a.bonus > b.bonus;
   if (Math.abs(na - nb) > 1e-9) return na < nb;
   if (a.bonus !== b.bonus) return a.bonus > b.bonus;
   if (a.steps.length !== b.steps.length) return a.steps.length < b.steps.length;
@@ -747,6 +758,7 @@ function gainOf(state: GameState, base: Base, line: Line): HintGain {
     shields: line.spared,
     rule: line.rule,
     ruleCount: line.ruleCount,
+    bonus: bonusShift(b, line.steps.at(-1)?.state.battle),
   };
 }
 

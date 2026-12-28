@@ -991,12 +991,12 @@ export function goalText(g: {
   return g.text;
 }
 
-/** depth24: a bonus goal in full ("Drop 2 Drowned off the edge"); `n` is a quick goal's turn. */
+/** depth24: a bonus goal in full ("Push 2 Drowned into a chasm"); `n` is a quick goal's turn. */
 export function bonusGoalText(kind: BonusKind, n: number | undefined): string {
   return t(`battle.bonus.goal.${kind}`, { n: n ?? 1 });
 }
 
-/** depth24: the bonus chip's short words ("Edge drop 1/2", "By turn 4"). */
+/** depth24: the bonus chip's short words ("Chasm drop 1/2", "By turn 4"). */
 export function bonusChipText(p: BonusProgress): string {
   const n = p.kind === 'quick' ? (p.turn ?? 0) : bonusCount(p);
   const label = t(`battle.bonus.chip.${p.kind}`, { n });

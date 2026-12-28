@@ -168,7 +168,8 @@ export type BonusShift = 'earns' | 'plus' | 'loses';
  *    hero hurt for noHurt);
  *  - `plus`: a counting goal gains a kill short of its count (never multiKill: it wants them in
  *    one strike, so a lone kill is no progress);
- *  - `loses`: noHurt's hero hurt, or quick's turn passing its limit;
+ *  - `loses`: noHurt's hero hurt, quick's turn passing its limit, or the battle ending with the
+ *    goal unmet (a win that is not the goal's last kill, any loss: fix26a);
  *  - null: no goal, a goal already met or missed, or no change.
  */
 export function bonusShift(
@@ -180,12 +181,18 @@ export function bonusShift(
   const p = after.bonus;
   if (!p) return null;
   if (p.failed) return 'loses';
+  // fix26a (panel23d bug 1): a battle that ends here ends the goal too. A lost battle loses any
+  // goal; a won one loses every goal it does not meet on this very action (a counting goal short
+  // of its count: the winning bolt that forfeits the edge drop). `noteBonus` never sets `failed`
+  // for that, so it is read from the phase.
+  if (after.phase === 'lost') return 'loses';
   if (p.kind === 'quick') {
     if (after.turn > (p.turn ?? 0)) return 'loses';
     return after.phase === 'won' ? 'earns' : null;
   }
   if (p.kind === 'noHurt') return after.phase === 'won' ? 'earns' : null;
   if (p.done) return 'earns';
+  if (after.phase === 'won') return 'loses';
   if (p.kind !== 'multiKill' && p.count > p0.count) return 'plus';
   return null;
 }
