@@ -43,12 +43,15 @@ export function streakView(record: DailyRecord | null | undefined, today: string
   };
 }
 
-/** The run of played days ending on the last day played, when it is 2 days or more. */
+/**
+ * The run of played days ending on the last day played. fix30a (panel23f-b #4): a 1-day run counts
+ * too: the result screen called it a 1-day streak, so letting it lapse without a word read as a
+ * silent reset.
+ */
 function endedRun(record: DailyRecord): number {
   const last = Object.keys(record.days).filter(isDateKey).sort().at(-1);
   if (!last) return 0;
-  const n = streaks(record, last).played;
-  return n >= 2 ? n : 0;
+  return streaks(record, last).played;
 }
 
 /** A wait in whole hours and minutes, rounded up to the minute (never 0 h 0 min before the turn). */

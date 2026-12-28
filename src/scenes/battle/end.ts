@@ -19,6 +19,7 @@ import {
   utcDateKey,
 } from '../../game/daily';
 import { mountDailyCard } from '../../game/daily/card';
+import { starsOfResult } from '../../game/daily/record';
 import { type StreakView, streakView } from '../../game/daily/streak';
 import {
   forgetStart,
@@ -30,8 +31,9 @@ import {
 } from '../../game/retry';
 import { recordStars, type StarredRun } from '../../game/stars';
 import { celebrate, rainOut } from '../../render/floaters';
-import { battleStars, bonusStarAt } from '../../rules/goals';
+import { battleGoals, battleStars, bonusStarAt } from '../../rules/goals';
 import type { GameState } from '../../rules/types';
+import { bonusLine } from '../../ui/words';
 import { runOver } from '../flow';
 import type { BattleCore } from './core';
 import type { Exit } from './types';
@@ -275,8 +277,20 @@ export function mountEnd(scene: BattleCore): void {
     const host = scene.doc.createElement('div');
     host.className = 'sw-daily';
     host.dataset.testid = 'daily-result';
+    // fix30a (panel23f-a): a missed bonus is named under the stars, when the card shows this
+    // try (or a best with the same stars) and this try won without it.
+    const shown = day?.best ?? result;
+    const bonus = s.battle.bonus ? battleGoals(s.battle).find((g) => g.id === 'bonus') : null;
+    const missed =
+      result.won &&
+      bonus?.state === 'missed' &&
+      s.battle.bonus &&
+      starsOfResult(shown) === starsOfResult(result)
+        ? t('battle.bonus.missed', { goal: bonusLine(s.battle.bonus) })
+        : null;
     scene.dailyCard = mountDailyCard(host, {
-      result: day?.best ?? result,
+      result: shown,
+      missed,
       number: scene.daily.number,
       streaks: record ? streaks(record, utcDateKey(now())) : null,
       // hook28: "come back tomorrow", with the streak and the wait, from the one clock.

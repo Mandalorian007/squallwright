@@ -57,12 +57,12 @@ describe('streakView (hook28)', () => {
     });
   });
 
-  it('fix29a: an ended streak is told until a new one starts; a single day is not', () => {
+  it('fix29a: an ended streak is told until a new one starts (fix30a: a single day too)', () => {
     // Played 3 days, missed, then an older 5-day run: the latest run is the one told.
     const old = [-12, -11, -10, -9, -8].map((n) => addDays(today, n));
     const rec = played(...old, addDays(today, -5), addDays(today, -4), addDays(today, -3));
     expect(streakView(rec, today)).toMatchObject({ days: 0, ended: 3, best: 5 });
-    expect(streakView(played(addDays(today, -3)), today).ended).toBe(0);
+    expect(streakView(played(addDays(today, -3)), today).ended).toBe(1);
     // Still in time (played yesterday): nothing has ended.
     expect(streakView(played(addDays(today, -2), addDays(today, -1)), today).ended).toBe(0);
   });

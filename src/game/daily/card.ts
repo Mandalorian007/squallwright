@@ -26,6 +26,8 @@ const GLASS_BTN_SHADOW = `inset 0 0 0 1px ${HUD.rim}, inset 0 1px 0 rgba(225, 24
 
 const CSS = `
 .swdc__stars { margin: 0 0 8px; font-size: 32px; line-height: 1; letter-spacing: 4px; color: var(--sc-gold); }
+.swdc__stars:has(+ .swdc__miss) { margin-bottom: 4px; }
+.swdc__miss { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: rgba(221, 210, 179, 0.85); }
 .swdc { box-sizing: border-box; width: 100%; max-width: 420px; padding: 14px 16px 16px;
   background: ${P.slate}; border: 2px solid ${P.outline}; border-radius: 4px; color: ${P.bone};
   font-family: var(--sw-font-body, sans-serif); pointer-events: auto; }
@@ -85,6 +87,11 @@ export interface DailyCardOptions {
   attempts?: number;
   /** A second button (e.g. "Title" or "Play again"); omitted when absent. */
   action?: { label: string; run: () => void } | null;
+  /**
+   * fix30a (panel23f-a: the card said ★★☆ but not which goal was missed): a line under the stars
+   * naming the missed bonus ("Bonus missed: Chain kill"). Absent or null: no line.
+   */
+  missed?: string | null;
   /** End the closing line with `text.daily.done` (the battle's result card does). */
   done?: boolean;
   /**
@@ -196,6 +203,10 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     st.dataset.testid = 'daily-stars';
     st.dataset.stars = String(got);
     st.setAttribute('aria-label', t('words.stars.aria', { n: got }));
+    if (opts.missed && got < 3) {
+      const miss = add(el, 'p', 'swdc__miss', opts.missed);
+      miss.dataset.testid = 'daily-missed';
+    }
   }
 
   const stats = add(el, 'div', 'swdc__stats');

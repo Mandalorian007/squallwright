@@ -111,6 +111,12 @@ export interface RunFlowDeps {
    * depth24: the next star unlock not yet earned, and the record's stars toward it ("★ 14/15 to
    * unlock Dusk hero colours"). Absent or null: no line (all earned, bots, situations).
    */
+  /**
+   * fix30a (panel23f-a #4: Tempest picked from a reward's nudge, yet the next battle was Squall):
+   * the run as it should start its next step, with the level now in Settings. Called before each
+   * step; absent (bots, situations), the run keeps its level.
+   */
+  level?(g: GameState): GameState;
   unlockNext?(): {
     got: number;
     need: number;
@@ -196,6 +202,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   };
 
   const dispatch = (action: Action) => {
+    const now = deps.level?.(ctl.state);
+    if (now && now !== ctl.state) ctl.reset(now);
     if (!ctl.isLegal(action)) return;
     const events = ctl.dispatch(action);
     const state = ctl.state;

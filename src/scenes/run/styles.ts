@@ -178,6 +178,9 @@ const CSS = `
 @media (max-height: 460px) {
   .sw-run__next { display: inline; margin: 0 0 0 0.5em; }
   .sw-run__nudge { min-height: 0; padding: 0 4px; }
+  /* fix30a (panel23f-a): the nudge wraps to a row of its own beside "Three stars!", and an
+     inline button sat at that row's left edge in a centred card. Its own centred row. */
+  .sw-run__next.sw-run__nudge { display: block; width: fit-content; margin: 0 auto; }
   /* The stars' line may wrap to a second row with it: the stars and the gaps give that row back. */
   .sw-run__win:has(.sw-run__next) { gap: 2px; }
   .sw-run__win:has(.sw-run__next) .sw-stars--big { margin: -6px 0; }

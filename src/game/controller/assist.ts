@@ -123,6 +123,12 @@ export interface HintGain {
   housesHit: number;
   /** Drowned the steps sink (the skull chip). */
   kills: number;
+  /**
+   * fix30a: Drowned the coming Drowned turn sinks because of the plan (frozen in water, knocked
+   * into a hazard), beyond the steps' own. No chip shows them, so the words say "Sets up a kill",
+   * never "Kills one". Optional: absent reads as none.
+   */
+  setsUp?: number;
   /** Damage the steps deal to Drowned that live (the sword chip). */
   hits: number;
   /** Health the plan spares a wright in the coming Drowned turn (a shield, a step aside). */
@@ -570,6 +576,11 @@ function better(a: Line, b: Line | null): boolean {
   // ends either way, so a kill more is worth nothing, and the third star is).
   if (a.won && b.won && a.bonus !== b.bonus && Math.abs(a.load - b.load) < 1e-9)
     return a.bonus > b.bonus;
+  // fix30a (panel23f-b #5, the daily's Hint never earned the bonus): between two winning lines,
+  // the one that costs the town and the heroes less wins outright. Damage dealt is worth nothing
+  // once the battle is over, and weighing it let a bigger finishing hit that also hurt a hero beat
+  // the cleaner line, and so (as `better` is not transitive) the line that earned the bonus.
+  if (a.won && b.won && Math.abs(a.load - b.load) > 1e-9) return a.load < b.load;
   // hero29 (panels 23d, 23e: "Hint never sets up a chasm drop"): the same holds short of a win.
   // Between two lines that cost the town and the heroes the same, the one that meets the bonus
   // goal (the chasm drop, the shatter) is the step, even over a plain win or a bigger hit: the
@@ -769,6 +780,7 @@ function gainOf(state: GameState, base: Base, line: Line): HintGain {
     saved: line.won ? 0 : savedHouses(state, base.coming, line.coming, hitNow),
     housesHit,
     kills: dead.size,
+    setsUp: Math.max(0, line.kills - dead.size),
     hits,
     shields: line.spared,
     rule: line.rule,

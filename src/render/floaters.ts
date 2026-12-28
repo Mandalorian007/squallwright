@@ -963,6 +963,15 @@ export function ribbon(text: string, tone: RibbonTone = 'you', ms?: number): voi
   live?.ribbon(text, tone, ms);
 }
 
+/**
+ * fix30a (panel23f-b #1): is a big word (OFF THE EDGE!, SHATTERED!) or a ribbon on the stage now,
+ * or a callout still standing? The "Bonus ★ earned" stamp waits for this to clear, so it never
+ * lands on the word it was earned by. False with no board.
+ */
+export function stageTaken(): boolean {
+  return !!live && (live.onStage() !== null || live.callouts() > 0);
+}
+
 /** Shake the board (a kill, a big hit). No-op under reduced motion or with no board. */
 export function shakeScreen(big = true): void {
   live?.shake(big);

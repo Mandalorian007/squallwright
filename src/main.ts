@@ -127,6 +127,7 @@ import { type OneMoreView, oneMoreView } from './ui/one-more';
 import { LIFETIME_FALLBACK, openRecordsPage, type UnlocksSection } from './ui/records-page';
 import { openDifficultyPicker } from './ui/settings';
 import { noteStoryWin, openStoryStore, storyWins } from './ui/story-card';
+import { bossName } from './ui/words';
 
 // The rename to Squallwright: old save keys move to the new name before any store opens.
 migrateSaveKeys();
@@ -282,7 +283,7 @@ async function main(root: HTMLElement): Promise<void> {
   /** hook28: the one next step (the cheapest star still to earn), for a run's end and Battles. */
   const oneMore = (skip?: MapId | null): OneMoreView | null => {
     if (bot || routes.situation) return null;
-    const list = battleList(loadContent(), loadBattles(battlesSave()));
+    const list = battleList(loadContent(), loadBattles(battlesSave()), bossName);
     const pick = pickOneMore(list, skip);
     return pick ? oneMoreView(pick, unlockNext(), listTotal(list)) : null;
   };
@@ -503,6 +504,9 @@ async function main(root: HTMLElement): Promise<void> {
         onNewRun: () => void pickThenNewRun(),
         onQuit: () => void toTitle(),
         ...(bot ? {} : { unlockNext }),
+        ...(over || bot
+          ? {}
+          : { level: (g: GameState) => withDifficulty(g, readSettings().difficulty) }),
         oneMore: () => oneMore(),
         onOneMore: (id) => void replayBattle(id),
       }),
@@ -598,7 +602,7 @@ async function main(root: HTMLElement): Promise<void> {
     const metTutorial = !!tut && (tut.finished || tut.seen.length > 0);
     // levels21: the Battles list, once a battle is won; its button carries the star total.
     const words = levelsWords();
-    const list = battleList(loadContent(), loadBattles(battlesSave()));
+    const list = battleList(loadContent(), loadBattles(battlesSave()), bossName);
     const total = listTotal(list);
     const view = recordsView(
       loadRecords(recordsSave()),

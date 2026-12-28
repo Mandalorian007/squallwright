@@ -636,6 +636,7 @@
     },
     "armor": "Armor {n}: every hit does {n} less, until it is frozen.",
     "health": "{hp} / {max} health",
+    "regionHeader": "{name}",
     "bossName": {
       "dredger": "The Dredger",
       "anchor": "The Anchor",
@@ -878,7 +879,8 @@
       },
       "pickOrMend": "pick: an upgrade or town repair",
       "pick": "upgrade to pick",
-      "unlockNext": "★ {got}/{need} to unlock {name}"
+      "unlockNext": "★ {got}/{need} to unlock {name}",
+      "unlockFresh": "Next unlock: {name}, {need} ★ away"
     },
     "upgrade": {
       "toPick": "{title} · {n} to pick",
@@ -1149,6 +1151,7 @@
     },
     "saves": "{n, plural, one {Saves a house.} other {Saves # houses.}}",
     "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
+    "setsUp": "{n, plural, one {Sets up a kill.} other {Sets up # kills.}}",
     "win": "Wins the battle!",
     "winBonus": "Wins with the bonus ★!",
     "winNoBonus": "Wins, but no bonus ★.",
@@ -1902,7 +1905,8 @@
       "risk": "Your daily streak is at {days}. Play today to keep it.",
       "ariaRisk": "Daily streak: {days}. Play today or it starts over.",
       "ariaSafe": "Daily streak: {days}. Safe for today. Come back tomorrow.",
-      "ended": "Streak ended at {days} — start a new one today."
+      "ended": "Streak ended at {days} — start a new one today.",
+      "endedOne": "Your streak went out — play today to light a new one."
     },
     "oneMore": {
       "kicker": "One more?",

@@ -250,6 +250,19 @@ describe('fix26a (panel23d bugs 1, 6): every hint line says its outcome, the bon
     }
   });
 
+  it('fix30a: a kill the coming turn makes is "Sets up a kill", never "Kills one"', () => {
+    for (const move of [false, true]) {
+      const set = describeHint(state, step({ setsUp: 1, hits: 2 }, move))!;
+      // (A two-step line may have no room for it in 10 words; it still never says "Kills".)
+      if (!move) expect(set.text).toContain(t('hint.setsUp', { n: 1 }));
+      expect(set.text).not.toContain(t('hint.kills', { n: 1 }));
+      // A kill the cast itself makes is still a kill, and says nothing of what it sets up.
+      const own = describeHint(state, step({ kills: 1, setsUp: 1 }, move))!;
+      expect(own.text).toContain(t('hint.kills', { n: 1 }));
+      expect(own.text).not.toContain(t('hint.setsUp', { n: 1 }));
+    }
+  });
+
   it('a win that forfeits the bonus says so; one that earns it says that (bug 1)', () => {
     const lose = describeHint(state, step({ win: true, bonus: 'loses' }))!;
     expect(lose.text).toContain(t('hint.winNoBonus'));
