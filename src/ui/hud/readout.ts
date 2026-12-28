@@ -171,7 +171,11 @@ export function mountReadout(hud: HudCore): void {
       return;
     }
     fitSeen = true;
-    const cut = () => readLine.scrollHeight > readLine.clientHeight + 1;
+    // gap33a: a phone on its side clamps at three lines, which the 44 px card cannot hold at
+    // Larger text: there the card cutting its line counts too (Spanish, 667x375).
+    const cut = () =>
+      readLine.scrollHeight > readLine.clientHeight + 1 ||
+      (hud.landscape() && hud.readout.scrollHeight > hud.readout.clientHeight + 1);
     attr(hud.readout, 'data-fit', null);
     readBonus.hidden = bonus === '';
     if (bonus && cut()) readBonus.hidden = true;
