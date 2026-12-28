@@ -543,6 +543,10 @@ function judge(
   };
 }
 
+/** `bonusRank` of a line that meets the bonus goal, and of one that adds a kill to it. */
+const BONUS_EARNS = 2;
+const BONUS_PLUS = 1;
+
 /** A line's net cost: its load less what its kills, hits, rule and win are worth. Lower wins. */
 const net = (l: Line) =>
   l.load -
@@ -566,6 +570,17 @@ function better(a: Line, b: Line | null): boolean {
   // ends either way, so a kill more is worth nothing, and the third star is).
   if (a.won && b.won && a.bonus !== b.bonus && Math.abs(a.load - b.load) < 1e-9)
     return a.bonus > b.bonus;
+  // hero29 (panels 23d, 23e: "Hint never sets up a chasm drop"): the same holds short of a win.
+  // Between two lines that cost the town and the heroes the same, the one that meets the bonus
+  // goal (the chasm drop, the shatter) is the step, even over a plain win or a bigger hit: the
+  // goal is the one thing a later step may not bring back, and the win is still there after it.
+  // A line that only advances the goal (1 of 2) beats any line that does not win. The load is
+  // equal, so the Hint still never trades a house or a hero for a star.
+  if (a.bonus !== b.bonus && Math.abs(a.load - b.load) < 1e-9) {
+    const top = Math.max(a.bonus, b.bonus);
+    if (top === BONUS_EARNS) return a.bonus > b.bonus;
+    if (top === BONUS_PLUS && !a.won && !b.won) return a.bonus > b.bonus;
+  }
   if (Math.abs(na - nb) > 1e-9) return na < nb;
   if (a.bonus !== b.bonus) return a.bonus > b.bonus;
   if (a.steps.length !== b.steps.length) return a.steps.length < b.steps.length;
