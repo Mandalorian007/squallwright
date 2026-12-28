@@ -214,7 +214,11 @@ export function mountRender(hud: HudCore): void {
     // A line squeezed inside the card counts as not fitting too: half a line is worse than none.
     const over = (): boolean =>
       box.scrollHeight > box.clientHeight + 1 ||
-      (!hud.almShort.hidden && hud.almShort.scrollHeight > hud.almShort.clientHeight + 2);
+      (!hud.almShort.hidden && hud.almShort.scrollHeight > hud.almShort.clientHeight + 2) ||
+      // polish32: a forecast cut across ("Next: Wi…" at 360) does not fit either.
+      [...hud.almanac.querySelectorAll<HTMLElement>('.sw-alm__then')].some(
+        (e) => e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1,
+      );
     const steps: readonly string[] = hud.portrait() ? FIT_STEPS_UPRIGHT : FIT_STEPS;
     for (let n = 1; n <= steps.length && over(); n++) {
       hud.almanac.setAttribute('data-fit', steps.slice(0, n).join(' '));

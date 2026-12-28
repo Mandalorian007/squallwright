@@ -1259,7 +1259,9 @@ const STAR_STYLE = `
      its opacity at 0. The road keeps that room inside its own box now, net zero to the card. */
   .sw-run__road { flex-direction: row; justify-content: center; gap: 12px; margin-top: 0;
     padding-block: 10px; margin-block: -10px; }
-  .sw-run__stops { padding-block: 0; margin-block: 0; }
+  /* polish32: the won stop's overshoot (~1.3x of 22 px) still spilt the row for a frame or two; 4 px
+     of pop room, net zero, inside the road's own 10 px. */
+  .sw-run__stops { padding-block: 4px; margin-block: -4px; }
   .sw-run__stop { width: 22px; height: 22px; font-size: 12px; }
   .sw-run__stop[data-boss] { width: 26px; height: 26px; }
   .sw-run__stopico, .sw-run__stop[data-boss] .sw-run__stopico { width: 14px; height: 14px; }
