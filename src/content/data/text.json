@@ -1507,6 +1507,7 @@
   "share": {
     "showingBest": "Showing your {best} of {n} {attempts}.",
     "legend": "One square a turn: 🟩 no house hit · 🟧 1 hit · 🟥 2+ hits · ⬛ not reached",
+    "legendCb": "One square a turn: 🟦 no house hit · 🟨 1 hit · 🟥 2+ hits · ⬛ not reached",
     "outcome": {
       "shoreCleared": "Shore cleared",
       "survived": "Coast held",

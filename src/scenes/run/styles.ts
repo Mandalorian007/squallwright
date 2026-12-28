@@ -268,7 +268,11 @@ const CSS = `
   border: 0;
   cursor: pointer;
 }
-.sw-run__marker:disabled { cursor: default; }
+.sw-run__marker:disabled, .sw-run__marker[aria-disabled='true'] { cursor: default; }
+/* focus35: a tap on a region you can't pick gives a small no-shake, and the line says why. */
+.sw-run__marker[data-nope] .sw-run__dot { animation: sw-run-nope 260ms ease-out; }
+@keyframes sw-run-nope { 25% { translate: -4px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
+@media (prefers-reduced-motion: reduce) { .sw-run__marker[data-nope] .sw-run__dot { animation: none; } }
 .sw-run__dot {
   width: 22px;
   height: 22px;

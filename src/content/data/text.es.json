@@ -1491,6 +1491,7 @@
   "share": {
     "showingBest": "Mostrando tu {best} de {n} {attempts}.",
     "legend": "Un cuadro por turno: 🟩 ninguna casa golpeada · 🟧 1 golpe · 🟥 2+ golpes · ⬛ sin llegar",
+    "legendCb": "Un cuadro por turno: 🟦 ninguna casa golpeada · 🟨 1 golpe · 🟥 2+ golpes · ⬛ sin llegar",
     "outcome": {
       "shoreCleared": "Orilla despejada",
       "survived": "Costa a salvo",

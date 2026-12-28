@@ -6,6 +6,7 @@
 import { loadContent } from '../../content';
 import { t } from '../../content/copy';
 import type { DailyText } from '../../content/types';
+import { colourBlind } from '../a11y/cb';
 import { HUD } from '../hud-tokens';
 import { PALETTE as P } from '../palette';
 import {
@@ -17,7 +18,7 @@ import {
 } from '../share';
 import { FLAME_CSS, flameSvg } from './flame';
 import { type DailyResult, type Streaks, starsOfResult } from './record';
-import { type CopyOutcome, SHARE_LEGEND, shareText } from './share';
+import { type CopyOutcome, shareLegend, shareText } from './share';
 import { waitParts } from './streak';
 
 /** The HUD's glass button (ui/carnival `.sw-hb`), from the one token file. */
@@ -177,7 +178,9 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   }
   const r = opts.result;
   const w = opts.words ?? loadContent().text.daily;
-  const text = shareText(r, opts.number);
+  // focus35: colour-blind mode shares squares told apart by more than red and green.
+  const cb = colourBlind();
+  const text = shareText(r, opts.number, cb);
   const el = doc.createElement('section');
   el.className = 'swdc';
   el.dataset.testid = 'daily-card';
@@ -232,10 +235,12 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
   // What the squares mean, each entry kept whole so a narrow card never splits one ("2+ / lost").
   const legend = add(el, 'p', 'swdc__legend');
   legend.dataset.testid = 'daily-legend';
-  SHARE_LEGEND.split(' · ').forEach((part, i) => {
-    if (i > 0) legend.append(' · ');
-    add(legend, 'span', '', part);
-  });
+  shareLegend(cb)
+    .split(' · ')
+    .forEach((part, i) => {
+      if (i > 0) legend.append(' · ');
+      add(legend, 'span', '', part);
+    });
 
   const row = add(el, 'div', 'swdc__row');
   // pwa20: the phone's share sheet (with the game's address) where there is one, else Copy.
