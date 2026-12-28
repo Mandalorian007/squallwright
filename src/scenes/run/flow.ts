@@ -1232,7 +1232,12 @@ const STAR_STYLE = `
 @media (orientation: landscape) and (max-height: 800px) {
   .sw-run__upips { gap: 3px; margin: -3px 0 1px; }
   .sw-run__upip { width: 8px; height: 8px; border-width: 1.5px; }
-  .sw-run__road { flex-direction: row; justify-content: center; gap: 12px; margin-top: 0; }
+  /* road29: in a row the stops' pop room (padding-block 12px on a 26 px row) hung 12 px out of the
+     road's box, a real spill the layout guard skipped only while the card's 200 ms fade-in held
+     its opacity at 0. The road keeps that room inside its own box now, net zero to the card. */
+  .sw-run__road { flex-direction: row; justify-content: center; gap: 12px; margin-top: 0;
+    padding-block: 10px; margin-block: -10px; }
+  .sw-run__stops { padding-block: 0; margin-block: 0; }
   .sw-run__stop { width: 22px; height: 22px; font-size: 12px; }
   .sw-run__stop[data-boss] { width: 26px; height: 26px; }
   .sw-run__stopico, .sw-run__stop[data-boss] .sw-run__stopico { width: 14px; height: 14px; }
@@ -1247,12 +1252,11 @@ const STAR_STYLE = `
 }
 /* fix29b: a phone on its side keeps the road's stops too, smaller and tight. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .sw-run__stops { padding-block: 6px; margin-block: -6px; }
   .sw-run__stop { width: 18px; height: 18px; font-size: 10px; border-width: 1.5px; }
   .sw-run__stop[data-boss] { width: 22px; height: 22px; }
   .sw-run__stopico, .sw-run__stop[data-boss] .sw-run__stopico { width: 12px; height: 12px; }
   .sw-run__leg { width: 8px; height: 2px; }
-  .sw-run__road { gap: 8px; }
+  .sw-run__road { gap: 8px; padding-block: 6px; margin-block: -6px; }
 }
 .sw-stars--map { display: block; font-size: 14px; margin-top: 2px; white-space: nowrap; }
 .sw-stars-tally { color: var(--sc-gold); font-weight: 800; font-size: 16px; white-space: nowrap; }
