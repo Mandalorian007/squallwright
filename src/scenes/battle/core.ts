@@ -121,6 +121,12 @@ export interface BattleCore {
   hintTimes: number[];
   /** gap33b (probe): the read-ahead for the state in hand has finished. */
   hintWarmed: () => boolean;
+  /**
+   * guard35: the hero the Hint would point at now (`usefulHero`): the one meaning of "something
+   * useful to do" that End turn's confirm and the command line share with the Hint's line. null:
+   * the Hint says nobody has anything useful left; undefined: no Hint here.
+   */
+  usefulHero: () => string | null | undefined;
   // ---- tutorial ----
   /** refine2 (words5): a card the first time each kind of Drowned or boss is on the board. */
   intros: Intros | null;

@@ -1073,6 +1073,7 @@
       "isSet": "{who} está en su puesto. {tap} {names} ahora."
     },
     "moveTo": "{tap} una casilla iluminada para mover a {who}.",
+    "leaves": "{n, plural, one {Se golpeará 1 casa.} other {Se golpearán # casas.}}",
     "noneCanAct": "Ningún héroe puede actuar. Toca Fin del turno.",
     "hidden": "Viene un Ahogado oculto. Toca Fin del turno.",
     "noneCanHit": "Ningún héroe puede golpear a un Ahogado ahora. Toca Fin del turno.",
@@ -1128,6 +1129,7 @@
       "litTile": "a la casilla iluminada"
     },
     "from": "del {name}",
+    "fromName": "de {name}",
     "rule": {
       "dredger": "El agua lleva el rayo a la Draga y la atasca.",
       "choir": "{n, plural, =0 {El estanque lo lleva hasta una cantora.} one {El estanque lo lleva hasta una cantora.} other {El estanque lleva el rayo a # cantoras.}}",
@@ -1171,7 +1173,7 @@
       "bumpKill": "un choque",
       "crushKill": "un aplastamiento",
       "shatterKill": "romper hielo",
-      "chainKill": "agua electrizada",
+      "chainKill": "baja electrizada",
       "feedKill": "el Remolino"
     },
     "bonusSetup": "Prepara ★.",
@@ -1812,7 +1814,7 @@
         "done": "Hecho",
         "failed": "Fallado",
         "track": "En camino: sigue la Pista y es tuya",
-        "risk": "En riesgo: Pista no arriesga"
+        "risk": "En riesgo: Pista no llega"
       },
       "outlook": {
         "track": "En camino",

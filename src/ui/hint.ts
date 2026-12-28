@@ -10,7 +10,7 @@
 
 import { t } from '../content/copy';
 import type { Action, Coord, GameState, Unit } from '../rules/types';
-import { HINT_WORDS, unitName, unitShort, WRIGHT_NAME } from './words';
+import { HINT_WORDS, splitArticle, unitName, unitShort, WRIGHT_NAME } from './words';
 
 /**
  * The Hint's plan as this module reads it: the shape `hintPlan` (controller/assist.ts) returns.
@@ -170,8 +170,9 @@ function unitOn(state: GameState, x: number, y: number): Unit | undefined {
 function nameOf(u: Unit): string {
   const n = unitShort(u.def);
   if (u.side === 'wright') return t('hint.to.name', { name: n });
-  if (n.startsWith('the ')) return n;
-  return t('hint.to.the', { name: n });
+  // guard35: "la draga" takes "a la draga", never "al la draga"; "el ancla" folds to "al ancla".
+  const { plain, rest } = splitArticle(n);
+  return plain ? t('hint.to.the', { name: rest }) : t('hint.to.name', { name: rest });
 }
 
 /** The Drowned nearest (x, y), for "the water by the beetle". */
@@ -273,11 +274,11 @@ export function gains(plan: HintPlan, compact = false): string {
 
 /** A Drowned in a sentence: "the Anchor" (a boss keeps its capital), "the beetle" (es "del"). */
 const foe = (def: string): string => {
-  const key = 'hint.from';
   const n = unitName(def);
-  if (n.startsWith('The ')) return t(key, { name: n.slice(4) });
-  const s = unitShort(def);
-  return s.startsWith('the ') ? s : t(key, { name: s });
+  // A boss keeps its capital ("the Anchor", "del Ancla"); guard35: "de la Draga", never "del la".
+  const lead = splitArticle(n);
+  const { plain, rest } = lead.rest !== n ? lead : splitArticle(unitShort(def));
+  return plain ? t('hint.from', { name: rest }) : t('hint.fromName', { name: rest });
 };
 
 /**
@@ -390,7 +391,7 @@ export function describeHint(
       ? [t('hint.moveThen', { who, ability }), t('hint.moveThenShort', { who, ability })]
       : [t('hint.move', { who })];
     return {
-      text: short(lines, plan),
+      text: short(lines, plan, lastHero(state, a.unit)),
       unit: a.unit,
       // fix29b (panel23e-a F2: "Move Wren to the arrow" and six "can't walk there" taps): only
       // the tile to walk to is marked. The follow-up's target pulsed too, and its arrow was the
@@ -411,6 +412,7 @@ export function describeHint(
         }),
       ),
       plan,
+      lastHero(state, a.unit),
     ),
     unit: a.unit,
     tiles: [{ x: a.x, y: a.y }],
@@ -433,7 +435,18 @@ export const wordCount = (s: string): number => s.trim().split(/\s+/).filter(Boo
  * outcome is never the part dropped. Tried in order: each wording of the line (longest first)
  * with the gain, then with the gain's compact form; only a line with no room at all goes bare.
  */
-function short(lines: readonly string[], plan: HintPlan): string {
+/**
+ * guard35 (panel23j-b, boss T4: the last hero's "Move Osric to the arrow, then Gust. Hits for 3."
+ * left a beetle on a house, and End turn already read "1 house hit"): no other hero is free to
+ * act after this one, so the houses the coming turn hits after the step are the line's price.
+ */
+function lastHero(state: GameState, unit: string): boolean {
+  return !(state.battle?.units ?? []).some(
+    (u) => u.side === 'wright' && u.id !== unit && u.hp > 0 && !u.acted && !u.frozen,
+  );
+}
+
+function short(lines: readonly string[], plan: HintPlan, last = false): string {
   const firstOf = (gain: string) => gain.trim().split(/(?<=[.!])\s+/)[0] ?? '';
   const full = firstOf(gains(plan));
   const compact = firstOf(gains(plan, true));
@@ -452,13 +465,29 @@ function short(lines: readonly string[], plan: HintPlan): string {
     (c) => c && c.damage > 0,
   );
   const hero = heroPrice(own);
-  const house = g && !g.win && g.housesHit > 0 ? t('hint.costsHouse', { n: g.housesHit }) : '';
+  // guard35: the last free hero's line also names the houses the turn end hits after it.
+  const hit = g && !g.win ? Math.max(g.housesHit, last ? plan.after : 0) : 0;
+  const house = hit > 0 ? t('hint.costsHouse', { n: hit }) : '';
   const price = [house, hero].filter(Boolean).join(' ');
   // Both prices and a two-step line: "House −1, Wren −1." keeps it to ten words.
-  const tight = house && hero ? t('hint.costsBoth', { n: g?.housesHit ?? 1, hero }) : '';
+  const tight = house && hero ? t('hint.costsBoth', { n: hit, hero }) : '';
+  // guard35 (panel23j-a #3: "Wren: Bolt the water." under "★ needs a water bolt") : a first gain
+  // too long for the line ("The water zaps and jams the Dredger.") gives way to the next one
+  // ("Hits for 3."), so the line still says what the bolt does, not only that it bolts.
+  const rest = gains(plan)
+    .trim()
+    .split(/(?<=[.!])\s+/)
+    .slice(1)
+    .filter(Boolean);
   const tails = price
-    ? [full && `${full} ${price}`, compact && `${compact} ${price}`, price, tight].filter(Boolean)
-    : [full, compact];
+    ? [
+        full && `${full} ${price}`,
+        compact && `${compact} ${price}`,
+        ...rest.map((r) => `${r} ${price}`),
+        price,
+        tight,
+      ].filter(Boolean)
+    : [full, compact, ...rest];
   for (const tail of tails) {
     for (const line of lines) {
       const both = tail ? `${line} ${tail}` : line;

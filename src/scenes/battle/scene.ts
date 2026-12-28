@@ -269,6 +269,8 @@ export function mountScene(scene: BattleCore): void {
     // the goal its result scores.
     scene.ui.setBonusOff?.(scene.taught);
     if (!scene.opts.bot) {
+      // guard35: End turn's confirm asks about the hero the Hint would point at, never another.
+      scene.ui.setUseful?.(() => scene.usefulHero());
       const hb = bindHintButton(scene.doc, scene.doc.body, scene.ctx.ui.layers.panels, () => {
         const t0 = scene.now();
         scene.showHint();
