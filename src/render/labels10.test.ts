@@ -2,7 +2,7 @@
 /**
  * label10 (critic9 P0/P1): a Drowned's death word names what killed it, from the rules' own
  * events (not hand-made ones): Rime's bite FROZEN!, Gust's blow BLOWN AWAY!, a push into a chasm
- * FELL!, a killing bump SMASHED! (no BUMP! beside it), Bolt ZAPPED!, a frozen unit broken
+ * FELL!, a killing bump SMASHED! (no BUMP! beside it), Bolt SHOCKED!, a frozen unit broken
  * SHATTERED!, and only a death in the water SUNK!. COMBO! is the player's alone: never on the
  * Drowned's own turn.
  */
@@ -104,7 +104,7 @@ const DEATH_WORDS = [
   'SUNK!',
   'FELL!',
   'OFF THE EDGE!',
-  'ZAPPED!',
+  'SHOCKED!',
   'FROZEN!',
   'BLOWN AWAY!',
   'SMASHED!',
@@ -180,7 +180,7 @@ describe('label10: a death word names its cause (rules events)', () => {
     expect(words).toContain('SLAMMED!');
   });
 
-  it('Bolt: ZAPPED!; Rime then Bolt: SHATTERED!', () => {
+  it('Bolt: SHOCKED!; Rime then Bolt: SHATTERED!', () => {
     const zap = play(
       start(G5, [
         { id: 'wren', def: 'wren', x: 0, y: 0 },
@@ -188,7 +188,7 @@ describe('label10: a death word names its cause (rules events)', () => {
       ]),
       [ab('wren', 'bolt', 0, 2)],
     );
-    expect(deathWords(zap.words)).toEqual(['ZAPPED!']);
+    expect(deathWords(zap.words)).toEqual(['SHOCKED!']);
     const shatter = play(
       start(G5, [
         { id: 'wren', def: 'wren', x: 4, y: 2 },

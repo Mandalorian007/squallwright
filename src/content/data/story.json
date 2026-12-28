@@ -40,7 +40,7 @@
         },
         {
           "who": "osric",
-          "text": "I push, Hesper pins, you zap. Mind the houses."
+          "text": "I push, Hesper pins, you Bolt. Mind the houses."
         }
       ]
     },
@@ -65,7 +65,7 @@
         },
         {
           "who": "osric",
-          "text": "My Gust throws one hard. Into a rock, the edge, or its friends."
+          "text": "My Gust hurls one hard. Into a rock, the edge, or its friends."
         }
       ]
     },
@@ -282,7 +282,7 @@
         },
         {
           "who": "wren",
-          "text": "Then I'll fix it too. Tomorrow. With a bigger zap.",
+          "text": "Then I'll fix it too. Tomorrow. With a bigger Bolt.",
           "mood": "happy"
         }
       ]
@@ -425,7 +425,7 @@
     "firstKill": {
       "wren": [
         "Got one! Did everyone see that?",
-        "Zap! Gran would've loved that.",
+        "Fried! Gran would've loved that.",
         "One down! Who's next?"
       ],
       "osric": [
@@ -436,7 +436,7 @@
       "hesper": ["One. I'm counting.", "One fewer. Lovely.", "That's one home early."]
     },
     "kill": {
-      "wren": ["Another one! I'm on a roll!", "Ha! Too slow!", "Zap! Right on the spot."],
+      "wren": ["Another one! I'm on a roll!", "Ha! Too slow!", "Crackle! Right on the spot."],
       "osric": [
         "Another for the deep.",
         "Keep 'em coming. I've got all day.",
@@ -447,14 +447,14 @@
     "combo": {
       "wren": [
         "Two at once! Write that down!",
-        "Chain zap! I'm brilliant!",
+        "Chain Bolt! I'm brilliant!",
         "Double! Gran, are you watching?"
       ],
       "osric": ["Two for one. I'll allow it.", "Tidy. Very tidy.", "Two birds, one gale."],
       "hesper": ["Two. Neatly done.", "A matched pair. Efficient.", "Two at once. As planned."]
     },
     "triple": {
-      "wren": ["THREE?! Somebody write a song!", "Look at them all go!", "A whole puddle of zap!"],
+      "wren": ["THREE?! Somebody write a song!", "Look at them all go!", "A whole puddle, fried!"],
       "osric": [
         "Ha! Clean sweep, like a good deck.",
         "Now that's a proper gale.",
@@ -489,7 +489,7 @@
       "hesper": ["Hm. That stung.", "Noted. I'll pay that back.", "Cold water. How fitting."]
     },
     "allyHurt": {
-      "wren": ["{name}! Hang on, I'll zap it!", "Hey! Nobody hits {name}!", "{name}, you okay?!"],
+      "wren": ["{name}! Hang on, I'll Bolt it!", "Hey! Nobody hits {name}!", "{name}, you okay?!"],
       "osric": ["Easy, {name}. Breathe.", "{name}! Mind your footing!", "Oi! Leave {name} alone!"],
       "hesper": [
         "{name}, step back. I've got you.",

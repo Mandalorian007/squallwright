@@ -3,13 +3,13 @@
     "id": "bolt",
     "wright": "wren",
     "name": "Bolt",
-    "text": "Zap a tile in a straight line, {range} away, for {damage}. Lightning runs through water and wet ground to everyone in it. Other heroes in it take {rules.boltShock}.",
+    "text": "Hit a tile in a straight line, {range} away, for {damage}. Lightning runs through water and wet ground to everyone in it. Other heroes in it take {rules.boltShock}.",
     "minRange": 1,
     "maxRange": 4,
     "damage": 3,
     "size": 1,
-    "action": "Zap in a straight line",
-    "effect": "Zaps a tile {range} away in a line for {damage}, and everyone in water joined to it (other heroes take {rules.boltShock})."
+    "action": "Strike in a straight line",
+    "effect": "Hits a tile {range} away in a line for {damage}, and everyone in water joined to it (other heroes take {rules.boltShock})."
   },
   "gust": {
     "id": "gust",

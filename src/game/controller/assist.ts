@@ -153,6 +153,11 @@ export interface HintGain {
    * Optional: absent reads as none.
    */
   hurt?: HintCost[];
+  /**
+   * words36 (panel23k-a nit: "Bolt the dredger. Kills one." when the beetle died): the def of the
+   * one Drowned the steps kill, when it is not the unit the ability was aimed at. Optional.
+   */
+  killedOther?: string | null;
 }
 
 /**
@@ -1163,6 +1168,7 @@ function gainOf(state: GameState, base: Base, line: Line): HintGain {
   const heroHurt: HintCost[] = [];
   for (const [unit, damage] of own) if (damage > 0) heroHurt.push({ unit, damage });
   return {
+    killedOther: dead.size === 1 ? killedOther(state, line, [...dead][0]!) : null,
     win,
     saved: line.won ? 0 : savedHouses(state, base.coming, line.coming, hitNow),
     housesHit,
@@ -1175,6 +1181,24 @@ function gainOf(state: GameState, base: Base, line: Line): HintGain {
     bonus: bonusShift(b, line.steps.at(-1)?.state.battle),
     hurt: heroHurt,
   };
+}
+
+/** words36: the def of the Drowned killed, when the line's ability was aimed at another unit. */
+function killedOther(state: GameState, line: Line, dead: string): string | null {
+  const ab =
+    line.action.type === 'ability'
+      ? { a: line.action, at: state }
+      : line.follow?.type === 'ability'
+        ? { a: line.follow, at: line.steps[0]?.state }
+        : null;
+  if (!ab?.at?.battle) return null;
+  const { x, y } = ab.a;
+  const aimed = ab.at.battle.units.find(
+    (u) => x >= u.x && x < u.x + u.size && y >= u.y && y < u.y + u.size,
+  );
+  // Aimed at an empty tile ("Bolt the water"): "Kills one." already reads right.
+  if (!aimed || aimed.id === dead) return null;
+  return state.battle?.units.find((u) => u.id === dead)?.def ?? null;
 }
 
 const sameAction = (a: Action | null | undefined, b: Action | null | undefined) =>

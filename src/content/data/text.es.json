@@ -365,20 +365,20 @@
   },
   "kit": {
     "bolt": {
-      "verb": "Dar un rayo",
+      "verb": "dar un rayo",
       "line": "Da un rayo a una casilla a {range} en línea por {damage}. Se propaga por el agua. Los otros héroes dentro reciben {shock}."
     },
     "gust": {
-      "verb": "Lanzar",
+      "verb": "lanzar",
       "line": "Lanza a la primera unidad a {max} casillas o menos hasta que choca con algo. Los Ahogados reciben {damage}, los héroes {nudge}.",
       "crosswind": " Aparta a sus vecinos."
     },
     "rime": {
-      "verb": "Congelar",
+      "verb": "congelar",
       "line": "Congela a la primera unidad a {range}. Un Ahogado recibe {damage} y no ataca. Un héroe no recibe daño."
     },
     "draft": {
-      "verb": "Atraer",
+      "verb": "atraer",
       "line": "Atrae {size} casillas hacia él a la primera unidad a {range}. Un Ahogado recibe {damage}."
     },
     "where": {
@@ -394,7 +394,7 @@
       "aimTiles": "{tap} una casilla iluminada para apuntar",
       "waiting": "{tap} Confirmar, o Deshacer para volver"
     },
-    "aria": "Carta de habilidad. {ability} de {name}, {verb}: {line} {where}",
+    "aria": "Carta de habilidad. {ability} de {name}: {line} {where}",
     "new": "Nuevo"
   },
   "words": {
@@ -836,7 +836,7 @@
       "boss": "jefe: {boss}",
       "final": "final: {boss}",
       "weather": "Clima aquí",
-      "held": "{name}: a salvo",
+      "held": "{name}: ya ganaste aquí",
       "after": "{name}: después de las demás",
       "closed": "{name}: cerrada",
       "setOut": "Partir",
@@ -1108,13 +1108,6 @@
     "and": "{list} y {last}",
     "the": "el {name}",
     "by": "{place} junto {foe}",
-    "verb": {
-      "bolt": "dar un rayo",
-      "gust": "lanzar",
-      "rime": "congelar",
-      "draft": "atraer",
-      "fallback": "usar"
-    },
     "ability": {
       "bolt": "da un rayo",
       "gust": "lanza",
@@ -1126,7 +1119,8 @@
       "name": "a {name}",
       "through": "a través de {name}",
       "water": "al agua",
-      "litTile": "a la casilla iluminada"
+      "litTile": "a la casilla iluminada",
+      "wet": "al suelo mojado"
     },
     "from": "del {name}",
     "fromName": "de {name}",
@@ -1138,6 +1132,7 @@
     },
     "saves": "{n, plural, one {Salva una casa.} other {Salva # casas.}}",
     "kills": "{n, plural, one {Elimina a uno.} other {Elimina a # de ellos.}}",
+    "killsThe": "Elimina {name}.",
     "setsUp": "{n, plural, one {Prepara una baja.} other {Prepara # bajas.}}",
     "costsHouse": "{n, plural, one {Cuesta una casa.} other {Cuesta # casas.}}",
     "costsHero": "{who} −{n}.",
@@ -1146,7 +1141,7 @@
     "costsBoth": "Casa −{n}, {hero}",
     "win": "¡Gana la batalla!",
     "winBonus": "¡Gana con el bonus ★!",
-    "winNoBonus": "Gana, pero sin bonus ★.",
+    "winNoBonus": "Gana, sin ★.",
     "winNoBonusShort": "Gana, sin ★.",
     "earns": "Consigue ★.",
     "hits": "Golpea por {n}.",
@@ -1160,11 +1155,12 @@
     "helpless": "{n, plural, one {Nada evita ese golpe.} other {Nada evita esos golpes.}}",
     "safe": "Todas las casas están a salvo.",
     "idle": "{head} {names} {n, plural, one {está libre} other {están libres}}: toca Fin del turno.",
-    "idleShort": "{head} {names}: nada útil que hacer.",
-    "idleAll": "{head} Ningún héroe tiene nada útil que hacer.",
+    "idleShort": "{names}: nada útil que hacer. Toca Fin del turno.",
+    "idleAll": "{head} Nada útil que hacer: toca Fin del turno.",
     "endTurn": "{head} Toca Fin del turno.",
     "try": "Prueba con {who}. Toca Pista otra vez para ver dónde.",
-    "tryOut": "Prueba con {who}. ★ pide {need}: Pista no llega.",
+    "tryOut": "★ pide {need}. Pista no llega.",
+    "tryOutBy": "★ pide {need}, con {hero}. Pista no llega.",
     "tryBack": "Prueba con {who}. ★ otra vez posible: sigue la Pista.",
     "need": {
       "multiKill": "baja doble",
@@ -1173,7 +1169,7 @@
       "bumpKill": "un choque",
       "crushKill": "un aplastamiento",
       "shatterKill": "romper hielo",
-      "chainKill": "baja electrizada",
+      "chainKill": "rayo por agua",
       "feedKill": "el Remolino"
     },
     "bonusSetup": "Prepara ★.",
@@ -1254,6 +1250,7 @@
     }
   },
   "outcome": {
+    "someone": "un Ahogado",
     "hitsHouse": "golpea una casa",
     "hitsHouses": "golpea {n} casas",
     "goesDown": "{who} cae",

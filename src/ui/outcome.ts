@@ -27,11 +27,16 @@ export function outcomeParts(
   ev: readonly GameEvent[],
   verb: ForceVerb = 'pushes',
 ): OutcomePart[] {
+  // words36 (panel23k-b #3: "elimina a it"): a Drowned the action itself brings up (the Dredger's
+  // dig) is not on the board before it; its def comes from the events that name it.
+  const defs = new Map<UnitId, string>();
+  for (const e of ev) if (e.type === 'surface' || e.type === 'death') defs.set(e.unit, e.def);
   const name = (id: UnitId): string => {
     const u = b.units.find((x) => x.id === id);
-    if (!u) return 'it';
-    const n = unitShort(u.def);
-    return u.side === 'wright' ? n : theUnit(n);
+    const def = u?.def ?? defs.get(id);
+    if (!def) return t('outcome.someone');
+    const n = unitShort(def);
+    return u?.side === 'wright' ? n : theUnit(n);
   };
   const friend = (id: UnitId): boolean => b.units.find((x) => x.id === id)?.side === 'wright';
   const tone = (id: UnitId): OutcomePart['tone'] => (friend(id) ? 'bad' : 'good');

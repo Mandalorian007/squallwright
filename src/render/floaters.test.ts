@@ -40,7 +40,7 @@ const STATE = { battle: null } as unknown as GameState;
 const at = { x: 1, y: 1 };
 
 describe('juice playback', () => {
-  it('pops the damage number and ZAPPED! on a Bolt kill, and holds for the hit-stop', () => {
+  it('pops the damage number and SHOCKED! on a Bolt kill, and holds for the hit-stop', () => {
     const { pb, juice, parent } = board();
     const ev: GameEvent[] = [
       {
@@ -74,7 +74,7 @@ describe('juice playback', () => {
     const words = [...parent.querySelectorAll('.sw-pop > span')].map((e) => e.textContent);
     expect(words).toContain('-2');
     // beat9 (critic8 P1): a bolted Drowned was zapped, not sunk.
-    expect(words).toContain('ZAPPED!');
+    expect(words).toContain('SHOCKED!');
     expect(words).not.toContain('SUNK!');
   });
 
@@ -97,7 +97,7 @@ describe('juice playback', () => {
     expect(juice.count()).toBe(2);
   });
 
-  it('a Bolt chain that kills two says ZAPPED! once, then COMBO! (polish9, beat9)', () => {
+  it('a Bolt chain that kills two says SHOCKED! once, then COMBO! (polish9, beat9)', () => {
     const { pb, juice, parent, m } = board();
     const b2 = newUnitView('d2');
     b2.def = 'beetle';
@@ -142,7 +142,7 @@ describe('juice playback', () => {
         else up.delete(el);
       }
     }
-    expect(seen).toEqual(['ZAPPED!', 'DOUBLE!']);
+    expect(seen).toEqual(['SHOCKED!', 'DOUBLE!']);
   });
 
   it('SAVED! over an aimed house that comes through unhurt', () => {

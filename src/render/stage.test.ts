@@ -163,7 +163,7 @@ describe('beat9: a death says how it died', () => {
     expect(deathCallout('frozen').word).toBe('FROZEN!');
     expect(deathCallout('blown').word).toBe('BLOWN AWAY!');
     expect(deathCallout('smashed').word).toBe('SMASHED!');
-    expect(deathCallout('zapped').word).toBe('ZAPPED!');
+    expect(deathCallout('zapped').word).toBe('SHOCKED!');
     expect(deathCallout('shattered')).toEqual({ kind: 'shatter', word: 'SHATTERED!' });
     expect(deathCallout('fell').word).toBe('FELL!');
     expect(deathCallout('sunk').word).toBe('SUNK!');
