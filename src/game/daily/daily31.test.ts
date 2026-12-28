@@ -5,17 +5,15 @@
 // a step that sets it up for another hero or for the next turn, or ending the turn with the
 // Drowned left standing, where that costs no house and no hero. Where it sees no safe way, it
 // says so once (`bonusOut`).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadContent } from '../../content';
 import { createRules } from '../../rules';
 import { bonusChip } from '../../rules/goals';
 import type { GameState } from '../../rules/types';
 import { better, type HintPlan, hintPlan, type Line } from '../controller/assist';
-import { steadyClock } from '../controller/test/steady-clock';
 import { addDays } from './date';
 import { dailySetup } from './setup';
 
-steadyClock();
 const content = loadContent();
 const rules = createRules(content);
 
@@ -115,6 +113,28 @@ describe('daily31: the Hint plans toward the daily bonus goal', () => {
 
   it('with the planner off the Hint is the plain one: no route, nothing said', () => {
     for (const p of plain) expect(p.plans.some((x) => x.route || x.bonusOut)).toBe(false);
+  });
+});
+
+describe('daily31: the Hint is the same on every device', () => {
+  it('a clock that runs fast (a slow phone, a loaded machine) names the same steps', () => {
+    // The planner counts its work; it reads the clock only as a far safety net.
+    const days = [DAYS[4], DAYS[6], DAYS[7], DAYS[20]] as string[];
+    const steady = days.map((d) => playByHint(d, true));
+    let now = 0;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => {
+      now += 20;
+      return now;
+    });
+    const slow = days.map((d) => playByHint(d, true));
+    spy.mockRestore();
+    slow.forEach((p, i) => {
+      expect(p.star, days[i]).toBe(steady[i]?.star);
+      expect(
+        p.plans.map((x) => [x.kind, x.route, x.action]),
+        days[i],
+      ).toEqual(steady[i]?.plans.map((x) => [x.kind, x.route, x.action]));
+    });
   });
 });
 
