@@ -237,6 +237,9 @@ const CSS = `
   transition: opacity 220ms ease, transform 220ms ease, visibility 0s linear 220ms; }
 .sw-bark[data-on] { opacity: 1; visibility: visible; transform: translate(-50%, 0);
   transition: opacity 220ms ease, transform 220ms ease; }
+/* gate36: a hero's line (the win's "Well held") drew over the replay card. Barks speak to the
+   board; while a panel is open in their layer they step aside. */
+.tc-layer:has(> .tc-panel-host) .sw-bark[data-on] { opacity: 0; visibility: hidden; }
 .sw-bark__face { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--sc-hero);
   border: 2px solid var(--sc-line, #060f12); overflow: hidden; }
 .sw-bark__face svg { display: block; width: 100%; height: 100%; }
