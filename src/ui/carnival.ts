@@ -619,16 +619,22 @@ ${PL} .sw-turn__bonus[data-state="done"] { background: var(--sc-heal); color: va
   letter-spacing: 0.04em; text-transform: uppercase; color: #f2b48a; white-space: nowrap; }
 ${PP} .sw-turn__level { grid-column: 1 / -1; }
 /* fix26b (panel23d #2): landscape showed neither the stars in reach nor the battle's name (portrait
-   reads both in its badge). They sit as a small tab under the turn box, as the daily tab does. */
-${PL} .sw-turn__stars { display: flex; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+   reads both in its badge). fix26c: the stars sat as a tab under the turn box, on the first hero
+   card's top border; they now sit left of the turn box under the bonus chip (the third star's goal
+   over the stars in reach), with the battle's name and the level tag below them. */
+${PL} .sw-turn__stars { display: flex; position: absolute; right: calc(100% + 6px); top: calc(50% + 16px);
   gap: 0; padding: 1px 4px; border-radius: 6px; background: var(--sc-line); line-height: 1; pointer-events: none;
   --tc-text-scale: 1; --sw-text-floor: 0px; }
 ${PL} .sw-turn__aim[data-name], ${PL} .sw-turn__level { display: block; position: absolute;
-  right: calc(100% + 6px); top: calc(50% + 16px); padding: 3px 7px; border-radius: 8px; background: var(--sc-line);
+  right: calc(100% + 6px); top: calc(50% + 38px); padding: 3px 7px; border-radius: 8px; background: var(--sc-line);
   color: var(--sc-gold); pointer-events: none; font-family: var(--sw-font-body); font-size: 11px; font-weight: 800;
   line-height: 1; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 ${PL} .sw-turn__level { color: #f2b48a; text-transform: uppercase; letter-spacing: 0.04em; }
-${PL} .sw-turn__aim[data-name]:not([hidden]) ~ .sw-turn__level { top: calc(50% + 38px); }
+${PL} .sw-turn__aim[data-name]:not([hidden]) ~ .sw-turn__level { top: calc(50% + 60px); }
+${PL} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__aim[data-name],
+${PL} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__level { top: calc(50% + 16px); }
+${PL} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__aim[data-name]:not([hidden]) ~ .sw-turn__level {
+  top: calc(50% + 38px); }
 ${PL} .sw-turn__level[hidden] { display: none; }
 ${PL} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__stars { display: none; }
 ${PP} .sw-turn__text { display: grid; grid-template-columns: auto; justify-content: center;
@@ -637,6 +643,7 @@ ${PP} .sw-turn__bonus { grid-column: 1 / -1; margin: 0; font-size: 12px; padding
   max-width: 100%; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(221, 210, 179, 0.22); }
 ${PP} .sw-turn__bonus[data-state="pending"] { background: rgba(6, 15, 18, 0.55); }
 ${PP} .sw-turn__bonuslabel { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+}
 ${PP} .sw-turn__head, ${PP} .sw-turn__aim { grid-column: 1 / -1; }
 ${PP} .sw-turn__text:has(.sw-turn__bonus:not([hidden])) .sw-turn__aim { display: none; }
 /* fix25a: "Bonus ★ earned", a brief stamp over the board the moment the goal is met. */

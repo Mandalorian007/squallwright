@@ -362,6 +362,34 @@ export class HealthPips {
     return false;
   }
 
+  /**
+   * fix26c: a plate of size `size` whose caret tip is at (ax, ay) would cover the head (the top
+   * half of the screen box) of a hero other than `self`.
+   */
+  private onHeroHead(
+    self: number,
+    units: readonly UnitView[],
+    ax: number,
+    ay: number,
+    size: readonly [number, number],
+  ): boolean {
+    const b = this.bodies;
+    if (!b) return false;
+    const x0 = ax - size[0] / 2;
+    const x1 = ax + size[0] / 2;
+    const y0 = ay - size[1];
+    for (let i = 0; i * 4 + 3 < b.length && i < units.length; i++) {
+      if (i === self || units[i]!.side !== 'wright' || units[i]!.gone) continue;
+      const w = b[i * 4 + 2]!;
+      if (w <= 0) continue;
+      const bx = b[i * 4]!;
+      const by = b[i * 4 + 1]!;
+      const bh = b[i * 4 + 3]! / 2;
+      if (bx < x1 && bx + w > x0 && by < ay && by + bh > y0) return true;
+    }
+    return false;
+  }
+
   /** A threat diamond's box (26 px, overlays-dom) overlaps a name tag over this anchor. */
   private underDiamond(ax: number, ay: number): boolean {
     const d = this.diamonds;
@@ -468,6 +496,20 @@ export class HealthPips {
           p.ax <= rect.x + rect.width &&
           p.ay >= rect.y &&
           p.ay <= rect.y + rect.height;
+        // fix26c (panel23d: Hesper's pips sat on Osric's head, the two read as one): the picked
+        // hero's plate over another hero's head steps away when it says nothing new. Her card's
+        // hearts already show her health; a previewed loss or a threat keeps the plate.
+        if (
+          show &&
+          u.side === 'wright' &&
+          u.id === this.picked &&
+          l.lose === 0 &&
+          !l.kill &&
+          risk < 0 &&
+          this.onHeroHead(i, units, p.ax, p.ay, plateSize(u.maxHp))
+        ) {
+          show = false;
+        }
       }
       p.want = show;
       // A preview is read against the unit at rest; mid-playback health never over-marks.
