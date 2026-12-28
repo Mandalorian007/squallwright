@@ -144,6 +144,15 @@ export interface HintGain {
   bonus?: BonusShift | null;
   /** How many the rule touches: singers zapped, Drowned eaten or caught. */
   ruleCount: number;
+  /**
+   * hint34 (panel23i-a #1: "Saves a house." under a chip reading "⚠ Osric −1"): the health each
+   * hero loses to the steps themselves, gross, counted as the board's chip counts it (each
+   * `damage` event's amount; a hero downed with no damage event, its whole health). `cost` is
+   * net of the coming Drowned turn, so a hit that takes the place of one the hero would have
+   * taken anyway nets to 0 there; the words must still name it, because the chip does.
+   * Optional: absent reads as none.
+   */
+  hurt?: HintCost[];
 }
 
 /**
@@ -1140,6 +1149,19 @@ function gainOf(state: GameState, base: Base, line: Line): HintGain {
   }
   let hits = 0;
   for (const [id, n] of hurt) if (!dead.has(id)) hits += n;
+  // hint34: what the steps take from each hero, as the chip shows it (never netted).
+  const own = new Map<string, number>();
+  for (const p of line.steps) {
+    for (const e of p.events) {
+      if (!base.wrights.has((e as { unit?: string }).unit ?? '')) continue;
+      if (e.type === 'damage' && e.amount > 0) own.set(e.unit, (own.get(e.unit) ?? 0) + e.amount);
+      else if (e.type === 'wrightDown' || e.type === 'eaten')
+        own.set(e.unit, Math.max(own.get(e.unit) ?? 0, base.hp.get(e.unit) ?? 0));
+    }
+  }
+  // In event order, as the chip lists them ("Hesper −1, Osric −1").
+  const heroHurt: HintCost[] = [];
+  for (const [unit, damage] of own) if (damage > 0) heroHurt.push({ unit, damage });
   return {
     win,
     saved: line.won ? 0 : savedHouses(state, base.coming, line.coming, hitNow),
@@ -1151,6 +1173,7 @@ function gainOf(state: GameState, base: Base, line: Line): HintGain {
     rule: line.rule,
     ruleCount: line.ruleCount,
     bonus: bonusShift(b, line.steps.at(-1)?.state.battle),
+    hurt: heroHurt,
   };
 }
 

@@ -7,6 +7,7 @@ import { hintOutlook, hintPlan, type OutlookRun, outlookRun } from '../../game/c
 import { describeHint } from '../../ui/hint';
 import { findLegal, NO_SELECTION, type Selection, targetsOf, unitById } from '../battle-model';
 import type { BattleCore } from './core';
+import { NO_STAR, type StarMemo, starNote } from './star-note';
 
 export function mountHint(scene: BattleCore): void {
   scene.showHint = showHint;
@@ -36,10 +37,11 @@ export function mountHint(scene: BattleCore): void {
    * hint32 (panel23h-a #2, panel23h-b #2: the note came on turn 2 after two heroes were spent,
    * showed on one tap only, and on Daily #15 was wrong: the Hint shattered for the ★ on turn
    * 5): the note now reads where following the Hint leads (`hintOutlook`), from the first tap
-   * of turn 1. It is read again each turn, every "Try X" carries it while
-   * it holds, and when the ★ comes back into reach the next "Try X" says so, once.
+   * of turn 1. It is read again each turn, and when the ★ comes back into reach the next
+   * "Try X" says so, once.
+   * hint34 (panel23i-a #2): the note is said once a turn (`starNote`), not on every "Try X".
    */
-  let told: 'out' | 'back' | null = null;
+  let told: StarMemo = NO_STAR;
   let lookedAt = -1;
   let outlook: boolean | null = null;
   /** Read once a turn, at its first "Try X": a playout costs a few plans, and the turn's own
@@ -53,6 +55,8 @@ export function mountHint(scene: BattleCore): void {
         // gap33b: read ahead in idle time; finish what is left (the same steps, the same answer).
         while (!r.step());
         outlook = r.result;
+        // hint34: the pill reads the same run (it finished here, not in an idle slice).
+        tell(r);
       } else outlook = hintOutlook(scene.rules, scene.state(), scene.hintAfter);
     }
     return outlook;
@@ -117,7 +121,12 @@ export function mountHint(scene: BattleCore): void {
   }
   /** The pill's tag: where following the Hint leads the goal from here. */
   function tell(r: OutlookRun): void {
-    scene.ui.setBonusOutlook?.(r.result === true ? 'risk' : r.result === false ? 'track' : null);
+    // hint34 (panel23i-a #2: "★ 0/2 At risk" on the calm opening turn, before any move): no
+    // tag until the Drowned are up. On the calm turn nothing can be sunk, so nothing has been put
+    // at risk, and "On track" would only forecast the Hint's own playout, not anything the player
+    // did. The first tap's note says what the Hint cannot do; the pill speaks from turn 2 on.
+    const o = r.result === true ? 'risk' : r.result === false ? 'track' : null;
+    scene.ui.setBonusOutlook?.(r.state.battle?.calm ? null : o);
   }
 
   // ---- the Hint (D-032, lane help) -------------------------------------------------------------
@@ -141,25 +150,32 @@ export function mountHint(scene: BattleCore): void {
     // `prev`, no hero): taken as is.
     const only = cueHero();
     const r = only ? null : ready();
-    const plan =
+    let plan =
       r && r.first !== undefined
         ? r.first
         : hintPlan(scene.rules, scene.state(), scene.hintAfter, only);
+    // hint34 (panel23i-b #4: "…then Rime. Sets up ★." and "Leave the rest for the ★" in the turn
+    // whose note said the Hint will not get the ★): a step (or a hold) taken only for the ★, on a
+    // turn whose reading says following the Hint misses it anyway, is not the Hint's advice: it
+    // plans as if there were no ★, so the line and the note agree. The planner and the reading
+    // are untouched (gap33b); this costs one more plan, on those taps only.
+    if (plan?.route && !only && look() === true)
+      plan = hintPlan(scene.rules, scene.state(), scene.hintAfter, null, { bonus: false });
     scene.hintShown = plan;
     // flow15: the first tap rings the hero; the second (or a tap with that hero already picked,
     // or step 2 of a hinted move) shows where. It never arms: the player taps and confirms.
     const hero = plan?.kind === 'step' ? (plan.action as { unit?: string } | null)?.unit : null;
-    const stage: 1 | 2 =
+    let stage: 1 | 2 =
       hero && (scene.hintHero === hero || scene.sel.unit === hero || plan?.part === 2) ? 2 : 1;
     scene.hintHero = hero ?? null;
     let out = false;
     let back = false;
+    let next = told;
     if (plan?.kind === 'step' && stage === 1 && !only) {
-      const o = look();
-      // No reading (the playout ran out of plans, or did not win): the planner's own "no safe
-      // way", said once.
-      out = o === true || (o === null && !!plan.bonusOut && told !== 'out');
-      back = o === false && told === 'out';
+      // hint34: said once a turn; already said and nothing changed, this tap shows where.
+      const note = starNote(told, look(), !!plan.bonusOut, scene.state().battle?.turn ?? -1);
+      ({ out, back, next } = note);
+      if (note.skip) stage = 2;
     }
     const focus = describeHint(
       scene.state(),
@@ -168,8 +184,7 @@ export function mountHint(scene: BattleCore): void {
       stage,
     );
     if (!focus) return scene.audio.cue('invalid');
-    if (out) told = 'out';
-    else if (back) told = 'back';
+    told = next;
     scene.inspect(null);
     scene.disarm();
     if (focus.select) {

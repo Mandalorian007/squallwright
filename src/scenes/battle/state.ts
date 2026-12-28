@@ -10,6 +10,7 @@ import { SITUATIONS } from '../../rules/situations/fixtures';
 import type { AbilityId } from '../../rules/types';
 import { contentAndRules, DEPS } from '../battle-deps';
 import { NO_SELECTION } from '../battle-model';
+import { keepsRunSave } from '../flow';
 import type { BattleCore } from './core';
 
 export function mountState(scene: BattleCore): void {
@@ -29,8 +30,14 @@ export function mountState(scene: BattleCore): void {
   // Situations and bot battles are dev runs, and the Daily Squall is not saved partway (PD-D5):
   // none of them touch the player's run save.
   scene.daily = scene.opts.daily ?? null;
-  scene.save =
-    scene.situation || scene.opts.bot || scene.daily || scene.opts.noSave ? null : DEPS.openSave();
+  scene.save = keepsRunSave({
+    situation: scene.situation,
+    bot: scene.opts.bot,
+    daily: scene.daily,
+    noSave: scene.opts.noSave,
+  })
+    ? DEPS.openSave()
+    : null;
   scene.words = (scene.content as Partial<ContentPack>).text;
   /**
    * An ability's reach as played now (the dim lane under its targets, rime1; the aim line): content

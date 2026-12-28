@@ -45,6 +45,8 @@ export interface HintPlan {
     ruleCount: number;
     /** fix26a: the plan's effect on the bonus goal (`bonusShift`, as the preview's tag). */
     bonus?: 'earns' | 'plus' | 'loses' | null;
+    /** hint34: the health each hero loses to the steps themselves, as the board's chip shows it. */
+    hurt?: readonly { unit: string; damage: number }[];
   } | null;
   /** refine4 #2: 2 when this step finishes the plan the last hint made. */
   part?: 1 | 2;
@@ -340,8 +342,17 @@ export function describeHint(
       plan.kind === 'helpless'
         ? t('hint.helpless', { n: plan.risk === 1 ? 1 : 2 })
         : t('hint.safe');
-    const named = names ? t('hint.idle', { head, names, n: idle.length > 1 ? 2 : 1 }) : '';
-    const text = named && wordCount(named) <= 10 ? named : t('hint.endTurn', { head });
+    // hint34 (panel23i-a #4: "Every house is safe. Tap End turn." over two heroes free to act,
+    // then End turn's own "2 can act"): the heroes still free are always named, so the line
+    // never reads as "nobody is left". Past ten words the shorter wording keeps the names and
+    // says why ending is fine; three names past ten words say "No hero has anything useful
+    // left." The bare "Tap End turn." is only for a turn with nobody free.
+    const n = idle.length > 1 ? 2 : 1;
+    const text = !names
+      ? t('hint.endTurn', { head })
+      : ([t('hint.idle', { head, names, n }), t('hint.idleShort', { head, names, n })].find(
+          (l) => wordCount(l) <= 10,
+        ) ?? t('hint.idleAll', { head }));
     return { text, unit: null, tiles: [], select: null, kind: plan.kind };
   }
   const who = wrightName(a.unit);
@@ -433,13 +444,14 @@ function short(lines: readonly string[], plan: HintPlan): string {
   // hint32 (panel23h-b: on B3 T2 "Bolt the lit tile. Saves a house." hit Osric for 1 and only
   // the preview said so): a line whose own steps hurt a hero names the hero and the health,
   // as the board's chip does ("Osric −1."), and that is never dropped either.
-  const own = (plan.cost ?? []).filter((c) => c && c.damage > 0 && !c.next);
-  const hero =
-    own.length === 0 || g?.win
-      ? ''
-      : own.length === 1
-        ? t('hint.costsHero', { who: wrightName(own[0]!.unit), n: own[0]!.damage })
-        : t('hint.costsHeroes', { n: own.reduce((n, c) => n + c.damage, 0) });
+  // hint34 (panel23i-a #1): every hero the steps hurt, by name and with the chip's own number
+  // (`gain.hurt`, gross: `cost` is net of the coming turn, so a hit that replaced one the hero
+  // would have taken anyway went unnamed). Two or more read "Osric −1, Hesper −1." A winning
+  // blow names it too: health carries on through a run, so the price is real after the win.
+  const own = (g?.hurt ?? (plan.cost ?? []).filter((c) => c && !c.next)).filter(
+    (c) => c && c.damage > 0,
+  );
+  const hero = heroPrice(own);
   const house = g && !g.win && g.housesHit > 0 ? t('hint.costsHouse', { n: g.housesHit }) : '';
   const price = [house, hero].filter(Boolean).join(' ');
   // Both prices and a two-step line: "House −1, Wren −1." keeps it to ten words.
@@ -454,6 +466,15 @@ function short(lines: readonly string[], plan: HintPlan): string {
     }
   }
   return price ? `${lines.at(-1) ?? ''} ${tight || price}` : (lines.at(-1) ?? '');
+}
+
+/** hint34: "Osric −1.", or "Osric −1, Hesper −1." for more than one; "" for none. */
+export function heroPrice(hurt: readonly { unit: string; damage: number }[]): string {
+  if (hurt.length === 0) return '';
+  if (hurt.length === 1)
+    return t('hint.costsHero', { who: wrightName(hurt[0]!.unit), n: hurt[0]!.damage });
+  const list = hurt.map((c) => t('hint.costsItem', { who: wrightName(c.unit), n: c.damage }));
+  return t('hint.costsHeroes', { list: list.join(', ') });
 }
 
 /** The selector the skin lane gives the Hint button. */
