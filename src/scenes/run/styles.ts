@@ -750,6 +750,36 @@ const SCREENS5 = `
   .sw-run__shop, .sw-run__shop[data-mend] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .sw-run .sw-run__pick { min-height: 0; }
 }
+/* fix26b (panel23d #4): a landscape phone's reward keeps the heroes line (it was hidden with the
+   portraits) and fits at Larger text: the town chip, the heroes line and the counts share one
+   row (.sw-run__tail), the title and its stars share another (at Larger, the saved banner and the star words a third),
+   and the bonus line may wrap. */
+.sw-run__tail { display: flex; flex-direction: column; align-items: center; gap: inherit; }
+@media (orientation: landscape) and (max-height: 460px) {
+  .sw-run__tail { flex-flow: row wrap; justify-content: center; column-gap: 10px; row-gap: 4px; }
+  .sw-run__tail > p.sw-run__heroes { display: inline-flex; padding: 0 4px; }
+  .sw-run__tail > .sw-run__heal { padding-top: 3px; padding-bottom: 3px; }
+  .sw-run__tail > .sw-run__chips { margin-top: 0; }
+  /* The title and its stars share a row; every other line keeps its own. */
+  .sw-run__win { flex-flow: row wrap; justify-content: center; align-items: center; align-content: center; column-gap: 12px; }
+  .sw-run__win > * { flex: 0 0 100%; }
+  .sw-run__win > .sw-run__h, .sw-run__win > .sw-stars--big { flex: 0 0 auto; }
+  :root[data-sw-text] .sw-run__win > .sw-run__saved, :root[data-sw-text] .sw-run__win > .sw-stars__words { flex: 0 1 auto; }
+  :root[data-sw-text] .sw-run__win > .sw-run__saved { padding-left: 12px; padding-right: 12px; }
+  .sw-run__win .sw-stars--big { margin: -4px 0; }
+  .sw-run__win .sw-stars--big .sw-star { font-size: clamp(30px, 9vmin, 40px); }
+  .sw-run__win .sw-run__h { font-size: clamp(22px, 6vmin, 30px); }
+  :root[data-sw-text] .sw-run__win { padding-top: 4px; padding-bottom: 6px; }
+  :root[data-sw-text] .sw-run__win > .sw-run__eyebrow { display: none; }
+  :root[data-sw-text] .sw-run__extra { white-space: normal; }
+}
+/* fix26b: a short portrait phone (360x640) at Larger text: the card sheds its eyebrow and its
+   stars shrink a little, so Continue stays on screen. */
+@media (orientation: portrait) and (max-height: 700px) {
+  :root[data-sw-text] .sw-run__win > .sw-run__eyebrow { display: none; }
+  :root[data-sw-text] .sw-run__win .sw-stars--big .sw-star { font-size: clamp(30px, 8vmin, 40px); }
+  :root[data-sw-text] .sw-run__win { padding-top: 8px; padding-bottom: 8px; }
+}
 `;
 
 const STYLE_ID = 'sw-run-style';

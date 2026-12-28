@@ -58,3 +58,23 @@ describe('scaleCss', () => {
     expect(out).not.toContain('--tc-text-min');
   });
 });
+
+describe('fix26b: a capped text floor', () => {
+  it('floors every scaled size at --sw-text-floor (0 unless set), so Normal is unchanged', async () => {
+    const { scaleCss, TEXT_FLOOR_VAR } = await import('./css-prefs');
+    expect(TEXT_FLOOR_VAR).toBe('--sw-text-floor');
+    const out = scaleCss('.a { font-size: 11px; }');
+    expect(out).toContain('var(--sw-text-floor, 0px)');
+  });
+});
+
+describe('fix26b: fluid sizes follow the text size too', () => {
+  it('scales a body-size clamp() by the text scale and leaves display clamps alone', async () => {
+    const { scaleCss } = await import('./css-prefs');
+    const out = scaleCss(
+      '.a { font-size: clamp(13px, 2.8vmin, 18px); } .t { font-size: clamp(40px, 8vmin, 72px); }',
+    );
+    expect(out).toContain('font-size: calc(clamp(13px, 2.8vmin, 18px) * var(--tc-text-scale, 1))');
+    expect(out).toContain('font-size: clamp(40px, 8vmin, 72px)');
+  });
+});

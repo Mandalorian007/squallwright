@@ -147,9 +147,10 @@ describe('Battles list (levels21)', () => {
 });
 
 describe('fix24a: a battle short of three stars says so (panel23b)', () => {
-  it('a 1-star row reads "★ to earn"; a 3-star row does not', () => {
+  // fix26b: a row now names its missing goal when the record knows it; an old 2-star win can't tell.
+  it('an old 2-star row reads "★ to earn"; a 3-star row does not', () => {
     const content = loadContent();
-    const list = battleList(content, withWin(withWin(emptyBattles(), 'millrace', 1), 'weir', 3));
+    const list = battleList(content, withWin(withWin(emptyBattles(), 'millrace', 2), 'weir', 3));
     const el = buildBattleList(document, {
       list,
       total: listTotal(list),
@@ -163,5 +164,51 @@ describe('fix24a: a battle short of three stars says so (panel23b)', () => {
     expect(one.dataset.earn).toBe('');
     expect(three.querySelector('.sw-levels__earn')).toBeNull();
     expect(three.dataset.earn).toBeUndefined();
+  });
+});
+
+describe('fix26b: a row names the goal it still needs (panel23d #4)', () => {
+  const build = (rec: ReturnType<typeof emptyBattles>) => {
+    const list = battleList(loadContent(), rec);
+    const el = buildBattleList(document, {
+      list,
+      total: listTotal(list),
+      onPick() {},
+      onDone() {},
+    });
+    document.body.append(el);
+    return el;
+  };
+  const earn = (el: HTMLElement, id: string) =>
+    el.querySelector(`[data-testid="battle-${id}"] .sw-levels__earn`)?.textContent ?? null;
+  it('a 2-star win that kept the houses dry names its bonus ("★ Shatter")', () => {
+    const el = build(withWin(emptyBattles(), 'reedbeds', 2, ['houses']));
+    expect(earn(el, 'reedbeds')).toBe(
+      t('words.stars.toEarnGoal', { goal: t('battle.bonus.chip.shatterKill', { n: 1 }) }),
+    );
+  });
+  it('a 2-star win that met its bonus names "★ No house hit"', () => {
+    const el = build(withWin(emptyBattles(), 'reedbeds', 2, ['bonus']));
+    expect(earn(el, 'reedbeds')).toBe(
+      t('words.stars.toEarnGoal', { goal: t('battle.goal.houses') }),
+    );
+  });
+  it('a 1-star win needs both: houses first, then the bonus', () => {
+    const el = build(withWin(emptyBattles(), 'reedbeds', 1));
+    expect(earn(el, 'reedbeds')).toBe(
+      [t('battle.goal.houses'), t('battle.bonus.chip.shatterKill', { n: 1 })]
+        .map((goal) => t('words.stars.toEarnGoal', { goal }))
+        .join(' · '),
+    );
+  });
+  it('a 2-star win saved before goals were kept still reads "★ to earn"', () => {
+    const el = build(withWin(emptyBattles(), 'reedbeds', 2));
+    expect(earn(el, 'reedbeds')).toBe(t('words.stars.toEarn'));
+  });
+  it('goals met on different wins add up: houses then bonus is three stars of goals', () => {
+    const rec = withWin(withWin(emptyBattles(), 'reedbeds', 2, ['houses']), 'reedbeds', 2, [
+      'bonus',
+    ]);
+    expect(rec.met?.reedbeds?.slice().sort()).toEqual(['bonus', 'houses']);
   });
 });

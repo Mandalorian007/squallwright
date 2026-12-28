@@ -611,14 +611,18 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         ),
       );
     }
-    win.append(heal);
+    // fix26b: the town chip, the heroes line and the counts sit in one block, so a landscape phone
+    // can lay them on one row (run/styles.ts) and keep the heroes line.
+    const tail = el('div', 'sw-run__tail');
+    tail.append(heal);
+    win.append(tail);
     if (g.battle) {
       const said = heroHealthLine(heroHealth(g.battle));
       const heroes = el('p', 'sw-run__heroes');
       heroes.dataset.testid = 'run-heroes';
       if (said.hurt) heroes.dataset.hurt = '';
       heroes.append(el('span', 'sw-run__heroheart', '\u2665'), doc.createTextNode(said.text));
-      win.append(heroes);
+      tail.append(heroes);
     }
     const chips = el('div', 'sw-run__chips');
     const chip = (label: string, value: string | null, kind?: string) => {
@@ -639,7 +643,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         '+1',
         'core',
       );
-    win.append(chips);
+    tail.append(chips);
     // critic3 #10: no lore link here. Mid-run, the only way on is Continue; the guild's last page
     // waits on the won screen.
     center.append(win);

@@ -700,6 +700,7 @@
       "aria": "{n} de 3 estrellas",
       "townFull": "{town} intacto",
       "toEarn": "\u2605 por ganar",
+      "toEarnGoal": "\u2605 {goal}",
       "plain": "{stars}.",
       "oldThree": "¡Tres estrellas! Ni una casa tocada.",
       "tip": "Consejo: antes de Fin del turno, hunde o empuja a cualquier Ahogado que apunte a una casa.",
@@ -1263,7 +1264,8 @@
     "mode": {
       "daily": {
         "name": "Borrasca diaria",
-        "line": "Una tormenta para todos hoy. Gana, mantén secas las casas y busca tres estrellas."
+        "line": "Una tormenta para todos hoy. Gana, mantén secas las casas y busca tres estrellas.",
+        "foot": "Los 3 héroes luchan desde el principio: Wren, Osric y Hesper. El tiempo de hoy trae {rain}, {frost} y {wind}."
       }
     },
     "weather": {

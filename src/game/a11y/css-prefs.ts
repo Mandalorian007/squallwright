@@ -79,13 +79,39 @@ function pointSheet(st: PageState, el: HTMLStyleElement): void {
 }
 
 /**
- * The engine's rewrite, with its `--tc-text-min` floor taken out. The engine layout sets that
- * floor on its root for the form factor (12 px or so on a phone), and the HUD's 11 px landscape
- * labels must stay as drawn at normal size. So at scale 1 every size is exactly what it was.
+ * The engine's rewrite, with its `--tc-text-min` floor swapped for our own `--sw-text-floor`.
+ * The engine layout sets its floor on its root for the form factor (12 px or so on a phone), and
+ * the HUD's 11 px landscape labels must stay as drawn at normal size, so ours is 0 unless a
+ * subtree sets it: at scale 1 every size is exactly what it was. fix26b sets it to 15 px on the
+ * battle chrome at Larger (carnival.ts), which is capped at 110 % (D-086), so no capped label
+ * there reads smaller than about 15 px.
  */
 export function scaleCss(css: string): string {
-  return scaleFontSizes(css).replaceAll(`var(${TEXT_MIN_VAR}, 0px)`, '0px');
+  return scaleClamps(scaleFontSizes(css)).replaceAll(
+    `var(${TEXT_MIN_VAR}, 0px)`,
+    `var(${TEXT_FLOOR_VAR}, 0px)`,
+  );
 }
+
+/** Fluid sizes up to this many px (a clamp's top) are body text and scale with the text size. */
+const BODY_CLAMP_PX = 30;
+const CLAMP_SIZE =
+  /font-size:\s*(clamp\(\s*[\d.]+px\s*,[^,()]+(?:\([^()]*\))?[^,()]*,\s*([\d.]+)px\s*\))/g;
+
+/**
+ * fix26b (panel23d #3): `font-size: clamp(13px, 2.8vmin, 18px)` (the run screens, the result
+ * lines) never followed the text size, so Larger left them at 13 px. A body-size clamp is
+ * multiplied by `--tc-text-scale` (1 at Normal: unchanged); a display clamp (top over 30 px) is
+ * already big and stays as drawn, as the engine does for display px.
+ */
+function scaleClamps(css: string): string {
+  return css.replace(CLAMP_SIZE, (m, clamp: string, top: string) =>
+    Number(top) > BODY_CLAMP_PX ? m : `font-size: calc(${clamp} * var(${TEXT_SCALE_VAR}, 1))`,
+  );
+}
+
+/** The game's own text floor (CSS px); unset means 0. */
+export const TEXT_FLOOR_VAR = '--sw-text-floor';
 
 function processSheet(st: PageState, el: HTMLStyleElement): void {
   const text = el.textContent ?? '';

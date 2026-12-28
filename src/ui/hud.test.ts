@@ -1229,7 +1229,9 @@ describe('depth24: bonus chip, intro line, Tempest Hint', () => {
     hud.setHelp('Tap a wright to act');
     const chip = q('[data-testid="bonus-chip"]');
     expect(chip?.hidden).toBe(false);
-    expect(chip?.textContent).toBe(t('battle.bonus.chip.quick', { n: 3 }));
+    expect(chip?.querySelector('.sw-turn__bonuslabel')?.textContent).toBe(
+      t('battle.bonus.chip.quick', { n: 3 }),
+    );
     expect(q('[data-testid="bonus-intro"]')?.hidden).toBe(true);
   });
   it('fix25a: the pill says its short goal with the count, from copy', () => {
@@ -1269,6 +1271,17 @@ describe('depth24: bonus chip, intro line, Tempest Hint', () => {
     hud.sync(state);
     expect(document.querySelector('[data-testid="bonus-earned"]')).toBeNull();
     expect(q('[data-testid="bonus-chip"]')?.dataset.state).toBe('failed');
+  });
+  it('fix26b (panel23d #6): a missed pill says "Missed" in words, not a struck-through ✕', () => {
+    withBonus({ kind: 'noHurt', count: 0 });
+    const miss = () => q('[data-testid="bonus-chip"] .sw-turn__bonusmiss');
+    expect(miss()?.textContent ?? '').toBe('');
+    withBonus({ kind: 'noHurt', count: 0, failed: true });
+    expect(q('[data-testid="bonus-chip"]')?.dataset.state).toBe('failed');
+    expect(miss()?.textContent).toBe(t('battle.bonus.state.failed'));
+    expect(q('[data-testid="bonus-chip"] .sw-turn__bonuslabel')?.textContent).toBe(
+      t('battle.bonus.chip.noHurt'),
+    );
   });
   it('fix26a (#3): the pill opens a card with the whole goal, its progress and the star', () => {
     withBonus({ kind: 'fallKill', n: 2, count: 1 });
@@ -1363,5 +1376,17 @@ describe('depth24: bonus chip, intro line, Tempest Hint', () => {
     state.battle!.difficulty = 'tempest';
     make();
     expect(hint()?.hidden).toBe(true);
+  });
+  it('fix26b (panel23d #4): a small "Tempest" label in the turn slot while Tempest is on', () => {
+    const tag = () => q<HTMLElement>('[data-testid="level-tag"]');
+    withBonus(undefined);
+    expect(tag()?.hidden).toBe(true);
+    state.battle!.difficulty = 'tempest';
+    make();
+    expect(tag()?.hidden).toBe(false);
+    expect(tag()?.textContent).toBe(t('difficulty.levels.tempest.name'));
+    state.battle!.difficulty = 'calm';
+    make();
+    expect(tag()?.hidden).toBe(true);
   });
 });

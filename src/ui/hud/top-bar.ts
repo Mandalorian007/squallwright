@@ -111,6 +111,8 @@ export function mountTopBar(hud: HudCore): void {
     ...hud.turnStars,
   );
   hud.turnAim = h('span', { class: 'sw-turn__aim' });
+  // fix26b (panel23d #4): nothing in the battle said Tempest was on (only the missing Hint).
+  hud.turnLevel = h('span', { class: 'sw-turn__level', 'data-testid': 'level-tag', hidden: true });
   // depth24: the bonus goal (the third star) as a small chip: ★ its short words, then ✓ or ✕.
   // fix26a (panel23d #3): a button: it opens the bonus card (bonus-card.ts) with the whole goal.
   hud.turnBonus = h('button', {
@@ -131,6 +133,7 @@ export function mountTopBar(hud: HudCore): void {
     ),
     hud.turnBonus,
     hud.turnAim,
+    hud.turnLevel,
   );
   const pauseBtn = h(
     'button',

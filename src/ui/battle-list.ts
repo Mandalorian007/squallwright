@@ -11,9 +11,10 @@
  */
 import { t } from '../content/copy';
 import type { LevelsText } from '../content/types';
-import type { ListRegion } from '../game/battles';
-import { battleGoals } from '../rules/goals';
-import type { BattleState } from '../rules/types';
+import type { ListBattle, ListRegion } from '../game/battles';
+import { bonusCount } from '../rules/bonus';
+import { battleGoals, type GoalId } from '../rules/goals';
+import type { BattleState, BonusDef } from '../rules/types';
 import { TOKENS } from './carnival';
 import { iconSvg } from './glyphs';
 import { bonusLine } from './words';
@@ -196,9 +197,11 @@ export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLEle
         go.setAttribute('aria-hidden', 'true');
         go.append(iconSvg('play'));
         // fix24a (panel23b): a battle short of three stars says so, quietly, under its name.
+        // fix26b (panel23d #4): naming the goal still to earn ("★ Chasm drop") when the record
+        // knows it; "★ to earn" when it can't tell.
         if (b.best < 3) {
           row.dataset.earn = '';
-          name.append(mk(doc, 'span', 'sw-levels__earn', t('words.stars.toEarn')));
+          name.append(mk(doc, 'span', 'sw-levels__earn', earnWords(b)));
         }
         row.append(name, starRow(doc, b.best), go);
         row.addEventListener('click', () => opts.onPick(b.id));
@@ -223,6 +226,24 @@ export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLEle
   foot.append(done);
   root.append(top, note, list, foot);
   return root;
+}
+
+/** fix26b: what a row short of three stars still needs, in its goals' short words. */
+export function earnWords(b: Pick<ListBattle, 'missing' | 'bonus'>): string {
+  if (!b.missing?.length) return t('words.stars.toEarn');
+  return b.missing
+    .map((g) => t('words.stars.toEarnGoal', { goal: goalShort(g, b.bonus) }))
+    .join(' \u00b7 ');
+}
+
+function goalShort(g: GoalId, bonus: BonusDef | undefined): string {
+  if (g === 'bonus' && bonus) {
+    const n = bonus.kind === 'quick' ? (bonus.turn ?? 0) : bonusCount(bonus);
+    return t(`battle.bonus.chip.${bonus.kind}`, { n });
+  }
+  if (g === 'heroes') return t('battle.goal.heroes');
+  if (g === 'quick') return t('words.stars.toEarn');
+  return t('battle.goal.houses');
 }
 
 /** The panel stack's push, as much of it as this needs (the engine's `ui.stack`). */

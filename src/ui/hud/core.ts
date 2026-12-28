@@ -103,6 +103,8 @@ export interface HudCore {
   turnBoss: HTMLSpanElement;
   turnStars: HTMLSpanElement[];
   turnAim: HTMLSpanElement;
+  /** fix26b: "Tempest", a small tag in the turn slot while the hardest level is on. */
+  turnLevel: HTMLSpanElement;
   /** depth24: the bonus goal's chip (the third star): pending, done ✓ or failed ✕. */
   turnBonus: HTMLButtonElement;
   /** fix26a: the pill's card (bonus-card.ts): redrawn with the chip while open; closed on a sync. */

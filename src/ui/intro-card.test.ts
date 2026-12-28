@@ -90,6 +90,15 @@ describe('intro cards (refine2 #5, #6)', () => {
     again.dispose();
   });
 
+  it('fix26b (panel23d #3): the first daily names all 3 heroes and the three weathers', () => {
+    const foot = introCopy('mode:daily')?.foot ?? '';
+    for (const name of ['Wren', 'Osric', 'Hesper']) expect(foot).toContain(name);
+    for (const w of ['rain', 'frost', 'gust'] as const)
+      expect(foot).toContain(t(`intro.weather.${w}.name`));
+    showIntroCard('mode:daily', { doc: document });
+    expect(document.querySelector('.sw-intro__foot')?.textContent).toBe(foot);
+  });
+
   it('lists the unseen kinds on the board once each, bosses first', () => {
     const s = board('wren', 'beetle', 'beetle', 'dredger', 'spitter');
     expect(introsDue(s, new Set())).toEqual(['dredger', 'beetle', 'spitter']);
