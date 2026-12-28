@@ -737,3 +737,9 @@ The rollout has three gates:
 
 ## D-091 · The win is a beat, and the reward points forward (2026-12-27; feel27)
 The win is a beat, and the reward points forward. Finisher on the shore-clearing kill (200 ms stop, kick, push-in); a win breaks the storm and shows a gold Town safe! ribbon (WIN_HOLD_S 1.8→1.5, +0.5 s beat); the reward shows an unlock pip meter and the road to the boss. Star mapping and thresholds unchanged; reduced motion keeps words only.
+
+## D-092 · Pull-back hooks (2026-12-27; hook28)
+Pull-back hooks. The title shows the Daily streak (days in a row with a finished squall, UTC; a missed day resets it; an ember when today is still unplayed) and the Daily result closes with "Come back tomorrow" plus the stake, replacing launch1's "no come back tomorrow" rule. Battles and every run end offer one "one more" step: the cheapest uncollected star, picked from BattleRecord.met and map goals by a fixed cost table, with a direct replay button. A replay that raises a record lands the new star later and louder ("New best! +N ★"). Gust's first fall and Rime's first shatter in a battle get a one-off slow-down, sting and word; reduced motion keeps words and sound only. No change to star mapping, thresholds or rules.
+
+## D-093 · Easy-to-change pass (2026-12-27; change27)
+Easy-to-change pass: hero names, rule numbers in copy, map pools and threat colour come from one source each; brittle tests derive from data; rules/types re-exports all of tuning; docs/cookbook.md has a recipe per request type.
