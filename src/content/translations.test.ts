@@ -99,7 +99,7 @@ describe('content.es.json', () => {
   const NOT_WORDS = new Set([
     ...['id', 'side', 'kind', 'abilities', 'nextPhase', 'exploit', 'def', 'wright', 'style'],
     ...['order', 'mapPool', 'bossMap', 'enemyPool', 'deck', 'hardy', 'region', 'rows', 'deploy'],
-    ...['spawnZone', 'units', 'spawnSchedule', 'teaches', 'spawnCycle', 'who', 'mood'],
+    ...['spawnZone', 'units', 'spawnSchedule', 'teaches', 'spawnCycle', 'who', 'mood', 'looksLike'],
   ]);
   const heroName = /^units\.(\w+)\.name$/;
   it('translates every word field (coverage)', () => {

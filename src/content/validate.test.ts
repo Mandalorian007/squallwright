@@ -86,21 +86,28 @@ describe('units', () => {
     }, /units\.beetle\.armor: is missing/);
   });
   test('looksLike names another Drowned with its own model (change27)', () => {
+    // Test-only units, so a real variant in units.json never collides with these cases.
+    const probe = (
+      c: Parameters<Parameters<typeof issuesAfter>[0]>[0],
+      id: string,
+      like: string,
+    ) => {
+      c.u[id] = { ...structuredClone(c.u.beetle), id, looksLike: like };
+      c.t.units[id] = structuredClone(c.t.units.beetle);
+    };
+    expectIssue(
+      (c) => probe(c, 'probe', 'no-such-unit'),
+      /units\.probe\.looksLike: must name another Drowned/,
+    );
+    expectIssue(
+      (c) => probe(c, 'probe', 'wren'),
+      /units\.probe\.looksLike: must name another Drowned/,
+    );
     expectIssue((c) => {
-      c.u.beetle.looksLike = 'no-such-unit';
-    }, /units\.beetle\.looksLike: must name another Drowned/);
-    expectIssue((c) => {
-      c.u.beetle.looksLike = 'wren';
-    }, /units\.beetle\.looksLike: must name another Drowned/);
-    expectIssue((c) => {
-      c.u.beetle.looksLike = 'spitter';
-      c.u.spitter.looksLike = 'raker';
-    }, /units\.beetle\.looksLike: must name another Drowned/);
-    expect(
-      issuesAfter((c) => {
-        c.u.beetle.looksLike = 'spitter';
-      }),
-    ).toEqual([]);
+      probe(c, 'probe2', 'beetle');
+      probe(c, 'probe', 'probe2');
+    }, /units\.probe\.looksLike: must name another Drowned/);
+    expect(issuesAfter((c) => probe(c, 'probe', 'spitter'))).toEqual([]);
   });
   test('id matches its key', () => {
     expectIssue((c) => {
