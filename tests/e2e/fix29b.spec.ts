@@ -5,6 +5,7 @@
  *  2. A tap on a beetle's body (its shell, not only its feet) picks the beetle.
  *  3. The region map has a Back button (at least 44 px) that goes back to the title.
  *  4. The reward card keeps its unlock pips and the road in landscape, and they agree with the line.
+ *  5. Spanish desktop: Hesper's card title wraps under her name instead of spilling.
  *
  * No hub contact: the stubbed dev build only. Screenshots go to FIX29B_SHOTS when set.
  */
@@ -223,4 +224,24 @@ test('landscape: the reward shows the unlock pips and the road, and the line agr
   expect(box && btn && box.y + box.height <= btn.y + 1).toBe(true);
   expect(btn!.y + btn!.height).toBeLessThanOrEqual(390);
   await snap(page, '05-reward-844x390');
+});
+
+test.describe('es, desktop 1280x800', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
+  test('Hesper’s card keeps "Guardiana de la escarcha" inside it', async ({ page }) => {
+    test.setTimeout(120_000);
+    await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=fix29b&lang=es`);
+    await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+    await idle(page);
+    const card = page.locator('.sw-wcard[data-wright="hesper"]');
+    await expect(card).toBeVisible();
+    const fits = await card.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect(fits).toBe(true);
+    expect(
+      await page.evaluate(() =>
+        (window as unknown as { __swOverflows(): unknown[] }).__swOverflows(),
+      ),
+    ).toEqual([]);
+    await snap(page, '06-es-desktop-1280x800');
+  });
 });

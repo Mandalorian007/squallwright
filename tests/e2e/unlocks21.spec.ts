@@ -57,6 +57,25 @@ const AFTER_WIN = SEEDED + 2;
 
 // change27: the seeds below are counted against unlocks.json. A threshold change that moves them
 // out of step fails here, by name, not as a toast that never shows up: re-count the seeds.
+/** fix29b: the toast never covers the reward card's heading or its buttons. */
+async function clearOfHeading(
+  page: Page,
+  box: { x: number; y: number; width: number; height: number },
+): Promise<void> {
+  for (const sel of ['.sw-run__h', '.sw-run__foot button']) {
+    for (const r of await page.locator(sel).all()) {
+      const b = await r.boundingBox();
+      if (!b) continue;
+      const apart =
+        b.y >= box.y + box.height ||
+        box.y >= b.y + b.height ||
+        b.x >= box.x + box.width ||
+        box.x >= b.x + b.width;
+      expect(apart, `toast clear of ${sel}`).toBe(true);
+    }
+  }
+}
+
 test('the seeds fit the thresholds in unlocks.json', () => {
   expect(UNLOCKS.unlocks[0]?.id, 'the first unlock is Hoarfrost').toBe('hoarfrost');
   expect(SEEDED, 'the seed is short of the first unlock').toBeLessThan(AT[0]!);
@@ -176,6 +195,7 @@ test('crossing a threshold reveals the unlock; Records lists it with progress', 
   const strip = await tid(page, 'run-strip').boundingBox();
   const box = await toast.boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
+  await clearOfHeading(page, box!);
   await shot(page, 'unlocks21/reveal-run-390x844');
   // Revealed once: back at the title it doesn't say it again.
   await page.evaluate(() => (window as unknown as Win).__sw.toTitle());
@@ -304,7 +324,10 @@ test.describe('landscape', () => {
     await expect(toast).toBeVisible({ timeout: 10_000 });
     await animationsDone(page);
     const strip = await tid(page, 'run-strip').boundingBox();
-    expect((await toast.boundingBox())!.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
+    const box = (await toast.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(strip!.y + strip!.height);
+    await clearOfHeading(page, box);
+    expect(box.y + box.height).toBeLessThanOrEqual(390);
     await shot(page, 'unlocks21/reveal-run-844x390');
   });
 });

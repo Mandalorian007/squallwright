@@ -1202,7 +1202,8 @@ const STAR_STYLE = `
 @keyframes sw-pip-in { from { transform: scale(0.3); background: rgba(0, 0, 0, 0.25);
   border-color: rgba(255, 255, 255, 0.28); box-shadow: none; }
   60% { transform: scale(1.7); box-shadow: 0 0 14px rgba(255, 236, 170, 0.95); } to { transform: none; } }
-.sw-run__road { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; }
+.sw-run__road { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; flex: none; }
+.sw-run__upips { flex: none; } /* fix29b: a full card squeezes neither the meter nor the road */
 /* The won stop pops to 1.7x; the row keeps room for it (net zero) so the pop is not a spill. */
 .sw-run__stops { display: flex; align-items: center; justify-content: center; padding-block: 12px; margin-block: -12px; }
 .sw-run__stop { width: 28px; height: 28px; border-radius: 50%; box-sizing: border-box; flex: none;

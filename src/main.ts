@@ -286,6 +286,8 @@ async function main(root: HTMLElement): Promise<void> {
     const pick = pickOneMore(list, skip);
     return pick ? oneMoreView(pick, unlockNext(), listTotal(list)) : null;
   };
+  /** fix29b: the height a one-line unlock toast needs under the run screen's buttons. */
+  const UNLOCK_TOAST_ROOM_PX = 44;
   /** "New: …" for each unlock crossed and not yet revealed, then marked seen. */
   const revealUnlocks = (delay: number) => {
     const save = unlocksSave();
@@ -308,7 +310,9 @@ async function main(root: HTMLElement): Promise<void> {
           : t('unlocks.newScheme', { name });
     window.setTimeout(() => {
       try {
-        // Under a calm screen's header (the run strip), as the hub's toast queue places them.
+        // Under a calm screen's header (the run strip), as the hub's toast queue places them;
+        // fix29b: on a reward card that would cover its heading ("You held on"), so it goes under
+        // the screen's buttons instead when there is room there for it.
         const stack = (ctx.ui.toasts as { element?: HTMLElement }).element;
         const below = document.querySelector<HTMLElement>('[data-testid="run-strip"]');
         const layer = stack
@@ -317,7 +321,11 @@ async function main(root: HTMLElement): Promise<void> {
         if (stack && below?.isConnected && layer) {
           const lr = layer.getBoundingClientRect();
           const scale = layer.offsetHeight > 0 ? lr.height / layer.offsetHeight : 1;
-          const top = (below.getBoundingClientRect().bottom - lr.top) / (scale || 1) + 6;
+          const foot = document.querySelector<HTMLElement>('.sw-run__foot');
+          const fb = foot?.isConnected ? foot.getBoundingClientRect().bottom : Number.NaN;
+          const under =
+            fb + UNLOCK_TOAST_ROOM_PX <= lr.bottom ? fb : below.getBoundingClientRect().bottom;
+          const top = (under - lr.top) / (scale || 1) + 6;
           stack.style.top = `${Math.max(0, Math.round(top))}px`;
           window.setTimeout(() => {
             if (stack.style.top === `${Math.max(0, Math.round(top))}px` && !stack.dataset.swCalm)
