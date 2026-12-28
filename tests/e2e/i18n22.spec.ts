@@ -310,3 +310,88 @@ for (const lang of ['es', 'xx'] as const) {
     expect(bad).toEqual([]);
   });
 }
+
+/**
+ * gap33c: the spawn words fit their floor box. The battle-HUD check above sees a spawn label only
+ * when one happens to be up and clear of units (gatefix31's xx overflow was intermittent for that
+ * reason). Here a fixed board (`?scene=maps`, seeded, no save to resume) opens on its calm turn
+ * with spawn marks clear of every unit, so the label is always there: no label fails the test.
+ */
+const SPAWN_MAP = 'reedbeds';
+
+/** Each shown spawn label's words that leave its box (expected: none), and how many show. */
+function spawnFit(page: Page): Promise<{ shown: number; bad: string[] }> {
+  return page.evaluate(() => {
+    const bad: string[] = [];
+    let shown = 0;
+    for (const el of document.querySelectorAll<HTMLElement>('.sw-bdg--spawn')) {
+      if (el.hidden || el.getClientRects().length === 0) continue;
+      shown++;
+      const r = el.getBoundingClientRect();
+      const words = (el.textContent ?? '').trim();
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+        bad.push(
+          `"${words}": ${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight}`,
+        );
+      for (const s of el.querySelectorAll('span')) {
+        const q = s.getBoundingClientRect();
+        if (
+          q.left < r.left - 1 ||
+          q.right > r.right + 1 ||
+          q.top < r.top - 1 ||
+          q.bottom > r.bottom + 1
+        )
+          bad.push(`"${s.textContent}" leaves its box`);
+      }
+    }
+    return { shown, bad };
+  });
+}
+
+for (const lang of ['en', 'es', 'xx'] as const) {
+  test(`${lang}: a spawn label is up on a fixed board and its words fit, both phone shapes`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    setActiveLocale(lang === 'en' ? null : lang);
+    await boot(page, `${DEV_URL}?scene=maps&map=${SPAWN_MAP}&hand=1&seed=1&lang=${lang}`);
+    await page.waitForFunction(
+      () =>
+        !!document.querySelector('.sw-intro__go') ||
+        (window as unknown as Partial<Win>).__sw?.battle?.state().battle?.phase === 'player',
+      undefined,
+      { timeout: 60_000 },
+    );
+    const go = page.locator('.sw-intro__go');
+    if (await go.isVisible()) await go.click();
+    await page.waitForFunction(
+      () => {
+        const b = (window as unknown as Partial<Win>).__sw?.battle;
+        if (!b) return false;
+        if (b.busy()) {
+          b.skip();
+          return false;
+        }
+        return b.state().battle?.phase === 'player' && b.state().battle!.spawns.length > 0;
+      },
+      undefined,
+      { timeout: 60_000, polling: 100 },
+    );
+    const bad: string[] = [];
+    for (const vp of [PORTRAIT, LANDSCAPE]) {
+      await page.setViewportSize(vp);
+      await expect(page.locator('.sw-bdg--spawn:not([hidden])').first()).toBeVisible();
+      await animationsDone(page);
+      await frames(page);
+      const { shown, bad: out } = await spawnFit(page);
+      expect(shown, `${lang} ${vp.width}x${vp.height}: spawn labels shown`).toBeGreaterThan(0);
+      for (const b of out) bad.push(`${vp.width}x${vp.height}: ${b}`);
+      const o = await page.evaluate(
+        () => (window as unknown as { __swOverflows?: () => unknown[] }).__swOverflows?.() ?? [],
+      );
+      if (o.length) bad.push(`${vp.width}x${vp.height}: ${JSON.stringify(o)}`);
+      if (vp === PORTRAIT) await snap(page, `${lang}-spawn-390x844`);
+    }
+    expect(bad).toEqual([]);
+  });
+}

@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-27 (wave 18–23 merges, D-054–D-093). The PM keeps this current at each merge.
+Updated 2026-12-28 (wave 18–32 merges, D-054–D-099). The PM keeps this current at each merge.
 
 ## Now
 The game is complete as a game. It is live on GitHub Pages and on the Stormwatch hub (staging
@@ -23,9 +23,9 @@ hub, game listed publicly since 12-16).
   close both is in [PLAN.md](PLAN.md).
 
 ## What is checked, and how
-- `pnpm check`: typecheck, Biome, boundaries, public scan and 1,914 unit tests in 203 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
+- `pnpm check`: typecheck, Biome, boundaries, public scan and 2,055 unit tests in 220 files. Seed-heavy tests run a default depth; `pnpm test:deep` (in the gate) runs full counts
   (D-064). `pnpm gate:quick` is for small changes.
-- `pnpm gate`: adds the build and 68 e2e specs (384 tests; about 7 minutes at 3 workers, about 23 at 1) under the
+- `pnpm gate`: adds the build and 77 e2e specs (451 tests) under the
   machine-wide e2e lock.
 - Contracts with their own tests: `src/rules/preview-truth.test.ts` (D-039, previews equal
   results), `src/scenes/guide-truth.test.ts` (D-046, every prompt is a good move),
@@ -48,6 +48,7 @@ hub, game listed publicly since 12-16).
 | 21 | HUD and battle copy keys, fx split, story beats, battle-scene split, Harpooner and Raker, star unlocks, bigger region pools | D-074–D-080 |
 | 22 | Rule tunables, Continue at reward, i18n done (locale overlays, Spanish complete, Language setting); cloudsave, Activity and listings are owner-gated | D-082–D-084 |
 | 23 | v1.0 panel ran (averages 7.5 / 7.4 / 7.1 / 6.6 / 6.4, bar 8); fixes merged (fix23a, a11y23, flow23); panel23b averages 7.9 / 7.8 / 7.1 / 7.5 / 6.6; fix24a and depth24 merged (bonus-goal third star, chain-kill peak); panel23c averages 7.75 / 7.75 / 7.4 / 7.4 / 7.0; fix25a and fix25b merged; panel 4 averages 8.0 / 7.75 / 7.4 / 7.9 / 7.4; fix26a–fix26d, feel27, change27 and hook28 merged | D-085–D-093 |
+| 29–32 | hero29 and hero30 (set-up tiles for every hero, neighbours stand apart), daily31 (Hint plans for the daily bonus, work-counted), hint32 (honest Hint from the first tap), polish31 and polish32 (panel 23g/23h fixes) | D-094–D-099 |
 
 ## Lanes running
 None.

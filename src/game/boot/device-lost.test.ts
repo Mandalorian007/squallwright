@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { MemoryStorage } from '@thunderclap-engine/engine/save';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../content/copy';
 import {
+  DEVICE_LOST_MARKER,
   deviceLossHandler,
   REBUILD_WINDOW_MS,
   type RebuildMemory,
@@ -65,6 +68,10 @@ describe('saveMemory', () => {
 });
 
 describe('deviceLossHandler', () => {
+  // Every loss logs the marker; keep the test output quiet.
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
   const memory = (last: number | null): RebuildMemory & { marks: number[] } => {
     const marks: number[] = [];
     return {
@@ -162,6 +169,20 @@ describe('deviceLossHandler', () => {
     expect(root.dataset.scene).toBe('lost');
   });
 
+  it('logs the marker on every loss, so a test can tell this reload from the dev server', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const opts = { root: rootEl(), flush: () => {}, reload: () => {}, now: () => 9e6 };
+    deviceLossHandler({ ...opts, memory: memory(0), doc: fakeDoc(true) })({ message: 'hung' });
+    deviceLossHandler({ ...opts, memory: memory(0), doc: fakeDoc(false) })({});
+    deviceLossHandler({ ...opts, memory: memory(9e6 - 1), doc: fakeDoc(true) })({});
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    expect(lines).toEqual([
+      `${DEVICE_LOST_MARKER} rebuilding by a page reload (hung)`,
+      `${DEVICE_LOST_MARKER} rebuilding by a page reload when shown (no message)`,
+      `${DEVICE_LOST_MARKER} lost again: the lights-out screen stays (no message)`,
+    ]);
+  });
+
   it('replaces the engine screen rather than stacking on it', () => {
     const root = rootEl();
     const engine = document.createElement('div');
@@ -170,5 +191,12 @@ describe('deviceLossHandler', () => {
     deviceLossHandler({ root, flush: () => {}, memory: memory(null), doc: fakeDoc(true) })({});
     expect(root.querySelectorAll('.engine-msg')).toHaveLength(1);
     expect(root.querySelector('.sw-fallback')).not.toBeNull();
+  });
+});
+
+describe('DEVICE_LOST_MARKER', () => {
+  it('is the literal the e2e fixtures watch for', () => {
+    const fixtures = readFileSync(join(process.cwd(), 'tests', 'e2e', 'fixtures.ts'), 'utf8');
+    expect(fixtures).toContain(`export const DEVICE_LOST_MARKER = '${DEVICE_LOST_MARKER}';`);
   });
 });

@@ -193,17 +193,25 @@ export default defineConfig({
     entries: ['index.html'],
   },
   server: {
-    watch: {
-      ignored: [
-        // This checkout's own `.claude` (agent worktrees are whole copies of the repo) and
-        // `spikes`, by full path: a `**/.claude/**` glob would also match every file of a
-        // checkout that itself lives inside one, and its dev server would never see an edit.
-        ownFolder,
-        '**/test-results/**',
-        '**/docs/**',
-        '**/dist/**',
-      ],
-    },
+    // gap33c: the e2e dev server (playwright.config.ts sets SW_E2E_DEV=1) watches no files. A file
+    // saved in the checkout mid-run (a merge, an editor, another tool) made Vite reload every open
+    // page ("page reload <file>"), and a file vite.config.ts imports restarted the server, which
+    // reloads them too; a test then died on "Execution context was destroyed". A suite tests one
+    // snapshot of the code, so it has no use for either.
+    watch:
+      process.env.SW_E2E_DEV === '1'
+        ? null
+        : {
+            ignored: [
+              // This checkout's own `.claude` (agent worktrees are whole copies of the repo) and
+              // `spikes`, by full path: a `**/.claude/**` glob would also match every file of a
+              // checkout that itself lives inside one, and its dev server would never see an edit.
+              ownFolder,
+              '**/test-results/**',
+              '**/docs/**',
+              '**/dist/**',
+            ],
+          },
   },
   build: {
     target: 'es2022',

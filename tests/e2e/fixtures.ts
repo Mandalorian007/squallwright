@@ -6,6 +6,10 @@
  *   - asks for anything off the test server's own origin (CLAUDE.md: no runtime network calls
  *     but the Stormwatch hub, D-006, D-029). Such a request is aborted, so it never reaches
  *     the network either.
+ * And one report: a page that lost its GPU device (src/game/boot/device-lost.ts logs
+ * `[device-lost] …`, then reloads once) is named in the run's output and the test's annotations,
+ * so a reload mid-test ("Execution context was destroyed") says whether the game or the dev
+ * server caused it. Not a failure by itself: a lost device is the machine's doing.
  * And one stub: the Stormwatch hub's origin is answered by a local fake for every spec (`hub`
  * lists what reached it). It is not a foreign request, so a build with the hub on never touches
  * the real hub from e2e (the hub is on since D-029; stormwatch.spec.ts checks the shipped build).
@@ -15,6 +19,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test as base, type Page, type Route } from '@playwright/test';
 import { STORMWATCH_HUB_URL } from '../../src/stormwatch/config';
+
+/** src/game/boot/device-lost.ts DEVICE_LOST_MARKER (a literal: that module imports the engine). */
+export const DEVICE_LOST_MARKER = '[device-lost]';
 
 export * from '@playwright/test';
 
@@ -196,12 +203,14 @@ export const test = base.extend<{
     { auto: true },
   ],
   guards: [
-    async ({ context }, use) => {
+    async ({ context }, use, testInfo) => {
       const problems: string[] = [];
+      const lost: string[] = [];
       const watch = (page: Page) => {
         const ok = (text: string) => (allowed.get(page) ?? []).some((s) => text.includes(s));
         page.on('console', (msg) => {
           const text = msg.text();
+          if (text.startsWith(DEVICE_LOST_MARKER)) lost.push(text);
           if (msg.type() === 'error' && !ok(text)) problems.push(`console error: ${text}`);
           if (!SCRAMBLED && msg.type() === 'warning' && text.startsWith('[layout]'))
             problems.push(text);
@@ -215,6 +224,10 @@ export const test = base.extend<{
 
       await use(undefined);
 
+      for (const line of lost) {
+        testInfo.annotations.push({ type: 'device-lost', description: line });
+        console.log(`[e2e] ${testInfo.titlePath.slice(1).join(' › ')}: ${line}`);
+      }
       for (const page of SCRAMBLED ? [] : context.pages()) {
         if (page.isClosed()) continue;
         const overflows = await page

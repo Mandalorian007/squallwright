@@ -15,6 +15,14 @@
 import { createSaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
 import { showLost, showRelighting } from './screens';
 
+/**
+ * gap33c: the console marker every device loss logs (a warning, so it never fails a guarded e2e
+ * test on its own). A reload in the middle of a test can then be told apart from the dev
+ * server's own reloads: the dev server forwards page warnings to its terminal (the gate log
+ * shows `[console.warn] [device-lost] …`), and tests/e2e/fixtures.ts reports it per test.
+ */
+export const DEVICE_LOST_MARKER = '[device-lost]';
+
 /** A second loss this soon after a rebuild shows the screen instead. */
 export const REBUILD_WINDOW_MS = 5 * 60 * 1000;
 
@@ -111,9 +119,14 @@ export function deviceLossHandler(opts: DeviceLossOptions): (info: { message?: s
       console.warn('save flush on device loss failed', err);
     }
     const t = now();
+    const why = info.message || 'no message';
     if (shouldRebuild(memory.last(), t) && memory.mark(t)) {
       showRelighting(opts.root);
-      if (doc.visibilityState === 'visible') {
+      const visible = doc.visibilityState === 'visible';
+      console.warn(
+        `${DEVICE_LOST_MARKER} rebuilding by a page reload${visible ? '' : ' when shown'} (${why})`,
+      );
+      if (visible) {
         reload();
         return;
       }
@@ -126,6 +139,7 @@ export function deviceLossHandler(opts: DeviceLossOptions): (info: { message?: s
       doc.addEventListener('visibilitychange', back);
       return;
     }
+    console.warn(`${DEVICE_LOST_MARKER} lost again: the lights-out screen stays (${why})`);
     showLost(opts.root, { detail: info.message || undefined, reload });
   };
 }

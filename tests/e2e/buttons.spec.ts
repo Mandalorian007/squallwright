@@ -83,10 +83,13 @@ function spills(page: Page, minTap = 0): Promise<string[]> {
 
 /**
  * gatefix31: keep `save` and open the title on it. Under the full gate the page once reloaded
- * under this call (the snapshot showed the boot screen; "Execution context was destroyed"). The
- * game reloads itself only for a lost GPU device (boot/device-lost) and the dev server for a
- * re-optimised dependency, both outside this spec's say. A reload loses nothing this step needs,
- * so wait for the game to boot again and do it over, once.
+ * under this call (the snapshot showed the boot screen; "Execution context was destroyed").
+ * gap33c ruled out a lost GPU device (that logs `[gpu] device lost` as a console error, which
+ * the guards would have reported beside it, and they did not) and a re-optimised dependency
+ * (the deps cache was unchanged), leaving the dev server's own reload when a file in the
+ * checkout changed mid-run (by elimination: its "page reload" lines were not in the log then). The e2e dev server now watches no files (vite.config.ts),
+ * and a real device loss is named in the run's output (fixtures.ts). A reload loses nothing this
+ * step needs, so the retry stays for the device case: wait for the game to boot again, once.
  */
 async function keepThenTitle(page: Page, save: GameState): Promise<void> {
   const run = () =>

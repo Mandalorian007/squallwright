@@ -10,7 +10,7 @@
  *   - A first load that stalls shows the "still loading" hint.
  */
 import type { Page } from '@playwright/test';
-import { allowErrors, expect, test } from './fixtures';
+import { allowErrors, DEVICE_LOST_MARKER, expect, test } from './fixtures';
 import { boot, button, copy, DEV_URL, PREVIEW_URL, screen, shot } from './helpers';
 
 const IPHONE =
@@ -131,6 +131,12 @@ test.describe('device loss (dev server)', () => {
       page.evaluate(() => localStorage.getItem('thunderclap:squallwright:run') !== null);
     await expect.poll(saved).toBe(true);
 
+    // Every loss logs the marker first (gap33c: so a gate log tells this reload apart).
+    const marks: string[] = [];
+    page.on('console', (m) => {
+      if (m.text().startsWith(DEVICE_LOST_MARKER)) marks.push(m.text());
+    });
+
     // First loss: relight (a reload), and the title offers the run again.
     const nav = page.waitForEvent('framenavigated');
     await lose(page);
@@ -139,6 +145,7 @@ test.describe('device loss (dev server)', () => {
     await expect(screen(page, 'title')).toBeAttached();
     expect(await saved()).toBe(true);
     await expect(page.getByTestId('continue')).toBeVisible();
+    expect(marks).toEqual([`${DEVICE_LOST_MARKER} rebuilding by a page reload (lost by the test)`]);
 
     // Lost again at once: the screen stays, with Reload, and the run is still there.
     await lose(page);
@@ -149,6 +156,8 @@ test.describe('device loss (dev server)', () => {
     const box = await button(page, 'Reload').boundingBox(); // literal: screens.ts's own label
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(await saved()).toBe(true);
+    await expect.poll(() => marks.length).toBe(2);
+    expect(marks[1]).toContain('lost again');
     await shot(page, 'fallback/lost-1280x720');
   });
 });

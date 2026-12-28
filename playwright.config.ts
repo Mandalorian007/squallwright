@@ -87,7 +87,11 @@ export default defineConfig({
       command: `pnpm exec vite --port ${DEV_PORT} --strictPort --host 127.0.0.1`,
       url: DEV_URL,
       // This machine exports NODE_ENV=production, which would turn `import.meta.env.DEV` off.
-      env: { NODE_ENV: 'development' },
+      // SW_E2E_DEV: no file watching (vite.config.ts), so nothing reloads a page mid-test.
+      env: { NODE_ENV: 'development', SW_E2E_DEV: '1' },
+      // Its own lines ("page reload …", forwarded page warnings) go to the run's output, so a
+      // reload mid-test can be traced to the dev server or to the game (gap33c).
+      stdout: 'pipe',
       reuseExistingServer: false,
       // 180 s like the preview (gatefast): at load 25-40 its first answer (dep pre-bundling) has
       // taken over 60 s, which failed whole runs before a test started.
