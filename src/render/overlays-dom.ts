@@ -57,6 +57,8 @@ export interface BoardBadge {
    * only kept on screen; it never steps aside for another chip or a unit.
    */
   pin?: boolean;
+  /** done: its own unit's index in the frame's unit boxes (polish32: the check keeps off the others). */
+  self?: number;
 }
 
 export type Project = (
@@ -69,6 +71,8 @@ export type Project = (
 
 /** A floor label's layout box, CSS px, before it is fitted to its tile. */
 const FLOOR = 100;
+/** polish32: a check's steps off another unit, in widths and heights: aside, then down, then up. */
+const DONE_STEPS = [-1.1, 0, 1.1, 0, 0, 1.1, -1.1, 0.8, 1.1, 0.8, 0, -1.1] as const;
 /**
  * daily31: where a house threat badge that covers a unit may step, nearest first: (dx, dy) pairs
  * in badge widths and heights. Down its own house first, then aside.
@@ -266,6 +270,21 @@ export class BoardBadges {
             x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
             y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
           }
+        } else if (b.kind === 'done' && b.self !== undefined && lw > 0 && lh > 0) {
+          // polish32 (panel23h-b: at 360 B2 T2 Wren's ✓ sat on Osric, a step in front of her): a
+          // check over another unit's body moves to its nearest clear spot round her feet.
+          if (this.onUnit(x, y, w, h, b.self)) {
+            for (let c = 0; c < DONE_STEPS.length; c += 2) {
+              const cx = x + DONE_STEPS[c]! * w;
+              const cy = y + DONE_STEPS[c + 1]! * h;
+              if (this.onUnit(cx, cy, w, h, b.self)) continue;
+              x = cx;
+              y = cy;
+              break;
+            }
+          }
+          x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
+          y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
         } else if (lw > 0 && lh > 0) {
           // daily31 (panel23g-b: "the ⌂×2 threat badge sits on the near beetle's body"): a house
           // badge over a unit that stands behind its house steps down its own house, or aside,
@@ -372,7 +391,12 @@ export class BoardBadges {
       const wx = x0 + (tw - ww) / 2;
       const wy = y0 + (th - hh) / 2;
       k = kk;
-      if (this.overlap(box, n, wx, wy, ww, hh) < 0 && !this.onUnit(wx, wy, ww, hh)) break;
+      // polish32 (panel23h-a/b: Wren's pips on "DROWNED RISE HERE", Osric under "AHOGADOS SALEN
+      // AQUÍ"): units and plates keep off the words' whole width; the first word runs wider than
+      // the 70 % the chips use.
+      const pw = tw * 0.9 * kk;
+      if (this.overlap(box, n, wx, wy, ww, hh) < 0 && !this.onUnit(x0 + (tw - pw) / 2, wy, pw, hh))
+        break;
       k = 0;
     }
     if (k === 0) {
@@ -388,14 +412,24 @@ export class BoardBadges {
 
   /** The unit boxes to keep chips and floor words off this frame (x, y, w, h each). */
   private avoid: readonly number[] | null = null;
+  /**
+   * polish32 (panel23h-a: landscape B1, Wren's pips sat on "Drowned rise here"): the shown HP
+   * plates' boxes (x, y, w, h each), kept clear the same way. Set by the renderer each frame.
+   */
+  plates: readonly number[] | null = null;
   private spotX = 0;
   private spotY = 0;
 
-  /** (x, y, w, h) meets a unit's box (shrunk a little: a chip may touch a unit's edge). */
-  private onUnit(x: number, y: number, w: number, h: number): boolean {
+  /**
+   * (x, y, w, h) meets a unit's box (shrunk a little: a chip may touch a unit's edge), or a unit's
+   * HP plate (polish32). `skip`: a unit index whose box doesn't count (a check's own wright).
+   */
+  private onUnit(x: number, y: number, w: number, h: number, skip = -1): boolean {
+    if (this.onPlate(x, y, w, h)) return true;
     const a = this.avoid;
     if (!a) return false;
     for (let i = 0; i + 3 < a.length; i += 4) {
+      if (i / 4 === skip) continue;
       const bw = a[i + 2]!;
       if (bw <= 0) continue;
       const bx = a[i]! + 3;
@@ -403,6 +437,21 @@ export class BoardBadges {
       const bww = bw - 6;
       const bh = a[i + 3]! - 6;
       if (x < bx + bww && x + w > bx && y < by + bh && y + h > by) return true;
+    }
+    return false;
+  }
+
+  /** (x, y, w, h) comes within 2 px of a shown HP plate (polish32). */
+  private onPlate(x: number, y: number, w: number, h: number): boolean {
+    const pl = this.plates;
+    if (!pl) return false;
+    for (let i = 0; i + 3 < pl.length; i += 4) {
+      const pw = pl[i + 2]!;
+      if (pw <= 0) continue;
+      const px = pl[i]!;
+      const py = pl[i + 1]!;
+      if (x < px + pw + 2 && x + w > px - 2 && y < py + pl[i + 3]! + 2 && y + h > py - 2)
+        return true;
     }
     return false;
   }

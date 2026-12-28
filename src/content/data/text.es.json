@@ -239,7 +239,7 @@
       },
       {
         "title": "Ve cada ataque",
-        "text": "Las marcas de golpe muestran dónde golpea cada Ahogado. Ponte en casillas doradas para eliminar y en azules para proteger."
+        "text": "Las marcas de golpe muestran dónde golpea cada Ahogado. Las casillas doradas eliminan; las azules protegen o rompen hielo."
       },
       {
         "title": "Muévete y actúa",
@@ -331,6 +331,7 @@
     "note": "Puedes cambiarlo cuando quieras en Ajustes.",
     "label": "Dificultad",
     "change": "Los cambios se aplican desde la próxima batalla, cuando ya se hayan unido los tres héroes.",
+    "changeNow": "Los cambios se aplican desde la próxima batalla.",
     "back": "Atrás",
     "levels": {
       "calm": {
@@ -1897,7 +1898,7 @@
     "streak": {
       "days": "{n, plural, one {# día} other {# días}}",
       "title": "Racha diaria: {days}",
-      "comeBack": "Vuelve mañana para llegar a {n}.",
+      "comeBack": "Vuelve mañana para llegar\u00a0a\u00a0{n}.",
       "notWon": "Hoy aún no está ganado. Puedes repetirlo.",
       "stake": "Si faltas un día, empieza de cero.",
       "nextIn": "Próxima tormenta en {h}\u00a0h\u00a0{m}\u00a0min.",

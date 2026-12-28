@@ -168,6 +168,8 @@ export interface DifficultyText {
   label: string;
   /** The Settings row's note: when a change takes effect. */
   change: string;
+  /** polish32: the same once the run's three heroes have all joined (no "once all three…"). */
+  changeNow: string;
   /** The picker's way back to the title. */
   back: string;
   /** Each level's name (a label) and one line (copy, one phone line or two). */

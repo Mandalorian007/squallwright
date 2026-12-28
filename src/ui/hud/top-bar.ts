@@ -44,7 +44,9 @@ export function mountTopBar(hud: HudCore): void {
   const almThen = h(
     'span',
     { class: 'sw-alm__then', 'data-testid': 'weather-next', hidden: true },
-    `${t('hud.weather.nextLabel')} `,
+    // polish32: its own span, so a cramped card (Larger text beside the bonus pill) can drop the
+    // word and keep "→ Frost".
+    h('span', { class: 'sw-alm__then-label' }, `${t('hud.weather.nextLabel')} `),
     almThenName,
   );
   const almMore = h('div', { class: 'sw-alm__more' }, t('hud.weather.more'));

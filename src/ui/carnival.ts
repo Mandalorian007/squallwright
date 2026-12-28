@@ -58,6 +58,10 @@ ${LT} ${PP} .sw-end > .sw-end__btn, ${LT} ${PP} .sw-end > .sw-abil__confirm { --
   letter-spacing: 0; padding: 2px; }
 ${LT} ${PP} .sw-end__sub, ${LT} ${PP} .sw-abil__confirm-sub { --tc-text-scale: 1; line-height: 1.05;
   white-space: normal; overflow: visible; text-overflow: clip; }
+/* polish32 (panel23h-a #1): at 110 % the landscape weather card ran 4 px over its 56 px rect, so
+   the fit (hud/render.ts fitRail) shed its "Next: Wind." line. Tighter lines keep it. */
+${LT} ${PL} .sw-alm { padding-top: 2px; padding-bottom: 1px; }
+${LT} ${PL} .sw-alm__next { line-height: 1.05; padding-top: 1px; }
 ${LT} ${PL} .sw-turn__text, ${LT} ${PL} .sw-turn__num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 ${LT} ${PL} .sw-turn__num { --tc-text-scale: 1; }
 ${LT} ${PL} .sw-glass__num { --tc-text-scale: 1; }
@@ -80,12 +84,14 @@ ${LARGER} ${PP} .sw-read[data-fit="2"] { --sw-text-floor: 12px; }
    (fix25a, 375x667 and 390x844): there it keeps its capped sizes. */
 ${LARGER}[data-locale]:not([data-locale="en"]) ${PP} .sw-alm { --sw-text-floor: 0px; }
 /* fix30a: at Larger text, a turn box carrying the bonus pill ("★Chasm drop 0/2") leaves the
-   weather card 68 px inside, and its wrapped lines ("Rain / On puddles / → Next: Wind") spilled
-   at 390x844. There the forecast line gives way, as the band does to the goal line on a 360 px
-   phone; the card's sheet, a tap away, still has it. */
-${LARGER} ${PP} .tc-region[data-region="top"]:has(.sw-turn__bonus[data-state="pending"]:not([hidden])) .sw-alm__then { display: none; }
-/* polish31 (panel23g-b #3): that hid the forecast all battle, since the pill never leaves. Once
-   the goal is settled the pill is a compact mark ("★✓", "☆"), and the forecast comes back. */
+   weather card 68 px inside, and its three wrapped lines ("Rain / On puddles / → Next: Wind")
+   spilled at 390x844. fix30a hid the forecast there, and polish31 brought it back only once the
+   goal settled; but a pending goal ("Win by T3", "Chasm drop 0/2") stays pending all battle, so
+   players never saw it (panel23h-a #1). polish32: the card's fit (hud/render.ts fitRail) sheds
+   the word "Next:" and then the band ("RAIN / → Frost"), as the band gives way to the goal line on
+   a 360 px phone; the board's tiles show where, and the card's sheet, a tap away, says it. */
+${PP} .sw-alm[data-fit~="label"] .sw-alm__then-label, ${PP} .sw-alm[data-fit~="band"] .sw-alm__band { display: none; }
+/* polish31 (panel23g-b #3): once the goal is settled the pill is a compact mark ("★✓", "☆"). */
 ${LARGER} ${PP} .sw-turn__bonus[data-state="failed"] .sw-turn__bonusmiss { display: none; }
 /* The floor is for read chrome only: board badges (spawn words, scaled to their tile) and the
    landscape turn box's small "Boss" line keep their drawn sizes (i18n22 xx, fix26b e2e). */
@@ -585,6 +591,12 @@ ${LARGER} ${PP} button.sw-turn__bonus { border-bottom-width: 0; margin-bottom: 0
    The row takes its stars' height and the pill a tight line, so the box holds all three. */
 ${LARGER} ${PP} .sw-turn__stars { --tc-text-scale: 1; font-size: 15px; line-height: 1; }
 ${LARGER} ${PP} .sw-hud button.sw-turn__bonus, ${LARGER} ${PP} button.sw-turn__bonus { line-height: 1.05; }
+/* polish32 (panel23h-b: "the ★✓ pill's tab tucks under Turn 1 of 5"): a 999 px radius on the 44 px
+   tap box left the painted pill (its padding box, under a 28 px clear top border) a flat top, a
+   tab hanging off the turn words. The radius is the painted pill's own (outer = inner + border),
+   and at Larger it sits 2 px lower, clear of the turn line. */
+${PP} button.sw-turn__bonus { border-radius: 9px / 37px 37px 12px 12px; }
+${LARGER} ${PP} button.sw-turn__bonus { border-radius: 9px / 37px 37px 9px 9px; margin-top: -26px; }
 ${PL} button.sw-turn__bonus { border: 12px solid transparent; border-left-width: 0; border-right-width: 0;
   margin: 0; box-shadow: inset 0 0 0 2px rgba(6, 15, 18, 0.8); }
 /* fix29a (panel23e #1): the done/missed tones ('.sw-chip[data-tone]', the landscape done rule) set
@@ -617,7 +629,9 @@ ${LARGER} ${PP} .sw-turn__bonus[data-state="done"] .sw-turn__bonuslabel { displa
    360 px measured): the pill keeps the old tight padding and gap there. */
 @media (max-width: 380px) {
   ${PP} button.sw-turn__bonus { padding: 0 2px 0 1px; }
-  ${PP} .sw-turn { gap: 1px; }
+  /* polish32 (panel23h-b: at 360 "★Win by T3" touched the pause button, 1 px apart): 4 px. The
+     weather card gives the room; when it runs short its fit drops "Next:" (hud/render.ts). */
+  ${PP} .sw-turn { gap: 4px; }
 }
 .sw-turn__bonus:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: 2px; }
 .sw-bonus-card { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 32;

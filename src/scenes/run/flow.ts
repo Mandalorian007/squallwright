@@ -24,7 +24,14 @@ import type { SwCtx } from '../../game/engine';
 import { readSettings } from '../../game/settings';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import { celebrate } from '../../render/floaters';
-import { battleGoals, battleStars, bonusStarAt, nextBattleTakesLevel, starsFor } from '../../rules';
+import {
+  battleGoals,
+  battleStars,
+  bonusStarAt,
+  nextBattleTakesLevel,
+  partyFull,
+  starsFor,
+} from '../../rules';
 import { GROUNDED_REACH, HEADWIND_IMPACT } from '../../rules/abilities';
 import type {
   Action,
@@ -583,6 +590,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
           stack: ctx.ui.stack,
           doc,
           from: 'pause',
+          partyFull: !!g.run && partyFull(g.run),
           onClose: () => {
             if (screenOf(ctl.state) !== 'reward') return;
             render(ctl.state, true);
@@ -601,18 +609,20 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const bonus =
       got && g.battle?.bonus ? battleGoals(g.battle).find((x) => x.id === 'bonus') : null;
     const extra = el('p', 'sw-run__p sw-run__extra');
+    // polish32 (panel23h-a: "Win by turn 3 · 3 ★ to unlock Hoarfrost" read as "3 · 3"): the unlock
+    // comes first, so the bonus's number never sits against the unlock's.
+    const next = got ? deps.unlockNext?.() : null;
+    if (next) {
+      const line = el('span', 'sw-run__unlock', unlockWords(next));
+      line.dataset.testid = 'run-unlock-next';
+      extra.append(line);
+    }
     if (bonus && g.battle?.bonus && bonus.state === 'met') {
       const goal = bonusLine(g.battle.bonus);
       const line = el('span', 'sw-run__bonus', t('battle.bonus.met', { goal }));
       line.dataset.testid = 'run-bonus';
       line.dataset.met = '';
-      extra.append(line);
-    }
-    const next = got ? deps.unlockNext?.() : null;
-    if (next) {
       if (extra.childElementCount > 0) extra.append(' · ');
-      const line = el('span', 'sw-run__unlock', unlockWords(next));
-      line.dataset.testid = 'run-unlock-next';
       extra.append(line);
     }
     if (extra.childElementCount > 0) win.append(extra);

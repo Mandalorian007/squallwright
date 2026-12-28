@@ -6,6 +6,7 @@
 import { h } from '@thunderclap-engine/engine/ui';
 import { loadContent } from '../../content';
 import { t } from '../../content/copy';
+import { partyFull } from '../../rules/difficulty';
 import { openHowTo } from '../howto';
 import { openSettings as openSettingsSheet } from '../settings';
 import { UNDO_WORDS } from '../words';
@@ -185,6 +186,7 @@ export function mountPause(hud: HudCore): void {
                   doc: hud.floatHost.ownerDocument,
                   from: 'pause',
                   runSaved: !!hud.game?.run,
+                  partyFull: !!hud.game?.run && partyFull(hud.game.run),
                 }),
             },
           },

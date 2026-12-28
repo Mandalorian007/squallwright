@@ -137,6 +137,7 @@ export {
   difficultyApplies,
   isDifficulty,
   nextBattleTakesLevel,
+  partyFull,
   runDifficulty,
   withDifficulty,
 } from './difficulty';
