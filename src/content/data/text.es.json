@@ -1752,6 +1752,9 @@
     },
     "setup": {
       "drop": "Casilla dorada: {what} desde ahí tira a un Ahogado al abismo.",
+      "sink": "Casilla dorada: {what} desde ahí hunde a un Ahogado.",
+      "sinkMany": "Casilla dorada: {what} desde ahí hunde a {n} Ahogados a la vez.",
+      "guard": "Casilla azul: {what} desde ahí salva una casa de un Ahogado.",
       "shatter": "Casilla azul: {what} desde ahí rompe al Ahogado congelado."
     },
     "doomHint": "{doom} Toca Pista o Deshacer.",

@@ -67,8 +67,12 @@ export function mountSelection(scene: BattleCore): void {
     const kind = setupKind(setups);
     if (!kind) return line;
     const first = setups.find((x) => x.kind === kind)!;
-    return t(kind === 'drop' ? 'battle.setup.drop' : 'battle.setup.shatter', {
+    // The best sink names its count ("sinks 2 Drowned at once"): find the tile that sinks most.
+    let n = first.n ?? 1;
+    if (kind === 'sink') for (const x of setups) if (x.kind === 'sink' && (x.n ?? 0) > n) n = x.n!;
+    return t(kind === 'sink' && n > 1 ? 'battle.setup.sinkMany' : `battle.setup.${kind}`, {
       what: scene.abilityName(first.ability),
+      n,
     });
   }
 

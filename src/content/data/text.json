@@ -1768,6 +1768,9 @@
     },
     "setup": {
       "drop": "Gold tile: {what} from there drops a Drowned in the chasm.",
+      "sink": "Gold tile: {what} from there sinks a Drowned.",
+      "sinkMany": "Gold tile: {what} from there sinks {n} Drowned at once.",
+      "guard": "Blue tile: {what} from there stops a Drowned hitting a house.",
       "shatter": "Blue tile: {what} from there shatters the frozen Drowned."
     },
     "doomHint": "{doom} Tap Hint or Undo.",

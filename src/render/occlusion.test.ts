@@ -242,4 +242,21 @@ describe('occlusion', () => {
     o.update(0.05, PITCH, box, null);
     expect(o.unitFade[0]).toBe(0);
   });
+
+  it('hero30: an idle wright that only clips the one behind stays solid (landscape B3 start)', () => {
+    // Osric at (1,5), Hesper at (3,7): the same screen column, two rows nearer. At a low
+    // (landscape) pitch her hat reaches his feet: a clip, not a stack.
+    const LOW = (22 * Math.PI) / 180;
+    const m = board([]);
+    unit(m, 'osric', 1, 5, 'wright');
+    unit(m, 'hesper', 3, 7, 'wright');
+    const o = new Occlusion(m, boardQuery(m));
+    for (let i = 0; i < 10; i++) o.update(0.05, LOW, box, null);
+    expect([...o.unitFade.slice(0, 2)]).toEqual([0, 0]);
+    // One row nearer in the same column is a real stack: she ghosts, as before.
+    m.units[1]!.x = 2;
+    m.units[1]!.y = 6;
+    for (let i = 0; i < 10; i++) o.update(0.05, LOW, box, null);
+    expect(o.unitFade[1]).toBe(1);
+  });
 });
