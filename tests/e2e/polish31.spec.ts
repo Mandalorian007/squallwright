@@ -223,12 +223,14 @@ async function hintToPin(page: Page): Promise<void> {
   const ring = copyPattern('hint.try', {}, { anchor: true });
   // daily31: with no safe way to the bonus the first tap says so ("…Hint plays safe.").
   const ringOut = copyPattern('hint.tryOut', {}, { anchor: true });
+  // words36: the note that names the hero who can earn the ★.
+  const ringOutBy = copyPattern('hint.tryOutBy', {}, { anchor: true });
   await btn.tap();
   await expect
     .poll(async () => {
       if (await pin.isVisible()) return true;
       const line = (await help(page).textContent()) ?? '';
-      return ring.test(line) || ringOut.test(line);
+      return ring.test(line) || ringOut.test(line) || ringOutBy.test(line);
     })
     .toBe(true);
   if (await pin.isVisible()) return;

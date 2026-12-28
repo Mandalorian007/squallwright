@@ -4,7 +4,7 @@
       "fullName": "Wren Tallow",
       "title": "Stormcaller",
       "lore": "The guild's last lightning-hand. Her copper rod was pulled from the Engine itself.",
-      "tip": "Wren's Bolt zaps in a straight line. Hit water to zap everyone in it. Other heroes in the water take 1."
+      "tip": "Wren's Bolt strikes in a straight line. Bolt water to shock everyone in it. Other heroes in the water take 1."
     },
     "osric": {
       "fullName": "Osric Vane",
@@ -34,7 +34,7 @@
       "fullName": "Shellback",
       "title": "Drowned",
       "lore": "An old one, grown into a hull. Braces like an anchor.",
-      "tip": "Too heavy to push. Freeze it, then hit it: the ice cracks the shell."
+      "tip": "Too heavy to push. Rime it, then hit it: the ice cracks the shell."
     },
     "siphon": {
       "fullName": "Siphon",
@@ -51,7 +51,7 @@
     "harpooner": {
       "fullName": "Harpooner",
       "title": "Drowned",
-      "lore": "A drowned whaler. It still throws its line at anything warm.",
+      "lore": "A drowned whaler. It still casts its line at anything warm.",
       "tip": "Its hook flies {harpooner.length} tiles and hauls the first thing it catches {harpooner.drag} closer. Push it and the line moves too."
     },
     "raker": {
@@ -64,7 +64,7 @@
       "fullName": "The Maelstrom",
       "title": "The Engine's eye",
       "lore": "It turns on the bay floor and pulls in whatever comes close.",
-      "tip": "It sits in the river. Wren can zap the water to reach it."
+      "tip": "It sits in the river. Wren can Bolt the water to reach it."
     },
     "engine": {
       "fullName": "The Engine",
@@ -88,14 +88,14 @@
       "fullName": "Choir singer",
       "title": "Rime Fens' boss",
       "lore": "Three voices in the still pool, flood and frost by turns.",
-      "tip": "They share one pool. Wren can zap the pool to hit all three."
+      "tip": "They share one pool. Wren can Bolt the pool to hit all three."
     }
   },
   "weather": {
     "rain": {
       "name": "Rain",
       "text": "Rain soaks the puddle tiles. Wet ground carries lightning.",
-      "tip": "Wren: zap a soggy crowd."
+      "tip": "Wren: Bolt a soggy crowd."
     },
     "gust": {
       "name": "Wind",
@@ -241,7 +241,7 @@
     "move": "Tap a lit tile to move {hero}; Undo reverses it.",
     "ability": "Tap a lit target, then Confirm.",
     "endTurn": "Tap End turn when done, or Hint if stuck.",
-    "throwPick": "Tap Osric to throw a Drowned with Gust.",
+    "throwPick": "Tap Osric to hurl a Drowned with Gust.",
     "throwAim": "Osric's Gust: tap a marked Drowned, then Confirm.",
     "lancePick": "Tap Hesper to freeze a Drowned with Rime.",
     "lanceAim": "Hesper's Rime: tap a marked Drowned, then Confirm."
@@ -263,7 +263,7 @@
       },
       {
         "title": "Bolt, Gust, Rime",
-        "text": "Wren's Bolt zaps in a line. Osric's Gust hurls a Drowned into things. Hesper's Rime freezes one."
+        "text": "Wren's Bolt strikes in a line. Osric's Gust hurls a Drowned into things. Hesper's Rime freezes one."
       },
       {
         "title": "Use the weather",
@@ -322,7 +322,7 @@
     "tags": {
       "conducts": {
         "label": "Carries lightning",
-        "tip": "In water, Wren's Bolt runs through it. Zap the water to reach it."
+        "tip": "In water, Wren's Bolt runs through it. Bolt the water to reach it."
       },
       "chain": {
         "label": "Chain",
@@ -381,20 +381,20 @@
   },
   "kit": {
     "bolt": {
-      "verb": "Zap",
-      "line": "Zaps a tile {range} away in a line for {damage}. Chains through water. Other heroes in it take {shock}."
+      "verb": "Bolt",
+      "line": "Hits a tile {range} away in a line for {damage}. Chains through water. Other heroes in it take {shock}."
     },
     "gust": {
-      "verb": "Throw",
-      "line": "Throws the first unit within {max} tiles until it slams into something. Drowned take {damage}, heroes {nudge}.",
+      "verb": "Gust",
+      "line": "Hurls the first unit within {max} tiles until it slams into something. Drowned take {damage}, heroes {nudge}.",
       "crosswind": " Pushes his neighbours out."
     },
     "rime": {
-      "verb": "Freeze",
+      "verb": "Rime",
       "line": "Freezes the first unit {range} away. A Drowned takes {damage} and skips its attack. A hero can't be hurt."
     },
     "draft": {
-      "verb": "Pull",
+      "verb": "Draft",
       "line": "Pulls the first unit {range} away {size} tiles toward him. A Drowned takes {damage}."
     },
     "where": {
@@ -410,7 +410,7 @@
       "aimTiles": "{tap} a lit tile to aim",
       "waiting": "{tap} Confirm, or Undo to go back"
     },
-    "aria": "Ability card. {name}'s {ability}, {verb}: {line} {where}",
+    "aria": "Ability card. {name}'s {ability}: {line} {where}",
     "new": "New"
   },
   "words": {
@@ -545,7 +545,7 @@
       },
       "water": {
         "name": "River",
-        "text": "Carries lightning. Zap it to hit everyone standing in it."
+        "text": "Carries lightning. Bolt it to hit everyone standing in it."
       },
       "ice": {
         "name": "Ice",
@@ -852,7 +852,7 @@
       "boss": "boss: {boss}",
       "final": "final: {boss}",
       "weather": "Weather here",
-      "held": "{name}: held",
+      "held": "{name}: already won",
       "after": "{name}: after the others",
       "closed": "{name}: not open",
       "setOut": "Set out",
@@ -1124,13 +1124,6 @@
     "and": "{list} and {last}",
     "the": "the {name}",
     "by": "{place} by {foe}",
-    "verb": {
-      "bolt": "zap",
-      "gust": "hurl",
-      "rime": "freeze",
-      "draft": "pull",
-      "fallback": "use"
-    },
     "ability": {
       "bolt": "Bolt",
       "gust": "Gust",
@@ -1142,18 +1135,20 @@
       "name": "{name}",
       "through": "through {name}",
       "water": "the water",
-      "litTile": "the lit tile"
+      "litTile": "the lit tile",
+      "wet": "the wet ground"
     },
     "from": "the {name}",
     "fromName": "{name}",
     "rule": {
-      "dredger": "The water zaps and jams the Dredger.",
-      "choir": "{n, plural, =0 {The pool carries it to a singer.} one {The pool carries it to a singer.} other {The pool zaps # singers.}}",
+      "dredger": "The water shocks and jams the Dredger.",
+      "choir": "{n, plural, =0 {The pool carries it to a singer.} one {The pool carries it to a singer.} other {The pool shocks # singers.}}",
       "maelstrom": "{n, plural, =0 {The Maelstrom eats it.} one {The Maelstrom eats it.} other {The Maelstrom eats # of them.}}",
       "anchor": "The Anchor's chain grabs a Drowned instead."
     },
     "saves": "{n, plural, one {Saves a house.} other {Saves # houses.}}",
     "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
+    "killsThe": "Kills {name}.",
     "setsUp": "{n, plural, one {Sets up a kill.} other {Sets up # kills.}}",
     "costsHouse": "{n, plural, one {Costs a house.} other {Costs # houses.}}",
     "costsHero": "{who} −{n}.",
@@ -1162,7 +1157,7 @@
     "costsBoth": "House −{n}, {hero}",
     "win": "Wins the battle!",
     "winBonus": "Wins with the bonus ★!",
-    "winNoBonus": "Wins, but no bonus ★.",
+    "winNoBonus": "Wins, no ★.",
     "winNoBonusShort": "Wins, no ★.",
     "earns": "Earns ★.",
     "hits": "Hits for {n}.",
@@ -1176,11 +1171,12 @@
     "helpless": "{n, plural, one {Nothing stops that hit.} other {Nothing stops those hits.}}",
     "safe": "Every house is safe.",
     "idle": "{head} {names} {n, plural, one {is} other {are}} idle: tap End turn.",
-    "idleShort": "{head} {names}: nothing useful left.",
-    "idleAll": "{head} No hero has anything useful left.",
+    "idleShort": "{names}: nothing useful left. Tap End turn.",
+    "idleAll": "{head} Nothing useful left: tap End turn.",
     "endTurn": "{head} Tap End turn.",
     "try": "Try {who}. Tap Hint again to see where.",
-    "tryOut": "Try {who}. Hint won't get ★: needs {need}.",
+    "tryOut": "Hint skips ★: needs {need}.",
+    "tryOutBy": "Hint skips ★: needs {need} by {hero}.",
     "tryBack": "Try {who}. ★ is back in reach: follow Hint.",
     "need": {
       "multiKill": "a double kill",
@@ -1189,7 +1185,7 @@
       "bumpKill": "a bump kill",
       "crushKill": "a crush kill",
       "shatterKill": "a shatter",
-      "chainKill": "a water-bolt kill",
+      "chainKill": "a water Bolt kill",
       "feedKill": "a Maelstrom feed"
     },
     "bonusSetup": "Sets up ★.",
@@ -1216,9 +1212,9 @@
     "willDo": "Will do: {words}.",
     "step": "{name} will step here. Confirm, or tap again.",
     "aim": "Tap a lit tile to see what it will do.",
-    "canMoveThen": "Can move, then {verb}.",
+    "canMoveThen": "Can move, then use {verb}.",
     "canMove": "Can move.",
-    "movedThen": "Moved. Can still {verb}.",
+    "movedThen": "Moved. Can still use {verb}.",
     "moved": "Moved.",
     "pickOne": "Pick {name} ({verb})",
     "pickAll": "Pick a hero: {list}",
@@ -1226,8 +1222,8 @@
     "health": "{hp} of {max} health"
   },
   "cues": {
-    "throwPractice": "Calm turn: practice. Tap Osric, then throw the beetle.",
-    "boardNote": "Outlined: white ice stops chains, brown rock stops throws.",
+    "throwPractice": "Calm turn: practice. Tap Osric, then hurl the beetle.",
+    "boardNote": "Outlined: white ice stops chains, brown rock stops Gusts.",
     "lancePractice": "Calm turn: practice. Tap Hesper, then freeze a beetle.",
     "throwAimPractice": "Osric's Gust: tap the beetle, then Confirm.",
     "lanceAimPractice": "Hesper's Rime: tap a marked beetle, then Confirm.",
@@ -1270,6 +1266,7 @@
     }
   },
   "outcome": {
+    "someone": "one Drowned",
     "hitsHouse": "hits a house",
     "hitsHouses": "hits {n} houses",
     "goesDown": "{who} goes down",
@@ -1360,7 +1357,7 @@
       },
       "shellback": {
         "name": "Shellback",
-        "line": "Its shell blocks {shellback.armor} of every hit. Freeze it with Rime, then hit it: ice cracks the shell."
+        "line": "Its shell blocks {shellback.armor} of every hit. Rime it, then hit it: ice cracks the shell."
       },
       "siphon": {
         "name": "Siphon",
@@ -1380,7 +1377,7 @@
       },
       "dredger": {
         "name": "The Dredger",
-        "line": "Wren: zap the water beside it. The shock stops its dig."
+        "line": "Wren: Bolt the water beside it. The shock stops its dig."
       },
       "anchor": {
         "name": "The Anchor",
@@ -1388,11 +1385,11 @@
       },
       "singer": {
         "name": "The Choir",
-        "line": "They share one pool. Wren can zap the pool to hit all three."
+        "line": "They share one pool. Wren can Bolt the pool to hit all three."
       },
       "maelstrom": {
         "name": "The Maelstrom",
-        "line": "It sits in the river. Wren can zap the water to reach it."
+        "line": "It sits in the river. Wren can Bolt the water to reach it."
       },
       "engine": {
         "name": "The Engine",
@@ -1847,7 +1844,7 @@
         "bumpKill": "{n, plural, one {Kill a Drowned with a bump} other {Kill # Drowned with bumps}}",
         "crushKill": "{n, plural, one {Push a Drowned into another to kill it} other {Kill # Drowned by pushing them into others}}",
         "shatterKill": "{n, plural, one {Shatter a frozen Drowned} other {Shatter # frozen Drowned}}",
-        "chainKill": "{n, plural, one {Kill a Drowned with a bolt through water} other {Kill # Drowned with bolts through water}}",
+        "chainKill": "{n, plural, one {Kill a Drowned with a Bolt through water} other {Kill # Drowned with Bolts through water}}",
         "feedKill": "{n, plural, one {Feed a Drowned to the Maelstrom} other {Feed # Drowned to the Maelstrom}}"
       },
       "chip": {
@@ -1859,7 +1856,7 @@
         "bumpKill": "Bump kill",
         "crushKill": "Crush",
         "shatterKill": "Shatter",
-        "chainKill": "Water zap",
+        "chainKill": "Water Bolt",
         "feedKill": "Feed it"
       },
       "count": "{label} {count}/{n}",
@@ -1905,7 +1902,7 @@
   "juice": {
     "townSafe": "TOWN SAFE!",
     "sunk": "SUNK!",
-    "zapped": "ZAPPED!",
+    "zapped": "SHOCKED!",
     "shattered": "SHATTERED!",
     "frozen": "FROZEN!",
     "blown": "BLOWN AWAY!",

@@ -403,7 +403,7 @@ describe('HUD', () => {
     // Armed, the button is the ability's panel (input3): numbers, effect, what to tap.
     expect(q('.sw-abil__who')?.textContent).toBe(`${HEROES.wren.name}: aiming Bolt`);
     expect(bolt.textContent).toMatch(`Hits ${loadContent().abilities.bolt.damage} · range 1–4`);
-    expect(bolt.textContent).toMatch(/Zap in a straight line/);
+    expect(bolt.textContent).toMatch(/Strike in a straight line/);
     expect(bolt.textContent).toMatch(copyPattern('hud.abil.markedTile'));
     expect(move?.getAttribute('aria-pressed')).toBe('false');
     move?.click();

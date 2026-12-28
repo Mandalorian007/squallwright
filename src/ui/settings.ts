@@ -127,6 +127,14 @@ const CSS = `
 .tc-panel:has(> .sw-set) { display: flex; flex-direction: column; overflow: hidden; }
 .tc-panel > .sw-set { flex: 0 1 auto; min-height: 0; max-width: 100%; }
 .sw-set__list { scroll-padding-block: 8px; }
+/* words36 (panel23k-a #4, 844x390: Text size and the rows below sat clipped under the list's edge
+   with no sign of them): while more of the list is below, its bottom edge fades and a chevron
+   sits on it; both go once the list is scrolled to its end. The chevron takes no room and no taps. */
+.sw-set__list[data-more] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.45));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0.45)); }
+.sw-set__list[data-more]::after { content: '\\25BC'; position: sticky; bottom: 0; align-self: center; height: 0;
+  margin-top: -10px; overflow: visible; pointer-events: none; font: 900 20px/1 var(--sc-font); color: var(--sc-gold);
+  transform: translateY(-24px); text-shadow: 0 2px 0 var(--sc-line); }
 .sw-set { ${TOKENS}
   font-family: var(--sw-font-body); color: var(--sc-text); display: flex; flex-direction: column;
   gap: 12px; width: min(calc(100vw - 64px), 460px); text-align: left; max-height: 86vh; }
@@ -496,15 +504,79 @@ export function openSettings(opts: SettingsOptions): () => void {
   return close;
 }
 
+/** words36: how long after a pointer event a focus is the pointer's, not the keyboard's. */
+const POINTER_FOCUS_MS = 1000;
+
 /**
  * focus35: a control focused in the scrolling list (Tab, the arrow keys) or a section opened in it
  * (a `<details>`) is scrolled wholly into the list's view, never left under its edge.
  */
 function keepInView<T extends HTMLElement>(list: T): T {
   const show = (e: Element | null) => e?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  list.addEventListener('focusin', (e) => show(e.target as Element | null));
-  list.addEventListener('toggle', (e) => show(e.target as Element | null), true);
+  // words36 (panel23k-b #2: a tap on "On" at the list's clip edge focused it, the list scrolled
+  // 33px, and the click landed on the row, so the setting stayed off): focus that a tap or click
+  // gives is never scrolled. A touch focuses on the compatibility mousedown, after touchend, so
+  // any focus soon after a pointer event counts as the pointer's.
+  let pointerAt = Number.NEGATIVE_INFINITY;
+  const pointed = () => {
+    pointerAt = performance.now();
+  };
+  list.addEventListener('pointerdown', pointed, true);
+  list.addEventListener('pointerup', pointed, true);
+  // A key pressed after the tap (Tab, the arrows) moves focus by keyboard: that focus is shown.
+  const doc = list.ownerDocument;
+  let shown = false;
+  const keyed = () => {
+    pointerAt = Number.NEGATIVE_INFINITY;
+    if (list.isConnected) shown = true;
+    else if (shown) doc.removeEventListener('keydown', keyed, true); // the sheet has closed
+  };
+  doc.addEventListener('keydown', keyed, true);
+  // The browser's own focus-on-press may scroll too: a pressed button takes focus here, unscrolled.
+  list.addEventListener(
+    'mousedown',
+    (e) => {
+      const b = (e.target as Element | null)?.closest?.('button');
+      if (!b || !list.contains(b)) return;
+      pointed();
+      e.preventDefault();
+      b.focus({ preventScroll: true });
+    },
+    true,
+  );
+  list.addEventListener('focusin', (e) => {
+    if (performance.now() - pointerAt < POINTER_FOCUS_MS) return;
+    show(e.target as Element | null);
+  });
+  list.addEventListener(
+    'toggle',
+    (e) => {
+      show(e.target as Element | null);
+      moreCue(list);
+    },
+    true,
+  );
+  watchMore(list);
   return list;
+}
+
+/** words36: marks a list with more rows below its edge (`data-more`), for the scroll cue. */
+export function moreCue(list: HTMLElement): boolean {
+  const more = list.scrollHeight - list.scrollTop - list.clientHeight > 4;
+  if (more) list.setAttribute('data-more', '');
+  else list.removeAttribute('data-more');
+  return more;
+}
+
+/** words36: keeps `data-more` true to the list as it scrolls, resizes and fills. */
+function watchMore(list: HTMLElement): void {
+  const check = () => moreCue(list);
+  list.addEventListener('scroll', check, { passive: true });
+  const win = list.ownerDocument.defaultView;
+  const RO = (win as (Window & { ResizeObserver?: typeof ResizeObserver }) | null)?.ResizeObserver;
+  if (RO) new RO(check).observe(list);
+  // Checked once the sheet is laid out (it is built before it is shown).
+  win?.requestAnimationFrame?.(() => win.requestAnimationFrame?.(check));
 }
 
 /** The difficulty words (text.json `difficulty`). */

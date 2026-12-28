@@ -10,7 +10,14 @@
 
 import { t } from '../content/copy';
 import type { Action, Coord, GameState, Unit } from '../rules/types';
-import { HINT_WORDS, splitArticle, unitName, unitShort, WRIGHT_NAME } from './words';
+import {
+  HINT_WORDS,
+  splitArticle,
+  unitName,
+  unitShort,
+  WRIGHT_ABILITIES,
+  WRIGHT_NAME,
+} from './words';
 
 /**
  * The Hint's plan as this module reads it: the shape `hintPlan` (controller/assist.ts) returns.
@@ -47,6 +54,8 @@ export interface HintPlan {
     bonus?: 'earns' | 'plus' | 'loses' | null;
     /** hint34: the health each hero loses to the steps themselves, as the board's chip shows it. */
     hurt?: readonly { unit: string; damage: number }[];
+    /** words36: the def of the one Drowned killed, when it is not the unit aimed at. */
+    killedOther?: string | null;
   } | null;
   /** refine4 #2: 2 when this step finishes the plan the last hint made. */
   part?: 1 | 2;
@@ -125,14 +134,6 @@ export interface HintFocus {
   doomed?: boolean;
 }
 
-/** The verb each ability takes in a hint ("Wren zaps the beetle"): one name, one verb. */
-const VERB: Record<string, string> = {
-  bolt: t('hint.verb.bolt'),
-  gust: t('hint.verb.gust'),
-  rime: t('hint.verb.rime'),
-  draft: t('hint.verb.draft'),
-};
-
 /** The ability's one name (Bolt, Gust, Rime). */
 const ABILITY: Record<string, string> = {
   bolt: t('hint.ability.bolt'),
@@ -152,6 +153,33 @@ const NEED: Partial<Record<string, string>> = {
   chainKill: t('hint.need.chainKill'),
   feedKill: t('hint.need.feedKill'),
 };
+
+/**
+ * words36 (panel23k-a #1: "Try Osric. Hint won't get ★: needs a water-bolt kill." when only
+ * Wren bolts): the abilities that can earn each bonus goal, so the ★ note names the hero who
+ * can earn it, or no hero at all. Goals any hero can make (a double kill, a shatter, the
+ * weather) name nobody.
+ */
+const NEED_ABILITY: Partial<Record<string, readonly string[]>> = {
+  chainKill: ['bolt'],
+  fallKill: ['gust', 'draft'],
+  crushKill: ['gust', 'draft'],
+  bumpKill: ['gust', 'draft'],
+  feedKill: ['gust', 'draft'],
+};
+
+/** words36: the one hero on the board who can earn this goal, or null (none, or several). */
+export function bonusHero(state: GameState, kind: string): string | null {
+  const need = NEED_ABILITY[kind];
+  if (!need) return null;
+  const able = (state.battle?.units ?? []).filter(
+    (u) =>
+      u.side === 'wright' &&
+      u.hp > 0 &&
+      (WRIGHT_ABILITIES as Record<string, readonly string[]>)[u.def]?.some((a) => need.includes(a)),
+  );
+  return able.length === 1 ? wrightName(able[0]!.id) : null;
+}
 
 const wrightName = (id: string): string =>
   (WRIGHT_NAME as Record<string, string>)[id] ?? id.charAt(0).toUpperCase() + id.slice(1);
@@ -206,14 +234,16 @@ function targetWords(
   if (there && there.id !== a.unit) return nameOf(there);
   const b = state.battle;
   const tile = b?.tiles[a.y * (b?.width ?? 0) + a.x];
-  const place = tile?.kind === 'water' ? t('hint.to.water') : t('hint.to.litTile');
+  // words36 (panel23k-a nit: "Bolt the lit tile" beside "Bolt the water"): wet ground carries
+  // the Bolt like water, so it is named for what it is.
+  const place =
+    tile?.kind === 'water'
+      ? t('hint.to.water')
+      : tile?.kind === 'ground' && tile.wet > 0
+        ? t('hint.to.wet')
+        : t('hint.to.litTile');
   const foe = bare ? undefined : nearestFoe(state, a.x, a.y);
   return foe ? t('hint.by', { place, foe: nameOf(foe) }) : place;
-}
-
-/** "Bolt zaps in a straight line": the ability's one name with its verb, for the aim line. */
-export function abilityVerb(ability: string): string {
-  return VERB[ability] ?? t('hint.verb.fallback');
 }
 
 /**
@@ -261,7 +291,11 @@ export function gains(plan: HintPlan, compact = false): string {
   // daily31: a step that only makes sense for the star says so ("Sets up the ★.").
   else if (plan.route === 'setup' || plan.route === 'keeps') out.push(t('hint.bonusSetup'));
   if (g.saved > 0) out.push(t('hint.saves', { n: g.saved }));
-  if (g.kills > 0) out.push(t('hint.kills', { n: g.kills }));
+  // words36 (panel23k-a nit: "Bolt the dredger. Kills one." when the beetle died): a lone
+  // kill that is not the unit aimed at is named.
+  if (g.kills === 1 && g.killedOther)
+    out.push(t('hint.killsThe', { name: killName(g.killedOther) }));
+  else if (g.kills > 0) out.push(t('hint.kills', { n: g.kills }));
   // fix30a: a Drowned the coming turn sinks is set up, not killed: the cast's chips say "Hits for
   // 2 · freezes", and "Kills one." over them read as a promise the cast does not keep.
   else if ((g.setsUp ?? 0) > 0) out.push(t('hint.setsUp', { n: g.setsUp ?? 0 }));
@@ -270,6 +304,12 @@ export function gains(plan: HintPlan, compact = false): string {
   const shield = g.shields.find((c) => c.damage > 0);
   if (shield) out.push(t('hint.shields', { who: wrightName(shield.unit), n: shield.damage }));
   return out.length ? ` ${out.slice(0, 2).join(' ')}` : '';
+}
+
+/** words36: "the beetle" (es "al escarabajo"), "a la draga": the unit a kill names. */
+function killName(def: string): string {
+  const { plain, rest } = splitArticle(unitShort(def));
+  return plain ? t('hint.to.the', { name: rest }) : t('hint.to.name', { name: rest });
 }
 
 /** A Drowned in a sentence: "the Anchor" (a boss keeps its capital), "the beetle" (es "del"). */
@@ -351,19 +391,31 @@ export function describeHint(
     const n = idle.length > 1 ? 2 : 1;
     const text = !names
       ? t('hint.endTurn', { head })
-      : ([t('hint.idle', { head, names, n }), t('hint.idleShort', { head, names, n })].find(
-          (l) => wordCount(l) <= 10,
-        ) ?? t('hint.idleAll', { head }));
+      : ((wordCount(t('hint.idle', { head, names, n })) <= 10
+          ? t('hint.idle', { head, names, n })
+          : null) ??
+        // words36 (panel23k-a #3): the short and the all-heroes lines end "Tap End turn." too;
+        // the short line drops the head to fit, since naming the idle heroes matters more.
+        (wordCount(t('hint.idleShort', { names, n })) <= 10
+          ? t('hint.idleShort', { names, n })
+          : null) ??
+        t('hint.idleAll', { head }));
     return { text, unit: null, tiles: [], select: null, kind: plan.kind };
   }
   const who = wrightName(a.unit);
   if (stage === 1) {
     // daily31 (panel23g-b #1): no safe way to the bonus goal is said early, in one short line,
     // not left for the last turn's "Wins, no ★".
-    const need = plan.bonusOut ? NEED[state.battle.bonus?.kind ?? ''] : null;
+    // words36 (panel23k-a #1): the ★ note never says "Try Osric" over a goal only Wren can
+    // earn. It names the hero who can earn it ("… by Wren."), or no hero.
+    const kind = state.battle.bonus?.kind ?? '';
+    const need = plan.bonusOut ? NEED[kind] : null;
+    const earner = need ? bonusHero(state, kind) : null;
     return {
       text: need
-        ? t('hint.tryOut', { who, need })
+        ? earner
+          ? t('hint.tryOutBy', { need, hero: earner })
+          : t('hint.tryOut', { need })
         : plan.bonusBack
           ? t('hint.tryBack', { who })
           : t('hint.try', { who }),

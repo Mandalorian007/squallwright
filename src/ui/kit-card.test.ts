@@ -110,13 +110,10 @@ describe('createKitStrip', () => {
     expect(s.el.hasAttribute('data-off')).toBe(false);
     const gust = loadContent().abilities.gust.name;
     expect(s.el.textContent).toContain(gust);
-    expect(s.el.textContent).toContain(t('kit.gust.verb'));
+    // words36: the card's title is the ability's one name, no second verb beside it.
+    expect(s.el.querySelector('.sw-kit__title')?.textContent).toBe(gust);
     expect(s.el.getAttribute('aria-label')).toMatch(
-      copyPattern('kit.aria', {
-        name: HEROES.osric.name,
-        ability: gust,
-        verb: t('kit.gust.verb').toLowerCase(),
-      }),
+      copyPattern('kit.aria', { name: HEROES.osric.name, ability: gust }),
     );
     s.update(view(null));
     expect(s.el.hasAttribute('data-off')).toBe(true);

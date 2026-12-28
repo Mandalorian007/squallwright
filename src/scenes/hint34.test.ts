@@ -144,7 +144,6 @@ describe('hint34: the hero price', () => {
 
 describe('hint34: End turn only when nothing useful is left', () => {
   it('names every idle hero, in ten words or fewer, and never says "Tap End turn" over them', () => {
-    const end = t('hint.endTurn', { head: '' }).trim();
     let idle = 0;
     let many = 0;
     const bad: string[] = [];
@@ -157,7 +156,10 @@ describe('hint34: End turn only when nothing useful is left', () => {
       if (!free.length) return;
       idle++;
       if (free.length > 1) many++;
-      if (text.includes(end)) bad.push(`${d} ${text}`);
+      // words36: idle lines end "Tap End turn." too, but are never the bare End turn line.
+      const end = t('hint.endTurn', { head: '' }).trim();
+      const before = text.slice(0, text.length - end.length);
+      if (text.endsWith(end) && !before.includes(':')) bad.push(`${d} ${text}`);
       if (text !== t('hint.idleAll', { head: `${text.split('.')[0]}.` }))
         for (const u of free) if (!text.includes(nameOf(u))) bad.push(`${d} ${text} (${u})`);
       expect(wordCount(text), text).toBeLessThanOrEqual(10);
@@ -181,9 +183,9 @@ describe('hint34: End turn only when nothing useful is left', () => {
     ]) {
       const f = describeHint(s, { ...none, kind: 'safe', risk: 0, idle })!;
       expect(f.text).not.toBe(t('hint.endTurn', { head: t('hint.safe') }));
-      // Three names do not fit in ten words: "No hero has anything useful left."
-      if (idle.length === 3) expect(f.text).toBe(t('hint.idleAll', { head: t('hint.safe') }));
-      else for (const u of idle) expect(f.text).toContain(nameOf(u));
+      // words36: the short line drops the head, so even three names fit in ten words.
+      for (const u of idle) expect(f.text).toContain(nameOf(u));
+      expect(f.text.endsWith(t('hint.endTurn', { head: '' }).trim())).toBe(true);
       expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
     }
     // No hero left to act: then, and only then, the bare End turn line.

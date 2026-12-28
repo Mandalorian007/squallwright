@@ -8,7 +8,7 @@ import text from '../content/data/text.json';
 import { HEROES } from '../content/registry';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { BonusDef, GameState } from '../rules/types';
-import { describeHint, type HintPlan, wordCount } from './hint';
+import { bonusHero, describeHint, type HintPlan, wordCount } from './hint';
 import { battleOf } from './testing';
 
 const KINDS = [
@@ -59,7 +59,10 @@ describe('daily31: the Hint says when it sees no safe way to the bonus goal', ()
     for (const kind of KINDS) {
       const state = withGoal({ kind, n: 2 });
       const f = describeHint(state, step({ bonusOut: true }), false, 1)!;
-      expect(f.text).toBe(t('hint.tryOut', { who, need: t(`hint.need.${kind}`) }));
+      // words36: the note names the one hero who can earn the ★, or no hero.
+      const hero = bonusHero(state, kind);
+      const need = t(`hint.need.${kind}`);
+      expect(f.text).toBe(hero ? t('hint.tryOutBy', { need, hero }) : t('hint.tryOut', { need }));
       expect(f.text).toContain('★');
       expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
     }
@@ -73,8 +76,10 @@ describe('daily31: the Hint says when it sees no safe way to the bonus goal', ()
       for (const kind of KINDS) {
         const need = table.hint.need[kind];
         expect(need, kind).toBeTruthy();
-        const line = table.hint.tryOut.replace('{who}', longest).replace('{need}', need);
-        expect(wordCount(line), line).toBeLessThanOrEqual(10);
+        for (const key of ['tryOut', 'tryOutBy'] as const) {
+          const line = table.hint[key].replace('{hero}', longest).replace('{need}', need);
+          expect(wordCount(line), line).toBeLessThanOrEqual(10);
+        }
       }
     }
   });

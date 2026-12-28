@@ -183,6 +183,12 @@ const heroPrices = (line: string, heroes: string[]) =>
   [...line.matchAll(PRICE)].filter((m) => heroes.includes(m[1]!)).map((m) => `${m[1]} −${m[2]}`);
 
 const END = copy('hint.endTurn', { head: '' }).trim();
+/**
+ * The bare "… Tap End turn." line (nobody free). words36: the idle lines ("Wren and Osric:
+ * nothing useful left. Tap End turn.") end the same way, so they are told apart by their colon.
+ */
+const bareEnd = (line: string): boolean =>
+  line.endsWith(END) && !line.slice(0, line.length - END.length).includes(':');
 const CLAIMS = [copy('hint.bonusSetup'), copy('hint.hold')];
 
 interface Tally {
@@ -224,7 +230,7 @@ async function follow(page: Page, need: string | null, turns: number, tally: Tal
       const last = h.taps.at(-1)?.line ?? '';
       if (!h.step) {
         // 3. "Tap End turn." only with nobody free.
-        if (last.includes(END)) {
+        if (bareEnd(last)) {
           tally.ends++;
           const free = await canAct(page);
           expect(free, `${last} while ${free.join(', ')} can act`).toEqual([]);

@@ -433,7 +433,8 @@ export function createKitStrip(doc: Document, onTap: () => void): KitStrip {
       el.dataset.state = v.state.kind;
       const name = (WRIGHT_NAME as Record<string, string>)[v.hero] ?? v.hero;
       const abilityName = ABILITY_NAME[a] ?? a;
-      set(title, `${abilityName} \u00b7 ${w.verb}`);
+      // words36: the ability's one name, no second verb beside it ("GUST · THROW").
+      set(title, abilityName);
       set(line, w.line);
       const whereText = kitWhere(v.state, v.tap);
       set(where, whereText);
@@ -454,7 +455,6 @@ export function createKitStrip(doc: Document, onTap: () => void): KitStrip {
         t('kit.aria', {
           name,
           ability: abilityName,
-          verb: w.verb.toLowerCase(),
           line: w.line,
           where: whereText,
         }).trim(),

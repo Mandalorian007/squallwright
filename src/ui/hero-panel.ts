@@ -21,7 +21,7 @@ import type { AbilityId, BattleState, GameEvent, Unit, WrightId } from '../rules
 import { wrightFace } from './glyphs';
 import { kitWords } from './kit-card';
 import { outcomeChips, outcomeWords } from './outcome';
-import { WRIGHT_ABILITIES, WRIGHT_COLOR, WRIGHT_NAME } from './words';
+import { ABILITY_NAME, WRIGHT_ABILITIES, WRIGHT_COLOR, WRIGHT_NAME } from './words';
 
 export interface HeroPanelView {
   /** Phone portrait, the player's turn, not deploying, no panel over it. */
@@ -55,6 +55,15 @@ export interface HeroWords {
   line: string;
   tone: HeroTone;
 }
+
+/**
+ * words36 (panel23k-a #2: the picker said "Zap, Throw, Freeze" while the card and Hint said
+ * Bolt, Gust, Rime): the picker names each hero's ability by its one name.
+ */
+const abilityOf = (id: WrightId): string => {
+  const a = WRIGHT_ABILITIES[id]?.[0];
+  return a ? (ABILITY_NAME[a] ?? a) : '';
+};
 
 const verbOf = (id: WrightId, b: BattleState | null): string => {
   const a = WRIGHT_ABILITIES[id]?.[0];
@@ -241,7 +250,7 @@ export function createHeroPanel(
               const n = doc.createElement('b');
               n.textContent = WRIGHT_NAME[id];
               const s = doc.createElement('span');
-              s.textContent = verbOf(id, v.battle);
+              s.textContent = abilityOf(id);
               bt.append(n, s);
               bt.setAttribute(
                 'aria-label',
@@ -256,9 +265,7 @@ export function createHeroPanel(
           'aria-label',
           t('heroPanel.pickAll', {
             list: v.ready
-              .map((id) =>
-                t('heroPanel.pickItem', { name: WRIGHT_NAME[id], verb: verbOf(id, v.battle) }),
-              )
+              .map((id) => t('heroPanel.pickItem', { name: WRIGHT_NAME[id], verb: abilityOf(id) }))
               .join('; '),
           }),
         );

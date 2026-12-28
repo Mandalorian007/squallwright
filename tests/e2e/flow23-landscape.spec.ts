@@ -2,7 +2,7 @@
  * flow23 (panel23 #10), phone landscape polish:
  *  - a bark hangs under the top bar, clear of the help line, so the help line keeps its words
  *    (it went blank: an empty bar); in portrait the pill sits on the line and its words step aside;
- *  - the picked hero's card reads "Aiming Zap" while an ability is armed, not "Ready";
+ *  - the picked hero's card reads "Aiming Bolt" while an ability is armed, not "Ready";
  *  - the story card shows its whole stage (the scene and the speaker) beside the lines, not a
  *    third-of-the-screen strip with the speaker hidden.
  */
