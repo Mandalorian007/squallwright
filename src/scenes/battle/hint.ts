@@ -27,6 +27,9 @@ export function mountHint(scene: BattleCore): void {
   // flow15: the Hint teaches in two taps: 1 rings the hero, 2 shows where. The hero rung last.
   scene.hintHero = null;
 
+  /** daily31: the Hint has said it sees no safe way to the bonus goal (once a battle). */
+  let outTold = false;
+
   // ---- the Hint (D-032, lane help) -------------------------------------------------------------
 
   /**
@@ -34,8 +37,6 @@ export function mountHint(scene: BattleCore): void {
    * the preview chip (and a move's ghost) show at once and one tap on the glow does it; pulse
    * the tile and, after a move, the target it sets up. With no step, say why and point at End turn.
    */
-  let outTold = false;
-
   function showHint() {
     // final5: an intro card is about to open; the Hint waits for it (silently: it is coming).
     if (scene.introPending()) return;

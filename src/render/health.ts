@@ -268,6 +268,8 @@ interface Plate {
   py: number;
   /** The caret's offset from the plate's left edge, CSS px, as last written. */
   cx: number;
+  /** This frame: the unit's index in `frame`'s list (its box in `bodies`). */
+  ui: number;
   /** This frame: shown, the anchor over the head, and the placed bottom centre. */
   want: boolean;
   ax: number;
@@ -298,6 +300,109 @@ const GAP = 2;
 export function plateReach(max: number): number {
   return GAP + CARET + plateSize(max)[1];
 }
+/** The share of another unit's body a plate may cover before it steps aside (daily31). */
+export const PLATE_COVER = 0.06;
+
+/**
+ * The share of a body's screen box (x0..x1 across, y0 its top, y1 its feet) that a plate w by h
+ * covers when its bottom centre is at (ax, ay). Pure.
+ */
+export function plateCover(
+  ax: number,
+  ay: number,
+  w: number,
+  h: number,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+): number {
+  const iw = Math.min(ax + w / 2, x1) - Math.max(ax - w / 2, x0);
+  const ih = Math.min(ay, y1) - Math.max(ay - h, y0);
+  const area = (x1 - x0) * (y1 - y0);
+  return iw <= 0 || ih <= 0 || area <= 0 ? 0 : (iw * ih) / area;
+}
+
+/**
+ * daily31: how far a plate steps aside (CSS px, + right) so it clears another unit's body it
+ * would cover more than PLATE_COVER of. It steps to the side its own head is on (to the right
+ * when one stands straight behind the other), and no further than half its width, so its caret
+ * still points down at its own head. Pure.
+ */
+export function plateDodge(
+  ax: number,
+  ay: number,
+  w: number,
+  h: number,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+): number {
+  if (plateCover(ax, ay, w, h, x0, x1, y0, y1) <= PLATE_COVER) return 0;
+  const right = ax >= (x0 + x1) / 2;
+  const need = right ? x1 + CLEAR - (ax - w / 2) : x0 - CLEAR - (ax + w / 2);
+  const cap = w / 2;
+  return Math.max(-cap, Math.min(cap, need));
+}
+
+/** A step must beat a nearer one by this share of a body to be taken (no flicker on a tie). */
+const STEP_WINS = 0.02;
+
+/**
+ * daily31 (panel23g-b #2: "Hesper stands directly in front of Wren. Her pip plate sits on Wren's
+ * body"): the step aside (CSS px, + right) that takes a plate off the other units' bodies.
+ * `bodies` is x, y, w, h per unit (w 0 for none) and `self` the plate's own unit. Of staying put
+ * and of stepping clear of each body it covers, to either side, it takes the place where the
+ * most-covered body is covered least; so a step never lands it on a third unit, and in a crowd
+ * with no free side it stays where it does least harm. Pure.
+ */
+export function plateStep(
+  ax: number,
+  ay: number,
+  w: number,
+  h: number,
+  bodies: readonly number[],
+  self: number,
+): number {
+  const worst = (dx: number): number => {
+    let m = 0;
+    for (let i = 0; i * 4 + 3 < bodies.length; i++) {
+      const bw = bodies[i * 4 + 2]!;
+      if (i === self || bw <= 0) continue;
+      const bx = bodies[i * 4]!;
+      const by = bodies[i * 4 + 1]!;
+      const c = plateCover(ax + dx, ay, w, h, bx, bx + bw, by, by + bodies[i * 4 + 3]!);
+      if (c > m) m = c;
+    }
+    return m;
+  };
+  let best = 0;
+  let least = worst(0);
+  if (least <= PLATE_COVER) return 0;
+  for (let i = 0; i * 4 + 3 < bodies.length; i++) {
+    const bw = bodies[i * 4 + 2]!;
+    if (i === self || bw <= 0) continue;
+    const bx = bodies[i * 4]!;
+    const by = bodies[i * 4 + 1]!;
+    const d = plateDodge(ax, ay, w, h, bx, bx + bw, by, by + bodies[i * 4 + 3]!);
+    if (d === 0) continue;
+    // Its own side first, then the other way round the same body.
+    const other = Math.max(
+      -w / 2,
+      Math.min(w / 2, d > 0 ? bx - CLEAR - (ax + w / 2) : bx + bw + CLEAR - (ax - w / 2)),
+    );
+    for (const dx of [d, other]) {
+      const m = worst(dx);
+      if (m < least - STEP_WINS || (m < least + 1e-9 && Math.abs(dx) < Math.abs(best))) {
+        least = m;
+        best = dx;
+      }
+    }
+  }
+  return best;
+}
+
 /** Most tries to clear one plate of the others before it settles where it is. */
 const TRIES = 8;
 /** How far past its own width a plate may step aside from its head before it goes up, px. */
@@ -512,6 +617,7 @@ export class HealthPips {
         }
       }
       p.want = show;
+      p.ui = i;
       // A preview is read against the unit at rest; mid-playback health never over-marks.
       const lose = Math.min(l.lose, u.hp);
       if (
@@ -584,7 +690,7 @@ export class HealthPips {
     }
     for (let a = 0; a < m; a++) {
       const p = this.plates[ord[a]!]!;
-      p.x = p.ax;
+      p.x = p.ax + (this.bodies ? plateStep(p.ax, p.ay, p.w, p.h, this.bodies, p.ui) : 0);
       p.y = p.ay;
       for (let t = 0; t < TRIES; t++) {
         let hit: Plate | null = null;
@@ -665,6 +771,7 @@ export class HealthPips {
       px: Number.NaN,
       py: Number.NaN,
       cx: Number.NaN,
+      ui: -1,
       want: false,
       ax: 0,
       ay: 0,

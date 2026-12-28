@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TileKind } from '../rules/types';
 import { boardQuery } from './board-query';
 import { BoardModel, newTileView, newUnitView, type UnitView } from './model';
+import { nudgeX, nudgeZ, stepNudges } from './nudge';
 import { Occlusion, previewTouched, type UnitBox } from './occlusion';
 
 const PITCH = (30 * Math.PI) / 180;
@@ -258,5 +259,38 @@ describe('occlusion', () => {
     m.units[1]!.y = 6;
     for (let i = 0; i < 10; i++) o.update(0.05, LOW, box, null);
     expect(o.unitFade[1]).toBe(1);
+  });
+});
+
+// daily31 (panel23g-b: "Hesper drew as a flat disc" on Daily #14 T3 with Osric picked): that was
+// glyph9's idle ghost. She stood straight in front of Wren, so her model faded and only her base
+// ring and hat tip showed. Two heroes a tile apart in one column now step apart (nudge.ts), so
+// neither hides the other and neither fades.
+describe('daily31: heroes one behind the other step apart, and neither ghosts', () => {
+  const stepped = (u: UnitView, out: UnitBox): boolean => {
+    box(u, out);
+    out.cx += nudgeX(u.nudge);
+    out.cz += nudgeZ(u.nudge);
+    return true;
+  };
+
+  it('at the upright and at the low camera, whoever is picked', () => {
+    for (const pitch of [(62 * Math.PI) / 180, PITCH]) {
+      const m = board([]);
+      unit(m, 'wren', 3, 3, 'wright');
+      unit(m, 'hesper', 4, 4, 'wright');
+      unit(m, 'osric', 6, 1, 'wright');
+      const o = new Occlusion(m, boardQuery(m));
+      // As the report had it: with no step aside she ghosts (a low camera's stack).
+      o.keepSelf = 'osric';
+      for (let i = 0; i < 10; i++) o.update(0.05, pitch, stepped, null);
+      if (pitch === PITCH) expect(o.unitFade[1]).toBe(1);
+      for (let i = 0; i < 80; i++) stepNudges(m.units, 1 / 20);
+      for (const self of ['osric', 'wren', 'hesper', null]) {
+        o.keepSelf = self;
+        for (let i = 0; i < 10; i++) o.update(0.05, pitch, stepped, null);
+        expect([...o.unitFade.slice(0, 3)]).toEqual([0, 0, 0]);
+      }
+    }
   });
 });

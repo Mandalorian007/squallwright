@@ -26,6 +26,14 @@ import type { UnitView } from './model';
 /** How far a unit steps aside from one neighbour, world units (a tile is 1; a body ~0.7). */
 export const NUDGE = 0.19;
 
+/**
+ * daily31: the most two units side by side in one screen row (a column, √2, apart) may close
+ * between them, world units. Half a step: their bases and a Drowned's legs still stand clear.
+ */
+export const ROW_GIVE = NUDGE / 2;
+/** Rounds of handing back per sweep. */
+const ROW_ROUNDS = 4;
+
 /** Is the tile at (x, y) a standing prop (a house, a rock, a hill)? Off the board: no. */
 export type Solid = (x: number, y: number) => boolean;
 /** Ease rate, per second. */
@@ -39,6 +47,8 @@ const MAX = 64;
 const SWEEPS = 12;
 const goal = new Float64Array(MAX);
 const next = new Float64Array(MAX);
+/** Each unit's goal without the front-and-behind pairs (the first pass of `solve`). */
+const lean = new Float64Array(MAX);
 const tx = new Int16Array(MAX);
 const ty = new Int16Array(MAX);
 const ok = new Uint8Array(MAX);
@@ -66,8 +76,38 @@ function solve(units: readonly UnitView[], solid?: Solid): void {
     tx[i] = Math.round(u.x);
     ty[i] = Math.round(u.y);
     goal[i] = 0;
+    lean[i] = 0;
     tight[i] = 0;
   }
+  // Two passes. The first leaves the front-and-behind pairs out, and shows which way each unit
+  // already leans for its side-by-side neighbours and props; the second adds those pairs, each
+  // stepping apart the way its two units lean.
+  for (let pass = 0; pass < 2; pass++) {
+    if (pass === 1) {
+      let any = false;
+      for (let i = 0; i < n; i++) {
+        lean[i] = goal[i]!;
+        goal[i] = 0;
+        if (ok[i] && !any) any = behindOf(i, n) >= 0;
+      }
+      if (!any) {
+        for (let i = 0; i < n; i++) goal[i] = lean[i]!;
+        break;
+      }
+    }
+    sweeps(n, pass === 1, solid);
+  }
+}
+
+/** The index of a standing unit one tile straight behind unit `i` on screen, or −1. */
+function behindOf(i: number, n: number): number {
+  for (let j = 0; j < n; j++) {
+    if (ok[j] && tx[j]! - tx[i]! === -1 && ty[j]! - ty[i]! === -1) return j;
+  }
+  return -1;
+}
+
+function sweeps(n: number, columns: boolean, solid?: Solid): void {
   for (let sweep = 0; sweep < SWEEPS; sweep++) {
     for (let i = 0; i < n; i++) {
       next[i] = 0;
@@ -78,6 +118,19 @@ function solve(units: readonly UnitView[], solid?: Solid): void {
         if (j === i || !ok[j]) continue;
         const dx = tx[j]! - tx[i]!;
         const dy = ty[j]! - ty[i]!;
+        if (dx === dy && (dx === 1 || dx === -1)) {
+          // daily31: one straight in front of the other (the same screen column, a row nearer):
+          // they step apart, so the body in front, and the plate over its head, stand off the
+          // one behind. The one in front goes the way it leans against the other (to the right
+          // when neither leans).
+          if (!columns) continue;
+          const front = dx > 0 ? j : i;
+          const rear = dx > 0 ? i : j;
+          const way = lean[front]! - lean[rear]! >= -1e-9 ? 1 : -1;
+          sum += goal[j]! + (i === front ? way : -way) * 2 * NUDGE;
+          count++;
+          continue;
+        }
         if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
         // The neighbour's across side is (dx − dy) = ±1; stand 2 NUDGE the other way from it.
         sum += goal[j]! - (dx - dy) * 2 * NUDGE;
@@ -107,6 +160,24 @@ function solve(units: readonly UnitView[], solid?: Solid): void {
       if (count > 0) {
         next[i] = Math.max(-NUDGE, Math.min(NUDGE, sum / count));
         tight[i] = 1;
+      }
+    }
+    // daily31: two units a tile apart in one screen row (dx = −dy = ±1) stand a whole column
+    // apart, which is room enough, until each is pushed inward by a neighbour on its far side:
+    // a beetle then sat on Hesper's base. Together they may close ROW_GIVE of that column and no
+    // more; what is over is handed back, half each.
+    // A few rounds: in a row of three, handing back to one pair closes the next.
+    for (let round = 0; round < ROW_ROUNDS; round++) {
+      for (let i = 0; i < n; i++) {
+        if (!ok[i]) continue;
+        for (let j = 0; j < n; j++) {
+          if (!ok[j] || tx[j]! - tx[i]! !== 1 || ty[j]! - ty[i]! !== -1) continue;
+          // j stands to the right of i on screen: i's push right and j's push left close the gap.
+          const over = next[i]! - next[j]! - ROW_GIVE;
+          if (over <= 0) continue;
+          next[i] = next[i]! - over / 2;
+          next[j] = next[j]! + over / 2;
+        }
       }
     }
     for (let i = 0; i < n; i++) goal[i] = next[i]!;

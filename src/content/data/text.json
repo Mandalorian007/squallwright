@@ -1181,7 +1181,7 @@
       "chainKill": "a water bolt",
       "feedKill": "a Maelstrom feed"
     },
-    "bonusSetup": "Sets up the ★.",
+    "bonusSetup": "Sets up ★.",
     "hold": "Leave the rest for the ★. Tap End turn.",
     "approach": "Move {who} to the arrow to close in.",
     "move": "Move {who} to the arrow.",

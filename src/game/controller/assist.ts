@@ -14,14 +14,7 @@
  */
 import { type BonusShift, bonusLive, bonusRank, bonusShift } from '../../rules/bonus';
 import { createRng } from '../../rules/rng';
-import type {
-  Action,
-  BattleState,
-  GameState,
-  Preview,
-  RulesApi,
-  UnitId,
-} from '../../rules/types';
+import type { Action, BattleState, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
 import * as bot from './bot';
 import { isBossUnit } from './bot';
 
@@ -420,7 +413,7 @@ function baseOf(rules: RulesApi, state: GameState): Base {
   };
 }
 
-interface Line {
+export interface Line {
   action: Action;
   follow: Action | null;
   /** The previews of the step and its follow-up, in order. */
@@ -564,8 +557,7 @@ function judge(
   // kill lands there). A goal the steps lose stays lost; a battle the turn limit ends is no loss
   // of this line's (every line shares it).
   const own = bonusRank(bonusShift(state.battle, last.state.battle));
-  const next =
-    own < 0 || won ? own : Math.max(0, bonusRank(bonusShift(state.battle, coming.end)));
+  const next = own < 0 || won ? own : Math.max(0, bonusRank(bonusShift(state.battle, coming.end)));
   return {
     action,
     follow,
@@ -604,7 +596,7 @@ const net = (l: Line) =>
  * the wright stands over a walk), then less load, then more kills, then more damage to the
  * Drowned, then fewer houses, then less hurt.
  */
-function better(a: Line, b: Line | null): boolean {
+export function better(a: Line, b: Line | null): boolean {
   if (!b) return true;
   const na = net(a);
   const nb = net(b);
@@ -629,6 +621,11 @@ function better(a: Line, b: Line | null): boolean {
     if (top === BONUS_EARNS) return a.bonus > b.bonus;
     if (top === BONUS_PLUS && !a.won && !b.won) return a.bonus > b.bonus;
   }
+  // daily31 (panel23g-b #7: on B3 T2 the Hint threw a beetle into a house, Town −1, when a Gust
+  // from where Osric stood killed it for Hesper −1): at the same load, the line the town pays
+  // less for wins, whatever else the other's hits are worth. A house is a star; a heart is not
+  // (a hero going down weighs WRIGHT_DOWN, so that line's load is not the same).
+  if (a.after !== b.after && Math.abs(a.load - b.load) < 1e-9) return a.after < b.after;
   if (Math.abs(na - nb) > 1e-9) return na < nb;
   if (a.bonus !== b.bonus) return a.bonus > b.bonus;
   if (a.steps.length !== b.steps.length) return a.steps.length < b.steps.length;
@@ -882,8 +879,7 @@ function routeBonus(
   let direct: Line | null = null;
   for (const l of kept)
     if (l.bonus >= BONUS_EARNS && l.load <= ref && (!direct || better(l, direct))) direct = l;
-  if (direct && (direct === pick || safe(endOf(direct))))
-    return { line: direct, route: 'setup' };
+  if (direct && (direct === pick || safe(endOf(direct)))) return { line: direct, route: 'setup' };
   if (pick && pick.bonus >= BONUS_PLUS) return null;
 
   // The lines that cost no more and change the shore, best first, one per outcome.
@@ -1203,8 +1199,7 @@ export function hintPlan(
   const routed = kept
     ? routeBonus(rules, state, base, pick, kept, t0 + PLAN_BUDGET_MS, seen)
     : null;
-  if (routed?.line)
-    return { ...planOf(rules, state, base, routed.line), route: routed.route };
+  if (routed?.line) return { ...planOf(rules, state, base, routed.line), route: routed.route };
   if (routed?.route === 'hold')
     return {
       kind: 'safe',

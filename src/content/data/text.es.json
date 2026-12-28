@@ -1165,7 +1165,7 @@
       "chainKill": "agua electrizada",
       "feedKill": "el Remolino"
     },
-    "bonusSetup": "Prepara la ★.",
+    "bonusSetup": "Prepara ★.",
     "hold": "Deja al resto para la ★. Toca Fin del turno.",
     "approach": "Mueve a {who} a la flecha para acercarte.",
     "move": "Mueve a {who} a la flecha.",

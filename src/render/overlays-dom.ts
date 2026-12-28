@@ -69,6 +69,14 @@ export type Project = (
 
 /** A floor label's layout box, CSS px, before it is fitted to its tile. */
 const FLOOR = 100;
+/**
+ * daily31: where a house threat badge that covers a unit may step, nearest first: (dx, dy) pairs
+ * in badge widths and heights. Down its own house first, then aside.
+ */
+const HOUSE_STEPS: readonly number[] = [
+  0, 0.5, 0.4, 0.3, -0.4, 0.3, 0, 1, 0.6, 0, -0.6, 0, 0.6, 0.8, -0.6, 0.8, 0, 1.5,
+];
+
 /** Kept clear around each chip, and from the layer's edges, CSS px. */
 const GAP = 3;
 const EDGE = 6;
@@ -256,6 +264,19 @@ export class BoardBadges {
             y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
           }
         } else if (lw > 0 && lh > 0) {
+          // daily31 (panel23g-b: "the ⌂×2 threat badge sits on the near beetle's body"): a house
+          // badge over a unit that stands behind its house steps down its own house, or aside,
+          // to the nearest spot that covers no unit. It stays put when none is clear.
+          if (b.house && this.onUnit(x, y, w, h)) {
+            for (let c = 0; c < HOUSE_STEPS.length; c += 2) {
+              const cx = x + HOUSE_STEPS[c]! * w;
+              const cy = y + HOUSE_STEPS[c + 1]! * h;
+              if (this.onUnit(cx, cy, w, h) || this.overlap(box, n, cx, cy, w, h) >= 0) continue;
+              x = cx;
+              y = cy;
+              break;
+            }
+          }
           // A diamond stays whole on screen too (refine3 #5: nothing clipped at an edge).
           x = Math.max(EDGE, Math.min(lw - EDGE - w, x));
           y = Math.max(EDGE, Math.min(lh - EDGE - h, y));
