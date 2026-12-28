@@ -241,10 +241,34 @@ export const MAELSTROM_WORTH = 2;
 /** Winning the battle outweighs everything else a step can do. */
 export const WIN_WORTH = 50;
 
-/** The search's time box: every move and follow-up on a phone, most turns. */
-export const RESCUE_BUDGET_MS = 60;
-/** daily31: the main search's share of the Hint's time box (the bonus plan gets the rest). */
-export const SEARCH_BUDGET_MS = 25;
+/**
+ * daily31: the Hint's work box. The search and the bonus plan count the rule calls they make (a
+ * preview, a turn end, a forecast: one each) and stop at these counts, not at a time, so the
+ * same board gives the same Hint on a slow phone, a fast desktop and a loaded test machine.
+ * `SEARCH_WORK`: the main search's share; `PLAN_WORK`: the whole call's, the bonus plan included.
+ * Sized on 240 dailies played by the Hint: the plain search never needs more than 330 calls, and
+ * at 450/900 the Hint earns the same stars as with no box at all (134), at about 5 ms p95 on a
+ * desktop; at 300/600 it earns 129.
+ */
+export const SEARCH_WORK = 450;
+export const PLAN_WORK = 900;
+/** The last-resort hit's own box (`strike`). */
+export const STRIKE_WORK = 450;
+/**
+ * A safety net only: a call that has somehow run this long stops looking. Set far above what the
+ * work box costs anywhere (a few ms on a desktop), so no test and no real phone meets it.
+ */
+export const WALL_CAP_MS = 1500;
+
+/** The rule calls a Hint call has made, and when it began. */
+interface Work {
+  n: number;
+  t0: number;
+}
+const newWork = (): Work => ({ n: 0, t0: clock() });
+/** Is the box used up? (The clock is read only now and then: it is the safety net.) */
+const spent = (w: Work, cap: number): boolean =>
+  w.n >= cap || ((w.n & 63) === 0 && w.n > 0 && clock() - w.t0 > WALL_CAP_MS);
 
 const clock = (): number =>
   typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
@@ -644,7 +668,8 @@ const helps = (l: Line, base: Base) => net(l) < base.coming.houses - 1e-9;
 /**
  * The best line for the wrights who can still act (`base.free`): every ability from where they
  * stand, then every move of every one that has not moved, alone and with each of that wright's
- * abilities after it. Stops looking after `budget` ms (the best line so far stands), except that
+ * abilities after it. Stops looking once `cap` rule calls are spent (the best line so far stands;
+ * daily31: a count, not a time, so every device names the same step), except that
  * a search with nothing that helps yet goes on until it finds a step that does (refine4 #1: the
  * Hint never says End turn while a hero can still deal useful damage).
  */
@@ -652,17 +677,18 @@ function search(
   rules: RulesApi,
   state: GameState,
   base: Base,
-  budget = RESCUE_BUDGET_MS,
+  work: Work,
   keep: Line[] | null = null,
+  cap = SEARCH_WORK,
 ): Line | null {
   const b = state.battle;
   if (!b || b.phase !== 'player') return null;
-  const t0 = clock();
   const legal = rules.legalActions(state);
   let best: Line | null = null;
   for (const a of legal) {
     if (a.type !== 'ability' || !base.free.has(a.unit) || bot.freezesReadyAlly(b, a)) continue;
     const l = judge(rules, base, state, a, null, [rules.previewAction(state, a)]);
+    work.n++;
     keep?.push(l);
     if (better(l, best)) best = l;
   }
@@ -670,14 +696,16 @@ function search(
     if (u.side !== 'wright' || u.moved || !base.free.has(u.id)) continue;
     for (const m of legal) {
       if (m.type !== 'move' || m.unit !== u.id) continue;
-      if (clock() - t0 > budget && best && helps(best, base)) return best;
+      if (best && spent(work, cap) && helps(best, base)) return best;
       const pm = rules.previewAction(state, m);
+      work.n++;
       const lm = judge(rules, base, state, m, null, [pm]);
       if (better(lm, best)) best = lm;
       for (const a of rules.legalActions(pm.state)) {
         if (a.type !== 'ability' || a.unit !== u.id) continue;
         if (pm.state.battle && bot.freezesReadyAlly(pm.state.battle, a)) continue;
         const l = judge(rules, base, state, m, a, [pm, rules.previewAction(pm.state, a)]);
+        work.n++;
         keep?.push(l);
         if (better(l, best)) best = l;
       }
@@ -701,11 +729,10 @@ function search(
 //     (the turn is really ended on a copy and looked at); ending the turn now counts as a line, so
 //     the Hint can hold the last Drowned back for the star rather than win without it.
 //
-// All of it is time-boxed (`PLAN_BUDGET_MS` from the call's start): a slow phone looks less far
-// and falls back to the plain line, which is the old Hint.
+// All of it is work-boxed (`PLAN_WORK` rule calls for the whole Hint call): past that it falls
+// back to the plain line, which is the old Hint. The box counts work, not time, so every device
+// names the same step.
 
-/** The whole Hint call's time box, ms: `search` and then the bonus plan stop looking at it. */
-export const PLAN_BUDGET_MS = 40;
 /** Set-up lines tried for a two-hero plan, and lines tried for next turn. */
 const PAIR_TRIES = 8;
 const NEXT_TRIES = 4;
@@ -747,7 +774,7 @@ function bonusScan(
   state: GameState,
   heroes: ReadonlySet<string>,
   weather: boolean,
-  deadline: number,
+  work: Work,
   accept: (f: Found) => boolean,
 ): Found | null {
   const b = state.battle;
@@ -756,6 +783,7 @@ function bonusScan(
   const rankOf = (p: Preview): number => {
     const own = bonusRank(bonusShift(b, p.state.battle));
     if (!weather || own !== 0 || p.state.battle?.phase !== 'player') return own;
+    work.n++;
     return Math.max(0, bonusRank(bonusShift(b, rules.forecastTurn(p.state).state.battle)));
   };
   const take = (action: Action, follow: Action | null, steps: Preview[]): boolean => {
@@ -769,15 +797,18 @@ function bonusScan(
   const legal = rules.legalActions(state);
   for (const a of legal) {
     if (a.type !== 'ability' || !heroes.has(a.unit) || bot.freezesReadyAlly(b, a)) continue;
+    work.n++;
     if (take(a, null, [rules.previewAction(state, a)])) return best;
   }
   for (const m of legal) {
     if (m.type !== 'move' || !heroes.has(m.unit)) continue;
-    if (clock() > deadline) return best;
+    if (spent(work, PLAN_WORK)) return best;
     const pm = rules.previewAction(state, m);
+    work.n++;
     for (const a of rules.legalActions(pm.state)) {
       if (a.type !== 'ability' || a.unit !== m.unit) continue;
       if (pm.state.battle && bot.freezesReadyAlly(pm.state.battle, a)) continue;
+      work.n++;
       if (take(m, a, [pm, rules.previewAction(pm.state, a)])) return best;
     }
   }
@@ -791,12 +822,13 @@ function bonusScan(
  * a goal line that would get one downed, does not count; what waiting costs the town is weighed
  * apart (`threat`).
  */
-function nextTurn(rules: RulesApi, state: GameState, deadline: number): number {
+function nextTurn(rules: RulesApi, state: GameState, work: Work): number {
   const b = state.battle;
   if (!b || b.phase !== 'player') return 0;
   const end = rules.legalActions(state).find((a) => a.type === 'endTurn');
   if (!end) return 0;
   const after = rules.applyAction(state, end).state;
+  work.n++;
   const nb = after.battle;
   if (!nb || heroCount(nb) < heroCount(b)) return 0;
   const came = bonusRank(bonusShift(b, nb));
@@ -804,7 +836,8 @@ function nextTurn(rules: RulesApi, state: GameState, deadline: number): number {
   if (came < 0 || nb.phase !== 'player' || !bonusLive(nb)) return 0;
   const heroes = new Set<string>();
   for (const u of nb.units) if (u.side === 'wright' && !u.frozen) heroes.add(u.id);
-  const found = bonusScan(rules, after, heroes, nb.bonus?.kind === 'weatherKill', deadline, (f) => {
+  const found = bonusScan(rules, after, heroes, nb.bonus?.kind === 'weatherKill', work, (f) => {
+    work.n++;
     const f2 = rules.forecastTurn((f.steps[f.steps.length - 1] as Preview).state);
     return !f2.events.some((e) => e.type === 'wrightDown');
   });
@@ -817,12 +850,13 @@ function nextTurn(rules: RulesApi, state: GameState, deadline: number): number {
  * down, if nobody did a thing about it. A line that reaches for the star may not leave more of
  * this than the plain line does.
  */
-function threat(rules: RulesApi, state: GameState): number {
+function threat(rules: RulesApi, state: GameState, work: Work): number {
   const b = state.battle;
   if (!b || b.phase !== 'player') return 0;
   const end = rules.legalActions(state).find((a) => a.type === 'endTurn');
   if (!end) return 0;
   const nb = rules.applyAction(state, end).state.battle;
+  work.n += 2;
   if (!nb) return 0;
   let t = (nb.stats.housesHit - b.stats.housesHit + heroCount(b) - heroCount(nb)) * 100;
   if (nb.phase !== 'player') return t + (nb.phase === 'lost' ? 1e6 : 0);
@@ -843,7 +877,7 @@ interface Routed {
 /**
  * The line that reaches for the bonus goal, when `pick` (the plain best line, or null when nothing
  * helps) does not already. null: no safe way seen; the plain line stands. `seen.out` is set when
- * the search ran to its end and found nothing (not when the time box cut it short).
+ * the search ran to its end and found nothing (not when the work box cut it short).
  */
 function routeBonus(
   rules: RulesApi,
@@ -851,7 +885,7 @@ function routeBonus(
   base: Base,
   pick: Line | null,
   kept: readonly Line[],
-  deadline: number,
+  work: Work,
   seen: { out: boolean },
 ): Routed | null {
   const b = state.battle;
@@ -870,8 +904,8 @@ function routeBonus(
   // What the plain line leaves the town facing: no plan toward the star may leave it more.
   let bar = -1;
   const safe = (end: GameState): boolean => {
-    if (bar < 0) bar = threat(rules, pick ? endOf(pick) : state);
-    return threat(rules, end) <= bar;
+    if (bar < 0) bar = threat(rules, pick ? endOf(pick) : state, work);
+    return threat(rules, end, work) <= bar;
   };
 
   // 1. A judged line that meets the goal at no extra cost (`better` is not transitive, so the
@@ -900,11 +934,11 @@ function routeBonus(
   let pair: Line | null = null;
   let tries = 0;
   for (const x of cands) {
-    if (tries++ >= PAIR_TRIES || clock() > deadline) break;
+    if (tries++ >= PAIR_TRIES || spent(work, PLAN_WORK)) break;
     const others = new Set<string>();
     for (const id of base.free) if (id !== heroOf(x)) others.add(id);
     if (others.size === 0) break;
-    bonusScan(rules, endOf(x), others, weather, deadline, (f) => {
+    bonusScan(rules, endOf(x), others, weather, work, (f) => {
       const both = judge(rules, base, state, x.action, x.follow, [...x.steps, ...f.steps]);
       if (both.load > ref || both.bonus < 1) return false;
       if (pair && pair.bonus >= both.bonus) return false;
@@ -919,24 +953,24 @@ function routeBonus(
     const first = kept.find((l) => l.action === p.action && l.follow === p.follow);
     if (first) return { line: first, route: 'setup' };
   }
-  if (clock() > deadline || !waits) return null;
+  if (spent(work, PLAN_WORK) || !waits) return null;
 
   // 3. Next turn: the plain line if the goal is still there after it, else the best line that
   // costs no more and keeps it, else holding still.
-  if (pick && nextTurn(rules, endOf(pick), deadline) > 0) return null;
+  if (pick && nextTurn(rules, endOf(pick), work) > 0) return null;
   let keeps: Line | null = null;
   let top = 0;
   tries = 0;
   const tried = new Set<string>();
   for (const x of cands) {
     if (x === pick) continue;
-    if (tries >= NEXT_TRIES || clock() > deadline) break;
+    if (tries >= NEXT_TRIES || spent(work, PLAN_WORK)) break;
     const k = shoreKey(endOf(x).battle);
     if (tried.has(k)) continue;
     tried.add(k);
     tries++;
     const end = endOf(x);
-    const r = nextTurn(rules, end, deadline);
+    const r = nextTurn(rules, end, work);
     if (r > top && safe(end)) {
       top = r;
       keeps = x;
@@ -944,17 +978,17 @@ function routeBonus(
     }
   }
   if (keeps) return { line: keeps, route: 'keeps' };
-  if (clock() > deadline) return null;
+  if (spent(work, PLAN_WORK)) return null;
   // Holding still: only when it costs no more than the plain line, and no hero falls for it.
   if (
     pick &&
     idle <= ref &&
     base.coming.hurt.size === 0 &&
-    nextTurn(rules, state, deadline) > 0 &&
+    nextTurn(rules, state, work) > 0 &&
     safe(state)
   )
     return { line: null, route: 'hold' };
-  if (clock() <= deadline) seen.out = true;
+  if (!spent(work, PLAN_WORK)) seen.out = true;
   return null;
 }
 
@@ -998,12 +1032,12 @@ function approach(rules: RulesApi, state: GameState, base: Base): Line | null {
  * teach5 (critic4 #21): nothing beats ending the turn, yet a hero who can still act may land a
  * hit. Rather than "Tap End turn" with heroes unused and the boss in reach, offer the best hit
  * that adds no house hit and costs at most 1 health, cheapest in health first, then the most boss damage,
- * then the most damage. Time-boxed like the search; null when no hero can deal damage.
+ * then the most damage. Work-boxed like the search; null when no hero can deal damage.
  */
 function strike(rules: RulesApi, state: GameState, base: Base): Line | null {
   const b = state.battle;
   if (!b) return null;
-  const t0 = clock();
+  const work = newWork();
   const risk = base.coming.houses;
   let best: Line | null = null;
   const take = (l: Line) => {
@@ -1034,11 +1068,13 @@ function strike(rules: RulesApi, state: GameState, base: Base): Line | null {
     if (u.side !== 'wright' || u.moved || !base.free.has(u.id)) continue;
     for (const m of legal) {
       if (m.type !== 'move' || m.unit !== u.id) continue;
-      if (best && clock() - t0 > RESCUE_BUDGET_MS) return best;
+      if (best && spent(work, STRIKE_WORK)) return best;
       const pm = rules.previewAction(state, m);
+      work.n++;
       for (const a of rules.legalActions(pm.state)) {
         if (a.type !== 'ability' || a.unit !== u.id) continue;
         if (pm.state.battle && bot.freezesReadyAlly(pm.state.battle, a)) continue;
+        work.n++;
         take(judge(rules, base, state, m, a, [pm, rules.previewAction(pm.state, a)]));
       }
     }
@@ -1161,12 +1197,12 @@ export function hintPlan(
   opts: HintOptions = {},
 ): HintPlan | null {
   if (state.battle?.phase !== 'player') return null;
-  const t0 = clock();
+  const work = newWork();
   if (only) {
     const all = baseOf(rules, state);
     if (all.free.has(only)) {
       const base: Base = { ...all, free: new Set([only]) };
-      const line = search(rules, state, base);
+      const line = search(rules, state, base, work);
       if (line && helps(line, base)) return planOf(rules, state, base, line);
       const hit = strike(rules, state, base);
       if (hit) return planOf(rules, state, base, hit);
@@ -1193,12 +1229,10 @@ export function hintPlan(
   // nothing (the slowest Hint calls there were, 20 ms and more on a desktop). Skip to closing in.
   const quiet =
     base.drowned.size === 0 && risk === 0 && base.coming.hurt.size === 0 && !!state.battle.calm;
-  const line = quiet ? null : search(rules, state, base, SEARCH_BUDGET_MS, kept);
+  const line = quiet ? null : search(rules, state, base, work, kept);
   const pick = line && helps(line, base) ? line : null;
   const seen = { out: false };
-  const routed = kept
-    ? routeBonus(rules, state, base, pick, kept, t0 + PLAN_BUDGET_MS, seen)
-    : null;
+  const routed = kept ? routeBonus(rules, state, base, pick, kept, work, seen) : null;
   if (routed?.line) return { ...planOf(rules, state, base, routed.line), route: routed.route };
   if (routed?.route === 'hold')
     return {

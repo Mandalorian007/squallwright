@@ -211,12 +211,17 @@ test('landscape: the reward shows the unlock pips and the road, and the line agr
   await expect(screen(page, 'run')).toBeAttached({ timeout: 20_000 });
 
   const line = page.getByTestId('run-unlock-next');
-  const m = /(\d+)\s*\/\s*(\d+)/.exec((await line.textContent()) ?? '');
+  // polish31 reworded the line to "{n} ★ to unlock {name}": n is the stars still to earn, which
+  // is the pips not yet lit.
+  await expect(line).toHaveText(copyPattern('flow.reward.unlockNext', {}, { anchor: true }));
+  const m = /(\d+)/.exec((await line.textContent()) ?? '');
   expect(m).not.toBeNull();
   const meter = page.getByTestId('run-unlock-pips');
   await expect(meter).toBeVisible();
-  await expect(meter.locator('.sw-run__upip')).toHaveCount(Number(m![2]));
-  await expect(meter.locator('.sw-run__upip[data-on]')).toHaveCount(Number(m![1]));
+  const pips = await meter.locator('.sw-run__upip').count();
+  const lit = await meter.locator('.sw-run__upip[data-on]').count();
+  expect(pips).toBeGreaterThan(0);
+  expect(pips - lit).toBe(Number(m![1]));
   const road = page.getByTestId('run-road');
   await expect(road).toBeVisible();
   const box = await road.boundingBox();
